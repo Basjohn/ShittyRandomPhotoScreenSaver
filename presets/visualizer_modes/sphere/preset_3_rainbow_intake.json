@@ -42,13 +42,13 @@
           255
         ],
         "sphere_edge_glints": 0.0,
-        "sphere_edge_weight": 0.7,
-        "sphere_fade_incoming_blocks": true,
+        "sphere_edge_weight": 0.5,
+        "sphere_fade_incoming_blocks": false,
         "sphere_fill_color": [
           4,
           7,
           8,
-          200
+          255
         ],
         "sphere_finish": "Matte",
         "sphere_fragment_energy_floor": 0.17,

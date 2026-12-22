@@ -57,46 +57,72 @@ def smoothstep(low, high, x):
 
 
 def zone_weights(directions):
-    """(voxels, shell zones): how high each voxel stands on every zone's dome (1: its peak), the shader's ``moundField``."""
-    from widgets.spotify_visualizer.sphere_zones import MOUND_POWER, MOUND_REACH, ZONE_DIRECTIONS
+    """(voxels, shell zones): how high each voxel stands on every patch's hill (1: its peak), the shader's ``moundField``."""
+    from widgets.spotify_visualizer.sphere_zones import PATCH_REACH, ZONE_DIRECTIONS
 
     chord = np.sqrt(np.maximum(0.0, 2.0 - 2.0 * directions @ np.array(ZONE_DIRECTIONS).T))
-    return np.maximum(0.0, 1.0 - chord / MOUND_REACH) ** MOUND_POWER
+    return smoothstep(0.0, 1.0, 1.0 - chord / PATCH_REACH)
 
 
-def home_dome(drives, toward):
-    """(frames, voxels): how high each voxel stands on the voice's domes, which stay where they are in the picture.
-    ``toward``: (frames, voxels, 3), the voxels as the camera sees them (``turned``)."""
-    from widgets.spotify_visualizer.sphere_zones import HOME, HOME_REACH, HOME_RISE, HOME_SEEN, SECOND_SIZE
+def voice_hills(drives, places, directions):
+    """(frames, voxels) twice: how high the voice's hills stand (1: a full one's peak) and how much of each voxel is the
+    voice's. ``places``: (frames, 3 x places), where they stand on the shell."""
+    from widgets.spotify_visualizer.sphere_zones import VOICE_PLACES, VOICE_REACH, VOICE_RIM, VOICE_SHOWN, VOICE_ZONES
 
     drives = np.clip(np.asarray(drives, float), 0.0, 1.0)
-    out = np.zeros(toward.shape[:2])
-    for index, seen in enumerate(HOME_SEEN):
-        drive = drives[:, HOME + index, None]
-        size = 1.0 if index == 0 else SECOND_SIZE
-        reach = size * (HOME_REACH[0] + (HOME_REACH[1] - HOME_REACH[0]) * drive)
-        apart = ((toward - np.array(seen)) ** 2).sum(-1) / reach ** 2
-        out += (size * drive ** HOME_RISE * np.maximum(0.0, 1.0 - apart)) ** 4
-    return out ** 0.25
+    places = np.asarray(places, float).reshape(len(drives), VOICE_PLACES, 3)
+    stands, own = np.zeros((len(drives), len(directions))), np.zeros((len(drives), len(directions)))
+    for index, zone in enumerate(VOICE_ZONES):
+        drive = drives[:, zone, None]
+        reach = VOICE_REACH[0] + (VOICE_REACH[1] - VOICE_REACH[0]) * drive
+        apart = 1.0 + (places[:, index] ** 2).sum(1, keepdims=True) - 2.0 * places[:, index] @ directions.T
+        dome = np.where(drive > 0.0, np.maximum(0.0, 1.0 - apart / reach ** 2), 0.0)
+        own = np.maximum(own, smoothstep(*VOICE_RIM, dome) * smoothstep(*VOICE_SHOWN, drive))
+        stands += (dome * drive) ** 4
+    return stands ** 0.25, own
 
 
-def mounds(drives, weights, toward):
-    """(frames, voxels) twice: how high the shell stands, every place's domes and the voice's alone (``moundField``)."""
-    from widgets.spotify_visualizer.sphere_zones import HOME_HEIGHT, MOUND_HEIGHT, MOUND_RISE, SHELL_ZONES
+def mounds(drives, places, directions, weights):
+    """(frames, voxels) twice: how high the shell stands, in shell radii at the accepted Fragment Strength, and how much
+    of each voxel is the voice's (``moundField``)."""
+    from widgets.spotify_visualizer.sphere_zones import PATCH_HEIGHT, PATCH_RISE, SHELL_ZONES, VOICE_HEIGHT
 
-    stands = np.clip(np.asarray(drives, float)[:, :SHELL_ZONES], 0.0, 1.0) ** (4.0 * MOUND_RISE)
-    voice = home_dome(drives, toward)
-    height = (stands @ weights.T ** 4 + (voice * HOME_HEIGHT / MOUND_HEIGHT) ** 4) ** 0.25
-    return np.minimum(height, 1.0), np.minimum(voice, 1.0)
+    stands = np.clip(np.asarray(drives, float)[:, :SHELL_ZONES], 0.0, 1.0) ** (4.0 * PATCH_RISE)
+    voice, own = voice_hills(drives, places, directions)
+    patches = stands @ weights.T ** 4 * (1.0 - own) ** 4 * PATCH_HEIGHT ** 4
+    return (patches + (voice * VOICE_HEIGHT) ** 4) ** 0.25, own
 
 
-def fragment_radial(drives, weights, polarity, strength, toward):
-    """(frames, voxels) radial travel of the fragmentation, in shell radii: the domes."""
-    from widgets.spotify_visualizer.sphere_zones import MOUND_FOLLOW, MOUND_HEIGHT
+def fragment_radial(drives, places, directions, weights, polarity, strength, growth=0.0):
+    """(frames, voxels) radial travel of the fragmentation, in shell radii: the hills, on a ball grown by ``growth``."""
+    from rendering.quick.visualizer.implementations.sphere_voxel import raises
+    from widgets.spotify_visualizer.sphere_zones import MOUND_FOLLOW
 
-    height, voice = mounds(drives, weights, toward)
-    follow = np.where(polarity > 0.0, 1.0, MOUND_FOLLOW + (1.0 - MOUND_FOLLOW) * np.clip(4.0 * voice, 0.0, 1.0))
-    return strength * MOUND_HEIGHT * height * follow
+    height, own = mounds(drives, places, directions, weights)
+    follow = np.where(polarity > 0.0, 1.0, MOUND_FOLLOW + (1.0 - MOUND_FOLLOW) * own)
+    return raises(strength) * (1.0 + np.reshape(growth, (-1, 1))) * height * follow
+
+
+def sung_colour(seen, edge=0.0):
+    """The colour of a block of the voice whose own is ``seen`` in the picture (the shader's ``sungColour``)."""
+    from widgets.spotify_visualizer.sphere_zones import (
+        VOICE_LIGHTER, VOICE_PALE_EDGE, VOICE_PALE_FACE, VOICE_TURN, VOICE_WARM, VOICE_WHITE,
+    )
+
+    seen, white = np.asarray(seen, float), np.array(VOICE_WHITE)
+    lit = seen.max()
+    hue = np.arctan2(np.sqrt(3.0) * (seen[1] - seen[2]), 2.0 * seen[0] - seen[1] - seen[2])
+    turn = np.radians(VOICE_TURN) * np.clip(1.5 * np.sin(np.radians(VOICE_WARM) - hue), -1.0, 1.0)
+    axis = np.full(3, 1.0 / np.sqrt(3.0))
+    turned_to = seen * np.cos(turn) + np.cross(axis, seen) * np.sin(turn) + axis * (axis @ seen) * (1.0 - np.cos(turn))
+    turned_to = np.maximum(turned_to, 0.0)
+    turned_to *= lit / max(turned_to.max(), 0.001)
+    out = lit * white + (turned_to - lit * white) * smoothstep(0.06, 0.24, (lit - seen.min()) / max(lit, 0.001))
+    out *= 1.0 + VOICE_LIGHTER
+    over = out.max()
+    if over > 1.0:
+        out = out / over + (1.0 - out / over) * 0.8 * (1.0 - 1.0 / over)
+    return out + (np.maximum(out, white) - out) * min(1.0, VOICE_PALE_FACE + VOICE_PALE_EDGE * edge)
 
 
 def heap(lift, body, variation=0.0):
@@ -104,28 +130,26 @@ def heap(lift, body, variation=0.0):
     ones under it after it (the shader's ``stands`` and ``halfExtent``), lifted ``lift`` radii on a ball grown to
     ``body``."""
     from rendering.quick.visualizer.implementations.sphere_voxel_geometry import VOXEL_HALF_EXTENT, VOXEL_SHELL_RADIUS
-    from widgets.spotify_visualizer.sphere_zones import (
-        BLOCK_GROWTH, FILL_BLOCKS, FILL_INSET, FILL_STEP, FILL_WIDTH, MOUND_GROWTH)
+    from widgets.spotify_visualizer.sphere_zones import BLOCK_GROWTH, FILL_BLOCKS, FILL_WIDTH, MOUND_GROWTH
 
     rank = np.arange(FILL_BLOCKS + 1)
-    stands = np.maximum(0.0, np.minimum(lift - FILL_STEP * rank, (1.0 + lift) ** (1.0 - rank / FILL_BLOCKS) - 1.0))
+    stands = lift * (1.0 - rank / FILL_BLOCKS)
     half = VOXEL_HALF_EXTENT * (1.0 + variation) * (1.0 + BLOCK_GROWTH * (body - 1.0) + MOUND_GROWTH * stands)
     whole = FILL_WIDTH * 0.5 / VOXEL_SHELL_RADIUS * (body + stands)
-    filled = 0.97 * half + (whole - 0.97 * half) * float(smoothstep(0.0, 0.12, body - 1.0 + lift))
-    behind = FILL_INSET * np.clip(1.0 - 10.0 * lift, 0.0, 1.0) * (rank > 0)
-    return body + stands - behind * body, np.where(rank > 0, filled, half)
+    behind = 0.05 * np.clip(1.0 - 10.0 * lift, 0.0, 1.0) * (rank > 0)
+    return body + stands - behind * body, np.where(rank > 0, whole, half)
 
 
-def music_light(drives, weights, seeds, toward):
+def music_light(drives, places, directions, seeds):
     """What the shader's lights read, (frames, voxels) each: the voice at a block's place, the voice everywhere (the
     core, the same for all), the highs' glint."""
-    from widgets.spotify_visualizer.sphere_zones import GLINT_BLOCKS, GLINT_LANES, HOME, SHELL_ZONES, ZONE_LANES
+    from widgets.spotify_visualizer.sphere_zones import GLINT_BLOCKS, GLINT_LANES, SHELL_ZONES, ZONE_LANES
 
     drives = np.clip(np.asarray(drives, float), 0.0, 1.0)
     highs = drives[:, :SHELL_ZONES] * np.isin(np.array(ZONE_LANES[:SHELL_ZONES]), GLINT_LANES)
     own = np.mod(np.asarray(seeds)[:, None] * 91.7 + np.arange(SHELL_ZONES) * 0.618034, 1.0) >= 1.0 - GLINT_BLOCKS
-    core = np.repeat(0.5 * drives[:, HOME:].max(1, keepdims=True), len(own), 1)
-    return mounds(drives, weights, toward)[1], core, (highs[:, None] * own).max(2)
+    core = np.repeat(0.5 * drives[:, SHELL_ZONES:].max(1, keepdims=True), len(own), 1)
+    return voice_hills(drives, places, directions)[1], core, (highs[:, None] * own).max(2)
 
 
 def in_cohort(directions, zone, density, amount):
@@ -220,8 +244,10 @@ class Surface:
         weights = zone_weights(self.directions)
         self.drives = np.array([state.section_drives for state in states])
         self.toward = turned([state.rotation_phase for state in states], self.directions, parameters)
-        self.fragments = fragment_radial(self.drives, weights, polarity, strength, self.toward)
-        self.lights = music_light(self.drives, weights, seeds, self.toward)
+        self.places = np.array([state.voice_places for state in states])
+        self.fragments = fragment_radial(self.drives, self.places, self.directions, weights, polarity, strength,
+                                         [state.size_pulse for state in states])
+        self.lights = music_light(self.drives, self.places, self.directions, seeds)
         self.flow = np.zeros_like(self.fragments)
         self.alpha = np.ones_like(self.fragments)
         chosen: dict = {}

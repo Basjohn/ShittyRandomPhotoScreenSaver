@@ -111,7 +111,7 @@ def test_sphere_edit_cage_uses_live_presentation_orbit_even_with_accepted_logica
     from tests.test_visualizer_edit_content_envelope import _presentation
 
     accepted = dict(sphere_fragment_strength=1., sphere_particle_distance=1., sphere_perspective_strength=1.,
-                    sphere_turn=0., sphere_tilt=0., sphere_shadow_enabled=False,
+                    sphere_turn=0., sphere_tilt=0., sphere_shadow_enabled=False, sphere_fade_incoming_blocks=False,
                     sphere_shadow_softness=.2, sphere_shadow_size=1., sphere_shadow_distance=1.)
     live = SimpleNamespace(_sphere_turn=0., _sphere_tilt=0.)
     owner = SimpleNamespace(controller=SimpleNamespace(mode_id='sphere', presentation_state=live,

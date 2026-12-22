@@ -97,7 +97,8 @@ def build_voxel_shell_instances(
 
 def build_voxel_instances() -> np.ndarray:
     """What is drawn: every shell voxel, and then under each of them its ``FILL_BLOCKS`` more, nearest first (one more
-    number: 0 the voxel itself, 1.. the one under it). The shell comes first, so what lies under it costs no pixel."""
+    number: 0 the voxel itself, 1.. the one under it). The shell comes first, so what lies under it costs no pixel. Two
+    are the fewest that close a raised column at every height a place can have (``sphere_zones.VOICE_HEIGHT``)."""
     from widgets.spotify_visualizer.sphere_zones import FILL_BLOCKS
 
     shell = build_voxel_shell_instances().reshape(-1, VOXEL_INSTANCE_STRIDE_FLOATS)

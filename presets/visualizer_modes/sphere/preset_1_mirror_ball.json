@@ -42,12 +42,12 @@
           255
         ],
         "sphere_edge_glints": 0.0,
-        "sphere_edge_weight": 0.55,
-        "sphere_fade_incoming_blocks": true,
+        "sphere_edge_weight": 0.45,
+        "sphere_fade_incoming_blocks": false,
         "sphere_fill_color": [
-          196,
-          202,
-          210,
+          146,
+          153,
+          165,
           255
         ],
         "sphere_finish": "Custom",

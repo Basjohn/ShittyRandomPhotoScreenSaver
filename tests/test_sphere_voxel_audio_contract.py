@@ -44,6 +44,7 @@ def _params(
         "sphere_incoming_density_response_enabled": incoming_density_response,
         "sphere_incoming_transient_velocity_enabled": incoming_transient_velocity,
         "sphere_particle_outtake_enabled": particle_outtake,
+        "sphere_fade_incoming_blocks": True,
     }
     return render_state.FrozenFields(tuple(sorted(values.items())))
 
@@ -120,8 +121,8 @@ def test_voxel_renderer_is_sectional_audio_geometry_not_time_motion() -> None:
     from rendering.quick.visualizer.implementations.sphere_voxel import _VERTEX_SOURCE
     from widgets.spotify_visualizer.sphere_zones import ZONE_COUNT
     assert f"uSectionDrives[{ZONE_COUNT}]" in _VERTEX_SOURCE
-    assert "moundField(direction, toward)" in vertex
-    assert "* uFragmentStrength" in vertex
+    assert "moundField(direction)" in vertex
+    assert "mound.x * raises()" in vertex
     assert "uBars[64]" not in source.split("_FRAGMENT_SOURCE", 1)[0]
     assert "direction * (stands" in vertex
     assert "aRadialPolarity" in vertex
@@ -287,25 +288,17 @@ def test_generic_transient_crest_is_articulation_only_but_onset_can_fragment() -
     assert runtime._packet_sources_since_diag.get("crest") is None
     assert frame.rotation_drive > 0.2
 
-    onset_runtime = sphere_runtime.SphereFrameRuntime()
-    _resolve(onset_runtime, render_state, ts=3.0, reactive=vocal, presence=vocal, transient=low)
-    onset = render_state.VisualizerTransientState(
-        mid=1.0,
-        high=0.72,
-        onset_detected=True,
-        onset_type="vocal_swell",
-        onset_strength=0.9,
-    )
-    onset_frame = _resolve(
-        onset_runtime,
-        render_state,
-        ts=3.05,
-        reactive=vocal,
-        presence=vocal,
-        transient=onset,
-    )
-    assert onset_frame is not None
-    assert max(onset_frame.section_drives) > 0.65
+    # A classified onset strikes its lane's places at once. The voice's is a place that follows how it is sung, not a
+    # punch: the onset opens it, the singing raises it (tests/test_sphere_zones.py).
+    for kind, least in (("kick", 0.65), ("snare", 0.65), ("vocal_swell", 0.12)):
+        onset_runtime = sphere_runtime.SphereFrameRuntime()
+        _resolve(onset_runtime, render_state, ts=3.0, reactive=vocal, presence=vocal, transient=low)
+        onset = render_state.VisualizerTransientState(
+            mid=1.0, high=0.72, onset_detected=True, onset_type=kind, onset_strength=0.9)
+        onset_frame = _resolve(
+            onset_runtime, render_state, ts=3.05, reactive=vocal, presence=vocal, transient=onset)
+        assert onset_frame is not None
+        assert max(onset_frame.section_drives) > least, kind
 
 def test_sustained_loud_transient_level_does_not_accumulate_packets() -> None:
     render_state, sphere_runtime = _load_plain_visualizer_modules()

@@ -1,8 +1,8 @@
-"""Sphere's native record (Current_Plan.md N5.3, "Sphere's port"), version 2.
+"""Sphere's native record (Current_Plan.md N5.3, "Sphere's port"), version 3.
 
 A generic mode's runtime schema (D12, ``native_schema._RUNTIME_SCHEMA_MODULES``). The record carries what follows the
 frame: the frame block's state members (``rendering.native.sphere_values.STATE_MEMBERS``, named for the program,
-``sphere_values.member_name``: the section drives, rotation, size pulse, tracer, the incoming section's drives and the
+``sphere_values.member_name``: the section drives, rotation, size pulse, tracer, the voice's places on the shell and the
 four particle cohorts, the rainbow's phase, Mirror Cubes' strength as the wallpaper's fade-in leaves it and the
 crossfade's blend), the shadow layers' colour and offset (``STATE_LAYERED``: both follow the size pulse, named per
 layer, ``sphere_values.layer_member_name``), ``outtake`` (a departing cohort's second draw of each layer, the ``_out``
@@ -14,7 +14,8 @@ history; the route's item holds its own: ``encode_held``). The Settings and the 
 (``sphere_values.settings``).
 
 A change to the fields or the layout is a new version. Version 2 (21 Dec): the section drives are the shell's zones
-(``sphere_zones.ZONE_COUNT``), eight octants before.
+(``sphere_zones.ZONE_COUNT``), eight octants before. Version 3 (22 Dec): the voice's places (``voice_places``) in, the five
+aggregate ``incoming`` fields no shader read out.
 """
 from __future__ import annotations
 
@@ -25,7 +26,7 @@ from core.visualizer_engine.native_schema import (
 from core.visualizer_engine.packet_abi import MODE_CODES
 
 MODE_ID = "sphere"
-VERSION = 2
+VERSION = 3
 SCHEMA_ID = native_schema_id(MODE_CODES[MODE_ID], VERSION)
 
 
@@ -44,12 +45,7 @@ _ENTRIES = MEMBER_ENTRIES + RECORD_ENTRIES
 LAYOUT = NativeLayout.build(_ENTRIES)
 FIELD_NAMES = tuple(name for name, _kind, _count in _ENTRIES)
 _COHORTS = 4
-_QUARTERS = 8         # the aggregate fallback's range (its shader clamps to 0..7)
-_RANGES = {
-    "sphere_u_cohort_count": _COHORTS,
-    "sphere_u_incoming_section": _QUARTERS - 1,
-    "sphere_u_incoming_previous_section": _QUARTERS - 1,
-}
+_RANGES = {"sphere_u_cohort_count": _COHORTS}
 
 
 def _int_limit() -> int:
@@ -96,7 +92,7 @@ def project(frame: Any, presentation: Any, reflection: Any = None) -> dict[str, 
 
 
 def encode(frame: Any, presentation: Any = None, reflection: Any = None) -> bytes:
-    """The writer: one Sphere logical frame drawn by ``presentation`` as the version-2 record. The shadow's offset is
+    """The writer: one Sphere logical frame drawn by ``presentation`` as the version-3 record. The shadow's offset is
     the card's (its radius): a frame without a presentation raises (``encode_drawn`` takes a drawn snapshot)."""
     if presentation is None:
         raise NativeSchemaError("Sphere's record is encoded from the drawn snapshot (encode_drawn): its shadow offset "

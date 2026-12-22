@@ -1,76 +1,73 @@
 """Voxel Sphere's zones: where on the shell each part of the music moves the voxels.
 
 The one owner of the zone map. ``sphere_frame_runtime`` authors one drive per zone, the vertex shader
-(``sphere_voxel.moundField``, its table written by ``zone_table_glsl``) raises them as domes on the shell, and the
+(``sphere_voxel.moundField``, its table written by ``zone_table_glsl``) raises them as small hills on the shell, and the
 measuring tool (``tools/visualizer_replay/sphere_zones.py``) mirrors that shape.
 
-``SHELL_ZONES`` points spread evenly over the shell, about nine voxels each, whose domes (``MOUND_REACH``) reach
-into one another: no seam or uncovered patch exists, and where they meet the higher one leads. Each belongs to one
-*lane* (a part of the spectrum, by frequency), and a lane's zones lie far apart: wherever the shell has turned, some of
-each lane's places face the viewer.
+``SHELL_ZONES`` patches lie evenly over the shell, three to seven blocks each with a falloff over their neighbours
+(``PATCH_REACH``): no seam or uncovered stretch exists, and where two meet the higher one leads. Each belongs to one
+*lane* (a part of the spectrum, by frequency) and there to a band of its own, and a lane's patches lie far apart: a sound
+moves many small places all over the ball, never one large one.
 
-The voice does not live on the shell. It has one home that stays where it is *in the picture* (``HOME_SEEN``) while the
-ball turns under it: a dome that grows wider and higher with the singing, so the blocks at its edge join and leave and
-it never goes anywhere (guide section 2C: vocals lead). A second place opens beside it for a rare second voice.
+The voice has places of its own (guide section 2C: vocals lead). A phrase opens one on the side of the ball that faces
+the viewer, away from the last phrase's (``open_voice_place``); it then belongs to the ball and turns with it. Up to
+``VOICE_PLACES`` stand at a time: the one that sings and those still easing home.
 """
 from __future__ import annotations
 
+from collections.abc import Callable, Sequence
 from functools import lru_cache
 import math
 
-#: The zones on the shell, and after them the voice's two places in the picture: its home and the rare second one.
-SHELL_ZONES = 30
-HOME, SECOND = 30, 31
-ZONE_COUNT = 32
-#: A struck place is a dome standing on the ball: highest in its middle, down to nothing this far from it (the chord
-#: between the directions, about an angle), its flank raised to this power: the ring of blocks beside its middle stands
-#: about 60 % as high, the next one about 30 %. Where domes meet the higher one leads (a 4-norm: no seam, and two of
-#: them never add up to a peak of their own).
-MOUND_REACH = 0.60
-MOUND_POWER = 1.1
-#: A place's height is its drive to this power, and at a full drive this many shell radii per unit of Fragment Strength.
-MOUND_RISE = 0.85
-MOUND_HEIGHT = 0.44
-#: Where the voice's home and its second place lie as the viewer sees them (right, up, towards the viewer): beside the
-#: middle, so that a dome coming at the viewer shows its side.
-HOME_SEEN = ((0.36, 0.30, 0.883), (-0.56, -0.40, 0.725))
-#: The home reaches this far (chord) as the voice begins and at its fullest, stands this high (as MOUND_HEIGHT) at its
-#: drive to this power, and is round: it falls off with the square of the way to its edge.
-HOME_REACH = (0.32, 0.70)
-#: The second place is this much smaller, in width and height.
-SECOND_SIZE = 0.72
-HOME_RISE = 1.15
-HOME_HEIGHT = 0.34
-#: The share of its dome's height a block of the shell's calmer patches rises (the rest rise all of it).
+#: The patches on the shell, and after them the voice's places.
+SHELL_ZONES = 28
+VOICE_PLACES = 4
+ZONE_COUNT = SHELL_ZONES + VOICE_PLACES
+VOICE_ZONES = tuple(range(SHELL_ZONES, ZONE_COUNT))
+#: A patch reaches this far from its middle (the chord between the directions, about an angle) and falls off smoothly:
+#: the block in its middle and the four or five around it carry it, the next ones a little of it. Where patches meet the
+#: higher one leads (a 4-norm: no seam, and two of them never add up to a peak of their own).
+PATCH_REACH = 0.50
+#: A patch's height is its drive to this power, and at a full drive this many shell radii (a block is about 0.2 wide).
+PATCH_RISE = 0.50
+PATCH_HEIGHT = 0.24
+#: The voice's: about nine blocks, round, wider as it sings louder, a little higher than any patch.
+VOICE_REACH = (0.39, 0.46)
+VOICE_HEIGHT = 0.30
+#: Fragment Strength scales both, at this value as they stand here; beyond it they grow ever less, by this share at
+#: most, so the blocks under a raised one always close the ball (``FILL_BLOCKS``).
+STRENGTH_WHOLE = 3.6
+STRENGTH_ROOM = 0.45
+#: A block is the voice's own between these heights of its place's hill, and once the place itself stands this high.
+VOICE_RIM = (0.30, 0.60)
+VOICE_SHOWN = (0.03, 0.14)
+#: The share of its patch's height a block of the shell's calmer patches rises (the rest rise all of it).
 MOUND_FOLLOW = 0.90
-#: Under every block stand this many more, one below the other (this many shell radii apart; in a tall column farther
-#: apart towards its top, as the blocks grow, so the lowest reaches its foot on the ball): a raised place is a solid heap
-#: of blocks, closed from every side. They fill their share of the ball to this much of its width (no slit between two
-#: columns); on a calm ball they stand this far (shell radii, of the ball at rest) behind their block.
-FILL_BLOCKS = 6
-FILL_STEP = 0.205
+#: Under every block stand this many more: one halfway down a raised column, one at its foot on the ball. A raised place
+#: is a solid heap of blocks, closed from every side at every height a place can have; where nothing is raised they
+#: are not drawn. They fill their share of the ball to this much of its width (no slit between two columns).
+FILL_BLOCKS = 2
 FILL_WIDTH = 0.99
-FILL_INSET = 0.05
-#: A block grows by this share per shell radius of its lift: a dome's blocks spread as it rises, and stay beside one
+#: A block grows by this share per shell radius of its lift: a hill's blocks spread as it rises, and stay beside one
 #: another.
 MOUND_GROWTH = 0.75
-#: A dome brightens towards its crest in its own hue, deeper by this share and lighter by this one, never paler.
-CREST_DEEPER = 0.60
-CREST_LIGHT = 0.20
-#: The voice's home glows in one warm family (linear light), from amber where it begins over gold to nearly white at its
-#: strongest. It takes a block over between these heights of the home, and is never darker than this share of itself.
-VOICE_AMBER = (1.0, 0.42, 0.045)
-VOICE_GOLD = (1.0, 0.66, 0.13)
-VOICE_WHITE = (1.0, 0.90, 0.60)
-VOICE_FROM = 0.03
-VOICE_FULL = 0.20
-VOICE_LEAST = 0.66
+#: A patch brightens towards its crest by this share, in its own hue.
+CREST_LIGHT = 0.16
+#: The voice is the ball's own colour where it sings, lighter by this share (as seen, not in linear light), its hue
+#: turned by at most this many degrees towards this warm one, paler by this share at its blocks' edges and by this one
+#: on their faces; a grey ball has no hue to turn and takes this white instead.
+VOICE_LIGHTER = 0.30
+VOICE_TURN = 38.0
+VOICE_WARM = 38.0
+VOICE_PALE_EDGE = 0.62
+VOICE_PALE_FACE = 0.12
+VOICE_WHITE = (1.0, 0.93, 0.80)
 
 #: The lanes: (name, lowest Hz, highest Hz, zones). The analysis spectrum's lowest bands carry the kick and the bass
 #: (mean r 0.84 with the recordings' own 30-150 Hz band, 0.46 with their 300-3400 Hz one), 281-2700 Hz the voice (0.59
 #: to 0.83 with the voice, 0.27 to 0.64 with the bass; 820-2700 Hz follows it with the least bass).
-LANES = (("low", 0.0, 240.0, 7), ("mid", 240.0, 820.0, 8), ("vowel", 820.0, 2700.0, 2),
-         ("snap", 2700.0, 6200.0, 8), ("air", 6200.0, 1.0e9, 7))
+LANES = (("low", 0.0, 240.0, 7), ("mid", 240.0, 820.0, 7), ("vowel", 820.0, 2700.0, VOICE_PLACES),
+         ("snap", 2700.0, 6200.0, 7), ("air", 6200.0, 1.0e9, 7))
 #: The analysis block the lanes' fixed sizes were read at (its magnitude bins: a 512-sample block, Sphere's own).
 REFERENCE_BINS = 256
 LOW, MID, VOWEL, SNAP, AIR = range(5)
@@ -151,12 +148,58 @@ def seen_on_shell(seen: tuple[float, float, float], phase: float, spin: str, tur
     return x, y, z
 
 
+#: Where a phrase may open, as the viewer sees it: (right, up, near) on a ring well inside the ball's face, so a place
+#: shows its sides, and on two wider ones for when the last phrase's place has just come to the middle.
+_VOICE_RINGS = tuple((math.sin(off) * math.cos(at * math.pi / 5.0), math.sin(off) * math.sin(at * math.pi / 5.0),
+                      math.cos(off)) for off in (0.62, 0.95, 1.2) for at in range(10))
+#: Two phrases that follow one another lie at least this far apart (the cosine of the angle, sixty degrees).
+VOICE_APART = 0.5
+
+
+def open_voice_place(last: tuple[float, float, float] | None, standing: Sequence[tuple[float, float, float]],
+                     now: Callable, later: Callable) -> tuple[float, float, float]:
+    """The direction on the shell where a phrase opens: on the ring the viewer sees best, away from the ``last``
+    phrase's and from the ones still ``standing``, and there for the phrase's length though the ball turns. ``now`` and
+    ``later`` take a direction in the picture to the shell's (``seen_on_shell``) at this moment and some way into the
+    phrase. The place is a block's own, so the voice always carries a whole cluster."""
+    right, up, near = now((1.0, 0.0, 0.0)), now((0.0, 1.0, 0.0)), now((0.0, 0.0, 1.0))
+    ahead = later((0.0, 0.0, 1.0))
+    places = []
+    for x, y, z in _VOICE_RINGS:
+        at = tuple(x * r + y * u + z * n for r, u, n in zip(right, up, near))
+        crowd = max((max(0.0, _dot(at, other)) for other in standing), default=0.0)
+        places.append((0.4 * crowd - 0.8 * _dot(at, ahead) - z, at))
+    # The best one that is still far enough away once it is moved onto a block.
+    blocks = (_block_near(at) for _cost, at in sorted(places) if last is None or _dot(at, last) < VOICE_APART + 0.1)
+    return next(block for block in blocks if last is None or _dot(block, last) <= VOICE_APART)
+
+
+def _dot(a, b) -> float:
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+@lru_cache(maxsize=1)
+def _blocks() -> tuple[tuple[float, float, float], ...]:
+    """Every shell block's direction."""
+    from rendering.quick.visualizer.implementations.sphere_voxel_geometry import (
+        VOXEL_INSTANCE_STRIDE_FLOATS, build_voxel_shell_instances,
+    )
+
+    rows = build_voxel_shell_instances().reshape(-1, VOXEL_INSTANCE_STRIDE_FLOATS)[:, :3].tolist()
+    return tuple((x / length, y / length, z / length) for x, y, z in rows if (length := math.sqrt(x * x + y * y + z * z)))
+
+
+def _block_near(direction: tuple[float, float, float]) -> tuple[float, float, float]:
+    """The direction of the shell's block nearest to ``direction``."""
+    return max(_blocks(), key=lambda block: _dot(block, direction))
+
+
 def _lane_zones() -> tuple[tuple[int, ...], ...]:
-    """Each lane's zones in the order its onsets visit them: every next one the free zone farthest from the lane's
-    others (dealt lane by lane in turn, so no lane is left a corner), so one step is always a leap across the shell."""
+    """Each lane's zones: every next one the free zone farthest from the lane's others (dealt lane by lane in turn, so
+    no lane is left a corner): a lane's sound is all over the ball, and so is every second one of its zones."""
     free = set(range(SHELL_ZONES))
     picked: list[list[int]] = [[] for _ in LANES]
-    picked[VOWEL] = [HOME, SECOND]
+    picked[VOWEL] = list(VOICE_ZONES)
     while free:
         for lane, (_name, _low, _high, count) in enumerate(LANES):
             if len(picked[lane]) >= count or not free:
@@ -176,7 +219,7 @@ ZONE_LANES = tuple(next(lane for lane, zones in enumerate(LANE_ZONES) if zone in
 #: The lights' lanes (Inner Glow: the voice's; Edge Glints: the highs'), and the share of all blocks one of the highs'
 #: places makes glint.
 GLINT_LANES = (SNAP, AIR)
-GLINT_BLOCKS = 0.10
+GLINT_BLOCKS = 0.04
 
 
 @lru_cache(maxsize=16)
@@ -198,21 +241,30 @@ def lane_bands(count: int, fft_bins: int) -> tuple[tuple[int, int], ...]:
     return tuple(out)
 
 
+@lru_cache(maxsize=16)
+def zone_bands(count: int, fft_bins: int) -> tuple[int, ...]:
+    """Every patch's own band of the analysis spectrum (-1: its lane has none): a lane's patches share its bands out from
+    its lowest to its highest, in the order of ``LANE_ZONES``."""
+    out = [-1] * SHELL_ZONES
+    for lane, (first, stop) in enumerate(lane_bands(count, fft_bins)):
+        if lane != VOWEL and stop > first:
+            zones = LANE_ZONES[lane]
+            for index, zone in enumerate(zones):
+                out[zone] = first + index * (stop - first) // len(zones)
+    return tuple(out)
+
+
 def zone_table_glsl() -> str:
     """The zones' directions as the shader's constant table."""
     rows = ",\n    ".join(f"vec3({x:.9f}, {y:.9f}, {z:.9f})" for x, y, z in ZONE_DIRECTIONS)
-    seen = ", ".join(f"vec3({x:.9f}, {y:.9f}, {z:.9f})" for x, y, z in HOME_SEEN)
     glint = ", ".join(f"{float(lane in GLINT_LANES):.1f}" for lane in ZONE_LANES[:SHELL_ZONES])
     return (f"const vec3 zoneDirections[{SHELL_ZONES}] = vec3[{SHELL_ZONES}](\n    {rows}\n);\n"
-            f"// Where the voice's home and its second place lie in the picture.\n"
-            f"const vec3 homeSeen[{len(HOME_SEEN)}] = vec3[{len(HOME_SEEN)}]({seen});\n"
             f"// The highs' zones light the glints beside their motion.\n"
             f"const float zoneGlint[{SHELL_ZONES}] = float[{SHELL_ZONES}]({glint});")
 
 
-__all__ = ["AIR", "BLOCK_GROWTH", "CREST_LIGHT", "FADED_GROWS", "FADED_SOLID", "FILL_BLOCKS", "FILL_STEP", "FLOW_GROWN",
-           "FLOW_REACH", "HOME",
-           "HOME_SEEN", "LANES", "LANE_ZONES", "LOW", "MID", "MOUND_FOLLOW", "MOUND_HEIGHT", "MOUND_POWER",
-           "MOUND_REACH", "MOUND_RISE", "SECOND", "SHELL_ZONES", "SNAP", "SUNG_LANES", "VOWEL", "ZONE_COUNT",
-           "ZONE_DIRECTIONS", "ZONE_LANES", "alignment", "alignment_row", "lane_bands", "seen_on_shell",
+__all__ = ["AIR", "BLOCK_GROWTH", "CREST_LIGHT", "FADED_GROWS", "FADED_SOLID", "FILL_BLOCKS", "FLOW_GROWN",
+           "FLOW_REACH", "LANES", "LANE_ZONES", "LOW", "MID", "MOUND_FOLLOW", "PATCH_HEIGHT", "PATCH_REACH", "PATCH_RISE",
+           "SHELL_ZONES", "SNAP", "SUNG_LANES", "VOICE_PLACES", "VOICE_ZONES", "VOWEL", "ZONE_COUNT", "ZONE_DIRECTIONS",
+           "ZONE_LANES", "alignment", "alignment_row", "lane_bands", "open_voice_place", "seen_on_shell", "zone_bands",
            "zone_table_glsl"]

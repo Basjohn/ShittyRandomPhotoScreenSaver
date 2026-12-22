@@ -3,7 +3,7 @@ frame block (``sphere_voxel._SPHERE_FRAME_BLOCK``, read by both Python programs,
 renderer sets it at each draw (``QuickSphereVoxelRenderer.render`` and ``_draw_scene_shadow``), split by what decides
 it:
 
-- ``state_values``: what follows the frame (the size pulse, rotation, tracer, section and incoming drives, the particle
+- ``state_values``: what follows the frame (the size pulse, rotation, tracer, section drives, the voice's places, the particle
   cohorts, the content fade, the rainbow's phase, Mirror Cubes' strength and crossfade, and the shadow layers' colour
   and offset, which follow the size pulse), the route's record (``core.visualizer_engine.sphere_native_schema``), plus
   the record's own field ``outtake`` (an admitted cohort departs: the second draw of each layer);
@@ -25,7 +25,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from widgets.spotify_visualizer.sphere_zones import ZONE_COUNT
+from widgets.spotify_visualizer.sphere_zones import VOICE_PLACES, ZONE_COUNT
 
 #: The Python programs' one block, named for the native text.
 PROGRAM = "sphere"
@@ -43,8 +43,7 @@ DROPPED_MEMBERS = frozenset({"uTargetSize"})
 CORE_FILLED = {"uFade": "u_fade"}
 #: The program's members the frame decides (the record's); every other one is a setting.
 STATE_MEMBERS = frozenset({
-    "uSectionDrives", "uRotationPhase", "uSizePulse", "uTracerDrive", "uTracerPhase", "uIncomingDrive",
-    "uIncomingDensity", "uIncomingSection", "uIncomingPreviousSection", "uIncomingBlend", "uCohortCount",
+    "uSectionDrives", "uRotationPhase", "uSizePulse", "uTracerDrive", "uTracerPhase", "uVoicePlaces", "uCohortCount",
     "uCohortProgress", "uCohortStrength", "uCohortDensity", "uCohortVelocity", "uCohortBounce", "uCohortSection",
     "uCohortLane", "uCohortOuttake", "uRainbowPhase", "uMirror", "uBackdropBlend"})
 #: The layered members the frame decides, by layer: the shadow layers' colour (its alpha follows the size pulse) and
@@ -229,11 +228,7 @@ def state_values(logical: Any, presentation: Any, reflection: Any) -> tuple[dict
         "uSizePulse": float(state.size_pulse),
         "uTracerDrive": float(state.tracer_drive),
         "uTracerPhase": float(state.tracer_phase),
-        "uIncomingDrive": float(state.incoming_drive),
-        "uIncomingDensity": float(state.incoming_density),
-        "uIncomingSection": int(state.incoming_section),
-        "uIncomingPreviousSection": int(state.incoming_previous_section),
-        "uIncomingBlend": float(state.incoming_blend),
+        "uVoicePlaces": tuple(state.voice_places) or (0.0,) * (3 * VOICE_PLACES),
         "uRainbowPhase": math.fmod(max(0.0, float(logical.logical_timestamp))
                                    * float(parameters["sphere_taste_the_rainbow_speed"]), 1.0),
         "uMirror": float(mirror),
