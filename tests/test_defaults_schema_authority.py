@@ -485,7 +485,7 @@ def test_resolved_runtime_consumers_do_not_rebuild_product_defaults() -> None:
     # Visualizer card Settings are repaired against canonical Widgets state at
     # admission, then supplied as one complete presentation payload. Resize/QML
     # consumers do not maintain another colour/shadow/border default table.
-    assert '"border_width": resolve_card_border_width_px(widgets)' in visualizer_binding
+    assert '"border_width": drawn_card_border_width_px(widgets)' in visualizer_binding
     assert 'QuickShadowSnapshot.from_mapping(shadow_values)' in visualizer_binding
     assert "technical_config=resolve_technical_config(technical_cache, mode)" in visualizer_binding
     assert "_DEFAULT_BACKGROUND_COLOR" not in presentation

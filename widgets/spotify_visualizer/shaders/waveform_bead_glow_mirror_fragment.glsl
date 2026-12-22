@@ -101,6 +101,7 @@ layout(location = 2) flat in vec4 vDye;
 layout(location = 3) flat in vec4 vGlow;
 layout(location = 4) flat in vec4 vState;
 layout(location = 5) flat in float vShown;
+layout(location = 6) flat in float vLead;
 layout(location=0) out vec4 FragColor;
 #ifdef SRPSS_NO_EMISSION
 vec4 Emission;
@@ -226,6 +227,9 @@ vec4 ballMiss(vec3 ray) {
     vec3 nearest=(from-dot(from,ray)*ray)/vBall.w;
     return vec4(nearest,length(nearest));
 }
+// The night is a little lighter above than below: a ball's outline is brightest at its crown and thins toward its
+// foot, so it reads as round. An even line all the way round reads as a flat ring.
+float crown(vec3 outward, vec3 up) { float high=0.5+0.5*dot(outward,up); return mix(0.16,1.35,high*high*(3.0-2.0*high)); }
 vec3 dyeAt(vec4 colour, float gradedShare) { return gradedShare>0.5?graded(colour.rgb,vBall.x):colour.rgb; }
 // A small round light on the ball's disc (radii), never finer than its pixels: a distant bead's dims, it does not
 // flicker.
@@ -250,11 +254,23 @@ void main() {
     float past=miss.w-1.0, reach=max(vState.z/vBall.w,1e-3);          // radii
     float rest=max(0.0,1.0-past/reach);
     float halo=past<0.0?exp(past*3.4):exp(-past/(0.17*reach))*rest*rest;
-    vec3 light=glowLight()*1.15*halo;
+    vec3 toEye=normalize(uEye-vBall.xyz);
+    vec3 side=sideOf(toEye), up=cross(toEye,side);
+    float crowned=crown(miss.xyz/max(miss.w,1e-3),up);
+    // The glow leans to the crown with the outline, evenly again further out.
+    vec3 light=glowLight()*1.15*halo*mix(0.55+0.45*crowned,1.0,clamp(past/(0.5*reach),0.0,1.0));
     // The lit rim: a fine soft line on the outline itself, over the ribbons. It sets the ball off from a ribbon of its
     // own colour, and covers the pixels where a bright ribbon behind starts and stops.
     float width=max(0.03,1.1*fwidth(miss.w)), along=(miss.w-1.0)/width;
-    light+=(dyeAt(vDye,vDye.w)*0.55+glowLight()*0.30)*vState.x*exp(-along*along);
+    // The leader's never sinks under a crossing ribbon, and blue, dark to the eye at full light, is lifted some.
+    vec3 dye=dyeAt(vDye,vDye.w);
+    float dark=dot(dye,LUMA)/max(max(dye.r,max(dye.g,dye.b)),1e-3);
+    float lifted=mix(1.0,1.0+0.9*smoothstep(0.45,0.10,dark),vLead);
+    light+=(dye*0.55+glowLight()*0.30)*vState.x*exp(-along*along)*max(crowned,0.40*vLead)*lifted;
+    // The leading bead carries a lit heart, away from its highlight; its echoes are clear glass. It is drawn here, over
+    // the ribbon the bead runs on, which would cut a light inside the ball in half.
+    vec2 heart=vec2(dot(miss.xyz,side),dot(miss.xyz,up))-vec2(0.12,-0.16);
+    light+=(mix(dye,vec3(1.0),0.22)*0.8+glowLight()*0.35)*vState.x*vLead*lifted*exp(-dot(heart,heart)*13.0);
 
     // The ball itself, as light: the floor shows a soft column of it, never its glass.
     light+=dyeAt(vDye,vDye.w)*vState.x*(1.0-smoothstep(0.75,1.0,miss.w));

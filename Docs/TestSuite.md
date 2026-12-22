@@ -611,16 +611,13 @@ per test file. Two processes are a maximum **within this checkout**; this is
 not a cross-worktree lock. Agents must coordinate concurrent GPU-heavy runs.
 
 Each batch writes a continuously updated, **verbose per-test progress** log in
-`logs/pytest_chunked/<unique-run-id>/batch_NN.log`, with `plan.json` (complete
-file allocation) and `summary.json` (results). The 900-second timeout applies
-to **each smaller batch**, not a quarter of the 16,000-test suite; `-o
-faulthandler_timeout=60` prints Python thread stacks into the batch log on a
-stall. On Windows, the parent also tries a DbgHelp native `.dmp` of a still-
-running child before terminating its process tree. No failed batch silently
-blocks the next; all logs survive independently, and return status remains RED.
-The default scheduler does not automatically retry each failed file: use a
-focused diagnosis instead. The previous `pytest-chunk` four-way/serial mode
-is retired for the normal full-suite button.
+`logs/pytest_chunked/<unique-run-id>/batch_NN.log`, with `plan.json` (complete file allocation) and `summary.json`
+(results). The 900-second timeout applies to **each smaller batch**, not a quarter of the 16,000-test suite; `-o
+faulthandler_timeout=60` prints Python thread stacks into the batch log on a stall. On Windows, the parent also tries a
+DbgHelp native `.dmp` (of the interpreter, not of the virtual environment's launcher that waits on it) of a
+still-running child before terminating its process tree. No failed batch silently blocks the next; all logs survive
+independently, and return status remains RED. The default scheduler does not automatically retry each failed file: use a
+focused diagnosis instead. The previous `pytest-chunk` four-way/serial mode is retired for the normal full-suite button.
 
 **GODZIP Foundry → CMD → Zip Run + New Logs** captures newly written
 `logs/pytest_chunked/<run-id>/*.{log,dmp}` and the JSON plan/summary, plus
@@ -632,6 +629,8 @@ sensitive data and must be reviewed before sharing.
 
 ```powershell
 python tests/run_chunked.py --isolated --jobs 2 --timeout-seconds 300
+python tests/run_chunked.py --split 4 --jobs 2 tests/test_studio_drag_coalescing.py   # one slow file, in parts
+python tests/run_chunked.py --split 6 --jobs 3 tests/test_waveform_beads.py            # 7 minutes in one piece
 python tests/run_chunked.py --isolated --changed --base HEAD~3
 ```
 

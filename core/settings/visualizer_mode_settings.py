@@ -2386,7 +2386,8 @@ def _waveform_ribbon() -> ModeSettings:
         'light, like a city at night on a wet street. Reflectivity sets how strong it is.'))
     more = {'floor_wetness':' The wetter, the more a floor seen from above still mirrors.',
             'floor_streak':' How far a reflection is drawn out: the length of Streaks, the softness of a Soft Mirror, the '
-                           'size of Light Pools. A Mirror stays crisp.'}
+                           'size of Light Pools. A Mirror stays crisp.',
+            'floor_ripples':' How far the puddles\' surface bends what they reflect: calm between beats, stirred on one.'}
     for key,label,low,high,bucket in (
         ('spark_count','Count',0.,float(MAX_BURST),'sparks'),('strand_count','Count',0.,8.,'strands'),
         ('spark_lifetime','Lifetime',.2,8.,'sparks'),('spark_drift','Drift',0.,3.,'sparks'),
@@ -2407,6 +2408,7 @@ def _waveform_ribbon() -> ModeSettings:
         ('fog_drift','Atmosphere Drift',0.,2.,'mist'),('floor_reflection','Reflectivity',0.,8.,'floor'),
         ('floor_brightness','Surface Brightness',0.,3.,'floor'),('floor_wetness','Wetness',0.,1.,'floor'),
         ('floor_streak','Reflection Spread',0.,1.,'floor'),('floor_column','Column Fade',.1,20.,'floor'),
+        ('floor_ripples','Ripples',0.,1.,'floor'),
         ('bloom','Bloom',0.,1.,'lens')):
         entries.append(Range(prefix+key,label+':',low,high,bucket=bucket,when=switched.get(bucket,()),
                              logical=key.startswith('strand_'),percent=key=='strand_fade',scale=10000 if key=='fog_density' else 100,
@@ -2503,6 +2505,13 @@ def _waveform_ribbon() -> ModeSettings:
                     Slider(prefix+'floor_give','Floor Give:',0.,1.,bucket='floor',
                            tooltip='Lets the wet floor yield in a soft dent where a ribbon comes down onto it, so the '
                                    'ribbon dips in instead of flattening along the surface. 0 is a rigid floor.'),
+                    Slider(prefix+'floor_puddles','Puddles:',0.,1.,percent=True,bucket='floor',
+                           tooltip='How much water stands in the floor\'s hollows. The puddles mirror the ribbons and the '
+                                   'ground between them stays dark and rough. 0% is a floor without puddles.'),
+                    Slider(prefix+'floor_puddle_size','Puddle Size:',2.,20.,bucket='floor',decimals=1,
+                           tooltip='How wide the hollows are (world units).'),
+                    Slider(prefix+'floor_puddle_edge','Shore Roughness:',0.,1.,percent=True,bucket='floor',
+                           tooltip='From smooth, rounded puddles to shores broken up by stones and grit.'),
                     Slider(prefix+'floor_light_far','Far Surface Level:',0.,1.,bucket='floor',
                            tooltip='Concrete brightness far from the ribbons, as a share of its lit level.'),
                     Slider(prefix+'exposure','Exposure:',.2,2.,bucket='lens'),

@@ -34,6 +34,7 @@ Item {
     // baseline; Normal keeps both Loaders below inactive.
     property string surfaceMaterial: "normal"
     property real surfaceOpacityAdjust: 0.0
+    property bool guard: true
     property color normalSurfaceColor: surfaceColor
     property color normalSubmenuSurfaceColor: submenuSurfaceColor
     property var surfaceBackdrop: null
@@ -139,6 +140,7 @@ Item {
                 material: menuRoot.surfaceMaterial
                 opacityAdjust: menuRoot.surfaceOpacityAdjust
                 cornerRadius: menuSurface.radius
+                legibilityPanel: menuRoot.guard
                 contentInset: 6.0
                 normalColor: menuRoot.surfaceColor
                 tintColor: menuRoot.surfaceColor
@@ -355,6 +357,7 @@ Item {
                                 material: menuRoot.surfaceMaterial
                                 opacityAdjust: menuRoot.surfaceOpacityAdjust
                                 cornerRadius: submenuSurface.radius
+                                legibilityPanel: menuRoot.guard
                                 contentInset: 4.0
                                 normalColor: menuRoot.submenuSurfaceColor
                                 tintColor: menuRoot.submenuSurfaceColor

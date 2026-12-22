@@ -7,12 +7,14 @@ layout(std140, binding = 0) uniform buf {
     float qt_Opacity;
     vec2 effectSize;
     vec2 cardSize;
-    float cornerRadius;
+    vec4 cornerRadii;   // top left, top right, bottom right, bottom left
     vec4 glowColor;
 };
 void main() {
     vec2 p = (qt_TexCoord0 - vec2(0.5)) * effectSize;
-    float radius = clamp(cornerRadius, 0.0, min(cardSize.x, cardSize.y) * 0.5);
+    float corner = p.y < 0.0 ? (p.x < 0.0 ? cornerRadii.x : cornerRadii.y)
+                             : (p.x < 0.0 ? cornerRadii.w : cornerRadii.z);
+    float radius = clamp(corner, 0.0, min(cardSize.x, cardSize.y) * 0.5);
     vec2 q = abs(p) - cardSize * 0.5 + vec2(radius);
     float distanceToEdge = length(max(q, vec2(0.0)))
         + min(max(q.x, q.y), 0.0) - radius;

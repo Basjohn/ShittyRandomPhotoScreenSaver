@@ -12,6 +12,8 @@
 #include <QtCore/QAtomicInteger>
 #include <QtCore/QJsonObject>
 #include <QtCore/QMutex>
+#include "mesh_shader_pass.h"
+
 #include <QtGui/QColor>
 #include <QtGui/QOpenGLContext>
 #include <rhi/qrhi_platform.h>
@@ -22,6 +24,8 @@ namespace srpss_core {
 
 bool WarmUnit::create() const
 {
+    if (mesh)
+        return mesh->create();
     if (post)
         return graphics ? post->createWarmUnit(graphics) : (compute && post->createWarmUnit(compute));
     return graphics ? graphics->create() : (compute && compute->create());

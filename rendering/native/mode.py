@@ -459,6 +459,30 @@ class ModeStream:
 
 
 @dataclass(frozen=True)
+class MeshShader:
+    """ABI 86 (N6.7): a mesh stage (and a task stage) as SPIR-V (``tools/mesh_shader_bake.py``), drawing ``groups``
+    workgroups (each a number or a name, as a compute entry's) in a pass's vertex stage's place where the device has mesh
+    shaders; elsewhere the pass draws its vertex form. They read the uniform blocks and storage the pass's packs declare."""
+
+    mesh: bytes
+    groups: tuple[int | str, int | str, int | str]
+    task: bytes = b""
+
+    def __post_init__(self) -> None:
+        if not self.mesh or len(self.groups) != 3:
+            raise ValueError("a mesh shader is its mesh stage's SPIR-V and three workgroup counts")
+
+    def declaration(self) -> dict:
+        entry: dict[str, Any] = {"groups": [g if isinstance(g, str) else int(g) for g in self.groups]}
+        if self.task:
+            entry["task"] = True
+        return entry
+
+    def packs(self) -> list[bytes]:
+        return [bytes(self.mesh), *([bytes(self.task)] if self.task else [])]
+
+
+@dataclass(frozen=True)
 class PassGeometry:
     """N3.2 (D15 point 1): a pass's own vertex stage and geometry. Counts are a number or a name the record (a u32
     field) or the settings fill; ``vertices`` may be ``"mesh"`` (the mesh's), ``instances`` ``"mesh"`` (the instance
@@ -482,6 +506,7 @@ class PassGeometry:
     batches: str | None = None
     batch_count: str | None = None
     draw_parameters_pack: bytes = b""
+    mesh_shader: MeshShader | None = None              # ABI 86: drawn in the vertex stage's place where it can be
 
     def __post_init__(self) -> None:
         if self.topology not in TOPOLOGIES:
@@ -492,6 +517,8 @@ class PassGeometry:
             raise ValueError("an indirect draw names its draw_count, a batched draw its batch_count")
         if self.draw_parameters_pack and self.batches is None:
             raise ValueError("a draw-parameters pack belongs to a batched draw")
+        if self.mesh_shader is not None and (self.batches or self.indirect or self.front_face not in ("ccw", "cw")):
+            raise ValueError("a mesh shader replaces a plain draw with one front face")
 
     def declaration(self) -> dict:
         entry: dict[str, Any] = {"vertex": True, "topology": self.topology}
@@ -509,13 +536,18 @@ class PassGeometry:
             entry["cull"] = self.cull
         if self.front_face != "ccw":
             entry["front_face"] = self.front_face
+        if self.mesh_shader is not None:
+            entry["mesh_shader"] = self.mesh_shader.declaration()
         return entry
 
     def packs(self) -> list[bytes]:
-        """The packs after the fragment's: the vertex pack, and a batched draw's draw-parameters pack (empty: none)."""
+        """The packs after the fragment's: the vertex pack, a batched draw's draw-parameters pack (empty: none), and a
+        mesh shader's stages (the mesh stage, then the task stage it has)."""
         packs = [bytes(self.vertex_pack)]
         if self.batches is not None:
             packs.append(bytes(self.draw_parameters_pack))
+        if self.mesh_shader is not None:
+            packs.extend(self.mesh_shader.packs())
         return packs
 
 
@@ -1348,7 +1380,7 @@ __all__ = ["BLEND_FACTORS", "BLEND_OPS", "BUILTIN_QUAD_MESH", "BlendState", "COM
            "COMPUTE_TRIGGERS", "MAX_ENVIRONMENT_SIDE", "MAX_ENVIRONMENT_STEPS", "PASS_VIEWPORTS", "MAX_COMPUTE_BINDINGS", "MAX_STORAGE_BUFFERS",
            "MAX_STORAGE_IMAGES", "STORAGE_ACCESS", "STORAGE_IMAGE_FORMATS", "StorageBuffer", "StorageImage",
            "MAX_BATCHES", "MAX_TARGETS", "MAX_TARGET_COLOUR", "MAX_TARGET_SAMPLES", "MODE_CARD_KEYS", "MODE_CORE_MEMBERS",
-           "MeshAttribute", "ModePass", "ModeStream", "ModeTarget", "NativeMode", "PASS_BLENDS", "PassGeometry",
+           "MeshAttribute", "MeshShader", "ModePass", "ModeStream", "ModeTarget", "NativeMode", "PASS_BLENDS", "PassGeometry",
            "PassOutput", "PassSampler", "RecordLayout", "STREAM_KINDS", "TOPOLOGIES",
            "SAMPLER_COMPARES", "SAMPLER_FILTERS", "SAMPLER_MIPS", "SAMPLER_WRAPS", "TARGET_FORMATS", "TARGET_RESOLVES", "TargetAttachment", "UpscaleStep", "mode_blocks",
            "mode_card", "program_json", "schema_table_entry"]

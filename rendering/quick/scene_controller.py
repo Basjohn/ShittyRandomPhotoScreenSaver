@@ -1131,8 +1131,9 @@ class QuickSceneController(QObject):
                 raise RuntimeError(f"DisplayScene.qml rejected context-menu property {name}")
         return True
 
-    def apply_context_menu_surface_material(self, material: str, opacity_adjust: float = 0.0) -> bool:
-        """Project the Context Menu's surface material (the Widget Theme baseline)."""
+    def apply_context_menu_surface_material(self, material: str, opacity_adjust: float = 0.0,
+                                            guard: bool = True) -> bool:
+        """Project the Context Menu's surface material (the Widget Theme baseline) and its legibility guard."""
 
         from .widgets.surface_material import normalize_surface_material
 
@@ -1140,6 +1141,7 @@ class QuickSceneController(QObject):
         if root is None or not self._readiness.admission_open:
             return False
         root.setProperty("contextMenuSurfaceOpacityAdjust", opacity_adjust)
+        root.setProperty("contextMenuGuard", bool(guard))
         from core.settings.surface_opacity import adjusted_surface_density
         for authored, projected in (("contextMenuSurfaceColor", "contextMenuNormalSurfaceColor"),
                                     ("contextSubmenuSurfaceColor", "contextSubmenuNormalSurfaceColor")):

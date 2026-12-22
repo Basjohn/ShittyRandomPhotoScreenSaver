@@ -278,7 +278,7 @@ class SettingsSession:
             before = self.begin_widget_theme
             if before is _UNREAD:
                 return ["<Widget theme state unreadable>"]
-            changed = theme.colors != before.colors or theme.surface_material != before.surface_material
+            changed = theme.colors != before.colors or theme.values != before.values
         except Exception:
             return ["<Widget theme state unreadable>"]
         return ["active Widget theme changed"] if changed else []

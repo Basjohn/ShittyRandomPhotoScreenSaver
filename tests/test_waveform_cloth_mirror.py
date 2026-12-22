@@ -147,6 +147,8 @@ def test_a_polished_floor_shows_a_picture_of_the_cloth(native_core):
         dull, polished = drawn(1, floor_reflection=(0., 0.)), drawn(2, floor_reflection=(8., 8.), floor_style="Mirror")
         spread = {style: drawn(3+i, floor_reflection=(8., 8.), floor_streak=(1., 1.), floor_style=style)
                   for i, style in enumerate(("Mirror", "Soft Mirror", "Light Pools"))}
+        behind = [drawn(6+i, floor_reflection=(reflection,)*2, floor_streak=(1., 1.), floor_style=style, turn=np.pi)
+                  for i, (reflection, style) in enumerate(((0., "Mirror"), (8., "Mirror"), (8., "Soft Mirror")))]
     finally:
         capture.close()
     moved = (polished-dull).sum(-1)
@@ -156,12 +158,14 @@ def test_a_polished_floor_shows_a_picture_of_the_cloth(native_core):
     # A picture, not a glow: cloth darker than the floor darkens it (reflected light alone can only add).
     assert (moved[changed] < 0).mean() > .5
 
-    def edges(image):
-        return float((np.diff((image-dull).sum(-1), axis=1).astype(float)**2).sum())
+    def edges(image, floor=dull):
+        return float((np.diff((image-floor).sum(-1), axis=1).astype(float)**2).sum())
 
     assert (spread["Mirror"] == polished).all()                                # a Mirror stays crisp at any spread,
     for style in ("Soft Mirror", "Light Pools"):                               # and the other two soften it.
         assert edges(spread[style]) < .7*edges(polished), style
+    dull, crisp, soft = behind                                                 # So it is from behind the ribbons too.
+    assert edges(crisp, dull) > 0. and edges(soft, dull) < .7*edges(crisp, dull)
 
 
 def _compiled(**settings):
@@ -182,6 +186,30 @@ def test_cloth_drawn_out_into_columns_is_light(style, light):
     sent = project(_scene(1., 4., style).logical)
     assert sent[member_name("ribbon", "uWeave")][0] == 1.
     assert (sent[member_name("ribbon_mirror", "uWeave")][0] == 0.) is light
+
+
+def _mirror_member(style, spread, passage):
+    """``uMirror`` with Reflection Spread ``spread`` (its quiet and loud end) at one moment of the music."""
+    from rendering.quick.scene3d.waveform_plan import mirror_values
+    from tests.test_waveform_pulse_rim import _settled, _state
+
+    values, configuration, _model, snapshot = _settled(floor_reflection=[4., 4.], floor_style=style, floor_streak=spread)
+    return mirror_values(_state(values, configuration, replace(snapshot, passage=passage)).scene)[1]
+
+
+@pytest.mark.parametrize("spread", [[.1, .9], [.9, .1]])
+def test_the_music_swells_light_pools_and_never_slides_them(spread):
+    """Their cells were laid out by the radius of the moment, so every lamp moved over the floor as it grew."""
+    (_s, first, small), (_t, second, large) = (_mirror_member("Light Pools", spread, passage) for passage in (0., 1.))
+    assert small != large
+    assert first == second == pytest.approx(max(small, large))
+
+
+def test_a_soft_mirror_the_music_takes_to_no_spread_is_still_one():
+    """Its tone was chosen by its softness, so the picture's brightness stepped as the spread left 0."""
+    soft = [_mirror_member("Soft Mirror", [0., .8], passage)[1] for passage in (0., .5)]
+    assert soft[0] == 0. < soft[1]
+    assert _mirror_member("Mirror", [0., .8], .5)[1] < 0.
 
 
 def test_fold_shade_reaches_the_shadow():

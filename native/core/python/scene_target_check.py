@@ -172,7 +172,7 @@ class Scene:
 
     def __init__(self, core, engine, host, card: tuple[int, int], dpr: float, packs: dict, *, samples: int = 1,
                  ambient: tuple[int, int] = AMBIENT, glow: float = 1.0, passes=None, targets=None,
-                 settings: dict | None = None) -> None:
+                 settings: dict | None = None, buffers=()) -> None:
         from PySide6.QtCore import QUrl
         from PySide6.QtQml import QQmlComponent
         from PySide6.QtQuick import QQuickItem
@@ -195,7 +195,8 @@ class Scene:
         values = settings if settings is not None else dict(st.settings(ambient_size=ambient), u_glow=float(glow))
         self.mode.program(passes if passes is not None else st.passes(packs),
                           values, targets=targets if targets is not None else st.targets(samples=samples,
-                                                                                         ambient_size=ambient))
+                                                                                         ambient_size=ambient),
+                          buffers=buffers)
         self.mode.card(_card(card, self.dpr))
 
     def resize(self, card: tuple[int, int]) -> None:

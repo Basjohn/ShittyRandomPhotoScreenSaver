@@ -925,6 +925,10 @@
           6.0,
           6.0
         ],
+        "waveform_ribbon_floor_ripples": [
+          0.15,
+          0.4
+        ],
         "waveform_ribbon_bloom": [
           0.14,
           0.14
@@ -983,6 +987,9 @@
         "waveform_ribbon_floor_colour": 1.8,
         "waveform_ribbon_floor_light_reach": 35.0,
         "waveform_ribbon_floor_give": 0.17445054945054914,
+        "waveform_ribbon_floor_puddles": 0.0,
+        "waveform_ribbon_floor_puddle_size": 7.0,
+        "waveform_ribbon_floor_puddle_edge": 0.6,
         "waveform_ribbon_floor_light_far": 0.2,
         "waveform_ribbon_exposure": 1.0,
         "waveform_ribbon_gradient_share": 0.7398030942334739,

@@ -64,10 +64,12 @@ namespace srpss_core {
 // stored callable: the core never imports msvcp140.dll (the process's copy is shiboken6's, older than the compiler's;
 // a stored callable's empty-call path is one of its symbols), test_native_core_host guards it.
 class PostStages;
+class MeshShaderPass;
 struct WarmUnit
 {
-    QRhiGraphicsPipeline *graphics = nullptr;   // one of the two is set
+    QRhiGraphicsPipeline *graphics = nullptr;   // one of the three is set
     QRhiComputePipeline *compute = nullptr;
+    MeshShaderPass *mesh = nullptr;             // ABI 86: a pass's mesh pipeline (the core's own, never primed)
     PostStages *post = nullptr;                 // a post stage's pipeline: created through its build fault ordinal
     QString what;
     bool create() const;

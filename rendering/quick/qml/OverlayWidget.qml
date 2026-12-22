@@ -224,6 +224,8 @@ Item {
     property alias cardSurfaceLegibilityInk: card.surfaceLegibilityInk
     property alias cardSurfaceBackdrop: card.surfaceBackdrop
     property alias cardSurfaceTextColor: card.surfaceTextColor
+    property alias cardGuard: card.guard
+    property bool cardHeaderGuard: true
     // Child controls with their own surface (Media's volume track and mute button) follow it.
     readonly property alias cardSurfaceMaterialActive: card.surfaceMaterialActive
     readonly property alias cardBorderMaterialActive: card.borderSurfaceMaterialActive
@@ -238,6 +240,8 @@ Item {
         ? cardBorderWidth / Math.max(0.05, presentationScale)
         : cardBorderWidth
     property alias cardCornerRadius: card.cornerRadius
+    property alias cardCornerRadii: card.cornerRadii
+    readonly property alias cardMixedCorners: card.mixedCorners
     property alias cardPadding: card.padding
     // Production ordinary cards project their shadow into the display-level
     // underlay so no widget shadow can overpaint another widget's content.
@@ -282,6 +286,10 @@ Item {
     property real interactionGlowWidth: authoredCardWidth
     property real interactionGlowHeight: authoredRoot.height
     property real interactionGlowCornerRadius: cardCornerRadius
+    // A family whose glow follows another shape sets the radius; the card's own shape follows its four corners.
+    readonly property vector4d interactionGlowCornerRadii: interactionGlowCornerRadius === cardCornerRadius
+        ? cardCornerRadii : Qt.vector4d(interactionGlowCornerRadius, interactionGlowCornerRadius,
+                                        interactionGlowCornerRadius, interactionGlowCornerRadius)
 
     Loader {
         id: customLayoutInputBlockerLoader
@@ -347,6 +355,7 @@ Item {
                 distancePx: overlayWidget.widgetGlowDistance
                 glowColor: overlayWidget.widgetGlowColor
                 cornerRadius: overlayWidget.interactionGlowCornerRadius
+                cornerRadii: overlayWidget.interactionGlowCornerRadii
             }
         }
 

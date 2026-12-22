@@ -481,4 +481,8 @@
 // 85 (Docs/Guides/Upscalers_DLSS_FSR.md, 22 Dec): a target with a "scale" is allocated at its content's exact size (a
 //    bucket before), so both upscalers read every input from its image's first row: DLSS broke the picture on a base of 21
 //    or 32 rows, and FSR copied its three inputs. Python's scene pixels for a scaled scene follow (card_geometry).
-#define SRPSS_NATIVE_CORE_ABI 85
+// 86 (Docs/Tasks/Design/N6_7_Mesh.md, 22 Dec; Vulkan only): a geometry pass may carry a mesh stage and a task stage as
+//    SPIR-V after its vertex packs ("mesh_shader": {"groups": [x, y, z], "task": bool}), drawn in the vertex stage's
+//    place where the device has VK_EXT_mesh_shader; elsewhere the pass draws its vertex form. mesh_shader_counts().
+//    Backward compatible: a program without one draws exactly as before.
+#define SRPSS_NATIVE_CORE_ABI 86

@@ -107,6 +107,13 @@ it, and the frozen release gate is the only box.
   same capture on the same module then passed all 5455 frames, and fourteen fresh players over inputs 0-199 agreed on
   every frame. On a recurrence keep that run's deliveries and `failing_frames` and rerun only the repeat on them before
   changing anything.
+- **A test process stuck after its parent died (22 Dec, seen once).** One of four pytest processes over
+  `test_waveform_beads.py` stayed alive 40 minutes after the script that started it hit its own 105 s limit and died:
+  one thread, no CPU, about 105 s of CPU used, so it froze about when its output pipe closed. It was stopped without a
+  dump. Not reproduced: 24 short runs (half with the pipe closed), and four processes over the same tests whose parent
+  died mid-run, all exited. The saver was not seen to do this. If it returns: save
+  `run_chunked._write_windows_timeout_dump` of it before stopping it (that dump holds the real process since 22 Dec),
+  and read the last thread's stack.
 
 #### UI frozen after closing a Studio, recovered by itself (operator 6 Nov 21:56, Extruded Bubble, Wine Ice Acrylic)
 

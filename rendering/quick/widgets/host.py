@@ -22,7 +22,7 @@ from PySide6.QtCore import (
     QAbstractAnimation, QEasingCurve, QObject, QPointF, Property, Signal, Slot,
     QVariantAnimation,
 )
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QColor, QVector4D
 from PySide6.QtQml import QQmlContext
 from PySide6.QtQuick import QQuickItem
 from shiboken6 import isValid as _is_valid_qobject
@@ -168,6 +168,8 @@ class OverlayCardStyle:
     # Runtime family adapters still project the live Settings-owned value.
     border_width: float = 4.0
     corner_radius: float = 8.0
+    # Four radii (top left, top right, bottom right, bottom left) when they may differ; None: ``corner_radius`` on all.
+    corner_radii: tuple[float, float, float, float] | None = None
     padding: float = 8.0
     shadow_enabled: bool = True
     shadow_color: QColor = field(default_factory=lambda: QColor(0, 0, 0, 150))
@@ -199,6 +201,16 @@ class OverlayCardStyle:
     surface_text_color: QColor = field(
         default_factory=lambda: QColor(255, 255, 255, 230)
     )
+    # Legibility guards: whether a material face holds a contrast floor under its text. The Media bar and the volume
+    # track have their own, never the card's (``ui.appearance_roles``).
+    guard: bool = True
+    header_guard: bool = True
+    media_controls_guard: bool = False
+    media_volume_guard: bool = False
+
+    @property
+    def drawn_corner_radii(self) -> QVector4D:
+        return QVector4D(*(self.corner_radii or (self.corner_radius,) * 4))
 
 
 _CARD_STYLE_BINDINGS: tuple[tuple[str, str], ...] = (
@@ -207,6 +219,7 @@ _CARD_STYLE_BINDINGS: tuple[tuple[str, str], ...] = (
     ("cardBorderColor", "border_color"),
     ("cardBorderWidth", "border_width"),
     ("cardCornerRadius", "corner_radius"),
+    ("cardCornerRadii", "drawn_corner_radii"),
     ("cardPadding", "padding"),
     ("cardShadowEnabled", "shadow_enabled"),
     ("cardShadowColor", "shadow_color"),
@@ -225,6 +238,8 @@ _CARD_STYLE_BINDINGS: tuple[tuple[str, str], ...] = (
     ("cardHeaderSurfaceOpacityAdjust", "header_surface_opacity_adjust"),
     ("cardSurfaceOpacityAdjust", "surface_opacity_adjust"),
     ("cardSurfaceTextColor", "surface_text_color"),
+    ("cardGuard", "guard"),
+    ("cardHeaderGuard", "header_guard"),
 )
 
 

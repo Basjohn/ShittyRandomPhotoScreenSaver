@@ -137,6 +137,7 @@ layout(location = 3) flat out vec4 vGlow;              // the glow's colour, its
 // Share of light, a viewport pixel's width there and the halo's reach (world units), 1 when the glow is graded.
 layout(location = 4) flat out vec4 vState;
 layout(location = 5) flat out float vShown;             // how much of a pixel a distant bead covers: it dims, it does not flicker
+layout(location = 6) flat out float vLead;              // 1 for the bead that leads, 0 for its echoes and an idle one (their glow's share)
 
 const float GLOW_GAIN=2.0;       // times brighter on top at a full drive
 const float HALO_REACH=1.5;      // bead radii the glow covers past the shell when still
@@ -167,6 +168,7 @@ void main() {
     vDye=own?vec4(uBeadColour.rgb,0.0):vec4(b.colour.rgb,1.0);
     vGlow=vec4(glowOwn?uBeadGlowColour.rgb:vDye.rgb,uBeadLook.x*(1.0+GLOW_GAIN*drive)*b.glow.y);
     vState=vec4(b.colour.w,pixel,reach,glowOwn?0.0:vDye.w);
+    vLead=smoothstep(0.90,1.0,b.glow.y);
     // The ball moves as its centre's axial projection does (``axialShift``), round as it is.
     gl_Position=srpssTargetClip(axialShift(uMvp,centre,uMvp*vec4(vWorld,1.0)),uViewport,u_target_px);
 }

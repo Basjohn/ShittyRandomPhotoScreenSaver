@@ -232,6 +232,9 @@ TOP_GIVE_BACK = 1.5
 # moved more and visible floor contact rose by up to .9 points (Preset 7); at 5 of the mode's own envelope sigmas (a
 # Group Wave set is 3.5 carrier wavelengths wide) it equals the fixed view's on every preset at a 1282x1005 card.
 TROUGH_LOOKAHEAD = 5.
+# How soon (seconds) the lift counts what a history's oldest end is about to be drawn on from: three times
+# TROUGH_ATTACK, by when its two stages have all but arrived.
+DRAWN_ON_LOOKAHEAD = 3.*TROUGH_ATTACK
 # Height Shift options (operator, 5 Nov). Static Height holds every ribbon at a constant STATIC_HEIGHT_LIFT through every
 # passage (the former top of the shift; unchanged when the dynamic limit rose).
 # Tilt Shift: while the lift moves, the side the history travels toward leads by TILT_LEAD seconds of lift velocity
@@ -564,6 +567,12 @@ def _limit_fold(values,free,limit):
         tilted[low:end] = np.maximum.accumulate(tilted[low:end])
         tilted[start:high] = np.minimum.accumulate(tilted[start:high][::-1])[::-1]
         values[start:end] = tilted[start:end]-ramp[start:end]
+
+
+def _oldest(x):
+    """Each ribbon's oldest knot in ``x`` (ribbons x ring slots): x rises from it round the ring, whose slots turn with
+    every new knot, so no fixed column is an end of the history."""
+    return x.argmin(axis=1)
 
 
 def _roll(rows,cells,fill):
@@ -1686,22 +1695,33 @@ class WaveformDynamics:
         return x,y,z
 
     @staticmethod
-    def _drawn_on_depth(height,hang,x,low,high):
+    def _drawn_on_depth(height,hang,x,low,high,phase=0.,ahead=0):
         """Per ribbon: how deep its lower edge hangs where it is drawn on past its own history inside [low, high], or
-        None where the history reaches both ends (slow streams, for their first minute, and very wide cards do not).
+        None where the history reaches both ends (a slow stream's never does, nor a very wide card's).
         The continuation is y + sin(d)y' + (1-cos(d))y'' (core.ribbon_continuation.anchored_values): its lowest point
-        over a wave is y + y'' - hypot(y', y'')."""
-        deepest = None
-        for at,outside in ((ANCHOR_INSET,x[:,ANCHOR_INSET]>low),(x.shape[1]-1-ANCHOR_INSET,x[:,-1-ANCHOR_INSET]<high)):
-            if not outside.any():
-                continue
-            before,here,after = (height[:,at+step] for step in (-1,0,1))
-            back,ahead = x[:,at]-x[:,at-1],x[:,at+1]-x[:,at]
-            slope = (after-before)/(back+ahead)
-            bend = 2.*((after-here)/ahead-(here-before)/back)/(back+ahead)
-            depth = np.where(outside,hang[:,at]-(here+bend-np.hypot(slope,bend)),-np.inf)
-            deepest = depth if deepest is None else np.maximum(deepest,depth)
-        return None if deepest is None else deepest[:,None]
+        over a wave is y + y'' - hypot(y', y''). It starts at the anchor, ``phase`` of the way from one knot to the
+        next, so its jet is blended as the anchor slides and never steps at a new knot. The oldest end slides on over
+        knots already there: the next ``ahead`` of them count too, so the lift has risen when their turn comes."""
+        count,base = x.shape[1],np.arange(x.shape[0])[:,None]*x.shape[1]
+        first = _oldest(x)[:,None]
+        tail,head = np.arange(ANCHOR_INSET,ANCHOR_INSET+2+min(ahead,count-2*ANCHOR_INSET-3)),count-2-ANCHOR_INSET
+        ends = x.take(base+(first+(tail[0],tail[1],head,head+1))%count)        # the two knots each anchor lies between
+        short = ends[:,0]+phase*(ends[:,1]-ends[:,0])>low,ends[:,2]+phase*(ends[:,3]-ends[:,2])<high
+        if not (short[0].any() or short[1].any()):
+            return None
+        # The cloth is a B-spline of its knots: its height, dy/dx and d2y/dx2 where one knot rules.
+        knots = np.concatenate((tail,(head,head+1)))
+        before,at,after = (base+(first+knots+step)%count for step in (-1,0,1))
+        xb,xa,yb,y,ya = x.take(before),x.take(after),height.take(before),height.take(at),height.take(after)
+        run = .5*(xa-xb)
+        slope = .5*(ya-yb)/run
+        bend = ((ya-2.*y+yb)-slope*(xa-2.*x.take(at)+xb))/run**2
+        sunk = hang.take(at)-(yb+4.*y+ya)/6.-bend
+        # At the anchor, and each knot ahead followed by the same share: the last tail knot is only blended toward.
+        sunk,slope,bend = (v[:,:-1]+phase*(v[:,1:]-v[:,:-1]) for v in (sunk,slope,bend))
+        depth = sunk+np.hypot(slope,bend)
+        deepest = np.maximum(np.where(short[0],depth[:,:-2].max(axis=1),-np.inf),np.where(short[1],depth[:,-1],-np.inf))
+        return deepest[:,None]
 
     def _floor_room(self,height,hang,room,visible,static=None,soft=None,headroom=None,beyond=None):
         """Per ribbon: how far to lift the whole ribbon so its lower edge stays TROUGH_CLEARANCE above the floor (see
@@ -1763,7 +1783,8 @@ class WaveformDynamics:
         time."""
         live = np.broadcast_to(live,x.shape)
         where = self._frozen_cells()
-        grid_live = np.stack([np.interp(where,x[ribbon],live[ribbon]) for ribbon in range(x.shape[0])])
+        order = [np.roll(np.arange(x.shape[1]),-start) for start in _oldest(x)]
+        grid_live = np.stack([np.interp(where,x[ribbon][o],live[ribbon][o]) for ribbon,o in enumerate(order)])
         held = self._frozen_offset
         if held is None or held.shape != grid_live.shape:
             held = grid_live.copy()
@@ -1780,12 +1801,13 @@ class WaveformDynamics:
         blend = share*share*(3.-2.*share)
         return live+(shown-live)*blend
 
-    def _height_shift(self,height,hang,room,x,soft=None,headroom=None):
+    def _height_shift(self,height,hang,room,x,soft=None,headroom=None,phase=0.):
         """Per ribbon (and, with Tilt Shift, per knot) vertical offset that keeps lower edges off the floor, never
         lifting a crest through the card's top edge (``headroom``: see _floor_room)."""
         static = STATIC_HEIGHT_LIFT if self.controls.height_mode=='Static Height' else None
         visible,centre,half = self._trough_view(x)
-        beyond = self._drawn_on_depth(height,hang,x,centre-half,centre+half) if static is None else None
+        beyond = self._drawn_on_depth(height,hang,x,centre-half,centre+half,phase,round(
+            DRAWN_ON_LOOKAHEAD*self.controls.scene.flow.knot_hz)) if static is None else None
         lift = self._floor_room(height,hang,room,visible,static,soft,headroom,beyond)
         # Tilt Shift: the lift's velocity (its second stage follows the first, so it is continuous) sets a lead that
         # eases once more, so the tilt is smooth in velocity too. Switched off (or Static Height) the lead eases back to
@@ -2086,7 +2108,7 @@ class WaveformDynamics:
         # The card's top above the packet's rest line, scaled with Auto-Zoom (the long lens is all but orthographic).
         headroom = None if self._view_top is None else \
             (self._view_top-PACKET_FLOOR_HEIGHT)*self.zoom-TOP_CLEARANCE-values['lift']
-        rise = self._height_shift(y,hang,room,x,soft_y,headroom)
+        rise = self._height_shift(y,hang,room,x,soft_y,headroom,float(data[0,1,3]))
         offset = values['lift']+rise
         if frozen:
             offset = self._frozen_vertical(x,offset)

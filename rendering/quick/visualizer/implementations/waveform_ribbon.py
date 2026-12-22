@@ -135,7 +135,8 @@ def waveform_pass_values(state,size,*,camera=None,values=None):
             passes['ribbon'+name],counts['ribbon_vertices']=found
             way=recipe.key.direction
             found[0].update(uKey=tuple(recipe.key.light),uKeyWay=(side*way[0],*way[1:]))
-            # Drawn out into columns, cloth is light like any ribbon: only its picture shows it as cloth.
+            # Drawn out into columns, cloth is light like any ribbon. Light Pools' picture shares these values: its lamps
+            # are cells of light many strands wide, where a weave could not be seen.
             if name and ribbons_drawn_out(recipe):found[0]['uWeave']=(0.,*found[0]['uWeave'][1:])
         if recipe.strays is not None:
             stray=values.sparks(packet,mvp,RibbonSparks(),now,draw['mist'],draw['mist_frame'],draw['grade'],
@@ -174,7 +175,7 @@ def waveform_pass_values(state,size,*,camera=None,values=None):
                                  field=field_receiver_values(recipe,origin=frame.continuation_origin,
                                                              count=frame.continuation_count,mirror=frame.mirror,
                                                              grade=grade) if fogged else None,
-                                 fog_uniforms=receivers[''] if fogged else None,beads=state.beads)
+                                 fog_uniforms=receivers[''] if fogged else None,beads=state.beads,now=now)
     if frame.casting is not None and 'ribbon' in passes:
         light,shadow=shadow_values(recipe,frame.casting)
         passes['floor'].update(light)

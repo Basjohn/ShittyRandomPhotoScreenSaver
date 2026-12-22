@@ -212,17 +212,26 @@ def with_surface_material(style, widgets_config: Mapping[str, object] | None, wi
     if card_style is None:
         return style
     material = resolve_surface_material(widgets_config, widget_id)
-    from core.settings.surface_opacity import (
-        adjusted_surface_density, effective_opacity_adjust, resolve_opacity_adjust,
-    )
+    from core.settings.surface_opacity import adjusted_surface_density
+    from ui.appearance_roles import card_role
+    from ui.widget_theme_active import get_active_widget_theme
 
-    adjustment = effective_opacity_adjust(widgets_config, "widget")
-    header_adjustment = resolve_opacity_adjust(widgets_config, "header_surface")
-    controls_adjustment = resolve_opacity_adjust(widgets_config, "media_controls")
-    border_adjustment = resolve_opacity_adjust(widgets_config, "border_surface")
+    from .theme_projection import drawn_opacity_adjust, theme_surface_mode
+
+    adjustment = drawn_opacity_adjust(widgets_config, "widget")
+    header_adjustment = drawn_opacity_adjust(widgets_config, "header_surface")
+    controls_adjustment = drawn_opacity_adjust(widgets_config, "media_controls")
+    border_adjustment = drawn_opacity_adjust(widgets_config, "border_surface")
     border_mode = resolve_border_surface_mode(widgets_config)
     header_mode = resolve_header_surface_mode(widgets_config)
     bar_mode = resolve_media_controls_surface_mode(widgets_config) if widget_id == "media" else "inherit"
+    border_mode = theme_surface_mode(border_mode, "card.border.material")
+    header_mode = theme_surface_mode(header_mode, "header.material")
+    if widget_id == "media":
+        bar_mode = theme_surface_mode(bar_mode, "media.transport.material")
+    theme = get_active_widget_theme()
+    guards = (theme.value(card_role(widget_id, "guard")), theme.value("header.guard"),
+              theme.value("media.transport.guard"), theme.value("media.volume.guard"))
     child_demand = (achievement_pulse_child_backdrop_demand(widgets_config)
                     if widget_id == "achievement_pulse" else ())
     if (material == NORMAL and card_style.surface_material == NORMAL and adjustment == 0.0
@@ -232,7 +241,9 @@ def with_surface_material(style, widgets_config: Mapping[str, object] | None, wi
             and header_mode == card_style.header_surface_mode
             and bar_mode == card_style.media_controls_surface_mode
             and header_adjustment == card_style.header_surface_opacity_adjust
-            and controls_adjustment == card_style.media_controls_opacity_adjust):
+            and controls_adjustment == card_style.media_controls_opacity_adjust
+            and guards == (card_style.guard, card_style.header_guard, card_style.media_controls_guard,
+                           card_style.media_volume_guard)):
         return style
     background = QColor(card_style.background_color)
     if material == NORMAL:
@@ -245,6 +256,8 @@ def with_surface_material(style, widgets_config: Mapping[str, object] | None, wi
                       child_surface_modes=child_demand,
                       header_surface_opacity_adjust=header_adjustment,
                       media_controls_opacity_adjust=controls_adjustment,
+                      guard=guards[0], header_guard=guards[1], media_controls_guard=guards[2],
+                      media_volume_guard=guards[3],
                       surface_opacity_adjust=adjustment, background_color=background,
                       surface_text_color=surface_text_color() if material != NORMAL
                       else card_style.surface_text_color)

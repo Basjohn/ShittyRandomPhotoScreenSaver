@@ -574,6 +574,7 @@ OverlayWidget {
                     activityRow.height / glowScale
                 )
                 property real cornerRadius: activityRow.radius / glowScale
+                property vector4d cornerRadii: Qt.vector4d(cornerRadius, cornerRadius, cornerRadius, cornerRadius)
                 property color glowColor: friendRoot.friendPulseModel.accentColor
                 opacity: activityRow.eventGlowLevel * 0.82
                 visible: opacity > 0.001
@@ -904,6 +905,7 @@ OverlayWidget {
                         gridTile.height / glowScale
                     )
                     property real cornerRadius: gridTile.radius / glowScale
+                    property vector4d cornerRadii: Qt.vector4d(cornerRadius, cornerRadius, cornerRadius, cornerRadius)
                     property color glowColor: friendRoot.friendPulseModel.accentColor
                     opacity: gridTile.eventGlowLevel * 0.82
                     visible: opacity > 0.001

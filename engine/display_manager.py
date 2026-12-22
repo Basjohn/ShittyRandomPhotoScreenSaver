@@ -2086,15 +2086,17 @@ class DisplayManager(QObject):
         )
 
         baseline_material = resolve_global_surface_material(self._widgets_config_snapshot)
-        from core.settings.surface_opacity import effective_opacity_adjust, resolve_opacity_adjust
-        opacity_adjust = effective_opacity_adjust(self._widgets_config_snapshot, "widget")
-        answers.append(scene.apply_context_menu_surface_material(baseline_material, opacity_adjust))
+        from rendering.quick.widgets.theme_projection import drawn_opacity_adjust, theme_surface_mode
+        from ui.widget_theme_active import get_active_widget_theme
+        opacity_adjust = drawn_opacity_adjust(self._widgets_config_snapshot, "widget")
+        answers.append(scene.apply_context_menu_surface_material(
+            baseline_material, opacity_adjust, get_active_widget_theme().value("context.menu.guard")))
         # The Visualizer has independent frame chrome: share the ordinary widget
         # border choice while leaving its foreground pixels above the card face.
         answers.append(scene.apply_visualizer_surface_material(
             baseline_material, opacity_adjust,
-            resolve_border_surface_mode(self._widgets_config_snapshot),
-            resolve_opacity_adjust(self._widgets_config_snapshot, "border_surface"),
+            theme_surface_mode(resolve_border_surface_mode(self._widgets_config_snapshot), "card.border.material"),
+            drawn_opacity_adjust(self._widgets_config_snapshot, "border_surface"),
         ))
         return [bool(answer) if isinstance(answer, bool) else True for answer in answers]
 

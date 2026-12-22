@@ -28,7 +28,6 @@ rounds beside it. The verdict is the last line.
 """
 from __future__ import annotations
 
-import copy
 import json
 import math
 import sys
@@ -39,7 +38,7 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
 import round_harness  # noqa: E402
-from round_harness import APIS, Bench, Run  # noqa: E402
+from round_harness import APIS, Bench, Run, drawn_reason as _drawn_reason, forced as _forced, verdict as _verdict  # noqa: E402
 import host_check  # noqa: E402
 
 from rendering.gl_programs.light_view_glsl import (HIGH_LIGHTER, NEAR_LAYERS, LIGHT_DEPTH_GLSL, LIGHT_THROUGH_BLEND, LIGHT_THROUGH_CLEAR,  # noqa: E402
@@ -309,10 +308,6 @@ def _depths(suffix: str = "", *, first: int = 0, lean: float = 0.0, depths=DEPTH
             f"u_lean{suffix}": float(lean)}
 
 
-def _verdict(checks: dict, facts: dict) -> dict:
-    return {"pass": bool(checks) and all(checks.values()), "checks": checks, "facts": facts}
-
-
 # ---------------------------------------------------------------------------------------------------------- the rounds
 
 def round_compare(bench: Bench) -> dict:
@@ -441,25 +436,6 @@ def round_bias(bench: Bench) -> dict:
         facts[name] = {"stored": [float(row[0]), float(row[-1])], "off": float(off)}
         checks[f"{name}_moves_the_depth_by_{moved:g}"] = bool(off < 2e-6)
     return _verdict(checks, facts)
-
-
-def _forced(declared, **fields):
-    """A declaration the Python side would not make, for the core's own answer."""
-    made = copy.copy(declared)
-    for name, value in fields.items():
-        object.__setattr__(made, name, value)
-    return made
-
-
-def _drawn_reason(bench: Bench, passes, targets, settings) -> str:
-    """Why a program that parses is not drawn ("" when it is)."""
-    with Run(bench, passes, targets, settings) as run:
-        try:
-            run.read()
-        except RuntimeError:
-            run.host.frames(3)
-        state = run.state
-    return "" if not state.get("content_failing") else str(state.get("content_failure") or "failing")
 
 
 def round_refusals(bench: Bench) -> dict:

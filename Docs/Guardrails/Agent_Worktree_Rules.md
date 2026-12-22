@@ -56,6 +56,10 @@ that never started.
   - Lean output: long harness, render or test output goes to a file in your evidence or scratch folder; print only
     a short summary (verdict, counts, failing items) and read the file in slices when you need a detail. Tests run
     with `-q`; never print whole frame tables, logs or JSON reports into the conversation.
+- **The operator is using this machine** (22 Dec: one agent's 22-worker search held all 24 threads at 100 %). At most 6
+  worker processes for a search, a render set or a test batch, below normal priority, one heavy job at a time; a wider
+  search is narrowed (fewer candidates, a short excerpt first), not given more workers. `tests/run_chunked.py` lowers
+  its own priority, and `--split N FILE` runs one slow file in parts.
 - Load you do not start is not a load run. The operator's own use of the machine (a game, normal work) is the
   condition the product must handle (operator, 22 Nov: "This load is modest and does not excuse bad behaviour at
   all"). Run timing, hitch and cost checks under it when they are due, and record it with the figures. Never wait
