@@ -252,15 +252,15 @@ imported or run by onboarding.
   MiB budget (raised from 24 MiB on 2026-10-10: each transition strip adds about 1 MB and the planned T5-T10 transitions
   must fit); a rebuild removes generated files the new set no longer contains.
 
-**Stills audit, 2026-10-31.** Consumers: `widget_<family>.png` (Widgets page), `visualizer_<mode>.png` (every
-registered mode is offered; none missing or orphaned), the manifest's 28 transition strips plus
-`transition_source/destination.png`, and `context_menu_edit.png` (Ready page). Fresh foundry renders matched every
-transition strip and `widget_clocks.png` byte-for-byte in effect (mean difference 0.00); the context-menu capture
-still shows the menu's current Settings / Edit Widget Layout rows. The four rendered mode previews were stale against
-their modes' current look and were regenerated: Extruded Bubble (Ember Drift after the recovery), Extruded Spectrum
-(current first preset), Oscilloscope (trace under the card border) and Shockwave Grid (current terrain). Sheet-cut
-previews (other widgets; Spectrum, Bubble, Dev Curve, Sphere) follow the operator's unchanged sheets and
-were left as they are; refreshing them needs new operator screenshots.
+**Stills audit, 2026-10-31.** Consumers: `widget_<family>.png` (Widgets page), `visualizer_<mode>.png` (every registered
+mode is offered; none missing or orphaned), the manifest's 28 transition strips plus
+`transition_source/destination.png`. Fresh foundry renders matched every transition strip and `widget_clocks.png`
+byte-for-byte in effect (mean difference 0.00); the Ready page's menu was a capture too and is drawn live since 23 Dec
+2026 (`ContextMenuPreview(lit=...)`). The four rendered mode previews were stale against their modes' current look and
+were regenerated: Extruded Bubble (Ember Drift after the recovery), Extruded Spectrum (current first preset),
+Oscilloscope (trace under the card border) and Shockwave Grid (current terrain). Sheet-cut previews (other widgets;
+Spectrum, Bubble, Dev Curve, Sphere) follow the operator's unchanged sheets and were left as they are; refreshing them
+needs new operator screenshots.
 
 The build resource prerequisite checks the preview sources and operator-provided
 `ui/assets/onboarding/source/SRPSSWitch.png`, then regenerates the binary `ui/resources/onboarding_assets.rcc` pack when
@@ -305,8 +305,8 @@ Setup/Quick Start concern or when requesting fresh installed proof:
   each saves and starts (or resumes) the saver with the new settings; Finish only saves;
 - [ ] Runtime Edit on first run or offline (Weather still loading): Save without touching Weather; once data arrives,
   Weather grows to its full card instead of shrinking inside a short box;
-- [ ] Ready step: the Settings / Edit Widget Layout menu capture sits beside the summary, sharp at your DPR, with no
-  scrollbar and the Controls block unmoved;
+- [ ] Ready step: the Settings / Edit Widget Layout menu sits beside the summary in the theme's colours, with no
+      scrollbar;
 - [ ] Widget Setup → Gmail: labelled rows with Steam's spacing, green "Connected" when a connection is saved, the volume
   slider in the Settings style;
 - [ ] Reddit narrower than its header plus refresh glyph (a long subreddit name, ~340 px): the ↻ glyph hides instead of

@@ -69,12 +69,13 @@ stall pair) are in the [Watchlist](Watchlist.md).
       and `SmokeAir` were not in the frame codec, so every such frame was refused at the worker's publish.
 - [x] **`run_chunked.py --chunks 1` left files out and reported a pass (found and closed 22 Dec).** With files of both
       lanes one batch held the GPU lane's alone. Results of such runs before this date prove only that lane.
-- [ ] **Settings labels wrap and two Guided Setup details are off (22 Dec, Visual Auditor).** The label column
-      (`shared_styles.LABEL_WIDTH` 140, copied in `widgets_tab_clock.py` and others) is some 45 px too narrow: "Text
-      Shadow Extra Offset:" and "Text Shadow Darkness:" take two lines, "Background Opacity:" in the light theme. Guided
-      Setup's last page shows a full scroll bar for a page that fits, and its sample menu is cut above and below with
-      hard white side lines, worst on light. Owner: the lead, right after the Theme Studio's branch is merged (it
-      changes the same files); one width in one place.
+- [x] **Settings labels wrapped and two Guided Setup details were off (Visual Auditor 22 Dec, closed 23 Dec, Theme
+      Studio).** The label column had five widths (140 to 160) in eleven files. It is one now,
+      `shared_styles.LABEL_WIDTH` 170, the longest label's 168 px in the light themes' wider letters, and the row
+      helpers take no width of their own. Guided Setup's last page was two pixels taller than the smallest window's
+      view; it fits. Its sample menu was an old picture; it is the saver's own menu now, drawn in the theme in use.
+      Bars: the whole-dialog guard in `tests/test_control_alignment.py`,
+      `test_interaction_and_ready_pages_fit_the_default_settings_viewport`.
 - [x] **Hosting a window on the native core held the GUI thread for about 0.7 s (found and closed 22 Dec, Theme
       Studio).** On the click of OPEN STUDIO the first opening held Settings for 1.3 s, 0.8 s of it in `attach_host`;
       the second took 0.6 s, later ones 0.15 s. Every hosted window goes the same way. The parts, on the RTX 4090 with

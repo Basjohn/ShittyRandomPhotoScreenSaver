@@ -3,7 +3,8 @@
 It is given the menu's own ``QuickContextMenuEntry`` rows, from the composition the saver uses, and paints them in the
 active Widget Theme's menu palette (``project_quick_context_menu_palette``) with the measures of
 ``rendering/quick/qml/ContextMenu.qml``. Pointing at a row lights it, and pointing at a submenu row opens its list, as
-the saver does. A click does nothing: the widget has no action to call. It holds no timer.
+the saver does. A click does nothing: the widget has no action to call. It holds no timer. Made with ``lit``, an action's
+id, it is a still of its rows with that one lit (Guided Setup's Ready page).
 """
 from __future__ import annotations
 
@@ -36,14 +37,15 @@ def _icon(name: str, ink: str, pixels: int) -> QImage:
 
 
 class ContextMenuPreview(QWidget):
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(self, parent: QWidget | None = None, *, lit: str = "") -> None:
         super().__init__(parent)
+        self._lit = lit
         self._entries: tuple[QuickContextMenuEntry, ...] = ()
         self._room = 0.0                 # the tallest menu shown so far: turning rows off never moves the page
         self._hovered: int | None = None
         self._hovered_child: int | None = None
         self._open: int | None = None
-        self.setMouseTracking(True)
+        self.setMouseTracking(not lit)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         self.setAccessibleName("Context menu preview")
 
@@ -60,7 +62,8 @@ class ContextMenuPreview(QWidget):
         entries = tuple(entries)
         if entries != self._entries:
             self._entries = entries
-            self._hovered = self._hovered_child = self._open = None
+            self._hovered_child = self._open = None
+            self._hovered = next((i for i, entry in enumerate(entries) if self._lit and entry.action_id == self._lit), None)
             self._room = max(self._room, _menu_height(entries))
             self.setAccessibleDescription(", ".join(entry.label for entry in entries if entry.label))
             self.updateGeometry()
@@ -68,10 +71,13 @@ class ContextMenuPreview(QWidget):
 
     # ----------------------------------------------------------------------------------------------- geometry
     def sizeHint(self) -> QSize:
-        return QSize(int(_MENU_WIDTH + _SUB_WIDTH + 2 * _MARGIN), int(self._room + 2 * _MARGIN))
+        submenu = 0.0 if self._lit else _SUB_WIDTH
+        return QSize(int(_MENU_WIDTH + submenu + 2 * _MARGIN), int(self._room + 2 * _MARGIN))
 
     def minimumSizeHint(self) -> QSize:
         """Room for an open list to leave the left two thirds of the menu's rows free to point at."""
+        if self._lit:
+            return self.sizeHint()
         return QSize(int(_MARGIN * 1.5 + _MENU_WIDTH * 2 / 3 + _SUB_WIDTH), int(self._room + 2 * _MARGIN))
 
     def _menu_rect(self) -> QRectF:
@@ -106,6 +112,8 @@ class ContextMenuPreview(QWidget):
 
     # ----------------------------------------------------------------------------------------------- pointer
     def mouseMoveEvent(self, event) -> None:
+        if self._lit:
+            return
         position = QPointF(event.position())
         hovered, child, opened = None, None, self._open
         submenu = self._submenu_rect()
@@ -123,6 +131,8 @@ class ContextMenuPreview(QWidget):
 
     def leaveEvent(self, event: QEvent) -> None:
         super().leaveEvent(event)
+        if self._lit:
+            return
         self._hovered = self._hovered_child = self._open = None
         self.update()
 

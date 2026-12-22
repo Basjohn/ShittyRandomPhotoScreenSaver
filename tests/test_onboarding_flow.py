@@ -1064,10 +1064,12 @@ def test_guided_setup_image_time_row_is_settings_own_control(qapp, settings, set
         wizard.deleteLater(); tab.deleteLater()
 
 
-def test_interaction_page_fits_default_settings_viewport(qapp, settings_manager):
-    """The real default Settings shell shows both choices and previews without scrolling."""
+def test_interaction_and_ready_pages_fit_the_default_settings_viewport(qapp, settings_manager):
+    """The real default Settings shell shows both choices and previews without scrolling, and the last page whole: two
+    pixels too many gave it a scroll bar with nothing to scroll."""
     from core.animation import AnimationManager
     from ui.settings_dialog import SettingsDialog
+    from ui.widgets.context_menu_preview import ContextMenuPreview
     settings_manager.set('sources.folders', ['C:/Pictures'])
     dialog = SettingsDialog(settings_manager, AnimationManager())
     dialog.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, True)
@@ -1089,6 +1091,15 @@ def test_interaction_page_fits_default_settings_viewport(qapp, settings_manager)
         for still in page.stills.values():
             bottom = still.mapTo(scroll.viewport(), still.rect().bottomRight())
             assert bottom.y() < scroll.viewport().height()
+        panel.show_page('ready')
+        for _ in range(10):
+            qapp.processEvents()
+        page, scroll = panel.pages['ready']
+        assert scroll.verticalScrollBar().maximum() == 0
+        # Its menu is the saver's own, drawn in the theme in use; it was an old picture of it, cut at both ends.
+        menu = page.findChild(ContextMenuPreview)
+        assert [entry.action_id for entry in menu.entries] == ['settings', 'edit_layout']
+        assert menu.size() == menu.sizeHint()
     finally:
         dialog.close()
         dialog.deleteLater()

@@ -600,14 +600,24 @@ KEY_SUMMARY = (
 )
 
 
+class _ThemeLine(QWidget):
+    """A rule in the page's border colour, read at each paint: the theme can change on an earlier step."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.setFixedHeight(2)
+
+    def paintEvent(self, _event) -> None:
+        from ui.settings_theme_runtime import get_active_settings_theme
+
+        QPainter(self).fillRect(self.rect(), QColor(*get_active_settings_theme().color("panel.border").as_tuple()))
+
+
 def _controls_summary() -> QWidget:
-    from PySide6.QtWidgets import QFrame, QGridLayout
+    from PySide6.QtWidgets import QGridLayout
     box = QWidget()
-    layout = QVBoxLayout(box); layout.setContentsMargins(0, 8, 0, 0); layout.setSpacing(10)
-    line = QFrame(); line.setObjectName("controlsSeparator"); line.setFixedHeight(2)
-    from ui.settings_theme_runtime import get_active_settings_theme
-    red, green, blue, alpha = get_active_settings_theme().color("panel.border").as_tuple()
-    line.setStyleSheet(f"QFrame#controlsSeparator {{ background: rgba({red}, {green}, {blue}, {alpha}); border: none; }}")
+    layout = QVBoxLayout(box); layout.setContentsMargins(0, 4, 0, 0); layout.setSpacing(8)
+    line = _ThemeLine()
     layout.addWidget(line)
     layout.addWidget(text_label("Controls", heading=True))
     layout.addWidget(text_label("Right-click the screensaver for its menu (hold Ctrl first when Interaction is off). It is the quickest way to change anything while it runs."))
@@ -629,23 +639,26 @@ def _controls_summary() -> QWidget:
     return box
 
 
-# A capture of the saver's own right-click menu from the immutable onboarding QRC, shown at its
-# true logical size: 2x source pixels, so it stays sharp at any display scale.
-_EDIT_MENU_CAPTURE = "onboarding/context_menu_edit.png"
-_EDIT_MENU_SIZE = QSize(344, 108)
-
-
 def _edit_layout_hint() -> QWidget:
-    """The menu rows around Edit Widget Layout, highlighted as hovering shows it."""
+    """The right-click menu's own rows about the layout, in the theme in use, with Edit Widget Layout lit."""
+    from core.settings.context_menu_rows import CONTEXT_MENU_SECTIONS
+    from rendering.quick.context_menu import build_quick_context_menu_entries
+    from ui.widgets.context_menu_preview import ContextMenuPreview
+
     box = QWidget()
     layout = QVBoxLayout(box); layout.setContentsMargins(0, 0, 0, 0); layout.setSpacing(4)
-    menu = ImagePanel(asset_path(_EDIT_MENU_CAPTURE))
-    menu.setFixedSize(_EDIT_MENU_SIZE)
-    menu.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    menu = ContextMenuPreview(lit="edit_layout")
+    menu.set_entries(build_quick_context_menu_entries(
+        transition_names=(), current_transition="", random_enabled=False, random_selectable=False, visualizer_modes=(),
+        current_visualizer="", visualizer_available=False, dimming_enabled=False, interaction_mode_enabled=False,
+        interaction_mode_locked=False, edit_mode_active=False,
+        hidden_rows=[row.row_id for section in CONTEXT_MENU_SECTIONS for row in section
+                     if row.row_id not in ("settings", "layout")]))
+    menu.setFixedSize(menu.sizeHint())
     menu.setToolTip("Right-click the screensaver, then Edit Widget Layout.")
     layout.addWidget(menu)
     caption = text_label("Move and resize widgets right on the screensaver.")
-    caption.setFixedWidth(_EDIT_MENU_SIZE.width())
+    caption.setFixedWidth(menu.width())
     caption.setAlignment(Qt.AlignmentFlag.AlignHCenter)
     layout.addWidget(caption)
     return box
