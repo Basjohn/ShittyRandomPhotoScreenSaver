@@ -563,6 +563,7 @@ float shade(float up);
 bool hooded(int i) { return i != 3 && i != 6; }
 bool seen(int i) { return true; }      // whether an eye may meet the lamp itself
 vec2 edgesAt(vec3 p) { return vec2(1.0); }      // how much of the wet edges' light a thing's ends and its folds take here
+vec3 litRain(vec3 p, vec3 w) { return vec3(0.0); }      // the rain alight, as standing water finds it that way
 vec3 beadsAlong(vec3 p) { return p; }      // the place as the beads have it: drawn long where water runs along
 vec4 glintAt(int i) { return vec4(LAMP[i].at, 1.0); }      // where the water's glints have it, and how much of it
 bool isGround(int id) { return id == ROAD || id == SLAB || id == KERB || id == PAVE; }
