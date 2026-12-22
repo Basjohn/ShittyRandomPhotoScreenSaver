@@ -495,7 +495,7 @@ Stuff stuffAt(vec3 p, inout int id, float t) {
 }
 // ---- light
 float cool(vec3 o, vec3 v) { return smoothstep(0.885, 0.998, dot(v, normalize(LAMP[3].at - o))); }
-vec3 night(vec3 v) { return mix(vec3(0.0030, 0.0031, 0.0034), vec3(0.0041, 0.0040, 0.0041), smoothstep(0.05, 0.5, v.y)) + 0.25 * mix(vec3(0.0060, 0.0064, 0.0066), vec3(0.0085, 0.0155, 0.0200), cool(vec3(0.6, 1.5, 0.0), v)) * exp(-5.5 * max(v.y, 0.0)); }      // what the eye sees over the roofs; the road's water keeps the paler one
+vec3 night(vec3 v) { return mix(vec3(0.0030, 0.0031, 0.0034), vec3(0.0056, 0.0050, 0.0048), smoothstep(0.05, 0.5, v.y)) + 0.25 * mix(vec3(0.0060, 0.0064, 0.0066), vec3(0.0085, 0.0155, 0.0200), cool(vec3(0.6, 1.5, 0.0), v)) * exp(-5.5 * max(v.y, 0.0)); }      // what the eye sees over the roofs; the road's water keeps the paler one
 vec3 sky(vec3 v) { float up = max(v.y, 0.0); return mix(vec3(0.0120, 0.0165, 0.0200), vec3(0.0160, 0.0185, 0.0215), smoothstep(0.0, 0.35, up)) * 1.5; }
 // What the wet air between here and there holds of each lamp: the light along the ray, in closed form.
 vec3 mist(vec3 o, vec3 v, float t) {      // nothing near; far down the street it swallows the houses
@@ -611,7 +611,7 @@ vec3 trace(vec3 o, vec3 v) {
             float t2, past = hop == 0 && id == WALL && p.z > 3.5 ? 1.2 : 0.0; if (seek(p + w * past, w, far - 0.45 - past, t2) && t2 < far - 0.5 - past) continue;      // the near post draws no ruled line on the pier
             if (hop == 0) gReach[i] = 4.0;
             vec3 add = through * f * LAMP[i].light * clear(far) / (pl + pb) * (hop == 0 ? 4.0 : float(LAMPS));
-            if (hop == 0 && i == 2 && id == HOUSE) add *= 0.30; if (hop == 0 && id == POST && p.z < 8.0 && i != 5 && i != 7) add *= 0.22; if (hop == 0 && id == POST && p.z > 15.0) { float a_ = max(add.r, max(add.g, add.b)); add *= (0.30 + 0.9 * vnoise3(p * vec3(9.0, 3.0, 9.0))) * 0.80 / (1.0 + 2.2 * a_); } if (hop == 0 && id == HOUSE && p.z > 38.0) add *= 0.25; if (hop == 0 && i == 0 && id == HOUSE) add = mix(add, dot(add, vec3(0.33)) * vec3(1.75, 0.92, 0.40), 0.55) * 0.62;
+            if (hop == 0 && i == 2 && id == HOUSE) add *= 0.30; if (hop == 0 && id == POST && p.z < 8.0 && i != 5 && i != 7) add *= 0.22; if (hop == 0 && id == POST && p.z > 15.0) { float a_ = max(add.r, max(add.g, add.b)); add *= (0.30 + 0.9 * vnoise3(p * vec3(9.0, 3.0, 9.0))) * 0.80 / (1.0 + 2.2 * a_) * (1.0 + 2.2 * exp(-0.8 * far)); } if (hop == 0 && id == HOUSE && p.z > 38.0) add *= 0.25; if (hop == 0 && i == 0 && id == HOUSE) add = mix(add, dot(add, vec3(0.33)) * vec3(1.75, 0.92, 0.40), 0.55) * 0.62;
             if (hop == 0 && (i == 5 || i == 7)) { if (id == ZINC) add *= 0.20; else if (id == POST) add *= 0.10; else if (id == WALL) add *= 0.16; else if (id == SLAB || id == KERB) add = mix(add, dot(add, vec3(0.33)) * vec3(0.92, 1.0, 1.08), 0.45) * 0.72; } sum += tame(add, hop > 0 ? 1.4 : gFar > 30.0 ? 1.5 : 400.0);
         }
         vec3 w;
