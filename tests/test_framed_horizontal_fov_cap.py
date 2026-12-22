@@ -113,11 +113,18 @@ def _waveform_tangents(parameters, aspect, aperture):
     return tuple(physical_view(parameters, aspect, aperture)[3])
 
 
+def _concrete_rain_tangents(parameters, aspect, aperture):
+    from core.settings.concrete_rain_camera import street_view
+    tan_x = 0.5 / street_view(parameters, aspect, aperture)[0][3]             # its lens is a focal length in widths
+    return tan_x, tan_x / aspect
+
+
 # Each framed mode's production projection entry point (renderer, Studio and edit envelope all call these).
 _PROJECTIONS = {
     "extruded_bubble_": _eb_tangents,
     "shockwave_grid_": _neon_tangents,
     "waveform_ribbon_": _waveform_tangents,
+    "concrete_rain_": _concrete_rain_tangents,
 }
 
 
@@ -157,7 +164,7 @@ def test_every_framed_mode_projects_through_the_one_capped_lens():
         fov = float(parameters[spec.key("camera_fov")])
         project = _PROJECTIONS[spec.prefix]
         # Below the cap: exactly the uncapped lens.
-        assert project(parameters, 1.0, 1.0) == _uncapped(fov, 1.0, 1.0, spec.fov_range)
+        assert project(parameters, 1.0, 1.0) == pytest.approx(_uncapped(fov, 1.0, 1.0, spec.fov_range), rel=1e-15)
         # A card wide enough to pass the cap at this lens shows exactly the capped horizontal view.
         wide = 3.0 * _max_tan_x() / fc.tan_half_fov(fov, spec.fov_range)
         tan = project(parameters, wide, 1.0)

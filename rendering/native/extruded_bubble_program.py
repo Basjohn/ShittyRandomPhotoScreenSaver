@@ -123,13 +123,48 @@ def habitat_fields() -> list[str]:
     return [name for name, program, _member in state_fields() if program == HABITAT] + ["kelp_layout"]
 
 
-def _habitat(pack, replace, shafts, rate, shelf=None) -> tuple:
+def lantern_fields() -> list[str]:
+    """The record's fields Abyssal Lanterns alone read: the program without them reads none of them."""
+    from rendering.native.extruded_bubble_values import LANTERN_FIELDS
+
+    return [*LANTERN_FIELDS, "lantern_glass", used_field("lantern_glass")]
+
+
+def _lanterns(pack, light, card: str, habitat: bool) -> tuple:
+    """Abyssal Lanterns (``rendering.gl_programs.extruded_bubble_lanterns``): the entry that places every link from the
+    clock, round the bubbles large enough to stand in their way; the two draws, what stands behind
+    glass (before the glass takes its picture of the scene) and the rest (over it), both on the card, so an upscaler has
+    no motion to be told; the buffer; the stream the entry reads; and the storage every lit program binds."""
+    from rendering.gl_programs import extruded_bubble_habitat as kelp, extruded_bubble_lanterns as lanterns
+    from rendering.native.mode import (
+        ComputeBinding, ComputePass, ModePass, ModeStream, PassGeometry, PassOutput, StorageBuffer)
+
+    storage = (("EbLanternRows", lanterns.BUFFER),)
+    entry = ComputePass("lanterns_place", pack("eb_lanterns_ground.comp" if habitat else "eb_lanterns.comp"), groups=(lanterns.COLONIES, lanterns.LINKS // lanterns.GROUP, 1),
+                        bindings=(ComputeBinding("EbLanternRows", lanterns.BUFFER, access="write"),
+                                  ComputeBinding("EbLanternGlass", "lantern_glass", "stream"),
+                                  *([ComputeBinding("EbKelpGround", kelp.GROUND)] if habitat else [])))
+
+    def draw(name):
+        return ModePass(name, pack("eb_lanterns.frag"), light, target=card, outputs=(PassOutput(True, light), PassOutput(True, light)),
+                        depth_test="less" if habitat else None,
+                        geometry=PassGeometry(pack("eb_lanterns.vert"), topology="triangle_strip", vertices=4,
+                                              instances="lantern_links", storage=storage))
+
+    streams = [ModeStream("lantern_glass", "lantern_glass", "storage", used=used_field("lantern_glass"))]
+    return entry, draw("lanterns_behind"), draw("lanterns_front"), StorageBuffer(lanterns.BUFFER, lanterns.BUFFER_BYTES), streams, storage
+
+
+def _habitat(pack, replace, shafts, rate, shelf=None, lit: tuple = ()) -> tuple:
     """The Kelp Habitat (``rendering.gl_programs.extruded_bubble_habitat``): its two compute entries on the record's
     ``kelp_layout``, its three draws into the scene (before the water, which is then drawn where they left room), what
     the lens blurs of it (its geometry and samplers), its buffers, the light grid's image and the sampler every reader
     of it takes. ``shelf`` (``extruded_bubble_shelf.shelf_shadow``): the ground a sunlit ledge, the draws from its
     packs, the fronds cast into the depth map first and read from it by the ledge and the kelp alike, so it has no
-    light grid and, its stand withering near the eye, nothing the lens blurs."""
+    light grid and, its stand withering near the eye, nothing the lens blurs. ``lit``: the lanterns' storage, while
+    their light falls on the rock and the kelp (packs of their own)."""
+    from dataclasses import replace as replace_geometry
+
     from rendering.gl_programs import extruded_bubble_habitat as kelp, extruded_bubble_relief as relief
     from rendering.native.mode import (
         BlendState, ComputeBinding, ComputePass, ModePass, PassGeometry, PassOutput, PassSampler, StorageBuffer,
@@ -165,7 +200,8 @@ def _habitat(pack, replace, shafts, rate, shelf=None) -> tuple:
     cast: list = []
     own_buffers: dict[str, int] = {}
     leaf_vertices = kelp.leaf_vertices()
-    own = "" if shelf is None else f"_{shelf}"               # the shelf's draws, with its shadow or without
+    glow = "_lanterns" if lit else ""
+    own = ("" if shelf is None else f"_{shelf}") + glow      # the shelf's draws, with its shadow or without
     if shelf is not None:
         from rendering.gl_programs.extruded_bubble_shelf import blade_vertices
         from rendering.native.extruded_bubble_shelf import (
@@ -185,8 +221,8 @@ def _habitat(pack, replace, shafts, rate, shelf=None) -> tuple:
                         depth_write=True, geometry=geometry, shading_rate=rate(f"kelp_{name}") if shelf is None else None)
 
     def strip(name, vertices, instances, block, buffer, cull="none"):
-        return PassGeometry(pack(f"{packs[name]}.vert"), topology="triangle_strip", vertices=vertices,
-                            instances=instances, storage=((block, buffer),), cull=cull)
+        return PassGeometry(pack(f"{packs[name]}{glow}.vert"), topology="triangle_strip", vertices=vertices,
+                            instances=instances, storage=((block, buffer), *lit), cull=cull)
 
     # Front to back, as near as whole kinds can be: what a leaf covers is never shaded.
     draws = [*cast,
@@ -195,7 +231,8 @@ def _habitat(pack, replace, shafts, rate, shelf=None) -> tuple:
              draw("rock", strip("rock", kelp.ground_vertices(), kelp.ground_rows(), "EbKelpGround", kelp.GROUND,
                                cull="back"))]
     if shelf is not None:                                    # the broken front, before the ground it stands before
-        draws.insert(-1, draw("rock", slab_geometry(pack, "eb_shelf_slab.vert"), "slab"))
+        slab = slab_geometry(pack, f"eb_shelf_slab{glow}.vert")
+        draws.insert(-1, draw("rock", replace_geometry(slab, storage=(*slab.storage, *lit)), "slab"))
     # What the lens blurs, for the glass's own target: it reads what the leaves and the stalks read.
     near = (PassGeometry(pack("eb_kelp_near.vert"), topology="triangle_strip", vertices=kelp.near_vertices(),
                          instances="kelp_near_strips", storage=(("EbKelpPlants", kelp.PLANTS),)),
@@ -215,8 +252,8 @@ SHADING_RATES = {"shafts": "2x2", "backdrop": "2x1", "kelp_rock": "2x1"}
 
 def program(variant: tuple) -> dict:
     """The program for ``variant`` (``variant_of``: the scene's samples, the Kelp Habitat drawn, the bubbles clear;
-    a trailing True while VRS is on, a trailing "upscale" while the whole-scene upscale is on, and "fsr" after it while
-    FSR draws it, not DLSS)."""
+    "lanterns" while Abyssal Lanterns swim there, a trailing True while VRS is on, a trailing "upscale" while the
+    whole-scene upscale is on, and "fsr" after it while FSR draws it, not DLSS)."""
     from rendering.gl_programs.extruded_bubble_program import TRAIL_SEGMENTS
     from rendering.gl_programs.extruded_bubble_shade_glsl import EB_FRAME_EDGE_SIZE
     from rendering.native.extruded_bubble_shaders import PROBE_DEEPEST, pack
@@ -254,6 +291,7 @@ def program(variant: tuple) -> dict:
     # alpha stayed the cleared 0 and the scene composed as glass over nothing (28 Nov, R-256).
     replace = BlendState(("add", "one", "zero"), ("add", "one", "zero"))
     linear = dict(filter="linear", wrap="clamp")
+    glow = "_lanterns" if "lanterns" in flags else ""        # the packs that take the lanterns' light
     card = UPSCALED if upscale else SCENE                    # where the specks, the glass and the near layer draw
     background = PassSampler("uBackground", f"{card}.capture_colour", **linear)
     shafts = PassSampler("uShafts", f"{SHAFTS_A}.colour", **linear)
@@ -268,9 +306,17 @@ def program(variant: tuple) -> dict:
     passes, buffers = _drift_passes(qsb)
     kelp_draws: list = []
     images: list = []
+    lit: tuple = ()                                          # what the lanterns' light needs of a program's geometry
+    lanterns_behind, lanterns_front, lantern_streams = [], [], []
+    if "lanterns" in flags:
+        entry, behind, front, rows, lantern_streams, lit = _lanterns(qsb, light, card, habitat)
+        buffers = buffers + [rows]
+        lanterns_behind, lanterns_front = [behind], [front]
     if habitat:
-        entries, kelp_draws, kelp_near, kelp_buffers, images, shade = _habitat(qsb, replace, shafts, rate, shelf)
+        entries, kelp_draws, kelp_near, kelp_buffers, images, shade = _habitat(qsb, replace, shafts, rate, shelf, lit)
         passes, buffers = passes + entries, buffers + kelp_buffers
+    if lit:
+        passes = passes + [entry]                            # after the ground it swims over
     for face in range(6):
         passes += [ModePass(f"probe_backdrop_f{face}", qsb(f"eb_{water}probe_backdrop.frag"),
                             "replace", target=PROBE,
@@ -299,9 +345,10 @@ def program(variant: tuple) -> dict:
                ModePass("specks", qsb("eb_specks.frag"), light, target=card,
                         outputs=(PassOutput(True, light), PassOutput(True, light)),
                         depth_test="less" if habitat else None,
-                        geometry=PassGeometry(qsb("eb_specks.vert"), topology="triangle_strip", vertices=4,
+                        geometry=PassGeometry(qsb(f"eb_specks{glow}.vert"), topology="triangle_strip", vertices=4,
                                               instances="speck_count",
-                                              storage=(("EbMaterialDrift", DRIFT_OUT),))),
+                                              storage=(("EbMaterialDrift", DRIFT_OUT), *lit))),
+               *lanterns_behind,
                CapturePass("background", card),
                # What the glass sees where its bent view leaves the frame (``_frame_edge_files``).
                ModePass("frame_edge", qsb("eb_frame_edge.frag"), "replace", target=FRAME_EDGE,
@@ -318,18 +365,18 @@ def program(variant: tuple) -> dict:
     glass = (PassOutput(True), PassOutput(True), PassOutput(True, lets_through))
     seen = (background, probe, PassSampler("uFrameEdge", f"{FRAME_EDGE}.colour", filter="nearest"))
 
-    own = "_clear" if clear else ""                          # Atmosphere's bubbles, from their own packs
+    own = ("_clear" if clear else "") + glow                 # Atmosphere's bubbles, from their own packs
 
     def transparent(name, geometry, samplers, look=own):
         return ModePass(name, qsb(f"eb_{name}{look}.frag"), "additive", target=GLASS, outputs=glass, depth_test="less",
                         samplers=samplers, geometry=geometry, sorted_pack=qsb(f"eb_{name}{look}_sorted.frag"),
                         shading_rate=rate(name))
 
-    passes += [transparent("shells", quads(f"shells{own}", instance_from="shells"), seen),
-               transparent("clusters", quads(f"clusters{own}", instance_from="clusters"), seen),
+    passes += [transparent("shells", quads(f"shells{own}", instance_from="shells", storage=lit), seen),
+               transparent("clusters", quads(f"clusters{own}", instance_from="clusters", storage=lit), seen),
                transparent("beads", PassGeometry(qsb(f"eb_beads{own}.vert"), topology="triangle_strip", vertices=4,
                                                  instances="bead_instances",
-                                                 storage=(("EbMaterialDrift", DRIFT_OUT), ("EbWakes", "wakes"))),
+                                                 storage=(("EbMaterialDrift", DRIFT_OUT), ("EbWakes", "wakes"), *lit)),
                            seen),
                transparent("trails", PassGeometry(qsb("eb_trails.vert"), topology="triangle_strip",
                                                   vertices=2 * (TRAIL_SEGMENTS + 1), instances="trail_instances",
@@ -337,6 +384,7 @@ def program(variant: tuple) -> dict:
     if grid:                                                 # last, the nearest, where nothing sorts them
         passes.append(transparent("kelp_near", *kelp_near, look=""))
     passes += [TransparencyResolve("glass_resolve", GLASS),
+               *lanterns_front,
                # The glow from before the glass, less what it covers of it, and the glass's own.
                ModePass("glow_shown", qsb("eb_glow_shown.frag"),
                         BlendState(("subtract", "one", "one_minus_src_alpha"), ("add", "zero", "one")), target=GLOW,
@@ -344,10 +392,10 @@ def program(variant: tuple) -> dict:
     near = (PassOutput(True, "premultiplied"), PassOutput(True, maximum))
     # Clear bubbles soften by themselves (``EB_CLEAR_GLASS``): no near layer, no gather over the whole frame.
     passes += [] if clear else [
-               ModePass("near", qsb("eb_near.frag"), "premultiplied", target=NEAR, outputs=near,
-                        samplers=seen, geometry=quads("near", instance_from="shells")),
-               ModePass("near_clusters", qsb("eb_near_clusters.frag"), "premultiplied", target=NEAR, outputs=near,
-                        samplers=seen, geometry=quads("near_clusters", instance_from="clusters")),
+               ModePass("near", qsb(f"eb_near{glow}.frag"), "premultiplied", target=NEAR, outputs=near,
+                        samplers=seen, geometry=quads(f"near{glow}", instance_from="shells", storage=lit)),
+               ModePass("near_clusters", qsb(f"eb_near_clusters{glow}.frag"), "premultiplied", target=NEAR, outputs=near,
+                        samplers=seen, geometry=quads(f"near_clusters{glow}", instance_from="clusters", storage=lit)),
                DefocusStep("near_defocus", NEAR, card, when="near_layer"),
                # They stand in front of everything, so they dim all of the glow (``_glow_files``).
                ModePass("glow_near", qsb("eb_glow_near.frag"),
@@ -385,9 +433,10 @@ def program(variant: tuple) -> dict:
     streams += [ModeStream("wakes", "wakes", "storage", used=used_field("wakes")),
                 # The drift window (``pack_drift_stream``), the record's ``drift_stream`` field.
                 ModeStream("drift_steps", "drift_stream", "storage", used="drift_stream_used")]
+    streams += lantern_streams
     # The window's first serial travels for the route's own checks (``DriftRecordProjector``); no pass reads it.
     return {"passes": passes, "targets": targets, "streams": streams, "buffers": buffers, "images": images,
-            "unread": ["drift_first_step"] + ([] if habitat else habitat_fields())
+            "unread": ["drift_first_step"] + ([] if habitat else habitat_fields()) + ([] if lit else lantern_fields())
             + (["near_layer"] if clear else [])}
 
 
@@ -406,6 +455,8 @@ def variant_of(snapshot: Any) -> tuple:
     shelf = shelf_shadow(parameters)
     if shelf is not None:
         base = (*base, f"shelf:{shelf}")
+    if bool(parameter(parameters, "extruded_bubble_lanterns")):
+        base = (*base, "lanterns")
     # Box 2.3: the 3D Quality VRS toggle appends True only while on, so the full-rate variant is today's exactly (L).
     variant = (*base, True) if bool(parameters.get("scene3d_vrs", False)) else base
     # The whole-scene upscale (extruded_bubble_upscale) appends "upscale" only while on, and "fsr" after it while FSR

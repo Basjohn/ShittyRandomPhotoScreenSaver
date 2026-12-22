@@ -518,8 +518,8 @@ endpoints, repeatability, parameter and direction sensitivity, and resource reti
 coverage must also derive from the canonical transition registry: unselected implementations stay
 unconstructed/unadvanced/unwarmed, only the current run plus one explicitly reserved next run may own
 transition-specific runtime preparation, and adding a registered transition must not add recurring dispatch work to an
-unrelated run. Focused `crumble_volume`, `melt_surface`, `organic_surfaces`, `transition_material_settings` and
-`tile_departure` tests cover bounded topology, material controls and continuous departure;
+unrelated run. Focused `crumble_volume`, `melt_surface`, `organic_transition_renderers`, `transition_material_settings`
+and `tile_departure` tests cover bounded topology, material controls and continuous departure;
 registry/request/Settings/run/fence suites cover integration.
 
 `tools/transition_contact_sheet.py` produces textured progression frames, optional supplied-image contact sheets, and a
@@ -586,10 +586,10 @@ Learned the hard way while building the shared 3D foundation. They bind every ch
 Each foundation slice adds what it learned here.
 
 **Measuring**
-- CPU submit: the application runs PyOpenGL with per-call error checking off (`rendering/gl_error_policy.py`; it was
-  45-60% of render-thread CPU) and each render node checks GL errors once per frame. Measure CPU submit the same way:
-  harnesses import OpenGL with checking on unless told otherwise, so set
-  `OpenGL.ERROR_CHECKING = False` before importing `OpenGL.GL` when comparing with production.
+- CPU submit, for the labs and checks that still draw OpenGL from Python (the product's drawing is the native core's
+  since N5.2h): PyOpenGL runs with per-call error checking off (`rendering/gl_error_policy.py`; it was 45-60% of
+  render-thread CPU). Measure CPU submit the same way: harnesses import OpenGL with checking on unless told otherwise,
+  so set `OpenGL.ERROR_CHECKING = False` before importing `OpenGL.GL` when comparing with production.
 - GPU cost: `GL_TIME_ELAPSED` around a whole frame or one stage, over at least 90 frames, reporting median and p90.
   Flush after every frame as presentation does (the reference checks' `--cost` rounds do). Without a flush, the driver's
   command-buffer boundary lands inside a query and counts the GPU waiting on the CPU: periodic multi-ms spikes

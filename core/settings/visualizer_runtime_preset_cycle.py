@@ -9,7 +9,6 @@ from typing import Any, Callable, Dict, Mapping
 from core.settings.visualizer_drawable import drawable_preset_index, step_preset_index
 from core.settings.visualizer_mode_registry import (
     coerce_visualizer_mode_id,
-    get_preset_key,
     is_mode_active,
 )
 from core.settings.visualizer_preset_indices import resolve_preset_index_from_mapping
@@ -131,9 +130,8 @@ def resolve_visualizer_runtime_preset(
     )
     if selection.custom_entry is not None:
         cache[mode_key] = selection.custom_entry
-    candidate = selection.config
+    candidate = selection.config                       # the choice is in it (``preset_choice``)
     candidate["mode"] = mode_key
-    candidate[get_preset_key(mode_key)] = target_index
     if normalize_section is not None:
         candidate = normalize_section(candidate)
     else:
@@ -143,7 +141,6 @@ def resolve_visualizer_runtime_preset(
             resolve_preset_indices=False,
         )
     candidate["mode"] = mode_key
-    candidate[get_preset_key(mode_key)] = target_index
 
     return VisualizerRuntimePresetCycleTarget(
         mode=mode_key,

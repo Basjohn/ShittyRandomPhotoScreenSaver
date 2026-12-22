@@ -7,7 +7,10 @@ interface concept was `Docs/Audits/SRPSS_Waveform_Studio_Design_Pack_2026-11-03.
 
 ### Studio viewport decision (5 Nov 2026, moved here from the Waveform Studio and Reactivity Audit, deleted 11 Dec)
 
-Chosen: **(a) a Studio-owned inline `QSGRenderNode`** (`ui/studio/viewport.py`) whose render-thread renderer is
+**Superseded:** the Studio draws through the native route now (`ui/studio/native_viewport.py`, section 2's table); the
+Python render node chosen here is gone. The reasons against the production item still hold.
+
+Chosen then: **(a) a Studio-owned inline `QSGRenderNode`** (`ui/studio/viewport.py`) whose render-thread renderer is
 the mode adapter's; for Waveform that renderer wraps the production `QuickWaveformRibbonRenderer` (its own
 `WaveformScene`) and is fed a `WaveformRibbonFrame` built exactly as `capture_waveform_ribbon` builds it, from the
 Studio's own `WaveformRibbonFrameRuntime`/`WaveformDynamics`. This supersedes the "offscreen target + present as
@@ -119,7 +122,7 @@ high-potential GPU primitives on the parallel track does not block NF.
 | `ui/studio/settings_link.py` | `open_mode_studio` and `VisualizerSettingsStore`, the canonical store over the Visualizers tab (see §4), including Save To <Preset>. |
 | `core/settings/visualizer_preset_file.py` | Shape-preserving edits of an authored preset file (section merge, in-place patching, source-like formatting, `save_changes_to_preset`), shared by the preset repair tool and the Studio's Save To <Preset>. |
 | `ui/studio/presence.py` | `WindowPresence`: conceal/reveal the *same* Settings dialog without ending its `QDialog.exec()` loop (native `SW_HIDE` on Windows; zero opacity plus off-screen move elsewhere). |
-| `ui/studio/framed.py` | Shared pieces for 3D (and card-presented) adapters: production presentation resolver and uniform aperture scale, `card_framings` / `live_card_framings`, `camera_navigation` over the shared framed camera, `orbit_navigation` for a free-orbit mode (the descriptor's `view_orbit_settings` only), `QuickModeRenderer` wrapping a production Quick renderer and `ContractModeRenderer` handing it the production render-frame contract (pixel ratio from the item mapping, so a letterboxed live card presents at the true DPR). |
+| `ui/studio/framed.py` | Shared pieces for 3D (and card-presented) adapters: production presentation resolver and uniform aperture scale, `card_framings` / `live_card_framings`, `camera_navigation` over the shared framed camera, `orbit_navigation` for a free-orbit mode (the descriptor's `view_orbit_settings` only). |
 | `ui/studio/engine_answers.py` | The Spectrum family's recorded engine answers (Spectrum, Extruded Spectrum, Neon Lake, DevCurve, Oscilloscope), mode-neutral (`EngineAnswerMode(mode_id, conditional_reads)`): synthetic audio (with the analysis spectrum and onsets a recording carries), the out-of-process `extract`, recorded inputs, the per-mode answer cache, `start_clip_load` and `EngineAnswerEvaluator` (the production step in process on `ExactReplay`). |
 | `ui/studio/clip_loop.py` | Seamless Studio clips: the loop period a compact clip names, `Anchor` (the transport's unrolled time -> the history an evaluator replays; a rewind re-anchors to the pass the instant is in), `Cycles` (the endless tick sequence of a looped input: later passes shifted whole periods, onset serials kept increasing), the per-family tick shifts and `primed` (an analysis worker replays the loop's last 2 s before the clip). See §3 "Studio clips". |
 | `ui/studio/exact_replay.py` | `ExactReplay`, the shared exact-history mechanism of the replaying evaluators (the engine-answer modes, Waveform, Bubble, Sphere and Extruded Bubble): checkpoints per values signature, rewinds, the frame budget (`converging`) and the live-gesture path. An evaluator supplies only its step, its state capture and its restyle. The engine-owned / mode-owned split follows from the production source projection (`source_config_applier`). |

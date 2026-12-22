@@ -73,6 +73,7 @@ from rendering.gl_programs.neon_lake_basin_options import (
 )
 from core.constants.neon_lake_world import TILT_RANGE as NEON_TILT_RANGE, TURN_RANGE as NEON_TURN_RANGE
 # The Field of View sliders admit exactly their framed camera spec's lens range (one owner per mode).
+from core.settings import concrete_rain_camera
 from core.settings.extruded_bubble_camera import SPEC as EB_CAMERA_SPEC
 from core.settings.neon_lake_camera import SPEC as NEON_CAMERA_SPEC
 from core.settings.visualizer_settings_contract import SPHERE_FINISH_VALUES
@@ -1400,7 +1401,7 @@ _DEVCURVE = ModeSettings(
         Slider('devcurve_foreground_shadow_alpha', 'Shadow Alpha:', 0.0, 1.0,
                'Opacity of the dynamic foreground shadow.', bucket='foreground_fx', logical=True, percent=True, when=("devcurve_foreground_shadow_enabled", True)),
         Slider('devcurve_foreground_shadow_darken', 'Shadow Darken:', 0.0, 1.0,
-               'How much darker the shadow is than the foreground layer color.', bucket='foreground_fx', logical=True, percent=True, when=("devcurve_foreground_shadow_enabled", True)),
+               'How much darker the shadow is than the foreground layer colour.', bucket='foreground_fx', logical=True, percent=True, when=("devcurve_foreground_shadow_enabled", True)),
         Slider('devcurve_foreground_shadow_offset', 'Shadow Offset:', 0.0, 0.45,
                'Vertical offset of the foreground shadow below the foreground spline.', bucket='foreground_fx', logical=True, when=("devcurve_foreground_shadow_enabled", True)),
         Slider('devcurve_foreground_specular_alpha', 'Specular Alpha:', 0.0, 1.0,
@@ -1491,7 +1492,7 @@ _SPECTRUM = ModeSettings(
     "spectrum",
     auto_switch=False,
     buckets=(
-        Bucket("appearance", "Appearance", "Spectrum colors and rim-glow styling still apply when hidden."),
+        Bucket("appearance", "Appearance", "Spectrum colours and rim-glow styling still apply when hidden."),
         Bucket("shape", "Shape", "Spectrum layout and authored silhouette still apply when hidden."),
         Bucket("render", "Render", "Render-style controls still apply when hidden.", advanced=True),
         Bucket("audio", "Audio", "Creative motion controls live here. Technical noise-floor and signal tuning live in Technical.", advanced=True),
@@ -1730,7 +1731,7 @@ def _bubble_stream_direction(value: object) -> str:
 _BUBBLE = ModeSettings(
     "bubble",
     buckets=(
-        Bucket("appearance", "Appearance", "Bubble shading, gradient direction, and color styling still apply when hidden."),
+        Bucket("appearance", "Appearance", "Bubble shading, gradient direction, and colour styling still apply when hidden."),
         Bucket("motion", "Motion", "Streaming, drift, swirl, and motion-tail controls still apply when hidden."),
         Bucket("particles", "Particles", "Optional background microbubble streams and small fixed-size glow particles."),
         Bucket("bounce", "Bounce", "Adjust collision rebound probability and speed by bubble class."),
@@ -1937,6 +1938,7 @@ _EB_BANDS = ("extruded_bubble_particle_bands", True)
 _EB_BEAM_EMISSION = ("extruded_bubble_emission_geometry", "BEAM")   # greyed under SCENE (whole inlet faces)
 _EB_AUTO_ROTATE = ("extruded_bubble_auto_rotate", True)
 _EB_KELP = ("extruded_bubble_kelp", True)
+_EB_LANTERNS = ("extruded_bubble_lanterns", True)
 # The Shelf is a sunlit ground: under a Deep Light the habitat keeps its valley, whatever Ground holds. What only the valley
 # has is the Studio's to show then too (``extruded_bubble_adapter._extra_conditions``: an either-or, which ``when`` has not).
 _EB_SHELF = (_EB_KELP, _EB_SURFACE, ("extruded_bubble_kelp_ground", "Shelf"))
@@ -1953,6 +1955,7 @@ _EXTRUDED_BUBBLE = ModeSettings(
         Bucket("collision", "Collision", "What happens when bubbles meet: fuse, pop or bounce."),
         Bucket("camera", "Camera", "Turn the view slowly on its own after a while without camera input.", advanced=True),
         Bucket("habitat", "Kelp Habitat", "Rock slopes with rooted kelp on the seabed, and how the current moves it."),
+        Bucket("lanterns", "Abyssal Lanterns", "Chains of glowing lanterns that swim among the bubbles and light the glass near them."),
         Bucket("water", "Water", "The water's colours, haze and veils of light.", advanced=True),
         Bucket("glass", "Glass", "How the bubbles' glass looks: clarity, rim glow, iridescence.", advanced=True),
         Bucket("particles", "Particles", "Specks, dust and their glow, quiet to loud.", advanced=True),
@@ -2209,6 +2212,32 @@ _EXTRUDED_BUBBLE = ModeSettings(
                tooltip='Set how strongly the moving surface gathers the sun into bright lines on the ledge. 0 lights it evenly.'),
         Slider("extruded_bubble_shelf_caustic_size", "Caustic Size:", 0.4, 2.0, bucket="habitat", suffix="x", when=_EB_SHELF,
                tooltip='Set how wide the net of bright lines on the ledge is meshed.'),
+        Toggle("extruded_bubble_lanterns", "", "Abyssal Lanterns", bucket="lanterns", needs=Needs(VULKAN, off=False),
+               tooltip='Send chains of glowing lanterns swimming among the bubbles. The voice opens the lanterns and swings the chains, drum hits run down them, and glass near a lantern mirrors its light.'),
+        Slider("extruded_bubble_lanterns_colonies", "Colonies:", 1, 6, scale=1, integer=True, decimals=0, bucket="lanterns", when=_EB_LANTERNS,
+               tooltip='Set how many chains swim at once. Every hit runs down the first, kicks run down the second and snares down the third; three more start over in the same order.'),
+        Slider("extruded_bubble_lanterns_size", "Lantern Size:", 0.5, 2.0, bucket="lanterns", suffix="x", when=_EB_LANTERNS,
+               tooltip='Set the size of the lanterns, the threads and lights between them and the motes beside them. The voice makes them larger still.'),
+        Slider("extruded_bubble_lanterns_speed", "Drift Speed:", 0.0, 3.0, bucket="lanterns", suffix="x", when=_EB_LANTERNS,
+               tooltip='Set how fast the chains swim. A full phrase in the music carries them a little faster. 0 holds them where they are.'),
+        Range("extruded_bubble_lanterns_glow", "Glow:", 0.0, 2.5, bucket="lanterns", suffix="x", when=_EB_LANTERNS,
+              tooltip='Set how brightly the chains glow: the lower handle while the voice is quiet, the upper one while it stands out loud from the music.'),
+        Slider("extruded_bubble_lanterns_pulse", "Pulse On Hits:", 0.0, 2.0, bucket="lanterns", suffix="x", when=_EB_LANTERNS,
+               tooltip='Set how strongly a drum hit flares as it runs down a chain, from its head to its tail. 0 leaves only the held glow.'),
+        Slider("extruded_bubble_lanterns_reach", "Reach:", 0.5, 8.0, bucket="lanterns", decimals=1, when=_EB_LANTERNS,
+               tooltip='Set how far from a lantern its light still shows on glass, rock and kelp. At twice this distance none is left on glass.'),
+        Slider("extruded_bubble_lanterns_on_glass", "Light On Glass:", 0.0, 2.0, bucket="lanterns", suffix="x", when=_EB_LANTERNS,
+               tooltip='Set how strongly bubbles mirror the lanterns near them. 0 leaves the glass as it is without them.'),
+        Slider("extruded_bubble_lanterns_in_water", "Glow In Water:", 0.0, 2.0, bucket="lanterns", suffix="x", when=_EB_LANTERNS,
+               tooltip='Set how strongly the water close round each lantern glows. 0 leaves only the lantern itself.'),
+        Colour("extruded_bubble_lanterns_voice_colour", "Voice Colour:", "Voice Lanterns", bucket="lanterns", alpha=False, when=_EB_LANTERNS,
+               tooltip='Choose the colour of the chains that every hit runs down.'),
+        Colour("extruded_bubble_lanterns_bass_colour", "Bass Colour:", "Bass Lanterns", bucket="lanterns", alpha=False, when=_EB_LANTERNS,
+               tooltip='Choose the colour of the chains that kicks run down.'),
+        Colour("extruded_bubble_lanterns_highs_colour", "Highs Colour:", "Highs Lanterns", bucket="lanterns", alpha=False, when=_EB_LANTERNS,
+               tooltip='Choose the colour of the chains that snares run down.'),
+        Toggle("extruded_bubble_lanterns_hold_colours", "", "Hold Colours", bucket="lanterns", when=_EB_LANTERNS,
+               tooltip='Keep each chain in its own colour. Off, the three colours slowly wander from chain to chain.'),
         # The live view pose (set by orbiting, scrolling and panning inside the card, not from the body).
         Slider("extruded_bubble_turn", "", -1.0, 1.0, bucket=""),
         Slider("extruded_bubble_tilt", "", -0.5, 0.5, bucket=""),
@@ -2622,8 +2651,62 @@ def _waveform_ribbon() -> ModeSettings:
 
 _WAVEFORM_RIBBON = _waveform_ribbon()
 
+# ---- Concrete Rain (`concrete_rain`) -------------------------------------------------------------
+_CONCRETE_RAIN = ModeSettings(
+    mode_id="concrete_rain",
+    buckets=(
+        Bucket("rain", "Rain", "How hard it rains, how stirred the water is, and how much of both the music decides."),
+        Bucket("light", "Light", "The colour of each lamp, and how the voice and the hits move their light."),
+        Bucket("street", "Street", "How wet the ground is and how thick the night air."),
+        Bucket("camera", "Camera", "The camera's lens and place; fly the view itself with the keyboard and mouse.",
+               advanced=True),
+    ),
+    entries=(
+        Slider("concrete_rain_rain", "Rain:", 0.0, 1.0, bucket="rain", percent=True,
+               tooltip="How hard it rains when the music is quiet. 0% leaves only the hits' own drops."),
+        Slider("concrete_rain_rain_reactivity", "Rain Reactivity:", 0.0, 1.0, bucket="rain", percent=True,
+               tooltip="How much harder it rains as the passage gets loud, over seconds. 0% keeps the rain even."),
+        Slider("concrete_rain_stir", "Stir:", 0.0, 1.0, bucket="rain", percent=True,
+               tooltip="How far the water's skin breaks up the reflections. Louder music stirs it more."),
+        Slider("concrete_rain_strike_size", "Strike Size:", 0.0, 2.0, bucket="rain",
+               tooltip="How large a splash and its rings are where a kick or a snare lands on the road. 0 leaves them out."),
+        Slider("concrete_rain_voice_light", "Voice Light:", 0.0, 1.0, bucket="light", percent=True,
+               tooltip="How far the voice moves the street lamps' light, on the walls and in the water. 0% keeps them "
+                       "steady."),
+        Slider("concrete_rain_hit_light", "Hit Light:", 0.0, 1.0, bucket="light", percent=True,
+               tooltip="How far a kick lights the lamps down the road and a snare the signals. 0% keeps them steady."),
+        Colour("concrete_rain_street_lamp_color", "Street Lamp Colour:", "Choose Street Lamp Colour", bucket="light",
+               alpha=False, tooltip="The near street lamp: the broad light on the road, the walls and the pavement."),
+        Colour("concrete_rain_side_lamp_color", "Side Lamp Colour:", "Choose Side Lamp Colour", bucket="light",
+               alpha=False, tooltip="The lamp down the side street and the one behind you: the house's front and the pipe."),
+        Colour("concrete_rain_far_lamp_color", "Far Lamp Colour:", "Choose Far Lamp Colour", bucket="light",
+               alpha=False, tooltip="The lamps down the road, which the kick lights."),
+        Colour("concrete_rain_signal_light_color", "Signal Colour:", "Choose Signal Colour", bucket="light",
+               alpha=False, tooltip="The signals at the right and far off, which the snare lights."),
+        Slider("concrete_rain_leaves", "Leaves:", 0.0, 1.0, bucket="street", percent=True,
+               tooltip="How many autumn leaves lie on the wet ground and float down the gutter to the grate. 0% sweeps the street."),
+        Slider("concrete_rain_leaf_drift", "Drifting Leaves:", 0.0, 1.0, bucket="street", percent=True,
+               tooltip="How many leaves come down through the rain and settle. 0% keeps the air free of them."),
+        Slider("concrete_rain_haze", "Haze:", 0.0, 1.0, bucket="street", percent=True,
+               tooltip="How thick the night air is, and how much of the lamps' light hangs in it."),
+        Slider("concrete_rain_wetness", "Wetness:", 0.0, 1.0, bucket="street", percent=True,
+               tooltip="How much of the ground stands under water. The street is drawn anew when this changes."),
+        SceneCameraPosition("concrete_rain_camera_position", "Camera Position:", bucket="camera",
+               tooltip="Move the camera itself over the road, in metres. It stays above the ground and close to its home."),
+        Slider("concrete_rain_camera_fov", "Camera Field of View:", *concrete_rain_camera.SPEC.fov_range, scale=10,
+               decimals=1, suffix="\u00b0", bucket="camera",
+               tooltip="Change the vertical viewing angle without moving the camera."),
+        Slider("concrete_rain_turn", "", *concrete_rain_camera.TURN_RANGE),
+        Slider("concrete_rain_tilt", "", *concrete_rain_camera.TILT_RANGE),
+        Slider("concrete_rain_scene_scale", "", *concrete_rain_camera.DOLLY_RANGE),
+        Slider("concrete_rain_scene_pan_x", "", -concrete_rain_camera.PAN_LIMIT, concrete_rain_camera.PAN_LIMIT),
+        Slider("concrete_rain_scene_pan_y", "", -concrete_rain_camera.PAN_LIMIT, concrete_rain_camera.PAN_LIMIT),
+        *audio_analysis_entries("concrete_rain", block_size=256, agc=0.4),
+    ),
+)
+
 _SPECS: tuple[ModeSettings, ...] = (_oscilloscope(), _SHOCKWAVE_GRID, _DEVCURVE, _EXTRUDED_SPECTRUM, _SPECTRUM, _SPHERE, _BUBBLE,
-                                    _EXTRUDED_BUBBLE, _WAVEFORM_RIBBON)
+                                    _EXTRUDED_BUBBLE, _WAVEFORM_RIBBON, _CONCRETE_RAIN)
 _BY_MODE: Mapping[str, ModeSettings] = MappingProxyType({spec.mode_id: spec for spec in _SPECS})
 _CONTROLS = tuple(control for spec in _SPECS for control in spec.controls)
 

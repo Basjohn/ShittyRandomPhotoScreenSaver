@@ -153,7 +153,7 @@ global order.
   before and after and with GL calls per frame recorded before and after (fewer calls is a gain today); `.qsb` baked
   for every backend, not `--glsl 460` only; each group leaves the readiness ratchet in the same change. A group whose
   conversion is not pixel-identical inside one dispatch is converted at its port instead. Order: by first consumer on
-  the ladder, not N5's order. Remainder (ratchet 12):
+  the ladder, not N5's order. Remainder (ratchet 3 on 22 Dec, none drawn by the product):
   - [ ] Prove new conversions and ports at the widened run set (variants `a` and `b` and, with `--offers`, every Choice
     offer: `tools/conventions_identity.py`, `tests/test_conventions_identity_runs.py`), first parent against merge.
   - [ ] Convert at its port, not here: Extruded Bubble's traced glass.

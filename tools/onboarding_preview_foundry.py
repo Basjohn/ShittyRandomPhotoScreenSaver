@@ -732,7 +732,7 @@ _WIDGET_PREVIEWS: Final = {
 # drawn frame like the sheet's Sphere; a mode whose glow is added light renders straight onto it
 # (``_GLOW_ON_BACKDROP``), since added light shows only over something.
 _RENDERED_VISUALIZER_PREVIEWS: Final = ("extruded_spectrum", "shockwave_grid", "oscilloscope", "extruded_bubble",
-                                        "waveform_ribbon")
+                                        "waveform_ribbon", "concrete_rain")
 # Modes whose picture comes from musical onsets get a few fixture onsets (time, type, magnitude,
 # presence: a big hit, then two ordinary ones) through a minimal transient-bus stand-in before the
 # settled captures at 1.0 and 1.12 s.
@@ -742,8 +742,9 @@ _PREVIEW_ONSETS: Final = {"shockwave_grid": ((0.2, "kick", 3.0, 1.5), (0.55, "sn
                            "oscilloscope": ((0.95, "kick", 2.4, 1.1),)}
 # Modes that prepare a retained history before their first ready frame (Waveform Ribbon fills its
 # path ring, then travels): seconds of fixture passage captured at 30 Hz before the settled captures.
-# Bubble steps its simulation on that clock too (as production's tick does), so its field has filled.
-_PREVIEW_PRIMING_SECONDS: Final = {"waveform_ribbon": 6.0, "bubble": 6.0}
+# Bubble steps its simulation on that clock too (as production's tick does), so its field has filled, and Concrete
+# Rain's rain follows the passage over seconds.
+_PREVIEW_PRIMING_SECONDS: Final = {"waveform_ribbon": 6.0, "bubble": 6.0, "concrete_rain": 8.0}
 
 
 def preview_audio(count: int = 4096) -> "numpy.ndarray":
@@ -844,13 +845,13 @@ _RENDERED_PREVIEW_SIZE: Final = (684, 418)
 _PREVIEW_SEED: Final = 0x5B5B
 
 
-# ``--visualizer-preset MODE=N``: the preset a run renders, by the number Settings shows (1-based). It takes
-# precedence over the recorded runs for that run only; nothing about it is stored.
-_PRESET_NUMBERS: dict[str, int] = {}
+# ``--visualizer-preset MODE=PRESET``: the preset a run renders, by its name or by the number Settings shows (1-based).
+# It takes precedence over the recorded runs for that run only; nothing about it is stored.
+_PRESET_CHOICES: dict[str, int | str] = {}
 
 # The operator's chosen preview runs, recorded beside the manifest as data (never in code): per mode, the options
-# its committed preview was rendered with (``visualizer_mode``, ``visualizer_preset`` as the Settings number,
-# ``photo``). A rebuild renders those modes with them, and the sheet cut-outs leave them alone.
+# its committed preview was rendered with (``visualizer_mode``, ``visualizer_preset`` as the preset's name, which holds
+# when presets are added or moved, ``photo``). A rebuild renders those modes with them, and the sheet cut-outs leave them alone.
 PREVIEW_RUNS_FILE: Final = "preview_runs.json"
 
 
@@ -871,37 +872,39 @@ def preview_run_arguments(run: dict[str, object]) -> list[str]:
     mode = str(run["visualizer_mode"])
     arguments = ["--visualizer-mode", mode]
     if run.get("visualizer_preset") is not None:
-        arguments += ["--visualizer-preset", f"{mode}={int(run['visualizer_preset'])}"]
+        arguments += ["--visualizer-preset", f"{mode}={run['visualizer_preset']}"]
     if run.get("photo"):
         arguments += ["--photo", str(run["photo"])]
     return arguments
 
 
-def parse_preset_numbers(values: list[str] | None) -> dict[str, int]:
-    """``MODE=N`` arguments -> {mode: N}; N is the preset number Settings shows (1-based)."""
-    result: dict[str, int] = {}
+def parse_preset_choices(values: list[str] | None) -> dict[str, int | str]:
+    """``MODE=PRESET`` arguments -> {mode: PRESET}: a preset's name, or the number Settings shows (1-based)."""
+    result: dict[str, int | str] = {}
     for value in values or ():
-        mode, separator, number = value.partition("=")
-        if not separator or not mode.strip() or not number.strip().isdigit() or int(number) < 1:
-            raise ValueError(f"--visualizer-preset expects MODE=N with N >= 1, got {value!r}")
-        result[mode.strip()] = int(number)
+        mode, _separator, preset = (part.strip() for part in value.partition("="))
+        if not mode or not preset or (preset.isdigit() and int(preset) < 1):
+            raise ValueError(f"--visualizer-preset expects MODE=NAME, or MODE=N with N >= 1, got {value!r}")
+        result[mode] = int(preset) if preset.isdigit() else preset
     return result
 
 
 def _preview_preset_index(mode: str) -> int:
-    """Runtime preset position a preview renders: this run's ``--visualizer-preset`` (loud past the catalogue),
-    else the recorded run's number (quietly the mode's default when that preset is gone), else the default."""
+    """Runtime preset position a preview renders: this run's ``--visualizer-preset`` (loud when there is none like it),
+    else the recorded run's preset (quietly the mode's default when that preset is gone), else the default."""
     from core.settings import visualizer_presets as vp
+    from core.settings.visualizer_preset_indices import preset_identity
 
-    number = _PRESET_NUMBERS.get(mode)
-    if number is not None:
-        if number - 1 >= vp.get_custom_preset_index(mode):
-            raise LookupError(f"{mode} has no preset {number} in the curated catalogue")
-        return number - 1
-    recorded = load_preview_runs().get(mode, {}).get("visualizer_preset")
-    if recorded is not None and 0 < int(recorded) <= vp.get_custom_preset_index(mode):
-        return int(recorded) - 1
-    return 0
+    authored = [preset_identity(name).casefold() for name in vp.get_preset_names(mode)[:-1]]
+    choice = _PRESET_CHOICES.get(mode)
+    if isinstance(choice, int) and choice <= len(authored):
+        return choice - 1
+    if isinstance(choice, str) and choice.casefold() in authored:
+        return authored.index(choice.casefold())
+    if choice is not None:
+        raise LookupError(f"{mode} has no preset {choice!r} in the curated catalogue")
+    recorded = str(load_preview_runs().get(mode, {}).get("visualizer_preset") or "").casefold()
+    return authored.index(recorded) if recorded in authored else vp.get_missing_preset_fallback_index(mode)
 
 
 def _recorded_photo(mode: str) -> tuple[bool, Path | None]:
@@ -1641,8 +1644,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--visualizer-mode", action="append", metavar="MODE",
                         help="with --widgets-only: render these Visualizer modes' previews (any registered mode) "
                              "instead of the default rendered set")
-    parser.add_argument("--visualizer-preset", action="append", metavar="MODE=N",
-                        help="with --widgets-only: render MODE with the preset numbered N in Settings (1-based)")
+    parser.add_argument("--visualizer-preset", action="append", metavar="MODE=PRESET",
+                        help="with --widgets-only: render MODE with this preset, by its name or its number in "
+                             "Settings (1-based)")
     parser.add_argument("--photo", type=Path,
                         help="with --widgets-only: a real wallpaper behind the Visualizer cards (cover-cropped, "
                              "under the card surface) instead of the drawn gradient")
@@ -1653,7 +1657,7 @@ def main(argv: list[str] | None = None) -> int:
         help=argparse.SUPPRESS,
     )
     args = parser.parse_args(argv)
-    _PRESET_NUMBERS.update(parse_preset_numbers(args.visualizer_preset))
+    _PRESET_CHOICES.update(parse_preset_choices(args.visualizer_preset))
     if (args.visualizer_mode or args.visualizer_preset or args.photo) and not args.widgets_only:
         parser.error("--visualizer-mode, --visualizer-preset and --photo apply to --widgets-only runs")
     if args.photo is not None and not args.photo.is_file():

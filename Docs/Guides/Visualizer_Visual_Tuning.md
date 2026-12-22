@@ -20,12 +20,13 @@ recorded music, with no window and no settings writes:
 - `--size 1672x941` matches the mocks, so crops line up. One frame at a loud moment (`--source-time 30` on ragdoll)
   is enough for composition and colour; judge motion on the live saver with recorded music
   (`tools/visualizer_live_check.py`).
-- **GPU time:** measure it on the native core (`tools/overhead_baseline.py`, or the live check's GPU figures), never
+- **GPU time:** measure it on the native core (`tools/visualizer_replay/native_stream_cost.py`, or the live check's GPU
+  figures), never
   from a single capture; the first frames of a run include shader compiles and warm-up. Compare against a control on
   the same machine state (absolute ms swing with clocks).
 - Mode capture probes stay offscreen. Native Settings/interaction verification is a separate bounded window exercise;
-  follow [Qt/QML observability](Qt_QML_Observability.md). Future mode labs share the context/target and lifecycle contract
-  in [Visualizer Labs](Visualizer_Labs.md), rather than creating diagnostic fullscreen windows.
+  follow [Qt/QML observability](Qt_QML_Observability.md). Future mode labs share the context/target and lifecycle
+  contract in [Visualizer Labs](Visualizer_Labs.md), rather than creating diagnostic fullscreen windows.
 
 ## 2. Compare side by side, always against the target
 

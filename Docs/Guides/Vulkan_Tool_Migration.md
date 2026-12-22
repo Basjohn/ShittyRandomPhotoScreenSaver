@@ -50,7 +50,8 @@ The owner of the list is Small Changes box 4, "Tools still on OpenGL (survey, 18
    - `rendering/native/hosts.py::HiddenHost` is the native core's hidden host. No window is ever shown.
    - The core's readback is on the render thread, at the window's device pixels. `native/core/python/host_check.py`
      and `tools/visualizer_replay/native_stream_player.py` show it.
-   - `QQuickWindow.grabWindow` deadlocks against Python render nodes and is never used.
+   - `QQuickWindow.grabWindow` blocks the GUI thread, holding the GIL, until the render thread renders; it hung where
+     Python drew there and is never used.
 2. **Move `HiddenDisplayHost` onto it, keeping its public surface** (constructor, `scene`, show and present, frame
    capture, teardown), so dependents change only their backend pins.
    - Keep the GL path only where a caller is GL by contract: the OpenGL fallback's own checks. Name each such caller.

@@ -561,6 +561,7 @@ class SettingsManager(QObject):
         from core.settings.visualizer_migrations import (
             migrate_visualizer_custom_cache,
             migrate_visualizer_section,
+            name_unnamed_custom_choices,
             quarantine_unmigrated_visualizer_input,
         )
         from core.settings.visualizer_presets import VISUALIZER_CUSTOM_STORAGE_KEY
@@ -653,6 +654,11 @@ class SettingsManager(QObject):
                         if live_cache != dict(raw_cache):
                             self._settings.setValue(VISUALIZER_CUSTOM_STORAGE_KEY, live_cache)
                             changed.append("Custom cache")
+                        if isinstance(raw_vis, Mapping):
+                            named = name_unnamed_custom_choices(migrated, live_cache)
+                            if named != migrated:
+                                self._settings.setValue("widgets", {**raw_widgets, "spotify_visualizer": named})
+                                changed.append("preset choices")
                 if next_pending:
                     # A skipped step owning no stored key: the schema stays unstamped this session (every write), and
                     # what the defaults fill in its place is recorded for the next load's rerun.
@@ -1142,6 +1148,13 @@ class SettingsManager(QObject):
                     # the user's existing values even when QSettings returns
                     # a mapping type that is not a plain dict.
                     section_dict = dict(existing_section)
+                    if section_name == 'spotify_visualizer':
+                        # A mode's default preset is its slot and its name: filled together, never the name of
+                        # one beside a slot the profile chose.
+                        from core.settings.visualizer_preset_indices import with_default_choices
+                        filled = with_default_choices(section_dict)
+                        changed = changed or filled is not section_dict
+                        section_dict = dict(filled)
                     # The Visualizer section was migrated before this merge
                     # (``_migrate_visualizer_inputs_before_defaults``): a default fills only what is missing.
                     for k, v in section_defaults.items():

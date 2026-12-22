@@ -36,7 +36,9 @@ def test_the_in_process_production_owner_path_ticks_the_offline_replays_frames(q
     from core.settings.default_contract import require_canonical_default
     from widgets.spotify_visualizer.visualizer_host_binding import resolve_visualizer_card_shadow_kwargs
 
-    run_on("opengl")                       # none of the Vulkan-only effects, whatever another test started before
+    # None of the Vulkan-only effects, whatever another test started before; a Vulkan-only mode on what draws it.
+    from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
+    run_on("opengl" if "opengl" in get_visualizer_mode_descriptor(mode).renderer_backends else "vulkan")
     clip = evidence.shipped_clip(1.5)
     bar_count = offline_activation_request(mode)["settings_model"].resolve_bar_count(mode)
     production = production_owner_replay(clip, mode)

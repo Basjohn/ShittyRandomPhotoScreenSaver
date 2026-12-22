@@ -25,6 +25,9 @@ class Settings:
             value = value[part]
         return deepcopy(value)
 
+    def get_bool(self, key, default=False):
+        return bool(self.get(key, default))
+
     def set(self, key, value):
         self.writes.append(key)
         target = self.values
@@ -284,6 +287,29 @@ def test_borderless_choice_writes_the_one_setting_only_to_the_draft_and_finish_s
         wizard.finish()
         assert _borderless_stored(settings)
         assert settings.writes == [WIDGETS_BORDERS_KEY]
+    finally:
+        wizard.deleteLater()
+
+
+def test_the_ready_summary_follows_the_borderless_choice(qapp, settings, monkeypatch):
+    """The last page lists the choice as it stands in the wizard's draft, beside the others."""
+    import ui.onboarding.state as state
+    from ui.onboarding.wizard import GuidedSetupPanel
+    monkeypatch.setattr(state, "saved_account_states", lambda _settings: {"steam": False, "gmail": False})
+    settings.set("sources.folders", ["C:/Pictures"])
+    wizard = GuidedSetupPanel(settings)
+
+    def ready_lines():
+        wizard.show_page("ready")
+        return wizard.pages["ready"][0].summary.text().splitlines()
+    try:
+        kept = ready_lines()
+        wizard.show_page("interaction")
+        wizard.pages["interaction"][0].border_choices["borderless"].click()
+        gone = ready_lines()
+        assert len(kept) == len(gone)
+        changed = [(before, after) for before, after in zip(kept, gone) if before != after]
+        assert len(changed) == 1 and all("border" in line.casefold() for line in changed[0])
     finally:
         wizard.deleteLater()
 

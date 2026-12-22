@@ -109,7 +109,7 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
 
 ### Architecture checklist
 
-- `Docs/Reference/Architecture_Checklist.md`: the AC-13 remainder and AC-14 to AC-16 are boxes in
+- `Docs/Reference/Architecture_Checklist.md`: the AC-13 remainder, AC-14 and AC-16 are boxes in
   [Hygiene](Docs/Tasks/Hygiene.md). Nothing else in it is admitted until it appears here.
 
 ### Packaging
@@ -161,16 +161,17 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
   separate beams, an eclipsed Moon and real light on the water ([what
   remains](Docs/Tasks/Design/N4_k_Shafts.md#two-light-sources)). `[~]` 22 Dec: N6.3's smoke and Waveform's Smoke Signals
   (Preset 13) are built as moving sheets instead of a volume ([the design](Docs/Tasks/Design/N6_3_Smoke.md)); Concrete
-  Rain's steam takes the same two files. N4.m's Abyssal Lanterns is being built ([its
-  design](Docs/Tasks/Design/N4_m_Lights.md)). Then the rest. [Follow the dependency map and per-primitive
-  checklists](Docs/Tasks/Design/README.md). Use the [visual targets](Docs/Tasks/Design/Mockups.md) and [dedicated proof
-  presets](Docs/Tasks/Design/ProofPresets.md). N6.2's retained-mesh validation and cost wait for a consumer that sends a
-  mesh. Require host parity and Studio acceptance before artistic integration. Include N6.1 and meet the N6.8 ice mock
-  goal before closing. **Every primitive's gains are offered to the older presets as uplift** (operator, 17 Dec: "many
-  of your changes could provide visual uplift for older presets, this will be true for all primitives going forward"). A
-  primitive closes with a box naming what each older preset could take from it. **Parity+** (operator, 22 Dec: "If it is
-  an objective improvement it is always welcome"): older presets take such a gain once the Visual Auditor passes it, and
-  the operator sees before and after WebPs. How it is done without tangling the spec: [one control for each
+  Rain's steam takes the same two files. `[~]` 22 Dec: N4.m's Abyssal Lanterns (Extruded Bubble's Preset 12) is merged,
+  audited 7 against its plate and 8 on its own ([what remains](Docs/Tasks/Design/N4_m_Lights.md)); its 4K cost is owed.
+  Then the rest. [Follow the dependency map and per-primitive checklists](Docs/Tasks/Design/README.md). Use the [visual
+  targets](Docs/Tasks/Design/Mockups.md) and [dedicated proof presets](Docs/Tasks/Design/ProofPresets.md). N6.2's
+  retained-mesh validation and cost wait for a consumer that sends a mesh. Require host parity and Studio acceptance
+  before artistic integration. Include N6.1 and meet the N6.8 ice mock goal before closing. **Every primitive's gains
+  are offered to the older presets as uplift** (operator, 17 Dec: "many of your changes could provide visual uplift for
+  older presets, this will be true for all primitives going forward"). A primitive closes with a box naming what each
+  older preset could take from it. **Parity+** (operator, 22 Dec: "If it is an objective improvement it is always
+  welcome"): older presets take such a gain once the Visual Auditor passes it, and the operator sees before and after
+  WebPs. How it is done without tangling the spec: [one control for each
   gain](Docs/Tasks/Design/README.md#how-a-primitives-gains-reach-the-other-presets).
 - [ ] **8 — General Vulkan performance watch.** Track shared presentation and per-frame cost in [8.V and
   8.0](Docs/Tasks/Performance.md). Investigate repeatable stalls or regressions alongside affected work. Controls and

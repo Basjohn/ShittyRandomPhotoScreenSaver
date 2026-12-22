@@ -23,8 +23,6 @@ from core.resources.manager import ResourceManager
 from core.screen_labels import screen_labels
 from core.settings.capability_activation import (
     apply_transition_menu_selection,
-    get_activated_transition_names,
-    get_effective_random_pool,
     is_widget_family_effective,
 )
 from core.settings.defaults import get_default_setting
@@ -33,13 +31,11 @@ from core.settings.stored_values import freeze
 from core.constants.timing import TRANSITION_STAGGER_MS
 from engine.pause_owner import MANUAL_RESUME_REASONS, PAUSE_SETTINGS_SESSION, PAUSE_USER, PauseState
 from rendering.display_modes import DisplayMode
-from rendering.transition_registry import (
-    canonicalize_transition_name,
-    is_transition_available_for_hw,
-    is_transition_available_on_backend,
-)
 from rendering.quick.context_menu import (
+    PAUSE_ACTION,
+    SELECT_LAYOUT_SLOT_ACTION,
     SELECT_PRESET_ACTION,
+    QuickLayoutSlotMenuRows,
     QuickPresetMenuRows,
     build_quick_context_menu_entries,
     enforce_single_visible_context_menu,
@@ -265,6 +261,15 @@ def _takeover_owner_retired(manager: Any) -> None:
 def _fullscreen_edit_open(manager: Any) -> bool:
     """Fullscreen Edit (M3c) is open: the layout owner's session edits the expanded display's overlays only."""
     return getattr(getattr(manager, "_quick_custom_layout_owner", None), "is_fullscreen", False) is True
+
+
+def _pause_menu_row(manager: Any) -> tuple[bool, bool]:
+    """The menu's Pause row: whether it does anything (P's own refusals: not while the Settings session holds the pause,
+    nor in Edit, whose draft a pause would discard), and whether it resumes (PAUSED's own answer) instead of pausing."""
+    available = (getattr(manager, "_pause_owner", None) is not None and not manager._retired
+                 and PAUSE_SETTINGS_SESSION not in manager._pause_state.reasons
+                 and not getattr(getattr(manager, "_quick_custom_layout_owner", None), "is_editing", False))
+    return available, available and manager._paused_click_resumes()
 
 
 def _edit_open_on(manager: Any, unit: Any) -> bool:
@@ -1630,14 +1635,11 @@ class DisplayManager(QObject):
             return
         from core.settings.framed_camera import custom_slot_camera, home_view
         from core.settings.visualizer_mode_registry import get_visualizer_view_pose_keys
-        from core.settings.visualizer_presets import get_custom_preset_index
+        from core.settings.visualizer_presets import get_active_preset_index, get_custom_preset_index
         from widgets.spotify_visualizer.config_applier import apply_presentation_vis_mode_kwargs
         pres = owner.controller.presentation_state
-        # One key, not the whole section: a section read copied it (9 ms of the reset's own 17 ms, 29 Nov).
-        from core.settings.visualizer_mode_registry import get_preset_key
         from core.settings.visualizer_drawable import drawable_preset_index
-        preset_index = drawable_preset_index(
-            mode, int(settings.get(f"widgets.spotify_visualizer.{get_preset_key(mode)}", 0)))
+        preset_index = drawable_preset_index(mode, get_active_preset_index(settings, mode))
         # The one home record (framed_camera.home_view): the pose AND the lens/eye offset the preset's save wrote.
         custom = custom_slot_camera(mode, settings.get) if preset_index == get_custom_preset_index(mode) else None
         camera = home_view(mode, preset_index, custom=custom)
@@ -2625,58 +2627,12 @@ class DisplayManager(QObject):
             self._announce_expanded_overlay_preset()
             coordinator.mode_activated()
 
-    def _quick_context_transition_state(
-        self,
-    ) -> tuple[dict[str, Any], str, bool, bool]:
-        """Resolve current transition rows from canonical Settings state."""
-
-        from core.settings.settings_manager import SettingsManager
-
-        defaults = get_default_setting("transitions")
-        transitions = (
-            self.settings_manager.get("transitions")
-            if self.settings_manager is not None
-            else defaults
-        )
-        if not isinstance(transitions, dict):
-            transitions = dict(defaults) if isinstance(defaults, dict) else {}
-        canonical_type = defaults.get("type")
-        canonical_random = defaults.get("random_always")
-        canonical_hw = get_default_setting("display.hw_accel", missing=None)
-        if not isinstance(canonical_type, str) or not canonical_type:
-            raise KeyError("canonical transition defaults missing type")
-        if not isinstance(canonical_random, bool):
-            raise KeyError("canonical transition defaults missing random_always")
-        if not isinstance(canonical_hw, bool):
-            raise KeyError("canonical display defaults missing hw_accel")
-        current = canonicalize_transition_name(
-            transitions.get("type", canonical_type),
-            fallback=canonicalize_transition_name(canonical_type, fallback=""),
-        )
-        random_enabled = SettingsManager.to_bool(
-            transitions.get("random_always", canonical_random),
-            canonical_random,
-        )
-        hw_enabled = (
-            self.settings_manager.get_bool("display.hw_accel")
-            if self.settings_manager is not None
-            else canonical_hw
-        )
-        random_selectable = any(
-            is_transition_available_for_hw(name, hw_enabled)
-            for name in get_effective_random_pool(transitions)
-        )
-        return transitions, current, random_enabled, random_selectable
-
     def _refresh_quick_context_menu(self, unit: QuickDisplayUnit) -> None:
-        """Refresh one retained menu from current product authorities."""
+        """Refresh one retained menu from current product authorities: what the settings say
+        (``context_menu_facts``, the preview's source too) plus what only this run knows."""
 
-        from core.dashboard import interaction_mode_forced
-        from core.settings.settings_manager import SettingsManager
+        from rendering.quick.context_menu_facts import stored_menu_facts, visualizer_menu_modes
 
-        transitions, current, random_enabled, random_selectable = (
-            self._quick_context_transition_state()
-        )
         settings = self.settings_manager
         visualizer = self._quick_visualizer_owner
         visualizer_available = bool(
@@ -2684,29 +2640,12 @@ class DisplayManager(QObject):
             and visualizer.is_started
             and not visualizer.is_retired
         )
+        visualizer_modes: tuple[tuple[str, str], ...] = ()
+        current_visualizer = "spectrum"
         if visualizer_available:
-            from core.settings.visualizer_mode_registry import (
-                get_visualizer_mode_descriptor,
-                is_mode_available_on_backend,
-                resolve_effective_enabled_modes,
-            )
-
-            # V3: the context menu lists only the effective enabled modes this
-            # run can draw, so neither a disabled nor an undrawable mode is
-            # reachable through direct menu selection.
-            _vis_model = getattr(visualizer.controller, "settings_model", None)
-            _enabled_ids = resolve_effective_enabled_modes(
-                getattr(_vis_model, "mode_activation", None)
-            )
-            visualizer_modes = tuple(
-                (mode_id, get_visualizer_mode_descriptor(mode_id).display_name)
-                for mode_id in _enabled_ids
-                if is_mode_available_on_backend(mode_id)
-            )
+            visualizer_modes = visualizer_menu_modes(
+                getattr(getattr(visualizer.controller, "settings_model", None), "mode_activation", None))
             current_visualizer = str(visualizer.controller.mode_id)
-        else:
-            visualizer_modes = ()
-            current_visualizer = "spectrum"
         preset_entries = ()
         if visualizer_available and settings is not None:
             from core.settings.visualizer_presets import get_active_preset_index
@@ -2716,26 +2655,18 @@ class DisplayManager(QObject):
             preset_rows = vars(self).setdefault("_quick_preset_menu_rows", QuickPresetMenuRows())
             preset_entries = preset_rows.rows(current_visualizer,
                                               get_active_preset_index(settings, current_visualizer))
-        if settings is not None:
-            dimming_enabled = settings.get_bool("accessibility.dimming.enabled")
-        else:
-            from core.settings.default_contract import require_canonical_default
-
-            dimming_enabled = bool(
-                require_canonical_default("accessibility.dimming.enabled")
-            )
+        fullscreen_edit = _fullscreen_edit_open(self)
+        # Select Layout Slot: a load rebuilds the runtime, so Fullscreen Edit refuses it (``_load_layout_slot``).
+        slot_rows = vars(self).setdefault("_quick_layout_slot_menu_rows", QuickLayoutSlotMenuRows())
+        layout_slot_entries = slot_rows.rows(
+            settings.get("widgets.layout_slots") if settings is not None
+            else require_canonical_default("widgets.layout_slots"), enabled=not fullscreen_edit)
+        pause_available, pause_resumes = _pause_menu_row(self)
         entries = build_quick_context_menu_entries(
-            transition_names=tuple(name for name in get_activated_transition_names(transitions)
-                                   if is_transition_available_on_backend(name)),
-            current_transition=current,
-            random_enabled=random_enabled,
-            random_selectable=random_selectable,
+            **stored_menu_facts(settings),
             visualizer_modes=visualizer_modes,
             current_visualizer=current_visualizer,
             visualizer_available=visualizer_available,
-            dimming_enabled=dimming_enabled,
-            interaction_mode_enabled=self._interaction_mode_enabled(),
-            interaction_mode_locked=interaction_mode_forced(),
             # Per display (plan 1B.1): a display the open Edit does not edit offers Edit Layout (entering Edit there
             # edits it), never the other session's Save/Cancel.
             edit_mode_active=_edit_open_on(self, unit),
@@ -2743,8 +2674,11 @@ class DisplayManager(QObject):
             # Fullscreen Edit (M3c): Settings waits for its unsaved draft (Save or Cancel first); the overlays have
             # no authored layout to reset to.
             settings_available=not _fullscreen_draft_pending(self),
-            layout_reset_available=not _fullscreen_edit_open(self),
+            layout_reset_available=not fullscreen_edit,
             preset_entries=preset_entries,
+            layout_slot_entries=layout_slot_entries,
+            pause_available=pause_available,
+            pause_resumes=pause_resumes,
         )
         unit.configure_context_menu(
             entries,
@@ -2875,6 +2809,13 @@ class DisplayManager(QObject):
                 return self._request_quick_visualizer_mode(payload)
             if action == SELECT_PRESET_ACTION:
                 return self._select_quick_visualizer_preset(payload)
+            if action == SELECT_LAYOUT_SLOT_ACTION:
+                return self._load_layout_slot(payload)      # the number keys' own load, with its refusals
+            if action == PAUSE_ACTION:
+                available, _resumes = _pause_menu_row(self)
+                if available:
+                    self._toggle_user_pause("Context menu")
+                return available
             if action == "edit_layout":
                 return self._start_quick_custom_layout_session(unit)
             if action == "save_layout":
@@ -4472,6 +4413,7 @@ class DisplayManager(QObject):
           it at once. Unpaused, it lifts, unless the Settings exit's renewal reveal lifts it later.
 
         Returns whether the Visualizer's park changed (False: no owner, a retired manager, or no change)."""
+        menu_row = _pause_menu_row(self)
         self._pause_state = state       # recorded like _display_power_on: units and owners built later inherit it
         self._project_paused_resumable()    # every reason change, edge or not (Settings opened during a user pause)
         self._project_overlay_controls_held()
@@ -4483,7 +4425,13 @@ class DisplayManager(QObject):
         paused = state.paused
         if paused == (previous.paused if previous is not None else False):
             # Display power only, or the reasons changed while paused (Settings during a user pause): only the
-            # Visualizer's own split may move (6B-1: a pause reason other than the Settings session's ends its session).
+            # Visualizer's own split may move (6B-1: a pause reason other than the Settings session's ends its session)
+            # and the menus' Pause row (Resume, or nothing to resume while Settings holds).
+            if not self._retired and _pause_menu_row(self) != menu_row:
+                try:
+                    self._refresh_all_quick_context_menus()
+                except Exception:
+                    logger.exception("[PAUSE] Context menu refresh failed")
             return self._apply_visualizer_pause(state)
         self._sync_paused_move()        # the burn-in moves' deadline: none until the overlay is fully in again
         lift = False
@@ -4499,7 +4447,7 @@ class DisplayManager(QObject):
                 lift = not self._settings_exit_reveal_pending and self._settings_exit_reveal is None
             self._project_widget_work_held()
             try:
-                self._refresh_all_quick_context_menus()     # no Edit while paused: the menus' Edit row
+                self._refresh_all_quick_context_menus()     # no Edit while paused; the Pause row reads Resume
             except Exception:
                 logger.exception("[PAUSE] Context menu refresh failed paused=%s", paused)
         logger.info("[PAUSE] Displays %s reasons=%s", "paused" if paused else "resumed",

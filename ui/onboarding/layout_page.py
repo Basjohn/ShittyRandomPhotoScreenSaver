@@ -1,17 +1,25 @@
-"""The Layout Settings tab: Arrange, saved layout slots and layout reset; Arrange is built only on demand."""
+"""The Layout Settings tab, in two pills: Widget Layout (Arrange, saved slots and layout reset; Arrange is built only
+on demand) and Context Menu (what the saver's right-click menu shows)."""
 from copy import deepcopy
 
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QHBoxLayout
+from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 
-from core.settings.layout_slots import VALID_LAYOUT_SLOT_IDS, get_layout_slot_payload, save_layout_slot
+from core.settings.layout_slots import (
+    VALID_LAYOUT_SLOT_IDS,
+    describe_layout_slots,
+    get_layout_slot_payload,
+    save_layout_slot,
+)
 from ui.onboarding.common import Page, action, text_label
+from ui.onboarding.context_menu_section import ContextMenuSection
 from ui.styled_popup import StyledPopup
+from ui.tabs.section_pills import SectionPills
 from ui.tabs.shared_styles import build_bucket_toggle
 from ui.widgets.styled_combo_box import StyledComboBox
 
 
-class LayoutPage(Page):
+class LayoutPage(SectionPills, Page):
     # This page wrote widget positions or routes (Arrange Apply, Reset Widget Layouts); Settings reloads the
     # Widgets pages that show them, so a page built earlier never shows or saves back a stale position (1D.12 A).
     widgetsWritten = Signal()
@@ -20,10 +28,22 @@ class LayoutPage(Page):
         super().__init__(settings, parent, scrollable=True)
         self.arrange = None
         self.body.addWidget(text_label("LAYOUT", heading=True))
-        self.body.addWidget(text_label("Arrange your widgets on each display, save layouts to slots or reset them."))
-        self.arrange_toggle, _, self.arrange_layout = build_bucket_toggle(self.body, "Arrange Widgets", on_toggle=self._open_arrange)
+        self.body.addWidget(text_label("Arrange your widgets on each display, keep layouts in slots, and choose what the right-click menu shows."))
+        self._build_section_pills(self.body, self.scroll_area, (
+            ("widgets", "Widget Layout", self._create_widget_layout),
+            ("context_menu", "Context Menu", self._create_context_menu),
+        ))
+        self.body.addStretch()
+        self.refresh()
+
+    def _create_widget_layout(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(self.body.spacing())
+        self.arrange_toggle, _, self.arrange_layout = build_bucket_toggle(layout, "Arrange Widgets", on_toggle=self._open_arrange)
         self.arrange_toggle.setToolTip("Move and scale widgets on a map of your displays. Nothing is saved until Apply.")
-        self.slots_toggle, _, slots = build_bucket_toggle(self.body, "Layout Slots")
+        self.slots_toggle, _, slots = build_bucket_toggle(layout, "Layout Slots")
         self.slots_toggle.setToolTip("Save whole widget layouts to numbered slots and load them back.")
         slots.addWidget(text_label("Slots include fonts, positions, monitors, Clock modes and widget visibility. Load into the editor to review before applying."))
         self.slots = StyledComboBox(); slots.addWidget(self.slots)
@@ -33,12 +53,15 @@ class LayoutPage(Page):
         row.addWidget(self.save_slot_button); row.addStretch(); slots.addLayout(row)
         self.slot_status = text_label(""); slots.addWidget(self.slot_status)
         slots.addWidget(text_label("On the saver, 1–9 and 0 load a slot; Shift with the same key saves to it."))
-        self.reset_toggle, _, reset = build_bucket_toggle(self.body, "Reset Widget Layouts")
+        self.reset_toggle, _, reset = build_bucket_toggle(layout, "Reset Widget Layouts")
         self.reset_toggle.setToolTip("Restore authored positions and monitor routes; content settings and slots are kept.")
         reset.addWidget(text_label("Restore authored parent positions and monitor routes and clear CUSTOM placements. Widget content settings, accounts and saved layout slots are kept."))
         reset.addWidget(action("Reset Widget Layouts", self.reset_layouts))
-        self.body.addStretch()
-        self.refresh()
+        return page
+
+    def _create_context_menu(self) -> QWidget:
+        self.context_menu = ContextMenuSection(self.settings)
+        return self.context_menu
 
     def _open_arrange(self, checked):
         if checked and self.arrange is None:
@@ -63,22 +86,18 @@ class LayoutPage(Page):
         self.slot_status.setText("Apply or discard your Arrange draft before saving a slot." if pending else "")
 
     def refresh(self):
-        widgets = self.settings.get("widgets")
         selected = self.slots.currentData()
         self.slots.clear()
+        saved = {slot.slot_id: slot for slot in describe_layout_slots(self.settings.get("widgets.layout_slots"))}
         for slot_id in VALID_LAYOUT_SLOT_IDS:
-            payload = get_layout_slot_payload(widgets, slot_id)
-            if payload is None:
-                description = "empty"
-            else:
-                sections = payload.get("widgets", {})
-                enabled = [key.replace('_', ' ').title() for key, section in sections.items() if section.get("enabled")]
-                displays = sorted({str(section["monitor"]) for section in sections.values() if "monitor" in section and section.get("enabled")})
-                description = ", ".join(enabled[:3]) + (f" +{len(enabled)-3}" if len(enabled)>3 else "") if enabled else "saved layout"
-                if displays: description += " · displays " + ", ".join(displays)
+            slot = saved.get(slot_id)
+            description = "empty" if slot is None else slot.summary()
+            if slot is not None and slot.displays:
+                description += " · displays " + ", ".join(slot.displays)
             self.slots.addItem(f"{slot_id} — {description}", slot_id)
         if selected is not None:
             self.slots.setCurrentIndex(self.slots.findData(selected))
+        self.context_menu.refresh()
         if self.arrange is not None:
             self.arrange.refresh()
 

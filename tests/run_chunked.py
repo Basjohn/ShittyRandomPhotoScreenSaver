@@ -633,6 +633,8 @@ def _make_balanced_batches(files: list[Path], count: int,
     count = max(1, min(int(count), len(files)))
     gpu = [f for f in files if _gpu_exclusive(f)]
     ordinary = [f for f in files if not _gpu_exclusive(f)]
+    if count == 1 and gpu:
+        gpu, ordinary = list(files), []         # one batch holds both lanes, and draws alone
     gpu_count = 0
     if gpu and ordinary and count >= 2:
         total_gpu = sum(_duration_estimate(f, durations) for f in gpu)
@@ -643,9 +645,9 @@ def _make_balanced_batches(files: list[Path], count: int,
         gpu_count = count
     ordinary_count = count - gpu_count
     if ordinary and ordinary_count == 0:
-        ordinary_count, gpu_count = 1, count - 1
+        ordinary_count = 1  # one more than asked for, never a file left out
     if gpu and gpu_count == 0:
-        gpu_count, ordinary_count = 1, count - 1
+        gpu_count = 1
 
     bins: list[tuple[bool, list[Path], float]] = []
     for exclusive, candidates, slots in ((True, gpu, gpu_count), (False, ordinary, ordinary_count)):

@@ -53,11 +53,14 @@ justify reuse here; they do not allocate player implementation. On renewed admis
 Assess the architecture checklist at M0. Close actual P1 and P2 gaps before M1,
 P4 before M3, P3 before M7 and P5 before M8. No item is a current assignment. The [architecture
 checklist](../../Reference/Architecture_Checklist.md) supplies historical intent. P3's named deliverable is the
-host-neutral Visualizer surface item ([Hosts §8.5](Hosts.md#85-one-visualizer-surface-many-hosts)).
+host-neutral Visualizer surface item ([Hosts §8.5](Hosts.md#85-one-visualizer-surface-many-hosts)). The window host of
+M7 has one prerequisite more, not in that checklist: today every process-long owner is created by `ScreensaverEngine`
+([Hosts §8.1](Hosts.md#81-profile--settingsstorage--packaging)).
 
 ## 0. Repo audit: accepted contracts and gaps
 
-Source inspection at `c974e06d8` on 12 December 2026. Names are search starting points. No executable
+Source inspection at `c974e06d8` on 12 December 2026, read again at `99a3e04fc` for the [audit of 22
+December](../../Audits/SMP_Plan_Audit_2026-12-22.md). Names are search starting points. No executable
 acceptance was run. At re-entry record the new revision, caller and narrow failing control for each gap.
 Classify each dependency as satisfied, superseded or still needed. Preserve unrelated operator edits.
 
@@ -65,7 +68,7 @@ Classify each dependency as satisfied, superseded or still needed. Preserve unre
 | --- | --- | --- |
 | P1 / AC-01 · `ui/settings_tabs.py` declares lazy builders, `available(profile)` and `pill_of`. It also imports tab modules eagerly. | Prove CONFIG helper ownership and no hidden Studio value owners. The future profile must avoid importing unavailable tabs. A hidden button proves neither. | `test_settings_tab_registry_real_dialog.py` |
 | P2 / AC-03 · `engine/screensaver_engine.py` registers `core/application_services.py`'s empty catalogue and admits runtime generations. `engine/engine_lifecycle.py` retires leases and terminal services. | Trace how panes and Settings obtain generation-scoped leases. Exercise first use, storage idle, stale requests and terminal refusal before adding repository/player descriptors. A registered type alone has no active consumer. | `test_application_services.py` |
-| P3 / AC-02 · `widgets/spotify_visualizer/visualizer_host_binding.py`, `rendering/quick/visualizer/native_route.py` and `native/core/src/host_adapter.cpp` separate host and drawing. | Trace the live display takeover and packet reader. Prove cross-window quiescence and a single active host before desktop transfer. | `test_visualizer_host_binding.py`, `test_visualizer_engine_worker_lifetime.py` |
+| P3 / AC-02 · `widgets/spotify_visualizer/visualizer_host_binding.py`, `rendering/quick/visualizer/native_route.py` and `native/core/src/host_adapter.cpp` separate host and drawing. | Partly built on 22 Dec: the binding is host-neutral, and `native_route.py::CarriedHistory` moves a mode's drawn history between hosts. Missing: a normal desktop window role (`rendering/quick/state.py::QuickWindowRole`). Trace the live display takeover and packet reader. Prove cross-window quiescence and a single active host before desktop transfer. | `test_visualizer_host_binding.py`, `test_visualizer_engine_worker_lifetime.py` |
 | P4 / AC-05 · `core/visualizer_engine/engine_worker.py::EngineSession` drives the production beat engine. `core/media/audio_shared_source.py` shares endpoint volume and mute events. | The endpoint owner supplies no PCM. Recorded capture exercises pre-open injection. [M3](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md) must prove source arbitration, stale-sample rejection and output timing. | `test_beat_engine_single_authority.py`, `test_audio_shared_source.py`, `test_visualizer_engine_paced.py` |
 | P5 / AC-07 · `core/settings/settings_manager.py` suppresses unchanged publications. Reset and import have distinct semantics. `engine/engine_handlers.py` routes eligible opens through `engine/settings_session.py::use_session_route`. | Check both retained and retiring routes. Live display and interactive desktop eligibility, diagnostic exclusions, affected-resource classification and rollback matter. Reuse the accepted [shared session](../Live_Settings_Transactional_Runtime_2026-11-23.md). | `test_settings_unchanged_writes_do_not_publish.py`, `test_settings_session_state_machine.py` |
 | Family · `core/settings/widget_family_catalog.py` and `rendering/widget_descriptors.py` describe membership. `rendering/widget_runtime_manager.py` and `rendering/quick/widgets/family_binder.py` admit retained presentations. | Trace capability, ordinary enable, visibility, display routing and Edit geometry independently. Exercise two IDs, one capability and a moving member. | `test_widget_family_catalog.py`, `test_qtquick_family_binder.py`, `test_qtquick_custom_layout_owner.py` |
@@ -141,7 +144,7 @@ Choose the matching [contract](../../Contracts.md) and [guardrail](../../Guardra
 | every other player setting (output, DSP, library policy, environment source, SMP layout tree and slots, skin choice) | the player's own sliced root in the same store ([Settings](Settings.md)) | `widgets.*`, a second store, cache or writer |
 | player state (queue, position, history, play counts) | `PlaybackService` and `LibraryRepository`, in the shared non-settings data root | the settings store: each write there is a settings change every listener hears |
 | library, playlists, favourites, groups, art cache index | `LibraryRepository` (SQLite in the shared non-settings data root), application-service tier (P2) | `profile settings JSON`, tags, QML |
-| playback, queue, state revision | `PlaybackService` + `QueueController` in the application-service tier; one per process that activates it | Media widget, playlist pane, SMTC, GSMTC |
+| playback, queue, state revision | `PlaybackService` + `QueueController` in the application-service tier; one per user session, in the owning process ([§2A](#2a-one-player-per-user-session)) | Media widget, playlist pane, SMTC, GSMTC |
 | real-time PCM delivery, DSP, device clock and output | independent native C++ SMP audio engine leased by `PlaybackService` | Python callbacks, Qt Multimedia, QML or the QRhi render core |
 | decoded-PCM analysis source | `AudioAnalysisSource` adapter into the one controller-owned BeatEngine source boundary (P4) | a second engine, a loopback of SMP's own output |
 | Media provider kind (`external_gsmtc` / `internal_service`) | `core/media/provider_registry.py` typed descriptor | an AUMID spoof |

@@ -962,26 +962,20 @@ class TestVisualizerModeRegistryContract:
             "transient_clamp",
         }
 
-    def test_missing_preset_fallback_uses_canonical_per_mode_default(self):
+    def test_missing_preset_fallback_uses_canonical_per_mode_default(self, monkeypatch):
+        from core.settings import visualizer_presets as vp
         from core.settings.default_contract import require_canonical_default
-        from core.settings.visualizer_mode_registry import (
-            VISUALIZER_MODE_IDS,
-            get_preset_key,
-        )
-        from core.settings.visualizer_presets import (
-            get_custom_preset_index,
-            get_missing_preset_fallback_index,
-        )
+        from core.settings.visualizer_mode_registry import VISUALIZER_MODE_IDS
 
-        # The fallback is the canonical preset_<mode> selector, clamped to the
-        # curated range (never the trailing Custom slot). The test deliberately
-        # does not restate today's selector values.
+        # Every mode's canonical default names a preset; the fallback is where
+        # that preset sits now, or the first one when none has the name (never
+        # the trailing Custom slot). The catalogues are invented.
         for mode in VISUALIZER_MODE_IDS:
-            canonical = int(
-                require_canonical_default(f"widgets.spotify_visualizer.{get_preset_key(mode)}")
-            )
-            expected = max(0, min(get_custom_preset_index(mode) - 1, canonical))
-            assert get_missing_preset_fallback_index(mode) == expected
+            named = require_canonical_default(f"widgets.spotify_visualizer.preset_references.{mode}.preset")
+            for titles, expected in ((("A Look", "Another", named), 2), ((named, "A Look"), 0), (("A Look", "Another"), 0)):
+                names = [*(f"Preset {slot} ({title})" for slot, title in enumerate(titles, start=1)), "Custom"]
+                monkeypatch.setattr(vp, "get_preset_names", lambda _mode, names=names: names)
+                assert vp.get_missing_preset_fallback_index(mode) == expected
 
     def test_unknown_mode_falls_back_to_default_mode(self):
         from core.settings.models import VisualizerSettings
@@ -1002,29 +996,6 @@ class TestVisualizerModeRegistryContract:
         selected = get_custom_preset_index("bubble")
         resolved = resolve_all_preset_indices_from_mapping(
             {"mode": "bubble", "preset_bubble": selected}
-        )
-
-        for mode in VISUALIZER_MODE_IDS:
-            key = f"preset_{mode}"
-            if key == "preset_bubble":
-                assert resolved[key] == selected
-                continue
-            # Unspecified modes resolve to their shipped canonical fallback.
-            assert resolved[key] == get_missing_preset_fallback_index(mode)
-
-    def test_resolve_all_preset_indices_from_getter_uses_shared_prefixed_contract(self):
-        from core.settings.visualizer_mode_registry import VISUALIZER_MODE_IDS
-        from core.settings.visualizer_presets import (
-            get_custom_preset_index,
-            get_missing_preset_fallback_index,
-            resolve_all_preset_indices_from_getter,
-        )
-
-        selected = get_custom_preset_index("bubble")
-        data = {"widgets.spotify_visualizer.preset_bubble": selected}
-
-        resolved = resolve_all_preset_indices_from_getter(
-            lambda key, default=None: data.get(key, default)
         )
 
         for mode in VISUALIZER_MODE_IDS:
@@ -1204,6 +1175,9 @@ class TestVisualizerModeBinding:
             def preset_index(self):
                 return self._index
 
+            def preset_names(self):
+                return ["Preset 1", "Preset 2", "Preset 3", "Preset 4", "Custom"]
+
             def set_preset_index(self, index):
                 self._index = index
 
@@ -1218,12 +1192,14 @@ class TestVisualizerModeBinding:
             payload = {}
             collect_visualizer_preset_indices(tab, payload)
 
+            references = payload.pop("preset_references")
             assert payload == {
                 "preset_spectrum": 1,
                 "preset_oscilloscope": 0,
                 "preset_bubble": 1,
                 "preset_devcurve": 4,
             }
+            assert references["devcurve"]["preset"] == "Custom"
 
             load_visualizer_preset_indices(
                 tab,

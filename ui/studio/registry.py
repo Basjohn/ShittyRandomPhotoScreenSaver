@@ -87,6 +87,7 @@ register_studio_adapter("extruded_spectrum",
 register_studio_adapter("shockwave_grid", "ui.studio.shockwave_grid_adapter:NeonLakeStudioAdapter")
 register_studio_adapter("devcurve", "ui.studio.devcurve_adapter:DevCurveStudioAdapter")
 register_studio_adapter("oscilloscope", "ui.studio.oscilloscope_adapter:OscilloscopeStudioAdapter")
+register_studio_adapter("concrete_rain", "ui.studio.concrete_rain_adapter:ConcreteRainStudioAdapter")
 
 
 __all__ = ["StudioEntry", "create_adapter", "has_studio", "register_studio_adapter", "studio_mode_name",

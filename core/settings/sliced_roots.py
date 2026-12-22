@@ -134,8 +134,9 @@ class _Entry:
 
 
 class SliceMemo:
-    """A sliced root's slices, each normalised once while it holds the same values: the last few canonical forms of
-    every slice, per preset catalogue or other ``token`` the caller names.
+    """A sliced root's slices, each normalised once while it holds the same values: the last few canonical forms used of
+    every slice, per preset catalogue or other ``token`` the caller names. An answer keeps its form among them: a form
+    prepared for a click is still held at the click, whatever else was normalised before it was asked for again.
 
     A slice is answered from an entry when it is the entry's canonical form, or the slice the entry was given and
     everything that pass read is the same:
@@ -225,7 +226,7 @@ class SliceMemo:
             if ((_holds(values, entry.canonical) or _holds(values, entry.given))
                     and all(_same_read(members.get(member, _EMPTY).get(key, _MISSING), value)
                             for member, key, value in entry.reads)):
-                return entry.canonical
+                return self._used(SHARED_SLICE, entry)
         canonical = _frozen(_slice_pass(self._root, SHARED_SLICE, values, members, **options))
         reads = _reads(self._root, values, members)
         if reads is not None and (token_now is None or token_now() == token):
@@ -243,11 +244,10 @@ class SliceMemo:
     def _member(self, slice_id: str, values: Mapping[str, Any], shared: FrozenDict, token: Any,
                 token_now: Any) -> FrozenDict:
         for entry in self._candidates(slice_id, token, ()):
-            if _holds(values, entry.canonical):
-                return entry.canonical
-            if (entry.shared is not None and (entry.shared is shared or _holds(shared, entry.shared))
-                    and _holds(values, entry.given)):
-                return entry.canonical
+            if (_holds(values, entry.canonical)
+                    or (entry.shared is not None and (entry.shared is shared or _holds(shared, entry.shared))
+                        and _holds(values, entry.given))):
+                return self._used(slice_id, entry)
         canonical = _frozen(_slice_pass(self._root, slice_id, values, shared))
         if token_now is None or token_now() == token:
             self._keep(slice_id, _Entry(token, (), _frozen(values), canonical, (), shared))
@@ -257,6 +257,16 @@ class SliceMemo:
         with self._lock:
             entries = self._entries.get(slice_id, ())
             return [entry for entry in reversed(entries) if entry.options == options and entry.token == token]
+
+    def _used(self, slice_id: str, entry: _Entry) -> FrozenDict:
+        """``entry``'s canonical form, its entries (one for each option set it is kept under) now the newest."""
+        with self._lock:
+            entries = self._entries.get(slice_id, [])
+            if not entries or entries[-1] is not entry:
+                same = [kept for kept in entries if kept.canonical is entry.canonical and kept.token == entry.token]
+                rest = [kept for kept in entries if not any(kept is other for other in same)]
+                self._entries[slice_id] = [*rest, *same]
+        return entry.canonical
 
     def _keep(self, slice_id: str, entry: _Entry) -> None:
         """Keep ``entry`` as the newest; an entry of the same canonical object under the same token and options

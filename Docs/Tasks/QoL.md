@@ -31,7 +31,8 @@ Guided Setup follow-ups and a theme catalogue release question.
   drawn, deferred until SMP needs it (`Docs/Future_Work/Minimize_Options.md`). Left: background-aware colour, last and
   optional (decision 8: once per image on the decode path; omitted if it costs anything recurring).
 
-- [ ] One spelling for colour labels: the Studios say "Colour" (16 Dec), the rest of Settings still says "Color".
+- [~] One spelling for colour labels: "Colour" everywhere in Settings and the Studios (22 Dec; labels, picker titles and
+  tooltips only, keys unchanged; held by `tests/test_colour_label_spelling.py`).
 - [ ] Extruded Bubble's existing presets as whole scenes (operator, 8 Dec: "Yes for the box but their default positions
   must not lose fidelity/activity/busyness"): each curated EB preset is checked from the default view, the four sides,
   above, below and a travelled position against `Extruded_Bubble/Target.md` section 8's whole-scene rule, and the ones
@@ -74,30 +75,33 @@ Guided Setup follow-ups and a theme catalogue release question.
 
 **Open work**
 
-- [ ] Left over: the shadow-spin rows keep a fixed 220 px (`_SHADOW_SPIN_CONTROL_WIDTH`,
-  `ui/tabs/widgets_tab_defaults.py`), a per-tab constant the rule skips; a column is not re-measured when a
-  spin box's range or suffix changes without a style pass; popup list widths and the onboarding pages were
-  not judged; the Font combo follows the rule as written (as wide as its longest family name).
-
+- [~] The General page's shadow amounts are ordinary form rows (22 Dec): no fixed 220 px, the column gets its width from
+  the shared rule (`ui/settings_control_columns.py`), and `tests/test_spin_columns.py` now refuses a spin box whose
+  width a tab fixes.
+- [ ] Left over: a column is not re-measured when a spin box's range or suffix changes without a style pass; popup
+  list widths and the onboarding pages were not judged; the Font combo follows the rule as written (as wide as its
+  longest family name).
 
 - [ ] Studio leftovers, unfixed or unchecked: in the light-theme capture the "Preparing the production scene" chip is
   dark text on a dark chip (seen offscreen only); the colour hex input (76 px), brush panel and some chips keep fixed
   widths; the visible-window path on a real exit was not checked (same shell code as the tested route).
 
-- [ ] **Layout → Context Menu pill (operator, 4 Dec; QoL):** add a
+- [~] **Layout → Context Menu pill (operator, 4 Dec; QoL):** add a
   `Context Menu` pill to the existing Layout tab/pill registry, never a parallel navigation/state owner. It edits a
   canonical ordered set of stable context-menu row IDs with circular checkboxes so users can slim the menu down or
   bulk it back up; migration/defaults reproduce today's menu exactly. Separators collapse around hidden sections,
   no empty submenu remains, and disabling a row means no hidden action/hit target remains. The setting changes only
   menu composition, not the action owners, admission rules or display-generation routing.
-  - [ ] Put a live preview beside the controls where the available width permits. Build the preview from the **same
+  Built 22 Dec, waiting for the lead (Spec, "What the right-click menu holds"; tests
+  `tests/test_context_menu_rows.py`; pictures `.artifacts/evidence/settings/context_menu_pill/20261222_first/`).
+  - [~] Put a live preview beside the controls where the available width permits. Build the preview from the **same
     immutable `QuickContextMenuEntry` descriptors / production composition function** used by
     `QuickContextMenuModel`, with a preview action sink, rather than copying labels or inventing a mock menu model.
     It updates immediately as combinations change, demonstrates separator/submenu collapse and remains inert.
-  - [ ] A **Pause** row (operator, 12 Dec): it toggles the `user` reason and reads Resume while a user or auto pause
+  - [~] A **Pause** row (operator, 12 Dec): it toggles the `user` reason and reads Resume while a user or auto pause
     holds; resuming uses `PauseOwner.manual_resume` (13.6, landed), never clearing the Settings pause (pause design
     decision 11).
-  - [ ] Add **Select Preset** and **Select Layout Slot** as new production dropdown/submenu rows and include them in the
+  - [~] Add **Select Preset** and **Select Layout Slot** as new production dropdown/submenu rows and include them in the
     configurable list by default. (Select Preset itself landed ahead of the pill, Small Changes box 3:
     `QuickPresetMenuRows` and Visualizer Reference §14A; the pill still owns its configurable-list row.) `Select Preset`
     reads the current Visualizer/preset catalogue through its existing mutable preset owner and capability/current-mode
@@ -106,33 +110,44 @@ Guided Setup follow-ups and a theme catalogue release question.
     retained-menu lazy publication, generation/admission, pointer/hover corridor, unavailable/disabled-state and
     action-dispatch protections as the existing Change Transition/Change Visualizer dropdowns. No second selector
     controller.
-  - [ ] Inventory the present menu first (Images, transition/Visualizer choice, Settings, layout edit/save/cancel/
+  - [~] Inventory the present menu first (Images, transition/Visualizer choice, Settings, layout edit/save/cancel/
     reset, dimming, Interaction Mode, Exit) so configuration cannot create duplicates. **Optional candidates require
     a later operator choice before admission**: only propose functions that already have a canonical action owner,
     such as Pause/Resume slideshow, a fullscreen-Visualizer/Now-Playing visibility shortcut, or source selection if
     those authorities are cleanly reusable. The two rows above are the only new actions pre-approved here.
-  - [ ] Proof: default composition is descriptor-for-descriptor today's menu plus the two approved new selectors; a
+    None of the candidates was added.
+  - [~] Proof: default composition is descriptor-for-descriptor today's menu plus the two approved new selectors; a
     handful of representative subsets plus all-off and all-on give stable ordering and separator collapse; preview
     descriptors equal production descriptors; hidden menus still rebuild lazily only on next open while an open menu
     updates immediately; profile/capability/generation guards refuse stale or unavailable selector actions; no-op
     Settings changes move no revision; repeated open/change/close creates no recurring model/timer work. Use synthetic
     test-owned presets/layout slots, never mutable operator content as a regression fixture.
-- [ ] **Visualizer Capture Studio uses a real SRPSS wallpaper (operator, 4 Dec; QoL):** replace the stock/black
-  background of `tools/visualizer_capture_studio.py` / `visualizer_capture_core.py` evidence with the repo-owned
-  `Usu_Underwater_Lab_1440p.png` by default (the Backdrop rule above), never a runtime dependency on the `PERSONALSET`
-  folder under the operator's Documents. Feed it through the product wallpaper fit/crop path where practical, keep an
-  explicit caller override, and fail with an actionable message (or add one deliberate repo reference copy) if the asset
-  is absent, never a silent black. It is evidence presentation, not a pixel golden.
+- [~] **Visualizer Capture Studio uses a real SRPSS wallpaper (operator, 4 Dec; QoL):** built 22 Dec
+  ([Release Media](../Reference/Release_Media.md), "A wallpaper behind a capture"). The default is
+  `assets/usu/Usu_Underwater_Lab_1440p.png`, fitted through the product's wallpaper Fill crop, with a Wallpaper row to
+  choose another picture or the plain grey; release showcases keep their grey (operator, 17 Oct).
+  - [ ] Put the picture there: the repo has no copy (it is only in the operator's `PERSONALSET` folder, and `assets/usu`
+    is private on purpose, so none was committed). Until then the default stops with a message that says so.
+  - [ ] Unproven: a capture drawn over the picture (needs the native core; `tests/test_capture_studio_vulkan_gpu.py`).
 - [ ] **An orbit option in the Visualizer Capture Studio (operator, 18 Dec: "very nice ... when appropriate"; lower
   priority):** for the modes that have one, the camera's own orbit settings in the Capture Studio's GUI.
 
-- [ ] A shipped preset more moves a stored Custom choice (side defect, 17 Dec): `preset_<mode>` holds an index and
-  Custom is the one after the last preset, so whoever was on Custom starts on the added preset after the update. Their
-  Custom values are kept, and choosing Custom again brings them back. Store Custom as Custom, not as a number.
-- [~] Guided Setup: the Ready summary lists the Borderless choice beside the other choices (22 Dec).
-- [ ] Guided Setup: the step label "Interaction" names both choices on its page (for example "Interaction and
-  Borders").
-- [ ] Unproven: a reader of the published theme catalogue after the dialog is destroyed
-  (`ui/onboarding/selection_pages.py`, `rederive_active_appearance` in `ui/appearance_selection.py`) sees only the
-  built-in and the active theme. Confirm each such reader publishes its own catalogue first or cannot run then; a
-  revert must never run after the dialog is destroyed.
+- [~] A shipped preset more moves a stored Custom choice (side defect, 17 Dec). The choice is stored by the preset's
+  name since 12 Nov (R-190), so on 5.1.4 and later Custom and every preset already survive presets added, moved or
+  removed; the box was written from the slot alone. Fixed 22 Dec: the two ways left to lose it, a slot written
+  without its name, and a profile from 5.1.3 or older that was on Custom
+  ([Persisted Input Compatibility](../Architecture/Persisted_Input_Compatibility.md), "Visualizer preset references").
+- [~] A mode's default preset is named, like a stored choice (22 Dec): adding or moving presets never changes what a new
+  profile, a reset or a mode new to a profile starts on. Waveform's is Night Drive, its first preset (operator, 22 Dec;
+  Teal And Ember before) ([Persisted Input Compatibility](../Architecture/Persisted_Input_Compatibility.md), "Visualizer
+  preset references").
+- [~] Colour rows' labels line up with the rows around them, in one size, on every Settings page (22 Dec): a colour row
+  is the shared row now.
+- [~] Guided Setup: the Ready summary lists the Borderless choice beside the other choices (22 Dec, "Widget borders").
+- [~] Guided Setup: the step label names both choices on its page: "Interaction and Borders" (22 Dec).
+- [~] No reader of the published theme catalogue runs after the Settings dialog is destroyed (proven 22 Dec, no code
+  changed). Guided Setup's Theme page, the Themes and General pages, Reset, Import and Undo are the dialog's own
+  widgets and calls. The session settles a theme written to the store alone before it deletes the dialog, and refuses
+  a revert from the moment the dialog finishes. What stays published is the active theme, which is then the stored
+  one. Bar: `test_a_close_settles_the_stored_theme_while_the_dialog_lives_and_no_revert_runs_after`
+  (`tests/test_settings_session_l2d_revert.py`, the real dialog; it fails without either step).

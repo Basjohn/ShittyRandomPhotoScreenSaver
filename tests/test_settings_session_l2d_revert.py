@@ -552,3 +552,49 @@ def test_a_background_write_racing_the_revert_lands_after_it_and_re_enables_the_
     _turn()
     _turn()
     assert rig.dialog.revert_changes_btn.isEnabled()     # the queued notice reached the control
+
+
+# --- the theme catalogue leaves with the dialog: nothing of the session reads it afterwards ------------------------------
+
+def test_a_close_settles_the_stored_theme_while_the_dialog_lives_and_no_revert_runs_after(rig, monkeypatch, qtbot):
+    """`_finish_close` settles before `deleteLater`, and `revert_session` refuses once `finished` left OPEN. A read after
+    the dialog is destroyed would find the active theme only, so a choice written to the store alone would be lost."""
+    import shiboken6
+    from PySide6.QtCore import QEvent
+    from ui import appearance_catalog as catalogs, appearance_selection as selection
+    from ui.appearance_active import activate_appearance, get_active_appearance
+
+    before = get_active_appearance()
+    reads = []
+    real = selection.get_current_appearance_catalog
+    try:
+        rig.open()
+        dialog, link = rig.dialog, rig.dialog._revert_link
+        entries = real().entries
+        chosen = next(entry.theme for entry in entries if entry.theme != get_active_appearance())
+        monkeypatch.setattr(selection, "get_current_appearance_catalog",
+                            lambda: reads.append(shiboken6.isValid(dialog)) or real())
+        rig.manager.set(selection.SELECTED_ID_KEY, chosen.theme_id)          # the store alone: nothing drew it yet
+        assert get_active_appearance() != chosen and reads == []
+
+        dialog.finished.emit(0)
+        assert not link.revert().reverted                                    # closing, the dialog still alive
+        assert reads == []
+
+        def ended():
+            rig.drain()
+            QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+            return not shiboken6.isValid(dialog) and rig.engine._settings_session is None
+        qtbot.waitUntil(ended, timeout=8000)
+        rig.dialog = None
+        assert reads and all(reads)
+        assert get_active_appearance() == chosen
+        assert not s.revert_session(rig.engine).reverted and all(reads)
+        assert rig.manager.get(selection.SELECTED_ID_KEY) == chosen.theme_id
+
+        # What the catalogue kept is enough for whoever asks late: the stored choice is the active theme.
+        assert len(catalogs.get_current_appearance_catalog().entries) < len(entries)
+        late = selection.resolve_stored_appearance(rig.manager)
+        assert late.theme is get_active_appearance() and not late.error
+    finally:
+        activate_appearance(before)

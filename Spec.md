@@ -79,12 +79,13 @@ retired with it); the main process sends control edges and presents the worker's
 tick no longer holds the main process's GIL. In process is the bounded fallback when the worker cannot run or keeps
 failing, and the `--viz-in-process` diagnostic control. Automatic fallbacks log their reason at WARNING/ERROR;
 capacity-contract violations remain terminal. The worker is the default on every platform; it is measured and
-accepted on Windows, and on Linux its runtime remains unverified until the actual POSIX path is proved
-(`Linux_Plan.md` §2 C / Phase 4: Debian WSL2 now available; the in-process fallback is the safety net there).
+accepted on Windows. On Linux it has run in Debian under WSL2 (its start, its wake pipe, a killed and a suspended
+worker: `Docs/Future_Work/Linux_Native_Core_Investigation.md`); a physical Linux desktop and PipeWire stay unproved,
+and the in-process fallback is the safety net there.
 A session whose cadence stops stepping while its process still answers heartbeats fails closed and is recovered like
 any failed session. The worker path draws the in-process path's pixels (gate 2, recorded 11 Nov 2026 at non-default
 settings for every mode). The session's wake pipe crosses to the worker as a pipe handle on Windows and as a name on
-POSIX (source-level only there); no control message registers a descriptor with the multiprocessing resource sharer.
+POSIX; no control message registers a descriptor with the multiprocessing resource sharer.
 Contract: `Docs/Contracts.md` "Process path".
 
 The exact PySide6/Qt runtime pin is owned by `requirements.txt`; the native SDK/private headers must match it.
@@ -111,8 +112,10 @@ this start fell back to OpenGL the row shows the reason. A profile from before t
 repair, not a choice) reads as the default once and is stamped. The key is per machine and never travels in an SST
 transfer.
 
-The native core's current ABI is owned by `native/core/src/abi.h`. It probes `VK_EXT_mesh_shader` and reports it in the
-device facts (readiness only; no mesh pipeline exists), and it recovers from device loss on Qt's threaded render loop.
+The native core's current ABI is owned by `native/core/src/abi.h`. It probes `VK_EXT_mesh_shader`, reports it in the
+device facts and draws a pass's mesh-shader form where the device has it, its vertex form elsewhere
+(`Docs/Tasks/Design/N6_7_Mesh.md`; Waveform's floor stones are the first use), and it recovers from device loss on Qt's
+threaded render loop.
 
 Native program, shader-interface, target, mesh/buffer, compute and post-stage contracts are in
 `Docs/Future_Work/Native_Core_P3_Decisions.md` D12–D17. `Docs/Tasks/NativeCore.md` and `NativeModes.md` own their
@@ -352,12 +355,12 @@ still-live renderer remains transaction-fatal and rolls the theme back.
 Runtime card surfaces: **superseded decision (6 Nov 2026).** The Sep 2026 Glass/Acrylic card experiment stays rejected
 (no schema field in Widget Theme files, no card-material Loader, no background capture/layer, mask tree or material
 cadence callback; its record is `a36fd32d:Docs/QtQuick_Migration/Rejected_Card_Material_Experiments_2026-09-02.md`), and
-the wallpaper/transition render node stays directly composited under the display scene. Card surface materials returned
-through a different design, `Docs/Architecture/Card_Surface_Materials.md`:
+the wallpaper and its transitions (the native core's background layer) stay directly composited under the display scene.
+Card surface materials returned through a different design, `Docs/Architecture/Card_Surface_Materials.md`:
 `Widgets -> General -> Style Overrides -> Surface Material` (Theme default, then Normal, Acrylic, Glass, Frosted, Mica,
 Smoked) is inherited by ordinary cards and the Context Menu, with an explicit `widgets.<id>.surface_material` winning.
-Theme follows the active theme's `card.material` (Card_Surface_Materials.md section 4). Non-Normal surfaces sample
-one per-display backdrop that reads the already-drawn frame. Settings-window Glass/Acrylic is drawn by the native
+Theme follows the active theme's `card.material` (Card_Surface_Materials.md section 4). Non-Normal surfaces sample one
+per-display backdrop that reads the already-drawn frame. Settings-window Glass/Acrylic is drawn by the native
 QWidget/HWND backdrop; a theme names the same material for its cards (AC-17, 7 Nov 2026), so the runtime reads only the
 widget half.
 
@@ -458,8 +461,8 @@ Current proof points:
 - `core/settings/visualizer_mode_registry.py` already defines the presentation-policy vocabulary including
   `CARD / CARD_INTERIOR` and `FRAMELESS / VIEWPORT_RECT`; the frameless geometry/clip path is covered by
   `tests/test_qtquick_visualizer_geometry.py`;
-- `rendering/quick/render/gl_resources.py` and the existing implementation modules are the starting point for bounded
-  context-local shader/program resource ownership.
+- `rendering/quick/render/gl_resources.py` owns bounded context-local shader/program resources for what still draws with
+  Python OpenGL: labs, reference tools and tests. A product mode or transition has its resources in the native core.
 
 This is a **substrate**, not a general-purpose scene engine. Reusable low-level primitives may include static
 mesh/buffer ownership, small aspect-correct projection/MVP helpers, GL resource lifetime helpers, safe depth-state
@@ -489,12 +492,12 @@ it is not a requirement to hide zero-cost helpers behind artificial import machi
 (`shockwave_grid`) establishes the accepted direction: fixed ordinary card/border, bounded orbit/pan/zoom *inside* its
 clipped viewport, one canonical persisted presentation-view owner separate from artwork and Edit/CUSTOM stage geometry,
 near-plane-safe projection and composition-aware limits. Framed presets may supply validated starting-view metadata to
-that owner on explicit preset selection; ordinary hydration/resume preserves the live pose. §4A's FC gate consolidates
-that existing capability before Extruded Bubble. Individual framed modes choose their own safe bounds/pivot/fit; this
-does not change the unframed Voxel Sphere (`sphere`) or Extruded Spectrum (`extruded_spectrum`) controls. Do not clone
-Neon Lake's special-case bounds or create an independent controller, gesture timer, view-pose persistence schema or
-per-mode GPU camera owner. Large and small card pixels/DPR require deliberate fit, LOD and glow-footprint validation,
-not a global bloom boost.
+that owner on explicit preset selection; ordinary hydration/resume preserves the live pose. Extruded Bubble, Waveform
+Ribbon and Concrete Rain use that same capability (`framed_camera` on the mode's descriptor). Individual framed modes
+choose their own safe bounds/pivot/fit; this does not change the unframed Voxel Sphere (`sphere`) or Extruded Spectrum
+(`extruded_spectrum`) controls. Do not clone Neon Lake's special-case bounds or create an independent controller,
+gesture timer, view-pose persistence schema or per-mode GPU camera owner. Large and small card pixels/DPR require
+deliberate fit, LOD and glow-footprint validation, not a global bloom boost.
 
 **Consumer-driven prerequisites:** framed modes consume proven G0/G1/FC/G3A and only the G2/G3B subset
 demanded by their actual materials. Shared work stays import-safe/dormant for nonconsumers; ribbons/volumes are
@@ -770,6 +773,22 @@ folder when the user ever chose one, else `Pictures/SRPSS Collections`. The firs
 `sources.folders`; the engine marks this one write as its own so the running sources and prefetch are not rebuilt (the
 image is already in rotation). No timer, poll, extra size or cache change is involved.
 
+**What the right-click menu holds.** Its rows and their order are one table, `core/settings/context_menu_rows.py`:
+Images | Change Transition, Change Visualizer, Select Preset, Select Layout Slot | Settings, Edit Widget Layout (Save,
+Cancel and Reset while editing), Pause | Background Dimming, Interaction Mode | Exit Screensaver. Settings → Layout →
+Context Menu turns each row on or off; `input.context_menu_hidden_rows` stores the ids turned **off**, so a row added
+later shows by default and an unknown id is kept. `build_quick_context_menu_entries` is the one composition: a hidden
+row leaves no entry and so no action to ask for, a submenu with nothing to pick is left out, a separator stands only
+between two sections that show something, and with every row off a right click opens nothing. Keys, glyphs and action
+owners do not change. The preview beside the checkboxes paints the same entries: both sides take the settings' share
+of the facts from `rendering/quick/context_menu_facts.py`; it holds no action.
+
+- **Pause** is P's toggle (`DisplayManager._toggle_user_pause`): it reads Resume while a user or auto pause holds, and
+  is disabled while Settings holds the pause and in Edit, whose draft a pause would discard.
+- **Select Layout Slot** lists the saved slots with the widgets each shows and loads one through the number keys' own
+  `_load_layout_slot`; it is disabled in Fullscreen Edit. No slot is marked as current: nothing records which one was
+  loaded.
+
 Each display's retained context menu (`rendering/quick/context_menu.py::QuickContextMenuModel`) always holds the
 current rows, but a hidden menu tells QML only when it next opens: `replace_entries` on a hidden menu marks the rows
 stale and `open_at` publishes them before it shows. An open menu updates at once. A Visualizer mode change therefore
@@ -982,7 +1001,7 @@ The engine-worker frame path uses the existing mailbox/wake and presentation own
 logging profile and writes a bounded `worker_visualizer.log`; the main log names
 that file and consumes the mapping-addressed final STOP report after GUI retirement. Disabled logging remains
 disabled. `Docs/Future_Work/Native_Core_P2_Engine_Design.md` owns capacity, ABI, lifetime and diagnostic details;
-`Current_Plan.md` owns the remaining audit sequence.
+`Docs/Tasks/NativeCore.md` (P2 remainders) owns what is left of its audit.
 
 Visualizer geometry is capability-driven. Modes using the shared reflowing card policy use the canonical 1.5 baseline
 aspect. Every mode except Sphere offers content quarter-turns through the existing CUSTOM presentation owner in ordinary
@@ -1008,21 +1027,22 @@ interior clip. Neon Lake (`shockwave_grid`) uses this presentation contract; `Do
 its terrain and lifecycle detail.
 
 Free-form 3D (Extruded Spectrum (`extruded_spectrum`) and Voxel Sphere (`sphere`)) retains WASD orbit and Alt+left drag.
-Framed Extruded Bubble instead uses **plain WASD for physical camera-relative travel**, **Shift+W/S for pitch and
-Shift+A/D for yaw**, plus Q/E as alternative yaw keys, and Alt+left drag for orbit; Alt+right pan and Alt+scroll card
-scaling retain their established meanings. EB travel does not alter scene zoom or lens FOV. Neon Lake is pending a
-separate mode-capability audit, not implicitly changed by this binding. A held right-drag over a pan-capable card (a
-mode with a scene pan, interaction or Ctrl mode, outside Edit) pans the scene as the Studios do; a right click there
-opens the context menu on release, at the release point; every other right press opens the menu on press as before (plan
-1B.13; routing in `Docs/Contracts.md`). For framed 3D modes these operations affect internal scene turn/tilt/pan/scale
-only; they never change the outer card's geometry or viewport. The canonical view-pose owner persists them separately
-from art presets and CUSTOM geometry. Save Preset As can capture the settled pose as optional `starting_view` metadata,
-outside its artwork snapshot; it is an activation input, never a second persistent live camera or renderer override.
-Studio's explicit Save writes the selected preset/Custom slot; Save Camera writes the evaluated starting camera without
-unrelated draft artwork. Camera-capable descriptors share the metadata schema through the existing view owner. Ordinary
-hydration preserves the live framed Camera Position, while explicit preset activation seeds it. Frozen saves use the
-canonical ProgramData preset tree (installed with ordinary-user Modify on that data tree) and report read-only failures
-without an alternate root. `Docs/Reference/Visualizer_Studio.md` owns save/draft details.
+A mode with the framed physical camera (`framed_camera` on its descriptor: Neon Lake, Extruded Bubble, Waveform Ribbon
+and Concrete Rain) instead uses **plain WASD for physical camera-relative travel**, **Shift+W/S for pitch and Shift+A/D
+for yaw**, plus Q/E as alternative yaw keys, and Alt+left drag for orbit; Alt+right pan and Alt+scroll card scaling
+retain their established meanings. Waveform's W/S changes its distance and A/D goes round the scene. Travel does not
+alter scene zoom or lens FOV. A held right-drag over a pan-capable card (a mode with a scene pan, interaction or Ctrl
+mode, outside Edit) pans the scene as the Studios do; a right click there opens the context menu on release, at the
+release point; every other right press opens the menu on press as before (plan 1B.13; routing in `Docs/Contracts.md`).
+For framed 3D modes these operations affect internal scene turn/tilt/pan/scale only; they never change the outer card's
+geometry or viewport. The canonical view-pose owner persists them separately from art presets and CUSTOM geometry. Save
+Preset As can capture the settled pose as optional `starting_view` metadata, outside its artwork snapshot; it is an
+activation input, never a second persistent live camera or renderer override. Studio's explicit Save writes the selected
+preset/Custom slot; Save Camera writes the evaluated starting camera without unrelated draft artwork. Camera-capable
+descriptors share the metadata schema through the existing view owner. Ordinary hydration preserves the live framed
+Camera Position, while explicit preset activation seeds it. Frozen saves use the canonical ProgramData preset tree
+(installed with ordinary-user Modify on that data tree) and report read-only failures without an alternate root.
+`Docs/Reference/Visualizer_Studio.md` owns save/draft details.
 
 Every registered descriptor must explicitly declare how it supports the two CUSTOM operations:
 
@@ -1156,54 +1176,55 @@ scheduler, DSP lane, camera owner, palette or persistence authority, and product
 components rather than porting a finished prototype.
 
 **3D presentation quality is separate from authored Visualizer state.** The current inherited `scene3d_detail` tier
-remains presentation context, not a preset/Studio value. The admitted expansion in
+remains presentation context, not a preset/Studio value. The design in
 `Docs/Future_Work/Scene3D_Quality_Architecture.md` keeps one tier/inheritance authority and adds one capability-aware
 quality-feature registry so modes expose only meaningful granular rendering controls (for example MSAA, and VRS only
 after that mode proves a useful route). Mode descriptors declare feature membership; they do not duplicate feature
 semantics. Do not grow the tier object into an all-renderer-features god struct or add per-mode quality
 persistence/Settings islands. Render Method (Native, DLSS or FSR) is one such feature (`render_method` in
 `core/settings/scene3d_quality_features.py`): Native by default, stored explicitly, no Auto;
-`Docs/Guides/Upscalers_DLSS_FSR.md` owns its versions, placement and proof. Waveform Ribbon
-(`waveform_ribbon`) must use `Docs/Reference/Waveform_Ribbon_Lab_Plan.md`
-for reference custody, architecture dependencies, staged work packages, current operator mock authority and A–H visual
-evidence. The concept brief supplies original intent; newer operator direction and the current visual gap checklist
-(§0B) are recorded in that lab plan, and Current_Plan owns order. Surface smoothness, optical reflection blur and source
-illumination are separate controls; visual mock parity must precede audio-response and production admission. The lab
-plan §5.1 owns the core-reactivity comparison and input-to-visible timing gates;
-`Docs/Reference/Waveform_Ribbon_Migration_Plan.md` owns full production controls and port design. Geometry/motion
-selection precedes final tuner semantics; WR-07 validates the response on recorded features before WR-08 verifies
-calibration and source reachability through production Settings, presets and audio lanes. The current lab comparison
-uses recorded audio and distinct model-specific body projections over normalized immutable history, with head-written
-moving colour, dense highlights and particles. A shared global scale/pulse is not a valid substitute for the planned
-flow, rolling twist, traveling packets, elastic torsion and waveform-envelope detail. The production reaction (operator,
-5 November; supersedes the 2 November "C primary elastic body" selection) is a **travelling energy pulse**: beats launch
-swells that travel along the waveform and amplify its own crests and troughs under a flow rule (a swell never reverses
-curvature or bends a curve inward), with selectable Reaction Modes, A's twisting, localized high-power colour,
-particles/strands and independently reactive axial roll about the waveform's length (separate from camera orbit). The C
-springs remain only for depth sway/torsion. The Migration Plan's "Current reaction model" section owns the details,
-including the fixed response (Adaptive Response opt-in), Kick Accent, the whole-ribbon floor lift (bounded by the card's
-top edge) and the no-twitch rules. The Migration Plan owns full visual editors/ranges, endpoint audits, the original two
-presets and the new Preset 3/four-ribbon migration. Free strand admission/base look belongs to immutable logical root
-cohorts, not live renderer thresholds. The latest operator policy supersedes endless life: configurable end of life with
-a very gentle tip-to-root fade. Reactivation smoothly restores visibility and adds glow/movement/growth without abrupt
-rebirth. History retirement must respect visible direct/reflected coverage until that fade finishes; native
-lifetime/retrigger judgment remains open. `Docs/Reference/Waveform_Ribbon_Mist_Failure_and_Replacement.md` preserves the
-rejected mist image and owns its failure analysis and replacement proposals. The operator's current direction is
-full-scene night fog displaced by the actual waveform. `references/Mist Goal.png` now supersedes all older fog/mist
-mechanisms, including separate floor/distance haze; smoothing or retaining the rejected layers does not satisfy that
-direction. The replacement candidate uses a single integrated world medium across ground, actors, sky and mirror. Its
-packet-derived physical field covers retained interior history and analytic continuation; Off leaves no separate floor
-haze. The Perspective camera retains positive depth; the infinite floor intersects each pixel ray from the eye beyond
-the actor clip. Source proof and artistic/cost acceptance remain separate gates in Current_Plan. The registered
-production candidate uses descriptor-owned capture/runtime/renderer and canonical spec-driven Settings. Configuration
-and published packets are detached immutable values. The pulse field, depth-sway/torsion springs, A twist and axial
-speed integrate on the sole logical clock; the projection only samples them. Existing body geometry responds before new
-head history travels into view. Event-owned sparks are admitted once, bounded by lifetime/refractory/capacity, and fly
-analytically on published time. Camera navigation does not move populations or reauthor the world fog. Complete native
-endpoint, framing, editor and loaded-live gates remain in Current_Plan; candidate registration does not imply
-acceptance. Waveform uses a restrained long-lens Perspective view (the only projection since 5 Nov 2026). It uses the
-shared admitted eye/world and actual projection matrix/ray origins; camera math alone does not establish scene likeness
-or reflection parity. The shared bounded CPU path/history and transported width-frame references are documented in
+`Docs/Guides/Upscalers_DLSS_FSR.md` owns its versions, placement and proof. Variable Rate Shading is the other one built
+(on at every tier unless switched off; operator, 18 Dec); the MSAA row is open (`Docs/Tasks/Performance.md` 8.10c).
+Waveform Ribbon (`waveform_ribbon`) must use `Docs/Reference/Waveform_Ribbon_Lab_Plan.md` for reference custody,
+architecture dependencies, staged work packages, current operator mock authority and A–H visual evidence. The concept
+brief supplies original intent; newer operator direction and the current visual gap checklist (§0B) are recorded in that
+lab plan, and `Current_Plan.md` owns order. Surface smoothness, optical reflection blur and source illumination are
+separate controls; visual mock parity must precede audio-response and production admission. The lab plan §5.1 owns the
+core-reactivity comparison and input-to-visible timing gates; `Docs/Reference/Waveform_Ribbon_Migration_Plan.md` owns
+full production controls and port design. Geometry/motion selection precedes final tuner semantics; WR-07 validates the
+response on recorded features before WR-08 verifies calibration and source reachability through production Settings,
+presets and audio lanes. The current lab comparison uses recorded audio and distinct model-specific body projections
+over normalized immutable history, with head-written moving colour, dense highlights and particles. A shared global
+scale/pulse is not a valid substitute for the planned flow, rolling twist, traveling packets, elastic torsion and
+waveform-envelope detail. The production reaction (operator, 5 November; supersedes the 2 November "C primary elastic
+body" selection) is a **travelling energy pulse**: beats launch swells that travel along the waveform and amplify its
+own crests and troughs under a flow rule (a swell never reverses curvature or bends a curve inward), with selectable
+Reaction Modes, A's twisting, localized high-power colour, particles/strands and independently reactive axial roll about
+the waveform's length (separate from camera orbit). The C springs remain only for depth sway/torsion. The Migration
+Plan's "Current reaction model" section owns the details, including the fixed response (Adaptive Response opt-in), Kick
+Accent, the whole-ribbon floor lift (bounded by the card's top edge) and the no-twitch rules. The Migration Plan owns
+full visual editors/ranges, endpoint audits, the original two presets and the new Preset 3/four-ribbon migration. Free
+strand admission/base look belongs to immutable logical root cohorts, not live renderer thresholds. The latest operator
+policy supersedes endless life: configurable end of life with a very gentle tip-to-root fade. Reactivation smoothly
+restores visibility and adds glow/movement/growth without abrupt rebirth. History retirement must respect visible
+direct/reflected coverage until that fade finishes; native lifetime/retrigger judgment remains open.
+`Docs/Reference/Waveform_Ribbon_Mist_Failure_and_Replacement.md` preserves the rejected mist image and owns its failure
+analysis and replacement proposals. The operator's current direction is full-scene night fog displaced by the actual
+waveform. `references/Mist Goal.png` now supersedes all older fog/mist mechanisms, including separate floor/distance
+haze; smoothing or retaining the rejected layers does not satisfy that direction. The replacement candidate uses a
+single integrated world medium across ground, actors, sky and mirror. Its packet-derived physical field covers retained
+interior history and analytic continuation; Off leaves no separate floor haze. The Perspective camera retains positive
+depth; the infinite floor intersects each pixel ray from the eye beyond the actor clip. Source proof and artistic/cost
+acceptance remain separate gates in `Docs/Tasks/Waveform.md`. The registered production candidate uses descriptor-owned
+capture/runtime/renderer and canonical spec-driven Settings. Configuration and published packets are detached immutable
+values. The pulse field, depth-sway/torsion springs, A twist and axial speed integrate on the sole logical clock; the
+projection only samples them. Existing body geometry responds before new head history travels into view. Event-owned
+sparks are admitted once, bounded by lifetime/refractory/capacity, and fly analytically on published time. Camera
+navigation does not move populations or reauthor the world fog. Complete native endpoint, framing, editor and
+loaded-live gates remain in `Docs/Tasks/Waveform.md`; candidate registration does not imply acceptance. Waveform uses a
+restrained long-lens Perspective view (the only projection since 5 Nov 2026). It uses the shared admitted eye/world and
+actual projection matrix/ray origins; camera math alone does not establish scene likeness or reflection parity. The
+shared bounded CPU path/history and transported width-frame references are documented in
 `Docs/Reference/Ribbon_Path.md`; the incremental ring producer and oriented OIT/HDR strip are consumed by the Waveform
 lab and production Waveform mode. Remaining native surface/defocus and cost gates live there and in the Lab Plan. The
 shared primitive introduces no simulation or clock. Shared planar reflection ownership, mirrored-camera requirements and
@@ -1281,14 +1302,14 @@ variant, resources, held history and overflow are registered there, and the nati
 Voxel Sphere (`sphere`) is on this route and registered on Vulkan. Its record schema is `sphere_native_schema`
 (`core/visualizer_engine/sphere_native_schema.py`), its settings are `sphere_values`
 (`rendering/native/sphere_values.py`) and its program is `rendering/native/sphere_program.py`. Its shader packs are
-`widgets/spotify_visualizer/shaders/sphere/`, baked or checked by `tools/sphere_native_shaders.py` from the Python
-renderer's shader texts. Bubble's program (`bubble_program` there) runs a tile pass before its card pass (8.2):
-`bubble_tiles.frag` writes, per 16-px tile of a square grid over the card, six 32-bit words naming the bubbles whose
-conservative hero, ghost and wake boxes touch the tile, and `bubble.frag`'s three loops visit only those bubbles, in
-index order, with their bodies unchanged (pixels past the grid visit every bubble). A skipped bubble is one every loop
-rejects there, so the cull changes no pixel: OpenGL frames are byte-identical to the untiled pass, and Vulkan's differ
-only where the driver's codegen of the changed source moves an isolated rounding tie by one level. No C++ is
-Bubble-specific.
+`widgets/spotify_visualizer/shaders/sphere/`, baked or checked by `tools/sphere_native_shaders.py` from the texts
+`rendering/native/sphere_shaders.py` makes. Bubble's program (`bubble_program` there) runs a tile pass before its card
+pass (8.2): `bubble_tiles.frag` writes, per 16-px tile of a square grid over the card, six 32-bit words naming the
+bubbles whose conservative hero, ghost and wake boxes touch the tile, and `bubble.frag`'s three loops visit only those
+bubbles, in index order, with their bodies unchanged (pixels past the grid visit every bubble). A skipped bubble is one
+every loop rejects there, so the cull changes no pixel: OpenGL frames are byte-identical to the untiled pass, and
+Vulkan's differ only where the driver's codegen of the changed source moves an isolated rounding tie by one level. No
+C++ is Bubble-specific.
 
 No frosted or glass material is drawn over the live Visualizer. The Context Menu keeps its current material and Now
 Playing stays Normal; frosted and glass materials are for ShittyMusicPlayer (SMP), where they sample the desktop.
@@ -1538,8 +1559,7 @@ bounds. The operator accepted normal Sphere orbit/spin in runtime; an Alt+left-d
 tail evaluated against the existing logical capture clock. The transient velocity is not preset state or a second
 camera/animation owner. Persist only the analytically resolved endpoint; re-grab, held-key orbit and preset activation
 cancel the old tail. Sphere's authored perpetual base spin continues independently. Momentum was physically accepted on
-Windows (R132); Sphere is operator-accepted; any later loaded-GPU-tail anomaly belongs to the conditional watchlist in
-`Current_Plan.md`.
+Windows (R132); Sphere is operator-accepted; any later loaded-GPU-tail anomaly belongs to `Docs/Tasks/Watchlist.md`.
 
 Extruded bodies consume fill-swatch alpha and their independent edge lines consume border-swatch alpha; the retired Body
 Alpha multiplier has no authority. **Extruded cast shadows are disabled** across the renderer, Edit bounds and
@@ -1632,17 +1652,19 @@ at actual execution, not merely parse and appear in a text assertion. R142 omitt
 `background_item.py`, so `--frame-trace` could prevent node creation with no logged Python traceback while Qt continued
 its frame cycles. The traced node-construction path is now executable under GPU-boundary doubles, and
 `tools/frame_trace_report.py` decodes paired first-use durations and reports a no-background-render anomaly when Qt
-cycles are present. This diagnostic repair must never change QSG node/GL ownership. The native texture bridge is
-untouched.
+cycles are present. This diagnostic repair must never change QSG node/GL ownership.
 
 The existing opt-in binary `FrameTraceEvent` v1 adds event IDs **66–73** for paired retained scenegraph node creation,
 first background GL initialization, first frame of each transition run, and native image identity changes. Native
-completion's auxiliary field differentiates **1 = adopted existing GPU texture** from **2 = upload/new texture**. Only
-the already-enabled frame-trace path emits these markers; ordinary frame rendering, image selection and widget work must
-incur no new tracing computation. No new frame request, QTimer, worker, GL allocation or synchronous texture upload may
-be introduced just to collect evidence. Compare first-use spans against `QT_SYNC`/`QT_RENDER_PASS`, worker completion
-and per-display transition admission before attributing the observed dual-display regression. The operator accepted
-R141's crash fix; dual-display launch and transition smoothness remain physically rejected.
+completion's auxiliary field differentiates **1 = adopted existing GPU texture** from **2 = upload/new texture**.
+**Nothing emits these eight any more**: the code that did was the Python presenter and its texture bridge, deleted when
+the native core took over drawing (N5.2h); the report still decodes them in older traces. The rules they were added
+under bind any new first-use marker: only the already-enabled frame-trace path emits it; ordinary frame rendering, image
+selection and widget work must incur no new tracing computation. No new frame request, QTimer, worker, GL allocation or
+synchronous texture upload may be introduced just to collect evidence. Compare first-use spans against
+`QT_SYNC`/`QT_RENDER_PASS`, worker completion and per-display transition admission before attributing the observed
+dual-display regression. The operator accepted R141's crash fix; the dual-display regression it did not touch recovered
+after a reboot, cause unknown (`Docs/Historical_Bugs/R-134_to_R-145_Dual_Display_Reboot_Recovery.md`).
 
 ### Bounded idle transition-preparation ownership (R138)
 

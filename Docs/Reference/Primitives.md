@@ -190,11 +190,11 @@ Step by step:
 | N0.4 camera | decided (D5.5); remainder built with N5.4 then N5.6 (N0.4's remainder box) | one camera owner, see section 7 |
 | N0.6 Vulkan device | proved; validation clean apart from Qt 6.12.0 defects A, B, D (N0.6's box) | the device the core runs on |
 | N0.7 async jobs | proved; verdict "jobs for compute on this vendor, and uploads" (Decisions line 569-612) | D9 service; AMD and Intel unmeasured (N0.7's box) |
-| N1 portable shaders | in flight: D4 landed; N1.6 at ratchet 24 (the 3D modes left); N1.4 include remainder and N1.8 resolve-first open (the N1 boxes) | what makes existing primitives bakeable |
+| N1 portable shaders | in flight: D4 landed; N1.6's ratchet is down to 3 entries (22 Dec), none drawn by the product; N1.4 include remainder and N1.8 resolve-first open (the N1 boxes) | what makes existing primitives bakeable |
 | N2.1 to N2.8 | N2 services and Spectrum built; remaining work and rehearsals in the N2 boxes | host adapter, frame driver, packet reader, composite, timer, rehearsal path |
 | N2b: N4.a, N3.8 jobs, N5.7a/b/c | N4.a (D13), N5.7a and N5.7b (D7) built and proved 14 Nov; N3.8 jobs built (section 4); N5.7c leftovers open | fullscreen pass, job service, background layer, backdrop pyramid |
-| N3.1 to N3.9 | N3.1 to N3.3 proved (D14 to D16); N3.4 audited/proved, remaining investigation non-blocking (D17); N3.6, N3.7 and N3.9 open; there is no N3.5 in the plan (numbering skips from N3.4 to N3.6) | targets, meshes, compute, post stages, lifetime, orientation, display move |
-| N4.b to N4.m | built: N4.b, N4.c, N4.f1, N4.g, N4.i, N4.l and the parts their modes use of N4.d, N4.e, N4.j, N4.k; open: N4.f2, N4.h, N4.m and the extensions in `Docs/Tasks/Design/` | ported with first consumer, or on the primitives track |
+| N3.1 to N3.9 | N3.1 to N3.3 proved (D14 to D16); N3.4 audited/proved, remaining investigation non-blocking (D17); N3.6 and N3.7 open; N3.9 built (`native/core/python/storage_carry_check.py`); there is no N3.5 in the plan (numbering skips from N3.4 to N3.6) | targets, meshes, compute, post stages, lifetime, orientation, display move |
+| N4.b to N4.m | built: N4.b, N4.c, N4.f1, N4.g, N4.i, N4.l and the parts their modes use of N4.d, N4.e, N4.j, N4.k; candidate `[~]`: N4.m; open: N4.f2, N4.h and the extensions in `Docs/Tasks/Design/` | ported with first consumer, or on the primitives track |
 | N6.1 to N6.8 | open (`Docs/Tasks/Design/`); N6.1's field is a candidate in Neon Lake's rain (22 Dec); N6.2 has its retained-scene harness (12 Dec) and its first consumer, Kelp Cathedral (17 Dec), which grew its scene in compute instead: what of it others can take is in [Kelp Habitat](Extruded_Bubble/Kelp_Habitat.md#what-others-can-take) | native only |
 
 ## 3. Existing primitives
@@ -560,8 +560,10 @@ tested, used by a lab only"). Test: `test_scene3d_lighting.py`, `test_ribbon_lig
 potential, built without a consumer** (N4.m's box). Notes: it uses loose `uLightCount` / `uLightPosition[96]` /
 `uLightFlux[96]` uniforms, so it needs an N1.6 conversion before it can be baked, into the storage buffer its sheet
 plans (**unverified** whether the conversion is scheduled; N1.6's group list item 8b, N1.6 does not name it); it is "a
-low-frequency lighting approximation, not area-light visibility or specular reflection". Native status: not built
-(N4.m).
+low-frequency lighting approximation, not area-light visibility or specular reflection". Native status: `[~]` built for
+Extruded Bubble's Abyssal Lanterns in a form of its own (22 Dec, `rendering/gl_programs/extruded_bubble_lanterns.py`):
+18 lights in one storage buffer a compute entry writes, this irradiance on specks, rock and kelp, and a reflection on
+glass. The 96-light uniform array itself still has no product consumer.
 
 <a id="e26"></a>
 ### E26. Waveform's own fields (borderline: mode code in a shared folder)
@@ -575,36 +577,52 @@ Native status: mode code, not a primitive.
 <a id="e27"></a>
 ### E27. Program binary cache and the one link function
 `rendering/quick/render/gl_resources.py` (`_link`, `compile_program`, `compile_compute_program`, `delete_program`) and
-`gl_program_cache.py` (`ProgramBinaryCache`). Every custom GL program links through one function; a stored binary keyed
-by SHA-256 of schema, driver strings and sources is loaded with `glProgramBinary`; a cold link is paid once per machine
-and driver (R-180: Neon Lake's basin ~6 s cold, ~30 ms loaded). Store in `<LOCALAPPDATA>/SRPSS/gl_program_cache`,
-bounded to 64 MB. Test: `tests/test_gl_program_cache.py`. Native: replaced by Qt's pipeline cache and `qsb` bakes (D5.6
-row 5); N3.6 owns warm-up. Notes: the conventions buffer registry here is keyed by the native context pointer
-(`gl_resources.py:147-196`, R-198, `Docs/Historical_Bugs/R-198_*.md`); see contradiction list in section 7 for the plan
-box that still shows it open. Native status: replaced by Qt's pipeline cache; the warm-up class is built (N3.6, ABI 59).
-Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e1).
+`gl_program_cache.py` (`ProgramBinaryCache`). Every Python OpenGL program (tools, labs and tests today) links through
+one function; a stored binary keyed by SHA-256 of schema, driver strings and sources is loaded with `glProgramBinary`; a
+cold link is paid once per machine and driver (R-180: Neon Lake's basin ~6 s cold, ~30 ms loaded). Store in
+`<LOCALAPPDATA>/SRPSS/gl_program_cache`, bounded to 64 MB. Test: `tests/test_gl_program_cache.py`. Native: replaced by
+Qt's pipeline cache and `qsb` bakes (D5.6 row 5); N3.6 owns warm-up. Notes: the conventions buffer registry here is
+keyed by the native context pointer (`gl_resources.py:147-196`, R-198, `Docs/Historical_Bugs/R-198_*.md`); see
+contradiction list in section 7 for the plan box that still shows it open. Native status: replaced by Qt's pipeline
+cache; the warm-up class is built (N3.6, ABI 59). Port rules and proof:
+[playbook](../Guides/Native_Port_Playbook.md#pb-e1).
 
 <a id="e28"></a>
 ### E28. Backdrop pyramid (card surface materials)
-`rendering/quick/render/surface_backdrop.py` (`BackdropPipeline`). One shared blurred backdrop per display, built by a
-blit of the window target into half, quarter, eighth, sixteenth and thirty-second levels with up passes into a two-mip
-RGBA8 output; armed one-shot or continuously during a transition; absent while every surface is Normal. Design:
+`rendering/quick/render/native_surface_backdrop.py` over the core's background layer (the Python `BackdropPipeline`,
+`surface_backdrop.py`, is deleted). One shared blurred backdrop per display, built by a blit of the window target into
+half, quarter, eighth, sixteenth and thirty-second levels with up passes into a two-mip RGBA8 output; armed one-shot or
+continuously during a transition; absent while every surface is Normal. Design:
 `Docs/Architecture/Card_Surface_Materials.md`. Native: **N5.7b** (D7: built from the core's own background layer
 texture, only when changed and only while demand is above zero; budgets 0.3 ms at 2560 x 1440 and 0.6 ms at 4K,
-Decisions D5.6 row 10); glass over the Visualizer was rejected (D7 point 7). Notes: the blit and its eight dirtied
-states are Python-OpenGL-only (`surface_backdrop.py:236-283,419-423`); the protected clip and background commits
-(ce07b991, 07486d83, 985b9d53) are not retuned. Native status: built (D7, N5.7b, 14 Nov). Port rules and proof:
+Decisions D5.6 row 10); glass over the Visualizer was rejected (D7 point 7). Notes: the protected clip and background
+commits (ce07b991, 07486d83, 985b9d53) are not retuned. Native status: built (D7, N5.7b, 14 Nov). Port rules and proof:
 [playbook](../Guides/Native_Port_Playbook.md#pb-e28).
 
 <a id="e29"></a>
 ### E29. Presentation textures and the wrapped-texture bridge
-`rendering/quick/render/image_textures.py` (`PresentationTextureHost`), `native_texture_bridge.py`,
-`background_node.py`. The only owner and deleter of presentation GL textures; PR-04 lends a transition's destination
-texture to the retained background; the bridge adopts a GL name as a scene-graph texture and refuses when the API is not
-OpenGL (`native_texture_bridge.py:111-114`). Native: **N5.7a** (the core's background layer owns images as QRhi
-textures; D9's job form is the async upload) and N5.2h (the bridge is deleted with the Python presenter). Notes: the
-bridge is a GL-only seam that cannot survive the flip. Native status: built (N5.7a, 14 Nov); the GL-only bridge was
-deleted at N5.2h. Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e28).
+`rendering/quick/render/native_background.py` over the core's background layer, which owns images as QRhi textures (D9's
+job form is the async upload). Its Python OpenGL forerunners (`image_textures.py`, `native_texture_bridge.py`,
+`background_node.py`: the owner of the presentation textures, and the bridge that adopted a GL name as a scene-graph
+texture) were deleted at N5.2h. Native status: built (**N5.7a**, 14 Nov). Port rules and proof:
+[playbook](../Guides/Native_Port_Playbook.md#pb-e28).
+
+<a id="e30"></a>
+### E30. Liquid body (drops that join)
+`rendering/gl_programs/liquid_body.py` (import-safe GLSL plus CPU mirrors, no resources). A thick, see-through liquid
+from drops: each piece adds a soft ball, or a ball drawn out along its way, into one screen field (`rgba16f`, additive),
+and the surface is where the field is deep enough. A lone piece is an exact ball; pieces near one another join, a body
+pulled apart necks and lets beads go. Three helpers: `liquidQuad` (vertex), `liquidPiece` (the field pass's fragment)
+and `liquidAt` (cover, distance, thickness, air and normal at a pixel). The mode owns the pieces' flights and the look;
+it draws the lit scene into a target of its own first, so its surface pass bends the finished picture, reflections
+included. A piece's depth reach may be less than its reach on the screen, which makes a skin instead of a rope.
+Consumers: Concrete Rain (`concrete_liquid.py`: the pipe's pour, its mound, the kerb's runnels, the hits' crowns; 16,000
+pieces at most); [Melt Pool](../Future_Work/Melt_Pool.md) is next for its droplets and necks. Test:
+`test_liquid_body.py`. Cost: Concrete Rain went from 1.38 ms to 1.44 ms at 2560 x 1440 with it, field, surface and one
+more full-screen target included (22 Dec; 4K owed). High potential. Notes: bodies one behind the other on the same
+pixels read as one, at a distance between them, so a body that must stand clear gets its own field; the field's distance
+is counted from `ref`, set it near the liquid, because half floats round; the body's lean is read seven pixels apart for
+the same reason (one pixel apart it glittered).
 
 ## 4. Shared services of the native core
 
@@ -631,7 +649,7 @@ the product module holds today.
 | **Vulkan device ownership** (D6) | line 240+ | **proved N0.6** (our instance and device host Qt Quick pixel-identical; teardown, resize, second queue) | one device per window; Vulkan by default at NF |
 | **Backdrop pyramid** (D7) | line 383+; N5.7b | built 14 Nov (N5.7b; D7 "as built"; `backdrop_pyramid_check.py`) | materials that follow a transition frame |
 | **Conventions include** `srpss_conventions.glsl` (N0.3) | `rendering/gl_programs/conventions.py`; Decisions line 1358-1371 | built in Python (N1.4: OpenGL values make it an identity); the three backend scenes proved 12 Nov (Vulkan, OpenGL, D3D11, D3D12; Metal on the Watchlist) | the only place a shader learns a backend convention: `fragPixel/fragTexel/fragUv`, `ndcToUv/uvToNdc`, `viewDepthFromDepthTexture`; `SrpssConventions` block at binding 17, written once per context |
-| **Portable programs / pass blocks** (N1.6) | `rendering/gl_programs/portable.py`; `scene3d/uniforms.py` `PassBlocks` | built, converting group by group; `LEGACY_GL_ONLY` was 16 after D4 (N1.6's box) | loose uniforms become one std140 block at binding 18, samplers get `binding = unit`, varyings get locations; arithmetic untouched so OpenGL pixels are identical (`tools/conventions_identity.py`) |
+| **Portable programs / pass blocks** (N1.6) | `rendering/gl_programs/portable.py`; `scene3d/uniforms.py` `PassBlocks` | built, converting group by group; what does not bake yet is the ratchet in `tests/test_vulkan_shader_readiness.py` (N1.6's box) | loose uniforms become one std140 block at binding 18, samplers get `binding = unit`, varyings get locations; arithmetic untouched so OpenGL pixels are identical (`tools/conventions_identity.py`) |
 | **Shader readiness ratchet** | `tests/test_vulkan_shader_readiness.py`; `qsb` bakes | active; "discovers compute sources and bakes every target" (N1.6's box) | no non-bakeable shader can be added silently |
 | **Pipeline and warm-up policy** (N3.6) | `pipeline_prime.cpp`, `gl_warm.cpp` | the warm-up class is built (ABI 59) | every state combination is a pre-built pipeline warmed gradually; `VK_EXT_device_fault` logged once |
 | **Rehearsal path** (D10, N2.7) | D10 "As built"; the N2.7 leftovers box | built 13-14 Nov (`rendering/quick/bootstrap.py`, `--graphics-backend=vulkan`; reveal on the first presented frame; Settings greys unported modes); N2.8's lead runs on Display 1 | a diagnostic switch for Vulkan on Display 1 before the flip; unported modes not offered |
@@ -955,6 +973,9 @@ merely speed). **Two distinct consumers, with different compatibility contracts:
   Reactive Liquid / Audio Melt Pool second** (operator, 22 Dec; their contracts are in `Docs/Future_Work/`). Neither is
   obliged to use mesh shaders for every pass; admit where it helps the authored target. Higher fidelity is a valid
   admission reason without proving that traditional rendering was too slow.
+- **Built 22 Dec (ABI 86), first used by Waveform's floor stones** (operator, 22 Dec: "Why not draw the pebbles etc with
+  mesh shaders?"; [N6.7](../Tasks/Design/N6_7_Mesh.md) owns how the core draws one and what remains). The consumer order
+  below is the 4 Dec plan it was built from.
 - **N6.7 bring-up and first consumer order (operator, 4 Dec):** prove the reusable mesh/task pipeline first in a focused
   native harness: feature/limit discovery, shader admission, raw-pass recording, one triangle-count scene, clean
   validation and measured cost; barriers, bounds, teardown and device loss are proved with Melt Pool. **Melt Pool is a
@@ -988,35 +1009,32 @@ at ABI 43, N5.2g), N4.h/N4.l (E21, E22, E23), N4.i (E5, E6), N4.j (E7), N4.k (E2
 plan: high potential for N4.c, N4.d's wet-surface masks, N4.h, N4.k, N4.m (D8 row 6 lists N4.c, N4.h, N4.k, N4.m, N6.1
 to N6.3, so it omits N4.d; see contradictions).
 
-Never built in any form:
-- **N4.a, the fullscreen pass and image sampling as a primitive** (N4.a's box, in N2b). Seeds exist as
-  `FULLSCREEN_VERTEX_SOURCE` (E4) and the core's background layer, not as one primitive (the Python background
-  node it grew from was deleted in N5.2h). Consumers: the seven fullscreen
-  transitions of N5.2a (Crossfade, Burn, Particle, Ripple, Slide, Warp, Wipe) and the background layer (N5.7a). No
-  class stated.
-- **Mixed-resolution soft layers with depth-aware upsampling** (N4.f2, D8 plus 4): bloom, reflection blur, wide glows
-  and fog at reduced resolution; "lines, dots, rims, particles and UI stay at full resolution"; never whole-frame
-  upscaling. Gate: stills reviewed by the lead and GPU time before and after; halos at depth edges are the risk.
-- **Instanced screen-space quads in place of `gl_PointSize`** (N3.2, N3.2's box): Bubble ambient, Neon Lake's marks and
-  Waveform's sparks use point sprites today; the Oscilloscope already draws instanced quads (Decisions D5.6 row 11).
+Listed here as never built on 12 Nov; each line says what stands today:
+- **N4.a, the fullscreen pass and image sampling as a primitive:** built 14 Nov (D13; section 2's table). Consumers: the
+  seven fullscreen transitions of N5.2a (Crossfade, Burn, Particle, Ripple, Slide, Warp, Wipe) and the background layer
+  (N5.7a).
+- **Mixed-resolution soft layers with depth-aware upsampling** (N4.f2, D8 plus 4), not built: bloom, reflection blur,
+  wide glows and fog at reduced resolution; "lines, dots, rims, particles and UI stay at full resolution"; never
+  whole-frame upscaling. Gate: stills reviewed by the lead and GPU time before and after; halos at depth edges are the
+  risk.
+- **Instanced screen-space quads in place of `gl_PointSize`:** built 15 Nov (D15, `srpss_geometry.glsl`); the native
+  packs of Neon Lake's marks and Waveform's sparks draw them, and only their Python OpenGL texts keep point sprites.
   QRhi's `VertexShaderPointSize` is not portable (D3D has none).
 - **Single draw with `ShaderDrawParameters`** (`gl_DrawID`, `gl_BaseInstance`, `gl_BaseVertex`) for a mode's small
-  batches (plan note at item 8b, N3.2's box); D3D11 support is not stated.
-- **Not yet built/admitted to production** (D8 rows 9, 10, 10a): HDR output, per-pass temporal upscaling,
-  descriptor indexing, mesh shaders, ray tracing. Mesh shaders are now N6.7's **planned** Vulkan-native fidelity
-  route, not an admitted runtime capability: existing-port parity retains its OpenGL twin, while newly authored
-  post-flip Melt Pool and Concrete Rain may explicitly require Vulkan + `VK_EXT_mesh_shader` without one (operator,
-  23 Nov; see D5.3 supersession and `Current_Plan.md` N6.7). The other low-potential candidates still need admission.
+  batches: built 15 Nov (D15), where the device reports it, else one draw a batch.
+- **Mesh shaders:** built 22 Dec ([N6.7](../Tasks/Design/N6_7_Mesh.md)). **Temporal upscaling** of a whole scene is
+  built as the Render Method, DLSS or FSR ([guide](../Guides/Upscalers_DLSS_FSR.md)); a per-pass one is not.
+- **Not built or admitted** (D8 rows 9, 10, 10a): HDR output, descriptor indexing, ray tracing.
 
 ### Candidate consumers beyond today's modes (item 9; SMP deferred)
 
-New modes (`Current_Plan.md` item 9) are built on the native core only: Reactive Liquid / Melt Pool (section 7.2,
-S3D-3, S3D-4, S3D-5, S3D-2: N6.2, N6.1, N4.d, N4.c), Concrete Rain (section 7.3, same four), Usu Moonscape (section 7.4,
-"plus S3D-6", i.e. N4.h, with character and world foundations S19 to S27 that are not primitives of this catalogue).
-Expanded Visualizer M6 (4K acceptance) waits on N4.f2 for Waveform Ribbon and Extruded Bubble (item 8b, N4.f2's box).
-**Future-only SMP consumers** (not current item 9): host-agnostic native rendering remains a retained contract,
-and N6.1 might eventually serve SMP surfaces. There is no admitted SMP consumer, shader, renderer or deadline;
-its source/host contract stays in Future_Work §2.5 and SMP plan 02.
+New modes ([NewModes](../Tasks/NewModes.md), whose sections these are) are built on the native core only: Concrete Rain
+(section 7.3, S3D-3, S3D-4, S3D-5, S3D-2: N6.2, N6.1, N4.d, N4.c), Reactive Liquid / Melt Pool (section 7.2, same four),
+Usu Moonscape (deferred, "plus S3D-6", i.e. N4.h, with character and world foundations S19 to S27 that are not
+primitives of this catalogue). Expanded Visualizer M6 (4K acceptance) waits on N4.f2 for Waveform Ribbon and Extruded
+Bubble (item 8b, N4.f2's box). **Future-only SMP consumers** (not current item 9): host-agnostic native rendering
+remains a retained contract, and N6.1 might eventually serve SMP surfaces. There is no admitted SMP consumer, shader,
+renderer or deadline; its source/host contract stays in Future_Work §2.5 and SMP plan 02.
 
 ## 6. How to read an entry's numbers
 
@@ -1038,8 +1056,7 @@ Per-pass attribution on the native side needs the N2.6 timer.
   whole frame.
 - **Compute needs its barrier tested** by order and bits (NVIDIA hid a missing one); the writer issues it.
 - **Determinism**: GLSL randomness is the integer hash with a CPU mirror checked on the GPU (**R-94**; float
-  `fract(sin())` hashes seam). The index entry `R-94` is cited in `Transitions.md:142,205` but has no file in
-  `Docs/Historical_Bugs/` (checked by glob, 12 Nov): treat as **unverified**.
+  `fract(sin())` hashes seam).
 - **64-bit**: no shader uses a 64-bit float (D4; Vulkan's `shaderFloat64` is optional): decisions of record are made
   once on the logical side in fp64 and published; ever-growing per-member quotients are rebuilt from float pairs with an
   exact two-product (Veltkamp halves, `precise`, never `fma` because `qsb`'s HLSL turns it into `mad`); check every
@@ -1085,23 +1102,22 @@ Per-pass attribution on the native side needs the N2.6 timer.
 operator 2026-10-24; Extruded Bubble's camera is the standard). A mode declares a `FramedCameraSpec` (pivot, orbit
 distance, pitch and yaw mapping, admitted eye box, optional floor or ceiling) and shares everything else: orbit axes,
 the orbit, pan and dolly baseline, bounds, flight, reset, and the GLSL projection. Specs live in
-`core/settings/neon_lake_camera.py`, `core/settings/extruded_bubble_camera.py` and `core/waveform_ribbon_scene.py`,
-registered in `core/settings/visualizer_mode_registry.py:400,441,473`. Perspective is the only projection (Orthographic
-removed 5 Nov 2026). The horizontal view is capped at 90 degrees by reducing the vertical view, never stretching edge
-content (`framed_camera.py:32`). No per-mode cameras and no copied controllers (memory "Framed camera standard";
-`Scene3D_Resources.md:16-25`). The native core takes one camera owner: the worker publishes the finished camera and
-the renderer builds none (D5.5; N0.4's remainder box; test "no perspective or tangent construction in the native
-sources").
+`core/settings/neon_lake_camera.py`, `core/settings/extruded_bubble_camera.py`, `core/waveform_ribbon_scene.py` and
+`core/settings/concrete_rain_camera.py`, registered as `framed_camera` in `core/settings/visualizer_mode_registry.py`.
+Perspective is the only projection (Orthographic removed 5 Nov 2026). The horizontal view is capped at 90 degrees by
+reducing the vertical view, never stretching edge content (`framed_camera.py:32`). No per-mode cameras and no copied
+controllers (memory "Framed camera standard"; `Scene3D_Resources.md:16-25`). The native core takes one camera owner: the
+worker publishes the finished camera and the renderer builds none (D5.5; N0.4's remainder box; test "no perspective or
+tangent construction in the native sources").
 
 ### Stale text still open
 
 The contradictions this catalogue found on 12 Nov were settled by the night audit of 12 Nov (closed 20 Nov; in git
 history); the catalogue cites the plan by item and box name (line numbers
-drift). One stays open until the flip:
+drift). One is still open, and the flip it waited for is done:
 - `Scene3D_Resources.md:3-5` ("All admitted operations require the validated OpenGL 4.6 context") and the opening
-  "retained Quick transition and visualizer hosts remain their scenes' render owners" describe the Python path
-  only; the native core's host adapter (D5.1) changes that, so the sentence needs a "today" qualifier at the
-  flip.
+  "retained Quick transition and visualizer hosts remain their scenes' render owners" describe the retired Python
+  path; the native core draws every scene now, so both sentences need rewriting there.
 
 ### Unverified in this catalogue
 - Whether every "consumer" list is complete: it comes from import greps of `rendering/` (12 Nov); consumers through

@@ -31,6 +31,7 @@ from core.settings.models.visualizer._shared import (
     preset_store_rules,
     resolve_mapping_preset_indices,
 )
+from core.settings.visualizer_preset_indices import with_default_choices
 from core.settings.visualizer_mode_registry import (
     VISUALIZER_MODE_IDS,
     coerce_visualizer_mode_id,
@@ -210,6 +211,7 @@ class VisualizerSettings:
             from core.settings.visualizer_presets import overlay_selected_presets
 
             raw = overlay_selected_presets(raw)
+        raw = with_default_choices(raw)
         get = raw.get
         wanted = VISUALIZER_MODE_IDS if modes is None else {mode, *(coerce_visualizer_mode_id(m) for m in modes)}
         built = {mode_id: visualizer_slice_model(mode_id).from_values(get)

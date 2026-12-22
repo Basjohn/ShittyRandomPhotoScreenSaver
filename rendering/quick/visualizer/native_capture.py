@@ -25,9 +25,20 @@ Rectangle {
     color: "#000000"
 }
 """
+#: The same scene with a picture behind the capture, one picture pixel to one frame pixel.
+_PICTURE_SCENE_QML = b"""import QtQuick
+Rectangle {
+    id: stage
+    color: "#000000"
+    property url picture
+    readonly property bool pictureReady: shown.status === Image.Ready
+    Image { id: shown; anchors.fill: parent; source: stage.picture; cache: false; smooth: false }
+}
+"""
 #: Above any resident scene of the hidden host.
 _OVERLAY_Z = 1.0e6
-#: The hidden frames a capture is given at most for its record to draw (a program's first build included).
+#: The hidden frames a capture is given at most for its record to draw, beside those the core spends on a program's
+#: first build: a driver new to a program compiles it for as long as it takes (Concrete Rain's street 32 s).
 CAPTURE_FRAMES = 600
 #: The longest a harness's ``capture`` runs before it fails.
 CAPTURE_SECONDS = 30.0
@@ -419,14 +430,34 @@ def capture_route_type() -> type:
     return _CAPTURE_ROUTE[0]
 
 
+def capture_stage(engine: Any, background: tuple[int, int, int], picture: str | None) -> tuple[Any, Any]:
+    """The capture's scene, as ``(component, root)``: one colour, or the file ``picture`` over it."""
+    from PySide6.QtCore import QUrl
+    from PySide6.QtGui import QColor
+    from PySide6.QtQml import QQmlComponent
+
+    component = QQmlComponent(engine)
+    component.setData(_SCENE_QML if picture is None else _PICTURE_SCENE_QML, QUrl())
+    root = component.create()
+    if root is None:
+        raise RuntimeError(f"the capture's scene did not load: {component.errorString()}")
+    root.setProperty("color", QColor(*background))
+    if picture is not None:
+        root.setProperty("picture", QUrl.fromLocalFile(picture))
+        if not root.property("pictureReady"):
+            raise RuntimeError(f"the picture behind the capture did not load: {picture}")
+    return component, root
+
+
 class NativeFrameCapture:
     """Snapshots drawn by one native route kept across captures (its held state, a mode's program, as a renderer
     instance keeps them), each read back as top-down RGBA rows."""
 
     def __init__(self, route_type: Callable[[Any, Any], Any] | None = None, *,
-                 background: tuple[int, int, int] = (0, 0, 0)) -> None:
+                 background: tuple[int, int, int] = (0, 0, 0), picture: str | None = None) -> None:
         self._route_type = capture_route_type() if route_type is None else route_type
         self._background = tuple(int(c) for c in background)
+        self._picture = picture                  # a file drawn behind the capture, made at the frame's size
         self._host: Any = None
         self._base_ratio = 1.0                   # the ratio the host renders at between captures
         self._ratio_owned = False
@@ -440,6 +471,8 @@ class NativeFrameCapture:
         self._pending_begin: tuple | None = None
         self._pending_steps = 0
         self._job: tuple | None = None
+        self._short: int | None = None           # after the first draw: records its kept picture still wants
+        self._building = 0
         self.closed = False
         _captures.add(self)
 
@@ -455,21 +488,14 @@ class NativeFrameCapture:
         self._base_ratio = float(dpr)
         if host is not self._host or self._root is None:
             self._drop_scene()
-            from PySide6.QtCore import QUrl
-            from PySide6.QtGui import QColor
-            from PySide6.QtQml import QQmlComponent, QQmlEngine
+            from PySide6.QtQml import QQmlEngine
             from PySide6.QtQuick import QQuickItem
 
             from rendering.quick import bootstrap
 
             window = hidden_window(host)
             engine = QQmlEngine()
-            component = QQmlComponent(engine)
-            component.setData(_SCENE_QML, QUrl())
-            root = component.create()
-            if root is None:
-                raise RuntimeError(f"the capture's scene did not load: {component.errorString()}")
-            root.setProperty("color", QColor(*self._background))
+            component, root = capture_stage(engine, self._background, self._picture)
             root.setParentItem(window.contentItem())
             root.setZ(_OVERLAY_Z)
             root.setVisible(False)
@@ -543,6 +569,8 @@ class NativeFrameCapture:
             self._ratio_owned = True
         self._root.setVisible(True)
         self._job = (snapshot, identity, width, height, authority, self._route.published, False, 0)
+        self._short = None
+        self._building = 0
         _active_capture = weakref.ref(self)
 
     @property
@@ -583,7 +611,14 @@ class NativeFrameCapture:
                     route.sync(bridge=self._frames, identity=identity, presentation=snapshot.presentation,
                                authority=authority)
                 offered = route.published != published
-            elif self._watch.drew(route):
+            elif self._short is None and self._watch.drew(route):
+                # The records it took to draw at all marched nothing of a kept picture (the core was building).
+                short = getattr(route, "records_short", 0)
+                if not short:
+                    return self._finish(width, height)
+                self._short, self._building, frames = short + frames, 0, 0
+                return None
+            elif self._short == 0:
                 return self._finish(width, height)
             else:
                 # Published but not drawn yet: the core builds a mode's units a budget per record and records only
@@ -592,10 +627,14 @@ class NativeFrameCapture:
                 self._frames.offer(snapshot)
                 route.sync(bridge=self._frames, identity=identity, presentation=snapshot.presentation,
                            authority=authority)
+                if self._short is not None:
+                    self._short, frames = self._short - 1, 0
             if route.failed:
                 raise NativeRouteFailed(f"the native route failed drawing {identity.mode_id}")
             frames += 1
-            if frames > CAPTURE_FRAMES:
+            if route.renderer_preparation_running(identity):
+                self._building += 1
+            if frames - self._building > CAPTURE_FRAMES:
                 raise RuntimeError(f"{identity.mode_id}: the native record did not draw within {CAPTURE_FRAMES} "
                                    f"frames")
             self._job = (snapshot, named, width, height, authority, published, offered, frames)
@@ -604,6 +643,12 @@ class NativeFrameCapture:
             self._end()
             raise
         return None
+
+    @property
+    def building(self) -> bool:
+        """Whether the core is still making the captured program (a driver's first compile of it)."""
+        job = self._job
+        return job is not None and bool(self._route.renderer_preparation_running(self._frames.identity(job[1])))
 
     def _finish(self, width: int, height: int) -> Any:
         import numpy
@@ -642,6 +687,9 @@ class NativeFrameCapture:
             if rows is not None:
                 return rows
             core.wait_jobs_idle(2000)
+            # The kept picture advances by itself: its count is the bound. A build ends by itself, made or failed.
+            if self._short or self.building:
+                deadline = time.monotonic() + CAPTURE_SECONDS
             if time.monotonic() > deadline:
                 self._end()
                 raise RuntimeError(f"{identity.mode_id}: the capture did not finish within {CAPTURE_SECONDS} s")

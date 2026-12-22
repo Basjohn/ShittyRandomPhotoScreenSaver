@@ -277,9 +277,11 @@ is historical. Separate runs do not establish the cause of the difference.
   (Render Method: its section 6).
   - [ ] **8.10a God-struct avoidance first.** Inventory every `Scene3DDetail` field and consumer, keep today's
     pictures, add one typed quality-feature registry/resolver (`scene3d_quality.py` stays the tier authority; mode
-    descriptors declare supported feature IDs); no ever-growing dataclass, no per-mode Settings builders.
+    descriptors declare supported feature IDs); no ever-growing dataclass, no per-mode Settings builders. The registry
+    is built (`core/settings/scene3d_quality_features.py`); the inventory is what is left.
   - [ ] **8.10b Descriptor-driven 3D Quality UI.** Per active 3D mode its Detail row plus only the controls it has
-    admitted, each with its effective `Now:` reason; presentation quality, never preset or Studio values.
+    admitted; presentation quality, never preset or Studio values. The page is built and accepted as the design's 8.1
+    has it (operator, 19 Dec): one card a mode, each control showing its own value, `Now:` only where a device decides.
   - [ ] **8.10c One Render Method path; Native/MSAA first.** The Render Method row `Native | DLSS | FSR` is built and
     accepted (no Auto on that row; [Upscalers guide](../Guides/Upscalers_DLSS_FSR.md) owns it). Open: Native's
     subordinate row (Anti-aliasing Auto / Off / 2x / 4x MSAA); never Native MSAA and temporal reconstruction at once;
@@ -296,9 +298,10 @@ is historical. Separate runs do not establish the cause of the difference.
       admitted modes); not SMAA as a default (an added pass that softens stars, sparks and distant bubbles and shimmers
       in motion). Neon Lake's stair-steps are its ray-marched surface, which no MSAA count touches: analytic (fwidth)
       antialiasing there, inside 8.3.
-  - [ ] **8.10d VRS user-controllable only after renderer admission under 8.9:** per admitted mode `Auto / Off / On`
-    (On is the mode's accepted recipe, never blanket 2x2; Auto: High Off, the other tiers On); the stored choice is kept
-    and an unavailable reason shown on OpenGL or unsupported hardware; never an OpenGL VRS twin.
+  - [ ] **8.10d VRS user-controllable only after renderer admission under 8.9:** per admitted mode one switch, on
+    by default at every tier (operator, 18 Dec: "even on high unless I say otherwise"; on is the mode's accepted recipe,
+    never blanket 2x2). Built for Extruded Bubble and Waveform Ribbon. The stored choice is kept and an unavailable
+    reason shown on OpenGL or unsupported hardware; never an OpenGL VRS twin.
   - [ ] **8.10e Later quality controls** (reflection, shadow, atmosphere, soft-layer resolution, surface quality) use
     the same registry only when they matter. Frame Generation is not part of it; 3D Transitions gain no DLSS/FSR
     controls without a measured problem and operator approval; mesh shaders, subgroups, raw Vulkan and the like are
@@ -343,9 +346,9 @@ is historical. Separate runs do not establish the cause of the difference.
   (VRS)**, after exact attachment/pass waste is removed and before temporal upscaling or blanket scene render-scaling.
   Follow `Docs/Future_Work/Native_Core_Vulkan_Performance_Research.md` §6 exactly: start with one measured smooth
   expensive pass at 1x1 vs 2x2, query the legal rate for that target's MSAA count, and never blanket coarse-shade
-  lines/dots/particles/silhouettes/UI. Image-based VRS is phase two only if the simple per-draw A/B wins. The renderer
-  experiment may prove a mode before 8.10's UI work finishes, but **no VRS persistence/Settings row is added until
-  8.10a/b's quality-feature architecture exists**; accepted modes then enter through 8.10d. The same research section
+  lines/dots/particles/silhouettes/UI. Image-based VRS is phase two only if the simple per-draw A/B wins. A mode's
+  VRS row is added only through the quality-feature registry once its experiment passed (8.10d), never as a setting of
+  its own. The same research section
   owns the exact attachment load/store/resolve audit (folded into 8.0/8.3/8.4) and keeps subgroup operations
   consumer-specific until a compute/mesh kernel profiles as a real reduction/scan/compaction bottleneck. After VRS: the
   heavy scenes below full 4K when expanded (N4.f2's reduced-resolution layers), fewer samples, then separately admitted

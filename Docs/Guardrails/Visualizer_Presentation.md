@@ -213,8 +213,8 @@ used to compose the snapshot must also be committed to the retained item at the 
 geometry/policy cannot be resolved twice into conflicting states.
 
 A test that calls `VisualizerSnapshotBridge.take_for_render()` directly proves the bridge contract only. Destination
-delivery requires the real retained `VisualizerRenderItem`/render-node synchronization path to admit the exact
-identity-fenced snapshot.
+delivery requires the real retained `VisualizerRenderItem`'s synchronization to admit the exact identity-fenced
+snapshot.
 
 ## 5. Physical presentation
 
@@ -279,17 +279,14 @@ Historical R-21 is binding evidence that shrinking the GL render rect to hide bl
 it changes authored content geometry.
 
 The exact PySide 6.9.1 scene-graph clip-node proof failed. Any proposal to replace the current clip owner must first
-repeat that proof on the current runtime; version advancement by itself does not reopen the failed handoff. Current
-Quick ownership is one render-node-local SDF/stencil host:
+repeat that proof on the current runtime; version advancement by itself does not reopen the failed handoff. The clip is
+the native core's (the Python stencil host was deleted with the Python Visualizer draw): the core draws the mode into a
+target of its own and composites it as one scene-graph texture node, and the composite tests each texel's centre against
+the card's coverage (`rendering/native/composite.py`; `native/core/README.md`, `composite.*`):
 
 - `CARD_INTERIOR` uses the rounded canonical inner-card geometry;
-- `VIEWPORT_RECT` uses the same host with zero radius;
-- the host and mode draw use the same render-target viewport;
-- valid inherited scissor/stencil state that genuinely corresponds to real framebuffer contents is
-  honored (composed with, not cleared); the failed `QSGClipNode` handoff proved arbitrary PySide clip
-  metadata is not trustworthy, so this is only the narrower compose-with-valid-state guarantee;
-- direct GL does not clear or overwrite scene-graph clip contents as if it owned the framebuffer;
-- temporary stencil contents and every touched direct-GL state are restored;
+- `VIEWPORT_RECT` uses the same path with zero radius;
+- the coverage is skipped only for an admitted overflow;
 - the clip is built from the record the scene draws the card from at this sync (the retained item's), never from the
   record inside a retained snapshot, which can be older and larger after a resize or a collapse from the display-wide
   card (R-188; `tests/test_visualizer_card_clip_contract.py` checks every registered mode, steady and retained);
@@ -465,8 +462,8 @@ owned by `QuickDisplayVisualizerOwner`, not the QWidget-era `VisualizerPresentat
 clock — no new timer. The scene opacity (authored `scene_fade` x generation `startupRevealOpacity` gate, the
 presentation root's `sceneOpacity`) fades the card's chrome in the root's two layers and its shadow in the display's
 shadow lane; the content host between them carries none of it (21 Nov 2026, R-242 "scene fade applied twice"). The
-scene hands it to the Visualizer item (`VisualizerRenderItem.set_scene_opacity`), and both drawing paths, the Python
-render node and the native route, fold it into `content_fade` through the one function
+scene hands it to the Visualizer item (`VisualizerRenderItem.set_scene_opacity`), and the native route, the one drawing
+path, folds it into `content_fade` through the one function
 `render_contract.scene_faded_snapshot` (the shader's `u_fade`), only while genuinely fading. Never let Qt's opacity
 reach the content host: the native item's surface would be faded after the shader (two roundings, and another formula
 where a shader mixes with `u_fade`). The whole visualizer therefore fades shell + content coherently and honours the

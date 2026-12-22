@@ -40,8 +40,8 @@ def test_the_light_is_drawn_once_after_the_capture_and_every_glass_pass_reads_it
 def test_the_packs_that_trace_glass_read_it_and_no_other():
     files = shaders.shader_files()
     readers = {name for name, text in files.items() if "#define EB_FRAME_EDGE\n" in text}
-    expected = {f"eb_{p}{look}{kind}.frag" for p in shaders.CLEAR for look in ("", "_clear") for kind in ("", "_sorted")}
-    assert readers == expected | {"eb_near.frag", "eb_near_clusters.frag"}
+    expected = {f"eb_{p}{look}{kind}.frag" for p in shaders.CLEAR for look in ("", "_clear", "_lanterns", "_clear_lanterns") for kind in ("", "_sorted")}
+    assert readers == expected | {f"eb_{p}{lit}.frag" for p in ("near", "near_clusters") for lit in ("", "_lanterns")}
 
 
 @pytest.mark.parametrize("frame", [(3840, 2160), (3812, 2132), (5120, 1440), (7680, 1080), (1080, 1920), (300, 200)])

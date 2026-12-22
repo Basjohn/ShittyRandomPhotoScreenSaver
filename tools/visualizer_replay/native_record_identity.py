@@ -191,6 +191,25 @@ def _neon_native_layout(program: str, variant: str):
     return Scene3DBlockLayout.of(pass_name(program, variant), fields)
 
 
+def _concrete_rain_layouts() -> dict:
+    """Every pass's block, read from the text its pack is baked from (``concrete_rain_program.texts``): the members are
+    declared there and nowhere else."""
+    import re
+
+    from rendering.gl_programs.scene3d import Scene3DBlockLayout
+    from rendering.native.concrete_rain_program import texts
+
+    layouts = {}
+    for pack, text in texts().items():
+        if "std140" not in text:
+            continue                                        # a stage that reads only what the one before it hands over
+        name, body = re.search(r"layout\(std140, binding = 0\) uniform (\w+) \{([^}]*)\}", text).groups()
+        fields = tuple((member, kind + count) for kind, member, count in
+                       re.findall(r"(\w+)\s+(\w+)\s*((?:\[\d+\])?)\s*;", body))
+        layouts[pack.split(".")[0]] = Scene3DBlockLayout.of(name, fields)
+    return layouts
+
+
 def _neon_layouts() -> dict:
     from rendering.gl_programs.neon_growth_sites import NEON_GROWTH_BLOCK
     from rendering.gl_programs.neon_shore import NEON_SHORE_BLOCK
@@ -346,6 +365,10 @@ MODES: dict[str, LMode] = {
                     "u_window_from_target_x": _WINDOW, "u_window_from_target_y": _WINDOW,
                     "sphere_u_backdrop_map": _WINDOW},
         ulp_field="sphere_u_rotation_phase", drawn=lambda record: int(record["drawn"]) > 0),
+    # Its kept images, samplers, bloom and composite are layer P's; what is marched is in the record itself.
+    "concrete_rain": LMode(
+        "concrete_rain", _concrete_rain_layouts, positional={"uMatrix": _WINDOW, "u_resolution": _WINDOW},
+        ulp_field="u_water"),
 }
 
 

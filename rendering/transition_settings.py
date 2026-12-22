@@ -366,7 +366,7 @@ _SPECS: tuple[TransitionSettings, ...] = (
                   "How much of the next image is visible through moving glass. Zero keeps opaque image faces."),
             _unit("refraction", "Refraction:",
                   "Bending of the next image through the glass. Visible with transparency; zero disables distortion."),
-            _unit("dispersion", "Color Dispersion:", "Prismatic color separation in refraction. Zero disables it."),
+            _unit("dispersion", "Colour Dispersion:", "Prismatic colour separation in refraction. Zero disables it."),
             _unit("sheen", "Reflections / Sheen:",
                   "Reflections, rim glints and bevel highlights. Zero removes the optical highlights."),
         ),

@@ -60,7 +60,7 @@ START = 1.0                      # first synthetic frame time (production captur
 SEED = 1729
 LABEL_MODE = "spectrum"          # the synthetic audio's feature-frame label (the audio, not the mode drawing it)
 # Presentation context the store resolves for the display (not a mode key): a change re-presents, never re-analyses.
-CONTEXT_KEYS = ("scene3d_detail",)
+CONTEXT_KEYS = ("scene3d_detail", "scene3d_vrs", "scene3d_render_method")
 
 
 def frame_digest(frame) -> str:
@@ -334,8 +334,11 @@ class EngineAnswerMode:
         """``replay_engine`` for a recording, falling back to ``ReplayBeatEngine`` for frames without native PCM
         (nothing to re-analyse). A synthetic fixture keeps its authored lanes: its Quiet / Mid / Peak references and
         scripted hits are controlled levels, which the production DSP's own normalisation would flatten (a held
-        quiet bed reads as loud as a peak)."""
-        if self.production_lanes and not synthetic:
+        quiet bed reads as loud as a peak). A raw-signal mode (``raw_musical_signals``) reads fixed-scale lanes, which
+        nothing normalises and nothing authored stands in for: its synthetic audio is analysed as a clip's is."""
+        from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
+        raw = get_visualizer_mode_descriptor(self.mode_id).raw_musical_signals
+        if self.production_lanes and (raw or not synthetic):
             from widgets.spotify_visualizer.feature_replay import lane_engine
             return lane_engine(frames, bar_count)
         from widgets.spotify_visualizer.feature_replay import ReplayBeatEngine
@@ -377,7 +380,8 @@ class EngineAnswerMode:
 
     def mode_kwargs(self, values: Mapping[str, Any]) -> dict:
         """The per-mode kwargs the production configuration applies (``configure_offline_controller``'s own steps),
-        plus the 3D Detail tier the display hands the presentation (``scene3d_detail``) when the values carry it."""
+        plus the 3D Detail tier and quality features the display hands the presentation (``CONTEXT_KEYS``) when the
+        values carry them."""
         from core.settings.models.visualizer import VisualizerSettings
         from widgets.spotify_visualizer.source_config_applier import resolve_mode_source_config
         model = VisualizerSettings.for_activation(self.resolved_settings(values))
@@ -578,7 +582,10 @@ def loudness_level(answers: Mapping[str, Any]) -> float:
 
 class RestInputs:
     """No answers yet (the first analysis is running): the mode's paused, sourceless resting scene, which is what
-    the card shows with no audio. Every getter then answers from the freshly configured engine."""
+    the card shows with no audio. No onset has come; every other getter answers from the freshly configured engine
+    (which refuses a raw-signal mode's onsets: it holds no PCM to find them in)."""
+
+    ANSWERS = {"get_onset_events[[0], []]": {"tuple": []}}
 
     def __init__(self, fixture: StudioFixture) -> None:
         self.fixture = fixture
@@ -589,7 +596,7 @@ class RestInputs:
         self.key = ("", "")
 
     def steps(self, until: float) -> Iterable[ServedTick]:
-        yield ServedTick(now=0.0, playing=False, answers={})
+        yield ServedTick(now=0.0, playing=False, answers=self.ANSWERS)
 
     def levels(self, measure=None) -> list:
         return []

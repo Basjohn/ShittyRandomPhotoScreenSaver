@@ -13,6 +13,9 @@ from typing import Any, Sequence
 
 ROOT = Path(__file__).resolve().parents[1]
 SCENES_DIR = ROOT / "assets" / "usu" / "scenes"
+#: The wallpaper Visualizer captures stand on (the backdrop rule, 5 Dec); Windows-local and never bundled, as the
+#: scenes are.
+UNDERWATER_LAB = ROOT / "assets" / "usu" / "Usu_Underwater_Lab_1440p.png"
 #: Mean luma difference (0-255) that makes two scenes a dark and a bright one. The 20 Dec scenes measure 24, 66, 82,
 #: 84 and 96: the night lab pairs with every other scene, and the cave fire with the sunset.
 CONTRAST = 25.0

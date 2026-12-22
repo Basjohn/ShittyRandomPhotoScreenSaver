@@ -654,11 +654,15 @@ def _build_patched_widgets_tab(mode: str, settings_manager: Any, widget_defaults
                 def preset_index(self) -> int:
                     return 0
 
+                def preset_names(self) -> list[str]:
+                    return ["Preset 1", "Custom"]
+
             class_patches.append((preset_slider_mod.VisualizerPresetSlider, "__init__", _DummyPresetSlider.__init__))
             class_patches.append((preset_slider_mod.VisualizerPresetSlider, "set_advanced_container", _DummyPresetSlider.set_advanced_container))
             class_patches.append((preset_slider_mod.VisualizerPresetSlider, "set_technical_container", _DummyPresetSlider.set_technical_container))
             class_patches.append((preset_slider_mod.VisualizerPresetSlider, "set_preset_index", _DummyPresetSlider.set_preset_index))
             class_patches.append((preset_slider_mod.VisualizerPresetSlider, "preset_index", _DummyPresetSlider.preset_index))
+            class_patches.append((preset_slider_mod.VisualizerPresetSlider, "preset_names", _DummyPresetSlider.preset_names))
         elif mode == "setup_ui_only_visualizers_only_scaffold_stub":
             function_patches.append((clock_mod, "build_clock_ui", lambda tab, layout: QWidget()))
             function_patches.append((weather_mod, "build_weather_ui", lambda tab, layout: QWidget()))
@@ -687,6 +691,9 @@ def _build_patched_widgets_tab(mode: str, settings_manager: Any, widget_defaults
 
                 def preset_index(self) -> int:
                     return 0
+
+                def preset_names(self) -> list[str]:
+                    return ["Preset 1", "Custom"]
 
             def _stub_build_mode_body(
                 tab_obj: Any,

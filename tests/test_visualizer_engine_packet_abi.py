@@ -236,7 +236,7 @@ def test_every_registered_mode_has_one_stable_header_code():
 #: A4-L2). Adding a mode extends this list in the same change.
 _KNOWN_MODE_CODES = (
     ("spectrum", 1), ("oscilloscope", 2), ("bubble", 3), ("devcurve", 4), ("sphere", 5), ("extruded_spectrum", 6),
-    ("shockwave_grid", 7), ("extruded_bubble", 8), ("waveform_ribbon", 9),
+    ("shockwave_grid", 7), ("extruded_bubble", 8), ("waveform_ribbon", 9), ("concrete_rain", 10),
 )
 
 

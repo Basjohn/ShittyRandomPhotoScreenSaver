@@ -20,7 +20,8 @@ the boxes and order; Minimize was later parked.
 
 Owner of the design for: one pause state, what PAUSED suspends, the PAUSED indicator's look, the Accessibility
 PAUSE section with AUTO-PAUSE, the compositor's overlay control glyphs, and the widget work done under the fullscreen
-Visualizer. `Current_Plan.md` owns the boxes and the order (section 1, steps 13 and 11). Code facts are from a
+Visualizer. It is built (old plan steps 13.3 and 13.4, section 5 below); the glyphs' optional remainder is a box in
+`Docs/Tasks/QoL.md`. Code facts are from a
 read of 11 Dec (file:line); recheck each before you build on it.
 
 ## 1. The operator's requirements
@@ -304,7 +305,7 @@ read of 11 Dec (file:line); recheck each before you build on it.
       builders), never a hand-placed widget.
 11. **Manual unpausing (operator, 12 Dec: "manual unpausing only applies to auto or manual pause never settings
     pause. Unpausing can be done with spacebar, context menu with Pause ... and the eventual glyph").**
-    - What resumes: Space, the context menu's Pause row (the Layout → Context Menu builder's QoL box), the overlay Pause
+    - What resumes: Space, the context menu's Pause row (built 22 Dec; disabled where P does nothing), the overlay Pause
       glyph and a click on PAUSED (decision 17). Each clears the `user` reason and every `auto_*` reason through the
       owner, one call.
     - What never resumes that way: `settings_session` (only the session's close clears it), `minimized`, display power

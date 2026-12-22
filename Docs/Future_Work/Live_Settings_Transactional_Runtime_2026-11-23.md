@@ -29,10 +29,11 @@ Spec, those win.
 **Superseded for the close (operator, 6 Dec):** Settings exit is a gentle partial rebuild that reinitializes everything
 but the compositor with a fade-in (no warm Visualizer resume); live edits while open stay teardown-free and the full
 teardown is only the critical fallback. Where this document says a close keeps the generation's owners, read
-Current_Plan.md ("Settings exit is a gentle partial rebuild").
+`Spec.md`, Lifecycle; the closed boxes are in
+[Live_Settings_L2_Readiness](Live_Settings_L2_Readiness.md) ("Live settings plan boxes closed through 7 Dec").
 
 **Current implementation (source reviewed 7 Dec 2026; L1 to L7 built):** the Dashboard and the
-ordinary saver with an initialized display generation on the confirmed interactive user desktop use the engine-owned
+ordinary saver with an initialized display generation, on any desktop (R-291), use the engine-owned
 asynchronous session in `engine/settings_session.py` (`use_session_route`). Canonical SettingsManager remains the value
 authority. While Settings is open every display shows PAUSED; edits apply live through the owner each key names, and
 what the close must carry is held for it. Every kept exit is the gentle partial rebuild: the compositor (windows,
@@ -52,7 +53,7 @@ against a fresh start's result with negative controls. No physical-display, nati
 yet: `Docs/Tasks/Validation.md` owns the native opening-before-first-reveal check and the lead's real-window pass, and
 `Docs/Tasks/Watchlist.md` owns L5-j's GitHub-built frozen build. As built, route inventory and evidence:
 `Docs/Future_Work/Live_Settings_L2_Readiness.md`. The browser hand-off and the retirement/rebuild barrier rule remain
-binding: `Spec.md`, Live Settings (the one owner).
+binding: `Spec.md`, Lifecycle (the one owner).
 
 **Reading rule:** sections below retain the original target design and baseline inventory. Verify every
 "currently" statement against the live owner before implementation; the November destructive route is no longer

@@ -26,7 +26,7 @@ from rendering.gl_programs.extruded_bubble_light_grid import (
     SHADE, SHADE_COUNT, SHADE_GRID_GLSL, SHADE_SIZE,
 )
 from rendering.gl_programs.extruded_bubble_relief import BLADE_GLSL, RELIEF_COMPUTE, STONE_GLSL
-from rendering.gl_programs.portable import portable_family
+from rendering.gl_programs.portable import AsWritten, portable_family
 from rendering.gl_programs.scene3d import SCENE3D_HASH_GLSL, SCENE_OIT_GLSL
 from rendering.gl_programs.scene3d_sky import SCENE3D_SKY_GLSL
 from rendering.gl_programs.scene3d_water import SCENE3D_WATER_GLSL
@@ -630,6 +630,14 @@ float groundHere(vec2 p) {
     return kelpStands(cap, h.x, kelpKept(cap, h.x)) + h.y * kelpRocksKept(p);
 }
 """
+_GROUND_CAP = """    float cap = kelpCap(p);
+    return kelpStands(cap, h.x, kelpKept(cap, h.x)) + h.y * kelpRocksKept(p);
+"""
+if _GROUND_HERE_GLSL.count(_GROUND_CAP) != 1:
+    raise ValueError("the ground's height no longer ends as its reader without the kelp's block expects")
+#: The same height for a reader without the habitat's block (Abyssal Lanterns' entry), its corridor not taken off: never
+#: lower than what is drawn.
+GROUND_ALONE_GLSL = _GRID_GLSL + _GROUND_HERE_GLSL.replace(_GROUND_CAP, "    return h.x + h.y;\n")
 SHADE_SWEEP_COMPUTE = (_SHADE_HEAD % "layout(local_size_x = 8, local_size_y = 8) in;") + f"""
 layout(std430, binding = {SHADE_COUNT_BINDING}) buffer EbKelpShadeCount {{ uint kelpCount[]; }};
 layout(r16f, binding = {SHADE_IMAGE_BINDING}) uniform writeonly image3D uKelpShadeOut;
@@ -1151,9 +1159,9 @@ void main() {
 """
 
 #: Each stage as written, before its uniforms are one block (``extruded_bubble_shelf`` builds its own family of them).
-HABITAT_SOURCES = {"rock_vertex": ROCK_VERTEX, "stem_vertex": STEM_VERTEX, "leaf_vertex": LEAF_VERTEX,
-                   "near_vertex": NEAR_VERTEX,
-                   "rock": ROCK_FRAGMENT, "stem": STEM_FRAGMENT, "leaf": LEAF_FRAGMENT, "near": NEAR_FRAGMENT}
+HABITAT_SOURCES = AsWritten({"rock_vertex": ROCK_VERTEX, "stem_vertex": STEM_VERTEX, "leaf_vertex": LEAF_VERTEX,
+                             "near_vertex": NEAR_VERTEX, "rock": ROCK_FRAGMENT, "stem": STEM_FRAGMENT,
+                             "leaf": LEAF_FRAGMENT, "near": NEAR_FRAGMENT})
 _FAMILY, HABITAT_BLOCK = portable_family(
     HABITAT_SOURCES,
     (("rock_vertex", ("rock",)), ("stem_vertex", ("stem",)), ("leaf_vertex", ("leaf",)), ("near_vertex", ("near",))),
@@ -1167,7 +1175,7 @@ HABITAT_COMPUTE = {"ground": GROUND_COMPUTE, "plants": PLANTS_COMPUTE, "shade_co
                    "shade_sweep": SHADE_SWEEP_COMPUTE,
                    "relief": RELIEF_COMPUTE}
 
-__all__ = ["EDGES_FRAGMENT", "EDGES_VERTEX", "GROUND", "GROUND_NODES", "HABITAT_BLOCK", "HABITAT_COMPUTE", "HABITAT_DRAWS", "HABITAT_SOURCES", "PLANTS", "SHADE", "SHADE_COUNT",
+__all__ = ["EDGES_FRAGMENT", "EDGES_VERTEX", "GROUND", "GROUND_ALONE_GLSL", "GROUND_NODES", "HABITAT_BLOCK", "HABITAT_COMPUTE", "HABITAT_DRAWS", "HABITAT_SOURCES", "PLANTS", "SHADE", "SHADE_COUNT",
            "SHADE_GRID_GLSL", "SHADE_SIZE",
            "STEMS", "STEM_LEAVES", "TUFTS", "TUFT_LEAVES", "buffer_bytes", "ground_rows", "ground_vertices",
            "leaf_vertices", "near_strips", "near_vertices", "shade_groups", "stem_vertices", "tuft_strips"]

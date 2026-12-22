@@ -108,6 +108,18 @@ def test_remembered_slices_cost_identity_checks(passes):
     assert not passes and all(again[slice_id] is slices[slice_id] for slice_id in slices)
 
 
+def test_a_form_asked_for_again_outlives_newer_ones_nothing_asked_for(passes):
+    """A preset step prepared for the next click is asked for again by its write: normalising other sections between
+    the two never evicts it, under any option set its form is kept for."""
+    memo = SliceMemo(_TOY, size=4, fixed_under=lambda options: () if options else ({"scale": 1},))
+    kept = _joined(memo.slices(_SECTION))
+    for number in range(4, 12):
+        memo.slices({**_SECTION, "default_x": number, "b_y": number - 3})
+        passes.clear()
+        assert _joined(memo.slices(kept)) == kept and _joined(memo.slices(kept, scale=1)) == kept
+        assert not passes, number
+
+
 class _ListShared:
     """A shared slice whose ``levels`` list is clamped item by item (``read_keys``: none of the members)."""
 

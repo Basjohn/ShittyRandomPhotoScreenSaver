@@ -61,3 +61,14 @@ def test_a_split_file_deals_every_test_once(tmp_path):
     assert len(dealt) == 3 and max(map(len, dealt)) - min(map(len, dealt)) <= 1
     assert sorted(test for part in dealt for test in part) == sorted(f"{path}::{name}" for name in names)
     assert len(run_chunked._split_ids(path, listing, 20)) == 7
+
+
+@pytest.mark.parametrize("count", (1, 2, 3, 9))
+@pytest.mark.parametrize("names", (("a", "b", "c"), ("studio_a", "studio_b"), ("studio_a", "b", "c")))
+def test_every_selected_file_is_in_exactly_one_batch(count, names):
+    """One batch over files of both lanes ran the GPU lane's alone and reported a pass for all of them."""
+    files = [Path(f"test_{name}.py") for name in names]
+    batches = run_chunked._make_balanced_batches(files, count, {})
+    assert sorted(path for batch in batches for path in batch.files) == sorted(files)
+    assert all(batch.gpu_exclusive for batch in batches
+               if any(run_chunked._gpu_exclusive(path) for path in batch.files))

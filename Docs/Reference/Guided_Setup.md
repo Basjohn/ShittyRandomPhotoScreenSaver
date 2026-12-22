@@ -61,7 +61,7 @@ Borderless. The last two have rendered stills of the Media card (`borderless_off
 wallpaper and theme, listed under `borderless` in the onboarding manifest and rendered by
 `tools/onboarding_preview_foundry.py --widgets-only --family borderless`, wallpaper recorded in `preview_runs.json`) and
 all three stage `widgets.global.borders` (the key the Themes page's Widgets border button writes) in the wizard's draft.
-The Ready summary names the choice.
+The step is named after both choices ("Interaction and Borders"), and the Ready summary names both.
 
 Widget families and dependency admission come from the canonical family catalog and capability normalizer.
 Member controls write their original settings sections, including Media-owned volume/mute controls. Setup sections
@@ -103,8 +103,11 @@ commit owner for Settings Arrange and Runtime Edit. The canvas is a projection o
 coordinates. Merely opening, selecting or dragging does not persist. In Guided Setup, Apply/Next applies the
 arrangement to the wizard draft, which Finish saves; Discard drops it. The Settings **Layout** tab
 (`ui/onboarding/layout_page.py`, after Widgets) reuses the same editor (created only when its Arrange Widgets bucket
-opens), where Apply saves directly; Layout Slots and Reset Widget Layouts sit beside it there. Quick Start keeps only
-the setup summary, Run Guided Setup Again and Hide Guided Setup From Now On.
+opens), where Apply saves directly; Layout Slots and Reset Widget Layouts sit beside it there, all in the tab's **Widget
+Layout** pill. Its second pill, **Context Menu** (`ui/onboarding/context_menu_section.py`), chooses the rows of the
+saver's right-click menu beside an inert preview of it (`ui/widgets/context_menu_preview.py`; Spec, "What the
+right-click menu holds"); the preview goes under the rows where both do not fit. Quick Start keeps only the setup
+summary, Run Guided Setup Again and Hide Guided Setup From Now On.
 
 The canvas uses the saver's own geometry, so boxes land where they are drawn:
 
@@ -215,24 +218,24 @@ imported or run by onboarding.
   (card rectangles are data in that tool; re-measure them if the sheet is replaced).
 - Every widget preview is transparent around its card with a free-hanging SE shadow, so it sits on any theme.
 - Visualizer mode previews (`visualizer_<mode>.png`) are cut from the operator's unshipped
-  `tools/onboarding_sources/Visualizers.png`; Voxel Sphere has no card there, so it keeps its background inside a
-  drawn frame. Without the sheet, a rebuild keeps the committed previews. Modes the sheet does not show render
-  through the production GL host (`_RENDERED_VISUALIZER_PREVIEWS`); Waveform Ribbon first primes its path history
-  through the same capture on a fixture passage (`_PREVIEW_PRIMING_SECONDS`). Rendering only the Visualizer previews:
+  `tools/onboarding_sources/Visualizers.png`; Voxel Sphere has no card there, so it keeps its background inside a drawn
+  frame. Without the sheet, a rebuild keeps the committed previews. Modes the sheet does not show render through the
+  production GL host (`_RENDERED_VISUALIZER_PREVIEWS`); Waveform Ribbon first primes its path history through the same
+  capture on a fixture passage (`_PREVIEW_PRIMING_SECONDS`). Rendering only the Visualizer previews:
   `--widgets-only --family visualizers`, then `tools/onboarding_sheet_previews.py` (restores the sheet's
   `widget_visualizers.png` and assembles the manifest), then `tools/regen_qrc.py` after adding any new file to
-  `ui/resources/onboarding_assets.qrc`. One run's choices: `--visualizer-mode MODE` renders any
-  mode's preview (Bubble steps its simulation through the same priming), `--visualizer-preset MODE=N` picks the
-  preset numbered N in Settings, and `--photo PATH` puts a real wallpaper behind the card (cover-cropped under the
-  card surface; the card's border band becomes the drawn frame). The chosen runs are recorded as data in
-  `ui/assets/onboarding/source/preview_runs.json` beside the manifest (per mode: those options; never preset names in
-  code): a full rebuild, or a run without `--visualizer-mode`, renders the recorded modes with them, a run's own
-  options win for that run, and `onboarding_sheet_previews.py` leaves recorded modes alone. A recorded number the
-  catalogue no longer has falls back quietly to the mode's default; a recorded wallpaper missing on the machine keeps
-  the committed preview. Every rendered preview seeds its mode's generator (`_PREVIEW_SEED`), so Bubble's frame
-  repeats. The 12 Nov 2026 Bubble, Extruded Bubble and Extruded Spectrum previews are those runs (plan 1D.1); the
-  committed Bubble PNG predates the seed. The page shows a narrow mode list (sized
-  to its longest name, never truncated) with the selected mode's preview beside it.
+  `ui/resources/onboarding_assets.qrc`. One run's choices: `--visualizer-mode MODE` renders any mode's preview (Bubble
+  steps its simulation through the same priming), `--visualizer-preset MODE=PRESET` picks the preset by its name or its
+  number in Settings, and `--photo PATH` puts a real wallpaper behind the card (cover-cropped under the card surface;
+  the card's border band becomes the drawn frame). The chosen runs are recorded as data in
+  `ui/assets/onboarding/source/preview_runs.json` beside the manifest (per mode: those options, the preset by its name
+  so one added or moved changes no look; never preset names in code): a full rebuild, or a run without
+  `--visualizer-mode`, renders the recorded modes with them, a run's own options win for that run, and
+  `onboarding_sheet_previews.py` leaves recorded modes alone. A recorded preset the catalogue no longer has falls back
+  quietly to the mode's default; a recorded wallpaper missing on the machine keeps the committed preview. Every rendered
+  preview seeds its mode's generator (`_PREVIEW_SEED`), so Bubble's frame repeats. The 12 Nov 2026 Bubble, Extruded
+  Bubble and Extruded Spectrum previews are those runs (plan 1D.1); the committed Bubble PNG predates the seed. The page
+  shows a narrow mode list (sized to its longest name, never truncated) with the selected mode's preview beside it.
 - Widget previews render at 2x device pixels (the sheet is a 2x screenshot and is cut at native size). Settings
   shows them at no more than one source pixel per physical pixel (`ImagePanel(..., upscale=False)`), so small cards
   stay sharp at their true size instead of being stretched.

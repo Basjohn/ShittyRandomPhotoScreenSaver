@@ -7,15 +7,23 @@
 
 
 
-ShittyRandomPhotoScreenSaver (SRPSS) is a modern Windows 10/11 screensaver and dashboard that is surprisingly less shit than the majority of ancient decrepit screensavers around today. Born from my sheer exhaustion of still using a screensaver from 2005 to do less than what this does. (Support for Linux is fully built for the Dashboard version and released simultaneously/)
+ShittyRandomPhotoScreenSaver (SRPSS) is a modern Windows 10/11 screensaver and dashboard that is surprisingly less shit
+than the majority of ancient decrepit screensavers around today. Born from my sheer exhaustion of still using a
+screensaver from 2005 to do less than what this does. (Support for Linux is fully built for the Dashboard version and
+released simultaneously/)
 
 <img width="80%" alt="You're Hovering Aren't You?" src="https://github.com/user-attachments/assets/cb4709b9-585a-4d74-82da-022a343b99a6" />
 
 
 
-**It's a random wallpaper screensaver, a multi-monitor display, a widget dashboard, a media controller, gmail notifier, reddit aggrigator, news reader with images, custom rss feed dashboard and a disturbingly configurable audio visualizer.** You can use as much or as little of that as you want. AlsoisbasicallyafuckingcustomopenglengineatthispointtoobecauseIhaveboundaryissuesorsomething.
+**It's a random wallpaper screensaver, a multi-monitor display, a widget dashboard, a media controller, gmail notifier,
+reddit aggrigator, news reader with images, custom rss feed dashboard and a disturbingly configurable audio
+visualizer.** You can use as much or as little of that as you want.
+AlsoisbasicallyafuckingcustomopenglengineatthispointtoobecauseIhaveboundaryissuesorsomething.
 
-[**Download the latest release**](https://github.com/Basjohn/ShittyRandomPhotoScreenSaver/releases/latest) · [**All releases**](https://github.com/Basjohn/ShittyRandomPhotoScreenSaver/releases) · [**Transitions**](#transition-gallery) · [**Controls**](#mouse--keyboard-controls)
+[**Download the latest release**](https://github.com/Basjohn/ShittyRandomPhotoScreenSaver/releases/latest) · [**All
+releases**](https://github.com/Basjohn/ShittyRandomPhotoScreenSaver/releases) · [**Transitions**](#transition-gallery) ·
+[**Controls**](#mouse--keyboard-controls)
 
 ### Overview
 
@@ -35,17 +43,24 @@ Transition and Visualizer availability is COMPLETELY configurable so you can dis
 ### Wallpapers, sources and displays
 
 - **Random image slideshow:** Choose one or several local folders, including subfolders, for your wallpaper library.
-- **Online wallpaper feeds:** Optional RSS/JSON image sources, including curated Reddit wallpaper feeds. Press **Just Make It Work** if you don't feel like finding them yourself.
+- **Online wallpaper feeds:** Optional RSS/JSON image sources, including curated Reddit wallpaper feeds. Press **Just
+  Make It Work** if you don't feel like finding them yourself.
 - **Mix local and online:** Use both together, with a ratio slider to control the balance.
 - **Image presentation:** High-quality scaling, optional sharpening, pan & scan and configurable timing.
-- **Multiple monitors:** Mirror an image across screens or run independent image selections and transitions per display. Choose which displays participate.
-- **Keep and reject images:** **Images → Save Image**, **Ban Image**, and **Clear Image Bans** are available from the running saver's context menu. Bans persist across sessions, so unwanted wallpapers stay out of subsequent rotation until cleared.
-- **Transitions:** Simple fades and wipes through to glass, particles, 3D surfaces, fracturing and other less reasonable choices. Choose an effect, tune its controls, or enable effects for the Random pool.
+- **Multiple monitors:** Mirror an image across screens or run independent image selections and transitions per display.
+  Choose which displays participate.
+- **Keep and reject images:** **Images → Save Image**, **Ban Image**, and **Clear Image Bans** are available from the
+  running saver's context menu. Bans persist across sessions, so unwanted wallpapers stay out of subsequent rotation
+  until cleared.
+- **Transitions:** Simple fades and wipes through to glass, particles, 3D surfaces, fracturing and other less reasonable
+  choices. Choose an effect, tune its controls, or enable effects for the Random pool.
 
 ### Audio, media and visualizers
 
-- **Now-playing media widget:** Spotify/MusicBee/AppleMusic/Browser integration with artwork, playback information and optional media controls; MusicBee plugin information is available in Settings.
-- **Audio-reactive Beat Visualizer:** **registered modes** with mode-specific tuning, editable curated presets and a separate user-owned **Custom** state. Overly robust and feature filled af. Available modes include:
+- **Now-playing media widget:** Spotify/MusicBee/AppleMusic/Browser integration with artwork, playback information and
+  optional media controls; MusicBee plugin information is available in Settings.
+- **Audio-reactive Beat Visualizer:** **registered modes** with mode-specific tuning, editable curated presets and a
+  separate user-owned **Custom** state. Overly robust and feature filled af. Available modes include:
   - **Spectrum**
   - **Oscilloscope**
   - **Bubble**
@@ -55,9 +70,13 @@ Transition and Visualizer availability is COMPLETELY configurable so you can dis
   - **Neon Lake** (3D)
   - **Extruded Bubble** (3D)
   - **Waveform Ribbon** (3D)
-- **Properly adjustable 3D views like it's 2002:** Orbit the applicable 3D visualizers, move or resize their stage and preserve your poorly chosen viewpoint. Hold left click to orbit, right click to pan and WASD if you want to ruin the viewing angle carefully set up, or make your own.
-- **ROTATION IS ONE HELL OF A DRUG:** Click the bottom right rotate glyph to make any visualizer resemble medication induced psychosis! They can all go any direction and that direction is remembered. 
-- **System Audio OSD:** Optional reminder that you are always being watched when this pops up from small sound adjustments.
+- **Properly adjustable 3D views like it's 2002:** Orbit the applicable 3D visualizers, move or resize their stage and
+  preserve your poorly chosen viewpoint. Hold left click to orbit, right click to pan and WASD if you want to ruin the
+  viewing angle carefully set up, or make your own.
+- **ROTATION IS ONE HELL OF A DRUG:** Click the bottom right rotate glyph to make any visualizer resemble medication
+  induced psychosis! They can all go any direction and that direction is remembered.
+- **System Audio OSD:** Optional reminder that you are always being watched when this pops up from small sound
+  adjustments.
 
 
 <img width="40%" alt="visualizer_extruded_bubble_preset_9_deep_red_ocean_2_SRPSS_Bordered" src="https://github.com/user-attachments/assets/af1781f3-3be8-408a-bd17-6a21e250ea7f" />
@@ -69,21 +88,35 @@ Transition and Visualizer availability is COMPLETELY configurable so you can dis
 ### Widgets, feeds and everything else
 
 - **GMAIL:** IMAP unread-mail notifications and an interactive inbox summary. Custom sounds, full moldable display.
-- **Clocks:** Up to **three** clocks, analogue or digital, 12/24-hour time, different time zones and optional weekday/date rows.
-- **Weather:** Open-Meteo weather without an API key. First-run location detection is available, but city autocomplete is there for when geolocation inevitably has ideas of its own.
-- **Reddit:** Two configurable subreddit widgets. Click posts to visit their comments because no one reads the articles/links anyway.
-- **STEAM:** Achievement Pulse (**Your glorious work.**), Abandonment Issues (**Your backlog.**), Friend Pulse (**Your people.**) and Games You Follow (**news from the games you actually follow**).
-- **FEEDS:** **Ten** independent cards: **Custom 1–4** (RSS/Atom/JSON/h-feed sources) and **six News categories** (World, US, Politics, Gaming, Tech and Anime). List/Grid/Compact presentation, optionally cached article images and clickable stories.
+- **Clocks:** Up to **three** clocks, analogue or digital, 12/24-hour time, different time zones and optional
+  weekday/date rows.
+- **Weather:** Open-Meteo weather without an API key. First-run location detection is available, but city autocomplete
+  is there for when geolocation inevitably has ideas of its own.
+- **Reddit:** Two configurable subreddit widgets. Click posts to visit their comments because no one reads the
+  articles/links anyway.
+- **STEAM:** Achievement Pulse (**Your glorious work.**), Abandonment Issues (**Your backlog.**), Friend Pulse (**Your
+  people.**) and Games You Follow (**news from the games you actually follow**).
+- **FEEDS:** **Ten** independent cards: **Custom 1–4** (RSS/Atom/JSON/h-feed sources) and **six News categories**
+  (World, US, Politics, Gaming, Tech and Anime). List/Grid/Compact presentation, optionally cached article images and
+  clickable stories.
 - **System Stats:** An optional system-information card for CPU, memory and other selectable system metrics.
 
 ### Customizability
 
-- **Edit Mode:** Right-click to edit and move, resize or reposition widgets however your kinky ass wants. Edit works across displays and includes child-widget adjustment, snapping, reset and undo. Save or cancel changes explicitly. Child editing is accessed not only through poor real life decisions but also clicking the little lock inside each widget while editing.
-- **Ten saved layouts:** `Shift+0` through `Shift+9` save your current arrangement; `0` through `9` recall one while the saver is running.
-- **Guided Setup & Quick Start:** Set up sources, displays, themes, accounts and widget arrangements without digging through every advanced option. Quick Start can be reopened later.
-- **Separate themes:** Customizable Settings themes and widget themes, including Windows (vista but shut the fuck up about it) glass/acrylic-inspired presentation and configurable card styling.
-- **Accessibility/display options:** Background brightness dimming and pixel shifting, alongside display and interaction controls.
-- **Interaction Mode:** Keep the saver open while interacting with widgets. Normal cursor movement needn't exit it; `Ctrl` can temporarily expose the interaction halo when needed.
+- **Edit Mode:** Right-click to edit and move, resize or reposition widgets however your kinky ass wants. Edit works
+  across displays and includes child-widget adjustment, snapping, reset and undo. Save or cancel changes explicitly.
+  Child editing is accessed not only through poor real life decisions but also clicking the little lock inside each
+  widget while editing.
+- **Ten saved layouts:** `Shift+0` through `Shift+9` save your current arrangement; `0` through `9` recall one while the
+  saver is running.
+- **Guided Setup & Quick Start:** Set up sources, displays, themes, accounts and widget arrangements without digging
+  through every advanced option. Quick Start can be reopened later.
+- **Separate themes:** Customizable Settings themes and widget themes, including Windows (vista but shut the fuck up
+  about it) glass/acrylic-inspired presentation and configurable card styling.
+- **Accessibility/display options:** Background brightness dimming and pixel shifting, alongside display and interaction
+  controls.
+- **Interaction Mode:** Keep the saver open while interacting with widgets. Normal cursor movement needn't exit it;
+  `Ctrl` can temporarily expose the interaction halo when needed.
 - **Dashboard:** An interactive, always-on display for your widgets and visualizers.
 
 <img width="40%" alt="GuidedWidgets" src="https://github.com/user-attachments/assets/21b4ac58-50ee-42dd-a80f-4247c34c9197" />
@@ -95,13 +128,15 @@ Transition and Visualizer availability is COMPLETELY configurable so you can dis
 
 
 - Studios expand the preset system to give user friendly and advanced ways to make and share your own presets.
-- Every single mode has a studio. Letting you paint terrain, curve waveforms or just make bubbles bigger. Your fetish achieved.
+- Every single mode has a studio. Letting you paint terrain, curve waveforms or just make bubbles bigger. Your fetish
+  achieved.
 ---
 
 
 ## Transition gallery
 
-Some fancy ass transition effects are below, expand each group to see its fancy-ass-ness and hopefully not make your browser memory eat dirt. 
+Some fancy ass transition effects are below, expand each group to see its fancy-ass-ness and hopefully not make your
+browser memory eat dirt.
 
 **Transitions Showcase Shrunk Down To GitHub's 1999 Ass 10MB Limit:**
 
@@ -189,7 +224,8 @@ Some fancy ass transition effects are below, expand each group to see its fancy-
 
 It's a dark, fully themeable, frameless interface that even simulates DWM transparency from the Vista era.
 
-You can open it from **Windows Screen Saver Settings → Settings...**, or from your precious right-click context menu while SRPSS is running.
+You can open it from **Windows Screen Saver Settings → Settings...**, or from your precious right-click context menu
+while SRPSS is running.
 
 The settings dialog lets you:
 
@@ -204,9 +240,11 @@ The settings dialog lets you:
 - **Sources:** Local folders and online wallpaper feeds, plus **Just Make It Work**.
 - **Display:** Screen selection, slideshow mode and interval, sharpening, pan & scan and interaction/display options.
 - **Transitions:** Activate effects, select the Random pool, set duration/direction and tune individual transitions.
-- **Widgets:** Clocks, Weather, Media, Reddit, Gmail, Steam, FEEDS, System Stats and the optional volume/mute OSD. You'll need to configure these to your liking! Geolocation is kinda shit.
+- **Widgets:** Clocks, Weather, Media, Reddit, Gmail, Steam, FEEDS, System Stats and the optional volume/mute OSD.
+  You'll need to configure these to your liking! Geolocation is kinda shit.
 - **Visualizers:** Mode activation/selection, curated presets, Custom and per-mode appearance/reactivity settings.
-- **Accessibility:** Join my crippled ass with these features! Background brightness dimming and pixel shifting because maybe you're feeling kinda weird or something.
+- **Accessibility:** Join my crippled ass with these features! Background brightness dimming and pixel shifting because
+  maybe you're feeling kinda weird or something.
 - **Themes:** Choose/customize separate Settings and Widget themes.
 - **About:** Version, credits, SST/JSON settings import/export, preset import/export and emergency defaults.
 - **Quick Start:** Reopen the guided setup/arrangement flow after first run.
@@ -216,9 +254,11 @@ The settings dialog lets you:
 <details>
 <summary><b><ins>Settings persistence and preset ownership</ins></b></summary>
 
-Settings persist between runs. Continuous controls save on their normal completion/release path rather than writing to disk for every pointer movement. Edit-mode layouts have an explicit Save/Cancel workflow.
+Settings persist between runs. Continuous controls save on their normal completion/release path rather than writing to
+disk for every pointer movement. Edit-mode layouts have an explicit Save/Cancel workflow.
 
-Curated Visualizer presets and your authored preset files are separate. **Back up your presets before reinstalling, importing settings or resetting anything.** Don't assume a shipped preset and a user-owned preset are the same thing.
+Curated Visualizer presets and your authored preset files are separate. **Back up your presets before reinstalling,
+importing settings or resetting anything.** Don't assume a shipped preset and a user-owned preset are the same thing.
 
 </details>
 
@@ -226,13 +266,19 @@ Curated Visualizer presets and your authored preset files are separate. **Back u
 
 ## Interaction Mode & interaction gating
 
-**Why?** Because you can actually click the things that are meant to be clicked: Reddit/Gmail/FEEDS/Steam links and media controls. I never clicked the clock or weather though, you probably shouldn't try it.
+**Why?** Because you can actually click the things that are meant to be clicked: Reddit/Gmail/FEEDS/Steam links and
+media controls. I never clicked the clock or weather though, you probably shouldn't try it.
 
-- **Normal screensaver mode:** Ordinary mouse movement or clicks exit the saver. Hold `Ctrl` to reveal the temporary interaction halo so you can operate supported overlays without exiting.
-- **Interaction Mode:** Ordinary pointer movement and clicks stay inside SRPSS. External-link actions can hand off to the desktop and close the saver cleanly. `Esc` and the context menu remain explicit exit paths. `Q` is no longer an exit binding; framed Extruded Bubble reserves it for camera yaw-left.
-- **Dashboard:** Interaction Mode is enabled by design. You can select one or more displays and leave SRPSS running as a widget dashboard.
+- **Normal screensaver mode:** Ordinary mouse movement or clicks exit the saver. Hold `Ctrl` to reveal the temporary
+  interaction halo so you can operate supported overlays without exiting.
+- **Interaction Mode:** Ordinary pointer movement and clicks stay inside SRPSS. External-link actions can hand off to
+  the desktop and close the saver cleanly. `Esc` and the context menu remain explicit exit paths. `Q` is no longer an
+  exit binding; framed Extruded Bubble reserves it for camera yaw-left.
+- **Dashboard:** Interaction Mode is enabled by design. You can select one or more displays and leave SRPSS running as a
+  widget dashboard.
 
-While seeming strange at first, if you have multiple monitors you can pick one or two of them, leave it running 24/7 with widgets of your choice. Your image will change reducing any burn worries   aaaand you have pretty widgets.
+While seeming strange at first, if you have multiple monitors you can pick one or two of them, leave it running 24/7
+with widgets of your choice. Your image will change reducing any burn worries aaaand you have pretty widgets.
 
 *(If you have an OLED nothing is gonna stop burn in except a black screen but you know that already.)*
 
@@ -243,7 +289,8 @@ While seeming strange at first, if you have multiple monitors you can pick one o
 <details>
 <summary><b><ins>Mouse controls, interaction halo and 3D visualizer gestures</ins></b></summary>
 
-- **Normal mode:** Moving the mouse beyond a small threshold, or clicking a mouse button, exits the screensaver unless the temporary `Ctrl` interaction halo is active.
+- **Normal mode:** Moving the mouse beyond a small threshold, or clicking a mouse button, exits the screensaver unless
+  the temporary `Ctrl` interaction halo is active.
 - **Interaction Mode ON:** Mouse movement and regular clicks do not exit. Double-clicking advances to the next image.
 - **Hold `Ctrl`:** Reveal the interaction halo/cursor proxy for admitted widget actions.
 
@@ -272,9 +319,9 @@ Use it for EVERYTHING. EMBRACE IT. HOLD IT. DO NOT LET OTHERS KNOW YOU HAVE IT. 
 | `V` | Toggle the fullscreen (Expanded) Visualizer, where its mode offers it |
 | `Shift+0`–`Shift+9` | Save a layout slot |
 | `0`–`9` | Recall a layout slot |
-| `W` / `A` / `S` / `D` | Orbit a free-form 3D visualizer such as Extruded Spectrum; in framed Extruded Bubble these keys fly/strafe instead |
-| `Shift+W` / `Shift+S`; `Shift+A` / `Shift+D` | Extruded Bubble camera pitch up/down; yaw left/right | [Just use the mouse]
-| `Q` / `E` | Extruded Bubble yaw left/right (alternative to Shift+A/D) | 
+| `W` / `A` / `S` / `D` | Orbit a free-form 3D visualizer (Extruded Spectrum, Voxel Sphere); in the framed ones (Neon Lake, Extruded Bubble, Waveform Ribbon, Concrete Rain) these keys fly/strafe instead |
+| `Shift+W` / `Shift+S`; `Shift+A` / `Shift+D` | Framed 3D camera pitch up/down; yaw left/right | [Just use the mouse]
+| `Q` / `E` | Framed 3D camera yaw left/right (alternative to Shift+A/D) | 
 | `R` | Reset framed 3D camera when admitted |
 | `O` | Start or stop a 3D visualizer's auto-rotate at the preset's Auto Rotate Speed (the Auto Rotate setting itself is unchanged) |
 | `PgUp` / `PgDown` | System volume up / down |
@@ -296,7 +343,8 @@ Useful documentation for completely acceptable stealing of any code:
 - [`Docs/Reference/Transitions.md`](Docs/Reference/Transitions.md): transition catalogue behaviour and controls.
 - [`Docs/Reference/Visualizer_Reference.md`](Docs/Reference/Visualizer_Reference.md): Visualizer modes and presentation.
 - [`Docs/Reference/Feeds.md`](Docs/Reference/Feeds.md): feed card capabilities.
-- [`Docs/Historical_Bugs.md`](Docs/Historical_Bugs.md): **PEER INTO HELL ITSELF FOR THE STRIFE I HAVE OVERCOME TO BRING YOU THIS TAINTED BLESSING.**
+- [`Docs/Historical_Bugs.md`](Docs/Historical_Bugs.md): **PEER INTO HELL ITSELF FOR THE STRIFE I HAVE OVERCOME TO BRING
+  YOU THIS TAINTED BLESSING.**
 - [`Current_Plan.md`](Current_Plan.md): work currently being fucked up by me, agent or both. 
 
 ---
@@ -305,7 +353,8 @@ Useful documentation for completely acceptable stealing of any code:
 
 Jayde Ver Elst / Basjohn
 
-Did you know I'm actually an ancient published [author](https://www.goodreads.com/book/show/25006763-usu)? No? How could writing this cringe get published? I don't know either, and neither do most readers apparently.
+Did you know I'm actually an ancient published [author](https://www.goodreads.com/book/show/25006763-usu)? No? How could
+writing this cringe get published? I don't know either, and neither do most readers apparently.
 
 ## Attribution
 

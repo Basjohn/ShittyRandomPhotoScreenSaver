@@ -96,7 +96,7 @@ def _source_identity(
     engine: Any,
     mode_id: str,
 ) -> tuple[int, int, float | None]:
-    if mode_id in {"bubble", "sphere", "waveform_ribbon"}:
+    if mode_id in {"bubble", "sphere", "waveform_ribbon", "concrete_rain"}:
         getter = getattr(engine, "get_latest_authoritative_frame", None)
         if callable(getter):
             try:
@@ -479,7 +479,7 @@ def _capture_extruded_bubble(
         motion_phase=snapshot.motion_phase, wakes=wake_record_bytes(snapshot.wakes), passage=snapshot.passage,
         chain_activity=snapshot.chain_activity, chain_drive=snapshot.chain_drive,
         drift_families=tuple(family.render_descriptor for family in snapshot.drift_families),
-        drift_steps=snapshot.drift_steps, drift_knots=snapshot.drift_knots,
+        drift_steps=snapshot.drift_steps, drift_knots=snapshot.drift_knots, lanterns=snapshot.lanterns,
         parameters=_render_parameters({name: value for name, value in extra.items() if not name.startswith("_quick_")},
                                       memo=runtime.parameter_fields),
     )

@@ -13,8 +13,7 @@ moved out of the plan. Landed items move to their owners and leave this file.
 - [1. Admission rules](#1-admission-rules)
 - [2. Graphics API horizon.](#2-graphics-api-horizon)
 - [3. Visual concepts](#3-visual-concepts)
-  - [Usu Moonscape: character/world foundations (deferred until
-    §7.4)](#usu-moonscape-characterworld-foundations-deferred-until-74)
+  - [Usu Moonscape: character/world foundations (deferred)](#usu-moonscape-characterworld-foundations-deferred)
 - [4. Deferred maintenance / product work](#4-deferred-maintenance--product-work)
   - [EB composition-lab clean](#eb-composition-lab-clean)
   - [2.5 SMP: deferred long-term work, not an active milestone (operator, 23 Nov
@@ -43,8 +42,9 @@ Nothing in this file is automatically admitted. The operator or `Current_Plan.md
 implementation.
 
 The Settings PAUSED presentation (former live Settings L4-g) is implemented (`Spec.md`, `Docs/Contracts.md`). The one
-pause owner, PAUSED's resource work, the overlay control glyphs and AUTO-PAUSE are promoted (operator, 11 Dec):
-`Current_Plan.md` steps 13 and 11, design `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`. The overlay glyphs'
+pause owner, PAUSED's resource work, the overlay control glyphs and AUTO-PAUSE were promoted (operator, 11 Dec) and
+built; the glyphs' optional remainder is in `Docs/Tasks/QoL.md`, design
+`Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`. The overlay glyphs'
 Minimize is parked, built but not drawn, until SMP needs it (operator, 14 Dec); its options are in
 `Docs/Future_Work/Minimize_Options.md`.
 
@@ -88,7 +88,7 @@ Bubble may consume the same service later or opportunistically earlier if indepe
 mesh-shader foundation or a prerequisite for Melt. Other mode concepts were dropped on 2026-10-25; the architecture they
 called for is the shared step in `Docs/Tasks/Design/README.md`.
 
-### Usu Moonscape: character/world foundations (deferred until §7.4)
+### Usu Moonscape: character/world foundations (deferred)
 
 Usu walks, runs, Naruto-runs, skids/falls/gets up and lies down across a round moon under a starscape, with orbit
 framing and optional fuzz-tip bloom. Its missing foundations, proven one at a time in offscreen harnesses before
@@ -142,6 +142,10 @@ Keep these deferred unless new evidence or an explicit request promotes them:
 - Steam asset-cache/catalog reconciliation if missing-image requests recur: the 2026-10-07 loaded RUN received HTTP 404
   for asset hashes `4b349d51e996` and `3f5b734df3c5`. Resolve the source identities and verify failure backoff before
   changing asset admission;
+- [Steam Release Calendar card](Docs/Tasks/Design/Steam_Release_Calendar.md) (researched 22 Dec, asked for by the
+  operator): personal wishlists are out (operator, 22 Dec); it would rest on genres and followed games. Genres work only
+  when sorted by Steam's public "most wishlisted" order, from one undocumented page, and give 0 to 9 games a week. Waits
+  for the operator's word on that order, then a repeat of the test on three days before any code;
 - bindless/sparse texture extension research only for a concrete consumer and without a permanent duplicate renderer
   path.
 - optional long-tail test-oracle cleanup from the completed durability tranche: manually review remaining default-pin,
@@ -156,8 +160,9 @@ implementation.
 
 ### 2.5 SMP: deferred long-term work, not an active milestone (operator, 23 Nov 2026)
 
-SMP requires **renewed operator instruction** after native parity and the flip, the current product’s
-substantial QoL review, Melt Pool and Concrete Rain. Completing a prerequisite never starts M0 automatically.
+SMP requires **renewed operator instruction** after Concrete Rain, then Melt Pool (operator, 22 Dec), and the current
+product’s substantial QoL review; native parity and the flip, once named here, are done. Completing a prerequisite never
+starts M0 automatically. Read the [audit of 22 Dec](Docs/Audits/SMP_Plan_Audit_2026-12-22.md) before readmission.
 Keep all SMP implementation deferred, including `--smp`, player services, audio adapters, library, desktop profile,
 SMTC and skin packages. The [live order](Current_Plan.md) governs current-product work.
 
@@ -180,11 +185,13 @@ distant player work; future player extensions belong in plan 02 below.
 
 ### Remaining non-code organization
 
-- The dated-reports review is the plan's item 6 box (one owner).
+- Dated reports: [Documentation Maintenance](Docs/Guides/Documentation_Maintenance.md#historical-document-policy) says
+  when one goes. No review of them is open in the plan.
 
 ### Qt distance-field antialiasing set through the environment (moved from the 6 Dec foundations audit, 11 Dec 2026)
 
-`rendering/quick/bootstrap.py:391` sets `QSG_DISTANCEFIELD_ANTIALIASING` through `os.environ` (commit `395341905`).
+`rendering/quick/bootstrap.py` sets `QSG_DISTANCEFIELD_ANTIALIASING` through `os.environ` (`QUICK_TEXT_ANTIALIASING`;
+commit `395341905`).
 It is an upstream Qt configuration variable, not a new application configuration channel, but it affects all Quick
 text and conflicts in spirit with the no-environment-variable rule. Not decided: evaluate it against that rule and
 visual acceptance; do not claim a visual regression from source alone. Admission follows section 1.
@@ -288,8 +295,8 @@ Ideas and no-consumer items taken out of `Current_Plan.md`. Admit one back only 
   flight waits and the coordinator refuses requests as busy.
 - An ordinary root's initial fade starts from the family's `Behavior` (the OSD's 1150 ms), so it animates 1 to 0 and a
   same-turn `set_fade_opacity(1.0)` is skipped; fix at `OrdinaryWidgetPresentationHost._adopt_item`.
-- `tools/overhead_baseline.py` renders render nodes on a bare host and never sees `DisplayScene.qml`; scene dormancy is
-  proven by the QObject census instead.
+- `tools/overhead_baseline.py` draws native transitions on a bare host and never sees `DisplayScene.qml`; scene dormancy
+  is proven by the QObject census instead.
 - `tests/test_visualizer_expansion_overlays._render` relies on the native hidden host's offscreen frame waiting for
   the GPU (it called `glFinish` on the old GL host, whose unthrottled frames made uploads wait 40-390 ms and
   time-based animations jump). Untested: prove it (frame timing across a texture upload) or finish frames

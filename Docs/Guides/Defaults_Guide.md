@@ -105,9 +105,10 @@ The reviewed standard/Screensaver baseline is intentionally conservative about s
   baking a city into product defaults;
 - Gmail remains enabled and starts on Display 1;
 - Spotify Visualizer remains enabled and starts in **Bubble**; its existing Media/now-playing admission keeps it dormant
-  when there is nothing to visualize. **Voxel Sphere** is a standard registered mode and is present in the canonical
-  enabled-mode pool; Extruded Spectrum and Shockwave Grid remain default-disabled choices rather than hidden product
-  exceptions;
+  when there is nothing to visualize. Which modes start enabled is `widgets.spotify_visualizer.mode_activation` in
+  `default_settings.py` (22 Dec: Bubble, Extruded Bubble, Oscilloscope, Spectrum and Waveform Ribbon). The others, Voxel
+  Sphere and Neon Lake (`shockwave_grid`) included, are standard registered modes that start disabled, not hidden
+  product exceptions;
 - Transitions start in Random mode through canonical `transitions.random_always=True`; `transitions.type` remains the
   remembered manual selection and must not be rewritten to the retired `"Random"` sentinel.
 
@@ -251,6 +252,10 @@ shared ones. Both views edit the same paths. **Changed Only** shows just the uns
 every Dashboard difference); a matching section in a search shows everything inside it.
 
 ## Visualizer / CUSTOM defaults
+
+A mode's default preset is named in `widgets.spotify_visualizer.preset_references`, never chosen by its slot
+([Persisted Input Compatibility](../Architecture/Persisted_Input_Compatibility.md), "Visualizer preset references"). In
+the Defaults editor change the mode's `preset_<mode>` number; saving names the preset it stands for.
 
 Visualizer default changes require registry/field-spec, curated preset and import/export review plus
 runtime-shaped validation when visible behavior changes. Curated preset JSON is a separate authored overlay

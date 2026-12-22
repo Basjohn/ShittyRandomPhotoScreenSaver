@@ -235,7 +235,10 @@ class VisualizerPresetSlider(QWidget):
         container.setVisible(self._slider.value() == self._custom_index)
 
     def set_preset_index(self, index: int) -> None:
-        """Programmatically set the slider without triggering save."""
+        """Programmatically set the slider to slot ``index`` of the mode's current catalogue, without triggering save.
+        A reload its notice has not brought here yet is shown first, so slot and names are always one list's."""
+        if get_preset_names(self._mode) != self._preset_names:
+            self.refresh_preset_catalog(index, reload=False)
         idx = max(0, min(self._preset_count - 1, index))
         self._slider.blockSignals(True)
         self._slider.setValue(idx)
@@ -246,6 +249,11 @@ class VisualizerPresetSlider(QWidget):
 
     def preset_index(self) -> int:
         return self._slider.value()
+
+    def preset_names(self) -> list[str]:
+        """The list the slider shows, which ``preset_index`` is a slot of (a reload on disk reaches it a moment
+        later than the catalogue, and a choice is stored by the name it was made under)."""
+        return list(self._preset_names)
 
     @property
     def mode(self) -> str:

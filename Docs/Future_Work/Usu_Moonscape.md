@@ -31,7 +31,7 @@ for runtime work; the foundations are side-built by other work first.
 
 **Status:** deferred vertical. Not admitted for runtime implementation; `Future_Work.md` routes it and `Current_Plan.md`
 owns any promoted slice. The shared 3D foundations it needs are being **side-built by transitions and Visualizer modes
-first** (`Current_Plan.md` §6 shared 3D architecture and §7.4; the character/world foundations S19–S27 are listed in
+first** (the [primitive map](../Tasks/Design/README.md); the character/world foundations S19–S27 are listed in
 `Future_Work.md` §3). This document is the single plan for the vertical: the 2026-10-02 snapshot
 (`Usu_Moonscape_Visualizer_Future_Plan_f104a29eec.md`) is superseded and removed; its still-valid intent is carried
 here. The remaining **Blender** work (rig, clips, export preparation, how to preview Usu) is ordered in
@@ -185,9 +185,9 @@ dust are the core's.
 | S22 | **Animation clips + graph** | play, blend and layer clips on logical time | clip sampling (in the core, deterministic), state machine with hysteretic cross-fades, additive layers (blink, ears, accents), per-channel masks (body/head/eyes/ears), root-motion contract, morph/visibility tracks for eye states; no wall clock, no worker, no per-frame Settings |
 | S23 | **Deterministic secondary motion** | ear follow-through, body jiggle | critically damped springs advanced per logical step from clip motion; no physics engine, no soft-body sim |
 | S24 | **Felt/plush material + fuzz shells** | Usu's surface and fur tips | Charlie/sheen lobe added to `SceneMaterial`; few fur shells or fins with noise alpha at grazing angles, emitted-light tips feeding the shared bloom, tint from lighting tint or rainbow progress; tier-gated |
-| S25 | **Real shadow maps** (shared G2/S17 owner) | character/terrain shadows | reuse the one fitted directional depth map and bounded PCF/bias/lazy attachment proven in §4A; add cascades/PCSS only under an independently justified, measured consumer requirement; never duplicate a private Usu shadow renderer or restore the rejected Extruded Spectrum path |
+| S25 | **Real shadow maps** (shared G2/S17 owner) | character/terrain shadows | reuse the one fitted directional depth map and bounded PCF/bias/lazy attachment of the shared [directional shadows](../Tasks/Design/N4_h_Shadows.md); add cascades/PCSS only under an independently justified, measured consumer requirement; never duplicate a private Usu shadow renderer or restore the rejected Extruded Spectrum path |
 | S26 | **Sphere world + crater field + starscape** | the moon and sky | analytic sphere with seeded crater perturbation, instanced craters/stars, rotation from logical travel; reusable by transitions/Visualizers |
-| S27 | **Perspective world-view / orbit projection** | free 3D framing | view/projection matrices distinct from the photo-plane camera (`sceneProjectCamera` stays for transitions), logical interpolation and overscan where a photo is visible. If presented as a **bordered Visualizer**, consume §4A's shared Neon Lake-derived bounded framed-camera input/pose/fit capability with Usu-specific bounds; do not build another framed camera controller or store view pose inside artistic presets. Truly unframed/world-travel projection may have distinct motion semantics. |
+| S27 | **Perspective world-view / orbit projection** | free 3D framing | view/projection matrices distinct from the photo-plane camera (`sceneProjectCamera` stays for transitions), logical interpolation and overscan where a photo is visible. If presented as a **bordered Visualizer**, consume the shared bounded framed-camera (`core/settings/framed_camera.py`) input/pose/fit capability with Usu-specific bounds; do not build another framed camera controller or store view pose inside artistic presets. Truly unframed/world-travel projection may have distinct motion semantics. |
 
 **Authoring cost is not runtime cost.** Cycles path tracing of the procedural felt takes ~30 s a frame offline; the
 runtime never runs those node graphs. S19 bakes them once into ordinary maps (albedo, normal, roughness/sheen), so per

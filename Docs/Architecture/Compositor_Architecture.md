@@ -190,9 +190,8 @@ clip inside the same `QQuickWindow`. The earlier `QSGClipNode -> QSGRenderNode` 
 and failed that runtime's bar (rounded cases exposed stencil metadata not matching framebuffer contents; rectangular
 cases could expose an invalid sentinel scissor). A proposal to replace the current clip owner must first repeat that
 proof on the current runtime; version advancement by itself does not reopen the failed handoff. The failed handoff is
-not a selectable implementation and is not a fallback. The local host still composes with valid inherited
-scissor/stencil state when it genuinely corresponds to real framebuffer contents, and restores every touched state; it
-does not assume it owns a blank stencil buffer.
+not a selectable implementation and is not a fallback. The core uses no stencil for it: its composite tests each texel
+against the card's clip path ([the contract](../Guardrails/Visualizer_Presentation.md#7-clip-contract)).
 
 Do not shrink visualizer render geometry to simulate clipping and do not copy old centred-QPainter
 border-mask constants into Quick.

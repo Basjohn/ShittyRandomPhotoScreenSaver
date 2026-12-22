@@ -318,6 +318,10 @@ CASES = {
     "visualizer_migrations.migrate_preset_own_shapes": (
         lambda s: {"sphere_material": "Chrome", "sphere_deformation": 1.2, "rainbow_enabled": True},
         lambda value: _fn("visualizer_migrations.migrate_preset_own_shapes")("sphere", value)),
+    "visualizer_migrations.name_unnamed_custom_choices": (     # a slot with no name, and Custom's values playing
+        lambda s: {"section": {"preset_bubble": 0, "bubble_bar_count": 21, "preset_references": {"sphere": {}}},
+                   "cache": {"bubble": {"bubble_bar_count": 21}}},
+        lambda value: _fn("visualizer_migrations.name_unnamed_custom_choices")(value["section"], value["cache"])),
     "visualizer_migrations.migrate_visualizer_custom_cache": (
         lambda s: {"cache": {"sphere": {"sphere_material": "Chrome", "sphere_deformation": 1.2}},
                    "raw": {"mode": "sphere"}},
@@ -345,6 +349,11 @@ CASES = {
         lambda s: {"bogus_mode": {"0": "x"}, "spectrum": {"bad": 3}},
         lambda value: importlib.import_module("core.settings.visualizer_preset_indices").normalize_preset_references(
             value)),
+    "visualizer_preset_indices.with_section_edits": (
+        lambda s: {"section": thaw(_section(s)),
+                   "edits": {"preset_bubble": 1, "preset_references": {"bubble": {"preset": "x", "catalogue": "y"}}}},
+        lambda value: importlib.import_module("core.settings.visualizer_preset_indices").with_section_edits(
+            value["section"], value["edits"])),
     "visualizer_preset_indices.repair_preset_references": (
         lambda s: {**thaw(_section(s)), "preset_references": {"bogus_mode": {}}},
         lambda value: importlib.import_module("core.settings.visualizer_preset_indices").repair_preset_references(

@@ -20,7 +20,6 @@ from rendering.widget_descriptors import get_widget_position_option_labels
 from ui.styled_popup import ColorSwatchButton
 from ui.tabs.shared_styles import (
     STATUS_LABEL_STYLE,
-    add_swatch_label,
     style_group_box,
     add_aligned_row,
     create_inline_label,
@@ -95,18 +94,6 @@ def build_weather_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
             wrap=wrap,
         )
         return row
-
-    def _swatch_row(parent: QVBoxLayout, label_text: str) -> QHBoxLayout:
-        row = QHBoxLayout()
-        row.setContentsMargins(0, 8, 0, 8)
-        row.setSpacing(12)
-        add_swatch_label(row, label_text, LABEL_WIDTH)
-        content = QHBoxLayout()
-        content.setContentsMargins(0, 0, 0, 0)
-        content.setSpacing(12)
-        row.addLayout(content, 1)
-        parent.addLayout(row)
-        return content
 
     def _inline_label(text: str) -> QLabel:
         return create_inline_label(text)
@@ -224,8 +211,8 @@ def build_weather_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     weather_font_row.addStretch()
 
     # Text color
-    weather_color_row = _swatch_row(appearance_layout, "Text Color:")
-    tab.weather_color_btn = ColorSwatchButton(title="Choose Weather Text Color")
+    weather_color_row = _aligned_row(appearance_layout, "Text Colour:")
+    tab.weather_color_btn = ColorSwatchButton(title="Choose Weather Text Colour")
     tab.weather_color_btn.set_color(tab._weather_color)
     tab.weather_color_btn.color_changed.connect(
         lambda c: (setattr(tab, '_weather_color', c), tab._save_settings())
@@ -324,9 +311,9 @@ def build_weather_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.weather_opacity_label.setMinimumWidth(50)
     weather_opacity_row.addWidget(tab.weather_opacity_label)
 
-    weather_bg_color_row = _swatch_row(_bg_layout, "Background Color:")
+    weather_bg_color_row = _aligned_row(_bg_layout, "Background Colour:")
     weather_bg_color_row.setSpacing(12)
-    tab.weather_bg_color_btn = ColorSwatchButton(title="Choose Weather Background Color")
+    tab.weather_bg_color_btn = ColorSwatchButton(title="Choose Weather Background Colour")
     tab.weather_bg_color_btn.set_color(tab._weather_bg_color)
     tab.weather_bg_color_btn.color_changed.connect(
         lambda c: (setattr(tab, '_weather_bg_color', c), tab._save_settings())
@@ -334,9 +321,9 @@ def build_weather_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     weather_bg_color_row.addWidget(tab.weather_bg_color_btn)
     weather_bg_color_row.addStretch()
 
-    weather_border_color_row = _swatch_row(_bg_layout, "Border Color:")
+    weather_border_color_row = _aligned_row(_bg_layout, "Border Colour:")
     weather_border_color_row.setSpacing(12)
-    tab.weather_border_color_btn = ColorSwatchButton(title="Choose Weather Border Color")
+    tab.weather_border_color_btn = ColorSwatchButton(title="Choose Weather Border Colour")
     tab.weather_border_color_btn.set_color(tab._weather_border_color)
     tab.weather_border_color_btn.color_changed.connect(
         lambda c: (setattr(tab, '_weather_border_color', c), tab._save_settings())

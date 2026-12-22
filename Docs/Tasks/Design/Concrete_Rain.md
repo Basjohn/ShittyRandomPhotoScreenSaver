@@ -10,6 +10,7 @@ stand still, so the expensive picture is made once and refined, and each frame p
 ## Index
 
 - [The picture](#the-picture)
+- [Two streets, two plates](#two-streets-two-plates)
 - [The street is drawn once](#the-street-is-drawn-once)
 - [The water is drawn every frame](#the-water-is-drawn-every-frame)
 - [What the music does](#what-the-music-does)
@@ -24,6 +25,28 @@ night; their light drawn out in long broken columns over wet asphalt and a cross
 near the eye; a downpipe that pours. The nearest third is texture (grit, seams, chips, wet edges that catch amber), the
 far half is dark shapes, haze and out-of-focus lights. "Car lights over wet asphalt is a very very good aesthetic for
 me" (operator, 22 Dec) is the measure of every choice below.
+
+## Two streets, two plates
+
+Both plates are the operator's and both must be reachable in Studio with settings alone, no separate build (operator,
+22 Dec).
+
+- **Preset 1, the corner** ([plate](Plates/Concrete_Rain.jpg)). The operator's verdict of the first builds: every part
+  of the plate beats ours, except its splashes, which are too alike and too spiky. What was asked for since: dark and
+  gritty, no visible car (at most a soft light far off), the deepest distance blurred and misty, buildings that belong
+  to the scene, a full distance, a real pour, thick rain that thickens with the music. The near street, the paving and
+  the rainwater are liked as they are: leave them.
+- **Preset 2, the alley** ([plate](Plates/Concrete_Rain_Alley.webp)). Nearly no colour: one cold white lamp on a banded
+  post at the right, its cone full of rain; brick walls close on both sides; a barred warm window high at the left with
+  rain on it; a fire escape above; a skip with a ribbed lid and a rubbish bag, both only wet edges; a worn poster; slack
+  cables across; a second white lamp and a lit doorway in the mist at the end; tall dark houses with tiny warm windows;
+  the whole ground one sheet of black water with thin rings and small upright splashes. Contrast and wet edges carry it.
+- **How:** the place is a setting, **Street** (Corner, Alley), beside the lamps' colours, the rain and the haze. What is
+  shared stays one text (light, lens, mist, rain, rings, splashes, tone); only the distance to the nearest thing, what
+  it is made of, the lamps' places and the far lights are the street's own. Each street has its own packs, because both
+  in one shader would double the build and the march. The alley begins once the corner has passed its audit.
+- **Walls stand upright** in both plates: the lens is shifted down, as an architect's is, and tips only when the eye
+  looks well down.
 
 ## The street is drawn once
 
@@ -78,12 +101,28 @@ No anticipation, and nothing waits for a drop to fall: a hit is water that lands
 | Hats and air | Fine drizzle that glitters where the light falls | Frames |
 | Silence | Last drops, slow rings, still columns, steam | Seconds |
 
-Every one is measured against recorded songs as Sphere's zones were: right place, right moment, never pinned.
+Every one is measured against recorded songs as Sphere's zones were: right place, right moment, never pinned. The
+operator's bar for it (22 Dec):
+
+- **A sustained passage still shows its changes.** While singing or a full mix goes on, a change of the voice or of the
+  sound is seen.
+- **Nothing pins on what is held.** A held note or a wall of sound never leaves a light, the rain or the stir at its
+  top.
+- **A cold five seconds and a hot five are the same.** Nothing the mode hears adapts to the song: no dynamic floor, no
+  adaptive sensitivity ("while they help a lot to give reactions they ... can make songs suddenly react in ways that
+  don't make sense"). Voice, bass, middle and the passage are on fixed scales. Kicks and snares were weighed against the
+  song's own last six seconds (`MusicalOnset.presence`) and the detector's adaptive threshold (`magnitude`); a hit is
+  now as strong as its own part of the music jumps in it (`hit_strength`: bass for a kick, middle or top for a snare,
+  above the lowest of the last 50 ms, fixed scale). The two scales are fitted on 3134 hits of seven songs, so the usual
+  hit shows as it did in the approved version. Measured (22 Dec), one passage cold and right after a loud song, from
+  1.5 s in: voice, kicks and snares differ by 0, stir by .02 and hats by .08 at most; the amount of rain still differs
+  for some seconds, because it eases from what fell before.
 
 ## Budget
 
-At 4K on the 4090: **2.5 ms a frame** standing still, water and rain included; **4.5 ms** while the camera turns; 350 MB
-of images at most. A lower 3D Quality keeps fewer and smaller images, never a different scene.
+At 4K on the 4090, as a direction and not a gate: **2.5 ms a frame** standing still, water and rain included; **4.5 ms**
+while the camera turns; 350 MB of images at most. A lower 3D Quality keeps fewer and smaller images, never a different
+scene.
 
 ## Order of work
 
@@ -104,17 +143,76 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
   is one curve for all colours. Standing it costs 0.5 ms at 1440p. Left: an orbit is a wipe of bands while the first
   sample is made; the texts baked to packs; the 4K figures. Evidence
   `.artifacts/evidence/visualizers/concrete_rain/native/20261222_first/`.
-- [ ] 3c. **The mode's plumbing** (record, settings, Settings page, Studio, capture and replay), its own agent.
+- [~] 3c. **The mode's plumbing** (22 Dec): `concrete_rain` runs end to end on Vulkan, off by default. It has its
+  record, settings, Settings page, Studio, clip replay and Guided Setup preview; the texts are baked to packs. How it
+  fits together: [Visualizer Reference](../../Reference/Visualizer_Reference.md), section 16F. A new block member is one
+  line in the schema's `MEMBERS` and one in `concrete_rain_values.water_values`. A still (a snapshot, a paused Studio)
+  waits until its street is whole. Each lamp's colour is a setting. Left: no reactivity baseline until step 6. Evidence
+  `.artifacts/evidence/visualizers/concrete_rain/plumbing/20261222_end_to_end/`.
 - [~] 4. **Rain, rings, splashes** (22 Dec, `rendering/gl_programs/concrete_rain.py`): streaks and splashes rolled from
   the clock in the vertex stage, each lit by the lamps nearly behind it; a splash asks the kept picture where the ground
   is. Audit of the first pair: quiet 8 and 8, heavy 7.5 and 7.5.
-- [~] 5. **Pipe, kerb, grate and steam** (22 Dec): strands thrown from the lip whose pattern falls with the water, waves
-  along the gutter, a marched plume. Slope finer than a pixel becomes roughness, so columns run unbroken into the
-  distance. All of it costs 1.0 ms a frame at 1440p; a cold build of the pipelines 9 s (29 before the shader asked for
-  the street in one place). The view holds from 24 degrees left to 30 right and from 7 up to 10 down. Evidence
-  `.artifacts/evidence/visualizers/concrete_rain/native/20261222_pour/`. Left: steam is weak, the run over the slabs
-  hardly shows.
-- [ ] 6. **The music**, over six recorded songs, voices first.
+- [~] 5. **Pipe, kerb, grate and steam** (22 Dec): all thick water is one [liquid
+  body](../../Reference/Primitives.md#e30) (`rendering/gl_programs/concrete_liquid.py`): the pour, the mound it breaks
+  into, the kerb's runnels and the hits' crowns are drops on their own flights that join, bend the lit street behind
+  them and part into beads. Only the finest drops, the churn and the haze are strokes (`concrete_thrown.py`). A marched
+  body looked like plastic, strands alone like a broom, a grid skin like cloth: none of the three is to come back.
+- [~] 5b. **Autumn leaves** (operator, 22 Dec; `concrete_leaves.py`): maple, oak and birch, heaped where the kerb stops
+  them, lying about, floating to the grate and coming down through the rain. Settings: Leaves, Drifting Leaves (0:
+  none).
+- [ ] 6. **The music**, over six recorded songs, voices first. Measured with the real runtime over seven songs (22 Dec):
+  the voice's light follows the voice at r .63 to .82, 11 to 33 ms behind; it eases to its top, so it is pinned at most
+  3.7 % of a song (11 to 19 % before). Waves 153 to 197 a minute, kicks 172 to 231, snares 161 to 191. Left: kicks and
+  snares told apart in pictures.
+- [~] 6b. **Back to the plate** (operator, 22 Dec: the plate is still better in everything but its splashes). Rebuilt:
+  the corner house and nine blocks behind it with cut windows, lamps with hoods, soft far lights, a cold night with
+  amber only near a lamp, spray hanging over the road, a veil of far rain, a steel pipe with one bend; all thick water
+  is the liquid body. Then light and air as one (operator: items outside the atmosphere, thin rain, a house no light
+  reaches, the left side): the house stands turned with its lit side open to the eye, the air is dark and neutral and
+  blue only round the blue lights (`cool`), rain is lit in each lamp's cone (`shafts`), the wall and pipe take one amber
+  light from the street, every slab has its own wet face, a hit has two to four rings and none on stone. Strict audits,
+  plate then own: ninth 6 and 7, tenth 6.5 and 7, eleventh 7 and 7.5 (quiet 8). Rounds of 22 Dec evening, on the
+  operator's eye: the pour runs to the kerb in arms with stone between and foam only under them; the left pier is
+  weathered granite. **One long house** at the plate's angle, no blocks behind it on the left, of the pier's own granite
+  (`grit`, `bare`) coarser for its distance, soaked and dark; its windows by `windowAt` and `litAt`. The **crossing**
+  runs from our kerb to that front; the snare's rows lie on its stripes. The **pole** is a plain dark pipe with torn
+  pale bands, crusted and rusting, a cold edge and a beaded warm one, and stands in its own reflection. **Distance**
+  (`concrete_water.py`): a lens blur by depth from 15 m on (5 px at the house, 16 px at 90 m, at 1440p), bright cores
+  blurred apart so a lamp stays compact; the falling water bends only what lies past 36 m (a bent house read as wobbly,
+  22 Dec); mist in four banks between the rows (`banks`). An edge pixel keeps one side's depth and both sides' light, so
+  the blur asks the nearest depth round each tap; without that every lamp had outlines round it. Audits, plate then own:
+  fifteenth and sixteenth 7.5 and 8, seventeenth (harsher) 7 and 7.5, eighteenth 7.5 and 8. **The operator approved
+  Preset 1 (22 Dec: "visually it is impressive"; the crossing's wear "is perfect").** What it looked like is
+  `approved_hits.png` and `approved_quiet.png`; the upscaler and all later work are held to it. The last rounds: the
+  front in courses of blocks with fine grain (a coarse grain blurred to blotches), small hooded lamps, bars laid as the
+  front lies, narrow columns on the road. Evidence
+  `.artifacts/evidence/visualizers/concrete_rain/native/20261222_liquid/`.
+- [~] 6d. **Motion, for the upscalers and for the orbit** (operator, 22 Dec: built with motion vectors in mind). The
+  upscalers' half is built: Render Method (Native, DLSS, FSR) on this mode's 3D Quality page. The street, its water, air
+  and mist are drawn at two thirds a side (`small.frag`, which also writes depth); `motion` and `lift` prepare the step;
+  leaves, thick water, falling rain and bloom follow at full size. Audited beside the approved picture (22 Dec): Native
+  9.8, DLSS 9.0, FSR 8.8, all to ship. Evidence
+  `.artifacts/evidence/visualizers/concrete_rain/native/20261222_upscalers/`.
+  - **Falling rain** bends what is behind it, so the water pass writes what a streak shows as a second image and the
+    liquid's surface pass lays it over the upscaled street, sharp at every method.
+  - **Water keeps no past.** Told to keep it, both methods washed the rings out and dulled the sparkle. Flat wet ground
+    is said to come from outside the picture (`openWater`), except within seven pixels of an edge: with three, FSR took
+    the water's motion for the joints beside it and dotted them. A stone in the road is no edge: an edge meets four or
+    more of the 25 places looked at. With no past, either method only enlarges, and FSR made round beads of the glints
+    and DLSS dim ones, so `open.frag` enlarges the water itself, after the step (.1 ms at 4K).
+  - **Found on the way, for every method:** the air was computed twice a pixel, and the noise is now two small tables
+    made once (`noise`, `noise_deep`). Standing at 4K: 6.8 ms before, now Native 3.5, DLSS 3.2, FSR 2.8. At 1440p 1.6,
+    1.5 and 1.3. No part of the water costs more than .4 now, so this is where it stops: **2.5 ms is a direction, not
+    a gate**, and the picture is never thinned for it.
+  - **The same motion carries the kept light to the new view while the camera turns,** so an orbit keeps what it knows
+    and only fills what it uncovers. Now a turning view starts the street anew every frame. This is the larger gain.
+- [ ] 6e. **The street's first compile takes a driver 32 s** (22 Dec, cold cache; `native_lab.py --cold street.comp`):
+      16 s each for `street.comp` and `mirror.comp`, the water 2.9 s. It runs in the background, and a still waits for
+      it now (`native_capture.py`, `CAPTURE_FRAMES`). With the materials out (`stuffAt`) it is 8 s, not 18; without the
+      near or far shapes, the air, the noise or two of the three bounces it stays 15 to 19 s; loops kept from being laid
+      out flat change nothing or make it worse. The way: marching and materials in passes of their own, which the orbit
+      wants as well (6d).
+- [ ] 6c. **The alley** (Preset 2), same way, same bar.
 - [ ] 7. **All round and above**, then registration, Settings, Studio, two or three presets (amber night, neon side
   street, blue hour), cost, the live check.
 

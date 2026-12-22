@@ -40,12 +40,15 @@ so a mode whose catalogue was empty could never be rebuilt (every file "failed" 
   until then it holds a Custom-only seed list, and a mode that cannot be read keeps it and is read again, so the
   rule above holds for every mode. A read made while any catalogue (or the shared tree's first bootstrap) is being
   built never builds another mode.
-- Stored presets carry the preset's identity and the catalogue's signature (`preset_references`), resolved by name
-  after a catalogue change, repaired once at load, with a bridge for older profiles
-  (`Docs/Architecture/Persisted_Input_Compatibility.md`, "Visualizer preset references"); the Settings mode page
-  reloads presets that changed on disk since the process loaded them. Update, 19 Dec 2026: that check runs on the
-  catalogue's disk owner thread, and the open page follows the reload it reports
-  (`Docs/Architecture/Settings_Architecture.md`, rule 8).
+- Stored presets carry the preset's identity and the catalogue's signature (`preset_references`), resolved by name after
+  a catalogue change, repaired once at load, with a bridge for older profiles
+  (`Docs/Architecture/Persisted_Input_Compatibility.md`, "Visualizer preset references"); the Settings mode page reloads
+  presets that changed on disk since the process loaded them. Update, 19 Dec 2026: that check runs on the catalogue's
+  disk owner thread, and the open page follows the reload it reports (`Docs/Architecture/Settings_Architecture.md`, rule
+  8). Update, 22 Dec 2026: two writers still stored the slot alone, so a choice made after a preset was saved or
+  imported in the same run could snap back to the old one; every choice now goes through `preset_choice`. A profile
+  older than the references that shows it was on Custom (its values are its Custom entry's) is stored as Custom at its
+  first load.
 - No guard over the preset tree: presets are deleted and renamed freely; a stored reference to a preset that no
   longer exists falls back to Preset 1 with one log line.
 - Tests: `tests/test_visualizer_preset_unreadable_folder.py`, `tests/test_visualizer_preset_references.py`

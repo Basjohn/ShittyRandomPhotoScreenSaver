@@ -255,21 +255,28 @@ def test_range_rows_leave_room_to_drag_and_take_one_line_in_a_panel(studio_root,
 def test_a_panel_with_more_below_shows_its_scroll_bar_beside_the_fields(studio_root, mode):
     root = studio_root(mode)
     bridge = studio_root.bridge
-    cut_off = 0
-    for workspace in bridge._schema.workspaces:
-        bridge.setWorkspace(workspace.id)
-        _settle(root)
-        for panel in _items(root, "dashboardPanel"):
-            if not _shown(panel):
-                continue
-            (scroll,) = _items(panel, "inspectorScroll")
-            (bar,) = _items(panel, "inspectorScrollBar")
-            more = scroll.property("contentHeight") > scroll.height() + 0.5
-            cut_off += more
-            assert bar.isVisible() is more, workspace.id
-            assert bar.mapToScene(QPointF(0., 0.)).x() >= _right_edge(scroll)
-            assert _right_edge(bar) <= _right_edge(panel)
-    assert cut_off, "precondition: some panel holds more than it shows at this window size"
+
+    def cut_off():
+        found = 0
+        for workspace in bridge._schema.workspaces:
+            bridge.setWorkspace(workspace.id)
+            _settle(root)
+            for panel in _items(root, "dashboardPanel"):
+                if not _shown(panel):
+                    continue
+                (scroll,) = _items(panel, "inspectorScroll")
+                (bar,) = _items(panel, "inspectorScrollBar")
+                more = scroll.property("contentHeight") > scroll.height() + 0.5
+                found += more
+                assert bar.isVisible() is more, workspace.id
+                assert bar.mapToScene(QPointF(0., 0.)).x() >= _right_edge(scroll)
+                assert _right_edge(bar) <= _right_edge(panel)
+        return found
+    found = cut_off()
+    if not found:                                                            # a mode of few controls: a lower window
+        root.setHeight(root.height() * 0.6)
+        found = cut_off()
+    assert found, "precondition: some panel holds more than it shows at this window size"
 
 
 @pytest.mark.parametrize("mode", [entry.mode_id for entry in studio_modes()])

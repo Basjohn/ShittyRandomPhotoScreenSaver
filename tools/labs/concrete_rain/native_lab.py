@@ -16,6 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path[:0] = [str(ROOT), str(ROOT / "native" / "core" / "python")]
+from tools import artifact_paths, evidence_media  # noqa: E402
 HOME = {"u_street_eye": [1.1, 1.04, 0.0, 0.72], "u_street_aim": [0.0, 0.128, 0.0, 0.0]}
 
 
@@ -29,11 +30,19 @@ def main() -> int:
     ask.add_argument("--view", default="", help="yaw,pitch,x,y,z added to the home view (degrees, metres)")
     ask.add_argument("--waves", nargs="*", default=[], help="the voice's waves: age,strength")
     ask.add_argument("--hits", nargs="*", default=[], help="strikes: x,z,strength,age")
+    ask.add_argument("--leaves", nargs=2, type=float, default=[0.5, 0.4], help="how many lie and float, how many are in the air (0..1)")
     ask.add_argument("--play", type=Path, help="a JSON list of whole frames, each {name, member: numbers}: drawn after --frames, the kept street the same")
     ask.add_argument("--cold", nargs="*", default=[], help="packs the driver must compile anew (a number of theirs changed), to time that")
-    ask.add_argument("--out", type=Path, required=True)
+    ask.add_argument("--method", choices=("dlss", "fsr"), help="the Render Method: drawn at two thirds and brought to size by it")
+    ask.add_argument("--place", choices=("corner", "alley"), default="corner")
+    ask.add_argument("--parts", action="store_true", help="also what each pass of a standing frame costs, the card held at its working clock")
+    ask.add_argument("--out", type=artifact_paths.evidence_arg, required=True, help="under .artifacts/evidence, or .artifacts/scratch/<owner>")
     args = ask.parse_args()
+    evidence_media.redirect_output(args, "out", "concrete_rain_lab")
     size = tuple(int(v) for v in args.size.split("x"))
+    if args.place == "alley":
+        from rendering.gl_programs.concrete_alley import AIM, EYE
+        HOME.update(u_street_eye=list(EYE), u_street_aim=[*AIM, 0.0, 0.0])
 
     from PySide6.QtQuick import QQuickWindow, QSGRendererInterface
     QQuickWindow.setGraphicsApi(QSGRendererInterface.GraphicsApi.Vulkan)
@@ -46,7 +55,7 @@ def main() -> int:
     import mesh_buffers
     import probe_rings
     from compute_passes import SceneSpec
-    from rendering.gl_programs.concrete_water import STRIKES, WAVES
+    from rendering.gl_programs.concrete_water import STRIKES, WAVES, lens
     from rendering.native import concrete_rain_program as rain, load
     from PIL import Image
 
@@ -57,35 +66,36 @@ def main() -> int:
         return 1
     with tempfile.TemporaryDirectory() as folder:
         salt = f"{1013904223 + 2 * (time.time_ns() % 1000003)}u"
-        packs = {name: probe_rings.bake(text.replace("1013904223u", salt) if name in args.cold else text, f"concrete_{name}", Path(folder)) for name, text in rain.texts().items()}
-    entries = (("u_street_size", "f64", 4), ("u_street_plan", "f64", 4), ("u_street_eye", "f64", 4), ("u_street_aim", "f64", 4),
-               ("u_street_ground", "f64", 4), ("u_water", "f64", 4), ("u_pour", "f64", 4), ("u_lamp_light", "f64", 32), ("u_strikes", "f64", 4 * STRIKES), ("u_waves", "f64", 4 * WAVES),
-               ("u_show", "f64", 4), (rain.STEP, "u32", 1), (rain.STREET_GROUPS, "u32", 1), (rain.STREET_GROUPS + "_x", "u32", 1),
-               (rain.MIRROR_GROUPS, "u32", 1), (rain.MIRROR_GROUPS + "_x", "u32", 1))
+        packs = {name: probe_rings.bake(text.replace("1013904223u", salt) if name in args.cold else text, f"concrete_{name}", Path(folder)) for name, text in rain.texts(args.place).items()}
+    from core.visualizer_engine.concrete_rain_native_schema import MEMBERS as entries
     schema = mesh_buffers.schema("concrete_rain_lab", entries, tuple((name, "at_most", 1024) for name, kind, _n in entries if kind == "u32" and name != rain.STEP),
                                  code=226)
     waves = [v for n, one in enumerate(args.waves) for v in (*map(float, one.split(",")), float(n), 0.0)]
     hits = [float(v) for one in args.hits for v in one.split(",")]
     rows = rain.band_rows(size, args.megapixels)
     record = {**rain.plan_values(size, rows, 1, args.samples), **HOME, "u_street_ground": [1.0, 0.0, 0.0, 0.0], "u_water": [0.0] * 4,
-              "u_pour": [0.0] * 4, "u_lamp_light": [1.0] * 32, "u_strikes": hits + [0.0] * (4 * STRIKES - len(hits)), "u_waves": waves + [0.0] * (4 * WAVES - len(waves)), "u_show": [0.6, 0.085, 0.0, 0.0], rain.STEP: 0,
+              "u_pour": [0.0] * 4, "u_lamp_light": [1.0] * 32, "u_strikes": hits + [0.0] * (4 * STRIKES - len(hits)), "u_waves": waves + [0.0] * (4 * WAVES - len(waves)), "u_leaves": [*args.leaves, 0.0, 0.0], "u_show": [0.6, 0.085, 0.0, 0.0], rain.STEP: 0,
               rain.STREET_GROUPS + "_x": -(-size[0] // 8), rain.MIRROR_GROUPS + "_x": -(-size[0] // 16)}
     if args.view:
         yaw, pitch, *moved = (float(v) for v in args.view.split(","))
-        record["u_street_aim"] = [math.radians(yaw), 0.128 + math.radians(pitch), 0.0, 0.0]
-        record["u_street_eye"] = [a + b for a, b in zip(HOME["u_street_eye"], moved)] + [0.72]
-    made = rain.program(packs, size)
-    spec = SceneSpec("concrete_rain", tuple(made["passes"]), tuple(made["targets"]), (), {}, schema, record, images=made["images"])
+        record["u_street_aim"] = [HOME["u_street_aim"][0] + math.radians(yaw), HOME["u_street_aim"][1] + math.radians(pitch), 0.0, 0.0]
+        record["u_street_eye"] = [a + b for a, b in zip(HOME["u_street_eye"], moved)] + [HOME["u_street_eye"][3]]
+    made = rain.program(packs, size, args.method or None)
+    spec = SceneSpec("concrete_rain", tuple(made["passes"]), tuple(made["targets"]), (), {"u_street_lens": lens(HOME["u_street_eye"][3], size[0] / size[1])} if args.method else {}, schema, record, images=made["images"])
     host_scene._scenes().CARD = size
+    if args.method:
+        core.module.upscale_prepare(args.method)
+        core.module.stage_control("upscale_wait_ready", True)
     engine = QQmlEngine()
     host = mbc._host(core, card=size)
     scene = host_scene.Scene(core, engine, host, spec)
+    scene.mode.card({**mbc._card(size, 1.0), "scene_item": [0.0, 0.0, *map(float, size)]})      # as the route's: what an upscaled scene is sized by
     args.out.mkdir(parents=True, exist_ok=True)
     try:
         bands = -(-size[1] // rows)
 
         def picture(name: str, **changes) -> None:
-            Image.fromarray(scene.pixels(app, **changes)[..., :3]).save(args.out / f"{name}.png")
+            Image.fromarray(scene.pixels(app, **changes)[-size[1]:, :, :3]).save(args.out / f"{name}.png")
 
         def costs() -> list[float]:
             return [row.nanoseconds / 1e6 for row in (host.gpu_samples() or [])]
@@ -119,7 +129,25 @@ def main() -> int:
             picture(f"frame_{n}", u_water=[when, falls, stir, haze], u_pour=[pour, steam, 0.0, 0.0])
         for frame in json.loads(args.play.read_text(encoding="utf-8")) if args.play else ():
             picture(frame.pop("name"), **frame)
-        for name, spent in (("marching", marching), ("standing", costs())):
+        if args.method:
+            print("upscaler:", core.module.upscale_state()[:600])
+        standing = costs()
+        if args.parts:
+            core.module.stage_control("time_scene_passes", True)
+            host.set_load(width=2048, height=2048, draws=60, iterations=64)
+            parts: dict[int, dict[int, float]] = {}
+            for n in range(60):
+                scene.publish(u_water=[2.4 + n / 60.0, falls, stir, haze], u_pour=[pour, steam, 0.0, 0.0])
+                scene.mode.update()
+                host.frames(1)
+                for row in host.gpu_samples() or []:
+                    if row.pass_index >= 0:
+                        spent = parts.setdefault(row.pass_index, {})
+                        spent[row.frame] = spent.get(row.frame, 0.0) + row.milliseconds
+            core.module.stage_control("time_scene_passes", False)
+            each = {made["passes"][n].name: statistics.median(spent.values()) for n, spent in sorted(parts.items())}
+            print("parts:", ", ".join(f"{name} {spent:.2f}" for name, spent in each.items()), f"= {sum(each.values()):.2f} ms")
+        for name, spent in (("marching", marching), ("standing", standing)):
             if spent:
                 spent.sort()
                 print(f"{name}: {len(spent)} frames, median {statistics.median(spent):.2f} ms, 95 % {spent[int(0.95 * (len(spent) - 1))]:.2f} ms")
@@ -130,4 +158,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(evidence_media.finish(main()))

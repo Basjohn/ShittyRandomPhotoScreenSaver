@@ -520,6 +520,40 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         # Python renderer (rules (a) and (b); layer T waits for Display 1).
         renderer_backends=("opengl", "vulkan"),
     ),
+    # Concrete Rain (Docs/Tasks/Design/Concrete_Rain.md), native only: a night street marched once, its water drawn every
+    # frame. Its kept street asks for compute and storage images, so it is a Vulkan mode (the default backends).
+    VisualizerModeDescriptor(
+        "concrete_rain",
+        "Concrete Rain",
+        "_concrete_rain_preset_slider",
+        ("concrete_rain_",),
+        _REFLOWING_CARDED_POLICY,
+        frame_runtime_module="widgets.spotify_visualizer.concrete_rain_frame_runtime",
+        frame_runtime_class="ConcreteRainFrameRuntime",
+        settings_builder_module="ui.tabs.media.concrete_rain_builder",
+        settings_builder_factory="build_concrete_rain_ui",
+        capture_module="widgets.spotify_visualizer.concrete_rain_capture",
+        capture_factory="capture_concrete_rain",
+        # It reads the passage, the fixed-scale body bands and the bus's onsets, all ahead of the sensitivity and
+        # noise-floor stage, as Waveform does.
+        technical_setting_suffixes=("bar_count", "audio_block_size", "input_gain"),
+        rainbow_controls=False,
+        shared_bar_appearance=False,
+        raw_musical_signals=True,
+        view_orbit_settings=("concrete_rain_turn", "concrete_rain_tilt"),
+        view_orbit_steps=(0.1, 0.05),          # a degree and half a degree (``concrete_rain_camera.UNIT_DEG``)
+        view_orbit_turn_wraps=False,
+        framed_camera="core.settings.concrete_rain_camera:SPEC",
+        quality_features=(('render_method', 'DLSS or FSR: the street with the water on it drawn at two thirds and'
+                                            ' upscaled; leaves, falling and thrown water at full size'),),
+        # The pan's envelope is ``concrete_rain_camera.PAN_LIMIT`` to each side.
+        scene_pan_envelope=(0.5, 0.5, 0.5, 0.4, 0.6),
+        scene_transform_settings=("concrete_rain_scene_scale", "concrete_rain_scene_pan_x", "concrete_rain_scene_pan_y"),
+        prepared_reveal=True,
+        geometry_kind="planar",
+        layout_profile="planar",
+        supports_expanded_display=True,
+    ),
 )
 
 # Registered modes not yet offered: never selectable, cycled, shown in Guided Setup or the 3D Quality tab, and given no

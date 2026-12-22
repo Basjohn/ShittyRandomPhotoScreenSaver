@@ -20,6 +20,7 @@ from core.settings.framed_camera import FRAMED_MAX_HORIZONTAL_FOV_DEG, tan_half_
 from core.settings.visualizer_mode_registry import (
     VisualizerClipPolicy,
     VisualizerShellPolicy,
+    get_visualizer_mode_descriptor,
     get_visualizer_presentation_policy,
     iter_all_visualizer_mode_descriptors,
 )
@@ -275,7 +276,7 @@ def test_published_logical_frames_are_identical_ordinary_and_expanded(qt_app, lo
     ``test_visualizer_engine_worker`` replays them. Nothing else of the display-wide record reaches the frames. Where
     neither feeds a mode, both reduce to identical frames."""
     clip = looped_clip
-    if mode == "waveform_ribbon":
+    if get_visualizer_mode_descriptor(mode).raw_musical_signals:
         from tools.expanded_visualizer_evidence import shipped_clip
 
         clip = shipped_clip(4.0)              # native PCM on every frame (its raw musical lanes need it)

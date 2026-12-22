@@ -294,6 +294,25 @@ VISUALIZER_CROP_MARGIN = 0.01
 VISUALIZER_STAGE_FRACTION = 0.7
 
 
+def fit_wallpaper(path: Path, size: tuple[int, int]):
+    """``path`` as the product shows a wallpaper on a display of ``size``: its decode and its Fill crop."""
+    from rendering.display_modes import DisplayMode
+    from rendering.image_quality import decode_image, process_image
+
+    return process_image(decode_image(str(path)), size, DisplayMode.FILL.value, "lanczos", False)
+
+
+def wallpaper_backdrop(picture, name: str):
+    """The fitted wallpaper as a reflective mode samples the photograph behind its card."""
+    from rendering.quick.image_state import PresentationImage
+    from widgets.spotify_visualizer.backdrop import make_visualizer_backdrop
+
+    width, height = picture.size
+    return make_visualizer_backdrop(PresentationImage(
+        identity=f"capture_wallpaper:{name}", source_path="", logical_size=(width, height), device_pixel_ratio=1.0,
+        pixel_size=(width, height), row_stride=width * 4, rgba8=picture.convert("RGBA").tobytes()))
+
+
 def showcase_presentation(mode_id: str, size: tuple[int, int]):
     """The presentation a Visualizer showcase is drawn through: the product's canonical card, uniformly scaled.
 
@@ -344,9 +363,10 @@ def _require_capture_ready(mode_id: str, snapshot, index: int) -> None:
         raise RuntimeError(f"Waveform snapshot {index} cannot be published: {reason}")
 
 
-def content_box(frames: list[Path], background: tuple[int, int, int], margin: float) -> tuple[int, int, int, int] | None:
-    """The union over ``frames`` of the pixels that differ from ``background``, grown by ``margin`` of the longer side
-    and kept inside the frame with even dimensions; ``None`` when nothing was drawn."""
+def content_box(frames: list[Path], background, margin: float) -> tuple[int, int, int, int] | None:
+    """The union over ``frames`` of the pixels that differ from ``background`` (one colour, or a picture of the
+    frame's size), grown by ``margin`` of the longer side and kept inside the frame with even dimensions; ``None``
+    when nothing was drawn."""
     import numpy as np
     from PIL import Image
 
@@ -372,7 +392,8 @@ def content_box(frames: list[Path], background: tuple[int, int, int], margin: fl
 
 
 def capture_frames(case: MediaCase, directory: Path, *, size: tuple[int, int], fps: int,
-                   duration_ms: int, clip=None, start_seconds: float = 0) -> list[Path]:
+                   duration_ms: int, clip=None, start_seconds: float = 0,
+                   wallpaper: Path | None = None) -> list[Path]:
     """Capture with the selected mode's workerless arena and raw-PCM replay contexts."""
     with ExitStack() as scope:
         if case.kind == "visualizer":
@@ -388,11 +409,12 @@ def capture_frames(case: MediaCase, directory: Path, *, size: tuple[int, int], f
 
                 scope.enter_context(in_process_drift_arena())
         return _capture_frames(case, directory, size=size, fps=fps, duration_ms=duration_ms,
-                               clip=clip, start_seconds=start_seconds)
+                               clip=clip, start_seconds=start_seconds, wallpaper=wallpaper)
 
 
 def _capture_frames(case: MediaCase, directory: Path, *, size: tuple[int, int], fps: int,
-                    duration_ms: int, clip=None, start_seconds: float = 0) -> list[Path]:
+                    duration_ms: int, clip=None, start_seconds: float = 0,
+                    wallpaper: Path | None = None) -> list[Path]:
     from tools.native_transition_capture import NativeTransitionCapture, _close_host_at_exit, ensure_application
     from tools.transition_contact_sheet import fixture_images
     from PIL import Image
@@ -409,7 +431,12 @@ def _capture_frames(case: MediaCase, directory: Path, *, size: tuple[int, int], 
         ensure_application()
         _close_host_at_exit()                   # the tool runs no event loop: its kept host would hold the exit
         reserve_hidden_host(width, height)      # reserve the tool's output extent independently of screen bounds
-        capture = NativeFrameCapture(background=VISUALIZER_BACKGROUND)
+        stage, picture = VISUALIZER_BACKGROUND, None
+        if wallpaper is not None:
+            stage = fit_wallpaper(wallpaper, size)
+            picture = directory / "wallpaper.png"
+            stage.save(picture)
+        capture = NativeFrameCapture(background=VISUALIZER_BACKGROUND, picture=picture and str(picture))
     frames = []
     try:
         if case.kind == "transition":
@@ -438,8 +465,9 @@ def _capture_frames(case: MediaCase, directory: Path, *, size: tuple[int, int], 
                        if case.identity == "waveform_ribbon" else {})
             result = replay_clip(clip, case.identity, preset=case.preset, snapshots_at=indices, **options)
             descriptor = get_visualizer_mode_descriptor(case.identity)
-            backdrop = VisualizerBackdrop(identity="release_transition_fixture", size=size,
-                                          rgba=fixture_images(width, height)[0].convert("RGBA").resize(size).tobytes())
+            backdrop = (wallpaper_backdrop(stage, wallpaper.name) if wallpaper is not None else VisualizerBackdrop(
+                identity="release_transition_fixture", size=size,
+                rgba=fixture_images(width, height)[0].convert("RGBA").resize(size).tobytes()))
             # Room for 3D overflow around the card; the crop removes the rest.
             item_width, item_height = presentation.outer_rect[2:]
             # The card's item lies at the stage's top-left inset (the old GL matrix's offset), at the capture's size, on
@@ -462,7 +490,7 @@ def _capture_frames(case: MediaCase, directory: Path, *, size: tuple[int, int], 
                 path = directory / f"{ordinal:06d}.png"
                 image.save(path)
                 frames.append(path)
-            box = content_box(frames, VISUALIZER_BACKGROUND, VISUALIZER_CROP_MARGIN)
+            box = content_box(frames, stage, VISUALIZER_CROP_MARGIN)
             if box is not None:
                 for path in frames:
                     with Image.open(path) as image:
@@ -587,7 +615,14 @@ def main(argv=None) -> int:
     parser.add_argument("--fps", type=int, default=30)
     parser.add_argument("--max-bytes", type=int, default=None,
                         help="optional byte ceiling (default: none for transitions, 10 MiB for Visualizers)")
+    parser.add_argument("--wallpaper", type=Path,
+                        help="a picture behind the Visualizer, fitted as the product fits a wallpaper (default: the "
+                             "showcases' plain dark grey)")
     args = parser.parse_args(argv)
+    if args.wallpaper is not None and args.kind != "visualizer":
+        parser.error("--wallpaper stands behind Visualizers only (--kind visualizer)")
+    if args.wallpaper is not None and not args.wallpaper.is_file():
+        parser.error(f"the wallpaper is missing (never substituted): {args.wallpaper}")
     transitions_only = args.kind == "transition"
     if args.output_dir is None and not args.list and args.kind in ("transition", "visualizer"):
         args.output_dir = TRANSITION_OUTPUT if transitions_only else VISUALIZER_OUTPUT
@@ -671,6 +706,8 @@ def main(argv=None) -> int:
                 options = {"capture_width": args.capture_width, "width": args.width, "fps": args.fps,
                            "max_bytes": max_bytes, "duration_ms": duration_ms, "start_seconds": args.start_seconds,
                            "endpoint_hold_ms": hold_ms}
+                if args.wallpaper is not None:
+                    options["wallpaper_sha256"] = hashlib.sha256(args.wallpaper.read_bytes()).hexdigest()
             digest = fingerprint(case, current_source, options, clip_hash)
             entry = manifest["entries"].get(case.key, {})
             target = output / case.filename
@@ -694,9 +731,11 @@ def main(argv=None) -> int:
                     metadata["scene_pair"], metadata["seeds"] = list(pair), [seed, return_seed(case, duration_ms, seed)]
                 else:
                     frames = capture_frames(case, Path(temporary) / "frames", size=capture_size, fps=args.fps,
-                                            duration_ms=duration_ms, clip=clip, start_seconds=args.start_seconds)
+                                            duration_ms=duration_ms, clip=clip, start_seconds=args.start_seconds,
+                                            wallpaper=args.wallpaper)
                     metadata = encode_webp(frames, encoded, duration_ms=duration_ms, max_bytes=max_bytes,
                                            width=width, fps=args.fps, hold_ms=hold_ms)
+                    metadata["wallpaper"] = args.wallpaper.name if args.wallpaper is not None else None
                 after_source = _source_attribution()
                 after_source["captured"] = "after_capture"
                 if after_source["unavailable"] or after_source.get("source_tree_sha256") != current_source.get("source_tree_sha256"):

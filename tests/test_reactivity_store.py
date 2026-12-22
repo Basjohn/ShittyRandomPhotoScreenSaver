@@ -190,7 +190,9 @@ def test_material_is_admitted_and_each_mode_has_its_tiers_canonical_take():
         # Every problem is a declared window still to be selected or a run the tools cannot make yet (17 C), never a
         # missing recording, an undeclared window or layer.
         assert all("not yet selected" in p or "section 17 C" in p for p in rs.material_problems(mode, manifest)), mode
-    assert all(rs.fixture(mode) is not None for mode, level in rs.TIERS.items() if level == 1)
+    # A deferred mode has no baseline and is refused one (``scoped_material``): it has no settings to be judged on yet.
+    assert all(rs.fixture(mode) is not None for mode, level in rs.TIERS.items()
+               if level == 1 and mode not in rs.DEFERRED_MODES)
 
 
 def test_a_challenge_window_is_fixed_and_reaches_only_the_modes_it_names():

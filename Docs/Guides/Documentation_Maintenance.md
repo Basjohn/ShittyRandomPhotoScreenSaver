@@ -26,6 +26,9 @@ QWidget/GL details as current source authority. Mark exceptionally protected inc
 | `Docs/Guides/` | maintained how-to/change procedures |
 | `Docs/Reference/` | current lookup/reference/harness material |
 | `Docs/Historical_Bugs/` | permanent regression, root-cause and failed-method evidence |
+| `Docs/Historical_Work/` | records of finished work that future work will come back to ([Completed plans](#completed-plans)); not instructions |
+| `Docs/Future_Work/` | designs and research routed by `Future_Work.md` or the plan; some hold decisions in force (their own Scope section says so) |
+| `Docs/Audits/` | dated evidence, never an authority |
 | `Docs/TestSuite.md` | live test inventory/status authority |
 | `Docs/Guides/Test_Durability.md` | test-authoring authority for mutable versus intentionally exact expectations |
 | `Docs/Architecture/Persisted_Input_Compatibility.md` | persisted-input compatibility-bridge guard (user-data protection, horizon-gated — not a backlog) |

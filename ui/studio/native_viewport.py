@@ -31,7 +31,8 @@ from PySide6.QtQuick import QQuickItem, QQuickWindow, QSGNode, QSGSimpleRectNode
 from core.logging.logger import get_logger
 from rendering.native.extruded_spectrum_values import Reflection, backdrop_identity
 from rendering.quick.visualizer.native_capture import CaptureIdentity, DrawWatch, NativeFrameCapture, capture_ratio
-from rendering.quick.visualizer.native_route import GENERIC_MODE_HELD, NativeVisualizerRoute, _content_kind
+from rendering.quick.visualizer.native_route import (
+    GENERIC_MODE_HELD, NativeVisualizerRoute, _content_kind, _extruded_spectrum_held)
 
 logger = get_logger(__name__)
 
@@ -65,7 +66,9 @@ class StudioReflection(Reflection):
 class StudioVisualizerRoute(NativeVisualizerRoute):
     """The screensaver's native Visualizer route with the Studio's two rules (module docstring)."""
 
-    held_factories = {mode_id: StudioReflection for mode_id in GENERIC_MODE_HELD}
+    #: The reflecting modes' environments are the Studio's; any other held state is the screensaver's own.
+    held_factories = {mode_id: StudioReflection if factory is _extruded_spectrum_held else factory
+                      for mode_id, factory in GENERIC_MODE_HELD.items()}
     late_first_frame_fades = False
 
     def admission_flags(self, logical: Any) -> int:
@@ -163,6 +166,7 @@ class NativeStudioViewport(QQuickItem):
         self._published_count = 0
         self._drawn_at = 0
         self._watch = DrawWatch()
+        self._seen_serial = 0           # the frame at the last window frame's end (``_finish_kept_picture``)
         self._confirmed = False
         self._error = ""
         self._detached = False
@@ -406,7 +410,20 @@ class NativeStudioViewport(QQuickItem):
                 self._offered = None
                 self._sync()
                 self._request_window_frame()
+        if self._published_serial <= self._rendered_serial:
+            self._finish_kept_picture()
+        self._seen_serial = self._serial
         self._snapshot_step()
+
+    def _finish_kept_picture(self) -> None:
+        """A mode whose picture is made over many records (Concrete Rain's street) is finished while the Studio is paused:
+        the frame on screen is offered again until the picture is whole. While it plays, its frames bring it along."""
+        if self._frame is None or not self._route.records_short:
+            return
+        if self._serial == self._seen_serial:
+            self._offered = None
+            self._sync()
+        self._request_window_frame()
 
     # ----------------------------------------------------------------------------------------- the snapshots
 

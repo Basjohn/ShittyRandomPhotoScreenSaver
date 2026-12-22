@@ -50,7 +50,7 @@ def moving(text: str) -> str:
     return text.replace(head, f"{head}vec4 kelpNow;\n{_CURRENT}\n", 1).replace("void main() {", "void kelpMain() {") + _LAST
 
 
-MOVE_FRAGMENT = """#version 460 core
+_MOVE_FRAGMENT = """#version 460 core
 uniform sampler2D uSceneDepth;
 uniform vec2 uFrameSize;
 uniform vec2 u_upscale_jitter;
@@ -70,8 +70,8 @@ def move_family(ground: str):
     """One ground's stalks and leaves with their own motion, converted: ({key: text}, their one block)."""
     drawn = kelp.HABITAT_SOURCES if ground == "kelp" else shelf_vertices()
     texts = {f"{name}_vertex": moving(drawn[f"{name}_vertex"]) for name in ("stem", "leaf")}
-    return portable_family({**texts, "move": MOVE_FRAGMENT}, (("stem_vertex", ("move",)), ("leaf_vertex", ("move",))),
+    return portable_family({**texts, "move": _MOVE_FRAGMENT}, (("stem_vertex", ("move",)), ("leaf_vertex", ("move",))),
                            block="EbKelpMove", samplers=MOTION_SAMPLERS)
 
 
-__all__ = ["GROUNDS", "MOVE_FRAGMENT", "move_family", "moving"]
+__all__ = ["GROUNDS", "move_family", "moving"]

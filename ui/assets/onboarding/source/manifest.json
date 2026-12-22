@@ -633,6 +633,14 @@
         784,
         518
       ]
+    },
+    {
+      "mode_id": "concrete_rain",
+      "path": "visualizer_concrete_rain.png",
+      "size": [
+        784,
+        518
+      ]
     }
   ],
   "borderless": [
@@ -657,5 +665,5 @@
     "widgets": "native core hidden host, widget scene worker",
     "transitions": "native core hidden host, transition worker"
   },
-  "total_bytes": 27380825
+  "total_bytes": 27818541
 }

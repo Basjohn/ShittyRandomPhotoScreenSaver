@@ -42,6 +42,9 @@ def test_store_metadata_accepts_only_exact_appid_and_verified_artwork_host():
     assert parse_store_metadata(valid, 101) == ("The Named Game", url)
     assert parse_store_metadata(valid, 102) == ("", "")
     assert parse_store_metadata({"101": {"success": False, "data": {"name": "False"}}}, 101) == ("", "")
+    assert valid_store_artwork_url(f"{url}?t=1766361600", 101) == url         # as the Store sends it, kept without its stamp
+    for query in ("t=", "t=1&u=2", "u=2", "t=1a"):
+        assert valid_store_artwork_url(f"{url}?{query}", 101) == "", query
     assert valid_store_artwork_url("https://evil.example/steam/apps/101/header.jpg", 101) == ""
     assert valid_store_artwork_url(url.replace("/101/", "/102/"), 101) == ""
     assert valid_store_artwork_url("https://shared.akamai.steamstatic.com:bad/steam/apps/101/header.jpg", 101) == ""
