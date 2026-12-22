@@ -8,7 +8,9 @@ Nothing here touches Qt or GL.
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 
+from core.abyssal_lanterns import LanternClock, LanternControls
 from core.settings.visualizer_paths import admit_path, direction_of
 from widgets.spotify_visualizer.extruded_bubble_simulation import (
     ExtrudedBubbleControls,
@@ -98,6 +100,8 @@ def controls_from_parameters(parameters) -> ExtrudedBubbleControls:
         decay=float(parameters["extruded_bubble_decay"]),
         collision=tuple(float(v) for v in parameters["extruded_bubble_collision"]),
         collision_scope=_SCOPES[str(parameters["extruded_bubble_collision_scope"])],
+        lanterns=LanternControls(float(parameters["extruded_bubble_lanterns_speed"]), float(parameters["extruded_bubble_idle"]))
+        if parameters["extruded_bubble_lanterns"] else None,
     )
 
 
@@ -129,6 +133,7 @@ class ExtrudedBubbleFrameRuntime(RetirableFrameRuntime):
     def __init__(self, seed: int = 0x5EB0) -> None:
         super().__init__()
         self._simulation = ExtrudedBubbleSimulation(seed)
+        self._lanterns = LanternClock()        # its own memory beside the bubbles': neither reads the other
         self._onset_serial = 0
         self._identity: tuple | None = None
         self._last_ts: float | None = None
@@ -163,6 +168,7 @@ class ExtrudedBubbleFrameRuntime(RetirableFrameRuntime):
 
     def reset(self) -> None:
         self._simulation.reset()
+        self._lanterns.reset()
         self._identity = None
         self._last_ts = None
         self._latest = ExtrudedBubbleSnapshot()
@@ -193,6 +199,7 @@ class ExtrudedBubbleFrameRuntime(RetirableFrameRuntime):
         token = (tuple(identity), tuple(source_identity))
         if token != self._identity or (self._last_ts is not None and now < self._last_ts):
             self._simulation.reset()
+            self._lanterns.reset()
             self._identity = token
             self._last_ts = None
         source_ready = tuple(source_identity) == tuple(identity)[1:] and all(v >= 0 for v in identity)
@@ -211,6 +218,9 @@ class ExtrudedBubbleFrameRuntime(RetirableFrameRuntime):
                            tuple(body_bands) if live else (0.0, 0.0, 0.0),
                            bool(play_ramping) if live else False)
         self._latest = self._simulation.advance(music, controls)
+        if controls.lanterns is not None:
+            self._latest = replace(self._latest, lanterns=self._lanterns.advance(
+                dt, controls.lanterns, live, music.body_bands, music.onsets))
         return self._latest
 
 

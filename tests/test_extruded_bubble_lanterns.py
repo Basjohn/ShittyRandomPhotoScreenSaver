@@ -1,0 +1,396 @@
+"""Extruded Bubble's Abyssal Lanterns (N4.m): the chains follow one path at any frame rate, a hit runs down them, and what
+glass shows of them is a bounded reflection on the side the lantern stands.
+
+The product's own entry and its light on glass run here in OpenGL on this file's own numbers; nothing here is a preset's.
+"""
+from __future__ import annotations
+
+import math
+import os
+import re
+from pathlib import Path
+
+import numpy as np
+import pytest
+from OpenGL import GL as gl
+
+from core import abyssal_lanterns as clock
+from rendering.gl_programs import extruded_bubble_lanterns as lanterns
+
+_MODULE = Path(__file__).resolve().parents[1] / "release" / "native_module"
+_P = "extruded_bubble_"
+
+
+# --- the clock ------------------------------------------------------------------------------------------------------
+
+def _run(rate: int, seconds: float, *, hits=(), bands=lambda _t: (0.5, 0.5, 0.5), live=lambda _t: True):
+    """The clock stepped ``rate`` times a second; ``hits``: (when, kind, weight)."""
+    made, controls, waiting = clock.LanternClock(), clock.LanternControls(), sorted(hits)
+    numbers = ()
+    for n in range(1, round(seconds * rate) + 1):
+        now, due = n / rate, []
+        while waiting and waiting[0][0] <= now + 1e-9:
+            due.append(waiting.pop(0)[1:])
+        numbers = made.advance(1.0 / rate, controls, live(now), bands(now), tuple(due))
+    return numbers
+
+
+def _hits(numbers, part: int) -> list[tuple[float, float]]:
+    ages, strengths = numbers[5:5 + 24], numbers[29:]
+    return [(ages[8 * part + i], strengths[8 * part + i]) for i in range(clock.HITS) if strengths[8 * part + i] > 0.0]
+
+
+def test_the_frame_rate_changes_neither_the_swim_nor_the_glow_nor_a_hits_age():
+    hits = ((1.0, "vocal_swell", 0.8), (1.5, "kick", 1.0), (2.0, "snare", 0.6))
+    # The music turns loud just before the end: the levels are compared on their way, not where any pace would settle.
+    turn = lambda t: (0.9, 0.6, 0.8) if t > 2.8 + 1e-9 else (0.2, 0.2, 0.2)
+    slow, fast = (_run(rate, 3.0, bands=turn, hits=hits) for rate in (30, 240))
+    assert slow[0] == pytest.approx(fast[0], rel=2e-3) and slow[0] > 0.5
+    assert slow[1:5] == pytest.approx(fast[1:5], abs=1e-3)
+    assert slow[5:] == pytest.approx(fast[5:], abs=1e-6)
+
+
+def test_each_part_hears_its_own_hits_and_the_accent_after_a_ghost_note_is_never_lost():
+    numbers = _run(60, 2.0, hits=((1.0, "kick", 0.1), (1.1, "kick", 1.0), (1.2, "kick", 0.9), (1.0, "vocal_swell", 0.7), (1.5, "other", 1.0)))
+    bass = _hits(numbers, 1)
+    assert len(bass) == 2 and bass[0][1] > 3.0 * bass[1][1]                  # the ghost, its accent, and not the roll after it
+    assert len(_hits(numbers, 0)) == 1 and not _hits(numbers, 2)
+
+
+def test_a_hit_still_running_is_never_dropped_for_a_new_one():
+    made, controls, seen = clock.LanternClock(), clock.LanternControls(), {}
+    for n in range(600):
+        before = {round(age + 1 / 60, 6): strength for age, strength in _hits(made.numbers(), 1)}
+        numbers = made.advance(1 / 60, controls, True, (1.0, 1.0, 1.0), (("kick", (n % 7 + 1) / 7),))
+        now = {round(age, 6): strength for age, strength in _hits(numbers, 1)}
+        assert all(age in now for age in before if age < clock.HIT_LIFE - 0.02)
+        seen = now
+    assert seen
+
+
+def test_loud_music_never_pins_a_level_and_silence_lets_go_but_keeps_swimming():
+    loud = _run(60, 6.0, bands=lambda _t: (1.0, 1.0, 1.0))
+    louder = _run(60, 6.0, bands=lambda _t: (1.3, 1.3, 1.3))
+    assert all(a < b < 1.0 for a, b in zip(loud[1:4], louder[1:4]))
+    ended = _run(60, 12.0, bands=lambda _t: (1.0, 1.0, 1.0), live=lambda t: t < 6.0)
+    assert max(ended[1:4]) < 0.01 and ended[0] > loud[0] + 0.5
+
+
+@pytest.mark.parametrize("step", [(-0.1, (0.0, 0.0, 0.0)), (math.nan, (0.0, 0.0, 0.0)), (0.1, (0.0, math.inf, 0.0))])
+def test_the_clock_refuses_time_that_goes_back_and_sound_that_is_no_number(step):
+    with pytest.raises(ValueError):
+        clock.LanternClock().advance(step[0], clock.LanternControls(), True, step[1])
+
+
+def test_the_record_refuses_a_clock_of_another_length():
+    from rendering.native.extruded_bubble_values import lantern_values
+
+    assert not any(any(value) for value in lantern_values((), 0).values())
+    with pytest.raises(ValueError):
+        lantern_values((0.0,) * (clock.NUMBERS - 1), 0)
+
+
+# --- the entry ------------------------------------------------------------------------------------------------------
+
+def _std140(fields: str, values: dict) -> bytes:
+    """The block's bytes, every member by its name."""
+    sizes, out = {"float": (1, 1), "vec2": (2, 2), "vec3": (3, 4), "vec4": (4, 4), "mat3": (12, 4)}, []
+    for kind, name in re.findall(r"^\s*(float|vec[234]|mat3) (\w+);", fields, re.M):
+        size, align = sizes[kind]
+        out += [0.0] * (-len(out) % align)
+        value = np.atleast_1d(np.asarray(values[name], np.float32))
+        out += list(np.pad(value.reshape(3, 3).T, ((0, 0), (0, 1))).reshape(-1)) if kind == "mat3" else list(value)
+        assert value.size == (9 if kind == "mat3" else size), name
+    return np.asarray(out + [0.0] * (-len(out) % 4), np.float32).tobytes()
+
+
+class _Entry:
+    def __init__(self) -> None:
+        from rendering.quick.render.gl_resources import compile_compute_program
+        from tools.labs.render_target import OffscreenRenderTarget
+
+        self.capture = OffscreenRenderTarget(16, 16)
+        self.program = compile_compute_program(lanterns.compute_texts()["eb_lanterns.comp"], label="lanterns")
+        self.glass = compile_compute_program(_GLASS, label="lanterns on glass")
+        self.rows, self.bubbles, self.block, self.out = (int(gl.glGenBuffers(1)) for _ in range(4))
+
+    def place(self, swim: float, *, colonies: int = 6, bubbles=(), levels=(0.5, 0.5, 0.5), hits=(), **changes) -> tuple[np.ndarray, np.ndarray]:
+        """(each lantern's four rows, each link's four rows) after one run; ``hits``: (part, age, strength)."""
+        ages, strengths = np.full(24, 99.0), np.zeros(24)
+        for n, (part, age, strength) in enumerate(hits):
+            ages[8 * part + n], strengths[8 * part + n] = age, strength
+        given = {"shells_u_world_to_view": np.eye(3), "shells_u_eye": (0.0, 0.0, 15.0), "shells_u_absorb": (0.0, 0.0, 0.0),
+                 "beads_u_stream_world": (0.0, 1.0, 0.0), "beads_u_stream_across": (1.0, 0.0, 0.0), "beads_u_stream_depth": (0.0, 0.0, 1.0),
+                 "lantern_counts": (len(bubbles), 0.0, swim, 0.0), "lantern_levels": (*levels, 0.0),
+                 **{f"lantern_ages_{i}": ages[4 * i:4 * i + 4] for i in range(6)}, **{f"lantern_hits_{i}": strengths[4 * i:4 * i + 4] for i in range(6)},
+                 **{f"lantern_colour_{i}": (1.0, 1.0, 1.0) for i in range(3)}, "lantern_colonies": colonies, "lantern_size": 1.0,
+                 "lantern_reach": 4.0, "lantern_glow": (0.3, 1.0), "lantern_on_glass": 1.0, "lantern_in_water": 1.0,
+                 "lantern_pulse": 1.0, "lantern_hold": 1.0, **changes}
+        block = _std140(lanterns._FIELDS_GLSL, given)
+        gl.glBindBuffer(gl.GL_UNIFORM_BUFFER, self.block)
+        gl.glBufferData(gl.GL_UNIFORM_BUFFER, len(block), block, gl.GL_DYNAMIC_DRAW)
+        gl.glBindBufferBase(gl.GL_UNIFORM_BUFFER, lanterns.BLOCK_BINDING, self.block)
+        poison = np.full(lanterns.BUFFER_BYTES // 4, 1.0e30, np.float32)     # nothing may be left over from a frame before
+        for buffer, data, binding in ((self.rows, poison, 0), (self.bubbles, np.asarray([*bubbles, (0.0,) * 4], np.float32), 1)):
+            gl.glBindBuffer(gl.GL_SHADER_STORAGE_BUFFER, buffer)
+            gl.glBufferData(gl.GL_SHADER_STORAGE_BUFFER, data.nbytes, data.tobytes(), gl.GL_DYNAMIC_COPY)
+            gl.glBindBufferBase(gl.GL_SHADER_STORAGE_BUFFER, binding, buffer)
+        gl.glUseProgram(self.program)
+        gl.glDispatchCompute(lanterns.COLONIES, 1, 1)
+        rows = self._read(self.rows, lanterns.BUFFER_BYTES // 16)
+        assert np.isfinite(rows).all() and np.abs(rows).max() < 1.0e6
+        split = 1 + lanterns.LIGHT_ROWS * lanterns.LIGHTS
+        return (rows[1:split].reshape(lanterns.LIGHTS, lanterns.LIGHT_ROWS, 4),
+                rows[split:].reshape(lanterns.COLONIES, lanterns.LINKS, lanterns.LINK_ROWS, 4))
+
+    @staticmethod
+    def _read(buffer: int, rows: int) -> np.ndarray:
+        gl.glMemoryBarrier(gl.GL_ALL_BARRIER_BITS)
+        gl.glBindBuffer(gl.GL_SHADER_STORAGE_BUFFER, buffer)
+        return np.frombuffer(bytes(gl.glGetBufferSubData(gl.GL_SHADER_STORAGE_BUFFER, 0, 16 * rows)), np.float32).reshape(rows, 4)
+
+    def shine(self, lights, *, reach: float = 4.0) -> tuple[np.ndarray, np.ndarray]:
+        """A shell of one unit, ten ahead, under ``lights`` ((place in view, strength) each): its face as the product lights
+        it, (rows up, columns, rgb), and the lights it chose."""
+        rows = np.zeros((1 + lanterns.LIGHT_ROWS * lanterns.LIGHTS, 4), np.float32)
+        rows[0, :2] = len(lights), reach
+        for i, (place, strength) in enumerate(lights):
+            at = 1 + lanterns.LIGHT_ROWS * i
+            rows[at + 1], rows[at + 2, :3] = (*place, 0.4), strength
+        for buffer, data, binding in ((self.rows, rows, lanterns.LIGHT_BINDING), (self.out, np.zeros((_FACE * _FACE + 4, 4), np.float32), 5)):
+            gl.glBindBuffer(gl.GL_SHADER_STORAGE_BUFFER, buffer)
+            gl.glBufferData(gl.GL_SHADER_STORAGE_BUFFER, data.nbytes, data.tobytes(), gl.GL_DYNAMIC_COPY)
+            gl.glBindBufferBase(gl.GL_SHADER_STORAGE_BUFFER, binding, buffer)
+        gl.glUseProgram(self.glass)
+        gl.glDispatchCompute(_FACE // 8, _FACE // 8, 1)
+        found = self._read(self.out, _FACE * _FACE + 4)
+        assert np.isfinite(found).all()
+        return found[:_FACE * _FACE, :3].reshape(_FACE, _FACE, 3), found[_FACE * _FACE:]
+
+    def close(self) -> None:
+        from rendering.quick.render.gl_resources import delete_program
+
+        for program in (self.program, self.glass):
+            delete_program(program)
+        gl.glDeleteBuffers(4, [self.rows, self.bubbles, self.block, self.out])
+        self.capture.close()
+
+
+_FACE = 96
+_GLASS = ("#version 460 core\nlayout(local_size_x = 8, local_size_y = 8) in;\n"
+          "float skyNoise2(vec2 p, uint salt) { return 0.5; }\n" + lanterns.CHOICE_GLSL.replace("flat out ", "")
+          + re.sub(r"flat in vec4 \w+\[4\];\n", "", lanterns.GLASS_GLSL.replace(lanterns.FALL_GLSL, "")) + f"""
+layout(std430, binding = 5) writeonly buffer Out {{ vec4 found[]; }};
+const int FACE = {_FACE};
+""" + """
+void main() {
+    vec4 ball = vec4(0.0, 0.0, -10.0, 1.0);
+    ivec2 at = ivec2(gl_GlobalInvocationID.xy);
+    lanternsFor(ball);
+    vec2 p = (vec2(at) + 0.5) / float(FACE) * 2.0 - 1.0;
+    float r2 = dot(p, p);
+    vec3 normal = vec3(p, sqrt(max(1.0 - r2, 0.0)));
+    // A shell seen from far off: every ray straight ahead.
+    vec3 lit = r2 < 1.0 ? lanternsOnGlass(normal, vec3(0.0, 0.0, -1.0), ball.xyz + normal, ball, 0.5 * float(FACE), 0.0, 0.0) : vec3(0.0);
+    found[at.y * FACE + at.x] = vec4(lit, 1.0);
+    if (at == ivec2(0)) for (int j = 0; j < 4; ++j) found[FACE * FACE + j] = vec4(vLanternAt[j].xyz, vLanternLight[j].r);
+}
+""")
+
+
+@pytest.fixture(scope="module")
+def entry(qt_app):
+    made = _Entry()
+    yield made
+    made.close()
+
+
+def _lamps(links: np.ndarray) -> dict[int, list[int]]:
+    """Which links of each colony are its lanterns."""
+    return {colony: list(np.flatnonzero(links[colony, :, 1, 3] > 0.5)) for colony in range(lanterns.COLONIES)}
+
+
+@pytest.mark.qt
+def test_every_lantern_hangs_where_its_head_has_been(entry):
+    """All of a chain is one path: a lantern comes to where the one before it was once it has swum the way between."""
+    lights, links = entry.place(12.0)
+    lamps = _lamps(links)
+    assert all(len(found) == lanterns.LANTERNS for found in lamps.values())
+    for colony, (first, second, third) in lamps.items():
+        for later in (second, third):
+            way = lanterns.CHAIN * (later - first) / (lanterns.LINKS - 1)
+            moved, _links = entry.place(12.0 + way)
+            i = lanterns.LANTERNS * colony
+            assert moved[i + (1 if later == second else 2), 0, :3] == pytest.approx(lights[i, 0, :3], abs=2e-3)
+
+
+@pytest.mark.qt
+def test_nothing_of_a_chain_comes_or_goes_in_the_light(entry):
+    """Over a whole path and more no link jumps while it can be seen, and none is ever suddenly bright."""
+    step, before, jumps = 0.05, None, 0
+    for n in range(round(1.2 * lanterns.PATH / step)):
+        _lights, links = entry.place(n * step)
+        if before is not None:
+            moved = np.linalg.norm(links[..., 0, :3] - before[..., 0, :3], axis=-1)
+            light, was = links[..., 2, 0], before[..., 2, 0]
+            jumps += int((moved > 1.0).sum())
+            assert np.maximum(light, was)[moved > 1.0].max(initial=0.0) < 0.02
+            assert np.abs(light - was).max() < 0.12
+        before = links
+    assert jumps > 0                                                          # the paths did end, unseen
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("colonies", [0, 1, 6])
+def test_only_the_colonies_asked_for_are_there(entry, colonies):
+    lights, links = entry.place(9.0, colonies=colonies)
+    assert not links[colonies:].any() and not lights[lanterns.LANTERNS * colonies:].any()
+    assert all(links[colony, :, 0, 3].min() > 0.0 for colony in range(colonies))
+
+
+@pytest.mark.qt
+def test_a_chain_swims_round_a_bubble_in_its_way_and_keeps_off_the_eye(entry):
+    lights, _links = entry.place(12.0)
+    inside = lights[0, 0, :3]
+    ball = (*(inside + (0.2, 0.1, 0.0)), 1.2)
+    pushed, _links = entry.place(12.0, bubbles=(ball,))
+    assert np.linalg.norm(inside - ball[:3]) < 1.2 < np.linalg.norm(pushed[0, 0, :3] - ball[:3])
+    close, _links = entry.place(12.0, shells_u_eye=tuple(inside + (0.3, 0.0, 0.0)))
+    assert np.linalg.norm(close[0, 1, :3]) > 3.0
+
+
+@pytest.mark.qt
+def test_a_hit_runs_from_the_head_to_the_tail_of_its_own_part_and_is_gone(entry):
+    rest = entry.place(12.0)[1][..., 2, 0]
+    shown = rest[0] > 0.01
+    assert shown.sum() > 10
+
+    def lifted(age: float) -> np.ndarray:
+        return entry.place(12.0, hits=((0, age, 0.8),))[1][..., 2, 0]
+
+    middles = []
+    for age in (0.15, 0.5, 0.9):
+        light = lifted(age)
+        gain = np.where(shown, light[0] / np.maximum(rest[0], 1e-6) - 1.0, 0.0)
+        assert light[1:3] == pytest.approx(rest[1:3])                         # the bass and the highs heard nothing
+        assert gain.max() > 0.8
+        middles.append(float((gain * np.arange(lanterns.LINKS)).sum() / gain.sum()))
+    assert middles[0] + 3 < middles[1] and middles[1] + 3 < middles[2]
+    assert lifted(clock.HIT_LIFE) == pytest.approx(rest, rel=0.05, abs=1e-3)
+
+
+@pytest.mark.qt
+def test_the_loudest_music_leaves_a_lantern_room_to_grow(entry):
+    def brightest(strength: float) -> float:
+        return float(entry.place(12.0, levels=(1.0, 1.0, 1.0), hits=[(0, 0.1 + 0.3 * n, strength) for n in range(8)])[1][0, :, 2, 0].max())
+
+    assert brightest(0.0) < brightest(0.5) < brightest(1.0) < 3.8
+
+
+# --- the light on glass ---------------------------------------------------------------------------------------------
+
+def _middle(face: np.ndarray) -> np.ndarray:
+    """Where on the face the light lies: its middle, across and up (-1..1)."""
+    light = face.sum(-1) ** 2
+    places = (np.arange(_FACE) + 0.5) / _FACE * 2.0 - 1.0
+    return np.array([(light.sum(0) * places).sum(), (light.sum(1) * places).sum()]) / light.sum()
+
+
+@pytest.mark.qt
+def test_the_reflection_stands_on_the_lanterns_side_and_slides_round_with_it(entry):
+    for turn in np.linspace(0.0, 2.0 * np.pi, 9)[:-1]:
+        way = np.array([math.cos(turn), math.sin(turn)])
+        face, _chosen = entry.shine([((*(1.8 * way), -10.0), 1.0)])
+        middle = _middle(face)
+        assert np.dot(middle, way) > 0.45 and abs(middle[0] * way[1] - middle[1] * way[0]) < 0.12
+
+
+@pytest.mark.qt
+def test_it_is_a_reflection_and_never_a_wash(entry):
+    """Beside a lantern the rim is bright, the middle of the shell as clear as without it."""
+    places = (np.arange(_FACE) + 0.5) / _FACE * 2.0 - 1.0
+    r = np.hypot(places[None], places[:, None])
+    face = entry.shine([((1.7, 0.4, -10.0), 1.0)])[0].max(-1)
+    assert face[(r > 0.8) & (r < 1.0)].max() > 1.0
+    assert face[r < 0.6].max() < 0.02
+
+
+@pytest.mark.qt
+def test_it_falls_away_with_distance_and_many_lanterns_never_burn_out_the_glass(entry):
+    faces = [entry.shine([((away, 0.0, -10.0), 1.0)])[0] for away in (1.3, 2.0, 3.0, 6.0, 12.0, 40.0)]
+    peaks, sums = [float(face.max()) for face in faces], [float(face.sum()) for face in faces]
+    assert all(a > b for a, b in zip(peaks, peaks[1:]))                       # close by it is a shorter piece of the rim, not a dimmer one
+    assert sums[2] > 2.0 * sums[3] > 8.0 * sums[4] and sums[-1] < 1e-3 * sums[0]
+    # A hit still shows on glass right beside its lantern.
+    assert entry.shine([((1.5, 0.0, -10.0), 1.5)])[0].max() > 1.2 * entry.shine([((1.5, 0.0, -10.0), 0.6)])[0].max()
+    crowd = [((1.3 * math.cos(n), 1.3 * math.sin(n), -10.0), 3.5) for n in range(lanterns.LIGHTS)]
+    assert entry.shine(crowd)[0].max() <= 3.4
+    for place in ((0.0, 0.0, -10.0), (0.0, 0.0, -11.5), (0.0, 0.0, -8.5), (0.3, 0.0, -10.2)):      # inside, behind, before, off the middle
+        assert entry.shine([(place, 3.0)])[0].max() <= 3.4
+    assert not entry.shine([])[0].any()
+
+
+@pytest.mark.qt
+def test_the_four_strongest_are_shown_and_one_takes_anothers_place_from_nothing(entry):
+    def ring(last: float):
+        return [((2.0 + 0.5 * n, 0.0, -10.0), 1.0) for n in range(4)] + [((2.0 + last, 0.0, -10.0), 1.0)]
+
+    chosen = entry.shine(ring(4.0))[1]
+    assert sorted(chosen[:, 0]) == pytest.approx([2.0, 2.5, 3.0, 3.5])
+    # The fifth as near as the fourth: either may be shown, and both are at nothing.
+    weakest = entry.shine(ring(1.5001))[1][3]
+    assert weakest[3] == pytest.approx(0.0, abs=1e-2) and chosen[0, 3] > 0.5
+    a, b = entry.shine(ring(1.501))[0], entry.shine(ring(1.499))[0]
+    assert np.abs(a - b).max() < 0.02
+
+
+# --- the program ----------------------------------------------------------------------------------------------------
+
+def _names(program: dict) -> set[str]:
+    names = {item.name for kind in ("passes", "streams", "buffers", "images") for item in program[kind] if hasattr(item, "name")}
+    return {name for name in names if "lantern" in name}
+
+
+@pytest.mark.parametrize("base", [(4, False, False), (4, False, True), (4, True, False)])
+def test_without_lanterns_no_pass_buffer_or_stream_of_them_is_there(base):
+    from rendering.native.extruded_bubble_program import program
+
+    off, on = program(base), program((*base, "lanterns"))
+    assert not _names(off) and {"lanterns_place", "lanterns_behind", "lanterns_front"} <= _names(on)
+    assert len(on["targets"]) == len(off["targets"]) and len(on["passes"]) == len(off["passes"]) + 3
+    assert set(off["unread"]) - set(on["unread"]) >= {"lantern_counts", "lantern_levels"}
+
+
+@pytest.mark.qt
+@pytest.mark.skipif(not (os.name == "nt" and _MODULE.is_dir()), reason="the native core module is not built here")
+def test_drawn_the_lanterns_are_seen_light_the_glass_and_off_are_not_there(native_core):
+    from core.settings.default_contract import require_canonical_default
+    from rendering.quick.visualizer.native_capture import CaptureIdentity
+    from tools._native_snapshot_capture import open_capture
+    from ui.studio.extruded_bubble_adapter import ExtrudedBubbleStudioEvaluator
+    from ui.studio.native_viewport import studio_presentation, studio_snapshot
+
+    size = (480, 270)
+    extent = tuple(map(float, size))
+    capture, presentation = open_capture(*size), studio_presentation("extruded_bubble", extent, extent, (), dpr=1.0)
+    evaluator, counter = ExtrudedBubbleStudioEvaluator(), iter(range(1, 1000))
+    fixture = evaluator.fixtures()[0].id
+    base = {**dict(require_canonical_default("widgets.spotify_visualizer")), _P + "large_bubbles": (24, 24)}
+
+    def drawn(revision: int, **changes):
+        evaluator.select(fixture)
+        frame = evaluator.evaluate(4.0, {**base, **{_P + key: value for key, value in changes.items()}}, revision=revision)
+        rows = capture.capture(studio_snapshot(frame, presentation, next(counter)), CaptureIdentity("extruded_bubble"), size, dpr=1.0)
+        return np.asarray(rows)[..., :3].astype(int)
+
+    try:
+        plain = drawn(1)
+        unused = drawn(2, lanterns_glow=(2.0, 2.5), lanterns_colonies=6, lanterns_on_glass=2.0)
+        dark = drawn(3, lanterns=True, lanterns_colonies=6, lanterns_on_glass=0.0)
+        lit = drawn(4, lanterns=True, lanterns_colonies=6, lanterns_on_glass=2.0)
+    finally:
+        capture.close()
+    assert np.array_equal(plain, unused)                                     # off, their other controls draw nothing
+    assert (np.abs(dark - plain).sum(-1) > 24).mean() > 0.001
+    glass = lit - dark
+    assert (glass.sum(-1) > 12).mean() > 0.001 and glass.min() > -12          # light on glass adds, it takes nothing away

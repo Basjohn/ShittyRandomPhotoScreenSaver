@@ -194,7 +194,7 @@ Step by step:
 | N2.1 to N2.8 | N2 services and Spectrum built; remaining work and rehearsals in the N2 boxes | host adapter, frame driver, packet reader, composite, timer, rehearsal path |
 | N2b: N4.a, N3.8 jobs, N5.7a/b/c | N4.a (D13), N5.7a and N5.7b (D7) built and proved 14 Nov; N3.8 jobs built (section 4); N5.7c leftovers open | fullscreen pass, job service, background layer, backdrop pyramid |
 | N3.1 to N3.9 | N3.1 to N3.3 proved (D14 to D16); N3.4 audited/proved, remaining investigation non-blocking (D17); N3.6, N3.7 and N3.9 open; there is no N3.5 in the plan (numbering skips from N3.4 to N3.6) | targets, meshes, compute, post stages, lifetime, orientation, display move |
-| N4.b to N4.m | built: N4.b, N4.c, N4.f1, N4.g, N4.i, N4.l and the parts their modes use of N4.d, N4.e, N4.j, N4.k; open: N4.f2, N4.h, N4.m and the extensions in `Docs/Tasks/Design/` | ported with first consumer, or on the primitives track |
+| N4.b to N4.m | built: N4.b, N4.c, N4.f1, N4.g, N4.i, N4.l and the parts their modes use of N4.d, N4.e, N4.j, N4.k; candidate `[~]`: N4.m; open: N4.f2, N4.h and the extensions in `Docs/Tasks/Design/` | ported with first consumer, or on the primitives track |
 | N6.1 to N6.8 | open (`Docs/Tasks/Design/`); N6.1's field is a candidate in Neon Lake's rain (22 Dec); N6.2 has its retained-scene harness (12 Dec) and its first consumer, Kelp Cathedral (17 Dec), which grew its scene in compute instead: what of it others can take is in [Kelp Habitat](Extruded_Bubble/Kelp_Habitat.md#what-others-can-take) | native only |
 
 ## 3. Existing primitives
@@ -560,8 +560,10 @@ tested, used by a lab only"). Test: `test_scene3d_lighting.py`, `test_ribbon_lig
 potential, built without a consumer** (N4.m's box). Notes: it uses loose `uLightCount` / `uLightPosition[96]` /
 `uLightFlux[96]` uniforms, so it needs an N1.6 conversion before it can be baked, into the storage buffer its sheet
 plans (**unverified** whether the conversion is scheduled; N1.6's group list item 8b, N1.6 does not name it); it is "a
-low-frequency lighting approximation, not area-light visibility or specular reflection". Native status: not built
-(N4.m).
+low-frequency lighting approximation, not area-light visibility or specular reflection". Native status: `[~]` built for
+Extruded Bubble's Abyssal Lanterns in a form of its own (22 Dec, `rendering/gl_programs/extruded_bubble_lanterns.py`):
+18 lights in one storage buffer a compute entry writes, this irradiance on specks, rock and kelp, and a reflection on
+glass. The 96-light uniform array itself still has no product consumer.
 
 <a id="e26"></a>
 ### E26. Waveform's own fields (borderline: mode code in a shared folder)

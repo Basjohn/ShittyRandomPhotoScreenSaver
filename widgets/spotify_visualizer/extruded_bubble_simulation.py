@@ -40,6 +40,7 @@ from widgets.spotify_visualizer.extruded_bubble_drift import (
 from core.settings.visualizer_paths import direction_of, world_point
 from itertools import chain
 
+from core.abyssal_lanterns import LanternControls
 from core.constants.extruded_bubble_world import WAKE_POINTS
 from widgets.spotify_visualizer.extruded_bubble_material_paths import CHAIN_FADE_RATE, CHAINS_PER_STEP
 from widgets.spotify_visualizer.large_body_breathing import (
@@ -136,6 +137,7 @@ class ExtrudedBubbleControls:
     decay: float = 0.0                      # 0 off .. 1: the drawn radius falls slower, rises at once (displayed only)
     collision: tuple[float, float, float] = (0.4, 0.3, 0.3)   # Fuse, Pop, Bounce shares
     collision_scope: str = "all"            # "all", "big", "small" or "off"
+    lanterns: LanternControls | None = None  # Abyssal Lanterns' clock (the frame runtime's); None: off
 
 
 @dataclass(frozen=True, slots=True)
@@ -173,6 +175,7 @@ class ExtrudedBubbleSnapshot:
     drift_knots: bytes = b""               # beside drift_steps: each step's free-chain knot decisions
     particle_travel: float = 0.0           # the particles' own travel (Particle Reactivity x the stream), world units
     microbubble_travel: float = 0.0        # the microbubbles' own travel (Microbubble Reactivity x the stream)
+    lanterns: tuple[float, ...] = ()       # Abyssal Lanterns' clock, put here by the frame runtime; empty while off
 
     @property
     def count(self) -> int:

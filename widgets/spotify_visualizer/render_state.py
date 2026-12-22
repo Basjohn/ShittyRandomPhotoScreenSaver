@@ -781,6 +781,7 @@ class ExtrudedBubbleFrame:
     # plumes, wake fizz), each the stream's speed times its Reactivity, integrated.
     particle_travel: float = 0.0
     microbubble_travel: float = 0.0
+    lanterns: tuple[float, ...] = ()  # Abyssal Lanterns' clock (``core.abyssal_lanterns``); empty while they are off
 
     def __post_init__(self) -> None:
         import numpy as np
@@ -814,6 +815,11 @@ class ExtrudedBubbleFrame:
             raise ValueError("Extruded Bubble records must be whole (8 floats a bubble, 4 a cluster)")
         object.__setattr__(self, "bubbles", bubbles)
         object.__setattr__(self, "clusters", clusters)
+        if self.lanterns:
+            from core.abyssal_lanterns import NUMBERS
+            object.__setattr__(self, "lanterns", _float_tuple(self.lanterns, name="abyssal lanterns"))
+            if len(self.lanterns) != NUMBERS:
+                raise ValueError(f"Abyssal Lanterns' clock is {NUMBERS} numbers")
         stream = _float_tuple(self.stream, name="extruded bubble stream")
         if len(stream) != 3:
             raise ValueError("Extruded Bubble stream must be a 3D direction")

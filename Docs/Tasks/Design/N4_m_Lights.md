@@ -5,11 +5,13 @@
 Small lights that live in the water and really light what is near them, for Abyssal Lanterns in Extruded Bubble and
 later any 3D mode. A few chains of lanterns swim among the bubbles; a compute entry of the native core places them from
 a seed and the stream's clock, and the glass, the beads and the plants near them take their light. This page holds the
-design, its budget and what remains.
+design, what was built and where it departs from the design, its budget and what remains. Built 22 Dec, `[~]`: not
+accepted.
 
 ## Index
 
 - [The design](#the-design)
+- [As built](#as-built)
 - [Limits and budget](#limits-and-budget)
 - [What remains](#what-remains)
 - [Abyssal Lanterns lighting study](#abyssal-lanterns-lighting-study)
@@ -46,22 +48,58 @@ buffer of up to 96 loose lights filled for the shader, tested on its own; the pl
 **Settings** (Extruded Bubble, a Lanterns section): Lanterns, Colonies (1 to 6), Lantern Size, Glow (quiet to loud),
 Reach, Light On Glass, Glow In Water, Drift Speed, Pulse On Hits, three colours, Hold Colours or let them wander.
 
+## As built
+
+`[~]` 22 Dec. Controls and what they do:
+[16E](../../Reference/Visualizer_Reference.md#16e-extruded-bubble-abyssal-lanterns-22-dec-2026).
+
+- **Who does what.** `core/abyssal_lanterns.py::LanternClock` keeps what must be remembered (how far the chains swam,
+  how loud each part is held, each part's last eight hits by age) and gives it as 53 numbers a frame.
+  `rendering/gl_programs/extruded_bubble_lanterns.py` holds all the GLSL: the entry that places the links, their draw
+  and the pieces put into *copies* of the glass, speck and habitat texts. `extruded_bubble_program.py::_lanterns` wires
+  it. Record schema 4 carries the numbers. The core is unchanged (ABI 87); no target was added.
+- **A hit is an age, not a brightness.** Python never says how bright a link is; the entry reads each hit's age less the
+  time it needs to reach that link, so the run down the chain is exact at any frame rate. A roll of like hits within .3
+  s is one hit; one clearly stronger than the last always shows, so a ghost note never hides its accent.
+- **Chains go round bubbles.** The design had none of this: lanterns swam through shells. Each link is pushed off the
+  large bubbles (up to 96) by an amount that depends on its place alone, so the chain still is one curve and bends round
+  a shell, which is also what brings its light close to glass. Over the habitat it rides above the rock and stays dark
+  while its path is still under it (an entry of its own, `eb_lanterns_ground`, that reads the ground).
+- **Drawn twice.** What stands behind glass goes in before the glass takes its picture of the scene, so shells bend and
+  tint it; the rest is drawn over the glass. Both go to the card after an upscaler, so a lantern has no motion to write
+  and cannot smear.
+- **Four lights a shell, no pop.** Each of the four strongest is counted less by the fifth, so one that takes another's
+  place comes in from nothing.
+- **Bound.** A lantern's brightness leans on 3.8 and the light on a shell on 3.4; neither is ever reached.
+  A chain has to rest dim: from a bright rest the picture's own shoulder flattens a hit until its run cannot be seen.
+- **Two chains that hear the same part are half a path apart,** so while one is dark the other is in the open.
+- **Not lit:** the kelp the lens blurs right before the eye. Rock and kelp take the light at their vertices.
+
 ## Limits and budget
 
 - Up to 6 colonies: 18 lights, 6 x 48 sparks, one storage buffer.
 - **Ceiling at 4K: .5 ms** on the 4090 for all of it with six colonies; the glass part is the one to watch.
-- A lantern moves, so with an upscaler on it must write its motion like the bubbles do, or it smears.
+- With an upscaler the lanterns draw after it, at the card's own size: nothing of them can smear.
 
 ## What remains
 
-- [ ] The entry and its check: any clock gives the same chain, link `k` lies on the head's path, nothing enters or
-  leaves in view, zero and most colonies, poisoned unused rows, refusals of bad counts and non-finite numbers.
-- [ ] Light on a shell against a CPU calculation for near, grazing, behind, inside and far; energy bounded with all of
-  them close together; the four chosen are the four strongest.
-- [ ] Settings, needs, Studio section; the preset authored beside its plate, judged by the Visual Auditor still and
-  moving over two songs.
-- [ ] Cost at 4K, with and without the upscaler; older presets' L unchanged and the same picture with Lanterns off.
-- [ ] What the older presets could take from it: Deep Water, Abyss and both Kelp Cathedrals first.
+- [~] The entry and its check (`tests/test_extruded_bubble_lanterns.py`): any clock gives the same chain, link `k` lies
+  on the head's path, nothing enters or leaves in view, zero and most colonies, poisoned unused rows, refusals of bad
+  counts and non-finite numbers.
+- [~] Light on a shell, judged by behaviour in the same file rather than against a second copy of the formula: it stands
+  on the lantern's side and slides round with it, leaves the middle of the shell clear, falls away, is bounded with all
+  of them close, behind, before and inside, and the four chosen are the four strongest.
+- [~] Settings, needs, Studio page and preset 12, authored beside its plate over two recorded songs. The Visual Auditor
+  has not seen it.
+- [ ] Cost at 4K, with and without the upscaler: not measured.
+- [~] Older presets with Lanterns off: presets 1, 4, 9, 10 and 11 at two moments each are the same picture to the last
+  bit as before the change.
+- [ ] What the older presets could take from it: Deep Water, Abyss and both Kelp Cathedrals first. Tried in a still:
+  Kelp Cathedral takes them best (dark water, so they carry the middle of the picture); in Canopy Cut's daylight they
+  are pale and belong only in its shadows.
+- [ ] Older than this, seen while judging it: thin bright spikes at the joint of fused shells close to the eye, there
+  with Light On Glass at 0 too; the thin far arc shows a small hook at the same crease. The place in the fused shell's
+  shader is not found yet.
 
 ## [Abyssal Lanterns lighting study](Plates/Abyssal_Lanterns.jpg)
 
