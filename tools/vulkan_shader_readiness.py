@@ -13,6 +13,7 @@ Every source is discovered, never listed (N1.3):
 - every module-level string of a product module that is a whole shader (starts with ``#version`` and has a
   ``main``), also inside module-level tuples, lists and dicts, attributed to the module that assigns it (an imported
   name is its owner's);
+- what the native modes ship: every file their ``shader_files`` gives (the packs' own texts), its stage its file's;
 - class attributes and properties of classes that hold one (the transition program classes' ``vertex_source`` /
   ``fragment_source``), read on a bare instance;
 - composed sources: a *composer* is a module-level function that builds a shader (a ``#version`` literal, a
@@ -23,8 +24,13 @@ Every source is discovered, never listed (N1.3):
   fails the test); a call forwarding its caller's parameters is the caller's composition and is resolved at the
   caller's own call sites.
 
-Each source's stage comes from its text (compute: ``local_size_x``; geometry: ``EmitVertex``; vertex: writes
-``gl_Position``; otherwise fragment), and the source is baked by ``qsb`` for all targets. The report lists pass or
+A text the product only converts is no source: a private piece its module's own composer reads, or a stage in an
+``AsWritten`` table (``rendering.gl_programs.portable``). What it converts to is.
+
+Each source's stage comes from its text (mesh and task: ``GL_EXT_mesh_shader`` and what they emit; compute:
+``local_size_x``; geometry: ``EmitVertex``; vertex: writes ``gl_Position``; otherwise fragment), and the source is baked by
+``qsb`` for all targets; a mesh or task stage, which ``qsb`` does not know and only Vulkan draws, by the compiler that
+bakes it for the product (``tools/mesh_shader_bake.py``, SPIR-V). The report lists pass or
 fail per source with its first error, every error line, and a cause. Read-only: writes only to ``--out``, inside the
 evidence layout (``tools/artifact_paths.py``).
 
@@ -58,7 +64,8 @@ SOURCE_PACKAGES = ("core", "engine", "rendering", "ui", "widgets")
 # The shipped backends' targets: SPIR-V always (Vulkan), then GLSL 430 (OpenGL), HLSL SM 5.0 (D3D) and MSL 1.2
 # (Metal). GLSL ES is left out on purpose: nothing loads it.
 QSB_TARGETS = ("--glsl", "430", "--hlsl", "50", "--msl", "12")
-SHADER_SUFFIXES = (".vert", ".frag", ".geom", ".comp")
+MESH_STAGES = ("mesh", "task")
+SHADER_SUFFIXES = (".vert", ".frag", ".geom", ".comp", *(f".{stage}" for stage in MESH_STAGES))
 
 _MAIN = re.compile(r"\bvoid\s+main\s*\(")
 _WRITES_POSITION = re.compile(r"\bgl_Position\b(?:\.\w+)?\s*=")
@@ -68,7 +75,7 @@ _EMITS = re.compile(r"\bEmitVertex\s*\(")
 @dataclass(frozen=True)
 class ShaderSource:
     key: str      # stable identity: "<module>.<NAME>", "<module>.<Class>.<attr>", "<module>.<composer>(<args>)", a path
-    stage: str    # "vert", "frag", "geom" or "comp"
+    stage: str    # "vert", "frag", "geom", "comp", "mesh" or "task"
     text: str
     module: str   # the owning module (dotted) or the file's repository path
 
@@ -80,6 +87,8 @@ def qsb_targets(*, glsl: str = "430") -> tuple[str, ...]:
 
 
 def stage_of(text: str) -> str:
+    if "GL_EXT_mesh_shader" in text:
+        return "task" if "EmitMeshTasksEXT" in text else "mesh"
     if "local_size_x" in text:
         return "comp"
     if _EMITS.search(text):
@@ -145,8 +154,23 @@ def _import(module_name: str):
     return importlib.import_module(module_name)
 
 
+@functools.lru_cache(maxsize=1)
+def _as_written() -> type:
+    from rendering.gl_programs.portable import AsWritten
+    return AsWritten
+
+
+def as_written_stages() -> dict[str, str]:
+    """{"<module>.<table>[<stage>]": text} of every stage the product keeps only to convert."""
+    return {f"{module_name}.{name}[{stage}]": text for module_name, _path in _candidate_modules()
+            for name, table in vars(_import(module_name)).items() if isinstance(table, _as_written())
+            for stage, text in table.items()}
+
+
 def _nested(prefix: str, value, depth: int = 0):
     """(key, text) for every whole shader in ``value`` (a string, or a tuple/list/dict holding them)."""
+    if isinstance(value, _as_written()):
+        return                  # converted before it is drawn: the conversion is the source
     if is_whole_shader(value):
         yield prefix, value
     elif depth < 3 and isinstance(value, (tuple, list)):
@@ -178,6 +202,17 @@ def _file_sources() -> list[ShaderSource]:
     return found
 
 
+def _native_files() -> list[ShaderSource]:
+    """Every file the native modes' packs are baked from, under its own name: its suffix is its stage."""
+    found = []
+    for module_name, path in _candidate_modules():
+        if module_name.startswith("rendering.native.") and any(
+                isinstance(node, ast.FunctionDef) and node.name == "shader_files" for node in _tree(path).body):
+            for name, text in sorted(_import(module_name).shader_files().items()):
+                found.append(ShaderSource(f"{module_name}/{name}", name.rsplit(".", 1)[-1], text, module_name))
+    return found
+
+
 def _composer_inputs(module_name: str, module, tree: ast.Module) -> set[str]:
     """The module's private shader texts that its own composers take as input (a raw GL piece a cached program
     function converts, N1.6): the product ships the composer's output, which discovery evaluates at the composer's
@@ -197,10 +232,14 @@ def _module_sources(module_name: str, path: Path) -> list[ShaderSource]:
     tree = _tree(path)
     owned = _top_level_names(tree)
     consumed = _composer_inputs(module_name, module, tree)
+    written = {text for name, table in vars(module).items() if name in owned and isinstance(table, _as_written())
+               for text in table.values()}
     found = []
     for name, value in vars(module).items():
         if name in owned and name not in consumed:
             for key, text in _nested(f"{module_name}.{name}", value):
+                if text in written:
+                    continue
                 found.append(ShaderSource(key, stage_of(text), text, module_name))
         if isinstance(value, type) and value.__module__ == module_name:
             found.extend(_class_sources(module_name, value))
@@ -252,16 +291,19 @@ def _composer_graph() -> tuple[dict[object, str], dict[str, frozenset[str]]]:
             function = getattr(module, node.name, None)
             if not callable(function):
                 continue
-            literal, names = False, set()
+            literal, names, called = False, set(), []
             for leaf in ast.walk(node):
                 if isinstance(leaf, ast.Constant) and _is_shader_text(leaf.value):
                     literal = True
                 elif isinstance(leaf, ast.Name):
                     names.add(leaf.id)
+                elif isinstance(leaf, ast.Attribute) and isinstance(leaf.value, ast.Name) and inspect.ismodule(
+                        getattr(module, leaf.value.id, None)):
+                    called.append(getattr(getattr(module, leaf.value.id), leaf.attr, None))    # ``texts.step_text(...)``
 
             builds = literal or any(_is_shader_text(getattr(module, name, None)) for name in names)
             functions[function] = f"{module_name}.{node.name}"
-            reads[function] = (builds, [value for value in (getattr(module, name, None) for name in names)
+            reads[function] = (builds, [value for value in (*(getattr(module, name, None) for name in names), *called)
                                         if callable(value)])
             # The parts only (never what makes a composer): the composers it also imports in its own body.
             local[function] = [value for value in (_scope_import(name, node) for name in names)
@@ -504,6 +546,7 @@ def discover() -> tuple[tuple[ShaderSource, ...], tuple[CallSite, ...]]:
         sources.extend(_module_sources(module_name, path))
     composed, sites = _composed_sources()
     sources.extend(composed)
+    sources.extend(_native_files())
     unique, seen = [], set()
     for source in sources:
         if source.text not in seen:
@@ -544,6 +587,12 @@ def _qsb() -> Path:
 def bake(qsb: Path, source: str, path: Path, targets: tuple[str, ...] = QSB_TARGETS) -> tuple[bool, list[str]]:
     """Bake ``source`` (written to ``path``, whose suffix is the stage) for every target; (ok, its error lines)."""
     path.write_text(source, encoding="utf-8")
+    if path.suffix[1:] in MESH_STAGES:
+        from tools.mesh_shader_bake import MeshShaderError, compile_stage
+        try:
+            return bool(compile_stage(source, path.name)), []
+        except MeshShaderError as exc:
+            return False, [f"ERROR: {line}" for line in str(exc).splitlines() if line.strip()] or ["ERROR: no message"]
     output = path.with_name(path.name + ".qsb")
     result = subprocess.run(qsb_command(qsb, path, output, targets), capture_output=True, text=True, timeout=120)
     text = (result.stdout + result.stderr).strip()

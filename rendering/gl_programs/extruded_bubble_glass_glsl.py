@@ -352,6 +352,23 @@ flat in vec4 vBound;
 flat in vec4 vInfo;
 flat in vec3 vAlphas;
 flat in float vLensCircle;
+vec3 clusterNormal(vec3 p, vec4 s[4]) {
+    vec2 e = vec2(1.0, -1.0) * 4e-3 * max(-p.z, 1.0);
+    return normalize(e.xyy * sceneClusterDistance(p + e.xyy, s, int(vInfo.x), vInfo.y) + e.yyx * sceneClusterDistance(p + e.yyx, s, int(vInfo.x), vInfo.y)
+                   + e.yxy * sceneClusterDistance(p + e.yxy, s, int(vInfo.x), vInfo.y) + e.xxx * sceneClusterDistance(p + e.xxx, s, int(vInfo.x), vInfo.y));
+}
+// Whether a small point drawn by the normal's place across the frame is still round here: 1 where the normal moves on by a
+// pixel from one pixel to the next, 0 where it all but stands still one way. There a point was drawn out into a long spike:
+// on a fused formation near the eye and far off its axis, and in the neck between two of its shells.
+float glassRoundness(vec3 ray, vec3 point, vec3 normal, float pixels, vec4 s[4]) {
+    float plane = min(dot(normal, point), -0.04 * length(point));
+    vec3 rx = normalize(ray + vec3(uPixelSize, 0.0, 0.0) * -ray.z), ry = normalize(ray + vec3(0.0, uPixelSize, 0.0) * -ray.z);
+    vec2 here = clusterNormal(point, s).xy;
+    vec2 gx = (clusterNormal(rx * (plane / min(dot(normal, rx), -0.04)), s).xy - here) * pixels;
+    vec2 gy = (clusterNormal(ry * (plane / min(dot(normal, ry), -0.04)), s).xy - here) * pixels;
+    float all_ = dot(gx, gx) + dot(gy, gy), area = gx.x * gy.y - gx.y * gy.x;
+    return smoothstep(0.25, 0.60, sqrt(max(0.5 * (all_ - sqrt(max(all_ * all_ - 4.0 * area * area, 0.0))), 0.0)));
+}
 void main() {
     vec2 ndc = uvToNdc(fragUv(uFrameSize)) - uLensShift;
     vec3 ray = framedRayDirection(ndc, uTan);
@@ -390,6 +407,8 @@ void main() {
     }
     vec4 tangent = vec4(rayOrigin + point - normal * r, r);
     float localPixels = r / (uPixelSize * framedPixelDepth(max(-point.z, 0.1)));
+    // A small shell's points are no longer than its few pixels: only one near the eye is asked, and nothing else changes.
+    if (uLitGlass > 0.0 && localPixels > 90.0) glassRound = mix(1.0, glassRoundness(ray, point, normal, localPixels, s), smoothstep(90.0, 130.0, localPixels));
 #ifdef EB_CLEAR_GLASS
     glassStandsAt(vBound.xyz, vInfo.z);
     glassSoft = min(0.5 * vLensCircle, 0.3 * localPixels);

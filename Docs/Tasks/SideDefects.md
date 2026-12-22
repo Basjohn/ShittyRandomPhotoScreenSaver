@@ -5,9 +5,9 @@
 ## Summary
 
 The temporary checklist of side defects: a lab check owed at reuse, the onboarding media mismatch and stepped edges on
-Waveform's ribbons are open; glow that shone through Extruded Bubble's glass is closed. The watches with no work owed (a
-Studio tooltip failure, a rehearsal probe failure, an Extruded Bubble P repeat frame, an 18 Dec stall pair) are in the
-[Watchlist](Watchlist.md).
+Waveform's ribbons and dashes on Extruded Bubble's single shells are open; its spikes on fused shells and glow that
+shone through its glass are closed. The watches with no work owed (a Studio tooltip failure, a rehearsal probe failure,
+an Extruded Bubble P repeat frame, an 18 Dec stall pair) are in the [Watchlist](Watchlist.md).
 
 ## Index
 
@@ -26,6 +26,18 @@ Studio tooltip failure, a rehearsal probe failure, an Extruded Bubble P repeat f
 - [ ] **Stair-stepped sheet edges on Waveform's ribbons (22 Dec, Visual Auditor, seen on Bead Me Up at 1600x900).** The
       lower edge of a steep sheet shows steps under the rim where a bright strand crosses it. Old and new builds alike.
       Owner: Waveform's ribbon shader, with the bead's next pass.
+- [x] **Thin bright spikes on fused Extruded Bubbles near the eye (closed 22 Dec).** They are the lit glass's own small
+      points (`litGlassLight`: the rim's embers and the face's glimmer), laid out by the view-space normal's x and y. On
+      a large shell far off the axis, and in the neck between two, that place all but stands still from one pixel to the
+      next one way, and a round point is drawn out into a line. A fused formation whose shell is over about 90 pixels in
+      radius now asks how far the normal moves on (`glassRoundness`, `extruded_bubble_glass_glsl.py`) and shows no point
+      where it would be a spike. Presets 1 to 11 at three moments of 1920x1080: 27 of 33 pictures the same to the bit,
+      the other six (3, 6 and 10, a formation close by) changed only there.
+- [ ] **The same points on single shells far off the axis are short dashes (found 22 Dec with the spikes).** Same cause;
+      it is not the lanterns' light: `litGlassLight` in
+      `extruded_bubble_shade_glsl.py` (`embers`, `glimmer`), which a single shell draws with `glassRound` at 1. Left
+      alone, for its cure moves every lit preset's points: lay them out across the view ray, as `clearGlass` does
+      its glints. Owner: Extruded Bubble's glass, with its next pass.
 - [x] **What glows behind an Extruded Bubble shone through it unbent (found and closed 22 Dec).** The glass only added
       its own glow to the scene's, so nothing it covered was dimmed: the bloom of a glint or ember straight behind a
       bubble lay over it as a soft blue or orange patch, where the glass itself shows that glint bent and elsewhere. It

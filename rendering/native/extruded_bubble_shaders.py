@@ -61,6 +61,9 @@ TRANSPARENT = ("shells", "clusters", "beads", "trails")
 CLEAR = ("shells", "clusters", "beads")
 #: The programs that trace glass, every look of it: they read ``eb_frame_edge``'s small image.
 EDGED = (*CLEAR, "near", "near_clusters")
+#: The programs that take Abyssal Lanterns' light (``extruded_bubble_lanterns``), each from packs of its own
+#: (``eb_<program>[_clear]_lanterns``): a scene without them runs the packs it always ran.
+LANTERN_LIT = (*EDGED, "specks")
 #: The Kelp Habitat's draws (``extruded_bubble_habitat``), in the order they are drawn. They are the core's alone (no
 #: Python program draws them), and their three packs share one block's members under this one name, so the record holds
 #: each member once.
@@ -408,6 +411,8 @@ def shader_files() -> dict[str, str]:
     defined = _VERSION + "#define EB_CLEAR_GLASS\n"
     texts += [(program, f"{program}_clear", vertex.replace(_VERSION, defined, 1), fragment.replace(_VERSION, defined, 1))
               for program, _name, vertex, fragment in texts if program in CLEAR]
+    texts += [(program, f"{name}_lanterns", *_lantern_lit(program, vertex, fragment))
+              for program, name, vertex, fragment in texts if program in LANTERN_LIT]
     for program, name, vertex, fragment in texts:
         if program in PLACED:
             vertex, fragment = placed_vertex(vertex), placed_fragment(fragment)
@@ -424,6 +429,7 @@ def shader_files() -> dict[str, str]:
         if program in TRANSPARENT:
             files[f"eb_{name}_sorted.frag"] = _instanced(
                 _renamed(_covering(_located(vertex, sorted_text(fragment))[1]), program), program)
+    del files["eb_specks_lanterns.frag"]    # the specks take the light in their vertex stage: the same fragment
     from rendering.native.extruded_bubble_drift import compute_texts
 
     files.update(compute_texts())       # the drift entries (eb_drift_*.comp)
@@ -432,9 +438,44 @@ def shader_files() -> dict[str, str]:
     files.update(_glow_files())
     files.update(_shelf_files())
     files.update(_motion_files())
+    files.update(_lantern_files())
     from rendering.native.extruded_bubble_upscale import shader_files as upscale_files
 
     files.update(upscale_files())       # the whole-scene upscale's lift (native only)
+    return files
+
+
+def _lantern_lit(program: str, vertex: str, fragment: str) -> tuple[str, str]:
+    from rendering.gl_programs import extruded_bubble_lanterns as lanterns
+
+    if program == "specks":
+        return lanterns.lit_specks_vertex(vertex), fragment
+    cluster = "clusters" in program
+    return lanterns.lit_glass_vertex(vertex, cluster), lanterns.lit_glass_fragment(fragment, cluster)
+
+
+def _lantern_files() -> dict[str, str]:
+    """Abyssal Lanterns' own packs: the entry that places them, their draw, and the habitat's solid draws lit by them."""
+    from rendering.gl_programs import extruded_bubble_habitat as kelp, extruded_bubble_shelf as shelf
+    from rendering.gl_programs.extruded_bubble_lanterns import DRAW_FRAGMENT, DRAW_VERTEX, compute_texts, lit_solid
+
+    files = {**compute_texts(),
+             "eb_lanterns.vert": _instanced(placed_vertex(DRAW_VERTEX), HABITAT),
+             "eb_lanterns.frag": _instanced(placed_fragment(DRAW_FRAGMENT), HABITAT)}
+
+    def solid(ground: str, name: str, kind: str, vertex: str, fragment: str, suffix: str = "") -> None:
+        vertex, fragment = lit_solid(vertex, fragment, kind)
+        vertex, fragment = placed_vertex(vertex), placed_fragment(fragment)
+        vertex, fragment = _located(_unread_removed(vertex, fragment), fragment)
+        files[f"eb_{ground}_{name}_lanterns.vert"] = _instanced(_renamed(vertex, HABITAT), HABITAT)
+        files[f"eb_{ground}_{kind}{suffix}_lanterns.frag"] = _instanced(_renamed(fragment, HABITAT), HABITAT)
+
+    drawn, _layout = shelf.draw_family()
+    for name in ("rock", "stem", "leaf"):
+        solid("kelp", name, name, *kelp.HABITAT_DRAWS[name])
+        for shadow in shelf.SHADOWS:
+            solid("shelf", name, name, drawn[f"{name}_vertex"], drawn[f"{name}_{shadow}"], f"_{shadow}")
+    solid("shelf", "slab", "rock", drawn["slab_vertex"], drawn["rock_map"], "_map")
     return files
 
 
@@ -588,6 +629,6 @@ def pack(name: str) -> bytes:
     return folder_pack(PACK_FOLDER, name, "run tools/eb_native_shaders.py --write")
 
 
-__all__ = ["CUBE", "HABITAT", "HABITAT_DRAWS", "PACK_FOLDER", "PLACED", "PLACEMENT_MEMBERS", "PROBE_DEEPEST",
+__all__ = ["CUBE", "HABITAT", "HABITAT_DRAWS", "LANTERN_LIT", "PACK_FOLDER", "PLACED", "PLACEMENT_MEMBERS", "PROBE_DEEPEST",
            "PROGRAMS", "TRANSPARENT", "block_layout", "block_members", "instance_name", "member_name", "pack", "placed_fragment", "placed_vertex", "shader_files",
            "sorted_text", "unemitted_text"]

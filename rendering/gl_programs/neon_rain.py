@@ -18,7 +18,7 @@ from rendering.gl_programs import surface_field as field_text
 from rendering.gl_programs.neon_celestial import NEON_SKY_MAP_GLSL
 from rendering.gl_programs.neon_lake_basin_program import FAR_PLANE, NEON_SAMPLERS, SHOCKWAVE_DEPTH, WATER_PEAK, _POSE
 from rendering.gl_programs.neon_struck_water import FIELD
-from rendering.gl_programs.portable import portable_program
+from rendering.gl_programs.portable import AsWritten, portable_program
 from rendering.gl_programs.shockwave_grid_program import SHOCKWAVE_EVENTS, SHOCKWAVE_HALF_WIDTH, SHOCKWAVE_WAVE_GLSL
 
 #: Strikes a second over the basin at Rain 1, and how deep the deepest rolled one dents the water at Drop Size 1 (world).
@@ -372,15 +372,14 @@ OF_FIELD, ON_LAKE = ("crown", "drops"), ("crown", "drops", "far")
 #: Each draw: (its vertices an instance, its instances, the topology).
 DRAWS = {"crown": (6*CROWN_AROUND*CROWN_UP, 2*STANDING, "triangles"), "drops": (4, STANDING*THROWN, "triangle_strip"),
          "falling": (4, STREAKS, "triangle_strip"), "far": (4, FAR, "triangle_strip")}
-_TEXTS = {"crown": (_SHEET_VERTEX, _SHEET_FRAGMENT), "drops": (_DROP_VERTEX, _DROP_FRAGMENT),
-          "falling": (_FALLING_VERTEX, _FALLING_FRAGMENT), "far": (_FAR_VERTEX, _FAR_FRAGMENT)}
+_TEXTS = AsWritten({"crown_vertex": _SHEET_VERTEX, "crown": _SHEET_FRAGMENT, "drops_vertex": _DROP_VERTEX, "drops": _DROP_FRAGMENT,
+                    "falling_vertex": _FALLING_VERTEX, "falling": _FALLING_FRAGMENT, "far_vertex": _FAR_VERTEX, "far": _FAR_FRAGMENT})
 
 
 @functools.cache
 def draw_sources(name: str) -> tuple[str, str]:
     """A draw's converted stages, their one block holding the basin's members under the basin's names."""
-    vertex, fragment = _TEXTS[name]
-    vertex, (fragment,), _layout = portable_program(vertex, (fragment,), block=f"Neon{name.title()}", samplers=NEON_SAMPLERS)
+    vertex, (fragment,), _layout = portable_program(_TEXTS[f"{name}_vertex"], (_TEXTS[name],), block=f"Neon{name.title()}", samplers=NEON_SAMPLERS)
     return vertex, fragment
 
 

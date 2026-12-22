@@ -16,7 +16,7 @@ from rendering.gl_programs import extruded_bubble_shelf_slabs as slabs
 from rendering.gl_programs.extruded_bubble_shelf_net import NET_ACROSS, NET_READ_GLSL
 from rendering.gl_programs.extruded_bubble_water_glsl import current_surface
 from rendering.gl_programs.light_view_glsl import LIGHT_DEPTH_GLSL, LIGHT_VIEW_GLSL
-from rendering.gl_programs.portable import portable_family
+from rendering.gl_programs.portable import AsWritten, portable_family
 from rendering.gl_programs.scene3d import SCENE3D_HASH_GLSL
 
 #: The map as the rock reads it: how much of the sun arrives (compared), and how far off what stops it stands (plain).
@@ -296,7 +296,7 @@ vec3 fanned(vec3 p, KelpPlant k, int plant) {
 _CAST_HEAD = ("#version 460 core\n" + SCENE3D_HASH_GLSL + "uniform vec3 uEye;\n" + _LIGHT_UNIFORMS_GLSL
               + standing(kelp._GRID_GLSL + kelp._STEM_UNIFORMS_GLSL + kelp._STEM_GLSL + kelp._GIVES_GLSL) + kelp._SEEN_GLSL
               + LIGHT_VIEW_GLSL)
-STEM_CAST_VERTEX = _CAST_HEAD + f"const int STEM_RINGS = {kelp.STEM_RINGS};\n" + standing(kelp._LEAF_GLSL) + _STALK_GLSL + _FAN_GLSL + """
+_STEM_CAST_VERTEX = _CAST_HEAD + f"const int STEM_RINGS = {kelp.STEM_RINGS};\n" + standing(kelp._LEAF_GLSL) + _STALK_GLSL + _FAN_GLSL + """
 void main() {
     KelpPlant k = kelpSeen(gl_InstanceID);
     float s = float(gl_VertexID >> 1) / float(STEM_RINGS), side = float(gl_VertexID & 1) * 2.0 - 1.0;
@@ -308,7 +308,7 @@ void main() {
     gl_Position = k.height > 0.0 ? lightClip(lightPlace(shelf_light, p + across * side * stalkRadius(k, s) * 2.0)) : vec4(2.0, 2.0, 2.0, 1.0);
 }
 """
-LEAF_CAST_VERTEX = _CAST_HEAD + f"""
+_LEAF_CAST_VERTEX = _CAST_HEAD + f"""
 const int LEAF_ROWS = {BLADE_ROWS};
 const int LEAF_COLUMNS = {kelp.LEAF_COLUMNS};
 """ + standing(kelp._LEAF_GLSL) + _FAN_GLSL + """
@@ -525,7 +525,7 @@ void main() {
 
 # The slabs of the broken front: the ground's own fragment over the points they were settled as. A slab goes down with the
 # ledge where that gives way to the eye.
-SLAB_VERTEX = "#version 460 core\n" + kelp._VIEW_GLSL + slabs.SLAB_POINT_GLSL + kelp._PLACE_GLSL + standing(kelp._GIVES_GLSL) + """
+_SLAB_VERTEX = "#version 460 core\n" + kelp._VIEW_GLSL + slabs.SLAB_POINT_GLSL + kelp._PLACE_GLSL + standing(kelp._GIVES_GLSL) + """
 out vec3 vWorld;
 out vec3 vNormal;
 out float vHollow;
@@ -539,7 +539,7 @@ void main() {
     gl_Position = kelpClip(vWorld);
 }
 """
-SLAB_CAST_VERTEX = ("#version 460 core\nuniform vec3 uEye;\n" + _LIGHT_UNIFORMS_GLSL + slabs.SLAB_POINT_GLSL + standing(kelp._GIVES_GLSL) + LIGHT_VIEW_GLSL + """
+_SLAB_CAST_VERTEX = ("#version 460 core\nuniform vec3 uEye;\n" + _LIGHT_UNIFORMS_GLSL + slabs.SLAB_POINT_GLSL + standing(kelp._GIVES_GLSL) + LIGHT_VIEW_GLSL + """
 void main() {
     int at = slabPoint(gl_VertexID, gl_InstanceID);
     vec4 a = kelpSlabs[at], b = kelpSlabs[at + 1];
@@ -549,10 +549,10 @@ void main() {
 """)
 
 
-def shelf_vertices() -> dict[str, str]:
-    """The three draws' vertex texts on this ground."""
+def shelf_vertices() -> AsWritten:
+    """The three draws' vertex texts on this ground, not yet converted."""
     texts = {f"{name}_vertex": standing(kelp.HABITAT_SOURCES[f"{name}_vertex"]) for name in ("rock", "stem", "leaf")}
-    return {**texts, "stem_vertex": _stalk_vertex(texts["stem_vertex"]), "slab_vertex": SLAB_VERTEX}
+    return AsWritten({**texts, "stem_vertex": _stalk_vertex(texts["stem_vertex"]), "slab_vertex": _SLAB_VERTEX})
 
 
 def draw_family():
@@ -643,7 +643,7 @@ def shelf_backdrop(text: str) -> str:
 
 
 def cast_family():
-    return portable_family({"stem_vertex": STEM_CAST_VERTEX, "leaf_vertex": LEAF_CAST_VERTEX, "slab_vertex": SLAB_CAST_VERTEX, "cast": CAST_FRAGMENT},
+    return portable_family({"stem_vertex": _STEM_CAST_VERTEX, "leaf_vertex": _LEAF_CAST_VERTEX, "slab_vertex": _SLAB_CAST_VERTEX, "cast": CAST_FRAGMENT},
                            (("stem_vertex", ("cast",)), ("leaf_vertex", ("cast",)), ("slab_vertex", ("cast",))), block="EbShelfCast",
                            samplers=SHELF_SAMPLERS)
 

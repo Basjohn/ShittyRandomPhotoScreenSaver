@@ -55,6 +55,10 @@ STATE_MEMBERS: dict[str, frozenset] = {
     # The Kelp Habitat's three draws (one name for all): the pose, the light in the water and the current's numbers.
     HABITAT: frozenset({"uEye", "uWorldToView", "uSunBelow", "uRays", "uSurfaceTravel", "uKelpCurrent"}),
 }
+#: Abyssal Lanterns' record fields (``core.abyssal_lanterns``): what of the frame is there, how loud each part is held,
+#: and each part's hits by age and strength, two vec4 a part.
+LANTERN_FIELDS = ("lantern_counts", "lantern_levels", *(f"lantern_ages_{i}" for i in range(6)),
+                  *(f"lantern_hits_{i}" for i in range(6)))
 #: The programs whose block takes a pass of its own per draw (the native passes' names).
 FACE_PASSES = tuple(f"probe_backdrop_f{face}" for face in range(6))
 PROXY_PASSES = tuple(f"proxies_f{face}" for face in range(6))
@@ -370,6 +374,50 @@ def kelp_counts(parameters) -> dict[str, int]:
             "kelp_near_strips": kelp.near_strips(stems) if kelp_blurs(parameters) else 0}
 
 
+#: The bubbles a lantern goes round and may be hidden by: the largest, up to this many, from this radius up.
+LANTERN_GLASS, LANTERN_GLASS_FROM = 96, 0.12
+
+
+def lantern_glass(shells, clusters):
+    """Those bubbles' rows (centre, radius as far as it has faded in), a fused formation's bodies each its own."""
+    import numpy as np
+
+    rows = np.empty((len(shells), 4), np.float32)
+    rows[:, :3], rows[:, 3] = shells[:, :3], shells[:, 3] * np.sqrt(np.clip(shells[:, 6], 0.0, 1.0))
+    bodies = np.array(clusters[:, :12], np.float32).reshape(-1, 4)
+    bodies[:, 3] *= np.sqrt(np.clip(clusters[:, 16:19], 0.0, 1.0)).reshape(-1)
+    rows = np.concatenate((rows, bodies))
+    rows = rows[rows[:, 3] > LANTERN_GLASS_FROM]
+    return rows if len(rows) <= LANTERN_GLASS else rows[np.argsort(-rows[:, 3], kind="stable")[:LANTERN_GLASS]]
+
+
+def lantern_values(numbers: tuple, glass: int) -> dict[str, tuple]:
+    """The record's lantern fields from the frame's numbers (none while they are off: all zero)."""
+    from core.abyssal_lanterns import NUMBERS
+
+    held = tuple(numbers) or (0.0,) * NUMBERS
+    if len(held) != NUMBERS:
+        raise ValueError(f"Abyssal Lanterns' clock gives {NUMBERS} numbers, not {len(held)}")
+    swim, levels, sway, rest = held[0], held[1:5], held[5], held[6:]
+    rows = [tuple(rest[i:i + 4]) for i in range(0, len(rest), 4)]
+    return dict(zip(LANTERN_FIELDS, ((float(glass), 0.0, swim, sway), tuple(levels), *rows)))
+
+
+def lantern_look(parameters) -> dict[str, Any]:
+    """What the Settings decide of the lanterns (their entry's and their draws' members, by name)."""
+    from rendering.gl_programs.extruded_bubble_lanterns import COLONIES, LINKS
+
+    colonies = max(1, min(COLONIES, int(_own(parameters, "lanterns_colonies"))))
+    colours = {f"lantern_colour_{i}": tuple((max(0.0, min(255.0, float(c))) / 255.0) ** 1.6 for c in list(_own(parameters, f"lanterns_{part}_colour"))[:3])
+               for i, part in enumerate(("voice", "bass", "highs"))}
+    return {**colours, "lantern_colonies": float(colonies), "lantern_links": colonies * LINKS,
+            "lantern_size": float(_own(parameters, "lanterns_size")), "lantern_glow": tuple(float(v) for v in _own(parameters, "lanterns_glow")),
+            "lantern_reach": float(_own(parameters, "lanterns_reach")), "lantern_on_glass": float(_own(parameters, "lanterns_on_glass")),
+            "lantern_in_water": float(_own(parameters, "lanterns_in_water")), "lantern_pulse": float(_own(parameters, "lanterns_pulse")),
+            "lantern_hold": float(bool(_own(parameters, "lanterns_hold_colours"))),
+            "lantern_front@lanterns_behind": 0.0, "lantern_front@lanterns_front": 1.0}
+
+
 def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]], dict[str, Any], dict[str, bytes]]:
     """The frame's state members by program, its counts (the draws' instances, the near layer's gate, each drift
     family's capacity, output offset, carry and groups) and its instance streams' float32 rows (each truncated to its
@@ -402,6 +450,7 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
             "proxies": glint_proxies(shells, knobs["sun_below"], float(knobs["proxy_power"]),
                                      light_source=(knobs["light_source"] if _positional(knobs) else None)
                                      )[:eb._SHELL_CAPACITY]}
+    rows["lantern_glass"] = lantern_glass(rows["shells"], rows["clusters"]) if state.lanterns else np.empty((0, 4), np.float32)
     streams = {name: np.ascontiguousarray(r, dtype=np.float32).tobytes() for name, r in rows.items()}
     shell_count, cluster_count, wake_count = len(rows["shells"]), len(rows["clusters"]), len(rows["wakes"])
 
@@ -467,7 +516,8 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
     counts: dict[str, Any] = {
         "speck_count": int(specks), "bead_instances": int(beads + snow + wake_count * fizz_per),
         "trail_instances": int(wake_count) if scene["trails"] > 0.0 else 0,
-        "near_layer": 1 if shell_count or cluster_count else 0, "kelp_layout": kelp_layout(parameters)}
+        "near_layer": 1 if shell_count or cluster_count else 0, "kelp_layout": kelp_layout(parameters),
+        **lantern_values(state.lanterns, len(rows["lantern_glass"]))}
     by_name = {family.family: family for family in families}
     from widgets.spotify_visualizer.extruded_bubble_drift_log import FAMILIES
 
@@ -651,6 +701,8 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
         from rendering.native.extruded_bubble_shelf import shelf_values
 
         out.update(kelp_layout_values(parameters), **kelp_counts(parameters), **shelf_values(parameters))
+    if bool(_own(parameters, "lanterns")):
+        out.update(lantern_look(parameters))
     # Bubbles with Atmosphere soften by themselves: their program has no near layer to fill.
     clear = float(_own(parameters, "atmosphere")) > 0.0
     for program in values:

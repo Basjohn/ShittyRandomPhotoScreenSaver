@@ -91,6 +91,16 @@ LAYOUT = Layout(PREFIX, (
         Panel("Sunlit Shelf", "sun", "Sun, shadows and stone", (
             "shelf_sun_height", "shelf_shadow", "shelf_shadow_softness", "shelf_stone", "shelf_caustics",
             "shelf_caustic_size")))),
+    Page("lanterns", "Abyssal Lanterns", "sparkle",
+         "Chains of glowing lanterns among the bubbles: how they swim, how the music lights them and what their light "
+         "falls on.", (
+        Panel("Chains", "strand", "How many, how large, how fast", (
+            "lanterns", "lanterns_colonies", "lanterns_size", "lanterns_speed")),
+        Panel("Music", "bolt", "Glow and hits", ("lanterns_glow", "lanterns_pulse")),
+        Panel("Their Light", "sun", "On glass and in the water", (
+            "lanterns_on_glass", "lanterns_reach", "lanterns_in_water")),
+        Panel("Colours", "colour", "Voice, bass and highs", (
+            "lanterns_voice_colour", "lanterns_bass_colour", "lanterns_highs_colour", "lanterns_hold_colours")))),
     Page("camera", "Camera & Lens", "camera",
          "Focus, exposure, the framed camera, its view and its own rotation.", (
         Panel("Lens", "lens", "Focus and exposure", ("focus", "aperture", "exposure")),

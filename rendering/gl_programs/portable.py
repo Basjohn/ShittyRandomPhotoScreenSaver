@@ -28,6 +28,11 @@ from typing import Mapping, Sequence
 from rendering.gl_programs.conventions import SRPSS_VERTEX_INDEX_GLSL
 from rendering.gl_programs.scene3d import SCENE3D_PASS_BLOCK_BINDING, Scene3DBlockLayout, _STD140, _std140_type
 
+class AsWritten(dict):
+    """Stages by name in OpenGL's form, as they are written: what ``portable_family`` and ``portable_program`` read. None is
+    drawn as it stands; what ships is what they convert to (``tools/vulkan_shader_readiness.py`` checks that)."""
+
+
 _OPAQUE = r"(?:[iu]?sampler\w*|[iu]?image\w*|atomic_uint)"
 
 

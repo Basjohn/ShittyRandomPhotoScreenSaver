@@ -1938,6 +1938,7 @@ _EB_BANDS = ("extruded_bubble_particle_bands", True)
 _EB_BEAM_EMISSION = ("extruded_bubble_emission_geometry", "BEAM")   # greyed under SCENE (whole inlet faces)
 _EB_AUTO_ROTATE = ("extruded_bubble_auto_rotate", True)
 _EB_KELP = ("extruded_bubble_kelp", True)
+_EB_LANTERNS = ("extruded_bubble_lanterns", True)
 # The Shelf is a sunlit ground: under a Deep Light the habitat keeps its valley, whatever Ground holds. What only the valley
 # has is the Studio's to show then too (``extruded_bubble_adapter._extra_conditions``: an either-or, which ``when`` has not).
 _EB_SHELF = (_EB_KELP, _EB_SURFACE, ("extruded_bubble_kelp_ground", "Shelf"))
@@ -1954,6 +1955,7 @@ _EXTRUDED_BUBBLE = ModeSettings(
         Bucket("collision", "Collision", "What happens when bubbles meet: fuse, pop or bounce."),
         Bucket("camera", "Camera", "Turn the view slowly on its own after a while without camera input.", advanced=True),
         Bucket("habitat", "Kelp Habitat", "Rock slopes with rooted kelp on the seabed, and how the current moves it."),
+        Bucket("lanterns", "Abyssal Lanterns", "Chains of glowing lanterns that swim among the bubbles and light the glass near them."),
         Bucket("water", "Water", "The water's colours, haze and veils of light.", advanced=True),
         Bucket("glass", "Glass", "How the bubbles' glass looks: clarity, rim glow, iridescence.", advanced=True),
         Bucket("particles", "Particles", "Specks, dust and their glow, quiet to loud.", advanced=True),
@@ -2210,6 +2212,32 @@ _EXTRUDED_BUBBLE = ModeSettings(
                tooltip='Set how strongly the moving surface gathers the sun into bright lines on the ledge. 0 lights it evenly.'),
         Slider("extruded_bubble_shelf_caustic_size", "Caustic Size:", 0.4, 2.0, bucket="habitat", suffix="x", when=_EB_SHELF,
                tooltip='Set how wide the net of bright lines on the ledge is meshed.'),
+        Toggle("extruded_bubble_lanterns", "", "Abyssal Lanterns", bucket="lanterns", needs=Needs(VULKAN, off=False),
+               tooltip='Send chains of glowing lanterns swimming among the bubbles. The voice opens the lanterns and swings the chains, drum hits run down them, and glass near a lantern mirrors its light.'),
+        Slider("extruded_bubble_lanterns_colonies", "Colonies:", 1, 6, scale=1, integer=True, decimals=0, bucket="lanterns", when=_EB_LANTERNS,
+               tooltip='Set how many chains swim at once. Every hit runs down the first, kicks run down the second and snares down the third; three more start over in the same order.'),
+        Slider("extruded_bubble_lanterns_size", "Lantern Size:", 0.5, 2.0, bucket="lanterns", suffix="x", when=_EB_LANTERNS,
+               tooltip='Set the size of the lanterns, the threads and lights between them and the motes beside them. The voice makes them larger still.'),
+        Slider("extruded_bubble_lanterns_speed", "Drift Speed:", 0.0, 3.0, bucket="lanterns", suffix="x", when=_EB_LANTERNS,
+               tooltip='Set how fast the chains swim. A full phrase in the music carries them a little faster. 0 holds them where they are.'),
+        Range("extruded_bubble_lanterns_glow", "Glow:", 0.0, 2.5, bucket="lanterns", suffix="x", when=_EB_LANTERNS,
+              tooltip='Set how brightly the chains glow: the lower handle while the voice is quiet, the upper one while it stands out loud from the music.'),
+        Slider("extruded_bubble_lanterns_pulse", "Pulse On Hits:", 0.0, 2.0, bucket="lanterns", suffix="x", when=_EB_LANTERNS,
+               tooltip='Set how strongly a drum hit flares as it runs down a chain, from its head to its tail. 0 leaves only the held glow.'),
+        Slider("extruded_bubble_lanterns_reach", "Reach:", 0.5, 8.0, bucket="lanterns", decimals=1, when=_EB_LANTERNS,
+               tooltip='Set how far from a lantern its light still shows on glass, rock and kelp. At twice this distance none is left on glass.'),
+        Slider("extruded_bubble_lanterns_on_glass", "Light On Glass:", 0.0, 2.0, bucket="lanterns", suffix="x", when=_EB_LANTERNS,
+               tooltip='Set how strongly bubbles mirror the lanterns near them. 0 leaves the glass as it is without them.'),
+        Slider("extruded_bubble_lanterns_in_water", "Glow In Water:", 0.0, 2.0, bucket="lanterns", suffix="x", when=_EB_LANTERNS,
+               tooltip='Set how strongly the water close round each lantern glows. 0 leaves only the lantern itself.'),
+        Colour("extruded_bubble_lanterns_voice_colour", "Voice Colour:", "Voice Lanterns", bucket="lanterns", alpha=False, when=_EB_LANTERNS,
+               tooltip='Choose the colour of the chains that every hit runs down.'),
+        Colour("extruded_bubble_lanterns_bass_colour", "Bass Colour:", "Bass Lanterns", bucket="lanterns", alpha=False, when=_EB_LANTERNS,
+               tooltip='Choose the colour of the chains that kicks run down.'),
+        Colour("extruded_bubble_lanterns_highs_colour", "Highs Colour:", "Highs Lanterns", bucket="lanterns", alpha=False, when=_EB_LANTERNS,
+               tooltip='Choose the colour of the chains that snares run down.'),
+        Toggle("extruded_bubble_lanterns_hold_colours", "", "Hold Colours", bucket="lanterns", when=_EB_LANTERNS,
+               tooltip='Keep each chain in its own colour. Off, the three colours slowly wander from chain to chain.'),
         # The live view pose (set by orbiting, scrolling and panning inside the card, not from the body).
         Slider("extruded_bubble_turn", "", -1.0, 1.0, bucket=""),
         Slider("extruded_bubble_tilt", "", -0.5, 0.5, bucket=""),

@@ -1222,6 +1222,21 @@ above 0) or without, so a preset that casts none holds no shadow pass, target or
 Strength through 0 in the Studio therefore builds the other form once. Every other feature is a count in the one
 program.
 
+## 16E. Extruded Bubble: Abyssal Lanterns (22 Dec 2026)
+
+Candidate, not yet accepted ([design and what was built](../Tasks/Design/N4_m_Lights.md)); preset 12 shows it. Off by
+default and then absent: no pass, buffer or loop, and older presets keep their picture to the bit. Vulkan only. Keys
+carry the prefix `extruded_bubble_`; the spec is in `core/settings/visualizer_mode_settings.py`, the Studio page in
+`ui/studio/extruded_bubble_adapter.py::LAYOUT`.
+
+| Feature | Controls | What it does |
+| --- | --- | --- |
+| Chains | `lanterns`, `_colonies` (1 to 6), `_size`, `_speed` | Strands of small lights on one S-curve each, fine at both ends and growing toward three slim lanterns in the middle, held together by two faint threads, with a dust of motes beside them. They rise with the stream, each in its own lane, stay inside the picture from any camera, bend round large bubbles, keep off the eye and the rock, and light up and go dark out of notice. |
+| Music | `_glow` (quiet to loud), `_pulse` | The voice, heard against the last seconds round it, opens every lantern (larger, rounder, brighter, a wider halo), runs amber down the threads and swings the curves. A drum hit runs down a strand from head to tail in .35 s, light by light: kicks and snares down the first, kicks down the second, snares down the third; a fourth to sixth start over. The phrase carries them a little faster. New mappings: no older reaction is read or changed. |
+| Light on glass | `_on_glass`, `_reach` | A shell near a lantern mirrors it: a crescent on the inside of the near wall, a small image in the outer one and a thin arc across. It slides round the shell as either moves, breaks where the wall is thin and is gone at twice the Reach. Never a wash: the middle of the shell stays clear, and small beads take only a little of it. |
+| Light elsewhere | `_in_water`, `_reach` | A small halo in the water close round each lantern; particles, rock and kelp near one take its colour. |
+| Colours | `_voice_colour`, `_bass_colour`, `_highs_colour`, `_hold_colours` | One for each of the three. Hold Colours off lets the three wander slowly from chain to chain. |
+
 ## 16C. Oscilloscope
 
 **Operator accepted and fully validated, 2026-10-12.** Reopen only for a concrete regression or a newly changed feature.

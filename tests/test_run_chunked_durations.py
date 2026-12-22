@@ -61,3 +61,11 @@ def test_a_split_file_deals_every_test_once(tmp_path):
     assert len(dealt) == 3 and max(map(len, dealt)) - min(map(len, dealt)) <= 1
     assert sorted(test for part in dealt for test in part) == sorted(f"{path}::{name}" for name in names)
     assert len(run_chunked._split_ids(path, listing, 20)) == 7
+
+
+@pytest.mark.parametrize("count", [1, 2, 3, 9])
+def test_every_named_file_is_in_exactly_one_batch_however_few_are_asked_for(count):
+    """One batch asked for, with files of both lanes, once ran one lane alone and reported a pass."""
+    files = [Path("tests/test_some_studio.py"), Path("tests/test_a.py"), Path("tests/test_b.py")]
+    batches = run_chunked._make_balanced_batches(files, count, {})
+    assert sorted(path for batch in batches for path in batch.files) == sorted(files)

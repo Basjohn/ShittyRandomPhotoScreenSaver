@@ -112,6 +112,37 @@
                 "extruded_bubble_kelp_near": "Withers",
                 "extruded_bubble_kelp_slopes": 1.0,
                 "extruded_bubble_lane_count": 6,
+                "extruded_bubble_lanterns": false,
+                "extruded_bubble_lanterns_bass_colour": [
+                    96,
+                    218,
+                    178,
+                    255
+                ],
+                "extruded_bubble_lanterns_colonies": 3,
+                "extruded_bubble_lanterns_glow": [
+                    0.55,
+                    1.4
+                ],
+                "extruded_bubble_lanterns_highs_colour": [
+                    255,
+                    150,
+                    158,
+                    255
+                ],
+                "extruded_bubble_lanterns_hold_colours": true,
+                "extruded_bubble_lanterns_in_water": 1.0,
+                "extruded_bubble_lanterns_on_glass": 1.0,
+                "extruded_bubble_lanterns_pulse": 1.0,
+                "extruded_bubble_lanterns_reach": 3.0,
+                "extruded_bubble_lanterns_size": 1.0,
+                "extruded_bubble_lanterns_speed": 1.0,
+                "extruded_bubble_lanterns_voice_colour": [
+                    255,
+                    150,
+                    68,
+                    255
+                ],
                 "extruded_bubble_large_bubbles": [
                     1,
                     3
