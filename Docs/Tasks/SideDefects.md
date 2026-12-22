@@ -103,3 +103,12 @@ stall pair) are in the [Watchlist](Watchlist.md).
 - [x] **The next Guided Setup rebuild would have drawn another Extruded Bubble preset than was chosen (found and closed
       22 Dec).** The recorded run said preset 9: Deep Red Ocean when it was recorded (12 Nov), Kelp Cathedral since 17
       Dec. The recorded runs name their preset now. The committed picture is still the chosen one, never redrawn since.
+- [ ] **Three measuring tools outlived the Python renderers (22 Dec, the [doc
+  sweep](../Audits/Docs_Sweep_2026-12-22.md#found-in-the-tools-and-the-code)).** `tools/overhead_baseline.py --compare`
+  stops with `KeyError: 'gpu_median'` against a stored baseline and `--match` with a mode's name writes an empty one;
+  `tools/preflip_pack.py` reads load figures nobody writes, so its control is always None; `tools/frame_trace_report.py`
+  warns of missing background events on every trace. Owner: lead, with the core's own count of passes, draws,
+  dispatches and uploads per frame, which replaces the lost call counts as the proof that an addition costs other modes
+  nothing. The sweep also lists unused code and comments that describe the old path.
+- [ ] **`tests/test_naming_reference.py` fails without the native module (22 Dec, doc sweep):** the process falls back
+  to OpenGL, where Concrete Rain has no Studio. Owner: lead; the test should ask for the module and skip without it.
