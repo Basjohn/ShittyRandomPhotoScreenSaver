@@ -106,3 +106,53 @@ def test_the_floor_lift_counts_the_ribbon_drawn_on_past_its_history():
     knots[:, 0, 0], knots[:, 0, 1], knots[:, 0, 3] = x[0], height[0], 1.
     drawn = continued_values(knots[:-dyn.ANCHOR_INSET], np.linspace(8., 16., 400), False)[:, 0]
     assert short > .2 and abs(short-(.1-drawn.min()-1.)) < .01  # what the drawn continuation sinks past the room of 1
+
+
+def drawn_on(roll, view, phase=.4, ahead=0):
+    """What ``_drawn_on_depth`` says of one full ring whose oldest knot is in slot ``roll``, and what is drawn."""
+    from core.ribbon_continuation import anchored_values
+
+    u = np.arange(256)*.1
+    x = u+.15*np.sin(.9*u)-12.8
+    y = 1.4*np.sin(.7*x+1.)+.8*np.sin(1.5*x)
+    knots = np.zeros((256, 2, 4))
+    knots[:, 0, 0], knots[:, 0, 1], knots[:, 0, 3] = x, y, 1.
+    said = dyn.WaveformDynamics._drawn_on_depth(np.roll(y, roll)[None], np.zeros((1, 256)), np.roll(x, roll)[None], -view, view,
+                                                phase, ahead)
+    beyond = np.linspace(.3, 8., 800)
+    lowest = min(anchored_values(knots, x[2]-beyond, phase, True)[:, 0].min(),
+                 anchored_values(knots, x[-1]+beyond, phase, False)[:, 0].min())
+    return said, -lowest
+
+
+@pytest.mark.parametrize('roll', (0, 1, 100, 253, 255))
+def test_the_drawn_on_depth_is_the_drawn_curves_wherever_the_ring_has_turned_to(roll):
+    """The columns are ring slots: past the first 256 knots the oldest one is in any of them (22 Dec: fixed columns were
+    read, so a history that filled the view lifted ribbons and one that did not went unseen)."""
+    said, drawn = drawn_on(roll, 20.)
+    assert abs(float(said[0, 0])-drawn) < .02
+    assert drawn_on(roll, 10.)[0] is None
+
+
+def test_the_drawn_on_depth_does_not_step_when_a_knot_is_admitted():
+    """At phase 1 the anchors lie on the knots they start from at phase 0 of the next history."""
+    x = np.arange(257)*.1-12.8
+    y = 1.4*np.sin(.7*x+1.)+.8*np.sin(1.5*x)
+    zero = np.zeros((1, 256))
+    for ahead in (0, 3):
+        last = dyn.WaveformDynamics._drawn_on_depth(y[None, :256], zero, x[None, :256], -20., 20., 1., ahead)
+        turned = np.roll(y[1:], 1)[None], np.roll(x[1:], 1)[None]
+        new = dyn.WaveformDynamics._drawn_on_depth(turned[0], zero, turned[1], -20., 20., 0., ahead)
+        assert abs(float(last[0, 0]-new[0, 0])) < (1e-6 if ahead == 0 else .05)
+
+
+def test_a_frozen_past_reads_each_ribbon_in_the_order_of_its_history():
+    """The held offsets are the same whichever slot holds the oldest knot."""
+    def held(roll):
+        model = model_for('Centre Out')
+        model.advance(DT, bands=(.3, .3, .3), intensity=.5, presence=1.)
+        x = np.tile(np.linspace(-12., 12., 256), (dyn.RIBBON_CAPACITY, 1))
+        shown = model._frozen_vertical(np.roll(x, roll, axis=1), np.roll(np.sin(x), roll, axis=1))
+        return np.roll(shown, -roll, axis=1)
+
+    assert np.abs(held(100)-held(0)).max() < 1e-9
