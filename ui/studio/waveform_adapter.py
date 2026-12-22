@@ -126,9 +126,13 @@ LAYOUT = Layout(PREFIX, (
         Panel("Mist", "cloud", "Atmosphere", (
             "mist_enabled", "fog_density", "fog_height", "fog_light", "fog_clearance", "fog_softness",
             "fog_variation", "fog_drift")),
-        Panel("Floor", "floor", "Floor & reflections", HEADLINE_FLOOR + (
-            "floor_style", "floor_streak", "floor_wetness", "floor_column", "floor_tint", "floor_texture", "floor_light_reach",
-            "floor_give", "floor_puddles", "floor_puddle_size", "floor_puddle_edge", "floor_ripples")),
+        Panel("Floor", "floor", "Floor & reflections", groups=(
+            Group("Floor", HEADLINE_FLOOR + (
+                "floor_style", "floor_streak", "floor_wetness", "floor_column", "floor_tint", "floor_texture",
+                "floor_light_reach", "floor_give"), "floor"),
+            Group("Puddles & Stones", (
+                "floor_puddles", "floor_puddle_size", "floor_puddle_edge", "floor_ripples", "floor_stones",
+                "floor_stone_size"), "drop"))),
         Panel("Key Light & Shadow", "sun", "One far light over the floor", (
             "key_enabled", "key_light", "key_colour", "key_turn", "key_height", "key_shadow", "key_layers", "key_softness")))),
     Page("camera", "Camera", "camera",

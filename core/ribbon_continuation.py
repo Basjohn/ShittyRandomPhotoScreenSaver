@@ -2,6 +2,21 @@
 from __future__ import annotations
 import numpy as np
 
+#: The wave number (radians a world unit) a cloth goes on with past its history, where the packet names none. Each
+#: ribbon's header names its own (``colourB.a``): a wave carried on at its own number is that same wave. At one number
+#: for all, every ribbon ended in the same small locked zigzag (operator, 22 Dec).
+CONTINUATION_WAVE = 1.
+#: A wave carried on is never a row of copies: seen from a turned camera those stood as one arch over and over, each
+#: pinched where the ribbon swings toward the eye (operator, 22 Dec: "there's still a weird patterning"). Along the
+#: carried wave's own phase: its crests come lower by up to CARRIED_LOW, one in every 1/CARRIED_CRESTS waves, and lie
+#: up to CARRIED_LONG further apart, one swell in every 1/CARRIED_SPACING waves; its swing in depth goes down to
+#: CARRIED_DEPTH within about CARRIED_SETTLE radians, and its whole height to CARRIED_HEIGHT within about CARRIED_FAR, so
+#: a long way off the ribbon thins to a band of light and never to a comb. Each starts level at the join to the second derivative.
+CARRIED_LOW,CARRIED_CRESTS = .5,.39
+CARRIED_LONG,CARRIED_SPACING = .28,.29
+CARRIED_DEPTH,CARRIED_SETTLE = .3,7.
+CARRIED_HEIGHT,CARRIED_FAR = .3,20.
+
 
 def endpoint_jet(knots, before):
     """Centre y/z, width, twist and their first/second axial derivatives."""
@@ -23,11 +38,38 @@ def endpoint_jet(knots, before):
     return origin, weights @ values, du/dx, (ddu*dx-du*ddx)/dx**3, abs(controls[2,0,0]-controls[1,0,0])
 
 
-def continued_values(knots, xs, before):
+def _carried_shares(phase):
+    """At each phase past the join: the shares (height and depth, last axis) of the join's slope and of its bend."""
+    turn = phase+.5*CARRIED_LONG*(np.sin(CARRIED_SPACING*phase)/CARRIED_SPACING-phase)
+    def settled(share, within):return share+(1.-share)/(1.+(phase/within)**4)
+    share = np.stack(((1.-CARRIED_LOW*(.5-.5*np.cos(CARRIED_CRESTS*phase))**2)*settled(CARRIED_HEIGHT,CARRIED_FAR),
+                      settled(CARRIED_DEPTH,CARRIED_SETTLE)),-1)
+    return share*np.sin(turn)[...,None],1.-share*np.cos(turn)[...,None]
+
+
+def _carried_on(delta, first, second, wave):
+    """How far the centre has moved ``delta`` past the join: the wave of this number with the join's slope and bend,
+    about its own middle, never larger than it starts."""
+    along,bent = _carried_shares(wave*np.asarray(delta,float))
+    return along*first[:2]/wave+bent*second[:2]/wave**2
+
+
+#: The heights of a carried wave's first wave and a half, where its lowest point is: the shares of slope and bend.
+_CARRIED_FIRST = tuple(share[:,0] for share in _carried_shares(np.linspace(0.,3.*np.pi,72)))
+
+
+def carried_sinks(slope, bend, before):
+    """How far below its join a carried wave goes at the most, for joins of this slope over the wave number and bend
+    over its square (arrays), past the tail (``before``) or the head."""
+    along,bent = _CARRIED_FIRST
+    return -(np.multiply.outer(slope,-along if before else along)+np.multiply.outer(bend,bent)).min(axis=-1)
+
+
+def continued_values(knots, xs, before, wave=CONTINUATION_WAVE):
     origin, value, first, second, reach = endpoint_jet(knots, before)
     delta = np.asarray(xs, float)-origin
     result = np.broadcast_to(value, delta.shape+(4,)).copy()
-    result[...,:2] += np.sin(delta)[...,None]*first[:2]+(1-np.cos(delta))[...,None]*second[:2]
+    result[...,:2] += _carried_on(delta, first, second, wave)
     g1, g2 = first[2:].copy()*(-1 if before else 1), second[2:].copy()
     g2[0] = g2[0]/value[2]-(g1[0]/value[2])**2
     g1[0] /= value[2]
@@ -102,7 +144,7 @@ def cloth_points(axial, values, xs):
     return (weights[:,None]@values)[:,0]
 
 
-def reaching(knots, phase, low, high):
+def reaching(knots, phase, low, high, wave=CONTINUATION_WAVE):
     """The history with knots of its drawn continuation added at either end, as far as [low, high] asks: what is placed
     along the knots (Waveform's Bead) then stays on the ribbon where it is drawn past its own history."""
     if len(knots) < 2*ANCHOR_INSET+2:
@@ -116,7 +158,7 @@ def reaching(knots, phase, low, high):
             continue
         count=min(int(np.ceil(gap/step))+ANCHOR_INSET+1,MAX_REACH)
         xs=edge+(-1. if before else 1.)*step*np.arange(count+1)
-        values=anchored_values(knots,xs,phase,before)
+        values=anchored_values(knots,xs,phase,before,wave)
         # A B-spline passes its controls by a sixth of their second difference: take that off, so it meets the curve.
         values[1:-1,:2]-=(values[2:,:2]-2.*values[1:-1,:2]+values[:-2,:2])/6.
         added=np.repeat(knots[i:i+1],count,axis=0)
@@ -130,7 +172,7 @@ def _spline_jet(knots, xs):
     return _jet_arithmetic(*_prepare_jet(knots, xs))
 
 
-def anchored_values(knots, xs, phase, before):
+def anchored_values(knots, xs, phase, before, wave=CONTINUATION_WAVE):
     """C2 continuation beyond the tail (``before``) or head anchor; the same form as ``continued_values``."""
     knots=np.asarray(knots,float);tail,head=anchors(knots,phase)
     origin=tail if before else head
@@ -139,7 +181,7 @@ def anchored_values(knots, xs, phase, before):
     reach=abs(knots[i+1,0,0]-knots[i,0,0])
     delta=np.asarray(xs,float)-origin
     result=np.broadcast_to(value,delta.shape+(4,)).copy()
-    result[...,:2]+=np.sin(delta)[...,None]*first[:2]+(1-np.cos(delta))[...,None]*second[:2]
+    result[...,:2]+=_carried_on(delta,first,second,wave)
     g1,g2=first[2:].copy()*(-1 if before else 1),second[2:].copy()
     g2[0]=g2[0]/value[2]-(g1[0]/value[2])**2
     g1[0]/=value[2]
@@ -149,9 +191,9 @@ def anchored_values(knots, xs, phase, before):
     return result
 
 
-def cloth_values(knots, xs, phase=None):
+def cloth_values(knots, xs, phase=None, wave=CONTINUATION_WAVE):
     """Invert the monotone axial B-spline; evaluate its exact transverse fields. With an admission ``phase`` (the
-    packet header's extra.w) the history is drawn between its anchors and continued beyond them (see ``anchors``)."""
+    packet header's extra.w) the history is drawn between its anchors and continued beyond them (see ``anchors``) with the header's ``wave``."""
     knots=np.asarray(knots,float);xs=np.asarray(xs,float)
     if phase is not None and len(knots)>=2*ANCHOR_INSET+2:
         tail,head=anchors(knots,phase)
@@ -159,7 +201,7 @@ def cloth_values(knots, xs, phase=None):
         inside=(xs>=tail)&(xs<=head)
         if inside.any():result[inside]=cloth_values(knots,xs[inside])
         for before,mask in ((True,xs<tail),(False,xs>head)):
-            if mask.any():result[mask]=anchored_values(knots,xs[mask],phase,before)
+            if mask.any():result[mask]=anchored_values(knots,xs[mask],phase,before,wave)
         return result
     lo=np.clip(np.searchsorted(knots[:,0,0],xs,side='right')-1,0,len(knots)-2)
     controls=knots[np.clip(lo[:,None]+np.arange(-1,3),0,len(knots)-1)].copy()
@@ -181,7 +223,7 @@ def cloth_values(knots, xs, phase=None):
     for before,mask in ((True,xs<knots[0,0,0]),(False,xs>knots[-1,0,0])):
         # Only a side with points beyond the history is continued (an empty side used to evaluate the whole
         # endpoint jet for nothing: always so inside the anchors, the anchored call's common case).
-        if mask.any():result[mask]=continued_values(knots,xs[mask],before)
+        if mask.any():result[mask]=continued_values(knots,xs[mask],before,wave)
     return result
 
 
@@ -199,7 +241,7 @@ def continuation_bounds(packet, translation, camber):
     paths, batches = [], []
     for path in rows:
         count,start,capacity = int(path[0,0]),int(path[1,1]),int(path[1,2])
-        if count<3 or min(path[2,3],path[3,3])<=0.0:continue
+        if count<3 or path[2,3]<=0.0:continue
         history=path[4:].reshape(-1,5,4)[(start+np.arange(count))%capacity]
         index = None
         if count>=2*ANCHOR_INSET+2:
@@ -229,8 +271,9 @@ def continuation_bounds(packet, translation, camber):
             g1=d[2]/v[2];g2=dd[2]/v[2]-g1*g1
             log_bound=abs(g1)*reach/np.e+abs(.5*g2+(-1 if before else 1)*g1/reach)*4*reach**2/np.e**2
             radius=v[2]*np.exp(log_bound)*np.sqrt(1+camber**2)
-            centre=v[:2]+dd[:2]+origin[1:]
-            amplitude=np.hypot(d[:2],dd[:2])
+            wave=float(path[3,3])
+            centre=v[:2]+dd[:2]/wave**2+origin[1:]
+            amplitude=np.hypot(d[:2]/wave,dd[:2]/wave**2)
             low=np.minimum(low,centre-amplitude-radius);high=np.maximum(high,centre+amplitude+radius)
     # The 1-Lipschitz soft floor map never raises a point by more than .5 here.
     return (0.,float(high[0]+.5)),(float(low[1]),float(high[1]))

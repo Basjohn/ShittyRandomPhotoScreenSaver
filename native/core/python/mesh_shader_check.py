@@ -102,10 +102,16 @@ layout(location = 0) in vec2 vUv;
 layout(location = 0) out vec4 colour;
 void main() { colour = vec4(vUv, 0.5, 1.0); }
 """
+#: The cells' target copied, so that a multisampled one is read as the passes see it.
+COPY_FRAG = """#version 440
+layout(location = 0) out vec4 colour;
+layout(binding = 1) uniform sampler2D u_cells;
+void main() { colour = texelFetch(u_cells, ivec2(gl_FragCoord.xy), 0); }
+"""
 HEIGHTS_COMP = """#version 440
 layout(local_size_x = 64) in;
 layout(std430, binding = 5) writeonly buffer Heights { float heights[]; };
-void main() { heights[gl_LocalInvocationIndex] = 0.05 * float((gl_LocalInvocationIndex * 13u) % 7u) / 7.0; }
+void main() { heights[gl_LocalInvocationIndex] = -0.9 * float((gl_LocalInvocationIndex * 37u) % 64u) / 64.0; }
 """
 
 
@@ -133,6 +139,7 @@ def bake(folder: Path, _rounds: tuple[str, ...]) -> dict:
     stored = HEIGHTS + BLOCK + PLACE % {"height": " + heights[cell]"}
     plain = BLOCK + PLACE % {"height": ""}
     texts = {"cells.vert": VERT % {"block": plain, "kept": "true"}, "cells.frag": FRAG, "show.frag": SHOW_FRAG,
+             "copy.frag": COPY_FRAG,
              "even.vert": VERT % {"block": plain, "kept": "(cell & 1) == 0"},
              "stored.vert": VERT % {"block": stored, "kept": "true"}, "heights.comp": HEIGHTS_COMP}
     packs = {name: probe_rings.bake(text, f"mesh_{name}", folder) for name, text in texts.items()}
@@ -177,11 +184,16 @@ def _targets(samples: int = 1):
     colour = (TargetAttachment("colour", "rgba8"),)
     return (ModeTarget("before", colour, size=(32, 32), allocation="exact"),
             ModeTarget("cells", colour, size=(128, 128), depth=True, samples=samples, allocation="exact"),
-            ModeTarget("after", colour, size=(32, 32), allocation="exact"))
+            ModeTarget("after", colour, size=(32, 32), allocation="exact"),
+            ModeTarget("seen", colour, size=(128, 128), allocation="exact"))
 
 
 def _passes(bench: Bench, cells, first=()):
-    return (*first, _show(bench, "before", "before"), cells, _show(bench, "after", "after"), _show(bench))
+    from rendering.native.mode import ModePass, PassSampler
+
+    copied = ModePass("seen", bench.packs["copy.frag"], "replace", target="seen",
+                      samplers=(PassSampler("u_cells", "cells.colour", "nearest"),))
+    return (*first, _show(bench, "before", "before"), cells, _show(bench, "after", "after"), copied, _show(bench))
 
 
 def _counts(bench: Bench) -> dict:
@@ -195,7 +207,7 @@ def _drawn(bench: Bench, cells, *, samples: int = 1, settings=(None,), first=(),
         got = []
         for change in settings:
             read = run.read(dict(SETTINGS, **(change or {})))
-            got.append((read["cells.colour"]["array"].copy(), read["after.colour"]["array"].copy()))
+            got.append((read["seen.colour"]["array"].copy(), read["after.colour"]["array"].copy()))
     after = _counts(bench)
     return got, {key: after[key] - before[key] for key in after}
 
@@ -270,7 +282,7 @@ def round_refusals(bench: Bench) -> dict:
     cases = {
         "nothing_wrong": (good, ""),
         "no_spirv": (staged(b"not a shader"), "its mesh stage is no SPIR-V"),
-        "cut_short": (staged(packs["cells.mesh"][:-8]), "cut short"),
+        "cut_short": (staged(packs["cells.mesh"][:24]), "cut short"),
         "a_task_stage_as_the_mesh": (staged(packs["every.task"]), "is not one mesh stage named main"),
         "a_mesh_stage_as_the_task": (staged(packs["cells.mesh"], packs["cells.mesh"]), "is not one task stage named main"),
         "a_block_its_packs_lack": (staged(packs["foreign.mesh"]), "a uniform block at binding 9"),
@@ -291,8 +303,10 @@ def round_refusals(bench: Bench) -> dict:
     # The device's own limits: a stage past them is not built, a count past them is not drawn, each by its reason.
     facts["huge"] = drawn_reason(bench, _passes(bench, staged(packs["huge.mesh"])), _targets(), SETTINGS)
     checks["a_stage_past_the_device"] = "its mesh's vertices is 100000 and the device's limit" in facts["huge"]
-    facts["groups"] = drawn_reason(bench, _passes(bench, good), _targets(), dict(SETTINGS, cells=60_000_000))
-    checks["groups_past_the_device"] = "mesh workgroup(s), past the device's" in facts["groups"]
+    with Run(bench, _passes(bench, good), _targets(), dict(SETTINGS, cells=60_000_000)) as run:
+        run.read()
+        facts["groups"] = (run.state.get("mesh_buffers") or {}).get("draws_refused")
+    checks["groups_past_the_device"] = "mesh workgroup(s), past the device's" in str(facts["groups"])
     facts["after"] = drawn_reason(bench, _passes(bench, good), _targets(), SETTINGS)
     checks["a_good_one_draws_after_them"] = facts["after"] == ""
     return verdict(checks, facts)

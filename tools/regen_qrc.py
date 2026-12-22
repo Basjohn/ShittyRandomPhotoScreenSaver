@@ -15,6 +15,8 @@ fails when a committed pack is not what its source bakes to. The fullscreen tran
 renderers' own text, N5.2a) are baked the same way into ``rendering/quick/qml/shaders/transitions/<id>.frag.qsb``.
 It covers every shader the product ships: Waveform's files are first written from their texts, and the modes that bake
 from texts made in memory (``tools/<mode>_native_shaders.py``, discovered) are baked or checked by their own tools.
+Mesh and task stages, which ``qsb`` does not know, are baked or checked by ``tools/mesh_shader_bake.py``; checking needs
+no compiler, baking a stale one needs shaderc (a Vulkan SDK's or a Blender install's).
 """
 from __future__ import annotations
 
@@ -743,6 +745,19 @@ def mode_shader_status(*, bake: bool) -> list[tuple[str, bool, str]]:
             for name, current, reason in found]
 
 
+def mesh_shader_status(*, bake: bool) -> list[tuple[str, str]]:
+    """(pack, why it is stale; "" when current) of every mesh stage beside the modes' shaders; ``bake``: stale ones baked."""
+    from tools import mesh_shader_bake
+
+    folder = mode_shader_dir()
+    if bake and any(why for _name, why in mesh_shader_bake.statuses(folder)):
+        try:
+            mesh_shader_bake.bake(folder)
+        except mesh_shader_bake.MeshShaderError as exc:
+            return [(name, f"{why}; {exc}" if why else "") for name, why in mesh_shader_bake.statuses(folder)]
+    return mesh_shader_bake.statuses(folder)
+
+
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--python", type=Path, default=Path(sys.executable))
@@ -772,15 +787,17 @@ def _main_shaders(args: argparse.Namespace) -> int:
         print(f"Quick shader bake failed: {exc}", file=sys.stderr)
         return 1
     modes = mode_shader_status(bake=not args.check)
+    meshes = mesh_shader_status(bake=not args.check)
     stale = [f"{name}: the file is not its text" for name in texts]
     stale += [f"{status.pack.name}: {status.reason}" for status in statuses if not status.current]
     stale += [f"{name}: {reason}" for name, current, reason in modes if not current]
+    stale += [f"{name}: {why}" for name, why in meshes if why]
     if stale:
         print("\n".join((*stale, "run tools/regen_qrc.py --shaders" if args.check else "the bake left these")),
               file=sys.stderr)
         return 1
     print(f"Quick shader packs are current for {' '.join(quick_shader_targets())} (and SPIR-V); "
-          f"{len(statuses)} packs, and {len(modes)} of the modes' own")
+          f"{len(statuses)} packs, {len(modes)} of the modes' own and {len(meshes)} mesh stages")
     return 0
 
 

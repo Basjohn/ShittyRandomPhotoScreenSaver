@@ -27,7 +27,7 @@ def route(row, sources, *, passage=1.):
                        for index,((gain, power), source) in enumerate(zip(row, sources))))
 
 
-def cloth_values(knots, xs, phase=None):
+def cloth_values(knots, xs, phase=None, wave=1.):
     knots=np.asarray(knots,float);xs=np.asarray(xs,float)
     if phase is not None and len(knots)>=2*ANCHOR_INSET+2:
         tail,head=anchors(knots,phase)
@@ -35,7 +35,7 @@ def cloth_values(knots, xs, phase=None):
         inside=(xs>=tail)&(xs<=head)
         if inside.any():result[inside]=cloth_values(knots,xs[inside])
         for before,mask in ((True,xs<tail),(False,xs>head)):
-            if mask.any():result[mask]=anchored_values(knots,xs[mask],phase,before)
+            if mask.any():result[mask]=anchored_values(knots,xs[mask],phase,before,wave)
         return result
     lo=np.clip(np.searchsorted(knots[:,0,0],xs,side='right')-1,0,len(knots)-2)
     controls=knots[np.clip(lo[:,None]+np.arange(-1,3),0,len(knots)-1)].copy()
@@ -54,7 +54,7 @@ def cloth_values(knots, xs, phase=None):
         u=np.clip(u-((weights(u)*axial).sum(1)-xs)/(dw*axial).sum(1),0,1)
     result=(weights(u)[:,:,None]*values).sum(1)
     for before,mask in ((True,xs<knots[0,0,0]),(False,xs>knots[-1,0,0])):
-        result[mask]=continued_values(knots,xs[mask],before)
+        result[mask]=continued_values(knots,xs[mask],before,wave)
     return result
 
 

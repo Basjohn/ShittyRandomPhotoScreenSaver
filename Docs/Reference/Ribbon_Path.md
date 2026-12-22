@@ -52,9 +52,10 @@ Run `.venv\Scripts\python.exe tools/labs/ribbon_path_probe.py --output .artifact
 The receipt records actual payload size, retained knots, evaluated positions and producer/core hashes. Cards are
 CPU XY plots, not GPU/scene fidelity evidence. Output directories are never silently overwritten.
 
-WR-01b CPU width frames and station construction are implemented in `core/ribbon_frames.py`; see below.
-WR-02a now supplies an independent oriented GPU strip prototype; see the admitted scope below.
-`core/ribbon_ring.py` is the incremental per-tick producer (below). Broader GPU coverage, OIT/defocus and full cost acceptance remain open. Scene composition, real audio, reflection and artistic acceptance remain later gates.
+WR-01b CPU width frames and station construction are implemented in `core/ribbon_frames.py`; see below. WR-02a now
+supplies an independent oriented GPU strip prototype; see the admitted scope below. `core/ribbon_ring.py` is the
+incremental per-tick producer (below). Broader GPU coverage, OIT/defocus and full cost acceptance remain open. Scene
+composition, real audio, reflection and artistic acceptance remain later gates.
 
 ## Width frames, stations and continuation (WR-01b)
 
@@ -72,24 +73,24 @@ and sampling lattice by the caller. Reseeding a new oldest point can change glob
 `strip_path` validates bounded sample/tangent pairs, preserves explicit gaps and returns immutable records.
 It accepts at most `(256-1)*8+1 = 2041` stations, derived from shared history/subdivision caps.
 
-Zero-length tangents yield None: no visible station and no triangle bridge across the gap. A first oriented
-frame requires a non-parallel authored seed, projected onto the tangent-normal plane; it does not silently invent a world axis. Camera-facing mode
-can use its well-defined camera side if that seed is parallel. Tangent cosine <= -1+1e-6 raises
-`FrameDiscontinuity`: split the strip with an explicit new seed, or admit better-resolved tangents. This
-refuses the arbitrary roll at a true/near reversal rather than quietly flipping UVs. Input errors never mutate
-an immutable caller anchor. Cusp segmentation and actual vertex admission remain GPU-harness gates.
+Zero-length tangents yield None: no visible station and no triangle bridge across the gap. A first oriented frame
+requires a non-parallel authored seed, projected onto the tangent-normal plane; it does not silently invent a world
+axis. Camera-facing mode can use its well-defined camera side if that seed is parallel. Tangent cosine <= -1+1e-6 raises
+`FrameDiscontinuity`: split the strip with an explicit new seed, or admit better-resolved tangents. This refuses the
+arbitrary roll at a true/near reversal rather than quietly flipping UVs. Input errors never mutate an immutable caller
+anchor. Cusp segmentation and actual vertex admission remain GPU-harness gates.
 
-Camera-facing width uses the actual eye-to-position sight (Perspective is the only projection; the former
-Orthographic shared parallel view direction was removed 5 Nov 2026). At a camera pole, cross(tangent,sight) has no unique width.
-The declared pole treatment hemisphere-aligns that camera side to the transported base and smoothstep-blends
-from transported width to camera width over sine(angle) 0..0.05. `camera_parallel` explicitly reports this band;
-harness receipts must expose it. When the candidate camera width is nearly perpendicular to the transported
-anchor (absolute dot below 0.1), hemisphere choice is roll-ambiguous and raises `FrameDiscontinuity` before
-blending. It cannot silently choose one of two almost-opposite rolls from a tiny azimuth change. The caller must
-provide a consistent anchor or split the strip, not suppress the error. A positive width whose two edges collapse
-at current coordinate precision also raises; rebase geometry rather than inventing a minimum width. It is a defined geometric singularity treatment, not an error-recovery path.
-It cannot make an end-on sheet broad without altering geometry; no width inflation is applied. Twist still
-applies after this operation. Native camera-motion/edge coverage proof remains open.
+Camera-facing width uses the actual eye-to-position sight (Perspective is the only projection; the former Orthographic
+shared parallel view direction was removed 5 Nov 2026). At a camera pole, cross(tangent,sight) has no unique width. The
+declared pole treatment hemisphere-aligns that camera side to the transported base and smoothstep-blends from
+transported width to camera width over sine(angle) 0..0.05. `camera_parallel` explicitly reports this band; harness
+receipts must expose it. When the candidate camera width is nearly perpendicular to the transported anchor (absolute dot
+below 0.1), hemisphere choice is roll-ambiguous and raises `FrameDiscontinuity` before blending. It cannot silently
+choose one of two almost-opposite rolls from a tiny azimuth change. The caller must provide a consistent anchor or split
+the strip, not suppress the error. A positive width whose two edges collapse at current coordinate precision also
+raises; rebase geometry rather than inventing a minimum width. It is a defined geometric singularity treatment, not an
+error-recovery path. It cannot make an end-on sheet broad without altering geometry; no width inflation is applied.
+Twist still applies after this operation. Native camera-motion/edge coverage proof remains open.
 
 The CPU frame probe uses the shared projection matrices and emits three diagnostic cards (oriented, oriented
 twisted and camera-facing, all Perspective), plus full frame/vertex/UV traces and source hashes:
@@ -120,11 +121,11 @@ No runtime mode imports this prototype; EB and all existing modes receive no wor
     (softplus) onto the floor plus the gap, a smooth strictly increasing map of height alone, so a sheet that
     reaches the floor flattens along it without folding, creasing or passing through. Sparks are eased the same
     way; None is off.
-  - Free strands (`shading='strays'`, `RibbonStrays`): liquid filaments drawn as screen-width quads from the
-    sheet surface. Each grows out of a rim line at its knot (fading in from nothing) and leaves along a smooth curl, growing with distance along it and
-    with the knot's age, and carries droplet beads toward its free tip. Per-knot sparkle times `chance` gates them;
-    they are drawn additively in the emission pass, like sparks. Stateless: a pure function of the packet and
-    the clock. `halo` adds a soft glow around each filament and `glow` scales its bloom share.
+  - Free strands (`shading='strays'`, `RibbonStrays`): liquid filaments drawn as screen-width quads from the sheet
+    surface. Each grows out of a rim line at its knot (fading in from nothing) and leaves along a smooth curl, growing
+    with distance along it and with the knot's age, and carries droplet beads toward its free tip. Per-knot sparkle
+    times `chance` gates them; they are drawn additively in the emission pass, like sparks. Stateless: a pure function
+    of the packet and the clock. `halo` adds a soft glow around each filament and `glow` scales its bloom share.
   - Material `glow` scales the light pass's emission (its bloom share) without changing its colour output;
     `hot` whitens the brightest hashed strands' cores. Defaults 1 and 0 leave every earlier look unchanged.
   - Earlier: 64-byte knots, 131584-byte packets. Metadata holds count/subdivision/origin phase/period,
@@ -154,11 +155,11 @@ No runtime mode imports this prototype; EB and all existing modes receive no wor
   all dynamic width/extreme-curvature cases and anti-aliasing remain native admission gates.
 
 The primitive saves/restores program, VAO and SSBO binding 0/range, including thrown draws, and leaves inherited
-framebuffer/viewport/scissor/depth/blend/texture state untouched. Native sentinels include an existing nonzero
-SSBO range/generic binding. Legal current-context ownership is checked before GL work; foreign-context use or
-retirement fails before touching resources. Successful release is idempotent and allows later reactivation. It drops the released stream owner, so a new
-context gets a freshly sized alignment budget rather than reusing the previous context's slot shape.
-Partial-admission/retry failure coverage beyond these focused cases remains part of the broader WR-02 gate.
+framebuffer/viewport/scissor/depth/blend/texture state untouched. Native sentinels include an existing nonzero SSBO
+range/generic binding. Legal current-context ownership is checked before GL work; foreign-context use or retirement
+fails before touching resources. Successful release is idempotent and allows later reactivation. It drops the released
+stream owner, so a new context gets a freshly sized alignment budget rather than reusing the previous context's slot
+shape. Partial-admission/retry failure coverage beyond these focused cases remains part of the broader WR-02 gate.
 
 The stream has three fixed slots, each MAX_PACKET_BYTES + actual SSBO alignment. On the measured driver this
 is 394800 bytes of mapped buffer storage, plus the dummy 8-byte mesh, program and driver overhead (not a total
@@ -335,6 +336,23 @@ the authored side than the bound assumed. Proof:
 `.artifacts/evidence/visualizers/waveform_ribbon/edge_warp/20261218_after`; test:
 `tests/test_waveform_axial_projection.py`.
 
+### Turned cameras and the ribbon past its history (22 Dec 2026)
+
+Two causes of one complaint ("why is there this pattern instead of ribbon shape?"), both drawn as a row of pinched
+arches toward the far end:
+
+- **Depth seen as lean.** A ribbon swings as far in depth as in height. From a turned camera that depth shifts it along
+  its own length, and past one unit a unit each crest folds over itself. `core/waveform_ribbon_view.py::depth_drawn`
+  narrows the swing at each place to a lean of `DEPTH_LEAN` at most. It is exactly 1 for an unturned camera, and the
+  whole swing is back when looking along the ribbons. Heights never change, so neither does what the music moves. Folded
+  cloth (Gather) places its own sheets and is left alone.
+- **Copies past the history.** Beyond its recorded ends (`core/ribbon_continuation.py`, mirrored in
+  `rendering/gl_programs/ribbon_continuation.py`) a ribbon goes on with its own wave number, carried in the packet
+  header's `colourB.a` (`continuation_waves`: its carrier's, or its folds'). One number for all made a locked zigzag;
+  its own number alone made exact copies. So the carried wave's crests and spacing vary, its depth settles within about
+  one wave and its height within about three (the `CARRIED_*` constants). All of it starts level at the join to the
+  second derivative and never grows past the wave it leaves, so the join stays smooth and the culling bounds hold.
+
 Filament gather uses a monotone rational stretch instead of an additive warp that could reverse the material
 coordinate. `strand_variation` (0..1, default 0) controls the contrast of fine and dominant lines at equal average
 energy. Exact periodic box integration preserves still-resolved lines; unresolved lines fade to mean density.
@@ -359,11 +377,11 @@ light pass the test fails. Eight overlapping ribbons at emission 64 with maximal
 (saturated white, no NaN holes). The probe's low and high scenes render no overflow garbage; negative control:
 without the clamp the low scene had 4,862 garbage pixels and the test fails.
 
-Cards: `tools/labs/ribbon_material_probe.py` renders three flowing-history ribbons (labelled synthetic head, no
-music) with the WR-00 proposed camera, beside the mock's low/high crops, plus a wide card. Evidence:
-`.artifacts/evidence/visualizers/waveform_ribbon/ribbon_material/20261107_ribbon_material/s3d1_filament_material_v4/` (`mock_vs_material.png`). Warm GPU at 960x540
-with both passes is about 0.1-0.25 ms (absolute figures swing about 2x with GPU clocks). The probe's synthetic
-head band-limits its shape controls (Lab Plan section 4A); raw steps drew lumps.
+Cards: `tools/labs/ribbon_material_probe.py` renders three flowing-history ribbons (labelled synthetic head, no music)
+with the WR-00 proposed camera, beside the mock's low/high crops, plus a wide card. Evidence:
+`.artifacts/evidence/visualizers/waveform_ribbon/ribbon_material/20261107_ribbon_material/s3d1_filament_material_v4/`
+(`mock_vs_material.png`). Warm GPU at 960x540 with both passes is about 0.1-0.25 ms (absolute figures swing about 2x
+with GPU clocks). The probe's synthetic head band-limits its shape controls (Lab Plan section 4A); raw steps drew lumps.
 
 Scene parity is unaccepted. Current waveform/material/texture/mist deficits and the newly supplied whole-scene
 reference are owned by `Waveform_Ribbon_Lab_Plan.md` §0–1; historical material cards above are primitive evidence.

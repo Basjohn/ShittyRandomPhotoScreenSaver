@@ -35,7 +35,7 @@ void main() {
     float x=mix(uGiveSpan.x,uGiveSpan.y,float(column)/float(samples-1));
     // Deepest reach, reach-weighted mass and z moments: the blur sums these.
     vec4 section=vec4(0);
-    float visible=owner<int(uFieldOrigin.w)?clamp(min(paths[owner].colourA.a,paths[owner].colourB.a),0.0,1.0):0.0;
+    float visible=owner<int(uFieldOrigin.w)?clamp(paths[owner].colourA.a,0.0,1.0):0.0;
     if(visible>0.0) {
         vec4 shape,light;packetField(x,owner,shape,light);
         if(light.a>0.0) {

@@ -37,9 +37,10 @@ def test_the_routes_card_values_are_the_pass_values(size):
     owners.update({member_name(pass_id, "uViewport"): pass_id for pass_id in
                    ("bursts", "bursts_mirror", "strays", "strays_mirror", "floor_prepass", "ribbon_behind", "cloth_mirror")})
     owners[member_name("floor_prepass", "uSpecMode")] = "floor_prepass"
+    owners[member_name("stones", "uStoneTiles")] = owners[member_name("floor", "uStones")] = "stones"   # the core's own pass
     extra = {owners[name] for name in set(settings) - set(decided) if name in SETTINGS_MEMBERS}
     assert extra <= {"bursts", "bursts_mirror", "strays", "strays_mirror", "floor_prepass", "ribbon_behind",
-                     "cloth_mirror"}
+                     "cloth_mirror", "stones"}
     sizes = waveform_sizes(drawn, size)
     assert sizes["reflection"] == tuple(counts["reflection_size"])
     assert sizes["prepass"] == tuple(counts["prepass_size"] or (1, 1))

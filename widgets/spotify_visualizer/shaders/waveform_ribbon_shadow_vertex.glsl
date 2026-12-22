@@ -540,6 +540,15 @@ void main() {
     }
 }
 
+const float CARRIED_LOW=0.5;
+const float CARRIED_CRESTS=0.39;
+const float CARRIED_LONG=0.28;
+const float CARRIED_SPACING=0.29;
+const float CARRIED_DEPTH=0.3;
+const float CARRIED_SETTLE=7.0;
+const float CARRIED_HEIGHT=0.3;
+const float CARRIED_FAR=20.0;
+
 Knot continuationControl(int owner,int i) {
     int count=int(paths[owner].meta.x),cap=int(paths[owner].extra.z),start=int(paths[owner].extra.y);
     return paths[owner].knots[(start+clamp(i,0,count-1))%cap];
@@ -604,6 +613,21 @@ void clothJet(int owner,float x,out vec4 value,out vec4 first,out vec4 second) {
     value=av*w.x+bv*w.y+cv*w.z+dv*w.w;
     first=du/dx;second=(ddu*dx-du*ddx)/(dx*dx*dx);
 }
+// How far the centre has moved `delta` past the join: the wave of the ribbon's number with the join's slope and bend,
+// about its own middle, its crests uneven and its swing in depth settling (core.ribbon_continuation._carried_on).
+float continuationSettled(float phase,float share,float within) {
+    float s=min(abs(phase)/within,100.0);s*=s;
+    return share+(1.0-share)/(1.0+s*s);
+}
+vec2 continuationCentre(int owner,float delta,vec2 first,vec2 second) {
+    float wave=paths[owner].colourB.a,phase=wave*delta;
+    float turn=phase+0.5*CARRIED_LONG*(sin(CARRIED_SPACING*phase)/CARRIED_SPACING-phase);
+    float low=0.5-0.5*cos(CARRIED_CRESTS*phase);
+    vec2 share=vec2((1.0-CARRIED_LOW*low*low)*continuationSettled(phase,CARRIED_HEIGHT,CARRIED_FAR),
+                    continuationSettled(phase,CARRIED_DEPTH,CARRIED_SETTLE));
+    vec2 slope=first/wave,bend=second/(wave*wave);
+    return bend+share*(slope*sin(turn)-bend*cos(turn));
+}
 vec4 continuationField(int owner,float x) {
     int last=int(paths[owner].meta.x)-1;
     if(continuationAnchored(owner)) {
@@ -615,7 +639,7 @@ vec4 continuationField(int owner,float x) {
         int i=continuationAnchorKnot(owner,before);
         float reach=max(abs(continuationControl(owner,i+1).p.x-continuationControl(owner,i).p.x),1e-5);
         vec4 result=f;
-        result.xy+=first.xy*sin(delta)+second.xy*(1.0-cos(delta));
+        result.xy+=continuationCentre(owner,delta,first.xy,second.xy);
         float s=abs(delta),scaled=min(s/reach,80.0),decay=exp(-scaled);
         vec2 g1=first.zw*sign_,g2=second.zw;
         g2.x=g2.x/f.z-pow(g1.x/f.z,2.0);g1.x/=f.z;
@@ -637,10 +661,8 @@ vec4 continuationField(int owner,float x) {
     float ddx=before?a.p.x-2.0*b.p.x+c.p.x:b.p.x-2.0*c.p.x+d.p.x;
     vec4 first=du/dx,second=(ddu*dx-du*ddx)/(dx*dx*dx);
     float origin=before?b.p.x:c.p.x,delta=x-origin,sign_=before?-1.0:1.0;
-    // Fixed world-unit frequency; phase is inherited from the actual endpoint jets, never from the view.
-    float frequency=1.0;
     vec4 result=f;
-    result.xy+=first.xy*sin(frequency*delta)/frequency+second.xy*(1.0-cos(frequency*delta))/(frequency*frequency);
+    result.xy+=continuationCentre(owner,delta,first.xy,second.xy);
     // Positive widths: continue log(width). Twist and width settle smoothly over one control spacing.
     float reach=max(abs(c.p.x-b.p.x),1e-5),s=abs(delta),scaled=min(s/reach,80.0),decay=exp(-scaled);
     vec2 g1=first.zw*sign_,g2=second.zw;

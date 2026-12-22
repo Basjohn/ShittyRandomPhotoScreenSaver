@@ -5,6 +5,7 @@ from itertools import islice
 
 import numpy as np
 
+from core.ribbon_continuation import CONTINUATION_WAVE
 from core.ribbon_frames import MAX_SUBDIVISIONS, strip_path
 from core.ribbon_geometry import MAX_PATH_SAMPLES
 
@@ -77,7 +78,7 @@ def pack_ribbons(paths, *, subdivisions=8, period=1., colour=(.1, .7, .9, 1.)):
         data[1, 0] = twist_origin % (2*math.pi)
         data[1, 2] = MAX_PATH_SAMPLES  # ring capacity; start (data[1, 1]) stays 0: chronological order
         data[2] = colour
-        data[3] = colour
+        data[3] = (*colour[:3], CONTINUATION_WAVE)
         for i, (sample, station) in enumerate(zip(samples, stations)):
             value = sample.admitted()
             at = 4+i*KNOT_ROWS  # tint row stays zero: the header colours

@@ -24,7 +24,7 @@ Rain](../../Future_Work/Concrete_Rain.md) is the first new mode (operator, 22 De
 from it; [Melt Pool](../../Future_Work/Melt_Pool.md) follows. Preserve the separate compatibility cases in
 [Primitives](../../Reference/Primitives.md). Fidelity can justify admission.
 
-- [ ] Verify existing capability plumbing in `native/core/src/vulkan_context.cpp`, `host_adapter.cpp` and
+- [~] Verify existing capability plumbing in `native/core/src/vulkan_context.cpp`, `host_adapter.cpp` and
   the mesh round of `device_loss_check.py`. Distinguish advertised, enabled, command-resolved and usable.
   Check actual output and workgroup limits. Require mesh support, and task support only for a task stage.
   Use `device_without_mesh_shader` to prove refusal before any raw pipeline creation.
@@ -32,16 +32,18 @@ from it; [Melt Pool](../../Future_Work/Melt_Pool.md) follows. Preserve the separ
   Settings opened on its own cannot grey a mesh shader control until a Studio or display window has run. The core reads
   it from the chosen physical device when the instance starts; `quick_backend_abilities` in
   `rendering/quick/bootstrap.py` is the one reader.
-- [ ] Add Vulkan-only GLSL .mesh and optional .task compilation to SPIR-V with SPV_EXT_mesh_shader,
-  validation and embedded native packs. Include an intentionally invalid source and an over-limit declaration.
-  Keep ordinary .vert/.frag/.comp QSB validation unchanged. Check the packaged shader identity.
-- [ ] In the existing `frame_driver.cpp` and `mode_content.cpp` pass graph, own pipeline/layout, descriptors,
+- [~] (`tools/regen_qrc.py --shaders` runs it; `--shaders --check` reports a stale pack.) Add Vulkan-only GLSL .mesh and
+  optional .task compilation to SPIR-V with SPV_EXT_mesh_shader, validation and embedded native packs. Include an
+  intentionally invalid source and an over-limit declaration. Keep ordinary .vert/.frag/.comp QSB validation unchanged.
+  Check the packaged shader identity.
+- [~] In the existing `frame_driver.cpp` and `mode_content.cpp` pass graph, own pipeline/layout, descriptors,
   compatible render pass and deferred retirement on the core device. Warm outside visible draws. Declare
   ExternalContent, call beginExternal(), then obtain the current command buffer. Record, endExternal() and
   prove the next ordinary pass still draws. No extra device, window or submit loop.
-- [ ] Run one deterministic triangle-count scene with distinguishable output regions. Check expected coverage,
-  empty and boundary workgroups, invalid dispatch refusal and clean Vulkan validation. Record CPU preparation,
-  GPU median/p90 and tail, output density and memory. Retain the failure controls with the harness.
+- [~] (`native/core/python/mesh_shader_check.py`; costs still owed on a quiet GPU.) Run one deterministic triangle-count
+  scene with distinguishable output regions. Check expected coverage, empty and boundary workgroups, invalid dispatch
+  refusal and clean Vulkan validation. Record CPU preparation, GPU median/p90 and tail, output density and memory.
+  Retain the failure controls with the harness.
 
 ## How the core draws one
 
@@ -61,8 +63,8 @@ Lead, 22 Dec, before code.
   it with the `shaderc` of an installed Blender or Vulkan SDK and commits the SPIR-V, with its source's hash, beside the
   `.qsb` files. No build and no user needs the compiler, and Linux ships the same bytes.
 - **Refusals.** The core reads the SPIR-V before a pipeline is made: its stage, workgroup size and outputs against the
-  device's limits, its bindings against the fragment's. A device without mesh shaders skips the pass, says why, and
-  draws the rest.
+  device's limits, its bindings against the fragment's. On a device without mesh shaders the pass draws its ordinary
+  vertex form, which every mesh pass must have.
 
 ## Stones, its first use
 
@@ -75,11 +77,16 @@ it.
 - **Three sizes, packed:** grit everywhere, pebbles, a few big stones. Each is a fixed cell of the ground, so nothing
   slides or pops. A stone is a ball cut by a few random planes, worn at the edges: crushed rock, as asphalt's is. The
   mesh gives the outline; the fragment works out the same cuts, so faces stay crisp on few triangles.
-- **The task stage** starts one group per tile of cells. It drops tiles out of view or under water, and picks 20, 80 or
-  320 triangles a stone by its size on screen. Stones shrink to nothing toward the distance, where today's textured
-  ground takes over.
+- **The task stage** starts one group per tile of cells. It drops tiles out of view or under water, and picks one of
+  four finenesses for its stones by their size on screen (`LEVELS`). A stone's sides fall away to the ground as the bank
+  it lies in: straight down, a far one alone stood as a post. The vertex form draws the two larger grades at one
+  fineness: the fallback, and the A/B. Stones shrink to nothing toward the distance, where today's textured ground takes
+  over.
 - **Light:** black rock with a wet coat. A face shows the ribbons' picture from where its own mirrored ray points; the
   ribbons' light falls on it from their side; the gaps between stones are dark.
+- **As built, 22 Dec, `[~]`:** Rain Slick. One the water all but covers is left out (its flat top lay there like a
+  chip); shore light is as thin as the water that climbs a stone; below its widest ring a stone is grit; large faces
+  shine softly.
 - **Judged** by the plate beside it, whole shape first. **Cost** at 4K against the same preset without stones: 0.6 ms
   hoped for, 1 ms the most, measured on a quiet GPU.
 

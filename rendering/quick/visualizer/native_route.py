@@ -201,7 +201,12 @@ _SHADER_PACKS: dict[str, bytes] = {}
 _SHADER_PACKS_LOCK = threading.Lock()
 
 
-def _shader_pack(filename: str) -> bytes:
+def _mesh_stage(filename: str) -> bytes:
+    """A mesh or task stage's SPIR-V beside the packs (``tools/mesh_shader_bake.py``), kept as they are."""
+    return _shader_pack(filename, ".spv")
+
+
+def _shader_pack(filename: str, suffix: str = ".qsb") -> bytes:
     """A pack of the Visualizer modes' shader folder (``tools/regen_qrc.py --shaders`` bakes it beside its source).
     Read from disk once per process and kept (plan 13.2t: Waveform's ~35 packs were 0.39 s of file reads on the GUI
     thread at its first draw); ``_prepare_waveform`` reads them on the pool, so the program's build takes them from
@@ -213,7 +218,7 @@ def _shader_pack(filename: str) -> bytes:
         return kept
     from widgets.spotify_visualizer import shaders
 
-    path = Path(shaders.__file__).resolve().parent / f"{filename}.qsb"
+    path = Path(shaders.__file__).resolve().parent / f"{filename}{suffix}"
     if not path.is_file():
         raise FileNotFoundError(f"{path.name} is missing: run tools/regen_qrc.py --shaders")
     data = path.read_bytes()
@@ -453,6 +458,7 @@ def waveform_program(variant: tuple) -> dict:
     from core.visualizer_engine.waveform_native_names import member_name
     from rendering.gl_programs.light_view_glsl import LIGHT_THROUGH_BLEND, LIGHT_THROUGH_CLEAR, LIGHT_THROUGH_FORMAT
     from rendering.gl_programs.ribbon import CLOTH_FRONT_FORMAT, CLOTH_NOWHERE
+    from rendering.gl_programs.stones import PLAIN_VERTICES
     from rendering.gl_programs.waveform_shader_files import PASS_FILES
     from rendering.native.mode import (
         BlendState,
@@ -460,6 +466,7 @@ def waveform_program(variant: tuple) -> dict:
         ComputeBinding,
         ComputePass,
         CompositeStep,
+        MeshShader,
         ModePass,
         ModeStream,
         ModeTarget,
@@ -572,8 +579,8 @@ def waveform_program(variant: tuple) -> dict:
                                        for name, kept in (("uPaint", "paint"), ("uLeft", "left"))),
                         geometry=PassGeometry(pack("waveform_cloth_mirror.vert"), vertices=3,
                                               instances="cloth_picture_draws"))]
-    # The scene: opaque colour, emission added (``SceneTarget.emission_writes``).
-    opaque = (PassOutput(True, replace), PassOutput(True, add))
+    # The scene: what is opaque hides the glow of what it hides; light over it adds its own (``SceneTarget.emission_writes``).
+    opaque = (PassOutput(True, replace),) * 2
     lit = (PassOutput(True, light), PassOutput(True, add))
     reflection = PassSampler("uReflection", f"{WAVEFORM_REFLECTION}.colour", "linear", "clamp", "linear")
     # The floor cache's attachments, each read by texelFetch at the floor's own pixel (no filtering applies).
@@ -619,6 +626,16 @@ def waveform_program(variant: tuple) -> dict:
                  samplers=floor_samplers(dataclasses.replace(reflection, name="uSpecular")),
                  geometry=PassGeometry(pack("waveform_floor_prepass.vert"), vertices="mesh", mesh="floor",
                                        instances="floor_prepass_draws", storage=(("Paths", "ribbon_knots"),))),
+        # The stones between the puddles (N6.7): real rock standing on the floor's ground, a tile of them a task
+        # workgroup; without mesh shaders the larger ones, one an instance. Before the floor: it shades nothing under them.
+        ModePass("stones", pack("waveform_stones.frag"), replace, target=WAVEFORM_SCENE, outputs=opaque,
+                 depth_test="less", depth_write=True,
+                 samplers=(PassSampler("uBodyField", "field", **linear), fog_sampler(""), reflection,
+                           PassSampler("uClothPicture", f"{WAVEFORM_CLOTH_MIRROR}.colour", "linear", "clamp", "linear")),
+                 geometry=PassGeometry(pack("waveform_stones.vert"), vertices=PLAIN_VERTICES, instances="stone_draws",
+                                       storage=(("Paths", "ribbon_knots"),), cull="back",
+                                       mesh_shader=MeshShader(_mesh_stage("waveform_stones.mesh"), ("stone_groups", 1, 1),
+                                                              _mesh_stage("waveform_stones.task")))),
         # The floor reads its pre-pass (uSpecMode 2) or evaluates the reflection term itself (0, the pre-pass target
         # one texel, bound and never read).
         ModePass("floor", pack("waveform_floor_shadowed.frag" if casts else "waveform_floor.frag"), replace,
@@ -738,6 +755,7 @@ def waveform_settings_values(snapshot: Any, size: tuple[int, int] | None = None)
     values["ribbon_mirror_draws"] = sheets if ribbons_drawn_out(recipe) else 0.0
     values["cloth_mirror_draws"] = sheets if pictured else 0.0
     values["cloth_picture_draws"] = 1.0 if pictured else 0.0
+    values.update(_stone_values(snapshot.logical.mode_state, size))
     fog = recipe.fog
     values["fog_draws"] = 0.0 if fog is None else 1.0
     values["sky_mirror_draws"] = 1.0 if fog is not None and recipe.floor.reflects else 0.0
@@ -750,6 +768,24 @@ def waveform_settings_values(snapshot: Any, size: tuple[int, int] | None = None)
         values[f"integrate{camera}_groups_x"] = float(-(-int(grid[0]) // 8))
         values[f"integrate{camera}_groups_y"] = float(-(-int(grid[1]) // 8))
     return values
+
+
+def _stone_values(state: Any, size: tuple[int, int]) -> dict:
+    """The stones' members and draws (N6.7): the tiles of ground the camera sees at ``size``, none without stones."""
+    from core.visualizer_engine.waveform_native_schema import member_name
+    from rendering.gl_programs.stones import TILE_CELLS, stone_tiles
+
+    floor, look, tiles = state.scene.floor, (1.0, 0.0, 0.0, 0.0), [(0.0,) * 4] * 3
+    if floor.stones > 0.0 and state.framed_view:
+        from rendering.quick.visualizer.implementations.waveform_ribbon import waveform_camera
+
+        view, projection, eye, _lens = waveform_camera(state)
+        look = (float(floor.stone_size), 0.3 * floor.stones, 0.6 * floor.stones, 1.0)
+        tiles = stone_tiles((projection @ view).flatten(order="F"), eye, size[1], look[0], look[1:])
+    counts = [int(tile[2] * tile[3]) for tile in tiles]
+    return {member_name("floor", "uStones"): list(look),
+            member_name("stones", "uStoneTiles"): [number for tile in tiles for number in tile],
+            "stone_groups": float(sum(counts)), "stone_draws": float(sum(counts[:2]) * TILE_CELLS ** 2)}
 
 
 def waveform_sizes(snapshot: Any, size: tuple[int, int] | None = None) -> dict:

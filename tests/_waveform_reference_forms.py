@@ -114,7 +114,8 @@ def fade_ribbons(self, data, rows):
         data[index,3,:3] = self.controls.cards[index]['quiet'][1]
         rows[index,:,1:3] *= share
         rows[index,:,3] = np.maximum(1e-5,rows[index,:,3]*share)
-        data[index,2:4,3] *= share
+        data[index,2,3] *= share
+        data[index,3,3] = dyn.continuation_waves(self.controls)[index]
         data[index,7::KNOT_ROWS,3] *= share
         data[index,6::KNOT_ROWS,3] *= share
 
@@ -172,7 +173,10 @@ def scene(self, snapshot):
         glow_limit=float(read('floor_glow_limit')),hue=float(read('floor_colour')),
         hot=(float(read('floor_contrast')),*self.base.floor.hot[1:]),
         light_reach=float(read('floor_light_reach')),light_far=float(read('floor_light_far')),
-        give=float(read('floor_give')))
+        give=float(read('floor_give')),ripples=pair('floor_ripples',sparkle),puddles=float(read('floor_puddles')),
+        puddle_size=float(read('floor_puddle_size')),puddle_edge=float(read('floor_puddle_edge')),
+        stones=float(read('floor_stones')),stone_size=float(read('floor_stone_size')),
+        spread_most=max(float(v) for v in read('floor_streak')))
     sparks=None
     if read('sparks_enabled'):
         size=pair('spark_size',sparkle)

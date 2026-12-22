@@ -14,7 +14,7 @@ import numpy as np
 from core.ribbon_packet import KNOT_ROWS, RibbonPacket
 from core.ribbon_ring import RibbonRing
 from core.waveform_ribbon_authoring import TARGETS, RIBBON_CAPACITY, clamp_sources, route_clamped
-from core.ribbon_continuation import ANCHOR_INSET
+from core.ribbon_continuation import ANCHOR_INSET, carried_sinks
 from core.waveform_ribbon_scene import Recipe
 from core.ribbon_bursts import MAX_BURST, RibbonAccentControls, RibbonBursts
 from core.ribbon_strand_cohorts import RibbonStrandControls,RibbonStrandCohorts
@@ -22,7 +22,7 @@ from core.waveform_ribbon_beads import SLEEP, WAKE, BeadControls, WaveformBeads,
 from core.settings.waveform_ribbon_camera import AUTO_ZOOM_OFF
 from core.waveform_ribbon_reach import (FLOOR_GIVE_LIFT_MAX, SHEET_CENTRE_SOFT, SHEET_HALF_WIDTH_SOFT,
                                        STATIC_HEIGHT_LIFT, TILT_MAX, TROUGH_LIFT_MAX)
-from core.waveform_ribbon_view import PACKET_REST, axis_line, axis_reach, axis_window, span_line, truck_room
+from core.waveform_ribbon_view import PACKET_REST, depth_drawn, axis_line, axis_reach, axis_window, span_line, truck_room
 
 
 def unit(value):
@@ -468,6 +468,23 @@ def stream_ends(controls):
 def stream_speed(low, high, share):
     """The stream's speed at follower ``share`` (0..1) between its ends; equal ends give ``low`` exactly."""
     return low+(high-low)*share
+
+
+#: The longest wave a ribbon goes on with past its history (world units): a carrier slower than this says nothing of the
+#: wave drawn, and its slope and bend there would make mountains of it.
+LONGEST_CARRIED_WAVE = 18.
+
+
+def continuation_waves(controls):
+    """The wave number each ribbon is drawn on with past its own history: its carrier's (y = sin(.7p), laid at the quiet
+    end's spacing), or its folds' where ``Gather`` folds it closer than that."""
+    flow = controls.scene.flow
+    low = stream_ends(controls)[0]
+    gather = controls.gather
+    folds = 2.*math.pi/gather.spacing if gather is not None and gather.amount else 0.
+    slowest = 2.*math.pi/LONGEST_CARRIED_WAVE
+    return tuple(max(slowest,folds,.7*abs(float(card['rate']))*2.*math.pi*flow.head_hz/low if low > 0. else 0.)
+                 for card in controls.cards)
 
 
 @functools.cache
@@ -1695,11 +1712,11 @@ class WaveformDynamics:
         return x,y,z
 
     @staticmethod
-    def _drawn_on_depth(height,hang,x,low,high,phase=0.,ahead=0):
+    def _drawn_on_depth(height,hang,x,low,high,phase=0.,ahead=0,wave=1.):
         """Per ribbon: how deep its lower edge hangs where it is drawn on past its own history inside [low, high], or
         None where the history reaches both ends (a slow stream's never does, nor a very wide card's).
-        The continuation is y + sin(d)y' + (1-cos(d))y'' (core.ribbon_continuation.anchored_values): its lowest point
-        over a wave is y + y'' - hypot(y', y''). It starts at the anchor, ``phase`` of the way from one knot to the
+        How far the drawn continuation goes below its anchor is ``core.ribbon_continuation.carried_sinks``' (``wave``: each
+        ribbon's number). It starts at the anchor, ``phase`` of the way from one knot to the
         next, so its jet is blended as the anchor slides and never steps at a new knot. The oldest end slides on over
         knots already there: the next ``ahead`` of them count too, so the lift has risen when their turn comes."""
         count,base = x.shape[1],np.arange(x.shape[0])[:,None]*x.shape[1]
@@ -1716,11 +1733,17 @@ class WaveformDynamics:
         run = .5*(xa-xb)
         slope = .5*(ya-yb)/run
         bend = ((ya-2.*y+yb)-slope*(xa-2.*x.take(at)+xb))/run**2
-        sunk = hang.take(at)-(yb+4.*y+ya)/6.-bend
+        slope,bend = slope/wave,bend/wave**2
+        sunk = hang.take(at)-(yb+4.*y+ya)/6.
         # At the anchor, and each knot ahead followed by the same share: the last tail knot is only blended toward.
         sunk,slope,bend = (v[:,:-1]+phase*(v[:,1:]-v[:,:-1]) for v in (sunk,slope,bend))
-        depth = sunk+np.hypot(slope,bend)
-        deepest = np.maximum(np.where(short[0],depth[:,:-2].max(axis=1),-np.inf),np.where(short[1],depth[:,-1],-np.inf))
+        deepest = np.full(x.shape[0],-np.inf)
+        if short[0].any():
+            depth = (sunk+carried_sinks(slope,bend,True))[:,:-2].max(axis=1)
+            deepest = np.where(short[0],depth,deepest)
+        if short[1].any():
+            depth = sunk[:,-1]+carried_sinks(slope[:,-1],bend[:,-1],False)
+            deepest = np.where(short[1],np.maximum(deepest,depth),deepest)
         return deepest[:,None]
 
     def _floor_room(self,height,hang,room,visible,static=None,soft=None,headroom=None,beyond=None):
@@ -1807,7 +1830,7 @@ class WaveformDynamics:
         static = STATIC_HEIGHT_LIFT if self.controls.height_mode=='Static Height' else None
         visible,centre,half = self._trough_view(x)
         beyond = self._drawn_on_depth(height,hang,x,centre-half,centre+half,phase,round(
-            DRAWN_ON_LOOKAHEAD*self.controls.scene.flow.knot_hz)) if static is None else None
+            DRAWN_ON_LOOKAHEAD*self.controls.scene.flow.knot_hz),np.array(self._waves())[:,None]) if static is None else None
         lift = self._floor_room(height,hang,room,visible,static,soft,headroom,beyond)
         # Tilt Shift: the lift's velocity (its second stage follows the first, so it is continuous) sets a lead that
         # eases once more, so the tilt is smooth in velocity too. Switched off (or Static Height) the lead eases back to
@@ -1971,6 +1994,13 @@ class WaveformDynamics:
         low,high = self.controls.ranges[key]
         return low+(high-low)*unit(self.drive[key])
 
+    def _waves(self):
+        """``continuation_waves`` of the controls (one solve per controls: frozen, and replaced on a change)."""
+        cached = getattr(self,'_carried_waves',None)
+        if cached is None or cached[0] is not self.controls:
+            cached = self._carried_waves = (self.controls,continuation_waves(self.controls))
+        return cached[1]
+
     def _fade_ribbons(self,data,rows):
         """Each ribbon's header colours and its count/direction fade (light, width, transverse offsets), all ribbons
         at once: each Python share is cast to the packet's float32 before it multiplies (NumPy's scalar rule), so a
@@ -1985,7 +2015,8 @@ class WaveformDynamics:
         data[:,3,:3] = cached[2]
         rows[:,:,1:3] *= shares[:,None,None]
         rows[:,:,3] = np.maximum(1e-5,rows[:,:,3]*shares[:,None])
-        data[:,2:4,3] *= shares[:,None]
+        data[:,2,3] *= shares
+        data[:,3,3] = self._waves()
         data[:,7::KNOT_ROWS,3] *= shares[:,None]
         data[:,6::KNOT_ROWS,3] *= shares[:,None]
 
@@ -2062,6 +2093,10 @@ class WaveformDynamics:
         # Depth sway acts in world space after the roll and travels with the cloth. The former standing bend
         # (a fixed spatial sine the ribbon slid through) is replaced by the travelling pulse above.
         z = z+.4*shape['depth']*m*terms.depth_sway
+        if self._view_mvp is not None and (self.controls.gather is None or not self.controls.gather.shapes):
+            # A turned camera sees the swing in depth as a lean along the ribbon: narrowed about the sheet's own place.
+            held = separation*shape['spread']
+            z = held+(z-held)*depth_drawn(self._view_mvp,x if self.direction > 0. else -x)
         idle=self.controls.idle_motion*(1.-passage)
         y+=idle*.08*np.sin(.45*clock+terms.idle_y+_OWNER)
         z+=idle*.05*np.cos(.33*clock+terms.idle_z-_OWNER)
