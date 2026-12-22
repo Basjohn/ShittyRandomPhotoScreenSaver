@@ -53,8 +53,8 @@ below own the status.
   model is merged.
 - **State, 22 Dec:** the document, both projections, the one list and choice, and the conversion of older profiles are
   built and wait for acceptance (`[~]` boxes in [the sheet](Design/M4_Appearance.md)). The three-state border choices
-  and Guided Setup's third choice are built with Theme Studio's first stage. Style Overrides stand on the Themes page.
-  Open: the colour corrections.
+  and Guided Setup's third choice are built with Theme Studio's first stage. Style Overrides stand on the Themes page,
+  and the colours that did not read are corrected.
 - [ ] **M4 Unified Appearance Theme (operator, 16 and 23 Nov):** independent current-product QoL, after 1B.8 M3 / 1.7b
   material-border rendering and its proof. Consolidate the separately selected
   Settings and Widget themes into ONE typed, versioned Appearance Theme, one chosen ID and one global selector. Keep
@@ -90,7 +90,7 @@ below own the status.
     Dec; built 22 Dec, the Ready summary names it). The two existing choices keep their stills
     (`ui/onboarding/basic_pages.py:439-514`, `Docs/Reference/Guided_Setup.md` lines 51-55). The Ready summary and step
     label boxes in the QoL list name three choices once this lands.
-  - [ ] The overlay roles seeded in the QoL round (`overlay.control.*`, `overlay.paused`) move into the unified theme
+  - [~] The overlay roles seeded in the QoL round (`overlay.control.*`, `overlay.paused`) move into the unified theme
     with the other roles; their defaults stay today's look.
   - [ ] **Semantic completeness alongside unification (operator, 18 Nov):** typed roles for the elements that
     genuinely have an authored surface/ink purpose (the Media Control Bar, volume child, branded headers, seekbar

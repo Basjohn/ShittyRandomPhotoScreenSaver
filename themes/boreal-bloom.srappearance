@@ -411,7 +411,7 @@
       "widget.separator": [154, 135, 188, 165],
       "widget.icon": [238, 241, 246, 255],
       "widget.muted": [191, 202, 214, 255],
-      "widget.accent": [211, 119, 131, 215],
+      "widget.accent": [241, 137, 151, 215],
       "widget.gradient.start": [15, 23, 34, 242],
       "widget.gradient.middle": [29, 44, 63, 217],
       "widget.gradient.end": [50, 40, 72, 179],
@@ -425,13 +425,13 @@
       "media.mute.icon": [238, 241, 246, 255],
       "media.mute.muted_icon": [191, 202, 214, 255],
       "media.volume.track": [29, 44, 63, 255],
-      "media.volume.fill": [211, 119, 131, 215],
+      "media.volume.fill": [241, 137, 151, 215],
       "media.volume.outline": [154, 135, 188, 235],
       "media.progress.track": [29, 44, 63, 100],
-      "media.progress.fill": [211, 119, 131, 215],
-      "media.progress.glow": [211, 119, 131, 155],
+      "media.progress.fill": [241, 137, 151, 215],
+      "media.progress.glow": [241, 137, 151, 155],
       "media.progress.shadow": [191, 202, 214, 143],
-      "abandonment_issues.accent": [211, 119, 131, 215],
+      "abandonment_issues.accent": [241, 137, 151, 215],
       "gmail.sender": [191, 202, 214, 255],
       "gmail.read_sender": [191, 202, 214, 219],
       "gmail.read_subject": [238, 241, 246, 230],
@@ -439,9 +439,9 @@
       "reddit.age": [191, 202, 214, 219],
       "reddit2.age": [191, 202, 214, 219],
       "context.menu.indicator.border": [238, 241, 246, 255],
-      "context.menu.indicator.fill": [211, 119, 131, 215],
+      "context.menu.indicator.fill": [241, 137, 151, 215],
       "context.submenu.indicator.border": [238, 241, 246, 255],
-      "context.submenu.indicator.fill": [211, 119, 131, 215]
+      "context.submenu.indicator.fill": [241, 137, 151, 215]
     },
     "roles": {
       "card.material": "acrylic"

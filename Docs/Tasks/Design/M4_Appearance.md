@@ -320,10 +320,12 @@ them changes looks, so they are a separate change on the finished catalogue.
   **22 Dec:** the shipped documents are generated and drawn alike; the two old catalogues, their selections and the link
   are gone. The mirror generator stays while the Foundries author pairs. The Windows installers were not run; the Linux
   one ran only under Git Bash.
-- [ ] After parity is accepted, correct the documented accent collapse, eight low-contrast dark accents and failing raw
-  Widget roles using `tools/theme_legibility.py`. This changes looks: review the changed pixels on their own.
-  Seen on 22 Dec over a bright wallpaper: near-white control bars and volume pills look weak on the dark cards of
-  Electric Violet Gold, Ultramarine Lime and Grape Citrine, and dark cards lose their hue over white.
+- [~] After parity is accepted, correct the documented accent collapse, eight low-contrast dark accents and failing raw
+  Widget roles using `tools/theme_legibility.py`. This changes looks: review the changed pixels on their own. **22
+  Dec:** done in 40 pairs, no card role fails any more
+  ([how](../../Architecture/Settings_Theme_Architecture.md#m4-unified-appearance-theme-design-detail)). Seen on 22 Dec
+  over a bright wallpaper: near-white control bars and volume pills look weak on the dark cards of Electric Violet Gold,
+  Ultramarine Lime and Grape Citrine, and dark cards lose their hue over white.
 
 ## 4. Finish user controls and proof
 
@@ -340,9 +342,10 @@ them changes looks, so they are a separate change on the finished catalogue.
   (operator, 4 Dec). The reset became an Undo step; it could not be taken back before. In `ui/onboarding/basic_pages.py`
   keep both stills and add **Let My Theme Decide** without a preview (built 22 Dec). Exercise all choices through the
   step label, Ready summary, back/forward and commit. Match Guided Setup's existing target scope.
-- [ ] Extend `tests/test_appearance_selection.py`, `tests/test_settings_live_theme_l4.py`
-  and relevant Guided Setup tests with generated fixtures. Prove rollback when projection two fails,
-  explicit override precedence and no duplicate notification. Repeat the baseline matrix and hot-switch cost
-  checks. Use `tools/settings_native_corners.py` for actual HWND evidence. Update
-  [Spec](../../../Spec.md), [materials](../../Architecture/Card_Surface_Materials.md),
-  [Guided Setup](../../Reference/Guided_Setup.md) and theme architecture at the behavioural change.
+- [~] Extend `tests/test_appearance_selection.py`, `tests/test_settings_live_theme_l4.py` and relevant Guided Setup
+  tests with generated fixtures. Prove rollback when projection two fails, explicit override precedence and no duplicate
+  notification. Repeat the baseline matrix and hot-switch cost checks. Use `tools/settings_native_corners.py` for actual
+  HWND evidence. Update [Spec](../../../Spec.md), [materials](../../Architecture/Card_Surface_Materials.md), [Guided
+  Setup](../../Reference/Guided_Setup.md) and theme architecture at the behavioural change. **22 Dec:** the rollback,
+  the precedence, the single notification and the documents are done, the corners are measured on the real windows.
+  Open: what a hot switch costs beside the older linked pair.

@@ -411,7 +411,7 @@
       "widget.separator": [107, 182, 184, 165],
       "widget.icon": [237, 240, 245, 255],
       "widget.muted": [189, 200, 211, 255],
-      "widget.accent": [156, 111, 86, 215],
+      "widget.accent": [207, 149, 116, 215],
       "widget.gradient.start": [13, 21, 30, 242],
       "widget.gradient.middle": [24, 39, 56, 217],
       "widget.gradient.end": [24, 68, 70, 179],
@@ -439,9 +439,9 @@
       "reddit.age": [189, 200, 211, 219],
       "reddit2.age": [189, 200, 211, 219],
       "context.menu.indicator.border": [237, 240, 245, 255],
-      "context.menu.indicator.fill": [156, 111, 86, 215],
+      "context.menu.indicator.fill": [207, 149, 116, 215],
       "context.submenu.indicator.border": [237, 240, 245, 255],
-      "context.submenu.indicator.fill": [156, 111, 86, 215]
+      "context.submenu.indicator.fill": [207, 149, 116, 215]
     },
     "roles": {
       "card.material": "glass"

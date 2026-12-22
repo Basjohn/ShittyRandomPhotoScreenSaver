@@ -262,7 +262,7 @@ mirror draws the media progress track in the border colour. Evidence:
 (`ui/appearance_theme.py`, `.srappearance`), one catalogue (`ui/appearance_catalog.py`) and one stored choice
 (`appearance.selected_id`), with independently authored `settings.*` and `widgets.*` scopes. The native Windows Settings
 window and the retained Qt Quick widgets stay separate renderers; neither invents backdrop pixels to imitate glass.
-Still to come: the colour corrections.
+
 
 **Opening the catalogue** (`open_appearance_catalog`) reads the selected theme's file only, found by its name, before
 the first widget. The rest is read at Settings' idle in short slices, or by the first reader that needs the whole list.
@@ -889,12 +889,13 @@ planned.)
   have theirs restored by accident. Do not apply a global switch that disables guards on unrelated cards or
   sacrifices necessary contrast; prove light/dark/bright-scene ink accessibility and independently configurable
   card/child guards.
-- The curated themes, the user's own and Custom are converted without any change of look (22 Dec). Still to author, as a
-  look change of its own (theme authoring, no solver change): the accents whose corrected text ink collapses toward the
-  card text (Royal Orchard most, #3e4f2c to #97a08d with 48 % of its colour kept, and Smoke Quartz; Slate Lavender,
-  Tungsten Brass, Lantern Grove and Riviera Dusk keep 61-70 %;
-  `.artifacts/evidence/materials/20261111_m2b/ink_rule/accent_collapse_candidates_3x.png`), the accent as a graphic
-  under 3:1 on eight dark themes (Royal Orchard 1.44, Tungsten Brass 2.27, Lantern Grove 2.32, Slate Lavender 2.35,
-  Smoke Quartz 2.59, Riviera Dusk 2.67, Forest Rose 2.89, Nordic Signal 2.89), and the raw linked Widget Theme roles
-  that fail `tools/theme_legibility.py` (especially widget.accent on widget.panel and header surfaces; its report keeps
-  the failing roles, because runtime ink correction does not make a raw mirror export pass).
+- The curated themes, the user's own and Custom are converted without any change of look (22 Dec). **The colours were
+  corrected after that, on their own [~]:** in 40 of the 117 shipped widget pairs the accent stayed under 4.5:1 on the
+  card or its panel (Royal Orchard 1.56, Tungsten Brass 2.08, Lantern Grove 2.39), and three headers' labels just under
+  it on their fill. Each accent became lighter in a perceptual space (Oklab) until it read, as strongly coloured for its
+  new lightness as before; the roles that carry the same colour as an ink or a graphic went with it (progress, volume
+  fill, menu marks), borders and surfaces of that colour stayed. The accent is now a graphic well over 3:1 everywhere,
+  and the ink correction has little left to do, so an accent no longer collapses toward the card text.
+  `tools/theme_legibility.py` finds no failing card role in any shipped theme. Its Settings part still names the text
+  over see-through windows (Glass and Acrylic over a white desktop): that is the material, not a colour. Pictures:
+  `.artifacts/evidence/settings/theme_studio/20261222_colour_corrections/`.
