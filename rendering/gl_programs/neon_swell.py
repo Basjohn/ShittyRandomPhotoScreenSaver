@@ -3,8 +3,8 @@
 ``basinSwell`` is the one shape of it: how high the water stands at a place and which way it leans there, both from the
 same sums, so the mesh that is lifted and the light that falls on it are of one water. Long waves run up from the far
 shore, each train at its own way and pace (a long one faster, as on deep water), their crests sharper than their
-troughs. The trains cross, and each comes in groups, so no crest is a ruler's length. A hit's ring is one narrow crest
-that runs out, a hollow before and behind it.
+troughs. The trains cross, and each comes in groups, so no crest is a ruler's length. A hit's ring is a narrow crest
+that runs out with fainter ones behind it.
 What the music says is worked out in ``widgets.spotify_visualizer.neon_swell_runtime``.
 """
 from __future__ import annotations
@@ -22,11 +22,11 @@ SWELL_TRAINS = ((0.80, 0.28, 2.1), (0.59, -0.46, 1.6), (0.43, 0.14, 1.25), (0.32
 #: How many of them are the sea the passage raises; the rest are the chop the voice lays on it.
 SWELL_LONG = 6
 #: How high a wave stands at a full sea, and at a full chop, as a share of its length.
-SWELL_STEEP = (0.056, 0.042)
+SWELL_STEEP = (0.066, 0.042)
 #: How fast a wave of length 1 runs (scene heights a second); a longer one by the root of its length.
 SWELL_PACE = 0.42
-#: A ring: its crest's length, how high it stands for the strongest hit, how fast it runs, how wide its group is.
-SWELL_RING = (0.13, 0.012, 0.50, 0.07)
+#: A ring: its crest's length, how high it stands for the strongest hit, how fast it runs, how far its group trails.
+SWELL_RING = (0.10, 0.0085, 0.50, 0.12)
 
 _TRAINS = ", ".join(f"vec4({2.0 * math.pi / length:.5f}, {SWELL_STEEP[index >= SWELL_LONG] * length:.5f}, {math.sin(way):.5f}, "
                     f"{math.cos(way):.5f})" for index, (length, way, _group) in enumerate(SWELL_TRAINS))
@@ -67,14 +67,15 @@ vec4 basinSwell(vec2 p, float finest, float time, out vec4 ring) {{
         float far = length(from), run = {SWELL_RING[2]} * hit.z + 0.02;
         float off = (far - run) / {SWELL_RING[3]};
         if (abs(off) > 2.4) continue;
+        float sharp = off > 0.0 ? 5.0 : 1.0;                                       // its first crest leads; the rest trail
         float k = {2.0 * math.pi / SWELL_RING[0]:.5f}, seen = 1.0 - smoothstep(0.9, 2.2, k * finest);
         float left = clamp(1.0 - hit.z / {SWELL_RING_LIFE}, 0.0, 1.0);
         float high = {SWELL_RING[1]} * hit.w * seen * smoothstep(0.0, 0.10, hit.z) * left / sqrt(1.0 + 1.4 * run);
-        float hull = exp(-off * off), turn = k * (far - run);
+        float hull = exp(-sharp * off * off), turn = k * (far - run);
         ring.x += high * hull * cos(turn);
-        ring.yz += high * hull * (-k * sin(turn) - 2.0 * off / {SWELL_RING[3]} * cos(turn)) * from / max(far, 1e-4);
+        ring.yz += high * hull * (-k * sin(turn) - 2.0 * sharp * off / {SWELL_RING[3]} * cos(turn)) * from / max(far, 1e-4);
         float edge = high / {SWELL_RING[1]}, ridge = max(cos(turn), 0.0);
-        ring.w += edge * sqrt(edge) * hull * pow(ridge, 7.0);       // its light: a line on the crest
+        ring.w += edge * sqrt(edge) * hull * pow(ridge, 5.0);       // its light: a line on the crest
     }}
     return sum;
 }}

@@ -224,9 +224,9 @@
                 "shockwave_grid_sun_orbit_enabled": false,
                 "shockwave_grid_sun_orbit_speed": 0.001,
                 "shockwave_grid_sun_rays_color": [
-                  92,
-                  220,
-                  144,
+                  116,
+                  212,
+                  152,
                   255
                 ],
                 "shockwave_grid_sun_rays_enabled": true,

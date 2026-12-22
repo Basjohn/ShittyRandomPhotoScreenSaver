@@ -776,7 +776,7 @@ vec3 basinWavelets(vec3 world,vec2 span) {
     for (int i=0; i<6; ++i) {
         float seen=1.0-smoothstep(0.3,0.95,fine*max(reach.x,reach.y)),steep=i<2 ? 0.6*GLINT_STEEP : GLINT_STEEP;
         // Under Water Swell a wavelet that would stand taller than a stroke in the picture stays low: no pools of light.
-        steep*=mix(1.0,mix(1.45,0.08,smoothstep(0.006,0.021,tall/fine)),uSwell.w);
+        steep*=mix(1.0,mix(1.5,0.10,smoothstep(0.005,0.0175,tall/fine)),uSwell.w);
         if (seen>0.0) slope+=seen*steep*basinRippleSlope(at*fine+vec2(17.0*float(i),(i%2==0 ? 0.11 : -0.09)*sqrt(fine)*uTime));
         loose+=(1.0-seen*seen)*0.12*steep*steep;
         fine*=2.07; at=turned*at; turned=transpose(turned);
@@ -809,10 +809,12 @@ float basinWaterGlint(vec3 world,vec3 wavelets,vec2 span) {
     float radius=0.5*uBodySize/max(length(uBodyPosition-world),1e-3);
     // Drawn longer than these low waves would make it, so it still crosses the lake seen from high above; under the
     // flecks lies the soft light of the waves too small to tell apart.
-    vec2 asked=vec2(0.9*dot(need,side),0.55*dot(need,heading)),off=wavelets.xy-asked;
-    float body=radius*radius+0.0018,wide=body+wavelets.z;
+    // Water Swell's voice spreads the path by asking less lean of a wavelet to the side: its strokes stay whole.
+    vec2 asked=vec2(0.9*dot(need,side)/(1.0+1.9*uSwell.w*uSwell.y),mix(0.55,0.42,uSwell.w)*dot(need,heading)),off=wavelets.xy-asked;
+    float body=radius*radius+mix(0.0018,0.0044-0.0021*min(uSwell.x+uSwell.y,1.0),uSwell.w),wide=body+wavelets.z;
     float sheen=mix(0.2,0.12,uSwell.w)*exp(-0.5*(asked.x*asked.x/0.004+asked.y*asked.y/0.02));
     float light=1.5*pow(body/wide,0.34)*exp(-0.5*dot(off,off)/wide),unseen=wavelets.z/(wavelets.z+0.0035);
+    light*=1.0-uSwell.w*smoothstep(0.09,0.27,abs(asked.x));      // no lone flecks far out of the path
     if (light+sheen<0.01) return 0.0;
     light*=mix(0.8,3.4*basinSparkle(world,span),0.4+0.6*unseen);
     return 1.15*(1.0-exp(-0.9*(light+sheen)));   // eased to full: a near fleck keeps its shape
@@ -920,7 +922,10 @@ void main() {
         // that, never the desktop behind the card. It runs on under the wet fringe, two of its pixels up the bank.
         float fringe=max(shorePerPixel,0.05);
         float bed=basinOutside(vUv)<1e-6 ? 1.0-smoothstep(fringe,2.0*fringe,-shore) : (basinWet(vUv,basinBase(vUv),shore) ? 1.0 : 0.0);
-        FragColor=vec4(0.0,0.0,0.0,bed*uFloor*uWaterColor.a);
+        // With the least the water's own surface covers it comes to what the land beside it does: solid at a whole Floor,
+        // as see-through as the land at a lower one.
+        float solid=uFloor*uWaterColor.a,own=max(0.55*solid,0.6*uWaterShine);
+        FragColor=vec4(0.0,0.0,0.0,bed*max(solid-own,0.0)/max(1.0-own,1e-4));
         Emission=vec4(0.0,0.0,0.0,distanceFade);
         return;
     }
@@ -1168,7 +1173,7 @@ void main() {
         rings*=settles;
 #ifndef NEON_RAIN
         vec2 ahead=basinAhead(),across=vec2(-ahead.y,ahead.x);
-        vec2 steep=mix(vec2(1.0),vec2(0.35+2.3*uSwell.y,0.55+0.35*uSwell.x+0.6*uSwell.y),uSwell.w);
+        vec2 steep=mix(vec2(1.0),vec2(0.35+0.45*uSwell.y,0.55+0.35*uSwell.x+0.6*uSwell.y),uSwell.w);
         wavelets.xy*=steep;
         wavelets.z=wavelets.z*steep.y*steep.y+(0.010*uSwell.x*uSwell.x+0.004*uSwell.y)*settles*smoothstep(0.012,0.05,depthPerPixel);
         // The sea breaks the path along its length and leaves its width to the voice; a ring bends it whole.
@@ -1262,11 +1267,11 @@ void main() {
             // A running one shows its waves: the side turned to the Moon is lit, the other dark, a crest and a ring's edge bright.
             float turned=-dot(body,sea.yz+rings.yz),running=smoothstep(0.03,0.30,uSwell.x);
             float under=pow(max(dot(normalize(vWorld.xz-uEye.xz+1e-5),body),0.0),5.0);        // most under the Moon
-            float rough=0.8+0.4*smoothstep(-0.10,0.10,-wavelets.y),edge=smoothstep(0.5,1.0,sea.w)*running;
+            float rough=0.5+0.9*smoothstep(-0.12,0.12,-wavelets.y),edge=smoothstep(0.5,1.0,sea.w)*running;
             float faces=smoothstep(0.0,0.34,turned-0.45*wavelets.y)*(0.35+0.65*smoothstep(0.12,0.55,sea.w+rings.w));
-            float hoop=min(1.1*rings.w*rough,1.0);
+            float hoop=min(1.8*rings.w*rough*(0.35+0.65*under),1.0);    // brightest where it runs through the path
             surface*=mix(1.0,0.70+0.5*faces,uSwell.w*running);
-            surface+=uSwell.w*basinAirColour()*(0.22*low*(1.0-0.55*running)+(0.09+0.20*under)*faces*running
+            surface+=uSwell.w*basinAirColour()*(0.22*low*(1.0-0.55*running)+(0.12+0.26*under)*faces*running
                                                 +(0.05+0.10*under)*edge);
             surface+=uSwell.w*mix(basinAirColour(),bodyColour.rgb,0.5*hoop)*0.8*hoop;
             glints=mix(glints,min(glints*(0.25+0.5*faces),0.5),uSwell.w);      // fine sparkle only, and never past its colour
