@@ -50,7 +50,12 @@ class PartsPanel:
         self.filter = "all"
         self.search = ""
         self.open: set[str] = set()
-        self.selected = ""                              # a part's key
+        self._chosen: dict[str, str] = {}               # scope -> the part last selected in it
+
+    @property
+    def selected(self) -> str:
+        """The key of the part being edited ("" for none): each half of the theme keeps its own."""
+        return self._chosen.get(self.scope, "")
 
     # the list ------------------------------------------------------------------------------------------------------------
     def _listed(self) -> list[Part]:
@@ -119,7 +124,7 @@ class PartsPanel:
             self.search, self.filter = "", "all"
         self.scope = part.scope
         self.open.add(part.bucket.bucket_id)
-        self.selected = key
+        self._chosen[part.scope] = key
 
     # the editor ----------------------------------------------------------------------------------------------------------
     def editor(self) -> dict[str, Any]:
@@ -314,8 +319,8 @@ class ColoursPanel:
         if not uses:
             return {}
         changed = len(self.changed_uses())
-        said = "every place it is used" if changed == len(uses) else f"{changed} of {len(uses)} places"
-        return {"colour": "set#rgb", "places": f"Changes {said}. Each keeps its own opacity."
+        said = "every place" if changed == len(uses) else f"{changed} of {len(uses)} places"
+        return {"colour": "set#rgb", "places": f"Changes {said}, each at its own opacity."
                 if changed else "Tick at least one place."}
 
     def editor_values(self) -> dict[str, Any]:

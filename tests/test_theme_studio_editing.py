@@ -446,6 +446,17 @@ def test_the_editor_says_what_this_user_sees_instead_and_the_theme_never_takes_i
     assert bridge._origin["personal"] == {}
 
 
+def test_each_half_of_the_theme_keeps_its_own_selection(studio):
+    studio.selectPart(SURFACE)
+    studio.setWorkspace("cards")
+    assert studio.parts.selected == "" and studio._editor == {}, "nothing of the half on the stage is being edited"
+    studio.selectPart(FILL)
+    studio.setWorkspace("settings")
+    assert studio._editor["key"] == SURFACE
+    studio.setWorkspace("cards")
+    assert studio._editor["key"] == FILL
+
+
 # the shell ----------------------------------------------------------------------------------------------------------------------
 
 @pytest.fixture

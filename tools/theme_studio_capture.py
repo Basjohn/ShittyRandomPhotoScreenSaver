@@ -63,7 +63,9 @@ def open_panel(bridge, panel: str) -> None:
         return
     if panel == "colours":
         bridge.setPanel("colours")
-        bridge.pickRow(next(row["rowId"] for row in bridge.colourRows.rows if row["rowId"].startswith("set/")))
+        first = next(row for row in bridge.colourRows.rows if row["kind"] == "set")
+        if not first["open"]:                               # a click on an open one closes it
+            bridge.pickRow(first["rowId"])
         return
     part, _is, colour = panel.partition("=")
     bridge.selectPart(part)
@@ -75,9 +77,16 @@ def light(controller, surface, words: list[str]) -> None:
     """What a view's fourth and fifth word light on the stage, once it is lit; the milliseconds its search took."""
     bridge = controller.bridge
     if words[0].startswith("pick@"):
+        from PySide6.QtCore import QPointF
+        from PySide6.QtTest import QTest
+
         x, y = (float(share) for share in words[0].removeprefix("pick@").split(":"))
         bridge.setPicking(True)
-        bridge.hoverStage(x * controller.stage[0], y * controller.stage[1])
+        pump_until(surface, lambda: False, 0.1)
+        stage = surface.host.slot
+        QTest.mouseMove(surface.window, stage.mapToScene(QPointF(
+            stage.property("frameX") + x * stage.property("frameWidth"),
+            stage.property("frameY") + y * stage.property("frameHeight"))).toPoint())
     elif words[1:] == ["show"]:
         bridge.showPlaces()
     else:
@@ -163,6 +172,7 @@ def capture(output: Path, *, theme, chrome, views: list[tuple[str, ...]], dpr: f
         for view, page, backdrop, *panel in views:
             asked, key = time.perf_counter(), f"{view}/{page}/{backdrop}"
             settled[0] = None if settled[0] != key else key
+            first.pop(key, None)
             bridge.setWorkspace(view)
             bridge.setPage(page)
             bridge.setBackdrop(backdrop)
@@ -170,7 +180,7 @@ def capture(output: Path, *, theme, chrome, views: list[tuple[str, ...]], dpr: f
                 raise RuntimeError(f"{key} never settled")
             if failures or controller.link is None:
                 raise RuntimeError(f"the preview is gone at {key}: {failures or bridge.property('previewStopped')}")
-            record["ms"][key] = {"first picture": round((first[key] - asked) * 1000.0),
+            record["ms"][key] = {"first picture": round((first.get(key, asked) - asked) * 1000.0),
                                  "settled": round((time.perf_counter() - asked) * 1000.0)}
             if panel:
                 settled[0] = key if "=" not in panel[0] else None
