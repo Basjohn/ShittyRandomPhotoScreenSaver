@@ -35,18 +35,27 @@ vec2 viewPlace(vec3 v) {      // where on the view a direction lies, in widths f
     return (vec2(v.x, -v.y) / max(v.z, 1e-3) - vec2(0.0, tan(u_street_aim.y - tip))) * u_street_eye.w;
 }
 """
+HASH_GLSL = """
+uvec3 mixed(uvec3 v) { v = v * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; v ^= v >> 16u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; return v; }
+vec3 h3(ivec3 c) { return vec3(mixed(uvec3(c)) >> 8u) / 16777215.0; }
+"""
 STREET_GLSL = """
 const float PI = 3.14159265;
 // ---- numbers
 uint gSeed;
 float rnd() { gSeed = gSeed * 747796405u + 2891336453u; uint v = ((gSeed >> ((gSeed >> 28u) + 4u)) ^ gSeed) * 277803737u; return float((v >> 22u) ^ v) / 4294967296.0; }
-uvec3 mixed(uvec3 v) { v = v * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; v ^= v >> 16u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; return v; }
-vec3 h3(ivec3 c) { return vec3(mixed(uvec3(c)) >> 8u) / 16777215.0; }
-bool gCoarse = false;      // rays that are not the eye's see the street without its fine grain
+""" + HASH_GLSL + """bool gCoarse = false;      // rays that are not the eye's see the street without its fine grain
+#ifdef NOISE_KEPT      // what every frame draws reads the noise's corners from tables (``noise_text``), four to a texel
+float vnoise(vec2 p) { if (gCoarse) return 0.5; ivec2 c = ivec2(floor(p)); vec2 f = p - vec2(c); f = f * f * (3.0 - 2.0 * f); vec4 h = texelFetch(uNoise, (c + NOISE_FLAT / 2) & (NOISE_FLAT - 1), 0);
+    h.xy = mix(h.xz, h.yw, f.x); return mix(h.x, h.y, f.y); }
+float vnoise3(vec3 p) { if (gCoarse) return 0.5; ivec3 c = ivec3(floor(p)); vec3 f = p - vec3(c); f = f * f * (3.0 - 2.0 * f); c += NOISE_DEEP / 2;
+    vec4 h = mix(texelFetch(uNoiseDeep, c & (NOISE_DEEP - 1), 0), texelFetch(uNoiseDeep, (c + ivec3(0, 0, 1)) & (NOISE_DEEP - 1), 0), f.z); h.xy = mix(h.xz, h.yw, f.x); return mix(h.x, h.y, f.y); }
+#else
 float vnoise(vec2 p) { if (gCoarse) return 0.5; ivec2 c = ivec2(floor(p)); vec2 f = p - vec2(c); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(h3(ivec3(c, 7)).x, h3(ivec3(c + ivec2(1, 0), 7)).x, f.x), mix(h3(ivec3(c + ivec2(0, 1), 7)).x, h3(ivec3(c + ivec2(1), 7)).x, f.x), f.y); }
 float vnoise3(vec3 p) { if (gCoarse) return 0.5; ivec3 c = ivec3(floor(p)); vec3 f = p - vec3(c); f = f * f * (3.0 - 2.0 * f); float r = 0.0;
     for (int i = 0; i < 8; ++i) { ivec3 o = ivec3(i & 1, (i >> 1) & 1, i >> 2); vec3 w = mix(1.0 - f, f, vec3(o)); r += w.x * w.y * w.z * h3(c + o).x; } return r; }
+#endif
 float fbm(vec2 p) { if (gCoarse) return 0.48; float s = 0.0, a = 0.5; for (int i = 0; i < 5; ++i) { s += a * vnoise(p); p = mat2(0.8, 0.6, -0.6, 0.8) * p * 2.03 + 17.3; a *= 0.5; } return s; }
 float fbm3(vec3 p) { if (gCoarse) return 0.47; float s = 0.0, a = 0.5; for (int i = 0; i < 4; ++i) { s += a * vnoise3(p); p = p * 2.03 + 11.7; a *= 0.5; } return s; }
 // nearest two of scattered points: (first, second, id)
@@ -406,7 +415,7 @@ Stuff stuffAt(vec3 p, inout int id, float t) {
         float green = joint * smoothstep(0.46, 0.62, fbm(p.xz * 3.1 + 60.0)) * smoothstep(0.35, 0.6, vnoise(p.xz * 60.0)); if (id == SLAB) green = max(green, smoothstep(0.030, 0.006, abs(edge.x + KERB_W + 0.008)) * smoothstep(0.46, 0.60, fbm(p.xz * 5.0 + 9.0)) * smoothstep(0.3, 0.6, vnoise(p.xz * 60.0)));
         s.colour = mix(s.colour, vec3(0.055, 0.075, 0.016) * (0.4 + 1.2 * vnoise(p.xz * 170.0)), green); s.film *= 1.0 - green; s.rough = mix(s.rough, 1.0, green);
     } else if (id == IRON) {
-        float rust = fbm3(p * 22.0); s.colour = mix(vec3(0.05), vec3(0.11, 0.045, 0.02), smoothstep(0.4, 0.7, rust)); s.f0 = 0.30; s.rough = 0.42; s.film = 0.3; s.glow = (vec3(0.018, 0.023, 0.027) + AMBER * 0.012) * (0.25 + 1.1 * rust) * (0.6 + 0.8 * vnoise3(p * 70.0)) * smoothstep(0.55, 0.95, s.normal.y) * smoothstep(-0.10, -0.03, p.y);
+        float rust = fbm3(p * 22.0); s.colour = mix(vec3(0.030), vec3(0.066, 0.027, 0.012), smoothstep(0.4, 0.7, rust)); s.f0 = 0.20; s.rough = 0.42; s.film = 0.3; s.glow = (vec3(0.0105, 0.0135, 0.0160) + AMBER * 0.0070) * (0.25 + 1.1 * rust) * (0.6 + 0.8 * vnoise3(p * 70.0)) * smoothstep(0.55, 0.95, s.normal.y) * smoothstep(-0.10, -0.03, p.y);
     } else if (id == ZINC) {
         vec3 a = p - PIPE; vec2 rim = normalize(a.xz + 1e-5); float run = fbm3(vec3(rim * 4.0, p.y * 0.7) + 3.0), streak = fbm3(vec3(rim * 15.0, p.y * 1.1)), fine = vnoise3(vec3(rim * 24.0, p.y * 1.4));
         float collar = min(abs(p.y - PIPE.y - 0.72), abs(p.y - PIPE.y - 1.30)), rust = smoothstep(0.58, 0.74, fbm3(p * vec3(19.0, 8.0, 19.0) + 2.0) + 0.20 * smoothstep(0.075, 0.030, collar) + 0.10 * smoothstep(0.55, 0.36, a.y));
@@ -653,6 +662,24 @@ def volume_text(near: bool) -> str:
               f"    imageStore(uVolume, at, vec4(mapWhole(vec3{at} + (vec3(at) + 0.5) / vec3(n) * vec3{size})));\n}}\n")
 
 
+#: The noise's tables: how many corners a side before it repeats (a power of two), and the samplers that read them.
+NOISE_FLAT, NOISE_DEEP = 1024, 128
+NOISE_SAMPLERS = ("uNoise", "uNoiseDeep")
+NOISE_GLSL = f"#define NOISE_KEPT\nconst int NOISE_FLAT = {NOISE_FLAT}, NOISE_DEEP = {NOISE_DEEP};\n"
+
+
+def noise_text(deep: bool) -> str:
+    """One of the noise's tables, made once: at each corner its own number and those of the next to the right, below and
+    both, so that a place reads its four at once. The numbers are ``vnoise``'s own (``h3``), so the water looks the same."""
+    cells = NOISE_DEEP if deep else NOISE_FLAT
+    at = "ivec3(((c + ivec3(x, y, 0)) & (N - 1)) - N / 2)" if deep else "ivec3(((c.xy + ivec2(x, y)) & (N - 1)) - N / 2, 7)"
+    return (_VERSION + ("layout(local_size_x = 4, local_size_y = 4, local_size_z = 4) in;\n" if deep else "layout(local_size_x = 8, local_size_y = 8) in;\n")
+            + f"layout(rgba8, binding = 1) writeonly uniform image{'3D' if deep else '2D'} uVolume;\nconst int N = {cells};\n" + HASH_GLSL
+            + f"float corner(ivec3 c, int x, int y) {{ return h3({at}).x; }}\n"
+              "void main() { ivec3 c = ivec3(gl_GlobalInvocationID); "
+              f"imageStore(uVolume, {'c' if deep else 'c.xy'}, vec4(corner(c, 0, 0), corner(c, 1, 0), corner(c, 0, 1), corner(c, 1, 1))); }}\n")
+
+
 def street_text() -> str:
     """A band of the view, one more sample."""
     return _VERSION + _LOCAL + _BLOCK + VIEW_GLSL + STREET_GLSL + "".join(
@@ -705,4 +732,4 @@ void main() {{
 """
 
 
-__all__ = ["FAR", "LAMPS", "MIRROR_WIDER", "NEAR", "STREET_GLSL", "VIEW_GLSL", "VIEW_MEMBERS", "mirror_text", "progress_text", "street_text", "volume_text"]
+__all__ = ["FAR", "HASH_GLSL", "LAMPS", "MIRROR_WIDER", "NEAR", "NOISE_DEEP", "NOISE_FLAT", "NOISE_GLSL", "NOISE_SAMPLERS", "STREET_GLSL", "VIEW_GLSL", "VIEW_MEMBERS", "mirror_text", "noise_text", "progress_text", "street_text", "volume_text"]

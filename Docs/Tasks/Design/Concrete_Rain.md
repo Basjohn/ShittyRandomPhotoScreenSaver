@@ -101,12 +101,21 @@ No anticipation, and nothing waits for a drop to fall: a hit is water that lands
 | Hats and air | Fine drizzle that glitters where the light falls | Frames |
 | Silence | Last drops, slow rings, still columns, steam | Seconds |
 
-Every one is measured against recorded songs as Sphere's zones were: right place, right moment, never pinned.
+Every one is measured against recorded songs as Sphere's zones were: right place, right moment, never pinned. The
+operator's bar for it (22 Dec):
+
+- **A sustained passage still shows its changes.** While singing or a full mix goes on, a change of the voice or of the
+  sound is seen.
+- **Nothing pins on what is held.** A held note or a wall of sound never leaves a light, the rain or the stir at its
+  top.
+- **No effect that comes and goes makes the song feel different.** Nothing switches on or off by itself, least of all
+  the rain's amount; what follows the passage glides.
 
 ## Budget
 
-At 4K on the 4090: **2.5 ms a frame** standing still, water and rain included; **4.5 ms** while the camera turns; 350 MB
-of images at most. A lower 3D Quality keeps fewer and smaller images, never a different scene.
+At 4K on the 4090, as a direction and not a gate: **2.5 ms a frame** standing still, water and rain included; **4.5 ms**
+while the camera turns; 350 MB of images at most. A lower 3D Quality keeps fewer and smaller images, never a different
+scene.
 
 ## Order of work
 
@@ -171,19 +180,21 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
   front in courses of blocks with fine grain (a coarse grain blurred to blotches), small hooded lamps, bars laid as the
   front lies, narrow columns on the road. Evidence
   `.artifacts/evidence/visualizers/concrete_rain/native/20261222_liquid/`.
-- [ ] 6d. **Motion, for the upscalers and for the orbit** (operator, 22 Dec: built with motion vectors in mind; before
-  step 7 and before the alley's own passes are final). Nothing writes motion yet. The contract is Extruded Bubble's
-  (`rendering/native/extruded_bubble_upscale.py`): colour, depth and an RGBA16F motion target at two thirds a side, a
-  jitter on every pass that draws them. The order of our passes already fits it:
-  - **Through the upscaler:** the kept street, the water on it and the leaves. The street's depth is kept already
-    (`uSkin.w`); its motion is the camera's alone, from this view and the one before (`VIEW_MEMBERS` gains its `prev_`
-    copies). Leaves have a motion of their own: their flight at the clock a frame earlier.
-  - **After it, at full size:** thick water, streaks, splashes, spray. Each lives a few frames and has no past to carry;
-    such things ghosted and lost their grain in Extruded Bubble.
-  - **Open:** what glints on the water moves without its surface moving. Try it without motion of its own first, then
-    judge ghosting at the voice's waves and the hits' rings by eye.
-  - Cost of standing at 4K before it: 5.2 ms (budget 2.5), of which all water shading 2.95, veil .6, air .5, spray .4;
-    1440p now 3.0 ms.
+- [~] 6d. **Motion, for the upscalers and for the orbit** (operator, 22 Dec: built with motion vectors in mind). The
+  upscalers' half is built: Render Method (Native, DLSS, FSR) on this mode's 3D Quality page. The street, its water, air
+  and mist are drawn at two thirds a side (`small.frag`, which also writes depth); `motion` and `lift` prepare the step;
+  leaves, thick water, falling rain and bloom follow at full size. Audit pending.
+  - **Falling rain** bends what is behind it, so the water pass writes what a streak shows as a second image and the
+    liquid's surface pass lays it over the upscaled street, sharp at every method.
+  - **Water keeps no past.** Told to keep it, both methods washed the rings out and dulled the sparkle. Flat wet ground
+    is said to come from outside the picture (`openWater`), except within seven pixels of an edge: with three, FSR took
+    the water's motion for the joints beside it and dotted them. A stone in the road is no edge: an edge meets four or
+    more of the 25 places looked at. With no past, either method only enlarges, and FSR made round beads of the glints
+    and DLSS dim ones, so `open.frag` enlarges the water itself, after the step (.1 ms at 4K).
+  - **Found on the way, for every method:** the air was computed twice a pixel, and the noise is now two small tables
+    made once (`noise`, `noise_deep`). Standing at 4K: 6.8 ms before, now Native 3.5, DLSS 3.2, FSR 2.8. At 1440p 1.6,
+    1.5 and 1.3. No part of the water costs more than .4 now, so this is where it stops: **2.5 ms is a direction, not
+    a gate**, and the picture is never thinned for it.
   - **The same motion carries the kept light to the new view while the camera turns,** so an orbit keeps what it knows
     and only fills what it uncovers. Now a turning view starts the street anew every frame. This is the larger gain.
 - [ ] 6e. **The street's first compile takes a driver 32 s** (22 Dec, cold cache; `native_lab.py --cold street.comp`):

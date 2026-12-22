@@ -65,6 +65,7 @@ DEFAULT_SETTINGS = {'accessibility': {'dimming': {'enabled': True, 'opacity': 15
  'queue': {'history_size': 50, 'shuffle': True},
  'scene3d': {'detail': 'Auto',
              'concrete_rain_detail': 'Auto',
+             'concrete_rain_render_method': 'Native',
              'extruded_bubble_detail': 'Auto',
              'extruded_spectrum_detail': 'Auto',
              'shockwave_grid_detail': 'Auto',

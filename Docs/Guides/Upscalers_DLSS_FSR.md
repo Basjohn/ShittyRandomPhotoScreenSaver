@@ -26,6 +26,7 @@ the current visual design improvements").
 - [Placement](#placement)
 - [A mode taking the whole-scene upscale](#a-mode-taking-the-whole-scene-upscale)
 - [Steps](#steps)
+- [A scene drawn once and kept: Concrete Rain (22 Dec)](#a-scene-drawn-once-and-kept-concrete-rain-22-dec)
 - [What the upscalers are told of motion (22 Dec)](#what-the-upscalers-are-told-of-motion-22-dec)
 - [Linux: FSR built from AMD's source](#linux-fsr-built-from-amds-source)
 - [Proof](#proof)
@@ -482,6 +483,26 @@ Extruded Bubble's P1-P2.3 found:
      frames, none lifted, first frame 169 ms then about 48 (DLSS 211 then about 60: `times_prepared_fsr79.json`, the
      first frame each run's pipelines). The row's text no longer ranks DLSS above FSR, the measurements not bearing it
      here.
+
+## A scene drawn once and kept: Concrete Rain (22 Dec)
+
+[~] The second taker of the whole-scene upscale (`concrete_rain_program.py`, `settings` in `concrete_rain_values.py`).
+What it adds to the rules above:
+
+- **A full-screen pass can be the scaled scene.** Its fragment writes `gl_FragDepth` for the lift, in a pack of its own
+  (`small.frag`): the core refuses a depth write into a target without depth, so Native's pack writes none.
+- **What a blended thing shows is handed on.** Rain bends the street behind it, which a pass after the step no longer
+  has in the right place, so the scaled pass writes the bent street as a second image.
+- **Glinting water keeps no history**, as Canopy Cut's does not, but its margin round edges is seven pixels. FSR takes
+  the motion of what lies beside a pixel for its own, and three left dotted lines along joints.
+- **Where there is no history, enlarge it yourself.** There an upscaler has one small picture and its own filter: FSR
+  turns a glint of one bright pixel into a round bead, DLSS into a dim one. `open.frag` lays that part of the small
+  picture over the result, cubic, in the values it will be seen in, never past the four pixels round it: .1 ms at 4K.
+  Its mask must have no holes: small stones counted as edges left single pixels of the upscaler's between ours.
+- **Give FSR numbers it can hold.** Glints above what half floats hold came back as pixels that are no number, black
+  specks that a blend keeps. The small picture is capped at 60 and never below 0.
+- **It pays from about 3 ms of scaled work at 4K**: the water falls from 2.96 to 1.37 ms, the step costs 1.08 (DLSS) or
+  .66 (FSR): .3 ms less in all under DLSS and .7 under FSR. At 1440p it is nearly even.
 
 ## What the upscalers are told of motion (22 Dec)
 

@@ -369,6 +369,13 @@ def shockwave_grid_parameters(widget: Any, now_ts: float | None = None) -> Dict[
     return values
 
 
+def _carry_render_method(pres: Any, values: Dict[str, object]) -> None:
+    """The mode's Render Method, carried only while it is not Native (a frame without one is what it was before)."""
+    method = getattr(pres, "_scene3d_render_method", "Native")
+    if method != "Native":
+        values["scene3d_render_method"] = method
+
+
 def extruded_bubble_parameters(widget: Any, now_ts: float | None = None) -> Dict[str, object]:
     """Extruded Bubble's parameters from the presentation owner, with the live orbit or Auto Rotate swivel
     evaluated at the capture's ``now_ts``."""
@@ -377,9 +384,7 @@ def extruded_bubble_parameters(widget: Any, now_ts: float | None = None) -> Dict
     values["scene3d_detail"] = str(pres._scene3d_detail)
     if getattr(pres, "_scene3d_vrs", False):
         values["scene3d_vrs"] = True     # the 3D Quality VRS toggle, carried only while on (box 2.3: L unchanged)
-    method = getattr(pres, "_scene3d_render_method", "Native")
-    if method != "Native":
-        values["scene3d_render_method"] = method   # carried only while not Native (the same rule: L unchanged)
+    _carry_render_method(pres, values)
     if now_ts is not None:
         from widgets.spotify_visualizer.view_orbit import apply_view_orbit_motion
 
@@ -393,6 +398,7 @@ def concrete_rain_parameters(widget: Any, now_ts: float | None = None, admission
     pres = _presentation_source(widget)
     values = spec_mode_parameters(pres, "concrete_rain")
     values["scene3d_detail"] = str(pres._scene3d_detail)
+    _carry_render_method(pres, values)
     if now_ts is not None:
         from widgets.spotify_visualizer.view_orbit import apply_view_orbit_motion
 

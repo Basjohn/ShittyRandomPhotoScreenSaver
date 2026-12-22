@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from rendering.gl_programs import liquid_body as liquid
 from rendering.gl_programs.concrete_rain import FRAGMENT_HEAD, HEAD, LIT_GLSL, VERTEX_HEAD
-from rendering.gl_programs.concrete_water import STRIKES
+from rendering.gl_programs.concrete_water import FALL_GLSL, STRIKES
 
 #: The pour's pieces, the mound's, the kerb's; a hit's wall (round it, up it), its drops and its column.
 POUR, MOUND, KERB, ROUND, HIGH, BEADS, COLUMN = 1300, 760, 4200, 60, 6, 26, 8
@@ -98,8 +98,9 @@ layout(location = 0) out vec4 colour;
 // thick places, and white where air is beaten into it.
 void main() {
     ivec2 px = ivec2(gl_FragCoord.xy), seen = clamp(ivec2(v_uv * u_street_size.xy), ivec2(0), ivec2(u_street_size.xy) - 1), least = px - seen, most = least + ivec2(u_street_size.xy) - 1; vec4 under = texelFetch(uUnder, px, 0);      // a target may be larger than what it shows
-     colour = vec4(under.rgb, 1.0); if (texelFetch(uLiquid, px, 0).x < 0.02) return;
-    vec3 v = viewRay((vec2(seen) + 0.5 - 0.5 * u_street_size.xy) / u_street_size.x), across = normalize(cross(vec3(0, 1, 0), v)), up = cross(v, across); if (dot(across, viewRay(vec2(0.1, 0.0)) - viewRay(vec2(0.0))) < 0.0) across = -across; if (up.y < 0.0) up = -up; float focal = u_street_eye.w * u_street_size.x;
+    vec2 ray = (vec2(seen) + 0.5 - 0.5 * u_street_size.xy) / u_street_size.x; vec3 clear_ = under.rgb + falls(seen, ray, texelFetch(uSkin, seen, 0).w, textureLod(uRain, v_uv * min(u_street_size.xy / vec2(textureSize(uRain, 0)), vec2(1.0)), 0.0));      // the rain's picture may be the smaller one
+    colour = vec4(clear_, 1.0); if (texelFetch(uLiquid, px, 0).x < 0.02) return;
+    vec3 v = viewRay(ray), across = normalize(cross(vec3(0, 1, 0), v)), up = cross(v, across); if (dot(across, viewRay(vec2(0.1, 0.0)) - viewRay(vec2(0.0))) < 0.0) across = -across; if (up.y < 0.0) up = -up; float focal = u_street_eye.w * u_street_size.x;
     Liquid it = liquidAt(uLiquid, px, v, across, up, focal, REF); if (it.cover <= 0.0) return;
     vec3 n = it.normal, p = u_street_eye.xyz + v * it.far, q = p * 150.0; float nv = max(dot(n, -v), 0.03), edge = (fresnel(0.02, nv) + 0.12 * pow(1.0 - nv, 2.0)) * mix(0.35, 1.0, smoothstep(0.003, 0.018, it.thick)), per = focal / it.far; vec2 turn_ = vec2(dot(n, across), -dot(n, up)), bend = -turn_ * (0.55 * it.thick + 0.006) * per; float longest = mix(0.10, 0.035, smoothstep(0.2, 0.6, p.x)) * u_street_size.y; bend *= min(1.0, longest / max(length(bend), 1e-3));
     vec3 behind = texelFetch(uUnder, clamp(px + ivec2(bend), least, most), 0).rgb * exp(-it.thick * vec3(9.0, 6.5, 5.5)), mirror_ = reflect(v, n), bent = normalize(v - 0.45 * n), got = vec3(0.0), all_ = vec3(0.0), sky = mix(vec3(0.010, 0.016, 0.022), vec3(0.115, 0.146, 0.170), smoothstep(-0.30, 0.80, mirror_.y));
@@ -108,13 +109,13 @@ void main() {
         if (i == 5 || i == 7) light = mix(light, dot(light, vec3(0.33)) * vec3(0.90, 1.0, 1.08), 0.6); vec3 half_ = normalize(l - v); float nl = max(dot(n, l), 0.0);
         got += light * (min(ggx(max(dot(n, half_), 0.0), 0.13) * smith(nv, max(nl, 1e-3), 0.13), 70.0) * fresnel(0.02, max(dot(half_, l), 0.0)) * nl * min(broken * broken, 1.4) + 1.8 * broken * smoothstep(0.002, 0.016, it.thick) * smoothstep(0.12, 0.62, nv) * pow(max(dot(bent, l), 0.0), 30.0)); sky += light * 0.36 * broken * broken * pow(max(dot(mirror_, l), 0.0), 9.0); all_ += light * (0.07 + 0.62 * nl); }
     got *= mix(1.0, 0.62, over_); sky *= mix(1.0, 0.8, over_); float air = it.air * smoothstep(0.0, 0.010, it.thick), bubbles = 0.35 + 0.55 * vnoise3(q + vec3(0.0, -90.0 * u_water.x, 0.0)) + 0.75 * vnoise3(q * 0.36 + vec3(0.0, -30.0 * u_water.x, 0.0)); all_ = mix(all_, dot(all_, vec3(0.33)) * vec3(0.90, 1.0, 1.08), 0.45); vec3 white = (all_ * 0.44 + vec3(0.024, 0.031, 0.037)) * bubbles, c = behind * (1.0 - edge) + sky * edge * 1.9 + got * 1.9; c = mix(c, white + 0.5 * got, 0.70 * air);
-    colour = vec4(mix(under.rgb, c * clear(it.far) + under.rgb * (1.0 - clear(it.far)) * 0.0, it.cover), 1.0);
+    colour = vec4(mix(clear_, c * clear(it.far), it.cover), 1.0);
 }
 """
 _CONSTANTS = (f"const float REF = {REF!r};\nconst int POUR = {POUR}, MOUND = {MOUND}, KERB_ = {KERB}, BOIL = {BOIL}, ROUND = {ROUND}, HIGH = {HIGH}, BEADS = {BEADS}, "
               f"COLUMN = {COLUMN}, EACH = {EACH};\n")
-#: What the surface reads: the lit street, and the field.
-SURFACE_SAMPLERS = ("uUnder", "uLiquid")
+#: What the surface reads: the lit street, the field, what falling rain shows, and how far the street is.
+SURFACE_SAMPLERS = ("uUnder", "uLiquid", "uRain", "uSkin")
 
 
 def vertex_text() -> str:
@@ -128,8 +129,8 @@ def piece_text() -> str:
 
 
 def surface_text() -> str:
-    """The water itself over the lit street (full frame: where there is none it hands the street on)."""
-    return HEAD + "".join(f"layout(binding = {n + 1}) uniform sampler2D {name};\n" for n, name in enumerate(SURFACE_SAMPLERS)) + LIT_GLSL + _CONSTANTS + liquid.SURFACE_GLSL + _SURFACE
+    """The water itself and the falling rain over the lit street (full frame: where there is no water it hands the street on)."""
+    return HEAD + "".join(f"layout(binding = {n + 1}) uniform sampler2D {name};\n" for n, name in enumerate(SURFACE_SAMPLERS)) + LIT_GLSL + _CONSTANTS + liquid.SURFACE_GLSL + FALL_GLSL + _SURFACE
 
 
 __all__ = ["PIECES", "REF", "SURFACE_SAMPLERS", "piece_text", "surface_text", "vertex_text"]
