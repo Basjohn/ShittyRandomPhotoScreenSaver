@@ -201,6 +201,9 @@ _LANE_OFTEN = 0.6
 # The most a place rises in one frame (a quarter of a block's width): a hit is up in a few pictures and never starts with
 # a jolt, nor can a late frame throw it.
 _ZONE_STEP = 0.17
+# A hit's start is eased: this share of that step from rest, more the higher it stands, all of it a few hundredths up.
+_ZONE_START = 0.35
+_ZONE_STARTED = 0.25
 # How fast a place eases home, and how much sooner while the music falls away: the rate grows by this much per unit of
 # loudness below its own last moment. The voice's place always takes its own time.
 _LANE_RELEASE_S = (0.18, 0.18, 0.10, 0.20, 0.18)
@@ -244,15 +247,43 @@ _VOICE_HOME = 0.03
 # A place this near the ball's edge (the cosine of its angle from the viewer) sings no further: the voice's next onset
 # opens another, in view.
 _VOICE_AWAY = 0.20
-# A hit takes one patch of its lane, a hard one in loud music (from this amplitude) a second one. It is the one
-# that has rested longest (counted up to so many seconds; one struck less than _PATCH_AGAIN_S ago is taken last), in view (from this cosine to the viewer on), where nothing
-# else stands out (a patch at more than _PATCH_OUT), and with this much say by how loud its own band is in the sound.
+# A hit takes one patch of its lane, a hard one in loud music (from this amplitude) a second one. It is one that faces
+# the viewer (_VIEW_SAY: the nearer to the middle of the ball's face the better, there a hit is a cluster, at the edge a
+# snout), that has rested (counted up to so many seconds; one struck less than _PATCH_AGAIN_S ago is taken last), where
+# nothing else stands out (a patch at more than _PATCH_OUT, or struck less than _PATCH_RISES_S ago and still to rise, so
+# what sounds together lies apart), and with some say by how loud its own band is in the sound.
+# The second one stands lower at the edge, down to a share of _SECOND_EDGE, whole from where it is seen this well.
 _SECOND_PATCH = 0.85
 _SECOND_SHARE = 0.80
 _PATCH_RESTS_S = 1.6
 _PATCH_AGAIN_S = 0.7
-_PATCH_VIEW = (-0.05, 0.45)
+_PATCH_VIEW = (0.10, 0.85)
 _PATCH_OUT = 0.15
+_VIEW_SAY = 6.0
+_SECOND_VIEW = 0.40
+_SECOND_EDGE = 0.75
+_CROWD_SAY = 8.0
+_PATCH_RISES_S = 0.10
+# Near the ball's outline (from the second of these cosines to the viewer, all of it from the first) places beside one
+# another (between the _BESIDE cosines, the nearer the more) share their room: with a neighbour out this far a patch
+# eases from the first of the _CROWDED heights towards the second instead of its own, so two never make one snout or
+# tail. It takes this long to give way; one that starts beside another starts there. A lone hit has its own height.
+_OUTLINE = (0.45, 0.80)
+_BESIDE = (0.58, 0.82)
+_CROWDED_AT = 0.36
+_CROWDED = (0.28, 0.56)
+_CROWDED_S = 0.06
+
+
+def _beside(alignment: float) -> float:
+    """How near two places at this cosine stand: 0 where they are no neighbours, 1 where they join."""
+    far, near = _BESIDE
+    return min(1.0, max(0.0, (alignment - far) / (near - far)))
+
+
+# Each patch's neighbours, and how near each stands.
+_NEIGHBOURS = tuple(tuple((other, _beside(at)) for other, at in enumerate(alignment_row(zone))
+                          if other != zone and _beside(at) > 0.0) for zone in range(SHELL_ZONES))
 # Beside the singing it is quiet: a patch within this cosine of a place that sings is taken last, the nearer the later,
 # and from _BESIDE_ON it has only this share of its travel.
 _VOICE_CLEAR = 0.45
@@ -371,7 +402,7 @@ def _decay(current: float, dt: float, tau: float) -> float:
 def _critical_damp(values: list[float], velocities: list[float], targets, dt: float, smooth_time: float,
                    most: float, kept: float) -> None:
     """Stable critically-damped visual follower for the zones, in place; no value rises more than ``most`` or falls to
-    less than its share ``kept``.
+    less than its share ``kept``. From rest a value starts at ``_ZONE_START`` of that and has all of it a little way up.
 
     This is presentation interpolation only: a target may jump on the exact audio frame while its
     value keeps position/velocity continuous.
@@ -396,7 +427,12 @@ def _critical_damp(values: list[float], velocities: list[float], targets, dt: fl
         if value < current * kept:
             value = current * kept
             velocity = (value - current) / dt
-        values[index] = min(value, current + most)
+        if value > current:
+            begun = _ZONE_START + current / _ZONE_STARTED
+            rise = most * begun if begun < 1.0 else most
+            if value > current + rise:
+                value = current + rise
+        values[index] = value
         velocities[index] = velocity
 
 
@@ -609,6 +645,7 @@ class SphereFrameRuntime(RetirableFrameRuntime):
         self._heard: tuple[float, ...] = ()
         self._bands: tuple[int, ...] = ()
         self._patch_struck = [-1.0e9] * SHELL_ZONES
+        self._crowded = [-1.0] * SHELL_ZONES
         self._voice_places = [0.0] * (3 * len(VOICE_ZONES))
         self._voice_slot = -1
         self._voice_peak = 0.0
@@ -696,26 +733,68 @@ class SphereFrameRuntime(RetirableFrameRuntime):
         levels = [self._heard[self._bands[zone]] for zone in zones] if self._bands else [1.0] * len(zones)
         loudest = max(max(levels), 1.0e-6)
         far, near = _PATCH_VIEW
-        out = [zone for zone in range(SHELL_ZONES) if self._section_drives[zone] > _PATCH_OUT]
+        out = [self._section_drives[zone] > _PATCH_OUT or now - self._patch_struck[zone] < _PATCH_RISES_S
+               for zone in range(SHELL_ZONES)]
         singing = [tuple(self._voice_places[3 * at:3 * at + 3]) for at, zone in enumerate(VOICE_ZONES)
                    if self._section_drives[zone] > _VOICE_HOME]
-        worth, shares = {}, {}
+        worth, shares, views = {}, {}, {}
         for zone, level in zip(zones, levels):
             x, y, z = ZONE_DIRECTIONS[zone]
             seen = _clamp01((x * viewer[0] + y * viewer[1] + z * viewer[2] - far) / (near - far))
+            views[zone] = seen
             since = now - self._patch_struck[zone]
-            rested = min(1.0, since / _PATCH_RESTS_S) - (2.0 if since < _PATCH_AGAIN_S else 0.0)
-            row = alignment_row(zone)
-            crowd = max((row[other] for other in out), default=0.0)
-            worth[zone] = 2.0 * seen + 2.2 * rested + _BAND_SAY * level / loudest - max(0.0, crowd)
+            rested = min(1.0, since / _PATCH_RESTS_S) - (_VIEW_SAY + _CROWD_SAY if since < _PATCH_AGAIN_S else 0.0)
+            crowd = max((share for other, share in _NEIGHBOURS[zone] if out[other]), default=0.0)
+            worth[zone] = (_VIEW_SAY * seen + 2.2 * rested + _BAND_SAY * level / loudest
+                           - _CROWD_SAY * crowd)
             beside = max((x * a + y * b + z * c for a, b, c in singing), default=-1.0)
             worth[zone] -= _CLEAR_SAY * max(0.0, beside - _VOICE_CLEAR)
             shares[zone] = ((_BAND_LEAST + (1.0 - _BAND_LEAST) * level / loudest)
                             * (1.0 - (1.0 - _BESIDE_SHARE) * _clamp01((beside - _VOICE_CLEAR) / (_BESIDE_ON - _VOICE_CLEAR))))
-        taken = sorted(zones, key=lambda zone: (-worth[zone], zone))[:count]
-        for zone in taken:
-            self._patch_struck[zone] = now
-        return tuple((zone, shares[zone] * (_SECOND_SHARE if index else 1.0)) for index, zone in enumerate(taken))
+        taken = []
+        for _ in range(count):
+            best = max((zone for zone in zones if zone not in taken), key=lambda zone: (worth[zone], -zone))
+            taken.append(best)
+            self._patch_struck[best] = now
+            for zone, near_it in _NEIGHBOURS[best]:
+                if zone in worth:
+                    worth[zone] -= _CROWD_SAY * near_it
+        return tuple((zone, shares[zone] * (_SECOND_SHARE * (_SECOND_EDGE + (1.0 - _SECOND_EDGE)
+                                                              * min(1.0, views[zone] / _SECOND_VIEW)) if index else 1.0))
+                     for index, zone in enumerate(taken))
+
+    def _sharing_room(self, dt: float) -> tuple[float, ...]:
+        """The drives as drawn: near the outline a patch whose neighbours stand out too stays lower (``_CROWDED``), the
+        singing its own height. Only a patch above the first of those heights is looked at: below it nothing changes."""
+        drives, crowded, (knee, top) = self._section_drives, self._crowded, _CROWDED
+        drawn, viewer = list(drives), None
+        for zone in range(SHELL_ZONES):
+            drive = drives[zone]
+            if drive <= knee:
+                crowded[zone] = -1.0
+                continue
+            if viewer is None:
+                viewer = a, b, c = self._viewer()
+                gives = 1.0 - math.exp(-dt / _CROWDED_S) if dt > 0.0 else 0.0
+                places = self._voice_places
+                voices = [(drives[sung] - _PATCH_OUT, *places[3 * at:3 * at + 3]) for at, sung in enumerate(VOICE_ZONES)
+                          if drives[sung] > _PATCH_OUT]
+            x, y, z = ZONE_DIRECTIONS[zone]
+            edge, crowd = 1.0 - _smooth_gate(x * a + y * b + z * c, *_OUTLINE), 0.0
+            if edge > 0.0:
+                for other, share in _NEIGHBOURS[zone]:
+                    if drives[other] > _PATCH_OUT:
+                        crowd += (drives[other] - _PATCH_OUT) * share
+                for sung, at_x, at_y, at_z in voices:
+                    crowd += sung * _beside(x * at_x + y * at_y + z * at_z)
+                crowd = edge * min(1.0, crowd / _CROWDED_AT)
+            if crowded[zone] >= 0.0:
+                crowd = crowded[zone] + (crowd - crowded[zone]) * gives
+            crowded[zone] = crowd
+            if crowd > 0.0:
+                eased = knee + (top - knee) * (1.0 - math.exp((knee - drive) / (top - knee)))
+                drawn[zone] = drive + (eased - drive) * crowd
+        return tuple(drawn)
 
     def _resting_patch(self, lane: int) -> int:
         """The patch of ``lane`` struck longest ago."""
@@ -1631,7 +1710,7 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             self._section_velocities = [0.0] * SECTION_COUNT
 
         authored_time = max(0.0, now - self._started_at)
-        section_tuple = tuple(self._section_drives)
+        section_tuple = self._sharing_room(dt)
         voice_places = tuple(self._voice_places)
         particle_cohorts = self._particle_cohort_snapshot()
         resolved = SphereResolvedFrame(

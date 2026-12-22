@@ -195,6 +195,9 @@ def test_the_voice_is_the_balls_own_colour_lighter_and_a_little_warmer():
         assert before is None or np.abs(sung - before).max() < 0.10         # no hue on the wheel jumps
         before = sung
         assert sung_colour(seen, edge=1.0).min() > sung.min() + 0.1         # and a paler edge
+        white, shaded = sung_colour(seen, every=1.0), sung_colour(0.5 * seen, every=1.0)
+        assert white.min() > 0.7 * white.max() and white[0] > white[2]      # a ball in every hue: all but white, warm
+        assert shaded.max() < 0.85 * white.max()                            # and still each face by its own shade
     red, green, blue = sung_colour(np.full(3, 0.6))                         # a grey ball: a warm white
     assert red > green > blue > 0.7 * red and red > 0.7
 
@@ -357,6 +360,100 @@ def test_a_hit_is_struck_where_the_viewer_sees_it_whichever_way_the_ball_is_turn
             song.settle(seconds=0.7)
 
 
+def test_hits_lie_on_the_face_rather_than_at_the_outline():
+    facing = []
+    for lane in (zones.LOW, zones.MID, zones.SNAP, zones.AIR):
+        song = _Song(sphere_base_rotation_speed=0.4)
+        song.settle()
+        for _ in range(16):
+            frame = _peak(song, _sound(lane))
+            struck = np.array([zones.ZONE_DIRECTIONS[int(np.argmax(frame.section_drives))]])
+            facing.append(turned([frame.rotation_phase], struck, {"sphere_spin_direction": "Default"})[0, 0, 2])
+            song.settle(seconds=0.7)
+    assert np.median(facing) > 0.74 and np.percentile(facing, 10) > 0.4     # the rest of a lane's places have their turn
+
+
+def test_sounds_struck_together_land_apart():
+    song, nearest = _Song(sphere_base_rotation_speed=0.4), []
+    song.settle()
+    song.runtime._last_big_ts = song.now + 100.0
+    for _ in range(12):
+        song.step(_struck(zones.LOW, zones.MID, zones.SNAP, zones.AIR, times=2.0), intensity=0.6)
+        struck = [zone for zone in SHELL if song.runtime._patch_struck[zone] == song.now]
+        assert len(struck) >= 4
+        at = np.array(zones.ZONE_DIRECTIONS)[struck]
+        nearest.append(np.max(at @ at.T - 2.0 * np.eye(len(at))))
+        song.settle(seconds=1.0)
+    assert np.mean(nearest) < 0.68                                          # neighbours stand at 0.75 and more
+
+
+def _as_drawn(drives):
+    """The drives a frame draws of these, long after they came to stand so, and how far each patch faces the viewer."""
+    song = _Song()
+    song.settle()
+    song.runtime._section_drives = list(drives)
+    for _ in range(90):
+        drawn = song.runtime._sharing_room(FRAME)
+    return np.array(drawn), np.array(zones.ZONE_DIRECTIONS)[:zones.SHELL_ZONES] @ np.array(song.runtime._viewer())
+
+
+def test_neighbours_at_the_outline_share_their_room_and_a_lone_hit_keeps_its_height():
+    toward = _as_drawn(np.zeros(zones.ZONE_COUNT))[1]
+    apart = np.array(zones.ZONE_DIRECTIONS)[:zones.SHELL_ZONES] @ np.array(zones.ZONE_DIRECTIONS)[:zones.SHELL_ZONES].T
+    np.fill_diagonal(apart, -1.0)
+    edges = [zone for zone in SHELL if abs(toward[zone]) < 0.35]
+    assert len(edges) >= 6
+    for zone in edges:
+        beside = int(apart[zone].argmax())
+        far = int(np.argmin(apart[zone] + 2.0 * (np.arange(zones.SHELL_ZONES) == zone)))
+        lone, pair, heights = np.zeros(zones.ZONE_COUNT), np.zeros(zones.ZONE_COUNT), []
+        lone[[zone, far]] = 0.76                                            # another place far off is no neighbour
+        assert np.allclose(_as_drawn(lone)[0], lone)
+        for drive in (0.3, 0.45, 0.6, 0.76, 0.86):
+            pair[[zone, beside]] = drive
+            heights.append(_as_drawn(pair)[0][zone])
+        assert heights[3] < 0.75 * 0.76                                     # together about two thirds of its height
+        assert np.diff(heights).min() > 0.004                               # eased: louder is still higher
+    middle = int(toward.argmax())
+    pair = np.zeros(zones.ZONE_COUNT)
+    pair[[middle, int(apart[middle].argmax())]] = 0.76
+    assert np.isclose(_as_drawn(pair)[0][middle], 0.76)                     # on the face they make no snout
+
+
+def test_a_neighbour_that_comes_or_goes_moves_a_place_without_a_jump():
+    song = _Song(interpolated=True)
+    song.settle()
+    trace = []
+    for index in range(90 * 8):
+        lanes = [lane for lane in range(len(zones.LANES)) if (index + 7 * lane) % (23 + 4 * lane) < 5]
+        trace.append(song.step(_struck(*lanes) if lanes else QUIET).section_drives)
+    steps = np.diff(np.array(trace), axis=0)[:, :zones.SHELL_ZONES]
+    assert np.max(trace) > 0.6 and steps.max() < 0.20 and steps.min() > -0.14
+
+
+def test_a_hits_start_is_eased_in_travel_and_in_light():
+    from tools.visualizer_replay.sphere_zones import hit_light
+
+    song = _Song(interpolated=True)
+    song.settle()
+    frames = [song.step(_struck(zones.LOW)) for _ in range(9)]
+    drives = np.array([frame.section_drives for frame in frames])
+    drives = np.vstack([np.zeros(zones.ZONE_COUNT), drives])
+    up = np.diff(drives[:, drives[-1].argmax()])
+    assert 0.0 < up[0] < 0.6 * up.max() and up[1] < 0.9 * up.max()          # it starts softly over two frames
+    assert drives[4].max() > 0.40                                           # and is there within the latency asked
+    light = hit_light(drives, np.zeros((len(drives), len(NOWHERE))), DIRECTIONS)
+    assert np.diff(light, axis=0)[0].max() < 0.1 * light.max()
+
+
+def test_a_hit_never_lights_a_whole_side_of_the_ball():
+    from tools.visualizer_replay.sphere_zones import hit_light
+
+    light = hit_light(ALONE * 0.8, np.zeros((zones.SHELL_ZONES, len(NOWHERE))), DIRECTIONS)
+    front = np.array(zones.ZONE_DIRECTIONS)[:zones.SHELL_ZONES] @ DIRECTIONS.T > 0.0
+    assert ((light > 0.08) & front).sum(1).max() < 0.25 * front.sum(1).min()
+
+
 def test_hits_stand_back_from_the_place_that_sings():
     song, beside, away = _Song(), [], []
     song.settle()
@@ -397,6 +494,9 @@ def test_a_voice_that_opens_on_a_raised_place_lets_it_down_without_a_jump():
     drives[:, VOICE[0]] = np.minimum(0.17 * np.arange(12), 0.8)
     travel = fragment_radial(drives, places, DIRECTIONS, WEIGHTS, POLARITY, STRENGTH)
     assert np.abs(np.diff(travel, axis=0)).max() < 1.1 * BLOCK
+    from tools.visualizer_replay.sphere_zones import hit_light
+    light = hit_light(drives, places, DIRECTIONS)
+    assert light[0].max() > 0.5 and np.abs(np.diff(light, axis=0)).max() < 0.55 * light.max()
 
 
 def test_loud_bass_and_kicks_never_take_the_voices_places_or_its_turn():
@@ -704,6 +804,16 @@ def test_an_arriving_piece_is_one_cluster_and_grows_out_of_nothing():
     travel, size = np.array([cohort_flow(cohort(step * FRAME / 0.84)) for step in range(76)]).T
     assert size[0] < 0.4 and np.diff(size).max() < 0.2 and size[25] > 0.8   # whole long before it is home
     assert travel[0] > 0.8 and travel[-1] < 0.01 and np.abs(np.diff(travel)).max() < 0.05
+
+
+def test_a_hit_is_brighter_in_its_own_hue_and_pale_is_the_voices_alone():
+    from rendering.quick.visualizer.implementations.sphere_voxel import _FRAGMENT_SOURCE
+
+    start = _FRAGMENT_SOURCE.index("color *= mix(REST_LIGHT, HIT_LIGHT, hit);")
+    lit = _FRAGMENT_SOURCE[start:_FRAGMENT_SOURCE.index("vec3 musicEmission", start)]
+    assert "mix(color, own, HIT_RIM * hit * edgeDefinition)" in lit         # the rim is the block's own hue
+    assert "vec3(1.0)" not in lit and "color / max(over, 1.0)" in lit       # as bright as it goes, never towards white
+    assert "mix(VOICE_PALE_FACE * mix(0.3, 1.0, sings), VOICE_PALE_RAINBOW, every)" in _FRAGMENT_SOURCE
 
 
 def test_the_shader_draws_the_zone_map_the_runtime_uses():

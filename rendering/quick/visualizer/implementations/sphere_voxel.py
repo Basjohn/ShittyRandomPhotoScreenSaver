@@ -20,7 +20,7 @@ from widgets.spotify_visualizer.sphere_zones import (
     BLOCK_GROWTH, FADED_GROWS, FADED_SOLID, FILL_STANDS, FILL_WIDTH, FLOW_GROWN, FLOW_REACH, GLINT_BLOCKS, HIT_FADES,
     HIT_LIGHT, HIT_REACH, HIT_RIM, HIT_SPILL, MOUND_FOLLOW, MOUND_GROWTH, PATCH_HEIGHT, PATCH_REACH, PATCH_RISE, PATCH_TOP,
     REST_LIGHT, ROOM_FACING, ROOM_FREE, ROOM_LEAST, ROOM_MARGIN, ROOM_NEAR, ROOM_OWN, SHELL_ZONES, STRENGTH_ROOM, STRENGTH_WHOLE, VOICE_HEIGHT, VOICE_LIGHTER, VOICE_PALE_EDGE,
-    VOICE_PALE_FACE, VOICE_PLACES, VOICE_QUIETS, VOICE_REACH, VOICE_RIM, VOICE_SHOWN, VOICE_TURN, VOICE_WARM, VOICE_WHITE, ZONE_COUNT,
+    VOICE_PALE_FACE, VOICE_PALE_RAINBOW, VOICE_PLACES, VOICE_QUIETS, VOICE_REACH, VOICE_RIM, VOICE_SHOWN, VOICE_TURN, VOICE_WARM, VOICE_WHITE, ZONE_COUNT,
     zone_table_glsl,
 )
 
@@ -259,7 +259,8 @@ vec4 moundField(vec3 direction) {{
     // x: how high the shell stands here, in shell radii at the accepted Fragment Strength. Each patch is a small hill,
     // and where hills meet the higher one leads (a 4-norm: no seam between them, no sum of them). y: how much of this
     // block is the voice's: there its own hill stands alone, whatever else sounds. z: how much a hit lights it, its own
-    // or a neighbour's. w: how loud the voice sings here.
+    // or a neighbour's (it gives way to a voice that opens on it as its height does, over several pictures). w: how loud
+    // the voice sings here.
     float height = 0.0, voice = 0.0, own = 0.0, lit = 0.0, sings = 0.0, quiets = 0.0;
     for (int i = 0; i < {SHELL_ZONES}; ++i) {{
         float drive = clamp(uSectionDrives[i], 0.0, 1.0);
@@ -289,10 +290,9 @@ vec4 moundField(vec3 direction) {{
         stands *= stands;
         voice += stands * stands;
     }}
-    float left = 1.0 - quiets;
-    left *= left;
-    float patches = height * left * left * {PATCH_HEIGHT ** 4:.12f};
-    return vec4(sqrt(sqrt(patches + voice * {VOICE_HEIGHT ** 4:.12f})), own, lit * (1.0 - own), sings);
+    float left = 1.0 - quiets, low = left * left;
+    float patches = height * low * low * {PATCH_HEIGHT ** 4:.12f};
+    return vec4(sqrt(sqrt(patches + voice * {VOICE_HEIGHT ** 4:.12f})), own, lit * left, sings);
 }}
 
 float raises() {{
@@ -597,6 +597,7 @@ const float VOICE_TURN = {math.radians(VOICE_TURN):.9f};
 const float VOICE_WARM = {math.radians(VOICE_WARM):.9f};
 const float VOICE_PALE_EDGE = {VOICE_PALE_EDGE:.9f};
 const float VOICE_PALE_FACE = {VOICE_PALE_FACE:.9f};
+const float VOICE_PALE_RAINBOW = {VOICE_PALE_RAINBOW:.9f};
 const vec3 VOICE_WHITE = vec3{VOICE_WHITE};
 """ + """
 in vec3 vScreenCenter;
@@ -636,7 +637,13 @@ vec3 sungColour(vec3 seen, float edge, float sings) {
     turned *= 1.0 + mix(VOICE_LIGHTER.x, VOICE_LIGHTER.y, sings);
     float over = max(turned.r, max(turned.g, turned.b));
     if (over > 1.0) turned = mix(turned / over, vec3(1.0), 0.8 * (1.0 - 1.0 / over));     // no brighter: paler
-    return mix(turned, max(turned, VOICE_WHITE), clamp(VOICE_PALE_FACE + VOICE_PALE_EDGE * edge, 0.0, 1.0));
+    // A ball in every hue has none of its own for the voice to turn: there its blocks are all but white, each face
+    // with its own shade and the edges whole.
+    float every = uRainbowSurfaces != 0 ? smoothstep(0.35, 0.80, uRainbowExtent) : 0.0;
+    float pale = mix(VOICE_PALE_FACE * mix(0.3, 1.0, sings), VOICE_PALE_RAINBOW, every);
+    float shade = mix(clamp(0.42 + 0.78 * lit, 0.0, 1.0) * (0.86 + 0.14 * sings), 1.0, 0.75 * edge);
+    vec3 white = VOICE_WHITE * mix(1.0, shade, every);
+    return mix(turned, mix(max(turned, white), white, every), clamp(pale + VOICE_PALE_EDGE * edge, 0.0, 1.0));
 }
 
 void main() {
@@ -656,7 +663,8 @@ void main() {
 
     // Key illumination is screen anchored.  Rigid shell rotation and tracer-local
     // cube rotation cannot move the authored light quadrant.
-    float directional = dot(vScreenCenter.xy, lightXY);
+    // By the ball's own size: it does not brighten on one side as the body grows with the music.
+    float directional = dot(vScreenCenter.xy, lightXY) / (1.0 + uSizePulse);
     float shellDiffuse = clamp(0.56 + 0.44 * directional, 0.12, 1.0);
 
     // Stable local face identity is the accepted anti-snap seam.
@@ -748,12 +756,16 @@ void main() {
     float studio = 1.0, glints = 0.0;                             // what it shades and what it adds, in linear light
     if (polished > 0.001) {
         // A face is a little domed, so its reflection runs from dark to bright across it.
-        vec3 mirrors = reflect(-viewDir, normalize(worldNormal + 0.42 * outward + 0.30 * faceOffset));
+        // Every tile sits a little askew, its own way, so no two carry the same glint.
+        vec3 askew = fract(vRainbowCoordinate * vec3(417.31, 733.97, 951.73)) - 0.5;
+        vec3 mirrors = reflect(-viewDir, normalize(worldNormal + 0.42 * outward + 0.30 * faceOffset + 0.55 * askew));
         float sky = smoothstep(-0.15, 0.85, mirrors.y - 0.35 * mirrors.x);
         float strips = smoothstep(0.86, 0.95, sin(6.0 * mirrors.y - 5.0 * mirrors.x + 0.6));
-        float glintHere = smoothstep(0.976, 0.993, dot(mirrors, light));
+        float glintHere = smoothstep(0.976, 0.993, dot(mirrors, light)) * (0.35 + 1.3 * fract(askew.x * 7.0 + askew.y * 5.0));
         float shows = min(1.0, polished);
-        studio = mix(1.0, 0.15 + 1.70 * sky * sky, shows);
+        // Metal goes dark where the room is; tinted glass keeps the light that comes through it.
+        float tinted = 1.0 - min(base.r, min(base.g, base.b)) / max(base.r, max(base.g, base.b));
+        studio = mix(1.0, mix(0.15, 0.62, smoothstep(0.25, 0.70, tinted)) + 1.50 * sky * sky, shows);
         glints = shows * (0.42 * strips * sky + 2.4 * glintHere);
         color = color * studio + vec3(1.0, 0.985, 0.95) * glints;
     }
@@ -764,11 +776,18 @@ void main() {
     float foot = 0.5 - 0.5 * clamp(dot(vWorldLocalPosition, outward), -1.0, 1.0);
     color *= (1.0 - side * (0.18 + 0.50 * foot)) * (1.0 - 0.35 * clamp(vCrest.w, 0.0, 1.0));
 
-    // A hit lights its blocks and spills onto the ones beside them, in the ball's own hue: their rims turn pale, their
-    // faces bright. The rest of the ball is darker for it.
+    // A hit lights its blocks and spills onto the ones beside them, in the block's own hue, as bright as that
+    // hue goes and never paler (pale is the voice's). The rest of the ball is darker for it.
+    vec3 hue = base / max(max(base.r, base.g), max(base.b, 0.001));
+    // Where only the edges are coloured, theirs is the block's hue.
+    float edgeMost = max(max(edgeColor.r, edgeColor.g), max(edgeColor.b, 0.001));
+    float edgeTint = 1.0 - min(edgeColor.r, min(edgeColor.g, edgeColor.b)) / edgeMost;
+    float fillTint = 1.0 - min(hue.r, min(hue.g, hue.b));
+    vec3 own = mix(hue, edgeColor / edgeMost, smoothstep(0.0, 0.3, edgeTint - fillTint));
     color *= mix(REST_LIGHT, HIT_LIGHT, hit);
-    vec3 rimLight = mix(max(edgeColor, base), vec3(1.0), 0.55);
-    color = mix(color, rimLight * 1.25, HIT_RIM * hit * edgeDefinition);
+    color = mix(color, own, HIT_RIM * hit * edgeDefinition);
+    float over = max(color.r, max(color.g, color.b));
+    color = mix(color, color / max(over, 1.0), hit);
 
     // The three lights of the music (each 0: exactly the look without it). They answer with the zones' own drives and
     // the body's growth, so they come as fast as the motion and ease off with it.
@@ -781,15 +800,13 @@ void main() {
         float deep = smoothstep(-0.7, 1.3, dot(vWorldLocalPosition, inward));
         float leak = max(smoothstep(0.0, 0.8, facesCore), deep * (1.0 - smoothstep(0.35, 1.0, abs(facesCore))));
 
-        // Body Light: blocks at rest shade one another where they meet; a rim from behind the ball and the key light
-        // grow with the body of the sound.
+        // Body Light: blocks at rest shade one another where they meet; a rim from behind the ball grows with
+        // the body of the sound.
         float closed = 1.0 - smoothstep(0.05, 0.6, vMusicLight.w);
         float loud = smoothstep(0.02, 0.55, uSizePulse);
         color *= 1.0 - 0.60 * uBodyLight * deep * closed;
-        color *= 1.0 + 0.45 * uBodyLight * loud * shellDiffuse;
         float outline = smoothstep(0.62, 0.98, length(vScreenCenter.xy) / away);
         float behind = clamp(0.62 - 0.45 * directional, 0.15, 1.0);
-        vec3 hue = base / max(max(base.r, base.g), max(base.b, 0.001));
         float here = vMusicLight.x;
         // Where the block glows warm the cool rim stands back: the two lights never mix to a pale one.
         musicEmission += hue * (1.0 - 0.8 * uInnerGlow * smoothstep(0.0, 0.4, here)) * uBodyLight * outline * behind * (0.02 + 0.30 * loud);
@@ -799,7 +816,7 @@ void main() {
         vec3 warm = mix(hue * 0.6, vec3(1.0, 0.24, 0.025), 0.82);
         float near = 1.0 / (1.0 + 0.35 * away * away);
         musicEmission += warm * uInnerGlow
-                       * (leak * near * (0.55 + 4.2 * vMusicLight.y))
+                       * (leak * near * (1.15 + 1.6 * vMusicLight.y))
                        + hue * uInnerGlow * 0.5 * here * (0.3 + 0.7 * deep);
 
         // Edge Glints: the highs, on the edges and corners of a few scattered blocks, without moving them.
@@ -823,10 +840,11 @@ void main() {
     // The default RGBA resolves exactly to the former hard-coded warm cream.
     // The tracers pass under the voice: its blocks stay its own.
     float tracerMix = clamp(vTracer * 0.72 * uTracerColor.a, 0.0, 0.76) * (1.0 - 0.85 * sung);
-    // It is light on the blocks, not paint: their shading and a little of their hue stay in it.
-    vec3 traced = uTracerColor.rgb * mix(vec3(1.0), base / max(max(base.r, base.g), max(base.b, 0.001)), 0.45);
+    // It is light on the blocks, not paint: their shading stays in it and their hue, deeper, so it
+    // is never a grey chip.
+    vec3 traced = uTracerColor.rgb * mix(vec3(1.0), own * own, 0.88);
     float facing = smoothstep(-0.45, 0.95, dot(worldNormal, normalize(light * vec3(1.0, 1.0, 0.55))));
-    color = mix(color, traced * mix(0.75, 1.9, facing), tracerMix);
+    color = mix(color, traced * mix(0.85, 2.2, facing), tracerMix);
 
     // Much gentler mapping than the rejected finish path; it no longer compresses
     // matte and glossy results back toward the same output.

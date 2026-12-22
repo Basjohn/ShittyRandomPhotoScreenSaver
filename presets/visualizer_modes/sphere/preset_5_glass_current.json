@@ -45,10 +45,10 @@
         "sphere_edge_weight": 0.6,
         "sphere_fade_incoming_blocks": false,
         "sphere_fill_color": [
-          26,
-          112,
-          184,
-          224
+          14,
+          98,
+          186,
+          232
         ],
         "sphere_finish": "Glassy",
         "sphere_fragment_energy_floor": 0.17,

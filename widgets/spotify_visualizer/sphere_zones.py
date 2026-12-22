@@ -36,9 +36,10 @@ PATCH_HEIGHT = 0.60
 #: A struck patch lights as it rises, by its drive to this power (sooner gone than its height), and spills this share of
 #: that onto its neighbours, as far as this from its middle.
 HIT_FADES = 1.5
-HIT_SPILL = 0.42
-HIT_REACH = 0.90
-#: The ball at rest is this bright and a patch struck in full this bright, in its own hue, its blocks' rims pale.
+HIT_SPILL = 0.26
+HIT_REACH = 0.76
+#: The ball at rest is this bright and a patch struck in full this bright, in its own hue, brighter but never paler: pale is the
+#: voice's alone.
 REST_LIGHT = 0.66
 HIT_LIGHT = 3.2
 HIT_RIM = 0.85
@@ -71,10 +72,12 @@ MOUND_GROWTH = 0.75
 #: its softest and at its loudest), its hue turned by at most this many degrees towards this
 #: warm one, paler by this share at its blocks' edges and by this one on their faces; a grey ball has no hue to turn and takes this white instead.
 VOICE_LIGHTER = (0.05, 1.70)
-VOICE_TURN = 38.0
+VOICE_TURN = 34.0
 VOICE_WARM = 38.0
 VOICE_PALE_EDGE = 0.62
-VOICE_PALE_FACE = 0.12
+VOICE_PALE_FACE = 0.36
+#: On a ball that shows the whole rainbow no hue is its own: there the voice is all but this white.
+VOICE_PALE_RAINBOW = 0.92
 VOICE_WHITE = (1.0, 0.93, 0.80)
 
 #: The lanes: (name, lowest Hz, highest Hz, zones). The analysis spectrum's lowest bands carry the kick and the bass

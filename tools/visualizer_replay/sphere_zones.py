@@ -105,7 +105,7 @@ def hit_light(drives, places, directions):
     spill = HIT_SPILL * np.maximum(0.0, 1.0 - chord / HIT_REACH)
     share = spill + (1.0 - spill) * smoothstep(0.10, 0.55, zone_weights(directions))
     lit = (drives[:, None, :SHELL_ZONES] ** HIT_FADES * share).max(2)
-    return lit * (1.0 - voice_hills(drives, places, directions)[1])
+    return lit * (1.0 - voice_hills(drives, places, directions)[2])
 
 
 def fragment_radial(drives, places, directions, weights, polarity, strength, growth=0.0):
@@ -118,11 +118,11 @@ def fragment_radial(drives, places, directions, weights, polarity, strength, gro
     return raises(strength) * (1.0 + np.reshape(growth, (-1, 1))) * height * follow
 
 
-def sung_colour(seen, edge=0.0, sings=0.5):
-    """The colour of a block of the voice whose own is ``seen`` in the picture, ``sings`` how loud it sings there (the
-    shader's ``sungColour``)."""
+def sung_colour(seen, edge=0.0, sings=0.5, every=0.0):
+    """The colour of a block of the voice whose own is ``seen`` in the picture, ``sings`` how loud it sings there,
+    ``every`` how much of the rainbow the ball shows at once (the shader's ``sungColour``)."""
     from widgets.spotify_visualizer.sphere_zones import (
-        VOICE_LIGHTER, VOICE_PALE_EDGE, VOICE_PALE_FACE, VOICE_TURN, VOICE_WARM, VOICE_WHITE,
+        VOICE_LIGHTER, VOICE_PALE_EDGE, VOICE_PALE_FACE, VOICE_PALE_RAINBOW, VOICE_TURN, VOICE_WARM, VOICE_WHITE,
     )
 
     seen, white = np.asarray(seen, float), np.array(VOICE_WHITE)
@@ -138,7 +138,13 @@ def sung_colour(seen, edge=0.0, sings=0.5):
     over = out.max()
     if over > 1.0:
         out = out / over + (1.0 - out / over) * 0.8 * (1.0 - 1.0 / over)
-    return out + (np.maximum(out, white) - out) * min(1.0, VOICE_PALE_FACE + VOICE_PALE_EDGE * edge)
+    pale = VOICE_PALE_FACE * (0.3 + 0.7 * sings)
+    pale += (VOICE_PALE_RAINBOW - pale) * every
+    shade = min(1.0, 0.42 + 0.78 * lit) * (0.86 + 0.14 * sings)
+    shade += (1.0 - shade) * 0.75 * edge
+    white = white * (1.0 + (shade - 1.0) * every)
+    to = np.maximum(out, white) + (white - np.maximum(out, white)) * every
+    return out + (to - out) * min(1.0, pale + VOICE_PALE_EDGE * edge)
 
 
 def heap(lift, body, variation=0.0):
