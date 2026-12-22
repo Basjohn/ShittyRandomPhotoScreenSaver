@@ -31,7 +31,7 @@ def _rgba(hue: float, value: float):
 def _write_user_theme(folder: Path) -> None:
     """One theme of the user's own, recoloured from the compiled default."""
     from ui.appearance_catalog import BUILTIN_APPEARANCE
-    from ui.appearance_conversion import save_user_document, user_document
+    from ui.appearance_user_files import save_user_document, user_document
     from ui.settings_theme_spec import NativeBackdropStyle, Rgba
 
     window, cards = BUILTIN_APPEARANCE.settings, BUILTIN_APPEARANCE.widgets

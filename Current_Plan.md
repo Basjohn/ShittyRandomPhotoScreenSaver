@@ -120,16 +120,15 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
 
 ## 1. Order of work (strict)
 
-- **Where it stands (21 Dec):** the Render Method's DLSS and FSR, the settings architecture and the tools' move onto
-  Vulkan have landed (git history; [Upscalers_DLSS_FSR](Docs/Guides/Upscalers_DLSS_FSR.md),
-  [Settings_Architecture](Docs/Architecture/Settings_Architecture.md),
-  [Vulkan_Tool_Migration](Docs/Guides/Vulkan_Tool_Migration.md) hold what they decided). The in-process suite runs on
-  Vulkan too (20 Dec, green at three batches at a time). The Vulkan path's waste is audited and taken out (21 Dec, box
-  8), and what it taught stands in the [primitive
-  rules](Docs/Reference/Primitives.md#what-keeps-a-primitive-cheap-and-rich). Left: box 10's primitives, N4.h's shadows
-  first. Open defects are in [SideDefects](Docs/Tasks/SideDefects.md). The operator leaves the order to the lead (19
-  Dec). [Settings architecture](Docs/Architecture/Settings_Architecture.md), its guards and cost contracts, gates every
-  step that touches settings, new primitives' controls included.
+- **Where it stands (22 Dec):** Concrete Rain, the first new mode, is built with both streets and hears music ([how it
+  is built](Docs/Tasks/Design/Concrete_Rain.md)); left are its last audit, more presets and the orbit. The wet ground,
+  mesh stones and Waveform's floors landed before it. The [Theme Studio](Docs/Tasks/Design/Theme_Studio.md) works over
+  the running saver; its light theme and its own window are being finished. The operator's [visual
+  improvements](Docs/Tasks/VisualImprovements.md) are under way, the flicker first. Melt Pool and SMP are deferred. Open
+  defects are in [SideDefects](Docs/Tasks/SideDefects.md). The operator leaves the order to the lead (19 Dec). [Settings
+  architecture](Docs/Architecture/Settings_Architecture.md), its guards and cost contracts, gates every step that
+  touches settings, new primitives' controls included; the [primitive
+  rules](Docs/Reference/Primitives.md#what-keeps-a-primitive-cheap-and-rich) gate every new shape.
 
 - Live checklist: every open step is its own box; landed boxes are deleted at merge; keep `[~]` validation steps and
   open side defects.
@@ -150,10 +149,10 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
 
 
 - [ ] **10 — Primitives, each with its proof preset (operator, 16 Dec: "All the primitives planned are planned before
-  Melt Pool").** Kelp Cathedral (N6.2) is done (18 Dec). N4.h's harness is done; next its two pictures ([open
-  steps](Docs/Tasks/Design/N4_h_Shadows.md#open-steps-in-order)). **Then the wet ground** (lead, 22 Dec): N4.d with
-  Waveform's Rain-Slick Floor and N6.1 with Neon Lake's Rainfall Echo, because Concrete Rain is the first new mode and
-  stands on both. **N6.7's mesh shaders come forward into it** (operator, 22 Dec: "Why not draw the pebbles etc with
+  Melt Pool", deferred since).** Kelp Cathedral (N6.2) is done (18 Dec). N4.h's harness is done; next its two pictures
+  ([open steps](Docs/Tasks/Design/N4_h_Shadows.md#open-steps-in-order)). **Then the wet ground** (lead, 22 Dec): N4.d
+  with Waveform's Rain-Slick Floor and N6.1 with Neon Lake's Rainfall Echo, because Concrete Rain is the first new mode
+  and stands on both. **N6.7's mesh shaders come forward into it** (operator, 22 Dec: "Why not draw the pebbles etc with
   mesh shaders? The current work relying on textures is extremely far"): the ground is real stones and the floor plane
   is the water they stand in ([the design](Docs/Tasks/Design/N6_7_Mesh.md#stones-its-first-use)). `[~]` 22 Dec: built
   and in Rain Slick; its cost at 4K is owed. `[~]` 22 Dec: N6.1's field and Neon Lake's Rainfall Echo (Preset 7) are
@@ -192,8 +191,9 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
   borders](Docs/Tasks/Materials.md), then [Complete material work, M4 and Theme Studio](Docs/Tasks/Appearance.md). Move
   Style Overrides, include Guided Setup and integrate overlay roles. Launch [Theme
   Studio](Docs/Tasks/Design/Theme_Studio.md) from the theme section with **OPEN STUDIO**.
-- [ ] **12 — New modes.** [Develop Concrete Rain, then Melt Pool](Docs/Tasks/NewModes.md) (operator, 22 Dec: "Rain
-      first"), once every step 10 primitive is proven.
+- [ ] **12 — New mode.** [Finish Concrete Rain](Docs/Tasks/NewModes.md): the last or second-last Visualizer mode,
+      "depending on our results" (operator, 22 Dec). Melt Pool is deferred: Concrete Rain already passed the fidelity it
+      aimed for ("No reason to go backwards").
 
 ### Step 13
 

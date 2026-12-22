@@ -156,5 +156,5 @@ def current_setup_summary(settings) -> dict[str, object]:
         and bool(visualizer.get("enabled"))
         and is_widget_family_effective(widgets, "visualizers")
     )
-    from core.settings.default_contract import resolve_widgets_borderless
-    return {"borderless": resolve_widgets_borderless(widgets), "sources": sources, "folders": len(settings.get("sources.folders") or ()), "feeds": online_source_count(settings), "displays": display, "unavailable_displays": unavailable_displays, "interaction": effective_interaction_mode(settings.get("input.interaction_mode")), "auto_pause": auto_pause_choice(settings), "families": enabled, "accounts": saved_account_states(settings), "visualizer_modes": modes if visualizer_active else (), "transitions": sum(bool(value) for value in activation.values()) if isinstance(activation, Mapping) else 0}
+    from core.settings.surface_borders import widgets_border_choice
+    return {"sources": sources, "borders": widgets_border_choice(widgets), "folders": len(settings.get("sources.folders") or ()), "feeds": online_source_count(settings), "displays": display, "unavailable_displays": unavailable_displays, "interaction": effective_interaction_mode(settings.get("input.interaction_mode")), "auto_pause": auto_pause_choice(settings), "families": enabled, "accounts": saved_account_states(settings), "visualizer_modes": modes if visualizer_active else (), "transitions": sum(bool(value) for value in activation.values()) if isinstance(activation, Mapping) else 0}

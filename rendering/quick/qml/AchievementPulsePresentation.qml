@@ -595,7 +595,7 @@ OverlayWidget {
                     radius: 7.0
                     color: "transparent"
                     border.color: artworkHover.hovered
-                        ? "white" : achievementRoot.achievementModel.steamArtworkBorderColor
+                        ? achievementRoot.hoverColor : achievementRoot.achievementModel.steamArtworkBorderColor
                     border.width: artworkFrame.artworkStrokeWidth
                 }
 

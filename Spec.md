@@ -1246,6 +1246,15 @@ field is active only for Custom; existing directional/radial recipes retain thei
 gesture selects Custom, while session undo restores recipe and nodes together. `Docs/Reference/Bubble_Gradient.md` owns
 the endpoint, aspect, import and native compatibility contract. This changes no Bubble audio or motion input.
 
+## Theme Studio
+
+Settings → Themes → OPEN STUDIO edits a whole Appearance Theme beside the product's own surfaces: the real Settings
+window and the real cards, drawn by a preview process with a private profile. It shares its window life with the
+Visualizer Studio and always returns to the same Settings page. Every part of the theme is edited in its side panel, one
+by one or a colour everywhere at once, and parts are found on the stage and shown there. The user's own Style Overrides
+are told, never taken into the theme. Saving follows.
+[Contract](Docs/Architecture/Settings_Theme_Architecture.md#theme-studio).
+
 ## Visualizer Studio
 
 A Visualizer mode with a registered Studio adapter (`ui/studio/registry.py`) is edited in the reusable in-process Qt

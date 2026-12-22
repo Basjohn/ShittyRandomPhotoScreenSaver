@@ -326,7 +326,7 @@ def main(argv=None) -> int:
                          ("tab_corner", tab, 0), ("tab_corner_br", tab, 0))
                 save(dialog, f"{stem}__themes__{state}",
                      tuple(c for c in crops if c[1] is not None or c[0] == "window_corner"))
-                save_tooltip(dialog, themes.borderless_settings_btn, f"{stem}__tooltip__{state}")
+                save_tooltip(dialog, themes.settings_borders_btn, f"{stem}__tooltip__{state}")
                 dialog._switch_tab(dialog._tab_index_for_key("widgets"), animate=False)
                 pump(0.6)
                 page = dialog.content_stack.currentWidget()
@@ -375,11 +375,11 @@ def main(argv=None) -> int:
             if not args.off_only:
                 dialog._switch_tab(dialog._tab_index_for_key("themes"), animate=False)
                 pump(0.5)
-                themes.borderless_settings_btn.click()                 # the product's own path, live
+                themes.settings_borders_btn.click()                 # the product's own path, live
                 pump(0.9)
                 capture_set("on")
             report["themes"].append({"name": entry.name, "stem": stem,
-                                     "stored": settings.get("ui.settings_borderless")})
+                                     "stored": settings.get("ui.settings_borders")})
         finally:
             dialog.close()
             dialog.deleteLater()

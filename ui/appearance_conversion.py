@@ -15,7 +15,7 @@ document has been read back and draws what the older pair drew; and the returned
 caller last. A failure raises :class:`ConversionHeld`, which carries the document the older pair drew, so the look stays
 and the next launch tries again. Backups and documents are named after their content, so a repeat, or a second process,
 finds and reuses them; a file that holds anything else is somebody's work and is never written over
-(:func:`placed_document`).
+(``ui/appearance_user_files.py``).
 """
 from __future__ import annotations
 
@@ -29,12 +29,12 @@ from typing import Any
 from core.logging.logger import get_logger
 from core.settings.older_theme_input_compat import CONVERSION_WAITS, has_older_choice, is_older_theme_id
 from core.settings.stored_values import thaw
-from core.utils.atomic_files import atomic_write_bytes
+from core.utils.atomic_files import atomic_write_bytes, patiently, write_and_check
 from ui.appearance_catalog import (
-    BUILTIN_APPEARANCE, CUSTOM_APPEARANCE_ID, USER_ID_PREFIX, AppearanceCatalog, AppearanceEntry, AppearanceFolders,
-    appearance_filename, appearance_folders, build_appearance_catalog, plain_name,
+    BUILTIN_APPEARANCE, CUSTOM_APPEARANCE_ID, AppearanceCatalog, AppearanceEntry, AppearanceFolders, appearance_folders,
+    build_appearance_catalog, plain_name,
 )
-from ui.appearance_older_files import OlderFiles, patiently
+from ui.appearance_older_files import OlderFiles
 from ui.appearance_older_themes import (
     OLDER_BUILTIN_SETTINGS_ID, OLDER_CUSTOM_ID, OLDER_DEFAULT_SETTINGS_ID, OLDER_SETTINGS_KEYS, OLDER_WIDGET_ROOT,
     OlderPair, OlderSelection, OlderTheme, OlderThemes, means_theme, older_custom, older_id_name,
@@ -42,8 +42,9 @@ from ui.appearance_older_themes import (
 )
 from ui.appearance_projection import appearance_from_projections, project_appearance
 from ui.appearance_theme import (
-    AppearanceTheme, appearance_to_payload, appearance_to_text, load_appearance_file, save_appearance_file,
+    AppearanceTheme, appearance_to_text, load_appearance_file,
 )
+from ui.appearance_user_files import placed_document, save_user_document, user_document
 from ui.settings_theme_spec import strip_material_tag
 from ui.widget_theme_spec import DEFAULT_DARK_WIDGET_THEME_ID
 
@@ -70,64 +71,6 @@ class ConversionReport:
     carried: bool = True
     saved: tuple[AppearanceTheme, ...] = ()
     notes: tuple[str, ...] = ()
-
-
-def user_document(theme: AppearanceTheme) -> AppearanceTheme:
-    """``theme`` as a document the user owns: its ID is the hash of everything else it holds, in no order (a snapshot
-    sorts its keys)."""
-    held = json.dumps({**appearance_to_payload(theme), "theme_id": ""}, sort_keys=True, separators=(",", ":"))
-    return replace(theme, theme_id=USER_ID_PREFIX + hashlib.sha256(held.encode("utf-8")).hexdigest()[:16])
-
-
-def placed_document(theme: AppearanceTheme, folder: Path) -> AppearanceTheme:
-    """``theme`` as this folder can take it: under its own ID, or numbered beside a file of that name which holds
-    something else (a document its user edited by hand). Writes nothing."""
-    placed, number = theme, 1
-    while _file_holds(Path(folder) / appearance_filename(placed.theme_id), placed) is False:
-        number += 1
-        placed = user_document(replace(theme, name=f"{theme.name} ({number})"))
-    return placed
-
-
-def save_user_document(theme: AppearanceTheme, folder: Path) -> Path:
-    """Write a placed user document unless it is there already, and read it back whole. A file that holds anything
-    else is refused, never written over."""
-    path = Path(folder) / appearance_filename(theme.theme_id)
-    held = _file_holds(path, theme)
-    if held is None:
-        _write_and_check(path, lambda: save_appearance_file(theme, path), lambda: _file_holds(path, theme) is True)
-    elif not held:
-        raise OSError(f"{path} already holds another theme")
-    return path
-
-
-def document_is_here(theme: AppearanceTheme, folder: Path) -> bool:
-    """Whether the file of ``theme``'s ID in this folder holds exactly ``theme``."""
-    name = appearance_filename(theme.theme_id)
-    return name is not None and _file_holds(Path(folder) / name, theme) is True
-
-
-def _file_holds(path: Path, theme: AppearanceTheme) -> bool | None:
-    """Whether the file holds exactly ``theme``; None when there is no such file. One that stays shut raises."""
-    try:
-        return patiently(lambda: load_appearance_file(path)) == theme
-    except FileNotFoundError:
-        return None
-    except ValueError:
-        return False
-
-
-def _write_and_check(path: Path, write: Callable[[], Any], is_there: Callable[[], bool]) -> None:
-    """Write and read back. A second process may be writing the same bytes to the same name; Windows then refuses one
-    of the two, and that one's work is done as well."""
-    try:
-        write()
-    except OSError:
-        if not path.is_file() or not is_there():
-            raise
-    else:
-        if not is_there():
-            raise OSError(f"{path} does not hold what was written to it")
 
 
 def _draws(document: AppearanceTheme, pair: OlderPair) -> bool:
@@ -347,8 +290,8 @@ def _write_backup(profile_dir: Path, older_values: Mapping[str, Any], files: Map
     for name, data in content.items():
         target = folder / name
         if not target.is_file() or patiently(target.read_bytes) != data:
-            _write_and_check(target, lambda: atomic_write_bytes(target, data, durable=True),
-                             lambda: patiently(target.read_bytes) == data)
+            write_and_check(target, lambda: atomic_write_bytes(target, data, durable=True),
+                            lambda: patiently(target.read_bytes) == data)
     return folder_name
 
 
@@ -567,5 +510,5 @@ def convert_profile(settings, *, ui: Any, widget_theme: Any, stored: Mapping[str
 
 __all__ = [
     "ConversionHeld", "ConversionReport", "conversion_outcome", "convert_older_themes", "convert_profile",
-    "convert_snapshot", "document_is_here", "pending_root", "placed_document", "save_user_document", "user_document",
+    "convert_snapshot", "pending_root",
 ]

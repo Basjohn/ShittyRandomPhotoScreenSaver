@@ -17,10 +17,10 @@ VIEW_NOTICE = "widgets.spotify_visualizer.shockwave_grid_turn"
 
 
 def test_notice_touches_the_leaf_its_sections_and_everything():
-    leaf = "widgets.global.borderless"
+    leaf = "widgets.global.borders"
     for key in (leaf, "widgets.global", "widgets", "*"):
         assert notice_touches(key, leaf), key
-    for key in (VIEW_NOTICE, "widgets.global.borderless_x", "widgets.globalx", "ui", "", None):
+    for key in (VIEW_NOTICE, "widgets.global.borders_x", "widgets.globalx", "ui", "", None):
         assert not notice_touches(key, leaf), key
 
 
@@ -77,11 +77,11 @@ def test_a_notice_they_care_about_still_updates_them(dialog, monkeypatch):
     tab = _themes_tab(built)
     reads = _record_reads(manager, monkeypatch)
 
-    manager.set("widgets.global.borderless", True)
-    assert tab.borderless_btn.isChecked() is True
+    manager.set("widgets.global.borders", "borderless")
+    assert tab.widget_borders_btn.isChecked() is True
     assert "widgets" not in reads, reads
-    manager.set("widgets.global.borderless", False)
-    assert tab.borderless_btn.isChecked() is False
+    manager.set("widgets.global.borders", "theme")
+    assert tab.widget_borders_btn.isChecked() is False
 
     manager.set("widgets.family_activation.visualizers", False)
     assert built.visualizers_tab_btn.isEnabled() is False

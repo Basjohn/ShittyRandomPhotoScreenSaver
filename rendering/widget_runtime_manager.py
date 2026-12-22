@@ -186,7 +186,7 @@ class WidgetRuntimeManager:
         # Retire any prior owned service for this id before re-owning.
         self.retire_widget_service(widget_id)
         try:
-            service = spec.build(widget_id, widgets_config or {})
+            service = self._build_service(spec, widget_id, widgets_config or {})
         except Exception:
             logger.debug(
                 "[WIDGET_RUNTIME] Failed to build runtime service for %s",
@@ -210,6 +210,10 @@ class WidgetRuntimeManager:
             self.retire_widget_service(widget_id)
             return None
         return service
+
+    def _build_service(self, spec: Any, widget_id: str, widgets_config: Mapping[str, Any]) -> Any:
+        """The service of one widget id. ``SampleRuntimeManager`` (made-up content for a picture) replaces only this."""
+        return spec.build(widget_id, widgets_config)
 
     def get_widget_service(self, widget_id: str) -> Any:
         """Return the owned runtime service for a widget id, or None."""

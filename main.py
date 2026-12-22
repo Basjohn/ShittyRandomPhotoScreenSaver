@@ -936,6 +936,7 @@ def default_diagnostic_launch_to_run() -> None:
 
 
 STUDIO_CLIP_WORKER_FLAG = "--studio-clip-worker"      # ui.studio.waveform_recorded_inputs.WORKER_FLAG
+THEME_PREVIEW_HOST_FLAG = "--theme-preview-host"      # ui.studio.appearance.preview_link.PREVIEW_HOST_FLAG
 
 
 def main(*, entrypoint: str = "main"):
@@ -952,6 +953,11 @@ def main(*, entrypoint: str = "main"):
 
         worker_exit = run_frozen_worker(sys.argv)
         return 2 if worker_exit is None else worker_exit
+    # And its own Theme Studio preview process, the same way.
+    if len(sys.argv) > 2 and sys.argv[1] == THEME_PREVIEW_HOST_FLAG:
+        from ui.studio.appearance.preview_host import main as preview_host_main
+
+        return preview_host_main(sys.argv[2:3])
     entrypoint_token = str(entrypoint).strip().lower()
     if entrypoint_token == "main_diagnostic":
         activate_diagnostic_build()

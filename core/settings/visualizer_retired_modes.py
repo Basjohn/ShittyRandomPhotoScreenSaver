@@ -7,7 +7,14 @@ from typing import Any, Dict, Mapping
 # Sine Waves retired 2026-11-05: a saved Sine selection becomes the default mode, its activation
 # leaf and Custom snapshot are dropped, and every sine_* setting leaves the section.
 RETIRED_VISUALIZER_MODE_IDS = frozenset({"blob", "sine_wave"})
+#: One row that became two, kicks' and snares' own (22 Dec 2026): both start from what the one was set to
+#: (``visualizer_migrations``), then it goes like every retired key.
+SPLIT_VISUALIZER_KEYS = {
+    "concrete_rain_strike_size": ("concrete_rain_kick_size", "concrete_rain_snare_size"),
+    "concrete_rain_hit_light": ("concrete_rain_kick_light", "concrete_rain_snare_light"),
+}
 RETIRED_VISUALIZER_KEYS = frozenset({
+    *SPLIT_VISUALIZER_KEYS,
     # Waveform's Adaptive Response (a remembered-peak gain), retired 7 Nov 2026: the response is memoryless (operator:
     # "Adaptivity is the enemy"); saved profiles, custom presets and exports drop it.
     'waveform_ribbon_adaptive_response',

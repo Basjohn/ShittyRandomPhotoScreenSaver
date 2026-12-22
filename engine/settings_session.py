@@ -334,9 +334,9 @@ def refocus_session(engine: ScreensaverEngine, *, target: str = "") -> bool:
     if isinstance(dialog, QObject) and not _qobject_wrapper_is_valid(dialog):
         return False
     try:
-        from ui.studio.controller import StudioController
+        from ui.studio.editor_controller import EditorController
 
-        studio = StudioController.active()
+        studio = EditorController.active()
         if studio is not None and getattr(studio.presence, "widget", None) is dialog:
             studio.raise_surface()
             if target:

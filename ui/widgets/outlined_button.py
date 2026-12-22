@@ -31,11 +31,17 @@ _ROLES = {
     "secondary": ("COMPACT_ACTION_BUTTON_STYLE", 7.0, 2.0, 2.0, _BUTTON_BORDERS),  # dense rows
     "standard": (None, 8.0, 1.5, 1.25, _BUTTON_BORDERS),  # the root Settings button
     "source": ("SOURCE_ACTION_BUTTON_STYLE", 8.0, 1.5, 1.0, _BUTTON_BORDERS),  # Sources actions
+    # The Themes page's row of border choices and filter: their shape and colours.
+    "themes": ("THEME_TWO_LINE_BUTTON_STYLE", float(shared_styles.TWO_LINE_RADIUS), 2.0,
+               float(shared_styles.THEME_BUTTON_BORDER_PX),
+               ("control.mode.border", "control.mode.border", "control.mode.checked_border",
+                "control.mode.disabled_border")),
 }
 
 BORDER_WIDTH = 2.0  # the compact role's stroke
 # Half the least height of each role's button (a stylesheet cannot clamp a radius): the borderless corner stops here.
-_ROLE_CORNER_CAPS = {"secondary": 14.0, "standard": 15.0, "source": 15.0}
+_ROLE_CORNER_CAPS = {"secondary": 14.0, "standard": 15.0, "source": 15.0,
+                     "themes": shared_styles.TWO_LINE_RADIUS + 2.0}
 
 
 class OutlinedButton(QPushButton):

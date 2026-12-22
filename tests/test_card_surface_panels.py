@@ -60,8 +60,9 @@ def _tone(frame, x, y):
 def _media(scene, tmp_path):
     from tools import onboarding_preview_foundry as foundry
     from rendering.quick.widgets.host import OverlayWidgetGeometry
+    from rendering.quick.widgets.sample_content import track_art
 
-    art = foundry._gradient_art(tmp_path / "art.png", (240, 240), ("#27336e", "#e7678a"), 1)
+    art = track_art(tmp_path / "art.png", 240)
     media = foundry._preview_media(scene.scene, art)
     item = media.item
     media.set_geometry(OverlayWidgetGeometry(120.0, 80.0, item.width(), item.height()))
@@ -269,11 +270,12 @@ def _faint_small_runs(scene, card_item):
 def test_card_panel_holds_faint_small_runs_at_4_5(material_scene, tmp_path, family) -> None:
     from tools import onboarding_preview_foundry as foundry
     from rendering.quick.widgets.host import OverlayWidgetGeometry
+    from rendering.quick.widgets.sample_content import track_art
     from tools.surface_material_capture import settle_animations
 
     scene = material_scene
     scene.set_wallpaper(_busy(900, 520))
-    art = foundry._gradient_art(tmp_path / "art.png", (240, 240), ("#27336e", "#e7678a"), 1)
+    art = track_art(tmp_path / "art.png", 240)
     presentation = (foundry._preview_gmail if family == "gmail" else foundry._preview_media)(scene.scene, art)
     item = presentation.item
     presentation.set_geometry(OverlayWidgetGeometry(60.0, 60.0, item.width(), item.height()))
@@ -292,11 +294,12 @@ def test_a_run_at_opacity_zero_loads_no_ink_plate_and_a_crossfade_keeps_one_ink(
     resting opacity, not at the crossfade's (no per-frame re-solve, no plate loaded mid-fade)."""
     from tools import onboarding_preview_foundry as foundry
     from rendering.quick.widgets.host import OverlayWidgetGeometry
+    from rendering.quick.widgets.sample_content import track_art
     from tools.surface_material_capture import settle_animations
 
     scene = material_scene
     scene.set_wallpaper(_busy(900, 520))
-    art = foundry._gradient_art(tmp_path / "art.png", (240, 240), ("#27336e", "#e7678a"), 1)
+    art = track_art(tmp_path / "art.png", 240)
     presentation = foundry._preview_gmail(scene.scene, art)
     item = presentation.item
     presentation.set_geometry(OverlayWidgetGeometry(60.0, 60.0, item.width(), item.height()))

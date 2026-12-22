@@ -1,5 +1,5 @@
 > Operator-supplied concept brief, copied verbatim from `references/Reactive_Liquid_Audio_Melt_Pool_Concept_and_Architecture.zip` (local, git-ignored) on 2026-10-25 so the plan can
-> link it. The mock image(s) (Reactive_Liquid_Audio_Melt_Pool_Low_High_Concept.png) stay in that package. Sequencing lives in `Docs/Tasks/NewModes.md`.
+> link it. The mock image(s) (Reactive_Liquid_Audio_Melt_Pool_Low_High_Concept.png) stay in that package. **Deferred (operator, 22 Dec 2026): Concrete Rain, which it was to be the basis for, already has much higher fidelity.**
 
 # SRPSS | Reactive Liquid / Audio Melt Pool
 
@@ -45,6 +45,7 @@ addendum makes it a Vulkan-native mode and the preferred first consumer of mesh 
 - [7. Recommended staged implementation / stop points](#7-recommended-staged-implementation--stop-points)
 - [8. Implementation routing addendum (operator, 23 Nov 2026; supersedes obsolete
   GL-era…](#8-implementation-routing-addendum-operator-23-nov-2026-supersedes-obsolete-gl-era-route-only)
+- [9. Build stages, should it be taken up](#9-build-stages-should-it-be-taken-up)
 
 ## Scope and status
 
@@ -385,14 +386,13 @@ untouched.
 
 ## 8. Implementation routing addendum (operator, 23 Nov 2026; supersedes obsolete GL-era route only)
 
-The operator's original art and physics brief above, H01-H14 and stage-by-stage visual acceptance remain intact. Section
-4.1's instruction to implement on the **existing OpenGL 4.6 renderer** was written before the new native core /
-Vulkan-default sequence. **Melt Pool is the second newly authored post-flip Vulkan-native mode, after Concrete Rain**
-(operator, 22 Dec), after the current QoL/Theme/Live-Settings and required shared-primitive work in `Current_Plan.md`,
-and before any renewed SMP admission; it uses the one C++/QRhi native core, its existing 3D camera, material, lifetime,
-target and compute services, with optional raw Vulkan via N6.7. It does not acquire a mode-private renderer, camera,
-audio clock or GPU service. The old OpenGL substrate names are conceptual reuse instructions, not a mandate to create a
-legacy OpenGL build or match non-existent OpenGL pixels. Section 4.4's field runs in the core's compute entries
+The operator's original art and physics brief above, H01-H14 and stage-by-stage visual acceptance remain intact.
+**Deferred since 22 Dec 2026 (operator): no slot in the plan.** Section 4.1's instruction to implement on the **existing
+OpenGL 4.6 renderer** was written before the new native core / Vulkan-default sequence. Should it ever be taken up, it
+uses the one C++/QRhi native core, its existing 3D camera, material, lifetime, target and compute services, with
+optional raw Vulkan via N6.7. It does not acquire a mode-private renderer, camera, audio clock or GPU service. The old
+OpenGL substrate names are conceptual reuse instructions, not a mandate to create a legacy OpenGL build or match
+non-existent OpenGL pixels. Section 4.4's field runs in the core's compute entries
 ([N6.1](../Tasks/Design/N6_1_Surface.md)) and displaces the vertices in the shader; its OpenGL and per-vertex CPU
 options have lapsed ([native core first](../Guardrails.md#non-negotiable-boundaries)).
 
@@ -412,3 +412,21 @@ Proof remains H01-H14 plus the Vulkan-native N6.7 tests: supported/enabled devic
 compilation, clean validation and barriers, target/camera/depth integration, dynamic geometry bounds,
 4K GPU times including p50/p90, device loss/wake/retirement and operator review against the original low/high
 mock. The fidelity goal is not a license to change Neon Lake or to skip the shared primitives.
+
+## 9. Build stages, should it be taken up
+
+Moved here from the plan's checklist when the mode was deferred (22 Dec 2026). The lab-first method is [section
+7.0](../Tasks/NewModes.md#70-method-production-components-first-lab-host-first-then-product-admission)'s; Concrete
+Rain's liquid body, splashes and kept picture are what to start from.
+
+- [ ] Stages with stop points:
+  - [ ] The thin Melt Pool Lab host, after N6.7's native component harnesses (owned by
+        [N6.7](../Tasks/Design/N6_7_Mesh.md)).
+  - [ ] Static chamber + framed camera in the Lab; stop unless the place/scale/orbit already reads convincingly.
+  - [ ] Connected viscous surface using the production-owned solver/material components; stop unless low-react mass
+        and recoil work before durable Settings are invented.
+  - [ ] Musical pressure and peaks on recorded analysis inputs; decide here whether a deformable/mesh-generated peak
+        path is actually needed rather than freezing the assumption into production schema.
+  - [ ] Material/environment interplay and bounded droplets in the same Lab composition.
+  - [ ] Production admission of the same components: registration, Settings/presets, logical runtime, Studio,
+        lifecycle/capability gates, then full product acceptance.

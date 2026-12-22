@@ -1,4 +1,4 @@
-"""Borderless Settings: one stored switch, off unchanged, on removes the decorative borders, rails stay.
+"""The Settings border choice: Theme and Bordered change nothing, Borderless removes the decorative borders, rails stay.
 
 Behaviour only: the default comes from the canonical defaults, the themes are every catalogue entry (never named),
 and expectations derive from the theme's own colours.
@@ -11,8 +11,8 @@ import pytest
 
 from core.settings import surface_borders
 from core.settings.surface_borders import (
-    SETTINGS_BORDERLESS_KEY, is_decorative_border_role, project_settings_borderless, resolve_settings_borderless,
-    settings_borderless,
+    BORDERED, BORDERLESS, SETTINGS_BORDERS_KEY, THEME_BORDERS, is_decorative_border_role, project_settings_border_choice,
+    settings_border_choice, settings_borderless,
 )
 from ui.settings_surface_composition import (
     BORDERLESS_FIELD_CONTRAST, BORDERLESS_FIELD_ROLES, BORDERLESS_STEPPER_ROLES, BUCKET_RAIL_ROLE,
@@ -25,9 +25,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @pytest.fixture(autouse=True)
 def _flag_off():
-    project_settings_borderless(False)
+    project_settings_border_choice(THEME_BORDERS)
     yield
-    project_settings_borderless(False)
+    project_settings_border_choice(THEME_BORDERS)
 
 
 def _themes():
@@ -37,16 +37,16 @@ def _themes():
     return entries
 
 
-def test_the_stored_setting_defaults_off_from_the_canonical_defaults(tmp_path):
+def test_the_stored_setting_defaults_to_the_themes_own_choice_from_the_canonical_defaults(tmp_path):
     from core.settings.settings_manager import SettingsManager
     manager = SettingsManager(application="borderless_default", storage_base_dir=tmp_path)
     try:
-        assert SETTINGS_BORDERLESS_KEY == "ui.settings_borderless"
-        assert manager.get(SETTINGS_BORDERLESS_KEY) is False
-        assert resolve_settings_borderless(manager.get("ui")) is False
-        assert resolve_settings_borderless(None) is False
-        assert resolve_settings_borderless({"settings_borderless": "yes"}) is False
-        assert resolve_settings_borderless({"settings_borderless": True}) is True
+        assert SETTINGS_BORDERS_KEY == "ui.settings_borders"
+        assert manager.get(SETTINGS_BORDERS_KEY) == THEME_BORDERS == settings_border_choice(manager.get("ui"))
+        for broken in (None, {}, {"settings_borders": "yes"}, {"settings_borders": True}):
+            assert settings_border_choice(broken) == THEME_BORDERS
+        for choice in (BORDERED, BORDERLESS):
+            assert settings_border_choice({"settings_borders": choice}) == choice
     finally:
         manager.flush(timeout=5.0)
 
@@ -163,17 +163,17 @@ def test_a_stepper_authored_in_its_field_colour_is_moved_and_a_readable_one_is_l
 
 
 def test_spec_reprojects_when_the_switch_changes_and_the_runtime_notifies_listeners():
-    from ui.settings_theme_runtime import apply_settings_borderless, subscribe_settings_theme
+    from ui.settings_theme_runtime import apply_settings_border_choice, subscribe_settings_theme
     theme = DEFAULT_DARK_SETTINGS_THEME
     border = next(r for r in theme.colors if is_decorative_border_role(r) and theme.colors[r].a > 0)
     assert theme.color(border).a > 0
     seen = []
     unsubscribe = subscribe_settings_theme(lambda active: seen.append(active.color(border).a))
     try:
-        assert apply_settings_borderless(True) is True
+        assert apply_settings_border_choice(BORDERLESS) is True
         assert settings_borderless() is True and seen[-1] == 0 and theme.color(border).a == 0
-        assert apply_settings_borderless(True) is False      # unchanged: no refresh
-        assert apply_settings_borderless(False) is True
+        assert apply_settings_border_choice(BORDERLESS) is False      # unchanged: no refresh
+        assert apply_settings_border_choice(THEME_BORDERS) is True
         assert seen[-1] > 0 and theme.color(border).a == theme.colors[border].a
         assert len(seen) == 2
     finally:
@@ -191,7 +191,7 @@ def _open_dialog(tmp_path, *, stored=None):
     manager = SettingsManager(application="borderless_dialog", storage_base_dir=tmp_path)
     manager.set("sources.folders", [str(tmp_path)])      # a configured source: closing never asks about one
     if stored is not None:
-        manager.set(SETTINGS_BORDERLESS_KEY, stored)
+        manager.set(SETTINGS_BORDERS_KEY, stored)
     dialog = SettingsDialog(manager, AnimationManager())
     keep_off_screen(dialog)
     dialog._switch_tab(dialog._tab_index_for_key("themes"), animate=False)
@@ -211,16 +211,16 @@ def _close_dialog(manager, dialog):
 
 def test_the_two_borderless_buttons_are_one_shared_two_line_treatment(tmp_path):
     from ui.tabs import shared_styles
-    from ui.widgets.two_line_button import TwoLineButton
+    from ui.widgets.two_line_button import ThemeChoiceButton
     manager, dialog = _open_dialog(tmp_path)
     try:
         themes = dialog.themes_tab
-        pair = (themes.borderless_settings_btn, themes.borderless_btn)
+        pair = (themes.settings_borders_btn, themes.widget_borders_btn)
         for button in pair:
-            assert isinstance(button, TwoLineButton) and button.isCheckable()
+            assert isinstance(button, ThemeChoiceButton) and button.isCheckable()
             first, second = button.lines()
             assert button.text() == f"{first}\n{second}"             # one button, two lines
-            assert button.accessibleName() == f"{first} {second}"
+            assert button.accessibleName() == f"{second} {first}"
             assert button.height() > button.fontMetrics().height() * 1.8      # room for both lines, laid out
         assert pair[0].lines()[0] == pair[1].lines()[0] and pair[0].lines()[1] != pair[1].lines()[1]
         assert pair[0].styleSheet() == pair[1].styleSheet() != ""
@@ -257,7 +257,7 @@ def test_the_two_line_label_paints_both_lines_in_every_state_and_the_row_is_one_
         for _ in range(6):
             QCoreApplication.processEvents()
         themes = dialog.themes_tab
-        for button in (themes.borderless_settings_btn, themes.borderless_btn):
+        for button in (themes.settings_borders_btn, themes.widget_borders_btn):
             # One band: the two buttons and the filter share one height and one line.
             assert button.height() == themes.theme_filter.height()
             assert button.y() == themes.theme_filter.y()
@@ -280,27 +280,50 @@ def test_pressing_the_button_stores_and_applies_live_and_unpressing_restores(tmp
     from ui.settings_theme_runtime import get_active_settings_theme
     manager, dialog = _open_dialog(tmp_path)
     try:
-        button = dialog.themes_tab.borderless_settings_btn
+        button = dialog.themes_tab.settings_borders_btn
         theme = get_active_settings_theme()
         border = next(r for r in theme.colors if is_decorative_border_role(r) and theme.colors[r].a > 0)
-        assert not button.isChecked() and manager.get(SETTINGS_BORDERLESS_KEY) is False
+        assert not button.isChecked() and manager.get(SETTINGS_BORDERS_KEY) == THEME_BORDERS
         assert theme.color(border).a > 0
         button.click()
         QCoreApplication.processEvents()
-        assert manager.get(SETTINGS_BORDERLESS_KEY) is True and settings_borderless()
+        assert manager.get(SETTINGS_BORDERS_KEY) == BORDERLESS and settings_borderless()
         assert get_active_settings_theme().color(border).a == 0
-        button.click()
-        QCoreApplication.processEvents()
-        assert manager.get(SETTINGS_BORDERLESS_KEY) is False and not settings_borderless()
-        assert get_active_settings_theme().color(border).a > 0
+        for choice in (BORDERED, THEME_BORDERS):          # the next clicks: the user's own borders, then the theme's
+            button.click()
+            QCoreApplication.processEvents()
+            assert manager.get(SETTINGS_BORDERS_KEY) == choice and not settings_borderless()
+            assert get_active_settings_theme().color(border).a > 0
     finally:
         _close_dialog(manager, dialog)
 
 
+@pytest.mark.parametrize("shown, order", [(True, [BORDERLESS, BORDERED, THEME_BORDERS]),
+                                          (False, [BORDERED, BORDERLESS, THEME_BORDERS])])
+def test_a_click_first_leaves_the_themes_choice_for_the_unlike_one_and_the_label_says_what_is_drawn(shown, order):
+    from PySide6.QtWidgets import QApplication
+    from ui.widgets.two_line_button import ThemeChoiceButton
+    QApplication.instance() or QApplication([])
+    button = ThemeChoiceButton("Widgets", THEME_BORDERS, ((BORDERED, "Bordered"), (BORDERLESS, "Borderless")))
+    theme = BORDERED if shown else BORDERLESS
+    button.show_choice(THEME_BORDERS, theme)
+    heard = []
+    button.chosen.connect(heard.append)
+    width = button.sizeHint().width()
+    assert not button.isChecked() and button.drawn() == theme and button.lines()[0].startswith("Theme")
+    for choice in order:
+        button.click()
+        assert button.value() == choice and button.isChecked() is (choice != THEME_BORDERS)
+        assert button.drawn() == (theme if choice == THEME_BORDERS else choice)
+        assert button.sizeHint().width() == width                       # a click never moves the row
+    assert heard == order                                               # announced only by the user's own clicks
+    button.deleteLater()
+
+
 def test_a_stored_on_value_is_applied_when_the_dialog_opens_and_the_button_shows_it(tmp_path):
-    manager, dialog = _open_dialog(tmp_path, stored=True)
+    manager, dialog = _open_dialog(tmp_path, stored=BORDERLESS)
     try:
-        assert settings_borderless() and dialog.themes_tab.borderless_settings_btn.isChecked()
+        assert settings_borderless() and dialog.themes_tab.settings_borders_btn.isChecked()
     finally:
         _close_dialog(manager, dialog)
 
@@ -311,7 +334,7 @@ def test_on_paints_no_bucket_header_border_but_the_rails_still_paint(tmp_path):
     from PySide6.QtWidgets import QVBoxLayout, QWidget
     from tests._invisible_windows import keep_off_screen
     from ui.tabs.shared_styles import build_bucket_toggle
-    from ui.settings_theme_runtime import apply_settings_borderless
+    from ui.settings_theme_runtime import apply_settings_border_choice
     from PySide6.QtWidgets import QApplication, QLabel
     QApplication.instance() or QApplication([])
     host = QWidget()
@@ -341,26 +364,26 @@ def test_on_paints_no_bucket_header_border_but_the_rails_still_paint(tmp_path):
         settle()
         off_edge, inside, off_rail, beside = header_edge_and_rail()
         assert off_rail != beside                                  # off: a rail is painted
-        apply_settings_borderless(True)
+        apply_settings_border_choice(BORDERLESS)
         settle()
         on_edge, inside, on_rail, beside = header_edge_and_rail()
         assert on_edge != off_edge                                 # on: the header's stroke is gone
         assert on_rail == off_rail and on_rail != beside           # the rail is unchanged and still painted
     finally:
-        project_settings_borderless(False)
+        project_settings_border_choice(THEME_BORDERS)
         host.close()
         host.deleteLater()
 
 
 def test_a_failing_renderer_rolls_the_switch_back():
-    from ui.settings_theme_runtime import apply_settings_borderless, subscribe_settings_theme
+    from ui.settings_theme_runtime import apply_settings_border_choice, subscribe_settings_theme
 
     def broken(_theme):
         raise RuntimeError("renderer failed")
     unsubscribe = subscribe_settings_theme(broken)
     try:
         with pytest.raises(RuntimeError):
-            apply_settings_borderless(True)
+            apply_settings_border_choice(BORDERLESS)
         assert settings_borderless() is False
     finally:
         unsubscribe()

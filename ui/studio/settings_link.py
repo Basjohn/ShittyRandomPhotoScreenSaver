@@ -11,8 +11,6 @@ shape-preserving preset-file owner (``core.settings.visualizer_preset_file``).
 """
 from __future__ import annotations
 
-import weakref
-
 from importlib import import_module
 from typing import Any, Mapping
 
@@ -668,17 +666,12 @@ class VisualizerSettingsStore:
             tab._loading = previous
 
 
-def _scroll_bar(tab):
-    area = getattr(tab, "_scroll_area", None)
-    return area.verticalScrollBar() if area is not None else None
-
-
 def open_mode_studio(tab, mode_id: str, *, adapter=None, surface_factory=None, presence=None,
                      initial_pose=None):
     """Open (or raise) the single Studio for ``mode_id`` from its Settings owner."""
     from ui.studio.controller import StudioController
-    from ui.studio.presence import WindowPresence
-    from ui.studio.theme import studio_theme, subscribe_studio_theme
+    from ui.studio.settings_entry import open_from_settings, settings_anchor, settings_motion, settings_presence
+    from ui.studio.theme import studio_theme
     active = StudioController.active()
     if active is not None:
         active.raise_surface()
@@ -690,19 +683,14 @@ def open_mode_studio(tab, mode_id: str, *, adapter=None, surface_factory=None, p
     host = getattr(tab, "_vis_body_host", None)
     if host is not None and (host.selected_mode != mode_id or not host.is_constructed(mode_id)):
         tab._select_mode_page(mode_id)
-    dialog = tab.window()
     store = VisualizerSettingsStore(tab, mode_id)
     if presence is None:
-        bar = _scroll_bar(tab)
-        presence = WindowPresence(dialog, capture_view=(lambda: bar.value()) if bar is not None else None,
-                                  restore_view=(lambda value: bar.setValue(int(value))) if bar is not None else None,
-                                  refresh=store.refresh_settings)
+        presence = settings_presence(tab, refresh=store.refresh_settings)
     if surface_factory is None:
         from ui.studio.surface import StudioWindowSurface
-        # While Settings slides in (Window Motion), the rect it settles on, never a point of its path.
-        settled = getattr(dialog, "settled_frame_geometry", None)
-        anchor = settled() if callable(settled) else dialog.frameGeometry()
+        anchor = settings_anchor(tab)
         surface_factory = lambda controller: StudioWindowSurface(controller, anchor=anchor)  # noqa: E731
+
     def switcher(target: str):
         """Settings edits one mode page at a time: select that mode's page (the same as its pill),
         then hand the Studio a canonical store for it."""
@@ -718,72 +706,10 @@ def open_mode_studio(tab, mode_id: str, *, adapter=None, surface_factory=None, p
         return tuple((entry.mode_id, entry.title) for entry in studio_modes()
                      if (not enabled or entry.mode_id in enabled) and entry.mode_id not in greyed)
 
-    motion = None
-    settings = getattr(tab, "_settings", None)
-    if settings is not None:
-        from core.settings.window_motion import read_window_motion
-        try:
-            motion = read_window_motion(settings)       # Window Motion: the Studio's fades (section 4)
-        except Exception:
-            logger.exception("[STUDIO] Window Motion unreadable: the Studio opens without motion")
     controller = StudioController(adapter or studio_adapter(mode_id), store, presence, surface_factory,
                                   theme_provider=studio_theme, mode_switcher=switcher, modes=modes,
-                                  initial_pose=initial_pose, motion=motion)
-    from PySide6.QtWidgets import QApplication
-    app = QApplication.instance()
-    # Everything below outlives the session's own references (theme listeners, and slots Qt holds strongly on the
-    # controller's own signals), so it holds the controller weakly: a strong closure over it is a cycle through Qt
-    # connections that the garbage collector cannot see, and kept every closed Studio alive for the process.
-    session = weakref.ref(controller)
-
-    def set_theme(theme) -> None:
-        current = session()
-        if current is not None and current.bridge is not None:
-            current.bridge.set_theme(theme)
-            update_surface = getattr(current.surface, "apply_settings_theme", None)
-            if callable(update_surface):
-                from ui.settings_theme_runtime import get_active_settings_theme
-                update_surface(get_active_settings_theme())
-    unsubscribe = subscribe_studio_theme(set_theme)
-
-    def finished(*_args) -> None:
-        unsubscribe()
-        current = session()
-        if current is None:
-            return
-        try:
-            dialog.destroyed.disconnect(current.close_for_settings_gone)
-        except (RuntimeError, TypeError, AttributeError):
-            pass
-        if app is not None:
-            try:
-                app.aboutToQuit.disconnect(current.close_for_quit)
-            except (RuntimeError, TypeError):
-                pass
-        if getattr(tab, "_studio_controller", None) is current:
-            tab._studio_controller = None
-
-    def report(message: str) -> None:
-        finished()
-        logger.error("[STUDIO] %s", message)
-        try:
-            from ui.styled_popup import StyledPopup
-            StyledPopup(dialog, "Studio Unavailable", f"The Studio could not open.\n{message}",
-                        icon_type="error", buttons=[("OK", "ok")]).exec()
-        except Exception:
-            logger.exception("[STUDIO] Could not show the Studio error")
-
-    controller.closed.connect(finished)
-    controller.failed.connect(report)
-    try:
-        dialog.destroyed.connect(controller.close_for_settings_gone)
-    except (RuntimeError, TypeError, AttributeError):
-        pass
-    tab._studio_controller = controller
-    if app is not None:
-        app.aboutToQuit.connect(controller.close_for_quit)
-    controller.open()
-    return controller
+                                  initial_pose=initial_pose, motion=settings_motion(getattr(tab, "_settings", None)))
+    return open_from_settings(tab, controller)
 
 
 __all__ = ["VisualizerSettingsStore", "has_mode_studio", "open_mode_studio", "studio_adapter"]

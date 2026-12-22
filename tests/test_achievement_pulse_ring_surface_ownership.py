@@ -90,7 +90,7 @@ def test_explicit_child_material_demands_the_backdrop_without_changing_the_card_
 
 def test_pulse_circle_is_not_a_border_and_survives_borderless() -> None:
     config = AchievementPulsePresentationConfig.from_widgets_mapping({})
-    borderless = with_borderless(config, {"global": {"borderless": True}})
+    borderless = with_borderless(config, {"global": {"borders": "borderless"}})
     model = _model(config=borderless)
     assert model.capsuleBorderColor.alpha() == 0  # capsule borders really are hidden
     assert model.progressRingColor.alpha() > 0
@@ -193,7 +193,7 @@ def test_circle_material_is_independent_of_the_ring_and_the_card(qt_app) -> None
 
 @pytest.mark.qt
 def test_borderless_pulse_ring_still_draws(qt_app) -> None:
-    config = with_borderless(_config(), {"global": {"borderless": True}})
+    config = with_borderless(_config(), {"global": {"borders": "borderless"}})
     model, engine, component, item = _prepared_item(config)
     backdrop = QQuickItem()
     try:

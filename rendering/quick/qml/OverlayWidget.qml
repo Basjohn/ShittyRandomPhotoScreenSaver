@@ -225,6 +225,9 @@ Item {
     property alias cardSurfaceBackdrop: card.surfaceBackdrop
     property alias cardSurfaceTextColor: card.surfaceTextColor
     property alias cardGuard: card.guard
+    // What a click target under the pointer brightens to, the same on every card: neutral, on the card's text's side.
+    readonly property color hoverColor: typeof widgetThemeTypography !== "undefined" && widgetThemeTypography.light
+        ? "black" : "white"
     property bool cardHeaderGuard: true
     // Child controls with their own surface (Media's volume track and mute button) follow it.
     readonly property alias cardSurfaceMaterialActive: card.surfaceMaterialActive

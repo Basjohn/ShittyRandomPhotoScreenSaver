@@ -41,10 +41,13 @@ Both plates are the operator's and both must be reachable in Studio with setting
   rain on it; a fire escape above; a skip with a ribbed lid and a rubbish bag, both only wet edges; a worn poster; slack
   cables across; a second white lamp and a lit doorway in the mist at the end; tall dark houses with tiny warm windows;
   the whole ground one sheet of black water with thin rings and small upright splashes. Contrast and wet edges carry it.
-- **How:** the place is a setting, **Street** (Corner, Alley), beside the lamps' colours, the rain and the haze. What is
+- **How (built, 22 Dec):** the place is a setting, **Street** (Street Corner, Back Alley), beside the lamps' colours,
+  the rain and the haze. All that differs outside the drawing is one entry a street in
+  `core/settings/concrete_rain_streets.py`: the camera's home, where kicks and snares land, what moves each lamp and
+  which setting colours it, whether a pipe pours. A third street is such an entry, its texts and its name. What is
   shared stays one text (light, lens, mist, rain, rings, splashes, tone); only the distance to the nearest thing, what
   it is made of, the lamps' places and the far lights are the street's own. Each street has its own packs, because both
-  in one shader would double the build and the march. The alley begins once the corner has passed its audit.
+  in one shader would double the build and the march; the eight packs whose text is the same are kept once.
 - **Walls stand upright** in both plates: the lens is shifted down, as an architect's is, and tips only when the eye
   looks well down.
 
@@ -95,9 +98,9 @@ No anticipation, and nothing waits for a drop to fall: a hit is water that lands
 | Heard | Seen | Speed |
 |---|---|---|
 | Loudness of the passage | How hard it rains; how stirred the reflections are at rest | Seconds |
-| Kick and bass hits | A few heavy drops land near the eye, in zones that move about: rings, a tall splash. The pipe surges just after | On the frame, .3 s tail |
-| **Voice** | The warm light: the voice draws waves through the window's and the lamp's columns, a syllable a wave, running toward the eye | On the frame |
-| Snare and claps | Rows of splashes along the kerb and on the crosswalk | On the frame |
+| Kick and bass hits | One heavy drop lands on dark water between two lamps' streaks, larger than any snare's as strong and a tall crown once the kick is a real one, with a ring that travels far. The pipe surges just after; the lamps down the road swell | The water on the frame, .3 s tail; the lamps ease |
+| **Voice** | The warm light: the voice draws waves through the window's and the lamp's columns, a syllable a wave, running toward the eye; the lamps themselves swell and ebb with it | The waves on the frame, the lamps some 50 ms behind |
+| Snare and claps | Three to six small crowns, swept in one bowed row across the near water | On the frame |
 | Hats and air | Fine drizzle that glitters where the light falls | Frames |
 | Silence | Last drops, slow rings, still columns, steam | Seconds |
 
@@ -114,15 +117,46 @@ operator's bar for it (22 Dec):
   song's own last six seconds (`MusicalOnset.presence`) and the detector's adaptive threshold (`magnitude`); a hit is
   now as strong as its own part of the music jumps in it (`hit_strength`: bass for a kick, middle or top for a snare,
   above the lowest of the last 50 ms, fixed scale). The two scales are fitted on 3134 hits of seven songs, so the usual
-  hit shows as it did in the approved version. Measured (22 Dec), one passage cold and right after a loud song, from
-  1.5 s in: voice, kicks and snares differ by 0, stir by .02 and hats by .08 at most; the amount of rain still differs
-  for some seconds, because it eases from what fell before.
+  hit shows as it did in the approved version. **And it weighs what its passage is loud** (`HIT_PASSAGE`, the fixed
+  `PassageIntensity`): a soft bass note is as loud for a moment as a drum, so before that a soft intro threw as much
+  water as the beat after it. Measured (22 Dec), one passage cold and right after a loud song, from 1.5 s in: voice,
+  kicks and snares differ by 0, stir by .02 and hats by .08 at most; the amount of rain still differs for some seconds,
+  because it eases from what fell before.
+
+- **Lamps answer, and never strobe** (operator, 22 Dec: "light changes need to be generally gentle but still reactive",
+  "rain is not a general trigger", and after the first version had eased them far below any limit: "no need to be so
+  paranoid about flashing ... we do need a degree of reactivity"). A hit lights its lamp within two frames, the voice
+  moves its own some 50 ms behind (`LAMP_FOLLOW`, `VOICE_FOLLOW`). At two hits a second the light swings by half;
+  beats faster than three a second sway it by a quarter and less. Over the ten songs a lamp goes past three swings a
+  second in one second of a thousand. `test_a_lamp_answers_every_beat_and_never_strobes` holds both ends. Rain,
+  splashes, rings and the voice's waves stay on the frame.
 
 ## Budget
 
 At 4K on the 4090, as a direction and not a gate: **2.5 ms a frame** standing still, water and rain included; **4.5 ms**
 while the camera turns; 350 MB of images at most. A lower 3D Quality keeps fewer and smaller images, never a different
 scene.
+
+**Measured (22 Dec, 4K at native size, 22 strikes of a real song in the water, clock 2760 to 2775 MHz, helpers'
+offscreen tests beside it):**
+
+| | Alley: water / whole frame | Corner: water / whole frame |
+|---|---|---|
+| Every pixel shaded | 3.3 to 3.6 / 4.2 to 4.7 ms | 3.05 / 3.8 ms |
+| **VRS, two pixels wide (the default)** | **1.75 / 2.7 ms** | **1.67 / 2.4 ms** |
+| VRS, two pixels tall | 1.70 / 2.6 ms | 1.65 / 2.4 ms |
+| VRS, two by two | 1.25 / 2.1 ms | 1.08 / 1.8 ms |
+| DLSS Quality, every pixel shaded | whole frame 3.9 ms | not measured |
+
+- **Two pixels wide is the rate** because this water's glints and rings lie along the rows: at 3x it is told from full
+  rate only at slanted edges. Two pixels tall or two by two visibly step the water
+  (`.artifacts/evidence/visualizers/concrete_rain/vrs/20261222_4k/`). DLSS costs more and is softer, so the native
+  size with VRS is the default, and VRS stays off under an upscaler.
+- **Measure with real strikes.** Without them the water looked a millisecond cheaper than it is.
+- **The first seconds after a change of view** march the street: about 7 to 8.5 ms a frame, the slowest 5 % over the 90
+  Hz frame's 11.1 ms. Open, below 6e.
+- **Images** take 325 MB kept and 285 MB drawn into at 4K in the corner (the alley 63 MB less), some 150 MB more under
+  an upscaler: over the direction above. Cadence comes before memory here (operator, 22 Dec); what costs no look may go.
 
 ## Order of work
 
@@ -160,10 +194,34 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
 - [~] 5b. **Autumn leaves** (operator, 22 Dec; `concrete_leaves.py`): maple, oak and birch, heaped where the kerb stops
   them, lying about, floating to the grate and coming down through the rain. Settings: Leaves, Drifting Leaves (0:
   none).
-- [ ] 6. **The music**, over six recorded songs, voices first. Measured with the real runtime over seven songs (22 Dec):
-  the voice's light follows the voice at r .63 to .82, 11 to 33 ms behind; it eases to its top, so it is pinned at most
-  3.7 % of a song (11 to 19 % before). Waves 153 to 197 a minute, kicks 172 to 231, snares 161 to 191. Left: kicks and
-  snares told apart in pictures.
+- [~] 6. **The music**, over seven recorded songs, voices first, in both streets (22 Dec). Pictures, both presets at the
+  same moments: `.artifacts/evidence/visualizers/concrete_rain/music/20261222_third/`.
+  - **Voice.** The lamps follow it at r .67 to .83 over all ten songs, some 50 ms behind. Its curve is steep in the
+    middle (`VOICE_STEEP`): a quiet song and a held passage stay well under a loud voice (the middle of a song .4 to .7
+    of the way up), and within four seconds the light moves by .38 to .65 of its range (.21 to .44 before the lamps were
+    made quicker). No song reaches the top; the longest any song holds a light within .08 is 2.1 s.
+  - **Hits** throw the heavy drop's crown (`great` in `concrete_rain.py`); the old mesh crown and its ring of dots are
+    gone, 13 thousand pieces a frame less. A kick throws .40 to 1.75, a snare's drop .24 to .60, and an equally strong
+    kick always more; only a kick over `KICK_LEAST` stands up as a tall crown, so a soft one stays a small drop. What
+    lies between two strong hits is kept small (`THROW_CURVE`), so the beat stands out. A strike's rings last by its
+    size (.55 to 2.2 s) and fade out: before, all 32 places were always taken and old rings were cut off while still
+    seen. `test_every_hit_lands_where_the_home_view_shows_it` keeps every place inside the picture.
+  - **Lamps and air.** What is far keeps the night's own glow: a lamp there lights the air close by, never a whole roof
+    or the horizon (`breath`, `far_`). In the alley the air breathes with the lamps that light the air (`airOf`,
+    `AIR_OWN`): the kept light of a wall and of the mist before it were dimmed as one, so the wall's shadows cut
+    straight edges into the lamp's glow.
+  - **All ten recorded songs** (22 Dec; the mode was fitted on seven): 161 to 255 kicks, 138 to 219 snares and 151 to
+    212 waves a minute; after a song's first seconds no gap without a drop or a wave is longer than 1.5 s. A song
+    recorded quieter (1985, Cindarella Man) keeps its strong hits since the passage's window was narrowed to .36 to .46.
+  - **ThisisStan, once, as a torture test** (operator, 22 Dec: soft start, the beat at about 30 s seen as regular
+    reactions, the voice at about 50 s still told from an unchanged beat). It found the three faults named above (soft
+    hits as large as the beat's, the beat's coming unseen, rings cut off). Now kicks throw .59 on average in the first
+    20 s, .84 from 20 to 30 s and .90 after; the strong snares sit on the song's .375 s grid (r .75); from 45 to 58 s
+    the voice's lamp moves between .38 and .82, r .43 with the voice and .05 with the beat's lamp. What is left is the
+    song's: its kicks are syncopated, and soft bass notes are heard as kicks.
+  - **Every reaction has its own row in Studio** (22 Dec): Rain Reactivity, Stir, Kick and Snare Splashes, Voice
+    Ripples, Hi-Hat Glitter, Pipe Surge (the corner), Voice, Kick and Snare Light. Strike Size and Hit Light, which
+    moved kicks and snares together, hand their value to both (`SPLIT_VISUALIZER_KEYS`).
 - [~] 6b. **Back to the plate** (operator, 22 Dec: the plate is still better in everything but its splashes). Rebuilt:
   the corner house and nine blocks behind it with cut windows, lamps with hoods, soft far lights, a cold night with
   amber only near a lamp, spray hanging over the road, a veil of far rain, a steel pipe with one bend; all thick water
@@ -212,8 +270,38 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
       near or far shapes, the air, the noise or two of the three bounces it stays 15 to 19 s; loops kept from being laid
       out flat change nothing or make it worse. The way: marching and materials in passes of their own, which the orbit
       wants as well (6d).
-- [ ] 6c. **The alley** (Preset 2), same way, same bar.
-- [ ] 7. **All round and above**, then registration, Settings, Studio, two or three presets (amber night, neon side
-  street, blue hour), cost, the live check.
+- [ ] 6c. **The alley** (Preset 2), same bar, `[~]`. **The operator, 22 Dec:** first "quite a bit of oversharpening ...
+      aggressive lights where slightly softer ones would do. Remember it's a dark oppressive scene not a disco"; then
+      "some of our areas are genuinely better than the mock now but continue until you are satisfied that our overall
+      quality is equal or superior ... moving slowly to the quality parity part now instead of 1:1 placement", about 80
+      % there. So the auditor now asks "equal or better", not "same place", and every item he named stays open until it
+      holds. **The window is done:** "Our windows are better than the mock now I'd say"; leave its look alone. After
+      round seven: "It's close to perfect ... nothing else feels weak to me at this stage" but the sky above the far
+      building (more mist and distortion), and "your colours are better": keep them. Round eight's auditor: equal to the
+      mock overall, the torn cloud better, crowns equal. Its two changes are in: the far roofs a faint step darker than
+      the cloud, the crowns flared. Pictures: `.artifacts/evidence/visualizers/concrete_rain/alley/
+      20261222_rebuild/r8_full.png`. **In the mode since 22 Dec:** Street in Settings and Studio, Preset 2 "Back Alley", its
+      music (6). At every end of the camera's range nothing outside the scene shows. Leaves, off in the preset, float:
+      gathered along the skip and round the post, or drifting across. 4K with loud rain, median of a standing frame on
+      the 4090: 2.98 ms native, 3.23 DLSS, 2.81 FSR (the corner 3.60, 3.30, 2.88); marching 7 to 9 ms for the first
+      seconds after a change of view.
+- [~] 6f. **Silhouettes in the lit windows** (22 Dec, both streets, optional; built, `concrete_window.py`). The
+      Studio's Window panel: In the Window (Nobody, Human, SBR; a table of shapes, as more may follow) and Slow Rock, a
+      very slow lean left and right that also runs while idle. Rules:
+  - The SBR shape is a cartoon box, not a person: a box a little wider at the top, thin arms hanging with round hands,
+    two short legs with round feet, a rope tied round its lower third (its waist) and running straight up out of the
+    window. It swings from the top of that rope. His example: `.artifacts/evidence/visualizers/concrete_rain/alley/
+    20261222_window_silhouettes/sbr_example.png`.
+  - The human stands and has no rope; it sways from its feet.
+  - Only a shadow on the glass: soft-edged, a little behind the panes, under the rain on them, never outside the window.
+    Drawn in the window's own plane, so each street's angle comes out right by itself.
+  - It moves, so it is drawn each frame over the kept street and never baked into it. The room's light stays steady
+    while it rocks (epilepsy rule).
+  - Checked: switching one on changes nothing in the picture outside its own shape, at both windows.
+  - **Found on the way:** on dark figures the rain drew yellow-green ticks. It read its light from the street some ten
+    pixels off, because the kept image is larger than the picture; it now reads the very pixel it hangs in front of.
+    The approved corner changes in its falling rain only (2 to 3 % of its pixels by more than 2 of 255).
+- [ ] 7. **All round and above**, then more presets (neon side street, blue hour), the live check. Registration,
+  Settings, Studio and two presets (Amber Night, Back Alley) are in.
 
 Step 2 touches no file of another mode, so it can run beside the last primitives of step 10.

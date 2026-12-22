@@ -6,6 +6,8 @@ tracked by WindowPresence without native window calls.
 """
 from __future__ import annotations
 
+import time
+
 import pytest
 
 from core.settings.visualizer_mode_registry import build_visualizer_mode_activation
@@ -289,10 +291,10 @@ def test_real_production_renderer_draws_into_the_studio_viewport(qt_app, dialog_
     controller = open_mode_studio(tab, MODE, adapter=RealRendererNoClips(),
                                   surface_factory=_surfaces(surfaces, size=(1100, 640)))
     surface = surfaces[0]
-    for _ in range(200):
+    # By time, not by turns: a driver that has not compiled these shaders before takes seconds.
+    until = time.monotonic() + 30.0
+    while controller.bridge.viewportStatus == "preparing" and time.monotonic() < until:
         surface.pump()
-        if controller.bridge.viewportStatus != "preparing":
-            break
     assert controller.bridge.viewportStatus == "live", controller.bridge.viewportError
     from PySide6.QtCore import QPointF
     slot = surface.host.slot

@@ -149,7 +149,7 @@ OverlayWidget {
         radius: 6.0
         color: followedModel.showRefreshFrame ? followedModel.headerFillColor : "transparent"
         border.color: refreshHover.hovered && canActivate
-            ? "white"
+            ? followsRoot.hoverColor
             : followedModel.showRefreshFrame ? followedModel.headerBorderColor : "transparent"
         readonly property real childStrokeScale: Math.min(childWidthScale("refresh"),
                                                           childHeightScale("refresh"))
@@ -172,6 +172,7 @@ OverlayWidget {
             hovered: refreshHover.hovered
             canActivate: refreshGlyph.canActivate
             glyphColor: followedModel.primaryColor
+            hoverColor: followsRoot.hoverColor
             fontFamily: followedModel.fontFamily
             shadowEnabled: followedModel.textShadowEnabled
             shadowSoft: followedModel.textShadowSoft
@@ -729,7 +730,7 @@ OverlayWidget {
                     radius: tileFrame.radius
                     color: "transparent"
                     visible: tileHover.hovered && tile.canActivate
-                    border.color: "white"
+                    border.color: followsRoot.hoverColor
                     border.width: followsRoot.scaleAwareStrokeWidth(1.75)
                 }
                 TapHandler {

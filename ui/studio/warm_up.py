@@ -41,12 +41,22 @@ STUDIO_OPEN_MODULES: tuple[str, ...] = (
     "rendering.quick.visualizer.native_route",
     "ui.studio.native_viewport",
     "ui.studio.surface",
+    "ui.studio.editor_bridge",
+    "ui.studio.editor_controller",
     "ui.studio.controller",
+    "ui.studio.settings_entry",
     "ui.studio.settings_link",
     "ui.studio.waveform_recorded_inputs",
     "ui.studio.waveform_adapter",
     "widgets.spotify_visualizer.feature_replay",
     "widgets.spotify_visualizer.logical_frame_capture",
+    # The Theme Studio's own (its preview's surfaces are imported in the preview's process, never here).
+    "ui.studio.appearance.preview_protocol",
+    "ui.studio.appearance.preview_link",
+    "ui.studio.appearance.draft",
+    "ui.studio.appearance.controller",
+    "ui.studio.appearance.surface",
+    "ui.studio.appearance.settings_link",
 )
 
 

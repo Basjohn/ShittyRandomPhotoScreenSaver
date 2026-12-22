@@ -26,6 +26,11 @@ pixel). Frames are then composed in process: Settings rendered by Qt at its wind
 swap chain read back on its render thread (``d1_run._FrameGrab``'s route, alpha kept) at its place. Without
 ``--hidden`` (the lead only, on Display 1) the windows are real and each frame is the display's own picture.
 
+**The Theme Studio** (``--theme-studio``): stage 2 is the Themes page's OPEN STUDIO, ``--commit KEY=JSON`` edits a part of
+the draft (``ui/studio/appearance/draft.py``'s keys) and ``--save`` is Save As New Theme, its question answered with
+``THEME_NAME``. The report then says which theme the profile chose and which one the saver behind it drew with
+(``theme``), and the saver's own pictures before Settings and after it come from ``--step AT:grab:LABEL``.
+
 ``PY tools/studio_harness.py --hidden [--display 1] [--mode spectrum] [--switch-to sphere] [--profile DIR]
 [--clip PATH|none] [--settings-at 8] [--dwell 0.8] [--out DIR] [--label L]``. Output: layout ``studio/harness``.
 """
@@ -53,6 +58,7 @@ FRAME_MS = 50                       # a frame every 50 ms while a stage runs
 WAIT_S = 25.0                       # a stage that does not reach its edge in this long fails (and the run cleans up)
 MAX_FRAME_SIDE = 960
 REPORT_NAME = "studio_harness.json"
+THEME_NAME = "Harness Theme"
 
 
 # -- runner side (inside the saver) -------------------------------------------------------------------------------------
@@ -103,10 +109,14 @@ class StudioSessionDriver:
     """Runner side: after the saver's first reveal, follows the Settings request the run's key step makes, then
     drives the Studio's stages; records frames and times, writes the WebPs and ``studio_harness.json`` at exit."""
 
+    themes = False   # ``--theme-studio``: the Themes page's OPEN STUDIO instead of the Visualizers page's
+
     def __init__(self, spec: dict, *, out: Path, display: int, hidden: bool) -> None:
         self.spec = dict(spec)
         self.mode = str(self.spec["mode"])
         self.switch_to = str(self.spec["switch_to"])
+        self.themes = bool(self.spec.get("theme_studio", False))
+        self.theme: dict = {}
         # Plan 13.1: ``--switch-to none`` exits from the opened mode; ``steps`` (in command-line order) run through the
         # bridge, one per dwell, once the first mode is fully visible (the operator's path): ["workspace", id],
         # ["value", property id, JSON value] (``commitValue``), ["preset", group, preset id] (``applyPreset``) or ["play",
@@ -204,6 +214,10 @@ class StudioSessionDriver:
             return surface_show(surface)
 
         StudioWindowSurface.show = harness_surface_show
+        if self.themes:
+            from ui.studio.appearance.surface import AppearanceWindowSurface
+
+            AppearanceWindowSurface.show = harness_surface_show     # the shell windows share the inherited one
         if self.hidden:
             # An invisible window is never topmost (the guard's rule): the Settings session's close returns the display
             # windows to the topmost band (R-279), which a hidden run's windows never join.
@@ -214,6 +228,11 @@ class StudioSessionDriver:
             def no_popup(popup):
                 driver.popups.append(str(getattr(popup, "_title", "") or popup.windowTitle()))
                 driver.event("popup", title=driver.popups[-1])
+                field = getattr(popup, "_content", None)
+                if driver.themes and field is not None and field.objectName() == "themeNameInput":
+                    field.setText(THEME_NAME)
+                    popup._result_value = "save"
+                    return 1
                 return 0
             StyledPopup.exec = no_popup
 
@@ -355,10 +374,13 @@ class StudioSessionDriver:
         self.event("stage_begin")
         try:
             dialog = self.dialog
-            dialog._switch_tab(dialog._tab_index_for_key("visualizers"), animate=False)
-            tab = dialog.visualizers_tab
-            tab._select_mode_page(self.mode)
-            button = getattr(tab, f"_{require_mode_settings(self.mode).prefix}_studio_button")
+            dialog._switch_tab(dialog._tab_index_for_key("themes" if self.themes else "visualizers"), animate=False)
+            if self.themes:
+                button = dialog.themes_tab.studio_btn
+            else:
+                tab = dialog.visualizers_tab
+                tab._select_mode_page(self.mode)
+                button = getattr(tab, f"_{require_mode_settings(self.mode).prefix}_studio_button")
             centre = QPointF(button.width() / 2.0, button.height() / 2.0)
             for kind, buttons in ((QEvent.Type.MouseButtonPress, Qt.MouseButton.LeftButton),
                                   (QEvent.Type.MouseButtonRelease, Qt.MouseButton.NoButton)):
@@ -373,7 +395,10 @@ class StudioSessionDriver:
         self._until(self._studio_attached, self._watch_presented, "a Studio controller")
 
     def _studio_attached(self) -> bool:
-        from ui.studio.controller import StudioController
+        if self.themes:
+            from ui.studio.appearance.controller import AppearanceController as StudioController
+        else:
+            from ui.studio.controller import StudioController
         self.controller = StudioController.active()
         return self.controller is not None
 
@@ -383,7 +408,7 @@ class StudioSessionDriver:
 
         def presented() -> None:
             self._presented_count += 1
-            self.event("studio_full", mode=controller.adapter.mode_id)
+            self.event("studio_full", mode="themes" if self.themes else controller.adapter.mode_id)
 
         controller.presented.connect(presented)
         controller.closed.connect(lambda: self.event("studio_closed"))
@@ -392,6 +417,13 @@ class StudioSessionDriver:
 
     def _commit_next(self) -> None:
         if not self.commits:
+            if self.save and self.themes:
+                self.save = False
+                self.event("studio_save")
+                self.controller.bridge.saveAsNew()
+                self.event("studio_saved", words=self.controller.bridge.property("message"))
+                self._after(self.dwell_s, self._commit_next)
+                return
             if self.save:
                 self.save = False
                 store = getattr(self.controller, "store", None)
@@ -416,6 +448,9 @@ class StudioSessionDriver:
         elif kind == "preset":
             self.event("studio_preset", group=first, preset=rest[0])
             bridge.applyPreset(first, rest[0])
+        elif self.themes:
+            self.event("studio_commit", property_id=first, value=rest[0])
+            self.controller.session.set((first,), rest[0], first)
         else:
             self.event("studio_commit", property_id=first, value=rest[0])
             bridge.commitValue(first, 0, rest[0])
@@ -446,12 +481,21 @@ class StudioSessionDriver:
     def _close_settings(self) -> None:
         self.stage = "settings_close"
         self.event("stage_begin")
+        if self.themes:
+            from ui.appearance_selection import read_appearance_state
+
+            self.theme["chosen"] = read_appearance_state(self.dialog._settings).selected_id
         self.dialog.close()
         self._until(lambda: self.dialog is None or not _natively_visible(self.dialog),
                     lambda: self._after(self.dwell_s, self._end), "Settings hidden")
 
     def _end(self) -> None:
         self.event("session_end")
+        if self.themes:
+            from ui.widget_theme_active import get_active_widget_theme
+
+            drawn = get_active_widget_theme()
+            self.theme.update(drawn=drawn.theme_id, name=drawn.name, card=drawn.colors["card.background"].as_list())
         self.stage = None
         self._done = True
         if self._timer is not None:
@@ -596,7 +640,7 @@ class StudioSessionDriver:
             "frame_grab_ms": {"count": len(self.frame_cost_ms),
                               "max": max(self.frame_cost_ms, default=0.0),
                               "mean": round(sum(self.frame_cost_ms) / max(1, len(self.frame_cost_ms)), 2)},
-            "events": self.events, "studio_lines": self.lines,
+            "theme": self.theme, "events": self.events, "studio_lines": self.lines,
         }
 
     def finish(self) -> None:
@@ -658,6 +702,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--profile", type=Path, help="a profile folder (copied, never edited; default d1_run's frozen set, tests/fixtures/"
                              "saver_frozen_profile; %%APPDATA%% only to reproduce the operator's own setup)")
     parser.add_argument("--clip", default="none", help="recorded-music JSONL, or none (default)")
+    parser.add_argument("--theme-studio", action="store_true", help="the Themes page's Studio instead of a Visualizer's")
+    parser.add_argument("--step", action="append", default=[], metavar="AT:KIND:ARG", help="passed to d1_run (repeatable)")
     parser.add_argument("--settings-at", type=float, default=8.0, help="seconds after the saver's reveal (default 8)")
     parser.add_argument("--dwell", type=float, default=0.8, help="seconds kept after each stage's edge (default 0.8)")
     parser.add_argument("--seconds", type=float, default=90.0, help="the saver's --exit-after (default 90)")
@@ -684,7 +730,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def d1_arguments(args, out: Path) -> list[str]:
     session = {"mode": args.mode, "switch_to": args.switch_to, "dwell": args.dwell, "settings_at": args.settings_at,
-               "steps": [list(step) for step in args.steps], "save": bool(args.save)}
+               "steps": [list(step) for step in args.steps], "save": bool(args.save), "theme_studio": args.theme_studio}
     argv = ["--display", str(args.display), "--seconds", f"{args.seconds:g}", "--mode", args.mode,
             "--clip", str(args.clip), "--out", str(out),
             f"--studio-session={json.dumps(session, separators=(',', ':'))}",
@@ -697,6 +743,8 @@ def d1_arguments(args, out: Path) -> list[str]:
         argv += ["--profile", str(args.profile)]
     for setting in args.setting:
         argv += ["--setting", setting]
+    for step in args.step:
+        argv += ["--step", step]
     return argv
 
 
@@ -707,6 +755,8 @@ def _activation(args) -> dict:
 
 def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
+    if args.theme_studio:
+        args.switch_to = "none"
     if args.display == 0:
         print("REFUSED: never Display 0")
         return 2
@@ -725,7 +775,7 @@ def main(argv=None) -> int:
         return code or 3
     report = json.loads(report_path.read_text(encoding="utf-8"))
     print(json.dumps({key: report[key] for key in ("complete", "failures", "time_to_full_visibility_ms",
-                                                    "studio_live_lines", "frame_grab_ms")}, indent=1))
+                                                    "studio_live_lines", "frame_grab_ms", "theme")}, indent=1))
     for stage, receipt in report.get("webps", {}).items():
         print(f"{stage}: {receipt.get('path') or receipt}")
     print(f"evidence: {out}")

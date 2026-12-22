@@ -1,16 +1,14 @@
-"""The fine part of Concrete Rain's thrown water: churn and spray where the pour lands, beads over the kerb, a hit's smallest
-drops, each a stroke from where it was to where it is on its own flight. What holds together is ``concrete_liquid``'s.
+"""The fine part of Concrete Rain's thrown water: churn and spray where the pour lands, beads over the kerb,
+each a stroke from where it was to where it is on its own flight. What holds together is ``concrete_liquid``'s.
 Everything follows from the clock."""
 from __future__ import annotations
 
 from rendering.gl_programs.concrete_rain import VERTEX_HEAD
-from rendering.gl_programs.concrete_water import STRIKES
 
-#: The pour's low white water, its spray and the haze over it, the beads over the kerb; a hit's fine drops.
+#: The pour's low white water, its spray and the haze over it, the beads over the kerb.
 CHURNING, SPRAYING, HAZE, SPILLING = 520, 420, 34, 110
-DROPS = 22
-DRAWS = {"pour": CHURNING + SPRAYING + HAZE + SPILLING, "hits": STRIKES * DROPS}
-_COUNTS = (f"const int CHURNING = {CHURNING}, SPRAYING = {SPRAYING}, HAZE = {HAZE}, SPILLING = {SPILLING}, DROPS = {DROPS};\n")
+DRAWS = {"pour": CHURNING + SPRAYING + HAZE + SPILLING}
+_COUNTS = (f"const int CHURNING = {CHURNING}, SPRAYING = {SPRAYING}, HAZE = {HAZE}, SPILLING = {SPILLING};\n")
 _AROUND = """
 // What thrown water shows of the lamps: a little of each from every side, and more of one that stands behind it.
 vec3 around(vec3 p, vec3 v, vec4 ra, vec4 rb, float cool) {
@@ -55,27 +53,10 @@ void main() {
     stroke(pixelOf(p), pixelOf(p) + vec2(0.5, 0.0), mix(0.05, 0.12, r.y) * focal / far); vPlace.z = 1.0; vLight = vec4(around(p, v, ra, rb, 0.7) * 0.010 * much * sin(3.1416 * t), far - 0.10);
 }
 """
-_HITS = """
-float lobes(float th, float serial) { vec2 at = vec2(cos(th), sin(th)); return 0.82 * vnoise3(vec3(at * 1.7 + 5.0, serial)) + 0.18 * vnoise3(vec3(at * 3.6 + 5.0, serial + 9.0)); }
-void main() {
-    int each = DROPS, which = gl_InstanceIndex / each, n = gl_InstanceIndex - which * each; vPlace = vec3(0.0); vLight = vec4(0.0); vBody = 0.0; vec4 one = u_strikes[which]; if (one.z <= 0.0) { hide(); return; }
-    float strong = heavyAs(one), grown = sqrt(strong), age = one.w; if (age > 0.55) { hide(); return; }
-    float edge = pavement(one.xy).x, serial = floor(mod(abs(one.x * 7919.0) + abs(one.y * 104729.0), 8191.0)); vec3 foot = vec3(one.x, edge < 0.0 ? KERB_H : roadHeight(one.xy, edge) + 0.003, one.y), eye = u_street_eye.xyz, own = h3(ivec3(int(serial), 5, 77)); float focal = u_street_eye.w * u_street_size.x;
-    ivec2 pixel = clamp(ivec2(pixelOf(foot)), ivec2(0), ivec2(u_street_size.xy) - 1); vec4 street = texelFetch(uStreet, pixel, 0), ra = vec4(0.6), rb = vec4(0.6); if (street.a > 0.05) { ra = max(texelFetch(uReachA, pixel, 0), 0.25); rb = max(texelFetch(uReachB, pixel, 0), 0.25); }
-    vec2 lean = vec2(cos(6.2832 * own.z), sin(6.2832 * own.z)) * 0.20 * own.x; float low = own.x < 0.35 ? 0.80 : 1.0, up_ = mix(1.0, 1.5, own.y) * grown * low, wide_ = mix(0.26, 0.48, fract(own.y * 7.3)) * grown / low, r0 = 0.012 * grown;
-    vec3 r = h3(ivec3(n, int(serial), 511)), e = h3(ivec3(n, int(serial), 513));
-    {      // the finest of what the rim lets go
-        float th = 6.2832 * (r.x + float(n) / float(DROPS)), lobe = lobes(th, serial); vec2 to = vec2(cos(th), sin(th)); float one_side = 1.0 + dot(to, lean) * 0.9; if (e.z > 0.35 + 0.55 * strong) { hide(); return; }
-        float rise = up_ * (0.45 + 1.35 * lobe + 0.5 * e.x) * one_side, go = wide_ * (0.7 + 1.5 * r.y * r.y) * one_side; vec3 fly = vec3(to.x * go, rise, to.y * go), p = foot + vec3(to.x * r0, 0.0, to.y * r0) + fly * age - vec3(0.0, 4.905 * age * age, 0.0), q = p - (fly - vec3(0.0, 9.81 * age, 0.0)) * 0.004, v = p - eye; float far = length(v); v /= far; if (p.y < foot.y) { hide(); return; }
-        float thin = stroke(pixelOf(q), pixelOf(p), mix(0.0011, 0.0036, r.z * r.z) * (0.7 + 0.3 * grown) * focal / far); vPlace.z = 0.3; vLight = vec4(around(p, v, ra, rb, 0.15) * thin * mix(0.8, 4.5, e.y * e.y) * smoothstep(0.012, 0.05, age) * clear(far), far - 0.06); return;
-    }
-}
-"""
-
 
 def vertex_text(name: str) -> str:
     """The vertex stage of one of ``DRAWS`` (the fragment is the rain's, ``concrete_rain.light_text``)."""
-    return VERTEX_HEAD + _COUNTS + _AROUND + {"pour": _POUR, "hits": _HITS}[name]
+    return VERTEX_HEAD + _COUNTS + _AROUND + {"pour": _POUR}[name]
 
 
 __all__ = ["DRAWS", "vertex_text"]

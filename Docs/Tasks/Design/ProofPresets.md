@@ -37,7 +37,7 @@ is extended for an admitted Visualizer. Parked examples grant no implementation 
 | [ ] [Rain-Slick Floor](Mockups.md#rain-slick-floor) | Waveform Ribbon · N4.d rough receiver | Low view across discontinuous puddles. A moving reflection breaks up at rough patches without sliding. |
 | [~] [Rainfall Echo](Mockups.md#rainfall-echo) | Neon Lake · N6.1 dynamic surface | Close overlapping impacts against quiet water and an asymmetric shore. Inspect reflected light across wave intersections. |
 | [ ] [Ice Passage](Mockups.md#frost-and-ice) | Extruded Bubble only · N6.8 | Match the [original target](../../../references/EB%20Ice%20Primitives%20Goal%20Preset%20Mock.png). Show shell frost, fractured sheet, moving facets, break-up and trailing dust together. |
-| [ ] [Molten Crown](Mockups.md#melt-pool) | Melt Pool · N6.7 | A low chamber rim silhouettes thin crests and airborne droplets. Maintain continuity through a peak. |
+| Deferred: [Molten Crown](Mockups.md#melt-pool) | Melt Pool · N6.7 | A low chamber rim silhouettes thin crests and airborne droplets. Maintain continuity through a peak. |
 | [ ] [Kerbside](Mockups.md#concrete-rain) | Concrete Rain · N6.7 | Street-level pools, gutter flow and dense spray around a drain. Occlusion holds through a travelling camera. |
 
 ## Conditional Visualizer extensions

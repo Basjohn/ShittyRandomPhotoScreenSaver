@@ -58,22 +58,13 @@ def _clock(scene, art, *, mode: str, **overrides):
     return clock
 
 
-def _steam_art(path: Path, accent: str, size=(360, 504)) -> "object":
-    from PySide6.QtGui import QImage
-    from tools import onboarding_preview_foundry as foundry
-
-    foundry._gradient_art(path, size, (accent, "#10141c"), 2)
-    return QImage(str(path))
-
-
 def _abandonment(scene, art):
     from tools import onboarding_preview_foundry as foundry
     from rendering.quick.widgets.abandonment_issues import (AbandonmentIssuesPresentationConfig,
         AbandonmentIssuesPresentationModel, AbandonmentIssuesPresentationStyle,
         RetainedAbandonmentIssuesPresentation)
     from rendering.quick.widgets.host import OverlayWidgetGeometry
-    from widgets.steam_abandonment_preparation import AbandonmentPreparedPresentation
-    from widgets.steam_card_models import SteamCardField, SteamCardViewModel
+    from rendering.quick.widgets.sample_content import abandonment_content
 
     config = AbandonmentIssuesPresentationConfig.from_widgets_mapping(foundry._preview_widgets(abandonment_issues={}))
     model = AbandonmentIssuesPresentationModel(
@@ -82,18 +73,7 @@ def _abandonment(scene, art):
                                                          geometry=OverlayWidgetGeometry(*ORIGIN, 600, 331),
                                                          fade_opacity=1.0)
     presentation.activate()
-    card = SteamCardViewModel(
-        card_id="abandonment_issues", appid=753640, header="Abandonment Issues", title="Outer Wilds",
-        subtitle="You Don't Even Remember Buying This One Do You?", metric_label="Last Visit",
-        metric_value="18 MONTHS AGO", status="BACKLOG 03/19", accent="#de9d58",
-        fields=(SteamCardField("playtime", "Played", "18h"),
-                SteamCardField("achievements", "Achievements", "7 / 31"),
-                SteamCardField("last_unlock", "Last Unlock", "14 MONTHS AGO"),
-                SteamCardField("last_played", "Last Played", "14/02/2025")))
-    path = art.parent / "abandonment_art.png"
-    image = _steam_art(path, "#8e4f2d")
-    model.on_abandonment_presentation(AbandonmentPreparedPresentation(
-        model=card, artwork=image, artwork_identity=str(path), desaturation_bucket=0), animate=False)
+    model.on_abandonment_presentation(abandonment_content(art.parent), animate=False)
     foundry._place_preferred(scene, presentation)
     return presentation
 
@@ -103,8 +83,7 @@ def _achievement(scene, art):
     from rendering.quick.widgets.achievement_pulse import (AchievementPulsePresentationConfig,
         AchievementPulsePresentationModel, AchievementPulsePresentationStyle, RetainedAchievementPulsePresentation)
     from rendering.quick.widgets.host import OverlayWidgetGeometry
-    from widgets.steam_achievement_preparation import AchievementPulsePreparedPresentation
-    from widgets.steam_card_models import build_mock_steam_view_model
+    from rendering.quick.widgets.sample_content import achievement_content
 
     config = AchievementPulsePresentationConfig.from_widgets_mapping(foundry._preview_widgets(achievement_pulse={}))
     model = AchievementPulsePresentationModel(
@@ -113,51 +92,28 @@ def _achievement(scene, art):
                                                         geometry=OverlayWidgetGeometry(*ORIGIN, 600, 334),
                                                         fade_opacity=1.0)
     presentation.activate()
-    base = build_mock_steam_view_model("achievement_pulse")
-    path = art.parent / "achievement_art.png"
-    latest = art.parent / "achievement_latest.png"
-    image = _steam_art(path, "#357ea7")
-    latest_image = _steam_art(latest, "#be802d", size=(720, 344))
-    model.on_achievement_presentation(AchievementPulsePreparedPresentation(
-        model=base, artwork=image, artwork_identity=str(path), artwork_key=f"{base.appid or 0}:capture",
-        latest_artwork=latest_image, latest_artwork_identity=str(latest), latest_artwork_key="capture-unlock"),
-        animate=False)
+    model.on_achievement_presentation(achievement_content(art.parent), animate=False)
     foundry._place_preferred(scene, presentation)
     return presentation
 
 
 def _games_you_follow(scene, art):
-    from dataclasses import replace
     from tools import onboarding_preview_foundry as foundry
-    from core.steam.games_followed_source import FollowedNewsSnapshot, FollowedNewsStory
     from rendering.quick.widgets.games_you_follow import (FollowedPresentationConfig,
         GamesYouFollowPresentationModel, RetainedGamesYouFollowPresentation, followed_visual_style)
     from rendering.quick.widgets.host import OverlayWidgetGeometry
+    from rendering.quick.widgets.sample_content import SampleService, followed_news
 
     widgets = foundry._preview_widgets(steam_progress={})
     config = FollowedPresentationConfig.from_widgets_mapping(widgets)
     visual = followed_visual_style(widgets, foundry._preview_shadows())
     model = GamesYouFollowPresentationModel(config, runtime_generation=1, visual_style=visual, widgets=widgets)
-    model.set_runtime_service(foundry._Lease())
-    titles = (("Hades II", "Patch 1.2: The Night Market opens"), ("Outer Wilds", "Anniversary soundtrack"),
-              ("Limbus Company", "Season 6 roadmap"), ("Factorio", "Space Age hotfix 2.0.21"))
-    paths = []
-    for index in range(len(titles)):
-        path = foundry._gradient_art(art.parent / f"followed_{index}.png", (460, 215),
-                                     (("#244c7e", "#65c5e8"), ("#663f8c", "#e67d9f"), ("#2c706d", "#c6dc72"),
-                                      ("#8a4b2a", "#f2b26b"))[index], index)
-        paths.append(str(path))
-    snapshot = FollowedNewsSnapshot("available", tuple(FollowedNewsStory(
-        appid=10000 + n, gid=str(90000 + n), title=title, published_at=1762400000 - 3600 * n, feed_name="News",
-        action_available=True, article_url=f"https://store.steampowered.com/news/app/{10000 + n}/view/{80000 + n}",
-        game_name=game, preview="Fixture preview text for the capture.")
-        for n, (game, title) in enumerate(titles)), followed_count=42, checked_count=4)
-    snapshot = replace(snapshot, artwork_paths=tuple(paths))
+    model.set_runtime_service(SampleService())
     presentation = RetainedGamesYouFollowPresentation(
         host=scene.host, model=model, geometry=OverlayWidgetGeometry(*ORIGIN, config.base_width, config.base_height),
         card_style=visual.card_style)
     presentation.activate(object())
-    model.on_games_followed_runtime_snapshot(snapshot)
+    model.on_games_followed_runtime_snapshot(followed_news(art.parent))
     return presentation
 
 
@@ -205,7 +161,7 @@ def apply_borderless() -> None:
 
     def borderless_widgets(**sections):
         widgets = original(**sections)
-        widgets.setdefault("global", {})["borderless"] = True
+        widgets.setdefault("global", {})["borders"] = "borderless"
         return widgets
 
     foundry._preview_widgets = borderless_widgets
@@ -556,12 +512,15 @@ def main(argv: list[str] | None = None) -> int:
         apply_borderless()
     configure_quick_graphics(backend="opengl", reason="card-surface-capture")   # its subject: a hidden GL texture
     app = QGuiApplication(["card-surface-capture"])
+    from ui.font_registration import ensure_custom_fonts
+
+    ensure_custom_fonts()                                   # as the saver does, before anything measures text
     del app
-    from tools import onboarding_preview_foundry as foundry
+    from rendering.quick.widgets.sample_content import track_art
     from tools import surface_material_capture as smc
 
     with artifact_paths.scratch("card_surface_capture") as scratch:
-        art = foundry._gradient_art(scratch / "media_art.png", (480, 480), ("#27336e", "#e7678a"), 1)
+        art = track_art(scratch / "media_art.png")
         smc.activate_theme(args.theme)
         only = set(args.only or ())
         bars = render_visualizer_bars(art) if not args.media_controls and (not only or "visualizer" in only) else {}

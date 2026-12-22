@@ -114,6 +114,45 @@ def test_popups_carry_settings_theme_semantics(qapp) -> None:
         popup.deleteLater()
 
 
+def test_a_popups_shadow_falls_inside_its_window_at_every_scale(qapp) -> None:
+    """The window ends where the shadow does, on every side; and drawn smaller (the Theme Studio's stage) the shadow is
+    still the shadow's colour, not the panel's."""
+    from dataclasses import replace
+
+    import numpy as np
+    from PySide6.QtGui import QImage
+
+    from ui.settings_theme_runtime import set_active_settings_theme
+    from ui.settings_theme_spec import Rgba, ShadowStyle
+    from ui.styled_popup import StyledPopup
+    from ui.widgets.control_shadow import render_window
+
+    worn = get_active_settings_theme()
+    shadow = ShadowStyle(color=Rgba(0, 0, 0, 255), blur_radius=12.0, offset_x=3.0, offset_y=5.0)
+    set_active_settings_theme(replace(worn, shadows={**worn.shadows, "popup.dialog": shadow}, colors={
+        **worn.colors, "popup.container.surface": Rgba(240, 240, 240, 255), "panel.border": Rgba(255, 255, 255, 255)}))
+    popup = StyledPopup(None, "Import Settings", "Choose.")
+    try:
+        popup.ensurePolished()
+        popup.adjustSize()
+        popup.grab()                                        # lays it out
+        body = popup.body.geometry()
+        room = popup.rect()
+        assert (body.left(), body.top(), room.right() - body.right(), room.bottom() - body.bottom()) == (9, 7, 15, 17)
+        for scale in (1.5, 1.0, 0.8629, 0.41):
+            image = QImage(round(popup.width() * scale), round(popup.height() * scale),
+                           QImage.Format.Format_RGBA8888_Premultiplied)
+            image.fill(0)
+            image.setDevicePixelRatio(scale)
+            render_window(popup, image)
+            pixels = np.frombuffer(image.constBits(), np.uint8).reshape(image.height(), image.width(), 4).astype(int)
+            below = pixels[int((body.bottom() + 3) * scale):, :, :]
+            assert below[:, :, 3].max() > 60 and below[:, :, :3].max() < 12, scale
+    finally:
+        popup.deleteLater()
+        set_active_settings_theme(worn)
+
+
 def test_circle_indicators_contrast_with_the_themes_checkbox_text(qapp, tmp_path, monkeypatch) -> None:
     """Light themes (dark text) get dark rings; light-text themes keep the shipped white SVGs."""
     import core.settings.storage_paths as paths

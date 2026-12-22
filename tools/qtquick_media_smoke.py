@@ -230,6 +230,7 @@ def _busy(image, path: Path) -> None:
 
 def run(output_dir: Path) -> dict[str, object]:
     from tools import onboarding_preview_foundry as foundry
+    from rendering.quick.widgets.sample_content import unsettled_images
     from rendering.quick.widgets.media import (
         MediaPresentationModel,
         MediaPresentationStyle,
@@ -351,7 +352,7 @@ def run(output_dir: Path) -> dict[str, object]:
         # Every case shares the scene, so they settle together and are cropped from one frame.
         scene.settle(
             minimum_ms=1200,
-            until=lambda: not any(foundry._unsettled_images(p.item) for *_rest, p in presentations),
+            until=lambda: not any(unsettled_images(p.item) for *_rest, p in presentations),
         )
         frame = scene.read()
         sheet_cases = []

@@ -80,7 +80,7 @@ one is found.
 
 ## Future SMP compatibility only (operator, 11/23 Nov 2026; binds current designs, not implementation)
 
-**SMP implementation is deferred until after Melt Pool, Concrete Rain and substantial QoL, with renewed operator
+**SMP implementation is deferred until after Concrete Rain and substantial QoL, with renewed operator
 approval (Future_Work §2.5).** These are limited existing-code interface invariants, not a mandate to add SMP
 services, library/skin systems, multiple hosts or runtime profile switching while doing today's work.
 

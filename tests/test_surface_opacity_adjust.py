@@ -133,9 +133,9 @@ def test_a_switch_writes_its_label_in_the_ink_of_its_state_offscreen(qt_app, che
     from ui.settings_theme_runtime import get_active_settings_theme, set_active_settings_theme
     from ui.settings_theme_spec import DEFAULT_DARK_SETTINGS_THEME, NativeBackdropStyle, Rgba
     from ui.theme_semantics import contrast_ratio
-    from ui.widgets.two_line_button import TwoLineButton
+    from ui.widgets.two_line_button import ThemeChoiceButton
 
-    class Switch(TwoLineButton):
+    class Switch(ThemeChoiceButton):
         def initStyleOption(self, option):  # noqa: N802
             super().initStyleOption(option)
             if under_pointer:                # a never-shown widget has no pointer: its style option says so instead
@@ -150,7 +150,7 @@ def test_a_switch_writes_its_label_in_the_ink_of_its_state_offscreen(qt_app, che
                             "control.mode.checked_surface": Rgba(64, 67, 70),
                             "control.mode.hover_surface": Rgba(80, 84, 88),
                             "control.mode.text": Rgba(30, 32, 34)})
-    button = Switch("Borderless", "Widgets")
+    button = Switch("Widgets", "theme", (("bordered", "Bordered"), ("borderless", "Borderless")))
     button.resize(280, 60)
     try:
         for current in (theme, replace(theme, colors={**theme.colors, surface: Rgba(236, 238, 240)})):

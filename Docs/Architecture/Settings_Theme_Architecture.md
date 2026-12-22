@@ -75,21 +75,29 @@ profile, applied to half-resolution shadow-only captures; header logos reuse the
 blur foreground text or alter card backgrounds. Dark palettes and an unchecked modifier retain their original hard path.
 Settings-window theme-authored `ShadowStyle` values are unchanged. See the shadow authority in `Docs/Contracts.md`.
 
-## Borderless and shared controls
+## Bordered, borderless and shared controls
 
-`ui.settings_borderless` is a Settings-window presentation choice, separate from theme file identity. The existing
-Settings shell applies its live transition; no second theme variant or backdrop owner is created. Borderless mode
-retains shadows and opaque no-material body painting while the outside shadow margin stays translucent.
+A theme says for each scope whether its borders show (`border.shown`). The user decides over it with two choices,
+`ui.settings_borders` and `widgets.global.borders`: `theme` (the default: as the theme was made), `bordered` or
+`borderless`. `core/settings/surface_borders.py::borders_hidden` is the one rule; the widgets apply it last, after
+family resolution (`theme_projection.with_borderless`). The two older on/off switches are read once, where a profile is
+loaded or a settings file imported (`core/settings/border_choice_input_compat.py`): on becomes `borderless`. Off becomes
+`theme`, not `bordered`: it was the stored default and always left the theme's own word standing, so nobody's look
+changes. The existing Settings shell applies the live transition; no second theme variant or backdrop owner is created.
+Borderless mode retains shadows and opaque no-material body painting while the outside shadow margin stays translucent.
 `core/settings/surface_borders.py` owns corner-radius policy, `ui/settings_surface_composition.py` the shell projection,
 `ui/tabs/shared_styles.py` shared field geometry, and `ui/widgets/control_shadow.py` fitted control casts. Native popup
 composition still requires its own evidence; QWidget captures cannot certify Studio QML or native popups. Judge
-named-area crops at 3× or greater in both bordered/borderless modes over both dark and bright wallpapers before
-claiming the change accepted. Preserve the existing capture/display holds.
+named-area crops at 3× or greater in both bordered/borderless modes over both dark and bright wallpapers before claiming
+the change accepted. Preserve the existing capture/display holds.
 
-Shared combo/spin controls own row alignment. User-data combos use `StyledComboBox.use_bounded_width` and
-`widen_popup` for a bounded resting control and a screen-capped list that can show longer entries; models filled later
-must follow their existing change signals, without a timer. `ui/widgets/two_line_button.py` owns the shared two-line
-Borderless button treatment. Current visual acceptance debt is tracked only in `Current_Plan.md`.
+Shared combo/spin controls own row alignment. User-data combos use `StyledComboBox.use_bounded_width` and `widen_popup`
+for a bounded resting control and a screen-capped list that can show longer entries; models filled later must follow
+their existing change signals, without a timer. `ui/widgets/two_line_button.py::ThemeChoiceButton` owns the two-line
+border buttons of the Themes page: the first line names the target, the second what is drawn, with `Theme:` before it
+while the theme decides. A click leaves the theme's choice for the unlike one first, then the like one, then returns;
+the button is latched only on a choice of the user's own. Current visual acceptance debt is tracked only in
+`Current_Plan.md`.
 
 ## Schema-v6 contract: the Settings half and the `.srtheme` source
 
@@ -137,7 +145,7 @@ Two folders hold themes, and the catalogue lists both:
 | Folder | Installed | From source | Holds |
 | --- | --- | --- | --- |
 | shipped | `%ProgramData%\SRPSS\themes` (Linux: `SRPSS/themes` in the user's XDG data home) | `<repo-root>\themes` | `*.srappearance`, and for now the older pack: `*.srtheme`, `widgets\*.srwtheme` |
-| the user's | `%APPDATA%\SRPSS\themes` (Linux: the shared data root's `themes`) | the same | `user_<hash>.srappearance` |
+| the user's | `%APPDATA%\SRPSS\themes` (Linux: the shared data root's `themes`) | the same | `user_<hash>.srappearance`; `set_aside\`: versions a save replaced |
 
 `ui/settings_theme_paths.py` resolves the shipped folder; `core/settings/storage_paths.py::get_user_themes_dir` the
 user's. No installer touches the user's folder, and the saver and the Dashboard both read it.
@@ -152,7 +160,8 @@ Resolution rules:
 6. shipped files are read-only assets: the installers replace every `.srappearance` on each install, because the product
    has no theme list without them, and never empty the folder, because it can still hold a user's own older files;
 7. the working copy a colour edit makes lives in settings (`appearance.custom`), never in a file;
-8. compiled Default Dark is always listed first and is what is drawn when the stored theme cannot be.
+8. compiled Default Dark is always listed first and is what is drawn when the stored theme cannot be; the working copy,
+   the user's own themes by name and then the shipped ones follow it.
 
 Widget Theme palette roles are runtime **baseline/defaults** rather than a writer that erases existing per-family
 `widgets.<family>.card.*` settings. Explicit family card values win for that family; the Context Menu consumes Widget
@@ -244,8 +253,8 @@ mirror draws the media progress track in the border colour. Evidence:
 (`ui/appearance_theme.py`, `.srappearance`), one catalogue (`ui/appearance_catalog.py`) and one stored choice
 (`appearance.selected_id`), with independently authored `settings.*` and `widgets.*` scopes. The native Windows Settings
 window and the retained Qt Quick widgets stay separate renderers; neither invents backdrop pixels to imitate glass.
-Still to come: the colour corrections, the finished Themes page (three-state Borderless, Style Overrides in it) and
-Theme Studio.
+Still to come: the colour corrections, Style Overrides on the Themes page and the [Theme Studio](#theme-studio)'s
+editing.
 
 **Opening the catalogue** (`open_appearance_catalog`) reads the selected theme's file only, found by its name, before
 the first widget. The rest is read at Settings' idle in short slices, or by the first reader that needs the whole list.
@@ -281,6 +290,97 @@ until exit, and restore the same QWidget without a double focus change. Extend t
 WM_PAINT path. Verify focus, paint, first-frame ordering and retirement with the
 [A2/A3 real-window checks](../Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md), including
 layered-window behaviour. Preserve Winlogon restrictions.
+
+## Theme Studio
+
+**Opens, previews, edits and saves since 22 Dec 2026, `[~]` until accepted** ([its
+sheet](../Tasks/Design/Theme_Studio.md)). OPEN STUDIO on the Themes page opens it over the selected theme. Its window is
+any Studio's ([Visualizer Studio, module ownership](../Reference/Visualizer_Studio.md)); what is its own is
+`ui/studio/appearance/`.
+
+**The stage shows the product's own surfaces, drawn in a process of their own.** The active theme is one per process
+(`ui/appearance_active.py`), so a draft applied inside the running product would restyle the product. The preview
+process (`preview_host.py`; the same program, started with one flag) therefore holds a private temporary profile, the
+real `SettingsDialog` and the real display unit with every card on sample content, and answers a request (view, page,
+size, ratio, theme) with a picture. The rules that keep it honest and cheap:
+
+- The newest request and the newest theme win; one picture is outstanding at a time; a view that has settled draws
+  nothing until something changes.
+- The product's fonts, decode limits and backend setup are the ones the product starts with. Only Window Motion is
+  off, in the private profile.
+- A picture of a Settings page is taken with `ui/widgets/control_shadow.py::render_window`, never with
+  `QWidget.render()` alone, which places a control that carries a graphics effect at twice its offset.
+- The preview's window is parked out of the pointer's reach, or the operator's pointer would hover its rows.
+- A preview that cannot start is a failed opening: Settings stays, with a popup. One that dies later says so on the
+  stage, keeps the draft and can be started again. It never outlives the Studio (`ui/studio/worker_lifetime.py`).
+
+**What Windows shows behind the Settings window is drawn, not blurred by Windows** (`preview_material.py`): a hidden
+window has no desktop behind it. Every material asks Windows for the same untinted blur, so one recipe serves them all,
+and theme mode `off` gets none. It was measured on 22 December from captures of a real window at 150 % over a known
+picture: a Gaussian of 30 device pixels over the window's own rectangle, mirrored at its edges (nothing beside the
+window shines in), 0.835 of its brightness, 1.10 of its saturation and a lift of 7 levels. Drawn over the same picture
+with the same theme files, 99.7 % of the pixels lie within 8 levels of the real window, in a dark glass theme and in a
+light frosted one, and the content panel is off by less than 0.4 on average. Left out: Windows' grain (about 1.5
+levels) and its shadow around the window. An assumption, not a measurement: the blur is taken as 20 logical pixels, so
+it follows the display's scale; only 150 % was captured.
+
+**What is edited is the theme's own document, never what is seen.** `draft.py` holds every role a theme can hold, with
+None for what the theme leaves to its parent; `ui/studio/session.py` keeps the baseline, one live gesture and the undo
+steps, as for the Visualizer Studio. `parts.py` names and groups the roles from the product's own descriptors and
+resolves each (its own value, the nearest authored parent, the card's, the role's default) and says which. The side
+panel lists the parts (`inspector.py`) with one editor under them, built from the part's kind (`part_fields.py`): what
+the theme says itself, what it would inherit and what it opened with stand side by side, each one click away. Where the
+user's own Style Overrides stand over a part, the editor says so (`own_styles.py`); the preview draws the theme alone
+and an override is never written into it.
+
+**A colour can be changed everywhere at once** (`colour_sets.py`): the second list shows the distinct colours the theme
+itself says, each with its uses. A set is every authored value of one red, green and blue: colour roles, shadow colours,
+gradient stops, the material's tint. Each keeps its own opacity, any use can be left out, and the change is one step.
+
+**Parts are found on the stage by drawing it, for nothing states which role paints which pixel** (`preview_search.py`,
+in the preview process). For a map of a page every part that has a colour is given a code word and the page is drawn
+four times, each part in one of six plain colours a picture: a pixel's four colours spell what paints it, and one that
+is nobody's (the photograph, an edge that is some of both its sides) spells nothing. These four pictures are drawn
+without the window's material: under a dense one the composition below leaves the surfaces over it nothing to paint. To
+show where a chosen part is, whatever its kind, it is drawn unmistakably different; what changes is where it is, on this
+page or the next that shows it. Searches run in short turns, only while the stage stands still, and any request comes
+first. A page that comes in slowly (the cards fade in) is looked at once it stands still, and a page has the roles it is
+for, so the likeliest is searched first (`preview_views.py::PreviewPage.roles`). A map stays true while colours change,
+so it is made once a page and size until a part appears, goes or changes its shape (`locator.py`). `spotlight.py` lights
+what was found and dims the rest. A part no page shows is answered with where it is (`parts.py`: `ELSEWHERE`,
+`ONLY_WHEN`), one that nothing SRPSS draws takes is not listed (`WITHOUT_EFFECT`; the draft and the file keep its
+value).
+
+**A page can be looked at as it is used.** Settings' controls are put under the pointer, pressed or disabled the way a
+mouse does it (`preview_states.py`), all of a page at once, and are as they were afterwards. Popups, menus and tooltips
+are the product's own windows, rendered hidden and laid over the window where they would open (`preview_guests.py`). On
+the display menus open by real pointer events (`preview_over_cards.py`). A part of the list puts the stage into the
+state its key names; picking keeps the state.
+
+**Each surface puts its own half of the theme on before it opens a page.** The active Settings theme and the active
+Widget Theme are one each in the process, and the Settings window applies its profile's when it is built.
+
+**A theme edit restyles only what it changes.** Qt restyles a widget and everything in it for every `setStyleSheet`,
+even of the same text, so the product sets a sheet only when it differs (`ui/tabs/shared_styles.py::set_style_sheet`),
+and the preview keeps the pages it does not show outside the window: they take the newest theme when they are shown
+again.
+
+**A save is a new file and a new choice, never a file written over.** A user document's ID is the hash of its content,
+so everything that follows the choice (Undo, Revert Changes, the other product's renewal, `.sst`) works on a saved edit
+as on any other choice. `ui/appearance_user_files.py` owns the user's files: it writes the document and reads it back,
+lists it, stores the choice in one write, and only then moves the version it replaces to `themes/set_aside/`. A failure
+on the way takes the new file away again and leaves the choice and the drawing as they were. A set-aside version is
+found by its ID (`AppearanceCatalog.set_aside`), has a row only while it is the choice, and is listed again when an Undo
+or a revert chooses it: SRPSS deletes no theme of the user's. A right click on one of the user's own themes in the list
+offers to take it off the list, which sets it aside the same way; the theme in use stays. What the Studio asks and tells
+is `theme_files.py`; the prompts and file dialogs are Settings' own. The table of what Save does with each kind of theme
+is in the [sheet](../Tasks/Design/Theme_Studio.md).
+
+**Nobody loses an edit, and nobody is trapped.** Closing with unsaved edits asks (Save, Discard, Keep Editing). When
+nobody can be asked (quit, Settings gone), the draft becomes a theme in the list, "<name> (unsaved)", and the choice
+stays. An export writes the draft to a file the user names, never into SRPSS's own theme folders. An import becomes the
+draft as one step of its history, through the loader a start uses: it chooses nothing and saves nothing, and its save
+always asks for a name.
 
 ## Proven Windows backdrop mapping
 
@@ -682,8 +782,8 @@ Names elide before the decorations; the square remains at the visible viewport's
 
 ## Theme filter
 
-The Themes page has a type-in filter (`ui/widgets/theme_filter.py` `ThemeFilterField`) beside the two Borderless
-switches, across the row's free space.
+The Themes page has a type-in filter (`ui/widgets/theme_filter.py` `ThemeFilterField`) beside the two border buttons,
+across the row's free space.
 
 - **Terms are derived, never tagged.** `ui.theme_semantics.theme_filter_terms(theme)` reads only the document (no active
   theme, no opacity projection), so a user's own themes are covered automatically. Tone, from the window: `Light` when
@@ -713,9 +813,9 @@ switches, across the row's free space.
   `COMBOBOX_POPUP_VIEW_STYLE`; as a translucent top-level it fills its rounded body itself with
   `combo.popup.surface` at full density (opaque: a suggestion list over the theme list must not let rows bleed
   through) and strokes `combo.popup.border` as one continuous path. Its corners stay see-through.
-- **Look.** `THEME_FILTER_INPUT_STYLE` (shared_styles) uses the `control.input.*` roles at the Borderless buttons'
-  height and radius, with a transparent stylesheet border; the field strokes `control.input.border` as one
-  continuous path (no seams). The clear (x) is painted in the input ink and shows only while there is text.
+- **Look.** `THEME_FILTER_INPUT_STYLE` (shared_styles) uses the `control.input.*` roles at the border buttons' height
+  and radius, with a transparent stylesheet border; the field strokes `control.input.border` as one continuous path (no
+  seams). The clear (x) is painted in the input ink and shows only while there is text.
 - Tests: `tests/test_theme_filter_terms.py` (synthetic specs), `tests/test_theme_filter_real_dialog.py` (real
   `SettingsDialog` with one theme of the user's own; expectations derived from the catalogue).
 

@@ -687,7 +687,7 @@ OverlayWidget {
                         radius: 7.0
                         color: "transparent"
                         border.color: artworkHover.hovered
-                            ? "white" : abandonmentRoot.abandonmentModel.steamArtworkBorderColor
+                            ? abandonmentRoot.hoverColor : abandonmentRoot.abandonmentModel.steamArtworkBorderColor
                         border.width: artworkFrame.artworkStrokeWidth
                         antialiasing: true
                         z: 4

@@ -1,7 +1,8 @@
 """Studio surfaces: the visible top-level window and the native core's hidden host.
 
-Both build the same QML shell (``qml/StudioShell.qml``) around the same viewport
-item, and expose the same small signal contract to the controller:
+``EditorWindowSurface`` and ``HiddenEditorSurface`` carry any Studio's QML shell (``EditorShellHost``); the
+``Studio…`` ones build the Visualizer's (``qml/StudioShell.qml``) around its scene viewport. All expose the same small
+signal contract to the controller:
 
 * ``frameStarted``  - a Quick frame is starting (GUI thread); the controller evaluates.
 * ``presented``     - the shell's first frame reached the screen/target.
@@ -118,18 +119,12 @@ def whole_pixel_frame(slot_origin: tuple[float, float], slot_size: tuple[float, 
     return left - slot_origin[0], top - slot_origin[1], width, height
 
 
-class StudioShellHost:
-    """QML engine + shell root + viewport inside one QQuickWindow.
+class EditorShellHost:
+    """QML engine + shell root inside one QQuickWindow: any Studio's shell (``qml``, a file of ``qml/``)."""
 
-    ``native_core``: the core that hosts ``window`` (N5.8): the scene is the screensaver's own native route
-    (``ui.studio.native_viewport.NativeStudioViewport``, drawing ``mode_id``), the one renderer the Visualizer has. A
-    window the core does not host (the degraded display) has no scene, so no Studio opens there: the host refuses it
-    and the controller's open fails cleanly."""
+    qml = ""
 
-    def __init__(self, window: QQuickWindow, bridge: QObject, *, native_core: Any, mode_id: str) -> None:
-        if native_core is None:
-            raise RuntimeError("the Studio's scene is drawn by the native core, and this window has none (the "
-                               "degraded display)")
+    def __init__(self, window: QQuickWindow, bridge: QObject) -> None:
         from ui.studio.chrome import register_chrome_types
         register_chrome_types()
         self.window = window
@@ -139,14 +134,15 @@ class StudioShellHost:
         self.engine = QQmlEngine()
         self.engine.addImportPath(str(QML_DIR))
         self.engine.rootContext().setContextProperty("studio", bridge)
-        component = QQmlComponent(self.engine, QUrl.fromLocalFile(str(QML_DIR / "StudioShell.qml")))
+        self._engine_made(self.engine)
+        component = QQmlComponent(self.engine, QUrl.fromLocalFile(str(QML_DIR / self.qml)))
         if component.status() != QQmlComponent.Status.Ready:
             errors = "; ".join(error.toString() for error in component.errors())
-            raise RuntimeError(f"StudioShell.qml failed to load: {errors}")
+            raise RuntimeError(f"{self.qml} failed to load: {errors}")
         root = component.create(self.engine.rootContext())
         if not isinstance(root, QQuickItem):
             errors = "; ".join(error.toString() for error in component.errors())
-            raise RuntimeError(f"StudioShell.qml did not create a Quick item: {errors}")
+            raise RuntimeError(f"{self.qml} did not create a Quick item: {errors}")
         self._component = component
         content = window.contentItem()
         root.setParent(content)
@@ -163,10 +159,81 @@ class StudioShellHost:
             getattr(sender, signal).connect(slot_function)
             links.append((sender, signal, slot_function))
 
+        self._link = link
         self._fit = lambda *_args: (root.setWidth(window.width()), root.setHeight(window.height()))
         link(window, "widthChanged", self._fit)
         link(window, "heightChanged", self._fit)
         self._fit()
+
+    def _engine_made(self, engine: QQmlEngine) -> None:
+        """What a Studio's own shell needs in the engine before it loads."""
+
+    def _follow_pixels(self, slot: QQuickItem, fit) -> None:
+        """Call ``fit`` now, and again whenever ``slot``'s place among the window's device pixels may have changed: its
+        size, the window's size or screen, or the position of the slot or any item above it (the shell's layout moves
+        an ancestor after the first fit: the slot went from scene y 41 to 149 with its own y unchanged)."""
+        link, window = self._link, self.window
+        link(slot, "widthChanged", fit)
+        link(slot, "heightChanged", fit)
+        watched: set[int] = set()
+
+        def watch_ancestors(*_args) -> None:
+            import shiboken6
+            item = slot
+            while item is not None and shiboken6.isValid(item):
+                key = shiboken6.getCppPointer(item)[0]
+                if key not in watched:
+                    watched.add(key)
+                    link(item, "xChanged", fit)
+                    link(item, "yChanged", fit)
+                    link(item, "parentChanged", watch_ancestors)      # by its own name: never through the shell
+                item = item.parentItem()
+            fit()
+
+        self._watch_ancestors = watch_ancestors
+        link(window, "screenChanged", fit)           # a new device pixel ratio moves the pixel grid
+        link(window, "widthChanged", fit)            # and so does a new size: the framebuffer's ratio
+        link(window, "heightChanged", fit)           # is its pixels over its logical size
+        watch_ancestors()                            # connects the chain and fits once
+
+    def retire(self) -> None:
+        """Stop presenting frames. Call ``release_engine`` after the window's deferred deletion is queued."""
+        import shiboken6
+        links = list(self._links)
+        self._links.clear()
+        for sender, signal, slot_function in links:
+            if shiboken6.isValid(sender):
+                getattr(sender, signal).disconnect(slot_function)
+
+    def release_engine(self) -> None:
+        """Queue the engine's destruction after the window's. The shell's ``studio`` lives until the engine is gone:
+        a mode switch replaces the controller's bridge while this window and engine still wait for the event loop,
+        and a bridge deleted under them re-evaluated every binding of the retiring shell with ``studio`` null."""
+        engine, bridge = self.engine, self.bridge
+        self.bridge = None                  # from here the engine's lifetime alone holds it
+        _keep_until_destroyed(engine)
+        if bridge is not None:
+            _RETIRING.add(bridge)
+            engine.destroyed.connect(lambda *_args, b=bridge: _RETIRING.discard(b))
+        engine.deleteLater()
+
+
+class StudioShellHost(EditorShellHost):
+    """The Visualizer Studio's shell with its scene viewport.
+
+    ``native_core``: the core that hosts ``window`` (N5.8): the scene is the screensaver's own native route
+    (``ui.studio.native_viewport.NativeStudioViewport``, drawing ``mode_id``), the one renderer the Visualizer has. A
+    window the core does not host (the degraded display) has no scene, so no Studio opens there: the host refuses it
+    and the controller's open fails cleanly."""
+
+    qml = "StudioShell.qml"
+
+    def __init__(self, window: QQuickWindow, bridge: QObject, *, native_core: Any, mode_id: str) -> None:
+        if native_core is None:
+            raise RuntimeError("the Studio's scene is drawn by the native core, and this window has none (the "
+                               "degraded display)")
+        super().__init__(window, bridge)
+        root, link = self.root, self._link
         slot = root.findChild(QQuickItem, "viewportSlot")
         if slot is None:
             raise RuntimeError("StudioShell.qml has no viewportSlot")
@@ -194,57 +261,15 @@ class StudioShellHost:
             slot.setProperty("frameHeight", height)
 
         self._fit_viewport = fit_viewport
-        link(slot, "widthChanged", fit_viewport)
-        link(slot, "heightChanged", fit_viewport)
-        # The whole-pixel position is the slot's place in the window, so it is refitted whenever the slot or any item
-        # above it moves: the shell's layout moves an ancestor after the first fit (the slot from scene y 41 to 149
-        # with its own y unchanged), which left the viewport snapped for a place it no longer had.
-        watched: set[int] = set()
-
-        def watch_ancestors(*_args) -> None:
-            import shiboken6
-            item = slot
-            while item is not None and shiboken6.isValid(item):
-                key = shiboken6.getCppPointer(item)[0]
-                if key not in watched:
-                    watched.add(key)
-                    link(item, "xChanged", fit_viewport)
-                    link(item, "yChanged", fit_viewport)
-                    link(item, "parentChanged", watch_ancestors)      # by its own name: never through the shell
-                item = item.parentItem()
-            fit_viewport()
-
-        self._watch_ancestors = watch_ancestors
-        link(window, "screenChanged", fit_viewport)           # a new device pixel ratio moves the pixel grid
-        link(window, "widthChanged", fit_viewport)            # and so does a new size: the framebuffer's ratio
-        link(window, "heightChanged", fit_viewport)           # is its pixels over its logical size
         link(viewport, "extentChanged", fit_viewport)
         link(viewport, "framebufferChanged", fit_viewport)
-        watch_ancestors()                                     # connects the chain and fits once
+        self._follow_pixels(slot, fit_viewport)
         self.viewport = viewport
         self.slot = slot
 
     def retire(self) -> None:
-        """Stop presenting frames. Call ``release_engine`` after the window's deferred deletion is queued."""
         self.viewport.detach()
-        import shiboken6
-        links = list(self._links)
-        self._links.clear()
-        for sender, signal, slot_function in links:
-            if shiboken6.isValid(sender):
-                getattr(sender, signal).disconnect(slot_function)
-
-    def release_engine(self) -> None:
-        """Queue the engine's destruction after the window's. The shell's ``studio`` lives until the engine is gone:
-        a mode switch replaces the controller's bridge while this window and engine still wait for the event loop,
-        and a bridge deleted under them re-evaluated every binding of the retiring shell with ``studio`` null."""
-        engine, bridge = self.engine, self.bridge
-        self.bridge = None                  # from here the engine's lifetime alone holds it
-        _keep_until_destroyed(engine)
-        if bridge is not None:
-            _RETIRING.add(bridge)
-            engine.destroyed.connect(lambda *_args, b=bridge: _RETIRING.discard(b))
-        engine.deleteLater()
+        super().retire()
 
 
 class _StudioQuickWindow(QQuickWindow):
@@ -302,8 +327,8 @@ class _SwallowInput(QObject):
         return event.type() in self._TYPES
 
 
-class StudioWindowSurface(QObject):
-    """The real, visible Studio window (production).
+class EditorWindowSurface(QObject):
+    """The real, visible window of a Studio (production). A subclass names it and builds its shell.
 
     Content-ready reveal (``Docs/Reference/Visualizer_Studio.md`` section 4): ``show`` shows the window cloaked and
     without activation where DWM can cloak it (``awaits_content``); ``reveal`` uncloaks it at the second swapped frame
@@ -327,10 +352,22 @@ class StudioWindowSurface(QObject):
     FADE_IN_MS = 600
     FADE_OUT_MS = 150             # the exit (operator, 8 Dec: "a slightly longer fade 150ms")
 
+    def _title(self, controller) -> str:
+        """What the window is called (its taskbar and Alt+Tab name)."""
+        raise NotImplementedError
+
+    def _build_host(self, controller, core) -> EditorShellHost:
+        """The shell in ``self.window``. ``core``: the native core that hosts the window, None when none does."""
+        raise NotImplementedError
+
+    def _without_core(self) -> str:
+        """What a window no native core hosts means for this Studio, for the log."""
+        raise NotImplementedError
+
     def __init__(self, controller, *, anchor: QRect | None = None, theme=None) -> None:
         super().__init__()
         window = _StudioQuickWindow()
-        window.setTitle(controller.adapter.title or "Studio")
+        window.setTitle(self._title(controller) or "Studio")
         # The QML titlebar's icon is artwork, not the native HWND/taskbar icon: this standalone window carries the
         # application icon from its one owner (ui/app_icon.py).
         from ui.app_icon import apply_application_icon
@@ -385,20 +422,18 @@ class StudioWindowSurface(QObject):
         self.fading_in = False
         self._fade_prepared = False          # the root is at opacity 0 for a fade-in not yet started
         self._fade = None                    # the running opacity animation (owned here, stopped at retirement)
-        # The window is handed to the native core before its first show (N5.8), as every product window: its scene
-        # is then drawn by the screensaver's own route. A window the core refuses (or a process without a core: the
-        # degraded display) has no scene, and the Studio does not open (``StudioShellHost``).
+        # The window is handed to the native core before its first show (N5.8), as every product window: what the core
+        # draws in it is then drawn by the screensaver's own route. A window the core refuses (or a process without a
+        # core: the degraded display) has none of that.
         from rendering.quick import bootstrap
-        title = getattr(controller.adapter, "title", "") or controller.adapter.mode_id
-        hosted = bootstrap.host_or_quit_quick_window(
-            window, reason="studio_window", degraded=f"the {title} Studio does not open: it has no scene there")
+        self._controller_title = self._title(controller)
+        hosted = bootstrap.host_or_quit_quick_window(window, reason="studio_window", degraded=self._without_core())
         loaded = bootstrap.native_core()
         core = loaded if hosted is not None else None
         if loaded is None:                     # a window the core refused was logged by the host, naming ``degraded``
-            logger.error("[STUDIO] Degraded display (no native core for this window): the %s Studio does not open, "
-                         "its scene is drawn by the native core alone", title)
-        self.host = StudioShellHost(window, controller.bridge, native_core=core, mode_id=controller.adapter.mode_id)
-        self.viewport = self.host.viewport
+            logger.error("[STUDIO] Degraded display (no native core for this window): %s", self._without_core())
+        self.host = self._build_host(controller, core)
+        self.viewport = getattr(self.host, "viewport", None)
         window.afterAnimating.connect(self.frameStarted.emit)
         window.frameSwapped.connect(self._on_swapped, Qt.ConnectionType.QueuedConnection)
         window.closeRequested.connect(self.closeRequested.emit)
@@ -700,7 +735,22 @@ class StudioWindowSurface(QObject):
         logger.info("[STUDIO] window hide and destruction queued to the event loop")
 
 
-class HiddenStudioSurface(QObject):
+class StudioWindowSurface(EditorWindowSurface):
+    """The Visualizer Studio's window: its scene is drawn by the native core alone, so without one it does not open
+    (``StudioShellHost``)."""
+
+    def _title(self, controller) -> str:
+        return controller.adapter.title or controller.adapter.mode_id
+
+    def _without_core(self) -> str:
+        return (f"the {self._controller_title} Studio does not open: it has no scene there, its scene is drawn by the "
+                "native core alone")
+
+    def _build_host(self, controller, core) -> EditorShellHost:
+        return StudioShellHost(self.window, controller.bridge, native_core=core, mode_id=controller.adapter.mode_id)
+
+
+class HiddenEditorSurface(QObject):
     """The same shell in the native core's hidden host (N5.8), its scene drawn by the screensaver's own route as the
     visible window's is: tests, evidence and the capture tools. Nothing is ever shown; frames render only when
     :meth:`pump` is called. The hidden host is the process's one, held at this size while the surface lives
@@ -713,6 +763,9 @@ class HiddenStudioSurface(QObject):
     closeRequested = Signal()
     lost = Signal()
     failed = Signal(str)
+
+    def _build_host(self, controller, core) -> EditorShellHost:
+        raise NotImplementedError
 
     def __init__(self, controller, *, size: tuple[int, int] = (1600, 900), dpr: float = 1.0,
                  present_on_show: bool = True, transparent: bool = False, await_content: bool = False) -> None:
@@ -737,12 +790,11 @@ class HiddenStudioSurface(QObject):
         try:
             self.window = hidden_window(self.native_host)
             self.window.setColor(Qt.GlobalColor.transparent if transparent else Qt.GlobalColor.black)
-            self.host = StudioShellHost(self.window, controller.bridge, native_core=bootstrap.native_core(),
-                                        mode_id=controller.adapter.mode_id)
+            self.host = self._build_host(controller, bootstrap.native_core())
         except BaseException:
             release_hidden_host(self)          # a surface that never built holds no claim on the process's one host
             raise
-        self.viewport = self.host.viewport
+        self.viewport = getattr(self.host, "viewport", None)
         self._presented = False
         self._retired = False
         self._present_on_show = present_on_show
@@ -823,5 +875,12 @@ class HiddenStudioSurface(QObject):
         release_hidden_host(self)
 
 
-__all__ = ["HiddenStudioSurface", "StudioShellHost", "StudioWindowSurface",
-           "initial_geometry", "material_mode"]
+class HiddenStudioSurface(HiddenEditorSurface):
+    """The Visualizer Studio's shell and scene in the hidden host."""
+
+    def _build_host(self, controller, core) -> EditorShellHost:
+        return StudioShellHost(self.window, controller.bridge, native_core=core, mode_id=controller.adapter.mode_id)
+
+
+__all__ = ["EditorShellHost", "EditorWindowSurface", "HiddenEditorSurface", "HiddenStudioSurface", "StudioShellHost",
+           "StudioWindowSurface", "initial_geometry", "material_mode"]

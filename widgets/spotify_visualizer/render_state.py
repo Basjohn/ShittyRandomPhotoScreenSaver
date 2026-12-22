@@ -934,7 +934,7 @@ class ConcreteRainFrame:
     """Concrete Rain's authored state (``concrete_rain_frame_runtime``): its own clock in seconds; whether anything
     plays (eased), how loud the passage is (over seconds), the water's stir, the voice, what of the passage still runs
     off, the last kick's fading surge, the hats, and the last kick's and snare's fading light, each 0..1; the hits on
-    the near road, newest first, four numbers each (x, z, strength, age); the voice's waves, newest first, four each
+    the near road, newest first, four numbers each (x, z, size with a snare's below 0, age); the voice's waves, newest first, four each
     (age, strength, number, 0); and the renderer parameters."""
 
     time: float = 0.0

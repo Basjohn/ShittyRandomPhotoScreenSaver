@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Any, Dict
 
 from core.logging.logger import get_logger
 from core.steam.credentials import strip_secret_fields as strip_steam_secret_fields
+from core.settings.border_choice_input_compat import bridge_border_choices
 from core.settings.legacy_setting_aliases import (
     RETIRED_SETTING_KEYS,
     fold_paused_opacity_in_section,
@@ -76,7 +77,7 @@ IMPORT_CATEGORIES: tuple[tuple[str, str], ...] = (
 )
 _DISPLAY_ROOTS = frozenset({"display", "input", "accessibility", "timing", "scene3d"})
 # The older theme pair counts as the Theme Choice too: an older snapshot's becomes one (ui/appearance_transport.py).
-_THEME_UI_KEYS = frozenset({*OLDER_SETTINGS_KEYS, "settings_borderless"})
+_THEME_UI_KEYS = frozenset({*OLDER_SETTINGS_KEYS, "settings_borders"})
 # Where widgets sit, not how they look or behave: per-widget placement fields,
 # per-display clock faces, CUSTOM layouts and the numbered layout slots.
 _GEOMETRY_WIDGET_SECTIONS = frozenset({"custom_layout", "custom_layout_restore", "layout_slots", "monitor_bindings"})
@@ -660,4 +661,5 @@ def normalize_sst_snapshot(snapshot: Mapping[str, Any]) -> Dict[str, Any]:
         if folded_accessibility is not None:
             normalized["accessibility"] = folded_accessibility
     normalized, _dashboard_repaired = promote_dashboard_section(normalized, nested=True)
+    normalized.update(bridge_border_choices(normalized))
     return normalized

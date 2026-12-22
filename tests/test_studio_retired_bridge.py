@@ -8,7 +8,7 @@ slot acts. Its properties still read, so a retiring binding never sees null.
 """
 from __future__ import annotations
 
-from PySide6.QtCore import QCoreApplication, QMetaMethod
+from PySide6.QtCore import QCoreApplication, QMetaMethod, QObject
 
 from tests.test_waveform_studio_second_mode import TOY_MODE, TOY_OTHER, Presence, ToyAdapter, ToyStore
 import pytest
@@ -124,7 +124,8 @@ def test_every_bridge_slot_is_gated_at_retirement(qt_app):
     """Structure: every QML entry point of the bridge carries the retirement gate, so a new slot cannot skip it."""
     from ui.studio.controller import StudioBridge
     meta = StudioBridge.staticMetaObject
-    names = {bytes(meta.method(i).name()).decode() for i in range(meta.methodOffset(), meta.methodCount())
+    first = QObject.staticMetaObject.methodCount()          # the mode-neutral bridge's slots included
+    names = {bytes(meta.method(i).name()).decode() for i in range(first, meta.methodCount())
              if meta.method(i).methodType() == QMetaMethod.MethodType.Slot}
     assert names, "the bridge declares slots"
     ungated = sorted(name for name in names if not getattr(getattr(StudioBridge, name), "studio_attached", False))

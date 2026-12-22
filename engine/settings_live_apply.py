@@ -54,7 +54,7 @@ logger = get_logger(__name__)
 
 # --- groups: what each kind of change asks of the generation ---------------------------------------------------------
 CHROME = "chrome"                      # menu and Visualizer frame material, then every bound family's card
-CARD_FRAME = "card_frame"              # border width and the borderless latch: every family card AND the Visualizer card
+CARD_FRAME = "card_frame"              # border width and the border choice: every family card AND the Visualizer card
 SHADOW = "shadow"                      # the menu shadow, then every bound family's card (and the Visualizer card's shadow)
 FAMILY = "family"                      # one family instance's own appearance leaves
 VISUALIZER_LOOK = "visualizer_look"    # the current mode's look: parked per edit, carried by the exit's renewal
@@ -123,7 +123,7 @@ APPEARANCE_TABLE: dict[str, dict[str, str]] = {
         "media_controls_opacity_adjust": CHROME,
         "widget_opacity_adjust": CHROME,
         "card_border_width_px": CARD_FRAME,
-        "borderless": CARD_FRAME,
+        "borders": CARD_FRAME,
         # L7-a: Edit's child collision preference (``QuickCustomLayoutOwner._resolve_child_collision_enabled``, from
         # the store at the session's start and on its own ``settings_changed``) and the Widget Opacity meaning marker
         # (``widget_opacity_base_input_compat``, read at load and import): nothing for the close to present.

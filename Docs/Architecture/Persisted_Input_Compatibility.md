@@ -206,6 +206,8 @@ without the safe path below.
   bridge disappear. `Reset All Colours to Theme` stays a user-invoked action,
   never startup normalization.
 
+- **Concrete Rain's split rows** (`concrete_rain_strike_size`, `concrete_rain_hit_light`, 22 Dec 2026): each became a
+  kick's and a snare's own row and hands its value to both (`SPLIT_VISUALIZER_KEYS`, `visualizer_migrations`).
 - **Melt retired edge directions** (`transitions.melt_drip.direction` values
   such as `Top to Bottom` from before the origin-driven Melt contract;
   Melt's spec in `rendering/transition_settings.py`, which both

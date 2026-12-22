@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import re
 
+from core.settings.concrete_rain_streets import NAMES
+
 PACK_FOLDER = ("widgets", "spotify_visualizer", "shaders", "concrete_rain")
 
 
@@ -22,25 +24,28 @@ def named_blocks(text: str) -> str:
     return _ANONYMOUS_BLOCK.sub(named, text)
 
 
-def source_name(pack: str) -> str:
-    """A pack's source file by the program's name for it (``near.comp`` -> ``concrete_rain_near.comp``)."""
-    return f"concrete_rain_{pack}"
+def source_name(pack: str, street: str = NAMES[0]) -> str:
+    """A pack's source file by the program's name for it (``near.comp`` -> ``concrete_rain_near.comp``, the alley's
+    ``concrete_rain_alley_near.comp``)."""
+    from rendering.native.concrete_rain_program import SHARED
+
+    return f"concrete_rain_{pack}" if street == NAMES[0] or pack in SHARED else f"concrete_rain_{street.lower()}_{pack}"
 
 
 def shader_files() -> dict[str, str]:
-    """Every pack's source file name -> its text."""
+    """Every pack's source file name -> its text, every street's."""
     from rendering.native.concrete_rain_program import texts
 
-    return {source_name(pack): named_blocks(text) for pack, text in texts().items()}
+    return {source_name(pack, street): named_blocks(text) for street in NAMES for pack, text in texts(street).items()}
 
 
-def packs() -> dict[str, bytes]:
-    """The baked packs by the program's names, as ``concrete_rain_program.program`` takes them."""
-    from rendering.native.concrete_rain_program import PACKS
+def packs(street: str) -> dict[str, bytes]:
+    """The baked packs of ``street`` by the program's names, as ``concrete_rain_program.program`` takes them."""
+    from rendering.native.concrete_rain_program import pack_names
     from rendering.native.shader_packs import folder_pack
 
-    return {pack: folder_pack(PACK_FOLDER, source_name(pack), "run tools/concrete_rain_native_shaders.py --write")
-            for pack in PACKS}
+    return {pack: folder_pack(PACK_FOLDER, source_name(pack, street), "run tools/concrete_rain_native_shaders.py --write")
+            for pack in pack_names(street)}
 
 
 __all__ = ["PACK_FOLDER", "named_blocks", "packs", "shader_files", "source_name"]

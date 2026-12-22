@@ -8,6 +8,9 @@ from PySide6.QtWidgets import (
 
 from ui.widgets.continuous_border import OutlinedListWidget
 from core.screen_labels import screen_labels
+from core.settings.surface_borders import (
+    BORDERED, BORDERLESS, THEME_BORDERS, WIDGETS_BORDERS_KEY, widgets_border_choice,
+)
 from core.sources.folder_paths import contains_folder, display_folder_path, without_folder
 from core.sources.readiness import has_image_sources
 from ui.onboarding.state import is_dashboard_profile
@@ -350,7 +353,7 @@ class DisplaysPage(Page):
 
 
 class BorderlessStill(QWidget):
-    """One real Media-card still (Guided Setup's Borderless choice): the picture, painted with a continuous
+    """One real Media-card still (Guided Setup's border choice): the picture, painted with a continuous
     rounded outline that is the theme's accent when it is the selected one. Clicking it selects it."""
 
     clicked = Signal()
@@ -428,13 +431,15 @@ class BorderlessStill(QWidget):
 
 
 BORDERLESS_STILLS = (
-    # (borderless, still resource, choice label, tooltip)
-    (False, "onboarding/borderless_off.png", "Keep Borders",
-     "Widget cards keep their outlines, as they are drawn by default."),
-    (True, "onboarding/borderless_on.png", "Go Borderless",
-     "Hides every widget border: card, header, Media and Steam outlines. Themes > Widget Themes has "
-     "the same Borderless setting, and your Card Border Width and colours are kept."),
+    # (border choice, still resource, choice label, tooltip)
+    (BORDERED, "onboarding/borderless_off.png", "Keep Borders",
+     "Widget cards show their outlines, whatever the theme says. The Themes page has the same choice."),
+    (BORDERLESS, "onboarding/borderless_on.png", "Go Borderless",
+     "Hides every widget border: card, header, Media and Steam outlines, whatever the theme says. The Themes page has "
+     "the same choice, and your Card Border Width and colours are kept."),
 )
+THEME_DECIDES = (THEME_BORDERS, "Let My Theme Decide",
+                 "Widget cards show or hide their outlines as each theme was made. The Themes page has the same choice.")
 
 
 class InteractionPage(Page):
@@ -459,26 +464,29 @@ class InteractionPage(Page):
             screensaver.setEnabled(False)
             screensaver.setToolTip(MC_INTERACTION_TOOLTIP)
             self.group.button(1).setToolTip(MC_INTERACTION_TOOLTIP)
-        self.body.addSpacing(8)
-        self.body.addWidget(text_label("Borders Or None?", heading=True))
-        self.borderless_group = QButtonGroup(self)
-        self.borderless_group.setExclusive(True)
+        self.border_group = QButtonGroup(self)
+        self.border_group.setExclusive(True)
+        self.border_choices = {}
         self.stills = {}
+        # The theme's own choice has no picture of its own: it sits with the question, the two stills below it.
+        question = QHBoxLayout()
+        question.setSpacing(28)
+        question.addWidget(text_label("Borders Or None?", heading=True))
+        question.addWidget(self._border_choice(*THEME_DECIDES))
+        question.addStretch(1)
+        self.body.addLayout(question)
         row = QHBoxLayout()
         row.setSpacing(20)
-        for borderless, resource, title, tip in BORDERLESS_STILLS:
+        for value, resource, title, tip in BORDERLESS_STILLS:
             column = QVBoxLayout()
             column.setSpacing(10)
             still = BorderlessStill(resource)
             # Fit both proportional previews in the default Settings viewport.
             still.setFixedSize(460, still.heightForWidth(460))
             still.setToolTip(tip)
-            choice = checkbox(title)
-            choice.setToolTip(tip)
-            choice.toggled.connect(lambda checked, value=borderless: checked and self._choose_borderless(value))
+            choice = self._border_choice(value, title, tip)
             still.clicked.connect(choice.click)
-            self.borderless_group.addButton(choice, int(borderless))
-            self.stills[borderless] = still
+            self.stills[value] = still
             column.addWidget(still, 0, Qt.AlignmentFlag.AlignHCenter)
             column.addWidget(choice)
             row.addLayout(column, 1)
@@ -490,26 +498,28 @@ class InteractionPage(Page):
         from core.dashboard import effective_interaction_mode
         return effective_interaction_mode(self.settings.get("input.interaction_mode"))
 
-    def _borderless_on(self) -> bool:
-        from core.settings.default_contract import resolve_widgets_borderless
-        return resolve_widgets_borderless(self.settings.get("widgets"))
+    def _border_choice(self, value: str, title: str, tip: str):
+        choice = checkbox(title)
+        choice.setToolTip(tip)
+        choice.toggled.connect(lambda checked: checked and self._choose_borders(value))
+        self.border_group.addButton(choice)
+        self.border_choices[value] = choice
+        return choice
 
-    def _choose_borderless(self, borderless: bool) -> None:
-        # The setting Themes -> Widget Themes' Borderless writes: one key, staged in the wizard's draft.
-        from core.settings.default_contract import WIDGETS_BORDERLESS_KEY
-        self.settings.set(WIDGETS_BORDERLESS_KEY, borderless)
-        self._mark_borderless(borderless)
+    def _choose_borders(self, choice: str) -> None:
+        # The setting the Themes page's Widgets border button writes: one key, staged in the wizard's draft.
+        self.settings.set(WIDGETS_BORDERS_KEY, choice)
+        self._mark_borders(choice)
 
-    def _mark_borderless(self, borderless: bool) -> None:
+    def _mark_borders(self, choice: str) -> None:
         for value, still in self.stills.items():
-            still.set_selected(value == borderless)
+            still.set_selected(value == choice)
 
     def refresh(self):
         button = self.group.button(int(self._interaction_on()))
         with QSignalBlocker(button):
             button.setChecked(True)
-        borderless = self._borderless_on()
-        chosen = self.borderless_group.button(int(borderless))
-        with QSignalBlocker(chosen):
-            chosen.setChecked(True)
-        self._mark_borderless(borderless)
+        choice = widgets_border_choice(self.settings.get("widgets"))
+        with QSignalBlocker(self.border_choices[choice]):
+            self.border_choices[choice].setChecked(True)
+        self._mark_borders(choice)

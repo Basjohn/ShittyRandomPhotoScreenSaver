@@ -6,7 +6,8 @@ edit makes (one whole document as JSON text, so an SRPSS from before this root c
 went (``ui/appearance_conversion.py``). A choice or a favourite made in an older SRPSS keeps its older ID until the file
 it names is here; ``custom`` then holds how the choice looks without it. Every route ends in one ``activate_appearance``: the saver's start and a Settings
 open (:func:`activate_persisted_appearance`), a click or Guided Setup's preview (:func:`select_appearance`), a Card
-Surface, Card Border or Header Fill edit (:func:`edit_widget_color`), and whatever rewrote the store: Reset, Import,
+Surface, Card Border or Header Fill edit (:func:`edit_widget_color`), a theme just saved
+(:func:`choose_kept_appearance`), and whatever rewrote the store: Reset, Import,
 Revert, Undo (:func:`rederive_active_appearance`).
 
 A theme that cannot be drawn never replaces the stored choice: the compiled Default Dark is drawn, the reason is told,
@@ -120,12 +121,12 @@ def resolve_stored_appearance(settings) -> AppearanceResolution:
 def activate_persisted_appearance(settings, themes_directory: str | PathLike[str] | None = None) -> AppearanceCatalog:
     """Open the catalogue and make the stored choice active, once, before anything that reads a theme is built. The
     caller that built a window from it releases it with that window (``release_appearance_catalog``)."""
-    from core.settings.surface_borders import project_settings_borderless, resolve_settings_borderless
+    from core.settings.surface_borders import project_settings_border_choice, settings_border_choice
     from core.settings.surface_opacity import project_settings_opacity_adjust, resolve_opacity_adjust
 
     # The user's own density and borders go on top of the theme's; both must be known before it is drawn.
     changed = project_settings_opacity_adjust(resolve_opacity_adjust(settings.get("widgets"), "settings"))
-    changed = project_settings_borderless(resolve_settings_borderless(settings.get("ui"))) or changed
+    changed = project_settings_border_choice(settings_border_choice(settings.get("ui"))) or changed
     state = read_appearance_state(settings)
     catalog = open_appearance_catalog(appearance_folders(settings, themes_directory), state.selected_id)
     resolution = resolve_appearance(settings, state, catalog)
@@ -138,10 +139,10 @@ def activate_persisted_appearance(settings, themes_directory: str | PathLike[str
 def rederive_active_appearance(settings) -> None:
     """Make the active theme follow what is stored now: the edge Reset, Import, Revert and Undo end on. No rescan, no
     write, and nothing is drawn again when the stored choice is the active one."""
-    from core.settings.surface_borders import resolve_settings_borderless
-    from ui.settings_theme_runtime import apply_settings_borderless
+    from core.settings.surface_borders import settings_border_choice
+    from ui.settings_theme_runtime import apply_settings_border_choice
 
-    apply_settings_borderless(resolve_settings_borderless(settings.get("ui")))
+    apply_settings_border_choice(settings_border_choice(settings.get("ui")))
     activate_appearance(resolve_stored_appearance(settings).theme)
 
 
@@ -166,6 +167,16 @@ def select_appearance(settings, theme_id: str) -> AppearanceResolution:
         raise ValueError(resolution.error or "no theme was named")
     _activate_and_store(settings, resolution.theme, SELECTED_ID_KEY, resolution.selected_id)
     return resolution
+
+
+def choose_kept_appearance(settings, theme: AppearanceTheme, *, replaces: str = "") -> None:
+    """Choose a document that was just saved, in one write of the root. Where it is the new version of ``replaces`` it
+    takes that one's star, and a working copy it was made from is no longer kept."""
+    state = read_appearance_state(settings)
+    stars = dict.fromkeys(theme.theme_id if star == replaces else star for star in state.favourites)
+    _activate_and_store(settings, theme, APPEARANCE_ROOT, {
+        "selected_id": theme.theme_id, "custom": "" if replaces == CUSTOM_APPEARANCE_ID else state.custom,
+        "favourites": list(stars), "conversion": state.conversion})
 
 
 def edited_appearance(theme: AppearanceTheme, token: str, color: Rgba) -> AppearanceTheme:
@@ -200,7 +211,7 @@ def toggle_favourite(settings, theme_id: str) -> set[str]:
 
 __all__ = [
     "APPEARANCE_ROOT", "FAVOURITES_KEY", "SELECTED_ID_KEY", "AppearanceResolution", "AppearanceState",
-    "activate_persisted_appearance", "custom_appearance", "edit_widget_color", "edited_appearance",
+    "activate_persisted_appearance", "choose_kept_appearance", "custom_appearance", "edit_widget_color", "edited_appearance",
     "read_appearance_state", "rederive_active_appearance", "resolve_appearance", "resolve_stored_appearance",
     "select_appearance", "toggle_favourite",
 ]

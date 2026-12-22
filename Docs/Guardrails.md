@@ -11,8 +11,9 @@ their code. Active tasks and acceptance states belong only in `Current_Plan.md`.
   test-owned inputs and round-trips, never current authored values; code-owned geometry may warrant exact checks. No
   routine GUI/style tests for subjective side tools.
 - Physical display owns one standalone `QQuickWindow` and retained Qt Quick scene; **Settings is Qt Widgets**. The only
-  Qt Quick window opened from Settings is the Visualizer Studio, which saves through Settings' canonical preset/Custom
-  authority and always restores the same Settings window ([Visualizer Studio](Reference/Visualizer_Studio.md)). No
+  Qt Quick windows opened from Settings are the two Studios, which share one window life and always restore the same
+  Settings window: the [Visualizer Studio](Reference/Visualizer_Studio.md), saving through Settings' canonical
+  preset/Custom authority, and the [Theme Studio](Architecture/Settings_Theme_Architecture.md#theme-studio). No
   retired presenter fallback, duplicated scene authority or new presentation polling loop.
 - **PySide tree walks and delayed callbacks (R-270, AC-10):** `findChildren`/`findChild` are not read-only: they
   re-parent every wrapper they return under the walked one, so never walk a whole tree with them from a long-lived root
