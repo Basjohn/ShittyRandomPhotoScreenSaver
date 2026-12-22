@@ -1,0 +1,124 @@
+"""The water of Concrete Rain, drawn every frame over the kept street (``concrete_street``; step 3b of
+``Docs/Tasks/Design/Concrete_Rain.md``): the mirror part of the wet ground, which the kept light leaves out. Each lamp is weighed by
+itself over the water's slope, everything else read from the picture under the road where that slope looks. At rest it is
+the marched street's own mirror."""
+from __future__ import annotations
+
+from rendering.gl_programs.concrete_street import LAMPS, MIRROR_WIDER, STREET_GLSL, VIEW_GLSL, VIEW_MEMBERS
+
+#: The music's heavy drops: world x and z, how strong (0 none), seconds old.
+STRIKES = 16
+SAMPLERS = ("uStreet", "uSkin", "uReachA", "uReachB", "uMirror", "uProgress")
+#: Water: the clock, how hard it rains, how stirred it is. Levels: each lamp's.
+WATER_MEMBERS = f"vec4 u_water; vec4 u_lamp_levels[{LAMPS // 4}]; vec4 u_strikes[{STRIKES}];"
+RINGS_GLSL = """
+// A drop's rings: waves let go at one point, the short ones ahead; its slope at q, `age` seconds after.
+vec2 ring(vec2 q, float age, float size, float px) {
+    float turn_ = atan(q.y, q.x), r = length(q) * (1.0 + 0.05 * sin(turn_ * 3.0 + size * 90.0) + 0.03 * sin(turn_ * 5.0 - size * 40.0)), speed = 0.26 + 0.6 * size, front = speed * age, wide = 0.012 + 0.10 * front;
+    float behind = front - r; if (behind < -0.02 || behind > 0.05 + 0.75 * front) return vec2(0.0);
+    float len = 0.020 + 0.050 * size + 0.030 * front, k = 2.0 * PI / len;
+    float seen = 1.0 - smoothstep(0.12, 0.28, px / len);
+    float shape = smoothstep(-0.006, 0.006, behind) * exp(-behind / (0.22 * front + 0.010));
+    float high = size * 1.35 * exp(-age * 2.4) * smoothstep(0.0, 0.03, age) / sqrt(1.0 + r * 22.0);
+    return q / max(r, 1e-4) * cos(k * behind) * shape * high * seen;
+}
+vec2 rainSlope(vec2 p, float px) {
+    vec2 s = vec2(0.0);
+    for (int layer = 0; layer < 3; ++layer) {
+        float cell = layer == 0 ? 0.36 : layer == 1 ? 0.21 : 0.13, period = layer == 0 ? 1.15 : layer == 1 ? 0.80 : 0.55; vec2 g = p / cell + float(layer) * 0.37; ivec2 c = ivec2(floor(g));
+        for (int y = -1; y <= 1; ++y) for (int x = -1; x <= 1; ++x) {
+            ivec2 at = c + ivec2(x, y); vec3 h = h3(ivec3(at, 90 + layer)); float turn = u_water.x / period + h.z, n = floor(turn), age = (turn - n) * period;
+            vec3 d = h3(ivec3(at, int(n) * 3 + 200 + layer)); if (d.z > u_water.y) continue;
+            s += ring((g - vec2(at) - 0.1 - 0.8 * d.xy) * cell, age, (layer == 0 ? 0.30 : layer == 1 ? 0.20 : 0.13) * (0.35 + 0.65 * d.z / max(u_water.y, 1e-3)), px);
+        }
+    }
+    return s;
+}
+vec2 strikeSlope(vec2 p, float px) {
+    vec2 s = vec2(0.0);
+    for (int i = 0; i < STRIKES; ++i) { vec4 one = u_strikes[i]; if (one.z <= 0.0) continue; vec2 q = p - one.xy; if (dot(q, q) < 1.4) s += ring(q, one.w, 0.45 * one.z, px); }
+    return s;
+}
+vec2 shiver(vec2 p, float px) {     // the water's skin under wind and drizzle: waves of every length from every side, each in patches of its own
+    vec2 s = vec2(0.0); float len = 0.55, a = 0.0085;
+    for (int i = 0; i < 8; ++i) { float th = float(i) * 2.399 + 0.6 + 1.1 * (vnoise(p * 0.7 / len + float(i) * 5.0) - 0.5); vec2 d = vec2(cos(th), sin(th)); float k = 2.0 * PI / len, w = sqrt(9.81 * k + 7.3e-5 * k * k * k), patch_ = smoothstep(0.25, 0.75, vnoise(p * 0.45 / len + float(i) * 3.7 + 0.1 * u_water.x));
+        s += d * a * patch_ * cos(dot(p, d) * k - w * u_water.x * 0.6 + float(i) * 1.7 + 5.0 * vnoise(p * 0.8 / len + float(i))) * (1.0 - smoothstep(0.2, 0.5, px / len)); len *= 0.66; a *= 1.02; }
+    return s * u_water.z;
+}
+"""
+
+
+def water_text() -> str:
+    """The fragment of the one full pass: the scene's light in linear HDR."""
+    return ("#version 440\n#define STREET_VOLUME\nlayout(location = 0) in vec2 v_uv;\nlayout(location = 0) out vec4 colour;\n"
+            "layout(std140, binding = 0) uniform ConcreteWater { " + VIEW_MEMBERS + " " + WATER_MEMBERS + " };\n"
+            + "".join(f"layout(binding = {n + 1}) uniform sampler2D {name};\n" for n, name in enumerate(SAMPLERS))
+            + f"const int STRIKES = {STRIKES};\nconst float WIDER = {MIRROR_WIDER!r};\n" + VIEW_GLSL + STREET_GLSL + RINGS_GLSL + """
+// The kept light of a place; while it has few samples, shared with neighbours on the same thing.
+void kept(ivec2 at, vec4 skin, float young, out vec4 street, out vec4 ra, out vec4 rb) {
+    street = texelFetch(uStreet, at, 0); ra = texelFetch(uReachA, at, 0); rb = texelFetch(uReachB, at, 0);
+    if (young <= 0.0) return;
+    float all = 1.0; ivec2 most = ivec2(u_street_size.xy) - 1;
+    for (int y = -2; y <= 2; ++y) for (int x = -2; x <= 2; ++x) {
+        if (x == 0 && y == 0) continue;
+        ivec2 to = clamp(at + ivec2(x, y) * 2, ivec2(0), most); vec4 other = texelFetch(uSkin, to, 0);
+        float w = young * exp(-0.22 * float(x * x + y * y)) * max(1.0 - 40.0 * abs(other.w - skin.w) / skin.w, 0.0) * max(1.0 - 6.0 * length(other.xy - skin.xy), 0.0);
+        street += w * texelFetch(uStreet, to, 0); ra += w * texelFetch(uReachA, to, 0); rb += w * texelFetch(uReachB, to, 0); all += w;
+    }
+    street /= all; ra /= all; rb /= all;
+}
+void main() {
+    vec2 size = u_street_size.xy; ivec2 at = ivec2(v_uv * size); vec2 px = (v_uv * size - 0.5 * size) / size.x, shape = vec2(1.0, size.x / size.y);
+    vec4 skin = texelFetch(uSkin, at, 0), street, reachA, reachB;
+    int rows = int(u_street_plan.y), bands = (int(size.y) + rows - 1) / rows; float turns = texelFetch(uProgress, ivec2(0), 0).y / float(bands);
+    kept(at, skin, 1.0 - smoothstep(16.0, 48.0, turns), street, reachA, reachB); vec3 c = street.rgb;
+    if (street.a > 0.0 && skin.w < 79.0) {
+        vec4 ra = reachA / street.a, rb = reachB / street.a; float t = skin.w;
+        vec3 v = viewRay(px), eye = u_street_eye.xyz, p = eye + v * t;
+        float foot = t / size.x / u_street_eye.w, fine = mix(foot, foot / max(-v.y, 0.03), 0.8), film = skin.z;
+        vec2 water = (rainSlope(p.xz, fine) + strikeSlope(p.xz, fine) + shiver(p.xz, fine)) * mix(0.25, 1.0, film);
+        vec3 n0 = vec3(skin.x, sqrt(max(1.0 - dot(skin.xy, skin.xy), 0.0)), skin.y), n = normalize(mix(n0, vec3(0, 1, 0), 0.86 * film) - vec3(water.x, 0.0, water.y));
+        if (dot(n, v) > -0.02) n = normalize(n - v * (dot(n, v) + 0.02));
+        float a = mix(0.19, 0.095, film); a = max(a * a, 0.006); float nv = max(dot(n, -v), 0.02);
+        vec3 got = vec3(0.0);
+        for (int i = 0; i < LAMPS; ++i) {
+            float reach = i < 4 ? ra[i] : rb[i - 4]; vec3 to = LAMP[i].at - p; float far = length(to); to /= far;
+            float nl = dot(n, to); if (nl <= 0.0 || reach <= 0.0) continue;
+            float wide = min(a + 0.5 * LAMP[i].size / far, 1.0); vec3 h = normalize(to - v);
+            got += LAMP[i].light * u_lamp_levels[i >> 2][i & 3] * PI * pow(LAMP[i].size / far, 2.0) * clear(far) * ggx(max(dot(n, h), 0.0), wide) * smith(nv, nl, a)
+                 * fresnel(0.04, max(dot(h, to), 0.0)) * nl * reach;
+        }
+        vec3 w = reflect(v, n); w.y = abs(w.y);      // everything else: the picture under the road, where this slope looks
+        float far = textureLod(uMirror, px / WIDER * shape + 0.5, 0.0).a; vec3 seen = p + w * far - eye * vec3(1.0, -1.0, 1.0); seen.y = -seen.y;
+        vec2 to = viewPlace(seen) / WIDER * shape + 0.5; vec3 m = vec3(0.0);
+        for (int i = -2; i <= 2; ++i) for (int j = -1; j <= 1; ++j) m += textureLod(uMirror, to + vec2(0.30 * float(j), 0.62 * float(i)) * a, 0.0).rgb * (i == 0 ? 0.30 : abs(i) == 1 ? 0.22 : 0.13) * (j == 0 ? 0.5 : 0.25);
+        c += (got + m * fresnel(0.04, nv) * (1.0 - 0.6 * a)) * clear(t) * street.a;
+    }
+    colour = vec4(c * smoothstep(1.0, 4.0, turns), 1.0);
+}
+""")
+
+
+def show_text() -> str:
+    """The light as a picture: its glow in, one curve for all three colours (a curve a colour turns bright amber green),
+    dithered, because most of a night is dark."""
+    return """#version 440
+layout(location = 0) in vec2 v_uv;
+layout(location = 0) out vec4 colour;
+layout(std140, binding = 0) uniform ConcreteShow { vec4 u_show; };      // exposure, glow
+layout(binding = 1) uniform sampler2D uLight;
+layout(binding = 2) uniform sampler2D uGlow;
+vec3 curve(vec3 v) { return clamp((v * (2.51 * v + 0.03)) / (v * (2.43 * v + 0.59) + 0.14), 0.0, 1.0); }
+void main() {
+    ivec2 at = ivec2(gl_FragCoord.xy);      // the light's own texel: a target may be larger than what it shows
+    vec3 x = (max(texelFetch(uLight, at, 0).rgb, 0.0) + textureLod(uGlow, gl_FragCoord.xy / vec2(textureSize(uLight, 0)), 0.0).rgb * u_show.y) * u_show.x;
+    float top = max(max(x.r, max(x.g, x.b)), 1e-6); vec3 kept = x / top * curve(vec3(top)).x;
+    kept += (1.0 - kept) * pow(clamp((top - 2.2) / 14.0, 0.0, 1.0), 0.7); x = mix(kept, curve(x), 0.35);
+    x = mix(1.055 * pow(max(x, 0.0), vec3(1.0 / 2.4)) - 0.055, x * 12.92, vec3(lessThan(x, vec3(0.0031308))));
+    float grain = fract(52.9829189 * fract(dot(vec2(at) + 0.5, vec2(0.06711056, 0.00583715))));
+    colour = vec4(x + (grain - 0.5) / 255.0, 1.0);
+}
+"""
+
+
+__all__ = ["RINGS_GLSL", "SAMPLERS", "STRIKES", "WATER_MEMBERS", "show_text", "water_text"]

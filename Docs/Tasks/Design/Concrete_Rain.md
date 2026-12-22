@@ -97,10 +97,13 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
   (against the plate, on its own), and a third after more work. Marching costs 70 ms a sample at 1440p and wants about
   100: bands of a few ms settle in some seconds. Evidence
   `.artifacts/evidence/visualizers/concrete_rain/lab/20261222_*/`.
-- [ ] 3b. **Into the core:** the texts move to `rendering/gl_programs/concrete_street.py` and `concrete_water.py`, the
-  program to `rendering/native/concrete_rain_program.py`, and the lab becomes a thin host of them. Proof: the resting
-  water equals the marched street, a still street dispatches nothing, a resize starts over. Tone: the brightest amber
-  must not turn green (weigh the curve by light, not by channel).
+- [~] 3b. **Into the core** (22 Dec): the texts are `rendering/gl_programs/concrete_street.py` and `concrete_water.py`,
+  the program `rendering/native/concrete_rain_program.py`, seen through `tools/labs/concrete_rain/native_lab.py`. The
+  GPU keeps which band comes next, so a record never drawn loses nothing. While a place has few samples its light is
+  shared with neighbours on the same thing: four samples (0.7 s) already show the street, 96 take 7 s at 1440p. The tone
+  is one curve for all colours. Standing it costs 0.5 ms at 1440p. Left: an orbit is a wipe of bands while the first
+  sample is made; the texts baked to packs; the 4K figures. Evidence
+  `.artifacts/evidence/visualizers/concrete_rain/native/20261222_first/`.
 - [ ] 3c. **The mode's plumbing** (record, settings, Settings page, Studio, capture and replay), its own agent.
 - [ ] 4. **Rain, rings, splashes**, quiet and loud beside the operator's low and high pictures.
 - [ ] 5. **Pipe, kerb, grate and steam.**
