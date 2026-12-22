@@ -22,15 +22,18 @@ const vec2 RUN[4] = vec2[4](vec2(-0.29, 2.75), vec2(0.930, 2.690), vec2(1.080, 2
 float pourSpeed(float much) { return 0.75 + 0.75 * sqrt(max(much, 0.0)); }
 float pourFalls(float speed) { float down = 0.545 * speed; return (sqrt(down * down + 19.62 * (LIP.y - 0.035 - KERB_H)) - down) / 9.81; }      // seconds from the lip to the stone
 vec2 pourFoot(float much) { float speed = pourSpeed(much); return LIP.xz + LIP_WAY.xz * speed * pourFalls(speed); }
-// The pour's stream over the slabs: it leaves the foot narrow, spreads into a few channels that keep their place on the
-// stone and comes to the kerb's lip, where ``concrete_liquid`` takes it over the edge at the same places.
-// How deep it runs here (0..1), how far down it, how far to its side, how far on its way (0 the foot, 1 the lip).
+// The pour's water over the slabs is one body: it leaves the foot, spreads to round fronts and comes to the kerb's lip, where
+// ``concrete_liquid`` takes it over the edge at the same places. x: how far inside its edge (metres, outside below 0),
+// y: how far down it, z: how far to its side (1 the edge), w: how far on its way (0 the foot, 1 the lip).
 const vec2 STREAM_FROM = vec2(-0.25, 2.74), STREAM_TO = vec2(0.967, 2.90);
 vec4 stream(vec2 p) {
     vec2 way = STREAM_TO - STREAM_FROM; float len = length(way); way /= len; vec2 q = p - STREAM_FROM; float down = dot(q, way), side = dot(q, vec2(-way.y, way.x)), t = clamp(down / len, 0.0, 1.0);
-    side += 0.14 * t * (vnoise(vec2(down * 2.3, 4.0)) - 0.5); float wide = mix(0.13, 0.46, sqrt(t) * (0.35 + 0.65 * t)), ragged = 0.55 * (fbm(p * 5.5 + 3.0) - 0.5) + 0.16 * (vnoise(p * 34.0) - 0.5), u = abs(side) / wide + ragged, bed = fbm(vec2(side * 3.4, down * 2.1) + 8.0);
-    float deep = smoothstep(1.02, 0.38, u) * mix(1.0, smoothstep(0.30, 0.52, bed), 0.80 * smoothstep(0.35, 0.80, t)) * smoothstep(-0.10, 0.03, down); return vec4(deep, down, side, t);
+    float wide = mix(0.12, 0.40, sqrt(t) * (0.35 + 0.65 * t)), x = -1.0; const vec3 TONGUES[5] = vec3[5](vec3(-0.92, 0.026, 0.93), vec3(-0.42, 0.062, 2.0), vec3(0.10, 0.108, 2.0), vec3(0.60, 0.044, 2.0), vec3(0.98, 0.030, 0.80));      // how far to the side it ends, how wide, how far it gets
+    for (int i = 0; i < 5; ++i) { vec3 it = TONGUES[i]; float k = float(i), c = it.x * wide * smoothstep(0.08, 0.80, t) + 0.17 * t * (vnoise(vec2(down * 3.6, 9.0 * k + 4.0)) - 0.5), w = mix(0.112, it.y * (1.0 + 0.45 * smoothstep(0.86, 1.0, t)), smoothstep(0.06, 0.58, t)) * mix(0.55, 1.45, vnoise(vec2(down * 7.5, 5.0 * k + 2.0))) * smoothstep(it.z + 0.04, it.z - 0.16, t); x = -smin(-x, abs(side - c) - w, 0.050); }
+    float torn = 0.034 * (fbm(p * 13.0 + 3.0) - 0.5) + 0.012 * (vnoise(p * 61.0) - 0.5);      // stone is rough: no water's edge on it is a drawn line
+    return vec4(x + torn - 0.12 * smoothstep(-0.05, -0.16, down), down, side / wide, t);
 }
+float brings(vec2 p) { return smoothstep(-0.020, 0.050, stream(p).x); }      // how much of it is here (0..1)
 vec2 lipAt(float z) { return vec2(0.457 + 0.176 * z, z); }
 """
 BREATH_GLSL = """
@@ -106,16 +109,26 @@ vec3 runSlope(vec2 p, float px) {
     { vec2 q = p - RUN[0]; float r = length(q), len = 0.030 + 0.05 * r, seen = 1.0 - smoothstep(0.12, 0.36, px / len); s += vec3(q / max(r, 1e-3) * cos(2.0 * PI * (r / len - 3.1 * u_water.x) + 2.2 * vnoise(p * 9.0)) * 0.20 * smoothstep(0.02, 0.4, u_pour.x) * smoothstep(0.08, 0.16, r) * exp(-r / 0.20) * seen * (0.5 + vnoise(p * 6.0 + 3.0)), 0.0); }      // the pour's own rings
     return s;
 }
-float swell(vec2 q, float t, float px) {      // small waves of every heading, carried along; what is finer than a pixel is left to the glints
-    q += 0.018 * vec2(vnoise(q * 9.0 + vec2(0.0, 0.7 * t)), vnoise(q * 9.0 + vec2(5.0, -0.6 * t))); vec2 b = mat2(0.80, 0.60, -0.60, 0.80) * q, c = mat2(0.28, -0.96, 0.96, 0.28) * q;
-    return 0.60 * vnoise3(vec3(q * vec2(17.0, 13.0), 1.6 * t)) + 0.42 * vnoise3(vec3(b * vec2(33.0, 27.0) + 7.0, 2.6 * t)) * (1.0 - smoothstep(0.25, 0.8, px * 30.0)) + 0.20 * vnoise3(vec3(c * vec2(64.0, 52.0) + 3.0, 4.0 * t)) * (1.0 - smoothstep(0.25, 0.8, px * 58.0));
+// How high its water stands here (metres): round at its edge as water is, strands drawn out down the slope, rolls that chase
+// each other to the lip with their steep side ahead, a dip over every joint. `crest`: what of that is waves.
+float streamHeight(vec2 p, float px, out float crest) {
+    vec4 s = stream(p); crest = 0.0; if (s.x <= 0.0) return 0.0; float t = u_water.x, in_ = min(s.x / mix(0.024, 0.080, vnoise(p * 7.0 + 40.0)), 1.0), edge = sqrt(max(1.0 - (1.0 - in_) * (1.0 - in_), 0.0)), quick = 0.46;
+    vec2 q = vec2(s.z * mix(0.12, 0.40, s.w), s.y); float strands = vnoise(vec2(s.z * 4.5 + 1.6 * vnoise(vec2(q.y * 6.0, 0.6 * t)), q.y * 6.5 - 1.9 * t));
+    float rolls = 0.0; for (int i = 0; i < 2; ++i) { float len = i == 0 ? 0.150 : 0.083, x = (q.y - quick * (i == 0 ? 1.0 : 0.84) * t) / len + (i == 0 ? 0.75 : -0.35) * s.z * s.z + 1.3 * vnoise(vec2(s.z * 2.6 + 5.0 * float(i), q.y * 3.0 - 0.8 * t)), f = fract(x), n = floor(x); rolls += (i == 0 ? 1.0 : 0.55) * f * f * smoothstep(1.0, 0.80, f) * smoothstep(0.25, 0.70, vnoise(vec2(s.z * 2.4 + 3.7 * n, 0.5 * n + 9.0 * float(i)))); }
+    vec2 r = mat2(0.80, 0.60, -0.60, 0.80) * vec2(q.x, q.y - quick * t); r += 0.020 * vec2(vnoise(r * 14.0 + vec2(0.0, 0.8 * t)), vnoise(r * 14.0 + vec2(5.0, -0.7 * t))); float small = vnoise3(vec3(r * vec2(25.0, 21.0), 1.9 * t)), finer = vnoise3(vec3(mat2(0.28, -0.96, 0.96, 0.28) * r * vec2(56.0, 47.0) + 7.0, 3.2 * t)); small = small * small * small + 0.42 * finer * finer * finer * (1.0 - smoothstep(0.25, 0.8, px * 52.0)); small *= 0.35 + 1.3 * smoothstep(0.30, 0.65, vnoise(vec2(s.z * 2.2 + 11.0, q.y * 3.4 - 1.1 * t))) + 0.8 * exp(-5.0 * max(s.y, 0.0));      // still water between a few steep crests: those are what a lamp shows in
+    crest = 0.0010 * strands + 0.0017 * rolls + 0.0078 * small * mix(1.0, 0.8, s.w); vec2 at = settAt(p), je = (0.5 - abs(at - floor(at) - 0.5)) * SETT; float seam = min(min(je.x, je.y), abs(pavement(p).x + KERB_W)); crest *= edge;
+    return mix(0.0070, 0.0050, s.w) * edge * mix(0.22, 1.0, smoothstep(0.0, 0.085, s.x)) + crest - 0.0034 * exp(-seam * seam / 0.00030) * edge;
 }
-vec3 streamSlope(vec2 p, float px, out float deep) {      // the sheet that runs from the pour to the lip: its slope, and how lively it is here
-    deep = 0.0; if (u_pour.x <= 0.0 || dot(p - RUN[1], p - RUN[1]) > 4.0) return vec3(0.0);
-    vec4 s = stream(p); deep = s.x * smoothstep(0.02, 0.35, u_pour.x) * smoothstep(0.012, -0.004, pavement(p).x); if (deep < 0.01) return vec3(0.0);
-    vec2 way = normalize(STREAM_TO - STREAM_FROM), across = vec2(-way.y, way.x), q = vec2(s.z, s.y - (0.42 + 0.22 * s.x) * u_water.x); float t = u_water.x, h = 0.005, o = swell(q, t, px); vec2 g = vec2(swell(q + vec2(h, 0.0), t, px) - o, swell(q + vec2(0.0, h), t, px) - o) / h;
-    float falls = smoothstep(-0.060, -0.006, pavement(p).x), lively = 0.35 + 0.95 * smoothstep(0.30, 0.70, vnoise(vec2(s.z * 6.0, s.y * 4.0 - 0.9 * t))) + 0.6 * exp(-7.0 * max(s.y, 0.0));
-    return vec3((across * g.x + way * g.y) * 0.030 * lively * sqrt(deep) + way * 0.34 * falls * deep, lively);
+vec3 streamSlope(vec2 p, float px, out float deep) {      // the body that runs from the pour to the lip: its slope, how much of a crest this is, and how deep it lies (0..1)
+    deep = 0.0; if (u_pour.x <= 0.0 || dot(p - RUN[1], p - RUN[1]) > 4.0) return vec3(0.0); float at_ = pavement(p).x, much = smoothstep(0.02, 0.35, u_pour.x) * smoothstep(0.012, -0.004, at_), c0, c1, c2; if (much <= 0.0) return vec3(0.0);
+    deep = much * brings(p); if (deep < 0.01) return vec3(0.0); float e = max(0.0016, 0.6 * px), o = streamHeight(p, px, c0); vec2 g = vec2(streamHeight(p + vec2(e, 0.0), px, c1) - o, streamHeight(p + vec2(0.0, e), px, c2) - o) / e; float steep = length(g); g *= min(1.0, 0.45 / max(steep, 1e-4)) * mix(0.25, 1.0, smoothstep(-0.004, 0.034, stream(p).x));
+    return vec3(g * much + normalize(STREAM_TO - STREAM_FROM) * 0.34 * smoothstep(-0.085, -0.004, at_) * smoothstep(-0.085, -0.004, at_) * deep, clamp((c0 - 0.0010) / 0.0034, 0.0, 1.0));
+}
+// What hangs over the street in any water that looks up: each lamp's glow in the wet air, and the paler sky between the roofs.
+vec3 halos(vec3 p, vec3 w) {
+    vec3 sum = vec3(0.150, 0.190, 0.220) * pow(clamp(dot(w, vec3(0.42, 0.66, 0.62)), 0.0, 1.0), 9.0);
+    for (int i = 0; i < 7; ++i) { if (i == 5) continue; vec3 to = LAMP[i].at - p; float d = length(to), c = max(dot(to / d, w), 0.0); c *= c; c *= c; c *= c; sum += LIT(i) * PI * pow(LAMP[i].size / d, 2.0) * (0.006 * c + 0.8 * pow(c, 7.0)); }
+    return sum;
 }
 vec3 strikeSlope(vec2 p, float px) {
     vec3 s = vec3(0.0);
@@ -215,7 +228,7 @@ vec3 steam(vec3 o, vec3 v, float far, vec2 pixel) {
 
 def water_text() -> str:
     """The fragment of the one full pass: the scene's light in linear HDR."""
-    return ("#version 440\n#define STREET_VOLUME\n#define LIT(i) (LAMP[i].light * u_lamp_light[i].xyz)\nlayout(location = 0) in vec2 v_uv;\nlayout(location = 0) out vec4 colour;\n"
+    return ("#version 440\n#define STREET_VOLUME\n#define SPRAY_CLOCK u_water.x\n#define LIT(i) (LAMP[i].light * u_lamp_light[i].xyz)\nlayout(location = 0) in vec2 v_uv;\nlayout(location = 0) out vec4 colour;\n"
             "layout(std140, binding = 0) uniform ConcreteWater { " + VIEW_MEMBERS + " " + WATER_MEMBERS + " };\n"
             + "".join(f"layout(binding = {n + 1}) uniform sampler2D {name};\n" for n, name in enumerate(SAMPLERS))
             + f"const int STRIKES = {STRIKES}, WAVES = {WAVES};\nconst float WIDER = {MIRROR_WIDER!r};\n" + VIEW_GLSL + STREET_GLSL + BREATH_GLSL + RINGS_GLSL + """
@@ -244,7 +257,10 @@ void main() {
         if (dot(skin.xy, skin.xy) < 0.25 && v.y < -0.01) { float lies_ = pavement(p.xz).x < 0.0 ? KERB_H : roadHeight(p.xz, pavement(p.xz).x), t2 = (lies_ - eye.y) / v.y; if (abs(t2 - t) < 0.04 * t) p = eye + v * t2; }      // the kept depth is a half float: too coarse to place a small wave by
         float foot = t / size.x / u_street_eye.w, fine = mix(foot, foot / max(-v.y, 0.03), 0.8), film = skin.z;
         float deep = mix(0.25, 1.0, film); bool paved = pavement(p.xz).x < 0.0; vec2 look = normalize(p.xz - eye.xz), across_ = vec2(look.y, -look.x); vec3 drum = drummed(p.xz, fine) * (paved ? vec3(0.62, 0.62, 0.7) : vec3(vec2(0.32), 0.12)), lies = shiver(p.xz, fine) + drum + uneven(p.xz, fine) * vec3(0.75 + 0.45 * u_water.zz, 1.0); lies.xy -= across_ * dot(lies.xy, across_) * (paved ? 0.25 : 0.52);
-        float runs; vec3 run_ = streamSlope(p.xz, fine, runs); film = max(film, smoothstep(0.02, 0.30, runs)); deep = mix(deep, 1.0, smoothstep(0.02, 0.30, runs)); drum *= 1.0 - 0.8 * runs; c *= 1.0 - 0.50 * runs; vec3 drops_ = rainSlope(p.xz, fine) * (paved ? 0.30 : 1.0), hits_ = strikeSlope(p.xz, fine) * (paved ? 0.16 * smoothstep(-0.02, -0.10, pavement(p.xz).x + 0.30 * step(-0.30, pavement(p.xz).x)) : 1.0), water = (drops_ + vec3(run_.xy, 0.0) + runSlope(p.xz, fine) * 1.6 * (1.0 - 0.7 * runs) * smoothstep(0.02, 0.09, abs(pavement(p.xz).x)) + hits_ + voiceSlope(p.xz, fine) + lies) * vec3(vec2(deep), deep * deep); { float open_ = mix(0.62, 1.0, film) - deep; if (!paved) water.xy += (drops_.xy + hits_.xy) * max(open_, 0.0); }      // a drop rings on wet tar too
+        float runs; vec3 run_ = streamSlope(p.xz, fine, runs); film = max(film, smoothstep(0.02, 0.30, runs)); deep = mix(deep, 1.0, smoothstep(0.02, 0.30, runs)); lies.xy *= 1.0 - 0.7 * runs; lies.z *= 1.0 - 0.9 * runs; if (paved && u_pour.x > 0.0) c *= mix(1.0, 0.50, smoothstep(-0.110, 0.02, stream(p.xz).x + 0.05 * (vnoise(p.xz * 15.0) - 0.5)) * smoothstep(0.02, 0.35, u_pour.x));
+        if (runs > 0.0) { vec2 off = vec2(dot(run_.xy, across_), dot(run_.xy, look)) * vec2(-34.0, 22.0) * size.x / 2560.0; vec3 stone = texelFetch(uStreet, clamp(at + ivec2(off), ivec2(0), ivec2(size) - 1), 0).rgb; c *= mix(vec3(1.0), clamp(stone / max(street.rgb, vec3(1e-4)), 0.4, 2.2), runs) * mix(1.0, 0.50 + 1.5 * run_.z * run_.z, runs); c += vec3(0.0022, 0.0020, 0.0018) * runs * smoothstep(0.004, 0.0, dot(c, vec3(0.33))); }      // the stone bent through it, bright under its crests
+        float pool_ = paved ? smoothstep(0.46, 0.62, fbm(p.xz * 3.1 + 70.0) + 0.10 * (vnoise(p.xz * 23.0) - 0.5)) * film * (1.0 - runs) : 0.0; c *= 1.0 - 0.42 * pool_; lies.xy *= 1.0 - 0.45 * pool_; lies.z *= 1.0 - 0.75 * pool_;      // where the slabs are hollow it stands, dark and clear
+        vec3 drops_ = rainSlope(p.xz, fine) * (paved ? 0.30 + 0.75 * pool_ : 1.0), hits_ = strikeSlope(p.xz, fine) * (paved ? 0.16 * smoothstep(-0.02, -0.10, pavement(p.xz).x + 0.30 * step(-0.30, pavement(p.xz).x)) : 1.0), water = (drops_ + vec3(run_.xy, 0.0) + runSlope(p.xz, fine) * 1.6 * (1.0 - 0.7 * runs) * smoothstep(0.02, 0.09, abs(pavement(p.xz).x)) + hits_ + voiceSlope(p.xz, fine) + lies) * vec3(vec2(deep), deep * deep); { float open_ = mix(0.62, 1.0, film) - deep; if (!paved) water.xy += (drops_.xy + hits_.xy) * max(open_, 0.0); }      // a drop rings on wet tar too
         water.z += 0.0001 * deep * deep * smoothstep(0.004, 0.03, fine); float whole_ = water.z, glints = paved ? 0.40 : mix(0.65, 0.55, smoothstep(0.015, 0.07, fine)); vec2 calm = water.xy - 0.7 * drum.xy * deep; { vec2 g = glint(p.xz, fine, 1.15 * glints * water.z); g -= across_ * dot(g, across_) * 0.40; water.xy += g; } water.z *= 1.0 - glints;
         vec3 n0 = vec3(skin.x, sqrt(max(1.0 - dot(skin.xy, skin.xy), 0.0)), skin.y), n = normalize(mix(n0, vec3(0, 1, 0), 0.86 * film) - vec3(water.x, 0.0, water.y));
         if (dot(n, v) > -0.02) n = normalize(n - v * (dot(n, v) + 0.02));
@@ -263,12 +279,16 @@ void main() {
         float far = textureLod(uMirror, px / WIDER * shape + 0.5, 0.0).a; vec3 seen = p + w * far - eye * vec3(1.0, -1.0, 1.0); seen.y = -seen.y;
         vec2 to = viewPlace(seen) / WIDER * shape + 0.5; vec3 m = vec3(0.0);
         for (int i = -2; i <= 2; ++i) for (int j = -1; j <= 1; ++j) m += textureLod(uMirror, to + vec2(0.30 * float(j), 0.62 * float(i)) * max(b, 0.018), 0.0).rgb * (i == 0 ? 0.30 : abs(i) == 1 ? 0.22 : 0.13) * (j == 0 ? 0.5 : 0.25);
-        { float broken = clamp(fresnel(0.02, max(dot(normalize(vec3(0, 1, 0) - 1.7 * vec3(water.x, 0.0, water.y)), -v), 0.02)), 0.0, 1.0); got += vec3(0.200, 0.235, 0.255) * (max(dot(hits_.xy, look), 0.0) * 1.0 + max(dot(drops_.xy, look), 0.0) * 1.15) * max(deep, paved ? 0.0 : 0.62); if (runs > 0.0) { float face = dot(run_.xy, look); got += (vec3(0.062, 0.071, 0.078) + AMBER * vec3(0.10, 0.13, 0.22) * smoothstep(0.2, 1.0, p.x)) * (0.10 + smoothstep(0.02, 0.34, face)) * run_.z * smoothstep(0.02, 0.45, runs); } got += (paved ? vec3(0.052, 0.053, 0.053) * (0.45 + 1.1 * h3(ivec3(ivec2(floor(settAt(p.xz))), 71)).x) * (0.45 + 1.5 * pow(vnoise(p.xz * 52.0), 2.0)) : vec3(0.036, 0.041, 0.045)) * broken * mix(0.30, 1.0, film); }      // the night's own grey light, broken small
-        c += (got + m * breath(p + w * min(far, 40.0), -w, vec4(1.0), vec4(1.0)) * fresnel(0.04, nv) * (paved ? 2.6 : 1.0) * (1.0 - 0.6 * b)) * clear(t) * street.a;
+        { float broken = clamp(fresnel(0.02, max(dot(normalize(vec3(0, 1, 0) - 1.7 * vec3(water.x, 0.0, water.y)), -v), 0.02)), 0.0, 1.0); got += vec3(0.200, 0.235, 0.255) * (max(dot(hits_.xy, look), 0.0) * 1.0 + max(dot(drops_.xy, look), 0.0) * 1.15) * max(deep, paved ? 0.0 : 0.62); got += (paved ? vec3(0.052, 0.053, 0.053) * (0.45 + 1.1 * h3(ivec3(ivec2(floor(settAt(p.xz))), 71)).x) * (0.45 + 1.5 * pow(vnoise(p.xz * 52.0), 2.0)) : vec3(0.036, 0.041, 0.045)) * broken * mix(0.30, 1.0, film); }      // the night's own grey light, broken small
+        if (paved) got += halos(p, w) * fresnel(0.022, nv) * mix(1.5 * film + 5.0 * pool_, 2.4, smoothstep(0.02, 0.4, runs)) * smoothstep(0.55, 0.93, n0.y);
+        c += (got + m * breath(p + w * min(far, 40.0), -w, vec4(1.0), vec4(1.0)) * fresnel(0.04, nv) * (paved ? 4.2 + 5.0 * pool_ : 1.0) * (1.0 - 0.6 * b)) * clear(t) * street.a;
     }
     if (skin.w < 40.0) {
         vec3 v = viewRay(px), p = u_street_eye.xyz + v * skin.w; vec2 edge = pavement(p.xz); float upright = dot(skin.xy, skin.xy);
-        if (upright < 0.55) { vec3 light = lampsAt(p, v, reachA, reachB); c += light * sparks(vec2(at), skin.w, u_water.y) * smoothstep(40.0, 14.0, skin.w) * 1.6; if (skin.w < 7.0 && p.y < 0.2) c = mix(c, mix(light, dot(light, vec3(0.33)) * vec3(0.9, 1.02, 1.1), 0.6) * 0.42, 0.55 * froth(p.xz)); }
+        if (edge.x < 0.06 && edge.x > -1.9 && p.y > 0.02 && p.y < 0.20 && skin.w < 7.0) {      // every worn edge of the stone holds water, broken into beads that take the lamps and the sky
+            float ny = sqrt(max(1.0 - upright, 0.0)), arris = smoothstep(0.985, 0.93, ny) * smoothstep(0.12, 0.45, ny); if (arris > 0.0) { vec3 q = p * vec3(74.0, 90.0, 74.0) * (edge.x < -0.08 ? 2.1 : 1.0) + vec3(0.0, 0.25 * u_water.x, 0.0); float bead = vnoise3(q), many = smoothstep(0.32, 0.62, vnoise3(p * 11.0 + 4.0)); bead = pow(bead, 3.0) * 1.8 + 0.30 * pow(vnoise3(q * 2.3), 4.0);
+                vec3 n = normalize(vec3(skin.x, ny, skin.y) + 0.55 * (vec3(vnoise3(q * 0.8 + 9.0), vnoise3(q * 0.8 + 19.0), vnoise3(q * 0.8 + 29.0)) - 0.5)), w = reflect(v, n); c += (halos(p, w) * 0.9 + vec3(0.050, 0.066, 0.078) * smoothstep(-0.1, 0.6, w.y)) * (fresnel(0.04, max(dot(n, -v), 0.02)) * 2.0 + 0.10) * bead * mix(mix(0.05, 0.62, smoothstep(0.46, 0.68, vnoise3(p * 6.0 + 14.0))), mix(0.25, 1.0, many), smoothstep(-0.10, -0.05, edge.x)) * arris * 2.6; } }
+        if (upright < 0.55) { vec3 light = lampsAt(p, v, reachA, reachB); c += light * sparks(vec2(at), skin.w, u_water.y) * smoothstep(40.0, 14.0, skin.w) * (edge.x < 0.0 ? 3.4 : 1.6); if (skin.w < 7.0 && p.y < 0.2) c = mix(c, mix(light, dot(light, vec3(0.33)) * vec3(0.9, 1.02, 1.1), 0.6) * 0.42, 0.55 * froth(p.xz)); }
     }
     float away = min(skin.w, 60.0), haze = u_water.w;      // rain in the air: what is far pales, and every lamp has its glow in it
     if (haze > 0.0) {

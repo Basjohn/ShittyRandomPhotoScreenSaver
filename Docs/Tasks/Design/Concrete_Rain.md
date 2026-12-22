@@ -154,6 +154,19 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
   amber light from the street, every slab has its own wet face, a hit has two to four rings and none on stone. Strict
   audits, plate then own: ninth 6 and 7, tenth 6.5 and 7, eleventh 7 and 7.5 (quiet 8). It ends when the lead and a
   strict audit are content. Evidence `.artifacts/evidence/visualizers/concrete_rain/native/20261222_liquid/`.
+- [ ] 6d. **Motion, for the upscalers and for the orbit** (operator, 22 Dec: built with motion vectors in mind; before
+  step 7 and before the alley's own passes are final). Nothing writes motion yet. The contract is Extruded Bubble's
+  (`rendering/native/extruded_bubble_upscale.py`): colour, depth and an RGBA16F motion target at two thirds a side, a
+  jitter on every pass that draws them. The order of our passes already fits it:
+  - **Through the upscaler:** the kept street, the water on it and the leaves. The street's depth is kept already
+    (`uSkin.w`); its motion is the camera's alone, from this view and the one before (`VIEW_MEMBERS` gains its `prev_`
+    copies). Leaves have a motion of their own: their flight at the clock a frame earlier.
+  - **After it, at full size:** thick water, streaks, splashes, spray. Each lives a few frames and has no past to carry;
+    such things ghosted and lost their grain in Extruded Bubble.
+  - **Open:** what glints on the water moves without its surface moving. Try it without motion of its own first, then
+    judge ghosting at the voice's waves and the hits' rings by eye.
+  - **The same motion carries the kept light to the new view while the camera turns,** so an orbit keeps what it knows
+    and only fills what it uncovers. Now a turning view starts the street anew every frame. This is the larger gain.
 - [ ] 6c. **The alley** (Preset 2), same way, same bar.
 - [ ] 7. **All round and above**, then registration, Settings, Studio, two or three presets (amber night, neon side
   street, blue hour), cost, the live check.
