@@ -35,7 +35,9 @@ def test_existing_choice_and_tier_sentinels_keep_fixture_overlay():
     runs = dict(conventions_identity.mode_runs(mode, True))
     b = settings.acceptance_settings(mode, ':b', fixture)
     assert b['unrelated_test_key'] == 42
-    assert all(b[key] == value for key, value in runs[':b'].items() if runs[''].get(key) != value)
+    admitted = settings.admitted_settings_keys(mode)            # a newer control stays off (guide, 11.2)
+    assert all(b[key] == value for key, value in runs[':b'].items()
+               if runs[''].get(key) != value and key in admitted)
     tier = rs.CANONICAL_DETAIL
     selected = settings.acceptance_configuration(mode, rs.TIER_RUN + tier, fixture)
     assert selected.presentation.scene3d_detail == tier

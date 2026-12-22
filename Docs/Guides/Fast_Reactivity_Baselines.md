@@ -86,12 +86,12 @@ to the existing modes (operator, 19 Dec). So the two layers do different jobs.
 - **P stays minimal and is re-captured in batches.** Per mode it is the canonical window plus a pairwise branch set
   (decided 19 Dec, the operator asking for a middle ground): every value of every branch switch, and every pair of
   values of any two switches, appears in some run. Neon Lake's full product of 192 becomes 9 runs (about 19 min to about
-  1 min), Extruded Spectrum's 24 becomes 6 (7 before redundant rows were dropped). A drawing break that needs one switch
-  or two switches together is caught; only one that needs three or more at once can pass. The ladder it was chosen from,
-  cheapest first: the canonical window alone (misses any break in a branch drawing); plus all switches on and all off
-  (each switch drawn both ways, but a break visible only in a mix passes); pairwise; the full product. It is re-captured
-  once after each accepted batch of uplifts, or after a milestone (a Vulkan, Qt, driver or shader-compiler change),
-  queued with the displays off; never per feature.
+  1 min) (384 and 12 since rain, its eighth switch, 22 Dec), Extruded Spectrum's 24 becomes 6 (7 before redundant rows
+  were dropped). A drawing break that needs one switch or two switches together is caught; only one that needs three or
+  more at once can pass. The ladder it was chosen from, cheapest first: the canonical window alone (misses any break in
+  a branch drawing); plus all switches on and all off (each switch drawn both ways, but a break visible only in a mix
+  passes); pairwise; the full product. It is re-captured once after each accepted batch of uplifts, or after a milestone
+  (a Vulkan, Qt, driver or shader-compiler change), queued with the displays off; never per feature.
 - **The branch coverage contract (built 19 Dec).** `reactivity_settings.pairwise_rows` builds each set (a deterministic
   greedy pick, first row in product order that covers the most uncovered pairs) and
   `reactivity_store.uncovered_variants` judges it. For Neon Lake (`_neon_edges`: glow, sky, celestial body/rays, marks,
@@ -726,6 +726,9 @@ the proof's binding to the replay **built 20 Dec**. Tests: `tests/test_reactivit
   re-admission's replay check every selected run before any replay (`refuse_newer_features`). The refusal names the
   material key, each feature with its value and off value, and the capture's date. A newer feature at off replays, its
   names left out (`left_out`).
+- **The generated run moves only what it was admitted with.** Extruded Bubble's variant b moves every control of the
+  mode, so each new setting once made it a run its capture could not judge. It moves the keys of the 20 Dec record and
+  leaves a newer one off (`reactivity_settings.admitted_settings_keys`, 22 Dec).
 - **A newer feature gets its own proof by admission.** Its sentinel or window is admitted (2.3 and 4) and captured with
   its names. The older captures are never re-taken to include it; that would be a re-baseline, and a new feature is not
   a ground for one (9.2).

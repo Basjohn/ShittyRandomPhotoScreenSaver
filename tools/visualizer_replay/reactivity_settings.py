@@ -218,7 +218,18 @@ def _acceptance_presentation(mode: str, run_key: str | None) -> AcceptancePresen
     return AcceptancePresentation(mode, resolved)
 
 
+#: The run that moves every control of a mode (``owner_render_parity.VARIANTS['b']``).
+GENERATED_RUN = ':b'
+#: The Visualizer keys every mode read on 20 Dec 2026, when the stored runs were admitted. Never rewritten.
+ADMITTED_SETTINGS_KEYS = Path(__file__).resolve().parents[2] / 'tools/baselines/reactivity/settings_keys_20261220.json'
+
+
+def admitted_settings_keys(mode: str) -> set[str]:
+    return set(json.loads(ADMITTED_SETTINGS_KEYS.read_text(encoding='utf-8'))['modes'][mode])
+
+
 def acceptance_settings(mode: str, run_key: str | None, fixture_settings: dict | None) -> dict:
+    from core.settings.visualizer_mode_registry import filter_mode_read_settings
     from core.settings.visualizer_presets import get_custom_preset_index
     from tools.visualizer_replay import reactivity_store as rs
 
@@ -239,7 +250,13 @@ def acceptance_settings(mode: str, run_key: str | None, fixture_settings: dict |
                 if run_key not in runs:
                     raise ValueError(f'unknown acceptance sentinel {run_key!r}')
                 base = runs['']
-                settings.update({key: value for key, value in runs[run_key].items() if base.get(key) != value})
+                moved = {key: value for key, value in runs[run_key].items() if base.get(key) != value}
+                if run_key == GENERATED_RUN:
+                    # Every control moved, but only those there when the run was admitted: a newer one stays off and gets
+                    # a sentinel of its own (Fast_Reactivity_Baselines.md 11.2).
+                    newer = set(filter_mode_read_settings(mode, moved)) - admitted_settings_keys(mode)
+                    moved = {key: value for key, value in moved.items() if key not in newer}
+                settings.update(moved)
     settings.pop('scene3d_detail', None)  # retired Visualizer key is never a logical acceptance input
     # A proof selects its mode explicitly. Frozen authoring state may disable it;
     # leaving that map intact lets the real binding substitute another mode.
