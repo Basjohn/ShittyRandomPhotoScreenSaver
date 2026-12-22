@@ -1139,7 +1139,7 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
 
     # Header Fill/Text/Border are shared Widget Theme semantics. The old
     # family swatches are intentionally absent; legacy persisted colours can be
-    # normalized explicitly from General -> Style Overrides.
+    # normalized explicitly from Themes -> Style Overrides.
 
     # Background color
     bg_color_row = _aligned_row(appearance_inner, "Background Colour:")

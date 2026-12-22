@@ -47,7 +47,7 @@ class _Place:
 
 
 _PLACES: Final[Mapping[str, _Place]] = MappingProxyType({
-    "themes": _Place("themes"),
+    "themes": _Place("themes", {"section": "themes"}),
     "sources": _Place("sources", bucket=lambda tab: tab.feeds_toggle, sight=lambda tab: tab.ratio_frame),
     "widgets": _Place("widgets", {"subtab_id": "setup"}),
     "general": _Place("widgets", {"subtab_id": "defaults"}, lambda tab: tab._general_appearance_toggle,
@@ -59,8 +59,7 @@ _PLACES: Final[Mapping[str, _Place]] = MappingProxyType({
     # What opens over Settings, over a page that leaves room for it.
     "popups": _Place("scene3d"),
     "menus": _Place("display", {"section": "quality"}),
-    "colours": _Place("widgets", {"subtab_id": "defaults"}, lambda tab: tab._general_style_overrides_toggle,
-                      lambda tab: tab.widget_header_fill_btn),
+    "colours": _Place("themes", {"section": "overrides"}),
 })
 
 

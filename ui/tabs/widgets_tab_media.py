@@ -409,7 +409,7 @@ def build_media_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
 
     # Header appearance is one shared Widget Theme semantic. Media no longer
     # exposes a higher-precedence family colour bucket; the explicit reset action
-    # in General -> Style Overrides handles old persisted family colours.
+    # in Themes -> Style Overrides handles old persisted family colours.
 
     tab.media_show_album = QCheckBox("Show Album Line")
     tab.media_show_album.setProperty("circleIndicator", True)

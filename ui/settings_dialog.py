@@ -41,6 +41,7 @@ from ui.settings_tabs import (
     settings_tab_descriptors,
     settings_tab_pill,
 )
+from ui.tabs.themes_tab import ThemesTab
 from ui.styled_popup import StyledPopup
 from ui.tabs import shared_styles
 from ui.widgets.control_shadow import (
@@ -1257,11 +1258,17 @@ class SettingsDialog(QDialog):
     def _create_layout_tab(self) -> QWidget:
         from ui.onboarding.layout_page import LayoutPage
         page = LayoutPage(self._settings, parent=self.content_stack)
-        page.widgetsWritten.connect(self._reload_widgets_tab_after_layout_write)
+        page.widgetsWritten.connect(self._reload_widgets_tab_after_write)
         return page
 
-    def _reload_widgets_tab_after_layout_write(self) -> None:
-        """Layout wrote positions/routes: a Widgets page built earlier follows them (1D.12 A).
+    def _create_themes_tab(self) -> QWidget:
+        page = ThemesTab(self._settings, parent=self.content_stack)
+        page.style_overrides.widgetsWritten.connect(self._reload_widgets_tab_after_write)
+        return page
+
+    def _reload_widgets_tab_after_write(self) -> None:
+        """Another page wrote what the Widgets page shows (Layout: positions and routes, 1D.12 A; Style Overrides: the
+        widgets' own colours): one built earlier follows it.
 
         Without this the built page kept its old position combo (a moved widget never read CUSTOM, a reset one
         kept reading it) and the page's next save wrote that stale position back over the Layout tab's.
