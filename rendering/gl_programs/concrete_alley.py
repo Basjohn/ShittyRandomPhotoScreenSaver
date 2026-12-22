@@ -104,11 +104,11 @@ float cable(vec3 p, vec3 a, vec3 b, float sag, float r) { float t = clamp((p.x -
 float mapAlley(vec3 p, out int id) {
     id = ROAD; float d = p.y, one;
     if (p.x < LEFT + 0.4 && p.z < STEP + 0.3) {      // the left wall, its window, a door further on, a downpipe
-        vec2 w = abs(p.zy - PANE.zy) - PANE_HALF; one = max(p.x - LEFT + mix(0.004, bricks(p.zy, brickAt(p)), smoothstep(0.0, 0.05, max(w.x, w.y))), p.y - 9.0); float hole = max(max(w.x, w.y), LEFT - 0.17 - p.x);
-        vec2 door_ = abs(p.zy - vec2(12.8, 1.95)) - vec2(0.95, 2.0); one = max(one, -max(max(w.x, w.y), LEFT - 0.40 - p.x)); one = max(one, -max(max(door_.x, door_.y), LEFT - 0.24 - p.x)); one = max(one, p.z - STEP);
+        vec2 w = abs(p.zy - PANE.zy) - PANE_HALF; one = max(p.x - LEFT + mix(0.004, bricks(p.zy, brickAt(p)), smoothstep(0.0, 0.05, max(w.x, w.y))), p.y - 9.0); float hole = max(max(w.x, w.y), LEFT - 0.12 - p.x);
+        vec2 door_ = abs(p.zy - vec2(12.8, 1.95)) - vec2(0.95, 2.0); one = max(one, -max(max(w.x, w.y), LEFT - 0.26 - p.x)); one = max(one, -max(max(door_.x, door_.y), LEFT - 0.24 - p.x)); one = max(one, p.z - STEP);
         if (one < d) { d = one; id = BRICK; }
-        one = max(max(w.x, w.y), abs(p.x - LEFT + 0.30) - 0.02); if (one < d) { d = one; id = GLASS; }
-        if (max(w.x, w.y) < 0.3) { float b = 1e3, c = 1e3; for (int i = 0; i < 10; ++i) b = min(b, length(vec2(p.x - LEFT + 0.10, p.z - BARS[i])) - THICK[i]); for (int i = 0; i < 6; ++i) c = min(c, max(abs(p.y - ACROSS[i]) - DEEP[i], abs(p.x - LEFT + 0.24) - 0.03)); one = min(max(b, w.y), max(c, w.x)); if (one < d) { d = one; id = IRON; } }
+        one = max(max(w.x, w.y), abs(p.x - LEFT + 0.17) - 0.02); if (one < d) { d = one; id = GLASS; }
+        if (max(w.x, w.y) < 0.3) { float b = 1e3, c = 1e3; for (int i = 0; i < 10; ++i) b = min(b, length(vec2(p.x - LEFT + 0.10, p.z - BARS[i])) - THICK[i]); for (int i = 0; i < 6; ++i) c = min(c, max(abs((p.y - 0.9) * 1.026 + 0.9 - ACROSS[i]) - DEEP[i], abs(p.x - LEFT + 0.13) - 0.025)); one = min(max(b, w.y), max(c, w.x)); if (one < d) { d = one; id = IRON; } }
         one = box(p - vec3(LEFT + 0.06, PANE.y - PANE_HALF.y - 0.05, PANE.z), vec3(0.13, 0.05, PANE_HALF.x + 0.16), 0.01) + (gCoarse ? 0.0 : 0.012 * vnoise3(p * 17.0)); if (one < d) { d = one; id = STONE; }
         one = box(p - vec3(LEFT + 0.01, PANE.y + PANE_HALF.y + 0.10, PANE.z), vec3(0.035, 0.09, PANE_HALF.x + 0.10), 0.01) + (gCoarse ? 0.0 : 0.012 * smoothstep(0.012, 0.004, abs(fract(p.z / 0.075) - 0.5) * 0.075) + 0.008 * vnoise3(p * 21.0)); if (one < d) { d = one; id = STONE; }
         one = max(door_.x, door_.y); one = max(one, abs(p.x - LEFT + 0.25) - 0.03); if (one < d) { d = one; id = DOOR; }
@@ -175,8 +175,8 @@ Stuff stuffAt(vec3 p, inout int id, float t) {
             s.colour = mix(s.colour, vec3(0.95, 1.02, 1.08), 0.8 * wash * (1.0 - 0.5 * mortar)); s.glow += vec3(0.013, 0.017, 0.019) * wash * (1.0 - 0.6 * mortar) * smoothstep(3.7, 2.2, p.y); }
         s.normal = normalize(s.normal + 0.015 * (vec3(vnoise3(p * 85.0), vnoise3(p * 85.0 + 31.0), vnoise3(p * 85.0 + 67.0)) - 0.5));
     } else if (id == GLASS) {      // a lit room behind wet panes: warm below, drawn blinds, rain running over
-        vec2 q = vec2(0.0, 0.9) + (p.zy - vec2(0.0, 0.9)) / 1.073; float streak = 0.55 * vnoise(vec2(q.x * 52.0 + 2.0 * vnoise(q * 5.0), q.y * 1.7)) + 0.45 * vnoise(vec2(q.x * 83.0, q.y * 6.0)), mottle = fbm(q * vec2(9.0, 5.0)), bead = 6.0 * pow(vnoise(q * 95.0), 7.0) * step(0.45, vnoise(q * 31.0 + 5.0));
-        vec2 a = (q - vec2(4.90, 3.14)) / vec2(0.17, 0.32), c = (q - vec2(6.10, 3.06)) / vec2(0.13, 0.24); float room = 0.80 * exp(-0.8 * dot(a, a)) + 0.24 * exp(-0.55 * length(a)) + 0.26 * exp(-1.0 * dot(c, c)) + 0.10 * exp(-0.55 * length(c)) + 0.012 + 0.010 * smoothstep(1.7, 2.6, q.y); room *= smoothstep(4.06, 3.98, p.y);
+        vec2 q = vec2(0.0, 0.9) + (p.zy - vec2(0.0, 0.9)) / 1.041; float streak = 0.55 * vnoise(vec2(q.x * 52.0 + 2.0 * vnoise(q * 5.0), q.y * 1.7)) + 0.45 * vnoise(vec2(q.x * 83.0, q.y * 6.0)), mottle = fbm(q * vec2(9.0, 5.0)), bead = 6.0 * pow(vnoise(q * 95.0), 7.0) * step(0.45, vnoise(q * 31.0 + 5.0));
+        vec2 a = (q - vec2(4.90, 3.14)) / vec2(0.17, 0.32), c = (q - vec2(6.10, 3.06)) / vec2(0.13, 0.24); float room = 0.80 * exp(-0.8 * dot(a, a)) + 0.12 * exp(-0.60 * length(a)) + 0.26 * exp(-1.0 * dot(c, c)) + 0.05 * exp(-0.55 * length(c)) + 0.010 + 0.010 * smoothstep(1.7, 2.6, q.y); room *= smoothstep(4.06, 3.98, p.y);
         s.colour = vec3(0.01); s.rough = 0.16; s.soak = 0.0; s.glow = mix(vec3(1.0, 0.63, 0.34), vec3(1.0, 0.82, 0.55), smoothstep(0.1, 1.2, room)) * room * (0.45 + 1.0 * smoothstep(0.30, 0.72, streak)) * (0.35 + 1.3 * smoothstep(0.30, 0.70, mottle)) * (0.25 + 1.6 * smoothstep(0.30, 0.75, 0.55 * vnoise(q * vec2(34.0, 24.0) + 3.0 * vnoise(q * 9.0)) + 0.45 * vnoise(q * vec2(88.0, 61.0)))) + vec3(1.0, 0.78, 0.50) * bead * (0.004 + 0.9 * room) * step(p.y, 4.0);
     } else if (id == SKIP) {
         bool lid; skip(p, lid); vec3 q = skipSpace(p); float wear = fbm3(p * vec3(5.0, 3.0, 5.0)), grime = vnoise(vec2((q.x - q.z) * 21.0, q.y * 1.3)); bool front = q.z < 0.03;
