@@ -95,6 +95,24 @@ Item {
                                 cursorShape: Qt.PointingHandCursor; onClicked: studio.selectPart(aboveText.key) }
                 }
             }
+            Row {                       // where this user does not see the theme's value
+                id: personalLine
+                objectName: "personalLine"
+                readonly property var style: area.part ? (area.origin.personal || {}) : ({})
+                visible: style.text !== undefined
+                width: parent.width
+                spacing: 8
+                Text { text: "Your Style Override"; color: shell.cText; font.pixelSize: shell.fontBase - 1; font.bold: true
+                       anchors.verticalCenter: parent.verticalCenter }
+                Swatch { colours: personalLine.style.swatches || []; anchors.verticalCenter: parent.verticalCenter }
+                Text { objectName: "personalText"; width: parent.width - x; elide: Text.ElideRight
+                       text: personalLine.style.text || ""; color: shell.cText; font.pixelSize: shell.fontBase - 1
+                       anchors.verticalCenter: parent.verticalCenter }
+                HoverHandler { id: personalHover }
+                C.ToolTip.visible: personalHover.hovered
+                C.ToolTip.text: "What you see there instead. It is yours, not the theme's: the preview shows the theme alone."
+                C.ToolTip.delay: 500
+            }
             Item {
                 visible: area.set
                 width: parent.width; height: 20

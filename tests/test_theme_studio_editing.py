@@ -5,7 +5,7 @@ no window is shown and no preview process starts.
 """
 from __future__ import annotations
 
-from dataclasses import replace
+from dataclasses import fields, is_dataclass, replace
 import random
 import time
 
@@ -36,8 +36,9 @@ class Desk:
     origin = theme_name = ""
     surface = None
 
-    def __init__(self, theme) -> None:
+    def __init__(self, theme, styles=None) -> None:
         self.session = StudioEditSession(d.DraftFields(), d.DraftStore(theme))
+        self.styles = styles or {}
         self.frames = 0
 
     def show_view(self) -> None:
@@ -47,15 +48,19 @@ class Desk:
         self.frames += 1
 
 
-@pytest.fixture
-def studio(qt_app):
+def open_desk(styles=None):
     from ui.studio.appearance.bridge import AppearanceBridge
 
-    desk = Desk(a_theme())
+    desk = Desk(a_theme(), styles)
     bridge = AppearanceBridge(desk)
     desk.session.subscribe(bridge.on_session_changed)
     bridge.session = desk.session
     return bridge
+
+
+@pytest.fixture
+def studio(qt_app):
+    return open_desk()
 
 
 def rows(bridge, kind: str) -> dict[str, dict]:
@@ -317,6 +322,128 @@ def test_a_part_that_inherits_the_colour_is_no_place_of_its_own(red):
     red.selectPart(SURFACE)
     red.openColour()
     assert red._panel == "colours" and rows(red, "set")["#C90B15"]["selected"]
+
+
+# the user's own Style Overrides ----------------------------------------------------------------------------------------------------
+
+def _changed(default):
+    """A value the user could have chosen instead of ``default``."""
+    if isinstance(default, (list, tuple)):
+        return [(channel + 57) % 256 for channel in default[:3]] + [201]
+    return round(default / 2, 3) if default else 0.5
+
+
+def _style_of(section: str, widgets: dict):
+    """What the product makes of ``section``'s settings under the active theme, before anything is drawn."""
+    from rendering.quick.widgets import (
+        abandonment_issues, achievement_pulse, clock, feeds, friend_pulse, games_you_follow, gmail, media, reddit,
+        system_audio_osd, system_stats, weather,
+    )
+
+    if section.startswith("feeds_"):
+        return feeds.FeedPresentationConfig.from_widgets_mapping(widgets, widget_id=section)
+    if section.startswith("clock"):
+        return clock.ClockPresentationConfig.from_widgets_mapping(section, widgets)
+    if section.startswith("reddit"):
+        return reddit.RedditPresentationConfig.from_widgets_mapping(widgets, widget_id=section)
+    if section == "steam_progress":
+        return games_you_follow.followed_card_style(widgets)
+    return {
+        "media": media.MediaPresentationConfig, "gmail": gmail.GmailPresentationConfig,
+        "weather": weather.WeatherPresentationConfig, "friend_pulse": friend_pulse.FriendPulsePresentationConfig,
+        "abandonment_issues": abandonment_issues.AbandonmentIssuesPresentationConfig,
+        "achievement_pulse": achievement_pulse.AchievementPulsePresentationConfig,
+        "system_stats": system_stats.SystemStatsPresentationConfig,
+        "system_audio_osd": system_audio_osd.SystemAudioOSDConfig,
+    }[section].from_widgets_mapping(widgets)
+
+
+def _colours_in(style, at: str = "") -> dict[str, tuple[int, int, int]]:
+    from PySide6.QtGui import QColor
+
+    found = {}
+    for field in fields(style):
+        value, name = getattr(style, field.name), f"{at}.{field.name}"
+        if is_dataclass(value):
+            found |= _colours_in(value, name)
+        elif isinstance(value, tuple) and len(value) == 4 and all(type(channel) is int for channel in value):
+            found[name] = value[:3]
+        elif isinstance(value, QColor):
+            found[name] = value.getRgb()[:3]
+    return found
+
+
+@pytest.fixture
+def a_theme_of_unlike_colours():
+    """The active Widget theme says every colour itself, no two alike: a colour that is drawn tells its role."""
+    from ui.widget_theme_active import get_active_widget_theme, set_active_widget_theme
+    from ui.widget_visual_roles import WIDGET_THEME_OPTIONAL_COLOR_ROLES
+
+    before = get_active_widget_theme()
+    roles = [*before.colors, *(role for role in WIDGET_THEME_OPTIONAL_COLOR_ROLES if role not in before.colors)]
+    colours = {role: Rgba(11, 100 + at // 100, at % 100, 255) for at, role in enumerate(roles)}
+    set_active_widget_theme(replace(before, colors=colours))
+    yield {colour.as_tuple()[:3]: role for role, colour in colours.items()}
+    set_active_widget_theme(before)
+
+
+def test_an_override_of_a_colour_is_told_exactly_where_the_theme_no_longer_reaches(a_theme_of_unlike_colours):
+    """Every colour setting of every widget, one at a time, against what the widget's own style resolves to."""
+    from core.settings.default_contract import get_raw_default_settings
+    from ui.studio.appearance.own_styles import own_styles
+
+    defaults = get_raw_default_settings()["widgets"]
+    defaults["clock"]["show_background"] = True         # without its card an analogue clock takes no colour of a theme
+    assert own_styles(defaults, {}) == {}, "an untouched profile stands over nothing"
+    told = 0
+    for section, values in defaults.items():
+        if not isinstance(values, dict) or "color" not in values or section == "shadows":
+            continue
+        followed = _colours_in(_style_of(section, defaults))
+        for key, default in values.items():
+            if not (key.endswith("_color") or key in ("color", "bg_opacity", "border_opacity")) \
+                    or (section, key) == ("steam_progress", "color"):       # its text is resolved by its model, not here
+                continue
+            stored = {**defaults, section: {**values, key: _changed(default)}}
+            drawn = _colours_in(_style_of(section, stored))
+            lost = {a_theme_of_unlike_colours[colour] for name, colour in followed.items()
+                    if drawn[name] != colour and colour in a_theme_of_unlike_colours}
+            styles = own_styles(stored, {})
+            assert lost <= {name.removeprefix("widgets.colors.") for name in styles}, (section, key)
+            assert bool(styles) == bool(lost), (section, key)
+            told += bool(lost)
+    assert told > 60
+
+
+def test_the_general_overrides_stand_over_every_card_and_offsets_are_told_as_added():
+    from ui.studio.appearance.own_styles import own_styles
+
+    found = own_styles({"global": {
+        "card_border_width_px": 7, "surface_material": "mica", "header_surface_mode": "glass", "widget_opacity_adjust": 0.25,
+        "border_surface_mode": "inherit"}, "gmail": {"color": [255, 255, 255, 230], "surface_material": "acrylic"}},
+        {"settings_borders": "borderless"})
+    assert {key: styles[0].text for key, styles in found.items() if key.endswith("border.width")} == {
+        key: "7 px" for key in PARTS if key.endswith("card.border.width")}
+    material = found["widgets.roles.card.material"]
+    assert [(style.text, style.widgets) for style in material] == [("Mica", ()), ("Acrylic", ("Gmail",))]
+    assert found["widgets.roles.header.material"][0].text == "Glass" and "widgets.roles.card.border.material" not in found
+    assert found["widgets.roles.card.opacity"][0].text == "+25% on Top"
+    assert found["settings.roles.border.shown"] and found["settings.colors.panel.border"][0].text == "No Borders"
+    assert "settings.colors.popup.input.focus_border" not in found, "feedback of the keyboard focus stays"
+
+
+def test_the_editor_says_what_this_user_sees_instead_and_the_theme_never_takes_it(qt_app):
+    from ui.studio.appearance.own_styles import OwnStyle
+
+    bridge = open_desk({FILL: (OwnStyle("#010203", ("#ff010203",), ("Media",)), OwnStyle("#040506", ("#ff040506",), ("Gmail",))),
+                        WIDTH: (OwnStyle("7 px"),)})
+    bridge.selectPart(WIDTH)
+    assert bridge._origin["personal"]["text"] == "7 px"
+    bridge.selectPart(FILL)
+    assert bridge._origin["personal"] == {"swatches": ["#ff010203", "#ff040506"], "text": "2 Values in Media and Gmail"}
+    assert bridge._editor and bridge.session.values[FILL] == [1, 2, 3, 0], "shown and edited is the theme's own"
+    bridge.selectPart(SURFACE)
+    assert bridge._origin["personal"] == {}
 
 
 # the shell ----------------------------------------------------------------------------------------------------------------------

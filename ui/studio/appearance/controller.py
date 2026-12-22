@@ -16,6 +16,7 @@ from core.logging.logger import get_logger
 from ui.appearance_theme import AppearanceTheme, appearance_to_payload
 from ui.studio.appearance.bridge import AppearanceBridge
 from ui.studio.appearance.draft import NAME, DraftFields, DraftStore, draft_theme
+from ui.studio.appearance.own_styles import OwnStyle
 from ui.studio.appearance.preview_link import PreviewFrame, PreviewLink, end_all
 from ui.studio.appearance.preview_views import SETTINGS, preview_view
 from ui.studio.editor_controller import EditorController
@@ -49,13 +50,14 @@ class StageImages(QQuickImageProvider):
 
 class AppearanceController(EditorController):
     """One theme's authoring session. ``make_link``: a new, unstarted ``PreviewLink``. ``origin``: what the theme is, in
-    a few words, for the header."""
+    a few words, for the header. ``styles``: where this user's Style Overrides stand over a theme (``own_styles``)."""
 
     def __init__(self, theme: AppearanceTheme, presence, surface_factory, *, make_link: Callable[[], PreviewLink],
-                 origin: str = "", theme_provider: Callable[[], Mapping[str, str]] | None = None, motion=None) -> None:
+                 origin: str = "", styles: Mapping[str, tuple[OwnStyle, ...]] | None = None, theme_provider: Callable[[], Mapping[str, str]] | None = None, motion=None) -> None:
         super().__init__(presence, surface_factory, theme_provider=theme_provider, motion=motion)
         self._theme = theme
         self.origin = origin
+        self.styles = styles or {}
         self._make_link = make_link
         self.link: PreviewLink | None = None
         self.images = StageImages()

@@ -41,7 +41,7 @@ class AppearanceBridge(EditorBridge):
         self._busy = ""
         self._stopped = ""
         self._panel = PARTS_PANEL
-        self.parts, self.colours = PartsPanel(controller.session), ColoursPanel(controller.session)
+        self.parts, self.colours = PartsPanel(controller.session, controller.styles), ColoursPanel(controller.session)
         self.parts.scope = preview_view(self._workspace).scope
         self._part_rows = RowList(self, self.parts.state)
         self._colour_rows = RowList(self, self.colours.state)

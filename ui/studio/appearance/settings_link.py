@@ -37,6 +37,7 @@ def open_theme_studio(page, *, surface_factory=None, presence=None, make_link=No
     """Open (or raise) the one Studio over the Settings window ``page`` is in."""
     from ui.appearance_selection import resolve_stored_appearance
     from ui.studio.appearance.controller import AppearanceController
+    from ui.studio.appearance.own_styles import own_styles
     from ui.studio.settings_entry import open_from_settings, settings_anchor, settings_motion, settings_presence
     from ui.studio.theme import studio_theme
 
@@ -53,6 +54,7 @@ def open_theme_studio(page, *, surface_factory=None, presence=None, make_link=No
     theme = resolve_stored_appearance(settings).theme
     controller = AppearanceController(
         theme, presence or settings_presence(page), surface_factory, origin=_origin(theme.theme_id),
+        styles=own_styles(settings.get("widgets"), settings.get("ui")),
         make_link=make_link or (lambda: preview_link_for(settings)), theme_provider=studio_theme,
         motion=settings_motion(settings))
     return open_from_settings(page, controller)

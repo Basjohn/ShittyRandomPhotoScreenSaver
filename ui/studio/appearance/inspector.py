@@ -12,6 +12,7 @@ from typing import Any, Final
 
 from ui.studio.appearance.colour_sets import ColourUse, Rgb, colour_sets, colour_uses, recoloured
 from ui.studio.appearance.draft import NAME, SPARSE
+from ui.studio.appearance.own_styles import OwnStyle
 from ui.studio.appearance.part_fields import (
     GRADIENT_STOPS_MOST, argb_text, controls, edited, has_picker, hex_text, parse_hex, shown, summary, swatches,
 )
@@ -27,6 +28,12 @@ def _row(kind: str, row_id: str, title: str, **more: Any) -> Row:
     return {"kind": kind, "rowId": row_id, "title": title, "icon": "", "open": False, **more}
 
 
+def _listed_names(names: list[str], most: int = 3) -> str:
+    if len(names) > most:
+        names = [*names[:most - 1], f"{len(names) - most + 1} More"]
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
+
+
 def _words(text: str) -> list[str]:
     return text.lower().split()
 
@@ -36,8 +43,9 @@ class PartsPanel:
 
     FILTERS: Final = (("all", "All"), ("own", "Set Here"), ("changed", "Changed"))
 
-    def __init__(self, session: Any) -> None:
+    def __init__(self, session: Any, styles: Mapping[str, tuple[OwnStyle, ...]]) -> None:
         self._session = session
+        self._styles = styles                           # this user's own, over the parts of any theme
         self.scope = BUCKETS[0].scope
         self.filter = "all"
         self.search = ""
@@ -144,7 +152,8 @@ class PartsPanel:
             return {}
         values, baseline = self._session.values, self._session.baseline_values
         own = values[part.key]
-        found = {"own": own is not None, "changed": own != baseline[part.key], "followers": self._followers_text(part)}
+        found = {"own": own is not None, "changed": own != baseline[part.key], "followers": self._followers_text(part),
+                 "personal": self._personal(part)}
         if part.key in SPARSE:
             above = resolved(values, part.key, without_own=True)
             source = PARTS.get(above.source)
@@ -157,6 +166,16 @@ class PartsPanel:
         found["original"] = {"swatches": swatches(part, original), "text": summary(part, original)} \
             if original is not None else {"swatches": [], "text": "Inherited"}
         return found
+
+    def _personal(self, part: Part) -> dict[str, Any]:
+        """What this user sees instead of the part's value, where a Style Override of theirs stands over it."""
+        styles = self._styles.get(part.key, ())
+        if not styles:
+            return {}
+        names = list(dict.fromkeys(name for style in styles for name in style.widgets))
+        where = "" if any(not style.widgets for style in styles) else "in " + _listed_names(names)
+        said = styles[0].text if len(styles) == 1 else f"{len(styles)} Values"
+        return {"swatches": [colour for style in styles[:3] for colour in style.colours], "text": " ".join((said, where)).strip()}
 
     @staticmethod
     def _name_from(part: Part, source: Part) -> str:
