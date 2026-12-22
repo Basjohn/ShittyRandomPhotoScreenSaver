@@ -150,5 +150,5 @@ def test_every_shadow_on_the_shelf_is_read_with_the_tier_s_taps():
     from rendering.gl_programs import extruded_bubble_shelf as texts
 
     reads = [call for text in (texts._ROCK_MAP_GLSL, texts._KELP_MAP_GLSL)
-             for call in re.findall(r"return lightDepthLit\((.*)\);", text)]
+             for call in re.findall(r"lightDepthLit\((.*)\);", text)]
     assert len(reads) == 2 and all("int(shelf_map.w)" in call for call in reads)

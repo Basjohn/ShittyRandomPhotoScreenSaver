@@ -17,7 +17,7 @@ from typing import Any
 MAP_SIDES = {"High": 2048, "Balanced": 1536, "Performance": 1024, "KAK": 1024}
 MAP_TAPS = {"High": 16, "Balanced": 12, "Performance": 8, "KAK": 6}
 #: The widest a shadow's edge is looked for, as a share of the map.
-WIDEST = 14.0 / 2048.0
+WIDEST = 22.0 / 2048.0
 #: Shadow Softness, none to all of it: half the sun's width at a distance of one, so how fast an edge widens.
 SUN_WIDTHS = (0.002, 0.032)
 #: The bright water stands nearer the middle of the view than the sun that casts: turned this far round (degrees) and as
