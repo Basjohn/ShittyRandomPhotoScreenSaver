@@ -824,6 +824,8 @@ def build(output: Path, jobs: int, dry_run: bool, *,
     identity = validate_linux_product_native(REPO, native_artifact, product_commit, native_run_id, native_run_attempt, native_run_receipt)
     subprocess.run([sys.executable, str(REPO / "tools" / "regen_qrc.py"), "--python", sys.executable], cwd=REPO, check=True)
     subprocess.run([sys.executable, *args], cwd=REPO, check=True)
+    from tools.frozen_build_audit import refuse_player
+    refuse_player(nuitka_report_path(build_dir))
     # Nuitka's standalone folder follows the source entrypoint (main/main_dashboard), not necessarily --output-filename.
     candidates = [folder for folder in build_dir.glob("*.dist") if (folder / binary).is_file()]
     if len(candidates) != 1:

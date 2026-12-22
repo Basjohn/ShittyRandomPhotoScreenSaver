@@ -1,0 +1,226 @@
+"""The audio core's build (``tools/audio_module_build.py``, ``.github/workflows/audio-module.yml``) and the refusal that
+keeps the music player out of every Screensaver and Dashboard. No build, no import of the module, no device."""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+from smp.audio import loader
+from tests.test_native_linux_remote_artifact import image
+from tools import audio_module_build as audio
+from tools import frozen_build_audit as audit
+from tools import github_remote_build as remote
+
+ROOT = Path(__file__).resolve().parents[1]
+TOKEN = "20261223_120000_000001"
+COMMIT = "a" * 40
+LINUX = remote.AUDIO_TARGETS["audio_module_linux"]
+WORKFLOW = ROOT / ".github" / "workflows" / remote.AUDIO_WORKFLOW_FILE
+
+
+def _elf(monkeypatch, needed: tuple[str, ...], **kwargs) -> bytes:
+    monkeypatch.setattr("tests.test_native_linux_remote_artifact.NAMES", needed)
+    return image(**kwargs)
+
+
+@pytest.fixture
+def built(tmp_path, monkeypatch):
+    """A runner's finished Linux build: the staged module, a licence text, the log, the check and the manifest."""
+    root = tmp_path / "staging"
+    build = tmp_path / "build"
+    (build / audio.LICENCES_DIR).mkdir(parents=True)
+    (build / Path(LINUX.primary).name).write_bytes(_elf(monkeypatch, ("libstdc++.so.6", "libc.so.6")))
+    (build / audio.LICENCES_DIR / "codec.txt").write_text("licence", encoding="utf-8")
+    audio.stage(root, build, LINUX)
+    contract = audio.contract(lambda name: (ROOT / name).read_text(encoding="utf-8"))
+    module = root / "release" / LINUX.primary
+    check = {"ok": True, "checks": {"loads": True}, "module_sha256": hashlib.sha256(module.read_bytes()).hexdigest(),
+             "runtime_info": {"module": LINUX.module_name, "abi": contract["native_abi"], "platform": "linux",
+                              "py_limited_api": contract["py_limited_api"], "architecture": "x86_64",
+                              "compiler": {"id": "gcc", "version": 110400}}}
+    logs = root / "logs"
+    logs.mkdir()
+    (logs / f"{LINUX.key}_build_{TOKEN}.log").write_text("compiled", encoding="utf-8")
+    (logs / f"{LINUX.key}_check_{TOKEN}.json").write_text(json.dumps(check), encoding="utf-8")
+    monkeypatch.setattr(remote, "audio_contract_at_commit", lambda *_args: contract)
+    monkeypatch.setattr(remote, "_git", lambda *_args: COMMIT)
+    (root / "versioning.py").write_text('APP_VERSION = "1.2.3"\n', encoding="utf-8")
+    manifest = remote.build_manifest(root, LINUX.key, commit=COMMIT, token=TOKEN, run_id="42", run_attempt="1")
+    (root / remote.MANIFEST_NAME).write_text(json.dumps(manifest), encoding="utf-8")
+
+    def validate(**changes):
+        return remote.validate_staging(root, LINUX.key, **{
+            "commit": COMMIT, "version": "1.2.3", "token": TOKEN, "audio_contract": contract,
+            "expected_run_id": "42", "expected_run_attempt": "1", **changes})
+
+    validate.root, validate.contract, validate.module, validate.check = root, contract, module, check
+    return validate
+
+
+def _rewrite(built, *, module: bytes | None = None, check: dict | None = None, **fields) -> None:
+    """Alter the finished build consistently: files, their hashes and the manifest agree, only the fact differs."""
+    manifest = json.loads((built.root / remote.MANIFEST_NAME).read_text(encoding="utf-8"))
+    if module is not None:
+        built.module.write_bytes(module)
+    if check is not None:
+        (built.root / "logs" / f"{LINUX.key}_check_{TOKEN}.json").write_text(json.dumps(check), encoding="utf-8")
+    for name in manifest["files"]:
+        data = (built.root / name).read_bytes()
+        manifest["files"][name] = {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+    manifest.update(fields)
+    (built.root / remote.MANIFEST_NAME).write_text(json.dumps(manifest), encoding="utf-8")
+
+
+def test_a_whole_checked_build_of_the_commit_is_accepted_with_its_licences(built):
+    manifest = built()
+    assert manifest["native_abi"] == built.contract["native_abi"]
+    assert any(name.endswith("licences/codec.txt") for name in manifest["files"])
+
+
+def test_another_commit_abi_or_run_is_refused(built):
+    for changes in ({"commit": "b" * 40}, {"expected_run_id": "43"}, {"expected_run_attempt": "2"},
+                    {"expected_run_id": None}, {"audio_contract": None},
+                    {"audio_contract": {**built.contract, "native_abi": built.contract["native_abi"] + 1}}):
+        with pytest.raises(remote.RemoteBuildError):
+            built(**changes)
+
+
+def test_a_failed_check_or_a_check_of_another_file_is_refused(built):
+    for check in ({**built.check, "ok": False}, {**built.check, "checks": {}},
+                  {**built.check, "checks": {"loads": True, "another ABI is refused": False}},
+                  {**built.check, "module_sha256": "0" * 64}, {"ok": True}):
+        _rewrite(built, check=check)
+        with pytest.raises(remote.RemoteBuildError):
+            built()
+    _rewrite(built, check=built.check)
+    built()                                                                 # the control: put back, it passes again
+
+
+def test_a_module_that_needs_more_than_the_system_has_is_refused(built, monkeypatch):
+    for data, reason in ((_elf(monkeypatch, ("libc.so.6", "libavcodec.so.61")), "libavcodec"),
+                         (_elf(monkeypatch, ("libc.so.6",), version="GLIBC_2.38"), "GLIBC_2.38"),
+                         (_elf(monkeypatch, ("libc.so.6",), runpath="/home/runner/lib"), "search path"),
+                         (b"no library at all", "no linux-x86_64 library")):
+        _rewrite(built, module=data, check={**built.check, "module_sha256": hashlib.sha256(data).hexdigest()})
+        with pytest.raises(remote.RemoteBuildError, match=reason):
+            built()
+
+
+def test_a_windows_module_may_import_only_what_every_windows_has(monkeypatch, tmp_path):
+    module = tmp_path / "m.pyd"
+    monkeypatch.setattr(audio, "read_imports", lambda _path: {"kernel32.dll": (), "python3.dll": ()})
+    assert audio.file_problems(module, "windows-x86_64") == []
+    monkeypatch.setattr(audio, "read_imports", lambda _path: {"kernel32.dll": (), "msvcp140.dll": ()})
+    assert audio.file_problems(module, "windows-x86_64") == ["it needs msvcp140.dll"]
+    monkeypatch.undo()
+    module.write_bytes(b"no library at all")
+    assert audio.file_problems(module, "windows-x86_64")
+
+
+def test_the_module_and_its_loader_speak_the_same_abi():
+    assert audio.contract(lambda name: (ROOT / name).read_text(encoding="utf-8"))["native_abi"] == loader.EXPECTED_ABI
+
+
+def test_the_targets_are_their_own_and_place_the_module_where_the_loader_looks():
+    from tools import build_runner
+
+    assert not set(remote.AUDIO_TARGETS) & (set(remote.TARGETS) | set(remote.MODULE_TARGETS))
+    offered = {job.key for mode in ("github", "venv", "normal") for job in build_runner.jobs_for_mode(mode, ROOT)}
+    assert not offered & set(remote.AUDIO_TARGETS)
+    carried = {remote.MODULE_TARGETS[target.native].source for target in remote.TARGETS.values() if target.native}
+    assert audio.SOURCE not in carried
+    folders = {"release/" + target.payload_dirs[0] for target in remote.AUDIO_TARGETS.values()}
+    assert loader._FOLDER in folders
+    for target in remote.AUDIO_TARGETS.values():
+        assert Path(target.primary).name.startswith(loader.MODULE_NAME)
+        assert f"target={target.key}" in target.dispatch_inputs(COMMIT, TOKEN)
+
+
+def _block(text: str, head: str) -> str:
+    """The lines indented under the first line that starts with ``head``."""
+    lines = text[text.index("\n" + head) + 1:].splitlines()
+    depth = len(lines[0]) - len(lines[0].lstrip())
+    inside = []
+    for line in lines[1:]:
+        if line.strip() and len(line) - len(line.lstrip()) <= depth:
+            break
+        inside.append(line)
+    return "\n".join(inside)
+
+
+def test_the_workflow_is_started_by_hand_only_and_builds_exactly_the_targets():
+    text = WORKFLOW.read_text(encoding="utf-8")
+    assert re.findall(r"^  (\w+):", _block(text, "on:"), re.MULTILINE) == ["workflow_dispatch"]
+    assert _block(text, "permissions:").strip() == "contents: read"
+    options = re.search(r"options: \[(.+)\]", text)[1]
+    assert {name.strip() for name in options.split(",")} == set(remote.AUDIO_TARGETS)
+    title = re.search(r"^run-name: (.+)$", text, re.MULTILINE)[1]
+    for target in remote.AUDIO_TARGETS.values():
+        assert (title.replace("${{ inputs.target }}", target.key).replace("${{ inputs.token }}", TOKEN)
+                == f"SRPSS native {target.source} ({target.key}-{TOKEN})")
+    # A workflow input reaches a script only through the environment, never as text inside it; every action is pinned.
+    steps = re.split(r"^      - ", _block(text, "    steps:"), flags=re.MULTILINE)[1:]
+    scripts = [step[step.index("run:"):] for step in steps if "run:" in step]
+    assert len(scripts) > 4 and not any("${{" in script for script in scripts)
+    uses = re.findall(r"uses: (\S+)", text)
+    assert uses and all(re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", name) for name in uses)
+    others = [path for path in WORKFLOW.parent.glob("*.yml") if path != WORKFLOW]
+    assert others and not any("native/audio" in path.read_text(encoding="utf-8") for path in others)
+
+
+# ------------------------------------------------------------------------------------- the player stays out of products
+
+def _report(folder: Path, *elements: str) -> Path:
+    path = folder / "nuitka-report.xml"
+    path.write_text("<nuitka-compilation-report>\n"
+                    '<module name="core.smp" source_path="${cwd}/core/smp.py" />\n'
+                    '<module name="numpy.core" source_path="${sys.prefix}/numpy/core/__init__.py" />\n'
+                    '<data_file name="themes/Midnight.json" source="${cwd}/themes/Midnight.json" />\n'
+                    + "\n".join(elements) + "\n</nuitka-compilation-report>\n", encoding="utf-8")
+    return path
+
+
+PLANTED = {
+    "package": '<module name="smp" source_path="${cwd}/smp/__init__.py" />',
+    "loader": '<module name="smp.audio.loader" source_path="${cwd}/smp/audio/loader.py" />',
+    "module": '<module name="_srpss_audio_core" source_path="${cwd}/release/audio_module/_srpss_audio_core.pyd" />',
+    "extension": '<included_extension name="x" dest_path="_srpss_audio_core.pyd" source_path="${cwd}/x" />',
+    "library": '<included_dll name="x" dest_path="rendering/_srpss_audio_core.abi3.so" source_path="${cwd}/x" />',
+    "data": '<data_file name="smp/icons/play.svg" source="${cwd}\\smp\\icons\\play.svg" />',
+}
+
+
+@pytest.mark.parametrize("what", PLANTED)
+def test_a_product_that_contains_any_of_the_player_is_refused(tmp_path, what):
+    clean = _report(tmp_path)
+    audit.refuse_player(clean)                                              # the gate itself may ship
+    planted = _report(tmp_path, PLANTED[what])
+    with pytest.raises(ValueError, match="music player"):
+        audit.refuse_player(planted)
+
+
+def test_the_windows_audit_of_both_products_refuses_the_player(tmp_path, monkeypatch):
+    """``verify_report`` is what both Windows workers call before they publish (``tests/test_frozen_build_audit.py``)."""
+    monkeypatch.setattr(audit, "source_fingerprint", lambda _root: ("f" * 64, 1))
+    monkeypatch.setattr(audit, "_REQUIRED_MODULES", frozenset())
+    with pytest.raises(ValueError, match="music player"):
+        audit.verify_report(tmp_path, _report(tmp_path, PLANTED["loader"]), "f" * 20)
+
+
+def test_the_scan_of_a_finished_dashboard_refuses_the_audio_core(tmp_path, monkeypatch):
+    """The files on disk, whatever the report says: one list in ``build_layout.ps1`` for the Windows and the Linux
+    Dashboard, applied here by the Linux build's half. Control: the same folder without the file passes."""
+    from tools import linux_build, linux_payload_inventory
+
+    monkeypatch.setattr(linux_payload_inventory, "inventory", lambda _dist: {"external_soname_requirements": []})
+    dist = tmp_path / "dist"
+    (dist / "lib").mkdir(parents=True)
+    (dist / "srpss-dashboard").write_bytes(b"")
+    linux_build.assert_payload_contract(dist, tmp_path / "proof.json")
+    (dist / "lib" / Path(LINUX.primary).name).write_bytes(b"")
+    with pytest.raises(ValueError, match=loader.MODULE_NAME):
+        linux_build.assert_payload_contract(dist, tmp_path / "proof.json")

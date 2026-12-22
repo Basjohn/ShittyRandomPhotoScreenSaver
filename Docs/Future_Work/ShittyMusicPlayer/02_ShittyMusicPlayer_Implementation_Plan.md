@@ -84,8 +84,8 @@ its table says what each step stands on and when it is done. The older milestone
 
 | Step | What | Older name and chapter |
 | --- | --- | --- |
-| 0. Settle | One design page for the audio core without an open point: process, decoders, formats, clocks, tap, threads, messages, devices, failures. No code | M0, [re-entry](Reentry.md) |
-| 1. The road | `_srpss_audio_core`, empty but real, built on GitHub for Windows and Linux; proof that no Screensaver or Dashboard build contains it | MC, [audio core](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#mc-native-media-core) |
+| 0. Settle `[~]` | One [design page](06_Audio_Core_Design.md) for the audio core without an open point: process, decoders, formats, clocks, tap, threads, messages, devices, failures. No code | M0, [re-entry](Reentry.md) |
+| 1. The road `[~]` | `_srpss_audio_core`, empty but real, [built on GitHub](../../Guides/GitHub_Remote_Build.md#the-players-audio-core) for Windows and Linux; proof that no Screensaver or Dashboard build contains it | MC, [audio core](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#mc-native-media-core) |
 | 2. Sound | Decoders, buffers, clocks, shared output, device changes, failures, proven into memory | MC |
 | 3. The whole engine | Gapless, exclusive output, ReplayGain, equalizer, volume, fades, crossfade, own resampler | M3, [playback](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md) |
 | 4. Visualizers hear it | The ring with its lead over the sound, and the switch between it and the system's sound | M3 |

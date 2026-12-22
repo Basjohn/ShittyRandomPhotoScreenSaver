@@ -1953,6 +1953,9 @@ High-value permanent guards include:
   user plugin refuses a build without the PySide6 plugin; both Windows build workers pass it with the icon (the pre-fix
   scripts fail). `tests/test_frozen_build_audit.py` refuses a report whose PySide6/QtCore load trigger imports a Qt
   module other than QtCore (the 8 Nov build's `PySide6-postLoad` shape) or that has no such trigger.
+  `tests/test_smp_gate.py` and `tests/test_audio_module_build.py` hold the music player's gate shut: only a source run
+  with `--smp` opens it, no product source imports the player, the loader refuses a missing, foreign or other-ABI audio
+  core, and a product report or Dashboard folder with any planted part of the player is refused (the clean one passes).
   `tests/test_visualizer_engine_frame_codec.py::test_encoding_and_decoding_leave_nothing_for_the_cyclic_collector`
   (R-179): with the collector off and `DEBUG_SAVEALL`, round trips and both refusal paths leave no codec closure for the
   collector (before the fix: 30 for 10 round trips). `tests/test_extruded_bubble_frame_drift_boundary.py` keeps

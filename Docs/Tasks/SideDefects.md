@@ -159,3 +159,11 @@ stall pair) are in the [Watchlist](Watchlist.md).
   to 35 s, preset 5's worst second has 3.5 pairs of swings over a quarter of a 10 degree field, presets 4 and 8 have 3.0
   (`tools/visualizer_replay/light_flicker.py`, WCAG 2.3.1's ceiling is three). The bars keep one brightness and rise
   together: movement of a shape, which the operator exempts from the limit on light (22 Dec), not a lamp. No work owed.
+- [ ] **The bars hear other frequencies on a device that does not run at 48 kHz (23 Dec, SMP audio core, read in the
+      code, not measured).** The capture opens at the device's own rate (`utils/audio_capture.py`), but
+      `widgets/spotify_visualizer/bar_computation.py` spreads the bars over the transform's bins by number, so for one
+      block size a bar lies about 8 % lower at 44.1 kHz and twice as high at 96 kHz. Neon Lake
+      (`shockwave_frame_runtime.py`) and the Sphere (`sphere_zones.py`) read bars as frequencies and assume 48 kHz
+      (`raw_audio_scale.ANALYSIS_SAMPLE_RATE`). A cure changes reactivity, so nothing is touched without the operator.
+      Owner: the lead, with SMP step 4, which measures it ([what was
+      found](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#5-the-ring-for-the-visualizers)).
