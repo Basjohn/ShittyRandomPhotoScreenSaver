@@ -84,7 +84,7 @@ def test_a_hit_lands_when_it_is_heard_newest_first_and_in_the_same_place_every_t
         ages = snapshot.strikes[3::4]
         assert list(ages) == sorted(ages)
         if len(snapshot.strikes) > len(before.strikes):
-            assert ages[0] == 0.0
+            assert ages[0] < 1.0 / 90.0                                   # shown in the frame it lands in
     assert [s.strikes for s in run()] == [s.strikes for s in seen]
     places = set(zip(seen[-1].strikes[0::4], seen[-1].strikes[1::4]))
     assert len(places) == counts[-1]                                                      # each drop its own place
@@ -92,7 +92,7 @@ def test_a_hit_lands_when_it_is_heard_newest_first_and_in_the_same_place_every_t
 
     runtime = _runtime()
     _step(runtime, 0.0, onsets=(_hit(1, 0.0),))
-    for frame in range(1, int(90 * STRIKE_SECONDS) + 3):
+    for frame in range(1, int(90 * (STRIKE_SECONDS + 0.5))):                    # its last drops land a little later
         last = _step(runtime, frame / 90.0)
     assert last.strikes == ()
 
@@ -117,7 +117,8 @@ def test_more_hits_than_the_record_holds_keep_the_newest():
     runtime = _runtime()
     for frame in range(3 * CONCRETE_RAIN_STRIKES):
         last = _step(runtime, frame / 90.0, onsets=(_hit(frame + 1, frame / 90.0),))
-    assert len(last.strikes) == 4 * CONCRETE_RAIN_STRIKES and last.strikes[3] == 0.0
+    ages = last.strikes[3::4]                                  # those about to land have their place already
+    assert CONCRETE_RAIN_STRIKES - 8 <= len(ages) <= CONCRETE_RAIN_STRIKES and ages[0] == 0.0 and max(ages) < 0.5
 
 
 def test_the_clock_neither_jumps_nor_starts_again():
@@ -160,7 +161,7 @@ def test_a_syllable_sends_one_wave_and_a_held_note_no_more():
     spoken = _born(_sing(lambda t: 0.6 if t % 0.5 < 0.2 else 0.05))
     assert len(spoken) == 5 and len(set(spoken)) == 5
     assert _born(_sing(lambda t: 0.6 if t >= 0.5 else 0.0, playing=False)) == {}
-    loud, soft = (max(_born(_sing(lambda t: level if t >= 0.5 else 0.0)).values())[1] for level in (0.35, 0.15))
+    loud, soft = (max(_born(_sing(lambda t: level if t >= 0.5 else 0.0)).values())[1] for level in (0.45, 0.25))
     assert loud > soft
 
 

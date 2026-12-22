@@ -3,28 +3,33 @@ a band of rows a step, and its water drawn over them every frame.
 
 The compute entries, in order: the two volumes (once), the progress, the band of the street and of the picture under the
 road, all three on the record's ``street_step`` (it stands still once the street is done, and then nothing is marched). Then
-the water into ``light`` (HDR), what of it has a body (``concrete_bodies``), the splashes and the falling streaks over it, its glow, the picture into ``scene``, and the composite with the content's fade."""
+the water into ``under`` (HDR) and the leaves on it and in the air, the thick water (its pieces into a field, then its body
+over the street, into ``light``), the fine drops thrown, the splashes and the falling streaks, its glow, the picture into ``scene``, and the composite with the content's fade."""
 from __future__ import annotations
 
 from typing import Any
 
 SCENE, LIGHT = "scene", "light"
+#: The lit street before its thick water, and that water's field.
+UNDER, FIELD = "under", "liquid"
 #: The record's u32 fields: one more step; the groups of a band, the street's and the picture's under the road.
 STEP, STREET_GROUPS, MIRROR_GROUPS = "street_step", "street_groups", "mirror_groups"
 #: The packs' names, in the order of ``texts``.
 PACKS = ("near.comp", "far.comp", "progress.comp", "street.comp", "mirror.comp", "water.frag", "show.frag", "streaks.vert", "splashes.vert", "falling.frag",
-         "bodies.frag")
+         "pour.vert", "hits.vert", "leaves.vert", "leaves.frag", "liquid.vert", "liquid.frag", "body.frag")
 #: Samples a place gets.
 SAMPLES = 96
 
 
 def texts() -> dict[str, str]:
     """Every pack's source by its name."""
-    from rendering.gl_programs import concrete_bodies as bodies, concrete_rain as rain, concrete_street as street, concrete_water as water
+    from rendering.gl_programs import (
+        concrete_leaves as leaves, concrete_liquid as liquid, concrete_rain as rain, concrete_street as street, concrete_thrown as thrown, concrete_water as water)
 
     return dict(zip(PACKS, (street.volume_text(True), street.volume_text(False), street.progress_text(), street.street_text(),
                             street.mirror_text(), water.water_text(), water.show_text(), rain.vertex_text("streaks"),
-                            rain.vertex_text("splashes"), rain.light_text(), bodies.bodies_text())))
+                            rain.vertex_text("splashes"), rain.light_text(), thrown.vertex_text("pour"), thrown.vertex_text("hits"),
+                            leaves.vertex_text(), leaves.fragment_text(), liquid.vertex_text(), liquid.piece_text(), liquid.surface_text())))
 
 
 def image_sizes(size: tuple[int, int]) -> dict[str, tuple[int, int]]:
@@ -55,7 +60,8 @@ def steps_wanted(size: tuple[int, int], rows: int, samples: int = SAMPLES) -> in
 
 def program(packs: dict[str, bytes], size: tuple[int, int]) -> dict:
     """The program over ``packs`` (``PACKS``) for a surface of ``size`` pixels (later sizes: ``NativeMode.image_size``)."""
-    from rendering.gl_programs import concrete_rain as rain
+    from rendering.gl_programs import concrete_leaves as leaves, concrete_liquid as liquid, concrete_rain as rain, concrete_thrown as thrown
+    from rendering.gl_programs import liquid_body
     from rendering.gl_programs.concrete_street import FAR, NEAR
     from rendering.gl_programs.concrete_water import SAMPLERS
     from rendering.native.mode import (
@@ -79,9 +85,17 @@ def program(packs: dict[str, bytes], size: tuple[int, int]) -> dict:
                               kept("uProgress", "progress", "read"))),
         ComputePass("mirror", packs["mirror.comp"], groups=(f"{MIRROR_GROUPS}_x", MIRROR_GROUPS, 1), trigger=STEP, samplers=volumes,
                     bindings=(kept("uMirror", "mirror"), kept("uProgress", "progress", "read"))),
-        ModePass("water", packs["water.frag"], "replace", target=LIGHT,
+        ModePass("water", packs["water.frag"], "replace", target=UNDER,
                  samplers=tuple(PassSampler(name, image) for name, image in zip(SAMPLERS, ("street", "skin", "reach_a", "reach_b", "mirror", "progress")))),
-        ModePass("bodies", packs["bodies.frag"], "premultiplied", target=LIGHT, samplers=falling),
+        ModePass("leaves", packs["leaves.frag"], "premultiplied", target=UNDER, samplers=falling,
+                 geometry=PassGeometry(packs["leaves.vert"], vertices=leaves.VERTICES, instances=leaves.LEAVES)),
+        ModePass("liquid", packs["liquid.frag"], "additive", target=FIELD, samplers=falling,
+                 geometry=PassGeometry(packs["liquid.vert"], topology="triangle_strip", vertices=4, instances=liquid.PIECES)),
+        ModePass("body", packs["body.frag"], "replace", target=LIGHT,
+                 samplers=tuple(PassSampler(name, image) for name, image in zip(liquid.SURFACE_SAMPLERS, (f"{UNDER}.colour", f"{FIELD}.field")))),
+        *(ModePass(name, packs["falling.frag"], "premultiplied", target=LIGHT, samplers=falling,
+                   geometry=PassGeometry(packs[f"{name}.vert"], topology="triangle_strip", vertices=4, instances=thrown.DRAWS[name]))
+          for name in ("pour", "hits")),
         *(ModePass(name, packs["falling.frag"], "additive", target=LIGHT,
                    samplers=falling,
                    geometry=PassGeometry(packs[f"{name}.vert"], topology="triangle_strip", vertices=4, instances=rain.DRAWS[name]))
@@ -90,7 +104,8 @@ def program(packs: dict[str, bytes], size: tuple[int, int]) -> dict:
         ModePass("show", packs["show.frag"], "replace", target=SCENE,
                  samplers=(PassSampler("uLight", f"{LIGHT}.colour"), PassSampler("uGlow", "bloom.glow"))),
         CompositeStep("composite", "overlay", f"{SCENE}.colour", scene_frame="oriented")]
-    targets = [ModeTarget(LIGHT, (TargetAttachment("colour", "rgba16f"),)), ModeTarget(SCENE, (TargetAttachment("colour", "rgba8"),))]
+    targets = [ModeTarget(UNDER, (TargetAttachment("colour", "rgba16f"),)), ModeTarget(FIELD, (TargetAttachment("field", liquid_body.FORMAT),)),
+               ModeTarget(LIGHT, (TargetAttachment("colour", "rgba16f"),)), ModeTarget(SCENE, (TargetAttachment("colour", "rgba8"),))]
     return {"passes": passes, "targets": targets, "images": images}
 
 

@@ -130,6 +130,7 @@ def water_values(state: Any) -> dict[str, Any]:
             "u_lamp_light": lamp_light(state),
             "u_strikes": (*strikes, *(0.0,) * (4 * CONCRETE_RAIN_STRIKES - len(strikes))),
             "u_waves": (*state.waves, *(0.0,) * (4 * CONCRETE_RAIN_WAVES - len(state.waves))),
+            "u_leaves": (float(read["concrete_rain_leaves"]), float(read["concrete_rain_leaf_drift"]), 0.0, 0.0),
             "u_show": (*SHOW, 0.0, 0.0)}
 
 

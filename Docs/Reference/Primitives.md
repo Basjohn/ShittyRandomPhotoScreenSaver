@@ -608,6 +608,23 @@ textures; D9's job form is the async upload) and N5.2h (the bridge is deleted wi
 bridge is a GL-only seam that cannot survive the flip. Native status: built (N5.7a, 14 Nov); the GL-only bridge was
 deleted at N5.2h. Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e28).
 
+<a id="e30"></a>
+### E30. Liquid body (drops that join)
+`rendering/gl_programs/liquid_body.py` (import-safe GLSL plus CPU mirrors, no resources). A thick, see-through liquid
+from drops: each piece adds a soft ball, or a ball drawn out along its way, into one screen field (`rgba16f`, additive),
+and the surface is where the field is deep enough. A lone piece is an exact ball; pieces near one another join, a body
+pulled apart necks and lets beads go. Three helpers: `liquidQuad` (vertex), `liquidPiece` (the field pass's fragment)
+and `liquidAt` (cover, distance, thickness, air and normal at a pixel). The mode owns the pieces' flights and the look;
+it draws the lit scene into a target of its own first, so its surface pass bends the finished picture, reflections
+included. A piece's depth reach may be less than its reach on the screen, which makes a skin instead of a rope.
+Consumers: Concrete Rain (`concrete_liquid.py`: the pipe's pour, its mound, the kerb's runnels, the hits' crowns; 16,000
+pieces at most); [Melt Pool](../Future_Work/Melt_Pool.md) is next for its droplets and necks. Test:
+`test_liquid_body.py`. Cost: Concrete Rain went from 1.38 ms to 1.44 ms at 2560 x 1440 with it, field, surface and one
+more full-screen target included (22 Dec; 4K owed). High potential. Notes: bodies one behind the other on the same
+pixels read as one, at a distance between them, so a body that must stand clear gets its own field; the field's distance
+is counted from `ref`, set it near the liquid, because half floats round; the body's lean is read seven pixels apart for
+the same reason (one pixel apart it glittered).
+
 ## 4. Shared services of the native core
 
 "Decided" means the decisions document fixes the design, "proved" means a harness round (`native/spike_p1`, or the

@@ -12,20 +12,22 @@ from rendering.gl_programs.concrete_water import PLACES_GLSL, STRIKES, WATER_MEM
 
 #: Streaks at the hardest rain; splashes at a time, and the parts of one (its veil of spray, then its drops). Each of the
 #: music's strikes has some splashes of its own, the first ones.
-STREAKS, SPLASHES, PARTS, STRIKE_SPLASHES = 44000, 2600, 9, 6
+STREAKS, SPLASHES, PARTS, STRIKE_SPLASHES = 44000, 2600, 9, 2
 #: Instances of each draw (a strip of four vertices each).
 #: The pour's own splashes come after the music's.
 POUR_SPLASHES = 150
 DRAWS = {"streaks": STREAKS, "splashes": (SPLASHES + POUR_SPLASHES + STRIKES * STRIKE_SPLASHES) * PARTS}
 SAMPLERS = ("uSkin", "uStreet", "uReachA", "uReachB")
-_BLOCK = ("layout(std140, binding = 0) uniform ConcreteRain { mat4 uMatrix; vec2 u_resolution; " + VIEW_MEMBERS + " " + WATER_MEMBERS + " };\n"
-          + "".join(f"layout(binding = {n + 1}) uniform sampler2D {name};\n" for n, name in enumerate(SAMPLERS)))
-_VERTEX = ("#version 440\n#define STREET_VOLUME\n#define LIT(i) (LAMP[i].light * u_lamp_light[i].xyz)\n" + _BLOCK
+MEMBERS = "layout(std140, binding = 0) uniform ConcreteRain { mat4 uMatrix; vec2 u_resolution; " + VIEW_MEMBERS + " " + WATER_MEMBERS + " };\n"
+BLOCK = (MEMBERS + "".join(f"layout(binding = {n + 1}) uniform sampler2D {name};\n" for n, name in enumerate(SAMPLERS)))
+#: What every vertex stage of the falling water begins with.
+VERTEX_HEAD = ("#version 440\n#define STREET_VOLUME\n#define LIT(i) (LAMP[i].light * u_lamp_light[i].xyz)\n" + BLOCK
            + f"const int PARTS = {PARTS}, STRIKES = {STRIKES}, STRIKE_SPLASHES = {STRIKE_SPLASHES}, POUR_SPLASHES = {POUR_SPLASHES};\nconst float STREAKS = {float(STREAKS)!r}, SPLASHES = {float(SPLASHES)!r};\n"
            + VIEW_GLSL + STREET_GLSL + PLACES_GLSL + """
 layout(location = 0) out vec3 vPlace;      // across, along (-1 .. 1), what it is: 0 a streak, .3 a thrown drop, 1 a veil of spray
 layout(location = 1) flat out vec4 vLight;      // its light, how far away it is
 layout(location = 2) out vec2 vPixel;      // where on the view
+layout(location = 3) flat out float vBody;      // how much of what is behind it it hides
 vec3 roll(int n, int turn, int which) { return vec3(mixed(uvec3(n, turn, which)) >> 8) / 16777215.0; }
 vec3 dropLight(vec3 p, vec3 v, vec4 ra, vec4 rb) {
     vec3 sum = vec3(0.016, 0.018, 0.021);
@@ -44,9 +46,13 @@ float stroke(vec2 a, vec2 b, float wide) {
     vPlace.xy = corner; vPixel = to; gl_Position = uMatrix * vec4(to / u_street_size.xy * u_resolution, 0.0, 1.0); return wide / shown;
 }
 """)
+#: And every fragment stage that lights something itself.
+LIT_GLSL = VIEW_GLSL + STREET_GLSL
+HEAD = "#version 440\n#define STREET_VOLUME\n#define LIT(i) (LAMP[i].light * u_lamp_light[i].xyz)\n" + MEMBERS
+FRAGMENT_HEAD = HEAD + BLOCK[len(MEMBERS):] + LIT_GLSL
 _STREAKS = """
 void main() {
-    int n = gl_InstanceIndex; vPlace = vec3(0.0); vLight = vec4(0.0);
+    int n = gl_InstanceIndex; vBody = 0.0; vPlace = vec3(0.0); vLight = vec4(0.0);
     float shown = clamp(pow(u_water.y, 0.65) * STREAKS - float(n), 0.0, 60.0) / 60.0; if (shown <= 0.0) { hide(); return; }
     vec3 own = roll(n, 0, 91), way_ = roll(n, 1, 91); float away = mix(0.9, 26.0, pow(own.x, 1.15)), tall = away * u_street_size.y / u_street_size.x / u_street_eye.w * 1.25 + 0.5, pace = mix(6.5, 9.0, own.y);
     float turn = u_water.x * pace / tall + 17.0 * own.z; vec3 r = roll(n, int(mod(floor(turn), 65536.0)), 92);
@@ -55,14 +61,14 @@ void main() {
     if (p.y < 0.02) { hide(); return; }
     vec2 gust = p.xz * 0.35 + vec2(0.5, 0.2) * u_water.x; float curtain = smoothstep(0.25, 0.75, 0.65 * vnoise(gust) + 0.35 * vnoise(gust * 2.7 + 9.0));      // rain comes in curtains
     float bold = mix(0.40, 1.3, pow(way_.x, 4.0)) * smoothstep(0.5, 6.0, away + 1.5) * mix(0.45, 1.25, curtain);
-    vec3 way = normalize(vec3(0.012 + 0.03 * (curtain - 0.5) + 0.035 * (way_.y - 0.5), -1.0, 0.01 + 0.03 * (way_.z - 0.5))), q = p - way * pace * mix(0.010, 0.030, r.z), v = p - u_street_eye.xyz; float far = length(v); v /= far;
+    vec3 way = normalize(vec3(0.012 + 0.03 * (curtain - 0.5) + 0.060 * (way_.y - 0.5), -1.0, 0.01 + 0.03 * (way_.z - 0.5))), q = p - way * pace * mix(0.010, 0.030, r.z), v = p - u_street_eye.xyz; float far = length(v); v /= far;
     float thin = stroke(pixelOf(q), pixelOf(p), mix(0.0005, 0.0010, r.y) * (1.0 + 0.10 * far) / far * u_street_eye.w * u_street_size.x);
     vec3 light = dropLight(p, v, vec4(1.0), vec4(1.0)) + vec3(0.012, 0.030, 0.040) * (0.4 + 0.9 * way_.y); light = mix(light, dot(light, vec3(0.33)) * vec3(0.80, 1.02, 1.16), 0.55) * min(1.0, 0.25 / max(light.r, 1e-4)); vLight = vec4(light * thin * shown * bold * (0.75 + 1.5 * u_pour.z * step(0.6, way_.z)) * smoothstep(0.7, 1.8, away) * clear(far), far);
 }
 """
 _SPLASHES = """
 void main() {
-    int whole = gl_InstanceIndex / PARTS, part = gl_InstanceIndex - PARTS * whole, first = STRIKES * STRIKE_SPLASHES; vPlace = vec3(0.0); vLight = vec4(0.0);
+    int whole = gl_InstanceIndex / PARTS, part = gl_InstanceIndex - PARTS * whole, first = STRIKES * STRIKE_SPLASHES; vBody = 0.0; vPlace = vec3(0.0); vLight = vec4(0.0);
     vec2 at; float age, strong, shown = 1.0, lit = 1.0; int turn = 0;
     if (whole < first) {      // the music's
         vec4 one = u_strikes[whole / STRIKE_SPLASHES]; if (one.z <= 0.0) { hide(); return; }
@@ -71,7 +77,8 @@ void main() {
     } else if (whole < first + POUR_SPLASHES) {
         vec3 own = roll(whole, 0, 85); shown = clamp(u_pour.x * float(POUR_SPLASHES) - float(whole - first), 0.0, 1.0); if (shown <= 0.0) { hide(); return; }
         float every = mix(0.16, 0.34, own.x), now = u_water.x / every + 13.0 * own.y; turn = int(mod(floor(now), 65536.0)); age = fract(now) * every;
-        vec3 r = roll(whole, turn, 86); float th = 6.2832 * r.x, out_ = 0.17 * sqrt(r.y) * (0.5 + 0.5 * min(u_pour.x, 1.5)); at = pourFoot(u_pour.x) + vec2(cos(th), sin(th)) * out_ + LIP_WAY.xz * out_ * 0.6; strong = mix(0.35, 1.7, r.z * r.z * r.z) * (0.6 + 0.4 * u_pour.x); lit = 1.5;
+        vec3 r = roll(whole, turn, 86); float th = 6.2832 * r.x, out_ = 0.17 * sqrt(r.y) * (0.5 + 0.5 * min(u_pour.x, 1.5)); at = pourFoot(u_pour.x) + vec2(cos(th), sin(th)) * out_ + LIP_WAY.xz * out_ * 0.6; if (whole % 5 < 2) { vec2 g = vec2(0.505 + 0.10 * r.x, 2.95 + 0.85 * (r.y - 0.5)); at = g * mat2(0.9848, 0.1736, -0.1736, 0.9848); }      // and where it falls over the kerb into the grate
+        strong = mix(0.35, 1.7, r.z * r.z * r.z) * (0.6 + 0.4 * u_pour.x); lit = 1.5;
     } else {
         float n = float(whole - first - POUR_SPLASHES); shown = clamp(u_water.y * SPLASHES - n, 0.0, 12.0) / 12.0; if (shown <= 0.0) { hide(); return; }
         vec3 own = roll(whole, 0, 82); float every = mix(0.45, 1.1, own.x), now = u_water.x / every + 13.0 * own.y; turn = int(mod(floor(now), 65536.0)); age = fract(now) * every;
@@ -84,11 +91,11 @@ void main() {
     vec3 v = viewRay((vec2(pixel) + 0.5 - 0.5 * u_street_size.xy) / u_street_size.x), foot = u_street_eye.xyz + v * skin.w; if (foot.y > 0.3) { hide(); return; }
     vec4 street = texelFetch(uStreet, pixel, 0), ra = vec4(0.55), rb = vec4(0.55); if (street.a > 0.05) { ra = texelFetch(uReachA, pixel, 0); rb = texelFetch(uReachB, pixel, 0); }
     vec3 r = roll(whole * 16 + part, turn, 84), light = dropLight(foot + vec3(0.0, 0.03, 0.0), v, ra, rb) * clear(skin.w) * shown * lit; if (whole >= first && whole < first + POUR_SPLASHES) light = mix(light, dot(light, vec3(0.33)) * vec3(0.90, 1.0, 1.08), 0.7); float scale = u_street_eye.w * u_street_size.x / skin.w, t = age / lasts;
-    if (part == 0 && whole < first + POUR_SPLASHES) { hide(); return; }      // the hits' bowls and the pipe's foam are bodies of water (``concrete_bodies``); these only throw drops
+    if (part == 0 && whole < first + POUR_SPLASHES) { hide(); return; }      // the hits' crowns and the pipe's foam are ``concrete_thrown``'s
     if (part == 0) {      // a low veil of spray, wider than it is high, gone first
         float up = mix(0.014, 0.042, r.x) * strong * sqrt(t) * (1.6 - 0.6 * t), wide = mix(0.014, 0.036, r.y) * strong * (0.6 + sqrt(t)); vec2 a = pixelOf(foot);
         float thin = stroke(a, a - vec2((r.z - 0.5) * wide * scale, up * scale), wide * scale); vPlace.z = 1.0;
-        vLight = vec4(light * thin * (whole < first + POUR_SPLASHES ? 2.4 : 0.45) * max(1.0 - t, 0.0) * smoothstep(0.0, 0.15, t), skin.w); return;
+        vLight = vec4(light * thin * (whole < first + POUR_SPLASHES ? 2.4 : 0.20) * max(1.0 - t, 0.0) * smoothstep(0.0, 0.15, t), skin.w); return;
     }
     if (r.z > 0.35 + 0.5 * strong) { hide(); return; }      // some throw many, some hardly any
     float round_ = 2.0 * PI * (r.x + float(part) / float(PARTS)), out_ = mix(0.15, 0.75, r.y) * sqrt(strong), rise = mix(0.55, 1.75, r.z / (0.35 + 0.5 * strong)) * sqrt(strong);
@@ -100,22 +107,23 @@ void main() {
 
 def vertex_text(name: str) -> str:
     """The vertex stage of one of ``DRAWS``."""
-    return _VERTEX + {"streaks": _STREAKS, "splashes": _SPLASHES}[name]
+    return VERTEX_HEAD + {"streaks": _STREAKS, "splashes": _SPLASHES}[name]
 
 
 def light_text() -> str:
-    """The fragment both share: soft light, hidden by what stands before it."""
+    """The fragment all falling water shares: soft light, hidden by what stands before it (.7: a column, .9: a bubble)."""
     return """#version 440
 layout(location = 0) in vec3 vPlace;
 layout(location = 1) flat in vec4 vLight;
 layout(location = 2) in vec2 vPixel;
+layout(location = 3) flat in float vBody;
 layout(location = 0) out vec4 colour;
 layout(binding = 1) uniform sampler2D uSkin;
 void main() {
-    vec2 q = vPlace.xy; float soft = vPlace.z > 0.5 ? exp(-4.5 * dot(q, q)) * smoothstep(1.0, 0.5, length(q)) : vPlace.z > 0.2 ? smoothstep(1.0, 0.35, dot(q, q)) : (1.0 - q.x * q.x) * (1.0 - q.x * q.x) * (1.0 - q.y * q.y);
+    vec2 q = vPlace.xy; float soft = vPlace.z > 0.6 && vPlace.z < 0.8 ? (1.0 - q.x * q.x) * (1.0 - q.x * q.x) * smoothstep(-1.0, -0.7, q.y) * smoothstep(1.0, 0.86, q.y) * (0.45 + 0.75 * smoothstep(0.1, 0.9, q.y)) : vPlace.z > 0.8 && vPlace.z < 0.95 ? smoothstep(1.0, 0.55, length(q)) * (0.45 + 0.75 * smoothstep(0.25, 0.85, length(q)) * smoothstep(0.7, -0.9, q.y)) : vPlace.z > 0.4 ? exp(-4.5 * dot(q, q)) * smoothstep(1.0, 0.5, length(q)) : vPlace.z > 0.2 ? smoothstep(1.0, 0.35, dot(q, q)) : (1.0 - q.x * q.x) * (1.0 - q.x * q.x) * (1.0 - q.y * q.y);
     if (soft <= 0.0) discard;
     if (texelFetch(uSkin, clamp(ivec2(vPixel), ivec2(0), textureSize(uSkin, 0) - 1), 0).w < vLight.w) discard;
-    colour = vec4(vLight.rgb * soft, 0.0);
+    colour = vec4(vLight.rgb * soft, vBody * soft);
 }
 """
 
