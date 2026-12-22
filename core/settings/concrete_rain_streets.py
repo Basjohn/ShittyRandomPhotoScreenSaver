@@ -58,7 +58,7 @@ STREETS: Mapping[str, Street] = MappingProxyType({
     # there. A snare's rows cross the near road from the kerb out.
     "Corner": Street(
         eye=(1.1, 1.04, 0.0), yaw=0.0, pitch=0.128,
-        kick_near=2.2, kick_far=4.8, kick_lanes=((0.24, 0.29), (0.385, 0.445), (0.54, 0.58)),
+        kick_near=2.2, kick_far=4.8, kick_lanes=((0.24, 0.305), (0.385, 0.45)),      # further right a crown is cut by the picture's edge
         snare_rows=((1.55, 5.10, 3.30, 3.70, 0.25), (1.45, 4.30, 3.55, 4.80, -0.35), (1.95, 3.35, 3.90, 5.50, 0.20)),
         lamps=(Lamp("street_lamp", *_VOICE), Lamp("far_lamp", *_KICK), Lamp("side_lamp", *_VOICE), Lamp("signal_light", *_SNARE),
                Lamp("far_lamp", *_KICK), Lamp("side_lamp", *_VOICE), Lamp("signal_light", *_SNARE), Lamp("street_lamp", *_VOICE)),

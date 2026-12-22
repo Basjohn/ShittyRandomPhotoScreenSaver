@@ -85,7 +85,12 @@ Both plates are the operator's and both must be reachable in Studio with setting
 - **Rain** is the [falling population](N6_1_Surface.md#rainfall-echo) of Rainfall Echo, seen where a lamp stands behind
   it and almost nowhere else.
 - **Impacts** are rings in the field and splashes that differ in height, lean, number of beads and softness; many are
-  only a puff of spray. No crown twice, none crisp (operator, 22 Dec).
+  only a puff of spray. No crown twice, none crisp (operator, 22 Dec). A hit's crown stands in a whole ring, uneven, a
+  finer lap inside it: torn into pieces it was read as a ruled line through the foot. At the corner it takes the
+  colour of the lamps beside it, held under its brightest without paling.
+- **Far things in the water** follow one level of the lamps (`far` in `concrete_water.py`), as the end wall itself does:
+  between a near wall and the far end the picture's distance passes through places beside a lamp, and that sliver stood
+  in the alley's water as an upright strip at every strong moment.
 - **Running water** from the pipe and over the kerb is the [smoke's sheets](N6_3_Smoke.md) with weight instead of lift:
   lines let go from a lip, falling, torn into threads, bright where they turn their edge. The gutter's current is the
   field pushed toward the grate. **Steam** from the grate is the smoke itself.
