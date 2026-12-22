@@ -997,7 +997,7 @@ DEFAULT_SETTINGS = {'accessibility': {'dimming': {'enabled': True, 'opacity': 15
                          'text_extra_offset': 2,
                          'text_opacity': 0.39},
              'spotify_visualizer': {
-                                    'preset_waveform_ribbon': 2,
+                                    'preset_waveform_ribbon': 0,
                                     'waveform_ribbon_attack': 0.045,
                                     'waveform_ribbon_bead_enabled': False,
                                     'waveform_ribbon_bead_path': 'Shuffle',
@@ -1755,7 +1755,7 @@ DEFAULT_SETTINGS = {'accessibility': {'dimming': {'enabled': True, 'opacity': 15
                                                           'shockwave_grid': {'catalogue': 'default', 'preset': 'Synthwave', 'slot': 0},
                                                           'spectrum': {'catalogue': 'default', 'preset': 'Organs', 'slot': 0},
                                                           'sphere': {'catalogue': 'default', 'preset': 'Mirror Ball', 'slot': 0},
-                                                          'waveform_ribbon': {'catalogue': 'default', 'preset': 'Teal And Ember', 'slot': 2}},
+                                                          'waveform_ribbon': {'catalogue': 'default', 'preset': 'Night Drive', 'slot': 0}},
                                     'preset_shockwave_grid': 0,
                                     'preset_spectrum': 0,
                                     'preset_sphere': 0,

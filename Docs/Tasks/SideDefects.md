@@ -69,9 +69,9 @@ Studio tooltip failure, a rehearsal probe failure, an Extruded Bubble P repeat f
 - [x] **`run_chunked.py --chunks 1` left files out and reported a pass (found and closed 22 Dec).** With files of both
       lanes one batch held the GPU lane's alone. Results of such runs before this date prove only that lane.
 - [x] **A profile's default preset was named by its slot (found and closed 22 Dec).** Every mode's default names its
-      preset now, so presets can be added or moved without touching the defaults
-      ([Persisted Input Compatibility](../Architecture/Persisted_Input_Compatibility.md), "Visualizer preset
-      references"). Waveform's stays Teal And Ember, the preset slot 3 has held since 3 Nov.
+      preset now, so presets can be added or moved without touching the defaults ([Persisted Input
+      Compatibility](../Architecture/Persisted_Input_Compatibility.md), "Visualizer preset references"). Waveform's is
+      Night Drive, its first preset (operator, 22 Dec: new profiles start on Preset 1); it was Teal And Ember.
 - [x] **The next Guided Setup rebuild would have drawn another Extruded Bubble preset than was chosen (found and closed
       22 Dec).** The recorded run said preset 9: Deep Red Ocean when it was recorded (12 Nov), Kelp Cathedral since 17
       Dec. The recorded runs name their preset now. The committed picture is still the chosen one, never redrawn since.
