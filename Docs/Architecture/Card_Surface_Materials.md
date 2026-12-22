@@ -160,6 +160,15 @@ then applies the least polarity-preserving adjustment that meets it. Acrylic/Fro
 textless children are calibrated separately; the accepted Glass/Frosted volume treatment stays independent of
 the text-bearing card panel. Glass's refraction is reduced; its edge highlight sits at the real border (M2 below).
 
+**A light theme's cards are denser (22 Dec).** `card.opacity` has two role defaults (`ui/appearance_roles.py`):
+`WIDGET_OPACITY_BASE` thins a dark theme's card, which stays itself when the wallpaper shows through, and
+`WIDGET_OPACITY_BASE_LIGHT` fills most of a light theme's remaining transparency: as thin as a dark one, a cream card
+came out at a mid grey (147) over a dark wallpaper and muddy over a warm one, and took the contrast of its small text
+with it. One function says which a theme is (`ui/theme_semantics.py::is_light`: the tone it names, else its card text
+against its card). A density the theme names beats both, and the user's own offset adds to either. Text drawn fainter
+than the card's ink keeps at least 0.7 of it (Feeds' ages and "+2 MORE", Media's playback state): dark ink at 0.55 to
+0.62 on cream stayed under 4.5:1 however dense the card was.
+
 `Themes -> Style Overrides` has one Opacity for each surface (Cards, Card Borders, Headers, Media Bar, Settings Window),
 each -1..1. Zero leaves the calibrated theme/material recipe in control. Negative values remove that fraction of a
 surface's density; positive values fill that fraction of its remaining transparency. These are persisted global

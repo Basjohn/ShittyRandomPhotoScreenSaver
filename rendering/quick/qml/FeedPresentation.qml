@@ -612,7 +612,7 @@ OverlayWidget {
                                 text: listRow.metaText
                                 elide: feedRoot.feedModel.showSourceAttribution ? Text.ElideRight : Text.ElideNone
                                 color: Qt.rgba(feedRoot.feedModel.textColor.r, feedRoot.feedModel.textColor.g,
-                                               feedRoot.feedModel.textColor.b, feedRoot.feedModel.textColor.a * 0.58)
+                                               feedRoot.feedModel.textColor.b, feedRoot.feedModel.textColor.a * 0.7)
                                 font.family: feedRoot.feedModel.fontFamily
                                 font.pixelSize: Math.max(8.0, feedRoot.feedModel.fontSize - 3.0)
                                 horizontalAlignment: feedRoot.headerFlipped ? Text.AlignLeft : Text.AlignRight
@@ -808,10 +808,10 @@ OverlayWidget {
                     readonly property real textBottom: textTop + textHeight
                     readonly property color summaryColor: Qt.rgba(
                         feedRoot.feedModel.textColor.r, feedRoot.feedModel.textColor.g,
-                        feedRoot.feedModel.textColor.b, feedRoot.feedModel.textColor.a * 0.68)
+                        feedRoot.feedModel.textColor.b, feedRoot.feedModel.textColor.a * 0.78)
                     readonly property color ageColor: Qt.rgba(
                         feedRoot.feedModel.textColor.r, feedRoot.feedModel.textColor.g,
-                        feedRoot.feedModel.textColor.b, feedRoot.feedModel.textColor.a * 0.55)
+                        feedRoot.feedModel.textColor.b, feedRoot.feedModel.textColor.a * 0.7)
                     // Only a card the Grid view can show builds its artwork and text (the List
                     // delegate's contentAdmitted says why).
                     readonly property bool contentAdmitted: index >= 0 && index < feedRoot.visibleCapacity
@@ -1113,7 +1113,7 @@ OverlayWidget {
             return feedRoot.feedModel.statusText.length > 0 ? feedRoot.feedModel.statusText : overflow
         }
         color: Qt.rgba(feedRoot.feedModel.textColor.r, feedRoot.feedModel.textColor.g,
-                       feedRoot.feedModel.textColor.b, feedRoot.feedModel.textColor.a * 0.58)
+                       feedRoot.feedModel.textColor.b, feedRoot.feedModel.textColor.a * 0.7)
         font.family: feedRoot.feedModel.fontFamily
         font.pixelSize: Math.max(8.0, feedRoot.feedModel.fontSize - 4.0)
         horizontalAlignment: feedRoot.headerFlipped ? Text.AlignLeft : Text.AlignRight

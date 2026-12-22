@@ -12,9 +12,11 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Any, Final
 
-from ui.appearance_roles import DEFAULT_SETTINGS_VALUES, DEFAULT_WIDGET_VALUES
+from ui.appearance_roles import DEFAULT_SETTINGS_VALUES, DEFAULT_WIDGET_VALUES, LIGHT_WIDGET_VALUES
+from ui.settings_theme_spec import Rgba
 from ui.studio.appearance.draft import BACKDROP, COLOURS, GRADIENTS, ID, KEYS, NAME, ROLES, SHADOWS, SPARSE, split_key
 from ui.studio.appearance.preview_views import DISABLED, HOVER, PRESSED, REST
+from ui.theme_semantics import is_light
 from ui.widget_visual_roles import WIDGET_VISUAL_ROLE_PARENTS
 
 SETTINGS_SCOPE: Final = "settings"
@@ -166,8 +168,8 @@ WITHOUT_EFFECT: Final = frozenset({"settings.shadows.scrollbar", *(_WIDGETS_COLO
 ELSEWHERE: Final[Mapping[str, str]] = MappingProxyType({
     _WIDGETS_COLOURS + "media.mute.muted_icon": "on the mute button while the sound is off"} | {
     _SETTINGS_COLOURS + role: where for role, where in {
-    "panel.group.surface": "in Guided Setup and the Studio windows", "panel.group.text": "in Guided Setup",
-    "popup.input.focus_border": "in the Studio windows",
+    "panel.group.surface": "in Guided Setup and the Visualizer Studio", "panel.group.text": "in Guided Setup",
+    "popup.input.focus_border": "in the Visualizer Studio", "window.titlebar.surface": "in the Visualizer Studio",
     "sources.ratio.disabled_surface": "on the Sources page while only folders or only feeds are used",
     "sources.ratio.disabled_border": "on the Sources page while only folders or only feeds are used",
 }.items()})
@@ -302,6 +304,17 @@ class Resolved:
     origin: str                     # OWN, INHERITED, DEFAULT (the product's own value) or CARD (each card makes its own)
 
 
+#: What says whether a draft is a light theme, and what a light theme's defaults are other ones for.
+_TONE_PARTS: Final = ("widgets.colors.card.text", "widgets.colors.card.background", "widgets.roles.text.tone")
+_TONED: Final = tuple(f"widgets.roles.{role}" for role, value in LIGHT_WIDGET_VALUES.items()
+                      if value != DEFAULT_WIDGET_VALUES[role])
+
+
+def _widget_defaults(values: Mapping[str, Any]) -> Mapping[str, Any]:
+    text, card, tone = (values[key] for key in _TONE_PARTS)
+    return LIGHT_WIDGET_VALUES if is_light(tone, Rgba(*text), Rgba(*card)) else DEFAULT_WIDGET_VALUES
+
+
 def resolved(values: Mapping[str, Any], key: str, *, without_own: bool = False) -> Resolved:
     """``key``'s value the way the product finds it. ``without_own``: what it would be if the draft said nothing itself."""
     if values[key] is not None and not without_own:
@@ -313,7 +326,7 @@ def resolved(values: Mapping[str, Any], key: str, *, without_own: bool = False) 
         source = PARENTS.get(source)
     kind, role = split_key(key)
     if kind in ROLES:
-        value = (DEFAULT_SETTINGS_VALUES if kind == "settings.roles" else DEFAULT_WIDGET_VALUES)[role]
+        value = (DEFAULT_SETTINGS_VALUES if kind == "settings.roles" else _widget_defaults(values))[role]
         return Resolved(list(value) if isinstance(value, tuple) else value, "", DEFAULT)
     end = role
     while not end.startswith("local."):
@@ -331,6 +344,8 @@ def affected(keys: frozenset[str]) -> frozenset[str]:
             continue
         found.add(key)
         waiting.extend(FOLLOWERS.get(key, ()))
+        if key in _TONE_PARTS:
+            waiting.extend(_TONED)
         if key in ("widgets.colors.card.background", "widgets.colors.card.border", "widgets.colors.card.text"):
             waiting.extend(part for part in PARTS if part in SPARSE and part.startswith("widgets.colors."))
     return frozenset(found)

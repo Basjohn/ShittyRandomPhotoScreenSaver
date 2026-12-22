@@ -61,7 +61,7 @@ that proof.
 | --- | --- | --- |
 | `card.material` | `normal` | the user's per-widget choice |
 | `card.border.material`, `header.material`, `media.transport.material` | `inherit` (the card's drawn material) | |
-| `card.opacity` | -0.35 (`WIDGET_OPACITY_BASE`) | |
+| `card.opacity` | -0.35 (`WIDGET_OPACITY_BASE`); a light theme's +0.5 (`WIDGET_OPACITY_BASE_LIGHT`) | |
 | `card.border.opacity`, `header.opacity`, `media.transport.opacity` | 0 | |
 | `card.border.width` | the Settings default of Card Border Width | `<card>.card.border.width` |
 | `card.corners` | 8 | `<card>.card.corners`: Steam 10; clocks, System Stats, Volume OSD 12; Media 18 |
