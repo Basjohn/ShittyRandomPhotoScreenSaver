@@ -5,9 +5,9 @@
 ## Summary
 
 The temporary checklist of side defects: a lab check owed at reuse, the onboarding media mismatch and stepped edges on
-Waveform's ribbons are open; glow that shone through Extruded Bubble's glass is closed. The watches with no work owed (a
-Studio tooltip failure, a rehearsal probe failure, an Extruded Bubble P repeat frame, an 18 Dec stall pair) are in the
-[Watchlist](Watchlist.md).
+Waveform's ribbons are open, and so are six tests that fail on main (22 Dec); glow that shone through Extruded Bubble's
+glass is closed. The watches with no work owed (a Studio tooltip failure, a rehearsal probe failure, an Extruded Bubble
+P repeat frame, an 18 Dec stall pair) are in the [Watchlist](Watchlist.md).
 
 ## Index
 
