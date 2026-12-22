@@ -384,6 +384,38 @@ def test_each_setting_moves_its_own_part_of_the_water():
     assert wet[0] > dry[0] and wet[1] < dry[1]                                            # the pipe up, the steam down
 
 
+def _window(silhouette, rock, seconds):
+    from rendering.native.concrete_rain_values import window_values
+
+    return window_values(SimpleNamespace(time=seconds, parameters={"concrete_rain_silhouette": silhouette, "concrete_rain_silhouette_rock": rock}))
+
+
+def test_the_shadow_in_the_window_rocks_slowly_by_the_clock_alone():
+    from core.settings.visualizer_mode_settings import require_mode_settings
+    from rendering.gl_programs.concrete_window import SILHOUETTES
+    from rendering.native.concrete_rain_values import ROCK_RADIANS, ROCK_SECONDS
+
+    choice = next(one for one in require_mode_settings("concrete_rain").controls if one.key == "concrete_rain_silhouette")
+    assert choice.choices == SILHOUETTES, "the setting and the drawing name the same figures in the same order"
+    assert [_window(name, 1.0, 1.0)[0] for name in SILHOUETTES] == [0.0, 1.0, 2.0]
+    leans = [_window("SBR", 1.0, n / 30.0)[1] for n in range(int(30 * ROCK_SECONDS) + 1)]
+    assert max(leans) == pytest.approx(ROCK_RADIANS, rel=1e-3) and min(leans) == pytest.approx(-ROCK_RADIANS, rel=1e-3)
+    assert max(abs(b - a) for a, b in zip(leans, leans[1:])) < 0.02 * ROCK_RADIANS, "no frame jumps"
+    assert leans[0] == pytest.approx(leans[-1], abs=1e-6), "it comes back to where it was"
+    assert {_window("SBR", 0.0, n / 3.0)[1] for n in range(40)} <= {0.0, -0.0}, "0% keeps it still"
+
+
+def test_every_street_has_a_place_for_every_figure():
+    from rendering.gl_programs.concrete_alley import ALLEY_GLSL
+    from rendering.gl_programs.concrete_street import STREET_GLSL
+    from rendering.gl_programs.concrete_window import SILHOUETTES
+
+    for street in (STREET_GLSL, ALLEY_GLSL):
+        found = re.search(r"const vec4 FIGURE\[(\d+)\] = vec4\[\d+\]\((.*?)\);", street)
+        assert found and int(found[1]) == len(SILHOUETTES) - 1 == found[2].count("vec4(")
+        assert "vec3 atWindow(vec3 eye, vec3 v, float behind)" in street and "WINDOW_HALF" in street and "REVEAL" in street
+
+
 def test_the_frame_holds_whole_rows_and_no_more_than_the_record():
     with pytest.raises(ValueError):
         _state(strikes=(1.0, 2.0, 3.0))

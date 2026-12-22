@@ -36,6 +36,8 @@ MARCHED = {**{name: (1.0, 0.27, 0.036) for name in ("street_lamp", "far_lamp", "
 #: How a colour's share of the eye's brightness is made up for, and by how much at the most: a violet lamp lights a
 #: street as an amber one does.
 EVEN, EVEN_MOST = 0.35, 1.6
+#: The shadow in the lit window (``concrete_window``) leans this far to each side at most, and takes this long there and back.
+ROCK_RADIANS, ROCK_SECONDS = 0.105, 12.0
 #: The view's numbers are told apart to this many places (metres, radians, widths): below it nobody sees another street.
 VIEW_PLACES = 5
 #: What the program is made with before the route sends the drawn sizes.
@@ -114,6 +116,15 @@ def lamp_light(state: Any) -> tuple[float, ...]:
     return tuple(out)
 
 
+def window_values(state: Any) -> tuple[float, float]:
+    """Who stands in the lit window, and how far that one leans now: its own slow clock, whatever plays."""
+    from rendering.gl_programs.concrete_window import SILHOUETTES
+
+    who = SILHOUETTES.index(state.parameters["concrete_rain_silhouette"])
+    turn = 2.0 * math.pi * math.fmod(state.time / ROCK_SECONDS, 1.0)
+    return float(who), float(state.parameters["concrete_rain_silhouette_rock"]) * ROCK_RADIANS * math.sin(turn)
+
+
 def water_values(state: Any) -> dict[str, Any]:
     """What the weather and the music are now, as the Settings weigh them (``render_state.ConcreteRainFrame``)."""
     from widgets.spotify_visualizer.render_state import CONCRETE_RAIN_STRIKES, CONCRETE_RAIN_WAVES
@@ -132,7 +143,7 @@ def water_values(state: Any) -> dict[str, Any]:
             "u_lamp_light": lamp_light(state),
             "u_strikes": (*strikes, *(0.0,) * (4 * CONCRETE_RAIN_STRIKES - len(strikes))),
             "u_waves": (*state.waves, *(0.0,) * (4 * CONCRETE_RAIN_WAVES - len(state.waves))),
-            "u_leaves": (float(read["concrete_rain_leaves"]), float(read["concrete_rain_leaf_drift"]), 0.0, 0.0),
+            "u_leaves": (float(read["concrete_rain_leaves"]), float(read["concrete_rain_leaf_drift"]), *window_values(state)),
             "u_show": (*SHOW, 0.0, 0.0)}
 
 
@@ -178,4 +189,4 @@ def target_sizes(snapshot: Any, settings: dict | None = None) -> dict:
 
 
 __all__ = ["DETAIL", "card_view", "lamp_colour", "lamp_light", "program", "record_values", "settings", "street_values", "target_sizes", "variant_of",
-           "water_values"]
+           "water_values", "window_values"]

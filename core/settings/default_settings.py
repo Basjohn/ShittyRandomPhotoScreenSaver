@@ -1361,6 +1361,8 @@ DEFAULT_SETTINGS = {'accessibility': {'dimming': {'enabled': True, 'opacity': 15
                                     'concrete_rain_scene_scale': 1.0,
                                     'concrete_rain_side_lamp_color': [255, 142, 53, 255],
                                     'concrete_rain_signal_light_color': [75, 181, 255, 255],
+                                    'concrete_rain_silhouette': 'None',
+                                    'concrete_rain_silhouette_rock': 0.7,
                                     'concrete_rain_stir': 0.6,
                                     'concrete_rain_street_lamp_color': [255, 142, 53, 255],
                                     'concrete_rain_strike_size': 1.0,
