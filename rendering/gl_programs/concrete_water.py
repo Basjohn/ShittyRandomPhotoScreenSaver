@@ -208,6 +208,15 @@ vec2 standing(vec2 p, float px) {
         gBar = smoothstep(0.02, 0.62, slope.y + 1.6 * dot(sum, look)) * (0.12 + 1.35 * smoothstep(0.38, 0.66, part_)); sum += slope * 0.090 * (0.5 + 0.8 * vnoise(p * vec2(0.9, 0.6) + 0.1 * u_water.x)); }
     return sum;
 }
+// Water running down whatever stands in the rain: threads that wander, stop and let a bead go. n: where the wall looks, px: a pixel here.
+float trickles(vec3 p, vec3 n, float px) {
+    float along = dot(p.xz, normalize(vec2(-n.z, n.x) + 1e-4)), sum = 0.0;
+    for (int i = 0; i < 2; ++i) {
+        float cell = i == 0 ? 0.052 : 0.135, u = along / cell + 0.7 * vnoise(vec2(along * 4.0, p.y * 2.6 + 9.0 * float(i))); int id = int(floor(u)); vec3 own = h3(ivec3(id, i, 311)); if (own.x > 0.46) continue;
+        float wide = max(0.0016, 0.75 * px), line_ = smoothstep(wide, 0.25 * wide, abs(u - float(id) - 0.5 - 0.3 * (own.y - 0.5)) * cell) * min(0.0032 / wide, 1.0), y = p.y * (0.9 + own.z) + u_water.x * mix(0.16, 0.55, own.y);
+        sum += line_ * (0.10 + 0.70 * smoothstep(0.42, 0.74, vnoise(vec2(y * 2.3, 7.0 * float(id)))) + 1.8 * smoothstep(0.90, 0.985, fract(y * 0.8 + 7.0 * own.x))); }
+    return sum;
+}
 // How much runs over the kerb here: everywhere a little, most of it before the grate and where the pipe's water comes.
 float spill(vec2 p) { float in_ = stream(lipAt(p.y) - vec2(0.012, 0.0)).x; return clamp(u_pour.x, 0.0, 1.5) * (0.30 * smoothstep(0.46, 0.66, vnoise(p * 5.3 + 6.0)) + 1.5 * smoothstep(-0.03, 0.075, in_)); }
 // White water: at the kerb's foot, at the grate's near rim, where the pipe lands. How much of p is bubbles.
@@ -368,6 +377,7 @@ void main() {
                 for (int i = 0; i < 4; ++i) { vec3 to = LAMP[i].at - p; float d = length(to); to /= d; sum += LIT(i) * PI * pow(LAMP[i].size / d, 2.0) * pow(max(dot(n, normalize(to - v)), 0.0), 3.0) * max(dot(n, to), 0.0) * max(reachA[i], 0.10); }
                 vec3 q = beadsAlong(p) * mix(46.0, 20.0, smoothstep(5.0, 20.0, skin.w)); float many = smoothstep(0.42, 0.66, vnoise3(p * 2.9 + 7.0)), bead = pow(vnoise3(q + vec3(0.0, 0.3 * u_water.x, 0.0)), 5.0) * 9.0 * many + 2.0 * pow(vnoise3(q * 2.3 + 5.0 * floor(9.0 * u_water.x)), 9.0) * (0.4 + u_water.y);
                 c += RIMS * rim * bead * min(sum, vec3(0.40)) * smoothstep(26.0, 10.0, skin.w); }
+            if (STANDING > 0.0 && ny < 0.5 && skin.w < 24.0 && p.x > -4.12) c += (min(lampsAt(p, v, reachA, reachB), vec3(0.22)) + vec3(0.010, 0.016, 0.019)) * 0.42 * trickles(p, vec3(skin.x, ny, skin.y), skin.w / size.x / u_street_eye.w) * (0.35 + 0.65 * u_water.y) * smoothstep(24.0, 9.0, skin.w);
             if (ny > 0.75 && skin.w < 16.0 && p.y > 0.3 && takes.x > 0.05) c += min(lampsAt(p, v, reachA, reachB), vec3(0.5)) * sparks(vec2(at), skin.w, u_water.y, 1.0) * 1.1;      // rain bursting on every flat top
         } else {
             float foot = 0.0; for (int i = 1; i <= 7; ++i) { ivec2 to = max(at - ivec2(0, i * one_), ivec2(0)); if (texelFetch(uStreet, to, 0).a <= 0.0 && texelFetch(uSkin, to, 0).w < skin.w * 1.10) { foot = float(i); break; } }
