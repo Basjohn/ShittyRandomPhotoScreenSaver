@@ -190,7 +190,9 @@ def _theme_qss(template: str, *, theme: SettingsThemeSpec | None = None) -> str:
 
 
 FORM_LABEL_HEIGHT = 34
-LABEL_WIDTH = 140
+#: The label column of every form row. The longest label, "Text Shadow Extra Offset:", takes 168 px in the wider
+#: letters of the light themes; a label that does not fit wraps and makes its row taller than its neighbours.
+LABEL_WIDTH = 170
 
 _last_moved_slider: weakref.ref | None = None
 
@@ -488,7 +490,6 @@ def add_aligned_row_widget(
     parent_layout: QVBoxLayout,
     label_text: str,
     *,
-    label_width: int | None = LABEL_WIDTH,
     wrap: bool = True,
     margins: tuple[int, int, int, int] = (0, 8, 0, 8),
     spacing: int = 12,
@@ -501,7 +502,7 @@ def add_aligned_row_widget(
     row_layout = QHBoxLayout(row_widget)
     row_layout.setContentsMargins(*margins)
     row_layout.setSpacing(spacing)
-    label = add_section_label(row_layout, label_text, label_width, wrap=wrap)
+    label = add_section_label(row_layout, label_text, LABEL_WIDTH, wrap=wrap)
     content_layout = QHBoxLayout()
     content_layout.setContentsMargins(*content_margins)
     content_layout.setSpacing(content_spacing)
@@ -514,7 +515,6 @@ def add_aligned_row(
     parent_layout: QVBoxLayout,
     label_text: str,
     *,
-    label_width: int | None = LABEL_WIDTH,
     wrap: bool = True,
     margins: tuple[int, int, int, int] = (0, 8, 0, 8),
     spacing: int = 12,
@@ -526,7 +526,6 @@ def add_aligned_row(
     _, content_layout, label = add_aligned_row_widget(
         parent_layout,
         label_text,
-        label_width=label_width,
         wrap=wrap,
         margins=margins,
         spacing=spacing,

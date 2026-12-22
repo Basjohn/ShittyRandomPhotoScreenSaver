@@ -279,7 +279,7 @@ def _add_shadow_spin_row(
 ) -> None:
     """One shadow amount in the shared form row; the shared style pass gives the column its width."""
 
-    row, _label = add_aligned_row(layout, label_text, label_width=150)
+    row, _label = add_aligned_row(layout, label_text)
     spin = QSpinBox()
     spin.setRange(0, maximum)
     spin.setSuffix(suffix)

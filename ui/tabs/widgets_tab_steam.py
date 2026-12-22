@@ -595,7 +595,7 @@ def _on_steam_disconnect(tab: "WidgetsTab") -> None:
 
 
 def _aligned_row(parent: QVBoxLayout, label_text: str) -> QHBoxLayout:
-    row, _label = add_aligned_row(parent, label_text, label_width=145, wrap=False)
+    row, _label = add_aligned_row(parent, label_text, wrap=False)
     return row
 
 

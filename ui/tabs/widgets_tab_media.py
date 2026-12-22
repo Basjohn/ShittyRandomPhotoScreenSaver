@@ -35,7 +35,6 @@ from ui.tabs import shared_styles
 from ui.tabs.shared_styles import (
     STATUS_LABEL_STYLE,
     style_group_box,
-    LABEL_WIDTH,  # Promoted to module-level constant
     add_aligned_row,
     create_inline_label,
     build_bucket_toggle,
@@ -214,7 +213,6 @@ def build_media_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
         row, _ = add_aligned_row(
             parent,
             label_text,
-            label_width=LABEL_WIDTH,
             wrap=wrap,
         )
         return row

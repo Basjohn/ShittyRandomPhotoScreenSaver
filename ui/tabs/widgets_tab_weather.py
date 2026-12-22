@@ -79,8 +79,6 @@ def build_weather_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     """
     from ui.tabs.widgets_tab import NoWheelSlider
 
-    LABEL_WIDTH = 140
-
     def _aligned_row(
         parent: QVBoxLayout,
         label_text: str,
@@ -90,7 +88,6 @@ def build_weather_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
         row, _ = add_aligned_row(
             parent,
             label_text,
-            label_width=LABEL_WIDTH,
             wrap=wrap,
         )
         return row

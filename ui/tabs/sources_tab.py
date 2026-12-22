@@ -135,7 +135,6 @@ class SourcesTab(QWidget):
     """Sources configuration tab."""
     # Signals
     sources_changed = Signal()
-    _LABEL_WIDTH = 160
 
     def __init__(self, settings: SettingsManager, parent: Optional[QWidget] = None):
         """
@@ -303,7 +302,6 @@ class SourcesTab(QWidget):
         save_dir_row, self.rss_save_dir_label = add_aligned_row(
             rss_layout,
             "Save Directory:",
-            label_width=self._LABEL_WIDTH,
         )
         self.rss_save_dir_input = QLineEdit()
         self.rss_save_dir_input.setReadOnly(True)
@@ -323,7 +321,6 @@ class SourcesTab(QWidget):
         ratio_row, self.ratio_label = add_aligned_row(
             layout,
             "Usage Ratio:",
-            label_width=self._LABEL_WIDTH,
         )
         self.ratio_label.setContentsMargins(0, 16, 0, 0)
 

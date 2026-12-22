@@ -55,7 +55,6 @@ GMAIL_SIGN_OUT_MESSAGE = with_outside_effect_note(
     "Remove Gmail credentials and sign out?", separator="\n\n",
 )
 
-LABEL_WIDTH = 140
 _MISSING_DEFAULT = object()
 
 _GMAIL_DATE_MODE_TO_TEXT = {
@@ -140,7 +139,7 @@ def _update_gmail_text_balance_label(tab: WidgetsTab) -> None:
 
 
 def _aligned_row(parent: QVBoxLayout, label_text: str) -> QHBoxLayout:
-    row, _ = add_aligned_row(parent, label_text, label_width=LABEL_WIDTH, wrap=True)
+    row, _ = add_aligned_row(parent, label_text, wrap=True)
     return row
 
 

@@ -376,6 +376,16 @@ def _alignment_offenders(dialog) -> list[str]:
     for label in labels:
         if label.styleSheet() not in (shared_styles.FORM_ROW_LABEL_STYLE, shared_styles.FORM_ROW_LABEL_STYLE_DISABLED):
             offenders.append(f"colour row {label.text()!r} has its own label style (page {_page_of(label)})")
+    # A form row's label stands on one line in the shared column: a wrapped one makes its row taller than the others.
+    column = [label for label in dialog.findChildren(QLabel)
+              if label.minimumWidth() == label.maximumWidth() == shared_styles.LABEL_WIDTH]
+    assert column
+    for label in column:
+        label.ensurePolished()
+        label.setWordWrap(False)
+        needed = label.sizeHint().width()
+        if needed > shared_styles.LABEL_WIDTH:
+            offenders.append(f"label {label.text()!r} takes {needed} px (page {_page_of(label)})")
     return offenders
 
 
