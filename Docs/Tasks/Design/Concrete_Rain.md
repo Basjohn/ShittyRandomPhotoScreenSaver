@@ -153,8 +153,14 @@ offscreen tests beside it):**
   (`.artifacts/evidence/visualizers/concrete_rain/vrs/20261222_4k/`). DLSS costs more and is softer, so the native
   size with VRS is the default, and VRS stays off under an upscaler.
 - **Measure with real strikes.** Without them the water looked a millisecond cheaper than it is.
-- **The first seconds after a change of view** march the street: about 7 to 8.5 ms a frame, the slowest 5 % over the 90
-  Hz frame's 11.1 ms. Open, below 6e.
+- **The first seconds after a change of view** march the street, now in steps half as high (`DETAIL`, .125 Mpx at High):
+  timed in turn with the old size on a busy card, the slowest 5 % of frames fell from 14 to 16 ms to about 11 ms in the
+  corner and from 13 to 7 ms in the alley (a 90 Hz frame is 11.1 ms). The picture fades in over two seconds, and the
+  filter that hides early grain is gone after 16 passes, so it is sharp after 12 s (18 s before); 16 passes show no
+  grain.
+- **What the parts of the water cost** (4K, VRS on; each switched off in turn): the alley's own air .33 ms, the strikes
+  .1 to .2, the far smear about .1, all else under .1. A cheaper form of the air's integral gave the same picture and no
+  gain; keeping the smear in memory is not worth 66 MB.
 - **Images** take 325 MB kept and 285 MB drawn into at 4K in the corner (the alley 63 MB less), some 150 MB more under
   an upscaler: over the direction above. Cadence comes before memory here (operator, 22 Dec); what costs no look may go.
 
@@ -195,7 +201,8 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
   them, lying about, floating to the grate and coming down through the rain. Settings: Leaves, Drifting Leaves (0:
   none).
 - [~] 6. **The music**, over seven recorded songs, voices first, in both streets (22 Dec). Pictures, both presets at the
-  same moments: `.artifacts/evidence/visualizers/concrete_rain/music/20261222_third/`.
+  same moments: `.artifacts/evidence/visualizers/concrete_rain/music/20261222_ten_songs/` (a calm and a strong moment of
+  each of ten songs).
   - **Voice.** The lamps follow it at r .67 to .83 over all ten songs, some 50 ms behind. Its curve is steep in the
     middle (`VOICE_STEEP`): a quiet song and a held passage stay well under a loud voice (the middle of a song .4 to .7
     of the way up), and within four seconds the light moves by .38 to .65 of its range (.21 to .44 before the lamps were
