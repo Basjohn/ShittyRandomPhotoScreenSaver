@@ -2,7 +2,7 @@
 
 ## Summary
 
-The deferred, Dashboard-first plan for ShittyMusicPlayer (SMP). Admission needs Concrete Rain, then Melt Pool,
+The deferred, Dashboard-first plan for ShittyMusicPlayer (SMP). Admission needs Concrete Rain,
 substantial current-product QoL and explicit renewed operator instruction; the native flip is done. It owns the
 milestone order from M0 re-entry through the native media core, workspace, library, playback, media sessions, hosts,
 settings, release and skin authoring, and routes each topic to its linked chapter. Nothing here authorises current
@@ -19,11 +19,11 @@ player code.
 
 ## Scope and status
 
-**Deferred.** [Future Work §2.5](../../../Future_Work.md) owns admission. Concrete Rain, then Melt Pool (operator,
-22 Dec), substantial current-product QoL and **explicit renewed operator instruction** precede M0. The native flip,
-once the first condition, is done. The November instruction to start immediately after the flip was superseded on
-23 November 2026.
-No current player, Library, PCM selector, skin loader or speculative foundation is authorised by this plan.
+**Deferred.** [Future Work §2.5](../../../Future_Work.md) owns admission. Concrete Rain (Melt Pool, once named with it,
+is deferred: operator, 22 Dec), substantial current-product QoL and **explicit renewed operator instruction** precede
+M0. The native flip, once the first condition, is done. The November instruction to start immediately after the flip was
+superseded on 23 November 2026. No current player, Library, PCM selector, skin loader or speculative foundation is
+authorised by this plan.
 
 **How to resume.** Start with [current owners and M0](Reentry.md), then open only the scheduled phase and its
 [verification gates](Verification.md). This file owns milestone order. Linked chapters own technical detail and retain

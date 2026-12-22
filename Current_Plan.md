@@ -150,10 +150,10 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
 
 
 - [ ] **10 — Primitives, each with its proof preset (operator, 16 Dec: "All the primitives planned are planned before
-  Melt Pool").** Kelp Cathedral (N6.2) is done (18 Dec). N4.h's harness is done; next its two pictures ([open
-  steps](Docs/Tasks/Design/N4_h_Shadows.md#open-steps-in-order)). **Then the wet ground** (lead, 22 Dec): N4.d with
-  Waveform's Rain-Slick Floor and N6.1 with Neon Lake's Rainfall Echo, because Concrete Rain is the first new mode and
-  stands on both. **N6.7's mesh shaders come forward into it** (operator, 22 Dec: "Why not draw the pebbles etc with
+  Melt Pool", deferred since).** Kelp Cathedral (N6.2) is done (18 Dec). N4.h's harness is done; next its two pictures
+  ([open steps](Docs/Tasks/Design/N4_h_Shadows.md#open-steps-in-order)). **Then the wet ground** (lead, 22 Dec): N4.d
+  with Waveform's Rain-Slick Floor and N6.1 with Neon Lake's Rainfall Echo, because Concrete Rain is the first new mode
+  and stands on both. **N6.7's mesh shaders come forward into it** (operator, 22 Dec: "Why not draw the pebbles etc with
   mesh shaders? The current work relying on textures is extremely far"): the ground is real stones and the floor plane
   is the water they stand in ([the design](Docs/Tasks/Design/N6_7_Mesh.md#stones-its-first-use)). `[~]` 22 Dec: built
   and in Rain Slick; its cost at 4K is owed. `[~]` 22 Dec: N6.1's field and Neon Lake's Rainfall Echo (Preset 7) are
@@ -192,8 +192,9 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
   borders](Docs/Tasks/Materials.md), then [Complete material work, M4 and Theme Studio](Docs/Tasks/Appearance.md). Move
   Style Overrides, include Guided Setup and integrate overlay roles. Launch [Theme
   Studio](Docs/Tasks/Design/Theme_Studio.md) from the theme section with **OPEN STUDIO**.
-- [ ] **12 — New modes.** [Develop Concrete Rain, then Melt Pool](Docs/Tasks/NewModes.md) (operator, 22 Dec: "Rain
-      first"), once every step 10 primitive is proven.
+- [ ] **12 — New mode.** [Finish Concrete Rain](Docs/Tasks/NewModes.md): the last or second-last Visualizer mode,
+      "depending on our results" (operator, 22 Dec). Melt Pool is deferred: Concrete Rain already passed the fidelity it
+      aimed for ("No reason to go backwards").
 
 ### Step 13
 

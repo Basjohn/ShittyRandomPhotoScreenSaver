@@ -75,18 +75,19 @@ admission is separate (§2.5).
 Accepted transition membership belongs to the canonical registry and `Docs/Reference/Transitions.md`.
 
 The [live plan](Current_Plan.md) routes [Waveform](Docs/Tasks/Waveform.md), [shared
-primitives](Docs/Tasks/Design/README.md) and [new modes](Docs/Tasks/NewModes.md). Reactive Liquid / Audio Melt Pool and
-Concrete Rain precede SMP. Usu Moonscape remains a separate long-term concept with no bearing on SMP entry. Expanded
-Visualizer is already accepted. The cross-backend port-readiness rules remain binding on legacy mode ports; N6.7 governs
-explicitly Vulkan-only new content. Their contracts: `Docs/Future_Work/Waveform_Ribbon.md`,
+primitives](Docs/Tasks/Design/README.md) and [new modes](Docs/Tasks/NewModes.md). Concrete Rain precedes SMP; Reactive
+Liquid / Audio Melt Pool is deferred with no slot (operator, 22 Dec: Concrete Rain, which it was to be the basis for,
+already has the higher fidelity). Usu Moonscape remains a separate long-term concept with no bearing on SMP entry.
+Expanded Visualizer is already accepted. The cross-backend port-readiness rules remain binding on legacy mode ports;
+N6.7 governs explicitly Vulkan-only new content. Their contracts: `Docs/Future_Work/Waveform_Ribbon.md`,
 `Docs/Future_Work/Melt_Pool.md`, `Docs/Future_Work/Concrete_Rain.md`, `Docs/Future_Work/Usu_Moonscape.md` (with
 `Usu_Blender_Work.md`). **23 Nov 2026 implementation refinement:** existing modes retain OpenGL/native-Vulkan port
-parity; the first two *new* modes after the Vulkan-default flip, Concrete Rain then Melt Pool (operator, 22 Dec), may be
-Vulkan-only and use the N6.7 mesh-shader route without a forced OpenGL twin. N6.7 itself is proved first in a focused
-native harness. Those two are its preferred production/artistic consumers; optional Kelp Cathedral in accepted Extruded
-Bubble may consume the same service later or opportunistically earlier if independently scheduled, but it is not the
-mesh-shader foundation or a prerequisite for Melt. Other mode concepts were dropped on 2026-10-25; the architecture they
-called for is the shared step in `Docs/Tasks/Design/README.md`.
+parity; *new* modes after the Vulkan-default flip, Concrete Rain first, may be Vulkan-only and use the N6.7 mesh-shader
+route without a forced OpenGL twin. N6.7 itself is proved first in a focused native harness. Concrete Rain is its
+preferred production/artistic consumer; optional Kelp Cathedral in accepted Extruded Bubble may consume the same service
+later or opportunistically earlier if independently scheduled, but it is not the mesh-shader foundation or a
+prerequisite for a new mode. Other mode concepts were dropped on 2026-10-25; the architecture they called for is the
+shared step in `Docs/Tasks/Design/README.md`.
 
 ### Usu Moonscape: character/world foundations (deferred)
 
@@ -160,7 +161,7 @@ implementation.
 
 ### 2.5 SMP: deferred long-term work, not an active milestone (operator, 23 Nov 2026)
 
-SMP requires **renewed operator instruction** after Concrete Rain, then Melt Pool (operator, 22 Dec), and the current
+SMP requires **renewed operator instruction** after Concrete Rain and the current
 product’s substantial QoL review; native parity and the flip, once named here, are done. Completing a prerequisite never
 starts M0 automatically. Read the [audit of 22 Dec](Docs/Audits/SMP_Plan_Audit_2026-12-22.md) before readmission.
 Keep all SMP implementation deferred, including `--smp`, player services, audio adapters, library, desktop profile,

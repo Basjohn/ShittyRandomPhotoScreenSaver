@@ -9,9 +9,11 @@ import argparse
 import json
 import math
 import statistics
+import subprocess
 import sys
 import tempfile
 import time
+from dataclasses import replace
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -36,6 +38,7 @@ def main() -> int:
     ask.add_argument("--play", type=Path, help="a JSON list of whole frames, each {name, member: numbers}: drawn after --frames, the kept street the same")
     ask.add_argument("--cold", nargs="*", default=[], help="packs the driver must compile anew (a number of theirs changed), to time that")
     ask.add_argument("--method", choices=("dlss", "fsr"), help="the Render Method: drawn at two thirds and brought to size by it")
+    ask.add_argument("--rate", nargs="*", default=[], help="passes shaded coarser (VRS): pass=2x1")
     ask.add_argument("--place", choices=("corner", "alley"), default="corner", help="which of the mode's streets")
     ask.add_argument("--parts", action="store_true", help="also what each pass of a standing frame costs, the card held at its working clock")
     ask.add_argument("--out", type=artifact_paths.evidence_arg, required=True, help="under .artifacts/evidence, or .artifacts/scratch/<owner>")
@@ -83,6 +86,10 @@ def main() -> int:
         record["u_street_aim"] = [HOME["u_street_aim"][0] + math.radians(yaw), HOME["u_street_aim"][1] + math.radians(pitch), 0.0, 0.0]
         record["u_street_eye"] = [a + b for a, b in zip(HOME["u_street_eye"], moved)] + [HOME["u_street_eye"][3]]
     made = rain.program(packs, size, args.method or None)
+    rates = dict(one.split("=") for one in args.rate)
+    if rates.keys() - {one.name for one in made["passes"]}:
+        ask.error(f"no such pass: {sorted(rates)}")
+    made["passes"] = [replace(one, shading_rate=rates[one.name]) if one.name in rates else one for one in made["passes"]]
     spec = SceneSpec("concrete_rain", tuple(made["passes"]), tuple(made["targets"]), (), {"u_street_lens": lens(HOME["u_street_eye"][3], size[0] / size[1])} if args.method else {}, schema, record, images=made["images"])
     host_scene._scenes().CARD = size
     if args.method:
@@ -148,6 +155,7 @@ def main() -> int:
                         spent[row.frame] = spent.get(row.frame, 0.0) + row.milliseconds
             core.module.stage_control("time_scene_passes", False)
             each = {made["passes"][n].name: statistics.median(spent.values()) for n, spent in sorted(parts.items())}
+            print("card:", subprocess.run(["nvidia-smi", "--query-gpu=clocks.gr,power.draw,utilization.gpu", "--format=csv,noheader"], capture_output=True, text=True, check=False).stdout.strip())
             print("parts:", ", ".join(f"{name} {spent:.2f}" for name, spent in each.items()), f"= {sum(each.values()):.2f} ms")
         for name, spent in (("marching", marching), ("standing", standing)):
             if spent:

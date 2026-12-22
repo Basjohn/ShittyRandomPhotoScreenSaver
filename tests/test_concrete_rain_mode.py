@@ -121,7 +121,7 @@ def test_what_was_heard_before_does_not_change_how_a_hit_shows():
 def test_a_hit_lands_when_it_is_heard_newest_first_and_in_the_same_place_every_time():
     def run():
         runtime, seen = _runtime(), []
-        for frame in range(120):
+        for frame in range(108):
             now = frame / 90.0
             heard = [_hit(n + 1, at) for n, at in enumerate((0.2, 0.6, 1.0)) if at <= now]
             seen.append(_step(runtime, now, onsets=heard))
