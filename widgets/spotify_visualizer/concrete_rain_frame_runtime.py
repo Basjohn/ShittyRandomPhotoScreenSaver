@@ -3,7 +3,8 @@
 The music as the street hears it, kept plain on purpose (the mapping proper is step 6 of
 ``Docs/Tasks/Design/Concrete_Rain.md``): how loud the passage is over seconds (the rain), the same faster (the water's
 stir), the voice (the warm light), what still runs off (the pipe's pour, behind the rain), and a kick or a snare as
-drops that land now, at seeded places on the near road, a kick with a surge in the pipe.
+drops that land now, at seeded places on the near road, a kick with a surge in the pipe. A syllable (the voice rising
+past where it was) sends a wave down the lamp's light, and the top of the music glitters in the falling rain.
 Nothing waits and nothing is foreseen. What the Settings make of it is ``rendering.native.concrete_rain_values``'.
 """
 from __future__ import annotations
@@ -13,7 +14,7 @@ import zlib
 from dataclasses import dataclass
 
 from widgets.spotify_visualizer.frame_runtime_lifecycle import RetirableFrameRuntime, retirement_fenced
-from widgets.spotify_visualizer.render_state import CONCRETE_RAIN_STRIKES, FrozenFieldsMemo
+from widgets.spotify_visualizer.render_state import CONCRETE_RAIN_STRIKES, CONCRETE_RAIN_WAVES, FrozenFieldsMemo
 from widgets.spotify_visualizer.transient_bus import musical_weight
 from widgets.spotify_visualizer.view_orbit import CameraAdmissionMemo
 
@@ -24,6 +25,17 @@ PASSAGE_FOLLOW = (2.5, 4.0)
 RUNOFF_FOLLOW = (3.0, 7.0)
 STIR_FOLLOW = (0.35, 1.1)
 VOICE_FOLLOW = (0.04, 0.22)
+GLITTER_FOLLOW = (0.03, 0.12)
+#: Where the voice was: seconds for that to come up to a voice that holds, and down to one that falls.
+VOICE_REST_FOLLOW = (0.5, 0.08)
+#: A wave is born when the voice stands this far above where it was, and is at its strongest this far above it.
+WAVE_RISES, WAVE_WHOLE = 0.08, 0.4
+#: Seconds between two waves at the least; while they last, the newest grows with a voice still rising.
+WAVE_APART = 0.14
+#: A wave is spent after this many seconds.
+WAVE_SECONDS = 1.7
+#: Waves are numbered round this many.
+WAVE_NUMBERS = 64
 #: What of the bass, the middle and the top stirs the water.
 STIR_SHARES = (0.5, 0.3, 0.2)
 #: A kick's surge in the pipe is most of the way gone after this many seconds.
@@ -44,7 +56,9 @@ class ConcreteRainSnapshot:
     voice: float = 0.0
     runoff: float = 0.0
     surge: float = 0.0
+    glitter: float = 0.0
     strikes: tuple[float, ...] = ()
+    waves: tuple[float, ...] = ()
 
 
 def follow(value: float, target: float, seconds: tuple[float, float], dt: float) -> float:
@@ -77,6 +91,9 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
     def reset(self) -> None:
         self._last_ts: float | None = None
         self._time = self._passage = self._stir = self._voice = self._runoff = self._surge = 0.0
+        self._glitter = self._voice_rest = self._voice_from = 0.0
+        self._waves: tuple[tuple[float, float, int], ...] = ()                # when it was born, strength, its number
+        self._born = 0
         self._strikes: tuple[tuple[float, float, float, float], ...] = ()      # x, z, strength, when it landed
 
     @retirement_fenced
@@ -109,6 +126,8 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
         self._surge *= math.exp(-dt / SURGE_SECONDS)
         self._stir = follow(self._stir, sum(v * s for v, s in zip((bass, mid, high), STIR_SHARES)), STIR_FOLLOW, dt)
         self._voice = follow(self._voice, mid, VOICE_FOLLOW, dt)
+        self._glitter = follow(self._glitter, high, GLITTER_FOLLOW, dt)
+        self._sing(mid, dt, live)
         landed = []
         for onset in onsets:
             if onset.serial <= self._onset_serial:
@@ -122,8 +141,26 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
                     self._surge = max(self._surge, weight)
         kept = tuple(one for one in self._strikes if self._time - one[3] < STRIKE_SECONDS)
         self._strikes = (*reversed(landed), *kept)[:CONCRETE_RAIN_STRIKES]
-        return ConcreteRainSnapshot(self._time, self._passage, self._stir, self._voice, self._runoff, self._surge, tuple(
-            v for x, z, strength, when in self._strikes for v in (x, z, strength, self._time - when)))
+        strikes = tuple(v for x, z, strength, when in self._strikes for v in (x, z, strength, self._time - when))
+        waves = tuple(v for born, strength, number in self._waves
+                      for v in (self._time - born, strength, float(number), 0.0))
+        return ConcreteRainSnapshot(self._time, self._passage, self._stir, self._voice, self._runoff, self._surge,
+                                    self._glitter, strikes, waves)
+
+    def _sing(self, voice: float, dt: float, live: bool) -> None:
+        """The voice's waves after ``dt`` at ``voice``, newest first."""
+        waves = [one for one in self._waves if self._time - one[0] < WAVE_SECONDS]
+        if waves and self._time - waves[0][0] < WAVE_APART:
+            born, strength, number = waves[0]
+            waves[0] = (born, max(strength, min(1.0, (voice - self._voice_from) / WAVE_WHOLE)), number)
+            self._voice_rest = max(self._voice_rest, voice)
+        elif live and voice - self._voice_rest >= WAVE_RISES:
+            waves.insert(0, (self._time, min(1.0, (voice - self._voice_rest) / WAVE_WHOLE), self._born % WAVE_NUMBERS))
+            self._born += 1
+            self._voice_from, self._voice_rest = self._voice_rest, voice
+        else:
+            self._voice_rest = follow(self._voice_rest, voice, VOICE_REST_FOLLOW, dt)
+        self._waves = tuple(waves[:CONCRETE_RAIN_WAVES])
 
 
 __all__ = ["ConcreteRainFrameRuntime", "ConcreteRainSnapshot", "DROPS", "KERB", "MAX_STEP_SECONDS", "STRIKE_SECONDS",

@@ -79,8 +79,9 @@ def mode_output(frame):
         # Native packet/pixel comparisons remain the geometry proof.
         return (*(value for _key,value in state.realized),state.rotation_speed)
     if frame.mode_id == "concrete_rain":
-        # The weather (the rain, what runs off, the stir), the voice and the surge, then the live strikes' strengths.
-        return (state.passage, state.runoff, state.stir, state.voice, state.surge, *state.strikes[2::4])
+        # The weather (the rain, what runs off, the stir), the voice and the surge, then the live strikes' and waves' strengths.
+        return (state.passage, state.runoff, state.stir, state.voice, state.surge, state.glitter, *state.strikes[2::4],
+                *state.waves[1::4])
     if frame.mode_id == "oscilloscope":
         # The live trace's vertical swing (its points' y, the drawn audio), then the beam's
         # reactions: its drive and flare.

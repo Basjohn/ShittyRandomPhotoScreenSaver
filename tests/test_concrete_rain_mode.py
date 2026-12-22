@@ -61,7 +61,7 @@ def test_the_weather_does_not_depend_on_the_frame_rate():
         return last
 
     slow, fast = after(30, 2.0), after(90, 2.0)
-    for name in ("time", "passage", "stir", "voice", "runoff", "surge"):
+    for name in ("time", "passage", "stir", "voice", "runoff", "surge", "glitter"):
         assert getattr(slow, name) == pytest.approx(getattr(fast, name), abs=0.02), name
     assert slow.strikes == pytest.approx(fast.strikes)
     assert abs(after(90, 1.0).passage - fast.passage) > 0.05                    # control: another song is another rain
@@ -115,6 +115,50 @@ def test_the_clock_neither_jumps_nor_starts_again():
     times.append(_step(runtime, 60.02, identity=(1, 2, 3), source_identity=(2, 3)).time)  # another activation
     steps = [b - a for a, b in zip(times, times[1:])]
     assert all(0.0 < step <= MAX_STEP_SECONDS + 1e-9 for step in steps), steps
+
+
+def _sing(voice, seconds=2.0, rate=90, **silent):
+    """The snapshots of a voice whose level at a time is ``voice(time)``, the rest of the music silent."""
+    runtime = _runtime()
+    return [_step(runtime, frame / rate, bands=(0.0, voice(frame / rate), 0.0), **silent)
+            for frame in range(int(seconds * rate) + 1)]
+
+
+def _born(snapshots):
+    """When each wave was born and the strongest it got, by its number."""
+    waves = {}
+    for snapshot in snapshots:
+        for n in range(0, len(snapshot.waves), 4):
+            age, strength, number, spare = snapshot.waves[n:n + 4]
+            assert spare == 0.0 and 0.0 < strength <= 1.0
+            waves[number] = (snapshot.time - age, max(strength, waves.get(number, (0, 0))[1]))
+    return waves
+
+
+def test_a_syllable_sends_one_wave_and_a_held_note_no_more():
+    from widgets.spotify_visualizer.concrete_rain_frame_runtime import WAVE_SECONDS
+
+    held = _sing(lambda t: 0.6 if t >= 0.5 else 0.0, seconds=0.6 + WAVE_SECONDS)
+    assert [at for at, _strength in _born(held).values()] == [pytest.approx(0.5, abs=0.02)]
+    assert held[-1].waves == ()                                                           # spent
+    spoken = _born(_sing(lambda t: 0.6 if t % 0.5 < 0.2 else 0.05))
+    assert len(spoken) == 5 and len(set(spoken)) == 5
+    assert _born(_sing(lambda t: 0.6 if t >= 0.5 else 0.0, playing=False)) == {}
+    loud, soft = (max(_born(_sing(lambda t: level if t >= 0.5 else 0.0)).values())[1] for level in (0.35, 0.15))
+    assert loud > soft
+
+
+def test_waves_keep_apart_and_do_not_depend_on_the_frame_rate():
+    from widgets.spotify_visualizer.concrete_rain_frame_runtime import WAVE_APART
+
+    births = sorted(at for at, _s in _born(_sing(lambda t: 0.8 if t % 0.05 < 0.02 else 0.0)).values())
+    assert len(births) > 3 and all(b - a >= WAVE_APART - 1e-9 for a, b in zip(births, births[1:]))
+
+    def ramp(t):
+        return min(0.5, max(0.0, t - 0.5) * 5.0)
+    slow, fast = (_born(_sing(ramp, rate=rate)) for rate in (45, 90))
+    assert list(slow) == list(fast)
+    assert [s for _at, s in slow.values()] == pytest.approx([s for _at, s in fast.values()], abs=0.02)
 
 
 def test_paused_or_foreign_music_brings_no_hits_and_lets_the_rain_ease():
@@ -183,7 +227,10 @@ def test_the_record_holds_exactly_what_the_program_reads():
     assert members and fields
     assert set(schema.FIELD_NAMES) == members | fields
     from core.kept_street import KeptStreet
+    from rendering.gl_programs.concrete_water import STRIKES, WAVES
 
+    assert {name: count for name, _kind, count in schema.MEMBERS if name in ("u_strikes", "u_waves")} == {
+        "u_strikes": 4 * STRIKES, "u_waves": 4 * WAVES}
     record = schema.decode(schema.encode_held(_snapshot(strikes=(1.0, 3.0, 0.5, 0.2)), KeptStreet()))
     assert set(record) == set(schema.FIELD_NAMES)
     assert list(record["u_strikes"])[:4] == pytest.approx([1.0, 3.0, 0.5, 0.2])
@@ -245,9 +292,11 @@ def test_each_setting_moves_its_own_part_of_the_water():
     assert wet[0] > dry[0] and wet[1] < dry[1]                                            # the pipe up, the steam down
 
 
-def test_the_frame_holds_whole_strikes_only():
+def test_the_frame_holds_whole_rows_and_no_more_than_the_record():
     with pytest.raises(ValueError):
         _state(strikes=(1.0, 2.0, 3.0))
+    with pytest.raises(ValueError):
+        _state(waves=(0.1,) * 4 * 9)
 
 
 # ----------------------------------------------------------------------------------------------- where it is drawn

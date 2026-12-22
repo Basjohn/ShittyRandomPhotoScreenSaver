@@ -223,6 +223,7 @@
   "onboarding_assets.qrc:onboarding/transition_warp_dissolve.jpg": "8bc356f29c441e00ed49cf481f81af4bd4d4102312207449ec17e8eb09e780e5",
   "onboarding_assets.qrc:onboarding/transition_wipe.jpg": "8c3eb2347ab8fdb4083c47736ddc36117dc0ba760bb3f9aa7f1676ada2255bc0",
   "onboarding_assets.qrc:onboarding/visualizer_bubble.png": "0048efd1639b9b47e007558eeb2c0bc5fd9352725b39b0168b9c991369c87aa7",
+  "onboarding_assets.qrc:onboarding/visualizer_concrete_rain.png": "6c7ba540b8df3dcbf5cae4c42fd61cd362c9e13b4ce6e9f7f89711e0cdc06650",
   "onboarding_assets.qrc:onboarding/visualizer_devcurve.png": "371e06ce7c7f9174cc984b3c62b0fdb328a991d2c35fdffc62bccc9b2be09358",
   "onboarding_assets.qrc:onboarding/visualizer_extruded_bubble.png": "f86bb10ed4741b5f91faa4152e9d9ae5fc8c7df3d0b044e982cb12b09d9a198c",
   "onboarding_assets.qrc:onboarding/visualizer_extruded_spectrum.png": "114a9a0861a26915c4791ded7f8a1c1dca76c4519085e394a9cf78bb131d79ee",

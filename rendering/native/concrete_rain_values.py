@@ -77,7 +77,7 @@ def street_values(parameters: Any, presentation: Any, held: Any) -> dict[str, An
 
 def water_values(state: Any) -> dict[str, Any]:
     """What the weather and the music are now, as the Settings weigh them (``render_state.ConcreteRainFrame``)."""
-    from widgets.spotify_visualizer.render_state import CONCRETE_RAIN_STRIKES
+    from widgets.spotify_visualizer.render_state import CONCRETE_RAIN_STRIKES, CONCRETE_RAIN_WAVES
 
     read = state.parameters
     rests = float(read["concrete_rain_rain"])
@@ -90,9 +90,10 @@ def water_values(state: Any) -> dict[str, Any]:
     voice = 1.0 + float(read["concrete_rain_voice_light"]) * (state.voice * (VOICE_LOW + VOICE_HIGH) - VOICE_LOW)
     return {"u_water": (state.time, rain, stir, haze),
             # the pipe follows the rain's own slow tail, and the grate steams as the rain falls off
-            "u_pour": (rests + rises * state.runoff + SURGE * state.surge, 1.0 - rain, 0.0, 0.0),
+            "u_pour": (rests + rises * state.runoff + SURGE * state.surge, 1.0 - rain, state.glitter, 0.0),
             "u_lamp_levels": tuple(voice if lamp in VOICE_LAMPS else 1.0 for lamp in range(LAMPS)),
             "u_strikes": (*strikes, *(0.0,) * (4 * CONCRETE_RAIN_STRIKES - len(strikes))),
+            "u_waves": (*state.waves, *(0.0,) * (4 * CONCRETE_RAIN_WAVES - len(state.waves))),
             "u_show": (*SHOW, 0.0, 0.0)}
 
 
