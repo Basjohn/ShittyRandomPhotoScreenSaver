@@ -68,8 +68,8 @@ FILL_WIDTH = 0.99
 #: another.
 MOUND_GROWTH = 0.75
 #: The voice is the ball's own colour where it sings, lighter by this share (as seen, not in linear light; at
-#: its softest and at its loudest), its hue turned by at most this many degrees towards this warm one, paler by this share at its blocks' edges and by this one
-#: on their faces; a grey ball has no hue to turn and takes this white instead.
+#: its softest and at its loudest), its hue turned by at most this many degrees towards this
+#: warm one, paler by this share at its blocks' edges and by this one on their faces; a grey ball has no hue to turn and takes this white instead.
 VOICE_LIGHTER = (0.05, 1.70)
 VOICE_TURN = 38.0
 VOICE_WARM = 38.0
@@ -278,7 +278,8 @@ def zone_table_glsl() -> str:
 
 
 __all__ = ["AIR", "BLOCK_GROWTH", "FADED_GROWS", "FADED_SOLID", "FILL_BLOCKS", "FILL_STANDS", "FLOW_GROWN",
-           "FLOW_REACH", "LANES", "LANE_ZONES", "LOW", "MID", "MOUND_FOLLOW", "PATCH_HEIGHT", "PATCH_REACH", "PATCH_RISE", "PATCH_TOP",
+           "FLOW_REACH", "LANES", "LANE_ZONES", "LOW", "MID", "MOUND_FOLLOW", "PATCH_HEIGHT", "PATCH_REACH", "PATCH_RISE",
+           "PATCH_TOP",
            "SHELL_ZONES", "SNAP", "SUNG_LANES", "VOICE_PLACES", "VOICE_ZONES", "VOWEL", "ZONE_COUNT", "ZONE_DIRECTIONS",
            "ZONE_LANES", "alignment", "alignment_row", "lane_bands", "open_voice_place", "seen_on_shell", "zone_bands",
            "zone_table_glsl"]
