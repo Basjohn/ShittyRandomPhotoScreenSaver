@@ -37,11 +37,12 @@ resolver and two production projections remain authoritative. Keep future player
   **Built 22 Dec** ([how it works](../../Architecture/Settings_Theme_Architecture.md#theme-studio)); proved by the three
   `test_theme_studio_*` files and `tools/theme_studio_live.py` on a private desktop. Windows' own blur is not captured
   there and is not verified.
-- [ ] **The first opening holds Settings for about 1.3 s (22 Dec).** Measured on the click: 0.8 s is the native core
+- [~] **The first opening held Settings for about 1.3 s (22 Dec).** Measured on the click: 0.8 s is the native core
   attaching to the window (`rendering/native/loader.py::attach_host`), 0.27 s the window's own creation; the second
   opening takes 0.6 s, later ones 0.15 s. The Visualizer Studio attaches the same way. The attach's 0.6 s are NVIDIA's
-  NGX asked on the GUI thread; the core now asks it once, off that thread ([Side defects](../SideDefects.md), awaiting
-  its build).
+  NGX asked on the GUI thread; the core now asks it once, off that thread ([Side defects](../SideDefects.md)). With its
+  build the first opening holds Settings for 0.6 s and every later one for 0.2 s; what is left is the window's own
+  creation and `vkCreateDevice`.
 
 ## 2. Author a reversible draft
 
