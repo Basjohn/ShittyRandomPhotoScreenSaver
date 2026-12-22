@@ -833,6 +833,13 @@ class SphereFrameRuntime(RetirableFrameRuntime):
         """The patch of ``lane`` struck longest ago."""
         return min(LANE_ZONES[lane], key=lambda zone: (self._patch_struck[zone], zone))
 
+    def _struck_patch(self, lane: int) -> int:
+        """The patch ``lane`` struck last; the voice's, the one its phrase stands on."""
+        if lane != VOWEL or self._voice_slot < 0:
+            return max(LANE_ZONES[AIR if lane == VOWEL else lane], key=lambda zone: (self._patch_struck[zone], -zone))
+        place = self._voice_places[3 * self._voice_slot:3 * self._voice_slot + 3]
+        return max(range(SHELL_ZONES), key=lambda zone: sum(a * b for a, b in zip(ZONE_DIRECTIONS[zone], place)))
+
     def _voice_turned_away(self) -> bool:
         """Whether the ball has carried the singing place to its edge as the viewer sees it."""
         x, y, z = self._viewer()
@@ -1027,7 +1034,7 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             )
             minimum_duration = _INCOMING_TRAVEL_FAST_S
 
-        # The cohort is the piece of the shell around ``zone`` (``sphere_zones.FLOW_REACH``).
+        # The cohort is blocks of the shell round ``zone`` (``sphere_zones.FLOW_REACH``).
         slot_index = self._particle_cohorts.index(slot)
         slot.active = True
         slot.progress = 0.0
@@ -1561,8 +1568,9 @@ class SphereFrameRuntime(RetirableFrameRuntime):
                     ("snare", SNAP, snare_event_strength, _INCOMING_SNARE_MIN, 0.10, (0.30, 0.38)),
                     ("onset", AIR, onset_strength, _INCOMING_ONSET_MIN, 0.06, (0.26, 0.38))):
                 if event >= least:
-                    # Not where its sound struck: the hill there keeps its blocks, the piece comes home elsewhere.
-                    zone = self._resting_patch(AIR if lane == VOWEL else lane)
+                    # Fragments break off where their sound struck; those that come home land where it is calm.
+                    zone = (self._struck_patch(lane) if outtake_enabled
+                            else self._resting_patch(AIR if lane == VOWEL else lane))
                     incoming_candidates.append((event + priority, source, zone,
                                                 floor + span * math.sqrt(event), event))
             particle_energy_floor = _clamp01(float(fields.get(

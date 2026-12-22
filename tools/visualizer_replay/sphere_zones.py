@@ -198,32 +198,40 @@ def music_light(drives, places, directions, seeds, lights=None):
     return voice_hills(drives, places, directions, lights)[1], core, (highs[:, None] * own).max(2)
 
 
-def in_cohort(directions, zone, density, amount):
-    """The voxels of one cohort: one piece of the shell around its zone (the shader's ``inCohort``)."""
-    from widgets.spotify_visualizer.sphere_zones import FLOW_REACH, ZONE_DIRECTIONS
-
-    fullness = float(np.clip(np.clip(density, 0.0, 1.0) * np.clip(amount, 0.25, 1.75), 0.0, 1.0))
-    apart = np.linalg.norm(directions - np.array(ZONE_DIRECTIONS[zone]), axis=1)
-    return apart < FLOW_REACH[0] + (FLOW_REACH[1] - FLOW_REACH[0]) * fullness
+def own_share(seeds, salt):
+    """A block's own number between 0 and 1 (the shader's ``ownShare``)."""
+    return np.mod(np.asarray(seeds, float) * salt + salt * 0.137, 1.0)
 
 
-def cohort_flow(cohort):
-    """(travel, size) of one intake cohort's piece: how far out it is, and how much of it there is to see (it grows from
-    nothing). An outtake's piece is a copy the base pass never moves: (0, 1)."""
-    from widgets.spotify_visualizer.sphere_zones import FADED_GROWS, FLOW_GROWN
+def in_cohort(directions, seeds, cohort, amount):
+    """The blocks a cohort breaks off or brings home (the shader's ``inCohort``)."""
+    from widgets.spotify_visualizer.sphere_zones import FLOW_REACH, FLOW_SHARE, ZONE_DIRECTIONS
 
+    fullness = float(np.clip(np.clip(cohort.density, 0.0, 1.0) * np.clip(amount, 0.25, 1.75), 0.0, 1.0))
+    off = np.linalg.norm(directions - np.array(ZONE_DIRECTIONS[cohort.section]), axis=1)
+    off = off / (FLOW_REACH[0] + (FLOW_REACH[1] - FLOW_REACH[0]) * fullness)
+    drawn = np.mod(np.asarray(seeds, float) * 57.31 + cohort.lane * 0.618034, 1.0)
+    return (off < 1.0) & (drawn < (FLOW_SHARE[0] + (FLOW_SHARE[1] - FLOW_SHARE[0]) * fullness) * (1.0 - 0.55 * off * off))
+
+
+def cohort_flow(cohort, seeds):
+    """(how far out each block is, how large it is there) of one cohort (the shader's ``particleFlow``); (0, 1) before a
+    block sets off and once it is home, and for a copy that has gone (0, 0)."""
+    from widgets.spotify_visualizer.sphere_zones import FLOW_GROWN, FLOW_LATE, FLOW_OWN, FLOW_SHRINKS
+
+    velocity = cohort.velocity_accent
+    progress = np.clip(cohort.progress * (1.0 + FLOW_LATE) - FLOW_LATE * own_share(seeds, 131.7), 0.0, 1.0)
+    far = cohort.strength * (FLOW_OWN[0] + (FLOW_OWN[1] - FLOW_OWN[0]) * own_share(seeds, 73.9))
+    under_way = (progress > 0.0) & (progress < 1.0)
     if cohort.outtake:
-        return 0.0, 1.0
-    progress, velocity = cohort.progress, cohort.velocity_accent
+        far = far * (1.0 - (1.0 - progress) ** (1.7 + 0.7 * velocity))
+        size = smoothstep(0.0, 0.06, progress) * (1.0 - (np.maximum(progress - FLOW_SHRINKS, 0.0) / (1.0 - FLOW_SHRINKS)) ** 3)
+        return np.where(under_way, far, 0.0), np.where(under_way, size, 0.0)
     gentle = progress * progress * (3.0 - 2.0 * progress)
     travel = gentle + (1.0 - (1.0 - progress) ** 1.7 - gentle) * 0.18 * velocity
-    recoil = 0.15 * cohort.vocal_bounce * np.exp(-((progress - 0.70) / 0.115) ** 2)
-    remaining = float(np.clip(1.0 - travel + recoil, 0.0, 1.2))
-    floor = 0.018 + 0.042 * velocity
-    arrival = floor + (1.0 - floor) * float(smoothstep(0.02, 0.96 - 0.24 * velocity, progress))
-    arrival = max(arrival, 0.5 * float(smoothstep(0.0, FLOW_GROWN, progress)))
-    arrival *= 1.0 - float(smoothstep(1.0, 1.18, remaining))
-    return cohort.strength * remaining, 1.0 - (1.0 - arrival) ** FADED_GROWS
+    bounce = 0.15 * cohort.vocal_bounce * np.exp(-((progress - 0.70) / 0.115) ** 2)
+    far = np.maximum(far * np.clip(1.0 - travel + bounce, 0.0, 1.0), 1.0e-5)
+    return np.where(under_way, far, 0.0), np.where(under_way, smoothstep(0.0, FLOW_GROWN, progress), 1.0)
 
 
 def turned(phases, directions, parameters):
@@ -329,19 +337,15 @@ class Surface:
         self.lights = music_light(self.drives, self.places, self.directions, seeds, self.zone_lights)
         self.flow = np.zeros_like(self.fragments)
         self.alpha = np.ones_like(self.fragments)
-        chosen: dict = {}
         if bool(parameters["sphere_fade_incoming_blocks"]):
             for index, state in enumerate(states):
                 for cohort in state.particle_cohorts:
-                    key = (cohort.section, cohort.density)
-                    if key not in chosen:
-                        chosen[key] = in_cohort(self.directions, cohort.section, cohort.density, amount)
-                    travel, size = cohort_flow(cohort)
-                    if cohort.outtake:
+                    if cohort.outtake:                       # copies: the ball under them is whole and stands still
                         continue
-                    travel = max(travel * scale, 1.0e-5)
-                    mine = chosen[key] & ((self.flow[index] == 0.0) | (travel < self.flow[index]))
-                    self.flow[index][mine], self.alpha[index][mine] = travel, size
+                    travel, size = cohort_flow(cohort, seeds)
+                    mine = in_cohort(self.directions, seeds, cohort, amount) & (travel > 0.0)
+                    mine &= (self.flow[index] == 0.0) | (travel * scale < self.flow[index])
+                    self.flow[index][mine], self.alpha[index][mine] = (travel * scale)[mine], size[mine]
         self.size = np.array([state.size_pulse for state in states])
         self.body = np.linalg.norm(self.centres, axis=1) * (1.0 + self.size[:, None])
         self.perspective = float(parameters["sphere_perspective_strength"])

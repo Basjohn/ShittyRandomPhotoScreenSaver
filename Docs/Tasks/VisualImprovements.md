@@ -53,7 +53,10 @@ moves) is no trigger and is not damped. A Sphere that is calm but answers the mu
 - [~] **2. Voxel Sphere: the tracer travels.** Why it stands in one section, mended at that cause; its coverage over
   whole songs. *Built 22 Dec:* its course was a fixed belt over 18 % of the ball, and the ball's turn ran against it. It
   now passes 75-78 % at twice the speed.
-- [ ] **3. Voxel Sphere: fragments again**, an option, shown off in at least one preset, within box 1's limit.
+- [~] **3. Voxel Sphere: fragments again**, an option, shown off in at least one preset, within box 1's limit. *Built
+  22 Dec:* the option had been off in every preset since the eighth round and moved only one closed slab. Now single
+  blocks break off where the hit lands (Rainbow Exhaust) or fly in and land (Rainbow Intake); 0.5-1.5 flashes a second
+  over any field, against a limit of three.
 - [~] **4. Context menu: the Pause glyph in line** with the other rows' glyphs, in both states and at every scale.
       *Built 22 Dec:* every glyph has one box of its own, its ink centred, in the saver and in Settings' preview.
 - [ ] **5. Extruded Spectrum: a cast shadow** flat on the ground, square to the standing spectrum, from its foot, live

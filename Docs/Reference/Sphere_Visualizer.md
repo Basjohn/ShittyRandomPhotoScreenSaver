@@ -116,10 +116,15 @@ outside of rare cases)", smooth and never pinned, with vocals always first. `sph
 - **Never pinned:** zone drives end in a soft top (0.86) and leave it at once. The body's top is 1.45 times the old one
   (0.609 at full Size Response, `body_top`, the same bound as the renderer's `SPHERE_MAX_SIZE_PULSE`) and only the very
   loudest music nears it. Expanded keeps its size and lets those peaks use the spare height.
-- **Particles** travel as one closed piece of the shell, two blocks thick (`inCohort`), towards a patch of the lane that
-  sent them that rests. A piece grows from nothing to nearly its whole size in the first seventh of its way
-  (`FLOW_GROWN`), and the blocks under the place it belongs to stand in for it meanwhile, so no hole and no trail of
-  specks. The curated presets leave them out (Particle Flow off, eighth round): none is then authored either.
+- **Fragments** (Particle Flow, an option; operator 2026-12-22: "it no longer has any fragmentations or particles?") are
+  single blocks that break off round a place, each in its own time, its own distance and its own tumble (`inCohort`,
+  `particleFlow`; `FLOW_*` in `sphere_zones.py`). With Particle Outtake they leave from the patch the hit just struck,
+  or from the place that sings, and shrink away over the second half of their way, fastest at the end, so none ends as a
+  speck. Without it they come in from outside and land in their own places on a patch that rests. The ball stays whole:
+  what leaves is a copy, and the blocks under one that comes home stand in for it. They were gone because every curated
+  preset had the option off since the eighth round, and turned on it moved one rare closed slab. Rainbow Intake and
+  Rainbow Exhaust now show the two directions; the others keep it off. Nothing in the drawing fades any more, so the
+  hero pass has no `discard`.
 - **Inside the picture:** the vertex stage eases outward travel off before the picture ends (`easedTravel`; `uRoom`, the
   way to the card's edge, or with Scene Overflow to the end of the scene target or the window, whichever is nearer) and
   lets a block coming straight at the camera travel only 0.6 radii more, so none is cut and none fills the view. Every

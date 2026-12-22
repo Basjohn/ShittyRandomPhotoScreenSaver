@@ -11,14 +11,16 @@ from tools.visualizer_replay.sphere_zones import (
     fragment_radial, mounds, shell, tracer_measures, turned, voice_hills, zone_weights,
 )
 from widgets.spotify_visualizer import sphere_zones as zones
-from widgets.spotify_visualizer.render_state import FrozenFields, VisualizerEnergyState, VisualizerTransientState
+from widgets.spotify_visualizer.render_state import (
+    FrozenFields, SphereFrame, VisualizerEnergyState, VisualizerTransientState,
+)
 from widgets.spotify_visualizer.sphere_frame_runtime import (
     _LANE_RISE, _VOICE_TOP, _ZONE_TOP, SphereFrameRuntime, body_top,
 )
 
 FRAME = 1.0 / 90.0
 BANDS = 33
-_CENTRES, DIRECTIONS, _SEEDS, POLARITY = shell()
+_CENTRES, DIRECTIONS, SEEDS, POLARITY = shell()
 WEIGHTS = zone_weights(DIRECTIONS)
 SHELL = range(zones.SHELL_ZONES)
 ALONE = np.eye(zones.ZONE_COUNT)[:zones.SHELL_ZONES]
@@ -61,11 +63,11 @@ class _Event:
 
 
 class _Kicks:
-    def __init__(self, strength):
-        self._strength = strength
+    def __init__(self, strength, name="kick"):
+        self._strength, self._name = strength, name
 
     def consume_next(self, name, *, max_age_s):
-        return _Event(self._strength) if name == "kick" else None
+        return _Event(self._strength) if name == self._name else None
 
 
 class _Song:
@@ -80,7 +82,7 @@ class _Song:
             "sphere_incoming_transient_velocity_enabled": True, "sphere_particle_outtake_enabled": False,
             "sphere_fade_incoming_blocks": True, **settings}.items())))
 
-    def step(self, spectrum=QUIET, *, loudness=11.0, intensity=1.0, kick=0.0, playing=True, activation=1):
+    def step(self, spectrum=QUIET, *, loudness=11.0, intensity=1.0, kick=0.0, vocal=0.0, playing=True, activation=1):
         self.now += FRAME
         band = VisualizerEnergyState(bass=0.5, mid=0.5, high=0.3, overall=0.45)
         live = VisualizerEnergyState(bass=2.0, mid=2.0, high=1.0, overall=1.7)
@@ -89,7 +91,7 @@ class _Song:
             source_active=playing,
             energy=band, reactive_energy=band, presence_energy=live, musical_level=(loudness, 1.0),
             musical_intensity=intensity, transient=VisualizerTransientState(), analysis_spectrum=tuple(spectrum),
-            event_scheduler=_Kicks(kick) if kick else None, parameters=self.parameters)
+            event_scheduler=_Kicks(kick) if kick else _Kicks(vocal, "vocal_swell") if vocal else None, parameters=self.parameters)
 
     def settle(self, spectrum=QUIET, seconds=1.0):
         for _ in range(int(seconds / FRAME)):
@@ -904,28 +906,71 @@ def test_a_place_that_lets_go_eases_home_over_several_pictures_and_a_hit_is_up_a
     assert struck[2] > 0.25 and struck[-1] > 0.6                            # the way up knows nothing of it
 
 
-def test_an_arriving_piece_is_one_cluster_and_grows_out_of_nothing():
-    from tools.visualizer_replay.sphere_zones import cohort_flow, in_cohort
+def _cohort(**changes):
     from widgets.spotify_visualizer.render_state import SphereParticleCohort
 
-    near = np.linalg.norm(_CENTRES[:, None] - _CENTRES[None], axis=2) < 0.36                 # the lattice's neighbours
+    return SphereParticleCohort(**{**dict(progress=0.5, strength=0.9, density=1.0, section=3, lane=1, velocity_accent=1.0,
+                                          vocal_bounce=0.0, outtake=False), **changes})
+
+
+def test_fragments_are_single_blocks_round_the_place_their_sound_struck():
+    from tools.visualizer_replay.sphere_zones import in_cohort
+
     for zone in SHELL:
-        few, many = (in_cohort(DIRECTIONS, zone, density, 1.0) for density in (0.1, 1.0))
-        assert 2 <= few.sum() < many.sum() < 30 and not (few & ~many).any()
+        apart = np.linalg.norm(DIRECTIONS - np.array(zones.ZONE_DIRECTIONS[zone]), axis=1)
+        few, many = (in_cohort(DIRECTIONS, SEEDS, _cohort(section=zone, density=density), 1.0) for density in (0.1, 1.0))
+        assert 2 <= few.sum() < many.sum() < 60
         for piece in (few, many):
-            reached = np.zeros(len(piece), bool)
-            reached[np.flatnonzero(piece)[0]] = True
-            for _ in range(20):
-                reached = piece & (near @ reached)
-            assert (reached == piece).all()                                 # every block of it touches the rest
+            round_it = apart <= apart[piece].max()
+            assert piece.sum() < 0.9 * round_it.sum()                       # not a slab of the shell: others stay
+        assert apart[many].max() < 1.0                                      # and none from the far side
+        others = in_cohort(DIRECTIONS, SEEDS, _cohort(section=zone, lane=2), 1.0)
+        assert (others != many).any()                                       # the next hit there breaks off others
 
-    def cohort(progress):
-        return SphereParticleCohort(progress=progress, strength=0.9, density=1.0, section=3, lane=1,
-                                    velocity_accent=1.0, vocal_bounce=0.0, outtake=False)
 
-    travel, size = np.array([cohort_flow(cohort(step * FRAME / 0.84)) for step in range(76)]).T
-    assert size[0] < 0.4 and np.diff(size).max() < 0.2 and size[25] > 0.8   # whole long before it is home
-    assert travel[0] > 0.8 and travel[-1] < 0.01 and np.abs(np.diff(travel)).max() < 0.05
+def test_a_fragment_leaves_whole_and_goes_without_a_speck_or_a_leap():
+    from tools.visualizer_replay.sphere_zones import cohort_flow
+
+    steps = [step * FRAME / 0.82 for step in range(int(0.82 / FRAME) + 2)]
+    far, size = np.array([cohort_flow(_cohort(progress=min(1.0, at), outtake=True), SEEDS) for at in steps]).transpose(1, 0, 2)
+    assert size[0].max() == 0.0 and size[-1].max() == 0.0 and far[0].max() == 0.0
+    assert size.max(0).min() > 0.95                                         # every block is seen whole
+    assert ((size > 0.02) & (size < 0.3) & (far > 0.3)).mean(0).max() < 0.08        # and is hardly ever a speck
+    under_way = size > 0.0
+    leap = np.abs(np.diff(far, axis=0))[under_way[1:] & under_way[:-1]]
+    assert leap.max() < 0.08 and (np.diff(far, axis=0)[under_way[1:] & under_way[:-1]] >= 0.0).all()        # always outward
+    first = np.argmax(under_way, axis=0)
+    assert first.max() - first.min() > 8                                    # a burst: not all in one frame
+
+
+def test_an_arriving_fragment_lands_in_its_own_place():
+    from tools.visualizer_replay.sphere_zones import cohort_flow
+
+    steps = [step * FRAME / 0.84 for step in range(int(0.84 / FRAME) + 2)]
+    far, size = np.array([cohort_flow(_cohort(progress=min(1.0, at)), SEEDS) for at in steps]).transpose(1, 0, 2)
+    assert far[-1].max() == 0.0 and size[-1].min() == 1.0
+    away = far > 0.0
+    assert far.max(0).min() > 0.4 and size[away & (far < 0.3)].min() > 0.95         # whole before it is near
+    landing = np.diff(far, axis=0)[away[:-1] & ~away[1:]]
+    assert np.abs(landing).max() < 0.02                                     # it settles, it does not drop
+
+
+def test_what_leaves_breaks_off_where_the_sound_struck_and_the_voices_where_it_sings():
+    song = _Song(sphere_particle_outtake_enabled=True)
+    song.settle()
+    frame = song.step(_struck(zones.LOW), kick=1.0)
+    (cohort,) = frame.particle_cohorts
+    assert cohort.outtake and cohort.section == int(np.argmax(frame.section_drives[:zones.SHELL_ZONES]))
+    voice = _Song(sphere_particle_outtake_enabled=True)
+    voice.settle()
+    leaving = []
+    for index in range(120):
+        frame = voice.step(_sound(*zones.SUNG_LANES), vocal=1.0 if index % 40 == 3 else 0.0)
+        leaving += [(cohort.section, frame.voice_places) for cohort in frame.particle_cohorts if cohort.progress == 0.0]
+    assert leaving
+    for zone, places in leaving:
+        place = np.array(places).reshape(-1, 3)
+        assert (place @ np.array(zones.ZONE_DIRECTIONS[zone])).max() > 0.85
 
 
 def test_a_hit_is_brighter_in_its_own_hue_and_pale_is_the_voices_alone():
@@ -952,7 +997,11 @@ def test_the_shader_draws_the_zone_map_the_runtime_uses():
                  f"smoothstep({zones.VOICE_SHOWN[0]:.9f}, {zones.VOICE_SHOWN[1]:.9f}, light)",
                  f"smoothstep({zones.VOICE_WHOLE[0]:.9f}, {zones.VOICE_WHOLE[1]:.9f}, drive)",
                  f"{zones.TRACER_COURSE[0]:.9f} * sin(course)", f"{zones.TRACER_COURSE[1]:.9f} * (uTracerPhase + longitudinal)",
-                 f"mix({zones.FLOW_REACH[0]:.9f}, {zones.FLOW_REACH[1]:.9f}, fullness)"):
+                 f"mix({zones.FLOW_REACH[0]:.9f}, {zones.FLOW_REACH[1]:.9f}, fullness)",
+                 f"mix({zones.FLOW_SHARE[0]:.9f}, {zones.FLOW_SHARE[1]:.9f}, fullness)",
+                 f"mix({zones.FLOW_OWN[0]:.9f}, {zones.FLOW_OWN[1]:.9f}, ownShare(73.9))",
+                 f"{1.0 + zones.FLOW_LATE:.9f} - {zones.FLOW_LATE:.9f} * ownShare(131.7)",
+                 f"max(progress - {zones.FLOW_SHRINKS:.9f}, 0.0)", f"smoothstep(0.0, {zones.FLOW_GROWN:.9f}, progress)"):
         assert text in _VERTEX_SOURCE, text
 
 
@@ -1001,7 +1050,7 @@ def _travels(room, asked=4.0, body=1.3, perspective=1.0):
 
     toward = turned(np.linspace(0.0, 40.0, 60), DIRECTIONS, {"sphere_spin_direction": "Default", "sphere_turn": 0.1,
                                                              "sphere_tilt": 0.2})
-    travel = eased_travel(np.full(toward.shape[:2], asked), body, toward, _SEEDS, room, perspective)
+    travel = eased_travel(np.full(toward.shape[:2], asked), body, toward, SEEDS, room, perspective)
     place, w = projected(body + travel, toward, perspective)
     return place, w, travel
 
@@ -1065,7 +1114,7 @@ def _lit(song, spectrum, frames=6):
     from tools.visualizer_replay.sphere_zones import music_light
 
     states = [song.step(spectrum) for _ in range(frames)]
-    return music_light([state.section_drives for state in states], [state.voice_places for state in states], DIRECTIONS, _SEEDS,
+    return music_light([state.section_drives for state in states], [state.voice_places for state in states], DIRECTIONS, SEEDS,
                        [state.zone_lights for state in states])
 
 

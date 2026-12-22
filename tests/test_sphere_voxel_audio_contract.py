@@ -978,12 +978,12 @@ def test_light_tracer_is_optional_event_owned_and_uses_connected_ribbon() -> Non
     assert "ribbonWidth" in source and "tailLength" in source
     assert "tracerHead" not in source
 
-def test_a_cohort_is_one_stable_piece_of_the_shell() -> None:
+def test_a_cohorts_blocks_are_chosen_once_and_travel_on_their_own() -> None:
     source = (ROOT / "rendering/quick/visualizer/implementations/sphere_voxel.py").read_text(encoding="utf-8")
     stable = source.split("bool inCohort", 1)[1].split("float cohortTravel", 1)[0]
-    # Chosen by where a block sits alone: never by chance, by time or by the frame's aggregate fields.
+    # Chosen by where a block sits and its own number: never by time or by the frame's aggregate fields.
     assert "clamp(uCohortDensity[i], 0.0, 1.0)" in stable and "uParticleAmount" in stable
-    for other in ("aInstanceSeed", "uCohortProgress", "uIncomingPreviousSection", "uIncomingBlend"):
+    for other in ("uCohortProgress", "uIncomingPreviousSection", "uIncomingBlend"):
         assert other not in stable
 
     # Particle motion is cohort-owned: nothing in the shader reads the frame's aggregate fields.
@@ -1348,10 +1348,7 @@ def test_particle_outtake_direction_is_captured_at_launch_and_its_motion_is_rend
     shader = (ROOT / "rendering/quick/visualizer/implementations/sphere_voxel.py").read_text(encoding="utf-8")
     assert "float cohortTravel(float progress, float velocityAccent)" in shader
     assert "uRenderPass == 1" in shader
-    assert "float gone = uRenderPass == 1 ? outtakeRadial : intakeRadial" in shader
-    assert "float arrivalFade = uRenderPass == 1 ? outtakeAlpha" in shader
-    assert "float fadeEnd = mix(0.96, 0.72, velocity)" in shader
-    assert "float excursionFade = 1.0 - smoothstep(1.00, 1.18, remaining)" in shader
+    assert "leaves != (uRenderPass == 1)" in shader               # the copies that leave are the second pass's alone
     assert "sphere_particle_outtake_enabled" not in shader
 
 

@@ -17,7 +17,8 @@ from rendering.gl_programs.scene3d import (
 )
 from rendering.quick.scene3d.frame import reach_item_frame
 from widgets.spotify_visualizer.sphere_zones import (
-    BLOCK_GROWTH, FADED_GROWS, FADED_SOLID, FILL_STANDS, FILL_WIDTH, FLOW_GROWN, FLOW_REACH, GLINT_BLOCKS,
+    BLOCK_GROWTH, FILL_STANDS, FILL_WIDTH, FLOW_GROWN, FLOW_LATE, FLOW_OWN, FLOW_REACH, FLOW_SHARE, FLOW_SHRINKS,
+    FLOW_STRAY, FLOW_TUMBLE, GLINT_BLOCKS,
     HIT_LIGHT, HIT_REACH, HIT_RIM, HIT_SPILL, MOUND_FOLLOW, MOUND_GROWTH, PATCH_HEIGHT, PATCH_REACH, PATCH_RISE, PATCH_TOP,
     REST_LIGHT, ROOM_FACING, ROOM_FREE, ROOM_LEAST, ROOM_MARGIN, ROOM_NEAR, ROOM_OWN, SHELL_ZONES, STRENGTH_ROOM, STRENGTH_WHOLE, TRACER_COURSE, VOICE_ACROSS, VOICE_CLEARER, VOICE_COOL, VOICE_HEIGHT, VOICE_PALE_ACROSS, VOICE_STANDS, VOICE_SURE, VOICE_LIGHTER, VOICE_PALE_EDGE,
     VOICE_PALE_FACE, VOICE_PALE_RAINBOW, VOICE_PLACES, VOICE_QUIETS, VOICE_REACH, VOICE_RIM, VOICE_SHOWN, VOICE_TURN, VOICE_WARM, VOICE_WHITE, VOICE_WHOLE, ZONE_COUNT,
@@ -221,7 +222,6 @@ out vec3 vLocalPosition;
 out vec3 vWorldLocalPosition;
 flat out vec3 vLocalFaceNormal;
 flat out vec3 vWorldFaceNormal;
-out float vArrivalFade;
 out float vTracer;
 flat out float vRainbowCoordinate;
 flat out float vDepthCoordinate;
@@ -325,12 +325,18 @@ vec3 cohortZone(int i) {{
     return zoneDirections[clamp(uCohortSection[i], 0, {SHELL_ZONES - 1})];
 }}
 
+float ownShare(float salt) {{
+    return fract(aInstanceSeed * salt + salt * 0.137);
+}}
+
 bool inCohort(vec3 direction, int i) {{
-    // A cohort is one piece of the shell: every block around its zone, more of them for a fuller one. Never a
-    // scattered few: what travels apart from the ball is one closed cluster.
+    // A cohort breaks single blocks off round its zone, more of them and from farther round for a fuller one, most in its
+    // middle. Which ones is the cohort's own draw: the next hit there takes others.
     float fullness = clamp(clamp(uCohortDensity[i], 0.0, 1.0) * clamp(uParticleAmount, 0.25, 1.75), 0.0, 1.0);
     vec3 apart = direction - cohortZone(i);
-    return length(apart) < mix({FLOW_REACH[0]:.9f}, {FLOW_REACH[1]:.9f}, fullness);
+    float reach = mix({FLOW_REACH[0]:.9f}, {FLOW_REACH[1]:.9f}, fullness), off = length(apart) / reach;
+    float drawn = fract(aInstanceSeed * 57.31 + float(uCohortLane[i]) * 0.618034);
+    return off < 1.0 && drawn < mix({FLOW_SHARE[0]:.9f}, {FLOW_SHARE[1]:.9f}, fullness) * (1.0 - 0.55 * off * off);
 }}
 
 float cohortTravel(float progress, float velocityAccent) {{
@@ -346,76 +352,45 @@ float cohortTravel(float progress, float velocityAccent) {{
     return mix(gentle, transientFast, 0.18 * clamp(velocityAccent, 0.0, 1.0));
 }}
 
-void particleFlow(
-    vec3 direction,
-    out vec3 intakeWay,             // the zone its cohort left from and comes home to: the whole piece goes that way
-    out vec3 outtakeWay,
-    out float intakeRadial,
-    out float baseAlpha,
-    out float outtakeRadial,
-    out float outtakeAlpha
-) {{
-    intakeWay = outtakeWay = direction;
-    intakeRadial = 0.0;
-    baseAlpha = 1.0;
-    outtakeRadial = 0.0;
-    outtakeAlpha = 0.0;
-
-    if (uFadeIncoming == 0) return;
-
+float particleFlow(vec3 direction, out float size) {{
+    // How far out this block is of the way a fragment goes, and how large it is there. The base pass moves the shell's own
+    // blocks home (the blocks under them stand in meanwhile); the pass after it draws copies that leave, over a whole ball.
+    size = 1.0;
+    float away = 0.0;
+    if (uFadeIncoming == 0) return away;
     for (int i = 0; i < 4; ++i) {{
         if (i >= uCohortCount) break;
         float strength = clamp(uCohortStrength[i], 0.0, 1.0);
-        if (strength <= 0.001) continue;
-        if (!inCohort(direction, i)) continue;
+        bool leaves = uCohortOuttake[i] != 0;
+        if (strength <= 0.001 || leaves != (uRenderPass == 1) || !inCohort(direction, i)) continue;
 
-        float progress = clamp(uCohortProgress[i], 0.0, 1.0);
-        float travel = cohortTravel(progress, uCohortVelocity[i]);
-
-        if (uCohortOuttake[i] != 0) {{
-            // Outtake: a copy of the piece leaves the ball, drawn by uRenderPass=1; the ball under it stays whole.
-            float radial = strength * travel;
-            if (radial > outtakeRadial) outtakeWay = cohortZone(i);
-            outtakeRadial = max(outtakeRadial, radial);
-            float sourceFade = 1.0 - smoothstep(0.16, 0.96, travel);
-            outtakeAlpha = max(outtakeAlpha, sourceFade);
+        // Every block in its own time: the cohort is a burst, not a slab.
+        float velocity = clamp(uCohortVelocity[i], 0.0, 1.0);
+        float progress = clamp(uCohortProgress[i] * {1.0 + FLOW_LATE:.9f} - {FLOW_LATE:.9f} * ownShare(131.7), 0.0, 1.0);
+        if (progress <= 0.0 || progress >= 1.0) continue;
+        float far = strength * mix({FLOW_OWN[0]:.9f}, {FLOW_OWN[1]:.9f}, ownShare(73.9)), whole;
+        if (leaves) {{
+            // It bursts off and drifts on, whole for half of its way, then shrinks to nothing, fastest at the end: no specks.
+            far *= 1.0 - pow(1.0 - progress, mix(1.7, 2.4, velocity));
+            whole = max(progress - {FLOW_SHRINKS:.9f}, 0.0) * {1.0 / (1.0 - FLOW_SHRINKS):.9f};
+            whole = smoothstep(0.0, 0.06, progress) * (1.0 - whole * whole * whole);
+            if (far > away) {{
+                away = far;
+                size = whole;
+            }}
         }} else {{
-            // Intake: the piece begins detached and comes home to its own place, where the blocks under it
-            // stand in for it meanwhile. Vocal-owned cohorts retain a small late-flight
-            // outward recoil before the final settle.
-            float recoilX = (progress - 0.70) / 0.115;
-            float recoil = 0.15 * clamp(uCohortBounce[i], 0.0, 1.0)
-                         * exp(-recoilX * recoilX);
-            float remaining = clamp(1.0 - travel + recoil, 0.0, 1.20);
-
-            // Intake fade is intentionally gentler than outtake and follows
-            // authored cohort time rather than the accelerated travel curve.
-            // Strong acoustic impacts may become visible sooner, while quiet/flat
-            // admitted events fade in across most of their longer journey.
-            float velocity = clamp(uCohortVelocity[i], 0.0, 1.0);
-            float fadeEnd = mix(0.96, 0.72, velocity);
-            float fadeFloor = mix(0.018, 0.060, velocity);
-            float arrival = mix(
-                fadeFloor, 1.0, smoothstep(0.02, fadeEnd, progress)
-            );
-            // Its size does not wait for that: a piece is whole early in its way, never a speck beside the ball.
-            arrival = max(arrival, 0.5 * smoothstep(0.0, {FLOW_GROWN:.9f}, progress));
-
-            // Vocal recoil is allowed to push an intake voxel farther outward
-            // than its launch distance.  Instead of exposing a hard viewport/card
-            // clip when that happens, fade only the over-launch excursion through
-            // a small radial field; canonical travel/recoil amplitude is untouched.
-            float excursionFade = 1.0 - smoothstep(1.00, 1.18, remaining);
-            arrival *= excursionFade;
-            // A block two pieces want goes home with the nearer one: it never leaps from one to the other.
-            float distance = max(strength * remaining, 1.0e-5);
-            if (intakeRadial == 0.0 || distance < intakeRadial) {{
-                intakeWay = cohortZone(i);
-                intakeRadial = distance;
-                baseAlpha = arrival;
+            // It comes from outside and settles into its own place; a voice's block gives one small bounce before it does.
+            float bounce = (progress - 0.70) / 0.115;
+            far *= clamp(1.0 - cohortTravel(progress, velocity) + 0.15 * clamp(uCohortBounce[i], 0.0, 1.0) * exp(-bounce * bounce), 0.0, 1.0);
+            whole = smoothstep(0.0, {FLOW_GROWN:.9f}, progress);
+            // A block two cohorts want goes home with the nearer one: it never leaps from one to the other.
+            if (away == 0.0 || far < away) {{
+                away = max(far, 1.0e-5);
+                size = whole;
             }}
         }}
     }}
+    return away;
 }}
 
 float wrappedAngle(float angle) {{
@@ -483,20 +458,13 @@ void main() {{
     // and what a travelling block leaves behind is no hole. On a calm ball only the foot is drawn: it closes the gaps
     // between the blocks before it.
     bool lowest = aInstanceFill > 1.5, next = fills && !lowest;
-    vec3 intakeWay, outtakeWay;
-    float intakeRadial = 0.0;
-    float baseAlpha = 1.0;
-    float outtakeRadial = 0.0;
-    float outtakeAlpha = 0.0;
-    particleFlow(direction, intakeWay, outtakeWay, intakeRadial, baseAlpha, outtakeRadial, outtakeAlpha);
-    // A travelling piece is two blocks thick: the next block goes with it.
-    float gone = uRenderPass == 1 ? outtakeRadial : intakeRadial;
-    bool rides = next && gone > 0.0;
-    if (fills && !rides && (uRenderPass == 1 || (!lowest && mound.x * raises() < 0.02))) {{
+    float grown;
+    float gone = particleFlow(direction, grown);
+    if (uRenderPass == 1 ? fills || gone <= 0.0 : next && mound.x * raises() < 0.02) {{
         gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
         vScreenCenter = vLocalPosition = vWorldLocalPosition = vec3(0.0);
         vLocalFaceNormal = vWorldFaceNormal = aNormal;
-        vArrivalFade = vTracer = 0.0;
+        vTracer = 0.0;
         vRainbowCoordinate = vDepthCoordinate = 0.0;
         vMusicLight = vec4(0.0);
         vCrest = vec4(0.0);
@@ -511,15 +479,12 @@ void main() {{
     float radial = mound.x * raises() * follow * bodyScale;
 
     float flowScale = 0.88 + 0.42 * clamp(uParticleDistance, 0.0, 4.5);
-    // The outgoing-source overlay (the base pass has already drawn the replacement at its authored fade), or the base.
-    vec3 way = uRenderPass == 1 ? outtakeWay : intakeWay;
-    float afar = fills && !rides ? 0.0 : flowScale * gone;
-    float arrivalFade = uRenderPass == 1 ? outtakeAlpha : fills && !rides ? 1.0 : baseAlpha;
+    float afar = fills ? 0.0 : flowScale * gone;
 
     radial = easedTravel(radial, length(aInstanceCenter) * bodyScale, toward, aInstanceSeed);
-    float stands = !fills || rides ? radial : max(radial, 0.0) * (lowest ? {FILL_STANDS[1]:.9f} : {FILL_STANDS[0]:.9f});
-    bool standsIn = lowest && intakeRadial > 0.0;                 // its own block is on its way: this one takes its place
-    float behind = !fills || standsIn ? 0.0 : (rides ? 0.15 : 0.05 * clamp(1.0 - 10.0 * radial, 0.0, 1.0));
+    float stands = !fills ? radial : max(radial, 0.0) * (lowest ? {FILL_STANDS[1]:.9f} : {FILL_STANDS[0]:.9f});
+    bool standsIn = lowest && gone > 0.0;                 // its own block is on its way: this one takes its place
+    float behind = !fills || standsIn ? 0.0 : 0.05 * clamp(1.0 - 10.0 * radial, 0.0, 1.0);
     vec3 center = aInstanceCenter * bodyScale + direction * (stands - behind * bodyScale);
 
     float seedVariation = (aInstanceSeed - 0.5) * 0.18 * uVoxelSizeVariation;
@@ -529,29 +494,29 @@ void main() {{
         // As wide as its share of the ball there: no slit beside it.
         halfExtent = {FILL_WIDTH * 0.5 / VOXEL_SHELL_RADIUS:.9f} * (bodyScale + stands);
     }}
-    // A travelling piece of the shell goes one way as a whole and keeps its shape; it shrinks about its own middle
-    // with its fade.
-    if (afar > 0.0) {{
-        vec3 away = way * (bodyScale + easedTravel(afar, bodyScale, sceneCameraSpace(turn * way, lens, pose), 0.5));
-        float whole = 1.0 - pow(1.0 - clamp(arrivalFade, 0.0, 1.0), {FADED_GROWS:.1f});
-        center = away + (center - way * bodyScale) * whole;
-        halfExtent *= whole;
-    }}
-    float extent = halfExtent * uVoxelScale;
-    arrivalFade = clamp(arrivalFade / {FADED_SOLID:.9f}, 0.0, 1.0);
-
-    // Intentional version of the useful "one bright block" accident.  Stronger
-    // articulation extends the head into a short snake. Selected cubes rotate
-    // around deterministic local axes before the rigid shell rotation.
-    float tracer = uRenderPass == 1 || fills ? 0.0 : tracerField(direction);
+    // A fragment sets off from where its block stands, on top of its hill, a little beside its own way out, and tumbles;
+    // one that comes home does the same backwards and lands as it sits there.
     vec3 localAxis = normalize(vec3(
         fract(aInstanceSeed * 7.137 + 0.11) - 0.5,
         fract(aInstanceSeed * 11.731 + 0.37) - 0.5,
         fract(aInstanceSeed * 17.193 + 0.73) - 0.5
     ) + vec3(0.07, 0.11, 0.13));
+    float tumble = 0.0;
+    if (afar > 0.0) {{
+        vec3 way = normalize(direction + {FLOW_STRAY:.9f} * localAxis);
+        center += way * easedTravel(afar, length(center), sceneCameraSpace(turn * way, lens, pose), aInstanceSeed);
+        halfExtent *= grown;
+        tumble = afar * mix({FLOW_TUMBLE[0]:.9f}, {FLOW_TUMBLE[1]:.9f}, ownShare(29.3));
+    }}
+    float extent = halfExtent * uVoxelScale;
+
+    // Intentional version of the useful "one bright block" accident.  Stronger
+    // articulation extends the head into a short snake. Selected cubes rotate
+    // around deterministic local axes before the rigid shell rotation.
+    float tracer = uRenderPass == 1 || fills ? 0.0 : tracerField(direction);
     float localAngle = tracer * mix(0.008, 0.050, clamp(uTracerDrive, 0.0, 1.0));
     localAngle *= 0.94 + 0.06 * sin(aInstanceSeed * 23.17 + uTracerPhase * 0.61);
-    mat3 localTurn = axisAngle(localAxis, localAngle);
+    mat3 localTurn = axisAngle(localAxis, localAngle + tumble);
 
     vec3 turnedCenter = turn * center;
     vec3 turnedPosition = turnedCenter + turn * (localTurn * (aPosition * extent));
@@ -564,7 +529,6 @@ void main() {{
     // face normal is supplied only for physically directed finish lighting.
     vLocalFaceNormal = aNormal;
     vWorldFaceNormal = normalize(turn * (localTurn * aNormal));
-    vArrivalFade = arrivalFade;
     vTracer = tracer;
     // A coherent shell-space coordinate gives neighbouring voxels neighbouring
     // hues. Only ~22% of the spectrum is visible across the shell at once; the
@@ -579,7 +543,7 @@ void main() {{
     // Depth Shading reuses transformed shell depth only. Normalize away radial
     // reaction/travel distance so the cue follows front/back orientation rather
     // than becoming an accidental second reactivity multiplier.
-    vCrest = vec4(mound.y, mound.w, mound.z, fills && !rides ? 1.0 : 0.0);
+    vCrest = vec4(mound.y, mound.w, mound.z, fills ? 1.0 : 0.0);
     vOutward = turn * direction;
     vMusicLight = vec4(0.0);
     if (uInnerGlow > 0.0 || uEdgeGlints > 0.0 || uBodyLight > 0.0) {{
@@ -621,7 +585,6 @@ in vec3 vLocalPosition;
 in vec3 vWorldLocalPosition;
 flat in vec3 vLocalFaceNormal;
 flat in vec3 vWorldFaceNormal;
-in float vArrivalFade;
 in float vTracer;
 flat in float vRainbowCoordinate;
 flat in float vDepthCoordinate;
@@ -689,7 +652,6 @@ void main() {
                 : (absLocalFace.y > 0.5 ? fromMiddle.xz : fromMiddle.xy);
     float edgeCoordinate = max(faceUV.x, faceUV.y);
     float edgeAA = max(fwidth(edgeCoordinate), 0.006);
-    if (vArrivalFade <= 0.001) discard;
     vec3 light = normalize(uLight);
     vec2 lightXY = normalize(light.xy);
     vec2 lightPerp = vec2(-lightXY.y, lightXY.x);
@@ -930,7 +892,7 @@ void main() {
     authoredAlpha = mix(authoredAlpha, 1.0, 0.92 * sung);
     fragColor = vec4(
         color,
-        clamp(uFade * vArrivalFade * authoredAlpha, 0.0, 1.0)
+        clamp(uFade * authoredAlpha, 0.0, 1.0)
     );
 }
 """
@@ -938,13 +900,12 @@ void main() {
 _SHADOW_VERTEX_SOURCE = _VERTEX_SOURCE
 
 _SHADOW_FRAGMENT_SOURCE = "#version 460 core\n" + _SPHERE_FRAME_BLOCK.glsl(SCENE3D_FRAME_BLOCK_BINDING) + """
-in float vArrivalFade;
 out vec4 fragColor;
 void main() {
     // This is deliberately not a second lit voxel object. The shared Sphere
     // vertex shader supplies the exact rotating/deforming/projected silhouette;
     // this fragment path contributes one flat shadow colour only.
-    float alpha = uShadowColor.a * uFade * uLayerAlpha * clamp(vArrivalFade, 0.0, 1.0);
+    float alpha = uShadowColor.a * uFade * uLayerAlpha;
     if (alpha <= 0.001) discard;
     fragColor = vec4(uShadowColor.rgb, alpha);
 }

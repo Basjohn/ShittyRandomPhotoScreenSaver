@@ -111,16 +111,22 @@ SUNG_LANES = (MID, VOWEL)
 #: lap. No whole share of a lap, so every lap takes another way and in time it passes over all of the ball between.
 TRACER_COURSE = (0.74, 0.618)
 
-#: Incoming blocks come home as one piece of the shell, packed as it sits there: everything within this chord of their
-#: zone, for the slightest cohort and the fullest one.
-FLOW_REACH = (0.24, 0.44)
-#: It has grown to nearly its whole size after this share of its way.
-FLOW_GROWN = 0.14
-#: A travelling piece grows from nothing in the first of its fade (what is left to fade, to this power, is what it lacks)
-#: and is solid from this share of the fade on: never a chain of specks, nor a dark ghost that hides the ball behind it.
-#: What it left on the ball shows whole all the while.
-FADED_GROWS = 5.0
-FADED_SOLID = 0.03
+#: Fragments: single blocks of the shell that break off round a place, or come home to it, for the slightest cohort and
+#: the fullest one: how far from the place (a chord), and which share of the blocks there goes. The ball under them stays
+#: whole.
+FLOW_REACH = (0.46, 0.84)
+FLOW_SHARE = (0.45, 0.90)
+#: A cohort's last block sets off this share of the cohort's time after its first.
+FLOW_LATE = 0.30
+#: A block's own share of the way out (the nearest and the farthest), how far beside its own place it strays, and how far
+#: it tumbles on its way (radians, the calmest and the liveliest block). It comes home the way it sits there.
+FLOW_OWN = (0.65, 1.50)
+FLOW_STRAY = 0.50
+FLOW_TUMBLE = (1.4, 4.4)
+#: A block is whole for most of its way, never a speck: it has grown after this share of the way in, and shrinks from this
+#: share of the way out on.
+FLOW_GROWN = 0.16
+FLOW_SHRINKS = 0.50
 
 #: How much a block grows with the body (the ball itself by all of it): a loud ball stays a ball.
 BLOCK_GROWTH = 0.95
@@ -316,9 +322,9 @@ def zone_table_glsl() -> str:
             f"const float zoneGlint[{SHELL_ZONES}] = float[{SHELL_ZONES}]({glint});")
 
 
-__all__ = ["AIR", "BLOCK_GROWTH", "FADED_GROWS", "FADED_SOLID", "FILL_BLOCKS", "FILL_STANDS", "FLOW_GROWN",
-           "FLOW_REACH", "LANES", "LANE_ZONES", "LOW", "MID", "MOUND_FOLLOW", "PATCH_HEIGHT", "PATCH_REACH", "PATCH_RISE",
-           "PATCH_TOP",
-           "SHELL_ZONES", "SNAP", "SUNG_LANES", "TRACER_COURSE", "VOICE_PLACES", "VOICE_ZONES", "VOWEL", "ZONE_COUNT", "ZONE_DIRECTIONS",
-           "ZONE_LANES", "alignment", "alignment_row", "lane_bands", "open_voice_place", "seen_on_shell", "zone_bands",
-           "zone_table_glsl"]
+__all__ = ["AIR", "BLOCK_GROWTH", "FILL_BLOCKS", "FILL_STANDS", "FLOW_GROWN", "FLOW_LATE", "FLOW_OWN", "FLOW_REACH",
+           "FLOW_SHARE", "FLOW_SHRINKS", "FLOW_STRAY", "FLOW_TUMBLE", "LANES", "LANE_ZONES", "LOW", "MID",
+           "MOUND_FOLLOW", "PATCH_HEIGHT", "PATCH_REACH", "PATCH_RISE", "PATCH_TOP", "SHELL_ZONES", "SNAP",
+           "SUNG_LANES", "TRACER_COURSE", "VOICE_PLACES", "VOICE_ZONES", "VOWEL", "ZONE_COUNT", "ZONE_DIRECTIONS",
+           "ZONE_LANES", "alignment", "alignment_row", "lane_bands", "open_voice_place", "seen_on_shell",
+           "zone_bands", "zone_table_glsl"]
