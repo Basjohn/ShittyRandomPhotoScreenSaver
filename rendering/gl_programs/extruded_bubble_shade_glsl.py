@@ -584,7 +584,7 @@ vec4 clearGlass(vec3 rayView, vec3 normalView, vec3 pointView, float pixels, flo
         // as broken arcs: two more glints on the edge, off the light's own way, and a bloom round the two of the light.
         vec3 white = mix(uLightColour, vec3(1.0), 0.6) * uLightStrength;
         float fits = smoothstep(10.0, 30.0, pixels), thin = max(0.011 * pixels, 0.8);
-        glow += white * fits * exp(-pow((edge - 1.4 * thin) / thin, 2.0)) * (0.16 + 0.50 * uneven * uneven + 0.55 * pow(lit, 5.0) + 0.40 * pow(under, 5.0));
+        glow += white * fits * exp(-pow((edge - 1.4 * thin) / thin, 2.0)) * (0.34 + 0.75 * uneven * uneven + 0.85 * pow(lit, 5.0) + 0.60 * pow(under, 5.0));
         vec2 sunny = side, off = vec2(-side.y, side.x) * (seed < 0.5 ? 1.0 : -1.0);
         for (int i = 0; i < 4; ++i) {
             float pick = fract(seed * 61.3 + 0.618034 * float(i)), far_ = i < 2 ? 1.0 : 0.0;

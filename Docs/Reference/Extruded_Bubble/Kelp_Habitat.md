@@ -185,11 +185,11 @@ Light the valley is drawn. The habitat's own texts are used with these parts of 
   scene's with the ground's own fragment, whose noises and relief are laid on from three sides, and the map's. Past
   the last slab the ground eases into a long slope: a steep side of it would be a bare, streaked wall. Detail
   finer than the points' spacing round a slab (about 3 cm) belongs in the fragment, or it comes out as flutes.
-- **Joints** (`ledgeJoints`) carry the break on from the slabs: uneven blocks along the front, each a little sunk or
-  tipped, that die out further in and come again along the far rim (`ledgeBroken`). Neighbours are worn to one level
-  where they meet, over about 0.3 units, because the ground's grid is 0.06 apart and a sheer step comes out as teeth.
-  The ground looks two blocks each way for the nearest, since a missed one is such a step; the draw looks one, for the
-  dark line in an open joint, and draws none on a facet that stands up.
+- **Crevices** (`CUTS`, `ledgeCut`): three lines that leave the gaps between the slabs and run into the whole rock.
+  Their walls are the draw's, not the ground's, whose grid is 0.06 apart: a step or groove narrower than about 0.3 comes
+  out as teeth there. Inside one, the rock's fragment finds where the eye's ray meets a wall of the V, reads the grain
+  at that place, turns the normal to the wall, asks whether the other lip hides the sun, and shuts out the open water by
+  depth. The front runs from `FRONT_CORNER` along `FRONT_WAY`; the slabs' places in `SLAB_LIST` follow it by hand.
 - **One current** (`current_way`, a candidate of 22 Dec): where Stream Direction carries the bubbles across the world,
   or to the right when the stream rises straight up. The kelp leans and trails down it, the surface's waves travel down
   it, in the picture and in the bubbles' mirror cube (`uSurfaceWay`), and so does the net of light on the ledge. Nothing
@@ -208,7 +208,8 @@ Light the valley is drawn. The habitat's own texts are used with these parts of 
 - **What casts is not quite what stands there.** A far sun lays every shadow the same way and as narrow as the blade;
   seen low over the ledge that is a bundle of lines. So each plant's shadow turns its own way round its foot
   (`SHADOW_FAN`) and each blade's is wider than the blade, in lenses (`SHADOW_BROAD`). Both start from nothing at the
-  foot.
+  foot. A stalk's second blade casts none, so light is left between them. A shadow toward the home view is only seen
+  while the stand's foot is well above the picture's lower edge and the ledge runs out under it.
 - **The light on the ledge** is a light map (`extruded_bubble_shelf_net`, 768 x 768, its smaller copies the core's).
   Once a frame a sheet of surface points is carried down to the ledge, each bent by eighteen waves, and drawn there with
   the light it brought spread over the room it lands on. Its folds are the threads, so the net is always joined. Every
@@ -218,9 +219,11 @@ Light the valley is drawn. The habitat's own texts are used with these parts of 
 - **Haze** (`_CLEAR`): the shelf is seen through a little of the water near the stand and through nearly all of it far
   out, so its far edge goes into the water's blue and the reef is a shape in it.
 - **Bubbles near the eye** (`held_small`): none covers more than `WIDEST_SEEN` of the picture's height. A nearer one is
-  drawn smaller about its middle, by its steady radius and distance alone, so it stays a whole bright bubble and its
-  breathing keeps its share. Beads are not drawn against the ledge (`uBirthEdge`): a speck before the rock looks printed
-  on it. `uOpenSun` gives the glass a bright edge and more glints here, and each bead a light of its own.
+  drawn smaller about its middle, by its steady radius, its distance and its place in the picture, so it stays a whole
+  bright bubble and its breathing keeps its share. Toward the picture's edge that limit comes down (`EASED`), or the
+  music would swell one there past the frame. Beads are not drawn against the ledge (`uBirthEdge`): a speck before the
+  rock looks printed on it. `uOpenSun` gives the glass a bright edge and more glints here, and each bead a light of its
+  own.
 - **The surface seen from below** (`shelfSwell`) is seven octaves of long swell. The sky comes through only where a face
   is turned to the eye past the angle at which water mirrors, judged on a calmer copy of the waves so that chop breaks a
   window's edge and does not cut it up, and dimmer toward that edge. All else mirrors the water and the ledge.

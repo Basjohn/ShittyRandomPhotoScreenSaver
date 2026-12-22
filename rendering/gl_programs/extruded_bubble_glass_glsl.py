@@ -187,9 +187,9 @@ void main() {
                 float turn = 2.4 * (fract(vExtra.x * 211.7) - 0.5), kind = fract(vExtra.x * 331.3), more = fract(vExtra.x * 173.9);
                 side = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * side;
                 lean = glassLean(at, r, side);
-                arc = ring * (mix(0.12, 0.55, more * more) + 1.5 * pow(0.5 + 0.5 * lean, mix(3.0, 12.0, kind)) + mix(0.1, 1.1, kind) * pow(0.5 - 0.5 * lean, 7.0));
+                arc = ring * (mix(0.34, 0.95, more * more) + 2.2 * pow(0.5 + 0.5 * lean, mix(3.0, 12.0, kind)) + mix(0.1, 1.1, kind) * pow(0.5 - 0.5 * lean, 7.0));
                 vec2 first = at - side * mix(0.28, 0.66, more), second = at + side * mix(0.40, 0.70, kind);
-                spark = (kind < 0.25 ? 0.0 : 1.1) * exp(-dot(first, first) * mix(16.0, 60.0, kind)) + (more > 0.45 ? 0.8 : 0.0) * exp(-dot(second, second) * 40.0);
+                spark = (kind < 0.25 ? 0.0 : 1.5) * exp(-dot(first, first) * mix(16.0, 60.0, kind)) + (more > 0.45 ? 0.8 : 0.0) * exp(-dot(second, second) * 40.0);
             }
             float shone = mix((0.24 + 2.6 * own_ * own_) * exp(-2.6 * r * r), seen_ * (arc + spark) * (0.35 + 0.9 * own_), wide);
             vec3 tiny = mix(uShaftColour, vec3(1.0), 0.78 * glassPale(uShaftColour)) * shone * (0.35 + 1.0 * glassLight);

@@ -113,6 +113,22 @@ def test_a_bubble_far_off_keeps_its_size_and_nearer_is_never_seen_smaller():
     assert seen == sorted(seen)
 
 
+def test_a_bubble_toward_the_pictures_edge_is_eased_smaller_without_a_jump_and_still_breathes():
+    axes = ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
+
+    def seen(high: float, radius: float = 2.0) -> float:            # its share of the picture, ``high`` of the way up it
+        row = _bubble(8.0, radius, 2.0)
+        row[0, 1] = high * 4.0
+        return float(shelf.held_small(row, (0.0, 0.0, 0.0), 0.5, axes=axes, aspect=1.78)[0, 3]) / 4.0
+
+    way = [seen(0.02 * step) for step in range(51)]
+    assert way[0] == pytest.approx(float(shelf.held_small(_bubble(8.0, 2.0, 2.0), (0.0, 0.0, 0.0), 0.5)[0, 3]) / 4.0)
+    assert way[-1] < 0.5 * way[0]
+    assert max(abs(a - b) for a, b in zip(way, way[1:])) < 0.1 * way[0]
+    assert seen(0.7, 4.0) == pytest.approx(2.0 * seen(0.7))         # the music's own share of it is kept there too
+    assert 0.7 + seen(0.7, 4.0) < 1.0                               # swelled to twice its size, it is not cut off
+
+
 def test_a_shadow_keeps_its_edge_while_vrs_is_on(monkeypatch):
     def rate(ground):
         plan = _drawn(monkeypatch, vrs=True, kelp_ground=ground)

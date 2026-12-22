@@ -27,7 +27,7 @@ SHELF_SAMPLERS = {**EB_SAMPLERS, "uShelfLit": 12, "uShelfStands": 13, "uShelfNet
 SHELF_STEMS, SHELF_LEAVES = 24, 2
 #: The rows of a blade's strip: more than a forest's leaf, for its turns.
 BLADE_ROWS = 96
-STAND_PLACE, STAND_REACH = (-8.8, 4.7), 0.42
+STAND_PLACE, STAND_REACH = (-9.3, 3.6), 0.42
 #: The tallest stalk and the longest blade (world units, at Kelp Height and Leaf Size 1).
 STALK_TALLEST, BLADE_LONGEST = 3.0, 12.4
 #: The ledge's height, and what the map must cover of it (world x and z, low and high).
@@ -40,11 +40,11 @@ SHELF_ENDS = (13.0, 0.40, 0.96)
 #: How far toward the home view it is seen before the water takes it.
 SHELF_NEAR = 24.0
 SHELF_EDGE = "{p}.y + " + "{0} + {1} * max({{p}}.x, 0.0) + {2} * min({{p}}.x, 0.0)".format(*SHELF_ENDS)
-SHELF_LOW, SHELF_HIGH = (-13.0, -17.0), (17.0, 11.0)
+SHELF_LOW, SHELF_HIGH = (-13.0, -17.0), (17.0, 12.0)
 #: What the map holds is not quite what stands there. A far sun lays every frond's shadow the same way and as narrow as the
 #: frond, which the eye, low over the ledge, sees as a line: each plant's shadow turns its own way round the plant's foot
 #: (sideways by up to this share of its height) and each blade's is this many times as wide. Both are nothing at the foot.
-SHADOW_FAN, SHADOW_BROAD = 1.15, 2.1
+SHADOW_FAN, SHADOW_BROAD = 1.15, 2.4
 
 
 def _swapped(text: str, old: str, new: str) -> str:
@@ -78,63 +78,60 @@ float kelpBank(vec2 p) {
     return top - down + 2.2 * lumps * smoothstep(0.5, 6.0, out_) + reef;
 }
 """
-#: The ledge's joints, for its shape and its draw: how far inside its front a place lies, how much it is broken there, and
-#: the block it is in (its middle; how far the nearest joint is; how open that one is).
-_JOINTS_GLSL = """
-float ledgeInside(vec2 q) { return max(dot(q, vec2(-0.215, -0.977)), dot(q, vec2(0.446, -0.895))); }
-float ledgeBroken(vec2 p) {
-    // ... and again along its far rim, before that goes down.
-    float in_ = ledgeInside(p - vec2(-8.5, 3.5)), rim = """ + SHELF_EDGE.format(p="p") + """, uneven = skyFbm2(p * 0.20 + 4.1, 2, 895u) - 0.5;
-    return max(1.0 - smoothstep(2.0, 14.0, in_ + 8.0 * uneven), 0.8 * (1.0 - smoothstep(0.5, 6.0, abs(rim + 0.5) + 5.0 * uneven)));
-}
-vec4 ledgeJoints(vec2 p, out vec2 own) {
-    const mat2 ALONG = mat2(0.895, -0.446, 0.446, 0.895);        // the front's own way: joints run with it and across it
-    const vec2 SIZE = vec2(3.6, 1.9);
-    vec2 bent = p + 0.95 * (vec2(skyFbm2(p * 0.55, 3, 897u), skyFbm2(p * 0.55 + 3.7, 3, 899u)) - 0.5), g = ALONG * bent / SIZE, home = floor(g), near_ = vec2(0.0);
-    float best = 1e9;
-    ivec2 key = ivec2(0);
-    const int WIDE = 2 * JOINTS_LOOKED + 1;
-    for (int i = 0; i < WIDE * WIDE; ++i) {
-        ivec2 c = ivec2(home) + ivec2(i % WIDE, i / WIDE) - JOINTS_LOOKED;
-        vec2 to = (vec2(c) + 0.5 + 0.62 * (vec2(skyLattice2(c, 901u), skyLattice2(c, 903u)) - 0.5) - g) * SIZE;
-        float d = dot(to, to) + skyLattice2(c, 909u);
-        if (d < best) { best = d; near_ = to; key = c; }
+#: The ledge's front, for its shape and its cuts: its corner, and the way it runs from there to the near right.
+FRONT_CORNER, FRONT_WAY = (-9.0, 2.7), (0.743, 0.669)
+#: The few crevices that run from the broken front into the whole rock: from and to (along the front, in from it), half
+#: the most of the width (world units), a seed. Each narrows to nothing at both ends.
+CUTS = (((3.2, 0.9), (2.2, 6.4), 0.150, 3.1), ((6.0, 0.8), (4.9, 7.2), 0.170, 11.7), ((8.95, 0.8), (9.3, 6.2), 0.160, 23.9))
+
+
+def _cuts() -> str:
+    (cx, cz), (fx, fz) = FRONT_CORNER, FRONT_WAY
+    world = lambda q: f"{cx + fx * q[0] + fz * q[1]:.3f}, {cz + fz * q[0] - fx * q[1]:.3f}"  # noqa: E731
+    runs = ", ".join(f"vec4({world(a)}, {world(b)})" for a, b, _w, _s in CUTS)
+    sizes = ", ".join(f"vec2({w:.3f}, {seed:.1f})" for _a, _b, w, seed in CUTS)
+    return f"const int CUTS = {len(CUTS)};\nconst vec4 CUT_RUN[CUTS] = vec4[CUTS]({runs});\nconst vec2 CUT_SIZE[CUTS] = vec2[CUTS]({sizes});\n"
+
+
+#: How far inside its front a place lies (from the corner).
+_FRONT_GLSL = """
+float ledgeInside(vec2 q) { return max(dot(q, vec2(-0.215, -0.977)), dot(q, vec2(""" + f"{FRONT_WAY[1]:.3f}, {-FRONT_WAY[0]:.3f}" + """))); }
+"""
+#: ``ledgeCut``: the crevice nearest a place: how far off its middle the place lies, half its width there, and the way that
+#: is measured in (no width: none near). It wanders, and is wide and narrow along its run.
+_CUTS_GLSL = _cuts() + """
+vec2 ledgeCut(vec2 p, float reach, out vec2 across) {
+    vec2 found = vec2(1e3, 0.0);
+    across = vec2(1.0, 0.0);
+    for (int i = 0; i < CUTS; ++i) {
+        vec2 run = CUT_RUN[i].zw - CUT_RUN[i].xy, from = p - CUT_RUN[i].xy;
+        float long_ = length(run), u = dot(from, run) / (long_ * long_), seed = CUT_SIZE[i].y;
+        vec2 aside = vec2(-run.y, run.x) / long_;
+        float off = dot(from, aside);
+        if (u < 0.0 || u > 1.0 || abs(off) > 1.0 + reach) continue;
+        float at = u * long_;
+        // It leaves the front in the gap between two slabs, then wanders.
+        off -= smoothstep(0.0, 0.45, u) * 1.1 * (skyNoise2(vec2(at * 0.62, seed), 911u) - 0.5) + 0.34 * (skyNoise2(vec2(at * 2.1, seed), 913u) - 0.5) + 0.075 * (skyNoise2(vec2(at * 7.0, seed), 915u) - 0.5);
+        float wide = CUT_SIZE[i].x * smoothstep(0.0, 0.16, u) * pow(1.0 - u, 0.75) * mix(0.35, 1.45, skyNoise2(vec2(at * 1.3, seed + 5.0), 917u));
+        if (abs(off) - wide < abs(found.x) - found.y) { found = vec2(off, wide); across = aside; }
     }
-    float edge = 1e9, open_ = 0.0;
-    own = vec2(skyLattice2(key, 891u), skyLattice2(key, 893u));
-    for (int i = 0; i < WIDE * WIDE; ++i) {
-        ivec2 c = key + ivec2(i % WIDE, i / WIDE) - JOINTS_LOOKED;
-        if (c == key) continue;
-        vec2 to = (vec2(c) + 0.5 + 0.62 * (vec2(skyLattice2(c, 901u), skyLattice2(c, 903u)) - 0.5) - g) * SIZE, off = to - near_;
-        float long_ = max(length(off), 1e-3), d = dot(0.5 * (to + near_), off / long_) + 0.5 * (skyLattice2(c, 909u) - skyLattice2(key, 909u)) / long_;
-        if (d < edge) { edge = d; open_ = skyLattice2(c + key, 905u); }
-    }
-    return vec4(transpose(ALONG) * (ALONG * bent + near_), max(edge, 0.0), smoothstep(0.30, 0.85, open_));
+    return found;
 }
 """
 # Its near left front is broken off: slabs of their own stand there (``extruded_bubble_shelf_slabs``), and the ground goes
 # down behind them to the rubble they fell on. The stand grows from the crevice in that corner.
-_ROCKS_GLSL = "const int JOINTS_LOOKED = 2;             // none missed: a missed one is a sheer step\n" + _JOINTS_GLSL + """
+_ROCKS_GLSL = _FRONT_GLSL + """
 float kelpRocks(vec2 p) {
     uint s = 823u + kelp_seed;
-    vec2 warp = vec2(skyFbm2(p * 0.6, 3, s), skyFbm2(p * 0.6 + 5.1, 3, s + 4u)) - 0.5, q = p - vec2(-8.5, 3.5);
-    float swell = 0.20 * (skyFbm2(p * 0.34 + warp, 2, 829u) - 0.5) + 0.12 * (skyFbm2(p * 1.5 + warp, 4, 831u) - 0.5);
-    // The ledge is broken all along its front, and less and less further in: blocks of it, each a little sunk or tipped,
-    // with an open joint round it, which its slabs carry on (``ledgeJoints``).
-    float broken = ledgeBroken(p);
-    vec2 own;
-    vec4 block = ledgeJoints(p, own);
-    // Worn down to one level where two meet, over more than the ground's grid can miss: a sheer step would be teeth.
-    float whole = smoothstep(0.0, 0.34, block.z);
-    vec2 at = mix(p, block.xy, 0.80 * whole * smoothstep(0.45, 0.95, broken)) - vec2(-8.5, 3.5);
-    float inside = ledgeInside(at) + 0.5 * warp.x * (1.0 - broken);
+    vec2 warp = vec2(skyFbm2(p * 0.6, 3, s), skyFbm2(p * 0.6 + 5.1, 3, s + 4u)) - 0.5, q = p - vec2(""" + f"{FRONT_CORNER[0]:.2f}, {FRONT_CORNER[1]:.2f}" + """);
+    // Whole rock, worn uneven at every size its grid can hold.
+    float rough = skyFbm2(p * 1.15 + warp, 3, 831u) - 0.5, swell = 0.20 * (skyFbm2(p * 0.34 + warp, 2, 829u) - 0.5) + 0.20 * rough + 0.05 * (abs(2.0 * skyNoise2(p * 3.3 + 2.0 * warp, 833u) - 1.0) - 0.5);
+    float inside = ledgeInside(q) + 0.5 * warp.x;
     // Past the last slab no stone of its own covers the break: it eases there into a long slope, never a bare wall.
-    float eased = smoothstep(9.5, 15.0, dot(at, vec2(0.895, 0.446)));
+    float eased = smoothstep(10.5, 16.0, dot(q, vec2(""" + f"{FRONT_WAY[0]:.3f}, {FRONT_WAY[1]:.3f}" + """)));
     float high = -0.09 * (1.0 - smoothstep(1.3, 2.3, inside)) - 2.4 * (1.0 - smoothstep(0.35 - 7.0 * eased, 1.25, inside));
     float rubble = -2.1 + min(kelp_boulders, 1.0) * (0.60 * kelpStones(p, 1.5, 0.85, 839u) + 0.30 * kelpStones(p + 3.1, 0.6, 0.8, 841u));
-    rubble = kelpMost(rubble, -1.25 - 0.40 * length(p - vec2(-8.8, 4.7)) + 0.8 * kelpStones(p + 1.3, 0.55, 0.9, 843u), 0.08);
-    float tip = 6.2831853 * own.y;
-    high += broken * (whole * (0.46 * (own.x - 0.62) + 0.085 * dot(p - block.xy, vec2(cos(tip), sin(tip)))) - 0.20 * block.w * (1.0 - smoothstep(0.02, 0.24, block.z)));
+    rubble = kelpMost(rubble, -1.25 - 0.40 * length(p - vec2(""" + f"{STAND_PLACE[0]:.2f}, {STAND_PLACE[1]:.2f}" + """)) + 0.8 * kelpStones(p + 1.3, 0.55, 0.9, 843u), 0.08);
     return kelpMost(high, rubble, 0.05) + swell;
 }
 """
@@ -291,7 +288,7 @@ _FAN_GLSL = f"const float SHADOW_FAN = {SHADOW_FAN:.2f}, SHADOW_BROAD = {SHADOW_
 // A plant's shadow turned round its foot (SHADOW_FAN).
 vec3 fanned(vec3 p, KelpPlant k, int plant) {
     vec2 aside = normalize(vec2(-shelf_sun.z, shelf_sun.x) + vec2(1e-5));
-    p.xz += aside * SHADOW_FAN * mix(1.20, -0.60, k.stand) * max(p.y - k.root.y, 0.0);
+    p.xz += aside * SHADOW_FAN * mix(1.51, -0.43, pow(k.stand, 0.7)) * max(p.y - k.root.y, 0.0);
     return p;
 }
 """
@@ -326,7 +323,8 @@ void main() {
     float t = float(within >> 1) / float(LEAF_ROWS);
     vec3 middle = leafPoint(l, t, 0.0), p = leafPoint(l, t, float(column + (within & 1)) / float(LEAF_COLUMNS) * 2.0 - 1.0);
     p = fanned(middle + (p - middle) * mix(1.0, SHADOW_BROAD, smoothstep(0.0, 0.3, t)), k, plant);
-    gl_Position = k.height > 0.0 ? lightClip(lightPlace(shelf_light, p)) : vec4(2.0, 2.0, 2.0, 1.0);
+    // A stalk's short second blade casts none: a few long shadows with light between them, not a grating.
+    gl_Position = k.height > 0.0 && gl_InstanceID % STEM_LEAVES == 0 ? lightClip(lightPlace(shelf_light, p)) : vec4(2.0, 2.0, 2.0, 1.0);
 }
 """
 CAST_FRAGMENT = "#version 460 core\nvoid main() {}\n"
@@ -424,7 +422,7 @@ def _sunlit(text: str, shadow: str) -> str:
 
 
 _HEAD, _MAIN = kelp.HABITAT_SOURCES["rock"].split("void main() {", 1)
-ROCK_MAIN = NET_READ_GLSL + "const int JOINTS_LOOKED = 1;\n" + _JOINTS_GLSL + """
+ROCK_MAIN = NET_READ_GLSL + _CUTS_GLSL + """
 // Noise laid on from above, and through the rock itself where a side is broken, so nothing is drawn out down it.
 float grainOf(vec3 p, float size, float broken, uint seed) {
     float a = broken < 1.0 ? skyNoise2(p.xz * size, seed) : 0.0, b = broken > 0.0 ? skyNoise3(p * size, seed) : 0.0;
@@ -439,9 +437,35 @@ void main() {
     vec3 lie = normalize(vNormal), toward = shelf_sun.xyz;
     // The habitat's stone relief at two sizes, turned against each other, so the tile never shows: small on the worn top,
     // rough on the broken sides.
-    float broken = 1.0 - smoothstep(0.55, 0.92, lie.y), slab = step(3.0, vHollow), solid = max(broken, slab);
-    Stone fine = stoneAt(vWorld * 1.7, lie, footprint * 1.7);
-    vec3 turned = vec3(0.8 * vWorld.x - 0.6 * vWorld.z, vWorld.y, 0.6 * vWorld.x + 0.8 * vWorld.z) * 0.62 + 5.3;
+    float slab = step(3.0, vHollow), sunk = 0.0, arrives = 1.0, held = 1.0;
+    vec3 place = vWorld;
+    // A crevice: two walls that meet, found by the eye's own way down between them, so it is as deep and as wide as it
+    // looks. The wall that faces the sun is lit from its lip down to where the other's shade falls on it.
+    vec2 across, cut = slab > 0.0 ? vec2(1e3, 0.0) : ledgeCut(vWorld.xz, 0.4, across);
+    float ragged = 1.0 + 0.55 * (skyNoise2(vWorld.xz * 11.0, 919u) - 0.5), wide_ = cut.y * ragged, e = cut.x / max(wide_, 1e-4);
+    if (wide_ > 0.004 && abs(e) < 2.2) {
+        const float STEEP = 2.3;                                       // how deep, of half its width
+        float there = min(wide_ / max(footprint, 1e-4), 1.0), off = cut.x;
+        if (abs(e) < 1.0) {
+            vec3 way = normalize(vWorld - uEye);
+            float deep = STEEP * wide_, along = dot(way.xz, across) / max(-way.y, 0.12), right = 1.0 + along * STEEP, left = 1.0 - along * STEEP;
+            float down = min(right > 1e-3 ? deep * (1.0 - e) / right : 1e3, left > 1e-3 ? deep * (1.0 + e) / left : 1e3);
+            down = clamp(down, 0.0, deep);
+            off += along * down;
+            place += way * (down / max(-way.y, 0.12));
+            sunk = down / deep;
+            // Up from there toward the sun: over the other lip, or into the wall under it.
+            float leans = dot(toward.xz, across), gap = abs(leans) > 1e-3 ? (sign(leans) * wide_ - off) / leans : 1e3;
+            arrives = mix(1.0, smoothstep(-0.05, 0.22, (gap * toward.y - down) / deep), there);
+            held = mix(1.0, mix(0.12, 1.0, pow(1.0 - sunk, 1.4)), there);
+        }
+        // Its walls, and its lips worn round over about half its width more.
+        float tilt = abs(e) < 1.0 ? STEEP : 1.3 * pow(1.0 - (abs(e) - 1.0) / 1.2, 2.0);
+        lie = normalize(lie - vec3(across.x, 0.0, across.y) * sign(off) * tilt * there);
+    }
+    float broken = 1.0 - smoothstep(0.55, 0.92, lie.y), solid = max(max(broken, slab), step(0.001, sunk));
+    Stone fine = stoneAt(place * 1.7, lie, footprint * 1.7);
+    vec3 turned = vec3(0.8 * place.x - 0.6 * place.z, place.y, 0.6 * place.x + 0.8 * place.z) * 0.62 + 5.3;
     Stone broad = stoneAt(turned, normalize(vec3(0.8 * lie.x - 0.6 * lie.z, lie.y, 0.6 * lie.x + 0.8 * lie.z)), footprint * 0.62);
     vec3 wide = vec3(0.8 * broad.rise.x + 0.6 * broad.rise.z, broad.rise.y, -0.6 * broad.rise.x + 0.8 * broad.rise.z);
     vec3 rise = mix(0.70, 0.90, broken) * fine.rise + mix(0.42, 0.65, broken) * wide;
@@ -450,23 +474,13 @@ void main() {
     vec3 n = normalize(lie - (rise - lie * dot(rise, lie)));
     float open_ = 0.6 * fine.open_ + 0.4 * broad.open_, lies = min(vHollow - 4.0 * slab, 1.0);
     // Weathered: broad paler and browner patches, pits where silt has gathered, a fine grain.
-    float patch_ = patchOf(vWorld, 0.55, solid, 853u), silt = smoothstep(0.42, 0.74, patchOf(vWorld, 2.3, solid, 855u));
+    float patch_ = patchOf(place, 0.55, solid, 853u), silt = smoothstep(0.42, 0.74, patchOf(place, 2.3, solid, 855u));
     float near_ = 1.0 - smoothstep(0.012, 0.05, footprint), grain = 0.5, pits = 0.0;
     if (near_ > 0.0) {
-        grain = mix(0.5, grainOf(vWorld, 23.0, solid, 857u) * 0.6 + grainOf(vWorld, 57.0, solid, 858u) * 0.4, near_);
-        pits = smoothstep(0.66, 0.98, grainOf(vWorld, 21.0, solid, 867u)) + 0.8 * smoothstep(0.66, 0.98, grainOf(vWorld, 61.0, solid, 869u));
+        grain = mix(0.5, grainOf(place, 23.0, solid, 857u) * 0.6 + grainOf(place, 57.0, solid, 858u) * 0.4, near_);
+        pits = smoothstep(0.66, 0.98, grainOf(place, 21.0, solid, 867u)) + 0.8 * smoothstep(0.66, 0.98, grainOf(place, 61.0, solid, 869u));
     }
     pits *= 1.0 - smoothstep(0.012, 0.045, footprint);
-    // The ledge's joints: dark where they are open, a hair's breadth where they run out into the whole rock.
-    float shut = 1.0, jointed = slab > 0.0 ? 0.0 : ledgeBroken(vWorld.xz) * smoothstep(0.76, 0.94, lie.y) * (1.0 - smoothstep(0.03, 0.08, footprint));
-    if (jointed > 0.01) {                                  // none on a face that itself stands up, whatever its points say
-        vec3 facet = cross(dFdx(vWorld), dFdy(vWorld));
-        jointed *= smoothstep(0.45, 0.65, abs(facet.y) / max(length(facet), 1e-9));
-        vec2 own;
-        vec4 block = ledgeJoints(vWorld.xz, own);
-        float wide = 0.055 * jointed * block.w * (0.4 + 1.2 * skyNoise2(vWorld.xz * 3.1, 907u)), edge = max(footprint, 0.012);
-        shut = 1.0 - 0.80 * smoothstep(0.0, 0.25, jointed) * min(wide / edge, 1.0) * (1.0 - smoothstep(0.5 * wide, wide + edge, block.z));
-    }
     vec3 stone = shelf_stone * mix(0.86, 1.06, smoothstep(0.30, 0.70, patch_)) * mix(0.82, 1.14, grain) * (1.0 - 0.16 * min(pits, 1.0))
                * mix(vec3(1.0), vec3(0.84, 0.77, 0.66), 0.40 * silt) * mix(vec3(0.94, 0.91, 0.87), vec3(1.0), smoothstep(0.1, 0.7, open_));
     // The surface gathers the sun into a net (``extruded_bubble_shelf_net``) that slides over the rock with it.
@@ -486,16 +500,18 @@ void main() {
         net *= mix(0.55, 1.45, smoothstep(0.75, 1.30, bunch));
         // On an upright side the leaning light draws it out into streaks: there it is an even light.
         net = mix(1.0, net, smoothstep(0.25, 0.70, lie.y));
-        sunlight = mix(1.0, 0.40 + 0.66 * net + 0.12 * net * net, shelf_look.y);
+        sunlight = mix(mix(1.0, 0.40 + 0.66 * net + 0.12 * net * net, shelf_look.y), 0.62, smoothstep(0.0, 0.25, sunk));   // none gathers in a gap
     }
-    float face = max(dot(n, toward), 0.0) * smoothstep(-0.05, 0.12, dot(lie, toward));
+    float face = max(dot(n, toward), 0.0) * smoothstep(-0.05, 0.12, dot(lie, toward)) * arrives;
     float lit = face > 0.0 ? mix(1.0, shelfLit(vWorld, lie), shelf_look.x) : 0.0;
     // The water's own light, most of it scattered back pale by the ledge itself: a shadow is grey, a little blue.
     vec3 water = basinMedium(vec3(n.x, abs(n.y), n.z), 0.0);
     vec3 round_ = (mix(water, vec3(dot(water, vec3(0.30, 0.45, 0.25))), 0.62) * 1.5 + uLightColour * 0.035 * uLightStrength) * (0.55 + 0.45 * n.y);
+    // Under a blade the bright water it hides is missing too.
+    round_ *= face > 0.0 ? mix(0.66, 1.0, lit) : 1.0;
     vec3 warm = uLightColour * vec3(1.20, 1.0, 0.74);                   // what sunlight is once the ledge has thrown it about
     vec3 colour = stone * (warm * uLightStrength * 2.05 * face * lit * sunlight + round_ * 1.15)
-                * mix(0.26, 1.0, lies) * mix(mix(0.74, 0.55, broken), 1.0, open_) * shut;
+                * mix(0.26, 1.0, lies) * mix(mix(0.74, 0.55, broken), 1.0, open_) * held;
     habitatSolid(colour, vWorld);
 }
 """

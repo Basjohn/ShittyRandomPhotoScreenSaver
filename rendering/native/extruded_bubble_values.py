@@ -295,14 +295,17 @@ def _pose_values(parameters, scene: dict, geometry: dict) -> tuple[dict, dict, d
     return common, view, {**common, "uWorldToView": _floats(world_to_view)}
 
 
-def _held_small(parameters, geometry: dict, eye, shells, clusters) -> tuple:
+def _held_small(parameters, geometry: dict, pose: Mapping[str, Any], shells, clusters) -> tuple:
     """The shelf's bubbles as near as they may come (``extruded_bubble_shelf.held_small``)."""
     from rendering.native.extruded_bubble_shelf import held_small
 
     tangent = math.tan(math.radians(0.5 * float(_own(parameters, "camera_fov")))) * float(geometry["aperture"])
+    card_w, card_h = geometry.get("card_size", geometry["size"])
+    turned = pose["uViewToWorld"]
+    seen = {"axes": (turned[0:3], turned[3:6], turned[6:9]), "aspect": card_w / card_h}
     # A fused one by its first body, then what joins its bodies (its blend) by the same.
-    return (held_small(shells, eye, tangent),
-            held_small(clusters, eye, tangent, places=(0, 4, 8), radii=(7, 11, 13, 3)))
+    return (held_small(shells, pose["uEye"], tangent, **seen),
+            held_small(clusters, pose["uEye"], tangent, places=(0, 4, 8), radii=(7, 11, 13, 3), **seen))
 
 
 def _own(parameters, name: str) -> Any:
@@ -392,7 +395,7 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
     clusters = cluster_instances(state.bubbles, state.clusters)
     pose, view_pose, speck_pose = _pose_values(parameters, scene, geometry)
     if on_shelf(parameters):
-        shells, clusters = _held_small(parameters, geometry, pose["uEye"], shells, clusters)
+        shells, clusters = _held_small(parameters, geometry, pose, shells, clusters)
     rows = {"shells": shells[:eb._SHELL_CAPACITY],
             "wakes": wake_instances(state.wakes)[:eb.MAX_BUBBLES * 2],
             "clusters": clusters[:eb._CLUSTER_CAPACITY],

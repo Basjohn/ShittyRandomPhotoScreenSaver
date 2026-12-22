@@ -20,6 +20,7 @@ light. Shadow Theatre (Waveform's strands, see-through) and Canopy Cut (kelp on 
   - [Canopy Cut, fourth stage](#canopy-cut-fourth-stage)
   - [Canopy Cut, fifth round](#canopy-cut-fifth-round)
   - [Canopy Cut, sixth round](#canopy-cut-sixth-round)
+  - [Canopy Cut, seventh round](#canopy-cut-seventh-round)
 
 ## Scope and status
 
@@ -467,10 +468,10 @@ From the audit of the fifth round (6.5 of 10 against the plate, 7 on its own). A
 - [~] **The stand is six slender ribbons in a fan**, each a true helix, longer and half as wide, with open water between
   them. Each has its place in the fan (`stand`), from nearly upright to far down the current, so none bows against it at
   3, 6 or 12 s or under the loud test music. The sun through them is olive and gold, their folds dark.
-- [~] **Their shadows fan out from the foot**, in the lenses the twist itself makes: plain from the side and behind,
-  less from home, where the nearest still run flatter than the plate's.
-- [~] **The ledge is one rock**: joints run on from the slabs into it (`ledgeJoints`), as blocks a little sunk or
-  tipped, and die out further in; the far rim is broken too. The light on it is warmer, its hollows darker.
+- [~] **Their shadows fan out from the foot**, in the lenses the twist itself makes (finished in the
+  [seventh round](#canopy-cut-seventh-round)).
+- [~] **The ledge is one rock**; its joints were painted lines and are replaced in the seventh round. The light on it is
+  warmer, its hollows darker.
 - [~] **Gone**: the black rectangle under the middle slab (its points missed the hollowed foot and closed over nothing);
   streaks down the slabs' lips (fine relief where the sun only grazes); dark specks along a shadow's edge (stone read
   as shading itself); beads drawn as tilted ellipses at the picture's edge; the one line all bead chains began along.
@@ -479,11 +480,28 @@ From the audit of the fifth round (6.5 of 10 against the plate, 7 on its own). A
 - [~] **A dot product past 1** no longer blackens a pixel in `sceneShade`, `sceneEnvironmentLight` and Extruded
   Spectrum's `fresnel`. Exploding Tiles at seven moments and Extruded Spectrum's resting bars in four presets draw the
   same to the pixel, as do Extruded Bubble's presets 1 to 10.
-- [ ] **Still short of the plate**: the three middle ribbons cross each other low down and at 3 s; the reef is a
-  silhouette with no relief of its own; a broken step in the ledge can still show one flat facet close to.
+- [ ] **Still short of the plate**: the middle ribbons cross each other low down; the reef is a silhouette with no
+  relief of its own.
 - [ ] **FSR's pale fringes on blade edges** are as they were: recorded, not worked on.
-- [ ] **Cost at 4K**: to be timed by the lead. Expected down in the stand (six stalks for more), up a little in the rock
-  (joints) and in the one-time settling of the ground and the slabs.
-- [ ] **Side defect, not from this work**: `ui/studio/waveform_recorded_inputs.py`, `_on_finished` reads a `QProcess`
-  that went with the application when a tool quits while a clip is being analysed (a traceback at exit, nothing lost).
-  `_on_error` has the guard it needs (`shiboken6.isValid`).
+- [~] **Side defect, not from this work**: `_on_finished` in `ui/studio/waveform_recorded_inputs.py` read a `QProcess`
+  that had gone with the application, a traceback when a tool quit while a clip was being analysed. It has its sibling's
+  guard now, with a test, in a commit of its own.
+
+### Canopy Cut, seventh round
+
+From the audit of the sixth (6.5 against the plate, 7 on its own, nothing that blocks shipping). Candidates of 22 Dec.
+
+- [~] **Three crevices in place of the painted joints** (`ledgeCut`). Each is a V with two walls, found along the eye's
+  own way down between them: wide and narrow along its run, nothing at both ends, the rock's grain on its walls, a lit
+  lip toward the sun, dark by its depth and its own shade, no net of light in it. They leave the gaps between the slabs.
+  The blocks behind the front are gone; the rock there is whole and rough.
+- [~] **The shadows** are darker and crisper and fan from the clump's foot, one of them to the viewer's lower right. The
+  broken front turned toward the viewer (it ran away under any such shadow), the stand moved in a little, and the view
+  tips down, so its foot is no longer at the picture's lower edge. A stalk's short second blade casts none.
+- [~] **A bubble near the picture's edge** is eased smaller (`EASED`), so one the music swells there stays whole.
+- [~] **Bubbles** have brighter rims; the bead chains are strings, with less scatter and wander.
+- [~] **Gone with the new front**: the cream shard under the middle slab and the slats below the joint.
+- [ ] **Left**: at 3x the nearest slab shows a few hard, slanted facets in the seam under its lip, where its points jump
+  from the lip to the hollow behind it; the shadows, though fanned, are longer and more even bands than the plate's.
+- [ ] **Cost at 4K** of this and the sixth round: to be timed by the lead. The rock no longer looks for its joints in
+  two rounds of nine cells a pixel, only for three lines; beads are some more, blades and passes the same.

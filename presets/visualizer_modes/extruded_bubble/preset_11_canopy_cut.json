@@ -17,11 +17,11 @@
                 "extruded_bubble_band_gather": 0.0,
                 "extruded_bubble_bar_count": 32,
                 "extruded_bubble_bead_chains": [
-                    4,
-                    7
+                    5,
+                    8
                 ],
-                "extruded_bubble_bead_scatter": 0.13,
-                "extruded_bubble_bead_size": 1.6,
+                "extruded_bubble_bead_scatter": 0.02,
+                "extruded_bubble_bead_size": 1.8,
                 "extruded_bubble_beam_width": 1.0,
                 "extruded_bubble_breathing": [
                     0.5,
@@ -108,10 +108,10 @@
                 "extruded_bubble_kelp_ground": "Shelf",
                 "extruded_bubble_kelp_height": 1.4,
                 "extruded_bubble_kelp_layout": 1,
-                "extruded_bubble_kelp_leaf_size": 1.15,
+                "extruded_bubble_kelp_leaf_size": 1.25,
                 "extruded_bubble_kelp_near": "Withers",
                 "extruded_bubble_kelp_slopes": 1.0,
-                "extruded_bubble_lane_count": 5,
+                "extruded_bubble_lane_count": 7,
                 "extruded_bubble_large_bubbles": [
                     1,
                     3
@@ -190,14 +190,14 @@
                 "extruded_bubble_shelf_caustic_size": 1.0,
                 "extruded_bubble_shelf_caustics": 0.7,
                 "extruded_bubble_shelf_shadow": 1.0,
-                "extruded_bubble_shelf_shadow_softness": 0.25,
+                "extruded_bubble_shelf_shadow_softness": 0.1,
                 "extruded_bubble_shelf_stone": [
                     200,
                     178,
                     148,
                     255
                 ],
-                "extruded_bubble_shelf_sun_height": 36,
+                "extruded_bubble_shelf_sun_height": 42,
                 "extruded_bubble_size_variety": 0.6,
                 "extruded_bubble_small_pulse": [
                     0.2,
@@ -220,7 +220,7 @@
                     0.25,
                     0.8
                 ],
-                "extruded_bubble_stream_wander": 0.2,
+                "extruded_bubble_stream_wander": 0.1,
                 "extruded_bubble_surface_brightness": 1.0,
                 "extruded_bubble_surface_style": "Wavelets",
                 "extruded_bubble_sustained": 0.6,
@@ -240,7 +240,7 @@
     },
     "starting_view": {
         "extruded_bubble_turn": 0.0,
-        "extruded_bubble_tilt": -0.17,
+        "extruded_bubble_tilt": -0.11,
         "extruded_bubble_scene_scale": 1.0,
         "extruded_bubble_scene_pan_x": 0.0,
         "extruded_bubble_scene_pan_y": 0.0

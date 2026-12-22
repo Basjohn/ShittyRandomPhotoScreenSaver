@@ -23,13 +23,16 @@ SUN_WIDTHS = (0.002, 0.032)
 #: The bright water stands nearer the middle of the view than the sun that casts: turned this far round (degrees) and as
 #: low as this share of its height. With the one sun of a real scene in the frame, every shadow runs at the eye; the
 #: ledge's picture has the glare in one corner and the shadows across it.
-GLARE_TURN, GLARE_HEIGHT = 36.0, 0.62
+GLARE_TURN, GLARE_HEIGHT = 36.0, 0.45
 #: The surface's pace here, of the scene's own.
 SURFACE_PACE = 0.6
 #: The current's way in the valley, and where the shelf's stream rises straight up (x right, z toward the home view).
 CURRENT_WAY = (0.94, 0.342)
 #: The most of the picture's height a bubble covers, however near it drifts.
-WIDEST_SEEN = 0.225
+WIDEST_SEEN = 0.21
+#: Toward the picture's edge that comes down: from and to where (a share of the way from its middle to its edge), and to
+#: how much of it, so that a bubble the music swells there is not cut off and does not fill the picture.
+EASED_FROM, EASED_TO, EASED = 0.50, 0.80, 0.25
 #: The height over the ledge the bead chains come in over.
 CHAINS_RISE_IN = 0.9
 
@@ -195,18 +198,25 @@ def shelf_values(parameters: Mapping[str, Any]) -> dict[str, Any]:
             "shelf_map": (fit.reach / (fit.texel * side), WIDEST, taps, taps)}
 
 
-def held_small(rows, eye, tangent: float, places: tuple[int, ...] = (0,), radii: tuple[int, ...] = (3, 7)):
+def held_small(rows, eye, tangent: float, places: tuple[int, ...] = (0,), radii: tuple[int, ...] = (3, 7), axes=None,
+               aspect: float = 1.0):
     """Instance rows whose bubbles never cover more of the picture than ``WIDEST_SEEN`` of its height: one that comes
     nearer is drawn smaller about its middle, the more the nearer, so it stays a whole bright bubble and never becomes a
-    ring round the eye. By its steady radius (the last of ``radii``) and its distance alone, so its breathing keeps its own
-    share. ``places``: where its bodies' places stand in a row (a fused one is drawn in about its first)."""
+    ring round the eye. By its steady radius (the last of ``radii``), its distance and where its middle is in the picture
+    (``axes``: the camera's right, up and back; ``aspect``: the picture's), so its breathing keeps its own share. ``places``: where its bodies' places stand in a row (a fused one is drawn in about its first)."""
     import numpy as np
 
     if not len(rows):
         return rows
     rows = np.array(rows, dtype=np.float32)
-    away = np.linalg.norm(rows[:, :3] - np.asarray(eye, dtype=np.float32), axis=1)
-    much = rows[:, radii[-1]] / np.maximum(away * tangent * WIDEST_SEEN, 1e-3)
+    toward = rows[:, :3] - np.asarray(eye, dtype=np.float32)
+    away, widest = np.linalg.norm(toward, axis=1), WIDEST_SEEN
+    if axes is not None:
+        right, up, back = (toward @ np.asarray(axis, dtype=np.float32) for axis in axes)
+        out = np.maximum(np.abs(right) / aspect, np.abs(up)) / (np.maximum(-back, 0.05) * tangent)
+        t = np.clip((out - EASED_FROM) / (EASED_TO - EASED_FROM), 0.0, 1.0)
+        widest = WIDEST_SEEN * (1.0 - (1.0 - EASED) * t * t * (3.0 - 2.0 * t))
+    much = rows[:, radii[-1]] / np.maximum(away * tangent * widest, 1e-3)
     share = (1.0 + much ** 3) ** (-1.0 / 3.0)
     middle = rows[:, :3].copy()
     for at in places:
