@@ -155,3 +155,7 @@ stall pair) are in the [Watchlist](Watchlist.md).
   nothing. The sweep also lists unused code and comments that describe the old path.
 - [ ] **`tests/test_naming_reference.py` fails without the native module (22 Dec, doc sweep):** the process falls back
   to OpenGL, where Concrete Rain has no Studio. Owner: lead; the test should ask for the module and skip without it.
+- [x] **Spectrum's bars pass three flashes a second in one preset (measured 22 Dec; left as it is).** On 1985_loud1, 15
+  to 35 s, preset 5's worst second has 3.5 pairs of swings over a quarter of a 10 degree field, presets 4 and 8 have 3.0
+  (`tools/visualizer_replay/light_flicker.py`, WCAG 2.3.1's ceiling is three). The bars keep one brightness and rise
+  together: movement of a shape, which the operator exempts from the limit on light (22 Dec), not a lamp. No work owed.

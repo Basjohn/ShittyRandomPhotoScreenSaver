@@ -42,21 +42,31 @@ light only: lamps, glows, zone brightness, bloom, a large area swinging between 
 still follow the music clearly. Fine moving detail (rain, particles, splashes, ripples, sparkle, fragments, a shape that
 moves) is no trigger and is not damped. A Sphere that is calm but answers the music less is not a pass.
 
+Later that day, and it weighs more: "No need to be so paranoid about flashing, one mode was merely too excessive, we do
+need a degree of reactivity you know." Again, the same evening: "Make sure extra subagent isn't being overzealous about
+'flicker' or flashing either." And on what had been softened for it: "Don't revert it all, balance."
+
+**What holds now:** only a lamp or a large area that strobes at full strength more than about three times a second, over
+and over, is out; the design shows that, nobody measures for it. Nothing is eased, damped, dimmed or slowed for fear of
+flashing, and a weak answer to a hit is made stronger. Particles, smoke, water, ribbons, fragments and every movement of
+shape are never flicker. `light_flicker.py` stays as a tool for a mode somebody complains about. What the Sphere's first
+calm version softened comes halfway back (box A). Boxes 8 and 9 are judged by how clearly they answer the music.
+
 ## The boxes
 
-- [~] **1. Voxel Sphere: no light flickers.** A measurement any mode can use
+- [~] **1. Voxel Sphere: no light strobes.** A measurement any mode can use
   (`tools/visualizer_replay/light_flicker.py`): opposing swings of light a second, for the whole picture, for every
   tenth-of-the-view field and for a single light, with the small moving detail counted apart. The ceiling is WCAG 2.3.1
   and ITU-R BT.1702-3 (Harding); the aim lies far below it. Then the other modes and presets are measured and any near
   the ceiling is named for the lead. *Built 22 Dec:* the lights swell and dim apart from the shape; 0.5 flashes a second
-  over any field where it was 2.5-5.0 (the limit is three); figures in `Sphere_Visualizer.md`.
-  *The other modes, 22 Dec* (every preset, 20 loud seconds of one song, movement counted in): the worst field of any
-  preset has 0-1.0 flashes a second in Neon Lake, Waveform, Extruded Spectrum, Oscilloscope, Bubble, Extruded Bubble,
-  Devcurve and Concrete Rain; no red flash above 0.5, none over the screen. **Only Spectrum comes near the ceiling**:
-  1.0-3.5 (preset 1: 0.5), preset 5 above it for its worst second, 4 and 8 on it. Its stills show bars of steady
-  brightness rising and falling together, so it is movement of a large filled shape, not a lamp: left alone, for the
-  lead to weigh. Concrete Rain's whole picture swings 4.5 times a second by 2 L* or more (5 L* in one frame at most),
-  below what counts as a flash.
+  over any field where it was 2.5-5.0 (the limit is three). Too calm: box A gave the reactions back. *The other modes,
+  22 Dec* (every preset, 20 loud seconds of one song, movement counted in): the worst field of any preset has 0-1.0
+  flashes a second in Neon Lake, Waveform, Extruded Spectrum, Oscilloscope, Bubble, Extruded Bubble, Devcurve and
+  Concrete Rain; no red flash above 0.5, none over the screen. **Only Spectrum comes near the ceiling**: 1.0-3.5 (preset
+  1: 0.5), preset 5 above it for its worst second, 4 and 8 on it. Its stills show bars of steady brightness rising and
+  falling together, so it is movement of a large filled shape, not a lamp: left alone (the operator exempts movement of
+  a shape). Concrete Rain's whole picture swings 4.5 times a second by 2 L* or more (5 L* in one frame at most), below
+  what counts as a flash.
 - [~] **2. Voxel Sphere: the tracer travels.** Why it stands in one section, mended at that cause; its coverage over
   whole songs. *Built 22 Dec:* its course was a fixed belt over 18 % of the ball, and the ball's turn ran against it. It
   now passes 75-78 % at twice the speed.
@@ -75,6 +85,22 @@ moves) is no trigger and is not damped. A Sphere that is calm but answers the mu
 - [ ] **8. Waveform's Smoke Signals: a new design**, written down first, then built.
 - [ ] **9. Neon Lake's Crescent Gap**: a natural crescent, rays in the moon's colour and mostly from its lit side,
   opaque water that answers the music.
+
+The Visual Auditor's follow-ups to boxes 1 to 5 (22 Dec; c2434deeb is merged as it is), after boxes 6 to 8, in this
+order:
+
+- [~] **A. Sphere: every hit visibly lights its own place**, quickly, and a light still up sinks far enough for the next
+  hit to be seen. *Built 23 Dec, halfway between the old lights and the first calm ones:* a hit brightens its place by
+  16.0 L* in the median (old 21.5, calm 5.2), a strong one by 19.9 (old 26.0), nine tenths of it after 44 ms (22, 176),
+  and more on top where it still glows; the voice's colour is whole after 33 ms (11, 130) and shows from its first
+  breath; the tracer's light comes in 0.08 s (0.045, 0.16). Pictures: `sphere/light_flicker/20261223_lively_pictures/`.
+- [ ] **B. Sphere fragments: the inward burst is weaker.** Its cubes come from a little further out and carry more of
+  the ball's light; the smallest crumbs go or grow.
+- [ ] **C. Menu glyphs: one optical size and weight** (with box 10): Resume as high as Pause, a flat white gear, Images
+  and the two switches' icons larger, the circular arrows heavier.
+- [ ] **D. Extruded Spectrum's shadow shows itself:** see-through tops cast a lighter shadow than the solid bars, or
+  none; from behind it shows on the glossy floor where the mirror image hides its foot; a preset of its own with a
+  turned view and Distant. Check whether it is cut at the card's edge or only at the test picture's.
 
 Added by the lead on 22 Dec from the Visual Auditor's findings, low priority, after the boxes above:
 

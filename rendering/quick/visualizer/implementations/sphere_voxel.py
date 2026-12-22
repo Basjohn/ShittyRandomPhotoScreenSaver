@@ -260,8 +260,8 @@ vec4 moundField(vec3 direction, out float whole) {{
     // x: how high the shell stands here, in shell radii at the accepted Fragment Strength. Each patch is a small hill,
     // and where hills meet the higher one leads (a 4-norm: no seam between them, no sum of them). y: how much of this
     // block is seen as the voice's. z: how much a hit lights it, its own or a neighbour's (it gives way to the voice's
-    // light). w: how bright the voice sings here. These three come and go with the places' lights (uZoneLights), which
-    // never flicker; the heights go with the music itself. whole: how much of this block the voice's hill raises, which
+    // light). w: how bright the voice sings here. These three come and go with the places' lights (uZoneLights),
+    // the heights with the music itself. whole: how much of this block the voice's hill raises, which
     // stands alone, whatever else sounds.
     float height = 0.0, voice = 0.0, own = 0.0, lit = 0.0, sings = 0.0, quiets = 0.0;
     whole = 0.0;
@@ -309,8 +309,7 @@ float raises() {{
 vec2 musicLight() {{
     // What each part of the music lights beside its own place (both 0 with the three lights off): the singing
     // anywhere (the core), and the highs. Every one of the highs' places has its own few blocks, scattered
-    // over the whole shell: a sparkle on the edges of single blocks, no light of any size, so it flashes with
-    // the drive itself.
+    // over the whole shell: a sparkle on the edges of single blocks, which flashes with the drive itself.
     float core = 0.0, glint = 0.0;
     for (int i = 0; i < {VOICE_PLACES}; ++i) core = max(core, clamp(uZoneLights[{SHELL_ZONES} + i], 0.0, 1.0));
     for (int i = 0; i < {SHELL_ZONES}; ++i) {{
@@ -628,18 +627,20 @@ vec3 sungColour(vec3 seen, float edge, float sings, float shown) {
     float cool = (1.0 - every) * hued * smoothstep(VOICE_COOL.x, VOICE_COOL.y, -cos(VOICE_WARM - hue));
     vec3 clear = mix(VOICE_WHITE, vec3(1.0), cool) * (1.0 - 0.22 * cool * (1.0 - sings) * (1.0 - edge));
     float shade = mix(clamp(0.42 + 0.78 * lit, 0.0, 1.0) * (0.86 + 0.14 * sings), 1.0, 0.75 * edge);
-    // Over a warm part of that rainbow warm is no contrast: there the voice is a clear, brighter white, all of it.
+    // Over a warm part of that rainbow warm is no contrast: there the voice is a clear, brighter white, all of it, and
+    // shows as such from its first breath (a little of that white over orange or rose is only a paler skin tone).
     float warm = every * smoothstep(0.10, 0.70, cos(VOICE_WARM - hue)) * hued;
     shade = mix(shade, 1.0, VOICE_CLEARER * warm);
     vec3 white = mix(clear, vec3(1.0), 0.8 * warm) * mix(1.0, shade, every);
     vec3 voice = mix(turned, mix(max(turned, white), white, max(every, cool)), clamp(max(pale, warm) + VOICE_PALE_EDGE * edge, 0.0, 1.0));
     // Too little lighter than the block was (a soft voice, a bright ball): what it lacks makes it a bright, nearly
-    // white tint of itself.
+    // white tint of itself, which shows from its first breath.
     const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
     float lacks = (1.0 - every) * clamp(1.0 - dot(voice - seen, LUMA) / VOICE_STANDS, 0.0, 1.0);
     vec3 tint = mix(turned / max(max(turned.r, max(turned.g, turned.b)), 0.001), clear, max(0.72, VOICE_PALE_ACROSS * across));
     voice = mix(voice, max(voice, tint * mix(0.74 + 0.2 * lit + 0.06 * sings, 1.0, edge)), VOICE_SURE * lacks);
-    return mix(seen, voice, shown);
+    float early = (1.0 - shown) * (1.0 - shown);
+    return mix(seen, voice, mix(shown, 1.0 - early * early * early, max(warm, max(lacks, across))));
 }
 
 void main() {
@@ -785,7 +786,7 @@ void main() {
     color = mix(color, color / max(over, 1.0), hit);
 
     // The three lights of the music (each 0: exactly the look without it). They answer with the places' lights and the
-    // body's growth, and like them they never flicker.
+    // body's growth.
     vec3 musicEmission = vec3(0.0);
     if (uInnerGlow > 0.0 || uEdgeGlints > 0.0 || uBodyLight > 0.0) {
         float away = max(length(vScreenCenter), 1.0e-4);

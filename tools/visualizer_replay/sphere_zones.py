@@ -168,7 +168,7 @@ def sung_colour(seen, edge=0.0, sings=0.5, every=0.0, shown=1.0):
     bright = 0.74 + 0.2 * lit + 0.06 * sings
     sure = tint * (bright + (1.0 - bright) * edge)
     voice = voice + (np.maximum(voice, sure) - voice) * VOICE_SURE * lacks
-    return seen + (voice - seen) * shown
+    return seen + (voice - seen) * (shown + (1.0 - (1.0 - shown) ** 6 - shown) * max(warm, lacks, across))
 
 
 def heap(lift, body, variation=0.0):
