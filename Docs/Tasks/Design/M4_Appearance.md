@@ -20,7 +20,7 @@ first, and Theme Studio consumes its result. Detailed requirements live in the S
 ## Scope and status
 
 **Step 14, first.** Require M3 / 1.7b material-border rendering and proof plus step 11 overlay roles. [Settings Theme
-Architecture](../../Architecture/Settings_Theme_Architecture.md#m4-unified-appearance-theme-planned-design-detail) owns
+Architecture](../../Architecture/Settings_Theme_Architecture.md#m4-unified-appearance-theme-design-detail) owns
 the detailed semantic requirements and colour findings. Keep the native Settings HWND and retained Quick rendering
 projections. The [Theme Studio](Theme_Studio.md) editor consumes this completed contract.
 
@@ -107,9 +107,8 @@ read:
 **One authority.** Each projection lives with its readers (`ui/settings_theme_runtime.py`,
 `ui/widget_theme_active.py`), which own the subscriptions. `ui/appearance_active.py` owns the pair:
 `activate_appearance` resolves both projections before it publishes either, publishes Settings then Widgets, and puts
-Settings back if a Widget listener fails. An unchanged scope notifies nobody. The selection code of today still sets
-one projection at a time; `get_active_appearance` is then the document that draws the active pair. Section 3 makes
-`activate_appearance` the only way in.
+Settings back if a Widget listener fails. An unchanged scope notifies nobody. The product has no other way in; a tool or
+test that sets one projection still gets a document from `get_active_appearance`: the one that draws that pair.
 
 **The feed.** The `.srtheme` and `.srwtheme` readers keep their files and lose their rules: they build the document's
 scopes, which check themselves, and project them. `appearance_from_projections` makes the document of a pair, leaving
@@ -122,13 +121,11 @@ theme that is only previewed never picks up the active theme's values.
 **Loader.** `load_appearance_file` reads a whole document or refuses it with the path of the fault. The old writers
 refuse a projection that carries values their file format cannot hold, so nothing is dropped silently.
 
-**To retire in sections 3 and 4,** when nothing is fed from them: `ui/settings_theme_io.py`, `ui/widget_theme_io.py`,
-`ui/settings_theme_input_compat.py` (moves behind the converter), `ui/settings_theme_catalog.py`,
-`ui/widget_theme_catalog.py`, `ui/settings_theme_selection.py`, `ui/widget_theme_selection.py`,
-`ui/widget_theme_runtime.py`, `tools/generate_widget_theme_mirrors.py`, both foundries' save paths, the
-`.srtheme` and `.srwtheme` packs, and the identity fields (`theme_id`, `linked_settings_theme_id`, `schema_version`) of
-the two projection records. The catalogue and the single selected ID arrive with them: built now, they would be a second
-catalogue beside two live ones.
+**Still to retire,** when the older pairs are no longer authored or converted: `ui/settings_theme_io.py`,
+`ui/widget_theme_io.py`, `ui/settings_theme_input_compat.py`, `ui/appearance_older_themes.py`,
+`ui/appearance_conversion.py`, `tools/generate_widget_theme_mirrors.py`, both Foundries' save paths, the `.srtheme` and
+`.srwtheme` packs, and the identity fields (`theme_id`, `linked_settings_theme_id`, `schema_version`) of the two
+projection records.
 
 ## The design of section 3
 
@@ -199,7 +196,7 @@ them changes looks, so they are a separate change on the finished catalogue.
   and runtime projections. Inventory callers of linked/independent selection, Custom, favourites, generators,
   packaging, reset and import. Use the [colour inventory](../../Audits/Theme_Hardcoded_Colour_Inventory_2026-12-05.md)
   to check actual paint ownership, including overrides and alpha, before assigning missing roles.
-  **22 Dec:** traced; the owners that go are listed under *To retire* above.
+  **22 Dec:** traced; the owners that still go are listed under *Still to retire* above.
 - [~] Capture before pixels for Settings, ordinary widgets, Media card, Control Bar, volume child, Context Menu
   and fullscreen overlays on real bright/dark backdrops at 100% and 150% DPR. Include dark, light, flat and
   material cases. Retain resolved values, projection/capture counts and change timing alongside the frames.
@@ -212,8 +209,7 @@ them changes looks, so they are a separate change on the finished catalogue.
   Settings and Widget authoring scopes. Include face and border colours/materials, independent transparency
   biases, thickness, four corner radii with concentric inner edges, typography, contrast and per-scope border
   preference. Give each eligible surface an inheritable legibility guard. Keep Media card and child differences.
-  **22 Dec:** built, except the catalogue and the selected ID, which arrive with section 3 (built now they would be a
-  third catalogue). Typography has no role: fonts are user settings and no renderer reads a theme font.
+  **22 Dec:** built. Typography has no role: fonts are user settings and no renderer reads a theme font.
 - [~] Resolve theme default, role and optional element specificity on load/change. Admit sub-semantics only if
   the render path reads flat values with no recurring lookup. Omit redundant authored overrides. Apply neutral
   user Style Overrides as inheritance and nonzero relative biases exactly once. Inspect
@@ -237,18 +233,23 @@ them changes looks, so they are a separate change on the finished catalogue.
 
 ## 3. Migrate and activate transactionally
 
-- [ ] Replace linked selection in `ui/settings_theme_selection.py` and `ui/widget_theme_selection.py` with a
-  single atomic selection and rederive path. Preserve one undo step. Check startup, reset, import, revert and
-  restart. Extend `engine/settings_session.py::widget_theme_changes` beyond its current colours/material
-  comparison to every effective projected change. Metadata alone must not invalidate pixels.
-- [ ] Convert linked pairs, independently selected scopes and user Custom data once, where settings are loaded and
+- [~] One atomic selection and rederive path instead of the linked pair. One undo step. Startup, reset, import, revert
+  and restart. `engine/settings_session.py::widget_theme_changes` covers every effective projected change, and metadata
+  alone does not invalidate pixels.
+  **22 Dec:** built (`ui/appearance_catalog.py`, `ui/appearance_selection.py`, `ui/appearance_transport.py`). The double
+  activation of a linked choice is gone: one click draws each half once and writes one key.
+- [~] Convert linked pairs, independently selected scopes and user Custom data once, where settings are loaded and
   nowhere else ([Settings architecture](../../Architecture/Settings_Architecture.md#the-rules), rule 5). Preserve
   distinct looks in a user-owned unified document where necessary. Map favourites and stable IDs. Protect originals
   before replacement. If backup or conversion fails, report the reason, leave personal data intact and prove safe retry.
   Test duplicate IDs, malformed input, interrupted writes and a second launch without repeating migration.
-- [ ] Regenerate the curated catalogue. After parity, correct the documented accent collapse, eight low-contrast
-  dark accents and failing raw Widget roles using `tools/theme_legibility.py`. Review intended changed pixels
-  separately. Retire duplicate catalogues and mirror sync after consumer and packaging checks.
+  **22 Dec:** built (`ui/appearance_conversion.py`), proved on isolated profiles only. It has not run on a real profile.
+- [~] Regenerate the curated catalogue. Retire duplicate catalogues and mirror sync after consumer and packaging checks.
+  **22 Dec:** the shipped documents are generated and drawn alike; the two old catalogues, their selections and the link
+  are gone. The mirror generator stays while the Foundries author pairs. The Windows installers were not run; the Linux
+  one ran only under Git Bash.
+- [ ] After parity is accepted, correct the documented accent collapse, eight low-contrast dark accents and failing raw
+  Widget roles using `tools/theme_legibility.py`. This changes looks: review the changed pixels on their own.
 
 ## 4. Finish user controls and proof
 
@@ -261,7 +262,7 @@ them changes looks, so they are a separate change on the finished catalogue.
   ownership, reset, signals and undo. Remove the old controls. In `ui/onboarding/basic_pages.py` keep both
   stills and add **Let My Theme Decide** without a preview. Exercise all choices through the step label,
   Ready summary, back/forward and commit. Match Guided Setup's existing target scope.
-- [ ] Extend `tests/test_settings_theme_selection_transaction.py`, `tests/test_settings_live_theme_l4.py`
+- [ ] Extend `tests/test_appearance_selection.py`, `tests/test_settings_live_theme_l4.py`
   and relevant Guided Setup tests with generated fixtures. Prove rollback when projection two fails,
   explicit override precedence and no duplicate notification. Repeat the baseline matrix and hot-switch cost
   checks. Use `tools/settings_native_corners.py` for actual HWND evidence. Update

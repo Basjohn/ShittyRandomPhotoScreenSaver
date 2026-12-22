@@ -51,6 +51,9 @@ below own the status.
   `core/settings/visualizer_mode_settings.py` and the presets, which the primitives are changing, and follows
   `Docs/Architecture/Settings_Architecture.md`. Theme Studio's design stays with the lead and starts once the migrated
   model is merged.
+- **State, 22 Dec:** the document, both projections, the one list and choice, and the conversion of older profiles are
+  built and wait for acceptance (`[~]` boxes in [the sheet](Design/M4_Appearance.md)). Open: the page's controls, the
+  Style Overrides move, Guided Setup's third choice and the colour corrections.
 - [ ] **M4 Unified Appearance Theme (operator, 16 and 23 Nov):** independent current-product QoL, after 1B.8 M3 / 1.7b
   material-border rendering and its proof. Consolidate the separately selected
   Settings and Widget themes into ONE typed, versioned Appearance Theme, one chosen ID and one global selector. Keep

@@ -476,10 +476,10 @@ widgets.<family>.surface_material       Inherit (default) | Normal | the five ma
   the Theme Foundry and the Theme Sorter call) projects `backdrop.mode` once (each material to the same card material,
   `off` -> none; since 8 Nov 2026 the Settings window also takes Frosted, Mica and Smoked, so a pair keeps one material
   for the window and the cards) through `surface_material_for_settings_theme`. The runtime resolver never reads the
-  Settings theme; under Keep Synced the selected mirror simply names the material, and `resolve_global_surface_material`
-  / `theme_surface_material` read it as for any theme. So the canonical default pair (`Default Dark [Single] [Glass]`,
-  Keep Synced) draws Glass cards on a fresh profile (accepted), and Style Overrides set to anything but Theme still win.
-  The shipped mirrors got the key by a **one-key fill**
+  Settings half; since 22 Dec 2026 the pair is one document whose `card.material` role names the material, and
+  `resolve_global_surface_material` / `theme_surface_material` read it as for any theme. So the canonical default pair
+  (`Default Dark [Single] [Glass]`) draws Glass cards on a fresh profile (accepted), and Style Overrides
+  set to anything but Theme still win. The shipped mirrors got the key by a **one-key fill**
   (`python tools/generate_widget_theme_mirrors.py --fill-materials`, like the preset repair fill), never by
   regeneration: ten mirrors carry hand-authored colour roles (for example `media.volume.fill`) that the wholesale
   generator would erase, and it would also delete every unlinked theme in the folder (so it now refuses both unless a
@@ -493,7 +493,7 @@ widgets.<family>.surface_material       Inherit (default) | Normal | the five ma
 - **Material themes.** Fifteen material themes (6 Nov, three per material,
   unlinked, `theme_id` `widget:material:*`) cover the hues the first 100 rarely use (chartreuse, green, yellow,
   violet, blue and magenta borders/accents; light cards; green/magenta, yellow/blue, violet/gold, blue/lime
-  pairings). They are unlinked, so Keep Synced (the default) refuses them; they are reached with Independent. Themes
+  pairings). They had no Settings theme, so they became documents with the default theme's Settings half. Themes
   are authored content: tests check structure and that each of these unlinked material themes' own text roles reads
   at 4.5:1 on its own surface, never its values. The linked mirrors are not held to that authoring bar (their
   colours are their Settings theme's projection); 18 of the 98 material mirrors sit under it, mostly

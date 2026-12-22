@@ -1,57 +1,38 @@
+"""The theme's canonical default is one declaration: snapshots carry it and a stored value of the wrong kind reads as it."""
 from __future__ import annotations
 
-from core.settings.defaults_snapshot_builder import build_defaults_snapshot, build_sst_defaults_document  # canonical defaults, in memory
 from core.settings.default_settings import DEFAULT_SETTINGS
-
-import ast
-import json
-from pathlib import Path
-
-ROOT = Path(__file__).resolve().parents[1]
+from core.settings.defaults_snapshot_builder import build_defaults_snapshot  # canonical defaults, in memory
+from ui.appearance_selection import default_leaves, read_appearance_state
 
 
-def _text(relative: str) -> str:
-    return (ROOT / relative).read_text(encoding="utf-8")
+class _Stored:
+    def __init__(self, appearance=None):
+        self.values = {} if appearance is None else {"appearance": appearance}
+
+    def get(self, key, default=None):
+        return self.values.get(key, default)
 
 
-def _canonical_defaults() -> dict:
-    # Read the actual canonical Python expression tree, including basin_profile().
-    assert isinstance(DEFAULT_SETTINGS, dict)
-    return DEFAULT_SETTINGS
-
-def test_settings_theme_selection_is_canonical_and_snapshotted() -> None:
-    defaults = _canonical_defaults()
-    ui_defaults = defaults.get("ui")
-    assert isinstance(ui_defaults, dict)
-
-    theme_id = ui_defaults.get("settings_theme_selection")
-    assert isinstance(theme_id, str)
-    assert theme_id.strip()
-
-    snapshot = build_defaults_snapshot()
-    assert snapshot["ui"]["settings_theme_selection"] == theme_id
+def test_the_theme_default_is_canonical_snapshotted_and_what_the_reader_knows() -> None:
+    defaults = DEFAULT_SETTINGS["appearance"]
+    assert set(defaults) == set(default_leaves())
+    assert isinstance(defaults["selected_id"], str) and defaults["selected_id"].strip()
+    assert not defaults["custom"] and not defaults["favourites"]
+    assert build_defaults_snapshot()["appearance"] == defaults
 
 
-def test_settings_theme_missing_value_reads_canonical_default() -> None:
-    source = _text("ui/settings_theme_catalog.py")
-    assert "def _canonical_default_theme_id()" in source
-    assert 'require_canonical_default("ui.settings_theme_selection")' in source
-    assert "_canonical_default_theme_id()," in source
+def test_the_default_theme_is_one_srpss_ships() -> None:
+    from pathlib import Path
+    from ui.appearance_catalog import appearance_filename
+    name = appearance_filename(DEFAULT_SETTINGS["appearance"]["selected_id"])
+    assert name and (Path(__file__).resolve().parents[1] / "themes" / name).is_file()
 
 
-def test_widget_theme_missing_values_read_canonical_defaults() -> None:
-    defaults = _canonical_defaults()
-    widget_defaults = defaults.get("widget_theme")
-    assert isinstance(widget_defaults, dict)
-    assert isinstance(widget_defaults.get("selected_id"), str)
-    assert isinstance(widget_defaults.get("keep_synced"), bool)
-    assert widget_defaults.get("custom") is None or isinstance(
-        widget_defaults.get("custom"), dict
-    )
-
-    source = _text("ui/widget_theme_selection.py")
-    assert "def _canonical_widget_theme_defaults()" in source
-    assert 'require_canonical_default("widget_theme")' in source
-    assert 'values.get("selected_id", default_selected)' in source
-    assert 'values.get("keep_synced"), default_keep_synced' in source
-    assert 'values.get("custom", default_custom)' in source
+def test_missing_and_wrong_stored_values_read_as_the_canonical_default() -> None:
+    fresh = read_appearance_state(_Stored())
+    assert fresh.selected_id == DEFAULT_SETTINGS["appearance"]["selected_id"]
+    assert fresh == read_appearance_state(_Stored({}))
+    assert fresh == read_appearance_state(_Stored({"selected_id": 7, "custom": "x", "favourites": 3, "conversion": None}))
+    # An empty ID is a real value: the older themes still wait to be converted, so no default takes their place.
+    assert read_appearance_state(_Stored({"selected_id": ""})).selected_id == ""

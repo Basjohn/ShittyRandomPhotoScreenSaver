@@ -185,6 +185,8 @@ class SettingsManager(QObject):
             logger.exception("Widget Opacity base migration failed; refusing to shift the stored look")
             raise
 
+        self._convert_older_themes_before_defaults()
+
         # Every Visualizer migration runs here, at every load, *before* current defaults are merged: a default would
         # otherwise mask a stored value a migration carries forward (the old enabled-id list, renamed keys).
         try:
@@ -423,6 +425,32 @@ class SettingsManager(QObject):
 
         if migrated:
             logger.info("Migrated legacy setting aliases: %s", migrated)
+
+    def _convert_older_themes_before_defaults(self) -> None:
+        """Turn the older theme pair into the one Appearance Theme selection, once (``ui/appearance_conversion.py``).
+
+        One write is the switch; the older keys stay as they are. A conversion that could not finish stores that it
+        waits, so the default below never takes the place of the theme the user chose, and the next start tries again.
+        """
+
+        with self._lock:
+            root = self._settings.value("appearance")
+            if isinstance(root, Mapping) and root.get("conversion") != "":
+                return
+            ui, widget_theme = self._settings.value("ui"), self._settings.value("widget_theme")
+            if widget_theme is None and not (isinstance(ui, Mapping) and "settings_theme_selection" in ui):
+                return
+            from ui.appearance_conversion import convert_profile, pending_root
+
+            try:
+                converted = convert_profile(self, ui=ui, widget_theme=widget_theme, waiting=root)
+            except Exception:
+                logger.exception("Converting the older themes failed; they stay as they are")
+                converted = None if isinstance(root, Mapping) else pending_root()
+            if converted is not None:
+                self._settings.setValue("appearance", converted)
+                self._settings.sync()
+                self._clear_cache_locked()
 
     def _migrate_legacy_resample_filter_before_defaults(self) -> None:
         """Promote the retired display bool before current defaults can mask it."""

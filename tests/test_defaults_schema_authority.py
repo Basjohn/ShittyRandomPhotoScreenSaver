@@ -101,11 +101,8 @@ def test_runtime_history_and_settings_session_state_are_not_product_defaults() -
     ):
         assert transient not in ui
 
-    # Theme selection and authored bucket defaults are product defaults, not
-    # session captures. Guard their persisted shape without freezing today's
-    # chosen theme value in a second authority.
-    assert isinstance(ui["settings_theme_selection"], str)
-    assert ui["settings_theme_selection"].strip()
+    # Authored bucket defaults are product defaults, not session captures. Guard
+    # their persisted shape only.
     assert isinstance(ui["widget_bucket_states"], dict)
 
 
@@ -167,15 +164,15 @@ def test_fresh_profile_widget_sections_are_well_formed_and_architecture_safe() -
     assert defaults["transitions"]["type"] != "Random"
 
     # Schema: the persisted active theme selection is a non-empty string.
-    assert isinstance(defaults["ui"]["settings_theme_selection"], str)
-    assert defaults["ui"]["settings_theme_selection"].strip() != ""
+    assert isinstance(defaults["appearance"]["selected_id"], str)
+    assert defaults["appearance"]["selected_id"].strip() != ""
 
 
 def test_derived_snapshot_tracks_clean_normal_defaults() -> None:
     defaults = _literal("core/settings/default_settings.py", "DEFAULT_SETTINGS")
     snapshot = build_defaults_snapshot()
 
-    for root in ("accessibility", "cache", "queue", "ui", "workers", "widget_theme"):
+    for root in ("accessibility", "cache", "queue", "ui", "workers", "appearance"):
         assert snapshot[root] == defaults[root]
 
     assert "mc" not in snapshot
@@ -231,6 +228,7 @@ def test_all_structured_roots_share_one_input_compatibility_owner() -> None:
         "ui",
         "visualizer_custom_presets",
         "widgets",
+        "appearance",
         "widget_theme",
     ):
         assert f'"{root}"' in roots
@@ -650,7 +648,7 @@ def test_fresh_reset_and_sst_replace_share_canonical_projection_and_custom_owner
     from core.settings.sst_io import _project_import_state
 
     fresh = get_flat_defaults("Screensaver")
-    for structured_root in ("transitions", "ui", "widget_theme", "widgets"):
+    for structured_root in ("appearance", "transitions", "ui", "widgets"):
         assert isinstance(fresh[structured_root], dict)
     sparse_bucket_maps = (
         "gmail_bucket_states",

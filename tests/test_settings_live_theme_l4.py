@@ -6,7 +6,7 @@ import pytest
 from ui.settings_theme_spec import Rgba
 from ui.widget_theme_active import get_active_widget_theme, set_active_widget_theme
 from ui.widget_theme_spec import DEFAULT_DARK_WIDGET_THEME
-from ui.settings_theme_selection import rederive_active_themes as _canonical_rederive
+from ui.appearance_selection import rederive_active_appearance as _canonical_rederive
 from tests.test_settings_live_apply_l2b import _bound, _card_properties, _close_runtime, _global, _shadows
 from tests.test_settings_live_apply_l2b import live_rig  # noqa: F401
 from tests.test_settings_session_l2_journal import _close, rig  # noqa: F401
@@ -287,13 +287,16 @@ def test_theme_admission_does_not_admit_an_authored_feed_geometry_change(qt_app,
 
 
 def test_store_only_theme_write_settles_through_canonical_activation_before_presentation(live_rig, restored_theme, monkeypatch):
-    from ui import settings_theme_selection
-    from ui.widget_theme_io import widget_theme_to_payload
+    from ui import appearance_selection
+    from ui.appearance_projection import appearance_from_projections
+    from ui.appearance_theme import appearance_to_payload
+    from ui.settings_theme_spec import DEFAULT_DARK_SETTINGS_THEME
 
-    monkeypatch.setattr(settings_theme_selection, "rederive_active_themes", _canonical_rederive)
+    monkeypatch.setattr(appearance_selection, "rederive_active_appearance", _canonical_rederive)
     live_rig.open()
-    live_rig.manager.set("widget_theme", {"selected_id": "custom", "keep_synced": False,
-                                         "custom": widget_theme_to_payload(_light_theme())})
+    edited = appearance_from_projections(DEFAULT_DARK_SETTINGS_THEME, _light_theme(), theme_id="custom")
+    live_rig.manager.set("appearance", {**live_rig.manager.get("appearance"), "selected_id": "custom",
+                                       "custom": appearance_to_payload(edited)})
     assert get_active_widget_theme() == DEFAULT_DARK_WIDGET_THEME
     seen = []
     live_rig.live_manager.apply_live_theme_typography = lambda: seen.append(get_active_widget_theme())
@@ -303,27 +306,30 @@ def test_store_only_theme_write_settles_through_canonical_activation_before_pres
     assert seen[0].colors == _light_theme().colors
 
 
-def test_persisted_link_metadata_without_effective_change_does_not_project_families(live_rig, restored_theme, monkeypatch):
-    from ui import settings_theme_selection
+def test_another_theme_id_without_a_drawn_change_does_not_project_families(live_rig, restored_theme, monkeypatch):
+    from ui import appearance_selection
 
-    monkeypatch.setattr(settings_theme_selection, "rederive_active_themes", _canonical_rederive)
+    monkeypatch.setattr(appearance_selection, "rederive_active_appearance", _canonical_rederive)
     live_rig.open()
-    before = bool(live_rig.manager.get("widget_theme.keep_synced"))
-    live_rig.manager.set("widget_theme.keep_synced", not before)
+    from ui.appearance_active import get_active_appearance
+    from ui.appearance_theme import appearance_to_payload
+    edited = replace(get_active_appearance(), theme_id="custom", name="The same look")
+    live_rig.manager.set("appearance", {**live_rig.manager.get("appearance"), "selected_id": "custom",
+                                       "custom": appearance_to_payload(edited)})
     _close(live_rig)
     assert live_rig.stops == []
     assert live_rig.order == ["park", "snapshot", "renew", "unpark", "finish"]       # no family projection of its own
 
 
 def test_a_canonical_resolution_failure_is_logged_and_rebuilds(live_rig, restored_theme, monkeypatch, caplog):
-    from ui import settings_theme_selection
+    from ui import appearance_selection
 
     def fail(_settings):
         raise ValueError("injected canonical theme resolution failure")
 
-    monkeypatch.setattr(settings_theme_selection, "rederive_active_themes", fail)
+    monkeypatch.setattr(appearance_selection, "rederive_active_appearance", fail)
     live_rig.open()
-    live_rig.manager.set("widget_theme.keep_synced", not bool(live_rig.manager.get("widget_theme.keep_synced")))
+    live_rig.manager.set("appearance.selected_id", "srpss:another")
     with caplog.at_level("WARNING"):
         _close(live_rig)
     assert live_rig.stops == [{"exit_app": False, "reason": "settings"}]
@@ -343,22 +349,25 @@ def test_unreadable_begin_theme_refuses_live_commit(live_rig, restored_theme, ca
     assert any("Widget theme state unreadable" in record.getMessage() for record in caplog.records)
 
 
-def test_whole_ui_notice_with_raising_peek_logs_recovery_and_finishes_retirement(live_rig, monkeypatch, caplog):
+def test_a_theme_choice_the_store_cannot_give_back_logs_recovery_and_finishes_retirement(live_rig, monkeypatch, caplog):
+    from ui import appearance_selection
+
+    monkeypatch.setattr(appearance_selection, "rederive_active_appearance", _canonical_rederive)
     live_rig.open()
     dialog = live_rig.dialog
     session = live_rig.engine._settings_session
-    session.record(["ui"], {"ui": dict(live_rig.manager.get("ui"))})
-    real_peek = live_rig.manager.peek_store_key
+    live_rig.manager.set("appearance.selected_id", "srpss:another")
+    real_get = live_rig.manager.get
 
-    def failing_ui(key):
-        if key == "ui":
-            raise RuntimeError("injected whole-ui read failure")
-        return real_peek(key)
+    def failing(key, *default):
+        if key == "appearance":
+            raise RuntimeError("injected theme read failure")
+        return real_get(key, *default)
 
-    monkeypatch.setattr(live_rig.manager, "peek_store_key", failing_ui)
+    monkeypatch.setattr(live_rig.manager, "get", failing)
     with caplog.at_level("WARNING"):
         _close(live_rig)
-    assert session.theme_resolution_failure.endswith("injected whole-ui read failure")
+    assert session.theme_resolution_failure.endswith("injected theme read failure")
     assert live_rig.engine._settings_session is None
     assert live_rig.engine._active_settings_dialog is None
     assert dialog.closed == 1 and dialog.deleted == 1

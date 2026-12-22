@@ -56,20 +56,12 @@ from ui.tabs.shared_styles import (
     finalize_bucket_body as _finalize_bucket_body,
     style_group_box,
 )
-from ui.settings_theme_catalog import read_persisted_theme_id
+from ui.appearance_projection import project_appearance
+from ui.appearance_selection import edit_widget_color, resolve_stored_appearance
 from ui.settings_theme_spec import Rgba
 from ui.settings_theme_runtime import get_active_settings_theme
 from ui.widget_theme_active import subscribe_widget_theme
-from ui.widget_theme_runtime import WidgetThemeState, begin_theme_owned_edit
-from ui.widget_theme_selection import (
-    activate_widget_theme_state,
-    read_widget_theme_state,
-    resolve_widget_theme_state,
-)
-from ui.widget_visual_roles import (
-    materialize_theme_owned_optional_colors,
-    resolve_widget_visual_color,
-)
+from ui.widget_visual_roles import resolve_widget_visual_color
 
 if TYPE_CHECKING:
     from ui.tabs.widgets_tab import WidgetsTab
@@ -194,15 +186,6 @@ def _qcolor_to_rgba(color: QColor) -> Rgba:
     return Rgba(color.red(), color.green(), color.blue(), color.alpha())
 
 
-def _resolved_widget_theme_for_tab(tab: "WidgetsTab"):
-    state = read_widget_theme_state(tab._settings)
-    resolved = resolve_widget_theme_state(
-        state,
-        settings_theme_id=read_persisted_theme_id(tab._settings),
-    )
-    return state, resolved
-
-
 def _sync_general_widget_theme_controls(tab: "WidgetsTab") -> None:
     """Project the persisted shared Widget Theme into the General controls."""
 
@@ -211,13 +194,13 @@ def _sync_general_widget_theme_controls(tab: "WidgetsTab") -> None:
     header_btn = getattr(tab, "widget_header_fill_btn", None)
     if surface_btn is None and border_btn is None and header_btn is None:
         return
-    _, resolved = _resolved_widget_theme_for_tab(tab)
+    theme = project_appearance(resolve_stored_appearance(tab._settings).theme)[1]
     if surface_btn is not None:
-        surface_btn.set_color(_rgba_to_qcolor(resolved.theme.color("card.background")))
+        surface_btn.set_color(_rgba_to_qcolor(theme.color("card.background")))
     if border_btn is not None:
-        border_btn.set_color(_rgba_to_qcolor(resolved.theme.color("card.border")))
+        border_btn.set_color(_rgba_to_qcolor(theme.color("card.border")))
     if header_btn is not None:
-        header_btn.set_color(_rgba_to_qcolor(_resolved_shared_header_fill(resolved.theme)))
+        header_btn.set_color(_rgba_to_qcolor(_resolved_shared_header_fill(theme)))
 
 
 
@@ -264,33 +247,15 @@ def _bind_general_widget_theme_controls(tab: "WidgetsTab") -> None:
 def _edit_shared_widget_theme_color(
     tab: "WidgetsTab", token: str, color: QColor
 ) -> None:
-    """Turn a shared Style Override colour edit into persisted Widget Theme Custom."""
+    """A shared Style Override colour edit: the selected theme becomes the edited working copy."""
 
     if getattr(tab, "_loading", False):
         return
-    state, resolved = _resolved_widget_theme_for_tab(tab)
-    snapshot, next_state = begin_theme_owned_edit(
-        state,
-        resolved.theme,
-        token,
-        _qcolor_to_rgba(color),
-        resolved_optional_colors=materialize_theme_owned_optional_colors(resolved.theme),
-    )
-    # ``activate_widget_theme_state`` is the single persistence + process-snapshot
-    # boundary. Retained presentations are recreated by the existing Settings
-    # lifecycle; no live polling/subscription owner is introduced here.
-    activate_widget_theme_state(
-        tab._settings,
-        next_state,
-        settings_theme_id=read_persisted_theme_id(tab._settings),
-    )
-    # Reflect the exact Custom snapshot rather than trusting picker conversion.
-    if token == "card.background":
-        tab.widget_card_surface_btn.set_color(_rgba_to_qcolor(snapshot.color(token)))
-    elif token == "card.border":
-        tab.widget_card_border_btn.set_color(_rgba_to_qcolor(snapshot.color(token)))
-    elif token == "header.fill":
-        tab.widget_header_fill_btn.set_color(_rgba_to_qcolor(snapshot.color(token)))
+    edited = edit_widget_color(tab._settings, token, _qcolor_to_rgba(color))
+    # Reflect what was stored rather than trusting picker conversion.
+    button = {"card.background": tab.widget_card_surface_btn, "card.border": tab.widget_card_border_btn,
+              "header.fill": tab.widget_header_fill_btn}[token]
+    button.set_color(_rgba_to_qcolor(edited.widgets.colors[token]))
 
 
 def _cache_data_root(tab: WidgetsTab) -> Path:
@@ -863,7 +828,7 @@ def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
         show_alpha=True,
     )
     tab.widget_card_surface_btn.setToolTip(
-        "Theme-owned card surface. Editing this colour forks the selected named Widget Theme into persisted Custom; explicit per-family card overrides still win."
+        "The theme's card surface. Changing it makes an edited copy of the selected theme; a widget's own card override still wins."
     )
     tab.widget_card_surface_btn.color_changed.connect(
         lambda color, owner=tab: _edit_shared_widget_theme_color(owner, "card.background", color)
@@ -882,7 +847,7 @@ def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
         show_alpha=True,
     )
     tab.widget_card_border_btn.setToolTip(
-        "Theme-owned card border. Editing this colour forks the selected named Widget Theme into persisted Custom; explicit per-family overrides remain higher precedence."
+        "The theme's card border. Changing it makes an edited copy of the selected theme; a widget's own override still wins."
     )
     tab.widget_card_border_btn.color_changed.connect(
         lambda color, owner=tab: _edit_shared_widget_theme_color(owner, "card.border", color)
@@ -901,8 +866,7 @@ def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
         show_alpha=True,
     )
     tab.widget_header_fill_btn.setToolTip(
-        "Theme-owned shared branded-header fill. Editing it forks the selected named "
-        "Widget Theme into persisted Custom; per-family header colour controls are retired."
+        "The theme's shared header fill. Changing it makes an edited copy of the selected theme."
     )
     tab.widget_header_fill_btn.color_changed.connect(
         lambda color, owner=tab: _edit_shared_widget_theme_color(owner, "header.fill", color)
@@ -917,7 +881,7 @@ def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.reset_widget_colors_to_theme_btn = OutlinedButton("Reset All Colours to Theme", role="secondary")
     tab.reset_widget_colors_to_theme_btn.setToolTip(
         "One-shot profile cleanup: normalize all ordinary per-widget colour overrides "
-        "back to canonical inherit values. The selected Widget Theme/Custom palette is unchanged."
+        "back to canonical inherit values. The selected theme is unchanged."
     )
     tab.reset_widget_colors_to_theme_btn.clicked.connect(
         lambda _checked=False, owner=tab: _on_reset_family_colors_to_theme(owner)
@@ -937,7 +901,7 @@ def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.card_border_width_spin = QSpinBox()
     tab.card_border_width_spin.setRange(CARD_BORDER_WIDTH_MIN_PX, CARD_BORDER_WIDTH_MAX_PX)
     tab.card_border_width_spin.setToolTip(
-        "Global card geometry override. This changes border width without editing or forking the selected Widget Theme."
+        "Global card geometry override. This changes border width without editing the selected theme."
     )
     tab.card_border_width_spin.setValue(tab._global_card_border_width)
     tab.card_border_width_spin.valueChanged.connect(tab._on_global_border_width_changed)
@@ -948,7 +912,7 @@ def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     px_label.setMinimumWidth(24)
     border_row.addWidget(px_label)
     border_row.addStretch()
-    # Borderless lives on Themes -> Widget Themes (ThemesTab owns the control and the write);
+    # Borderless lives on the Themes page (ThemesTab owns the control and the write);
     # the release paths below only clear the stored key.
 
     from rendering.quick.widgets.surface_material import SURFACE_MATERIALS, SURFACE_MATERIAL_LABELS, THEME
@@ -1143,7 +1107,7 @@ def _select_surface_material(tab: WidgetsTab, material: object) -> None:
 
 
 def release_borderless(tab: WidgetsTab) -> None:
-    """Un-latch Borderless (Themes -> Widget Themes): clear the stored key now; the Themes
+    """Un-latch Borderless (the Themes page): clear the stored key now; the Themes
     control follows the store's change signal."""
 
     settings = getattr(tab, "_settings", None)

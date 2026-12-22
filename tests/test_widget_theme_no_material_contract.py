@@ -72,13 +72,12 @@ def test_card_shells_keep_the_plain_rgba_fill_for_normal() -> None:
 def test_widget_theme_schema_is_colour_only_v3() -> None:
     spec = _text(ROOT / "ui" / "widget_theme_spec.py")
     io = _text(ROOT / "ui" / "widget_theme_io.py")
-    runtime = _text(ROOT / "ui" / "widget_theme_runtime.py")
-    selection = _text(ROOT / "ui" / "widget_theme_selection.py")
+    selection = _text(ROOT / "ui" / "appearance_selection.py")
     compatibility = _text(ROOT / "core" / "settings" / "widget_theme_input_compat.py")
     active = _text(ROOT / "ui" / "widget_theme_active.py")
 
     assert "WIDGET_THEME_SCHEMA_VERSION = 3" in spec
-    for source in (spec, io, runtime, selection, active):
+    for source in (spec, io, selection, active):
         assert "default_card_material_mode" not in source
         assert "card_material_override" not in source
         assert "effective_card_material_mode" not in source

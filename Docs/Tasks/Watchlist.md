@@ -367,8 +367,9 @@ it; the Extruded Bubble load box in Performance owns the 45-64 ms stalls.
 - [ ] Screensaver and Diagnostic from one compile.
 - [ ] Dashboard and Reddit Helper installed startup/exit.
 - [ ] Settings/widgets/cache/audio and installer behaviour.
-- [ ] Installer logs and obsolete-file removal in both curated theme/preset trees. Both sources declare whole-tree
-  replacement; verify Diagnostic now reads that installed theme tree too.
+- [ ] Installer logs and obsolete-file removal in both curated trees. The preset tree is replaced whole; in the theme
+  tree only `*.srappearance` is replaced on every install and nothing else is removed (22 Dec: the folder can hold a
+  user's own older themes). Verify Diagnostic reads that installed theme tree too.
 - [ ] The Studio and Settings taskbar icon (Windows' default box in frozen builds, 14 Nov; `ui/app_icon.py` now falls
   back to the executable's icon resource): the build's `[ICON]` startup line, no no-icon warning for a shown Studio,
   the SRPSS icon on the taskbar.

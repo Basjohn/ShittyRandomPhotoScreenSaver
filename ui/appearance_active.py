@@ -31,8 +31,10 @@ def activate_appearance(theme: AppearanceTheme, *, force_refresh: bool = False) 
     global _active
     if not isinstance(theme, AppearanceTheme):
         raise TypeError("the active appearance must be an AppearanceTheme")
-    settings, widgets = project_appearance(theme)
     before = get_active_settings_theme()
+    if theme is get_active_appearance():
+        return set_active_settings_theme(before, force_refresh=force_refresh)
+    settings, widgets = project_appearance(theme)
     changed = set_active_settings_theme(settings, force_refresh=force_refresh)
     try:
         changed = set_active_widget_theme(widgets) or changed

@@ -318,7 +318,9 @@ def test_changing_the_active_widget_theme_is_no_longer_a_note_the_session_compar
     from ui.widget_theme_active import DEFAULT_DARK_WIDGET_THEME, get_active_widget_theme, set_active_widget_theme
 
     original = get_active_widget_theme()
-    other = dataclasses.replace(DEFAULT_DARK_WIDGET_THEME, name="Session Test Theme")
+    colors = dict(DEFAULT_DARK_WIDGET_THEME.colors)
+    colors["card.background"] = dataclasses.replace(colors["card.background"], r=99)
+    other = dataclasses.replace(DEFAULT_DARK_WIDGET_THEME, name="Session Test Theme", colors=colors)
     try:
         mark = outside_store_change_mark()
         assert set_active_widget_theme(original) is False
@@ -329,21 +331,19 @@ def test_changing_the_active_widget_theme_is_no_longer_a_note_the_session_compar
         set_active_widget_theme(original)
 
 
-def test_replacing_the_widget_theme_catalogue_is_no_longer_a_note_the_session_compares_it():
-    import dataclasses
-    from pathlib import Path
+def test_replacing_the_theme_catalogue_is_no_note_the_session_compares_the_active_theme():
     from core.settings.session_changes import outside_store_change_mark
-    from ui import widget_theme_catalog as cat
+    from ui import appearance_catalog as cat
 
-    original = cat.get_current_widget_theme_catalog()
+    original = cat.get_current_appearance_catalog()
     try:
         mark = outside_store_change_mark()
-        cat.set_current_widget_theme_catalog(original)
+        cat.set_current_appearance_catalog(original)
         assert _notes_after(mark) == []
-        cat.set_current_widget_theme_catalog(dataclasses.replace(original, canonical_default_path=Path("session-test")))
+        cat.set_current_appearance_catalog(cat.AppearanceCatalog(original.entries))
         assert _notes_after(mark) == []        # judged by identity at the close (test_settings_session_l2_journal), not noted
     finally:
-        cat.set_current_widget_theme_catalog(original)
+        cat.set_current_appearance_catalog(original)
 
 
 def test_writing_a_new_visualizer_preset_file_is_noted(tmp_path, monkeypatch):

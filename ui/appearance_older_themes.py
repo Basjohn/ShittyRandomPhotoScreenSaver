@@ -14,7 +14,7 @@ from pathlib import Path
 import re
 from typing import Any
 
-from ui.appearance_catalog import SHIPPED_ID_PREFIX
+from ui.appearance_catalog import SHIPPED_ID_PREFIX, plain_name
 from ui.settings_theme_io import discover_settings_theme_files, load_settings_theme_file
 from ui.settings_theme_spec import DEFAULT_DARK_SETTINGS_THEME, strip_material_tag
 from ui.widget_theme_io import discover_widget_theme_files, load_widget_theme_file, widget_theme_from_payload
@@ -29,12 +29,6 @@ OLDER_DEFAULT_SETTINGS_ID = "file:Default Dark [Single] [Glass].srtheme"
 OLDER_DEFAULT_WIDGET_ID = "mirror:file:Default Dark [Single] [Glass].srtheme"
 #: The compiled themes' own files: serialisations of the built-in, never a choice.
 _CANONICAL_FILES = frozenset({"default dark.srtheme", "default dark.srwtheme"})
-_TAGS_RE = re.compile(r"(?:\s*\[[^\]]*\])+\s*$")
-
-
-def plain_name(name: str) -> str:
-    """A theme's name without its trailing tags: ``Pearl Blush [Three-Tone] [Glass]`` is ``Pearl Blush``."""
-    return _TAGS_RE.sub("", str(name).strip()).strip() or str(name).strip()
 
 
 def shipped_appearance_id(name: str) -> str:
@@ -203,7 +197,6 @@ def resolve_older_pair(selection: OlderSelection, themes: OlderThemes) -> OlderP
 
 
 __all__ = [
-    "OLDER_DEFAULT_SETTINGS_ID", "OLDER_DEFAULT_WIDGET_ID", "OLDER_SETTINGS_KEYS", "OLDER_WIDGET_ROOT", "OlderPair",
-    "OlderSelection", "OlderTheme", "OlderThemes", "older_custom", "plain_name", "resolve_older_pair",
-    "shipped_appearance_id",
+    "OLDER_BUILTIN_SETTINGS_ID", "OLDER_CUSTOM_ID", "OLDER_DEFAULT_SETTINGS_ID", "OLDER_DEFAULT_WIDGET_ID", "OLDER_SETTINGS_KEYS", "OLDER_WIDGET_ROOT", "OlderPair",
+    "OlderSelection", "OlderTheme", "OlderThemes", "older_custom", "resolve_older_pair", "shipped_appearance_id",
 ]

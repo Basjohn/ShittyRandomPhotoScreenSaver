@@ -23,10 +23,9 @@ from rendering.transition_registry import iter_transition_descriptors, transitio
 from ui.onboarding.common import Page, ImagePanel, action, asset_bytes, asset_path, checkbox, CheckList, text_label, font_with_point_delta
 from ui.tabs import shared_styles
 from ui.onboarding.state import current_setup_summary, saved_account_states
-from ui.settings_theme_catalog import get_current_settings_theme_catalog, read_persisted_theme_id
+from ui.appearance_catalog import get_current_appearance_catalog
+from ui.appearance_selection import read_appearance_state, select_appearance
 from ui.widgets.dpr_pixmap import scale_pixmap_for_dpr
-from ui.settings_theme_selection import apply_settings_theme_selection
-from ui.widget_theme_selection import read_widget_theme_state
 from core.settings.stored_values import thaw
 
 
@@ -59,33 +58,33 @@ class ThemePage(Page):
     def __init__(self, settings, parent=None):
         super().__init__(settings, parent)
         self.body.addWidget(text_label("Make yourself at home", heading=True))
-        self.body.addWidget(text_label("Choose a Settings theme to apply it immediately. Widget colours follow only when Keep Synced is on."))
+        self.body.addWidget(text_label("Choose a theme for Settings and your widgets. It applies at once."))
         self.list = OutlinedListWidget(); self.list.setMinimumHeight(250)
         self.body.addWidget(self.list, 1)
         self.status = text_label(""); self.body.addWidget(self.status)
         self.list.currentItemChanged.connect(self._select)
 
     def refresh(self):
-        catalog = get_current_settings_theme_catalog()
+        selected = read_appearance_state(self.settings).selected_id
         with QSignalBlocker(self.list):
             self.list.clear()
-            for entry in catalog.entries:
+            for entry in get_current_appearance_catalog().entries:
                 item = QListWidgetItem(entry.name)
                 item.setData(Qt.ItemDataRole.UserRole, entry.theme_id)
                 self.list.addItem(item)
-                if entry.theme_id == read_persisted_theme_id(self.settings):
+                if entry.theme_id == selected:
                     self.list.setCurrentItem(item)
-        self.status.setText("Keep Synced is on: Widget Theme follows." if read_widget_theme_state(self.settings).keep_synced else "Widget Theme is independent and will stay as you chose it.")
+        self.status.setText("")
 
     def _select(self, item, previous):
         if item is None: return
         try:
-            entry = apply_settings_theme_selection(self.settings, get_current_settings_theme_catalog(), item.data(Qt.ItemDataRole.UserRole))
+            theme = select_appearance(self.settings, item.data(Qt.ItemDataRole.UserRole)).theme
         except Exception:
             with QSignalBlocker(self.list): self.list.setCurrentItem(previous)
             self.status.setText("This theme could not be applied. Your previous theme is still selected.")
             return
-        self.status.setText(f"Using {entry.name}. " + ("Widget Theme follows." if read_widget_theme_state(self.settings).keep_synced else "Your independent Widget Theme is kept."))
+        self.status.setText(f"Using {theme.name}.")
 
 
 class WidgetsPage(Page):

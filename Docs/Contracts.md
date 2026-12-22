@@ -345,13 +345,14 @@ specialized `widgets.<family>.*` colour values remain higher-precedence only whe
 contract still exists; they are not silently reclassified as theme state. Branded Header Fill/Text/Border are **not**
 such family contracts anymore: Media/Gmail/Reddit/Steam resolve them through shared `header.*` semantics, with Header
 Fill exposed once in `Widgets -> General -> Style Overrides`. The Context Menu has no family override layer and takes
-Widget Theme palette values directly. A surviving specialized family swatch edit therefore does not create Widget Theme
-`Custom`; editing a Widget-Theme-owned shared value does.
+Widget Theme palette values directly. A surviving specialized family swatch edit therefore does not make a working copy
+of the theme; editing a shared value the theme owns does. ("Widget Theme" below is the widget half of the one selected
+Appearance Theme.)
 
 **Semantic visual-role contract (schema v3):** specialized decorative roles are sparse and inherit through one Qt-free
 resolver: intentional family override -> exact theme role -> shared semantic parent -> caller-supplied `local.*` current
 semantic value -> preserved current fallback. `local.*` tokens are runtime/presentation context only and must never
-serialize into `.srwtheme`, Custom or Settings. Default-valued compatibility fields act as implicit Inherit; only a
+serialize into a theme file or Settings. Default-valued compatibility fields act as implicit Inherit; only a
 genuinely changed *surviving specialized* family value is an explicit family override. Adding a role is therefore not
 permission to recolour Default Dark or to add a permanent visible Settings swatch. The ordinary shared authoring surface
 is `Widgets -> General -> Style Overrides`: Card Surface, Card Border and Header Fill edit Widget Theme state; Reset All
@@ -360,44 +361,42 @@ global geometry. Media Seek/Volume are examples of family controls that may rema
 specialized. Do not recreate a Header Appearance palette or another Media/Steam/family-local theme cascade. Visualizer's
 specialised line/presentation system remains exempt from the generic decorative-stroke theme projection.
 
-Manual editing of any Widget Theme-owned visual value has one separate deterministic contract: snapshot the complete
-currently resolved named Widget Theme into user-owned `Custom`, apply the edit to that snapshot, select `Custom`, and
-turn `Keep Synced` OFF. The installed/shipped `.srwtheme` remains immutable and all unedited resolved values survive the
-transition. `Custom` is serialized in normal SRPSS Settings persistence rather than emitted as a `.srwtheme` file, so
-ordinary customization never needs write access to `%ProgramData%\SRPSS\themes\widgets`. Exporting/saving a real Widget
-Theme file is a separate explicit authoring operation. Do not create hidden per-property override inheritance.
-Re-enabling Keep Synced may reselect the linked named Widget Theme but must not destroy the saved Custom snapshot.
+Editing a colour the theme owns (Card Surface, Card Border, Header Fill) has one deterministic contract: take the whole
+selected document, pin the optional colours it draws, apply the edit, store it as `appearance.custom` and select
+`custom`, in one settings write. The theme's file is never changed, every unedited value of both halves survives, and
+ordinary customization needs no write access to a theme folder. Do not create hidden per-property override inheritance.
 
-`Keep Synced` defaults ON and links each Settings theme to an explicit mirrored Widget Theme; sync OFF permits
-independent GUI/runtime theme combinations. Matching names may help author theme packs, but runtime links use stable
-metadata/IDs rather than display-name heuristics. Widget catalogue display labels remove trailing Settings-only material
-tags (`[Glass]`, `[Acrylic]`, `[Frosted]`, `[Mica]`, `[Smoked]`) from Widget display names and Widget filenames while
-stable IDs and explicit Settings link IDs remain unchanged.
+One Appearance Theme sets the Settings window and the widgets together; there is no link to keep and no second
+selection. `ui/appearance_selection.py` is the one way to choose, edit or re-derive it and ends in one
+`activate_appearance`: either both halves are published or neither, and a half that draws the same notifies nobody. A
+stored theme that cannot be read stays stored; Default Dark is drawn and the Themes page says why.
 
-Theme storage uses one resolved root with a Widget child:
+**Older themes are converted without loss:** an older theme choice, Custom and theme files a user made are converted
+once at settings load, never changing a look. Nothing is switched before a flushed, compared backup exists and every new
+document was read back and draws the same. The older keys and files are kept for at least one release.
+
+Theme storage has a shipped and a user's folder:
 
 ```text
-installed/frozen: %ProgramData%\SRPSS\themes        -> .srtheme
-                  %ProgramData%\SRPSS\themes\widgets -> .srwtheme
-
-source/dev:       <repo-root>\themes
-                  <repo-root>\themes\widgets
+shipped, installed: %ProgramData%\SRPSS\themes   -> .srappearance (and, for the conversion, .srtheme, widgets\.srwtheme)
+shipped, source:    <repo-root>\themes
+the user's:         %APPDATA%\SRPSS\themes        -> .srappearance
 ```
 
-Path resolution belongs to startup/build authority. Catalogues receive the resolved directory; they do not encode
-install paths into theme identity. Source/dev reads `<repo-root>/themes`; frozen/installed runtime reads only
-`%ProgramData%\SRPSS\themes` on Windows, with Widget Themes under its `widgets/` child. The normal and Dashboard
-installers own seeding/clean-replacing that curated ProgramData tree, just as they do the shared visualizer preset tree.
-Do not merge ProgramData and repository/onefile/app-local theme roots into one live catalogue or add a runtime bootstrap
-fallback. ProgramData theme files are catalogue assets, not the persistence location for automatic Custom state;
-`Custom` belongs to Settings persistence.
+Path resolution belongs to startup/build authority. The catalogue receives resolved folders and never puts a path into a
+theme's identity. Source/dev reads `<repo-root>/themes`; frozen/installed runtime reads only
+`%ProgramData%\SRPSS\themes` on Windows. The installers of both products always replace the shipped `.srappearance`
+files, never the user's folder, and never empty the shipped one: before this conversion it was where a user's own files
+lay. Do not merge the ProgramData and repository/onefile/app-local trees into one live catalogue or add a runtime
+bootstrap fallback.
 
-On Linux the same shared-data authority resolves to the user's XDG data home, `SRPSS/themes`, with `widgets/`
-below it. Immutable DEB/AppImage launchers must deploy missing curated assets through the Linux packaging owner
-before starting the product: absence-only publication, serialized across profiles, without replacing or merging an
-existing catalogue. This is a deployment step, not a catalogue fallback; a failed deployment refuses launch loudly.
-Package installation must not seed root's home or write settings, and removing one profile must preserve peer/user
-data. The Linux plan owns implementation and per-format acceptance; this contract alone does not establish shipping.
+On Linux the same shared-data authority resolves to the user's XDG data home, `SRPSS/themes`. Immutable DEB/AppImage
+launchers must deploy missing curated assets through the Linux packaging owner before starting the product: absence-only
+publication, serialized across profiles, without replacing anything; an existing themes folder only gains the
+`.srappearance` files it lacks. The per-user installer replaces those files like the Windows ones. This is a deployment
+step, not a catalogue fallback; a failed deployment refuses launch loudly. Package installation must not seed root's
+home or write settings, and removing one profile must preserve peer/user data. The Linux plan owns implementation and
+per-format acceptance; this contract alone does not establish shipping.
 
 The retained Context Menu follows the selected Widget Theme palette because it lives in the Quick display scene; it
 never consumes the Settings QWidget theme/AccentPolicy backdrop directly. Its palette is projected once per display

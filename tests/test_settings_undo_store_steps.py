@@ -87,49 +87,52 @@ def _current_id(theme_list):
     return None if item is None else item.data(Qt.ItemDataRole.UserRole)
 
 
-def _other_row(theme_list, accept):
-    current = _current_id(theme_list)
+def _other_row(theme_list):
+    """Another row whose theme draws differently from the active one (two names may share one look)."""
+    from ui.appearance_active import get_active_appearance
+    from ui.appearance_catalog import get_current_appearance_catalog
+    active = get_active_appearance()
+    drawn = {entry.theme_id for entry in get_current_appearance_catalog().entries
+             if entry.theme.settings != active.settings and entry.theme.widgets != active.widgets}
     for row in range(theme_list.count()):
-        theme_id = theme_list.item(row).data(Qt.ItemDataRole.UserRole)
-        if theme_id != current and accept(theme_id):
+        if theme_list.item(row).data(Qt.ItemDataRole.UserRole) in drawn:
             return row
     raise AssertionError("the catalogue offers no second selectable theme")
 
 
-def _settings_theme_ok(tab):
-    from ui.widget_theme_selection import read_widget_theme_state, synced_widget_theme_id_for_settings
-    from ui.widget_theme_catalog import get_current_widget_theme_catalog
-    state = read_widget_theme_state(tab._settings)
-    return lambda theme_id: (not state.keep_synced
-                             or synced_widget_theme_id_for_settings(get_current_widget_theme_catalog(), theme_id))
+@pytest.fixture
+def drawings():
+    """Every time a scope is drawn again: "window" or "widgets"."""
+    from ui.settings_theme_runtime import subscribe_settings_theme
+    from ui.widget_theme_active import subscribe_widget_theme
+    heard = []
+    off = [subscribe_settings_theme(lambda theme: heard.append("window")),
+           subscribe_widget_theme(lambda theme: heard.append("widgets"))]
+    yield heard
+    for unsubscribe in off:
+        unsubscribe()
 
 
-def _widget_theme_ok(tab):
-    from ui.widget_theme_catalog import get_current_widget_theme_catalog
-    from ui.widget_theme_selection import read_widget_theme_state, synced_settings_theme_id_for_widget
-    state = read_widget_theme_state(tab._settings)
-    catalog = get_current_widget_theme_catalog()
-    return lambda theme_id: (catalog.entry_by_id(theme_id) is not None and (
-        not state.keep_synced or (synced_settings_theme_id_for_widget(catalog, theme_id) is not None
-                                  and tab._catalog.entry_by_id(synced_settings_theme_id_for_widget(catalog, theme_id)))))
-
-
-@pytest.mark.parametrize("which", ["settings", "widget"])
-def test_a_theme_click_is_one_step_restoring_theme_and_every_written_key(dialog, which):
+def test_a_theme_click_is_one_step_restoring_theme_and_every_written_key(dialog, drawings):
+    """The click, its undo and its redo each draw each scope once (a linked choice used to activate the widgets' half
+    twice) and write one key."""
     owner_dialog, manager = dialog
     tab = _open_tab(owner_dialog, "themes")
-    theme_list = tab.theme_list if which == "settings" else tab.widget_theme_list
-    accept = _settings_theme_ok(tab) if which == "settings" else _widget_theme_ok(tab)
+    theme_list = tab.theme_list
     owner = settings_undo_for(tab)
-    row = _other_row(theme_list, accept)
+    row = _other_row(theme_list)
     old_id = _current_id(theme_list)
     saved_before = _saved(manager)
     themes_before = (get_active_settings_theme(), get_active_widget_theme())
     session, remove = _journal(manager)
+    written = []
+    manager.settings_changed.connect(lambda key, _value: written.append(key))
+    drawings.clear()
     try:
         assert not owner.can_undo
         theme_list.setCurrentRow(row)                              # the click
         QCoreApplication.processEvents()
+        assert drawings == ["window", "widgets"] and written == ["appearance.selected_id"]
         new_id = _current_id(theme_list)
         saved_after = _saved(manager)
         themes_after = (get_active_settings_theme(), get_active_widget_theme())
@@ -137,8 +140,10 @@ def test_a_theme_click_is_one_step_restoring_theme_and_every_written_key(dialog,
         assert themes_after != themes_before
         assert _differs_from_start(session, manager)               # the click is a net change ..
 
+        drawings.clear()
         assert owner.undo()
         QCoreApplication.processEvents()
+        assert drawings == ["window", "widgets"]
         assert _saved(manager) == saved_before                     # .. every key it wrote is back, nothing else moved
         assert (get_active_settings_theme(), get_active_widget_theme()) == themes_before
         assert _current_id(theme_list) == old_id                   # the list re-read the store
@@ -146,8 +151,10 @@ def test_a_theme_click_is_one_step_restoring_theme_and_every_written_key(dialog,
         assert session.net_changed_keys(manager) == [] and session.widget_theme_changes() == []
         assert not owner.can_undo and owner.can_redo
 
+        drawings.clear()
         assert owner.redo()
         QCoreApplication.processEvents()
+        assert drawings == ["window", "widgets"]
         assert _saved(manager) == saved_after
         assert (get_active_settings_theme(), get_active_widget_theme()) == themes_after
         assert _current_id(theme_list) == new_id
@@ -156,16 +163,15 @@ def test_a_theme_click_is_one_step_restoring_theme_and_every_written_key(dialog,
 
 
 def test_a_preview_activation_that_persists_nothing_is_no_step(dialog):
-    from ui.widget_theme_selection import activate_widget_theme_state, read_widget_theme_state
-    from ui.settings_theme_catalog import read_persisted_theme_id
+    from ui.appearance_active import activate_appearance
+    from ui.appearance_catalog import BUILTIN_APPEARANCE
     from ui.settings_undo import store_step
 
     owner_dialog, manager = dialog
     tab = _open_tab(owner_dialog, "themes")
     owner = settings_undo_for(tab)
     with store_step(tab, manager):
-        activate_widget_theme_state(manager, read_widget_theme_state(manager),
-                                    settings_theme_id=read_persisted_theme_id(manager), persist=False)
+        activate_appearance(BUILTIN_APPEARANCE)
     assert not owner.can_undo
 
 
@@ -244,7 +250,7 @@ def test_an_unapplied_draft_holds_a_theme_step_too(dialog):
     owner_dialog, manager = dialog
     tab = _open_tab(owner_dialog, "themes")
     owner = settings_undo_for(tab)
-    tab.theme_list.setCurrentRow(_other_row(tab.theme_list, _settings_theme_ok(tab)))
+    tab.theme_list.setCurrentRow(_other_row(tab.theme_list))
     assert owner.can_undo
     arrange = _layout_arrange(owner_dialog)
     _drag(arrange)
@@ -329,7 +335,7 @@ def test_undo_after_the_bare_engine_revert_is_refused(dialog):
     session, remove = _journal(manager)
     try:
         session.state, session.observed = session_module.OPEN, True
-        tab.theme_list.setCurrentRow(_other_row(tab.theme_list, _settings_theme_ok(tab)))
+        tab.theme_list.setCurrentRow(_other_row(tab.theme_list))
         assert owner.can_undo
         result = session_module.revert_session(SimpleNamespace(_settings_session=session, settings_manager=manager))
         assert result.reverted and not result.unrestored
@@ -344,7 +350,7 @@ def test_undo_after_a_reset_is_refused(dialog):
     owner_dialog, manager = dialog
     tab = _open_tab(owner_dialog, "themes")
     owner = settings_undo_for(tab)
-    tab.theme_list.setCurrentRow(_other_row(tab.theme_list, _settings_theme_ok(tab)))
+    tab.theme_list.setCurrentRow(_other_row(tab.theme_list))
     assert owner.can_undo
     manager.reset_to_defaults()
     owner_dialog._reload_all_tab_settings()
@@ -353,22 +359,33 @@ def test_undo_after_a_reset_is_refused(dialog):
     assert _saved(manager) == saved and not owner.can_undo
 
 
-# --- the link toggle, a key that started absent, the thread filter ---------------------------------------------------
+# --- a colour edit, a key that started absent, the thread filter -----------------------------------------------------
 
-def test_the_link_toggle_is_one_step(dialog):
+def test_the_working_copy_of_a_colour_edit_has_its_row_and_goes_with_an_undo(dialog, drawings):
+    """An edit under Style Overrides selects the working copy; the Themes list shows it, follows it and drops it."""
+    from ui.appearance_active import get_active_appearance
+    from ui.appearance_selection import edit_widget_color
+    from ui.settings_theme_spec import Rgba
+    from ui.settings_undo import store_step
+
     owner_dialog, manager = dialog
     tab = _open_tab(owner_dialog, "themes")
     owner = settings_undo_for(tab)
-    button = tab.widget_keep_synced
-    linked, saved_before = button.isChecked(), _saved(manager)
-    button.setChecked(not linked)
-    assert button.isChecked() is (not linked), "the catalogue offers no pair to link this theme to"
+    rows, old_id, saved_before = tab.theme_list.count(), _current_id(tab.theme_list), _saved(manager)
+    drawings.clear()
+    with store_step(tab, manager):
+        edit_widget_color(manager, "card.border", Rgba(1, 2, 3, 200))
+    assert tab.theme_list.count() == rows + 1 and _current_id(tab.theme_list) == "custom"
+    assert tab.theme_list.currentItem().text() == get_active_appearance().name in tab.theme_status.text()
+    assert drawings == ["widgets"]                                 # a widget colour leaves the Settings window alone
+    with store_step(tab, manager):
+        edit_widget_color(manager, "card.border", Rgba(9, 9, 9, 200))
+    assert tab.theme_list.count() == rows + 1                      # the same row, not one per edit
     saved_after = _saved(manager)
-    assert saved_after != saved_before and owner.can_undo
-    assert owner.undo()
-    assert _saved(manager) == saved_before and button.isChecked() is linked     # the button re-read the store
-    assert owner.redo()
-    assert _saved(manager) == saved_after and button.isChecked() is (not linked)
+    assert owner.undo() and _current_id(tab.theme_list) == "custom" and owner.undo()
+    QCoreApplication.processEvents()
+    assert _saved(manager) == saved_before and _saved(manager) != saved_after
+    assert tab.theme_list.count() == rows and _current_id(tab.theme_list) == old_id
 
 
 def test_a_key_that_started_absent_is_removed_by_undo_and_restored_by_redo(dialog):
@@ -461,7 +478,7 @@ def test_after_the_dialogs_revert_the_undo_history_is_empty(rig):
     dialog, manager = rig.dialog, rig.manager
     tab = _open_tab(dialog, "themes")
     owner = settings_undo_for(tab)
-    tab.theme_list.setCurrentRow(_other_row(tab.theme_list, _settings_theme_ok(tab)))
+    tab.theme_list.setCurrentRow(_other_row(tab.theme_list))
     assert owner.can_undo
     result = dialog.revert_session_changes()
     rig.drain()
@@ -507,7 +524,7 @@ def test_a_pending_save_of_another_section_and_the_undo_both_hold(dialog):
     tab = _open_tab(owner_dialog, "themes")
     owner = settings_undo_for(tab)
     theme_id = _current_id(tab.theme_list)
-    tab.theme_list.setCurrentRow(_other_row(tab.theme_list, _settings_theme_ok(tab)))
+    tab.theme_list.setCurrentRow(_other_row(tab.theme_list))
     assert not any(key.startswith("widgets.clock") for key in owner._undo[-1].after)
     typed = _pending_clock_edit(owner_dialog, manager)
     assert owner.undo()

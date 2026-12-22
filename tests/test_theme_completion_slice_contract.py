@@ -104,6 +104,4 @@ def test_settings_theme_switch_has_event_driven_listener_timing_diagnostics() ->
 def test_theme_selection_handler_has_bounded_transaction_timing() -> None:
     source = _text(ROOT / "ui" / "tabs" / "themes_tab.py")
     assert "perf_counter_ns" in source
-    assert '"[PERF][THEME_SELECT] source=settings theme=%s linked=%s total=%.2fms"' in source
-    assert '"[PERF][THEME_SELECT] source=widget theme=%s linked=True total=%.2fms"' in source
-    assert '"[PERF][THEME_SELECT] source=widget theme=%s linked=False total=%.2fms"' in source
+    assert '"[PERF][THEME_SELECT] theme=%s total=%.2fms"' in source

@@ -20,8 +20,11 @@ The theme stack is deliberately split by responsibility:
 ui/appearance_theme.py, ui/appearance_roles.py
     -> what a theme may hold: the Settings scope and the Widget scope, each admitted whole or refused whole
 
-.srtheme -> Settings scope -> SettingsThemeSpec (ui/appearance_projection.py)
-    -> semantic visual request, flat
+.srappearance -> AppearanceTheme -> SettingsThemeSpec + WidgetThemeSpec (ui/appearance_projection.py)
+    -> semantic visual request, flat, one per kind of renderer
+
+ui/appearance_catalog.py, ui/appearance_selection.py, ui/appearance_active.py
+    -> the one list, the one stored choice, the one activation of both halves
 
 ui/settings_theme_runtime.py
     -> one active immutable theme + synchronous live notification
@@ -88,11 +91,13 @@ Shared combo/spin controls own row alignment. User-data combos use `StyledComboB
 must follow their existing change signals, without a timer. `ui/widgets/two_line_button.py` owns the shared two-line
 Borderless button treatment. Current visual acceptance debt is tracked only in `Current_Plan.md`.
 
-## Schema-v6 contract
+## Schema-v6 contract: the Settings half and the `.srtheme` source
 
 `ui/settings_theme_spec.py` owns the compiled `DEFAULT_DARK_SETTINGS_THEME` and schema-v6 semantic vocabulary.
 
-A complete `.srtheme` owns:
+Since 22 Dec 2026 (`[~]`) the product runs on Appearance Theme documents ([One Appearance
+Theme](#one-appearance-theme)); a `.srtheme` is the source the Foundries still author and what an older profile is
+converted from. Its content is a document's Settings scope. A complete `.srtheme` owns:
 
 - `backdrop.mode`: `off`, `acrylic`, `glass`, `frosted`, `mica` or `smoked`;
 - `backdrop.tint`: material tint recipe payload; retained in the schema for all modes, but Glass does not apply it. The
@@ -122,53 +127,32 @@ runtime inheritance mechanism. Supported schema-v5 user themes are admitted only
 the v5 colour-role set must be exact, then `about.art.liquid` is seeded from `chrome.outer_border` RGB at full alpha and
 the payload becomes v6 before strict current parsing. No arbitrary missing/unknown role is default-merged.
 
-The persisted theme selection is resolved and validated before first Settings construction. Persistence must never
-deliberately flash Default Dark before a valid saved custom theme.
+The stored theme is resolved, validated and active before the first Settings widget is built. A valid stored theme must
+never be preceded by a flash of Default Dark.
 
 ## Theme file storage / packaged path authority
 
-Settings Themes and the current Widget Themes (colours plus an optional card material) share one durable **theme root**
-rather than inventing separate installation trees.
+Two folders hold themes, and the catalogue lists both:
 
-Installed/frozen Windows builds use the same stable ProgramData base used by other SRPSS curated/runtime assets:
+| Folder | Installed | From source | Holds |
+| --- | --- | --- | --- |
+| shipped | `%ProgramData%\SRPSS\themes` (Linux: `SRPSS/themes` in the user's XDG data home) | `<repo-root>\themes` | `*.srappearance`, and for now the older pack: `*.srtheme`, `widgets\*.srwtheme` |
+| the user's | `%APPDATA%\SRPSS\themes` (Linux: the shared data root's `themes`) | the same | `user_<hash>.srappearance` |
 
-```text
-%ProgramData%\SRPSS\
-    themes\
-        *.srtheme
-        widgets\
-            *.srwtheme
-```
-
-Settings GUI themes therefore live directly in `%ProgramData%\SRPSS\themes\`; Widget Themes live in the
-`widgets\` child so a large mirrored theme pack does not dump both file types into one directory.
-
-Source/development resolution mirrors that hierarchy:
-
-```text
-<repo-root>\themes\
-    *.srtheme
-    widgets\
-        *.srwtheme
-```
-
-`ui/settings_theme_paths.py` owns this resolved-root policy. Frozen/installed builds resolve directly to the stable
-ProgramData theme root above, including Diagnostic; source/dev builds resolve the repository `themes` tree. Installer
-scripts seed the same ProgramData tree from the bundled curated pack, matching the existing preset-seeding model. Do not
-reintroduce a frozen build placeholder or teach `settings_theme_catalog.py` to merge multiple roots.
+`ui/settings_theme_paths.py` resolves the shipped folder; `core/settings/storage_paths.py::get_user_themes_dir` the
+user's. No installer touches the user's folder, and the saver and the Dashboard both read it.
 
 Resolution rules:
 
 1. explicit path injection remains valid for tests/tools;
-2. every installed/frozen flavour uses the stable `%ProgramData%\SRPSS\themes` root, never its extraction tree;
+2. every installed/frozen flavour uses the stable ProgramData folder, never its extraction tree;
 3. source/dev builds use repository-root `themes`;
-4. Widget Theme discovery is always the `widgets` child of the resolved theme root;
-5. a bundled/repository theme tree may be used as a bootstrap/copy source when constructing ProgramData, but production
-   must not merge two roots simultaneously or create duplicate file identities;
-6. installed/frozen `.srtheme`/`.srwtheme` files are curated/read-mostly catalogue assets;
-7. automatic Widget Theme `Custom` state is stored in normal SRPSS Settings persistence, **not** as a writable
-   `%ProgramData%\SRPSS\themes\widgets\Custom.srwtheme`;
-8. compiled Default Dark remains the unconditional Settings fallback even if the external directory is absent/invalid.
+4. the shipped folder is never merged with a second shipped one (bundle, repository); a missing one lists nothing;
+5. a shipped file wins over a user file of the same ID, and the loser is listed as an issue;
+6. shipped files are read-only assets: the installers replace every `.srappearance` on each install, because the product
+   has no theme list without them, and never empty the folder, because it can still hold a user's own older files;
+7. the working copy a colour edit makes lives in settings (`appearance.custom`), never in a file;
+8. compiled Default Dark is always listed first and is what is drawn when the stored theme cannot be.
 
 Widget Theme palette roles are runtime **baseline/defaults** rather than a writer that erases existing per-family
 `widgets.<family>.card.*` settings. Explicit family card values win for that family; the Context Menu consumes Widget
@@ -186,37 +170,29 @@ palettes:** shared `header.*` semantics own them, with `Header Fill` exposed onc
 they represent a genuinely useful family contract. Retired family header fields are compatibility inputs only until
 their deletion horizon; they are not permission to recreate hidden header authority.
 
-Widget Theme implementation should follow the same one-root principle and keep its own built-in/default-safe behavior as
-defined by the Widget Theme contract. Theme selection IDs remain portable and must not encode absolute ProgramData/repo
-paths. A real `.srwtheme` file is produced only by explicit import/export/authoring flow, not as a side effect of
-changing a runtime swatch.
+IDs are portable and never hold a path.
 
-### Settings / Widget Theme linking
+### One choice for the window and the widgets
 
-Settings Themes and Widget Themes are independently selectable palettes with an optional **bidirectional stable-ID
-link**. The link is one persisted relationship state and is surfaced on both theme pages with the same lock/unlock
-affordance.
+A user chooses one Appearance Theme; there is no second selection to link, unlink or mismatch.
+`ui/appearance_selection.py` owns every route to it, and each ends in one `activate_appearance`, which resolves both
+halves before it publishes either, puts the first back when the second one's listeners fail, and notifies a half only
+when what it draws changed (a name or an ID alone redraws nothing). A choice is one settings write, so it is one Undo
+step.
 
-While linked:
+Editing Card Surface, Card Border or Header Fill makes the working copy, `custom`: the selected document whole, with
+that one colour changed and its optional colours pinned, stored in `appearance.custom` and listed as `<name> (edited)`.
+The Settings half stays as it was. Choosing another theme keeps the working copy in the list.
 
-- selecting a Settings Theme selects and persists its explicitly paired Widget Theme;
-- selecting a Widget Theme selects and persists its explicitly paired Settings Theme;
-- pairing is resolved only through stable metadata IDs (`linked_settings_theme_id` and the catalogue reverse lookup),
-  never through display-name matching;
-- an unpaired theme or settings-persisted Widget `Custom` snapshot cannot silently break the relationship; the user must
-  switch to Independent first.
-
-While independent, either catalogue may change without mutating the other. Card Surface/Card Border/Header Fill edits
-that create Widget `Custom` therefore also require/produce an independent Widget-theme state rather than inventing a
-synthetic Settings counterpart.
+A stored theme that is missing or broken is never replaced in the store: Default Dark is drawn, the Themes page says why
+and selects no row, and the theme is back as soon as its file is.
 
 `Widgets -> General -> Style Overrides` is the single ordinary-widget shared styling surface: Card Surface, Card Border
-and Header Fill are theme-authoring edits that fork the full resolved palette to Widget `Custom`; **Reset All Colours to
-Theme** explicitly normalizes ordinary family colour/card-alpha compatibility overrides back to canonical Inherit
-values; Card Border Width and Surface Material (`Docs/Architecture/Card_Surface_Materials.md`) are global style values
-outside Widget Theme schema. The reset is operator-invoked, never a startup migration, and excludes Visualizer-authored
-colours. Runtime Widget Themes are colour/semantic bundles only; Settings-window Glass/Acrylic remains a separate
-native-window concern.
+and Header Fill are theme-authoring edits that make the working copy; **Reset All Colours to Theme** explicitly
+normalizes ordinary family colour/card-alpha compatibility overrides back to canonical Inherit values; Card Border Width
+and Surface Material (`Docs/Architecture/Card_Surface_Materials.md`) are global style values the user's own, on top of
+the theme's. The reset is operator-invoked, never a startup migration, and excludes Visualizer-authored colours.
+Settings-window Glass/Acrylic remains a separate native-window concern.
 
 Hydrated Feeds, Steam-card and System Stats savers project their base payload from current stored values restricted to
 canonical default keys, then replace the controls the page actually owns. Supported unexposed local styling therefore
@@ -225,8 +201,10 @@ explicit Reset All Colours and imports remain authoritative because the base is 
 Reset membership derives from the canonical widget-family catalogue, including disabled families and every Clock,
 Feeds, Steam and System Stats member. Visualizer-authored colours remain excluded; no second family list is maintained.
 
-The curated catalogue contains Settings themes and deterministic Widget mirrors, including genuinely
-light/white-adjacent themes and silver/metal themes (catalogue discovery owns membership and count).
+The shipped documents are generated: `tools/generate_appearance_themes.py --write` makes them from the pairs the
+Foundries author (`.srtheme` and its `.srwtheme` mirror), and `--check` fails when a document does not draw what its
+pair draws. The pack includes genuinely light/white-adjacent and silver/metal themes; the folder owns membership and
+count. The fifteen Widget themes without a Settings theme became documents with the default theme's Settings half.
 
 **Materials and light themes (operator, 8 Nov 2026).** A theme's material is the window's base, not decoration under an
 opaque shell: `window.dialog_glass` stays under half opacity on every theme with a material. Light themes carry a tinted
@@ -259,16 +237,23 @@ to grey, in two dark themes too) and its selected fill on a pale theme is a clea
 mirror draws the media progress track in the border colour. Evidence:
 `.artifacts/evidence/settings/light_themes/20261222_rework/`.
 
-## Planned M4 unified Appearance Theme (after border M3, before SMP)
+## One Appearance Theme
 
-**Stage one is built (22 Dec 2026, `[~]`):** the document, its loader and its two projections, fed from today's theme
-files with every theme drawing as before ([the design](../Tasks/Design/M4_Appearance.md#the-design)). The catalogue, the
-single selected ID and the conversion of stored themes are **not** the current runtime yet. The two Settings/Widget
-catalogues, `.srtheme`/`.srwtheme` and their Linked/Independent selector described above are transitional. Current Plan
-1B.8 M4 replaces these **after** M3's material-aware border ring is accepted, **before** SMP M0. The long-term system
-has ONE authored Appearance Theme, one catalogue and one selected theme ID, with independently assignable `settings.*`,
-`widgets.*` and later SMP semantic scopes. Its actual native Windows Settings and retained Qt Quick widget rendering
-projections stay separate; neither invents backdrop pixels to imitate glass.
+**Built 22 Dec 2026, `[~]` until accepted** ([the design](../Tasks/Design/M4_Appearance.md#the-design)): one document
+(`ui/appearance_theme.py`, `.srappearance`), one catalogue (`ui/appearance_catalog.py`) and one stored choice
+(`appearance.selected_id`), with independently authored `settings.*` and `widgets.*` scopes. The native Windows Settings
+window and the retained Qt Quick widgets stay separate renderers; neither invents backdrop pixels to imitate glass.
+Still to come: the colour corrections, the finished Themes page (three-state Borderless, Style Overrides in it) and
+Theme Studio.
+
+**Opening the catalogue** (`open_appearance_catalog`) reads the selected theme's file only, found by its name, before
+the first widget. The rest is read at Settings' idle in short slices, or by the first reader that needs the whole list.
+A dialog releases its catalogue when it is destroyed; the compiled theme and the active one stay.
+
+**Older themes are converted once,** where settings are loaded and nowhere else (`ui/appearance_conversion.py`): the
+settings store is switched last, after a verified backup and after every new file was read back and found to draw the
+same. A failure keeps the older look on screen, says why on the Themes page and is tried again at the next start. Where
+the older keys and files went: [Persisted Input Compatibility](Persisted_Input_Compatibility.md).
 
 Theme-authored semantic controls include surface material/colour and **surface transparency bias** (neutral 0),
 border-surface material/colour and **border transparency bias** (neutral 0), **border thickness**, and **four-corner
@@ -276,9 +261,7 @@ curvature** (correct inner/outer relationship), plus other existing palettes and
 Override inherits the authored theme value rather than cancelling it; a nonzero user adjustment applies relative to that
 baseline once. Preserve useful family-specific settings and existing contrast rules.
 
-Curated theme pairs can be regenerated into the new single schema without byte-preserving the originals or maintaining
-the old mirror catalogue indefinitely. Protect user-created files and Custom state via one-time import/backup with clear
-diagnostics and recoverable failure. The [current-product Theme Studio](../Tasks/Design/Theme_Studio.md) edits this
+The [current-product Theme Studio](../Tasks/Design/Theme_Studio.md) edits this
 unified theme after M4. The [deferred SMP skin design](../Future_Work/ShittyMusicPlayer/05_Theme_Skin_Studio.md) extends
 the same editor at M10 with optional target-scoped artwork and Full/Compact previews. Unskinned surfaces continue to use
 the theme. Current theme work has no dependency on player packages or player screens.
@@ -630,6 +613,7 @@ Required backdrop authoring semantics:
 - the DWM system-backdrop experiments (Mica/transient window, rejected above) are not selectable theme modes; the
   selectable Mica is the AccentPolicy Acrylic recipe described in the schema section;
 - save only complete themes that strict runtime loading can round-trip;
+- after saving, `tools/generate_appearance_themes.py --write` turns the pack into the documents the product lists;
 - `Save Widget Counterpart…` is an explicit authoring action, not runtime coupling: persist the current Settings theme
   into the catalogue first so it has a stable `builtin:`/`file:` identity, then generate/save the `.srwtheme` through
   the same `widget_counterpart_for_settings_theme()` authority used by the curated mirror pack; never duplicate the
@@ -656,7 +640,7 @@ native compositor.
 
 ## Shared content-list style
 
-Settings' content lists (both theme catalogues, Sources' Folders and online lists) are `OutlinedListWidget`s bound to
+Settings' content lists (the theme list, Sources' Folders and online lists) are `OutlinedListWidget`s bound to
 one style, `shared_styles.SETTINGS_LIST_STYLE` (`apply_settings_list_style`): the list typography (Jost family, one
 size, projected through `settings_typography_qss` like every shared style, so light palettes get the readability face)
 and the row height (`SETTINGS_LIST_ROW_HEIGHT`). Surface, text, hover, selection, padding and radius stay with the root
@@ -679,38 +663,36 @@ The Settings size grip (`settings_dialog.CornerSizeGrip`) paints three solid ant
 
 ## Catalogue palette previews and favourites
 
-Both product theme lists use `ThemeListWidget`: one delegate paints each row's right-aligned 2×2 palette and star,
-without per-row child widgets. Palette RGBs are derived once from validated semantic colours, ranked by role prevalence
-and alpha, grouping nearby shades and excluding invisible/shadow effects. Fully transparent palettes preview their
-authored RGBs. These previews never become a new palette authority.
-The square's slightly rounded 2 px border uses the current `swatch.border`; palette cells are clipped inside it so
-they cannot leak through corners or tint the border. The star uses `control.list.selected_accent`.
+The theme list is a `ThemeListWidget`: one delegate paints each row's right-aligned 2×2 palette and star, without
+per-row child widgets. Palette RGBs are derived once from the document's own colours, ranked by role prevalence and
+alpha, grouping nearby shades and excluding invisible/shadow effects. The window's and the widgets' colours each count
+as half, because the window has several times as many roles. Fully transparent palettes preview their authored RGBs.
+These previews never become a new palette authority. The square's slightly rounded 2 px border uses the current
+`swatch.border`; palette cells are clipped inside it so they cannot leak through corners or tint the border. The star
+uses `control.list.selected_accent`.
 
-`ui.theme_favourites` stores separate Settings and Widget stable-ID lists in normal Settings persistence. Theme files
-and schemas are unchanged. Favourites sort first, retaining catalogue order within both groups and preserving missing
-IDs for returning files. Star clicks and focused-list Ctrl+D toggle only this preference, keeping selection/activation
-and linked theme state unchanged. Widget Custom previews refresh from the existing stored Custom snapshot on page entry.
+`appearance.favourites` is one list of theme IDs. Favourites sort first, retaining catalogue order within both groups,
+and an ID whose file is missing is kept for its return. A star click or Ctrl+D in the focused list toggles only this
+preference; selection and active theme do not move.
 Names elide before the decorations; the square remains at the visible viewport's right edge.
 
 ## Theme filter
 
-Both theme pages carry a type-in filter (`ui/widgets/theme_filter.py` `ThemeFilterField`) in the Linked row, to
-the right of the Linked / Independent button, across the row's free space.
+The Themes page has a type-in filter (`ui/widgets/theme_filter.py` `ThemeFilterField`) beside the two Borderless
+switches, across the row's free space.
 
-- **Terms are derived, never tagged.** `ui.theme_semantics.theme_filter_terms(theme)` is the one pure function both
-  catalogues share; it reads only the theme's authored role map and material (no active theme, no opacity
-  projection), so imported and user themes are covered automatically. Tone: `Light` when the ink is dark on a light
-  surface (`uses_dark_text_on_light_surface`: ink luminance <= 0.18 and surface >= 0.55), else `Dark`. Material:
-  the Settings `backdrop.mode` (`off` is Normal) or the Widget `surface_material`, labelled by
-  `SURFACE_MATERIAL_LABELS`. Colours name the theme's visible identity (Settings accent/surface:
-  `control.list.selected_accent`, `panel.group.surface`; Widget: `widget.accent` else `card.border`,
-  `card.background`). Hue buckets (HSV degrees): Red < 15, Orange < 45, Yellow < 70, Green < 160, Teal < 195,
-  Blue < 250, Purple < 290, Pink < 345, Red again to 360. The accent always contributes its family unless it is
-  neutral (chroma < 18 of 255 or saturation < 0.22: steel and slate greys). The surface contributes only when it
-  is clearly coloured to the eye (chroma >= 56 and saturation >= 0.5), so the faintly tinted near-black navy/plum
-  and near-white surfaces most themes use name nothing. A theme with no colour family is `Grey`. Guard: no colour
-  family may cover more than a third of either shipped catalogue (`test_theme_filter_terms.py`); a colour word must
-  narrow the list.
+- **Terms are derived, never tagged.** `ui.theme_semantics.theme_filter_terms(theme)` reads only the document (no active
+  theme, no opacity projection), so a user's own themes are covered automatically. Tone, from the window: `Light` when
+  the ink is dark on a light surface (`uses_dark_text_on_light_surface`: ink luminance <= 0.18 and surface >= 0.55),
+  else `Dark`. Materials: the window's `backdrop.mode` (`off` is Normal) and the cards' `card.material`, once when they
+  agree, labelled by `SURFACE_MATERIAL_LABELS`. Colours name the theme's visible identity, from both halves (window:
+  `control.list.selected_accent`, `panel.group.surface`; cards: `widget.accent` else `card.border`, `card.background`).
+  Hue buckets (HSV degrees): Red < 15, Orange < 45, Yellow < 70, Green < 160, Teal < 195, Blue < 250, Purple < 290, Pink
+  < 345, Red again to 360. The accent always contributes its family unless it is neutral (chroma < 18 of 255 or
+  saturation < 0.22: steel and slate greys). The surface contributes only when it is clearly coloured to the eye (chroma
+  >= 56 and saturation >= 0.5), so the faintly tinted near-black navy/plum and near-white surfaces most themes use name
+  nothing. A theme with no colour family is `Grey`. Guard: no colour family may cover more than a third of the shipped
+  catalogue (`test_theme_filter_terms.py`); a colour word must narrow the list.
 - **Matching.** Case-insensitive; words combine with AND; an empty filter shows everything
   (`theme_matches_filter`). A word matches a name by word start: it is a prefix of one of the name's words, split on
   non-alphanumerics, with bracket tags such as `[Glass]` as words too (a query word spanning words, such as
@@ -718,20 +700,20 @@ the right of the Linked / Independent button, across the row's free space.
   when it equals or prefixes it.
 - **View state only.** Filtering only hides `ThemeListWidget` rows (`set_filter_text`): the current/selected row stays
   (even hidden), no selection signal is emitted, nothing is re-applied and nothing is written to Settings.
-  Favourites, their favourites-first order and the Linked pairing are unchanged; the filter is re-applied after a
+  Favourites and their favourites-first order are unchanged; the filter is re-applied after a
   favourites reorder. When nothing matches the list paints a short empty-state line. Filtering runs on
   `textChanged`; there are no timers.
 - **Autocomplete.** A `QCompleter` completes the last word and keeps the words before it. Its model is the tones,
-  materials and colour families that occur in that page's loaded list, then the theme names
+  materials and colour families that occur in the loaded list, then the theme names
   (`ThemeListWidget.filter_vocabulary`), rebuilt when the list's themes change. The popup reuses
   `COMBOBOX_POPUP_VIEW_STYLE`; as a translucent top-level it fills its rounded body itself with
   `combo.popup.surface` at full density (opaque: a suggestion list over the theme list must not let rows bleed
   through) and strokes `combo.popup.border` as one continuous path. Its corners stay see-through.
-- **Look.** `THEME_FILTER_INPUT_STYLE` (shared_styles) uses the `control.input.*` roles at the Linked button's
+- **Look.** `THEME_FILTER_INPUT_STYLE` (shared_styles) uses the `control.input.*` roles at the Borderless buttons'
   height and radius, with a transparent stylesheet border; the field strokes `control.input.border` as one
   continuous path (no seams). The clear (x) is painted in the input ink and shows only while there is text.
 - Tests: `tests/test_theme_filter_terms.py` (synthetic specs), `tests/test_theme_filter_real_dialog.py` (real
-  `SettingsDialog` on a temporary theme tree with imported themes; expectations derived from the catalogue).
+  `SettingsDialog` with one theme of the user's own; expectations derived from the catalogue).
 
 ## Theme sorting (standalone tool)
 
@@ -740,10 +722,11 @@ explicit paired Widget/Settings theme file rename/delete using `linked_settings_
 theme selection. [Test Durability](../Guides/Test_Durability.md) prevents freezing current curated colours, file names
 or pack count in tests.
 
-## M4 Unified Appearance Theme: planned design detail
+## M4 Unified Appearance Theme: design detail
 
-(The live boxes are `Docs/Tasks/Design/M4_Appearance.md` and `Docs/Tasks/Appearance.md`. Status: the schema, roles and
-projections are built; conversion, catalogue, colour fixes and the Themes page are planned.)
+(The live boxes are `Docs/Tasks/Design/M4_Appearance.md` and `Docs/Tasks/Appearance.md`. Status: the schema, roles,
+projections, catalogue, single choice and conversion are built, `[~]`; the colour fixes and the Themes page controls are
+planned.)
 
 - **Semantic completeness alongside unification (operator, 18 Nov):** use the [static source
   inventory](../Audits/Theme_Hardcoded_Colour_Inventory_2026-12-05.md) to review fixed colours, alpha, tint and
@@ -779,15 +762,12 @@ projections are built; conversion, catalogue, colour fixes and the Themes page a
   have theirs restored by accident. Do not apply a global switch that disables guards on unrelated cards or
   sacrifices necessary contrast; prove light/dark/bright-scene ink accessibility and independently configurable
   card/child guards.
-- Regenerate curated themes semantically into the new format; preserving old bundled .srtheme/.srwtheme pairs
-  byte-for-byte is not required. Retire the duplicate catalogues/mirror sync after accepted projection. Convert
-  user-authored themes and Custom values in a bounded one-time importer where possible; otherwise back up the
-  originals and report a safe fallback. No silent deletion of personal files. Author the colour fixes in the same pass
-  (theme authoring, no solver change): the accents whose corrected text ink collapses toward the card text (Royal
-  Orchard most, #3e4f2c to #97a08d with 48 % of its colour kept, and Smoke Quartz; Slate Lavender, Tungsten Blues,
-  Lantern Grove and Riviera Dusk keep 61-70 %;
+- The curated themes, the user's own and Custom are converted without any change of look (22 Dec). Still to author, as a
+  look change of its own (theme authoring, no solver change): the accents whose corrected text ink collapses toward the
+  card text (Royal Orchard most, #3e4f2c to #97a08d with 48 % of its colour kept, and Smoke Quartz; Slate Lavender,
+  Tungsten Blues, Lantern Grove and Riviera Dusk keep 61-70 %;
   `.artifacts/evidence/materials/20261111_m2b/ink_rule/accent_collapse_candidates_3x.png`), the accent as a graphic
   under 3:1 on eight dark themes (Royal Orchard 1.44, Tungsten Blues 2.27, Lantern Grove 2.32, Slate Lavender 2.35,
   Smoke Quartz 2.59, Riviera Dusk 2.67, Forest Rose 2.89, Nordic Signal 2.89), and the raw linked Widget Theme roles
-  that fail `tools/theme_legibility.py` (especially widget.accent on widget.panel and header surfaces; its report
-  keeps the failing roles, because runtime ink correction does not make a raw mirror export pass).
+  that fail `tools/theme_legibility.py` (especially widget.accent on widget.panel and header surfaces; its report keeps
+  the failing roles, because runtime ink correction does not make a raw mirror export pass).

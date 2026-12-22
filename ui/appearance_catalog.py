@@ -36,6 +36,7 @@ USER_ID_PREFIX = "user:"
 CATALOG_SLICE_BUDGET_S = 0.025
 
 _FILE_ID_RE = re.compile(r"(?:srpss|user):([a-z0-9]+(?:-[a-z0-9]+)*)")
+_TAGS_RE = re.compile(r"(?:\s*\[[^\]]*\])+\s*$")
 
 BUILTIN_APPEARANCE = appearance_from_projections(
     DEFAULT_DARK_SETTINGS_THEME, DEFAULT_DARK_WIDGET_THEME, theme_id=BUILTIN_APPEARANCE_ID)
@@ -45,6 +46,11 @@ def appearance_filename(theme_id: str) -> str | None:
     """The file a document of this ID is saved in, or None for an ID that names no file."""
     match = _FILE_ID_RE.fullmatch(str(theme_id))
     return f"{match.group(1)}{APPEARANCE_FILE_EXTENSION}" if match else None
+
+
+def plain_name(name: str) -> str:
+    """A theme's name without its trailing tags: ``Pearl Blush [Three-Tone] [Glass]`` is ``Pearl Blush``."""
+    return _TAGS_RE.sub("", str(name).strip()).strip() or str(name).strip()
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,13 +123,17 @@ def discover_appearance_files(directory: str | PathLike[str] | None) -> tuple[Pa
 
 
 def _read(path: Path, user_owned: bool) -> AppearanceEntry | AppearanceIssue:
+    from ui.appearance_active import get_active_appearance
+
     try:
         theme = load_appearance_file(path)
     except (OSError, TypeError, ValueError) as exc:
         return AppearanceIssue(path, str(exc))
     if appearance_filename(theme.theme_id) is None:
         return AppearanceIssue(path, f"theme.theme_id: {theme.theme_id!r} is not an ID a file can have")
-    return AppearanceEntry(theme, path, user_owned)
+    # The active document read again is that document: whoever holds its projections then holds no second copy.
+    active = get_active_appearance()
+    return AppearanceEntry(active if theme == active else theme, path, user_owned)
 
 
 class _Reader:
@@ -286,6 +296,6 @@ __all__ = [
     "SHIPPED_ID_PREFIX", "USER_ID_PREFIX", "AppearanceCatalog", "AppearanceEntry", "AppearanceFolders",
     "AppearanceIssue", "ThemeFileError", "admit_user_appearance", "appearance_filename", "appearance_folders",
     "build_appearance_catalog", "complete_appearance_catalog_step", "discover_appearance_files",
-    "get_current_appearance_catalog", "open_appearance_catalog", "release_appearance_catalog",
+    "get_current_appearance_catalog", "open_appearance_catalog", "plain_name", "release_appearance_catalog",
     "set_current_appearance_catalog",
 ]

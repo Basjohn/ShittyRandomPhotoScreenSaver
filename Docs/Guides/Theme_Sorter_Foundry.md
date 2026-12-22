@@ -1,6 +1,6 @@
 # Theme Sorter Foundry
 
-Standalone theme triage/organizing tool, deliberately separate from the main Settings UI. It **never** changes `ui.settings_theme_selection`, the active Widget theme, or operator-authored colour roles. **This is optional subjective side work and is NOT a task in `Current_Plan.md` or a dependency of EB, Neon Lake, Games You Follow or the core test-repair queue.**
+Standalone theme triage/organizing tool, deliberately separate from the main Settings UI. It **never** changes the selected theme or operator-authored colour roles. It works on the `.srtheme`/`.srwtheme` sources; run `tools/generate_appearance_themes.py --write` afterwards so the product's documents follow. **This is optional subjective side work and is NOT a task in `Current_Plan.md` or a dependency of EB, Neon Lake, Games You Follow or the core test-repair queue.**
 
 Launch in the repository root on the installed Windows PySide6 environment:
 
@@ -12,7 +12,7 @@ Optional `--repo <root>` or `--themes-dir <root>` selects the catalogue root wit
 
 - Select a theme: the Sorter repaints **its own QWidget UI** with the actual selected Settings-theme semantic palette and material. Live input, slider and checkbox controls provide a quick preview. No product theme selection change is sent.
 - **Copy Theme Name:** copies the selected theme's authored display name to the clipboard.
-- **Rename Theme Pair:** rename Settings file/name and linked Widget file/name; rewrite the Widget stable Settings link. Existing Widget colour roles survive byte-for-byte at the semantic value level; an absent linked counterpart is generated from the renamed Settings theme using the existing mirror authority. Old file-backed IDs necessarily change with filename; an already persisted product theme ID referring to the old name may fall back until the operator reselects it.
+- **Rename Theme Pair:** rename Settings file/name and linked Widget file/name; rewrite the Widget stable Settings link. Existing Widget colour roles survive byte-for-byte at the semantic value level; an absent linked counterpart is generated from the renamed Settings theme using the existing mirror authority. Old file-backed IDs necessarily change with filename; the product's own theme ID comes from the display name without its tags, so a renamed theme is a new one to a profile that had chosen it.
 - **Delete Theme Combo:** explicit confirmation then remove the selected file and **only its ID-linked Widget** counterpart. This is permanent file deletion. No default/theme-replacement is performed in the product Settings store.
 - The actual compiled `Default Dark.srtheme` mirror is not a deletable authored theme, unlike other freely editable themes with similar names.
 

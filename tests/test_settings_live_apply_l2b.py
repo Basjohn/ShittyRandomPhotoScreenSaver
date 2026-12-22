@@ -77,14 +77,14 @@ def test_one_unknown_leaf_beside_known_leaves_of_one_map_rebuilds():
     assert plan is None
 
 
-def test_known_widget_theme_inputs_classify_for_the_close_only():
-    for key in ("widget_theme.selected_id", "widget_theme.keep_synced", "widget_theme.custom"):
+def test_known_theme_inputs_classify_for_the_close_only():
+    for key in ("appearance.selected_id", "appearance.custom"):
         for pair in (("a", "b"), ({"selected_id": "a"}, {"selected_id": "b"})):
             plan, _ = _plan(**{key: pair})
             assert plan.groups == {live.THEME}, key
             assert live.THEME in live.HELD_FOR_CLOSE_GROUPS
-    assert _plan(**{"widget_theme": ({"selected_id": "a"}, {"selected_id": "b"})})[0].groups == {live.THEME}
-    assert _plan(**{"widget_theme": ({"unknown": 1}, {"unknown": 2})})[0] is None
+    assert _plan(**{"appearance": ({"selected_id": "a"}, {"selected_id": "b"})})[0].groups == {live.THEME}
+    assert _plan(**{"appearance": ({"unknown": 1}, {"unknown": 2})})[0] is None
 
 
 def test_a_root_map_that_started_absent_or_is_not_a_map_fails_closed():

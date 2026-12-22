@@ -14,11 +14,12 @@ from typing import Any
 
 STRUCTURED_SETTINGS_ROOTS = frozenset(
     {
+        "appearance",
         "transitions",
         "ui",
         "visualizer_custom_presets",
         "widgets",
-        "widget_theme",
+        "widget_theme",      # input only: the older theme pair (ui/appearance_conversion.py)
     }
 )
 
