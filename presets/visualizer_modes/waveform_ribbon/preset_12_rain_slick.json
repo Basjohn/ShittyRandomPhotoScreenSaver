@@ -59,7 +59,7 @@
           0.0,
           0.0
         ],
-        "waveform_ribbon_camera_raise": 4,
+        "waveform_ribbon_camera_raise": 2,
         "waveform_ribbon_camera_shift": 0.0,
         "waveform_ribbon_colour": [
           0.0,
@@ -89,20 +89,20 @@
         "waveform_ribbon_floor_glow_limit": 0.2,
         "waveform_ribbon_floor_light_far": 1.0,
         "waveform_ribbon_floor_light_reach": 30.0,
-        "waveform_ribbon_floor_puddle_edge": 0.45,
-        "waveform_ribbon_floor_puddle_size": 3.0,
-        "waveform_ribbon_floor_puddles": 0.55,
+        "waveform_ribbon_floor_puddle_edge": 0.8,
+        "waveform_ribbon_floor_puddle_size": 4.0,
+        "waveform_ribbon_floor_puddles": 0.52,
         "waveform_ribbon_floor_reflection": [
           7.0,
           8.0
         ],
         "waveform_ribbon_floor_ripples": [
-          0.2,
-          0.6
+          0.6,
+          1.0
         ],
         "waveform_ribbon_floor_streak": [
-          0.3,
-          0.3
+          0.05,
+          0.05
         ],
         "waveform_ribbon_floor_style": "Soft Mirror",
         "waveform_ribbon_floor_texture": 1.0,
@@ -125,8 +125,8 @@
           0.3
         ],
         "waveform_ribbon_fog_density": [
-          0.055,
-          0.075
+          0.03,
+          0.05
         ],
         "waveform_ribbon_fog_drift": [
           0.1,
@@ -192,11 +192,11 @@
         ],
         "waveform_ribbon_light": [
           0.55,
-          1.3
+          0.95
         ],
         "waveform_ribbon_material_body_alpha": [
-          0.12,
-          0.12
+          0.0,
+          0.0
         ],
         "waveform_ribbon_material_body_tint": [
           0.8,
@@ -211,8 +211,8 @@
           0.3
         ],
         "waveform_ribbon_material_fill_light": [
-          0.3,
-          0.5
+          0.01,
+          0.04
         ],
         "waveform_ribbon_material_glint_chance": [
           0.12,
@@ -223,12 +223,12 @@
           1.4
         ],
         "waveform_ribbon_material_glint_light": [
-          0.0,
-          0.0
+          4.0,
+          7.0
         ],
         "waveform_ribbon_material_glint_radius": [
-          0.25,
-          0.25
+          0.35,
+          0.35
         ],
         "waveform_ribbon_material_glint_reactivity": [
           0.4,
@@ -255,8 +255,8 @@
           0.012
         ],
         "waveform_ribbon_material_rim_light": [
-          1.6,
-          2.4
+          2.8,
+          3.2
         ],
         "waveform_ribbon_material_rim_white": [
           0.0,
@@ -271,36 +271,36 @@
           0.5
         ],
         "waveform_ribbon_material_strand_half_width": [
-          0.018,
-          0.018
+          0.055,
+          0.055
         ],
         "waveform_ribbon_material_strand_jitter": [
           0.35,
           0.35
         ],
         "waveform_ribbon_material_strand_light": [
-          1.5,
-          1.5
+          3.4,
+          2.8
         ],
         "waveform_ribbon_material_strand_sheen": [
           0.5,
           0.5
         ],
         "waveform_ribbon_material_strand_variation": [
-          0.9,
-          0.9
+          1.0,
+          1.0
         ],
         "waveform_ribbon_material_strand_warp": [
-          0.18,
-          0.18
+          0.05,
+          0.05
         ],
         "waveform_ribbon_material_strand_white": [
           0.0,
           0.0
         ],
         "waveform_ribbon_material_strands": [
-          44,
-          44
+          40,
+          40
         ],
         "waveform_ribbon_material_warp_frequency": [
           0.2,
@@ -998,7 +998,7 @@
           1.5
         ],
         "waveform_ribbon_travel_direction": "Right To Left",
-        "waveform_ribbon_turn": -0.6,
+        "waveform_ribbon_turn": -1.0,
         "waveform_ribbon_twist": [
           0.3,
           1.8
@@ -1010,13 +1010,17 @@
         "waveform_ribbon_wave_rate": 0.12,
         "waveform_ribbon_wave_swell": 0.12,
         "waveform_ribbon_width": [
-          3.4,
-          4.6
+          4.4,
+          6.0
         ],
         "waveform_ribbon_zoom_amount": 0.2,
         "waveform_ribbon_zoom_focus": 0.7,
         "waveform_ribbon_floor_stones": 1.0,
-        "waveform_ribbon_floor_stone_size": 0.8
+        "waveform_ribbon_floor_stone_size": 0.45,
+        "waveform_ribbon_material_lattice_light": [
+          0.0,
+          0.0
+        ]
       }
     }
   },
@@ -1025,7 +1029,7 @@
     "waveform_ribbon_scene_pan_y": 0.0,
     "waveform_ribbon_scene_scale": 1.0,
     "waveform_ribbon_tilt": 0.0,
-    "waveform_ribbon_turn": -0.6
+    "waveform_ribbon_turn": -1.0
   },
   "visualizer_preset_mode": "waveform_ribbon",
   "visualizer_preset_override": true

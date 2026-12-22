@@ -777,6 +777,10 @@
           0.4,
           0.4
         ],
+        "waveform_ribbon_material_lattice_light": [
+          0.25,
+          0.25
+        ],
         "waveform_ribbon_sparks_enabled": true,
         "waveform_ribbon_strands_enabled": false,
         "waveform_ribbon_mist_enabled": true,

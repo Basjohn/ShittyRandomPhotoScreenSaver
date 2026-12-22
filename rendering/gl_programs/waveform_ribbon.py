@@ -473,6 +473,8 @@ void main() {
             // pale one shows the picture as it is, dark cloth too.
             float keeps=mix(uMirror.y>=0.0?0.8:0.55,1.7,smoothstep(0.1,1.1,dot(image.rgb,vec3(0.2126,0.7152,0.0722))));
             image.rgb*=mix(keeps,1.0,smoothstep(0.08,0.3,dot(colour,vec3(0.2126,0.7152,0.0722))));
+            // Black water keeps a ribbon's bright edges and lets the cloth between them sink.
+            if(puddled) image.rgb*=mix(1.0,mix(0.5,2.1,smoothstep(0.04,0.5,max(image.r,max(image.g,image.b)))),wet.water);
         }
         float grazing=clamp(abs(dot(normalize(seen),giveNormal)),0.0,1.0);
         float film=mix(max(uFloor.w,0.05),1.0,pow(1.0-grazing,5.0));   // seen from above too, a floor shows it

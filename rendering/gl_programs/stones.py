@@ -24,7 +24,7 @@ import random
 
 #: The grades, large to small: a cell's width (world, at size 1), a stone's half width in cells from the smallest to the
 #: largest, and how much larger stones gather in drifts (0: spread evenly).
-GRADES = ((2.6, .12, .40, .8), (.72, .22, .58, .45), (.15, .42, .92, 0.))
+GRADES = ((2.6, .10, .56, .85), (.72, .16, .74, .9), (.15, .34, .92, 0.))
 TILE_CELLS = 8
 SHAPES, CUTS = 10, 9
 #: Each fineness: sides round, rings from the top to the ground, and the stones one mesh workgroup draws.
@@ -98,7 +98,8 @@ bool stoneIn(int grade, ivec2 cell, out Stone stone) {
     // The large ones gather: more of them where a broad noise is high.
     float share=uStones[1+grade]*mix(1.0,2.0*smoothstep(0.35,0.75,wetNoise(stone.at.xz*0.13+vec2(41.7,8.3))),kind.w);
     if(one.z>=share) return false;
-    float size=wide*mix(kind.y,kind.z,two.x*two.x);
+    // Few are large: a bank of equal stones reads as a mat.
+    float size=wide*mix(kind.y,kind.z,two.x*two.x*two.x);
     stone.reach=size*vec3(1.0,mix(0.5,0.92,two.y),mix(0.68,1.0,two.z));
     float ground=stoneGround(stone.at.xz);
     stone.at.y=ground+0.12*stone.reach.y;
