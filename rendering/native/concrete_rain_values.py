@@ -14,7 +14,11 @@ DETAIL = {"High": (0.25, 96), "Balanced": (0.18, 80), "Performance": (0.12, 64),
 #: The picture's exposure and how much of its glow is laid over it (``u_show``).
 SHOW = (0.6, 0.085)
 #: Of the water's stir, what stands when nothing plays and what the music adds.
-STIR_RESTS, STIR_PLAYS = 0.35, 1.3
+STIR_RESTS, STIR_PLAYS = 0.35, 1.35
+#: How far a kick at its most lifts what the pipe gives.
+SURGE = 0.3
+#: Of the haze the Settings ask for, what hangs in dry air and what the rain adds.
+HAZE_RESTS, HAZE_RAINS = 0.1, 0.7
 #: The lamps the voice moves: the near street lamp, and the light of the window at the left.
 VOICE_LAMPS = (0, 7)
 #: How far below and above its own light Voice Light at its most takes such a lamp.
@@ -76,13 +80,17 @@ def water_values(state: Any) -> dict[str, Any]:
     from widgets.spotify_visualizer.render_state import CONCRETE_RAIN_STRIKES
 
     read = state.parameters
-    rain = float(read["concrete_rain_rain"])
-    rain += (1.0 - rain) * float(read["concrete_rain_rain_reactivity"]) * state.passage
+    rests = float(read["concrete_rain_rain"])
+    rises = (1.0 - rests) * float(read["concrete_rain_rain_reactivity"])
+    rain = rests + rises * state.passage
+    haze = float(read["concrete_rain_haze"]) * (HAZE_RESTS + HAZE_RAINS * rain)
     stir = float(read["concrete_rain_stir"]) * (STIR_RESTS + STIR_PLAYS * state.stir)
     size = float(read["concrete_rain_strike_size"])
     strikes = [v * size if n % 4 == 2 else v for n, v in enumerate(state.strikes)]
     voice = 1.0 + float(read["concrete_rain_voice_light"]) * (state.voice * (VOICE_LOW + VOICE_HIGH) - VOICE_LOW)
-    return {"u_water": (state.time, rain, stir, 0.0),
+    return {"u_water": (state.time, rain, stir, haze),
+            # the pipe follows the rain's own slow tail, and the grate steams as the rain falls off
+            "u_pour": (rests + rises * state.runoff + SURGE * state.surge, 1.0 - rain, 0.0, 0.0),
             "u_lamp_levels": tuple(voice if lamp in VOICE_LAMPS else 1.0 for lamp in range(LAMPS)),
             "u_strikes": (*strikes, *(0.0,) * (4 * CONCRETE_RAIN_STRIKES - len(strikes))),
             "u_show": (*SHOW, 0.0, 0.0)}

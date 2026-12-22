@@ -24,8 +24,8 @@ MEMBERS: tuple[tuple[str, str, int], ...] = (
     # the kept street
     ("u_street_size", "f64", 4), ("u_street_plan", "f64", 4), ("u_street_eye", "f64", 4), ("u_street_aim", "f64", 4),
     ("u_street_ground", "f64", 4),
-    # the water, the lamps, the picture
-    ("u_water", "f64", 4), ("u_lamp_levels", "f64", 8), ("u_strikes", "f64", 64), ("u_show", "f64", 4),
+    # the water and the air, the pipe and the grate, the lamps, the picture
+    ("u_water", "f64", 4), ("u_pour", "f64", 4), ("u_lamp_levels", "f64", 8), ("u_strikes", "f64", 64), ("u_show", "f64", 4),
     # what the compute entries run on
     ("street_step", "u32", 1), ("street_groups", "u32", 1), ("street_groups_x", "u32", 1), ("mirror_groups", "u32", 1),
     ("mirror_groups_x", "u32", 1),

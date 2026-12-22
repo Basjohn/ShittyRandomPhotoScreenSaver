@@ -2,7 +2,8 @@
 
 The music as the street hears it, kept plain on purpose (the mapping proper is step 6 of
 ``Docs/Tasks/Design/Concrete_Rain.md``): how loud the passage is over seconds (the rain), the same faster (the water's
-stir), the voice (the warm light), and a kick or a snare as drops that land now, at seeded places on the near road.
+stir), the voice (the warm light), what still runs off (the pipe's pour, behind the rain), and a kick or a snare as
+drops that land now, at seeded places on the near road, a kick with a surge in the pipe.
 Nothing waits and nothing is foreseen. What the Settings make of it is ``rendering.native.concrete_rain_values``'.
 """
 from __future__ import annotations
@@ -18,12 +19,15 @@ from widgets.spotify_visualizer.view_orbit import CameraAdmissionMemo
 
 #: The largest step one capture may take.
 MAX_STEP_SECONDS = 0.1
-#: Seconds to come most of the way up and down: the passage, the stir, the voice.
+#: Seconds to come most of the way up and down: the passage, what of it still runs off, the stir, the voice.
 PASSAGE_FOLLOW = (2.5, 4.0)
+RUNOFF_FOLLOW = (3.0, 7.0)
 STIR_FOLLOW = (0.35, 1.1)
 VOICE_FOLLOW = (0.04, 0.22)
 #: What of the bass, the middle and the top stirs the water.
 STIR_SHARES = (0.5, 0.3, 0.2)
+#: A kick's surge in the pipe is most of the way gone after this many seconds.
+SURGE_SECONDS = 0.45
 #: A strike's rings are gone after this many seconds.
 STRIKE_SECONDS = 3.0
 #: The kerb's edge on the near road: x at the eye's feet, and metres to the right for one away.
@@ -38,6 +42,8 @@ class ConcreteRainSnapshot:
     passage: float = 0.0
     stir: float = 0.0
     voice: float = 0.0
+    runoff: float = 0.0
+    surge: float = 0.0
     strikes: tuple[float, ...] = ()
 
 
@@ -70,7 +76,7 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
 
     def reset(self) -> None:
         self._last_ts: float | None = None
-        self._time = self._passage = self._stir = self._voice = 0.0
+        self._time = self._passage = self._stir = self._voice = self._runoff = self._surge = 0.0
         self._strikes: tuple[tuple[float, float, float, float], ...] = ()      # x, z, strength, when it landed
 
     @retirement_fenced
@@ -99,6 +105,8 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
         live = bool(playing) and tuple(source_identity) == tuple(identity)[1:] and all(v >= 0 for v in identity)
         bass, mid, high = (max(0.0, min(1.0, float(v))) if live else 0.0 for v in body_bands)
         self._passage = follow(self._passage, max(0.0, min(1.0, float(intensity))) if live else 0.0, PASSAGE_FOLLOW, dt)
+        self._runoff = follow(self._runoff, self._passage, RUNOFF_FOLLOW, dt)
+        self._surge *= math.exp(-dt / SURGE_SECONDS)
         self._stir = follow(self._stir, sum(v * s for v, s in zip((bass, mid, high), STIR_SHARES)), STIR_FOLLOW, dt)
         self._voice = follow(self._voice, mid, VOICE_FOLLOW, dt)
         landed = []
@@ -110,9 +118,11 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
             weight = musical_weight(float(onset.loudness), float(onset.presence)) * min(1.0, float(onset.magnitude) / 1.5)
             if live and kind in DROPS and weight > 0.0:
                 landed += [(x, z, DROPS[kind][1] * weight, self._time) for x, z in places(self._seed, onset.serial, kind)]
+                if kind == "kick":
+                    self._surge = max(self._surge, weight)
         kept = tuple(one for one in self._strikes if self._time - one[3] < STRIKE_SECONDS)
         self._strikes = (*reversed(landed), *kept)[:CONCRETE_RAIN_STRIKES]
-        return ConcreteRainSnapshot(self._time, self._passage, self._stir, self._voice, tuple(
+        return ConcreteRainSnapshot(self._time, self._passage, self._stir, self._voice, self._runoff, self._surge, tuple(
             v for x, z, strength, when in self._strikes for v in (x, z, strength, self._time - when)))
 
 

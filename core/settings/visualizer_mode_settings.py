@@ -2638,7 +2638,7 @@ _CONCRETE_RAIN = ModeSettings(
                tooltip="How hard it rains when the music is quiet. 0% is a street that only drips on hits."),
         Slider("concrete_rain_rain_reactivity", "Rain Reactivity:", 0.0, 1.0, bucket="rain", percent=True,
                tooltip="How much harder it rains as the passage gets loud, over seconds. 0% keeps the rain even."),
-        Slider("concrete_rain_stir", "Stir:", 0.0, 2.0, bucket="rain",
+        Slider("concrete_rain_stir", "Stir:", 0.0, 1.0, bucket="rain", percent=True,
                tooltip="How far the water's skin breaks up the reflections. Louder music stirs it more."),
         Slider("concrete_rain_strike_size", "Strike Size:", 0.0, 2.0, bucket="rain",
                tooltip="How large the rings are that a kick or a snare throws on the near road. 0 leaves them out."),

@@ -30,8 +30,8 @@ def capture_concrete_rain(widget: Any, engine: Any, context: Any):
         return None
     extra = _base_extras(widget, MODE, engine)
     extra["_quick_mode_changed"] = True
-    return ConcreteRainFrame(snapshot.time, snapshot.passage, snapshot.stir, snapshot.voice, snapshot.strikes,
-                             runtime.parameter_fields.freeze(parameters)), extra
+    return ConcreteRainFrame(snapshot.time, snapshot.passage, snapshot.stir, snapshot.voice, snapshot.runoff,
+                             snapshot.surge, snapshot.strikes, runtime.parameter_fields.freeze(parameters)), extra
 
 
 __all__ = ["capture_concrete_rain"]
