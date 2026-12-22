@@ -33,16 +33,18 @@ LAYOUT = Layout(PREFIX, (
         Panel("Water", "wave", "The water's skin and the hits on it", ("stir", "strike_size")),
         Panel(TECHNICAL_GROUP, "bars", "Live analysis feeding the street"))),
     Page("street", "Street & Light", "sun",
-         "The lamps, the voice in them, the wet ground and the night air.", (
-        Panel("Light", "sun", "The lamps and the lit window", ("lamp_warmth", "voice_light")),
+         "The lamps and what the music does to them, the wet ground and the night air.", (
+        Panel("Lamps", "colour", "The colour of each lamp",
+              ("street_lamp_color", "side_lamp_color", "far_lamp_color", "corner_lamp_color", "tail_light_color")),
+        Panel("Light", "sun", "How the music moves them", ("voice_light", "hit_light")),
         Panel("Street", "floor", "The ground and the air", ("wetness", "haze")))),
     Page("camera", "Camera", "camera",
          "The camera's lens and place, and the view that dragging the preview sets.", (
         Panel("Camera", "camera", "Lens and position", ("camera_fov", "camera_position")),
         Panel(VIEW_GROUP, "view", "What dragging the preview sets"))),
 ), fallback="street")
-_ROW_ICONS = {"rain": "flow", "rain_reactivity": "bolt", "stir": "wave", "strike_size": "bolt", "lamp_warmth": "colour",
-              "voice_light": "sun", "wetness": "floor", "haze": "gradient", "camera_fov": "camera"}
+_ROW_ICONS = {"rain": "flow", "rain_reactivity": "bolt", "stir": "wave", "strike_size": "bolt",
+              "voice_light": "sun", "hit_light": "bolt", "wetness": "floor", "haze": "gradient", "camera_fov": "camera"}
 
 
 @cache
@@ -79,7 +81,7 @@ def build_schema() -> StudioSchema:
 
     return StudioSchema(MODE, studio_title(MODE), LAYOUT.workspaces(props), tuple(props), admit,
                         group_traces=(("Rain", ("Passage", "Pour", "Glitter")), ("Water", ("Stir", "Strikes")),
-                                      ("Light", ("Voice",))),
+                                      ("Light", ("Voice", "Kick", "Snare"))),
                         group_icons=tuple(LAYOUT.group_icons.items()), object_noun="Street")
 
 
@@ -102,7 +104,7 @@ class ConcreteRainStudioEvaluator(EngineAnswerEvaluator):
                  for strength, age in zip(state.strikes[2::4], state.strikes[3::4])]
         return {"sources": {}, "targets": {}, "signals": {
             "Passage": float(state.passage), "Stir": float(state.stir), "Voice": float(state.voice),
-            "Glitter": float(state.glitter),
+            "Glitter": float(state.glitter), "Kick": float(state.kick), "Snare": float(state.snare),
             "Pour": min(1.0, float(state.runoff) + float(state.surge)), "Strikes": min(1.0, max(rings, default=0.0))}}
 
 

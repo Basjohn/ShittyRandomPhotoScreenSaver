@@ -2,11 +2,12 @@
 (``core.visualizer_engine.concrete_rain_native_schema``), and its program over the baked packs as the route builds it.
 
 Everything the program reads comes in the record (it has no settings members): the street's own plan
-(``concrete_rain_program``), the framed camera's view of it, and what the music does to the water and two of the lamps.
+(``concrete_rain_program``), the framed camera's view of it, and what the music does to the water and to each lamp.
 A new member of the drawing is a line in the schema's ``MEMBERS`` and a line in ``water_values`` here.
 """
 from __future__ import annotations
 
+from functools import lru_cache
 from typing import Any
 
 #: 3D Detail: how much of the view one step marches (Mpx) and how many samples a place gets.
@@ -14,16 +15,26 @@ DETAIL = {"High": (0.25, 96), "Balanced": (0.18, 80), "Performance": (0.12, 64),
 #: The picture's exposure and how much of its glow is laid over it (``u_show``).
 SHOW = (0.6, 0.085)
 #: Of the water's stir, what stands when nothing plays and what the music adds.
-STIR_RESTS, STIR_PLAYS = 0.35, 1.35
+STIR_RESTS, STIR_PLAYS = 0.55, 1.85
 #: How far a kick at its most lifts what the pipe gives.
-SURGE = 0.3
+SURGE = 0.35
+#: The grate's steam in dry air.
+STEAM = 0.7
 #: Of the haze the Settings ask for, what hangs in dry air and what the rain adds.
-HAZE_RESTS, HAZE_RAINS = 0.1, 0.7
-#: The lamps the voice moves: the near street lamp, and the light of the window at the left.
-VOICE_LAMPS = (0, 7)
-#: How far below and above its own light Voice Light at its most takes such a lamp.
-VOICE_LOW, VOICE_HIGH = 0.45, 0.9
-LAMPS = 8
+HAZE_RESTS, HAZE_RAINS = 0.3, 0.9
+#: The voice as the lamps take it: below the first they are at their lowest, this much above it at their highest.
+VOICE_SCALE = (0.18, 0.62)
+#: The lamps of the street (``concrete_street.LAMP``): the setting that colours each, what moves it, and how far below
+#: and above its own light that takes it with Voice Light or Hit Light at its most.
+STREET_LAMPS = (("street_lamp", "voice", 0.62, 1.44), ("far_lamp", "voice", 0.31, 0.62), ("side_lamp", "voice", 0.62, 1.44),
+                ("corner_lamp", "snare", 0.45, 2.6), ("tail_light", "kick", 0.45, 3.2), ("side_lamp", "voice", 0.62, 1.44),
+                ("tail_light", "kick", 0.45, 3.2), ("street_lamp", "voice", 0.62, 1.44))
+#: The colours those settings start from are the ones the street is marched in, so a lamp's light is a multiple of it.
+MARCHED = {"street_lamp": (1.0, 0.37, 0.065), "far_lamp": (1.0, 0.37, 0.065), "side_lamp": (1.0, 0.37, 0.065),
+           "corner_lamp": (0.22, 0.62, 1.0), "tail_light": (1.0, 0.035, 0.015)}
+#: How a colour's share of the eye's brightness is made up for, and by how much at the most: a violet lamp lights a
+#: street as an amber one does.
+EVEN, EVEN_MOST = 0.35, 1.6
 #: The view's numbers are told apart to this many places (metres, radians, widths): below it nobody sees another street.
 VIEW_PLACES = 5
 #: What the program is made with before the route sends the drawn sizes.
@@ -75,6 +86,33 @@ def street_values(parameters: Any, presentation: Any, held: Any) -> dict[str, An
             "u_street_eye": eye, "u_street_aim": (*aim, 0.0, 0.0), "u_street_ground": (wetness, 0.0, 0.0, 0.0)}
 
 
+@lru_cache(maxsize=32)
+def lamp_colour(name: str, colour: tuple[int, ...]) -> tuple[float, float, float]:
+    """The setting ``name``'s sRGB ``colour`` as a multiple of the light the street was marched with."""
+    linear = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in (c / 255.0 for c in colour[:3])]
+    marched = MARCHED[name]
+    seen, own = (max(1e-4, 0.2126 * r + 0.7152 * g + 0.0722 * b) / max(1e-4, r, g, b)
+                 for r, g, b in (linear, marched))
+    even = max(1.0 / EVEN_MOST, min(EVEN_MOST, (own / seen) ** EVEN))
+    return tuple(even * a / b for a, b in zip(linear, marched))
+
+
+def lamp_light(state: Any) -> tuple[float, ...]:
+    """Each lamp's light now, four numbers a lamp: its colour, and what the voice or a hit makes of it."""
+    read = state.parameters
+    low, span = VOICE_SCALE
+    moved = {"voice": max(0.0, min(1.0, (state.voice - low) / span)), "kick": state.kick, "snare": state.snare}
+    amount = {"voice": float(read["concrete_rain_voice_light"])}
+    amount["kick"] = amount["snare"] = float(read["concrete_rain_hit_light"])
+    out: list[float] = []
+    for name, mover, below, above in STREET_LAMPS:
+        # a street nobody plays to stands in its own light: only music brings a lamp down to be sung up again
+        level = 1.0 + amount[mover] * (above * moved[mover] - below * state.heard)
+        colour = lamp_colour(name, tuple(read[f"concrete_rain_{name}_color"]))
+        out += [level * v for v in colour] + [0.0]
+    return tuple(out)
+
+
 def water_values(state: Any) -> dict[str, Any]:
     """What the weather and the music are now, as the Settings weigh them (``render_state.ConcreteRainFrame``)."""
     from widgets.spotify_visualizer.render_state import CONCRETE_RAIN_STRIKES, CONCRETE_RAIN_WAVES
@@ -87,11 +125,10 @@ def water_values(state: Any) -> dict[str, Any]:
     stir = float(read["concrete_rain_stir"]) * (STIR_RESTS + STIR_PLAYS * state.stir)
     size = float(read["concrete_rain_strike_size"])
     strikes = [v * size if n % 4 == 2 else v for n, v in enumerate(state.strikes)]
-    voice = 1.0 + float(read["concrete_rain_voice_light"]) * (state.voice * (VOICE_LOW + VOICE_HIGH) - VOICE_LOW)
     return {"u_water": (state.time, rain, stir, haze),
             # the pipe follows the rain's own slow tail, and the grate steams as the rain falls off
-            "u_pour": (rests + rises * state.runoff + SURGE * state.surge, 1.0 - rain, state.glitter, 0.0),
-            "u_lamp_levels": tuple(voice if lamp in VOICE_LAMPS else 1.0 for lamp in range(LAMPS)),
+            "u_pour": (rests + rises * state.runoff + SURGE * state.surge, STEAM * (1.0 - rain), state.glitter, 0.0),
+            "u_lamp_light": lamp_light(state),
             "u_strikes": (*strikes, *(0.0,) * (4 * CONCRETE_RAIN_STRIKES - len(strikes))),
             "u_waves": (*state.waves, *(0.0,) * (4 * CONCRETE_RAIN_WAVES - len(state.waves))),
             "u_show": (*SHOW, 0.0, 0.0)}
@@ -129,5 +166,5 @@ def target_sizes(snapshot: Any, settings: dict | None = None) -> dict:
     return image_sizes(_drawn_view(snapshot.presentation)[0])
 
 
-__all__ = ["DETAIL", "card_view", "program", "record_values", "settings", "street_values", "target_sizes", "variant_of",
+__all__ = ["DETAIL", "card_view", "lamp_colour", "lamp_light", "program", "record_values", "settings", "street_values", "target_sizes", "variant_of",
            "water_values"]

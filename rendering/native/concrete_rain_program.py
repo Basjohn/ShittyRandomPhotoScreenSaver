@@ -3,7 +3,7 @@ a band of rows a step, and its water drawn over them every frame.
 
 The compute entries, in order: the two volumes (once), the progress, the band of the street and of the picture under the
 road, all three on the record's ``street_step`` (it stands still once the street is done, and then nothing is marched). Then
-the water into ``light`` (HDR), the splashes and the falling streaks over it, its glow, the picture into ``scene``, and the composite with the content's fade."""
+the water into ``light`` (HDR), what of it has a body (``concrete_bodies``), the splashes and the falling streaks over it, its glow, the picture into ``scene``, and the composite with the content's fade."""
 from __future__ import annotations
 
 from typing import Any
@@ -13,19 +13,18 @@ SCENE, LIGHT = "scene", "light"
 STEP, STREET_GROUPS, MIRROR_GROUPS = "street_step", "street_groups", "mirror_groups"
 #: The packs' names, in the order of ``texts``.
 PACKS = ("near.comp", "far.comp", "progress.comp", "street.comp", "mirror.comp", "water.frag", "show.frag", "streaks.vert", "splashes.vert", "falling.frag",
-         "pour.vert", "pour.frag")
+         "bodies.frag")
 #: Samples a place gets.
 SAMPLES = 96
 
 
 def texts() -> dict[str, str]:
     """Every pack's source by its name."""
-    from rendering.gl_programs import concrete_rain as rain, concrete_street as street, concrete_water as water
+    from rendering.gl_programs import concrete_bodies as bodies, concrete_rain as rain, concrete_street as street, concrete_water as water
 
     return dict(zip(PACKS, (street.volume_text(True), street.volume_text(False), street.progress_text(), street.street_text(),
                             street.mirror_text(), water.water_text(), water.show_text(), rain.vertex_text("streaks"),
-                            rain.vertex_text("splashes"), rain.light_text(),
-                            rain.pour_vertex_text(), rain.pour_text())))
+                            rain.vertex_text("splashes"), rain.light_text(), bodies.bodies_text())))
 
 
 def image_sizes(size: tuple[int, int]) -> dict[str, tuple[int, int]]:
@@ -82,8 +81,7 @@ def program(packs: dict[str, bytes], size: tuple[int, int]) -> dict:
                     bindings=(kept("uMirror", "mirror"), kept("uProgress", "progress", "read"))),
         ModePass("water", packs["water.frag"], "replace", target=LIGHT,
                  samplers=tuple(PassSampler(name, image) for name, image in zip(SAMPLERS, ("street", "skin", "reach_a", "reach_b", "mirror", "progress")))),
-        ModePass("pour", packs["pour.frag"], "premultiplied", target=LIGHT, samplers=falling,
-                 geometry=PassGeometry(packs["pour.vert"], topology="triangle_strip", vertices=rain.POUR_VERTICES, instances=rain.POUR_STRANDS)),
+        ModePass("bodies", packs["bodies.frag"], "premultiplied", target=LIGHT, samplers=falling),
         *(ModePass(name, packs["falling.frag"], "additive", target=LIGHT,
                    samplers=falling,
                    geometry=PassGeometry(packs[f"{name}.vert"], topology="triangle_strip", vertices=4, instances=rain.DRAWS[name]))
