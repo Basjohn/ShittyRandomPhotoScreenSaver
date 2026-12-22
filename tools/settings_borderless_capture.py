@@ -304,7 +304,7 @@ def main(argv=None) -> int:
         settings = SettingsManager(application="settings_borderless_capture", storage_base_dir=profile)
         settings.set("sources.folders", [str(profile)])
         settings.set("ui.last_tab_key", "themes")
-        settings.set("ui.settings_theme_selection", f"file:{entry.source_path.name}")
+        settings.set("ui.settings_theme_selection", entry.theme_id)
         dialog = SettingsDialog(settings, AnimationManager(owner="settings:borderless-capture"),
                                 themes_directory=root / "themes")
         try:
