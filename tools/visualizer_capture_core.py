@@ -12,6 +12,7 @@ import queue
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 from dataclasses import dataclass
@@ -21,9 +22,15 @@ from typing import Callable
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:                    # the GUI runs as a script of tools/
+    sys.path.insert(0, str(ROOT))
+
+from tools import usu_scenes  # noqa: E402
+
 RELEASE_MEDIA = ROOT / "tools" / "release_media.py"
 RECORDINGS = ROOT / "logs" / "visualizer_recordings"
 DEFAULT_OUTPUT = ROOT / "assets" / "temp"
+DEFAULT_WALLPAPER = usu_scenes.UNDERWATER_LAB
 _VALID_ID = re.compile(r"^[a-zA-Z0-9_]+$")
 
 
@@ -99,6 +106,11 @@ def available_recordings() -> list[Path]:
     )
 
 
+def available_wallpapers() -> list[Path]:
+    """The pictures offered behind a capture: the default first, there or not, then the operator's Usu scenes."""
+    return [DEFAULT_WALLPAPER, *usu_scenes.scene_paths()]
+
+
 @dataclass(frozen=True)
 class CaptureOptions:
     identity: str
@@ -112,6 +124,7 @@ class CaptureOptions:
     max_bytes: int = 10_000_000
     destination: Path = DEFAULT_OUTPUT
     accept_reduced_fps: bool = False
+    wallpaper: Path | None = DEFAULT_WALLPAPER        # None: the release showcases' plain dark grey
 
     def validate(self) -> None:
         if not _VALID_ID.fullmatch(self.identity) or not _VALID_ID.fullmatch(self.variant):
@@ -131,6 +144,9 @@ class CaptureOptions:
             raise CaptureError("FPS must be 10–60.")
         if not 100_000 <= self.max_bytes <= 2 * 1024 ** 3 - 1:
             raise CaptureError("Invalid WebP byte limit.")
+        if self.wallpaper is not None and not self.wallpaper.is_file():
+            raise CaptureError(f"The wallpaper behind the capture is missing:\n{self.wallpaper}\n"
+                               "Put the picture there, or choose another one (or Plain dark grey) under Wallpaper.")
         if not self.destination:
             raise CaptureError("Select an output directory.")
         if not RELEASE_MEDIA.is_file():
@@ -273,6 +289,8 @@ def capture_webp(options: CaptureOptions, *, notify: Callable[[str], None] | Non
             "--max-bytes", str(options.max_bytes),
             "--output-dir", str(render_dir),
         ]
+        if options.wallpaper is not None:
+            command += ["--wallpaper", str(options.wallpaper.resolve())]
         notify(f"Rendering {options.identity} / {options.variant} from {options.recording.name}")
         notify("Scratch workspace and release manifests are temporary; only the final WebP is published.")
         try:
@@ -337,7 +355,8 @@ def capture_webp(options: CaptureOptions, *, notify: Callable[[str], None] | Non
             target = _publish_without_overwrite(source, options.destination.expanduser().resolve())
             notify(f"Published {target.name} ({verified['bytes']:,} bytes, {verified['duration_ms']} ms).")
             return {"output_path": str(target), "visualizer": options.identity,
-                    "preset": options.variant, "recording": str(options.recording), **verified}
+                    "preset": options.variant, "recording": str(options.recording),
+                    "wallpaper": str(options.wallpaper or ""), **verified}
         finally:
             if proc.poll() is None:
                 proc.kill()

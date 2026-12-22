@@ -80,6 +80,14 @@ pixel); a sparse capture hands Extruded Bubble at most the renderer's drift wind
 does after a long gap; and a frame is read only once its texture uploads committed (`DrawWatch(settled=True)`).
 `tests/test_capture_studio_vulkan_gpu.py` captures Extruded Bubble through the Capture Studio's own path.
 
+**A wallpaper behind a capture** (operator, 4 Dec): `--wallpaper PICTURE` (Visualizers only) puts a picture behind
+the card in place of the grey, decoded and Fill-cropped as the product fits a wallpaper (`fit_wallpaper`);
+reflection-capable modes mirror that same picture, and the crop measures what the mode drew over it. Release
+showcases pass none and stay on grey. The Visualizer Capture Studio (`tools/visualizer_capture_studio.py`) passes
+`assets/usu/Usu_Underwater_Lab_1440p.png` by default (`usu_scenes.UNDERWATER_LAB`: Windows-local and never
+bundled, like the Usu scenes). Its Wallpaper row also offers the Usu scenes, any picture, and Plain dark grey. A
+missing picture stops the capture with its path and what to do. Bar: `tests/test_capture_studio_wallpaper.py`.
+
 Capture defaults to lossless 1280×720 PNG frames at 30 fps. WebPs start at 960×540, quality 92, loop forever, and carry
 no EXIF/ICC/XMP metadata. The explicit encoding policy reduces fps and dimensions while retaining quality; each
 attempted combination is recorded. A still image or an asset that exceeds the configured budget fails loudly without

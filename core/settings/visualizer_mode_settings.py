@@ -1401,7 +1401,7 @@ _DEVCURVE = ModeSettings(
         Slider('devcurve_foreground_shadow_alpha', 'Shadow Alpha:', 0.0, 1.0,
                'Opacity of the dynamic foreground shadow.', bucket='foreground_fx', logical=True, percent=True, when=("devcurve_foreground_shadow_enabled", True)),
         Slider('devcurve_foreground_shadow_darken', 'Shadow Darken:', 0.0, 1.0,
-               'How much darker the shadow is than the foreground layer color.', bucket='foreground_fx', logical=True, percent=True, when=("devcurve_foreground_shadow_enabled", True)),
+               'How much darker the shadow is than the foreground layer colour.', bucket='foreground_fx', logical=True, percent=True, when=("devcurve_foreground_shadow_enabled", True)),
         Slider('devcurve_foreground_shadow_offset', 'Shadow Offset:', 0.0, 0.45,
                'Vertical offset of the foreground shadow below the foreground spline.', bucket='foreground_fx', logical=True, when=("devcurve_foreground_shadow_enabled", True)),
         Slider('devcurve_foreground_specular_alpha', 'Specular Alpha:', 0.0, 1.0,
@@ -1492,7 +1492,7 @@ _SPECTRUM = ModeSettings(
     "spectrum",
     auto_switch=False,
     buckets=(
-        Bucket("appearance", "Appearance", "Spectrum colors and rim-glow styling still apply when hidden."),
+        Bucket("appearance", "Appearance", "Spectrum colours and rim-glow styling still apply when hidden."),
         Bucket("shape", "Shape", "Spectrum layout and authored silhouette still apply when hidden."),
         Bucket("render", "Render", "Render-style controls still apply when hidden.", advanced=True),
         Bucket("audio", "Audio", "Creative motion controls live here. Technical noise-floor and signal tuning live in Technical.", advanced=True),
@@ -1731,7 +1731,7 @@ def _bubble_stream_direction(value: object) -> str:
 _BUBBLE = ModeSettings(
     "bubble",
     buckets=(
-        Bucket("appearance", "Appearance", "Bubble shading, gradient direction, and color styling still apply when hidden."),
+        Bucket("appearance", "Appearance", "Bubble shading, gradient direction, and colour styling still apply when hidden."),
         Bucket("motion", "Motion", "Streaming, drift, swirl, and motion-tail controls still apply when hidden."),
         Bucket("particles", "Particles", "Optional background microbubble streams and small fixed-size glow particles."),
         Bucket("bounce", "Bounce", "Adjust collision rebound probability and speed by bubble class."),

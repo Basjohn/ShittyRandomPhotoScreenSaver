@@ -681,6 +681,7 @@ class ReadyPage(Page):
         pauses, resumes = state["auto_pause"]
         lines = [f"Displays: {displays}", f"Sources: {count(state['folders'], 'folder')} · {count(state['feeds'], 'wallpaper feed')}",
                  "Interaction: " + ("Always on" if state["interaction"] else "Hold Ctrl when needed"),
+                 "Widget borders: " + ("None" if state["borderless"] else "Shown"),
                  "Auto-Pause: " + (" · ".join(pauses) or "Off"),
                  *(["Auto-Resume: " + (" · ".join(resumes) or "Off")] if pauses else []),
                  f"Widget families selected: {state['families']}",

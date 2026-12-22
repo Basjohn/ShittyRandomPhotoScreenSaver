@@ -60,7 +60,8 @@ Interaction writes `input.interaction_mode`. The same page offers Borderless: tw
 (`borderless_off.png`, `borderless_on.png`, same wallpaper and theme, listed under `borderless` in the onboarding
 manifest and rendered by `tools/onboarding_preview_foundry.py --widgets-only --family borderless`, wallpaper recorded
 in `preview_runs.json`) and one choice that stages `widgets.global.borderless` (the key Style Overrides' Borderless
-writes) in the wizard's draft.
+writes) in the wizard's draft. The step is named after both choices ("Interaction and Borders"), and the Ready summary
+lists both.
 
 Widget families and dependency admission come from the canonical family catalog and capability normalizer.
 Member controls write their original settings sections, including Media-owned volume/mute controls. Setup sections

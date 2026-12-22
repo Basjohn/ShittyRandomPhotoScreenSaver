@@ -24,7 +24,7 @@ class GuidedSetupPanel(QWidget):
 
     STEPS = (
         ("welcome", "Welcome"), ("sources", "Sources"), ("displays", "Displays"),
-        ("theme", "Theme"), ("interaction", "Interaction"), ("pause", "Pause"), ("widgets", "Widgets"),
+        ("theme", "Theme"), ("interaction", "Interaction and Borders"), ("pause", "Pause"), ("widgets", "Widgets"),
         ("setup", "Widget Setup"), ("visualizer", "Visualizer"),
         ("transitions", "Transitions"), ("arrange", "Arrange"), ("ready", "Ready"),
     )

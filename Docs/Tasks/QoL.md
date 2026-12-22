@@ -31,7 +31,8 @@ Guided Setup follow-ups and a theme catalogue release question.
   drawn, deferred until SMP needs it (`Docs/Future_Work/Minimize_Options.md`). Left: background-aware colour, last and
   optional (decision 8: once per image on the decode path; omitted if it costs anything recurring).
 
-- [ ] One spelling for colour labels: the Studios say "Colour" (16 Dec), the rest of Settings still says "Color".
+- [~] One spelling for colour labels: "Colour" everywhere in Settings and the Studios (22 Dec; labels, picker titles and
+  tooltips only, keys unchanged; held by `tests/test_colour_label_spelling.py`).
 - [ ] Extruded Bubble's existing presets as whole scenes (operator, 8 Dec: "Yes for the box but their default positions
   must not lose fidelity/activity/busyness"): each curated EB preset is checked from the default view, the four sides,
   above, below and a travelled position against `Extruded_Bubble/Target.md` section 8's whole-scene rule, and the ones
@@ -74,11 +75,12 @@ Guided Setup follow-ups and a theme catalogue release question.
 
 **Open work**
 
-- [ ] Left over: the shadow-spin rows keep a fixed 220 px (`_SHADOW_SPIN_CONTROL_WIDTH`,
-  `ui/tabs/widgets_tab_defaults.py`), a per-tab constant the rule skips; a column is not re-measured when a
-  spin box's range or suffix changes without a style pass; popup list widths and the onboarding pages were
-  not judged; the Font combo follows the rule as written (as wide as its longest family name).
-
+- [~] The General page's shadow amounts are ordinary form rows (22 Dec): no fixed 220 px, the column gets its width from
+  the shared rule (`ui/settings_control_columns.py`), and `tests/test_spin_columns.py` now refuses a spin box whose
+  width a tab fixes.
+- [ ] Left over: a column is not re-measured when a spin box's range or suffix changes without a style pass; popup
+  list widths and the onboarding pages were not judged; the Font combo follows the rule as written (as wide as its
+  longest family name).
 
 - [ ] Studio leftovers, unfixed or unchecked: in the light-theme capture the "Preparing the production scene" chip is
   dark text on a dark chip (seen offscreen only); the colour hex input (76 px), brush panel and some chips keep fixed
@@ -120,12 +122,13 @@ Guided Setup follow-ups and a theme catalogue release question.
     updates immediately; profile/capability/generation guards refuse stale or unavailable selector actions; no-op
     Settings changes move no revision; repeated open/change/close creates no recurring model/timer work. Use synthetic
     test-owned presets/layout slots, never mutable operator content as a regression fixture.
-- [ ] **Visualizer Capture Studio uses a real SRPSS wallpaper (operator, 4 Dec; QoL):** replace the stock/black
-  background of `tools/visualizer_capture_studio.py` / `visualizer_capture_core.py` evidence with the repo-owned
-  `Usu_Underwater_Lab_1440p.png` by default (the Backdrop rule above), never a runtime dependency on the `PERSONALSET`
-  folder under the operator's Documents. Feed it through the product wallpaper fit/crop path where practical, keep an
-  explicit caller override, and fail with an actionable message (or add one deliberate repo reference copy) if the asset
-  is absent, never a silent black. It is evidence presentation, not a pixel golden.
+- [~] **Visualizer Capture Studio uses a real SRPSS wallpaper (operator, 4 Dec; QoL):** built 22 Dec
+  ([Release Media](../Reference/Release_Media.md), "A wallpaper behind a capture"). The default is
+  `assets/usu/Usu_Underwater_Lab_1440p.png`, fitted through the product's wallpaper Fill crop, with a Wallpaper row to
+  choose another picture or the plain grey; release showcases keep their grey (operator, 17 Oct).
+  - [ ] Put the picture there: the repo has no copy (it is only in the operator's `PERSONALSET` folder, and `assets/usu`
+    is private on purpose, so none was committed). Until then the default stops with a message that says so.
+  - [ ] Unproven: a capture drawn over the picture (needs the native core; `tests/test_capture_studio_vulkan_gpu.py`).
 - [ ] **An orbit option in the Visualizer Capture Studio (operator, 18 Dec: "very nice ... when appropriate"; lower
   priority):** for the modes that have one, the camera's own orbit settings in the Capture Studio's GUI.
 
@@ -134,10 +137,11 @@ Guided Setup follow-ups and a theme catalogue release question.
   removed; the box was written from the slot alone. Fixed 22 Dec: the two ways left to lose it, a slot written
   without its name, and a profile from 5.1.3 or older that was on Custom
   ([Persisted Input Compatibility](../Architecture/Persisted_Input_Compatibility.md), "Visualizer preset references").
-- [ ] Guided Setup: the Ready summary lists the Borderless choice beside the other choices.
-- [ ] Guided Setup: the step label "Interaction" names both choices on its page (for example "Interaction and
-  Borders").
-- [ ] Unproven: a reader of the published theme catalogue after the dialog is destroyed
-  (`ui/onboarding/selection_pages.py`, `rederive_active_appearance` in `ui/appearance_selection.py`) sees only the
-  built-in and the active theme. Confirm each such reader publishes its own catalogue first or cannot run then; a
-  revert must never run after the dialog is destroyed.
+- [~] Guided Setup: the Ready summary lists the Borderless choice beside the other choices (22 Dec, "Widget borders").
+- [~] Guided Setup: the step label names both choices on its page: "Interaction and Borders" (22 Dec).
+- [~] No reader of the published theme catalogue runs after the Settings dialog is destroyed (proven 22 Dec, no code
+  changed). Guided Setup's Theme page, the Themes and General pages, Reset, Import and Undo are the dialog's own
+  widgets and calls. The session settles a theme written to the store alone before it deletes the dialog, and refuses
+  a revert from the moment the dialog finishes. What stays published is the active theme, which is then the stored
+  one. Bar: `test_a_close_settles_the_stored_theme_while_the_dialog_lives_and_no_revert_runs_after`
+  (`tests/test_settings_session_l2d_revert.py`, the real dialog; it fails without either step).

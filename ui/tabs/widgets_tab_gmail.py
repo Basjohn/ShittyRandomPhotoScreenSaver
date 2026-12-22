@@ -1142,8 +1142,8 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     opacity_row.addWidget(tab.gmail_bg_opacity_label)
 
     # Text color
-    color_row = _swatch_row(appearance_inner, "Text Color:")
-    tab.gmail_color_btn = ColorSwatchButton(title="Choose Gmail Text Color")
+    color_row = _swatch_row(appearance_inner, "Text Colour:")
+    tab.gmail_color_btn = ColorSwatchButton(title="Choose Gmail Text Colour")
     tab.gmail_color_btn.set_color(tab._gmail_color)
     tab.gmail_color_btn.color_changed.connect(
         lambda c: (setattr(tab, '_gmail_color', c), tab._save_settings())
@@ -1156,8 +1156,8 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     # normalized explicitly from General -> Style Overrides.
 
     # Background color
-    bg_color_row = _swatch_row(appearance_inner, "Background Color:")
-    tab.gmail_bg_color_btn = ColorSwatchButton(title="Choose Gmail Background Color")
+    bg_color_row = _swatch_row(appearance_inner, "Background Colour:")
+    tab.gmail_bg_color_btn = ColorSwatchButton(title="Choose Gmail Background Colour")
     tab.gmail_bg_color_btn.set_color(tab._gmail_bg_color)
     tab.gmail_bg_color_btn.color_changed.connect(
         lambda c: (setattr(tab, '_gmail_bg_color', c), tab._save_settings())
@@ -1166,8 +1166,8 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     bg_color_row.addStretch()
 
     # Border color
-    border_color_row = _swatch_row(appearance_inner, "Border Color:")
-    tab.gmail_border_color_btn = ColorSwatchButton(title="Choose Gmail Border Color")
+    border_color_row = _swatch_row(appearance_inner, "Border Colour:")
+    tab.gmail_border_color_btn = ColorSwatchButton(title="Choose Gmail Border Colour")
     tab.gmail_border_color_btn.set_color(tab._gmail_border_color)
     tab.gmail_border_color_btn.color_changed.connect(
         lambda c: (setattr(tab, '_gmail_border_color', c), tab._save_settings())
@@ -1207,8 +1207,8 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.gmail_show_separators.stateChanged.connect(tab._save_settings)
     sep_inner.addWidget(tab.gmail_show_separators)
 
-    sep_color_row = _swatch_row(sep_inner, "Separator Color:")
-    tab.gmail_separator_color_btn = ColorSwatchButton(title="Choose Separator Color")
+    sep_color_row = _swatch_row(sep_inner, "Separator Colour:")
+    tab.gmail_separator_color_btn = ColorSwatchButton(title="Choose Separator Colour")
     tab.gmail_separator_color_btn.set_color(tab._gmail_separator_color)
     tab.gmail_separator_color_btn.color_changed.connect(
         lambda c: (setattr(tab, '_gmail_separator_color', c), tab._save_settings())
@@ -1226,8 +1226,8 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     sep_thick_row.addWidget(create_inline_label("px"))
     sep_thick_row.addStretch()
 
-    bsep_color_row = _swatch_row(sep_inner, "Boundary Color:")
-    tab.gmail_boundary_separator_color_btn = ColorSwatchButton(title="Choose Boundary Separator Color")
+    bsep_color_row = _swatch_row(sep_inner, "Boundary Colour:")
+    tab.gmail_boundary_separator_color_btn = ColorSwatchButton(title="Choose Boundary Separator Colour")
     tab.gmail_boundary_separator_color_btn.set_color(tab._gmail_boundary_separator_color)
     tab.gmail_boundary_separator_color_btn.color_changed.connect(
         lambda c: (setattr(tab, '_gmail_boundary_separator_color', c), tab._save_settings())

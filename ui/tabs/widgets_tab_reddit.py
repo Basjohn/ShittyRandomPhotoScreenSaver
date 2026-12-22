@@ -280,8 +280,8 @@ def build_reddit_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     reddit_margin_row.addStretch()
 
     # Text color
-    reddit_color_row = _swatch_row(appearance_layout, "Text Color:")
-    tab.reddit_color_btn = ColorSwatchButton(title="Choose Reddit Text Color")
+    reddit_color_row = _swatch_row(appearance_layout, "Text Colour:")
+    tab.reddit_color_btn = ColorSwatchButton(title="Choose Reddit Text Colour")
     tab.reddit_color_btn.set_color(tab._reddit_color)
     tab.reddit_color_btn.color_changed.connect(
         lambda c: (setattr(tab, '_reddit_color', c), tab._save_settings())
@@ -332,8 +332,8 @@ def build_reddit_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     reddit_opacity_row.addWidget(tab.reddit_bg_opacity_label)
 
     # Background color
-    reddit_bg_color_row = _swatch_row(appearance_layout, "Background Color:")
-    tab.reddit_bg_color_btn = ColorSwatchButton(title="Choose Reddit Background Color")
+    reddit_bg_color_row = _swatch_row(appearance_layout, "Background Colour:")
+    tab.reddit_bg_color_btn = ColorSwatchButton(title="Choose Reddit Background Colour")
     tab.reddit_bg_color_btn.set_color(tab._reddit_bg_color)
     tab.reddit_bg_color_btn.color_changed.connect(
         lambda c: (setattr(tab, '_reddit_bg_color', c), tab._save_settings())
@@ -342,8 +342,8 @@ def build_reddit_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     reddit_bg_color_row.addStretch()
 
     # Border color
-    reddit_border_color_row = _swatch_row(appearance_layout, "Border Color:")
-    tab.reddit_border_color_btn = ColorSwatchButton(title="Choose Reddit Border Color")
+    reddit_border_color_row = _swatch_row(appearance_layout, "Border Colour:")
+    tab.reddit_border_color_btn = ColorSwatchButton(title="Choose Reddit Border Colour")
     tab.reddit_border_color_btn.set_color(tab._reddit_border_color)
     tab.reddit_border_color_btn.color_changed.connect(
         lambda c: (setattr(tab, '_reddit_border_color', c), tab._save_settings())

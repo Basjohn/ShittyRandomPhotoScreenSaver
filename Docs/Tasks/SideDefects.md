@@ -54,6 +54,10 @@ Studio tooltip failure, a rehearsal probe failure, an Extruded Bubble P repeat f
       with it QtQuick, QtQml and QtGui.
       `test_visualizer_engine_worker.py::test_the_worker_loads_no_gui_stack_in_a_production_spawn` fails. Fix: hold the
       block geometry where importing it loads no Quick item. Owner: Sphere's zones, still in work.
+- [ ] **Colour rows' labels do not line up with their neighbours (22 Dec, seen on Widgets > Clocks > Appearance).**
+      "Text Colour:" is a little smaller and starts 3 px left of "Surface Material:" below it: colour rows use
+      `add_swatch_label` (`SWATCH_LABEL_STYLE`, `ui/tabs/shared_styles.py`), every other row the form row label. Fix:
+      the form row label in both, checked on every tab with a colour row. Owner: Settings.
 - [ ] **Five more tests fail on main (22 Dec, the same on an untouched copy).** Extruded Bubble's paced worker session
       drops 0.05 to 0.11 s of audio (`test_visualizer_engine_paced.py`, cause not looked for). The habitat's sources do
       not bake as Vulkan GLSL and `neon_rain.py:47` calls `step_text` with an argument the checker cannot resolve

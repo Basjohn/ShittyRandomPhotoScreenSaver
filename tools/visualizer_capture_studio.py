@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (
 
 from visualizer_capture_core import (
     CaptureCancelled, CaptureError, CaptureOptions, DEFAULT_OUTPUT,
-    available_recordings, capture_webp, list_visualizer_cases,
+    available_recordings, available_wallpapers, capture_webp, list_visualizer_cases,
 )
 
 
@@ -142,7 +142,7 @@ class MainWindow(QMainWindow):
         left_layout.setSpacing(12)
         splitter.addWidget(left)
 
-        source_group = QGroupBox("1  ·  VISUALIZER & RECORDING")
+        source_group = QGroupBox("1  ·  VISUALIZER && RECORDING")
         sg = QGridLayout(source_group)
         sg.setHorizontalSpacing(12)
         sg.setVerticalSpacing(12)
@@ -166,6 +166,17 @@ class MainWindow(QMainWindow):
         sg.addWidget(QLabel("Recorded music"), 2, 0)
         sg.addWidget(self.recording_combo, 2, 1)
         sg.addWidget(self.reload_recordings_btn, 2, 2)
+        self.wallpaper_combo = QComboBox()
+        self.wallpaper_combo.setMinimumHeight(36)
+        self.wallpaper_combo.setToolTip("The picture behind the visualizer, fitted as the screensaver fits a wallpaper.")
+        for path in available_wallpapers():
+            self._add_wallpaper(path)
+        self.wallpaper_combo.addItem("Plain dark grey", "")
+        self.choose_wallpaper_btn = QPushButton("Browse…")
+        self.choose_wallpaper_btn.clicked.connect(self.choose_wallpaper)
+        sg.addWidget(QLabel("Wallpaper"), 3, 0)
+        sg.addWidget(self.wallpaper_combo, 3, 1)
+        sg.addWidget(self.choose_wallpaper_btn, 3, 2)
         sg.setColumnStretch(1, 1)
         left_layout.addWidget(source_group)
 
@@ -370,6 +381,24 @@ class MainWindow(QMainWindow):
             self.recording_combo.addItem("No recordings found in logs/visualizer_recordings", None)
         self.capture_btn.setEnabled(bool(self._catalogue) and bool(self.recording_combo.currentData()) and not self._busy())
 
+    def _add_wallpaper(self, path: Path) -> int:
+        self.wallpaper_combo.addItem(path.stem.replace("_", " "), str(path))
+        index = self.wallpaper_combo.count() - 1
+        self.wallpaper_combo.setItemData(index, str(path), Qt.ItemDataRole.ToolTipRole)
+        return index
+
+    def wallpaper(self) -> Path | None:
+        """The chosen picture; None is the plain dark grey."""
+        chosen = self.wallpaper_combo.currentData()
+        return Path(chosen) if chosen else None
+
+    def choose_wallpaper(self) -> None:
+        chosen, _filter = QFileDialog.getOpenFileName(
+            self, "Choose the wallpaper behind the capture", "", "Pictures (*.png *.jpg *.jpeg *.webp *.bmp)")
+        if chosen:
+            known = self.wallpaper_combo.findData(str(Path(chosen)))
+            self.wallpaper_combo.setCurrentIndex(known if known >= 0 else self._add_wallpaper(Path(chosen)))
+
     def choose_folder(self) -> None:
         chosen = QFileDialog.getExistingDirectory(self, "Choose WebP output folder", str(self.output_folder))
         if chosen:
@@ -397,7 +426,7 @@ class MainWindow(QMainWindow):
                 output_width=self.output_width.value(),
                 max_bytes=self.max_megabytes.value() * 1_000_000,
                 destination=self.output_folder,
-                accept_reduced_fps=self.allow_lower_fps.isChecked(),
+                accept_reduced_fps=self.allow_lower_fps.isChecked(), wallpaper=self.wallpaper(),
             )
             options.validate()
         except (CaptureError, ValueError, OSError) as exc:
@@ -408,6 +437,7 @@ class MainWindow(QMainWindow):
             f"{mode} / {variant} · {Path(recording_path).name}\n"
             f"Window: {options.start_seconds:.2f}–{options.start_seconds + options.duration_seconds:.2f}s · "
             f"requested {options.fps} fps · {options.output_width}px · cap {options.max_bytes:,} bytes\n"
+            f"Wallpaper: {self.wallpaper_combo.currentText()}\n"
             "Offscreen engine: release_media.py. No source settings changed.\n"
         )
         self.reload_catalogue_btn.setEnabled(False)

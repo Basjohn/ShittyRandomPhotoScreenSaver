@@ -411,8 +411,8 @@ def build_media_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     media_margin_row.addWidget(margin_px)
     media_margin_row.addStretch()
 
-    media_color_row = _swatch_row(appearance_layout, "Text Color:")
-    tab.media_color_btn = ColorSwatchButton(title="Choose Spotify Text Color")
+    media_color_row = _swatch_row(appearance_layout, "Text Colour:")
+    tab.media_color_btn = ColorSwatchButton(title="Choose Spotify Text Colour")
     tab.media_color_btn.set_color(tab._media_color)
     tab.media_color_btn.color_changed.connect(
         lambda c: (setattr(tab, '_media_color', c), tab._save_settings())
@@ -471,8 +471,8 @@ def build_media_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.media_bg_opacity_label.setMinimumWidth(50)
     media_opacity_row.addWidget(tab.media_bg_opacity_label)
 
-    media_bg_color_row = _swatch_row(_mbg_layout, "Background Color:")
-    tab.media_bg_color_btn = ColorSwatchButton(title="Choose Spotify Background Color")
+    media_bg_color_row = _swatch_row(_mbg_layout, "Background Colour:")
+    tab.media_bg_color_btn = ColorSwatchButton(title="Choose Spotify Background Colour")
     tab.media_bg_color_btn.set_color(tab._media_bg_color)
     tab.media_bg_color_btn.color_changed.connect(
         lambda c: (setattr(tab, '_media_bg_color', c), tab._save_settings())
@@ -480,8 +480,8 @@ def build_media_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     media_bg_color_row.addWidget(tab.media_bg_color_btn)
     media_bg_color_row.addStretch()
 
-    media_border_color_row = _swatch_row(_mbg_layout, "Border Color:")
-    tab.media_border_color_btn = ColorSwatchButton(title="Choose Spotify Border Color")
+    media_border_color_row = _swatch_row(_mbg_layout, "Border Colour:")
+    tab.media_border_color_btn = ColorSwatchButton(title="Choose Spotify Border Colour")
     tab.media_border_color_btn.set_color(tab._media_border_color)
     tab.media_border_color_btn.color_changed.connect(
         lambda c: (setattr(tab, '_media_border_color', c), tab._save_settings())
@@ -510,9 +510,9 @@ def build_media_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.media_show_background.stateChanged.connect(lambda: _update_media_bg_visibility(tab))
     _update_media_bg_visibility(tab)
 
-    media_volume_track_row = _swatch_row(volume_layout, "Track Color:")
+    media_volume_track_row = _swatch_row(volume_layout, "Track Colour:")
     tab.media_volume_track_color_btn = ColorSwatchButton(
-        title="Choose App Volume Track Color", show_alpha=True
+        title="Choose App Volume Track Colour", show_alpha=True
     )
     tab.media_volume_track_color_btn.set_color(
         getattr(tab, '_media_volume_track_color', tab._color_from_default('media', 'spotify_volume_track_color'))
@@ -523,9 +523,9 @@ def build_media_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     media_volume_track_row.addWidget(tab.media_volume_track_color_btn)
     media_volume_track_row.addStretch()
 
-    media_volume_fill_row = _swatch_row(volume_layout, "Fill Color:")
+    media_volume_fill_row = _swatch_row(volume_layout, "Fill Colour:")
     tab.media_volume_fill_color_btn = ColorSwatchButton(
-        title="Choose Spotify Volume Fill Color", show_alpha=True
+        title="Choose Spotify Volume Fill Colour", show_alpha=True
     )
     tab.media_volume_fill_color_btn.set_color(getattr(tab, '_media_volume_fill_color', tab._color_from_default('media', 'spotify_volume_fill_color')))
     tab.media_volume_fill_color_btn.color_changed.connect(
@@ -534,9 +534,9 @@ def build_media_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     media_volume_fill_row.addWidget(tab.media_volume_fill_color_btn)
     media_volume_fill_row.addStretch()
 
-    media_volume_border_row = _swatch_row(volume_layout, "Outline Color:")
+    media_volume_border_row = _swatch_row(volume_layout, "Outline Colour:")
     tab.media_volume_border_color_btn = ColorSwatchButton(
-        title="Choose Spotify Volume Outline Color", show_alpha=True
+        title="Choose Spotify Volume Outline Colour", show_alpha=True
     )
     tab.media_volume_border_color_btn.set_color(tab._media_volume_border_color)
     tab.media_volume_border_color_btn.color_changed.connect(
@@ -626,9 +626,9 @@ def build_media_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     progress_height_row.addWidget(_inline_label("px"))
     progress_height_row.addStretch()
 
-    progress_track_row = _swatch_row(progress_options_layout, "Track Color:")
+    progress_track_row = _swatch_row(progress_options_layout, "Track Colour:")
     tab.media_playback_progress_track_color_btn = ColorSwatchButton(
-        title="Choose Media Seek Track Color", show_alpha=True
+        title="Choose Media Seek Track Colour", show_alpha=True
     )
     tab.media_playback_progress_track_color_btn.set_color(
         getattr(tab, '_media_progress_track_color', tab._color_from_default('media', 'playback_progress_track_color'))
@@ -642,9 +642,9 @@ def build_media_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     progress_track_row.addWidget(tab.media_playback_progress_track_color_btn)
     progress_track_row.addStretch()
 
-    progress_fill_row = _swatch_row(progress_options_layout, "Fill Color:")
+    progress_fill_row = _swatch_row(progress_options_layout, "Fill Colour:")
     tab.media_playback_progress_fill_color_btn = ColorSwatchButton(
-        title="Choose Media Playback Progress Fill Color", show_alpha=True
+        title="Choose Media Playback Progress Fill Colour", show_alpha=True
     )
     tab.media_playback_progress_fill_color_btn.set_color(tab._media_progress_fill_color)
     tab.media_playback_progress_fill_color_btn.color_changed.connect(
@@ -667,9 +667,9 @@ def build_media_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     )
     progress_options_layout.addWidget(tab.media_playback_progress_shadow_enabled)
 
-    progress_shadow_row = _swatch_row(progress_options_layout, "Shadow Color:")
+    progress_shadow_row = _swatch_row(progress_options_layout, "Shadow Colour:")
     tab.media_playback_progress_shadow_color_btn = ColorSwatchButton(
-        title="Choose Media Seek Shadow Color", show_alpha=True
+        title="Choose Media Seek Shadow Colour", show_alpha=True
     )
     tab.media_playback_progress_shadow_color_btn.set_color(
         getattr(tab, '_media_progress_shadow_color', tab._color_from_default('media', 'playback_progress_shadow_color'))
@@ -694,9 +694,9 @@ def build_media_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     )
     progress_options_layout.addWidget(tab.media_playback_progress_glow_enabled)
 
-    progress_glow_row = _swatch_row(progress_options_layout, "Glow Color:")
+    progress_glow_row = _swatch_row(progress_options_layout, "Glow Colour:")
     tab.media_playback_progress_glow_color_btn = ColorSwatchButton(
-        title="Choose Media Playback Progress Glow Color", show_alpha=True
+        title="Choose Media Playback Progress Glow Colour", show_alpha=True
     )
     tab.media_playback_progress_glow_color_btn.set_color(tab._media_progress_glow_color)
     tab.media_playback_progress_glow_color_btn.color_changed.connect(

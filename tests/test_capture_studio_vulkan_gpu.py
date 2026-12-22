@@ -13,6 +13,8 @@ import numpy as np
 from PIL import Image
 
 MODE = "extruded_bubble"
+#: Any tracked photograph: the subject is that a picture stands behind the capture, not which.
+WALLPAPER = Path(__file__).resolve().parents[1] / "ui/assets/onboarding/source/transition_destination.png"
 
 
 def test_the_capture_studio_captures_a_mode_only_vulkan_draws(tmp_path: Path):
@@ -23,7 +25,8 @@ def test_the_capture_studio_captures_a_mode_only_vulkan_draws(tmp_path: Path):
     assert variants, f"the catalogue lists no {MODE} look"
     assert recordings, "no canonical recording in logs/visualizer_recordings"
     result = capture_webp(CaptureOptions(MODE, variants[0], recordings[0], start_seconds=10.0, duration_seconds=1.0,
-                                         fps=12, capture_width=480, output_width=320, destination=tmp_path))
+                                         fps=12, capture_width=480, output_width=320, destination=tmp_path,
+                                         wallpaper=WALLPAPER))
     output = Path(result["output_path"])
     assert output.is_file() and output.parent == tmp_path
     with Image.open(output) as image:
@@ -33,6 +36,9 @@ def test_the_capture_studio_captures_a_mode_only_vulkan_draws(tmp_path: Path):
             frames.append(np.asarray(image.convert("RGB"), dtype=np.int16))
     assert len(frames) >= 10
     assert frames[0].std() > 4.0                                          # a scene, not the empty stage
+    edge = np.concatenate([frames[0][0], frames[0][-1], frames[0][:, 0], frames[0][:, -1]])
+    from tools.release_media import VISUALIZER_BACKGROUND
+    assert np.abs(edge - np.asarray(VISUALIZER_BACKGROUND)).max() > 24    # the margin shows the picture, not grey
     assert np.abs(frames[0] - frames[-1]).max() > 24                      # and it moves with the music
 
 
