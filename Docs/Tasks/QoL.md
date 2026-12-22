@@ -122,12 +122,13 @@ Guided Setup follow-ups and a theme catalogue release question.
     updates immediately; profile/capability/generation guards refuse stale or unavailable selector actions; no-op
     Settings changes move no revision; repeated open/change/close creates no recurring model/timer work. Use synthetic
     test-owned presets/layout slots, never mutable operator content as a regression fixture.
-- [ ] **Visualizer Capture Studio uses a real SRPSS wallpaper (operator, 4 Dec; QoL):** replace the stock/black
-  background of `tools/visualizer_capture_studio.py` / `visualizer_capture_core.py` evidence with the repo-owned
-  `Usu_Underwater_Lab_1440p.png` by default (the Backdrop rule above), never a runtime dependency on the `PERSONALSET`
-  folder under the operator's Documents. Feed it through the product wallpaper fit/crop path where practical, keep an
-  explicit caller override, and fail with an actionable message (or add one deliberate repo reference copy) if the asset
-  is absent, never a silent black. It is evidence presentation, not a pixel golden.
+- [~] **Visualizer Capture Studio uses a real SRPSS wallpaper (operator, 4 Dec; QoL):** built 22 Dec
+  ([Release Media](../Reference/Release_Media.md), "A wallpaper behind a capture"). The default is
+  `assets/usu/Usu_Underwater_Lab_1440p.png`, fitted through the product's wallpaper Fill crop, with a Wallpaper row to
+  choose another picture or the plain grey; release showcases keep their grey (operator, 17 Oct).
+  - [ ] Put the picture there: the repo has no copy (it is only in the operator's `PERSONALSET` folder, and `assets/usu`
+    is private on purpose, so none was committed). Until then the default stops with a message that says so.
+  - [ ] Unproven: a capture drawn over the picture (needs the native core; `tests/test_capture_studio_vulkan_gpu.py`).
 - [ ] **An orbit option in the Visualizer Capture Studio (operator, 18 Dec: "very nice ... when appropriate"; lower
   priority):** for the modes that have one, the camera's own orbit settings in the Capture Studio's GUI.
 
