@@ -162,6 +162,7 @@ float beads(vec3 a) {      // drops standing on the steel: how high here (0..1)
     vec2 u = vec2(atan(a.z, a.x) * 0.064, a.y) / 0.0085; u.y += 9.0 * h3(ivec3(int(floor(u.x)), 4, 62)).x; ivec2 c = ivec2(floor(u)); vec3 h = h3(ivec3(c, 61)); if (h.z < 0.80) return 0.0;
     float r = mix(0.12, 0.34, h.x * h.x); vec2 d = (u - vec2(c) - mix(vec2(r), vec2(1.0 - r), h.yx)) * vec2(1.0, 0.82); float k = max(1.0 - dot(d, d) / (r * r), 0.0); return k * (2.0 - k) * r / 0.34;
 }
+float flaked(vec3 p) { return fbm3(ASKEW * p * vec3(15.0, 9.0, 15.0) + 5.0) + 0.16 * (vnoise3(p * 90.0) - 0.5) + 0.10 * smoothstep(0.75, 0.15, p.y - KERB_H); }      // where the post's paint has come off (over .53)
 float mapNear(vec3 p, inout int id, float d) {
     // the wall at the left with its plinth
     vec3 q = p - vec3(-2.36, 0.0, 3.95); q.x += 0.52 * (p.z - 3.2);
@@ -193,8 +194,11 @@ float mapNear(vec3 p, inout int id, float d) {
         if (t < d) { d = t; id = ZINC; }
     }
     // the post
-    float post = tube(p - vec3(-0.12, 2.0, 4.5), 0.062, 4.0) + 0.0016 * fbm3(p * 24.0);
-    post = min(post, tube(p - vec3(-0.12, KERB_H + 0.02, 4.5), 0.095, 0.02) - 0.01);
+    vec3 o_ = p - vec3(-0.12, KERB_H, 4.5); float post = tube(o_ - vec3(0.0, 2.0, 0.0), 0.060, 4.0) + 0.0022 * fbm3(p * 24.0);
+    if (post < 0.12) {      // cast iron: a foot with eight sides, a ring over it, paint standing up where it has not come off yet
+        vec2 e_ = abs(o_.xz); float eight = max(max(e_.x, e_.y), dot(e_, vec2(0.7071))) - mix(0.092, 0.074, smoothstep(0.0, 0.50, o_.y)); post = smin(post, max(eight, o_.y - 0.52) + 0.004 * vnoise3(p * 31.0), 0.020);
+        post = min(post, tube(o_ - vec3(0.0, 0.545, 0.0), 0.078, 0.012) - 0.006); post = min(post, max(max(e_.x, e_.y), dot(e_, vec2(0.7071))) - 0.112 > o_.y - 0.030 ? max(max(e_.x, e_.y), dot(e_, vec2(0.7071))) - 0.112 : o_.y - 0.030);
+        post += 0.0016 * smoothstep(0.50, 0.56, flaked(p)) - 0.0012 * beads(o_); }
     if (post < d) { d = post; id = POST; }
     if (gCoarse) return d;
     for (int i = 0; i < 4; ++i) {      // grass where nobody treads: at the wall's foot and in the seams
@@ -455,6 +459,9 @@ Stuff stuffAt(vec3 p, inout int id, float t) {
         vec2 q = abs(fract(p.xz * mat2(0.934, -0.358, 0.358, 0.934) / vec2(0.9, 0.6)) - 0.5); s.colour = vec3(0.10, 0.098, 0.095) * (0.5 + 0.8 * fbm(p.xz * 6.0)) * (1.0 - 0.7 * smoothstep(0.47, 0.5, max(q.x, q.y))); s.rough = 0.7; s.film = 0.55 * smoothstep(0.42, 0.58, fbm(p.xz * 1.6)); s.glow = s.colour * vec3(0.150, 0.138, 0.124) + vec3(0.0105, 0.0100, 0.0095) * smoothstep(0.6, 0.2, s.normal.y);
     } else if (id == GRASS) { s.colour = vec3(0.050, 0.070, 0.018) * (0.5 + 1.0 * vnoise3(p * 40.0)); s.rough = 0.55; s.soak = 0.3;
     } else { float wear = fbm3(p * vec3(16.0, 7.0, 16.0)); s.colour = mix(vec3(0.050, 0.048, 0.046), vec3(0.095, 0.042, 0.020), smoothstep(0.52, 0.66, wear)) * (0.5 + 0.9 * fbm3(p * 9.0));
+        if (p.z < 8.0) { vec3 a = p - vec3(-0.12, KERB_H, 4.5); vec2 rim = normalize(a.xz + 1e-5); float off = smoothstep(0.50, 0.56, flaked(p)), streak = fbm3(vec3(rim * 11.0, p.y * 0.8)), d_ = vnoise3(ASKEW * p * 120.0) + 0.8 * fbm3(ASKEW * p * 33.0) - 0.5 * off, e_ = vnoise3(ASKEW * (p + vec3(0.0024, 0.0016, -0.0010)) * 120.0) + 0.8 * fbm3(ASKEW * (p + vec3(0.0024, 0.0016, -0.0010)) * 33.0) - 0.5 * smoothstep(0.50, 0.56, flaked(p + vec3(0.0024, 0.0016, -0.0010)));
+            float rake = clamp(1.0 + 1.5 * (d_ - e_), 0.30, 2.1), lit = smoothstep(-0.05, 0.98, s.normal.x) * mix(1.0, 0.55, smoothstep(2.6, 0.4, p.y)); s.colour = mix(vec3(0.034, 0.038, 0.036) * (0.6 + 0.8 * streak), mix(vec3(0.080, 0.036, 0.018), vec3(0.030, 0.022, 0.017), vnoise3(p * 44.0)), off) * (0.7 + 0.6 * vnoise3(p * 150.0)) * (1.0 - 0.45 * smoothstep(0.50, 0.64, streak)); s.rough = mix(0.62, 0.92, off); s.f0 = 0.022; s.soak = 0.4;
+            float drops = smoothstep(0.0, 0.3, beads(a)), run = smoothstep(0.60, 0.72, fbm3(vec3(rim * 21.0, p.y * 0.6 + 4.0))); s.glow = s.colour * rake * (vec3(0.150, 0.155, 0.160) + AMBER * vec3(1.05, 1.45, 3.2) * lit * lit) + (AMBER * vec3(0.070, 0.085, 0.140) * pow(lit, 5.0) + vec3(0.0030, 0.0040, 0.0048) * (1.0 - lit)) * (run + 1.4 * drops) * (1.0 - 0.6 * off); return s; }
         if (p.z < 8.0) { float paper = smoothstep(0.0, 0.01, abs(p.y - 1.62) * -1.0 + 0.10 + 0.012 * vnoise3(p * 30.0)) + smoothstep(0.0, 0.01, abs(p.y - 0.98) * -1.0 + 0.055 + 0.02 * vnoise3(p * 21.0)); s.colour = mix(s.colour, vec3(0.070, 0.060, 0.050) * (0.35 + 0.9 * vnoise3(p * vec3(60.0, 90.0, 60.0))), clamp(paper, 0.0, 1.0) * smoothstep(0.30, 0.46, fbm3(p * 11.0 + 5.0))); }
         if (p.z > 30.0) for (int i = 1; i < 7; ++i) { if (i == 5) continue; vec3 to = LAMP[i].at - p; float d2 = dot(to, to); s.glow += (i == 3 || i == 6 ? vec3(0.02, 0.13, 0.26) : AMBER * 0.45) * exp(-0.55 * sqrt(d2)); }
         if (p.z < 8.0) s.colour *= 0.40; s.f0 = p.z < 8.0 ? 0.035 : 0.06; s.rough = p.z > 12.0 ? 0.6 : mix(0.42, 0.8, smoothstep(0.46, 0.62, wear)); if (p.z < 8.0) s.normal = normalize(s.normal + 0.20 * (vec3(vnoise3(p * 34.0), 0.5, vnoise3(p * 34.0 + 31.0)) - 0.5)); }
@@ -572,7 +579,7 @@ vec3 trace(vec3 o, vec3 v) {
             float t2, past = hop == 0 && id == WALL && p.z > 3.5 ? 1.2 : 0.0; if (seek(p + w * past, w, far - 0.45 - past, t2) && t2 < far - 0.5 - past) continue;      // the near post draws no ruled line on the pier
             if (hop == 0) gReach[i] = 4.0;
             vec3 add = through * f * LAMP[i].light * clear(far) / (pl + pb) * (hop == 0 ? 4.0 : float(LAMPS));
-            if (hop == 0 && (i == 5 || i == 7)) { if (id == ZINC) add *= 0.20; else if (id == WALL) add *= 0.16; else if (id == SLAB || id == KERB) add = mix(add, dot(add, vec3(0.33)) * vec3(0.92, 1.0, 1.08), 0.45) * 0.72; } sum += tame(add, hop > 0 ? 1.4 : gFar > 30.0 ? 1.5 : 400.0);
+            if (hop == 0 && (i == 5 || i == 7)) { if (id == ZINC) add *= 0.20; else if (id == POST) add *= 0.10; else if (id == WALL) add *= 0.16; else if (id == SLAB || id == KERB) add = mix(add, dot(add, vec3(0.33)) * vec3(0.92, 1.0, 1.08), 0.45) * 0.72; } sum += tame(add, hop > 0 ? 1.4 : gFar > 30.0 ? 1.5 : 400.0);
         }
         vec3 w;
         if (rnd() < q.mirror) w = reflect(v, bend(n, v, q.a));

@@ -7,6 +7,8 @@ A new member of the drawing is a line in the schema's ``MEMBERS`` and a line in 
 """
 from __future__ import annotations
 
+import math
+
 from functools import lru_cache
 from typing import Any
 
@@ -100,7 +102,7 @@ def lamp_light(state: Any) -> tuple[float, ...]:
     """Each lamp's light now, four numbers a lamp: its colour, and what the voice or a hit makes of it."""
     read = state.parameters
     low, span = VOICE_SCALE
-    moved = {"voice": max(0.0, min(1.0, (state.voice - low) / span)), "kick": state.kick, "snare": state.snare}
+    moved = {"voice": 1.0 - math.exp(-(1.35 * max(0.0, state.voice - low) / span) ** 1.3), "kick": state.kick, "snare": state.snare}
     amount = {"voice": float(read["concrete_rain_voice_light"])}
     amount["kick"] = amount["snare"] = float(read["concrete_rain_hit_light"])
     out: list[float] = []
