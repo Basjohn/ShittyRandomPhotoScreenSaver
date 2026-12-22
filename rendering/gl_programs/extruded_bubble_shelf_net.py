@@ -35,7 +35,7 @@ def _waves() -> str:
     return f"const int NET_WAVES = {_WAVES};\nconst vec4 NET_WAVE[NET_WAVES] = vec4[NET_WAVES](" + ", ".join(rows) + ");\n"
 
 
-NET_VERTEX = "#version 460 core\nuniform float uSurfaceTravel;\n" + _waves() + f"""
+_NET_VERTEX = "#version 460 core\nuniform float uSurfaceTravel;\n" + _waves() + f"""
 const int NET_CELLS = {NET_CELLS};
 const float NET_MARGIN = {NET_MARGIN};
 const vec2 NET_DEPTHS = vec2({NET_DEPTHS[0]}, {NET_DEPTHS[1]});
@@ -56,7 +56,7 @@ void main() {
     gl_Position = vec4((from + NET_DEPTHS[deep] * bent) * 2.0 - 1.0, 0.0, 1.0);
 }
 """
-NET_FRAGMENT = f"""#version 460 core
+_NET_FRAGMENT = f"""#version 460 core
 in vec2 vFrom;
 in float vDeep;
 layout(location=0) out vec4 FragColor;
@@ -100,7 +100,7 @@ def net_instances() -> int:
 
 
 def net_family():
-    return portable_family({"net_vertex": NET_VERTEX, "net": NET_FRAGMENT}, (("net_vertex", ("net",)),), block="EbShelfNet", samplers={})
+    return portable_family({"net_vertex": _NET_VERTEX, "net": _NET_FRAGMENT}, (("net_vertex", ("net",)),), block="EbShelfNet", samplers={})
 
 
 __all__ = ["NET", "NET_ACROSS", "NET_READ_GLSL", "NET_SIDE", "net_family", "net_instances", "net_vertices"]

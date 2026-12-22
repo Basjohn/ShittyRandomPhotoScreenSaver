@@ -26,7 +26,7 @@ from rendering.gl_programs.extruded_bubble_light_grid import (
     SHADE, SHADE_COUNT, SHADE_GRID_GLSL, SHADE_SIZE,
 )
 from rendering.gl_programs.extruded_bubble_relief import BLADE_GLSL, RELIEF_COMPUTE, STONE_GLSL
-from rendering.gl_programs.portable import portable_family
+from rendering.gl_programs.portable import AsWritten, portable_family
 from rendering.gl_programs.scene3d import SCENE3D_HASH_GLSL, SCENE_OIT_GLSL
 from rendering.gl_programs.scene3d_sky import SCENE3D_SKY_GLSL
 from rendering.gl_programs.scene3d_water import SCENE3D_WATER_GLSL
@@ -1159,9 +1159,9 @@ void main() {
 """
 
 #: Each stage as written, before its uniforms are one block (``extruded_bubble_shelf`` builds its own family of them).
-HABITAT_SOURCES = {"rock_vertex": ROCK_VERTEX, "stem_vertex": STEM_VERTEX, "leaf_vertex": LEAF_VERTEX,
-                   "near_vertex": NEAR_VERTEX,
-                   "rock": ROCK_FRAGMENT, "stem": STEM_FRAGMENT, "leaf": LEAF_FRAGMENT, "near": NEAR_FRAGMENT}
+HABITAT_SOURCES = AsWritten({"rock_vertex": ROCK_VERTEX, "stem_vertex": STEM_VERTEX, "leaf_vertex": LEAF_VERTEX,
+                             "near_vertex": NEAR_VERTEX, "rock": ROCK_FRAGMENT, "stem": STEM_FRAGMENT,
+                             "leaf": LEAF_FRAGMENT, "near": NEAR_FRAGMENT})
 _FAMILY, HABITAT_BLOCK = portable_family(
     HABITAT_SOURCES,
     (("rock_vertex", ("rock",)), ("stem_vertex", ("stem",)), ("leaf_vertex", ("leaf",)), ("near_vertex", ("near",))),

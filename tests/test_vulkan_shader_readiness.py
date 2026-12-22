@@ -23,6 +23,7 @@ from tools.vulkan_shader_readiness import (
     ROOT,
     _compute_sources,
     _qsb,
+    as_written_stages,
     check,
     compile_source,
     composer_parts,
@@ -80,6 +81,28 @@ def test_every_shader_source_bakes_or_is_on_the_ratchet(rows):
     fixed = sorted(listed - set(failing))
     assert not new, f"these sources do not bake for every qsb target (make them Vulkan GLSL; never list them): {new}"
     assert not fixed, f"these listed sources bake now (or are gone): remove them from the ratchet: {fixed}"
+
+
+def test_what_is_only_converted_could_not_ship_and_what_ships_is_checked():
+    # A stage in an ``AsWritten`` table is left out for one reason: Vulkan cannot take it as it stands. One that could
+    # be drawn as it is would be a shader hidden from this check. The packs' own texts are all in it.
+    written = as_written_stages()
+    assert written and all(static_causes(text, stage_of(text)) for text in written.values())
+    texts = {source.text for source in discover()[0]}
+    assert not texts & set(written.values())
+    from rendering.native import extruded_bubble_shaders, shockwave_grid_shaders
+
+    for module in (extruded_bubble_shaders, shockwave_grid_shaders):
+        assert set(module.shader_files().values()) <= texts
+
+
+def test_a_mesh_or_task_stage_is_compiled_as_one(tmp_path):
+    from rendering.gl_programs.waveform_stones import MESH, TASK
+
+    assert (stage_of(MESH), stage_of(TASK)) == ("mesh", "task")
+    for text, stage in ((MESH, "mesh"), (TASK, "task")):
+        assert compile_source(_require_qsb(), text, tmp_path / f"stones.{stage}")[0]
+        assert not compile_source(_require_qsb(), text.replace("void main(", "void main(int no", 1), tmp_path / f"broken.{stage}")[0]
 
 
 def test_the_ratchet_is_grouped_by_mode_in_n5_order():
