@@ -70,6 +70,8 @@ STRIPES, STRIPE_TURN = ((-0.28, 6.60), (0.10, 8.26)), -0.496
 ROW_SECONDS = 0.07
 #: A kick above this strength throws a second, smaller drop beside the first.
 HEAVY_KICK = 0.7
+#: How much more water a kick's drop throws than one of a snare's row: it is one drop and must be the road's largest.
+KICK_THROWS = 1.9
 
 
 @dataclass(frozen=True, slots=True)
@@ -110,10 +112,11 @@ def kick_drops(number: int, strength: float) -> tuple[tuple[float, float, float,
     across, away = (0.5 + number * 0.7548777) % 1.0, (0.5 + number * 0.5698403) % 1.0
     z = 2.2 + 2.6 * away
     x = KERB[0] + KERB[1] * z + 0.25 + (1.0 + 0.35 * z) * across
-    first = (x, z, strength, 0.0)
+    thrown = KICK_THROWS * strength
+    first = (x, z, thrown, 0.0)
     if strength <= HEAVY_KICK:
         return (first,)
-    return (first, (x + (0.35 if across < 0.5 else -0.35), z + 0.3 * (away - 0.5) + 0.2, 0.5 * strength, 0.035))
+    return (first, (x + (0.35 if across < 0.5 else -0.35), z + 0.3 * (away - 0.5) + 0.2, 0.5 * thrown, 0.035))
 
 
 def snare_drops(seed: int, number: int, strength: float) -> tuple[tuple[float, float, float, float], ...]:

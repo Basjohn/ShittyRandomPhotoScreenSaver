@@ -61,7 +61,7 @@ void main() {
         float near = smoothstep(0.075, 0.0, pavement(g).x); vec3 p = vec3(g.x, y, g.y); place(p - vec3(0.014, 0.0, -0.004), p, mix(0.0085, mix(0.0130, 0.0275, heap), e.z * e.z) * (crosses ? 0.85 : 1.0), crosses ? 0.20 : 0.34, (0.12 + 0.60 * near * e.y), mix(0.40, 0.62, near) * smoothstep(0.0, 0.12, t) * smoothstep(1.0, 0.6, t)); return;
     }
     n -= BOIL; int which = n / EACH; n -= which * EACH; vec4 one = u_strikes[which]; float age = one.w; if (one.z <= 0.0 || age > 0.42) { hide(); return; }
-    float strong = min(one.z, 2.0), grown = sqrt(strong), edge = pavement(one.xy).x, serial = floor(mod(abs(one.x * 7919.0) + abs(one.y * 104729.0), 8191.0)); own = h3(ivec3(int(serial), 5, 77)); float low = own.x < 0.40 ? (edge < 0.0 ? 1.12 : 0.80) : 1.0, fades = exp(-age / 0.30) * smoothstep(0.0, 0.012, age);
+    float strong = heavyAs(one), grown = sqrt(strong), edge = pavement(one.xy).x, serial = floor(mod(abs(one.x * 7919.0) + abs(one.y * 104729.0), 8191.0)); own = h3(ivec3(int(serial), 5, 77)); float low = own.x < 0.40 ? (edge < 0.0 ? 1.12 : 0.80) : 1.0, fades = exp(-age / 0.30) * smoothstep(0.0, 0.012, age);
     vec2 it = abs(TURN * one.xy - vec2(0.86, 2.95)) - vec2(0.29, 0.40); if (max(it.x, it.y) < 0.0) { hide(); return; }      // over the grate there is nothing to throw up
     vec3 at3 = vec3(one.x, edge < 0.0 ? KERB_H : roadHeight(one.xy, edge) + 0.002, one.y); vec2 lean = vec2(cos(6.2832 * own.z), sin(6.2832 * own.z)) * 0.30 * fract(own.x * 5.7); float up_ = mix(1.05, 1.60, own.y) * grown * low, wide_ = mix(0.40, 0.78, fract(own.y * 7.3)) * grown / low, root = 0.026 * grown;
     vec3 r = h3(ivec3(n, int(serial), 611)), e = h3(ivec3(n, int(serial), 613));

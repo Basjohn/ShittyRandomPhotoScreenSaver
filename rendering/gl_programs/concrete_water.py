@@ -138,7 +138,7 @@ vec3 strikeSlope(vec2 p, float px) {
     for (int i = 0; i < STRIKES; ++i) { vec4 one = u_strikes[i]; if (one.z <= 0.0) continue; vec2 q = p - one.xy; float r2 = dot(q, q); if (r2 < 1.4) s += crownRings(q, one.w, one.z, px);
         // A heavy one also sends a swell over the whole road, which no eye has to look for.
         float heavy = smoothstep(0.35, 1.0, one.z), r = sqrt(r2) * (1.0 + 0.10 * (vnoise(p * 0.9 + one.xy) - 0.5)), front = 0.10 + 5.2 * one.w / (1.0 + 0.9 * one.w), wide = 0.07 + 0.075 * front, x = (r - front) / wide; if (heavy <= 0.0 || abs(x) > 3.5) continue;
-        float high = heavy * 0.10 * (0.5 + vnoise(p * 2.3)) * smoothstep(0.0, 0.03, one.w) * exp(-2.3 * one.w) * exp(-0.6 * x * x), seen = 1.0 - smoothstep(0.3, 1.2, px / wide);
+        float high = heavy * 0.17 * (0.5 + vnoise(p * 2.3)) * smoothstep(0.0, 0.03, one.w) * exp(-2.3 * one.w) * exp(-0.6 * x * x), seen = 1.0 - smoothstep(0.3, 1.2, px / wide);
         s += vec3(q / max(r, 1e-3) * high * cos(2.4 * x) * seen, 0.25 * high * high * (1.0 - seen * seen)); }
     return s;
 }
@@ -234,7 +234,7 @@ float veil(vec2 at, float t, float rain) {      // near ones broad and faint, fa
     return sum;
 }
 vec3 falls(ivec2 at, vec2 px, float away, vec4 shown) {
-    vec3 c = veil(vec2(at), away, u_water.y) * shown.rgb;
+    vec3 c = veil(vec2(at), away, u_water.y) * (1.0 + 0.9 * smoothstep(0.35, 0.95, u_water.y)) * shown.rgb;
     {      // rain bursting on the stone round the pole's foot: grains of water that take the cool light from one side, the lamps from the other
         vec3 foot_ = vec3(-0.12, KERB_H, 4.5) - u_street_eye.xyz; vec2 mid_ = viewPlace(foot_); float metre = length(viewPlace(foot_ + vec3(0.1, 0.0, 0.0)) - mid_) * 10.0; vec2 q = (px - mid_) / metre;
         if (abs(q.x) < 0.30 && q.y > -0.10 && q.y < 0.16 && away > 4.2) { float thick = (0.10 + 0.90 * smoothstep(0.050, 0.075, abs(q.x))) * exp(-pow(max(abs(q.x) - 0.075, 0.0) / 0.085, 2.0)) * exp(-max(q.y, 0.0) / 0.020) * smoothstep(-0.10, -0.02, q.y) * smoothstep(0.30, 0.65, vnoise(q * 21.0 + floor(u_water.x * 4.0))) * (0.4 + 0.6 * u_water.y);
