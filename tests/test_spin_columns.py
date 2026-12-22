@@ -121,7 +121,7 @@ def test_no_settings_spin_box_is_pinned_under_its_hint_or_split_from_its_column(
     from PySide6.QtWidgets import QApplication
     from core.animation import AnimationManager
     from core.settings.settings_manager import SettingsManager
-    from ui.settings_control_columns import spin_column
+    from ui.settings_control_columns import _QWIDGETSIZE_MAX, spin_column
     from ui.settings_dialog import SettingsDialog
 
     app = QApplication.instance() or QApplication([])
@@ -140,6 +140,8 @@ def test_no_settings_spin_box_is_pinned_under_its_hint_or_split_from_its_column(
             name = (spin.objectName() or type(spin).__name__)
             if spin.maximumWidth() < hint or spin.minimumWidth() < hint:
                 offenders.append(f"{name}: pinned under its hint")
+            if spin.maximumWidth() < _QWIDGETSIZE_MAX:
+                offenders.append(f"{name}: its tab fixes its width")
             members = spin_column(spin)
             if len({m.minimumWidth() for m in members}) != 1:
                 offenders.append(f"{name}: column minimum widths differ")

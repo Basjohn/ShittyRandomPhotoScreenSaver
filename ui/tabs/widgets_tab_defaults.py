@@ -44,7 +44,6 @@ from core.cache_maintenance import (
 )
 from core.logging.logger import get_logger
 from core.threading.manager import ThreadManager
-from ui.flow_layout import FlowContainer
 from ui.settings_outside_effects import OUTSIDE_EFFECT_NOTE, with_outside_effect_note
 from ui.widgets import StyledComboBox
 from ui.styled_popup import ColorSwatchButton, StyledPopup
@@ -67,9 +66,6 @@ if TYPE_CHECKING:
     from ui.tabs.widgets_tab import WidgetsTab
 
 logger = get_logger(__name__)
-
-_SHADOW_SPIN_CONTROL_WIDTH = 220
-_SHADOW_SPIN_SHADOW_PAD = 10
 
 # User-invoked migration bridge for the ordinary retained Widget Theme families.
 # These sections are the current colour-semantic consumers; Visualizer-authored
@@ -473,49 +469,29 @@ class _ShadowDirectionButton(QPushButton):
         painter.drawLine(tip, QPointF(base_x - px * 2.7, base_y - py * 2.7))
         painter.end()
 
-def _build_shadow_spin_control(
+def _add_shadow_spin_row(
     tab: "WidgetsTab",
+    layout: QVBoxLayout,
     label_text: str,
     attr: str,
     *,
-    minimum: int,
     maximum: int,
     value: int,
-    suffix: str = "",
-    tooltip: str = "",
-) -> QWidget:
-    """Build one compact label-over-spin control for a wrapping shadow row."""
+    suffix: str,
+    tooltip: str,
+) -> None:
+    """One shadow amount in the shared form row; the shared style pass gives the column its width."""
 
-    control = QWidget()
-    control.setFixedWidth(_SHADOW_SPIN_CONTROL_WIDTH + _SHADOW_SPIN_SHADOW_PAD)
-    control_layout = QVBoxLayout(control)
-    # Reserve enough right/bottom room for the deliberate hard SE shadow so
-    # the wrapping host never clips its antialiased rounded outline.
-    control_layout.setContentsMargins(0, 0, _SHADOW_SPIN_SHADOW_PAD, _SHADOW_SPIN_SHADOW_PAD)
-    control_layout.setSpacing(2)
-
-    label = QLabel(label_text)
-    shared_styles.bind_shared_styles(
-        label,
-        "FORM_ROW_LABEL_STYLE",
-        base_style="",
-        trailing_style=" qproperty-alignment: AlignCenter;",
-    )
-    label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-    control_layout.addWidget(label)
-
+    row, _label = add_aligned_row(layout, label_text, label_width=150)
     spin = QSpinBox()
-    spin.setFixedWidth(_SHADOW_SPIN_CONTROL_WIDTH)
-    spin.setRange(minimum, maximum)
-    if suffix:
-        spin.setSuffix(suffix)
-    if tooltip:
-        spin.setToolTip(tooltip)
-    spin.setValue(max(minimum, min(maximum, int(value))))
+    spin.setRange(0, maximum)
+    spin.setSuffix(suffix)
+    spin.setToolTip(tooltip)
+    spin.setValue(max(0, min(maximum, int(value))))
     spin.valueChanged.connect(tab._save_settings)
     setattr(tab, attr, spin)
-    control_layout.addWidget(spin, alignment=Qt.AlignmentFlag.AlignHCenter)
-    return control
+    row.addWidget(spin)
+    row.addStretch()
 
 
 def _apply_shadow_direction(tab: "WidgetsTab", direction: ShadowDirection) -> None:
@@ -665,48 +641,40 @@ def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     row.addStretch()
     appearance_layout.addLayout(row)
 
-    card_shadow_flow = FlowContainer(margin=0, h_spacing=18, v_spacing=10)
-    card_shadow_flow.addWidget(
-        _build_shadow_spin_control(
-            tab,
-            "Shadow Darkness:",
-            "widget_shadow_darkness_spin",
-            minimum=0,
-            maximum=100,
-            value=int(round(tab._default_float("shadows", "frame_opacity") * 100)),
-            suffix="%",
-            tooltip="Card/frame drop-shadow darkness (opacity).",
-        )
+    _add_shadow_spin_row(
+        tab,
+        appearance_layout,
+        "Shadow Darkness:",
+        "widget_shadow_darkness_spin",
+        maximum=100,
+        value=int(round(tab._default_float("shadows", "frame_opacity") * 100)),
+        suffix="%",
+        tooltip="Card/frame drop-shadow darkness (opacity).",
     )
-    card_shadow_flow.addWidget(
-        _build_shadow_spin_control(
-            tab,
-            "Shadow Blur:",
-            "widget_shadow_blur_spin",
-            minimum=0,
-            maximum=40,
-            value=tab._default_int("shadows", "blur_radius"),
-            suffix=" px",
-            tooltip="Card/frame drop-shadow blur radius.",
-        )
+    _add_shadow_spin_row(
+        tab,
+        appearance_layout,
+        "Shadow Blur:",
+        "widget_shadow_blur_spin",
+        maximum=40,
+        value=tab._default_int("shadows", "blur_radius"),
+        suffix=" px",
+        tooltip="Card/frame drop-shadow blur radius.",
     )
-    card_shadow_flow.addWidget(
-        _build_shadow_spin_control(
-            tab,
-            "Shadow Extra Offset:",
-            "widget_shadow_extra_offset_spin",
-            minimum=0,
-            maximum=40,
-            value=tab._default_int("shadows", "frame_extra_offset"),
-            suffix=" px",
-            tooltip=(
-                "Grow the card/frame shadow farther only in the selected global "
-                "direction without pulling shadow coverage away from the opposite edge. "
-                "0 keeps the authored footprint."
-            ),
-        )
+    _add_shadow_spin_row(
+        tab,
+        appearance_layout,
+        "Shadow Extra Offset:",
+        "widget_shadow_extra_offset_spin",
+        maximum=40,
+        value=tab._default_int("shadows", "frame_extra_offset"),
+        suffix=" px",
+        tooltip=(
+            "Grow the card/frame shadow farther only in the selected global "
+            "direction without pulling shadow coverage away from the opposite edge. "
+            "0 keeps the authored footprint."
+        ),
     )
-    appearance_layout.addWidget(card_shadow_flow)
 
     row = QHBoxLayout()
     row.setContentsMargins(0, 8, 0, 8)
@@ -732,35 +700,29 @@ def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     row.addStretch()
     appearance_layout.addLayout(row)
 
-    text_shadow_flow = FlowContainer(margin=0, h_spacing=18, v_spacing=10)
-    text_shadow_flow.addWidget(
-        _build_shadow_spin_control(
-            tab,
-            "Text Shadow Darkness:",
-            "widget_text_shadow_darkness_spin",
-            minimum=0,
-            maximum=100,
-            value=int(round(tab._default_float("shadows", "text_opacity") * 100)),
-            suffix="%",
-            tooltip="Text drop-shadow darkness (opacity). There is no text blur.",
-        )
+    _add_shadow_spin_row(
+        tab,
+        appearance_layout,
+        "Text Shadow Darkness:",
+        "widget_text_shadow_darkness_spin",
+        maximum=100,
+        value=int(round(tab._default_float("shadows", "text_opacity") * 100)),
+        suffix="%",
+        tooltip="Text drop-shadow darkness (opacity). There is no text blur.",
     )
-    text_shadow_flow.addWidget(
-        _build_shadow_spin_control(
-            tab,
-            "Text Shadow Extra Offset:",
-            "widget_text_shadow_extra_offset_spin",
-            minimum=0,
-            maximum=40,
-            value=tab._default_int("shadows", "text_extra_offset"),
-            suffix=" px",
-            tooltip=(
-                "Additional text-shadow glyph displacement in the selected global "
-                "direction. 0 keeps the authored distance."
-            ),
-        )
+    _add_shadow_spin_row(
+        tab,
+        appearance_layout,
+        "Text Shadow Extra Offset:",
+        "widget_text_shadow_extra_offset_spin",
+        maximum=40,
+        value=tab._default_int("shadows", "text_extra_offset"),
+        suffix=" px",
+        tooltip=(
+            "Additional text-shadow glyph displacement in the selected global "
+            "direction. 0 keeps the authored distance."
+        ),
     )
-    appearance_layout.addWidget(text_shadow_flow)
 
     row = QHBoxLayout()
     row.setContentsMargins(0, 8, 0, 8)

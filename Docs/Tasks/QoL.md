@@ -75,11 +75,12 @@ Guided Setup follow-ups and a theme catalogue release question.
 
 **Open work**
 
-- [ ] Left over: the shadow-spin rows keep a fixed 220 px (`_SHADOW_SPIN_CONTROL_WIDTH`,
-  `ui/tabs/widgets_tab_defaults.py`), a per-tab constant the rule skips; a column is not re-measured when a
-  spin box's range or suffix changes without a style pass; popup list widths and the onboarding pages were
-  not judged; the Font combo follows the rule as written (as wide as its longest family name).
-
+- [~] The General page's shadow amounts are ordinary form rows (22 Dec): no fixed 220 px, the column gets its width from
+  the shared rule (`ui/settings_control_columns.py`), and `tests/test_spin_columns.py` now refuses a spin box whose
+  width a tab fixes.
+- [ ] Left over: a column is not re-measured when a spin box's range or suffix changes without a style pass; popup
+  list widths and the onboarding pages were not judged; the Font combo follows the rule as written (as wide as its
+  longest family name).
 
 - [ ] Studio leftovers, unfixed or unchecked: in the light-theme capture the "Preparing the production scene" chip is
   dark text on a dark chip (seen offscreen only); the colour hex input (76 px), brush panel and some chips keep fixed
