@@ -12,7 +12,8 @@ SCENE, LIGHT = "scene", "light"
 #: The record's u32 fields: one more step; the groups of a band, the street's and the picture's under the road.
 STEP, STREET_GROUPS, MIRROR_GROUPS = "street_step", "street_groups", "mirror_groups"
 #: The packs' names, in the order of ``texts``.
-PACKS = ("near.comp", "far.comp", "progress.comp", "street.comp", "mirror.comp", "water.frag", "show.frag", "streaks.vert", "splashes.vert", "falling.frag")
+PACKS = ("near.comp", "far.comp", "progress.comp", "street.comp", "mirror.comp", "water.frag", "show.frag", "streaks.vert", "splashes.vert", "falling.frag",
+         "pour.vert", "pour.frag")
 #: Samples a place gets.
 SAMPLES = 96
 
@@ -23,7 +24,8 @@ def texts() -> dict[str, str]:
 
     return dict(zip(PACKS, (street.volume_text(True), street.volume_text(False), street.progress_text(), street.street_text(),
                             street.mirror_text(), water.water_text(), water.show_text(), rain.vertex_text("streaks"),
-                            rain.vertex_text("splashes"), rain.light_text())))
+                            rain.vertex_text("splashes"), rain.light_text(),
+                            rain.pour_vertex_text(), rain.pour_text())))
 
 
 def image_sizes(size: tuple[int, int]) -> dict[str, tuple[int, int]]:
@@ -68,6 +70,7 @@ def program(packs: dict[str, bytes], size: tuple[int, int]) -> dict:
     def kept(shader: str, image: str, access: str = "read_write") -> ComputeBinding:
         return ComputeBinding(shader, image, "image", access)
 
+    falling = tuple(PassSampler(sampler, image) for sampler, image in zip(rain.SAMPLERS, ("skin", "street", "reach_a", "reach_b")))
     whole = f"{STREET_GROUPS}_x"
     passes = [
         *(ComputePass(name, packs[f"{name}.comp"], over=name, trigger="once", bindings=(kept("uVolume", name, "write"),)) for name in ("near", "far")),
@@ -79,8 +82,10 @@ def program(packs: dict[str, bytes], size: tuple[int, int]) -> dict:
                     bindings=(kept("uMirror", "mirror"), kept("uProgress", "progress", "read"))),
         ModePass("water", packs["water.frag"], "replace", target=LIGHT,
                  samplers=tuple(PassSampler(name, image) for name, image in zip(SAMPLERS, ("street", "skin", "reach_a", "reach_b", "mirror", "progress")))),
+        ModePass("pour", packs["pour.frag"], "premultiplied", target=LIGHT, samplers=falling,
+                 geometry=PassGeometry(packs["pour.vert"], topology="triangle_strip", vertices=rain.POUR_VERTICES, instances=rain.POUR_STRANDS)),
         *(ModePass(name, packs["falling.frag"], "additive", target=LIGHT,
-                   samplers=tuple(PassSampler(sampler, image) for sampler, image in zip(rain.SAMPLERS, ("skin", "street", "reach_a", "reach_b"))),
+                   samplers=falling,
                    geometry=PassGeometry(packs[f"{name}.vert"], topology="triangle_strip", vertices=4, instances=rain.DRAWS[name]))
           for name in ("splashes", "streaks")),
         BloomStep("bloom", f"{LIGHT}.colour"),
