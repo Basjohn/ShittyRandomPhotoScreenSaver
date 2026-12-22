@@ -14,8 +14,9 @@ import pytest
 
 from core.ribbon_packet import KNOT_ROWS
 from core.settings.visualizer_mode_settings import require_mode_settings
+from core.ribbon_continuation import cloth_values
 from core.waveform_ribbon_beads import (
-    BREATH, BeadControls, MAX_ECHOES, MIN_SPACING, MOST_BREATHING, PATHS, PAYLOAD_BYTES, STRIDE, standing)
+    BREATH, BeadControls, MAX_ECHOES, MIN_SPACING, MOST_BREATHING, PATHS, PAYLOAD_BYTES, STRIDE, WAYS, standing)
 from core.waveform_ribbon_dynamics import WaveformDynamics
 from tests.test_waveform_stream import _compiled, _inputs
 
@@ -81,6 +82,8 @@ def _ahead(shots):
         if len(first) and len(second) and second[0, 0] < first[0, 0] and abs(first[0, 0]) < 10.:
             cloth = _cloth(b, 0)
             carried = first[0, 0] + a.travel - b.travel
+            if second[0, 0] < cloth[0, 0]:
+                continue                              # past its history: no knots to measure along
             was, now = np.interp((carried, second[0, 0]), cloth[:, 0], _along(cloth))
             speeds.append((was - now) * 90.)
     return speeds
@@ -336,7 +339,7 @@ def test_music_quickens_and_brightens_the_bead_at_once_and_lets_go_slowly():
     def advance(level, seconds):
         for step in _steady(level, seconds):
             model.advance(TICK, **step, controls=controls, view_span=VIEW)
-        return model._beads.pace, model._beads.slots[0][3]
+        return model._beads.pace, model._beads.slots[0][1][0][3]
     still, loud = advance(quiet, 12.), advance(LOUD, 4.)
     assert all(after > before + .2 for before, after in zip(still, loud))
     # From the follower's own ends: what it has covered of the way after the same short time, up and down.
@@ -447,7 +450,7 @@ def test_the_fastest_bead_there_is_still_makes_whole_passes():
         owner = model._beads
         if owner is None or owner.slots[0] is None:
             continue
-        ribbon, x = owner.slots[0][:2]
+        ribbon, ((x, *_),) = owner.slots[0][:2]
         if last is None or owner.serial != last:
             passes.append((ribbon, []))
             last = owner.serial
@@ -500,16 +503,6 @@ def test_an_idle_bead_does_not_wait_for_the_echoes_nobody_sees():
     assert model._beads.serial >= 3 and max(map(len, gaps)) < 6 * 90
 
 
-@pytest.mark.parametrize('view', (None, (-40., 40., 7.5)))
-def test_a_pass_starts_and_ends_with_the_cloth_when_the_view_is_wider_than_it(view):
-    shots, model = _play(BeadControls('W1', speed=20., echoes=2), _steady(LOUD, 12.), view=view)
-    assert model._beads.serial >= 1
-    for shot in (shot for shot in shots[::3] if shot.beads):
-        cloth = _cloth(shot, 0)[:, 0]
-        for record in _records(shot):
-            assert cloth.min() <= record[0] <= cloth.max() and np.isfinite(record).all()
-
-
 def test_a_travel_direction_change_dims_the_beads_with_their_ribbons():
     from core.waveform_ribbon_beads import dimmed
     shots, _ = _play(BeadControls('All', echoes=2), _steady(LOUD, 4.))
@@ -535,8 +528,8 @@ def test_nothing_pops_inside_the_view():
             now = {}
             for index, slot in enumerate(slots):
                 if slot is not None:
-                    light = [float(r[7]) for r in records if abs(r[0] - slot[1]) < 1e-4]
-                    now[index] = slot[1], light[0] if light else 0.
+                    light = [float(r[7]) for r in records if abs(r[0] - slot[1][0][0]) < 1e-4]
+                    now[index] = slot[1][0][0], light[0] if light else 0.
             for index in now.keys() | before.keys():
                 places = [state[index][0] for state in (now, before) if index in state]
                 if all(abs(x) < VIEW[1] for x in places):
@@ -568,6 +561,104 @@ def test_the_bead_survives_the_studios_exact_step_state():
     state.restore()
     again = [shot.beads for shot in _play(beads, rest, model=model)[0]]
     assert first == again and any(first)
+
+
+def _places(direction, seconds=14., **bead):
+    """Per tick, the history x of every bead that shows (no echoes)."""
+    shots, _ = _play(BeadControls('W1', .4, 6., 0., 0, direction=direction, **bead), _steady(LOUD, seconds))
+    return [np.sort(_records(shot)[:, 0]) for shot in shots]
+
+
+def test_each_direction_runs_its_own_way():
+    """One bead for the two plain ways, a pair for the two Centre ways; which way each one moves, from the picture."""
+    for direction, expected in (('Head To Tail', (-1,)), ('Tail To Head', (1,)), ('Centre Out', (-1, 1)),
+                                ('Centre In', (1, -1))):
+        places = _places(direction)
+        assert max(map(len, places)) == len(expected), direction
+        ways = set()
+        for before, after in zip(places, places[1:]):
+            if len(before) == len(after) == len(expected) and np.abs(after - before).max() < .5:
+                ways.add(tuple(np.sign(after - before).astype(int)))
+        assert expected in ways, direction
+        if direction == 'Centre In':
+            assert (-1, 1) in ways                    # after they met: past each other, each still on its way
+        else:
+            assert ways == {expected}, direction
+
+
+@pytest.mark.parametrize('direction', ('Head To Tail', 'Tail To Head'))
+def test_a_bead_crosses_the_whole_view_where_the_history_is_shorter(direction, monkeypatch):
+    """A slow stream or a very wide card: the ribbon is drawn on past its history, and so runs the bead."""
+    def crossing():
+        shots, _ = _play(BeadControls('W1', .4, 14., 0., 0, direction=direction), _steady(LOUD, 11.), view=view)
+        shots = [shot for shot in shots if shot.packet.instances]
+        first = min(_cloth(shot, 0)[0, 0] for shot in shots)
+        assert first > view[0] + 4.                   # the history really is short of it
+        places = np.concatenate([_records(shot)[:, 0] for shot in shots])
+        return places.min(), places.max()
+    view = (-44., 44., 7.5)
+    low, high = crossing()
+    assert low < view[0] and high > view[1], (low, high)
+    monkeypatch.setattr('core.waveform_ribbon_beads.reaching', lambda knots, *_: knots)
+    assert crossing()[0] > view[0] + 1.               # the control: held to the history, it stops short
+
+
+def test_past_its_history_a_bead_sits_on_the_ribbon_as_it_is_drawn():
+    """The drawn cloth there is ``cloth_values``, the shader's own continuation."""
+    shots, _ = _play(BeadControls('W1', .4, 14., 0., 6), _steady(LOUD, 11.), view=(-44., 44., 7.5))
+    worst, past = 0., 0
+    for shot in shots:
+        packet = shot.packet
+        if not packet.instances:
+            continue
+        path = np.frombuffer(packet.payload, np.float32).reshape(packet.instances, -1, 4)[0]
+        count, start, capacity = int(path[0, 0]), int(path[1, 1]), int(path[1, 2])
+        knots = path[4:].reshape(-1, KNOT_ROWS, 4)[(start + np.arange(count)) % capacity]
+        origin = np.asarray(packet.world_origin, float) + (shot.head_x - shot.travel, 0., 0.)
+        records = _records(shot)
+        records = records[records[:, 0] < origin[0] + knots[0, 0, 0]]
+        if len(records):
+            drawn = cloth_values(knots, records[:, 0] - origin[0], phase=float(path[1, 3]))
+            worst = max(worst, float(np.abs(records[:, 1:3] - drawn[:, :2] - origin[1:]).max()))
+            past += len(records)
+    assert past > 200 and worst < .02, (past, worst)
+
+
+def test_a_centre_in_pair_meets_in_the_middle_at_one_pace():
+    gaps = [(places[1] - places[0], places.mean()) for places in _places('Centre In') if len(places) == 2]
+    gap, middle = min(gaps)
+    assert gap < .5 and abs(middle) < 1.5, (gap, middle)
+
+
+def test_a_pair_shares_its_ribbon_and_starts_a_pass_together():
+    shots, model = _play(BeadControls('Shuffle', .4, 14., 0., 0, direction='Centre In'), _steady(LOUD, 14.), count=3)
+    assert model._beads.serial > 1
+    for shot in shots[::45]:
+        records = _records(shot)
+        assert len({_ribbon_of(shot, record)[0] for record in records}) <= 1
+
+
+@pytest.mark.parametrize('direction', sorted(WAYS))
+def test_no_direction_pops_a_bead_into_view(direction):
+    shots, _ = _play(BeadControls('W1', .4, 9., .5, 3, direction=direction), _steady(LOUD, 12.))
+    new = 0.
+    for before, after in zip(shots, shots[1:]):
+        old, now = _records(before), _records(after)
+        for record in now:
+            near = old[np.abs(old[:, 0] - record[0]) < .6] if len(old) else old
+            if not len(near) and abs(record[0]) < VIEW[1]:
+                new = max(new, float(record[7]))
+    assert new < .12, new
+
+
+def test_a_new_direction_fades_the_bead_out_first():
+    one, two = (BeadControls('W1', .4, 6., 0., 0, direction=way) for way in ('Head To Tail', 'Tail To Head'))
+    shots, model = _play(one, _steady(LOUD, 6.))
+    before = _records(shots[-1])[0]
+    after, _ = _play(two, _steady(LOUD, 1.), model=model)
+    light = [float(_records(shot)[:, 7].max()) if shot.beads else 0. for shot in after]
+    assert light[0] > .5*before[7] and min(light) < .05
+    assert max(abs(b - a) for a, b in zip(light, light[1:])) < .12
 
 
 def test_controls_refuse_what_the_settings_cannot_hold():

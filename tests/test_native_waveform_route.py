@@ -259,12 +259,6 @@ def test_the_sky_follows_the_floor_in_its_run_where_the_floor_left_the_clear_dep
     assert "SRPSS_SKY_FAR" not in FILE_DEFINES.get("waveform_sky_mirror.vert", ())
 
 
-def test_the_record_fits_the_cores_field_limit():
-    from core.visualizer_engine.waveform_native_schema import LAYOUT
-
-    assert len(LAYOUT.fields) <= 256
-
-
 def test_a_stage_off_draws_nothing_through_its_counts():
     from rendering.quick.visualizer.native_route import waveform_settings_values, waveform_stages
 

@@ -304,11 +304,11 @@ Extruded Bubble's P1-P2.3 found:
      (step 4) the bubbles', specks' and kelp's own motion or DLSS's bias-current-colour mask where the sheets ghost.
    - **P1 as built (19 Dec, ABI 69; the scaled scene with a bilinear lift, DLSS next):** the core's target `"scale"`
      ([n, d], one a program; a transparency target takes its owner's) draws a surface-sized target under
-     `scaledSceneCard` (`native/core/src/mode_content.cpp`: round(item * n / d) a side, half up, bucketed, the content
-     at the bottom left, the window map taking the scaled content exactly onto the scene's), its passes packed with that
-     card and drawn with its own triangle; the targets' sync sizes it from the scaled scene. Python: the quality feature
-     `upscale` (`core/settings/scene3d_quality_features.py`, Auto Off, `shown=False` until accepted: no row on the
-     pages), admitted by Extruded Bubble and carried as `scene3d_upscale` only while on;
+     `scaledSceneCard` (`native/core/src/mode_content.cpp`: round(item * n / d) a side, half up, the allocation that
+     exact size since ABI 85 (below), the window map taking the scaled content exactly onto the scene's), its passes
+     packed with that card and drawn with its own triangle; the targets' sync sizes it from the scaled scene. Python:
+     the quality feature `upscale` (`core/settings/scene3d_quality_features.py`, Auto Off, `shown=False` until accepted:
+     no row on the pages), admitted by Extruded Bubble and carried as `scene3d_upscale` only while on;
      `rendering/native/extruded_bubble_upscale.py` (the scale, the lift's packs and settings); the on variant scales
      `scene` and `near`, one sample, then `scene_lift` (bilinear, colour and emission) into `upscaled`, which the bloom
      and the composite read; `card_geometry(..., scaled=True)` gives the settings, the record and the shafts the scaled
@@ -446,10 +446,14 @@ Extruded Bubble's P1-P2.3 found:
         first request, as NGX's; until ready the card is lifted, as DLSS's.
      3. *The step.* `"upscale": "dlss" | "fsr"`, one `SceneUpscale` with two backends, the FFX context made on the
         render thread at a size change (deferred destroy as a feature's). FFX reads and writes from (0, 0) while the
-        content sits at each allocation's bottom left (bucketed allocations, so a base is usually nonzero): where a base
-        is, the inputs are copied to (0, 0) scratch images and the output copied back (the copies' cost measured). Its
-        flags as DLSS's inputs are (HDR linear colour, depth not inverted); its jitter sign measured as DLSS's was; the
-        camera's near, far and vertical field of view read each frame from the projection the step names
+        card sits at its allocation's bottom left (bucketed, so its base is usually nonzero): there FSR writes a scratch
+        image, copied back. **ABI 85 (22 Dec): a scaled target is allocated at its exact size**, so both methods read
+        every input from its image's first row, and an input of any other size is refused, its frame lifted instead (a
+        refused frame drew no scene at all until 22 Dec). Before, FSR copied its three inputs, and DLSS was told their
+        base (32 rows at 4K: 1440 in 1472) but drew wrongly from it: notched kelp stalks and a speckled leaf tip on
+        Extruded Bubble's preset 9. Output 2176 (input base 21) was wrong too, 2112 (base 0) clean, FSR clean on the
+        same images. Its flags as DLSS's inputs are (HDR linear colour, depth not inverted); its jitter sign measured as
+        DLSS's was; the camera's near, far and vertical field of view read each frame from the projection the step names
         (`"camera": "<pass>.<member>"`: Extruded Bubble's `scene_motion.shells_u_projection`, GL-style, so near
         `P14 / (P10 - 1)`, far `P14 / (P10 + 1)`, the field `2 atan(1 / P5)`).
      4. *The row.* Native | DLSS | FSR; FSR disabled with the ability's reason where the run lacks it; NGX or FFX

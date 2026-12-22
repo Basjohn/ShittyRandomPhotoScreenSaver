@@ -464,7 +464,7 @@ bool parseTargetDeclaration(const QJsonValue &value, TargetDeclaration *out, QSt
         *error = QStringLiteral("target '%1': its size is \"surface\" or [w, h]").arg(label);
         return false;
     }
-    // ABI 69: the scene's card at n/d (a surface-sized bucketed target only).
+    // ABI 69: the scene's card at n/d (a surface-sized target that names no exact allocation; ABI 85: it always is).
     const QJsonValue scale = o.value(QStringLiteral("scale"));
     if (!scale.isUndefined()) {
         const QJsonArray s = scale.toArray();
@@ -474,11 +474,12 @@ bool parseTargetDeclaration(const QJsonValue &value, TargetDeclaration *out, QSt
         if (!shaped || n != std::floor(n) || den != std::floor(den) || n < 1 || n >= den || den > 8
             || !d.size.isEmpty() || d.exact) {
             *error = QStringLiteral("target '%1': scale is [n, d], whole numbers 1 <= n < d <= 8, of a surface-sized "
-                                    "bucketed target").arg(label);
+                                    "target, which names no exact allocation (it is always exact)").arg(label);
             return false;
         }
         d.scaleNum = int(n);
         d.scaleDen = int(den);
+        d.exact = true;                       // ABI 85: its content fills it, so an upscaler reads from row 0
     }
     const QJsonArray colour = o.value(QStringLiteral("colour")).toArray();
     // ABI 83: an empty list (never a missing one) with a depth is a depth-only target, checked whole below.

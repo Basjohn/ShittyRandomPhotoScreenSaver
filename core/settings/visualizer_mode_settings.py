@@ -2205,6 +2205,7 @@ def _waveform_ribbon() -> ModeSettings:
     from core.waveform_ribbon_reach import LIFT_RANGE, SHEET_CAMBER_RANGE, STRAND_REACH_RANGE
     from core.waveform_ribbon_beads import MAX_ECHOES, MIN_SPACING, MOST_BREATHING, PATHS
     from core.waveform_ribbon_dynamics import stream_speed_ceiling
+    from core.waveform_ribbon_scene import REFLECTION_STYLES, TRAVEL_WAYS
     prefix = 'waveform_ribbon_'
     buckets = tuple(Bucket(key,title,helper,advanced=advanced) for key,title,helper,advanced in (
         ('ribbons','Ribbons','Four retained ribbon identities, colours and character.',False),
@@ -2303,8 +2304,8 @@ def _waveform_ribbon() -> ModeSettings:
         'of a kick the ribbon cannot show (a loud, full passage, or every pulse already on screen) goes to a brief '
         'faster roll and twist, a burst of sparks at the swell and free strands leaning toward it; 0 leaves those '
         'kicks to the swell alone.'))
-    entries.append(Choice(prefix+'pulse_direction','Pulse Direction:',('Head To Tail','Tail To Head','Centre Out'),
-        bucket='pulse',logical=True,tooltip='Where musical swells start and which way they travel.'))
+    entries.append(Choice(prefix+'pulse_direction','Pulse Direction:',TRAVEL_WAYS,bucket='pulse',
+        logical=True,tooltip='Where musical swells start and which way they travel. Both Centre ways send a pair.'))
     for key,label,low,high,tip in (
         ('pulse_width','Pulse Width',.5,24.,'Length of each travelling swell along the waveform (world units); Pulse '
          'Falloff softens its sides.'),
@@ -2378,10 +2379,14 @@ def _waveform_ribbon() -> ModeSettings:
     entries.extend((Toggle(prefix+'sparks_enabled','','Particles',bucket='sparks'),
                     Toggle(prefix+'strands_enabled','','Free Strands',bucket='strands'),
                     Toggle(prefix+'mist_enabled','','Night Atmosphere',bucket='mist')))
-    more = {'floor_reflection':' Where the sheets are cloth, the floor mirrors the cloth itself.',
-            'floor_wetness':' The wetter, the more a floor seen from above still mirrors.',
-            'floor_streak':' Draws reflected light out into columns; reflected cloth softens the higher it hangs. 0 is a '
-                           'clean mirror.'}
+    entries.append(Choice(prefix+'floor_style','Reflection Style:',REFLECTION_STYLES,bucket='floor',
+        needs=Needs(VULKAN,off=REFLECTION_STYLES[0],optional=True),
+        tooltip='How the floor shows the waveform. Streaks: its light drawn out into columns, as on wet concrete. Mirror: a '
+        'crisp picture of it. Soft Mirror: that picture, softer the higher it hangs. Light Pools: round pools of its '
+        'light, like a city at night on a wet street. Reflectivity sets how strong it is.'))
+    more = {'floor_wetness':' The wetter, the more a floor seen from above still mirrors.',
+            'floor_streak':' How far a reflection is drawn out: the length of Streaks, the softness of a Soft Mirror, the '
+                           'size of Light Pools. A Mirror stays crisp.'}
     for key,label,low,high,bucket in (
         ('spark_count','Count',0.,float(MAX_BURST),'sparks'),('strand_count','Count',0.,8.,'strands'),
         ('spark_lifetime','Lifetime',.2,8.,'sparks'),('spark_drift','Drift',0.,3.,'sparks'),
@@ -2401,7 +2406,7 @@ def _waveform_ribbon() -> ModeSettings:
         ('fog_light','Local Light',0.,20.,'mist'),('fog_variation','Soft Variation',0.,1.,'mist'),
         ('fog_drift','Atmosphere Drift',0.,2.,'mist'),('floor_reflection','Reflectivity',0.,8.,'floor'),
         ('floor_brightness','Surface Brightness',0.,3.,'floor'),('floor_wetness','Wetness',0.,1.,'floor'),
-        ('floor_streak','Streak Length',0.,1.,'floor'),('floor_column','Column Fade',.1,20.,'floor'),
+        ('floor_streak','Reflection Spread',0.,1.,'floor'),('floor_column','Column Fade',.1,20.,'floor'),
         ('bloom','Bloom',0.,1.,'lens')):
         entries.append(Range(prefix+key,label+':',low,high,bucket=bucket,when=switched.get(bucket,()),
                              logical=key.startswith('strand_'),percent=key=='strand_fade',scale=10000 if key=='fog_density' else 100,
@@ -2416,6 +2421,9 @@ def _waveform_ribbon() -> ModeSettings:
         Choice(prefix+'bead_path','Travels On:',PATHS,**moving,tooltip='Which waveform the bead travels down. Shuffle '
                'picks another one on every pass. W1 to W4 keep to that ribbon (the last one shown when there are '
                'fewer). All sends one down every ribbon.'),
+        Choice(prefix+'bead_direction','Bead Direction:',TRAVEL_WAYS,**moving,tooltip='Which way the bead runs along the '
+               'waveform. Both Centre ways send a pair, each with its own echoes; coming in, they meet and pass through '
+               'each other.'),
         Slider(prefix+'bead_size','Size:',.15,1.5,**moving,
                tooltip='How wide the bead is (world units). It draws in where the ribbon is narrower, so it never '
                        'leaves the waveform.'),

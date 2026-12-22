@@ -83,16 +83,38 @@ grid cannot hold an edge. The grid has 160 columns over about 140 degrees, near 
   the side, so the orbit still goes all the way round, never twice as fast (at 45 degrees a very wide card's ribbons
   still climb up to 1.8 times as far). What the music's motion is sized to turns with it on those cards. Presets seen
   square on keep every pixel. The loudest crests still touch the top of the widest cards.
-- [ ] **Close out**: `shadow_map_check.py` rerun, key light tests, the casting program's branch sentinel, the operator's
-  card sizes (783x1046 rotated, 979x409, 2285x409, 2294x265, 1993x437), the Linux module on Linux, docs (Primitives E21,
-  Playbook, Harness Index, `waveform_plan` docstring, TestSuite), an independent read of the diff, related tests only
-  (operator, 21 Dec: no whole suite).
+- [ ] **Close out**. Done 22 Dec: `shadow_map_check.py` on ABI 84 with validation (every round passes), key light tests
+  (45), the docs, the operator's card sizes (783x1046 rotated, 979x409, 2285x409, 2294x265, 1993x437: presets 1, 3, 8
+  and 9 at a quiet and a loud moment, no ribbon off its card, every shadow attached; `card_sizes/20261222`). Left: the
+  casting program's branch sentinel (once the operator settles the look), the Linux module on Linux (on the operator's
+  yes), an independent read of the diff, related tests only (operator, 21 Dec: no whole suite).
 - [~] **Canopy Cut** ([study](#two-directional-studies)): built on the depth map, with controls and a preset; third
       stage merged as a candidate and timed at 4K (22 Dec). The fourth stage is open: [what both audits asked
       for](#canopy-cut-fourth-stage).
-- [ ] **Stills of what older presets gain from the cloth**, for the operator's yes or no. Ideas beside it, not promised:
-  a Cloth starting tile in the Studio's materials; colour rows that carry their opacity on one line; curve editors using
-  the free height below them.
+- [~] **Cloth and Reflection Style on the Waveform presets** (operator, 22 Dec: cloth on 1, 2, 8, and 3 once its
+  reflection is right; "either sharp or a clean Gaussian"; "keep all of these as reflection styles selectable in the
+  studio", each on at least one preset). Built 22 Dec, passed by the Visual Auditor after four rounds, before and after
+  in `.artifacts/evidence/visualizers/waveform_ribbon/reflection_styles/20261222/`; waits for the operator's eye.
+  - Cloth: 10 Complete Scene and 8 with their columns (Streaks), 2 with Soft Mirror, 3 with Mirror. 6 keeps its ribbons,
+    with Soft Mirror. New: **1 Night Drive** (car-light trails on wet asphalt, Light Pools; the look the operator wants
+    more of, with rain later; made Preset 1 on 22 Dec, changing places with Complete Scene) and **11 Aurora Lake**
+    (Mirror). 4, 5, 7 and 9 are unchanged.
+  - The cloth uses no Key Light there: it lit the bare stone, which was the floor too light in the first round.
+  - Cost on the card at 4K, the whole picture, median: 3 from 1.8 to 2.6 ms; 2 from 3.6 to 4.1; Night Drive 4.3, of
+    which its pools 0.7. Light Pools was tried on 8 and left: its floor followed the music less than its columns do.
+  - Ideas, not promised: a Cloth starting tile in the Studio's materials; colour rows that carry their opacity on one
+    line; curve editors using the free height below them.
+- [ ] **A crisp mirror on pale stone** (found 22 Dec, Shadow Theatre with Mirror at full strength, which no preset
+  uses): a few mirrored edges stop short and are redder than the ribbon's own. Soft Mirror there is clean.
+- [~] **The core's limit of 256 fields a mode**: Waveform filled it exactly. 1024 since ABI 84 (built 22 Dec, Windows
+  and Linux), held by the layout's own builder too, so a record past it fails where it is written, not where it is
+  drawn.
+- [~] **Centre In** for pulses and beads (operator, 22 Dec: "Can light (pulses) and beads have a centre in option?"):
+  from both ends, meeting and passing through each other. Built 22 Dec: Pulse Direction's fourth way, and Bead Direction
+  with the same four. Beads now also run to the card's edge where a ribbon's history ends short of it (slow presets, for
+  their first minute). Audited the same day (7/10): it reads at a glance and every bead sits on its ribbon. Its one
+  fault was older and is fixed: on slow presets the floor lift counted only a ribbon's recorded history, so a loud swell
+  drawn on past it was cut flat at the floor for the first minute. No preset uses it yet; waits for the operator's eye.
 - [ ] **Orbit leftovers**: judged moving with music (Auto Orbit at 180, held key, drag), whether the key light reads
   from behind, wide cards, the end-on pinch.
 
@@ -233,18 +255,15 @@ What the plate turned out to need (built, not accepted yet: `[~]`):
 - [~] **VRS is safe here** (21 Dec): it coarsens Waveform's floor alone (2x1), never the cloth. On this shadow, at 4K,
   0.14 % of the pixels change by more than two levels and the most by 17, all along soft edges.
 
-- [~] **The floor reflects the cloth, as an option** (operator, 21 Dec: "is the light floor optionally reflective?
-  Optionally, I don't intend for the showcase preset to have that."). Built 21 Dec, off in Shadow Theatre; not timed
-  yet.
+- [~] **The floor reflects the ribbons themselves, as an option** (operator, 21 Dec: "is the light floor optionally
+  reflective? Optionally, I don't intend for the showcase preset to have that."). Off in Shadow Theatre. Since 22 Dec it
+  is Reflection Style, for cloth and light alike (the [reference](../../Reference/Visualizer_Reference.md) says what
+  each does).
   - **What was wrong**: the floor mirrored the ribbons' light alone, so on a pale floor the dark cloth had no reflection
     and its glow, drawn out into a column, was the red patch with a visible end.
-  - **Now** the cloth itself is drawn through the mirrored camera (`cloth_sheets`), made one picture (`cloth_picture`,
-    at most 720 rows) and laid on the floor by Reflectivity and Wetness
-    (`rendering/gl_programs/waveform_cloth_mirror.py`). It is sharp where it touches the floor and softer the higher it
-    hangs; Streak Length says by how much, 0 is a clean mirror. No new setting. Light that is not cloth (sparks,
-    strands, the Bead, a sheet of light) reflects as before.
-  - Without cloth, or at Reflectivity 0, nothing is drawn and both pictures are one texel. The Python OpenGL renderer
-    has no cloth mirror (Vulkan first).
+  - The ribbons are drawn through the mirrored camera (`cloth_sheets`) and made one picture (`cloth_picture`, at most
+    720 rows) that the floor reads. The softness follows the exact height of the ribbons' axis; a map of heights, tried
+    first, stepped at its edges.
   - Tried first: blurring the added sheets directly. The nearest sheet's faint fringe painted over what lay behind it in
     steps, so the picture is made before the blur. Bright rims are held back while blurring, or they leave red blots.
 - [~] **Pan Up/Down did nothing in Waveform** (found 21 Dec, older than this work): its camera holds the eye's height.
@@ -352,8 +371,11 @@ From the two independent audits of the third (22 Dec), most important first. Sco
 light shafts 7, rooting 7.5, plant colour 6.5, blades and shadows 6, caustics 5.5, front rock and water surface 5.
 
 - [ ] **FSR breaks the picture; DLSS holds.** The water surface smears into streaks at (1500-1920, 250-550) of the 4K
-  still and blade edges turn to teeth near (655, 1060). Suspects first: the motion and the reactive mask of the surface
-  and the blades.
+  still and blade edges turn to teeth near (655, 1060). Cause found 22 Dec, shared with every scene that upscales: the
+  core jitters last frame's projection too (`jitter_members()` matches `prev_shells_u_projection`), so every motion
+  vector carries the jitter, and FSR's `jitter_sign` was measured with that fault present. Operator, 22 Dec: "Definitely
+  fix the bug". One shared fix, no gate, a commit of its own, proven against Native for each scene; it sharpens older
+  presets under DLSS and FSR only.
 - [ ] **Caustics**: a closed net of equal cells reads as cracked tile. Broken, clustered light, scale that varies, whole
   quiet regions.
 - [ ] **Water surface**: busy speckle. A few large bright windows in calm dark water, longer swells; not flat grey

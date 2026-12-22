@@ -14,6 +14,7 @@ import numpy as np
 from core.ribbon_packet import KNOT_ROWS, RibbonPacket
 from core.ribbon_ring import RibbonRing
 from core.waveform_ribbon_authoring import TARGETS, RIBBON_CAPACITY, clamp_sources, route_clamped
+from core.ribbon_continuation import ANCHOR_INSET
 from core.waveform_ribbon_scene import Recipe
 from core.ribbon_bursts import MAX_BURST, RibbonAccentControls, RibbonBursts
 from core.ribbon_strand_cohorts import RibbonStrandControls,RibbonStrandCohorts
@@ -79,7 +80,6 @@ ZOOM_PULSE_EASE = .45
 # One bounded 1D field per travel direction on the sole logical clock; the projection only samples it.
 PULSE_GRID = np.linspace(-48., 48., 385)
 PULSE_DX = float(PULSE_GRID[1]-PULSE_GRID[0])
-PULSE_DIRECTIONS = ('Head To Tail', 'Tail To Head', 'Centre Out')
 PULSE_ORIGIN = 44.          # world x of the edge origins: just beyond the view (~±30), so a swell slides in already formed (born at 3.5, mid-view, it popped into existence)
 # Born where the camera sees it (Travelling Pulse, Head To Tail / Tail To Head; operator, 6 Nov). The capture supplies the
 # scene-axis span the framed camera really shows (about +-16 at a 1282x1005 card: the edge-resize aperture times the
@@ -308,6 +308,7 @@ def pulse_sources(direction):
     if direction == 'Head To Tail':return ((PULSE_ORIGIN,-1.),)
     if direction == 'Tail To Head':return ((-PULSE_ORIGIN,1.),)
     if direction == 'Centre Out':return ((0.,-1.),(0.,1.))
+    if direction == 'Centre In':return ((PULSE_ORIGIN,-1.),(-PULSE_ORIGIN,1.))
     raise ValueError('Unknown waveform pulse direction: '+str(direction))
 
 
@@ -322,7 +323,7 @@ class PulseControls:
     particles: float = 0.        # swell-carried births and the lean of accent births toward the swell
     strands: float = 0.          # restrained lean/chance/glow of accent strands near the swell
     mode: str = 'Travelling Pulse'  # REACTION_MODES; Whole Swell ignores direction, width and speed
-    count: int = 2               # Travelling Pulse / Frozen Past: pulses still to come or in view at once (a Centre Out pair is one)
+    count: int = 2               # Travelling Pulse / Frozen Past: pulses still to come or in view at once (a Centre pair is one)
     falloff: float = 1.          # world units over which a band fades out at each side of its Pulse Width core
     deflate: float = 0.          # Frozen Past: seconds over which held cloth eases back toward the current body (0: never)
 
@@ -1263,7 +1264,7 @@ class WaveformDynamics:
         low,high = view if view is not None else (PULSE_GRID[0],PULSE_GRID[-1])
 
         def live_pulses():
-            """Bands still to come or in view: present, and not yet past the far edge (a Centre Out pair is one pulse)."""
+            """Bands still to come or in view: present, and not yet past the far edge (a Centre pair is one pulse)."""
             live = [band for band in self._bands if band[3] >= BAND_PRESENT
                     and (band[0]-reach <= high if band[1] > 0. else band[0]+reach >= low)]
             return live,min((band[4] for band in live),default=None)
@@ -1348,8 +1349,9 @@ class WaveformDynamics:
             entering = np.clip((high+ramp-PULSE_GRID)/ramp,0.,1.), np.clip((PULSE_GRID-low+ramp)/ramp,0.,1.)
             weights = np.stack([w*w*(3.-2.*w) for w in entering])   # toward -x enters at high, toward +x at low
             margin = VIEW_MARGIN*ramp
-            origin = (min(PULSE_ORIGIN,high+margin),-1.) if p.direction=='Head To Tail' else (max(-PULSE_ORIGIN,low-margin),1.)
-            self._seen = (key,(weights,(origin,)))
+            origins = tuple((min(PULSE_ORIGIN,high+margin) if sign < 0. else max(-PULSE_ORIGIN,low-margin),sign)
+                            for _,sign in pulse_sources(p.direction))
+            self._seen = (key,(weights,origins))
         weights,sources = self._seen[1]
         return sources,weights
 
@@ -1683,7 +1685,25 @@ class WaveformDynamics:
             np.put(x,flat,target)
         return x,y,z
 
-    def _floor_room(self,height,hang,room,visible,static=None,soft=None,headroom=None):
+    @staticmethod
+    def _drawn_on_depth(height,hang,x,low,high):
+        """Per ribbon: how deep its lower edge hangs where it is drawn on past its own history inside [low, high], or
+        None where the history reaches both ends (slow streams, for their first minute, and very wide cards do not).
+        The continuation is y + sin(d)y' + (1-cos(d))y'' (core.ribbon_continuation.anchored_values): its lowest point
+        over a wave is y + y'' - hypot(y', y'')."""
+        deepest = None
+        for at,outside in ((ANCHOR_INSET,x[:,ANCHOR_INSET]>low),(x.shape[1]-1-ANCHOR_INSET,x[:,-1-ANCHOR_INSET]<high)):
+            if not outside.any():
+                continue
+            before,here,after = (height[:,at+step] for step in (-1,0,1))
+            back,ahead = x[:,at]-x[:,at-1],x[:,at+1]-x[:,at]
+            slope = (after-before)/(back+ahead)
+            bend = 2.*((after-here)/ahead-(here-before)/back)/(back+ahead)
+            depth = np.where(outside,hang[:,at]-(here+bend-np.hypot(slope,bend)),-np.inf)
+            deepest = depth if deepest is None else np.maximum(deepest,depth)
+        return None if deepest is None else deepest[:,None]
+
+    def _floor_room(self,height,hang,room,visible,static=None,soft=None,headroom=None,beyond=None):
         """Per ribbon: how far to lift the whole ribbon so its lower edge stays TROUGH_CLEARANCE above the floor (see
         snapshot). Two cascaded followers (TROUGH_ATTACK up, TROUGH_RELEASE down, on the logical clock), so the lift's
         velocity is continuous: a one-stage follower jumped on every new trough, which was itself a twitch.
@@ -1695,7 +1715,10 @@ class WaveformDynamics:
         if static is None:
             limit = FLOOR_GIVE_LIFT_MAX if self.controls.floor_give>0. else TROUGH_LIFT_MAX
             sinking = np.where(visible,hang-height,-np.inf)                 # depth of the lower edge below rest
-            target = np.clip(sinking.max(axis=1,keepdims=True)-room,0.,limit)
+            depth = sinking.max(axis=1,keepdims=True)
+            if beyond is not None:
+                depth = np.maximum(depth,beyond)                            # and where it is drawn on past its history
+            target = np.clip(depth-room,0.,limit)
             if headroom is not None:
                 top = np.maximum(headroom-np.where(visible,soft+hang,-np.inf).max(axis=1,keepdims=True),0.)
                 floor_first = np.maximum(top,target-TOP_GIVE_BACK)
@@ -1762,7 +1785,8 @@ class WaveformDynamics:
         lifting a crest through the card's top edge (``headroom``: see _floor_room)."""
         static = STATIC_HEIGHT_LIFT if self.controls.height_mode=='Static Height' else None
         visible,centre,half = self._trough_view(x)
-        lift = self._floor_room(height,hang,room,visible,static,soft,headroom)
+        beyond = self._drawn_on_depth(height,hang,x,centre-half,centre+half) if static is None else None
+        lift = self._floor_room(height,hang,room,visible,static,soft,headroom,beyond)
         # Tilt Shift: the lift's velocity (its second stage follows the first, so it is continuous) sets a lead that
         # eases once more, so the tilt is smooth in velocity too. Switched off (or Static Height) the lead eases back to
         # zero rather than vanishing; a ribbon that never tilted keeps an exact zero lead (byte-identical body).

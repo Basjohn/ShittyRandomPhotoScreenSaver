@@ -467,8 +467,8 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
 
 def card_geometry(presentation: Any, scaled: bool = False) -> dict:
     """What the card decides of the frame: the oriented content's device pixels, the framed aperture, the scene
-    target's bucketed allocation and the shafts' half resolution (``render``'s ``item_pixel_rect``,
-    ``framed_aperture_scale``, ``SceneTarget.allocation``, ``_ShaftTargets.size``). ``scaled`` (the whole-scene
+    target's allocation (bucketed; a scaled scene's is exact, ABI 85) and the shafts' half resolution (``render``'s
+    ``item_pixel_rect``, ``framed_aperture_scale``, ``SceneTarget.allocation``, ``_ShaftTargets.size``). ``scaled`` (the whole-scene
     upscale, ``extruded_bubble_upscale``): the scene's pixels are the scaled scene's, and ``card_size`` keeps the card's
     (its aspect); without it the dict is exactly as before."""
     from dataclasses import replace
@@ -488,7 +488,7 @@ def card_geometry(presentation: Any, scaled: bool = False) -> dict:
         from rendering.native.extruded_bubble_upscale import scaled_size
 
         sw, sh = scaled_size(width, height)
-        return {"size": (sw, sh), "aperture": aperture, "allocation": (_bucket(sw), _bucket(sh)),
+        return {"size": (sw, sh), "aperture": aperture, "allocation": (sw, sh),
                 "shafts": (max(1, sw // 2), max(1, sh // 2)), "card_size": (width, height),
                 "card_allocation": (_bucket(width), _bucket(height))}
     return {"size": (width, height), "aperture": aperture,

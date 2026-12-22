@@ -193,14 +193,14 @@ Preset 1, are freely operator-editable and must not become test assertions about
 aesthetic rejection does not redefine the mode's behavioral regression contract.
 
 The shared Scene3D substrate requires real GL/reference-pixel tests for attachments/depth, the framed camera,
-order-independent overlapping translucency, and any actually demanded optics. Shared fitted shadow maps remain
-consumer-driven rather than an Extruded Bubble release prerequisite; their current work owner is
-`Docs/Tasks/Design/README.md`. Measure CPU/GPU cost and memory, GL state on success/failure, context retirement, card
-resize/aspect/DPR and dormant-mode neutrality. Test actual overlay alpha/near-plane occlusion and multi-display framing.
-A passing offline shader compile or an attractive static mock cannot close these gates. The subsequent EB renderer must
-consume **these** primitives rather than maintain duplicate view/transparency/shadow code. Only relevant targeted tests
-run after a change; operator physical acceptance remains a distinct check. Do not introduce environment-variable
-mutation or runtime Settings exposure into test setup.
+order-independent overlapping translucency, and any actually demanded optics. Shared fitted shadow maps are native
+(N4.h, Vulkan only; `tests/test_native_core_shadow_maps.py`), their work owner `Docs/Tasks/Design/N4_h_Shadows.md`.
+Measure CPU/GPU cost and memory, GL state on success/failure, context retirement, card resize/aspect/DPR and
+dormant-mode neutrality. Test actual overlay alpha/near-plane occlusion and multi-display framing. A passing offline
+shader compile or an attractive static mock cannot close these gates. The subsequent EB renderer must consume **these**
+primitives rather than maintain duplicate view/transparency/shadow code. Only relevant targeted tests run after a
+change; operator physical acceptance remains a distinct check. Do not introduce environment-variable mutation or runtime
+Settings exposure into test setup.
 
 
 **Extruded Bubble recovery gates (standalone and native).**
@@ -1238,10 +1238,13 @@ structure, never authored values:
   centre, both hold while the camera is operated (turning it mid-hold never steps the truck), switching options
   never jumps and leaving the Waveform resets both;
 - `tests/test_waveform_ribbon_dynamics.py`, `tests/test_waveform_ribbon_ranges.py`.
-- `tests/test_waveform_cloth_mirror.py` — the reflective floor's picture of the cloth: drawn only for cloth on a floor
-  that reflects (its passes, sizes and the floor's own share), and at true pixels a picture, not a glow (cloth darker
-  than the floor darkens it), on the floor alone, softer with Streak Length; under cloth alone no reflected light is
-  worked out, and any light of its own brings it back.
+- `tests/test_waveform_cloth_mirror.py` — Waveform's Reflection Style: each style draws only what it shows (columns, the
+  ribbons' picture, or pools over columns) and nothing on a floor that reflects nothing; at true pixels a picture, not a
+  glow (cloth darker than the floor darkens it), on the floor alone; Reflection Spread softens Soft Mirror and Light
+  Pools, never Mirror; under a picture alone no reflected light is worked out, and any light of its own brings it back.
+- `tests/test_waveform_beads.py` — the Bead: it sits on the cloth drawn with it, also past the ribbon's own history;
+  its pace, echoes, paths and breathing; Bead Direction's four ways, a Centre In pair meeting in the middle at one pace;
+  nothing pops. Slow (about four minutes alone): run it in parts.
 - `tests/test_waveform_cloth.py` — cloth and its folds: curves stay curves, folds stay on the cloth, an even ribbon is
   left alone.
 - `tests/test_waveform_key_light.py` — the key light's shadow: only a light that is on and stops something casts, what

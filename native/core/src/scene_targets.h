@@ -197,8 +197,9 @@ struct TargetDeclaration
     QByteArray persistentKey;
     bool persistent = false;          // derived: a key is named
     // ABI 69 (Docs/Guides/Upscalers_DLSS_FSR.md, the whole-scene upscale): "scale": [n, d], a surface-sized scene target
-    // drawn under the scene's card at n/d (scaledSceneCard: its content round(item * n / d) a side, bucketed as the
-    // scene is, the content at the allocation's bottom left), 1 <= n < d <= 8; a transparency target takes its owner's.
+    // drawn under the scene's card at n/d (scaledSceneCard: its content round(item * n / d) a side), 1 <= n < d <= 8; a
+    // transparency target takes its owner's. ABI 85: its allocation is its content's exact size, never a bucket: DLSS goes
+    // wrong on inputs whose content starts below its image's first row, and FSR had to copy them.
     // Every scaled target of a program has one scale (the program's parse). Absent: 1/1, the scene's card as before.
     int scaleNum = 1;
     int scaleDen = 1;
@@ -216,7 +217,7 @@ struct TargetDeclaration
 // {"name", "size": "surface" | [w, h], "colour": [{"name", "format", "clear"?: [r, g, b, a], "resolve"?: "average" |
 // "nearest"}, ...], "depth"?: bool, "samples"?: n, "previous_frame"?: bool (single-sampled only), "mips"?: bool,
 // "allocation"?: "bucket" | "exact" (ABI 33), "cube"?: bool (ABI 42), "persistent"?: a record u32 field (ABI 60),
-// "scale"?: [n, d] (ABI 69, a surface-sized bucketed target)}; ABI 83: "colour": [] with "depth": true is a depth-only
+// "scale"?: [n, d] (ABI 69, surface-sized; ABI 85: exact)}; ABI 83: "colour": [] with "depth": true is a depth-only
 // target (the header). False with the reason.
 bool parseTargetDeclaration(const QJsonValue &value, TargetDeclaration *out, QString *error);
 // N3.4 (D17 point 2): each transparency target's owner resolved (declared before it, surface-sized, with depth, not a

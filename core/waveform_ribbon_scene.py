@@ -48,6 +48,14 @@ class Fog:
     reflection_slices: int = 96
 
 
+#: Reflection Style: the ribbons' light drawn out into columns, a crisp picture of them, that picture softened the higher
+#: they hang, or pools of light about their brightest places.
+#: Which way a pulse or a bead travels. Both Centre ones are a pair: from the middle to both ends, or from both ends,
+#: meeting in the middle and passing through each other.
+TRAVEL_WAYS = ('Head To Tail', 'Tail To Head', 'Centre Out', 'Centre In')
+REFLECTION_STYLES = STREAKS, MIRROR, SOFT_MIRROR, LIGHT_POOLS = ('Streaks', 'Mirror', 'Soft Mirror', 'Light Pools')
+
+
 @dataclass(frozen=True)
 class Floor:
     """Wet concrete: a legible dark base lit by the mist's light field, and reflected light drawn out into columns.
@@ -69,6 +77,7 @@ class Floor:
     # Whether the setting reflects at all, at its quiet or its loud end. It decides what is drawn and sized for the
     # reflection, so music passing through a quiet end of 0 changes neither.
     reflects: bool = True
+    style: str = STREAKS            # one of ``REFLECTION_STYLES``
     f0: float = .02                 # water film
     relief: tuple = (.03, .4)       # height amplitude of the broad and micro relief (world units)
     # Reflection offset per unit slope (uv): broad wobble, micro offset across and along the view.
@@ -101,7 +110,7 @@ class Floor:
     # Reflection breakup by the same relief (0 off): facets tilted along the view send the column's light toward or
     # away from the eye, the long horizontal breaks of a grazing wet floor; zero-mean, so the mass keeps its strength.
     breakup: float = .2            # restrained: smooth coloured mass over crisp bands that flicker as light moves
-    streak_length: float = 150.     # optical streak half-length (world units) at Streak Length 1
+    streak_length: float = 150.     # optical streak half-length (world units) at Reflection Spread 1
     column_height: float = 10.       # reflected light this high (world) keeps a quarter of its column's strength
     # The sheets' local light on the ground, with its depth falloff spread this many times and its peak lowered by
     # the square root: the grazing view otherwise compresses it into one bright seam across the image.
@@ -262,7 +271,6 @@ class Recipe:
     bead: BeadLook = field(default_factory=BeadLook)   # read only while the frame publishes beads
     key: KeyLight = field(default_factory=KeyLight)
     cloth: bool = False                # Filament Body above 0 at either end (as ``Floor.reflects``)
-    cloth_alone: bool = False          # Filament Body whole at both ends: no ribbon sends light of its own to the floor
 
 
 FLOOR_CONTACT = (0., .03, .15)

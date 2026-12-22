@@ -114,18 +114,20 @@ LAYOUT = Layout(PREFIX, (
             "strands_enabled", "strand_chance", "strand_count", "strand_length", "strand_reach", "strand_width",
             "strand_light", "strand_glow", "strand_halo", "strand_beads", "strand_eol", "strand_fade", "strand_peel",
             "strand_pulse_growth", "strand_pulse_glow", "strand_span")),
-        Panel("Bead", "bead", "Glass bead", (
-            "bead_enabled", "bead_path", "bead_size", "bead_speed", "bead_speed_reactivity", "bead_clarity",
-            "bead_match_colour", "bead_colour", "bead_glow", "bead_glow_reactivity", "bead_glow_match",
-            "bead_glow_colour", "bead_breathing", "bead_breathing_amount", "bead_echoes", "bead_echo_spacing",
-            "bead_idle", "bead_idle_speed")))),
+        Panel("Bead", "bead", "Glass bead", groups=(
+            Group("Bead", (
+                "bead_enabled", "bead_path", "bead_direction", "bead_size", "bead_speed", "bead_speed_reactivity",
+                "bead_echoes", "bead_echo_spacing", "bead_idle", "bead_idle_speed"), "bead"),
+            Group("Bead Look", (
+                "bead_clarity", "bead_match_colour", "bead_colour", "bead_glow", "bead_glow_reactivity",
+                "bead_glow_match", "bead_glow_colour", "bead_breathing", "bead_breathing_amount"), "sparkle"))))),
     Page("world", "World", "cube",
          "The world around the ribbons: mist, the reflective floor, and the light over it and its shadow.", (
         Panel("Mist", "cloud", "Atmosphere", (
             "mist_enabled", "fog_density", "fog_height", "fog_light", "fog_clearance", "fog_softness",
             "fog_variation", "fog_drift")),
         Panel("Floor", "floor", "Floor & reflections", HEADLINE_FLOOR + (
-            "floor_wetness", "floor_streak", "floor_column", "floor_tint", "floor_texture", "floor_light_reach",
+            "floor_style", "floor_streak", "floor_wetness", "floor_column", "floor_tint", "floor_texture", "floor_light_reach",
             "floor_give")),
         Panel("Key Light & Shadow", "sun", "One far light over the floor", (
             "key_enabled", "key_light", "key_colour", "key_turn", "key_height", "key_shadow", "key_layers", "key_softness")))),
@@ -148,7 +150,7 @@ _ROW_ICONS = {"height": "height", "width": "width", "rate": "wave", "phase": "cl
               "sparks_enabled": "dots", "strands_enabled": "strand", "mist_enabled": "cloud",
               "bead_enabled": "bead", "bead_path": "ribbons", "bead_size": "width", "bead_breathing": "height",
               "bead_glow": "sun", "bead_speed": "flow", "bead_echoes": "dots", "bead_idle_speed": "flow",
-              "pulse_direction": "flow", "travel_direction": "flow"}
+              "pulse_direction": "flow", "travel_direction": "flow", "bead_direction": "flow"}
 _CAMERA_FIELDS = ("turn", "tilt", "scene_scale", "scene_pan_x", "scene_pan_y")
 # Material starting points (mock: Sheen / Glass / Satin / Crystal): scale the OPENING material values
 # (both quiet and peak endpoints), clamped by the canonical ranges. Applying one replaces the previous
@@ -182,6 +184,11 @@ _CHOICE_NOTES = {PREFIX + "reaction_mode": {
 }, PREFIX + "travel_direction": {
     "Right To Left": "New history enters at the right and flows to the left.",
     "Left To Right": "New history enters at the left and flows to the right (the mirror image).",
+}, PREFIX + "floor_style": {
+    "Streaks": "The waveform's light drawn out into columns, as on wet concrete.",
+    "Mirror": "A crisp picture of the waveform.",
+    "Soft Mirror": "A picture of the waveform, softer the higher it hangs.",
+    "Light Pools": "Round pools of its light, like a city at night on a wet street.",
 }}
 # Targets kept in data but no longer moving geometry: never in the tuner (``LAYOUT``: Advanced only).
 _RETIRED_TARGETS = frozenset({"stretch"})

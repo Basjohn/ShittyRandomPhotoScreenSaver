@@ -23,6 +23,7 @@
           255,
           255
         ],
+        "waveform_ribbon_bead_direction": "Head To Tail",
         "waveform_ribbon_bead_echo_spacing": 1.6,
         "waveform_ribbon_bead_echoes": 0,
         "waveform_ribbon_bead_enabled": false,
@@ -96,6 +97,7 @@
           0.35,
           0.35
         ],
+        "waveform_ribbon_floor_style": "Streaks",
         "waveform_ribbon_floor_texture": 1.0,
         "waveform_ribbon_floor_tint": [
           238,

@@ -258,10 +258,10 @@ is historical. Separate runs do not establish the cause of the difference.
       take before and after, unit by unit, and presets that do not use it must not move.
 - [ ] 8.19 Decay wobble/judder on falling bubbles, Bubble and Extruded Bubble (operator, 30 Nov: "a little bit of wobble
   as a bubble decays which breaks the feeling of smoothness"; the earlier ease + aim attempt was reverted, "you ruined
-  EB reactivity"). **Later work: after the QoL round (section 1's Order step 11), before Melt Pool (step
-  12).** Any change needs the operator's explicit approval first, shown: lag/latency/reaction measurements
-  (rise AND fall onset lag, drawn radius against the unsmoothed path; falls are latency too) and 10 s quality-88 WebPs
-  of before and after showing the difference. No fall smoothing that delays a fall.
+  EB reactivity"). **Later work: after the QoL round (section 1's Order step 11), before the new modes (step 12).** Any
+  change needs the operator's explicit approval first, shown: lag/latency/reaction measurements (rise AND fall onset
+  lag, drawn radius against the unsmoothed path; falls are latency too) and 10 s quality-88 WebPs of before and after
+  showing the difference. No fall smoothing that delays a fall.
 - [ ] Extruded Bubble near-defocus residual: after the landed lens-budget correction, inspect the fine-gather hand-over
   around 8 px and highlight-sprite coin chains on bright rims; shader work belongs with 8.4, not baseline capture.
 - [ ] **Shared Extra Calm quality edge:** carry Spectrum's demonstrated tiny alternating-input latch cycle into the

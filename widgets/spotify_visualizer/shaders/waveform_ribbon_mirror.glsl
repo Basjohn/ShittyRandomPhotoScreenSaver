@@ -521,10 +521,12 @@ void main() {
                       *clamp(vColour.a,0.0,1.0),0.0,0.95);
     vec3 net, body=ribbonColour()*uBody.y;
     alpha*=weaveCover(across,pathLength(),8.0,uWeave.w)*weaveOutline(across);
-    vec3 paint=mix(body,weaveLit(across,body,0.0),uWeave.x)*alpha+ribbonLight(net)*uWeave.x;
+    vec3 light=ribbonLight(net), paint=mix(body,weaveLit(across,body,0.0),uWeave.x)*alpha+light;
+    // Ribbons of light hide as much as they shine: a glow past the sheet's edge has nothing else to stand on.
+    alpha=mix(1.0-(1.0-alpha)*exp(-dot(light,vec3(0.2126,0.7152,0.0722))),alpha,uWeave.x);
     // The weights stay small: many folds lie on one texel here, and their sum is a half float.
     float weight=exp2(clamp(7.0*clothBefore(),-10.0,9.0)-4.0);
     weight=min(weight,1024.0/max(1.0,max(max(paint.r,paint.g),paint.b)));
     ClothPaint=vec4(paint,alpha)*weight;
-    ClothLeft=lightThrough(alpha*uWeave.x,max(vWorld.y+uMistOrigin.y,0.0));
+    ClothLeft=lightThrough(alpha,max(vWorld.y+uMistOrigin.y,0.0));
 }

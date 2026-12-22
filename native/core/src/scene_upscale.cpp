@@ -54,8 +54,7 @@ VkImageMemoryBarrier imageBarrier(QRhiTexture *texture, bool depth, VkImageLayou
 
 SceneUpscale::~SceneUpscale()
 {
-    for (RhiOwned<QRhiTexture> &scratch : m_scratch)
-        scratch = nullptr;                    // retired (deleteLater) as the content's own targets go
+    m_scratch = nullptr;                    // retired (deleteLater) as the content's own targets go
     release(0);
 }
 
@@ -96,8 +95,7 @@ void SceneUpscale::release(qint64 edge)
     m_fsr = nullptr;
     m_fsrMaxRender = QSize();
     m_fsrMaxOut = QSize();
-    for (RhiOwned<QRhiTexture> &scratch : m_scratch)
-        scratch = nullptr;                    // retired (deleteLater): QRhi releases it after the frames in flight
+    m_scratch = nullptr;                    // retired (deleteLater): QRhi releases it after the frames in flight
     m_render = QSize();
     m_card = QSize();
     m_reset = true;
@@ -167,8 +165,16 @@ bool SceneUpscale::record(QRhi *rhi, QRhiCommandBuffer *cb, const SceneUpscaleFr
         calls.emplace(f.method, true);
     if (!calls || !calls->held())
         return lift(cb, f, error);
-    if (f.method == UpscaleMethod::Fsr)
-        return recordFsr(rhi, cb, f, edge, error);
+    if (f.method == UpscaleMethod::Fsr ? recordFsr(rhi, cb, f, edge, error) : recordDlss(cb, f, edge, error))
+        return true;
+    // The method failed or was refused: its reason stands, and the card shows the lifted scene, never a black one.
+    QString unlifted;
+    lift(cb, f, &unlifted);
+    return false;
+}
+
+bool SceneUpscale::recordDlss(QRhiCommandBuffer *cb, const SceneUpscaleFrame &f, qint64 edge, QString *error)
+{
     if (!ensureView(m_views[0], f.colour, false, edge, error) || !ensureView(m_views[1], f.depth, true, edge, error)
         || !ensureView(m_views[2], f.motion, false, edge, error) || !ensureView(m_views[3], f.out, false, edge, error))
         return false;
@@ -192,7 +198,7 @@ bool SceneUpscale::record(QRhi *rhi, QRhiCommandBuffer *cb, const SceneUpscaleFr
             m_feature = nullptr;
         }
         unsigned created = 0;
-        m_feature = dlssCreateFeature(device, vcb, f.render, f.card, f.quality, &created);
+        m_feature = dlssCreateFeature(m_device, vcb, f.render, f.card, f.quality, &created);
         if (!m_feature) {
             cb->endExternal();
             *error = QStringLiteral("DLSS made no feature for %1 x %2 to %3 x %4 (NGX 0x%5): %6")
@@ -205,8 +211,8 @@ bool SceneUpscale::record(QRhi *rhi, QRhiCommandBuffer *cb, const SceneUpscaleFr
         m_quality = f.quality;
         m_reset = true;
     }
-    // The content sits at each allocation's bottom left: its first row is the allocation's height less its own.
-    const QPoint inputBase(0, f.colour->pixelSize().height() - f.render.height());
+    // The inputs fill their images (ABI 85, a scaled target's exact allocation); the out's content sits at its
+    // allocation's bottom left: its first row is the allocation's height less its own.
     const QPoint outBase(0, f.out->pixelSize().height() - f.card.height());
     // What the evaluate is given, for its refusal: each image's allocation and format, the subrects and their bases.
     const auto facts = [&]() {
@@ -214,15 +220,15 @@ bool SceneUpscale::record(QRhi *rhi, QRhiCommandBuffer *cb, const SceneUpscaleFr
         for (QRhiTexture *t : { f.colour, f.depth, f.motion, f.out })
             parts << QStringLiteral("%1 %2x%3 fmt %4").arg(QString::fromLatin1(t->name())).arg(t->pixelSize().width())
                          .arg(t->pixelSize().height()).arg(int(vulkanFormat(t)));
-        return QStringLiteral("render %1x%2 at (%3,%4), card %5x%6 at (%7,%8), jitter (%9,%10); %11")
-            .arg(f.render.width()).arg(f.render.height()).arg(inputBase.x()).arg(inputBase.y())
+        return QStringLiteral("render %1x%2, card %3x%4 at (%5,%6), jitter (%7,%8); %9")
+            .arg(f.render.width()).arg(f.render.height())
             .arg(f.card.width()).arg(f.card.height()).arg(outBase.x()).arg(outBase.y())
             .arg(f.jitter.x()).arg(f.jitter.y()).arg(parts.join(QStringLiteral("; ")));
     };
     for (QRhiTexture *t : { f.colour, f.depth, f.motion }) {
-        if (t->pixelSize().width() < f.render.width() || t->pixelSize().height() < f.render.height()) {
+        if (t->pixelSize() != f.render) {     // DLSS goes wrong on inputs that start below their image's first row
             cb->endExternal();
-            *error = QStringLiteral("the upscale step's input is smaller than its render: %1").arg(facts());
+            *error = QStringLiteral("the upscale step's input is not its render's size: %1").arg(facts());
             return false;
         }
     }
@@ -250,7 +256,7 @@ bool SceneUpscale::record(QRhi *rhi, QRhiCommandBuffer *cb, const SceneUpscaleFr
     };
     const unsigned result = dlssEvaluate(m_device, vcb, m_feature, image(f.colour, m_views[0]),
                                          image(f.depth, m_views[1]), image(f.motion, m_views[2]),
-                                         image(f.out, m_views[3]), f.render, inputBase, outBase, f.jitter, m_reset,
+                                         image(f.out, m_views[3]), f.render, QPoint(), outBase, f.jitter, m_reset,
                                          f.frameTimeMs);
     // Out: the out to shader-read for the passes that sample it; every access of the evaluate made visible before
     // what QRhi records next (its own barriers know nothing of the evaluate's stages).
@@ -347,23 +353,16 @@ bool SceneUpscale::lift(QRhiCommandBuffer *cb, const SceneUpscaleFrame &f, QStri
     return true;
 }
 
-bool SceneUpscale::ensureScratch(QRhi *rhi, int index, const QSize &size, QString *error)
+bool SceneUpscale::ensureScratch(QRhi *rhi, const QSize &size, QString *error)
 {
-    RhiOwned<QRhiTexture> &scratch = m_scratch[index];
-    if (scratch && scratch->pixelSize() == size)
+    if (m_scratch && m_scratch->pixelSize() == size)
         return true;
-    const bool depth = index == 1;
-    const QRhiTexture::Format format = depth ? QRhiTexture::D32F : QRhiTexture::RGBA16F;
-    const QRhiTexture::Flags flags = depth ? QRhiTexture::Flags(QRhiTexture::RenderTarget)
-                                     : index == 3 ? QRhiTexture::Flags(QRhiTexture::UsedWithLoadStore)
-                                                  : QRhiTexture::Flags();
-    scratch.reset(rhi->newTexture(format, size, 1, flags));   // the old one retired (deleteLater): after the frames in flight
-    static const char *const names[4] = { "srpss_fsr_colour", "srpss_fsr_depth", "srpss_fsr_motion", "srpss_fsr_out" };
-    scratch->setName(names[index]);
-    if (!scratch->create()) {
-        scratch.reset();
-        *error = QStringLiteral("FSR's scratch image %1 (%2 x %3) could not be made")
-                     .arg(QLatin1String(names[index])).arg(size.width()).arg(size.height());
+    // The old one retired (deleteLater): after the frames in flight.
+    m_scratch.reset(rhi->newTexture(QRhiTexture::RGBA16F, size, 1, QRhiTexture::UsedWithLoadStore));
+    m_scratch->setName("srpss_fsr_out");
+    if (!m_scratch->create()) {
+        m_scratch.reset();
+        *error = QStringLiteral("FSR's scratch image (%1 x %2) could not be made").arg(size.width()).arg(size.height());
         return false;
     }
     return true;
@@ -379,27 +378,22 @@ bool SceneUpscale::recordFsr(QRhi *rhi, QRhiCommandBuffer *cb, const SceneUpscal
     QVulkanInstance *instance = handles->inst;
     const QSize held = f.colour->pixelSize();
     const QSize shown = f.out->pixelSize();
-    if (f.depth->pixelSize() != held || f.motion->pixelSize().width() < f.render.width()
-        || f.motion->pixelSize().height() < f.render.height() || held.width() < f.render.width()
-        || held.height() < f.render.height() || shown.width() < f.card.width() || shown.height() < f.card.height()) {
-        *error = QStringLiteral("FSR: the scene %1x%2 (its motion %3x%4) holds no %5x%6, or the card %7x%8 no %9x%10")
+    if (held != f.render || f.depth->pixelSize() != f.render || f.motion->pixelSize() != f.render
+        || shown.width() < f.card.width() || shown.height() < f.card.height()) {
+        *error = QStringLiteral("FSR: the scene %1x%2 (its motion %3x%4) is not %5x%6, or the card %7x%8 holds no %9x%10")
                      .arg(held.width()).arg(held.height()).arg(f.motion->pixelSize().width())
                      .arg(f.motion->pixelSize().height()).arg(f.render.width()).arg(f.render.height())
                      .arg(shown.width()).arg(shown.height()).arg(f.card.width()).arg(f.card.height());
         return false;
     }
-    // The content sits at each allocation's bottom left; FFX reads and writes from the first row, so a base copies.
-    const QPoint inputBase(0, held.height() - f.render.height());
-    const QPoint motionBase(0, f.motion->pixelSize().height() - f.render.height());
+    // The inputs fill their images (ABI 85). The out's content sits at its allocation's bottom left and FFX writes from
+    // the first row, so a base there copies.
     const QPoint outBase(0, shown.height() - f.card.height());
-    const bool copyIn = !inputBase.isNull() || !motionBase.isNull();
     const bool copyOut = !outBase.isNull();
-    if ((copyIn && (!ensureScratch(rhi, 0, f.render, error) || !ensureScratch(rhi, 1, f.render, error)
-                    || !ensureScratch(rhi, 2, f.render, error)))
-        || (copyOut && !ensureScratch(rhi, 3, f.card, error)))
+    if (copyOut && !ensureScratch(rhi, f.card, error))
         return false;
-    // The context at the inputs' and the out's sizes as read (a content within them needs no new one).
-    const QSize maxRender = copyIn ? f.render : held;
+    // The context at the inputs' and the out's sizes as read (a card within its allocation needs no new one).
+    const QSize maxRender = f.render;
     const QSize maxOut = copyOut ? f.card : shown;
     if (!m_fsr || m_fsrMaxRender != maxRender || m_fsrMaxOut != maxOut) {
         if (m_fsr) {
@@ -428,10 +422,7 @@ bool SceneUpscale::recordFsr(QRhi *rhi, QRhiCommandBuffer *cb, const SceneUpscal
         m_card = f.card;
         m_reset = true;
     }
-    QRhiTexture *colour = copyIn ? m_scratch[0].get() : f.colour;
-    QRhiTexture *depth = copyIn ? m_scratch[1].get() : f.depth;
-    QRhiTexture *motion = copyIn ? m_scratch[2].get() : f.motion;
-    QRhiTexture *out = copyOut ? m_scratch[3].get() : f.out;
+    QRhiTexture *out = copyOut ? m_scratch.get() : f.out;
 
     cb->beginExternal();
     const auto *native = static_cast<const QRhiVulkanCommandBufferNativeHandles *>(cb->nativeHandles());
@@ -469,20 +460,10 @@ bool SceneUpscale::recordFsr(QRhi *rhi, QRhiCommandBuffer *cb, const SceneUpscal
                                     reinterpret_cast<VkImage>(quintptr(to->nativeTexture().object)),
                                     VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
     };
-    if (copyIn) {
-        transition({ { f.colour, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL }, { f.depth, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL },
-                     { f.motion, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL }, { colour, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL },
-                     { depth, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL }, { motion, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL } });
-        copy(f.colour, inputBase, colour, QPoint(), f.render);
-        copy(f.depth, inputBase, depth, QPoint(), f.render);
-        copy(f.motion, motionBase, motion, QPoint(), f.render);
-        transition({ { f.colour, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL },
-                     { f.depth, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL },
-                     { f.motion, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL } });
-    }
     // FSR's states: the inputs shader-read, the out general (FFX hands them back in those).
-    transition({ { colour, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL }, { depth, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL },
-                 { motion, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL }, { out, VK_IMAGE_LAYOUT_GENERAL } });
+    transition({ { f.colour, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL },
+                 { f.depth, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL },
+                 { f.motion, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL }, { out, VK_IMAGE_LAYOUT_GENERAL } });
     const auto image = [](QRhiTexture *texture, bool isDepth) {
         FsrImage i;
         i.image = quint64(texture->nativeTexture().object);
@@ -491,9 +472,9 @@ bool SceneUpscale::recordFsr(QRhi *rhi, QRhiCommandBuffer *cb, const SceneUpscal
         return i;
     };
     FsrFrame frame;
-    frame.colour = image(colour, false);
-    frame.depth = image(depth, true);
-    frame.motion = image(motion, false);
+    frame.colour = image(f.colour, false);
+    frame.depth = image(f.depth, true);
+    frame.motion = image(f.motion, false);
     frame.out = image(out, false);
     frame.render = f.render;
     frame.card = f.card;
@@ -512,8 +493,8 @@ bool SceneUpscale::recordFsr(QRhi *rhi, QRhiCommandBuffer *cb, const SceneUpscal
     transition({ { f.out, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL } });
     cb->endExternal();
     if (result != 0) {
-        *error = QStringLiteral("FSR's dispatch failed (FFX %1): render %2x%3 at (%4,%5), card %6x%7 at (%8,%9)")
-                     .arg(result).arg(f.render.width()).arg(f.render.height()).arg(inputBase.x()).arg(inputBase.y())
+        *error = QStringLiteral("FSR's dispatch failed (FFX %1): render %2x%3, card %4x%5 at (%6,%7)")
+                     .arg(result).arg(f.render.width()).arg(f.render.height())
                      .arg(f.card.width()).arg(f.card.height()).arg(outBase.x()).arg(outBase.y());
         return false;
     }
