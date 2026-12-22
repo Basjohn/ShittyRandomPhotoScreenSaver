@@ -96,7 +96,8 @@ def _settle(controller, surface, *, analysis: bool) -> None:
         surface.pump()
         if (controller.bridge.viewportStatus != "preparing"
                 and not (analysis and getattr(evaluator, "analysing", False))
-                and not getattr(evaluator, "converging", False)):
+                and not getattr(evaluator, "converging", False)
+                and (analysis or not surface.viewport.route.records_short)):       # a picture kept over many records
             return
         time.sleep(0.005)
 

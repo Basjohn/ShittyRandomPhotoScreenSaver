@@ -75,13 +75,13 @@ def test_declared_waveform_sample_consumers_feed_oscilloscope_frame_runtime() ->
 def test_only_declared_consumers_read_common_waveform_in_their_renderer() -> None:
     """A future renderer may not silently read the payload other modes omit."""
 
+    from tests._visualizer_mode_sources import mode_source_path
+
     readers: set[str] = set()
     for mode in _ALL_MODES:
         get_visualizer_mode_descriptor(mode)                   # a registered mode
         # The mode's terms and sources (the descriptor's renderer module went with the Python renderer).
-        renderer_path = ROOT / "rendering/quick/visualizer/implementations" / (
-            "sphere_voxel.py" if mode == "sphere" else f"{mode}.py")
-        source = renderer_path.read_text(encoding="utf-8").replace(
+        source = mode_source_path(mode).read_text(encoding="utf-8").replace(
             "common.waveform_count", ""
         )
         if "common.waveform" in source:

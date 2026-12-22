@@ -196,8 +196,12 @@ def _assert_same_view(actual: dict, expected: dict, what: str) -> None:
 @pytest.mark.parametrize("slot", ["curated", "custom"])
 @pytest.mark.parametrize("mode", CAMERA_MODES)
 def test_unrelated_edits_keep_the_preview_camera(qt_app, mode_dialog, no_gl_checks, mode, slot):
+    from ui.studio.schema import SWITCH
     session = Session(mode_dialog(mode, slot), mode)
     controller = session.controller
+    edits = [session.drag_unrelated_slider]
+    if any(prop.instrument == SWITCH for prop in controller.session.schema.properties):     # a mode may have none
+        edits.append(session.flip_unrelated_switch)
     for include in (True, False):
         controller.reset_camera()
         controller.store.set_include_view(include)
@@ -206,7 +210,7 @@ def test_unrelated_edits_keep_the_preview_camera(qt_app, mode_dialog, no_gl_chec
         if committed:
             _assert_same_view(_committed_orbit(session), {k: moved[k] for k in _committed_orbit(session)},
                               f"{mode} {slot}: the orbit commit")
-        for edit in (session.drag_unrelated_slider, session.flip_unrelated_switch):
+        for edit in edits:
             edit()
             what = f"{mode} {slot} include_view={include} after {edit.__name__}"
             _assert_same_view(session.view(), moved, what)

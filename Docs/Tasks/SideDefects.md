@@ -5,9 +5,10 @@
 ## Summary
 
 The temporary checklist of side defects: a lab check owed at reuse, the onboarding media mismatch and stepped edges on
-Waveform's ribbons and dashes on Extruded Bubble's single shells are open; its spikes on fused shells and glow that
-shone through its glass are closed. The watches with no work owed (a Studio tooltip failure, a rehearsal probe failure,
-an Extruded Bubble P repeat frame, an 18 Dec stall pair) are in the [Watchlist](Watchlist.md).
+Waveform's ribbons and dashes on Extruded Bubble's single shells are open, and so are six tests that fail on main (22
+Dec); its spikes on fused shells and glow that shone through its glass are closed. The watches with no work owed (a
+Studio tooltip failure, a rehearsal probe failure, an Extruded Bubble P repeat frame, an 18 Dec stall pair) are in the
+[Watchlist](Watchlist.md).
 
 ## Index
 
@@ -48,3 +49,17 @@ an Extruded Bubble P repeat frame, an 18 Dec stall pair) are in the [Watchlist](
       `tests/test_native_eb_glow_behind_glass.py`; evidence
       `visualizers/extruded_bubble/glow_behind_glass/20261222_fix/`, the cause in
       `visualizers/extruded_bubble/reactivity_rebaseline/20261222_pixels_cause/`.
+- [ ] **Sphere loads the GUI stack into the engine worker (22 Dec, found on main).** `sphere_zones._blocks` imports
+      `sphere_voxel_geometry` through the package `rendering.quick.visualizer`, whose `__init__` imports `item.py` and
+      with it QtQuick, QtQml and QtGui.
+      `test_visualizer_engine_worker.py::test_the_worker_loads_no_gui_stack_in_a_production_spawn` fails. Fix: hold the
+      block geometry where importing it loads no Quick item. Owner: Sphere's zones, still in work.
+- [ ] **Five more tests fail on main (22 Dec, the same on an untouched copy).** Extruded Bubble's paced worker session
+      drops 0.05 to 0.11 s of audio (`test_visualizer_engine_paced.py`, cause not looked for). The habitat's sources do
+      not bake as Vulkan GLSL and `neon_rain.py:47` calls `step_text` with an argument the checker cannot resolve
+      (`test_vulkan_shader_readiness.py`, two tests). `tools/labs/concrete_rain/native_lab.py` writes `--out` and its
+      PNGs past `artifact_paths` and `evidence_media` (`test_artifact_paths_contract.py`, two tests).
+- [x] **Waveform Ribbon with smoke failed in the engine worker (found and closed 22 Dec).** `SmokeLook`, `SmokeFrame`
+      and `SmokeAir` were not in the frame codec, so every such frame was refused at the worker's publish.
+- [x] **`run_chunked.py --chunks 1` left files out and reported a pass (found and closed 22 Dec).** With files of both
+      lanes one batch held the GPU lane's alone. Results of such runs before this date prove only that lane.

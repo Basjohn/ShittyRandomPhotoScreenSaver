@@ -27,9 +27,11 @@ from core.settings.visualizer_mode_registry import (
 )
 
 
+from tests._visualizer_mode_sources import mode_source_path
+
 ROOT = Path(__file__).resolve().parents[1]
 _MODE_FILES = {
-    descriptor.mode_id: ROOT / "rendering/quick/visualizer/implementations" / f"{descriptor.mode_id}.py"
+    descriptor.mode_id: mode_source_path(descriptor.mode_id)
     for descriptor in iter_visualizer_mode_descriptors()
     if descriptor.presentation_policy.shell_policy is VisualizerShellPolicy.CARD
 }

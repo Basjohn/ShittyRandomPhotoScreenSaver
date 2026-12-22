@@ -318,6 +318,10 @@ def _mode_sources() -> list[tuple[str, str]]:
     from rendering.native.sphere_shaders import shader_files as sphere_shader_files
 
     sources += [("sphere", text) for name, text in sorted(sphere_shader_files().items()) if name.endswith(".frag")]
+    # Concrete Rain's packs come from its program's texts (concrete_rain_shaders.shader_files).
+    from rendering.native.concrete_rain_shaders import shader_files as rain_shader_files
+
+    sources += [("concrete_rain", text) for name, text in sorted(rain_shader_files().items()) if name.endswith(".frag")]
     return sources
 
 

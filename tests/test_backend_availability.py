@@ -24,6 +24,13 @@ def on_vulkan(monkeypatch):
     monkeypatch.setattr(bootstrap, "quick_backend_api", lambda: "vulkan")
 
 
+@pytest.fixture
+def on_opengl(monkeypatch):
+    from rendering.quick import bootstrap
+
+    monkeypatch.setattr(bootstrap, "quick_backend_api", lambda: "opengl")
+
+
 def _ported_modes(monkeypatch, ported: set[str]) -> None:
     """Exactly ``ported`` have a Vulkan renderer (whatever the registry says today)."""
     patched = tuple(dataclasses.replace(d, renderer_backends=("opengl", "vulkan") if d.mode_id in ported
@@ -48,8 +55,8 @@ def _enabled() -> tuple[str, ...]:
 # ---------------------------------------------------------------------------------------------------------- OpenGL
 
 
-def test_on_opengl_what_declares_it_is_offered_and_nothing_about_it_changes():
-    # The pytest process runs the product path: the owner chose OpenGL. New modes and transitions are Vulkan only.
+def test_on_opengl_what_declares_it_is_offered_and_nothing_about_it_changes(on_opengl):
+    # New modes and transitions are Vulkan only.
     kept = [d for d in modes.iter_all_visualizer_mode_descriptors() if "opengl" in d.renderer_backends]
     assert kept, "the OpenGL fallback draws no mode at all"
     for descriptor in modes.iter_all_visualizer_mode_descriptors():
