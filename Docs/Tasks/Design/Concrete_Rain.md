@@ -27,18 +27,18 @@ me" (operator, 22 Dec) is the measure of every choice below.
 
 ## The street is drawn once
 
-- **Parts, not a model.** A fixed table of parts in the shader's text: worn boxes (slabs, kerbstones, plinths, window
-  frames, sills), tubes (pipe, lamp posts, brackets), profiles along a curve (the kerb's bend), grids (the grate). One
-  mesh pass draws them all, a part a group, its fineness by size on screen; seams, chips and leaning come from its seed.
-  The road is the wet ground with its stones ([N6.7](N6_7_Mesh.md#stones-its-first-use)), with a crown, cracks and worn
-  paint. No asset, no texture file.
-- **Refined while it stands.** The street goes into kept images: its light, its normal and roughness, its depth, and the
-  same seen in the road's mirror. Each frame that finds the camera still adds one more sample with the pixel, the lens
-  and every lamp moved a little inside their size. Thirty frames later edges are smooth, shadows soft, far lights are
-  true discs of blur and no single frame ever paid for it. A turning camera starts over from one sample and the eye,
-  following the motion, does not miss the rest.
+- **Marched, not modelled** (lead, 22 Dec, after reading what the core holds). A compute entry sends rays through one
+  text that says how far the nearest thing is: worn slabs and kerbstones with their seams and chips, the bent kerb, the
+  grate, the pipe, posts, walls, window frames, the road's crown, cracks and stones. Because nothing moves, each ray can
+  be expensive: real area lights, shadows as soft as the lamp is large, one bounce, true discs of blur far away. Raster
+  would need parts, shadow maps, a mirror pass and an ambient guess to reach less. It asks for no mesh shader, so every
+  Vulkan card can have the mode; N6.7's stones stay the answer where ground moves with a camera.
+- **Refined while it stands.** The entry mixes each new sample into images that stay: the street's light, its normal
+  with roughness and height, its depth, and the street seen in the road's mirror. Its trigger is a counter that stops at
+  its last sample: a still street costs nothing at all. A changed view starts the counter over at half size, and a frame
+  marches only as many tiles as its budget allows, so no card ever waits on one long job.
 - **Two lights kept apart**, the warm and the cool, in images of their own. The frame weighs them, so a lamp may breathe
-  or fail without drawing the street again.
+  or fail without marching the street again.
 - **All round.** The place is a small crossing: four corners of real parts, then cards of dark houses with windows, then
   haze. The orbit is the framed camera's, bounded to where that holds; every side is looked at before it is offered.
 
@@ -81,8 +81,8 @@ of images at most. A lower 3D Quality keeps fewer and smaller images, never a di
 
 Each step ends in pictures beside the plate, past the Visual Auditor, before the next begins.
 
-- [ ] 1. **Can the core do it:** keep an image between frames, add to it, start it over when the camera moves.
-  Waveform's floor cache already keeps one; prove adding and starting over with a small check, on both rows of a resize.
+- [x] 1. **Can the core do it:** yes, as it is (22 Dec). `StorageImage` stays between frames and is resized by
+  `image_size`, a compute entry runs only when its counter changes, and a pass is skipped by `when`.
 - [ ] 2. **The dry street at night**, refined, from the plate's view: slabs, kerb, grate, pipe, corner house, lamp,
   window, crosswalk. Stop unless it is a place without a drop of water in it.
 - [ ] 3. **Wet and still:** the mirror and its columns. This is where the mode is won; it gets the most rounds.
@@ -92,4 +92,4 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
 - [ ] 7. **All round and above**, then registration, Settings, Studio, two or three presets (amber night, neon side
   street, blue hour), cost, the live check.
 
-Steps 1 and 2 touch no file of another mode, so they can run beside the last primitives of step 10.
+Step 2 touches no file of another mode, so it can run beside the last primitives of step 10.
