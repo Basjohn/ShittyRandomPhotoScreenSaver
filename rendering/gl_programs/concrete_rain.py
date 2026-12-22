@@ -12,7 +12,7 @@ from rendering.gl_programs.concrete_water import PLACES_GLSL, STRIKES, WATER_MEM
 
 #: Streaks at the hardest rain; splashes at a time, and the parts of one (its veil of spray, then its drops). Each of the
 #: music's strikes has some splashes of its own, the first ones.
-STREAKS, SPLASHES, PARTS, STRIKE_SPLASHES = 7000, 2600, 9, 3
+STREAKS, SPLASHES, PARTS, STRIKE_SPLASHES = 7000, 2600, 9, 6
 #: Instances of each draw (a strip of four vertices each).
 #: The pour's own splashes come after the music's.
 POUR_SPLASHES = 34
@@ -20,7 +20,7 @@ DRAWS = {"streaks": STREAKS, "splashes": (SPLASHES + POUR_SPLASHES + STRIKES * S
 SAMPLERS = ("uSkin", "uStreet", "uReachA", "uReachB")
 _BLOCK = ("layout(std140, binding = 0) uniform ConcreteRain { mat4 uMatrix; vec2 u_resolution; " + VIEW_MEMBERS + " " + WATER_MEMBERS + " };\n"
           + "".join(f"layout(binding = {n + 1}) uniform sampler2D {name};\n" for n, name in enumerate(SAMPLERS)))
-_VERTEX = ("#version 440\n#define STREET_VOLUME\n" + _BLOCK
+_VERTEX = ("#version 440\n#define STREET_VOLUME\n#define LIT(i) (LAMP[i].light * u_lamp_light[i].xyz)\n" + _BLOCK
            + f"const int PARTS = {PARTS}, STRIKES = {STRIKES}, STRIKE_SPLASHES = {STRIKE_SPLASHES}, POUR_SPLASHES = {POUR_SPLASHES};\nconst float STREAKS = {float(STREAKS)!r}, SPLASHES = {float(SPLASHES)!r};\n"
            + VIEW_GLSL + STREET_GLSL + """
 layout(location = 0) out vec3 vPlace;      // across, along (-1 .. 1), what it is: 0 a drop, 1 a veil of spray
@@ -28,10 +28,10 @@ layout(location = 1) flat out vec4 vLight;      // its light, how far away it is
 layout(location = 2) out vec2 vPixel;      // where on the view
 vec3 roll(int n, int turn, int which) { return vec3(mixed(uvec3(n, turn, which)) >> 8) / 16777215.0; }
 vec3 dropLight(vec3 p, vec3 v, vec4 ra, vec4 rb) {
-    vec3 sum = vec3(0.010, 0.014, 0.022);
+    vec3 sum = vec3(0.004, 0.006, 0.010);
     for (int i = 0; i < LAMPS; ++i) {
         vec3 to = LAMP[i].at - p; float far = length(to), c = max(dot(to / far, v), 0.0), c2 = c * c, c4 = c2 * c2, c16 = c4 * c4 * c4 * c4;
-        sum += LAMP[i].light * u_lamp_levels[i >> 2][i & 3] * PI * pow(LAMP[i].size / far, 2.0) * (0.008 + 0.16 * c4 + 2.2 * c16 * c4) * (i < 4 ? ra[i] : rb[i - 4]);
+        sum += LIT(i) * PI * pow(LAMP[i].size / far, 2.0) * (0.012 + 0.22 * c4 + 2.2 * c16 * c4) * (i == 4 || i == 6 ? 0.3 : i == 3 ? 0.6 : 1.0) * (i < 4 ? ra[i] : rb[i - 4]);
     }
     return sum;
 }
@@ -63,11 +63,11 @@ void main() {
 _SPLASHES = """
 void main() {
     int whole = gl_InstanceIndex / PARTS, part = gl_InstanceIndex - PARTS * whole, first = STRIKES * STRIKE_SPLASHES; vPlace = vec3(0.0); vLight = vec4(0.0);
-    vec2 at; float age, strong, shown = 1.0; int turn = 0;
+    vec2 at; float age, strong, shown = 1.0, lit = 1.0; int turn = 0;
     if (whole < first) {      // the music's
         vec4 one = u_strikes[whole / STRIKE_SPLASHES]; if (one.z <= 0.0) { hide(); return; }
         turn = int(mod(floor(abs(one.x * 7919.0) + abs(one.y * 104729.0)), 65536.0)); vec3 r = roll(whole, turn, 81);
-        at = one.xy + (r.xy - 0.5) * 0.07; age = one.w - 0.03 * r.z; strong = one.z * mix(0.9, 1.5, r.z);
+        at = one.xy + (r.xy - 0.5) * (0.06 + 0.16 * one.z); age = one.w - 0.05 * r.z * r.x; strong = sqrt(one.z) * mix(0.7, 2.6, r.z); lit = 6.0;      // a hit's water stands in more light than the drizzle's
     } else if (whole < first + POUR_SPLASHES) {
         vec3 own = roll(whole, 0, 85); shown = clamp(u_pour.x * float(POUR_SPLASHES) - float(whole - first), 0.0, 1.0); if (shown <= 0.0) { hide(); return; }
         float every = mix(0.16, 0.34, own.x), now = u_water.x / every + 13.0 * own.y; turn = int(mod(floor(now), 65536.0)); age = fract(now) * every;
@@ -82,17 +82,24 @@ void main() {
     ivec2 pixel = ivec2(pixelOf(vec3(at.x, 0.05, at.y))); if (any(lessThan(pixel, ivec2(0))) || any(greaterThanEqual(pixel, ivec2(u_street_size.xy)))) { hide(); return; }
     vec4 skin = texelFetch(uSkin, pixel, 0); if (dot(skin.xy, skin.xy) > 0.30 || skin.w > 16.0) { hide(); return; }
     vec3 v = viewRay((vec2(pixel) + 0.5 - 0.5 * u_street_size.xy) / u_street_size.x), foot = u_street_eye.xyz + v * skin.w; if (foot.y > 0.3) { hide(); return; }
-    vec4 street = texelFetch(uStreet, pixel, 0), ra = vec4(0.55), rb = vec4(0.55); if (street.a > 0.05) { ra = texelFetch(uReachA, pixel, 0) / street.a; rb = texelFetch(uReachB, pixel, 0) / street.a; }
-    vec3 r = roll(whole * 16 + part, turn, 84), light = dropLight(foot + vec3(0.0, 0.03, 0.0), v, ra, rb) * clear(skin.w) * shown; float scale = u_street_eye.w * u_street_size.x / skin.w, t = age / lasts;
+    vec4 street = texelFetch(uStreet, pixel, 0), ra = vec4(0.55), rb = vec4(0.55); if (street.a > 0.05) { ra = texelFetch(uReachA, pixel, 0); rb = texelFetch(uReachB, pixel, 0); }
+    vec3 r = roll(whole * 16 + part, turn, 84), light = dropLight(foot + vec3(0.0, 0.03, 0.0), v, ra, rb) * clear(skin.w) * shown * lit; float scale = u_street_eye.w * u_street_size.x / skin.w, t = age / lasts;
+    if (part == 0 && whole < first && whole % 3 > 0) { hide(); return; }      // two of three only throw drops
+    if (part == 0 && whole < first) {      // a hit throws a crown: a thin cup of water that rises, opens and tears
+        float up = strong * mix(0.040, 0.115, r.x) * max(1.0 - (1.0 - t) * (1.0 - t), 0.0), wide = (0.026 + 0.046 * min(t, 1.6)) * pow(strong, 0.7) * mix(0.75, 1.3, r.y); if (up <= 0.0) { hide(); return; }
+        vec2 corner = vec2(gl_VertexIndex & 1, gl_VertexIndex >> 1), to = pixelOf(foot) + scale * vec2((corner.x * 2.0 - 1.0) * wide + (r.z - 0.5) * 0.5 * up * corner.y, (0.25 - 1.25 * corner.y) * up);
+        vPlace = vec3(corner.x * 2.0 - 1.0, corner.y * 1.25 - 0.25, 2.0 + min(t, 2.0) / 2.001 + floor(r.z * 97.0)); vPixel = to; gl_Position = uMatrix * vec4(to / u_street_size.xy * u_resolution, 0.0, 1.0);
+        vLight = vec4(light * smoothstep(2.0, 0.9, t), skin.w - 0.05); return;
+    }
     if (part == 0) {      // a low veil of spray, wider than it is high, gone first
         float up = mix(0.014, 0.042, r.x) * strong * sqrt(t) * (1.6 - 0.6 * t), wide = mix(0.014, 0.036, r.y) * strong * (0.6 + sqrt(t)); vec2 a = pixelOf(foot);
         float thin = stroke(a, a - vec2((r.z - 0.5) * wide * scale, up * scale), wide * scale); vPlace.z = 1.0;
-        vLight = vec4(light * thin * (whole >= first && whole < first + POUR_SPLASHES ? 2.4 : 0.45) * max(1.0 - t, 0.0) * smoothstep(0.0, 0.15, t), skin.w); return;
+        vLight = vec4(light * thin * (whole < first + POUR_SPLASHES ? 2.4 : 0.45) * max(1.0 - t, 0.0) * smoothstep(0.0, 0.15, t), skin.w); return;
     }
     if (r.z > 0.35 + 0.5 * strong) { hide(); return; }      // some throw many, some hardly any
     float round_ = 2.0 * PI * (r.x + float(part) / float(PARTS)), out_ = mix(0.15, 0.75, r.y) * sqrt(strong), rise = mix(0.55, 1.75, r.z / (0.35 + 0.5 * strong)) * sqrt(strong);
-    vec3 way = vec3(cos(round_) * out_, rise, sin(round_) * out_), p = foot + way * age - vec3(0.0, 4.9 * age * age, 0.0), q = p - (way - vec3(0.0, 9.8 * age, 0.0)) * 0.005; if (p.y < foot.y) { hide(); return; }
-    float thin = stroke(pixelOf(q), pixelOf(p), mix(0.0012, 0.0034, r.x * r.y) * (0.7 + 0.5 * strong) * scale);
+    vec3 way = vec3(cos(round_) * out_, rise, sin(round_) * out_), p = foot + way * age - vec3(0.0, 4.9 * age * age, 0.0), q = p - (way - vec3(0.0, 9.8 * age, 0.0)) * mix(0.004, 0.016, r.y * r.y); if (p.y < foot.y) { hide(); return; }
+    float thin = stroke(pixelOf(q), pixelOf(p), mix(0.0008, 0.0030, r.x * r.y * r.y) * (0.7 + 0.35 * strong) * scale);
     vLight = vec4(light * thin * 2.2 * smoothstep(2.2, 1.2, t), skin.w - 0.05);
 }
 """
@@ -109,7 +116,7 @@ def _varying(way: str) -> str:
 
 def pour_vertex_text() -> str:
     """A strand: thrown from the lip, thinner as it speeds up, wavering with the water that left at the same moment."""
-    return ("#version 440\n#define STREET_VOLUME\n" + _POUR_BLOCK + VIEW_GLSL + STREET_GLSL + PLACES_GLSL + _varying("out") + f"const float ROWS = {POUR_VERTICES // 2 - 1}.0;\n" + """
+    return ("#version 440\n#define STREET_VOLUME\n#define LIT(i) (LAMP[i].light * u_lamp_light[i].xyz)\n" + _POUR_BLOCK + VIEW_GLSL + STREET_GLSL + PLACES_GLSL + _varying("out") + f"const float ROWS = {POUR_VERTICES // 2 - 1}.0;\n" + """
 void main() {
     int k = gl_InstanceIndex, row = gl_VertexIndex >> 1; float amount = u_pour.x, along = float(row) / ROWS, side_ = float(gl_VertexIndex & 1) * 2.0 - 1.0;
     vAcross = vec3(0.0); vAt = vec3(0.0); vSide = vec3(0.0); vPixel = vec2(0.0); if (amount <= 0.01) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
@@ -126,7 +133,7 @@ void main() {
 
 def pour_text() -> str:
     """Clear water: what is behind it, bent; the lamps at its turned edges; holes where it tears."""
-    return ("#version 440\n#define STREET_VOLUME\n" + _POUR_BLOCK + VIEW_GLSL + STREET_GLSL + _varying("in") + "layout(location = 0) out vec4 colour;\n" + """
+    return ("#version 440\n#define STREET_VOLUME\n#define LIT(i) (LAMP[i].light * u_lamp_light[i].xyz)\n" + _POUR_BLOCK + VIEW_GLSL + STREET_GLSL + _varying("in") + "layout(location = 0) out vec4 colour;\n" + """
 void main() {
     ivec2 at = ivec2(vPixel), most = ivec2(u_street_size.xy) - 1; float far = distance(vAt, u_street_eye.xyz); if (texelFetch(uSkin, clamp(at, ivec2(0), most), 0).w < far) discard;
     vec3 v = normalize(vAt - u_street_eye.xyz), toward = -v; vec2 q = vec2(vAcross.x * 1.7, vAcross.y * 26.0); float o = vnoise(q) + 0.5 * vnoise(q * 2.7 + 5.0), ox = vnoise(q + vec2(0.2, 0.0)) + 0.5 * vnoise((q + vec2(0.2, 0.0)) * 2.7 + 5.0), oy = vnoise(q + vec2(0.0, 0.2)) + 0.5 * vnoise((q + vec2(0.0, 0.2)) * 2.7 + 5.0);
@@ -135,7 +142,7 @@ void main() {
     if (cover <= 0.004) discard;
     vec3 got = texelFetch(uStreet, clamp(at + ivec2(n.xy * vec2(26.0, -26.0) * u_street_size.x / 2560.0), ivec2(0), most), 0).rgb * 0.65; float nv = max(dot(n, toward), 0.03), edge = fresnel(0.02, nv);
     for (int i = 0; i < LAMPS; ++i) {
-        vec3 to = LAMP[i].at - vAt; float d = length(to); to /= d; vec3 light = LAMP[i].light * u_lamp_levels[i >> 2][i & 3] * PI * pow(LAMP[i].size / d, 2.0), h = normalize(to + toward); float nl = max(dot(n, to), 0.0);
+        vec3 to = LAMP[i].at - vAt; float d = length(to); to /= d; vec3 light = LIT(i) * PI * pow(LAMP[i].size / d, 2.0), h = normalize(to + toward); float nl = max(dot(n, to), 0.0);
         vec3 through = normalize(v - n * 0.42); got += light * 2.2 * (ggx(max(dot(n, h), 0.0), 0.16) * smith(nv, max(nl, 1e-3), 0.16) * fresnel(0.02, max(dot(h, to), 0.0)) * nl + 0.35 * pow(max(dot(through, to), 0.0), 22.0) + 0.006);
     }
     got += vec3(0.010, 0.014, 0.022) * edge; colour = vec4(got * clear(far) * cover, cover);
@@ -156,7 +163,22 @@ layout(location = 1) flat in vec4 vLight;
 layout(location = 2) in vec2 vPixel;
 layout(location = 0) out vec4 colour;
 layout(binding = 1) uniform sampler2D uSkin;
+float rnd1(float n) { return fract(sin(n * 12.9898) * 43758.547); }
+float wave(float x) { float n = floor(x), f = x - n; return mix(rnd1(n), rnd1(n + 1.0), f * f * (3.0 - 2.0 * f)); }
+// One wall of a crown: jets of uneven height with a rounded lip, thin between them, torn as it ages.
+float wall(float x, float y, float t, float own) {
+    float high = 0.30 + 0.35 * wave(x * 2.3 + own) + 0.65 * t * pow(wave(x * 5.0 + own * 1.7), 3.0); if (y > high + 0.05) return 0.0;
+    float jet = 0.35 + 0.65 * wave(x * 7.0 + own * 2.3), torn = smoothstep(0.75 * t - 0.25, 0.75 * t + 0.15, 0.5 * wave(x * 9.0 + own * 3.1) + 0.5 * wave(y * 5.0 + x * 4.0 + own));
+    return (0.16 * jet * jet * smoothstep(high, 0.3 * high, y) + 0.75 * exp(-pow((y - high) / 0.05, 2.0)) * jet) * torn;
+}
 void main() {
+    if (vPlace.z >= 2.0) {
+        float own = floor(vPlace.z), t = fract(vPlace.z) * 2.0, x = vPlace.x / (0.42 + 0.58 * sqrt(clamp(vPlace.y + 0.2, 0.0, 1.0))); if (abs(x) >= 1.0) discard;      // a cup: narrow at its foot, open at its lip, its far wall a little higher on the view
+        float round_ = sqrt(1.0 - x * x), a = asin(x) * 0.8, near_ = vPlace.y + 0.20 * round_ - 0.06, far_ = vPlace.y - 0.14 * round_ - 0.06;
+        float sum = wall(a, near_, t, own * 3.7) * smoothstep(0.0, 0.22, near_) + 0.5 * wall(a + 9.0, far_, t, own * 5.3) * smoothstep(0.0, 0.22, far_); sum *= smoothstep(1.0, 0.7, abs(x)); if (sum <= 0.0) discard;
+        if (texelFetch(uSkin, clamp(ivec2(vPixel), ivec2(0), textureSize(uSkin, 0) - 1), 0).w < vLight.w) discard;
+        colour = vec4(vLight.rgb * sum, 0.0); return;
+    }
     vec2 q = vPlace.xy; float soft = vPlace.z > 0.5 ? exp(-4.5 * dot(q, q)) * smoothstep(1.0, 0.5, length(q)) : (1.0 - q.x * q.x) * (1.0 - q.x * q.x) * (1.0 - q.y * q.y);
     if (soft <= 0.0) discard;
     if (texelFetch(uSkin, clamp(ivec2(vPixel), ivec2(0), textureSize(uSkin, 0) - 1), 0).w < vLight.w) discard;

@@ -6,6 +6,7 @@ A frame is "time,rain,stir,haze,pour,steam". Writes frame_<n>.png and prints wha
 from __future__ import annotations
 
 import argparse
+import json
 import math
 import statistics
 import sys
@@ -28,6 +29,7 @@ def main() -> int:
     ask.add_argument("--view", default="", help="yaw,pitch,x,y,z added to the home view (degrees, metres)")
     ask.add_argument("--waves", nargs="*", default=[], help="the voice's waves: age,strength")
     ask.add_argument("--hits", nargs="*", default=[], help="strikes: x,z,strength,age")
+    ask.add_argument("--play", type=Path, help="a JSON list of whole frames, each {name, member: numbers}: drawn after --frames, the kept street the same")
     ask.add_argument("--cold", nargs="*", default=[], help="packs the driver must compile anew (a number of theirs changed), to time that")
     ask.add_argument("--out", type=Path, required=True)
     args = ask.parse_args()
@@ -57,7 +59,7 @@ def main() -> int:
         salt = f"{1013904223 + 2 * (time.time_ns() % 1000003)}u"
         packs = {name: probe_rings.bake(text.replace("1013904223u", salt) if name in args.cold else text, f"concrete_{name}", Path(folder)) for name, text in rain.texts().items()}
     entries = (("u_street_size", "f64", 4), ("u_street_plan", "f64", 4), ("u_street_eye", "f64", 4), ("u_street_aim", "f64", 4),
-               ("u_street_ground", "f64", 4), ("u_water", "f64", 4), ("u_pour", "f64", 4), ("u_lamp_levels", "f64", 8), ("u_strikes", "f64", 4 * STRIKES), ("u_waves", "f64", 4 * WAVES),
+               ("u_street_ground", "f64", 4), ("u_water", "f64", 4), ("u_pour", "f64", 4), ("u_lamp_light", "f64", 32), ("u_strikes", "f64", 4 * STRIKES), ("u_waves", "f64", 4 * WAVES),
                ("u_show", "f64", 4), (rain.STEP, "u32", 1), (rain.STREET_GROUPS, "u32", 1), (rain.STREET_GROUPS + "_x", "u32", 1),
                (rain.MIRROR_GROUPS, "u32", 1), (rain.MIRROR_GROUPS + "_x", "u32", 1))
     schema = mesh_buffers.schema("concrete_rain_lab", entries, tuple((name, "at_most", 1024) for name, kind, _n in entries if kind == "u32" and name != rain.STEP),
@@ -66,7 +68,7 @@ def main() -> int:
     hits = [float(v) for one in args.hits for v in one.split(",")]
     rows = rain.band_rows(size, args.megapixels)
     record = {**rain.plan_values(size, rows, 1, args.samples), **HOME, "u_street_ground": [1.0, 0.0, 0.0, 0.0], "u_water": [0.0] * 4,
-              "u_pour": [0.0] * 4, "u_lamp_levels": [1.0] * 8, "u_strikes": hits + [0.0] * (4 * STRIKES - len(hits)), "u_waves": waves + [0.0] * (4 * WAVES - len(waves)), "u_show": [0.6, 0.085, 0.0, 0.0], rain.STEP: 0,
+              "u_pour": [0.0] * 4, "u_lamp_light": [1.0] * 32, "u_strikes": hits + [0.0] * (4 * STRIKES - len(hits)), "u_waves": waves + [0.0] * (4 * WAVES - len(waves)), "u_show": [0.6, 0.085, 0.0, 0.0], rain.STEP: 0,
               rain.STREET_GROUPS + "_x": -(-size[0] // 8), rain.MIRROR_GROUPS + "_x": -(-size[0] // 16)}
     if args.view:
         yaw, pitch, *moved = (float(v) for v in args.view.split(","))
@@ -115,6 +117,8 @@ def main() -> int:
                 scene.mode.update()
                 host.frames(1)
             picture(f"frame_{n}", u_water=[when, falls, stir, haze], u_pour=[pour, steam, 0.0, 0.0])
+        for frame in json.loads(args.play.read_text(encoding="utf-8")) if args.play else ():
+            picture(frame.pop("name"), **frame)
         for name, spent in (("marching", marching), ("standing", costs())):
             if spent:
                 spent.sort()
