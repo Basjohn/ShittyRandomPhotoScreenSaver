@@ -121,7 +121,7 @@ Item {
             // This is the header's own text-legibility panel, independent of
             // the parent card guard. Enabled for the material surface only;
             // Normal continues to render the original flat colour instead.
-            legibilityPanel: true
+            legibilityPanel: !header.materialCard || header.materialCard.cardHeaderGuard !== false
         }
         border.color: headerHover.hovered && header.interactionEnabled
             ? "white" : header.borderColor

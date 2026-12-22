@@ -136,7 +136,6 @@ WIDGET_VISUAL_ROLE_PARENTS: Mapping[str, str] = {
     "system_stats.header.text": "header.text",
     "system_stats.cpu.accent": "widget.accent",
     "system_stats.ram.accent": "widget.accent",
-    "system_stats.metric.surface": "widget.panel.alt",
     "system_stats.metric.border": "widget.outline",
     "system_stats.metric.track": "widget.panel",
 
@@ -231,6 +230,21 @@ class ResolvedWidgetVisualColor:
     source_kind: str  # explicit | theme | local | fallback
 
 
+def _color_route(theme: WidgetThemeSpec, requested: str) -> tuple[str, Rgba | None]:
+    """The nearest role of the chain the theme colours, or the chain's end (a ``local.*`` name) with no colour."""
+
+    current, seen = requested, set()
+    while True:
+        seen.add(current)
+        themed = theme.colors.get(current)
+        if themed is not None:
+            return current, themed
+        parent = WIDGET_VISUAL_ROLE_PARENTS.get(current)
+        if not parent or parent in seen:
+            return current, None
+        current = parent
+
+
 def resolve_widget_visual_color(
     theme: WidgetThemeSpec,
     role: str,
@@ -264,30 +278,28 @@ def resolve_widget_visual_color(
             source_kind="explicit",
         )
 
-    locals_map = dict(local_roles or {})
-    current = requested
-    seen: set[str] = set()
-    while current and current not in seen:
-        seen.add(current)
-        themed = theme.colors.get(current)
-        if themed is not None:
-            return ResolvedWidgetVisualColor(
-                color=themed,
-                requested_role=requested,
-                source_role=current,
-                source_kind="theme",
-            )
-        local = locals_map.get(current)
-        if local is not None:
-            if not isinstance(local, Rgba):
-                raise TypeError(f"local role {current!r} must be an Rgba")
-            return ResolvedWidgetVisualColor(
-                color=local,
-                requested_role=requested,
-                source_role=current,
-                source_kind="local",
-            )
-        current = WIDGET_VISUAL_ROLE_PARENTS.get(current, "")
+    # A theme is immutable, so each role's route through the chain is found once per theme and read after that.
+    route = theme._color_routes.get(requested)
+    if route is None:
+        route = theme._color_routes[requested] = _color_route(theme, requested)
+    source, themed = route
+    if themed is not None:
+        return ResolvedWidgetVisualColor(
+            color=themed,
+            requested_role=requested,
+            source_role=source,
+            source_kind="theme",
+        )
+    local = (local_roles or {}).get(source)
+    if local is not None:
+        if not isinstance(local, Rgba):
+            raise TypeError(f"local role {source!r} must be an Rgba")
+        return ResolvedWidgetVisualColor(
+            color=local,
+            requested_role=requested,
+            source_role=source,
+            source_kind="local",
+        )
 
     return ResolvedWidgetVisualColor(
         color=fallback,
@@ -316,18 +328,9 @@ def materialize_theme_owned_optional_colors(
 
     frozen: dict[str, Rgba] = {}
     for requested in WIDGET_THEME_OPTIONAL_COLOR_ROLES:
-        current = requested
-        seen: set[str] = set()
-        while current and current not in seen:
-            seen.add(current)
-            themed = theme.colors.get(current)
-            if themed is not None:
-                frozen[requested] = themed
-                break
-            parent = WIDGET_VISUAL_ROLE_PARENTS.get(current, "")
-            if parent.startswith("local."):
-                break
-            current = parent
+        themed = _color_route(theme, requested)[1]
+        if themed is not None:
+            frozen[requested] = themed
     return frozen
 
 def materialize_widget_theme_colors(

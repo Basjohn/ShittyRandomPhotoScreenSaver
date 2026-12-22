@@ -1085,6 +1085,7 @@ OverlayWidget {
                         progressPulse.height / progressPulse.glowScale
                     )
                     property real cornerRadius: progressPulse.width * 0.5 / progressPulse.glowScale
+                    property vector4d cornerRadii: Qt.vector4d(cornerRadius, cornerRadius, cornerRadius, cornerRadius)
                     property color glowColor: achievementRoot.achievementModel.progressRingColor
                     opacity: progressPulse.pulseLevel * 0.82
                     visible: opacity > 0.001

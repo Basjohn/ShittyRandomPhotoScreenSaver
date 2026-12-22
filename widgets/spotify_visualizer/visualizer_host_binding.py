@@ -88,13 +88,13 @@ def resolve_visualizer_card_shadow_kwargs(
 ) -> dict[str, Any]:
     """The Visualizer card's chrome: theme colours, the shared border width, shadow."""
 
-    from core.settings.default_contract import resolve_card_border_width_px
     from core.settings.shadow_direction import (
         resolve_directional_extensions,
         resolve_signed_offset,
     )
     from rendering.quick.shadow_snapshot import QuickShadowSnapshot
     from rendering.quick.widgets.host import ORDINARY_CARD_SHADOW_BASE
+    from rendering.quick.widgets.theme_projection import drawn_card_border_width_px
     from ui.widget_theme_active import get_active_widget_theme
     from widgets.spotify_visualizer.presentation_geometry import (
         VISUALIZER_CARD_CONTENT_INSET,
@@ -112,7 +112,7 @@ def resolve_visualizer_card_shadow_kwargs(
     return {
         "background_color": widget_theme.color("card.background").as_tuple(),
         "border_color": widget_theme.color("card.border").as_tuple(),
-        "border_width": resolve_card_border_width_px(widgets),
+        "border_width": drawn_card_border_width_px(widgets),
         "corner_radius": VISUALIZER_CARD_CORNER_RADIUS,
         "content_inset": VISUALIZER_CARD_CONTENT_INSET,
         "shadow_enabled": shadow.enabled,

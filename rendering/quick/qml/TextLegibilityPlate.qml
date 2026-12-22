@@ -42,6 +42,8 @@ ShaderEffect {
     readonly property vector2d cardSize: card ? Qt.vector2d(card.width, card.height) : Qt.vector2d(1, 1)
     readonly property vector2d cardOffset: Qt.vector2d(cardOrigin.x, cardOrigin.y)
     readonly property real cornerRadius: card ? card.cornerRadius : 0.0
+    readonly property vector4d cornerRadii: card && card.cornerRadii !== undefined ? card.cornerRadii
+        : Qt.vector4d(cornerRadius, cornerRadius, cornerRadius, cornerRadius)
     readonly property real contentInset: card ? card.padding : 0.0
     readonly property real borderWidth: card ? card.borderWidth : 0.0
     // A row in its own panel passes that panel's inner radius (never under 2 px); otherwise its

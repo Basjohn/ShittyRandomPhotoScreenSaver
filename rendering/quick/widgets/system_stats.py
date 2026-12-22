@@ -41,6 +41,7 @@ from .host import (
 )
 from .steam_common import as_bool, bounded_float, bounded_int, rgba, with_alpha
 from .theme_projection import (
+    drawn_card_corners,
     resolve_soft_text_shadow,
     tile_wash,
     resolve_card_surface_colors,
@@ -71,7 +72,6 @@ class SystemStatsPresentationConfig:
     header_text_color: tuple[int, int, int, int]
     cpu_accent_color: tuple[int, int, int, int]
     ram_accent_color: tuple[int, int, int, int]
-    metric_surface_color: tuple[int, int, int, int]
     metric_border_color: tuple[int, int, int, int]
     track_color: tuple[int, int, int, int]
     show_cpu: bool
@@ -134,7 +134,6 @@ class SystemStatsPresentationConfig:
                 merged.get("ram_accent_color"),
                 tuple(_DEFAULTS["ram_accent_color"]),
             ),
-            metric_surface_color=(35, 46, 62, 188),
             metric_border_color=(151, 187, 214, 128),
             track_color=(8, 14, 22, 176),
             show_cpu=as_bool(merged.get("show_cpu"), bool(_DEFAULTS["show_cpu"])),
@@ -185,11 +184,6 @@ class SystemStatsPresentationConfig:
             local_roles={"local.accent.alt": config.ram_accent_color},
             fallback=config.ram_accent_color,
         )
-        metric_surface = resolve_rgba_role(
-            "system_stats.metric.surface",
-            local_roles={"local.surface.alt": config.metric_surface_color},
-            fallback=config.metric_surface_color,
-        )
         metric_border = resolve_rgba_role(
             "system_stats.metric.border",
             local_roles={"local.border": config.metric_border_color},
@@ -212,7 +206,6 @@ class SystemStatsPresentationConfig:
             header_text_color=header_text,
             cpu_accent_color=cpu,
             ram_accent_color=ram,
-            metric_surface_color=metric_surface,
             metric_border_color=metric_border,
             track_color=track,
         )
@@ -259,7 +252,7 @@ class SystemStatsPresentationStyle:
                 ),
                 border_color=with_alpha(config.border_color, config.border_opacity),
                 border_width=max(0.0, float(border_width)),
-                corner_radius=12.0,
+                **drawn_card_corners("system_stats"),
                 padding=0.0,
                 shadow_enabled=config.show_background and shadow.enabled,
                 shadow_color=with_alpha(shadow.color, shadow.frame_opacity),

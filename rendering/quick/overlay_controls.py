@@ -8,9 +8,9 @@ One owner resolves what a display draws:
   built but drawn by no product (``Docs/Future_Work/Minimize_Options.md``): the hide to the tray it was built on
   drops the display windows' scene graph, and the operator chooses among the options there once SMP needs it;
 - the look: the active Widget Theme's ``overlay.control.glyph`` colour (optional, so a theme that omits it keeps
-  white), at the lane's opacity and size (decision 6: 0.6, 30 px on a 2160-pixel-high display, scaled with the
-  display's height). Nothing edits those yet, so they are constants, not settings. The glyphs are vectors, since Jost
-  has no pause, play or cog glyph.
+  white) at its ``overlay.control.opacity`` (decision 6: 0.6 unless the theme says otherwise), and the lane's size
+  (30 px on a 2160-pixel-high display, scaled with the display's height; a constant, since nothing edits it). The
+  glyphs are vectors, since Jost has no pause, play or cog glyph.
 
 Qt-free.
 """
@@ -38,7 +38,7 @@ PARKED_CONTROLS: tuple[str, ...] = (MINIMIZE,)
 CONTROL_TIPS: dict[str, str] = {MINIMIZE: "MINIMIZE", PAUSE: "PAUSE", SETTINGS: "SETTINGS", EXIT: "EXIT"}
 
 GLYPH_ROLE = "overlay.control.glyph"
-GLYPH_OPACITY = 0.6
+GLYPH_OPACITY_ROLE = "overlay.control.opacity"
 GLYPH_PX_AT_REFERENCE = 30
 REFERENCE_HEIGHT_PX = 2160
 _DEFAULT_COLOR = (255, 255, 255, 255)
@@ -63,7 +63,9 @@ def glyph_px_for_height(device_height_px: float) -> int:
 
 
 def resolve_overlay_controls_look(*, theme: Any = None) -> OverlayControlsLook:
-    """The glyphs' look from the active Widget Theme (its optional ``overlay.control.glyph`` role) and the constants."""
+    """The glyphs' look from the active Widget Theme (None: the defaults)."""
+    from ui.appearance_roles import DEFAULT_WIDGET_VALUES
+
     color = _DEFAULT_COLOR
     if theme is not None:
         try:
@@ -74,9 +76,10 @@ def resolve_overlay_controls_look(*, theme: Any = None) -> OverlayControlsLook:
             color = tuple(int(part) for part in resolved.color.as_tuple())
         except Exception:
             color = _DEFAULT_COLOR
-    return OverlayControlsLook(color=color, opacity=GLYPH_OPACITY)
+    values = getattr(theme, "values", DEFAULT_WIDGET_VALUES)
+    return OverlayControlsLook(color=color, opacity=values[GLYPH_OPACITY_ROLE])
 
 
-__all__ = ["CONTROL_TIPS", "DASHBOARD_CONTROLS", "EXIT", "GLYPH_OPACITY", "GLYPH_PX_AT_REFERENCE", "GLYPH_ROLE",
+__all__ = ["CONTROL_TIPS", "DASHBOARD_CONTROLS", "EXIT", "GLYPH_OPACITY_ROLE", "GLYPH_PX_AT_REFERENCE", "GLYPH_ROLE",
            "MINIMIZE", "OverlayControlsLook", "PAUSE", "REFERENCE_HEIGHT_PX", "SCREENSAVER_CONTROLS", "SETTINGS",
            "controls_for_role", "glyph_px_for_height", "resolve_overlay_controls_look"]

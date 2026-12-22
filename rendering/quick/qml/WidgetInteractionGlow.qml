@@ -11,6 +11,7 @@ Item {
     property bool clicked: false
     property color glowColor: "transparent"
     property real cornerRadius: 8.0
+    property vector4d cornerRadii: Qt.vector4d(cornerRadius, cornerRadius, cornerRadius, cornerRadius)
     // Settings-owned physical travel distance. The baked analytical shader has
     // a 12-unit halo; scaling its coordinate domain maps that same stable falloff
     // to the requested retained-scene pixels without another blur pass or QSB.
@@ -97,7 +98,7 @@ Item {
         property vector2d cardSize: Qt.vector2d(
             glow.width / glow.distanceScale, glow.height / glow.distanceScale
         )
-        property real cornerRadius: glow.cornerRadius / glow.distanceScale
+        property vector4d cornerRadii: glow.cornerRadii.times(1.0 / glow.distanceScale)
         property color glowColor: glow.glowColor
         opacity: glow.intensity
         visible: opacity > 0.0
@@ -114,7 +115,7 @@ Item {
         property vector2d cardSize: Qt.vector2d(
             glow.width / glow.distanceScale, glow.height / glow.distanceScale
         )
-        property real cornerRadius: glow.cornerRadius / glow.distanceScale
+        property vector4d cornerRadii: glow.cornerRadii.times(1.0 / glow.distanceScale)
         property color glowColor: glow.glowColor
         opacity: glow.intensity * 0.85
         visible: opacity > 0.0

@@ -484,10 +484,10 @@ class VisualizerSettingsStore:
     def card_style(self) -> dict | None:
         """The live card chrome production presents with (the display manager's card border rule)."""
         try:
-            from core.settings.default_contract import resolve_card_border_width_px
+            from rendering.quick.widgets.theme_projection import drawn_card_border_width_px
             from widgets.spotify_visualizer.presentation_geometry import VISUALIZER_CARD_CONTENT_INSET
             widgets = self._tab._settings.get("widgets")
-            return {"border_width": resolve_card_border_width_px(widgets),
+            return {"border_width": drawn_card_border_width_px(widgets),
                     "content_inset": VISUALIZER_CARD_CONTENT_INSET}
         except Exception:
             logger.debug("[STUDIO] No live card style", exc_info=True)
