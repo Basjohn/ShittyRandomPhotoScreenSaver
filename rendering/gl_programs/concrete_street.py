@@ -167,7 +167,7 @@ float beads(vec3 a) {      // drops standing on the steel: how high here (0..1)
     vec2 u = vec2(atan(a.z, a.x) * 0.064, a.y) / 0.0085; u.x += 2.6 * vnoise(vec2(a.y * 19.0, 3.0)) + 1.1 * vnoise(vec2(a.y * 47.0, 9.0)); u.y += 9.0 * h3(ivec3(int(floor(u.x)), 4, 62)).x; ivec2 c = ivec2(floor(u)); vec3 h = h3(ivec3(c, 61)); if (h.z < 0.80) return 0.0;
     float r = mix(0.12, 0.34, h.x * h.x); vec2 d = (u - vec2(c) - mix(vec2(r), vec2(1.0 - r), h.yx)) * vec2(1.0, 0.82); float k = max(1.0 - dot(d, d) / (r * r), 0.0); return k * (2.0 - k) * r / 0.34;
 }
-float flaked(vec3 p) { return fbm3(ASKEW * p * vec3(15.0, 9.0, 15.0) + 5.0) + 0.16 * (vnoise3(p * 90.0) - 0.5) + 0.10 * smoothstep(0.75, 0.15, p.y - KERB_H); }      // where the post's paint has come off (over .53)
+float flaked(vec3 p) { return -0.045 + fbm3(ASKEW * p * vec3(15.0, 9.0, 15.0) + 5.0) + 0.16 * (vnoise3(p * 90.0) - 0.5) + 0.10 * smoothstep(0.75, 0.15, p.y - KERB_H); }      // where the post's paint has come off (over .53)
 float mapNear(vec3 p, inout int id, float d) {
     // the wall at the left with its plinth
     vec3 q = p - vec3(-2.36, 0.0, 3.95); q.x += 0.52 * (p.z - 3.2);
@@ -199,11 +199,8 @@ float mapNear(vec3 p, inout int id, float d) {
         if (t < d) { d = t; id = ZINC; }
     }
     // the post
-    vec3 o_ = p - vec3(-0.12, KERB_H, 4.5); float post = tube(o_ - vec3(0.0, 2.0, 0.0), 0.060, 4.0) + 0.0022 * fbm3(p * 24.0);
-    if (post < 0.12) {      // cast iron: a foot with eight sides, a ring over it, paint standing up where it has not come off yet
-        vec2 e_ = abs(o_.xz); float eight = max(max(e_.x, e_.y), dot(e_, vec2(0.7071))) - mix(0.092, 0.074, smoothstep(0.0, 0.50, o_.y)); post = smin(post, max(eight, o_.y - 0.52) + 0.004 * vnoise3(p * 31.0), 0.020);
-        post = min(post, tube(o_ - vec3(0.0, 0.545, 0.0), 0.078, 0.012) - 0.006); post = min(post, max(max(e_.x, e_.y), dot(e_, vec2(0.7071))) - 0.112 > o_.y - 0.030 ? max(max(e_.x, e_.y), dot(e_, vec2(0.7071))) - 0.112 : o_.y - 0.030);
-        post += 0.0016 * smoothstep(0.50, 0.56, flaked(p)) - 0.0012 * beads(o_); }
+    vec3 o_ = p - vec3(-0.12, KERB_H, 4.5); float post = (length(o_.xz) - mix(0.072, 0.061, clamp(o_.y / 1.9, 0.0, 1.0))) * 0.98;
+    if (post < 0.10) post += 0.0012 * fbm3(p * 9.0) - 0.0011 * beads(o_);
     if (post < d) { d = post; id = POST; }
     if (gCoarse) return d;
     for (int i = 0; i < 4; ++i) {      // grass where nobody treads: at the wall's foot and in the seams
@@ -254,7 +251,7 @@ float mapFar(vec3 p, inout int id, float d) {
         house = min(house, box(q - vec3(-3.6, 4.30, 5.0), vec3(3.70, 0.07, 5.10), 0.02)); house = min(house, box(q - vec3(-3.6, 4.42, 5.0), vec3(3.77, 0.05, 5.17), 0.015));
         house = min(house, max(wall - 0.055, max(corner - 0.34, abs(q.y - 2.45) - 1.80)) ); house = min(house, max(wall - 0.075, max(corner - 0.40, abs(abs(q.y - 2.45) - 1.72) - 0.08)));
         if (corner < 0.34 && q.y > 0.7 && q.y < 4.2) house = min(house, max(wall - 0.070, 0.008 - abs(fract(q.y / 0.52) - 0.5) * 0.52));
-        house += 0.004 * fbm3(q * vec3(6.0, 6.0, 6.0)) + 0.010 * smoothstep(0.66, 0.71, fbm3(q * vec3(0.9, 0.8, 0.9) + 4.0) - 0.05 * smoothstep(1.5, 3.0, q.y));      // plaster that has come away
+        house += 0.004 * fbm3(q * vec3(6.0, 6.0, 6.0)) + 0.010 * smoothstep(0.76, 0.80, fbm3(q * vec3(0.9, 0.8, 0.9) + 4.0) - 0.05 * smoothstep(1.5, 3.0, q.y));      // plaster that has come away
         vec3 ww = abs(w.x) < abs(w2.x) ? w : w2;
         house = min(house, max(box(ww, vec3(0.74, 1.00, 0.035), 0.010), -box(ww, vec3(0.63, 0.89, 0.3), 0.01)));
         house = min(house, box(ww - vec3(0, -1.03, -0.05), vec3(0.82, 0.045, 0.12), 0.01));
@@ -287,8 +284,8 @@ float mapFar(vec3 p, inout int id, float d) {
         vec3 foot = vec3(l.x + (signal ? 0.0 : side * 1.35), 0.0, l.z + (signal ? 0.28 : 0.0)); float post;
         if (signal) { post = capsule(p, foot, vec3(foot.x, l.y + 0.7, foot.z), 0.075); post = min(post, box(p - vec3(l.x, l.y + 0.32, l.z + 0.16), vec3(0.24, 0.68, 0.14), 0.04)); }
         else {
-            float bow = clamp((p.x - foot.x) / (l.x - foot.x), 0.0, 1.0), y = l.y + 0.16 + 0.10 * sqrt(bow);
-            post = capsule(p, foot, vec3(foot.x, l.y + 0.10, l.z), 0.075); post = min(post, capsule(p, vec3(foot.x, y, l.z), vec3(l.x, y, l.z), 0.045) * 0.8);
+            const float BEND = 1.0; float top_ = l.y + 0.21; vec3 g = vec3((foot.x - p.x) * side, p.y - (top_ - BEND), p.z - l.z);
+            post = capsule(p, foot, vec3(foot.x, top_ - BEND, l.z), 0.070); if (g.y > 0.0 && g.x < BEND) post = min(post, length(vec2(length(g.xy - vec2(BEND, 0.0)) - BEND, g.z)) - 0.050); post = min(post, capsule(p, vec3(foot.x - side * BEND, top_, l.z), vec3(l.x, top_ - 0.05, l.z), 0.046));
             post = min(post, max(length((p - l - vec3(-0.1 * side, 0.03, 0)) * vec3(0.62, 1.5, 1.0)) - 0.29, l.y - 0.03 - p.y) * 0.55);
             post = min(post, box(p - vec3(foot.x, 3.3, l.z - 0.09), vec3(0.17, 0.25, 0.015), 0.01));
         }
@@ -371,8 +368,8 @@ Stuff stuffAt(vec3 p, inout int id, float t) {
         float e = 0.0016 + 0.0006 * t, g = grain(p.xz), fade = 1.0 / (1.0 + t * t * 0.02);
         vec2 slope = vec2(grain(p.xz + vec2(e, 0)) - g, grain(p.xz + vec2(0, e)) - g) / e * 0.0034 * fade;
         // stripes of the crossing, worn
-        vec2 q = mat2(0.945, 0.326, -0.326, 0.945) * (p.xz - vec2(1.75, 4.55)); float along = q.y / 1.30, bar = abs(fract(along) - 0.5) * 1.30;
-        float paint = smoothstep(0.37, 0.355, bar + 0.02 * fbm(p.xz * 11.0)) * step(0.0, along) * step(along, 5.0) * smoothstep(0.0, 0.02, q.x + 0.42 * q.y) * step(q.x, 9.0);
+        vec2 q = mat2(0.965, 0.262, -0.262, 0.965) * (p.xz - vec2(0.75, 4.54)); float along = (q.y - 0.42) / 1.24, bar = abs(fract(along) - 0.5) * 1.24; q.x -= mix(0.62, -0.30, q.y / 16.5);
+        float paint = smoothstep(0.37, 0.355, bar + 0.02 * fbm(p.xz * 11.0)) * step(0.0, along) * step(along, 13.0) * smoothstep(2.05, 2.02, abs(q.x) + 0.03 * fbm(p.xz * 9.0));
         paint *= smoothstep(0.42, 0.68, fbm(p.xz * 2.6 + 3.0) + 0.42 * fbm(p.xz * 41.0) - 0.30 * g);
         s.colour = mix(vec3(0.040, 0.041, 0.043) * (0.45 + 1.7 * g) * (0.6 + 0.8 * dirt), vec3(0.80, 0.78, 0.74) * (0.40 + 0.8 * dirt) * (0.75 + 0.5 * vnoise(p.xz * 90.0)), paint * 0.85);
         s.normal = normalize(s.normal - vec3(slope.x, 0.0, slope.y) * (1.0 - 0.6 * paint));
@@ -396,7 +393,7 @@ Stuff stuffAt(vec3 p, inout int id, float t) {
         s.colour *= 1.0 - 0.9 * joint; s.f0 *= 1.0 - 0.9 * joint;
         s.normal = normalize(s.normal + 0.16 * (vec3(vnoise3(p * 120.0), vnoise3(p * 120.0 + 31.0), vnoise3(p * 120.0 + 57.0)) - 0.5) / (1.0 + t * t * 0.05));
         s.rough = 0.7; s.rough = s.rough; s.normal = normalize(mix(s.normal, vec3(0, 1, 0), 0.6 * joint)); float low_ = min(je.x, je.y); s.film = (1.0 - 0.92 * joint) * mix(0.10 + 0.70 * smoothstep(0.45, 0.70, vnoise(p.xz * 9.0 + 3.0)), 1.0, smoothstep(0.014, 0.05, low_)) * mix(0.52, 1.0, smoothstep(0.40, 0.56, fbm(p.xz * 2.2 + 2.0))) * smoothstep(-0.0, 0.12, -edge.x) * (1.0 - dry_);
-        s.glow = s.colour * (id == SLAB ? vec3(0.108, 0.098, 0.088) : vec3(0.092, 0.090, 0.086)) * (0.4 + 0.6 * s.normal.y) * exp(-0.10 * t);
+        s.glow = s.colour * (id == SLAB ? vec3(0.074, 0.069, 0.064) : vec3(0.092, 0.090, 0.086)) * (0.4 + 0.6 * s.normal.y) * exp(-0.10 * t);
         if (id == SLAB) { float at_ = min(je.x, je.y), lip_ = smoothstep(0.008, 0.013, at_) * smoothstep(0.027, 0.016, at_) * smoothstep(0.42, 0.72, vnoise(p.xz * 13.0 + 5.0)) * (0.2 + 1.4 * vnoise(p.xz * 60.0)) * 1.25; s.glow += (vec3(0.0160, 0.0172, 0.0180) + AMBER * vec3(0.010, 0.012, 0.016)) * lip_; }      // a wet edge
         // moss in the seams at the back edge
         float moss = smoothstep(0.60, 0.75, fbm3(p * 7.0) + 0.25 * smoothstep(0.02, 0.0, s.normal.y - 0.9));
@@ -431,12 +428,12 @@ Stuff stuffAt(vec3 p, inout int id, float t) {
     } else if (id == HOUSE) {
         vec3 q = houseSpace(p); s.rough = 0.8;
         if (box(q - vec3(-3.6, 5.0, 5.0), vec3(3.9, 6.5, 5.4), 0.0) < 0.0) {      // the corner house: plaster, rain-streaked under every ledge, bare where it came away
-            float drip = fbm3(vec3(q.x * 2.6, q.y * 0.45, q.z * 2.6)), bare = smoothstep(0.66, 0.71, fbm3(q * vec3(0.9, 0.8, 0.9) + 4.0) - 0.05 * smoothstep(1.5, 3.0, q.y)), under = smoothstep(2.4, 0.0, 4.25 - q.y) * step(q.y, 4.25);
-            s.colour = vec3(0.112, 0.098, 0.082) * (0.10 + 1.5 * drip * drip * 1.6) * (0.35 + 1.25 * fbm3(q * 14.0)) * (0.7 + 0.6 * vnoise3(q * 60.0)) * (1.0 - 0.55 * under * smoothstep(0.40, 0.60, fbm3(vec3(q.x * 9.0, q.y * 0.25, q.z * 9.0) + 3.0))) * mix(0.40, 1.0, smoothstep(0.0, 1.3, q.y));
-            bool side_ = q.x > -0.06 && q.z > 0.02; s.colour = side_ ? mix(s.colour, vec3(0.112, 0.098, 0.082) * (0.45 + 0.9 * fbm3(q * 5.0)) * (0.75 + 0.5 * vnoise3(q * 60.0)), 0.72) : s.colour;
-            vec2 lit_ = max(abs(q.xy - LIT_WINDOW.xy) - vec2(0.60, 0.88), 0.0); s.colour = mix(s.colour, vec3(0.052, 0.049, 0.046), side_ ? 0.0 : 0.45); s.glow = s.colour * (side_ ? vec3(0.050, 0.044, 0.038) : vec3(0.118, 0.120, 0.118) + AMBER * vec3(0.10, 0.15, 0.30) * exp(-0.9 * q.y) + (q.z < 0.1 ? vec3(0.95, 0.33, 0.070) * (exp(-3.4 * length(lit_)) + 0.35 * exp(-1.1 * length(lit_))) : vec3(0.0))) * (0.6 + 0.6 * smoothstep(5.0, 0.0, q.y)) * (1.0 + 0.5 * s.normal.y); if (side_) s.glow += AMBER * vec3(1.0, 1.05, 1.9) * s.colour * (5.2 * exp(-dot((q.zy - vec2(1.25, 3.35)) * vec2(1.05, 1.15), (q.zy - vec2(1.25, 3.35)) * vec2(1.05, 1.15))) + 0.8 * exp(-0.35 * dot(q.zy - vec2(1.6, 2.6), q.zy - vec2(1.6, 2.6)))) * mix(1.0, 0.55, smoothstep(4.1, 4.5, q.y)); s.normal = normalize(s.normal + 0.16 * (vec3(fbm3(q * 26.0), fbm3(q * 26.0 + 31.0), fbm3(q * 26.0 + 57.0)) - 0.47));
-            { float grit_ = stonework(q, side_ ? q.z : q.x, 1.0); if (side_) grit_ = mix(1.0, grit_, 0.62); s.colour *= mix(grit_, 1.0, bare); s.glow *= mix(grit_, 1.0, bare); }
-            { float hang_ = smoothstep(0.25, 0.72, fbm(vec2((q.x + q.z) * 0.62 + 3.0, 0.6 * q.y))), high_ = mix(0.30, 1.05, hang_); s.glow = mix(s.glow, vec3(0.0310, 0.0300, 0.0305), 0.95 * exp(-q.y / high_)); s.colour *= 1.0 - 0.8 * exp(-q.y / high_); }
+            bool side_ = q.x > -0.06 && q.z > 0.02; float bare = smoothstep(0.76, 0.80, fbm3(q * vec3(0.9, 0.8, 0.9) + 4.0) - 0.05 * smoothstep(1.5, 3.0, q.y)), under = smoothstep(3.4, 0.0, 4.25 - q.y) * step(q.y, 4.25), along_ = side_ ? q.z : q.x;
+            float cloud_ = fbm3(vec3(along_ * 0.50, q.y * 0.42, 2.0)), damp_ = fbm3(vec3(along_ * 1.5, q.y * 0.75, 9.0)), run_ = fbm3(vec3(along_ * 5.2 + 0.5 * damp_, q.y * 0.20, 5.0)), rub_ = fbm3(ASKEW * q * 7.0), sand_ = vnoise3(ASKEW * q * 52.0);
+            float age_ = mix(0.62, 1.22, smoothstep(0.30, 0.66, cloud_)) * mix(1.0, 0.60, smoothstep(0.46, 0.66, damp_)) * (1.0 - (0.16 + 0.42 * under) * smoothstep(0.44, 0.64, run_)) * (0.80 + 0.42 * rub_) * (0.88 + 0.24 * sand_) * mix(0.55, 1.0, smoothstep(0.0, 1.6, q.y + 0.9 * (damp_ - 0.5)));
+            s.colour = (side_ ? vec3(0.090, 0.079, 0.066) : vec3(0.074, 0.068, 0.061)) * age_;
+            vec2 lit_ = max(abs(q.xy - LIT_WINDOW.xy) - vec2(0.60, 0.88), 0.0); s.glow = s.colour * (side_ ? vec3(0.050, 0.044, 0.038) : vec3(0.118, 0.120, 0.118) + AMBER * vec3(0.10, 0.15, 0.30) * exp(-0.9 * q.y) + (q.z < 0.1 ? vec3(0.95, 0.33, 0.070) * (exp(-3.4 * length(lit_)) + 0.35 * exp(-1.1 * length(lit_))) : vec3(0.0))) * (0.6 + 0.6 * smoothstep(5.0, 0.0, q.y)) * (1.0 + 0.5 * s.normal.y); if (side_) s.glow += AMBER * vec3(1.0, 1.05, 1.9) * s.colour * (5.2 * exp(-dot((q.zy - vec2(1.25, 3.35)) * vec2(1.05, 1.15), (q.zy - vec2(1.25, 3.35)) * vec2(1.05, 1.15))) + 0.8 * exp(-0.35 * dot(q.zy - vec2(1.6, 2.6), q.zy - vec2(1.6, 2.6)))) * mix(1.0, 0.55, smoothstep(4.1, 4.5, q.y)); s.normal = normalize(s.normal + 0.16 * (vec3(fbm3(q * 26.0), fbm3(q * 26.0 + 31.0), fbm3(q * 26.0 + 57.0)) - 0.47));
+            { float hang_ = smoothstep(0.25, 0.72, fbm(vec2((q.x + q.z) * 0.62 + 3.0, 0.6 * q.y))), high_ = mix(0.30, 1.05, hang_); s.glow = mix(s.glow, vec3(0.0190, 0.0186, 0.0190), 0.95 * exp(-q.y / high_)); s.colour *= 1.0 - 0.8 * exp(-q.y / high_); }
             float row = q.y / 0.075, brick = max(smoothstep(0.42, 0.5, abs(fract(row) - 0.5)), smoothstep(0.46, 0.5, abs(fract((q.x + q.z) / 0.22 + 0.5 * mod(floor(row), 2.0)) - 0.5)));
             s.colour = mix(s.colour, vec3(0.095, 0.050, 0.034) * (0.5 + 0.8 * h3(ivec3(int(floor(row)), int(floor((q.x + q.z) / 0.22 + 0.5 * mod(floor(row), 2.0))), 4)).x) * (1.0 - 0.6 * brick), bare);
             if (q.x < -0.10 && q.x > -0.45 && q.z > 1.0) { s.colour = vec3(0.045, 0.028, 0.018); s.rough = 0.45; s.glow = AMBER * 0.010; }      // the door
@@ -449,7 +446,7 @@ Stuff stuffAt(vec3 p, inout int id, float t) {
                 vec3 h2 = h3(ivec3(c, which + 60)); s.colour = vec3(0.012); s.rough = 0.15; s.f0 = 0.05; s.glow *= 0.12;
                 float blind = step(0.45, h2.x) * smoothstep(-0.02, 0.02, f.y - half_.y * (1.4 * h2.y - 0.7)), curtain = step(h2.x, 0.45) * smoothstep(0.35, 0.6, abs(f.x) / half_.x + 0.3 * h2.y);
                 float room = mix(1.0, 0.20, max(blind, curtain)) * (0.30 + 0.9 * exp(-dot(f - vec2(h2.z - 0.5, 0.2), f - vec2(h2.z - 0.5, 0.2)) * 3.0)) * (0.6 + 0.8 * vnoise(f * vec2(4.0, 3.0) + 9.0 * h.xy));
-                bool lit = h.x > (c.y == 0 ? 0.84 : 0.72); if (!lit && h.x > 0.52) s.glow = room * mix(AMBER * vec3(1.0, 1.15, 1.6), COOL * vec3(1.0, 0.9, 0.8), step(0.80, h.y)) * mix(0.07, 0.34, smoothstep(60.0, 90.0, t)); if (lit) s.glow = room * mix(AMBER * vec3(1.0, 1.15, 1.6), COOL * vec3(1.6, 1.1, 0.8), step(0.80, h.y)) * (0.30 + 1.5 * h.z * h.z) * (h.y > 0.80 ? 0.30 : 1.0) * (c.y == 0 ? 1.4 : 1.0);
+                bool lit = h.x > (c.y == 0 ? 0.84 : 0.72); if (!lit && h.x > 0.52) s.glow = room * mix(AMBER * vec3(1.0, 1.15, 1.6), COOL * vec3(1.0, 0.9, 0.8), step(0.80, h.y)) * mix(0.07, 0.60, smoothstep(60.0, 90.0, t)); if (lit) s.glow = room * mix(AMBER * vec3(1.0, 1.15, 1.6), COOL * vec3(1.6, 1.1, 0.8), step(0.80, h.y)) * (0.30 + 1.5 * h.z * h.z) * (h.y > 0.80 ? 0.85 : 1.0) * mix(1.0, 2.2, smoothstep(60.0, 95.0, t)) * (c.y == 0 ? 1.4 : 1.0);
             }
         }
     } else if (id == GLOW) {
@@ -462,12 +459,18 @@ Stuff stuffAt(vec3 p, inout int id, float t) {
         room *= 0.75 + 0.5 * fbm(w.xy * vec2(7.0, 5.0) + 3.0); s.glow = dark_ ? vec3(0.62, 0.17, 0.022) * (0.05 + 0.75 * room * room * smoothstep(-0.25, 0.35, w.y)) : mix(vec3(0.62, 0.16, 0.020) * room, vec3(3.8, 1.22, 0.17) * room * room, smoothstep(0.25, 0.95, room)) * 1.35;
     } else if (id == FRAME) { s.colour = vec3(0.060, 0.042, 0.028); s.rough = 0.5; }
     else if (id == PAVE) {
-        vec2 q = abs(fract(p.xz * mat2(0.934, -0.358, 0.358, 0.934) / vec2(0.9, 0.6)) - 0.5); s.colour = vec3(0.10, 0.098, 0.095) * (0.5 + 0.8 * fbm(p.xz * 6.0)) * (1.0 - 0.7 * smoothstep(0.47, 0.5, max(q.x, q.y))); s.rough = 0.7; s.film = 0.55 * smoothstep(0.42, 0.58, fbm(p.xz * 1.6)) * smoothstep(0.90, 0.99, s.normal.y); s.soak = smoothstep(0.90, 0.99, s.normal.y); float hang_ = 0.35 + 1.1 * smoothstep(0.30, 0.70, fbm(p.xz * 0.9 + 5.0)); s.glow += vec3(0.0070, 0.0072, 0.0074) * hang_ * smoothstep(0.95, 0.4, s.normal.y); s.glow = s.colour * vec3(0.150, 0.138, 0.124) + vec3(0.0105, 0.0100, 0.0095) * smoothstep(0.6, 0.2, s.normal.y);
+        vec2 q = abs(fract(p.xz * mat2(0.934, -0.358, 0.358, 0.934) / vec2(0.9, 0.6)) - 0.5); s.colour = vec3(0.10, 0.098, 0.095) * (0.5 + 0.8 * fbm(p.xz * 6.0)) * (1.0 - 0.7 * smoothstep(0.47, 0.5, max(q.x, q.y))); s.rough = 0.7; s.film = 0.55 * smoothstep(0.42, 0.58, fbm(p.xz * 1.6)) * smoothstep(0.90, 0.99, s.normal.y); s.soak = smoothstep(0.90, 0.99, s.normal.y); float hang_ = 0.35 + 1.1 * smoothstep(0.30, 0.70, fbm(p.xz * 0.9 + 5.0)); s.glow += vec3(0.0050, 0.0051, 0.0053) * hang_; s.colour *= 0.55; s.glow = s.colour * vec3(0.110, 0.104, 0.098);
     } else if (id == GRASS) { s.colour = vec3(0.050, 0.070, 0.018) * (0.5 + 1.0 * vnoise3(p * 40.0)); s.rough = 0.55; s.soak = 0.3;
     } else { float wear = fbm3(p * vec3(16.0, 7.0, 16.0)); s.colour = mix(vec3(0.050, 0.048, 0.046), vec3(0.095, 0.042, 0.020), smoothstep(0.52, 0.66, wear)) * (0.5 + 0.9 * fbm3(p * 9.0));
-        if (p.z < 8.0) { vec3 a = p - vec3(-0.12, KERB_H, 4.5); vec2 rim = normalize(a.xz + 1e-5); float off = smoothstep(0.50, 0.56, flaked(p)), streak = fbm3(vec3(rim * 11.0, p.y * 0.8)), d_ = vnoise3(ASKEW * p * 120.0) + 0.8 * fbm3(ASKEW * p * 33.0) - 0.5 * off, e_ = vnoise3(ASKEW * (p + vec3(0.0024, 0.0016, -0.0010)) * 120.0) + 0.8 * fbm3(ASKEW * (p + vec3(0.0024, 0.0016, -0.0010)) * 33.0) - 0.5 * smoothstep(0.50, 0.56, flaked(p + vec3(0.0024, 0.0016, -0.0010)));
-            float rake = clamp(1.0 + 1.5 * (d_ - e_), 0.30, 2.1), lit = smoothstep(-0.05, 0.98, s.normal.x) * mix(1.0, 0.55, smoothstep(2.6, 0.4, p.y)); s.colour = mix(vec3(0.034, 0.038, 0.036) * (0.6 + 0.8 * streak), mix(vec3(0.080, 0.036, 0.018), vec3(0.030, 0.022, 0.017), vnoise3(p * 44.0)), off) * (0.7 + 0.6 * vnoise3(p * 150.0)) * (1.0 - 0.45 * smoothstep(0.50, 0.64, streak)); s.rough = mix(0.62, 0.92, off); s.f0 = 0.022; s.soak = 0.4;
-            float drops = smoothstep(0.0, 0.3, beads(a)), run = smoothstep(0.60, 0.72, fbm3(vec3(rim * 21.0, p.y * 0.6 + 4.0))); s.glow = s.colour * rake * (vec3(0.150, 0.155, 0.160) + AMBER * vec3(1.05, 1.45, 3.2) * lit * lit) + (AMBER * vec3(0.070, 0.085, 0.140) * pow(lit, 5.0) + vec3(0.0030, 0.0040, 0.0048) * (1.0 - lit)) * (run + 1.4 * drops) * (1.0 - 0.6 * off); return s; }
+        if (p.z < 8.0) {      // nearly black, what was pasted round it worn to pale bands; cold light down one edge, the lamps in broken drops down the other
+            vec3 a = p - vec3(-0.12, KERB_H, 4.5); vec2 rim = normalize(a.xz + 1e-5); float u_ = dot(rim, vec2(0.965, 0.26)), dirt_ = fbm3(vec3(rim * 2.6, p.y * 3.2)), runs_ = fbm3(vec3(rim * 8.0, p.y * 0.55 + 3.0)), fine_ = vnoise3(p * 130.0), band = 0.0;
+            const vec3 BAND[5] = vec3[5](vec3(1.79, 0.062, 0.95), vec3(1.43, 0.105, 1.0), vec3(1.625, 0.030, 0.35), vec3(0.83, 0.085, 0.42), vec3(2.12, 0.040, 0.30)); for (int i = 0; i < 5; ++i) band = max(band, BAND[i].z * smoothstep(0.010, -0.006, abs(p.y - BAND[i].x + 0.012 * u_) - BAND[i].y + 0.030 * (fbm3(vec3(rim * 2.2, p.y * 6.0) + 7.0 * float(i)) - 0.5)));
+            float worn_ = smoothstep(0.30, 0.62, dirt_ + 0.25 * (fbm3(p * 31.0) - 0.5)), ink = smoothstep(0.56, 0.64, vnoise3(vec3(rim * 5.0, p.y * 34.0) + 2.0)) * smoothstep(0.42, 0.55, vnoise3(vec3(rim * 2.0, p.y * 7.0) + 9.0)); band *= mix(0.30, 1.0, worn_) * (1.0 - 0.55 * ink) * (1.0 - 0.5 * smoothstep(0.52, 0.66, runs_));
+            s.colour = mix(vec3(0.0150, 0.0138, 0.0115) * (0.4 + 1.3 * dirt_), vec3(0.140, 0.146, 0.155), band) * (0.75 + 0.5 * fine_); s.rough = 0.72; s.f0 = 0.018; s.soak = 0.25;
+            float body_ = 0.35 + 0.65 * sqrt(max(1.0 - u_ * u_, 0.0)), wet_ = (0.45 + 0.9 * smoothstep(0.38, 0.62, runs_)) * (0.6 + 0.8 * fine_), drop_ = smoothstep(0.42, 0.74, 0.62 * vnoise3(vec3(rim * 6.0, p.y * 21.0) + 4.0) + 0.38 * vnoise3(vec3(rim * 9.0, p.y * 63.0))), cold_ = 0.45 + 0.75 * smoothstep(0.30, 0.65, vnoise(vec2(p.y * 6.5, 2.0))) + 0.25 * vnoise(vec2(p.y * 40.0, 5.0));
+            s.glow = s.colour * (vec3(0.185, 0.214, 0.238) * body_ + AMBER * vec3(0.55, 0.80, 1.6) * smoothstep(0.30, 0.95, u_)) + vec3(0.0011, 0.0013, 0.0014) * wet_ * body_
+                   + vec3(0.090, 0.175, 0.255) * cold_ * smoothstep(-0.875, -0.975, u_) + vec3(0.0070, 0.0125, 0.0170) * wet_ * smoothstep(-0.55, -0.95, u_)
+                   + AMBER * vec3(0.42, 0.50, 0.85) * (0.07 + 1.9 * drop_ * drop_ * drop_) * smoothstep(0.86, 0.955, u_) + AMBER * vec3(0.045, 0.052, 0.080) * wet_ * smoothstep(0.45, 0.92, u_) + AMBER * vec3(0.10, 0.12, 0.20) * smoothstep(0.0, 0.5, beads(a)) * smoothstep(-0.2, 0.8, u_); return s; }
         if (p.z < 8.0) { float paper = smoothstep(0.0, 0.01, abs(p.y - 1.62) * -1.0 + 0.10 + 0.012 * vnoise3(p * 30.0)) + smoothstep(0.0, 0.01, abs(p.y - 0.98) * -1.0 + 0.055 + 0.02 * vnoise3(p * 21.0)); s.colour = mix(s.colour, vec3(0.070, 0.060, 0.050) * (0.35 + 0.9 * vnoise3(p * vec3(60.0, 90.0, 60.0))), clamp(paper, 0.0, 1.0) * smoothstep(0.30, 0.46, fbm3(p * 11.0 + 5.0))); }
         if (p.z > 30.0) for (int i = 1; i < 7; ++i) { if (i == 5) continue; vec3 to = LAMP[i].at - p; float d2 = dot(to, to); s.glow += (i == 3 || i == 6 ? vec3(0.004, 0.024, 0.048) : AMBER * 0.45) * exp(-0.55 * sqrt(d2)); }
         if (p.z < 8.0) s.colour *= 0.40; s.f0 = p.z < 8.0 ? 0.035 : 0.06; if (p.z > 12.0) s.soak = 0.15; s.rough = p.z > 12.0 ? 0.75 : mix(0.42, 0.8, smoothstep(0.46, 0.62, wear)); if (p.z < 8.0) s.normal = normalize(s.normal + 0.20 * (vec3(vnoise3(p * 34.0), 0.5, vnoise3(p * 34.0 + 31.0)) - 0.5)); }
@@ -479,18 +482,18 @@ vec3 night(vec3 v) { return mix(vec3(0.0022, 0.0028, 0.0033), vec3(0.0024, 0.003
 vec3 sky(vec3 v) { float up = max(v.y, 0.0); return mix(vec3(0.0120, 0.0165, 0.0200), vec3(0.0160, 0.0185, 0.0215), smoothstep(0.0, 0.35, up)) * 1.5; }
 // What the wet air between here and there holds of each lamp: the light along the ray, in closed form.
 vec3 mist(vec3 o, vec3 v, float t) {      // nothing near; far down the street it swallows the houses
-    float far = max(min(t, 110.0) - 9.0, 0.0), near = min(t, 9.0), low = exp(-max(o.y + v.y * min(t, 60.0) * 0.6, 0.0) * 0.10); return mix(vec3(0.0120, 0.0128, 0.0132), vec3(0.0066, 0.0235, 0.0345), cool(o, v)) * (1.0 - exp(-0.024 * far - 0.016 * near - 0.00016 * far * far)) * mix(0.45, 1.6, low);
+    float far = max(min(t, 110.0) - 9.0, 0.0), near = min(t, 9.0), low = exp(-max(o.y + v.y * min(t, 60.0) * 0.6, 0.0) * 0.10); return mix(vec3(0.0120, 0.0128, 0.0132), vec3(0.0066, 0.0235, 0.0345), cool(o, v)) * (1.0 - exp(-0.024 * far - 0.016 * near - 0.00016 * far * far)) * mix(0.24, 1.32, low);
 }
 vec3 ground(vec3 o, vec3 v, float t) {      // rain breaks to spray on the road and hangs there: every house stands in it to its knees
     float far = min(t, 90.0), a = 7.0; if (far <= a) return vec3(0.0); float y0 = o.y + v.y * a, k = 0.55 * v.y, run = far - a, thick = abs(k) < 1e-4 ? run : (1.0 - exp(-clamp(k * run, -20.0, 20.0))) / k; thick *= exp(-0.55 * max(y0, 0.0));
-    return mix(vec3(0.0165, 0.0160, 0.0165), vec3(0.0120, 0.0265, 0.0360), cool(o, v)) * (1.0 - exp(-0.052 * max(thick, 0.0)));
+    return mix(vec3(0.0165, 0.0160, 0.0165), vec3(0.0120, 0.0265, 0.0360), cool(o, v)) * (1.0 - exp(-0.034 * max(thick, 0.0)));
 }
 // The spray that stands on the road far off, thick to a man's height, lit by each lamp over it and drifting in banks.
 vec3 spray(vec3 o, vec3 v, float t) {
     float far = min(t, 95.0); if (far < 12.0) return vec3(0.0); vec3 sum = vec3(0.0); float dt = (far - 12.0) / 5.0;
     for (int i = 0; i < 5; ++i) { vec3 p = o + v * (12.0 + dt * (float(i) + 0.75)); float high = max(p.y, 0.0), thick = exp(-0.95 * high) + 0.10 * exp(-0.16 * high); if (thick < 0.02) continue;
         vec2 q = p.xz * 0.16 + vec2(0.05, 0.02) * SPRAY_CLOCK; thick *= 0.25 + 1.6 * smoothstep(0.25, 0.80, 0.62 * vnoise3(vec3(q, 0.35 * high + 0.05 * SPRAY_CLOCK)) + 0.38 * vnoise3(vec3(q * 2.7 + 5.0, 0.8 * high)));
-        vec3 light = mix(vec3(0.0110, 0.0112, 0.0118), vec3(0.0085, 0.0200, 0.0275), cool(o, v)); for (int k = 0; k < 7; ++k) { if (k == 5) continue; vec3 to = LAMP[k].at - p; float d2 = dot(to, to) + 6.0; light += LIT(k) * LAMP[k].size * LAMP[k].size * (k == 3 || k == 6 ? 0.055 : 0.0135) / d2; }
+        vec3 light = mix(vec3(0.0110, 0.0112, 0.0118), vec3(0.0085, 0.0200, 0.0275), cool(o, v)); for (int k = 0; k < 7; ++k) { if (k == 5) continue; vec3 to = LAMP[k].at - p; float d2 = dot(to, to) + 6.0; light += LIT(k) * LAMP[k].size * LAMP[k].size * (k == 3 || k == 6 ? 0.055 : k == 0 ? 0.0085 : 0.0135) / d2; }
         sum += light * thick * (1.0 - exp(-0.060 * dt)) * exp(-0.010 * float(i) * dt); }
     return sum;
 }
@@ -573,7 +576,7 @@ vec3 trace(vec3 o, vec3 v) {
         q.mirror = metal ? 1.0 : clamp(fresnel(q.f0, max(dot(n, -v), 0.02)) * 1.5 + 0.10, 0.1, 0.9);
         q.gloss = hop == 0 && id == HOUSE ? 0.22 : 1.0;      // plaster drinks its water: no lacquer on the wall under the lamp
 #ifndef STREET_MIRROR
-        if (hop == 0 && (id == ROAD || id == SLAB || id == KERB || id == PAVE)) { gLive = id == PAVE ? smoothstep(0.965, 0.995, s.normal.y) : smoothstep(0.78, 0.93, s.normal.y); q.gloss = 1.0 - gLive; }
+        if (hop == 0 && (id == ROAD || id == SLAB || id == KERB || id == PAVE)) { gLive = id == PAVE ? 0.0 : smoothstep(0.78, 0.93, s.normal.y); q.gloss = 1.0 - gLive; }
 #endif
         p += n * 0.002; gCoarse = true;
         // lamps: every one from what the eye meets, one of them after
@@ -639,7 +642,7 @@ void main() {
     vec2 px = (vec2(at) + in_ - 0.5 * vec2(size)) / float(size.x);
     vec3 v = viewRay(px), side = normalize(cross(vec3(0, 1, 0), v)), over = cross(v, side);
     vec3 own = h3(ivec3(at, 17)); float r = turn == 0 ? 0.0 : sqrt(fract(own.x + float(turn) * 0.7548777)) * 0.0035, q = fract(own.y + float(turn) * 0.5698403) * 2.0 * PI; vec3 off = side * r * cos(q) + over * r * sin(q);      // the lens, sharp at the kerb
-    float deep = turn == 0 ? 1.0 : imageLoad(uSkin, at).w; off *= 1.0 + 1.1 * smoothstep(11.0, 22.0, deep) + 2.8 * smoothstep(26.0, 48.0, deep) + 6.5 * smoothstep(52.0, 92.0, deep); off *= deep > 20.0 ? pow(length(off) / max(0.0035 * (1.0 + 1.1 * smoothstep(11.0, 22.0, deep) + 2.8 * smoothstep(26.0, 48.0, deep) + 6.5 * smoothstep(52.0, 92.0, deep)), 1e-6), 0.6) : 1.0;
+    float deep = turn == 0 ? 1.0 : imageLoad(uSkin, at).w; off *= 1.0 + 2.3 * smoothstep(11.0, 22.0, deep) + 3.8 * smoothstep(26.0, 48.0, deep) + 8.5 * smoothstep(52.0, 92.0, deep); off *= deep > 20.0 ? pow(length(off) / max(0.0035 * (1.0 + 2.3 * smoothstep(11.0, 22.0, deep) + 3.8 * smoothstep(26.0, 48.0, deep) + 8.5 * smoothstep(52.0, 92.0, deep)), 1e-6), 0.6) : 1.0;
     vec3 aim = v * (clamp(deep, 1.0, 6.0) / max(dot(v, viewRay(vec2(0.0))), 0.1)), eye = u_street_eye.xyz + off; v = normalize(aim - off);
     if (turn > 0) {      // the eye's ray starts where the nearest thing round this pixel was
         float near = 1e9; for (int y = -1; y <= 1; ++y) for (int x = -1; x <= 1; ++x) near = min(near, imageLoad(uSkin, clamp(at + ivec2(x, y), ivec2(0), size - 1)).w);
