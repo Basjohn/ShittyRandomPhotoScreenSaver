@@ -18,7 +18,7 @@ from ui.studio.appearance.bridge import AppearanceBridge
 from ui.studio.appearance.draft import NAME, DraftFields, DraftStore, draft_theme
 from ui.studio.appearance.own_styles import OwnStyle
 from ui.studio.appearance.preview_link import PreviewFrame, PreviewLink, end_all
-from ui.studio.appearance.preview_views import SETTINGS, preview_view
+from ui.studio.appearance.preview_views import preview_view
 from ui.studio.editor_controller import EditorController
 from ui.studio.session import StudioEditSession
 
@@ -63,6 +63,7 @@ class AppearanceController(EditorController):
         self.images = StageImages()
         self._stage: tuple[int, int, float] | None = None
         self._shown_key = ""
+        self._sent: dict[str, Any] | None = None            # the draft's values as the preview was last given them
 
     def subject(self) -> str:
         return f"theme={self._theme.theme_id}"
@@ -92,8 +93,19 @@ class AppearanceController(EditorController):
 
     def _on_session_changed(self, reason: str) -> None:
         super()._on_session_changed(reason)
-        if self.link is not None:
-            self.link.set_theme(self._payload)
+        self._send_theme()
+
+    def _send_theme(self) -> None:
+        """Have the stage drawn with the draft, if it changed in the half of it the shown view is drawn with. The other
+        half goes along then, or when its own view is opened."""
+        if self.link is None:
+            return
+        values = self.session.values
+        half = f"{preview_view(self.bridge.workspace_id).scope}."
+        if self._sent is not None and all(self._sent[key] == value for key, value in values.items() if key.startswith(half)):
+            return
+        self._sent = dict(values)
+        self.link.set_theme(self._payload)
 
     def _payload(self) -> dict[str, Any]:
         return appearance_to_payload(self.draft())
@@ -105,8 +117,9 @@ class AppearanceController(EditorController):
         link.refused.connect(self._on_refused)
         link.lost.connect(self._on_lost)
         self.link = link
+        self._sent = None                                       # this process has seen no theme yet
         self.bridge.set_stage(busy="Preparing the preview…")
-        link.set_theme(self._payload)
+        self._send_theme()
         link.start()
 
     def restart_preview(self) -> None:
@@ -132,6 +145,7 @@ class AppearanceController(EditorController):
         """Ask for what the bridge says the stage shows, at the stage's size."""
         if self.link is None or self._stage is None or min(self._stage[:2]) < 1:
             return
+        self._send_theme()
         width, height, dpr = self._stage
         bridge = self.bridge
         self.link.open_view(view=bridge.workspace_id, page=bridge.page_id, width=width, height=height, dpr=dpr,
@@ -144,13 +158,8 @@ class AppearanceController(EditorController):
             return
         request = frame.request
         key = f"{request.view}/{request.page}/{request.backdrop}"
-        photograph = ""
-        if preview_view(request.view).owner == SETTINGS:       # its frame is see-through where the theme's material is
-            from ui.studio.appearance.preview_scene import backdrop_path
-
-            photograph = "qrc" + backdrop_path(request.backdrop)
         self.bridge.show_frame({
-            "source": self.images.publish(frame.image), "key": key, "photograph": photograph,
+            "source": self.images.publish(frame.image), "key": key,
             "pixelWidth": request.width, "pixelHeight": request.height,
             "width": request.width / request.dpr, "height": request.height / request.dpr})
         self._shown_key = key

@@ -2,18 +2,22 @@
 
 The window is the product's ``SettingsDialog`` over a profile of its own: its pages, its controls, its stylesheet. It is
 shown to Qt and never to the screen (``WA_DontShowOnScreen``), and each frame is the window rendered at the stage's
-scale, so its text and edges are drawn for the pixels they land on. Where the theme's material lets the desktop through,
-the frame is see-through too; the Studio puts the backdrop photograph (or the real material) behind it.
+scale, so its text and edges are drawn for the pixels they land on. It stands on the backdrop photograph as it would on
+the desktop: blurred behind it where Windows blurs (``preview_material``), cut to Windows' own round corners.
 """
 from __future__ import annotations
 
 from typing import Any
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QImage, QPainter
+from PySide6.QtCore import QRect, Qt
+from PySide6.QtGui import QBrush, QImage, QPainter, QTransform
 
+from core import platform_paths
+from core.windows.dwm_corners import SYSTEM_CORNER_RADIUS, system_rounds_corners
 from ui.settings_dialog import SettingsDialog
+from ui.studio.appearance.preview_material import BLUR_SIGMA, behind_window
 from ui.studio.appearance.preview_protocol import ViewRequest
+from ui.studio.appearance.preview_scene import backdrop_image
 from ui.widgets.control_shadow import render_window
 
 #: Room kept around the window, as a share of the stage's smaller side.
@@ -47,12 +51,17 @@ class SettingsPreview:
         if dialog.windowHandle() is not None:       # a window never on screen does not pass its place on by itself
             dialog.windowHandle().setPosition(*_OUT_OF_REACH)
         self._dialog = dialog
+        self._sees_blur = False                     # Windows blurs what this theme's window lets through
+        self._photograph: tuple[Any, QImage] | None = None
+        self._behind: tuple[Any, QImage] | None = None
 
     def apply_theme(self, theme: Any) -> None:
         from ui.appearance_projection import project_settings_scope
         from ui.settings_theme_runtime import set_active_settings_theme
 
-        set_active_settings_theme(project_settings_scope(theme.settings, name=theme.name))
+        window = project_settings_scope(theme.settings, name=theme.name)
+        self._sees_blur = platform_paths.IS_WINDOWS and window.backdrop.mode != "off"
+        set_active_settings_theme(window)
 
     def show_page(self, request: ViewRequest) -> None:
         dialog = self._dialog
@@ -75,12 +84,41 @@ class SettingsPreview:
         window.setDevicePixelRatio(scale)
         render_window(dialog, window)
         window.setDevicePixelRatio(1.0)
-        stage = QImage(width, height, QImage.Format.Format_RGBA8888_Premultiplied)
-        stage.fill(0)
+        rect = QRect((width - window.width()) // 2, (height - window.height()) // 2, window.width(), window.height())
+        stage = self._ground(request)
+        body = self._behind_window(request, rect, scale)
+        painter = QPainter(body)
+        painter.drawImage(0, 0, window)
+        painter.end()
+        radius = SYSTEM_CORNER_RADIUS * scale if system_rounds_corners() else 0.0
         painter = QPainter(stage)
-        painter.drawImage((width - window.width()) // 2, (height - window.height()) // 2, window)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(Qt.PenStyle.NoPen)
+        picture = QBrush(body)
+        picture.setTransform(QTransform.fromTranslate(rect.x(), rect.y()))
+        painter.setBrush(picture)
+        painter.drawRoundedRect(rect, radius, radius)
         painter.end()
         return stage
+
+    def _ground(self, request: ViewRequest) -> QImage:
+        """The photograph filling the stage, one of its own to draw on."""
+        key = (request.backdrop, request.width, request.height)
+        if self._photograph is None or self._photograph[0] != key:
+            picture = backdrop_image(*key).convertToFormat(QImage.Format.Format_RGBA8888_Premultiplied)
+            self._photograph = (key, picture)
+        return self._photograph[1].copy()
+
+    def _behind_window(self, request: ViewRequest, rect: QRect, scale: float) -> QImage:
+        """What lies behind the window, as the desktop shows it there."""
+        ground = self._ground(request)
+        if not self._sees_blur:
+            return ground.copy(rect)
+        key = (self._photograph[0], rect.getRect(), scale)
+        if self._behind is None or self._behind[0] != key:
+            picture = behind_window(ground, rect, BLUR_SIGMA * scale)
+            self._behind = (key, picture.convertToFormat(QImage.Format.Format_RGBA8888_Premultiplied))
+        return self._behind[1].copy()
 
     def close(self) -> None:
         dialog, self._dialog = self._dialog, None

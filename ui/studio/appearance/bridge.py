@@ -325,8 +325,8 @@ class AppearanceBridge(EditorBridge):
         self._guard(lambda: self._c.session.set((key,), None, f"{part.full_title}, Inherited"))
 
     # the stage ---------------------------------------------------------------------------------------------------------------
-    #: The newest frame: its image source, the view it is of (a new one fades in, the same one is replaced), the photograph
-    #: behind it ("" when the frame has its own) and its size in device and in logical pixels.
+    #: The newest frame: its image source, the view it is of (a new one fades in, the same one is replaced) and its size in
+    #: device and in logical pixels.
     frame = Property("QVariantMap", lambda self: self._frame, notify=frameChanged)
     previewBusy = Property(str, lambda self: self._busy, notify=stageChanged)
     #: Why there is no live preview any more; "" while there is one.

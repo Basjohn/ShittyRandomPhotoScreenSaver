@@ -209,6 +209,29 @@ def test_views_pages_and_backdrops_ask_for_what_they_show(themes):
     assert len(link.asked) == asked
 
 
+def test_the_stage_is_drawn_again_only_for_the_half_of_the_theme_it_shows(themes):
+    """The other half goes to the preview when a view of it is opened, once."""
+    controller = _opened(themes)
+    link, session = controller.links[0], controller.session
+    window, cards = "settings.colors.control.button.surface", "widgets.colors.card.background"
+    given = len(link.payloads)
+    session.begin_gesture("Drag")
+    for red in range(3):
+        session.preview((cards,), [red, 2, 3, 4])
+    session.end_gesture()
+    session.undo()
+    session.redo()
+    assert len(link.payloads) == given
+    session.set((window,), [9, 8, 7, 255], "Button")
+    assert len(link.payloads) == given + 1
+    session.set((cards,), [1, 1, 1, 1], "Cards")
+    controller.bridge.setWorkspace("cards")
+    assert len(link.payloads) == given + 2 and link.payloads[-1]()["widgets"]["colors"]["card.background"] == [1, 1, 1, 1]
+    controller.bridge.setWorkspace("settings")
+    controller.bridge.setWorkspace("cards")
+    assert len(link.payloads) == given + 2, "a view opened on what it was last drawn with asks for no theme"
+
+
 # failing --------------------------------------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("presented", [False, True])

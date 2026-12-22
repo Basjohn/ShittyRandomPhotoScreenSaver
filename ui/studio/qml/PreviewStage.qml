@@ -51,19 +51,12 @@ Item {
 
     component Layer: Item {
         id: layer
-        property var frame: ({ "source": "", "photograph": "", "pixelWidth": 0, "pixelHeight": 0, "width": 0, "height": 0 })
+        property var frame: ({ "source": "", "pixelWidth": 0, "pixelHeight": 0, "width": 0, "height": 0 })
         readonly property bool exact: frame.pixelWidth === stage.pixelWidth && frame.pixelHeight === stage.pixelHeight
         function show(next) { frame = next }
-        function clear() { opacity = 0; frame = { "source": "", "photograph": "", "pixelWidth": 0, "pixelHeight": 0, "width": 0, "height": 0 } }
+        function clear() { opacity = 0; frame = { "source": "", "pixelWidth": 0, "pixelHeight": 0, "width": 0, "height": 0 } }
         anchors.fill: parent
         opacity: 0
-        Image {                       // what a see-through frame stands on
-            anchors.fill: parent
-            visible: layer.frame.photograph !== ""
-            source: layer.frame.photograph
-            fillMode: Image.PreserveAspectCrop
-            asynchronous: false
-        }
         Image {
             // While the window is being resized the frame before it stays, at its own size, until the next one comes.
             x: layer.exact ? 0 : (parent.width - width) / 2

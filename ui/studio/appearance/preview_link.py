@@ -15,6 +15,7 @@ import json
 from multiprocessing import shared_memory
 import os
 from pathlib import Path
+import shutil
 import tempfile
 from typing import Any, Final
 
@@ -30,6 +31,8 @@ logger = get_logger(__name__)
 ROOT: Final = Path(__file__).resolve().parents[3]
 #: A frozen build has no ``python -m``: the executable is its own preview process behind this flag (``main.main``).
 PREVIEW_HOST_FLAG: Final = "--theme-preview-host"
+#: A preview's folder is called this, its Studio's process and a random part.
+_FOLDER_PREFIX: Final = "srpss_theme_preview_"
 #: How long a preview process told to quit may take before it is ended (it saves its compiled shaders as it goes).
 QUIT_BOUND_MS: Final = 4000
 #: Links whose process is still ending; the reference that keeps its QProcess alive until ``finished``.
@@ -44,6 +47,16 @@ def host_command(start_file: Path) -> tuple[str, list[str]]:
     if frozen_build():
         return sys.executable, [PREVIEW_HOST_FLAG, str(start_file)]
     return sys.executable, ["-m", "ui.studio.appearance.preview_host", str(start_file)]
+
+
+def _clear_left_behind() -> None:
+    """Remove the folders of Studios whose process was killed: it is in the folder's name, and nobody else would."""
+    import psutil
+
+    for folder in Path(tempfile.gettempdir()).glob(f"{_FOLDER_PREFIX}*"):
+        owner = folder.name.removeprefix(_FOLDER_PREFIX).partition("_")[0]
+        if owner.isdecimal() and not psutil.pid_exists(int(owner)):
+            shutil.rmtree(folder, ignore_errors=True)
 
 
 def end_all() -> None:
@@ -112,7 +125,8 @@ class PreviewLink(QObject):
     # start --------------------------------------------------------------------------------------------------------------
     def start(self) -> None:
         """Start the process; raises when it cannot be (nothing is left behind then, and ``lost`` says nothing)."""
-        self._folder = tempfile.TemporaryDirectory(prefix=f"srpss_theme_preview_{os.getpid()}_")
+        _clear_left_behind()
+        self._folder = tempfile.TemporaryDirectory(prefix=f"{_FOLDER_PREFIX}{os.getpid()}_")
         folder = Path(self._folder.name)
         for name in ("profile", "art", "user"):
             (folder / name).mkdir()

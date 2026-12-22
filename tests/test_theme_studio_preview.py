@@ -5,11 +5,12 @@ Test-owned themes only. The process draws in its own hidden host and in a privat
 from __future__ import annotations
 
 from pathlib import Path
+import subprocess
 import sys
 import time
 
 import numpy as np
-from PySide6.QtCore import QCoreApplication, QEventLoop
+from PySide6.QtCore import QCoreApplication, QEventLoop, QProcess
 from PySide6.QtWidgets import QApplication
 import pytest
 
@@ -137,6 +138,31 @@ def test_a_theme_change_reaches_the_drawn_pixels(preview, view, page):
     assert share(after, GREEN) == pytest.approx(share(before, PINK), abs=0.03) and share(after, PINK) < 0.005
 
 
+def test_settings_stands_on_the_photograph_which_is_blurred_only_behind_the_window(preview):
+    """As on a desktop: sharp beside the window, soft where its material lets it through."""
+    from ui.studio.appearance.preview_scene import backdrop_image
+
+    glass = a_theme(PINK, PINK)
+    glass["settings"]["backdrop"]["mode"] = "glass"
+    preview.restyle(glass)
+    frame = preview.stage("settings", "about", backdrop="bright").image
+    width, height = frame.width(), frame.height()
+    drawn, photograph = (np.frombuffer(image.constBits(), np.uint8).reshape(height, width, 4).astype(int)
+                         for image in (frame, backdrop_image("bright", width, height)))
+    assert (drawn[:, :, 3] == 255).all()
+    beside = np.abs(drawn[:, :, :3] - photograph[:, :, :3]).max(axis=2) == 0
+    columns = np.flatnonzero(~beside.all(axis=0))
+    left, right = columns[0], columns[-1] + 1
+    assert 0 < left < right < width and beside[:, :left].all() and beside[:, right:].all()
+
+    def detail(picture) -> float:
+        """How much neighbouring pixels differ where the window paints nothing but its surface: in its lower part."""
+        part = picture[height * 3 // 4:height * 7 // 8, left + (right - left) // 2:right - 60, :3]
+        return float(np.median(np.abs(np.diff(part, axis=1)).max(axis=2).max(axis=0)))
+
+    assert detail(drawn) < 0.2 * detail(photograph)
+
+
 def test_a_surface_not_on_the_stage_takes_the_newest_theme_when_it_is_shown_again(preview):
     preview.restyle(a_theme(PINK, PINK))
     preview.stage("settings", "accessibility")
@@ -194,6 +220,57 @@ def test_a_preview_that_dies_says_so_once(app, cache):
     preview.until(lambda: bool(preview.words))
     assert len(preview.words) == 1 and preview.words[0].startswith("lost: ")
     preview.until(lambda: not preview.folder.exists(), 5.0)
+
+
+def test_a_preview_whose_studio_no_longer_answers_closes_itself(app, cache):
+    """Nobody says quit: with the cards on its stage it closes the core's hidden host itself and leaves properly. (A
+    process that ends with that host alive never does: it waits for it in the core's own teardown.)"""
+    preview = Preview(cache)
+    preview.link.set_theme(lambda: a_theme(PINK, PINK))
+    preview.stage("cards", "everyday")
+    preview.link._socket.abort()
+    preview.until(lambda: not preview.link.running, 10.0)
+    assert preview.link._process.exitStatus() == QProcess.ExitStatus.NormalExit
+    assert preview.link._process.exitCode() == 0
+    preview.until(lambda: not preview.folder.exists(), 5.0)
+
+
+def test_a_killed_studio_takes_its_preview_with_it_and_the_next_one_clears_its_folder(app, cache, tmp_path):
+    import psutil
+
+    script = tmp_path / "studio.py"
+    script.write_text(f"""
+import sys
+from pathlib import Path
+sys.path.insert(0, {str(ROOT)!r})
+from PySide6.QtWidgets import QApplication
+app = QApplication([])
+from tests.test_theme_studio_preview import PINK, Preview, a_theme
+preview = Preview(Path({str(cache)!r}))
+preview.link.set_theme(lambda: a_theme(PINK, PINK))
+preview.stage("cards", "everyday")
+print(preview.link.pid, preview.folder, flush=True)
+app.exec()
+""", encoding="utf-8")
+    studio = subprocess.Popen([sys.executable, str(script)], stdout=subprocess.PIPE, text=True, cwd=ROOT,
+                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    try:
+        said = studio.stdout.readline().split(maxsplit=1)
+        child, folder = psutil.Process(int(said[0])), Path(said[1].strip())
+        own = psutil.Process(studio.pid)
+        for process in (*own.children(recursive=True), own):    # the interpreter behind a virtual environment's launcher
+            if process.pid == child.pid or process.pid in {part.pid for part in child.children(recursive=True)}:
+                continue
+            process.kill()
+        child.wait(timeout=10.0)
+    finally:
+        studio.kill()
+        studio.wait(10.0)
+        studio.stdout.close()
+    assert folder.exists(), "nobody was left to remove it"
+    preview = Preview(cache)
+    assert not folder.exists() and preview.folder.exists()
+    preview.end()
 
 
 def test_at_quit_a_preview_still_starting_is_gone_at_once(app, cache):
