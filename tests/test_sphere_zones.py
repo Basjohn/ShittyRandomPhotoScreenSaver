@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from tools.visualizer_replay.sphere_zones import fragment_radial, shell, zone_weights
+from tools.visualizer_replay.sphere_zones import fragment_radial, mounds, shell, zone_weights
 from widgets.spotify_visualizer import sphere_zones as zones
 from widgets.spotify_visualizer.render_state import FrozenFields, VisualizerEnergyState, VisualizerTransientState
 from widgets.spotify_visualizer.sphere_frame_runtime import _LANE_RISE, SphereFrameRuntime, body_top
@@ -79,7 +79,7 @@ def _struck(*lanes, times=6.0, rest=0.5):
 
 def _moved(frame):
     """The voxels a frame's drives have pushed out by a tenth of the shell's radius or more."""
-    return np.abs(fragment_radial([frame.section_drives], WEIGHTS, POLARITY, 1.0)[0]) > 0.10
+    return np.abs(fragment_radial([frame.section_drives], WEIGHTS, POLARITY, 1.0, _SEEDS)[0]) > 0.10
 
 
 def _peak(song, spectrum, frames=8, **kwargs):
@@ -89,19 +89,49 @@ def _peak(song, spectrum, frames=8, **kwargs):
 # --------------------------------------------------------------------------------------------------- the map
 
 def test_the_zones_cover_the_shell_without_seams_and_every_lane_is_spread_over_it():
-    assert np.isfinite(WEIGHTS).all() and np.allclose(WEIGHTS.sum(1), 1.0)
+    assert np.isfinite(WEIGHTS).all() and WEIGHTS.max(1).min() > 0.2        # every voxel stands on some place
     assert sorted(zone for lane in zones.LANE_ZONES for zone in lane) == list(range(zones.ZONE_COUNT))
     # Neighbouring voxels never take very different zones: no seam where two places meet.
     near = DIRECTIONS @ DIRECTIONS.T > np.cos(np.radians(12.0))
     first, second = np.nonzero(np.triu(near, 1))
     assert len(first) > 100
-    assert (np.abs(WEIGHTS[first] - WEIGHTS[second]).sum(1) / 2).max() < 0.75
+    assert np.abs(WEIGHTS[first] - WEIGHTS[second]).max() < 0.45
     for lane in zones.LANE_ZONES:
         assert zones.alignment(lane[0], lane[1]) < -0.5                     # the next place is across the shell
         directions = np.array(zones.ZONE_DIRECTIONS)[list(lane)]
         views = np.array(zones.ZONE_DIRECTIONS)
         assert ((views @ directions.T).max(1) > 0.15).all()                 # some of it faces any viewer
     assert sum(len(zones.LANE_ZONES[lane]) for lane in zones.VOICE_LANES) >= zones.ZONE_COUNT // 2
+
+
+def test_a_loud_place_is_a_mound_with_one_peak_standing_on_the_ball():
+    raised = fragment_radial(np.eye(zones.ZONE_COUNT) * 0.55, WEIGHTS, POLARITY, 1.0, _SEEDS)
+    assert raised.min() >= 0.0                                              # none of its blocks sinks and opens a gap
+    chord = np.linalg.norm(DIRECTIONS[:, None] - np.array(zones.ZONE_DIRECTIONS)[None], axis=2)
+    for zone, travel in enumerate(raised):
+        assert (travel[chord[:, zone] > 0.65] == 0.0).all()                 # its own place, nothing beside it
+        assert (travel > 0.9 * travel.max()).sum() <= 5                     # a peak, no raft of blocks
+        assert (travel > 0.1 * travel.max()).sum() >= 12                    # that carries its neighbours with it
+        for calmer in (POLARITY > 0.0, POLARITY <= 0.0):                    # and falls all the way from the middle
+            assert (np.diff(travel[calmer][np.argsort(chord[calmer, zone])]) <= 1e-9).all()
+
+
+def test_mounds_that_meet_join_and_never_pile_up():
+    lone = mounds(np.eye(zones.ZONE_COUNT) * 0.8, WEIGHTS)[0].max(0)
+    together = mounds(np.full((1, zones.ZONE_COUNT), 0.8), WEIGHTS)[0][0]
+    assert (together >= lone - 1e-9).all() and together.max() < 1.1 * lone.max()
+
+
+def test_only_the_hardest_hits_throw_a_few_blocks_and_the_voice_never():
+    loud, middling = (fragment_radial(np.eye(zones.ZONE_COUNT) * drive, WEIGHTS, POLARITY, 1.0, _SEEDS)
+                      for drive in (0.9, 0.55))
+    share = mounds(np.eye(zones.ZONE_COUNT) * 0.9, WEIGHTS)[0] / np.maximum(
+        mounds(np.eye(zones.ZONE_COUNT) * 0.55, WEIGHTS)[0], 1e-9)
+    clear = loud - middling * share > 0.02                                  # farther than their mound carries them
+    voice = np.isin(zones.ZONE_LANES, zones.VOICE_LANES)
+    assert not clear[voice].any()
+    crests = mounds(np.eye(zones.ZONE_COUNT) * 0.9, WEIGHTS)[0] > 0.7
+    assert 0.0 < clear[~voice][crests[~voice]].mean() < 0.5                 # most of a crest stays on its mound
 
 
 def test_a_lane_keeps_its_music_when_the_analysis_block_changes():
@@ -274,7 +304,7 @@ def _singing(loudness, *, bass=0.5, voice=2.2, seconds=1.6):
 def test_the_voices_places_reach_further_in_louder_music_and_all_of_them_sing():
     calm, loud = _singing(6.0), _singing(12.0, bass=4.5)
     assert loud[-1].mean() > 1.3 * calm[-1].mean()                          # louder music around it: further
-    assert (loud[-1] > 0.25).all()                                          # every place of the voice joins in
+    assert (loud.max(0) > 0.45).all()                                       # every place of the voice joins in
     # The singing travels: the pairs join one after another, and none of them jumps out.
     pairs = loud[:, ::2]
     joined = np.sort([int(np.argmax(pair > 0.2)) for pair in pairs.T])
@@ -380,11 +410,11 @@ def test_a_whole_side_moves_only_at_a_rare_big_moment():
     for _ in range(20):                                                     # a tutti every 0.6 s for 12 s
         areas.append(_moved(_peak(song, everything, frames=10, loudness=16.0)).mean())
         song.settle(seconds=0.5)
-    big = [area > 0.30 for area in areas]
+    big = [area > 2.0 * np.median(areas) for area in areas]
     assert big[0] and 1 < sum(big) <= 3
     quieter = _Song()
     quieter.settle()
-    assert _moved(_peak(quieter, everything, frames=10, loudness=9.0)).mean() < 0.30
+    assert _moved(_peak(quieter, everything, frames=10, loudness=9.0)).mean() < 0.5 * areas[0]
 
 
 def test_the_places_move_out_and_home_without_a_jump():
@@ -421,8 +451,9 @@ def test_the_shader_draws_the_zone_map_the_runtime_uses():
     from rendering.quick.visualizer.implementations.sphere_voxel import _VERTEX_SOURCE
 
     assert zones.zone_table_glsl() in _VERTEX_SOURCE
-    assert f"- {zones.ZONE_CUT:.9f})" in _VERTEX_SOURCE
-    assert _VERTEX_SOURCE.count("share *= share;") == np.log2(zones.ZONE_POWER)
+    for text in (f"/ {zones.MOUND_REACH:.9f})", f"pow(flank, {zones.MOUND_POWER:.9f})", f"1.0), {zones.MOUND_RISE:.9f})",
+                 f"(drive + {zones.MOUND_HALF ** zones.MOUND_RISE:.9f})", f"({zones.MOUND_HEIGHT:.9f} * uFragmentStrength)"):
+        assert text in _VERTEX_SOURCE, text
 
 
 # ------------------------------------------------------------------------------------------ home, and inside the picture
@@ -445,7 +476,7 @@ def _longest_out(frames, above=0.30):
 def test_no_place_stays_out_through_unbroken_singing_and_a_softer_passage_brings_them_home():
     song = _Song()
     song.settle()
-    assert _longest_out(_syllables(song, 20.0, loudness=9.5)) < 3.5
+    assert _longest_out(_syllables(song, 20.0, loudness=9.5)) < 2.0
     song = _Song()
     song.settle()
     loud = _syllables(song, 3.0, loudness=14.0)[-90:]
@@ -485,7 +516,7 @@ def test_a_pair_that_was_out_long_goes_home_and_rests_while_the_singing_goes_on(
     # Singing that dips between its notes and never stops.
     frames = [song.step(_sound(zones.VOWEL, level=3.2 if index % 18 < 9 else 2.2), loudness=11.0) for index in range(1080)]
     own = np.array([frame.section_drives for frame in frames])[:, list(zones.LANE_ZONES[zones.VOWEL])]
-    assert _longest_out(frames) < 3.5
+    assert _longest_out(frames) < 2.0                                       # it never looks stuck out there
     assert (own[180:].max(1) > 0.4).mean() > 0.95                           # and the voice is never without places
 
 

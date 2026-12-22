@@ -232,7 +232,7 @@ _CHOIR_CREEP_PER_S = 0.3
 # does not drop them.
 _CHOIR_FALL_S = 0.08
 # A pair out this long goes home and rests; it is home once its own places stand below _PAIR_OUT.
-_PAIR_LONGEST_S = 2.5
+_PAIR_LONGEST_S = 1.2
 _PAIR_OUT = 0.28
 # Each phrase's swell eases with its own age, so singing without a rest never holds the places out.
 _CHOIR_HOLD_S = 8.5

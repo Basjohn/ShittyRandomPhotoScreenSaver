@@ -35,8 +35,13 @@ The operator asked for faster reactions "in more targeted zones across its surfa
 outside of rare cases)", smooth and never pinned, with vocals always first. `sphere_zones.py` owns the zones,
 `sphere_frame_runtime.py` what they do, `sphere_voxel.py`'s vertex shader how the shell joins them.
 
-- **32 places** spread over the whole shell replace the eight octants (`uSectionDrives[32]`, record schema version 2). A
-  voxel takes the zones around it in shares that sum to 1, so places join softly and no sum saturates.
+- **32 places** spread over the whole shell replace the eight octants (`uSectionDrives[32]`, record schema version 2).
+- **A loud place is a mound growing out of the ball** (fifth round, `moundField`): highest in its middle, falling to
+  nothing 0.60 of the radius away, and where two meet the higher one leads, so there is no seam and no pile-up. The
+  calmer blocks (negative radial polarity) rise 0.8 of the way instead of sinking. A lifted block reaches back to the
+  ball as a straight cuboid along its nearest lattice axis: only its inner face moves, so faces, normals and bevel width
+  stay. Only the hardest hits that are not the voice's throw a quarter of their crest's blocks clear. Crests brighten in
+  their own colour, the voice's in a pale light of its own. The blocks grow with the body, so a loud ball stays whole.
 - **Five lanes** of the analysis spectrum own them, chosen by frequency so a changed block size keeps a lane's music
   (`lane_bands`): low (below 240 Hz) 5 places, voice (240-820 Hz) 8, vowel (820-2700 Hz) 8, snap (2.7-6.2 kHz) 6, air 5.
   Sizes were read at Sphere's own 512-sample block. A 128-sample block cannot tell the voice lane from the bass: that
@@ -48,14 +53,14 @@ outside of rare cases)", smooth and never pinned, with vocals always first. `sph
   note and move on at the next phrase. The singing then spreads over the voice's other six vowel places, pair after
   pair (`_spread_voice`): each pair rises quickly once the one before it stands clearly above it, moves with the voice's
   peaks and eases off just after it, so loud singing opens and closes the ball syllable by syllable. Louder music around
-  the voice makes all eight reach further. A pair that has been out for 2.5 s goes home and rests before it may rise
+  the voice makes all eight reach further. A pair that has been out for 1.2 s goes home and rests before it may rise
   again, so singing without a rest never holds a place out. While the loudness falls every raised place goes home
   sooner.
 - **A full band striking together** keeps the voice's places and the strongest other one at full size, or the voice's
   alone when the voice truly strikes with it (at least a quarter as hard as the strongest); the rest answer at a tenth
   of theirs, which gives the voice the room. A bass hit that only leaks into the voice's bands keeps its place.
-- **Big moments** (at least four lanes at once in a loud passage, at most one in six seconds) may still move a large
-  part of the shell.
+- **Big moments** (at least four lanes at once in a loud passage, at most one in six seconds) may still move two to
+  three times as much of the shell as an ordinary hit.
 - **The body** follows the absolute loudness on one always rising curve (`_BODY_CURVE`), up within 0.15 s and down over
   0.5 s, so it is large at the crests, small in quiet passages and no beat pulse. The other places breathe a little with
   a crest too. The passage intensity it used before is full from loudness ~10.7 and held the body at its ceiling for
@@ -65,10 +70,11 @@ outside of rare cases)", smooth and never pinned, with vocals always first. `sph
   loudest music nears it. Expanded keeps its size and lets those peaks use the spare height.
 - **Particles** come mostly from around the struck zone. A block travels whole or not at all, and an intake block fades
   out of its slot before it arrives from outside, so none pops.
-- **Inside the picture:** the vertex stage eases outward travel off before the picture ends (`easedTravel`; `uRoom`,
-  the way to the card's edge, or with Scene Overflow to the end of the scene target or the window, whichever is
-  nearer) and lets a block coming straight at the camera travel only 0.6 radii more, so none is cut and none fills the
-  view. Every block has its own share of that way, so they never line up at it. A fading block shrinks with its fade.
+- **Inside the picture:** the vertex stage eases outward travel off before the picture ends (`easedTravel`; `uRoom`, the
+  way to the card's edge, or with Scene Overflow to the end of the scene target or the window, whichever is nearer) and
+  lets a block coming straight at the camera travel only 0.6 radii more, so none is cut and none fills the view. Every
+  block has its own share of that way, so they never line up at it. A fading block shrinks with its fade and is solid
+  for most of it: small, never a dark speck.
 - **Three lights, off by default** (operator 2026-12-22: "help show reactivity in multiple ways"), each its own part of
   the music, read from the same zone drives and body growth as the motion, so as quick and as smooth (`musicLight`):
   **Inner Glow** (`uInnerGlow`), a warm core that follows the voice and shines through the gaps while the singing places
@@ -80,21 +86,22 @@ outside of rare cases)", smooth and never pinned, with vocals always first. `sph
 
 `python -m tools.visualizer_replay.sphere_zones --clip PATH` measures all of this on a recording (today's production DSP
 on the recording's own PCM; `--recorded-lanes` for the stored, quieter lanes). Measured on nine whole songs, before to
-after (fourth round, 2026-12-22): one reaction moves a median 22-25 % to 15-19 % of the shell, its largest single place
-13 % to 7-8 %; onsets are answered at 11-33 ms to 0-11 ms (90 % within 122-156 to 22-44 ms); the voice's places follow
-the PCM voice at r 0-0.42 to 0.49-0.81, and while the bass is loud at r 0.01-0.33 to 0.54-0.81, travelling there as far
-as before the zones or further on all nine songs (0.24-0.52 to 0.33-0.77 radii); no place stays out longer than 2.9 s;
-the ball's outline follows the loudness at r 0.41-0.76 (0.09-0.69 before); a block was cut by the picture's edge in up
-to 44 % of the frames and now in none, kept to the card or Expanded; the body's loud end is larger than before on all
-nine and follows the loudness at r 0.77-0.97 (0.18-0.85 before, a second late); it is near its ceiling at most 2 % of a
-song.
+after (fifth round, 2026-12-22): one reaction moves a median 22-25 % to 12-14 % of the shell, its largest single place
+13 % to 6 %, the largest 5 % of reactions 27 % to 21-29 %; onsets are answered at 11-33 ms to 11-22 ms (90 % within
+122-156 to 44-67 ms); the voice's places follow the PCM voice at r 0-0.42 to 0.49-0.77, and while the bass is loud at r
+0.01-0.33 to 0.56-0.78; no place stays out longer than 1.6 s; the ball's outline follows the loudness at r 0.45-0.75
+(0.09-0.69 before); the largest step of a block between two frames is 0.41 radii (1.59 before); a block was cut by the
+picture's edge in up to 44 % of the frames and now in none, kept to the card or Expanded; the body's loud end is larger
+than before on all nine and follows the loudness at r 0.77-0.97 (0.18-0.85 before, a second late); it is near its
+ceiling at most 2 % of a song.
 
-Known costs, open to the operator's eye: the largest 5 % of reactions cover 29-38 % (27 % before); the voice's places
-follow it one to two frames later than in the third round on eight songs (44-100 ms); the outline follows the loudness
-less than in the third round (r 0.57-0.84 there), because it now follows the voice; on the quieter recorded lanes the
-voice's places still travel less than before the zones on eight songs, and on one they follow the voice less than in the
-third round (r 0.64 to 0.48); over a strongly blue or cyan ball the warm glow turns pale; the logical step cost about 20
-us more per frame in the third round (the fourth is not measured yet).
+Known costs, open to the operator's eye. The mounds hold together because blocks travel less, so against the fourth
+round the voice's places travel about half as far under loud bass (0.33-0.77 to 0.18-0.41 radii; below the version
+before the zones on eight songs), 90 % of the onsets show one to three frames later (22-44 to 44-67 ms), and the voice
+is followed less closely on "cindarella" (r 0.81 to 0.72) and a frame later on "dontyouseemetrying". On the quieter
+recorded lanes less moves at all: 47-97 % of the onsets are answered (53-98 %) and the voice is followed at r 0.34-0.55
+(0.46-0.76). Over a strongly blue or cyan ball the warm glow turns pale. The logical step cost about 20 us more per
+frame in the third round; the fifth round's vertex stage does more per zone and its GPU time is not measured yet.
 
 ## Consolidated Sphere event/cohort investigation
 
@@ -336,6 +343,11 @@ behavioural or visual golden was rewritten for this migration.
 pair and a band striking with the voice gives way to it, so the places' drives differ from the first sung frame on in
 every case (highest drive per segment: vocals 0.61 to 0.56, big hit 0.78 to 0.81, the rest within 0.02). The visual
 golden is unchanged.
+
+**Re-recorded the same day for the fifth round:** a singing pair now rests after 1.2 s instead of 2.5 s, so the frames
+differ from the first long phrase on (frame 214; peaks: flat low bed 0.691 to 0.721, vocals 0.560 to 0.565, big hit
+0.814 to 0.816, nothing else). The mounds are the shader's and not in this golden; the review pictures in
+`sphere_visual/` still show the shape before them.
 
 Presets are authored content and never tested against (operator 2026-10-04). Every case is wholly test-owned:
 its resolved Sphere settings are frozen in the historical reference and replayed unchanged even when using `--write`.

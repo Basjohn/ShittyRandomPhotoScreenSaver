@@ -120,9 +120,8 @@ def test_voxel_renderer_is_sectional_audio_geometry_not_time_motion() -> None:
     from rendering.quick.visualizer.implementations.sphere_voxel import _VERTEX_SOURCE
     from widgets.spotify_visualizer.sphere_zones import ZONE_COUNT
     assert f"uSectionDrives[{ZONE_COUNT}]" in _VERTEX_SOURCE
-    assert "sectionField(direction)" in vertex
-    assert "drive / max(whole, 1.0e-6)" in source       # shares of the zones around a voxel: no seam, no pile-up
-    assert "0.68 * uFragmentStrength" in vertex
+    assert "moundField(direction)" in vertex
+    assert "* uFragmentStrength" in vertex
     assert "uBars[64]" not in source.split("_FRAGMENT_SOURCE", 1)[0]
     assert "direction * radial" in vertex
     assert "aRadialPolarity" in vertex

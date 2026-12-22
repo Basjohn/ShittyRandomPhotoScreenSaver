@@ -1,12 +1,11 @@
 """Voxel Sphere's zones: where on the shell each part of the music moves the voxels.
 
 The one owner of the zone map. ``sphere_frame_runtime`` authors one drive per zone, the vertex shader
-(``sphere_voxel.sectionField``, its table written by ``zone_table_glsl``) blends them over the shell, and the
-measuring tool (``tools/visualizer_replay/sphere_zones.py``) mirrors that blend.
+(``sphere_voxel.moundField``, its table written by ``zone_table_glsl``) raises them as mounds on the shell, and the
+measuring tool (``tools/visualizer_replay/sphere_zones.py``) mirrors that shape.
 
-``ZONE_COUNT`` points spread evenly over the shell, about nine voxels each. A voxel takes the zones around it in
-shares that always sum to 1 (``ZONE_CUT``, ``ZONE_POWER``), so neighbours join softly, no seam or uncovered patch
-exists and no sum can saturate. Every zone belongs to one *lane* (a part of the spectrum, by frequency), and a lane's
+``ZONE_COUNT`` points spread evenly over the shell, about nine voxels each, whose mounds (``MOUND_REACH``) reach
+into one another: no seam or uncovered patch exists, and where they meet the higher one leads. Every zone belongs to one *lane* (a part of the spectrum, by frequency), and a lane's
 zones lie far apart: wherever the shell has turned, some of each lane's places face the viewer. Half of the zones are
 the voice's (guide section 2C: vocals lead).
 """
@@ -16,9 +15,31 @@ from functools import lru_cache
 import math
 
 ZONE_COUNT = 32
-#: A zone reaches the voxels whose direction lies within acos(ZONE_CUT) of it; its share there is (dot - cut)^power.
-ZONE_CUT = 0.70
-ZONE_POWER = 4          # the shader squares twice
+#: A struck place is a mound standing on the ball: highest in its middle, down to nothing this far from it (the chord
+#: between the directions, about an angle), its flank raised to this power. Where mounds meet the higher one leads
+#: (a 4-norm: no seam, and two of them never add up to a peak of their own).
+MOUND_REACH = 0.60
+MOUND_POWER = 1.1
+#: A place's height over its drive, d^rise / (d^rise + half^rise): a murmur stays in the ball, the middle rises fastest
+#: and the loudest still has a little further to go; it nears this many shell radii per unit of Fragment Strength.
+MOUND_RISE = 2.0
+MOUND_HALF = 0.40
+MOUND_HEIGHT = 0.36
+#: The share of its mound's height a block of the shell's calmer patches rises (the rest rise all of it).
+MOUND_FOLLOW = 0.80
+#: A lifted block reaches back towards its foot by this share of its lift, at most this many shell radii, so a flank
+#: reads as one body with the ball.
+MOUND_ROOT = 0.80
+MOUND_ROOT_MOST = 0.80
+#: Only the hardest hits throw blocks clear: from this height of a mound that is not the voice's, this share of its
+#: blocks, this much farther (shell radii per unit of Fragment Strength).
+THROW_FROM = 0.60
+THROW_FULL = 0.80
+THROW_SHARE = 0.25
+THROW_FAR = 0.25
+#: A mound lights up towards its crest: every one by its own colour, the voice's by a pale light of its own besides.
+CREST_LIGHT = 0.35
+CREST_VOICE = 0.70
 
 #: The lanes: (name, lowest Hz, highest Hz, zones). The analysis spectrum's lowest bands carry the kick and the bass
 #: (mean r 0.84 with the recordings' own 30-150 Hz band, 0.46 with their 300-3400 Hz one), 281-2700 Hz the voice (0.59
@@ -37,8 +58,13 @@ FLOW_FAR = 0.18
 FLOW_REACH = (0.10, 0.80)
 #: The first share of an intake's travel, in which its voxel fades out of its slot before it arrives from outside.
 INTAKE_LEAVE = 0.10
-#: A fading block's size where nothing of it is left to see: it shrinks with its fade.
+#: A fading block's size where nothing of it is left to see: it shrinks with its fade, and is solid again from this
+#: share of it on (a small block, never a dark one).
 FADED_SIZE = 0.25
+FADED_SOLID = 0.40
+
+#: How much a block grows with the body (the ball itself by all of it): a loud ball stays a ball.
+BLOCK_GROWTH = 0.55
 
 #: Outward travel eases off before the picture ends (the shader's ``easedTravel``), in shell radii: what a block and
 #: its perspective need beside its centre, and the least it may still move.
@@ -134,6 +160,8 @@ def zone_table_glsl() -> str:
             f"const vec2 zoneLight[{ZONE_COUNT}] = vec2[{ZONE_COUNT}](\n    {light}\n);")
 
 
-__all__ = ["AIR", "FLOW_FAR", "FLOW_NEAR", "FLOW_REACH", "INTAKE_LEAVE", "LANES", "LANE_ZONES", "LOW", "SNAP", "VOICE",
-           "VOICE_LANES", "VOWEL", "ZONE_COUNT", "ZONE_CUT", "ZONE_DIRECTIONS", "ZONE_LANES", "ZONE_POWER", "alignment",
-           "alignment_row", "lane_bands", "zone_table_glsl"]
+__all__ = ["AIR", "BLOCK_GROWTH", "CREST_LIGHT", "CREST_VOICE", "FADED_SIZE", "FADED_SOLID", "FLOW_FAR", "FLOW_NEAR",
+           "FLOW_REACH", "INTAKE_LEAVE", "LANES", "LANE_ZONES", "LOW", "MOUND_FOLLOW", "MOUND_HALF", "MOUND_HEIGHT",
+           "MOUND_POWER", "MOUND_REACH", "MOUND_RISE", "MOUND_ROOT", "MOUND_ROOT_MOST", "SNAP", "THROW_FAR", "THROW_FROM",
+           "THROW_FULL", "THROW_SHARE", "VOICE", "VOICE_LANES", "VOWEL", "ZONE_COUNT", "ZONE_DIRECTIONS", "ZONE_LANES",
+           "alignment", "alignment_row", "lane_bands", "zone_table_glsl"]

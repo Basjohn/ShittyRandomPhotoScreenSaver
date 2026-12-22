@@ -57,21 +57,38 @@ def smoothstep(low, high, x):
 
 
 def zone_weights(directions):
-    """(voxels, zones): each voxel's share of every zone, the shader's ``sectionField`` weights."""
-    from widgets.spotify_visualizer.sphere_zones import ZONE_CUT, ZONE_DIRECTIONS, ZONE_POWER
+    """(voxels, zones): how high each voxel stands on every zone's mound (1: its peak), the shader's ``moundField``."""
+    from widgets.spotify_visualizer.sphere_zones import MOUND_POWER, MOUND_REACH, ZONE_DIRECTIONS
 
-    raw = np.maximum(0.0, directions @ np.array(ZONE_DIRECTIONS).T - ZONE_CUT) ** ZONE_POWER
-    return raw / raw.sum(1, keepdims=True)
+    chord = np.sqrt(np.maximum(0.0, 2.0 - 2.0 * directions @ np.array(ZONE_DIRECTIONS).T))
+    return np.maximum(0.0, 1.0 - chord / MOUND_REACH) ** MOUND_POWER
 
 
-def fragment_radial(drives, weights, polarity, strength):
-    """(frames, voxels) radial travel of the fragmentation, in shell radii."""
-    local = np.clip(np.asarray(drives) @ weights.T, 0.0, 1.0)
-    return local * (0.68 * strength) * polarity * np.where(polarity > 0.0, 1.12, 0.72)
+def mounds(drives, weights):
+    """(frames, voxels) twice: how high the shell stands, every zone's mounds and the voice's alone (``moundField``)."""
+    from widgets.spotify_visualizer.sphere_zones import MOUND_HALF, MOUND_RISE, VOICE_LANES, ZONE_LANES
+
+    drive = np.clip(np.asarray(drives, float), 0.0, 1.0) ** MOUND_RISE
+    stands = (drive / (drive + MOUND_HALF ** MOUND_RISE)) ** 4
+    flanks = weights.T ** 4
+    voice = np.isin(np.array(ZONE_LANES), VOICE_LANES)
+    return np.minimum((stands @ flanks) ** 0.25, 1.0), np.minimum(((stands * voice) @ flanks) ** 0.25, 1.0)
+
+
+def fragment_radial(drives, weights, polarity, strength, seeds):
+    """(frames, voxels) radial travel of the fragmentation, in shell radii: the mounds, and the blocks the hardest
+    hits throw clear."""
+    from widgets.spotify_visualizer.sphere_zones import (
+        MOUND_FOLLOW, MOUND_HEIGHT, THROW_FAR, THROW_FROM, THROW_FULL, THROW_SHARE)
+
+    height, voice = mounds(drives, weights)
+    own = np.mod(np.asarray(seeds) * 31.417 + 0.271, 1.0) >= 1.0 - THROW_SHARE
+    thrown = own * smoothstep(THROW_FROM, THROW_FULL, np.where(voice < height * 0.98, height, 0.0))
+    return strength * (height * MOUND_HEIGHT * np.where(polarity > 0.0, 1.0, MOUND_FOLLOW) + thrown * THROW_FAR)
 
 
 def music_light(drives, weights, seeds):
-    """The shader's ``musicLight``, (frames, voxels) each: the voice at a block's place, the voice everywhere (the
+    """What the shader's lights read, (frames, voxels) each: the voice at a block's place, the voice everywhere (the
     core, the same for all), the highs' glint."""
     from widgets.spotify_visualizer.sphere_zones import GLINT_BLOCKS, GLINT_LANES, VOICE_LANES, VOICE_ZONES, ZONE_LANES
 
@@ -79,7 +96,7 @@ def music_light(drives, weights, seeds):
     voice, highs = drives * np.isin(lanes, VOICE_LANES), drives * np.isin(lanes, GLINT_LANES)
     own = np.mod(np.asarray(seeds)[:, None] * 91.7 + np.arange(len(lanes)) * 0.618034, 1.0) >= 1.0 - GLINT_BLOCKS
     core = np.repeat(voice.sum(1, keepdims=True) / VOICE_ZONES, len(own), 1)
-    return voice @ weights.T, core, (highs[:, None] * own).max(2)
+    return mounds(drives, weights)[1], core, (highs[:, None] * own).max(2)
 
 
 def flow_selection(directions, seeds, zone, lane, density, amount):
@@ -187,7 +204,7 @@ class Surface:
         weights = zone_weights(self.directions) if weights is None else weights
         select = flow_selection if select is None else select
         self.drives = np.array([state.section_drives for state in states])
-        self.fragments = fragment_radial(self.drives, weights, polarity, strength)
+        self.fragments = fragment_radial(self.drives, weights, polarity, strength, seeds)
         self.lights = music_light(self.drives, weights, seeds) if self.drives.shape[1] == len(ZONE_LANES) else None
         self.flow = np.zeros_like(self.fragments)
         self.alpha = np.ones_like(self.fragments)
