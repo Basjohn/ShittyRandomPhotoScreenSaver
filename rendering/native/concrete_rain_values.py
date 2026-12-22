@@ -1,0 +1,124 @@
+"""Concrete Rain's native values: what of the frame, the Settings and the card decides each member of its record
+(``core.visualizer_engine.concrete_rain_native_schema``), and its program over the baked packs as the route builds it.
+
+Everything the program reads comes in the record (it has no settings members): the street's own plan
+(``concrete_rain_program``), the framed camera's view of it, and what the music does to the water and two of the lamps.
+A new member of the drawing is a line in the schema's ``MEMBERS`` and a line in ``water_values`` here.
+"""
+from __future__ import annotations
+
+from typing import Any
+
+#: 3D Detail: how much of the view one step marches (Mpx) and how many samples a place gets.
+DETAIL = {"High": (0.25, 96), "Balanced": (0.18, 80), "Performance": (0.12, 64), "KAK": (0.06, 48)}
+#: The picture's exposure and how much of its glow is laid over it (``u_show``).
+SHOW = (0.6, 0.085)
+#: Of the water's stir, what stands when nothing plays and what the music adds.
+STIR_RESTS, STIR_PLAYS = 0.35, 1.3
+#: The lamps the voice moves: the near street lamp, and the light of the window at the left.
+VOICE_LAMPS = (0, 7)
+#: How far below and above its own light Voice Light at its most takes such a lamp.
+VOICE_LOW, VOICE_HIGH = 0.45, 0.9
+LAMPS = 8
+#: The view's numbers are told apart to this many places (metres, radians, widths): below it nobody sees another street.
+VIEW_PLACES = 5
+#: What the program is made with before the route sends the drawn sizes.
+IDLE_SIZE = (64, 64)
+
+
+def card_view(presentation: Any) -> tuple[tuple[int, int], float, float]:
+    """The drawn card: its oriented content's device pixels, their aspect and the framed aperture."""
+    from rendering.quick.scene3d.frame import item_pixel_rect, orient_visualizer_scene_frame
+    from rendering.quick.visualizer.framed_view import drawn_card_frame, framed_view_of_frame
+
+    frame = drawn_card_frame(presentation)
+    _x, _y, width, height = item_pixel_rect(orient_visualizer_scene_frame(frame))
+    size = (max(16, int(width)), max(16, int(height)))
+    view = framed_view_of_frame(frame)
+    return (size, size[0] / size[1], 1.0) if view is None else (size, view.pixel_aspect, view.extent_aperture_scale)
+
+
+def _views():
+    from rendering.native.extruded_bubble_values import _ByIdentity
+
+    return _ByIdentity(card_view)
+
+
+_drawn_view = _views()
+
+
+def detail(parameters: Any) -> tuple[float, int]:
+    from rendering.gl_programs.scene3d import scene3d_detail
+
+    return DETAIL[scene3d_detail(parameters["scene3d_detail"]).name]
+
+
+def street_values(parameters: Any, presentation: Any, held: Any) -> dict[str, Any]:
+    """The street's members and fields: the view of the drawn card, and one more step of ``held``
+    (``core.kept_street.KeptStreet``), which starts over when anything the kept images show has changed."""
+    from core.settings.concrete_rain_camera import street_view
+    from rendering.native import concrete_rain_program as street
+
+    size, aspect, aperture = _drawn_view(presentation)
+    megapixels, samples = detail(parameters)
+    eye, aim = street_view(parameters, aspect, aperture)
+    eye, aim = (tuple(round(v, VIEW_PLACES) + 0.0 for v in numbers) for numbers in (eye, aim))
+    wetness = float(parameters["concrete_rain_wetness"])
+    rows = street.band_rows(size, megapixels)
+    step = held.advance((size, eye, aim, wetness, rows, samples), street.steps_wanted(size, rows, samples))
+    return {**street.plan_values(size, rows, step.view, samples), street.STEP: step.step,
+            f"{street.STREET_GROUPS}_x": -(-size[0] // 8), f"{street.MIRROR_GROUPS}_x": -(-size[0] // 16),
+            "u_street_eye": eye, "u_street_aim": (*aim, 0.0, 0.0), "u_street_ground": (wetness, 0.0, 0.0, 0.0)}
+
+
+def water_values(state: Any) -> dict[str, Any]:
+    """What the weather and the music are now, as the Settings weigh them (``render_state.ConcreteRainFrame``)."""
+    from widgets.spotify_visualizer.render_state import CONCRETE_RAIN_STRIKES
+
+    read = state.parameters
+    rain = float(read["concrete_rain_rain"])
+    rain += (1.0 - rain) * float(read["concrete_rain_rain_reactivity"]) * state.passage
+    stir = float(read["concrete_rain_stir"]) * (STIR_RESTS + STIR_PLAYS * state.stir)
+    size = float(read["concrete_rain_strike_size"])
+    strikes = [v * size if n % 4 == 2 else v for n, v in enumerate(state.strikes)]
+    voice = 1.0 + float(read["concrete_rain_voice_light"]) * (state.voice * (VOICE_LOW + VOICE_HIGH) - VOICE_LOW)
+    return {"u_water": (state.time, rain, stir, 0.0),
+            "u_lamp_levels": tuple(voice if lamp in VOICE_LAMPS else 1.0 for lamp in range(LAMPS)),
+            "u_strikes": (*strikes, *(0.0,) * (4 * CONCRETE_RAIN_STRIKES - len(strikes))),
+            "u_show": (*SHOW, 0.0, 0.0)}
+
+
+def record_values(snapshot: Any, held: Any) -> dict[str, Any]:
+    """Every field of the drawn snapshot's record."""
+    state = snapshot.logical.mode_state
+    return {**street_values(state.parameters, snapshot.presentation, held), **water_values(state)}
+
+
+# ---------------------------------------------------------------------------------------------- the route's program
+
+def settings(snapshot: Any, card: dict) -> dict:
+    """The program has no settings members: its record carries everything."""
+    return {}
+
+
+def variant_of(snapshot: Any) -> tuple:
+    """One program for every Setting."""
+    return ()
+
+
+def program(variant: tuple) -> dict:
+    from rendering.native.concrete_rain_program import program as built
+    from rendering.native.concrete_rain_shaders import packs
+
+    return {"streams": (), **built(packs(), IDLE_SIZE)}
+
+
+def target_sizes(snapshot: Any, settings: dict | None = None) -> dict:
+    """The kept images follow the drawn card (``NativeMode.image_size``); their street then starts over by its key."""
+    from rendering.native.concrete_rain_program import image_sizes
+
+    return image_sizes(_drawn_view(snapshot.presentation)[0])
+
+
+__all__ = ["DETAIL", "card_view", "program", "record_values", "settings", "street_values", "target_sizes", "variant_of",
+           "water_values"]

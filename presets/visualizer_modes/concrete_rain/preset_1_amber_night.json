@@ -1,0 +1,39 @@
+{
+  "description": "A wet concrete street at night under amber lamps; the rain follows the passage and hits land in the water.",
+  "mode": "concrete_rain",
+  "name": "Preset 1 (Amber Night)",
+  "preset_index": 0,
+  "snapshot": {
+    "widgets": {
+      "spotify_visualizer": {
+        "concrete_rain_audio_block_size": 256,
+        "concrete_rain_bar_count": 32,
+        "concrete_rain_camera_fov": 42.7,
+        "concrete_rain_camera_position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "concrete_rain_haze": 0.5,
+        "concrete_rain_input_gain": 1.0,
+        "concrete_rain_lamp_warmth": 0.5,
+        "concrete_rain_rain": 0.35,
+        "concrete_rain_rain_reactivity": 0.6,
+        "concrete_rain_stir": 0.6,
+        "concrete_rain_strike_size": 1.0,
+        "concrete_rain_voice_light": 0.4,
+        "concrete_rain_wetness": 1.0,
+        "mode": "concrete_rain"
+      }
+    }
+  },
+  "starting_view": {
+    "pan_x": 0.0,
+    "pan_y": 0.0,
+    "scene_scale": 1.0,
+    "tilt": 0.0,
+    "turn": 0.0
+  },
+  "visualizer_preset_mode": "concrete_rain",
+  "visualizer_preset_override": true
+}
