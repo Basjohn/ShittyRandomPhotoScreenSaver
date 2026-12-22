@@ -16,6 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path[:0] = [str(ROOT), str(ROOT / "native" / "core" / "python")]
+from tools import artifact_paths, evidence_media  # noqa: E402
 HOME = {"u_street_eye": [1.1, 1.04, 0.0, 0.72], "u_street_aim": [0.0, 0.128, 0.0, 0.0]}
 
 
@@ -32,8 +33,9 @@ def main() -> int:
     ask.add_argument("--leaves", nargs=2, type=float, default=[0.5, 0.4], help="how many lie and float, how many are in the air (0..1)")
     ask.add_argument("--play", type=Path, help="a JSON list of whole frames, each {name, member: numbers}: drawn after --frames, the kept street the same")
     ask.add_argument("--cold", nargs="*", default=[], help="packs the driver must compile anew (a number of theirs changed), to time that")
-    ask.add_argument("--out", type=Path, required=True)
+    ask.add_argument("--out", type=artifact_paths.evidence_arg, required=True, help="under .artifacts/evidence, or .artifacts/scratch/<owner>")
     args = ask.parse_args()
+    evidence_media.redirect_output(args, "out", "concrete_rain_lab")
     size = tuple(int(v) for v in args.size.split("x"))
 
     from PySide6.QtQuick import QQuickWindow, QSGRendererInterface
@@ -131,4 +133,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(evidence_media.finish(main()))

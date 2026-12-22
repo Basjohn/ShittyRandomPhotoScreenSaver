@@ -61,8 +61,8 @@ Studio tooltip failure, a rehearsal probe failure, an Extruded Bubble P repeat f
 - [ ] **Five more tests fail on main (22 Dec, the same on an untouched copy).** Extruded Bubble's paced worker session
       drops 0.05 to 0.11 s of audio (`test_visualizer_engine_paced.py`, cause not looked for). The habitat's sources do
       not bake as Vulkan GLSL and `neon_rain.py:47` calls `step_text` with an argument the checker cannot resolve
-      (`test_vulkan_shader_readiness.py`, two tests). `tools/labs/concrete_rain/native_lab.py` writes `--out` and its
-      PNGs past `artifact_paths` and `evidence_media` (`test_artifact_paths_contract.py`, two tests).
+      (`test_vulkan_shader_readiness.py`, two tests). (`native_lab.py`'s output past `artifact_paths`, two tests more:
+      closed 22 Dec.)
 - [x] **Waveform Ribbon with smoke failed in the engine worker (found and closed 22 Dec).** `SmokeLook`, `SmokeFrame`
       and `SmokeAir` were not in the frame codec, so every such frame was refused at the worker's publish.
 - [x] **`run_chunked.py --chunks 1` left files out and reported a pass (found and closed 22 Dec).** With files of both

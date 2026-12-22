@@ -165,7 +165,11 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
   blurred apart so a lamp stays compact; the falling water bends only what lies past 36 m (a bent house read as wobbly,
   22 Dec); mist in four banks between the rows (`banks`). An edge pixel keeps one side's depth and both sides' light, so
   the blur asks the nearest depth round each tap; without that every lamp had outlines round it. Audits, plate then own:
-  fifteenth 7.5 and 8, sixteenth 7.5 and 8. It ends when the lead and a strict audit are content. Evidence
+  fifteenth and sixteenth 7.5 and 8, seventeenth (harsher) 7 and 7.5, eighteenth 7.5 and 8. **The operator approved
+  Preset 1 (22 Dec: "visually it is impressive"; the crossing's wear "is perfect").** What it looked like is
+  `approved_hits.png` and `approved_quiet.png`; the upscaler and all later work are held to it. The last rounds: the
+  front in courses of blocks with fine grain (a coarse grain blurred to blotches), small hooded lamps, bars laid as the
+  front lies, narrow columns on the road. Evidence
   `.artifacts/evidence/visualizers/concrete_rain/native/20261222_liquid/`.
 - [ ] 6d. **Motion, for the upscalers and for the orbit** (operator, 22 Dec: built with motion vectors in mind; before
   step 7 and before the alley's own passes are final). Nothing writes motion yet. The contract is Extruded Bubble's
@@ -182,6 +186,12 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
     1440p now 3.0 ms.
   - **The same motion carries the kept light to the new view while the camera turns,** so an orbit keeps what it knows
     and only fills what it uncovers. Now a turning view starts the street anew every frame. This is the larger gain.
+- [ ] 6e. **The street's first compile takes a driver 32 s** (22 Dec, cold cache; `native_lab.py --cold street.comp`):
+      16 s each for `street.comp` and `mirror.comp`, the water 2.9 s. It runs in the background, and a still waits for
+      it now (`native_capture.py`, `CAPTURE_FRAMES`). With the materials out (`stuffAt`) it is 8 s, not 18; without the
+      near or far shapes, the air, the noise or two of the three bounces it stays 15 to 19 s; loops kept from being laid
+      out flat change nothing or make it worse. The way: marching and materials in passes of their own, which the orbit
+      wants as well (6d).
 - [ ] 6c. **The alley** (Preset 2), same way, same bar.
 - [ ] 7. **All round and above**, then registration, Settings, Studio, two or three presets (amber night, neon side
   street, blue hour), cost, the live check.

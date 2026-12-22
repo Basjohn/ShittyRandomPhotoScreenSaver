@@ -37,7 +37,8 @@ Rectangle {
 """
 #: Above any resident scene of the hidden host.
 _OVERLAY_Z = 1.0e6
-#: The hidden frames a capture is given at most for its record to draw (a program's first build included).
+#: The hidden frames a capture is given at most for its record to draw, beside those the core spends on a program's
+#: first build: a driver new to a program compiles it for as long as it takes (Concrete Rain's street 32 s).
 CAPTURE_FRAMES = 600
 #: The longest a harness's ``capture`` runs before it fails.
 CAPTURE_SECONDS = 30.0
@@ -471,6 +472,7 @@ class NativeFrameCapture:
         self._pending_steps = 0
         self._job: tuple | None = None
         self._short: int | None = None           # after the first draw: records its kept picture still wants
+        self._building = 0
         self.closed = False
         _captures.add(self)
 
@@ -568,6 +570,7 @@ class NativeFrameCapture:
         self._root.setVisible(True)
         self._job = (snapshot, identity, width, height, authority, self._route.published, False, 0)
         self._short = None
+        self._building = 0
         _active_capture = weakref.ref(self)
 
     @property
@@ -613,7 +616,7 @@ class NativeFrameCapture:
                 short = getattr(route, "records_short", 0)
                 if not short:
                     return self._finish(width, height)
-                self._short, frames = short + frames, 0
+                self._short, self._building, frames = short + frames, 0, 0
                 return None
             elif self._short == 0:
                 return self._finish(width, height)
@@ -629,7 +632,9 @@ class NativeFrameCapture:
             if route.failed:
                 raise NativeRouteFailed(f"the native route failed drawing {identity.mode_id}")
             frames += 1
-            if frames > CAPTURE_FRAMES:
+            if route.renderer_preparation_running(identity):
+                self._building += 1
+            if frames - self._building > CAPTURE_FRAMES:
                 raise RuntimeError(f"{identity.mode_id}: the native record did not draw within {CAPTURE_FRAMES} "
                                    f"frames")
             self._job = (snapshot, named, width, height, authority, published, offered, frames)
@@ -638,6 +643,12 @@ class NativeFrameCapture:
             self._end()
             raise
         return None
+
+    @property
+    def building(self) -> bool:
+        """Whether the core is still making the captured program (a driver's first compile of it)."""
+        job = self._job
+        return job is not None and bool(self._route.renderer_preparation_running(self._frames.identity(job[1])))
 
     def _finish(self, width: int, height: int) -> Any:
         import numpy
@@ -676,7 +687,8 @@ class NativeFrameCapture:
             if rows is not None:
                 return rows
             core.wait_jobs_idle(2000)
-            if self._short:                               # the kept picture advances by itself: its count is the bound
+            # The kept picture advances by itself: its count is the bound. A build ends by itself, made or failed.
+            if self._short or self.building:
                 deadline = time.monotonic() + CAPTURE_SECONDS
             if time.monotonic() > deadline:
                 self._end()

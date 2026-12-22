@@ -383,6 +383,34 @@ def test_a_paused_studio_offers_its_frame_again_until_the_street_is_whole():
     assert offered == [] and len(asked) == 10
 
 
+def test_a_still_waits_for_a_drivers_first_compile_but_not_for_a_record_that_never_draws(monkeypatch):
+    """A driver new to the street compiles it for half a minute: that time is the core's, never the still's limit."""
+    from rendering.quick.visualizer import native_capture
+
+    monkeypatch.setattr(native_capture, "CAPTURE_FRAMES", 5)
+
+    def steps(building):
+        """How many steps a still that never draws gets while the core builds for ``building`` of them."""
+        left, taken = [building], [0]
+        capture = object.__new__(native_capture.NativeFrameCapture)
+        capture._pending_begin, capture._short, capture._building = None, None, 0
+        capture._frames = SimpleNamespace(identity=lambda one: one, offer=lambda _snapshot: None)
+        capture._watch = SimpleNamespace(drew=lambda _route: False, armed=False)
+        capture._host = SimpleNamespace(frames=lambda _count: left.__setitem__(0, left[0] - 1))
+        capture._route = SimpleNamespace(published=1, failed=False, sync=lambda **_kwargs: None,
+                                         renderer_preparation_running=lambda _identity: left[0] > 0)
+        capture._end = lambda: None
+        capture._job = (SimpleNamespace(presentation=None), SimpleNamespace(mode_id=MODE), 8, 8, None, 0, True, 0)
+        with pytest.raises(RuntimeError, match="did not draw"):
+            while taken[0] < 200:
+                capture.step()
+                taken[0] += 1
+        return taken[0]
+
+    assert steps(0) == 5
+    assert steps(60) == 65
+
+
 def test_a_still_shows_a_whole_street_and_the_same_one_again(native_core, monkeypatch):
     import numpy as np
 
