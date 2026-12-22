@@ -10,6 +10,7 @@ first, and Theme Studio consumes its result. Detailed requirements live in the S
 ## Index
 
 - [Scope and status](#scope-and-status)
+- [The design](#the-design)
 - [1. Establish the effective baseline](#1-establish-the-effective-baseline)
 - [2. Resolve one schema into two projections](#2-resolve-one-schema-into-two-projections)
 - [3. Migrate and activate transactionally](#3-migrate-and-activate-transactionally)
@@ -21,6 +22,99 @@ first, and Theme Studio consumes its result. Detailed requirements live in the S
 Architecture](../../Architecture/Settings_Theme_Architecture.md#m4-unified-appearance-theme-planned-design-detail) owns
 the detailed semantic requirements and colour findings. Keep the native Settings HWND and retained Quick rendering
 projections. The [Theme Studio](Theme_Studio.md) editor consumes this completed contract.
+
+## The design
+
+Written 22 Dec 2026, before the code. Stage one is this section's document, loader and projections, fed from the
+existing theme files. Stored selections, Custom values and files on disk stay as they are until section 3.
+
+**One document.** `ui/appearance_theme.py::AppearanceTheme` is the only authored appearance: format
+`srpss.appearance-theme`, `schema_version` 1, `theme_id`, `name` and two scopes that never read each other.
+
+| Scope | Holds |
+| --- | --- |
+| `settings` | `backdrop` (material and tint), `colors`, `shadows`, `gradients` (complete, as today), `roles` |
+| `widgets` | `colors` (the 15 core roles, optional roles sparse), `roles` |
+
+`roles` is the new part: every value that is not a colour. A role is declared once, in `ui/appearance_roles.py`, with
+its kind, its bounds, its parent and its default. **A role exists only if a renderer draws it.** An unknown role is
+refused, so a document can never promise a look the product ignores.
+
+| Kind | Value | Refused |
+| --- | --- | --- |
+| material | one of the six surface materials, or `inherit` where the default is `inherit` | anything else |
+| bias | a density offset, -1 to 1 | a bool, NaN, out of range |
+| length | logical px within the control's own range | a bool, NaN, out of range |
+| corners | four radii (top left, top right, bottom right, bottom left), 0 to 48; one number means all four | any other count |
+| fraction | 0 to 1 | out of range |
+| flag | true or false | anything else |
+| tone | `auto`, `light` or `dark` | anything else |
+
+**Settings roles:** `window.opacity` (bias, 0), `border.shown` (true), `text.tone` (`auto`). The Settings window has no
+thickness or corner role: its lines and corners belong to its style sheet and to the native window, and section 4 owns
+that proof.
+
+**Widget roles.** The default is what the product draws today (measured in the stage one baseline).
+
+| Role | Default | Elements that may differ |
+| --- | --- | --- |
+| `card.material` | `normal` | the user's per-widget choice |
+| `card.border.material`, `header.material`, `media.transport.material` | `inherit` (the card's drawn material) | |
+| `card.opacity` | -0.35 (`WIDGET_OPACITY_BASE`) | |
+| `card.border.opacity`, `header.opacity`, `media.transport.opacity` | 0 | |
+| `card.border.width` | the Settings default of Card Border Width | `<card>.card.border.width` |
+| `card.corners` | 8 | `<card>.card.corners`: Steam 10; clocks, System Stats, Volume OSD 12; Media 18 |
+| `media.volume.outline.width` | the Settings default of Outline Width (2.5) | |
+| `card.guard` | on | `<card>.card.guard` |
+| `header.guard`, `context.menu.guard` | on, parent `card.guard` | |
+| `media.transport.guard`, `media.volume.guard` | off, no parent: a card's choice never reaches them | |
+| `border.shown` | true | |
+| `overlay.control.opacity` | 0.6 | |
+| `text.tone` | `auto` (from the card's ink and surface) | |
+
+`<card>` is `clock`, `weather`, `media`, `reddit`, `gmail`, `feeds`, `steam`, `system_stats` or `system_audio_osd`.
+The Context Menu and the Visualizer card follow `card.material`; the Visualizer's own frame geometry is not a theme
+value. The two fullscreen Now Playing fill biases stay neutral user adjustments and are no role.
+
+**Colours keep their one table** (`ui/widget_visual_roles.py`). Its `local.*` ends are today's effective values: Control
+Bar surface `card` fill at alpha 150-235 and outline white at 85, volume track, fill and outline, seek track, fill, glow
+and shadow, header fill, border and ink, and PAUSED and the control glyphs in white. They depend on the family's own
+swatches, so writing them into a theme as fixed colours would change the look of everyone who edited a swatch. They stay
+the default of their role, and a theme overrides them by naming the role.
+
+**Precedence,** lowest first: the role's default; the nearest authored parent; the authored element; the user's Style
+Override. A user value equal to the Settings default means *inherit*, the rule every swatch already follows. A stored
+zero width differs from the default, so it stays an intentional none. Biases add once (theme plus user) and are then
+bounded to -1..1. Borderless is drawn when the theme hides borders or the user asks for it.
+
+**Two projections.** `ui/appearance_projection.py` turns a document into the two flat records the renderers already
+read:
+
+- `SettingsThemeSpec` for the native Settings window and `WidgetThemeSpec` for the Quick scene. They stop being authored
+  things and become projections. A third pair of record types beside them would have been the parallel system this task
+  forbids, and would have touched about forty readers for no gain.
+- Every role is resolved when the projection is made. A renderer reads `theme.value("media.card.corners")`: one lookup
+  and no chain. The colour table is flattened in the same step: each role maps to its colour or to its `local.*` end.
+- Style builds read these values on a theme or settings change only. Nothing is read per frame.
+
+**One authority.** `ui/appearance_active.py` holds the active document. `activate_appearance` resolves both projections
+before it publishes either, publishes Settings then Widgets, and puts both back if any listener fails. The two existing
+setters replace one scope of the active document through it, so linked, independent and Custom selections all pass the
+same gate, and an unchanged scope notifies nobody.
+
+**The feed.** `appearance_from_specs` makes a document from today's pair. Values equal to what the role would inherit
+are left out. The feed goes when section 3 has converted the stored themes.
+
+**Loader.** `load_appearance_file` reads a whole document or refuses it with the path of the fault. The old writers
+refuse a projection that carries values their file format cannot hold, so nothing is dropped silently.
+
+**To retire in sections 3 and 4,** when nothing is fed from them: `ui/settings_theme_io.py`, `ui/widget_theme_io.py`,
+`ui/settings_theme_input_compat.py` (moves behind the converter), `ui/settings_theme_catalog.py`,
+`ui/widget_theme_catalog.py`, `ui/settings_theme_selection.py`, `ui/widget_theme_selection.py`,
+`ui/widget_theme_runtime.py`, `tools/generate_widget_theme_mirrors.py`, both foundries' save paths, the
+`.srtheme` and `.srwtheme` packs, and the identity fields (`theme_id`, `linked_settings_theme_id`, `schema_version`) of
+the two projection records. The catalogue and the single selected ID arrive with them: built now, they would be a second
+catalogue beside two live ones.
 
 ## 1. Establish the effective baseline
 
