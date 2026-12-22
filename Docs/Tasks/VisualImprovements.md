@@ -76,6 +76,20 @@ moves) is no trigger and is not damped. A Sphere that is calm but answers the mu
 - [ ] **9. Neon Lake's Crescent Gap**: a natural crescent, rays in the moon's colour and mostly from its lit side,
   opaque water that answers the music.
 
+The Visual Auditor's follow-ups to boxes 1 to 5 (22 Dec; c2434deeb is merged as it is), after boxes 6 to 8, in this
+order:
+
+- [ ] **A. Sphere: a hit on a place still lit must show.** Measure how much each hit's own place brightens within 0.4 s
+  by how lit it already was; where the lit ones hardly move, give them their own swell. The worst field stays at or
+  under 1.5 flashes a second. Seen in Ember Heart at 30.30 s and Rainbow Intake (under 4 L*).
+- [ ] **B. Sphere fragments: the inward burst is weaker.** Its cubes come from a little further out and carry more of
+  the ball's light; the smallest crumbs go or grow.
+- [ ] **C. Menu glyphs: one optical size and weight** (with box 10): Resume as high as Pause, a flat white gear, Images
+  and the two switches' icons larger, the circular arrows heavier.
+- [ ] **D. Extruded Spectrum's shadow shows itself:** see-through tops cast a lighter shadow than the solid bars, or
+  none; from behind it shows on the glossy floor where the mirror image hides its foot; a preset of its own with a
+  turned view and Distant. Check whether it is cut at the card's edge or only at the test picture's.
+
 Added by the lead on 22 Dec from the Visual Auditor's findings, low priority, after the boxes above:
 
 - [ ] **10. Context menu: one icon column, one label edge.** Labels started at five different places and the Images,
