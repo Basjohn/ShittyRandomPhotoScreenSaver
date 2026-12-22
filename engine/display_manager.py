@@ -1630,14 +1630,11 @@ class DisplayManager(QObject):
             return
         from core.settings.framed_camera import custom_slot_camera, home_view
         from core.settings.visualizer_mode_registry import get_visualizer_view_pose_keys
-        from core.settings.visualizer_presets import get_custom_preset_index
+        from core.settings.visualizer_presets import get_active_preset_index, get_custom_preset_index
         from widgets.spotify_visualizer.config_applier import apply_presentation_vis_mode_kwargs
         pres = owner.controller.presentation_state
-        # One key, not the whole section: a section read copied it (9 ms of the reset's own 17 ms, 29 Nov).
-        from core.settings.visualizer_mode_registry import get_preset_key
         from core.settings.visualizer_drawable import drawable_preset_index
-        preset_index = drawable_preset_index(
-            mode, int(settings.get(f"widgets.spotify_visualizer.{get_preset_key(mode)}", 0)))
+        preset_index = drawable_preset_index(mode, get_active_preset_index(settings, mode))
         # The one home record (framed_camera.home_view): the pose AND the lens/eye offset the preset's save wrote.
         custom = custom_slot_camera(mode, settings.get) if preset_index == get_custom_preset_index(mode) else None
         camera = home_view(mode, preset_index, custom=custom)

@@ -29,6 +29,7 @@ from core.settings.visualizer_mode_registry import (
     get_default_visualizer_mode_id,
     get_preset_slider_attr,
 )
+from core.settings.visualizer_preset_indices import with_section_edits
 from core.settings.visualizer_presets import (
     VISUALIZER_CUSTOM_STORAGE_KEY,
     apply_preset_starting_view,
@@ -232,7 +233,7 @@ class VisualizerSettingsContextMixin:
                     # before normalization; explicit camera edits in this save
                     # then take precedence over the activation's starting view.
                     existing_vis = apply_preset_starting_view(mode, selected, existing_vis)
-                existing_vis.update(dict(section_result))
+                existing_vis = with_section_edits(existing_vis, section_result)
             spotify_vis_config = (
                 self._settings.prepare_visualizer_section_for_write(existing_vis)
                 if prepare_for_write else
@@ -480,7 +481,7 @@ class VisualizerSettingsContextMixin:
             )
             if not isinstance(save_result, dict):
                 return config
-            config.update(deepcopy(save_result))
+            config = with_section_edits(config, deepcopy(save_result))
         except Exception:
             logger.debug("[WIDGETS_TAB] Failed to build live visualizer config", exc_info=True)
 
@@ -529,7 +530,7 @@ class VisualizerSettingsContextMixin:
         if slider.preset_index() == custom_index:
             return
         self._visualizer_placed_in_custom.add(mode)
-        slider.set_preset_index(custom_index)
+        slider.set_preset_index(get_custom_preset_index(mode))
 
     def _on_visualizer_preset_changed(self, mode_key: str, preset_index: int) -> None:
         """Handle preset slider changes: the config work is the one preset switch's

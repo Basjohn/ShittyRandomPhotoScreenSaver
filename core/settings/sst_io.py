@@ -34,7 +34,11 @@ from core.settings.older_theme_input_compat import (
 from core.settings.structured_roots import STRUCTURED_SETTINGS_ROOTS
 from core.settings.transition_retired import strip_retired_transition_settings
 from core.settings.structured_input_compat import normalize_legacy_structured_mapping_shape
-from core.settings.visualizer_migrations import migrate_visualizer_custom_cache, migrate_visualizer_section
+from core.settings.visualizer_migrations import (
+    migrate_visualizer_custom_cache,
+    migrate_visualizer_section,
+    name_unnamed_custom_choices,
+)
 from core.settings.visualizer_presets import (
     normalize_visualizer_custom_snapshot_cache,
 )
@@ -646,7 +650,9 @@ def normalize_sst_snapshot(snapshot: Mapping[str, Any]) -> Dict[str, Any]:
                     folded[key] = value
         widgets = normalized["widgets"] = folded
     if isinstance(widgets, Mapping) and isinstance(widgets.get("spotify_visualizer"), Mapping):
-        normalized["widgets"] = {**widgets, "spotify_visualizer": migrate_visualizer_section(widgets["spotify_visualizer"])}
+        section = name_unnamed_custom_choices(migrate_visualizer_section(widgets["spotify_visualizer"]),
+                                              normalized.get("visualizer_custom_presets"))
+        normalized["widgets"] = {**widgets, "spotify_visualizer": section}
     accessibility = normalized.get("accessibility")
     if isinstance(accessibility, Mapping):
         # The retired overall Paused Opacity, before it is skipped.

@@ -13,7 +13,6 @@ from typing import Any, Mapping
 
 from core.settings.default_contract import require_canonical_default
 from core.settings.graphics_abilities import ability_unmet_reason
-from core.settings.visualizer_mode_registry import get_preset_key
 from core.settings.visualizer_mode_settings import control_condition, mode_settings, read_control_value
 
 
@@ -107,18 +106,14 @@ def with_drawable_preset(mode: str, section: Mapping[str, Any]) -> Mapping[str, 
     same object when the stored one plays."""
     if not _needing(mode):
         return section
-    from core.settings.visualizer_preset_indices import PRESET_REFERENCES_KEY, resolve_preset_index_from_mapping
+    from core.settings.visualizer_preset_indices import preset_choice, resolve_preset_index_from_mapping
     from core.settings.visualizer_presets import apply_preset_starting_view
 
     stored = resolve_preset_index_from_mapping(mode, section)
     plays = drawable_preset_index(mode, stored)
     if plays == stored:
         return section
-    references = section.get(PRESET_REFERENCES_KEY)
-    section = {**section, get_preset_key(mode): plays}
-    if isinstance(references, Mapping):             # the stored one's name must not win over the one that plays
-        section[PRESET_REFERENCES_KEY] = {key: value for key, value in references.items() if key != mode}
-    return apply_preset_starting_view(mode, plays, section)
+    return apply_preset_starting_view(mode, plays, {**section, **preset_choice(section, mode, plays)})
 
 
 __all__ = ["control_unmet_reason", "drawable_preset_index", "drawn_settings", "preset_unmet_reason",

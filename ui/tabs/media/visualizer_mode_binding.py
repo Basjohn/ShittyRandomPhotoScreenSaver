@@ -10,9 +10,7 @@ from core.settings.visualizer_mode_registry import (
     get_default_visualizer_mode_id,
     iter_visualizer_mode_descriptors,
 )
-from core.settings.visualizer_presets import (
-    resolve_preset_index_from_mapping,
-)
+from core.settings.visualizer_preset_indices import preset_choice, resolve_preset_index_from_mapping
 
 
 def get_visualizer_mode_fallback() -> str:
@@ -55,7 +53,7 @@ def load_visualizer_preset_indices(tab, spotify_vis_config: Mapping[str, Any] | 
 
 
 def collect_visualizer_preset_indices(tab, spotify_vis_config: dict[str, Any]) -> None:
-    """Write per-mode preset slider selections into the config mapping.
+    """Write per-mode preset slider selections into the config mapping, each by the name its slider shows it under.
 
     Under lazy mode bodies (V5), an absent preset slider means the mode's
     Settings body was never constructed — NOT that its preset setting is missing.
@@ -69,7 +67,8 @@ def collect_visualizer_preset_indices(tab, spotify_vis_config: dict[str, Any]) -
         slider = getattr(tab, descriptor.preset_slider_attr, None)
         if slider is None:
             continue
-        spotify_vis_config[descriptor.preset_key] = slider.preset_index()
+        spotify_vis_config.update(preset_choice(spotify_vis_config, descriptor.mode_id, slider.preset_index(),
+                                                slider.preset_names()))
 
 
 # The page-level shared families (Bar Appearance, Rainbow), stored per owning mode and declared in each mode's spec

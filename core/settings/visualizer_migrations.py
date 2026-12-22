@@ -270,6 +270,48 @@ def migrate_visualizer_custom_cache(
     return migrated
 
 
+def name_unnamed_custom_choices(section: Mapping[str, Any], custom_cache: Any) -> Dict[str, Any]:
+    """``section`` with Custom named as the choice of every mode that shows it was on Custom although only a slot says so.
+
+    A profile last written before 12 Nov 2026 (5.1.3 and older) stores a slot and no preset name, and what that slot was
+    in its catalogue is not known. One thing is: a mode on Custom had its own values in both places, the section and its
+    Custom entry (each save on Custom wrote both), while a curated preset's values replaced the section's. Where the two
+    agree, and the slot's preset does not hold the same values, the choice was Custom. Every other slot is left as it is
+    (``resolve_preset_index_from_mapping``'s index-only rule). Both arguments are migrated ones."""
+    from core.settings.visualizer_mode_registry import (
+        VISUALIZER_MODE_IDS, get_preset_key, get_visualizer_view_pose_keys,
+    )
+    from core.settings.visualizer_preset_indices import normalize_preset_references, preset_choice
+    from core.settings.visualizer_presets import (
+        PRESET_REFERENCES_KEY, _filter_snapshot_payload_ownership, get_custom_preset_index, get_preset_settings,
+    )
+
+    named = dict(section)
+    references = normalize_preset_references(section.get(PRESET_REFERENCES_KEY))
+    for mode, entry in (custom_cache.items() if isinstance(custom_cache, Mapping) else ()):
+        if mode not in VISUALIZER_MODE_IDS or mode in references or not isinstance(entry, Mapping):
+            continue
+        try:
+            index = int(section[get_preset_key(mode)])
+        except (KeyError, TypeError, ValueError):
+            continue
+        custom_index = get_custom_preset_index(mode)
+        if index == custom_index:
+            continue
+        not_values = {"mode", *get_visualizer_view_pose_keys(mode)}
+        values = {key: value for key, value in _filter_snapshot_payload_ownership(mode, entry).items()
+                  if key not in not_values}
+
+        def holds(other: Mapping[str, Any]) -> bool:
+            return bool(values) and all(key in other and other[key] == value for key, value in values.items())
+
+        if holds(section) and not (0 <= index < custom_index and holds(get_preset_settings(mode, index))):
+            named.update(preset_choice(named, mode, custom_index))
+            logger.info("[VIS_MIGRATION] %s was on Custom (slot %d of an older preset list): stored by name", mode,
+                        index + 1)
+    return named
+
+
 def _collapse_doubled_prefixes(mode: str, settings: Dict[str, Any]) -> None:
     from core.settings.visualizer_presets import MODE_KEY_PREFIXES
 
