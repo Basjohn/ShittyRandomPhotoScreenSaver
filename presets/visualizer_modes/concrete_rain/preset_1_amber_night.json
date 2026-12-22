@@ -23,6 +23,8 @@
         "concrete_rain_haze": 0.5,
         "concrete_rain_hit_light": 0.8,
         "concrete_rain_input_gain": 1.0,
+        "concrete_rain_leaf_drift": 0.4,
+        "concrete_rain_leaves": 0.5,
         "concrete_rain_rain": 0.12,
         "concrete_rain_rain_reactivity": 0.85,
         "concrete_rain_side_lamp_color": [

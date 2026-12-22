@@ -131,12 +131,14 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
 - [~] 4. **Rain, rings, splashes** (22 Dec, `rendering/gl_programs/concrete_rain.py`): streaks and splashes rolled from
   the clock in the vertex stage, each lit by the lamps nearly behind it; a splash asks the kept picture where the ground
   is. Audit of the first pair: quiet 8 and 8, heavy 7.5 and 7.5.
-- [~] 5. **Pipe, kerb, grate and steam** (22 Dec): strands thrown from the lip whose pattern falls with the water, waves
-  along the gutter, a marched plume. Slope finer than a pixel becomes roughness, so columns run unbroken into the
-  distance. All of it costs 1.0 ms a frame at 1440p; a cold build of the pipelines 9 s (29 before the shader asked for
-  the street in one place). The view holds from 24 degrees left to 30 right and from 7 up to 10 down. Evidence
-  `.artifacts/evidence/visualizers/concrete_rain/native/20261222_pour/`. Left: steam is weak, the run over the slabs
-  hardly shows.
+- [~] 5. **Pipe, kerb, grate and steam** (22 Dec): all thick water is one [liquid
+  body](../../Reference/Primitives.md#e30) (`rendering/gl_programs/concrete_liquid.py`): the pour, the mound it breaks
+  into, the kerb's runnels and the hits' crowns are drops on their own flights that join, bend the lit street behind
+  them and part into beads. Only the finest drops, the churn and the haze are strokes (`concrete_thrown.py`). A marched
+  body looked like plastic, strands alone like a broom, a grid skin like cloth: none of the three is to come back.
+- [~] 5b. **Autumn leaves** (operator, 22 Dec; `concrete_leaves.py`): maple, oak and birch, heaped where the kerb stops
+  them, lying about, floating to the grate and coming down through the rain. Settings: Leaves, Drifting Leaves (0:
+  none).
 - [ ] 6. **The music**, over six recorded songs, voices first.
 - [~] 6b. **Back to the plate** (operator, 22 Dec: the plate is still better in everything but its splashes). Rebuilt:
   the corner house and nine blocks behind it with cut windows, lamps with hoods, soft far lights, a cold night with
