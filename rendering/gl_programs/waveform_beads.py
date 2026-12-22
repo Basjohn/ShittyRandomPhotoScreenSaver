@@ -105,7 +105,7 @@ vec4 ballMiss(vec3 ray) {
 }
 // The night is a little lighter above than below: a ball's outline is brightest at its crown and thins toward its
 // foot, so it reads as round. An even line all the way round reads as a flat ring.
-float crown(vec3 outward, vec3 up) { float high=0.5+0.5*dot(outward,up); return mix(0.30,1.25,high*high*(3.0-2.0*high)); }
+float crown(vec3 outward, vec3 up) { float high=0.5+0.5*dot(outward,up); return mix(0.16,1.35,high*high*(3.0-2.0*high)); }
 vec3 dyeAt(vec4 colour, float gradedShare) { return gradedShare>0.5?graded(colour.rgb,vBall.x):colour.rgb; }
 // A small round light on the ball's disc (radii), never finer than its pixels: a distant bead's dims, it does not
 // flicker.
@@ -212,19 +212,12 @@ void main() {
     // Its own glow fills it from inside, strongest at the heart.
     vec3 glow=glowLight();
     body+=glow*(0.06+0.16*facing*facing);
-    body*=mix(0.62,1.12,smoothstep(-0.9,0.7,dot(normal,up)));      // and it is darker toward its foot
-    // The leading bead carries a lit heart; its echoes are clear glass.
-    float core=1.0-facing;
-    body+=(mix(dye,vec3(1.0),0.45)*0.55+glow*0.45)*vLead*1.35*exp(-core*9.0);
-    // Polish: small glints where light falls on the glass. One toward the strongest light; a finer one beside it, on
-    // the side the light also comes from, while it comes along one line more than across it; one opposite while there
-    // is light there too. So a bead shows one, two or three, and they move and go with the ribbons around it.
+    body*=mix(0.42,1.14,smoothstep(-0.9,0.7,dot(normal,up)));      // and it is darker toward its foot
+    // Polish: small glints where light falls on the glass. One toward the strongest light, one opposite while there is
+    // light there too: they move and go with the ribbons around the bead.
     vec2 disc=vec2(dot(normal,side),dot(normal,up));
-    float along=(amounts.x+amounts.y-amounts.z-amounts.w)/(dot(amounts,vec4(1.0))+0.02);
-    float turn=0.75*along, beside=smoothstep(0.08,0.45,abs(along));
-    vec2 second=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*toward;
     float opposite=dot(amounts,from.yxwz)/max(dot(from,vec4(1.0)),1e-4);
-    vec3 polish=lamp*(3.4*glint(disc,toward*0.58,0.085,edge)+2.4*beside*glint(disc,second*0.80,0.05,edge)
+    vec3 polish=lamp*(3.4*glint(disc,toward*0.58,0.085,edge)
                       +2.0*opposite/(opposite+0.35)*glint(disc,-toward*0.70,0.055,edge));
     // Under even light (a bead on its own ribbon) none of those shows: one soft glint of its own light stays by its
     // crown, as the others come up it goes.
@@ -254,13 +247,22 @@ void main() {
     float rest=max(0.0,1.0-past/reach);
     float halo=past<0.0?exp(past*3.4):exp(-past/(0.17*reach))*rest*rest;
     vec3 toEye=normalize(uEye-vBall.xyz);
-    float crowned=crown(miss.xyz/max(miss.w,1e-3),cross(toEye,sideOf(toEye)));
+    vec3 side=sideOf(toEye), up=cross(toEye,side);
+    float crowned=crown(miss.xyz/max(miss.w,1e-3),up);
     // The glow leans to the crown with the outline, evenly again further out.
     vec3 light=glowLight()*1.15*halo*mix(0.55+0.45*crowned,1.0,clamp(past/(0.5*reach),0.0,1.0));
     // The lit rim: a fine soft line on the outline itself, over the ribbons. It sets the ball off from a ribbon of its
     // own colour, and covers the pixels where a bright ribbon behind starts and stops.
     float width=max(0.03,1.1*fwidth(miss.w)), along=(miss.w-1.0)/width;
-    light+=(dyeAt(vDye,vDye.w)*0.55+glowLight()*0.30)*vState.x*exp(-along*along)*crowned;
+    // The leader's never sinks under a crossing ribbon, and blue, dark to the eye at full light, is lifted some.
+    vec3 dye=dyeAt(vDye,vDye.w);
+    float dark=dot(dye,LUMA)/max(max(dye.r,max(dye.g,dye.b)),1e-3);
+    float lifted=mix(1.0,1.0+0.9*smoothstep(0.45,0.10,dark),vLead);
+    light+=(dye*0.55+glowLight()*0.30)*vState.x*exp(-along*along)*max(crowned,0.40*vLead)*lifted;
+    // The leading bead carries a lit heart, away from its highlight; its echoes are clear glass. It is drawn here, over
+    // the ribbon the bead runs on, which would cut a light inside the ball in half.
+    vec2 heart=vec2(dot(miss.xyz,side),dot(miss.xyz,up))-vec2(0.12,-0.16);
+    light+=(mix(dye,vec3(1.0),0.22)*0.8+glowLight()*0.35)*vState.x*vLead*lifted*exp(-dot(heart,heart)*13.0);
 """
 _HALO_FRAGMENT = SRPSS_TARGET_CLIP_FRAGMENT_GLSL + _INPUTS + _HALO_BODY + """
     light*=mistTransmittance(vBall.xyz)*vShown;
