@@ -1243,6 +1243,7 @@ and storage images); on OpenGL it is skipped and greyed with that reason.
 | Part | Owner |
 | --- | --- |
 | What the music does | `widgets/spotify_visualizer/concrete_rain_frame_runtime.py` (every number of it at the top), captured by `concrete_rain_capture.py` as `render_state.ConcreteRainFrame` |
+| All that differs between its streets outside their drawing | `core/settings/concrete_rain_streets.py` (one entry a street) |
 | What the Settings make of it, and the view of the drawn card | `rendering/native/concrete_rain_values.py` |
 | The record | `core/visualizer_engine/concrete_rain_native_schema.py` (`MEMBERS`: one line a member) |
 | How far the street has been asked for | `core/kept_street.py`, one `KeptStreet` per drawn item (`native_route.GENERIC_MODE_HELD`) |
@@ -1250,11 +1251,13 @@ and storage images); on OpenGL it is skipped and greyed with that reason.
 | Program, texts and packs | `rendering/native/concrete_rain_program.py`, `rendering/gl_programs/concrete_*.py`, `rendering/native/concrete_rain_shaders.py`, `tools/concrete_rain_native_shaders.py` |
 | Studio | `ui/studio/concrete_rain_adapter.py`; worker `concrete_rain_recorded_inputs.py` |
 
+- **One program a street.** The Street setting picks it (`variant_of`); a street's packs are baked under its name, those
+  whose text every street shares once (`concrete_rain_program.SHARED`). The record is the same for all.
 - **The kept street.** Each record asks for one more step until the view has all its samples (and 900 more, for records
   taken while the core still builds its programs); then the step stands still and nothing is marched. The view, the
-  drawn size, Wetness and 3D Detail are what the images show: a change of any gives the view another number and the
-  street starts over. Nothing else does. The images belong to the item that drew them, so a display move and a rebuilt
-  program start over too.
+  drawn size, the street, Wetness and 3D Detail are what the images show: a change of any gives the view another number
+  and the street starts over. Nothing else does. The images belong to the item that drew them, so a display move and a
+  rebuilt program start over too.
 - **One still frame.** `NativeVisualizerRoute.records_short` says how many more drawn records the bound picture wants.
   A capture (snapshots, preset tiles, the previews) offers its frame again that often before it reads it, and a paused
   Studio does the same in its window's own frames. Every other mode answers 0.
