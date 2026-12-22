@@ -19,6 +19,15 @@ PLACES_GLSL = """
 const vec3 LIP = vec3(-0.436, 0.31, 2.871), LIP_WAY = vec3(0.627, -0.545, -0.556), GRATE = vec3(1.257, -0.04, 2.175);
 const vec2 RUN[4] = vec2[4](vec2(-0.36, 2.80), vec2(0.865, 2.488), vec2(1.053, 2.404), vec2(1.12, 2.22));
 """
+BREATH_GLSL = """
+// The kept light holds every lamp at its full strength; this is what it becomes at the lamps' levels, each weighed by how
+// much of the light here is its own. Light that came round a corner follows the lamps nearby.
+vec3 breath(vec3 p, vec3 n, vec4 ra, vec4 rb) {
+    vec3 full = vec3(1e-6), now = vec3(1e-6);
+    for (int i = 0; i < LAMPS; ++i) { vec3 to = LAMP[i].at - p; float d2 = dot(to, to); vec3 one = LAMP[i].light * (LAMP[i].size * LAMP[i].size / d2) * ((i < 4 ? ra[i] : rb[i - 4]) * max(dot(n, to) / sqrt(d2), 0.1) + 0.03); full += one; now += one * u_lamp_light[i].xyz; }
+    return now / full;
+}
+"""
 RINGS_GLSL = PLACES_GLSL + """
 // The road is not flat: long low swells and dips under the water, which bend and break a column however far off it lies.
 vec3 uneven(vec2 p, float px) {
@@ -127,7 +136,7 @@ def water_text() -> str:
     return ("#version 440\n#define STREET_VOLUME\n#define LIT(i) (LAMP[i].light * u_lamp_light[i].xyz)\nlayout(location = 0) in vec2 v_uv;\nlayout(location = 0) out vec4 colour;\n"
             "layout(std140, binding = 0) uniform ConcreteWater { " + VIEW_MEMBERS + " " + WATER_MEMBERS + " };\n"
             + "".join(f"layout(binding = {n + 1}) uniform sampler2D {name};\n" for n, name in enumerate(SAMPLERS))
-            + f"const int STRIKES = {STRIKES}, WAVES = {WAVES};\nconst float WIDER = {MIRROR_WIDER!r};\n" + VIEW_GLSL + STREET_GLSL + RINGS_GLSL + """
+            + f"const int STRIKES = {STRIKES}, WAVES = {WAVES};\nconst float WIDER = {MIRROR_WIDER!r};\n" + VIEW_GLSL + STREET_GLSL + BREATH_GLSL + RINGS_GLSL + """
 // The kept light of a place; while it has few samples, shared with neighbours on the same thing.
 void kept(ivec2 at, vec4 skin, float young, out vec4 street, out vec4 ra, out vec4 rb) {
     street = texelFetch(uStreet, at, 0); ra = texelFetch(uReachA, at, 0); rb = texelFetch(uReachB, at, 0);
@@ -140,13 +149,6 @@ void kept(ivec2 at, vec4 skin, float young, out vec4 street, out vec4 ra, out ve
         street += w * texelFetch(uStreet, to, 0); ra += w * texelFetch(uReachA, to, 0); rb += w * texelFetch(uReachB, to, 0); all += w;
     }
     street /= all; ra /= all; rb /= all;
-}
-// The kept light holds every lamp at its full strength; this is what it becomes at the lamps' levels, each weighed by how
-// much of the light here is its own. Light that came round a corner follows the lamps nearby.
-vec3 breath(vec3 p, vec3 n, vec4 ra, vec4 rb) {
-    vec3 full = vec3(1e-6), now = vec3(1e-6);
-    for (int i = 0; i < LAMPS; ++i) { vec3 to = LAMP[i].at - p; float d2 = dot(to, to); vec3 one = LAMP[i].light * (LAMP[i].size * LAMP[i].size / d2) * ((i < 4 ? ra[i] : rb[i - 4]) * max(dot(n, to) / sqrt(d2), 0.1) + 0.03); full += one; now += one * u_lamp_light[i].xyz; }
-    return now / full;
 }
 void main() {
     vec2 size = u_street_size.xy; ivec2 at = ivec2(v_uv * size); vec2 px = (v_uv * size - 0.5 * size) / size.x, shape = vec2(1.0, size.x / size.y);
@@ -211,4 +213,4 @@ void main() {
 """
 
 
-__all__ = ["PLACES_GLSL", "RINGS_GLSL", "SAMPLERS", "STRIKES", "WATER_MEMBERS", "show_text", "water_text"]
+__all__ = ["BREATH_GLSL", "PLACES_GLSL", "RINGS_GLSL", "SAMPLERS", "STRIKES", "WATER_MEMBERS", "show_text", "water_text"]

@@ -8,7 +8,7 @@ high, how many of its drops are seen and how long it stands all roll for themsel
 from __future__ import annotations
 
 from rendering.gl_programs.concrete_street import LAMPS, STREET_GLSL, VIEW_GLSL, VIEW_MEMBERS
-from rendering.gl_programs.concrete_water import PLACES_GLSL, STRIKES, WATER_MEMBERS
+from rendering.gl_programs.concrete_water import BREATH_GLSL, PLACES_GLSL, STRIKES, WATER_MEMBERS
 
 #: Streaks at the hardest rain; splashes at a time, and the parts of one (its veil of spray, then its drops). Each of the
 #: music's strikes has some splashes of its own, the first ones.
@@ -89,7 +89,7 @@ void main() {
         float up = strong * mix(0.040, 0.115, r.x) * max(1.0 - (1.0 - t) * (1.0 - t), 0.0), wide = (0.026 + 0.046 * min(t, 1.6)) * pow(strong, 0.7) * mix(0.75, 1.3, r.y); if (up <= 0.0) { hide(); return; }
         vec2 corner = vec2(gl_VertexIndex & 1, gl_VertexIndex >> 1), to = pixelOf(foot) + scale * vec2((corner.x * 2.0 - 1.0) * wide + (r.z - 0.5) * 0.5 * up * corner.y, (0.25 - 1.25 * corner.y) * up);
         vPlace = vec3(corner.x * 2.0 - 1.0, corner.y * 1.25 - 0.25, 2.0 + min(t, 2.0) / 2.001 + floor(r.z * 97.0)); vPixel = to; gl_Position = uMatrix * vec4(to / u_street_size.xy * u_resolution, 0.0, 1.0);
-        vLight = vec4(light * smoothstep(2.0, 0.9, t), skin.w - 0.05); return;
+        vLight = vec4(light * smoothstep(1.55, 0.55, t), skin.w - 0.05); return;
     }
     if (part == 0) {      // a low veil of spray, wider than it is high, gone first
         float up = mix(0.014, 0.042, r.x) * strong * sqrt(t) * (1.6 - 0.6 * t), wide = mix(0.014, 0.036, r.y) * strong * (0.6 + sqrt(t)); vec2 a = pixelOf(foot);
@@ -133,14 +133,14 @@ void main() {
 
 def pour_text() -> str:
     """Clear water: what is behind it, bent; the lamps at its turned edges; holes where it tears."""
-    return ("#version 440\n#define STREET_VOLUME\n#define LIT(i) (LAMP[i].light * u_lamp_light[i].xyz)\n" + _POUR_BLOCK + VIEW_GLSL + STREET_GLSL + _varying("in") + "layout(location = 0) out vec4 colour;\n" + """
+    return ("#version 440\n#define STREET_VOLUME\n#define LIT(i) (LAMP[i].light * u_lamp_light[i].xyz)\n" + _POUR_BLOCK + VIEW_GLSL + STREET_GLSL + BREATH_GLSL + _varying("in") + "layout(location = 0) out vec4 colour;\n" + """
 void main() {
     ivec2 at = ivec2(vPixel), most = ivec2(u_street_size.xy) - 1; float far = distance(vAt, u_street_eye.xyz); if (texelFetch(uSkin, clamp(at, ivec2(0), most), 0).w < far) discard;
     vec3 v = normalize(vAt - u_street_eye.xyz), toward = -v; vec2 q = vec2(vAcross.x * 1.7, vAcross.y * 26.0); float o = vnoise(q) + 0.5 * vnoise(q * 2.7 + 5.0), ox = vnoise(q + vec2(0.2, 0.0)) + 0.5 * vnoise((q + vec2(0.2, 0.0)) * 2.7 + 5.0), oy = vnoise(q + vec2(0.0, 0.2)) + 0.5 * vnoise((q + vec2(0.0, 0.2)) * 2.7 + 5.0);
     float u = clamp(vAcross.x + 0.9 * (ox - o), -1.0, 1.0); vec3 n = normalize(vSide * u + toward * sqrt(max(1.0 - u * u, 0.02)) + vec3(0.0, 1.6 * (oy - o), 0.0));
     float torn = vAcross.z * vAcross.z * 0.62 + 0.35 * (1.0 - min(u_pour.x, 1.0)), cover = smoothstep(torn - 0.10, torn + 0.14, o / 1.5 + 0.12) * smoothstep(1.0, 0.72, abs(vAcross.x));
     if (cover <= 0.004) discard;
-    vec3 got = texelFetch(uStreet, clamp(at + ivec2(n.xy * vec2(26.0, -26.0) * u_street_size.x / 2560.0), ivec2(0), most), 0).rgb * 0.65; float nv = max(dot(n, toward), 0.03), edge = fresnel(0.02, nv);
+    vec3 got = texelFetch(uStreet, clamp(at + ivec2(n.xy * vec2(26.0, -26.0) * u_street_size.x / 2560.0), ivec2(0), most), 0).rgb * 0.65 * breath(vAt, vec3(0.0, 1.0, 0.0), texelFetch(uReachA, clamp(at, ivec2(0), most), 0), texelFetch(uReachB, clamp(at, ivec2(0), most), 0)); float nv = max(dot(n, toward), 0.03), edge = fresnel(0.02, nv);
     for (int i = 0; i < LAMPS; ++i) {
         vec3 to = LAMP[i].at - vAt; float d = length(to); to /= d; vec3 light = LIT(i) * PI * pow(LAMP[i].size / d, 2.0), h = normalize(to + toward); float nl = max(dot(n, to), 0.0);
         vec3 through = normalize(v - n * 0.42); got += light * 2.2 * (ggx(max(dot(n, h), 0.0), 0.16) * smith(nv, max(nl, 1e-3), 0.16) * fresnel(0.02, max(dot(h, to), 0.0)) * nl + 0.35 * pow(max(dot(through, to), 0.0), 22.0) + 0.006);
