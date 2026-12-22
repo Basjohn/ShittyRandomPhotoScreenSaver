@@ -44,6 +44,14 @@ resolver and two production projections remain authoritative. Keep future player
 - [ ] Show inherited source, authored override and final effective value, including any masking user override.
   Provide one-click revert to inheritance or the original value as appropriate. Test an inherited role, explicit
   zero, a masked child and a parent edit with two differently overridden children. Revert must remain undoable.
+- [ ] **Whole colour sets at once (operator, 22 Dec).** "Every colour that is XYZ can be changed to YXZ in one go if
+  wanted." The editor lists the distinct colours the theme itself authors, each with its number of uses and where they
+  are; choosing one and picking another colour changes every use together, live on the stage and as one undo step. A set
+  is every authored value with the same red, green and blue, whichever scope or kind it is in (colour roles, shadow
+  colours, gradient stops, the backdrop tint); each keeps its own transparency. Uses can be left out one by one or by
+  scope (Settings only, Widgets only). Inherited roles are not uses: they follow their parent. Test: two roles of one
+  colour with different transparencies, a left-out use, a shadow and a gradient stop, one undo back, and a new colour
+  that already exists in the theme (the sets join, undo parts them again).
 - [ ] Coalesce one continuous gesture into one undo step. Exercise undo/redo, redo invalidation on branching,
   dirty state, invalid input and scope changes. Check that edits invalidate only the affected views and that
   an unchanged draft performs no repeated parsing, catalogue scans or frame work.

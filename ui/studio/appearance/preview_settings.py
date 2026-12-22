@@ -34,7 +34,9 @@ class SettingsPreview:
 
     def __init__(self, settings: Any, themes_directory: Any) -> None:
         from core.animation.animator import AnimationManager
+        from core.settings.window_motion import FADE_KEY, SLIDE_KEY
 
+        settings.set_many({FADE_KEY: False, SLIDE_KEY: False})      # it opens where it is put, at once
         self._animations = AnimationManager()
         dialog = _PreviewDialog(settings, self._animations, themes_directory=themes_directory)
         self._animations.setParent(dialog)
@@ -42,6 +44,8 @@ class SettingsPreview:
         dialog.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
         dialog.show()
         dialog.move(*_OUT_OF_REACH)
+        if dialog.windowHandle() is not None:       # a window never on screen does not pass its place on by itself
+            dialog.windowHandle().setPosition(*_OUT_OF_REACH)
         self._dialog = dialog
 
     def apply_theme(self, theme: Any) -> None:

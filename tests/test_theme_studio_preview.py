@@ -103,6 +103,7 @@ def cache(tmp_path_factory):
 def preview(app, cache):
     made = Preview(cache)
     made.link.set_theme(lambda: a_theme(PINK, PINK))
+    made.show("settings", "accessibility")
     yield made
     made.end()
 
@@ -168,7 +169,7 @@ def test_a_drag_ends_on_its_newest_value_and_builds_only_what_is_drawn(preview):
 
 def test_a_screens_ratio_makes_a_sharper_picture_not_a_larger_window(preview):
     preview.restyle(a_theme(GREEN, GREEN))
-    small, large = (preview.show("settings", "accessibility", (1500, 1000), dpr) for dpr in (1.0, 1.25))
+    small, large = (preview.show("settings", "accessibility", (2000, 1300), dpr) for dpr in (1.0, 1.25))
     assert 1.3 < share(large, GREEN) / share(small, GREEN) < 1.8          # the same window, 1.25 times as many pixels a side
 
 
