@@ -23,15 +23,24 @@ resolver and two production projections remain authoritative. Keep future player
 
 ## 1. Launch and return through the existing session
 
-- [ ] In `ui/tabs/themes_tab.py`, follow the launcher treatment in `ui/tabs/media/spec_mode_builder.py`.
+- [~] In `ui/tabs/themes_tab.py`, follow the launcher treatment in `ui/tabs/media/spec_mode_builder.py`.
   Reuse the Settings-owned Studio opening and retirement path, `ui/studio/presence.py::WindowPresence`
   and the nested-session boundary in `engine/settings_session.py`. Separate reusable editor chrome and
   lifecycle from Visualizer-specific audio, camera, worker and preset machinery in `ui/studio/controller.py`.
-- [ ] First prove a minimal editor with the selected theme in a real hosted preview. Guard re-entry. Keep
+  **Built 22 Dec:** `ui/studio/editor_controller.py`, `editor_bridge.py`, `EditorShell.qml` and `settings_entry.py`
+  carry both Studios; the Theme Studio's own parts are in `ui/studio/appearance/`.
+- [~] First prove a minimal editor with the selected theme in a real hosted preview. Guard re-entry. Keep
   Settings visible until the first presented Studio frame, then concealed and non-interactive. Return once to
   the same QWidget, selected pill, scroll and focus. Handle failure before first frame, surface loss, repeated
   close, quit and Settings destruction. Verify no stale callbacks, hidden animation, duplicate sessions or
   focus bounce using [A2/A3](../../Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md).
+  **Built 22 Dec** ([how it works](../../Architecture/Settings_Theme_Architecture.md#theme-studio)); proved by the three
+  `test_theme_studio_*` files and `tools/theme_studio_live.py` on a private desktop. Windows' own blur is not captured
+  there and is not verified.
+- [ ] **The first opening holds Settings for about 1.3 s (22 Dec).** Measured on the click: 0.8 s is the native core
+  attaching to the window (`rendering/native/loader.py::attach_host`), 0.27 s the window's own creation; the second
+  opening takes 0.6 s, later ones 0.15 s. The Visualizer Studio attaches the same way. The attach is the core's; look
+  there for what the first two do that the third does not.
 
 ## 2. Author a reversible draft
 

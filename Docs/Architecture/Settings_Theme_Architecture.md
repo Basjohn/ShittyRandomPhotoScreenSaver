@@ -252,7 +252,8 @@ mirror draws the media progress track in the border colour. Evidence:
 (`ui/appearance_theme.py`, `.srappearance`), one catalogue (`ui/appearance_catalog.py`) and one stored choice
 (`appearance.selected_id`), with independently authored `settings.*` and `widgets.*` scopes. The native Windows Settings
 window and the retained Qt Quick widgets stay separate renderers; neither invents backdrop pixels to imitate glass.
-Still to come: the colour corrections, Style Overrides on the Themes page and Theme Studio.
+Still to come: the colour corrections, Style Overrides on the Themes page and the [Theme Studio](#theme-studio)'s
+editing.
 
 **Opening the catalogue** (`open_appearance_catalog`) reads the selected theme's file only, found by its name, before
 the first widget. The rest is read at Settings' idle in short slices, or by the first reader that needs the whole list.
@@ -288,6 +289,31 @@ until exit, and restore the same QWidget without a double focus change. Extend t
 WM_PAINT path. Verify focus, paint, first-frame ordering and retirement with the
 [A2/A3 real-window checks](../Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md), including
 layered-window behaviour. Preserve Winlogon restrictions.
+
+## Theme Studio
+
+**Opens and previews since 22 Dec 2026, `[~]` until accepted; editing follows** ([its
+sheet](../Tasks/Design/Theme_Studio.md)). OPEN STUDIO on the Themes page opens it over the selected theme. Its window is
+any Studio's ([Visualizer Studio, module ownership](../Reference/Visualizer_Studio.md)); what is its own is
+`ui/studio/appearance/`.
+
+**The stage shows the product's own surfaces, drawn in a process of their own.** The active theme is one per process
+(`ui/appearance_active.py`), so a draft applied inside the running product would restyle the product. The preview
+process (`preview_host.py`; the same program, started with one flag) therefore holds a private temporary profile, the
+real `SettingsDialog` and the real display unit with every card on sample content, and answers a request (view, page,
+size, ratio, theme) with a picture. The rules that keep it honest and cheap:
+
+- The newest request and the newest theme win; one picture is outstanding at a time; a view that has settled draws
+  nothing until something changes.
+- The product's fonts, decode limits and backend setup are the ones the product starts with. Only Window Motion is
+  off, in the private profile.
+- A picture of a Settings page is taken with `ui/widgets/control_shadow.py::render_window`, never with
+  `QWidget.render()` alone, which places a control that carries a graphics effect at twice its offset.
+- The preview's window is parked out of the pointer's reach, or the operator's pointer would hover its rows.
+- A preview that cannot start is a failed opening: Settings stays, with a popup. One that dies later says so on the
+  stage, keeps the draft and can be started again. It never outlives the Studio (`ui/studio/worker_lifetime.py`).
+
+Not shown: Windows' own blur behind the Settings window. The stage draws the photograph behind it sharp.
 
 ## Proven Windows backdrop mapping
 

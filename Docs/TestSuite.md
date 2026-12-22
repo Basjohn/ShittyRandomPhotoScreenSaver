@@ -1267,6 +1267,19 @@ structure, never authored values:
 
 These establish mechanisms only; musical feel and visual acceptance stay in `Docs/Tasks/Waveform.md` 7.1.
 
+**Theme Studio** (`ui/studio/appearance/`; [contract](Architecture/Settings_Theme_Architecture.md#theme-studio)). No
+window shows.
+
+- `tests/test_theme_studio_protocol.py` — what the two processes say to each other: requests, pictures and words survive
+  the trip and anything else is refused; and the draft: it holds every role a theme can hold, tells an explicit zero
+  from an inherited value, goes back unchanged and refuses what a theme file refuses;
+- `tests/test_theme_studio_lifecycle.py` — opening from the real Themes page and coming back to it: Settings away only
+  after the reveal, the same page, scroll and focus, failure before the first frame, a second press, quit;
+- `tests/test_theme_studio_preview.py` — the real preview process: pages fill the stage and come to rest, a theme edit
+  reaches the pixels (with a control), the newest request wins, the other view is ready ahead, a view looks the same
+  whichever was opened first, a death is said once, nothing is left after close or quit;
+- `tests/test_border_choice_input_compat.py` — older on/off border choices read as today's three states.
+
 **Visualizer Studio** (`ui/studio/`; contract in `Docs/Reference/Visualizer_Studio.md`). Nothing shows a window: the
 shell renders through `HiddenStudioSurface` and Settings dialogs are never shown.
 
