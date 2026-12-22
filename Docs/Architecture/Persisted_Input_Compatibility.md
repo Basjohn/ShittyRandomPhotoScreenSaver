@@ -84,14 +84,17 @@ without the safe path below.
   `SettingsManager` constructor before defaults merge (`ui/appearance_conversion.py`; an older snapshot at import,
   `ui/appearance_transport.py`). `appearance.conversion` names the backup folder beside the profile
   (`backups/themes-<hash>`) and is what a second launch sees; `new` marks a profile that had nothing to convert. While
-  it is empty the conversion was held: the older look is drawn from memory, the Themes page says why and the next launch
-  tries again. Only what can still change waits (a file that would not open, no shipped documents, a failed write); a
-  theme no file holds any more is drawn from the shipped document of its name or the compiled fallback, kept, and told.
-  Reset, a replacing import and a refused settings file keep the older keys while the conversion waits. Theme files are
-  read from every root a build on the computer uses. The older keys and the `.srtheme`/`.srwtheme` files are read, never
-  changed. *Blocked:* removing the older keys, the older pack from an installer, or `ui/appearance_older_themes.py`
-  before a release has carried the conversion; converting anywhere but at load or import; writing `appearance` before
-  the backup and the documents were read back. Bar: `tests/test_appearance_conversion.py`.
+  it is empty the conversion was held (a file that would not open, no shipped documents, a failed write): the older look
+  is drawn from memory, the Themes page says why and the next launch tries again. A theme or favourite with no file here
+  keeps its older ID in `appearance.selected_id` or `favourites` and is taken up when its file, or a document made of
+  it, is here. Reset and a replacing import keep the older keys while anything of the choice waits. The theme files
+  themselves are converted whenever they appear, in any root a build on the computer uses; `state/older_themes.json` in
+  the data root says which were (`ui/appearance_older_files.py`), so a start with nothing new opens none.
+  `themes/shipped-older-themes.txt` tells SRPSS's own files from the user's. A theme chosen in an older version after
+  the conversion is not taken over. The older keys and the `.srtheme`/`.srwtheme` files are read, never changed.
+  *Blocked:* removing the older keys, the older pack from an installer, or `ui/appearance_older_themes.py` or
+  `shipped-older-themes.txt` before a release has carried the conversion; converting anywhere but at load or import;
+  writing `appearance` before the backup and the documents were read back. Bar: `tests/test_appearance_conversion.py`.
 - **Settings theme material tag (bridge, 8 Nov 2026).** A curated Settings theme's file name ends with its
   material tag, and the pack moved 41 pairs to Frosted, Mica or Smoked, renaming their files
   (`... [Glass].srtheme` -> `... [Mica].srtheme`) through the Theme Sorter's pair rename (mirror links follow).

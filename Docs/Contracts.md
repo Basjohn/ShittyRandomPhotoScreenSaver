@@ -372,10 +372,11 @@ selection. `ui/appearance_selection.py` is the one way to choose, edit or re-der
 stored theme that cannot be read stays stored; Default Dark is drawn and the Themes page says why.
 
 **Older themes are converted without loss:** an older theme choice, Custom and theme files a user made are converted
-once at settings load, never changing a look. Nothing is switched before a flushed, compared backup exists and every new
-document was read back and draws the same. The older keys and files are kept for at least one release, and no file that
-holds anything else than what is written to it is ever replaced. It reads the theme folders of every build on the
-computer; only the live catalogue is bound to the running build's.
+once each at settings load, whenever they appear, never changing a look. A choice whose file is missing is remembered,
+and one odd or locked file never holds up a launch or becomes half of the wrong pair. Nothing is switched before a
+flushed, compared backup exists and every new document was read back and draws the same. The older keys and files are
+kept for at least one release, and no file that holds anything else than what is written to it is ever replaced. It
+reads the theme folders of every build on the computer; only the live catalogue is bound to the running build's.
 
 Theme storage has a shipped and a user's folder:
 
@@ -388,17 +389,17 @@ the user's:         %APPDATA%\SRPSS\themes        -> .srappearance
 Path resolution belongs to startup/build authority. The catalogue receives resolved folders and never puts a path into a
 theme's identity. Source/dev reads `<repo-root>/themes`; frozen/installed runtime reads only
 `%ProgramData%\SRPSS\themes` on Windows. The installers of both products always replace the shipped `.srappearance`
-files, never the user's folder, and never empty the shipped one: before this conversion it was where a user's own files
-lay. Do not merge the ProgramData and repository/onefile/app-local trees into one live catalogue or add a runtime
-bootstrap fallback.
+files and `shipped-older-themes.txt`, never the user's folder, and never empty the shipped one: before this conversion
+it was where a user's own files lay. Do not merge the ProgramData and repository/onefile/app-local trees into one live
+catalogue or add a runtime bootstrap fallback.
 
 On Linux the same shared-data authority resolves to the user's XDG data home, `SRPSS/themes`. Immutable DEB/AppImage
 launchers must deploy missing curated assets through the Linux packaging owner before starting the product: absence-only
 publication, serialized across profiles, without replacing anything; an existing themes folder only gains the
-`.srappearance` files it lacks. The per-user installer replaces those files like the Windows ones. This is a deployment
-step, not a catalogue fallback; a failed deployment refuses launch loudly. Package installation must not seed root's
-home or write settings, and removing one profile must preserve peer/user data. The Linux plan owns implementation and
-per-format acceptance; this contract alone does not establish shipping.
+`.srappearance` files and the `shipped-older-themes.txt` it lacks. The per-user installer replaces those files like the
+Windows ones. This is a deployment step, not a catalogue fallback; a failed deployment refuses launch loudly. Package
+installation must not seed root's home or write settings, and removing one profile must preserve peer/user data. The
+Linux plan owns implementation and per-format acceptance; this contract alone does not establish shipping.
 
 The retained Context Menu follows the selected Widget Theme palette because it lives in the Quick display scene; it
 never consumes the Settings QWidget theme/AccentPolicy backdrop directly. Its palette is projected once per display

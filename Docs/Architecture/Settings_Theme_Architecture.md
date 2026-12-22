@@ -251,10 +251,12 @@ Theme Studio.
 the first widget. The rest is read at Settings' idle in short slices, or by the first reader that needs the whole list.
 A dialog releases its catalogue when it is destroyed; the compiled theme and the active one stay.
 
-**Older themes are converted once,** where settings are loaded and nowhere else (`ui/appearance_conversion.py`): the
-settings store is switched last, after a verified backup and after every new file was read back and found to draw the
-same. A failure keeps the older look on screen, says why on the Themes page and is tried again at the next start. Where
-the older keys and files went: [Persisted Input Compatibility](Persisted_Input_Compatibility.md).
+**Older themes are converted once each, whenever they appear,** where settings are loaded and nowhere else
+(`ui/appearance_conversion.py`): the settings store is switched last, after a verified backup and after every new file
+was read back and found to draw the same. A failure keeps the older look on screen, says why on the Themes page and is
+tried again at the next start. A choice whose file is not here is remembered until it is. A start with nothing new lists
+the theme folders and opens no theme file. Where the older keys and files went: [Persisted Input
+Compatibility](Persisted_Input_Compatibility.md).
 
 Theme-authored semantic controls include surface material/colour and **surface transparency bias** (neutral 0),
 border-surface material/colour and **border transparency bias** (neutral 0), **border thickness**, and **four-corner

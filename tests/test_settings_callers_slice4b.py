@@ -144,7 +144,10 @@ def test_a_tool_reads_the_operators_settings_through_a_scratch_copy_and_never_ch
     real = SettingsManager(organization="Test", application="Screensaver", storage_base_dir=appdata)
     real.set(SECTION, {**dict(real.get(SECTION) or {}), "mode": "shockwave_grid"})
     assert real.flush(timeout=5.0)
-    real_files = {p.name: p.read_bytes() for p in (appdata / "SRPSS").iterdir()}
+    def files():
+        return {p.relative_to(appdata).as_posix(): p.read_bytes() for p in appdata.rglob("*") if p.is_file()}
+
+    real_files = files()
     # The platform's roaming root (``%APPDATA%`` on Windows, ``$XDG_CONFIG_HOME`` on Linux) is the seam the tool reads.
     monkeypatch.setattr("core.platform_paths.user_roaming_root", lambda: appdata)
     with copied_settings_manager("callers_slice4b_probe") as copy:
@@ -152,7 +155,7 @@ def test_a_tool_reads_the_operators_settings_through_a_scratch_copy_and_never_ch
         copy.set(SECTION, {**copy.get(SECTION), "mode": "bubble"})              # what a tool's manager may do
         assert copy.flush(timeout=5.0)
         assert copy._storage_path.parent != (appdata / "SRPSS")
-    assert {p.name: p.read_bytes() for p in (appdata / "SRPSS").iterdir()} == real_files
+    assert files() == real_files
 
 
 def test_backup_settings_is_gone(manager):

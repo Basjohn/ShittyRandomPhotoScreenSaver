@@ -147,9 +147,9 @@ Settings or starting the saver reads one file; the rest is read at idle or by th
 
 | Leaf | Holds |
 | --- | --- |
-| `selected_id` | the selected document; `custom` for the working copy; empty while the older keys still wait |
-| `custom` | the working copy: one whole document as JSON text, made by editing Card Surface, Card Border or Header Fill; empty without one |
-| `favourites` | document IDs |
+| `selected_id` | the selected document; `custom` for the working copy; empty while the older keys still wait; an older theme's ID while its file is not here |
+| `custom` | the working copy: one whole document as JSON text, made by editing Card Surface, Card Border or Header Fill; the look without it while an older theme's file is not here; empty without one |
+| `favourites` | document IDs, and older IDs whose file is not here |
 | `conversion` | `new` (nothing to convert), empty (waiting), or the name of the backup folder |
 
 The working copy is text because a version from before this root flattens every mapping it does not know into dotted
@@ -165,30 +165,46 @@ Undo, Revert and export already carry settings, and an edit must not write to th
 stay the authored source until Theme Studio replaces the Foundries, and `--check` proves that both draw the same. No
 theme ships with another theme's half: a theme file without its partner is refused.
 
-**The fifteen Widget themes that had no Settings theme** got their own on 22 Dec, `[~]` until the lead has judged the
-sheet. The pack's own recipe was read back from its pairs (in the 36 dark pairs of one make, 98 % of the Settings
-colours are one colour of the Widget half or a fixed mix of two) and applied once to each theme's card colours. The
-results are ordinary `.srtheme` files, linked like the rest and editable in the Foundry; no derivation code remains.
-Every text role holds its bar on its material. On dark Glass, Acrylic and Frosted that takes a half-dense
-`content.surface`, which the older themes leave clear. Lilac Frost is a light theme on Glass, which the rule for light
-themes does not allow, so its window **and its cards** became Frosted. Seven of the fifteen had a card accent that read
-under 4.5:1 through its own transparency (84 % opaque); theirs is opaque now, the same colour.
+**The fifteen Widget themes that had no Settings theme** got their own on 22 Dec, accepted by the lead as they are. The
+pack's own recipe was read back from its pairs (in the 36 dark pairs of one make, 98 % of the Settings colours are one
+colour of the Widget half or a fixed mix of two) and applied once to each theme's card colours. The results are ordinary
+`.srtheme` files, linked like the rest and editable in the Foundry; no derivation code remains. Every text role holds
+its bar on its material. On dark Glass, Acrylic and Frosted that takes a half-dense `content.surface`, which the older
+themes leave clear. Lilac Frost is a light theme on Glass, which the rule for light themes does not allow, so its window
+**and its cards** became Frosted. Seven of the fifteen had a card accent that read under 4.5:1 through its own
+transparency (84 % opaque); theirs is opaque now, the same colour.
 
 **The conversion** (`ui/appearance_conversion.py`) runs where settings are loaded and nowhere else: in the
-`SettingsManager` constructor before the defaults merge, once per profile and process, and for an older snapshot when it
-is imported.
+`SettingsManager` constructor before the defaults merge, and for an older snapshot when it is imported. It is never
+"finished", because an older file can appear at any time: an installed build does not see a checkout's folder, a file
+can be locked, a user can copy one in. So every start asks what is new, and two things have their own memory:
+
+- **Theme files: a ledger,** `state/older_themes.json` in the data root the saver and the Dashboard share. It holds
+  each older file's size, time and mark, and which document each older theme became. A start lists the folders and reads
+  only files the ledger does not know. With nothing new that is one listing for each folder and no theme file opened.
+  The ledger is a record of work, not a setting: when it is lost or cannot be
+  written, the work is done again and finds the same documents.
+- **The profile's choice: the `appearance` root.** It is taken over as a whole once. What of it has no file yet stays in
+  `selected_id` or `favourites` under its older ID, and is taken up when its file is here.
+
+**Whose file it is** is decided by name and content together, not by name. `themes/shipped-older-themes.txt` holds a
+mark (a short hash of both) of every older theme file SRPSS ever shipped; `tools/generate_appearance_themes.py` keeps
+it. Any other file is its user's own and gets its own document and ID, also when its name is almost a shipped theme's
+(`Alpha ★`, `Alpha [Mine]`). A shipped file changed in place becomes "Alpha (edited)". Favourites follow the file.
+
+The order, when there is something to do:
 
 1. Resolve the older selection exactly as the old code drew it, from every theme folder a build on this computer reads:
-   the running build's first, then the installed one and the checkout's. They share the profile but not the folder, and
-   the first launch after an update may come from either. An installed build cannot know where a checkout is.
-2. Copy the selected theme files, every theme file SRPSS did not ship, and the raw older values to
-   `backups/themes-<hash>` beside the profile. Flush each to the disk, read it back and compare hashes. What another
-   folder holds under the same name with other content goes to `other-root-<n>/`.
+   the running build's first, then the installed one and the checkout's.
+2. Copy the selected theme files, the user's own theme files and the raw older values to `backups/themes-<hash>` beside
+   the profile. Flush each to the disk, read it back and compare hashes. What another folder holds under the same name
+   with other content goes to `other-root-<n>/`.
 3. Find the document. A pair that draws like a shipped document becomes its ID. Anything else becomes a user document
-   named after both. A stored Custom that is not selected, and every theme file SRPSS did not ship, get a user document
-   too, so nothing leaves the list. A document never takes the place of a file that holds something else, which its
-   user may have edited: it is written beside it as "Name (2)" and that one is used.
+   named after both. A stored Custom that is not selected, and every file of the user's own, get a user document too, so
+   nothing leaves the list. A document never takes the place of a file that holds something else, which its user may
+   have edited: it is written beside it as "Name (2)" and that one is used.
 4. Write each document, flush it, read it back, and require that it projects to the same two records as the old pair.
+   Then write the ledger.
 5. Write the `appearance` root once. That is the switch. Older keys and files stay for at least one release.
 
 **When a step fails** nothing is switched: `selected_id` stays empty, the older look is drawn from memory, the reason is
@@ -196,31 +212,48 @@ logged and shown on the Themes page, and the next launch tries again. Every name
 the same backup and the same files. Picking a theme meanwhile is allowed; the next launch then converts only the
 favourites, Custom and user files.
 
-**What waits, and what does not.** Only what can still change waits: a file the system would not open, missing shipped
-documents, a write that failed. A theme no file holds any more never comes back, so it does not wait:
+**What waits, and for what:**
 
-- A theme an update moved to another material is found under its new name, and so is its widget partner. The update
-  that renamed 41 themes replaced the Widget files in place, which left the older Settings files without one.
-- Otherwise the shipped document of that name draws the missing half, or the compiled fallback the older code drew.
-  The result is kept as a document, and the Themes page says what could not be found.
+| Case | Meanwhile | Ends when |
+| --- | --- | --- |
+| The selected theme's file, or a Widget file that may be its partner, would not open | the whole choice waits; the older look is drawn as far as it can be read | the file opens |
+| No shipped documents, or a write failed | the same | the next launch manages it |
+| The selected theme has no file here, or one nobody can read | the look without it is drawn, the Themes page says so, the older ID is remembered | the file is here, or another start made its document; a theme chosen meanwhile stays chosen |
+| A favourite has no file here | its older ID is remembered; the list shows the others | the same |
+| A file nobody selected would not open | it is noted once | it opens |
+| One half of a user's pair would not open | the other half waits too: a pair with the wrong half is never made | both can be read |
 
-**When the settings are replaced while it waits.** Reset To Defaults and a replacing import keep the older theme keys in
-the store until the next launch has backed them up and converted them, so nothing is lost before there is a backup. The
-older favourites are therefore back after that launch, until a second Reset, and the older Custom is a document in the
-list, which no Reset deletes. A settings file that is refused goes to `backups/` whole; the theme files the user made
-are still converted.
+Nothing else waits. A file that opens but cannot be read (broken text, a number of 400 digits, endless nesting) is noted
+once, kept in the backup and skipped, and never holds a launch. Numbers the older reader accepted are accepted: a shadow
+may have an endless or undefined blur, and its document says the same. A theme an update moved to another material is
+found under its new name, and so is its widget partner. A gone file whose name is a shipped theme's is drawn from the
+shipped document of that name at once, and the Themes page says that the file could not be found.
+
+**When the settings are replaced while something waits.** Reset To Defaults and a replacing import keep the older theme
+keys in the store until the next launch has backed them up and converted them, so nothing is lost before there is a
+backup. The older favourites are therefore back after that launch, until a second Reset, and the older Custom is a
+document in the list, which no Reset deletes. An export carries a choice that waits as the older pair. A settings file
+that is refused goes to `backups/` whole; a profile without any settings lists the user's own theme files like every
+other.
 
 **Two first launches at once** write the same names with the same bytes. Windows refuses one of two writers, so a failed
-write is checked again before it counts, and a start whose own conversion waits takes over the root the other start has
-stored.
+write is checked again before it counts, a read that is refused is tried again for a tenth of a second, and a start
+whose own conversion waits takes over the root the other start has stored.
 
-**An older copy of a shipped theme** that is neither selected nor used by Custom is backed up when it differs, but gets
-no document: a hundred old versions must not flood the list. Favourites follow the name, so a favourite whose material
-changed since is found again.
+**An older copy of a shipped theme** that is neither selected nor used by Custom gets no document: a hundred old
+versions must not flood the list. It is not in the backup either, because it is known to be SRPSS's own. When it is
+selected and looks different from today's, it becomes "Alpha (earlier look)". Favourites follow the name. A document its
+user deleted does not come back.
+
+**An older SRPSS started again after the conversion** still finds its own keys and files and works as before. A theme
+chosen there is **not** taken over at the next start of the new version: the choice made in the new version stands, and
+the older keys are not read again once the choice has been carried over. A theme file made there is new, so it is
+converted. This is on purpose: the two versions would otherwise keep changing each other's choice.
 
 **Installers.** The shipped documents are always replaced, because the product cannot run its catalogue without them.
 The older pack is still installed for the conversion, and its folder is no longer emptied first: that deleted a user's
-own files before the first launch could protect them.
+own files before the first launch could protect them. They always bring the list of shipped older files too: without it
+the conversion cannot tell whose a file is, and waits.
 
 **Not part of the conversion:** the accent collapse, the low-contrast accents and the failing raw Widget roles. Fixing
 them changes looks, so they are a separate change on the finished catalogue.
@@ -277,9 +310,10 @@ them changes looks, so they are a separate change on the finished catalogue.
   nowhere else ([Settings architecture](../../Architecture/Settings_Architecture.md#the-rules), rule 5). Preserve
   distinct looks in a user-owned unified document where necessary. Map favourites and stable IDs. Protect originals
   before replacement. If backup or conversion fails, report the reason, leave personal data intact and prove safe retry.
-  Test duplicate IDs, malformed input, interrupted writes and a second launch without repeating migration.
-  **22 Dec:** built (`ui/appearance_conversion.py`), proved on isolated profiles only. It has not run on a real profile.
-  An independent review found nine faults; all are fixed with a test each.
+  Test duplicate IDs, malformed input, interrupted writes and a second launch without repeating migration. **22 Dec:**
+  built (`ui/appearance_conversion.py`), proved on isolated profiles only. It has not run on a real profile. An
+  independent review found nine faults, a second one six more; all are fixed with a test each. The second round made the
+  conversion incremental, because a run that marks itself finished misses every file that comes later.
 - [~] Regenerate the curated catalogue. Retire duplicate catalogues and mirror sync after consumer and packaging checks.
   **22 Dec:** the shipped documents are generated and drawn alike; the two old catalogues, their selections and the link
   are gone. The mirror generator stays while the Foundries author pairs. The Windows installers were not run; the Linux

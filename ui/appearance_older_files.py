@@ -122,26 +122,47 @@ class OlderFiles:
             logger.warning("[APPEARANCE] %s cannot be read, so the older theme files are read again: %s", self._ledger, exc)
         return empty
 
+    def _read_unseen(self) -> dict[Path, bytes | OSError]:
+        """Every file the ledger does not know, or why it does not open. The ones refused for the first time are asked
+        for again for a moment, together: a hundred of them cost no longer than one."""
+        found: dict[Path, bytes | OSError] = {}
+        asked = self._unseen
+        for attempt in range(_BUSY_TRIES):
+            for root, name in asked:
+                try:
+                    found[root / name] = (root / name).read_bytes()
+                except FileNotFoundError:
+                    found.pop(root / name, None)
+                except OSError as exc:
+                    found[root / name] = exc
+            asked = [(root, name) for root, name in asked if isinstance(found.get(root / name), PermissionError)
+                     and name not in self._seen.get(str(root), {})]
+            if not asked:
+                break
+            if attempt < _BUSY_TRIES - 1:
+                time.sleep(_BUSY_WAIT_S)
+        return found
+
     def look(self) -> None:
         """Open every file the ledger does not know and find out which it is."""
         if not self._unseen:
             return
         known = {mark for files in self._seen.values() for _size, _when, mark in files.values()}
+        read = self._read_unseen()
         for root, name in self._unseen:
             path, seen = root / name, self._seen.get(str(root), {}).get(name)
-            try:
-                mark = file_mark(name, path.read_bytes())
-            except FileNotFoundError:
+            data = read.get(path)
+            if data is None:
                 continue
-            except OSError as exc:
-                self.unopened[path] = f"{path.name}: {exc}"
+            if isinstance(data, OSError):
+                self.unopened[path] = f"{path.name}: {data}"
                 self._marks[path] = ""
                 if seen is None or seen[2]:
                     self._changed = True
-                    self.notes.append(f"{path.name} could not be opened, so it stays where it is until it can: {exc}")
+                    self.notes.append(f"{path.name} could not be opened, so it stays where it is until it can: {data}")
                 continue
             self._changed = True
-            self._marks[path] = mark
+            self._marks[path] = mark = file_mark(name, data)
             if mark not in known:
                 known.add(mark)
                 if self._is_own(name, mark):
@@ -209,7 +230,8 @@ class OlderFiles:
             for path in (root / each for root, files in self._listed.items() for each in files))
 
     def remember(self, documents: Mapping[str, str], left: Iterable[Path] = ()) -> None:
-        """Write down what this start has read. ``left`` are files that wait for another one: they stay unknown."""
+        """Write down what this start has read. ``left`` are files that wait for another one: they stay unknown. A
+        record that cannot be written holds nothing up: the next start reads the same files and finds their documents."""
         if self._ledger is None or not (self._changed or documents.items() - self.documents.items()):
             return
         waiting = {self.mark_of(path) for path in left} - {""}          # the same file in another folder waits too
@@ -221,8 +243,11 @@ class OlderFiles:
                                         and (mark or root / name in self.unopened)}
         held["documents"].update(self.documents)
         text = json.dumps({"version": _LEDGER_VERSION, **held}, ensure_ascii=False, separators=(",", ":"))
-        atomic_write_bytes(self._ledger, text.encode("utf-8"), durable=True)
-        self._changed = False
+        try:
+            patiently(lambda: atomic_write_bytes(self._ledger, text.encode("utf-8"), durable=True))
+        except OSError as exc:
+            logger.warning("[APPEARANCE] %s cannot be written, so the next start reads the same files again: %s",
+                           self._ledger, exc)
 
 
 __all__ = [

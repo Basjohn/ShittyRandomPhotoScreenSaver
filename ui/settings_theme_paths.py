@@ -81,7 +81,7 @@ def resolve_settings_themes_directory(
 def theme_directories_of_every_build(own: Path) -> tuple[Path, ...]:
     """``own`` first, then every other theme root a build of SRPSS on this computer reads, each folder once.
 
-    Only the one conversion of the older themes asks (``ui/appearance_conversion.py``): a profile is shared by the
+    Only the conversion of the older themes asks (``ui/appearance_conversion.py``): a profile is shared by the
     installed product and a checkout, so the theme it names, or a file its user made, may be in the other's root."""
     found: dict[str, Path] = {}
     for folder in (Path(own), _installed_themes_directory(), _source_themes_directory()):

@@ -905,6 +905,44 @@ def test_a_document_that_is_busy_for_a_moment_is_asked_for_again(pack, tmp_path,
     assert 1 < len(refused) < 20                                      # for a moment, not for ever
 
 
+@pytest.mark.parametrize("busy", ["the backup", "a theme file"])
+def test_any_file_that_is_busy_for_a_moment_is_asked_for_again(pack, tmp_path, monkeypatch, busy):
+    older, folder = pack.older_settings(ALPHA, BETA), tmp_path / "busy"
+    where = folder / "backups" if busy == "the backup" else pack.root
+    real, refused = Path.read_bytes, {}
+
+    def read(path):
+        if path.is_relative_to(where) and path.suffix == ".srtheme" and refused.setdefault(path, 0) < 2:
+            refused[path] += 1
+            raise PermissionError(errno.EACCES, "Permission denied", str(path))
+        return real(path)
+
+    monkeypatch.setattr(Path, "read_bytes", read)
+    done = _convert(pack, folder, older)
+    assert done.selected_name == "Alpha + Beta" and not done.notes and refused
+
+
+def test_a_record_that_cannot_be_written_holds_nothing_up(pack, tmp_path, monkeypatch):
+    """Every start then does the work again and finds its own documents."""
+    mine = pack.add_pair("My Own [Smoked]", 123, shipped=False)
+    older, tried = pack.older_settings(ALPHA, BETA), []
+
+    def write(path, _payload, **_options):
+        tried.append(path)
+        raise PermissionError(errno.EACCES, "Permission denied", str(path))
+
+    monkeypatch.setattr("ui.appearance_older_files.atomic_write_bytes", write)
+    folders = AppearanceFolders(pack.root, tmp_path / "themes")
+    first = _convert(pack, tmp_path, older)
+    assert first.selected_name == "Alpha + Beta" and tried
+    second = conversion.convert_older_themes(**{key: older[key] for key in ("ui", "widget_theme")}, stored=first.root,
+                                             profile_dir=tmp_path, folders=folders)
+    assert second.root is None
+    named = {entry.name: project_appearance(entry.theme) for entry in build_appearance_catalog(folders).entries
+             if entry.user_owned}
+    assert set(named) == {"Alpha + Beta", "My Own [Smoked]"} and draws(named["My Own [Smoked]"], mine)
+
+
 # Two starts at once -------------------------------------------------------------------------------------------------------
 
 def test_a_write_windows_refuses_because_the_other_start_did_it_is_done(pack, tmp_path, monkeypatch):

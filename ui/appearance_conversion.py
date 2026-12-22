@@ -346,9 +346,9 @@ def _write_backup(profile_dir: Path, older_values: Mapping[str, Any], files: Map
     content["manifest.json"] = manifest                    # last: a folder with a manifest is a whole backup
     for name, data in content.items():
         target = folder / name
-        if not target.is_file() or target.read_bytes() != data:
+        if not target.is_file() or patiently(target.read_bytes) != data:
             _write_and_check(target, lambda: atomic_write_bytes(target, data, durable=True),
-                             lambda: target.read_bytes() == data)
+                             lambda: patiently(target.read_bytes) == data)
     return folder_name
 
 
@@ -359,7 +359,7 @@ def _backup_files(files: OlderFiles, paths: Sequence[Path], needed: Sequence[Pat
     for number, root in enumerate(files.roots):
         for path in sorted({path for path in (*paths, *needed) if path.is_relative_to(root)}):
             try:
-                data = path.read_bytes()
+                data = patiently(path.read_bytes)
             except OSError as exc:
                 if path in needed:
                     raise

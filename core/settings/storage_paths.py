@@ -19,7 +19,8 @@ root here to the one shared ``SRPSS`` folder::
     ├── preset_recovery/        (before-images of a failed preset-replacement rollback)
     ├── themes/                 (the user's own Appearance Themes)
     ├── state/
-    │   └── feed_health.json
+    │   ├── feed_health.json
+    │   └── older_themes.json   (which older theme files are converted)
     └── steam/
         ├── credentials.bin
         ├── credential_meta.json
