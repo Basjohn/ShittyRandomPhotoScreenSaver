@@ -158,11 +158,11 @@ float mapNear(vec3 p, inout int id, float d) {
         const vec3 OUT = vec3(0.864, 0.0, -0.503);
         float t = capsule(a, vec3(0, 0.70, 0), vec3(0, 9.0, 0), 0.064);
         vec3 lip = OUT * 0.22 + vec3(0, 0.42, 0), dir = normalize(OUT * 0.20 - vec3(0, 0.13, 0)), start = vec3(0, 0.64, 0), turn_ = lip - dir * 0.19, was = start;
-        for (int i = 1; i <= 5; ++i) { float k = float(i) / 5.0; vec3 at = mix(mix(start, turn_, k), mix(turn_, lip, k), k); t = smin(t, capsule(a, was, at, 0.0615), 0.008); if (i == 2 || i == 4) { vec3 way = normalize(at - was); t = min(t, max(length(a - at) - 0.0655, abs(dot(a - at, way)) - 0.0028)); } was = at; }
+        for (int i = 1; i <= 5; ++i) { float k = float(i) / 5.0; vec3 at = mix(mix(start, turn_, k), mix(turn_, lip, k), k); t = smin(t, capsule(a, was, at, 0.0615), 0.008); if (i == 3) { vec3 way = normalize(at - was); t = min(t, max(length(a - at) - 0.0655, abs(dot(a - at, way)) - 0.0028)); } was = at; }
         float beyond = dot(a - lip, dir);
         t = max(t, beyond);
         t = max(t, -(length(a - lip - dir * beyond) - 0.0525 + max(-beyond - 0.12, 0.0)));
-        t = min(t, max(abs(length(a - lip - dir * beyond) - 0.0610) - 0.0055, abs(beyond + 0.012) - 0.012));
+        t = min(t, max(abs(length(a - lip - dir * beyond) - 0.0592) - 0.0050, abs(beyond + 0.006) - 0.006));
         for (int i = 0; i < 2; ++i) { float y = i == 0 ? 0.72 : 1.30; t = min(t, tube(a - vec3(0, y, 0), 0.0725, 0.020) - 0.004); }
         t += 0.0045 * (vnoise3(p * vec3(7.0, 4.0, 7.0)) - 0.5) - 0.0016 * smoothstep(0.80, 0.92, vnoise3(p * vec3(150.0, 110.0, 150.0)));
         if (t < d) { d = t; id = ZINC; }
@@ -242,11 +242,11 @@ float mapFar(vec3 p, inout int id, float d) {
     a = g; a.y = abs(a.y + 0.30); bars = min(bars, box(a, vec3(0.62, 0.015, 0.022), 0.004));
     if (bars * OFF < d) { d = bars * OFF; id = FRAME; }
     // what stands about: bollards at the corner, two bins by the door
-    vec3 b = q - vec3(0.85, 0.36, -1.0); b.z -= 1.15 * clamp(round(b.z / 1.15), 0.0, 5.0); float thing = tube(b, 0.045, 0.30) - 0.01; thing = min(thing, tube(b - vec3(0, 0.20, 0), 0.058, 0.02));
+    vec3 b = q - vec3(0.85, 0.36, -1.0); b.z -= 1.9 * clamp(round(b.z / 1.9), 0.0, 2.0); float thing = tube(b, 0.045, 0.30) - 0.01; thing = min(thing, tube(b - vec3(0, 0.20, 0), 0.058, 0.02));
     b = q - vec3(0.34, 0.42, 5.2); b.z -= 0.52 * clamp(round(b.z / 0.52), 0.0, 1.0); thing = min(thing, box(b, vec3(0.20 + 0.05 * b.y, 0.36, 0.20 + 0.05 * b.y), 0.03)); thing = min(thing, box(b - vec3(0.02, 0.38, 0), vec3(0.26, 0.025, 0.24), 0.02));
     if (thing * OFF < d) { d = thing * OFF; id = POST; }
     for (int i = 0; i < TOWERS; ++i) { float far = tower(p - vec3(TOWER_AT[i].x, 0.0, TOWER_AT[i].y), TOWER_SIZE[i], i); if (far < d) { d = far; id = HOUSE; } }
-    if (!gCoarse) { const vec2 FAR_POST[6] = vec2[6](vec2(33.6, 66.0), vec2(33.0, 98.0), vec2(20.5, 84.0), vec2(-19.0, 68.0), vec2(28.5, 66.2), vec2(36.7, 65.2)); for (int i = 0; i < 6; ++i) { vec2 at = FAR_POST[i] + vec2(-0.9, 0.0); float far = tube(p - vec3(at.x, 2.5, at.y), 0.07, 2.6); far = min(far, capsule(p, vec3(at.x, 5.1, at.y), vec3(FAR_POST[i].x, 5.2, at.y), 0.045)); if (far < d) { d = far; id = POST; } } }
+    if (!gCoarse) { const vec2 FAR_POST[6] = vec2[6](vec2(33.6, 66.0), vec2(33.0, 98.0), vec2(20.5, 84.0), vec2(-19.0, 68.0), vec2(28.5, 66.2), vec2(36.7, 65.2)); for (int i = 0; i < 6; ++i) { vec2 at = FAR_POST[i] + vec2(-0.9, 0.0); float far = tube(p - vec3(at.x, 2.5, at.y), 0.10, 2.6); far = min(far, capsule(p, vec3(at.x, 5.1, at.y), vec3(FAR_POST[i].x, 5.2, at.y), 0.045)); if (far < d) { d = far; id = POST; } } }
     // lamp posts with their arms and hoods; the signal's mast
     for (int i = 0; i < 5; ++i) {
         vec3 l = LAMP[i].at; bool signal = i == 3; float side = i == 2 ? 1.0 : -1.0;
@@ -361,9 +361,9 @@ Stuff stuffAt(vec3 p, inout int id, float t) {
         if (id == KERB) s.rough = mix(1.0, s.rough, smoothstep(0.86, 0.995, s.normal.y));
         s.colour *= 1.0 - 0.9 * joint; s.f0 *= 1.0 - 0.9 * joint;
         s.normal = normalize(s.normal + 0.16 * (vec3(vnoise3(p * 120.0), vnoise3(p * 120.0 + 31.0), vnoise3(p * 120.0 + 57.0)) - 0.5) / (1.0 + t * t * 0.05));
-        s.rough = 0.7; s.rough = s.rough; s.normal = normalize(mix(s.normal, vec3(0, 1, 0), 0.6 * joint)); float low_ = min(je.x, je.y); s.film = (1.0 - 0.92 * joint) * mix(0.45, 1.0, smoothstep(0.014, 0.05, low_)) * mix(0.30, 0.92, smoothstep(0.40, 0.56, fbm(p.xz * 2.2 + 2.0))) * smoothstep(-0.0, 0.12, -edge.x);
+        s.rough = 0.7; s.rough = s.rough; s.normal = normalize(mix(s.normal, vec3(0, 1, 0), 0.6 * joint)); float low_ = min(je.x, je.y); s.film = (1.0 - 0.92 * joint) * mix(0.22, 1.0, smoothstep(0.014, 0.05, low_)) * mix(0.30, 0.92, smoothstep(0.40, 0.56, fbm(p.xz * 2.2 + 2.0))) * smoothstep(-0.0, 0.12, -edge.x);
         s.glow = s.colour * vec3(0.062, 0.082, 0.098) * (0.4 + 0.6 * s.normal.y) * exp(-0.10 * t);
-        if (id == SLAB) { float at_ = min(je.x, je.y), lip_ = smoothstep(0.008, 0.013, at_) * smoothstep(0.027, 0.016, at_) * smoothstep(0.35, 0.62, vnoise(p.xz * 13.0 + 5.0)) * (0.4 + 1.2 * vnoise(p.xz * 90.0)); s.glow += (vec3(0.0085, 0.0095, 0.0105) + AMBER * vec3(0.010, 0.012, 0.016)) * lip_; }      // a wet edge
+        if (id == SLAB) { float at_ = min(je.x, je.y), lip_ = smoothstep(0.008, 0.013, at_) * smoothstep(0.027, 0.016, at_) * smoothstep(0.35, 0.62, vnoise(p.xz * 13.0 + 5.0)) * (0.4 + 1.2 * vnoise(p.xz * 90.0)); s.glow += (vec3(0.0160, 0.0172, 0.0180) + AMBER * vec3(0.010, 0.012, 0.016)) * lip_; }      // a wet edge
         // moss in the seams at the back edge
         float moss = smoothstep(0.60, 0.75, fbm3(p * 7.0) + 0.25 * smoothstep(0.02, 0.0, s.normal.y - 0.9));
         s.colour = mix(s.colour, vec3(0.040, 0.052, 0.012), moss * 0.45);
@@ -374,7 +374,7 @@ Stuff stuffAt(vec3 p, inout int id, float t) {
     } else if (id == ZINC) {
         vec3 a = p - PIPE; vec2 rim = normalize(a.xz + 1e-5); float run = fbm3(vec3(rim * 4.0, p.y * 0.7) + 3.0), streak = fbm3(vec3(rim * 15.0, p.y * 1.1)), fine = vnoise3(vec3(rim * 46.0, p.y * 2.2));
         float collar = min(abs(p.y - PIPE.y - 0.72), abs(p.y - PIPE.y - 1.30)), rust = smoothstep(0.58, 0.74, fbm3(p * vec3(19.0, 8.0, 19.0) + 2.0) + 0.20 * smoothstep(0.075, 0.030, collar) + 0.10 * smoothstep(0.55, 0.36, a.y));
-        s.glow = (vec3(0.90, 0.30, 0.060) * 0.34 * smoothstep(0.78, 0.95, s.normal.x) * smoothstep(-0.05, 0.10, s.normal.y + 0.06) * smoothstep(1.0, 0.95, s.normal.x) + vec3(0.010, 0.017, 0.022) * smoothstep(-0.2, -0.95, s.normal.x) + vec3(0.052, 0.056, 0.060) * exp(-pow((s.normal.x - 0.25) / 0.45, 2.0))) * (0.35 + 0.9 * streak) * (0.6 + 0.6 * fine) * (1.0 - 0.6 * rust); s.film = 0.0; s.soak = 0.5;
+        s.glow = (vec3(0.90, 0.30, 0.060) * 0.34 * smoothstep(0.78, 0.95, s.normal.x) * smoothstep(-0.05, 0.10, s.normal.y + 0.06) * smoothstep(1.0, 0.95, s.normal.x) + vec3(0.010, 0.017, 0.022) * smoothstep(-0.2, -0.95, s.normal.x) + vec3(0.058, 0.046, 0.036) * exp(-pow((s.normal.x - 0.35) / 0.42, 2.0))) * (0.35 + 0.9 * streak) * (0.6 + 0.6 * fine) * (1.0 - 0.6 * rust); s.film = 0.0; s.soak = 0.5;
         float bead = smoothstep(0.80, 0.90, vnoise3(p * vec3(150.0, 110.0, 150.0)));
         s.colour = mix(vec3(0.020), vec3(0.075, 0.034, 0.016) * (0.5 + 0.9 * vnoise3(p * 60.0)), rust); s.f0 = mix(0.30, 0.07, 0.85 * rust) * (0.45 + 0.60 * smoothstep(0.32, 0.62, streak)) * (0.80 + 0.35 * fine) * (1.0 - 0.35 * smoothstep(0.50, 0.66, run)) + 0.03;
         s.rough = mix(0.58, 0.80, smoothstep(0.35, 0.62, streak)) + 0.15 * rust; s.rough = mix(s.rough, 0.22, bead); 
@@ -383,12 +383,12 @@ Stuff stuffAt(vec3 p, inout int id, float t) {
         float g = fbm3(p * 17.0), fine = vnoise3(p * 130.0), pit = 0.5 * smoothstep(0.80, 0.94, vnoise3(p * 110.0)), cloud = fbm3(p * vec3(2.6, 1.5, 2.6) + 3.0);
         float stain = smoothstep(0.56, 0.72, fbm3(vec3(p.x * 24.0, p.y * 0.8, p.z * 24.0) + 6.0)) * smoothstep(0.40, 0.62, fbm3(vec3(p.x * 6.0, p.y * 1.3, p.z * 6.0) + 21.0));
         float beside = exp(-pow((p.x - PIPE.x + 0.150) / 0.090, 2.0)) * smoothstep(0.42, 0.62, p.y), ledge = smoothstep(0.84, 0.90, p.y) * smoothstep(1.02, 0.91, p.y), foot = smoothstep(0.34, 0.14, p.y);
-        s.colour = vec3(0.090, 0.074, 0.065) * (0.70 + 0.55 * cloud) * (0.62 + 0.65 * g) * (0.70 + 0.60 * fine) * (1.0 - pit) * (1.0 - 0.50 * stain) * mix(0.50, 1.0, smoothstep(0.10, 1.00, p.y)) * (1.0 - 0.78 * beside);
+        s.colour = vec3(0.090, 0.074, 0.065) * (0.84 + 0.32 * cloud) * (0.80 + 0.36 * g) * (0.74 + 0.52 * fine) * (1.0 - pit) * (1.0 - 0.50 * stain) * mix(0.72, 1.0, smoothstep(0.10, 1.00, p.y)) * (1.0 - 0.78 * beside);
         float moss = smoothstep(0.42, 0.55, fbm3(p * vec3(13.0, 9.0, 13.0) + 8.0) + 0.10 * max(ledge, foot)) * max(ledge, 0.8 * foot) * smoothstep(0.25, 0.6, vnoise3(p * 70.0));
         s.colour = mix(s.colour, vec3(0.050, 0.054, 0.016) * (0.2 + 1.6 * vnoise3(p * 150.0)), 0.9 * moss);
-        vec2 to_ = (p.xy - vec2(-0.40, 2.05)) * vec2(1.7, 0.85); float gleam = pow(vnoise3(vec3(p.x * 170.0, p.y * 40.0, p.z * 170.0)), 3.0) * smoothstep(0.35, 0.65, fbm3(vec3(p.x * 14.0, p.y * 2.2, p.z * 14.0) + 2.0)), lamp_ = exp(-1.3 * dot(to_, to_));
-        s.glow = s.colour * (vec3(0.082, 0.084, 0.086) + AMBER * vec3(0.80, 0.98, 1.9) * (0.50 * lamp_ + 0.42 * smoothstep(0.55, 0.95, s.normal.x))) + (AMBER * vec3(0.300, 0.350, 0.560) * lamp_ + vec3(0.0085, 0.0105, 0.0118)) * gleam * (1.0 - 0.8 * beside)
-               + (vec3(0.020, 0.025, 0.029) + AMBER * 0.022) * smoothstep(0.45, 0.85, s.normal.y) * smoothstep(0.70, 0.80, p.y) * (0.3 + 1.2 * g) + vec3(0.0040, 0.0052, 0.0058) * exp(-3.0 * p.y);      // spray hangs before its foot
+        vec2 to_ = (p.xy - vec2(-0.40, 2.05)) * vec2(1.7, 0.85); float gleam = pow(vnoise3(vec3(p.x * 170.0, p.y * 40.0, p.z * 170.0)), 3.0) * smoothstep(0.35, 0.65, fbm3(vec3(p.x * 14.0, p.y * 2.2, p.z * 14.0) + 2.0)), lamp_ = exp(-max(-0.24 - p.x, 0.0) / 0.26) * mix(0.55, 1.0, smoothstep(0.1, 1.6, p.y));
+        s.glow = s.colour * (vec3(0.112, 0.118, 0.124) + AMBER * vec3(0.80, 0.98, 1.9) * (1.05 * lamp_ + 0.90 * smoothstep(0.55, 0.95, s.normal.x))) + (AMBER * vec3(0.200, 0.235, 0.380) * lamp_ + vec3(0.0040, 0.0050, 0.0058)) * gleam * (1.0 - 0.8 * beside)
+               + (vec3(0.020, 0.025, 0.029) + AMBER * vec3(0.10, 0.12, 0.18) * lamp_) * smoothstep(0.45, 0.85, s.normal.y) * smoothstep(0.70, 0.80, p.y) * (0.3 + 1.2 * g) + vec3(0.0058, 0.0072, 0.0082) * exp(-2.4 * p.y);      // spray hangs before its foot
         s.rough = mix(mix(0.62, 0.30, stain), 0.95, moss); s.f0 = mix(0.04, 0.065, stain); s.film = 0.0;
         s.normal = normalize(s.normal + 0.30 * (vec3(fbm3(p * 60.0), fbm3(p * 60.0 + 31.0), fbm3(p * 60.0 + 57.0)) - 0.47));
     } else if (id == HOUSE) {
@@ -431,10 +431,10 @@ Stuff stuffAt(vec3 p, inout int id, float t) {
     return s;
 }
 // ---- light
-vec3 night(vec3 v) { return mix(vec3(0.0022, 0.0028, 0.0033), vec3(0.0024, 0.0030, 0.0035), smoothstep(0.05, 0.5, v.y)); }      // what the eye sees over the roofs; the road's water keeps the paler one
+float cool(vec3 o, vec3 v) { return smoothstep(0.80, 0.995, dot(v, normalize(LAMP[3].at - o))); }
+vec3 night(vec3 v) { return mix(vec3(0.0022, 0.0028, 0.0033), vec3(0.0024, 0.0030, 0.0035), smoothstep(0.05, 0.5, v.y)) + mix(vec3(0.0060, 0.0064, 0.0066), vec3(0.0085, 0.0155, 0.0200), cool(vec3(0.6, 1.5, 0.0), v)) * exp(-5.5 * max(v.y, 0.0)); }      // what the eye sees over the roofs; the road's water keeps the paler one
 vec3 sky(vec3 v) { float up = max(v.y, 0.0); return mix(vec3(0.0120, 0.0165, 0.0200), vec3(0.0160, 0.0185, 0.0215), smoothstep(0.0, 0.35, up)) * 1.5; }
 // What the wet air between here and there holds of each lamp: the light along the ray, in closed form.
-float cool(vec3 o, vec3 v) { return smoothstep(0.80, 0.995, dot(v, normalize(LAMP[3].at - o))); }
 vec3 mist(vec3 o, vec3 v, float t) {      // nothing near; far down the street it swallows the houses
     float far = max(min(t, 110.0) - 9.0, 0.0), near = min(t, 9.0), low = exp(-max(o.y + v.y * min(t, 60.0) * 0.6, 0.0) * 0.10); return mix(vec3(0.0120, 0.0128, 0.0132), vec3(0.0066, 0.0235, 0.0345), cool(o, v)) * (1.0 - exp(-0.021 * far - 0.016 * near)) * mix(0.45, 1.6, low);
 }
@@ -532,7 +532,7 @@ vec3 trace(vec3 o, vec3 v) {
             float t2, past = hop == 0 && id == WALL && p.z > 3.5 ? 1.2 : 0.0; if (seek(p + w * past, w, far - 0.45 - past, t2) && t2 < far - 0.5 - past) continue;      // the near post draws no ruled line on the pier
             if (hop == 0) gReach[i] = 4.0;
             vec3 add = through * f * LAMP[i].light * clear(far) / (pl + pb) * (hop == 0 ? 4.0 : float(LAMPS));
-            if (hop == 0 && (i == 5 || i == 7)) { if (id == ZINC) add *= 0.20; else if (id == WALL) add *= 0.45; else if (id == SLAB || id == KERB) add = mix(add, dot(add, vec3(0.33)) * vec3(0.92, 1.0, 1.08), 0.45) * 0.72; } sum += tame(add, hop > 0 ? 1.4 : gFar > 30.0 ? 1.5 : 400.0);
+            if (hop == 0 && (i == 5 || i == 7)) { if (id == ZINC) add *= 0.20; else if (id == WALL) add *= 0.16; else if (id == SLAB || id == KERB) add = mix(add, dot(add, vec3(0.33)) * vec3(0.92, 1.0, 1.08), 0.45) * 0.72; } sum += tame(add, hop > 0 ? 1.4 : gFar > 30.0 ? 1.5 : 400.0);
         }
         vec3 w;
         if (rnd() < q.mirror) w = reflect(v, bend(n, v, q.a));
