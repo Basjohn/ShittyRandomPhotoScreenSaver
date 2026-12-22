@@ -236,3 +236,54 @@ def test_what_draws_on_the_card_reads_the_cards_pixels_and_the_scene_its_own():
     backdrop = member_name("backdrop", "uFrameSize")
     assert scaled[backdrop][0] < plain[backdrop][0] and scaled[backdrop][1] < plain[backdrop][1]
     assert scaled["u_defocus_radius"] == plain["u_defocus_radius"] if "u_defocus_radius" in plain else True
+
+
+def test_each_upscaler_draws_the_whole_scene_at_a_size_off_the_bucket(native_core):
+    """Real frames at 1000 x 600 (two thirds: 667 x 400, no multiple of 64): what the upscaler reads is allocated at
+    that size, the step refuses nothing, and the card shows the native frame's scene. On 22 Dec the step refused every
+    such frame, and the card showed its bubbles over black."""
+    import json
+
+    import numpy as np
+
+    from core.settings.visualizer_presets import resolve_visualizer_activation_payload
+    from rendering.native.extruded_bubble_upscale import SCALE
+    from rendering.native.scene_targets import scaled_scene_pixels
+    from rendering.quick.visualizer.native_capture import CaptureIdentity, NativeFrameCapture
+    from ui.studio.adapter import fill_extent
+    from ui.studio.native_viewport import studio_presentation, studio_snapshot
+    from ui.studio.registry import create_adapter
+    from widgets.spotify_visualizer.presentation_geometry import CANONICAL_VISUALIZER_BASELINE_VIEWPORT_SIZE
+
+    mode, size = "extruded_bubble", (1000, 600)
+    values = dict(resolve_visualizer_activation_payload({"mode": mode}, mode=mode).resolved_config)
+    extent = fill_extent(CANONICAL_VISUALIZER_BASELINE_VIEWPORT_SIZE, size[0] / size[1])
+    presentation = studio_presentation(mode, tuple(map(float, size)), extent, (), dpr=1.0)
+    evaluator = create_adapter(mode).create_evaluator()
+    evaluator.select(evaluator.fixtures()[0].id)
+    module = native_core.module
+    capture, shown = NativeFrameCapture(), {}
+    module.stage_control("upscale_wait_ready", True)
+    try:
+        for start, method in enumerate(("Native", "DLSS", "FSR")):
+            for step in range(4):                                  # an upscaler's first frames gather its history
+                frame = evaluator.evaluate(2.0 + step / 90.0, {**values, "scene3d_render_method": method})
+                rows = capture.capture(studio_snapshot(frame, presentation, start * 10 + step + 1), CaptureIdentity(mode),
+                                       size, dpr=1.0)
+            shown[method] = np.asarray(rows[..., :3], np.float32).copy()
+            state = capture.route._content.item.state()
+            assert not state.get("last_reason"), (method, state["last_reason"])
+            targets = {t["name"]: t for t in state["scene_targets"]["targets"]}
+            assert ("motion" in targets) is (method != "Native")
+            if method != "Native":
+                assert tuple(targets["scene"]["allocation"]) == scaled_scene_pixels(*size, SCALE), method
+        assert json.loads(module.upscale_state())["evaluated"] > 0
+    finally:
+        module.stage_control("upscale_wait_ready", False)
+        capture.close()
+        evaluator.release()
+    level = shown["Native"].mean()
+    assert level > 2.0
+    for method in ("DLSS", "FSR"):
+        assert abs(shown[method].mean() - level) < 0.1 * level, method
+        assert np.abs(shown[method] - shown["Native"]).mean() < 0.25 * level, method

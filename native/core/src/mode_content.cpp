@@ -295,18 +295,17 @@ bool scaledSceneCard(const ModeProgram &program, const ModeCard &sceneCard, cons
         return false;
     const int sw = qMax(1, (2 * iw * n + d) / (2 * d));
     const int sh = qMax(1, (2 * ih * n + d) / (2 * d));
-    const QSize size(bucketPixels(sw), bucketPixels(sh));
-    // The scaled target's pixel (tx, ty) (top-first rows, its content at the allocation's bottom left) is the scene's
-    // (tx * iw / sw, (H - ih) + (ty - (Hs - sh)) * ih / sh): window_from_target is the scene's after that map.
+    const QSize size(sw, sh);                 // ABI 85: exact, so an upscaler's input starts at its image's first row
+    // The scaled target's pixel (tx, ty) (top-first rows) is the scene's (tx * iw / sw, (H - ih) + ty * ih / sh): window_from_target is the scene's after that map.
     const double ax = double(iw) / double(sw);
     const double ay = double(ih) / double(sh);
-    const double by = double(sceneSize.height() - ih) - double(size.height() - sh) * ay;
+    const double by = double(sceneSize.height() - ih);
     const double *w = sceneCard.windowFromTarget;
     const double scaled[6] = { w[0] * ax, w[1] * ay, w[1] * by + w[2], w[3] * ax, w[4] * ay, w[4] * by + w[5] };
     for (int i = 0; i < 6; ++i)
         scaledCard->windowFromTarget[i] = scaled[i];
     scaledCard->sceneItem[0] = 0.0;
-    scaledCard->sceneItem[1] = double(size.height() - sh);
+    scaledCard->sceneItem[1] = 0.0;
     scaledCard->sceneItem[2] = double(sw);
     scaledCard->sceneItem[3] = double(sh);
     *scaledSize = size;

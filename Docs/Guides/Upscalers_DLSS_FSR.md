@@ -448,13 +448,14 @@ Extruded Bubble's P1-P2.3 found:
         render thread at a size change (deferred destroy as a feature's). FFX reads and writes from (0, 0) while the
         card sits at its allocation's bottom left (bucketed, so its base is usually nonzero): there FSR writes a scratch
         image, copied back. **ABI 85 (22 Dec): a scaled target is allocated at its exact size**, so both methods read
-        every input from its image's first row, and an input of any other size is refused. Before, FSR copied its three
-        inputs, and DLSS was told their base (32 rows at 4K: 1440 in 1472) but drew wrongly from it: notched kelp stalks
-        and a speckled leaf tip on Extruded Bubble's preset 9. Output 2176 (input base 21) was wrong too, 2112 (base 0)
-        clean, FSR clean on the same images. Its flags as DLSS's inputs are (HDR linear colour, depth not inverted); its
-        jitter sign measured as DLSS's was; the camera's near, far and vertical field of view read each frame from the
-        projection the step names (`"camera": "<pass>.<member>"`: Extruded Bubble's `scene_motion.shells_u_projection`,
-        GL-style, so near `P14 / (P10 - 1)`, far `P14 / (P10 + 1)`, the field `2 atan(1 / P5)`).
+        every input from its image's first row, and an input of any other size is refused, its frame lifted instead (a
+        refused frame drew no scene at all until 22 Dec). Before, FSR copied its three inputs, and DLSS was told their
+        base (32 rows at 4K: 1440 in 1472) but drew wrongly from it: notched kelp stalks and a speckled leaf tip on
+        Extruded Bubble's preset 9. Output 2176 (input base 21) was wrong too, 2112 (base 0) clean, FSR clean on the
+        same images. Its flags as DLSS's inputs are (HDR linear colour, depth not inverted); its jitter sign measured as
+        DLSS's was; the camera's near, far and vertical field of view read each frame from the projection the step names
+        (`"camera": "<pass>.<member>"`: Extruded Bubble's `scene_motion.shells_u_projection`, GL-style, so near
+        `P14 / (P10 - 1)`, far `P14 / (P10 + 1)`, the field `2 atan(1 / P5)`).
      4. *The row.* Native | DLSS | FSR; FSR disabled with the ability's reason where the run lacks it; NGX or FFX
         prepared at launch for the method a mode draws.
      Proof: the FSR frames' PSNR and 3x crops against native and DLSS on the 4K Kelp orbit takes, ghosting on the

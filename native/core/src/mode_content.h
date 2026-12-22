@@ -324,8 +324,7 @@ struct ModeProgram;
 bool sceneAnchor(const ModeProgram &program, const ModeCard &card, const QSize &surface, ModeCard *sceneCard,
                  QSize *sceneSize);
 // ABI 69 (Docs/Guides/Upscalers_DLSS_FSR.md): the scene's card at the program's scale (ModeProgram::sceneScale, n/d of its
-// scaled targets): the content round(item * n / d) a side (half up), bucketed as the scene is, at the allocation's bottom
-// left; its window map takes the scaled content exactly onto the scene's (each axis by its own ratio), so the core's
+// scaled targets): the content round(item * n / d) a side (half up), which is its allocation too (ABI 85); its window map takes the scaled content exactly onto the scene's (each axis by its own ratio), so the core's
 // triangle reads the same item uv. False (nothing scaled) without a scaled target or a scene content.
 bool scaledSceneCard(const ModeProgram &program, const ModeCard &sceneCard, const QSize &sceneSize, ModeCard *scaledCard,
                      QSize *scaledSize);

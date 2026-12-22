@@ -165,8 +165,16 @@ bool SceneUpscale::record(QRhi *rhi, QRhiCommandBuffer *cb, const SceneUpscaleFr
         calls.emplace(f.method, true);
     if (!calls || !calls->held())
         return lift(cb, f, error);
-    if (f.method == UpscaleMethod::Fsr)
-        return recordFsr(rhi, cb, f, edge, error);
+    if (f.method == UpscaleMethod::Fsr ? recordFsr(rhi, cb, f, edge, error) : recordDlss(cb, f, edge, error))
+        return true;
+    // The method failed or was refused: its reason stands, and the card shows the lifted scene, never a black one.
+    QString unlifted;
+    lift(cb, f, &unlifted);
+    return false;
+}
+
+bool SceneUpscale::recordDlss(QRhiCommandBuffer *cb, const SceneUpscaleFrame &f, qint64 edge, QString *error)
+{
     if (!ensureView(m_views[0], f.colour, false, edge, error) || !ensureView(m_views[1], f.depth, true, edge, error)
         || !ensureView(m_views[2], f.motion, false, edge, error) || !ensureView(m_views[3], f.out, false, edge, error))
         return false;
@@ -190,7 +198,7 @@ bool SceneUpscale::record(QRhi *rhi, QRhiCommandBuffer *cb, const SceneUpscaleFr
             m_feature = nullptr;
         }
         unsigned created = 0;
-        m_feature = dlssCreateFeature(device, vcb, f.render, f.card, f.quality, &created);
+        m_feature = dlssCreateFeature(m_device, vcb, f.render, f.card, f.quality, &created);
         if (!m_feature) {
             cb->endExternal();
             *error = QStringLiteral("DLSS made no feature for %1 x %2 to %3 x %4 (NGX 0x%5): %6")

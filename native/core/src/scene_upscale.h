@@ -56,7 +56,8 @@ public:
 
     // Inside the frame, outside any pass (the caller has flushed its pending updates): the evaluate recorded between
     // beginExternal and endExternal, the textures' layouts handed back to QRhi. `edge`: the window's frame edge (what a
-    // retired view or feature is stamped with). False with the reason (nothing recorded).
+    // retired view or feature is stamped with). False with the reason: where the method failed or was refused the scene is
+    // lifted all the same, so the card is never black.
     bool record(QRhi *rhi, QRhiCommandBuffer *cb, const SceneUpscaleFrame &frame, qint64 edge, QString *error);
     // The feature and views retired (the content goes, or its program changed): stamped with `edge`, released once the
     // frames in flight are done, or at the device's idle.
@@ -82,6 +83,8 @@ private:
     // The scaled scene's content blitted onto the card's, bilinearly (no DLSS this frame).
     bool lift(QRhiCommandBuffer *cb, const SceneUpscaleFrame &f, QString *error);
     void retireView(View &view, qint64 edge);
+    // DLSS's frame (the caller holds its call scope); false with the reason, the out untouched or unfinished.
+    bool recordDlss(QRhiCommandBuffer *cb, const SceneUpscaleFrame &f, qint64 edge, QString *error);
     // ABI 79: FSR's frame (the caller holds FSR's call scope), and the scratch image it writes
     // at `size` (made again at a change; the old one released after the frames in flight).
     bool recordFsr(QRhi *rhi, QRhiCommandBuffer *cb, const SceneUpscaleFrame &f, qint64 edge, QString *error);
