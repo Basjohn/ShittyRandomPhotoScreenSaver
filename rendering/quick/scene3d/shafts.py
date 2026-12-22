@@ -7,8 +7,8 @@ hands the target a ``ShaftLight`` (where the light is on screen, how far the ray
 
 ``LightShafts.apply`` turns the source into rays on the resolved target: a half-size downsample that resolves the
 samples, then two radial gathers toward the light. The first averages 16 taps over ``reach`` of each pixel's way to
-the light; the second averages 16 taps of that over a sixteenth of the reach, filling the gaps between the first's
-taps, so the rays are smooth (256 effective taps) without jitter. A pixel near the light gathers mostly source and
+the light, each the same share nearer it than the last; the second averages 16 taps over one such share, so it fills
+the gaps between the first's exactly and the rays are smooth (256 effective taps) without jitter. A pixel near the light gathers mostly source and
 is bright; further out only the share of its way that crosses the source lights it, so rays thin with distance and
 end where ``reach`` stops short of the source. The composite adds them in the shafts' colour (see
 ``target._with_shafts``). Levels are half-size R16F from the target's allocation bucket, dropped with it; nothing
@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from OpenGL import GL as gl
 
 from rendering.gl_programs.scene3d_shafts import (
-    SHAFT_PROGRAMS, SHAFT_SAMPLES_PROGRAMS, SHAFT_TAPS, ShaftLight,
+    SHAFT_PROGRAMS, SHAFT_SAMPLES_PROGRAMS, SHAFT_TAPS, ShaftLight, fine_reach,
     DOWNSAMPLE_FRAGMENT as _DOWNSAMPLE_FRAGMENT,
     DOWNSAMPLE_SAMPLES_FRAGMENT as _DOWNSAMPLE_SAMPLES_FRAGMENT,
     DOWNSAMPLE_SAMPLES_BLOCK as _DOWNSAMPLE_SAMPLES_BLOCK,
@@ -81,12 +81,12 @@ class LightShafts:
         gl.glUseProgram(gather)
         reach = max(0.0, min(1.0, float(reach)))
         light = tuple(float(v) for v in light_uv)
-        with self._blocks.bound(_GATHER_BLOCK.pack({"uLight": light, "uReach": reach})) as rebind:
-            for target, read, span in ((second, first, reach), (first, second, reach / SHAFT_TAPS)):
+        with self._blocks.bound(_GATHER_BLOCK.pack({"uLight": light, "uReach": reach, "uThrow": 1.0})) as rebind:
+            for target, read, span in ((second, first, reach), (first, second, fine_reach(reach))):
                 gl.glBindFramebuffer(gl.GL_FRAMEBUFFER, target[1])
                 gl.glBindTexture(gl.GL_TEXTURE_2D, read[0])
                 if read is second:
-                    rebind(_GATHER_BLOCK.pack({"uLight": light, "uReach": span}))
+                    rebind(_GATHER_BLOCK.pack({"uLight": light, "uReach": span, "uThrow": 1.0}))
                 gl.glDrawArrays(gl.GL_TRIANGLES, 0, 3)
         return first[0]
 

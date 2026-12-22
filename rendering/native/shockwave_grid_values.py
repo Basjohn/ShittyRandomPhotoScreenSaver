@@ -42,8 +42,13 @@ STATE_MEMBERS: dict[str, frozenset] = {
         "uIdle", "uBarCount", "uBars", "uScroll", "uGlintLight", "uWaterReact", "uTime",
         "uTraceCount", "uTraceHeads", "uTraceDepths"},
     "skyline": _POSE | _REACTION_STATE | {"uMidband"},
-    "sky": _POSE | _CELESTIAL_TIME | {"uMidband", "uBeatPulse", "uBeatStarCount", "uBeatStarCells"},
+    "sky": _POSE | _CELESTIAL_TIME | {"uMidband", "uBeatPulse", "uBeatStarCount", "uBeatStarCells",
+                                        "uShaftDrift"},
 }
+#: How fast Separate Beams come and go: a new set of them every 22 s, each easing into the next.
+SHAFT_DRIFT = 0.045
+#: How the rays fall off with their way from the light at full Separate Beams (``uThrow``; 1: the plain mean of the way).
+BEAM_THROW = 0.55
 _NUMBERS = {"float": 1, "int": 1, "uint": 1, "bool": 1, "vec2": 2, "vec3": 3, "vec4": 4, "mat3": 9, "mat4": 16}
 _INTEGER = ("int", "uint", "bool")
 
@@ -250,6 +255,8 @@ def _all_values(logical: Any, geometry: dict, terms: dict | None = None) -> dict
     sky["uBeatStarCount"] = len(bursts)
     sky["uBeatStarCells"] = _padded((v for item in bursts for v in item), _array_numbers("sky", "uBeatStarCells"))
     sky["uShaftSpread"] = float(parameter(parameters, "shockwave_grid_sun_rays_spread"))
+    sky["uShaftBeams"] = float(parameter(parameters, "shockwave_grid_sun_rays_beams"))
+    sky["uShaftDrift"] = SHAFT_DRIFT * float(state.animation_time) if sky["uShaftBeams"] > 0.0 else 0.0
 
     bind_view(basin)
     ng.bind_celestial(basin, parameters, half_width, state.animation_time, view, state.sky_drift_time)
@@ -550,6 +557,8 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
             if member not in STATE_MEMBERS[program]:
                 out[member_name(program, member)] = _plain(value)
     out[member_name(RAYS_PROGRAM, "uReach")] = shaft_reach(parameters)
+    # Separate beams carry: they reach over the land and the water before them, where an even glow ends at the skyline.
+    out[member_name(RAYS_PROGRAM, "uThrow")] = 1.0 - (1.0 - BEAM_THROW) * float(parameter(parameters, "shockwave_grid_sun_rays_beams"))
     _samples, glow, _cells = ng.shockwave_quality(parameters)
     out["u_bloom_strength"] = float(1.4 * glow)
     out["u_hdr_exposure"] = 0.0
