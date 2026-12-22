@@ -127,7 +127,7 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
   is one curve for all colours. Standing it costs 0.5 ms at 1440p. Left: an orbit is a wipe of bands while the first
   sample is made; the texts baked to packs; the 4K figures. Evidence
   `.artifacts/evidence/visualizers/concrete_rain/native/20261222_first/`.
-- [ ] 3c. **The mode's plumbing** (record, settings, Settings page, Studio, capture and replay), its own agent.
+- [x] 3c. **The mode's plumbing** (22 Dec): record, settings, Settings page, Studio, capture and replay are merged.
 - [~] 4. **Rain, rings, splashes** (22 Dec, `rendering/gl_programs/concrete_rain.py`): streaks and splashes rolled from
   the clock in the vertex stage, each lit by the lamps nearly behind it; a splash asks the kept picture where the ground
   is. Audit of the first pair: quiet 8 and 8, heavy 7.5 and 7.5.
@@ -142,9 +142,13 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
 - [ ] 6. **The music**, over six recorded songs, voices first.
 - [~] 6b. **Back to the plate** (operator, 22 Dec: the plate is still better in everything but its splashes). Rebuilt:
   the corner house and nine blocks behind it with cut windows, lamps with hoods, soft far lights, a cold night with
-  amber only near a lamp, spray hanging over the road, a veil of far rain, a steel pipe with one bend, a pour of winding
-  ropes over churned foam, hits as bodies of water (`rendering/gl_programs/concrete_bodies.py`). It ends when the lead
-  and a strict audit against the plate are content.
+  amber only near a lamp, spray hanging over the road, a veil of far rain, a steel pipe with one bend; all thick
+  water is the liquid body. Then light and air as one (operator: items outside the atmosphere, thin rain, a house no
+  light reaches, the left side): the house stands turned with its lit side open to the eye, the air is dark and neutral
+  and blue only round the blue lights (`cool`), rain is lit in each lamp's cone (`shafts`), the wall and pipe take one
+  amber light from the street, every slab has its own wet face, a hit has two to four rings and none on stone. Strict
+  audits, plate then own: ninth 6 and 7, tenth 6.5 and 7, eleventh 7 and 7.5 (quiet 8). It ends when the lead and a
+  strict audit are content. Evidence `.artifacts/evidence/visualizers/concrete_rain/native/20261222_liquid/`.
 - [ ] 6c. **The alley** (Preset 2), same way, same bar.
 - [ ] 7. **All round and above**, then registration, Settings, Studio, two or three presets (amber night, neon side
   street, blue hour), cost, the live check.

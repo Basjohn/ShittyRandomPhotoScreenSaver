@@ -39,10 +39,10 @@ void main() {
     n -= POUR;
     if (n < MOUND) {      // it breaks into itself: a low heap that boils and runs out
         float every = mix(0.14, 0.34, own.x), now = u_water.x / every + 17.0 * own.y, t = fract(now), age = t * every; int turn = int(mod(floor(now), 65536.0)); vec3 r = roll(n, turn, 123), e = roll(n, turn, 124); bool drop = n % 7 == 0; if (own.z > (drop ? 1.0 : 0.16 + 0.42 * min(amount, 1.0))) { hide(); return; }      // one in seven leaps clear as a drop
-        float th = 6.2832 * r.x, near = drop ? 1.0 : pow(r.y, 0.7); vec2 to = vec2(cos(th), sin(th)), at = foot + (to * vec2(0.075) * near + out_ * (0.020 + 0.10 * e.z * e.z)) * much, way = normalize(to + out_ * 0.7); float fast = mix(0.10, 1.00, e.x * e.x) * much, hop = (drop ? mix(0.5, 1.5, e.y) : mix(0.03, 0.80, e.y * e.y * e.y) * (1.0 - 0.5 * near)) * much; if (drop) fast = mix(0.25, 0.95, e.x) * much; vec2 g = at + way * fast * age;
+        float th = 6.2832 * r.x, near = drop ? 1.0 : pow(r.y, 0.7); vec2 to = vec2(cos(th), sin(th)), at = foot + (to * vec2(0.066) * near + out_ * (0.020 + 0.085 * e.z * e.z)) * much, way = normalize(to + out_ * 0.7); float fast = mix(0.10, 1.00, e.x * e.x) * much, hop = (drop ? mix(0.5, 1.5, e.y) : mix(0.03, 0.80, e.y * e.y * e.y) * (1.0 - 0.5 * near)) * much; if (drop) fast = mix(0.25, 0.95, e.x) * much; vec2 g = at + way * fast * age;
         vec3 p = vec3(g.x, KERB_H + 0.004 + max(hop * age - 4.9 * age * age, 0.0), g.y), q = p - vec3(way.x * fast, hop - 9.8 * age, way.y * fast) * 0.006; q.y = max(q.y, KERB_H + 0.003);
         if (drop && p.y < KERB_H + 0.006) { hide(); return; } if (drop) { place(p - vec3(way.x * fast, hop - 9.8 * age, way.y * fast) * 0.003, p, mix(0.0035, 0.0100, r.z * r.z * r.z), 1.0, 0.0, 1.0); return; }
-        place(q, p, mix(0.0080, 0.0215, r.z * r.z) * mix(1.0, 0.42, near * near) * much, 0.80, mix(0.22, 0.02, near) * step(0.45, e.x) * (0.5 + e.x), 0.80 * smoothstep(0.0, 0.15, t) * smoothstep(1.0, 0.5, t)); return;
+        place(q, p, mix(0.0080, 0.0215, r.z * r.z) * mix(1.0, 0.42, near * near) * much, 0.85, mix(0.52, 0.10, near) * smoothstep(0.98, 0.70, near) * (0.35 + 0.65 * e.x), mix(0.92, 0.62, near) * smoothstep(0.0, 0.15, t) * smoothstep(1.0, 0.5, t)); return;
     }
     n -= MOUND;
     if (n < KERB) {      // runnels: fine, uneven, clinging to the stone; where most comes over a few let go of it
@@ -57,7 +57,7 @@ void main() {
         float every = mix(0.18, 0.55, own.x), now = u_water.x / every + 17.0 * own.y, t = fract(now), age = t * every; int turn = int(mod(floor(now), 65536.0)); vec3 r = roll(n, turn, 127), e = roll(n, turn, 128); if (amount <= 0.02 || own.z > 0.25 + 0.75 * min(amount, 1.0)) { hide(); return; }
         float z = 2.62 + 1.15 * r.x, there = exp(-pow((z - 3.02) / 0.34, 2.0)), off = 0.012 + (0.030 + 0.13 * there * e.z) * r.y; if (r.z > 0.18 + 0.82 * there) { hide(); return; } vec2 g = vec2(0.457 + 0.176 * z + off, z) + vec2(0.9, -0.35) * mix(0.02, 0.30, e.x * e.x) * age; float hop = mix(0.0, 0.26, e.y * e.y * e.y), edge_ = pavement(g).x, y = roadHeight(g, edge_) + 0.002 + max(hop * age - 4.9 * age * age, 0.0);
         vec2 pit = TURN * g - vec2(0.86, 2.95); float in_ = min(0.29 - abs(pit.x), 0.40 - abs(pit.y)); if (in_ > 0.0) y -= 0.6 * in_ + 5.0 * in_ * in_;      // through the bars
-        vec3 p = vec3(g.x, y, g.y); place(p - vec3(0.012, 0.0, -0.005), p, mix(0.0110, 0.0230, e.z * e.z), 0.26, 0.14 * e.y * smoothstep(0.05, 0.0, off), 0.46 * smoothstep(0.0, 0.2, t) * smoothstep(1.0, 0.5, t)); return;
+        vec3 p = vec3(g.x, y, g.y); place(p - vec3(0.012, 0.0, -0.005), p, mix(0.0110, 0.0230, e.z * e.z), 0.26, 0.34 * e.y * smoothstep(0.06, 0.0, off), 0.46 * smoothstep(0.0, 0.2, t) * smoothstep(1.0, 0.5, t)); return;
     }
     n -= BOIL; int which = n / EACH; n -= which * EACH; vec4 one = u_strikes[which]; float age = one.w; if (one.z <= 0.0 || age > 0.42) { hide(); return; }
     float strong = min(one.z, 2.0), grown = sqrt(strong), edge = pavement(one.xy).x, serial = floor(mod(abs(one.x * 7919.0) + abs(one.y * 104729.0), 8191.0)); own = h3(ivec3(int(serial), 5, 77)); float low = own.x < 0.40 ? (edge < 0.0 ? 1.12 : 0.80) : 1.0, fades = exp(-age / 0.30) * smoothstep(0.0, 0.012, age);
@@ -106,7 +106,7 @@ void main() {
     for (int i = 0; i < LAMPS; ++i) { vec3 l = LAMP[i].at - p; float away = length(l); l /= away; vec3 light = LIT(i) * PI * pow(LAMP[i].size / away, 2.0); if (i == 2) light *= smoothstep(-0.10, 0.40, p.x);      // the wall stands before that one
         if (i == 5 || i == 7) light = mix(light, dot(light, vec3(0.33)) * vec3(0.90, 1.0, 1.08), 0.6); vec3 half_ = normalize(l - v); float nl = max(dot(n, l), 0.0);
         got += light * (min(ggx(max(dot(n, half_), 0.0), 0.13) * smith(nv, max(nl, 1e-3), 0.13), 70.0) * fresnel(0.02, max(dot(half_, l), 0.0)) * nl * min(broken * broken, 1.4) + 1.8 * broken * smoothstep(0.002, 0.016, it.thick) * smoothstep(0.12, 0.62, nv) * pow(max(dot(bent, l), 0.0), 30.0)); sky += light * 0.36 * broken * broken * pow(max(dot(mirror_, l), 0.0), 9.0); all_ += light * (0.07 + 0.62 * nl); }
-    float air = it.air * smoothstep(0.0, 0.010, it.thick), bubbles = 0.55 + 0.9 * vnoise3(q + vec3(0.0, -90.0 * u_water.x, 0.0)); all_ = mix(all_, dot(all_, vec3(0.33)) * vec3(0.90, 1.0, 1.08), 0.45); vec3 white = (all_ * 0.62 + vec3(0.030, 0.040, 0.048)) * bubbles, c = behind * (1.0 - edge) + sky * edge * 1.9 + got * 1.9; c = mix(c, white + 0.5 * got, 0.70 * air);
+    float air = it.air * smoothstep(0.0, 0.010, it.thick), bubbles = 0.35 + 0.55 * vnoise3(q + vec3(0.0, -90.0 * u_water.x, 0.0)) + 0.75 * vnoise3(q * 0.36 + vec3(0.0, -30.0 * u_water.x, 0.0)); all_ = mix(all_, dot(all_, vec3(0.33)) * vec3(0.90, 1.0, 1.08), 0.45); vec3 white = (all_ * 0.44 + vec3(0.024, 0.031, 0.037)) * bubbles, c = behind * (1.0 - edge) + sky * edge * 1.9 + got * 1.9; c = mix(c, white + 0.5 * got, 0.70 * air);
     colour = vec4(mix(under.rgb, c * clear(it.far) + under.rgb * (1.0 - clear(it.far)) * 0.0, it.cover), 1.0);
 }
 """

@@ -52,7 +52,7 @@ void main() {
     }
     n -= SPILLING;      // and the finest hangs over it
     float every = mix(0.9, 1.6, own.x), now = u_water.x / every + 7.0 * own.y, t = fract(now); vec3 r = roll(n, int(mod(floor(now), 65536.0)), 102); vec3 p = vec3(foot.x, KERB_H + 0.03, foot.y) + vec3(out_.x, 0.0, out_.y) * (0.05 + 0.22 * t * r.x) + vec3(r.x - 0.5, 0.10 * r.y + 0.10 * t, r.z - 0.5) * vec3(0.30, 1.0, 0.20), v = p - eye; float far = length(v); v /= far;
-    stroke(pixelOf(p), pixelOf(p) + vec2(0.5, 0.0), mix(0.05, 0.12, r.y) * focal / far); vPlace.z = 1.0; vLight = vec4(around(p, v, ra, rb, 0.7) * 0.030 * much * sin(3.1416 * t), far - 0.10);
+    stroke(pixelOf(p), pixelOf(p) + vec2(0.5, 0.0), mix(0.05, 0.12, r.y) * focal / far); vPlace.z = 1.0; vLight = vec4(around(p, v, ra, rb, 0.7) * 0.010 * much * sin(3.1416 * t), far - 0.10);
 }
 """
 _HITS = """
