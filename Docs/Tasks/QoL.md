@@ -84,20 +84,22 @@ Guided Setup follow-ups and a theme catalogue release question.
   dark text on a dark chip (seen offscreen only); the colour hex input (76 px), brush panel and some chips keep fixed
   widths; the visible-window path on a real exit was not checked (same shell code as the tested route).
 
-- [ ] **Layout → Context Menu pill (operator, 4 Dec; QoL):** add a
+- [~] **Layout → Context Menu pill (operator, 4 Dec; QoL):** add a
   `Context Menu` pill to the existing Layout tab/pill registry, never a parallel navigation/state owner. It edits a
   canonical ordered set of stable context-menu row IDs with circular checkboxes so users can slim the menu down or
   bulk it back up; migration/defaults reproduce today's menu exactly. Separators collapse around hidden sections,
   no empty submenu remains, and disabling a row means no hidden action/hit target remains. The setting changes only
   menu composition, not the action owners, admission rules or display-generation routing.
-  - [ ] Put a live preview beside the controls where the available width permits. Build the preview from the **same
+  Built 22 Dec, waiting for the lead (Spec, "What the right-click menu holds"; tests
+  `tests/test_context_menu_rows.py`; pictures `.artifacts/evidence/settings/context_menu_pill/20261222_first/`).
+  - [~] Put a live preview beside the controls where the available width permits. Build the preview from the **same
     immutable `QuickContextMenuEntry` descriptors / production composition function** used by
     `QuickContextMenuModel`, with a preview action sink, rather than copying labels or inventing a mock menu model.
     It updates immediately as combinations change, demonstrates separator/submenu collapse and remains inert.
-  - [ ] A **Pause** row (operator, 12 Dec): it toggles the `user` reason and reads Resume while a user or auto pause
+  - [~] A **Pause** row (operator, 12 Dec): it toggles the `user` reason and reads Resume while a user or auto pause
     holds; resuming uses `PauseOwner.manual_resume` (13.6, landed), never clearing the Settings pause (pause design
     decision 11).
-  - [ ] Add **Select Preset** and **Select Layout Slot** as new production dropdown/submenu rows and include them in the
+  - [~] Add **Select Preset** and **Select Layout Slot** as new production dropdown/submenu rows and include them in the
     configurable list by default. (Select Preset itself landed ahead of the pill, Small Changes box 3:
     `QuickPresetMenuRows` and Visualizer Reference §14A; the pill still owns its configurable-list row.) `Select Preset`
     reads the current Visualizer/preset catalogue through its existing mutable preset owner and capability/current-mode
@@ -106,12 +108,13 @@ Guided Setup follow-ups and a theme catalogue release question.
     retained-menu lazy publication, generation/admission, pointer/hover corridor, unavailable/disabled-state and
     action-dispatch protections as the existing Change Transition/Change Visualizer dropdowns. No second selector
     controller.
-  - [ ] Inventory the present menu first (Images, transition/Visualizer choice, Settings, layout edit/save/cancel/
+  - [~] Inventory the present menu first (Images, transition/Visualizer choice, Settings, layout edit/save/cancel/
     reset, dimming, Interaction Mode, Exit) so configuration cannot create duplicates. **Optional candidates require
     a later operator choice before admission**: only propose functions that already have a canonical action owner,
     such as Pause/Resume slideshow, a fullscreen-Visualizer/Now-Playing visibility shortcut, or source selection if
     those authorities are cleanly reusable. The two rows above are the only new actions pre-approved here.
-  - [ ] Proof: default composition is descriptor-for-descriptor today's menu plus the two approved new selectors; a
+    None of the candidates was added.
+  - [~] Proof: default composition is descriptor-for-descriptor today's menu plus the two approved new selectors; a
     handful of representative subsets plus all-off and all-on give stable ordering and separator collapse; preview
     descriptors equal production descriptors; hidden menus still rebuild lazily only on next open while an open menu
     updates immediately; profile/capability/generation guards refuse stale or unavailable selector actions; no-op
@@ -126,9 +129,11 @@ Guided Setup follow-ups and a theme catalogue release question.
 - [ ] **An orbit option in the Visualizer Capture Studio (operator, 18 Dec: "very nice ... when appropriate"; lower
   priority):** for the modes that have one, the camera's own orbit settings in the Capture Studio's GUI.
 
-- [ ] A shipped preset more moves a stored Custom choice (side defect, 17 Dec): `preset_<mode>` holds an index and
-  Custom is the one after the last preset, so whoever was on Custom starts on the added preset after the update. Their
-  Custom values are kept, and choosing Custom again brings them back. Store Custom as Custom, not as a number.
+- [~] A shipped preset more moves a stored Custom choice (side defect, 17 Dec). The choice is stored by the preset's
+  name since 12 Nov (R-190), so on 5.1.4 and later Custom and every preset already survive presets added, moved or
+  removed; the box was written from the slot alone. Fixed 22 Dec: the two ways left to lose it, a slot written
+  without its name, and a profile from 5.1.3 or older that was on Custom
+  ([Persisted Input Compatibility](../Architecture/Persisted_Input_Compatibility.md), "Visualizer preset references").
 - [ ] Guided Setup: the Ready summary lists the Borderless choice beside the other choices.
 - [ ] Guided Setup: the step label "Interaction" names both choices on its page (for example "Interaction and
   Borders").

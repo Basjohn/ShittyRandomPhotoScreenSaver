@@ -227,6 +227,7 @@ class Page(QWidget):
             scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
             shared_styles.apply_scroll_area_style(scroll)
             scroll.setWidget(content)
+            self.scroll_area = scroll
             layout = QVBoxLayout(self)
             layout.setContentsMargins(0, 0, 0, 0)
             layout.addWidget(scroll)

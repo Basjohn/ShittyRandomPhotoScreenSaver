@@ -102,8 +102,11 @@ commit owner for Settings Arrange and Runtime Edit. The canvas is a projection o
 coordinates. Merely opening, selecting or dragging does not persist. In Guided Setup, Apply/Next applies the
 arrangement to the wizard draft, which Finish saves; Discard drops it. The Settings **Layout** tab
 (`ui/onboarding/layout_page.py`, after Widgets) reuses the same editor (created only when its Arrange Widgets bucket
-opens), where Apply saves directly; Layout Slots and Reset Widget Layouts sit beside it there. Quick Start keeps only
-the setup summary, Run Guided Setup Again and Hide Guided Setup From Now On.
+opens), where Apply saves directly; Layout Slots and Reset Widget Layouts sit beside it there, all in the tab's **Widget
+Layout** pill. Its second pill, **Context Menu** (`ui/onboarding/context_menu_section.py`), chooses the rows of the
+saver's right-click menu beside an inert preview of it (`ui/widgets/context_menu_preview.py`; Spec, "What the
+right-click menu holds"); the preview goes under the rows where both do not fit. Quick Start keeps only the setup
+summary, Run Guided Setup Again and Hide Guided Setup From Now On.
 
 The canvas uses the saver's own geometry, so boxes land where they are drawn:
 

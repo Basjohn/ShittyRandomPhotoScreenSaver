@@ -25,6 +25,9 @@ class Settings:
             value = value[part]
         return deepcopy(value)
 
+    def get_bool(self, key, default=False):
+        return bool(self.get(key, default))
+
     def set(self, key, value):
         self.writes.append(key)
         target = self.values

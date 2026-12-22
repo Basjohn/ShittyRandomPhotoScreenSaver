@@ -32,8 +32,9 @@ from core.logging.logger import get_logger
 from core.visualizer_preset_tree import replace_curated_visualizer_preset_tree
 from core.settings.disk_owner import DISK_OWNER
 from core.settings.visualizer_preset_indices import (
+    PRESET_REFERENCES_KEY,
     get_missing_preset_fallback_index,          # noqa: F401  intentional re-export
-    resolve_all_preset_indices_from_getter,     # noqa: F401  intentional re-export
+    preset_choice,
     resolve_all_preset_indices_from_mapping,    # noqa: F401  intentional re-export
     resolve_preset_index_from_mapping,
 )
@@ -1092,8 +1093,6 @@ def reload_presets(mode: str | None = None) -> None:
 
 def get_active_preset_index(settings: "SettingsManager", mode: str) -> int:
     """Read the active preset index for *mode* from settings (0-based)."""
-    from core.settings.visualizer_preset_indices import PRESET_REFERENCES_KEY
-
     prefix = "widgets.spotify_visualizer"
     key = f"{prefix}.{get_preset_key(mode)}"
     references = f"{prefix}.{PRESET_REFERENCES_KEY}"
@@ -1103,18 +1102,6 @@ def get_active_preset_index(settings: "SettingsManager", mode: str) -> int:
         {key: settings.get(key, None), references: settings.get(references, None)},
         prefix=prefix,
     )
-
-
-def set_active_preset_index(settings: "SettingsManager", mode: str, index: int) -> None:
-    """Persist the active preset index for *mode*."""
-    key = f"widgets.spotify_visualizer.{get_preset_key(mode)}"
-    custom_idx = get_custom_preset_index(mode)
-    settings.set(key, max(0, min(custom_idx, index)))
-
-
-def is_custom_preset(settings: "SettingsManager", mode: str) -> bool:
-    """True if the active preset for *mode* is Custom (last index)."""
-    return get_active_preset_index(settings, mode) == get_custom_preset_index(mode)
 
 
 def get_preset_settings(mode: str, index: int) -> Dict[str, Any]:
@@ -1244,7 +1231,6 @@ def select_visualizer_preset(
     from core.settings.visualizer_view_orbit import custom_home_record
 
     custom_index = get_custom_preset_index(mode)
-    preset_key = get_preset_key(mode)
     live = config if live_config is None else live_config
     selected = dict(config)
     new_entry: Dict[str, Any] | None = None
@@ -1262,7 +1248,7 @@ def select_visualizer_preset(
             if seeded is not selected and seeded != selected:
                 selected.update(seeded)
                 restored = True
-        selected[preset_key] = custom_index
+        selected.update(preset_choice(selected, mode, custom_index))
         return VisualizerPresetSelection(selected, new_entry, restored)
 
     if source_index == custom_index:
@@ -1270,7 +1256,7 @@ def select_visualizer_preset(
     working = dict(selected)
     working["mode"] = mode
     selected = restore_visualizer_snapshot(mode, selected, apply_preset_to_config(mode, index, working)) or selected
-    selected[preset_key] = index
+    selected.update(preset_choice(selected, mode, index))
     # Seeding here admits XYZ against the target's complete view: a later save boundary would clamp it against the
     # old orbit first.
     selected = apply_preset_starting_view(mode, index, selected)
@@ -1307,16 +1293,3 @@ def apply_lender_presets_to_config(
         index = resolve_preset_index_from_mapping(lender, config, prefix=prefix)
         config = apply_preset_to_config(lender, index, config)
     return config
-
-
-def switch_to_custom_if_needed(settings: "SettingsManager", mode: str) -> bool:
-    """If the active preset is NOT Custom, switch to Custom.
-
-    Called when the user modifies a setting while Advanced is shown.
-    Returns True if a switch occurred.
-    """
-    if is_custom_preset(settings, mode):
-        return False
-    set_active_preset_index(settings, mode, get_custom_preset_index(mode))
-    logger.debug("[VIS_PRESETS] Auto-switched %s to Custom preset", mode)
-    return True

@@ -545,6 +545,7 @@ class SettingsManager(QObject):
         from core.settings.visualizer_migrations import (
             migrate_visualizer_custom_cache,
             migrate_visualizer_section,
+            name_unnamed_custom_choices,
             quarantine_unmigrated_visualizer_input,
         )
         from core.settings.visualizer_presets import VISUALIZER_CUSTOM_STORAGE_KEY
@@ -637,6 +638,11 @@ class SettingsManager(QObject):
                         if live_cache != dict(raw_cache):
                             self._settings.setValue(VISUALIZER_CUSTOM_STORAGE_KEY, live_cache)
                             changed.append("Custom cache")
+                        if isinstance(raw_vis, Mapping):
+                            named = name_unnamed_custom_choices(migrated, live_cache)
+                            if named != migrated:
+                                self._settings.setValue("widgets", {**raw_widgets, "spotify_visualizer": named})
+                                changed.append("preset choices")
                 if next_pending:
                     # A skipped step owning no stored key: the schema stays unstamped this session (every write), and
                     # what the defaults fill in its place is recorded for the next load's rerun.

@@ -2,10 +2,15 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from dataclasses import dataclass
 from typing import Any, Mapping
 
 from core.settings.capability_activation import is_widget_family_effective
-from core.settings.widget_family_catalog import get_family_id_for_widget, get_widget_family_catalog
+from core.settings.widget_family_catalog import (
+    get_family_id_for_widget,
+    get_widget_family_catalog,
+    get_widget_member_label,
+)
 
 
 LAYOUT_SLOTS_VERSION = 1
@@ -357,6 +362,47 @@ def get_layout_slot_payload(
     if not isinstance(payload, Mapping):
         return None
     return deepcopy(dict(payload))
+
+
+@dataclass(frozen=True, slots=True)
+class LayoutSlotContents:
+    """What a saved slot shows: the widgets it turns on, by their Settings names, and the displays they are on."""
+
+    slot_id: str
+    widgets: tuple[str, ...]
+    displays: tuple[str, ...]
+
+    def summary(self, *, widgets: int = 3) -> str:
+        """The first ``widgets`` names and how many more there are."""
+        if not self.widgets:
+            return "Saved layout"
+        more = len(self.widgets) - widgets
+        return ", ".join(self.widgets[:widgets]) + (f" +{more}" if more > 0 else "")
+
+
+def describe_layout_slots(stored_slots: Any) -> tuple[LayoutSlotContents, ...]:
+    """Every slot in ``stored_slots`` (the value under ``widgets.layout_slots``) that holds a layout, in the slots' own
+    order. Reads the stored value in place: nothing is copied."""
+    slots = stored_slots.get("slots") if isinstance(stored_slots, Mapping) else None
+    if not isinstance(slots, Mapping):
+        return ()
+    by_id = {normalize_layout_slot_id(raw_id): payload for raw_id, payload in slots.items()
+             if isinstance(payload, Mapping)}
+    described = []
+    for slot_id in VALID_LAYOUT_SLOT_IDS:
+        payload = by_id.get(slot_id)
+        if payload is None:
+            continue
+        sections = payload.get("widgets")
+        sections = sections if isinstance(sections, Mapping) else {}
+        shown = [(widget_id, sections[widget_id]) for widget_id in _catalog_widget_ids()
+                 if isinstance(sections.get(widget_id), Mapping) and sections[widget_id].get("enabled")]
+        described.append(LayoutSlotContents(
+            slot_id=slot_id,
+            widgets=tuple(get_widget_member_label(widget_id) for widget_id, _section in shown),
+            displays=tuple(sorted({str(section["monitor"]) for _widget_id, section in shown if "monitor" in section})),
+        ))
+    return tuple(described)
 
 
 def _normalize_clock_mode_overrides(value: object) -> dict[str, str]:

@@ -243,6 +243,7 @@ handbook do.
 | FEEDS architecture, terminal failure/queued settlement, bundle admission and open physical acceptance | `Docs/Reference/Feeds.md`; `Docs/TestSuite.md` → FEEDS |
 | settings: storage, slices, frozen values, migrations, cost contracts, adding or retiring a key | `Docs/Architecture/Settings_Architecture.md`; how it was built, measured and what was rejected: `Docs/Historical_Work/Settings_Architecture_For_Growth.md` |
 | defaults | `Docs/Guides/Defaults_Guide.md` |
+| The saver's right-click menu: its rows and order, what each is composed from, Settings → Layout → Context Menu and its preview | `core/settings/context_menu_rows.py`; `rendering/quick/context_menu.py`; `rendering/quick/context_menu_facts.py`; `ui/onboarding/context_menu_section.py`; `ui/widgets/context_menu_preview.py`; Spec, "What the right-click menu holds" |
 | Guided Setup / Quick Start / Settings Layout tab (Arrange, Layout Slots, Reset Widget Layouts) | `Docs/Reference/Guided_Setup.md` (open physical acceptance at its end) |
 | logging / bounded Dashboard CLI capture / Qt-QML observability | `Docs/Guides/Logging_Guide.md` + `Docs/Guides/Qt_QML_Observability.md` |
 | documentation maintenance | `Docs/Guides/Documentation_Maintenance.md` |

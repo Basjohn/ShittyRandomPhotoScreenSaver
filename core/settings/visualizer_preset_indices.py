@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any, Dict
 
 from core.logging.logger import get_logger
@@ -170,11 +170,37 @@ def resolve_preset_index_from_mapping(
     return idx
 
 
-def preset_reference(mode: str, index: int) -> dict[str, str]:
-    """The stored reference for slot ``index`` of ``mode``'s current catalogue."""
-    identities = _catalogue_identities(mode)
+def preset_reference(mode: str, index: int, names: Sequence[str] | None = None) -> dict[str, Any]:
+    """The stored reference for slot ``index`` of ``names`` (the list the choice was made from; ``mode``'s current
+    catalogue by default)."""
+    identities = _catalogue_identities(mode) if names is None else [preset_identity(name) for name in names]
     index = max(0, min(len(identities) - 1, int(index)))
     return {"preset": identities[index], "catalogue": catalogue_signature(identities), "slot": index}
+
+
+def preset_choice(section: Mapping[str, Any], mode: str, index: int,
+                  names: Sequence[str] | None = None) -> dict[str, Any]:
+    """The entries that store slot ``index`` as ``mode``'s preset in ``section``: the slot and, beside it, which preset
+    that is. The one way a choice is written: a slot written alone cannot be told from the choice already stored when a
+    preset saved or imported meanwhile took that slot, so the old choice's name answered for it."""
+    mode = coerce_visualizer_mode_id(mode)
+    reference = preset_reference(mode, index, names)
+    return {get_preset_key(mode): reference["slot"], **_joined_references(section, {mode: reference})}
+
+
+def _joined_references(section: Mapping[str, Any], references: Any) -> dict[str, Any]:
+    held = section.get(PRESET_REFERENCES_KEY)
+    return {PRESET_REFERENCES_KEY: {**(held if isinstance(held, Mapping) else {}),
+                                    **(references if isinstance(references, Mapping) else {})}}
+
+
+def with_section_edits(section: Mapping[str, Any], edits: Mapping[str, Any]) -> dict[str, Any]:
+    """``section`` with a page's ``edits`` over it. A page names the choices of the modes it has built only, so its
+    references join the stored ones."""
+    merged = {**section, **edits}
+    if PRESET_REFERENCES_KEY in edits:
+        merged.update(_joined_references(section, edits[PRESET_REFERENCES_KEY]))
+    return merged
 
 
 def stamp_preset_references(indices: Mapping[str, Any]) -> dict[str, dict[str, str]]:
@@ -224,20 +250,3 @@ def resolve_all_preset_indices_from_mapping(
         get_preset_key(mode): resolve_preset_index_from_mapping(mode, data, prefix=prefix)
         for mode in VISUALIZER_MODE_IDS
     }
-
-
-def resolve_all_preset_indices_from_getter(
-    read_value: Callable[[str, Any], Any],
-    *,
-    prefix: str = "widgets.spotify_visualizer",
-) -> Dict[str, int]:
-    return resolve_all_preset_indices_from_mapping(
-        {
-            f"{prefix}.{get_preset_key(mode)}": read_value(
-                f"{prefix}.{get_preset_key(mode)}",
-                get_missing_preset_fallback_index(mode),
-            )
-            for mode in VISUALIZER_MODE_IDS
-        },
-        prefix=prefix,
-    )

@@ -63,3 +63,7 @@ Studio tooltip failure, a rehearsal probe failure, an Extruded Bubble P repeat f
       and `SmokeAir` were not in the frame codec, so every such frame was refused at the worker's publish.
 - [x] **`run_chunked.py --chunks 1` left files out and reported a pass (found and closed 22 Dec).** With files of both
       lanes one batch held the GPU lane's alone. Results of such runs before this date prove only that lane.
+- [ ] **A profile's default preset is named by its slot (22 Dec).** `preset_waveform_ribbon: 2` in
+      `core/settings/default_settings.py` (the other modes start on slot 0): a Waveform preset inserted before that slot
+      gives new profiles another starting preset. A stored choice is safe (it carries the preset's name). Owner: the
+      next round of Waveform presets; check that line when one is inserted or moved.

@@ -52,6 +52,7 @@ DEFAULT_SETTINGS = {'accessibility': {'dimming': {'enabled': True, 'opacity': 15
              'sharpen_downscale': False,
              'show_on_monitors': 'ALL'},
  'input': {'always_show_glyphs': True,
+           'context_menu_hidden_rows': [],
            'halo_shape': 'cursor_light',
            'interaction_mode': False,
            'show_3d_control_hints': True,

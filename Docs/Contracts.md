@@ -75,7 +75,7 @@ owner).
 | retained scene | `QuickSceneController` + retained Quick items |
 | ordinary widget presentation | per-display `OrdinaryWidgetPresentationHost` |
 | CUSTOM edit scene | neutral `CustomLayoutSession` + retained Quick overlay/model |
-| context menu | retained Quick context-menu model/QML; Python semantic action authority |
+| context menu | retained Quick context-menu model/QML; Python semantic action authority; one row table (`core/settings/context_menu_rows.py`) and one composition for the displays and Settings' preview |
 | dimming / pixel shift / cursor halo | `QuickAuxiliaryController` owns low-rate semantic admission/shape; dimming + pixel shift project into the retained scene, while Cursor Halo presentation is a generation-scoped native `QCursor` owned by `QuickCursorController` and never moves a retained QML item |
 | custom transition pixels | the native core's inline display item |
 | custom visualizer pixels | the native core's inline visualizer item (`rendering/quick/visualizer/native_route.py`) |

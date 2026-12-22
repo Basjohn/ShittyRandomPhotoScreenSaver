@@ -332,20 +332,29 @@ without the safe path below.
 - **Visualizer preset references** (`core/settings/visualizer_preset_indices.py`, `preset_references` beside the
   `preset_<mode>` indices; plan 1C.1, 12 Nov 2026; R-190). A stored preset is the slot index plus the preset's identity
   (its authored name without the slot number), a signature of the catalogue it was chosen from and the slot it was
-  written with. While the catalogue is unchanged, or when a writer chose another slot since (the stored index differs
-  from the reference's slot: a selection made against the catalogue the process holds), the index is the user's choice;
-  when it changed (presets removed, renamed or renumbered by an install or round of authoring), the identity decides:
-  the same preset wherever it now sits, Custom as Custom, else the mode's Preset 1. Presets are authored, mutable
-  content: deleting or renaming one needs no record anywhere and has no consequence beyond that quiet fallback
-  (operator, 12 Nov 2026). One log line per repair, never a dialog, never a failed open; the settings load stores the
-  resolved reference once (`repair_preset_references`; a second load changes nothing). **Bridge:** a profile written
-  before 12 Nov 2026 has indices only: an index the catalogue still has keeps its slot, one past it falls back to Preset
-  1, and the load writes the reference. Fixture: `tests/fixtures/visualizer_preset_reference_old_profile.json`; tests:
-  `tests/test_visualizer_preset_references.py` (every curated mode; the real Settings dialog and Studio). *Horizon:* the
-  index-only bridge stays while shipped profiles may predate references. *Blocked:* resolving by index alone after a
-  catalogue change (a stored Custom silently became a curated preset, a removed slot silently became its neighbour); and
-  any list, record or test of the shipped presets' names, counts or contents (a guard of that kind was merged and
-  removed on 12 Nov 2026).
+  written with. Every choice is written as those together, by one function (`preset_choice`, from the list the user
+  chose in); a slot is never written alone, because a slot alone cannot be told from the choice already stored once a
+  preset saved or imported in the same run has taken that slot (fixed 22 Dec 2026). While the catalogue is unchanged, or
+  when a writer chose another slot since (the stored index differs from the reference's slot: a selection made against
+  the catalogue the process holds), the index is the user's choice; when it changed (presets removed, renamed or
+  renumbered by an install or round of authoring), the identity decides: the same preset wherever it now sits, Custom as
+  Custom, else the mode's Preset 1. Presets are authored, mutable content: deleting or renaming one needs no record
+  anywhere and has no consequence beyond that quiet fallback (operator, 12 Nov 2026). One log line per repair, never a
+  dialog, never a failed open; the settings load stores the resolved reference once (`repair_preset_references`; a
+  second load changes nothing). **Bridge:** a profile written before 12 Nov 2026 has indices only: an index the
+  catalogue still has keeps its slot, one past it falls back to Preset 1, and the load writes the reference. One such
+  choice is known for certain and is named first (`name_unnamed_custom_choices`, 22 Dec 2026; profiles from 5.1.3 and
+  older, and their exports): a mode whose section holds exactly its Custom entry's values, where the slot's present
+  preset does not, was on Custom, whatever the slot reads as now. What an old slot cannot tell: which preset a curated
+  slot named in its own catalogue (it keeps the slot), and Custom that was never edited away from the preset it came
+  from (same values as that preset, so it keeps the slot too). Fixture:
+  `tests/fixtures/visualizer_preset_reference_old_profile.json`; tests: `tests/test_visualizer_preset_references.py`
+  (every curated mode; the real Settings dialog and Studio) and `tests/test_stored_preset_choice.py` (every writer, with
+  presets added at the end, at the start and in the middle, reordered and removed, on presets the test makes).
+  *Horizon:* the index-only bridge stays while shipped profiles may predate references. *Blocked:* resolving by index
+  alone after a catalogue change (a stored Custom silently became a curated preset, a removed slot silently became its
+  neighbour); and any list, record or test of the shipped presets' names, counts or contents (a guard of that kind was
+  merged and removed on 12 Nov 2026).
 
 ### Not debt — current input contracts (do not "simplify")
 

@@ -1012,29 +1012,6 @@ class TestVisualizerModeRegistryContract:
             # Unspecified modes resolve to their shipped canonical fallback.
             assert resolved[key] == get_missing_preset_fallback_index(mode)
 
-    def test_resolve_all_preset_indices_from_getter_uses_shared_prefixed_contract(self):
-        from core.settings.visualizer_mode_registry import VISUALIZER_MODE_IDS
-        from core.settings.visualizer_presets import (
-            get_custom_preset_index,
-            get_missing_preset_fallback_index,
-            resolve_all_preset_indices_from_getter,
-        )
-
-        selected = get_custom_preset_index("bubble")
-        data = {"widgets.spotify_visualizer.preset_bubble": selected}
-
-        resolved = resolve_all_preset_indices_from_getter(
-            lambda key, default=None: data.get(key, default)
-        )
-
-        for mode in VISUALIZER_MODE_IDS:
-            key = f"preset_{mode}"
-            if key == "preset_bubble":
-                assert resolved[key] == selected
-                continue
-            # Unspecified modes resolve to their shipped canonical fallback.
-            assert resolved[key] == get_missing_preset_fallback_index(mode)
-
 
 class TestVisualizerSettingsSnapshotNormalization:
     def test_section_normalizer_preserves_per_mode_rainbow_alias_inputs(self):
@@ -1204,6 +1181,9 @@ class TestVisualizerModeBinding:
             def preset_index(self):
                 return self._index
 
+            def preset_names(self):
+                return ["Preset 1", "Preset 2", "Preset 3", "Preset 4", "Custom"]
+
             def set_preset_index(self, index):
                 self._index = index
 
@@ -1218,12 +1198,14 @@ class TestVisualizerModeBinding:
             payload = {}
             collect_visualizer_preset_indices(tab, payload)
 
+            references = payload.pop("preset_references")
             assert payload == {
                 "preset_spectrum": 1,
                 "preset_oscilloscope": 0,
                 "preset_bubble": 1,
                 "preset_devcurve": 4,
             }
+            assert references["devcurve"]["preset"] == "Custom"
 
             load_visualizer_preset_indices(
                 tab,
