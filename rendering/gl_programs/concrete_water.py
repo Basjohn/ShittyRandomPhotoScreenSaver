@@ -368,10 +368,10 @@ void main() {
                 for (int i = 0; i < 4; ++i) { vec3 to = LAMP[i].at - p; float d = length(to); to /= d; sum += LIT(i) * PI * pow(LAMP[i].size / d, 2.0) * pow(max(dot(n, normalize(to - v)), 0.0), 3.0) * max(dot(n, to), 0.0) * max(reachA[i], 0.10); }
                 vec3 q = beadsAlong(p) * mix(46.0, 20.0, smoothstep(5.0, 20.0, skin.w)); float many = smoothstep(0.42, 0.66, vnoise3(p * 2.9 + 7.0)), bead = pow(vnoise3(q + vec3(0.0, 0.3 * u_water.x, 0.0)), 5.0) * 9.0 * many + 2.0 * pow(vnoise3(q * 2.3 + 5.0 * floor(9.0 * u_water.x)), 9.0) * (0.4 + u_water.y);
                 c += RIMS * rim * bead * min(sum, vec3(0.40)) * smoothstep(26.0, 10.0, skin.w); }
-            if (ny > 0.75 && skin.w < 16.0 && p.y > 0.3) c += min(lampsAt(p, v, reachA, reachB), vec3(0.5)) * sparks(vec2(at), skin.w, u_water.y, 1.0) * 1.1;      // rain bursting on every flat top
+            if (ny > 0.75 && skin.w < 16.0 && p.y > 0.3 && takes.x > 0.05) c += min(lampsAt(p, v, reachA, reachB), vec3(0.5)) * sparks(vec2(at), skin.w, u_water.y, 1.0) * 1.1;      // rain bursting on every flat top
         } else {
             float foot = 0.0; for (int i = 1; i <= 4; ++i) { ivec2 to = max(at - ivec2(0, i * one_), ivec2(0)); if (texelFetch(uStreet, to, 0).a <= 0.0 && texelFetch(uSkin, to, 0).w < skin.w * 1.06) { foot = 1.0 - 0.22 * float(i - 1); break; } }
-            if (foot > 0.0) { float x_ = dot(p.xz, vec2(0.83, 0.56)); c += min(lampsAt(p, v, reachA, reachB), vec3(0.40)) * foot * 9.0 * smoothstep(16.0, 6.0, skin.w) * pow(vnoise(vec2(x_ * 90.0, 5.0 * u_water.x)), 9.0) * smoothstep(0.30, 0.62, vnoise(vec2(x_ * 3.1, 0.8 * u_water.x + 5.0))) * (0.3 + 0.9 * u_water.y); }
+            if (foot > 0.0) { float x_ = dot(p.xz, vec2(0.83, 0.56)); c += min(lampsAt(p, v, reachA, reachB), vec3(0.40)) * foot * 6.0 * smoothstep(0.35, 0.60, vnoise(vec2(x_ * 11.0, 9.0))) * smoothstep(16.0, 6.0, skin.w) * pow(vnoise(vec2(x_ * 90.0, 5.0 * u_water.x)), 9.0) * smoothstep(0.30, 0.62, vnoise(vec2(x_ * 3.1, 0.8 * u_water.x + 5.0))) * (0.3 + 0.9 * u_water.y); }
         }
     }
     if (skin.w < 40.0) {
