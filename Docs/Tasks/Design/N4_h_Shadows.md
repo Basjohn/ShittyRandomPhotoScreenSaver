@@ -370,12 +370,11 @@ What the plate turned out to need (built, not accepted yet: `[~]`):
 From the two independent audits of the third (22 Dec), most important first. Scores against the plate: far edge and
 light shafts 7, rooting 7.5, plant colour 6.5, blades and shadows 6, caustics 5.5, front rock and water surface 5.
 
-- [ ] **FSR breaks the picture; DLSS holds.** The water surface smears into streaks at (1500-1920, 250-550) of the 4K
-  still and blade edges turn to teeth near (655, 1060). Cause found 22 Dec, shared with every scene that upscales: the
-  core jitters last frame's projection too (`jitter_members()` matches `prev_shells_u_projection`), so every motion
-  vector carries the jitter, and FSR's `jitter_sign` was measured with that fault present. Operator, 22 Dec: "Definitely
-  fix the bug". One shared fix, no gate, a commit of its own, proven against Native for each scene; it sharpens older
-  presets under DLSS and FSR only.
+- [~] **FSR broke the picture; DLSS held** (candidate, 22 Dec, a commit of its own, every scene that upscales). Four
+  causes, all gone: last frame's projection was jittered, FSR's jitter sign was fitted round that, neither upscaler knew
+  the kelp moves by itself, and DLSS read its inputs rows off (the core's, ABI 85). [How, and the table of all scenes
+  against Native](../../Guides/Upscalers_DLSS_FSR.md#what-the-upscalers-are-told-of-motion-22-dec). Its cost is not
+  measured yet.
 - [ ] **Caustics**: a closed net of equal cells reads as cracked tile. Broken, clustered light, scale that varies, whole
   quiet regions.
 - [ ] **Water surface**: busy speckle. A few large bright windows in calm dark water, longer swells; not flat grey

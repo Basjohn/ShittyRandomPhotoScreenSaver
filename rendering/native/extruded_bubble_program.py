@@ -281,7 +281,8 @@ def program(variant: tuple) -> dict:
                ModePass("backdrop", qsb("eb_backdrop.frag" if shelf is None else "eb_shelf_backdrop.frag"), "replace", target=SCENE,
                         outputs=(PassOutput(True, replace), PassOutput(True, "additive")), geometry=full("backdrop"),
                         samplers=(shafts,), depth_test="less" if habitat else None, shading_rate=rate("backdrop")),
-               *(_upscale_passes(qsb, replace, linear, "fsr" if "fsr" in flags else "dlss") if upscale else ()),
+               *(_upscale_passes(qsb, replace, linear, "fsr" if "fsr" in flags else "dlss",
+                                 None if not habitat else "kelp" if shelf is None else "shelf") if upscale else ()),
                ModePass("specks", qsb("eb_specks.frag"), light, target=card,
                         outputs=(PassOutput(True, light), PassOutput(True, "additive")),
                         depth_test="less" if habitat else None,
@@ -408,11 +409,27 @@ __all__ = ["DRIFT_OUT", "INSTANCE_STREAMS", "STORAGE_STREAMS", "buffer_bytes", "
            "used_field", "variant_of"]
 
 
-def _upscale_passes(qsb, replace, linear, method: str) -> tuple:
+def _kelp_motion(qsb, replace, ground: str, target: str) -> tuple:
+    """The stalks' and leaves' own motion over the camera's (``rendering.gl_programs.extruded_bubble_motion``)."""
+    from rendering.gl_programs import extruded_bubble_habitat as kelp
+    from rendering.gl_programs.extruded_bubble_shelf import blade_vertices
+    from rendering.native.mode import ModePass, PassGeometry, PassOutput, PassSampler
+
+    leaves = kelp.leaf_vertices() if ground == "kelp" else blade_vertices()
+    return tuple(ModePass(f"kelp_move_{name}", qsb(f"eb_{ground}_move.frag"), "replace", target=target,
+                          outputs=(PassOutput(True, replace),),
+                          samplers=(PassSampler("uSceneDepth", f"{SCENE}.depth", filter="nearest"),),
+                          geometry=PassGeometry(qsb(f"eb_{ground}_move_{name}.vert"), topology="triangle_strip", vertices=vertices,
+                                                instances=instances, storage=(("EbKelpPlants", kelp.PLANTS),)))
+                 for name, vertices, instances in (("leaf", leaves, "kelp_leaves"), ("stem", kelp.stem_vertices(), "kelp_stems")))
+
+
+def _upscale_passes(qsb, replace, linear, method: str, ground: str | None = None) -> tuple:
     """The whole-scene upscale's steps after the opaque scene (P2.2, P2.3): the camera's motion from the scene's depth,
     the lift (the glow's emission bilinearly, it is soft, and the card's depth from the scene's at its unjittered
     places, so the specks and the glass test against the kelp), then DLSS Quality (or FSR Quality, P4: ``method``)
-    writes the card's colour."""
+    writes the card's colour. ``ground``: the kelp that stands in the scene ("kelp", "shelf"), whose own motion goes over
+    the camera's; None without it."""
     from rendering.native.extruded_bubble_upscale import CAMERA, MOTION, UPSCALED, jitter_members
     from rendering.native.mode import ModePass, PassGeometry, PassOutput, PassSampler, UpscaleStep
 
@@ -420,6 +437,7 @@ def _upscale_passes(qsb, replace, linear, method: str) -> tuple:
     return (ModePass("scene_motion", qsb("eb_motion.frag"), "replace", target=MOTION,
                      outputs=(PassOutput(True, replace),), geometry=PassGeometry(qsb("eb_motion.vert"), vertices=3),
                      samplers=(depth,)),
+            *(_kelp_motion(qsb, replace, ground, MOTION) if ground else ()),
             ModePass("scene_lift", qsb("eb_lift.frag"), "replace", target=UPSCALED,
                      outputs=(PassOutput(False), PassOutput(True, replace)),
                      geometry=PassGeometry(qsb("eb_lift.vert"), vertices=3), depth_test="always", depth_write=True,
@@ -427,7 +445,4 @@ def _upscale_passes(qsb, replace, linear, method: str) -> tuple:
                                PassSampler("uEmission", f"{SCENE}.emission", **linear), depth)),
             UpscaleStep(f"scene_{method}", f"{SCENE}.colour", f"{SCENE}.depth", f"{MOTION}.colour",
                         f"{UPSCALED}.colour", jitter=jitter_members(), method=method,
-                        # FSR takes the camera's offset in its y-up clip space, which QRhi's Vulkan correction flips
-                        # (measured: (1, -1) 39.73 dB against native, (1, 1) 39.33; DLSS's pixel offset is (1, 1)).
-                        jitter_sign=(1, -1) if method == "fsr" else (1, 1),
                         camera=CAMERA if method == "fsr" else ""))

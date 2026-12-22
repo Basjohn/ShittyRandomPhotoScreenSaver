@@ -427,11 +427,16 @@ void main() {
 """
 
 
+def shelf_vertices() -> dict[str, str]:
+    """The three draws' vertex texts on this ground."""
+    texts = {f"{name}_vertex": standing(kelp.HABITAT_SOURCES[f"{name}_vertex"]) for name in ("rock", "stem", "leaf")}
+    return {**texts, "stem_vertex": _stalk_vertex(texts["stem_vertex"])}
+
+
 def draw_family():
     """The scene's three draws, each with its shadow and without, converted: ({key: text}, their one block)."""
     sources = {**kelp.HABITAT_SOURCES, "rock": _HEAD + ROCK_MAIN}
-    texts = {f"{name}_vertex": standing(sources[f"{name}_vertex"]) for name in ("rock", "stem", "leaf")}
-    texts["stem_vertex"] = _stalk_vertex(texts["stem_vertex"])
+    texts = shelf_vertices()
     for name in ("rock", "stem", "leaf"):
         mapped = _ROCK_MAP_GLSL + "float shelfPast(vec3 p) { return 1.0; }\n" if name == "rock" else _KELP_MAP_GLSL
         texts |= {f"{name}_map": _sunlit(sources[name], mapped), f"{name}_none": _sunlit(sources[name], _NONE_GLSL)}
@@ -500,4 +505,4 @@ def cast_family():
 
 __all__ = ["BLADE_LONGEST", "SHADOWS", "SHELF_COMPUTE", "SHELF_HEIGHT", "SHELF_HIGH", "SHELF_LEAVES", "SHELF_LOW", "SHELF_MAP",
            "SHELF_STEMS", "STALK_TALLEST", "STAND_PLACE", "STAND_REACH", "cast_family", "draw_family", "shelf_backdrop",
-           "standing"]
+           "shelf_vertices", "standing"]
