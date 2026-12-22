@@ -41,6 +41,7 @@ _TYPES = tuple((_RENDER_STATE, name) for name in (
     ("core.ribbon_style", "RibbonStrays"),
     ("core.waveform_ribbon_scene", "BeadLook"),                             # Waveform Ribbon's Bead
     ("core.waveform_ribbon_scene", "KeyLight"),                             # and its key light
+    (_RENDER_STATE, "ConcreteRainFrame"),
 )
 
 _U16, _U32, _I64, _F64 = struct.Struct("<H"), struct.Struct("<I"), struct.Struct("<q"), struct.Struct("<d")

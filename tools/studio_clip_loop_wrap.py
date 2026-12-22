@@ -42,6 +42,7 @@ FAMILIES = {
     "oscilloscope": ("oscilloscope_recorded_inputs", "oscilloscope_adapter", "OscilloscopeStudioEvaluator", True),
     "devcurve": ("devcurve_recorded_inputs", "devcurve_adapter", "DevCurveStudioEvaluator", True),
     "shockwave_grid": ("shockwave_grid_recorded_inputs", "shockwave_grid_adapter", "NeonLakeStudioEvaluator", True),
+    "concrete_rain": ("concrete_rain_recorded_inputs", "concrete_rain_adapter", "ConcreteRainStudioEvaluator", True),
 }
 
 

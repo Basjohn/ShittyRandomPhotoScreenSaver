@@ -54,6 +54,7 @@ _RUNTIME_SCHEMA_MODULES: dict[str, str] = {
     "extruded_spectrum": "core.visualizer_engine.extruded_spectrum_native_schema",
     "shockwave_grid": "core.visualizer_engine.shockwave_grid_native_schema",
     "sphere": "core.visualizer_engine.sphere_native_schema",
+    "concrete_rain": "core.visualizer_engine.concrete_rain_native_schema",
 }
 
 PayloadKind = Literal["codec", "native"]

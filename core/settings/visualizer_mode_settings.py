@@ -73,6 +73,7 @@ from rendering.gl_programs.neon_lake_basin_options import (
 )
 from core.constants.neon_lake_world import TILT_RANGE as NEON_TILT_RANGE, TURN_RANGE as NEON_TURN_RANGE
 # The Field of View sliders admit exactly their framed camera spec's lens range (one owner per mode).
+from core.settings import concrete_rain_camera
 from core.settings.extruded_bubble_camera import SPEC as EB_CAMERA_SPEC
 from core.settings.neon_lake_camera import SPEC as NEON_CAMERA_SPEC
 from core.settings.visualizer_settings_contract import SPHERE_FINISH_VALUES
@@ -2622,8 +2623,49 @@ def _waveform_ribbon() -> ModeSettings:
 
 _WAVEFORM_RIBBON = _waveform_ribbon()
 
+# ---- Concrete Rain (`concrete_rain`) -------------------------------------------------------------
+_CONCRETE_RAIN = ModeSettings(
+    mode_id="concrete_rain",
+    buckets=(
+        Bucket("rain", "Rain", "How hard it rains, how stirred the water is, and how much of both the music decides."),
+        Bucket("light", "Light", "The street lamps and the lit window, and how the voice moves their light."),
+        Bucket("street", "Street", "How wet the ground is and how thick the night air."),
+        Bucket("camera", "Camera", "The camera's lens and place; fly the view itself with the keyboard and mouse.",
+               advanced=True),
+    ),
+    entries=(
+        Slider("concrete_rain_rain", "Rain:", 0.0, 1.0, bucket="rain", percent=True,
+               tooltip="How hard it rains when the music is quiet. 0% is a street that only drips on hits."),
+        Slider("concrete_rain_rain_reactivity", "Rain Reactivity:", 0.0, 1.0, bucket="rain", percent=True,
+               tooltip="How much harder it rains as the passage gets loud, over seconds. 0% keeps the rain even."),
+        Slider("concrete_rain_stir", "Stir:", 0.0, 1.0, bucket="rain", percent=True,
+               tooltip="How far the water's skin breaks up the reflections. Louder music stirs it more."),
+        Slider("concrete_rain_strike_size", "Strike Size:", 0.0, 2.0, bucket="rain",
+               tooltip="How large the rings are that a kick or a snare throws on the near road. 0 leaves them out."),
+        Slider("concrete_rain_voice_light", "Voice Light:", 0.0, 1.0, bucket="light", percent=True,
+               tooltip="How far the voice moves the near street lamp's and the window's light. 0% keeps them steady."),
+        Slider("concrete_rain_lamp_warmth", "Lamp Warmth:", 0.0, 1.0, bucket="light", percent=True,
+               tooltip="How warm the street lamps' light is, from pale to deep amber."),
+        Slider("concrete_rain_haze", "Haze:", 0.0, 1.0, bucket="street", percent=True,
+               tooltip="How thick the night air is, and how much of the lamps' light hangs in it."),
+        Slider("concrete_rain_wetness", "Wetness:", 0.0, 1.0, bucket="street", percent=True,
+               tooltip="How much of the ground stands under water. The street is drawn anew when this changes."),
+        SceneCameraPosition("concrete_rain_camera_position", "Camera Position:", bucket="camera",
+               tooltip="Move the camera itself over the road, in metres. It stays above the ground and close to its home."),
+        Slider("concrete_rain_camera_fov", "Camera Field of View:", *concrete_rain_camera.SPEC.fov_range, scale=10,
+               decimals=1, suffix="\u00b0", bucket="camera",
+               tooltip="Change the vertical viewing angle without moving the camera."),
+        Slider("concrete_rain_turn", "", *concrete_rain_camera.TURN_RANGE),
+        Slider("concrete_rain_tilt", "", *concrete_rain_camera.TILT_RANGE),
+        Slider("concrete_rain_scene_scale", "", *concrete_rain_camera.DOLLY_RANGE),
+        Slider("concrete_rain_scene_pan_x", "", -concrete_rain_camera.PAN_LIMIT, concrete_rain_camera.PAN_LIMIT),
+        Slider("concrete_rain_scene_pan_y", "", -concrete_rain_camera.PAN_LIMIT, concrete_rain_camera.PAN_LIMIT),
+        *audio_analysis_entries("concrete_rain", block_size=256, agc=0.4),
+    ),
+)
+
 _SPECS: tuple[ModeSettings, ...] = (_oscilloscope(), _SHOCKWAVE_GRID, _DEVCURVE, _EXTRUDED_SPECTRUM, _SPECTRUM, _SPHERE, _BUBBLE,
-                                    _EXTRUDED_BUBBLE, _WAVEFORM_RIBBON)
+                                    _EXTRUDED_BUBBLE, _WAVEFORM_RIBBON, _CONCRETE_RAIN)
 _BY_MODE: Mapping[str, ModeSettings] = MappingProxyType({spec.mode_id: spec for spec in _SPECS})
 _CONTROLS = tuple(control for spec in _SPECS for control in spec.controls)
 

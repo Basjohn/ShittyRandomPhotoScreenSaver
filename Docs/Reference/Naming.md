@@ -21,6 +21,7 @@
 | Neon Lake | `shockwave_grid` | `shockwave_grid_` | "Shockwave Grid", its name until the 13 Oct 2026 rebuild (the id kept it); `shockwave_grid_*` modules, keys and builder; `shockwave_frame_runtime.py` (no `_grid`) holding `ShockwaveGridFrameRuntime`; `neon_*`: camera `core/settings/neon_lake_camera.py`, world `core/constants/neon_lake_world.py`, GL `rendering/gl_programs/neon_*.py`; Studio adapter class `NeonLakeStudioAdapter`; tests `tests/test_neon_*.py` and `tests/test_qtquick_shockwave_grid.py`; music trace `tools/visualizer_replay/neon_lake_music_response.py` |
 | Extruded Bubble | `extruded_bubble` | `extruded_bubble_` | "EB" in docs |
 | Waveform Ribbon | `waveform_ribbon` | `waveform_ribbon_` | "Waveform" (short name); Studio adapter `ui/studio/waveform_adapter.py` (no `_ribbon`); shared ribbon primitives `core/ribbon_*.py` and `rendering/gl_programs/ribbon*.py`; music trace `tools/visualizer_replay/waveform_music_response.py` (this mode's only) |
+| Concrete Rain | `concrete_rain` | `concrete_rain_` | the street alone is `concrete_street`, its water `concrete_water` (GLSL texts under `rendering/gl_programs/`) |
 
 ### Owners per mode
 
@@ -35,6 +36,7 @@
 | `shockwave_grid` | `widgets/spotify_visualizer/shockwave_frame_runtime.py` `ShockwaveGridFrameRuntime` | `ui/tabs/media/shockwave_grid_builder.py` | `ui/studio/shockwave_grid_adapter.py` `NeonLakeStudioAdapter` ("Neon Lake Studio") | `core/settings/neon_lake_camera.py` |
 | `extruded_bubble` | `widgets/spotify_visualizer/extruded_bubble_frame_runtime.py` `ExtrudedBubbleFrameRuntime` | `ui/tabs/media/extruded_bubble_builder.py` | `ui/studio/extruded_bubble_adapter.py` `ExtrudedBubbleStudioAdapter` ("Extruded Bubble Studio") | `core/settings/extruded_bubble_camera.py` |
 | `waveform_ribbon` | `widgets/spotify_visualizer/waveform_ribbon_frame_runtime.py` `WaveformRibbonFrameRuntime` | `ui/tabs/media/waveform_ribbon_builder.py` | `ui/studio/waveform_adapter.py` `WaveformStudioAdapter` ("Waveform Ribbon Studio") | `core/waveform_ribbon_scene.py` |
+| `concrete_rain` | `widgets/spotify_visualizer/concrete_rain_frame_runtime.py` `ConcreteRainFrameRuntime` | `ui/tabs/media/concrete_rain_builder.py` | `ui/studio/concrete_rain_adapter.py` `ConcreteRainStudioAdapter` ("Concrete Rain Studio") | `core/settings/concrete_rain_camera.py` |
 
 ### Retired modes
 

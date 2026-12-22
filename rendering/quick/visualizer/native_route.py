@@ -1016,7 +1016,8 @@ GENERIC_MODE_FRAME_GATES: dict[str, Callable[[Any], bool]] = {}
 #: A generic mode whose record and resources follow a state its drawn item holds between frames (N5.3, Extruded
 #: Spectrum's Mirror Faces wallpaper history, per drawn item: two displays may show two wallpapers): mode id -> its
 #: factory. The item holds one, made afresh at each new activation and when it draws another mode, and a display move
-#: carries it to the target's item (``take_history`` / ``carry_history``); the mode's schema encodes with it (``encode_held(snapshot, held)``) and its resources function takes it (``(snapshot, held) -> (key,
+#: carries it to the target's item (``take_history`` / ``carry_history``), but not a state that says what its own item's
+#: images hold (``moves_with_display`` False: Concrete Rain's kept street); the mode's schema encodes with it (``encode_held(snapshot, held)``) and its resources function takes it (``(snapshot, held) -> (key,
 #: sender)``).
 GENERIC_MODE_HELD: dict[str, Callable[[], Any]] = {}
 #: A generic mode whose drawn content may reach past its card (N5.3, Extruded Spectrum's Allow Overflow): mode id ->
@@ -1205,6 +1206,44 @@ GENERIC_MODE_PROGRAM_VARIANTS["sphere"] = (_sphere_variant, _sphere_program)
 GENERIC_MODE_RESOURCES["sphere"] = _sphere_resources
 GENERIC_MODE_HELD["sphere"] = _extruded_spectrum_held
 GENERIC_MODE_OVERFLOW["sphere"] = _sphere_overflow
+
+
+def _concrete_rain_settings(snapshot: Any, card: dict) -> dict:
+    from rendering.native.concrete_rain_values import settings
+
+    return settings(snapshot, card)
+
+
+def _concrete_rain_variant(snapshot: Any) -> tuple:
+    from rendering.native.concrete_rain_values import variant_of
+
+    return variant_of(snapshot)
+
+
+def _concrete_rain_program(variant: tuple) -> dict:
+    from rendering.native.concrete_rain_values import program
+
+    return program(variant)
+
+
+def _concrete_rain_target_sizes(snapshot: Any, settings: dict | None = None) -> dict:
+    from rendering.native.concrete_rain_values import target_sizes
+
+    return target_sizes(snapshot, settings)
+
+
+def _concrete_rain_held() -> Any:
+    from core.kept_street import KeptStreet
+
+    return KeptStreet()
+
+
+#: Concrete Rain's route entries (step 3c, ``Docs/Tasks/Design/Concrete_Rain.md``): one program over its baked packs, its
+#: kept images at the drawn card's size, and how far the drawn item's street is marched (``core.kept_street``).
+GENERIC_MODE_SETTINGS["concrete_rain"] = _concrete_rain_settings
+GENERIC_MODE_PROGRAM_VARIANTS["concrete_rain"] = (_concrete_rain_variant, _concrete_rain_program)
+GENERIC_MODE_TARGET_SIZES["concrete_rain"] = _concrete_rain_target_sizes
+GENERIC_MODE_HELD["concrete_rain"] = _concrete_rain_held
 #: The modes the native core draws (D10: a mode offers ``vulkan`` once its port passes; see
 #: ``visualizer_mode_registry`` ``renderer_backends``): Spectrum's hand-written item (N2.5) and the generic modes.
 NATIVE_MODE_IDS = frozenset({"spectrum", *GENERIC_MODE_SETTINGS})
@@ -1360,6 +1399,17 @@ class NativeVisualizerRoute:
             if is_viz_diagnostics_enabled():
                 _log_warm_up(identity, status)
         return prepared
+
+    @property
+    def records_short(self) -> int:
+        """How many more drawn records of the frame it shows the bound mode's kept picture wants before it is whole
+        (Concrete Rain's street, marched over many records: ``core.kept_street``); 0 for every other mode. A live stream
+        brings them by itself; whoever shows one still frame (a capture, a paused Studio) offers it again until then."""
+        content = self._content
+        held = getattr(content, "_held", None)
+        if self._identity is None or held is None or held[0] != str(self._identity.mode_id):
+            return 0
+        return int(getattr(held[1], "records_short", 0))
 
     def renderer_preparation_progress(self, identity: Any) -> int:
         """The warm units the bound content has run (ABI 53) and its prime edges (ABI 59: each take and each end of a
@@ -2352,7 +2402,9 @@ class _ModeContent:
         (None when it holds none of that mode). Plain CPU state (``GENERIC_MODE_HELD``), so the move costs no frame."""
         held, self._held = self._held, None
         self._held_carried = False
-        return held[1] if held is not None and held[0] == mode_id else None
+        if held is None or held[0] != mode_id or not getattr(held[1], "moves_with_display", True):
+            return None                   # none of that mode, or one that counts what this item alone holds
+        return held[1]
 
     def adopt_history(self, mode_id: str, state: Any, storage: Any = None, *, release: Any = None) -> None:
         """A display move's target, after its bind of the same activation: the source's held state, drawn on from its
@@ -2477,6 +2529,11 @@ class _ModeContent:
         held = self._held_for(str(mode_id))
         if held is not None:
             # A mode whose record follows its drawn item's history (GENERIC_MODE_HELD), stepped by this record.
+            follow = getattr(held, "follow_build", None)
+            if follow is not None:
+                # What the core's images hold is its build's: a new one (a lost device) begins them again.
+                status = self.composite.content_status()
+                follow(None if status is None else int(status.warm_build))
             return schema.encode_held(snapshot, held), schema.schema_id
         return schema.encode_drawn(snapshot), schema.schema_id
 

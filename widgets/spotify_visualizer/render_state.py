@@ -919,8 +919,50 @@ class WaveformRibbonFrame:
         return 'waveform_ribbon'
 
 
+#: The most hits whose rings Concrete Rain shows at once (its record's and its water's list).
+CONCRETE_RAIN_STRIKES = 16
+#: The most waves of the voice it shows at once.
+CONCRETE_RAIN_WAVES = 8
+
+
+@dataclass(frozen=True, slots=True)
+class ConcreteRainFrame:
+    """Concrete Rain's authored state (``concrete_rain_frame_runtime``): its own clock in seconds; how loud the passage
+    is (over seconds), the music now (faster), the voice, what of the passage still runs off and the last kick's fading
+    surge, the top of the music, each 0..1; the hits on the near road, newest first, four numbers each (x, z,
+    strength, age); the voice's waves, newest first, four each (age, strength, number, 0); and the renderer
+    parameters."""
+
+    time: float = 0.0
+    passage: float = 0.0
+    stir: float = 0.0
+    voice: float = 0.0
+    runoff: float = 0.0
+    surge: float = 0.0
+    glitter: float = 0.0
+    strikes: tuple[float, ...] = ()
+    waves: tuple[float, ...] = ()
+    parameters: FrozenFields = FrozenFields()
+
+    def __post_init__(self) -> None:
+        for name in ("time", "passage", "stir", "voice", "runoff", "surge", "glitter"):
+            object.__setattr__(self, name, _finite(getattr(self, name), name=f"concrete rain {name}"))
+        for name, most in (("strikes", CONCRETE_RAIN_STRIKES), ("waves", CONCRETE_RAIN_WAVES)):
+            rows = _float_tuple(getattr(self, name), name=f"concrete rain {name}")
+            if len(rows) % 4 or len(rows) > 4 * most:
+                raise ValueError(f"Concrete Rain's {name} must be whole (4 floats each) and at most {most}")
+            object.__setattr__(self, name, rows)
+        object.__setattr__(self, "parameters",
+                           _coerce_frozen_fields(self.parameters, name="concrete rain parameters"))
+
+    @property
+    def mode_id(self) -> str:
+        return "concrete_rain"
+
+
 ModeFrame: TypeAlias = (
     SpectrumFrame | SphereFrame | OscilloscopeFrame | BubbleFrame | DevCurveFrame | ExtrudedBubbleFrame | WaveformRibbonFrame
+    | ConcreteRainFrame
 )
 
 
@@ -997,7 +1039,8 @@ class VisualizerLogicalFrame:
             raise TypeError("common state must be VisualizerCommonState")
         if not isinstance(
             self.mode_state,
-            (SpectrumFrame, SphereFrame, OscilloscopeFrame, BubbleFrame, DevCurveFrame, ExtrudedBubbleFrame, WaveformRibbonFrame),
+            (SpectrumFrame, SphereFrame, OscilloscopeFrame, BubbleFrame, DevCurveFrame, ExtrudedBubbleFrame, WaveformRibbonFrame,
+             ConcreteRainFrame),
         ):
             raise TypeError("mode state must be one of the canonical immutable frames")
         edges = tuple(self.protected_edges)
@@ -1212,6 +1255,9 @@ __all__ = [
     "BubbleFrame",
     "CANONICAL_VISUALIZER_BASELINE_ASPECT_RATIO",
     "CANONICAL_VISUALIZER_BASELINE_VIEWPORT_SIZE",
+    "CONCRETE_RAIN_STRIKES",
+    "CONCRETE_RAIN_WAVES",
+    "ConcreteRainFrame",
     "DevCurveFrame",
     "FrozenFields",
     "ModeFrame",

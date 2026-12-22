@@ -987,7 +987,7 @@ _WIDGET_PREVIEWS: Final = {
 # drawn frame like the sheet's Sphere; a mode whose glow is added light renders straight onto it
 # (``_GLOW_ON_BACKDROP``), since added light shows only over something.
 _RENDERED_VISUALIZER_PREVIEWS: Final = ("extruded_spectrum", "shockwave_grid", "oscilloscope", "extruded_bubble",
-                                        "waveform_ribbon")
+                                        "waveform_ribbon", "concrete_rain")
 # Modes whose picture comes from musical onsets get a few fixture onsets (time, type, magnitude,
 # presence: a big hit, then two ordinary ones) through a minimal transient-bus stand-in before the
 # settled captures at 1.0 and 1.12 s.
@@ -997,8 +997,9 @@ _PREVIEW_ONSETS: Final = {"shockwave_grid": ((0.2, "kick", 3.0, 1.5), (0.55, "sn
                            "oscilloscope": ((0.95, "kick", 2.4, 1.1),)}
 # Modes that prepare a retained history before their first ready frame (Waveform Ribbon fills its
 # path ring, then travels): seconds of fixture passage captured at 30 Hz before the settled captures.
-# Bubble steps its simulation on that clock too (as production's tick does), so its field has filled.
-_PREVIEW_PRIMING_SECONDS: Final = {"waveform_ribbon": 6.0, "bubble": 6.0}
+# Bubble steps its simulation on that clock too (as production's tick does), so its field has filled, and Concrete
+# Rain's rain follows the passage over seconds.
+_PREVIEW_PRIMING_SECONDS: Final = {"waveform_ribbon": 6.0, "bubble": 6.0, "concrete_rain": 8.0}
 
 
 def preview_audio(count: int = 4096) -> "numpy.ndarray":

@@ -440,6 +440,7 @@ class NativeFrameCapture:
         self._pending_begin: tuple | None = None
         self._pending_steps = 0
         self._job: tuple | None = None
+        self._short: int | None = None           # after the first draw: records its kept picture still wants
         self.closed = False
         _captures.add(self)
 
@@ -543,6 +544,7 @@ class NativeFrameCapture:
             self._ratio_owned = True
         self._root.setVisible(True)
         self._job = (snapshot, identity, width, height, authority, self._route.published, False, 0)
+        self._short = None
         _active_capture = weakref.ref(self)
 
     @property
@@ -583,7 +585,14 @@ class NativeFrameCapture:
                     route.sync(bridge=self._frames, identity=identity, presentation=snapshot.presentation,
                                authority=authority)
                 offered = route.published != published
-            elif self._watch.drew(route):
+            elif self._short is None and self._watch.drew(route):
+                # The records it took to draw at all marched nothing of a kept picture (the core was building).
+                short = getattr(route, "records_short", 0)
+                if not short:
+                    return self._finish(width, height)
+                self._short, frames = short + frames, 0
+                return None
+            elif self._short == 0:
                 return self._finish(width, height)
             else:
                 # Published but not drawn yet: the core builds a mode's units a budget per record and records only
@@ -592,6 +601,8 @@ class NativeFrameCapture:
                 self._frames.offer(snapshot)
                 route.sync(bridge=self._frames, identity=identity, presentation=snapshot.presentation,
                            authority=authority)
+                if self._short is not None:
+                    self._short, frames = self._short - 1, 0
             if route.failed:
                 raise NativeRouteFailed(f"the native route failed drawing {identity.mode_id}")
             frames += 1
@@ -642,6 +653,8 @@ class NativeFrameCapture:
             if rows is not None:
                 return rows
             core.wait_jobs_idle(2000)
+            if self._short:                               # the kept picture advances by itself: its count is the bound
+                deadline = time.monotonic() + CAPTURE_SECONDS
             if time.monotonic() > deadline:
                 self._end()
                 raise RuntimeError(f"{identity.mode_id}: the capture did not finish within {CAPTURE_SECONDS} s")

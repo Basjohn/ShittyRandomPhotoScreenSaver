@@ -37,7 +37,7 @@ if str(ROOT) not in sys.path:
 from tools import artifact_paths  # noqa: E402
 CLIPS = ROOT / "assets" / "production" / "studio_clips"
 MODES = ("spectrum", "extruded_spectrum", "oscilloscope", "bubble", "extruded_bubble", "sphere", "devcurve",
-         "shockwave_grid", "waveform_ribbon")
+         "shockwave_grid", "waveform_ribbon", "concrete_rain")
 # Frames (~90 Hz) replayed from the clip's start; the shipped clips open with a quiet lead-in and build to hot music.
 DEFAULT_SECONDS = 9.0
 

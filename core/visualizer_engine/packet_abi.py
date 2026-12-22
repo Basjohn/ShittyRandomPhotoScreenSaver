@@ -93,6 +93,7 @@ MODE_CODES = {
     "shockwave_grid": 7,
     "extruded_bubble": 8,
     "waveform_ribbon": 9,
+    "concrete_rain": 10,
 }
 
 
