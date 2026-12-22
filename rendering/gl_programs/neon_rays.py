@@ -14,6 +14,9 @@ from rendering.gl_programs.scene3d_shafts import SHAFT_NEAREST, SHAFT_TAPS
 #: How far beams reach, in heights of the picture: those that leave the light upward, through clear air, and those that
 #: come down over the land and the water, where the mist lies.
 BEAM_REACH = (0.34, 1.25)
+#: An eclipse's: the soft fan round its lit limb, which ends before the water, and the long ones that go down and over to
+#: its dark side.
+ECLIPSE_REACH = (0.23, 1.12)
 
 NEON_RAYS_FRAGMENT = f"""#version 460 core
 layout(location = 0) in vec2 vUv;
@@ -41,22 +44,31 @@ float rayRing(float turns, int cells, float drift, int salt) {{
     vec2 both = mix(now, next, part);
     return mix(both.x, both.y, along);
 }}
-// Where an eclipse's long rays go: down, and over to the side its light does not lie on.
-vec2 rayLong() {{ return normalize(vec2(-uFan.x, 1.0)); }}
+// How far a way out of an eclipse's light is one of its long rays': down, and over to the side its light does not lie on.
+float rayLong(vec2 along) {{
+    vec2 over = normalize(vec2(clamp(-2.2 * uFan.x, -1.0, 1.0), 0.86));
+    return smoothstep(0.64, 0.95, dot(along, over)) * smoothstep(-0.02, 0.34, along.y);
+}}
 // What of the even light the beams leave here. way: from the light, in heights of the picture.
 float rayBeams(vec2 way) {{
     float far = length(way), turns = atan(way.y, way.x) / 6.28318530718 + 0.5;
     // Close in, the finest beams are thinner than a pixel and are their mean.
     float across = 6.28318530718 * far * float(textureSize(uSource, 0).y) / uBeams.z;
-    float broad = rayRing(turns, 37, uBeams.y, 3), slim = rayRing(turns, 89, 1.3 * uBeams.y, 71);
-    float fine = mix(0.5, rayRing(turns, 223, 1.7 * uBeams.y, 211), smoothstep(1.0, 4.0, across / 223.0));
-    float beam = smoothstep(0.30, 0.86, 0.40 * broad + 0.38 * slim + 0.22 * fine);
+    float broad = rayRing(turns, 29, uBeams.y, 3), slim = mix(0.5, rayRing(turns, 127, 1.3 * uBeams.y, 71), smoothstep(1.0, 4.0, across / 127.0));
+    float fine = mix(0.5, rayRing(turns, 307, 1.7 * uBeams.y, 211), smoothstep(1.0, 4.0, across / 307.0));
+    float beam = smoothstep(0.22, 0.90, 0.58 * slim + 0.42 * fine) * (0.35 + 1.15 * broad);
     float down = smoothstep(-0.35, 0.45, way.y / max(far, 1e-5));
-    float reach = mix({BEAM_REACH[0]!r}, {BEAM_REACH[1]!r}, down) * (0.45 + 0.95 * rayRing(turns, 53, uBeams.y, 307));
-    // An eclipse's run long under the Moon and out past its dark side, and stay short beyond its lit one.
-    if (uFan.z > 0.0) reach *= mix(1.0, mix(0.45, 1.15, smoothstep(-0.25, 0.75, dot(way / max(far, 1e-5), rayLong()))), uFan.z);
+    float reach = mix({BEAM_REACH[0]!r}, {BEAM_REACH[1]!r}, down), carried = 1.0;
+    if (uFan.z > 0.0) {{
+        float over = rayLong(way / max(far, 1e-5));
+        // The longest lie low over the land; what falls steeply on the water ends in it.
+        float low = smoothstep(0.35, 0.90, abs(way.x) / max(far, 1e-5));
+        reach = mix(reach, mix({ECLIPSE_REACH[0]!r}, {ECLIPSE_REACH[1]!r} * mix(0.72, 1.25, low), over * over), uFan.z);
+        carried += uFan.z * over * 1.1 * min(far, 1.0);              // the mist they lie in thickens over the land
+    }}
+    reach *= 0.40 + 1.05 * rayRing(turns, 61, uBeams.y, 307);
     float end = exp(-pow(max(far - uFan.w, 0.0) / reach, 1.7));
-    return (0.10 + 2.3 * beam) * end;
+    return (0.24 + 1.9 * beam) * end * carried;
 }}
 void main() {{
     // Over one step of the first gather (``fine_reach``), so every gap between its taps is filled.
@@ -72,8 +84,7 @@ void main() {{
     vec2 size = vec2(textureSize(uSource, 0)), way = (vUv - uLight) * vec2(size.x / size.y, 1.0) * uBeams.z;
     float far = max(length(way), 1e-5);
     // An eclipsed Moon's light leaves its lit side: none from the dark one, and from its lower tip the long rays.
-    if (uFan.z > 0.0) light *= mix(1.0, max(smoothstep(-0.30, 0.62, dot(way / far, uFan.xy)),
-                                            0.9 * smoothstep(0.45, 0.95, dot(way / far, rayLong()))), uFan.z);
+    if (uFan.z > 0.0) light *= mix(1.0, max(smoothstep(-0.30, 0.62, dot(way / far, uFan.xy)), rayLong(way / far)), uFan.z);
     // Whole on a bright body's own face.
     if (uBeams.x > 0.0) light *= mix(1.0, rayBeams(way), uBeams.x * smoothstep(0.3, 1.0, far / max(uFan.w, 1e-5)));
     FragColor = vec4(light * clamp(1.0 + textureLod(uStanding, vUv, 0.0).r, 0.0, 1.0), 0.0, 0.0, 1.0);

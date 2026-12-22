@@ -354,16 +354,16 @@ def _capture_shockwave_grid(
     swell_on = float(parameters["shockwave_grid_water_swell"]) > 0.0
     heard = {}
     if swell_on:
+        from widgets.spotify_visualizer.neon_swell_runtime import light_path
         from widgets.spotify_visualizer.shockwave_frame_runtime import music_drive_target
 
-        voice, bands = 0.0, (0.0, 0.0, 0.0)
+        loudness, voice, bands = 0.0, 0.0, (0.0, 0.0, 0.0)
         if context.playing:
-            raw = engine.get_waveform_ribbon_body_bands()
+            raw, loudness = engine.get_waveform_ribbon_body_bands(), float(engine.get_musical_level()[0])
             bands = (float(raw.bass), float(raw.mid), float(raw.high))
-            voice = music_drive_target(engine.get_pre_agc_analysis_spectrum(), engine.get_analysis_fft_bins(),
-                                       engine.get_musical_level()[0])
-        heard = {"now_ts": context.now_ts, "playing": context.playing, "intensity": intensity, "onsets": onsets,
-                 "voice": voice, "bands": bands}
+            voice = music_drive_target(engine.get_pre_agc_analysis_spectrum(), engine.get_analysis_fft_bins(), loudness)
+        heard = {"now_ts": context.now_ts, "playing": context.playing, "intensity": intensity, "loudness": loudness,
+                 "onsets": onsets, "voice": voice, "bands": bands, "path": light_path(parameters)}
     swell = runtime.advance_water_swell(enabled=swell_on, **heard)
     if swell is None:
         return None
