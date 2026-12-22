@@ -186,6 +186,8 @@ class SettingsManager(QObject):
             logger.exception("Widget Opacity base migration failed; refusing to shift the stored look")
             raise
 
+        self._migrate_border_choices_before_defaults()
+
         self._convert_older_themes_before_defaults()
 
         # Every Visualizer migration runs here, at every load, *before* current defaults are merged: a default would
@@ -521,6 +523,20 @@ class SettingsManager(QObject):
             self._settings.sync()
             self._clear_cache_locked()
         logger.info("Migrated stored Widget Opacity to the base-relative offset")
+
+    def _migrate_border_choices_before_defaults(self) -> None:
+        """Turn the two older Borderless switches into choices of three before defaults can mask them."""
+
+        from core.settings.border_choice_input_compat import bridge_border_choices
+        with self._lock:
+            changed = bridge_border_choices({name: self._settings.value(name, None) for name in ("ui", "widgets")})
+            if not changed:
+                return
+            for name, section in changed.items():
+                self._settings.setValue(name, section)
+            self._settings.sync()
+            self._clear_cache_locked()
+        logger.info("Migrated the older Borderless switches: %s", sorted(changed))
 
     def _migrate_visualizer_inputs_before_defaults(self) -> None:
         """Migrate the stored Visualizer section and Custom cache, at every load, before the defaults merge.

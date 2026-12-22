@@ -659,7 +659,7 @@ def _preview_weather(scene: "NativeHiddenScene", art: Path):
 
 def _preview_media(scene: "NativeHiddenScene", art: Path, *, borderless: bool | None = None):
     """The Media card. ``borderless`` None is the family preview; True/False renders the card the way the
-    family binder draws it with Widget Themes' Borderless latch set or clear (``widgets.global.borderless``)."""
+    family binder draws it Borderless or Bordered (``widgets.global.borders``)."""
     from PySide6.QtGui import QImage
     from core.media.media_controller import MediaPlaybackState, MediaTrackInfo
     from rendering.quick.widgets.host import OverlayWidgetGeometry
@@ -671,10 +671,9 @@ def _preview_media(scene: "NativeHiddenScene", art: Path, *, borderless: bool | 
 
     widgets = _preview_widgets(media={"spotify_volume_enabled": True, "mute_button_enabled": True})
     if borderless is not None:
-        from core.settings.default_contract import WIDGETS_BORDERLESS_KEY
         from rendering.quick.widgets.theme_projection import drawn_card_border_width_px, with_borderless
 
-        widgets.setdefault("global", {})[WIDGETS_BORDERLESS_KEY.rsplit(".", 1)[1]] = bool(borderless)
+        widgets.setdefault("global", {})["borders"] = "borderless" if borderless else "bordered"
         config = with_borderless(MediaPresentationConfig.from_widgets_mapping(widgets), widgets)
         border_width = drawn_card_border_width_px(widgets, "media")
     else:

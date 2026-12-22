@@ -32,8 +32,6 @@ from core.settings.default_contract import (
     CARD_BORDER_WIDTH_MIN_PX,
     admit_card_border_width_setting_px,
     resolve_card_border_width_setting_px,
-    WIDGETS_BORDERLESS_KEY,
-    resolve_widgets_borderless,
 )
 
 from core.cache_maintenance import (
@@ -56,10 +54,14 @@ from ui.tabs.shared_styles import (
     finalize_bucket_body as _finalize_bucket_body,
     style_group_box,
 )
+from core.settings.surface_borders import (
+    BORDERED, BORDERLESS, THEME_BORDERS, WIDGETS_BORDERS_KEY, widgets_border_choice,
+)
 from ui.appearance_projection import project_appearance
 from ui.appearance_selection import edit_widget_color, resolve_stored_appearance
 from ui.settings_theme_spec import Rgba
 from ui.settings_theme_runtime import get_active_settings_theme
+from ui.widget_theme_active import get_active_widget_theme
 from ui.widget_theme_active import subscribe_widget_theme
 from ui.widget_visual_roles import resolve_widget_visual_color
 
@@ -140,12 +142,12 @@ def _reset_family_color_overrides_to_theme(tab: "WidgetsTab") -> tuple[str, ...]
             changed.append(f"widgets.{section_name}.{key}")
         widgets[section_name] = section
 
-    # Reset Colours un-latches Borderless (the borders it hid are colours the reset restores).
+    # Reset Colours leaves the borders to the theme again (the ones Borderless hid are colours the reset restores).
     global_section = widgets.get("global")
-    if isinstance(global_section, Mapping) and resolve_widgets_borderless(widgets):
-        tab._settings.set(WIDGETS_BORDERLESS_KEY, False)  # publishes, so the Themes control follows
-        widgets["global"] = {**global_section, "borderless": False}
-        changed.append("widgets.global.borderless")
+    if isinstance(global_section, Mapping) and widgets_border_choice(widgets) == BORDERLESS:
+        tab._settings.set(WIDGETS_BORDERS_KEY, THEME_BORDERS)  # publishes, so the Themes control follows
+        widgets["global"] = {**global_section, "borders": THEME_BORDERS}
+        changed.append(WIDGETS_BORDERS_KEY)
 
     if changed:
         tab._save_coalesce_token += 1
@@ -912,8 +914,8 @@ def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     px_label.setMinimumWidth(24)
     border_row.addWidget(px_label)
     border_row.addStretch()
-    # Borderless lives on the Themes page (ThemesTab owns the control and the write);
-    # the release paths below only clear the stored key.
+    # The border choice lives on the Themes page (ThemesTab owns the control and the write);
+    # the release paths below only end a Borderless.
 
     from rendering.quick.widgets.surface_material import SURFACE_MATERIALS, SURFACE_MATERIAL_LABELS, THEME
 
@@ -1107,12 +1109,13 @@ def _select_surface_material(tab: WidgetsTab, material: object) -> None:
 
 
 def release_borderless(tab: WidgetsTab) -> None:
-    """Un-latch Borderless (the Themes page): clear the stored key now; the Themes
-    control follows the store's change signal."""
+    """End the user's Borderless (the Themes page) once a surface choice is edited, now: back to the theme, or to
+    Bordered over a theme that hides its own. The Themes control follows the store's change signal."""
 
     settings = getattr(tab, "_settings", None)
-    if settings is not None and resolve_widgets_borderless(settings.get("widgets")):
-        settings.set(WIDGETS_BORDERLESS_KEY, False)
+    if settings is not None and widgets_border_choice(settings.get("widgets")) == BORDERLESS:
+        shown = get_active_widget_theme().value("border.shown")
+        settings.set(WIDGETS_BORDERS_KEY, THEME_BORDERS if shown else BORDERED)
 
 
 def _on_surface_choice_changed(tab: WidgetsTab) -> None:
@@ -1283,7 +1286,7 @@ def save_defaults_settings(tab: WidgetsTab) -> tuple[dict[str, object], dict[str
     )
     border_width = getattr(tab, "_global_card_border_width", tab._widget_default("global", "card_border_width_px"))
     global_config = {
-        "borderless": resolve_widgets_borderless(existing_widgets),
+        "borders": widgets_border_choice(existing_widgets),
         "card_border_width_px": admit_card_border_width_setting_px(border_width),
         "child_collision_enabled": (
             tab.widget_child_collision_enabled.isChecked()

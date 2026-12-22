@@ -205,7 +205,7 @@ def apply_borderless() -> None:
 
     def borderless_widgets(**sections):
         widgets = original(**sections)
-        widgets.setdefault("global", {})["borderless"] = True
+        widgets.setdefault("global", {})["borders"] = "borderless"
         return widgets
 
     foundry._preview_widgets = borderless_widgets

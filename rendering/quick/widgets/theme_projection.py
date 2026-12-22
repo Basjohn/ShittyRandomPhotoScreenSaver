@@ -33,7 +33,7 @@ def _is_border_field(name: str) -> bool:
 
 
 def hide_borders(config):
-    """``config`` with every border or outline colour invisible (Widget Themes' Borderless).
+    """``config`` with every border or outline colour invisible (widgets without borders).
 
     A family config is a dataclass of resolved fields. A field whose name says border or
     outline and whose value is an RGBA tuple keeps its colour but loses its alpha, whatever
@@ -74,11 +74,11 @@ def tile_wash(ink: RgbaTuple) -> RgbaTuple:
 # default, or ``inherit``) leaves the theme's value; a changed one replaces it, except a density offset, which adds.
 
 def drawn_borderless(widgets_config) -> bool:
-    """Whether the cards draw no borders: the user's Borderless latch, or a theme that hides them."""
+    """Whether the cards draw no borders: the user's border choice, else the active theme's."""
 
-    from core.settings.default_contract import resolve_widgets_borderless
+    from core.settings.surface_borders import borders_hidden, widgets_border_choice
 
-    return resolve_widgets_borderless(widgets_config) or not get_active_widget_theme().value("border.shown")
+    return borders_hidden(widgets_border_choice(widgets_config), get_active_widget_theme().value("border.shown"))
 
 
 def with_borderless(config, widgets_config):

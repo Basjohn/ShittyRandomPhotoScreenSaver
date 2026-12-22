@@ -248,25 +248,26 @@ def test_interaction_changes_only_interaction_setting(qapp, settings):
 
 
 def _borderless_stored(settings) -> bool:
-    from core.settings.default_contract import resolve_widgets_borderless
-    return resolve_widgets_borderless(settings.get("widgets"))
+    from core.settings.surface_borders import BORDERLESS, widgets_border_choice
+    return widgets_border_choice(settings.get("widgets")) == BORDERLESS
 
 
-def test_interaction_page_has_no_practice_story_and_offers_two_borderless_stills(qapp, settings):
+def test_interaction_page_has_no_practice_story_and_offers_three_border_choices_two_with_stills(qapp, settings):
     from ui.onboarding.basic_pages import BorderlessStill
     page = InteractionPage(settings)
     try:
         assert not hasattr(page, "card") and not hasattr(page, "demonstrate")
-        assert set(page.stills) == {False, True}
+        assert set(page.stills) == {"bordered", "borderless"}
         assert all(isinstance(still, BorderlessStill) for still in page.stills.values())
-        assert {page.borderless_group.id(b) for b in page.borderless_group.buttons()} == {0, 1}
+        assert set(page.border_choices) == {"theme", "bordered", "borderless"}
+        assert page.border_choices["theme"].isChecked()          # nothing chosen: the theme decides
     finally:
         page.deleteLater()
 
 
 def test_borderless_choice_writes_the_one_setting_only_to_the_draft_and_finish_saves(qapp, settings):
     """The choice goes through the real wizard's draft to the key Style Overrides writes; only Finish saves."""
-    from core.settings.default_contract import WIDGETS_BORDERLESS_KEY
+    from core.settings.surface_borders import WIDGETS_BORDERS_KEY
     from ui.onboarding.wizard import GuidedSetupPanel
     settings.set("sources.folders", ["C:/Pictures"])
     settings.writes.clear()
@@ -275,28 +276,28 @@ def test_borderless_choice_writes_the_one_setting_only_to_the_draft_and_finish_s
         wizard.show_page("interaction")
         page = wizard.pages["interaction"][0]
         assert not _borderless_stored(wizard.settings)
-        page.borderless_group.button(1).click()
+        page.border_choices["borderless"].click()
         assert _borderless_stored(wizard.settings)
-        assert page.stills[True]._selected and not page.stills[False]._selected
-        assert wizard.settings._entries == [(WIDGETS_BORDERLESS_KEY, True)]
+        assert page.stills["borderless"]._selected and not page.stills["bordered"]._selected
+        assert wizard.settings._entries == [(WIDGETS_BORDERS_KEY, "borderless")]
         assert settings.writes == [] and not _borderless_stored(settings)
         wizard.finish()
         assert _borderless_stored(settings)
-        assert settings.writes == [WIDGETS_BORDERLESS_KEY]
+        assert settings.writes == [WIDGETS_BORDERS_KEY]
     finally:
         wizard.deleteLater()
 
 
 def test_clicking_a_still_chooses_it_and_a_stored_choice_is_shown_on_entry(qapp, settings):
-    settings.set("widgets.global.borderless", True)
+    settings.set("widgets.global.borders", "borderless")
     settings.writes.clear()
     page = InteractionPage(settings)
     try:
         assert settings.writes == []  # entry shows the stored choice and writes nothing
-        assert page.borderless_group.button(1).isChecked() and page.stills[True]._selected
-        page.stills[False].clicked.emit()
-        assert page.borderless_group.button(0).isChecked() and page.stills[False]._selected
-        assert not _borderless_stored(settings) and settings.writes == ["widgets.global.borderless"]
+        assert page.border_choices["borderless"].isChecked() and page.stills["borderless"]._selected
+        page.stills["bordered"].clicked.emit()
+        assert page.border_choices["bordered"].isChecked() and page.stills["bordered"]._selected
+        assert not _borderless_stored(settings) and settings.writes == ["widgets.global.borders"]
     finally:
         page.deleteLater()
 
@@ -311,7 +312,7 @@ def test_cancelling_guided_setup_discards_the_borderless_choice(qapp, settings, 
     wizard.finished.connect(finished.append)
     try:
         wizard.show_page("interaction")
-        wizard.pages["interaction"][0].borderless_group.button(1).click()
+        wizard.pages["interaction"][0].border_choices["borderless"].click()
         assert wizard.has_unsaved_changes()
         wizard.skip.click()
         assert finished == [False]
@@ -325,8 +326,8 @@ def test_borderless_choice_is_independent_of_the_media_center_interaction_rule(q
     monkeypatch.setattr(core.dashboard, "is_dashboard_build", lambda: True)
     page = InteractionPage(settings)
     try:
-        assert all(button.isEnabled() for button in page.borderless_group.buttons())
-        page.borderless_group.button(1).click()
+        assert all(button.isEnabled() for button in page.border_group.buttons())
+        page.border_choices["borderless"].click()
         assert _borderless_stored(settings)
         assert page.group.button(1).isChecked() and not page.group.button(0).isEnabled()
     finally:
@@ -1056,7 +1057,7 @@ def test_interaction_page_fits_default_settings_viewport(qapp, settings_manager)
             qapp.processEvents()
         page, scroll = panel.pages['interaction']
         assert scroll.verticalScrollBar().maximum() == 0
-        for button in (*page.group.buttons(), *page.borderless_group.buttons()):
+        for button in (*page.group.buttons(), *page.border_group.buttons()):
             bottom = button.mapTo(scroll.viewport(), button.rect().bottomRight())
             assert 0 <= bottom.y() < scroll.viewport().height()
         for still in page.stills.values():

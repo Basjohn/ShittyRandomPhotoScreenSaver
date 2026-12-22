@@ -198,11 +198,11 @@ def test_now_playing_borderless_has_no_feather_but_other_shadows_remain(
     """
     import numpy
 
-    from core.settings.default_contract import resolve_card_border_width_px
+    from rendering.quick.widgets.theme_projection import drawn_card_border_width_px
     from engine.runtime_destruction import qobject_descendants
     from widgets.spotify_visualizer.expanded_overlays import resolve_expanded_overlay_config
 
-    width = resolve_card_border_width_px({"global": {"borderless": borderless, "card_border_width_px": 3}})
+    width = drawn_card_border_width_px({"global": {"borders": "borderless" if borderless else "bordered", "card_border_width_px": 3}})
     chrome = dict(CARD, border_width=width)
     if transparent_border:
         chrome["border_color"] = (230, 234, 240, 0)
@@ -260,11 +260,11 @@ def test_now_playing_keeps_the_bordered_widget_chrome_over_a_frameless_mode(host
     shell draws none). A carded mode is the control. Read from the card the Now Playing slot draws."""
     from PySide6.QtQuick import QQuickItem
 
-    from core.settings.default_contract import resolve_card_border_width_px
+    from rendering.quick.widgets.theme_projection import drawn_card_border_width_px
     from core.settings.visualizer_mode_registry import VisualizerShellPolicy, get_visualizer_presentation_policy
     from widgets.spotify_visualizer.expanded_overlays import resolve_expanded_overlay_config
 
-    theme_width = resolve_card_border_width_px({"global": {"borderless": False, "card_border_width_px": 3}})
+    theme_width = drawn_card_border_width_px({"global": {"borders": "bordered", "card_border_width_px": 3}})
     assert theme_width > 0.0                                                      # the bordered theme
     _ordinary, record = _records(style, card=dict(CARD, border_width=theme_width), mode=mode)
     scene = host.scene

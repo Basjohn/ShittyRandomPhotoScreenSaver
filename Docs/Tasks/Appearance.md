@@ -52,8 +52,9 @@ below own the status.
   `Docs/Architecture/Settings_Architecture.md`. Theme Studio's design stays with the lead and starts once the migrated
   model is merged.
 - **State, 22 Dec:** the document, both projections, the one list and choice, and the conversion of older profiles are
-  built and wait for acceptance (`[~]` boxes in [the sheet](Design/M4_Appearance.md)). Open: the page's controls, the
-  Style Overrides move, Guided Setup's third choice and the colour corrections.
+  built and wait for acceptance (`[~]` boxes in [the sheet](Design/M4_Appearance.md)). The three-state border choices
+  and Guided Setup's third choice are built with Theme Studio's first stage. Open: the Style Overrides move and the
+  colour corrections.
 - [ ] **M4 Unified Appearance Theme (operator, 16 and 23 Nov):** independent current-product QoL, after 1B.8 M3 / 1.7b
   material-border rendering and its proof. Consolidate the separately selected
   Settings and Widget themes into ONE typed, versioned Appearance Theme, one chosen ID and one global selector. Keep
@@ -68,11 +69,12 @@ below own the status.
   - [ ] Retire roles left unused by the 22 Nov tile unification (System Stats' `metric_surface_color` and its theme
     role;
     tiles now take `tile_wash`) when the themes are regenerated here.
-  - [ ] Borderless on the one unified theme page (operator, 28 Nov): today it sits on only one of the two theme pages;
+  - [~] Borderless on the one unified theme page (operator, 28 Nov): today it sits on only one of the two theme pages;
     it belongs on both, so it lands here when the unification leaves a single page.
     Named by the operator on 4 Dec: the unified page carries two buttons, "Borderless Settings" and "Borderless
     Widgets", each a two-line label in one button (the treatment built with the Borderless Settings box in section 1).
-  - [ ] **Bordered and borderless as theme semantics (operator, 11 Dec).**
+  - [~] **Bordered and borderless as theme semantics (operator, 11 Dec).** Built 22 Dec: [how it
+        works](../Architecture/Settings_Theme_Architecture.md#bordered-borderless-and-shared-controls).
     - A theme declares its preferred presentation, bordered or borderless, for Settings and for widgets.
     - Borderless Settings and Borderless Widgets stay as the user's overrides, each with three states: Theme,
       Bordered, Borderless.
@@ -85,10 +87,10 @@ below own the status.
   - [ ] **Style Overrides move** from Widgets > General (`ui/tabs/widgets_tab_defaults.py:641-1046`) to the Themes
     page's second pill, beside the other overrides (operator, 11 Dec). `Spec.md` ("Style Overrides") and
     `Card_Surface_Materials.md` follow.
-  - [ ] **Guided Setup's Borderless step gets a third choice, "Let My Theme Decide", with no preview** (operator, 11
-    Dec). The two existing choices keep their stills (`ui/onboarding/basic_pages.py:439-514`,
-    `Docs/Reference/Guided_Setup.md` lines 51-55). The Ready summary and step label boxes in the QoL list name three
-    choices once this lands.
+  - [~] **Guided Setup's Borderless step gets a third choice, "Let My Theme Decide", with no preview** (operator, 11
+    Dec; built 22 Dec, the Ready summary names it). The two existing choices keep their stills
+    (`ui/onboarding/basic_pages.py:439-514`, `Docs/Reference/Guided_Setup.md` lines 51-55). The Ready summary and step
+    label boxes in the QoL list name three choices once this lands.
   - [ ] The overlay roles seeded in the QoL round (`overlay.control.*`, `overlay.paused`) move into the unified theme
     with the other roles; their defaults stay today's look.
   - [ ] **Semantic completeness alongside unification (operator, 18 Nov):** typed roles for the elements that

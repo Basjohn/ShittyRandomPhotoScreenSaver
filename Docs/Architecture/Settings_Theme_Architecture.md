@@ -75,21 +75,29 @@ profile, applied to half-resolution shadow-only captures; header logos reuse the
 blur foreground text or alter card backgrounds. Dark palettes and an unchecked modifier retain their original hard path.
 Settings-window theme-authored `ShadowStyle` values are unchanged. See the shadow authority in `Docs/Contracts.md`.
 
-## Borderless and shared controls
+## Bordered, borderless and shared controls
 
-`ui.settings_borderless` is a Settings-window presentation choice, separate from theme file identity. The existing
-Settings shell applies its live transition; no second theme variant or backdrop owner is created. Borderless mode
-retains shadows and opaque no-material body painting while the outside shadow margin stays translucent.
+A theme says for each scope whether its borders show (`border.shown`). The user decides over it with two choices,
+`ui.settings_borders` and `widgets.global.borders`: `theme` (the default: as the theme was made), `bordered` or
+`borderless`. `core/settings/surface_borders.py::borders_hidden` is the one rule; the widgets apply it last, after
+family resolution (`theme_projection.with_borderless`). The two older on/off switches are read once, where a profile is
+loaded or a settings file imported (`core/settings/border_choice_input_compat.py`): on becomes `borderless`. Off becomes
+`theme`, not `bordered`: it was the stored default and always left the theme's own word standing, so nobody's look
+changes. The existing Settings shell applies the live transition; no second theme variant or backdrop owner is created.
+Borderless mode retains shadows and opaque no-material body painting while the outside shadow margin stays translucent.
 `core/settings/surface_borders.py` owns corner-radius policy, `ui/settings_surface_composition.py` the shell projection,
 `ui/tabs/shared_styles.py` shared field geometry, and `ui/widgets/control_shadow.py` fitted control casts. Native popup
 composition still requires its own evidence; QWidget captures cannot certify Studio QML or native popups. Judge
-named-area crops at 3× or greater in both bordered/borderless modes over both dark and bright wallpapers before
-claiming the change accepted. Preserve the existing capture/display holds.
+named-area crops at 3× or greater in both bordered/borderless modes over both dark and bright wallpapers before claiming
+the change accepted. Preserve the existing capture/display holds.
 
-Shared combo/spin controls own row alignment. User-data combos use `StyledComboBox.use_bounded_width` and
-`widen_popup` for a bounded resting control and a screen-capped list that can show longer entries; models filled later
-must follow their existing change signals, without a timer. `ui/widgets/two_line_button.py` owns the shared two-line
-Borderless button treatment. Current visual acceptance debt is tracked only in `Current_Plan.md`.
+Shared combo/spin controls own row alignment. User-data combos use `StyledComboBox.use_bounded_width` and `widen_popup`
+for a bounded resting control and a screen-capped list that can show longer entries; models filled later must follow
+their existing change signals, without a timer. `ui/widgets/two_line_button.py::ThemeChoiceButton` owns the two-line
+border buttons of the Themes page: the first line names the target, the second what is drawn, with `Theme:` before it
+while the theme decides. A click leaves the theme's choice for the unlike one first, then the like one, then returns;
+the button is latched only on a choice of the user's own. Current visual acceptance debt is tracked only in
+`Current_Plan.md`.
 
 ## Schema-v6 contract: the Settings half and the `.srtheme` source
 
@@ -244,8 +252,7 @@ mirror draws the media progress track in the border colour. Evidence:
 (`ui/appearance_theme.py`, `.srappearance`), one catalogue (`ui/appearance_catalog.py`) and one stored choice
 (`appearance.selected_id`), with independently authored `settings.*` and `widgets.*` scopes. The native Windows Settings
 window and the retained Qt Quick widgets stay separate renderers; neither invents backdrop pixels to imitate glass.
-Still to come: the colour corrections, the finished Themes page (three-state Borderless, Style Overrides in it) and
-Theme Studio.
+Still to come: the colour corrections, Style Overrides on the Themes page and Theme Studio.
 
 **Opening the catalogue** (`open_appearance_catalog`) reads the selected theme's file only, found by its name, before
 the first widget. The rest is read at Settings' idle in short slices, or by the first reader that needs the whole list.
@@ -681,8 +688,8 @@ Names elide before the decorations; the square remains at the visible viewport's
 
 ## Theme filter
 
-The Themes page has a type-in filter (`ui/widgets/theme_filter.py` `ThemeFilterField`) beside the two Borderless
-switches, across the row's free space.
+The Themes page has a type-in filter (`ui/widgets/theme_filter.py` `ThemeFilterField`) beside the two border buttons,
+across the row's free space.
 
 - **Terms are derived, never tagged.** `ui.theme_semantics.theme_filter_terms(theme)` reads only the document (no active
   theme, no opacity projection), so a user's own themes are covered automatically. Tone, from the window: `Light` when
@@ -712,9 +719,9 @@ switches, across the row's free space.
   `COMBOBOX_POPUP_VIEW_STYLE`; as a translucent top-level it fills its rounded body itself with
   `combo.popup.surface` at full density (opaque: a suggestion list over the theme list must not let rows bleed
   through) and strokes `combo.popup.border` as one continuous path. Its corners stay see-through.
-- **Look.** `THEME_FILTER_INPUT_STYLE` (shared_styles) uses the `control.input.*` roles at the Borderless buttons'
-  height and radius, with a transparent stylesheet border; the field strokes `control.input.border` as one
-  continuous path (no seams). The clear (x) is painted in the input ink and shows only while there is text.
+- **Look.** `THEME_FILTER_INPUT_STYLE` (shared_styles) uses the `control.input.*` roles at the border buttons' height
+  and radius, with a transparent stylesheet border; the field strokes `control.input.border` as one continuous path (no
+  seams). The clear (x) is painted in the input ink and shows only while there is text.
 - Tests: `tests/test_theme_filter_terms.py` (synthetic specs), `tests/test_theme_filter_real_dialog.py` (real
   `SettingsDialog` with one theme of the user's own; expectations derived from the catalogue).
 

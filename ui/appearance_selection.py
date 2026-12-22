@@ -120,12 +120,12 @@ def resolve_stored_appearance(settings) -> AppearanceResolution:
 def activate_persisted_appearance(settings, themes_directory: str | PathLike[str] | None = None) -> AppearanceCatalog:
     """Open the catalogue and make the stored choice active, once, before anything that reads a theme is built. The
     caller that built a window from it releases it with that window (``release_appearance_catalog``)."""
-    from core.settings.surface_borders import project_settings_borderless, resolve_settings_borderless
+    from core.settings.surface_borders import project_settings_border_choice, settings_border_choice
     from core.settings.surface_opacity import project_settings_opacity_adjust, resolve_opacity_adjust
 
     # The user's own density and borders go on top of the theme's; both must be known before it is drawn.
     changed = project_settings_opacity_adjust(resolve_opacity_adjust(settings.get("widgets"), "settings"))
-    changed = project_settings_borderless(resolve_settings_borderless(settings.get("ui"))) or changed
+    changed = project_settings_border_choice(settings_border_choice(settings.get("ui"))) or changed
     state = read_appearance_state(settings)
     catalog = open_appearance_catalog(appearance_folders(settings, themes_directory), state.selected_id)
     resolution = resolve_appearance(settings, state, catalog)
@@ -138,10 +138,10 @@ def activate_persisted_appearance(settings, themes_directory: str | PathLike[str
 def rederive_active_appearance(settings) -> None:
     """Make the active theme follow what is stored now: the edge Reset, Import, Revert and Undo end on. No rescan, no
     write, and nothing is drawn again when the stored choice is the active one."""
-    from core.settings.surface_borders import resolve_settings_borderless
-    from ui.settings_theme_runtime import apply_settings_borderless
+    from core.settings.surface_borders import settings_border_choice
+    from ui.settings_theme_runtime import apply_settings_border_choice
 
-    apply_settings_borderless(resolve_settings_borderless(settings.get("ui")))
+    apply_settings_border_choice(settings_border_choice(settings.get("ui")))
     activate_appearance(resolve_stored_appearance(settings).theme)
 
 

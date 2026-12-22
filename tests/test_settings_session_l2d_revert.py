@@ -200,7 +200,7 @@ def test_dialog_view_state_alone_does_not_enable_the_control(rig):
     rig.manager.set("ui.synth_l2d_view_state", {"open": True})
     _turn()
     assert not rig.dialog.revert_changes_btn.isEnabled()
-    rig.manager.set("ui.settings_borderless", not bool(rig.manager.get("ui.settings_borderless")))
+    rig.manager.set("ui.settings_borders", "bordered" if rig.manager.get("ui.settings_borders") == "borderless" else "borderless")
     _turn()
     assert rig.dialog.revert_changes_btn.isEnabled()
 
@@ -209,10 +209,10 @@ def test_a_widgets_tab_write_that_publishes_no_notice_enables_the_control(rig):
     """The link follows the store's observer: Reset Widget Colours to Theme writes `set_widgets_map(...,
     emit_change=False)` (`widgets_tab_defaults.py`) and, as the session's first change, still enables the control."""
     from ui.tabs import widgets_tab_defaults as defaults
-    from core.settings.default_contract import WIDGETS_BORDERLESS_KEY
+    from core.settings.surface_borders import THEME_BORDERS, WIDGETS_BORDERS_KEY
 
     manager = rig.manager
-    manager.set(WIDGETS_BORDERLESS_KEY, False)          # so the reset publishes nothing of its own
+    manager.set(WIDGETS_BORDERS_KEY, THEME_BORDERS)          # so the reset publishes nothing of its own
     seeded = None
     for section in defaults._THEME_COLOR_OVERRIDE_SECTIONS:
         for key, default_value in manager.get_widget_defaults(section).items():

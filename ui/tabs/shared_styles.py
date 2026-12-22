@@ -1560,7 +1560,7 @@ THEME_BUTTON_BORDER_PX = 2
 
 
 def _build_theme_two_line_button_style() -> str:
-    """The Themes page's two-line switches ("Borderless" over "Settings", "Borderless" over "Widgets"): the mode
+    """The Themes page's two-line border choices ("Borderless" over "Settings", "Theme: Bordered" over "Widgets"): the mode
     toggle's colours, smaller, with the vertical padding and radius that suit two centred lines."""
 
     return (

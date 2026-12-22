@@ -79,7 +79,7 @@ def test_control_a_click_on_the_themes_page_is_recorded(dialog):
     built, _manager, written = dialog
     _visit_themes(built)
     (tab,) = built.findChildren(ThemesTab)
-    tab.borderless_btn.click()
+    tab.widget_borders_btn.click()
     QCoreApplication.processEvents()
     QTest.qWait(400)
     from core.settings.session_changes import keys_needing_runtime_rebuild

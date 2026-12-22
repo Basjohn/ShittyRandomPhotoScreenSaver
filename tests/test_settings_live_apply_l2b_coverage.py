@@ -38,7 +38,7 @@ def _store(widget_id: str, kind: str | None = None):
         width = require_canonical_default("widgets.global.card_border_width_px")
         widgets["global"] = _global(card_border_width_px=float(width) + 3.0)
     elif kind == "borderless":
-        widgets["global"] = _global(borderless=not bool(require_canonical_default("widgets.global.borderless")))
+        widgets["global"] = _global(borders="borderless")
     elif kind == "shadow":
         shadows = _shadows(3)
         if "text_opacity" in shadows:
