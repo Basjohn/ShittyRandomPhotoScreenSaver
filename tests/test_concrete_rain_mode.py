@@ -264,6 +264,10 @@ def test_every_hit_lands_where_the_home_view_shows_it(name):
         across, down = _seen_from_home(street, x, z)
         assert abs(across) < 1.0 and 0.0 < down < 1.0, (x, z)
     assert max(k[0] for k in kicks) - min(k[0] for k in kicks) > 1.0                    # spread, not one spot
+    from rendering.gl_programs.concrete_rain import KICK_LEAST
+
+    softest = min(kick_drops(street, number, 0.0)[0][2] for number in range(60))         # a soft kick is still told from a hard snare
+    assert max(drop[2] for row in rows for drop in row) < KICK_LEAST < softest
     assert len({tuple(round(v, 1) for v in row[0][:2]) for row in rows}) > 3
 
 

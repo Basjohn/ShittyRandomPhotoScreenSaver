@@ -74,7 +74,8 @@ ROW_SECONDS = 0.07
 #: A kick above this strength throws a second, smaller drop beside the first.
 HEAVY_KICK = 0.7
 #: The water a drop throws, for a hit that just shows and for the strongest. A kick is one drop and always the road's
-#: largest; a snare's are many and small, so the two are told apart at any strength.
+#: largest, one that lands farther off throwing more so it looks no smaller; a snare's are many and small, so the two are
+#: told apart at any strength (``concrete_rain.KICK_LEAST``).
 KICK_THROWS = (0.85, 1.75)
 SNARE_THROWS = (0.26, 0.58)
 #: How many drops a snare's row has, softest and strongest.
@@ -128,7 +129,7 @@ def kick_drops(street: Street, number: int, strength: float) -> tuple[tuple[floa
             break
         left -= high - low
     x = street.eye[0] + (low + left) * (z - street.eye[2])
-    thrown = _thrown(KICK_THROWS, strength)
+    thrown = _thrown(KICK_THROWS, strength) * max(1.0, 2.0 * z / (street.kick_near + street.kick_far))
     first = (x, z, thrown, 0.0)
     if strength <= HEAVY_KICK:
         return (first,)
@@ -146,7 +147,7 @@ def snare_drops(street: Street, seed: int, number: int, strength: float) -> tupl
         along = (index + 0.5 + 0.4 * near) / many
         along = along if number & 1 else 1.0 - along
         z = from_z + (to_z - from_z) * along + 4.0 * bow * along * (1.0 - along) + 0.24 * side
-        out.append((from_x + (to_x - from_x) * along, z, _thrown(SNARE_THROWS, strength) * (1.0 + 0.7 * near), ROW_SECONDS * index / many))
+        out.append((from_x + (to_x - from_x) * along, z, _thrown(SNARE_THROWS, strength) * (1.0 + 0.4 * near), ROW_SECONDS * index / many))
     return tuple(out)
 
 
