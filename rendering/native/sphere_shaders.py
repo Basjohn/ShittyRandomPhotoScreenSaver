@@ -18,7 +18,7 @@ is that text with what the native core needs and OpenGL does not:
 - the cohorts' section, lane and outtake arrays (``int[4]``) declared ``float[4]`` and read through ``int()``
   (``sphere_values.FLOAT_ARRAYS``): the core fills an int member from a u32 only under a range rule, which an array
   cannot take (``mode_schema.cpp``), and refuses a uint array (Qt's OpenGL uploads one element of it); an f64 sequence
-  fills a float array. The values are 0 to 3 (``SphereParticleCohort``' validation), exact in a float, and std140 lays
+  fills a float array. The values are small integers (``SphereParticleCohort``' validation), exact in a float, and std140 lays
   both arrays out alike (a 16-byte stride);
 - the content fade (``uFade``) the core's ``u_fade`` in its place (``sphere_values.CORE_FILLED``): the card's content
   fade with the scene's opacity folded in, the value Python draws with (its node folds it), which the published record

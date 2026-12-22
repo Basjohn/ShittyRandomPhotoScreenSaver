@@ -22,6 +22,7 @@ from core.settings.visualizer_mode_registry import (
     VisualizerClipPolicy,
     VisualizerShellPolicy,
 )
+from widgets.spotify_visualizer.sphere_zones import ZONE_COUNT
 from widgets.spotify_visualizer.presentation_orientation import (
     normalize_content_rotation_quarters,
 )
@@ -455,7 +456,8 @@ class SphereParticleCohort:
 
     ``progress`` is normalized authored travel time (0 = launch, 1 = settled/expired).
     Direction is captured at launch so toggling outtake never reverses an in-flight
-    cohort.  The renderer owns only presentation of this already-authored state.
+    cohort.  ``section`` is the zone its sound struck (``sphere_zones``).  The renderer
+    owns only presentation of this already-authored state.
     """
 
     progress: float = 1.0
@@ -474,8 +476,8 @@ class SphereParticleCohort:
                 raise ValueError(f"sphere cohort {attr} must be within 0..1")
             object.__setattr__(self, attr, value)
         section = int(self.section)
-        if section < 0 or section >= 4:
-            raise ValueError("sphere cohort section must be within 0..3")
+        if section < 0 or section >= ZONE_COUNT:
+            raise ValueError(f"sphere cohort section must be within 0..{ZONE_COUNT - 1}")
         object.__setattr__(self, "section", section)
         lane = int(self.lane)
         if lane < 0 or lane >= 4:
@@ -490,6 +492,8 @@ class SphereFrame:
 
     ``section_drives`` are mode-owned 3D spatial reaction envelopes.  The renderer
     consumes them passively; it does not derive motion from absolute audio levels.
+    ``voice_places`` is where on the shell the voice's of them stand: x, y and z of each, one after the other. ``hit_lights`` is each patch's light, a drive of
+    its own (empty: its section drive's)
     """
 
     authored_time: float = 0.0
@@ -499,11 +503,10 @@ class SphereFrame:
     tracer_drive: float = 0.0
     tracer_phase: float = 0.0
     section_drives: tuple[float, ...] = ()
+    voice_places: tuple[float, ...] = ()
+    hit_lights: tuple[float, ...] = ()
     incoming_drive: float = 0.0
     incoming_density: float = 1.0
-    incoming_section: int = 0
-    incoming_previous_section: int = 0
-    incoming_blend: float = 1.0
     particle_cohorts: tuple[SphereParticleCohort, ...] = ()
     parameters: FrozenFields = FrozenFields()
 
@@ -535,6 +538,8 @@ class SphereFrame:
         object.__setattr__(
             self, "section_drives", _float_tuple(self.section_drives, name="sphere section drive")
         )
+        object.__setattr__(self, "voice_places", _float_tuple(self.voice_places, name="sphere voice place"))
+        object.__setattr__(self, "hit_lights", _float_tuple(self.hit_lights, name="sphere hit light"))
         incoming_drive = _finite(self.incoming_drive, name="sphere incoming drive")
         if incoming_drive < 0.0 or incoming_drive > 1.0:
             raise ValueError("sphere incoming drive must be within 0..1")
@@ -543,18 +548,6 @@ class SphereFrame:
         if incoming_density < 0.0 or incoming_density > 1.0:
             raise ValueError("sphere incoming density must be within 0..1")
         object.__setattr__(self, "incoming_density", incoming_density)
-        incoming_section = int(self.incoming_section)
-        if incoming_section < 0 or incoming_section >= 8:
-            raise ValueError("sphere incoming section must be within 0..7")
-        object.__setattr__(self, "incoming_section", incoming_section)
-        incoming_previous_section = int(self.incoming_previous_section)
-        if incoming_previous_section < 0 or incoming_previous_section >= 8:
-            raise ValueError("sphere previous incoming section must be within 0..7")
-        object.__setattr__(self, "incoming_previous_section", incoming_previous_section)
-        incoming_blend = _finite(self.incoming_blend, name="sphere incoming blend")
-        if incoming_blend < 0.0 or incoming_blend > 1.0:
-            raise ValueError("sphere incoming blend must be within 0..1")
-        object.__setattr__(self, "incoming_blend", incoming_blend)
         cohorts = tuple(self.particle_cohorts)
         if len(cohorts) > 4 or any(not isinstance(item, SphereParticleCohort) for item in cohorts):
             raise ValueError("sphere particle cohorts must contain at most four SphereParticleCohort values")

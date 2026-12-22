@@ -7,7 +7,7 @@ from core.visualizer_engine.native_schema import schema_for_mode, validate_recor
 
 _SCALARS = {
     "oscilloscope": ("u_widen", "u_bright", "u_hot", "u_bloom_strength", "osc_segments"),
-    "sphere": ("sphere_u_size_pulse", "sphere_u_incoming_drive", "sphere_u_tracer_drive", "sphere_u_cohort_count"),
+    "sphere": ("sphere_u_size_pulse", "sphere_u_tracer_drive", "sphere_u_cohort_count"),
     "shockwave_grid": ("sky_u_midband", "sky_u_beat_pulse", "basin_u_event_count"),
     "extruded_bubble": ("specks_u_particle_activity", "beads_u_chain_activity", "bead_instances", "speck_count",
                         "trail_instances", "shells_floats", "clusters_floats"),

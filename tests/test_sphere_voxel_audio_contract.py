@@ -44,6 +44,7 @@ def _params(
         "sphere_incoming_density_response_enabled": incoming_density_response,
         "sphere_incoming_transient_velocity_enabled": incoming_transient_velocity,
         "sphere_particle_outtake_enabled": particle_outtake,
+        "sphere_fade_incoming_blocks": True,
     }
     return render_state.FrozenFields(tuple(sorted(values.items())))
 
@@ -115,15 +116,15 @@ def test_voxel_renderer_is_sectional_audio_geometry_not_time_motion() -> None:
     source = (
         ROOT / "rendering/quick/visualizer/implementations/sphere_voxel.py"
     ).read_text(encoding="utf-8")
-    vertex = source.split("void main() {{", 1)[1].split("mat3 turn = rotation();", 1)[0]
+    vertex = source.split("void main() {{", 1)[1].split("vec3 turnedCenter", 1)[0]
     assert "uTime" not in vertex
     from rendering.quick.visualizer.implementations.sphere_voxel import _VERTEX_SOURCE
-    assert "uSectionDrives[8]" in _VERTEX_SOURCE
-    assert "sectionField(direction)" in vertex
-    assert "smoothstep(0.62, 0.95" in source
-    assert "0.68 * uFragmentStrength" in vertex
+    from widgets.spotify_visualizer.sphere_zones import ZONE_COUNT
+    assert f"uSectionDrives[{ZONE_COUNT}]" in _VERTEX_SOURCE
+    assert "moundField(direction)" in vertex
+    assert "mound.x * raises()" in vertex
     assert "uBars[64]" not in source.split("_FRAGMENT_SOURCE", 1)[0]
-    assert "direction * radial" in vertex
+    assert "direction * (stands" in vertex
     assert "aRadialPolarity" in vertex
     assert "uRotationPhase" in source
     assert "uRotationDrive" not in source
@@ -249,18 +250,18 @@ def test_mid_high_spectral_flux_peak_authors_one_discrete_fragment_packet() -> N
     render_state, sphere_runtime = _load_plain_visualizer_modules()
     runtime = sphere_runtime.SphereFrameRuntime()
     energy = render_state.VisualizerEnergyState(bass=0.20, mid=0.55, high=0.34, overall=0.42)
-    quiet = [0.08] * 64
-    attack = [0.08] * 64
+    quiet = [0.40] * 64                                 # the analysis scale's own size (recorded music: 0..5)
+    attack = [0.40] * 64
     for index in range(16, 58):
-        attack[index] = 0.68
+        attack[index] = 3.4
     _resolve(runtime, render_state, ts=2.0, reactive=energy, presence=energy, spectrum=quiet)
     rise = _resolve(runtime, render_state, ts=2.02, reactive=energy, presence=energy, spectrum=attack)
     frame = _resolve(runtime, render_state, ts=2.04, reactive=energy, presence=energy, spectrum=quiet)
     assert rise is not None and frame is not None
-    # Peak-picking waits for the spectral-flux crest to turn over, then authors
-    # one strong patch and queues tracer travel from that same musical event.
-    assert max(rise.section_drives) == 0.0
-    assert max(frame.section_drives) > 0.65
+    # The rise is answered in the frame it is heard (the detector used to wait for the
+    # crest to turn over), once, and queues tracer travel from that same musical event.
+    assert max(rise.section_drives) > 0.65
+    assert max(frame.section_drives) > 0.55
     assert runtime._packet_sources_since_diag["spectral"] == 1
     assert frame.tracer_drive > 0.10
 
@@ -287,25 +288,17 @@ def test_generic_transient_crest_is_articulation_only_but_onset_can_fragment() -
     assert runtime._packet_sources_since_diag.get("crest") is None
     assert frame.rotation_drive > 0.2
 
-    onset_runtime = sphere_runtime.SphereFrameRuntime()
-    _resolve(onset_runtime, render_state, ts=3.0, reactive=vocal, presence=vocal, transient=low)
-    onset = render_state.VisualizerTransientState(
-        mid=1.0,
-        high=0.72,
-        onset_detected=True,
-        onset_type="vocal_swell",
-        onset_strength=0.9,
-    )
-    onset_frame = _resolve(
-        onset_runtime,
-        render_state,
-        ts=3.05,
-        reactive=vocal,
-        presence=vocal,
-        transient=onset,
-    )
-    assert onset_frame is not None
-    assert max(onset_frame.section_drives) > 0.65
+    # A classified onset strikes its lane's places at once. The voice's is a place that follows how it is sung, not a
+    # punch: the onset opens it, the singing raises it (tests/test_sphere_zones.py).
+    for kind, least in (("kick", 0.65), ("snare", 0.65), ("vocal_swell", 0.12)):
+        onset_runtime = sphere_runtime.SphereFrameRuntime()
+        _resolve(onset_runtime, render_state, ts=3.0, reactive=vocal, presence=vocal, transient=low)
+        onset = render_state.VisualizerTransientState(
+            mid=1.0, high=0.72, onset_detected=True, onset_type=kind, onset_strength=0.9)
+        onset_frame = _resolve(
+            onset_runtime, render_state, ts=3.05, reactive=vocal, presence=vocal, transient=onset)
+        assert onset_frame is not None
+        assert max(onset_frame.section_drives) > least, kind
 
 def test_sustained_loud_transient_level_does_not_accumulate_packets() -> None:
     render_state, sphere_runtime = _load_plain_visualizer_modules()
@@ -336,10 +329,10 @@ def test_separate_spectral_flux_peaks_repeat_without_continuous_level_authority(
     render_state, sphere_runtime = _load_plain_visualizer_modules()
     runtime = sphere_runtime.SphereFrameRuntime()
     energy = render_state.VisualizerEnergyState(bass=0.30, mid=0.54, high=0.32, overall=0.43)
-    quiet = [0.07] * 64
-    attack = [0.07] * 64
+    quiet = [0.35] * 64
+    attack = [0.35] * 64
     for index in range(12, 60):
-        attack[index] = 0.72
+        attack[index] = 3.6
     _resolve(runtime, render_state, ts=4.0, reactive=energy, presence=energy, spectrum=quiet)
 
     ts = 4.0
@@ -349,7 +342,8 @@ def test_separate_spectral_flux_peaks_repeat_without_continuous_level_authority(
         ts += 0.02
         frame = _resolve(runtime, render_state, ts=ts, reactive=energy, presence=energy, spectrum=quiet)
         assert frame is not None
-        assert max(frame.section_drives) > 0.55
+        # Every peak is answered in full by the hit's light; its height is less where the place is still out.
+        assert max(frame.hit_lights) > 0.55 and max(frame.section_drives) > 0.45
         for _ in range(5):
             ts += 0.04
             _resolve(runtime, render_state, ts=ts, reactive=energy, presence=energy, spectrum=quiet)
@@ -403,9 +397,10 @@ def test_dense_weak_typed_events_are_globally_coalesced_and_stay_local() -> None
     # Below-threshold classifier chatter cannot become detached geometry.
     assert runtime._packets_since_diag == 0
     assert max(frame.section_drives) == 0.0
-    runtime_source = (ROOT / "widgets/spotify_visualizer/sphere_frame_runtime.py").read_text(encoding="utf-8")
-    assert "_PACKET_MIN_INTERVAL_S = 0.16" in runtime_source
-    assert "_next_section" not in runtime_source
+    # Strong chatter in one lane keeps that lane's own gap.
+    for step in range(41, 81):
+        _resolve(runtime, render_state, ts=4.0 + step * 0.05, reactive=loud, scheduler=_Scheduler(kick=_Event(1.0)))
+    assert 0 < runtime._packets_since_diag <= 2.0 / sphere_runtime._LANE_GAP_S[sphere_runtime.LOW] + 1
 
 
 def test_section_attack_is_aggressive_and_fallout_is_gentle() -> None:
@@ -422,13 +417,15 @@ def test_section_attack_is_aggressive_and_fallout_is_gentle() -> None:
     )
     assert hit is not None
     peak = max(hit.section_drives)
-    assert peak > 0.95
+    # The first frame has the whole attack, inside the zone's soft top (nothing sits at the end of its travel).
+    assert 0.70 < peak < sphere_runtime._ZONE_TOP
 
     after_250ms = hit
     for step in range(1, 6):
         after_250ms = _resolve(runtime, render_state, musical=_ORDINARY_MUSIC, ts=4.02 + step * 0.05, reactive=base)
     assert after_250ms is not None
-    assert max(after_250ms.section_drives) > peak * 0.45
+    # Gentle, yet clear for the next hit: a place that still hangs out cannot answer again.
+    assert peak * 0.25 < max(after_250ms.section_drives) < peak * 0.5
 
     late = after_250ms
     for step in range(6, 70):
@@ -440,17 +437,17 @@ def test_section_attack_is_aggressive_and_fallout_is_gentle() -> None:
 def test_low_band_spectral_onset_fragments_and_held_spectrum_does_not_repeat() -> None:
     render_state, sphere_runtime = _load_plain_visualizer_modules()
     energy = render_state.VisualizerEnergyState(bass=0.48, mid=0.24, high=0.12, overall=0.31)
-    quiet = [0.06] * 64
-    kick_spectrum = [0.06] * 64
+    quiet = [0.30] * 64
+    kick_spectrum = [0.30] * 64
     for index in range(0, 18):
-        kick_spectrum[index] = 0.80
+        kick_spectrum[index] = 5.0
 
     runtime = sphere_runtime.SphereFrameRuntime()
     _resolve(runtime, render_state, musical=_ORDINARY_MUSIC, ts=5.0, reactive=energy, presence=energy, spectrum=quiet)
     _resolve(runtime, render_state, musical=_ORDINARY_MUSIC, ts=5.02, reactive=energy, presence=energy, spectrum=kick_spectrum)
     hit = _resolve(runtime, render_state, musical=_ORDINARY_MUSIC, ts=5.04, reactive=energy, presence=energy, spectrum=quiet)
     assert hit is not None
-    assert max(hit.section_drives) > 0.70
+    assert max(hit.section_drives) > 0.60
     assert runtime._packet_sources_since_diag["spectral"] == 1
 
     for step in range(1, 18):
@@ -467,7 +464,7 @@ def test_low_band_spectral_onset_fragments_and_held_spectrum_does_not_repeat() -
         scheduler=_Scheduler(kick=_Event(1.0)),
     )
     assert kick_frame is not None
-    assert max(kick_frame.section_drives) > 0.95
+    assert max(kick_frame.section_drives) > 0.70
 
 def test_vocal_response_scales_typed_vocal_packet_amplitude() -> None:
     render_state, sphere_runtime = _load_plain_visualizer_modules()
@@ -496,7 +493,7 @@ def test_sustained_growth_distinguishes_soft_and_heavy_without_pulsing() -> None
     soft = render_state.VisualizerEnergyState(bass=0.12, mid=0.20, high=0.08, overall=0.16)
     heavy = render_state.VisualizerEnergyState(bass=0.55, mid=0.82, high=0.62, overall=0.70)
     params = _params(render_state, size_response=1.15)
-    # A soft passage of the track (intensity 0.25), then a heavy one (0.9).
+    # A soft passage of the track (intensity 0.25), then a heavy one (loud on the real-music scale, intensity 1).
     _resolve(runtime, render_state, ts=7.0, reactive=soft, presence=soft, params=params,
              musical=_ORDINARY_MUSIC, intensity=0.25)
     soft_frame = None
@@ -509,12 +506,12 @@ def test_sustained_growth_distinguishes_soft_and_heavy_without_pulsing() -> None
     for step in range(1, 31):
         heavy_frames.append(_resolve(
             runtime, render_state, ts=8.5 + step * 0.05,
-            reactive=heavy, presence=heavy, params=params, musical=_ORDINARY_MUSIC, intensity=0.9,
+            reactive=heavy, presence=heavy, params=params, musical=(12.0, 1.2), intensity=1.0,
         ))
     heavy_frame = heavy_frames[-1]
     assert heavy_frame is not None
     assert heavy_frame.size_pulse > soft_frame.size_pulse + 0.08
-    assert heavy_frame.size_pulse <= 0.42
+    assert heavy_frame.size_pulse < sphere_runtime.body_top(1.15)
     # No beat-like toggling: once the passage is held, adjacent frames move only
     # gradually toward the stable target.
     tail = [frame.size_pulse for frame in heavy_frames[-8:] if frame is not None]
@@ -727,7 +724,6 @@ def test_incoming_blocks_are_event_owned_and_decay_instead_of_spawning_ambiently
     )
     assert vocal is not None
     assert vocal.incoming_drive > 0.7
-    assert 0 <= vocal.incoming_section < 8
 
     # Arrival is event-owned with gentle fallout rather than ambient spawning.
     later = _resolve(vocal_runtime, render_state, musical=_ORDINARY_MUSIC, ts=21.52, reactive=quiet, presence=quiet)
@@ -786,7 +782,7 @@ def test_voxel_light_is_screen_anchored_and_cube_definition_is_independent() -> 
     assert "uDepthShading" in fragment
     assert "rearAmount = 1.0 - smoothstep(0.05, 0.95, vDepthCoordinate)" in fragment
     assert "uTracerColor" in fragment
-    assert "color = mix(color, uTracerColor.rgb, tracerMix)" in fragment
+    assert "vec3 traced = uTracerColor.rgb *" in fragment and "color = mix(color, traced *" in fragment
     assert "sphere_taste_the_rainbow_enabled" in values
     assert "sphere_rainbow_enabled" not in source and "sphere_rainbow_enabled" not in values
 
@@ -981,21 +977,16 @@ def test_light_tracer_is_optional_event_owned_and_uses_connected_ribbon() -> Non
     assert "ribbonWidth" in source and "tailLength" in source
     assert "tracerHead" not in source
 
-def test_incoming_population_rank_is_stable_and_cohorts_partition_the_population() -> None:
+def test_a_cohort_is_one_stable_piece_of_the_shell() -> None:
     source = (ROOT / "rendering/quick/visualizer/implementations/sphere_voxel.py").read_text(encoding="utf-8")
-    stable = source.split("float stableFlowSelection", 1)[1].split("float incomingField", 1)[0]
-    assert "float admission = 0.46 + (quadrant == (dominant & 3) ? 0.24 : 0.0)" in stable
-    assert "admission *= clamp(densityScale, 0.0, 1.0)" in stable
-    assert "aInstanceSeed * 19.371" in stable and "float(quadrant) * 0.271" in stable
-    assert "+ float(dominant)" not in stable
-    assert "uIncomingPreviousSection" not in stable
-    assert "uIncomingBlend" not in stable
-    assert "stableLane == (lane & 3)" in stable
-    assert "aInstanceSeed * 43.117" in stable
-    assert "float selected = smoothstep(threshold - 0.028, threshold + 0.028, pick)" in stable
+    stable = source.split("bool inCohort", 1)[1].split("float cohortTravel", 1)[0]
+    # Chosen by where a block sits alone: never by chance, by time or by the frame's aggregate fields.
+    assert "clamp(uCohortDensity[i], 0.0, 1.0)" in stable and "uParticleAmount" in stable
+    for other in ("aInstanceSeed", "uCohortProgress", "uIncomingPreviousSection", "uIncomingBlend"):
+        assert other not in stable
 
-    # The legacy aggregate fallback retains the old dominance crossfade solely
-    # for bounded history compatibility. Live particle motion is cohort-owned.
+    # Particle motion is cohort-owned: nothing in the shader reads the frame's aggregate fields.
+    assert "incomingField" not in source
     runtime_source = (ROOT / "widgets/spotify_visualizer/sphere_frame_runtime.py").read_text(encoding="utf-8")
     assert "_PARTICLE_COHORT_COUNT = 4" in runtime_source
     assert "slot.lane = slot_index & 3" in runtime_source
@@ -1054,8 +1045,7 @@ def test_generic_crest_cannot_author_fragments_or_incoming_and_regions_walk() ->
     assert frame.incoming_drive == 0.0
 
     # Strong typed events independently create incoming fallout, and successive
-    # episodes walk visible ingress quadrants even if fragmentation admission is
-    # occupied elsewhere.
+    # episodes come from different places of the ball.
     sections = []
     ts = 31.0
     runtime = sphere_runtime.SphereFrameRuntime()
@@ -1071,18 +1061,17 @@ def test_generic_crest_cannot_author_fragments_or_incoming_and_regions_walk() ->
             scheduler=_Scheduler(kick=_Event(1.0)),
         )
         assert frame is not None and frame.incoming_drive > 0.0
-        sections.append(frame.incoming_section)
-    assert all(0 <= section < 4 for section in sections)
+        sections.append(min(frame.particle_cohorts, key=lambda cohort: cohort.progress).section)
     assert len(set(sections)) >= 3
 
 
 def test_typed_vocal_incoming_survives_fragmentation_cooldown() -> None:
     render_state, sphere_runtime = _load_plain_visualizer_modules()
     energy = render_state.VisualizerEnergyState(bass=0.18, mid=0.58, high=0.34, overall=0.44)
-    quiet = [0.07] * 64
-    attack = [0.07] * 64
+    quiet = [0.35] * 64
+    attack = [0.35] * 64
     for index in range(14, 56):
-        attack[index] = 0.75
+        attack[index] = 3.75
     runtime = sphere_runtime.SphereFrameRuntime()
     _resolve(runtime, render_state, ts=32.0, reactive=energy, presence=energy, spectrum=quiet)
 
@@ -1105,7 +1094,6 @@ def test_typed_vocal_incoming_survives_fragmentation_cooldown() -> None:
     )
     assert typed is not None
     assert typed.incoming_drive > 0.70
-    assert 0 <= typed.incoming_section < 8
     assert len(typed.particle_cohorts) == 1
     assert typed.particle_cohorts[0].vocal_bounce > 0.70
 
@@ -1332,7 +1320,7 @@ def test_particle_cohorts_are_bounded_independent_and_keep_progress_when_new_eve
     assert len(frame.particle_cohorts) <= sphere_runtime._PARTICLE_COHORT_COUNT == 4
 
 
-def test_particle_outtake_direction_is_captured_at_launch_and_replacement_crossfade_is_renderer_owned() -> None:
+def test_particle_outtake_direction_is_captured_at_launch_and_its_motion_is_renderer_owned() -> None:
     render_state, sphere_frame_runtime = _load_plain_visualizer_modules()
 
     reactive = render_state.VisualizerEnergyState(bass=0.40, mid=0.56, high=0.33, overall=0.46)
@@ -1358,10 +1346,9 @@ def test_particle_outtake_direction_is_captured_at_launch_and_replacement_crossf
 
     shader = (ROOT / "rendering/quick/visualizer/implementations/sphere_voxel.py").read_text(encoding="utf-8")
     assert "float cohortTravel(float progress, float velocityAccent)" in shader
-    assert "float replacementFade = smoothstep(0.08, 0.72, travel)" in shader
     assert "uRenderPass == 1" in shader
-    assert "radial += outtakeRadial * flowScale" in shader
-    assert "arrivalFade = outtakeAlpha" in shader
+    assert "float gone = uRenderPass == 1 ? outtakeRadial : intakeRadial" in shader
+    assert "float arrivalFade = uRenderPass == 1 ? outtakeAlpha" in shader
     assert "float fadeEnd = mix(0.96, 0.72, velocity)" in shader
     assert "float excursionFade = 1.0 - smoothstep(1.00, 1.18, remaining)" in shader
     assert "sphere_particle_outtake_enabled" not in shader
@@ -1509,18 +1496,36 @@ def test_finish_preset_is_ui_only_and_never_reaches_voxel_renderer() -> None:
     assert _follow("sphere_gloss", 0.5, {"sphere_finish": name}) == {"sphere_finish": "Custom"}
 
 
-def test_incoming_shader_uses_four_distributed_quadrants_with_one_dominant_corner() -> None:
+def test_without_a_cohort_in_flight_nothing_is_said_to_travel() -> None:
+    """The deleted no-cohort shader path drew ``incoming_drive`` alone: it is 0 whenever no cohort is in flight, through
+    onsets, silence, a stopped source and a new activation."""
+    render_state, sphere_runtime = _load_plain_visualizer_modules()
+    energy = render_state.VisualizerEnergyState(bass=0.48, mid=0.24, high=0.12, overall=0.31)
+    runtime = sphere_runtime.SphereFrameRuntime()
+    travelling = resting = 0
+    for index in range(1500):
+        hit = index % 200 == 100
+        frame = _resolve(
+            runtime, render_state, musical=_ORDINARY_MUSIC, ts=5.0 + index / 90.0, reactive=energy, presence=energy,
+            scheduler=_Scheduler(kick=_Event(1.0)) if hit else None)
+        if frame is None:
+            continue
+        in_flight = bool(frame.particle_cohorts)
+        travelling, resting = travelling + in_flight, resting + (not in_flight)
+        assert in_flight or frame.incoming_drive == 0.0
+    assert travelling and resting
+
+
+def test_blocks_travel_only_in_cohorts_and_a_sphere_without_one_is_whole() -> None:
     source = (ROOT / "rendering/quick/visualizer/implementations/sphere_voxel.py").read_text(encoding="utf-8")
     vertex = source.split('_VERTEX_SOURCE = f"""', 1)[1].split('_FRAGMENT_SOURCE', 1)[0]
-    incoming = vertex.split("float incomingField", 1)[1].split("float wrappedAngle", 1)[0]
-    assert "int dominant = clamp(uIncomingSection, 0, 7) & 3" in incoming
-    assert "int quadrant = (direction.x < 0.0 ? 1 : 0) | (direction.y < 0.0 ? 2 : 0)" in incoming
-    assert "float admission = 0.46 + mix(previousBoost, currentBoost, dominanceBlend)" in incoming
-    assert "float selected = smoothstep(threshold - 0.028, threshold + 0.028, pick)" in incoming
-    assert "+ float(dominant)" not in incoming
+    drawn = vertex.split("bool inCohort", 1)[1]
+    for aggregate in ("uIncomingDrive", "uIncomingDensity", "uIncomingSection", "uIncomingPreviousSection",
+                      "uIncomingBlend"):
+        assert aggregate not in drawn
     # Z must not choose the ingress quadrant; front/back depth therefore shares
     # each visible corner instead of re-forming a compact 3D octant fountain.
-    assert "direction.z <" not in incoming
+    assert "direction.z <" not in drawn.split("float wrappedAngle", 1)[0]
 
 
 def test_sustained_growth_uses_pre_agc_local_floor_peak_stages() -> None:
@@ -1530,8 +1535,14 @@ def test_sustained_growth_uses_pre_agc_local_floor_peak_stages() -> None:
     assert "_fullness_floor" in source and "_fullness_peak" in source
     assert "_FULLNESS_FLOOR_RISE_S = 120.0" in source
     assert "relative_fullness" in source
-    for pair in (("0.12", "0.30"), ("0.30", "0.48"), ("0.48", "0.68"), ("0.76", "0.94")):
-        assert f"_smooth_gate(relative_fullness, {pair[0]}, {pair[1]})" in source
+    # One rising line in place of the stages: nowhere on the loudness scale does the body stand still while the
+    # music moves, and its top is the one the renderer leaves room for.
+    _render_state, runtime = _load_plain_visualizer_modules()
+    sizes = [runtime._body_fullness(3.0 + 0.25 * step) for step in range(80)]
+    assert all(later > earlier for earlier, later in zip(sizes, sizes[1:])) and sizes[-1] <= 1.0
+    from rendering.quick.visualizer.implementations.sphere_voxel import SPHERE_MAX_SIZE_PULSE
+    assert runtime.body_top(2.54) == pytest.approx(SPHERE_MAX_SIZE_PULSE)
+    assert runtime.body_top(9.0) == runtime.body_top(2.54)
 
 
 def test_tracer_has_no_free_running_or_shape_sustained_floor() -> None:
@@ -1758,7 +1769,7 @@ def test_near_silence_earns_nothing_and_a_full_blast_the_full_reaction() -> None
     assert faint_fragment == 0.0 and faint_cohort == 0.0
     assert 0.0 < quiet_fragment < 0.5 * usual_fragment and quiet_cohort < usual_cohort
     assert usual_fragment < loud_fragment and usual_cohort < loud_cohort
-    assert loud_fragment > 0.9 and loud.particle_cohorts
+    assert loud_fragment > 0.7 and loud.particle_cohorts
     assert big_fragment >= loud_fragment and big_cohort >= loud_cohort
     assert big.incoming_density >= loud.incoming_density
 

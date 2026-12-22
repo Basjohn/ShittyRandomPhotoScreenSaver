@@ -41,8 +41,11 @@ def _build_sphere_from(tmp_path: Path, monkeypatch):
     monkeypatch.setattr(vp, "_presets_root", lambda: root)
     monkeypatch.setattr(vp, "_snapshot_presets_root", lambda: overrides)
     # These tests exercise catalogue construction, not manifest reconciliation.
+    # The catalogue's entries go back after the test: the next one reads the shipped presets again.
+    for held in (vp._PRESET_SOURCE_SLOTS, vp._PRESET_SOURCE_PATHS):
+        monkeypatch.setitem(held, "sphere", list(held["sphere"]))
     presets = vp._build_presets_for_mode("sphere")
-    vp._PRESETS["sphere"] = presets
+    monkeypatch.setitem(vp._PRESETS, "sphere", presets)
     return root, presets
 
 

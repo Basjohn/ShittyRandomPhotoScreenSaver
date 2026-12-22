@@ -6,7 +6,16 @@ from typing import Any
 from widgets.spotify_visualizer.render_state import FrozenFields, SphereFrame, freeze_render_fields
 
 
-def _render_parameters(widget: Any, parameters: FrozenFields, now_ts: float) -> FrozenFields:
+def _view_pose(widget: Any, now_ts: float) -> tuple[float, float]:
+    """The camera's (turn, tilt) as this frame is drawn."""
+    from widgets.spotify_visualizer.config_applier import _presentation_source
+    from widgets.spotify_visualizer.view_orbit import view_orbit_values
+
+    pose = view_orbit_values(_presentation_source(widget), "sphere", now_ts)
+    return pose["sphere_turn"], pose["sphere_tilt"]
+
+
+def _render_parameters(widget: Any, parameters: FrozenFields, view: tuple[float, float]) -> FrozenFields:
     """The runtime's resolved parameters plus the presentation-owned values only the renderer
     reads (the 3D Detail tier, Mirror Cubes and the reflected wallpaper): the logical runtime
     never sees them. Rebuilt only when one of them changes."""
@@ -15,16 +24,14 @@ def _render_parameters(widget: Any, parameters: FrozenFields, now_ts: float) -> 
     pres = _presentation_source(widget)
     backdrop = getattr(pres, "_backdrop", None)
     blend_s = getattr(pres, "_backdrop_blend_s", None)
-    from widgets.spotify_visualizer.view_orbit import view_orbit_values
-    pose = view_orbit_values(pres, "sphere", now_ts)
     key = (str(pres._scene3d_detail), float(pres._sphere_mirror), None if backdrop is None else backdrop.identity,
-           blend_s, pose["sphere_turn"], pose["sphere_tilt"])
+           blend_s, *view)
     cached = getattr(widget, "_sphere_render_parameters", None)
     if cached is not None and cached[0] is parameters and cached[1] == key:
         return cached[2]
     merged = freeze_render_fields({**dict(parameters), "scene3d_detail": key[0], "sphere_mirror": key[1],
                                    "backdrop": backdrop, "backdrop_blend_s": blend_s,
-                                   "sphere_turn": pose["sphere_turn"], "sphere_tilt": pose["sphere_tilt"]})
+                                   "sphere_turn": view[0], "sphere_tilt": view[1]})
     widget._sphere_render_parameters = (parameters, key, merged)
     return merged
 
@@ -63,14 +70,15 @@ def capture_sphere(widget: Any, engine: Any, context: Any):
     )
 
     # Keep three different authorities deliberately separate:
-    # - Bubble's support-aware energy remains useful only for Sphere spatial
-    #   routing / whole-shell articulation;
+    # - Bubble's support-aware energy remains useful only for whole-shell
+    #   articulation (spin);
     # - unsmoothed live pre-AGC energy owns sustained body weight;
-    # - an immutable pre-shape/pre-AGC analysis spectrum owns generic onset
-    #   detection for fragmentation + tracer travel.
+    # - an immutable pre-shape/pre-AGC analysis spectrum, read as lanes by
+    #   frequency over its block, owns the zones' onsets + tracer travel.
     reactive_energy = _energy_state(None)
     presence_energy = _energy_state(None)
     analysis_spectrum: tuple[float, ...] = ()
+    analysis_fft_bins = 0
     # How much an event counts musically (the shared onset rule): the live pre-AGC lane above
     # is clamped and sits at its cap through ordinary music, so it cannot tell near-silence or a
     # quiet passage from a loud one; the transient bus's unclamped level and presence can.
@@ -106,6 +114,9 @@ def capture_sphere(widget: Any, engine: Any, context: Any):
                 analysis_spectrum = tuple(float(value) for value in spectrum_getter())
             except Exception:
                 analysis_spectrum = ()
+        bins_getter = getattr(engine, "get_analysis_fft_bins", None)
+        if callable(bins_getter):
+            analysis_fft_bins = int(bins_getter())
     scheduler = None
     if source_is_current and engine is not None:
         getter = getattr(engine, "get_event_scheduler", None)
@@ -116,6 +127,7 @@ def capture_sphere(widget: Any, engine: Any, context: Any):
     if not isinstance(parameters, FrozenFields):
         raise TypeError("Sphere capture requires configure-owned FrozenFields")
 
+    view = _view_pose(widget, context.now_ts)
     resolved = runtime.resolve(
         now_ts=context.now_ts,
         runtime_generation=context.runtime_generation,
@@ -131,6 +143,8 @@ def capture_sphere(widget: Any, engine: Any, context: Any):
         analysis_spectrum=analysis_spectrum,
         event_scheduler=scheduler,
         parameters=parameters,
+        analysis_fft_bins=analysis_fft_bins,
+        view=view,
     )
     if resolved is None:
         if controller.peek_logical_mode_state("sphere") is not runtime:
@@ -150,13 +164,12 @@ def capture_sphere(widget: Any, engine: Any, context: Any):
         tracer_drive=resolved.tracer_drive,
         tracer_phase=resolved.tracer_phase,
         section_drives=resolved.section_drives,
+        voice_places=resolved.voice_places,
+        hit_lights=resolved.hit_lights,
         incoming_drive=resolved.incoming_drive,
         incoming_density=resolved.incoming_density,
-        incoming_section=resolved.incoming_section,
-        incoming_previous_section=resolved.incoming_previous_section,
-        incoming_blend=resolved.incoming_blend,
         particle_cohorts=resolved.particle_cohorts,
-        parameters=_render_parameters(widget, resolved.parameters, context.now_ts),
+        parameters=_render_parameters(widget, resolved.parameters, view),
     ), extra
 
 
