@@ -5,6 +5,7 @@ from core.settings.defaults_snapshot_builder import build_defaults_snapshot, bui
 import ast
 import re
 
+import numpy as np
 import pytest
 from dataclasses import dataclass
 from pathlib import Path
@@ -121,7 +122,7 @@ def test_voxel_renderer_is_sectional_audio_geometry_not_time_motion() -> None:
     from rendering.quick.visualizer.implementations.sphere_voxel import _VERTEX_SOURCE
     from widgets.spotify_visualizer.sphere_zones import ZONE_COUNT
     assert f"uSectionDrives[{ZONE_COUNT}]" in _VERTEX_SOURCE
-    assert "moundField(direction)" in vertex
+    assert "moundField(direction, whole)" in vertex
     assert "mound.x * raises()" in vertex
     assert "uBars[64]" not in source.split("_FRAGMENT_SOURCE", 1)[0]
     assert "direction * (stands" in vertex
@@ -342,11 +343,13 @@ def test_separate_spectral_flux_peaks_repeat_without_continuous_level_authority(
         ts += 0.02
         frame = _resolve(runtime, render_state, ts=ts, reactive=energy, presence=energy, spectrum=quiet)
         assert frame is not None
-        # Every peak is answered in full by the hit's light; its height is less where the place is still out.
-        assert max(frame.hit_lights) > 0.55 and max(frame.section_drives) > 0.45
+        # Every peak is answered: by the height at once, less where the place is still out, by its light over the next moments.
+        assert max(frame.section_drives) > 0.45
+        lit = 0.0
         for _ in range(5):
             ts += 0.04
-            _resolve(runtime, render_state, ts=ts, reactive=energy, presence=energy, spectrum=quiet)
+            lit = max(lit, *_resolve(runtime, render_state, ts=ts, reactive=energy, presence=energy, spectrum=quiet).zone_lights)
+        assert lit > 0.45
 
     assert 3 <= runtime._packet_sources_since_diag["spectral"] <= 4
     assert "crest" not in runtime._packet_sources_since_diag
@@ -971,8 +974,6 @@ def test_light_tracer_is_optional_event_owned_and_uses_connected_ribbon() -> Non
     assert "vScreenCenter" not in spec_chunk
     assert "sourceEdge" in source and "towardLight" in source
     assert "def _trigger_tracer" in runtime_source
-    assert "self._tracer_target_phase = self._tracer_phase + queued" in runtime_source
-    assert "self._tracer_phase += min(remaining, phase_speed * dt)" in runtime_source
     assert "wrappedAngle" in source
     assert "ribbonWidth" in source and "tailLength" in source
     assert "tracerHead" not in source
@@ -1550,7 +1551,6 @@ def test_tracer_has_no_free_running_or_shape_sustained_floor() -> None:
     renderer = (ROOT / "rendering/quick/visualizer/implementations/sphere_voxel.py").read_text(encoding="utf-8")
     assert "max(0.10 * sustained_target" not in runtime_source
     assert "self._tracer_phase += (0.055 +" not in runtime_source
-    assert "self._tracer_target_phase = self._tracer_phase + queued" in runtime_source
     assert "def _trigger_tracer" in runtime_source
     trigger_chunk = runtime_source.split("def _trigger_tracer", 1)[1].split("@retirement_fenced", 1)[0]
     assert "shape_change" not in trigger_chunk
@@ -1596,13 +1596,13 @@ def test_spectral_events_queue_tracer_distance_instead_of_free_running_phase() -
     idle = _resolve(runtime, render_state, ts=41.10, reactive=energy, presence=energy, spectrum=quiet)
     assert idle is not None
     idle_phase = idle.tracer_phase
-    assert runtime._tracer_target_phase == idle_phase
+    assert runtime._tracer_queued == 0.0
 
     _resolve(runtime, render_state, ts=41.12, reactive=energy, presence=energy, spectrum=attack)
     event = _resolve(runtime, render_state, ts=41.14, reactive=energy, presence=energy, spectrum=quiet)
     assert event is not None
-    assert runtime._tracer_target_phase > event.tracer_phase > idle_phase
-    queued_target = runtime._tracer_target_phase
+    assert runtime._tracer_queued > 0.0 and event.tracer_phase > idle_phase
+    queued = runtime._tracer_queued
 
     later = event
     for step in range(1, 12):
@@ -1615,8 +1615,14 @@ def test_spectral_events_queue_tracer_distance_instead_of_free_running_phase() -
             spectrum=quiet,
         )
     assert later is not None
-    assert idle_phase < later.tracer_phase <= queued_target
-    assert runtime._tracer_target_phase == queued_target
+    assert later.tracer_phase > event.tracer_phase and runtime._tracer_queued < queued      # it uses up what is queued
+    for step in range(12, 200):
+        later = _resolve(runtime, render_state, ts=41.14 + step * 0.04, reactive=energy, presence=energy, spectrum=quiet)
+        if runtime._tracer_queued == 0.0:
+            break
+    rest = later.tracer_phase
+    later = _resolve(runtime, render_state, ts=41.18 + step * 0.04, reactive=energy, presence=energy, spectrum=quiet)
+    assert runtime._tracer_queued == 0.0 and later.tracer_phase == rest                     # and then it lies still
 
 def test_tracer_moves_at_bounded_speed_stays_visible_then_settles_cleanly() -> None:
     render_state, sphere_runtime = _load_plain_visualizer_modules()
@@ -1632,8 +1638,7 @@ def test_tracer_moves_at_bounded_speed_stays_visible_then_settles_cleanly() -> N
     event = _resolve(runtime, render_state, ts=50.04, reactive=energy, presence=energy, spectrum=quiet, params=params)
     assert event is not None
     start = event.tracer_phase
-    target = runtime._tracer_target_phase
-    assert target - start > 0.20
+    assert runtime._tracer_queued > 0.20
 
     moving_drives = []
     previous = start
@@ -1645,12 +1650,12 @@ def test_tracer_moves_at_bounded_speed_stays_visible_then_settles_cleanly() -> N
         )
         assert frame is not None
         assert frame.tracer_phase >= previous
-        assert frame.tracer_phase - previous <= 0.04  # bounded below 1 rad/s
+        assert frame.tracer_phase - previous <= 0.10  # never faster than a lap in two and a half seconds
         previous = frame.tracer_phase
-        if runtime._tracer_target_phase - frame.tracer_phase > sphere_runtime._TRACER_SETTLE_EPS:
+        if runtime._tracer_queued > sphere_runtime._TRACER_SETTLE_EPS:
             moving_drives.append(frame.tracer_drive)
-    assert moving_drives and min(moving_drives) > 0.45
-    assert abs(frame.tracer_phase - runtime._tracer_target_phase) < 0.02
+    assert moving_drives and min(moving_drives[4:]) > 0.30 and np.abs(np.diff(moving_drives)).max() < 0.20
+    assert frame.tracer_phase > start and runtime._tracer_queued < 0.02
 
     settled_drive = frame.tracer_drive
     for step in range(35, 70):
@@ -1793,8 +1798,8 @@ def test_how_often_sphere_reacts_ramps_with_the_passage() -> None:
                              musical=_ORDINARY_MUSIC, intensity=intensity,
                              scheduler=_Scheduler(kick=_Event(1.0)) if kick else None)
             launches += sum(1 for cohort in frame.particle_cohorts if cohort.progress < 0.02)
-            steps += runtime._tracer_target_phase > last_target + 1e-9
-            last_target = runtime._tracer_target_phase
+            steps += runtime._last_tracer_event_ts > last_target
+            last_target = runtime._last_tracer_event_ts
             spin.append(frame.rotation_drive)
         packets = sum(runtime._packet_sources_since_diag.values())
         return packets, launches, steps, sum(spin) / len(spin)

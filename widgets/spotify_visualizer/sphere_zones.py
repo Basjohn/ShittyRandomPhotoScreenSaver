@@ -33,15 +33,16 @@ PATCH_TOP = 0.12
 #: A patch's height is its drive to this power, and at a full drive this many shell radii (a block is about 0.2 wide).
 PATCH_RISE = 0.80
 PATCH_HEIGHT = 0.60
-#: A struck patch lights as it rises, by its drive to this power (sooner gone than its height), and spills this share of
-#: that onto its neighbours, as far as this from its middle.
-HIT_FADES = 1.5
+#: Every place has a light of its own beside its height (``zone_lights``): it swells and dims gently however fast the
+#: place moves, for light that flickers can harm the one who watches (operator, 22 Dec). A patch's goes by the hit's drive
+#: to this power, and spills this share of itself onto its neighbours, as far as this from its middle.
+LIGHT_BY_STRENGTH = 1.5
 HIT_SPILL = 0.26
 HIT_REACH = 0.76
-#: The ball at rest is this bright and a patch struck in full this bright, in its own hue, brighter but never paler: pale is the
-#: voice's alone.
-REST_LIGHT = 0.66
-HIT_LIGHT = 3.2
+#: The ball at rest is this bright and a patch lit in full this bright, in its own hue, brighter but never paler: pale is
+#: the voice's alone. Its rims take this much of that hue.
+REST_LIGHT = 0.70
+HIT_LIGHT = 2.10
 HIT_RIM = 0.85
 #: The voice's: about nine blocks, round, wider and higher as it sings louder.
 VOICE_REACH = (0.44, 0.52)
@@ -50,9 +51,12 @@ VOICE_HEIGHT = 0.60
 #: most, so the blocks under a raised one always close the ball (``FILL_BLOCKS``).
 STRENGTH_WHOLE = 3.6
 STRENGTH_ROOM = 0.11
-#: A block is the voice's own between these heights of its place's hill, and once the place itself stands this high.
+#: A block is the voice's own between these heights of its place's hill, and is seen as such while its light comes from the
+#: first of these to the second.
 VOICE_RIM = (0.30, 0.60)
-VOICE_SHOWN = (0.03, 0.14)
+VOICE_SHOWN = (0.0, 0.38)
+#: Its blocks stand as high as its hill, all of them (``MOUND_FOLLOW``), once the place itself stands this high.
+VOICE_WHOLE = (0.03, 0.14)
 #: A patch raised where the voice opens gives way as the voice's own hill rises to this drive, never at once.
 VOICE_QUIETS = 0.60
 #: The share of its patch's height a block of the shell's calmer patches rises (the rest rise all of it).
@@ -102,6 +106,10 @@ REFERENCE_BINS = 256
 LOW, MID, VOWEL, SNAP, AIR = range(5)
 #: Where a voice is heard to begin: its own lane and the one of its lowest notes, whose places are the instruments'.
 SUNG_LANES = (MID, VOWEL)
+
+#: The tracer's course round the ball: how far it swings north and south of the middle (radians), and how often in one
+#: lap. No whole share of a lap, so every lap takes another way and in time it passes over all of the ball between.
+TRACER_COURSE = (0.74, 0.618)
 
 #: Incoming blocks come home as one piece of the shell, packed as it sits there: everything within this chord of their
 #: zone, for the slightest cohort and the fullest one.
@@ -311,6 +319,6 @@ def zone_table_glsl() -> str:
 __all__ = ["AIR", "BLOCK_GROWTH", "FADED_GROWS", "FADED_SOLID", "FILL_BLOCKS", "FILL_STANDS", "FLOW_GROWN",
            "FLOW_REACH", "LANES", "LANE_ZONES", "LOW", "MID", "MOUND_FOLLOW", "PATCH_HEIGHT", "PATCH_REACH", "PATCH_RISE",
            "PATCH_TOP",
-           "SHELL_ZONES", "SNAP", "SUNG_LANES", "VOICE_PLACES", "VOICE_ZONES", "VOWEL", "ZONE_COUNT", "ZONE_DIRECTIONS",
+           "SHELL_ZONES", "SNAP", "SUNG_LANES", "TRACER_COURSE", "VOICE_PLACES", "VOICE_ZONES", "VOWEL", "ZONE_COUNT", "ZONE_DIRECTIONS",
            "ZONE_LANES", "alignment", "alignment_row", "lane_bands", "open_voice_place", "seen_on_shell", "zone_bands",
            "zone_table_glsl"]

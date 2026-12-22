@@ -3,10 +3,13 @@ the end of its travel (``widgets/spotify_visualizer/sphere_zones.py``, ``sphere_
 from __future__ import annotations
 
 from dataclasses import dataclass
+from types import SimpleNamespace
 
 import numpy as np
 
-from tools.visualizer_replay.sphere_zones import fragment_radial, mounds, shell, turned, voice_hills, zone_weights
+from tools.visualizer_replay.sphere_zones import (
+    fragment_radial, mounds, shell, tracer_measures, turned, voice_hills, zone_weights,
+)
 from widgets.spotify_visualizer import sphere_zones as zones
 from widgets.spotify_visualizer.render_state import FrozenFields, VisualizerEnergyState, VisualizerTransientState
 from widgets.spotify_visualizer.sphere_frame_runtime import (
@@ -202,15 +205,15 @@ def test_the_voice_is_the_balls_own_colour_lighter_and_a_little_warmer():
     assert red > green > blue > 0.7 * red and red > 0.7
 
 
-def test_on_a_ball_in_every_hue_the_voice_stands_off_a_warm_band_from_its_start():
+def test_on_a_ball_in_every_hue_the_voice_stands_off_a_warm_band_however_soft():
     from tools.visualizer_replay.sphere_zones import sung_colour
 
     luma, pure = np.array((0.2126, 0.7152, 0.0722)), lambda colour: 1.0 - colour.min() / colour.max()
     for degrees in (0, 20, 40, 60, 75):                                     # rose, orange, gold
         seen = 0.55 + 0.30 * np.cos(np.radians(degrees) - np.radians((0.0, 120.0, 240.0)))
-        full, soft = sung_colour(seen, every=1.0), sung_colour(seen, sings=0.1, every=1.0, shown=0.4)
+        full, soft = sung_colour(seen, every=1.0), sung_colour(seen, sings=0.1, every=1.0)
         assert pure(full) < 0.12 and full @ luma > seen @ luma + 0.12       # white, and clearly lighter than the band
-        assert pure(soft) < 0.6 * pure(seen) and soft @ luma > seen @ luma  # already as it begins
+        assert pure(soft) < 0.6 * pure(seen) and soft @ luma > seen @ luma
     cool = 0.55 + 0.30 * np.cos(np.radians(220.0) - np.radians((0.0, 120.0, 240.0)))
     white = sung_colour(cool, every=1.0)
     assert white[2] < 0.85 * white[0]                                       # over a cool one it stays the warm white
@@ -340,15 +343,16 @@ def test_a_patch_answers_by_how_loud_its_own_band_is():
     song, best, light = _Song(), np.zeros(zones.ZONE_COUNT), np.zeros(zones.SHELL_ZONES)
     song.settle()
     for _ in range(9):                                                      # until each of its patches has had its turn
-        peak = _peak(song, top)
-        best, light = np.maximum(best, peak.section_drives), np.maximum(light, peak.hit_lights)
-        song.settle(seconds=0.4)
+        for index in range(44):                                             # (its light comes after its height)
+            frame = song.step(top if index < 8 else QUIET)
+            best = np.maximum(best, frame.section_drives)
+            light = np.maximum(light, frame.zone_lights[:zones.SHELL_ZONES])
     bands = np.array(zones.zone_bands(BANDS, 0))
     own = np.array(zones.LANE_ZONES[zones.AIR])
     loudest = own[bands[own] >= stop - 2]
     struck = own[best[own] > 0.3]                                           # the ones the viewer sees
     loudest, others = np.intersect1d(struck, loudest), np.setdiff1d(struck, loudest)
-    # In full in its light; its height too, but at the outline every place is eased, the higher the more.
+    # In its light as in its height (at the outline every place is eased, the higher the more).
     assert len(loudest) and len(others) and light[loudest].min() > 1.05 * light[others].max()
     assert best[loudest].min() > best[others].max()
 
@@ -457,19 +461,27 @@ def test_places_that_come_and_go_beside_one_another_move_without_a_jump():
     assert np.max(trace) > 0.6 and steps.max() < 0.20 and steps.min() > -0.14
 
 
-def test_a_hit_is_lit_in_its_first_frame_and_half_way_up_in_its_second():
-    song = _Song(interpolated=True)
-    song.settle()
-    frames = [song.step(_struck(zones.LOW, times=3.0), intensity=0.7) for _ in range(6)]
-    drives, lights = np.array([f.section_drives for f in frames]), np.array([f.hit_lights for f in frames])
-    zone = int(drives[-1][:zones.SHELL_ZONES].argmax())
-    height = drives[:, zone] ** zones.PATCH_RISE
-    assert drives[:, zone].max() > 0.3
-    assert height[0] > 0.3 * height.max() and height[1] > 0.5 * height.max()
-    assert lights[0, zone] ** zones.HIT_FADES > 0.85 * lights[:, zone].max() ** zones.HIT_FADES
+def _swell(light):
+    """(frames until half of its peak, the most it gains in a frame as a share of its peak) of a light from dark."""
+    return int(np.argmax(light >= 0.5 * light.max())), np.diff(light, prepend=0.0).max() / light.max()
 
 
-def test_a_place_struck_again_while_it_is_out_answers_with_light_and_goes_on_falling():
+def test_a_hit_moves_in_its_first_frame_and_its_light_swells_after_it():
+    for interpolated in (True, False):                                      # whatever the setting: no light may flicker
+        song = _Song(interpolated=interpolated)
+        song.settle()
+        frames = [song.step(_struck(zones.LOW, times=3.0) if index < 6 else QUIET, intensity=0.7) for index in range(120)]
+        drives, lights = np.array([f.section_drives for f in frames]), np.array([f.zone_lights for f in frames])
+        zone = int(drives[5][:zones.SHELL_ZONES].argmax())
+        height, light = drives[:, zone] ** zones.PATCH_RISE, lights[:, zone]
+        assert drives[:, zone].max() > 0.3
+        assert height[0] > 0.3 * height.max() and height[1] > 0.5 * height.max()
+        half, most = _swell(light)
+        assert 4 <= half <= 18 and most < 0.10                              # gently, yet within a fifth of a second
+        assert light.max() > 0.25 and np.diff(light).min() > -0.03 * light.max()        # and it dims slower than it comes
+
+
+def test_a_place_struck_again_while_it_is_out_stays_lit_and_goes_on_falling():
     song = _Song(interpolated=True)
     song.settle()
     song.runtime._patches_for, choose = None, song.runtime._patches_for
@@ -486,36 +498,52 @@ def test_a_place_struck_again_while_it_is_out_answers_with_light_and_goes_on_fal
     for index in range(90 * 3):
         frame = song.step(_struck(zones.LOW) if index % 14 < 3 else QUIET)
         drives.append(frame.section_drives[zone])
-        lights.append(frame.hit_lights[zone])
+        lights.append(frame.zone_lights[zone])
     drives, lights = np.array(drives), np.array(lights)
     first, later = drives[:14].max(), drives[90:]
     assert first > 0.45 and later.max() < 0.75 * first                      # never held up there by hit after hit
     assert later.min() < 0.6 * later.max()                                  # and always on its way
     again = lights[90:]
-    assert again.max() > 0.9 * lights[:14].max() and again.min() < 0.7 * again.max()     # each hit is seen
+    assert again.max() > 0.4 and again.min() > 0.75 * again.max()           # six hits a second are one light, no strobe
 
 
-def _new_light(lights, runtime):
-    """How much light each frame adds to every patch, by how much of it is in view."""
-    toward = np.array(zones.ZONE_DIRECTIONS)[:zones.SHELL_ZONES] @ np.array(runtime._viewer())
-    return np.diff(np.array(lights) ** zones.HIT_FADES, axis=0) * np.clip(0.5 + 1.5 * toward, 0.0, 1.0)
-
-
-def test_what_sounds_together_lights_one_place_first_and_the_rest_in_the_next_pictures():
+def test_what_sounds_together_never_lights_the_side_it_lies_on_at_once():
     song = _Song(interpolated=True)
-    lights = [song.settle().hit_lights]
+    before = np.array(song.settle().zone_lights)
     everything = _struck(*range(len(zones.LANES)))
-    lights += [song.step(everything, loudness=16.0).hit_lights for _ in range(6)]   # every lane, and a big moment
-    added, lights = _new_light(lights, song.runtime), np.array(lights)
-    ever = lights.max(0) ** zones.HIT_FADES
-    lit = np.flatnonzero(ever > 0.3)
-    assert len(lit) >= 6
-    begins = int(np.argmax(added.max(1) > 0.1))
-    first = int(added[begins].argmax())
-    assert lights[begins + 1, first] ** zones.HIT_FADES > 0.85 * ever[first]        # one has all of its light at once
-    assert added[begins].sum() < 0.5 * (ever[lit]).sum()                            # the side they lie on does not flash
-    assert added[begins].sum() - added[begins, first] < 0.5
-    assert (lights[begins + 1:begins + 5].max(0)[lit] ** zones.HIT_FADES > 0.80 * ever[lit]).all()   # none waits longer
+    lights = np.array([before] + [song.step(everything if index < 6 else QUIET, loudness=16.0).zone_lights
+                                  for index in range(40)])[:, :zones.SHELL_ZONES]      # every lane, and a big moment
+    assert (lights.max(0) > 0.3).sum() >= 6
+    assert np.diff(lights.sum(1)).max() < 0.10 * lights.sum(1).max()
+
+
+def test_the_voices_colour_comes_with_its_first_syllable_and_never_in_a_frame():
+    song = _Song(interpolated=True)
+    song.settle()
+    voice = _sound(*zones.SUNG_LANES, level=3.4)
+    frames = [song.step(voice) for _ in range(40)]
+    lights = np.array([frame.zone_lights for frame in frames])[:, VOICE]
+    slot = int(lights[-1].argmax())
+    low, high = zones.VOICE_SHOWN
+    share = np.clip((lights[:, slot] - low) / (high - low), 0.0, 1.0)
+    shown = share * share * (3.0 - 2.0 * share)
+    assert shown[26] > 0.5 and np.diff(shown, prepend=0.0).max() < 0.12     # half the voice's own within 0.3 s
+
+
+def test_the_tracer_travels_round_the_picture_whichever_way_the_ball_turns():
+    speeds = []
+    for spin in ("Default", "Reverse", "Y Clockwise", "Y Counterclockwise"):
+        song = _Song(interpolated=True, sphere_spin_direction=spin, sphere_rotation_speed=0.95)
+        song.settle()
+        states = [song.step(_struck(zones.LOW) if index % 40 < 4 else QUIET, kick=0.9 if index % 40 == 0 else 0.0,
+                            loudness=13.0) for index in range(90 * 40)]
+        travel = tracer_measures([SimpleNamespace(
+            tracer_phase=state.tracer_phase, tracer_drive=state.tracer_drive, rotation_phase=state.rotation_phase,
+            parameters={"sphere_spin_direction": spin}) for state in states[90:]])
+        assert travel["tracer_speed"] > 45.0 and travel["tracer_stay_max"] < 1.0, spin
+        assert travel["tracer_blocks"] > 0.6, spin                          # and over most of the ball, not one band
+        speeds.append(travel["tracer_speed"])
+    assert max(speeds) < 1.15 * min(speeds), speeds                         # the ball's own turn neither holds it nor hurries it
 
 
 def test_a_place_of_few_blocks_at_the_foot_of_the_picture_is_taken_last():
@@ -535,15 +563,16 @@ def test_the_voice_stands_off_a_ball_of_any_colour_from_its_first_breath():
 
     for seen in ((0.43, 0.78, 0.27), (0.20, 0.60, 0.25), (0.20, 0.50, 0.65), (0.45, 0.70, 0.90), (0.20, 0.25, 0.60)):
         seen = np.array(seen)
-        begins, loud = sung_colour(seen, sings=0.1, shown=0.35), sung_colour(seen, sings=0.8)
-        assert np.abs(begins - seen).max() > 0.24 and begins.sum() > seen.sum() + 0.3   # clearly another, lighter
-        assert np.linalg.norm(loud - seen) > np.linalg.norm(begins - seen)              # and the more so the louder
+        begins, soft, loud = (sung_colour(seen, sings=sings, shown=shown) for sings, shown in ((0.1, 0.5), (0.2, 1.0), (0.8, 1.0)))
+        assert np.abs(begins - seen).max() > 0.12 and begins.sum() > seen.sum() + 0.15  # half come it is lighter already
+        assert np.abs(soft - seen).max() > 0.24 and soft.sum() > seen.sum() + 0.3       # come, clearly another
+        assert np.linalg.norm(loud - seen) > np.linalg.norm(soft - seen)                # and the more so the louder
 
 
 def test_a_hit_never_lights_a_whole_side_of_the_ball():
     from tools.visualizer_replay.sphere_zones import hit_light
 
-    light = hit_light(ALONE * 0.8, np.zeros((zones.SHELL_ZONES, len(NOWHERE))), DIRECTIONS)
+    light = hit_light(ALONE * 0.8, np.zeros((zones.SHELL_ZONES, len(NOWHERE))), DIRECTIONS, ALONE * 0.8 ** zones.LIGHT_BY_STRENGTH)
     front = np.array(zones.ZONE_DIRECTIONS)[:zones.SHELL_ZONES] @ DIRECTIONS.T > 0.0
     assert ((light > 0.08) & front).sum(1).max() < 0.25 * front.sum(1).min()
 
@@ -566,20 +595,17 @@ def test_hits_stand_back_from_the_place_that_sings():
     assert np.mean(away) > 3.0 * np.mean(beside)
 
 
-def test_a_hit_lights_its_cluster_spills_on_its_neighbours_and_is_dark_again_before_it_is_home():
+def test_a_hit_lights_its_cluster_by_its_strength_and_spills_on_its_neighbours():
     from tools.visualizer_replay.sphere_zones import hit_light
 
-    drives = np.zeros((3, zones.ZONE_COUNT))
-    drives[:, 4] = 0.35, 0.8, 0.8
-    drives[2, 4] = 0.2
-    light = hit_light(drives, np.zeros((3, len(NOWHERE))), DIRECTIONS)
-    travel = _raised(drives)
+    drives = np.zeros((2, zones.ZONE_COUNT))
+    drives[:, 4] = 0.35, 0.8
+    light = hit_light(drives, np.zeros((2, len(NOWHERE))), DIRECTIONS, drives ** zones.LIGHT_BY_STRENGTH)
     chord = np.linalg.norm(DIRECTIONS - np.array(zones.ZONE_DIRECTIONS[4]), axis=1)
     middle, beside = int(chord.argmin()), (chord > zones.PATCH_REACH) & (chord < 0.7)
     assert light[1, middle] > 0.6 and light[1, middle] > 2.0 * light[0, middle]     # by the hit's strength
     assert (light[1, beside] > 0.01).all() and light[1, beside].max() < 0.4 * light[1, middle]
     assert (light[:, chord > zones.HIT_REACH] == 0.0).all()                         # and the rest of the ball stays dark
-    assert light[2, middle] / light[1, middle] < 0.7 * travel[2, middle] / travel[1, middle]
 
 
 def test_a_voice_that_opens_on_a_raised_place_lets_it_down_without_a_jump():
@@ -589,8 +615,10 @@ def test_a_voice_that_opens_on_a_raised_place_lets_it_down_without_a_jump():
     travel = fragment_radial(drives, places, DIRECTIONS, WEIGHTS, POLARITY, STRENGTH)
     assert np.abs(np.diff(travel, axis=0)).max() < 1.1 * BLOCK
     from tools.visualizer_replay.sphere_zones import hit_light
-    light = hit_light(drives, places, DIRECTIONS)
-    assert light[0].max() > 0.5 and np.abs(np.diff(light, axis=0)).max() < 0.55 * light.max()
+    lights = drives.copy()                                                          # the voice's comes over a dozen frames
+    lights[:, VOICE[0]] = 0.8 * np.arange(12) / 11.0
+    light = hit_light(drives, places, DIRECTIONS, lights)
+    assert light[0].max() > 0.5 and np.abs(np.diff(light, axis=0)).max() < 0.35 * light.max()
 
 
 def test_loud_bass_and_kicks_never_take_the_voices_places_or_its_turn():
@@ -810,7 +838,7 @@ def test_between_two_syllables_the_voice_sinks_and_never_blinks():
     drives, places = np.array([f.section_drives for f in frames]), np.array([f.voice_places for f in frames])
     voice = drives[90:, VOICE].max(1).reshape(-1, 30)
     assert (voice.min(1) > 0.15 * voice.max(1)).all() and (voice.min(1) < 0.8 * voice.max(1)).all()
-    own = voice_hills(drives, places, DIRECTIONS)[1][90:]
+    own = voice_hills(drives, places, DIRECTIONS, np.array([f.zone_lights for f in frames]))[1][90:]
     assert own.max(1).min() > 0.6                                           # its colour holds from one to the next
 
 
@@ -917,11 +945,13 @@ def test_the_shader_draws_the_zone_map_the_runtime_uses():
     for text in (f"/ {zones.PATCH_REACH:.9f}) / {1.0 - zones.PATCH_TOP:.9f}", f"pow(drive, {zones.PATCH_RISE:.9f})", f"{zones.PATCH_HEIGHT ** 4:.12f}",
                  f"{zones.VOICE_HEIGHT ** 4:.12f}", f"uFragmentStrength / {zones.STRENGTH_WHOLE:.9f}",
                  f"{zones.MOUND_GROWTH:.9f} * stands)", f"lowest ? {zones.FILL_STANDS[1]:.9f} : {zones.FILL_STANDS[0]:.9f}",
-                 f"pow(light, {zones.HIT_FADES:.9f}) * mix({zones.HIT_SPILL:.9f} * spill, 1.0",
+                 f"light * mix({zones.HIT_SPILL:.9f} * spill, 1.0",
                  f"middle * smoothstep(0.0, {zones.VOICE_QUIETS:.9f}, drive)",
                  f"mix({zones.VOICE_REACH[0]:.9f}, {zones.VOICE_REACH[1]:.9f}, drive)",
                  f"smoothstep({zones.VOICE_RIM[0]:.9f}, {zones.VOICE_RIM[1]:.9f}, dome)",
-                 f"smoothstep({zones.VOICE_SHOWN[0]:.9f}, {zones.VOICE_SHOWN[1]:.9f}, drive)",
+                 f"smoothstep({zones.VOICE_SHOWN[0]:.9f}, {zones.VOICE_SHOWN[1]:.9f}, light)",
+                 f"smoothstep({zones.VOICE_WHOLE[0]:.9f}, {zones.VOICE_WHOLE[1]:.9f}, drive)",
+                 f"{zones.TRACER_COURSE[0]:.9f} * sin(course)", f"{zones.TRACER_COURSE[1]:.9f} * (uTracerPhase + longitudinal)",
                  f"mix({zones.FLOW_REACH[0]:.9f}, {zones.FLOW_REACH[1]:.9f}, fullness)"):
         assert text in _VERTEX_SOURCE, text
 
@@ -1035,7 +1065,8 @@ def _lit(song, spectrum, frames=6):
     from tools.visualizer_replay.sphere_zones import music_light
 
     states = [song.step(spectrum) for _ in range(frames)]
-    return music_light([state.section_drives for state in states], [state.voice_places for state in states], DIRECTIONS, _SEEDS)
+    return music_light([state.section_drives for state in states], [state.voice_places for state in states], DIRECTIONS, _SEEDS,
+                       [state.zone_lights for state in states])
 
 
 def test_the_voice_lights_the_core_and_the_highs_glint_each_by_itself_and_at_once():
@@ -1063,7 +1094,7 @@ def test_the_lights_ease_off_and_never_flicker_through_a_loud_passage():
     frames = [_lit(song, _sound(*range(5)) if index % 30 < 15 else QUIET, frames=1) for index in range(270)]
     core = np.array([frame[1][0, 0] for frame in frames])
     glint = np.array([frame[2][0] for frame in frames])
-    assert np.abs(np.diff(core)).max() < 0.12                               # the whole ball never flashes
+    assert core.max() > 0.2 and np.abs(np.diff(core)).max() < 0.05          # the whole ball never flashes
     fall = np.diff(glint, axis=0)
     assert (-fall).max() < 0.7 * fall.max()                                 # a glint fades slower than it comes
     dark = [_lit(song, QUIET, frames=1) for _ in range(180)][-1]

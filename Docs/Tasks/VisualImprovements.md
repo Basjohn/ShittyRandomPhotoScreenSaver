@@ -1,0 +1,65 @@
+# The operator's visual improvements of 22 December
+
+[Return to the live plan](../../Current_Plan.md) · Temporary checklist · Repository paths start at the root.
+
+## Summary
+
+Nine improvements the operator asked for on 22 Dec 2026, in the order they are built: the Voxel Sphere's flicker first,
+because it can hurt, then its tracer and its fragments, the Pause glyph, a shadow for Extruded Spectrum, three Waveform
+looks and Neon Lake's Crescent Gap. Each has one box, `[~]` until the Visual Auditor has passed it.
+
+## Index
+
+- [The words](#the-words)
+- [The boxes](#the-boxes)
+
+## The words
+
+> Give Extruded Spectrum a proper cast shadow behind it. The shadow should be flat coming out from the extruded shape
+> |___ where | is the Spectrum and ___ is the shadow. 90degrees. This is an optional shadow enabled in the Studio.
+>
+> For Waveform:
+> Shadow Theatre's shadows are blocky/smudgy extra around edges. Can we improve that without cost?
+> Rain Slick: Can we make the geometry a little more fine and the ribbons significantly smoother/curved? They're a
+> little rough.
+> Smoke Signals: Generally very unappealing visually, I'd suggest a complete redesign. Both the smoke effect is poor and
+> pixelated, the ribbons are again jerky/blocky and not smooth and the novelty of the effect is not truly felt.
+>
+> For Neon Lake:
+> Crescent Gap: Moon has a cut into the black circle that looks unnatural. Colour of moon doesn't match its rays, rays
+> don't feel like they come mostly from the lit side, in fact in the middle there are more rays from the darkside. Water
+> is transparent to the desktop background which is bad. Water barely reacts even in loudest music.
+>
+> In Context Menu the Pause Glpyh is misaligned with the other glyphs.
+>
+> While Voxel sphere has more interesting and rapid reactions it no longer has any fragmentations or particles? The
+> tracer also gets stuck in one section often. Other lights also flicker a lot which is undesireable. Light activity is
+> good but flickering will kill me and others given I'm epileptic. Light changes need to be generally gentle but still
+> reactive. Fragmenting should still be optional and shown off in at least one preset.
+
+On the flicker limit, the same day: "Still make things reactive, rain is not a general trigger." So the limit is for
+light only: lamps, glows, zone brightness, bloom, a large area swinging between bright and dark. Those are eased and
+still follow the music clearly. Fine moving detail (rain, particles, splashes, ripples, sparkle, fragments, a shape that
+moves) is no trigger and is not damped. A Sphere that is calm but answers the music less is not a pass.
+
+## The boxes
+
+- [~] **1. Voxel Sphere: no light flickers.** A measurement any mode can use
+  (`tools/visualizer_replay/light_flicker.py`): opposing swings of light a second, for the whole picture, for every
+  tenth-of-the-view field and for a single light, with the small moving detail counted apart. The ceiling is WCAG 2.3.1
+  and ITU-R BT.1702-3 (Harding); the aim lies far below it. Then the other modes and presets are measured and any near
+  the ceiling is named for the lead. *Built 22 Dec:* the lights swell and dim apart from the shape; 0.5 flashes a second
+  over any field where it was 2.5-5.0 (the limit is three); figures in `Sphere_Visualizer.md`.
+- [~] **2. Voxel Sphere: the tracer travels.** Why it stands in one section, mended at that cause; its coverage over
+  whole songs. *Built 22 Dec:* its course was a fixed belt over 18 % of the ball, and the ball's turn ran against it. It
+  now passes 75-78 % at twice the speed.
+- [ ] **3. Voxel Sphere: fragments again**, an option, shown off in at least one preset, within box 1's limit.
+- [~] **4. Context menu: the Pause glyph in line** with the other rows' glyphs, in both states and at every scale.
+      *Built 22 Dec:* every glyph has one box of its own, its ink centred, in the saver and in Settings' preview.
+- [ ] **5. Extruded Spectrum: a cast shadow** flat on the ground, square to the standing spectrum, from its foot, live
+  with the bars; an option in the Studio.
+- [ ] **6. Waveform's Shadow Theatre: clean shadow edges** at no more GPU cost.
+- [ ] **7. Waveform's Rain Slick: finer geometry**, clearly smoother and rounder ribbons.
+- [ ] **8. Waveform's Smoke Signals: a new design**, written down first, then built.
+- [ ] **9. Neon Lake's Crescent Gap**: a natural crescent, rays in the moon's colour and mostly from its lit side,
+  opaque water that answers the music.

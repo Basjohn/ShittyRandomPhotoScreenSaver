@@ -207,6 +207,9 @@ Use remaining capacity after the work above. Follow the order inside each checkl
 leftovers are in [NativeCore](Docs/Tasks/NativeCore.md); N4 and N6 follow step 10's [dependency
 map](Docs/Tasks/Design/README.md).
 
+- [ ] **The operator's visual improvements of 22 December** ([list, words and boxes](Docs/Tasks/VisualImprovements.md)):
+  the Voxel Sphere's flicker first (it can hurt), its tracer and fragments, the Pause glyph, Extruded Spectrum's cast
+  shadow, Shadow Theatre, Rain Slick, Smoke Signals and Crescent Gap.
 - [~] Voxel Sphere's musical zones (operator, 22 Dec): small places all over the ball answer their own part of the
   music, the voice has places of its own ([how, and its known costs](Docs/Reference/Sphere_Visualizer.md)). Audited 7
   for looks and 7 for reaction after eleven rounds. Next: less of the ball may brighten in one frame, no stub at the
