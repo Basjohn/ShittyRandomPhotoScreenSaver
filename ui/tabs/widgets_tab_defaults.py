@@ -837,7 +837,7 @@ def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     header_fill_row.addStretch()
 
     reset_colors_row = QHBoxLayout()
-    reset_colors_row.setContentsMargins(0, 4, 0, 2)
+    reset_colors_row.setContentsMargins(0, 4, 10, 2)      # room for the button's shadow, which its host clips
     reset_colors_row.setSpacing(12)
     reset_colors_row.addStretch()
     tab.reset_widget_colors_to_theme_btn = OutlinedButton("Reset All Colours to Theme", role="secondary")
