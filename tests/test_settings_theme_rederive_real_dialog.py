@@ -129,7 +129,7 @@ def test_a_snapshot_of_an_older_version_with_two_themes_applies_both_now(manager
     active_window, active_cards = project_appearance(get_active_appearance())
     window = next(theme for theme in map(older.settings_theme, older.settings_paths)
                   if not theme.theme.draws_like(active_window))
-    cards = next(theme for theme in older.widgets.values() if theme.theme.linked_settings_theme_id is None
+    cards = next(theme for theme in older.widgets.values() if theme.theme.linked_settings_theme_id != window.theme_id
                  and not theme.theme.draws_like(active_cards))
     dialog = _dialog(manager)
     try:
