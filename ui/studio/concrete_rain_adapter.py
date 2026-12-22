@@ -37,14 +37,16 @@ LAYOUT = Layout(PREFIX, (
         Panel("Lamps", "colour", "The colour of each lamp",
               ("street_lamp_color", "side_lamp_color", "far_lamp_color", "signal_light_color")),
         Panel("Light", "sun", "How the music moves them", ("voice_light", "hit_light")),
-        Panel("Street", "floor", "The ground and the air", ("wetness", "haze", "leaves", "leaf_drift")))),
+        Panel("Street", "floor", "Which street, its ground and its air", ("street", "wetness", "haze", "leaves", "leaf_drift")),
+        Panel("Window", "view", "Whose shadow stands in the lit window", ("silhouette", "silhouette_rock")))),
     Page("camera", "Camera", "camera",
          "The camera's lens and place, and the view that dragging the preview sets.", (
         Panel("Camera", "camera", "Lens and position", ("camera_fov", "camera_position")),
         Panel(VIEW_GROUP, "view", "What dragging the preview sets"))),
 ), fallback="street")
 _ROW_ICONS = {"rain": "flow", "rain_reactivity": "bolt", "stir": "wave", "strike_size": "bolt",
-              "voice_light": "sun", "hit_light": "bolt", "wetness": "floor", "haze": "gradient", "leaves": "flow", "leaf_drift": "flow", "camera_fov": "camera"}
+              "voice_light": "sun", "hit_light": "bolt", "street": "view", "wetness": "floor", "haze": "gradient", "leaves": "flow", "leaf_drift": "flow",
+              "silhouette": "view", "silhouette_rock": "wave", "camera_fov": "camera"}
 
 
 @cache

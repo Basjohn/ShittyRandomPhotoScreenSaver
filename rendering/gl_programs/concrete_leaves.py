@@ -2,7 +2,8 @@
 gutter to the grate, and coming down through the rain to lie there in their turn.
 
 Each is a small curled sheet lit by the street's lamps from either side. Three kinds: a maple's five points, an oak's round
-lobes, a birch's saw-edged oval; no two of one size, colour or curl. Everything follows from the clock."""
+lobes, a birch's saw-edged oval; no two of one size, colour or curl. Everything follows from the clock. On
+standing water (the alley) they all float: gathered along the skip and round the pole, or drifting across."""
 from __future__ import annotations
 
 from rendering.gl_programs.concrete_rain import FRAGMENT_HEAD, VERTEX_HEAD
@@ -26,7 +27,13 @@ vec3 curled(vec2 q, vec3 own, float wet) {      // the sheet: cupped along its r
 mat3 turned(float yaw, float nod, float bank) { float a = cos(yaw), b = sin(yaw), c = cos(nod), d = sin(nod), e = cos(bank), f = sin(bank); return mat3(a, 0, -b, 0, 1, 0, b, 0, a) * mat3(1, 0, 0, 0, c, d, 0, -d, c) * mat3(e, f, 0, -f, e, 0, 0, 0, 1); }
 float groundAt(vec2 p) { float edge = pavement(p).x; return edge < 0.0 ? KERB_H + 0.001 : roadHeight(p, edge) + 0.003; }
 vec2 gutter(float z, float off) { return vec2(0.457 + 0.176 * z + off, z); }
+vec2 skipside(float z, float off) { return vec2(-2.50 + 0.345 * (z - 4.35) + off, z); }      // along the skip's front, where the water brings them
 vec2 landing(vec3 r, vec3 e) {      // where the wind leaves them: at the kerb, at the wall's foot, or anywhere
+    if (STANDING > 0.0) {
+        if (e.z < 0.26) return skipside(mix(4.2, 6.4, r.x), 0.05 + 0.75 * r.y * r.y);
+        if (e.z < 0.40) { float th = 3.4 + 2.6 * r.x, out_ = 0.46 + 0.50 * r.y * r.y; return vec2(2.95, 7.60) + vec2(cos(th), sin(th)) * out_; }
+        float away = mix(3.4, 13.0, pow(r.x, 1.4)); return vec2(u_street_eye.x + away * (mix(-0.62, 0.42, r.y) + sin(u_street_aim.x)), away);
+    }
     if (e.z < 0.50) return gutter(mix(1.9, 6.5, r.x), 0.03 + 0.13 * r.y * r.y);
     if (e.z < 0.64) return vec2(mix(-1.15, -0.30, r.x), 3.02 - 0.20 * r.y * r.y);
     if (e.z < 0.78) return vec2(mix(-0.35, 0.95, r.x), mix(1.35, 3.0, r.y));
@@ -39,10 +46,12 @@ void main() {
         if (float(n) >= u_leaves.x * float(LYING)) { hide(); return; }
         if (n < HEAPED) {      // the big ones first, one over another where the kerb stops them
             vec3 r = roll(n, 2, 120); bool far_ = n % 4 == 3; vec2 p = gutter(far_ ? mix(3.35, 3.95, r.x) : mix(2.02, 2.46, r.x), 0.045 + 0.15 * r.y * (far_ ? 0.6 : 1.0)); size = mix(0.058, 0.098, r.z); at = vec3(p.x, groundAt(p) + 0.004 + 0.011 * float(n / 4), p.y); lie = turned(6.2832 * way.x, 0.55 * (way.y - 0.5), 0.35 * way.z * step(r.y, 0.4) + 0.15); wet = 0.75;
+            if (STANDING > 0.0) { p = skipside(mix(4.25, 5.9, r.x), 0.04 + 0.22 * r.y * r.y); at = vec3(p.x, 0.003 + 0.002 * float(n % 5), p.y); lie = turned(6.2832 * way.x, 0.10 * (way.y - 0.5), 0.10 * way.z); }
         } else { vec2 p = landing(roll(n, 2, 120), roll(n, 3, 120)); at = vec3(p.x, groundAt(p) + 0.002, p.y); lie = turned(6.2832 * way.x, 0.30 * (way.y - 0.5), 0.30 * (way.z - 0.5)); }
+        if (STANDING > 0.0) { float ph = 6.2832 * own.y, slow = mix(0.10, 0.22, way.z); at.xz += vec2(sin(slow * u_water.x + ph), cos(0.8 * slow * u_water.x + 2.0 * ph)) * (n < HEAPED ? 0.012 : 0.05); lie = turned(6.2832 * way.x + 0.35 * sin(0.7 * slow * u_water.x + ph), 0.09 * sin(1.9 * u_water.x + ph) + 0.06 * (way.y - 0.5), 0.09 * cos(1.6 * u_water.x + 2.0 * ph)); }      // afloat, it never lies quite still
     } else if (n < LYING + FLOATING) {
         float k = float(n - LYING); if (k >= u_leaves.x * float(FLOATING)) { hide(); return; }
-        float every = 27.0, now = u_water.x / every + (k + 0.6 * own.y) / float(FLOATING), age = fract(now) * every; vec3 r = roll(n, int(mod(floor(now), 65536.0)), 121); float ran = min(age, 21.0 + 1.5 * r.x), z = 6.6 - 0.155 * ran - 0.05 * sin(1.3 * ran + 6.0 * r.y); vec2 p = gutter(z, 0.09 + 0.05 * r.z + 0.025 * sin(0.9 * ran + 5.0 * r.x));
+        float every = 27.0, now = u_water.x / every + (k + 0.6 * own.y) / float(FLOATING), age = fract(now) * every; vec3 r = roll(n, int(mod(floor(now), 65536.0)), 121); float ran = min(age, 21.0 + 1.5 * r.x), z = 6.6 - 0.155 * ran - 0.05 * sin(1.3 * ran + 6.0 * r.y); vec2 p = gutter(z, 0.09 + 0.05 * r.z + 0.025 * sin(0.9 * ran + 5.0 * r.x)); if (STANDING > 0.0) p = vec2(2.1 - 0.155 * ran + 0.05 * sin(0.7 * ran + 6.0 * r.y), mix(4.3, 7.4, r.z) + 0.10 * sin(0.5 * ran + 5.0 * r.x));      // across the flood
         vShown = smoothstep(0.0, 1.5, age) * smoothstep(every, every - 1.5, age); at = vec3(p.x, groundAt(p) + 0.004 + 0.002 * sin(3.0 * u_water.x + 9.0 * r.x), p.y); lie = turned(6.2832 * r.x + 0.55 * ran * (r.y - 0.4), 0.10 * sin(2.3 * u_water.x + 6.0 * r.z), 0.10 * cos(1.9 * u_water.x + 6.0 * r.y)); wet = 0.8;
     } else {
         float k = float(n - LYING - FLOATING); if (k >= u_leaves.y * float(FLYING)) { hide(); return; }

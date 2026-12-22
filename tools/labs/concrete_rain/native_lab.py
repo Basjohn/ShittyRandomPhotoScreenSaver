@@ -17,7 +17,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 sys.path[:0] = [str(ROOT), str(ROOT / "native" / "core" / "python")]
 from tools import artifact_paths, evidence_media  # noqa: E402
-HOME = {"u_street_eye": [1.1, 1.04, 0.0, 0.72], "u_street_aim": [0.0, 0.128, 0.0, 0.0]}
+#: The focal length in widths each street was built to be seen with.
+FOCAL = {"Corner": 0.72, "Alley": 0.62}
 
 
 def main() -> int:
@@ -31,18 +32,19 @@ def main() -> int:
     ask.add_argument("--waves", nargs="*", default=[], help="the voice's waves: age,strength")
     ask.add_argument("--hits", nargs="*", default=[], help="strikes: x,z,strength,age")
     ask.add_argument("--leaves", nargs=2, type=float, default=[0.5, 0.4], help="how many lie and float, how many are in the air (0..1)")
+    ask.add_argument("--window", nargs=2, type=float, default=[0.0, 0.0], help="who stands in the lit window (the place in concrete_window.SILHOUETTES) and how far it leans, in degrees")
     ask.add_argument("--play", type=Path, help="a JSON list of whole frames, each {name, member: numbers}: drawn after --frames, the kept street the same")
     ask.add_argument("--cold", nargs="*", default=[], help="packs the driver must compile anew (a number of theirs changed), to time that")
     ask.add_argument("--method", choices=("dlss", "fsr"), help="the Render Method: drawn at two thirds and brought to size by it")
-    ask.add_argument("--place", choices=("corner", "alley"), default="corner")
+    ask.add_argument("--place", choices=("corner", "alley"), default="corner", help="which of the mode's streets")
     ask.add_argument("--parts", action="store_true", help="also what each pass of a standing frame costs, the card held at its working clock")
     ask.add_argument("--out", type=artifact_paths.evidence_arg, required=True, help="under .artifacts/evidence, or .artifacts/scratch/<owner>")
     args = ask.parse_args()
     evidence_media.redirect_output(args, "out", "concrete_rain_lab")
     size = tuple(int(v) for v in args.size.split("x"))
-    if args.place == "alley":
-        from rendering.gl_programs.concrete_alley import AIM, EYE
-        HOME.update(u_street_eye=list(EYE), u_street_aim=[*AIM, 0.0, 0.0])
+    from core.settings.concrete_rain_streets import STREETS
+    street = args.place.capitalize()
+    HOME = {"u_street_eye": [*STREETS[street].eye, FOCAL[street]], "u_street_aim": [STREETS[street].yaw, STREETS[street].pitch, 0.0, 0.0]}
 
     from PySide6.QtQuick import QQuickWindow, QSGRendererInterface
     QQuickWindow.setGraphicsApi(QSGRendererInterface.GraphicsApi.Vulkan)
@@ -66,7 +68,7 @@ def main() -> int:
         return 1
     with tempfile.TemporaryDirectory() as folder:
         salt = f"{1013904223 + 2 * (time.time_ns() % 1000003)}u"
-        packs = {name: probe_rings.bake(text.replace("1013904223u", salt) if name in args.cold else text, f"concrete_{name}", Path(folder)) for name, text in rain.texts(args.place).items()}
+        packs = {name: probe_rings.bake(text.replace("1013904223u", salt) if name in args.cold else text, f"concrete_{name}", Path(folder)) for name, text in rain.texts(street).items()}
     from core.visualizer_engine.concrete_rain_native_schema import MEMBERS as entries
     schema = mesh_buffers.schema("concrete_rain_lab", entries, tuple((name, "at_most", 1024) for name, kind, _n in entries if kind == "u32" and name != rain.STEP),
                                  code=226)
@@ -74,7 +76,7 @@ def main() -> int:
     hits = [float(v) for one in args.hits for v in one.split(",")]
     rows = rain.band_rows(size, args.megapixels)
     record = {**rain.plan_values(size, rows, 1, args.samples), **HOME, "u_street_ground": [1.0, 0.0, 0.0, 0.0], "u_water": [0.0] * 4,
-              "u_pour": [0.0] * 4, "u_lamp_light": [1.0] * 32, "u_strikes": hits + [0.0] * (4 * STRIKES - len(hits)), "u_waves": waves + [0.0] * (4 * WAVES - len(waves)), "u_leaves": [*args.leaves, 0.0, 0.0], "u_show": [0.6, 0.085, 0.0, 0.0], rain.STEP: 0,
+              "u_pour": [0.0] * 4, "u_lamp_light": [1.0] * 32, "u_strikes": hits + [0.0] * (4 * STRIKES - len(hits)), "u_waves": waves + [0.0] * (4 * WAVES - len(waves)), "u_leaves": [*args.leaves, args.window[0], math.radians(args.window[1])], "u_show": [0.6, 0.085, 0.0, 0.0], rain.STEP: 0,
               rain.STREET_GROUPS + "_x": -(-size[0] // 8), rain.MIRROR_GROUPS + "_x": -(-size[0] // 16)}
     if args.view:
         yaw, pitch, *moved = (float(v) for v in args.view.split(","))

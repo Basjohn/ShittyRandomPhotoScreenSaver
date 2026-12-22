@@ -1,17 +1,16 @@
-"""Concrete Rain's thick water: what the pipe pours, the mound it breaks into, what folds over the kerb and what a hit throws
-up, each fed as drops on their own flights into one ``liquid_body``, then drawn as clear water over the lit street."""
+"""Concrete Rain's thick water: what the pipe pours, the mound it breaks into, and what folds over the kerb, each
+fed as drops on their own flights into one ``liquid_body``, then drawn as clear water over the lit street."""
 from __future__ import annotations
 
 from rendering.gl_programs import liquid_body as liquid
 from rendering.gl_programs.concrete_rain import FRAGMENT_HEAD, HEAD, LIT_GLSL, VERTEX_HEAD
-from rendering.gl_programs.concrete_water import FALL_GLSL, STRIKES
+from rendering.gl_programs.concrete_water import FALL_GLSL
 
-#: The pour's pieces, the mound's, the kerb's; a hit's wall (round it, up it), its drops and its column.
-POUR, MOUND, KERB, ROUND, HIGH, BEADS, COLUMN = 1300, 760, 4200, 60, 6, 26, 8
+#: The pour's pieces, the mound's, the kerb's.
+POUR, MOUND, KERB = 1300, 760, 4200
 #: And what boils in the gutter where the kerb's water meets the grate.
 BOIL = 1500
-EACH = ROUND * HIGH + BEADS + COLUMN
-PIECES = POUR + MOUND + KERB + BOIL + STRIKES * EACH
+PIECES = POUR + MOUND + KERB + BOIL
 #: The distance the field's own is counted from (the near water's middle).
 REF = 3.2
 _VERTEX = """
@@ -21,10 +20,9 @@ void place(vec3 a, vec3 b, float reach, float flat_, float air, float much) {   
     vec3 v = b - u_street_eye.xyz; float far = length(v), scale = u_street_eye.w * u_street_size.x / far; vec2 px = liquidQuad(pixelOf(a), pixelOf(b), reach * scale, gl_VertexIndex, vPiece);
     vOf = vec4(reach * flat_, far - REF, air, much); vPixel = px; gl_Position = uMatrix * vec4(px / u_street_size.xy * u_resolution, 0.0, 1.0);
 }
-float lobes(float th, float serial) { vec2 at = vec2(cos(th), sin(th)); return 0.62 * vnoise3(vec3(at * 2.0 + 5.0, serial)) + 0.38 * vnoise3(vec3(at * 5.2 + 5.0, serial + 9.0)); }
 void main() {
     int n = gl_InstanceIndex; vPlace = vPiece = vec3(0.0); vLight = vOf = vec4(0.0); vBody = 0.0; vPixel = vec2(0.0); float amount = u_pour.x;
-    if (n < POUR + MOUND + KERB + BOIL && amount <= 0.02) { hide(); return; }
+    if (amount <= 0.02) { hide(); return; }
     float much = sqrt(clamp(amount, 0.12, 1.5)), speed = pourSpeed(amount), lasts = pourFalls(speed); vec2 out_ = normalize(LIP_WAY.xz), side = vec2(out_.y, -out_.x), foot = pourFoot(amount); vec3 own = roll(n, 0, 120);
     if (n < POUR) {
         float early = 0.030 / speed, every = lasts + early, now = u_water.x / every + own.x, age = fract(now) * every - early, left = u_water.x - age, grow = clamp(age / lasts, 0.0, 1.0); vec3 r = roll(n, int(mod(floor(now), 65536.0)), 121), e = roll(n, int(mod(floor(now), 65536.0)), 122);
@@ -60,24 +58,6 @@ void main() {
         vec2 pit = TURN * g - vec2(0.86, 2.95); if (max(abs(pit.x) - 0.29, abs(pit.y) - 0.40) < 0.0) { vec2 hole = abs(fract(pit / vec2(0.145, 0.128) + 0.5) - 0.5) * vec2(0.145, 0.128) - vec2(0.024, 0.026); float in_ = min(hole.x, hole.y); y = in_ > 0.0 ? -0.012 - 1.6 * in_ - 60.0 * in_ * in_ : -0.004; }      // over a bar or down beside it
         float near = smoothstep(0.075, 0.0, pavement(g).x); vec3 p = vec3(g.x, y, g.y); place(p - vec3(0.014, 0.0, -0.004), p, mix(0.0085, mix(0.0130, 0.0275, heap), e.z * e.z) * (crosses ? 0.85 : 1.0), crosses ? 0.20 : 0.34, (0.12 + 0.60 * near * e.y), mix(0.40, 0.62, near) * smoothstep(0.0, 0.12, t) * smoothstep(1.0, 0.6, t)); return;
     }
-    n -= BOIL; int which = n / EACH; n -= which * EACH; vec4 one = u_strikes[which]; float age = one.w; if (one.z <= 0.0 || age > 0.42) { hide(); return; }
-    float strong = heavyAs(one), grown = sqrt(strong), edge = pavement(one.xy).x, serial = floor(mod(abs(one.x * 7919.0) + abs(one.y * 104729.0), 8191.0)); own = h3(ivec3(int(serial), 5, 77)); float low = own.x < 0.40 ? (edge < 0.0 ? 1.12 : 0.80) : 1.0, fades = exp(-age / 0.30) * smoothstep(0.0, 0.012, age);
-    vec2 it = abs(TURN * one.xy - vec2(0.86, 2.95)) - vec2(0.29, 0.40); if (max(it.x, it.y) < 0.0) { hide(); return; }      // over the grate there is nothing to throw up
-    vec3 at3 = vec3(one.x, edge < 0.0 ? KERB_H : roadHeight(one.xy, edge) + 0.002, one.y); vec2 lean = vec2(cos(6.2832 * own.z), sin(6.2832 * own.z)) * 0.30 * fract(own.x * 5.7); float up_ = mix(1.05, 1.60, own.y) * grown * low, wide_ = mix(0.40, 0.78, fract(own.y * 7.3)) * grown / low, root = 0.026 * grown;
-    vec3 r = h3(ivec3(n, int(serial), 611)), e = h3(ivec3(n, int(serial), 613));
-    if (n < ROUND * HIGH) {      // the wall, thick where it stands; it tears from its rim down and its rim gathers into beads
-        int k = n % ROUND, h = n / ROUND; float th = 6.2832 * (float(k) + 0.8 * (r.x - 0.5)) / float(ROUND), lobe = lobes(th, serial), b = (float(h) + 0.6 * r.y) / float(HIGH), sends = min(age, 0.055), a = age - sends * (1.0 - b); vec2 to = vec2(cos(th), sin(th)); float side_ = 1.0 + dot(to, lean), rise = up_ * (0.45 + 1.35 * pow(lobe, 1.6)) * side_, go = wide_ * (0.75 + 0.55 * lobe) * side_;
-        float y = rise * mix(0.40, 1.0, b) * a - 4.905 * a * a; if (y < -0.002) { hide(); return; } if (vnoise3(vec3(to * 4.0, b * 2.0) + serial) < b * b * (0.10 + 2.6 * age)) { hide(); return; } if (vnoise(vec2(th * 1.6 + 6.0 * own.y, serial)) < 0.24 + 1.2 * max(age - 0.05, 0.0)) { hide(); return; }
-        float rr = root + go * mix(0.60, 1.12, b * b) * age; vec3 p = at3 + vec3(to.x * rr, max(y, 0.001), to.y * rr), fly = vec3(to.x * go, rise * mix(0.40, 1.0, b) - 9.81 * a, to.y * go); place(p - fly * 0.008, p, (h == HIGH - 1 ? mix(0.0055, 0.0125, e.x * e.x) : mix(0.0150, 0.0105, b) * (0.62 + 0.62 * vnoise(vec2(th * 3.1, serial + 4.0)))) * grown, h == HIGH - 1 ? 1.0 : mix(0.80, 0.30, b), h == HIGH - 1 ? 0.03 : 0.14 * pow(vnoise3(vec3(to * 9.0, b * 1.5) + serial), 4.0), fades * (h == HIGH - 1 ? 0.75 : mix(0.60, 0.34, b))); return;
-    }
-    n -= ROUND * HIGH;
-    if (n < BEADS) {
-        float th = 6.2832 * (r.x + float(n) / float(BEADS)), lobe = lobes(th, serial); vec2 to = vec2(cos(th), sin(th)); float side_ = 1.0 + dot(to, lean), rise = up_ * (0.55 + 1.45 * lobe + 0.35 * e.x) * side_, go = wide_ * (0.75 + 1.1 * r.y * r.y) * side_; vec3 fly = vec3(to.x * go, rise, to.y * go), p = at3 + vec3(to.x * root, 0.0, to.y * root) + fly * age - vec3(0.0, 4.905 * age * age, 0.0); if (p.y < at3.y || e.z > 0.4 + 0.5 * strong) { hide(); return; }
-        place(p - (fly - vec3(0.0, 9.81 * age, 0.0)) * 0.003, p, mix(0.0055, 0.0135, r.z * r.z) * grown, 1.0, 0.0, smoothstep(0.01, 0.04, age)); return;
-    }
-    n -= BEADS; float since = age - 0.075; if (own.x < 0.45 || since < 0.0) { hide(); return; }      // the middle leaps back
-    float k = float(n) / float(COLUMN - 1), rise = mix(0.60, 1.20, own.y) * grown * mix(0.30, 1.0, k), y = rise * since - 4.905 * since * since; if (y <= 0.0) { hide(); return; }
-    vec3 p = at3 + vec3(lean.x * 0.3 * y, y, lean.y * 0.3 * y); place(p - vec3(0.0, 0.004, 0.0), p, (n == COLUMN - 1 ? 0.0135 : mix(0.0165, 0.0075, k)) * grown, 1.0, 0.0, 1.0);
 }
 """
 _PIECE = """
@@ -98,7 +78,7 @@ layout(location = 0) out vec4 colour;
 // thick places, and white where air is beaten into it.
 void main() {
     ivec2 px = ivec2(gl_FragCoord.xy), seen = clamp(ivec2(v_uv * u_street_size.xy), ivec2(0), ivec2(u_street_size.xy) - 1), least = px - seen, most = least + ivec2(u_street_size.xy) - 1; vec4 under = texelFetch(uUnder, px, 0);      // a target may be larger than what it shows
-    vec2 ray = (vec2(seen) + 0.5 - 0.5 * u_street_size.xy) / u_street_size.x; vec3 clear_ = under.rgb + falls(seen, ray, texelFetch(uSkin, seen, 0).w, textureLod(uRain, v_uv * min(u_street_size.xy / vec2(textureSize(uRain, 0)), vec2(1.0)), 0.0));      // the rain's picture may be the smaller one
+    vec2 ray = (vec2(seen) + 0.5 - 0.5 * u_street_size.xy) / u_street_size.x; vec3 clear_ = under.rgb + falls(seen, ray, texelFetch(uSkin, seen, 0).w, textureSize(uRain, 0).x < textureSize(uUnder, 0).x ? textureLod(uRain, v_uv, 0.0) : texelFetch(uRain, px, 0));      // the rain's picture may be the smaller one; one as large lies as this one does
     colour = vec4(clear_, 1.0); if (texelFetch(uLiquid, px, 0).x < 0.02) return;
     vec3 v = viewRay(ray), across = normalize(cross(vec3(0, 1, 0), v)), up = cross(v, across); if (dot(across, viewRay(vec2(0.1, 0.0)) - viewRay(vec2(0.0))) < 0.0) across = -across; if (up.y < 0.0) up = -up; float focal = u_street_eye.w * u_street_size.x;
     Liquid it = liquidAt(uLiquid, px, v, across, up, focal, REF); if (it.cover <= 0.0) return;
@@ -112,8 +92,7 @@ void main() {
     colour = vec4(mix(clear_, c * clear(it.far), it.cover), 1.0);
 }
 """
-_CONSTANTS = (f"const float REF = {REF!r};\nconst int POUR = {POUR}, MOUND = {MOUND}, KERB_ = {KERB}, BOIL = {BOIL}, ROUND = {ROUND}, HIGH = {HIGH}, BEADS = {BEADS}, "
-              f"COLUMN = {COLUMN}, EACH = {EACH};\n")
+_CONSTANTS = (f"const float REF = {REF!r};\nconst int POUR = {POUR}, MOUND = {MOUND}, KERB_ = {KERB}, BOIL = {BOIL};\n")
 #: What the surface reads: the lit street, the field, what falling rain shows, and how far the street is.
 SURFACE_SAMPLERS = ("uUnder", "uLiquid", "uRain", "uSkin")
 

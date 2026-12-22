@@ -72,7 +72,7 @@ float tube(vec3 p, float r, float h) { vec2 d = vec2(length(p.xz) - r, abs(p.y) 
 CORNER_GLSL = """
 // ---- the place. x right, y up, z away; metres.
 const float ROOF = 16.0;      // nothing stands higher
-const float SMEAR = 1.0, RIMS = 0.0, GREY = 1.0, CRESTS = 1.0, RIPPLES = 1.0, BROKEN = 1.0, FACETS = 0.0, STANDING = 0.0, SHOWS = 1.0, VEIL = 1.0; const vec4 SPLASH = vec4(1.0, 1.0, 0.0, 1.0);      // how far wet air smears what is far; what light wet edges take; the night's grey in the water and in a ring's crest; how high the rain's rings stand; how finely the water breaks a light, and the picture in it; how much shows on water standing deep; how clearly the street stands in it; the rain's light where no lamp gives any; the rain's splashes: their light, how far out they go, how many are jets still joined to the water, how heavy
+const float SMEAR = 1.0, RIMS = 0.0, GREY = 1.0, CRESTS = 1.0, RIPPLES = 1.0, BROKEN = 1.0, FACETS = 0.0, STANDING = 0.0, SHOWS = 1.0, VEIL = 1.0, HELD = 1.0, LENS = 1.0, BENDS = 36.0; const vec4 RAIN = vec4(1.0, 1.0, 1.0, 1.1); const vec3 BOLD = vec3(6.0, 1.30, 1.0); const vec4 SPLASH = vec4(1.0, 1.0, 0.0, 1.0);      // how far wet air smears what is far; what light wet edges take; the night's grey in the water and in a ring's crest; how high the rain's rings stand; how finely the water breaks a light, and the picture in it; how much shows on water standing deep; how clearly the street stands in it; the rain's light where no lamp gives any; the rain's splashes: their light, how far out they go, how many are jets still joined to the water, how heavy
 const float KERB_H = 0.16, KERB_W = 0.30, CORNER = 1.7;
 const mat2 TURN = mat2(0.9848, 0.1736, -0.1736, 0.9848);
 const int ROAD = 1, SLAB = 2, KERB = 3, IRON = 4, ZINC = 5, WALL = 6, HOUSE = 7, GLOW = 8, POST = 9, FRAME = 11, PAVE = 12, GRASS = 13;
@@ -235,6 +235,8 @@ vec3 houseSpace(vec3 p) { vec3 q = vec3((p.x - 1.1) / OFF - 2.25, p.y / OFF, p.z
 // Its windows stand 2.9 apart in two rows; w: from the middle of the nearest one, which: how far along the front, and its row.
 vec3 windowAt(vec3 q, out ivec2 which) { which = ivec2(int(clamp(round(-(q.x + 1.95) / 2.9), 0.0, 6.0)), q.y > 4.12 ? 1 : 0); return q - vec3(-1.95 - 2.9 * float(which.x) + (which == ivec2(1, 0) ? 40.0 : 0.0), which.y == 1 ? 5.55 : 2.72, 0.0); }      // the second stands walled up
 float litAt(ivec2 which) { return which == ivec2(0, 0) ? 1.0 : which == ivec2(2, 0) ? 0.40 : which == ivec2(2, 1) ? 0.34 : which == ivec2(4, 1) ? 0.26 : which == ivec2(4, 0) ? 0.07 : 0.0; }
+const float REVEAL = 0.18, ROCKS = 1.0; const vec2 WINDOW_HALF = vec2(0.60, 0.86); const vec4 FIGURE[2] = vec4[2](vec4(-0.12, -1.06, 0.94, 0.030), vec4(-0.13, 0.02, 1.08, 0.026));      // the lit window's glass; each figure's place in it, its size, how soft its edge
+vec3 atWindow(vec3 eye, vec3 v, float behind) { vec3 o = houseSpace(eye), w = houseSpace(eye + v) - o; float t = (0.18 + behind - o.z) / w.z; vec3 q = o + w * t; return vec3(q.xy - vec2(-1.95, 2.72), t); }      // right and up from its middle, and how far
 const vec3 LIT_WINDOW = vec3(-1.95, 2.72, 0.0), DOOR = vec3(0.0, 1.72, 2.95);
 // The blocks round the crossing: middle x and z, half width, height, half depth; their storeys and windows are cut, not painted.
 const int TOWERS = 5;
@@ -563,6 +565,8 @@ float shade(float up);
 bool hooded(int i) { return i != 3 && i != 6; }
 bool seen(int i) { return true; }      // whether an eye may meet the lamp itself
 vec2 edgesAt(vec3 p) { return vec2(1.0); }      // how much of the wet edges' light a thing's ends and its folds take here
+vec4 perch(vec3 r) { return vec4(0.0); }
+float gWide = 1.0;      // how much wider than a mirror's a column is looked at: what glitters beside it
 vec3 litRain(vec3 p, vec3 w) { return vec3(0.0); }      // the rain alight, as standing water finds it that way
 vec3 beadsAlong(vec3 p) { return p; }      // the place as the beads have it: drawn long where water runs along
 vec4 glintAt(int i) { return vec4(LAMP[i].at, 1.0); }      // where the water's glints have it, and how much of it
@@ -625,7 +629,7 @@ vec3 trace(vec3 o, vec3 v) {
         if (v.z > 0.0) got += farLights(o, v, t);
         Stuff s; vec3 p = o + v * t;
         if (met) { s = stuffAt(p, id, t); got += s.glow * clear(t); if (hop == 0) gSkin = vec4(s.normal.xz, s.film, t); }
-        got *= through; if (hop > 0) got = tame(got, 1.6);
+        got *= through; if (hop > 0) got = tame(got, 1.6 * HELD);
         sum += got;
         if (!met || k >= 0 || hop == HOPS - 1) break;
         through *= clear(t);
@@ -653,7 +657,7 @@ vec3 trace(vec3 o, vec3 v) {
             float t2, past = hop == 0 ? startsPast(id, p) : 0.0; if (seek(p + w * past, w, far - 0.45 - past, t2) && t2 < far - 0.5 - past) continue;
             if (hop == 0) gReach[i] = 4.0;
             vec3 add = through * f * LAMP[i].light * clear(far) / (pl + pb) * (hop == 0 ? 4.0 : float(LAMPS));
-            if (hop == 0) add = lampOn(i, id, p, far, add); sum += tame(add, hop > 0 ? 1.4 : gFar > 30.0 ? 1.5 : 400.0);
+            if (hop == 0) add = lampOn(i, id, p, far, add); sum += tame(add, hop > 0 ? 1.4 * HELD : gFar > 30.0 ? 1.5 : 400.0);
         }
         vec3 w;
         if (rnd() < q.mirror) w = reflect(v, bend(n, v, q.a));
@@ -726,7 +730,8 @@ void main() {
     vec2 px = (vec2(at) + in_ - 0.5 * vec2(size)) / float(size.x);
     vec3 v = viewRay(px), side = normalize(cross(vec3(0, 1, 0), v)), over = cross(v, side);
     vec3 own = h3(ivec3(at, 17)); float r = turn == 0 ? 0.0 : sqrt(fract(own.x + float(turn) * 0.7548777)) * 0.0035, q = fract(own.y + float(turn) * 0.5698403) * 2.0 * PI; vec3 off = side * r * cos(q) + over * r * sin(q);      // the lens, sharp at the kerb
-    float deep = turn == 0 ? 1.0 : imageLoad(uSkin, at).w; off *= 1.0 + 2.3 * smoothstep(11.0, 22.0, deep) + 3.8 * smoothstep(26.0, 48.0, deep) + 8.5 * smoothstep(52.0, 92.0, deep); off *= deep > 20.0 ? pow(length(off) / max(0.0035 * (1.0 + 2.3 * smoothstep(11.0, 22.0, deep) + 3.8 * smoothstep(26.0, 48.0, deep) + 8.5 * smoothstep(52.0, 92.0, deep)), 1e-6), 0.6) : 1.0;
+    float deep = turn == 0 ? 1.0 : imageLoad(uSkin, at).w; off *= 1.0 + 2.3 * smoothstep(11.0, 22.0, deep) + 3.8 * smoothstep(26.0, 48.0, deep) + 8.5 * smoothstep(52.0, 92.0, deep); off *= deep > 20.0 && LENS == 1.0 ? pow(length(off) / max(0.0035 * (1.0 + 2.3 * smoothstep(11.0, 22.0, deep) + 3.8 * smoothstep(26.0, 48.0, deep) + 8.5 * smoothstep(52.0, 92.0, deep)), 1e-6), 0.6) : 1.0;
+    if (LENS != 1.0) off = (side * cos(q) + over * sin(q)) * r * (1.0 + LENS * smoothstep(11.0, 40.0, deep));
     vec3 aim = v * (clamp(deep, 1.0, 6.0) / max(dot(v, viewRay(vec2(0.0))), 0.1)), eye = u_street_eye.xyz + off; v = normalize(aim - off);
     if (turn > 0) {      // the eye's ray starts where the nearest thing round this pixel was
         float near = 1e9; for (int y = -1; y <= 1; ++y) for (int x = -1; x <= 1; ++x) near = min(near, imageLoad(uSkin, clamp(at + ivec2(x, y), ivec2(0), size - 1)).w);

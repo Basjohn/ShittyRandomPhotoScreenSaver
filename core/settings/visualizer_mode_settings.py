@@ -74,6 +74,7 @@ from rendering.gl_programs.neon_lake_basin_options import (
 from core.constants.neon_lake_world import TILT_RANGE as NEON_TILT_RANGE, TURN_RANGE as NEON_TURN_RANGE
 # The Field of View sliders admit exactly their framed camera spec's lens range (one owner per mode).
 from core.settings import concrete_rain_camera
+from core.settings.concrete_rain_streets import NAMES as CONCRETE_RAIN_STREETS
 from core.settings.extruded_bubble_camera import SPEC as EB_CAMERA_SPEC
 from core.settings.neon_lake_camera import SPEC as NEON_CAMERA_SPEC
 from core.settings.visualizer_settings_contract import SPHERE_FINISH_VALUES
@@ -2657,7 +2658,7 @@ _CONCRETE_RAIN = ModeSettings(
     buckets=(
         Bucket("rain", "Rain", "How hard it rains, how stirred the water is, and how much of both the music decides."),
         Bucket("light", "Light", "The colour of each lamp, and how the voice and the hits move their light."),
-        Bucket("street", "Street", "How wet the ground is and how thick the night air."),
+        Bucket("street", "Street", "Which street it is, how wet its ground is and how thick the night air."),
         Bucket("camera", "Camera", "The camera's lens and place; fly the view itself with the keyboard and mouse.",
                advanced=True),
     ),
@@ -2676,17 +2677,27 @@ _CONCRETE_RAIN = ModeSettings(
         Slider("concrete_rain_hit_light", "Hit Light:", 0.0, 1.0, bucket="light", percent=True,
                tooltip="How far a kick lights the lamps down the road and a snare the signals. 0% keeps them steady."),
         Colour("concrete_rain_street_lamp_color", "Street Lamp Colour:", "Choose Street Lamp Colour", bucket="light",
-               alpha=False, tooltip="The near street lamp: the broad light on the road, the walls and the pavement."),
+               alpha=False, tooltip="The near street lamp: the broad light on the ground and the walls."),
         Colour("concrete_rain_side_lamp_color", "Side Lamp Colour:", "Choose Side Lamp Colour", bucket="light",
-               alpha=False, tooltip="The lamp down the side street and the one behind you: the house's front and the pipe."),
+               alpha=False, tooltip="At the corner the lamp down the side street and the one behind you; in the alley the lit window's glow."),
         Colour("concrete_rain_far_lamp_color", "Far Lamp Colour:", "Choose Far Lamp Colour", bucket="light",
-               alpha=False, tooltip="The lamps down the road, which the kick lights."),
+               alpha=False, tooltip="The lamps further off, which the kick lights."),
         Colour("concrete_rain_signal_light_color", "Signal Colour:", "Choose Signal Colour", bucket="light",
-               alpha=False, tooltip="The signals at the right and far off, which the snare lights."),
+               alpha=False, tooltip="The small cold lights, which the snare lights: the signals, or the lamp over the alley's far door."),
+        Choice("concrete_rain_street", "Street:", CONCRETE_RAIN_STREETS, bucket="street",
+               labels=("Street Corner", "Back Alley"),
+               tooltip="Where it rains: a street corner with a crossing, a pipe and a kerb, or a flooded alley between brick "
+                       "walls. Each street's presets bring the lamp colours it was made with."),
         Slider("concrete_rain_leaves", "Leaves:", 0.0, 1.0, bucket="street", percent=True,
                tooltip="How many autumn leaves lie on the wet ground and float down the gutter to the grate. 0% sweeps the street."),
         Slider("concrete_rain_leaf_drift", "Drifting Leaves:", 0.0, 1.0, bucket="street", percent=True,
                tooltip="How many leaves come down through the rain and settle. 0% keeps the air free of them."),
+        Choice("concrete_rain_silhouette", "In the Window:", ("None", "Human", "SBR"), bucket="street",
+               labels=("Nobody", "Human", "SBR"),
+               tooltip="Whose shadow stands behind the lit window's glass: nobody's, a person's, or a square figure's that hangs from a rope."),
+        Slider("concrete_rain_silhouette_rock", "Slow Rock:", 0.0, 1.0, bucket="street", percent=True,
+               when=("concrete_rain_silhouette", ("Human", "SBR")),
+               tooltip="How far the shadow rocks from side to side, very slowly and with or without music. 0% keeps it still."),
         Slider("concrete_rain_haze", "Haze:", 0.0, 1.0, bucket="street", percent=True,
                tooltip="How thick the night air is, and how much of the lamps' light hangs in it."),
         Slider("concrete_rain_wetness", "Wetness:", 0.0, 1.0, bucket="street", percent=True,

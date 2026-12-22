@@ -1,5 +1,8 @@
 """Concrete Rain's framed camera: a small orbit round the near road (``Docs/Tasks/Design/Concrete_Rain.md``).
 
+There is one camera for every street (``concrete_rain_streets``): each is set down before it with its own home view where
+the first one's is, so the same settings move the view alike in all of them.
+
 The street is a stage of real parts on one side and dark cards behind them, so the view may only turn as far as that
 holds: every bound of it is a constant here and nowhere else, to be widened once more of the street is built.
 
@@ -12,10 +15,11 @@ import math
 from collections.abc import Mapping
 
 from core.settings import framed_camera as fc
+from core.settings.concrete_rain_streets import NAMES, STREETS
 
-#: The home view in the street's space: the eye (metres), its pitch down (radians) and its focal length in widths.
-HOME_EYE = (1.1, 1.04, 0.0)
-HOME_PITCH = 0.128
+#: The home view in the first street's space: the eye (metres), its pitch down (radians) and its focal length in widths.
+HOME_EYE = STREETS[NAMES[0]].eye
+HOME_PITCH = STREETS[NAMES[0]].pitch
 HOME_FOCAL = 0.72
 #: How far the orbit goes to each side and up and down, how near and far the eye comes, how far the view may be moved.
 YAW_LIMIT_DEG = 12.0
@@ -47,8 +51,13 @@ def street_view(values: Mapping[str, object], aspect: float, aperture: float = 1
     axes, eye, _offset = fc.resolve_camera_frame(SPEC, values)
     tan_x, _tan_y = fc.viewport_tangents(float(values[SPEC.key("camera_fov")]), aspect, aperture, SPEC.fov_range)
     back = axes[6:9]
-    yaw = math.atan2(-back[0], back[2])
-    return ((eye[0], eye[1], -eye[2], 0.5 / tan_x), (yaw, math.asin(max(-1.0, min(1.0, back[1])))))
+    yaw, pitch = math.atan2(-back[0], back[2]), math.asin(max(-1.0, min(1.0, back[1])))
+    street = STREETS[str(values[SPEC.key("street")])]
+    across, away = eye[0] - HOME_EYE[0], -eye[2] - HOME_EYE[2]
+    right, ahead = (math.cos(street.yaw), -math.sin(street.yaw)), (math.sin(street.yaw), math.cos(street.yaw))
+    return ((street.eye[0] + across * right[0] + away * ahead[0], street.eye[1] + eye[1] - HOME_EYE[1],
+             street.eye[2] + across * right[1] + away * ahead[1], 0.5 / tan_x),
+            (street.yaw + yaw, street.pitch + pitch - HOME_PITCH))
 
 
 __all__ = ["DOLLY_RANGE", "FOV_RANGE", "HOME_EYE", "HOME_FOCAL", "HOME_PITCH", "ORBIT_DISTANCE", "PAN_LIMIT",
