@@ -88,8 +88,9 @@ before, a second late); it is near its ceiling at most 2 % of a song.
 Known costs, open to the operator's eye: the largest 5 % of reactions cover 28-32 % on six songs (27 % before); places
 that come home between phrases travel less under loud bass than in the second round, on five of the nine songs less than
 before the zones; on the loudest song they follow the voice a little less while the bass is loud (r 0.29 to 0.24); on
-the quieter recorded lanes they travel less than before; over a strongly blue or cyan ball the warm glow turns pale; the
-logical step costs about 20 us more per frame.
+the quieter recorded lanes they travel less than before on eight songs, and follow the voice under loud bass less than
+in the second round on four; over a strongly blue or cyan ball the warm glow turns pale; the logical step costs about 20
+us more per frame.
 
 ## Consolidated Sphere event/cohort investigation
 
