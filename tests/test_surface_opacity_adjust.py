@@ -122,18 +122,27 @@ def test_midtone_ink_chooses_the_readable_hue_preserving_direction_on_a_light_su
     assert contrast_ratio(Rgba(result.r+1, result.g+1, result.b+1), surface) < 4.5
 
 
-def test_real_link_button_uses_state_ink_for_checked_text_and_lock_icon_offscreen(qt_app):
+@pytest.mark.parametrize("checked, under_pointer, state", [(True, False, "checked"), (False, True, "hover"),
+                                                           (True, True, "checked")])
+def test_a_switch_writes_its_label_in_the_ink_of_its_state_offscreen(qt_app, checked, under_pointer, state):
+    """A pressed or hovered Themes switch changes its fill, so its label needs the ink of that fill, not the resting
+    one; a pressed switch keeps its own under the pointer."""
     import numpy as np
-    from PySide6.QtCore import QEvent, QPointF, Qt
-    from PySide6.QtGui import QImage, QIcon, QEnterEvent, QPainter
-    from PySide6.QtWidgets import QPushButton, QStyle, QStyleOptionButton
+    from PySide6.QtGui import QImage
+    from PySide6.QtWidgets import QStyle
     from ui.settings_theme_runtime import get_active_settings_theme, set_active_settings_theme
     from ui.settings_theme_spec import DEFAULT_DARK_SETTINGS_THEME, NativeBackdropStyle, Rgba
-    from ui.tabs import shared_styles
-    from ui.tabs.themes_tab import _theme_link_icon, _ThemeLinkButton, ThemesTab
-    from types import SimpleNamespace
     from ui.theme_semantics import contrast_ratio
+    from ui.widgets.two_line_button import TwoLineButton
+
+    class Switch(TwoLineButton):
+        def initStyleOption(self, option):  # noqa: N802
+            super().initStyleOption(option)
+            if under_pointer:                # a never-shown widget has no pointer: its style option says so instead
+                option.state |= QStyle.StateFlag.State_MouseOver
+
     before = get_active_settings_theme()
+    surface = f"control.mode.{state}_surface"
     theme = replace(DEFAULT_DARK_SETTINGS_THEME,
                     backdrop=NativeBackdropStyle("off", Rgba(10, 20, 30, 40)),
                     colors={**DEFAULT_DARK_SETTINGS_THEME.colors,
@@ -141,90 +150,23 @@ def test_real_link_button_uses_state_ink_for_checked_text_and_lock_icon_offscree
                             "control.mode.checked_surface": Rgba(64, 67, 70),
                             "control.mode.hover_surface": Rgba(80, 84, 88),
                             "control.mode.text": Rgba(30, 32, 34)})
-    button = _ThemeLinkButton("Linked")
-    button.setCheckable(True)
-    button.resize(280, 52)
+    button = Switch("Borderless", "Widgets")
+    button.resize(280, 60)
     try:
-        set_active_settings_theme(theme)
-        shared_styles.bind_shared_styles(button, "THEME_LINK_BUTTON_STYLE", base_style="")
-        # Production hydration deliberately blocks toggle signals.
-        owner = SimpleNamespace(settings_keep_synced=button)
-        ThemesTab._sync_link_buttons(owner, True)
-        assert button.isChecked()
-        button.ensurePolished()
-        def pixels(*, hover=False):
+        for current in (theme, replace(theme, colors={**theme.colors, surface: Rgba(236, 238, 240)})):
+            set_active_settings_theme(current)
+            button.setChecked(checked)
+            button.ensurePolished()
             frame = QImage(button.size(), QImage.Format.Format_RGBA8888)
             frame.fill(0)
-            if hover:
-                # A never-shown widget has no real OS pointer hit-test. Draw
-                # its actual style option with MouseOver explicitly admitted.
-                option = QStyleOptionButton()
-                button.initStyleOption(option)
-                option.state |= QStyle.StateFlag.State_MouseOver
-                painter = QPainter(frame)
-                button.style().drawControl(QStyle.ControlElement.CE_PushButton, option, painter, button)
-                painter.end()
-            else:
-                button.render(frame)
-            return np.frombuffer(frame.bits(), np.uint8).reshape(frame.height(), frame.bytesPerLine())[:, :frame.width()*4].reshape(frame.height(), frame.width(), 4).copy()
-        on = pixels()
-        # A contrast-only assertion could pass against a stale Default style.
-        assert np.max(np.abs(on[26, 12, :3].astype(int)-np.array((64, 67, 70)))) <= 1
-        button.setText("")
-        button.setIcon(QIcon())
-        off = pixels()
-        changed = np.max(np.abs(on[:, :, :3].astype(int)-off[:, :, :3]), axis=2)
-        # Only fully covered glyph pixels carry the ink colour: an antialiased edge pixel is a blend with the
-        # surface, and how many reach 90 % coverage depends on the platform's font rasteriser.
-        state = theme.mode_state_ink("checked")
-        saturated = np.max(np.abs(on[:, :, :3].astype(int)-np.array(state.as_tuple()[:3])), axis=2) <= 1
-        cores = saturated & (changed > 0)
-        assert cores.sum() > 20
-        worst = min(contrast_ratio(Rgba(*map(int, rgb)), Rgba(*map(int, background)))
-                    for rgb, background in zip(on[cores, :3], off[cores, :3]))
-        assert worst >= 4.5
-        assert contrast_ratio(state, theme.color("control.mode.checked_surface")) >= 4.5
-        # The actual geometric lock strokes use that same state-derived colour.
-        icon = _theme_link_icon(True).pixmap(32, 32).toImage().convertToFormat(QImage.Format.Format_RGBA8888)
-        data = np.frombuffer(icon.bits(), np.uint8).reshape(32, icon.bytesPerLine())[:, :128].reshape(32, 32, 4)
-        opaque = data[:, :, 3] >= 240
-        assert opaque.any()
-        assert np.max(np.abs(data[opaque, :3].astype(int)-np.array(state.as_tuple()[:3]))) <= 1
-        changed_theme = replace(theme, colors={**theme.colors, "control.mode.checked_surface": Rgba(236, 238, 240)})
-        set_active_settings_theme(changed_theme)
-        icon = button.icon().pixmap(32, 32).toImage().convertToFormat(QImage.Format.Format_RGBA8888)
-        data = np.frombuffer(icon.bits(), np.uint8).reshape(32, icon.bytesPerLine())[:, :128].reshape(32, 32, 4)
-        opaque = data[:, :, 3] >= 240
-        changed_ink = changed_theme.mode_state_ink("checked")
-        assert changed_ink.r < state.r
-        assert np.max(np.abs(data[opaque, :3].astype(int)-np.array(changed_ink.as_tuple()[:3]))) <= 1
-        # Hydrated checked:hover follows checked QSS precedence; unchecked
-        # hover must instead use the opposite-polarity hover ink for the lock.
-        for checked, expected_state in ((True, "checked"), (False, "hover")):
-            ThemesTab._sync_link_buttons(owner, checked)
-            button.setAttribute(Qt.WidgetAttribute.WA_UnderMouse, True)
-            qt_app.sendEvent(button, QEnterEvent(QPointF(20, 20), QPointF(20, 20), QPointF(20, 20)))
-            button.setText("")  # Isolate actual icon strokes in the real button render.
-            on = pixels(hover=True)
-            saved_icon = button.icon()
-            button.setIcon(QIcon())
-            off = pixels(hover=True)
-            delta = np.max(np.abs(on[:, :, :3].astype(int)-off[:, :, :3]), axis=2)
-            cores = delta >= .90 * delta.max()
-            assert cores.sum() > 5
-            contrast_worst = min(contrast_ratio(Rgba(*map(int, rgb)), Rgba(*map(int, bg)))
-                                 for rgb, bg in zip(on[cores, :3], off[cores, :3]))
-            assert contrast_worst >= 4.5, (checked, expected_state, on[26,12,:3], button._link_icon_key,
-                                           np.median(on[cores,:3],axis=0), np.median(off[cores,:3],axis=0))
-            expected = changed_theme.mode_state_ink(expected_state)
-            # Restore the actual icon removed only for the matched background.
-            button.setIcon(saved_icon)
-            icon = button.icon().pixmap(32, 32).toImage().convertToFormat(QImage.Format.Format_RGBA8888)
-            data = np.frombuffer(icon.bits(), np.uint8).reshape(32, icon.bytesPerLine())[:, :128].reshape(32, 32, 4)
-            opaque = data[:, :, 3] >= 240
-            assert np.max(np.abs(data[opaque, :3].astype(int)-np.array(expected.as_tuple()[:3]))) <= 1
-            button.setAttribute(Qt.WidgetAttribute.WA_UnderMouse, False)
-            qt_app.sendEvent(button, QEvent(QEvent.Type.Leave))
+            button.render(frame)
+            pixels = np.frombuffer(frame.bits(), np.uint8).reshape(frame.height(), frame.bytesPerLine())
+            pixels = pixels[:, :frame.width() * 4].reshape(frame.height(), frame.width(), 4).astype(int)
+            fill, ink = current.color(surface), current.mode_state_ink(state)
+            assert np.max(np.abs(pixels[30, 12, :3] - np.array(fill.as_tuple()[:3]))) <= 1
+            # Only fully covered glyph pixels carry the ink colour: an antialiased edge pixel is a blend.
+            assert (np.max(np.abs(pixels[:, :, :3] - np.array(ink.as_tuple()[:3])), axis=2) <= 1).sum() > 20
+            assert contrast_ratio(ink, fill) >= 4.5
     finally:
         set_active_settings_theme(before)
         button.deleteLater()

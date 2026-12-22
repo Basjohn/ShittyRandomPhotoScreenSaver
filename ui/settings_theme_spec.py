@@ -199,6 +199,16 @@ class ShadowStyle:
         if not 0.0 <= self.disabled_alpha_scale <= 1.0:
             raise ValueError("Shadow disabled_alpha_scale must be in 0..1")
 
+    def __eq__(self, other: object) -> bool:
+        """The same numbers draw the same shadow. An older file may say NaN, which Python calls unlike itself: the theme
+        read back from its own file would then never be the one that was written."""
+        if not isinstance(other, ShadowStyle):
+            return NotImplemented
+        return self.color == other.color and all(
+            a == b or (a != a and b != b) for a, b in (
+                (self.blur_radius, other.blur_radius), (self.offset_x, other.offset_x),
+                (self.offset_y, other.offset_y), (self.disabled_alpha_scale, other.disabled_alpha_scale)))
+
 
 @dataclass(frozen=True, slots=True)
 class GradientStop:
@@ -294,6 +304,13 @@ class SettingsThemeSpec:
             "gradients",
             MappingProxyType(dict(self.gradients)),
         )
+
+    def draws_like(self, other: "SettingsThemeSpec") -> bool:
+        """Whether both draw the same window: the name and the schema version draw nothing."""
+
+        return self is other or (
+            self.backdrop == other.backdrop and self.colors == other.colors and self.shadows == other.shadows
+            and self.gradients == other.gradients and self.values == other.values)
 
     def color(self, token: str) -> Rgba:
         """Return one semantic colour or raise a useful error."""

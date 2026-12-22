@@ -46,11 +46,6 @@ def dialog_rig(monkeypatch, settings_manager, tmp_path):
     from ui.widget_theme_active import get_active_widget_theme, set_active_widget_theme
 
     prior_themes = get_active_settings_theme(), get_active_widget_theme()      # the real dialog activates its own
-    from ui import settings_theme_catalog as settings_catalog, widget_theme_catalog as widget_catalog
-
-    # The real dialog replaces the process's theme catalogues; restored with the test (monkeypatch undoes the names).
-    monkeypatch.setattr(settings_catalog, "_current_settings_theme_catalog", settings_catalog.get_current_settings_theme_catalog())
-    monkeypatch.setattr(widget_catalog, "_current_widget_theme_catalog", widget_catalog.get_current_widget_theme_catalog())
     QApplication.instance() or QApplication([])
     built = _Rig(monkeypatch)
     settings_manager.set("sources.folders", [str(tmp_path)])

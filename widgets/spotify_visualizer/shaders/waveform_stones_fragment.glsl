@@ -544,8 +544,9 @@ const float SPILL=230.0, SPILL_LEVEL=6.0, SPILL_REACH=34.0;
 const mat3 GRAIN_TURN=2.7*mat3(0.36,0.48,-0.8,-0.8,0.6,0.0,0.48,0.64,0.6);
 const vec3 NIGHT_WAY=normalize(vec3(-0.35,0.8,0.5));
 // What stands in the mirror toward `ray` from `at`: the ribbons, on their own plane.
-// `level`: the finest of the picture's levels it shows; `low`: how far under the horizon a ray still counts, on the horizon.
-vec3 mirroredFrom(vec3 at, vec3 ray, float level, float low) {
+// `span`: how wide a pixel lies on the surface (world) and how far its facing turns across one, both taken by the caller
+// in uniform control flow. `level`: the finest of the picture's levels it shows; `low`: how far under the horizon a ray still counts, on the horizon.
+vec3 mirroredFrom(vec3 at, vec3 ray, vec2 span, float level, float low) {
     float gap=uPoolZ-at.z, along=ray.z*sign(gap);
     if(along<=0.02) return vec3(0.0);
     vec3 seen=at+ray*(abs(gap)/along);
@@ -553,7 +554,9 @@ vec3 mirroredFrom(vec3 at, vec3 ray, float level, float low) {
     seen.y=max(seen.y,0.0);
     vec4 clip=uMvp*vec4(seen.x,-seen.y,seen.z,1.0);
     if(clip.w<=1e-3) return vec3(0.0);
-    vec2 uv=ndcToUv(clip.xy/clip.w), wide=fwidth(uv);
+    float apart=span.x+2.0*span.y*abs(gap)/along;
+    vec2 uv=ndcToUv(clip.xy/clip.w), wide=0.5*apart/clip.w*vec2(length(vec3(uMvp[0][0],uMvp[1][0],uMvp[2][0])),
+                                                                length(vec3(uMvp[0][1],uMvp[1][1],uMvp[2][1])));
     vec2 inside=smoothstep(vec2(-0.08),vec2(0.02),uv)*smoothstep(vec2(-0.08),vec2(0.02),1.0-uv);
     vec3 light=vec3(0.0);
     if(uFloor.z>0.0) light+=textureLod(uReflection,uv,max(log2(max(wide.x,wide.y)*float(textureSize(uReflection,0).y)),level)).rgb*uFloor.z*DRAWN_OUT;
@@ -567,6 +570,8 @@ void main() {
     // The worn planes' own facing, and the rock's grain on it where a pixel is fine enough to show it.
     vec3 face=stoneFace(normalize(local),int(vStone.z+0.5)).xyz/vReach.xyz;
     float fine=length(fwidth(local));
+    vec2 grit=vWorld.xz*GRIT_GRAIN+vWorld.y*vec2(17.0,-23.0), span=vec2(length(fwidth(vWorld)),length(fwidth(normalize(face))));
+    float gritWide=length(fwidth(grit));
     vec3 grain=vec3(0.0), at=local*5.0+vStone.w*71.0;
     float each=fine*5.0, deep=0.3, speck=1.0;
     for(int k=0;k<4;k++) {
@@ -587,8 +592,7 @@ void main() {
     // Below its widest ring a stone is the grit it lies in: level ground with a grain of its own.
     float below=smoothstep(0.0,0.35*vReach.y,vReach.w-vWorld.y);
     if(below>0.0) {
-        vec2 grit=vWorld.xz*GRIT_GRAIN+vWorld.y*vec2(17.0,-23.0);
-        float seen=1.0-smoothstep(0.35,1.1,length(fwidth(grit)));
+        float seen=1.0-smoothstep(0.35,1.1,gritWide);
         vec2 one=vec2(wetNoise(grit),wetNoise(grit*1.9+31.0));
         normal=normalize(mix(normal,vec3(1.6*seen*(one.x-0.5),1.0,1.6*seen*(one.y-0.5)),below));
         // Further down it is a gap between stones, and dark: lit, the sides of far ones stood as posts.
@@ -601,20 +605,20 @@ void main() {
     float reach=mix(uBound.z,1.0,exp(-max(vWorld.z-uPoolZ,0.0)/max(uBound.y,1e-3)));
     vec3 rock=ROCK*mix(0.5,1.7,vStone.w);
     float across=(uPoolZ-vWorld.z)/SPILL_REACH;
-    vec3 spill=mirroredFrom(vWorld,normalize(vec3(0.0,0.55*LIGHT_HEIGHT-vWorld.y,uPoolZ-vWorld.z)),SPILL_LEVEL,3.0)/(1.0+across*across);
+    vec3 spill=mirroredFrom(vWorld,normalize(vec3(0.0,0.55*LIGHT_HEIGHT-vWorld.y,uPoolZ-vWorld.z)),span,SPILL_LEVEL,3.0)/(1.0+across*across);
     vec3 colour=rock*open*((pool*6.0+spill*SPILL)*max(dot(normal,toLight)+0.25,0.0)+(uAmbient+uKey)*reach*(0.6+0.4*normal.y));
     // The coat of water.
     float facing=clamp(dot(normal,view),0.0,1.0), film=COAT+(1.0-COAT)*pow(1.0-facing,5.0);
     vec3 ray=reflect(-view,normal);
     float sees=open*smoothstep(-0.15,0.2,ray.y);
-    vec3 coat=mirroredFrom(vWorld,ray,COAT_LEVEL,0.0)*film*COAT_GAIN*sees;
+    vec3 coat=mirroredFrom(vWorld,ray,span,COAT_LEVEL,0.0)*film*COAT_GAIN*sees;
     // The rock under the coat is rough: it gives the same light back wide and soft, most where it turns away from the eye.
-    coat+=mirroredFrom(vWorld,normalize(ray+vec3(0.0,0.15,0.0)),ROUGH_LEVEL,3.0)*ROUGH*(0.25+0.75*pow(1.0-facing,2.0))*open;
+    coat+=mirroredFrom(vWorld,normalize(ray+vec3(0.0,0.15,0.0)),span,ROUGH_LEVEL,3.0)*ROUGH*(0.25+0.75*pow(1.0-facing,2.0))*open;
     float toNight=max(dot(normal,normalize(view+NIGHT_WAY)),0.0);
     // Large faces shine softly: their glints are the small ones' share, or they looked like foil.
     float small=1.0/(1.0+30.0*vReach.y*vReach.y);
     float glint=0.05*pow(toNight,10.0)+speck*(0.35*pow(toNight,60.0)+2.4*small*speck*pow(toNight,420.0));
-    vec3 around=mirroredFrom(vWorld,normalize(vec3(-view.x,0.35,-view.z)),ROUGH_LEVEL,3.0);
+    vec3 around=mirroredFrom(vWorld,normalize(vec3(-view.x,0.35,-view.z)),span,ROUGH_LEVEL,3.0);
     coat+=(0.85*NIGHT+2.0*pool+2.5*around+22.0*spill)*glint*open*reach;
     // The haze overhead, lit by the ribbons: a broad soft sheen on every face turned up to it, which shows the cuts.
     float overhead=smoothstep(0.1,0.95,ray.y);
@@ -623,7 +627,7 @@ void main() {
     // As thin as the water that climbs the stone: never over the top of one that stands barely out of it.
     float high=max(min(CURL,0.22*max(vReach.w+vReach.y,0.0)),1.2*pixel), ground=vReach.w-0.12*vReach.y;
     float curl=uPuddles.x>0.0?(1.0-smoothstep(0.35*high,high,vWorld.y))*(1.0-smoothstep(high,3.0*high,ground)):0.0;
-    if(curl>0.0) coat+=mirroredFrom(vWorld,reflect(-view,vec3(0.0,1.0,0.0)),CURL_LEVEL,1.0)*CURL_GAIN*curl*min(CURL/high,1.0)*mix(0.35,1.0,speck);
+    if(curl>0.0) coat+=mirroredFrom(vWorld,reflect(-view,vec3(0.0,1.0,0.0)),span,CURL_LEVEL,1.0)*CURL_GAIN*curl*min(CURL/high,1.0)*mix(0.35,1.0,speck);
     colour+=coat;
     float clear=mistTransmittance(vWorld);
     FragColor=vec4(mistOver(colour,uBackdrop,vWorld),1.0);

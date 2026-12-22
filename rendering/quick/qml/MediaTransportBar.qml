@@ -210,7 +210,19 @@ Rectangle {
         opacity: available ? (interactionEnabled ? 1.0 : 0.68) : 0.25
         scale: pressed ? 1.10 : (hovered && inputEnabled ? 1.055 : 1.0)
 
+        // The bar has no text panel, so on a bright wallpaper the glyph brings its own ground (nothing where it reads).
+        // A segment that cannot be used dims whole, its plate with it.
+        MaterialGlyphPlate {
+            anchors.centerIn: parent
+            childMaterial: bar.floatingGlyphs ? null : material
+            glyphCentre: Qt.point(button.x + button.width / 2.0, button.height / 2.0)
+            glyphColor: button.glyphColor
+            glyphOpacity: button.available ? button.opacity : 1.0
+            glyphSize: glyph.width
+        }
+
         MediaTransportGlyph {
+            id: glyph
             anchors.centerIn: parent
             // One box for the whole set, from the bar's height.
             width: Math.max(10.0, Math.min(parent.height * 0.5, parent.width * 0.4))

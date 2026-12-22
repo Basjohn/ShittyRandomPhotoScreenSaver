@@ -74,11 +74,11 @@ def test_seeding_a_nullable_value_to_none_still_publishes_once(manager):
     manager.set(key, None)
     assert published == [(key, None)]
 
-    manager.remove("widget_theme.custom")
+    manager.remove("ui.ac07_nullable")
     published.clear()
-    manager.set("widget_theme.custom", None)
-    manager.set("widget_theme.custom", None)
-    assert published == [("widget_theme.custom", None)]
+    manager.set("ui.ac07_nullable", None)       # a leaf inside a structured root
+    manager.set("ui.ac07_nullable", None)
+    assert published == [("ui.ac07_nullable", None)]
 
 
 def test_rewriting_the_current_source_folders_does_not_rebuild_the_engine_sources(monkeypatch, manager, tmp_path):

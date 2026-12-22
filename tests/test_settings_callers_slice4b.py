@@ -117,6 +117,26 @@ def test_the_tools_copy_the_v3_set_and_never_the_redo_record(tmp_path):
     assert {p.name: p.read_bytes() for p in real.iterdir()} == {p.name: p.name.encode() for p in real.iterdir()}
 
 
+@pytest.mark.parametrize("folder", ["SRPSS", "SRPSS_Dashboard"])
+def test_a_copied_profile_brings_the_users_own_themes(tmp_path, monkeypatch, folder):
+    """Its settings may name one: read by a manager on the copy, or by a product started with the copy as AppData."""
+    from core.settings import storage_paths
+    from tools.profile_copy import copy_profile_files
+
+    real, copy = tmp_path / "real", tmp_path / "copy"
+    (real / folder).mkdir(parents=True)
+    (real / "SRPSS" / "themes").mkdir(parents=True)
+    (real / folder / "settings_v3.json").write_bytes(b"{}")
+    (real / "SRPSS" / "themes" / "mine.srappearance").write_bytes(b"mine")
+    copied = copy_profile_files(real / folder, copy / folder)
+    monkeypatch.setattr(storage_paths, "_appdata_root", lambda: copy)
+    storage_paths.reset_module_cache()
+    for profile in (storage_paths.StorageRoot(copy / folder), "Dashboard"):
+        found = storage_paths.get_user_themes_dir(profile) / "mine.srappearance"
+        assert found.read_bytes() == b"mine" and found in copied
+    assert sorted(p.name for p in real.rglob("*") if p.is_file()) == ["mine.srappearance", "settings_v3.json"]
+
+
 def test_a_tool_reads_the_operators_settings_through_a_scratch_copy_and_never_changes_the_real_files(tmp_path, monkeypatch):
     from tools.profile_copy import copied_settings_manager
 
@@ -124,7 +144,10 @@ def test_a_tool_reads_the_operators_settings_through_a_scratch_copy_and_never_ch
     real = SettingsManager(organization="Test", application="Screensaver", storage_base_dir=appdata)
     real.set(SECTION, {**dict(real.get(SECTION) or {}), "mode": "shockwave_grid"})
     assert real.flush(timeout=5.0)
-    real_files = {p.name: p.read_bytes() for p in (appdata / "SRPSS").iterdir()}
+    def files():
+        return {p.relative_to(appdata).as_posix(): p.read_bytes() for p in appdata.rglob("*") if p.is_file()}
+
+    real_files = files()
     # The platform's roaming root (``%APPDATA%`` on Windows, ``$XDG_CONFIG_HOME`` on Linux) is the seam the tool reads.
     monkeypatch.setattr("core.platform_paths.user_roaming_root", lambda: appdata)
     with copied_settings_manager("callers_slice4b_probe") as copy:
@@ -132,7 +155,7 @@ def test_a_tool_reads_the_operators_settings_through_a_scratch_copy_and_never_ch
         copy.set(SECTION, {**copy.get(SECTION), "mode": "bubble"})              # what a tool's manager may do
         assert copy.flush(timeout=5.0)
         assert copy._storage_path.parent != (appdata / "SRPSS")
-    assert {p.name: p.read_bytes() for p in (appdata / "SRPSS").iterdir()} == real_files
+    assert files() == real_files
 
 
 def test_backup_settings_is_gone(manager):

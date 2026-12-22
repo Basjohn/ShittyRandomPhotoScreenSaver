@@ -36,6 +36,7 @@ def _load_settings_theme_module(monkeypatch):
     runtime = types.ModuleType("ui.settings_theme_runtime")
     runtime.get_active_settings_theme = lambda: object()
     runtime.subscribe_settings_theme = lambda _listener: (lambda: None)
+    runtime.reset_active_settings_theme = lambda: None      # conftest resets the active theme after every test
     monkeypatch.setitem(sys.modules, "ui.settings_theme_runtime", runtime)
 
     spec_module = types.ModuleType("ui.settings_theme_spec")

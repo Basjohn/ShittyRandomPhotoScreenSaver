@@ -491,12 +491,12 @@ and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e4).
 <a id="e20"></a>
 ### E20. Light shafts
 `rendering/quick/scene3d/shafts.py` (`LightShafts`, `ShaftLight`) through `SceneTarget(shafts=True)`: a half-size R16F
-downsample and two 16-tap radial gathers (256 effective taps). Consumer: Neon Lake. Test: `test_scene3d_target.py`
-(shafts). Native: **N4.k, high potential, "ported with Extruded Bubble, then used by Neon Lake"** (N4.k's box): Extruded
-Bubble has its **own second implementation** of shafts that the item merges onto one owner. Notes: the shaft source
-downsample reads `sampler2DMS` (an N1.8 resolve-first use, `Current_Plan.md` item 8b, N1.8's box). Native status:
-built in Extruded Bubble and Neon Lake, one pass each; a shared owner and an
-occluder input are not (N4.k). Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e15).
+downsample and two 16-tap radial gathers (256 effective taps, geometrically spaced; `uThrow` below 1 carries the rays
+farther). Consumer: Neon Lake. Test: `test_scene3d_target.py` (shafts). Native: **N4.k, high potential, "ported with
+Extruded Bubble, then used by Neon Lake"** (N4.k's box): Extruded Bubble has its **own second implementation** of shafts
+that the item merges onto one owner. Notes: the shaft source downsample reads `sampler2DMS` (an N1.8 resolve-first use,
+`Current_Plan.md` item 8b, N1.8's box). Native status: built in Extruded Bubble and Neon Lake, one pass each; a shared
+owner and an occluder input are not (N4.k). Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e15).
 
 <a id="e21"></a>
 ### E21. Shadows (planar and directional silhouettes)

@@ -92,10 +92,10 @@ def test_json_store_load_promotes_old_structured_shape_at_input_boundary(tmp_pat
 
 def test_nested_semantic_dotted_keys_are_not_reinterpreted() -> None:
     old = {
-        "widget_theme": {
+        "appearance": {
             "custom": {
-                "colors": {
-                    "card.background": [12, 34, 56, 255],
+                "widgets": {
+                    "colors": {"card.background": [12, 34, 56, 255]},
                 }
             }
         }

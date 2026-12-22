@@ -11,7 +11,6 @@ import json
 from pathlib import Path
 
 from core.settings.json_store import JsonSettingsStore
-from core.settings.sst_io import _project_import_state, normalize_sst_snapshot
 from core.settings.widget_theme_input_compat import promote_legacy_widget_theme_state
 
 
@@ -97,45 +96,33 @@ def test_json_profile_migrates_once_and_second_load_is_clean(tmp_path) -> None:
 def test_all_supported_old_input_boundaries_use_compat_owner() -> None:
     json_store = (ROOT / "core" / "settings" / "json_store.py").read_text(encoding="utf-8")
     manager = (ROOT / "core" / "settings" / "settings_manager.py").read_text(encoding="utf-8")
-    sst = (ROOT / "core" / "settings" / "sst_io.py").read_text(encoding="utf-8")
 
     assert "promote_legacy_widget_theme_state(raw_widget_theme)" in json_store
     assert "promote_legacy_widget_theme_state(raw_widget_theme)" in manager
-    assert 'section_key == "widget_theme"' in sst
-    assert "promote_legacy_widget_theme_state(normalized)" in sst
 
 
-def test_sst_projection_promotes_old_material_state_before_current_store() -> None:
-    class _EmptySettings:
-        def allKeys(self) -> list[str]:
-            return []
+def test_an_old_snapshot_brings_its_colours_and_none_of_its_material_state(tmp_path) -> None:
+    from core.settings.settings_manager import SettingsManager
+    from ui.appearance_catalog import appearance_folders
+    from ui.appearance_selection import activate_persisted_appearance, resolve_stored_appearance
 
-        def value(self, _key: str):
-            return None
-
-    class _Manager:
-        _settings = _EmptySettings()
-
-        @staticmethod
-        def _coerce_import_value(_key: str, value):
-            return value
-
-    normalized = normalize_sst_snapshot({"widget_theme": _legacy_state()})
-    projected = _project_import_state(_Manager(), normalized, merge=True)
-    state = projected["widget_theme"]
-    assert "card_material_override" not in state
-    assert state["custom"]["schema_version"] == 3
-    assert "default_card_material_mode" not in state["custom"]
-    assert state["custom"]["colors"]["card.background"] == [35, 35, 35, 76]
-
-
-def test_current_widget_theme_selection_and_file_io_have_no_material_compatibility() -> None:
-    selection = (ROOT / "ui" / "widget_theme_selection.py").read_text(encoding="utf-8")
-    file_io = (ROOT / "ui" / "widget_theme_io.py").read_text(encoding="utf-8")
-    runtime = (ROOT / "ui" / "widget_theme_runtime.py").read_text(encoding="utf-8")
-
+    snapshot = tmp_path / "old.sst"
+    snapshot.write_text(json.dumps(_fixture_payload()), encoding="utf-8")
+    settings = SettingsManager(application="WidgetThemeOldInput", storage_base_dir=tmp_path / "profile")
+    activate_persisted_appearance(settings)
+    assert settings.import_from_sst(str(snapshot))
+    theme = resolve_stored_appearance(settings).theme
+    assert list(theme.widgets.colors["card.background"].as_tuple()) == _legacy_state()["custom"]["colors"]["card.background"]
+    saved = "".join(path.read_text(encoding="utf-8") for path in appearance_folders(settings).user.iterdir())
     for retired in ("card_material_override", "default_card_material_mode"):
-        assert retired not in selection
-        assert retired not in file_io
-        assert retired not in runtime
+        assert retired not in saved and retired not in json.dumps(settings.get("appearance"), default=dict)
+
+
+def test_the_current_theme_file_and_conversion_have_no_material_compatibility() -> None:
+    file_io = (ROOT / "ui" / "widget_theme_io.py").read_text(encoding="utf-8")
+    current = [file_io, *((ROOT / "ui" / f"{name}.py").read_text(encoding="utf-8") for name in (
+        "appearance_theme", "appearance_catalog", "appearance_selection", "appearance_older_themes",
+        "appearance_conversion"))]
+    for retired in ("card_material_override", "default_card_material_mode"):
+        assert all(retired not in source for source in current)
     assert "schema_version != WIDGET_THEME_SCHEMA_VERSION" in file_io

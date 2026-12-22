@@ -54,7 +54,7 @@ prepositions lowercase, short tags in ALL CAPS, user data (paths, URLs, addresse
   Bar: `tests/test_onboarding_flow.py`.
 
 Displays use the existing ALL or 1-based monitor selection. The theme page and full Themes tab share
-`ui/settings_theme_selection.py`; the existing Keep Synced relationship alone controls Widget Theme changes.
+`ui/appearance_selection.py`: one choice, drawn at once and stored in the draft.
 Pause writes `accessibility.pause.auto_*` alone.
 Interaction writes `input.interaction_mode`. The same page offers Borderless: two rendered stills of the Media card
 (`borderless_off.png`, `borderless_on.png`, same wallpaper and theme, listed under `borderless` in the onboarding

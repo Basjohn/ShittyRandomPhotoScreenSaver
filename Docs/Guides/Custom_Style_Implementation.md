@@ -12,14 +12,9 @@ Do not use native backdrop changes to compensate for QSS/semantic palette defect
 
 ## Settings and Widget theme selection
 
-The Themes tab has two current catalogues:
+The Themes tab has one list. A theme is an **Appearance Theme** (`.srappearance`): one document that holds the Settings window's look and the widgets' look, chosen, stored and drawn together ([Settings Theme Architecture](../Architecture/Settings_Theme_Architecture.md#one-appearance-theme)). "Widget Theme" in this guide is its widget half.
 
-- **Settings Themes** — `.srtheme`, Settings QWidget/native-window appearance;
-- **Widget Themes** — `.srwtheme`, runtime retained-widget/overlay semantic colours.
-
-The two catalogues use explicit stable IDs and a bidirectional **Linked / Independent** control. While Linked, selecting either side transactionally selects and persists the exact counterpart on the other side. Selection does not silently unlink. A theme with no valid counterpart requires Independent mode before it can be selected independently.
-
-Widget themes are **schema-v3 colour bundles that may name one card surface material** (optional `surface_material`, 6 Nov 2026; this supersedes the earlier colour-only rule, see `Docs/Architecture/Card_Surface_Materials.md` section 4). Style Overrides' Surface Material defaults to Theme (the theme's material, Normal when it names none); an explicit material there or per widget beats it. The Sep 2026 material keys (`default_card_material_mode`, `card_material_override`) stay retired. A Settings theme's `[Glass]`/`[Acrylic]` tag names its backdrop, and its linked Widget mirror carries the same material as `surface_material` (AC-17, operator 7 Nov 2026: cards follow the theme), projected once by `widget_counterpart_for_settings_theme`. Widget counterpart names/files omit the suffix (the Themes tab shows the material as a list tag) while `linked_settings_theme_id` still points to the exact Settings-theme identity.
+The Foundries still author `.srtheme`/`.srwtheme` pairs; `tools/generate_appearance_themes.py --write` makes the documents the product lists. The `.srwtheme` sources are **schema-v3 colour bundles that may name one card surface material** (optional `surface_material`, 6 Nov 2026; this supersedes the earlier colour-only rule, see `Docs/Architecture/Card_Surface_Materials.md` section 4). Style Overrides' Surface Material defaults to Theme (the theme's material, Normal when it names none); an explicit material there or per widget beats it. The Sep 2026 material keys (`default_card_material_mode`, `card_material_override`) stay retired. A Settings theme's `[Glass]`/`[Acrylic]` tag names its backdrop, and its linked Widget mirror carries the same material as `surface_material` (AC-17, operator 7 Nov 2026: cards follow the theme), projected once by `widget_counterpart_for_settings_theme`. Widget counterpart names/files omit the suffix (the Themes tab shows the material as a list tag) while `linked_settings_theme_id` still points to the exact Settings-theme identity.
 
 ## Widget Theme precedence and semantic inheritance
 
@@ -45,18 +40,16 @@ intentional family override
 
 Do not add one permanent Settings swatch for every separator, panel, icon, gradient or outline merely because the resolver knows the role.
 
-## Named Widget Theme -> Custom ownership transition
+## Editing a colour the theme owns
 
-Manual edits to a **Widget Theme-owned** palette value use one explicit ownership transition:
+Card Surface, Card Border and Header Fill belong to the theme. Editing one makes the **working copy** in one settings write:
 
-1. snapshot the complete currently resolved named Widget Theme;
-2. apply the edit to that snapshot;
-3. select user-owned `Custom`;
-4. turn Linked/Keep Synced OFF.
+1. take the whole selected document;
+2. pin the optional colours it draws, so a later edit of their parent does not move them;
+3. apply the edit;
+4. store it as `appearance.custom` and select `custom`.
 
-The shipped `.srwtheme` is never mutated and all unedited values are preserved in the Custom snapshot. `Custom` lives in normal SRPSS Settings persistence, not as `themes/widgets/Custom.srwtheme`; ordinary customization therefore requires no write permission to the installed theme directory. A reusable `.srwtheme` is created only by an explicit save/export/authoring action such as Theme Foundry's Widget counterpart export.
-
-Do not implement hidden per-property named-theme override inheritance on top of this state machine.
+The theme's file is never changed, and the Settings half stays as it was. The working copy is listed on the Themes page as `<name> (edited)` and stays there when another theme is chosen. It lives in Settings, so Undo, Revert and export carry it. Do not implement hidden per-property override inheritance on top of this.
 
 ## Widgets -> General -> Style Overrides
 
@@ -72,9 +65,9 @@ both sliders together, with one durable save after the input settles and an expl
 
 `Style Overrides` groups the card controls whose interactions users need to see together:
 
-- **Card Surface** — theme-owned colour edit; editing a named Widget Theme forks to `Custom`;
-- **Card Border** — theme-owned colour edit; editing a named Widget Theme forks to `Custom`;
-- **Header Fill** — theme-owned shared branded-header fill; editing a named Widget Theme forks to `Custom`;
+- **Card Surface** — theme-owned colour edit; makes the working copy;
+- **Card Border** — theme-owned colour edit; makes the working copy;
+- **Header Fill** — theme-owned shared branded-header fill; makes the working copy;
 - **Reset All Colours to Theme** — explicit operator action that normalizes ordinary family colour/card-alpha compatibility overrides to canonical Inherit values; never runs at startup and never touches Visualizer-authored colours;
 - **Card Border Width** — global card geometry style, outside Widget Theme schema;
 - **Surface Material** — global card and Context Menu selector (**Theme default**, resolving to Normal only
@@ -87,17 +80,7 @@ Superseded decision (6 Nov 2026): this guide used to say there is no runtime sur
 
 ## Theme-file layout
 
-Theme files use one root with a Widget subfolder:
-
-```text
-installed/frozen: %ProgramData%\SRPSS\themes\*.srtheme
-                  %ProgramData%\SRPSS\themes\widgets\*.srwtheme
-
-source/dev:       <repo>\themes\*.srtheme
-                  <repo>\themes\widgets\*.srwtheme
-```
-
-The Settings/Widget catalogues consume directories injected/resolved by startup/build authority. Do not duplicate path policy inside renderers or merge ProgramData and repository catalogues simultaneously. The repository/bundled tree is the development/bootstrap source; ProgramData is the installed stable root. Installed theme files are read-mostly catalogue assets; automatic Widget `Custom` state lives in Settings persistence.
+Shipped themes: `%ProgramData%\SRPSS\themes\*.srappearance` (from source: `<repo>\themes`), beside the older pairs, which stay for the conversion of older profiles. A user's own: `%APPDATA%\SRPSS\themes`. The catalogue receives both folders resolved; do not repeat path policy in a renderer, and never merge the ProgramData and repository trees.
 
 ## Runtime card and shadow ownership
 

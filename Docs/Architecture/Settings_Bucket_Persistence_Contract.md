@@ -60,8 +60,8 @@ its pill vocabulary there; nothing else in the dialog names it.
   `_visualizer_family_lazy_values` (`ui/tabs/media/visualizer_mode_binding.py`); the page builds no widget for them,
   and the Studio's family load writes that cache. Bar: `tests/test_visualizer_shared_families_spec.py`.
 - **Reset and Import:** `_reload_all_tab_settings` is the one reset/import edge. It first re-derives the
-  process-local active Settings and Widget themes from persistence (`rederive_active_themes`,
-  `ui/settings_theme_selection.py`: startup's resolution against the built catalogs, persisting nothing), then
+  process-local active theme from persistence (`rederive_active_appearance`,
+  `ui/appearance_selection.py`: startup's resolution against the open catalogue, persisting nothing), then
   reloads every `reloads_with_settings` tab, Themes included. Theme activation never subscribes to store writes,
   so an unchanged write cannot reach it (AC-07). Bar: `tests/test_settings_theme_rederive_real_dialog.py`.
 - **Helper threads:** helper sites (cache clearing, feeds, Gmail, Steam, geocoding, Guided Setup) never build

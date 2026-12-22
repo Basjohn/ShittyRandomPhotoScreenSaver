@@ -260,6 +260,26 @@ def _install_popup_guard(module) -> None:
     popup.exec = guarded_exec
 
 
+# The installed product's theme folder (%ProgramData%\SRPSS\themes) holds whatever this machine's user put there, and
+# the conversion of older themes reads every theme root there is. A test sees an empty one unless it names its own.
+_MACHINE_SHARED = os.environ.get("PROGRAMDATA")
+
+
+def _install_theme_root_guard(module) -> None:
+    original = module._installed_themes_directory
+    if getattr(original, "_srpss_guard", False):
+        return
+
+    def installed_themes_directory():
+        if sys.platform.startswith("win") and os.environ.get("PROGRAMDATA") == _MACHINE_SHARED:
+            return ROOT / "tests_tmp_shareddata" / "SRPSS" / "themes"
+        return original()
+
+    installed_themes_directory._srpss_guard = True
+    module._installed_themes_directory = installed_themes_directory
+
+
+_guard_on_import("ui.settings_theme_paths", _install_theme_root_guard)
 _guard_on_import("rendering.quick.window", _install_display_window_guard)
 _guard_on_import("ui.styled_popup", _install_popup_guard)
 
@@ -621,37 +641,35 @@ def _reopen_network_admission():
 
 
 @pytest.fixture(autouse=True)
-def _forget_active_widget_theme():
-    """The active Widget Theme (``ui.widget_theme_active``) is one process-local authority: a test that builds
-    Settings or applies a theme selection leaves its theme active for every later test in the process, whose
-    colours then resolve through it (a System Audio OSD track read another theme's role). Each test starts on the
-    default theme. Restored through the owner, so live subscribers hear it like any theme change."""
+def _forget_active_theme():
+    """The active theme (``ui.appearance_active``, its two projections) is one process-local authority: a test that
+    builds Settings, starts an engine or applies a theme selection leaves its theme active for every later test in
+    the process, whose colours then resolve through it (a System Audio OSD track read another theme's role). Each
+    test starts on the default theme. Restored through the owners, so live subscribers hear it like any change."""
     yield
     module = sys.modules.get("ui.widget_theme_active")
     if module is not None:
         module.reset_active_widget_theme()
+    module = sys.modules.get("ui.settings_theme_runtime")
+    if module is not None:
+        module.reset_active_settings_theme()
 
 
 @pytest.fixture(autouse=True)
 def _restore_process_global_theme_catalogues_and_lifecycle_window():
-    """Three more process-wide authorities a test can leave behind for every later test: the Settings and Widget theme
-    catalogues a real dialog replaces (tens of entries read from disk, where a bare process holds the built-in entry),
+    """Two more process-wide authorities a test can leave behind for every later test: the theme catalogue a real
+    dialog replaces (a hundred entries read from disk, where a bare process holds the built-in entry),
     and the lifecycle window a Settings pause or a runtime teardown opens (``core.diagnostics.lifecycle_window``), which
     silences stall and latency diagnostics until a reveal closes it (``test_tick_pipeline_latency`` read nothing after a
     Settings round trip). Each test ends on what it began with, restored through the owners' own names."""
-    settings_catalog = sys.modules.get("ui.settings_theme_catalog")
-    widget_catalog = sys.modules.get("ui.widget_theme_catalog")
+    catalog = sys.modules.get("ui.appearance_catalog")
     lifecycle = sys.modules.get("core.diagnostics.lifecycle_window")
-    held_settings = None if settings_catalog is None else settings_catalog._current_settings_theme_catalog
-    held_widget = None if widget_catalog is None else widget_catalog.get_current_widget_theme_catalog()
+    held = None if catalog is None else (catalog._current, catalog._pending)
     held_open = None if lifecycle is None else lifecycle.is_open()
     yield
-    settings_catalog = sys.modules.get("ui.settings_theme_catalog")
-    if settings_catalog is not None and held_settings is not None:
-        settings_catalog._current_settings_theme_catalog = held_settings
-    widget_catalog = sys.modules.get("ui.widget_theme_catalog")
-    if widget_catalog is not None and held_widget is not None:
-        widget_catalog.set_current_widget_theme_catalog(held_widget)
+    catalog = sys.modules.get("ui.appearance_catalog")
+    if catalog is not None:
+        catalog._current, catalog._pending = held or (catalog.AppearanceCatalog((catalog._BUILTIN_ENTRY,)), None)
     lifecycle = sys.modules.get("core.diagnostics.lifecycle_window")
     if lifecycle is not None and held_open is False and lifecycle.is_open():
         lifecycle.close_window()

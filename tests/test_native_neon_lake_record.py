@@ -72,7 +72,8 @@ def _check_settings_frame_free(state_members) -> None:
     """Every member outside the state, from a live (moved) frame, is the quiet frame's: no frame state reaches the
     settings."""
     snapshot = _moved(_snapshot(shockwave_grid_sky_enabled=True, shockwave_grid_sun_enabled=True,
-                                shockwave_grid_starscape_beat=True))
+                                shockwave_grid_starscape_beat=True, shockwave_grid_sun_rays_enabled=True,
+                                shockwave_grid_sun_rays_beams=1.0))
     geometry = values.card_geometry(snapshot.presentation)
     live = values._all_values(snapshot.logical, geometry)
     quiet = values._all_values(values.quiet_frame(snapshot.logical.mode_state.parameters), geometry)

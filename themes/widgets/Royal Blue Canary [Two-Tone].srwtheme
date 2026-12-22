@@ -3,7 +3,7 @@
   "schema_version": 3,
   "theme_id": "widget:material:royal-blue-canary",
   "name": "Royal Blue Canary [Two-Tone]",
-  "linked_settings_theme_id": null,
+  "linked_settings_theme_id": "file:Royal Blue Canary [Two-Tone] [Mica].srtheme",
   "surface_material": "mica",
   "colors": {
     "card.background": [

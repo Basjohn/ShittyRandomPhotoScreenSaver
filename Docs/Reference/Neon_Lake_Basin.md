@@ -407,11 +407,11 @@ can introduce one NaN emission texel that expands into a black bloom rectangle;
 normalizing the geometric area safely prevents contamination at its source.
 
 The existing `sun_enabled` key gates the selected Sun or Moon independently from sky intensity. Sun keeps vibrant
-bands; the Moon uses authored phase and one of two looks.
+bands; the Moon uses authored phase and one of three looks.
 
-**Moon Style** (operator, 17 Dec; `shockwave_grid_moon_style`, shown while Body is Moon) chooses how the Moon shows
-its phase. Both take every colour from the preset: Moon Colour, and the *air's* own colour (`basinAirColour`: the Sky
-and Horizon colours with a little of the nebula's gas, brightest channel 1).
+**Moon Style** (operator, 17 Dec; `shockwave_grid_moon_style`, shown while Body is Moon) chooses how the Moon shows its
+phase. All take every colour from the preset: Moon Colour, and the *air's* own colour (`basinAirColour`: the Sky and
+Horizon colours with a little of the nebula's gas, brightest channel 1).
 
 - **Disc** (the default): the whole Moon as the goal picture draws it. One even glowing face with **no texture**:
   craters, seas and relief were tried and refused ("really doesn't click with the style"), so do not bring them back.
@@ -421,6 +421,12 @@ and Horizon colours with a little of the nebula's gas, brightest channel 1).
   casts rays and is mirrored. It is the disc less one round bite (`basinMoonBite`). As Moon Phase fills, the tips reach
   round toward each other; past half full the gap keeps its size and dissolves, slipping out over the Moon's edge while
   the rim closes behind it. A gap that shrank, or faded where it stood, looked like a pupil in an eye.
+- **Eclipse** (22 Dec 2026): a black face with a white-hot lit edge, for Crescent Gap. Its light stands behind it: the
+  rays start at its middle, pass its edge and never fall on its face (the source holds the dark face below -1, by the
+  light behind it; `rays_down` reads that light and `rays_fine` leaves the face black).
+
+**Moon Tilt** (22 Dec; `shockwave_grid_moon_tilt`, -90 to 90 degrees, 0 as before) turns the lit side round the Moon.
+The rays and the glow follow it.
 
 The Sun and the Moon are drawn as **round** discs wherever they stand in a wide picture (`basinBodyRay`); the true
 sphere was stretched into a tilted egg off-centre. The place and the area are kept, and reflections and light still use
@@ -438,7 +444,7 @@ explicitly rejected as tube-like. The exterior halo starts at full strength on t
 and takes on the air's colour as it spreads. On the Disc it surrounds the full silhouette at every phase, New Moon
 included: it leans toward the lit side but never leaves the shaded one, and a fine bright rim closes the dark side,
 fainter the less of the Moon is lit. The Crescent's glow follows the crescent's own shape. Light Rays come only from
-what is lit, in both styles. Celestial Halo gates this emission, while its Intensity/Reactivity remain the single glow
+what is lit, in every style. Celestial Halo gates this emission, while its Intensity/Reactivity remain the single glow
 authority. A bounded surface gain retains headroom through maximum reactive bloom; the exterior halo keeps its musical
 response. GPU tests distinguish colour and emission, require positive surface emission, and cover New, thin and wide
 crescents both ways, quarters, gibbous and Full. Neither effect changes orbit timing, reflection/light sampling, the
@@ -587,17 +593,21 @@ never lit a reflected pixel by more than 2 of 255). Whole frame against the sky 
 paired, RTX 4090 at 585 MHz and 32 % busy: Preset 1 0.94, Preset 2 0.85, Preset 3 0.55, Preset 4 0.72, Preset 5 0.94.
 Evidence: `.artifacts/evidence/visualizers/shockwave_grid/20261217_sky/`.
 
-**Light Rays** (2026-10-17; the invisible heightfield-volume haze pass retired from Neon, the shared primitive
-stays dormant with its own tests) are screen-space light shafts from the shared `rendering/quick/scene3d/shafts.py`.
-With rays admitted (body on, Light Rays on, Ray Strength above 0) the target opens with `shafts=True`; after the body
-pass a sky pass (`uSkyPass==3`) draws the light's source (the disc and a soft glow round it widened by **Ray Spread**,
-dimmed by volumetric clouds in front) into the shaft-source attachment at the far plane, so terrain and water left
-in front leave it out. `_shaft_light` places the body on the card through `basin_item_point` (no light while it is
-behind the camera) and hands the target a `ShaftLight`: reach from **Ray Length** (short beams to the whole card),
-colour from **Ray Colour** times its alpha, Ray Strength and `RAY_GAIN`. The shared pass resolves, gathers twice
-toward the light and the composite adds the rays only where the scene drew. Rays off draw the original programs;
-turning them off again returns the identical picture. Measured at 684×418 (GPU 69-72% busy with other work):
-+0.02-0.2 ms median over two runs.
+**Light Rays** (2026-10-17; the invisible heightfield-volume haze pass retired from Neon, the shared primitive stays
+dormant with its own tests) are screen-space light shafts from the shared `rendering/quick/scene3d/shafts.py`. With rays
+admitted (body on, Light Rays on, Ray Strength above 0) the target opens with `shafts=True`; after the body pass a sky
+pass (`uSkyPass==3`) draws the light's source (the disc and a soft glow round it widened by **Ray Spread**, dimmed by
+volumetric clouds in front) into the shaft-source attachment at the far plane, so terrain and water left in front leave
+it out. `_shaft_light` places the body on the card through `basin_item_point` (no light while it is behind the camera)
+and hands the target a `ShaftLight`: reach from **Ray Length** (short beams to the whole card), colour from **Ray
+Colour** times its alpha, Ray Strength and `RAY_GAIN`. The shared pass resolves, gathers twice toward the light and the
+composite adds the rays only where the scene drew. Rays off draw the original programs; turning them off again returns
+the identical picture. **Separate Beams** (22 Dec; `shockwave_grid_sun_rays_beams`, 0..1, 0 as before) parts the light
+into single beams that slowly come and go (`basinShaftBeams`, `SHAFT_DRIFT`), and lets them carry over the land and
+water before them (`BEAM_THROW`: a mean of the whole way to the light ends at the skyline, because the land gives none).
+**The gathers' taps** stand the same share nearer the light each time, and the second gather fills one step of the first
+exactly (`fine_reach`). Taps evenly apart left gaps near the light, seen as rings and as bars across the rays in every
+preset with rays. Measured at 684×418 (GPU 69-72% busy with other work): +0.02-0.2 ms median over two runs.
 
 **Beat stars** peak as diamond starbursts rather than dots: a sharp diamond point, four spikes that taper to nothing
 inside a faint sheath, a soft halo and, toward the top of **Star Size**, four shorter diagonals. Star Size sets how far
@@ -842,8 +852,11 @@ off at 0 (the earlier picture, at the renderer's run-to-run noise floor):
   shoreline in screen pixels (from **The shoreline** above), a short
   lip up the bank, swelling with ridge energy; colour mixes in by alpha over the shoreline palette; its bloom
   follows Surface Glow. Tall/raised water does not exist yet, so only flat water is covered.
-- **Sun / Moon Path** (Water, 0..1): an artistic glitter column on the water under the body on screen (it does not
-  need the mirror angle), fading toward the viewer, streaks antialiased by their own derivative, brightened by
+- **Sun / Moon Path** (Water, 0..1): the body's light on the water: each small wave whose slope turns the body
+  to the eye lights up, over a soft sheen (`basinWavelets`, `basinWaterGlint`; 22 Dec 2026). The path is asked to be a
+  little longer than so low a sea would make it, and waves finer than a pixel light in rows of the finest that can be
+  drawn (`basinSparkle`). The same waves carry the short strokes and lean the mirrored land. Rained water keeps the
+  older column of streaks. Brightened by
   the halo's existing musical drive (`basinCelestialHaloGain`). Water only, nothing without a body.
 
 Shared fixes made on the way: Water Shine and the path cover the **wet fringe** below the visible shoreline and vertex

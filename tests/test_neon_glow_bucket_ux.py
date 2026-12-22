@@ -42,13 +42,14 @@ def test_neon_buckets_group_existing_glow_wave_and_material_controls():
     }
     assert {entry.key for entry in spec.controls if entry.bucket == "celestial"} == {
         "shockwave_grid_sun_enabled", "shockwave_grid_sun_mode", "shockwave_grid_sun_color",
-        "shockwave_grid_moon_color", "shockwave_grid_moon_style", "shockwave_grid_moon_phase", "shockwave_grid_sun_x",
+        "shockwave_grid_moon_color", "shockwave_grid_moon_style", "shockwave_grid_moon_phase", "shockwave_grid_moon_tilt",
+        "shockwave_grid_sun_x",
         "shockwave_grid_sun_y", "shockwave_grid_sun_z", "shockwave_grid_sun_size",
         "shockwave_grid_sun_orbit_enabled", "shockwave_grid_sun_orbit_speed",
         "shockwave_grid_celestial_glow_enabled", "shockwave_grid_celestial_glow_strength",
         "shockwave_grid_celestial_glow_reactivity", "shockwave_grid_celestial_rim_vertices",
         "shockwave_grid_sun_rays_enabled", "shockwave_grid_sun_rays_strength", "shockwave_grid_sun_rays_color",
-        "shockwave_grid_sun_rays_length", "shockwave_grid_sun_rays_spread",
+        "shockwave_grid_sun_rays_length", "shockwave_grid_sun_rays_spread", "shockwave_grid_sun_rays_beams",
     }
     defaults = DEFAULT_SETTINGS["widgets"]["spotify_visualizer"]
     assert all(key in defaults for key in controls)

@@ -458,7 +458,7 @@ def test_an_import_blocks_the_revert(rig, tmp_path):
 
 # --- the unproven list (plan L2-d): structured roots, display leaves that started absent, a racing write ---------------
 
-@pytest.mark.parametrize("root", ["transitions", "widget_theme", "visualizer_custom_presets", "widgets"])
+@pytest.mark.parametrize("root", ["transitions", "appearance", "visualizer_custom_presets", "widgets"])
 def test_a_root_map_write_back_restores_and_removes_children_of_every_structured_root(rig, root):
     """`manager.set(root, mapping)` in `revert_session` for roots other than `ui` and `widgets.global`."""
     manager = rig.manager

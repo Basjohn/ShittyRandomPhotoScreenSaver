@@ -117,7 +117,7 @@ def reads(variant: tuple) -> frozenset:
     if _mirrored(v):
         names.add("reflections")
     if v["rays"]:
-        names |= {"shaft_on", member_name(RAYS_PROGRAM, "uLight"), member_name(RAYS_PROGRAM, "uReach"),
+        names |= {"shaft_on", member_name(RAYS_PROGRAM, "uLight"), member_name(RAYS_PROGRAM, "uReach"), member_name(RAYS_PROGRAM, "uThrow"),
                   "u_shaft_colour"}
     names.add("sky_map")
     if v["rain"]:
@@ -264,7 +264,9 @@ def program(variant: tuple) -> dict:
                                      ("rays_wide", SHAFTS_B, f"{SHAFTS_A}.colour"),
                                      ("rays_fine", SHAFTS_A, f"{SHAFTS_B}.colour")):
             passes.append(ModePass(name, pack(rays_pack_name(name)), "replace", target=target, geometry=full,
-                                   samplers=(PassSampler("uSource", source, **linear),), when="shaft_on"))
+                                   samplers=(PassSampler("uSource", source, **linear),)
+                                   + ((PassSampler("uStanding", f"{SCENE}.shafts", **linear),) if name == "rays_fine" else ()),
+                                   when="shaft_on"))
     if glow:
         passes.append(BloomStep("bloom", f"{SCENE}.emission"))
     if glow or rays:

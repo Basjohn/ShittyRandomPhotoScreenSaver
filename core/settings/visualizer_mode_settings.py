@@ -1144,13 +1144,17 @@ _SHOCKWAVE_GRID = ModeSettings(
                when=("shockwave_grid_sun_mode", "Moon"), enabled_when=_BASIN_BODY),
         Choice("shockwave_grid_moon_style", "Moon Style:", tuple(BASIN_MOON_STYLES),
                "Disc shows the whole Moon: an even glowing face and a shaded side in the sky's own dusk, with a bright rim. "
-               "Crescent shows only the light: its tips reach round as Moon Phase fills it, until it is full.",
+               "Crescent shows only the light: its tips reach round as Moon Phase fills it, until it is full. "
+               "Eclipse is a black Moon with its lit side white-hot, and the Light Rays pass behind it.",
                bucket="celestial", when=("shockwave_grid_sun_mode", "Moon"), enabled_when=_BASIN_BODY),
         Slider("shockwave_grid_moon_phase", "Moon Phase:", 0.0, 1.0,
                "Manually chosen lunar phase: 0/1 New, 0.125 waxing crescent, 0.25 first quarter, "
                "0.5 Full, 0.75 last quarter, 0.875 waning crescent. Not based on real date, "
                "time or celestial orbit speed.", bucket="celestial",
                when=("shockwave_grid_sun_mode", "Moon"), enabled_when=_BASIN_BODY),
+        Slider("shockwave_grid_moon_tilt", "Moon Tilt:", -90.0, 90.0,
+               "Leans the Moon's lit side: down above 0, up below it.", bucket="celestial", signed=True, scale=1, decimals=0,
+               suffix="°", when=("shockwave_grid_sun_mode", "Moon"), enabled_when=_BASIN_BODY),
         Slider("shockwave_grid_sun_size", "Size:", 0.1, 1.0,
                "Celestial body size in scene units.", bucket="celestial", enabled_when=_BASIN_BODY),
         Slider("shockwave_grid_sun_x", "Position X:", -2.0, 2.0,
@@ -1178,7 +1182,7 @@ _SHOCKWAVE_GRID = ModeSettings(
         Toggle("shockwave_grid_sun_rays_enabled", "Light Rays:", "Show light rays streaming from the Sun or Moon",
                "Visible rays from the Sun or Moon that the mountains, water and clouds block.", bucket="celestial",
                when=_BASIN_BODY, enabled_when=_BASIN_BODY),
-        Slider("shockwave_grid_sun_rays_strength", "Ray Strength:", 0.0, 1.0, bucket="celestial",
+        Slider("shockwave_grid_sun_rays_strength", "Ray Strength:", 0.0, 2.0, bucket="celestial",
                when=(_BASIN_BODY, ("shockwave_grid_sun_rays_enabled", True)),
                enabled_when=(_BASIN_BODY, ("shockwave_grid_sun_rays_enabled", True))),
         Colour("shockwave_grid_sun_rays_color", "Ray Colour:", "Choose Light Ray Colour", bucket="celestial",
@@ -1191,6 +1195,10 @@ _SHOCKWAVE_GRID = ModeSettings(
         Slider("shockwave_grid_sun_rays_spread", "Ray Spread:", 0.0, 1.0,
                "How wide a glow round the Sun or Moon the rays stream from: narrow beams at 0, broad at 1.",
                bucket="celestial", when=(_BASIN_BODY, ("shockwave_grid_sun_rays_enabled", True)),
+               enabled_when=(_BASIN_BODY, ("shockwave_grid_sun_rays_enabled", True))),
+        Slider("shockwave_grid_sun_rays_beams", "Separate Beams:", 0.0, 1.0,
+               "How far the rays part into single beams that slowly come and go: 0 is one even light.",
+               bucket="celestial", percent=True, when=(_BASIN_BODY, ("shockwave_grid_sun_rays_enabled", True)),
                enabled_when=(_BASIN_BODY, ("shockwave_grid_sun_rays_enabled", True))),
         Slider("shockwave_grid_glow", "Surface Glow:", 0.0, 1.0,
                "Emission from terrain, shoreline, skyline and wave highlights; distinct from body and star halos.", bucket="glow"),

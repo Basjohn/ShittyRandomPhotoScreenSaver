@@ -78,14 +78,31 @@ without the safe path below.
   deliberately chose exactly 0.0 gets the clearer look. An absent value draws the base. Stored values above 1 - |base|
   clamp at +1. *Blocked:* dropping the marker from the page save (the next load would shift the value again), or
   default-merging before the bridge. Tests: `tests/test_widget_opacity_base.py`.
+- **Two themes become one (bridge, 22 Dec 2026, `[~]`).** `ui.settings_theme_selection`, `ui.theme_favourites` and the
+  `widget_theme` root (`selected_id`, `keep_synced`, `custom`) are replaced by the `appearance` root. A profile that has
+  an older key (`core/settings/older_theme_input_compat.py`) and no `appearance` root is converted once, in the
+  `SettingsManager` constructor before defaults merge (`ui/appearance_conversion.py`; an older snapshot at import,
+  `ui/appearance_transport.py`). `appearance.conversion` names the backup folder beside the profile
+  (`backups/themes-<hash>`) and is what a second launch sees; `new` marks a profile that had nothing to convert. While
+  it is empty the conversion was held (a file that would not open, no shipped documents, a failed write): the older look
+  is drawn from memory, the Themes page says why and the next launch tries again. A theme or favourite with no file here
+  keeps its older ID in `appearance.selected_id` or `favourites` and is taken up when its file, or a document made of
+  it, is here. Reset and a replacing import keep the older keys while anything of the choice waits. The theme files
+  themselves are converted whenever they appear, in any root a build on the computer uses; `state/older_themes.json` in
+  the data root says which were (`ui/appearance_older_files.py`), so a start with nothing new opens none.
+  `themes/shipped-older-themes.txt` tells SRPSS's own files from the user's. A theme chosen in an older version after
+  the conversion is not taken over. The older keys and the `.srtheme`/`.srwtheme` files are read, never changed.
+  *Blocked:* removing the older keys, the older pack from an installer, or `ui/appearance_older_themes.py` or
+  `shipped-older-themes.txt` before a release has carried the conversion; converting anywhere but at load or import;
+  writing `appearance` before the backup and the documents were read back. Bar: `tests/test_appearance_conversion.py`.
 - **Settings theme material tag (bridge, 8 Nov 2026).** A curated Settings theme's file name ends with its
   material tag, and the pack moved 41 pairs to Frosted, Mica or Smoked, renaming their files
   (`... [Glass].srtheme` -> `... [Mica].srtheme`) through the Theme Sorter's pair rename (mirror links follow).
-  A stored `ui.settings_theme_selection` of the old name resolves to the one catalogue theme with the same untagged
-  stem (`ui/settings_theme_catalog.py:_retagged_entry`): only a tagged name, only to exactly one match; anything else
-  falls back as before. Widget selections are unaffected (Widget files carry no tag). The stored id is not
-  rewritten; the next explicit selection stores the new one. *Retire when:* never for shipped profiles (it costs one
-  catalogue scan on a missing selection only).
+  An older `ui.settings_theme_selection` or favourite of the old name resolves to the one theme with the same untagged
+  stem (`OlderThemes.settings_by_id`, `ui/appearance_older_themes.py`): only a tagged name, only to exactly one match.
+  The same goes for the Widget file of a Settings file whose partner an update replaced (`OlderThemes.renamed_widget`).
+  Anything else counts as gone. The ID of an Appearance Theme names no material, so it needs no bridge.
+  *Retire when:* the conversion above is.
 - **Theme pair material (no bridge, recorded; AC-17, 7 Nov 2026).** A linked Widget mirror now carries its Settings
   theme's backdrop material as `surface_material`; the shipped mirrors got it by a one-key fill. Profiles store only
   the selection (`widget_theme.selected_id`, `keep_synced`), never a material, so a profile on a linked

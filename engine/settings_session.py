@@ -32,7 +32,6 @@ from PySide6.QtCore import QCoreApplication, QObject
 
 from core.logging.logger import get_logger
 from core.settings.session_changes import (
-    ABSENT,
     STORE_RELOADED,
     UNREADABLE,
     keys_needing_runtime_rebuild,
@@ -278,7 +277,7 @@ class SettingsSession:
             before = self.begin_widget_theme
             if before is _UNREAD:
                 return ["<Widget theme state unreadable>"]
-            changed = theme.colors != before.colors or theme.values != before.values
+            changed = not theme.draws_like(before)
         except Exception:
             return ["<Widget theme state unreadable>"]
         return ["active Widget theme changed"] if changed else []
@@ -723,7 +722,7 @@ def abort_session(engine: ScreensaverEngine) -> None:
 def revert_session(engine: ScreensaverEngine) -> RevertResult:
     """Write the session's journal back (plan L2): every key this session changed returns to its start value, through
     SettingsManager's normal path and in ONE change set (a key that did not exist is removed), then the process-local
-    Settings and Widget themes follow what is stored (``rederive_active_themes``, as the dialog's own rollback does).
+    Settings and Widget themes follow what is stored (``rederive_active_appearance``, as the dialog's own rollback does).
 
     Only while the session is OPEN and the journal can be written back; otherwise nothing is written and the result says
     why. It touches no file (Visualizer preset files, theme files) and does not restore anything it did not journal.
@@ -756,8 +755,8 @@ def revert_session(engine: ScreensaverEngine) -> RevertResult:
     finally:
         # Whatever was written (a change set commits what it applied) the process-local themes follow the store.
         try:
-            from ui.settings_theme_selection import rederive_active_themes
-            rederive_active_themes(manager)
+            from ui.appearance_selection import rederive_active_appearance
+            rederive_active_appearance(manager)
         except Exception:
             logger.exception("[SETTINGS_SESSION] The active themes could not follow the reverted settings")
     if failure:
@@ -855,25 +854,12 @@ def _finish_close(engine: ScreensaverEngine, serial: int) -> None:
 def _settle_themes_before_dialog_retirement(engine, session: SettingsSession) -> None:
     """Settle written selections after close flush, while the dialog's catalogues are still available."""
     try:
-        keys = session.all_written_keys()
-        written = any(key == "ui.settings_theme_selection" or key == "widget_theme" or key.startswith("widget_theme.")
-                      for key in keys)
-        if "ui" in keys and not written:
-            from collections.abc import Mapping
-
-            before = session.journal.get("ui", UNREADABLE)
-            peek = getattr(engine.settings_manager, "peek_store_key", None)
-            current = peek("ui") if callable(peek) else UNREADABLE
-            # A whole-ui notice may contain only dialog view state. Compare its canonical selector, never trigger theme
-            # resolution for a tab/geometry write. An unreadable root cannot prove that the selector stayed unchanged.
-            written = not (isinstance(before, Mapping) and isinstance(current, Mapping) and same_stored_value(
-                before.get("settings_theme_selection", ABSENT), current.get("settings_theme_selection", ABSENT)))
-        if not written:
+        if not session.all_written_keys() & {"appearance", "appearance.selected_id", "appearance.custom", STORE_RELOADED}:
             return
         # The catalogue is trimmed by dialog destruction. Resolve through the same Reset/Import/Revert entry before
-        # deleteLater, so a store-only linked selection can still find its previously inactive disk-backed theme.
-        from ui.settings_theme_selection import rederive_active_themes
-        rederive_active_themes(engine.settings_manager)
+        # deleteLater, so a selection written to the store alone can still find its previously inactive document.
+        from ui.appearance_selection import rederive_active_appearance
+        rederive_active_appearance(engine.settings_manager)
     except Exception as exc:
         logger.exception("[SETTINGS_SESSION] Persisted themes could not be resolved before dialog retirement")
         session.theme_resolution_failure = f"theme resolution failed: {type(exc).__name__}: {exc}"

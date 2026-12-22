@@ -95,7 +95,7 @@ def _row_heights(view):
 def test_sources_lists_and_the_themes_list_share_one_list_style(dialog):
     sources = _tab(dialog, "sources")
     themes = _tab(dialog, "themes")
-    lists = (sources.rss_list, sources.folder_list, themes.theme_list, themes.widget_theme_list)
+    lists = (sources.rss_list, sources.folder_list, themes.theme_list)
     for view in lists:
         # Bound to the one shared owner (live across theme changes), nothing else.
         assert shared_styles._LIVE_STYLE_BUNDLES[view][1] == ("SETTINGS_LIST_STYLE",), view
@@ -209,7 +209,7 @@ def test_the_content_lists_and_the_filter_popup_scrollbars_are_the_themes_not_th
     sources = _tab(dialog, "sources")
     themes = _tab(dialog, "themes")
     popup = ThemedCompleterPopup()
-    owners = (sources.rss_list, sources.folder_list, themes.theme_list, themes.widget_theme_list, popup)
+    owners = (sources.rss_list, sources.folder_list, themes.theme_list, popup)
     from ui.settings_theme_qss import render_qss_color
     accent = render_qss_color(get_active_settings_theme().color("control.list.selected_accent"))
     for view in owners:

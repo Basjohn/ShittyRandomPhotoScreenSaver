@@ -767,7 +767,6 @@
  "test_settings_theme_lifetime_contract.py": 1.51,
  "test_settings_theme_qobject_lifetime.py": 1.52,
  "test_settings_theme_rederive_real_dialog.py": 5.76,
- "test_settings_theme_selection_transaction.py": 1.49,
  "test_settings_theme_system.py": 1.6,
  "test_settings_unchanged_writes_do_not_publish.py": 5.44,
  "test_settings_undo.py": 8.86,

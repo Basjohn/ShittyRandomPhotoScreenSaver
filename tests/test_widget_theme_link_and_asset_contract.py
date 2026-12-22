@@ -1,4 +1,5 @@
-"""Qt-free source contracts for Widget-theme identity and static asset ownership."""
+"""Qt-free source contracts for the theme folder and static asset ownership (what the installers put in the folder
+is ``tests/test_media_controls_surface_and_installer_choices.py``)."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -11,16 +12,6 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def _text(path: Path) -> str:
     return path.read_text(encoding="utf-8")
-
-
-def test_link_toggle_persists_current_paired_widget_identity() -> None:
-    source = _text(ROOT / "ui" / "tabs" / "themes_tab.py")
-    assert "selected_id=linked" in source
-    assert "selected_id=linked_id" in source
-    assert "persist=True" in source
-    assert "synced_settings_theme_id_for_widget" in source
-    assert "keep_synced=True" in source
-    assert "Switch to Independent before selecting it." in source
 
 
 def test_immutable_widget_assets_use_the_canonical_qrc_lane() -> None:
@@ -70,11 +61,8 @@ def test_lazy_theme_pages_refresh_without_polling_or_cross_tab_theme_owner() -> 
     assert "_widget_theme_controls_unsubscribe" in widgets
     assert "tab.destroyed.connect(_unsubscribe)" in widgets
 
-    # The Widget Themes page refreshes persisted Custom/link state on navigation,
-    # rather than maintaining another recurring Settings/theme watcher.
-    assert "_refresh_widget_theme_page_from_state" in themes
-    assert "if page_index == _WIDGET_THEMES_PAGE" in themes
-    assert "state.custom_payload is not None" in themes
+    # The Themes page follows the store's own change signal, never a recurring watcher.
+    assert "settings.settings_changed.connect(self._on_store_changed)" in themes
     assert "QTimer" not in themes
 
 
@@ -99,18 +87,3 @@ def test_frozen_theme_root_uses_same_programdata_srpss_asset_root_as_presets(mon
 
     monkeypatch.setattr(module, "_is_frozen_runtime", lambda: False)
     assert module.resolve_settings_themes_directory() == ROOT / "themes"
-
-    widget_paths = _text(ROOT / "ui" / "widget_theme_paths.py")
-    assert 'resolve_settings_themes_directory(themes_root) / "widgets"' in widget_paths
-
-
-def test_installers_seed_and_clean_replace_programdata_theme_tree() -> None:
-    normal = _text(ROOT / "scripts" / "SRPSS_Screensaver_Installer.iss")
-    dashboard = _text(ROOT / "scripts" / "SRPSS_Dashboard_Installer.iss")
-
-    assert 'Source: ".\\..\\themes\\*"; DestDir: "{commonappdata}\\SRPSS\\themes"' in normal
-    assert 'Name: "{commonappdata}\\SRPSS\\themes"' in normal
-    assert 'Type: filesandordirs; Name: "{commonappdata}\\SRPSS\\themes"' in normal
-
-    assert 'Source: "..\\release\\dashboard\\themes\\*"; DestDir: "{commonappdata}\\SRPSS\\themes"' in dashboard
-    assert 'Type: filesandordirs; Name: "{commonappdata}\\SRPSS\\themes"' in dashboard

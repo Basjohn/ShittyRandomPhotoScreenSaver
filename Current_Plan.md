@@ -157,8 +157,10 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
   mesh shaders? The current work relying on textures is extremely far"): the ground is real stones and the floor plane
   is the water they stand in ([the design](Docs/Tasks/Design/N6_7_Mesh.md#stones-its-first-use)). `[~]` 22 Dec: built
   and in Rain Slick; its cost at 4K is owed. `[~]` 22 Dec: N6.1's field and Neon Lake's Rainfall Echo (Preset 7) are
-  built ([what remains](Docs/Tasks/Design/N6_1_Surface.md)). Then N4.k shafts and the rest. [Follow the dependency map
-  and per-primitive checklists](Docs/Tasks/Design/README.md). Use the [visual targets](Docs/Tasks/Design/Mockups.md) and
+  built ([what remains](Docs/Tasks/Design/N6_1_Surface.md)). `[~]` 22 Dec: N4.k's Crescent Gap (Preset 8) is built with
+  separate beams, an eclipsed Moon and real light on the water ([what
+  remains](Docs/Tasks/Design/N4_k_Shafts.md#two-light-sources)). Then the rest. [Follow the dependency map and
+  per-primitive checklists](Docs/Tasks/Design/README.md). Use the [visual targets](Docs/Tasks/Design/Mockups.md) and
   [dedicated proof presets](Docs/Tasks/Design/ProofPresets.md). N6.2's retained-mesh validation and cost wait for a
   consumer that sends a mesh. Require host parity and Studio acceptance before artistic integration. Include N6.1 and
   meet the N6.8 ice mock goal before closing. **Every primitive's gains are offered to the older presets as uplift**

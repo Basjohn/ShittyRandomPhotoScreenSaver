@@ -114,14 +114,18 @@ def run_settings_import(parent, settings, path: str | None = None) -> bool:
     message = f"Settings imported from:\n{Path(path).name}"
     if next_start_values(settings) != start_values:         # L7-c: stored now, run from the next start
         message = f"{message}\n\n{NEXT_START_IMPORT_NOTE}"
+    from ui.appearance_transport import take_import_note
+    note = take_import_note(settings)
+    if note:
+        message = f"{message}\n\n{note}"
     StyledPopup.show_success(parent, "Import Complete", message)
     return True
 
 
 def _activate_imported_theme(settings) -> None:
-    """An imported theme choice applies now, not only after a restart (a linked or an Independent Widget theme)."""
+    """An imported theme choice applies now, not only after a restart."""
     try:
-        from ui.settings_theme_selection import rederive_active_themes
-        rederive_active_themes(settings)
+        from ui.appearance_selection import rederive_active_appearance
+        rederive_active_appearance(settings)
     except Exception:
-        logger.warning("Imported Settings theme could not be applied live", exc_info=True)
+        logger.warning("The imported theme could not be applied live", exc_info=True)

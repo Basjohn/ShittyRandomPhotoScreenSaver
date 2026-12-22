@@ -6,6 +6,7 @@ from dataclasses import replace
 
 import pytest
 
+from ui.appearance_projection import appearance_from_projections
 from rendering.quick.widgets.surface_material import SURFACE_MATERIAL_LABELS, SURFACE_MATERIALS
 from ui.settings_theme_spec import DEFAULT_DARK_SETTINGS_THEME, NATIVE_BACKDROP_MODES, NativeBackdropStyle, Rgba
 from ui.theme_semantics import (_HUE_FAMILY_BOUNDS, GREY_FAMILY, THEME_COLOUR_FAMILIES, THEME_TONES,
@@ -28,21 +29,20 @@ def _family_centres() -> list[tuple[float, str]]:
     return centres
 
 
-def _settings(*, ink, surface, accent, mode="glass"):
-    colors = dict(DEFAULT_DARK_SETTINGS_THEME.colors)
-    colors.update({"text.primary": ink, "panel.group.surface": surface, "control.list.selected_accent": accent})
-    return replace(DEFAULT_DARK_SETTINGS_THEME, name="Synthetic", colors=colors,
-                   backdrop=NativeBackdropStyle(mode, Rgba(30, 30, 30, 120)))
-
-
-def _widget(*, ink, surface, accent=None, border=WHITE, material=None):
+def _theme(*, ink, surface, accent, mode="glass", cards=None, card_accent=None, card_border=None, material=None):
+    """A synthetic document; the cards repeat the window unless they are given colours of their own."""
+    window = dict(DEFAULT_DARK_SETTINGS_THEME.colors)
+    window.update({"text.primary": ink, "panel.group.surface": surface, "control.list.selected_accent": accent})
     colors = dict(DEFAULT_DARK_WIDGET_THEME.colors)
-    colors.update({"card.text": ink, "card.background": surface, "card.border": border})
+    colors.update({"card.text": ink, "card.background": cards or surface, "card.border": card_border or accent})
     colors.pop("widget.accent", None)
-    if accent is not None:
-        colors["widget.accent"] = accent
-    return replace(DEFAULT_DARK_WIDGET_THEME, theme_id="synthetic", name="Synthetic", colors=colors,
-                   surface_material=material)
+    if card_accent is not None:
+        colors["widget.accent"] = card_accent
+    return appearance_from_projections(
+        replace(DEFAULT_DARK_SETTINGS_THEME, name="Synthetic", colors=window,
+                backdrop=NativeBackdropStyle(mode, Rgba(30, 30, 30, 120))),
+        replace(DEFAULT_DARK_WIDGET_THEME, theme_id="synthetic", name="Synthetic", colors=colors,
+                surface_material=material))
 
 
 @pytest.mark.parametrize("hue,family", _family_centres())
@@ -57,49 +57,49 @@ def test_low_chroma_and_low_saturation_colours_are_grey():
     assert colour_family(Rgba(30, 30, 200)) != GREY_FAMILY  # negative control: a saturated blue has a hue
 
 
-def test_tone_follows_ink_on_surface_for_both_theme_kinds():
-    dark_s = _settings(ink=WHITE, surface=BLACK, accent=WHITE)
-    light_s = _settings(ink=BLACK, surface=WHITE, accent=BLACK)
-    assert (theme_filter_terms(dark_s).tone, theme_filter_terms(light_s).tone) == THEME_TONES
-    dark_w = _widget(ink=WHITE, surface=BLACK)
-    light_w = _widget(ink=BLACK, surface=WHITE)
-    assert (theme_filter_terms(dark_w).tone, theme_filter_terms(light_w).tone) == THEME_TONES
-
-
-@pytest.mark.parametrize("mode", sorted(NATIVE_BACKDROP_MODES))
-def test_settings_material_comes_from_the_backdrop_through_the_material_owner(mode):
-    terms = theme_filter_terms(_settings(ink=WHITE, surface=BLACK, accent=WHITE, mode=mode))
-    assert terms.material == SURFACE_MATERIAL_LABELS["normal" if mode == "off" else mode]
+def test_tone_follows_ink_on_the_windows_surface():
+    dark = _theme(ink=WHITE, surface=BLACK, accent=WHITE)
+    light = _theme(ink=BLACK, surface=WHITE, accent=BLACK)
+    assert (theme_filter_terms(dark).tone, theme_filter_terms(light).tone) == THEME_TONES
 
 
 @pytest.mark.parametrize("material", [None, *SURFACE_MATERIALS])
-def test_widget_material_comes_from_surface_material(material):
-    terms = theme_filter_terms(_widget(ink=WHITE, surface=BLACK, material=material))
-    assert terms.material == SURFACE_MATERIAL_LABELS[material or "normal"]
+@pytest.mark.parametrize("mode", sorted(NATIVE_BACKDROP_MODES))
+def test_materials_are_the_windows_and_the_cards_once_when_they_agree(mode, material):
+    window, cards = "normal" if mode == "off" else mode, material or "normal"
+    found = theme_filter_terms(_theme(ink=WHITE, surface=BLACK, accent=WHITE, mode=mode, material=material)).materials
+    assert found == tuple(SURFACE_MATERIAL_LABELS[name] for name in dict.fromkeys((window, cards)))
 
 
 def test_colours_are_the_accent_and_surface_families_in_canonical_order():
     (blue_hue, blue), (orange_hue, orange) = [(h, f) for h, f in _family_centres() if f in ("Blue", "Orange")]
-    two_tone = _settings(ink=WHITE, surface=_hue_colour(blue_hue, 0.3), accent=_hue_colour(orange_hue))
+    two_tone = _theme(ink=WHITE, surface=_hue_colour(blue_hue, 0.3), accent=_hue_colour(orange_hue))
     assert theme_filter_terms(two_tone).colours == tuple(f for f in THEME_COLOUR_FAMILIES if f in (blue, orange))
-    single = _settings(ink=WHITE, surface=Rgba(40, 40, 40), accent=_hue_colour(blue_hue))
+    single = _theme(ink=WHITE, surface=Rgba(40, 40, 40), accent=_hue_colour(blue_hue))
     assert theme_filter_terms(single).colours == (blue,)
-    neutral = _settings(ink=WHITE, surface=Rgba(40, 40, 40), accent=WHITE)
+    neutral = _theme(ink=WHITE, surface=Rgba(40, 40, 40), accent=WHITE)
     assert theme_filter_terms(neutral).colours == (GREY_FAMILY,)
 
 
-def test_widget_accent_falls_back_to_the_card_border():
+def test_the_cards_accent_counts_and_falls_back_to_the_card_border():
     hue, family = next((h, f) for h, f in _family_centres() if f == "Green")
-    without_accent = _widget(ink=WHITE, surface=Rgba(40, 40, 40), border=_hue_colour(hue))
-    assert theme_filter_terms(without_accent).colours == (family,)
+    grey = {"ink": WHITE, "surface": Rgba(40, 40, 40), "accent": WHITE}
+    assert theme_filter_terms(_theme(**grey, card_border=_hue_colour(hue))).colours == (family,)
     other_hue, other = next((h, f) for h, f in _family_centres() if f == "Purple")
-    with_accent = _widget(ink=WHITE, surface=Rgba(40, 40, 40), border=_hue_colour(hue), accent=_hue_colour(other_hue))
+    with_accent = _theme(**grey, card_border=_hue_colour(hue), card_accent=_hue_colour(other_hue))
     assert theme_filter_terms(with_accent).colours == (other,)
 
 
-def test_terms_list_tone_material_then_colours():
-    terms = theme_filter_terms(_settings(ink=WHITE, surface=BLACK, accent=WHITE, mode="mica"))
-    assert terms.terms == (terms.tone, terms.material, *terms.colours)
+def test_the_window_and_the_cards_both_name_colours():
+    hues = {family: hue for hue, family in _family_centres()}
+    theme = _theme(ink=WHITE, surface=Rgba(40, 40, 40), accent=_hue_colour(hues["Green"]),
+                   cards=_hue_colour(hues["Blue"], 0.45), card_border=WHITE)
+    assert theme_filter_terms(theme).colours == ("Green", "Blue")
+
+
+def test_terms_list_tone_materials_then_colours():
+    terms = theme_filter_terms(_theme(ink=WHITE, surface=BLACK, accent=WHITE, mode="mica", material="glass"))
+    assert len(terms.materials) == 2 and terms.terms == (terms.tone, *terms.materials, *terms.colours)
 
 
 def test_matching_is_case_insensitive_and_and_narrows():
@@ -134,12 +134,12 @@ def test_faintly_tinted_surfaces_do_not_name_a_colour_but_clearly_coloured_ones_
     orange_hue, blue_hue = (next(h for h, f in _family_centres() if f == name) for name in ("Orange", "Blue"))
     navy = _hsv(blue_hue, 0.68, 0.28)           # the near-black navy most dark themes use
     accent = _hsv(orange_hue, 0.6, 0.85)
-    terms = theme_filter_terms(_settings(ink=WHITE, surface=navy, accent=accent))
+    terms = theme_filter_terms(_theme(ink=WHITE, surface=navy, accent=accent))
     assert terms.colours == ("Orange",) and "Blue" not in terms.terms
     pale = _hsv(blue_hue, 0.08, 0.96)           # a near-white tint
-    assert theme_filter_terms(_settings(ink=BLACK, surface=pale, accent=accent)).colours == ("Orange",)
+    assert theme_filter_terms(_theme(ink=BLACK, surface=pale, accent=accent)).colours == ("Orange",)
     vivid = _hsv(blue_hue, 0.8, 0.45)           # negative control: a clearly blue surface is Blue
-    assert theme_filter_terms(_settings(ink=WHITE, surface=vivid, accent=accent)).colours == ("Orange", "Blue")
+    assert theme_filter_terms(_theme(ink=WHITE, surface=vivid, accent=accent)).colours == ("Orange", "Blue")
     # The same faint navy as an accent does name its hue: the accent always contributes.
     assert colour_family(navy) == "Blue"
 
@@ -147,18 +147,15 @@ def test_faintly_tinted_surfaces_do_not_name_a_colour_but_clearly_coloured_ones_
 MAX_COLOUR_SHARE = 1 / 3
 
 
-@pytest.mark.parametrize("kind", ["settings", "widgets"])
-def test_no_colour_family_swallows_the_shipped_catalog(kind):
+def test_no_colour_family_swallows_the_shipped_catalog():
     """Structural discrimination: a colour word narrows the list (it never matches most of the catalog)."""
     from collections import Counter
     from pathlib import Path
 
-    from ui.settings_theme_catalog import build_settings_theme_catalog
-    from ui.widget_theme_catalog import build_widget_theme_catalog
+    from tools.shipped_themes import shipped_themes
 
-    root = Path(__file__).resolve().parents[1] / "themes"
-    catalog = build_settings_theme_catalog(root) if kind == "settings" else build_widget_theme_catalog(root / "widgets")
-    assert len(catalog.entries) > 10
-    counts = Counter(c for entry in catalog.entries for c in theme_filter_terms(entry.theme).colours)
+    shipped = shipped_themes(Path(__file__).resolve().parents[1] / "themes")
+    assert len(shipped) > 10
+    counts = Counter(colour for entry in shipped for colour in theme_filter_terms(entry.document).colours)
     worst, count = counts.most_common(1)[0]
-    assert count <= MAX_COLOUR_SHARE * len(catalog.entries), (worst, count, len(catalog.entries))
+    assert count <= MAX_COLOUR_SHARE * len(shipped), (worst, count, len(shipped))

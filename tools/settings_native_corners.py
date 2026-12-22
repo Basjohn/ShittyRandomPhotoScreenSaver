@@ -142,14 +142,13 @@ def occluders(hwnd, rect):
 
 
 def _themes(material):
-    from ui.settings_theme_io import load_settings_theme_file
+    from tools.shipped_themes import shipped_themes
     from ui.theme_semantics import settings_theme_is_light
 
     choices = {}
-    for path in sorted((ROOT / "themes").glob("*.srtheme")):
-        theme = load_settings_theme_file(path)
-        if theme.backdrop.mode == material:
-            choices.setdefault("light" if settings_theme_is_light(theme) else "dark", path)
+    for entry in shipped_themes(ROOT / "themes"):
+        if entry.theme.backdrop.mode == material:
+            choices.setdefault("light" if settings_theme_is_light(entry.theme) else "dark", entry.source_path)
     if set(choices) != {"light", "dark"}:
         raise RuntimeError(f"native corner capture requires both a light and dark {material} theme")
     return choices
@@ -379,7 +378,8 @@ def capture(label, material, dark_theme=None, light_theme=None, text_evidence=Fa
     from core.animation import AnimationManager
     from core.settings.settings_manager import SettingsManager
     from ui.settings_dialog import SettingsDialog
-    from ui.settings_theme_catalog import activate_persisted_settings_theme
+    from ui.appearance_selection import activate_persisted_appearance, resolve_stored_appearance
+    from ui.appearance_theme import load_appearance_file
     from ui.settings_theme_runtime import get_active_settings_theme, set_active_settings_theme
     import ui.settings_window_edge as edge_owner
     from ui.styled_popup import StyledPopup
@@ -499,12 +499,12 @@ def capture(label, material, dark_theme=None, light_theme=None, text_evidence=Fa
             if single_theme:
                 if dark_theme or light_theme:
                     raise ValueError("--theme cannot be combined with the explicit theme pair")
-                from ui.settings_theme_io import load_settings_theme_file
+                from tools.shipped_themes import shipped_themes
                 from ui.theme_semantics import settings_theme_is_light
                 path = ROOT / "themes" / single_theme
                 if not path.is_file() or path.parent != ROOT / "themes":
                     raise ValueError("--theme must name an existing canonical theme file")
-                theme = load_settings_theme_file(path)
+                theme = next(entry.theme for entry in shipped_themes(ROOT / "themes") if entry.source_path == path)
                 themes = {"light" if settings_theme_is_light(theme) else "dark": path}
             elif dark_theme or light_theme:
                 if not dark_theme or not light_theme:
@@ -528,9 +528,9 @@ def capture(label, material, dark_theme=None, light_theme=None, text_evidence=Fa
                 settings.set("sources.folders", [str(profile)])
                 settings.set("ui.last_tab_key", page)
                 settings.set("ui.settings_borderless", bool(borderless))
-                settings.set("ui.settings_theme_selection", f"file:{theme_path.name}")
-                selected = activate_persisted_settings_theme(settings, ROOT / "themes").resolution
-                if selected.used_fallback:
+                settings.set("appearance.selected_id", load_appearance_file(theme_path).theme_id)
+                activate_persisted_appearance(settings, ROOT / "themes")
+                if resolve_stored_appearance(settings).error:
                     raise RuntimeError("the selected native capture theme was not admitted")
                 edge_state["extra"] = widths[0]
                 edge_state["region"] = {}

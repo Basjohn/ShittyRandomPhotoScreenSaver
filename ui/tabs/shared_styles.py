@@ -1553,20 +1553,23 @@ def _build_mode_toggle_button_style() -> str:
 MODE_TOGGLE_BUTTON_STYLE = _build_mode_toggle_button_style()
 
 
-def _build_theme_link_button_style(padding: str = "7px 16px", radius: int = 14, cap: int = 16) -> str:
-    """Compact linked-theme control using the same semantic button vocabulary.
+TWO_LINE_PAD_X = 18
+TWO_LINE_PAD_Y = 4
+TWO_LINE_RADIUS = 18
+THEME_BUTTON_BORDER_PX = 2
 
-    The control is intentionally about 20% smaller than the general mode toggle:
-    it is a relationship affordance on both theme pages, not a primary mode pill.
-    ``padding``/``radius`` are the one shared two-line variant's only differences.
-    """
+
+def _build_theme_two_line_button_style() -> str:
+    """The Themes page's two-line switches ("Borderless" over "Settings", "Borderless" over "Widgets"): the mode
+    toggle's colours, smaller, with the vertical padding and radius that suit two centred lines."""
 
     return (
         "QPushButton {"
         f" background-color: {_theme_qss_color('control.mode.surface')};"
         f" color: {_theme_qss_color('control.mode.text')};"
-        f" border: 2px solid {_theme_qss_color('control.mode.border')};"
-        f" border-radius: {_corner(radius, cap)}; padding: {padding};"
+        f" border: {THEME_BUTTON_BORDER_PX}px solid {_theme_qss_color('control.mode.border')};"
+        f" border-radius: {_corner(TWO_LINE_RADIUS, TWO_LINE_RADIUS + 2)};"
+        f" padding: {TWO_LINE_PAD_Y}px {TWO_LINE_PAD_X}px;"
         " font-weight: 600; min-height: 14px;"
         " }"
         "QPushButton:hover {"
@@ -1585,28 +1588,11 @@ def _build_theme_link_button_style(padding: str = "7px 16px", radius: int = 14, 
     )
 
 
-THEME_LINK_BUTTON_STYLE = _build_theme_link_button_style()
-
-
-TWO_LINE_PAD_X = 18
-TWO_LINE_PAD_Y = 4
-TWO_LINE_RADIUS = 18
-THEME_BUTTON_BORDER_PX = 2  # the link button vocabulary's border width
-
-
-def _build_theme_two_line_button_style() -> str:
-    """The shared two-line button treatment ("Borderless" over "Settings", "Borderless" over "Widgets"):
-    the Linked button's vocabulary with the vertical padding and radius that suit two centred lines."""
-
-    return _build_theme_link_button_style(
-        padding=f"{TWO_LINE_PAD_Y}px {TWO_LINE_PAD_X}px", radius=TWO_LINE_RADIUS, cap=TWO_LINE_RADIUS + 2)
-
-
 THEME_TWO_LINE_BUTTON_STYLE = _build_theme_two_line_button_style()
 
 
 def _build_theme_filter_input_style() -> str:
-    """The Themes tab's type-in filter: the shared input roles at the Linked button's compact size.
+    """The Themes tab's type-in filter: the shared input roles at the two-line buttons' height.
 
     The stylesheet border stays transparent at the painted width; ``ThemeFilterField`` strokes the
     ``control.input.border`` outline itself as one continuous path (no seams on translucent borders).
@@ -1946,7 +1932,6 @@ _THEME_STYLE_BUILDERS = {
     "RSS_INPUT_STYLE": _build_rss_input_style,
     "SHADOW_DIRECTION_CELL_STYLE": _build_shadow_direction_cell_style,
     "MODE_TOGGLE_BUTTON_STYLE": _build_mode_toggle_button_style,
-    "THEME_LINK_BUTTON_STYLE": _build_theme_link_button_style,
     "THEME_TWO_LINE_BUTTON_STYLE": _build_theme_two_line_button_style,
     "THEME_FILTER_INPUT_STYLE": _build_theme_filter_input_style,
     "SETTINGS_LIST_STYLE": _build_settings_list_style,

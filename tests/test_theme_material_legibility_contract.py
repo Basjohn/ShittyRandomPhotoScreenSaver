@@ -14,7 +14,7 @@ contrast function ``ui.theme_semantics.contrast_ratio`` and the material recipes
 * every theme with a material lets it show: its window surface (``window.dialog_glass``) is not the window's base;
 * the recipes: Frosted is lighter and denser than its authored tint, Mica denser, Smoked darker and greyer;
 * the native mapping: every tinted material is AccentPolicy Acrylic with the material's own tint;
-* a stored selection of a pack theme whose material tag changed still resolves to it.
+* a stored older selection of a pack theme whose material tag changed still resolves to it.
 """
 from __future__ import annotations
 
@@ -126,27 +126,24 @@ def test_every_tinted_material_is_native_acrylic_with_its_own_tint(monkeypatch, 
 def test_a_stored_selection_survives_its_themes_material_tag_change(tmp_path) -> None:
     import shutil
 
-    from ui.settings_theme_catalog import build_settings_theme_catalog, resolve_theme_selection
+    from ui.appearance_older_themes import OlderThemes
     from ui.settings_theme_spec import strip_material_tag
 
     source = next(path for path in sorted(THEMES.glob("*.srtheme")) if strip_material_tag(path.stem) != path.stem)
     base = strip_material_tag(source.stem)
     shutil.copy(source, tmp_path / source.name)
-    catalog = build_settings_theme_catalog(tmp_path)
+    themes = OlderThemes(tmp_path)
     for old_tag in ("[Glass]", "[Acrylic]", "[Frosted]", "[Mica]", "[Smoked]"):
         requested = f"file:{base} {old_tag}.srtheme"
-        resolution = resolve_theme_selection(catalog, requested)
-        assert not resolution.used_fallback, requested
-        assert resolution.entry.theme_id == f"file:{source.name}"
+        assert themes.settings_by_id(requested).theme_id == f"file:{source.name}", requested
     # Untagged, unknown or ambiguous names are not bridged.
-    assert resolve_theme_selection(catalog, f"file:{base}.srtheme").used_fallback
-    assert resolve_theme_selection(catalog, "file:Nothing Like It [Glass].srtheme").used_fallback
-    # Two pack themes under one stem: a stored old tag is ambiguous and falls back.
+    assert themes.settings_by_id(f"file:{base}.srtheme") is None
+    assert themes.settings_by_id("file:Nothing Like It [Glass].srtheme") is None
+    # Two pack themes under one stem: a stored old tag is ambiguous and resolves to neither.
     tags = ["[Glass]", "[Mica]", "[Smoked]"]
     others = [tag for tag in tags if f"{base} {tag}.srtheme" != source.name]
     shutil.copy(source, tmp_path / f"{base} {others[0]}.srtheme")
-    catalog = build_settings_theme_catalog(tmp_path)
-    assert resolve_theme_selection(catalog, f"file:{base} [Acrylic].srtheme").used_fallback or (
+    assert OlderThemes(tmp_path).settings_by_id(f"file:{base} [Acrylic].srtheme") is None or (
         source.name == f"{base} [Acrylic].srtheme")
 
 

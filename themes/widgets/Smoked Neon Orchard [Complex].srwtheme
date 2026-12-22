@@ -3,7 +3,7 @@
   "schema_version": 3,
   "theme_id": "widget:material:smoked-neon-orchard",
   "name": "Smoked Neon Orchard [Complex]",
-  "linked_settings_theme_id": null,
+  "linked_settings_theme_id": "file:Smoked Neon Orchard [Complex] [Smoked].srtheme",
   "surface_material": "smoked",
   "colors": {
     "card.background": [
@@ -154,7 +154,7 @@
       240,
       79,
       192,
-      215
+      255
     ],
     "widget.gradient.start": [
       16,
@@ -238,7 +238,7 @@
       240,
       79,
       192,
-      215
+      255
     ],
     "media.volume.outline": [
       182,
@@ -256,7 +256,7 @@
       240,
       79,
       192,
-      215
+      255
     ],
     "media.progress.glow": [
       240,
@@ -274,7 +274,7 @@
       240,
       79,
       192,
-      215
+      255
     ],
     "gmail.sender": [
       242,
@@ -322,7 +322,7 @@
       240,
       79,
       192,
-      215
+      255
     ],
     "context.submenu.indicator.border": [
       248,
@@ -334,7 +334,7 @@
       240,
       79,
       192,
-      215
+      255
     ]
   }
 }

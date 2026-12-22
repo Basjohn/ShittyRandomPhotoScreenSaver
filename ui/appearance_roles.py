@@ -11,7 +11,6 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from math import isfinite
 from types import MappingProxyType
 from typing import Any
 
@@ -114,10 +113,11 @@ SETTINGS_ROLES: Mapping[str, AppearanceRole] = MappingProxyType({role.name: role
 def _number(value: Any, low: float, high: float) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise TypeError("must be a number")
-    number = float(value)
-    if not isfinite(number) or not low <= number <= high:
+    if value != value:
+        raise ValueError("NaN is not a value a theme can hold")
+    if not low <= value <= high:                       # compared as it came: a huge integer has no float
         raise ValueError(f"must be from {low:g} to {high:g}")
-    return number
+    return float(value)
 
 
 def admit_role_value(role: AppearanceRole, value: Any) -> Any:

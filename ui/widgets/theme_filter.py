@@ -99,7 +99,7 @@ class _WordCompleter(QCompleter):
 
 
 class ThemeFilterField(QLineEdit):
-    """A type-in filter bound to one ``ThemeListWidget``; its height follows ``height_buddy`` (the Linked button)."""
+    """A type-in filter bound to one ``ThemeListWidget``; its height follows ``height_buddy`` (the button beside it)."""
 
     BORDER_WIDTH = 2.0
     RADIUS = 14.0

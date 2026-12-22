@@ -435,7 +435,7 @@ def _theme_card_colour():
     from ui.widget_theme_active import get_active_widget_theme
     from ui.widget_visual_roles import resolve_widget_visual_color
 
-    rgba = resolve_widget_visual_color(get_active_widget_theme(), "card.surface",
+    rgba = resolve_widget_visual_color(get_active_widget_theme(), "card.background",
                                        fallback=Rgba(16, 16, 16, 179)).color.as_tuple()
     return QColor(*rgba)
 

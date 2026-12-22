@@ -47,6 +47,7 @@ from core.settings.structured_roots import (
     merge_missing_structured_defaults,
 )
 from core.settings.structured_input_compat import promote_legacy_structured_store_shape
+from core.settings.older_theme_input_compat import has_older_choice, waiting_themes, with_waiting_themes
 from core.settings.widget_theme_input_compat import promote_legacy_widget_theme_state
 from core.settings.visualizer_settings_snapshot import (
     normalize_visualizer_section_mapping,
@@ -184,6 +185,8 @@ class SettingsManager(QObject):
         except Exception:
             logger.exception("Widget Opacity base migration failed; refusing to shift the stored look")
             raise
+
+        self._convert_older_themes_before_defaults()
 
         # Every Visualizer migration runs here, at every load, *before* current defaults are merged: a default would
         # otherwise mask a stored value a migration carries forward (the old enabled-id list, renamed keys).
@@ -423,6 +426,32 @@ class SettingsManager(QObject):
 
         if migrated:
             logger.info("Migrated legacy setting aliases: %s", migrated)
+
+    def _convert_older_themes_before_defaults(self) -> None:
+        """Turn the older theme pair into the one Appearance Theme selection, and the user's older theme files into
+        documents (``ui/appearance_conversion.py``).
+
+        The files can appear at any time, so every start asks; with nothing new that is one folder listing and no theme
+        file is opened. One write is the switch; the older keys stay as they are. A conversion that could not finish
+        stores that it waits, so the default below never takes the place of the theme the user chose, and the next start
+        tries again.
+        """
+
+        with self._lock:
+            root = self._settings.value("appearance")
+            stored = root if isinstance(root, Mapping) else None
+            ui, widget_theme = self._settings.value("ui"), self._settings.value("widget_theme")
+            from ui.appearance_conversion import convert_profile, pending_root
+
+            try:
+                converted = convert_profile(self, ui=ui, widget_theme=widget_theme, stored=stored)
+            except Exception:
+                logger.exception("Converting the older themes failed; they stay as they are")
+                converted = pending_root() if stored is None and has_older_choice(ui, widget_theme) else None
+            if converted is not None:
+                self._settings.setValue("appearance", converted)
+                self._settings.sync()
+                self._clear_cache_locked()
 
     def _migrate_legacy_resample_filter_before_defaults(self) -> None:
         """Promote the retired display bool before current defaults can mask it."""
@@ -2248,6 +2277,7 @@ class SettingsManager(QObject):
         
         with self._lock:
             # Preserve user-specific data before clearing
+            older_themes = waiting_themes(self._settings.value)
             preserved: dict[str, Any] = {}
             for key in sorted(PRESERVE_ON_RESET):
                 structured_present = self._contains_structured_key_locked(key)
@@ -2273,6 +2303,8 @@ class SettingsManager(QObject):
                     handled, _old = self._set_structured_value_locked(key, value)
                     if not handled:
                         self._settings.setValue(key, value)
+                for root, value in with_waiting_themes(self._settings.value, older_themes).items():
+                    self._settings.setValue(root, value)
 
                 # Keep normalized visualizer defaults after any weather/widget restore.
                 widgets = self._settings.value('widgets', {})

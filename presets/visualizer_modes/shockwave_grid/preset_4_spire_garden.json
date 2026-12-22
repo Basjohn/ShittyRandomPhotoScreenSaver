@@ -97,6 +97,7 @@
         ],
         "shockwave_grid_moon_phase": 0.16,
         "shockwave_grid_moon_style": "Crescent",
+        "shockwave_grid_moon_tilt": 0.0,
         "shockwave_grid_nebula_color_a": [
           255,
           90,
@@ -223,6 +224,7 @@
         "shockwave_grid_sun_mode": "Moon",
         "shockwave_grid_sun_orbit_enabled": false,
         "shockwave_grid_sun_orbit_speed": 0.001,
+        "shockwave_grid_sun_rays_beams": 0.0,
         "shockwave_grid_sun_rays_color": [
           255,
           170,

@@ -4,7 +4,7 @@
 talks to it directly.  Pages read and write this draft instead; nothing reaches
 the user's settings until :meth:`SettingsDraft.commit` (Finish, or an explicit
 "save" answer when leaving early).  :meth:`discard` drops everything and puts the
-live Settings/Widget theme back, because the Theme page previews themes live.
+live theme back, because the Theme page previews themes live.
 """
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from copy import deepcopy
 from typing import Any
 
 _MISSING = object()
-_THEME_KEYS = ("ui.settings_theme_selection", "widget_theme")
+_THEME_KEY = "appearance"
 # Mutators that would bypass the draft; wizard code must never reach them.
 _BLOCKED = ("set_", "reset", "import", "remove", "delete", "clear", "flush", "restore")
 
@@ -42,10 +42,8 @@ class SettingsDraft:
     def __init__(self, settings) -> None:
         self._real = settings
         self._entries: list[tuple[str, Any]] = []
-        from ui.settings_theme_runtime import get_active_settings_theme
-        from ui.widget_theme_active import get_active_widget_theme
-        self._settings_theme = get_active_settings_theme()
-        self._widget_theme = get_active_widget_theme()
+        from ui.appearance_active import get_active_appearance
+        self._appearance = get_active_appearance()
 
     @property
     def real(self):
@@ -172,13 +170,11 @@ class SettingsDraft:
         self._entries = []
 
     def discard(self) -> None:
-        touched_theme = any(key == theme or key.startswith(theme + ".") for key, _ in self._entries for theme in _THEME_KEYS)
+        touched_theme = any(key.split(".", 1)[0] == _THEME_KEY for key, _ in self._entries)
         self._entries = []
         if touched_theme:
-            from ui.settings_theme_runtime import set_active_settings_theme
-            from ui.widget_theme_active import set_active_widget_theme
-            set_active_settings_theme(self._settings_theme)
-            set_active_widget_theme(self._widget_theme)
+            from ui.appearance_active import activate_appearance
+            activate_appearance(self._appearance)
 
     def __getattr__(self, name: str):
         if name.startswith("_") or name.startswith(_BLOCKED):

@@ -947,6 +947,9 @@ function Assert-SRPSSSourceProductAssets {
         }
     }
 
+    $appearanceThemes = @(
+        Get-ChildItem -LiteralPath (Join-Path $RepoRoot 'themes') -Filter '*.srappearance' -File -ErrorAction SilentlyContinue
+    )
     $settingsThemes = @(
         Get-ChildItem -LiteralPath (Join-Path $RepoRoot 'themes') -Filter '*.srtheme' -File -ErrorAction SilentlyContinue
     )
@@ -956,6 +959,9 @@ function Assert-SRPSSSourceProductAssets {
     $visualizerPresets = @(
         Get-ChildItem -LiteralPath (Join-Path $RepoRoot 'presets\visualizer_modes') -Filter '*.json' -File -Recurse -ErrorAction SilentlyContinue
     )
+    if ($appearanceThemes.Count -eq 0) {
+        throw 'No shipped .srappearance files were found under themes.'
+    }
     if ($settingsThemes.Count -eq 0) {
         throw 'No shipped Settings .srtheme files were found under themes.'
     }
@@ -967,6 +973,7 @@ function Assert-SRPSSSourceProductAssets {
     }
 
     return [pscustomobject]@{
+        AppearanceThemes = $appearanceThemes.Count
         SettingsThemes = $settingsThemes.Count
         WidgetThemes = $widgetThemes.Count
         VisualizerPresets = $visualizerPresets.Count

@@ -171,17 +171,15 @@ _TEXT_OPTIONS_BY_KEY: dict[str, tuple[str, ...]] = {
 # Theme-selection defaults whose value is a portable theme id. The Foundry edits
 # these through a discovered-theme dropdown (name shown, id stored) so the shipped
 # default theme is chosen from the live catalogue instead of a hand-typed id.
-_SETTINGS_THEME_DEFAULT_PATH: tuple[str, ...] = ("ui", "settings_theme_selection")
-_WIDGET_THEME_DEFAULT_PATH: tuple[str, ...] = ("widget_theme", "selected_id")
+_THEME_DEFAULT_PATH: tuple[str, ...] = ("appearance", "selected_id")
 _THEME_CHOICES_CACHE: dict[tuple[str, ...], tuple[tuple[str, str], ...]] = {}
 
 
 def _theme_choices_for_path(path: Any) -> tuple[tuple[str, str], ...] | None:
     """Return ``((display_name, theme_id), ...)`` for a theme-selection default.
 
-    Discovers every selectable Settings (``*.srtheme``) or Widget (``*.srwtheme``)
-    theme via the same catalogues the Settings window uses, including the built-in
-    Default Dark. Returns ``None`` for any other path. Cached for the session
+    Every shipped Appearance Theme and the built-in Default Dark, from the catalogue the
+    Settings window uses. Returns ``None`` for any other path. Cached for the session
     because the theme files do not change while the Foundry is open.
     """
 
@@ -192,21 +190,11 @@ def _theme_choices_for_path(path: Any) -> tuple[tuple[str, str], ...] | None:
         return cached
     choices: tuple[tuple[str, str], ...] | None = None
     try:
-        if path == _SETTINGS_THEME_DEFAULT_PATH:
-            from ui.settings_theme_catalog import build_settings_theme_catalog
+        if path == _THEME_DEFAULT_PATH:
+            from ui.appearance_catalog import AppearanceFolders, build_appearance_catalog
             from ui.settings_theme_paths import resolve_settings_themes_directory
 
-            catalog = build_settings_theme_catalog(resolve_settings_themes_directory())
-            choices = tuple((entry.name, entry.theme_id) for entry in catalog.entries)
-        elif path == _WIDGET_THEME_DEFAULT_PATH:
-            from ui.settings_theme_paths import resolve_settings_themes_directory
-            from ui.widget_theme_catalog import build_widget_theme_catalog
-            from ui.widget_theme_paths import resolve_widget_themes_directory
-
-            widget_dir = resolve_widget_themes_directory(
-                resolve_settings_themes_directory()
-            )
-            catalog = build_widget_theme_catalog(widget_dir)
+            catalog = build_appearance_catalog(AppearanceFolders(resolve_settings_themes_directory()))
             choices = tuple((entry.name, entry.theme_id) for entry in catalog.entries)
     except Exception:
         choices = None
@@ -216,6 +204,7 @@ def _theme_choices_for_path(path: Any) -> tuple[tuple[str, str], ...] | None:
 
 _SECTION_DESCRIPTIONS = {
     "accessibility": "accessibility and display-protection behavior",
+    "appearance": "the theme of the Settings window and the widgets",
     "display": "image presentation and rendering behavior",
     "input": "interaction and pointer behavior",
     "dashboard": "Dashboard window behavior",

@@ -231,8 +231,8 @@ def rig(monkeypatch, settings_manager):
     rig.engine.settings_manager = settings_manager          # the real manager over a real store: the journal is fed by it
     rig.manager = settings_manager
     rig.rederived = []
-    from ui import settings_theme_selection
-    monkeypatch.setattr(settings_theme_selection, "rederive_active_themes", lambda m: rig.rederived.append(m))
+    from ui import appearance_selection
+    monkeypatch.setattr(appearance_selection, "rederive_active_appearance", lambda m: rig.rederived.append(m))
     return rig
 
 
@@ -379,23 +379,23 @@ def test_a_theme_metadata_change_keeps_the_generation(rig):
 
 
 def test_catalogue_replacement_without_changed_presentation_keeps_the_generation(rig):
-    from ui import widget_theme_catalog as cat
+    from ui import appearance_catalog as cat
 
-    original = cat.get_current_widget_theme_catalog()
-    other = dataclasses.replace(original, canonical_default_path=Path("synthetic-l2"))
+    original = cat.get_current_appearance_catalog()
+    other = cat.AppearanceCatalog(original.entries)
     try:
         rig.open()
-        cat.set_current_widget_theme_catalog(other)
-        cat.set_current_widget_theme_catalog(original)
+        cat.set_current_appearance_catalog(other)
+        cat.set_current_appearance_catalog(original)
         _close(rig)
         assert rig.stops == [] and rig.park == [True, False]
         rig.stops.clear()
         rig.open()
-        cat.set_current_widget_theme_catalog(other)
+        cat.set_current_appearance_catalog(other)
         _close(rig)
         assert rig.stops == []
     finally:
-        cat.set_current_widget_theme_catalog(original)
+        cat.set_current_appearance_catalog(original)
 
 
 def test_the_begin_reading_is_taken_before_the_dialog_is_constructed(rig):
@@ -447,7 +447,7 @@ def test_revert_restores_values_removes_new_keys_in_one_change_set_and_the_close
 
 
 def test_revert_re_derives_the_process_local_themes_with_the_manager(rig):
-    """`rederive_active_themes(manager)` in `revert_session`."""
+    """`rederive_active_appearance(manager)` in `revert_session`."""
     rig.open()
     rig.manager.set("synth_l2.alpha", 1)
     assert s.revert_session(rig.engine).reverted

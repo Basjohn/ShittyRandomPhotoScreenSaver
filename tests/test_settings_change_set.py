@@ -62,7 +62,7 @@ def _flip(value):
 def _scalar_keys(manager, count: int, prefix: str) -> list[str]:
     """Plain (non-structured) leaf keys of the store, found from the store itself."""
     keys = [k for k in manager.get_all_keys() if k.startswith(prefix) and "." in k
-            and k.split(".", 1)[0] not in ("widgets", "ui", "transitions", "widget_theme", "visualizer_custom_presets")
+            and k.split(".", 1)[0] not in ("widgets", "ui", "transitions", "appearance", "widget_theme", "visualizer_custom_presets")
             and isinstance(manager.get(k), (bool, int, float, str))]
     assert len(keys) >= count
     return keys[:count]
