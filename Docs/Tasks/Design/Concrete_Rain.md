@@ -87,7 +87,13 @@ Both plates are the operator's and both must be reachable in Studio with setting
 - **Impacts** are rings in the field and splashes that differ in height, lean, number of beads and softness; many are
   only a puff of spray. No crown twice, none crisp (operator, 22 Dec). A hit's crown stands in a whole ring, uneven, a
   finer lap inside it: torn into pieces it was read as a ruled line through the foot. At the corner it takes the
-  colour of the lamps beside it, held under its brightest without paling.
+  colour of the lamps beside it, held under its brightest without paling: an orange, never a yellow (operator, 23 Dec).
+- **A splash is clear water, small, and judged at full size first** (operator, 23 Dec: "thin milk", then "large
+  translucent hands"). It has its own fragment (`splashes.frag`, `concrete_splash.py`), drawn over the street and not
+  added to it: it works out how thick the water is, bends the lit street behind it through that slope, and takes light
+  only where it turns away or glints. Light added to the picture can only ever look like milk. A kick's crown is a
+  hand's width across at the foot, a low ragged cup with short tips and loose drops; a harder hit throws **more**
+  splashes round it (`STRIKE_SPLASHES`), a wider ring and more spray, never one bigger splash.
 - **Far things in the water** follow one level of the lamps (`far` in `concrete_water.py`), as the end wall itself does:
   between a near wall and the far end the picture's distance passes through places beside a lamp, and that sliver stood
   in the alley's water as an upright strip at every strong moment.
@@ -212,12 +218,13 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
     middle (`VOICE_STEEP`): a quiet song and a held passage stay well under a loud voice (the middle of a song .4 to .7
     of the way up), and within four seconds the light moves by .38 to .65 of its range (.21 to .44 before the lamps were
     made quicker). No song reaches the top; the longest any song holds a light within .08 is 2.1 s.
-  - **Hits** throw the heavy drop's crown (`great` in `concrete_rain.py`); the old mesh crown and its ring of dots are
-    gone, 13 thousand pieces a frame less. A kick throws .40 to 1.75, a snare's drop .24 to .60, and an equally strong
-    kick always more; only a kick over `KICK_LEAST` stands up as a tall crown, so a soft one stays a small drop. What
-    lies between two strong hits is kept small (`THROW_CURVE`), so the beat stands out. A strike's rings last by its
-    size (.55 to 2.2 s) and fade out: before, all 32 places were always taken and old rings were cut off while still
-    seen. `test_every_hit_lands_where_the_home_view_shows_it` keeps every place inside the picture.
+  - **Hits** throw the heavy drop's crown (`great` in `concrete_splash.py`) and up to seven small ones about it; the old
+    mesh crown and its ring of dots are gone, 13 thousand pieces a frame less. A kick throws .40 to 1.75, a snare's drop
+    .24 to .60, and an equally strong kick always more; only a kick over `KICK_LEAST` stands up as a tall crown, so a
+    soft one stays a small drop. What lies between two strong hits is kept small (`THROW_CURVE`), so the beat stands
+    out. A strike's rings last by its size (.55 to 2.2 s) and fade out: before, all 32 places were always taken and old
+    rings were cut off while still seen. `test_every_hit_lands_where_the_home_view_shows_it` keeps every place inside
+    the picture.
   - **Lamps and air.** What is far keeps the night's own glow: a lamp there lights the air close by, never a whole roof
     or the horizon (`breath`, `far_`). In the alley the air breathes with the lamps that light the air (`airOf`,
     `AIR_OWN`): the kept light of a wall and of the mist before it were dimmed as one, so the wall's shadows cut
