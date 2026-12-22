@@ -11,6 +11,7 @@ first, and Theme Studio consumes its result. Detailed requirements live in the S
 
 - [Scope and status](#scope-and-status)
 - [The design](#the-design)
+- [The design of section 3](#the-design-of-section-3)
 - [1. Establish the effective baseline](#1-establish-the-effective-baseline)
 - [2. Resolve one schema into two projections](#2-resolve-one-schema-into-two-projections)
 - [3. Migrate and activate transactionally](#3-migrate-and-activate-transactionally)
@@ -128,6 +129,69 @@ refuse a projection that carries values their file format cannot hold, so nothin
 `.srtheme` and `.srwtheme` packs, and the identity fields (`theme_id`, `linked_settings_theme_id`, `schema_version`) of
 the two projection records. The catalogue and the single selected ID arrive with them: built now, they would be a second
 catalogue beside two live ones.
+
+## The design of section 3
+
+Written 22 Dec 2026, before the code. The lead's decisions: an unedited independent pair of two shipped themes becomes a
+user document by itself, named after both; the conversion never changes a look; `activate_appearance` is the one way in.
+
+**One catalogue.** `ui/appearance_catalog.py` reads `.srappearance` files from two folders and lists the compiled
+Default Dark first. The shipped folder is `themes/` (installed: `%ProgramData%\SRPSS\themes`). The user's folder is
+`themes/` in the shared data root (`%APPDATA%\SRPSS\themes`), which no installer touches; the saver and the Dashboard
+both read it. A shipped file wins over a user file of the same ID, and the loser is listed as an issue with its reason.
+
+**IDs.** `builtin:default-dark`, `srpss:<name>` for shipped documents, `user:<hash>` for the user's. A shipped ID holds
+no material, so a theme that moves to another material keeps its ID and the retag bridge ends. A user ID is the hash of
+the document's content: writing the same document twice gives the same file. A file is named after its ID, so opening
+Settings or starting the saver reads one file; the rest is read at idle or by the first reader, as before.
+
+**One selection.** The structured root `appearance` replaces `ui.settings_theme_selection`, `ui.theme_favourites` and
+`widget_theme`:
+
+| Leaf | Holds |
+| --- | --- |
+| `selected_id` | the selected document; `custom` for the working copy; empty while the older keys still wait |
+| `custom` | the working copy: one whole document, made by editing Card Surface, Card Border or Header Fill |
+| `favourites` | document IDs |
+| `conversion` | `new` (nothing to convert), empty (waiting), or the name of the backup folder |
+
+`ui/appearance_selection.py` owns every route: startup, a click, a colour edit, Reset, Import, Revert, Undo and Guided
+Setup's draft. Each resolves one document, calls `activate_appearance` once and writes once. If the write fails, the
+previous document is active again and its value is back in the store. A swatch edit stays in settings, not in a file:
+Undo, Revert and export already carry settings, and an edit must not write to the disk on the GUI thread.
+
+**The pack.** `tools/generate_appearance_themes.py` writes the shipped documents from today's linked pairs. The pairs
+stay the authored source until Theme Studio replaces the Foundries, and `--check` proves that both draw the same. The
+fifteen Widget themes without a Settings partner get the Settings part of the default theme.
+
+**The conversion** (`ui/appearance_conversion.py`) runs where settings are loaded and nowhere else: in the
+`SettingsManager` constructor before the defaults merge, once per profile and process, and for an older snapshot when it
+is imported.
+
+1. Resolve the older selection exactly as the old code drew it. If a file it names is missing or broken, stop.
+2. Copy the selected theme files, every theme file SRPSS did not ship, and the raw older values to
+   `backups/themes-<hash>` beside the profile. Flush each to the disk, read it back and compare hashes.
+3. Find the document. A pair that draws like a shipped document becomes its ID. Anything else becomes a user document
+   named after both. A stored Custom that is not selected, and every theme file SRPSS did not ship, get a user document
+   too, so nothing leaves the list.
+4. Write each document, flush it, read it back, and require that it projects to the same two records as the old pair.
+5. Write the `appearance` root once. That is the switch. Older keys and files stay for at least one release.
+
+**When a step fails** nothing is switched: `selected_id` stays empty, the older look is drawn from memory, the reason is
+logged and shown on the Themes page, and the next launch tries again. Every name comes from content, so a retry finds
+the same backup and the same files. Picking a theme meanwhile is allowed; the next launch then converts only the
+favourites, Custom and user files.
+
+**An older copy of a shipped theme** that is neither selected nor used by Custom is backed up when it differs, but gets
+no document: a hundred old versions must not flood the list. Favourites follow the name, so a favourite whose material
+changed since is found again.
+
+**Installers.** The shipped documents are always replaced, because the product cannot run its catalogue without them.
+The older pack is still installed for the conversion, and its folder is no longer emptied first: that deleted a user's
+own files before the first launch could protect them.
+
+**Not part of the conversion:** the accent collapse, the low-contrast accents and the failing raw Widget roles. Fixing
+them changes looks, so they are a separate change on the finished catalogue.
 
 ## 1. Establish the effective baseline
 

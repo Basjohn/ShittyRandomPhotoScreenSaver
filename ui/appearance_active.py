@@ -2,8 +2,8 @@
 
 The projections live with their readers (``ui/settings_theme_runtime.py``, ``ui/widget_theme_active.py``), which own
 the subscriptions. This module owns the pair: it resolves both before it publishes either, and puts the first back when
-the second one's listeners fail. Until the stored selections are converted (M4 section 3) the older selection code still
-sets each projection on its own; the active document is then the one that draws that pair.
+the second one's listeners fail. ``ui/appearance_selection.py`` is its one production caller. A tool or test that sets a
+projection on its own still gets a document here: the one that draws that pair.
 """
 from __future__ import annotations
 
@@ -24,14 +24,16 @@ def get_active_appearance() -> AppearanceTheme:
     return _active[2]
 
 
-def activate_appearance(theme: AppearanceTheme) -> bool:
-    """Make ``theme`` the active one; whether anything changed. A failure leaves the previous pair active."""
+def activate_appearance(theme: AppearanceTheme, *, force_refresh: bool = False) -> bool:
+    """Make ``theme`` the active one; whether anything drawn changed. A failure leaves the previous pair active.
+    ``force_refresh`` has the Settings renderers draw an unchanged theme again (the user's own density or borders
+    changed under it)."""
     global _active
     if not isinstance(theme, AppearanceTheme):
         raise TypeError("the active appearance must be an AppearanceTheme")
     settings, widgets = project_appearance(theme)
     before = get_active_settings_theme()
-    changed = set_active_settings_theme(settings)
+    changed = set_active_settings_theme(settings, force_refresh=force_refresh)
     try:
         changed = set_active_widget_theme(widgets) or changed
     except Exception:

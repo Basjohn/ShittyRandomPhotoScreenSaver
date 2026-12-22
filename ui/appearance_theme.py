@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 import json
 import os
 from pathlib import Path
+import re
 from types import MappingProxyType
 from typing import Any
 
@@ -302,8 +303,14 @@ def appearance_from_json(text: str) -> AppearanceTheme:
     return appearance_from_payload(decode_theme_json(text, "Appearance theme"))
 
 
+# A list of plain values, over several lines. No JSON string holds a raw newline, so text never matches.
+_PLAIN_LIST_RE = re.compile(r"\[\n\s+([^\[\]{}]*?)\n\s+\]")
+
+
 def appearance_to_json(theme: AppearanceTheme) -> str:
-    return json.dumps(appearance_to_payload(theme), ensure_ascii=False, indent=2) + "\n"
+    """The document as its file holds it: one line a colour."""
+    text = json.dumps(appearance_to_payload(theme), ensure_ascii=False, indent=2)
+    return _PLAIN_LIST_RE.sub(lambda match: "[" + re.sub(r",\n\s+", ", ", match.group(1)) + "]", text) + "\n"
 
 
 def load_appearance_file(path: str | os.PathLike[str]) -> AppearanceTheme:
@@ -312,11 +319,11 @@ def load_appearance_file(path: str | os.PathLike[str]) -> AppearanceTheme:
 
 
 def save_appearance_file(theme: AppearanceTheme, path: str | os.PathLike[str]) -> Path:
-    """Atomically write one document: a reader sees the old file or the new one."""
+    """Atomically write one document, flushed to the disk: a reader sees the old file or the new one."""
     target = Path(path)
     if target.suffix.lower() != APPEARANCE_FILE_EXTENSION:
         raise ValueError(f"Appearance theme files must use {APPEARANCE_FILE_EXTENSION}")
-    atomic_write_bytes(target, appearance_to_json(theme).encode("utf-8"))
+    atomic_write_bytes(target, appearance_to_json(theme).encode("utf-8"), durable=True)
     return target
 
 

@@ -17,6 +17,7 @@ root here to the one shared ``SRPSS`` folder::
     │   ├── rss/
     │   └── weather.json
     ├── preset_recovery/        (before-images of a failed preset-replacement rollback)
+    ├── themes/                 (the user's own Appearance Themes)
     ├── state/
     │   └── feed_health.json
     └── steam/
@@ -179,6 +180,12 @@ def get_preset_recovery_dir(profile: ProfileRef = None) -> Path:
     """Return ``<app_data>/preset_recovery/`` without touching disk: the before-images of a failed curated-preset
     rollback (``core.visualizer_preset_tree``) live here, durable where ``%TEMP%`` may be emptied."""
     return resolve_app_data_dir(profile) / "preset_recovery"
+
+
+def get_user_themes_dir(profile: ProfileRef = None) -> Path:
+    """Return ``<app_data>/themes/`` without touching disk: the user's own Appearance Themes, shared by the saver and
+    the Dashboard. No installer writes or empties it."""
+    return resolve_app_data_dir(profile) / "themes"
 
 
 def get_steam_dir(profile: ProfileRef = None) -> Path:

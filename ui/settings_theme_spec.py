@@ -295,6 +295,13 @@ class SettingsThemeSpec:
             MappingProxyType(dict(self.gradients)),
         )
 
+    def draws_like(self, other: "SettingsThemeSpec") -> bool:
+        """Whether both draw the same window: the name and the schema version draw nothing."""
+
+        return self is other or (
+            self.backdrop == other.backdrop and self.colors == other.colors and self.shadows == other.shadows
+            and self.gradients == other.gradients and self.values == other.values)
+
     def color(self, token: str) -> Rgba:
         """Return one semantic colour or raise a useful error."""
 
