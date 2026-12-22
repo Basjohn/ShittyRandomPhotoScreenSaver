@@ -2372,7 +2372,9 @@ def _waveform_ribbon() -> ModeSettings:
              'strand_gap':'Quiet → peak filament gaps: how much shows through between the filaments of cloth. They close as '
                           'the sheet turns away. Acts with Filament Body.',
              'strand_sheen':'Quiet → peak filament sheen: how brightly cloth catches the Key Light where it turns '
-                            'through it. Acts with Filament Body.'}
+                            'through it. Acts with Filament Body.',
+             'lattice_light':'Quiet → peak cross threads: the fine diagonal net woven through a ribbon of light. 0 leaves '
+                             'only the filaments that run along it. Acts below half Filament Body.'}
     for name,label,low,high,integer in (
         ('strands','Filament Count',1.,256.,True),('strand_half_width','Filament Fineness',.001,.5,False),
         ('strand_light','Filament Light',0.,8.,False),('strand_warp','Filament Weave',0.,1.,False),
@@ -2388,7 +2390,7 @@ def _waveform_ribbon() -> ModeSettings:
         ('strand_variation','Filament Contrast',0.,1.,False),('cross_curve','Sheet Camber',*SHEET_CAMBER_RANGE,False),
         ('glow','Sheet Glow',0.,4.,False),('hot','White-Hot Cores',0.,1.,False),
         ('strand_body','Filament Body',0.,1.,False),('strand_gap','Filament Gaps',0.,1.,False),
-        ('strand_sheen','Filament Sheen',0.,2.,False)):
+        ('strand_sheen','Filament Sheen',0.,2.,False),('lattice_light','Cross Threads',0.,1.,False)):
         entries.append(Range(prefix+'material_'+name,label+':',low,high,bucket='surface',integer=integer,
                              scale=1 if integer else 1000,decimals=0 if integer else 3,
                              enabled_when=(prefix+'key_enabled',True) if name=='strand_sheen' else (),

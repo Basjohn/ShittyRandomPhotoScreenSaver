@@ -1464,7 +1464,7 @@ class IdentityMirror:
 # --------------------------------------------------------------------------------------------------- the run
 
 from tools.visualizer_replay.reactivity_settings import (
-    acceptance_settings, acceptance_configuration, load_settings_fixture)
+    ADMITTED_SETTINGS_KEYS, acceptance_settings, acceptance_configuration, load_settings_fixture)
 
 
 def normalize_delivery_presentation(mode: str, value: dict) -> dict:
@@ -2177,7 +2177,7 @@ def _without_settings(provenance) -> dict:
 #: The Visualizer keys each store's runs drew from before captures recorded their own (``settings_keys``): written
 #: once, 20 Dec 2026, from the keys every mode read at that head (all stores were captured 19 Dec). Never rewritten;
 #: a run re-captured records its own and stops reading it.
-LEGACY_SETTINGS_KEYS = ROOT / 'tools/baselines/reactivity/settings_keys_20261220.json'
+LEGACY_SETTINGS_KEYS = ADMITTED_SETTINGS_KEYS
 _UNSET = object()
 
 

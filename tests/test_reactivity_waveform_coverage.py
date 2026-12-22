@@ -54,7 +54,9 @@ def test_one_code_owned_program_uses_real_capture_compiler_and_registered_predic
             'strays', 'strays_mirror', 'bursts', 'bursts_mirror', 'floor_prepass',
             'floor', 'ribbon_body', 'ribbon_light', 'waveform_show'} <= names
     # With no shadow cast nothing draws one, so its one value is the only one the record holds and no pass reads.
-    assert program['unread'] == ['ribbon_shadow_u_shadow'] and MODE not in settings.SETTING_EDGES
+    assert program['unread'] == ['ribbon_shadow_u_shadow']
+    assert [edge for edge, moved in settings.SETTING_EDGES[MODE].items() if moved.get('waveform_ribbon_key_shadow')], \
+        'the shadow has a run of its own'
     assert build((*actual[:2], True))['unread'] == []
     monkeypatch.setitem(store.SENTINELS, MODE, ())
     # Reachability only, no sentinel or native admission: the default settings cast no shadow, so without a sentinel that

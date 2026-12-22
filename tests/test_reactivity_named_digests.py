@@ -262,6 +262,19 @@ def test_every_stored_run_holds_no_newer_feature():
         nri.refuse_newer_features(mode, items, document["runs"])
 
 
+def test_the_run_that_moves_every_control_leaves_the_newer_ones_off(monkeypatch):
+    """A setting added after the runs were admitted stays off in the generated run, which moves all the others."""
+    from tools.visualizer_replay import reactivity_settings as settings
+
+    _item, values = _frozen_run(run=settings.GENERATED_RUN)
+    moved = next(k for k in sorted(values) if not _at_off(k, values) and k.startswith("extruded_bubble_") and values[k] != _frozen_run()[1][k])
+    known = settings.admitted_settings_keys("extruded_bubble") - {moved}
+    monkeypatch.setattr(settings, "admitted_settings_keys", lambda _mode: known)
+    _item, later = _frozen_run(run=settings.GENERATED_RUN)
+    _item, base = _frozen_run()
+    assert later[moved] == base[moved] and values[moved] != base[moved]
+
+
 # ------------------------------------------------------------------ --proof bound to the replay's identity
 
 _MODULE = {"abi": 80, "commit": "c" * 40, "sha256": "a" * 64}
