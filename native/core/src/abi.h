@@ -485,4 +485,6 @@
 //    SPIR-V after its vertex packs ("mesh_shader": {"groups": [x, y, z], "task": bool}), drawn in the vertex stage's
 //    place where the device has VK_EXT_mesh_shader; elsewhere the pass draws its vertex form. mesh_shader_counts().
 //    Backward compatible: a program without one draws exactly as before.
-#define SRPSS_NATIVE_CORE_ABI 86
+// 87 (Docs/Tasks/Design/N6_1_Surface.md, 22 Dec): a program may leave up to 64 of its record's fields unread (16 before: Neon
+//    Lake without its rain leaves the rain's fields as well). Backward compatible: nothing else changes.
+#define SRPSS_NATIVE_CORE_ABI 87

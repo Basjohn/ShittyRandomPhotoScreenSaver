@@ -239,6 +239,8 @@ uniform int uBeadCount;        // chains x beads; instances past it are marine s
 uniform float uBeadSize;       // bead size scale
 uniform float uBeadScatter;    // 0 single-file chains .. 1 loose plumes widening as they rise
 uniform float uStreamWander;   // Stream Wander: how far moving water carries a chain off its line (0: none)
+uniform vec4 uBirthFloor;      // the ground the chains rise from: its height, its rise along x and z, and over what height they come in (0: no ground)
+uniform vec4 uBirthEdge;       // where that ground ends: how far in the world's middle lies from its far edge, how that runs along x right and left of it, how far it goes toward the home view
 uniform float uLaneCount;      // how many lanes there are
 uniform float uStreamLanes;    // 0 chains wherever their inlet falls .. 1 gathered into a few lanes near the stream's axis
 uniform float uParticleSpread; // free chains and snow only: 1.0 original physical width
@@ -263,6 +265,11 @@ uint beadHash(uint x) {
 float beadRandom(int index, uint salt) {
     return float(beadHash(uint(index) * 0x9e3779b9u ^ salt * 0x85ebca6bu) & 0xffffffu) / 16777215.0;
 }
+// Over the ledge the chains gather into a few columns, near and far from one another, some full and some thin
+// (as many as Lane Count says, up to these).
+const int COLUMNS = 6;
+const float COLUMN[COLUMNS] = float[COLUMNS](0.13, -0.60, 0.92, -1.10, 0.56, -0.36);
+const int IN_COLUMN[12] = int[12](0, 1, 0, 2, 1, 3, 0, 4, 1, 2, 5, 0);
 void beadInstance() {
     vec3 path = uStreamEnd - uStreamSource;
     float pathLength = length(path);
@@ -287,6 +294,7 @@ void beadInstance() {
         float slot = (float(k) + 0.6 * beadRandom(chain * 977 + k, 4u)) / float(uBeadsPerChain);
 #ifdef EB_CLEAR_GLASS
         slot += uStreamWander * 0.045 * sin(18.8495559 * slot + 6.2832 * beadRandom(chain, 46u));      // bunched
+        if (uBirthFloor.w > 0.0) slot += 2.6 * (beadRandom(chain * 977 + k, 53u) - 0.5) / float(uBeadsPerChain);
 #endif
         float progress = fract(slot + uBeadTravel * scale * mix(0.7, 1.3, beadRandom(chain, 5u)) / cycle
                                + chainMaterialPhase(chain));
@@ -333,6 +341,29 @@ void beadInstance() {
             p += uStreamWander * (across * bend.x + depthAxis * bend.y);
         }
 #endif
+        int drifts = chain;
+        float run = progress, gap = 1.0;
+        if (uBirthFloor.w > 0.0 && uStreamLanes > 0.0) {
+            // A block of its own: the lanes' own sums above must round as they always did. A column bends, drifts and
+            // breaks off by where a bead is, not by how long it has risen, so its chains stay together.
+            int column = IN_COLUMN[chain % 12] % clamp(int(uLaneCount), 1, COLUMNS);
+            vec3 middle = 0.5 * (uStreamSource + uStreamEnd), side = normalize(across - along * dot(across, along)), deep = cross(along, side);
+            float spread = min(uWorldHalf.x, min(uWorldHalf.y * 2.0, uWorldHalf.z)) * 0.5, turn = 6.2832 * beadRandom(column, 47u);
+            float whole = 2.0 * dot(abs(along), uWorldHalf);
+            run = clamp(dot(sourceLine - uWorldCenter, along) / max(whole, 1e-3) + 0.5, 0.0, 1.0);
+            float at = run * whole;
+            vec3 there = middle + along * dot(sourceLine - middle, along)
+                       + side * (COLUMN[column] * spread + (beadRandom(chain, 44u) - 0.5) * 0.45 + (beadRandom(column, 54u) - 0.5) * 0.16 * (at - 0.5 * whole))   // no two lean alike
+                       + deep * ((beadRandom(column, 43u) * 2.0 - 1.0) * spread * 0.6 + (beadRandom(chain, 45u) - 0.5) * 0.45)
+                       + across * (1.15 * (arc + (beadRandom(chain * 977 + k, 7u) - 0.5) * 0.035)
+                                   + uStreamWander * (0.75 * sin(0.43 * at + turn + 0.03 * uBeadTravel) + 0.16 * sin(1.30 * s + phase)))
+                       + depthAxis * ((beadRandom(chain * 977 + k, 8u) - 0.5) * 0.1
+                                      + uStreamWander * (0.55 * cos(0.37 * at + 1.7 * turn) + 0.14 * cos(1.10 * s + 1.3 * phase)));
+            p = mix(p, there, uStreamLanes);
+            drifts = column;
+            gap = smoothstep(0.30, 0.46, beadRandom(chain * 977 + k / 6, 52u))
+                * mix(0.10, 1.0, smoothstep(0.05, 0.34, 0.5 + 0.5 * sin(6.2832 * ((at - uBeadTravel) / mix(2.6, 5.6, beadRandom(column, 56u)) + beadRandom(column, 55u)))));
+        }
         if (uBeadScatter > 0.0) {
             // A plume: each bead's own (Gaussian) place across and in depth, widening as the chain rises. Stable per
             // bead, so the plume flows rather than flickers.
@@ -342,7 +373,7 @@ void beadInstance() {
             p += across * g.x * plume + depthAxis * g.y * plume;
         }
         vec3 undrifted = p;
-        p += chainDisplacement(chain, progress);
+        p += chainDisplacement(drifts, run);
         // A whole-chain lifetime, independent for each stable seed; both population changes and
         // cycling cohorts fade in and out, not jump through integer chain draw-count changes.
         float life = fract(uBeadTravel * 0.035 + beadRandom(chain, 24u));
@@ -365,6 +396,15 @@ void beadInstance() {
             vec3 edge = abs((p - uWorldCenter) / uWorldHalf);
             float boundary = 1.0 - smoothstep(0.9, 1.0, max(edge.x, max(edge.y, edge.z)));
             vOpacity *= ends * boundary;
+        }
+        if (uBirthFloor.w > 0.0) {               // nothing under the ground or half through it: they come in over it
+            float over = p.y - px - uBirthFloor.x - dot(uBirthFloor.yz, p.xz), eyeOver = uEye.y - uBirthFloor.x - dot(uBirthFloor.yz, uEye.xz);
+            vOpacity *= gap;
+            vOpacity *= smoothstep(0.0, uBirthFloor.w, over - 3.6 * uBirthFloor.w * beadRandom(chain, 48u) * beadRandom(chain * 977 + k, 49u));   // no line they all start from
+            if (over < eyeOver) {                // nor against it: a speck of light before the rock looks printed on it
+                vec2 meets = uEye.xz + (p.xz - uEye.xz) * (eyeOver / (eyeOver - over));
+                vOpacity *= 1.0 - smoothstep(-1.5, 1.0, min(meets.y + uBirthEdge.x + uBirthEdge.y * max(meets.x, 0.0) + uBirthEdge.z * min(meets.x, 0.0), uBirthEdge.w - meets.y));
+            }
         }
         aSphere = vec4(p, px);
         aExtra = vec2(beadRandom(chain * 977 + k, 12u), 3.0); // stable environment-lit micro-glass

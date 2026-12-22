@@ -48,7 +48,7 @@ def test_a_scene_off_the_shelf_has_nothing_of_it(monkeypatch, scene):
 
 
 def test_a_shelf_without_leaf_shadows_has_no_map(monkeypatch):
-    assert _of(_drawn(monkeypatch, shelf_shadow=0.0), "shelf") == []
+    assert _of(_drawn(monkeypatch, shelf_shadow=0.0), "shelf_map") == []
     assert _of(_drawn(monkeypatch), "shelf_map")
 
 
@@ -69,6 +69,64 @@ def test_the_fronds_are_cast_before_anything_reads_them(monkeypatch):
     readers = [step for step in plan["passes"] if any(s.texture.startswith(f"{SHELF_MAP}.") for s in getattr(step, "samplers", ()))]
     assert casts and {step.name for step in readers} >= {"kelp_rock", "kelp_leaf"}      # the ledge and the blades behind
     assert max(casts) < min(order.index(step.name) for step in readers)
+
+
+@pytest.mark.parametrize("shadow", [0.0, 1.0])
+def test_the_net_of_light_is_traced_before_the_ledge_reads_it(monkeypatch, shadow):
+    from rendering.gl_programs.extruded_bubble_shelf_net import NET
+
+    passes = _drawn(monkeypatch, shelf_shadow=shadow)["passes"]
+    traced = [i for i, step in enumerate(passes) if getattr(step, "target", None) == NET]
+    readers = [i for i, step in enumerate(passes) if any(s.texture.startswith(NET) for s in getattr(step, "samplers", ()))]
+    assert traced and readers and max(traced) < min(readers)
+    assert _of(_drawn(monkeypatch, kelp_ground="Valley"), NET) == []
+
+
+@pytest.mark.parametrize("shadow", [0.0, 1.0])
+def test_the_broken_front_is_settled_before_it_is_drawn_and_only_on_the_shelf(monkeypatch, shadow):
+    from rendering.gl_programs.extruded_bubble_shelf_slabs import SLABS
+
+    order = [step.name for step in _drawn(monkeypatch, shelf_shadow=shadow)["passes"]]
+    assert order.index("kelp_slabs") < order.index("kelp_slab")
+    valley = _drawn(monkeypatch, kelp_ground="Valley")
+    assert _of(valley, SLABS, "kelp_slab") == []
+
+
+def _bubble(away: float, radius: float, steady: float) -> np.ndarray:
+    row = np.zeros((1, 12), np.float32)
+    row[0, 2], row[0, 3], row[0, 7] = -away, radius, steady
+    return row
+
+
+@pytest.mark.parametrize("away", [0.5, 2.0, 6.0, 40.0])
+def test_a_bubble_near_the_eye_never_fills_the_picture_and_still_breathes(away):
+    tangent = 0.5
+    calm, loud = (shelf.held_small(_bubble(away, radius, 1.0), (0.0, 0.0, 0.0), tangent) for radius in (1.0, 1.3))
+    assert calm[0, 3] / (away * tangent) <= shelf.WIDEST_SEEN * 1.001
+    assert loud[0, 3] / calm[0, 3] == pytest.approx(1.3)            # the music's own share of it is kept
+    assert calm[0, 3] <= 1.0
+
+
+def test_a_bubble_far_off_keeps_its_size_and_nearer_is_never_seen_smaller():
+    seen = [shelf.held_small(_bubble(away, 1.0, 1.0), (0.0, 0.0, 0.0), 0.5)[0, 3] / away for away in (60.0, 20.0, 8.0, 3.0, 1.0)]
+    assert seen[0] * 60.0 == pytest.approx(1.0, abs=0.01)
+    assert seen == sorted(seen)
+
+
+def test_a_bubble_toward_the_pictures_edge_is_eased_smaller_without_a_jump_and_still_breathes():
+    axes = ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
+
+    def seen(high: float, radius: float = 2.0) -> float:            # its share of the picture, ``high`` of the way up it
+        row = _bubble(8.0, radius, 2.0)
+        row[0, 1] = high * 4.0
+        return float(shelf.held_small(row, (0.0, 0.0, 0.0), 0.5, axes=axes, aspect=1.78)[0, 3]) / 4.0
+
+    way = [seen(0.02 * step) for step in range(51)]
+    assert way[0] == pytest.approx(float(shelf.held_small(_bubble(8.0, 2.0, 2.0), (0.0, 0.0, 0.0), 0.5)[0, 3]) / 4.0)
+    assert way[-1] < 0.5 * way[0]
+    assert max(abs(a - b) for a, b in zip(way, way[1:])) < 0.1 * way[0]
+    assert seen(0.7, 4.0) == pytest.approx(2.0 * seen(0.7))         # the music's own share of it is kept there too
+    assert 0.7 + seen(0.7, 4.0) < 1.0                               # swelled to twice its size, it is not cut off
 
 
 def test_a_shadow_keeps_its_edge_while_vrs_is_on(monkeypatch):
@@ -99,24 +157,33 @@ def test_the_sun_stands_where_its_settings_put_it():
     assert fixed["light_place"] == far["light_place"] and fixed["sun_below"] == far["sun_below"]
 
 
-@pytest.mark.parametrize("around, height", [(-75.0, 22.0), (10.0, 60.0), (140.0, 15.0)])
-def test_every_blade_that_can_shadow_the_ledge_lies_in_the_map(around, height):
-    """What the map does not cover is lit: a blade left out of it would lose its shadow at the map's border."""
-    from rendering.gl_programs.extruded_bubble_shelf import SHELF_HEIGHT, SHELF_HIGH, SHELF_LOW, STAND_PLACE
+@pytest.mark.parametrize("way", [(1.0, 0.0), (-0.8, 0.6)])
+@pytest.mark.parametrize("around, height", [(-75.0, 22.0), (10.0, 60.0), (140.0, 15.0), (180.0, 22.0)])
+def test_every_blade_that_can_shadow_the_ledge_lies_in_the_map(around, height, way):
+    """What the map does not cover is lit: a blade left out of it would lose its shadow at the map's border. A blade is
+    tried at every slope, down the current and to both sides, and turned as far round its foot as its shadow is."""
+    from rendering.gl_programs.extruded_bubble_shelf import (
+        BLADE_LONGEST, SHADOW_FAN, SHELF_HEIGHT, SHELF_HIGH, SHELF_LOW, STALK_TALLEST, STAND_PLACE)
 
     sun = shelf._toward(np.radians(around), np.radians(height))
     place = np.asarray(shelf.shelf_fit(sun, 1.0, 1.0).place, float).reshape(4, 4, order="F")
     x, y, z = sun
+    beside = np.array([-z, x]) / np.hypot(x, z)
     checked = 0
-    for up in np.linspace(0.0, 9.0 - SHELF_HEIGHT, 14):      # from the ledge to the surface, a blade's reach to each side
-        for aside in ((0.0, 0.0), (6.0, 0.0), (-6.0, 0.0), (0.0, 6.0), (0.0, -6.0)):
-            point = np.array([STAND_PLACE[0] + aside[0], SHELF_HEIGHT + up, STAND_PLACE[1] + aside[1], 1.0])
-            lands = point[0] - x / y * up, point[2] - z / y * up
-            if not all(low <= at <= high for low, at, high in zip(SHELF_LOW, lands, SHELF_HIGH)):
-                continue
-            seen = (place @ point)[:3]
-            assert np.all(seen > 0.0) and np.all(seen < 1.0), (up, aside, seen)
-            checked += 1
+    for slope in np.radians(np.linspace(0.0, 90.0, 13)):
+        for share in (0.25, 0.5, 0.75, 1.0):
+            up = STALK_TALLEST + share * BLADE_LONGEST * np.sin(slope)
+            for side in (0.0, 90.0, -90.0):
+                turn = np.arctan2(way[1], way[0]) + np.radians(side)
+                out = share * BLADE_LONGEST * np.cos(slope) * np.array([np.cos(turn), np.sin(turn)])
+                for fan in (-SHADOW_FAN, 0.0, SHADOW_FAN):
+                    at = np.array(STAND_PLACE) + out + fan * up * beside
+                    lands = at[0] - x / y * up, at[1] - z / y * up
+                    if up > 9.0 - SHELF_HEIGHT or not all(low <= v <= high for low, v, high in zip(SHELF_LOW, lands, SHELF_HIGH)):
+                        continue
+                    seen = (place @ np.array([at[0], SHELF_HEIGHT + up, at[1], 1.0]))[:3]
+                    assert np.all(seen > 0.0) and np.all(seen < 1.0), (up, at, seen)
+                    checked += 1
     assert checked
 
 

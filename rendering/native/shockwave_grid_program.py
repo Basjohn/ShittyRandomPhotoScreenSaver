@@ -33,6 +33,8 @@ import contextlib
 from array import array
 from typing import Any
 
+from core.surface_field import SLOTS
+
 #: The targets: the scene, and the shafts' two half-size levels.
 SCENE, SHAFTS_A, SHAFTS_B = "scene", "shafts_a", "shafts_b"
 #: The item's meshes: the basin's triangles, the marks' corners with their lattice, the sky's two triangles.
@@ -49,7 +51,10 @@ SKY_MAP = "sky_map_image"
 MARK_CORNERS = (0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0)
 #: The events' storage block in the packs and the record's stream that fills it.
 EVENTS = (("ShockwaveEvents", "events"),)
-_VARIANT_FIELDS = ("samples", "glow", "sky", "sun", "rays", "marks", "lines", "reflection", "grown")
+#: What the struck water and the rain over it read (``neon_rain``): of the record, and of the settings.
+FIELD_FIELDS = ("field_steps", *(f"field_slot_{slot}" for slot in range(SLOTS)), "u_field_rain", "u_field_hits")
+FIELD_SETTINGS = ("u_field_grid", "u_field_wave", "u_field_seed", "rain_look")
+_VARIANT_FIELDS = ("samples", "glow", "sky", "sun", "rays", "marks", "lines", "reflection", "grown", "rain")
 #: The scene's samples whatever the tier asks for, while ``single_sampled`` holds (None: the tier's).
 _SAMPLES_HELD: int | None = None
 
@@ -71,7 +76,7 @@ def single_sampled():
 
 def variant_of_parameters(parameters) -> tuple:
     """The program variant of the Settings: (samples, Glow above 0, Sky on, Sun on, the rays admitted, a marks style,
-    Water Lines above 0, Reflection above 0, a grown grid). The samples are one while ``single_sampled`` holds."""
+    Water Lines above 0, Reflection above 0, a grown grid, Rain above 0). The samples are one while ``single_sampled`` holds."""
     from rendering.quick.visualizer.implementation_values import parameter
     from rendering.quick.visualizer.implementations import shockwave_grid as ng
 
@@ -82,7 +87,8 @@ def variant_of_parameters(parameters) -> tuple:
             bool(parameter(parameters, "shockwave_grid_sun_enabled")), bool(ng._rays_admitted(parameters)),
             bool(ng._wire_display(parameters) & 2), bool(ng.water_lines_amount(parameters) > 0.0),
             bool(float(parameter(parameters, "shockwave_grid_water_reflection")) > 0.0),
-            parameter(parameters, "shockwave_grid_terrain").get("delta") is not None)
+            parameter(parameters, "shockwave_grid_terrain").get("delta") is not None,
+            bool(float(parameter(parameters, "shockwave_grid_rain")) > 0.0))
 
 
 def variant_of(snapshot: Any) -> tuple:
@@ -114,6 +120,8 @@ def reads(variant: tuple) -> frozenset:
         names |= {"shaft_on", member_name(RAYS_PROGRAM, "uLight"), member_name(RAYS_PROGRAM, "uReach"),
                   "u_shaft_colour"}
     names.add("sky_map")
+    if v["rain"]:
+        names |= {*FIELD_FIELDS, *FIELD_SETTINGS}
     if v["glow"]:
         names.add("u_bloom_strength")
     if v["glow"] or v["rays"]:
@@ -136,7 +144,7 @@ def program(variant: tuple) -> dict:
         PassGeometry, PassOutput, PassSampler, StorageImage, TargetAttachment,
     )
     from rendering.native.shockwave_grid_shaders import (
-        fragment_pack_name, growth_pack_name, pack, pass_name, rays_pack_name, shore_pack_name, sky_map_pack_name,
+        field_pack_name, fragment_pack_name, growth_pack_name, pack, pass_name, rain_pack_names, rays_pack_name, shore_pack_name, sky_map_pack_name,
         vertex_pack_name)
     from rendering.gl_programs.neon_celestial import NEON_SKY_MAP_SIZE
     from rendering.gl_programs.neon_shore import NEON_SHORE_SIZE, shore_groups
@@ -162,10 +170,10 @@ def program(variant: tuple) -> dict:
 
     drawn = outputs(PassOutput(True, "alpha"), PassOutput(True, "additive"))
 
-    def scene(program_key, variant_key, geometry, *, attachments=drawn, depth=None, write=False, when="drawn"):
+    def scene(program_key, variant_key, geometry, *, attachments=drawn, depth=None, write=False, when="drawn", rained=False):
         return ModePass(pass_name(program_key, variant_key),
-                        pack(fragment_pack_name(program_key, variant_key, grown=grown, emission=glow)), "alpha",
-                        samplers=terrain + (mirrored if program_key == "basin" else ()), target=SCENE,
+                        pack(fragment_pack_name(program_key, variant_key, grown=grown, emission=glow, rained=rained)), "alpha",
+                        samplers=terrain + (mirrored if program_key == "basin" else ()) + (struck if rained else ()), target=SCENE,
                         outputs=attachments, depth_test=depth, depth_write=write, geometry=geometry, when=when)
 
     def vertex(program_key, variant_key):
@@ -202,6 +210,17 @@ def program(variant: tuple) -> dict:
     # The sky the lake mirrors, drawn again only when something in it changed (``sky_map``: one number while Sky is off).
     passes.append(ComputePass("sky_map", pack(sky_map_pack_name(grown=grown)), groups=sky_map_groups(),
                               trigger="sky_map", bindings=(ComputeBinding("uMap", SKY_MAP, "image", "write"),)))
+    # The water the rain strikes (``neon_rain``), stepped by what the record says is due.
+    buffers, images, struck = [], [], ()
+    if v["rain"]:
+        from rendering.gl_programs.neon_struck_water import FIELD
+        from rendering.gl_programs.surface_field import field_entries, field_storage
+
+        passes += field_entries(pack(field_pack_name("strike")), [pack(field_pack_name(f"first_{k}")) for k in range(SLOTS)],
+                                pack(field_pack_name("second")), pack(field_pack_name("shape")),
+                                (PassSampler("uShoreMap", SHORE, **linear),))
+        buffers, images = field_storage(FIELD)
+        struck = (PassSampler("uFieldShape", "field_shape", **linear),)
     if prepared:
         passes.append(scene("basin", "prepass", basin("prepass"),
                             attachments=outputs(PassOutput(False), PassOutput(False)), depth="less", write=True))
@@ -218,7 +237,7 @@ def program(variant: tuple) -> dict:
     # depth stands there already but for PREPASS_BEHIND. A write there would be no pixel's, and beside the surface
     # shader's discard it can hold the depth test back past that heavy shader (box 8.3).
     passes.append(scene("basin", "surface", basin("surface"), depth="less_equal" if prepared else "less",
-                        write=not prepared))
+                        write=not prepared, rained=v["rain"]))
     if v["marks"]:
         passes.append(scene("basin", "marks", marks("marks"), depth="less_equal"))
     passes.append(scene("skyline", "skyline",
@@ -226,6 +245,17 @@ def program(variant: tuple) -> dict:
                         depth="less_equal"))
     if v["sun"]:
         passes.append(scene("sky", "body", sky, depth="less_equal"))
+    if v["rain"]:
+        from rendering.gl_programs.neon_rain import DRAWS, OF_FIELD, ON_LAKE
+
+        for name, (vertices, instances, topology) in DRAWS.items():
+            stage, own = rain_pack_names(name, emission=glow)
+            passes.append(ModePass(
+                f"rain_{name}", pack(own), "alpha", target=SCENE, outputs=drawn, depth_test="less_equal", when="drawn",
+                samplers=mirrored if name in OF_FIELD else (),
+                geometry=PassGeometry(pack(stage), topology=topology, vertices=vertices, instances=instances,
+                                      storage=((("FieldStrikes", "field_strikes"),) if name in OF_FIELD else ())
+                                      + (EVENTS if name in ON_LAKE else ()))))
     if rays:
         passes.append(scene("sky", "shaft_source", sky, depth="less_equal", when="shaft_on",
                             attachments=outputs(PassOutput(False), PassOutput(False), PassOutput(True, replace))))
@@ -254,12 +284,12 @@ def program(variant: tuple) -> dict:
         targets += [ModeTarget(name, (TargetAttachment("colour", "r16f"),), size=(1, 1), allocation="exact")
                     for name in (SHAFTS_A, SHAFTS_B)]
     return {"passes": passes, "targets": targets,
-            "streams": [ModeStream("events", "events", "storage", used="events_floats")], "buffers": [],
+            "streams": [ModeStream("events", "events", "storage", used="events_floats")], "buffers": list(buffers),
             "images": [StorageImage(GROWTH_CLIMBED, GROWTH_BLOCK, "rgba32f"),
                        StorageImage(GROWTH_SITES, growth_image_size(), "rgba32f"),
                        *(StorageImage(name, (NEON_SHORE_SIZE, NEON_SHORE_SIZE), "r32f")
                          for name in (SHORE_LEVEL, SHORE_EDGE, SHORE)),
-                       StorageImage(SKY_MAP, (NEON_SKY_MAP_SIZE, NEON_SKY_MAP_SIZE), "rgba16f")],
+                       StorageImage(SKY_MAP, (NEON_SKY_MAP_SIZE, NEON_SKY_MAP_SIZE), "rgba16f"), *images],
             "unread": unread(variant)}
 
 

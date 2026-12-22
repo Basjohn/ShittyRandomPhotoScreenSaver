@@ -21,6 +21,7 @@ _SOURCE_ROOTS = (
 )
 _SOURCE_SUFFIXES = frozenset({
     ".py", ".qml", ".js", ".json", ".qrc", ".rcc", ".frag", ".vert", ".qsb",
+    ".mesh", ".task", ".spv",
     ".geom", ".glsl", ".png", ".svg", ".jpg", ".jpeg", ".webp",
     ".ogg", ".mp3", ".ico", ".ttf", ".otf", ".wav", ".xml",
 })

@@ -3066,13 +3066,15 @@ bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &pack
     for (const QJsonValue &entry : declared) {
         const QJsonObject e = entry.toObject();
         const bool vertex = e.value(QStringLiteral("vertex")).toBool(false);
+        const QJsonObject mesh = e.value(QStringLiteral("mesh_shader")).toObject(); // ABI 86: its stages' SPIR-V
         expectedPacks += 1 + (vertex ? 1 : 0) + (vertex && e.contains(QStringLiteral("batches")) ? 1 : 0)
+            + (vertex && !mesh.isEmpty() ? 1 + (mesh.value(QStringLiteral("task")).toBool(false) ? 1 : 0) : 0)
             + (e.value(QStringLiteral("sorted")).toBool(false) ? 1 : 0); // N3.4: a transparent pass's sorted pack
     }
     if (packs.size() != expectedPacks) {
         *error = QStringLiteral("%1 pass(es) declared, %2 pack(s) given, %3 expected (a fragment pack a pass; a vertex "
                                 "pack after it for a pass with \"vertex\": true, a draw-parameters pack after that for "
-                                "a batched one, and a sorted pack last for a transparent one)").arg(declared.size())
+                                "a batched one, a mesh shader's stages, and a sorted pack last for a transparent one)").arg(declared.size())
                      .arg(packs.size()).arg(expectedPacks);
         return false;
     }

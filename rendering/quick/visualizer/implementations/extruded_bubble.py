@@ -105,7 +105,7 @@ def _common(knobs, *, view_to_world, tan, time, surface_travel, rays, streak, ey
         "uLightingScene": float(knobs["lighting_scene"]), "uBeamWidth": float(knobs["beam_width"]),
         "uWorldCenter": WORLD_CENTER, "uWorldHalf": WORLD_HALF,
         "uFanReach": float(knobs.get("fan_reach", 0.6)),
-        "uSpecks": 0.0, "uLightPower": float(knobs.get("light_power", 0.0)),
+        "uLightPower": float(knobs.get("light_power", 0.0)),
         "uGlintPower": float(knobs.get("glint_power", 0.0)), "uProbeFill": float(knobs.get("probe_fill", 0.0)),
         "uGlintSharp": float(knobs.get("glint_sharp", 6000.0)), "uStreak": _floats(streak),
         "uSparkle": float(knobs.get("sparkle", 0.0)), "uLightColour": _floats(knobs["light"]),

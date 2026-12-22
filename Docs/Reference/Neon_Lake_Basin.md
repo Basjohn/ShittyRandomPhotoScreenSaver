@@ -567,6 +567,14 @@ for the music.
   Preset 3 0.90, Preset 4 0.87, Preset 5 0.93: each place reads one image instead of a four-sample box over the cubic.
 Tests: `tests/test_neon_shore.py`. Evidence: `.artifacts/evidence/visualizers/shockwave_grid/20261217_shore/`.
 
+**Rain on the lake** (`rendering/gl_programs/neon_rain.py`, `neon_struck_water.py`, 22 Dec 2026, a candidate). With Rain
+above 0 the water is a simulated surface ([N6.1](../Tasks/Design/N6_1_Surface.md)): drops strike it, their rings run
+out, cross and come back off the shore, and each beat lands as a large drop. Strikes that stand up are crowns, no two
+alike, most of them low and soft. The lake's calm-evening glints and Water Lines' ripple shimmer rest under rain, and
+mist lies over the far water. At 0 none of it exists: no field, no draws, the same picture as before. Preset 7, Rainfall
+Echo. Tests: `tests/test_surface_field.py`, `tests/test_native_neon_lake_program.py`; on the GPU
+`native/core/python/surface_field_check.py`.
+
 **The sky the lake mirrors** (`rendering/gl_programs/neon_sky_map.py`, 17 Dec 2026). Glass and water used to make the
 sky again for every mirrored ray, five times a fragment on rough glass; that was half of Preset 3's frame. Now one
 compute entry of the native core draws it for every direction into a 256 x 256 map (octahedral, its edge folded onto

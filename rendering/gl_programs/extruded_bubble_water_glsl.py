@@ -28,6 +28,27 @@ vec3 basinMedium(vec3 ray, float shafts) {
 }
 """
 
+#: What carries the surface's waves, a unit of travel (x, z): added to the place looked up, so they move against it. A
+#: constant of the text, not a value: as a value it draws a few pixels of the other scenes a level apart.
+SURFACE_WAY = (0.9, 0.35)
+SURFACE_WAY_GLSL = f"#define SURFACE_WAY vec2({SURFACE_WAY[0]}, {SURFACE_WAY[1]})"
+
+
+#: How the wavelets under a light with a place drift: sizes in turn one way and back.
+_PLACED_DRIFT = "(m * hit) * stretch + vec2(0.31, 0.17) * t * (i % 2 == 0 ? 1.0 : -0.8) / sqrt(wave)"
+#: The same waves at the same paces, all down the current (0.44: how far that drift carries a wave one unit long).
+_CURRENT_DRIFT = "(m * (hit + uSurfaceWay * t * 0.44 * sqrt(wave) * (i % 2 == 0 ? 1.0 : 0.8))) * stretch"
+
+
+def current_surface(text: str) -> str:
+    """A water text whose surface travels down the scene's own current (``uSurfaceWay``), where kelp leans with it: the far
+    sun's waves (``SURFACE_WAY``) and those under a light with a place."""
+    for own, current in ((SURFACE_WAY_GLSL, "#define SURFACE_WAY uSurfaceWay"), (_PLACED_DRIFT, _CURRENT_DRIFT)):
+        if text.count(own) != 1:
+            raise ValueError(f"a water text says once which way its surface goes: {own}")
+        text = text.replace(own, current)
+    return text
+
 COMMON = FRAMED_CAMERA_GLSL + """
 // The angle round the scene jumps from +pi to -pi directly behind the start view, so a pattern laid out by it breaks
 // there on a straight line. Near that line a second reading counts on past pi and the two are blended over it
@@ -40,6 +61,7 @@ uniform vec2 uTan;
 uniform vec2 uLensShift;
 uniform float uTime;
 uniform float uSurfaceTravel;
+uniform vec2 uSurfaceWay;       // SURFACE_WAY where kelp stands in the scene: down the current it leans with (``current_surface``)
 uniform vec3 uSun;
 uniform vec3 uSunBelow;
 uniform vec3 uLightSource;  // real physical deep-light position
@@ -81,7 +103,6 @@ uniform vec3 uDustAcross;
 uniform vec3 uDustBands;        // band frequency, world unit, how far the dust gathers into the particle bands (0..1)
 uniform float uRayFocus;
 uniform float uRayCut;          // beam density below which water stays clear
-uniform float uSpecks;          // particulate density in the water
 uniform float uProbeMode;       // 1 while drawn into the scene probe
 uniform float uLightPower;      // the light itself, seen directly (deep scenes)
 uniform float uGlintPower;      // the sun as only reflections see it
@@ -94,6 +115,7 @@ uniform float uFilm;            // soap-film tint strength
 uniform vec2 uFilmRange;        // film thickness range, nm
 uniform float uCrisp;           // 0 softly focused (mocks 1-4) .. 1 crisp (abyss, sixth mock)
 #define SURFACE_Y uSurfaceY
+""" + SURFACE_WAY_GLSL + """
 vec3 equirectDirection(vec2 uv) {
     float lon = (uv.x - 0.5) * 6.28318530718, lat = (uv.y - 0.5) * 3.14159265359;
     return vec3(sin(lon) * cos(lat), sin(lat), -cos(lon) * cos(lat));
@@ -105,7 +127,7 @@ float rippleHeight(vec2 p, float t, float footprint) {
     vec2 q = p;
     for (int i = 0; i < 6; ++i) {
         float fade = 1.0 - smoothstep(0.35, 0.8, footprint / wavelength);
-        vec2 drift = vec2(0.9, 0.35) * t * (0.6 + 0.25 * float(i));
+        vec2 drift = SURFACE_WAY * t * (0.6 + 0.25 * float(i));
         h += amplitude * fade * (skyNoise2((q + drift) / wavelength * vec2(1.0, 1.7), 90u + uint(i)) - 0.5);
         amplitude *= 0.55;
         wavelength *= 0.52;
@@ -181,7 +203,7 @@ vec3 waveletNormal(vec2 p, float t, float footprint) {
         if (keep <= 0.0) break;
         mat2 m = mat2(cos(turn), sin(turn), -sin(turn), cos(turn));
         vec2 stretch = vec2(1.0, 1.35) / wave;
-        vec3 w = placedWave((m * (p + vec2(0.9, 0.35) * t * (0.6 + 0.25 * float(i)))) * stretch + 5.7 * float(i), 941u + uint(i));
+        vec3 w = placedWave((m * (p + SURFACE_WAY * t * (0.6 + 0.25 * float(i)))) * stretch + 5.7 * float(i), 941u + uint(i));
         rise += amplitude * keep * ((w.yz * stretch) * m);
         amplitude *= 0.55; wave *= 0.52; turn += 0.9;
     }
@@ -238,39 +260,6 @@ vec3 basinWater(vec3 ray, vec3 rayOrigin, float detail, float shafts) {
 }
 """
 
-SPECKS_GLSL = """
-float speckLayer(vec2 px, float cell, float size, float density, uint salt, out float hue) {
-    vec2 id = floor(px / cell);
-    float h = sceneRandom(uint(int(id.x) + 65536) * 0x8da6b343u ^ uint(int(id.y) + 65536) * 0xd8163841u, salt, 5u);
-    vec2 centre = (id + 0.2 + 0.6 * vec2(fract(h * 57.31), fract(h * 91.17))) * cell;
-    float d = distance(px, centre);
-    hue = fract(h * 23.7);
-    float lit = step(1.0 - density, fract(h * 7.91));
-    return lit * exp(-d * d / (size * size)) * (0.35 + 0.65 * fract(h * 13.3));
-}
-// The particulate seen along a view ray at an angle round the scene: (light-coloured, neutral) amounts.
-vec2 waterSpecksAt(float around, vec3 ray, vec2 framePx) {
-    float pxPerRadian = framePx.y / (2.0 * uTan.y);
-    vec2 angular = vec2(around, asin(clamp(ray.y, -1.0, 1.0))) * pxPerRadian;
-    vec2 along = normalize(uStreak + vec2(1e-4));
-    vec2 rotated = vec2(dot(angular, along), dot(angular, vec2(-along.y, along.x)));
-    float cloud = skyFbm2(rotated * vec2(0.0018, 0.008) + vec2(uTime * 0.01, 0.0), 4, 131u);
-    float clouds = smoothstep(0.35, 0.75, cloud);
-    float density = uSpecks * (0.12 + 0.88 * clouds);
-    float hueA, hueB, hueC;
-    float a = speckLayer(angular, 7.0, 0.55, density * 0.55, 141u, hueA);
-    float b = speckLayer(angular + 3.1, 13.0, 0.9, density * 0.45, 149u, hueB);
-    float c = speckLayer(angular + 7.7, 31.0, 2.6, density * 0.35, 151u, hueC) * 0.35;
-    float warm = a * step(0.3, hueA) + b * step(0.25, hueB) + c * step(0.3, hueC);
-    float cool = a * (1.0 - step(0.3, hueA)) + b * (1.0 - step(0.25, hueB)) + c * (1.0 - step(0.3, hueC));
-    return vec2(warm, cool) * (0.6 + 0.6 * clouds);
-}
-vec2 waterSpecks(vec3 ray, vec2 framePx) {
-    vec2 specks = waterSpecksAt(atan(ray.x, -ray.z), ray, framePx);
-    float behind = aroundBehind(ray);
-    return behind > 0.0 ? mix(specks, waterSpecksAt(aroundOn(ray), ray, framePx), behind) : specks;
-}
-"""
 SHAFT_SAMPLING_GLSL = """
 vec2 shaftContentOrigin(vec2 allocation, vec2 content) {
 #ifdef SRPSS_NATIVE_CORE
@@ -286,7 +275,7 @@ vec2 shaftSampleUv(vec2 contentUv, vec2 allocation, vec2 content) {
     return clamp(uv, (origin + 0.5) / allocation, (origin + content - 0.5) / allocation);
 }
 """
-_BACKDROP_BODY = ("uniform vec2 uFrameSize;\n" + SCENE3D_OPTICS_GLSL + SCENE3D_WATER_GLSL + COMMON
+_BACKDROP_BODY = ("uniform vec2 uFrameSize;\nuniform float uCardHeight;   // the card's own pixels: a scaled scene draws fewer\n" + SCENE3D_OPTICS_GLSL + SCENE3D_WATER_GLSL + COMMON
                   + SRPSS_CONVENTIONS_FRAGMENT_GLSL + SHAFT_SAMPLING_GLSL + """
 // The dust's clouds and the streaks inside them, seen at an angle round the scene: (cloud, streaks).
 vec2 dustAngles(float around, vec3 ray) {           // the view's angles turned to run along the stream
@@ -299,10 +288,10 @@ vec2 dustNoise(float around, vec3 ray) {
     return vec2(skyFbm2(rotated * vec2(1.6, 6.5) + vec2(uTime * 0.02, 0.0), 5, 67u),
                 skyFbm2(rotated * vec2(3.5, 24.0) + vec2(uTime * 0.03, 0.0), 4, 71u));
 }
-// Ember Grain's patterns at an angle round the scene: (strands, spark, torn, grit). Sized in pixels (a few px),
+// Ember Grain's patterns at an angle round the scene: (strands, spark, torn, grit). Sized in the card's pixels (a few),
 // filaments run along the stream; all drift with the water. ``body`` is how thick the smoke is there.
 vec4 emberGrainAt(float around, vec3 ray, float body) {
-    float pxPerRadian = uFrameSize.y / (2.0 * uTan.y);
+    float pxPerRadian = uCardHeight / (2.0 * uTan.y);
     vec2 px = dustAngles(around, ray) * pxPerRadian + vec2(uTime * 6.0, 0.0);
     // Wisps: thin smoke strands drawn out along the stream (tens of px long, a few px across).
     float strands = smoothstep(0.48, 0.82, skyFbm2(px * vec2(0.011, 0.07), 4, 79u));
@@ -335,7 +324,7 @@ void main() {
     shafts *= mix(1.0, pow(max(dot(ray, uSunBelow), 0.0), beamFocus) * 3.0, uRayFocus * (1.0-uLightingScene));
     vec3 colour = basinWater(ray, rayOrigin, 1.0, shafts);
     if (uMist > 0.0) {
-        float haze = pow(1.0 - abs(ray.y), 3.0);
+        float haze = pow(max(1.0 - abs(ray.y), 0.0), 3.0);
         float drift = skyFbm2(vec2(atan(ray.x, -ray.z) * 2.5, ray.y * 3.0) + vec2(uTime * 0.01, 0.0), 3, 61u);
         float behind = aroundBehind(ray);
         if (behind > 0.0) drift = mix(drift, skyFbm2(vec2(aroundOn(ray) * 2.5, ray.y * 3.0) + vec2(uTime * 0.01, 0.0), 3, 61u), behind);

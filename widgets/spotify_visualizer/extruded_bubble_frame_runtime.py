@@ -51,6 +51,8 @@ def controls_from_parameters(parameters) -> ExtrudedBubbleControls:
         low, high = parameters[key]
         return float(low) * scale, float(high) * scale
 
+    from rendering.native.extruded_bubble_shelf import ledge
+
     stream_path = admit_path(parameters["extruded_bubble_stream_direction"], [0., 0.], "stream")
     vector = direction_of(stream_path)
     stream_angles = (math.degrees(math.atan2(vector[0], vector[1])),
@@ -68,6 +70,7 @@ def controls_from_parameters(parameters) -> ExtrudedBubbleControls:
         bubble_spread=float(parameters["extruded_bubble_bubble_spread"]),
         emission_geometry=str(parameters["extruded_bubble_emission_geometry"]),
         surface_scene=str(parameters["extruded_bubble_light_type"]) == "Sunlit Surface",
+        floor=ledge(parameters),
         stream_direction=stream_angles,
         stream_path=stream_path,
         stream_speed=pair("extruded_bubble_stream_speed", STREAM_SPEED_FULL),

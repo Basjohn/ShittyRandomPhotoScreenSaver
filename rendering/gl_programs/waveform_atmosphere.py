@@ -26,7 +26,7 @@ _PACKET_FIELD='''
 void packetField(float x,int owner,out vec4 shape,out vec4 light) {
     float local=(uFieldSide<0.0?-x:x)-uFieldOrigin.x;
         shape=vec4(0);light=vec4(0);
-        if(owner<int(uFieldOrigin.w) && min(paths[owner].colourA.a,paths[owner].colourB.a)>0.0) {
+        if(owner<int(uFieldOrigin.w) && paths[owner].colourA.a>0.0) {
             int last=int(paths[owner].meta.x)-1;
             if(last>0) {
                 float tail=continuationAnchor(owner,true),head=continuationAnchor(owner,false);

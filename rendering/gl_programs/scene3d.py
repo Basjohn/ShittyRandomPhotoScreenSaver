@@ -308,7 +308,7 @@ vec3 sceneShade(vec3 albedo, vec3 normal, vec3 world, float ambient, float specu
     vec3 view = normalize(vec3(0.0, 0.0, SCENE_CAMERA) - world);
     float diffuse = max(dot(normal, SCENE_KEY), 0.0);
     float highlight = pow(max(dot(normal, normalize(SCENE_KEY + view)), 0.0), shininess);
-    float fresnel = pow(1.0 - max(dot(normal, view), 0.0), 5.0);
+    float fresnel = pow(max(1.0 - max(dot(normal, view), 0.0), 0.0), 5.0);
     return albedo * (ambient + (1.0 - ambient) * diffuse) + vec3(specular * highlight + rim * fresnel);
 }}
 
@@ -331,7 +331,7 @@ vec3 sceneEnvironment(sampler2D environment, vec2 uv, float roughness) {{
 // points, weighted by Fresnel from reflectance (facing) to 1 (grazing).
 vec3 sceneEnvironmentLight(sampler2D environment, vec3 normal, vec3 view, float roughness, float reflectance) {{
     vec3 ray = reflect(-view, normal);
-    float fresnel = reflectance + (1.0 - reflectance) * pow(1.0 - max(dot(normal, view), 0.0), 5.0);
+    float fresnel = reflectance + (1.0 - reflectance) * pow(max(1.0 - max(dot(normal, view), 0.0), 0.0), 5.0);
     return sceneEnvironment(environment, sceneReflectionUv(ray), roughness) * fresnel;
 }}
 

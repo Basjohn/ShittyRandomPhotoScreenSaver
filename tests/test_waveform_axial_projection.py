@@ -16,7 +16,7 @@ import numpy as np
 import pytest
 
 from core.ribbon_continuation import frustum_axial_span
-from core.waveform_ribbon_view import (AXIAL_REST, MIRROR_PLANE_Y, PACKET_REST, axial_clip, axial_share, axial_w_row,
+from core.waveform_ribbon_view import (AXIAL_REST, DEPTH_LEAN, MIRROR_PLANE_Y, PACKET_REST, axial_clip, axial_share, axial_w_row, depth_drawn,
                                        physical_view, visible_span)
 from rendering.gl_programs.reflection import mirror_matrix
 from tests._visualizer_frozen_settings import frozen_visualizer_settings
@@ -204,3 +204,43 @@ def test_the_culled_span_holds_every_drawn_point_at_any_turn(degrees):
     drawn = axial_clip(matrix, points)
     shown = points[np.all(np.abs(drawn[:, :3]) <= drawn[:, 3:4], axis=1), 0]
     assert len(shown) and low - 1e-6 <= shown.min() and shown.max() <= high + 1e-6
+
+
+@pytest.mark.parametrize('turn', (-1.28, -.6, .3, 1.))
+def test_a_turned_camera_never_sees_a_ribbon_lean_past_its_own_length(turn):
+    """Seen from the side a ribbon's swing in depth, as large as its height, folded every crest over itself: the waves
+    stood as a row of pinched arches (operator, 22 Dec: "why is there this pattern instead of ribbon shape?")."""
+    matrix, (low, high) = _camera(turn, 16/9)
+    x = np.linspace(low, high, 200)
+    share = depth_drawn(matrix, x)
+
+    def at(x, depth):
+        return _ndc_x(axial_clip(matrix, np.c_[x, np.full_like(x, AXIAL_REST[0]), AXIAL_REST[1]+depth+0.*x]))
+    if axial_share(matrix) == 1.:                           # the picture moves as the drawn frame does
+        lean = np.abs((at(x, 1e-3)-at(x, -1e-3))/(at(x+1e-3, 0*x)-at(x-1e-3, 0*x)))
+        assert (lean.max() > DEPTH_LEAN or abs(turn) < .5) and (lean*share).max() <= DEPTH_LEAN+.02
+    assert (share > 0.).all() and (share <= 1.).all() and np.abs(np.diff(share)).max() < .05
+
+
+def test_an_unturned_camera_and_one_along_the_ribbons_draw_the_whole_depth():
+    x = np.linspace(-20., 20., 9)
+    assert depth_drawn(_camera(0., 16/9)[0], x) == 1.
+    assert np.all(depth_drawn(_camera(90/35, 16/9)[0], x) == 1.)
+
+
+def test_the_turn_changes_the_depth_alone():
+    """What the music moves, the heights, is the same from every side."""
+    from core.waveform_ribbon_dynamics import KNOT_ROWS, WaveformDynamics
+    from tests.test_waveform_ribbon_dynamics import controls
+
+    def rows(turn):
+        matrix, (low, high) = _camera(turn, 16/9)
+        model = WaveformDynamics(controls())
+        for tick in range(180):
+            model.advance(1/90, bands=(.6, .4, .3), intensity=.6, presence=1., hit=float(tick % 40 == 0),
+                          view_span=(-16., 16., None, tuple(map(tuple, matrix.tolist()))))
+        packet = model.snapshot().packet
+        return np.frombuffer(packet.payload, np.float32).reshape(packet.instances, -1, 4)[:, 4::KNOT_ROWS]
+    front, turned = rows(0.), rows(-.6)
+    np.testing.assert_allclose(turned[:, :, [0, 1, 3]], front[:, :, [0, 1, 3]], atol=1e-5)
+    assert np.ptp(turned[0, :, 2]) < .8*np.ptp(front[0, :, 2])

@@ -269,6 +269,10 @@ class ClipLoadJob:
             self._complete(None, self._process.errorString() or "analysis process failed")
 
     def _on_finished(self, code: int, _status) -> None:
+        import shiboken6
+        if not shiboken6.isValid(self._process):            # the QProcess went with the app (quit)
+            self._tree.close()
+            return
         if self._cancelled:
             self._complete()
             return

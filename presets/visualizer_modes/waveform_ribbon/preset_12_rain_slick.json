@@ -52,14 +52,14 @@
           0.12
         ],
         "waveform_ribbon_breathing": 0.7,
-        "waveform_ribbon_camera_depth": 0.5,
-        "waveform_ribbon_camera_fov": 8,
+        "waveform_ribbon_camera_depth": 0.9,
+        "waveform_ribbon_camera_fov": 4,
         "waveform_ribbon_camera_position": [
           0.0,
           0.0,
           0.0
         ],
-        "waveform_ribbon_camera_raise": 8,
+        "waveform_ribbon_camera_raise": 4,
         "waveform_ribbon_camera_shift": 0.0,
         "waveform_ribbon_colour": [
           0.0,
@@ -87,11 +87,11 @@
         "waveform_ribbon_floor_contrast": 3.5,
         "waveform_ribbon_floor_give": 0.0,
         "waveform_ribbon_floor_glow_limit": 0.2,
-        "waveform_ribbon_floor_light_far": 0.35,
+        "waveform_ribbon_floor_light_far": 1.0,
         "waveform_ribbon_floor_light_reach": 30.0,
         "waveform_ribbon_floor_puddle_edge": 0.45,
-        "waveform_ribbon_floor_puddle_size": 6.0,
-        "waveform_ribbon_floor_puddles": 0.62,
+        "waveform_ribbon_floor_puddle_size": 3.0,
+        "waveform_ribbon_floor_puddles": 0.55,
         "waveform_ribbon_floor_reflection": [
           7.0,
           8.0
@@ -187,8 +187,8 @@
         "waveform_ribbon_key_turn": 40.0,
         "waveform_ribbon_kick_accent": 0.7,
         "waveform_ribbon_lift": [
-          0.0,
-          0.2
+          -1.0,
+          -0.8
         ],
         "waveform_ribbon_light": [
           0.55,
@@ -998,7 +998,7 @@
           1.5
         ],
         "waveform_ribbon_travel_direction": "Right To Left",
-        "waveform_ribbon_turn": 0.0,
+        "waveform_ribbon_turn": -0.6,
         "waveform_ribbon_twist": [
           0.3,
           1.8
@@ -1014,7 +1014,9 @@
           4.6
         ],
         "waveform_ribbon_zoom_amount": 0.2,
-        "waveform_ribbon_zoom_focus": 0.7
+        "waveform_ribbon_zoom_focus": 0.7,
+        "waveform_ribbon_floor_stones": 1.0,
+        "waveform_ribbon_floor_stone_size": 0.8
       }
     }
   },
@@ -1023,7 +1025,7 @@
     "waveform_ribbon_scene_pan_y": 0.0,
     "waveform_ribbon_scene_scale": 1.0,
     "waveform_ribbon_tilt": 0.0,
-    "waveform_ribbon_turn": 0.0
+    "waveform_ribbon_turn": -0.6
   },
   "visualizer_preset_mode": "waveform_ribbon",
   "visualizer_preset_override": true

@@ -9,6 +9,10 @@
 *.py       text eol=lf
 *.qml      text eol=lf
 *.frag     text eol=lf
+*.vert     text eol=lf
+*.glsl     text eol=lf
+*.mesh     text eol=lf
+*.task     text eol=lf
 *.json     text eol=lf
 *.jsonl    text eol=lf
 *.sst      text eol=lf
@@ -36,6 +40,7 @@
 
 # Binary/runtime assets: never newline-normalize these payloads.
 *.qsb      -text
+*.spv      -text
 *.ico      -text
 *.png      -text
 *.jpg      -text

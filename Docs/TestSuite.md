@@ -167,21 +167,24 @@ nothing of it in a scene off it, no map without Leaf Shadows, no light grid besi
 reads them, the rock at full shading rate under VRS, what settles the ground again, the sun where its settings put it,
 every blade that can shadow the ledge inside the map, each ground drawn with its own packs, Kelp Density growing its one
 stand, no blurred near kelp, a map that follows 3D Detail and the rows the Studio shows on each ground.
-`test_visual_controls.py` covers the shared visual controls:
-spec admission (order, clamp, normalise, wrap), real mouse/keyboard gestures (a range handle never passes the other,
-stacked handles follow the drag, corner/centre and spoke snapping, clamping outside), wheel ignored, and the spec
-builder's build/load/collect with one save per gesture (negative control: saving on the live signal fails it). Widgets
-are never shown. `test_visualizer_mode_settings_spec.py` requires exact coverage of every registered original mode and
-exercises their real lazy Settings bodies, canonical model/default admission, conditional rows and actual consumer
-routes. `test_bubble_spec_ui.py` replaces the retired fake-widget Bubble binding checks with real-body tests for all
-nine drift/Swirl choices, silent hydration, one-time gradient migration, ghost conditions, labels/quantization and
-external accessory ownership. `test_bubble_spec_runtime.py` counts one application per existing consumer and checks
-stored versus runtime bounds. `test_bubble_parity_capture.py` proves full replay observation is non-mutating and detects
-trail, extra, protected-event and fade differences that position-only comparisons miss.
-`tools.visualizer_replay.bubble_parity` saves native-recording full-frame fingerprints, source/settings provenance and
-actual GPU stills, then fails on drift against a separately saved frozen-settings run. This is deterministic output
-evidence, not physical display cadence or audible latency. Existing lazy-body/preset/resource checks retain zero
-unopened bodies, canonical Custom saves and reusable renderer data ownership.
+`test_extruded_bubble_shelf_current.py` covers the shelf's one current: kelp, surface, mirror cube and bubbles going one
+way for any stream, the surface's own pace, a stored Water Surface that changes nothing there, bubbles that come in over
+the ledge, apart from each other and never through it, one that sinks leaving as it touches it, and shadow reads at the
+tier's taps. `test_visual_controls.py` covers the shared visual controls: spec admission (order, clamp, normalise,
+wrap), real mouse/keyboard gestures (a range handle never passes the other, stacked handles follow the drag,
+corner/centre and spoke snapping, clamping outside), wheel ignored, and the spec builder's build/load/collect with one
+save per gesture (negative control: saving on the live signal fails it). Widgets are never shown.
+`test_visualizer_mode_settings_spec.py` requires exact coverage of every registered original mode and exercises their
+real lazy Settings bodies, canonical model/default admission, conditional rows and actual consumer routes.
+`test_bubble_spec_ui.py` replaces the retired fake-widget Bubble binding checks with real-body tests for all nine
+drift/Swirl choices, silent hydration, one-time gradient migration, ghost conditions, labels/quantization and external
+accessory ownership. `test_bubble_spec_runtime.py` counts one application per existing consumer and checks stored versus
+runtime bounds. `test_bubble_parity_capture.py` proves full replay observation is non-mutating and detects trail, extra,
+protected-event and fade differences that position-only comparisons miss. `tools.visualizer_replay.bubble_parity` saves
+native-recording full-frame fingerprints, source/settings provenance and actual GPU stills, then fails on drift against
+a separately saved frozen-settings run. This is deterministic output evidence, not physical display cadence or audible
+latency. Existing lazy-body/preset/resource checks retain zero unopened bodies, canonical Custom saves and reusable
+renderer data ownership.
 
 Neon Lake (`shockwave_grid`) is operator-accepted; its historical closure required actual rendered horizon/depth and
 size/DPR evidence. Future visual/temporal changes to star/celestial response, terrain reactivity or water must still be
@@ -1111,6 +1114,9 @@ renaming/deleting authored files or treating shipped manifests as catalogue auth
 - `tests/test_neon_shore.py` — Neon Lake's shoreline (R-298): a coast painted as a staircase becomes a straight line,
   the distance is signed and in cells, small islands, narrow inlets and water over shallow land stay, water and land
   meet on it without a step at rest or under a wave, and the native core traces it once a land and never for the music.
+- `tests/test_surface_field.py` — the struck water's reference (N6.1): the same steps however frames split them, a gap
+  is left out, water settles, nothing crosses land, a beat's strike is put in once, and the numbers the shader is built
+  with. The shader itself is held to it cell for cell on both APIs by `native/core/python/surface_field_check.py`.
 - `tests/test_neon_sky_map.py` — the sky Neon Lake mirrors: the native core draws its map once and again only for
   another sky, the record's `sky_map` follows what the map shows alone and moves in small steps with a drift, a
   direction is read where it was drawn and the map's edge folds onto itself; and the skyline's look ahead keeps to each

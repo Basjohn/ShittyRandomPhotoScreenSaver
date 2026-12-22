@@ -913,6 +913,7 @@ _SHOCKWAVE_GRID = ModeSettings(
     buckets=(
         Bucket("terrain", "Terrain", "Sculpt mountains and islands; exact base-level regions are the lake's water."),
         Bucket("waves", "Water", "The lake's colours, its musical waves, flow, idle swell and reflection."),
+        Bucket("rain", "Rain", "Rain on the lake: every drop sends real rings across the water, and beats land as large ones."),
         Bucket("reaction", "Terrain Reaction",
                "Let the music reshape the land for a moment: ground waves from each hit, landforms that rise "
                "and sink with their part of the spectrum, and an optional slow swell. The shoreline never moves."),
@@ -969,6 +970,16 @@ _SHOCKWAVE_GRID = ModeSettings(
                "How strongly the lake lights up with the music: a glowing net of ripple lines over the water, a "
                "brighter shore and island glow and Sun / Moon path. Loud passages light it more, beats swing it. "
                "0 turns it off.", bucket="waves"),
+        Slider("shockwave_grid_rain", "Rain:", 0.0, 1.0,
+               "How hard it rains on the lake. Each drop strikes the water itself: its rings spread, cross, and turn back "
+               "at the shore. 0 turns the rain off, with no work at all.", bucket="rain"),
+        Slider("shockwave_grid_rain_drop", "Drop Size:", 0.0, 1.0,
+               "How heavy the drops are: how deep their rings run.", bucket="rain"),
+        Slider("shockwave_grid_rain_reaction", "Rain Reaction:", 0.0, 1.0,
+               "How the rain follows the music: each beat lands as a large drop where its wave begins, and loud passages "
+               "rain harder. 0 leaves the rain to itself.", bucket="rain"),
+        Slider("shockwave_grid_rain_splashes", "Splashes:", 0.0, 1.0,
+               "How high the water stands up where drops land. 0 leaves only the rings.", bucket="rain"),
         Toggle("shockwave_grid_terrain_reaction_enabled", "React to Music:", "Reshape the land with the music",
                "Off keeps the land exactly as authored, with no reaction work at all.", bucket="reaction"),
         Slider("shockwave_grid_terrain_reaction_strength", "Strength:", 0.0, 1.0,
@@ -2512,6 +2523,11 @@ def _waveform_ribbon() -> ModeSettings:
                            tooltip='How wide the hollows are (world units).'),
                     Slider(prefix+'floor_puddle_edge','Shore Roughness:',0.,1.,percent=True,bucket='floor',
                            tooltip='From smooth, rounded puddles to shores broken up by stones and grit.'),
+                    Slider(prefix+'floor_stones','Stones:',0.,1.,percent=True,bucket='floor',
+                           tooltip='How much loose wet rock lies on the floor, from grit to large stones. It leaves the '
+                                   'puddles clear and piles up along their shores. 0% is a floor without any.'),
+                    Slider(prefix+'floor_stone_size','Stone Size:',.6,3.,bucket='floor',decimals=1,
+                           tooltip='How large the stones are, all sizes together.'),
                     Slider(prefix+'floor_light_far','Far Surface Level:',0.,1.,bucket='floor',
                            tooltip='Concrete brightness far from the ribbons, as a share of its lit level.'),
                     Slider(prefix+'exposure','Exposure:',.2,2.,bucket='lens'),

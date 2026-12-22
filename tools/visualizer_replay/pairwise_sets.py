@@ -40,9 +40,9 @@ def uncovered_pairs(rows, required_rows) -> list[tuple]:
 
 #: Extruded Spectrum: smooth edges, bar fill, reflection, ghost.
 ES_LEVELS = ((False, True), ('opaque', 'translucent', 'none'), (False, True), (False, True))
-#: Neon Lake: glow, sky, celestial (body, rays), marks, water lines, reflection, terrain origin.
+#: Neon Lake: glow, sky, celestial (body, rays), marks, water lines, reflection, terrain origin, rain.
 NEON_LEVELS = ((False, True), (False, True), ('off', 'body', 'rays'), (False, True), (False, True), (False, True),
-               ('stored', 'whole'))
+               ('stored', 'whole'), (False, True))
 
 
 def es_drawn(row) -> bool:
@@ -56,7 +56,7 @@ def es_rows(full: bool = False) -> list[tuple]:
 
 
 def neon_rows(full: bool = False) -> list[tuple]:
-    """The branch rows; ``full`` is the whole product of 192 (reachability proof only)."""
+    """The branch rows; ``full`` is the whole product of 384 (reachability proof only)."""
     return list(product(*NEON_LEVELS)) if full else pairwise_rows(NEON_LEVELS)
 
 
@@ -66,6 +66,6 @@ def es_name(row) -> str:
 
 
 def neon_name(row) -> str:
-    glow, sky, celestial, marks, lines, reflection, origin = row
+    glow, sky, celestial, marks, lines, reflection, origin, rain = row
     return (f':neon_glow{int(glow)}_sky{int(sky)}_{celestial}_marks{int(marks)}'
-            f'_lines{int(lines)}_reflection{int(reflection)}_origin_{origin}')
+            f'_lines{int(lines)}_reflection{int(reflection)}_origin_{origin}_rain{int(rain)}')

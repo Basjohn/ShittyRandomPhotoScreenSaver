@@ -28,6 +28,7 @@
 #define uShadowLight floor_u_shadow_light
 #define uShadowRead floor_u_shadow_read
 #define uMirror floor_u_mirror
+#define uStones floor_u_stones
 #define uPuddles floor_u_puddles
 #define uRippleDrift floor_u_ripple_drift
 #define uFloorCache floor_u_floor_cache

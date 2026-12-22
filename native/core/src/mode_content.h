@@ -245,7 +245,7 @@ struct PassMask {
     }
     bool operator!=(const PassMask &other) const { return !(*this == other); }
 };
-constexpr int kMaxModeUnread = 16; // ABI 26: the record fields a program may leave unread
+constexpr int kMaxModeUnread = 64; // ABI 26, 87: the record fields a program may leave unread
 
 struct ModeCard;
 class ItemNotifier;

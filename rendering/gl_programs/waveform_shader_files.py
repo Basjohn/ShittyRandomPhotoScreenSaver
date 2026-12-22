@@ -60,7 +60,7 @@ def sorted_body(body: str) -> str:
 def _bodies() -> dict[str, str]:
     """Body name -> the converted text the Python renderer compiles (its version line first)."""
     from rendering.gl_programs import (ribbon, ribbon_bursts, waveform_atmosphere, waveform_beads, waveform_cloth_mirror,
-                                       waveform_floor_give, waveform_ribbon)
+                                       waveform_floor_give, waveform_ribbon, waveform_stones)
     from rendering.gl_programs.fog_volume import FOG_INTEGRATE_COMPUTE
 
     return {
@@ -85,6 +85,10 @@ def _bodies() -> dict[str, str]:
         "waveform_bead_glow_mirror_fragment": waveform_beads.HALO_MIRROR_FRAGMENT,
         "waveform_floor_vertex": waveform_ribbon.FLOOR_VERTEX,
         "waveform_floor_fragment": waveform_ribbon.FLOOR_FRAGMENT,
+        "waveform_stones_vertex": waveform_stones.VERTEX,
+        "waveform_stones_mesh": waveform_stones.MESH,
+        "waveform_stones_task": waveform_stones.TASK,
+        "waveform_stones_fragment": waveform_stones.FRAGMENT,
         "waveform_sky_vertex": waveform_atmosphere.SKY_VERTEX,
         "waveform_sky_fragment": waveform_atmosphere.SKY_FRAGMENT,
         "waveform_field": waveform_atmosphere.FIELD_COMPUTE,
@@ -134,6 +138,10 @@ PASS_FILES = (
     ("waveform_floor_prepass.frag", "waveform_floor_fragment", "floor_prepass"),
     ("waveform_floor_cache.vert", "waveform_floor_vertex", "floor_cache"),
     ("waveform_floor_cache.frag", "waveform_floor_fragment", "floor_cache"),
+    ("waveform_stones.vert", "waveform_stones_vertex", "stones"),
+    ("waveform_stones.mesh", "waveform_stones_mesh", "stones"),
+    ("waveform_stones.task", "waveform_stones_task", "stones"),
+    ("waveform_stones.frag", "waveform_stones_fragment", "stones"),
     ("waveform_sky.vert", "waveform_sky_vertex", "sky"),
     ("waveform_sky_mirror.vert", "waveform_sky_vertex", "sky_mirror"),
     ("waveform_sky.frag", "waveform_sky_fragment", "sky"),
@@ -224,7 +232,7 @@ FILE_DEFINES.update({name: ("SRPSS_GL_FORM_TARGET",) for name in (
 FILE_DEFINES.update({name: ("SRPSS_SCENE_ITEM_ONLY",) for name in (
     "waveform_ribbon_body.frag", "waveform_ribbon_body_sorted.frag", "waveform_ribbon_light.frag",
     "waveform_strays.frag", "waveform_bursts.frag", "waveform_beads.frag", "waveform_bead_glow.frag",
-    "waveform_sky.frag")})
+    "waveform_sky.frag", "waveform_stones.frag")})
 #: The scene's floor: it mirrors the cloth, and under a casting key light (N4.h) it reads the light map as well.
 FILE_DEFINES["waveform_floor.frag"] = ("SRPSS_SCENE_ITEM_ONLY", "SRPSS_CLOTH_MIRROR")
 FILE_DEFINES["waveform_floor_shadowed.frag"] = ("SRPSS_SCENE_ITEM_ONLY", "SRPSS_CLOTH_MIRROR", "SRPSS_FLOOR_SHADOW")

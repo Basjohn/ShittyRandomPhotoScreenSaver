@@ -967,6 +967,7 @@ def test_waveform_fixed_material_has_distinct_windows_and_stage_sentinel():
     items = rs.material(mode)
     assert rs.material_problems(mode) == []
     assert rs.uncovered_variants(mode) == []
+    assert {item['run'] for item in items if item['window'] == 'waveform_stages'} == {'', ':waveform_key_shadow'}
     windows = {item['window']: item for item in items if item['window'] is not None}
     assert set(windows) == {'waveform_pulse_excursion', 'waveform_sustained_width',
                             'waveform_emission_rise', 'waveform_stages'}

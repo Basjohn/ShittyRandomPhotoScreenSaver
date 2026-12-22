@@ -990,6 +990,8 @@
         "waveform_ribbon_floor_puddles": 0.0,
         "waveform_ribbon_floor_puddle_size": 7.0,
         "waveform_ribbon_floor_puddle_edge": 0.6,
+        "waveform_ribbon_floor_stones": 0.0,
+        "waveform_ribbon_floor_stone_size": 1.4,
         "waveform_ribbon_floor_light_far": 0.2,
         "waveform_ribbon_exposure": 0.95,
         "waveform_ribbon_gradient_share": 0.15,

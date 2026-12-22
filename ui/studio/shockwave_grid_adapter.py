@@ -83,6 +83,8 @@ LAYOUT = Layout(PREFIX, (
             "wave_height", "wave_speed", "water_reaction", "scroll", "idle", "water_detail", "water_lines")),
         Panel("Reflections", "floor", "Mirror, shine and light path", (
             "water_reflection", "water_shine", "water_glint")),
+        Panel("Rain", "drop", "Rain, its rings and splashes", (
+            "rain", "rain_drop", "rain_reaction", "rain_splashes")),
         Panel("Glow", "sparkle", "Surface, ridge and shore glow", (
             "glow", "horizon", "water_line_glow", "water_line_glow_color", "shore_glow", "shore_glow_color")))),
     Page("sky", "Sky", "cloud",

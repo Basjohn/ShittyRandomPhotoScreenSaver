@@ -157,6 +157,10 @@
           ]
         ],
         "shockwave_grid_profile_floor": 0.1,
+        "shockwave_grid_rain": 0.0,
+        "shockwave_grid_rain_drop": 0.5,
+        "shockwave_grid_rain_reaction": 0.7,
+        "shockwave_grid_rain_splashes": 0.6,
         "shockwave_grid_scroll": 0.25,
         "shockwave_grid_sensitivity": 2.0147664835164805,
         "shockwave_grid_shape_nodes": [
