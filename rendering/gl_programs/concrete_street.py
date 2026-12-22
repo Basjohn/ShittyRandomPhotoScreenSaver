@@ -63,6 +63,9 @@ const mat2 HOUSE_TURN = mat2(0.848, 0.530, -0.530, 0.848);
 struct Lamp { vec3 at; float size; vec3 light; };   // light: power over the ball's own disc
 const int LAMPS = 8;
 const vec3 AMBER = vec3(1.0, 0.37, 0.065), COOL = vec3(0.22, 0.62, 1.0);
+#ifndef LIT
+#define LIT(i) LAMP[i].light      // a frame's own passes put the lamps' colours of the moment in here
+#endif
 const Lamp LAMP[LAMPS] = Lamp[LAMPS](
     Lamp(vec3(6.5, 4.6, 15.2), 0.13, AMBER * 3000.0),
     Lamp(vec3(16.2, 4.4, 31.0), 0.14, AMBER * 1900.0),
@@ -394,7 +397,7 @@ vec3 air(vec3 o, vec3 v, float t) {
     vec3 sum = vec3(0.0);
     for (int i = 0; i < LAMPS; ++i) {
         vec3 q = LAMP[i].at - o; float b = dot(q, v), h = sqrt(max(dot(q, q) - b * b, 0.02));
-        sum += LAMP[i].light * LAMP[i].size * LAMP[i].size * PI * (atan((t - b) / h) + atan(b / h)) / h;
+        sum += LIT(i) * LAMP[i].size * LAMP[i].size * PI * (atan((t - b) / h) + atan(b / h)) / h;
     }
     return sum * 0.00016 + vec3(0.0006, 0.0010, 0.0019) * min(t, 45.0) * 0.45;
 }
@@ -522,7 +525,7 @@ void main() {
     vec3 c = trace(eye, v); if (any(isnan(c)) || any(isinf(c))) c = vec3(0.0);
     if (turn == 0) imageStore(uSkin, at, gSkin);
     float share = 1.0 / float(turn + 1);
-    vec4 light = vec4(c, gLive), a = vec4(gReach[0], gReach[1], gReach[2], gReach[3]) * gLive, b = vec4(gReach[4], gReach[5], gReach[6], gReach[7]) * gLive;
+    vec4 light = vec4(c, gLive), a = vec4(gReach[0], gReach[1], gReach[2], gReach[3]), b = vec4(gReach[4], gReach[5], gReach[6], gReach[7]);
     if (turn > 0) { light = mix(imageLoad(uStreet, at), light, share); a = mix(imageLoad(uReachA, at), a, share); b = mix(imageLoad(uReachB, at), b, share); }
     imageStore(uStreet, at, light); imageStore(uReachA, at, a); imageStore(uReachB, at, b);
 }
@@ -544,7 +547,9 @@ void main() {{
         if (t0 < 60.0) {{ c = trace(o, v); away = gSkin.w; }} else c = sky(v);
     }}
     if (any(isnan(c)) || any(isinf(c))) c = vec3(0.0);
-    vec4 light = vec4(tame(c, 1.1), away);      // a lamp's own hood would lie on the road as one smooth blob if (turn > 0) light = mix(imageLoad(uMirror, at), light, 1.0 / float(turn + 1));
+    // Held down: a lamp's own hood would lie on the road as one smooth blob.
+    vec4 light = vec4(tame(c, 1.1), away);
+    if (turn > 0) light = mix(imageLoad(uMirror, at), light, 1.0 / float(turn + 1));
     imageStore(uMirror, at, light);
 }}
 """
