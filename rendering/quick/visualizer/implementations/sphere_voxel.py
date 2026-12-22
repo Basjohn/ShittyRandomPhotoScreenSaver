@@ -19,7 +19,7 @@ from rendering.quick.scene3d.frame import reach_item_frame
 from widgets.spotify_visualizer.sphere_zones import (
     BLOCK_GROWTH, FADED_GROWS, FADED_SOLID, FILL_STANDS, FILL_WIDTH, FLOW_GROWN, FLOW_REACH, GLINT_BLOCKS, HIT_FADES,
     HIT_LIGHT, HIT_REACH, HIT_RIM, HIT_SPILL, MOUND_FOLLOW, MOUND_GROWTH, PATCH_HEIGHT, PATCH_REACH, PATCH_RISE, PATCH_TOP,
-    REST_LIGHT, ROOM_FACING, ROOM_FREE, ROOM_LEAST, ROOM_MARGIN, ROOM_NEAR, ROOM_OWN, SHELL_ZONES, STRENGTH_ROOM, STRENGTH_WHOLE, VOICE_CLEARER, VOICE_HEIGHT, VOICE_LIGHTER, VOICE_PALE_EDGE,
+    REST_LIGHT, ROOM_FACING, ROOM_FREE, ROOM_LEAST, ROOM_MARGIN, ROOM_NEAR, ROOM_OWN, SHELL_ZONES, STRENGTH_ROOM, STRENGTH_WHOLE, VOICE_ACROSS, VOICE_CLEARER, VOICE_COOL, VOICE_HEIGHT, VOICE_PALE_ACROSS, VOICE_STANDS, VOICE_SURE, VOICE_LIGHTER, VOICE_PALE_EDGE,
     VOICE_PALE_FACE, VOICE_PALE_RAINBOW, VOICE_PLACES, VOICE_QUIETS, VOICE_REACH, VOICE_RIM, VOICE_SHOWN, VOICE_TURN, VOICE_WARM, VOICE_WHITE, ZONE_COUNT,
     zone_table_glsl,
 )
@@ -600,6 +600,11 @@ const float VOICE_PALE_EDGE = {VOICE_PALE_EDGE:.9f};
 const float VOICE_PALE_FACE = {VOICE_PALE_FACE:.9f};
 const float VOICE_PALE_RAINBOW = {VOICE_PALE_RAINBOW:.9f};
 const float VOICE_CLEARER = {VOICE_CLEARER:.9f};
+const float VOICE_STANDS = {VOICE_STANDS:.9f};
+const float VOICE_SURE = {VOICE_SURE:.9f};
+const vec2 VOICE_COOL = vec2({VOICE_COOL[0]:.9f}, {VOICE_COOL[1]:.9f});
+const float VOICE_PALE_ACROSS = {VOICE_PALE_ACROSS:.9f};
+const vec2 VOICE_ACROSS = vec2({VOICE_ACROSS[0]:.9f}, {VOICE_ACROSS[1]:.9f});
 const vec3 VOICE_WHITE = vec3{VOICE_WHITE};
 """ + """
 in vec3 vScreenCenter;
@@ -643,15 +648,28 @@ vec3 sungColour(vec3 seen, float edge, float sings, float shown) {
     // with its own shade and the edges whole.
     float every = uRainbowSurfaces != 0 ? smoothstep(0.35, 0.80, uRainbowExtent) : 0.0;
     float pale = mix(VOICE_PALE_FACE * mix(0.3, 1.0, sings), VOICE_PALE_RAINBOW, every);
+    // A cool colour pales to a plain white, its hue kept. Blue lies straight across from the warm side, no hue to turn
+    // to: there the voice goes to that white.
+    float hued = smoothstep(0.06, 0.24, (lit - grey) / max(lit, 0.001));
+    float across = (1.0 - every) * hued * smoothstep(VOICE_ACROSS.x, VOICE_ACROSS.y, -cos(VOICE_WARM - hue));
+    pale = max(pale, VOICE_PALE_ACROSS * across);
+    float cool = (1.0 - every) * hued * smoothstep(VOICE_COOL.x, VOICE_COOL.y, -cos(VOICE_WARM - hue));
+    vec3 clear = mix(VOICE_WHITE, vec3(1.0), cool) * (1.0 - 0.22 * cool * (1.0 - sings) * (1.0 - edge));
     float shade = mix(clamp(0.42 + 0.78 * lit, 0.0, 1.0) * (0.86 + 0.14 * sings), 1.0, 0.75 * edge);
     // Over a warm part of that rainbow warm is no contrast: there the voice is a clear, brighter white, all of it, and
     // shows as such from its first breath (a little of that white over orange or rose is only a paler skin tone).
-    float warm = every * smoothstep(0.10, 0.70, cos(VOICE_WARM - hue)) * smoothstep(0.06, 0.24, (lit - grey) / max(lit, 0.001));
+    float warm = every * smoothstep(0.10, 0.70, cos(VOICE_WARM - hue)) * hued;
     shade = mix(shade, 1.0, VOICE_CLEARER * warm);
-    vec3 white = mix(VOICE_WHITE, vec3(1.0), 0.8 * warm) * mix(1.0, shade, every);
-    vec3 voice = mix(turned, mix(max(turned, white), white, every), clamp(max(pale, warm) + VOICE_PALE_EDGE * edge, 0.0, 1.0));
-    float early = 1.0 - shown;
-    return mix(seen, voice, mix(shown, 1.0 - early * early * early, warm));
+    vec3 white = mix(clear, vec3(1.0), 0.8 * warm) * mix(1.0, shade, every);
+    vec3 voice = mix(turned, mix(max(turned, white), white, max(every, cool)), clamp(max(pale, warm) + VOICE_PALE_EDGE * edge, 0.0, 1.0));
+    // Too little lighter than the block was (a soft voice, a bright ball): what it lacks makes it a bright, nearly
+    // white tint of itself, which shows from its first breath.
+    const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
+    float lacks = (1.0 - every) * clamp(1.0 - dot(voice - seen, LUMA) / VOICE_STANDS, 0.0, 1.0);
+    vec3 tint = mix(turned / max(max(turned.r, max(turned.g, turned.b)), 0.001), clear, max(0.72, VOICE_PALE_ACROSS * across));
+    voice = mix(voice, max(voice, tint * mix(0.74 + 0.2 * lit + 0.06 * sings, 1.0, edge)), VOICE_SURE * lacks);
+    float early = (1.0 - shown) * (1.0 - shown);
+    return mix(seen, voice, mix(shown, 1.0 - early * early * early, max(warm, max(lacks, across))));
 }
 
 void main() {

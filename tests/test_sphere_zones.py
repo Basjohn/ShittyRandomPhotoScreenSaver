@@ -414,9 +414,19 @@ def _as_drawn(drives):
     return drawn, np.array(zones.ZONE_DIRECTIONS)[:zones.SHELL_ZONES] @ np.array(song.runtime._viewer())
 
 
+def _hanging(runtime):
+    """How far down in the picture each patch lies, where it lies at the outline and has few blocks; 0 for any other."""
+    at = np.array(zones.ZONE_DIRECTIONS)[:zones.SHELL_ZONES]
+    down, toward = at @ np.array(runtime._downward()), at @ np.array(runtime._viewer())
+    return np.where((np.abs(toward) < 0.55) & (np.array(zones.patch_blocks())[:zones.SHELL_ZONES] <= 6), np.maximum(down, 0.0), 0.0)
+
+
 def test_a_place_at_the_outline_stands_lower_alone_or_not_and_one_on_the_face_has_its_whole_height():
     toward = _as_drawn(np.zeros(zones.ZONE_COUNT))[1]
     edges, middle = [zone for zone in SHELL if abs(toward[zone]) < 0.35], int(toward.argmax())
+    song = _Song()
+    song.settle()
+    hanging, tails, plain = _hanging(song.runtime), [], []
     assert len(edges) >= 6
     for zone in edges:
         heights = []
@@ -426,8 +436,11 @@ def test_a_place_at_the_outline_stands_lower_alone_or_not_and_one_on_the_face_ha
             drawn = _as_drawn(lone)[0]
             assert np.isclose(drawn[middle], drive)                         # on the face it makes no snout
             heights.append(drawn[zone])
-        assert 0.6 < (heights[3] / 0.76) ** zones.PATCH_RISE < 0.75         # about a third less
         assert np.diff(heights).min() > 0.004                               # eased: louder is still higher
+        share = (heights[3] / 0.76) ** zones.PATCH_RISE
+        assert 0.25 < share < 0.75                                          # about a third less, or
+        (tails if hanging[zone] > 0.6 else plain if hanging[zone] == 0.0 else []).append(share)
+    assert tails and plain and max(tails) < 0.75 * max(plain)               # a few blocks hanging at the foot: a stub
     voice = np.zeros(zones.ZONE_COUNT)
     voice[VOICE] = 0.8
     assert np.allclose(_as_drawn(voice)[0], voice)
@@ -480,6 +493,51 @@ def test_a_place_struck_again_while_it_is_out_answers_with_light_and_goes_on_fal
     assert later.min() < 0.6 * later.max()                                  # and always on its way
     again = lights[90:]
     assert again.max() > 0.9 * lights[:14].max() and again.min() < 0.7 * again.max()     # each hit is seen
+
+
+def _new_light(lights, runtime):
+    """How much light each frame adds to every patch, by how much of it is in view."""
+    toward = np.array(zones.ZONE_DIRECTIONS)[:zones.SHELL_ZONES] @ np.array(runtime._viewer())
+    return np.diff(np.array(lights) ** zones.HIT_FADES, axis=0) * np.clip(0.5 + 1.5 * toward, 0.0, 1.0)
+
+
+def test_what_sounds_together_lights_one_place_first_and_the_rest_in_the_next_pictures():
+    song = _Song(interpolated=True)
+    lights = [song.settle().hit_lights]
+    everything = _struck(*range(len(zones.LANES)))
+    lights += [song.step(everything, loudness=16.0).hit_lights for _ in range(6)]   # every lane, and a big moment
+    added, lights = _new_light(lights, song.runtime), np.array(lights)
+    ever = lights.max(0) ** zones.HIT_FADES
+    lit = np.flatnonzero(ever > 0.3)
+    assert len(lit) >= 6
+    begins = int(np.argmax(added.max(1) > 0.1))
+    first = int(added[begins].argmax())
+    assert lights[begins + 1, first] ** zones.HIT_FADES > 0.85 * ever[first]        # one has all of its light at once
+    assert added[begins].sum() < 0.5 * (ever[lit]).sum()                            # the side they lie on does not flash
+    assert added[begins].sum() - added[begins, first] < 0.5
+    assert (lights[begins + 1:begins + 5].max(0)[lit] ** zones.HIT_FADES > 0.80 * ever[lit]).all()   # none waits longer
+
+
+def test_a_place_of_few_blocks_at_the_foot_of_the_picture_is_taken_last():
+    counts = {True: 0, False: 0}
+    for start in range(12):
+        song = _Song(interpolated=True)
+        song.settle(seconds=0.3 + 0.7 * start)
+        for lane in (zones.LOW, zones.MID, zones.SNAP, zones.AIR):
+            hanging = _hanging(song.runtime)
+            for zone, _share, _most in song.runtime._patches_for(lane, now=song.now, count=2):
+                counts[bool(hanging[zone] > 0.5)] += 1
+    assert counts[False] > 60 and counts[True] <= 0.04 * sum(counts.values())
+
+
+def test_the_voice_stands_off_a_ball_of_any_colour_from_its_first_breath():
+    from tools.visualizer_replay.sphere_zones import sung_colour
+
+    for seen in ((0.43, 0.78, 0.27), (0.20, 0.60, 0.25), (0.20, 0.50, 0.65), (0.45, 0.70, 0.90), (0.20, 0.25, 0.60)):
+        seen = np.array(seen)
+        begins, loud = sung_colour(seen, sings=0.1, shown=0.35), sung_colour(seen, sings=0.8)
+        assert np.abs(begins - seen).max() > 0.24 and begins.sum() > seen.sum() + 0.3   # clearly another, lighter
+        assert np.linalg.norm(loud - seen) > np.linalg.norm(begins - seen)              # and the more so the louder
 
 
 def test_a_hit_never_lights_a_whole_side_of_the_ball():
@@ -778,7 +836,7 @@ def test_half_the_places_move_at_once_only_at_a_rare_big_moment():
 
     def out(song, loudness):
         peak = max((song.step(everything, loudness=loudness) for _ in range(10)), key=lambda frame: sum(frame.section_drives))
-        return (np.array(peak.section_drives)[:zones.SHELL_ZONES] > 0.35).mean()
+        return (np.array(peak.section_drives)[:zones.SHELL_ZONES] > 0.15).mean()     # (a stub at the foot is out too)
 
     song, shares = _Song(), []
     song.settle()
