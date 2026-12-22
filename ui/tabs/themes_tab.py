@@ -199,11 +199,11 @@ class ThemesTab(QWidget):
         chosen = read_appearance_state(self._settings).selected_id
         return [entry for entry in self._catalog.set_aside if entry.theme_id == chosen]
 
-    def _add_row(self, theme_id: str, theme: AppearanceTheme, tip: str) -> None:
+    def _add_row(self, theme_id: str, theme: AppearanceTheme, tip: str, order: float | None = None) -> None:
         item = QListWidgetItem(theme.name)
         item.setData(Qt.ItemDataRole.UserRole, theme_id)
         item.setToolTip(tip)
-        self.theme_list.add_theme_item(item, theme)
+        self.theme_list.add_theme_item(item, theme, order)
 
     def _row_of(self, theme_id: str) -> int:
         return next((row for row in range(self.theme_list.count())
@@ -216,7 +216,8 @@ class ThemesTab(QWidget):
             if row >= 0:
                 self.theme_list.remove_theme_item(row)
         elif row < 0:
-            self._add_row(CUSTOM_APPEARANCE_ID, theme, "Your edited copy, kept in your settings.")
+            # Above the user's own, under Default Dark.
+            self._add_row(CUSTOM_APPEARANCE_ID, theme, "Your edited copy, kept in your settings.", order=0.5)
         else:
             self.theme_list.item(row).setText(theme.name)
             self.theme_list.update_theme_item(self.theme_list.item(row), theme)

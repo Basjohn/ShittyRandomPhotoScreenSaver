@@ -48,6 +48,7 @@ Item {
             objectName: "partSearch"
             x: 10; width: parent.width - 40; anchors.verticalCenter: parent.verticalCenter
             color: shell.cText; font.pixelSize: shell.fontBase - 1; selectByMouse: true; clip: true
+            selectionColor: shell.cAccentSoft; selectedTextColor: shell.cText
             activeFocusOnTab: true
             Accessible.name: "Search"
             text: studio.search

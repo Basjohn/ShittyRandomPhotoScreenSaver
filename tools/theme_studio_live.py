@@ -203,6 +203,13 @@ class Session:
         yield from self.close_it(name, step)
 
     # saving ----------------------------------------------------------------------------------------------------------------
+    @staticmethod
+    def soon(act) -> None:
+        """Input to a Quick window runs the event loop, and a question it opens does not return: never inside a step."""
+        from PySide6.QtCore import QTimer
+
+        QTimer.singleShot(0, act)
+
     def click(self, name: str) -> None:
         """A real click on the shell's item of that name."""
         from PySide6.QtCore import QPointF, Qt
@@ -213,7 +220,7 @@ class Session:
             item = waiting.pop()
             if item.objectName() == name and item.isVisible():
                 at = item.mapToScene(QPointF(item.width() / 2, item.height() / 2)).toPoint()
-                QTest.mouseClick(self.controller.surface.window, Qt.MouseButton.LeftButton, pos=at)
+                self.soon(lambda: QTest.mouseClick(self.controller.surface.window, Qt.MouseButton.LeftButton, pos=at))
                 return
             waiting.extend(item.childItems())
         self.expect(False, f"there is no {name} to click")
@@ -238,14 +245,32 @@ class Session:
         if picture:
             yield from self.grab(picture)
             path = str(self.output / f"{picture}.png")
-            image, asked = QImage(path), popup.grab()
+            image, asked = QImage(path), popup.grab().toImage()
+            asked.setDevicePixelRatio(1.0)                  # pixel for pixel over the Studio's own
             scale = image.width() / window.width()
             corner = popup.mapToGlobal(QPoint(0, 0)) - window.mapToGlobal(QPoint(0, 0))
             painter = QPainter(image)
-            painter.drawImage(QPoint(round(corner.x() * scale), round(corner.y() * scale)), asked.toImage())
+            painter.drawImage(QPoint(round(corner.x() * scale), round(corner.y() * scale)), asked)
             painter.end()
             image.save(path)
         return popup
+
+    def settings_picture(self, name: str) -> None:
+        """The Settings window, over the plain stand-in for what Windows shows behind its material."""
+        from PySide6.QtGui import QColor, QImage, QPainter
+
+        from ui.settings_material_underlay import material_underlay
+        from ui.settings_theme_runtime import get_active_settings_theme
+
+        window, behind = self.dialog.grab().toImage(), material_underlay(get_active_settings_theme())
+        window.setDevicePixelRatio(1.0)
+        image = QImage(window.size(), QImage.Format.Format_RGB32)
+        image.fill(QColor(behind.r, behind.g, behind.b))
+        painter = QPainter(image)
+        painter.drawImage(0, 0, window)
+        painter.end()
+        image.save(str(self.output / f"{name}.png"))
+        self.report["images"].append(f"{name}.png")
 
     @staticmethod
     def over(upper: int, lower: int) -> bool:
@@ -272,19 +297,23 @@ class Session:
         self.click("themePill")
         yield 0.5
         yield from self.grab("live_theme_menu")
-        QTest.keyClick(controller.surface.window, Qt.Key.Key_Escape)
+        self.soon(lambda: QTest.keyClick(controller.surface.window, Qt.Key.Key_Escape))
         yield 0.3
         self.expect(controller.state == "presented", f"{name}: Escape in the menu closed the Studio")
         self.edit(140)
-        QTest.keyClick(controller.surface.window, Qt.Key.Key_S, Qt.KeyboardModifier.ControlModifier)
+        keys = Qt.KeyboardModifier.ControlModifier
+        if controller.files.is_own(controller.theme_id):    # the later run starts on what the first one saved: Save As New
+            keys |= Qt.KeyboardModifier.ShiftModifier
+        self.soon(lambda: QTest.keyClick(controller.surface.window, Qt.Key.Key_S, keys))
         popup = yield from self.question("live_save_name")
         field = popup.findChild(QLineEdit)
         step["name offered"], step["the name has the focus"] = field.text(), field.hasFocus()
         field.selectAll()
-        QTest.keyClicks(field, "Meadow")
+        called = "Meadow" if not page.theme_list.findItems("Meadow", Qt.MatchFlag.MatchExactly) else "Second Meadow"
+        QTest.keyClicks(field, called)
         asked = time.perf_counter()
         QTest.keyClick(field, Qt.Key.Key_Return)
-        yield lambda: "Meadow" in controller.bridge.property("message")
+        yield lambda: called in controller.bridge.property("message")
         step["saved ms"] = round((time.perf_counter() - asked) * 1000.0)
         first = chosen()
         self.expect(first != before and not controller.session.dirty, f"{name}: {first} is chosen, was {before}")
@@ -306,10 +335,9 @@ class Session:
         after, row = self.place(), page.theme_list.currentItem()
         self.expect([after[key] for key in ("page", "scroll", "focus")] == [self.home[key] for key in ("page", "scroll", "focus")],
                     f"{name}: Settings came back as {after}, was {self.home}")
-        self.expect(chosen() not in (before, first) and row is not None and row.text() == "Meadow",
+        self.expect(chosen() not in (before, first) and row is not None and row.text() == called,
                     f"{name}: the page shows {row.text() if row is not None else None}")
-        self.dialog.grab().save(str(self.output / "live_themes_page_after.png"))
-        self.report["images"].append("live_themes_page_after.png")
+        self.settings_picture("live_themes_page_after")
         yield from self.gone(name)
 
     def quit_with_it_open(self):

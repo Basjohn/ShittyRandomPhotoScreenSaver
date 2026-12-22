@@ -156,6 +156,7 @@ EditorShell {
             color: shell.cText
             font.pixelSize: shell.fontBase - 2
             selectByMouse: true
+            selectionColor: shell.cAccentSoft; selectedTextColor: shell.cText
             readOnly: !ef.editable
             activeFocusOnTab: ef.editable
             text: ef.display

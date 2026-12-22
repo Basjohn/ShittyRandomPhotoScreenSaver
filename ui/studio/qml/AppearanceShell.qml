@@ -91,6 +91,7 @@ EditorShell {
                                     verticalAlignment: TextInput.AlignVCenter
                                     color: shell.cText; font.pixelSize: shell.fontBase
                                     maximumLength: 60; selectByMouse: true; clip: true
+                                    selectionColor: shell.cAccentSoft; selectedTextColor: shell.cText
                                     Accessible.name: "Theme Name"
                                     function keep() {
                                         var said = text.trim()

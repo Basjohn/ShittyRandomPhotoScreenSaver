@@ -60,8 +60,8 @@ def find_theme(catalog, words: str):
     raise SystemExit(f"no theme has {words!r} in its name; there are {[entry.name for entry in catalog.entries]}")
 
 
-def open_theme_menu(surface) -> None:
-    """The header's menu under the theme's name, by a click on it."""
+def click_theme_name(surface) -> None:
+    """The header's menu under the theme's name, opened (or closed again) by a click on it."""
     from PySide6.QtCore import QPointF, Qt
     from PySide6.QtTest import QTest
 
@@ -210,7 +210,7 @@ def capture(output: Path, *, theme, chrome, views: list[tuple[str, ...]], dpr: f
             if panel:
                 settled[0] = key if "=" not in panel[0] else None
                 if panel[0] == "menu":
-                    open_theme_menu(surface)
+                    click_theme_name(surface)
                 else:
                     open_panel(bridge, panel[0])
                 key = controller.wanted_key()                   # a part shows its own state
@@ -226,6 +226,9 @@ def capture(output: Path, *, theme, chrome, views: list[tuple[str, ...]], dpr: f
             if not bridge.property("spot")["source"] and panel != ["menu"]:
                 record["changed pixels"][key] = changed_pixels(surface, picture, newest[0], dpr)
             bridge.setPicking(False)
+            if panel == ["menu"]:
+                click_theme_name(surface)                        # the same click closes it
+                settle(surface, 0.4)
             record["images"].append(str(path))
             print(f"{key}: {record['ms'][key]} ms  {path}")
     finally:

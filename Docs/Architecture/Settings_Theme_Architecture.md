@@ -160,7 +160,8 @@ Resolution rules:
 6. shipped files are read-only assets: the installers replace every `.srappearance` on each install, because the product
    has no theme list without them, and never empty the folder, because it can still hold a user's own older files;
 7. the working copy a colour edit makes lives in settings (`appearance.custom`), never in a file;
-8. compiled Default Dark is always listed first and is what is drawn when the stored theme cannot be.
+8. compiled Default Dark is always listed first and is what is drawn when the stored theme cannot be; the working copy,
+   the user's own themes by name and then the shipped ones follow it.
 
 Widget Theme palette roles are runtime **baseline/defaults** rather than a writer that erases existing per-family
 `widgets.<family>.card.*` settings. Explicit family card values win for that family; the Context Menu consumes Widget

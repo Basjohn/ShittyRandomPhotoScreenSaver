@@ -72,6 +72,7 @@ Column {
                 border.color: hexInput.activeFocus ? shell.cAccent : shell.cOutlineSoft
                 TextInput { id: hexInput; anchors.fill: parent; anchors.margins: 4; color: shell.cText
                             font.pixelSize: shell.fontBase - 1; selectByMouse: true; text: picker.current()
+                            selectionColor: shell.cAccentSoft; selectedTextColor: shell.cText
                             Accessible.name: "Hex colour"
                             onAccepted: if (/^#?[0-9a-fA-F]{6}$/.test(text)) picker.picked(text.charAt(0) === "#" ? text : "#" + text) }
             }

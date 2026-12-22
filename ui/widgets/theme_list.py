@@ -146,8 +146,9 @@ class ThemeListWidget(OutlinedListWidget):
         self._visible_rows = 0
         self._vocabulary_revision = 0
 
-    def add_theme_item(self, item, theme):
-        item.setData(_ORDER_ROLE, self.count())
+    def add_theme_item(self, item, theme, order: float | None = None):
+        """``order``: its place among the rows' numbers (0, 1, 2 as they are added), taken by the next ``set_favourites``."""
+        item.setData(_ORDER_ROLE, self.count() if order is None else order)
         self.addItem(item)
         self.update_theme_item(item, theme)
 

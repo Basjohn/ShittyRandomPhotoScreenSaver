@@ -152,9 +152,10 @@ def _read(path: Path, user_owned: bool) -> AppearanceEntry | AppearanceIssue:
 
 
 def _in_list_order(entries) -> tuple[AppearanceEntry, ...]:
-    """A user document's file is named after a hash, so the user's own go by their names, after the others."""
-    return (*(entry for entry in entries if not entry.user_owned),
-            *sorted((entry for entry in entries if entry.user_owned), key=lambda entry: (entry.name.casefold(), entry.theme_id)))
+    """Default Dark, the user's own by name (their files are named after a hash), then what SRPSS ships."""
+    return (*(entry for entry in entries if entry.is_builtin),
+            *sorted((entry for entry in entries if entry.user_owned), key=lambda entry: (entry.name.casefold(), entry.theme_id)),
+            *(entry for entry in entries if not entry.is_builtin and not entry.user_owned))
 
 
 class _Reader:

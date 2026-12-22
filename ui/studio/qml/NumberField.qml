@@ -24,6 +24,7 @@ Rectangle {
         color: shell.cText
         font.pixelSize: shell.fontBase - 1
         selectByMouse: true
+        selectionColor: shell.cAccentSoft; selectedTextColor: shell.cText
         text: nf.display
         activeFocusOnTab: true
         Accessible.name: "Exact value"
