@@ -45,7 +45,6 @@ from rendering.gl_programs.extruded_bubble_scene import ENGINE, MODES
 from rendering.gl_programs.extruded_bubble_program import (  # the product's shaders, proven here
     COMMON,
     FULL_VERTEX,
-    SPECKS_GLSL,
     BACKDROP_FRAGMENT,
     PROBE_BACKDROP_FRAGMENT,
     SHAFT_FRAGMENT,

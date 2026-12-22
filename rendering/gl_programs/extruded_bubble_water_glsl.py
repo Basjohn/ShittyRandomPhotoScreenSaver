@@ -32,6 +32,23 @@ vec3 basinMedium(vec3 ray, float shafts) {
 #: constant of the text, not a value: as a value it draws a few pixels of the other scenes a level apart.
 SURFACE_WAY = (0.9, 0.35)
 SURFACE_WAY_GLSL = f"#define SURFACE_WAY vec2({SURFACE_WAY[0]}, {SURFACE_WAY[1]})"
+
+
+#: How the wavelets under a light with a place drift: sizes in turn one way and back.
+_PLACED_DRIFT = "(m * hit) * stretch + vec2(0.31, 0.17) * t * (i % 2 == 0 ? 1.0 : -0.8) / sqrt(wave)"
+#: The same waves at the same paces, all down the current (0.44: how far that drift carries a wave one unit long).
+_CURRENT_DRIFT = "(m * (hit + uSurfaceWay * t * 0.44 * sqrt(wave) * (i % 2 == 0 ? 1.0 : 0.8))) * stretch"
+
+
+def current_surface(text: str) -> str:
+    """A water text whose surface travels down the scene's own current (``uSurfaceWay``), where kelp leans with it: the far
+    sun's waves (``SURFACE_WAY``) and those under a light with a place."""
+    for own, current in ((SURFACE_WAY_GLSL, "#define SURFACE_WAY uSurfaceWay"), (_PLACED_DRIFT, _CURRENT_DRIFT)):
+        if text.count(own) != 1:
+            raise ValueError(f"a water text says once which way its surface goes: {own}")
+        text = text.replace(own, current)
+    return text
+
 COMMON = FRAMED_CAMERA_GLSL + """
 // The angle round the scene jumps from +pi to -pi directly behind the start view, so a pattern laid out by it breaks
 // there on a straight line. Near that line a second reading counts on past pi and the two are blended over it
@@ -44,7 +61,7 @@ uniform vec2 uTan;
 uniform vec2 uLensShift;
 uniform float uTime;
 uniform float uSurfaceTravel;
-uniform vec2 uSurfaceWay;       // SURFACE_WAY where the scene has a current of its own (the sunlit shelf)
+uniform vec2 uSurfaceWay;       // SURFACE_WAY where kelp stands in the scene: down the current it leans with (``current_surface``)
 uniform vec3 uSun;
 uniform vec3 uSunBelow;
 uniform vec3 uLightSource;  // real physical deep-light position
@@ -86,7 +103,6 @@ uniform vec3 uDustAcross;
 uniform vec3 uDustBands;        // band frequency, world unit, how far the dust gathers into the particle bands (0..1)
 uniform float uRayFocus;
 uniform float uRayCut;          // beam density below which water stays clear
-uniform float uSpecks;          // particulate density in the water
 uniform float uProbeMode;       // 1 while drawn into the scene probe
 uniform float uLightPower;      // the light itself, seen directly (deep scenes)
 uniform float uGlintPower;      // the sun as only reflections see it
@@ -244,39 +260,6 @@ vec3 basinWater(vec3 ray, vec3 rayOrigin, float detail, float shafts) {
 }
 """
 
-SPECKS_GLSL = """
-float speckLayer(vec2 px, float cell, float size, float density, uint salt, out float hue) {
-    vec2 id = floor(px / cell);
-    float h = sceneRandom(uint(int(id.x) + 65536) * 0x8da6b343u ^ uint(int(id.y) + 65536) * 0xd8163841u, salt, 5u);
-    vec2 centre = (id + 0.2 + 0.6 * vec2(fract(h * 57.31), fract(h * 91.17))) * cell;
-    float d = distance(px, centre);
-    hue = fract(h * 23.7);
-    float lit = step(1.0 - density, fract(h * 7.91));
-    return lit * exp(-d * d / (size * size)) * (0.35 + 0.65 * fract(h * 13.3));
-}
-// The particulate seen along a view ray at an angle round the scene: (light-coloured, neutral) amounts.
-vec2 waterSpecksAt(float around, vec3 ray, vec2 framePx) {
-    float pxPerRadian = framePx.y / (2.0 * uTan.y);
-    vec2 angular = vec2(around, asin(clamp(ray.y, -1.0, 1.0))) * pxPerRadian;
-    vec2 along = normalize(uStreak + vec2(1e-4));
-    vec2 rotated = vec2(dot(angular, along), dot(angular, vec2(-along.y, along.x)));
-    float cloud = skyFbm2(rotated * vec2(0.0018, 0.008) + vec2(uTime * 0.01, 0.0), 4, 131u);
-    float clouds = smoothstep(0.35, 0.75, cloud);
-    float density = uSpecks * (0.12 + 0.88 * clouds);
-    float hueA, hueB, hueC;
-    float a = speckLayer(angular, 7.0, 0.55, density * 0.55, 141u, hueA);
-    float b = speckLayer(angular + 3.1, 13.0, 0.9, density * 0.45, 149u, hueB);
-    float c = speckLayer(angular + 7.7, 31.0, 2.6, density * 0.35, 151u, hueC) * 0.35;
-    float warm = a * step(0.3, hueA) + b * step(0.25, hueB) + c * step(0.3, hueC);
-    float cool = a * (1.0 - step(0.3, hueA)) + b * (1.0 - step(0.25, hueB)) + c * (1.0 - step(0.3, hueC));
-    return vec2(warm, cool) * (0.6 + 0.6 * clouds);
-}
-vec2 waterSpecks(vec3 ray, vec2 framePx) {
-    vec2 specks = waterSpecksAt(atan(ray.x, -ray.z), ray, framePx);
-    float behind = aroundBehind(ray);
-    return behind > 0.0 ? mix(specks, waterSpecksAt(aroundOn(ray), ray, framePx), behind) : specks;
-}
-"""
 SHAFT_SAMPLING_GLSL = """
 vec2 shaftContentOrigin(vec2 allocation, vec2 content) {
 #ifdef SRPSS_NATIVE_CORE

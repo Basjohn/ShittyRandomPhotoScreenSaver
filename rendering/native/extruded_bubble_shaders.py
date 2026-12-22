@@ -477,7 +477,9 @@ def _habitat_files() -> dict[str, str]:
                 _renamed(_located(vertex, sorted_text(fragment))[1], HABITAT), HABITAT)
             located = _own_weight(located)
         files[f"eb_kelp_{draw}.frag"] = _instanced(_renamed(located, HABITAT), HABITAT)
-    return files
+    from rendering.gl_programs.extruded_bubble_water_glsl import current_surface
+
+    return files | _current_water("kelp", current_surface)
 
 
 def _shelf_files() -> dict[str, str]:
@@ -486,6 +488,7 @@ def _shelf_files() -> dict[str, str]:
     the water behind it and that water in the bubbles' cube. Its members carry the habitat's and the backdrop's names, so the record's and the settings'
     values serve both."""
     from rendering.gl_programs import extruded_bubble_shelf as shelf
+    from rendering.gl_programs.extruded_bubble_shelf_net import net_family
 
     files = {f"eb_shelf_{entry}.comp": text for entry, text in shelf.SHELF_COMPUTE.items()}
     drawn, _layout = shelf.draw_family()
@@ -495,20 +498,30 @@ def _shelf_files() -> dict[str, str]:
             placed, own = _located(_unread_removed(placed_vertex(drawn[f"{name}_vertex"]), own), own)
             files[f"eb_shelf_{name}.vert"] = _instanced(_renamed(placed, HABITAT), HABITAT)      # one for both
             files[f"eb_shelf_{name}_{shadow}.frag"] = _instanced(_renamed(own, HABITAT), HABITAT)
+    slab, _own = _located(_unread_removed(placed_vertex(drawn["slab_vertex"]), drawn["rock_map"]), placed_fragment(drawn["rock_map"]))
+    files["eb_shelf_slab.vert"] = _instanced(_renamed(slab, HABITAT), HABITAT)
+    net, _layout = net_family()
+    files["eb_shelf_net.vert"], files["eb_shelf_net.frag"] = (_instanced(_renamed(net[key], HABITAT), HABITAT) for key in ("net_vertex", "net"))
     cast, _layout = shelf.cast_family()
-    for name in ("stem", "leaf"):
+    for name in ("stem", "leaf", "slab"):
         files[f"eb_shelf_cast_{name}.vert"] = _instanced(_renamed(cast[f"{name}_vertex"], HABITAT), HABITAT)
     files["eb_shelf_cast.frag"] = shelf.CAST_FRAGMENT
-    vertex, backdrop, _layout = _texts()["backdrop"]
-    backdrop = placed_fragment(shelf.shelf_backdrop(backdrop))
-    _vertex, backdrop = _located(_unread_removed(placed_vertex(vertex), backdrop), backdrop)
-    files["eb_shelf_backdrop.frag"] = _instanced(_renamed(backdrop, "backdrop"), "backdrop")
-    # The same surface as the bubbles mirror it.
+    return files | _current_water("shelf", shelf.shelf_backdrop)
+
+
+def _current_water(ground: str, backdrop) -> dict[str, str]:
+    """The water over a ground where kelp stands, in the picture (``backdrop``: its text's own) and as the bubbles' cube
+    mirrors it: its surface goes down the current the kelp leans with."""
+    from rendering.gl_programs.extruded_bubble_water_glsl import current_surface
+
+    vertex, picture, _layout = _texts()["backdrop"]
+    picture = placed_fragment(backdrop(picture))
+    _vertex, picture = _located(_unread_removed(placed_vertex(vertex), picture), picture)
     vertex, cube, _layout = _texts()["probe_backdrop"]
-    cube = shelf.shelf_way(cube)
+    cube = current_surface(cube)
     _vertex, cube = _located(_unread_removed(vertex, cube), cube)
-    files["eb_shelf_probe_backdrop.frag"] = _instanced(_renamed(cube, "probe_backdrop"), "probe_backdrop")
-    return files
+    return {f"eb_{ground}_backdrop.frag": _instanced(_renamed(picture, "backdrop"), "backdrop"),
+            f"eb_{ground}_probe_backdrop.frag": _instanced(_renamed(cube, "probe_backdrop"), "probe_backdrop")}
 
 
 def _motion_files() -> dict[str, str]:

@@ -26,18 +26,19 @@ SUN_WIDTHS = (0.002, 0.032)
 GLARE_TURN, GLARE_HEIGHT = 36.0, 0.62
 #: The surface's pace here, of the scene's own.
 SURFACE_PACE = 0.6
-#: The current's way where the stream rises straight up (x right, z toward the home view).
+#: The current's way in the valley, and where the shelf's stream rises straight up (x right, z toward the home view).
 CURRENT_WAY = (0.94, 0.342)
+#: The most of the picture's height a bubble covers, however near it drifts.
+WIDEST_SEEN = 0.225
 #: The height over the ledge the bead chains come in over.
 CHAINS_RISE_IN = 0.9
-#: Caustic Size 1: how many of the net's cells one world unit holds.
-CAUSTIC_CELLS = 0.55
 
 
 @dataclass(frozen=True)
 class ShelfLook:
     """``sun``: toward the sun that casts, ``glare``: toward the bright water it is seen through (world, unit);
-    ``sun_width``: half its width at a distance of one; ``shade``: Leaf Shadows; ``cells``: the caustics' cells a unit."""
+    ``sun_width``: half its width at a distance of one; ``shade``: Leaf Shadows; ``squares``: how many of
+    the caustics' squares (``extruded_bubble_shelf_net``) a unit holds."""
 
     sun: tuple[float, float, float]
     glare: tuple[float, float, float]
@@ -45,7 +46,7 @@ class ShelfLook:
     shade: float
     stone: tuple[float, float, float]
     caustics: float
-    cells: float
+    squares: float
 
 
 def _toward(around: float, height: float) -> tuple[float, float, float]:
@@ -72,6 +73,8 @@ def on_shelf(parameters: Mapping[str, Any]) -> bool:
 
 
 def shelf_of(parameters: Mapping[str, Any]) -> ShelfLook | None:
+    from rendering.gl_programs.extruded_bubble_shelf_net import NET_ACROSS
+
     def own(name: str) -> Any:
         return _own(parameters, name)
 
@@ -88,7 +91,7 @@ def shelf_of(parameters: Mapping[str, Any]) -> ShelfLook | None:
     return ShelfLook(sun=_toward(around, height), glare=_toward(glare, GLARE_HEIGHT * height),
                      sun_width=SUN_WIDTHS[0] + (SUN_WIDTHS[1] - SUN_WIDTHS[0]) * softness,
                      shade=max(0.0, min(1.0, float(own("shelf_shadow")))), stone=stone,
-                     caustics=float(own("shelf_caustics")), cells=CAUSTIC_CELLS / max(float(own("shelf_caustic_size")), 0.1))
+                     caustics=float(own("shelf_caustics")), squares=1.0 / (NET_ACROSS * max(float(own("shelf_caustic_size")), 0.1)))
 
 
 def shelf_knobs(knobs: dict, parameters: Mapping[str, Any]) -> dict:
@@ -100,10 +103,13 @@ def shelf_knobs(knobs: dict, parameters: Mapping[str, Any]) -> dict:
 
 
 def current_way(parameters: Mapping[str, Any]) -> tuple[float, float]:
-    """The one current of the shelf, a unit way across the world (x and z): where Stream Direction carries the bubbles. The
-    kelp leans down it, the surface and the light it gathers travel down it, so none of them can go its own way."""
+    """The one current of a scene with kelp, a unit way across the world (x and z): the kelp leans down it and the surface
+    (on the shelf the light it gathers too) travels down it, so none of them can go its own way. On the shelf it goes where
+    Stream Direction carries the bubbles."""
     from core.settings.visualizer_paths import admit_path, direction_of
 
+    if not on_shelf(parameters):
+        return CURRENT_WAY
     x, _y, z = direction_of(admit_path(_own(parameters, "stream_direction"), [0.0, 0.0], "stream"))
     across = math.hypot(x, z)
     return (x / across, z / across) if across > 0.02 else CURRENT_WAY
@@ -124,6 +130,13 @@ def ledge(parameters: Mapping[str, Any]) -> tuple[float, float, float] | None:
     from rendering.gl_programs.extruded_bubble_shelf import SHELF_HEIGHT, SHELF_RISE, SHELF_SWELL
 
     return (SHELF_HEIGHT - 5.0 * SHELF_RISE[1] + SHELF_SWELL, *SHELF_RISE) if on_shelf(parameters) else None
+
+
+def ledge_edge(parameters: Mapping[str, Any]) -> tuple[float, float, float, float]:
+    """Where that ground ends far off (``extruded_bubble_shelf.SHELF_EDGE``) and toward the home view; nowhere off it."""
+    from rendering.gl_programs.extruded_bubble_shelf import SHELF_ENDS, SHELF_NEAR
+
+    return (*SHELF_ENDS, SHELF_NEAR) if on_shelf(parameters) else (0.0, 0.0, 0.0, 0.0)
 
 
 def shelf_density(parameters: Mapping[str, Any]) -> float:
@@ -178,44 +191,102 @@ def shelf_values(parameters: Mapping[str, Any]) -> dict[str, Any]:
     fit = shelf_fit(look.sun, float(_own(parameters, "kelp_height")), float(_own(parameters, "kelp_leaf_size")), side)
     # The draws share one block, so its members are filled whichever shadow they were built with.
     return {"shelf_sun": (*look.sun, look.sun_width), "shelf_stone": look.stone,
-            "shelf_look": (look.shade, look.caustics, look.cells), "shelf_light": fit.place,
+            "shelf_look": (look.shade, look.caustics, look.squares), "shelf_light": fit.place,
             "shelf_map": (fit.reach / (fit.texel * side), WIDEST, taps, taps)}
 
 
+def held_small(rows, eye, tangent: float, places: tuple[int, ...] = (0,), radii: tuple[int, ...] = (3, 7)):
+    """Instance rows whose bubbles never cover more of the picture than ``WIDEST_SEEN`` of its height: one that comes
+    nearer is drawn smaller about its middle, the more the nearer, so it stays a whole bright bubble and never becomes a
+    ring round the eye. By its steady radius (the last of ``radii``) and its distance alone, so its breathing keeps its own
+    share. ``places``: where its bodies' places stand in a row (a fused one is drawn in about its first)."""
+    import numpy as np
+
+    if not len(rows):
+        return rows
+    rows = np.array(rows, dtype=np.float32)
+    away = np.linalg.norm(rows[:, :3] - np.asarray(eye, dtype=np.float32), axis=1)
+    much = rows[:, radii[-1]] / np.maximum(away * tangent * WIDEST_SEEN, 1e-3)
+    share = (1.0 + much ** 3) ** (-1.0 / 3.0)
+    middle = rows[:, :3].copy()
+    for at in places:
+        rows[:, at:at + 3] = middle + (rows[:, at:at + 3] - middle) * share[:, None]
+    for at in radii:
+        rows[:, at] *= share
+    return rows
+
+
+def net_passes(pack) -> list:
+    """The net of light, traced once a frame before the ledge reads it."""
+    from rendering.gl_programs.extruded_bubble_shelf_net import NET, net_instances, net_vertices
+    from rendering.native.mode import ModePass, PassGeometry
+
+    return [ModePass("shelf_net", pack("eb_shelf_net.frag"), "additive", target=NET,
+                     geometry=PassGeometry(pack("eb_shelf_net.vert"), topology="triangle_strip", vertices=net_vertices(),
+                                           instances=net_instances()))]
+
+
+def slab_geometry(pack, name: str, cull: str = "none"):
+    """The broken front's slabs, from the points their entry settled."""
+    from rendering.gl_programs.extruded_bubble_shelf_slabs import SLABS, slab_instances, slab_vertices
+    from rendering.native.mode import PassGeometry
+
+    return PassGeometry(pack(name), topology="triangle_strip", vertices=slab_vertices(), instances=slab_instances(),
+                        storage=(("EbKelpSlabs", SLABS),), cull=cull)
+
+
+def slab_entry(pack):
+    from rendering.gl_programs.extruded_bubble_shelf_slabs import SLABS, slab_groups
+    from rendering.native.mode import ComputeBinding, ComputePass
+
+    return ComputePass("kelp_slabs", pack("eb_shelf_slabs.comp"), groups=slab_groups(), trigger="kelp_layout",
+                       bindings=(ComputeBinding("EbKelpSlabs", SLABS, access="write"),))
+
+
+def slab_buffers() -> dict[str, int]:
+    from rendering.gl_programs.extruded_bubble_shelf_slabs import SLABS, slab_bytes
+
+    return {SLABS: slab_bytes()}
+
+
 def cast_passes(pack, shadow: str) -> list:
-    """The stalks and blades into the map: no colour, the depth alone."""
+    """The stalks, the blades and the slabs into the map: no colour, the depth alone."""
     if shadow != "map":
         return []
     from rendering.gl_programs import extruded_bubble_habitat as kelp
     from rendering.gl_programs.extruded_bubble_shelf import SHELF_MAP, blade_vertices
     from rendering.native.mode import ModePass, PassGeometry
 
+    casters = {name: PassGeometry(pack(f"eb_shelf_cast_{name}.vert"), topology="triangle_strip", vertices=vertices,
+                                  instances=instances, storage=(("EbKelpPlants", kelp.PLANTS),))
+               for name, vertices, instances in (("leaf", blade_vertices(), "kelp_leaves"),
+                                                 ("stem", kelp.stem_vertices(), "kelp_stems"))}
+    casters["slab"] = slab_geometry(pack, "eb_shelf_cast_slab.vert")
     return [ModePass(f"shelf_cast_{name}", pack("eb_shelf_cast.frag"), "replace", target=SHELF_MAP, depth_test="less_equal",
-                     depth_write=True,
-                     geometry=PassGeometry(pack(f"eb_shelf_cast_{name}.vert"), topology="triangle_strip", vertices=vertices,
-                                           instances=instances, storage=(("EbKelpPlants", kelp.PLANTS),)))
-            for name, vertices, instances in (("leaf", blade_vertices(), "kelp_leaves"),
-                                              ("stem", kelp.stem_vertices(), "kelp_stems"))]
+                     depth_write=True, geometry=geometry) for name, geometry in casters.items()]
 
 
 def map_samplers(shadow: str, draw: str) -> tuple:
-    """What a draw reads the map with: the ledge compares it and looks for the blade in the light, the kelp compares."""
-    if shadow != "map":
-        return ()
+    """What a draw reads: the net of light, and the map, which the ledge compares and looks for the blade in the light in
+    and the kelp compares."""
     from rendering.gl_programs.extruded_bubble_shelf import SHELF_MAP
+    from rendering.gl_programs.extruded_bubble_shelf_net import NET
     from rendering.native.mode import PassSampler
 
+    net = (PassSampler("uShelfNet", f"{NET}.colour", "linear", "repeat", "linear"),) if draw != "stem" else ()
+    if shadow != "map":
+        return net
     lit = PassSampler("uShelfLit", f"{SHELF_MAP}.depth", "linear", compare="less_equal")
-    return (lit, PassSampler("uShelfStands", f"{SHELF_MAP}.depth", "nearest")) if draw == "rock" else (lit,)
+    return (*net, lit, PassSampler("uShelfStands", f"{SHELF_MAP}.depth", "nearest")) if draw == "rock" else (*net, lit)
 
 
 def map_targets(shadow: str) -> list:
-    if shadow != "map":
-        return []
     from rendering.gl_programs.extruded_bubble_shelf import SHELF_MAP
-    from rendering.native.mode import ModeTarget
+    from rendering.gl_programs.extruded_bubble_shelf_net import NET, NET_SIDE
+    from rendering.native.mode import ModeTarget, TargetAttachment
 
-    return [ModeTarget(SHELF_MAP, (), size=(1, 1), depth=True, allocation="exact")]
+    net = ModeTarget(NET, (TargetAttachment("colour", "rgba16f"),), size=(NET_SIDE, NET_SIDE), allocation="exact", mips=True)
+    return [net] if shadow != "map" else [net, ModeTarget(SHELF_MAP, (), size=(1, 1), depth=True, allocation="exact")]
 
 
 def map_sizes(parameters: Mapping[str, Any]) -> dict:
@@ -227,5 +298,5 @@ def map_sizes(parameters: Mapping[str, Any]) -> dict:
     return {SHELF_MAP: (side, side)}
 
 
-__all__ = ["ShelfLook", "cast_passes", "current_way", "ledge", "map_samplers", "map_sizes", "map_targets", "on_shelf", "shelf_counts", "shelf_density",
+__all__ = ["ShelfLook", "cast_passes", "current_way", "held_small", "ledge", "ledge_edge", "map_samplers", "map_sizes", "map_targets", "on_shelf", "shelf_counts", "shelf_density",
            "shelf_fit", "shelf_knobs", "shelf_of", "shelf_shadow", "shelf_values", "surface_way"]

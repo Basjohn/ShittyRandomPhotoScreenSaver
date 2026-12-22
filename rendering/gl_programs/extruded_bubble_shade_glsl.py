@@ -244,6 +244,7 @@ uniform float uSpeckGlow;        // light a pixel-sized bubble mirrors
 #else
 #define GLASS_LIT * glassLight
 uniform float uAtmosphere;
+uniform float uOpenSun;         // 1 over the sunlit shelf, whose bubbles stand near in the open sun
 float glassLight = 1.0;          // the share of the scene's light that reaches this bubble
 float glassSeed = 0.5;
 float glassSoft = 0.0;           // how far the lens spreads its lines, in pixels
@@ -577,6 +578,25 @@ vec4 clearGlass(vec3 rayView, vec3 normalView, vec3 pointView, float pixels, flo
         vec3 heart = glassFire(0.0);
         spark += fire * min(uSparkle, 1.5) * (0.35 + 0.65 * uLightStrength) * ripple * smoothstep(5.0, 14.0, pixels) / (1.0 + 0.20 * glassSoft)
                * (0.65 + 0.70 * glassHeat) * (heart * 4.4 * exp(-2.2 * lies) + vec3(1.0, 0.82, 0.55) * 1.6 * exp(-5.0 * lies) + mix(uLightColour, heart, 0.30) * 1.7 * exp(-0.80 * lies));
+    }
+    if (uOpenSun > 0.0) {
+        // Near and in the open sun its whole edge is a bright line, and the bright water and the ledge stand in its walls
+        // as broken arcs: two more glints on the edge, off the light's own way, and a bloom round the two of the light.
+        vec3 white = mix(uLightColour, vec3(1.0), 0.6) * uLightStrength;
+        float fits = smoothstep(10.0, 30.0, pixels), thin = max(0.011 * pixels, 0.8);
+        glow += white * fits * exp(-pow((edge - 1.4 * thin) / thin, 2.0)) * (0.16 + 0.50 * uneven * uneven + 0.55 * pow(lit, 5.0) + 0.40 * pow(under, 5.0));
+        vec2 sunny = side, off = vec2(-side.y, side.x) * (seed < 0.5 ? 1.0 : -1.0);
+        for (int i = 0; i < 4; ++i) {
+            float pick = fract(seed * 61.3 + 0.618034 * float(i)), far_ = i < 2 ? 1.0 : 0.0;
+            vec2 to = normalize(i == 0 ? sunny : i == 1 ? -sunny : i == 2 ? off + (pick - 0.2) * sunny : -off - (pick + 0.1) * sunny);
+            vec2 q = vec2(dot(at, to), dot(at, vec2(-to.y, to.x)));
+            float bend = atan(q.y, q.x), long_ = mix(0.10, 0.20, pick);
+            // The arc along the wall, its hot middle, and the light it throws about it.
+            float wall = exp(-pow((r - mix(0.885, 0.925, pick)) / (0.018 + soft), 2.0)) * exp(-pow(bend / long_, 2.0));
+            vec2 away = (at - to * 0.93);
+            float bloom = exp(-dot(away, away) * 60.0);
+            spark += white * fits * (wall * mix(1.5, 2.8, far_) * (0.5 + uneven) + far_ * bloom * 0.45);
+        }
     }
     glow = glow * mix(0.6, 1.0, sqrt(glassLight)) + spark * (0.30 + 0.70 * glassLight);
     float own = clamp(dot(glow, vec3(0.3333)) * 1.2, 0.0, 1.0);

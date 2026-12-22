@@ -12,14 +12,16 @@ from __future__ import annotations
 from rendering.gl_programs import extruded_bubble_habitat as kelp
 from rendering.gl_programs.extruded_bubble_program import EB_SAMPLERS
 from rendering.gl_programs.extruded_bubble_relief import RELIEF_COMPUTE
-from rendering.gl_programs.extruded_bubble_water_glsl import SURFACE_WAY_GLSL
+from rendering.gl_programs import extruded_bubble_shelf_slabs as slabs
+from rendering.gl_programs.extruded_bubble_shelf_net import NET_ACROSS, NET_READ_GLSL
+from rendering.gl_programs.extruded_bubble_water_glsl import current_surface
 from rendering.gl_programs.light_view_glsl import LIGHT_DEPTH_GLSL, LIGHT_VIEW_GLSL
 from rendering.gl_programs.portable import portable_family
 from rendering.gl_programs.scene3d import SCENE3D_HASH_GLSL
 
 #: The map as the rock reads it: how much of the sun arrives (compared), and how far off what stops it stands (plain).
 SHELF_MAP = "shelf_map"
-SHELF_SAMPLERS = {**EB_SAMPLERS, "uShelfLit": 12, "uShelfStands": 13}
+SHELF_SAMPLERS = {**EB_SAMPLERS, "uShelfLit": 12, "uShelfStands": 13, "uShelfNet": 3}
 #: The stand: the most stalks Kelp Density grows there (whole stands of the habitat's), the blades each carries, where it
 #: is rooted (world x and z) and how far its plants stand from there.
 SHELF_STEMS, SHELF_LEAVES = 24, 2
@@ -27,11 +29,17 @@ SHELF_STEMS, SHELF_LEAVES = 24, 2
 BLADE_ROWS = 64
 STAND_PLACE, STAND_REACH = (-8.8, 4.7), 0.42
 #: The tallest stalk and the longest blade (world units, at Kelp Height and Leaf Size 1).
-STALK_TALLEST, BLADE_LONGEST = 3.0, 10.6
+STALK_TALLEST, BLADE_LONGEST = 3.0, 12.4
 #: The ledge's height, and what the map must cover of it (world x and z, low and high).
 SHELF_HEIGHT = -2.8
 #: How it rises along x and z, and the most its swells and stones stand over that: under it nothing is seen of a bubble.
 SHELF_RISE, SHELF_SWELL = (0.010, -0.080), 0.25
+#: How far a place (x, z) lies inside its far edge, before that is worn into bays: the world's middle, and how that runs
+#: along x right and left of it.
+SHELF_ENDS = (13.0, 0.40, 0.96)
+#: How far toward the home view it is seen before the water takes it.
+SHELF_NEAR = 24.0
+SHELF_EDGE = "{p}.y + " + "{0} + {1} * max({{p}}.x, 0.0) + {2} * min({{p}}.x, 0.0)".format(*SHELF_ENDS)
 SHELF_LOW, SHELF_HIGH = (-13.0, -17.0), (17.0, 11.0)
 #: What the map holds is not quite what stands there. A far sun lays every frond's shadow the same way and as narrow as the
 #: frond, which the eye, low over the ledge, sees as a line: each plant's shadow turns its own way round the plant's foot
@@ -52,54 +60,37 @@ def _function(text: str, head: str, body: str) -> str:
     return text[:start] + body.strip("\n") + "\n" + text[text.index("\n}\n", start) + 3:]
 
 
-# The ledge: a slab that rises gently away from the eye to a clean far edge, past which the ground falls out of sight.
+# The ledge rises gently away from the eye to its far edge, worn round and broken into bays; past it the ground goes down
+# in great steps to a reef that stands far out in the water.
 _BANK_GLSL = """
 float kelpBank(vec2 p) {
     float top = """ + f"{SHELF_HEIGHT:.2f} + {SHELF_RISE[1]:.3f} * (p.y - 5.0) + {SHELF_RISE[0]:.3f}" + """ * p.x + 0.55 * (skyFbm2(p * 0.11 + 1.7, 2, 821u) - 0.5);
     // Its far edge runs from the near left to the far right.
-    float edge = p.y + 13.0 + 0.40 * max(p.x, 0.0) + 0.96 * min(p.x, 0.0) + 1.3 * (skyFbm2(vec2(p.x * 0.30, 5.0 + kelp_seed), 3, 817u) - 0.5);
-    return top - 9.0 * smoothstep(0.0, 3.0, -edge);
+    float past = -(""" + SHELF_EDGE.format(p="p") + """ + 2.6 * (skyFbm2(vec2(p.x * 0.24, 5.0 + kelp_seed), 4, 817u) - 0.5));
+    if (past < -1.0) return top;
+    float lumps = skyFbm2(p * 0.30 + 3.3, 5, 819u) - 0.5, out_ = max(past + 1.0, 0.0);
+    float down = 0.95 * (sqrt(out_ * out_ + 5.0) - 2.236);
+    down = 7.4 * (1.0 - exp(-down / 7.4));
+    // Its steps: beds that stand out of the slope.
+    float beds = down * 0.80 + 1.4 * lumps, f = fract(beds);
+    down += (smoothstep(0.0, 0.55, f) - f) * 0.85 * smoothstep(1.0, 3.0, out_);
+    float reef = smoothstep(7.0, 17.0, past) * (5.2 * smoothstep(0.40, 0.74, skyFbm2(p * 0.070 + 9.1, 3, 825u)) + 1.7 * lumps);
+    return top - down + 2.2 * lumps * smoothstep(0.5, 6.0, out_) + reef;
 }
 """
-# Off its near left corner the slab is broken: courses of a few great blocks, each course a step lower and further out than
-# the one above, each block set back, tipped and parted from its neighbours its own way. The stand grows from the crevice
-# in that corner, between the blocks and the boulders before them.
+# Its near left front is broken off: slabs of their own stand there (``extruded_bubble_shelf_slabs``), and the ground goes
+# down behind them to the rubble they fell on. The stand grows from the crevice in that corner.
 _ROCKS_GLSL = """
-const float SHELF_CLIFF = 3.0;                       // how steep a broken side stands
-float shelfCourses(vec2 from, vec2 along, uint line, vec2 p, float worn) {
-    vec2 q = p - from;
-    float s = dot(q, along), inside = dot(q, vec2(along.y, -along.x)), high = -9.0;
-    for (int course = 0; course < 4; ++course) {
-        float at = s / (3.7 - 0.45 * float(course)) + 0.37 * float(course) + 0.5 * kelpRandom(line, 839u), f = fract(at);
-        uint block = uint(int(floor(at)) + 512) + line * 4096u + uint(course) * 65536u;
-        float back = 0.62 * float(course) + 0.55 * (kelpRandom(block, 841u) - 0.5) + 0.7 * (f - 0.5) * (kelpRandom(block, 843u) - 0.5);
-        float in_ = inside + back + worn, join = min(f, 1.0 - f) * 2.0;
-        float top = -0.58 * float(course) + (course == 0 ? 0.0 : 0.20) * (kelpRandom(block, 847u) - 0.5) + (course == 0 ? 0.0 : 0.10 * (f - 0.5));
-        top -= 0.30 * (1.0 - smoothstep(0.02, 0.07, join)) * (1.0 - smoothstep(0.2, 1.0, in_));
-        high = kelpMost(high, kelpLeast(top, top + SHELF_CLIFF * in_, 0.30), 0.03);
-    }
-    return high;
-}
-// One boulder: a worn block with a flat, tipped lid.
-float shelfBoulder(vec2 p, vec2 at, float turn, vec2 size, float top, vec2 tip) {
-    vec2 q = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * (p - at), a = abs(q) / size;
-    float away = (1.0 - pow(pow(a.x, 3.0) + pow(a.y, 3.0), 1.0 / 3.0)) * min(size.x, size.y);
-    return kelpLeast(top + dot(q, tip), top + 2.6 * away, 0.30);
-}
 float kelpRocks(vec2 p) {
     uint s = 823u + kelp_seed;
-    vec2 warp = vec2(skyFbm2(p * 0.6, 3, s), skyFbm2(p * 0.6 + 5.1, 3, s + 4u)) - 0.5;
+    vec2 warp = vec2(skyFbm2(p * 0.6, 3, s), skyFbm2(p * 0.6 + 5.1, 3, s + 4u)) - 0.5, q = p - vec2(-8.5, 3.5);
     float swell = 0.20 * (skyFbm2(p * 0.34 + warp, 2, 829u) - 0.5) + 0.12 * (skyFbm2(p * 1.5 + warp, 4, 831u) - 0.5);
-    float worn = 0.34 * (skyFbm2(p * 1.5, 2, 835u) - 0.5) + 0.10 * (skyFbm2(p * 5.0, 2, 837u) - 0.5);
-    float high = kelpMost(shelfCourses(vec2(-8.5, 3.5), vec2(0.977, -0.215), 1u, p, worn),
-                          shelfCourses(vec2(-8.5, 3.5), vec2(0.789, 0.615), 2u, p, worn), 0.03);
-    vec2 q = p + 0.35 * worn;
-    float share = min(kelp_boulders, 1.0), sunk = 3.0 * (1.0 - share) - 0.6 * max(kelp_boulders - 1.0, 0.0);
-    float loose = shelfBoulder(q, vec2(-8.75, 6.35), 0.35, vec2(1.35, 0.95), -0.30 - sunk, vec2(0.10, 0.05));
-    loose = kelpMost(loose, shelfBoulder(q, vec2(-10.55, 5.35), -0.5, vec2(1.00, 0.85), -0.22 - sunk, vec2(-0.05, 0.12)), 0.05);
-    loose = kelpMost(loose, shelfBoulder(q, vec2(-6.60, 7.30), 0.9, vec2(1.05, 0.80), -0.62 - sunk, vec2(-0.12, 0.06)), 0.05);
-    high = kelpMost(high, loose, 0.05);
-    float rubble = -2.1 + share * (0.9 * kelpStones(p, 1.5, 0.85, 839u) + 0.5 * kelpStones(p + 3.1, 0.6, 0.8, 841u));
+    float inside = max(dot(q, vec2(-0.215, -0.977)), dot(q, vec2(0.446, -0.895))) + 0.5 * warp.x;
+    // Past the last slab no stone of its own covers the break: it eases there into a long slope, never a bare wall.
+    float eased = smoothstep(9.5, 15.0, dot(q, vec2(0.895, 0.446)));
+    float high = -0.09 * (1.0 - smoothstep(1.3, 2.3, inside)) - 2.4 * (1.0 - smoothstep(0.35 - 7.0 * eased, 1.25, inside));
+    float rubble = -2.1 + min(kelp_boulders, 1.0) * (0.60 * kelpStones(p, 1.5, 0.85, 839u) + 0.30 * kelpStones(p + 3.1, 0.6, 0.8, 841u));
+    rubble = kelpMost(rubble, -1.25 - 0.40 * length(p - vec2(-8.8, 4.7)) + 0.8 * kelpStones(p + 1.3, 0.55, 0.9, 843u), 0.08);
     return kelpMost(high, rubble, 0.05) + swell;
 }
 """
@@ -130,7 +121,7 @@ void main() {
         vec2 lean = vec2(0.30, 0.34) * sqrt((float(i) + 0.4) / float(SHELF_STEMS)) * vec2(cos(turn), sin(turn)) + 0.10 * vec2(kelpRandom(own, 50u) - 0.5, kelpRandom(own, 51u) - 0.5);
         rows[0] = vec4(p.x, h - 0.45, p.y, tall);
         rows[1] = vec4(lean, turn, seed);
-        rows[2] = vec4(kelpRocks(p), 0.062, mix(7.2, 9.4, kelpRandom(own, 54u)), kelpRandom(own, 55u));
+        rows[2] = vec4(kelpRocks(p), 0.062, mix(8.4, 11.0, kelpRandom(own, 54u)), kelpRandom(own, 55u));
     }
     for (int r = 0; r < PLANT_ROWS; ++r) kelpPlants[i * PLANT_ROWS + r] = rows[r];
 }
@@ -154,7 +145,7 @@ _BLADE_GLSL = _BLADE + """
     l.base = kelpStem(k, leaf == 0 ? 1.0 : 0.55);
     l.out_ = normalize(way.xz);
     l.length_ = k.leaf * mix(0.86, 1.12, r.z) * grown * uKelpLeaf;
-    l.width = 0.031 * l.length_ * mix(0.75, 1.2, r.w);
+    l.width = 0.0245 * l.length_ * mix(0.75, 1.2, r.w);
     l.rise = atan(way.y, length(way.xz));
     l.curl = mix(0.10, 1.25, r.y * r.y);
     l.roll = 1.6 * (r.w - 0.5);
@@ -174,11 +165,11 @@ _POINT_GLSL = _POINT + """
     float wind = start + t * (6.2 + 2.6 * fract(l.seed * 5.3)), swing = t * smoothstep(0.0, 0.16, t) * (1.35 - 0.55 * t);
     vec3 middle = l.base + outward * arc.x + vec3(0.0, arc.y, 0.0)
                 + l.length_ * swing * (0.085 * side * (sin(wind) - 0.4 * sin(start)) + 0.095 * outward * (cos(wind + 0.8) - 0.4 * cos(start + 0.8)));
-    // Its face lies between the sun's side and the open ledge, so it is broad to the eye and in its shadow; it rolls to
-    // either side of that as it climbs, now and then past its edge.
+    // Its face lies between the sun's side and the open ledge, so it is broad to the eye and in its shadow; as it climbs it
+    // turns over, half a turn at a time and quickly, so it is a ribbon with folds in it and never long edge-on.
     const vec2 FACES = vec2(-0.6, -0.8);
     float faced = atan(-dot(FACES, side.xz), -dot(FACES, outward.xz));
-    float own = fract(l.seed * 7.31), roll = faced + 0.35 * l.roll + mix(2.0, 2.6, own) * sin(t * mix(5.0, 7.5, own) + 6.2831853 * l.seed) + 0.30 * sin(t * 12.0 + 19.0 * l.seed);
+    float own = fract(l.seed * 7.31), half_ = t * mix(2.1, 3.3, own) + l.seed, roll = faced + 0.35 * l.roll + (own < 0.5 ? 3.1415927 : -3.1415927) * (half_ - 0.125 * sin(6.2831853 * half_)) + 0.22 * sin(t * 12.0 + 19.0 * l.seed);
     vec3 over = outward * -sin(a) + vec3(0.0, cos(a), 0.0);
     vec3 across = side * cos(roll) + over * sin(roll), up = over * cos(roll) - side * sin(roll);
     // Narrow where it leaves the stalk, long at its full width, drawn out to a fine tip.
@@ -231,6 +222,7 @@ def blade_vertices() -> int:
 
 #: The relief tiles without the stone's few straight splits: on pale rock in open sun they are long dark hairlines.
 SHELF_COMPUTE = {"ground": GROUND_COMPUTE, "plants": PLANTS_COMPUTE,
+                 "slabs": _compute(kelp._compute("layout(local_size_x = 8, local_size_y = 8) in;", slabs.SLABS_MAIN)),
                  "relief": _swapped(_swapped(RELIEF_COMPUTE, "h -= 0.018 * split;", ""), " * (1.0 - 0.8 * split)", "")}
 
 _LIGHT_UNIFORMS_GLSL = """
@@ -326,10 +318,14 @@ SHADOWS = ("map", "none")
 
 # The one far sun over everything that stands there, in place of the habitat's window and its light grid. Every text of
 # the shelf's takes its light and the water before it from here.
+#: How far down the current the light the surface gathers goes for one of its travel: as its longest swell does.
+NET_PACE = 1.6
 _WINDOW = "float habitatLight(vec3 p, float gather, out vec3 toward) {"
 _SUN_GLSL = _LIGHT_UNIFORMS_GLSL + """
 uniform vec3 shelf_stone;    // the ledge's own colour
-uniform vec3 shelf_look;     // how dark a shadow lies; the caustics' strength; how many of their cells a unit holds
+uniform vec3 shelf_look;     // how dark a shadow lies; the caustics' strength; how many of the net's squares a unit holds
+// Where the light at a place came through the surface, moving with it.
+vec2 shelfLean(vec3 p) { return p.xz - shelf_sun.xz / max(shelf_sun.y, 0.2) * p.y - """ + f"{NET_PACE:.2f}" + """ * uSurfaceTravel * uKelpAlong; }
 """ + "/*SHADOW*/" + _WINDOW + """
     toward = shelf_sun.xyz;
     habitatArrives = mix(1.0, shelfPast(p), 0.65 * shelf_look.x);      // a thin blade lets some of it by
@@ -338,21 +334,29 @@ uniform vec3 shelf_look;     // how dark a shadow lies; the caustics' strength; 
 }
 """
 _GRID_SAMPLER = "uniform sampler3D uKelpShade;    // how much of the light arrives (``SHADE_GRID_GLSL``)\n"
-#: How much of the water between it and the eye the shelf is seen through: near the stand little, far out a little more, so
-#: the ledge's end stays a clear edge against the water.
-_CLEAR = "mix(0.40, 0.46, smoothstep(10.0, 30.0, distance(p, uEye)))"
+#: How much of the water between it and the eye the shelf is seen through: near the stand little, far out all of it, so
+#: the ledge's end goes into the water's own blue and the reef behind it is a shape in the haze.
+_CLEAR = "mix(0.38, 0.95, smoothstep(12.0, 46.0, distance(p, uEye)))"
 
 
-# A thin blade in open sun: an even light through it, the net faint on it, and yellow where a deep forest's leaf is green.
+# A thin blade in open sun: an even light through it, the surface's own net soft on it, and yellow where a deep forest's
+# leaf is green.
 _BLADE_LOOK = (
+    ("float strand = 1.0 - abs(2.0 * skyNoise2(k.drawn + vec2(0.10, -0.07) * uSurfaceTravel, 761u) - 1.0), cross_ = 1.0 - abs(2.0 * skyNoise2(k.drawn * 1.7 - 0.09 * uSurfaceTravel + 13.0, 769u) - 1.0);\n    float net = pow(strand, 7.0) + 0.6 * pow(cross_, 9.0);",
+     "vec2 net_at = shelfLean(p) * shelf_look.z;\n    float net = netRead(net_at * 0.7, dFdx(net_at), dFdy(net_at), 0.6, 2.4);"),
     ("light *= 0.36 + 2.1 * net * (1.0 - smoothstep(0.02, 0.10, look.net) * 0.8);",
-     "light *= mix(0.50, 1.22, smoothstep(0.36, 0.60, skyNoise2(vec2(t * 11.0 + 37.0 * seed, 1.5 * v + 0.12 * uSurfaceTravel), 889u))) + 0.35 * net * (1.0 - smoothstep(0.02, 0.10, look.net) * 0.8);"),
+     "light *= mix(0.52, 1.12, smoothstep(0.34, 0.64, skyNoise2(vec2(t * 11.0 + 37.0 * seed, 1.5 * v + 0.12 * uSurfaceTravel), 889u))) + 0.32 * shelf_look.y * (net - 0.75);"),
     ("float thin = clamp(mix(0.42, k.blade.z, 0.70) * (0.60 + 0.8 * broad) * (0.75 + 0.5 * t), 0.0, 1.4);",
      "float rib = exp(-v * v * 260.0) * (1.0 - t), thin = clamp(mix(0.66, k.blade.z, 0.30) * (0.62 + 0.75 * broad) * (0.85 + 0.4 * t), 0.0, 1.4) * (1.0 - 0.55 * rib);"),
     ("+ outward * up * k.blade.y) * 1.25);", "+ outward * up * k.blade.y) * 0.45);"),
     ("mix(vec3(0.62, 0.84, 0.70), vec3(1.24, 1.06, 0.56), smoothstep(0.22, 0.95, thin));",
-     "mix(vec3(0.80, 0.86, 0.42), vec3(1.16, 1.06, 0.50), smoothstep(0.22, 0.85, thin));"),
+     "mix(vec3(0.50, 0.66, 0.22), vec3(1.10, 1.02, 0.46), smoothstep(0.22, 0.95, thin));"),
+    ("through = 0.22 + 0.78 * abs(facing);", "through = 0.16 + 0.84 * abs(facing) * abs(facing);"),
+    # Against the sun it glows; away from it a blade is olive.
+    ("float forward = 0.55 + 1.0 * pow(max(dot(-eye, toward), 0.0), 3.0)",
+     "float forward = 0.40 + 1.5 * pow(max(dot(-eye, uSunBelow), 0.0), 5.0) + 0.6 * pow(max(dot(-eye, uSunBelow), 0.0), 40.0)"),
 )
+_LEAF_HEAD = "struct LeafLook {"
 _CRESTS = ("* crest * light * 1.2 *", "* 0.0 *")                              # no beads of light on it: lone white dots here
 _SCALLOPS = ("deep_ = 0.02 + 0.08 * skyNoise2(", "deep_ = 0.004 + 0.016 * skyNoise2(")      # its margin all but whole
 _STALK_LOOK = (
@@ -371,37 +375,13 @@ def _sunlit(text: str, shadow: str) -> str:
         text = _swapped(_swapped(text, *_SCALLOPS), *_CRESTS)
     for old, new in _BLADE_LOOK if "vec3 leafLight(" in text else _STALK_LOOK if "vec3 stemLight(" in text else ():
         text = _swapped(text, old, new)
+    if "vec3 leafLight(" in text:
+        text = _swapped(text, _LEAF_HEAD, NET_READ_GLSL + _LEAF_HEAD)
     return text
 
 
 _HEAD, _MAIN = kelp.HABITAT_SOURCES["rock"].split("void main() {", 1)
-ROCK_MAIN = """
-// The sun's light as the surface's waves throw it on the ledge. Each wave bends it down its own slope; where rays that
-// entered apart land together it is bright, so it comes in broken threads and bunches with calm between them, never a net.
-// How far a place's light was bent (x, z) and how that changes across it (xx, zz, xz).
-void sunBent(vec2 p, float t, float footprint, out vec2 bent, out vec3 gather) {
-    bent = vec2(0.0); gather = vec3(0.0);
-    float turn = 0.4, wave = 4.6;
-    for (int i = 0; i < 9; ++i) {
-        float k = 6.2831853 / wave, keep = 1.0 - smoothstep(0.12, 0.45, footprint / wave);
-        if (keep <= 0.0) break;
-        vec2 way = vec2(cos(turn), sin(turn));
-        float at = k * dot(way, p) + 1.7 * t * sqrt(k) * (i % 2 == 0 ? 1.0 : -0.7) + 2.4 * float(i), strong = keep * (0.34 + 0.030 * float(i));
-        bent += way * (strong / k * cos(at));
-        gather += vec3(way * way, way.x * way.y) * (-strong * sin(at));
-        turn += 2.39996; wave *= 0.76;
-    }
-}
-float sunGathered(vec2 place, float t, float footprint, float deep) {
-    vec2 bent, from = place;
-    vec3 gather;
-    for (int i = 0; i < 2; ++i) { sunBent(from, t, footprint, bent, gather); from = place - deep * bent; }
-    sunBent(from, t, footprint, bent, gather);
-    gather *= deep;
-    // Where the sheet of light has folded over (less than none), three of its layers lie on one another.
-    float spread = (1.0 + gather.x) * (1.0 + gather.y) - gather.z * gather.z;
-    return 1.0 / (abs(spread) + 0.15 + 0.9 * footprint) + 1.5 * smoothstep(0.30, -0.45, spread);
-}
+ROCK_MAIN = NET_READ_GLSL + """
 // Noise laid on from above, and through the rock itself where a side is broken, so nothing is drawn out down it.
 float grainOf(vec3 p, float size, float broken, uint seed) {
     float a = broken < 1.0 ? skyNoise2(p.xz * size, seed) : 0.0, b = broken > 0.0 ? skyNoise3(p * size, seed) : 0.0;
@@ -433,19 +413,24 @@ void main() {
     pits *= 1.0 - smoothstep(0.012, 0.045, footprint);
     vec3 stone = shelf_stone * mix(0.86, 1.06, smoothstep(0.30, 0.70, patch_)) * mix(0.82, 1.14, grain) * (1.0 - 0.16 * min(pits, 1.0))
                * mix(vec3(1.0), vec3(0.84, 0.77, 0.66), 0.40 * silt) * mix(vec3(0.94, 0.91, 0.87), vec3(1.0), smoothstep(0.1, 0.7, open_));
-    // The surface gathers the sun into a net that slides over the rock, drawn along the way the light leans; in patches:
-    // here a bright web, there an even light.
+    // The surface gathers the sun into a net (``extruded_bubble_shelf_net``) that slides over the rock with it.
+    vec2 lean = shelfLean(vWorld), net_at = lean * shelf_look.z, net_x = dFdx(net_at), net_y = dFdy(net_at);
     float sunlight = 1.0;
     if (shelf_look.y > 0.0) {
-        vec2 lean = vWorld.xz - toward.xz / max(toward.y, 0.2) * vWorld.y;
-        lean -= 0.30 * uSurfaceTravel * uKelpAlong;                         // with the surface that gathers it
-        vec2 warp = vec2(skyFbm2(lean * 0.30, 2, 859u), skyFbm2(lean * 0.30 + 7.7, 2, 863u)) - 0.5;
-        // How deep it was gathered changes from place to place: here bright bunches, there an even light.
-        float deep = mix(0.38, 1.12, smoothstep(0.32, 0.66, skyFbm2(lean * 0.17 + vec2(0.0, 3.1), 2, 865u)));
-        float net = sunGathered((lean + 1.6 * warp) * shelf_look.z * 1.35, uSurfaceTravel * 0.45, footprint * shelf_look.z * 1.35, deep);
+        // How deep the water gathered it changes from place to place: here bright threads, there soft cells of light. The
+        // square is bent and read a second time, larger and turned, for its bunches: it never shows that it repeats.
+        vec2 warp = vec2(skyFbm2(lean * 0.16, 2, 859u), skyFbm2(lean * 0.16 + 7.7, 2, 863u)) - 0.5;
+        float deep = smoothstep(0.36, 0.60, skyFbm2(lean * 0.21 + vec2(0.0, 3.1), 2, 865u));
+        vec2 bent = net_at + 0.16 * warp;
+        float net = netRead(bent, net_x, net_y, 0.25 + 0.75 * deep, 1.1);
+        // The chop's own smaller net between the threads, and the light they shed round them in the water.
+        net = 0.62 * net + 0.24 * netRead(vec2(0.28 * bent.x - 0.96 * bent.y, 0.96 * bent.x + 0.28 * bent.y) * 1.9, net_x * 1.9, net_y * 1.9, 0.9, 1.1)
+            + 0.20 * netSoft(bent, 1.0, 4.4);
+        float bunch = netSoft(vec2(0.8 * net_at.x - 0.6 * net_at.y, 0.6 * net_at.x + 0.8 * net_at.y) * 0.37 + 0.3, 0.0, 4.6);
+        net *= mix(0.55, 1.45, smoothstep(0.75, 1.30, bunch));
         // On an upright side the leaning light draws it out into streaks: there it is an even light.
-        net = mix(1.0, net, smoothstep(0.35, 0.80, lie.y));
-        sunlight = mix(1.0, 0.50 + 0.30 * net + 0.095 * net * net, shelf_look.y);
+        net = mix(1.0, net, smoothstep(0.25, 0.70, lie.y));
+        sunlight = mix(1.0, 0.40 + 0.66 * net + 0.12 * net * net, shelf_look.y);
     }
     float face = max(dot(n, toward), 0.0) * smoothstep(-0.05, 0.12, dot(lie, toward));
     float lit = face > 0.0 ? mix(1.0, shelfLit(vWorld, lie), shelf_look.x) : 0.0;
@@ -454,16 +439,42 @@ void main() {
     vec3 round_ = (mix(water, vec3(dot(water, vec3(0.30, 0.45, 0.25))), 0.62) * 1.5 + uLightColour * 0.035 * uLightStrength) * (0.55 + 0.45 * n.y);
     vec3 warm = uLightColour * vec3(1.10, 1.0, 0.82);                   // what sunlight is once the ledge has thrown it about
     vec3 colour = stone * (warm * uLightStrength * 2.05 * face * lit * sunlight + round_ * 1.15)
-                * mix(0.30, 1.0, lies) * mix(mix(0.82, 0.55, broken), 1.0, open_);
+                * mix(0.36, 1.0, lies) * mix(mix(0.82, 0.62, broken), 1.0, open_);
     habitatSolid(colour, vWorld);
 }
 """
 
 
+# The slabs of the broken front: the ground's own fragment over the points they were settled as. A slab goes down with the
+# ledge where that gives way to the eye.
+SLAB_VERTEX = "#version 460 core\n" + kelp._VIEW_GLSL + slabs.SLAB_POINT_GLSL + kelp._PLACE_GLSL + standing(kelp._GIVES_GLSL) + """
+out vec3 vWorld;
+out vec3 vNormal;
+out float vHollow;
+void main() {
+    int at = slabPoint(gl_VertexID, gl_InstanceID);
+    vec4 a = kelpSlabs[at], b = kelpSlabs[at + 1];
+    float cap = kelpCap(a.xz);
+    vWorld = vec3(a.x, a.y + kelpStands(cap, b.w, kelpKept(cap, b.w)) - b.w, a.z);
+    vNormal = b.xyz;
+    vHollow = a.w;
+    gl_Position = kelpClip(vWorld);
+}
+"""
+SLAB_CAST_VERTEX = ("#version 460 core\nuniform vec3 uEye;\n" + _LIGHT_UNIFORMS_GLSL + slabs.SLAB_POINT_GLSL + standing(kelp._GIVES_GLSL) + LIGHT_VIEW_GLSL + """
+void main() {
+    int at = slabPoint(gl_VertexID, gl_InstanceID);
+    vec4 a = kelpSlabs[at], b = kelpSlabs[at + 1];
+    float cap = kelpCap(a.xz);
+    gl_Position = lightClip(lightPlace(shelf_light, vec3(a.x, a.y + kelpStands(cap, b.w, kelpKept(cap, b.w)) - b.w, a.z)));
+}
+""")
+
+
 def shelf_vertices() -> dict[str, str]:
     """The three draws' vertex texts on this ground."""
     texts = {f"{name}_vertex": standing(kelp.HABITAT_SOURCES[f"{name}_vertex"]) for name in ("rock", "stem", "leaf")}
-    return {**texts, "stem_vertex": _stalk_vertex(texts["stem_vertex"])}
+    return {**texts, "stem_vertex": _stalk_vertex(texts["stem_vertex"]), "slab_vertex": SLAB_VERTEX}
 
 
 def draw_family():
@@ -474,6 +485,7 @@ def draw_family():
         mapped = _ROCK_MAP_GLSL + "float shelfPast(vec3 p) { return 1.0; }\n" if name == "rock" else _KELP_MAP_GLSL
         texts |= {f"{name}_map": _sunlit(sources[name], mapped), f"{name}_none": _sunlit(sources[name], _NONE_GLSL)}
     programs = tuple((f"{name}_vertex", (f"{name}_{shadow}",)) for name in ("rock", "stem", "leaf") for shadow in SHADOWS)
+    programs += (("slab_vertex", ("rock_map",)),)
     return portable_family(texts, programs, block="EbShelf", samplers=SHELF_SAMPLERS)
 
 
@@ -534,8 +546,9 @@ vec3 shelfWater(vec3 ray, vec3 rayOrigin, float shafts) {
         float tip = dot(-n.xz, sunward), turned = dot(ray, calm);
         float beam = max(dot(normalize(ray + 0.75 * vec3(-n.x, 0.0, -n.z)), uSunBelow), 0.0);
         vec3 below = uWater * (0.50 + 0.60 * smoothstep(-0.85, 0.1, mirrored.y)) + uShaftColour * 0.05 * smoothstep(0.1, 0.6, turned);
-        float open_ = smoothstep(window, window + 0.04, turned), within = smoothstep(window, window + 0.16, turned);
-        sum += below * mix(0.62, 1.0, exp(-away * 3.0)) + mix(uSkyTint, vec3(1.0), 0.45) * uSurfaceGain * open_ * (0.30 + 0.75 * within + 0.40 * exp(-away * 2.6))
+        // At a window's edge the sky is squeezed and dim, and the chop bends what is in it: never one flat white.
+        float met = mix(turned, dot(ray, n), 0.42), open_ = smoothstep(window - 0.01, window + 0.07, met), within = smoothstep(window, window + 0.30, met);
+        sum += below * mix(0.62, 1.0, exp(-away * 3.0)) + mix(uSkyTint, vec3(1.0), 0.15 + 0.55 * within) * uSurfaceGain * open_ * (0.12 + 0.88 * within * within + 0.40 * exp(-away * 2.6))
              + white * uSurfaceGain * (1.6 * pow(beam, 90.0) + 0.42 * pow(beam, 14.0)) * smoothstep(-0.05, 0.25, tip + 0.1);
     }
     float seen = exp(-distance_ * mix(0.055, 0.022, exp(-away * 2.2))) * smoothstep(0.015, 0.10, ray.y);
@@ -544,24 +557,19 @@ vec3 shelfWater(vec3 ray, vec3 rayOrigin, float shafts) {
 """
 
 
-def shelf_way(text: str) -> str:
-    """A water text whose surface travels down the shelf's own current."""
-    return _swapped(text, SURFACE_WAY_GLSL, "#define SURFACE_WAY uSurfaceWay")
-
-
 def shelf_backdrop(text: str) -> str:
     """The backdrop's converted text with the shelf's water in it."""
-    text = shelf_way(text)
+    text = current_surface(text)
     text = _swapped(text, "vec3 colour = basinWater(ray, rayOrigin, 1.0, shafts);", "vec3 colour = shelfWater(ray, rayOrigin, shafts);")
     return _swapped(text, "void main() {", _SHELF_WATER_GLSL + "void main() {")
 
 
 def cast_family():
-    return portable_family({"stem_vertex": STEM_CAST_VERTEX, "leaf_vertex": LEAF_CAST_VERTEX, "cast": CAST_FRAGMENT},
-                           (("stem_vertex", ("cast",)), ("leaf_vertex", ("cast",))), block="EbShelfCast",
+    return portable_family({"stem_vertex": STEM_CAST_VERTEX, "leaf_vertex": LEAF_CAST_VERTEX, "slab_vertex": SLAB_CAST_VERTEX, "cast": CAST_FRAGMENT},
+                           (("stem_vertex", ("cast",)), ("leaf_vertex", ("cast",)), ("slab_vertex", ("cast",))), block="EbShelfCast",
                            samplers=SHELF_SAMPLERS)
 
 
 __all__ = ["BLADE_LONGEST", "SHADOWS", "SHELF_COMPUTE", "SHELF_HEIGHT", "SHELF_HIGH", "SHELF_LEAVES", "SHELF_LOW", "SHELF_MAP",
            "SHELF_STEMS", "STALK_TALLEST", "STAND_PLACE", "STAND_REACH", "cast_family", "draw_family", "shelf_backdrop",
-           "shelf_vertices", "shelf_way", "standing"]
+           "shelf_vertices", "standing"]

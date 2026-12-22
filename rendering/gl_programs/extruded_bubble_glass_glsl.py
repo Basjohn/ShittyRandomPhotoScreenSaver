@@ -177,6 +177,16 @@ void main() {
             float seen_ = 1.0 - smoothstep(1.0 - 0.9 / round_, 1.0 + 0.3 / round_, r), ring = exp(-pow((r - 1.0 + 0.8 / round_) * round_ / 0.75, 2.0));
             float arc = ring * (0.10 + 1.6 * pow(0.5 + 0.5 * lean, 6.0) + 0.40 * pow(0.5 - 0.5 * lean, 9.0));
             float spark = 0.9 * exp(-dot(at - side * 0.50, at - side * 0.50) * 26.0);
+            if (uOpenSun > 0.0) {
+                // Near and in open sun no two are lit alike: the light's place turned on each, its ring closed or broken,
+                // one point of light, two across from one another, or none.
+                float turn = 2.4 * (fract(vExtra.x * 211.7) - 0.5), kind = fract(vExtra.x * 331.3), more = fract(vExtra.x * 173.9);
+                side = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * side;
+                lean = glassLean(at, r, side);
+                arc = ring * (mix(0.12, 0.55, more * more) + 1.5 * pow(0.5 + 0.5 * lean, mix(3.0, 12.0, kind)) + mix(0.1, 1.1, kind) * pow(0.5 - 0.5 * lean, 7.0));
+                vec2 first = at - side * mix(0.28, 0.66, more), second = at + side * mix(0.40, 0.70, kind);
+                spark = (kind < 0.25 ? 0.0 : 1.1) * exp(-dot(first, first) * mix(16.0, 60.0, kind)) + (more > 0.45 ? 0.8 : 0.0) * exp(-dot(second, second) * 40.0);
+            }
             float shone = mix((0.24 + 2.6 * own_ * own_) * exp(-2.6 * r * r), seen_ * (arc + spark) * (0.35 + 0.9 * own_), wide);
             vec3 tiny = mix(uShaftColour, vec3(1.0), 0.78 * glassPale(uShaftColour)) * shone * (0.35 + 1.0 * glassLight);
             float clear_ = smoothstep(0.0, kClearWhole, uAtmosphere), own = clamp(0.02 * seen_ + shone * 0.85, 0.0, 1.0);

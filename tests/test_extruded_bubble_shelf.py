@@ -48,7 +48,7 @@ def test_a_scene_off_the_shelf_has_nothing_of_it(monkeypatch, scene):
 
 
 def test_a_shelf_without_leaf_shadows_has_no_map(monkeypatch):
-    assert _of(_drawn(monkeypatch, shelf_shadow=0.0), "shelf") == []
+    assert _of(_drawn(monkeypatch, shelf_shadow=0.0), "shelf_map") == []
     assert _of(_drawn(monkeypatch), "shelf_map")
 
 
@@ -69,6 +69,48 @@ def test_the_fronds_are_cast_before_anything_reads_them(monkeypatch):
     readers = [step for step in plan["passes"] if any(s.texture.startswith(f"{SHELF_MAP}.") for s in getattr(step, "samplers", ()))]
     assert casts and {step.name for step in readers} >= {"kelp_rock", "kelp_leaf"}      # the ledge and the blades behind
     assert max(casts) < min(order.index(step.name) for step in readers)
+
+
+@pytest.mark.parametrize("shadow", [0.0, 1.0])
+def test_the_net_of_light_is_traced_before_the_ledge_reads_it(monkeypatch, shadow):
+    from rendering.gl_programs.extruded_bubble_shelf_net import NET
+
+    passes = _drawn(monkeypatch, shelf_shadow=shadow)["passes"]
+    traced = [i for i, step in enumerate(passes) if getattr(step, "target", None) == NET]
+    readers = [i for i, step in enumerate(passes) if any(s.texture.startswith(NET) for s in getattr(step, "samplers", ()))]
+    assert traced and readers and max(traced) < min(readers)
+    assert _of(_drawn(monkeypatch, kelp_ground="Valley"), NET) == []
+
+
+@pytest.mark.parametrize("shadow", [0.0, 1.0])
+def test_the_broken_front_is_settled_before_it_is_drawn_and_only_on_the_shelf(monkeypatch, shadow):
+    from rendering.gl_programs.extruded_bubble_shelf_slabs import SLABS
+
+    order = [step.name for step in _drawn(monkeypatch, shelf_shadow=shadow)["passes"]]
+    assert order.index("kelp_slabs") < order.index("kelp_slab")
+    valley = _drawn(monkeypatch, kelp_ground="Valley")
+    assert _of(valley, SLABS, "kelp_slab") == []
+
+
+def _bubble(away: float, radius: float, steady: float) -> np.ndarray:
+    row = np.zeros((1, 12), np.float32)
+    row[0, 2], row[0, 3], row[0, 7] = -away, radius, steady
+    return row
+
+
+@pytest.mark.parametrize("away", [0.5, 2.0, 6.0, 40.0])
+def test_a_bubble_near_the_eye_never_fills_the_picture_and_still_breathes(away):
+    tangent = 0.5
+    calm, loud = (shelf.held_small(_bubble(away, radius, 1.0), (0.0, 0.0, 0.0), tangent) for radius in (1.0, 1.3))
+    assert calm[0, 3] / (away * tangent) <= shelf.WIDEST_SEEN * 1.001
+    assert loud[0, 3] / calm[0, 3] == pytest.approx(1.3)            # the music's own share of it is kept
+    assert calm[0, 3] <= 1.0
+
+
+def test_a_bubble_far_off_keeps_its_size_and_nearer_is_never_seen_smaller():
+    seen = [shelf.held_small(_bubble(away, 1.0, 1.0), (0.0, 0.0, 0.0), 0.5)[0, 3] / away for away in (60.0, 20.0, 8.0, 3.0, 1.0)]
+    assert seen[0] * 60.0 == pytest.approx(1.0, abs=0.01)
+    assert seen == sorted(seen)
 
 
 def test_a_shadow_keeps_its_edge_while_vrs_is_on(monkeypatch):

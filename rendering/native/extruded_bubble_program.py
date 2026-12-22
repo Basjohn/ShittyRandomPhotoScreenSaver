@@ -161,18 +161,22 @@ def _habitat(pack, replace, shafts, rate, shelf=None) -> tuple:
     read = {"leaf": tiles["blade"], "stem": tiles["stone"], "rock": tiles["stone"]}
     packs = {name: f"eb_{kind}_{name}" for name in read}
     cast: list = []
+    own_buffers: dict[str, int] = {}
     leaf_vertices = kelp.leaf_vertices()
     own = "" if shelf is None else f"_{shelf}"               # the shelf's draws, with its shadow or without
     if shelf is not None:
         from rendering.gl_programs.extruded_bubble_shelf import blade_vertices
-        from rendering.native.extruded_bubble_shelf import cast_passes, map_samplers
+        from rendering.native.extruded_bubble_shelf import (
+            cast_passes, map_samplers, net_passes, slab_buffers, slab_entry, slab_geometry)
 
-        cast = cast_passes(pack, shelf)
+        entries.append(slab_entry(pack))
+        cast = [*cast_passes(pack, shelf), *net_passes(pack)]
+        own_buffers = slab_buffers()
         leaf_vertices = blade_vertices()
         read = {name: (*tiles_, *map_samplers(shelf, name)) for name, tiles_ in read.items()}
 
-    def draw(name, geometry):
-        return ModePass(f"kelp_{name}", pack(f"{packs[name]}{own}.frag"), "replace", target=SCENE, samplers=(shafts, *shade, *read[name]),
+    def draw(name, geometry, as_=None):
+        return ModePass(f"kelp_{as_ or name}", pack(f"{packs[name]}{own}.frag"), "replace", target=SCENE, samplers=(shafts, *shade, *read[name]),
                         outputs=(PassOutput(True, replace), PassOutput(True, replace)), depth_test="less",
                         depth_write=True, geometry=geometry, shading_rate=rate(f"kelp_{name}") if shelf is None else None)
 
@@ -186,11 +190,13 @@ def _habitat(pack, replace, shafts, rate, shelf=None) -> tuple:
              draw("stem", strip("stem", kelp.stem_vertices(), "kelp_stems", "EbKelpPlants", kelp.PLANTS)),
              draw("rock", strip("rock", kelp.ground_vertices(), kelp.ground_rows(), "EbKelpGround", kelp.GROUND,
                                cull="back"))]
+    if shelf is not None:                                    # the broken front, before the ground it stands before
+        draws.insert(-1, draw("rock", slab_geometry(pack, "eb_shelf_slab.vert"), "slab"))
     # What the lens blurs, for the glass's own target: it reads what the leaves and the stalks read.
     near = (PassGeometry(pack("eb_kelp_near.vert"), topology="triangle_strip", vertices=kelp.near_vertices(),
                          instances="kelp_near_strips", storage=(("EbKelpPlants", kelp.PLANTS),)),
             (shafts, *shade, *tiles["stone"], *tiles["blade"])) if shelf is None else None
-    buffers = [StorageBuffer(name, size) for name, size in kelp.buffer_bytes().items() if grid or name != kelp.SHADE_COUNT]
+    buffers = [StorageBuffer(name, size) for name, size in {**kelp.buffer_bytes(), **own_buffers}.items() if grid or name != kelp.SHADE_COUNT]
     return (entries, draws, near, buffers,
             [*((StorageImage(kelp.SHADE, kelp.SHADE_SIZE, "r16f"),) if grid else ()),
              *(StorageImage(name, size, relief.RELIEF_FORMAT) for name, size in relief.RELIEF_IMAGES.items())], shade)
@@ -220,6 +226,7 @@ def program(variant: tuple) -> dict:
     # The sunlit shelf (N4.h): its shadow ("map" or "none"), None on any other ground.
     shelf = next((flag.partition(":")[2] for flag in flags if isinstance(flag, str) and flag.startswith("shelf:")), None)
     grid = habitat and shelf is None
+    water = "" if not habitat else "kelp_" if shelf is None else "shelf_"      # whose way its surface goes
     vrs = any(flag is True for flag in flags)
     # The whole-scene upscale (extruded_bubble_upscale): the opaque scene under the core's scaled card, one sample (the
     # upscale antialiases), DLSS bringing it to the card's size; then the specks, the glass and the near layer draw on
@@ -261,7 +268,7 @@ def program(variant: tuple) -> dict:
         entries, kelp_draws, kelp_near, kelp_buffers, images, shade = _habitat(qsb, replace, shafts, rate, shelf)
         passes, buffers = passes + entries, buffers + kelp_buffers
     for face in range(6):
-        passes += [ModePass(f"probe_backdrop_f{face}", qsb("eb_probe_backdrop.frag" if shelf is None else "eb_shelf_probe_backdrop.frag"),
+        passes += [ModePass(f"probe_backdrop_f{face}", qsb(f"eb_{water}probe_backdrop.frag"),
                             "replace", target=PROBE,
                             face=face, geometry=full("probe_backdrop")),
                    ModePass(f"proxies_f{face}", qsb("eb_proxies.frag"), light, target=PROBE, face=face,
@@ -279,7 +286,7 @@ def program(variant: tuple) -> dict:
     # off, so neither the backdrop nor the specks write depth. The Kelp Habitat alone does: with it drawn the backdrop
     # and the specks are tested against it, as the glass always is.
     passes += [*kelp_draws,
-               ModePass("backdrop", qsb("eb_backdrop.frag" if shelf is None else "eb_shelf_backdrop.frag"), "replace", target=SCENE,
+               ModePass("backdrop", qsb(f"eb_{water}backdrop.frag"), "replace", target=SCENE,
                         outputs=(PassOutput(True, replace), PassOutput(True, "additive")), geometry=full("backdrop"),
                         samplers=(shafts,), depth_test="less" if habitat else None, shading_rate=rate("backdrop")),
                *(_upscale_passes(qsb, replace, linear, "fsr" if "fsr" in flags else "dlss",

@@ -51,6 +51,8 @@ def test_a_stream_straight_up_still_has_a_current():
 
 def test_off_the_shelf_the_stream_turns_neither_kelp_nor_surface():
     names = [member_name(HABITAT, "uKelpAlong"), member_name("backdrop", "uSurfaceWay"), member_name("beads", "uBirthFloor")]
+    valley = _settled(kelp_ground="Valley")                     # the valley's own current: its surface goes the kelp's way too
+    assert [-v / math.hypot(*valley[names[1]]) for v in valley[names[1]]] == pytest.approx(valley[names[0]], abs=1e-3)
     up, left = (_settled(kelp_ground="Valley", stream_direction=stream) for stream in (UP, LEFT))
     assert [up[name] for name in names] == [left[name] for name in names]
     assert up[names[2]][3] == 0.0 < _settled()[names[2]][3]                     # no ground for the chains to rise from

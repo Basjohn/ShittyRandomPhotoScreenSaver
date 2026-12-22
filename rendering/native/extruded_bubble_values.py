@@ -295,6 +295,16 @@ def _pose_values(parameters, scene: dict, geometry: dict) -> tuple[dict, dict, d
     return common, view, {**common, "uWorldToView": _floats(world_to_view)}
 
 
+def _held_small(parameters, geometry: dict, eye, shells, clusters) -> tuple:
+    """The shelf's bubbles as near as they may come (``extruded_bubble_shelf.held_small``)."""
+    from rendering.native.extruded_bubble_shelf import held_small
+
+    tangent = math.tan(math.radians(0.5 * float(_own(parameters, "camera_fov")))) * float(geometry["aperture"])
+    # A fused one by its first body, then what joins its bodies (its blend) by the same.
+    return (held_small(shells, eye, tangent),
+            held_small(clusters, eye, tangent, places=(0, 4, 8), radii=(7, 11, 13, 3)))
+
+
 def _own(parameters, name: str) -> Any:
     """One of the mode's settings. A frame without it is a fault, never a default of this file's (``parameter``)."""
     from rendering.quick.visualizer.implementation_values import parameter
@@ -379,9 +389,13 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
     knobs = scene["knobs"]
     floats = eb._floats
     shells = bubble_instances(state.bubbles)
+    clusters = cluster_instances(state.bubbles, state.clusters)
+    pose, view_pose, speck_pose = _pose_values(parameters, scene, geometry)
+    if on_shelf(parameters):
+        shells, clusters = _held_small(parameters, geometry, pose["uEye"], shells, clusters)
     rows = {"shells": shells[:eb._SHELL_CAPACITY],
             "wakes": wake_instances(state.wakes)[:eb.MAX_BUBBLES * 2],
-            "clusters": cluster_instances(state.bubbles, state.clusters)[:eb._CLUSTER_CAPACITY],
+            "clusters": clusters[:eb._CLUSTER_CAPACITY],
             "proxies": glint_proxies(shells, knobs["sun_below"], float(knobs["proxy_power"]),
                                      light_source=(knobs["light_source"] if _positional(knobs) else None)
                                      )[:eb._SHELL_CAPACITY]}
@@ -435,7 +449,6 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
         "uParticleActivity": idle, "uParticleRadiusShare": 0.25 + 0.75 * idle, "uStreamWorld": stream,
         "uStreamAcross": across, "uSpeckTravel": eb._SPECK_CARRY * float(state.particle_travel), "uSceneFaces": faces}
 
-    pose, view_pose, speck_pose = _pose_values(parameters, scene, geometry)
     values: dict[str, dict[str, Any]] = {}
     for program in PROGRAMS:
         members = block_members(program)
@@ -502,7 +515,7 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
     from rendering.gl_programs.scene3d_defocus import DEFOCUS_TAPS
     from rendering.gl_programs.scene3d_probe import scene3d_probe_face_rotation, scene3d_probe_projection
     from rendering.gl_programs.extruded_bubble_scene import camera
-    from rendering.native.extruded_bubble_shelf import CHAINS_RISE_IN, ledge, on_shelf, surface_way
+    from rendering.native.extruded_bubble_shelf import CHAINS_RISE_IN, ledge, ledge_edge, on_shelf, surface_way
     from rendering.quick.visualizer.implementation_values import parameter
     from rendering.quick.visualizer.implementations import extruded_bubble as eb
     from widgets.spotify_visualizer.extruded_bubble_geometry import WORLD_CENTER, WORLD_HALF, WORLD_UNIT
@@ -547,7 +560,7 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
                    "uEmberBand": (*axis, float(knobs.get("ember_band", 0.0))), "uLightPlace": knobs["light_place"],
                    # The ledge's own water is wavelets whatever the style: what mirrors it sees the same.
                    "uWavelets": float(shelf or _own(parameters, "surface_style") == "Wavelets"),
-                   "uSurfaceWay": surface_way(parameters) if shelf else (0.0, 0.0),
+                   "uSurfaceWay": surface_way(parameters) if _kelp(parameters, "") else (0.0, 0.0),
                    "uMurk": float(_own(parameters, "murk")),
                    "uPositionalLight": 1.0 if _positional(knobs) else 0.0})
     for program in PROGRAMS:
@@ -565,7 +578,7 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
     for program in _GLASS:
         put(program, {**view, **eb._glass(knobs, program in ("near", "near_clusters")), "uNearCoc": near_coc,
                       "uNearMax": near_max,
-                      "uAtmosphere": float(_own(parameters, "atmosphere"))})
+                      "uAtmosphere": float(_own(parameters, "atmosphere")), "uOpenSun": float(shelf)})
     put("trails", {**view, "uFocus": float(knobs.get("focus", 4.2)), "uAperture": float(knobs.get("aperture", 3.0)),
                    "uNearCoc": near_coc, "uNearMax": near_max})
     spread = float(parameter(parameters, "extruded_bubble_particle_spread"))
@@ -575,6 +588,7 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
                   "uBeadScatter": float(parameter(parameters, "extruded_bubble_bead_scatter")),
                   "uStreamWander": float(_own(parameters, "stream_wander")),
                   "uBirthFloor": (*ledge(parameters), CHAINS_RISE_IN) if shelf else (0.0, 0.0, 0.0, 0.0),
+                  "uBirthEdge": ledge_edge(parameters),
                   "uStreamLanes": float(knobs.get("stream_lanes", 0.0)),
                   "uLaneCount": float(_own(parameters, "lane_count")), "uTrailFizz": scene["trail_fizz"]})
     for program in ("trails", "beads"):
@@ -679,7 +693,7 @@ def _kelp_look(parameters, knobs: dict) -> dict[str, Any]:
         light = tuple(float(v) * rise for v in below)
     colour = [max(0.0, min(255.0, float(c))) / 255.0 for c in list(_kelp(parameters, "_colour"))[:3]]
     from rendering.gl_programs.extruded_bubble_light_grid import PLACE_RISE
-    from rendering.native.extruded_bubble_shelf import CURRENT_WAY, current_way, on_shelf, shelf_density
+    from rendering.native.extruded_bubble_shelf import current_way, on_shelf, shelf_density
     from widgets.spotify_visualizer.extruded_bubble_geometry import WATER_SURFACE_Y
 
     shelf = on_shelf(parameters)
@@ -688,7 +702,7 @@ def _kelp_look(parameters, knobs: dict) -> dict[str, Any]:
     # has no window (its surface lies far above): the grid stands over the emitter, as high as it always does.
     place = (tuple(knobs["light_place"][:3]) if knobs["light_place"][3] > 0.0
              else (light[0], min(float(knobs["surface"]), float(WATER_SURFACE_Y)) + PLACE_RISE, light[2]))
-    return {"uKelpLight": light, "uKelpPlace": place, "uKelpAlong": current_way(parameters) if shelf else CURRENT_WAY, "uKelpColour": tuple(colour),
+    return {"uKelpLight": light, "uKelpPlace": place, "uKelpAlong": current_way(parameters), "uKelpColour": tuple(colour),
             "uKelpGlow": float(_kelp(parameters, "_glow")),
             "uKelpLeaf": float(_kelp(parameters, "_leaf_size")),
             "uKelpNear": 1.0 if kelp_blurs(parameters) else 0.0,
