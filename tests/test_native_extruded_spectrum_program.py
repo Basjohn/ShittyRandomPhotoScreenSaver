@@ -44,8 +44,9 @@ _SCENES = {
 def _variants():
     import itertools
 
-    return [(4, bars, reflection, ghost) for bars, reflection, ghost
-            in itertools.product(("opaque", "translucent", None), (False, True), (False, True))]
+    return [(4, bars, reflection, ghost, shadow) for bars, reflection, ghost, shadow
+            in itertools.product(("opaque", "translucent", None), (False, True), (False, True), (False, True))
+            if bars or not shadow]
 
 
 # ------------------------------------------------------------------------------------------- the structure
@@ -60,7 +61,7 @@ def test_each_scene_draws_the_renderers_passes(scene):
 
 
 #: The renderer's order of a frame's draws (``QuickExtrudedSpectrumRenderer.render``) and the composite.
-_ORDER = ("bars_opaque", "bars_translucent", "reflection", "ghost", "composite")
+_ORDER = ("shadow", "bars_opaque", "bars_translucent", "reflection", "ghost", "composite")
 
 
 def _check_order(names) -> None:
@@ -83,10 +84,10 @@ def test_the_passes_are_the_renderers_in_its_order_with_its_depth_state(variant)
     for drawn in passes[:-1]:
         # An opaque body is depth tested and written; a translucent one neither; the reflection and the ghost are
         # tested against an opaque body's depth (Python's GL_LESS left enabled) and never write it.
-        expected = {"bars_opaque": ("less", True), "bars_translucent": (None, False)}.get(
+        expected = {"bars_opaque": ("less", True), "bars_translucent": (None, False), "shadow": (None, False)}.get(
             drawn.name, ("less" if opaque else None, False))
         assert (drawn.depth_test, drawn.depth_write) == expected, drawn.name
-        assert drawn.blend == "alpha" and drawn.when == "drawn" and drawn.target == es.SCENE
+        assert drawn.blend == ("additive" if drawn.name == "shadow" else "alpha") and drawn.when == "drawn" and drawn.target == es.SCENE
         assert drawn.geometry.mesh == es.BOX_MESH and drawn.geometry.instances == "bar_instances"
         assert tuple(drawn.geometry.storage) == es.BARS and drawn.geometry.cull in (None, "none")
         assert {s.name: s.texture for s in drawn.samplers} == es.TEXTURES
@@ -214,7 +215,7 @@ def test_the_resources_are_the_box_and_the_shown_wallpapers():
     reflection = Reflection()
     item = _Item()
     es.resources_held(_snapshot(), reflection)[1](item)
-    passes = es.program((4, "opaque", True, True))["passes"]
+    passes = es.program((4, "opaque", True, True, True))["passes"]
     assert set(item.meshes) == {p.geometry.mesh for p in passes if getattr(p, "geometry", None) is not None}
     assert item.meshes[es.BOX_MESH] == (36, ("aPosition", "aNormal"))
     assert set(item.textures) == {s.texture for p in passes for s in getattr(p, "samplers", ())}

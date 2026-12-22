@@ -1,7 +1,7 @@
 """Step 6 (8 Dec): the native visualizer path never imports a module that loads PyOpenGL. The Python GL renderer's
 modules (``rendering.quick.scene3d``'s GL classes) import ``OpenGL.GL`` at load (~0.3-1.1 s cold, on the GUI thread);
 the native path's programs, values and records read only GL-free owners (``rendering.gl_programs``,
-``scene3d.waveform_plan``, ``waveform_values``, ``ribbon_values``, ``shadow_geometry``). Static: every import statement,
+``scene3d.waveform_plan``, ``waveform_values``, ``ribbon_values``). Static: every import statement,
 function-local ones included, of every module under the native path's roots, against the modules that load PyOpenGL
 at module level directly or through another such import."""
 from __future__ import annotations

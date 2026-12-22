@@ -16,8 +16,7 @@ height) in the oriented frame's pixels: the native fragment reaches the window's
 ``u_window_from_target_x/y`` where Python adds the target's origin (``rendering.native.extruded_spectrum_shaders``).
 
 The arithmetic is the renderer's own: its ``_scene`` (the layout, the view and the fit) is called on the card's frame,
-and its module's helpers are called, never copied. The cast shadow is never drawn (``EXTRUDED_CAST_SHADOW_AVAILABLE``
-is False), so its members are the zeros Python's block packs for members never set.
+and its module's helpers are called, never copied.
 
 Mirror Faces' wallpaper environment (``BackdropEnvironment``: two slots, the new wallpaper crossfading from the old
 over the bringing transition's duration or 2 s on the logical clock, the first fading in from no reflection) has a
@@ -278,6 +277,7 @@ def settings_values(parameters, geometry: dict, count: int, fill: tuple, border:
     or no bar field) the layout's members are zero: no pass is drawn then."""
     from rendering.gl_programs.extruded_spectrum_options import EXTRUDED_COLOURINGS
     from rendering.quick.visualizer.implementation_values import parameter
+    from rendering.quick.visualizer.implementations.extruded_spectrum import extruded_shadow
 
     terms = _terms(parameters, _scene_key(geometry), count) if count > 0 else {"scene": None}
     colouring = EXTRUDED_COLOURINGS.index(str(parameter(parameters, "extruded_spectrum_colouring")))
@@ -292,8 +292,7 @@ def settings_values(parameters, geometry: dict, count: int, fill: tuple, border:
         "uColouring": colouring,
         "uSmooth": 1.0 if bool(parameter(parameters, "extruded_spectrum_smooth_edges")) else 0.0,
         "uReflection": float(parameter(parameters, "extruded_spectrum_reflection")),
-        # The cast shadow is never admitted (EXTRUDED_CAST_SHADOW_AVAILABLE): its members are never set.
-        "uShadowVector": (0.0, 0.0), "uShadowMode": 0, "uShadowColor": (0.0, 0.0, 0.0, 0.0),
+        "uShadow": extruded_shadow(parameters),
         "uBackdropMap": tuple(float(v) for v in geometry["viewport"]),
     }
     scene = terms["scene"]

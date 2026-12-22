@@ -26,9 +26,10 @@ def studio_root(qt_app):
     from ui.studio.surface import QML_DIR
     built = []
 
-    def build(mode, titles=None):
+    def build(mode, titles=None, values=None):
         adapter = create_adapter(mode)
         store = Store(mode)
+        store.values.update(values or {})
         modes = (lambda: tuple((m.mode_id, m.title) for m in studio_modes())) if titles is None \
             else (lambda: tuple((m.mode_id, t) for m, t in zip(studio_modes(), titles)))
         controller = StudioController(adapter, store, SimpleNamespace(), lambda c: None, modes=modes)

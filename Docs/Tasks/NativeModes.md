@@ -116,8 +116,8 @@ parity is accepted and its late-frame tail is a post-port optimisation item. The
     last three ports". Match within reason, then improve fidelity and reactivity freely or keep a good baseline; never
     incomplete or broken. Extruded Spectrum's reactivity follows Spectrum's and keeps full weight.
   - **Proof economy:** the proof guide's section 5, "Proof economy for a mode port".
-  - N4.l as written (one primitive for both modes) is needed by neither: Extruded Spectrum's cast shadow is never
-    admitted (`EXTRUDED_CAST_SHADOW_AVAILABLE = False`, R-128) and Sphere's silhouette is ordinary passes of one
+  - N4.l as written (one primitive for both modes) is needed by neither: Extruded Spectrum's cast shadow is one pass of
+    strips on its floor (22 Dec, `Visualizer_Reference.md` 16A) and Sphere's silhouette is ordinary passes of one
     program with the depth clears. N4.j for both is the two-slot `BackdropEnvironment` on two mode textures.
   - [ ] The glow and shafts composite paths at `fade="none"` have never been drawn on hardware; prove them at their
     first consumer.

@@ -59,8 +59,10 @@ moves) is no trigger and is not damped. A Sphere that is calm but answers the mu
   over any field, against a limit of three.
 - [~] **4. Context menu: the Pause glyph in line** with the other rows' glyphs, in both states and at every scale.
       *Built 22 Dec:* every glyph has one box of its own, its ink centred, in the saver and in Settings' preview.
-- [ ] **5. Extruded Spectrum: a cast shadow** flat on the ground, square to the standing spectrum, from its foot, live
-  with the bars; an option in the Studio.
+- [~] **5. Extruded Spectrum: a cast shadow** flat on the ground, square to the standing spectrum, from its foot, live
+  with the bars; an option in the Studio. *Built 22 Dec:* on the floor behind the bars, sharp at the foot and soft at
+  the tips, twice or five times as long as each bar is high; off in every preset (Silver Shine had it stored as on from
+  before; turned off, since from the front it only darkened the ghosts). It needs a tilted or turned view to be seen.
 - [ ] **6. Waveform's Shadow Theatre: clean shadow edges** at no more GPU cost.
 - [ ] **7. Waveform's Rain Slick: finer geometry**, clearly smoother and rounder ribbons.
 - [ ] **8. Waveform's Smoke Signals: a new design**, written down first, then built.

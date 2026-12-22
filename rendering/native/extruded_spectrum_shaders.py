@@ -24,8 +24,7 @@ does not:
 
 The arithmetic is the Python text's. The texts are made here in memory and baked by ``tools/es_native_shaders.py``
 into ``widgets/spotify_visualizer/shaders/extruded_spectrum`` (a subfolder: the Python references' key hashes the
-shader folder's own files, which these never are). The cast shadow (pass 4) has no pack: it is never drawn
-(``EXTRUDED_CAST_SHADOW_AVAILABLE`` is False, R-128).
+shader folder's own files, which these never are).
 """
 from __future__ import annotations
 
@@ -34,8 +33,8 @@ import re
 _VERSION = "#version 460 core\n"
 
 #: The passes a frame draws, by the native pass name: the pack's ``uPass`` (``QuickExtrudedSpectrumRenderer.render``'s
-#: ``draw(n)``), in the renderer's order of a frame (one of the two bar passes, then the reflection, then the ghost).
-PASSES: dict[str, int] = {"bars_opaque": 0, "bars_translucent": 3, "reflection": 2, "ghost": 1}
+#: ``draw(n)``), in the renderer's order of a frame (the cast shadow, one of the two bar passes, the reflection, the ghost).
+PASSES: dict[str, int] = {"shadow": 4, "bars_opaque": 0, "bars_translucent": 3, "reflection": 2, "ghost": 1}
 #: The program's block (``ExtrudedSpectrum``) and the core's members its native stages read in it.
 _BLOCK = "ExtrudedSpectrum"
 _CORE_MEMBERS = ("vec3 u_window_from_target_x;", "vec3 u_window_from_target_y;", "vec2 u_target_px;")
