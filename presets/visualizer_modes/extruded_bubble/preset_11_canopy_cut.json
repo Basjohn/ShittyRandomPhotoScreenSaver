@@ -208,12 +208,12 @@
                 "extruded_bubble_softness": 0.1,
                 "extruded_bubble_sparkle": 1.0,
                 "extruded_bubble_stream_direction": [
-                    0,
-                    -1,
-                    0,
-                    0,
-                    1,
-                    0
+                    -0.2,
+                    -1.0,
+                    -0.0728,
+                    0.2,
+                    1.0,
+                    0.0728
                 ],
                 "extruded_bubble_stream_lanes": 1.0,
                 "extruded_bubble_stream_speed": [

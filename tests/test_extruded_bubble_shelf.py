@@ -99,24 +99,33 @@ def test_the_sun_stands_where_its_settings_put_it():
     assert fixed["light_place"] == far["light_place"] and fixed["sun_below"] == far["sun_below"]
 
 
-@pytest.mark.parametrize("around, height", [(-75.0, 22.0), (10.0, 60.0), (140.0, 15.0)])
-def test_every_blade_that_can_shadow_the_ledge_lies_in_the_map(around, height):
-    """What the map does not cover is lit: a blade left out of it would lose its shadow at the map's border."""
-    from rendering.gl_programs.extruded_bubble_shelf import SHELF_HEIGHT, SHELF_HIGH, SHELF_LOW, STAND_PLACE
+@pytest.mark.parametrize("way", [(1.0, 0.0), (-0.8, 0.6)])
+@pytest.mark.parametrize("around, height", [(-75.0, 22.0), (10.0, 60.0), (140.0, 15.0), (180.0, 22.0)])
+def test_every_blade_that_can_shadow_the_ledge_lies_in_the_map(around, height, way):
+    """What the map does not cover is lit: a blade left out of it would lose its shadow at the map's border. A blade is
+    tried at every slope, down the current and to both sides, and turned as far round its foot as its shadow is."""
+    from rendering.gl_programs.extruded_bubble_shelf import (
+        BLADE_LONGEST, SHADOW_FAN, SHELF_HEIGHT, SHELF_HIGH, SHELF_LOW, STALK_TALLEST, STAND_PLACE)
 
     sun = shelf._toward(np.radians(around), np.radians(height))
     place = np.asarray(shelf.shelf_fit(sun, 1.0, 1.0).place, float).reshape(4, 4, order="F")
     x, y, z = sun
+    beside = np.array([-z, x]) / np.hypot(x, z)
     checked = 0
-    for up in np.linspace(0.0, 9.0 - SHELF_HEIGHT, 14):      # from the ledge to the surface, a blade's reach to each side
-        for aside in ((0.0, 0.0), (6.0, 0.0), (-6.0, 0.0), (0.0, 6.0), (0.0, -6.0)):
-            point = np.array([STAND_PLACE[0] + aside[0], SHELF_HEIGHT + up, STAND_PLACE[1] + aside[1], 1.0])
-            lands = point[0] - x / y * up, point[2] - z / y * up
-            if not all(low <= at <= high for low, at, high in zip(SHELF_LOW, lands, SHELF_HIGH)):
-                continue
-            seen = (place @ point)[:3]
-            assert np.all(seen > 0.0) and np.all(seen < 1.0), (up, aside, seen)
-            checked += 1
+    for slope in np.radians(np.linspace(0.0, 90.0, 13)):
+        for share in (0.25, 0.5, 0.75, 1.0):
+            up = STALK_TALLEST + share * BLADE_LONGEST * np.sin(slope)
+            for side in (0.0, 90.0, -90.0):
+                turn = np.arctan2(way[1], way[0]) + np.radians(side)
+                out = share * BLADE_LONGEST * np.cos(slope) * np.array([np.cos(turn), np.sin(turn)])
+                for fan in (-SHADOW_FAN, 0.0, SHADOW_FAN):
+                    at = np.array(STAND_PLACE) + out + fan * up * beside
+                    lands = at[0] - x / y * up, at[1] - z / y * up
+                    if up > 9.0 - SHELF_HEIGHT or not all(low <= v <= high for low, v, high in zip(SHELF_LOW, lands, SHELF_HIGH)):
+                        continue
+                    seen = (place @ np.array([at[0], SHELF_HEIGHT + up, at[1], 1.0]))[:3]
+                    assert np.all(seen > 0.0) and np.all(seen < 1.0), (up, at, seen)
+                    checked += 1
     assert checked
 
 

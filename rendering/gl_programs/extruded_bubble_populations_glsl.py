@@ -239,6 +239,7 @@ uniform int uBeadCount;        // chains x beads; instances past it are marine s
 uniform float uBeadSize;       // bead size scale
 uniform float uBeadScatter;    // 0 single-file chains .. 1 loose plumes widening as they rise
 uniform float uStreamWander;   // Stream Wander: how far moving water carries a chain off its line (0: none)
+uniform vec4 uBirthFloor;      // the ground the chains rise from: its height, its rise along x and z, and over what height they come in (0: no ground)
 uniform float uLaneCount;      // how many lanes there are
 uniform float uStreamLanes;    // 0 chains wherever their inlet falls .. 1 gathered into a few lanes near the stream's axis
 uniform float uParticleSpread; // free chains and snow only: 1.0 original physical width
@@ -366,6 +367,8 @@ void beadInstance() {
             float boundary = 1.0 - smoothstep(0.9, 1.0, max(edge.x, max(edge.y, edge.z)));
             vOpacity *= ends * boundary;
         }
+        if (uBirthFloor.w > 0.0)                 // nothing under the ground or half through it: they come in over it
+            vOpacity *= smoothstep(0.0, uBirthFloor.w, p.y - px - uBirthFloor.x - dot(uBirthFloor.yz, p.xz));
         aSphere = vec4(p, px);
         aExtra = vec2(beadRandom(chain * 977 + k, 12u), 3.0); // stable environment-lit micro-glass
         return;

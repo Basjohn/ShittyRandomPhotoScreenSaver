@@ -375,6 +375,11 @@ light shafts 7, rooting 7.5, plant colour 6.5, blades and shadows 6, caustics 5.
   the kelp moves by itself, and DLSS read its inputs rows off (the core's, ABI 85). [How, and the table of all scenes
   against Native](../../Guides/Upscalers_DLSS_FSR.md#what-the-upscalers-are-told-of-motion-22-dec). Its cost is not
   measured yet.
+- [~] **The operator's motion notes** (22 Dec, a candidate). Kelp, surface and bubbles go one way, up and to the right,
+  from one current (Stream Direction's). The surface travels at 0.61 of its old speed, measured in the pictures (3.06
+  against 5.00 units of the world a unit of travel), to the right where it went left. Bubbles fade in clear of the ledge
+  and are never cut by it. The light net on the ledge was slowed and turned with the surface. **The valley has the same
+  disagreement** (its kelp leans right, its surface goes left): left as it is, so its presets keep their pictures.
 - [ ] **Caustics**: a closed net of equal cells reads as cracked tile. Broken, clustered light, scale that varies, whole
   quiet regions.
 - [ ] **Water surface**: busy speckle. A few large bright windows in calm dark water, longer swells; not flat grey
@@ -386,11 +391,10 @@ light shafts 7, rooting 7.5, plant colour 6.5, blades and shadows 6, caustics 5.
   2060) gone.
 - [ ] **Hero bubble** about 11 % of the frame's width, against dark water; bead columns fewer, clumped, spreading at the
   surface.
-- [ ] **Water Surface is hidden on the shelf but still changes what the bubbles mirror** (`uWavelets` reaches the mirror
-  cube): send it as drawn on the shelf, and test that the stored value then changes nothing.
-- [ ] **Shadow taps on blades and stalks ignore 3D Detail** (16 at every tier; the rock's follow it): take the tier's,
-  judged by eye at the lower tiers.
-- [ ] **The map's fit counts the shadow's fan for the stalk's height only**, not the blade's: no shadow is lost today,
-  by slack. Correct the bound and its test before the fan grows.
+- [~] **Water Surface no longer changes what the bubbles mirror on the shelf** (22 Dec): the cube has the shelf's own
+  water, wavelets whatever the stored style; tested.
+- [~] **Shadow taps on blades and stalks follow 3D Detail** (22 Dec): at the lowest tier 6 look the same as 16 at 3x.
+- [~] **The map's fit counts the fan for the whole blade, to either side** (22 Dec). The merged third stage lost part of
+  a blade's shadow at the map's border under 8 of 216 tried suns, now none does; Canopy Cut's own texel is unchanged.
 - [ ] Lone black pixels: also one at (960, 678) of `from_behind.png`. Find the source (a NaN would spread through
   bloom and upscaling); a pale shell stands outside the block's right edge in the same view.

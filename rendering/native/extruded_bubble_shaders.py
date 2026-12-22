@@ -482,8 +482,8 @@ def _habitat_files() -> dict[str, str]:
 
 def _shelf_files() -> dict[str, str]:
     """The sunlit shelf's packs (``extruded_bubble_shelf``, N4.h): its ground and stand entries, its draws, each built
-    with and without the fronds' shadow, the two draws that cast it into the depth map (an exact target: not placed), and
-    the water behind it. Its members carry the habitat's and the backdrop's names, so the record's and the settings'
+    with and without the fronds' shadow, the two draws that cast it into the depth map (an exact target: not placed),
+    the water behind it and that water in the bubbles' cube. Its members carry the habitat's and the backdrop's names, so the record's and the settings'
     values serve both."""
     from rendering.gl_programs import extruded_bubble_shelf as shelf
 
@@ -503,6 +503,11 @@ def _shelf_files() -> dict[str, str]:
     backdrop = placed_fragment(shelf.shelf_backdrop(backdrop))
     _vertex, backdrop = _located(_unread_removed(placed_vertex(vertex), backdrop), backdrop)
     files["eb_shelf_backdrop.frag"] = _instanced(_renamed(backdrop, "backdrop"), "backdrop")
+    # The same surface as the bubbles mirror it.
+    vertex, cube, _layout = _texts()["probe_backdrop"]
+    cube = shelf.shelf_way(cube)
+    _vertex, cube = _located(_unread_removed(vertex, cube), cube)
+    files["eb_shelf_probe_backdrop.frag"] = _instanced(_renamed(cube, "probe_backdrop"), "probe_backdrop")
     return files
 
 

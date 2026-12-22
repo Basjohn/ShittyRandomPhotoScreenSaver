@@ -37,7 +37,7 @@ mode draws as it always did and the control says why. The goal picture, the open
 | Settings to values, the layout key, the current, the lens | `rendering/native/extruded_bubble_values.py` (`kelp_layout`, `kelp_current`, `kelp_counts`, `_placed_light`) |
 | The sunlit shelf: its texts; its settings, sun, map and passes | `rendering/gl_programs/extruded_bubble_shelf.py`; `rendering/native/extruded_bubble_shelf.py` (`shelf_shadow` says whether a scene stands on it, `shelf_of` reads the rest) |
 | Record fields (version 3) | `core/visualizer_engine/extruded_bubble_native_schema.py` |
-| Tests | `tests/test_extruded_bubble_kelp.py`, `tests/test_extruded_bubble_shelf.py`, `tests/test_native_eb_shaders.py`, `tests/test_eb_native_placement.py` |
+| Tests | `tests/test_extruded_bubble_kelp.py`, `tests/test_extruded_bubble_shelf.py`, `tests/test_extruded_bubble_shelf_current.py`, `tests/test_native_eb_shaders.py`, `tests/test_eb_native_placement.py` |
 
 Python sends the layout key, the current's four numbers and the settings. It builds no geometry and sends no mesh. With
 the habitat off the program has none of its passes, buffers or images, and the record's habitat fields are declared
@@ -175,6 +175,16 @@ Light the valley is drawn. The habitat's own texts are used with these parts of 
   near left corner, and boulders before them). Up to 24 stalks grow from the one crevice there, two blades each at most,
   and Kelp Density covers that stand. A stalk runs on up into its first blade and is that blade's midrib (`stalkAt`), so
   nothing can come apart between them.
+- **One current** (`current_way`, a candidate of 22 Dec): where Stream Direction carries the bubbles across the world,
+  or to the right when the stream rises straight up. The kelp leans and trails down it, the surface's waves travel down
+  it, in the picture and in the bubbles' mirror cube (`uSurfaceWay`), and so does the net of light on the ledge. Nothing
+  else may give one of them a way of its own. Current still sets how far the kelp leans. The surface and the light it
+  gathers run at `SURFACE_PACE` (0.6) of the scene's own pace.
+- **The bubbles rise from the ledge** (`ledge`: its height over its swells and its slopes, the simulation's `floor`). A
+  birth under it is carried up the stream until its foot is clear, so its fade-in is seen whole. One that the music
+  swells while still low is lifted by the ground, and one that sinks starts to leave as it touches it. The bead chains
+  come in over the first 0.9 units above it (`uBirthFloor`). Off the shelf there is no floor: the bubbles rise out of
+  the deep, as they did.
 - **Two directions of one sun.** What casts stands behind the ledge, to the side Light Source sets and as high as Sun
   Height says. The water, rays and glass are lit from nearer the middle of the view and lower (`GLARE_TURN`,
   `GLARE_HEIGHT`). With one real sun in the frame every shadow would run at the eye.
@@ -185,15 +195,16 @@ Light the valley is drawn. The habitat's own texts are used with these parts of 
 - **The depth map** (2048 x 2048 at High 3D Detail, 1024 at the lowest, its taps fewer too; `shelf_map`) takes the place
   of the light grid. Two passes draw the same bent stalks and blades from the sun. The rock reads it twice, once
   compared and once for how far off the blade stands, so an edge widens with that distance; blades and stalks compare
-  only. Its fit takes settings alone, so nothing crawls with the camera or the music.
+  only, with the tier's taps too. Its fit takes settings alone, so nothing crawls with the camera or the music, and it
+  covers a blade's shadow at every slope and turned to either side.
 - **Full shading rate** for the rock: a shadow's edge is a pixel wide.
 - **Relief tiles of its own**: the habitat's without the stone's few straight splits, which are long dark hairlines on
   pale rock in open sun.
 - **DLSS and FSR** draw it as they draw the valley. The settings of the blurred near kelp stay out: it has no such pass,
   and the core refuses a program with a setting for one.
 - **What it does not read** is hidden in the Studio while the shelf is drawn: Near Kelp, Rock Slopes, Fixed Light Place,
-  Opening Width and Water Surface (`extruded_bubble_adapter._extra_conditions`). Water Surface still reaches the
-  bubbles' mirror cube there (open, [fourth stage](../../Tasks/Design/N4_h_Shadows.md#canopy-cut-fourth-stage)).
+  Opening Width and Water Surface (`extruded_bubble_adapter._extra_conditions`). Its water is wavelets whatever Water
+  Surface holds, in the picture and in the bubbles' mirror cube.
 
 With clear bubbles the shelf is 45 passes, 7 targets and 5 images; with Leaf Shadows at 0 it is 43 and 6, no map and no
 sampler of it. The valley is 46, 6 and 6. The rock declares 6 pass samplers (4 without the shadow, 5 in the valley).

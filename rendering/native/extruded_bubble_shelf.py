@@ -24,6 +24,12 @@ SUN_WIDTHS = (0.002, 0.032)
 #: low as this share of its height. With the one sun of a real scene in the frame, every shadow runs at the eye; the
 #: ledge's picture has the glare in one corner and the shadows across it.
 GLARE_TURN, GLARE_HEIGHT = 60.0, 0.62
+#: The surface's pace here, of the scene's own.
+SURFACE_PACE = 0.6
+#: The current's way where the stream rises straight up (x right, z toward the home view).
+CURRENT_WAY = (0.94, 0.342)
+#: The height over the ledge the bead chains come in over.
+CHAINS_RISE_IN = 0.9
 #: Caustic Size 1: how many of the net's cells one world unit holds.
 CAUSTIC_CELLS = 0.55
 
@@ -93,6 +99,33 @@ def shelf_knobs(knobs: dict, parameters: Mapping[str, Any]) -> dict:
     return {**knobs, "sun": look.glare, "sun_below": look.glare, "spec_dir": look.glare}
 
 
+def current_way(parameters: Mapping[str, Any]) -> tuple[float, float]:
+    """The one current of the shelf, a unit way across the world (x and z): where Stream Direction carries the bubbles. The
+    kelp leans down it, the surface and the light it gathers travel down it, so none of them can go its own way."""
+    from core.settings.visualizer_paths import admit_path, direction_of
+
+    x, _y, z = direction_of(admit_path(_own(parameters, "stream_direction"), [0.0, 0.0], "stream"))
+    across = math.hypot(x, z)
+    return (x / across, z / across) if across > 0.02 else CURRENT_WAY
+
+
+def surface_way(parameters: Mapping[str, Any]) -> tuple[float, float]:
+    """``uSurfaceWay`` down the current, as long as every scene's."""
+    from rendering.gl_programs.extruded_bubble_water_glsl import SURFACE_WAY
+
+    x, z = current_way(parameters)
+    long_ = math.hypot(*SURFACE_WAY)
+    return -x * long_, -z * long_
+
+
+def ledge(parameters: Mapping[str, Any]) -> tuple[float, float, float] | None:
+    """The ground the bubbles rise from: its height at the world's middle, over its swells, and its rise along x and z;
+    None off the shelf, whose bubbles rise out of the deep."""
+    from rendering.gl_programs.extruded_bubble_shelf import SHELF_HEIGHT, SHELF_RISE, SHELF_SWELL
+
+    return (SHELF_HEIGHT - 5.0 * SHELF_RISE[1] + SHELF_SWELL, *SHELF_RISE) if on_shelf(parameters) else None
+
+
 def shelf_density(parameters: Mapping[str, Any]) -> float:
     """Kelp Density as the plants' records take it: on the shelf all of it is the one stand (``SHELF_STEMS``)."""
     from rendering.gl_programs.extruded_bubble_habitat import STEMS
@@ -124,11 +157,12 @@ def shelf_fit(sun, height: float, leaf: float, side: int = MAP_SIDES["High"]):
         BLADE_LONGEST, SHADOW_FAN, SHELF_HEIGHT, SHELF_HIGH, SHELF_LOW, STALK_TALLEST, STAND_PLACE, STAND_REACH)
     from rendering.native.light_fit import box_corners, fit_light
 
-    # A stalk leans by a third of its height, more down the current (toward +x); its blade trails from its tip.
-    # Its shadow is cast from beside it, by a share of its height (SHADOW_FAN).
-    away = STAND_REACH + (0.34 + SHADOW_FAN) * STALK_TALLEST * height + BLADE_LONGEST * leaf
+    # A stalk leans by a third of its height; its blade trails from its tip, to any side of the stand.
+    # Its shadow is cast from beside it, by a share of how high it stands (SHADOW_FAN): a blade's too, which reaches
+    # furthest where what it lies out and what its height turns it aside add up to most.
+    away = STAND_REACH + (0.34 + SHADOW_FAN) * STALK_TALLEST * height + math.hypot(1.0, SHADOW_FAN) * BLADE_LONGEST * leaf
     x, z = STAND_PLACE
-    casters = box_corners((x - 0.6 * away, SHELF_HEIGHT - 2.5, z - away),
+    casters = box_corners((x - away, SHELF_HEIGHT - 2.5, z - away),
                           (x + away, min(SHELF_HEIGHT + STALK_TALLEST * height + BLADE_LONGEST * leaf, 9.0), z + away))
     receivers = box_corners((SHELF_LOW[0], SHELF_HEIGHT - 2.5, SHELF_LOW[1]), (SHELF_HIGH[0], SHELF_HEIGHT + 2.2, SHELF_HIGH[1]))
     return fit_light(tuple(-c for c in sun), casters, (side, side), receivers=receivers)
@@ -193,5 +227,5 @@ def map_sizes(parameters: Mapping[str, Any]) -> dict:
     return {SHELF_MAP: (side, side)}
 
 
-__all__ = ["ShelfLook", "cast_passes", "map_samplers", "map_sizes", "map_targets", "on_shelf", "shelf_counts", "shelf_density",
-           "shelf_fit", "shelf_knobs", "shelf_of", "shelf_shadow", "shelf_values"]
+__all__ = ["ShelfLook", "cast_passes", "current_way", "ledge", "map_samplers", "map_sizes", "map_targets", "on_shelf", "shelf_counts", "shelf_density",
+           "shelf_fit", "shelf_knobs", "shelf_of", "shelf_shadow", "shelf_values", "surface_way"]

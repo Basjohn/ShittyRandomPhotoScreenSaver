@@ -261,7 +261,8 @@ def program(variant: tuple) -> dict:
         entries, kelp_draws, kelp_near, kelp_buffers, images, shade = _habitat(qsb, replace, shafts, rate, shelf)
         passes, buffers = passes + entries, buffers + kelp_buffers
     for face in range(6):
-        passes += [ModePass(f"probe_backdrop_f{face}", qsb("eb_probe_backdrop.frag"), "replace", target=PROBE,
+        passes += [ModePass(f"probe_backdrop_f{face}", qsb("eb_probe_backdrop.frag" if shelf is None else "eb_shelf_probe_backdrop.frag"),
+                            "replace", target=PROBE,
                             face=face, geometry=full("probe_backdrop")),
                    ModePass(f"proxies_f{face}", qsb("eb_proxies.frag"), light, target=PROBE, face=face,
                             geometry=quads("proxies", instance_from="proxies"))]

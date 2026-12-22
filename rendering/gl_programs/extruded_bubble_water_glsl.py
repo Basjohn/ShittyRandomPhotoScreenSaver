@@ -28,6 +28,10 @@ vec3 basinMedium(vec3 ray, float shafts) {
 }
 """
 
+#: What carries the surface's waves, a unit of travel (x, z): added to the place looked up, so they move against it. A
+#: constant of the text, not a value: as a value it draws a few pixels of the other scenes a level apart.
+SURFACE_WAY = (0.9, 0.35)
+SURFACE_WAY_GLSL = f"#define SURFACE_WAY vec2({SURFACE_WAY[0]}, {SURFACE_WAY[1]})"
 COMMON = FRAMED_CAMERA_GLSL + """
 // The angle round the scene jumps from +pi to -pi directly behind the start view, so a pattern laid out by it breaks
 // there on a straight line. Near that line a second reading counts on past pi and the two are blended over it
@@ -40,6 +44,7 @@ uniform vec2 uTan;
 uniform vec2 uLensShift;
 uniform float uTime;
 uniform float uSurfaceTravel;
+uniform vec2 uSurfaceWay;       // SURFACE_WAY where the scene has a current of its own (the sunlit shelf)
 uniform vec3 uSun;
 uniform vec3 uSunBelow;
 uniform vec3 uLightSource;  // real physical deep-light position
@@ -94,6 +99,7 @@ uniform float uFilm;            // soap-film tint strength
 uniform vec2 uFilmRange;        // film thickness range, nm
 uniform float uCrisp;           // 0 softly focused (mocks 1-4) .. 1 crisp (abyss, sixth mock)
 #define SURFACE_Y uSurfaceY
+""" + SURFACE_WAY_GLSL + """
 vec3 equirectDirection(vec2 uv) {
     float lon = (uv.x - 0.5) * 6.28318530718, lat = (uv.y - 0.5) * 3.14159265359;
     return vec3(sin(lon) * cos(lat), sin(lat), -cos(lon) * cos(lat));
@@ -105,7 +111,7 @@ float rippleHeight(vec2 p, float t, float footprint) {
     vec2 q = p;
     for (int i = 0; i < 6; ++i) {
         float fade = 1.0 - smoothstep(0.35, 0.8, footprint / wavelength);
-        vec2 drift = vec2(0.9, 0.35) * t * (0.6 + 0.25 * float(i));
+        vec2 drift = SURFACE_WAY * t * (0.6 + 0.25 * float(i));
         h += amplitude * fade * (skyNoise2((q + drift) / wavelength * vec2(1.0, 1.7), 90u + uint(i)) - 0.5);
         amplitude *= 0.55;
         wavelength *= 0.52;
@@ -181,7 +187,7 @@ vec3 waveletNormal(vec2 p, float t, float footprint) {
         if (keep <= 0.0) break;
         mat2 m = mat2(cos(turn), sin(turn), -sin(turn), cos(turn));
         vec2 stretch = vec2(1.0, 1.35) / wave;
-        vec3 w = placedWave((m * (p + vec2(0.9, 0.35) * t * (0.6 + 0.25 * float(i)))) * stretch + 5.7 * float(i), 941u + uint(i));
+        vec3 w = placedWave((m * (p + SURFACE_WAY * t * (0.6 + 0.25 * float(i)))) * stretch + 5.7 * float(i), 941u + uint(i));
         rise += amplitude * keep * ((w.yz * stretch) * m);
         amplitude *= 0.55; wave *= 0.52; turn += 0.9;
     }

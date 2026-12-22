@@ -12,6 +12,7 @@ from __future__ import annotations
 from rendering.gl_programs import extruded_bubble_habitat as kelp
 from rendering.gl_programs.extruded_bubble_program import EB_SAMPLERS
 from rendering.gl_programs.extruded_bubble_relief import RELIEF_COMPUTE
+from rendering.gl_programs.extruded_bubble_water_glsl import SURFACE_WAY_GLSL
 from rendering.gl_programs.light_view_glsl import LIGHT_DEPTH_GLSL, LIGHT_VIEW_GLSL
 from rendering.gl_programs.portable import portable_family
 from rendering.gl_programs.scene3d import SCENE3D_HASH_GLSL
@@ -29,6 +30,8 @@ STAND_PLACE, STAND_REACH = (-8.8, 4.7), 0.42
 STALK_TALLEST, BLADE_LONGEST = 3.0, 10.6
 #: The ledge's height, and what the map must cover of it (world x and z, low and high).
 SHELF_HEIGHT = -2.8
+#: How it rises along x and z, and the most its swells and stones stand over that: under it nothing is seen of a bubble.
+SHELF_RISE, SHELF_SWELL = (0.010, -0.080), 0.25
 SHELF_LOW, SHELF_HIGH = (-13.0, -17.0), (17.0, 11.0)
 #: What the map holds is not quite what stands there. A far sun lays every frond's shadow the same way and as narrow as the
 #: frond, which the eye, low over the ledge, sees as a line: each plant's shadow turns its own way round the plant's foot
@@ -52,7 +55,7 @@ def _function(text: str, head: str, body: str) -> str:
 # The ledge: a slab that rises gently away from the eye to a clean far edge, past which the ground falls out of sight.
 _BANK_GLSL = """
 float kelpBank(vec2 p) {
-    float top = """ + f"{SHELF_HEIGHT:.2f}" + """ + 0.080 * (5.0 - p.y) + 0.010 * p.x + 0.55 * (skyFbm2(p * 0.11 + 1.7, 2, 821u) - 0.5);
+    float top = """ + f"{SHELF_HEIGHT:.2f} + {SHELF_RISE[1]:.3f} * (p.y - 5.0) + {SHELF_RISE[0]:.3f}" + """ * p.x + 0.55 * (skyFbm2(p * 0.11 + 1.7, 2, 821u) - 0.5);
     // Its far edge runs from the near left to the far right.
     float edge = p.y + 13.0 + 0.40 * max(p.x, 0.0) + 0.96 * min(p.x, 0.0) + 1.3 * (skyFbm2(vec2(p.x * 0.30, 5.0 + kelp_seed), 3, 817u) - 0.5);
     return top - 9.0 * smoothstep(0.0, 3.0, -edge);
@@ -124,7 +127,7 @@ void main() {
         float h = min(kelpHeight(p), kelpHeight(STAND_PLACE)), vary = kelpRandom(own, 47u), seed = kelpRandom(own, 46u);
         float tall = STALK_TALLEST * mix(0.5, 1.0, vary) * kelp_height;
         // All from one foot, deep in the crevice, they part from one another as they rise.
-        vec2 lean = vec2(0.10, 0.0) + vec2(0.30, 0.34) * sqrt((float(i) + 0.4) / float(SHELF_STEMS)) * vec2(cos(turn), sin(turn)) + 0.10 * vec2(kelpRandom(own, 50u) - 0.5, kelpRandom(own, 51u) - 0.5);
+        vec2 lean = vec2(0.30, 0.34) * sqrt((float(i) + 0.4) / float(SHELF_STEMS)) * vec2(cos(turn), sin(turn)) + 0.10 * vec2(kelpRandom(own, 50u) - 0.5, kelpRandom(own, 51u) - 0.5);
         rows[0] = vec4(p.x, h - 0.45, p.y, tall);
         rows[1] = vec4(lean, turn, seed);
         rows[2] = vec4(kelpRocks(p), 0.062, mix(7.2, 9.4, kelpRandom(own, 54u)), kelpRandom(own, 55u));
@@ -194,6 +197,8 @@ _POINT_GLSL = _POINT + """
 """
 # A forest's stalk wanders as it climbs; these few stand almost straight.
 _WRIGGLE = "vec2 off = k.lean * s + curve + bent;"
+#: How far down the current they stand in still water, a share of their height.
+STANDING_LEAN = 0.10
 # Few stalks: drawn in the order they stand in the records, which no light grid sorts here.
 _NTH = "int kelpNth(int place) { return int(kelpPlants[(STEMS + TUFTS) * PLANT_ROWS + place].x); }"
 
@@ -203,7 +208,7 @@ def standing(text: str) -> str:
     if _CAP in text:
         text = _swapped(_swapped(text, _CAP, "return uEye.y - 0.6;"), _KEPT, "return 1.0;")
     if _WRIGGLE in text:
-        text = _swapped(text, _WRIGGLE, "vec2 off = k.lean * s + 0.3 * curve + bent;")
+        text = _swapped(text, _WRIGGLE, f"vec2 off = (k.lean + {STANDING_LEAN:.2f} * uKelpAlong) * s + 0.3 * curve + bent;")
     if _BLADE in text:
         text = _function(_function(text, _BLADE, _BLADE_GLSL), _POINT, _POINT_GLSL)
     text = text.replace(_NTH, "int kelpNth(int place) { return place; }")
@@ -310,9 +315,10 @@ float shelfLit(vec3 p, vec3 lie) {
 }
 """
 _KELP_MAP_GLSL = _LIT_GLSL + """
+uniform vec4 shelf_map;
 float shelfPast(vec3 p) {
     vec3 place = lightPlace(shelf_light, p + shelf_sun.xyz * 0.45);          // clear of its own folds
-    return lightDepthLit(uShelfLit, place, vec2(0.0), 0.0032 * vec2(1.0), 16, 0.0);   // wider than the map's own steps
+    return lightDepthLit(uShelfLit, place, vec2(0.0), 0.0032 * vec2(1.0), int(shelf_map.w), 0.0);   // wider than the map's own steps
 }
 """
 #: The shadows each draw is built with: from the map, or none (the text then has no map in it).
@@ -406,12 +412,13 @@ void main() {
     float sunlight = 1.0;
     if (shelf_look.y > 0.0) {
         vec2 lean = vWorld.xz - toward.xz / max(toward.y, 0.2) * vWorld.y;
-        vec2 warp = vec2(skyFbm2(lean * 0.45 + 0.05 * uSurfaceTravel, 3, 859u), skyFbm2(lean * 0.45 + 7.7, 3, 863u)) - 0.5;
+        lean -= 0.30 * uSurfaceTravel * uKelpAlong;                         // with the surface that gathers it
+        vec2 warp = vec2(skyFbm2(lean * 0.45, 3, 859u), skyFbm2(lean * 0.45 + 7.7, 3, 863u)) - 0.5;
         float net = waterCaustics((lean + 1.5 * warp) * shelf_look.z, uSurfaceTravel * 0.45), wideNet = footprint * shelf_look.z;
         net = mix(net * net * 1.25 + 0.25 * net, 0.16, smoothstep(0.05, 0.30, wideNet));
         // On an upright side the leaning light draws it out into streaks: there it is an even light.
         net = mix(0.16, net, smoothstep(0.35, 0.80, lie.y));
-        float web = smoothstep(0.34, 0.62, skyFbm2(lean * 0.16 + vec2(0.04 * uSurfaceTravel, 3.1), 2, 865u));
+        float web = smoothstep(0.34, 0.62, skyFbm2(lean * 0.16 + vec2(0.0, 3.1), 2, 865u));
         sunlight = mix(1.0, 0.66 + 7.5 * net * (0.30 + 0.70 * web), shelf_look.y);
     }
     float face = max(dot(n, toward), 0.0) * smoothstep(-0.05, 0.12, dot(lie, toward));
@@ -491,8 +498,14 @@ vec3 shelfWater(vec3 ray, vec3 rayOrigin, float shafts) {
 """
 
 
+def shelf_way(text: str) -> str:
+    """A water text whose surface travels down the shelf's own current."""
+    return _swapped(text, SURFACE_WAY_GLSL, "#define SURFACE_WAY uSurfaceWay")
+
+
 def shelf_backdrop(text: str) -> str:
     """The backdrop's converted text with the shelf's water in it."""
+    text = shelf_way(text)
     text = _swapped(text, "vec3 colour = basinWater(ray, rayOrigin, 1.0, shafts);", "vec3 colour = shelfWater(ray, rayOrigin, shafts);")
     return _swapped(text, "void main() {", _SHELF_WATER_GLSL + "void main() {")
 
@@ -505,4 +518,4 @@ def cast_family():
 
 __all__ = ["BLADE_LONGEST", "SHADOWS", "SHELF_COMPUTE", "SHELF_HEIGHT", "SHELF_HIGH", "SHELF_LEAVES", "SHELF_LOW", "SHELF_MAP",
            "SHELF_STEMS", "STALK_TALLEST", "STAND_PLACE", "STAND_REACH", "cast_family", "draw_family", "shelf_backdrop",
-           "shelf_vertices", "standing"]
+           "shelf_vertices", "shelf_way", "standing"]
