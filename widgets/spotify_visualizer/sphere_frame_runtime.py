@@ -154,7 +154,10 @@ _TRACER_SETTLE_EPS = 0.012
 # Optional visual-only interpolation for detached fragment geometry.  Audio
 # admission and packet amplitude remain immediate; only the rendered section
 # displacement follows the target through a short critically-damped response.
-_FRAGMENT_VISUAL_SMOOTH_TIME_S = 0.030
+_FRAGMENT_VISUAL_SMOOTH_TIME_S = 0.017
+# A place that lets go takes at least this long to lose two thirds of its height, whatever its target does: a release
+# is seen to ease over several pictures. The way up knows nothing of it.
+_ZONE_HOME_S = 0.065
 
 # Support-aware reactive energy supplies contour/articulation only.  It is never
 # sufficient by itself to author detached geometry.
@@ -197,8 +200,9 @@ _LANE_BLEED = 0.35
 # The gap between a lane's own onsets, loud passage and quiet (``_ramp_interval``).
 _LANE_GAP_S = (0.16, 0.13, 0.11, 0.18, 0.18)
 _LANE_QUIET_GAP_S = (0.90, 0.45, 0.45, 0.90, 0.90)
-# The most a place moves in one frame, so a late frame cannot throw it.
-_ZONE_STEP = 0.215
+# The most a place rises in one frame: a hit is up in a few pictures and never starts with a jolt, nor can a late
+# frame throw it.
+_ZONE_STEP = 0.13
 # How fast a place eases home, and how much sooner while the music falls away: the rate grows by this much per unit of
 # loudness below its own last moment.
 _LANE_RELEASE_S = (0.24, 0.20, 0.09, 0.18, 0.14)
@@ -384,8 +388,9 @@ def _decay(current: float, dt: float, tau: float) -> float:
 
 
 def _critical_damp(values: list[float], velocities: list[float], targets, dt: float, smooth_time: float,
-                   most: float) -> None:
-    """Stable critically-damped visual follower for the zones, in place; no value rises more than ``most``.
+                   most: float, kept: float) -> None:
+    """Stable critically-damped visual follower for the zones, in place; no value rises more than ``most`` or falls to
+    less than its share ``kept``.
 
     This is presentation interpolation only: a target may jump on the exact audio frame while its
     value keeps position/velocity continuous.
@@ -407,6 +412,9 @@ def _critical_damp(values: list[float], velocities: list[float], targets, dt: fl
             value, velocity = 0.0, max(0.0, velocity)
         elif value >= 1.0:
             value, velocity = 1.0, min(0.0, velocity)
+        if value < current * kept:
+            value = current * kept
+            velocity = (value - current) / dt
         values[index] = min(value, current + most)
         velocities[index] = velocity
 
@@ -1646,7 +1654,7 @@ class SphereFrameRuntime(RetirableFrameRuntime):
         interpolate_fragments = bool(parameters["sphere_fragment_interpolation_enabled"])
         if interpolate_fragments and dt > 0.0:
             _critical_damp(self._section_drives, self._section_velocities, targets, dt,
-                           _FRAGMENT_VISUAL_SMOOTH_TIME_S, _ZONE_STEP)
+                           _FRAGMENT_VISUAL_SMOOTH_TIME_S, _ZONE_STEP, math.exp(-dt / _ZONE_HOME_S))
         else:
             self._section_drives = list(targets)
             self._section_velocities = [0.0] * SECTION_COUNT

@@ -17,10 +17,10 @@ from rendering.gl_programs.scene3d import (
 )
 from rendering.quick.scene3d.frame import reach_item_frame
 from widgets.spotify_visualizer.sphere_zones import (
-    BLOCK_GROWTH, CREST_LIGHT, CREST_VOICE, FADED_SIZE, FADED_SOLID, FLOW_FAR, FLOW_NEAR, FLOW_REACH, GLINT_BLOCKS,
-    INTAKE_LEAVE, MOUND_FOLLOW, MOUND_HALF, MOUND_HEIGHT, MOUND_POWER, MOUND_REACH, MOUND_RISE, MOUND_ROOT,
-    MOUND_ROOT_MOST, ROOM_FACING, ROOM_FREE, ROOM_LEAST, ROOM_MARGIN, ROOM_NEAR, ROOM_OWN, THROW_FAR, THROW_FROM,
-    THROW_FULL, THROW_SHARE, VOICE_ZONES, ZONE_COUNT, zone_table_glsl,
+    BLOCK_GROWTH, CREST_DEEPER, CREST_LIGHT, CREST_VOICE, CREST_VOICE_FROM, CREST_VOICE_FULL, FADED_SIZE, FADED_SOLID,
+    FLOW_FAR, FLOW_NEAR, FLOW_REACH, GLINT_BLOCKS, INTAKE_LEAVE, MOUND_FOLLOW, MOUND_GROWTH, MOUND_HEIGHT, MOUND_POWER, MOUND_REACH,
+    MOUND_RISE, MOUND_ROOT, MOUND_ROOT_MOST, ROOM_FACING, ROOM_FREE, ROOM_LEAST, ROOM_MARGIN, ROOM_NEAR, ROOM_OWN, THROW_FAR, THROW_FROM,
+    THROW_FULL, THROW_SHARE, VOICE_LEAN, VOICE_WARM, VOICE_ZONES, ZONE_COUNT, zone_table_glsl,
 )
 
 from ..implementation_values import parameter
@@ -217,6 +217,7 @@ flat out float vDepthCoordinate;
 flat out vec4 vMusicLight;      // the voice here, the voice everywhere, the highs' glint, how far this block is out
 flat out vec2 vCrest;           // how high the mound stands here, and the voice's share of it
 flat out vec3 vEdgeStretch;     // how much longer than wide this block is, along each of its axes
+flat out vec3 vVoiceHue;        // the voice's own colour against this preset's
 
 mat3 rotation() {{
     vec3 axes = uSpinMode == 1 ? vec3(-0.21, -0.57, -0.29)
@@ -246,20 +247,41 @@ mat3 axisAngle(vec3 axis, float angle) {{
 {zone_table_glsl()}
 
 vec2 moundField(vec3 direction) {{
-    // How high the shell stands here: each place is a mound with its peak in its own middle, and where
-    // mounds meet the higher one leads (a 4-norm: no seam between them, no sum of them). x: every place's,
+    // How high the shell stands here: each place is a dome with its peak in its own middle, and where
+    // domes meet the higher one leads (a 4-norm: no seam between them, no sum of them). x: every place's,
     // y: the voice's places alone.
     vec2 height = vec2(0.0);
     for (int i = 0; i < {ZONE_COUNT}; ++i) {{
         vec3 apart = direction - zoneDirections[i];
         float flank = max(0.0, 1.0 - sqrt(dot(apart, apart)) / {MOUND_REACH:.9f});
-        float drive = pow(clamp(uSectionDrives[i], 0.0, 1.0), {MOUND_RISE:.9f});
-        float stands = drive / (drive + {MOUND_HALF ** MOUND_RISE:.9f}) * pow(flank, {MOUND_POWER:.9f});
+        float stands = pow(clamp(uSectionDrives[i], 0.0, 1.0), {MOUND_RISE:.9f}) * pow(flank, {MOUND_POWER:.9f});
         stands *= stands;
         stands *= stands;
         height += vec2(stands, stands * zoneLight[i].x);
     }}
     return min(sqrt(sqrt(height)), vec2(1.0));
+}}
+
+vec3 pureHue(float hue) {{
+    return clamp(abs(fract(hue + vec3(0.0, 0.6666667, 0.3333333)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+}}
+
+vec3 voiceHue() {{
+    // The voice sings in the hue opposite the body's, leaned towards the warm side and pure: against any palette it is
+    // the one saturated colour, and one colour over the whole ball. A body without a hue of its own (white, grey,
+    // black) is answered in amber.
+    float body = uRainbowPhase + 0.5 * uRainbowExtent, own = 1.0;
+    if (uRainbowSurfaces == 0) {{
+        vec3 fill = uFillColor.rgb;
+        float most = max(fill.r, max(fill.g, fill.b)), span = most - min(fill.r, min(fill.g, fill.b));
+        float over = max(span, 1.0e-4);
+        body = (most == fill.r ? (fill.g - fill.b) / over
+              : most == fill.g ? 2.0 + (fill.b - fill.r) / over : 4.0 + (fill.r - fill.g) / over) / 6.0;
+        own = smoothstep(0.02, 0.06, span / max(most, 1.0e-4));
+    }}
+    float hue = body + 0.5;
+    hue += {VOICE_LEAN:.9f} * sin(6.2831853 * ({VOICE_WARM:.9f} - hue));       // no jump as a rainbow drifts
+    return mix(pureHue({VOICE_WARM:.9f}), pureHue(hue), own);
 }}
 
 vec2 musicLight() {{
@@ -449,7 +471,7 @@ float easedTravel(float travel, float body, vec3 toward) {{
 void main() {{
     vec3 direction = normalize(aInstanceCenter);
     vec2 mound = moundField(direction);
-    // The shell's calmer patches follow their mound a little lower: a texture on it, never a hole in it.
+    // The shell's calmer patches follow their dome a little lower: a texture on it, never a hole in it.
     float radial = mound.x * ({MOUND_HEIGHT:.9f} * uFragmentStrength)
                  * (aRadialPolarity > 0.0 ? 1.0 : {MOUND_FOLLOW:.9f});
     float rooted = radial;
@@ -484,17 +506,19 @@ void main() {{
     vec3 toward = sceneCameraSpace(turn * direction, vec4(1.0, 1.0, 0.0, 0.0),
                                    vec4(uViewPose.y, uViewPose.x, 0.0, 0.0));
     radial = easedTravel(radial, length(aInstanceCenter) * bodyScale, toward);
-    rooted = min({MOUND_ROOT_MOST:.9f}, {MOUND_ROOT:.9f} * min(rooted, radial)) * step(thrown, 0.0);
     vec3 center = aInstanceCenter * bodyScale + direction * radial;
 
     float seedVariation = (aInstanceSeed - 0.5) * 0.18 * uVoxelSizeVariation;
     float blockGrowth = 1.0 + {BLOCK_GROWTH:.9f} * uSizePulse;
     float halfExtent = {VOXEL_HALF_EXTENT:.9f}
                      * max(0.58, 1.0 + seedVariation)
-                     * blockGrowth
+                     * blockGrowth * (1.0 + {MOUND_GROWTH:.9f} * clamp(rooted, 0.0, 1.0))
                      // A fading block shrinks with its fade: no large pale one drifts by itself.
                      * mix({FADED_SIZE:.9f}, 1.0, clamp(arrivalFade, 0.0, 1.0));
-    rooted *= smoothstep(0.5, 1.0, arrivalFade);            // a block on its way is only itself
+    float extent = halfExtent * uVoxelScale;
+    // A block on its way is only itself.
+    rooted = min({2.0 * MOUND_ROOT_MOST:.9f} * extent, {MOUND_ROOT:.9f} * max(0.0, min(rooted, radial)))
+           * step(thrown, 0.0) * smoothstep(0.5, 1.0, arrivalFade);
     arrivalFade = clamp(arrivalFade / {FADED_SOLID:.9f}, 0.0, 1.0);
 
     // Intentional version of the useful "one bright block" accident.  Stronger
@@ -511,12 +535,11 @@ void main() {{
     mat3 localTurn = axisAngle(localAxis, localAngle);
 
     vec3 turnedCenter = turn * center;
-    // A lifted block reaches back towards the ball along the lattice axis nearest to its direction: only its inner
+    // A lifted block reaches back a little towards the ball along the lattice axis nearest to its direction: only its inner
     // face moves, so it stays a straight block with its own faces, normals and bevels.
     vec3 facing = abs(direction);
     vec3 axis = facing.x >= facing.y && facing.x >= facing.z ? vec3(sign(direction.x), 0.0, 0.0)
               : facing.y >= facing.z ? vec3(0.0, sign(direction.y), 0.0) : vec3(0.0, 0.0, sign(direction.z));
-    float extent = halfExtent * uVoxelScale;
     vEdgeStretch = 1.0 + abs(axis) * (0.5 * rooted / extent);
     vec3 cube = aPosition * extent - axis * (dot(aPosition, axis) < 0.0 ? rooted : 0.0);
     vec3 turnedPosition = turnedCenter + turn * (localTurn * cube);
@@ -545,6 +568,7 @@ void main() {{
     // reaction/travel distance so the cue follows front/back orientation rather
     // than becoming an accidental second reactivity multiplier.
     vCrest = mound;
+    vVoiceHue = voiceHue();
     vMusicLight = vec4(0.0);
     if (uInnerGlow > 0.0 || uEdgeGlints > 0.0 || uBodyLight > 0.0) {{
         vMusicLight = vec4(mound.y, musicLight(), max(radial, 0.0));
@@ -565,6 +589,9 @@ void main() {{
 _FRAGMENT_SOURCE = "#version 460 core\n" + _SPHERE_FRAME_BLOCK.glsl(SCENE3D_FRAME_BLOCK_BINDING) + f"""
 const float CREST_LIGHT = {CREST_LIGHT:.9f};
 const float CREST_VOICE = {CREST_VOICE:.9f};
+const float CREST_VOICE_FROM = {CREST_VOICE_FROM:.9f};
+const float CREST_VOICE_FULL = {CREST_VOICE_FULL:.9f};
+const float CREST_DEEPER = {CREST_DEEPER:.9f};
 """ + """
 in vec3 vScreenCenter;
 in vec3 vLocalPosition;
@@ -578,6 +605,7 @@ flat in float vDepthCoordinate;
 flat in vec4 vMusicLight;
 flat in vec2 vCrest;
 flat in vec3 vEdgeStretch;
+flat in vec3 vVoiceHue;
 out vec4 fragColor;
 
 uniform sampler2D uBackdrop;    // the displayed wallpaper, a small mipmapped copy
@@ -658,6 +686,17 @@ void main() {
         if (uRainbowSurfaces != 0) base = max(rainbowColor, vec3(0.001));
         if (uRainbowEdges != 0) edgeColor = rainbowColor;
     }
+    // A dome brightens towards its crest in its own hue, deeper and lighter but never paler; the voice's takes the
+    // voice's own hue. It is the block's own colour, so light, edges and ink fall on it as on any other. Nothing of it
+    // is there at rest.
+    float crest = clamp(vCrest.x, 0.0, 1.0);
+    float sungCrest = CREST_VOICE * smoothstep(CREST_VOICE_FROM, CREST_VOICE_FULL, vCrest.y);
+    base = mix(base, base * base / max(base.r, max(base.g, base.b)), CREST_DEEPER * crest);
+    // Two opposite hues meet in grey: halfway the grey they share is taken out, so the way between them has a colour.
+    vec3 between = mix(base, vVoiceHue, sungCrest);
+    float lit = max(between.r, max(between.g, between.b));
+    between -= 2.8 * sungCrest * (1.0 - sungCrest) * min(between.r, min(between.g, between.b));
+    base = between * (lit / max(max(between.r, max(between.g, between.b)), 1.0e-4));
     vec3 color;
 
     if (uCelShading != 0) {
@@ -684,11 +723,7 @@ void main() {
         color += mix(base, vec3(1.0), 0.48) * rim * (0.025 + 0.18 * gloss);
     }
 
-    // A mound lights up towards its crest, in its own colour; the voice's besides in a pale light, so singing and
-    // drums are told apart by eye. Nothing of it is there at rest.
-    float crest = clamp(vCrest.x, 0.0, 1.0), sungCrest = clamp(vCrest.y, 0.0, 1.0);
     color *= 1.0 + CREST_LIGHT * crest;
-    color = mix(color, mix(base, vec3(1.0, 0.97, 0.90), 0.65) * (0.90 + 0.25 * shellDiffuse), CREST_VOICE * sungCrest);
 
     // The three lights of the music (each 0: exactly the look without it). They answer with the zones' own drives and
     // the body's growth, so they come as fast as the motion and ease off with it.
@@ -768,7 +803,7 @@ void main() {
         float lod = mix(3.6, 1.8, polish);
         vec3 seen = mix(textureLod(uBackdropPrevious, uv, lod).rgb, textureLod(uBackdrop, uv, lod).rgb,
                         uBackdropBlend);
-        vec3 tint = mix(vec3(1.0), base * 1.35, 0.25);
+        vec3 tint = mix(vec3(1.0), base * 1.35, max(0.25, 0.75 * sungCrest));
         vec3 highlight = vec3(1.0, 0.985, 0.95) * (glossSheen + specEnergy + edgeSheen) + musicEmission;
         vec3 mirrored = seen * tint + color * 0.1 + pow(highlight, vec3(1.0 / 2.2)) * 0.8;
         float fresnel = 0.8 + 0.2 * pow(1.0 - max(dot(worldNormal, eyeToward), 0.0), 5.0);

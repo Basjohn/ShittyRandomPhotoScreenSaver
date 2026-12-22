@@ -116,6 +116,35 @@ def test_a_loud_place_is_a_mound_with_one_peak_standing_on_the_ball():
             assert (np.diff(travel[calmer][np.argsort(chord[calmer, zone])]) <= 1e-9).all()
 
 
+def test_a_dome_steps_down_ring_by_ring_and_its_blocks_stay_blocks():
+    from tools.visualizer_replay.sphere_zones import block_shape, zone_weights
+
+    first, middle = np.array(zones.ZONE_DIRECTIONS[0]), []
+    aside = np.cross(first, (1.0, 0.0, 0.0))
+    aside /= np.linalg.norm(aside)
+    for chord in (0.0, 0.2, 0.4, 0.7):                                      # the lattice's own step, ring by ring
+        angle = 2.0 * np.arcsin(chord / 2.0)
+        middle.append(zone_weights((first * np.cos(angle) + aside * np.sin(angle))[None])[0, 0])
+    assert middle[0] == 1.0 and middle[3] == 0.0
+    assert 0.52 < middle[1] < 0.72 and 0.22 < middle[2] < 0.40
+    half, stretch = block_shape(np.linspace(0.0, 3.0, 61), 0.09)
+    assert stretch[0] == 1.0 and stretch.max() <= 1.5 + 1e-9                # never a rod, however far it stands out
+    assert (np.diff(half) >= 0.0).all() and half.max() < 1.6 * half[0]
+
+
+def test_the_voice_has_a_hue_of_its_own_against_any_body():
+    from tools.visualizer_replay.sphere_zones import voice_hue
+
+    bodies = np.linspace(0.0, 1.0, 721)
+    voice = voice_hue(bodies)
+    apart = np.abs(np.mod(voice - bodies + 0.5, 1.0) - 0.5)
+    assert apart.min() > 0.33                                               # never near the body's own
+    steps = np.abs(np.mod(np.diff(voice) + 0.5, 1.0) - 0.5)
+    assert steps.max() < 0.01                                               # and never jumps as a rainbow drifts
+    cool = (bodies > 0.40) & (bodies < 0.72)
+    assert ((voice[cool] < 0.17) | (voice[cool] > 0.93)).all()              # warm against a cool body
+
+
 def test_mounds_that_meet_join_and_never_pile_up():
     lone = mounds(np.eye(zones.ZONE_COUNT) * 0.8, WEIGHTS)[0].max(0)
     together = mounds(np.full((1, zones.ZONE_COUNT), 0.8), WEIGHTS)[0][0]
@@ -427,6 +456,22 @@ def test_the_places_move_out_and_home_without_a_jump():
     assert steps.max() < 0.30 and steps.min() > -0.08                       # fast out, gentle home
 
 
+def test_a_place_that_lets_go_eases_home_over_several_pictures_and_a_hit_is_up_at_once():
+    song = _Song(interpolated=True)
+    song.settle()
+    sung = [song.step(_sound(zones.VOWEL, level=5.0), loudness=11.0).section_drives for _ in range(40)]
+    gone = [song.step(QUIET, loudness=2.0).section_drives for _ in range(60)]
+    trace = np.array(sung[-1:] + gone)
+    out = trace[:-1] > 0.05
+    assert trace[0].max() > 0.4 and (trace[1:][out] > 0.80 * trace[:-1][out]).all()
+    lead = trace[:, trace[0].argmax()]
+    assert 4 <= int(np.argmax(lead < 0.4 * lead[0])) <= 36                  # a few pictures, not one and not many
+    fresh = _Song(interpolated=True)
+    fresh.settle()
+    struck = np.array([fresh.step(_struck(zones.LOW)).section_drives for _ in range(9)]).max(1)
+    assert struck[2] > 0.25 and struck[-1] > 0.6                            # the way up knows nothing of it
+
+
 def test_an_arriving_block_never_blinks_off_the_shell():
     """An intake's voxel fades out of its slot, jumps outward unseen, and fades in on its way home."""
     from tools.visualizer_replay.sphere_zones import cohort_flow, flow_selection
@@ -452,7 +497,9 @@ def test_the_shader_draws_the_zone_map_the_runtime_uses():
 
     assert zones.zone_table_glsl() in _VERTEX_SOURCE
     for text in (f"/ {zones.MOUND_REACH:.9f})", f"pow(flank, {zones.MOUND_POWER:.9f})", f"1.0), {zones.MOUND_RISE:.9f})",
-                 f"(drive + {zones.MOUND_HALF ** zones.MOUND_RISE:.9f})", f"({zones.MOUND_HEIGHT:.9f} * uFragmentStrength)"):
+                 f"({zones.MOUND_HEIGHT:.9f} * uFragmentStrength)", f"1.0 + {zones.MOUND_GROWTH:.9f} * clamp(rooted",
+                 f"min({2.0 * zones.MOUND_ROOT_MOST:.9f} * extent, {zones.MOUND_ROOT:.9f} * max(0.0, min(rooted, radial)))",
+                 f"{zones.VOICE_LEAN:.9f} * sin(6.2831853 * ({zones.VOICE_WARM:.9f} - hue))"):
         assert text in _VERTEX_SOURCE, text
 
 

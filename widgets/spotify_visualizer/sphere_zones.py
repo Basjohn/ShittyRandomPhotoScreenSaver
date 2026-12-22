@@ -1,13 +1,13 @@
 """Voxel Sphere's zones: where on the shell each part of the music moves the voxels.
 
 The one owner of the zone map. ``sphere_frame_runtime`` authors one drive per zone, the vertex shader
-(``sphere_voxel.moundField``, its table written by ``zone_table_glsl``) raises them as mounds on the shell, and the
+(``sphere_voxel.moundField``, its table written by ``zone_table_glsl``) raises them as domes on the shell, and the
 measuring tool (``tools/visualizer_replay/sphere_zones.py``) mirrors that shape.
 
-``ZONE_COUNT`` points spread evenly over the shell, about nine voxels each, whose mounds (``MOUND_REACH``) reach
-into one another: no seam or uncovered patch exists, and where they meet the higher one leads. Every zone belongs to one *lane* (a part of the spectrum, by frequency), and a lane's
-zones lie far apart: wherever the shell has turned, some of each lane's places face the viewer. Half of the zones are
-the voice's (guide section 2C: vocals lead).
+``ZONE_COUNT`` points spread evenly over the shell, about nine voxels each, whose domes (``MOUND_REACH``) reach
+into one another: no seam or uncovered patch exists, and where they meet the higher one leads. Every zone belongs to one
+*lane* (a part of the spectrum, by frequency), and a lane's zones lie far apart: wherever the shell has turned, some of
+each lane's places face the viewer. Half of the zones are the voice's (guide section 2C: vocals lead).
 """
 from __future__ import annotations
 
@@ -15,31 +15,42 @@ from functools import lru_cache
 import math
 
 ZONE_COUNT = 32
-#: A struck place is a mound standing on the ball: highest in its middle, down to nothing this far from it (the chord
-#: between the directions, about an angle), its flank raised to this power. Where mounds meet the higher one leads
-#: (a 4-norm: no seam, and two of them never add up to a peak of their own).
+#: A struck place is a dome standing on the ball: highest in its middle, down to nothing this far from it (the chord
+#: between the directions, about an angle), its flank raised to this power: the ring of blocks beside its middle stands
+#: about 60 % as high, the next one about 30 %. Where domes meet the higher one leads (a 4-norm: no seam, and two of
+#: them never add up to a peak of their own).
 MOUND_REACH = 0.60
 MOUND_POWER = 1.1
-#: A place's height over its drive, d^rise / (d^rise + half^rise): a murmur stays in the ball, the middle rises fastest
-#: and the loudest still has a little further to go; it nears this many shell radii per unit of Fragment Strength.
-MOUND_RISE = 2.0
-MOUND_HALF = 0.40
-MOUND_HEIGHT = 0.36
-#: The share of its mound's height a block of the shell's calmer patches rises (the rest rise all of it).
-MOUND_FOLLOW = 0.80
-#: A lifted block reaches back towards its foot by this share of its lift, at most this many shell radii, so a flank
-#: reads as one body with the ball.
+#: A place's height is its drive to this power, and at a full drive this many shell radii per unit of Fragment Strength.
+#: Below 1 the middle of the voice's range, where singing lives, travels as visibly as its peaks.
+MOUND_RISE = 0.70
+MOUND_HEIGHT = 0.44
+#: The share of its dome's height a block of the shell's calmer patches rises (the rest rise all of it).
+MOUND_FOLLOW = 0.90
+#: A lifted block reaches back towards its foot by this share of its lift, at most this share of its own width: always
+#: a block, never a rod (its dome's height is its travel).
 MOUND_ROOT = 0.80
-MOUND_ROOT_MOST = 0.80
-#: Only the hardest hits throw blocks clear: from this height of a mound that is not the voice's, this share of its
+MOUND_ROOT_MOST = 0.50
+#: A block grows by this share per shell radius of its lift (one at most): a dome's blocks spread as it rises, and stay
+#: beside one another.
+MOUND_GROWTH = 0.45
+#: Only the hardest hits throw blocks clear: from this height of a dome that is not the voice's, this share of its
 #: blocks, this much farther (shell radii per unit of Fragment Strength).
-THROW_FROM = 0.60
-THROW_FULL = 0.80
+THROW_FROM = 0.70
+THROW_FULL = 0.90
 THROW_SHARE = 0.25
-THROW_FAR = 0.25
-#: A mound lights up towards its crest: every one by its own colour, the voice's by a pale light of its own besides.
-CREST_LIGHT = 0.35
-CREST_VOICE = 0.70
+THROW_FAR = 0.18
+#: A dome brightens towards its crest in its own hue, deeper by this share and lighter by this one, never paler. The
+#: voice's domes take the voice's own hue, the opposite of the preset's body colour, by at most this share, eased in
+#: between these heights (a murmur leaves the ball its own colour).
+CREST_DEEPER = 0.60
+CREST_LIGHT = 0.20
+CREST_VOICE = 0.90
+CREST_VOICE_FROM = 0.28
+CREST_VOICE_FULL = 0.48
+#: The voice's hue leans from that opposite towards this warm one (amber), by at most this much of the colour circle.
+VOICE_WARM = 0.08
+VOICE_LEAN = 0.10
 
 #: The lanes: (name, lowest Hz, highest Hz, zones). The analysis spectrum's lowest bands carry the kick and the bass
 #: (mean r 0.84 with the recordings' own 30-150 Hz band, 0.46 with their 300-3400 Hz one), 281-2700 Hz the voice (0.59
@@ -53,7 +64,7 @@ VOICE_LANES = (VOICE, VOWEL)
 
 #: Incoming blocks come home mostly where their sound struck: the share of a cohort's voxels admitted at its zone and
 #: far from it, eased between these alignments.
-FLOW_NEAR = 0.78
+FLOW_NEAR = 0.50
 FLOW_FAR = 0.18
 FLOW_REACH = (0.10, 0.80)
 #: The first share of an intake's travel, in which its voxel fades out of its slot before it arrives from outside.

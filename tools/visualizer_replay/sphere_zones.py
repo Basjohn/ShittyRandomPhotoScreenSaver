@@ -66,10 +66,9 @@ def zone_weights(directions):
 
 def mounds(drives, weights):
     """(frames, voxels) twice: how high the shell stands, every zone's mounds and the voice's alone (``moundField``)."""
-    from widgets.spotify_visualizer.sphere_zones import MOUND_HALF, MOUND_RISE, VOICE_LANES, ZONE_LANES
+    from widgets.spotify_visualizer.sphere_zones import MOUND_RISE, VOICE_LANES, ZONE_LANES
 
-    drive = np.clip(np.asarray(drives, float), 0.0, 1.0) ** MOUND_RISE
-    stands = (drive / (drive + MOUND_HALF ** MOUND_RISE)) ** 4
+    stands = np.clip(np.asarray(drives, float), 0.0, 1.0) ** (4.0 * MOUND_RISE)
     flanks = weights.T ** 4
     voice = np.isin(np.array(ZONE_LANES), VOICE_LANES)
     return np.minimum((stands @ flanks) ** 0.25, 1.0), np.minimum(((stands * voice) @ flanks) ** 0.25, 1.0)
@@ -85,6 +84,24 @@ def fragment_radial(drives, weights, polarity, strength, seeds):
     own = np.mod(np.asarray(seeds) * 31.417 + 0.271, 1.0) >= 1.0 - THROW_SHARE
     thrown = own * smoothstep(THROW_FROM, THROW_FULL, np.where(voice < height * 0.98, height, 0.0))
     return strength * (height * MOUND_HEIGHT * np.where(polarity > 0.0, 1.0, MOUND_FOLLOW) + thrown * THROW_FAR)
+
+
+def block_shape(lift, extent):
+    """(half its width, its length over its width) of a block of half width ``extent`` lifted ``lift`` shell radii by its
+    dome: it grows with its lift and reaches back a little towards its foot (the shader's ``rooted``)."""
+    from widgets.spotify_visualizer.sphere_zones import MOUND_GROWTH, MOUND_ROOT, MOUND_ROOT_MOST
+
+    lift = np.asarray(lift, float)
+    half = extent * (1.0 + MOUND_GROWTH * np.clip(lift, 0.0, 1.0))
+    return half, 1.0 + np.minimum(2.0 * MOUND_ROOT_MOST * half, MOUND_ROOT * np.maximum(lift, 0.0)) / (2.0 * half)
+
+
+def voice_hue(body):
+    """The voice's hue (0..1) against a body of hue ``body``: the shader's ``voiceHue``."""
+    from widgets.spotify_visualizer.sphere_zones import VOICE_LEAN, VOICE_WARM
+
+    opposite = np.asarray(body, float) + 0.5
+    return np.mod(opposite + VOICE_LEAN * np.sin(2.0 * np.pi * (VOICE_WARM - opposite)), 1.0)
 
 
 def music_light(drives, weights, seeds):
