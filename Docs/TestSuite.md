@@ -626,6 +626,7 @@ sensitive data and must be reviewed before sharing.
 
 ```powershell
 python tests/run_chunked.py --isolated --jobs 2 --timeout-seconds 300
+python tests/run_chunked.py --split 4 --jobs 2 tests/test_studio_drag_coalescing.py   # one slow file, in parts
 python tests/run_chunked.py --isolated --changed --base HEAD~3
 ```
 

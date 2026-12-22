@@ -51,3 +51,13 @@ def test_a_hang_dump_holds_the_interpreter_and_not_the_launcher(tmp_path):
     finally:
         subprocess.run(["taskkill", "/T", "/F", "/PID", str(child.pid)], capture_output=True, timeout=15)
         child.stdout.close()
+
+
+def test_a_split_file_deals_every_test_once(tmp_path):
+    path = tmp_path / "test_slow.py"
+    names = [f"test_a[{i}-x/y::z]" for i in range(7)]
+    listing = "\n".join(["noise", *(f"tests/test_slow.py::{name}" for name in names), "", "7 tests collected in 0.1s"])
+    dealt = run_chunked._split_ids(path, listing, 3)
+    assert len(dealt) == 3 and max(map(len, dealt)) - min(map(len, dealt)) <= 1
+    assert sorted(test for part in dealt for test in part) == sorted(f"{path}::{name}" for name in names)
+    assert len(run_chunked._split_ids(path, listing, 20)) == 7

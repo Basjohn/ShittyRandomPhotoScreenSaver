@@ -730,7 +730,7 @@ def _run_balanced_batch(batch: BalancedBatch, *, run_dir: Path,
     with logfile.open("wb") as log:
         log.write((f"BATCH {batch.number}: {len(batch.files)} files; "
                    f"estimated {batch.estimated_seconds:.1f}s; GPU-exclusive={batch.gpu_exclusive}\n"
-                   f"FILES: {', '.join(p.name for p in batch.files)}\n\n").encode("utf-8"))
+                   f"FILES: {', '.join(getattr(p, 'name', p) for p in batch.files)}\n\n").encode("utf-8"))
         log.flush()
         process = subprocess.Popen(cmd, cwd=str(TESTS_DIR.parent), stdout=log,
                                    stderr=subprocess.STDOUT,
@@ -851,6 +851,47 @@ def _run_balanced(targets: list[str], *, chunks: int, jobs: int, extra: list[str
     return 1 if failed else 0
 
 
+def _yield_the_machine() -> None:
+    """The operator works on this machine while tests run (22 Dec: 100 % CPU): this process, and with it every test
+    process it starts, runs below normal priority. An idle machine runs them no slower."""
+    import psutil
+    psutil.Process().nice(psutil.BELOW_NORMAL_PRIORITY_CLASS if sys.platform == "win32" else 5)
+
+
+def _split_ids(path: Path, listing: str, parts: int) -> list[list[str]]:
+    """The file's tests from pytest's collection ``listing``, dealt in turn over at most ``parts`` processes."""
+    ids = [f"{path}::{line.split('::', 1)[1]}" for line in listing.splitlines()
+           if line.split("::", 1)[0].replace("\\", "/").endswith(path.name) and "::" in line]
+    return [ids[start::parts] for start in range(parts) if ids[start::parts]]
+
+
+def _run_split(path: Path, *, parts: int, jobs: int, extra: list[str], timeout_seconds: float | None) -> int:
+    """One slow file's tests over several processes, ``jobs`` at a time; each keeps a log, and a hang is dumped and
+    stopped with its whole process tree, as in the balanced run."""
+    listing = subprocess.run([sys.executable, "-m", "pytest", str(path), "--collect-only", "-q", "-p", "no:cacheprovider",
+                              *extra], cwd=str(TESTS_DIR.parent), capture_output=True, text=True, errors="replace",
+                             timeout=timeout_seconds)
+    dealt = _split_ids(path, listing.stdout, parts)
+    if not dealt:
+        print(listing.stdout[-2000:] + listing.stderr[-2000:])
+        return listing.returncode or 1
+    run_dir = LOG_DIR / "pytest_chunked" / (datetime.now().strftime("%Y%m%d_%H%M%S") + "_" + uuid.uuid4().hex[:8])
+    run_dir.mkdir(parents=True, exist_ok=False)
+    failed = 0
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        runs = [pool.submit(_run_balanced_batch, BalancedBatch(number, tuple(ids), 0.0, False), run_dir=run_dir,
+                            timeout_seconds=timeout_seconds, extra=extra, verbose=False)
+                for number, ids in enumerate(dealt, 1)]
+        for run in runs:
+            batch, rc, elapsed, _timed_out = run.result()
+            log = run_dir / f"batch_{batch.number:02d}.log"
+            print(f"  part {batch.number}/{len(dealt)} ({len(batch.files)} tests) [{elapsed:.0f}s] "
+                  f"{_summary_line(log.read_text(encoding='utf-8', errors='replace'))}", flush=True)
+            failed += rc != 0
+    print(f"{path.name}: {'FAILED' if failed else 'passed'} ({run_dir})", flush=True)
+    return 1 if failed else 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run pytest suite in bounded chunks")
     parser.add_argument(
@@ -902,6 +943,12 @@ def main() -> int:
         help="Maximum concurrent test subprocesses (default: 2); GPU-heavy batches never overlap",
     )
     parser.add_argument(
+        "--split",
+        type=int,
+        metavar="PARTS",
+        help="Deal the tests of ONE slow file over this many processes, --jobs at a time",
+    )
+    parser.add_argument(
         "--changed",
         action="store_true",
         help="With --isolated: only the test files the change against --base can affect",
@@ -924,6 +971,13 @@ def main() -> int:
         parser.error("--profile cannot be combined with explicit pytest targets")
     if args.changed and not args.isolated:
         parser.error("--changed needs --isolated")
+
+    _yield_the_machine()
+    if args.split:
+        if len(args.targets) != 1 or not Path(args.targets[0]).is_file():
+            parser.error("--split needs exactly one test file")
+        return _run_split(Path(args.targets[0]).resolve(), parts=max(1, args.split), jobs=max(1, args.jobs),
+                          extra=args.extra, timeout_seconds=args.timeout_seconds if args.timeout_seconds > 0 else None)
 
     if args.isolated:
         sys.path.insert(0, str(TESTS_DIR.parent))
