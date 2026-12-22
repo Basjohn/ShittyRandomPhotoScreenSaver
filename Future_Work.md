@@ -143,10 +143,8 @@ Keep these deferred unless new evidence or an explicit request promotes them:
 - Steam asset-cache/catalog reconciliation if missing-image requests recur: the 2026-10-07 loaded RUN received HTTP 404
   for asset hashes `4b349d51e996` and `3f5b734df3c5`. Resolve the source identities and verify failure backoff before
   changing asset admission;
-- [Steam Release Calendar card](Docs/Tasks/Design/Steam_Release_Calendar.md) (researched 22 Dec, asked for by the
-  operator): personal wishlists are out (operator, 22 Dec); it would rest on genres and followed games. Genres work only
-  when sorted by Steam's public "most wishlisted" order, from one undocumented page, and give 0 to 9 games a week. Waits
-  for the operator's word on that order, then a repeat of the test on three days before any code;
+- Steam Release Calendar card: **dropped** (operator, 23 Dec 2026). Too thin (one well-known name in four weeks) and it
+  would rest on one undocumented Store page; wishlists were already out. The research is in git history;
 - bindless/sparse texture extension research only for a concrete consumer and without a permanent duplicate renderer
   path.
 - optional long-tail test-oracle cleanup from the completed durability tranche: manually review remaining default-pin,
@@ -161,28 +159,10 @@ implementation.
 
 ### 2.5 SMP: deferred long-term work, not an active milestone (operator, 23 Nov 2026)
 
-SMP requires **renewed operator instruction** after Concrete Rain and the current
-product’s substantial QoL review; native parity and the flip, once named here, are done. Completing a prerequisite never
-starts M0 automatically. Read the [audit of 22 Dec](Docs/Audits/SMP_Plan_Audit_2026-12-22.md) before readmission.
-Keep all SMP implementation deferred, including `--smp`, player services, audio adapters, library, desktop profile,
-SMTC and skin packages. The [live order](Current_Plan.md) governs current-product work.
-
-Current-product Live Settings is built (L1 to L7, [shared
-session](Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md), reviewed 7 Dec) and independent of
-distant player work; future player extensions belong in plan 02 below.
-
-- Start with [plan 02](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md) for milestone
-  order and [M0 re-entry](Docs/Future_Work/ShittyMusicPlayer/Reentry.md) for a new source and evidence inventory.
-  Use the Dashboard first. Prove Expanded Media before separating the player profile in this repository.
-- Consult [native audio and PCM](Docs/Future_Work/ShittyMusicPlayer/03_PCM_Source_and_Native_Core_Seams_2026-11-09.md)
-  for playback and output-device changes. Endpoint controls alone establish no decoded audio path.
-- Keep [the full-player brief and unresolved
-  choices](Docs/Future_Work/ShittyMusicPlayer/04_Full_Player_Mock_2026-11-11.md) with the operator’s original
-  references. The [future skin extension](Docs/Future_Work/ShittyMusicPlayer/05_Theme_Skin_Studio.md) builds on the
-  current-product Theme Studio. Its scope does not enter today’s M4 work.
-- Today’s [presentation preflight](Docs/Guardrails/Presentation_Change_Preflight.md) protects reusable Media,
-  Visualizer, Edit and native host boundaries. Add no speculative player machinery to meet it. Keep current
-  capture checks in [D1 validation](Docs/Tasks/Validation.md).
+**Promoted (operator, 23 Dec 2026).** The music player is step 15 of the [live plan](Current_Plan.md): its audio core is
+built now, the rest after the quality of life round and the other open steps, all behind the SMP gate. Decisions and
+order: [plan 02](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md). Only what that plan
+lists under "Later" is still deferred.
 
 ### Remaining non-code organization
 

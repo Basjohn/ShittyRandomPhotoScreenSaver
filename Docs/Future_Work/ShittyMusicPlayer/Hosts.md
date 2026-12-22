@@ -31,7 +31,8 @@ behind the --smp gate.
 ## Scope and status
 
 [02 · Admission and milestones](02_ShittyMusicPlayer_Implementation_Plan.md) · [Proof and budgets](Verification.md) ·
-Deferred
+Admitted 23 Dec 2026, waits for its
+[step](02_ShittyMusicPlayer_Implementation_Plan.md#0a3-phase-ladder-with-entry-and-exit-gates)
 
 **M7 | Explicit SMP settings profile and native desktop host**
 
@@ -177,6 +178,9 @@ The appearance portions of this host contract live in [§8.2A–B](05_Theme_Skin
       to/from immersive has one selected host at each instant. No second media HUD/SMTC/OSD instance.
 
 ### 8.4 SMP-only toasts
+
+Operator, 23 Dec 2026: Now Playing is **always** a toast. Outside SMP that is the toast on the full-display Visualizer,
+as today. With SMP on it is the toast below, optional, on the active display.
 
 - [ ] Track/playback notifications from player events, not media polling. Only SMP desktop product admits them;
       SRPSS/Dashboard inherit no new toast window.

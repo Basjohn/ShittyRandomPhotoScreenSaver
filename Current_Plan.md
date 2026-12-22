@@ -8,10 +8,10 @@ writes the index.
 ## Summary
 
 This plan orders all live SRPSS work: the screensaver, the Dashboard, their widgets and the music visualizers. Work runs
-in this order: primitives for the existing modes (10), product fixes and quality of
-life (11), appearance and themes (14), then new modes (12). Vulkan performance (8), switch gaps (6) and Studio latency
-(13) run alongside. Loose defects and checks are listed by scope below the order. The music player (SMP) is deferred,
-and accepted reactivity stays closed.
+in this order: primitives for the existing modes (10), product fixes and quality of life (11), appearance and themes
+(14), then new modes (12). Vulkan performance (8), switch gaps (6) and Studio latency (13) run alongside. Loose defects
+and checks are listed by scope below the order. The music player's (SMP) audio core is built beside them, the player
+itself after them (15), and accepted reactivity stays closed.
 
 ## Index
 
@@ -47,9 +47,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
 - An open question a test can answer is a box naming that test; one no test can answer is a
   [Watchlist](Docs/Tasks/Watchlist.md) entry, never a box. Only Winlogon is out of agent reach (operator, 7 Dec).
 
-- [SMP admission](Future_Work.md#25-smp-deferred-long-term-work-not-an-active-milestone-operator-23-nov-2026)
-  remains deferred. [Plan 02](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md)
-  owns its future sequence and links the architecture checks.
+- The music player (SMP) is admitted since 23 Dec, step 15 below. [Plan
+  02](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md) owns its decisions and order.
 
 ## 0. Scope and rules
 
@@ -96,8 +95,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   (`Docs/Guardrails/Linux_Compatibility.md` §1, §5, §9).
 - New platform-facing work (power, display, input) still ships a basic Linux path or an explicit inert one alongside the
   Windows path, so it never needs its own Linux audit later (operator, 5 Nov).
-- Debian WSL2 runs are the lead's call, no question needed (operator, 18 Dec; owner:
-  `Docs/Guardrails/Linux_Compatibility.md` section 7).
+- Debian WSL2 runs are the lead's call, no question needed, and few: they are very slow and heavy (operator, 18 and 23
+  Dec; owner: `Docs/Guardrails/Linux_Compatibility.md` section 7).
 
 ### Accepted baseline (not live work)
 
@@ -125,10 +124,11 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   mesh stones and Waveform's floors landed before it. The [Theme Studio](Docs/Tasks/Design/Theme_Studio.md) works over
   the running saver; its light theme and its own window are being finished. The operator's [visual
   improvements](Docs/Tasks/VisualImprovements.md) are shared out (23 Dec): Smoke Signals with their own builder,
-  Crescent Gap with the lead's builder, the menu and card icons with the Theme Studio's. Melt Pool and SMP are deferred.
-  Open defects are in [SideDefects](Docs/Tasks/SideDefects.md). The operator leaves the order to the lead (19 Dec).
-  [Settings architecture](Docs/Architecture/Settings_Architecture.md), its guards and cost contracts, gates every step
-  that touches settings, new primitives' controls included; the [primitive
+  Crescent Gap with the lead's builder, the menu and card icons with the Theme Studio's. Melt Pool is deferred. SMP's
+  audio core starts (23 Dec) with a builder of its own. Open defects are in [SideDefects](Docs/Tasks/SideDefects.md).
+  The operator leaves the order to the lead (19 Dec). [Settings
+  architecture](Docs/Architecture/Settings_Architecture.md), its guards and cost contracts, gates every step that
+  touches settings, new primitives' controls included; the [primitive
   rules](Docs/Reference/Primitives.md#what-keeps-a-primitive-cheap-and-rich) gate every new shape.
 
 - Live checklist: every open step is its own box; landed boxes are deleted at merge; keep `[~]` validation steps and
@@ -195,6 +195,18 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
 - [ ] **12 — New mode.** [Finish Concrete Rain](Docs/Tasks/NewModes.md): the last or second-last Visualizer mode,
       "depending on our results" (operator, 22 Dec). Melt Pool is deferred: Concrete Rain already passed the fidelity it
       aimed for ("No reason to go backwards").
+- [ ] **15 — The music player (SMP), after the steps above; its audio core now** (operator, 23 Dec: "an extra reasoning
+  agent can build that, test it, build more while other agents handle earlier tasks"). [Decisions and
+  order](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md#decided-by-the-operator-23-december-2026).
+  Nothing of it is in a Screensaver or Dashboard build until the operator calls it production ready. No sound leaves the
+  operator's machine and no output device is opened without a yes for that one run
+  ([rules](Docs/Future_Work/ShittyMusicPlayer/Verification.md#0a5a-the-operators-sound-and-drives)).
+  - [ ] Steps 0 and 1: the core's design page; the empty core built on GitHub for both systems; proof that ordinary
+    builds do not contain it.
+  - [ ] Step 2: the open decoders and the memory output, then the shared output, then AAC through FFmpeg.
+  - [ ] Step 3: gapless, exclusive, equalizer, ReplayGain, resampler, fades.
+  - [ ] Step 4: the Visualizers hear it, with today's reaction.
+  - [ ] Steps 5 to 11: after the steps above.
 
 ### Step 13
 
