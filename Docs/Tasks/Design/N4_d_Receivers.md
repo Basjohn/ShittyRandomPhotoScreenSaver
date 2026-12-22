@@ -70,6 +70,8 @@ Rain-Slick Floor, Probe Room and Shoreline proof-preset compositions.
   - Grey dry ground beside black water reads as camouflage. Dry ground stays dark and shows itself by glints.
   - One bright line round every pool reads as a map. The shore catches light only where the grain faces it.
   - A crisp Mirror with ripples breaks into islands; a little softness turns the same ripples into light on water.
+  - Texture slopes cannot make stones: no outline, no depth, no wet face (operator, 22 Dec: "extremely far"). They stay
+    as the quiet far ground; near ground becomes [real stones](N6_7_Mesh.md#stones-its-first-use).
   - Owed: the cost at 4K, still and turning, on a quiet GPU. The field is worked out per pixel each frame; drawing it
     once into the floor cache waits for that number.
 - [ ] Implement the [demonstration controls and review](README.md#shared-proof-for-primitive-sheets) for wet/dry

@@ -455,6 +455,11 @@ PyObject *raw_vulkan_counts(PyObject *, PyObject *)
     return pyJson(srpss_core::rawVulkanCountsJson());
 }
 
+PyObject *mesh_shader_counts(PyObject *, PyObject *)
+{
+    return pyJson(srpss_core::meshShaderCountsJson());
+}
+
 PyObject *host_state(PyObject *, PyObject *args)
 {
     long long handle = 0;
@@ -3877,6 +3882,8 @@ PyMethodDef methods[] = {
     { "raw_vulkan_counts", raw_vulkan_counts, METH_NOARGS,
       "() -> JSON str: N3.6's deferred raw Vulkan objects: deferred, released at frame edges, released at idle, "
       "pending." },
+    { "mesh_shader_counts", mesh_shader_counts, METH_NOARGS,
+      "() -> JSON str: ABI 86's mesh forms: draws, workgroups, pipelines, vertex_forms (passes built without theirs)." },
     { "host_state", host_state, METH_VARARGS, "(handle) -> JSON str: the host and its frame drivers." },
     { "host_set_content", host_set_content, METH_VARARGS,
       "(handle, quick_item_address) -> None: the hidden host renders this item (0: none)." },

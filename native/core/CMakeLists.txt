@@ -103,6 +103,7 @@ set(_sources
     src/mip_chain.cpp
     src/cube_prefilter.cpp
     src/mesh_buffers.cpp
+    src/mesh_shader_pass.cpp
     src/compute_passes.cpp
     src/field_recipe.cpp
     src/geometry_arena.cpp

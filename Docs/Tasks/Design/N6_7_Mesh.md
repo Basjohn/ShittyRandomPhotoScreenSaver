@@ -10,6 +10,8 @@ may use it and Melt Pool follows.
 ## Index
 
 - [Scope and status](#scope-and-status)
+- [How the core draws one](#how-the-core-draws-one)
+- [Stones, its first use](#stones-its-first-use)
 - [Hand-off to Melt Pool](#hand-off-to-melt-pool)
 - [New-mode views after harness admission](#new-mode-views-after-harness-admission)
 
@@ -40,6 +42,46 @@ from it; [Melt Pool](../../Future_Work/Melt_Pool.md) follows. Preserve the separ
 - [ ] Run one deterministic triangle-count scene with distinguishable output regions. Check expected coverage,
   empty and boundary workgroups, invalid dispatch refusal and clean Vulkan validation. Record CPU preparation,
   GPU median/p90 and tail, output density and memory. Retain the failure controls with the harness.
+
+## How the core draws one
+
+Lead, 22 Dec, before code.
+
+- **A pass, not a new kind of pass.** A geometry pass may name a `mesh_shader`: its mesh stage, optionally its task
+  stage, and how many workgroups to start (numbers, or names filled as a compute entry's are). Target, depth, blend,
+  order, skip and warm-up stay the pass's own, so nothing else in a mode's program learns a new idea.
+- **The fragment pack declares everything.** It is baked by `qsb` as ever, so its block, samplers and storage are
+  checked and filled as in any pass. The mesh and task stages may use those same bindings and no others. They read
+  blocks and storage streams, never a texture: a texture drawn this frame is made ready for fragments only.
+- **The pass keeps a small ordinary pipeline of the same bindings.** Binding it first makes Qt ready every texture the
+  raw draw reads. Then `beginExternal()`, the core's own pipeline and descriptor set (one per frame slot, rewritten
+  only when what it names changes), `vkCmdDrawMeshTasksEXT`, `endExternal()`. Only a run that holds such a pass is
+  opened with `ExternalContent`.
+- **Compiling.** `qsb` knows no mesh stage. Its source is GLSL beside the others; `tools/mesh_shader_bake.py` compiles
+  it with the `shaderc` of an installed Blender or Vulkan SDK and commits the SPIR-V, with its source's hash, beside the
+  `.qsb` files. No build and no user needs the compiler, and Linux ships the same bytes.
+- **Refusals.** The core reads the SPIR-V before a pipeline is made: its stage, workgroup size and outputs against the
+  device's limits, its bindings against the fragment's. A device without mesh shaders skips the pass, says why, and
+  draws the rest.
+
+## Stones, its first use
+
+Rain Slick's ground, then Concrete Rain's gutter and broken kerb. `rendering/gl_programs/stones.py`, no mode's name in
+it.
+
+- **The floor plane is the water.** Ground gets a real height over and under it (`pooledHeight`, already in
+  `wet_ground.py`): banks stand above the plane, stones poke through shallow water, and the shore is where they meet. No
+  mask draws it.
+- **Three sizes, packed:** grit everywhere, pebbles, a few big stones. Each is a fixed cell of the ground, so nothing
+  slides or pops. A stone is a ball cut by a few random planes, worn at the edges: crushed rock, as asphalt's is. The
+  mesh gives the outline; the fragment works out the same cuts, so faces stay crisp on few triangles.
+- **The task stage** starts one group per tile of cells. It drops tiles out of view or under water, and picks 20, 80 or
+  320 triangles a stone by its size on screen. Stones shrink to nothing toward the distance, where today's textured
+  ground takes over.
+- **Light:** black rock with a wet coat. A face shows the ribbons' picture from where its own mirrored ray points; the
+  ribbons' light falls on it from their side; the gaps between stones are dark.
+- **Judged** by the plate beside it, whole shape first. **Cost** at 4K against the same preset without stones: 0.6 ms
+  hoped for, 1 ms the most, measured on a quiet GPU.
 
 ## Hand-off to Melt Pool
 

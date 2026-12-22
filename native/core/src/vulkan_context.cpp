@@ -1800,6 +1800,24 @@ void destroyRaw(const RawVulkanObject &object)
     case RawVulkanKind::FfxContext:
         fsrReleaseContext(reinterpret_cast<void *>(quintptr(object.handle)));
         break;
+    case RawVulkanKind::Pipeline:
+        object.functions->vkDestroyPipeline(device, reinterpret_cast<VkPipeline>(quintptr(object.handle)), nullptr);
+        break;
+    case RawVulkanKind::PipelineLayout:
+        object.functions->vkDestroyPipelineLayout(device, reinterpret_cast<VkPipelineLayout>(quintptr(object.handle)),
+                                                  nullptr);
+        break;
+    case RawVulkanKind::DescriptorSetLayout:
+        object.functions->vkDestroyDescriptorSetLayout(
+            device, reinterpret_cast<VkDescriptorSetLayout>(quintptr(object.handle)), nullptr);
+        break;
+    case RawVulkanKind::DescriptorPool:
+        object.functions->vkDestroyDescriptorPool(device, reinterpret_cast<VkDescriptorPool>(quintptr(object.handle)),
+                                                  nullptr);
+        break;
+    case RawVulkanKind::Sampler:
+        object.functions->vkDestroySampler(device, reinterpret_cast<VkSampler>(quintptr(object.handle)), nullptr);
+        break;
     }
 }
 

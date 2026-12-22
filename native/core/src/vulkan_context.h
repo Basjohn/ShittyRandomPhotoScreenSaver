@@ -129,6 +129,11 @@ enum class RawVulkanKind {
     ImageView = 1, // ABI 70: a view the whole-scene upscale reads or writes a target through (scene_upscale.cpp)
     NgxFeature = 2, // ABI 70: a DLSS feature (upscalers.h dlssReleaseFeature); `handle` is its pointer
     FfxContext = 3, // ABI 79: an FSR context (upscalers.h fsrReleaseContext); `handle` is its pointer
+    Pipeline = 4,  // ABI 86: a pass's mesh pipeline and what it binds through (mesh_shader_pass.cpp)
+    PipelineLayout = 5,
+    DescriptorSetLayout = 6,
+    DescriptorPool = 7, // its sets with it
+    Sampler = 8,
 };
 struct RawVulkanObject
 {
