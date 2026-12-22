@@ -130,13 +130,13 @@ def test_material_themes_keep_their_own_text_roles_legible_on_their_own_surfaces
     and the header label on its header fill. (The wallpaper side is the material's legibility
     rows; measured per run by tools/surface_material_capture.py --legibility-themes.)
 
-    The subjects are the unlinked themes authored for a material. A linked mirror's colours
-    are its Settings theme's projection and its material is that pair's backdrop (AC-17), so
-    mirrors are not held to this authoring bar."""
+    The subjects are the themes whose cards were authored first, for a material (their stored
+    ids say so). A mirror's colours are its Settings theme's projection and its material is that
+    pair's backdrop (AC-17), so mirrors are not held to this authoring bar."""
     payloads = [(path, json.loads(path.read_text(encoding="utf-8")))
                 for path in sorted((ROOT / "themes" / "widgets").glob("*.srwtheme"))]
     themes = [path for path, raw in payloads
-              if "surface_material" in raw and raw.get("linked_settings_theme_id") is None]
+              if raw["theme_id"].startswith("widget:material:")]
     assert themes
     for path in themes:
         colors = json.loads(path.read_text(encoding="utf-8"))["colors"]

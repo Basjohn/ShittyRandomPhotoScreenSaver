@@ -3,7 +3,7 @@
   "schema_version": 3,
   "theme_id": "widget:material:chartreuse-grove",
   "name": "Chartreuse Grove [Single]",
-  "linked_settings_theme_id": null,
+  "linked_settings_theme_id": "file:Chartreuse Grove [Single] [Acrylic].srtheme",
   "surface_material": "acrylic",
   "colors": {
     "card.background": [

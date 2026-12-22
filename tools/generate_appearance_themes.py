@@ -2,8 +2,9 @@
 
 Until Theme Studio the Theme Foundry, the Widget Theme Foundry and the Theme Sorter still author ``.srtheme`` and
 ``.srwtheme`` pairs. This turns each Settings theme and the Widget theme linked to it into one document that draws
-exactly the same. A Widget theme with no Settings partner gets the default theme's Settings part. The product and the
-packaging read only the documents, so run ``--write`` after changing a pair; ``--check`` says which are out of date.
+exactly the same. A Settings theme or a Widget theme without its partner is refused: no theme ships with another one's
+half. The product and the packaging read only the documents, so run ``--write`` after changing a pair; ``--check`` says
+which are out of date.
 
     python tools/generate_appearance_themes.py --check | --write [--themes DIR]
 """
@@ -18,9 +19,8 @@ _ROOT = Path(__file__).resolve().parents[1]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from rendering.quick.widgets.surface_material import SURFACE_MATERIAL_LABELS
 from ui.appearance_catalog import appearance_filename
-from ui.appearance_older_themes import OLDER_DEFAULT_SETTINGS_ID, OlderTheme, OlderThemes
+from ui.appearance_older_themes import OlderTheme, OlderThemes
 from ui.appearance_projection import appearance_from_projections
 from ui.appearance_theme import APPEARANCE_FILE_EXTENSION, AppearanceTheme, appearance_to_json
 
@@ -33,19 +33,11 @@ def document_of_pair(settings: OlderTheme, widgets: OlderTheme) -> AppearanceThe
     return appearance_from_projections(settings.theme, widgets.theme, theme_id=settings.shipped_id)
 
 
-def document_of_widget_theme(widgets: OlderTheme, default_settings: OlderTheme) -> AppearanceTheme:
-    """A Widget theme with no partner, over the default theme's Settings part; named as the Widget list showed it."""
-    material = widgets.theme.surface_material
-    name = widgets.theme.name + (f" [{SURFACE_MATERIAL_LABELS[material]}]" if material else "")
-    return appearance_from_projections(default_settings.theme, widgets.theme, theme_id=widgets.shipped_id, name=name)
-
-
 def pack_sources(themes: OlderThemes) -> list[tuple[OlderTheme, OlderTheme, AppearanceTheme]]:
     """(Settings theme, Widget theme, document) for every authored theme, or ``PackFault``."""
     settings = [theme for path in themes.settings_paths if (theme := themes.settings_theme(path)) is not None]
-    default = next((theme for theme in settings if theme.theme_id == OLDER_DEFAULT_SETTINGS_ID), None)
-    if themes.widgets and themes.faults or default is None:
-        raise PackFault("; ".join(themes.faults.values()) or "the default theme is missing")
+    if themes.widgets and themes.faults or not settings:
+        raise PackFault("; ".join(themes.faults.values()) or "there is no Settings theme")
     pack, linked = [], set()
     for theme in settings:
         partner = themes.linked_widget(theme.theme_id)
@@ -53,8 +45,9 @@ def pack_sources(themes: OlderThemes) -> list[tuple[OlderTheme, OlderTheme, Appe
             raise PackFault(f"{theme.path.name} has no linked Widget theme")
         linked.add(partner.theme_id)
         pack.append((theme, partner, document_of_pair(theme, partner)))
-    pack += [(default, theme, document_of_widget_theme(theme, default)) for theme_id, theme in themes.widgets.items()
-             if theme_id not in linked]
+    alone = [theme.path.name for theme_id, theme in themes.widgets.items() if theme_id not in linked]
+    if alone:
+        raise PackFault(f"no Settings theme belongs to {', '.join(alone)}")
     seen: dict[str, str] = {}
     for *_pair, document in pack:
         if seen.setdefault(document.theme_id, document.name) != document.name:
