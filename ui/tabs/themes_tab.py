@@ -205,7 +205,7 @@ class ThemesTab(QWidget):
     def _show_status(self, theme: AppearanceTheme, error: str = "") -> None:
         parts = [error or f"Using {theme.name}."]
         converted = conversion_outcome(self._settings)
-        if isinstance(converted, ConversionReport):
+        if isinstance(converted, ConversionReport) and (converted.carried or converted.saved):
             parts.append(f"Your earlier theme{' choice was carried over' if converted.carried else 's were kept'}, "
                          "with a backup beside your settings.")
             if converted.lost:

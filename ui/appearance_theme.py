@@ -146,7 +146,10 @@ def expect_int(value: Any, path: str) -> int:
 def _expect_number(value: Any, path: str) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ThemeFileError(f"{path}: must be numeric")
-    return float(value)
+    try:
+        return float(value)
+    except OverflowError as exc:
+        raise ThemeFileError(f"{path}: is too large a number") from exc
 
 
 def _built(path: str, build):
@@ -233,8 +236,9 @@ def settings_scope_to_payload(scope) -> dict[str, Any]:
 
 
 def decode_theme_json(text: str, kind: str, *, strict: bool = True) -> Any:
-    """Decoded JSON. ``strict`` refuses a repeated key (the first one would vanish) and NaN or infinity; the older
-    formats keep reading what they always read, so no file a user has stops loading."""
+    """Decoded JSON. ``strict`` refuses a repeated key (the first one would vanish); the older formats keep reading what
+    they always read, so no file a user has stops loading. Which numbers a value may be, the scopes say: a shadow's blur
+    and offsets have always taken an endless one, so a document made from an older file can hold it too."""
     if not isinstance(text, str):
         raise TypeError(f"{kind} JSON text must be a string")
 
@@ -245,14 +249,12 @@ def decode_theme_json(text: str, kind: str, *, strict: bool = True) -> Any:
             raise ThemeFileError(f"Invalid {kind} JSON: repeated keys {repeated!r}")
         return obj
 
-    def constant(name):
-        raise ThemeFileError(f"Invalid {kind} JSON: {name} is not a value a theme can hold")
-
     try:
-        hooks = {"object_pairs_hook": unique, "parse_constant": constant} if strict else {}
-        return json.loads(text, **hooks)
+        return json.loads(text, object_pairs_hook=unique if strict else None)
     except json.JSONDecodeError as exc:
         raise ThemeFileError(f"Invalid {kind} JSON at line {exc.lineno}, column {exc.colno}: {exc.msg}") from exc
+    except RecursionError as exc:
+        raise ThemeFileError(f"Invalid {kind} JSON: it is nested too deeply") from exc
 
 
 # The document's own file ----------------------------------------------------------------------------------------------

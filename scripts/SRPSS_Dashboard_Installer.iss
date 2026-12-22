@@ -85,7 +85,9 @@ Source: "..\release\dashboard\presets\visualizer_modes\*"; DestDir: "{app}\prese
 Source: "..\release\dashboard\presets\visualizer_modes\*"; DestDir: "{commonappdata}\SRPSS\presets\visualizer_modes"; Flags: recursesubdirs createallsubdirs ignoreversion; Tasks: replacevispresets
 ; The shipped Appearance Themes, one ProgramData root for both products. Always replaced: the theme list is these.
 Source: "..\release\dashboard\themes\*.srappearance"; DestDir: "{commonappdata}\SRPSS\themes"; Flags: ignoreversion
-; The older theme pairs, read once more to carry a stored choice over (ui\appearance_conversion.py).
+; Which older theme files were ever shipped, so that the user's own are told from old copies. Always replaced.
+Source: "..\release\dashboard\themes\shipped-older-themes.txt"; DestDir: "{commonappdata}\SRPSS\themes"; Flags: ignoreversion
+; The older theme pairs, read to carry a stored choice over (ui\appearance_conversion.py).
 Source: "..\release\dashboard\themes\*"; DestDir: "{commonappdata}\SRPSS\themes"; Excludes: "*.srappearance"; Flags: recursesubdirs createallsubdirs ignoreversion; Tasks: replacethemes
 Source: "..\release\dashboard\resources\tutuogg.ogg"; DestDir: "{commonappdata}\SRPSS\sounds"; Flags: ignoreversion
 Source: "..\release\dashboard\resources\jedimodeyall.mp3"; DestDir: "{commonappdata}\SRPSS\sounds"; Flags: ignoreversion

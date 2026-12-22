@@ -6,6 +6,10 @@ exactly the same. A Settings theme or a Widget theme without its partner is refu
 half. The product and the packaging read only the documents, so run ``--write`` after changing a pair; ``--check`` says
 which are out of date.
 
+Both also keep ``themes/shipped-older-themes.txt``, the marks of every older theme file SRPSS ever shipped
+(``ui/appearance_older_files.py``): the conversion tells a user's own file from an old copy of a shipped one by it. A mark
+is only ever added.
+
     python tools/generate_appearance_themes.py --check | --write [--themes DIR]
 """
 from __future__ import annotations
@@ -20,6 +24,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from ui.appearance_catalog import appearance_filename
+from ui.appearance_older_files import SHIPPED_OLDER_THEMES, file_mark, list_older_files, read_shipped_marks
 from ui.appearance_older_themes import OlderTheme, OlderThemes
 from ui.appearance_projection import appearance_from_projections
 from ui.appearance_theme import APPEARANCE_FILE_EXTENSION, AppearanceTheme, appearance_to_json
@@ -61,6 +66,16 @@ def pack_files(themes_root: Path) -> Mapping[str, str]:
             for *_pair, document in pack_sources(OlderThemes(themes_root))}
 
 
+def pack_marks(themes_root: Path) -> set[str]:
+    """The marks of the authored files as they are now."""
+    return {file_mark(name, (themes_root / name).read_bytes()) for name in list_older_files(themes_root)}
+
+
+def add_marks(themes_root: Path, marks: set[str]) -> None:
+    text = "\n".join(sorted(read_shipped_marks(themes_root) | marks)) + "\n"
+    (themes_root / SHIPPED_OLDER_THEMES).write_text(text, encoding="utf-8", newline="\n")
+
+
 def out_of_date(themes_root: Path) -> list[str]:
     """What ``--write`` would change, one line a file."""
     expected = pack_files(themes_root)
@@ -69,7 +84,9 @@ def out_of_date(themes_root: Path) -> list[str]:
     return ([f"missing: {name}" for name in sorted(expected.keys() - present.keys())]
             + [f"differs: {name}" for name in sorted(expected.keys() & present.keys())
                if expected[name] != present[name]]
-            + [f"no source: {name}" for name in sorted(present.keys() - expected.keys())])
+            + [f"no source: {name}" for name in sorted(present.keys() - expected.keys())]
+            + ([f"lacks marks: {SHIPPED_OLDER_THEMES}"] if pack_marks(themes_root) - read_shipped_marks(themes_root)
+               else []))
 
 
 def write_pack(themes_root: Path) -> int:
@@ -79,6 +96,7 @@ def write_pack(themes_root: Path) -> int:
             path.unlink()
     for name, text in expected.items():
         (themes_root / name).write_text(text, encoding="utf-8", newline="\n")
+    add_marks(themes_root, pack_marks(themes_root))
     return len(expected)
 
 

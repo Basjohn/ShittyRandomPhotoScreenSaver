@@ -267,8 +267,9 @@ INSTALL_SH = r"""#!/usr/bin/env bash
 # Curated presets/themes/sounds share ~/.local/share/SRPSS across Screensaver/Dashboard.
 # Replacement is the default for both independent catalogues, like Windows' checked
 # installer tasks. Preservation switches opt out without merging the catalogues.
-# The Appearance Themes (*.srappearance) are the theme list, so they are always the bundled ones; what else is in
-# the themes folder can be the user's own and stays (the first launch carries it over).
+# The Appearance Themes (*.srappearance) are the theme list, so they are always the bundled ones, as is the list of
+# older files that were ever shipped (shipped-older-themes.txt); what else is in the themes folder can be the user's own
+# and stays (the next launch carries it over).
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/__PAYLOAD_RELATIVE__" && pwd -P)"
 DATA="${XDG_DATA_HOME:-}"
@@ -374,7 +375,7 @@ if (( SEED_ONLY )); then
   done
   # A themes folder of an earlier version gets the Appearance Themes it lacks; nothing in it changes.
   if [[ -d "$DATA/SRPSS/themes" ]]; then
-    for document in "$HERE/themes"/*.srappearance; do
+    for document in "$HERE/themes"/*.srappearance "$HERE/themes/shipped-older-themes.txt"; do
       target="$DATA/SRPSS/themes/${document##*/}"
       [[ -f "$document" && ! -e "$target" && ! -L "$target" ]] || continue
       index=${#SEED_TARGETS[@]}
@@ -553,7 +554,7 @@ fi
 if (( REPLACE_THEMES )); then
   cp -a -- "$HERE/themes/." "$PREPARED/"
 else
-  for document in "$HERE/themes"/*.srappearance; do
+  for document in "$HERE/themes"/*.srappearance "$HERE/themes/shipped-older-themes.txt"; do
     [[ -f "$document" ]] || continue
     cp -a -- "$document" "$PREPARED/"
   done

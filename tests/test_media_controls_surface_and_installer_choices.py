@@ -29,6 +29,9 @@ def test_installers_replace_themes_and_presets_only_when_respective_default_chec
         # folder can hold themes the user made, so nothing deletes it.
         documents = [l for l in files.splitlines() if l.startswith("Source:") and r"themes\*.srappearance" in l]
         assert len(documents) == 1 and "Tasks:" not in documents[0]
+        # So is the list that tells the user's files from old copies of shipped ones.
+        listed = [l for l in files.splitlines() if l.startswith("Source:") and r"themes\shipped-older-themes.txt" in l]
+        assert len(listed) == 1 and "Tasks:" not in listed[0] and r"\SRPSS\themes" in listed[0]
         assert [l for l in deletes.splitlines() if l.startswith("Type:") and r"\SRPSS\themes" in l] == [
             r'Type: files; Name: "{commonappdata}\SRPSS\themes\*.srappearance"']
         if path.endswith("SRPSS_Screensaver_Installer.iss"):

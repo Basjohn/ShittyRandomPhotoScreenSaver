@@ -3,7 +3,8 @@
 Stored in the ``appearance`` settings root: ``selected_id`` names a document, ``custom`` holds the working copy a colour
 edit makes (one whole document as JSON text, so an SRPSS from before this root carries it untouched:
 ``Docs/Architecture/Settings_Architecture.md``), ``favourites`` holds IDs, and ``conversion`` says where the older themes
-went (``ui/appearance_conversion.py``). Every route ends in one ``activate_appearance``: the saver's start and a Settings
+went (``ui/appearance_conversion.py``). A choice or a favourite made in an older SRPSS keeps its older ID until the file
+it names is here; ``custom`` then holds how the choice looks without it. Every route ends in one ``activate_appearance``: the saver's start and a Settings
 open (:func:`activate_persisted_appearance`), a click or Guided Setup's preview (:func:`select_appearance`), a Card
 Surface, Card Border or Header Fill edit (:func:`edit_widget_color`), and whatever rewrote the store: Reset, Import,
 Revert, Undo (:func:`rederive_active_appearance`).
@@ -19,6 +20,7 @@ from os import PathLike
 from typing import Any
 
 from core.logging.logger import get_logger
+from core.settings.older_theme_input_compat import is_older_theme_id
 from core.settings.stored_values import thaw
 from ui.appearance_active import activate_appearance, get_active_appearance
 from ui.appearance_catalog import (
@@ -91,6 +93,12 @@ def resolve_appearance(settings, state: AppearanceState, catalog: AppearanceCata
     if wanted == CUSTOM_APPEARANCE_ID:
         found = custom_appearance(state)
         error = "" if found is not None else "Your edited theme cannot be read; Default Dark is shown instead."
+    elif is_older_theme_id(wanted):
+        from ui.appearance_older_themes import older_id_name
+
+        found = custom_appearance(state)
+        error = (f"Your earlier theme ({older_id_name(wanted)}) could not be found; this is how it looks without it. It is "
+                 "used again when its file is back, unless you choose another.")
     elif wanted:
         entry = catalog.entry_by_id(wanted)
         found = entry.theme if entry is not None else None

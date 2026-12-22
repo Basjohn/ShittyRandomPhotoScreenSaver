@@ -1,9 +1,10 @@
 """Persisted-input compatibility for the older theme pair's settings, which one conversion reads and nothing else does.
 
-``ui/appearance_conversion.py`` turns them into the ``appearance`` root while a profile loads. While that waits
-(``appearance.conversion`` is ""), they are the only record of the user's earlier themes: whatever replaces the settings
-meanwhile, a Reset or a replace import, keeps them. The next start then backs them up and lists the user's own themes,
-and the theme that was set stays the choice (``Docs/Architecture/Persisted_Input_Compatibility.md``).
+``ui/appearance_conversion.py`` turns them into the ``appearance`` root while a profile loads. While that waits as a whole
+(``appearance.conversion`` is "") or for the chosen theme's file (``appearance.selected_id`` is still an older ID), they
+are the only record of the user's earlier themes: whatever replaces the settings meanwhile, a Reset or a replace import,
+keeps them. The next start then backs them up and lists the user's own themes, and the theme that was set stays the
+choice (``Docs/Architecture/Persisted_Input_Compatibility.md``).
 """
 from __future__ import annotations
 
@@ -16,10 +17,23 @@ OLDER_WIDGET_ROOT = "widget_theme"
 CONVERSION_WAITS = ""
 
 
+def is_older_theme_id(theme_id: Any) -> bool:
+    """Whether ``theme_id`` names an older theme file. ``appearance`` remembers a choice or a favourite by it until that
+    file is here."""
+    return isinstance(theme_id, str) and theme_id.startswith(("file:", "mirror:", "widget:"))
+
+
+def has_older_choice(ui: Any, widget_theme: Any) -> bool:
+    """Whether a stored profile holds the older theme pair (without its favourites, which alone choose nothing)."""
+    return widget_theme is not None or (isinstance(ui, Mapping) and OLDER_SETTINGS_KEYS[0] in ui)
+
+
 def waiting_themes(read: Callable[[str], Any]) -> dict[str, dict[str, Any]]:
-    """What must outlive a replacement of the settings ``read`` reads by root: {} unless a conversion waits."""
+    """What must outlive a replacement of the settings ``read`` reads by root: {} unless a conversion waits. After it, the
+    conversion waits as a whole."""
     appearance, ui, widgets = read("appearance"), read("ui"), read(OLDER_WIDGET_ROOT)
-    if not isinstance(appearance, Mapping) or appearance.get("conversion") != CONVERSION_WAITS:
+    if not isinstance(appearance, Mapping) or not (appearance.get("conversion") == CONVERSION_WAITS
+                                                   or is_older_theme_id(appearance.get("selected_id"))):
         return {}
     older = {key: ui[key] for key in OLDER_SETTINGS_KEYS if key in ui} if isinstance(ui, Mapping) else {}
     return {"appearance": {"conversion": CONVERSION_WAITS}, **({"ui": older} if older else {}),
@@ -32,4 +46,7 @@ def with_waiting_themes(read: Callable[[str], Any], kept: Mapping[str, Mapping[s
             for root, values in kept.items()}
 
 
-__all__ = ["CONVERSION_WAITS", "OLDER_SETTINGS_KEYS", "OLDER_WIDGET_ROOT", "waiting_themes", "with_waiting_themes"]
+__all__ = [
+    "CONVERSION_WAITS", "OLDER_SETTINGS_KEYS", "OLDER_WIDGET_ROOT", "has_older_choice", "is_older_theme_id",
+    "waiting_themes", "with_waiting_themes",
+]

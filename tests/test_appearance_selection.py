@@ -330,6 +330,33 @@ def test_an_imported_theme_never_replaces_a_file_its_user_edited(settings, tmp_p
     assert drawn[0].draws_like(wanted[0]) and drawn[1].draws_like(wanted[1])
 
 
+def test_a_theme_file_edited_by_hand_travels_under_the_id_of_what_it_holds(settings, tmp_path):
+    theme, path = mine(settings)
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    payload["widgets"]["colors"]["card.border"] = [9, 8, 7, 255]
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    edited = load_appearance_file(path)
+    activate_persisted_appearance(settings)
+    select_appearance(settings, theme.theme_id)
+    toggle_favourite(settings, theme.theme_id)
+    file = tmp_path / "out.sst"
+    assert settings.export_to_sst(str(file))
+
+    other = profile(tmp_path, "other")
+    activate_persisted_appearance(other)
+    assert other.import_from_sst(str(file))
+    rederive_active_appearance(other)
+    state = read_appearance_state(other)
+    assert take_import_note(other) == "" and state.favourites == (state.selected_id,)
+    assert state.selected_id == user_document(edited).theme_id != theme.theme_id
+    drawn, wanted = project_appearance(get_active_appearance()), project_appearance(edited)
+    assert drawn[0].draws_like(wanted[0]) and drawn[1].draws_like(wanted[1])
+
+    assert settings.import_from_sst(str(file))                        # where it came from, it is the file itself
+    assert read_appearance_state(settings).selected_id == theme.theme_id
+    assert list(path.parent.glob("*.srappearance")) == [path]
+
+
 def test_an_edited_theme_nobody_can_read_is_not_imported(settings, tmp_path):
     edit_widget_color(settings, "card.border", Rgba(1, 2, 3, 4))
     file = tmp_path / "out.sst"
@@ -354,12 +381,13 @@ def _in_the_document(snapshot, change):
 
 @pytest.mark.parametrize("change", [
     lambda snapshot: snapshot["appearance"].pop("document"),
-    lambda snapshot: _in_the_document(snapshot, lambda document: document.update(name="Someone Else's")),
+    lambda snapshot: _in_the_document(snapshot, lambda document: document.update(theme_id="user:0000000000000000")),
     lambda snapshot: _in_the_document(snapshot, lambda document: document.pop("widgets")),
     lambda snapshot: snapshot["appearance"].update(selected_id="user:0000/../../elsewhere"),
 ], ids=["absent", "not what its ID names", "malformed", "a path"])
+@pytest.mark.parametrize("merge", [True, False], ids=["merge", "replace"])
 def test_a_snapshot_theme_that_cannot_be_brought_in_keeps_the_current_one_and_the_rest_arrives(
-        settings, tmp_path, change):
+        settings, tmp_path, change, merge):
     theme, _path = mine(settings)
     activate_persisted_appearance(settings)
     select_appearance(settings, theme.theme_id)
@@ -369,9 +397,15 @@ def test_a_snapshot_theme_that_cannot_be_brought_in_keeps_the_current_one_and_th
     _altered(file, change)
     other = profile(tmp_path, "other")
     activate_persisted_appearance(other)
+    toggle_favourite(other, BETA)
+    edited = edit_widget_color(other, "card.border", Rgba(1, 2, 3, 4))
     select_appearance(other, BETA)
-    assert other.import_from_sst(str(file))
-    assert read_appearance_state(other).selected_id == BETA and other.get("timing.interval") == 77
+    before = read_appearance_state(other)
+    preview = other.preview_import_from_sst(str(file), merge=merge)
+    assert not [key for key in preview if key.startswith("appearance")]
+    assert other.import_from_sst(str(file), merge=merge)
+    assert read_appearance_state(other) == before and before.selected_id == BETA and other.get("timing.interval") == 77
+    assert custom_appearance(before) == edited
     assert "current theme was kept" in take_import_note(other)
     folder = appearance_folders(other).user
     assert not folder.exists() or not list(folder.iterdir())

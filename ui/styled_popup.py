@@ -519,8 +519,9 @@ class _ColorPickerDialog(QDialog):
         # container before outer QColorDialog margins can help. Reserve the
         # semantic +X/+Y cast inside the button-box layout itself.
         pill_shadow = picker_theme.shadow("button.pill")
-        reserve_right = int(max(0.0, pill_shadow.offset_x)) + 8
-        reserve_bottom = int(max(0.0, pill_shadow.offset_y)) + 8
+        # A user's theme may hold any number here, also an endless one.
+        reserve_right = int(min(64.0, max(0.0, pill_shadow.offset_x))) + 8
+        reserve_bottom = int(min(64.0, max(0.0, pill_shadow.offset_y))) + 8
 
         button_box = self._color_dialog.findChild(QDialogButtonBox)
         if button_box is not None:

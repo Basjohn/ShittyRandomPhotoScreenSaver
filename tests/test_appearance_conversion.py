@@ -1,8 +1,8 @@
 """Turning a profile's older theme pair into one Appearance Theme (``ui/appearance_conversion.py``).
 
 Every profile, theme and folder here is made for the test. What is judged: the look never changes, nothing is switched
-before everything it needs is safe, a stop at any step is repaired by the next launch, and a finished conversion never
-runs again.
+before everything it needs is safe, a stop at any step is repaired by the next launch, a file or a choice is converted
+when it can be and once, and a start with nothing new opens no theme file.
 """
 from __future__ import annotations
 
@@ -141,7 +141,7 @@ def test_a_custom_nobody_uses_is_still_in_the_list(pack, launches):
 
 
 def test_a_shipped_theme_that_looks_different_now_keeps_its_earlier_look(pack, launches):
-    earlier = pack.add_pair(ALPHA, 200, shipped=False)              # the older files, not what ships today
+    earlier = pack.add_pair(ALPHA, 200, shipped=False, once=True)   # the older files, not what ships today
     settings = launches.first(pack.older_settings(ALPHA))
     assert chosen(settings).theme.name == "Alpha (earlier look)"
     assert_draws(settings, earlier)
@@ -163,7 +163,9 @@ def test_favourites_of_both_lists_and_of_an_older_material_become_one_list(pack,
     settings = launches.first(pack.older_settings(ALPHA, favourites={
         "settings": [pack.settings_id("Beta [Glass]"), pack.settings_id(ALPHA), pack.settings_id("Never There")],
         "widgets": [pack.widget_id(BETA)]}))
-    assert read_appearance_state(settings).favourites == (shipped_appearance_id(BETA), shipped_appearance_id(ALPHA))
+    # One nothing here has keeps its older name: its file may still come.
+    assert read_appearance_state(settings).favourites == (
+        shipped_appearance_id(BETA), shipped_appearance_id(ALPHA), pack.settings_id("Never There"))
 
 
 def test_a_new_profile_has_nothing_to_convert(pack, tmp_path):
@@ -209,6 +211,7 @@ def _writes_of(monkeypatch, act, fault) -> int:
     with monkeypatch.context() as patch:
         patch.setattr(conversion, "atomic_write_bytes", write)
         patch.setattr("ui.appearance_theme.atomic_write_bytes", write)
+        patch.setattr("ui.appearance_older_files.atomic_write_bytes", write)
         act()
     return len(asked)
 
@@ -221,7 +224,7 @@ def _busy_older(pack):
 
 def _convert(pack, folder: Path, older: dict):
     return conversion.convert_older_themes(
-        ui=older["ui"], widget_theme=older["widget_theme"], waiting=None, profile_dir=folder,
+        ui=older["ui"], widget_theme=older["widget_theme"], stored=None, profile_dir=folder,
         folders=AppearanceFolders(pack.root, folder / "themes"))
 
 
@@ -347,9 +350,12 @@ def test_a_selected_file_that_is_gone_or_broken_never_waits_and_is_told(pack, la
 def test_a_selection_nothing_here_knows_is_kept_as_it_was_last_drawn(pack, launches):
     from ui.settings_theme_spec import DEFAULT_DARK_SETTINGS_THEME
     settings = launches.first(pack.older_settings("Never There [Smoked]", BETA))
-    assert_draws(settings, (DEFAULT_DARK_SETTINGS_THEME, pack.pairs[BETA][1]))
-    assert not chosen(settings).error and chosen(settings).theme.theme_id.startswith("user:")
-    assert "Never There" in conversion.conversion_outcome(settings).lost
+    for _start in range(2):
+        assert_draws(settings, (DEFAULT_DARK_SETTINGS_THEME, pack.pairs[BETA][1]))
+        assert "Never There" in chosen(settings).error
+        assert read_appearance_state(settings).selected_id == pack.settings_id("Never There [Smoked]")
+        assert not [name for name in launches.files() if name.startswith("themes/")]      # no theme out of a gap
+        settings = launches.again()
 
 
 def test_an_upgrade_that_renamed_the_theme_finds_its_widgets_again(pack, launches):
@@ -402,8 +408,11 @@ def test_the_themes_page_says_why_the_older_themes_wait_and_later_that_they_came
     let_it_finish()
     told, row = page_of(launches.again())
     assert "carried over" in told and "Kept as your own: Alpha + Beta." in told and row == "Alpha + Beta"
-    told, _row = page_of(Launches(launches.tmp_path / "gone").first(pack.older_settings("Never There [Mica]", BETA)))
-    assert "carried over" in told and "could be found" in told and "Never There [Mica]" in told
+    told, row = page_of(Launches(launches.tmp_path / "gone").first(pack.older_settings("Never There [Mica]", BETA)))
+    assert "could not be found" in told and "Never There [Mica]" in told and "carried over" not in told and row is None
+    (pack.root / f"{ALPHA}.srtheme").write_text("{", encoding="utf-8")
+    told, _row = page_of(Launches(launches.tmp_path / "broken").first(pack.older_settings(ALPHA, BETA)))
+    assert "carried over" in told and "could be found" in told and ALPHA in told
 
 
 def test_without_the_shipped_documents_nothing_is_converted(pack, launches):
@@ -503,12 +512,12 @@ def test_a_theme_file_edited_by_hand_survives_the_other_products_conversion(pack
     older = pack.older_settings(ALPHA, BETA)
     shared = tmp_path / "shared"
     folders = AppearanceFolders(pack.root, shared)
-    first = conversion.convert_older_themes(ui=older["ui"], widget_theme=older["widget_theme"], waiting=None,
+    first = conversion.convert_older_themes(ui=older["ui"], widget_theme=older["widget_theme"], stored=None,
                                             profile_dir=tmp_path / "saver", folders=folders)
     file = shared / appearance_filename(first.root["selected_id"])
     edited = _edit_by_hand(file)
     for _start in range(2):                                           # and a repeat finds what the first try placed
-        second = conversion.convert_older_themes(ui=older["ui"], widget_theme=older["widget_theme"], waiting=None,
+        second = conversion.convert_older_themes(ui=older["ui"], widget_theme=older["widget_theme"], stored=None,
                                                  profile_dir=tmp_path / "dashboard", folders=folders)
         assert file.read_bytes() == edited
         made = load_appearance_file(shared / appearance_filename(second.root["selected_id"]))
@@ -519,6 +528,381 @@ def test_a_theme_file_edited_by_hand_survives_the_other_products_conversion(pack
     with pytest.raises(OSError, match="another theme"):
         conversion.save_user_document(replace(made, theme_id=first.root["selected_id"]), shared)
     assert file.read_bytes() == edited
+
+
+# What appears later -------------------------------------------------------------------------------------------------------
+
+def owned(settings) -> dict[str, tuple]:
+    """Name -> what it draws, for every theme of the user's own in the list."""
+    catalog = build_appearance_catalog(conversion.appearance_folders(settings))
+    assert not catalog.issues
+    entries = [entry for entry in catalog.entries if entry.user_owned]
+    named = {entry.name: project_appearance(entry.theme) for entry in entries}
+    assert len(named) == len(entries)
+    return named
+
+
+def draws(found, pair) -> bool:
+    return found[0].draws_like(pair[0]) and found[1].draws_like(pair[1])
+
+
+@pytest.fixture
+def checkout(pack, tmp_path, monkeypatch):
+    """The installed build runs; the checkout's folder, with a theme of its user's, is not seen before ``appear()``."""
+    other = Pack(tmp_path / "checkout" / "themes")
+    other.mine = other.add_pair("My Own [Smoked]", 123, shipped=False)
+    monkeypatch.setattr("ui.settings_theme_paths._is_frozen_runtime", lambda: True)
+    monkeypatch.setattr("ui.settings_theme_paths._installed_themes_directory", lambda: pack.root)
+    monkeypatch.setattr("ui.settings_theme_paths._source_themes_directory", lambda: tmp_path / "nowhere")
+
+    def appear():
+        monkeypatch.setattr("ui.settings_theme_paths._is_frozen_runtime", lambda: False)
+        monkeypatch.setattr("ui.settings_theme_paths._source_themes_directory", lambda: other.root)
+
+    other.appear = appear
+    return other
+
+
+@pytest.mark.parametrize("cards", [None, BETA, "custom"])
+def test_a_theme_only_the_checkout_has_is_taken_up_when_the_checkout_starts(pack, launches, checkout, cards):
+    from ui.settings_theme_spec import DEFAULT_DARK_SETTINGS_THEME
+    from ui.widget_theme_spec import DEFAULT_DARK_WIDGET_THEME
+    custom = pack.custom_payload(BETA, 77)
+    favourites = {"settings": [pack.settings_id("My Own [Smoked]")], "widgets": [pack.widget_id(BETA)]}
+    older = pack.older_settings("My Own [Smoked]", cards, custom=custom if cards == "custom" else None, favourites=favourites)
+    settings = launches.first(older)
+    shown = {None: DEFAULT_DARK_WIDGET_THEME, BETA: pack.pairs[BETA][1]}
+    if cards != "custom":
+        assert_draws(settings, (DEFAULT_DARK_SETTINGS_THEME, shown[cards]))
+    look = drawn(settings)
+    assert "My Own" in chosen(settings).error and not owned(settings)
+    assert_draws(launches.again(), look)                              # and stays like that while the installed one runs
+    checkout.appear()
+    settings = launches.again()
+    assert not chosen(settings).error
+    assert drawn(settings)[0].draws_like(checkout.mine[0]) and drawn(settings)[1].draws_like(
+        checkout.mine[1] if cards is None else look[1])
+    state = read_appearance_state(settings)
+    [mine] = [entry.theme_id for entry in build_appearance_catalog(conversion.appearance_folders(settings)).entries
+              if entry.name == "My Own [Smoked]"]
+    assert state.favourites == (mine, shipped_appearance_id(BETA)) and not state.custom
+    assert draws(owned(settings)["My Own [Smoked]"], checkout.mine)
+
+
+def test_a_theme_chosen_since_stays_when_the_older_one_appears(pack, launches, checkout):
+    settings = launches.first(pack.older_settings("My Own [Smoked]"))
+    activate_persisted_appearance(settings)
+    select_appearance(settings, shipped_appearance_id(BETA))
+    checkout.appear()
+    settings = launches.again()
+    assert read_appearance_state(settings).selected_id == shipped_appearance_id(BETA)
+    assert draws(owned(settings)["My Own [Smoked]"], checkout.mine)
+
+
+def test_a_theme_only_the_checkout_ships_is_taken_up_when_the_checkout_starts(pack, launches, checkout):
+    """The installed build is the older one: its pack has never heard of this theme."""
+    newer = checkout.add_pair("Gamma [Glass]", 66)
+    settings = launches.first(pack.older_settings("Gamma [Glass]", favourites={"widgets": [pack.widget_id("Gamma [Glass]")]}))
+    assert "Gamma" in chosen(settings).error
+    # The other product starts from the checkout first, so to this profile no file there is new.
+    conversion.convert_older_themes(ui=None, widget_theme=None, stored=None, profile_dir=launches.tmp_path / "dashboard",
+                                    folders=AppearanceFolders(checkout.root, conversion.appearance_folders(settings).user))
+    checkout.appear()
+    settings = launches.again()
+    state = read_appearance_state(settings)
+    assert_draws(settings, newer)
+    assert state.selected_id == shipped_appearance_id("Gamma") and state.favourites == (state.selected_id,)
+
+
+def test_what_the_other_product_converted_is_taken_up_where_its_file_is_never_seen(pack, launches, checkout, opened):
+    """The Dashboard runs from the checkout, the saver is installed; they share the user's themes."""
+    # The Widget theme that stays selected belongs to another theme: a synced pair is drawn with its own partner.
+    settings = launches.first({**pack.older_settings("My Own [Smoked]", favourites={
+        "settings": [pack.settings_id("My Own [Smoked]")]}), "widget_theme": {
+            "selected_id": pack.widget_id(BETA), "keep_synced": True, "custom": None}})
+    names, _listings = opened
+    names.clear()
+    settings = launches.again()
+    assert names == [] and chosen(settings).error                     # nothing yet, and it costs nothing
+    user = conversion.appearance_folders(settings).user
+    conversion.convert_older_themes(ui=None, widget_theme=None, stored=None, profile_dir=launches.tmp_path / "dashboard",
+                                    folders=AppearanceFolders(checkout.root, user))
+    [document] = user.iterdir()
+    whole = document.read_bytes()
+    document.write_text("{", encoding="utf-8")                        # one nobody can read breaks nothing
+    settings = launches.again()
+    assert "My Own" in chosen(settings).error
+    user = conversion.appearance_folders(settings).user               # every start here has the profile in a new folder
+    (user / document.name).write_bytes(whole)
+    settings = launches.again()
+    assert_draws(settings, checkout.mine)
+    state = read_appearance_state(settings)
+    assert state.favourites == (state.selected_id,) and [
+        path.name for path in conversion.appearance_folders(settings).user.iterdir()] == [document.name]
+
+
+@pytest.mark.parametrize("act", ["reset", "export"])
+def test_a_choice_that_waits_for_its_file_outlives_what_happens_to_the_settings(pack, launches, checkout, tmp_path, act):
+    """After a Reset the older choice is a theme in the list; a snapshot brings the choice itself to where its file is."""
+    if act == "reset":
+        from ui.widget_theme_io import widget_theme_from_payload
+        custom = pack.custom_payload(BETA, 77)                        # only the older settings hold these cards
+        settings = launches.first(pack.older_settings("My Own [Smoked]", "custom", custom=custom))
+        settings.reset_to_defaults()
+        checkout.appear()
+        settings = launches.again()
+        assert read_appearance_state(settings).selected_id == shipped_appearance_id(DEFAULT_STEM)
+        listed = owned(settings).values()
+        assert any(draws(found, checkout.mine) for found in listed)
+        assert any(draws(found, (checkout.mine[0], widget_theme_from_payload(custom))) for found in listed)
+    else:
+        settings = launches.first(pack.older_settings("My Own [Smoked]", BETA))
+        assert settings.export_to_sst(str(tmp_path / "out.sst"))
+        checkout.appear()
+        other = SettingsManager(organization="Test", application="Other", storage_base_dir=tmp_path / "other")
+        assert other.import_from_sst(str(tmp_path / "out.sst"))
+        assert_draws(other, (checkout.mine[0], pack.pairs[BETA][1]))
+
+
+@pytest.mark.parametrize("folder", ["", "widgets"])
+@pytest.mark.parametrize("stored", ["older", "new"])
+def test_a_file_that_was_locked_is_converted_when_it_opens_and_never_with_a_wrong_half(
+        pack, launches, monkeypatch, folder, stored):
+    mine = pack.add_pair("My Own [Smoked]", 123, shipped=False)
+    other = pack.add_pair("Fine [Mica]", 99, shipped=False)
+    file = pack.root / folder / f"My Own [Smoked].{'srwtheme' if folder else 'srtheme'}"
+    favourites = {"settings": [pack.settings_id("My Own [Smoked]")], "widgets": [pack.widget_id("My Own [Smoked]")]}
+    with monkeypatch.context() as patch:
+        _unopenable(patch, file)
+        settings = launches.first(pack.older_settings(ALPHA, favourites=favourites) if stored == "older" else {})
+        for _start in range(2):
+            assert set(owned(settings)) == {"Fine [Mica]"} and draws(owned(settings)["Fine [Mica]"], other)
+            settings = launches.again()
+        assert not chosen(settings).error
+    settings = launches.again()
+    assert set(owned(settings)) == {"Fine [Mica]", "My Own [Smoked]"} and draws(owned(settings)["My Own [Smoked]"], mine)
+    if stored == "older":
+        [favourite] = read_appearance_state(settings).favourites      # both older names meant this one theme
+        assert load_appearance_file(conversion.appearance_folders(settings).user / appearance_filename(favourite)
+                                    ).name == "My Own [Smoked]"
+
+
+@pytest.mark.parametrize("folder", ["", "widgets"])
+def test_a_locked_file_with_no_partner_is_converted_when_it_opens(pack, launches, monkeypatch, folder):
+    pack.add_pair("My Own [Smoked]", 123, shipped=False)
+    names = ["My Own [Smoked].srtheme", "widgets/My Own [Smoked].srwtheme"]
+    (pack.root / names[0 if folder else 1]).unlink()
+    with monkeypatch.context() as patch:
+        _unopenable(patch, pack.root / names[1 if folder else 0])
+        assert not owned(launches.first(pack.older_settings(ALPHA)))
+        assert not owned(launches.again())
+    assert len(owned(launches.again())) == 1
+
+
+def test_the_partner_a_selected_theme_lost_to_a_lock_is_not_replaced_by_another(pack, launches, monkeypatch):
+    """With the partner locked the older stored Widget theme would stand in: the look would change for good."""
+    mine = pack.add_pair("My Own [Smoked]", 123, shipped=False)
+    older = pack.older_settings("My Own [Smoked]")
+    older["widget_theme"]["selected_id"] = pack.widget_id(BETA)
+    with monkeypatch.context() as patch:
+        _unopenable(patch, pack.root / "widgets" / "My Own [Smoked].srwtheme")
+        assert read_appearance_state(launches.first(older)).conversion == ""
+    assert_draws(launches.again(), mine)
+
+
+def test_a_locked_shipped_file_that_is_a_favourite_is_the_shipped_theme_whichever_product_reads_it(
+        pack, tmp_path, monkeypatch):
+    """The Dashboard's start opens the file the saver's could not, so the saver's own next start finds nothing new."""
+    shared = tmp_path / "data" / "themes"
+    folders = AppearanceFolders(pack.root, shared)
+    older = pack.older_settings(ALPHA, favourites={"widgets": [pack.widget_id(BETA)]})
+
+    def start(ui, widget_theme, stored):
+        return conversion.convert_older_themes(ui=ui, widget_theme=widget_theme, stored=stored,
+                                               profile_dir=tmp_path / "saver", folders=folders)
+    with monkeypatch.context() as patch:
+        _unopenable(patch, pack.root / "widgets" / f"{BETA}.srwtheme")
+        first = start(older["ui"], older["widget_theme"], None).root
+    assert first["favourites"] == [pack.widget_id(BETA)]
+    assert start(None, None, None) is None                            # the other product: nothing of its user's here
+    second = start(older["ui"], older["widget_theme"], first).root
+    assert second == {**first, "favourites": [shipped_appearance_id(BETA)]}
+
+
+def test_a_new_profile_lists_the_users_own_files(pack, launches):
+    mine = pack.add_pair("My Own [Smoked]", 123, shipped=False)
+    settings = launches.first({})                                     # "Revert Settings To Defaults" leaves none
+    assert set(owned(settings)) == {"My Own [Smoked]"} and draws(owned(settings)["My Own [Smoked]"], mine)
+    state = read_appearance_state(settings)
+    assert state.conversion == "new" and state.selected_id == shipped_appearance_id(DEFAULT_STEM)
+
+
+def test_a_theme_the_user_deleted_does_not_come_back(pack, launches):
+    pack.add_pair("My Own [Smoked]", 123, shipped=False)
+    settings = launches.first(pack.older_settings(ALPHA))
+    [file] = conversion.appearance_folders(settings).user.iterdir()
+    file.unlink()
+    for path in pack.root.glob("My Own*"):                            # an installer wrote the same bytes again
+        path.write_bytes(path.read_bytes())
+    pack.add_pair("Another [Mica]", 5, shipped=False)
+    assert set(owned(launches.again())) == {"Another [Mica]"}
+
+
+# Whose file it is ---------------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("stem", ["Alpha \u2605", "\u591c Alpha", "Alpha [Mine]", "Alpha", ALPHA])
+def test_a_users_file_with_a_shipped_themes_name_is_a_theme_of_its_own(pack, launches, stem):
+    shipped = pack.pairs[ALPHA]
+    if stem == ALPHA:                                                 # the shipped file itself, changed in place
+        mine = pack.add_pair(stem, 201, shipped=False)
+    else:
+        mine = pack.add_pair(stem, 201, shipped=False)
+        assert (pack.root / f"{ALPHA}.srtheme").is_file()
+    settings = launches.first(pack.older_settings(BETA, favourites={
+        "settings": [pack.settings_id(stem)], "widgets": [pack.widget_id(ALPHA)]}))
+    [(name, found)] = owned(settings).items()
+    assert draws(found, mine) and name == ("Alpha (edited)" if stem in (ALPHA, "Alpha") else stem)
+    [entry] = [entry for entry in build_appearance_catalog(conversion.appearance_folders(settings)).entries if entry.user_owned]
+    shipped_id = shipped_appearance_id(ALPHA)
+    assert read_appearance_state(settings).favourites == (
+        (entry.theme_id,) if stem == ALPHA else (entry.theme_id, shipped_id))
+    assert draws(project_appearance(load_appearance_file(pack.root / appearance_filename(shipped_id))), shipped)
+
+
+def test_one_changed_half_of_a_shipped_theme_is_a_theme_of_its_own(pack, launches):
+    from ui.widget_theme_io import save_widget_theme_file
+    from tests._appearance_pack import widget_theme
+    cards = widget_theme(ALPHA, 201, theme_id=pack.widget_id(ALPHA), link=pack.settings_id(ALPHA))
+    save_widget_theme_file(cards, pack.root / "widgets" / f"{ALPHA}.srwtheme")
+    copied = replace(cards, name="Night Cards", colors={**cards.colors, "card.border": cards.colors["card.background"]})
+    save_widget_theme_file(copied, pack.root / "widgets" / "Night Cards.srwtheme")       # a copy keeps the ID it had
+    settings = launches.first(pack.older_settings(BETA))
+    window = pack.pairs[ALPHA][0]
+    assert {name: draws(found, (window, copied if "Night" in name else cards)) for name, found in owned(settings).items()
+            } == {"Alpha (edited)": True, "Alpha + Night Cards": True}
+
+
+def test_a_name_that_only_looks_like_a_shipped_theme_waits_for_its_own_file(pack, launches):
+    settings = launches.first(pack.older_settings("Alpha \u2605", favourites={"settings": [pack.settings_id("Alpha [Mine]")]}))
+    state = read_appearance_state(settings)
+    assert state.selected_id == pack.settings_id("Alpha \u2605") and state.favourites == (pack.settings_id("Alpha [Mine]"),)
+    mine = pack.add_pair("Alpha \u2605", 201, shipped=False)
+    pack.add_pair("Alpha [Mine]", 202, shipped=False)
+    settings = launches.again()
+    assert_draws(settings, mine)
+    assert set(owned(settings)) == {"Alpha \u2605", "Alpha [Mine]"}
+
+
+def test_old_copies_of_shipped_themes_do_not_flood_the_list(pack, launches):
+    for stem in (ALPHA, BETA):
+        pack.add_pair(stem, 222, shipped=False, once=True)
+    assert not owned(launches.first(pack.older_settings(DEFAULT_STEM)))
+
+
+def test_another_builds_newer_pack_is_not_the_users(two_builds, launches):
+    """A checkout from before a theme was changed starts beside an installed product that ships the new one."""
+    here, there = two_builds
+    there.add_pair(ALPHA, 230)
+    assert not owned(launches.first(here.older_settings(ALPHA)))
+
+
+# Odd files ----------------------------------------------------------------------------------------------------------------
+
+def _with_number(pack, stem: str, text: str) -> Path:
+    """``stem``'s Settings file with ``text`` as the blur of one shadow."""
+    path = pack.root / f"{stem}.srtheme"
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    next(iter(payload["shadows"].values()))["blur_radius"] = "HERE"
+    path.write_text(json.dumps(payload).replace('"HERE"', text), encoding="utf-8")
+    return path
+
+
+@pytest.mark.parametrize("number", ["1e999", "Infinity", "NaN"])
+@pytest.mark.parametrize("selected", [True, False])
+def test_a_number_out_of_range_is_read_as_the_older_version_read_it(pack, launches, number, selected):
+    from ui.settings_theme_io import load_settings_theme_file
+    _window, cards = pack.add_pair("My Own [Smoked]", 123, shipped=False)
+    odd = load_settings_theme_file(_with_number(pack, "My Own [Smoked]", number))
+    settings = launches.first(pack.older_settings("My Own [Smoked]" if selected else ALPHA))
+    assert not chosen(settings).error and draws(owned(settings)["My Own [Smoked]"], (odd, cards))
+    if selected:
+        assert_draws(settings, (odd, cards))
+    files = launches.files()
+    settings = launches.again()
+    assert launches.files() == files and set(owned(settings)) == {"My Own [Smoked]"}
+    # The Dashboard's first start finds the same document, not one more beside it.
+    folders = conversion.appearance_folders(settings)
+    older = pack.older_settings("My Own [Smoked]")
+    again = conversion.convert_older_themes(ui=older["ui"], widget_theme=older["widget_theme"], stored=None,
+                                            profile_dir=launches.tmp_path / "dashboard", folders=folders)
+    assert set(owned(settings)) == {"My Own [Smoked]"} and again.selected_name == "My Own [Smoked]"
+
+
+ODD_FILES = {"a 400 digit number": lambda pack, stem: _with_number(pack, stem, "9" * 400),
+             "a number Python will not read": lambda pack, stem: _with_number(pack, stem, "9" * 5000),
+             "deep nesting": lambda pack, stem: _with_number(pack, stem, "[" * 200_000 + "]" * 200_000)}
+
+
+@pytest.mark.parametrize("odd", ODD_FILES)
+@pytest.mark.parametrize("when", ["first start", "later"])
+def test_an_odd_file_is_told_once_skipped_and_holds_nothing(pack, launches, caplog, odd, when):
+    pack.add_pair("Fine [Mica]", 99, shipped=False)
+
+    def make_odd():
+        pack.add_pair("My Own [Smoked]", 123, shipped=False)
+        (pack.root / "widgets" / "My Own [Smoked].srwtheme").unlink()
+        ODD_FILES[odd](pack, "My Own [Smoked]")
+
+    if when == "first start":
+        make_odd()
+    settings = launches.first(pack.older_settings(ALPHA, BETA))
+    if when == "later":
+        make_odd()
+        settings = launches.again()
+    files, told = launches.files(), []
+    for _start in range(3):
+        assert_draws(settings, (pack.pairs[ALPHA][0], pack.pairs[BETA][1]))
+        assert not chosen(settings).error and set(owned(settings)) == {"Fine [Mica]", "Alpha + Beta"}
+        told.append(len([record for record in caplog.records if "My Own" in record.getMessage()]))
+        settings = launches.again()
+    assert told[0] and told == [told[0]] * 3 and launches.files() == files
+
+
+@pytest.mark.parametrize("odd", ODD_FILES)
+def test_a_selected_odd_file_leaves_a_look_and_the_choice(pack, launches, odd):
+    pack.add_pair("My Own [Smoked]", 123, shipped=False)
+    ODD_FILES[odd](pack, "My Own [Smoked]")
+    settings = launches.first(pack.older_settings("My Own [Smoked]", BETA))
+    files = launches.files()
+    for _start in range(2):
+        assert drawn(settings)[1].draws_like(pack.pairs[BETA][1]) and "My Own" in chosen(settings).error
+        assert launches.files() == files
+        settings = launches.again()
+    mine = pack.add_pair("My Own [Smoked]", 140, shipped=False)       # its user mended it
+    assert_draws(launches.again(), (mine[0], pack.pairs[BETA][1]))
+
+
+# A file somebody else has open for a moment ---------------------------------------------------------------------------------
+
+def test_a_document_that_is_busy_for_a_moment_is_asked_for_again(pack, tmp_path, monkeypatch):
+    older = pack.older_settings(ALPHA, BETA)
+    folder = tmp_path / "busy"
+    real, refused = conversion.load_appearance_file, []
+
+    def busy(path):
+        if Path(path).parent == folder / "themes" and len(refused) < 2:
+            refused.append(path)
+            raise PermissionError(errno.EACCES, "Permission denied", str(path))
+        return real(path)
+
+    monkeypatch.setattr(conversion, "load_appearance_file", busy)
+    assert _convert(pack, folder, older).selected_name == "Alpha + Beta" and len(refused) == 2
+    monkeypatch.setattr(conversion, "load_appearance_file", lambda path: refused.append(path) or (_ for _ in ()).throw(
+        PermissionError(errno.EACCES, "Permission denied", str(path))) if Path(path).parent == folder / "themes" else real(path))
+    refused.clear()
+    with pytest.raises(conversion.ConversionHeld, match="Permission denied"):
+        _convert(pack, folder, older)
+    assert 1 < len(refused) < 20                                      # for a moment, not for ever
 
 
 # Two starts at once -------------------------------------------------------------------------------------------------------
@@ -581,12 +965,14 @@ def test_settings_replaced_while_the_conversion_waits_lose_no_theme(pack, launch
         other = SettingsManager(organization="Test", application="Other", storage_base_dir=tmp_path / "other")
         assert other.export_to_sst(str(tmp_path / "other.sst"))
         assert settings.import_from_sst(str(tmp_path / "other.sst"), merge=False)
-    default = shipped_appearance_id(DEFAULT_STEM)
+    # The other profile's theme is not here either, so the import keeps the one that waits.
+    default = shipped_appearance_id(DEFAULT_STEM) if act == "reset" else ""
     assert read_appearance_state(settings).selected_id == default
     let_it_finish()
     settings = launches.again()
     state = read_appearance_state(settings)
-    assert state.selected_id == default and not chosen(settings).error
+    assert not chosen(settings).error
+    assert state.selected_id == default if default else chosen(settings).theme.name == "Alpha + Beta (edited)"
     names = [entry.name for entry in build_appearance_catalog(conversion.appearance_folders(settings)).entries
              if entry.user_owned]
     assert sorted(names) == ["Alpha + Beta (edited)", "My Own [Smoked]"]
@@ -651,11 +1037,47 @@ def test_an_older_version_that_writes_the_profile_destroys_no_edited_theme(pack,
 
 # Once ---------------------------------------------------------------------------------------------------------------------
 
-def test_a_second_launch_does_nothing(pack, launches, monkeypatch):
+@pytest.fixture
+def opened(monkeypatch):
+    """The names of the theme files somebody opens, and how often a folder is listed."""
+    import io
+    import os
+    names, listings = [], []
+    real, real_scan = io.open, os.scandir
+
+    def watch(file, *args, **kwargs):
+        if str(file).endswith((".srtheme", ".srwtheme", ".srappearance")):
+            names.append(Path(str(file)).name)
+        return real(file, *args, **kwargs)
+
+    monkeypatch.setattr(io, "open", watch)
+    monkeypatch.setattr(os, "scandir", lambda path: listings.append(str(path)) or real_scan(path))
+    return names, listings
+
+
+@pytest.mark.parametrize("kind", ["converted", "new", "choice remembered", "unreadable file"])
+def test_a_start_with_nothing_new_opens_no_theme_file(pack, launches, opened, kind):
+    pack.add_pair("My Own [Smoked]", 123, shipped=False)
+    if kind == "unreadable file":
+        (pack.root / "Broken One.srtheme").write_text("{", encoding="utf-8")
+    favourites = {"settings": [pack.settings_id("Gone Too")]}
+    launches.first({"converted": _busy_older(pack), "new": {}, "unreadable file": pack.older_settings(ALPHA),
+                    "choice remembered": pack.older_settings("Never There", BETA, favourites=favourites)}[kind])
+    names, listings = opened
+    assert names                                                      # the first start had to
+    files, state = launches.files(), read_appearance_state(launches.settings)
+    assert launches.settings.flush(timeout=5.0)
+    names.clear(), listings.clear()
+    settings = launches.again()
+    assert names == []
+    assert len([path for path in listings if Path(path).is_relative_to(pack.root)]) == 2    # one listing a folder
+    assert read_appearance_state(settings) == state and launches.files() == files
+
+
+def test_a_second_launch_does_nothing(pack, launches):
     launches.first(_busy_older(pack))
     files, state = launches.files(), read_appearance_state(launches.settings)
     assert files
-    monkeypatch.setattr(conversion, "convert_profile", lambda *_args, **_kwargs: pytest.fail("converted twice"))
     for path in [*pack.root.glob("*.srtheme"), *(pack.root / "widgets").iterdir()]:
         path.unlink()                                                 # the older files can go: nothing reads them now
     settings = launches.again()

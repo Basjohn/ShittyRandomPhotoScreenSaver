@@ -15,13 +15,15 @@ from typing import Any
 
 from core.logging.logger import get_logger
 from core.settings.disk_owner import run_file_action
+from core.settings.older_theme_input_compat import is_older_theme_id
+from core.settings.stored_values import thaw
 from core.settings.widget_theme_input_compat import promote_legacy_widget_theme_state
 from ui.appearance_catalog import (
     BUILTIN_APPEARANCE_ID, CUSTOM_APPEARANCE_ID, USER_ID_PREFIX, AppearanceFolders, admit_user_appearance,
     appearance_filename, appearance_folders,
 )
 from ui.appearance_conversion import (
-    ConversionHeld, convert_snapshot, placed_document, save_user_document, user_document,
+    ConversionHeld, convert_snapshot, document_is_here, placed_document, save_user_document, user_document,
 )
 from ui.appearance_older_themes import OLDER_SETTINGS_KEYS, OLDER_WIDGET_ROOT
 from ui.appearance_theme import appearance_from_json, appearance_to_text, load_appearance_file
@@ -43,6 +45,9 @@ def outgoing_snapshot(settings, snapshot: Mapping[str, Any]) -> dict[str, Any]:
     root = result.get("appearance")
     if not isinstance(root, Mapping) or not root.get("conversion"):
         return result                                      # still waiting: the older pair is the only theme there is
+    if is_older_theme_id(root.get("selected_id")):         # ... and here it is the one the user chose
+        result["appearance"] = {**root, "selected_id": ""}
+        return result
     result.pop(OLDER_WIDGET_ROOT, None)
     if isinstance(result.get("ui"), Mapping):
         result["ui"] = {key: value for key, value in result["ui"].items() if key not in OLDER_SETTINGS_KEYS}
@@ -72,14 +77,17 @@ def _is_here(folders: AppearanceFolders, theme_id: str) -> bool:
 
 
 def _saved_document(text: str, selected: str, folders: AppearanceFolders, *, write: bool):
-    """The snapshot's own copy of its selected theme, saved here: beside a file of that name its user has edited since,
-    then under an ID of its own. The ID it came with must be the hash of what it holds."""
+    """The snapshot's own copy of its selected theme, saved here under the ID its content gives: the one it came with,
+    unless its user edited the file by hand. A file of that name which holds something else keeps its place, and the
+    theme gets a name and an ID of its own."""
     theme = appearance_from_json(text)
-    if not selected == theme.theme_id == user_document(theme).theme_id:
+    if selected != theme.theme_id or not selected.startswith(USER_ID_PREFIX):
         raise ValueError(f"the theme in the snapshot is not the one its ID {selected!r} names")
     if folders.user is None:
         raise OSError("this profile has no folder for the user's own themes")
-    theme = placed_document(theme, folders.user)
+    if document_is_here(theme, folders.user):              # the edited file itself, imported where it came from
+        return theme
+    theme = placed_document(user_document(theme), folders.user)
     if write:
         save_user_document(theme, folders.user)
     return theme
@@ -129,6 +137,10 @@ def incoming_snapshot(settings, root: Mapping[str, Any], *, write: bool) -> dict
         logger.warning("[APPEARANCE] The snapshot's theme was not imported: %s", exc)
         if write:
             _notes[settings.get_storage_path()] = f"Your current theme was kept: {exc}."
+        # Said out loud, or an import that replaces everything would put the default theme in its place.
+        current = settings.get("appearance")
+        if isinstance(current, Mapping):
+            result["appearance"] = {key: thaw(current[key]) for key in _CARRIED if key in current}
         return result
     if values:
         result["appearance"] = values

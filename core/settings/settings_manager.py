@@ -47,7 +47,7 @@ from core.settings.structured_roots import (
     merge_missing_structured_defaults,
 )
 from core.settings.structured_input_compat import promote_legacy_structured_store_shape
-from core.settings.older_theme_input_compat import CONVERSION_WAITS, waiting_themes, with_waiting_themes
+from core.settings.older_theme_input_compat import has_older_choice, waiting_themes, with_waiting_themes
 from core.settings.widget_theme_input_compat import promote_legacy_widget_theme_state
 from core.settings.visualizer_settings_snapshot import (
     normalize_visualizer_section_mapping,
@@ -428,28 +428,26 @@ class SettingsManager(QObject):
             logger.info("Migrated legacy setting aliases: %s", migrated)
 
     def _convert_older_themes_before_defaults(self) -> None:
-        """Turn the older theme pair into the one Appearance Theme selection, once (``ui/appearance_conversion.py``).
+        """Turn the older theme pair into the one Appearance Theme selection, and the user's older theme files into
+        documents (``ui/appearance_conversion.py``).
 
-        One write is the switch; the older keys stay as they are. A conversion that could not finish stores that it
-        waits, so the default below never takes the place of the theme the user chose, and the next start tries again.
+        The files can appear at any time, so every start asks; with nothing new that is one folder listing and no theme
+        file is opened. One write is the switch; the older keys stay as they are. A conversion that could not finish
+        stores that it waits, so the default below never takes the place of the theme the user chose, and the next start
+        tries again.
         """
 
         with self._lock:
             root = self._settings.value("appearance")
-            waiting = root if isinstance(root, Mapping) else None
-            if waiting is not None and waiting.get("conversion") != CONVERSION_WAITS:
-                return
+            stored = root if isinstance(root, Mapping) else None
             ui, widget_theme = self._settings.value("ui"), self._settings.value("widget_theme")
-            if waiting is None and widget_theme is None and not (isinstance(ui, Mapping)
-                                                                 and "settings_theme_selection" in ui):
-                return
             from ui.appearance_conversion import convert_profile, pending_root
 
             try:
-                converted = convert_profile(self, ui=ui, widget_theme=widget_theme, waiting=waiting)
+                converted = convert_profile(self, ui=ui, widget_theme=widget_theme, stored=stored)
             except Exception:
                 logger.exception("Converting the older themes failed; they stay as they are")
-                converted = None if waiting is not None else pending_root()
+                converted = pending_root() if stored is None and has_older_choice(ui, widget_theme) else None
             if converted is not None:
                 self._settings.setValue("appearance", converted)
                 self._settings.sync()
@@ -2253,10 +2251,7 @@ class SettingsManager(QObject):
         logger.debug(f"Registered change handler for {key}")
     
     def _reset_main_owner_to_defaults(self, *, keep_visualizer: bool) -> None:
-        """Reset after the ``main`` owner file was refused, leaving the intact Visualizer owner's values as stored.
-
-        The refused file (moved to ``backups/``) held the only record of the user's themes, so the profile is left with
-        its theme conversion waiting: it runs next and lists the theme files the user made, over the default choice."""
+        """Reset after the ``main`` owner file was refused, leaving the intact Visualizer owner's values as stored."""
         from core.settings.visualizer_presets import VISUALIZER_CUSTOM_STORAGE_KEY
 
         with self._lock:
@@ -2264,8 +2259,6 @@ class SettingsManager(QObject):
             section = widgets.get("spotify_visualizer") if isinstance(widgets, Mapping) else None
             custom = self._settings.peek(VISUALIZER_CUSTOM_STORAGE_KEY)
             self.reset_to_defaults()
-            self._settings.setValue("appearance", {**get_canonical_default("appearance", self._application),
-                                                   "conversion": CONVERSION_WAITS})
             if keep_visualizer and (section is not None or custom is not None):
                 with self._settings.change_set():
                     if section is not None:

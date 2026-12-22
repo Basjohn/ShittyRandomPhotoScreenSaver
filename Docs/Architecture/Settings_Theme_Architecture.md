@@ -766,9 +766,9 @@ planned.)
 - The curated themes, the user's own and Custom are converted without any change of look (22 Dec). Still to author, as a
   look change of its own (theme authoring, no solver change): the accents whose corrected text ink collapses toward the
   card text (Royal Orchard most, #3e4f2c to #97a08d with 48 % of its colour kept, and Smoke Quartz; Slate Lavender,
-  Tungsten Blues, Lantern Grove and Riviera Dusk keep 61-70 %;
+  Tungsten Brass, Lantern Grove and Riviera Dusk keep 61-70 %;
   `.artifacts/evidence/materials/20261111_m2b/ink_rule/accent_collapse_candidates_3x.png`), the accent as a graphic
-  under 3:1 on eight dark themes (Royal Orchard 1.44, Tungsten Blues 2.27, Lantern Grove 2.32, Slate Lavender 2.35,
+  under 3:1 on eight dark themes (Royal Orchard 1.44, Tungsten Brass 2.27, Lantern Grove 2.32, Slate Lavender 2.35,
   Smoke Quartz 2.59, Riviera Dusk 2.67, Forest Rose 2.89, Nordic Signal 2.89), and the raw linked Widget Theme roles
   that fail `tools/theme_legibility.py` (especially widget.accent on widget.panel and header surfaces; its report keeps
   the failing roles, because runtime ink correction does not make a raw mirror export pass).
