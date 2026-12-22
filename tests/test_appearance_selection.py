@@ -18,7 +18,7 @@ from ui.appearance_active import get_active_appearance
 from ui.appearance_catalog import (
     AppearanceFolders, appearance_filename, appearance_folders, get_current_appearance_catalog, open_appearance_catalog,
 )
-from ui.appearance_conversion import save_user_document, user_document
+from ui.appearance_user_files import save_user_document, user_document
 from ui.appearance_older_themes import shipped_appearance_id
 from ui.appearance_projection import project_appearance
 from ui.appearance_selection import (

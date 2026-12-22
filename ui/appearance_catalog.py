@@ -1,8 +1,10 @@
 """The one catalogue of Appearance Themes: the compiled Default Dark, the shipped documents, the user's own.
 
 Two folders. The shipped documents live in the theme root (``ui/settings_theme_paths.py``) and every install replaces
-them. The user's own live in ``storage_paths.get_user_themes_dir`` and no install touches them. The compiled Default
-Dark is always entry zero and is never read from a file, so there is a theme with no file at all.
+them. The user's own live in ``storage_paths.get_user_themes_dir`` and no install touches them; ``set_aside/`` in it
+holds the versions their owner replaced (``ui/appearance_user_files.py``), which resolve by ID but are listed only while
+they are the choice. The compiled Default Dark is always entry zero and is never read from a file, so there is a theme
+with no file at all.
 
 **IDs.** ``builtin:default-dark``; ``srpss:<name>``, which holds no material, so a shipped theme that moves to another
 material keeps its ID; ``user:<hash>`` of the document's own content. ``custom`` is the working copy, which lives in
@@ -17,7 +19,7 @@ ID the shipped folder wins, then the file named after it; the other is an issue 
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from os import PathLike
 from pathlib import Path
 import re
@@ -32,6 +34,8 @@ BUILTIN_APPEARANCE_ID = "builtin:default-dark"
 CUSTOM_APPEARANCE_ID = "custom"
 SHIPPED_ID_PREFIX = "srpss:"
 USER_ID_PREFIX = "user:"
+#: Beside the user's own themes: the versions a save replaced.
+SET_ASIDE_FOLDER = "set_aside"
 #: How long one idle completion slice may read files for (at least one file a slice).
 CATALOG_SLICE_BUDGET_S = 0.025
 
@@ -46,6 +50,15 @@ def appearance_filename(theme_id: str) -> str | None:
     """The file a document of this ID is saved in, or None for an ID that names no file."""
     match = _FILE_ID_RE.fullmatch(str(theme_id))
     return f"{match.group(1)}{APPEARANCE_FILE_EXTENSION}" if match else None
+
+
+def user_appearance_file(folder: Path, theme_id: str) -> Path:
+    """Where a user document of this ID is: listed, or else set aside."""
+    name = appearance_filename(theme_id)
+    if name is None:
+        raise ValueError(f"{theme_id!r} names no theme file")
+    aside = Path(folder) / SET_ASIDE_FOLDER / name
+    return aside if aside.is_file() and not (Path(folder) / name).is_file() else Path(folder) / name
 
 
 def plain_name(name: str) -> str:
@@ -102,12 +115,14 @@ class AppearanceIssue:
 class AppearanceCatalog:
     entries: tuple[AppearanceEntry, ...]
     issues: tuple[AppearanceIssue, ...] = ()
+    #: The user's documents that resolve but are not listed: versions a save replaced.
+    set_aside: tuple[AppearanceEntry, ...] = ()
     #: One opening of the folders. The complete catalogue carries the session of the part it replaces, so a dialog
     #: releases what grew out of its own opening and never a newer dialog's.
     session: object = field(default_factory=object, compare=False, repr=False)
 
     def entry_by_id(self, theme_id: str) -> AppearanceEntry | None:
-        return next((entry for entry in self.entries if entry.theme_id == theme_id), None)
+        return next((entry for entry in (*self.entries, *self.set_aside) if entry.theme_id == theme_id), None)
 
 
 _BUILTIN_ENTRY = AppearanceEntry(BUILTIN_APPEARANCE)
@@ -136,6 +151,12 @@ def _read(path: Path, user_owned: bool) -> AppearanceEntry | AppearanceIssue:
     return AppearanceEntry(active if theme == active else theme, path, user_owned)
 
 
+def _in_list_order(entries) -> tuple[AppearanceEntry, ...]:
+    """A user document's file is named after a hash, so the user's own go by their names, after the others."""
+    return (*(entry for entry in entries if not entry.user_owned),
+            *sorted((entry for entry in entries if entry.user_owned), key=lambda entry: (entry.name.casefold(), entry.theme_id)))
+
+
 class _Reader:
     """Both folders, listed once and read a file at a time (each at most once)."""
 
@@ -143,6 +164,8 @@ class _Reader:
         self.files = [(path, owned) for folder, owned in ((folders.shipped, False), (folders.user, True))
                       for path in discover_appearance_files(folder)]
         self.session = object()
+        self._user = folders.user
+        self._set_aside: tuple[AppearanceEntry, ...] = ()
         self._read: dict[int, AppearanceEntry | AppearanceIssue] = {}
         self._next = 0
 
@@ -162,7 +185,8 @@ class _Reader:
             self.read(self._next)
 
     def read_selection(self, theme_id: str) -> None:
-        """Read what ``theme_id`` resolves among: the file named after it, or every file when that one is not it."""
+        """Read what ``theme_id`` resolves among: the file named after it, also one set aside, or every file when that
+        one is not it."""
         filename = appearance_filename(theme_id)
         if filename is None:
             return
@@ -171,6 +195,12 @@ class _Reader:
                 found = self.read(index)
                 if isinstance(found, AppearanceEntry) and found.theme_id == theme_id:
                     return
+        aside = self._user / SET_ASIDE_FOLDER / filename if self._user is not None else None
+        if aside is not None and aside.is_file():
+            found = _read(aside, True)
+            if isinstance(found, AppearanceEntry) and found.theme_id == theme_id:
+                self._set_aside = (found,)
+                return
         self.finish()
 
     def finish(self) -> None:
@@ -178,7 +208,7 @@ class _Reader:
             self.read_next()
 
     def catalog(self) -> AppearanceCatalog:
-        """What the files read so far hold: the compiled theme, then file order."""
+        """What the files read so far hold: the compiled theme, the shipped ones in file order, the user's by name."""
         entries: list[AppearanceEntry] = [_BUILTIN_ENTRY]
         issues: list[AppearanceIssue] = []
         owners: dict[str, int] = {}
@@ -202,7 +232,7 @@ class _Reader:
                 winner = self.files[owners[found.theme_id]][0]
                 issues.append(AppearanceIssue(found.source_path, f"duplicate theme ID {found.theme_id!r}: "
                                                                  f"{winner.name} has it already"))
-        return AppearanceCatalog(tuple(entries), tuple(issues), self.session)
+        return AppearanceCatalog(_in_list_order(entries), tuple(issues), self._set_aside, self.session)
 
 
 # The published catalogue ----------------------------------------------------------------------------------------------
@@ -269,12 +299,27 @@ def set_current_appearance_catalog(catalog: AppearanceCatalog) -> None:
     _current, _pending = catalog, None
 
 
-def admit_user_appearance(path: Path, theme: AppearanceTheme) -> None:
-    """Add a document just written to the user's folder to the published catalogue."""
+def admit_user_appearance(path: Path, theme: AppearanceTheme, *, set_aside: bool = False) -> None:
+    """Put a user document whose file was just written or moved in the published catalogue: listed, or set aside."""
+    forget_user_appearance(theme.theme_id)
     catalog = get_current_appearance_catalog()
-    if catalog.entry_by_id(theme.theme_id) is None:
-        set_current_appearance_catalog(AppearanceCatalog(
-            (*catalog.entries, AppearanceEntry(theme, Path(path), True)), catalog.issues, catalog.session))
+    if any(entry.theme_id == theme.theme_id for entry in catalog.entries):
+        return                                             # a shipped document has this ID already, and wins
+    entry = AppearanceEntry(theme, Path(path), True)
+    if set_aside:
+        catalog = replace(catalog, set_aside=(*catalog.set_aside, entry))
+    else:
+        catalog = replace(catalog, entries=_in_list_order((*catalog.entries, entry)))
+    set_current_appearance_catalog(catalog)
+
+
+def forget_user_appearance(theme_id: str) -> None:
+    """Take a user document out of the published catalogue."""
+    catalog = get_current_appearance_catalog()
+    if any(entry.user_owned and entry.theme_id == theme_id for entry in (*catalog.entries, *catalog.set_aside)):
+        set_current_appearance_catalog(replace(
+            catalog, entries=tuple(entry for entry in catalog.entries if not entry.user_owned or entry.theme_id != theme_id),
+            set_aside=tuple(entry for entry in catalog.set_aside if entry.theme_id != theme_id)))
 
 
 def release_appearance_catalog(catalog: AppearanceCatalog) -> bool:
@@ -286,16 +331,17 @@ def release_appearance_catalog(catalog: AppearanceCatalog) -> bool:
     if catalog.session is not _current.session:
         return False
     active = get_active_appearance()
-    kept = tuple(entry for entry in _current.entries[1:] if entry.theme is active)
-    _current, _pending = AppearanceCatalog((_BUILTIN_ENTRY, *kept)), None
+    listed, aside = (tuple(entry for entry in entries if entry.theme is active)
+                     for entries in (_current.entries[1:], _current.set_aside))
+    _current, _pending = AppearanceCatalog((_BUILTIN_ENTRY, *listed), set_aside=aside), None
     return True
 
 
 __all__ = [
     "BUILTIN_APPEARANCE", "BUILTIN_APPEARANCE_ID", "CATALOG_SLICE_BUDGET_S", "CUSTOM_APPEARANCE_ID",
-    "SHIPPED_ID_PREFIX", "USER_ID_PREFIX", "AppearanceCatalog", "AppearanceEntry", "AppearanceFolders",
+    "SET_ASIDE_FOLDER", "SHIPPED_ID_PREFIX", "USER_ID_PREFIX", "AppearanceCatalog", "AppearanceEntry", "AppearanceFolders",
     "AppearanceIssue", "ThemeFileError", "admit_user_appearance", "appearance_filename", "appearance_folders",
     "build_appearance_catalog", "complete_appearance_catalog_step", "discover_appearance_files",
-    "get_current_appearance_catalog", "open_appearance_catalog", "plain_name", "release_appearance_catalog",
-    "set_current_appearance_catalog",
+    "forget_user_appearance", "get_current_appearance_catalog", "open_appearance_catalog", "plain_name", "release_appearance_catalog",
+    "set_current_appearance_catalog", "user_appearance_file",
 ]

@@ -82,7 +82,7 @@ def test_the_settings_window_is_what_the_product_opens_with_that_theme_chosen(ed
     from core.settings.settings_manager import SettingsManager
     from ui.appearance_active import activate_appearance, get_active_appearance
     from ui.appearance_catalog import appearance_folders, open_appearance_catalog
-    from ui.appearance_conversion import save_user_document, user_document
+    from ui.appearance_user_files import save_user_document, user_document
     from ui.appearance_selection import select_appearance
     from ui.appearance_theme import appearance_from_payload
     from ui.studio.appearance.preview_host import sample_settings

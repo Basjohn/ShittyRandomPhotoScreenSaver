@@ -6,7 +6,8 @@ edit makes (one whole document as JSON text, so an SRPSS from before this root c
 went (``ui/appearance_conversion.py``). A choice or a favourite made in an older SRPSS keeps its older ID until the file
 it names is here; ``custom`` then holds how the choice looks without it. Every route ends in one ``activate_appearance``: the saver's start and a Settings
 open (:func:`activate_persisted_appearance`), a click or Guided Setup's preview (:func:`select_appearance`), a Card
-Surface, Card Border or Header Fill edit (:func:`edit_widget_color`), and whatever rewrote the store: Reset, Import,
+Surface, Card Border or Header Fill edit (:func:`edit_widget_color`), a theme just saved
+(:func:`choose_kept_appearance`), and whatever rewrote the store: Reset, Import,
 Revert, Undo (:func:`rederive_active_appearance`).
 
 A theme that cannot be drawn never replaces the stored choice: the compiled Default Dark is drawn, the reason is told,
@@ -168,6 +169,16 @@ def select_appearance(settings, theme_id: str) -> AppearanceResolution:
     return resolution
 
 
+def choose_kept_appearance(settings, theme: AppearanceTheme, *, replaces: str = "") -> None:
+    """Choose a document that was just saved, in one write of the root. Where it is the new version of ``replaces`` it
+    takes that one's star, and a working copy it was made from is no longer kept."""
+    state = read_appearance_state(settings)
+    stars = dict.fromkeys(theme.theme_id if star == replaces else star for star in state.favourites)
+    _activate_and_store(settings, theme, APPEARANCE_ROOT, {
+        "selected_id": theme.theme_id, "custom": "" if replaces == CUSTOM_APPEARANCE_ID else state.custom,
+        "favourites": list(stars), "conversion": state.conversion})
+
+
 def edited_appearance(theme: AppearanceTheme, token: str, color: Rgba) -> AppearanceTheme:
     """The working copy ``theme`` becomes when one shared widget colour is edited. Making it freezes the optional
     colours the theme itself supplies, so a later edit of their parent does not move them."""
@@ -200,7 +211,7 @@ def toggle_favourite(settings, theme_id: str) -> set[str]:
 
 __all__ = [
     "APPEARANCE_ROOT", "FAVOURITES_KEY", "SELECTED_ID_KEY", "AppearanceResolution", "AppearanceState",
-    "activate_persisted_appearance", "custom_appearance", "edit_widget_color", "edited_appearance",
+    "activate_persisted_appearance", "choose_kept_appearance", "custom_appearance", "edit_widget_color", "edited_appearance",
     "read_appearance_state", "rederive_active_appearance", "resolve_appearance", "resolve_stored_appearance",
     "select_appearance", "toggle_favourite",
 ]
