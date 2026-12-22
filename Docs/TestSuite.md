@@ -1290,6 +1290,9 @@ window shows.
   Studio;
 - `tests/test_theme_studio_editing.py` — the draft's parts and where a value comes from, one gesture as one step, whole
   colour sets, the user's own overrides told and never taken; the side panel with real mouse events;
+- `tests/test_theme_studio_saving.py` — Save, Close, Export and Import from the real Themes page, questions and file
+  dialogs answered by the test: what each kind of theme becomes, Undo and Redo in Settings, a restart, the other
+  product's choice, failed writes, a quit with edits, files that are no theme;
 - `tests/test_theme_studio_locate.py` — finding parts on the stage: what the searches conclude from small drawn
   pictures, how a find is lit, and what the Studio asks and keeps;
 - `tests/test_theme_studio_coverage.py`, `tests/test_theme_studio_card_coverage.py` — every part the Studio lists is on

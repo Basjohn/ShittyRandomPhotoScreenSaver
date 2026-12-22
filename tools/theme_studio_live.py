@@ -3,8 +3,9 @@
 What a hidden capture cannot show is checked here, with the product's own windows, clicks and preview process
 (``theme_studio_capture.py`` draws the pictures): Settings stays up until the Studio is on screen and is then out of the
 way; closing brings back the same page, scroll position and focus; a second and a third opening behave as the first; a
-preview process that dies leaves the Studio open and starts again on request; quitting with the Studio open leaves no
-process and no folder.
+preview process that dies leaves the Studio open and starts again on request; a save asks for its name over the Studio
+and the Themes page then shows the new theme; closing with edits asks; quitting with edits keeps them as a theme and
+leaves no process and no folder.
 
 The run is made twice, with empty caches and with the first run's (``first``, ``later``). Each ``live.json`` holds each step's findings and times, ``failures`` what went wrong; the exit code says whether anything
 did. Each picture is the window's own swap chain. The run has a private profile and private per-user folders.
@@ -91,6 +92,7 @@ class Session:
         for number in range(1, self.openings + 1):
             yield from self.opening(number)
         yield from self.a_preview_dies()
+        yield from self.saving()
         yield from self.quit_with_it_open()
 
     def open_it(self, name: str):
@@ -200,9 +202,120 @@ class Session:
         step["shown again ms"] = round((time.perf_counter() - began) * 1000.0)
         yield from self.close_it(name, step)
 
+    # saving ----------------------------------------------------------------------------------------------------------------
+    def click(self, name: str) -> None:
+        """A real click on the shell's item of that name."""
+        from PySide6.QtCore import QPointF, Qt
+        from PySide6.QtTest import QTest
+
+        waiting = [self.controller.surface.host.root]
+        while waiting:
+            item = waiting.pop()
+            if item.objectName() == name and item.isVisible():
+                at = item.mapToScene(QPointF(item.width() / 2, item.height() / 2)).toPoint()
+                QTest.mouseClick(self.controller.surface.window, Qt.MouseButton.LeftButton, pos=at)
+                return
+            waiting.extend(item.childItems())
+        self.expect(False, f"there is no {name} to click")
+
+    def edit(self, shade: int) -> None:
+        from ui.studio.appearance.draft import draft_values
+
+        key = "settings.colors.control.button.surface"
+        self.expect(key in draft_values(self.controller.draft()), f"no {key}")
+        self.controller.session.set((key,), [40, shade, 110, 255], "Button Surface")
+
+    def question(self, picture: str = ""):
+        """The question that comes up, once it is there: over the Studio, and its picture with the Studio's behind it."""
+        from PySide6.QtCore import QPoint
+        from PySide6.QtGui import QImage, QPainter
+        from PySide6.QtWidgets import QApplication
+
+        yield lambda: QApplication.activeModalWidget() is not None and QApplication.activeModalWidget().isVisible()
+        popup, window = QApplication.activeModalWidget(), self.controller.surface.window
+        yield 0.5
+        self.expect(self.over(int(popup.winId()), int(window.winId())), f"{popup._title}: the question is behind the Studio")
+        if picture:
+            yield from self.grab(picture)
+            path = str(self.output / f"{picture}.png")
+            image, asked = QImage(path), popup.grab()
+            scale = image.width() / window.width()
+            corner = popup.mapToGlobal(QPoint(0, 0)) - window.mapToGlobal(QPoint(0, 0))
+            painter = QPainter(image)
+            painter.drawImage(QPoint(round(corner.x() * scale), round(corner.y() * scale)), asked.toImage())
+            painter.end()
+            image.save(path)
+        return popup
+
+    @staticmethod
+    def over(upper: int, lower: int) -> bool:
+        import ctypes
+
+        user32 = ctypes.WinDLL("user32")
+        user32.GetWindow.argtypes, user32.GetWindow.restype = (ctypes.c_void_p, ctypes.c_uint), ctypes.c_void_p
+        above = user32.GetWindow(lower, 3)                  # GW_HWNDPREV: the next one nearer the user
+        while above:
+            if above == upper:
+                return True
+            above = user32.GetWindow(above, 3)
+        return False
+
+    def saving(self):
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+        from PySide6.QtWidgets import QLineEdit, QPushButton
+
+        name, chosen = "saving", lambda: self.settings.get("appearance.selected_id")                     # noqa: E731
+        step = yield from self.open_it(name)
+        controller, page, before = self.controller, self.dialog.themes_tab, chosen()
+        yield from self.shown("settings", "themes")
+        self.click("themePill")
+        yield 0.5
+        yield from self.grab("live_theme_menu")
+        QTest.keyClick(controller.surface.window, Qt.Key.Key_Escape)
+        yield 0.3
+        self.expect(controller.state == "presented", f"{name}: Escape in the menu closed the Studio")
+        self.edit(140)
+        QTest.keyClick(controller.surface.window, Qt.Key.Key_S, Qt.KeyboardModifier.ControlModifier)
+        popup = yield from self.question("live_save_name")
+        field = popup.findChild(QLineEdit)
+        step["name offered"], step["the name has the focus"] = field.text(), field.hasFocus()
+        field.selectAll()
+        QTest.keyClicks(field, "Meadow")
+        asked = time.perf_counter()
+        QTest.keyClick(field, Qt.Key.Key_Return)
+        yield lambda: "Meadow" in controller.bridge.property("message")
+        step["saved ms"] = round((time.perf_counter() - asked) * 1000.0)
+        first = chosen()
+        self.expect(first != before and not controller.session.dirty, f"{name}: {first} is chosen, was {before}")
+        yield 0.5
+        yield from self.grab("live_saved")
+        self.edit(90)
+        self.click("closeButton")
+        popup = yield from self.question("live_unsaved_question")
+        QTest.keyClick(popup, Qt.Key.Key_Escape)
+        yield 0.4
+        self.expect(controller.state == "presented" and controller.session.dirty, f"{name}: Escape did not keep the edits")
+        self.click("closeButton")
+        popup = yield from self.question()
+        began = time.perf_counter()
+        next(button for button in popup.findChildren(QPushButton) if button.text() == "Save").click()
+        yield lambda: controller.state == "closed" and self.place()["visible"]
+        step["saved and settings back ms"] = round((time.perf_counter() - began) * 1000.0)
+        yield 0.3
+        after, row = self.place(), page.theme_list.currentItem()
+        self.expect([after[key] for key in ("page", "scroll", "focus")] == [self.home[key] for key in ("page", "scroll", "focus")],
+                    f"{name}: Settings came back as {after}, was {self.home}")
+        self.expect(chosen() not in (before, first) and row is not None and row.text() == "Meadow",
+                    f"{name}: the page shows {row.text() if row is not None else None}")
+        self.dialog.grab().save(str(self.output / "live_themes_page_after.png"))
+        self.report["images"].append("live_themes_page_after.png")
+        yield from self.gone(name)
+
     def quit_with_it_open(self):
         yield from self.open_it("quit with it open")
         yield from self.shown("settings", "themes")
+        self.edit(200)
         self.app.quit()                             # ``inside`` looks at what is left
 
     # the driver --------------------------------------------------------------------------------------------------------------
@@ -265,6 +378,10 @@ def inside(profile: Path, output: Path, openings: int) -> int:
             "folders": [str(folder) for folder in session.folders if folder.exists()]}
     session.report["left at quit"] = left
     session.expect(not any(left.values()), f"left at quit: {left}")
+    from ui.appearance_catalog import get_current_appearance_catalog
+
+    own = session.report["the user's themes"] = [entry.name for entry in get_current_appearance_catalog().entries if entry.user_owned]
+    session.expect(any("unsaved" in name for name in own), f"the edits at quit are gone: {own}")
     (output / "live.json").write_text(json.dumps(session.report, indent=1), encoding="utf-8")
     sys.stdout.flush()
     os._exit(1 if session.report["failures"] else 0)        # what is measured is over; the dialog was never closed

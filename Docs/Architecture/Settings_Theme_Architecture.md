@@ -145,7 +145,7 @@ Two folders hold themes, and the catalogue lists both:
 | Folder | Installed | From source | Holds |
 | --- | --- | --- | --- |
 | shipped | `%ProgramData%\SRPSS\themes` (Linux: `SRPSS/themes` in the user's XDG data home) | `<repo-root>\themes` | `*.srappearance`, and for now the older pack: `*.srtheme`, `widgets\*.srwtheme` |
-| the user's | `%APPDATA%\SRPSS\themes` (Linux: the shared data root's `themes`) | the same | `user_<hash>.srappearance` |
+| the user's | `%APPDATA%\SRPSS\themes` (Linux: the shared data root's `themes`) | the same | `user_<hash>.srappearance`; `set_aside\`: versions a save replaced |
 
 `ui/settings_theme_paths.py` resolves the shipped folder; `core/settings/storage_paths.py::get_user_themes_dir` the
 user's. No installer touches the user's folder, and the saver and the Dashboard both read it.
@@ -292,7 +292,7 @@ layered-window behaviour. Preserve Winlogon restrictions.
 
 ## Theme Studio
 
-**Opens, previews and edits since 22 Dec 2026, `[~]` until accepted; saving follows** ([its
+**Opens, previews, edits and saves since 22 Dec 2026, `[~]` until accepted** ([its
 sheet](../Tasks/Design/Theme_Studio.md)). OPEN STUDIO on the Themes page opens it over the selected theme. Its window is
 any Studio's ([Visualizer Studio, module ownership](../Reference/Visualizer_Studio.md)); what is its own is
 `ui/studio/appearance/`.
@@ -363,6 +363,23 @@ Widget Theme are one each in the process, and the Settings window applies its pr
 even of the same text, so the product sets a sheet only when it differs (`ui/tabs/shared_styles.py::set_style_sheet`),
 and the preview keeps the pages it does not show outside the window: they take the newest theme when they are shown
 again.
+
+**A save is a new file and a new choice, never a file written over.** A user document's ID is the hash of its content,
+so everything that follows the choice (Undo, Revert Changes, the other product's renewal, `.sst`) works on a saved edit
+as on any other choice. `ui/appearance_user_files.py` owns the user's files: it writes the document and reads it back,
+lists it, stores the choice in one write, and only then moves the version it replaces to `themes/set_aside/`. A failure
+on the way takes the new file away again and leaves the choice and the drawing as they were. A set-aside version is
+found by its ID (`AppearanceCatalog.set_aside`), has a row only while it is the choice, and is listed again when an Undo
+or a revert chooses it: SRPSS deletes no theme of the user's. A right click on one of the user's own themes in the list
+offers to take it off the list, which sets it aside the same way; the theme in use stays. What the Studio asks and tells
+is `theme_files.py`; the prompts and file dialogs are Settings' own. The table of what Save does with each kind of theme
+is in the [sheet](../Tasks/Design/Theme_Studio.md).
+
+**Nobody loses an edit, and nobody is trapped.** Closing with unsaved edits asks (Save, Discard, Keep Editing). When
+nobody can be asked (quit, Settings gone), the draft becomes a theme in the list, "<name> (unsaved)", and the choice
+stays. An export writes the draft to a file the user names, never into SRPSS's own theme folders. An import becomes the
+draft as one step of its history, through the loader a start uses: it chooses nothing and saves nothing, and its save
+always asks for a name.
 
 ## Proven Windows backdrop mapping
 

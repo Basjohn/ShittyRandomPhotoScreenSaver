@@ -8,11 +8,12 @@ Each view of ``--views`` (``view/page/backdrop``, or ``view/page:state/backdrop`
 disabled) is written as the whole Studio, after its frame stopped changing. A fourth word opens the side panel on something:
 a part's key (the controls are then shown in that part's state), ``colours`` (the theme's colours, the most used one open),
 or ``<part>=#rrggbb`` (the part given that colour first); a fifth, ``show``, lights that on the stage. A fourth word
-``pick@X:Y`` points at the stage there (shares of its width and height) to pick a part. The Studio's chrome keeps
-``--chrome``'s theme while the stage draws ``--theme``, as with a theme that is edited but not in use. A chrome with a native material is laid over Settings'
-own stand-in for it (``ui.settings_material_underlay``): a hidden surface has no desktop behind it. ``timings.json``
-says how long the process, the first frame and each view took: to its first picture, and until nothing in it moved any
-more; and how many of the preview's pixels the window changed (none, when the stage is shown pixel for pixel).
+``pick@X:Y`` points at the stage there (shares of its width and height) to pick a part, ``menu`` opens the menu under the
+theme's name. The Studio's chrome keeps ``--chrome``'s theme while the stage draws ``--theme``, as with a theme that is
+edited but not in use. A chrome with a native material is laid over Settings' own stand-in for it
+(``ui.settings_material_underlay``): a hidden surface has no desktop behind it. ``timings.json`` says how long the process,
+the first frame and each view took: to its first picture, and until nothing in it moved any more; and how many of the
+preview's pixels the window changed (none, when the stage is shown pixel for pixel).
 
     .venv\\Scripts\\python.exe tools\\theme_studio_capture.py --theme pearl-blush --dpr 1.5 ^
         --views settings/themes/dark,cards/everyday/bright
@@ -57,6 +58,22 @@ def find_theme(catalog, words: str):
         if wanted in entry.theme_id.casefold() or wanted in entry.name.casefold():
             return entry.theme
     raise SystemExit(f"no theme has {words!r} in its name; there are {[entry.name for entry in catalog.entries]}")
+
+
+def open_theme_menu(surface) -> None:
+    """The header's menu under the theme's name, by a click on it."""
+    from PySide6.QtCore import QPointF, Qt
+    from PySide6.QtTest import QTest
+
+    waiting = [surface.host.root]
+    while waiting:
+        item = waiting.pop()
+        if item.objectName() == "themePill":
+            QTest.mouseClick(surface.window, Qt.MouseButton.LeftButton,
+                             pos=item.mapToScene(QPointF(item.width() / 2, item.height() / 2)).toPoint())
+            return
+        waiting.extend(item.childItems())
+    raise RuntimeError("the header has no theme name to click")
 
 
 def open_panel(bridge, panel: str) -> None:
@@ -192,17 +209,21 @@ def capture(output: Path, *, theme, chrome, views: list[tuple[str, ...]], dpr: f
                                  "settled": round((time.perf_counter() - asked) * 1000.0)}
             if panel:
                 settled[0] = key if "=" not in panel[0] else None
-                open_panel(bridge, panel[0])
+                if panel[0] == "menu":
+                    open_theme_menu(surface)
+                else:
+                    open_panel(bridge, panel[0])
                 key = controller.wanted_key()                   # a part shows its own state
                 if not pump_until(surface, lambda: settled[0] == key, 60.0):
                     raise RuntimeError(f"{key} never settled with {panel[0]}")
-                light(controller, surface, panel)
+                if panel[0] != "menu":
+                    light(controller, surface, panel)
             settle(surface, 0.7)                                # the shell's own fades
             opened = "_".join(panel).partition("=")[0].replace(".", "_").replace("@", "_").replace(":", "_") if panel else ""
             path = output / ("_".join(filter(None, (view, page, state, backdrop, opened, f"{round(dpr * 100)}", tag))) + ".png")
             picture = composed(surface.grab(), (underlay.r, underlay.g, underlay.b))
             Image.fromarray(picture).save(path)
-            if not bridge.property("spot")["source"]:
+            if not bridge.property("spot")["source"] and panel != ["menu"]:
                 record["changed pixels"][key] = changed_pixels(surface, picture, newest[0], dpr)
             bridge.setPicking(False)
             record["images"].append(str(path))

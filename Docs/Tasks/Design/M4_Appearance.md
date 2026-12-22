@@ -139,7 +139,9 @@ both read it. A shipped file wins over a user file of the same ID, and the loser
 
 **IDs.** `builtin:default-dark`, `srpss:<name>` for shipped documents, `user:<hash>` for the user's. A shipped ID holds
 no material, so a theme that moves to another material keeps its ID and the retag bridge ends. A user ID is the hash of
-the document's content: writing the same document twice gives the same file. A file is named after its ID, so opening
+the document's content: writing the same document twice gives the same file, and an edited theme is another file. The
+version a save in the Theme Studio replaces moves to `themes/set_aside/`, where its ID still finds it
+([contract](../../Architecture/Settings_Theme_Architecture.md#theme-studio)). A file is named after its ID, so opening
 Settings or starting the saver reads one file; the rest is read at idle or by the first reader, as before.
 
 **One selection.** The structured root `appearance` replaces `ui.settings_theme_selection`, `ui.theme_favourites` and

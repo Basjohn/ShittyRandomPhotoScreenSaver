@@ -172,6 +172,7 @@ class ThemeFiles:
         if content is not None:
             content.setFocus()
         popup.exec()
+        popup.deleteLater()                                 # not kept until the page goes; what was typed is still read
         return popup.result_value
 
 
