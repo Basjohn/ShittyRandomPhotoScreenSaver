@@ -50,6 +50,13 @@ moves) is no trigger and is not damped. A Sphere that is calm but answers the mu
   and ITU-R BT.1702-3 (Harding); the aim lies far below it. Then the other modes and presets are measured and any near
   the ceiling is named for the lead. *Built 22 Dec:* the lights swell and dim apart from the shape; 0.5 flashes a second
   over any field where it was 2.5-5.0 (the limit is three); figures in `Sphere_Visualizer.md`.
+  *The other modes, 22 Dec* (every preset, 20 loud seconds of one song, movement counted in): the worst field of any
+  preset has 0-1.0 flashes a second in Neon Lake, Waveform, Extruded Spectrum, Oscilloscope, Bubble, Extruded Bubble,
+  Devcurve and Concrete Rain; no red flash above 0.5, none over the screen. **Only Spectrum comes near the ceiling**:
+  1.0-3.5 (preset 1: 0.5), preset 5 above it for its worst second, 4 and 8 on it. Its stills show bars of steady
+  brightness rising and falling together, so it is movement of a large filled shape, not a lamp: left alone, for the
+  lead to weigh. Concrete Rain's whole picture swings 4.5 times a second by 2 L* or more (5 L* in one frame at most),
+  below what counts as a flash.
 - [~] **2. Voxel Sphere: the tracer travels.** Why it stands in one section, mended at that cause; its coverage over
   whole songs. *Built 22 Dec:* its course was a fixed belt over 18 % of the ball, and the ball's turn ran against it. It
   now passes 75-78 % at twice the speed.
@@ -68,3 +75,13 @@ moves) is no trigger and is not damped. A Sphere that is calm but answers the mu
 - [ ] **8. Waveform's Smoke Signals: a new design**, written down first, then built.
 - [ ] **9. Neon Lake's Crescent Gap**: a natural crescent, rays in the moon's colour and mostly from its lit side,
   opaque water that answers the music.
+
+Added by the lead on 22 Dec from the Visual Auditor's findings, low priority, after the boxes above:
+
+- [ ] **10. Context menu: one icon column, one label edge.** Labels started at five different places and the Images,
+  Dimming and Interaction icons were specks beside the gear. The audited pictures are older than box 4's change: check
+  it first.
+- [ ] **11. Card icons.** The refresh icon on feed and news cards is far fainter than on Gmail and Reddit (contrast
+  1.6:1 light, 2.4 dark, 2.7 glass): one strength on every card. Weather's wind icon is a dot and broken strokes: a
+  whole icon as heavy as the drop and the umbrella. Glyphs and their roles only; the themes' colours and the dialogs
+  belong to the Theme Studio's agent.

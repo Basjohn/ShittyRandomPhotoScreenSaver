@@ -151,10 +151,10 @@ def draw_clip(clip, mode: str, settings: dict, *, start: float, seconds: float, 
         scope.callback(capture.close)
 
         def on_snapshot(index, snapshot):
-            if mode == "waveform_ribbon" and not waveform_frame_ready(snapshot):
+            shown = showcase_snapshot(snapshot, presentation, backdrop=backdrop)
+            if mode == "waveform_ribbon" and not waveform_frame_ready(shown):      # of the card drawn, not the replay's
                 held[0] += 1                       # its history still primes: the product shows the last picture too
                 return
-            shown = showcase_snapshot(snapshot, presentation, backdrop=backdrop)
             rows = draw(capture, shown, size, mode=mode)
             if not unlit:
                 on_frame(index, times[index], rows)
@@ -189,6 +189,8 @@ def light_of(clip, mode: str, settings: dict, *, start: float, seconds: float, s
     unready = draw_clip(clip, mode, settings, start=start, seconds=seconds, size=size, on_frame=keep, unlit=True)
     if unready:
         print(f"  {unready} frames were not ready to draw", flush=True)
+    if not times:
+        raise RuntimeError(f"{clip.name}: {mode} was not ready to draw in any frame from {start} s on")
     return np.asarray(times), np.asarray(cells, np.float32), np.asarray(dark, np.float32) if dark else None
 
 
