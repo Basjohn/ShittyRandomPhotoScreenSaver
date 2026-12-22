@@ -313,7 +313,15 @@ size, ratio, theme) with a picture. The rules that keep it honest and cheap:
 - A preview that cannot start is a failed opening: Settings stays, with a popup. One that dies later says so on the
   stage, keeps the draft and can be started again. It never outlives the Studio (`ui/studio/worker_lifetime.py`).
 
-Not shown: Windows' own blur behind the Settings window. The stage draws the photograph behind it sharp.
+**What Windows shows behind the Settings window is drawn, not blurred by Windows** (`preview_material.py`): a hidden
+window has no desktop behind it. Every material asks Windows for the same untinted blur, so one recipe serves them all,
+and theme mode `off` gets none. It was measured on 22 December from captures of a real window at 150 % over a known
+picture: a Gaussian of 30 device pixels over the window's own rectangle, mirrored at its edges (nothing beside the
+window shines in), 0.835 of its brightness, 1.10 of its saturation and a lift of 7 levels. Drawn over the same picture
+with the same theme files, 99.7 % of the pixels lie within 8 levels of the real window, in a dark glass theme and in a
+light frosted one, and the content panel is off by less than 0.4 on average. Left out: Windows' grain (about 1.5
+levels) and its shadow around the window. An assumption, not a measurement: the blur is taken as 20 logical pixels, so
+it follows the display's scale; only 150 % was captured.
 
 ## Proven Windows backdrop mapping
 

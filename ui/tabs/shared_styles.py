@@ -1262,11 +1262,19 @@ def _build_subsection_divider_style() -> str:
 SUBSECTION_DIVIDER_STYLE = _build_subsection_divider_style()
 
 
+def set_style_sheet(widget, sheet: str) -> None:
+    """Give ``widget`` this sheet, if it has another. Qt restyles the widget and everything in it even for the same
+    one, and most of a theme's sheets are the same after one of its colours changed."""
+    if widget.styleSheet() != sheet:
+        widget.setStyleSheet(sheet)
+
+
 def style_group_box(box) -> None:
     """Apply the subsection border + title style to a QGroupBox."""
 
     _LIVE_GROUP_BOXES.add(box)
-    box.setStyleSheet(
+    set_style_sheet(
+        box,
         (
             f"QGroupBox {{{SUBSECTION_DIVIDER_STYLE}}}"
             "QGroupBox::title {"
@@ -1967,18 +1975,12 @@ def _refresh_live_shared_widgets(theme: SettingsThemeSpec) -> None:
         if _is_live_qobject(label):
             style_sheet = globals().get(role)
             if isinstance(style_sheet, str):
-                label.setStyleSheet(style_sheet)
+                set_style_sheet(label, style_sheet)
 
     for widget, binding in tuple(_LIVE_STYLE_BUNDLES.items()):
         if _is_live_qobject(widget):
             base_style, style_roles, trailing_style = binding
-            widget.setStyleSheet(
-                _render_shared_style_bundle(
-                    base_style,
-                    style_roles,
-                    trailing_style,
-                )
-            )
+            set_style_sheet(widget, _render_shared_style_bundle(base_style, style_roles, trailing_style))
 
     for box in tuple(_LIVE_GROUP_BOXES):
         if _is_live_qobject(box):

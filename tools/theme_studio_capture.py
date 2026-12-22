@@ -4,12 +4,13 @@ No window is shown: the Studio's own shell renders in the native core's hidden h
 its stage is drawn by the production preview process (``ui.studio.appearance.preview_host``), started as the product
 starts it, in its own private profile. No profile is read and nothing is saved.
 
-Each view of ``--views`` (``view/page/backdrop``) is written as the whole Studio, after its frame stopped changing. The
-Studio's chrome keeps ``--chrome``'s theme while the stage draws ``--theme``, as with a theme that is edited but not in
-use. A chrome with a native material is laid over Settings' own stand-in for it (``ui.settings_material_underlay``):
-a hidden surface has no desktop behind it. ``timings.json`` says how long the process, the first frame and each view
-took: to its first picture, and until nothing in it moved any more; and how many of the preview's pixels the window
-changed (none, when the stage is shown pixel for pixel).
+Each view of ``--views`` (``view/page/backdrop``) is written as the whole Studio, after its frame stopped changing. A
+fourth word opens the side panel on something: a part's key, ``colours`` (the theme's colours, the most used one open),
+or ``<part>=#rrggbb`` (the part given that colour first). The Studio's chrome keeps ``--chrome``'s theme while the stage
+draws ``--theme``, as with a theme that is edited but not in use. A chrome with a native material is laid over Settings'
+own stand-in for it (``ui.settings_material_underlay``): a hidden surface has no desktop behind it. ``timings.json``
+says how long the process, the first frame and each view took: to its first picture, and until nothing in it moved any
+more; and how many of the preview's pixels the window changed (none, when the stage is shown pixel for pixel).
 
     .venv\\Scripts\\python.exe tools\\theme_studio_capture.py --theme pearl-blush --dpr 1.5 ^
         --views settings/themes/dark,cards/everyday/bright
@@ -55,16 +56,28 @@ def find_theme(catalog, words: str):
     raise SystemExit(f"no theme has {words!r} in its name; there are {[entry.name for entry in catalog.entries]}")
 
 
-def changed_pixels(surface, picture, frame, dpr: float) -> int | None:
+def open_panel(bridge, panel: str) -> None:
+    """The side panel on ``panel``: a view's fourth word."""
+    if not panel:
+        return
+    if panel == "colours":
+        bridge.setPanel("colours")
+        bridge.pickRow(next(row["rowId"] for row in bridge.colourRows.rows if row["rowId"].startswith("set/")))
+        return
+    part, _is, colour = panel.partition("=")
+    bridge.selectPart(part)
+    if colour:
+        bridge.commitColour(f"{part}#rgb", colour)
+
+
+def changed_pixels(surface, picture, frame, dpr: float) -> int:
     """How many of the preview's own pixels look different in the Studio's window (the rim over its edge and its
-    rounded corners left out); None for a see-through frame."""
+    rounded corners left out)."""
     import numpy as np
     from PySide6.QtCore import QPointF
 
     image = frame.image
     drawn = np.frombuffer(image.constBits(), np.uint8).reshape(image.height(), image.width(), 4)
-    if int(drawn[:, :, 3].min()) < 255:
-        return None
     slot = surface.host.slot
     corner = slot.mapToScene(QPointF(slot.property("frameX"), slot.property("frameY")))
     x, y, away = round(corner.x() * dpr), round(corner.y() * dpr), round(12 * dpr)
@@ -77,9 +90,10 @@ def changed_pixels(surface, picture, frame, dpr: float) -> int | None:
     return int(unlike[rim:-rim, rim:-rim].sum())
 
 
-def capture(output: Path, *, theme, chrome, views: list[tuple[str, str, str]], dpr: float, size: tuple[int, int],
+def capture(output: Path, *, theme, chrome, views: list[tuple[str, ...]], dpr: float, size: tuple[int, int],
             profile: Path, tag: str = "") -> dict:
-    """The pictures of ``views``, each ``(view, page, backdrop)``; needs an application with the Quick bootstrap."""
+    """The pictures of ``views``, each ``(view, page, backdrop)`` or with a fourth word (``open_panel``); needs an
+    application with the Quick bootstrap."""
     from PIL import Image
 
     from core.settings.settings_manager import SettingsManager
@@ -128,7 +142,7 @@ def capture(output: Path, *, theme, chrome, views: list[tuple[str, str, str]], d
     controller.link.refused.connect(lambda reason: failures.append(reason))
     output.mkdir(parents=True, exist_ok=True)
     try:
-        for view, page, backdrop in views:
+        for view, page, backdrop, *panel in views:
             asked, key = time.perf_counter(), f"{view}/{page}/{backdrop}"
             settled[0] = None if settled[0] != key else key
             bridge.setWorkspace(view)
@@ -140,8 +154,14 @@ def capture(output: Path, *, theme, chrome, views: list[tuple[str, str, str]], d
                 raise RuntimeError(f"the preview is gone at {key}: {failures or bridge.property('previewStopped')}")
             record["ms"][key] = {"first picture": round((first[key] - asked) * 1000.0),
                                  "settled": round((time.perf_counter() - asked) * 1000.0)}
+            if panel:
+                settled[0] = key if "=" not in panel[0] else None
+                open_panel(bridge, panel[0])
+                if not pump_until(surface, lambda: settled[0] == key, 60.0):
+                    raise RuntimeError(f"{key} never settled with {panel[0]}")
             settle(surface, 0.7)                                # the shell's own fades
-            path = output / ("_".join(filter(None, (view, page, backdrop, f"{round(dpr * 100)}", tag))) + ".png")
+            opened = panel[0].partition("=")[0].replace(".", "_") if panel else ""
+            path = output / ("_".join(filter(None, (view, page, backdrop, opened, f"{round(dpr * 100)}", tag))) + ".png")
             picture = composed(surface.grab(), (underlay.r, underlay.g, underlay.b))
             Image.fromarray(picture).save(path)
             record["changed pixels"][key] = changed_pixels(surface, picture, newest[0], dpr)

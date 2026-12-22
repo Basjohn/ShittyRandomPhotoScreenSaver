@@ -138,29 +138,50 @@ def test_a_theme_change_reaches_the_drawn_pixels(preview, view, page):
     assert share(after, GREEN) == pytest.approx(share(before, PINK), abs=0.03) and share(after, PINK) < 0.005
 
 
+def test_a_page_that_was_away_during_a_theme_change_comes_back_in_the_new_theme(preview):
+    """The pages not shown are out of the window, so that a colour being dragged costs one page."""
+    preview.restyle(a_theme(PINK, PINK))
+    preview.stage("settings", "accessibility")
+    preview.stage("settings", "about")
+    preview.restyle(a_theme(GREEN, GREEN))
+    back = preview.stage("settings", "accessibility")
+    assert share(back, GREEN) > 0.05 and share(back, PINK) < 0.005
+    preview.stage("settings", "display")
+    again = preview.stage("settings", "accessibility")
+    assert bytes(again.image.constBits()) == bytes(back.image.constBits())
+
+
 def test_settings_stands_on_the_photograph_which_is_blurred_only_behind_the_window(preview):
     """As on a desktop: sharp beside the window, soft where its material lets it through."""
     from ui.studio.appearance.preview_scene import backdrop_image
 
-    glass = a_theme(PINK, PINK)
-    glass["settings"]["backdrop"]["mode"] = "glass"
-    preview.restyle(glass)
-    frame = preview.stage("settings", "about", backdrop="bright").image
-    width, height = frame.width(), frame.height()
-    drawn, photograph = (np.frombuffer(image.constBits(), np.uint8).reshape(height, width, 4).astype(int)
-                         for image in (frame, backdrop_image("bright", width, height)))
-    assert (drawn[:, :, 3] == 255).all()
-    beside = np.abs(drawn[:, :, :3] - photograph[:, :, :3]).max(axis=2) == 0
+    theme = a_theme(PINK, PINK)
+    theme["settings"]["backdrop"]["mode"] = "glass"
+    preview.restyle(theme)
+
+    def drawn(backdrop: str) -> np.ndarray:
+        image = preview.stage("settings", "about", backdrop=backdrop).image
+        return np.frombuffer(image.constBits(), np.uint8).reshape(image.height(), image.width(), 4).astype(int)
+
+    dark, glass = drawn("dark"), drawn("bright")
+    height, width, _ = glass.shape
+    picture = backdrop_image("bright", width, height)
+    photograph = np.frombuffer(picture.constBits(), np.uint8).reshape(glass.shape).astype(int)
+    beside = np.abs(glass - photograph)[:, :, :3].max(axis=2) == 0
     columns = np.flatnonzero(~beside.all(axis=0))
     left, right = columns[0], columns[-1] + 1
+    assert (glass[:, :, 3] == 255).all()
     assert 0 < left < right < width and beside[:, :left].all() and beside[:, right:].all()
 
-    def detail(picture) -> float:
-        """How much neighbouring pixels differ where the window paints nothing but its surface: in its lower part."""
-        part = picture[height * 3 // 4:height * 7 // 8, left + (right - left) // 2:right - 60, :3]
-        return float(np.median(np.abs(np.diff(part, axis=1)).max(axis=2).max(axis=0)))
+    def in_window(picture: np.ndarray) -> np.ndarray:
+        return picture[height // 4:height * 3 // 4, left:right, :3]
 
-    assert detail(drawn) < 0.2 * detail(photograph)
+    def grain(picture: np.ndarray) -> float:
+        """The share of pixels that differ from their neighbour."""
+        return float(np.mean(np.abs(np.diff(in_window(picture), axis=1)).max(axis=2) > 2))
+
+    assert in_window(glass).mean() > in_window(dark).mean() + 10        # it lets the photograph through
+    assert grain(glass) < 0.5 * grain(photograph)
 
 
 def test_a_surface_not_on_the_stage_takes_the_newest_theme_when_it_is_shown_again(preview):
@@ -257,12 +278,10 @@ app.exec()
     try:
         said = studio.stdout.readline().split(maxsplit=1)
         child, folder = psutil.Process(int(said[0])), Path(said[1].strip())
-        own = psutil.Process(studio.pid)
-        for process in (*own.children(recursive=True), own):    # the interpreter behind a virtual environment's launcher
-            if process.pid == child.pid or process.pid in {part.pid for part in child.children(recursive=True)}:
-                continue
-            process.kill()
-        child.wait(timeout=10.0)
+        # A virtual environment's ``python`` only starts the interpreter: the Studio is the preview's own parent.
+        its_all = [child.parent(), child, *child.children(recursive=True)]
+        child.parent().kill()
+        assert not psutil.wait_procs(its_all, timeout=10.0)[1]
     finally:
         studio.kill()
         studio.wait(10.0)

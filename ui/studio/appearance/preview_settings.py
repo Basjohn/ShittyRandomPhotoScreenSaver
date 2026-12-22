@@ -11,6 +11,7 @@ from typing import Any
 
 from PySide6.QtCore import QRect, Qt
 from PySide6.QtGui import QBrush, QImage, QPainter, QTransform
+from PySide6.QtWidgets import QWidget
 
 from core import platform_paths
 from core.windows.dwm_corners import SYSTEM_CORNER_RADIUS, system_rounds_corners
@@ -51,6 +52,7 @@ class SettingsPreview:
         if dialog.windowHandle() is not None:       # a window never on screen does not pass its place on by itself
             dialog.windowHandle().setPosition(*_OUT_OF_REACH)
         self._dialog = dialog
+        self._parked: dict[int, QWidget] = {}
         self._sees_blur = False                     # Windows blurs what this theme's window lets through
         self._photograph: tuple[Any, QImage] | None = None
         self._behind: tuple[Any, QImage] | None = None
@@ -65,9 +67,23 @@ class SettingsPreview:
 
     def show_page(self, request: ViewRequest) -> None:
         dialog = self._dialog
-        index = dialog._tab_index_for_key(request.page)
-        if index >= 0 and dialog.content_stack.currentIndex() != index:
-            dialog._switch_tab(index, animate=False, remember=False)
+        index, shown = dialog._tab_index_for_key(request.page), dialog.content_stack.currentIndex()
+        if index < 0 or index == shown:
+            return
+        if index in self._parked:
+            self._swap(index, self._parked.pop(index)).deleteLater()
+        dialog._switch_tab(index, animate=False, remember=False)
+        self._parked[shown] = self._swap(shown, QWidget())
+
+    def _swap(self, index: int, page: QWidget) -> QWidget:
+        """Put ``page`` in the window at ``index``; what was there is out of it. A theme change restyles every widget in
+        the window: with the pages not shown outside of it, a colour being dragged costs one page, not all opened ones."""
+        stack = self._dialog.content_stack
+        before = stack.widget(index)
+        stack.insertWidget(index, page)
+        stack.removeWidget(before)
+        before.setParent(None)
+        return before
 
     def unsettled(self) -> bool:
         return False                # a widget paints what it is; what still loads repaints within the settle window
@@ -124,6 +140,9 @@ class SettingsPreview:
         dialog, self._dialog = self._dialog, None
         if dialog is not None:
             dialog.close()
+        for page in self._parked.values():
+            page.deleteLater()
+        self._parked.clear()
 
 
 __all__ = ["SettingsPreview"]

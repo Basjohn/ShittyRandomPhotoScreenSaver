@@ -26,6 +26,7 @@ from core.about_art_theme import themed_about_rgba
 from core.windows.secure_url_launcher import open_url
 from ui.settings_theme_qss import render_qss_color, render_qss_rgba255
 from ui.settings_outside_effects import with_outside_effect_note
+from ui.tabs.shared_styles import set_style_sheet
 from ui.widgets.outlined_button import OutlinedButton
 from ui.resources.assets import resource_path
 
@@ -137,6 +138,9 @@ def _theme_about_art_pixmap(source_path: str, mask_path: str) -> QPixmap:
 def _refresh_about_art_sources(dialog: "SettingsDialog") -> None:
     """Rebuild themed About artwork from original images + explicit masks."""
 
+    liquid = _SETTINGS_THEME.color("about.art.liquid")
+    if liquid == getattr(dialog, "_about_art_liquid", None):
+        return                                  # the only colour in them
     try:
         logo_path = resource_path("branding/about/Logo.png")
         logo_mask = resource_path("branding/about/Logo_LiquidMask.png")
@@ -145,6 +149,7 @@ def _refresh_about_art_sources(dialog: "SettingsDialog") -> None:
         dialog._about_logo_source = _theme_about_art_pixmap(logo_path, logo_mask)
         dialog._about_shoogle_source = _theme_about_art_pixmap(shoogle_path, shoogle_mask)
         dialog._about_last_card_width = 0
+        dialog._about_art_liquid = liquid
     except Exception:
         logger.debug("[ABOUT] Failed to theme About artwork", exc_info=True)
 
@@ -154,26 +159,26 @@ def _apply_about_theme(dialog: "SettingsDialog") -> None:
 
     content_card = getattr(dialog, "_about_content_card", None)
     if content_card is not None:
-        content_card.setStyleSheet(_about_content_card_style())
+        set_style_sheet(content_card, _about_content_card_style())
 
     blurb = getattr(dialog, "_about_blurb_label", None)
     if blurb is not None:
-        blurb.setStyleSheet(_about_blurb_style())
+        set_style_sheet(blurb, _about_blurb_style())
 
     for button in getattr(dialog, "_about_link_buttons", ()):
-        button.setStyleSheet(_about_link_button_style())
+        set_style_sheet(button, _about_link_button_style())
 
     hotkeys = getattr(dialog, "_about_hotkeys_label", None)
     if hotkeys is not None:
-        hotkeys.setStyleSheet(_about_hotkeys_style())
+        set_style_sheet(hotkeys, _about_hotkeys_style())
 
     more = getattr(dialog, "more_options_btn", None)
     if more is not None:
-        more.setStyleSheet(_about_more_style())
+        set_style_sheet(more, _about_more_style())
 
     notice = getattr(dialog, "reset_notice_label", None)
     if notice is not None:
-        notice.setStyleSheet(_about_notice_style())
+        set_style_sheet(notice, _about_notice_style())
 
 
 def build_about_tab(dialog: "SettingsDialog") -> QWidget:
