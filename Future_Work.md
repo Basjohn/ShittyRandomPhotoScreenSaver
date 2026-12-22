@@ -156,8 +156,9 @@ implementation.
 
 ### 2.5 SMP: deferred long-term work, not an active milestone (operator, 23 Nov 2026)
 
-SMP requires **renewed operator instruction** after native parity and the flip, the current product’s
-substantial QoL review, Melt Pool and Concrete Rain. Completing a prerequisite never starts M0 automatically.
+SMP requires **renewed operator instruction** after Concrete Rain, then Melt Pool (operator, 22 Dec), and the current
+product’s substantial QoL review; native parity and the flip, once named here, are done. Completing a prerequisite never
+starts M0 automatically. Read the [audit of 22 Dec](Docs/Audits/SMP_Plan_Audit_2026-12-22.md) before readmission.
 Keep all SMP implementation deferred, including `--smp`, player services, audio adapters, library, desktop profile,
 SMTC and skin packages. The [live order](Current_Plan.md) governs current-product work.
 

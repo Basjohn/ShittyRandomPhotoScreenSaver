@@ -44,6 +44,7 @@ experiments elsewhere are historical research. No player dependency follows from
 | `core/media/audio_shared_source.py::SharedCoreAudioSource` relays endpoint state, volume and mute through a shared session. | A volume event contains no decoded samples. It selects neither stream nor output clock. |
 | `core/visualizer_engine/engine_worker.py::EngineSession` drives one worker lane through `widgets/spotify_visualizer/beat_engine.py` and `audio_worker.py`. Production capture uses `utils/audio_capture.py`. | Windows system loopback can include other applications. A selected external Media provider does not isolate that application's samples. |
 | `recorded_capture.py::RecordedCaptureBackend` and `PacedPcmSource` exercise PCM in the worker. `SpotifyVisualizerAudioWorker.set_capture_backend_factory` refuses an active swap. | Replay establishes a test seam. Production source transactions, playback scheduling and audible timing still need implementation and proof. |
+| `widgets/spotify_visualizer/bar_computation.py` maps bars to fixed FFT bins and transforms the newest 2048 samples, whatever the rate. Its gains are tuned to loopback peaks of 0.14 to 0.30, after volume (read 22 Dec). | A source with another sample rate or level changes every mode's reaction. Decoded music peaks near 1.0. MC's ring cannot be laid out before the tap's rate, level and place in the chain are decided ([audit F2](../../Audits/SMP_Plan_Audit_2026-12-22.md)). |
 | `core/application_services.py` provides generation-fenced leases. `core/visualizer_engine/packet_mailbox.py` carries Visualizer frame publications to the native reader. | An empty service catalogue supplies no player. Reusing a frame mailbox as the audio output queue would couple playback to rendering. |
 
 Recheck these paths at admission with [P2–P4](Reentry.md). Do not widen the frame ABI now. At M3 identify
@@ -73,8 +74,10 @@ its first line, so M2 and M3 integrate it rather than port to it.
   - An audio-packet hash: the content identity M2 and M4 use to follow a moved, renamed or retagged file.
   - EBU R128 loudness per track and album, from which §13's ReplayGain is computed for untagged files.
   - Seek-bar waveform peaks and artwork thumbnail decode, off every GUI thread.
-  - The analysis tap's producer: a non-blocking shared-memory SPSC ring, proven at MC with a test reader. M3 connects
-    it to the existing Visualizer worker through §2's source transaction; MC changes no reactivity.
+  - The analysis tap's producer: a non-blocking shared-memory ring with one writer and several readers (every client's
+    Visualizer worker reads the same music, [Reentry §2A](Reentry.md#2a-one-player-per-user-session)), proven at MC with
+    test readers. M3 connects it to the existing Visualizer worker through §2's source transaction; MC changes no
+    reactivity.
   - Linux: PipeWire shared output behind the same output seam. Exclusive mode is shown as unavailable on Linux.
 - [ ] **Threads.** The render thread registers with MMCSS "Pro Audio". PCM moves through preallocated lock-free SPSC
   rings. State reaches Python through an OS event wrapped in `QWinEventNotifier` (Linux: `QSocketNotifier` on an
@@ -176,10 +179,11 @@ even when the Visualizer is parked or absent. The renderer owns only presentatio
 ### 4.1 Service/queue contracts
 
 **Native-first output decision:** SMP does not construct a `QMediaPlayer`, `QAudioOutput`, `QAudioSink` or
-`QAudioBufferOutput` playback pipeline, even provisionally. The first audible M3 slice uses a native C++ engine and
-Windows WASAPI event-driven output, with buffer period, sample format and device latency negotiated and measured on real
-hardware. Qt Quick/PySide6 remains the UI and application-service control layer, not the audio clock or buffer delivery
-mechanism. See the [analysis transaction](#2-pcm-analysis-source-seam-admit-and-implement-with-smp-m3) above.
+`QAudioBufferOutput` playback pipeline, even provisionally. The first audible slice (MC's slice 1) uses a native C++
+engine and Windows WASAPI event-driven output, with buffer period, sample format and device latency negotiated and
+measured on real hardware. Qt Quick/PySide6 remains the UI and application-service control layer, not the audio clock or
+buffer delivery mechanism. See the [analysis transaction](#2-pcm-analysis-source-seam-admit-and-implement-with-smp-m3)
+above.
 
 Define small interfaces first (illustrative, not new business superclasses): `PlaybackService` (output, commands, state
 and exactly-once retirement), `QueueController` (ordered track references, shuffle/repeat/history), `LibraryRepository`
@@ -198,8 +202,11 @@ from window and display lifetime.
 - [ ] **Decoding is delegated, not rewritten:** call pinned, audited FFmpeg libraries (`libavformat`/`libavcodec` and
       needed format conversion) directly from C++ decode workers. No Python `subprocess` player, Python-side PCM pump or
       Qt Multimedia decoder in the critical path. Put codec-specific padding, seek and stream format behind a small
-      replaceable native decoder interface; do not implement our own MP3/FLAC/AAC decoders. Review FFmpeg LGPL/GPL build
-      selections and bundled DLL reachability for frozen builds.
+      replaceable native decoder interface; do not implement our own MP3/FLAC/AAC decoders. Every product already ships
+      FFmpeg, as Qt Multimedia's libraries for the app's own sounds (PySide6 6.12.1: FFmpeg 9.0.2, LGPL, read 22 Dec),
+      and `tools/third_party_notices.py` refuses a GPL build and two versions in one product. Settle at M0 whether the
+      player uses those libraries ([audit F5](../../Audits/SMP_Plan_Audit_2026-12-22.md)); a second set
+      of another version fails the build.
 - [ ] **Real-time boundary:** the native engine owns the audio device clock, sample-frame positions,
       bounded/preallocated PCM queues, prebuffered next-track data and native DSP scheduling. The WASAPI render service
       must never acquire the GIL, call Qt/Quick, wait for the decoder/Visualizer, perform file or network I/O,

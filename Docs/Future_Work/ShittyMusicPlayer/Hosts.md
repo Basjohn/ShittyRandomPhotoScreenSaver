@@ -70,7 +70,10 @@ Deferred
       Otherwise SMP silently receives Normal defaults or isolated test-profile storage.
 - [ ] Settings profile, runtime host and frozen build flavour are three independent axes. New entrypoint calls shared
       core initialisation/service registration but **never** starts/screensaver engine just to paint a music library. No
-      `--dev` env special case, no separate defaults file hardcoded by UI, no duplicate SettingsManager.
+      `--dev` env special case, no separate defaults file hardcoded by UI, no duplicate SettingsManager. Today this
+      needs a step of its own first: settings, threads, events, workers, services, the pause owner and display power are
+      all created by `engine/screensaver_engine.py::ScreensaverEngine`, whose module imports the display manager,
+      picture queue and sources ([audit F3](../../Audits/SMP_Plan_Audit_2026-12-22.md)).
 - [ ] Shared non-settings data root contains DB/artwork/theme/preset stores intentionally common to Dashboard/SMP, with
       atomic multi-process writes; separate SMP settings directory holds player-window position, pane arrangement,
       source preference, output device, display target, playlist selection and app theme/layout choices as decided. Keep
@@ -81,7 +84,8 @@ Deferred
       screensaver screens or subreddit/mail/Steam families merely for shared registry/Settings UI. Package reachability
       audits confirm excluded code only where truly absent; keep the required Qt Quick/rendering substrate and
       explicitly package the pinned native audio engine, FFmpeg decoder libraries and WASAPI integration without
-      importing Qt Multimedia for playback.
+      importing Qt Multimedia for playback. (Qt Multimedia, and FFmpeg with it, is in every payload today for the app's
+      own small sounds.)
 - [ ] Build Foundry/Runner/installer definitions are updated **only after** runtime tests pass. Use the authorised
       release route in [Verification](Verification.md).
 

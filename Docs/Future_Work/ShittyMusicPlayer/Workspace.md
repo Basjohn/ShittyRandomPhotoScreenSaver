@@ -171,8 +171,10 @@ or lacks safe headroom, **fail/skip visibly** rather than writing to SSD or real
 
 - [ ] `LibraryRepository` owns the database above display generations. Choose one **local-disk** shared non-settings
       database root under SRPSS, with isolated `StorageRoot` for tests; the existing `%APPDATA%/SRPSS/` path is a
-      candidate to audit against local/roaming and WAL constraints at M0. Do not put the live WAL database on a network
-      filesystem even when media files live there. Keep theme/layout/profile preferences out of library tables.
+      candidate to audit against local/roaming and WAL constraints at M0. It is the roaming root
+      (`core/settings/storage_paths.py`); `core/platform_paths.py::user_local_root` names the local one. Do not put the
+      live WAL database on a network filesystem even when media files live there. Keep theme/layout/profile preferences
+      out of library tables.
 - [ ] Versioned normalized model: stable track ID independent of file path; separate source-file
       location/stat/fingerprint/availability and original tag/provenance records; a fast, flattened **resolved display
       projection** for grid/list queries. Model artists/album artists/multiple credits, albums/disc editions, genres,

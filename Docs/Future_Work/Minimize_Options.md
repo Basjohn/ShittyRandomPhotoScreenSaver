@@ -99,9 +99,9 @@ The facts all four share:
 - [CODE] The Settings session already moves the windows out of the topmost band (R-279, `window.py:177-194`,
   `core/windows/window_band.py:44-50`). It is native only: nothing is re-created, moved or activated.
   `set_topmost(False)` puts a window at the top of the normal band, not the bottom.
-- SMP's own host is a normal window, focusable, with a taskbar entry, and minimizable
-  (`Docs/Future_Work/ShittyMusicPlayer/Hosts.md:60`). SMP's Minimize may therefore belong to that host, not to these
-  frameless display windows.
+- SMP's own host is a normal window, focusable, with a taskbar entry, and minimizable ([Hosts
+  §8.2](ShittyMusicPlayer/Hosts.md#82-real-desktop-ui-and-pane-geometry)). SMP's Minimize may therefore belong to that
+  host, not to these frameless display windows.
 
 ## 4. The options
 
@@ -160,8 +160,11 @@ Restore builds a new generation through the path that topology changes and a reb
 - **Against:**
   - Restore is a full start: the first frame and the startup reveal's fade, not an instant show of the frozen frame.
   - Widget state that lives in the generation reloads. The cost is unmeasured: weather, feeds and media state.
-- **Unknown:** [UNKNOWN] How long a restore takes on this machine against the startup reveal's deadline, and whether
-  the engine can hold a generation-less state (no displays) without its zero-display paths treating it as a failure.
+- **Known since 22 Dec:** [CODE] the engine already runs with no display at all when no selected screen is connected:
+  `DisplayManager.initialize_displays` admits the empty selection and returns 0 (`is_selection_suspended`), and
+  `ScreensaverEngine.start` goes on running and waits for a topology change. Whether Minimize may enter that state on
+  purpose is a design question, not an unknown.
+- **Unknown:** [UNKNOWN] How long a restore takes on this machine against the startup reveal's deadline.
 
 ### D. Leave the topmost band (stay mapped, drop behind)
 
