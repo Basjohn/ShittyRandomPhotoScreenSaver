@@ -31,6 +31,7 @@ def main() -> int:
     ask.add_argument("--waves", nargs="*", default=[], help="the voice's waves: age,strength")
     ask.add_argument("--hits", nargs="*", default=[], help="strikes: x,z,strength,age")
     ask.add_argument("--leaves", nargs=2, type=float, default=[0.5, 0.4], help="how many lie and float, how many are in the air (0..1)")
+    ask.add_argument("--window", nargs=2, type=float, default=[0.0, 0.0], help="who stands in the lit window (the place in concrete_window.SILHOUETTES) and how far it leans, in degrees")
     ask.add_argument("--play", type=Path, help="a JSON list of whole frames, each {name, member: numbers}: drawn after --frames, the kept street the same")
     ask.add_argument("--cold", nargs="*", default=[], help="packs the driver must compile anew (a number of theirs changed), to time that")
     ask.add_argument("--method", choices=("dlss", "fsr"), help="the Render Method: drawn at two thirds and brought to size by it")
@@ -74,7 +75,7 @@ def main() -> int:
     hits = [float(v) for one in args.hits for v in one.split(",")]
     rows = rain.band_rows(size, args.megapixels)
     record = {**rain.plan_values(size, rows, 1, args.samples), **HOME, "u_street_ground": [1.0, 0.0, 0.0, 0.0], "u_water": [0.0] * 4,
-              "u_pour": [0.0] * 4, "u_lamp_light": [1.0] * 32, "u_strikes": hits + [0.0] * (4 * STRIKES - len(hits)), "u_waves": waves + [0.0] * (4 * WAVES - len(waves)), "u_leaves": [*args.leaves, 0.0, 0.0], "u_show": [0.6, 0.085, 0.0, 0.0], rain.STEP: 0,
+              "u_pour": [0.0] * 4, "u_lamp_light": [1.0] * 32, "u_strikes": hits + [0.0] * (4 * STRIKES - len(hits)), "u_waves": waves + [0.0] * (4 * WAVES - len(waves)), "u_leaves": [*args.leaves, args.window[0], math.radians(args.window[1])], "u_show": [0.6, 0.085, 0.0, 0.0], rain.STEP: 0,
               rain.STREET_GROUPS + "_x": -(-size[0] // 8), rain.MIRROR_GROUPS + "_x": -(-size[0] // 16)}
     if args.view:
         yaw, pitch, *moved = (float(v) for v in args.view.split(","))

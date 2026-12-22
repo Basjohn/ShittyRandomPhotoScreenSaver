@@ -235,6 +235,8 @@ vec3 houseSpace(vec3 p) { vec3 q = vec3((p.x - 1.1) / OFF - 2.25, p.y / OFF, p.z
 // Its windows stand 2.9 apart in two rows; w: from the middle of the nearest one, which: how far along the front, and its row.
 vec3 windowAt(vec3 q, out ivec2 which) { which = ivec2(int(clamp(round(-(q.x + 1.95) / 2.9), 0.0, 6.0)), q.y > 4.12 ? 1 : 0); return q - vec3(-1.95 - 2.9 * float(which.x) + (which == ivec2(1, 0) ? 40.0 : 0.0), which.y == 1 ? 5.55 : 2.72, 0.0); }      // the second stands walled up
 float litAt(ivec2 which) { return which == ivec2(0, 0) ? 1.0 : which == ivec2(2, 0) ? 0.40 : which == ivec2(2, 1) ? 0.34 : which == ivec2(4, 1) ? 0.26 : which == ivec2(4, 0) ? 0.07 : 0.0; }
+const float REVEAL = 0.18; const vec2 WINDOW_HALF = vec2(0.60, 0.86); const vec4 FIGURE[2] = vec4[2](vec4(-0.12, -1.06, 0.94, 0.030), vec4(-0.13, 0.02, 1.08, 0.026));      // the lit window's glass; each figure's place in it, its size, how soft its edge
+vec3 atWindow(vec3 eye, vec3 v, float behind) { vec3 o = houseSpace(eye), w = houseSpace(eye + v) - o; float t = (0.18 + behind - o.z) / w.z; vec3 q = o + w * t; return vec3(q.xy - vec2(-1.95, 2.72), t); }      // right and up from its middle, and how far
 const vec3 LIT_WINDOW = vec3(-1.95, 2.72, 0.0), DOOR = vec3(0.0, 1.72, 2.95);
 // The blocks round the crossing: middle x and z, half width, height, half depth; their storeys and windows are cut, not painted.
 const int TOWERS = 5;
