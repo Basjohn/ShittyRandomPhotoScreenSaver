@@ -82,9 +82,11 @@ Source Place, Source Length; and with the music: Amount, Rise and Curl from quie
 - [~] The primitive, Waveform's half and `tests/test_waveform_smoke.py`: the same clock and the same picture at any
   frame rate, a spot never stops, a dropped frame leaves no gap, and with Smoke off its other settings change no pixel.
 - [~] Controls, their needs and the Studio's section; Smoke Signals (Waveform Preset 13) authored beside its plate.
-  Two audits (6 and 7.5, then 7 against the plate and 8 on its own), and the faults of the second are since mended: a
+  Three audits: 6, 7, then 7.5 against the plate and 8 on its own. Mended since the second: a
   fold fades over most of its bend, a wick whose ribbon is gone dies down instead of stopping, and the floor is one wet
   road (Puddles at full now covers all of the ground).
+- [ ] Crumpled folds finer than a pixel sparkle a little at 1600 x 900 (4K is clean): many small faces fall on one pixel
+  and each burns by itself. Fading the threads squeezed along the flow changed nothing.
 - [x] Cost at 4K (above).
 - [x] The older presets' stores: every record and all 5,479 pictures of both branches and the canonical run identical.
 - [x] Travel both ways, travel stopped, a resize, a hitch and a very long gap: no sheet is drawn from an old place to a
