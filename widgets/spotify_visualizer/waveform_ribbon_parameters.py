@@ -120,7 +120,7 @@ class CompiledWaveformSettings:
                                              'fog_variation','fog_drift')),
                  {'Low':96,'Medium':128,'High':160}[tier],{'Low':32,'Medium':24,'High':16}[tier])
         floor=(tuple(span(key) for key in ('floor_reflection','floor_brightness','floor_wetness','floor_streak',
-                                           'floor_column')),
+                                           'floor_column','floor_ripples')),
                linear_colour(read('floor_tint')),
                dict(reflects=max(read('floor_reflection'))>0.,style=str(read('floor_style')),glow_limit=float(read('floor_glow_limit')),
                     spread_most=max(float(v) for v in read('floor_streak')),hue=float(read('floor_colour')),
@@ -128,7 +128,8 @@ class CompiledWaveformSettings:
                     light_reach=float(read('floor_light_reach')),light_far=float(read('floor_light_far')),
                     contrast=self.base.floor.contrast*float(read('floor_texture')),
                     shading=self.base.floor.shading*float(read('floor_texture')),
-                    give=float(read('floor_give'))))
+                    give=float(read('floor_give')),puddles=float(read('floor_puddles')),
+                    puddle_size=float(read('floor_puddle_size')),puddle_edge=float(read('floor_puddle_edge'))))
         sparks=tuple(span(key) for key in ('spark_size','spark_lifetime','spark_drift','spark_rise','spark_light',
                                            'spark_white')) if read('sparks_enabled') else None
         strays=tuple(span(key) for key in ('strand_length','strand_reach','strand_chance','strand_count',
@@ -163,11 +164,11 @@ class CompiledWaveformSettings:
             fog=replace(self.base.fog,density=pair(density,passage),clearance=pair(clearance,passage),
                 height=pair(height,passage),softness=pair(softness,passage),light=pair(light,passage),
                 noise=pair(variation,passage),drift=pair(drift,passage),slices=slices,cell=cell)
-        (reflection,brightness,wetness,streak,column),tint,static=floor_plan
+        (reflection,brightness,wetness,streak,column,ripples),tint,static=floor_plan
         floor=replace(self.base.floor,reflection=pair(reflection,passage),
             albedo_gain=pair(brightness,passage),tint=tint,f0=pair(wetness,passage),
             streak=(pair(streak,passage),*self.base.floor.streak[1:]),
-            column=(pair(column,passage),*self.base.floor.column[1:]),**static)
+            column=(pair(column,passage),*self.base.floor.column[1:]),ripples=pair(ripples,sparkle),**static)
         sparks=None
         if sparks_plan is not None:
             size_span,lifetime,drift,rise,light,white=sparks_plan

@@ -70,7 +70,6 @@
         ],
         "bubble_gradient_semantics_version": 2,
         "bubble_group_drift": true,
-        "bubble_growth": 5.0,
         "bubble_input_gain": 0.75,
         "bubble_kick_lane_gain": 0.8,
         "bubble_manual_floor": 0.3,

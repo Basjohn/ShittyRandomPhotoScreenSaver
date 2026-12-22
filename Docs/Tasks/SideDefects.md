@@ -22,3 +22,6 @@ pair) are in the [Watchlist](Watchlist.md).
       `borderless_on` differs at 0.06 % of its edge pixels between the GL and native hosts. The shipped `manifest.json`
       generation labels name the old host. Owner: the next onboarding media regeneration, proposed to the operator
       first.
+- [ ] **Stair-stepped sheet edges on Waveform's ribbons (22 Dec, Visual Auditor, seen on Bead Me Up at 1600x900).** The
+      lower edge of a steep sheet shows steps under the rim where a bright strand crosses it. Old and new builds alike.
+      Owner: Waveform's ribbon shader, with the bead's next pass.

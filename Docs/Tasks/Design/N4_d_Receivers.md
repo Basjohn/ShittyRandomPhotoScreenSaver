@@ -58,11 +58,20 @@ Rain-Slick Floor, Probe Room and Shoreline proof-preset compositions.
     concrete, rough and lit by the ribbons, with next to no reflection, so a reflected arc breaks at the water's edge as
     the plate shows.
   - *Music.* Ripples alone: a steady level and a beat's burst, each its own control. Pools, edges and stones never move.
-  - *Controls.* Puddles (0: off, and the program is today's), Puddle Size, Edge, Ripples, Ripple On Beat.
+  - *Controls.* Puddles (0: off, and the picture is today's), Puddle Size, Shore Roughness, Ripples (quiet to beat, one
+    range like every other such pair).
   - *Limits.* The floor's program has its mirror picture already on Vulkan; the field is drawn once into the floor cache
     (ABI 60) while the camera holds. Ceiling: 0.4 ms at 4K over the same scene with Soft Mirror, still camera; 0.7 ms
-    turning. OpenGL draws the floor without puddles and the Studio says why.
+    turning. OpenGL shares the shader and draws them too, with Streaks.
   - *Judged by* the plate beside it, whole shape first, and the operator's "car lights over wet asphalt".
+- [~] **Built 22 Dec, a candidate** (`rendering/gl_programs/wet_ground.py`, `puddle_values` in `waveform_plan.py`), with
+  **Preset 12 Rain Slick**: lime and violet ribbons, Soft Mirror, Puddles 62%. Stills in
+  `.artifacts/evidence/visualizers/waveform_ribbon/rain_slick/20261222/`. What the pictures taught:
+  - Grey dry ground beside black water reads as camouflage. Dry ground stays dark and shows itself by glints.
+  - One bright line round every pool reads as a map. The shore catches light only where the grain faces it.
+  - A crisp Mirror with ripples breaks into islands; a little softness turns the same ripples into light on water.
+  - Owed: the cost at 4K, still and turning, on a quiet GPU. The field is worked out per pixel each frame; drawing it
+    once into the floor cache waits for that number.
 - [ ] Implement the [demonstration controls and review](README.md#shared-proof-for-primitive-sheets) for wet/dry
   material, placement and independent sustained/transient breakup. Prove moving ribbons change their reflections while
   puddles stay fixed through pan and music. Reject sliding highlights, black mirror patches and lost dry texture.
