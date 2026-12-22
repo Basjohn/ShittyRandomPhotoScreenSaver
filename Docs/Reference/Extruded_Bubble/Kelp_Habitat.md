@@ -173,9 +173,11 @@ Light the valley is drawn. The habitat's own texts are used with these parts of 
 - **Ground and stand.** `ground` and `plants` run the shelf's `kelpBank` (a ledge that rises gently away from the eye to
   a worn far edge in bays, then goes down in steps to a reef far out) and `kelpRocks` (the ground's fall behind the
   broken front, and the rubble there). Up to 24 stalks grow from the one crevice there, two blades each at most, and
-  Kelp Density covers that stand. A stalk runs on up into its first blade and is that blade's midrib (`stalkAt`), so
-  nothing can come apart between them. A blade turns over half a turn at a time, quickly, so it is a ribbon with folds
-  in it.
+  Kelp Density covers that stand (the preset grows six). Each has a place in the stand's fan (`stand`, 0 upright to 1
+  furthest over), which sets its lean, its curl and which way its shadow turns, so the ribbons keep apart and all go
+  down the current. A stalk runs on up into its first blade and is that blade's midrib (`stalkAt`), so nothing can come
+  apart between them. A blade is a narrow helix that dwells a little on its broad side, so it is a twisting ribbon with
+  folds in it.
 - **The broken front is slabs, not ground** (`extruded_bubble_shelf_slabs`, 14 of them, `SLAB_LIST`). A height field has
   one height a place: no undercut, and every upright face drawn out into streaks. Each slab is a field in space (six
   worn faces, beds set back one from another, a hollowed foot, flakes, pits) whose surface one compute entry finds along
@@ -183,6 +185,11 @@ Light the valley is drawn. The habitat's own texts are used with these parts of 
   scene's with the ground's own fragment, whose noises and relief are laid on from three sides, and the map's. Past
   the last slab the ground eases into a long slope: a steep side of it would be a bare, streaked wall. Detail
   finer than the points' spacing round a slab (about 3 cm) belongs in the fragment, or it comes out as flutes.
+- **Joints** (`ledgeJoints`) carry the break on from the slabs: uneven blocks along the front, each a little sunk or
+  tipped, that die out further in and come again along the far rim (`ledgeBroken`). Neighbours are worn to one level
+  where they meet, over about 0.3 units, because the ground's grid is 0.06 apart and a sheer step comes out as teeth.
+  The ground looks two blocks each way for the nearest, since a missed one is such a step; the draw looks one, for the
+  dark line in an open joint, and draws none on a facet that stands up.
 - **One current** (`current_way`, a candidate of 22 Dec): where Stream Direction carries the bubbles across the world,
   or to the right when the stream rises straight up. The kelp leans and trails down it, the surface's waves travel down
   it, in the picture and in the bubbles' mirror cube (`uSurfaceWay`), and so does the net of light on the ledge. Nothing

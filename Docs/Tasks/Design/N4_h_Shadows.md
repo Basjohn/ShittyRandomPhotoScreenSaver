@@ -19,6 +19,7 @@ light. Shadow Theatre (Waveform's strands, see-through) and Canopy Cut (kelp on 
 - [Two directional studies](#two-directional-studies)
   - [Canopy Cut, fourth stage](#canopy-cut-fourth-stage)
   - [Canopy Cut, fifth round](#canopy-cut-fifth-round)
+  - [Canopy Cut, sixth round](#canopy-cut-sixth-round)
 
 ## Scope and status
 
@@ -457,6 +458,32 @@ for the independent audit to score.
 - [~] **The valley's surface goes its kelp's way** (Kelp Cathedral and its soft-focus twin; every other preset draws the
   same to the pixel). It came straight at the eye (0.00, +0.13) while the kelp leans right, and now goes right (+0.13,
   0.00), as fast as before. The note that it went left was read from the text of another kind of water.
-- [ ] **For their own modes**: a dot product past 1 gives a black pixel in `scene3d.py` (`sceneShade`, line 311;
-  `sceneEnvironmentLight`, line 334) and `extruded_spectrum_program.py` (`fresnel`, line 445). Cure:
-  `max(1.0 - dot, 0.0)` under the power.
+- [~] **For their own modes**: done in the [sixth round](#canopy-cut-sixth-round).
+
+### Canopy Cut, sixth round
+
+From the audit of the fifth round (6.5 of 10 against the plate, 7 on its own). All candidates of 22 Dec.
+
+- [~] **The stand is six slender ribbons in a fan**, each a true helix, longer and half as wide, with open water between
+  them. Each has its place in the fan (`stand`), from nearly upright to far down the current, so none bows against it at
+  3, 6 or 12 s or under the loud test music. The sun through them is olive and gold, their folds dark.
+- [~] **Their shadows fan out from the foot**, in the lenses the twist itself makes: plain from the side and behind,
+  less from home, where the nearest still run flatter than the plate's.
+- [~] **The ledge is one rock**: joints run on from the slabs into it (`ledgeJoints`), as blocks a little sunk or
+  tipped, and die out further in; the far rim is broken too. The light on it is warmer, its hollows darker.
+- [~] **Gone**: the black rectangle under the middle slab (its points missed the hollowed foot and closed over nothing);
+  streaks down the slabs' lips (fine relief where the sun only grazes); dark specks along a shadow's edge (stone read
+  as shading itself); beads drawn as tilted ellipses at the picture's edge; the one line all bead chains began along.
+- [~] **The far reef** is a long broken ridge that runs out instead of ending, deeper in the haze.
+- [~] **The sun** is small, with the surface dark and glittering round it.
+- [~] **A dot product past 1** no longer blackens a pixel in `sceneShade`, `sceneEnvironmentLight` and Extruded
+  Spectrum's `fresnel`. Exploding Tiles at seven moments and Extruded Spectrum's resting bars in four presets draw the
+  same to the pixel, as do Extruded Bubble's presets 1 to 10.
+- [ ] **Still short of the plate**: the three middle ribbons cross each other low down and at 3 s; the reef is a
+  silhouette with no relief of its own; a broken step in the ledge can still show one flat facet close to.
+- [ ] **FSR's pale fringes on blade edges** are as they were: recorded, not worked on.
+- [ ] **Cost at 4K**: to be timed by the lead. Expected down in the stand (six stalks for more), up a little in the rock
+  (joints) and in the one-time settling of the ground and the slabs.
+- [ ] **Side defect, not from this work**: `ui/studio/waveform_recorded_inputs.py`, `_on_finished` reads a `QProcess`
+  that went with the application when a tool quits while a clip is being analysed (a traceback at exit, nothing lost).
+  `_on_error` has the guard it needs (`shiboken6.isValid`).

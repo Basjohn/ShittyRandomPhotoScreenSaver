@@ -170,6 +170,10 @@ void main() {
             // Rising, the small ones flatten and roll: no two lie alike.
             float roll = 6.2831853 * fract(vExtra.x * 53.7);
             float flat_ = mix(1.0, mix(1.9, 1.18, smoothstep(1.9, 4.5, pixels * size)), fract(vExtra.x * 97.3));
+            if (uOpenSun > 0.0) {                          // in calm clear water they are round, to the picture's very edge
+                at = (ray.xy / ray.z - vSphere.xy / vSphere.z) * vSphere.z / (vSphere.w * size);
+                flat_ = 1.0 + 0.22 * (flat_ - 1.0);
+            }
             vec2 over = vec2(cos(roll), sin(roll));
             at += over * dot(at, over) * (flat_ - 1.0);
             float round_ = max(pixels * size, 0.8), r = length(at), lean = glassLean(at, r, side), wide = smoothstep(1.9, 3.4, round_);

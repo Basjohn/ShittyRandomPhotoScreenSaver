@@ -370,7 +370,7 @@ void beadInstance() {
         }
         if (uBirthFloor.w > 0.0) {               // nothing under the ground or half through it: they come in over it
             float over = p.y - px - uBirthFloor.x - dot(uBirthFloor.yz, p.xz), eyeOver = uEye.y - uBirthFloor.x - dot(uBirthFloor.yz, uEye.xz);
-            vOpacity *= smoothstep(0.0, uBirthFloor.w, over);
+            vOpacity *= smoothstep(0.0, uBirthFloor.w, over - 3.6 * uBirthFloor.w * beadRandom(chain, 48u) * beadRandom(chain * 977 + k, 49u));   // no line they all start from
             if (over < eyeOver) {                // nor against it: a speck of light before the rock looks printed on it
                 vec2 meets = uEye.xz + (p.xz - uEye.xz) * (eyeOver / (eyeOver - over));
                 vOpacity *= 1.0 - smoothstep(-1.5, 1.0, min(meets.y + uBirthEdge.x + uBirthEdge.y * max(meets.x, 0.0) + uBirthEdge.z * min(meets.x, 0.0), uBirthEdge.w - meets.y));

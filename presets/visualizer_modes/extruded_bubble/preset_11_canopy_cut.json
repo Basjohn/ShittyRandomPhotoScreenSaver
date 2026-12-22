@@ -102,7 +102,7 @@
                     255
                 ],
                 "extruded_bubble_kelp_current": 0.5,
-                "extruded_bubble_kelp_density": 0.34,
+                "extruded_bubble_kelp_density": 0.25,
                 "extruded_bubble_kelp_flutter": 0.5,
                 "extruded_bubble_kelp_glow": 0.9,
                 "extruded_bubble_kelp_ground": "Shelf",

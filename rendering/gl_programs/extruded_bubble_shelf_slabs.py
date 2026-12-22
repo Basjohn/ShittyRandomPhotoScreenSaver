@@ -96,7 +96,7 @@ float slabField(Slab s, vec3 q) {
             ivec3 c = home + ivec3(i % 3, (i / 3) % 3, i / 9) - 1;
             uint key = uint(c.x + 512) * 0x8da6b343u ^ uint(c.y + 512) * 0xd8163841u ^ uint(c.z + 512) * 0xcb1ab31fu;
             vec3 at = vec3(c) + 0.5 + 0.6 * (vec3(kelpRandom(key, 877u), kelpRandom(key, 879u), kelpRandom(key, 881u)) - 0.5);
-            d = slabMost(d, (many * mix(0.16, 0.46, kelpRandom(key, 883u)) - length((g - at) * vec3(1.0, 1.35, 1.0))) / 5.5, 0.022);
+            d = slabMost(d, (many * mix(0.18, 0.46, kelpRandom(key, 883u)) - length((g - at) * vec3(1.0, 1.35, 1.0))) / 5.5, 0.022);
         }
     }
     return d;
@@ -116,20 +116,24 @@ void main() {
     float reach = length(s.size) * 1.5;
     for (int i = 0; i < 24; ++i) reach -= slabFaces(s, vec3(way.x * reach, -0.5, way.y * reach)).x;
     const float LIP = 0.42;
-    const int TOP = 24, OVER = 20;
+    const int TOP = 20, OVER = 30;
     float inner = max(reach - LIP, 0.2 * reach);
+    float from = 1.5;
     vec3 pivot, ray;
     if (ring < TOP) {
         float r = float(ring) / float(TOP);
         pivot = vec3(way.x * inner * r, -LIP, way.y * inner * r); ray = vec3(0.0, 1.0, 0.0);
     } else {
         float over = clamp(float(ring - TOP) / float(OVER), 0.0, 1.0) * 1.5707963, fall = max(float(ring - TOP - OVER), 0.0) / float(SLAB_RINGS - 1 - TOP - OVER);
-        pivot = vec3(way.x * inner, -LIP - (s.lies.w - LIP) * fall, way.y * inner); ray = vec3(way.x * sin(over), cos(over), way.y * sin(over));
+        // Under the lip the foot is hollowed far in: looked for from as deep as that.
+        float deep = mix(inner, 0.25 * reach, smoothstep(0.0, 0.18, fall));
+        from += inner - deep;
+        pivot = vec3(way.x * deep, -LIP - (s.lies.w - LIP) * fall, way.y * deep); ray = vec3(way.x * sin(over), cos(over), way.y * sin(over));
     }
     pivot.y += dot(pivot.xz, s.lies.yz);
-    float far = 1.5, step_ = 0.0;
+    float far = from, step_ = 0.0;
     vec3 q = pivot + ray * far;
-    for (int i = 0; i < 72 && far > 0.0; ++i) {
+    for (int i = 0; i < 110 && far > 0.0; ++i) {
         step_ = slabField(s, q);
         if (step_ < 0.0015) break;
         far -= max(0.55 * step_, 0.002);
