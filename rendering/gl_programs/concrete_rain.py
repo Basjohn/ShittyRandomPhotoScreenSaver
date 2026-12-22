@@ -65,7 +65,7 @@ void main() {
     if (p.y < 0.02) { hide(); return; }
     vec2 gust = p.xz * 0.35 + vec2(0.5, 0.2) * u_water.x; float curtain = smoothstep(0.25, 0.75, 0.65 * vnoise(gust) + 0.35 * vnoise(gust * 2.7 + 9.0));      // rain comes in curtains
     float bold = mix(0.16, BOLD.y, pow(way_.x, BOLD.x)) * mix(BOLD.z, 1.0, smoothstep(3.0, 8.0, away)) * mix(0.46, 0.44, smoothstep(1.5, 6.0, away)) * mix(1.0, 0.30, smoothstep(7.0, 20.0, away)) * smoothstep(0.5, 6.0, away + 1.5) * mix(0.45, 1.25, curtain);
-    vec3 way = normalize(vec3(0.012 + 0.03 * (curtain - 0.5) + 0.060 * (way_.y - 0.5), -1.0, 0.01 + 0.03 * (way_.z - 0.5))), q = p - way * pace * mix(0.014, 0.040, r.z * r.z) * RAIN.y * (1.0 + 0.4 * downpour()) * clamp(away / 5.0, 0.30, 1.6), v = p - u_street_eye.xyz; float far = length(v); v /= far;
+    vec3 way = normalize(vec3(0.012 + 0.03 * (curtain - 0.5) + 0.060 * (way_.y - 0.5), -1.0, 0.01 + 0.03 * (way_.z - 0.5))), q = p - way * pace * mix(0.014, 0.040, r.z * r.z) * RAIN.y * (1.0 + 0.4 * downpour()) * clamp(away / 5.0, 0.30, 1.6), v = p - u_street_eye.xyz; float far = length(v); v /= far; if (STANDING > 0.0) q = p - way * min(length(p - q), 0.050 * away);
     float thin = stroke(pixelOf(q), pixelOf(p), mix(0.00040, 0.00085, r.y) * RAIN.x * mix(3.2, 2.0, smoothstep(1.5, 6.0, away)) * (1.0 + 0.10 * far) / far * u_street_eye.w * u_street_size.x);
     vec3 light = dropLight(p, v, vec4(1.0), vec4(1.0)) + VEIL * vec3(0.0045, 0.0053, 0.0058) * (0.4 + 0.9 * way_.y); light = mix(light, dot(light, vec3(0.33)) * vec3(0.97, 1.0, 1.02), mix(0.95, 0.50, smoothstep(0.25, 0.90, light.r))) * min(1.0, 0.42 / max(light.r, 1e-4)); vLight = vec4(light * thin * shown * bold * RAIN.z * (1.0 + 1.2 * downpour()) * (0.75 + 1.5 * u_pour.z * step(0.6, way_.z)) * smoothstep(0.7, 1.8, away) * clear(far), far);
 }
@@ -98,8 +98,8 @@ void main() {
     vec3 r = roll(whole * 16 + part, turn, 84), light = dropLight(foot + vec3(0.0, 0.03, 0.0), v, ra, rb) * clear(skin.w) * shown * lit; if (whole >= first && whole < first + POUR_SPLASHES) light = mix(light, dot(light, vec3(0.33)) * vec3(0.90, 1.0, 1.08), 0.7); float scale = u_street_eye.w * u_street_size.x / skin.w, t = age / lasts;
     if (part == 0 && whole < first + POUR_SPLASHES) { hide(); return; }      // the hits' crowns and the pipe's foam are ``concrete_thrown``'s
     if (SPLASH.z > 0.0 && part == 0) {      // on standing water: one crown, drawn whole by the fragment (2 + which + how far on)
-        float big = smoothstep(0.70, 1.7, strong); if (big <= 0.0 && r.z > 0.45) { hide(); return; } float R = max(mix(0.016, 0.034 * strong, big) * mix(0.75, 1.3, r.x) * scale, 1.4); vec2 corner = vec2(gl_VertexIndex & 1, gl_VertexIndex >> 1) * 2.0 - 1.0, to = pixelOf(foot) + vec2(corner.x * 1.7, -(corner.y + 0.6)) * R;
-        vPlace = vec3(corner, 2.0 + floor(r.y * 60.0) + clamp(t / 2.2, 0.01, 0.99)); vPixel = to; gl_Position = uMatrix * vec4(to / u_street_size.xy * u_resolution, 0.0, 1.0); vLight = vec4(light * mix(0.55, 1.25, big) * mix(0.5, 1.2, fract(r.x * 17.0)), skin.w - 0.12); return; }
+        float big = smoothstep(0.70, 1.7, strong); if (r.z > (big > 0.0 ? 0.40 : 0.55)) { hide(); return; } float R = max(mix(0.016, 0.034 * strong, big) * mix(0.75, 1.3, r.x) * scale, 1.4); vec2 corner = vec2(gl_VertexIndex & 1, gl_VertexIndex >> 1) * 2.0 - 1.0, to = pixelOf(foot) + vec2(corner.x * 1.7, -(corner.y + 0.6)) * R;
+        vPlace = vec3(corner, 2.0 + floor(r.y * 40.0) + (big > 0.5 ? 40.0 : 0.0) + clamp(t / 2.2, 0.01, 0.99)); vPixel = to; gl_Position = uMatrix * vec4(to / u_street_size.xy * u_resolution, 0.0, 1.0); vLight = vec4(light * mix(0.55, 1.25, big) * mix(0.5, 1.2, fract(r.x * 17.0)), skin.w - 0.12); return; }
     if (part == 0) {      // a low veil of spray, wider than it is high, gone first
         float up = mix(0.014, 0.042, r.x) * strong * sqrt(t) * (1.6 - 0.6 * t), wide = mix(0.014, 0.036, r.y) * strong * (0.6 + sqrt(t)); vec2 a = pixelOf(foot);
         float thin = stroke(a, a - vec2((r.z - 0.5) * wide * scale, up * scale), wide * scale); vPlace.z = 1.0;
@@ -131,11 +131,11 @@ layout(binding = 1) uniform sampler2D uSkin;
 float own(float a, float b) { return fract(sin(a * 127.1 + b * 311.7) * 43758.5453); }
 // A drop's crown on standing water: a torn ring round a low wall of water, jets of every height with a bead at each tip.
 float crown(vec2 q, float which, float t) {
-    vec2 p = vec2(q.x * 1.7, q.y + 0.6); float px = max(fwidth(p.x), 1e-4), up = max(t * (2.0 - t), 0.0), gone = smoothstep(2.1, 0.9, t), sum = 0.0;
+    vec2 p = vec2(q.x * 1.7, q.y + 0.6); float px = max(fwidth(p.x), 1e-4), up = max(t * (2.0 - t), 0.0), gone = smoothstep(2.1, 0.9, t), sum = 0.0, full = which > 41.5 ? 1.0 : 0.0;      // most only break the skin: a torn rim and a drop or two
     vec2 e = vec2(p.x, p.y / 0.22); float r = length(e), front = 0.40 + 0.75 * t, turn = atan(e.y, e.x); sum += 0.40 * smoothstep(1.3 * px / 0.55, 0.0, abs(r - front) * mix(0.22, 1.0, abs(e.x) / max(r, 1e-3))) * (0.05 + 0.95 * smoothstep(0.50, 0.85, 0.5 + 0.5 * sin(turn * 3.0 + which * 7.0 + 2.0 * sin(turn * 2.0 + which)))) * gone;
-    float wall = 0.13 + 0.16 * up; sum += 0.24 * smoothstep(0.52, 0.25, abs(p.x)) * smoothstep(wall, 0.3 * wall, p.y + 0.10 * sin(p.x * 19.0 + which)) * smoothstep(-0.10, -0.02, p.y) * gone * (0.8 + 0.3 * sin(p.x * 11.0 + which * 3.0));
+    float wall = (0.13 + 0.16 * up) * mix(0.55, 1.0, full); sum += 0.24 * smoothstep(0.52, 0.25, abs(p.x)) * smoothstep(wall, 0.3 * wall, p.y + 0.10 * sin(p.x * 19.0 + which)) * smoothstep(-0.10, -0.02, p.y) * gone * (0.8 + 0.3 * sin(p.x * 11.0 + which * 3.0));
     for (int i = 0; i < 7; ++i) {
-        float a = own(float(i), which), b = own(float(i) + 9.0, which), c = own(float(i) + 21.0, which), th = 6.2832 * (float(i) + 0.7 * a) / 7.0; vec2 foot = vec2(cos(th) * 0.36, -0.07 * sin(th)), tip = foot + vec2(cos(th) * (0.10 + 0.34 * c) * t, (0.12 + 0.95 * b * b) * up);
+        float a = own(float(i), which), b = own(float(i) + 9.0, which), c = own(float(i) + 21.0, which), th = 6.2832 * (float(i) + 0.7 * a) / 7.0; vec2 foot = vec2(cos(th) * 0.36, -0.07 * sin(th)), tip = foot + vec2(cos(th) * (0.10 + 0.34 * c) * t, (0.12 + 0.95 * b * b) * up * mix(b > 0.75 ? 0.9 : 0.25, 1.0, full));
         vec2 way = tip - foot; float on = clamp(dot(p - foot, way) / max(dot(way, way), 1e-4), 0.0, 1.0), thick = mix(0.060, 0.014, sqrt(on)) * (0.6 + 0.8 * c), off = length(p - foot - way * on); sum += 0.62 * step(0.18, a) * smoothstep(1.0, 0.0, off / max(thick, 0.7 * px)) * min(thick / (0.7 * px), 1.0) * mix(0.45, 1.0, on) * gone;
         float bead = (0.014 + 0.036 * a * a) * step(0.35, fract(a * 5.0 + b)); vec2 at = tip + vec2(0.05 * (a - 0.5), 0.22 * c * c * t); sum += 1.1 * smoothstep(1.0, 0.3, length(p - at) / max(bead, 0.8 * px)) * min(bead / (0.8 * px), 1.0) * gone; }
     return min(sum, 1.4);
