@@ -13,7 +13,7 @@ routed to the reduced-volume sheet. It also carries the Lightwell proof-preset c
 
 ## Scope and status
 
-[Lightwell concept](Mockups.md#lightwell) · [Smoke Signals](Mockups.md#smoke-signals)
+[Lightwell concept](Mockups.md#lightwell)
 
 **Existing native producer.** `rendering/quick/visualizer/native_route.py::waveform_program` declares the main
 and mirrored medium/integrate compute pairs. `rendering/quick/scene3d/waveform_plan.py` owns grid and depth

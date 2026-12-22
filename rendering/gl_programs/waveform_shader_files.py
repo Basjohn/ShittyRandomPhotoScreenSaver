@@ -60,7 +60,7 @@ def sorted_body(body: str) -> str:
 def _bodies() -> dict[str, str]:
     """Body name -> the converted text the Python renderer compiles (its version line first)."""
     from rendering.gl_programs import (ribbon, ribbon_bursts, waveform_atmosphere, waveform_beads, waveform_cloth_mirror,
-                                       waveform_floor_give, waveform_ribbon, waveform_stones)
+                                       waveform_floor_give, waveform_ribbon, waveform_smoke, waveform_stones)
     from rendering.gl_programs.fog_volume import FOG_INTEGRATE_COMPUTE
 
     return {
@@ -96,6 +96,10 @@ def _bodies() -> dict[str, str]:
         "waveform_fog_integrate": FOG_INTEGRATE_COMPUTE,
         "waveform_give_section": waveform_floor_give.FLOOR_GIVE_SECTION_COMPUTE,
         "waveform_give_blur": waveform_floor_give.FLOOR_GIVE_BLUR_COMPUTE,
+        "waveform_smoke_source": waveform_smoke.SOURCE,
+        "waveform_smoke_carry": waveform_smoke.CARRY,
+        "waveform_smoke_vertex": waveform_smoke.VERTEX,
+        "waveform_smoke_fragment": waveform_smoke.FRAGMENT,
     }
 
 
@@ -153,13 +157,19 @@ PASS_FILES = (
     ("waveform_fog_integrate_mirror.comp", "waveform_fog_integrate", "integrate_mirror"),
     ("waveform_give_section.comp", "waveform_give_section", "give_section"),
     ("waveform_give_blur.comp", "waveform_give_blur", "give_blur"),
+    ("waveform_smoke_source.comp", "waveform_smoke_source", "smoke_source"),
+    ("waveform_smoke_carry.comp", "waveform_smoke_carry", "smoke_carry"),
+    ("waveform_smoke.vert", "waveform_smoke_vertex", "smoke"),
+    ("waveform_smoke_mirror.vert", "waveform_smoke_vertex", "smoke_mirror"),
+    ("waveform_smoke.frag", "waveform_smoke_fragment", "smoke"),
+    ("waveform_smoke_mirror.frag", "waveform_smoke_fragment", "smoke_mirror"),
 )
 
 _BLOCK = re.compile(r"layout\s*\(\s*std140\s*,\s*binding\s*=\s*\d+\s*\)\s*uniform\s+(\w+)\s*\{(.*?)\}\s*;", re.S)
 _MEMBER = re.compile(r"^\s*(\w+)\s+(\w+)\s*(?:\[\s*(\d+)\s*\])?\s*;", re.M)
 #: Numbers a member type takes (a std140 block's scalar, vector and matrix types the Waveform programs declare).
 _COMPONENTS = {"float": 1, "int": 1, "uint": 1, "bool": 1, "vec2": 2, "ivec2": 2, "vec3": 3, "ivec3": 3, "vec4": 4,
-               "ivec4": 4, "mat3": 9, "mat4": 16}
+               "ivec4": 4, "mat3": 9, "mat4": 16, "uvec4": 4}
 
 
 def _own_block(text: str) -> str:
@@ -212,7 +222,8 @@ def body_text(text: str) -> str:
 #: pre-pass: the floor leaves ``gl_FragDepth`` unwritten).
 FILE_DEFINES = {name: ("SRPSS_NO_EMISSION", "SRPSS_GL_FORM_TARGET") for name in (
     "waveform_ribbon_light_mirror.frag", "waveform_strays_mirror.frag", "waveform_bursts_mirror.frag",
-    "waveform_bead_glow_mirror.frag", "waveform_sky_mirror.frag", "waveform_ribbon_behind.frag")}
+    "waveform_bead_glow_mirror.frag", "waveform_sky_mirror.frag", "waveform_ribbon_behind.frag",
+    "waveform_smoke_mirror.frag")}
 FILE_DEFINES["waveform_floor_prepass.frag"] = ("SRPSS_NO_EMISSION", "SRPSS_NO_DEPTH", "SRPSS_GL_FORM_TARGET")
 #: The floor cache (8.W): its four r32f outputs (``SRPSS_FLOOR_CACHE``), no emission, no depth, on the scene's own pixel
 #: grid (the core's row order and the item's clip, as the floor's: its texelFetch reads the texel the cache wrote).
@@ -226,13 +237,13 @@ FILE_DEFINES["waveform_floor_cache.frag"] = ("SRPSS_NO_EMISSION", "SRPSS_NO_DEPT
 FILE_DEFINES.update({name: ("SRPSS_GL_FORM_TARGET",) for name in (
     "waveform_ribbon_mirror.vert", "waveform_strays_mirror.vert", "waveform_bursts_mirror.vert",
     "waveform_bead_glow_mirror.vert", "waveform_sky_mirror.vert", "waveform_floor_prepass.vert",
-    "waveform_ribbon_behind.vert")})
+    "waveform_ribbon_behind.vert", "waveform_smoke_mirror.vert")})
 #: The pass files drawn into the native core's bucketed scene target: their fragments draw nothing past the scene
 #: (``conventions.SRPSS_TARGET_CLIP_FRAGMENT_GLSL``'s ``srpssItemOnly``; the Python renderer's viewport clips there).
 FILE_DEFINES.update({name: ("SRPSS_SCENE_ITEM_ONLY",) for name in (
     "waveform_ribbon_body.frag", "waveform_ribbon_body_sorted.frag", "waveform_ribbon_light.frag",
     "waveform_strays.frag", "waveform_bursts.frag", "waveform_beads.frag", "waveform_bead_glow.frag",
-    "waveform_sky.frag", "waveform_stones.frag")})
+    "waveform_sky.frag", "waveform_stones.frag", "waveform_smoke.frag")})
 #: The scene's floor: it mirrors the cloth, and under a casting key light (N4.h) it reads the light map as well.
 FILE_DEFINES["waveform_floor.frag"] = ("SRPSS_SCENE_ITEM_ONLY", "SRPSS_CLOTH_MIRROR")
 FILE_DEFINES["waveform_floor_shadowed.frag"] = ("SRPSS_SCENE_ITEM_ONLY", "SRPSS_CLOTH_MIRROR", "SRPSS_FLOOR_SHADOW")

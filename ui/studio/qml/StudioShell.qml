@@ -2819,7 +2819,10 @@ Rectangle {
                             id: presetList
                             objectName: "presetList"
                             width: presetMenu.availableWidth
-                            implicitHeight: Math.min(contentHeight, 420)
+                            // As tall as the window allows: a list that scrolls hides that there is more of it.
+                            implicitHeight: Math.min(contentHeight, Math.max(240, shell.height - 200))
+                            C.ScrollBar.vertical: C.ScrollBar {
+                                policy: presetList.contentHeight > presetList.height ? C.ScrollBar.AlwaysOn : C.ScrollBar.AlwaysOff }
                             height: implicitHeight
                             clip: true
                             model: studio.presets

@@ -215,6 +215,18 @@ class BeadLook:
 
 
 @dataclass(frozen=True)
+class SmokeLook:
+    """How the smoke looks (N6.3; ``core.smoke_sheets`` says how it moves)."""
+    colour: tuple = (.16, .09, .4)      # linear rgb it cools to
+    light: float = 1.                   # how brightly the ribbon's light and its own colour shine in it
+    cooling: float = 1.6                # seconds until most of the ribbon's light is gone from it
+    strands: float = .6                 # 0 even sheets, 1 mostly fine threads
+    body: float = .15                   # how much of what is behind it the thickest smoke hides
+    life: float = 7.                    # seconds until it is gone
+    length: float = .5                  # how far a wick leans along its ribbon (world units)
+
+
+@dataclass(frozen=True)
 class KeyLight:
     """One far light over the floor (N4.h, Shadow Theatre): what it adds to the floor's own light, and the shadow the
     ribbons cast in it. Ribbons made of cloth (Filament Body) take it too; ribbons of light keep their own."""
@@ -280,6 +292,7 @@ class Recipe:
     pulse_rim: float = 0.
     bead: BeadLook = field(default_factory=BeadLook)   # read only while the frame publishes beads
     key: KeyLight = field(default_factory=KeyLight)
+    smoke: SmokeLook | None = None     # read only while the frame publishes smoke
     cloth: bool = False                # Filament Body above 0 at either end (as ``Floor.reflects``)
 
 

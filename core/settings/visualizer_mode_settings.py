@@ -2239,6 +2239,7 @@ def _waveform_ribbon() -> ModeSettings:
         ('strands','Free Strands','Smooth filaments peel from the ribbon rims.',False),
         ('bead','Bead','A small glass sphere that travels down the waveform.',False),
         ('mist','Mist','One continuous night atmosphere displaced by the actual waveform.',False),
+        ('smoke','Smoke','Sheets of smoke that leave the ribbons, rise and roll up on their own.',False),
         ('floor','Floor','Wet concrete tint, brightness and reflection.',False),
         ('key','Key Light & Shadow','One far light over the floor, and the shadow the waveform casts in it.',False),
         ('reaction','Response','Elastic timing, attack and decay on the logical clock.',True),
@@ -2488,6 +2489,36 @@ def _waveform_ribbon() -> ModeSettings:
                tooltip='How fast the bead runs while no music plays (world units per second), on top of the '
                        "waveform's own travel. It eases into Speed when music starts."),
     ))
+    smoking = dict(bucket='smoke',when=(prefix+'smoke_enabled',True))
+    entries.extend((
+        Toggle(prefix+'smoke_enabled','','Smoke',bucket='smoke',logical=True,needs=Needs(VULKAN,off=False),
+               tooltip='Thin sheets of smoke leave two ribbons in their own light, rise, roll up and thin out. Smoke that has '
+                       'left goes its own way, whatever the ribbon does next.'),
+        Range(prefix+'smoke_amount','Amount:',0.,3.,logical=True,**smoking,
+              tooltip='How much smoke the ribbons let go of with quiet music and with loud. What is already in the air stays.'),
+        Range(prefix+'smoke_rise','Rise:',0.,3.,logical=True,**smoking,
+              tooltip='How fast the smoke climbs (world units a second), quiet → loud.'),
+        Slider(prefix+'smoke_wind','Wind:',-3.,3.,signed=True,logical=True,**smoking,
+               tooltip='How fast it drifts across the picture (world units a second): behind the ribbons, away from where they travel. Below 0 it runs ahead of them.'),
+        Range(prefix+'smoke_curl','Curl:',0.,3.,logical=True,**smoking,
+              tooltip='How strongly the air rolls it up, quiet → loud. 0 lets it rise in straight veils.'),
+        Slider(prefix+'smoke_whirls','Whirls On Hits:',0.,3.,logical=True,**smoking,
+               tooltip='A hit lets a slow whirl go beside the smoke that winds it into a spiral as they drift off together. '
+                       '0 lets none go.'),
+        Slider(prefix+'smoke_place','Source Place:',0.,1.,percent=True,logical=True,**smoking,
+               tooltip='Where along the picture the smoke leaves the ribbons: 0% at the side they travel to, 100% where they come from.'),
+        Slider(prefix+'smoke_length','Source Length:',0.,4.,**smoking,
+               tooltip='How far the smoke\'s source runs along the ribbon (world units). Short gives narrow wisps, long broad veils.'),
+        Slider(prefix+'smoke_life','Lifetime:',1.,12.,suffix=' s',decimals=1,**smoking,
+               tooltip='How long smoke stays in the air before it is gone.'),
+        Slider(prefix+'smoke_strands','Threads:',0.,1.,percent=True,**smoking,
+               tooltip='From even, soft sheets to smoke drawn in fine threads.'),
+        Slider(prefix+'smoke_body','Body:',0.,1.,percent=True,**smoking,
+               tooltip='How much of what is behind it the thickest smoke hides. 0% is light alone.'),
+        Slider(prefix+'smoke_light','Light:',0.,4.,**smoking,tooltip='How brightly the smoke shines.'),
+        Slider(prefix+'smoke_cooling','Cooling:',.2,6.,suffix=' s',decimals=1,**smoking,
+               tooltip='How soon it gives up the ribbon\'s light for its own colour.'),
+        Colour(prefix+'smoke_colour','Smoke Colour:','Smoke Colour',alpha=False,**smoking)))
     lit = (prefix+'key_enabled',True)
     orbiting = (prefix+'auto_rotate',True)
     entries.extend((

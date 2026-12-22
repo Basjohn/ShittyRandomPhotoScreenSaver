@@ -4,7 +4,8 @@ from dataclasses import fields, is_dataclass, replace
 from types import MappingProxyType
 from collections.abc import Mapping
 from core.ribbon_style import RibbonMaterial, RibbonSparks, RibbonStrays
-from core.waveform_ribbon_scene import BeadLook, Recipe, Flow, KeyLight, key_light_direction
+from core.smoke_sheets import SmokeControls
+from core.waveform_ribbon_scene import BeadLook, Recipe, Flow, KeyLight, SmokeLook, key_light_direction
 from core.waveform_ribbon_dynamics import Gather, HybridControls, PulseControls
 from core.waveform_ribbon_beads import BeadControls
 from core.waveform_ribbon_authoring import TARGETS, admit_routing, admit_ribbons, admit_palette, sensitive_routing
@@ -87,12 +88,19 @@ class CompiledWaveformSettings:
                                float(read('bead_breathing_amount')) if read('bead_breathing') else 0.,
                                str(read('bead_direction')))
                   if read('bead_enabled') else None,
+            smoke=SmokeControls(*(tuple(float(v) for v in read(key)) for key in ('smoke_amount','smoke_rise')),
+                                float(read('smoke_wind')),tuple(float(v) for v in read('smoke_curl')),
+                                float(read('smoke_whirls')),place=float(read('smoke_place')))
+                  if read('smoke_enabled') else None,
             gather=Gather(*(float(read(key)) for key in ('gather','gather_open','gather_spacing','gather_turn','gather_sink',
                                                          'gather_variety','gather_lean','gather_fan',
                                                          'gather_arch'))))
         # The scene's alone, set once the dynamics have theirs: an edit of the light replays nothing in the Studio.
         light=float(read('key_light')) if read('key_enabled') else 0.
-        self.base=replace(self.base,cloth=max(read('material_strand_body'))>0.,key=detached(KeyLight(
+        smoke=SmokeLook(linear_colour(read('smoke_colour')),float(read('smoke_light')),float(read('smoke_cooling')),
+                        float(read('smoke_strands')),float(read('smoke_body')),float(read('smoke_life')),
+                        float(read('smoke_length'))) if read('smoke_enabled') else None
+        self.base=replace(self.base,smoke=smoke,cloth=max(read('material_strand_body'))>0.,key=detached(KeyLight(
             light=tuple(light*v for v in linear_colour(read('key_colour'))),
             direction=key_light_direction(read('key_turn'),read('key_height')),
             shadow=float(read('key_shadow')),softness=float(read('key_softness')),

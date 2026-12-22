@@ -122,10 +122,16 @@ LAYOUT = Layout(PREFIX, (
                 "bead_clarity", "bead_match_colour", "bead_colour", "bead_glow", "bead_glow_reactivity",
                 "bead_glow_match", "bead_glow_colour", "bead_breathing", "bead_breathing_amount"), "sparkle"))))),
     Page("world", "World", "cube",
-         "The world around the ribbons: mist, the reflective floor, and the light over it and its shadow.", (
+         "The world around the ribbons: mist, smoke, the reflective floor, and the light over it and its shadow.", (
         Panel("Mist", "cloud", "Atmosphere", (
             "mist_enabled", "fog_density", "fog_height", "fog_light", "fog_clearance", "fog_softness",
             "fog_variation", "fog_drift")),
+        Panel("Smoke", "cloud", "Leaves the ribbons", groups=(
+            Group("Smoke", (
+                "smoke_enabled", "smoke_amount", "smoke_strands", "smoke_body", "smoke_light", "smoke_cooling",
+                "smoke_colour", "smoke_life"), "cloud"),
+            Group("Air & Source", (
+                "smoke_rise", "smoke_wind", "smoke_curl", "smoke_whirls", "smoke_place", "smoke_length"), "flow"))),
         Panel("Floor", "floor", "Floor & reflections", groups=(
             Group("Floor", HEADLINE_FLOOR + (
                 "floor_style", "floor_streak", "floor_wetness", "floor_column", "floor_tint", "floor_texture",
@@ -152,6 +158,7 @@ _ROW_ICONS = {"height": "height", "width": "width", "rate": "wave", "phase": "cl
               "count": "ribbons", "fog_density": "cloud", "floor_brightness": "floor", "floor_reflection": "drop", "floor_puddles": "drop",
               "exposure": "sun", "bloom": "sparkle", "reaction_mode": "bolt", "camera_fov": "lens",
               "sparks_enabled": "dots", "strands_enabled": "strand", "mist_enabled": "cloud",
+              "smoke_enabled": "cloud",
               "bead_enabled": "bead", "bead_path": "ribbons", "bead_size": "width", "bead_breathing": "height",
               "bead_glow": "sun", "bead_speed": "flow", "bead_echoes": "dots", "bead_idle_speed": "flow",
               "pulse_direction": "flow", "travel_direction": "flow", "bead_direction": "flow"}

@@ -877,6 +877,7 @@ class WaveformRibbonFrame:
     truck: float = 0.   # Auto-Zoom's Follow Pulse: world x the eye and its look-at point move by (physical_view)
     pulse: bytes = b''  # the logical owner's pulse appearance field on PULSE_GRID (float32, history x), or empty
     beads: bytes = b''  # the Bead's visible records (core.waveform_ribbon_beads, float32, history x), or empty
+    smoke: object = None  # core.smoke_sheets.SmokeFrame (immutable), or None: the smoke's step, air and whirls
     # The drawn card's framed view the logical side built this frame for (``core.framed_view.FramedView``'s three
     # numbers), or () before a card is drawn: the native record builds the camera from it (N0.4, D5.5; N5.4), and the
     # route publishes a frame only to a card whose framed view it equals (a resize edge holds the previous frame).
@@ -913,6 +914,8 @@ class WaveformRibbonFrame:
             raise ValueError('Waveform pulse field must be immutable and match the pulse grid')
         if not isinstance(self.beads,bytes) or len(self.beads)>BEADS_BYTES or len(self.beads)%BEAD_BYTES:
             raise ValueError('Waveform bead records must be immutable, whole and bounded')
+        if self.smoke is not None and type(self.smoke).__name__!='SmokeFrame':
+            raise TypeError('Waveform smoke must be an immutable smoke frame')
         view=tuple(self.framed_view)
         if view and (len(view)!=3 or not all(isinstance(v,(int,float)) and math.isfinite(v) and v>0. for v in view)):
             raise ValueError('Waveform framed view must be three finite positive numbers or empty')
