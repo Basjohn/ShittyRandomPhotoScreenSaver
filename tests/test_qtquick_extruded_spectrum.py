@@ -22,7 +22,6 @@ from rendering.gl_programs.extruded_spectrum_program import (
     _PROJECTION_GLSL,
     EXTRUDED_CEILING,
     EXTRUDED_FRAGMENT_SOURCE,
-    EXTRUDED_VERTEX_SOURCE,
     EXTRUDED_MAX_TILT,
     EXTRUDED_MAX_TURN,
     EXTRUDED_REFLECTION_SPACE,
@@ -79,51 +78,6 @@ def test_mirror_faces_are_polished_without_procedural_brushed_grain():
     assert "float grain" not in EXTRUDED_FRAGMENT_SOURCE
     assert "0.94 + 0.12" not in EXTRUDED_FRAGMENT_SOURCE
     assert "vec3 mirror = seen * tint + lit * 0.15;" in EXTRUDED_FRAGMENT_SOURCE
-
-
-def test_directional_shadow_shader_uses_actual_bar_shape_not_ceiling_sheet():
-    """Nearby and Distant differ in geometry, not merely in a sweep length."""
-    shadow_branch = EXTRUDED_VERTEX_SOURCE.split("if (uPass == 4)", 1)[1].split("vWorld =", 1)[0]
-    assert "vec3 shadowPoint = extrudedShadowProject(world, uShadowVector, uView, uShadowMode);" in shadow_branch
-    assert "EXTRUDED_CEILING * local.y" not in shadow_branch
-    assert "vec3 silhouette = extrudedProject(p, view);" in _PROJECTION_GLSL
-    assert "foot.xy += vec2(shadow.x * lateral, -shadow.y) * p.y * EXTRUDED_SHADOW_CAST_REACH;" in _PROJECTION_GLSL
-    fragment_shadow = EXTRUDED_FRAGMENT_SOURCE.split("if (uPass == 4)", 1)[1].split("vec3 n", 1)[0]
-    assert "uShadowColor.rgb * uShadowColor.a" in fragment_shadow
-
-
-def test_e8_receiver_matches_cpu_on_real_gl_across_orbit_and_all_shadow_directions(qt_app):
-    """Shared production GLSL receiver must match the pure edit/reach CPU mirror."""
-    from rendering.gl_programs.extruded_spectrum_program import extruded_shadow_project
-    from tests.test_scene3d_glsl_mirrors import _GlslProbe, _check
-
-    probe = _GlslProbe()
-    try:
-        rng = random.Random(120)
-        cases = []
-        for _ in range(160):
-            point = (rng.uniform(-2, 2), rng.uniform(0, EXTRUDED_CEILING), rng.uniform(-0.6, 0))
-            tilt, turn = rng.uniform(0, EXTRUDED_MAX_TILT), rng.uniform(-EXTRUDED_MAX_TURN, EXTRUDED_MAX_TURN)
-            vector = (rng.choice((-0.22, 0.0, 0.22)), rng.choice((-0.22, 0.0, 0.22)))
-            cases.append((point, tilt, turn, vector))
-        gpu = probe.run(
-            "vec4 a = arg(0); vec4 b = arg(1);"
-            " FragColor = vec4(extrudedShadowProject(a.xyz, b.yz, vec2(a.w, b.x), 1), 1.0);",
-            [[(*point, tilt), (turn, *vector, 0.0)] for point, tilt, turn, vector in cases],
-            declarations=_COMMON_UNIFORMS + _PROJECTION_GLSL,
-        )
-        _check(gpu, [(*extruded_shadow_project(point, tilt, turn, vector), 1.0)
-                     for point, tilt, turn, vector in cases])
-        near_gpu = probe.run(
-            "vec4 a = arg(0); vec4 b = arg(1);"
-            " FragColor = vec4(extrudedShadowProject(a.xyz, b.yz, vec2(a.w, b.x), 0), 1.0);",
-            [[(*point, tilt), (turn, *vector, 0.0)] for point, tilt, turn, vector in cases],
-            declarations=_COMMON_UNIFORMS + _PROJECTION_GLSL,
-        )
-        _check(near_gpu, [(*extruded_shadow_project(point, tilt, turn, vector, 'Nearby'), 1.0)
-                          for point, tilt, turn, vector in cases])
-    finally:
-        probe.close()
 
 
 def test_the_projection_and_heights_match_their_mirrors_on_the_gpu(qt_app):

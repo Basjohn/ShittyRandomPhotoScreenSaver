@@ -97,7 +97,7 @@
         "extruded_spectrum_rainbow_ghost": false,
         "extruded_spectrum_reflection": 0.92,
         "extruded_spectrum_sensitivity": 1.45,
-        "extruded_spectrum_shadow_enabled": true,
+        "extruded_spectrum_shadow_enabled": false,
         "extruded_spectrum_shadow_reach": "Distant",
         "extruded_spectrum_shadow_strength": 0.78,
         "extruded_spectrum_shape_nodes": [

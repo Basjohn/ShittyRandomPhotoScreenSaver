@@ -1025,7 +1025,7 @@ GLSL and CPU mirrors in `rendering/gl_programs/extruded_spectrum_program.py`).
   `ExtrudedSpectrumFrame` remains a `SpectrumFrame`; its height transfer equals Spectrum's (`extruded_height` mirrors
   the upload ×0.55, pow 1.15, height scale, 0.95 cap; tested).
 - **Presentation-only keys** (`extruded_spectrum_*`): depth, tilt, turn, colouring (Spectral Faces / Spectral Edges /
-  Bar Colours), hue drift, gloss, mirror faces, reflection, smooth edges, optional shared Scene3D shadow and allow
+  Bar Colours), hue drift, gloss, mirror faces, reflection, smooth edges, the optional cast shadow and allow
   overflow. Hue drift advances with logical time only. Body opacity is the fill swatch's alpha and edge opacity the
   border swatch's; the separate `extruded_spectrum_body_alpha` key is retired and an old stored value is inert (it must
   never override the swatches).
@@ -1048,12 +1048,17 @@ GLSL and CPU mirrors in `rendering/gl_programs/extruded_spectrum_program.py`).
   multiplies that combined surface alpha. Spectral Edges supplies its own opaque spectral edge colour; Bar Colours uses
   the authored edge RGBA. Fully opaque bodies use depth writes; translucent bodies use the same ordered visible-face
   path without depth writes. Ghost and floor-reflection opacity remain independent authored axes.
-- **Shadow:** the optional Scene3D directional pass projects the **full cuboid silhouette** onto the floor using the
-  canonical shadow direction/style and mode-owned strength. Every box vertex is projected by height, so vertical faces
-  fill the sweep between the base footprint and shifted top footprint; the previous top-cap-only translation could sit
-  under the bar/reflection and read as no cast shadow. Overlapping projected faces use a single-alpha union rather than
-  stacking darkness. It uses the shared pass/state fence; disabled or transparent shadows draw no pass. The
-  ceiling-height sweep participates in render-target reach, so it cannot be clipped by the body-only bounds.
+- **Cast shadow** (optional; operator 2026-12-22: "flat coming out from the extruded shape |___ ... 90degrees"): it lies
+  on the floor the bars stand on. Every bar has its own strip of it, as wide as the bar, from the bar's foot straight
+  back, and as long as the bar's live height times Shadow Reach (Nearby 2, Distant 5: a low sun, so it shows behind the
+  bars from the front too). It belongs to the bars, not to the view or the widgets' shadow direction, so turning the
+  scene right round brings it to the viewer's side. The edge is sharp at the foot and softens on the way out
+  (`EXTRUDED_SHADOW_*`), and the strips are summed (`additive`), so neighbours never darken a place twice. Seen level
+  the floor has no height on screen and neither has the shadow. It is drawn first, with no depth; bars that do not show
+  cast none. `extruded_shadow_corners` is its one shape for the target's reach, the Edit frame and, with Allow Overflow
+  off, the fit, which makes room for it. Every curated preset has it off: from their front view it lies mostly behind
+  the bars, so tilt or turn the scene to see it. Cost beside the same frame without it: 0.01 ms at 1080p and 0.05 ms at
+  4K (RTX 4090 idling at 400-500 MHz). The swept screen-space casts before it were rejected (R-125 to R-128).
 - **Mirror Faces** (0 by default) gives the faces, never the edge lines, a polished mirror surface reflecting the
   wallpaper; procedural brushed/hash grain is intentionally absent because it produced visible vertical ribbing across
   bright reflected faces. An invented studio environment reads as washout/sheen and is not the product contract. The

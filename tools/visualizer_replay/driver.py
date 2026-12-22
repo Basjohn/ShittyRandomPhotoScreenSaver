@@ -156,7 +156,7 @@ def _with_drift_history(snapshot, history):
 
 def replay_clip(clip: FeatureClip, mode: str, *, present_every: int = 1, preset: int = 0, overrides=None,
                 snapshots_at=(), settings=None, viewport_extent=None, framed_presentation=None,
-                engine_class=None):
+                engine_class=None, on_snapshot=None):
     """Replay ``clip`` through ``mode`` (curated ``preset``, or ``settings``: frozen complete settings, a mapping
     or ``mode -> mapping``; with optional Settings-model ``overrides``). ``snapshots_at``: frame indices whose published Quick snapshot is returned
     (``result["snapshots"]``, index -> snapshot) for renderer captures. ``viewport_extent``: a committed CUSTOM
@@ -164,7 +164,8 @@ def replay_clip(clip: FeatureClip, mode: str, *, present_every: int = 1, preset:
     the canonical baseline. ``framed_presentation`` supplies the eventual drawn card's authoritative camera before
     simulation when a capture will present the replay at a different physical size. ``engine_class``: the replay
     engine (``ReplayBeatEngine`` by default; ``feature_replay.ProductionLaneEngine`` runs production DSP on the
-    clip's PCM, as ``vocal_tracking`` does)."""
+    clip's PCM, as ``vocal_tracking`` does). ``on_snapshot``: called with (index, snapshot) for each of
+    ``snapshots_at`` as it is published, instead of keeping them all (a whole song drawn frame by frame)."""
     if mode not in (*(descriptor.mode_id for descriptor in iter_all_visualizer_mode_descriptors()), "control") or present_every < 1:
         raise ValueError("invalid replay mode or presentation interval")
     if mode in REAL_SCALE_MODES and any(frame.real is None for frame in clip.frames):
@@ -253,7 +254,11 @@ def replay_clip(clip: FeatureClip, mode: str, *, present_every: int = 1, preset:
                         raise RuntimeError(f"Quick snapshot rejected {clip.name}:{index}")
                     presentation_trace.append(index)
                     if index in wanted:
-                        snapshots[index] = _with_drift_history(controller.render_bridge.peek(), drift_history)
+                        snapshot = _with_drift_history(controller.render_bridge.peek(), drift_history)
+                        if on_snapshot is None:
+                            snapshots[index] = snapshot
+                        else:
+                            on_snapshot(index, snapshot)
                         drift_history = _drift_history()
         finally:
             controller.close_render_admission()

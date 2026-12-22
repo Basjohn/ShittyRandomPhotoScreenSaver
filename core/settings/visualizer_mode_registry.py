@@ -15,9 +15,9 @@ from functools import lru_cache
 
 from core.settings.sliced_roots import SlicedRoot
 
-# R128: hard-disabled pending a physically accepted shadow implementation.
-# Preserve saved keys/presets for compatibility, but never admit the render pass.
-EXTRUDED_CAST_SHADOW_AVAILABLE = False
+# The one switch of Extruded Spectrum's cast shadow: its controls' ``availability``, its pass and its reach read it.
+# Off from R-128 until the operator named the shadow he wants (22 Dec 2026): flat on the floor behind the bars.
+EXTRUDED_CAST_SHADOW_AVAILABLE = True
 
 
 class VisualizerShellPolicy(str, Enum):

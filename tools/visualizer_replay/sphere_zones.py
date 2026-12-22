@@ -14,6 +14,8 @@ voxels, moved by the CPU mirror of the vertex stage: ``fragment_radial``, ``coho
   (``reach``), and the longest any place stays out (``held``);
 * how alike its distant places move (``alike``, lower is more distinct) and how well a place keeps to its own part of
   the spectrum (``own_band``);
+* how the light of the hits swells after the onsets and the most a block gains in one frame (``lit``; every light in
+  drawn pixels: ``light_flicker``), and how the tracer travels as the viewer sees it (``tracer``);
 * its contrast in the last third of the song against the first (``late``), beside the song's own (``song_late``);
 * the largest voxel step, jerk and opacity step between two frames (``step``, ``jerk``, ``pop``).
 
@@ -64,50 +66,53 @@ def zone_weights(directions):
     return smoothstep(0.0, 1.0 - PATCH_TOP, 1.0 - chord / PATCH_REACH)
 
 
-def voice_hills(drives, places, directions):
-    """(frames, voxels) three times: how high the voice's hills stand (1: a full one's peak), how much of each voxel is the
-    voice's, and how far a patch there gives way to it. ``places``: (frames, 3 x places), where they stand on the shell."""
+def voice_hills(drives, places, directions, lights=None):
+    """(frames, voxels) four times: how high the voice's hills stand (1: a full one's peak), how much of each voxel is
+    seen as the voice's, how far a patch there gives way to it, and how much of it the voice's hill raises. ``places``: (frames, 3 x places), where they stand on the shell.
+    ``lights``: every place's own light (``zone_lights``) where it is not its drive."""
     from widgets.spotify_visualizer.sphere_zones import (
-        VOICE_PLACES, VOICE_QUIETS, VOICE_REACH, VOICE_RIM, VOICE_SHOWN, VOICE_ZONES)
+        VOICE_PLACES, VOICE_QUIETS, VOICE_REACH, VOICE_RIM, VOICE_SHOWN, VOICE_WHOLE, VOICE_ZONES)
 
     drives = np.clip(np.asarray(drives, float), 0.0, 1.0)
+    lights = drives if lights is None else np.clip(np.asarray(lights, float), 0.0, 1.0)
     places = np.asarray(places, float).reshape(len(drives), VOICE_PLACES, 3)
-    stands, own, quiets = np.zeros((3, len(drives), len(directions)))
+    stands, own, quiets, whole = np.zeros((4, len(drives), len(directions)))
     for index, zone in enumerate(VOICE_ZONES):
-        drive = drives[:, zone, None]
+        drive, light = drives[:, zone, None], lights[:, zone, None]
         reach = VOICE_REACH[0] + (VOICE_REACH[1] - VOICE_REACH[0]) * drive
         apart = 1.0 + (places[:, index] ** 2).sum(1, keepdims=True) - 2.0 * places[:, index] @ directions.T
-        dome = np.where(drive > 0.0, np.maximum(0.0, 1.0 - apart / reach ** 2), 0.0)
+        dome = np.where(np.maximum(drive, light) > 0.0, np.maximum(0.0, 1.0 - apart / reach ** 2), 0.0)
         middle = smoothstep(*VOICE_RIM, dome)
-        own = np.maximum(own, middle * smoothstep(*VOICE_SHOWN, drive))
+        own = np.maximum(own, middle * smoothstep(*VOICE_SHOWN, light))
         quiets = np.maximum(quiets, middle * smoothstep(0.0, VOICE_QUIETS, drive))
+        whole = np.maximum(whole, middle * smoothstep(*VOICE_WHOLE, drive))
         stands += (dome * drive) ** 4
-    return stands ** 0.25, own, quiets
+    return stands ** 0.25, own, quiets, whole
 
 
 def mounds(drives, places, directions, weights):
     """(frames, voxels) twice: how high the shell stands, in shell radii at the accepted Fragment Strength, and how much
-    of each voxel is the voice's (``moundField``)."""
+    of each voxel the voice's hill raises (``moundField``)."""
     from widgets.spotify_visualizer.sphere_zones import PATCH_HEIGHT, PATCH_RISE, SHELL_ZONES, VOICE_HEIGHT
 
     stands = np.clip(np.asarray(drives, float)[:, :SHELL_ZONES], 0.0, 1.0) ** (4.0 * PATCH_RISE)
-    voice, own, quiets = voice_hills(drives, places, directions)
+    voice, _own, quiets, whole = voice_hills(drives, places, directions)
     patches = stands @ weights.T ** 4 * (1.0 - quiets) ** 4 * PATCH_HEIGHT ** 4
-    return (patches + (voice * VOICE_HEIGHT) ** 4) ** 0.25, own
+    return (patches + (voice * VOICE_HEIGHT) ** 4) ** 0.25, whole
 
 
 def hit_light(drives, places, directions, lights=None):
     """(frames, voxels): how much a hit lights each voxel, its own or a neighbour's (``moundField``'s third).
-    ``lights``: the patches' own light where it is not their drive (``hit_lights``)."""
-    from widgets.spotify_visualizer.sphere_zones import HIT_FADES, HIT_REACH, HIT_SPILL, SHELL_ZONES, ZONE_DIRECTIONS
+    ``lights``: every place's own light (``zone_lights``) where it is not its drive."""
+    from widgets.spotify_visualizer.sphere_zones import HIT_REACH, HIT_SPILL, SHELL_ZONES, ZONE_DIRECTIONS
 
     drives = np.clip(np.asarray(drives, float), 0.0, 1.0)
     chord = np.sqrt(np.maximum(0.0, 2.0 - 2.0 * directions @ np.array(ZONE_DIRECTIONS).T))
     spill = HIT_SPILL * np.maximum(0.0, 1.0 - chord / HIT_REACH)
     share = spill + (1.0 - spill) * smoothstep(0.10, 0.55, zone_weights(directions))
-    lights = drives[:, :SHELL_ZONES] if lights is None else np.clip(np.asarray(lights, float), 0.0, 1.0)
-    lit = (lights[:, None] ** HIT_FADES * share).max(2)
-    return lit * (1.0 - voice_hills(drives, places, directions)[2])
+    lights = drives if lights is None else np.clip(np.asarray(lights, float), 0.0, 1.0)
+    lit = (lights[:, None, :SHELL_ZONES] * share).max(2)
+    return lit * (1.0 - voice_hills(drives, places, directions, lights)[1])
 
 
 def fragment_radial(drives, places, directions, weights, polarity, strength, growth=0.0):
@@ -115,8 +120,8 @@ def fragment_radial(drives, places, directions, weights, polarity, strength, gro
     from rendering.quick.visualizer.implementations.sphere_voxel import raises
     from widgets.spotify_visualizer.sphere_zones import MOUND_FOLLOW
 
-    height, own = mounds(drives, places, directions, weights)
-    follow = np.where(polarity > 0.0, 1.0, MOUND_FOLLOW + (1.0 - MOUND_FOLLOW) * own)
+    height, sung = mounds(drives, places, directions, weights)
+    follow = np.where(polarity > 0.0, 1.0, MOUND_FOLLOW + (1.0 - MOUND_FOLLOW) * sung)
     return raises(strength) * (1.0 + np.reshape(growth, (-1, 1))) * height * follow
 
 
@@ -163,7 +168,7 @@ def sung_colour(seen, edge=0.0, sings=0.5, every=0.0, shown=1.0):
     bright = 0.74 + 0.2 * lit + 0.06 * sings
     sure = tint * (bright + (1.0 - bright) * edge)
     voice = voice + (np.maximum(voice, sure) - voice) * VOICE_SURE * lacks
-    return seen + (voice - seen) * (shown + (1.0 - (1.0 - shown) ** 6 - shown) * max(warm, lacks, across))
+    return seen + (voice - seen) * shown
 
 
 def heap(lift, body, variation=0.0):
@@ -181,44 +186,52 @@ def heap(lift, body, variation=0.0):
     return body + stands - behind * body, np.where(rank > 0, whole, half)
 
 
-def music_light(drives, places, directions, seeds):
+def music_light(drives, places, directions, seeds, lights=None):
     """What the shader's lights read, (frames, voxels) each: the voice at a block's place, the voice everywhere (the
-    core, the same for all), the highs' glint."""
+    core, the same for all), the highs' glint. ``lights``: as ``hit_light``."""
     from widgets.spotify_visualizer.sphere_zones import GLINT_BLOCKS, GLINT_LANES, SHELL_ZONES, ZONE_LANES
 
-    drives = np.clip(np.asarray(drives, float), 0.0, 1.0)
-    highs = drives[:, :SHELL_ZONES] * np.isin(np.array(ZONE_LANES[:SHELL_ZONES]), GLINT_LANES)
+    lights = np.clip(np.asarray(drives if lights is None else lights, float), 0.0, 1.0)
+    highs = np.clip(np.asarray(drives, float), 0.0, 1.0)[:, :SHELL_ZONES] * np.isin(np.array(ZONE_LANES[:SHELL_ZONES]), GLINT_LANES)
     own = np.mod(np.asarray(seeds)[:, None] * 91.7 + np.arange(SHELL_ZONES) * 0.618034, 1.0) >= 1.0 - GLINT_BLOCKS
-    core = np.repeat(0.5 * drives[:, SHELL_ZONES:].max(1, keepdims=True), len(own), 1)
-    return voice_hills(drives, places, directions)[1], core, (highs[:, None] * own).max(2)
+    core = np.repeat(0.5 * lights[:, SHELL_ZONES:].max(1, keepdims=True), len(own), 1)
+    return voice_hills(drives, places, directions, lights)[1], core, (highs[:, None] * own).max(2)
 
 
-def in_cohort(directions, zone, density, amount):
-    """The voxels of one cohort: one piece of the shell around its zone (the shader's ``inCohort``)."""
-    from widgets.spotify_visualizer.sphere_zones import FLOW_REACH, ZONE_DIRECTIONS
-
-    fullness = float(np.clip(np.clip(density, 0.0, 1.0) * np.clip(amount, 0.25, 1.75), 0.0, 1.0))
-    apart = np.linalg.norm(directions - np.array(ZONE_DIRECTIONS[zone]), axis=1)
-    return apart < FLOW_REACH[0] + (FLOW_REACH[1] - FLOW_REACH[0]) * fullness
+def own_share(seeds, salt):
+    """A block's own number between 0 and 1 (the shader's ``ownShare``)."""
+    return np.mod(np.asarray(seeds, float) * salt + salt * 0.137, 1.0)
 
 
-def cohort_flow(cohort):
-    """(travel, size) of one intake cohort's piece: how far out it is, and how much of it there is to see (it grows from
-    nothing). An outtake's piece is a copy the base pass never moves: (0, 1)."""
-    from widgets.spotify_visualizer.sphere_zones import FADED_GROWS, FLOW_GROWN
+def in_cohort(directions, seeds, cohort, amount):
+    """The blocks a cohort breaks off or brings home (the shader's ``inCohort``)."""
+    from widgets.spotify_visualizer.sphere_zones import FLOW_REACH, FLOW_SHARE, ZONE_DIRECTIONS
 
+    fullness = float(np.clip(np.clip(cohort.density, 0.0, 1.0) * np.clip(amount, 0.25, 1.75), 0.0, 1.0))
+    off = np.linalg.norm(directions - np.array(ZONE_DIRECTIONS[cohort.section]), axis=1)
+    off = off / (FLOW_REACH[0] + (FLOW_REACH[1] - FLOW_REACH[0]) * fullness)
+    drawn = np.mod(np.asarray(seeds, float) * 57.31 + cohort.lane * 0.618034, 1.0)
+    return (off < 1.0) & (drawn < (FLOW_SHARE[0] + (FLOW_SHARE[1] - FLOW_SHARE[0]) * fullness) * (1.0 - 0.55 * off * off))
+
+
+def cohort_flow(cohort, seeds):
+    """(how far out each block is, how large it is there) of one cohort (the shader's ``particleFlow``); (0, 1) before a
+    block sets off and once it is home, and for a copy that has gone (0, 0)."""
+    from widgets.spotify_visualizer.sphere_zones import FLOW_GROWN, FLOW_LATE, FLOW_OWN, FLOW_SHRINKS
+
+    velocity = cohort.velocity_accent
+    progress = np.clip(cohort.progress * (1.0 + FLOW_LATE) - FLOW_LATE * own_share(seeds, 131.7), 0.0, 1.0)
+    far = cohort.strength * (FLOW_OWN[0] + (FLOW_OWN[1] - FLOW_OWN[0]) * own_share(seeds, 73.9))
+    under_way = (progress > 0.0) & (progress < 1.0)
     if cohort.outtake:
-        return 0.0, 1.0
-    progress, velocity = cohort.progress, cohort.velocity_accent
+        far = far * (1.0 - (1.0 - progress) ** (1.7 + 0.7 * velocity))
+        size = smoothstep(0.0, 0.06, progress) * (1.0 - (np.maximum(progress - FLOW_SHRINKS, 0.0) / (1.0 - FLOW_SHRINKS)) ** 3)
+        return np.where(under_way, far, 0.0), np.where(under_way, size, 0.0)
     gentle = progress * progress * (3.0 - 2.0 * progress)
     travel = gentle + (1.0 - (1.0 - progress) ** 1.7 - gentle) * 0.18 * velocity
-    recoil = 0.15 * cohort.vocal_bounce * np.exp(-((progress - 0.70) / 0.115) ** 2)
-    remaining = float(np.clip(1.0 - travel + recoil, 0.0, 1.2))
-    floor = 0.018 + 0.042 * velocity
-    arrival = floor + (1.0 - floor) * float(smoothstep(0.02, 0.96 - 0.24 * velocity, progress))
-    arrival = max(arrival, 0.5 * float(smoothstep(0.0, FLOW_GROWN, progress)))
-    arrival *= 1.0 - float(smoothstep(1.0, 1.18, remaining))
-    return cohort.strength * remaining, 1.0 - (1.0 - arrival) ** FADED_GROWS
+    bounce = 0.15 * cohort.vocal_bounce * np.exp(-((progress - 0.70) / 0.115) ** 2)
+    far = np.maximum(far * np.clip(1.0 - travel + bounce, 0.0, 1.0), 1.0e-5)
+    return np.where(under_way, far, 0.0), np.where(under_way, smoothstep(0.0, FLOW_GROWN, progress), 1.0)
 
 
 def turned(phases, directions, parameters):
@@ -239,6 +252,38 @@ def turned(phases, directions, parameters):
     y, z = spin(y, z, tilt)
     z, x = spin(z, x, turn)
     return np.stack((x, y, z), -1)
+
+
+def tracer_head(phases):
+    """(frames, 3): where on the shell the tracer's head is (the shader's ``tracerField``)."""
+    from widgets.spotify_visualizer.sphere_zones import TRACER_COURSE
+
+    phases = np.asarray(phases, float)
+    latitude = TRACER_COURSE[0] * np.sin(TRACER_COURSE[1] * phases + 0.55)
+    return np.stack((np.cos(phases) * np.cos(latitude), np.sin(latitude), np.sin(phases) * np.cos(latitude)), -1)
+
+
+def tracer_measures(states, heads=None) -> dict:
+    """The tracer's travel while it is lit: its speed in the picture (degrees a second), the longest it stays within 20
+    degrees of one place of the picture, usual and at worst, and the share of the ball its head passes over."""
+    heads = tracer_head([state.tracer_phase for state in states]) if heads is None else heads
+    seen = np.array([turned([state.rotation_phase], head[None], state.parameters)[0, 0] for state, head in zip(states, heads)])
+    lit = np.array([state.tracer_drive for state in states]) > 0.12
+    if lit.sum() < 20:
+        return {"tracer_speed": 0.0, "tracer_stay": 0.0, "tracer_stay_max": 0.0, "tracer_blocks": 0.0}
+    speed = np.degrees(np.arccos(np.clip((seen[9:] * seen[:-9]).sum(1), -1.0, 1.0))) / (9 * FRAME_S)
+    stays, index = [], 0
+    while index < len(seen):
+        last = index
+        while last < len(seen) and lit[last] and seen[last] @ seen[index] > np.cos(np.radians(20.0)):
+            last += 1
+        if last > index:
+            stays.append((last - index) * FRAME_S)
+        index = max(last, index + 1)
+    _centres, directions, _seeds, _polarity = shell()
+    passed = (directions @ heads[lit][::4].T > np.cos(0.17)).any(1)
+    return {"tracer_speed": float(np.median(speed[lit[9:]])), "tracer_stay": float(np.median(stays)),
+            "tracer_stay_max": max(stays), "tracer_blocks": float(passed.mean())}
 
 
 def eased_travel(travel, body, toward, seeds, room, perspective):
@@ -276,7 +321,6 @@ class Surface:
 
     def __init__(self, states, *, body_ceiling=None, eased=True):
         from widgets.spotify_visualizer.sphere_frame_runtime import body_top
-        from widgets.spotify_visualizer.sphere_zones import SHELL_ZONES
 
         self.centres, self.directions, seeds, polarity = shell()
         parameters = states[0].parameters
@@ -287,25 +331,21 @@ class Surface:
         self.drives = np.array([state.section_drives for state in states])
         self.toward = turned([state.rotation_phase for state in states], self.directions, parameters)
         self.places = np.array([state.voice_places for state in states])
-        self.hits = np.array([state.hit_lights or state.section_drives[:SHELL_ZONES] for state in states])
+        self.zone_lights = np.array([state.zone_lights or state.section_drives for state in states])
         self.fragments = fragment_radial(self.drives, self.places, self.directions, weights, polarity, strength,
                                          [state.size_pulse for state in states])
-        self.lights = music_light(self.drives, self.places, self.directions, seeds)
+        self.lights = music_light(self.drives, self.places, self.directions, seeds, self.zone_lights)
         self.flow = np.zeros_like(self.fragments)
         self.alpha = np.ones_like(self.fragments)
-        chosen: dict = {}
         if bool(parameters["sphere_fade_incoming_blocks"]):
             for index, state in enumerate(states):
                 for cohort in state.particle_cohorts:
-                    key = (cohort.section, cohort.density)
-                    if key not in chosen:
-                        chosen[key] = in_cohort(self.directions, cohort.section, cohort.density, amount)
-                    travel, size = cohort_flow(cohort)
-                    if cohort.outtake:
+                    if cohort.outtake:                       # copies: the ball under them is whole and stands still
                         continue
-                    travel = max(travel * scale, 1.0e-5)
-                    mine = chosen[key] & ((self.flow[index] == 0.0) | (travel < self.flow[index]))
-                    self.flow[index][mine], self.alpha[index][mine] = travel, size
+                    travel, size = cohort_flow(cohort, seeds)
+                    mine = in_cohort(self.directions, seeds, cohort, amount) & (travel > 0.0)
+                    mine &= (self.flow[index] == 0.0) | (travel * scale < self.flow[index])
+                    self.flow[index][mine], self.alpha[index][mine] = (travel * scale)[mine], size[mine]
         self.size = np.array([state.size_pulse for state in states])
         self.body = np.linalg.norm(self.centres, axis=1) * (1.0 + self.size[:, None])
         self.perspective = float(parameters["sphere_perspective_strength"])
@@ -316,6 +356,8 @@ class Surface:
         self.radial = self.by_room["overflow"]
         self.size_ceiling = body_top(parameters["sphere_size_response"]) if body_ceiling is None else body_ceiling
         self.tracer = np.array([state.tracer_drive for state in states])
+        self.tracer_travel = tracer_measures(states)
+        self.hits_light = hit_light(self.drives, self.places, self.directions, self.zone_lights)
 
 
 # ------------------------------------------------------------------------------------------------- the song's own facts
@@ -505,6 +547,10 @@ def measure(surface: Surface, facts) -> dict:
     out["locked"], out["locked_ms"] = _locked(marks, rise)
     if facts.get("pcm") is not None:
         out.update(vocal_measures(in_the_picture(size, surface.toward), facts["pcm"]))
+    # The light of the hits: how it swells after the song's onsets, and the most a block gains in a frame.
+    out["lit_x"], out["lit_ms"] = _locked(marks, np.maximum(0.0, np.gradient(surface.hits_light.mean(1))), reach=36)
+    out["lit_step"] = float(np.diff(surface.hits_light, axis=0).max())
+    out.update(surface.tracer_travel)
     # The lights (Inner Glow, Edge Glints): the core against the song's voice, the glints against its highs.
     if facts.get("pcm") is not None:
         core, glint = surface.lights[1][:, 0], surface.lights[2].mean(1)
@@ -627,7 +673,12 @@ ROWS = (("reactions_per_s", "reactions/s", "{:.1f}"), ("area_median", "area per 
         ("core_r", "core light follows voice (r)", "{:.2f}"), ("core_ms", "  at a lag of ms", "{:.0f}"),
         ("core_step", "  largest change in a frame", "{:.3f}"),
         ("glint_x", "glints at the highs' onsets (x)", "{:.2f}"), ("glint_ms", "  ms to half of it", "{:.0f}"),
+        ("lit_x", "hits' light at an onset (x mean)", "{:.2f}"), ("lit_ms", "  ms to half of it", "{:.0f}"),
+        ("lit_step", "  most a block gains in a frame", "{:.3f}"),
         ("tracer_pinned", "tracer at its ceiling", "{:.1%}"),
+        ("tracer_speed", "tracer in the picture, deg/s", "{:.0f}"),
+        ("tracer_stay", "  s within 20 deg of a place", "{:.2f}"), ("tracer_stay_max", "  the longest", "{:.2f}"),
+        ("tracer_blocks", "  share of the ball it passes", "{:.0%}"),
         ("alike", "distant places alike (r)", "{:.2f}"), ("own_band", "keeps to its own band (dr)", "{:.3f}"),
         ("late", "late/early contrast", "{:.2f}"), ("song_late", "  the song's own", "{:.2f}"),
         ("step_max", "largest voxel step", "{:.3f}"), ("step_p999", "voxel step p99.9", "{:.3f}"),

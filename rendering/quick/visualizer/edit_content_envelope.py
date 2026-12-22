@@ -12,7 +12,6 @@ from collections.abc import Mapping
 from typing import Any
 
 from widgets.spotify_visualizer.render_state import ResolvedVisualizerPresentation
-from core.settings.visualizer_mode_registry import EXTRUDED_CAST_SHADOW_AVAILABLE
 from core.authored_clock import authored_now
 from rendering.gl_programs.spectrum_options import SPECTRUM_MAX_BARS
 
@@ -146,6 +145,7 @@ def _extruded_envelope(
         extruded_project,
         extruded_footprint,
     )
+    from rendering.quick.visualizer.implementations.extruded_spectrum import extruded_shadow
     from rendering.quick.visualizer.implementations.spectrum import (
         compute_quick_spectrum_layout,
         prepare_spectrum_shader_levels,
@@ -180,20 +180,10 @@ def _extruded_envelope(
     turn = EXTRUDED_MAX_TURN * float(parameters["extruded_spectrum_turn"])
     reflection = float(parameters["extruded_spectrum_reflection"])
     overflow = bool(parameters["extruded_spectrum_allow_overflow"])
-    shadow_vector = (0.0, 0.0)
-    if (EXTRUDED_CAST_SHADOW_AVAILABLE
-            and bool(parameters["extruded_spectrum_shadow_enabled"])
-            and float(parameters["extruded_spectrum_shadow_strength"]) > 0.0):
-        shadow_color = presentation.shell_style["shadow_color"]
-        if len(shadow_color) < 4 or float(shadow_color[3]) > 0.0:
-            from rendering.quick.scene3d.shadow_geometry import directional_shadow_vector, extruded_shadow_length
-
-            shadow_vector = directional_shadow_vector(
-                presentation.shell_style['shadow_offset'],
-                extruded_shadow_length(str(parameters['extruded_spectrum_shadow_reach'])))
+    shadow = extruded_shadow(parameters)[0]
     fit = extruded_fit(
         0.5 * layout.bar_span / field[3], depth, tilt, reflection,
-        content_width / field[3], turn, overflow,
+        content_width / field[3], turn, overflow, shadow,
     )
     scale, floor = fit
     projected_pivot = extruded_project((0.0, EXTRUDED_PIVOT, 0.0), tilt, turn)
@@ -245,8 +235,7 @@ def _extruded_envelope(
         body_visible=surface_visible,
         ghost_alpha=(float(parameters["spectrum_ghost_alpha"])
                      if bool(parameters["spectrum_ghosting_enabled"]) else 0.0),
-        reflection=reflection, shadow_vector=shadow_vector,
-        shadow_mode=str(parameters["extruded_spectrum_shadow_reach"]),
+        reflection=reflection, shadow=shadow,
     )
     if reach is None:
         return None

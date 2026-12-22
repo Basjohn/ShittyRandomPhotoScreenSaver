@@ -501,11 +501,10 @@ owner and an occluder input are not (N4.k). Port rules and proof: [playbook](../
 
 <a id="e21"></a>
 ### E21. Shadows (planar and directional silhouettes)
-`rendering/quick/scene3d/shadows.py` (`draw_planar_shadows`, `directional_shadow_vector`, `directional_shadow_pass`,
-`extruded_shadow_length`). The photograph-darkening MIN-blended planar shadow of the 3D transitions and the target-free
-directional silhouette of the Extruded Spectrum. Consumers: Exploding Tiles (planar), Extruded Spectrum (directional);
-Sphere has its own projected-shadow pass in its program and renderer. Tests: `test_extruded_shadow_reach.py`,
-`test_qtquick_extruded_spectrum.py`. Native: **N4.l** (silhouette shadows as one shared primitive, distinct from N4.h)
+`rendering/quick/scene3d/shadows.py` (`draw_planar_shadows`): the photograph-darkening MIN-blended planar shadow of the
+3D transitions; consumer Exploding Tiles. Sphere has its own projected-shadow pass in its program and renderer, and
+Extruded Spectrum its own strips of shadow on the floor (`extruded_shadow_corners`, pass `shadow`;
+`test_extruded_cast_shadow.py`). Native: **N4.l** (silhouette shadows as one shared primitive, distinct from N4.h)
 and **N4.h** (a light's fitted view, for solid casters a depth map and for see-through ones a light map; Vulkan only;
 [as built](../Tasks/Design/N4_h_Shadows.md#what-is-built)). The view is `rendering/native/light_fit.py` (`fit_light`,
 `light_block`): laid round what casts, face-on to the light or on the floor it shadows, and held still in whole texels.
