@@ -314,8 +314,8 @@ Every port, on the primitive's own harness in `native/core/python/*_check.py`, o
 ### E21 Shadows (N4.h, N4.l; catalogue: [E21](../Reference/Primitives.md#e21))
 - Status: partly built: Exploding Tiles' planar shadows run native as program data (N5.2e, N4.l;
   `transition_route_check.py`). The fitted light's view and its two maps are built (N4.h, ABI 83, Vulkan only):
-  Waveform's key light uses the light map, the depth map waits for its first mode; the directional silhouette is
-  decided, not built.
+  Waveform's key light uses the light map, Extruded Bubble's Canopy Cut the depth map (`extruded_bubble_shelf.py`); the
+  directional silhouette is decided, not built.
 - Contract: solid casters draw into a depth-only target (`ModeTarget` without colour) read by a comparing `PassSampler`
   (`less_equal` is lit); see-through casters into a mipped RGBA16F light map (`light_view_glsl.LIGHT_THROUGH_BLEND`).
   Both are laid by `light_fit.fit_light` (`on_floor=True` for a map that shadows a level floor alone: under a low light

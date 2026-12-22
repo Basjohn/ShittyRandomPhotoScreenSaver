@@ -83,3 +83,26 @@ def test_the_lookahead_lifts_for_a_trough_just_before_it_enters_the_view():
     _visible, _centre, half = model._trough_view(np.zeros(1))
     assert half > 5.24
     assert lift_for(5.24+.5*(half-5.24), (-5.24, 5.24)) > 1.
+
+
+def test_the_floor_lift_counts_the_ribbon_drawn_on_past_its_history():
+    """A short history (a slow stream's first minute) ends inside the view and is drawn on as a wave: its lowest point
+    there lifts the ribbon too. A history that reaches both ends of the view adds nothing (negative control)."""
+    from core.ribbon_continuation import continued_values
+
+    def lift(reach):
+        model = model_for('Centre Out')
+        model.advance(DT, bands=(.3, .3, .3), intensity=.5, presence=1.)
+        x = np.tile(np.linspace(-reach, reach, 40*int(reach)+1), (dyn.RIBBON_CAPACITY, 1))
+        # Above rest all along its history, falling to rest at both ends: drawn on, it keeps falling below.
+        height, hang = 3.*(reach-np.abs(x)), np.full_like(x, .1)
+        model._trough_time = None
+        return float(model._height_shift(height, hang, 1., x).max()), x, height
+
+    short, x, height = lift(8.)
+    long, *_ = lift(60.)
+    assert long == 0.
+    knots = np.zeros((x.shape[1], 2, 4))
+    knots[:, 0, 0], knots[:, 0, 1], knots[:, 0, 3] = x[0], height[0], 1.
+    drawn = continued_values(knots[:-dyn.ANCHOR_INSET], np.linspace(8., 16., 400), False)[:, 0]
+    assert short > .2 and abs(short-(.1-drawn.min()-1.)) < .01  # what the drawn continuation sinks past the room of 1

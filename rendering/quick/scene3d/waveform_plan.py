@@ -8,7 +8,8 @@ settings are packed from them, so the two renderers draw from the same numbers.
 ``frame_geometry`` is the frame's cameras, history mirror, scroll, culled span and the ribbons' shared draw inputs
 (the scene's ``_render_packet``); the other functions give one program's members each: the world field's receivers
 (``field_receiver_values``), the fog medium (``medium_values``), the sky (``sky_values``) and the floor
-(``floor_values``, with ``floor_prepass`` for its reduced pre-pass). The ribbons', strays', event sparks', fog
+(``floor_values``, with ``floor_prepass`` for its reduced pre-pass) and the key light (``shadow_values``, its light map
+fitted round what casts, with ``shadow_reach`` for casters outside the frame). The ribbons', strays', event sparks', fog
 volumes', world field's and yielding floor's own members are their owners' (``RibbonValues``, ``burst_values``,
 ``fog_volume_values``, ``field_values``, ``floor_give_values``).
 """

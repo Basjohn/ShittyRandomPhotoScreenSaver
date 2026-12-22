@@ -14,6 +14,7 @@ import numpy as np
 from core.ribbon_packet import KNOT_ROWS, RibbonPacket
 from core.ribbon_ring import RibbonRing
 from core.waveform_ribbon_authoring import TARGETS, RIBBON_CAPACITY, clamp_sources, route_clamped
+from core.ribbon_continuation import ANCHOR_INSET
 from core.waveform_ribbon_scene import Recipe
 from core.ribbon_bursts import MAX_BURST, RibbonAccentControls, RibbonBursts
 from core.ribbon_strand_cohorts import RibbonStrandControls,RibbonStrandCohorts
@@ -1684,7 +1685,25 @@ class WaveformDynamics:
             np.put(x,flat,target)
         return x,y,z
 
-    def _floor_room(self,height,hang,room,visible,static=None,soft=None,headroom=None):
+    @staticmethod
+    def _drawn_on_depth(height,hang,x,low,high):
+        """Per ribbon: how deep its lower edge hangs where it is drawn on past its own history inside [low, high], or
+        None where the history reaches both ends (slow streams, for their first minute, and very wide cards do not).
+        The continuation is y + sin(d)y' + (1-cos(d))y'' (core.ribbon_continuation.anchored_values): its lowest point
+        over a wave is y + y'' - hypot(y', y'')."""
+        deepest = None
+        for at,outside in ((ANCHOR_INSET,x[:,ANCHOR_INSET]>low),(x.shape[1]-1-ANCHOR_INSET,x[:,-1-ANCHOR_INSET]<high)):
+            if not outside.any():
+                continue
+            before,here,after = (height[:,at+step] for step in (-1,0,1))
+            back,ahead = x[:,at]-x[:,at-1],x[:,at+1]-x[:,at]
+            slope = (after-before)/(back+ahead)
+            bend = 2.*((after-here)/ahead-(here-before)/back)/(back+ahead)
+            depth = np.where(outside,hang[:,at]-(here+bend-np.hypot(slope,bend)),-np.inf)
+            deepest = depth if deepest is None else np.maximum(deepest,depth)
+        return None if deepest is None else deepest[:,None]
+
+    def _floor_room(self,height,hang,room,visible,static=None,soft=None,headroom=None,beyond=None):
         """Per ribbon: how far to lift the whole ribbon so its lower edge stays TROUGH_CLEARANCE above the floor (see
         snapshot). Two cascaded followers (TROUGH_ATTACK up, TROUGH_RELEASE down, on the logical clock), so the lift's
         velocity is continuous: a one-stage follower jumped on every new trough, which was itself a twitch.
@@ -1696,7 +1715,10 @@ class WaveformDynamics:
         if static is None:
             limit = FLOOR_GIVE_LIFT_MAX if self.controls.floor_give>0. else TROUGH_LIFT_MAX
             sinking = np.where(visible,hang-height,-np.inf)                 # depth of the lower edge below rest
-            target = np.clip(sinking.max(axis=1,keepdims=True)-room,0.,limit)
+            depth = sinking.max(axis=1,keepdims=True)
+            if beyond is not None:
+                depth = np.maximum(depth,beyond)                            # and where it is drawn on past its history
+            target = np.clip(depth-room,0.,limit)
             if headroom is not None:
                 top = np.maximum(headroom-np.where(visible,soft+hang,-np.inf).max(axis=1,keepdims=True),0.)
                 floor_first = np.maximum(top,target-TOP_GIVE_BACK)
@@ -1763,7 +1785,8 @@ class WaveformDynamics:
         lifting a crest through the card's top edge (``headroom``: see _floor_room)."""
         static = STATIC_HEIGHT_LIFT if self.controls.height_mode=='Static Height' else None
         visible,centre,half = self._trough_view(x)
-        lift = self._floor_room(height,hang,room,visible,static,soft,headroom)
+        beyond = self._drawn_on_depth(height,hang,x,centre-half,centre+half) if static is None else None
+        lift = self._floor_room(height,hang,room,visible,static,soft,headroom,beyond)
         # Tilt Shift: the lift's velocity (its second stage follows the first, so it is continuous) sets a lead that
         # eases once more, so the tilt is smooth in velocity too. Switched off (or Static Height) the lead eases back to
         # zero rather than vanishing; a ribbon that never tilted keeps an exact zero lead (byte-identical body).

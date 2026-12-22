@@ -83,10 +83,10 @@ grid cannot hold an edge. The grid has 160 columns over about 140 degrees, near 
   the side, so the orbit still goes all the way round, never twice as fast (at 45 degrees a very wide card's ribbons
   still climb up to 1.8 times as far). What the music's motion is sized to turns with it on those cards. Presets seen
   square on keep every pixel. The loudest crests still touch the top of the widest cards.
-- [ ] **Close out**: `shadow_map_check.py` rerun, key light tests, the casting program's branch sentinel, the operator's
-  card sizes (783x1046 rotated, 979x409, 2285x409, 2294x265, 1993x437), the Linux module on Linux, docs (Primitives E21,
-  Playbook, Harness Index, `waveform_plan` docstring, TestSuite), an independent read of the diff, related tests only
-  (operator, 21 Dec: no whole suite).
+- [ ] **Close out**. Done 22 Dec: `shadow_map_check.py` on ABI 84 with validation (every round passes), key light tests
+  (45), the docs. Left: the casting program's branch sentinel (once the operator settles the look), the operator's card
+  sizes (783x1046 rotated, 979x409, 2285x409, 2294x265, 1993x437), the Linux module on Linux (on the operator's yes), an
+  independent read of the diff, related tests only (operator, 21 Dec: no whole suite).
 - [~] **Canopy Cut** ([study](#two-directional-studies)): built on the depth map, with controls and a preset; third
       stage merged as a candidate and timed at 4K (22 Dec). The fourth stage is open: [what both audits asked
       for](#canopy-cut-fourth-stage).
@@ -111,7 +111,9 @@ grid cannot hold an edge. The grid has 160 columns over about 140 degrees, near 
 - [~] **Centre In** for pulses and beads (operator, 22 Dec: "Can light (pulses) and beads have a centre in option?"):
   from both ends, meeting and passing through each other. Built 22 Dec: Pulse Direction's fourth way, and Bead Direction
   with the same four. Beads now also run to the card's edge where a ribbon's history ends short of it (slow presets, for
-  their first minute). No preset uses it yet; waits for the operator's eye.
+  their first minute). Audited the same day (7/10): it reads at a glance and every bead sits on its ribbon. Its one
+  fault was older and is fixed: on slow presets the floor lift counted only a ribbon's recorded history, so a loud swell
+  drawn on past it was cut flat at the floor for the first minute. No preset uses it yet; waits for the operator's eye.
 - [ ] **Orbit leftovers**: judged moving with music (Auto Orbit at 180, held key, drag), whether the key light reads
   from behind, wide cards, the end-on pinch.
 

@@ -193,14 +193,14 @@ Preset 1, are freely operator-editable and must not become test assertions about
 aesthetic rejection does not redefine the mode's behavioral regression contract.
 
 The shared Scene3D substrate requires real GL/reference-pixel tests for attachments/depth, the framed camera,
-order-independent overlapping translucency, and any actually demanded optics. Shared fitted shadow maps remain
-consumer-driven rather than an Extruded Bubble release prerequisite; their current work owner is
-`Docs/Tasks/Design/README.md`. Measure CPU/GPU cost and memory, GL state on success/failure, context retirement, card
-resize/aspect/DPR and dormant-mode neutrality. Test actual overlay alpha/near-plane occlusion and multi-display framing.
-A passing offline shader compile or an attractive static mock cannot close these gates. The subsequent EB renderer must
-consume **these** primitives rather than maintain duplicate view/transparency/shadow code. Only relevant targeted tests
-run after a change; operator physical acceptance remains a distinct check. Do not introduce environment-variable
-mutation or runtime Settings exposure into test setup.
+order-independent overlapping translucency, and any actually demanded optics. Shared fitted shadow maps are native
+(N4.h, Vulkan only; `tests/test_native_core_shadow_maps.py`), their work owner `Docs/Tasks/Design/N4_h_Shadows.md`.
+Measure CPU/GPU cost and memory, GL state on success/failure, context retirement, card resize/aspect/DPR and
+dormant-mode neutrality. Test actual overlay alpha/near-plane occlusion and multi-display framing. A passing offline
+shader compile or an attractive static mock cannot close these gates. The subsequent EB renderer must consume **these**
+primitives rather than maintain duplicate view/transparency/shadow code. Only relevant targeted tests run after a
+change; operator physical acceptance remains a distinct check. Do not introduce environment-variable mutation or runtime
+Settings exposure into test setup.
 
 
 **Extruded Bubble recovery gates (standalone and native).**

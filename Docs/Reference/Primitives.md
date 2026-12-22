@@ -508,12 +508,12 @@ Sphere has its own projected-shadow pass in its program and renderer. Tests: `te
 and **N4.h** (a light's fitted view, for solid casters a depth map and for see-through ones a light map; Vulkan only;
 [as built](../Tasks/Design/N4_h_Shadows.md#what-is-built)). The view is `rendering/native/light_fit.py` (`fit_light`,
 `light_block`): laid round what casts, face-on to the light or on the floor it shadows, and held still in whole texels.
-Waveform's key light (Shadow Theatre) is the first mode to use the light map. It is not a revival of the rejected
-Extruded cast shadows, and no mode turns it on without its own review. Notes: the E8-era Extruded cast shadow receiver
-is rejected and stays disabled (R-119 to R-128: `Docs/Historical_Bugs/R-125_to_R-128_Extruded_Cast_Shadow_Failure.md`;
-`Scene3D_Resources.md:12-14`). Native status: partly built: Exploding Tiles' planar shadows as program data (N5.2e);
-N4.h's light view and maps (ABI 83), proved in their harness, the light map used by Waveform and the depth map by no
-mode yet; the directional silhouette not built. Port rules and proof:
+Waveform's key light (Shadow Theatre) uses the light map and Extruded Bubble's Canopy Cut the depth map (22 Dec, both
+candidates). It is not a revival of the rejected Extruded cast shadows, and no mode turns it on without its own review.
+Notes: the E8-era Extruded cast shadow receiver is rejected and stays disabled (R-119 to R-128:
+`Docs/Historical_Bugs/R-125_to_R-128_Extruded_Cast_Shadow_Failure.md`; `Scene3D_Resources.md:12-14`). Native status:
+partly built: Exploding Tiles' planar shadows as program data (N5.2e); N4.h's light view and maps (ABI 83), proved in
+their harness and each used by a mode (above); the directional silhouette not built. Port rules and proof:
 [playbook](../Guides/Native_Port_Playbook.md#pb-e21).
 
 <a id="e22"></a>
