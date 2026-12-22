@@ -192,12 +192,19 @@ def _neon_native_layout(program: str, variant: str):
 
 
 def _neon_layouts() -> dict:
+    from rendering.gl_programs.neon_growth_sites import NEON_GROWTH_BLOCK
+    from rendering.gl_programs.neon_shore import NEON_SHORE_BLOCK
+    from rendering.gl_programs.neon_sky_map import NEON_SKY_MAP_BLOCK
     from rendering.native.shockwave_grid_shaders import PASSES, pass_name
     from rendering.quick.scene3d.shafts import _GATHER_BLOCK
 
     layouts = {pass_name(program, variant): _neon_native_layout(program, variant)
                for program, variants in PASSES.items() for variant in variants}
     layouts.update(rays_wide=_GATHER_BLOCK, rays_fine=_GATHER_BLOCK)
+    # The compute entries' blocks too: one without its members is digested whole, so a member added to it moved every
+    # stored run (the sky map, 22 Dec).
+    layouts.update(sky_map=NEON_SKY_MAP_BLOCK, growth_climb=NEON_GROWTH_BLOCK, growth_settle=NEON_GROWTH_BLOCK,
+                   shore_level=NEON_SHORE_BLOCK, shore_edge=NEON_SHORE_BLOCK, shore_smooth=NEON_SHORE_BLOCK)
     return layouts
 
 

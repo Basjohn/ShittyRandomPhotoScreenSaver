@@ -320,3 +320,19 @@ def test_a_proof_recording_no_identity_or_of_another_mode_is_refused(tmp_path):
     assert "no module or runtime identity" in proof_identity_problem(bare, "waveform_ribbon", _MODULE, _RUNTIME, _OS)
     assert "not a compare" in proof_identity_problem(_proof(tmp_path, mode="spectrum"), "waveform_ribbon", _MODULE,
                                                      _RUNTIME, _OS)
+
+
+def test_every_neon_pass_with_a_block_of_its_own_is_digested_by_member():
+    """The sky map had no member list, so its block was digested whole and three added settings moved every stored run
+    (22 Dec). What stays whole is the core's own blocks and the shared rain field's fixed one."""
+    import re
+
+    from rendering.native.shockwave_grid_shaders import shader_files
+    from tools.visualizer_replay.native_record_identity import _neon_layouts
+
+    layouts = _neon_layouts()
+    declared = {m.group(1) for name, text in shader_files().items() if name.endswith(".comp")
+                for m in re.finditer(r"uniform\s+(\w+)\s*\{", text)}
+    named = {layout.name for layout in layouts.values()}
+    assert declared - named == {"SurfaceField"}
+    assert "uMoonTilt" in {field[0] for field in layouts["sky_map"].fields}
