@@ -230,6 +230,11 @@ text at 55 % unless a family passes its own) at 4.8:1, which dark ink cannot rea
   the same rule). Since M2 the plate fades in over
   5 px from its edge (`edgeSoftness`; rows keep their 1.5 px antialiasing) and extends that far past the painted run,
   so it reads as a soft glow under the run rather than a sticker (lead review, 11 Nov).
+- *A glyph on a child material* (22 Dec 2026). A child control may run without a text panel (`legibilityPanel: false`),
+  so its wallpaper reads through: Media's transport bar does, and its pale glyphs vanished over a bright wallpaper.
+  Each glyph there now has a `MaterialGlyphPlate`: the same plate, at the 3:1 a graphic needs, one disc for the whole
+  set. It draws nothing where the glyph already reads, and is not loaded on Normal, for floating glyphs, or when the
+  theme gives the bar its panel. A textless child needs none. Bar: `tests/test_media_transport_glyph_legibility.py`.
 
 *Why the bound sits above the real Settings window (lead decision, 11 Nov).* For the named light themes the card bound
 is about 0.73-0.76 (Polished Chrome and Pearl Blush 0.73, Platinum Workstation 0.76), the real Settings window's shell
