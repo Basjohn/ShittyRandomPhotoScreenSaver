@@ -72,7 +72,7 @@ float tube(vec3 p, float r, float h) { vec2 d = vec2(length(p.xz) - r, abs(p.y) 
 CORNER_GLSL = """
 // ---- the place. x right, y up, z away; metres.
 const float ROOF = 16.0;      // nothing stands higher
-const float SMEAR = 1.0, RIMS = 0.0, GREY = 1.0, CRESTS = 1.0, RIPPLES = 1.0, BROKEN = 1.0, FACETS = 0.0;      // how far wet air smears what is far; what light wet edges take; the night's grey in the water and in a ring's crest; how high the rain's rings stand; how finely the water breaks a light, and the picture in it
+const float SMEAR = 1.0, RIMS = 0.0, GREY = 1.0, CRESTS = 1.0, RIPPLES = 1.0, BROKEN = 1.0, FACETS = 0.0, STANDING = 0.0;      // how far wet air smears what is far; what light wet edges take; the night's grey in the water and in a ring's crest; how high the rain's rings stand; how finely the water breaks a light, and the picture in it; how much of what shows on water standing deep
 const float KERB_H = 0.16, KERB_W = 0.30, CORNER = 1.7;
 const mat2 TURN = mat2(0.9848, 0.1736, -0.1736, 0.9848);
 const int ROAD = 1, SLAB = 2, KERB = 3, IRON = 4, ZINC = 5, WALL = 6, HOUSE = 7, GLOW = 8, POST = 9, FRAME = 11, PAVE = 12, GRASS = 13;
@@ -563,6 +563,7 @@ float shade(float up);
 bool hooded(int i) { return i != 3 && i != 6; }
 bool seen(int i) { return true; }      // whether an eye may meet the lamp itself
 vec2 edgesAt(vec3 p) { return vec2(1.0); }      // how much of the wet edges' light a thing's ends and its folds take here
+vec3 beadsAlong(vec3 p) { return p; }      // the place as the beads have it: drawn long where water runs along
 vec4 glintAt(int i) { return vec4(LAMP[i].at, 1.0); }      // where the water's glints have it, and how much of it
 bool isGround(int id) { return id == ROAD || id == SLAB || id == KERB || id == PAVE; }
 float liveWater(int id, vec3 n) { return id == PAVE ? 0.0 : smoothstep(0.78, 0.93, n.y); }
