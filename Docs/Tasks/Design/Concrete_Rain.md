@@ -212,7 +212,24 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
       near or far shapes, the air, the noise or two of the three bounces it stays 15 to 19 s; loops kept from being laid
       out flat change nothing or make it worse. The way: marching and materials in passes of their own, which the orbit
       wants as well (6d).
-- [ ] 6c. **The alley** (Preset 2), same way, same bar.
+- [ ] 6c. **The alley** (Preset 2), same bar, `[~]`. **The operator, 22 Dec:** first "quite a bit of oversharpening ...
+      aggressive lights where slightly softer ones would do. Remember it's a dark oppressive scene not a disco"; then
+      "some of our areas are genuinely better than the mock now but continue until you are satisfied that our overall
+      quality is equal or superior ... moving slowly to the quality parity part now instead of 1:1 placement", about 80
+      % there. So the auditor now asks "equal or better", not "same place", and every item he named stays open until it
+      holds. **The window is done:** "Our windows are better than the mock now I'd say"; leave its look alone.
+- [ ] 6f. **Silhouettes in the lit windows** (22 Dec, both streets, optional). A row in the Studio picks one: none, a
+      human, the "SBR shape"; more may follow, so it is a table of shapes, not a switch. A second row: a very slow rock
+      left and right, for either shape, that also runs while idle. Rules:
+  - The SBR shape is a cartoon box, not a person: a box a little wider at the top, thin arms hanging with round hands,
+    two short legs with round feet, a rope tied round its lower third (its waist) and running straight up out of the
+    window. It swings from the top of that rope. His example: `.artifacts/evidence/visualizers/concrete_rain/alley/
+    20261222_window_silhouettes/sbr_example.png`.
+  - The human stands and has no rope; it sways from its feet.
+  - Only a shadow on the glass: soft-edged, a little behind the panes, under the rain on them, never outside the window.
+    Drawn in the window's own plane, so each street's angle comes out right by itself.
+  - It moves, so it is drawn each frame over the kept street and never baked into it. The room's light stays steady
+    while it rocks (epilepsy rule).
 - [ ] 7. **All round and above**, then registration, Settings, Studio, two or three presets (amber night, neon side
   street, blue hour), cost, the live check.
 
