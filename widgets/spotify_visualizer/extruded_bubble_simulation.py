@@ -107,6 +107,7 @@ class ExtrudedBubbleControls:
     bubble_spread: float = 1.0               # source-patch width; independent from Columns and particle width
     emission_geometry: str = "BEAM"           # BEAM authored patch / SCENE all physical upstream faces
     surface_scene: bool = False              # authored Sunlit Surface light mode; only governs real water-plane retirement
+    floor: tuple[float, float, float] | None = None      # the ground bubbles rise from: height, rise along x and z (None: the deep)
     stream_direction: tuple[float, float] = (0.0, 0.0)   # legacy angle for standalone callers
     stream_path: tuple[float, ...] | None = None       # normalized source/end xyz, authoritative when supplied
     stream_speed: tuple[float, float] = (0.05, 0.16)     # authored normalized length/s, converted once to physical world units
@@ -222,6 +223,23 @@ DISPLAY_CALM_GAIN = 0.75
 DISPLAY_CALM_CAP = 0.5
 
 _LANE_GATHER = 0.6   # Stream Lanes 1: births keep 40% of their distance from the stream's axis
+
+
+def under_floor(point, radius: float, floor) -> float:
+    """How far a bubble's foot lies under the ground (``ExtrudedBubbleControls.floor``); at most 0 clear of it."""
+    return floor[0] + floor[1] * point[0] + floor[2] * point[2] + radius - point[1]
+
+
+def clear_of_floor(point, direction, radius: float, floor):
+    """A birth under the ground carried up the stream until its foot is clear, so all of its fading in is seen and none
+    of it breaks through; straight up where the stream climbs too slowly for that."""
+    deep = under_floor(point, radius, floor)
+    if deep <= 0.0:
+        return point
+    climb = direction[1] - floor[1] * direction[0] - floor[2] * direction[2]
+    if climb < 0.3:
+        return point[0], point[1] + deep, point[2]
+    return tuple(p + d * deep / climb for p, d in zip(point, direction))
 
 
 def gather_toward_stream_axis(point, direction, stream_path, amount: float):
@@ -481,6 +499,8 @@ class ExtrudedBubbleSimulation:
                 continue
             if not anywhere:
                 point = tuple(p - d * .08 * WORLD_UNIT for p, d in zip(point, direction))
+            if controls.floor is not None:
+                point = clear_of_floor(point, direction, prospective, controls.floor)
             # Entry spacing is independent of musical count changes and camera.
             # A new bubble cannot materialize already overlapping a recent birth.
             # If every bounded candidate is crowded, defer admission to a later
@@ -506,10 +526,10 @@ class ExtrudedBubbleSimulation:
         self._bubbles.append(bubble)
         # Never draw from the stream when Doublets is 0: the population stays exactly what it was.
         if controls.doublets > 0.0 and rng.random() < controls.doublets:
-            self._companions(bubble, prospective)
+            self._companions(bubble, prospective, controls.floor)
         return True
 
-    def _companions(self, parent: _Bubble, prospective: float) -> None:
+    def _companions(self, parent: _Bubble, prospective: float, floor) -> None:
         """A birth that rises already fused: one smaller companion touching it (now and then a second), merged as a
         contact fuse merges them (the goals' doublets and triplets). Physical births at the parent, never placed by
         the camera; a crowded spot simply leaves the parent single."""
@@ -526,6 +546,8 @@ class ExtrudedBubbleSimulation:
             point = tuple(p + a * gap for p, a in zip((parent.x, parent.y, parent.z), axis))
             # Inlet births sit on a face: the companion may lie as far outside as the pair's own span, entering with it.
             if any(abs(p - c) > h + gap + current for p, c, h in zip(point, WORLD_CENTER, WORLD_HALF)):
+                continue
+            if floor is not None and under_floor(point, current, floor) > 0.0:
                 continue
             family = set(self._clusters[parent.cluster].members) if parent.cluster >= 0 else {parent.ident}
             if any(sum((p - q) ** 2 for p, q in zip(point, (b.x, b.y, b.z))) <
@@ -925,6 +947,8 @@ class ExtrudedBubbleSimulation:
                                    speed, dt)
 
         self._collide(controls, dt)
+        if controls.floor is not None:
+            self._stand(controls.floor, rising=direction[1] > 0.1)
 
         # In Sunlit Surface, let the bubble visibly REACH the ACTUAL water plane
         # before starting its EOL fade. R42 triggered on the upper rim, then
@@ -1028,6 +1052,25 @@ class ExtrudedBubbleSimulation:
                 c.edges = [(left, right, axis, ratio + (min(ratio, _FUSE_RATIO) - ratio) * merge)
                            for left, right, axis, ratio in c.edges]
             self._place_cluster(c, members)
+
+    def _stand(self, floor, *, rising: bool) -> None:
+        """The ground under the stream (``ExtrudedBubbleControls.floor``): a bubble the music swells while it is still low
+        is lifted by what it stands on, a fused body whole; where the stream sinks, what touches the ground leaves."""
+        bodies: dict[int, list[_Bubble]] = {}
+        for b in self._bubbles:
+            if b.popping < 0.0 and not b.leaving and under_floor((b.x, b.y, b.z), b.visual_radius, floor) > 0.0:
+                bodies.setdefault(b.cluster if b.cluster >= 0 else -1 - b.ident, []).append(b)
+        for body, low in bodies.items():
+            if not rising:
+                for b in low:
+                    b.leaving = True
+                continue
+            lift = max(under_floor((b.x, b.y, b.z), b.visual_radius, floor) for b in low)
+            if body >= 0:
+                self._clusters[body].y += lift
+                low = [b for b in self._bubbles if b.cluster == body]
+            for b in low:
+                b.y += lift
 
     # -- collisions --------------------------------------------------------------------------------------------------
 

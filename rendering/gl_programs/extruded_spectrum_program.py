@@ -442,7 +442,7 @@ void main() {
                         uBackdropBlend);
         vec3 tint = mix(vec3(1.0), body * 1.35, 0.25);
         vec3 mirror = seen * tint + lit * 0.15;
-        float fresnel = 0.8 + 0.2 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
+        float fresnel = 0.8 + 0.2 * pow(max(1.0 - max(dot(n, v), 0.0), 0.0), 5.0);
         lit = mix(lit, mirror, uMirror * fresnel * (1.0 - rim * trimAlpha));
     }
     float alpha = uPass == 3 ? surfaceAlpha : 1.0;

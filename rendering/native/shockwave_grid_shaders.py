@@ -78,10 +78,11 @@ def vertex_pack_name(program: str, variant: str, *, grown: bool) -> str:
     return f"neon_{pass_name(program, variant)}{'' if grown else '_ungrown'}.vert"
 
 
-def fragment_pack_name(program: str, variant: str, *, grown: bool, emission: bool) -> str:
+def fragment_pack_name(program: str, variant: str, *, grown: bool, emission: bool, rained: bool = False) -> str:
     """The source name of a pass's fragment pack: per build and whether the target holds the emission (the shafts
-    attachment is written by the shaft source alone, whose location it moves)."""
-    return f"neon_{pass_name(program, variant)}{'_glow' if emission else ''}{'' if grown else '_ungrown'}.frag"
+    attachment is written by the shaft source alone, whose location it moves). ``rained``: the surface that reads the
+    struck water (``neon_struck_water``)."""
+    return f"neon_{pass_name(program, variant)}{'_rained' if rained else ''}{'_glow' if emission else ''}{'' if grown else '_ungrown'}.frag"
 
 
 def growth_pack_name(entry: str, *, grown: bool) -> str:
@@ -99,6 +100,16 @@ def shore_pack_name(entry: str, *, grown: bool) -> str:
 def sky_map_pack_name(*, grown: bool) -> str:
     """The source name of the pack that draws the mirrored sky's map (``neon_sky_map``)."""
     return f"neon_sky_map{'' if grown else '_ungrown'}.comp"
+
+
+def field_pack_name(entry: str) -> str:
+    """The source name of a pack that steps the struck water (``neon_rain.field_sources``)."""
+    return f"neon_field_{entry}.comp"
+
+
+def rain_pack_names(draw: str, *, emission: bool) -> tuple[str, str]:
+    """The source names of the packs that draw what stands or falls over the struck water (``neon_rain.DRAWS``)."""
+    return f"neon_rain_{draw}.vert", f"neon_rain_{draw}{'_glow' if emission else ''}.frag"
 
 
 def rays_pack_name(name: str) -> str:
@@ -300,10 +311,24 @@ def _rays_files() -> dict[str, str]:
                                                              "sixteenth of the reach)"), RAYS_PROGRAM)}
 
 
+def _rain_files() -> dict[str, str]:
+    from rendering.gl_programs.neon_rain import DRAWS, draw_sources, field_sources
+
+    files = {field_pack_name(entry): _instanced(text, "basin") for entry, text in field_sources().items()}
+    for draw in DRAWS:
+        vertex, fragment = draw_sources(draw)
+        name, _own = rain_pack_names(draw, emission=False)
+        files[name] = _native(_depth_wrapped(vertex, ""), "basin", {}, f"the rain's {draw}")
+        for emission in (False, True):
+            text = fragment if emission else _replaced(fragment, _EMISSION, "vec4 Emission;")
+            files[rain_pack_names(draw, emission=emission)[1]] = _native(text, "basin", {}, f"the rain's {draw}")
+    return files
+
+
 def shader_files() -> dict[str, str]:
     """Every native pack's source name and text."""
     from rendering.gl_programs.neon_growth_sites import growth_sources
-    from rendering.gl_programs.neon_lake_basin_program import neon_program
+    from rendering.gl_programs.neon_lake_basin_program import neon_program, rained_source
     from rendering.gl_programs.neon_shore import shore_sources
     from rendering.gl_programs.neon_sky_map import sky_map_source
 
@@ -325,12 +350,17 @@ def shader_files() -> dict[str, str]:
                 for emission in (False, True):
                     files[fragment_pack_name(program, variant, grown=grown, emission=emission)] = _native(
                         scene_fragment(fragment, program, variant, emission=emission), program, constants, comment)
+                    if (program, variant) == ("basin", "surface"):
+                        files[fragment_pack_name(program, variant, grown=grown, emission=emission, rained=True)] = _native(
+                            scene_fragment(rained_source(fragment), program, variant, emission=emission), program, constants,
+                            f"{comment}, rained on")
         for entry, text in growth_sources(grown).items():
             files[growth_pack_name(entry, grown=grown)] = _native(text, "basin", {}, f"Growth's {entry} entry")
         for entry, text in shore_sources(grown).items():
             files[shore_pack_name(entry, grown=grown)] = _native(text, "basin", {}, f"the shoreline's {entry} entry")
         files[sky_map_pack_name(grown=grown)] = _native(sky_map_source(grown), "basin", {}, "the mirrored sky's map")
     files.update(_rays_files())
+    files.update(_rain_files())
     return files
 
 
@@ -345,6 +375,6 @@ def pack(name: str) -> bytes:
     return folder_pack(PACK_FOLDER, name, "run tools/neon_native_shaders.py --write")
 
 
-__all__ = ["MARKS", "PACK_FOLDER", "PASSES", "RAYS", "RAYS_PROGRAM", "PREPASS_BEHIND", "basin_vertex", "fragment_pack_name", "growth_pack_name",
+__all__ = ["MARKS", "PACK_FOLDER", "PASSES", "RAYS", "RAYS_PROGRAM", "PREPASS_BEHIND", "basin_vertex", "field_pack_name", "fragment_pack_name", "growth_pack_name",
            "shore_pack_name", "sky_map_pack_name", "pack",
-           "pass_name", "rays_pack_name", "scene_fragment", "shader_files", "skyline_vertex", "vertex_pack_name"]
+           "pass_name", "rain_pack_names", "rays_pack_name", "scene_fragment", "shader_files", "skyline_vertex", "vertex_pack_name"]

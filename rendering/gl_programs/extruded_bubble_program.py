@@ -24,7 +24,7 @@ from rendering.gl_programs.extruded_bubble_populations_glsl import (  # noqa: F4
     _DRIFT_PATH_GLSL, _SCENE_INLET_GLSL, _SPECK_GLSL, _WAKE_PATH_GLSL)
 from rendering.gl_programs.extruded_bubble_shade_glsl import EB_LENS_FADE, EB_LENS_GLSL, SHADE_GLSL  # noqa: F401
 from rendering.gl_programs.extruded_bubble_water_glsl import (BASIN_MEDIUM_GLSL, COMMON, SHAFT_FRAGMENT_BODY,  # noqa: F401
-                                                              SHAFT_SAMPLING_GLSL, SPECKS_GLSL, _BACKDROP_BODY)
+                                                              SHAFT_SAMPLING_GLSL, _BACKDROP_BODY)
 from rendering.gl_programs.framed_camera import FRAMED_CAMERA_GLSL  # noqa: F401
 from rendering.gl_programs.scene3d import SCENE_OIT_GLSL
 from rendering.gl_programs.scene3d_defocus import SCENE_DEFOCUS_GLSL
@@ -210,7 +210,6 @@ __all__ = [
     "SHAFT_FRAGMENT",
     "SHAFT_SAMPLING_GLSL",
     "SPECK_VERTEX",
-    "SPECKS_GLSL",
     "TRAIL_FRAGMENT",
     "TRAIL_SEGMENTS",
     "TRAIL_VERTEX",

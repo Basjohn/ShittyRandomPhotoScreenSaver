@@ -21,21 +21,29 @@ Rainfall Echo composition.
 [receiver optics](N4_d_Receivers.md) and only the needed [impact population](N4_c_Populations.md).
 The native compute declarations live in `rendering/native/mode.py` and `native/core/src/compute_passes.cpp`.
 
-- [ ] Define field extent, cell spacing, bounded height/velocity storage, impulse units and water mask. Inject
-  deterministic impulses in surface coordinates: the core chooses the strikes from a seed, the logical clock and the
-  record's few numbers (rate, strength), and Python sends no list of them. Use separate read and write states with
-  explicit pass order. Bound the integration step and catch-up from the existing logical clock. Specify edge and shore
-  conditions, damping and reset on genuinely replaced domains.
-- [ ] Compare a tiny grid against a CPU calculation in a compute harness. Probe zero input, a central strike,
-  interference, a shore strike, a large elapsed gap and return to calm. Verify finite state, bounded energy,
-  no land leakage and no new step on a repeated presentation. Check compute-to-vertex visibility on Vulkan.
-- [ ] Displace the shared grid. Derive normals from actual neighbouring heights and world cell spacing.
-  Show a reflected asymmetric marker bending with the slope. Check flat restoration, oblique camera,
-  non-square grids and domain resize. Record storage, dispatch, vertex and receiver cost by resolution.
+- [~] **The field** (22 Dec 2026): `core/surface_field.py` holds its numbers and its CPU reference,
+  `rendering/gl_programs/surface_field.py` the compute entries any mode with water can use. Height and velocity in every
+  cell, two substeps of 1/240 s a step, 120 steps a second on the logical clock. Python sends only counters: the core
+  rolls the strikes from a seed and the step's number, and the few that are asked for (a beat) ride in the record. A
+  frame makes up at most four steps (0.033 s); a longer gap is left out, and a clock that goes back starts again.
+  Nothing crosses onto land and a shore gives a wave back; the outer edge swallows. The spread of the spread is the
+  water's skin, which makes short waves run ahead: that is what draws one drop out into rings within rings. A drop also
+  echoes three times as its hollow closes.
+- [~] **Checked against the reference** by `native/core/python/surface_field_check.py`, on Vulkan with validation and on
+  OpenGL: the same field cell for cell, the same steps however frames split them, a gap, hits put in once, bounded
+  energy and no leak onto land. Evidence `.artifacts/evidence/native_core/surface_field/`. `tests/test_surface_field.py`
+  holds the reference's own rules without a GPU. Each step reads its cells a tile of 12 by 12 at a time, which made room
+  for a field of 1008 by 576 cells.
+- [~] **Read by the water's fragment, not by the mesh.** The lake's cells are several times coarser than a ring, so
+  displacing them would only step the rings; the slope and bend tilt the mirror and carry the light instead
+  (`rendering/gl_programs/neon_struck_water.py`). A crest is followed
+  along the water's own sharpest bend, and its light dissolves where rings meet and in their middles, where the water
+  bends as much both ways: a line by height or by level water broke into dashes there. Still owed: the cost by
+  resolution.
 
 ## Rainfall Echo
 
-- [ ] **Splashes vary and are soft** (operator, 22 Dec: "We want more variation and less sharpness to the splashes
+- [~] **Splashes vary and are soft** (operator, 22 Dec: "We want more variation and less sharpness to the splashes
   though than in the mocks"). The mocks' crowns are one crisp crown stamped at several sizes: do not copy them. Each
   strike draws its own kind and shape from its seed: most are a ring alone or a low soft spatter, some a lopsided crown
   with uneven, missing and leaning points, few a tall one with a rebound drop. Size, height, lean, point count, life and
@@ -43,19 +51,23 @@ The native compute declarations live in `rendering/native/mode.py` and `native/c
   seen through and faded by thickness and motion, never an outline; distance softens them more. How deep the water is
   decides too: a thin film spatters, a pool crowns. Judged: no two crowns in a still look alike, and none reads as an
   icon at 3x. Concrete Rain uses the same splashes.
-- [ ] Bind optional droplets, crowns and spray to actual Neon Lake (`shockwave_grid`) water. Route
-  `rendering/native/shockwave_grid_program.py` and its shader/value owners through the same mask and field.
-  Keep authored land, brush edits, shoreline, baseline music and analytic water reflection intact.
-- [ ] Implement the full placement, material and dynamics controls from the [art direction](README.md).
-  Give sustained rain density, transient impact strength, propagation and optical breakup independent mappings.
-  Exercise sparse and overlapping strikes, near/far perspective, orbit, repainting and long silence. Reject
-  screen-space rings or a moving coastline. Require [shared proof](README.md#shared-proof-for-primitive-sheets).
+- [~] **On Neon Lake's own water** (22 Dec 2026, ABI 87): `rendering/gl_programs/neon_rain.py` draws crowns with their
+  rebounding column, thrown drops, falling streaks and the far strikes too small for the field, all standing on the
+  lake's surface as its waves move it. The variant exists only while Rain is above 0; without it nothing is stepped,
+  drawn or bound. Land, brush edits, shoreline and the music's own waves are untouched.
+- [~] **Four settings** in a Rain bucket: Rain (how often), Drop Size, Splashes (how much stands up) and Rain Reaction
+  (loud passages rain harder; each beat lands as a large drop of its own, never lost between frames). Older presets
+  carry Rain 0 and draw as before.
+- [ ] Judge orbit, repainting under rain and a long silence on a running card. Reactivity by recorded music, with the
+  stores (re-captured with the rain's two new variants).
 
 ## [Rainfall Echo composition](Plates/Rainfall_Echo.jpg)
 
-- [ ] Frame water across most of the view with a low, distant dotted rim. Disable the Celestial Body,
-  use blue Vertex Colour and dark teal Water Colour, reduce Water Lines and Idle Swell and keep enough
-  Water Reflection to see the bank. Use a dim overcast sky and restrained Water Shine for pearl highlights.
-- [ ] In `shockwave_grid_program.py` trigger two seeded impacts at unequal depths before raising density.
-  Couple visible crowns, displaced normals and reflected dots to the same field time. Turn off only the
-  field and compare the undisturbed basin. Keep [Ice Passage](N6_8_Frost.md) in EB's own surface domain.
+- [~] **Preset 7, Rainfall Echo** (22 Dec 2026): water over most of the view under two low dotted ranges, the farther
+  one paler in the rain's mist, an overcast dim sky, no Celestial Body, Water Lines or idle glints. Visual Auditor,
+  against the plate and on its own: 3.5 / 4.5, 5 / 6, 5.5 / 6.5, 6 / 7, 6.5 / 7.5. The last round's one blocker (low
+  splashes as flat jagged hoops) is fixed after it and not audited again. Evidence
+  `.artifacts/evidence/visualizers/shockwave_grid/rainfall_echo/`.
+- Next gains, in order: broader, clearer reflections of the sky and the ridge's glow on the near swell; the hills' hard
+  foot on the water; one or two more mid-sized splashes between the hero and the far ones.
+- Keep [Ice Passage](N6_8_Frost.md) in EB's own surface domain.

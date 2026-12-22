@@ -116,6 +116,23 @@ def _pump_until(condition, seconds: float = 10.0) -> bool:
     return condition()
 
 
+@pytest.mark.parametrize("code", (0, 1))
+def test_a_worker_that_ends_after_the_app_took_its_process_is_let_go(unstarted_job, code):
+    """A tool that quits mid-analysis destroys the QProcess, whose last ``finished`` still reaches the job."""
+    import shiboken6
+    make, parsed_on = unstarted_job
+    delivered = []
+    job = make(lambda data, fixture: data, lambda *answer: delivered.append(answer))
+    closed = []
+    close = job._tree.close
+    job._tree.close = lambda: (closed.append(True), close())
+    if code:
+        job._output_path.unlink()                           # a killed worker leaves none
+    shiboken6.delete(job._process)
+    job._on_finished(code, None)
+    assert closed and not delivered and not parsed_on
+
+
 def test_the_finished_slot_parses_nothing_on_the_gui_thread(app_threads, unstarted_job):
     make, parsed_on = unstarted_job
     gui = threading.get_ident()
