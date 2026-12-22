@@ -96,15 +96,17 @@ def mounds(drives, places, directions, weights):
     return (patches + (voice * VOICE_HEIGHT) ** 4) ** 0.25, own
 
 
-def hit_light(drives, places, directions):
-    """(frames, voxels): how much a hit lights each voxel, its own or a neighbour's (``moundField``'s third)."""
+def hit_light(drives, places, directions, lights=None):
+    """(frames, voxels): how much a hit lights each voxel, its own or a neighbour's (``moundField``'s third).
+    ``lights``: the patches' own light where it is not their drive (``hit_lights``)."""
     from widgets.spotify_visualizer.sphere_zones import HIT_FADES, HIT_REACH, HIT_SPILL, SHELL_ZONES, ZONE_DIRECTIONS
 
     drives = np.clip(np.asarray(drives, float), 0.0, 1.0)
     chord = np.sqrt(np.maximum(0.0, 2.0 - 2.0 * directions @ np.array(ZONE_DIRECTIONS).T))
     spill = HIT_SPILL * np.maximum(0.0, 1.0 - chord / HIT_REACH)
     share = spill + (1.0 - spill) * smoothstep(0.10, 0.55, zone_weights(directions))
-    lit = (drives[:, None, :SHELL_ZONES] ** HIT_FADES * share).max(2)
+    lights = drives[:, :SHELL_ZONES] if lights is None else np.clip(np.asarray(lights, float), 0.0, 1.0)
+    lit = (lights[:, None] ** HIT_FADES * share).max(2)
     return lit * (1.0 - voice_hills(drives, places, directions)[2])
 
 
@@ -118,11 +120,12 @@ def fragment_radial(drives, places, directions, weights, polarity, strength, gro
     return raises(strength) * (1.0 + np.reshape(growth, (-1, 1))) * height * follow
 
 
-def sung_colour(seen, edge=0.0, sings=0.5, every=0.0):
+def sung_colour(seen, edge=0.0, sings=0.5, every=0.0, shown=1.0):
     """The colour of a block of the voice whose own is ``seen`` in the picture, ``sings`` how loud it sings there,
-    ``every`` how much of the rainbow the ball shows at once (the shader's ``sungColour``)."""
+    ``every`` how much of the rainbow the ball shows at once, ``shown`` how far the block is the voice's (the shader's
+    ``sungColour``)."""
     from widgets.spotify_visualizer.sphere_zones import (
-        VOICE_LIGHTER, VOICE_PALE_EDGE, VOICE_PALE_FACE, VOICE_PALE_RAINBOW, VOICE_TURN, VOICE_WARM, VOICE_WHITE,
+        VOICE_CLEARER, VOICE_LIGHTER, VOICE_PALE_EDGE, VOICE_PALE_FACE, VOICE_PALE_RAINBOW, VOICE_TURN, VOICE_WARM, VOICE_WHITE,
     )
 
     seen, white = np.asarray(seen, float), np.array(VOICE_WHITE)
@@ -142,9 +145,13 @@ def sung_colour(seen, edge=0.0, sings=0.5, every=0.0):
     pale += (VOICE_PALE_RAINBOW - pale) * every
     shade = min(1.0, 0.42 + 0.78 * lit) * (0.86 + 0.14 * sings)
     shade += (1.0 - shade) * 0.75 * edge
-    white = white * (1.0 + (shade - 1.0) * every)
+    warm = every * smoothstep(0.10, 0.70, np.cos(np.radians(VOICE_WARM) - hue)) * smoothstep(0.06, 0.24, (lit - seen.min()) / max(lit, 0.001))
+    shade += (1.0 - shade) * VOICE_CLEARER * warm
+    pale = max(pale, warm)
+    white = (white + (1.0 - white) * 0.8 * warm) * (1.0 + (shade - 1.0) * every)
     to = np.maximum(out, white) + (white - np.maximum(out, white)) * every
-    return out + (to - out) * min(1.0, pale + VOICE_PALE_EDGE * edge)
+    voice = out + (to - out) * min(1.0, pale + VOICE_PALE_EDGE * edge)
+    return seen + (voice - seen) * (shown + (1.0 - (1.0 - shown) ** 3 - shown) * warm)
 
 
 def heap(lift, body, variation=0.0):
@@ -257,6 +264,7 @@ class Surface:
 
     def __init__(self, states, *, body_ceiling=None, eased=True):
         from widgets.spotify_visualizer.sphere_frame_runtime import body_top
+        from widgets.spotify_visualizer.sphere_zones import SHELL_ZONES
 
         self.centres, self.directions, seeds, polarity = shell()
         parameters = states[0].parameters
@@ -267,6 +275,7 @@ class Surface:
         self.drives = np.array([state.section_drives for state in states])
         self.toward = turned([state.rotation_phase for state in states], self.directions, parameters)
         self.places = np.array([state.voice_places for state in states])
+        self.hits = np.array([state.hit_lights or state.section_drives[:SHELL_ZONES] for state in states])
         self.fragments = fragment_radial(self.drives, self.places, self.directions, weights, polarity, strength,
                                          [state.size_pulse for state in states])
         self.lights = music_light(self.drives, self.places, self.directions, seeds)

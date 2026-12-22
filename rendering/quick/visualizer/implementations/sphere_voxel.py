@@ -19,7 +19,7 @@ from rendering.quick.scene3d.frame import reach_item_frame
 from widgets.spotify_visualizer.sphere_zones import (
     BLOCK_GROWTH, FADED_GROWS, FADED_SOLID, FILL_STANDS, FILL_WIDTH, FLOW_GROWN, FLOW_REACH, GLINT_BLOCKS, HIT_FADES,
     HIT_LIGHT, HIT_REACH, HIT_RIM, HIT_SPILL, MOUND_FOLLOW, MOUND_GROWTH, PATCH_HEIGHT, PATCH_REACH, PATCH_RISE, PATCH_TOP,
-    REST_LIGHT, ROOM_FACING, ROOM_FREE, ROOM_LEAST, ROOM_MARGIN, ROOM_NEAR, ROOM_OWN, SHELL_ZONES, STRENGTH_ROOM, STRENGTH_WHOLE, VOICE_HEIGHT, VOICE_LIGHTER, VOICE_PALE_EDGE,
+    REST_LIGHT, ROOM_FACING, ROOM_FREE, ROOM_LEAST, ROOM_MARGIN, ROOM_NEAR, ROOM_OWN, SHELL_ZONES, STRENGTH_ROOM, STRENGTH_WHOLE, VOICE_CLEARER, VOICE_HEIGHT, VOICE_LIGHTER, VOICE_PALE_EDGE,
     VOICE_PALE_FACE, VOICE_PALE_RAINBOW, VOICE_PLACES, VOICE_QUIETS, VOICE_REACH, VOICE_RIM, VOICE_SHOWN, VOICE_TURN, VOICE_WARM, VOICE_WHITE, ZONE_COUNT,
     zone_table_glsl,
 )
@@ -165,6 +165,7 @@ _SPHERE_FRAME_BLOCK = Scene3DBlockLayout.of("SphereFrameBlock", (
     ('uVoxelScale', 'float'),
     ('uFadeIncoming', 'int'),
     ('uVoicePlaces', f'float[{3 * VOICE_PLACES}]'),
+    ('uHitLights', f'float[{SHELL_ZONES}]'),
     ('uCohortCount', 'int'),
     ('uCohortProgress', 'float[4]'),
     ('uCohortStrength', 'float[4]'),
@@ -263,14 +264,14 @@ vec4 moundField(vec3 direction) {{
     // the voice sings here.
     float height = 0.0, voice = 0.0, own = 0.0, lit = 0.0, sings = 0.0, quiets = 0.0;
     for (int i = 0; i < {SHELL_ZONES}; ++i) {{
-        float drive = clamp(uSectionDrives[i], 0.0, 1.0);
-        if (drive <= 0.0) continue;
+        float drive = clamp(uSectionDrives[i], 0.0, 1.0), light = clamp(uHitLights[i], 0.0, 1.0);
+        if (max(drive, light) <= 0.0) continue;
         vec3 apart = direction - zoneDirections[i];
         float off = sqrt(dot(apart, apart));
         if (off >= {HIT_REACH:.9f}) continue;
         float flank = clamp((1.0 - off / {PATCH_REACH:.9f}) / {1.0 - PATCH_TOP:.9f}, 0.0, 1.0), spill = 1.0 - off / {HIT_REACH:.9f};
         flank *= flank * (3.0 - 2.0 * flank);
-        lit = max(lit, pow(drive, {HIT_FADES:.9f}) * mix({HIT_SPILL:.9f} * spill, 1.0, smoothstep(0.10, 0.55, flank)));
+        lit = max(lit, pow(light, {HIT_FADES:.9f}) * mix({HIT_SPILL:.9f} * spill, 1.0, smoothstep(0.10, 0.55, flank)));
         float stands = pow(drive, {PATCH_RISE:.9f}) * flank;
         stands *= stands;
         height += stands * stands;
@@ -598,6 +599,7 @@ const float VOICE_WARM = {math.radians(VOICE_WARM):.9f};
 const float VOICE_PALE_EDGE = {VOICE_PALE_EDGE:.9f};
 const float VOICE_PALE_FACE = {VOICE_PALE_FACE:.9f};
 const float VOICE_PALE_RAINBOW = {VOICE_PALE_RAINBOW:.9f};
+const float VOICE_CLEARER = {VOICE_CLEARER:.9f};
 const vec3 VOICE_WHITE = vec3{VOICE_WHITE};
 """ + """
 in vec3 vScreenCenter;
@@ -623,7 +625,7 @@ vec3 rainbowRgb(float hue) {
     return mix(vec3(1.0), pure, 0.82);
 }
 
-vec3 sungColour(vec3 seen, float edge, float sings) {
+vec3 sungColour(vec3 seen, float edge, float sings, float shown) {
     // The voice's blocks, from the ball's own colour as it is seen there: its hue turned a little towards the warm side
     // (not at all where that side is as far either way: no hue on the wheel jumps), lighter, and paler at the edges.
     float lit = max(seen.r, max(seen.g, seen.b)), grey = min(seen.r, min(seen.g, seen.b));
@@ -642,8 +644,14 @@ vec3 sungColour(vec3 seen, float edge, float sings) {
     float every = uRainbowSurfaces != 0 ? smoothstep(0.35, 0.80, uRainbowExtent) : 0.0;
     float pale = mix(VOICE_PALE_FACE * mix(0.3, 1.0, sings), VOICE_PALE_RAINBOW, every);
     float shade = mix(clamp(0.42 + 0.78 * lit, 0.0, 1.0) * (0.86 + 0.14 * sings), 1.0, 0.75 * edge);
-    vec3 white = VOICE_WHITE * mix(1.0, shade, every);
-    return mix(turned, mix(max(turned, white), white, every), clamp(pale + VOICE_PALE_EDGE * edge, 0.0, 1.0));
+    // Over a warm part of that rainbow warm is no contrast: there the voice is a clear, brighter white, all of it, and
+    // shows as such from its first breath (a little of that white over orange or rose is only a paler skin tone).
+    float warm = every * smoothstep(0.10, 0.70, cos(VOICE_WARM - hue)) * smoothstep(0.06, 0.24, (lit - grey) / max(lit, 0.001));
+    shade = mix(shade, 1.0, VOICE_CLEARER * warm);
+    vec3 white = mix(VOICE_WHITE, vec3(1.0), 0.8 * warm) * mix(1.0, shade, every);
+    vec3 voice = mix(turned, mix(max(turned, white), white, every), clamp(max(pale, warm) + VOICE_PALE_EDGE * edge, 0.0, 1.0));
+    float early = 1.0 - shown;
+    return mix(seen, voice, mix(shown, 1.0 - early * early * early, warm));
 }
 
 void main() {
@@ -882,7 +890,7 @@ void main() {
         color = mix(color, mirrored, faceMirror);
     }
 
-    color = mix(color, sungColour(clamp(color, 0.0, 1.0), edgeDefinition, clamp(vCrest.y, 0.0, 1.0)), sung * (1.0 - tracerMix / 0.76));
+    color = mix(color, sungColour(clamp(color, 0.0, 1.0), edgeDefinition, clamp(vCrest.y, 0.0, 1.0), sung), 1.0 - tracerMix / 0.76);
 
     // Fill and edge alpha are independent authored channels. Fully opaque
     // edges remain opaque around a translucent fill interior.

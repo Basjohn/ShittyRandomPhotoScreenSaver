@@ -198,12 +198,18 @@ _LANE_GAP_S = (0.12, 0.11, 0.11, 0.12, 0.12)
 _LANE_QUIET_GAP_S = (0.90, 0.45, 0.45, 0.90, 0.90)
 # The passage intensity from which on a lane answers as often as in the loudest music.
 _LANE_OFTEN = 0.6
-# The most a place rises in one frame (a quarter of a block's width): a hit is up in a few pictures and never starts with
-# a jolt, nor can a late frame throw it.
+# The most the voice's place rises in one frame (a quarter of a block's width).
 _ZONE_STEP = 0.17
-# A hit's start is eased: this share of that step from rest, more the higher it stands, all of it a few hundredths up.
-_ZONE_START = 0.35
-_ZONE_STARTED = 0.25
+# A hit is there at once: its first frame has this share of its drive (more than half of its height, ``PATCH_RISE``), its
+# next the rest, but none more than this: a high one takes a few frames, for a jerk grows as the largest step does
+# (0.45 here: half of any hit in the first frame, and twice the jerk). Its light has no way to go: nearly all of it is
+# there in the first.
+_HIT_FIRST = 0.46
+_HIT_MOST = 0.17
+_LIGHT_FIRST = 0.94
+# A patch struck again while it still stands out answers with its light and this small push from where it has sunk to: it
+# goes on falling between its hits, and never stands still out there.
+_AGAIN_PUSH = 0.10
 # How fast a place eases home, and how much sooner while the music falls away: the rate grows by this much per unit of
 # loudness below its own last moment. The voice's place always takes its own time.
 _LANE_RELEASE_S = (0.18, 0.18, 0.10, 0.20, 0.18)
@@ -264,15 +270,12 @@ _SECOND_VIEW = 0.40
 _SECOND_EDGE = 0.75
 _CROWD_SAY = 8.0
 _PATCH_RISES_S = 0.10
-# Near the ball's outline (from the second of these cosines to the viewer, all of it from the first) places beside one
-# another (between the _BESIDE cosines, the nearer the more) share their room: with a neighbour out this far a patch
-# eases from the first of the _CROWDED heights towards the second instead of its own, so two never make one snout or
-# tail. It takes this long to give way; one that starts beside another starts there. A lone hit has its own height.
-_OUTLINE = (0.45, 0.80)
+# Near the ball's outline (from the second of these cosines to the viewer, all of it from the first) a patch eases from the
+# first of the _EDGE_STANDS heights towards the second instead of its own: there a full one is a snout or a tail.
+_OUTLINE = (0.60, 0.85)
+_EDGE_STANDS = (0.28, 0.50)
+# Places between these cosines of one another are neighbours, the nearer the more.
 _BESIDE = (0.58, 0.82)
-_CROWDED_AT = 0.36
-_CROWDED = (0.28, 0.56)
-_CROWDED_S = 0.06
 
 
 def _beside(alignment: float) -> float:
@@ -351,6 +354,7 @@ class SphereResolvedFrame:
     tracer_phase: float
     section_drives: tuple[float, ...]
     voice_places: tuple[float, ...]
+    hit_lights: tuple[float, ...]
     incoming_drive: float
     incoming_density: float
     incoming_section: int
@@ -368,9 +372,9 @@ def _clamp01(value: object) -> float:
         number = float(value)
     except (TypeError, ValueError):
         return 0.0
-    if not math.isfinite(number):
-        return 0.0
-    return max(0.0, min(1.0, number))
+    if 0.0 < number < 1.0:
+        return number
+    return 1.0 if 1.0 <= number < math.inf else 0.0
 
 
 def _bounded_nonnegative(value: object, maximum: float) -> float:
@@ -378,9 +382,9 @@ def _bounded_nonnegative(value: object, maximum: float) -> float:
         number = float(value)
     except (TypeError, ValueError):
         return 0.0
-    if not math.isfinite(number):
-        return 0.0
-    return max(0.0, min(float(maximum), number))
+    if 0.0 < number < maximum:
+        return number
+    return max(0.0, float(maximum)) if maximum <= number < math.inf else 0.0
 
 
 def _ema(current: float, target: float, dt: float, tau: float) -> float:
@@ -402,7 +406,8 @@ def _decay(current: float, dt: float, tau: float) -> float:
 def _critical_damp(values: list[float], velocities: list[float], targets, dt: float, smooth_time: float,
                    most: float, kept: float) -> None:
     """Stable critically-damped visual follower for the zones, in place; no value rises more than ``most`` or falls to
-    less than its share ``kept``. From rest a value starts at ``_ZONE_START`` of that and has all of it a little way up.
+    less than its share ``kept``. A patch rises by ``_HIT_FIRST`` and ``_HIT_MOST``: there a velocity above 0 marks a
+    rise under way.
 
     This is presentation interpolation only: a target may jump on the exact audio frame while its
     value keeps position/velocity continuous.
@@ -416,6 +421,10 @@ def _critical_damp(values: list[float], velocities: list[float], targets, dt: fl
         if target == 0.0 and current < 1.0e-5:
             values[index] = velocities[index] = 0.0
             continue
+        if target > current and index < SHELL_ZONES:
+            values[index] = current + min(_HIT_MOST, (target - current) * (1.0 if velocity > 0.0 else _HIT_FIRST))
+            velocities[index] = 1.0e-6 if values[index] < target else 0.0
+            continue
         change = current - target
         temp = (velocity + omega * change) * dt
         velocity = (velocity - omega * temp) * decay
@@ -427,12 +436,7 @@ def _critical_damp(values: list[float], velocities: list[float], targets, dt: fl
         if value < current * kept:
             value = current * kept
             velocity = (value - current) / dt
-        if value > current:
-            begun = _ZONE_START + current / _ZONE_STARTED
-            rise = most * begun if begun < 1.0 else most
-            if value > current + rise:
-                value = current + rise
-        values[index] = value
+        values[index] = min(value, current + most)
         velocities[index] = velocity
 
 
@@ -645,7 +649,8 @@ class SphereFrameRuntime(RetirableFrameRuntime):
         self._heard: tuple[float, ...] = ()
         self._bands: tuple[int, ...] = ()
         self._patch_struck = [-1.0e9] * SHELL_ZONES
-        self._crowded = [-1.0] * SHELL_ZONES
+        self._light_targets = [0.0] * SHELL_ZONES
+        self._hit_lights = [0.0] * SHELL_ZONES
         self._voice_places = [0.0] * (3 * len(VOICE_ZONES))
         self._voice_slot = -1
         self._voice_peak = 0.0
@@ -685,6 +690,7 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             0.0,
             tuple(0.0 for _ in range(SECTION_COUNT)),
             tuple(self._voice_places),
+            tuple(self._hit_lights),
             0.0,
             1.0,
             0,
@@ -726,9 +732,10 @@ class SphereFrameRuntime(RetirableFrameRuntime):
         return seen_on_shell((0.0, 0.0, 1.0), self._rotation_phase,
                              str(self._parameters.get("sphere_spin_direction", "")), *self._view)
 
-    def _patches_for(self, lane: int, *, now: float, count: int) -> tuple[tuple[int, float], ...]:
-        """The patches of ``lane`` that answer the sound striking it now, each with its share: a hit is always seen, in
-        a place that stood still before it, away from what still stands out."""
+    def _patches_for(self, lane: int, *, now: float, count: int) -> tuple[tuple[int, float, float], ...]:
+        """The patches of ``lane`` that answer the sound striking it now, each with its share and the most it may rise to
+        (one that still stands out: ``_AGAIN_PUSH``): a hit is always seen, in a place that stood still before it, away
+        from what still stands out."""
         zones, viewer = LANE_ZONES[lane], self._viewer()
         levels = [self._heard[self._bands[zone]] for zone in zones] if self._bands else [1.0] * len(zones)
         loudest = max(max(levels), 1.0e-6)
@@ -760,40 +767,26 @@ class SphereFrameRuntime(RetirableFrameRuntime):
                 if zone in worth:
                     worth[zone] -= _CROWD_SAY * near_it
         return tuple((zone, shares[zone] * (_SECOND_SHARE * (_SECOND_EDGE + (1.0 - _SECOND_EDGE)
-                                                              * min(1.0, views[zone] / _SECOND_VIEW)) if index else 1.0))
+                                                              * min(1.0, views[zone] / _SECOND_VIEW)) if index else 1.0),
+                      self._section_drives[zone] + _AGAIN_PUSH if self._section_drives[zone] > _PATCH_OUT else 1.0)
                      for index, zone in enumerate(taken))
 
-    def _sharing_room(self, dt: float) -> tuple[float, ...]:
-        """The drives as drawn: near the outline a patch whose neighbours stand out too stays lower (``_CROWDED``), the
-        singing its own height. Only a patch above the first of those heights is looked at: below it nothing changes."""
-        drives, crowded, (knee, top) = self._section_drives, self._crowded, _CROWDED
+    def _eased_at_the_outline(self) -> tuple[float, ...]:
+        """The drives as drawn: near the outline a patch stays lower (``_EDGE_STANDS``), a louder one still the higher.
+        Only one above the first of those heights is looked at: below it nothing changes."""
+        drives, (knee, top) = self._section_drives, _EDGE_STANDS
         drawn, viewer = list(drives), None
         for zone in range(SHELL_ZONES):
             drive = drives[zone]
             if drive <= knee:
-                crowded[zone] = -1.0
                 continue
             if viewer is None:
                 viewer = a, b, c = self._viewer()
-                gives = 1.0 - math.exp(-dt / _CROWDED_S) if dt > 0.0 else 0.0
-                places = self._voice_places
-                voices = [(drives[sung] - _PATCH_OUT, *places[3 * at:3 * at + 3]) for at, sung in enumerate(VOICE_ZONES)
-                          if drives[sung] > _PATCH_OUT]
             x, y, z = ZONE_DIRECTIONS[zone]
-            edge, crowd = 1.0 - _smooth_gate(x * a + y * b + z * c, *_OUTLINE), 0.0
+            edge = 1.0 - _smooth_gate(x * a + y * b + z * c, *_OUTLINE)
             if edge > 0.0:
-                for other, share in _NEIGHBOURS[zone]:
-                    if drives[other] > _PATCH_OUT:
-                        crowd += (drives[other] - _PATCH_OUT) * share
-                for sung, at_x, at_y, at_z in voices:
-                    crowd += sung * _beside(x * at_x + y * at_y + z * at_z)
-                crowd = edge * min(1.0, crowd / _CROWDED_AT)
-            if crowded[zone] >= 0.0:
-                crowd = crowded[zone] + (crowd - crowded[zone]) * gives
-            crowded[zone] = crowd
-            if crowd > 0.0:
                 eased = knee + (top - knee) * (1.0 - math.exp((knee - drive) / (top - knee)))
-                drawn[zone] = drive + (eased - drive) * crowd
+                drawn[zone] = drive + (eased - drive) * edge
         return tuple(drawn)
 
     def _resting_patch(self, lane: int) -> int:
@@ -858,6 +851,13 @@ class SphereFrameRuntime(RetirableFrameRuntime):
         if amplitude >= _PACKET_MIN_AMPLITUDE:
             self._section_targets[zone] = max(self._section_targets[zone], _soft_top(amplitude))
 
+    def _strike(self, zone: int, amplitude: float, most: float) -> None:
+        """A hit on a patch: all of its light, and its height up to ``most``."""
+        if amplitude >= _PACKET_MIN_AMPLITUDE:
+            high = _soft_top(amplitude)
+            self._light_targets[zone] = max(self._light_targets[zone], high)
+            self._section_targets[zone] = max(self._section_targets[zone], min(high, most))
+
     def _move_lanes(self, *, now: float, reward: float, sung: float, vocal_response: float) -> None:
         """This frame's places: the phrase's stands at least at the voice itself (``sung``), and every lane whose attack
         is under way holds its patches at what each has earned of it: the voice's lane the phrase's place."""
@@ -872,8 +872,8 @@ class SphereFrameRuntime(RetirableFrameRuntime):
                 if self._phrase_open:
                     self._light(singing, amplitude * vocal_response * _VOICE_STRIKE)
                 continue
-            for zone, share in state.struck:
-                self._light(zone, amplitude * share)
+            for zone, share, most in state.struck:
+                self._strike(zone, amplitude * share, most)
 
     def _big_moment(self, *, now: float, loudness: float, reward: float) -> bool:
         """The rare moment that raises ``_BIG_PATCHES`` more of every lane's patches: ``_BIG_LANES`` lanes struck hard
@@ -885,8 +885,8 @@ class SphereFrameRuntime(RetirableFrameRuntime):
         self._last_big_ts = now
         for lane in range(len(LANES)):
             if lane != VOWEL:
-                for zone, _share in self._patches_for(lane, now=now, count=_BIG_PATCHES):
-                    self._light(zone, _BIG_SHARE * reward)
+                for zone, _share, most in self._patches_for(lane, now=now, count=_BIG_PATCHES):
+                    self._strike(zone, _BIG_SHARE * reward, most)
         return True
 
     def _advance_particle_cohorts(self, dt: float) -> None:
@@ -1192,6 +1192,8 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             self._tracer_phase = 0.0
             self._section_targets = [0.0] * SECTION_COUNT
             self._section_drives = [0.0] * SECTION_COUNT
+            self._light_targets = [0.0] * SHELL_ZONES
+            self._hit_lights = [0.0] * SHELL_ZONES
             self._section_velocities = [0.0] * SECTION_COUNT
             self._incoming_drive = 0.0
             self._incoming_density = 1.0
@@ -1326,6 +1328,8 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             self._section_targets = [
                 0.0 if target < 1.0e-5 else target * (leaves if lane == VOWEL and zone != singing else kept[lane])
                 for zone, (target, lane) in enumerate(zip(self._section_targets, ZONE_LANES))]
+            self._light_targets = [0.0 if target < 1.0e-5 else target * kept[lane]
+                                   for target, lane in zip(self._light_targets, ZONE_LANES)]
             if self._incoming_blend < 1.0:
                 self._incoming_blend = min(
                     1.0,
@@ -1703,14 +1707,19 @@ class SphereFrameRuntime(RetirableFrameRuntime):
         # it never delays/filters onset detection or lowers authored packet strength.
         interpolate_fragments = bool(parameters["sphere_fragment_interpolation_enabled"])
         if interpolate_fragments and dt > 0.0:
+            kept_on = math.exp(-dt / _ZONE_HOME_S)
             _critical_damp(self._section_drives, self._section_velocities, targets, dt,
-                           _FRAGMENT_VISUAL_SMOOTH_TIME_S, _ZONE_STEP, math.exp(-dt / _ZONE_HOME_S))
+                           _FRAGMENT_VISUAL_SMOOTH_TIME_S, _ZONE_STEP, kept_on)
+            self._hit_lights = [light + _LIGHT_FIRST * (target - light) if target > light else max(target, light * kept_on)
+                                for light, target in zip(self._hit_lights, self._light_targets)]
         else:
             self._section_drives = list(targets)
             self._section_velocities = [0.0] * SECTION_COUNT
+            self._hit_lights = list(self._light_targets)
 
         authored_time = max(0.0, now - self._started_at)
-        section_tuple = self._sharing_room(dt)
+        section_tuple = self._eased_at_the_outline()
+        hit_lights = tuple(self._hit_lights)
         voice_places = tuple(self._voice_places)
         particle_cohorts = self._particle_cohort_snapshot()
         resolved = SphereResolvedFrame(
@@ -1722,6 +1731,7 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             self._tracer_phase,
             section_tuple,
             voice_places,
+            hit_lights,
             self._incoming_drive,
             self._incoming_density,
             self._incoming_section,
@@ -1740,6 +1750,7 @@ class SphereFrameRuntime(RetirableFrameRuntime):
                 self._tracer_drive,
                 self._tracer_phase,
                 section_tuple,
+                hit_lights,
                 self._incoming_drive,
                 self._incoming_density,
                 self._incoming_section,
@@ -1848,6 +1859,7 @@ def resolved_differs(
     tracer_drive: float,
     tracer_phase: float,
     section_drives: tuple[float, ...],
+    hit_lights: tuple[float, ...],
     incoming_drive: float,
     incoming_density: float,
     incoming_section: int,
@@ -1866,6 +1878,7 @@ def resolved_differs(
         or previous.tracer_drive != tracer_drive
         or previous.tracer_phase != tracer_phase
         or previous.section_drives != section_drives
+        or previous.hit_lights != hit_lights
         or previous.incoming_drive != incoming_drive
         or previous.incoming_density != incoming_density
         or previous.incoming_section != incoming_section

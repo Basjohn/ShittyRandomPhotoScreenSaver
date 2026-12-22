@@ -342,7 +342,8 @@ def test_separate_spectral_flux_peaks_repeat_without_continuous_level_authority(
         ts += 0.02
         frame = _resolve(runtime, render_state, ts=ts, reactive=energy, presence=energy, spectrum=quiet)
         assert frame is not None
-        assert max(frame.section_drives) > 0.55
+        # Every peak is answered in full by the hit's light; its height is less where the place is still out.
+        assert max(frame.hit_lights) > 0.55 and max(frame.section_drives) > 0.45
         for _ in range(5):
             ts += 0.04
             _resolve(runtime, render_state, ts=ts, reactive=energy, presence=energy, spectrum=quiet)

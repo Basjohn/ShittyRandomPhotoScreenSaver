@@ -202,6 +202,21 @@ def test_the_voice_is_the_balls_own_colour_lighter_and_a_little_warmer():
     assert red > green > blue > 0.7 * red and red > 0.7
 
 
+def test_on_a_ball_in_every_hue_the_voice_stands_off_a_warm_band_from_its_start():
+    from tools.visualizer_replay.sphere_zones import sung_colour
+
+    luma, pure = np.array((0.2126, 0.7152, 0.0722)), lambda colour: 1.0 - colour.min() / colour.max()
+    for degrees in (0, 20, 40, 60, 75):                                     # rose, orange, gold
+        seen = 0.55 + 0.30 * np.cos(np.radians(degrees) - np.radians((0.0, 120.0, 240.0)))
+        full, soft = sung_colour(seen, every=1.0), sung_colour(seen, sings=0.1, every=1.0, shown=0.4)
+        assert pure(full) < 0.12 and full @ luma > seen @ luma + 0.12       # white, and clearly lighter than the band
+        assert pure(soft) < 0.6 * pure(seen) and soft @ luma > seen @ luma  # already as it begins
+    cool = 0.55 + 0.30 * np.cos(np.radians(220.0) - np.radians((0.0, 120.0, 240.0)))
+    white = sung_colour(cool, every=1.0)
+    assert white[2] < 0.85 * white[0]                                       # over a cool one it stays the warm white
+    assert np.allclose(sung_colour(cool, every=1.0, shown=0.4), cool + 0.4 * (white - cool))
+
+
 def _voice_at(direction, drive):
     drives, places = np.zeros(zones.ZONE_COUNT), NOWHERE.copy()
     drives[VOICE[1]], places[3:6] = drive, direction
@@ -322,17 +337,20 @@ def test_a_patch_answers_by_how_loud_its_own_band_is():
     top = list(QUIET)
     top[stop - 2:stop] = [3.0, 3.0]
     top[first:stop - 2] = [1.2] * (stop - 2 - first)
-    song, best = _Song(), np.zeros(zones.ZONE_COUNT)
+    song, best, light = _Song(), np.zeros(zones.ZONE_COUNT), np.zeros(zones.SHELL_ZONES)
     song.settle()
     for _ in range(9):                                                      # until each of its patches has had its turn
-        best = np.maximum(best, _peak(song, top).section_drives)
+        peak = _peak(song, top)
+        best, light = np.maximum(best, peak.section_drives), np.maximum(light, peak.hit_lights)
         song.settle(seconds=0.4)
     bands = np.array(zones.zone_bands(BANDS, 0))
     own = np.array(zones.LANE_ZONES[zones.AIR])
     loudest = own[bands[own] >= stop - 2]
     struck = own[best[own] > 0.3]                                           # the ones the viewer sees
     loudest, others = np.intersect1d(struck, loudest), np.setdiff1d(struck, loudest)
-    assert len(loudest) and len(others) and best[loudest].min() > 1.05 * best[others].max()
+    # In full in its light; its height too, but at the outline every place is eased, the higher the more.
+    assert len(loudest) and len(others) and light[loudest].min() > 1.05 * light[others].max()
+    assert best[loudest].min() > best[others].max()
 
 
 def test_everything_at_once_still_moves_only_a_few_small_places():
@@ -341,7 +359,7 @@ def test_everything_at_once_still_moves_only_a_few_small_places():
     song.runtime._last_big_ts = song.now + 100.0                            # not the rare moment that moves them all
     for _ in range(6):
         peak = _peak(song, _struck(*range(len(zones.LANES))))
-        strong = np.array(peak.section_drives)[:zones.SHELL_ZONES] > 0.5
+        strong = np.array(peak.section_drives)[:zones.SHELL_ZONES] > 0.4    # (one at the outline stands lower)
         assert 4 <= strong.sum() <= 9                                       # each lane's one or two, the rest at home
         travel = _raised(peak.section_drives, peak.voice_places)[0]
         assert max(_clusters(travel > 1.4 * BLOCK)) < 0.15 * len(DIRECTIONS)
@@ -388,39 +406,34 @@ def test_sounds_struck_together_land_apart():
 
 
 def _as_drawn(drives):
-    """The drives a frame draws of these, long after they came to stand so, and how far each patch faces the viewer."""
+    """The drives a frame draws of these, and how far each patch faces the viewer."""
     song = _Song()
     song.settle()
     song.runtime._section_drives = list(drives)
-    for _ in range(90):
-        drawn = song.runtime._sharing_room(FRAME)
-    return np.array(drawn), np.array(zones.ZONE_DIRECTIONS)[:zones.SHELL_ZONES] @ np.array(song.runtime._viewer())
+    drawn = np.array(song.runtime._eased_at_the_outline())
+    return drawn, np.array(zones.ZONE_DIRECTIONS)[:zones.SHELL_ZONES] @ np.array(song.runtime._viewer())
 
 
-def test_neighbours_at_the_outline_share_their_room_and_a_lone_hit_keeps_its_height():
+def test_a_place_at_the_outline_stands_lower_alone_or_not_and_one_on_the_face_has_its_whole_height():
     toward = _as_drawn(np.zeros(zones.ZONE_COUNT))[1]
-    apart = np.array(zones.ZONE_DIRECTIONS)[:zones.SHELL_ZONES] @ np.array(zones.ZONE_DIRECTIONS)[:zones.SHELL_ZONES].T
-    np.fill_diagonal(apart, -1.0)
-    edges = [zone for zone in SHELL if abs(toward[zone]) < 0.35]
+    edges, middle = [zone for zone in SHELL if abs(toward[zone]) < 0.35], int(toward.argmax())
     assert len(edges) >= 6
     for zone in edges:
-        beside = int(apart[zone].argmax())
-        far = int(np.argmin(apart[zone] + 2.0 * (np.arange(zones.SHELL_ZONES) == zone)))
-        lone, pair, heights = np.zeros(zones.ZONE_COUNT), np.zeros(zones.ZONE_COUNT), []
-        lone[[zone, far]] = 0.76                                            # another place far off is no neighbour
-        assert np.allclose(_as_drawn(lone)[0], lone)
+        heights = []
         for drive in (0.3, 0.45, 0.6, 0.76, 0.86):
-            pair[[zone, beside]] = drive
-            heights.append(_as_drawn(pair)[0][zone])
-        assert heights[3] < 0.75 * 0.76                                     # together about two thirds of its height
+            lone = np.zeros(zones.ZONE_COUNT)
+            lone[zone] = lone[middle] = drive
+            drawn = _as_drawn(lone)[0]
+            assert np.isclose(drawn[middle], drive)                         # on the face it makes no snout
+            heights.append(drawn[zone])
+        assert 0.6 < (heights[3] / 0.76) ** zones.PATCH_RISE < 0.75         # about a third less
         assert np.diff(heights).min() > 0.004                               # eased: louder is still higher
-    middle = int(toward.argmax())
-    pair = np.zeros(zones.ZONE_COUNT)
-    pair[[middle, int(apart[middle].argmax())]] = 0.76
-    assert np.isclose(_as_drawn(pair)[0][middle], 0.76)                     # on the face they make no snout
+    voice = np.zeros(zones.ZONE_COUNT)
+    voice[VOICE] = 0.8
+    assert np.allclose(_as_drawn(voice)[0], voice)
 
 
-def test_a_neighbour_that_comes_or_goes_moves_a_place_without_a_jump():
+def test_places_that_come_and_go_beside_one_another_move_without_a_jump():
     song = _Song(interpolated=True)
     song.settle()
     trace = []
@@ -431,19 +444,42 @@ def test_a_neighbour_that_comes_or_goes_moves_a_place_without_a_jump():
     assert np.max(trace) > 0.6 and steps.max() < 0.20 and steps.min() > -0.14
 
 
-def test_a_hits_start_is_eased_in_travel_and_in_light():
-    from tools.visualizer_replay.sphere_zones import hit_light
-
+def test_a_hit_is_lit_in_its_first_frame_and_half_way_up_in_its_second():
     song = _Song(interpolated=True)
     song.settle()
-    frames = [song.step(_struck(zones.LOW)) for _ in range(9)]
-    drives = np.array([frame.section_drives for frame in frames])
-    drives = np.vstack([np.zeros(zones.ZONE_COUNT), drives])
-    up = np.diff(drives[:, drives[-1].argmax()])
-    assert 0.0 < up[0] < 0.6 * up.max() and up[1] < 0.9 * up.max()          # it starts softly over two frames
-    assert drives[4].max() > 0.40                                           # and is there within the latency asked
-    light = hit_light(drives, np.zeros((len(drives), len(NOWHERE))), DIRECTIONS)
-    assert np.diff(light, axis=0)[0].max() < 0.1 * light.max()
+    frames = [song.step(_struck(zones.LOW, times=3.0), intensity=0.7) for _ in range(6)]
+    drives, lights = np.array([f.section_drives for f in frames]), np.array([f.hit_lights for f in frames])
+    zone = int(drives[-1][:zones.SHELL_ZONES].argmax())
+    height = drives[:, zone] ** zones.PATCH_RISE
+    assert drives[:, zone].max() > 0.3
+    assert height[0] > 0.3 * height.max() and height[1] > 0.5 * height.max()
+    assert lights[0, zone] ** zones.HIT_FADES > 0.85 * lights[:, zone].max() ** zones.HIT_FADES
+
+
+def test_a_place_struck_again_while_it_is_out_answers_with_light_and_goes_on_falling():
+    song = _Song(interpolated=True)
+    song.settle()
+    song.runtime._patches_for, choose = None, song.runtime._patches_for
+    zone = zones.LANE_ZONES[zones.LOW][0]
+
+    def the_same(lane, *, now, count):                                      # the lane has no other place in view
+        drive = song.runtime._section_drives[zone]
+        most = next(most for _zone, _share, most in choose(lane, now=now, count=7) if _zone == zone)
+        assert (most < 1.0) == (drive > 0.15)
+        return ((zone, 1.0, most),)
+
+    song.runtime._patches_for = the_same
+    drives, lights = [], []
+    for index in range(90 * 3):
+        frame = song.step(_struck(zones.LOW) if index % 14 < 3 else QUIET)
+        drives.append(frame.section_drives[zone])
+        lights.append(frame.hit_lights[zone])
+    drives, lights = np.array(drives), np.array(lights)
+    first, later = drives[:14].max(), drives[90:]
+    assert first > 0.45 and later.max() < 0.75 * first                      # never held up there by hit after hit
+    assert later.min() < 0.6 * later.max()                                  # and always on its way
+    again = lights[90:]
+    assert again.max() > 0.9 * lights[:14].max() and again.min() < 0.7 * again.max()     # each hit is seen
 
 
 def test_a_hit_never_lights_a_whole_side_of_the_ball():
@@ -462,7 +498,7 @@ def test_hits_stand_back_from_the_place_that_sings():
         hit = _struck(zones.LOW, zones.SNAP) if index % 27 < 4 else QUIET
         voice = _sound(*zones.SUNG_LANES, level=3.4) if singing else QUIET
         frame = song.step([max(pair) for pair in zip(hit, voice)])
-        drives = np.array(frame.section_drives)
+        drives = np.array(song.runtime._section_drives)                     # (before the outline's own easing)
         slot = int(np.argmax(drives[VOICE]))
         place = np.array(frame.voice_places).reshape(-1, 3)[slot]
         if index > 90 and drives[VOICE].max() > 0.3:
@@ -823,7 +859,7 @@ def test_the_shader_draws_the_zone_map_the_runtime_uses():
     for text in (f"/ {zones.PATCH_REACH:.9f}) / {1.0 - zones.PATCH_TOP:.9f}", f"pow(drive, {zones.PATCH_RISE:.9f})", f"{zones.PATCH_HEIGHT ** 4:.12f}",
                  f"{zones.VOICE_HEIGHT ** 4:.12f}", f"uFragmentStrength / {zones.STRENGTH_WHOLE:.9f}",
                  f"{zones.MOUND_GROWTH:.9f} * stands)", f"lowest ? {zones.FILL_STANDS[1]:.9f} : {zones.FILL_STANDS[0]:.9f}",
-                 f"pow(drive, {zones.HIT_FADES:.9f}) * mix({zones.HIT_SPILL:.9f} * spill, 1.0",
+                 f"pow(light, {zones.HIT_FADES:.9f}) * mix({zones.HIT_SPILL:.9f} * spill, 1.0",
                  f"middle * smoothstep(0.0, {zones.VOICE_QUIETS:.9f}, drive)",
                  f"mix({zones.VOICE_REACH[0]:.9f}, {zones.VOICE_REACH[1]:.9f}, drive)",
                  f"smoothstep({zones.VOICE_RIM[0]:.9f}, {zones.VOICE_RIM[1]:.9f}, dome)",

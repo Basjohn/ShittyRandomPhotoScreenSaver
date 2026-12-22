@@ -492,7 +492,8 @@ class SphereFrame:
 
     ``section_drives`` are mode-owned 3D spatial reaction envelopes.  The renderer
     consumes them passively; it does not derive motion from absolute audio levels.
-    ``voice_places`` is where on the shell the voice's of them stand: x, y and z of each, one after the other.
+    ``voice_places`` is where on the shell the voice's of them stand: x, y and z of each, one after the other. ``hit_lights`` is each patch's light, a drive of
+    its own (empty: its section drive's)
     """
 
     authored_time: float = 0.0
@@ -503,6 +504,7 @@ class SphereFrame:
     tracer_phase: float = 0.0
     section_drives: tuple[float, ...] = ()
     voice_places: tuple[float, ...] = ()
+    hit_lights: tuple[float, ...] = ()
     incoming_drive: float = 0.0
     incoming_density: float = 1.0
     incoming_section: int = 0
@@ -540,6 +542,7 @@ class SphereFrame:
             self, "section_drives", _float_tuple(self.section_drives, name="sphere section drive")
         )
         object.__setattr__(self, "voice_places", _float_tuple(self.voice_places, name="sphere voice place"))
+        object.__setattr__(self, "hit_lights", _float_tuple(self.hit_lights, name="sphere hit light"))
         incoming_drive = _finite(self.incoming_drive, name="sphere incoming drive")
         if incoming_drive < 0.0 or incoming_drive > 1.0:
             raise ValueError("sphere incoming drive must be within 0..1")

@@ -78,6 +78,8 @@ VOICE_PALE_EDGE = 0.62
 VOICE_PALE_FACE = 0.36
 #: On a ball that shows the whole rainbow no hue is its own: there the voice is all but this white.
 VOICE_PALE_RAINBOW = 0.92
+#: Where the rainbow under it is warm it is clear white, and this much nearer to full brightness: warm on warm is not seen.
+VOICE_CLEARER = 0.36
 VOICE_WHITE = (1.0, 0.93, 0.80)
 
 #: The lanes: (name, lowest Hz, highest Hz, zones). The analysis spectrum's lowest bands carry the kick and the bass
