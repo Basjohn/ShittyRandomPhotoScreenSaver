@@ -371,7 +371,7 @@ void main() {
             if (ny > 0.75 && skin.w < 16.0 && p.y > 0.3) c += min(lampsAt(p, v, reachA, reachB), vec3(0.5)) * sparks(vec2(at), skin.w, u_water.y, 1.0) * 1.1;      // rain bursting on every flat top
         } else {
             float foot = 0.0; for (int i = 1; i <= 4; ++i) { ivec2 to = max(at - ivec2(0, i * one_), ivec2(0)); if (texelFetch(uStreet, to, 0).a <= 0.0 && texelFetch(uSkin, to, 0).w < skin.w * 1.06) { foot = 1.0 - 0.22 * float(i - 1); break; } }
-            if (foot > 0.0) { float x_ = dot(p.xz, vec2(0.83, 0.56)); c += min(lampsAt(p, v, reachA, reachB), vec3(0.40)) * foot * 7.0 * pow(vnoise(vec2(x_ * 38.0, 5.0 * u_water.x)), 4.0) * smoothstep(0.30, 0.62, vnoise(vec2(x_ * 3.1, 0.8 * u_water.x + 5.0))) * (0.3 + 0.9 * u_water.y); }
+            if (foot > 0.0) { float x_ = dot(p.xz, vec2(0.83, 0.56)); c += min(lampsAt(p, v, reachA, reachB), vec3(0.40)) * foot * 24.0 * pow(vnoise(vec2(x_ * 90.0, 5.0 * u_water.x)), 9.0) * smoothstep(0.30, 0.62, vnoise(vec2(x_ * 3.1, 0.8 * u_water.x + 5.0))) * (0.3 + 0.9 * u_water.y); }
         }
     }
     if (skin.w < 40.0) {
