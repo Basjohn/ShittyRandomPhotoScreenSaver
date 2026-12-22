@@ -57,6 +57,18 @@ def test_each_part_hears_its_own_hits_and_the_accent_after_a_ghost_note_is_never
     assert len(_hits(numbers, 2)) == 1 and _hits(numbers, 0) == _hits(numbers, 2) + bass     # the voice's strand runs with both
 
 
+def test_a_sung_phrase_stands_out_of_dense_music_and_a_breath_lets_it_go():
+    """The mids of a full arrangement never fall silent: the words in them still open the lanterns wide and let them close.
+    Held for long it stays open, and what is loud all the time is never at its limit."""
+    word = lambda t: (0.6, 0.55, 0.2) if t % 1.5 < 0.8 else (0.6, 0.25, 0.1)
+    opened, closed = (_run(60, 9.0 + at, bands=word)[1] for at in (0.75, 1.45))
+    assert opened - closed > 0.3 and closed < 0.35
+    held = _run(60, 12.0, bands=lambda t: (0.6, 0.55, 0.2) if t > 6.0 else (0.6, 0.25, 0.1))[1]
+    assert closed + 0.1 < held < 0.9
+    # The same phrase sung softly opens them less.
+    assert _run(60, 9.75, bands=lambda t: tuple(0.25 * v for v in word(t)))[1] < 0.6 * opened
+
+
 def test_the_voice_sways_and_lifts_and_is_never_a_hit():
     """A sung word changes what is held; it starts nothing that runs. The sway comes after the glow, and lets go after it."""
     sung = lambda t: (0.0, 1.0, 0.4) if 1.0 < t <= 2.0 else (0.0, 0.0, 0.0)
@@ -103,14 +115,20 @@ def test_the_record_refuses_a_clock_of_another_length():
 
 def _std140(fields: str, values: dict) -> bytes:
     """The block's bytes, every member by its name."""
-    sizes, out = {"float": (1, 1), "vec2": (2, 2), "vec3": (3, 4), "vec4": (4, 4), "mat3": (12, 4)}, []
-    for kind, name in re.findall(r"^\s*(float|vec[234]|mat3) (\w+);", fields, re.M):
+    sizes, out = {"float": (1, 1), "vec2": (2, 2), "vec3": (3, 4), "vec4": (4, 4), "mat3": (12, 4), "mat4": (16, 4)}, []
+    for kind, name in re.findall(r"^\s*(float|vec[234]|mat[34]) (\w+);", fields, re.M):
         size, align = sizes[kind]
         out += [0.0] * (-len(out) % align)
         value = np.atleast_1d(np.asarray(values[name], np.float32))
-        out += list(np.pad(value.reshape(3, 3).T, ((0, 0), (0, 1))).reshape(-1)) if kind == "mat3" else list(value)
+        out += list(np.pad(value.reshape(3, 3).T, ((0, 0), (0, 1))).reshape(-1)) if kind == "mat3" else list(value.T.reshape(-1))
         assert value.size == (9 if kind == "mat3" else size), name
     return np.asarray(out + [0.0] * (-len(out) % 4), np.float32).tobytes()
+
+
+#: The frame's half height and half width, one unit ahead of the eye.
+_HALF_TALL = math.tan(math.radians(25.0))
+_HALF_WIDE = _HALF_TALL * 16.0 / 9.0
+_LENS = np.array([[1.0 / _HALF_WIDE, 0, 0, 0], [0, 1.0 / _HALF_TALL, 0, 0], [0, 0, -1.0, -0.2], [0, 0, -1.0, 0]])
 
 
 class _Entry:
@@ -128,7 +146,7 @@ class _Entry:
         ages, strengths = np.full(24, 99.0), np.zeros(24)
         for n, (part, age, strength) in enumerate(hits):
             ages[8 * part + n], strengths[8 * part + n] = age, strength
-        given = {"shells_u_world_to_view": np.eye(3), "shells_u_eye": (0.0, 0.0, 15.0), "shells_u_absorb": (0.0, 0.0, 0.0),
+        given = {"shells_u_projection": _LENS, "shells_u_world_to_view": np.eye(3), "shells_u_eye": (0.0, 0.0, 15.0), "shells_u_absorb": (0.0, 0.0, 0.0),
                  "beads_u_stream_world": (0.0, 1.0, 0.0), "beads_u_stream_across": (1.0, 0.0, 0.0), "beads_u_stream_depth": (0.0, 0.0, 1.0),
                  "lantern_counts": (len(bubbles), 0.0, swim, sway), "lantern_levels": (*levels, 0.0),
                  **{f"lantern_ages_{i}": ages[4 * i:4 * i + 4] for i in range(6)}, **{f"lantern_hits_{i}": strengths[4 * i:4 * i + 4] for i in range(6)},
@@ -158,7 +176,7 @@ class _Entry:
         gl.glBindBuffer(gl.GL_SHADER_STORAGE_BUFFER, buffer)
         return np.frombuffer(bytes(gl.glGetBufferSubData(gl.GL_SHADER_STORAGE_BUFFER, 0, 16 * rows)), np.float32).reshape(rows, 4)
 
-    def shine(self, lights, *, reach: float = 4.0) -> tuple[np.ndarray, np.ndarray]:
+    def shine(self, lights, *, reach: float = 4.0, pixels: float = 0.5 * 96) -> tuple[np.ndarray, np.ndarray]:
         """A shell of one unit, ten ahead, under ``lights`` ((place in view, strength) each): its face as the product lights
         it, (rows up, columns, rgb), and the lights it chose."""
         rows = np.zeros((1 + lanterns.LIGHT_ROWS * lanterns.LIGHTS, 4), np.float32)
@@ -171,6 +189,7 @@ class _Entry:
             gl.glBufferData(gl.GL_SHADER_STORAGE_BUFFER, data.nbytes, data.tobytes(), gl.GL_DYNAMIC_COPY)
             gl.glBindBufferBase(gl.GL_SHADER_STORAGE_BUFFER, binding, buffer)
         gl.glUseProgram(self.glass)
+        gl.glUniform1f(gl.glGetUniformLocation(self.glass, "uPixels"), pixels)
         gl.glDispatchCompute(_FACE // 8, _FACE // 8, 1)
         found = self._read(self.out, _FACE * _FACE + 4)
         assert np.isfinite(found).all()
@@ -191,6 +210,7 @@ _GLASS = ("#version 460 core\nlayout(local_size_x = 8, local_size_y = 8) in;\n"
           + re.sub(r"flat in vec4 \w+\[4\];\n", "", lanterns.GLASS_GLSL.replace(lanterns.FALL_GLSL, "")) + f"""
 layout(std430, binding = 5) writeonly buffer Out {{ vec4 found[]; }};
 const int FACE = {_FACE};
+uniform float uPixels;                    // the shell's radius on the screen, however fine its face is read
 """ + """
 void main() {
     vec4 ball = vec4(0.0, 0.0, -10.0, 1.0);
@@ -200,7 +220,7 @@ void main() {
     float r2 = dot(p, p);
     vec3 normal = vec3(p, sqrt(max(1.0 - r2, 0.0)));
     // A shell seen from far off: every ray straight ahead.
-    vec3 lit = r2 < 1.0 ? lanternsOnGlass(normal, vec3(0.0, 0.0, -1.0), ball.xyz + normal, ball, 0.5 * float(FACE), 0.0, 0.0) : vec3(0.0);
+    vec3 lit = r2 < 1.0 ? lanternsOnGlass(normal, vec3(0.0, 0.0, -1.0), ball.xyz + normal, ball, uPixels, 0.0, 0.0) : vec3(0.0);
     found[at.y * FACE + at.x] = vec4(lit, 1.0);
     if (at == ivec2(0)) for (int j = 0; j < 4; ++j) found[FACE * FACE + j] = vec4(vLanternAt[j].xyz, vLanternLight[j].r);
 }
@@ -227,14 +247,17 @@ def _lamps(links: np.ndarray) -> dict[int, list[int]]:
 
 @pytest.mark.qt
 def test_every_lantern_hangs_where_its_head_has_been(entry):
-    """All of a chain is one path: a lantern comes to where the one before it was once it has swum the way between."""
-    lights, links = entry.place(12.0)
-    lamps = _lamps(links)
+    """All of a chain is one path: a lantern comes to where the one before it was once it has swum the way between (in a
+    picture so wide, and so far off, that nothing has to be held inside it)."""
+    wide = {"shells_u_eye": (0.0, 0.0, 40.0), "shells_u_projection": np.array([[0.05, 0, 0, 0], [0, 0.05, -0.14, 0], [0, 0, -1.0, -0.2], [0, 0, -1.0, 0]])}
+    lamps = _lamps(entry.place(8.0, **wide)[1])
     assert all(len(found) == lanterns.LANTERNS for found in lamps.values())
     for colony, (first, second, third) in lamps.items():
+        start = 11.0 + 0.5 * lanterns.PATH * (colony // 3)                    # none of its three ends a path meanwhile
+        lights, _links = entry.place(start, **wide)
         for later in (second, third):
             way = lanterns.CHAIN * (_back(later) - _back(first))
-            moved, _links = entry.place(12.0 + way)
+            moved, _links = entry.place(start + way, **wide)
             i = lanterns.LANTERNS * colony
             assert moved[i + (1 if later == second else 2), 0, :3] == pytest.approx(lights[i, 0, :3], abs=2e-3)
 
@@ -260,15 +283,15 @@ def test_the_strand_is_one_graded_line_that_bends_both_ways(entry):
     """At every moment of a path: no gap breaks the line, its ends are fine and its middle large, and it is an S."""
     seen = 0
     for swim in np.arange(0.0, lanterns.PATH, 1.0):
-        _lights, links = entry.place(float(swim))
+        _lights, links = entry.place(float(swim), levels=(0.0, 0.5, 0.5))    # no voice opens one end before the other
         for colony in range(lanterns.COLONIES):
-            strand, motes = links[colony, :lanterns.STRAND], links[colony, lanterns.STRAND:]
+            strand, motes = links[colony, :lanterns.STRAND], links[colony, lanterns.STRAND + lanterns.THREAD:]
             if strand[:, 2, 0].min() < 0.05:                                  # dark, or near the surface
                 continue
             seen += 1
             places, sizes = strand[:, 0, :3], strand[:, 0, 3]
             steps = np.linalg.norm(np.diff(places, axis=0), axis=1)
-            assert steps.max() < 0.12 * steps.sum() and steps[[0, -1]].max() < 0.6 * steps.max()
+            assert steps.max() < 0.14 * steps.sum() and steps[[0, -1]].max() < 0.7 * steps.max()
             middle = sizes[lanterns.LAMPS[1]]
             assert middle == sizes.max() and middle / 12.0 < sizes[[0, -1]].min() and sizes[[0, -1]].max() < middle / 6.0
             # Seen with the camera on the scene's axis: the curve leaves its own chord to one side, then to the other.
@@ -291,7 +314,85 @@ def test_the_voice_bends_the_strand_and_never_breaks_it(entry):
     # Two lights beside each other go the same way: what they part by is less than half of what lies between them.
     assert (np.linalg.norm(np.diff(moved, axis=0), axis=1) < 0.5 * np.linalg.norm(np.diff(still, axis=0), axis=1)).all()
     steps = np.linalg.norm(np.diff(swung, axis=0), axis=1)
-    assert steps.max() < 0.13 * steps.sum()
+    assert steps.max() < 0.15 * steps.sum()
+
+
+def _threads(links: np.ndarray, colony: int) -> np.ndarray:
+    """A colony's two threads, head to tail: (thread, piece, row, 4)."""
+    return links[colony, lanterns.STRAND:lanterns.STRAND + lanterns.THREAD].reshape(-1, 2, lanterns.LINK_ROWS, 4).swapaxes(0, 1)
+
+
+@pytest.mark.qt
+def test_two_faint_threads_hold_the_strand_together(entry):
+    """Each a line without a gap from the head to the tail, close by the lights and far dimmer, thick and thin; a hit runs down it too."""
+    links = entry.place(12.0)[1]
+    lit = entry.place(12.0, hits=((0, 0.2, 1.0),))[1]
+    strand = links[0, :lanterns.STRAND]
+    for thread, struck in zip(_threads(links, 0), _threads(lit, 0)):
+        places, light = thread[:, 0, :3], thread[:, 2, 0]
+        gaps = np.linalg.norm(np.diff(places, axis=0), axis=1)
+        assert (gaps < 1.6 * thread[:-1, 0, 3]).all()
+        assert np.linalg.norm(places[:, None] - strand[None, :, 0, :3], axis=-1).min(1).max() < 0.45
+        assert 0.0 < light.max() < 0.5 * strand[lanterns.LAMPS[1], 2, 0] and light.min() < 0.35 * light.max()
+        gain = struck[:, 2, 0] / light
+        assert gain.max() > 2.0 and gain[-1] < 1.1 and gain[0] < gain.max()
+
+
+@pytest.mark.qt
+def test_the_voice_alone_opens_the_lanterns_and_runs_warm_down_the_threads(entry):
+    """No hit, no other part any louder: larger, rounder, wider halos; and a thread of a blue strand turns toward red."""
+    blue = {f"lantern_colour_{i}": (0.1, 0.4, 1.0) for i in range(3)}
+    quiet, sung = (entry.place(12.0, levels=(voice, 0.4, 0.4), sway=voice, **blue)[1] for voice in (0.2, 0.65))
+    for colony in range(3):
+        if quiet[colony, :lanterns.STRAND, 2].max(-1).min() < 0.02:
+            continue
+        before, after = (links[colony, list(lanterns.LAMPS)] for links in (quiet, sung))
+        assert (after[:, 0, 3] > 1.5 * before[:, 0, 3]).all() and (after[:, 3, 3] > 1.2 * before[:, 3, 3]).all()
+        assert (after[:, 3, 0] * after[:, 0, 3] > 1.8 * before[:, 3, 0] * before[:, 0, 3]).all()
+        assert (after[:, 2, 2] > 1.4 * before[:, 2, 2]).all()
+        warm = [(rows[:, :, 2, 0] / rows[:, :, 2, 2]).mean() for rows in (_threads(quiet, colony), _threads(sung, colony))]
+        assert warm[1] > 3.0 * warm[0]
+    # The word has only begun: the head is open and the tail not yet.
+    begun = entry.place(12.0, levels=(0.65, 0.4, 0.4), sway=0.0)[1][0, list(lanterns.LAMPS), 0, 3]
+    still = entry.place(12.0, levels=(0.2, 0.4, 0.4), sway=0.0)[1][0, list(lanterns.LAMPS), 0, 3]
+    assert begun[0] / still[0] > 1.05 * begun[-1] / still[-1]
+
+
+def _turned(turn: float, away: float):
+    """A camera ``away`` from the middle, turned about it: (world to view, eye)."""
+    c, s = math.cos(turn), math.sin(turn)
+    return np.array([[c, 0.0, -s], [0.0, 1.0, 0.0], [s, 0.0, c]]), (away * s, 0.0, away * c)
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("turn, away", [(0.0, 15.0), (0.9, 15.0), (-2.2, 17.0)])
+def test_no_strand_leaves_the_picture_wherever_the_camera_stands(entry, turn, away):
+    """A whole path long every strand lies inside the frame, over its lowest part, and mostly on a slope."""
+    view, eye = _turned(turn, away)
+    seen, sloped = 0, 0
+    for swim in np.arange(0.0, lanterns.PATH, 0.5):
+        links = entry.place(float(swim), sway=0.4, shells_u_world_to_view=view, shells_u_eye=eye)[1]
+        for colony in range(3):
+            strand = links[colony, :lanterns.STRAND]
+            if strand[:, 2, 0].max() < 0.05:
+                continue
+            seen += 1
+            across, up = (strand[:, 0, axis] / -strand[:, 0, 2] / half for axis, half in ((0, _HALF_WIDE), (1, _HALF_TALL)))
+            assert np.abs(across).max() < 1.0 and up.max() < 1.0 and up.min() > -0.75
+            sloped += abs(up[0] - up[-1]) > 0.2
+    assert seen > 30 and sloped > 0.8 * seen
+
+
+@pytest.mark.qt
+def test_strands_seen_from_the_front_never_lie_on_one_another(entry):
+    for swim in np.arange(0.0, 2.0 * lanterns.PATH, 0.5):
+        links = entry.place(float(swim), sway=0.4)[1]
+        lines = [links[colony, :lanterns.STRAND, 0, :2] / -links[colony, :lanterns.STRAND, 0, 2:3] / _HALF_TALL
+                 for colony in range(3) if links[colony, :lanterns.STRAND, 2, 0].max() > 0.05]
+        for i, one in enumerate(lines):
+            for other in lines[:i]:
+                close = np.linalg.norm(one[:, None] - other[None], axis=-1).min(1) < 0.06
+                assert close.sum() <= lanterns.STRAND // 4                          # they may cross, a few lights long
 
 
 @pytest.mark.qt
@@ -382,6 +483,16 @@ def test_it_falls_away_with_distance_and_many_lanterns_never_burn_out_the_glass(
     for place in ((0.0, 0.0, -10.0), (0.0, 0.0, -11.5), (0.0, 0.0, -8.5), (0.3, 0.0, -10.2)):      # inside, behind, before, off the middle
         assert entry.shine([(place, 3.0)])[0].max() <= 3.4
     assert not entry.shine([])[0].any()
+
+
+@pytest.mark.qt
+def test_a_bead_never_becomes_a_disc_of_a_lanterns_light(entry):
+    """The same light on a string of beads: a glint on each, a small part of what a bubble shows, and not all over it."""
+    light = [((1.6, 0.3, -10.0), 1.5)]
+    bubble, bead, speck = (entry.shine(light, pixels=pixels)[0].max(-1) for pixels in (60.0, 9.0, 4.0))
+    face = np.hypot(*np.meshgrid(*2 * [(np.arange(_FACE) + 0.5) / _FACE * 2.0 - 1.0])) < 1.0
+    assert 0.0 < bead[face].mean() < 0.6 * bubble[face].mean() and bead.max() < 0.4 * bubble.max()
+    assert 0.0 < speck[face].mean() < 0.6 * bubble[face].mean() and speck.max() < 0.4 * bubble.max()
 
 
 @pytest.mark.qt

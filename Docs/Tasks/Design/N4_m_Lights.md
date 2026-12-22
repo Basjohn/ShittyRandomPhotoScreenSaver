@@ -38,11 +38,11 @@ buffer of up to 96 loose lights filled for the shader, tested on its own; the pl
 - **On everything else it is irradiance** (`rendering/gl_programs/lighting.py::SOFT_LIGHT_GLSL`: squared soft radius,
   integrated flux): beads and specks near a chain, leaves, stems and bed. In the water it is a small halo that falls
   with distance, never a fog.
-- **The music.** The voice and the drums move different things (round two, 22 Dec). The voice's loudness lifts the glow
-  of the whole strand and sways its curve; a drum hit runs down it, one light after another, with a short tail, so a hit
-  is seen to move. Kicks run down the bass's strands, snares down the highs', both down the voice's. Swimming speeds up
-  a little with the phrase. The sum of all light is bounded: a loud passage makes places bright, never the whole
-  picture.
+- **The music.** The voice and the drums move different things (rounds two and three, 22 Dec). The voice opens the
+  lanterns (larger, rounder, a wider halo), runs warm down the threads and swings the curve; a drum hit runs down it,
+  one light after another, with a short tail, so a hit is seen to move. Kicks run down the bass's strands, snares down
+  the highs', both down the voice's. Swimming speeds up a little with the phrase. The sum of all light is bounded: a
+  loud passage makes places bright, never the whole picture.
 - **Off costs nothing.** No entry is run, nothing is drawn and the glass's own text does not hold the loop (a variant,
   as the habitat's are). Older presets stay the same to the pixel.
 
@@ -55,24 +55,40 @@ Reach, Light On Glass, Glow In Water, Drift Speed, Pulse On Hits, three colours,
 [16E](../../Reference/Visualizer_Reference.md#16e-extruded-bubble-abyssal-lanterns-22-dec-2026).
 
 - **Who does what.** `core/abyssal_lanterns.py::LanternClock` keeps what must be remembered (how far the chains swam,
-  how loud each part is held, how far the voice sways the curves, each part's last eight hits by age) and gives it as 54
-  numbers a frame. `rendering/gl_programs/extruded_bubble_lanterns.py` holds all the GLSL: the entry that places the
-  links, their draw and the pieces put into *copies* of the glass, speck and habitat texts.
-  `extruded_bubble_program.py::_lanterns` wires it. Record schema 4 carries the numbers. The core is unchanged (ABI 87);
-  no target was added.
+  how far the voice stands out, how loud the bass and the highs are held, how far the curves swing, each part's last
+  eight hits by age) and gives it as 54 numbers a frame. `rendering/gl_programs/extruded_bubble_lanterns.py` holds all
+  the GLSL: the entry that places the links, their draw and the pieces put into *copies* of the glass, speck and habitat
+  texts. `extruded_bubble_program.py::_lanterns` wires it. Record schema 4 carries the numbers. The core is unchanged
+  (ABI 87); no target was added.
 - **A strand is one line, and an S at every moment.** 21 lights stand on one curve whose bend is about as long as the
   chain, so whatever part of its path it is on it bends both ways. They grow from fine ends (about a ninth of the
-  middle) to three slim lanterns (3:1, along the strand), and stand closer toward the ends; no gap breaks the line. The
-  other 235 links are motes, thinning out with distance from it. The first build jittered its lights about the path and
-  spread them as evenly as it scattered them, and read as loose leaves and dots.
+  middle) to three slim lanterns (3:1, along the strand), and stand closer toward the ends; no gap breaks the line.
+  Their size and spacing are uneven, or the tail reads as a dotted line. The last 235 links are motes, thinning out with
+  distance from it. The first build jittered its lights about the path and spread them as evenly as it scattered them,
+  and read as loose leaves and dots.
+- **Two threads hold it together:** 64 soft pieces each, winding about each other round the strand and meeting at both
+  ends, thick and thin and here and there gone. Far dimmer than a lantern; a hit brightens them
+  where it runs.
+- **The voice is heard against the last seconds round it** (`LanternClock._hear_voice`). Held as bare loudness it sat
+  between .38 and .50 half of the time on every recording and was hardly seen. The mids, which follow the recordings'
+  own vocal band closest (r .63 to .85), are set against a slow follower of themselves: now p5 to p95 is .20 to .71 on
+  human_heavy, .26 to .76 on nightsolong, .24 to .74 on samesea and .22 to .66 on 1985, and nothing is pinned. Softer
+  music still opens the lanterns less. The head opens at once, the tail a little later, and in a sung moment the threads
+  of every chain turn toward amber.
+- **All of a chain stays in the picture** (`intoFrame`). Both its ends and its middle are projected, each at its own
+  depth, and the whole chain is moved as one so that they lie inside the frame, above its lowest fifth, from any camera;
+  one so near that the frame cannot hold it stands farther off. The hold is soft, and inside the room it does nothing.
 - **A chain has one path at a time.** All of it lies on its head's path and lights and goes dark together; before, the
   tail was still on the last path while the head began the next.
-- **Each colony keeps a side and a depth** (the first near in the middle, the second far to the right, the third far to
-  the left), so two or three strands share the picture without lying over each other.
+- **Each colony keeps its lane across the water** (the first left and near, the second right, the third in the middle),
+  and all lean one way, so two or three strands share the picture without lying on each other.
 - **A lantern is a flame, not a shape filled in:** all but white along its middle, falling to its colour at the skin,
   and a halo gone within its own length.
 - **Gold, not brown:** a dark orange is brown to the eye, so a lantern's light on glass is lifted by how dark its colour
   is, at the same hue.
+- **Light on glass comes from where the chain is.** It falls to an eighth at one Reach and to nothing seen at two, so a
+  bubble far from every strand stays as it was. The crescent swells, thins and breaks with an uneven wall. A bead takes
+  a small part of it: at full strength a string of beads became a row of hard cream discs.
 - **A hit is an age, not a brightness.** Python never says how bright a link is; the entry reads each hit's age less the
   time it needs to reach that link, so the run down the chain is exact at any frame rate: .35 s from head to tail. A
   roll of like hits within .42 s is one hit, so a run is over before the next sets out; one clearly stronger than the
@@ -93,22 +109,25 @@ Reach, Light On Glass, Glow In Water, Drift Speed, Pulse On Hits, three colours,
 
 ## Limits and budget
 
-- Up to 6 colonies: 18 lights, 6 x 256 links, one storage buffer.
+- Up to 6 colonies: 18 lights, 6 x 384 links, one storage buffer (147 KiB).
 - **Ceiling at 4K: .5 ms** on the 4090 for all of it with six colonies; the glass part is the one to watch.
 - With an upscaler the lanterns draw after it, at the card's own size: nothing of them can smear.
 
 ## What remains
 
 - [~] The entry and its check (`tests/test_extruded_bubble_lanterns.py`): any clock gives the same chain, link `k` lies
-  on the head's path, the strand is one graded line that bends both ways, a hit runs down it and the voice sways it,
-  nothing enters or leaves in view, zero and most colonies, poisoned unused rows, refusals of bad counts and non-finite
-  numbers.
+  on the head's path, the strand is one graded line that bends both ways, two threads without a gap hold it, a hit runs
+  down it, the voice alone opens, warms and swings it, no strand leaves the picture from three cameras or lies on
+  another, nothing enters or leaves in view, zero and most colonies, poisoned unused rows, refusals of bad counts and
+  non-finite numbers.
 - [~] Light on a shell, judged by behaviour in the same file rather than against a second copy of the formula: it stands
   on the lantern's side and slides round with it, leaves the middle of the shell clear, falls away, is bounded with all
-  of them close, behind, before and inside, and the four chosen are the four strongest.
-- [~] Settings, needs, Studio page and preset 12, authored beside its plate over two recorded songs. The Visual Auditor
-  has not seen it.
-- [ ] Cost at 4K, with and without the upscaler: not measured.
+  of them close, behind, before and inside, a bead never becomes a disc of it, and the four chosen are the four
+  strongest.
+- [~] Settings, needs, Studio page and preset 12, authored beside its plate over four recorded songs. The Visual Auditor
+  gave round two 6 of 10 against the plate; round three has not been seen.
+- [ ] Cost at 4K for six colonies: +.54 to +.72 ms with the card at 1260 to 1500 MHz, +.03 ms in a run at 2595 MHz (22
+  Dec, another job's tests running): not settled, and at low clocks over the ceiling. With the upscaler: not measured.
 - [~] Older presets with Lanterns off: presets 1, 4, 9, 10 and 11 at two moments each are the same picture to the last
   bit as before the change.
 - [ ] What the older presets could take from it: Deep Water, Abyss and both Kelp Cathedrals first. Tried in a still:
