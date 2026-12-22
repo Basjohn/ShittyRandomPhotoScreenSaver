@@ -34,6 +34,7 @@ from ui.settings_theme_runtime import apply_settings_border_choice
 from ui.settings_undo import store_step
 from ui.tabs import shared_styles
 from ui.tabs.shared_styles import style_group_box
+from ui.widgets.outlined_button import OutlinedButton
 from ui.widgets.theme_filter import ThemeFilterField
 from ui.widgets.theme_list import ThemeListWidget
 from ui.widgets.two_line_button import ThemeChoiceButton
@@ -118,11 +119,27 @@ class ThemesTab(QWidget):
         row.addWidget(self.settings_borders_btn, 0, Qt.AlignmentFlag.AlignVCenter)
         row.addWidget(self.widget_borders_btn, 0, Qt.AlignmentFlag.AlignVCenter)
         row.addWidget(self.theme_filter, 1, Qt.AlignmentFlag.AlignVCenter)
+        row.addWidget(self._studio_launcher(), 0, Qt.AlignmentFlag.AlignVCenter)
         layout.addLayout(row)
         layout.addWidget(self.theme_list)
         self.theme_status = self._note("")
         layout.addWidget(self.theme_status)
         return group
+
+    def _studio_launcher(self) -> OutlinedButton:
+        """The page's entry to the Theme Studio, as every Visualizer has one to its own."""
+        self.studio_btn = OutlinedButton("OPEN STUDIO", role="secondary", font_px=14)
+        self.studio_btn.setObjectName("themes_open_studio")
+        self.studio_btn.setToolTip(shared_styles.wrapped_tooltip(
+            "Edit the selected theme in the Theme Studio, on the real Settings window and the real widgets. Settings hides "
+            "while the Studio is open and returns when it closes."))
+        self.studio_btn.clicked.connect(self._open_studio)
+        return self.studio_btn
+
+    def _open_studio(self) -> None:
+        from ui.studio.appearance.settings_link import open_theme_studio
+
+        open_theme_studio(self)
 
     @staticmethod
     def _note(text: str) -> QLabel:

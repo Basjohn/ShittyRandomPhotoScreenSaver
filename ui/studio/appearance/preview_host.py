@@ -1,0 +1,229 @@
+"""The Theme Studio's preview process: the product's own surfaces drawn with the draft theme, one frame at a time.
+
+``python -m ui.studio.appearance.preview_host <start file>`` from source, the executable itself behind
+``PREVIEW_HOST_FLAG`` in a frozen build (``main.py``); ``preview_link.PreviewLink`` starts it and says what to draw
+(``preview_protocol``). It has an application of its own because a theme is active for a whole process, and per-user
+folders of its own (the Studio points them at a private directory), so nothing it opens can read or change the user's
+settings, credentials or caches. It never shows a window.
+
+It works only when told to: a request or a theme is drawn, then drawn again until nothing in it moves (a fade, an
+image still decoding), and then it waits. A frame is written only after the Studio took the one before; a theme that
+arrives meanwhile replaces one not drawn yet.
+"""
+from __future__ import annotations
+
+import json
+import logging
+from multiprocessing import shared_memory
+from pathlib import Path
+import sys
+import time
+from typing import Any, Final, Mapping
+
+ROOT: Final = Path(__file__).resolve().parents[3]
+#: How long after a change its frames are drawn again: at least (an animation may start late), and at most.
+SETTLE_LEAST_S: Final = 0.45
+SETTLE_MOST_S: Final = 4.0
+SETTLE_STEP_MS: Final = 33
+
+logger = logging.getLogger("ui.studio.appearance.preview_host")
+
+
+def _build_host(start: Mapping[str, Any]) -> Any:
+    from PySide6.QtCore import QObject, QTimer
+    from PySide6.QtNetwork import QLocalSocket
+
+    from ui.studio.appearance.preview_protocol import FrameNotice, Unpacker, ViewRequest, pack
+    from ui.studio.appearance.preview_views import DISPLAY, preview_view
+
+    class PreviewHost(QObject):
+        """The process's one owner: the socket, the surfaces built so far and what is on the stage."""
+
+        def __init__(self) -> None:
+            super().__init__()
+            self._surfaces: dict[str, Any] = {}
+            self._drawn_theme: dict[str, int] = {}          # surface -> the revision it is drawn with
+            self._settings: Any = None
+            self._theme: Any = None                         # the newest document, read when it is drawn
+            self._revision = 0
+            self._request: ViewRequest | None = None
+            self._memory: shared_memory.SharedMemory | None = None
+            self._waiting = False                           # a frame lies in the block, not taken yet
+            self._due = False                               # something changed since the last drawn frame
+            self._changed_at = 0.0
+            self._last: bytes | None = None
+            self._last_key: tuple[int, int] | None = None
+            self._unpacker = Unpacker()
+            self._next = QTimer(self)
+            self._next.setSingleShot(True)
+            self._next.timeout.connect(self._draw)
+            self._socket = QLocalSocket(self)
+            self._socket.readyRead.connect(self._on_ready_read)
+            self._socket.disconnected.connect(self._on_disconnected)
+            self._socket.connectToServer(str(start["server"]))
+            if not self._socket.waitForConnected(5000):
+                raise RuntimeError(f"no Theme Studio at {start['server']}: {self._socket.errorString()}")
+
+        # what the Studio says ------------------------------------------------------------------------------------------
+        def _on_ready_read(self) -> None:
+            for message in self._unpacker.feed(bytes(self._socket.readAll())):
+                self._take(message)
+
+        def _take(self, message: Mapping[str, Any]) -> None:
+            op = message["op"]
+            if op == "memory":
+                self._release_memory()
+                self._memory = shared_memory.SharedMemory(name=str(message["name"]), track=False)
+            elif op == "view":
+                self._request = ViewRequest.from_message(message)
+                self._change()
+            elif op == "theme":
+                self._theme, self._revision = message["theme"], int(message["revision"])
+                self._change()
+            elif op == "taken":
+                self._waiting = False
+                self._schedule()
+            elif op == "quit":
+                self._quit()
+            else:
+                raise RuntimeError(f"the Theme Studio said {op!r}")
+
+        def _change(self) -> None:
+            self._due = True
+            self._changed_at = time.monotonic()
+            self._schedule()
+
+        def _schedule(self) -> None:
+            if self._waiting or self._request is None or self._theme is None or self._memory is None:
+                return
+            if self._due:
+                self._next.start(0)
+            elif not self._settled():
+                self._next.start(SETTLE_STEP_MS)
+
+        def _on_disconnected(self) -> None:
+            self._quit()
+
+        def _quit(self) -> None:
+            from PySide6.QtWidgets import QApplication
+
+            self._next.stop()
+            self._request = None
+            for surface in self._surfaces.values():
+                try:
+                    surface.close()
+                except Exception:
+                    logger.exception("a preview surface did not close")
+            self._surfaces.clear()
+            self._release_memory()
+            QApplication.quit()
+
+        def _release_memory(self) -> None:
+            memory, self._memory = self._memory, None
+            if memory is not None:
+                memory.close()
+
+        # drawing -------------------------------------------------------------------------------------------------------
+        def _surface(self, request: ViewRequest) -> Any:
+            from ui.appearance_theme import appearance_from_payload
+
+            owner = preview_view(request.view).owner
+            surface = self._surfaces.get(owner)
+            if surface is None:
+                began = time.perf_counter()
+                if self._settings is None:
+                    from core.settings.settings_manager import SettingsManager
+
+                    self._settings = SettingsManager(application="theme-preview", storage_base_dir=Path(start["profile"]))
+                    # A profile that has its sources: no first-run questions, nothing to download.
+                    self._settings.set_many({"sources.folders": [str(start["profile"])], "sources.rss_feeds": []})
+                if owner == DISPLAY:
+                    from ui.studio.appearance.preview_display import DisplayPreview
+
+                    surface = DisplayPreview(self._settings, Path(start["art"]))
+                else:
+                    from ui.studio.appearance.preview_settings import SettingsPreview
+
+                    surface = SettingsPreview(self._settings, start["themes"])
+                self._surfaces[owner] = surface
+                logger.info("%s surface built in %.0f ms", owner, (time.perf_counter() - began) * 1000.0)
+            if self._drawn_theme.get(owner) != self._revision:
+                surface.apply_theme(appearance_from_payload(self._theme))
+                self._drawn_theme[owner] = self._revision
+            surface.show_page(request)
+            return surface
+
+        def _settled(self) -> bool:
+            return self._changed_at == 0.0
+
+        def _draw(self) -> None:
+            request, memory = self._request, self._memory
+            if request is None or memory is None or self._waiting:
+                return
+            due, self._due = self._due, False
+            revision = self._revision
+            try:
+                surface = self._surface(request)
+                image = surface.frame(request)
+                quiet = not surface.unsettled()
+            except Exception as error:
+                logger.exception("the %s preview failed", request.view)
+                self._changed_at = 0.0
+                self._say({"op": "failed", "reason": f"{type(error).__name__}: {error}"})
+                return
+            notice = FrameNotice(request.serial, revision, image.width(), image.height(), False)
+            if notice.size > memory.size:
+                logger.warning("a frame of %d bytes does not fit the block of %d", notice.size, memory.size)
+                self._changed_at = 0.0
+                return
+            pixels = bytes(image.constBits())
+            key = (request.serial, revision)
+            same = not due and key == self._last_key and pixels == self._last
+            since = time.monotonic() - self._changed_at
+            settled = (same and quiet and since >= SETTLE_LEAST_S) or since >= SETTLE_MOST_S
+            if settled:
+                self._changed_at = 0.0
+            if same and not settled:
+                self._schedule()                            # nothing new to show: look again a little later
+                return
+            self._last, self._last_key = pixels, key
+            memory.buf[:notice.size] = pixels
+            self._waiting = True
+            self._say(FrameNotice(notice.serial, revision, notice.width, notice.height, settled).to_message())
+
+        def _say(self, message: Mapping[str, Any]) -> None:
+            self._socket.write(pack(message))
+
+        def begin(self) -> None:
+            self._say({"op": "ready"})
+
+    return PreviewHost()
+
+
+def main(argv: list[str]) -> int:
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from ui.studio.worker_lifetime import die_with_parent
+
+    die_with_parent()
+    start = json.loads(Path(argv[0]).read_text(encoding="utf-8"))
+    logging.basicConfig(level=logging.WARNING, stream=sys.stderr, format="%(levelname)s %(name)s: %(message)s")
+    logger.setLevel(logging.INFO)
+    from rendering.quick import bootstrap
+
+    bootstrap.configure_quick_graphics(reason="theme-preview", backend=str(start["backend"]))
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication([sys.argv[0]])
+    app.setQuitOnLastWindowClosed(False)
+    bootstrap.start_quick_backend()
+    core = bootstrap.native_core()
+    if core is not None:
+        core.pipeline_cache_directory(str(start["pipeline_cache"]))
+    host = _build_host(start)
+    host.begin()
+    return int(app.exec())
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

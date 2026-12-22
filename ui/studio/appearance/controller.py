@@ -1,0 +1,193 @@
+"""The Theme Studio's session: the draft, its preview process and the bridge its shell talks to.
+
+How the window opens, reveals, fails, closes and retires is ``ui.studio.editor_controller.EditorController``'s. This
+class edits one ``AppearanceTheme`` (``draft``), keeps the stage's picture up to date (``preview_link``) and touches
+neither the active theme nor any stored setting: the Settings window behind it keeps the look it has.
+"""
+from __future__ import annotations
+
+from typing import Any, Callable, Mapping
+
+from PySide6.QtCore import QSize
+from PySide6.QtGui import QImage
+from PySide6.QtQuick import QQuickImageProvider
+
+from core.logging.logger import get_logger
+from ui.appearance_theme import AppearanceTheme, appearance_to_payload
+from ui.studio.appearance.bridge import AppearanceBridge
+from ui.studio.appearance.draft import NAME, DraftFields, DraftStore, draft_theme
+from ui.studio.appearance.preview_link import PreviewFrame, PreviewLink, end_all
+from ui.studio.appearance.preview_views import SETTINGS, preview_view
+from ui.studio.editor_controller import EditorController
+from ui.studio.session import StudioEditSession
+
+logger = get_logger(__name__)
+
+
+class StageImages(QQuickImageProvider):
+    """The stage's frames for QML (``image://themestage/<number>``): the newest, and the one it replaces."""
+
+    provider_id = "themestage"
+
+    def __init__(self) -> None:
+        super().__init__(QQuickImageProvider.ImageType.Image)
+        self._images: dict[str, QImage] = {}
+        self._count = 0
+
+    def publish(self, image: QImage) -> str:
+        self._count += 1
+        name = str(self._count)
+        self._images = {**dict(list(self._images.items())[-1:]), name: image}
+        return f"image://{self.provider_id}/{name}"
+
+    def requestImage(self, name: str, size: QSize, _requested: QSize) -> QImage:  # noqa: N802 - Qt override
+        image = self._images.get(name, QImage())
+        size.setWidth(image.width())
+        size.setHeight(image.height())
+        return image
+
+
+class AppearanceController(EditorController):
+    """One theme's authoring session. ``make_link``: a new, unstarted ``PreviewLink``. ``origin``: what the theme is, in
+    a few words, for the header."""
+
+    def __init__(self, theme: AppearanceTheme, presence, surface_factory, *, make_link: Callable[[], PreviewLink],
+                 origin: str = "", theme_provider: Callable[[], Mapping[str, str]] | None = None, motion=None) -> None:
+        super().__init__(presence, surface_factory, theme_provider=theme_provider, motion=motion)
+        self._theme = theme
+        self.origin = origin
+        self._make_link = make_link
+        self.link: PreviewLink | None = None
+        self.images = StageImages()
+        self._stage: tuple[int, int, float] | None = None
+        self._shown_key = ""
+
+    def subject(self) -> str:
+        return f"theme={self._theme.theme_id}"
+
+    @property
+    def theme_name(self) -> str:
+        return str(self.session.get((NAME,)))
+
+    def draft(self) -> AppearanceTheme:
+        """The draft as it is now, the gesture in hand included."""
+        return draft_theme(self.session.values, self._theme.theme_id)
+
+    # the session -----------------------------------------------------------------------------------------------------------
+    def _build_session(self) -> None:
+        self.session = StudioEditSession(DraftFields(), DraftStore(self._theme))
+        self.bridge = AppearanceBridge(self)
+        self._start_preview()
+
+    def _surface_signals(self, surface) -> list[tuple[Any, Any]]:
+        return [(surface.stageResized, self._on_stage_resized)]
+
+    def _surface_built(self) -> None:
+        self.surface.stageResized.connect(self._on_stage_resized)
+        self._on_stage_resized(*self.surface.stage)
+
+    def _on_session_changed(self, reason: str) -> None:
+        super()._on_session_changed(reason)
+        if self.link is not None:
+            self.link.set_theme(self._payload)
+
+    def _payload(self) -> dict[str, Any]:
+        return appearance_to_payload(self.draft())
+
+    # the preview ---------------------------------------------------------------------------------------------------------------
+    def _start_preview(self) -> None:
+        link = self._make_link()
+        link.frame.connect(self._on_frame_arrived)
+        link.refused.connect(self._on_refused)
+        link.lost.connect(self._on_lost)
+        self.link = link
+        self.bridge.set_stage(busy="Preparing the preview…")
+        link.set_theme(self._payload)
+        link.start()
+
+    def restart_preview(self) -> None:
+        if self.link is not None or self.state != "presented":
+            return
+        try:
+            self._start_preview()
+        except Exception as error:
+            logger.exception("[THEME_STUDIO] the preview did not start again")
+            self._on_lost(f"{type(error).__name__}: {error}")
+            return
+        self.show_view()
+
+    def _on_stage_resized(self, width: int, height: int, dpr: float) -> None:
+        self._stage = (int(width), int(height), float(dpr))
+        self.show_view()
+
+    def _key(self) -> str:
+        bridge = self.bridge
+        return f"{bridge.workspace_id}/{bridge.page_id}/{bridge.backdrop_id}"
+
+    def show_view(self) -> None:
+        """Ask for what the bridge says the stage shows, at the stage's size."""
+        if self.link is None or self._stage is None or min(self._stage[:2]) < 1:
+            return
+        width, height, dpr = self._stage
+        bridge = self.bridge
+        self.link.show(view=bridge.workspace_id, page=bridge.page_id, width=width, height=height, dpr=dpr,
+                       backdrop=bridge.backdrop_id)
+        if self._key() != self._shown_key:
+            bridge.set_stage(busy="Preparing the preview…")
+
+    def _on_frame_arrived(self, frame: PreviewFrame) -> None:
+        if self.state not in ("opening", "presented"):
+            return
+        request = frame.request
+        key = f"{request.view}/{request.page}/{request.backdrop}"
+        photograph = ""
+        if preview_view(request.view).owner == SETTINGS:       # its frame is see-through where the theme's material is
+            from ui.studio.appearance.preview_scene import backdrop_path
+
+            photograph = "qrc" + backdrop_path(request.backdrop)
+        self.bridge.show_frame({
+            "source": self.images.publish(frame.image), "key": key, "photograph": photograph,
+            "pixelWidth": request.width, "pixelHeight": request.height,
+            "width": request.width / request.dpr, "height": request.height / request.dpr})
+        self._shown_key = key
+        if key == self._key():
+            self.bridge.set_stage()
+            self.content_drawn()
+
+    def _on_refused(self, reason: str) -> None:
+        logger.warning("[THEME_STUDIO] the preview could not draw: %s", reason)
+        self.bridge.set_stage()
+        self.bridge.notify("The preview could not draw this view. The theme you are editing is not affected.")
+        self.content_drawn()                                    # nothing more to wait for: the window opens and says so
+
+    def _on_lost(self, reason: str) -> None:
+        """The preview process is gone. Before the window was ever on screen that is a failed opening; afterwards the
+        draft stays open and the stage offers to start another."""
+        logger.error("[THEME_STUDIO] the preview is gone: %s", reason)
+        self._let_go_of_link()
+        if not self.revealed:
+            if self.state in ("opening", "presented"):
+                self._fail(f"Its preview did not start ({reason}).")
+            return
+        self._shown_key = ""
+        self.bridge.set_stage(stopped="The preview stopped. Your edits are safe.")
+
+    def _let_go_of_link(self) -> PreviewLink | None:
+        link, self.link = self.link, None
+        if link is not None:
+            self._disconnect(((link.frame, self._on_frame_arrived), (link.refused, self._on_refused),
+                              (link.lost, self._on_lost)))
+        return link
+
+    # the end ---------------------------------------------------------------------------------------------------------------------
+    def _stop_work(self) -> None:
+        link = self._let_go_of_link()
+        if link is not None:
+            link.close()
+
+    def close_for_quit(self, *_args) -> None:
+        super().close_for_quit()
+        end_all()
+
+
+__all__ = ["AppearanceController", "StageImages"]

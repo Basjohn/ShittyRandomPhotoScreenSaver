@@ -1,0 +1,128 @@
+"""What the Theme Studio and its preview process say to each other. Qt-free.
+
+Messages are JSON objects behind a four-byte length, over a local socket only this user can open. A frame's pixels do
+not travel in a message: they lie in a block of shared memory the Studio makes, and a message says that a frame is
+there. The preview process writes the next one only after the Studio has said it took the last (``taken``), so one block
+is enough and the preview never runs ahead of the window.
+
+Studio to preview: ``memory`` (the block's name and size), ``view`` (a ``ViewRequest``), ``theme`` (a revision and a
+theme document), ``taken``, ``quit``. Preview to Studio: ``ready``, ``frame`` (a ``FrameNotice``), ``failed`` (a reason).
+"""
+from __future__ import annotations
+
+from collections.abc import Iterator, Mapping
+from dataclasses import asdict, dataclass
+import json
+import struct
+from typing import Any, Final
+
+from ui.studio.appearance.preview_views import BACKDROPS, preview_view
+
+_LENGTH: Final = struct.Struct(">I")
+#: A theme document is about 60 KB; anything far beyond is not one of these messages.
+MOST_MESSAGE_BYTES: Final = 4 * 1024 * 1024
+#: The largest stage, per side, in device pixels.
+MOST_PIXELS: Final = 16384
+
+
+class ProtocolError(ValueError):
+    """The other side said something that is not in this module."""
+
+
+def pack(message: Mapping[str, Any]) -> bytes:
+    body = json.dumps(message, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    if len(body) > MOST_MESSAGE_BYTES:
+        raise ProtocolError(f"a message of {len(body)} bytes is too large")
+    return _LENGTH.pack(len(body)) + body
+
+
+class Unpacker:
+    """Whole messages from the pieces a socket delivers."""
+
+    def __init__(self) -> None:
+        self._held = bytearray()
+
+    def feed(self, data: bytes) -> Iterator[dict[str, Any]]:
+        self._held += data
+        while len(self._held) >= _LENGTH.size:
+            size = _LENGTH.unpack_from(self._held)[0]
+            if size > MOST_MESSAGE_BYTES:
+                raise ProtocolError(f"a message of {size} bytes is too large")
+            end = _LENGTH.size + size
+            if len(self._held) < end:
+                return
+            body = bytes(self._held[_LENGTH.size:end])
+            del self._held[:end]
+            try:
+                message = json.loads(body)
+            except ValueError as error:
+                raise ProtocolError(f"a message is not JSON: {error}") from None
+            if not isinstance(message, dict) or not isinstance(message.get("op"), str):
+                raise ProtocolError("a message has no operation")
+            yield message
+
+
+def _whole(value: Any, name: str, least: int, most: int) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or not least <= value <= most:
+        raise ProtocolError(f"{name} is {value!r}, not a whole number from {least} to {most}")
+    return value
+
+
+@dataclass(frozen=True, slots=True)
+class ViewRequest:
+    """What the stage shows: ``width`` x ``height`` device pixels of ``page`` of ``view``, on a screen of ``dpr`` device
+    pixels to a logical one, over the ``backdrop`` photograph. ``serial`` counts the Studio's requests."""
+
+    serial: int
+    view: str
+    page: str
+    width: int
+    height: int
+    dpr: float
+    backdrop: str
+
+    def to_message(self) -> dict[str, Any]:
+        return {"op": "view", **asdict(self)}
+
+    @classmethod
+    def from_message(cls, message: Mapping[str, Any]) -> "ViewRequest":
+        try:
+            view = preview_view(str(message["view"]))
+            page = view.page(str(message["page"]))
+            dpr = float(message["dpr"])
+            backdrop = str(message["backdrop"])
+            serial, width, height = message["serial"], message["width"], message["height"]
+        except (KeyError, TypeError, ValueError) as error:
+            raise ProtocolError(f"not a view request: {error}") from None
+        if not 0.5 <= dpr <= 8.0 or backdrop not in BACKDROPS:
+            raise ProtocolError(f"not a view request: dpr {dpr!r}, backdrop {backdrop!r}")
+        return cls(_whole(serial, "serial", 0, 2**53), view.view_id, page.page_id,
+                   _whole(width, "width", 1, MOST_PIXELS), _whole(height, "height", 1, MOST_PIXELS), dpr, backdrop)
+
+
+@dataclass(frozen=True, slots=True)
+class FrameNotice:
+    """A frame lies in the block: tightly packed rows of premultiplied RGBA. ``serial`` is the request it answers,
+    ``revision`` the theme it is drawn with; ``settled``: nothing in it moves any more."""
+
+    serial: int
+    revision: int
+    width: int
+    height: int
+    settled: bool
+
+    @property
+    def size(self) -> int:
+        return self.width * self.height * 4
+
+    def to_message(self) -> dict[str, Any]:
+        return {"op": "frame", **asdict(self)}
+
+    @classmethod
+    def from_message(cls, message: Mapping[str, Any]) -> "FrameNotice":
+        return cls(_whole(message.get("serial"), "serial", 0, 2**53), _whole(message.get("revision"), "revision", 0, 2**53),
+                   _whole(message.get("width"), "width", 1, MOST_PIXELS),
+                   _whole(message.get("height"), "height", 1, MOST_PIXELS), bool(message.get("settled")))
+
+
+__all__ = ["FrameNotice", "MOST_PIXELS", "ProtocolError", "Unpacker", "ViewRequest", "pack"]
