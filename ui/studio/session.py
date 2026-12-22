@@ -130,8 +130,7 @@ class StudioEditSession:
         for path in changes:
             self._require_editable(path)
         self.begin_gesture(label)
-        for path, value in changes.items():
-            self.preview(path, value)
+        self.preview_many(changes)
         return self.end_gesture()
 
     def get(self, path: Path) -> Any:
@@ -164,6 +163,17 @@ class StudioEditSession:
 
     def preview(self, path: Path, value: Any) -> Any:
         """Live value for the renderer; nothing is persisted. Returns the admitted value."""
+        admitted = self._hold_preview(path, value)
+        self._changed("preview")
+        return admitted
+
+    def preview_many(self, changes: Mapping[Path, Any]) -> None:
+        """Several live values of one gesture, announced once."""
+        for path, value in changes.items():
+            self._hold_preview(path, value)
+        self._changed("preview")
+
+    def _hold_preview(self, path: Path, value: Any) -> Any:
         self._require_editable(path)
         if self._gesture is None:
             self.begin_gesture("Edit")
@@ -183,7 +193,6 @@ class StudioEditSession:
                 if other not in self._gesture_before:
                     self._gesture_before[other] = deepcopy(self._committed[other])
                 self._preview[other] = self._schema.admit(other, value, previous)
-        self._changed("preview")
         return read_path({key: admitted}, (key, *path[1:]))
 
     def end_gesture(self) -> bool:

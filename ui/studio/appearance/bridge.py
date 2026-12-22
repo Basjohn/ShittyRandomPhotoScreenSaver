@@ -4,12 +4,22 @@ The mode-neutral half (history, notices, window chrome) is ``ui.studio.editor_br
 """
 from __future__ import annotations
 
+import json
 from typing import Any
 
-from PySide6.QtCore import Property, Signal, Slot
+from PySide6.QtCore import Property, QObject, Signal, Slot
 
+from ui.studio.appearance.colour_sets import colour_sets
+from ui.studio.appearance.inspector import ColoursPanel, PartsPanel, palette
+from ui.studio.appearance.part_fields import parse_hex
+from ui.studio.appearance.parts import PARTS
 from ui.studio.appearance.preview_views import BACKDROPS, VIEWS, preview_view
+from ui.studio.appearance.row_list import RowList
 from ui.studio.editor_bridge import EditorBridge, attached
+
+PARTS_PANEL, COLOURS_PANEL = "parts", "colours"
+_SET_COLOUR = "set#rgb"
+_PALETTE_MOST = 14
 
 
 class AppearanceBridge(EditorBridge):
@@ -18,6 +28,10 @@ class AppearanceBridge(EditorBridge):
     viewChanged = Signal()
     frameChanged = Signal()
     stageChanged = Signal()
+    panelChanged = Signal()             # which list, its filter, its search
+    editorChanged = Signal()            # what is selected, and the shape of its controls
+    originChanged = Signal()            # where the selected value comes from
+    revealed = Signal(str, int)         # NumberField's (no exact entry is opened from elsewhere here)
 
     def __init__(self, controller) -> None:
         super().__init__(controller)
@@ -26,6 +40,14 @@ class AppearanceBridge(EditorBridge):
         self._frame: dict[str, Any] = {"source": ""}
         self._busy = ""
         self._stopped = ""
+        self._panel = PARTS_PANEL
+        self.parts, self.colours = PartsPanel(controller.session), ColoursPanel(controller.session)
+        self.parts.scope = preview_view(self._workspace).scope
+        self._part_rows = RowList(self, self.parts.state)
+        self._colour_rows = RowList(self, self.colours.state)
+        self._editor: dict[str, Any] = {}
+        self._origin: dict[str, Any] = {}
+        self._refresh_panel()
         self.headerChanged.connect(self.draftChanged)
         self.workspaceChanged.connect(self.viewChanged)
 
@@ -35,7 +57,12 @@ class AppearanceBridge(EditorBridge):
     themeName = Property(str, lambda self: self._c.theme_name, notify=draftChanged)
     themeOrigin = Property(str, lambda self: self._c.origin, constant=True)
 
-    def on_session_changed(self, _reason: str) -> None:
+    def on_session_changed(self, reason: str) -> None:
+        if reason == "preview":
+            self._refresh_values(self._c.session.preview_keys)
+            return
+        self.colours.end()
+        self._refresh_panel()
         self.headerChanged.emit()
 
     # the view ----------------------------------------------------------------------------------------------------------------
@@ -44,6 +71,8 @@ class AppearanceBridge(EditorBridge):
 
     def _on_workspace(self) -> None:
         self._c.show_view()
+        self.parts.scope = preview_view(self._workspace).scope
+        self._refresh_panel()
 
     @property
     def page_id(self) -> str:
@@ -77,6 +106,223 @@ class AppearanceBridge(EditorBridge):
         self._backdrop = backdrop
         self._c.show_view()
         self.viewChanged.emit()
+
+    # the side panel ----------------------------------------------------------------------------------------------------------
+    @property
+    def _listed(self) -> PartsPanel | ColoursPanel:
+        return self.parts if self._panel == PARTS_PANEL else self.colours
+
+    panel = Property(str, lambda self: self._panel, notify=panelChanged)
+    partRows = Property(QObject, lambda self: self._part_rows, constant=True)
+    colourRows = Property(QObject, lambda self: self._colour_rows, constant=True)
+    filters = Property("QVariantList", lambda self: [{"id": name, "title": title} for name, title in self._listed.FILTERS],
+                       notify=panelChanged)
+    filter = Property(str, lambda self: self._listed.filter, notify=panelChanged)
+    search = Property(str, lambda self: self._listed.search, notify=panelChanged)
+    editor = Property("QVariantMap", lambda self: self._editor, notify=editorChanged)
+    selectedRow = Property(int, lambda self: self._part_rows.row_of(self.parts.selected), notify=editorChanged)
+    origin = Property("QVariantMap", lambda self: self._origin, notify=originChanged)
+    palette = Property("QVariantList", lambda self: palette(self._c.session, _PALETTE_MOST), notify=draftChanged)
+
+    def _refresh_panel(self) -> None:
+        """What is listed, selected or committed changed: the shown list and its editor follow."""
+        self.colours.refresh()
+        rows = self._part_rows if self._panel == PARTS_PANEL else self._colour_rows
+        rows.show(self._listed.rows())
+        editor = self._listed.editor()
+        if editor != self._editor:
+            self._editor = editor
+            self.editorChanged.emit()
+        self._show_values()
+
+    def _refresh_values(self, keys: frozenset[str]) -> None:
+        """A drag changed ``keys``: the rows and controls that show them follow, nothing else."""
+        if self._panel == PARTS_PANEL:
+            self._part_rows.refresh(self.parts.touched(keys))
+        else:
+            self.colours.refresh()
+            self._colour_rows.refresh()
+        self._show_values()
+
+    def _show_values(self) -> None:
+        self._values.publish(self._listed.editor_values())
+        origin = self.parts.origin() if self._panel == PARTS_PANEL else {}
+        if origin != self._origin:
+            self._origin = origin
+            self.originChanged.emit()
+
+    def _narrow(self, **said: str) -> None:
+        for name, value in said.items():
+            setattr(self._listed, name, value)
+        self._refresh_panel()
+        self.panelChanged.emit()
+
+    @Slot(str)
+    @attached
+    def setPanel(self, panel: str) -> None:
+        if panel == self._panel or panel not in (PARTS_PANEL, COLOURS_PANEL):
+            return
+        self.apply_pending_previews()
+        self._c.session.end_gesture()
+        self._panel = panel
+        self._refresh_panel()
+        self.panelChanged.emit()
+
+    @Slot(str)
+    @attached
+    def setFilter(self, name: str) -> None:
+        if name in dict(self._listed.FILTERS):
+            self._narrow(filter=name)
+
+    @Slot(str)
+    @attached
+    def setSearch(self, text: str) -> None:
+        if text != self._listed.search:
+            self._narrow(search=text)
+
+    @Slot(str)
+    @attached
+    def pickRow(self, row_id: str) -> None:
+        """A row was clicked: a bucket opens or closes, a part or a colour is selected, a use is taken in or left out."""
+        kind, _slash, name = row_id.partition("/")
+        if row_id in PARTS:
+            self.selectPart(row_id)
+        elif self._panel == PARTS_PANEL:
+            self.parts.toggle(row_id)
+            self._refresh_panel()
+        elif kind == "set":
+            self.colours.select(name)
+            self._refresh_panel()
+        elif kind == "use":
+            self.colours.toggle_use(name)
+            self._refresh_panel()
+
+    @Slot(str)
+    @attached
+    def selectPart(self, key: str) -> None:
+        """Select a part wherever it is listed; the stage shows the surfaces its half of the theme draws."""
+        if key not in PARTS:
+            return
+        self.parts.reveal(key)
+        self._panel = PARTS_PANEL
+        if preview_view(self._workspace).scope != PARTS[key].scope:
+            self.setWorkspace(next(view.view_id for view in VIEWS if view.scope == PARTS[key].scope))
+        else:
+            self._refresh_panel()
+        self.panelChanged.emit()
+
+    @Slot()
+    @attached
+    def openColour(self) -> None:
+        """The selected part's colour, everywhere it is used."""
+        part = PARTS.get(self.parts.selected)
+        if part is None or not self._editor.get("colour"):
+            return
+        colour = parse_hex(self._values.get(self._editor["colour"], ""))
+        if colour in colour_sets(self._c.session.committed_values):
+            self._panel = COLOURS_PANEL
+            self.colours.select_colour(colour)
+            self._refresh_panel()
+            self.panelChanged.emit()
+
+    # edits -------------------------------------------------------------------------------------------------------------------
+    @Slot(str, str)
+    @attached
+    def beginEdit(self, field_id: str, _label: str) -> None:
+        self._guard(lambda: self._begin(field_id))
+
+    def _begin(self, field_id: str) -> None:
+        self._c.session.end_gesture()
+        self._c.session.begin_gesture(self.colours.begin() if field_id == _SET_COLOUR else self._part_of(field_id).full_title)
+
+    @staticmethod
+    def _part_of(field_id: str):
+        return PARTS[field_id.rpartition("#")[0]]
+
+    @Slot(str, int, float)
+    @attached
+    def previewValue(self, field_id: str, endpoint: int, value: float) -> None:
+        self._queue_preview(field_id, endpoint, "value", float(value))
+
+    @Slot(str, str)
+    @attached
+    def previewColour(self, field_id: str, colour: str) -> None:
+        self._queue_preview(field_id, 0, "colour", str(colour))
+
+    @Slot(str, str)
+    @attached
+    def previewGradient(self, field_id: str, stops: str) -> None:
+        self._queue_preview(field_id, 0, "stops", json.loads(stops))
+
+    def _apply_preview(self, field_id: str, _endpoint: int, _kind: str, new: Any) -> None:
+        session = self._c.session
+        if not session.gesture_active:
+            self._begin(field_id)
+        session.preview_many(self.colours.change(new) if field_id == _SET_COLOUR else self.parts.change(field_id, new))
+
+    @Slot(str, str)
+    @attached
+    def commitGradient(self, field_id: str, stops: str) -> None:
+        self.drop_pending_previews()
+        self._commit(field_id, lambda: json.loads(stops))
+
+    @Slot(str, str)
+    @attached
+    def commitColour(self, field_id: str, colour: str) -> None:
+        """A colour chosen in one go: typed, or taken from the theme's own."""
+        self.drop_pending_previews()
+        self._commit(field_id, lambda: colour)
+
+    @Slot(str, int, "QVariant")
+    @attached
+    def commitValue(self, field_id: str, _endpoint: int, value: Any) -> None:
+        self.apply_pending_previews()
+        self._commit(field_id, lambda: value)
+
+    @Slot(str, int, str)
+    @attached
+    def commitText(self, field_id: str, _endpoint: int, text: str) -> None:
+        """Exact entry; a number out of bounds is limited and the limit is said."""
+        self.apply_pending_previews()
+        self._commit(field_id, lambda: self._typed(field_id, text))
+
+    def _typed(self, field_id: str, text: str) -> float:
+        row = self.parts.limits(field_id)
+        typed = float(str(text).strip().replace(row["units"].strip() or " ", "").replace(",", ".") or "nan")
+        if typed != typed:
+            raise ValueError("enter a number")
+        value = min(row["max"], max(row["min"], typed / row["shownScale"]))
+        if abs(value * row["shownScale"] - typed) > (0.5 * row["shownScale"] if row["integer"] else 0.0) + 1e-9:
+            low, high = row["min"] * row["shownScale"], row["max"] * row["shownScale"]
+            self.notify(f"{row['label']} goes from {low:g} to {high:g}{row['units']}.")
+        return value
+
+    def _commit(self, field_id: str, new: Any) -> None:
+        def run() -> None:
+            value = new()
+            self._begin(field_id)
+            self._apply_preview(field_id, 0, "", value)
+            self._c.session.end_gesture()
+        self._guard(run)
+
+    @Slot(str)
+    @attached
+    def resetProperty(self, field_id: str) -> None:
+        """Right click on a control's name: its part as the Studio opened with it."""
+        if field_id != _SET_COLOUR:
+            self.revertPart(field_id.rpartition("#")[0])
+
+    @Slot(str)
+    @attached
+    def revertPart(self, key: str) -> None:
+        part = PARTS[key]
+        self._guard(lambda: self._c.session.reset_property((key,), f"{part.full_title}, Original"))
+
+    @Slot(str)
+    @attached
+    def inheritPart(self, key: str) -> None:
+        part = PARTS[key]
+        self._guard(lambda: self._c.session.set((key,), None, f"{part.full_title}, Inherited"))
 
     # the stage ---------------------------------------------------------------------------------------------------------------
     #: The newest frame: its image source, the view it is of (a new one fades in, the same one is replaced), the photograph

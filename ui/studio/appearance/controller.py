@@ -132,8 +132,8 @@ class AppearanceController(EditorController):
             return
         width, height, dpr = self._stage
         bridge = self.bridge
-        self.link.show(view=bridge.workspace_id, page=bridge.page_id, width=width, height=height, dpr=dpr,
-                       backdrop=bridge.backdrop_id)
+        self.link.open_view(view=bridge.workspace_id, page=bridge.page_id, width=width, height=height, dpr=dpr,
+                            backdrop=bridge.backdrop_id)
         if self._key() != self._shown_key:
             bridge.set_stage(busy="Preparing the preview…")
 

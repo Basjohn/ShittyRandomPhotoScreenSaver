@@ -54,6 +54,7 @@ EditorShell {
             anchors.right: parent.right; anchors.rightMargin: 14
             anchors.verticalCenter: parent.verticalCenter
             spacing: 8
+            HistoryButtons {}
             StudioButton { objectName: "helpButton"; icon: "help"; iconSize: 18; width: 34; checked: help.open
                            tip: "How the Theme Studio works (F1)"; onClicked: help.open = !help.open }
             StudioButton { objectName: "closeButton"; text: "Close"; primary: true
@@ -69,7 +70,7 @@ EditorShell {
         id: stagePanel
         objectName: "stagePanel"
         x: 10; y: tabs.y + tabs.height
-        width: parent.width - 20; height: parent.height - y - 12
+        width: sidePanel.x - x - 12; height: parent.height - y - 12
         StudioFrame {
             z: -1
             width: parent.width + shell.shadowX; height: parent.height + shell.shadowY
@@ -137,6 +138,12 @@ EditorShell {
         }
     }
 
+    ThemePanel {
+        id: sidePanel
+        x: parent.width - width - 10; y: stagePanel.y
+        width: 400; height: stagePanel.height
+    }
+
     NoticeBar { anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - height - 24; z: 50 }
 
     HelpOverlay {
@@ -144,7 +151,9 @@ EditorShell {
         tabsTitle: "Views"
         intro: "The Theme Studio shows a whole theme on SRPSS's own surfaces: the real Settings window and the real widget "
                + "cards, drawn with the theme while your own Settings window keeps the look it has."
-        gestures: [["view", "Page chips", "Show another page or set of cards of this view"],
+        gestures: [["palette", "Colours", "Change a colour everywhere the theme uses it, in one go"],
+                   ["grid", "Parts", "Change one part of the theme, or let it inherit from another"],
+                   ["view", "Page chips", "Show another page or set of cards of this view"],
                    ["sun", "Behind It", "Put a dark or a bright photograph behind the surfaces"],
                    ["undo", "Ctrl+Z / Ctrl+Y", "Undo and redo"]]
     }

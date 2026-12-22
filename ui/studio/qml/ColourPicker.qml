@@ -7,7 +7,9 @@ Column {
     signal changed(string hex)
     signal picked(string hex)
     property var hsv: shell.rgbToHsv(shell.hexToRgb(hex))
-    onHexChanged: if (!svArea.pressed && !hueArea.pressed) hsv = shell.rgbToHsv(shell.hexToRgb(hex))
+    // The colour it already shows is no change: a grey keeps the hue it was reached from.
+    onHexChanged: if (!svArea.pressed && !hueArea.pressed && hex.toLowerCase() !== current())
+                      hsv = shell.rgbToHsv(shell.hexToRgb(hex))
     function current() { return shell.rgbToHex(shell.hsvToRgb(hsv[0], hsv[1], hsv[2])) }
     spacing: 6
     Row {

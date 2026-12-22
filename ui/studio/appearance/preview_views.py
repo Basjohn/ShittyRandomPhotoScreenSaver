@@ -29,6 +29,7 @@ class PreviewView:
     icon: str                       # a ``StudioIcon`` name
     help: str
     owner: str                      # SETTINGS or DISPLAY
+    scope: str                      # the half of a theme it is drawn with (``parts.Bucket.scope``)
     pages: tuple[PreviewPage, ...]
 
     def page(self, page_id: str) -> PreviewPage:
@@ -39,7 +40,7 @@ class PreviewView:
 
 
 VIEWS: Final[tuple[PreviewView, ...]] = (
-    PreviewView("settings", "Settings", "grid", "The Settings window, drawn with this theme.", SETTINGS, (
+    PreviewView("settings", "Settings", "grid", "The Settings window, drawn with this theme.", SETTINGS, "settings", (
         # The page ids are the Settings tabs' own keys (``ui.settings_tabs``).
         PreviewPage("themes", "Themes"),
         PreviewPage("widgets", "Widgets"),
@@ -48,7 +49,7 @@ VIEWS: Final[tuple[PreviewView, ...]] = (
         PreviewPage("accessibility", "Accessibility"),
         PreviewPage("about", "About"),
     )),
-    PreviewView("cards", "Widgets", "copy", "The widget cards on a display, drawn with this theme.", DISPLAY, (
+    PreviewView("cards", "Widgets", "copy", "The widget cards on a display, drawn with this theme.", DISPLAY, "widgets", (
         PreviewPage("everyday", "Everyday"),
         PreviewPage("news", "News & Steam"),
     )),

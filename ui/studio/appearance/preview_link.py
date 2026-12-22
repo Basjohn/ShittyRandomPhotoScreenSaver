@@ -140,7 +140,7 @@ class PreviewLink(QObject):
         logger.info("[THEME_STUDIO] preview process %d started", pid)
 
     # what the Studio asks ------------------------------------------------------------------------------------------------
-    def show(self, *, view: str, page: str, width: int, height: int, dpr: float, backdrop: str) -> None:
+    def open_view(self, *, view: str, page: str, width: int, height: int, dpr: float, backdrop: str) -> None:
         """The stage shows this from now on (the newest call wins)."""
         if self._closed:
             return

@@ -42,7 +42,7 @@ class StandInLink(QObject):
     def start(self) -> None:
         self.started = True
 
-    def show(self, **view) -> None:
+    def open_view(self, **view) -> None:
         self.asked.append(view)
 
     def set_theme(self, payload) -> None:

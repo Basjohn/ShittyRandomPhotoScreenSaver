@@ -65,9 +65,9 @@ class Preview:
             QCoreApplication.processEvents(QEventLoop.ProcessEventsFlag.AllEvents, 20)
             time.sleep(0.002)
 
-    def show(self, view: str, page: str, size: tuple = STAGE, dpr: float = 1.0, backdrop: str = "dark"):
+    def stage(self, view: str, page: str, size: tuple = STAGE, dpr: float = 1.0, backdrop: str = "dark"):
         """The settled picture of a view."""
-        self.link.show(view=view, page=page, width=size[0], height=size[1], dpr=dpr, backdrop=backdrop)
+        self.link.open_view(view=view, page=page, width=size[0], height=size[1], dpr=dpr, backdrop=backdrop)
         asked = self.link._serial
         return self.settled(lambda frame: frame.request.serial == asked)
 
@@ -103,7 +103,7 @@ def cache(tmp_path_factory):
 def preview(app, cache):
     made = Preview(cache)
     made.link.set_theme(lambda: a_theme(PINK, PINK))
-    made.show("settings", "accessibility")
+    made.stage("settings", "accessibility")
     yield made
     made.end()
 
@@ -113,7 +113,7 @@ def test_every_page_fills_the_stage_it_was_asked_for_and_then_rests(preview, vie
     seen = []
     for page in view.pages:
         for size in (STAGE, (900, 700)):
-            frame = preview.show(view.view_id, page.page_id, size)
+            frame = preview.stage(view.view_id, page.page_id, size)
             assert (frame.image.width(), frame.image.height()) == size
         seen.append(bytes(frame.image.constBits()))
         assert np.frombuffer(seen[-1], np.uint8).std() > 5.0, page
@@ -129,7 +129,7 @@ def test_every_page_fills_the_stage_it_was_asked_for_and_then_rests(preview, vie
 @pytest.mark.parametrize("view, page", [("settings", "accessibility"), ("cards", "everyday")])
 def test_a_theme_change_reaches_the_drawn_pixels(preview, view, page):
     preview.restyle(a_theme(PINK, PINK))
-    before = preview.show(view, page)
+    before = preview.stage(view, page)
     same = preview.restyle(a_theme(PINK, PINK))                 # the control: another revision, the same document
     after = preview.restyle(a_theme(GREEN, GREEN))
     assert share(before, PINK) > 0.05 and share(before, GREEN) < 0.005
@@ -139,15 +139,15 @@ def test_a_theme_change_reaches_the_drawn_pixels(preview, view, page):
 
 def test_a_surface_not_on_the_stage_takes_the_newest_theme_when_it_is_shown_again(preview):
     preview.restyle(a_theme(PINK, PINK))
-    preview.show("settings", "accessibility")
-    preview.show("cards", "everyday")
+    preview.stage("settings", "accessibility")
+    preview.stage("cards", "everyday")
     preview.restyle(a_theme(GREEN, GREEN))
-    frame = preview.show("settings", "accessibility")
+    frame = preview.stage("settings", "accessibility")
     assert share(frame, GREEN) > 0.05 and share(frame, PINK) < 0.005
 
 
 def test_a_drag_ends_on_its_newest_value_and_builds_only_what_is_drawn(preview):
-    preview.show("settings", "accessibility")
+    preview.stage("settings", "accessibility")
     built = []
 
     def document(step: int):
@@ -169,14 +169,14 @@ def test_a_drag_ends_on_its_newest_value_and_builds_only_what_is_drawn(preview):
 
 def test_a_screens_ratio_makes_a_sharper_picture_not_a_larger_window(preview):
     preview.restyle(a_theme(GREEN, GREEN))
-    small, large = (preview.show("settings", "accessibility", (2000, 1300), dpr) for dpr in (1.0, 1.25))
+    small, large = (preview.stage("settings", "accessibility", (2000, 1300), dpr) for dpr in (1.0, 1.25))
     assert 1.3 < share(large, GREEN) / share(small, GREEN) < 1.8          # the same window, 1.25 times as many pixels a side
 
 
 def test_nothing_is_left_of_a_closed_preview_and_nothing_of_it_was_written_elsewhere(app, cache):
     preview = Preview(cache)
     preview.link.set_theme(lambda: a_theme(PINK, PINK))
-    preview.show("settings", "themes")
+    preview.stage("settings", "themes")
     folder, process = preview.folder, preview.link.pid
     assert process > 0 and any((folder / "profile").rglob("*.json"))      # its settings are in its own folder
     preview.end()
@@ -224,7 +224,7 @@ def test_the_executable_is_its_own_preview_process(app, cache, monkeypatch):
                                                                             str(start)]))
     preview = Preview(cache)
     preview.link.set_theme(lambda: a_theme(PINK, PINK))
-    assert share(preview.show("settings", "accessibility"), PINK) > 0.05
+    assert share(preview.stage("settings", "accessibility"), PINK) > 0.05
     preview.end()
 
 
@@ -233,13 +233,13 @@ def test_the_other_view_is_ready_before_it_is_asked_for(app, cache):
     user asks meanwhile comes first."""
     preview = Preview(cache)
     preview.link.set_theme(lambda: a_theme(PINK, PINK))
-    preview.show("settings", "accessibility")
+    preview.stage("settings", "accessibility")
     end = time.monotonic() + 6.0
     preview.until(lambda: time.monotonic() > end, 8.0)
     preview.restyle(a_theme(GREEN, GREEN))                      # after it was made ready: it must not come up pink
     drawn = len(preview.frames)
     asked = time.monotonic()
-    preview.link.show(view="cards", page="everyday", width=STAGE[0], height=STAGE[1], dpr=1.0, backdrop="dark")
+    preview.link.open_view(view="cards", page="everyday", width=STAGE[0], height=STAGE[1], dpr=1.0, backdrop="dark")
     preview.until(lambda: len(preview.frames) > drawn)
     ready = time.monotonic() - asked
     frame = preview.settled(lambda frame: frame.request.view == "cards")
@@ -252,10 +252,10 @@ def test_the_other_view_is_ready_before_it_is_asked_for(app, cache):
 def test_a_view_looks_the_same_whichever_was_opened_first(app, cache, preview, view, page):
     """Fonts, resources and the first fades belong to the process, not to the view that happened to come first."""
     preview.restyle(a_theme(PINK, PINK))
-    later = preview.show(view, page)
+    later = preview.stage(view, page)
     fresh = Preview(cache)
     fresh.link.set_theme(lambda: a_theme(PINK, PINK))
-    first = fresh.show(view, page)
+    first = fresh.stage(view, page)
     fresh.end()
     one, other = (np.frombuffer(frame.image.constBits(), np.uint8).astype(int) for frame in (first, later))
     assert float((np.abs(one - other) > 8).mean()) < 0.001

@@ -85,12 +85,12 @@ def test_the_control_lives_on_themes_and_not_on_widgets(manager):
         assert themes.widget_borders_btn.isCheckable()
         assert getattr(tab, "widget_borders_btn", None) is None
         assert not [b for b in tab.findChildren(type(themes.widget_borders_btn)) if b.text() == "Borderless"]
-        # Placed in the filter row: the two switches, then the filter; a matched pair.
+        # Placed in the filter row: the two switches, the filter, then the Theme Studio; the switches are a matched pair.
         group_layout = themes.theme_list.parentWidget().layout()
         link_row = next(group_layout.itemAt(i).layout() for i in range(group_layout.count())
                         if group_layout.itemAt(i).layout() is not None)
         order = [link_row.itemAt(i).widget() for i in range(link_row.count()) if link_row.itemAt(i).widget()]
-        assert order == [themes.settings_borders_btn, themes.widget_borders_btn, themes.theme_filter]
+        assert order == [themes.settings_borders_btn, themes.widget_borders_btn, themes.theme_filter, themes.studio_btn]
         from PySide6.QtWidgets import QPushButton
         assert isinstance(themes.widget_borders_btn, QPushButton)
         assert themes.widget_borders_btn.minimumWidth() == themes.settings_borders_btn.minimumWidth()
@@ -235,7 +235,7 @@ def _family_models(widgets):
             (family_binder.FriendPulseFamilyAdapter, "friend_pulse"),
             (family_binder.SystemStatsFamilyAdapter, "system_stats"),
             (family_binder.MediaFamilyAdapter, "media")):
-        adapter = adapter_cls.__new__(adapter_cls)
+        adapter = adapter_cls()
         models[widget_id] = adapter.presentation_model(
             widget_id=widget_id, widgets_config=widgets, shadow_values=shadows)
     return models
