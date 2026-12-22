@@ -135,9 +135,8 @@ Guided Setup follow-ups and a theme catalogue release question.
   removed; the box was written from the slot alone. Fixed 22 Dec: the two ways left to lose it, a slot written
   without its name, and a profile from 5.1.3 or older that was on Custom
   ([Persisted Input Compatibility](../Architecture/Persisted_Input_Compatibility.md), "Visualizer preset references").
-- [ ] Guided Setup: the Ready summary lists the Borderless choice beside the other choices.
-- [ ] Guided Setup: the step label "Interaction" names both choices on its page (for example "Interaction and
-  Borders").
+- [~] Guided Setup: the Ready summary lists the Borderless choice beside the other choices (22 Dec, "Widget borders").
+- [~] Guided Setup: the step label names both choices on its page: "Interaction and Borders" (22 Dec).
 - [ ] Unproven: a reader of the published theme catalogue after the dialog is destroyed
   (`ui/onboarding/selection_pages.py`, `rederive_active_appearance` in `ui/appearance_selection.py`) sees only the
   built-in and the active theme. Confirm each such reader publishes its own catalogue first or cannot run then; a

@@ -290,6 +290,29 @@ def test_borderless_choice_writes_the_one_setting_only_to_the_draft_and_finish_s
         wizard.deleteLater()
 
 
+def test_the_ready_summary_follows_the_borderless_choice(qapp, settings, monkeypatch):
+    """The last page lists the choice as it stands in the wizard's draft, beside the others."""
+    import ui.onboarding.state as state
+    from ui.onboarding.wizard import GuidedSetupPanel
+    monkeypatch.setattr(state, "saved_account_states", lambda _settings: {"steam": False, "gmail": False})
+    settings.set("sources.folders", ["C:/Pictures"])
+    wizard = GuidedSetupPanel(settings)
+
+    def ready_lines():
+        wizard.show_page("ready")
+        return wizard.pages["ready"][0].summary.text().splitlines()
+    try:
+        kept = ready_lines()
+        wizard.show_page("interaction")
+        wizard.pages["interaction"][0].borderless_group.button(1).click()
+        gone = ready_lines()
+        assert len(kept) == len(gone)
+        changed = [(before, after) for before, after in zip(kept, gone) if before != after]
+        assert len(changed) == 1 and all("border" in line.casefold() for line in changed[0])
+    finally:
+        wizard.deleteLater()
+
+
 def test_clicking_a_still_chooses_it_and_a_stored_choice_is_shown_on_entry(qapp, settings):
     settings.set("widgets.global.borderless", True)
     settings.writes.clear()
