@@ -64,12 +64,12 @@ float mapGround(vec3 p, out int id) {
         // kerbstones
         float stone = edge.y / 0.92, k = floor(stone), seam = (0.5 - abs(stone - k - 0.5)) * 0.92;
         vec3 h = h3(ivec3(int(k), 5, 1));
-        float chip = smoothstep(0.62, 0.72, fbm3(p * vec3(7.0, 11.0, 7.0) + 3.0)) * smoothstep(0.045, 0.0, abs(edge.x) + abs(KERB_H - p.y));
-        float worn = 0.0035 * fbm3(p * 26.0) + 0.030 * chip;
+        float chip = smoothstep(0.64, 0.78, fbm3(p * vec3(5.0, 7.0, 5.0) + 3.0)) * smoothstep(0.045, 0.0, abs(edge.x) + abs(KERB_H - p.y));
+        float worn = 0.0016 * fbm3(p * 18.0) + 0.012 * chip;
         float groove = 0.030 * exp(-seam * seam / 0.000028);
         vec2 w = vec2(max(edge.x + (h.x - 0.5) * 0.018, -0.16 - edge.x), p.y - KERB_H - (h.y - 0.5) * 0.018 - edge.x * (h.z - 0.5) * 0.06) + worn + groove + 0.012;
         float kerb = min(max(w.x, w.y), 0.0) + length(max(w, 0.0)) - 0.012;
-        vec2 cham = normalize(vec2(1.0, 1.25)); kerb = max(kerb, dot(w - 0.012 + vec2(0.034 * smoothstep(0.30, 0.66, fbm3(p * 5.0 + 7.0)) + 0.012 * vnoise3(p * 31.0), 0.0), cham));
+        vec2 front = vec2(edge.x + (h.x - 0.5) * 0.018, p.y - KERB_H - (h.y - 0.5) * 0.018); kerb = max(kerb, dot(front + vec2(0.016 + 0.007 * vnoise3(p * 3.1) + 0.022 * chip, 0.0), normalize(vec2(1.0, 1.25))));
         if (gCoarse) kerb += 0.012;
         if (kerb < d) { d = kerb; id = KERB; }
         // slabs
@@ -80,7 +80,7 @@ float mapGround(vec3 p, out int id) {
         top -= 0.020 * exp(-s * s / 0.00005) + 0.0015 * (1.0 - smoothstep(0.0, 0.05, s)) + 0.005 * fbm(p.xz * 9.0) + 0.014 * smoothstep(0.66, 0.8, fbm(p.xz * 5.1 + 9.0)) * (1.0 - smoothstep(0.02, 0.09, s));
         // a crack across some
         float crack = abs(dot(q - vec2(c) - 0.5, normalize(g.xy - 0.5)) + 0.06 * (fbm(p.xz * 6.0) - 0.5));
-        if (g.z > 0.86) top -= 0.007 * exp(-crack * crack / 0.00008);
+        if (g.z > 0.86) top -= 0.0025 * exp(-crack * crack / 0.00008);
         float slab = max(p.y - top, edge.x + 0.165);
         if (gCoarse) slab += 0.014;
         if (slab < d) { d = slab; id = SLAB; }
@@ -118,9 +118,9 @@ float mapNear(vec3 p, inout int id, float d) {
     else {
         const vec3 OUT = normalize(vec3(0.62, 0.0, -0.55));
         float t = capsule(a, vec3(0, 0.70, 0), vec3(0, 9.0, 0), 0.082);
-        t = smin(t, capsule(a, vec3(0, 0.70, 0), OUT * 0.10 + vec3(0, 0.53, 0), 0.084), 0.05);
+        t = smin(t, capsule(a, vec3(0, 0.70, 0), OUT * 0.10 + vec3(0, 0.53, 0), 0.084), 0.025);
         vec3 lip = OUT * 0.30 + vec3(0, 0.40, 0), from = OUT * 0.10 + vec3(0, 0.53, 0), dir = normalize(lip - from);
-        t = smin(t, capsule(a, from, lip, 0.086), 0.09);
+        t = smin(t, capsule(a, from, lip, 0.086), 0.025);
         float beyond = dot(a - lip, dir);
         t = max(t, beyond);
         t = max(t, -(length(a - lip - dir * beyond) - 0.070 + max(-beyond - 0.12, 0.0)));
@@ -277,20 +277,21 @@ Stuff stuffAt(vec3 p, int id, float t) {
         s.film = smoothstep(0.38, 0.60, low) * (1.0 - 0.45 * paint);
     } else if (id == SLAB || id == KERB) {
         float g = fbm(p.xz * 23.0), pores = smoothstep(0.55, 0.8, vnoise3(p * 160.0));
-        vec2 q = settAt(p.xz); ivec2 c = ivec2(floor(q)); vec2 je = (0.5 - abs(q - vec2(c) - 0.5)) * SETT; float joint = id == SLAB ? 1.0 - smoothstep(0.004, 0.014, min(je.x, je.y)) : 0.0;
+        vec2 q = settAt(p.xz); ivec2 c = ivec2(floor(q)); vec2 je = (0.5 - abs(q - vec2(c) - 0.5)) * SETT; float joint = id == SLAB ? 1.0 - smoothstep(0.007, 0.022, min(je.x, je.y)) : 0.0;
         vec3 h = h3(ivec3(c, 2));
         s.colour = mix(vec3(0.27, 0.225, 0.18), vec3(0.19, 0.185, 0.18), h.x) * (0.55 + 0.7 * g) * (0.7 + 0.5 * dirt) * (1.0 - 0.4 * pores);
         if (id == KERB) s.colour = vec3(0.24, 0.225, 0.21) * (0.45 + 0.6 * g + 0.5 * vnoise3(p * 210.0)) * (0.75 + 0.5 * h3(ivec3(int(floor(edge.y / 0.92)), 8, 8)).x);
+        if (id == KERB) s.rough = mix(1.0, s.rough, smoothstep(0.80, 0.98, s.normal.y));
         s.colour *= 1.0 - 0.8 * joint; s.f0 *= 1.0 - 0.9 * joint;
         s.normal = normalize(s.normal + 0.16 * (vec3(vnoise3(p * 120.0), vnoise3(p * 120.0 + 31.0), vnoise3(p * 120.0 + 57.0)) - 0.5) / (1.0 + t * t * 0.05));
-        s.rough = 0.7; s.rough = mix(s.rough, 1.0, joint); s.film = (1.0 - joint) * 0.9 * smoothstep(0.42, 0.58, fbm(p.xz * 2.2 + 2.0)) * smoothstep(-0.0, 0.2, -edge.x);
+        s.rough = 0.7; s.rough = mix(s.rough, 1.0, joint); s.normal = normalize(mix(s.normal, vec3(0, 1, 0), 0.75 * joint)); s.film = (1.0 - joint) * 0.9 * smoothstep(0.42, 0.58, fbm(p.xz * 2.2 + 2.0)) * smoothstep(-0.0, 0.2, -edge.x);
         // moss in the seams at the back edge
         float moss = smoothstep(0.60, 0.75, fbm3(p * 7.0) + 0.25 * smoothstep(0.02, 0.0, s.normal.y - 0.9));
         s.colour = mix(s.colour, vec3(0.045, 0.055, 0.015), moss * 0.35);
     } else if (id == IRON) {
         float rust = fbm3(p * 22.0); s.colour = mix(vec3(0.05), vec3(0.11, 0.045, 0.02), smoothstep(0.4, 0.7, rust)); s.f0 = 0.35; s.rough = 0.36; s.film = 0.3;
     } else if (id == ZINC) {
-        float st = fbm3(p * vec3(14, 3, 14)); float dull = smoothstep(0.35, 0.65, fbm3(p * vec3(9.0, 2.2, 9.0) + 5.0)); s.colour = vec3(0.12, 0.11, 0.10) * (0.5 + st); s.f0 = mix(0.42, 0.31, dull); s.rough = mix(0.36, 0.62, dull) + 0.1 * vnoise3(p * 50.0);
+        float st = fbm3(p * vec3(14, 3, 14)); float dull = smoothstep(0.35, 0.65, fbm3(p * vec3(9.0, 2.2, 9.0) + 5.0)); s.colour = vec3(0.12, 0.11, 0.10) * (0.5 + st); s.f0 = mix(0.40, 0.31, dull); s.rough = mix(0.46, 0.74, dull) + 0.1 * vnoise3(p * 50.0);
         s.normal = normalize(s.normal + 0.035 * (vec3(vnoise3(p * 33.0), vnoise3(p * 33.0 + 31.0), vnoise3(p * 33.0 + 57.0)) - 0.5)); s.film = 0.0;
     } else if (id == WALL) {
         float st = fbm3(p * vec3(3.5, 0.8, 3.5)), g = fbm3(p * 17.0);
@@ -347,6 +348,7 @@ int seenLamp(vec3 o, vec3 v, float t) {
     return k;
 }
 float coneOf(int k, vec3 p) { vec3 q = LAMP[k].at - p; float s2 = LAMP[k].size * LAMP[k].size / dot(q, q); return s2 / (1.0 + sqrt(1.0 - s2)); }   // 1 - cos
+vec3 tame(vec3 c, float most) { return c * min(1.0, most / max(max(c.x, max(c.y, c.z)), 1e-6)); }      // a rare bright ray held down, its colour kept
 struct Skin { vec3 n; vec3 body; float a, f0, mirror, gloss; };
 float gLive, gReach[LAMPS]; bool gNoLamps = false;
 vec3 skinLight(Skin k, vec3 v, vec3 w, out float pdf) {       // what goes from w to the eye, times the cosine
@@ -373,14 +375,14 @@ vec3 trace(vec3 o, vec3 v) {
         if (!met && k < 0) got += sky(v);
         Stuff s; vec3 p = o + v * t;
         if (met) { s = stuffAt(p, id, t); got += s.glow * clear(t); }
-        got *= through; if (hop > 0) got = min(got, vec3(3.0));
+        got *= through; if (hop > 0) got = tame(got, 3.0);
         sum += got;
         if (!met || k >= 0 || hop == HOPS - 1) break;
         through *= clear(t);
         vec3 n = s.normal;
         float up = smoothstep(0.1, 0.8, n.y), wet = WET * mix(0.45, 1.0, up);
         s.colour *= mix(1.0, 0.5, wet * s.soak);
-        n = normalize(mix(n, vec3(0, 1, 0), s.film * WET * up));
+        n = normalize(mix(n, vec3(0, 1, 0), 0.86 * s.film * WET * up));
         if (dot(n, v) > -0.02) n = normalize(n - v * (dot(n, v) + 0.02));
         Skin q; q.n = n; bool metal = s.f0 > 0.3;
         q.a = mix(s.rough, mix(0.19, 0.095, s.film), wet); q.a = max(q.a * q.a, 0.006);
@@ -400,7 +402,7 @@ vec3 trace(vec3 o, vec3 v) {
             float t2; if (seek(p, w, far - 0.45, t2) && t2 < far - 0.5) continue;
             if (hop == 0) gReach[i] = 4.0;
             vec3 add = through * f * LAMP[i].light * clear(far) / (pl + pb) * (hop == 0 ? 4.0 : float(LAMPS));
-            sum += min(add, vec3(hop == 0 ? 400.0 : 3.0));
+            sum += tame(add, hop == 0 ? 400.0 : 3.0);
         }
         vec3 w;
         if (rnd() < q.mirror) w = reflect(v, bend(n, v, q.a));
@@ -433,7 +435,7 @@ void main() {
     vec3 c = vec3(0.0); float far = 80.0;
     if (v.y > -0.02) { float t0 = v.y > 1e-3 ? (EYE.y + 0.02) / v.y : 60.0; vec3 o = eye + v * max(t0, 0.0); if (t0 < 60.0) { float t; int id; if (march(o, v, 80.0, t, id)) far = t; c = trace(o, v); } else c = sky(v); }
     if (any(isnan(c)) || any(isinf(c))) c = vec3(0.0);
-    imageStore(uOut, at, imageLoad(uOut, at) + vec4(min(c, vec3(20.0)), far));
+    imageStore(uOut, at, imageLoad(uOut, at) + vec4(tame(c, 20.0), far));
 #else
     vec2 px = (vec2(at) + jit - 0.5 * vec2(uSize)) / float(uSize.x);
     vec3 v = viewRay(px);

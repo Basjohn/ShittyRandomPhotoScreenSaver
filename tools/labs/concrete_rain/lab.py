@@ -73,7 +73,8 @@ def blur(im, r):
 def tone(a, exposure=1.):
     a = np.nan_to_num(np.maximum(a, 0)) * exposure
     a = a + .05 * blur(np.minimum(a, 30), W / 400) + .035 * blur(np.minimum(a, 30), W / 80)
-    x = a * .6; a = np.clip((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0, 1)
+    x = a * .6; curve = lambda v: np.clip((v * (2.51 * v + .03)) / (v * (2.43 * v + .59) + .14), 0, 1)
+    top = x.max(-1, keepdims=True); kept = x / np.maximum(top, 1e-6) * curve(top); a = .35 * curve(x) + .65 * (kept + (1 - kept) * np.clip((top - 2.2) / 14, 0, 1) ** .7)      # by light, so amber stays amber
     return (np.where(a < .0031308, a * 12.92, 1.055 * a ** (1 / 2.4) - .055) * 255 + .5).astype(np.uint8)
 def ms(q):
     v = (ctypes.c_uint64 * 1)(); GL.glGetQueryObjectui64v(q, GL.GL_QUERY_RESULT, v); return v[0] / 1e6

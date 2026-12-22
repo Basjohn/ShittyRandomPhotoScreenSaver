@@ -40,9 +40,9 @@ void main() {
         float n_ = max(street.a, 1e-3); reach[6] = rb.z; reach[7] = rb.w; reach[0] = ra.x; reach[1] = ra.y; reach[2] = ra.z; reach[3] = ra.w; reach[4] = rb.x; reach[5] = rb.y;
         float foot = t / float(uSize.x) / FOCAL, away = foot / max(-v.y, 0.03);
         float film = skin.z, wet = mix(0.25, 1.0, film);
-        vec2 water = (rainSlope(p.xz, mix(foot, away, 0.5)) + shiver(p.xz, mix(foot, away, 0.5))) * wet;
+        vec2 water = (rainSlope(p.xz, mix(foot, away, 0.8)) + shiver(p.xz, mix(foot, away, 0.8))) * wet;
         vec3 n0 = vec3(skin.x, sqrt(max(1.0 - dot(skin.xy, skin.xy), 0.0)), skin.y);
-        vec3 n = normalize(mix(n0, vec3(0, 1, 0), film) - vec3(water.x, 0.0, water.y));
+        vec3 n = normalize(mix(n0, vec3(0, 1, 0), 0.86 * film) - vec3(water.x, 0.0, water.y));
         if (dot(n, v) > -0.02) n = normalize(n - v * (dot(n, v) + 0.02));
         float a = mix(0.19, 0.095, film); a = max(a * a, 0.006); float nv = max(dot(n, -v), 0.02);
         vec3 got = vec3(0.0);
