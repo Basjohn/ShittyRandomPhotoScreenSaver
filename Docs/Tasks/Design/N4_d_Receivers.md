@@ -65,13 +65,20 @@ Rain-Slick Floor, Probe Room and Shoreline proof-preset compositions.
     turning. OpenGL shares the shader and draws them too, with Streaks.
   - *Judged by* the plate beside it, whole shape first, and the operator's "car lights over wet asphalt".
 - [~] **Built 22 Dec, a candidate** (`rendering/gl_programs/wet_ground.py`, `puddle_values` in `waveform_plan.py`), with
-  **Preset 12 Rain Slick**: lime and violet ribbons, Soft Mirror, Puddles 62%. Stills in
+  **Preset 12 Rain Slick**: lime and violet ribbons, Soft Mirror, Puddles 52%. Stills in
   `.artifacts/evidence/visualizers/waveform_ribbon/rain_slick/20261222/`. What the pictures taught:
   - Grey dry ground beside black water reads as camouflage. Dry ground stays dark and shows itself by glints.
   - One bright line round every pool reads as a map. The shore catches light only where the grain faces it.
   - A crisp Mirror with ripples breaks into islands; a little softness turns the same ripples into light on water.
   - Texture slopes cannot make stones: no outline, no depth, no wet face (operator, 22 Dec: "extremely far"). They stay
     as the quiet far ground; near ground becomes [real stones](N6_7_Mesh.md#stones-its-first-use).
+  - **Four rounds of 22 Dec** (audited 5.5/7, 6.5/7.5, 6.5/8, 7/8 against the plate and on its own; stills in
+    `rain_slick/20261222_silk/`, the last in `fourth/` not audited). What made the difference: water that keeps a
+    ribbon's bright edges and lets the cloth between them sink, so light lies on black water; silk ribbons without the
+    diagonal net; pools 4 wide at 52% water, which leaves a near bank and spits across; stones of very uneven size on a
+    shallow shore; a lower peak light, so crossings keep both colours.
+  - Left: a thin broken rim of colour along the waterline, rain rings on the pools (N6.1's field), form on the near
+    right bank, the lone boulder on its edge.
   - Owed: the cost at 4K, still and turning, on a quiet GPU. The field is worked out per pixel each frame; drawing it
     once into the floor cache waits for that number.
 - [ ] Implement the [demonstration controls and review](README.md#shared-proof-for-primitive-sheets) for wet/dry

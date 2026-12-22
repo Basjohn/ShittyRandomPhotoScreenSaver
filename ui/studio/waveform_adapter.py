@@ -93,7 +93,7 @@ LAYOUT = Layout(PREFIX, (
             "material_cross_curve", "material_glow", "material_hot")),
         Panel("Threads", "strand", "Cloth and filaments", groups=(
             Group("Cloth", (
-                "material_strand_body", "material_strand_gap", "material_strand_sheen"), "ribbons"),
+                "material_strand_body", "material_strand_gap", "material_strand_sheen", "material_lattice_light"), "ribbons"),
             Group("Filaments", (
                 "material_strands", "material_strand_half_width", "material_strand_light", "material_strand_white",
                 "material_strand_variation", "material_strand_jitter", "material_strand_warp",

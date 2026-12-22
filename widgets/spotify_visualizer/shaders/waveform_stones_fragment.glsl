@@ -531,7 +531,7 @@ vec4 stoneFace(vec3 q, int shape) {
 // Black rock and its coat of water; how high the light in the air stands that falls on it; what it gives back of what its
 // faces mirror, no finer than a level; and the night's own light on its wet edges.
 const vec3 ROCK=vec3(0.040,0.034,0.030), NIGHT=vec3(1.0,0.86,0.74);
-const float LIGHT_HEIGHT=2.6, COAT=0.05, COAT_GAIN=3.0, COAT_LEVEL=1.0, HAZE=0.065, ROUGH=1.0, ROUGH_LEVEL=5.0;
+const float LIGHT_HEIGHT=2.6, COAT=0.05, COAT_GAIN=3.0, COAT_LEVEL=1.0, HAZE=0.065, ROUGH=1.7, ROUGH_LEVEL=4.5;
 // The drawn-out light is a picture made to be shown faint, over a whole floor.
 const float DRAWN_OUT=0.12;
 // The water curls up a stone's foot: so high (world), and it shows the ribbons from every angle at once.
@@ -540,7 +540,7 @@ const float CURL=0.03, CURL_GAIN=1.1, CURL_LEVEL=3.0;
 const float GRIT=0.30, GRIT_GRAIN=26.0;
 // The ribbons' own colours falling on the ground before them: from their picture at the stone's own place along them,
 // blurred to a lamp, and how far it reaches.
-const float SPILL=160.0, SPILL_LEVEL=6.5, SPILL_REACH=20.0;
+const float SPILL=230.0, SPILL_LEVEL=6.0, SPILL_REACH=34.0;
 const mat3 GRAIN_TURN=2.7*mat3(0.36,0.48,-0.8,-0.8,0.6,0.0,0.48,0.64,0.6);
 const vec3 NIGHT_WAY=normalize(vec3(-0.35,0.8,0.5));
 // What stands in the mirror toward `ray` from `at`: the ribbons, on their own plane.
@@ -615,7 +615,7 @@ void main() {
     float small=1.0/(1.0+30.0*vReach.y*vReach.y);
     float glint=0.05*pow(toNight,10.0)+speck*(0.35*pow(toNight,60.0)+2.4*small*speck*pow(toNight,420.0));
     vec3 around=mirroredFrom(vWorld,normalize(vec3(-view.x,0.35,-view.z)),ROUGH_LEVEL,3.0);
-    coat+=(0.30*NIGHT+2.0*pool+1.5*around+10.0*spill)*glint*open*reach;
+    coat+=(0.85*NIGHT+2.0*pool+2.5*around+22.0*spill)*glint*open*reach;
     // The haze overhead, lit by the ribbons: a broad soft sheen on every face turned up to it, which shows the cuts.
     float overhead=smoothstep(0.1,0.95,ray.y);
     coat+=(uBackdrop+HAZE*(0.6*pool+0.3*NIGHT+0.8*around+12.0*spill)*overhead*overhead)*sees;

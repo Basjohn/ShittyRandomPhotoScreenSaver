@@ -1117,6 +1117,7 @@ DEFAULT_SETTINGS = {'accessibility': {'dimming': {'enabled': True, 'opacity': 15
                                     'waveform_ribbon_material_strand_body': [0.0, 0.0],
                                     'waveform_ribbon_material_strand_gap': [0.5, 0.5],
                                     'waveform_ribbon_material_strand_sheen': [0.5, 0.5],
+                                    'waveform_ribbon_material_lattice_light': [0.25, 0.25],
                                     'waveform_ribbon_material_body_tint': [0.4, 0.4],
                                     'waveform_ribbon_material_cross_curve': [0.35, 0.35],
                                     'waveform_ribbon_material_fill_centre': [0.3, 0.3],

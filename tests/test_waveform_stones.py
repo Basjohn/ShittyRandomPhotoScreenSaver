@@ -59,6 +59,23 @@ def test_the_stone_settings_reach_the_floor_and_a_floor_has_none_by_itself():
     assert (floor().stones, floor().stone_size) == (.7, 2.)
 
 
+def test_cross_threads_reach_the_ribbons_and_older_looks_keep_theirs():
+    from core.ribbon_style import RibbonMaterial
+    from widgets.spotify_visualizer.waveform_ribbon_parameters import CompiledWaveformSettings
+
+    values = parameters()
+
+    def light():
+        compiled = CompiledWaveformSettings(values)
+        realized = {key: compiled.controls.ranges[key][0] for key in compiled.controls.ranges}
+        shown = compiled.scene(NS(ready=True, passage=0., drives=dict.fromkeys(realized, 0.), realized=realized))
+        return shown.material.uniforms()["uLattice"][3]
+
+    assert light() == RibbonMaterial().uniforms()["uLattice"][3] > 0.
+    values[_P+"material_lattice_light"] = (0., 0.)
+    assert light() == 0.
+
+
 def test_a_floor_without_stones_draws_none():
     from rendering.quick.visualizer.native_route import _stone_values
 
