@@ -108,8 +108,15 @@ operator's bar for it (22 Dec):
   sound is seen.
 - **Nothing pins on what is held.** A held note or a wall of sound never leaves a light, the rain or the stir at its
   top.
-- **No effect that comes and goes makes the song feel different.** Nothing switches on or off by itself, least of all
-  the rain's amount; what follows the passage glides.
+- **A cold five seconds and a hot five are the same.** Nothing the mode hears adapts to the song: no dynamic floor, no
+  adaptive sensitivity ("while they help a lot to give reactions they ... can make songs suddenly react in ways that
+  don't make sense"). Voice, bass, middle and the passage are on fixed scales. Kicks and snares were weighed against the
+  song's own last six seconds (`MusicalOnset.presence`) and the detector's adaptive threshold (`magnitude`); a hit is
+  now as strong as its own part of the music jumps in it (`hit_strength`: bass for a kick, middle or top for a snare,
+  above the lowest of the last 50 ms, fixed scale). The two scales are fitted on 3134 hits of seven songs, so the usual
+  hit shows as it did in the approved version. Measured (22 Dec), one passage cold and right after a loud song, from
+  1.5 s in: voice, kicks and snares differ by 0, stir by .02 and hats by .08 at most; the amount of rain still differs
+  for some seconds, because it eases from what fell before.
 
 ## Budget
 

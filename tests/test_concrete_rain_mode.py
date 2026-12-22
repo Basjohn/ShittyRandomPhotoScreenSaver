@@ -27,8 +27,11 @@ def _hit(serial, at, kind="kick"):
                         loudness=MUSICAL_USUAL_LOUDNESS, presence=1.5)
 
 
-def _step(runtime, now, *, onsets=(), playing=True, intensity=0.8, bands=(0.6, 0.5, 0.4), voice=0.5,
+def _step(runtime, now, *, onsets=(), playing=True, intensity=0.8, bands=None, voice=0.5,
           **identity):
+    """One capture. In the frame a hit falls in, bass, middle and top stand well above what they are without one."""
+    struck = any(abs(now - onset.timestamp) < 0.005 for onset in onsets)
+    bands = bands or ((0.6, 0.5, 0.4) if struck else (0.3, 0.2, 0.1))
     return runtime.advance(onsets=onsets, now_ts=now, playing=playing, intensity=intensity, body_bands=bands, voice=voice,
                            **{**IDENTITY, **identity})
 
@@ -66,6 +69,22 @@ def test_the_weather_does_not_depend_on_the_frame_rate():
         assert getattr(slow, name) == pytest.approx(getattr(fast, name), abs=0.02), name
     assert slow.strikes == pytest.approx(fast.strikes)
     assert abs(after(90, 1.0).passage - fast.passage) > 0.05                    # control: another song is another rain
+
+
+def test_what_was_heard_before_does_not_change_how_a_hit_shows():
+    """A hit is as strong as its own part of the music jumps. What the bus says of it against the song so far says
+    nothing: cold or after a loud stretch, the same sound is the same water."""
+    from dataclasses import replace
+
+    def shown(bands=None, **heard):
+        runtime = _runtime()
+        _step(runtime, 1.0)
+        return _step(runtime, 1.02, onsets=(replace(_hit(1, 1.02), **heard),), bands=bands)
+
+    cold, hot = shown(presence=1.2, magnitude=2.0, strength=1.0), shown(presence=0.3, magnitude=0.1, strength=0.1)
+    assert cold.kick > 0.1 and (cold.kick, cold.strikes) == (hot.kick, hot.strikes)
+    assert 0.0 < shown(bands=(0.5, 0.5, 0.4)).kick < cold.kick                  # control: a softer hit is less
+    assert shown(loudness=0.0).kick == 0.0                                      # and near-silence none
 
 
 def test_a_hit_lands_when_it_is_heard_newest_first_and_in_the_same_place_every_time():
@@ -115,8 +134,9 @@ def test_more_hits_than_the_record_holds_keep_the_newest():
     from widgets.spotify_visualizer.render_state import CONCRETE_RAIN_STRIKES
 
     runtime = _runtime()
-    for frame in range(3 * CONCRETE_RAIN_STRIKES):
-        last = _step(runtime, frame / 90.0, onsets=(_hit(frame + 1, frame / 90.0),))
+    for frame in range(6 * CONCRETE_RAIN_STRIKES):                       # a hit every other frame: each one a rise
+        now = frame / 180.0
+        last = _step(runtime, now, onsets=(_hit(frame + 1, now),) if frame % 2 else ())
     ages = last.strikes[3::4]                                  # those about to land have their place already
     assert CONCRETE_RAIN_STRIKES - 8 <= len(ages) <= CONCRETE_RAIN_STRIKES and ages[0] == 0.0 and max(ages) < 0.5
 
