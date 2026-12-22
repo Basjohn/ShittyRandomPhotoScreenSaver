@@ -161,6 +161,14 @@ def test_waves_keep_apart_and_do_not_depend_on_the_frame_rate():
     assert [s for _at, s in slow.values()] == pytest.approx([s for _at, s in fast.values()], abs=0.02)
 
 
+def test_a_hit_lands_where_it_would_whatever_the_engine_heard_before():
+    # An engine's onset serials count on through the process: a second run of the same song starts at a later one.
+    def landed(first):
+        runtime = _runtime()
+        return [_step(runtime, n * 0.1, onsets=(_hit(first + n, n * 0.1),)).strikes for n in range(4)]
+    assert landed(1) == landed(500) and landed(1)[-1]
+
+
 def test_paused_or_foreign_music_brings_no_hits_and_lets_the_rain_ease():
     for silent in ({"playing": False}, {"source_identity": (9, 9)}):
         runtime = _runtime()
@@ -270,7 +278,7 @@ def test_the_street_starts_over_for_what_its_images_show_and_for_nothing_else():
 
 
 def test_each_setting_moves_its_own_part_of_the_water():
-    from rendering.native.concrete_rain_values import VOICE_LAMPS, water_values
+    from rendering.native.concrete_rain_values import VOICE_LAMPS, WARM_LAMPS, water_values
 
     playing = dict(time=5.0, passage=0.5, stir=0.5, voice=0.9, runoff=0.4, surge=0.5, strikes=(1.0, 3.0, 0.5, 0.2))
 
@@ -285,9 +293,18 @@ def test_each_setting_moves_its_own_part_of_the_water():
     assert values(stir=0.0)["u_water"][2] == 0.0 < values(stir=1.0)["u_water"][2]
     assert values(haze=0.0)["u_water"][3] == 0.0 < values(haze=1.0)["u_water"][3]
     assert values(strike_size=0.0)["u_strikes"][2] == 0.0 and values(strike_size=1.0)["u_strikes"][2] == 0.5
-    assert set(values(voice_light=0.0)["u_lamp_levels"]) == {1.0}
-    moved = {lamp for lamp, level in enumerate(values(voice_light=1.0)["u_lamp_levels"]) if level != 1.0}
-    assert moved == set(VOICE_LAMPS)
+
+    def lamps(**changed):
+        light = values(**changed)["u_lamp_light"]
+        return [light[n:n + 3] for n in range(0, len(light), 4)]
+    still = lamps(voice_light=0.0)
+    assert {lamp for lamp, (a, b) in enumerate(zip(still, lamps(voice_light=1.0))) if a != b} == set(VOICE_LAMPS)
+    pale, deep = lamps(voice_light=0.0, lamp_warmth=0.0), lamps(voice_light=0.0, lamp_warmth=1.0)
+    for lamp in range(len(still)):
+        if lamp in WARM_LAMPS:
+            assert pale[lamp][2] / pale[lamp][0] > deep[lamp][2] / deep[lamp][0]
+        else:
+            assert pale[lamp] == deep[lamp]                                             # the cool lamp, the tail lights
     dry, wet = (values(rain=r, rain_reactivity=0.0)["u_pour"] for r in (0.1, 0.9))
     assert wet[0] > dry[0] and wet[1] < dry[1]                                            # the pipe up, the steam down
 

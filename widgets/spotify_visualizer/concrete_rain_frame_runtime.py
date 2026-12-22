@@ -66,12 +66,12 @@ def follow(value: float, target: float, seconds: tuple[float, float], dt: float)
     return target + (value - target) * math.exp(-dt / (seconds[0] if target > value else seconds[1]))
 
 
-def places(seed: int, serial: int, kind: str) -> tuple[tuple[float, float], ...]:
-    """Where one hit's drops land (x, z), the same for the same seed and hit."""
+def places(seed: int, hit: int, kind: str) -> tuple[tuple[float, float], ...]:
+    """Where the ``hit``-th hit's drops land (x, z), the same for the same seed and hit."""
     count, _strength, across, away = DROPS[kind]
     out = []
     for index in range(count):
-        mixed = zlib.crc32(f"{seed}:{serial}:{kind}:{index}".encode("ascii"))
+        mixed = zlib.crc32(f"{seed}:{hit}:{kind}:{index}".encode("ascii"))
         z = away[0] + (away[1] - away[0]) * (mixed & 0xFFFF) / 0xFFFF
         x = KERB[0] + KERB[1] * z + across[0] + (across[1] - across[0]) * (mixed >> 16) / 0xFFFF
         out.append((x, z))
@@ -94,6 +94,7 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
         self._glitter = self._voice_rest = self._voice_from = 0.0
         self._waves: tuple[tuple[float, float, int], ...] = ()                # when it was born, strength, its number
         self._born = 0
+        self._hits = 0          # its own count: an engine's onset serials go on from whatever it heard before
         self._strikes: tuple[tuple[float, float, float, float], ...] = ()      # x, z, strength, when it landed
 
     @retirement_fenced
@@ -136,7 +137,8 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
             kind = str(onset.kind)
             weight = musical_weight(float(onset.loudness), float(onset.presence)) * min(1.0, float(onset.magnitude) / 1.5)
             if live and kind in DROPS and weight > 0.0:
-                landed += [(x, z, DROPS[kind][1] * weight, self._time) for x, z in places(self._seed, onset.serial, kind)]
+                landed += [(x, z, DROPS[kind][1] * weight, self._time) for x, z in places(self._seed, self._hits, kind)]
+                self._hits += 1
                 if kind == "kick":
                     self._surge = max(self._surge, weight)
         kept = tuple(one for one in self._strikes if self._time - one[3] < STRIKE_SECONDS)

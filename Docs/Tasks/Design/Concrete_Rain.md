@@ -108,8 +108,8 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
   record, settings, Settings page, Studio, clip replay and Guided Setup preview; the texts are baked to packs. How it
   fits together: [Visualizer Reference](../../Reference/Visualizer_Reference.md), section 16E. A new block member is one
   line in the schema's `MEMBERS` and one in `concrete_rain_values.water_values`. The music's part is plain on purpose
-  (step 6). A still (a snapshot, a paused Studio) waits until its street is whole. Left: Lamp Warmth is stored but
-  nothing in the drawing reads it yet; no reactivity baseline until step 6. Evidence
+  (step 6). A still (a snapshot, a paused Studio) waits until its street is whole. Lamp Warmth tints the amber lamps and
+  the window through `u_lamp_light`. Left: no reactivity baseline until step 6. Evidence
   `.artifacts/evidence/visualizers/concrete_rain/plumbing/20261222_end_to_end/`.
 - [~] 4. **Rain, rings, splashes** (22 Dec, `rendering/gl_programs/concrete_rain.py`): streaks and splashes rolled from
   the clock in the vertex stage, each lit by the lamps nearly behind it; a splash asks the kept picture where the ground

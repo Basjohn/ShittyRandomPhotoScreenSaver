@@ -491,13 +491,19 @@ def _control(control, one_more_pass, one_more_section_copy, memo_off):
 _CONTROLS = ("shared_pass", "other_pass", "section_copy", "memo_off")
 
 
+def _default_activation():
+    from core.settings.defaults import get_default_settings
+    return get_default_settings("Screensaver")["widgets"]["spotify_visualizer"].get("mode_activation")
+
+
 class _ClickOwner:
     """The admitted owner's request seam: records each preset or mode request; ``complete`` finishes the latest."""
 
     def __init__(self, mode: str) -> None:
         from tests._display_manager_doubles import visualizer_owner_double
         self.requests: list[dict] = []
-        self.controller = SimpleNamespace(mode_id=mode, settings_model=None)
+        self.controller = SimpleNamespace(mode_id=mode, settings_model=SimpleNamespace(
+            mode_activation=_default_activation()))
         self.double = visualizer_owner_double(self.controller, request_preset_change=self._request,
                                               request_mode_change=self._request)
 
@@ -648,14 +654,12 @@ def test_a_preset_click_with_a_control_breaks_its_contract(tmp_path, monkeypatch
 def _mode_pairs():
     """(mode, next mode) pairs the double-click cycle makes on a fresh default store and this run can draw."""
     from core.settings.visualizer_mode_registry import mode_unmet_reason, resolve_effective_enabled_modes
-    from core.settings.defaults import get_default_settings
     from rendering.quick.visualizer.double_click_admission import next_visualizer_mode_id
-    enabled = resolve_effective_enabled_modes(
-        get_default_settings("Screensaver")["widgets"]["spotify_visualizer"].get("mode_activation"))
+    enabled = resolve_effective_enabled_modes(_default_activation())
     pairs = []
     for mode in _steppable_modes():
-        # As the saver's preparation picks it (the owner's model carries no activation here: every active mode).
-        target = next_visualizer_mode_id(mode, None)
+        # As the saver's preparation picks it: the cycle passes over the modes a fresh store has off.
+        target = next_visualizer_mode_id(mode, _default_activation())
         if target != mode and {mode, target} <= set(enabled) and not mode_unmet_reason(target):
             pairs.append((mode, target))
     return pairs

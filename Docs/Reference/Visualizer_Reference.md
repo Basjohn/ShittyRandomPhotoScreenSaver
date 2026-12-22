@@ -1132,6 +1132,7 @@ GLSL and CPU mirrors in `rendering/gl_programs/extruded_spectrum_program.py`).
   | `shockwave_grid` | framed | no | no | A landscape: no underside to swing round to. |
   | `extruded_bubble` | framed | no | yes | A volume seen from any side; Auto Rotate swivels it round. |
   | `waveform_ribbon` | framed | yes | yes | A ribbon over a floor, all the way round it; the eye never goes below the floor. |
+  | `concrete_rain` | framed | no | no | A crossing with a back nobody built: the view turns only as far as it holds. |
 
   **The camera home has one owner, `framed_camera.home_view(mode, preset_index)` (operator, 22 Nov).** It is the record
   a preset save writes: the pose from the preset's `starting_view` and, for a framed camera, the lens (`camera_fov`) and

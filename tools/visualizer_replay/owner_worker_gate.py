@@ -59,7 +59,8 @@ GENERATION = 9001
 #: into and out of the 3D modes, Spectrum <-> Extruded Bubble (the live gate's pairs, extended to every mode).
 PARTNER = {"spectrum": "extruded_bubble", "extruded_bubble": "spectrum", "oscilloscope": "bubble",
            "bubble": "oscilloscope", "sphere": "waveform_ribbon", "waveform_ribbon": "sphere",
-           "devcurve": "shockwave_grid", "shockwave_grid": "devcurve", "extruded_spectrum": "oscilloscope"}
+           "devcurve": "shockwave_grid", "shockwave_grid": "devcurve", "extruded_spectrum": "oscilloscope",
+           "concrete_rain": "spectrum"}
 #: The realtime run's GUI stall after each presentation (a GUI busy ~40 ms per frame against a 90 Hz cadence).
 STALL_S = 0.04
 RATE_TOLERANCE = 0.05

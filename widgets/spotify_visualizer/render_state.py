@@ -920,7 +920,7 @@ class WaveformRibbonFrame:
 
 
 #: The most hits whose rings Concrete Rain shows at once (its record's and its water's list).
-CONCRETE_RAIN_STRIKES = 16
+CONCRETE_RAIN_STRIKES = 32
 #: The most waves of the voice it shows at once.
 CONCRETE_RAIN_WAVES = 8
 

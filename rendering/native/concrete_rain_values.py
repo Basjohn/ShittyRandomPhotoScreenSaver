@@ -24,6 +24,10 @@ VOICE_LAMPS = (0, 7)
 #: How far below and above its own light Voice Light at its most takes such a lamp.
 VOICE_LOW, VOICE_HIGH = 0.45, 0.9
 LAMPS = 8
+#: The lamps Lamp Warmth colours (the street's amber ones and the window), and what it does to their red, green and blue
+#: at its deepest and its palest; half way they are the street's own.
+WARM_LAMPS = (0, 1, 2, 5, 7)
+DEEP, PALE = (1.0, 0.72, 0.35), (1.0, 1.45, 2.4)
 #: The view's numbers are told apart to this many places (metres, radians, widths): below it nobody sees another street.
 VIEW_PLACES = 5
 #: What the program is made with before the route sends the drawn sizes.
@@ -87,11 +91,15 @@ def water_values(state: Any) -> dict[str, Any]:
     stir = float(read["concrete_rain_stir"]) * (STIR_RESTS + STIR_PLAYS * state.stir)
     size = float(read["concrete_rain_strike_size"])
     strikes = [v * size if n % 4 == 2 else v for n, v in enumerate(state.strikes)]
+    warmth = 2.0 * float(read["concrete_rain_lamp_warmth"]) - 1.0
+    tint = tuple(1.0 + (end - 1.0) * abs(warmth) for end in (DEEP if warmth > 0.0 else PALE))
     voice = 1.0 + float(read["concrete_rain_voice_light"]) * (state.voice * (VOICE_LOW + VOICE_HIGH) - VOICE_LOW)
     return {"u_water": (state.time, rain, stir, haze),
             # the pipe follows the rain's own slow tail, and the grate steams as the rain falls off
             "u_pour": (rests + rises * state.runoff + SURGE * state.surge, 1.0 - rain, state.glitter, 0.0),
-            "u_lamp_levels": tuple(voice if lamp in VOICE_LAMPS else 1.0 for lamp in range(LAMPS)),
+            "u_lamp_light": tuple(v for lamp in range(LAMPS) for v in (
+                *((voice if lamp in VOICE_LAMPS else 1.0) * part
+                  for part in (tint if lamp in WARM_LAMPS else (1.0, 1.0, 1.0))), 0.0)),
             "u_strikes": (*strikes, *(0.0,) * (4 * CONCRETE_RAIN_STRIKES - len(strikes))),
             "u_waves": (*state.waves, *(0.0,) * (4 * CONCRETE_RAIN_WAVES - len(state.waves))),
             "u_show": (*SHOW, 0.0, 0.0)}

@@ -1400,13 +1400,13 @@ def test_sphere_owned_controls_do_not_enter_accepted_mode_implementations() -> N
         "sphere_particle_outtake_enabled",
     )
     from core.settings.visualizer_mode_registry import iter_visualizer_mode_descriptors
+    from tests._visualizer_mode_sources import mode_source_path
 
     for descriptor in iter_visualizer_mode_descriptors():
         if descriptor.mode_id == "sphere":
             continue
         # The mode's terms and shader sources (the descriptor's renderer module went with the Python renderer).
-        implementation = ROOT / "rendering/quick/visualizer/implementations" / f"{descriptor.mode_id}.py"
-        source = implementation.read_text(encoding="utf-8")
+        source = mode_source_path(descriptor.mode_id).read_text(encoding="utf-8")
         assert all(key not in source for key in keys), descriptor.mode_id
 
         runtime = ROOT / Path(*descriptor.frame_runtime_module.split("."))
