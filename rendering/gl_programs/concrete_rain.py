@@ -99,7 +99,7 @@ void main() {
     if (part == 0 && whole < first + POUR_SPLASHES) { hide(); return; }      // the hits' crowns and the pipe's foam are ``concrete_thrown``'s
     if (part == 0) {      // a low veil of spray, wider than it is high, gone first
         float up = mix(0.014, 0.042, r.x) * strong * sqrt(t) * (1.6 - 0.6 * t), wide = mix(0.014, 0.036, r.y) * strong * (0.6 + sqrt(t)); vec2 a = pixelOf(foot);
-        if (SPLASH.z > 0.0) { float flat_ = wide * scale * 1.6; float thin = stroke(a - vec2(flat_, 0.0), a + vec2(flat_, 0.0), max(up * scale * 0.35, 0.6)); vPlace.z = 0.3; vLight = vec4(light * thin * 0.55 * max(1.0 - t, 0.0), skin.w - 0.05); return; }      // the ring it breaks, seen from the side
+        if (SPLASH.z > 0.0) { float flat_ = min(wide * scale * 0.9, 9.0); float thin = stroke(a - vec2(flat_, 0.0), a + vec2(flat_, 0.0), 0.55 * u_street_size.y / 1080.0); vPlace.z = 0.3; vLight = vec4(light * thin * 0.9 * max(1.0 - t, 0.0), skin.w - 0.05); return; }      // the ring it breaks, seen from the side
         float thin = stroke(a, a - vec2((r.z - 0.5) * wide * scale, up * scale), wide * scale); vPlace.z = 1.0;
         vLight = vec4(light * thin * 0.20 / max(lit * 0.7, 1.0) * max(1.0 - t, 0.0) * smoothstep(0.0, 0.15, t), skin.w); return;
     }
