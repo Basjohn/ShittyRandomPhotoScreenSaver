@@ -617,11 +617,11 @@ Media/Steam-specific layout merely to reuse the header.
 Normal cards use the ordinary retained Qt Quick RGBA surface/border/shadow path. Widget Themes provide semantic colours;
 explicit family overrides remain higher precedence. The abandoned Sep 2026 Glass/Acrylic backdrop experiments must not
 return: no `ShaderEffectSource`, `MultiEffect` or layer-backed background, no per-card material mask tree, capture FBO
-or material Loader, no material cadence callback, worker, timer or poller. The wallpaper/transition render node remains
-directly composited. The ban is on capturing the background or the cards: the PAUSED indicator's Motion Trail captures
-only its own blurred border and text (`DisplayScene.qml`: `pausedTrailImage` over `pausedTrailBlur` of
-`pausedTrailArt`), once, for its trail copies to share, and the guards (`tests/_display_scene_captures.py`) admit that
-one capture by name and nothing else.
+or material Loader, no material cadence callback, worker, timer or poller. The wallpaper and its transitions (the native
+core's background layer) remain directly composited. The ban is on capturing the background or the cards: the PAUSED
+indicator's Motion Trail captures only its own blurred border and text (`DisplayScene.qml`: `pausedTrailImage` over
+`pausedTrailBlur` of `pausedTrailArt`), once, for its trail copies to share, and the guards
+(`tests/_display_scene_captures.py`) admit that one capture by name and nothing else.
 
 Superseded decision (6 Nov 2026): non-Normal surface materials exist through
 `Docs/Architecture/Card_Surface_Materials.md` only. A card gains one inactive `Loader` (`overlayCardSurfaceMaterial`)
@@ -744,8 +744,8 @@ Then caller-proof and retire old pixels.
 
 ## 18. Visualizer exception
 
-Spotify Visualizer is not an ordinary widget-family presentation. Its authored logical runtime and inline
-custom-GL render-node contracts are governed by visualizer docs/guardrails. Do not force it through ordinary
+Spotify Visualizer is not an ordinary widget-family presentation. Its authored logical runtime and the
+native core's drawing of it are governed by visualizer docs/guardrails. Do not force it through ordinary
 widget abstractions merely for consistency.
 
 ## Repeated list semantic rails

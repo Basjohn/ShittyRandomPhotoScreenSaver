@@ -62,7 +62,7 @@ Each mode has staged work with stop points and acceptance against its reference 
 - There is no second "port the Lab into production" implementation phase.
 
 - [ ] Stages with stop points:
-  - [ ] The thin Melt Pool Lab host, after N6.7's native component harnesses (owned by N6.7, item 8b).
+  - [ ] The thin Melt Pool Lab host, after N6.7's native component harnesses (owned by [N6.7](Design/N6_7_Mesh.md)).
   - [ ] Static chamber + framed camera in the Lab; stop unless the place/scale/orbit already reads convincingly.
   - [ ] Connected viscous surface using the production-owned solver/material components; stop unless low-react mass
         and recoil work before durable Settings are invented.
@@ -81,12 +81,12 @@ Each mode has staged work with stop points and acceptance against its reference 
 - Contract: `Docs/Future_Work/Concrete_Rain.md` (reference `references/Low and High Reactivity Concrete Rain
   Comparison.png`, left low / right high).
 - Reuses S3D-3 (street), S3D-4 (ripples), S3D-5 (wet surface, reflections), S3D-2 (impacts, crowns, droplets).
-- **First new post-flip Vulkan-native Visualizer** (operator, 22 Dec), and the first scene that may consume N6.7. Its
-  wet floor and ripples come from Rain-Slick Floor (N4.d) and Rainfall Echo (N6.1); Waveform's Night Drive shows the
-  look the operator wants more of (car lights over wet asphalt). Target a small, coherent, procedurally authored wet
-  street / crosswalk / intersection with real pavement slabs, curb and drainage geometry, asphalt relief and bounded
-  mid-distance architecture; N6.7 mesh/task generation where worthwhile, normal/material/reflection and compute paths
-  where they are better.
+- **First new post-flip Vulkan-native Visualizer** (operator, 22 Dec), and the first new mode that may consume N6.7
+  (Waveform's floor stones drew with it first, 22 Dec). Its wet floor and ripples come from Rain-Slick Floor (N4.d) and
+  Rainfall Echo (N6.1); Waveform's Night Drive shows the look the operator wants more of (car lights over wet asphalt).
+  Target a small, coherent, procedurally authored wet street / crosswalk / intersection with real pavement slabs, curb
+  and drainage geometry, asphalt relief and bounded mid-distance architecture; N6.7 mesh/task generation where
+  worthwhile, normal/material/reflection and compute paths where they are better.
 - The original comparison's camera and authored environment are identical between low/high reactivity captures, but
   separately prove modest orbit freedom (up to a believable 360-degree view of the bounded scene, not unrestricted
   street traversal), stable parallax and no missing geometry or reflections.

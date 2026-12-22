@@ -103,9 +103,10 @@ Use this before changing visualizer runtime, geometry, rendering, CUSTOM behavio
 
 - [ ] Bordered/`CARD_INTERIOR` 3D modes declare `geometry_kind="planar"` and `layout_profile="planar"`; they
   reuse the exact framed-Visualizer CUSTOM rectangle/viewport and never gain special per-mode layout positions.
-- [ ] Bordered/`CARD_INTERIOR` 3D modes use the **shared opt-in Neon Lake-derived bounded internal camera**,
-  with per-mode turn/tilt/pivot and bounded scene pan/zoom, not copied camera input/controllers/pose stores.
-  Validate homogeneous near-plane clipping and scene visibility at all admitted extremes.
+- [ ] Bordered/`CARD_INTERIOR` 3D modes use the **shared framed camera** (`core/settings/framed_camera.py`; Extruded
+  Bubble's camera is the standard for every framed mode, operator, 24 Oct): one camera spec per mode with its own
+  limits, never copied camera input, controllers or pose stores. Validate homogeneous near-plane clipping and scene
+  visibility at all admitted extremes.
 - [ ] Saved view pose stays in canonical presentation settings, isolated from mode presets and CUSTOM geometry;
   the physical widget card/frame never rotates, pans or scales with its internal scene.
 - [ ] Unframed Sphere/Extruded Spectrum retain their existing orbit semantics and mode-local layout profiles.
@@ -213,8 +214,10 @@ after:
 - [ ] **Smoothing that does nothing (repeat bug, R-55):** if smoothing strengths draw identical bars, the reset edge
       (`first_frame`) is stuck. Restore its writer; never retune the filter. When retiring code, check every reader of
       the state it wrote.
-- [ ] **Tools draw on Vulkan:** a tool or harness that names no backend runs on OpenGL, where nothing new draws. Pass
-      `--graphics-backend=vulkan` (or its own `--api`) for anything built after 17 Dec 2026.
+- [ ] **Tools draw on Vulkan:** a tool or harness that names no backend gets the product's default, Vulkan. One that
+      asks for OpenGL (`tools/preflip_pack.py`'s old rows, `tools/card_surface_capture.py`, an `--api opengl`) shows
+      nothing built after 17 Dec 2026; the few that do so on purpose are listed in
+      [Vulkan tool migration](Vulkan_Tool_Migration.md).
 - [ ] **Measurement hygiene:** a tool that runs the saver must apply `main.py`'s preamble before importing OpenGL
       (`tools/eb_live_phases.production_startup`), or PyOpenGL's per-call error checking inflates every render timing.
       Record conditions with every result and change one variable per A/B.
@@ -278,7 +281,7 @@ Render-thread state is detached, generation/activation fenced and latest-state o
 - [ ] The same resolved presentation record used for snapshot composition is committed to the retained item at
       synchronization; presentation is not independently re-resolved into conflicting geometry/policy.
 - [ ] A direct test call to `bridge.take_for_render()` is not treated as retained-consumer proof; the real retained
-      item/render-node synchronization path admits the exact snapshot identity.
+      item's synchronization (`VisualizerRenderItem`) admits the exact snapshot identity.
 - [ ] Bridge binding alone is never treated as proof.
 - [ ] No second timer/cadence, FIFO, catch-up, paint acknowledgement or legacy `present_tick()` call was introduced.
 

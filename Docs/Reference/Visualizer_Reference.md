@@ -384,8 +384,8 @@ source / engine
         -> complete VisualizerRenderSnapshot
         -> existing VisualizerSnapshotBridge
     -> Quick take-for-render (not a paint ack)
-    -> one QSGRenderNode / lazy mode renderer
-    -> render-node-local SDF/stencil clip
+    -> native route: the mode's record for the core
+    -> the native core draws into its own target and composites it, clipped to the card
     -> retained Quick shell/chrome
     -> admitted display's standalone QQuickWindow
 ```
@@ -448,18 +448,18 @@ its own fit (Extruded Spectrum pivots at mid-bar; Neon Lake pivots about the bas
 screen-pixel coverage helpers; Neon adds curved surface wire coordinates through its dedicated reference. A new 3D
 mode reuses the shared projection instead of copying it. See [Neon Lake](Neon_Lake_Basin.md).
 
-**Prepared reveal (3D modes).** A mode whose descriptor sets `prepared_reveal` (Extruded Spectrum, Neon Lake)
-offers `prepare_step(frame)`: on a hidden frame (content fade 0) the render host lets it compile or allocate one unit
-of what its first visible frame of that activation would create (a program, a mesh, the stream ring, the target, the
-glow chain, the backdrop copy), at least `PREPARE_SPACING_S` (30 ms) apart, and records the (mode, activation) as
-prepared; a visible draw records it too. The owner keeps a mode or preset reveal in `waiting_target` (fade 0) until the
-render thread reports the activation prepared, and reveals anyway once `_PREPARED_REVEAL_DEADLINE_S` (1.5 s) passes
-with no preparation unit completed (counted from the commit or the last completed unit, `preparation_progress`), so a
-window that renders nothing cannot strand the activation and a long unit does not reveal the target into the rest of
-its compiles. Nothing is preloaded: only the incoming activation prepares, and only what its parameters need. Measured
-at a 1600x900 card (RTX 4090), first visible frame: Extruded 6-8 ms -> 3-4 ms, Neon Lake with glow 22 ms -> 4 ms; the
-steps themselves cost 0.5-11 ms each on hidden frames with the driver's shader cache warm. The first hidden frame of a
-session also imports the renderer's modules (~20 ms once, shared with the 3D transitions once those have run). Bars:
+**Prepared reveal.** A mode whose descriptor sets `prepared_reveal` (today Oscilloscope and every 3D mode) offers
+`prepare_step(frame)`: on a hidden frame (content fade 0) the render host lets it compile or allocate one unit of what
+its first visible frame of that activation would create (a program, a mesh, the stream ring, the target, the glow chain,
+the backdrop copy), at least `PREPARE_SPACING_S` (30 ms) apart, and records the (mode, activation) as prepared; a
+visible draw records it too. The owner keeps a mode or preset reveal in `waiting_target` (fade 0) until the render
+thread reports the activation prepared, and reveals anyway once `_PREPARED_REVEAL_DEADLINE_S` (1.5 s) passes with no
+preparation unit completed (counted from the commit or the last completed unit, `renderer_preparation_progress`), so a
+window that renders nothing cannot strand the activation and a long unit does not reveal the target into the rest of its
+compiles. Nothing is preloaded: only the incoming activation prepares, and only what its parameters need. Measured at a
+1600x900 card (RTX 4090), first visible frame: Extruded 6-8 ms -> 3-4 ms, Neon Lake with glow 22 ms -> 4 ms; the steps
+themselves cost 0.5-11 ms each on hidden frames with the driver's shader cache warm. The first hidden frame of a session
+also imports the renderer's modules (~20 ms once, shared with the 3D transitions once those have run). Bars:
 `tests/test_visualizer_prepared_reveal.py`.
 
 **A cold driver shader cache (R-180).** NVIDIA keeps its GL program cache per executable path, so every new frozen
@@ -607,20 +607,16 @@ visually above the fill and below the frame/border.
 
 Historical R-21 proves that shrinking the content geometry to hide bleed is not acceptable.
 
-The selected Quick implementation is **one render-node-local SDF/stencil clip host** inside the same
-`QQuickWindow`/`QSGRenderNode`. The `QSGClipNode -> QSGRenderNode` handoff was attempted under PySide 6.9.1
+The clip is the **native core's composite**: the mode is drawn into a target of the core's own, and the one scene-graph
+texture node that shows it tests each texel's centre against the card's clip path (`resolve_card_clip_path`;
+[Visualizer Presentation](../Guardrails/Visualizer_Presentation.md#7-clip-contract) owns the contract). The `QSGClipNode
+-> QSGRenderNode` handoff was attempted under PySide 6.9.1
 and **failed** that runtime's bar (rounded cases exposed stencil metadata whose framebuffer contents did not
 match; rectangular cases could expose an invalid sentinel scissor). Any proposal to replace the current clip owner
 must first repeat that proof on the current runtime; version advancement by itself does not reopen the failed handoff.
 That failed handoff is
 **not a selectable implementation** and must not be reopened or kept as a fallback unless new
 contradictory evidence later justifies it.
-
-The local host can compose with valid inherited clip state: when a genuine incoming scissor/stencil
-value corresponds to real framebuffer contents it nests above it, and it restores the temporary stencil
-contents and every touched direct-GL state before returning to Qt. The nested real-GL clip smoke proves
-exactly that narrower fact; it does **not** prove that arbitrary real PySide `QSGClipNode` metadata is
-trustworthy.
 
 Quick clip geometry must derive from Quick chrome; do not copy centred-QPainter border formulas.
 
@@ -940,9 +936,9 @@ capture clock. A mode opts in with `framed_camera="module:SPEC"` on its descript
 Shift+W/S pitch, held-left orbit, Alt+right pan, Alt+wheel dolly, R home and the control hint. Its renderer resolves the
 eye through the same functions (bounded by its floor hook over the exact card) and projects with that eye; Neon Lake's
 `BasinView` is the raster example, EB's ray-traced scene the volume example. Specs:
-`core/settings/extruded_bubble_camera.py`, `core/settings/neon_lake_camera.py`. Settings: one Camera Position editor
-(`ui/tabs/media/framed_camera_editor.py` over `SceneVolumeMapper.setCameraModel(spec)`) for every framed mode; a spec
-may add scene guides through `editor_references_hook`. **Lens.** Camera Field of View is the vertical angle at the
+`core/settings/extruded_bubble_camera.py`, `core/settings/neon_lake_camera.py`, `core/waveform_ribbon_scene.py`,
+`core/settings/concrete_rain_camera.py`. The camera is edited by flying it in the Studio; Settings keeps only its
+persistence (`ui/tabs/media/framed_camera_editor.py`). **Lens.** Camera Field of View is the vertical angle at the
 canonical card; edge resizing scales it by the card's aperture (`framed_aperture_scale`: viewport extent height over the
 canonical 280). `viewport_tangents` is the one lens every consumer projects with, and it caps the horizontal view at
 `FRAMED_MAX_HORIZONTAL_FOV_DEG` (90°, operator 8 Nov 2026): a card whose aspect and aperture would show more has its
@@ -1095,7 +1091,7 @@ GLSL and CPU mirrors in `rendering/gl_programs/extruded_spectrum_program.py`).
   above every widget and below only the OSD, Edit chrome and the context menu (`DisplayScene.qml`).
 - **CUSTOM quarter-turn** turns the rendered field independently of camera orbit, through the shared Scene3D
   orientation.
-- **Live view pose:** Sphere, Extruded Spectrum and Neon Lake declare turn/tilt through `view_orbit_settings`. W/A/S/D
+- **Live view pose:** every orbiting mode (the table below) declares turn/tilt through `view_orbit_settings`. W/A/S/D
   holds one immutable `ViewOrbitMotion`; the logical capture evaluates it at its own timestamp, independent of OS key
   repeat. Held-left and Alt+left drags use the same orbit owner. The GUI owner settles the reached view once through
   canonical Settings when the gesture finishes or the owner retires; ordinary frames write nothing. These are
@@ -1147,19 +1143,19 @@ GLSL and CPU mirrors in `rendering/gl_programs/extruded_spectrum_program.py`).
   framed preset with its own lens or offset reset somewhere other than its saved camera.
   `tests/test_framed_camera_home_round_trip.py` saves a camera into a preset and resets, per orbiting mode.
 
-- **Reusable framed 3D camera contract:** Neon Lake and Extruded Bubble consume the shared bounded internal-camera
-  capability through the existing descriptor/view-orbit/scene-transform owners; future bordered 3D modes reuse it rather
-  than copying renderer bounds/pan logic or adding another camera store. A framed mode supplies its declared pivot, fit,
-  safe turn/tilt limits, bounded internal pan/zoom and valid near-plane/content coverage. Persisted live view state is
-  presentation-only and mode-specific, while the outer framed CUSTOM geometry remains the shared `planar` profile.
-  Explicit capability gating preserves unframed Sphere and Extruded Spectrum's free-orbit policy.
-  `Docs/Reference/Scene3D_Resources.md` owns shared depth/transparency/shadow primitives; `Current_Plan.md` owns only
-  currently admitted implementation work.
-- **Framed scene exception:** Neon Lake additionally declares `scene_transform_settings` for scene scale and
-  pan X/Y. Its complete five-key view pose persists independently of art and layout Save/Cancel. WASD and Alt+left
-  orbit inside the card; Alt+right pans inside it; Alt+wheel scales about the interior centre, using either Qt wheel
-  axis. They never move/resize the card or alter its viewport, in ordinary interaction or Edit. See
-  [Neon Lake](Neon_Lake_Basin.md) for admission, persistence and clipping.
+- **Reusable framed 3D camera contract:** Neon Lake, Extruded Bubble, Waveform Ribbon and Concrete Rain consume the
+  shared bounded internal-camera capability through the existing descriptor/view-orbit/scene-transform owners; future
+  bordered 3D modes reuse it rather than copying renderer bounds/pan logic or adding another camera store. A framed mode
+  supplies its declared pivot, fit, safe turn/tilt limits, bounded internal pan/zoom and valid near-plane/content
+  coverage. Persisted live view state is presentation-only and mode-specific, while the outer framed CUSTOM geometry
+  remains the shared `planar` profile. Explicit capability gating preserves unframed Sphere and Extruded Spectrum's
+  free-orbit policy. `Docs/Reference/Scene3D_Resources.md` owns shared depth/transparency/shadow primitives;
+  `Current_Plan.md` owns only currently admitted implementation work.
+- **Framed scene exception:** the framed modes additionally declare `scene_transform_settings` for scene scale and pan
+  X/Y. The complete five-key view pose persists independently of art and layout Save/Cancel. WASD flies and Alt+left
+  orbits inside the card; Alt+right pans inside it; Alt+wheel scales about the interior centre, using either Qt wheel
+  axis. They never move/resize the card or alter its viewport, in ordinary interaction or Edit. See [Neon
+  Lake](Neon_Lake_Basin.md) for admission, persistence and clipping.
 - **Gated modes:** `_GATED_MODES` in `visualizer_mode_registry.py` holds registered modes that are not offered
   (currently none; Sine (`sine_wave`) and Blob are retired, not gated: `core/settings/visualizer_retired_modes.py`
   strips their settings on load, `Docs/Architecture/Persisted_Input_Compatibility.md`). A gated mode owns defaults, a
@@ -1315,4 +1311,4 @@ renderer `rendering/quick/visualizer/implementations/oscilloscope.py`.
 - **Regression reference (accepted, not an open gate):** the look and the presets on real music on both displays (card
   and wallpaper behind it), trigger steadiness on sustained notes, afterglow pace, flare and loudness-glow feel through
   quiet and loud passages, Settings body UX, and cost against the other modes
-  (`tools/overhead_baseline.py --match oscilloscope`).
+  (`tools/visualizer_replay/native_stream_cost.py`).

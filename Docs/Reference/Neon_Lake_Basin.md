@@ -43,7 +43,7 @@ key is forward-retired by the canonical settings and preset filters.
 
 | Existing 3D input | Framed scene result |
 | --- | --- |
-| WASD | Internal turn/tilt on the existing logical capture clock |
+| WASD | Flight of the framed camera on the existing logical capture clock (Q/E and Shift+A/D yaw, Shift+W/S pitch; [below](#landscape-camera-clipping-and-terrain-skyline)) |
 | Alt+left-drag | Internal turn/tilt |
 | Alt+right-drag | Internal pan, expressed as fractions of the card interior |
 | Alt+scroll, on either Qt wheel axis | Internal scale about the interior centre |
@@ -598,16 +598,16 @@ dormant with its own tests) are screen-space light shafts from the shared `rende
 admitted (body on, Light Rays on, Ray Strength above 0) the target opens with `shafts=True`; after the body pass a sky
 pass (`uSkyPass==3`) draws the light's source (the disc and a soft glow round it widened by **Ray Spread**, dimmed by
 volumetric clouds in front) into the shaft-source attachment at the far plane, so terrain and water left in front leave
-it out. `_shaft_light` places the body on the card through `basin_item_point` (no light while it is behind the camera)
-and hands the target a `ShaftLight`: reach from **Ray Length** (short beams to the whole card), colour from **Ray
-Colour** times its alpha, Ray Strength and `RAY_GAIN`. The shared pass resolves, gathers twice toward the light and the
-composite adds the rays only where the scene drew. Rays off draw the original programs; turning them off again returns
-the identical picture. **Separate Beams** (22 Dec; `shockwave_grid_sun_rays_beams`, 0..1, 0 as before) parts the light
-into single beams that slowly come and go (`basinShaftBeams`, `SHAFT_DRIFT`), and lets them carry over the land and
-water before them (`BEAM_THROW`: a mean of the whole way to the light ends at the skyline, because the land gives none).
-**The gathers' taps** stand the same share nearer the light each time, and the second gather fills one step of the first
-exactly (`fine_reach`). Taps evenly apart left gaps near the light, seen as rings and as bars across the rays in every
-preset with rays. Measured at 684×418 (GPU 69-72% busy with other work): +0.02-0.2 ms median over two runs.
+it out. `_shaft_light` places the body on the card through `BasinView.item_point` (no light while it is behind the
+camera) and hands the target a `ShaftLight`: reach from **Ray Length** (short beams to the whole card), colour from
+**Ray Colour** times its alpha, Ray Strength and `RAY_GAIN`. The shared pass resolves, gathers twice toward the light
+and the composite adds the rays only where the scene drew. Rays off draw the original programs; turning them off again
+returns the identical picture. **Separate Beams** (22 Dec; `shockwave_grid_sun_rays_beams`, 0..1, 0 as before) parts the
+light into single beams that slowly come and go (`basinShaftBeams`, `SHAFT_DRIFT`), and lets them carry over the land
+and water before them (`BEAM_THROW`: a mean of the whole way to the light ends at the skyline, because the land gives
+none). **The gathers' taps** stand the same share nearer the light each time, and the second gather fills one step of
+the first exactly (`fine_reach`). Taps evenly apart left gaps near the light, seen as rings and as bars across the rays
+in every preset with rays. Measured at 684×418 (GPU 69-72% busy with other work): +0.02-0.2 ms median over two runs.
 
 **Beat stars** peak as diamond starbursts rather than dots: a sharp diamond point, four spikes that taper to nothing
 inside a faint sheath, a soft halo and, toward the top of **Star Size**, four shorter diagonals. Star Size sets how far

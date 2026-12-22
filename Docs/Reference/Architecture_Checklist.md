@@ -45,12 +45,13 @@ None open (AC-11 landed 7 Nov: `Docs/Reference/Visualizer_Reference.md` → Live
 ## Tier 4: hygiene (batch when a nearby owner is open)
 
 - [ ] **AC-13 ThreadManager and worker hygiene** (A-20 + A-22 + A-21 + unrelated defects 5 and 6). Severity low, reward
-  low, effort S-M. **Confirmed:** `core/threading/manager.py:638-639` sizes COMPUTE at `cpu_count - 1` (23 on the
-  operator's machine) against two real submitters and a two-lane cap; `_ui_diagnostics["delivered_by_generation"]`
-  (`:48, 303, 323`) gains an entry per generation and is never pruned; `core/process/supervisor.py:281` wakes the
-  listener 4x/s, displays off included; `engine/display_manager.py:5923` schedules the one untagged, owner-less lambda
-  (Dashboard Reddit flush). Cancellation note: `_prune_cancelled_single_shot_generation` (`manager.py:125-133`) forgets
-  a cancelled generation once its timers drain, and Settings cancels only single-shots (the dialog generation's
+  low, effort S-M. **Confirmed:** `core/threading/manager.py` (its worker counts) sizes COMPUTE at `cpu_count - 1` (23
+  on the operator's machine) against two real submitters and a two-lane cap;
+  `_ui_diagnostics["delivered_by_generation"]` (`:48, 303, 323`) gains an entry per generation and is never pruned; the
+  Dashboard's Reddit flush in `engine/display_manager.py` schedules the one untagged, owner-less lambda. (The
+  supervisor's listener no longer wakes 4x/s: it blocks on its queue; checked 22 Dec.) Cancellation note:
+  `_prune_cancelled_single_shot_generation` (`manager.py:125-133`) forgets a cancelled generation once its timers drain,
+  and Settings cancels only single-shots (the dialog generation's
 `cancel_scheduled_single_shots`: `engine_handlers._open_settings_after_runtime_destroyed` on the older route, and
 `settings_session._abandon_open`, `abort_session` and `_finish_close`); a
   late single-shot from a closed Settings generation is admitted unless it is parented to the dialog (today they are,
@@ -72,7 +73,8 @@ None open (AC-11 landed 7 Nov: `Docs/Reference/Visualizer_Reference.md` → Live
 - [ ] **AC-14 Dead code and dead settings sweep** (A-16 + A-17 + A-18 + unrelated defect 4). Severity low, reward low,
   effort S. **Confirmed by a production-import scan (7 Nov):** no production module imports `core/lifecycle.py`,
   `core/threading/thread_stall_detector.py`, `ui/widgets/edit_history.py`,
-  `utils/image_loader.py`, `utils/profiler.py`, `utils/text_utils.py` (only tests/tools or nothing).
+  `utils/image_loader.py`, `utils/profiler.py` (only tests/tools or nothing). `utils/text_utils.py` left this list: the
+  setup pages and the Expanded Visualizer's overlays use it now (22 Dec).
   `ImageWorker._handle_decode` (`IMAGE_DECODE`) has no production sender either; it returns a whole RGBA source through
   the queue (13 Dec: now under the decode cap; 14 Dec: a refusal reports `undecodable` like the live handlers, and the
   file is closed on every path). **Used only by tests or tools** (production-dead):
@@ -103,13 +105,15 @@ None open (AC-11 landed 7 Nov: `Docs/Reference/Visualizer_Reference.md` → Live
     nothing; canonical `visualizer_bucket_states` keys equal the buckets a live builder constructs, derived from the
     registry.
 
-- [ ] **AC-16 Needs measurement: the flat-ribbon packet copy per frame** (unrelated defect 3).
-  `rendering/quick/scene3d/waveform.py` `_flat_ribbons` copies the whole packet
-  (`np.frombuffer(...).copy()`) and rebuilds a packet object each call; it runs inside the `flat` pass at `:393` on
-  every frame that pass draws. **Measurement:** on the offscreen Waveform harness at the live card size, time
-  `_flat_ribbons` (perf_counter around the call) and count allocations for P2 (four ribbons, strands on) over 300
-  frames; act only if the median exceeds 0.1 ms or it shows in `tracemalloc` as render-thread churn. If it does, keep
-  one preallocated flat buffer per packet shape and rewrite colours in place.
+- [ ] **AC-16 Needs measurement: the flat-ribbon packet copy per frame** (unrelated defect 3). **No longer in the
+  product (checked 22 Dec):** the native core draws Waveform, and `WaveformScene`, which holds this pass, is imported
+  only by `tools/labs/waveform_ribbon_lab.py` and tests. Close it unless the lab's own cost matters.
+  `rendering/quick/scene3d/waveform.py` `_flat_ribbons` copies the whole packet (`np.frombuffer(...).copy()`) and
+  rebuilds a packet object each call; it runs inside the `flat` pass at `:393` on every frame that pass draws.
+  **Measurement:** on the offscreen Waveform harness at the live card size, time `_flat_ribbons` (perf_counter around
+  the call) and count allocations for P2 (four ribbons, strands on) over 300 frames; act only if the median exceeds 0.1
+  ms or it shows in `tracemalloc` as render-thread churn. If it does, keep one preallocated flat buffer per packet shape
+  and rewrite colours in place.
 
 ---
 
