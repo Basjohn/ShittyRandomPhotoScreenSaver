@@ -26,12 +26,11 @@ HAZE_RESTS, HAZE_RAINS = 0.3, 0.9
 VOICE_SCALE = (0.18, 0.62)
 #: The lamps of the street (``concrete_street.LAMP``): the setting that colours each, what moves it, and how far below
 #: and above its own light that takes it with Voice Light or Hit Light at its most.
-STREET_LAMPS = (("street_lamp", "voice", 0.62, 1.44), ("far_lamp", "voice", 0.31, 0.62), ("side_lamp", "voice", 0.62, 1.44),
-                ("corner_lamp", "snare", 0.45, 2.6), ("tail_light", "kick", 0.45, 3.2), ("side_lamp", "voice", 0.62, 1.44),
-                ("tail_light", "kick", 0.45, 3.2), ("street_lamp", "voice", 0.62, 1.44))
+STREET_LAMPS = (("street_lamp", "voice", 0.62, 1.44), ("far_lamp", "kick", 0.45, 3.2), ("side_lamp", "voice", 0.62, 1.44),
+                ("signal_light", "snare", 0.45, 2.8), ("far_lamp", "kick", 0.45, 3.2), ("side_lamp", "voice", 0.62, 1.44),
+                ("signal_light", "snare", 0.45, 2.8), ("street_lamp", "voice", 0.62, 1.44))
 #: The colours those settings start from are the ones the street is marched in, so a lamp's light is a multiple of it.
-MARCHED = {"street_lamp": (1.0, 0.37, 0.065), "far_lamp": (1.0, 0.37, 0.065), "side_lamp": (1.0, 0.37, 0.065),
-           "corner_lamp": (0.22, 0.62, 1.0), "tail_light": (1.0, 0.035, 0.015)}
+MARCHED = {**{name: (1.0, 0.27, 0.036) for name in ("street_lamp", "far_lamp", "side_lamp")}, "signal_light": (0.07, 0.46, 1.0)}
 #: How a colour's share of the eye's brightness is made up for, and by how much at the most: a violet lamp lights a
 #: street as an amber one does.
 EVEN, EVEN_MOST = 0.35, 1.6

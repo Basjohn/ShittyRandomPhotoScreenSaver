@@ -4,8 +4,8 @@ Each part of the music has a place of its own in the picture (``Docs/Tasks/Desig
 
 * the voice (``shockwave_frame_runtime.music_drive_target``) is the warm lamps' light, and each syllable, the voice
   rising out of where it was, sends a wave down their reflections;
-* a kick is a heavy drop on the near road, a surge in the pipe and the tail lights;
-* a snare is a row of drops along the kerb or over the crosswalk's stripes, and the cold lamp;
+* a kick is a heavy drop on the near road, a surge in the pipe and the lamps down the road;
+* a snare is a row of drops along the kerb or over the crosswalk's stripes, and the blue signals;
 * the hats, what of the top stands above its own mean, glitter in the falling rain;
 * the bass stirs the water, and how loud the passage is over seconds is how hard it rains, which the pipe runs off later.
 
@@ -54,7 +54,7 @@ WAVE_NUMBERS = 64
 #: A hit's strength from its musical weight, ``1 - exp(-(weight / whole) ** steep)``; weaker ones than the last are
 #: not shown.
 HIT_WHOLE, HIT_STEEP, HIT_LEAST = 0.30, 1.25, 0.12
-#: Seconds in which the tail lights, the cold lamp and the pipe's surge are most of the way back.
+#: Seconds in which the lamps down the road, the signals and the pipe's surge are most of the way back.
 KICK_SECONDS, SNARE_SECONDS, SURGE_SECONDS = 0.16, 0.13, 0.35
 #: A strike's rings are gone after this many seconds.
 STRIKE_SECONDS = 2.2

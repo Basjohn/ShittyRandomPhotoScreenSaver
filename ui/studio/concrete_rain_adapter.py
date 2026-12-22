@@ -35,7 +35,7 @@ LAYOUT = Layout(PREFIX, (
     Page("street", "Street & Light", "sun",
          "The lamps and what the music does to them, the wet ground and the night air.", (
         Panel("Lamps", "colour", "The colour of each lamp",
-              ("street_lamp_color", "side_lamp_color", "far_lamp_color", "corner_lamp_color", "tail_light_color")),
+              ("street_lamp_color", "side_lamp_color", "far_lamp_color", "signal_light_color")),
         Panel("Light", "sun", "How the music moves them", ("voice_light", "hit_light")),
         Panel("Street", "floor", "The ground and the air", ("wetness", "haze")))),
     Page("camera", "Camera", "camera",

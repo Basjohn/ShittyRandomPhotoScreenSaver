@@ -27,8 +27,9 @@ def _hit(serial, at, kind="kick"):
                         loudness=MUSICAL_USUAL_LOUDNESS, presence=1.5)
 
 
-def _step(runtime, now, *, onsets=(), playing=True, intensity=0.8, bands=(0.6, 0.5, 0.4), **identity):
-    return runtime.advance(onsets=onsets, now_ts=now, playing=playing, intensity=intensity, body_bands=bands,
+def _step(runtime, now, *, onsets=(), playing=True, intensity=0.8, bands=(0.6, 0.5, 0.4), voice=0.5,
+          **identity):
+    return runtime.advance(onsets=onsets, now_ts=now, playing=playing, intensity=intensity, body_bands=bands, voice=voice,
                            **{**IDENTITY, **identity})
 
 
@@ -61,7 +62,7 @@ def test_the_weather_does_not_depend_on_the_frame_rate():
         return last
 
     slow, fast = after(30, 2.0), after(90, 2.0)
-    for name in ("time", "passage", "stir", "voice", "runoff", "surge", "glitter"):
+    for name in ("time", "heard", "passage", "stir", "voice", "runoff", "surge", "glitter", "kick", "snare"):
         assert getattr(slow, name) == pytest.approx(getattr(fast, name), abs=0.02), name
     assert slow.strikes == pytest.approx(fast.strikes)
     assert abs(after(90, 1.0).passage - fast.passage) > 0.05                    # control: another song is another rain
@@ -78,14 +79,15 @@ def test_a_hit_lands_when_it_is_heard_newest_first_and_in_the_same_place_every_t
 
     seen = run()
     counts = [len(s.strikes) // 4 for s in seen]
-    assert counts[:17] == [0] * 17 and counts[-1] == 3 and counts == sorted(counts)      # nothing before the music
+    assert counts[:17] == [0] * 17 and counts[-1] >= 3 and counts == sorted(counts)      # nothing before the music
     for snapshot, before in zip(seen[1:], seen):
         ages = snapshot.strikes[3::4]
         assert list(ages) == sorted(ages)
         if len(snapshot.strikes) > len(before.strikes):
             assert ages[0] == 0.0
     assert [s.strikes for s in run()] == [s.strikes for s in seen]
-    assert len(set(zip(seen[-1].strikes[0::4], seen[-1].strikes[1::4]))) == 3             # each hit its own place
+    places = set(zip(seen[-1].strikes[0::4], seen[-1].strikes[1::4]))
+    assert len(places) == counts[-1]                                                      # each drop its own place
     from widgets.spotify_visualizer.concrete_rain_frame_runtime import STRIKE_SECONDS
 
     runtime = _runtime()
@@ -93,6 +95,20 @@ def test_a_hit_lands_when_it_is_heard_newest_first_and_in_the_same_place_every_t
     for frame in range(1, int(90 * STRIKE_SECONDS) + 3):
         last = _step(runtime, frame / 90.0)
     assert last.strikes == ()
+
+
+def test_kicks_and_snares_land_in_places_and_light_lamps_of_their_own():
+    def after(kind):
+        runtime = _runtime()
+        _step(runtime, 0.0)
+        _step(runtime, 0.1, onsets=(_hit(1, 0.1, kind),))
+        return _step(runtime, 0.2)
+
+    kick, snare = after("kick"), after("snare")
+    assert kick.kick > 0.0 == kick.snare and snare.snare > 0.0 == snare.kick
+    assert kick.surge > 0.0 == snare.surge
+    assert 1 <= len(kick.strikes) // 4 < len(snare.strikes) // 4                          # one heavy drop; a row
+    assert not set(kick.strikes[0::4]) & set(snare.strikes[0::4])
 
 
 def test_more_hits_than_the_record_holds_keep_the_newest():
@@ -120,7 +136,7 @@ def test_the_clock_neither_jumps_nor_starts_again():
 def _sing(voice, seconds=2.0, rate=90, **silent):
     """The snapshots of a voice whose level at a time is ``voice(time)``, the rest of the music silent."""
     runtime = _runtime()
-    return [_step(runtime, frame / rate, bands=(0.0, voice(frame / rate), 0.0), **silent)
+    return [_step(runtime, frame / rate, bands=(0.0, 0.0, 0.0), voice=voice(frame / rate), **silent)
             for frame in range(int(seconds * rate) + 1)]
 
 
@@ -270,9 +286,10 @@ def test_the_street_starts_over_for_what_its_images_show_and_for_nothing_else():
 
 
 def test_each_setting_moves_its_own_part_of_the_water():
-    from rendering.native.concrete_rain_values import VOICE_LAMPS, water_values
+    from rendering.native.concrete_rain_values import STREET_LAMPS, water_values
 
-    playing = dict(time=5.0, passage=0.5, stir=0.5, voice=0.9, runoff=0.4, surge=0.5, strikes=(1.0, 3.0, 0.5, 0.2))
+    playing = dict(time=5.0, heard=1.0, passage=0.5, stir=0.5, voice=0.9, runoff=0.4, surge=0.5, kick=0.9, snare=0.9,
+                   strikes=(1.0, 3.0, 0.5, 0.2))
 
     def values(**changed):
         return water_values(_state(_parameters(**{f"{MODE}_{k}": v for k, v in changed.items()}), **playing))
@@ -285,9 +302,20 @@ def test_each_setting_moves_its_own_part_of_the_water():
     assert values(stir=0.0)["u_water"][2] == 0.0 < values(stir=1.0)["u_water"][2]
     assert values(haze=0.0)["u_water"][3] == 0.0 < values(haze=1.0)["u_water"][3]
     assert values(strike_size=0.0)["u_strikes"][2] == 0.0 and values(strike_size=1.0)["u_strikes"][2] == 0.5
-    assert set(values(voice_light=0.0)["u_lamp_levels"]) == {1.0}
-    moved = {lamp for lamp, level in enumerate(values(voice_light=1.0)["u_lamp_levels"]) if level != 1.0}
-    assert moved == set(VOICE_LAMPS)
+
+    def lamps(**changed):
+        light = values(**changed)["u_lamp_light"]
+        return [light[4 * n:4 * n + 3] for n in range(len(STREET_LAMPS))]
+
+    still = lamps(voice_light=0.0, hit_light=0.0)
+    for changed, movers in ((dict(voice_light=1.0, hit_light=0.0), {"voice"}),
+                            (dict(voice_light=0.0, hit_light=1.0), {"kick", "snare"})):
+        moved = {n for n, (a, b) in enumerate(zip(lamps(**changed), still)) if a != b}
+        assert moved == {n for n, lamp in enumerate(STREET_LAMPS) if lamp[1] in movers}
+    for name in {lamp[0] for lamp in STREET_LAMPS}:
+        other = lamps(voice_light=0.0, hit_light=0.0, **{f"{name}_color": [90, 255, 90, 255]})
+        assert {n for n, (a, b) in enumerate(zip(other, still)) if a != b} == {
+            n for n, lamp in enumerate(STREET_LAMPS) if lamp[0] == name}
     dry, wet = (values(rain=r, rain_reactivity=0.0)["u_pour"] for r in (0.1, 0.9))
     assert wet[0] > dry[0] and wet[1] < dry[1]                                            # the pipe up, the steam down
 
