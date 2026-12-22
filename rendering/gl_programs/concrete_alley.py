@@ -246,9 +246,15 @@ Stuff stuffAt(vec3 p, inout int id, float t) {
 }
 // ---- the air: colourless, nearly black, and white only under a lamp
 float cool(vec3 o, vec3 v) { return 0.0; }
-vec3 night(vec3 v) {      // no sky: low cloud, torn, with the town's light in one rag of it behind the tall house
-    vec2 q = v.xy / max(v.z, 0.1) - vec2(0.031, 0.484); float a = fbm(q * vec2(13.0, 11.0) + 3.0), b = fbm(q * vec2(31.0, 26.0) + 1.7 * a), rag = smoothstep(0.30, 0.78, 0.62 * a + 0.38 * b + 0.12), wide = exp(-dot(q * vec2(3.4, 5.0), q * vec2(3.4, 5.0)));
-    return vec3(0.0060, 0.0076, 0.0084) * (0.45 + 0.9 * rag) + vec3(0.004, 0.0065, 0.0085) * wide * rag * rag + vec3(0.050, 0.069, 0.085) * exp(-dot(q * vec2(33.0, 27.0), q * vec2(33.0, 27.0))) * rag;
+vec3 night(vec3 v) {      // no sky: low cloud, torn and dragged down by the rain, with the town's light in one rag of it behind the tall house
+    vec2 q = v.xy / max(v.z, 0.1) - vec2(0.031, 0.484); q += 0.022 * (vec2(fbm(q * vec2(24.0, 20.0) + 11.0), fbm(q * vec2(21.0, 23.0) + 27.0)) - 0.5) + vec2(0.0, 0.026) * (vnoise(vec2(q.x * 96.0, q.y * 4.0 + 5.0)) - 0.5);
+    float a = fbm(q * vec2(19.0, 17.0) + 31.0), b = fbm(q * vec2(47.0, 38.0) + 1.6 * a + 8.0), fine = fbm(q * vec2(110.0, 70.0) + 1.5 * b), rag = smoothstep(0.32, 0.70, 0.44 * a + 0.34 * b + 0.22 * fine + 0.04), falls_ = 0.62 + 0.76 * vnoise(vec2(q.x * 118.0, q.y * 6.0));
+    float core = exp(-dot(q * vec2(33.0, 27.0), q * vec2(33.0, 27.0))) * smoothstep(0.052, 0.018, q.y) + 0.42 * exp(-dot((q - vec2(-0.035, -0.004)) * vec2(30.0, 38.0), (q - vec2(-0.035, -0.004)) * vec2(30.0, 38.0))) + 0.30 * exp(-dot((q - vec2(0.006, -0.050)) * vec2(48.0, 22.0), (q - vec2(0.006, -0.050)) * vec2(48.0, 22.0))), wide = exp(-dot(q * vec2(3.4, 5.0), q * vec2(3.4, 5.0)));
+    return vec3(0.0058, 0.0075, 0.0084) * (0.50 + 0.75 * rag) + vec3(0.0030, 0.0050, 0.0066) * wide * rag * falls_ + vec3(0.038, 0.053, 0.067) * core * (0.22 + 0.78 * rag) * falls_;
+}
+float roofs(vec3 o, vec3 v, float t) {      // the cloud hangs down over the tall house's roofs: how much of it stands before this place
+    if (t < 36.0 || t > 60.0) return 0.0; vec3 p = o + v * t; float torn = fbm(vec2(p.x * 0.42, p.y * 0.20) + 6.0) + 0.5 * fbm(vec2(p.x * 1.5, p.y * 0.55) + 13.0) - 0.72;
+    return smoothstep(13.6, 19.4, p.y + 7.0 * torn);
 }
 vec3 sky(vec3 v) { float up = max(v.y, 0.0);      // what lights the alley where no lamp does: the wet air itself, over the roofs and at the end
 #ifdef STREET_MIRROR
@@ -277,7 +283,7 @@ vec3 air(vec3 o, vec3 v, float t) {
     { vec3 p = o + v * t; float lay = 0.11 / max(abs(v.y), 0.022) * exp(-max(p.y, 0.0) / 0.11) * smoothstep(6.0, 12.0, t); vec3 light = vec3(0.0); if (lay > 0.001) { for (int k = 0; k < 4; ++k) { if (k == 2) continue; vec3 to = LAMP[k].at - p; light += LIT(k) * LAMP[k].size * LAMP[k].size / (dot(to, to) + 3.0); }
         sum += light * lay * 55.0 * (0.25 + 1.5 * smoothstep(0.35, 0.75, 0.6 * vnoise(p.xz * vec2(1.6, 0.9) + vec2(0.3, 0.1) * SPRAY_CLOCK) + 0.4 * vnoise(p.xz * vec2(5.0, 2.0) - 0.5 * SPRAY_CLOCK))); } }
     float flat_ = max(length(v.xz), 1e-3), held = mix(1.0, mix(0.40, 1.0, smoothstep(-0.128, -0.088, v.x / flat_)) * mix(1.0, 0.62, smoothstep(0.08, 0.16, v.x / flat_)), smoothstep(-0.050, -0.012, v.y) * smoothstep(0.38, 0.28, v.y / flat_) * smoothstep(9.0, 13.0, t));      // the walls keep the light at the end from the air before them
-    return vec3(0.00390, 0.00565, 0.00660) * (1.0 - exp(-0.17 * max(t - 12.0, 0.0))) * (1.0 - 0.85 * smoothstep(20.0, 30.0, t)) + held * sum * 0.00020 * vec3(0.93, 0.99, 1.03) + held * (0.95 * mist(o, v, t) + 0.36 * mix(0.55, 1.0, smoothstep(19.0, 26.0, t)) * spray(o, v, t)) * vec3(0.78, 0.97, 1.06);
+    return vec3(0.00390, 0.00565, 0.00660) * (1.0 - exp(-0.17 * max(t - 12.0, 0.0))) * (1.0 - 0.85 * smoothstep(20.0, 30.0, t)) + 0.82 * roofs(o, v, t) * night(v) + held * sum * 0.00020 * vec3(0.93, 0.99, 1.03) + held * (0.95 * mist(o, v, t) + 0.36 * mix(0.55, 1.0, smoothstep(19.0, 26.0, t)) * spray(o, v, t)) * vec3(0.78, 0.97, 1.06);
 }
 vec3 clear(float t) { return vec3(exp(-0.012 * t - 0.014 * max(t - 20.0, 0.0))); }
 vec3 farLights(vec3 o, vec3 v, float t) { return vec3(0.0); }

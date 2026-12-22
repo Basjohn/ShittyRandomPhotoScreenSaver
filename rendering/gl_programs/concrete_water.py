@@ -410,7 +410,7 @@ void main() {
         c = c * exp(-0.010 * haze * away) + hangs * 0.75 * haze * vec3(1.0, 1.0, 0.9);
     }
     { vec3 v = viewRay(px), o = u_street_eye.xyz, cones = shafts(o, v, skin.w) * 1.9, lit = hangs * 0.26 * VEIL + cones; float grey = dot(lit, vec3(0.33)), cone_ = smoothstep(0.30, 0.72, dot(cones, vec3(1.0)) / max(dot(lit, vec3(1.0)), 1e-5)) * smoothstep(0.012, 0.060, grey);
-        rain = vec4(1.05 * mix(lit * vec3(1.0, 1.12, 1.5), grey * vec3(0.93, 1.0, 1.07), mix(0.97, 0.22, cone_)) + VEIL * (vec3(0.0006, 0.0007, 0.0008) + vec3(0.0024, 0.0025, 0.0025) * smoothstep(9.0, 3.0, skin.w)) + min(c, vec3(0.6)) * 0.30, 1.0);      // what a falling streak shows here (FALL_GLSL)
+        rain = vec4(1.05 * mix(lit * vec3(1.0, 1.12, 1.5), grey * vec3(0.93, 1.0, 1.07), mix(0.97, 0.22, cone_)) + VEIL * (vec3(0.0006, 0.0007, 0.0008) + vec3(0.0024, 0.0025, 0.0025) * smoothstep(9.0, 3.0, skin.w)) + min(c, vec3(0.6)) * 0.30 + (STANDING > 0.0 ? vec3(0.0070, 0.0093, 0.0108) * smoothstep(34.0, 60.0, skin.w) : vec3(0.0)), 1.0);      // what a falling streak shows here (FALL_GLSL)
         // spray off the stones drifts through the near street too: low, in slow banks
         float t = min(skin.w, 9.0); vec3 p = o + v * t; vec2 q = p.xz * 0.55 + vec2(0.10, 0.03) * u_water.x; float bank = smoothstep(0.30, 0.75, 0.6 * vnoise3(vec3(q, 0.10 * u_water.x + p.y * 0.8)) + 0.4 * vnoise3(vec3(q * 2.6 + 7.0, 0.17 * u_water.x + p.y * 1.9)));
         c += GREY * mix(vec3(0.0110, 0.0108, 0.0100), vec3(0.0085, 0.0135, 0.0170), smoothstep(-0.25, 0.35, px.x)) * (0.12 + 0.95 * bank) * exp(-1.1 * max(p.y, 0.0)) * (1.0 - exp(-0.22 * t)) * (0.35 + 0.65 * u_water.y) * smoothstep(0.0, 0.3, haze + 0.15) * smoothstep(60.0, 9.0, skin.w); }
