@@ -380,17 +380,23 @@ light shafts 7, rooting 7.5, plant colour 6.5, blades and shadows 6, caustics 5.
   against 5.00 units of the world a unit of travel), to the right where it went left. Bubbles fade in clear of the ledge
   and are never cut by it. The light net on the ledge was slowed and turned with the surface. **The valley has the same
   disagreement** (its kelp leans right, its surface goes left): left as it is, so its presets keep their pictures.
-- [ ] **Caustics**: a closed net of equal cells reads as cracked tile. Broken, clustered light, scale that varies, whole
-  quiet regions.
-- [ ] **Water surface**: busy speckle. A few large bright windows in calm dark water, longer swells; not flat grey
-  patches.
-- [ ] **The stand's silhouette and its shadow**: separate ribbons with repeated pinched twists, two or three tips
-  leaving the top of the frame, fewer near-black patches (1230, 790); the shadow then fans to the lower right instead of
-  lying in level bands.
-- [ ] **Front ledge**: crisp, layered, undercut and warm; the second stage's pitting back; the serrated fold at (830,
-  2060) gone.
-- [ ] **Hero bubble** about 11 % of the frame's width, against dark water; bead columns fewer, clumped, spreading at the
-  surface.
+- [~] **Caustics** (22 Dec, a candidate): the light is traced through the surface's own waves (`sunGathered`), so it
+  comes in broken threads and bunches with calm ground between them; the closed net is gone. Fainter on the whole than
+  the plate's.
+- [~] **Water surface** (22 Dec, a candidate): longer swells (`shelfSwell`), and the sky seen only through faces turned
+  to the eye past water's mirror angle. A few bright windows in calm water, no speckle. The plate's upper right is
+  darker.
+- [~] **The stand's silhouette and its shadow** (22 Dec, a candidate): blades roll past edge-on, each at its own rate,
+  so they pinch and open along their length; one or two tips leave the top of the frame, not two or three. The shadows
+  are separate lenses, one group up the ledge and one to the lower right. The stand is still fuller than the plate's.
+- [~] **Front ledge** (22 Dec, partly done): larger blocks with worn lips and a warmer stone; the serrated fold is gone.
+  It came from sides so steep that they crossed about one cell of the ground's grid. **Still short of the plate**: no
+  undercut (a height for each place cannot hold one), little layering, and the pitting is still faint.
+- [~] **Hero bubble and bead columns** (22 Dec, a candidate): one of about 9 % of the frame's width against dark water
+  at the still's moment, not 11; fewer, looser columns. How large and where is the music's and the moment's. **For the
+  audit to judge**: under the loudest test music a bubble over 3 units in radius is alive in all of 161 frames, against
+  34 with the old values (the largest 5.1 units, against 3.1); on the screen it passes as an arc near the eye now and
+  then.
 - [~] **Water Surface no longer changes what the bubbles mirror on the shelf** (22 Dec): the cube has the shelf's own
   water, wavelets whatever the stored style; tested.
 - [~] **Shadow taps on blades and stalks follow 3D Detail** (22 Dec): at the lowest tier 6 look the same as 16 at 3x.
@@ -401,4 +407,6 @@ light shafts 7, rooting 7.5, plant colour 6.5, blades and shadows 6, caustics 5.
   number: a black pixel, or a hole in a bead. Capped (`glassLean`, tested); the same in the kelp's and rock's wet shine
   and in the mist's haze. **Not fixed, other modes'**: the same form in `scene3d.py` (`sceneShade`,
   `sceneEnvironmentLight`) and `extruded_spectrum_program.py` (its `fresnel`).
-- [ ] A pale shell stands outside the block's right edge, seen from behind (`from_behind.png`).
+- [ ] A pale shell stands outside the block's right edge, seen from behind. Looked at on 22 Dec and left: only a view
+  turned right round shows it. It is neither the lens (the same with Aperture at 0) nor the edge's own winding (the same
+  with a straight one), but far rock in the haze beyond the near corner; which rock was not found (`from_behind.png`).

@@ -23,7 +23,7 @@ SUN_WIDTHS = (0.002, 0.032)
 #: The bright water stands nearer the middle of the view than the sun that casts: turned this far round (degrees) and as
 #: low as this share of its height. With the one sun of a real scene in the frame, every shadow runs at the eye; the
 #: ledge's picture has the glare in one corner and the shadows across it.
-GLARE_TURN, GLARE_HEIGHT = 60.0, 0.62
+GLARE_TURN, GLARE_HEIGHT = 36.0, 0.62
 #: The surface's pace here, of the scene's own.
 SURFACE_PACE = 0.6
 #: The current's way where the stream rises straight up (x right, z toward the home view).

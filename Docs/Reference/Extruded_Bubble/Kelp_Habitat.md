@@ -192,6 +192,14 @@ Light the valley is drawn. The habitat's own texts are used with these parts of 
   seen low over the ledge that is a bundle of lines. So each plant's shadow turns its own way round its foot
   (`SHADOW_FAN`) and each blade's is wider than the blade, in lenses (`SHADOW_BROAD`). Both start from nothing at the
   foot.
+- **The light on the ledge** (`sunGathered`) is the sun's, bent by the surface's waves: nine of them, solved in two
+  steps, brighter where rays that entered apart land together. Where it was gathered deep it comes in bunches, elsewhere
+  as an even light. It is the shelf's own; the valley keeps `waterCaustics`.
+- **The surface seen from below** (`shelfSwell`) is seven octaves of long swell. The sky comes through only where a face
+  is turned to the eye past the angle at which water mirrors, judged on a calmer copy of the waves so that chop breaks a
+  window's edge and does not cut it up. All else mirrors the water and the ledge.
+- **A broken side's slope** (`SHELF_CLIFF`) must cross two or three cells of the ground's grid or more. A steeper one is
+  drawn as teeth wherever its edge runs across the cells.
 - **The depth map** (2048 x 2048 at High 3D Detail, 1024 at the lowest, its taps fewer too; `shelf_map`) takes the place
   of the light grid. Two passes draw the same bent stalks and blades from the sun. The rock reads it twice, once
   compared and once for how far off the blade stands, so an edge widens with that distance; blades and stalks compare
