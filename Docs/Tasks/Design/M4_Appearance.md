@@ -73,8 +73,13 @@ that proof.
 | `text.tone` | `auto` (from the card's ink and surface) | |
 
 `<card>` is `clock`, `weather`, `media`, `reddit`, `gmail`, `feeds`, `steam`, `system_stats` or `system_audio_osd`.
-The Context Menu and the Visualizer card follow `card.material`; the Visualizer's own frame geometry is not a theme
-value. The two fullscreen Now Playing fill biases stay neutral user adjustments and are no role.
+The Volume OSD has no guard role: its card takes no material. The Context Menu and the Visualizer card follow
+`card.material`; the Visualizer's frame also follows `card.border.width` and `border.shown`, and its corners are not
+a theme value. The two fullscreen Now Playing fill biases stay neutral user adjustments and are no role. Fonts are
+user settings per widget and no renderer reads a theme font, so typography has no role either.
+
+A **guard** is the legibility layer a material face holds under its text. The fullscreen Control Bar draws no
+material, so its guard has nothing to draw there.
 
 **Colours keep their one table** (`ui/widget_visual_roles.py`). Its `local.*` ends are today's effective values: Control
 Bar surface `card` fill at alpha 150-235 and outline white at 85, volume track, fill and outline, seek track, fill, glow
@@ -93,17 +98,25 @@ read:
 - `SettingsThemeSpec` for the native Settings window and `WidgetThemeSpec` for the Quick scene. They stop being authored
   things and become projections. A third pair of record types beside them would have been the parallel system this task
   forbids, and would have touched about forty readers for no gain.
-- Every role is resolved when the projection is made. A renderer reads `theme.value("media.card.corners")`: one lookup
-  and no chain. The colour table is flattened in the same step: each role maps to its colour or to its `local.*` end.
+- Every role that is not a colour is resolved when the projection is made. A renderer reads
+  `theme.value("media.card.corners")`: one lookup and no chain. A colour's route through its table is found the
+  first time it is asked and kept with the theme, which never changes.
 - Style builds read these values on a theme or settings change only. Nothing is read per frame.
 
-**One authority.** `ui/appearance_active.py` holds the active document. `activate_appearance` resolves both projections
-before it publishes either, publishes Settings then Widgets, and puts both back if any listener fails. The two existing
-setters replace one scope of the active document through it, so linked, independent and Custom selections all pass the
-same gate, and an unchanged scope notifies nobody.
+**One authority.** Each projection lives with its readers (`ui/settings_theme_runtime.py`,
+`ui/widget_theme_active.py`), which own the subscriptions. `ui/appearance_active.py` owns the pair:
+`activate_appearance` resolves both projections before it publishes either, publishes Settings then Widgets, and puts
+Settings back if a Widget listener fails. An unchanged scope notifies nobody. The selection code of today still sets
+one projection at a time; `get_active_appearance` is then the document that draws the active pair. Section 3 makes
+`activate_appearance` the only way in.
 
-**The feed.** `appearance_from_specs` makes a document from today's pair. Values equal to what the role would inherit
-are left out. The feed goes when section 3 has converted the stored themes.
+**The feed.** The `.srtheme` and `.srwtheme` readers keep their files and lose their rules: they build the document's
+scopes, which check themselves, and project them. `appearance_from_projections` makes the document of a pair, leaving
+out values equal to what the role would inherit. Both go when section 3 has converted the stored themes.
+
+**The user's part and the theme's part** of the Settings window (density, borders) are kept apart in
+`core/settings/surface_opacity.py` and `core/settings/surface_borders.py`; what is drawn is their combination, so a
+theme that is only previewed never picks up the active theme's values.
 
 **Loader.** `load_appearance_file` reads a whole document or refuses it with the path of the fault. The old writers
 refuse a projection that carries values their file format cannot hold, so nothing is dropped silently.
@@ -118,33 +131,45 @@ catalogue beside two live ones.
 
 ## 1. Establish the effective baseline
 
-- [ ] Trace `ui/settings_theme_spec.py` and `ui/widget_theme_spec.py` through their IO, catalogues, selection
+- [~] Trace `ui/settings_theme_spec.py` and `ui/widget_theme_spec.py` through their IO, catalogues, selection
   and runtime projections. Inventory callers of linked/independent selection, Custom, favourites, generators,
   packaging, reset and import. Use the [colour inventory](../../Audits/Theme_Hardcoded_Colour_Inventory_2026-12-05.md)
   to check actual paint ownership, including overrides and alpha, before assigning missing roles.
-- [ ] Capture before pixels for Settings, ordinary widgets, Media card, Control Bar, volume child, Context Menu
+  **22 Dec:** traced; the owners that go are listed under *To retire* above.
+- [~] Capture before pixels for Settings, ordinary widgets, Media card, Control Bar, volume child, Context Menu
   and fullscreen overlays on real bright/dark backdrops at 100% and 150% DPR. Include dark, light, flat and
   material cases. Retain resolved values, projection/capture counts and change timing alongside the frames.
+  **22 Dec:** taken before any product edit (evidence `themes/m4_stage_one`). Change timing not measured: the machine
+  was in use.
 
 ## 2. Resolve one schema into two projections
 
-- [ ] Define one typed versioned document, catalogue, selected ID and whole-document loader. Preserve separate
+- [~] Define one typed versioned document, catalogue, selected ID and whole-document loader. Preserve separate
   Settings and Widget authoring scopes. Include face and border colours/materials, independent transparency
   biases, thickness, four corner radii with concentric inner edges, typography, contrast and per-scope border
   preference. Give each eligible surface an inheritable legibility guard. Keep Media card and child differences.
-- [ ] Resolve theme default, role and optional element specificity on load/change. Admit sub-semantics only if
+  **22 Dec:** built, except the catalogue and the selected ID, which arrive with section 3 (built now they would be a
+  third catalogue). Typography has no role: fonts are user settings and no renderer reads a theme font.
+- [~] Resolve theme default, role and optional element specificity on load/change. Admit sub-semantics only if
   the render path reads flat values with no recurring lookup. Omit redundant authored overrides. Apply neutral
   user Style Overrides as inheritance and nonzero relative biases exactly once. Inspect
   `core/settings/surface_opacity.py`, `ui/settings_surface_composition.py` and
   `rendering/quick/widgets/theme_projection.py`. Reject malformed roles, types and impossible values atomically.
-- [ ] Seed missing Control Bar, volume, branded header, seek track/fill, `overlay.control.*` and `overlay.paused`
+  **22 Dec:** built. Redundant values are left out of a document; the redundant colours in today's files go when the
+  catalogue is regenerated.
+- [~] Seed missing Control Bar, volume, branded header, seek track/fill, `overlay.control.*` and `overlay.paused`
   values from actual output. Preserve both fullscreen fill biases as neutral adjustments. Migrate volume
   outline width to `media.volume.outline.width` for both strokes, inheriting the existing 2.5 logical px
   baseline when untouched. Preserve explicit non-default widths including zero. Check alignment sides and
   material alpha. Retire unused System Stats `metric_surface_color` and its role after verifying tile_wash.
-- [ ] Prove before/after neutral pixels **before** colour changes. Exercise an authored role, a single child,
+  **22 Dec:** built. The missing colours keep their `local.*` default (*Colours keep their one table* above): writing
+  them as fixed colours would repaint everyone who edited a swatch.
+- [~] Prove before/after neutral pixels **before** colour changes. Exercise an authored role, a single child,
   independent guards, mixed radii, nonzero biases and hot swaps. Confirm unaffected siblings, correct native
   corners, documented material failure behaviour and no extra underlay capture or renderer.
+  **22 Dec:** resolved values and pixels equal, exercised as listed by `tests/test_appearance_theme.py` and
+  `tests/test_surface_material_style.py`. The Settings window's native corners were not rechecked on a real desktop;
+  no code that draws them changed.
 
 ## 3. Migrate and activate transactionally
 
