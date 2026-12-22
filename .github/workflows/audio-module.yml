@@ -11,8 +11,6 @@ name: Audio module
 run-name: SRPSS native native/audio (${{ inputs.target }}-${{ inputs.token }})
 
 on:
-  push:
-    branches: [worktree-agent-ac267c238743a6e7e]
   workflow_dispatch:
     inputs:
       commit:
@@ -40,7 +38,6 @@ jobs:
   build:
     # Ubuntu 22.04: its glibc 2.35 is the oldest the module supports.
     runs-on: ${{ inputs.target == 'audio_module_linux' && 'ubuntu-22.04' || 'windows-2025' }}
-    if: github.event_name == 'workflow_dispatch'
     timeout-minutes: 45
     defaults:
       run:
