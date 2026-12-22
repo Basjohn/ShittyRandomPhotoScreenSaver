@@ -8,10 +8,12 @@ from rendering.gl_programs.concrete_street import LAMPS, MIRROR_WIDER, STREET_GL
 
 #: The music's heavy drops: world x and z, how strong (0 none), seconds old.
 STRIKES = 16
+#: The voice's waves: seconds old, how strong (0 none), a number of its own, 0.
+WAVES = 8
 SAMPLERS = ("uStreet", "uSkin", "uReachA", "uReachB", "uMirror", "uProgress")
 #: Water: the clock, how hard it rains, how stirred it is, how much haze hangs in the street. Pour: how much the pipe gives, how much steam
-#: the grate. Levels: each lamp's.
-WATER_MEMBERS = f"vec4 u_water; vec4 u_pour; vec4 u_lamp_levels[{LAMPS // 4}]; vec4 u_strikes[{STRIKES}];"
+#: the grate, how much brighter the falling rain glitters. Levels: each lamp's.
+WATER_MEMBERS = f"vec4 u_water; vec4 u_pour; vec4 u_lamp_levels[{LAMPS // 4}]; vec4 u_strikes[{STRIKES}]; vec4 u_waves[{WAVES}];"
 PLACES_GLSL = """
 // The pipe's water: where it leaves the lip and which way, where it lands, over the kerb, along the gutter, into the grate.
 const vec3 LIP = vec3(-0.436, 0.31, 2.871), LIP_WAY = vec3(0.627, -0.545, -0.556), GRATE = vec3(1.257, -0.04, 2.175);
@@ -31,7 +33,7 @@ vec3 ring(vec2 q, float age, float size, float px) {
     float turn_ = atan(q.y, q.x), r = length(q) * (1.0 + 0.05 * sin(turn_ * 3.0 + size * 90.0) + 0.03 * sin(turn_ * 5.0 - size * 40.0)), speed = 0.26 + 0.6 * size, front = speed * age, wide = 0.012 + 0.10 * front;
     float behind = front - r; if (behind < -0.02 || behind > 0.05 + 0.75 * front) return vec3(0.0);
     float len = 0.020 + 0.050 * size + 0.030 * front, k = 2.0 * PI / len;
-    float seen = 1.0 - smoothstep(0.12, 0.34, px / len);
+    float seen = 1.0 - smoothstep(0.08, 0.24, px / len);
     float shape = smoothstep(-0.006, 0.006, behind) * exp(-behind / (0.22 * front + 0.010));
     float high = size * 1.35 * exp(-age * 2.4) * smoothstep(0.0, 0.03, age) / sqrt(1.0 + r * 22.0);
     high *= shape; return vec3(q / max(r, 1e-4) * cos(k * behind) * high * seen, 0.0);
@@ -69,6 +71,27 @@ vec3 strikeSlope(vec2 p, float px) {
     for (int i = 0; i < STRIKES; ++i) { vec4 one = u_strikes[i]; if (one.z <= 0.0) continue; vec2 q = p - one.xy; if (dot(q, q) < 1.4) s += ring(q, one.w, 0.45 * one.z, px); }
     return s;
 }
+// What is finer than a pixel still glints: each small patch of water, about a pixel's own, leans by as much as those waves
+// would have it, now this way, now that. Patches keep their place on the road, so nothing swims.
+vec2 glint(vec2 p, float px, float slope2) {
+    float level = log2(max(px, 1e-4) * 1.5), o = floor(level), part = level - o; vec2 s = vec2(0.0), side = vec2(cos(u_street_aim.x), -sin(u_street_aim.x)), q = vec2(dot(p, side), dot(p, vec2(-side.y, side.x)));
+    for (int i = 0; i < 2; ++i) {
+        vec2 cell = exp2(o + float(i)) * vec2(0.30, 1.0); vec3 h = h3(ivec3(ivec2(floor(q / cell + 0.5 * float(i))), 300 + int(o) + i));
+        s += (h.xy - 0.5) * 3.4 * cos(6.2832 * h.z * 9.0 + u_water.x * (2.5 + 7.0 * h.z)) * sqrt(i == 0 ? 1.0 - part : part);
+    }
+    return s * sqrt(slope2);
+}
+// The voice: a wave a syllable, born among the far columns and running to the eye, so that every column bends as it passes.
+vec3 voiceSlope(vec2 p, float px) {
+    vec3 s = vec3(0.0); vec2 q = p - u_street_eye.xz; float far = length(q); q /= max(far, 1e-3);
+    for (int i = 0; i < WAVES; ++i) {
+        vec4 one = u_waves[i]; if (one.y <= 0.0) continue;
+        float front = (0.7 + 9.0 * exp(-1.9 * one.x)) * (1.0 + 0.16 * (vnoise(p * 0.55 + one.z * 7.0) - 0.5)), wide = 0.05 + 0.055 * front, x = (far - front) / wide; if (abs(x) > 4.0) continue;
+        float high = one.y * 0.055 * smoothstep(1.7, 0.9, one.x) * exp(-0.5 * x * x), seen = 1.0 - smoothstep(0.3, 1.2, px / wide);
+        s += vec3(q * high * cos(2.6 * x) * seen, 0.25 * high * high * (1.0 - seen * seen));
+    }
+    return s;
+}
 vec3 shiver(vec2 p, float px) {     // the water's skin under wind and drizzle: waves of every length from every side, each in patches of its own
     vec3 s = vec3(0.0); float len = 0.55, a = 0.0085;
     for (int i = 0; i < 8; ++i) { float th = float(i) * 2.399 + 0.6 + 1.1 * (vnoise(p * 0.7 / len + float(i) * 5.0) - 0.5); vec2 d = vec2(cos(th), sin(th)); float k = 2.0 * PI / len, w = sqrt(9.81 * k + 7.3e-5 * k * k * k), patch_ = smoothstep(0.25, 0.75, vnoise(p * 0.45 / len + float(i) * 3.7 + 0.1 * u_water.x));
@@ -100,7 +123,7 @@ def water_text() -> str:
     return ("#version 440\n#define STREET_VOLUME\nlayout(location = 0) in vec2 v_uv;\nlayout(location = 0) out vec4 colour;\n"
             "layout(std140, binding = 0) uniform ConcreteWater { " + VIEW_MEMBERS + " " + WATER_MEMBERS + " };\n"
             + "".join(f"layout(binding = {n + 1}) uniform sampler2D {name};\n" for n, name in enumerate(SAMPLERS))
-            + f"const int STRIKES = {STRIKES};\nconst float WIDER = {MIRROR_WIDER!r};\n" + VIEW_GLSL + STREET_GLSL + RINGS_GLSL + """
+            + f"const int STRIKES = {STRIKES}, WAVES = {WAVES};\nconst float WIDER = {MIRROR_WIDER!r};\n" + VIEW_GLSL + STREET_GLSL + RINGS_GLSL + """
 // The kept light of a place; while it has few samples, shared with neighbours on the same thing.
 void kept(ivec2 at, vec4 skin, float young, out vec4 street, out vec4 ra, out vec4 rb) {
     street = texelFetch(uStreet, at, 0); ra = texelFetch(uReachA, at, 0); rb = texelFetch(uReachB, at, 0);
@@ -123,7 +146,8 @@ void main() {
         vec4 ra = reachA / street.a, rb = reachB / street.a; float t = skin.w;
         vec3 v = viewRay(px), eye = u_street_eye.xyz, p = eye + v * t;
         float foot = t / size.x / u_street_eye.w, fine = mix(foot, foot / max(-v.y, 0.03), 0.8), film = skin.z;
-        float deep = mix(0.25, 1.0, film); vec3 water = (rainSlope(p.xz, fine) + runSlope(p.xz, fine) + strikeSlope(p.xz, fine) + shiver(p.xz, fine) + uneven(p.xz, fine) * vec3(0.75 + 0.45 * u_water.zz, 1.0)) * vec3(vec2(deep), deep * deep);
+        float deep = mix(0.25, 1.0, film); vec3 water = (rainSlope(p.xz, fine) + runSlope(p.xz, fine) + strikeSlope(p.xz, fine) + voiceSlope(p.xz, fine) + shiver(p.xz, fine) + uneven(p.xz, fine) * vec3(0.75 + 0.45 * u_water.zz, 1.0)) * vec3(vec2(deep), deep * deep);
+        water.z += 0.0003 * deep * deep * smoothstep(0.004, 0.03, fine); water.xy += glint(p.xz, fine, 0.75 * water.z); water.z *= 0.35;
         vec3 n0 = vec3(skin.x, sqrt(max(1.0 - dot(skin.xy, skin.xy), 0.0)), skin.y), n = normalize(mix(n0, vec3(0, 1, 0), 0.86 * film) - vec3(water.x, 0.0, water.y));
         if (dot(n, v) > -0.02) n = normalize(n - v * (dot(n, v) + 0.02));
         float a = mix(0.19, 0.095, film); a = sqrt(max(a * a * a * a, 0.000036) + 2.0 * water.z); float nv = max(dot(n, -v), 0.02);

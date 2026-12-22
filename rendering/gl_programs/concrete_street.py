@@ -360,6 +360,9 @@ Stuff stuffAt(vec3 p, inout int id, float t) {
             if (open_ && s.normal.z < -0.5) {
                 float glass = smoothstep(0.0, 0.05, 1.9 - shop.x) * smoothstep(0.0, 0.05, 0.98 - abs(shop.y)) * smoothstep(0.03, 0.06, abs(abs(p.x - 19.3) - 0.63));
                 s.colour *= 0.6; s.glow = AMBER * vec3(1.0, 1.45, 2.6) * glass * (0.30 + 0.9 * exp(-1.4 * shop.y * shop.y - 0.25 * shop.x * shop.x)) * (0.55 + 0.6 * vnoise(p.xy * vec2(3.1, 2.3))) * smoothstep(-0.95, -0.35, shop.y + 0.3 * vnoise(vec2(p.x * 3.7, 1.0)));
+                float shelf = smoothstep(0.03, 0.0, abs(fract(shop.y / 0.42) - 0.5) * 0.42 - 0.025) * step(0.7, shop.x), wares = step(0.45, h3(ivec3(int(floor(p.x * 7.0)), int(floor(shop.y / 0.42 + 0.5)), 77)).x) * smoothstep(0.10, 0.25, fract(shop.y / 0.42 + 0.5)) * step(0.7, shop.x);
+                vec2 who = vec2(p.x - 19.15, p.y - 0.75); float someone = max(smoothstep(0.03, 0.0, length((who - vec2(0.0, 0.62)) * vec2(1.0, 0.85)) - 0.11), smoothstep(0.03, 0.0, length(max(abs(who - vec2(0.0, 0.1)) - vec2(0.10, 0.30), 0.0)) - 0.09));
+                s.glow *= (1.0 - 0.6 * shelf) * (1.0 - 0.55 * wares) * (1.0 - 0.85 * someone);
                 s.glow += COOL * vec3(0.4, 0.8, 1.0) * 0.9 * smoothstep(0.05, 0.0, abs(p.y - 2.86) - 0.07) * smoothstep(0.1, 0.0, shop.x - 1.5) * step(0.32, fract(p.x * 1.9 + 0.7 * vnoise(vec2(p.x * 6.0, 3.0))));      // its sign, too far to read
             }
             if (!open_ && h.x > 0.76 && p.y > 1.2 && abs(s.normal.y) < 0.5) s.glow = in_ * mix(AMBER * vec3(1.0, 1.25, 1.8), COOL, step(0.62, h.y)) * (0.25 + 1.3 * h.z * h.z);
@@ -454,7 +457,7 @@ vec3 trace(vec3 o, vec3 v) {
             vec3 to = LAMP[i].at - p; float far = length(to), c1 = coneOf(i, p), c = 1.0 - rnd() * c1, e = sqrt(max(1.0 - c * c, 0.0)), r = rnd() * 2.0 * PI;
             vec3 w = frame(to / far) * vec3(e * cos(r), e * sin(r), c); float pb, pl = 1.0 / (2.0 * PI * c1);
             vec3 f = skinLight(q, v, w, pb); if (max(f.x, max(f.y, f.z)) <= 0.0 && !(hop == 0 && gLive > 0.0)) continue;
-            float t2; if (seek(p, w, far - 0.45, t2) && t2 < far - 0.5) continue;
+            float t2, past = hop == 0 && id == WALL && p.z > 3.5 ? 1.2 : 0.0; if (seek(p + w * past, w, far - 0.45 - past, t2) && t2 < far - 0.5 - past) continue;      // the near post draws no ruled line on the pier
             if (hop == 0) gReach[i] = 4.0;
             vec3 add = through * f * LAMP[i].light * clear(far) / (pl + pb) * (hop == 0 ? 4.0 : float(LAMPS));
             sum += tame(add, hop == 0 ? 400.0 : 3.0);
@@ -541,7 +544,7 @@ void main() {{
         if (t0 < 60.0) {{ c = trace(o, v); away = gSkin.w; }} else c = sky(v);
     }}
     if (any(isnan(c)) || any(isinf(c))) c = vec3(0.0);
-    vec4 light = vec4(tame(c, 20.0), away); if (turn > 0) light = mix(imageLoad(uMirror, at), light, 1.0 / float(turn + 1));
+    vec4 light = vec4(tame(c, 1.1), away);      // a lamp's own hood would lie on the road as one smooth blob if (turn > 0) light = mix(imageLoad(uMirror, at), light, 1.0 / float(turn + 1));
     imageStore(uMirror, at, light);
 }}
 """

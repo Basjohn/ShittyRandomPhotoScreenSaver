@@ -57,7 +57,7 @@ void main() {
     float bold = mix(0.35, 2.3, pow(way_.x, 5.0)) * mix(0.35, 1.25, curtain);
     vec3 way = normalize(vec3(0.05 + 0.05 * (curtain - 0.5) + 0.07 * (way_.y - 0.5), -1.0, 0.02 + 0.06 * (way_.z - 0.5))), q = p - way * pace * mix(0.006, 0.026, r.z * r.z), v = p - u_street_eye.xyz; float far = length(v); v /= far;
     float thin = stroke(pixelOf(q), pixelOf(p), mix(0.0007, 0.0014, r.y) / far * u_street_eye.w * u_street_size.x);
-    vLight = vec4(dropLight(p, v, vec4(1.0), vec4(1.0)) * thin * shown * bold * 0.75 * smoothstep(0.7, 1.8, away) * clear(far), far);
+    vLight = vec4(dropLight(p, v, vec4(1.0), vec4(1.0)) * thin * shown * bold * (0.75 + 1.5 * u_pour.z * step(0.6, way_.z)) * smoothstep(0.7, 1.8, away) * clear(far), far);
 }
 """
 _SPLASHES = """
@@ -87,13 +87,13 @@ void main() {
     if (part == 0) {      // a low veil of spray, wider than it is high, gone first
         float up = mix(0.014, 0.042, r.x) * strong * sqrt(t) * (1.6 - 0.6 * t), wide = mix(0.014, 0.036, r.y) * strong * (0.6 + sqrt(t)); vec2 a = pixelOf(foot);
         float thin = stroke(a, a - vec2((r.z - 0.5) * wide * scale, up * scale), wide * scale); vPlace.z = 1.0;
-        vLight = vec4(light * thin * (whole < first + POUR_SPLASHES ? 1.3 : 0.45) * max(1.0 - t, 0.0) * smoothstep(0.0, 0.15, t), skin.w); return;
+        vLight = vec4(light * thin * (whole >= first && whole < first + POUR_SPLASHES ? 2.4 : 0.45) * max(1.0 - t, 0.0) * smoothstep(0.0, 0.15, t), skin.w); return;
     }
     if (r.z > 0.35 + 0.5 * strong) { hide(); return; }      // some throw many, some hardly any
     float round_ = 2.0 * PI * (r.x + float(part) / float(PARTS)), out_ = mix(0.15, 0.75, r.y) * sqrt(strong), rise = mix(0.55, 1.75, r.z / (0.35 + 0.5 * strong)) * sqrt(strong);
-    vec3 way = vec3(cos(round_) * out_, rise, sin(round_) * out_), p = foot + way * age - vec3(0.0, 4.9 * age * age, 0.0), q = p - (way - vec3(0.0, 9.8 * age, 0.0)) * 0.009; if (p.y < foot.y) { hide(); return; }
-    float thin = stroke(pixelOf(q), pixelOf(p), mix(0.0009, 0.0030, r.x * r.y) * (0.7 + 0.5 * strong) * scale);
-    vLight = vec4(light * thin * 3.2 * smoothstep(2.2, 1.2, t), skin.w - 0.05);
+    vec3 way = vec3(cos(round_) * out_, rise, sin(round_) * out_), p = foot + way * age - vec3(0.0, 4.9 * age * age, 0.0), q = p - (way - vec3(0.0, 9.8 * age, 0.0)) * 0.005; if (p.y < foot.y) { hide(); return; }
+    float thin = stroke(pixelOf(q), pixelOf(p), mix(0.0012, 0.0034, r.x * r.y) * (0.7 + 0.5 * strong) * scale);
+    vLight = vec4(light * thin * 2.2 * smoothstep(2.2, 1.2, t), skin.w - 0.05);
 }
 """
 #: The pipe's water: strands of a falling sheet, each a strip of so many vertices.
@@ -117,7 +117,7 @@ void main() {
     float down = -LIP_WAY.y * v0, drop = LIP.y - 0.125, last = (sqrt(down * down + 19.62 * drop) - down) / 9.81, t = along * last, left = u_water.x - t;
     vec3 across = normalize(cross(LIP_WAY, vec3(0.0, 1.0, 0.0))), p = LIP + LIP_WAY * v0 * t - vec3(0.0, 4.905 * t * t, 0.0), way = LIP_WAY * v0 - vec3(0.0, 9.81 * t, 0.0);
     p += across * ((h.y - 0.5) * 0.070 * min(1.0, 0.4 + 0.6 * amount) + along * (0.022 * (vnoise(vec2(left * 13.0, float(k) * 7.0)) - 0.5) + 0.03 * (h.z - 0.5))) - vec3(0.0, 0.050 - 0.016 * float(k & 1), 0.0) * (1.0 - 0.3 * along);
-    vec3 v = normalize(p - u_street_eye.xyz), side = normalize(cross(way, v)); float wide = 0.030 * sqrt(min(amount, 1.6)) * sqrt(v0 / length(way)) * mix(0.7, 1.25, h.z) * (0.8 + 0.5 * vnoise(vec2(left * 21.0, float(k) * 3.0 + 40.0)));
+    vec3 v = normalize(p - u_street_eye.xyz), side = normalize(cross(way, v)); float wide = 0.036 * sqrt(min(amount, 1.6)) * sqrt(v0 / length(way)) * mix(0.7, 1.25, h.z) * (0.8 + 0.5 * vnoise(vec2(left * 21.0, float(k) * 3.0 + 40.0)));
     vec3 to = p + side * side_ * wide; vec2 px = viewPlace(to - u_street_eye.xyz) * u_street_size.x + 0.5 * u_street_size.xy;
     vAcross = vec3(side_, left, along); vAt = p; vSide = side; vPixel = px; gl_Position = uMatrix * vec4(px / u_street_size.xy * u_resolution, 0.0, 1.0);
 }
@@ -133,10 +133,10 @@ void main() {
     float u = clamp(vAcross.x + 0.9 * (ox - o), -1.0, 1.0); vec3 n = normalize(vSide * u + toward * sqrt(max(1.0 - u * u, 0.02)) + vec3(0.0, 1.6 * (oy - o), 0.0));
     float torn = vAcross.z * vAcross.z * 0.62 + 0.35 * (1.0 - min(u_pour.x, 1.0)), cover = smoothstep(torn - 0.10, torn + 0.14, o / 1.5 + 0.12) * smoothstep(1.0, 0.72, abs(vAcross.x));
     if (cover <= 0.004) discard;
-    vec3 got = texelFetch(uStreet, clamp(at + ivec2(n.xy * vec2(26.0, -26.0) * u_street_size.x / 2560.0), ivec2(0), most), 0).rgb * 0.8; float nv = max(dot(n, toward), 0.03), edge = fresnel(0.02, nv);
+    vec3 got = texelFetch(uStreet, clamp(at + ivec2(n.xy * vec2(26.0, -26.0) * u_street_size.x / 2560.0), ivec2(0), most), 0).rgb * 0.65; float nv = max(dot(n, toward), 0.03), edge = fresnel(0.02, nv);
     for (int i = 0; i < LAMPS; ++i) {
         vec3 to = LAMP[i].at - vAt; float d = length(to); to /= d; vec3 light = LAMP[i].light * u_lamp_levels[i >> 2][i & 3] * PI * pow(LAMP[i].size / d, 2.0), h = normalize(to + toward); float nl = max(dot(n, to), 0.0);
-        vec3 through = normalize(v - n * 0.42); got += light * 0.8 * (ggx(max(dot(n, h), 0.0), 0.16) * smith(nv, max(nl, 1e-3), 0.16) * fresnel(0.02, max(dot(h, to), 0.0)) * nl + 0.35 * pow(max(dot(through, to), 0.0), 22.0) + 0.006);
+        vec3 through = normalize(v - n * 0.42); got += light * 2.2 * (ggx(max(dot(n, h), 0.0), 0.16) * smith(nv, max(nl, 1e-3), 0.16) * fresnel(0.02, max(dot(h, to), 0.0)) * nl + 0.35 * pow(max(dot(through, to), 0.0), 22.0) + 0.006);
     }
     got += vec3(0.010, 0.014, 0.022) * edge; colour = vec4(got * clear(far) * cover, cover);
 }
