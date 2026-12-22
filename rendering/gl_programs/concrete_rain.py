@@ -100,14 +100,14 @@ void main() {
     if (part == 0 || part == 1 && SPLASH.z > 0.0) {      // a low veil of spray, wider than it is high, gone first
         float up = mix(0.014, 0.042, r.x) * strong * sqrt(t) * (1.6 - 0.6 * t), wide = mix(0.014, 0.036, r.y) * strong * (0.6 + sqrt(t)); vec2 a = pixelOf(foot);
         if (SPLASH.z > 0.0 && part == 0) { float flat_ = min(wide * scale * 1.5, 16.0 * u_street_size.y / 1080.0); float thin = stroke(a - vec2(flat_, 0.0), a + vec2(flat_, 0.0), 0.55 * u_street_size.y / 1080.0); vPlace.z = 0.3; vLight = vec4(light * thin * 1.5 * max(1.0 - t, 0.0), skin.w - 0.05); return; }      // the ring it breaks, seen from the side
-        float thin = stroke(a, a - vec2((r.z - 0.5) * wide * scale, up * scale), wide * scale * (SPLASH.z > 0.0 ? 0.7 : 1.0)); vPlace.z = 1.0;
-        vLight = vec4(light * thin * (SPLASH.z > 0.0 ? 0.30 : 0.20 / max(lit * 0.7, 1.0)) * max(1.0 - t, 0.0) * smoothstep(0.0, 0.15, t), skin.w); return;
+        float thin = stroke(a, a - vec2((r.z - 0.5) * wide * scale, up * scale), wide * scale * (SPLASH.z > 0.0 ? 0.5 : 1.0)); vPlace.z = 1.0;
+        vLight = vec4(light * thin * (SPLASH.z > 0.0 ? 0.15 : 0.20 / max(lit * 0.7, 1.0)) * max(1.0 - t, 0.0) * smoothstep(0.0, 0.15, t), skin.w); return;
     }
     if (r.z > 0.35 + 0.5 * strong) { hide(); return; }      // some throw many, some hardly any
     float round_ = 2.0 * PI * (r.x + float(part) / float(PARTS)), out_ = mix(0.15, 0.75, r.y) * sqrt(strong) * SPLASH.y, rise = mix(0.55, 1.75, r.z / (0.35 + 0.5 * strong)) * sqrt(strong) * (SPLASH.z > 0.0 ? 1.25 : 1.0);
     vec3 way = vec3(cos(round_) * out_, rise, sin(round_) * out_), p = foot + way * age - vec3(0.0, 4.9 * age * age, 0.0), q = p - (way - vec3(0.0, 9.8 * age, 0.0)) * mix(0.0015, 0.0060, r.y * r.y); if (p.y < foot.y) { hide(); return; }
     if (SPLASH.z > 0.0) light *= mix(0.25, 1.0, smoothstep(4.0, 7.5, skin.w));
-    if (whole >= first && r.y < SPLASH.z) { p.y = mix(foot.y, p.y, mix(0.35, 0.75, smoothstep(4.0, 9.0, skin.w))); q = foot + vec3(way.x, 0.0, way.z) * 0.012 + (p - foot) * smoothstep(0.35, 1.5, t); r.x *= 0.15; }
+    if (whole >= first && r.y < SPLASH.z) { p.xz = mix(foot.xz, p.xz, 0.22); way.xz *= 0.3; p.y = mix(foot.y, p.y, mix(0.35, 0.75, smoothstep(4.0, 9.0, skin.w))); q = foot + vec3(way.x, 0.0, way.z) * 0.012 + (p - foot) * smoothstep(0.35, 1.5, t); r.x *= 0.15; }
     float thin = stroke(pixelOf(q), pixelOf(p), mix(0.0009, 0.0034, r.x * r.y * r.y) * (0.75 + 0.45 * strong) * scale);
     vPlace.z = 0.3; vLight = vec4(light * thin * 1.5 * smoothstep(2.2, 1.2, t), skin.w - 0.05);
 }
