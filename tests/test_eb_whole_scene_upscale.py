@@ -99,6 +99,55 @@ def test_the_jitter_moves_raster_and_rays_together():
     assert {"habitat_u_projection", "backdrop_u_lens_shift", "specks_u_projection"} <= {n for n, *_ in entries}
 
 
+@pytest.mark.parametrize("method", [(), ("fsr",)])
+def test_last_frames_camera_is_never_jittered(method):
+    """The motion pass draws into a scaled target, so the step's jitter reaches every member it names there: last frame's
+    projection among them put the frame's jitter into every motion vector, and no history settled (22 Dec)."""
+    passes, _ = _built((4, True, False, "upscale", *method))
+    step = next(p for name, p in passes.items() if name in ("scene_dlss", "scene_fsr"))
+    assert step.jitter and [name for name, *_ in step.jitter if name.startswith("prev_")] == []
+
+
+@pytest.mark.parametrize("ground, flags", [("kelp", ()), ("shelf", ("shelf:map",)), ("shelf", ("shelf:none",))])
+def test_the_kelp_tells_the_upscaler_its_own_motion(ground, flags):
+    """The camera's motion first, then each kelp draw's own over it, as many leaves and stalks as the scene draws, before
+    the step that reads it; without a habitat or an upscale there is none."""
+    passes, _ = _built((4, True, False, *flags, "upscale"))
+    order = list(passes)
+    for name in ("leaf", "stem"):
+        moved, drawn = passes[f"kelp_move_{name}"], passes[f"kelp_{name}"]
+        assert moved.target == "motion" and moved.pack == _pack(f"eb_{ground}_move.frag")
+        assert (moved.geometry.vertices, moved.geometry.instances) == (drawn.geometry.vertices, drawn.geometry.instances)
+        assert order.index("scene_motion") < order.index(moved.name) < order.index("scene_dlss")
+    for variant in ((4, True, False, *flags), (4, False, False, "upscale")):
+        assert not [name for name in _built(variant)[0] if name.startswith("kelp_move")]
+
+
+def _pack(name):
+    from rendering.native.extruded_bubble_shaders import pack
+
+    return pack(name)
+
+
+@pytest.mark.parametrize("ground", ["kelp", "shelf"])
+@pytest.mark.parametrize("name", ["stem", "leaf"])
+def test_the_motion_runs_the_scenes_own_bend(ground, name):
+    """A stalk or leaf bends in the motion pass by the very text that bends it in the scene, once with each frame's
+    current: a second copy of the bend could part from the picture."""
+    from rendering.gl_programs import extruded_bubble_habitat as kelp
+    from rendering.gl_programs.extruded_bubble_motion import moving
+    from rendering.gl_programs.extruded_bubble_shelf import shelf_vertices
+
+    drawn = (kelp.HABITAT_SOURCES if ground == "kelp" else shelf_vertices())[f"{name}_vertex"]
+    text = moving(drawn)
+    body = drawn[drawn.index("void main() {") + len("void main() {"):]
+    assert body in text and text.count("kelpMain();") == 2
+    assert text.index("kelpNow = prev_habitat_u_kelp_current;") < text.index("kelpNow = uKelpCurrent;")
+    assert "uKelpCurrent." not in text                    # every bend reads the current of the run it is in
+    with pytest.raises(ValueError):
+        moving(drawn.replace("uKelpCurrent.x", "uKelpCurrent"))
+
+
 def test_vrs_and_the_upscale_are_told_apart():
     passes, targets = _built((4, True, False, "upscale"))       # upscale alone: no coarse rate anywhere
     assert all(getattr(p, "shading_rate", None) is None for p in passes.values())

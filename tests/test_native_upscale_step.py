@@ -87,7 +87,7 @@ def test_the_fsr_variant_parses_with_its_camera(core):
                                    built["images"], unread=built["unread"])
     step = next(p for p in _layout(core, json.loads(declared), packs)["passes"] if p["name"] == "scene_fsr")["upscale"]
     assert step["method"] == "fsr" and step["camera"] == "scene_motion.shells_u_projection"
-    assert step["jitter_sign"] == [1, -1]                 # FSR's camera offset, y-up clip space (measured, P4)
+    assert step["jitter_sign"] == [1, 1]                  # the camera's offset in render pixels, rows down, as DLSS's
     assert (step["colour"], step["depth"], step["motion"], step["out"]) == (
         "scene.colour", "scene.depth", "motion.colour", "upscaled.colour")
 
