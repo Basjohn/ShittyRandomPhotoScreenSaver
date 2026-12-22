@@ -91,6 +91,11 @@ composition still requires its own evidence; QWidget captures cannot certify Stu
 named-area crops at 3× or greater in both bordered/borderless modes over both dark and bright wallpapers before claiming
 the change accepted. Preserve the existing capture/display holds.
 
+**What is chosen stands out by its fill.** The sidebar's page and the pill of the open page differ from their neighbours
+by about 0.1 (light themes) to 0.14 and more in Oklab, in the theme's own hue, and the chosen row of an open list is the
+row its menus use; text on them keeps 4.5:1. The shipped pairs were lifted to this on 22 Dec; a theme's own choice is
+not checked.
+
 Shared combo/spin controls own row alignment. User-data combos use `StyledComboBox.use_bounded_width` and `widen_popup`
 for a bounded resting control and a screen-capped list that can show longer entries; models filled later must follow
 their existing change signals, without a timer. `ui/widgets/two_line_button.py::ThemeChoiceButton` owns the two-line
@@ -666,15 +671,17 @@ A disabled button's label takes the disabled action text in every role, beside i
 compact and Sources roles through their own rule, the standard role, plain buttons and popup buttons through the root
 sheet's `QPushButton:disabled` (a widget's own colour rule, such as the mode toggles', still wins).
 
-Popups are separate top-level windows and inherit nothing. `ui/styled_popup.py` applies the Settings root stylesheet
-and paints `PopupSurface`, so every popup, including the colour picker and account dialogs, takes the active theme's
-text, controls and border. A new dialog builds on `StyledPopup` (or those two pieces), never on a bare `QDialog` or
-`QMessageBox`. File and folder pickers stay native OS dialogs. Every Settings action button (tabs, popups, Guided
-Setup / Quick Start) uses the ordinary Settings button semantics (`control.button.surface` at rest, `hover_surface` on
-hover); there is no emphasis-pill style. A default button answers Enter but is never painted as a permanently filled
-pill, which reads as a stuck hover in themes that fill it. Navigation pills, mode toggles and the setup
-Enable/Disable All actions keep their own theme roles. Only
-warning, error and success popups show a glyph beside the title; a plain question or notice shows its title alone.
+Popups are separate top-level windows and inherit nothing. `ui/styled_popup.py` applies the Settings root stylesheet and
+paints `PopupSurface`, so every popup, including the colour picker and account dialogs, takes the active theme's text,
+controls and border. `_popup_body` makes that body with the room for its shadow, and the colour dialog stands in it too,
+in its own `color_picker.window` colour; the parts Qt draws itself (the strip beside the brightness slider, the
+swatches' frames) take the theme's colours from the dialog's style sheet. A new dialog builds on `StyledPopup` (or those
+two pieces), never on a bare `QDialog` or `QMessageBox`. File and folder pickers stay native OS dialogs. Every Settings
+action button (tabs, popups, Guided Setup / Quick Start) uses the ordinary Settings button semantics
+(`control.button.surface` at rest, `hover_surface` on hover); there is no emphasis-pill style. A default button answers
+Enter but is never painted as a permanently filled pill, which reads as a stuck hover in themes that fill it. Navigation
+pills, mode toggles and the setup Enable/Disable All actions keep their own theme roles. Only warning, error and success
+popups show a glyph beside the title; a plain question or notice shows its title alone.
 
 Bucket headers (`BucketToggle`, every collapsible bucket in Settings and the wizard) lay out their label exactly as Qt's
 tool-button label does (arrow box `iconSize.width + 4` by the content height, title after it) except that the title sits
@@ -825,9 +832,10 @@ across the row's free space.
 - **Autocomplete.** A `QCompleter` completes the last word and keeps the words before it. Its model is the tones,
   materials and colour families that occur in the loaded list, then the theme names
   (`ThemeListWidget.filter_vocabulary`), rebuilt when the list's themes change. The popup reuses
-  `COMBOBOX_POPUP_VIEW_STYLE`; as a translucent top-level it fills its rounded body itself with
-  `combo.popup.surface` at full density (opaque: a suggestion list over the theme list must not let rows bleed
-  through) and strokes `combo.popup.border` as one continuous path. Its corners stay see-through.
+  `COMBOBOX_POPUP_VIEW_STYLE`; as a translucent top-level it fills its rounded body itself with `combo.popup.surface` at
+  full density, as an open combo list does (never blended with black, which made cream grey; opaque: a suggestion list
+  over the theme list must not let rows bleed through) and strokes `combo.popup.border` as one continuous path. Its
+  corners stay see-through.
 - **Look.** `THEME_FILTER_INPUT_STYLE` (shared_styles) uses the `control.input.*` roles at the border buttons' height
   and radius, with a transparent stylesheet border; the field strokes `control.input.border` as one continuous path (no
   seams). The clear (x) is painted in the input ink and shows only while there is text.

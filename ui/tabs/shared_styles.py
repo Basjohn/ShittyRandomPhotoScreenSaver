@@ -171,9 +171,9 @@ def _theme_qss(template: str, *, theme: SettingsThemeSpec | None = None) -> str:
             return render_qss_rgba255(theme.color(token)) if theme is not None else _theme_rgba255(token)
         if mode == "fieldradius":     # ``@@fieldradius:combo.regular@@``: the one source, FIELD_RADIUS_PX
             return f"{FIELD_RADIUS_PX[token]}px"
-        if mode == "solid":           # the colour as it reads over black, fully opaque
+        if mode == "solid":           # the colour itself, fully opaque
             value = theme.color(token) if theme is not None else _SETTINGS_THEME.color(token)
-            return f"rgb({value.r * value.a // 255}, {value.g * value.a // 255}, {value.b * value.a // 255})"
+            return f"rgb({value.r}, {value.g}, {value.b})"
         if mode == "gradient":
             return _theme_gradient(token, theme)
         if mode == "radius":          # ``@@radius:14@@`` or ``@@radius:8:14@@`` (radius, then its cap)
@@ -1106,8 +1106,8 @@ def _build_combobox_popup_view_style(theme: SettingsThemeSpec | None = None) -> 
     return _settings_scrollbar_qss("QListView[customComboPopup='true']", theme, end_inset=10) + _theme_qss("""
     QListView[customComboPopup='true'],
     QListWidget[customComboPopup='true'] {
-        /* Solid: the list window is see-through outside its rounded shape, so nothing backs a translucent
-           surface any more. This is the colour it had over the window's old black backing. */
+        /* Solid: the list window is see-through outside its rounded shape, so nothing backs a translucent surface.
+           The colour itself, not as it would read over black: that made a cream list grey. */
         background-color: @@solid:combo.popup.surface@@;
         border: 2px solid transparent;
         border-radius: @@radius:14@@;
