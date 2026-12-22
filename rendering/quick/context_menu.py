@@ -4,17 +4,17 @@ from __future__ import annotations
 
 from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass
-from functools import lru_cache
 from typing import Any
 
 from PySide6.QtCore import QObject, Property, Signal, Slot
-from PySide6.QtGui import QColor, QFont, QTextLayout
+from PySide6.QtGui import QColor
 
 from core.settings.context_menu_rows import CONTEXT_MENU_SECTIONS
 from core.settings.shadow_direction import (
     resolve_directional_extensions,
     resolve_signed_offset,
 )
+from rendering.quick.menu_icons import menu_icon_payload
 from rendering.quick.shadow_snapshot import QuickShadowSnapshot
 from ui.settings_theme_spec import Rgba
 from ui.widget_theme_active import get_active_widget_theme
@@ -188,27 +188,10 @@ def project_quick_context_menu_palette() -> QuickContextMenuPaletteStyle:
     )
 
 
-@lru_cache(maxsize=None)
-def glyph_ink_middle(glyph: str) -> tuple[float, float]:
-    """Where the middle of ``glyph``'s ink is from its pen point on the baseline, in the menu's font, as shares of the
-    font's pixel size. Read from the glyph itself: a font's tight box always reaches down to the baseline, so the
-    glyphs that float above it (the small squares, circles and triangles) come out too tall."""
-    font = QFont("Jost")
-    font.setPixelSize(256)
-    font.setWeight(QFont.Weight.DemiBold)
-    layout = QTextLayout(glyph, font)
-    layout.beginLayout()
-    layout.createLine()
-    layout.endLayout()
-    run = layout.glyphRuns()[0]
-    middle = run.rawFont().boundingRect(run.glyphIndexes()[0]).center()
-    return middle.x() / 256.0, middle.y() / 256.0
-
-
 @dataclass(frozen=True, slots=True)
 class QuickContextMenuEntry:
-    """One immutable menu row or submenu descriptor. ``glyph`` is drawn in a box of its own before the label
-    (``ContextMenu.qml``'s ``MenuGlyph``), never typed into it: every glyph has another width and height."""
+    """One immutable menu row or submenu descriptor. ``glyph`` names the icon drawn in a box of its own before the label
+    (``rendering/quick/menu_icons.py``); a character typed into the label would push it about."""
 
     action_id: str
     label: str
@@ -223,8 +206,7 @@ class QuickContextMenuEntry:
         return {
             "actionId": self.action_id,
             "label": self.label,
-            "glyph": self.glyph,
-            "glyphInk": list(glyph_ink_middle(self.glyph)) if self.glyph else [0.0, 0.0],
+            "icon": menu_icon_payload(self.glyph),
             "payload": self.payload,
             "kind": self.kind,
             "enabled": self.enabled,
@@ -297,46 +279,45 @@ def build_quick_context_menu_entries(
     if layout_actions_available:
         layout_entries = (
             (
-                QuickContextMenuEntry("save_layout", "Save Widget Layout", glyph="✓"),
-                QuickContextMenuEntry("cancel_layout", "Cancel Widget Layout", glyph="↺"),
-                *((QuickContextMenuEntry("reset_layout", "Reset To Saved Layout", glyph="⟲"),)
+                QuickContextMenuEntry("save_layout", "Save Widget Layout", glyph="check"),
+                QuickContextMenuEntry("cancel_layout", "Cancel Widget Layout", glyph="undo"),
+                *((QuickContextMenuEntry("reset_layout", "Reset To Saved Layout", glyph="revert"),)
                   if layout_reset_available else ()),
             )
             if edit_mode_active
-            else (QuickContextMenuEntry("edit_layout", "Edit Widget Layout", glyph="✥"),)
+            else (QuickContextMenuEntry("edit_layout", "Edit Widget Layout", glyph="move"),)
         )
     # Image actions share one submenu; its rows route through the same
     # requestAction -> admitted action path (and click-through guard) as any row.
     images = (
-        QuickContextMenuEntry("previous", "Previous Image", glyph="◂"),
-        QuickContextMenuEntry("next", "Next Image", glyph="▸"),
+        QuickContextMenuEntry("previous", "Previous Image", glyph="previous"),
+        QuickContextMenuEntry("next", "Next Image", glyph="next"),
         # Always offered: checking the image's source per open would add work.
-        QuickContextMenuEntry("save_image", "Save Image", glyph="⤓"),
-        QuickContextMenuEntry("ban_image", "Ban Image", glyph="⊘"),
-        QuickContextMenuEntry("clear_image_bans", "Clear Image Bans", glyph="↺"),
+        QuickContextMenuEntry("save_image", "Save Image", glyph="save"),
+        QuickContextMenuEntry("ban_image", "Ban Image", glyph="ban"),
+        QuickContextMenuEntry("clear_image_bans", "Clear Image Bans", glyph="revert"),
     )
     def submenu(glyph: str, label: str, children: tuple[QuickContextMenuEntry, ...]) -> tuple[QuickContextMenuEntry, ...]:
         return (QuickContextMenuEntry("", label, glyph=glyph, kind="submenu", children=children),) if children else ()
 
     runs = bool(visualizer_available and visualizers)
     rows: dict[str, tuple[QuickContextMenuEntry, ...]] = {
-        "images": submenu("▣", "Images", images),
-        "transition": submenu("⟳", "Change Transition", transitions),
-        "visualizer": submenu("⟳", "Change Visualizer", visualizers if runs else ()),
-        "preset": submenu("⟳", "Select Preset", tuple(preset_entries) if runs else ()),
-        "layout_slot": submenu("⟳", "Select Layout Slot", tuple(layout_slot_entries)),
-        # The gear without its hub: "⚙" is an emoji to Windows and Linux, a pale picture that ignores the menu's ink.
-        "settings": (QuickContextMenuEntry("settings", "Settings", glyph="⛭", enabled=bool(settings_available)),),
+        "images": submenu("images", "Images", images),
+        "transition": submenu("change", "Change Transition", transitions),
+        "visualizer": submenu("change", "Change Visualizer", visualizers if runs else ()),
+        "preset": submenu("change", "Select Preset", tuple(preset_entries) if runs else ()),
+        "layout_slot": submenu("change", "Select Layout Slot", tuple(layout_slot_entries)),
+        "settings": (QuickContextMenuEntry("settings", "Settings", glyph="settings", enabled=bool(settings_available)),),
         "layout": layout_entries,
         "pause": (QuickContextMenuEntry(
-            PAUSE_ACTION, "Resume" if pause_resumes else "Pause", glyph="▸" if pause_resumes else "‖",
+            PAUSE_ACTION, "Resume" if pause_resumes else "Pause", glyph="resume" if pause_resumes else "pause",
             enabled=bool(pause_available)),),
         "dimming": (QuickContextMenuEntry(
-            "toggle_dimming", "Background Dimming", glyph="◐", kind="toggle", checked=bool(dimming_enabled)),),
+            "toggle_dimming", "Background Dimming", glyph="dimming", kind="toggle", checked=bool(dimming_enabled)),),
         "interaction": (QuickContextMenuEntry(
-            "toggle_interaction", "Interaction Mode", glyph="⊘", kind="toggle", enabled=not interaction_mode_locked,
+            "toggle_interaction", "Interaction Mode", glyph="pointer", kind="toggle", enabled=not interaction_mode_locked,
             checked=True if interaction_mode_locked else bool(interaction_mode_enabled)),),
-        "exit": (QuickContextMenuEntry("exit", "Exit Screensaver", glyph="✕"),),
+        "exit": (QuickContextMenuEntry("exit", "Exit Screensaver", glyph="close"),),
     }
     entries: list[QuickContextMenuEntry] = []
     for section in CONTEXT_MENU_SECTIONS:
@@ -477,6 +458,10 @@ class QuickContextMenuModel(QObject):
     @Property("QVariantList", notify=entriesChanged)
     def entries(self) -> list[dict[str, Any]]:
         return list(self._entries_payload)
+
+    @Property("QVariant", constant=True)
+    def submenuArrowIcon(self) -> dict[str, object] | None:
+        return menu_icon_payload("submenu")
 
     @Property(bool, notify=visibilityChanged)
     def menuVisible(self) -> bool:

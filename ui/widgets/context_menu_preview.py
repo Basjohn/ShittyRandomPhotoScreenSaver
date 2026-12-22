@@ -8,16 +8,17 @@ the saver does. A click does nothing: the widget has no action to call. It holds
 from __future__ import annotations
 
 from collections.abc import Iterable
+from functools import lru_cache
 
 from PySide6.QtCore import QEvent, QPointF, QRectF, QSize, Qt
-from PySide6.QtGui import QColor, QFont, QFontMetricsF, QLinearGradient, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QColor, QFont, QFontMetricsF, QImage, QLinearGradient, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
 from rendering.quick.context_menu import (
     QuickContextMenuEntry,
-    glyph_ink_middle,
     project_quick_context_menu_palette,
 )
+from rendering.quick.menu_icons import ICON_BOX, menu_icon_svg
 from ui.settings_theme_runtime import get_active_settings_theme
 
 _MENU_WIDTH, _ROW, _SEPARATOR = 292.0, 38.0, 7.0
@@ -27,6 +28,11 @@ _MARGIN = 20.0
 
 def _menu_height(entries: Iterable[QuickContextMenuEntry]) -> float:
     return 16.0 + sum(_SEPARATOR if entry.kind == "separator" else _ROW for entry in entries)
+
+
+@lru_cache(maxsize=64)
+def _icon(name: str, ink: str, pixels: int) -> QImage:
+    return QImage.fromData(menu_icon_svg(name, ink, pixels), "svg")
 
 
 class ContextMenuPreview(QWidget):
@@ -143,11 +149,15 @@ class ContextMenuPreview(QWidget):
             painter.setBrush(fill)
             painter.drawEllipse(centre, radius / 2, radius / 2)
 
-    @staticmethod
-    def _glyph(painter: QPainter, centre: QPointF, glyph: str) -> None:
-        """``glyph`` in the painter's font, its ink about ``centre`` (``ContextMenu.qml``'s ``MenuGlyph``)."""
-        spot = centre - QPointF(*glyph_ink_middle(glyph)) * painter.font().pixelSize()
-        painter.drawText(spot.toPoint(), glyph)                      # a widget's text stands on whole pixels
+    def _glyph(self, painter: QPainter, centre: QPointF, glyph: str, ink: QColor) -> None:
+        """The icon ``glyph`` about ``centre``, on the screen's own pixels (``ContextMenu.qml``'s ``MenuGlyph``)."""
+        ratio = self.devicePixelRatioF()
+        left, top = (round((at - ICON_BOX / 2) * ratio) / ratio for at in (centre.x(), centre.y()))
+        picture = _icon(glyph, ink.name(), round(ICON_BOX * ratio))
+        opacity = painter.opacity()
+        painter.setOpacity(opacity * ink.alphaF())
+        painter.drawImage(QRectF(left, top, picture.width() / ratio, picture.height() / ratio), picture)
+        painter.setOpacity(opacity)
 
     @staticmethod
     def _surface(painter: QPainter, rect: QRectF, radius: float, fill: QColor, border: QColor) -> None:
@@ -189,7 +199,7 @@ class ContextMenuPreview(QWidget):
             return QColor(*rgba)
 
         self._surface(painter, self._menu_rect(), 10.0, color(style.menu_surface), color(style.menu_border))
-        font, arrow = self._font(14, QFont.Weight.DemiBold), self._font(16, QFont.Weight.Normal)
+        font, ink = self._font(14, QFont.Weight.DemiBold), color(style.menu_text)
         left_middle = Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft
         for index, (entry, rect) in enumerate(zip(self._entries, self._row_rects())):
             if entry.kind == "separator":
@@ -203,23 +213,17 @@ class ContextMenuPreview(QWidget):
                 painter.setPen(Qt.PenStyle.NoPen)
                 painter.setBrush(color(style.menu_selected_surface))
                 painter.drawRoundedRect(row, 6.0, 6.0)
-            left = row.left() + 10.0
+            end = QPointF(row.right() - 18.0, row.center().y())          # a row's state, or its submenu's arrow
             if entry.kind in ("toggle", "choice"):
-                self._circle(painter, QPointF(row.left() + 18.0, row.center().y()), 10.0,
-                             color(style.menu_indicator_border), color(style.menu_indicator_fill) if entry.checked else None)
-                left = row.left() + 38.0
-            painter.setPen(color(style.menu_text))
-            right = row.right() - 10.0
-            if entry.kind == "submenu":
-                painter.setFont(arrow)
-                painter.drawText(QRectF(right - 16.0, row.top(), 16.0, row.height()),
-                                 Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, "▸")
-                right -= 24.0
-            painter.setFont(font)
+                self._circle(painter, end, 10.0, color(style.menu_indicator_border),
+                             color(style.menu_indicator_fill) if entry.checked else None)
+            elif entry.kind == "submenu":
+                self._glyph(painter, end, "submenu", ink)
             if entry.glyph:
-                left = row.left() + (37.0 if entry.kind in ("toggle", "choice") else 9.0)
-                self._glyph(painter, QPointF(left + 9.0, row.center().y()), entry.glyph)
-                left += 25.0
+                self._glyph(painter, QPointF(row.left() + 19.0, row.center().y()), entry.glyph, ink)
+            painter.setPen(ink)
+            painter.setFont(font)
+            left, right = row.left() + 37.0, row.right() - 34.0
             painter.drawText(QRectF(left, row.top(), right - left, row.height()), left_middle,
                              QFontMetricsF(font).elidedText(entry.label, Qt.TextElideMode.ElideRight, right - left))
         painter.setOpacity(1.0)
@@ -249,7 +253,7 @@ class ContextMenuPreview(QWidget):
             painter.setFont(font)
             painter.setPen(color(style.submenu_checked_text if child.checked else style.submenu_text))
             if child.glyph:
-                self._glyph(painter, QPointF(row.left() + 15.0, row.center().y()), child.glyph)
+                self._glyph(painter, QPointF(row.left() + 15.0, row.center().y()), child.glyph, color(style.submenu_text))
             text = QRectF(row.left() + 33.0, row.top(), row.width() - 41.0, row.height())
             painter.drawText(text, left_middle,
                              QFontMetricsF(font).elidedText(child.label, Qt.TextElideMode.ElideRight, text.width()))

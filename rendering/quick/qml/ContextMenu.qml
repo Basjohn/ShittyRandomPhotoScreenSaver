@@ -44,32 +44,50 @@ Item {
     readonly property real shadowBaseRight: Math.max(0.0, shadowOffsetX)
     readonly property real shadowBaseBottom: Math.max(0.0, shadowOffsetY)
     property int activeSubmenuIndex: -1
+    readonly property var submenuArrowIcon: contextMenuModel ? contextMenuModel.submenuArrowIcon : null
     readonly property real menuWidth: 292.0
     readonly property real menuHeight: menuColumn.implicitHeight + 16.0
 
-    // A row's glyph. Every one has the same box and its ink stands in the box's middle, whatever font it comes from:
-    // the glyphs are of several fallback fonts, each with a width and a height of its own, and typed in front of the
-    // labels they stood at different heights and pushed the labels about.
+    // A row's icon, drawn from its path data (rendering/quick/menu_icons.py) in the ink of the row's label. Every one
+    // has the same box and stands about its middle, so the icons share one column and the labels one edge.
     component MenuGlyph: Item {
         id: glyphBox
-        property string glyph: ""
-        property var inkMiddle: [0.0, 0.0]        // from the pen point, as shares of the pixel size
+        property var icon: null
         property color ink: "white"
-        property int pixelSize: 14
         width: 18.0
         height: 18.0
-        visible: glyph !== ""
+        visible: icon !== null && icon !== undefined
 
-        ThemedText {
-            id: glyphText
-            x: glyphBox.width / 2.0 - glyphBox.inkMiddle[0] * glyphBox.pixelSize
-            y: glyphBox.height / 2.0 - baselineOffset - glyphBox.inkMiddle[1] * glyphBox.pixelSize
-            text: glyphBox.glyph
-            color: glyphBox.ink
-            sourceFont.family: "Jost"
-            sourceFont.pixelSize: glyphBox.pixelSize
-            sourceFont.weight: Font.DemiBold
+        // Drawn at twice its size: a separator's height puts the rows below it between two of the display's pixels,
+        // where a picture of the shown size turns soft and pale.
+        Canvas {
+            id: glyphCanvas
+            width: glyphBox.width * 2.0
+            height: glyphBox.height * 2.0
+            scale: 0.5
+            transformOrigin: Item.TopLeft
+            antialiasing: true
+            onPaint: {
+                const context = getContext("2d"), icon = glyphBox.icon
+                context.reset()
+                if (!glyphBox.visible)
+                    return
+                context.scale(width / icon.grid, height / icon.grid)
+                context.lineWidth = icon.weight
+                context.lineCap = "round"
+                context.lineJoin = "round"
+                context.fillStyle = glyphBox.ink
+                context.strokeStyle = glyphBox.ink
+                if (icon.fill !== "") {
+                    context.path = icon.fill
+                    context.fill()
+                }
+                context.path = icon.line
+                context.stroke()
+            }
         }
+        onIconChanged: glyphCanvas.requestPaint()
+        onInkChanged: glyphCanvas.requestPaint()
     }
 
     anchors.fill: parent
@@ -234,12 +252,13 @@ Item {
                         opacity: menuRow.modelData.enabled ? 1.0 : 0.45
                         visible: menuRow.modelData.kind !== "separator"
 
+                        // A row's state stands at its end, over the submenu arrows, so that the icons keep one column.
                         Rectangle {
                             id: indicator
                             width: 20.0
                             height: 20.0
                             radius: 10.0
-                            x: 8.0
+                            anchors.horizontalCenter: rowEnd.horizontalCenter
                             anchors.verticalCenter: parent.verticalCenter
                             color: "transparent"
                             border.width: 2.0
@@ -259,19 +278,17 @@ Item {
 
                         MenuGlyph {
                             id: rowGlyph
-                            glyph: menuRow.modelData.glyph
-                            inkMiddle: menuRow.modelData.glyphInk
+                            icon: menuRow.modelData.icon
                             ink: menuRoot.textColor
-                            x: indicator.visible ? indicator.x + indicator.width + 9.0 : 9.0
+                            x: 10.0
                             anchors.verticalCenter: parent.verticalCenter
                         }
 
                         ThemedText {
-                            anchors.left: rowGlyph.visible ? rowGlyph.right
-                                : (indicator.visible ? indicator.right : parent.left)
-                            anchors.leftMargin: rowGlyph.visible ? 7.0 : 10.0
-                            anchors.right: submenuArrow.left
-                            anchors.rightMargin: 8.0
+                            anchors.left: rowGlyph.right
+                            anchors.leftMargin: 9.0
+                            anchors.right: rowEnd.left
+                            anchors.rightMargin: 6.0
                             anchors.verticalCenter: parent.verticalCenter
                             text: menuRow.modelData.label
                             color: menuRoot.textColor
@@ -283,16 +300,19 @@ Item {
 
                         // The submenu arrow is part of the label: it takes the label's ink
                         // (the theme's border tone read 1.7-3.6:1 on light themes).
-                        ThemedText {
-                            id: submenuArrow
-                            objectName: "retainedContextMenuSubmenuArrow"
+                        Item {
+                            id: rowEnd
+                            width: 20.0
+                            height: parent.height
                             anchors.right: parent.right
-                            anchors.rightMargin: 10.0
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "▸"
-                            color: menuRoot.textColor
-                            sourceFont.pixelSize: 16
-                            visible: menuRow.modelData.kind === "submenu"
+                            anchors.rightMargin: 8.0
+
+                            MenuGlyph {
+                                objectName: "retainedContextMenuSubmenuArrow"
+                                anchors.centerIn: parent
+                                icon: menuRow.modelData.kind === "submenu" ? menuRoot.submenuArrowIcon : null
+                                ink: menuRoot.textColor
+                            }
                         }
 
                         HoverHandler {
@@ -468,10 +488,8 @@ Item {
 
                                     // Where a choice has its ring, a plain action has its glyph.
                                     MenuGlyph {
-                                        glyph: submenuRow.modelData.glyph
-                                        inkMiddle: submenuRow.modelData.glyphInk
+                                        icon: submenuRow.modelData.icon
                                         ink: menuRoot.submenuTextColor
-                                        pixelSize: 13
                                         anchors.centerIn: submenuIndicator
                                     }
 

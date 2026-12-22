@@ -135,28 +135,32 @@ def test_context_menu_qml_shadow_is_high_plane_cached_and_never_qt_translated() 
     assert "z: 300" in scene
 
 
-def test_every_glyph_of_the_menu_is_drawn_in_the_menus_ink(qt_app) -> None:
-    """An emoji has colours of its own: the gear of Settings was a pale picture that vanished on a light theme."""
-    from PySide6.QtGui import QColor, QFont, QImage, QPainter
+def test_the_menus_icons_are_one_set_in_the_menus_ink(qt_app) -> None:
+    """As characters they came from several fonts: specks beside the gear, a play sign half as high as the pause bars,
+    and a gear that was an emoji with colours of its own."""
+    from PySide6.QtGui import QImage
 
-    waiting, glyphs = [*_entries(), *_entries(edit_mode=True)], set()
+    from rendering.quick.menu_icons import ICON_GRID, MENU_ICONS, menu_icon_svg
+
+    waiting, used = [*_entries(), *_entries(edit_mode=True), *_entries(pause_resumes=True)], set()
     while waiting:
         entry = waiting.pop()
         waiting.extend(entry.children)
-        glyphs.add(entry.glyph)
-    font = QFont("Jost")
-    font.setPixelSize(48)
-    ink = QColor(190, 20, 60)
-    for glyph in glyphs - {""}:
-        picture = QImage(96, 96, QImage.Format.Format_ARGB32)
-        picture.fill(0)
-        painter = QPainter(picture)
-        painter.setFont(font)
-        painter.setPen(ink)
-        painter.drawText(12, 64, glyph)
-        painter.end()
-        solid = {picture.pixelColor(x, y).name() for x in range(96) for y in range(96) if picture.pixelColor(x, y).alpha() == 255}
-        assert solid == {ink.name()}, ascii(glyph)
+        used.add(entry.glyph)
+    assert used - {""} <= set(MENU_ICONS)
+    sizes = {}
+    for name in MENU_ICONS:
+        picture = QImage.fromData(menu_icon_svg(name, "#be143c", 5 * ICON_GRID), "svg")
+        inked = [(x, y) for x in range(picture.width()) for y in range(picture.height())
+                 if picture.pixelColor(x, y).alpha() > 127]
+        assert {picture.pixelColor(x, y).name() for x, y in inked if picture.pixelColor(x, y).alpha() == 255} == {"#be143c"}
+        (left, right), (top, bottom) = ((min(at), max(at) + 1) for at in zip(*inked))
+        middle = picture.width() / 2
+        assert abs((left + right) / 2 - middle) <= 3 and abs((top + bottom) / 2 - middle) <= 3, name
+        sizes[name] = ((right - left) / picture.width(), (bottom - top) / picture.height())
+    assert abs(sizes["pause"][1] - sizes["resume"][1]) <= 0.02
+    for name in used - {""}:
+        assert 0.6 <= max(sizes[name]) <= 0.85, (name, sizes[name])
 
 
 def test_a_submenu_casts_the_same_shadow_as_its_menu(qt_app) -> None:
@@ -538,7 +542,7 @@ def _ink_runs(image, top: int, bottom: int, left: int, right: int, gap: int):
 
 @pytest.mark.parametrize("resumes", (False, True))
 def test_every_glyph_stands_in_one_column_and_every_label_starts_at_one_place(qt_app, resumes) -> None:
-    """Read from the drawn menu: the glyphs come from several fonts, each with a width and a height of its own."""
+    """Read from the drawn menu. A row with a state (Background Dimming, Interaction Mode) stands like the others."""
     owner = QObject()
     factory = QuickSceneFactory(owner)
     window = QQuickWindow()
@@ -576,7 +580,7 @@ def test_every_glyph_stands_in_one_column_and_every_label_starts_at_one_place(qt
             if node.objectName() != "retainedContextMenuRow":
                 continue
             entry = entries[node.property("index")]
-            if entry.kind not in ("action", "submenu"):
+            if entry.kind == "separator":
                 continue
             rows += 1
             place = node.mapToItem(surface, QPointF(0.0, 0.0))
@@ -588,7 +592,7 @@ def test_every_glyph_stands_in_one_column_and_every_label_starts_at_one_place(qt
             middles.append((glyph[1] + glyph[3] + 1) / 2 - (top + height / 2))
             columns.append((glyph[0] + glyph[2] + 1) / 2 - left)
             starts.append(label[0] - left)
-        assert rows == sum(entry.kind in ("action", "submenu") for entry in entries) >= 6
+        assert rows == sum(entry.kind != "separator" for entry in entries) >= 8
         assert max(abs(value) for value in middles) <= 1.0 * scale, middles
         assert max(columns) - min(columns) <= 1.5 * scale, columns
         assert max(starts) - min(starts) <= 1.5 * scale, starts
@@ -628,7 +632,7 @@ def test_submenu_arrows_take_their_labels_ink(qt_app) -> None:
         submenus = sum(1 for entry in _entries() if entry.kind == "submenu")
         assert submenus and len(arrows) >= submenus
         for arrow in arrows:
-            assert arrow.property("color") == ink
+            assert arrow.property("ink") == ink
     finally:
         root.deleteLater()
         context.deleteLater()

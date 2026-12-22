@@ -305,8 +305,8 @@ Stats):
 | one panel, floor 6.5:1 | 4.57 | Gmail date |
 | **one panel, floor 7:1 (shipped)** | **4.70** | Gmail date |
 
-Full-colour small runs are 5.6:1 or better at 7:1. The one run below (a Feed's refresh glyph at 32 %, 2.8:1) is an
-idle icon, not text. Bar: `test_card_panel_holds_faint_small_runs_at_4_5` (Gmail and Media over a seeded busy
+Full-colour small runs are 5.6:1 or better at 7:1. The one run below was a Feed's refresh sign at 32 %, as strong as the
+other cards' since 23 Dec. Bar: `test_card_panel_holds_faint_small_runs_at_4_5` (Gmail and Media over a seeded busy
 backdrop; Gmail fails at 5:1).
 
 **Child controls.** Media's transport bar, mute button (`mute_button`) and volume track (`spotify_volume`, the external
@@ -392,11 +392,20 @@ the two were equal). The `context.menu.arrow` role is retired from the theme sch
 carries it loads and drops it (Persisted_Input_Compatibility.md, "Retired Widget Theme colour roles"). Evidence
 `.artifacts/evidence/materials/20261112_followups/box3_menu_arrow/`.
 
-*Context Menu glyphs (22 Dec).* A row's glyph is a field of its own (`QuickContextMenuEntry.glyph`), never typed into
-the label. Every row, action, submenu, toggle and submenu child alike, draws it in the same 18-pixel box
-(`ContextMenu.qml`'s `MenuGlyph`) with its ink about the box's middle (`glyph_ink_middle`, read from the glyph itself:
-Qt's tight box always reaches down to the baseline, so it is too tall for the glyphs that float above it), so all glyphs
-share one line and every label starts at one place. Settings' preview uses the same measure.
+*Context Menu icons (22 and 23 Dec, `[~]`).* A row names its icon (`QuickContextMenuEntry.glyph`) and never types a
+character into its label. The icons are one set of drawings, path data in `rendering/quick/menu_icons.py`: one line
+weight, one size to the eye, each about the middle of the same 18-pixel box, in the ink of the row's label, the submenu
+arrow included. As characters they came from several fallback fonts, so some were specks and some hairlines, and the
+gear was an emoji with colours of its own. The saver draws them in `ContextMenu.qml`'s `MenuGlyph`, Settings' preview
+from the same data. There is one icon column and one label edge: a row with a state (Background Dimming, Interaction
+Mode) shows it at its end, over the submenu arrows. A choice in a submenu has its ring where an action has its icon.
+Bars: `test_the_menus_icons_are_one_set_in_the_menus_ink`,
+`test_every_glyph_stands_in_one_column_and_every_label_starts_at_one_place`.
+
+*The refresh sign has one strength on every card (23 Dec, `[~]`).* `RefreshStateGlyph.qml` owns its weight and its
+resting opacity, the card gives it its text's colour. Feeds alone drew it thin and at 45 % of the others outside
+Interaction Mode (1.6:1 on a light card). Weather's wind icon was one frame of a moving icon, a dot and broken strokes;
+it is drawn whole now.
 
 **Style sweep fixes outside the materials (6 Nov evening; they change Normal pixels on purpose, nowhere else):**
 

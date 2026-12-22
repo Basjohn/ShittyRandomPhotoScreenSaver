@@ -341,7 +341,6 @@ OverlayWidget {
                 (headerFrame.height * headerFrame.scale - height) * 0.5
                     + feedRoot.childOffsetY("refresh")
             ))
-            opacity: feedRoot.feedModel.interactionEnabled ? 1.0 : 0.45
             readonly property bool canActivate: visible
                 && feedRoot.feedModel.interactionEnabled
                 && !feedRoot.feedModel.refreshing
@@ -378,7 +377,7 @@ OverlayWidget {
                 transitionClock: feedRoot.refreshTransitionClock
                 hovered: refreshHover.hovered
                 canActivate: refreshTarget.canActivate
-                glyphColor: feedRoot.feedModel.headerTextColor
+                glyphColor: feedRoot.feedModel.textColor
                 hoverColor: feedRoot.hoverColor
                 fontFamily: feedRoot.feedModel.fontFamily
                 shadowEnabled: feedRoot.feedModel.textShadowEnabled

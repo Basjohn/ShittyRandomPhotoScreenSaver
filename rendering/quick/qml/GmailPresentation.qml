@@ -381,7 +381,6 @@ OverlayWidget {
                     glyphColor: gmailRoot.gmailModel.textColor
                     hoverColor: gmailRoot.hoverColor
                     fontFamily: gmailRoot.gmailModel.fontFamily
-                    bold: true
                     shadowEnabled: gmailRoot.gmailModel.textShadowEnabled
                     shadowSoft: gmailRoot.gmailModel.textShadowSoft
                     shadowColor: gmailRoot.gmailModel.textShadowColor
