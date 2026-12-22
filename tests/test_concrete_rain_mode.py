@@ -138,11 +138,11 @@ def test_a_hit_lands_when_it_is_heard_newest_first_and_in_the_same_place_every_t
     assert [s.strikes for s in run()] == [s.strikes for s in seen]
     places = set(zip(seen[-1].strikes[0::4], seen[-1].strikes[1::4]))
     assert len(places) == counts[-1]                                                      # each drop its own place
-    from widgets.spotify_visualizer.concrete_rain_frame_runtime import STRIKE_SECONDS
+    from widgets.spotify_visualizer.concrete_rain_frame_runtime import KICK_THROWS, strike_life
 
     runtime = _runtime()
     _step(runtime, 0.0, onsets=(_hit(1, 0.0),))
-    for frame in range(1, int(90 * (STRIKE_SECONDS + 0.5))):                    # its last drops land a little later
+    for frame in range(1, int(90 * (strike_life(KICK_THROWS[1]) + 0.5))):                    # its last drops land a little later
         last = _step(runtime, frame / 90.0)
     assert last.strikes == ()
 
@@ -266,8 +266,10 @@ def test_every_hit_lands_where_the_home_view_shows_it(name):
     assert max(k[0] for k in kicks) - min(k[0] for k in kicks) > 1.0                    # spread, not one spot
     from rendering.gl_programs.concrete_rain import KICK_LEAST
 
-    softest = min(kick_drops(street, number, 0.0)[0][2] for number in range(60))         # a soft kick is still told from a hard snare
-    assert max(drop[2] for row in rows for drop in row) < KICK_LEAST < softest
+    assert max(drop[2] for row in rows for drop in row) < KICK_LEAST < min(kick[2] for kick in kicks)      # the hardest snare is no kick
+    for strength in (0.0, 0.3, 0.6, 1.0):                                                 # and as hard a kick always throws more
+        largest = max(drop[2] for number in range(60) for drop in snare_drops(street, 5, number, strength))
+        assert min(kick_drops(street, number, strength)[0][2] for number in range(60)) > largest
     assert len({tuple(round(v, 1) for v in row[0][:2]) for row in rows}) > 3
 
 

@@ -113,6 +113,7 @@ def lamp_light(state: Any) -> tuple[float, ...]:
         level = 1.0 + amount[lamp.mover] * (lamp.above * moved[lamp.mover] - lamp.below * state.heard)
         colour = lamp_colour(street.marched[lamp.colour], tuple(read[f"concrete_rain_{lamp.colour}_color"]))
         out += [level * v for v in colour] + [0.0]
+    out[3] = float(read["concrete_rain_strike_size"])      # what every strike's size was multiplied by: its kind and its life are the hit's
     return tuple(out)
 
 

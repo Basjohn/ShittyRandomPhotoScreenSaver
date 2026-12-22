@@ -4,6 +4,7 @@ itself over the water's slope, everything else read from the picture under the r
 the marched street's own mirror."""
 from __future__ import annotations
 
+from core.settings.concrete_rain_streets import STRIKE_LIFE
 from rendering.gl_programs.concrete_street import LAMPS, MIRROR_WIDER, NOISE_GLSL, NOISE_SAMPLERS, STREET_GLSL, VIEW_GLSL, VIEW_MEMBERS
 from rendering.gl_programs.concrete_window import WINDOW_GLSL
 
@@ -137,10 +138,10 @@ vec3 halos(vec3 p, vec3 w) {
 }
 vec3 strikeSlope(vec2 p, float px) {
     vec3 s = vec3(0.0);
-    for (int i = 0; i < STRIKES; ++i) { vec4 one = u_strikes[i]; if (one.z <= 0.0) continue; vec2 q = p - one.xy; float r2 = dot(q, q); float force = STANDING > 0.0 ? one.z : min(one.z, 0.52 + 0.08 * one.z); if (r2 < 1.4) s += crownRings(q, one.w, force, px);
+    for (int i = 0; i < STRIKES; ++i) { vec4 one = u_strikes[i]; if (one.z <= 0.0) continue; float life = STRIKE_LIFE.x + STRIKE_LIFE.y * min(one.z / max(u_lamp_light[0].w, 1e-3), STRIKE_LIFE.z), left = smoothstep(life, 0.45 * life, one.w); if (left <= 0.0) continue; vec2 q = p - one.xy; float r2 = dot(q, q); float force = STANDING > 0.0 ? one.z : min(one.z, 0.52 + 0.08 * one.z); if (r2 < 1.4) s += crownRings(q, one.w, force, px) * vec3(left, left, left * left);
         // A heavy one also sends a swell over the whole road, which no eye has to look for.
         float heavy = smoothstep(0.35, 1.0, force), r = sqrt(r2) * (1.0 + 0.10 * (vnoise(p * 0.9 + one.xy) - 0.5)), front = 0.10 + 5.2 * one.w / (1.0 + 0.9 * one.w), wide = 0.07 + 0.075 * front, x = (r - front) / wide; if (heavy <= 0.0 || abs(x) > 3.5) continue;
-        float high = heavy * 0.17 * (0.5 + vnoise(p * 2.3)) * smoothstep(0.0, 0.03, one.w) * exp(-2.3 * one.w) * exp(-0.6 * x * x), seen = 1.0 - smoothstep(0.3, 1.2, px / wide);
+        float high = left * heavy * 0.17 * (0.5 + vnoise(p * 2.3)) * smoothstep(0.0, 0.03, one.w) * exp(-2.3 * one.w) * exp(-0.6 * x * x), seen = 1.0 - smoothstep(0.3, 1.2, px / wide);
         s += vec3(q / max(r, 1e-3) * high * cos(2.4 * x) * seen, 0.25 * high * high * (1.0 - seen * seen)); }
     return s;
 }
@@ -307,7 +308,7 @@ def water_text(small: bool = False) -> str:
     return ("#version 440\n#define STREET_VOLUME\n#define SPRAY_CLOCK u_water.x\n#define LIT(i) (LAMP[i].light * u_lamp_light[i].xyz)\nlayout(location = 0) in vec2 v_uv;\nlayout(location = 0) out vec4 colour;\nlayout(location = 1) out vec4 rain;\n"
             "layout(std140, binding = 0) uniform ConcreteWater { " + VIEW_MEMBERS + " " + WATER_MEMBERS + " vec2 u_upscale_jitter; };\n" + SHOWN_GLSL
             + "".join(f"layout(binding = {n + 1}) uniform sampler{3 if name == NOISE_SAMPLERS[1] else 2}D {name};\n" for n, name in enumerate(SAMPLERS)) + NOISE_GLSL
-            + f"const int STRIKES = {STRIKES}, WAVES = {WAVES};\nconst float WIDER = {MIRROR_WIDER!r};\n" + VIEW_GLSL + STREET_GLSL + BREATH_GLSL + RINGS_GLSL + WINDOW_GLSL + """
+            + f"const int STRIKES = {STRIKES}, WAVES = {WAVES};\nconst float WIDER = {MIRROR_WIDER!r};\nconst vec3 STRIKE_LIFE = vec3{STRIKE_LIFE};\n" + VIEW_GLSL + STREET_GLSL + BREATH_GLSL + RINGS_GLSL + WINDOW_GLSL + """
 // The kept light of a place; while it has few samples, shared with neighbours on the same thing.
 void kept(ivec2 at, vec4 skin, float young, out vec4 street, out vec4 ra, out vec4 rb) {
     street = texelFetch(uStreet, at, 0); ra = texelFetch(uReachA, at, 0); rb = texelFetch(uReachB, at, 0);

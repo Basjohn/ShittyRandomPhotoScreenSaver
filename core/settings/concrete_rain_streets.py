@@ -74,8 +74,12 @@ STREETS: Mapping[str, Street] = MappingProxyType({
                                   "signal_light": (0.62, 0.84, 1.0)}),
         pours=False),
 })
+#: A strike's rings have faded away after the first of these seconds, and the second for each of its size up to the third.
+#: The runtime forgets a strike then, and the water fades it by the same rule: a busy song's drops all fit the record, and
+#: none is cut off while it is seen.
+STRIKE_LIFE = (0.55, 1.10, 1.5)
 #: The setting's values, in the order they are offered.
 NAMES = tuple(STREETS)
 
 
-__all__ = ["Lamp", "NAMES", "Row", "STREETS", "Street"]
+__all__ = ["Lamp", "NAMES", "Row", "STREETS", "STRIKE_LIFE", "Street"]
