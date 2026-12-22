@@ -531,10 +531,8 @@ class SphereFrame:
         if tracer_drive < 0.0 or tracer_drive > 1.0:
             raise ValueError("sphere tracer drive must be within 0..1")
         object.__setattr__(self, "tracer_drive", tracer_drive)
-        tracer_phase = _finite(self.tracer_phase, name="sphere tracer phase")
-        if tracer_phase < 0.0:
-            raise ValueError("sphere tracer phase must be non-negative")
-        object.__setattr__(self, "tracer_phase", tracer_phase)
+        # A longitude on the ball, either side of where it began: the tracer goes back over it where the ball turns away.
+        object.__setattr__(self, "tracer_phase", _finite(self.tracer_phase, name="sphere tracer phase"))
         object.__setattr__(
             self, "section_drives", _float_tuple(self.section_drives, name="sphere section drive")
         )

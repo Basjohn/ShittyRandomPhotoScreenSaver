@@ -548,6 +548,19 @@ def test_the_tracer_travels_round_the_picture_whichever_way_the_ball_turns():
     assert max(speeds) < 1.15 * min(speeds), speeds                         # the ball's own turn neither holds it nor hurries it
 
 
+def test_the_tracer_may_go_back_past_where_it_began():
+    """A ball that turns fast the other way takes the tracer's longitude below its start: still a frame to show. (Refused,
+    it ended the engine worker's session, and the Sphere with it.)"""
+    song = _Song(interpolated=True, sphere_spin_direction="Reverse", sphere_base_rotation_speed=0.5, sphere_rotation_speed=2.0)
+    phases = []
+    for index in range(90 * 6):
+        state = song.step(_struck(zones.LOW) if index % 40 < 4 else QUIET, kick=0.9 if index % 40 == 0 else 0.0,
+                          intensity=0.0, loudness=13.0)
+        phases.append(SphereFrame(tracer_phase=state.tracer_phase, tracer_drive=state.tracer_drive,
+                                  rotation_phase=state.rotation_phase).tracer_phase)
+    assert min(phases) < 0.0 and np.abs(np.diff(phases)).max() < 0.1        # and it goes there without a leap
+
+
 def test_a_place_of_few_blocks_at_the_foot_of_the_picture_is_taken_last():
     counts = {True: 0, False: 0}
     for start in range(12):
