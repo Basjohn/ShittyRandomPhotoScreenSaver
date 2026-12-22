@@ -138,7 +138,9 @@ Guided Setup follow-ups and a theme catalogue release question.
   ([Persisted Input Compatibility](../Architecture/Persisted_Input_Compatibility.md), "Visualizer preset references").
 - [~] Guided Setup: the Ready summary lists the Borderless choice beside the other choices (22 Dec, "Widget borders").
 - [~] Guided Setup: the step label names both choices on its page: "Interaction and Borders" (22 Dec).
-- [ ] Unproven: a reader of the published theme catalogue after the dialog is destroyed
-  (`ui/onboarding/selection_pages.py`, `rederive_active_appearance` in `ui/appearance_selection.py`) sees only the
-  built-in and the active theme. Confirm each such reader publishes its own catalogue first or cannot run then; a
-  revert must never run after the dialog is destroyed.
+- [~] No reader of the published theme catalogue runs after the Settings dialog is destroyed (proven 22 Dec, no code
+  changed). Guided Setup's Theme page, the Themes and General pages, Reset, Import and Undo are the dialog's own
+  widgets and calls. The session settles a theme written to the store alone before it deletes the dialog, and refuses
+  a revert from the moment the dialog finishes. What stays published is the active theme, which is then the stored
+  one. Bar: `test_a_close_settles_the_stored_theme_while_the_dialog_lives_and_no_revert_runs_after`
+  (`tests/test_settings_session_l2d_revert.py`, the real dialog; it fails without either step).
