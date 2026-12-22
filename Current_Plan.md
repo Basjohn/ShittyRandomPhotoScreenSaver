@@ -125,7 +125,9 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   the running saver; its light theme and its own window are being finished. The operator's [visual
   improvements](Docs/Tasks/VisualImprovements.md) are shared out (23 Dec): Smoke Signals with their own builder,
   Crescent Gap with the lead's builder, the menu and card icons with the Theme Studio's. Melt Pool is deferred. SMP's
-  audio core starts (23 Dec) with a builder of its own. Open defects are in [SideDefects](Docs/Tasks/SideDefects.md).
+  audio core starts (23 Dec) with a builder of its own. **Next builds (operator, 23 Dec):** fresh Screensaver and
+  Dashboard, once the Theme Studio and Crescent Gap are both merged; both then go through the release gate above. Open
+  defects are in [SideDefects](Docs/Tasks/SideDefects.md).
   The operator leaves the order to the lead (19 Dec). [Settings
   architecture](Docs/Architecture/Settings_Architecture.md), its guards and cost contracts, gates every step that
   touches settings, new primitives' controls included; the [primitive
