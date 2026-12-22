@@ -84,9 +84,10 @@ grid cannot hold an edge. The grid has 160 columns over about 140 degrees, near 
   still climb up to 1.8 times as far). What the music's motion is sized to turns with it on those cards. Presets seen
   square on keep every pixel. The loudest crests still touch the top of the widest cards.
 - [ ] **Close out**. Done 22 Dec: `shadow_map_check.py` on ABI 84 with validation (every round passes), key light tests
-  (45), the docs. Left: the casting program's branch sentinel (once the operator settles the look), the operator's card
-  sizes (783x1046 rotated, 979x409, 2285x409, 2294x265, 1993x437), the Linux module on Linux (on the operator's yes), an
-  independent read of the diff, related tests only (operator, 21 Dec: no whole suite).
+  (45), the docs, the operator's card sizes (783x1046 rotated, 979x409, 2285x409, 2294x265, 1993x437: presets 1, 3, 8
+  and 9 at a quiet and a loud moment, no ribbon off its card, every shadow attached; `card_sizes/20261222`). Left: the
+  casting program's branch sentinel (once the operator settles the look), the Linux module on Linux (on the operator's
+  yes), an independent read of the diff, related tests only (operator, 21 Dec: no whole suite).
 - [~] **Canopy Cut** ([study](#two-directional-studies)): built on the depth map, with controls and a preset; third
       stage merged as a candidate and timed at 4K (22 Dec). The fourth stage is open: [what both audits asked
       for](#canopy-cut-fourth-stage).
