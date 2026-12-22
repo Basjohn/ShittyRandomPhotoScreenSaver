@@ -7,12 +7,13 @@ own.
 """
 from __future__ import annotations
 
+import html
 from time import perf_counter_ns
 from typing import Optional
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QGroupBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QScrollArea, QSizePolicy,
-                               QVBoxLayout, QWidget)
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtWidgets import (QGroupBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMenu, QScrollArea,
+                               QSizePolicy, QVBoxLayout, QWidget)
 
 from core.logging.logger import get_logger
 from core.settings.notice_keys import notice_touches
@@ -30,7 +31,8 @@ from ui.appearance_selection import (
     toggle_favourite,
 )
 from ui.appearance_theme import AppearanceTheme
-from ui.appearance_user_files import list_chosen_again
+from ui.appearance_user_files import list_chosen_again, take_off_the_list
+from ui.settings_menu_style import build_settings_menu_stylesheet
 from ui.settings_theme_runtime import apply_settings_border_choice
 from ui.settings_undo import store_step
 from ui.tabs import shared_styles
@@ -46,7 +48,9 @@ logger = get_logger(__name__)
 def _row_tip(entry: AppearanceEntry) -> str:
     if entry.is_builtin:
         return "Built into SRPSS: it is always here, whatever happens to the theme files."
-    return f"{'Your own theme' if entry.user_owned else 'Comes with SRPSS'}: {entry.source_path.name}"
+    if entry.user_owned:
+        return f"Your own theme: {entry.source_path.name}. Right-click it to take it off the list."
+    return f"Comes with SRPSS: {entry.source_path.name}"
 
 
 class ThemesTab(QWidget):
@@ -58,6 +62,7 @@ class ThemesTab(QWidget):
         self._populate()
         self.theme_list.currentItemChanged.connect(self._on_theme_chosen)
         self.theme_list.favouriteToggled.connect(self._on_favourite_toggled)
+        self.theme_list.menuRequested.connect(self._show_row_menu)
         settings.settings_changed.connect(self._on_store_changed)
 
     # The page -------------------------------------------------------------------------------------------------------
@@ -269,6 +274,40 @@ class ThemesTab(QWidget):
 
     def _on_favourite_toggled(self, theme_id: str) -> None:
         self.theme_list.set_favourites(toggle_favourite(self._settings, theme_id))
+
+    def make_row_menu(self, theme_id: str) -> QMenu | None:
+        """The menu of a theme of the user's own, not opened; the others have none."""
+        entry = self._catalog.entry_by_id(theme_id)
+        if entry is None or not entry.user_owned:
+            return None
+        in_use = theme_id == read_appearance_state(self._settings).selected_id
+        menu = QMenu(self)
+        menu.setStyleSheet(build_settings_menu_stylesheet())
+        action = menu.addAction("In Use: Choose Another Theme to Remove This One" if in_use else f"Remove {entry.name}...")
+        action.setEnabled(not in_use)
+        return menu
+
+    def _show_row_menu(self, theme_id: str, at: QPoint) -> None:
+        menu = self.make_row_menu(theme_id)
+        if menu is None:
+            return
+        chosen = menu.exec(at)
+        menu.deleteLater()
+        if chosen is not None:
+            self._remove_theme(theme_id)
+
+    def _remove_theme(self, theme_id: str) -> None:
+        from ui.styled_popup import StyledPopup
+
+        name = self._catalog.entry_by_id(theme_id).name
+        if not StyledPopup.question(
+                self, "Remove Theme", f"Take {html.escape(name)} off your themes?<br><br>Its file moves to the folder set_aside "
+                "beside your themes. Import From a File in the Theme Studio brings it back.", yes_text="Remove", no_text="Cancel"):
+            return
+        if take_off_the_list(self._settings, theme_id):
+            self.follow_catalogue()
+        else:
+            self.theme_status.setText(f"{name} could not be moved, so it is still here.")
 
     # What others wrote ------------------------------------------------------------------------------------------------
 

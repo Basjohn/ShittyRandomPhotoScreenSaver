@@ -7,7 +7,8 @@ hand) keeps its place and the new one is numbered (:func:`placed_document`).
 **The version a save replaces is set aside**, in ``set_aside/`` beside the user's themes, never deleted: Undo and Revert
 Changes in Settings, the other product (the saver and the Dashboard share the folder, each with its own choice) and an
 older snapshot can still name it. The catalogue resolves it by its ID and lists it only while it is the choice
-(``ui/appearance_catalog.py``); an undo or a revert back to it lists it again (:func:`list_chosen_again`).
+(``ui/appearance_catalog.py``); an undo or a revert back to it lists it again (:func:`list_chosen_again`). A theme the
+user takes off the list goes the same way (:func:`take_off_the_list`).
 
 File work runs on the settings disk owner (``run_file_action``): call these from something the user asked for, never from
 a timer.
@@ -151,7 +152,14 @@ def list_chosen_again(settings) -> None:
         _move(entry, user_folder(settings), set_aside=False)
 
 
-def _move(entry, folder: Path, *, set_aside: bool) -> None:
+def take_off_the_list(settings, theme_id: str) -> bool:
+    """The user wants this theme of theirs out of the list: it is set aside as a replaced version is. Whether it is off."""
+    entry = next((entry for entry in get_current_appearance_catalog().entries
+                  if entry.user_owned and entry.theme_id == theme_id), None)
+    return entry is not None and _move(entry, user_folder(settings) / SET_ASIDE_FOLDER, set_aside=True)
+
+
+def _move(entry, folder: Path, *, set_aside: bool) -> bool:
     """Move a user document's file between the listed ones and those set aside. One that cannot be moved stays where it
     is: it is one row more or less in a list, never a reason to undo what was saved."""
     target = folder / appearance_filename(entry.theme_id)
@@ -166,8 +174,9 @@ def _move(entry, folder: Path, *, set_aside: bool) -> None:
         run_file_action(move)
     except OSError as exc:
         logger.warning("[APPEARANCE] %s was not moved to %s: %s", entry.name, folder, exc)
-        return
+        return False
     admit_user_appearance(target, entry.theme, set_aside=set_aside)
+    return True
 
 
 # To and from anywhere else ----------------------------------------------------------------------------------------------
@@ -209,5 +218,5 @@ def read_appearance(path: Path) -> AppearanceTheme:
 
 __all__ = [
     "document_is_here", "export_appearance", "keep_and_choose", "keep_unchosen", "list_chosen_again", "placed_document",
-    "read_appearance", "save_user_document", "user_document", "user_folder",
+    "read_appearance", "save_user_document", "take_off_the_list", "user_document", "user_folder",
 ]

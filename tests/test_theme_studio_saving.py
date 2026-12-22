@@ -70,6 +70,14 @@ def studio(themes, answers, tmp_path):                                          
     return themes
 
 
+def accepted(answers):
+    """``StyledPopup.exec`` for a question that also looks at what ``exec`` returned."""
+    def answer(popup) -> int:
+        popup._result_value = answers.pop(0)
+        return 1
+    return answer
+
+
 def paint(controller, colour=GREEN, key=FILL) -> None:
     controller.session.set((key,), colour, "Colour")
 
@@ -323,6 +331,32 @@ def test_edits_can_be_saved_after_the_preview_is_gone(studio):
     paint(controller, BLUE)
     controller.links[0].lost.emit("it crashed")
     assert controller.save() and fill_of(_active_theme()) == BLUE
+
+
+# the list ----------------------------------------------------------------------------------------------------------------------
+
+def test_a_right_click_chooses_nothing_and_removes_an_own_theme_that_is_not_in_use(studio, monkeypatch):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    used, other = own(studio, "Meadow"), own(studio, "Lake", BLUE)
+    select_appearance(studio.settings, used.theme_id)
+    studio.load_from_settings()
+    row = next(row for row in range(studio.theme_list.count()) if studio.theme_list.item(row).text() == "Lake")
+    studio.theme_list.scrollToItem(studio.theme_list.item(row))
+    QTest.mouseClick(studio.theme_list.viewport(), Qt.MouseButton.RightButton,
+                     pos=studio.theme_list.visualItemRect(studio.theme_list.item(row)).center())
+    assert chosen(studio) == used.theme_id                                              # asking for a menu is no choice
+    assert studio.make_row_menu(BUILTIN_APPEARANCE_ID) is None
+    assert not studio.make_row_menu(used.theme_id).actions()[0].isEnabled()
+    assert studio.make_row_menu(other.theme_id).actions()[0].isEnabled()
+    studio.answers += ["no", "yes"]
+    monkeypatch.setattr("ui.styled_popup.StyledPopup.exec", accepted(studio.answers))
+    studio._remove_theme(other.theme_id)
+    assert "Lake" in listed(studio)
+    studio._remove_theme(other.theme_id)
+    assert "Lake" not in listed(studio) and files(studio) == {"Meadow"} and chosen(studio) == used.theme_id
+    assert get_current_appearance_catalog().entry_by_id(other.theme_id).theme == other   # another product may still use it
 
 
 # to and from a file ----------------------------------------------------------------------------------------------------------------

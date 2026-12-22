@@ -47,6 +47,7 @@ from ui.widgets.control_shadow import (
     apply_shadows_to_existing,
     apply_shadows_to_inputs,
 )
+from ui.settings_menu_style import build_settings_menu_stylesheet
 from ui.settings_theme_runtime import (
     get_active_settings_theme,
     subscribe_settings_theme,
@@ -2452,7 +2453,7 @@ class SettingsDialog(QDialog):
     def _show_import_visualizers_menu(self) -> None:
         """Show visualizer import choices for archives/files or whole folders."""
         menu = QMenu(self)
-        menu.setStyleSheet(self._more_options_menu_stylesheet())
+        menu.setStyleSheet(build_settings_menu_stylesheet())
 
         files_action = menu.addAction("Import Zip Or JSON Files...")
         files_action.triggered.connect(self._on_import_visualizer_files_clicked)
@@ -2576,7 +2577,7 @@ class SettingsDialog(QDialog):
     def make_more_options_menu(self) -> QMenu:
         """The more options menu, not opened."""
         menu = QMenu(self)
-        menu.setStyleSheet(self._more_options_menu_stylesheet())
+        menu.setStyleSheet(build_settings_menu_stylesheet())
         
         # Open logs folder
         logs_action = menu.addAction("Open Logs Folder")
@@ -2599,41 +2600,6 @@ class SettingsDialog(QDialog):
         btn = self.more_options_btn
         self.make_more_options_menu().exec(btn.mapToGlobal(btn.rect().bottomLeft()))
 
-    @staticmethod
-    def _more_options_menu_stylesheet() -> str:
-        """Use the same semantic context-menu palette as app menus."""
-        def rgba(token: str) -> str:
-            value = _SETTINGS_THEME.color(token)
-            return f"rgba({value.r}, {value.g}, {value.b}, {value.a})"
-
-        return f"""
-            QMenu {{
-                background-color: {rgba('context.menu.surface')};
-                border: 1px solid {rgba('context.menu.border')};
-                border-radius: 6px;
-                padding: 4px 2px;
-            }}
-            QMenu::item {{
-                background-color: transparent;
-                color: {rgba('context.menu.text')};
-                padding: 6px 16px;
-                margin: 1px 3px;
-                border-radius: 3px;
-                font-size: 11px;
-            }}
-            QMenu::item:selected {{
-                background-color: {rgba('context.menu.selected_surface')};
-            }}
-            QMenu::item:disabled {{
-                color: {rgba('context.menu.disabled_text')};
-            }}
-            QMenu::separator {{
-                height: 1px;
-                background-color: {rgba('context.menu.separator')};
-                margin: 3px 8px;
-            }}
-        """
-    
     def _open_folder(self, folder: Path) -> None:
         from core.windows.secure_url_launcher import open_folder
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections import Counter
 import math
 
-from PySide6.QtCore import QEvent, QPointF, QRect, QRectF, QSignalBlocker, Qt, Signal
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, QSignalBlocker, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QApplication, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QToolTip
 
@@ -134,6 +134,7 @@ class ThemeListWidget(OutlinedListWidget):
     are untouched, and no selection signal is emitted.
     """
     favouriteToggled = Signal(str)
+    menuRequested = Signal(str, QPoint)                     # a row's menu: its theme's ID, where on the screen
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -258,6 +259,9 @@ class ThemeListWidget(OutlinedListWidget):
             self._star_press = star
             event.accept()
             return
+        if event.button() == Qt.MouseButton.RightButton:    # asks for the row's menu; choosing the row would use its theme
+            event.accept()
+            return
         super().mousePressEvent(event)
 
     def mouseReleaseEvent(self, event):
@@ -283,6 +287,14 @@ class ThemeListWidget(OutlinedListWidget):
             event.accept()
             return
         super().mouseMoveEvent(event)
+
+    def contextMenuEvent(self, event):
+        by_mouse = event.reason() == event.Reason.Mouse
+        item = self.itemAt(event.pos()) if by_mouse else self.currentItem()
+        if item is not None:
+            at = event.globalPos() if by_mouse else self.viewport().mapToGlobal(self.visualItemRect(item).center())
+            self.menuRequested.emit(str(item.data(Qt.ItemDataRole.UserRole)), at)
+        event.accept()
 
     def keyPressEvent(self, event):
         if event.key() == Qt.Key.Key_D and event.modifiers() == Qt.KeyboardModifier.ControlModifier:
