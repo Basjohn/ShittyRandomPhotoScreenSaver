@@ -396,5 +396,9 @@ light shafts 7, rooting 7.5, plant colour 6.5, blades and shadows 6, caustics 5.
 - [~] **Shadow taps on blades and stalks follow 3D Detail** (22 Dec): at the lowest tier 6 look the same as 16 at 3x.
 - [~] **The map's fit counts the fan for the whole blade, to either side** (22 Dec). The merged third stage lost part of
   a blade's shadow at the map's border under 8 of 216 tried suns, now none does; Canopy Cut's own texel is unchanged.
-- [ ] Lone black pixels: also one at (960, 678) of `from_behind.png`. Find the source (a NaN would spread through
-  bloom and upscaling); a pale shell stands outside the block's right edge in the same view.
+- [~] **Lone black pixels** (22 Dec, every preset with clear glass, not this one alone). Where a place on a bubble's
+  face lay exactly toward the light, rounding carried a dot product past 1 and an odd power of `1 - lean` was not a
+  number: a black pixel, or a hole in a bead. Capped (`glassLean`, tested); the same in the kelp's and rock's wet shine
+  and in the mist's haze. **Not fixed, other modes'**: the same form in `scene3d.py` (`sceneShade`,
+  `sceneEnvironmentLight`) and `extruded_spectrum_program.py` (its `fresnel`).
+- [ ] A pale shell stands outside the block's right edge, seen from behind (`from_behind.png`).

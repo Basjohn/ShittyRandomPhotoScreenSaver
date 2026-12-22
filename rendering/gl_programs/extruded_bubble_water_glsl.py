@@ -341,7 +341,7 @@ void main() {
     shafts *= mix(1.0, pow(max(dot(ray, uSunBelow), 0.0), beamFocus) * 3.0, uRayFocus * (1.0-uLightingScene));
     vec3 colour = basinWater(ray, rayOrigin, 1.0, shafts);
     if (uMist > 0.0) {
-        float haze = pow(1.0 - abs(ray.y), 3.0);
+        float haze = pow(max(1.0 - abs(ray.y), 0.0), 3.0);
         float drift = skyFbm2(vec2(atan(ray.x, -ray.z) * 2.5, ray.y * 3.0) + vec2(uTime * 0.01, 0.0), 3, 61u);
         float behind = aroundBehind(ray);
         if (behind > 0.0) drift = mix(drift, skyFbm2(vec2(aroundOn(ray) * 2.5, ray.y * 3.0) + vec2(uTime * 0.01, 0.0), 3, 61u), behind);

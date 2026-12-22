@@ -367,3 +367,51 @@ void main() {
         if program:
             delete_program(program)
         target.close()
+
+
+@pytest.mark.qt
+def test_a_bubble_facing_its_light_exactly_is_never_a_black_pixel(qt_app):
+    """The glass takes odd powers of ``1 - lean``. Where a place on its face lies straight toward the light, rounding can
+    carry the two unit vectors' dot product past 1, and that power is then not a number (22 Dec: lone black pixels)."""
+    from OpenGL import GL
+    from rendering.gl_programs.extruded_bubble_shade_glsl import EB_LEAN_GLSL
+    from rendering.quick.render.gl_resources import compile_program
+    from tools.labs.render_target import OffscreenRenderTarget
+
+    side = 512
+    vertex = '#version 460 core\nvoid main(){gl_Position=vec4(vec2((gl_VertexID<<1)&2,gl_VertexID&2)*2.0-1.0,0.0,1.0);}'
+    # Every pixel is a way of its own, its place on the glass straight toward the light or straight away from it.
+    fragment = '#version 460 core\nout vec4 colour;\n' + EB_LEAN_GLSL + f'''
+void main() {{
+    float turn = 6.2831853 * (gl_FragCoord.x + gl_FragCoord.y * {side}.0) / {side * side}.0;
+    vec2 to = vec2(cos(turn), sin(turn)), light = normalize(to * 0.73), at = to * (0.05 + gl_FragCoord.y / 400.0);
+    float r = length(at), toward = glassLean(at, r, light), away = glassLean(-at, r, light);
+    colour = vec4(pow(0.5 - 0.5 * toward, 9.0), pow(0.5 + 0.5 * away, 5.0), toward, dot(at / max(r, 1e-3), light));
+}}
+'''
+    target = OffscreenRenderTarget(side, side)
+    texture = program = 0
+    try:
+        texture = int(GL.glGenTextures(1))
+        GL.glBindTexture(GL.GL_TEXTURE_2D, texture)
+        GL.glTexImage2D(GL.GL_TEXTURE_2D, 0, GL.GL_RGBA32F, side, side, 0, GL.GL_RGBA, GL.GL_FLOAT, None)
+        GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, target.fbo)
+        GL.glFramebufferTexture2D(GL.GL_FRAMEBUFFER, GL.GL_COLOR_ATTACHMENT0, GL.GL_TEXTURE_2D, texture, 0)
+        GL.glDrawBuffers(1, [GL.GL_COLOR_ATTACHMENT0])
+        program = compile_program(vertex, fragment, label='a bubble facing its light')
+        GL.glUseProgram(program)
+        GL.glBindVertexArray(target.vao)
+        for state in (GL.GL_BLEND, GL.GL_DEPTH_TEST, GL.GL_CULL_FACE):
+            GL.glDisable(state)
+        GL.glViewport(0, 0, side, side)
+        GL.glDrawArrays(GL.GL_TRIANGLES, 0, 3)
+        drawn = np.frombuffer(GL.glReadPixels(0, 0, side, side, GL.GL_RGBA, GL.GL_FLOAT), dtype='f4').reshape(-1, 4)
+    finally:
+        if program:
+            delete_program(program)
+        if texture:
+            GL.glDeleteTextures([texture])
+        target.close()
+    assert (drawn[:, 3] > 1.0).any()                    # the rounding this guards against does happen here
+    assert np.isfinite(drawn).all()
+    assert drawn[:, :2].max() < 1e-6 and drawn[:, 2].min() > 0.999

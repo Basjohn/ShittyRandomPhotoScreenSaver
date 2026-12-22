@@ -77,7 +77,12 @@ EB_FRAME_EDGE_SIZE = (72, 22)
 EB_FRAME_EDGE_STEP_GLSL = """
 float frameEdgeStep(vec2 size) { return max(size.y / 20.0, size.x / 70.0); }
 """
-SHADE_GLSL = SRPSS_CONVENTIONS_FRAGMENT_GLSL + EB_FRAME_EDGE_STEP_GLSL + f"""
+# How far a place on a bubble's face (``at``, ``r`` from its middle) lies toward ``side``, -1 to 1. Two unit vectors' dot
+# product can round past 1, and the odd powers taken of ``1 - lean`` are then not a number: a black pixel on the rim.
+EB_LEAN_GLSL = """
+float glassLean(vec2 at, float r, vec2 side) { return clamp(dot(at / max(r, 1e-3), side), -1.0, 1.0); }
+"""
+SHADE_GLSL = SRPSS_CONVENTIONS_FRAGMENT_GLSL + EB_FRAME_EDGE_STEP_GLSL + EB_LEAN_GLSL + f"""
 const float kClearWhole = {EB_CLEAR_WHOLE};""" + """
 uniform sampler2D uBackground;   // what was drawn before the bubbles, covering the target allocation
 uniform vec3 uSunScreen;
@@ -512,7 +517,7 @@ vec4 clearGlass(vec3 rayView, vec3 normalView, vec3 pointView, float pixels, flo
     vec3 round_ = textureLod(uProbe, uViewToWorld * mirrored, max(uProbeLevels - 5.0, 0.0)).rgb;
     vec4 beside = behindAt(pointView + mirrored * 4.0, clamp(pixels * 0.10, 1.0, 12.0));
     round_ = mix(round_, beside.rgb, beside.a * 0.85);
-    float lit = 0.5 + 0.5 * dot(at / max(r, 1e-3), side), under = 1.0 - lit;
+    float lit = 0.5 + 0.5 * glassLean(at, r, side), under = 1.0 - lit;
     vec3 water = mix(uSkyTint, uShaftColour, 0.75);
     // Never the same twice along it: heavy toward the light and opposite it, broken in between.
     float way = angle * 1.2732395, uneven = glassAround(vec2(way * 2.0 + 40.0, seed * 37.0), angle, 16.0, 113u);

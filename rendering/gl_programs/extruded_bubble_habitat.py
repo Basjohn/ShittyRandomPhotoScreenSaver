@@ -758,7 +758,7 @@ float wetShine(vec3 n, vec3 eye, vec3 toward, float rough, float uneven) {
     vec3 halfway = normalize(toward + eye);
     float a = min(rough * rough + 0.5 * uneven, 0.6), nh = max(dot(n, halfway), 0.0), nl = max(dot(n, toward), 0.0);
     float d = a * a / (3.1415927 * pow(nh * nh * (a * a - 1.0) + 1.0, 2.0));
-    float fresnel = 0.035 + 0.965 * pow(1.0 - max(dot(eye, halfway), 0.0), 5.0), nv = max(dot(n, eye), 0.0);
+    float fresnel = 0.035 + 0.965 * pow(1.0 - clamp(dot(eye, halfway), 0.0, 1.0), 5.0), nv = max(dot(n, eye), 0.0);
     return d * fresnel * nl / (4.0 * mix(nl, 1.0, a) * mix(nv, 1.0, a) + 0.05);
 }
 // ... and the lit surface round it, wide and dim.
@@ -766,7 +766,7 @@ float wetSky(vec3 n, vec3 eye, vec3 p) {
     vec3 r = reflect(-eye, n);
     if (r.y <= 0.04) return 0.0;
     vec2 at = p.xz + r.xz * (max(uKelpLight.y - p.y, 0.0) / r.y) - uKelpLight.xz;
-    return exp(-dot(at, at) / 90.0) * (0.035 + 0.65 * pow(1.0 - max(dot(n, eye), 0.0), 5.0));
+    return exp(-dot(at, at) / 90.0) * (0.035 + 0.65 * pow(1.0 - clamp(dot(n, eye), 0.0, 1.0), 5.0));
 }
 """
 _FRAGMENT_HEAD = "#version 460 core\n" + SCENE3D_WATER_GLSL + _LIGHT_GLSL + _SCENE_GLSL + _WET_GLSL

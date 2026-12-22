@@ -172,7 +172,7 @@ void main() {
             float flat_ = mix(1.0, mix(1.9, 1.18, smoothstep(1.9, 4.5, pixels * size)), fract(vExtra.x * 97.3));
             vec2 over = vec2(cos(roll), sin(roll));
             at += over * dot(at, over) * (flat_ - 1.0);
-            float round_ = max(pixels * size, 0.8), r = length(at), lean = dot(at / max(r, 1e-3), side), wide = smoothstep(1.9, 3.4, round_);
+            float round_ = max(pixels * size, 0.8), r = length(at), lean = glassLean(at, r, side), wide = smoothstep(1.9, 3.4, round_);
             // Its outline and its ring are never sharper than a pixel: a dot stays round and a ring unbroken.
             float seen_ = 1.0 - smoothstep(1.0 - 0.9 / round_, 1.0 + 0.3 / round_, r), ring = exp(-pow((r - 1.0 + 0.8 / round_) * round_ / 0.75, 2.0));
             float arc = ring * (0.10 + 1.6 * pow(0.5 + 0.5 * lean, 6.0) + 0.40 * pow(0.5 - 0.5 * lean, 9.0));
