@@ -1,0 +1,112 @@
+// The audio core of the music player (_srpss_audio_core), a CPython extension module on the stable ABI. It has no Qt.
+// Design: Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md. Its one Python importer is smp/audio/loader.py.
+//
+// The module keeps no global object that owns a thread or a device: whatever is still open when the process ends must not
+// be waited for from a static destructor, where every other thread is gone already.
+#define PY_SSIZE_T_CLEAN
+#include <Python.h>
+
+#include "abi.h"
+
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+
+#include <vector>
+#else
+#include <dlfcn.h>
+#endif
+
+namespace {
+
+// Puts value into dict and drops our reference. False with a Python error set when either failed.
+bool put(PyObject *dict, const char *key, PyObject *value)
+{
+    if (!value)
+        return false;
+    const int result = PyDict_SetItemString(dict, key, value);
+    Py_DECREF(value);
+    return result == 0;
+}
+
+// The file this module was loaded from.
+PyObject *modulePath()
+{
+#ifdef _WIN32
+    HMODULE module = nullptr;
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            reinterpret_cast<LPCWSTR>(&modulePath), &module))
+        return PyErr_SetFromWindowsErr(0);
+    std::vector<wchar_t> path(32768); // the longest path Windows has
+    const DWORD length = GetModuleFileNameW(module, path.data(), DWORD(path.size()));
+    if (length == 0)
+        return PyErr_SetFromWindowsErr(0);
+    return PyUnicode_FromWideChar(path.data(), Py_ssize_t(length));
+#else
+    Dl_info info = {};
+    if (!dladdr(reinterpret_cast<const void *>(&modulePath), &info) || !info.dli_fname) {
+        PyErr_SetString(PyExc_RuntimeError, "the audio core cannot find its own file");
+        return nullptr;
+    }
+    return PyUnicode_DecodeFSDefault(info.dli_fname);
+#endif
+}
+
+PyObject *compilerInfo()
+{
+#if defined(_MSC_VER)
+    return Py_BuildValue("{s:s,s:i}", "id", "msvc", "version", int(_MSC_FULL_VER));
+#elif defined(__clang__)
+    return Py_BuildValue("{s:s,s:i}", "id", "clang", "version",
+                         __clang_major__ * 10000 + __clang_minor__ * 100 + __clang_patchlevel__);
+#else
+    return Py_BuildValue("{s:s,s:i}", "id", "gcc", "version",
+                         __GNUC__ * 10000 + __GNUC_MINOR__ * 100 + __GNUC_PATCHLEVEL__);
+#endif
+}
+
+PyObject *runtime_info(PyObject *, PyObject *)
+{
+    PyObject *info = PyDict_New();
+    if (!info)
+        return nullptr;
+#ifdef _WIN32
+    const char *platform = "windows";
+#else
+    const char *platform = "linux";
+#endif
+    if (put(info, "module", PyUnicode_FromString("_srpss_audio_core"))
+        && put(info, "version", PyUnicode_FromString(SRPSS_AUDIO_CORE_VERSION))
+        && put(info, "abi", PyLong_FromLong(SRPSS_AUDIO_CORE_ABI))
+        && put(info, "py_limited_api", PyLong_FromLong(Py_LIMITED_API))
+        && put(info, "platform", PyUnicode_FromString(platform))
+        && put(info, "architecture", PyUnicode_FromString("x86_64")) && put(info, "compiler", compilerInfo())
+        && put(info, "module_path", modulePath()))
+        return info;
+    Py_DECREF(info);
+    return nullptr;
+}
+
+PyMethodDef methods[] = {
+    { "runtime_info", runtime_info, METH_NOARGS,
+      "() -> dict: what this module is: its version, ABI, Python API, system, compiler and file." },
+    { nullptr, nullptr, 0, nullptr }
+};
+
+PyModuleDef moduleDef = {
+    PyModuleDef_HEAD_INIT, "_srpss_audio_core",
+    "The audio core of the SRPSS music player (imported only by smp.audio.loader).", -1, methods,
+    nullptr, nullptr, nullptr, nullptr
+};
+
+} // namespace
+
+PyMODINIT_FUNC PyInit__srpss_audio_core(void)
+{
+    return PyModule_Create(&moduleDef);
+}

@@ -266,6 +266,8 @@ def test_linux_build_publishes_the_dashboard_tarball(tmp_path: Path, monkeypatch
         folder = output / (Path(source).stem + ".dist")
         folder.mkdir(parents=True)
         (folder / binary).write_bytes(f"built:{source}".encode())
+        report = Path(next(arg.split("=", 1)[1] for arg in command if arg.startswith("--report=")))
+        report.write_text("<nuitka-compilation-report/>", encoding="utf-8")
         return SimpleNamespace(returncode=0)
 
     def fake_extras(folder: Path):

@@ -1,0 +1,2 @@
+# What the runner needs to build and check the audio core (.github/workflows/audio-module.yml). Nothing here ships.
+ninja==1.13.2

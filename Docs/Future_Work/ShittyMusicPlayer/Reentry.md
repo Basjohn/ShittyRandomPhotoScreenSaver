@@ -118,15 +118,15 @@ Choose the matching [contract](../../Contracts.md) and [guardrail](../../Guardra
 
 ### 0A.2 The `--smp` gate (operator: "Gate SMP/Library/Playlist behind --smp until production ready and feature rich")
 
-- [ ] **Proposed mechanism at M1:** `main.py`'s known-flag list (`parse_screensaver_args`) gains `--smp`; a
-  side-effect-free predicate `core/smp.py::is_smp_enabled()` (beside `core/dashboard.py::is_dashboard_build()`, same
-  style: entry point, profile or flag, no `SettingsManager` construction) answers True when the flag is present or the
-  process is the SMP profile/entry point (M7). No environment variable, no settings key: the gate is a launch decision.
-- [ ] **Ordinary builds stay shippable all the way (operator, 23 Dec 2026):** "gate the development (to the smp profile)
+- [~] **The mechanism (23 Dec 2026):** `core/smp.py::is_smp_enabled()` answers True for a run from source started with
+  `--smp`; `main.py` knows the flag. In a compiled product the flag does nothing. The SMP product's own entry point
+  joins the predicate at M7. No environment variable, no settings key: the gate is a launch decision.
+- [~] **Ordinary builds stay shippable all the way (operator, 23 Dec 2026):** "gate the development (to the smp profile)
   so that builds can continue to be produced until this is production ready". So the gate starts with the audio core,
   not at M1: `_srpss_audio_core` and its decoder files are a build target of their own, in no Screensaver or Dashboard
-  payload, and those builds refuse to finish if one of them is found inside. No setting, menu row, tab, default or
-  startup cost of theirs changes. Only the SMP profile, or a source run with `--smp`, loads the player.
+  payload, and those builds [refuse to finish](../../Guides/GitHub_Remote_Build.md#the-players-audio-core) if one of
+  them is found inside. No setting, menu row, tab, default or startup cost of theirs changes. Only the SMP profile, or a
+  source run with `--smp`, loads the player.
 - [ ] **What it gates:** the `music_workspace` family's availability in `core/settings/widget_family_catalog.py`
   (absent from the catalog's available set, so no Settings row, no capability activation, no CUSTOM slot, no
   import); the SMP Settings tab descriptor's `available()` (§14); the internal `smp` Media provider; the SMTC

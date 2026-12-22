@@ -27,6 +27,10 @@ product's download is refused unless its carried core is exactly that run's vali
 says it loaded frozen. A product retrieval does not publish that folder (``RemoteTarget.published_dirs``): only the
 native target writes ``release/native_module`` locally, so it can never disagree by last writer with a product.
 
+The music player's audio core (``native/audio``, ``_srpss_audio_core``) is a module of its own beside it: targets
+``audio_module`` and ``audio_module_linux``, workflow ``audio-module.yml``. It has no Qt, no product carries it and
+Build Runner does not list it; what its build has to be is ``tools/audio_module_build.py``'s.
+
 After a whole batch succeeded, ``collect_gitpack`` moves the items the operator normally publishes into the flat
 ``release/gitpack`` (``GITPACK_KINDS``): its last stage, run by Build Runner once every compile, validation, probe and
 installer step is over.
@@ -71,6 +75,7 @@ WORKFLOW_PATH = Path(".github") / "workflows" / WORKFLOW_FILE
 # product. The workflow's ``source`` input names the folder; its default is the product's native core.
 NATIVE_WORKFLOW_FILE = "native-module.yml"
 NATIVE_WORKFLOW_PATH = Path(".github") / "workflows" / NATIVE_WORKFLOW_FILE
+AUDIO_WORKFLOW_FILE = "audio-module.yml"
 # The runner's reports per module target (``{key}`` the target, ``{token}`` the run token).
 NATIVE_BUILD_LOG = "{key}_build_{{token}}.log"
 NATIVE_IMPORT_REPORT = "{key}_import_{{token}}.json"
@@ -116,6 +121,8 @@ class RemoteTarget:
     native: str = ""
     platform: str = "windows-x86_64"
     import_name: str = ""
+    # The player's audio core: a module without Qt and shaders, whose build ``tools/audio_module_build.py`` judges.
+    audio: bool = False
 
     @property
     def artifact(self) -> str:
@@ -151,10 +158,10 @@ class RemoteTarget:
         return (*evidence_files(self.key, token), *(name.format(key=self.key, token=token) for name in self.reports))
 
     def dispatch_inputs(self, sha: str, token: str) -> tuple[str, ...]:
-        """The workflow inputs: the product workflow also takes the product (one workflow, two targets), the native
-        workflow the source folder (one workflow, every native module)."""
+        """The workflow inputs: the product and the audio workflow also take the target (one workflow, two targets),
+        the native workflow the source folder (one workflow, every native module)."""
         inputs = (f"commit={sha}", f"token={token}")
-        if self.workflow == WORKFLOW_FILE:
+        if self.workflow == WORKFLOW_FILE or self.audio:
             return (f"target={self.key}", *inputs)
         return (*inputs, f"source={self.source}") if self.module else inputs
 
@@ -178,6 +185,23 @@ MODULE_TARGETS: dict[str, RemoteTarget] = {
         "native_module_linux_import_{token}.json", "native_module_linux_elf_{token}.json")),
 }
 DEFAULT_NATIVE_TARGET = "native_module"
+
+
+def _audio_target(key: str, payload: str, filename: str, platform: str) -> RemoteTarget:
+    return RemoteTarget(
+        key, (payload,), f"{payload}/{filename}", workflow=AUDIO_WORKFLOW_FILE, module=True, audio=True,
+        source="native/audio", platform=platform, import_name="_srpss_audio_core",
+        reports=(NATIVE_BUILD_LOG.format(key=key), f"{key}_check_{{token}}.json"),
+    )
+
+
+# The music player's audio core. Its own table: Build Runner, the products and the graphics core's rules go by
+# MODULE_TARGETS and never see it.
+AUDIO_TARGETS: dict[str, RemoteTarget] = {
+    "audio_module": _audio_target("audio_module", "audio_module", "_srpss_audio_core.pyd", "windows-x86_64"),
+    "audio_module_linux": _audio_target("audio_module_linux", "linux/audio_module", "_srpss_audio_core.abi3.so",
+                                        "linux-x86_64"),
+}
 # The products carry the native core (N2.1): windows-build.yml calls the native workflow, places its validated module
 # in release/native_module (``place-native``) and freezes and runs the probe of it (scripts/venv/
 # windows_product_native_probe.py), whose actual-product report is required for publication.
@@ -198,7 +222,7 @@ TARGETS: dict[str, RemoteTarget] = {
     ),
     "dashboard": _product("dashboard", ("dashboard",), "dashboard/SRPSS_Dashboard.exe"),
 }
-ALL_TARGETS: dict[str, RemoteTarget] = {**TARGETS, **MODULE_TARGETS}
+ALL_TARGETS: dict[str, RemoteTarget] = {**TARGETS, **MODULE_TARGETS, **AUDIO_TARGETS}
 SHADERS_DIR = "shaders"
 
 # ``release/gitpack``: the one flat folder the operator publishes from (4 Dec). It is the last stage of a build batch
@@ -302,6 +326,28 @@ def linux_contract_at_commit(root: Path, sha: str) -> dict[str, Any]:
         raise RemoteBuildError("the built commit has no exact Linux native ABI/API/PySide contract")
     return {"native_abi": int(abi[1]), "limited_api": (int(api[1]) << 24) | (int(api[2]) << 16),
             "pyside6_pin": pin[1]}
+
+
+def audio_contract_at_commit(root: Path, sha: str) -> dict[str, int]:
+    """The audio core's ABI and Python API as the commit's sources state them, never the mutable checkout."""
+    from tools.audio_module_build import AudioModuleError, contract
+
+    try:
+        return contract(lambda path: _git(root, "show", f"{sha}:{path}"))
+    except AudioModuleError as exc:
+        raise RemoteBuildError(str(exc)) from exc
+
+
+def _validate_audio_module(root: Path, manifest: dict[str, Any], target: RemoteTarget, token: str,
+                           contract: dict[str, int] | None, run_id: str | None, run_attempt: str | None) -> None:
+    from tools.audio_module_build import AudioModuleError, validate
+
+    if contract is None:
+        raise RemoteBuildError(f"{target.key} is validated against the built commit's contract; none was given")
+    try:
+        validate(root, manifest, target, token, contract, run_id=run_id, run_attempt=run_attempt)
+    except AudioModuleError as exc:
+        raise RemoteBuildError(str(exc)) from exc
 
 
 def module_target_for_source(source: str, platform: str = "windows-x86_64") -> RemoteTarget:
@@ -497,7 +543,16 @@ def build_manifest(
         "github_run_attempt": run_attempt,
         "files": files,
     }
-    if target.module:
+    if target.audio:
+        from tools.audio_module_build import AudioModuleError, manifest_fields
+
+        try:
+            manifest.update(manifest_fields(root, target, token))
+        except AudioModuleError as exc:
+            raise RemoteBuildError(str(exc)) from exc
+        _validate_audio_module(root, manifest, target, token, audio_contract_at_commit(root, commit), run_id,
+                               run_attempt)
+    elif target.module:
         manifest.update(_module_fields(root, target, token, pyside6_version))
         if target.platform == "linux-x86_64":
             _validate_linux_module(root, manifest, target, token, **linux_contract_at_commit(root, commit),
@@ -552,16 +607,17 @@ def validate_staging(
     staging: Path, target_key: str, *, commit: str, version: str, token: str, qt_version: str | None = None,
     shaders: Sequence[str] | None = None,
     linux_contract: dict[str, Any] | None = None, expected_run_id: str | None = None,
-    expected_run_attempt: str | None = None,
+    expected_run_attempt: str | None = None, audio_contract: dict[str, int] | None = None,
 ) -> dict[str, Any]:
     """Refuse a downloaded artifact unless it is exactly the requested commit's build, whole and unaltered (and, for
     a native module, built from its source against ``qt_version``, the commit's pinned Qt, and the PySide6 that ships
     it, with exactly ``shaders``, the baked shaders the commit's shader sources make)."""
 
     target = ALL_TARGETS[target_key]
-    if (target.module or target.native) and not qt_version:
+    graphics = (target.module and not target.audio) or bool(target.native)
+    if graphics and not qt_version:
         raise RemoteBuildError(f"{target.key} is validated against the built commit's pinned Qt; none was given")
-    if (target.module or target.native) and shaders is None:
+    if graphics and shaders is None:
         raise RemoteBuildError(f"{target.key} is validated against the built commit's shader sources; none were given")
     manifest_path = staging / MANIFEST_NAME
     try:
@@ -598,7 +654,9 @@ def validate_staging(
         for companion in target.companions:
             if files[f"release/{companion}"]["sha256"] != primary_hash:
                 raise RemoteBuildError(f"release/{companion} is not the same binary as release/{target.primary}")
-    if target.module:
+    if target.audio:
+        _validate_audio_module(staging, manifest, target, token, audio_contract, expected_run_id, expected_run_attempt)
+    elif target.module:
         _validate_module(manifest, target, str(qt_version), tuple(shaders or ()))
         if target.platform == "linux-x86_64":
             if linux_contract is None:
@@ -1721,25 +1779,29 @@ def _retrieve(repo_root, cli, key, run_id, url, commit, version, token, log_dir,
         cli.download(run_id, target.artifact, staging)
         log.write(f"Downloaded {target.artifact} to staging {staging}")
         emit("status", key, "Validating")
-        native = target if target.module else MODULE_TARGETS.get(target.native)
+        native = target if target.module and not target.audio else MODULE_TARGETS.get(target.native)
         qt_version = qt_version_at_commit(repo_root, commit.sha) if native else None
         shaders = shaders_at_commit(repo_root, commit.sha, native.source) if native else None
-        linux_checks = {}
-        if target.platform == "linux-x86_64":
-            # This target is new: never publish through the older substring discovery contract.
+        run_checks = {}
+        if target.platform == "linux-x86_64" or target.audio:
+            # These targets are new: never publish through the older substring discovery contract.
             cli.recover_run(key, commit.sha, token, run_id)
             identity = json.loads(cli._call("api", f"repos/{{owner}}/{{repo}}/actions/runs/{run_id}") or "{}")
             if identity.get("id") != run_id or type(identity.get("run_attempt")) is not int:
-                raise RemoteBuildError("Linux Actions attempt identity is missing")
-            linux_checks = {"linux_contract": linux_contract_at_commit(repo_root, commit.sha),
-                            "expected_run_id": str(run_id), "expected_run_attempt": str(identity["run_attempt"])}
+                raise RemoteBuildError("the Actions run's attempt identity is missing")
+            run_checks = {"expected_run_id": str(run_id), "expected_run_attempt": str(identity["run_attempt"]),
+                          **({"audio_contract": audio_contract_at_commit(repo_root, commit.sha)} if target.audio
+                             else {"linux_contract": linux_contract_at_commit(repo_root, commit.sha)})}
         manifest = validate_staging(staging, key, commit=commit.sha, version=version, token=token,
-                                    qt_version=qt_version, shaders=shaders, **linux_checks)
+                                    qt_version=qt_version, shaders=shaders, **run_checks)
         log.write(f"Validated {len(manifest['files'])} files against the manifest (commit {commit.sha}, {version})")
         if target.module:
             # A module keeps its validated manifest beside it: what it was built from and against (Qt, MSVC).
             shutil.copy2(staging / MANIFEST_NAME, staging / "release" / target.payload_dirs[0] / MANIFEST_NAME)
-            if target.platform == "linux-x86_64":
+            if target.audio:
+                log.write(f"Built from {manifest['native_source']}: ABI {manifest['native_abi']}, "
+                          f"{manifest['compiler']['id']} {manifest['compiler']['version']}")
+            elif target.platform == "linux-x86_64":
                 log.write(f"Built from {manifest['native_source']} against Qt {manifest['qt_version']}, PySide6 "
                           f"{manifest['pyside6_version']}, {manifest['compiler']['id']} {manifest['compiler']['version']}")
             else:
