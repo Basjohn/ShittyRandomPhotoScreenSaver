@@ -19,9 +19,15 @@ namespace srpss_core {
 // those the loader offers; an absent one only leaves DLSS unavailable.
 QByteArrayList upscalerInstanceExtensions();
 
-// Before a device is created on (instance, physical device): the device extensions NGX asks for (empty without DLSS).
-// `getInstanceProcAddr` is the loader's (the core links no Vulkan library). The caller enables those the device offers.
-QByteArrayList upscalerDeviceExtensions(quint64 instance, quint64 physicalDevice, void *getInstanceProcAddr);
+// Before a device is created on (instance, physical device): the device extensions NGX asks for (empty without DLSS, and on
+// a card that is not NVIDIA's). The caller enables those the device offers. NGX loads itself to answer: about 0.6 s on the
+// RTX 4090, and about 0.4 s again after its requirements were asked (the probe below). The answer never changes for a
+// physical device, so it is asked once, on a thread of its own from the instance's creation (upscalerAskDevice), and
+// kept until the instance goes (upscalerForgetDevices, before vkDestroyInstance: a question still running ends first). A
+// device wanted before the answer waits for the rest of it: without these extensions it would have no DLSS for its life.
+void upscalerAskDevice(quint64 instance, quint64 physicalDevice, quint32 vendorId);
+QByteArrayList upscalerDeviceExtensions(quint64 instance, quint64 physicalDevice, quint32 vendorId);
+void upscalerForgetDevices();
 
 // {"dlss": {...}, "fsr": {...}}: each one built in or not, and on this device its availability and why not. DLSS: NGX
 // initialised on the device for the query and shut down again; FSR: its loader loaded from `moduleDir`, the Vulkan

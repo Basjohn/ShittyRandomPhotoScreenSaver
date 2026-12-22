@@ -10,6 +10,12 @@ build selection; current host and composite proof lives here.
   - `host_adapter.*`: the host adapter (D5.1): the Qt Quick window host and the hidden host (a render control on the
     core's own render thread) behind one interface. The hidden host's OpenGL fallback window is made on the GUI
     thread and lent to the render control: a thread of ours never owns a Qt window (R-293).
+  - **Module state is never destroyed.** Every registry, lock and list the module keeps for the process is made with
+    `new` and held by reference (`QMutex &g_mutex = *new QMutex;`, `static Hosts &h = *new Hosts;`). A static's
+    destructor runs at the process's end: on Windows inside the module's `DllMain` detach, after the system ended every
+    other thread, so one that waits for a thread waits for ever and one that calls the driver crashes; on Linux from
+    `exit()`, while those threads still run. Whoever makes an object closes it; an end without that leaves it to the
+    system. Guards: `tests/test_native_core_host.py` (the source), `tests/test_native_core_process_gpu.py` (the process).
   - `frame_driver.*`: the frame driver (D5.2), connected in C++ to each window's `beforeRendering` with a direct
     connection; it records the core's work for the frame there and releases on the render thread.
   - `conventions.*`: N0.3's decided conventions (F1 to F3): the upload correction of a core-owned target, the matrix

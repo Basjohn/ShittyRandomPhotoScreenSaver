@@ -253,7 +253,10 @@ Extruded Bubble's P1-P2.3 found:
      module (`upscaler_runtime`, `licences/`). NGX's Vulkan instance and device extensions
      (`NVSDK_NGX_VULKAN_GetFeatureInstanceExtensionRequirements`, `...DeviceExtensionRequirements`) are enabled where
      offered at the core's instance and device creation (`native/core/src/vulkan_context.cpp`); absent, DLSS is only
-     unavailable.
+     unavailable. The device's are asked **once a graphics card** (22 Dec): NGX loads itself to answer (0.57 to 0.74 s
+     on the RTX 4090, and 0.38 to 0.48 s again after its requirements were asked), so a thread of its own asks from the
+     instance's creation and every device takes the kept answer; a window wanted sooner waits for the rest. Only an
+     NVIDIA card is asked. `upscale_state()`'s `device_extension_questions` counts the answers.
    - **Stage 1 result (19 Dec, build of `kelp-habitat` with the bridge; `tools/upscaler_facts.py`,
      `.artifacts/evidence/performance/upscalers/20261219_facts`):** on the RTX 4090 NGX initialises on the core's own
      device (init, capability and feature-init results 0x1) and DLSS Super Resolution is available (driver minimum

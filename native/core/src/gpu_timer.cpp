@@ -110,8 +110,8 @@ bool timeSceneRunParts()
 namespace {
 QAtomicInteger<int> g_countScenePasses { 0 };
 QAtomicInteger<int> g_splitSceneRuns { 0 };
-QMutex g_skippedMutex;
-QList<QByteArray> g_skippedPasses;
+QMutex &g_skippedMutex = *new QMutex;
+QList<QByteArray> &g_skippedPasses = *new QList<QByteArray>;
 QAtomicInteger<quint64> g_skippedGeneration { 0 };
 } // namespace
 
