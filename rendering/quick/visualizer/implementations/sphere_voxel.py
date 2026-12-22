@@ -305,26 +305,6 @@ float stableFlowSelection(vec3 direction, int zone, int lane, float densityScale
     return selected * mix(0.82, 1.0, seamFeather);
 }}
 
-float incomingField(vec3 direction) {{
-    // Legacy aggregate fallback retained only for no-cohort compatibility.
-    // Live Sphere travel is cohort-authored below.
-    int dominant = clamp(uIncomingSection, 0, 7) & 3;
-    int previousDominant = clamp(uIncomingPreviousSection, 0, 7) & 3;
-    int quadrant = (direction.x < 0.0 ? 1 : 0) | (direction.y < 0.0 ? 2 : 0);
-    float dominanceBlend = smoothstep(0.0, 1.0, clamp(uIncomingBlend, 0.0, 1.0));
-    float previousBoost = quadrant == previousDominant ? 0.24 : 0.0;
-    float currentBoost = quadrant == dominant ? 0.24 : 0.0;
-    float admission = 0.46 + mix(previousBoost, currentBoost, dominanceBlend);
-    admission *= clamp(uIncomingDensity, 0.0, 1.0);
-    admission = clamp(admission * clamp(uParticleAmount, 0.25, 1.75), 0.0, 1.0);
-    float pick = fract(aInstanceSeed * 19.371 + float(quadrant) * 0.271 + 0.137);
-    float threshold = 1.0 - admission;
-    float selected = smoothstep(threshold - 0.028, threshold + 0.028, pick);
-    float axisDistance = min(abs(direction.x), abs(direction.y));
-    float seamFeather = smoothstep(0.00, 0.16, axisDistance);
-    return clamp(uIncomingDrive, 0.0, 1.0) * selected * mix(0.82, 1.0, seamFeather);
-}}
-
 float cohortTravel(float progress, float velocityAccent) {{
     float p = clamp(progress, 0.0, 1.0);
     float gentle = p * p * (3.0 - 2.0 * p);
@@ -353,17 +333,6 @@ void particleFlow(
     flowActivity = 0.0;
 
     if (uFadeIncoming == 0) return;
-
-    if (uCohortCount <= 0) {{
-        float legacy = incomingField(direction);
-        intakeRadial = legacy;
-        if (legacy > 0.0) {{
-            float incomingReturn = 1.0 - smoothstep(0.08, 0.92, legacy);
-            baseAlpha = min(baseAlpha, mix(0.08, 1.0, incomingReturn));
-            flowActivity = legacy;
-        }}
-        return;
-    }}
 
     for (int i = 0; i < 4; ++i) {{
         if (i >= uCohortCount) break;

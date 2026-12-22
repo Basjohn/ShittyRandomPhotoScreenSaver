@@ -45,12 +45,15 @@ outside of rare cases)", smooth and never pinned, with vocals always first. `sph
   place of its walk that nothing moving touches. A louder lane makes the others yield part of their size, the voice
   lanes least; no lane's gap blocks another's, so a kick never takes the voice's turn.
 - **Vocals** also hold two places per phrase: they rise with the singing, follow its level, ease home during a long held
-  note and move on at the next phrase. The voice's other six vowel places join as a slow swell under them, and louder
-  music around the voice makes all eight reach further. The swell stands low in a soft passage and full in a loud one,
-  eases with the phrase's age, and a phrase hands over after 2.5 s, so singing without a rest never holds a place out.
-  While the loudness falls every raised place goes home sooner.
-- **A full band striking together** moves the voice's places and the strongest other one at full size; the rest answer
-  at a quarter of theirs.
+  note and move on at the next phrase. The singing then spreads over the voice's other six vowel places, pair after
+  pair (`_spread_voice`): each pair rises quickly once the one before it stands clearly above it, moves with the voice's
+  peaks and eases off just after it, so loud singing opens and closes the ball syllable by syllable. Louder music around
+  the voice makes all eight reach further. A pair that has been out for 2.5 s goes home and rests before it may rise
+  again, so singing without a rest never holds a place out. While the loudness falls every raised place goes home
+  sooner.
+- **A full band striking together** keeps the voice's places and the strongest other one at full size, or the voice's
+  alone when the voice truly strikes with it (at least a quarter as hard as the strongest); the rest answer at a tenth
+  of theirs, which gives the voice the room. A bass hit that only leaks into the voice's bands keeps its place.
 - **Big moments** (at least four lanes at once in a loud passage, at most one in six seconds) may still move a large
   part of the shell.
 - **The body** follows the absolute loudness on one always rising curve (`_BODY_CURVE`), up within 0.15 s and down over
@@ -77,20 +80,21 @@ outside of rare cases)", smooth and never pinned, with vocals always first. `sph
 
 `python -m tools.visualizer_replay.sphere_zones --clip PATH` measures all of this on a recording (today's production DSP
 on the recording's own PCM; `--recorded-lanes` for the stored, quieter lanes). Measured on nine whole songs, before to
-after (third round, 2026-12-22): one reaction moves a median 22-25 % to 15-19 % of the shell, its largest single place
-13 % to 7-8 %; onsets are answered at 11-33 ms to 0-11 ms (90 % within 122-156 to 33-56 ms); the voice's places follow
-the PCM voice at r 0-0.42 to 0.29-0.84, and while the bass is loud at r 0.01-0.33 to 0.24-0.79; no place stays out
-longer than 3.6 s (25.6 s in the second round); the ball's outline follows the loudness at r 0.57-0.84 (0.09-0.69
-before); a block was cut by the picture's edge in up to 44 % of the frames and now in none, kept to the card or
-Expanded; the body's loud end is larger than before on all nine and follows the loudness at r 0.77-0.97 (0.18-0.85
-before, a second late); it is near its ceiling at most 2 % of a song.
+after (fourth round, 2026-12-22): one reaction moves a median 22-25 % to 15-19 % of the shell, its largest single place
+13 % to 7-8 %; onsets are answered at 11-33 ms to 0-11 ms (90 % within 122-156 to 22-44 ms); the voice's places follow
+the PCM voice at r 0-0.42 to 0.49-0.81, and while the bass is loud at r 0.01-0.33 to 0.54-0.81, travelling there as far
+as before the zones or further on all nine songs (0.24-0.52 to 0.33-0.77 radii); no place stays out longer than 2.9 s;
+the ball's outline follows the loudness at r 0.41-0.76 (0.09-0.69 before); a block was cut by the picture's edge in up
+to 44 % of the frames and now in none, kept to the card or Expanded; the body's loud end is larger than before on all
+nine and follows the loudness at r 0.77-0.97 (0.18-0.85 before, a second late); it is near its ceiling at most 2 % of a
+song.
 
-Known costs, open to the operator's eye: the largest 5 % of reactions cover 28-32 % on six songs (27 % before); places
-that come home between phrases travel less under loud bass than in the second round, on five of the nine songs less than
-before the zones; on the loudest song they follow the voice a little less while the bass is loud (r 0.29 to 0.24); on
-the quieter recorded lanes they travel less than before on eight songs, and follow the voice under loud bass less than
-in the second round on four; over a strongly blue or cyan ball the warm glow turns pale; the logical step costs about 20
-us more per frame.
+Known costs, open to the operator's eye: the largest 5 % of reactions cover 29-38 % (27 % before); the voice's places
+follow it one to two frames later than in the third round on eight songs (44-100 ms); the outline follows the loudness
+less than in the third round (r 0.57-0.84 there), because it now follows the voice; on the quieter recorded lanes the
+voice's places still travel less than before the zones on eight songs, and on one they follow the voice less than in the
+third round (r 0.64 to 0.48); over a strongly blue or cyan ball the warm glow turns pale; the logical step cost about 20
+us more per frame in the third round (the fourth is not measured yet).
 
 ## Consolidated Sphere event/cohort investigation
 
@@ -327,6 +331,11 @@ about `0.026 ms` to `0.21–0.33 ms`. Draw-only diagnostic queries measured voxe
 in voxel draw time. This is scoped offscreen evidence; loaded-desktop p90 comparison remains historical scoped evidence;
 source behavior and physical mode acceptance are complete, and only new concrete symptoms reopen this audit. No
 behavioural or visual golden was rewritten for this migration.
+
+**Behavioural golden re-recorded 2026-12-22 (fourth round of the musical zones).** The singing now spreads pair after
+pair and a band striking with the voice gives way to it, so the places' drives differ from the first sung frame on in
+every case (highest drive per segment: vocals 0.61 to 0.56, big hit 0.78 to 0.81, the rest within 0.02). The visual
+golden is unchanged.
 
 Presets are authored content and never tested against (operator 2026-10-04). Every case is wholly test-owned:
 its resolved Sphere settings are frozen in the historical reference and replayed unchanged even when using `--write`.

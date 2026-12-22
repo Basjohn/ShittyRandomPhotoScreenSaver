@@ -987,7 +987,7 @@ def test_light_tracer_is_optional_event_owned_and_uses_connected_ribbon() -> Non
 
 def test_incoming_population_rank_is_stable_and_cohorts_partition_the_population() -> None:
     source = (ROOT / "rendering/quick/visualizer/implementations/sphere_voxel.py").read_text(encoding="utf-8")
-    stable = source.split("float stableFlowSelection", 1)[1].split("float incomingField", 1)[0]
+    stable = source.split("float stableFlowSelection", 1)[1].split("float cohortTravel", 1)[0]
     # The cohort comes home around the zone its sound struck, a few blocks from everywhere.
     assert "dot(direction, struck)" in stable and "float admission = mix(" in stable
     assert "admission *= clamp(densityScale, 0.0, 1.0)" in stable
@@ -1000,8 +1000,8 @@ def test_incoming_population_rank_is_stable_and_cohorts_partition_the_population
     # A block travels whole or not at all: a half-chosen one slid outward while it still showed.
     assert "float selected = step(1.0 - admission, pick)" in stable
 
-    # The legacy aggregate fallback retains the old dominance crossfade solely
-    # for bounded history compatibility. Live particle motion is cohort-owned.
+    # Particle motion is cohort-owned: nothing in the shader reads the frame's aggregate fields.
+    assert "incomingField" not in source
     runtime_source = (ROOT / "widgets/spotify_visualizer/sphere_frame_runtime.py").read_text(encoding="utf-8")
     assert "_PARTICLE_COHORT_COUNT = 4" in runtime_source
     assert "slot.lane = slot_index & 3" in runtime_source
@@ -1515,18 +1515,36 @@ def test_finish_preset_is_ui_only_and_never_reaches_voxel_renderer() -> None:
     assert _follow("sphere_gloss", 0.5, {"sphere_finish": name}) == {"sphere_finish": "Custom"}
 
 
-def test_incoming_shader_uses_four_distributed_quadrants_with_one_dominant_corner() -> None:
+def test_without_a_cohort_in_flight_nothing_is_said_to_travel() -> None:
+    """The deleted no-cohort shader path drew ``incoming_drive`` alone: it is 0 whenever no cohort is in flight, through
+    onsets, silence, a stopped source and a new activation."""
+    render_state, sphere_runtime = _load_plain_visualizer_modules()
+    energy = render_state.VisualizerEnergyState(bass=0.48, mid=0.24, high=0.12, overall=0.31)
+    runtime = sphere_runtime.SphereFrameRuntime()
+    travelling = resting = 0
+    for index in range(1500):
+        hit = index % 200 == 100
+        frame = _resolve(
+            runtime, render_state, musical=_ORDINARY_MUSIC, ts=5.0 + index / 90.0, reactive=energy, presence=energy,
+            scheduler=_Scheduler(kick=_Event(1.0)) if hit else None)
+        if frame is None:
+            continue
+        in_flight = bool(frame.particle_cohorts)
+        travelling, resting = travelling + in_flight, resting + (not in_flight)
+        assert in_flight or frame.incoming_drive == 0.0
+    assert travelling and resting
+
+
+def test_blocks_travel_only_in_cohorts_and_a_sphere_without_one_is_whole() -> None:
     source = (ROOT / "rendering/quick/visualizer/implementations/sphere_voxel.py").read_text(encoding="utf-8")
     vertex = source.split('_VERTEX_SOURCE = f"""', 1)[1].split('_FRAGMENT_SOURCE', 1)[0]
-    incoming = vertex.split("float incomingField", 1)[1].split("float wrappedAngle", 1)[0]
-    assert "int dominant = clamp(uIncomingSection, 0, 7) & 3" in incoming
-    assert "int quadrant = (direction.x < 0.0 ? 1 : 0) | (direction.y < 0.0 ? 2 : 0)" in incoming
-    assert "float admission = 0.46 + mix(previousBoost, currentBoost, dominanceBlend)" in incoming
-    assert "float selected = smoothstep(threshold - 0.028, threshold + 0.028, pick)" in incoming
-    assert "+ float(dominant)" not in incoming
+    drawn = vertex.split("float stableFlowSelection", 1)[1]
+    for aggregate in ("uIncomingDrive", "uIncomingDensity", "uIncomingSection", "uIncomingPreviousSection",
+                      "uIncomingBlend"):
+        assert aggregate not in drawn
     # Z must not choose the ingress quadrant; front/back depth therefore shares
     # each visible corner instead of re-forming a compact 3D octant fountain.
-    assert "direction.z <" not in incoming
+    assert "direction.z <" not in drawn.split("float wrappedAngle", 1)[0]
 
 
 def test_sustained_growth_uses_pre_agc_local_floor_peak_stages() -> None:

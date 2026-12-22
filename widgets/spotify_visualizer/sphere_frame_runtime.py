@@ -16,8 +16,9 @@ The response hierarchy is intentionally split by timescale:
   sustained level author nothing;
 * singing is a phrase, not a punch (``_hear_voice``): an onset of the voice opens one, and while it lasts
   a pair of places on opposite sides rises and falls with the voice itself, easing off under a
-  held note; the next phrase has the next pair. The voice's other places swell slowly with it, and
-  louder music around the voice makes them all reach further;
+  held note; the next phrase has the next pair. The singing spreads from there pair after pair over the
+  voice's other places, a pair that has been out long goes home and rests, and louder music around the
+  voice makes them all reach further;
 * only a truly big moment (``_BIG_*``: several lanes struck hard at once, very loud, rarely) moves
   a whole side of the shell;
 * ``size_pulse`` is the body's growth: it follows the loudness itself on one rising curve, up with a
@@ -200,29 +201,45 @@ _LANE_QUIET_GAP_S = (0.90, 0.45, 0.45, 0.90, 0.90)
 _ZONE_STEP = 0.215
 # How fast a place eases home, and how much sooner while the music falls away: the rate grows by this much per unit of
 # loudness below its own last moment.
-_LANE_RELEASE_S = (0.24, 0.20, 0.16, 0.18, 0.14)
+_LANE_RELEASE_S = (0.24, 0.20, 0.09, 0.18, 0.14)
 _HOME_SOONER = 0.3
 # Singing: the vowel lane's level (it follows the recordings' own 300-3400 Hz band at r +0.60..+0.96, bass
 # loud or not) from where it is heard to where it is full, on the fixed analysis scale; how it is eased;
 # how a held note eases off after the voice's last onset; the travel it may take.
-_SUNG_LEVEL = (1.0, 2.8)
+_SUNG_LEVEL = (1.2, 2.3)
 # The voice is as loud as its music, so that scale shrinks and grows with the loudness, between these shares: loud
 # singing still rises and falls instead of standing at its full size.
 _SUNG_LEAST = 0.70
-_SUNG_MOST = 1.1
-_SUNG_RISE_S = 0.035
-_SUNG_FALL_S = 0.06
+_SUNG_MOST = 0.9
+_SUNG_RISE_S = 0.012
+_SUNG_FALL_S = 0.02
 _SUNG_HOLD_S = 1.4
 _SUNG_PASSAGE_POWER = 1.5
 _SUNG_SHARE = 0.75
-# All the voice's places sing together under the leading pair: this share of the voice, rising at most this fast
-# (drive per second: a swell, the leading pair has the attack).
-_CHOIR_SHARE = 1.5
-_CHOIR_RISE_PER_S = 0.34
+# Loud music sets the voice's peaks further apart from its dips (a quieter passage needs all of a soft voice): the
+# power its level is raised to, (loudness, power) at both ends of a line.
+_SUNG_POWER = ((6.5, 1.0), (9.0, 2.8))
+# Under the leading pair the voice's places sing too, pair after pair (``_spread_voice``): this share of the voice, to
+# this power, so they move with its peaks and not with its murmur.
+_CHOIR_SHARE = 1.2
+_CHOIR_POWER = 1.8
+# A pair rises this fast (drive per second) once the pair before it stands _CHOIR_LAG above it, and creeps until then:
+# the singing is seen to travel, and never lifts all eight places in one moment.
+_CHOIR_RISE_PER_S = 2.7
+_CHOIR_LAG = 0.15
+_CHOIR_CREEP_PER_S = 0.3
+# The leading pair falls with the voice; the pairs behind it ease off over this long, so a gap between two syllables
+# does not drop them.
+_CHOIR_FALL_S = 0.08
+# A pair out this long goes home and rests; it is home once its own places stand below _PAIR_OUT.
+_PAIR_LONGEST_S = 2.5
+_PAIR_OUT = 0.28
 # Each phrase's swell eases with its own age, so singing without a rest never holds the places out.
-_CHOIR_HOLD_S = 6.0
+_CHOIR_HOLD_S = 8.5
 # How high the swell stands in music this loud (its soft top would hide it): (loudness, share) at both ends of a line.
-_CHOIR_LEVEL = ((6.5, 0.05), (12.0, 1.0))
+# The line is shallow on purpose: steep, the swell follows the loudness and not the voice (dontyouseemetrying, whose
+# loudness does not go with its singing).
+_CHOIR_LEVEL = ((5.6, 0.18), (11.0, 1.1))
 # The places that do not sing breathe a little with a crest: this much drive per unit of loudness above its own last
 # moment (an average over _BREATH_S), at most _BREATH_MOST, and as slowly as a swell.
 _BREATH_S = 0.5
@@ -231,30 +248,36 @@ _BREATH_MOST = 0.12
 _BREATH_RISE_PER_S = 0.12
 _BREATH_FALL_S = 0.30
 # An onset of the voice stands on this share of the swell, so it still shows in full singing.
-_CHOIR_UNDER = 0.3
+_CHOIR_UNDER = 0.5
 # Singing eases towards this height and never reaches it, so the loudest still has somewhere to go.
 _VOICE_KNEE = 0.50
 _VOICE_TOP = 0.86
 # Louder music around the voice makes its places reach further: (loudness, reach) at both ends of a straight line.
-_VOICE_REACH = ((6.0, 0.60), (13.0, 2.0))
-# A phrase ends after this long without voice; an unbroken one hands over to the next pair after this long.
+_VOICE_REACH = ((6.0, 0.60), (13.0, 1.9))
+# A phrase ends after this long without voice; an unbroken one hands over to the next pair after this long, or once
+# its pair has been out for the longest a pair may.
 _PHRASE_REST_S = 0.28
 _PHRASE_LONGEST_S = 2.5
 _PHRASE_PLACES = 2
+_CHOIR_PAIRS = len(LANE_ZONES[VOWEL]) // _PHRASE_PLACES
 # A place counts as moving above this drive, and is clear of it where their directions align less than this.
 _PLACE_BUSY = 0.10
 _PLACE_CLEAR = 0.30
 # A lane's own share of the travel: the voice leads, the bass is kept but never the largest.
-_LANE_SHARE = (0.90, 1.0, 1.0, 0.86, 0.72)
+_LANE_SHARE = (0.90, 1.0, 0.95, 0.86, 0.72)
 # A hit that sounds in every lane moves the place of the lane it is strongest in: another lane keeps none
 # of its onset where its rise (each in its own threshold) is this share of the strongest one's or less,
 # easing to all of it at the strongest. The voice yields far less than the rest, so nothing drowns it.
 _LANE_YIELD = (0.50, 0.25, 0.10, 0.50, 0.50)
 # Of the lanes that strike within this long of one another the voice's and then the strongest keep their size, this
-# many in all; the rest answer at this share, so a full band moves its few places and not a third of the shell.
+# many in all, and the voice alone when it strikes at least _CROWD_VOICE_LEADS as hard as the strongest (a bass hit
+# that only leaks into the voice's bands keeps its own place); the rest answer at this share, so a full band moves its
+# few places and not a third of the shell, and the voice has the room.
 _CROWD_WINDOW_S = 0.09
 _CROWD_LANES = 2
-_CROWD_SHARE = 0.25
+_CROWD_WITH_VOICE = 1
+_CROWD_VOICE_LEADS = 0.25
+_CROWD_SHARE = 0.10
 # An onset's size at the threshold and how it grows to full: a slight one barely stirs its place.
 _LANE_LEAST = 0.12
 _LANE_GROWTH = 0.75
@@ -599,7 +622,8 @@ class SphereFrameRuntime(RetirableFrameRuntime):
         self._lanes_primed = False
         self._last_big_ts = -1.0e9
         self._sung = 0.0
-        self._choir = 0.0
+        self._choir = [0.0] * _CHOIR_PAIRS
+        self._pair_home = [-1.0e9] * _CHOIR_PAIRS
         self._recent = 0.0
         self._breath = 0.0
         self._phrase = -1
@@ -717,52 +741,82 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             self._phrase_heard = now
         elif now - self._phrase_heard > _PHRASE_REST_S:
             self._phrase_open = False
-        if onset == now and (not self._phrase_open or now - self._phrase_started > _PHRASE_LONGEST_S):
+        out = now - self._pair_home[self._leading_pair()]
+        if onset == now and (not self._phrase_open or now - self._phrase_started > _PHRASE_LONGEST_S
+                             or out > _PAIR_LONGEST_S):
             self._phrase += 1
             self._phrase_open = True
             self._phrase_started = self._phrase_heard = now
         lead = 0.0
         if self._phrase_open:
-            lead = (self._sung * math.exp(-max(0.0, now - onset) / _SUNG_HOLD_S)
+            lead = (self._sung ** _between(_SUNG_POWER, loudness) * math.exp(-max(0.0, now - onset) / _SUNG_HOLD_S)
                     * _between(_VOICE_REACH, loudness) * response * weight)
         self._recent = _ema(self._recent, loudness, dt, _BREATH_S)
         breath = min(_BREATH_MOST, max(0.0, loudness - self._recent) * _BREATH_SHARE) if weight > 0.0 else 0.0
         self._breath = (min(breath, self._breath + _BREATH_RISE_PER_S * dt) if breath > self._breath
                         else _ema(self._breath, breath, dt, _BREATH_FALL_S))
         tired = math.exp(-max(0.0, now - self._phrase_started) / _CHOIR_HOLD_S)
-        self._choir = min(_voice_ease(lead * _CHOIR_SHARE) * tired * _between(_CHOIR_LEVEL, loudness),
-                          self._choir + _CHOIR_RISE_PER_S * dt)
+        swell = _voice_ease(lead * _CHOIR_SHARE) ** _CHOIR_POWER * tired * _between(_CHOIR_LEVEL, loudness)
+        self._spread_voice(swell, now=now, dt=dt)
         return _voice_ease(lead * _SUNG_SHARE)
+
+    def _leading_pair(self) -> int:
+        return max(0, self._phrase) % _CHOIR_PAIRS
+
+    def _spread_voice(self, swell: float, *, now: float, dt: float) -> None:
+        """The singing travels from the leading pair to the next, and the next: each pair rises at its full pace once
+        the one before it stands clearly above it, and eases off after the voice. A pair that has been out for
+        ``_PAIR_LONGEST_S`` is sent home and may rise again once its places have come home; the spread passes it by."""
+        before = math.inf
+        for behind in range(_CHOIR_PAIRS):
+            pair = (self._leading_pair() + behind) % _CHOIR_PAIRS
+            place = pair * _PHRASE_PLACES
+            if max(self._section_drives[zone] for zone in LANE_ZONES[VOWEL][place:place + _PHRASE_PLACES]) < _PAIR_OUT:
+                self._pair_home[pair] = now
+            resting = now - self._pair_home[pair] >= _PAIR_LONGEST_S
+            high = 0.0 if resting else swell
+            stood = self._choir[pair]
+            if high >= stood:
+                rate = _CHOIR_RISE_PER_S if before >= min(swell, stood + _CHOIR_LAG) else _CHOIR_CREEP_PER_S
+                stood = min(high, stood + rate * dt)
+            else:
+                stood = _ema(stood, high, dt, _CHOIR_FALL_S) if behind else high
+            self._choir[pair] = stood
+            if high:
+                before = stood
 
     def _light(self, zone: int, amplitude: float) -> None:
         if amplitude >= _PACKET_MIN_AMPLITUDE:
             self._section_targets[zone] = max(self._section_targets[zone], _soft_top(amplitude))
 
     def _move_lanes(self, *, now: float, reward: float, sung: float, vocal_response: float) -> None:
-        """This frame's places: all the voice's stand at least at the swell, the phrase's leading pair at the voice
-        itself (``sung``), and every lane whose attack is under way holds its place at what the attack has earned.
-        Of the lanes that struck together the voice's and then the strongest keep their size (``_CROWD_LANES``);
-        the rest answer at ``_CROWD_SHARE`` of it."""
-        targets = self._section_targets
-        swell = _soft_top(self._choir) if self._choir >= _PACKET_MIN_AMPLITUDE else 0.0
-        for zone in LANE_ZONES[VOWEL]:
-            if targets[zone] < swell:
-                targets[zone] = swell
+        """This frame's places: each pair of the voice's stands at least at its own swell, the phrase's leading pair at
+        the voice itself (``sung``), and every lane whose attack is under way holds its place at what the attack has
+        earned. Of the lanes that struck together the voice's and the strongest other one keep their size
+        (``_CROWD_LANES``), or the voice alone when it truly strikes with them (``_CROWD_WITH_VOICE``); the rest
+        answer at ``_CROWD_SHARE`` of it."""
+        for place, zone in enumerate(LANE_ZONES[VOWEL]):
+            self._light(zone, self._choir[place // _PHRASE_PLACES])
         for zone in self._phrase_places():
             self._light(zone, sung)
         struck = sorted((lane for lane, state in enumerate(self._lanes) if now - state.started <= _CROWD_WINDOW_S),
                         key=lambda lane: (lane not in VOICE_LANES, -self._lanes[lane].strength))
+        under = self._choir[self._leading_pair()] * _CHOIR_UNDER
+        strongest = max((self._lanes[lane].strength for lane in struck), default=0.0)
+        led = bool(struck) and struck[0] in VOICE_LANES and (
+            self._lanes[struck[0]].strength >= _CROWD_VOICE_LEADS * strongest)
+        kept = _CROWD_WITH_VOICE if led else _CROWD_LANES
         for rank, lane in enumerate(struck):
             state = self._lanes[lane]
             if now - state.started > _LANE_ATTACK_S or state.strength <= 0.0:
                 continue
             amplitude = state.strength * _LANE_SHARE[lane] * reward
-            if rank >= _CROWD_LANES:
+            if rank >= kept:
                 amplitude *= _CROWD_SHARE
             if lane in VOICE_LANES:
                 amplitude *= vocal_response
             for zone in self._phrase_places() if lane == VOWEL else (self._lane_place(lane),):
-                self._light(zone, amplitude + (self._choir * _CHOIR_UNDER if lane == VOWEL else 0.0))
+                self._light(zone, amplitude + (under if lane == VOWEL else 0.0))
 
     def _big_moment(self, *, now: float, loudness: float, reward: float) -> bool:
         """The rare moment that moves a whole side: ``_BIG_LANES`` lanes struck hard together in very loud music."""
@@ -790,9 +844,8 @@ class SphereFrameRuntime(RetirableFrameRuntime):
 
         active = [cohort for cohort in self._particle_cohorts if cohort.active]
         if active:
-            # Retain the legacy aggregate fields only as diagnostics/backward
-            # compatibility for renderer history; cohort progress is the actual
-            # travel authority.
+            # The aggregate fields are for the tools and the Studio's readings; the cohorts
+            # alone are drawn.
             self._incoming_drive = max(
                 cohort.strength * (1.0 - cohort.progress) for cohort in active
             )
@@ -872,7 +925,7 @@ class SphereFrameRuntime(RetirableFrameRuntime):
 
         # The cohort belongs to the zone its sound struck: most of its voxels come home
         # there, a few from everywhere else (``sphere_zones.FLOW_*``). The quarter walk
-        # below only feeds the aggregate fields kept for the renderer's fallback.
+        # below only feeds the frame's aggregate fields; no shader draws from them.
         next_section = (self._incoming_section + 1 + (self._incoming_sequence & 1)) % 4
         self._incoming_sequence = (self._incoming_sequence + 1) % 4
         if next_section != self._incoming_section:
@@ -1108,7 +1161,9 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             self._lanes = [_LaneOnsets() for _ in LANES]
             self._lanes_primed = False
             self._last_big_ts = -1.0e9
-            self._sung = self._choir = self._breath = 0.0
+            self._sung = self._breath = 0.0
+            self._choir = [0.0] * _CHOIR_PAIRS
+            self._pair_home = [now] * _CHOIR_PAIRS
             self._recent = _bounded_nonnegative(musical_level[0], 1.0e6) if active else 0.0
             self._phrase = -1
             self._phrase_open = False
@@ -1224,7 +1279,9 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             self._lanes_primed = False
             for state in self._lanes:
                 state.restart()
-            self._sung = self._choir = self._recent = self._breath = 0.0
+            self._sung = self._recent = self._breath = 0.0
+            self._choir = [0.0] * _CHOIR_PAIRS
+            self._pair_home = [now] * _CHOIR_PAIRS
             self._phrase_open = False
             self._flux_mean = 0.0
             self._flux_dev = 0.0

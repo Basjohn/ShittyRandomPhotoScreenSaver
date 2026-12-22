@@ -275,8 +275,11 @@ def test_the_voices_places_reach_further_in_louder_music_and_all_of_them_sing():
     calm, loud = _singing(6.0), _singing(12.0, bass=4.5)
     assert loud[-1].mean() > 1.3 * calm[-1].mean()                          # louder music around it: further
     assert (loud[-1] > 0.25).all()                                          # every place of the voice joins in
-    joining = np.sort(loud, axis=1)[:, :4]                                  # those that only join in swell
-    assert np.diff(joining, axis=0).max() < 0.02
+    # The singing travels: the pairs join one after another, and none of them jumps out.
+    pairs = loud[:, ::2]
+    joined = np.sort([int(np.argmax(pair > 0.2)) for pair in pairs.T])
+    assert (np.diff(joined) >= 2).all() and joined[-1] * FRAME < 0.8
+    assert np.diff(np.sort(loud, axis=1)[:, :6], axis=0).max() < 0.04
     assert loud.max() > 0.45 and loud[:9].max() > 0.10                      # the leading pair is there at once
 
 
@@ -324,9 +327,10 @@ def test_below_the_fragment_floor_nothing_moves_while_the_music_grows_louder():
     assert _rising(held, intensity=0.6).max() == 0.0
     sung = [held.step(_sound(zones.VOWEL), loudness=12.0, intensity=0.6).section_drives for _ in range(90)]
     assert np.max(sung) == 0.0
-    # When the passage climbs past the floor the singing swells in; it does not appear at full size.
+    # When the passage climbs past the floor the singing comes in from its leading pair; it does not appear at full size.
     joined = np.array([held.step(_sound(zones.VOWEL), loudness=12.0).section_drives for _ in range(30)])
-    assert np.diff(np.sort(joined, axis=1)[:, :-2], axis=0).max() < 0.03
+    assert np.diff(np.sort(joined, axis=1)[:, :-2], axis=0).max() < 0.04
+    assert (joined[8] > 0.2).sum() <= 2
 
 
 def test_music_that_resumes_or_starts_anew_does_not_swell_the_shell():
@@ -341,7 +345,7 @@ def test_music_that_resumes_or_starts_anew_does_not_swell_the_shell():
     # A new activation keeps nothing of the one before: neither its singing nor how quiet it had been.
     for index in range(90):
         song.step(_sound(zones.VOWEL), loudness=9.0)
-    assert song.runtime._choir > 0.05
+    assert max(song.runtime._choir) > 0.05
     first = song.step(loudness=14.0, activation=2)
     assert max(first.section_drives) == 0.0
     assert np.max([song.step(loudness=14.0, activation=2).section_drives for _ in range(60)]) < 0.01
@@ -459,6 +463,30 @@ def _travels(room, asked=4.0, body=1.3, perspective=1.0):
     travel = eased_travel(np.full(toward.shape[:2], asked), body, toward, _SEEDS, room, perspective)
     place, w = projected(body + travel, toward, perspective)
     return place, w, travel
+
+
+def test_syllables_under_loud_bass_still_move_the_voices_places_far():
+    song = _Song(interpolated=True)
+    song.settle()
+    own, frames = list(zones.LANE_ZONES[zones.VOWEL]), []
+    for index in range(270):
+        singing = index % 30 < 20
+        spectrum = [max(pair) for pair in zip(_sound(zones.LOW, level=4.5),
+                                              _sound(zones.VOWEL, level=3.0) if singing else QUIET)]
+        frames.append(song.step(spectrum, loudness=11.0).section_drives)
+    mean = np.array(frames)[90:, own].mean(1)
+    low, high = np.percentile(mean, [10, 90])
+    assert high > 0.33 and high - low > 0.15                                # all eight together, syllable by syllable
+
+
+def test_a_pair_that_was_out_long_goes_home_and_rests_while_the_singing_goes_on():
+    song = _Song()
+    song.settle()
+    # Singing that dips between its notes and never stops.
+    frames = [song.step(_sound(zones.VOWEL, level=3.2 if index % 18 < 9 else 2.2), loudness=11.0) for index in range(1080)]
+    own = np.array([frame.section_drives for frame in frames])[:, list(zones.LANE_ZONES[zones.VOWEL])]
+    assert _longest_out(frames) < 3.5
+    assert (own[180:].max(1) > 0.4).mean() > 0.95                           # and the voice is never without places
 
 
 def test_a_block_eases_off_before_the_pictures_edge_and_the_camera():
