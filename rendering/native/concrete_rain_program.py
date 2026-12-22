@@ -23,8 +23,17 @@ PACKS = ("near.comp", "far.comp", "noise.comp", "noise_deep.comp", "progress.com
          "small.frag", "motion.frag", "lift.frag", "open.frag")
 #: The packs that know no street: every street draws with the same ones.
 SHARED = ("noise.comp", "noise_deep.comp", "progress.comp", "show.frag", "falling.frag", "motion.frag", "lift.frag", "open.frag")
+#: The packs of thick water, which a street without a pipe has not.
+POURING = ("pour.vert", "liquid.vert", "liquid.frag")
 #: Samples a place gets.
 SAMPLES = 96
+
+
+def pack_names(street: str) -> tuple[str, ...]:
+    """The packs ``street`` is drawn with."""
+    from core.settings.concrete_rain_streets import STREETS
+
+    return PACKS if STREETS[street].pours else tuple(name for name in PACKS if name not in POURING)
 
 
 def texts(street: str = "Corner") -> dict[str, str]:
@@ -41,7 +50,10 @@ def texts(street: str = "Corner") -> dict[str, str]:
         return made
     from rendering.gl_programs.concrete_alley import of_alley
 
-    return {name: of_alley(text) for name, text in made.items()}
+    names = pack_names(street)
+    if names != PACKS:
+        made["body.frag"] = liquid.surface_text(pours=False)
+    return {name: of_alley(made[name]) for name in names}
 
 
 def image_sizes(size: tuple[int, int]) -> dict[str, tuple[int, int]]:
@@ -71,7 +83,7 @@ def steps_wanted(size: tuple[int, int], rows: int, samples: int = SAMPLES) -> in
 
 
 def program(packs: dict[str, bytes], size: tuple[int, int], upscaler: str | None = None) -> dict:
-    """The program over ``packs`` (``PACKS``) for a surface of ``size`` pixels (later sizes: ``NativeMode.image_size``).
+    """The program over ``packs`` (a street's ``pack_names``: without the thick water's there is no pour and no image for it) for a surface of ``size`` pixels (later sizes: ``NativeMode.image_size``).
     ``upscaler``: "dlss" or "fsr", what brings the street and its water to the card's size (None: drawn at it). What moves by
     itself, the leaves and all that falls or is thrown, is drawn after it at the card's size either way."""
     from rendering.gl_programs import concrete_leaves as leaves, concrete_liquid as liquid, concrete_rain as rain, concrete_thrown as thrown
@@ -94,6 +106,7 @@ def program(packs: dict[str, bytes], size: tuple[int, int], upscaler: str | None
     falling = tuple(PassSampler(sampler, image) for sampler, image in zip(rain.SAMPLERS, ("skin", "street", "reach_a", "reach_b")))
     whole = f"{STREET_GROUPS}_x"
     wet = f"{WET}.colour"
+    pours = "liquid.vert" in packs
     raised, lit = [], WET            # where the leaves lie: the water's own picture, or what an upscaler made of it
     if upscaler:
         lit = UNDER
@@ -101,6 +114,7 @@ def program(packs: dict[str, bytes], size: tuple[int, int], upscaler: str | None
                   ModePass("lift", packs["lift.frag"], "replace", target=UNDER, samplers=(PassSampler("uWet", wet),)),
                   UpscaleStep("upscale", wet, f"{WET}.depth", f"{MOTION}.motion", f"{UNDER}.colour", method=upscaler, camera="motion.u_street_lens"),
                   ModePass("open", packs["open.frag"], "replace", target=UNDER, samplers=(PassSampler("uWet", wet), PassSampler("uMotion", f"{MOTION}.motion")))]
+    read = {"uUnder": f"{lit}.colour", "uLiquid": f"{FIELD}.field", "uRain": f"{WET}.rain", "uSkin": "skin"}
     passes = [
         *(ComputePass(name, packs[f"{name}.comp"], over=name, trigger="once", bindings=(kept("uVolume", name, "write"),)) for name in ("near", "far", "noise", "noise_deep")),
         ComputePass("progress", packs["progress.comp"], groups=(1, 1, 1), trigger=STEP, bindings=(kept("uProgress", "progress"),)),
@@ -114,13 +128,13 @@ def program(packs: dict[str, bytes], size: tuple[int, int], upscaler: str | None
         *raised,
         ModePass("leaves", packs["leaves.frag"], "premultiplied", target=lit, samplers=falling, outputs=() if upscaler else (PassOutput(), PassOutput(False)),
                  geometry=PassGeometry(packs["leaves.vert"], vertices=leaves.VERTICES, instances=leaves.LEAVES)),
-        ModePass("liquid", packs["liquid.frag"], "additive", target=FIELD, samplers=falling,
-                 geometry=PassGeometry(packs["liquid.vert"], topology="triangle_strip", vertices=4, instances=liquid.PIECES)),
+        *((ModePass("liquid", packs["liquid.frag"], "additive", target=FIELD, samplers=falling,
+                    geometry=PassGeometry(packs["liquid.vert"], topology="triangle_strip", vertices=4, instances=liquid.PIECES)),) if pours else ()),
         ModePass("body", packs["body.frag"], "replace", target=LIGHT,
-                 samplers=tuple(PassSampler(name, image) for name, image in zip(liquid.SURFACE_SAMPLERS, (f"{lit}.colour", f"{FIELD}.field", f"{WET}.rain", "skin")))),
+                 samplers=tuple(PassSampler(name, read[name]) for name in (liquid.SURFACE_SAMPLERS if pours else liquid.DRY_SAMPLERS))),
         *(ModePass(name, packs["falling.frag"], "premultiplied", target=LIGHT, samplers=falling,
                    geometry=PassGeometry(packs[f"{name}.vert"], topology="triangle_strip", vertices=4, instances=thrown.DRAWS[name]))
-          for name in thrown.DRAWS),
+          for name in thrown.DRAWS if pours),
         *(ModePass(name, packs["falling.frag"], "additive", target=LIGHT,
                    samplers=falling,
                    geometry=PassGeometry(packs[f"{name}.vert"], topology="triangle_strip", vertices=4, instances=rain.DRAWS[name]))
@@ -133,10 +147,10 @@ def program(packs: dict[str, bytes], size: tuple[int, int], upscaler: str | None
     targets = [ModeTarget(WET, (TargetAttachment("colour", "rgba16f"), TargetAttachment("rain", "rgba16f")), **small),
                *((ModeTarget(MOTION, (TargetAttachment("motion", "rgba16f"),), scale=SCALE), ModeTarget(UNDER, (TargetAttachment("colour", "rgba16f"),)))
                  if upscaler else ()),
-               ModeTarget(FIELD, (TargetAttachment("field", liquid_body.FORMAT),)),
+               *((ModeTarget(FIELD, (TargetAttachment("field", liquid_body.FORMAT),)),) if pours else ()),
                ModeTarget(LIGHT, (TargetAttachment("colour", "rgba16f"),)), ModeTarget(SCENE, (TargetAttachment("colour", "rgba8"),))]
     return {"passes": passes, "targets": targets, "images": images}
 
 
-__all__ = ["LIGHT", "MIRROR_GROUPS", "PACKS", "SAMPLES", "SCENE", "SHARED", "STEP", "STREET_GROUPS", "band_rows", "image_sizes",
+__all__ = ["LIGHT", "MIRROR_GROUPS", "PACKS", "POURING", "SAMPLES", "SCENE", "SHARED", "STEP", "STREET_GROUPS", "band_rows", "image_sizes", "pack_names",
            "plan_values", "program", "steps_wanted", "texts"]

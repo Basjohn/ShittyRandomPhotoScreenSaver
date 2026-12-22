@@ -93,8 +93,12 @@ void main() {
 }
 """
 _CONSTANTS = (f"const float REF = {REF!r};\nconst int POUR = {POUR}, MOUND = {MOUND}, KERB_ = {KERB}, BOIL = {BOIL};\n")
+#: Where the surface turns from the rain to the thick water.
+_THICK = " if (texelFetch(uLiquid, px, 0).x < 0.02) return;"
 #: What the surface reads: the lit street, the field, what falling rain shows, and how far the street is.
 SURFACE_SAMPLERS = ("uUnder", "uLiquid", "uRain", "uSkin")
+#: The same where nothing pours: no field is made there.
+DRY_SAMPLERS = tuple(name for name in SURFACE_SAMPLERS if name != "uLiquid")
 
 
 def vertex_text() -> str:
@@ -107,9 +111,13 @@ def piece_text() -> str:
     return FRAGMENT_HEAD + _CONSTANTS + liquid.PIECE_GLSL + _PIECE
 
 
-def surface_text() -> str:
-    """The water itself and the falling rain over the lit street (full frame: where there is no water it hands the street on)."""
-    return HEAD + "".join(f"layout(binding = {n + 1}) uniform sampler2D {name};\n" for n, name in enumerate(SURFACE_SAMPLERS)) + LIT_GLSL + _CONSTANTS + liquid.SURFACE_GLSL + FALL_GLSL + _SURFACE
+def surface_text(pours: bool = True) -> str:
+    """The water itself and the falling rain over the lit street (full frame: where there is no water it hands the street on);
+    only the rain where nothing ``pours``."""
+    samplers = "".join(f"layout(binding = {n + 1}) uniform sampler2D {name};\n" for n, name in enumerate(SURFACE_SAMPLERS if pours else DRY_SAMPLERS))
+    if not pours:
+        return HEAD + samplers + LIT_GLSL + FALL_GLSL + _SURFACE[:_SURFACE.index(_THICK)] + "\n}\n"
+    return HEAD + samplers + LIT_GLSL + _CONSTANTS + liquid.SURFACE_GLSL + FALL_GLSL + _SURFACE
 
 
-__all__ = ["PIECES", "REF", "SURFACE_SAMPLERS", "piece_text", "surface_text", "vertex_text"]
+__all__ = ["DRY_SAMPLERS", "PIECES", "REF", "SURFACE_SAMPLERS", "piece_text", "surface_text", "vertex_text"]

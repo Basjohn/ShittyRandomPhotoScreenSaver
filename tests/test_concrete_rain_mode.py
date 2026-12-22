@@ -422,11 +422,13 @@ def test_a_street_is_a_program_of_its_own_and_only_the_same_texts_share_a_pack()
     assert [variant_of(_snapshot(_parameters(concrete_rain_street=name))) for name in NAMES] == [(name,) for name in NAMES]
     texts = {name: program.texts(name) for name in NAMES}
     for pack in program.PACKS:
-        same, shared = len({texts[name][pack] for name in NAMES}) == 1, len({source_name(pack, name) for name in NAMES}) == 1
-        assert same == shared, pack                                      # a shared pack is every street's; no pack twice
-    assert set(shader_files()) == {source_name(pack, name) for name in NAMES for pack in program.PACKS}
-    for name in NAMES:
-        assert program.program(packs(name), (640, 360))["passes"]
+        drawn = [name for name in NAMES if pack in program.pack_names(name)]
+        same, shared = len({texts[name][pack] for name in drawn}) == 1, len({source_name(pack, name) for name in drawn}) == 1
+        assert same == shared or len(drawn) == 1, pack                   # a shared pack is every street's; no pack twice
+    assert set(shader_files()) == {source_name(pack, name) for name in NAMES for pack in program.pack_names(name)}
+    for name in NAMES:                                                   # only a street with a pipe draws thick water and keeps an image for it
+        made = program.program(packs(name), (640, 360))
+        assert ("liquid" in {one.name for one in made["passes"]}) == (program.FIELD in {one.name for one in made["targets"]}) == STREETS[name].pours
 
 
 @pytest.mark.parametrize("street", NAMES)
