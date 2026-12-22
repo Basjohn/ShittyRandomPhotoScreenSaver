@@ -387,6 +387,19 @@ def extruded_bubble_parameters(widget: Any, now_ts: float | None = None) -> Dict
     return values
 
 
+def concrete_rain_parameters(widget: Any, now_ts: float | None = None, admission: Any = None) -> Dict[str, object]:
+    """Concrete Rain's parameters from the presentation owner, with the live orbit evaluated at the capture's
+    ``now_ts`` (``admission``: the capture's ``CameraAdmissionMemo``)."""
+    pres = _presentation_source(widget)
+    values = spec_mode_parameters(pres, "concrete_rain")
+    values["scene3d_detail"] = str(pres._scene3d_detail)
+    if now_ts is not None:
+        from widgets.spotify_visualizer.view_orbit import apply_view_orbit_motion
+
+        values = apply_view_orbit_motion(pres, "concrete_rain", values, now_ts, admission)
+    return values
+
+
 def extruded_spectrum_parameters(widget: Any, now_ts: float | None = None) -> Dict[str, object]:
     """Extruded Spectrum's renderer-only parameters from the presentation owner, with any
     held-key view orbit evaluated at the capture's ``now_ts``."""

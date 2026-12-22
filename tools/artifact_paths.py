@@ -18,6 +18,7 @@ the registry's display name, plus Neon Lake's former name ``neon_lake_basin``), 
     spectrum (Spectrum)                 oscilloscope (Oscilloscope)       bubble (Bubble)
     devcurve (Spline Curve)             sphere (Voxel Sphere)             extruded_spectrum (Extruded Spectrum)
     shockwave_grid (Neon Lake)    extruded_bubble (Extruded Bubble) waveform_ribbon (Waveform Ribbon)
+    concrete_rain (Concrete Rain)
     shared (cross-mode infrastructure); retired: blob, sine_wave
 
 Prevention: a tool takes its default destination from here, and passes any explicit output path given on its

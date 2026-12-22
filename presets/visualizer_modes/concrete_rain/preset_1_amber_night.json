@@ -1,0 +1,63 @@
+{
+  "description": "A wet concrete street at night under amber lamps; the rain follows the passage and hits land in the water.",
+  "mode": "concrete_rain",
+  "name": "Preset 1 (Amber Night)",
+  "preset_index": 0,
+  "snapshot": {
+    "widgets": {
+      "spotify_visualizer": {
+        "concrete_rain_audio_block_size": 256,
+        "concrete_rain_bar_count": 32,
+        "concrete_rain_camera_fov": 42.7,
+        "concrete_rain_camera_position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "concrete_rain_far_lamp_color": [
+          255,
+          142,
+          53,
+          255
+        ],
+        "concrete_rain_haze": 0.5,
+        "concrete_rain_hit_light": 0.8,
+        "concrete_rain_input_gain": 1.0,
+        "concrete_rain_rain": 0.12,
+        "concrete_rain_rain_reactivity": 0.85,
+        "concrete_rain_side_lamp_color": [
+          255,
+          142,
+          53,
+          255
+        ],
+        "concrete_rain_signal_light_color": [
+          75,
+          181,
+          255,
+          255
+        ],
+        "concrete_rain_stir": 0.6,
+        "concrete_rain_street_lamp_color": [
+          255,
+          142,
+          53,
+          255
+        ],
+        "concrete_rain_strike_size": 1.0,
+        "concrete_rain_voice_light": 0.8,
+        "concrete_rain_wetness": 1.0,
+        "mode": "concrete_rain"
+      }
+    }
+  },
+  "starting_view": {
+    "concrete_rain_scene_pan_x": 0.0,
+    "concrete_rain_scene_pan_y": 0.0,
+    "concrete_rain_scene_scale": 1.0,
+    "concrete_rain_tilt": 0.0,
+    "concrete_rain_turn": 0.0
+  },
+  "visualizer_preset_mode": "concrete_rain",
+  "visualizer_preset_override": true
+}

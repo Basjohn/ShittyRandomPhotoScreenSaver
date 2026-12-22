@@ -10,6 +10,7 @@ stand still, so the expensive picture is made once and refined, and each frame p
 ## Index
 
 - [The picture](#the-picture)
+- [Two streets, two plates](#two-streets-two-plates)
 - [The street is drawn once](#the-street-is-drawn-once)
 - [The water is drawn every frame](#the-water-is-drawn-every-frame)
 - [What the music does](#what-the-music-does)
@@ -24,6 +25,28 @@ night; their light drawn out in long broken columns over wet asphalt and a cross
 near the eye; a downpipe that pours. The nearest third is texture (grit, seams, chips, wet edges that catch amber), the
 far half is dark shapes, haze and out-of-focus lights. "Car lights over wet asphalt is a very very good aesthetic for
 me" (operator, 22 Dec) is the measure of every choice below.
+
+## Two streets, two plates
+
+Both plates are the operator's and both must be reachable in Studio with settings alone, no separate build (operator,
+22 Dec).
+
+- **Preset 1, the corner** ([plate](Plates/Concrete_Rain.jpg)). The operator's verdict of the first builds: every part
+  of the plate beats ours, except its splashes, which are too alike and too spiky. What was asked for since: dark and
+  gritty, no visible car (at most a soft light far off), the deepest distance blurred and misty, buildings that belong
+  to the scene, a full distance, a real pour, thick rain that thickens with the music. The near street, the paving and
+  the rainwater are liked as they are: leave them.
+- **Preset 2, the alley** ([plate](Plates/Concrete_Rain_Alley.webp)). Nearly no colour: one cold white lamp on a banded
+  post at the right, its cone full of rain; brick walls close on both sides; a barred warm window high at the left with
+  rain on it; a fire escape above; a skip with a ribbed lid and a rubbish bag, both only wet edges; a worn poster; slack
+  cables across; a second white lamp and a lit doorway in the mist at the end; tall dark houses with tiny warm windows;
+  the whole ground one sheet of black water with thin rings and small upright splashes. Contrast and wet edges carry it.
+- **How:** the place is a setting, **Street** (Corner, Alley), beside the lamps' colours, the rain and the haze. What is
+  shared stays one text (light, lens, mist, rain, rings, splashes, tone); only the distance to the nearest thing, what
+  it is made of, the lamps' places and the far lights are the street's own. Each street has its own packs, because both
+  in one shader would double the build and the march. The alley begins once the corner has passed its audit.
+- **Walls stand upright** in both plates: the lens is shifted down, as an architect's is, and tips only when the eye
+  looks well down.
 
 ## The street is drawn once
 
@@ -115,6 +138,12 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
   `.artifacts/evidence/visualizers/concrete_rain/native/20261222_pour/`. Left: steam is weak, the run over the slabs
   hardly shows.
 - [ ] 6. **The music**, over six recorded songs, voices first.
+- [~] 6b. **Back to the plate** (operator, 22 Dec: the plate is still better in everything but its splashes). Rebuilt:
+  the corner house and nine blocks behind it with cut windows, lamps with hoods, soft far lights, a cold night with
+  amber only near a lamp, spray hanging over the road, a veil of far rain, a steel pipe with one bend, a pour of winding
+  ropes over churned foam, hits as bodies of water (`rendering/gl_programs/concrete_bodies.py`). It ends when the lead
+  and a strict audit against the plate are content.
+- [ ] 6c. **The alley** (Preset 2), same way, same bar.
 - [ ] 7. **All round and above**, then registration, Settings, Studio, two or three presets (amber night, neon side
   street, blue hour), cost, the live check.
 

@@ -24,6 +24,7 @@ from core.settings.models.visualizer._shared import (
     visualizer_route_value,
 )
 from core.settings.models.visualizer.bubble import BubbleModel
+from core.settings.models.visualizer.concrete_rain import ConcreteRainModel
 from core.settings.models.visualizer.devcurve import DevCurveModel
 from core.settings.models.visualizer.extruded_bubble import ExtrudedBubbleModel
 from core.settings.models.visualizer.extruded_spectrum import ExtrudedSpectrumModel
@@ -37,7 +38,7 @@ from core.settings.visualizer_mode_registry import VISUALIZER_MODE_IDS
 
 VISUALIZER_MODE_MODELS: Dict[str, type] = {model.mode_id: model for model in (
     SpectrumModel, OscilloscopeModel, BubbleModel, DevCurveModel, SphereModel, ExtrudedSpectrumModel,
-    ShockwaveGridModel, ExtrudedBubbleModel, WaveformRibbonModel,
+    ShockwaveGridModel, ExtrudedBubbleModel, WaveformRibbonModel, ConcreteRainModel,
 )}
 _missing = sorted(set(VISUALIZER_MODE_IDS) - set(VISUALIZER_MODE_MODELS))
 if _missing:
@@ -68,6 +69,7 @@ from core.settings.models.visualizer.composite import (  # noqa: E402 (reads the
 
 __all__ = [
     "BubbleModel",
+    "ConcreteRainModel",
     "DERIVED_VISUALIZER_KEYS",
     "DevCurveModel",
     "ExtrudedBubbleModel",

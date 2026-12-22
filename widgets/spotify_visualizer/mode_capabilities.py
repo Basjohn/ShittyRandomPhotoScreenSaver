@@ -33,19 +33,19 @@ from typing import Any
 # Every authored mode may present while playback is idle.
 _IDLE_REVEAL = frozenset(
     {"bubble", "spectrum", "oscilloscope", "devcurve", "sphere", "extruded_spectrum",
-     "shockwave_grid", "extruded_bubble", "waveform_ribbon"}
+     "shockwave_grid", "extruded_bubble", "waveform_ribbon", "concrete_rain"}
 )
 
 # Modes whose paused motion is generated from engine ticks, so a paused tick may
 # stop waiting for a fresh engine frame.
 _IDLE_SELF_ANIMATING = frozenset(
-    {"bubble", "oscilloscope", "devcurve", "sphere", "extruded_bubble", "waveform_ribbon"}
+    {"bubble", "oscilloscope", "devcurve", "sphere", "extruded_bubble", "waveform_ribbon", "concrete_rain"}
 )
 
 # Modes whose idle scene is produced entirely by presentation and needs no
 # source frame at all.
 _PRESENTATION_OWNED_IDLE = frozenset({"spectrum", "extruded_spectrum", "shockwave_grid"})
-_SOURCE_INDEPENDENT_SCENE = frozenset({'waveform_ribbon'})
+_SOURCE_INDEPENDENT_SCENE = frozenset({'waveform_ribbon', 'concrete_rain'})
 
 # Modes whose renderer draws the waveform *samples*. Every other mode carries an
 # empty sample payload (no per-tick copy/validation) and no paused idle

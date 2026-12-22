@@ -81,6 +81,16 @@ VOICE_PALE_RAINBOW = 0.92
 #: Where the rainbow under it is warm it is clear white, and this much nearer to full brightness: warm on warm is not seen.
 VOICE_CLEARER = 0.36
 VOICE_WHITE = (1.0, 0.93, 0.80)
+#: A block of the voice is to look lighter than it was by this much (as seen, 0..1). What a soft or a pale one lacks of
+#: that turns it towards the warm white, by this share at most, and it shows as the voice's the sooner.
+VOICE_STANDS = 0.60
+VOICE_SURE = 0.92
+#: A cool colour's white is a plain one (a warm white would drag its hue round the wheel), from the first of these
+#: (how far across from the warm hue, 1: opposite) to the second, and the dimmer the softer it sings. Straight across (blue) a hue has no way to turn: from the first of these to the second
+#: the voice goes to that white instead, by this share.
+VOICE_COOL = (-0.60, 0.60)
+VOICE_ACROSS = (0.60, 0.95)
+VOICE_PALE_ACROSS = 0.74
 
 #: The lanes: (name, lowest Hz, highest Hz, zones). The analysis spectrum's lowest bands carry the kick and the bass
 #: (mean r 0.84 with the recordings' own 30-150 Hz band, 0.46 with their 300-3400 Hz one), 281-2700 Hz the voice (0.59
@@ -152,19 +162,27 @@ def seen_on_shell(seen: tuple[float, float, float], phase: float, spin: str, tur
                   tilt: float) -> tuple[float, float, float]:
     """The shell's direction that stands at ``seen`` in the picture now: the shader's ``rotation`` and camera pose
     undone (``turn`` and ``tilt`` as the settings store them)."""
+    (a, b, c), (d, e, f), (g, h, i) = picture_on_shell(phase, spin, turn, tilt)
     x, y, z = seen
+    return x * a + y * d + z * g, x * b + y * e + z * h, x * c + y * f + z * i
+
+
+@lru_cache(maxsize=2)
+def picture_on_shell(phase: float, spin: str, turn: float, tilt: float) -> tuple[tuple[float, float, float], ...]:
+    """The shell's directions that are the picture's right, its up and towards the viewer now (``seen_on_shell``)."""
     about_x, about_y, about_z = SPIN_AXES.get(spin, SPIN_DEFAULT)
     c, s = math.cos(turn * math.pi), math.sin(turn * math.pi)
-    z, x = z * c + x * s, x * c - z * s
-    c, s = math.cos(tilt * math.pi / 2.0), math.sin(tilt * math.pi / 2.0)
-    y, z = y * c + z * s, z * c - y * s
-    c, s = math.cos(phase * about_z), math.sin(phase * about_z)
-    x, y = x * c + y * s, y * c - x * s
-    c, s = math.cos(phase * about_y), math.sin(phase * about_y)
-    z, x = z * c + x * s, x * c - z * s
-    c, s = math.cos(phase * about_x), math.sin(phase * about_x)
-    y, z = y * c + z * s, z * c - y * s
-    return x, y, z
+    # The camera's turn, then its tilt, of the three axes.
+    ct, st = math.cos(tilt * math.pi / 2.0), math.sin(tilt * math.pi / 2.0)
+    cz, sz = math.cos(phase * about_z), math.sin(phase * about_z)
+    cy, sy = math.cos(phase * about_y), math.sin(phase * about_y)
+    cx, sx = math.cos(phase * about_x), math.sin(phase * about_x)
+    axes = []
+    for x, y, z in ((c, s * st, s * ct), (0.0, ct, -st), (-s, c * st, c * ct)):
+        x, y = x * cz + y * sz, y * cz - x * sz
+        z, x = z * cy + x * sy, x * cy - z * sy
+        axes.append((x, y * cx + z * sx, z * cx - y * sx))
+    return tuple(axes)
 
 
 #: Where a phrase may open, as the viewer sees it: (right, up, near) on a ring well inside the ball's face, so a place
@@ -206,6 +224,14 @@ def _blocks() -> tuple[tuple[float, float, float], ...]:
 
     rows = build_voxel_shell_instances().reshape(-1, VOXEL_INSTANCE_STRIDE_FLOATS)[:, :3].tolist()
     return tuple((x / length, y / length, z / length) for x, y, z in rows if (length := math.sqrt(x * x + y * y + z * z)))
+
+
+@lru_cache(maxsize=1)
+def patch_blocks() -> tuple[int, ...]:
+    """How many blocks of each patch stand at more than half of its height (``moundField``'s flank): four where its
+    middle lies between them, up to eight."""
+    half = PATCH_REACH * (1.0 - 0.5 * (1.0 - PATCH_TOP))
+    return tuple(sum(math.dist(block, zone) < half for block in _blocks()) for zone in ZONE_DIRECTIONS)
 
 
 def _block_near(direction: tuple[float, float, float]) -> tuple[float, float, float]:

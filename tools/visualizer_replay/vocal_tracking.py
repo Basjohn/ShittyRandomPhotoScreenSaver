@@ -122,6 +122,7 @@ DRIVES = {
     "extruded_bubble": _fields("level", "drift", "emission", "stream_speed"),
     "sphere": _fields("size_pulse", "rotation_drive", "tracer_drive", "incoming_drive"),
     "waveform_ribbon": _fields("rotation_speed"),
+    "concrete_rain": _fields("passage", "stir", "voice", "runoff"),
 }
 
 
