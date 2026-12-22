@@ -197,12 +197,12 @@ vec2 standing(vec2 p, float px) {
             sum += q / r * cos(6.2832 * behind / len) * high * (0.35 + 1.0 * vnoise(q * 6.0 + float(n))) * (layer == 0 ? 0.95 : 0.75);
         }
     }
-    {      // the wind's long low waves, crests lying across the view: whatever the distance the eye finds some it can part, and each lays a bar of light or of dark over every column
-        float l = log2(max(px, 0.0012) * 13.0 / 0.05); float k = floor(l), f = l - k; vec2 slope = vec2(0.0);
-        for (int i = 0; i < 3; ++i) { float len = 0.05 * exp2(k + float(i)), much = i == 0 ? 1.0 - f : i == 1 ? 1.0 : f; vec2 q = vec2(p.x / (4.2 * len) + 0.6 * vnoise(p / (3.0 * len)), p.y / len) + vec2(0.13, -0.42 / sqrt(len)) * u_water.x + 17.0 * (k + float(i)); float o = vnoise(q);
-            gCrest += much * smoothstep(0.80, 0.93, o) * smoothstep(0.42, 0.62, vnoise(q * vec2(0.31, 0.23) + 5.0));
-            slope += much * vec2((vnoise(q + vec2(0.2, 0.0)) - o) / 0.2 * 0.10, (vnoise(q + vec2(0.0, 0.2)) - o) / 0.2) * (i == 1 ? 1.0 : 0.8); }
-        sum += slope * 0.085 * (0.5 + 0.8 * vnoise(p * vec2(0.9, 0.6) + 0.1 * u_water.x)); }
+    {      // the wind's low chop: whatever the distance the eye finds waves it can just part, so each column of light breaks into thin bars; and here and there a crest that glitters by itself
+        float l = log2(max(px, 0.0006) * 2.6 / 0.0125); float k = floor(l), f = l - k; vec2 slope = vec2(0.0);
+        for (int i = 0; i < 3; ++i) { float len = 0.0125 * exp2(k + float(i)), much = i == 0 ? 1.0 - f : i == 1 ? 1.0 : f; vec2 q = vec2(p.x / (1.5 * len) + 0.8 * vnoise(p / (3.0 * len)), p.y / len) + vec2(0.13, -0.16 / sqrt(len)) * u_water.x + 17.0 * (k + float(i)); float o = vnoise(q);
+            gCrest += (i == 2 ? 0.6 : 1.0) * much * smoothstep(0.80, 0.94, o) * smoothstep(0.50, 0.66, vnoise(q * vec2(0.17, 0.11) + 5.0));
+            slope += much * vec2((vnoise(q + vec2(0.2, 0.0)) - o) / 0.2 * 0.25, (vnoise(q + vec2(0.0, 0.2)) - o) / 0.2) * (i == 1 ? 1.0 : 0.8); }
+        sum += slope * 0.055 * (0.5 + 0.8 * vnoise(p * vec2(0.9, 0.6) + 0.1 * u_water.x)); }
     return sum;
 }
 // How much runs over the kerb here: everywhere a little, most of it before the grate and where the pipe's water comes.
@@ -350,7 +350,7 @@ void main() {
         vec2 to = viewPlace(seen) / WIDER * shape + 0.5; vec3 m = vec3(0.0);
         for (int i = -2; i <= 2; ++i) for (int j = -1; j <= 1; ++j) m += textureLod(uMirror, to + vec2(0.30 * (float(j) + (abs(i) == 1 ? 0.5 * float(i) : 0.0)), 0.62 * float(i)) * max(b, 0.018), 0.0).rgb * (i == 0 ? 0.30 : abs(i) == 1 ? 0.22 : 0.13) * (j == 0 ? 0.5 : 0.25);
         { float broken = clamp(fresnel(0.02, max(dot(normalize(vec3(0, 1, 0) - 1.7 * vec3(water.x, 0.0, water.y)), -v), 0.02)), 0.0, 1.0); got += (vec3(0.120, 0.140, 0.152) + (dot(hits_.xy, look) + dot(drops_.xy, look) > 0.02 ? min(halos(p, w), vec3(0.5)) * 0.9 : vec3(0.0))) * CRESTS * (max(dot(hits_.xy, look), 0.0) * 1.0 + max(dot(drops_.xy, look), 0.0) * 1.15) * max(deep, paved ? 0.0 : 0.62); got += (paved ? vec3(0.052, 0.053, 0.053) * (0.45 + 1.1 * h3(ivec3(ivec2(floor(settAt(p.xz))), 71)).x) * (0.45 + 1.5 * pow(vnoise(p.xz * 52.0), 2.0)) * (1.0 - 0.72 * wet_) : GREY * vec3(0.036, 0.041, 0.045) * mix(1.0, 0.16, smoothstep(3.5, 13.0, t))) * broken * mix(0.30, 1.0, film); }      // the night's own grey light, broken small
-        if (STANDING > 0.0) { got += STANDING * litRain(p, w) * fresnel(0.03, nv); got += min(lampsAt(p, v, ra, rb) * 0.30 + vec3(0.010, 0.014, 0.017), vec3(0.25)) * gCrest * smoothstep(2.0, 5.0, t) * (0.4 + 0.8 * u_water.y); }      // every slope finds the lit rain round some lamp, or the dark beside it
+        if (STANDING > 0.0) { got += STANDING * litRain(p, w) * fresnel(0.03, nv); got += min(lampsAt(p, v, ra, rb) * 0.9 + vec3(0.040, 0.056, 0.066), vec3(0.45)) * gCrest * (0.4 + 0.8 * u_water.y); }      // every slope finds the lit rain round some lamp, or the dark beside it
         float shade_ = 0.0; if (paved && p.z < 4.56) {      // the pole seen again in the water at its foot: dark, one edge cold, one warm
             vec2 f_ = vec2(-0.12, 4.5) - p.xz, go_ = normalize(w.xz + 1e-5); float al = dot(f_, go_), sd = go_.x * f_.y - go_.y * f_.x, soft_ = 0.008 + 0.035 * max(al, 0.0); if (al > 0.0) { shade_ = smoothstep(0.068 + soft_, 0.068 - soft_, abs(sd)) * smoothstep(2.1, 1.1, al); float torn_ = smoothstep(0.35, 0.65, vnoise(p.xz * vec2(30.0, 75.0) + vec2(0.0, 0.7 * u_water.x))); got += 3.2 * (0.25 + pool_) * torn_ * exp(-al * 1.6) * (vec3(0.42, 0.150, 0.030) * exp(-pow((sd - 0.060) / (0.6 * soft_ + 0.006), 2.0)) + vec3(0.050, 0.100, 0.150) * exp(-pow((sd + 0.062) / (0.6 * soft_ + 0.006), 2.0))); }
             c *= (1.0 - 0.72 * shade_ * (0.45 + 0.55 * pool_)) * (1.0 - 0.80 * exp(-dot(f_, f_) / 0.0150)); m *= 1.0 - 0.92 * shade_; { float near_ = 1.0 - 0.82 * exp(-dot(f_, f_) / 0.060); m *= near_; got *= mix(near_, 1.0, 0.45); } }
