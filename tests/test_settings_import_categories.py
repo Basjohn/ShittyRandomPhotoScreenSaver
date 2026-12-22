@@ -19,7 +19,7 @@ def _snapshot(tmp_path, settings_manager):
     snap["widgets"]["clock"]["position"] = "Bottom Left"
     snap["widgets"]["layout_slots"] = {"version": 1, "slots": {"3": {"clock": {"position": "Center"}}}}
     snap["transitions"]["duration_ms"] = 4321
-    snap["widget_theme"]["keep_synced"] = not settings_manager.get("widget_theme.keep_synced")
+    snap["appearance"]["selected_id"] = "builtin:default-dark"
     snap["sources"]["folders"] = ["D:/Imported"]
     path.write_text(json.dumps(payload), encoding="utf-8")
     return path
@@ -32,7 +32,7 @@ def _state(settings_manager):
         "position": settings_manager.get("widgets.clock.position"),
         "slots": settings_manager.get("widgets.layout_slots"),
         "transition": settings_manager.get("transitions.duration_ms"),
-        "theme": settings_manager.get("widget_theme.keep_synced"),
+        "theme": settings_manager.get("appearance.selected_id"),
         "folders": settings_manager.get("sources.folders"),
     }
 

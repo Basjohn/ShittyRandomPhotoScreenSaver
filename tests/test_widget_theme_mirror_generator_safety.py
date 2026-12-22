@@ -1,18 +1,19 @@
 """The Widget mirror generator cannot destroy authored themes by accident (AC-17 follow-up).
 
 Wholesale regeneration rewrites every mirror from its Settings theme and deletes every other
-``.srwtheme`` in the folder. Shipped mirrors carry hand-authored colour roles and the folder
-holds unlinked material themes, so:
+``.srwtheme`` in the folder. Shipped mirrors carry hand-authored colour roles, and a folder can
+hold a theme somebody made without a Settings partner, so:
 - the script with no arguments changes nothing and prints what regeneration would do;
 - ``--regenerate-all`` alone refuses (and writes nothing) while it would overwrite an authored
   mirror or delete another theme; each needs its own explicit flag;
 - once nothing authored is at stake, ``--regenerate-all`` alone succeeds and is idempotent.
 
-Every run works on a copy of the shipped ``themes`` tree in ``tmp_path``. The script is pointed
+Every run works on a copy of the shipped ``themes`` tree with one such theme, in ``tmp_path``. The script is pointed
 at the copy by relocating its ``__file__`` (the script derives its themes root from it).
 """
 from __future__ import annotations
 
+import json
 import shutil
 import sys
 from pathlib import Path
@@ -47,6 +48,9 @@ def project_copy(tmp_path, monkeypatch):
     shutil.copytree(THEMES, project / "themes")
     monkeypatch.setattr(generator, "__file__", str(project / "tools" / "generate_widget_theme_mirrors.py"))
     widgets = project / "themes" / "widgets"
+    source = json.loads(next(widgets.glob("*.srwtheme")).read_text(encoding="utf-8"))
+    (widgets / "Somebody's Own.srwtheme").write_text(
+        json.dumps(source | {"theme_id": "widget:somebody", "linked_settings_theme_id": None}), encoding="utf-8")
     return widgets, _snapshot(widgets)
 
 
@@ -62,7 +66,7 @@ def test_no_arguments_changes_nothing_and_prints_what_regeneration_would_do(proj
     assert code != 0
     printed = capsys.readouterr()
     plan = generator.plan_widget_theme_mirror_regeneration(widgets.parent)
-    # The shipped pack has both hazards; the printout names every file at stake.
+    # Both hazards are there; the printout names every file at stake.
     assert plan.overwrites_authored and plan.deletes
     for path in (*plan.overwrites_authored, *plan.deletes):
         assert path.name in printed.err

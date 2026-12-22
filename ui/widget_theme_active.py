@@ -44,13 +44,17 @@ def subscribe_widget_theme(
 
 
 def set_active_widget_theme(theme: WidgetThemeSpec) -> bool:
+    """Publish ``theme``; whether what is drawn changed. One that draws the same (another name or ID) becomes the
+    active one and notifies nobody."""
+
     global _active_theme
     if not isinstance(theme, WidgetThemeSpec):
         raise TypeError("Active Widget theme must be a WidgetThemeSpec")
     previous = _active_theme
-    if theme == previous:
-        return False
+    changed = not theme.draws_like(previous)
     _active_theme = theme
+    if not changed:
+        return False
     notified: list[WidgetThemeListener] = []
     try:
         for listener in tuple(_listeners):

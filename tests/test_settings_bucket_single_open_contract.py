@@ -246,7 +246,7 @@ def test_shared_rainbow_and_bar_appearance_have_no_disclosure_schema() -> None:
 
 def test_structured_default_merge_does_not_materialize_sparse_bucket_maps() -> None:
     defaults = {
-        "settings_theme_selection": "theme-a",
+        "last_tab_key": "themes",
         "widget_bucket_states": {"media:appearance": False, "media:controls": False},
         "gmail_bucket_states": {"layout": False, "appearance": False},
         "visualizer_bucket_states": {"spectrum:shape": False},
@@ -256,7 +256,7 @@ def test_structured_default_merge_does_not_materialize_sparse_bucket_maps() -> N
     fresh, changed = merge_missing_structured_defaults({}, defaults, path=("ui",))
     assert changed is True
     assert fresh == {
-        "settings_theme_selection": "theme-a",
+        "last_tab_key": "themes",
         "other_nested": {"enabled": True},
     }
 

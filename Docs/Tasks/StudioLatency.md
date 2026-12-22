@@ -21,7 +21,7 @@ preview cadence measurement is on hold at the operator's request.
   - [ ] Trace the two non-replay gaps (1,695 and 1,735 ms in the longer-dwell run) at Studio open and clip
     readiness against the GUI stall stacks. Separate initial render, clip arrival and pending Settings work.
   - [ ] Settings' open is unchanged at 1.8 s to full visibility despite the warm-up's idle reads (the theme catalog
-    was 0.41 s in the dialog's constructor, `ui/settings_theme_catalog.py:203`; the Visualizers tab's build 0.37 s,
+    was 0.41 s in the dialog's constructor, `ui/appearance_catalog.py` now; the Visualizers tab's build 0.37 s,
     `ui/tabs/visualizers_tab.py:224`): attribute what still runs before the reveal.
   - [ ] If commit blocking recurs, instrument the historical 250–270 ms commit inside the engine session.
     The new Pulse event to log took ~66 ms including dispatch and logging. That interval cannot isolate

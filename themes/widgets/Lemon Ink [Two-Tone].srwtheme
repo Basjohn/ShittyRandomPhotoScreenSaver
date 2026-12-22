@@ -3,7 +3,7 @@
   "schema_version": 3,
   "theme_id": "widget:material:lemon-ink",
   "name": "Lemon Ink [Two-Tone]",
-  "linked_settings_theme_id": null,
+  "linked_settings_theme_id": "file:Lemon Ink [Two-Tone] [Acrylic].srtheme",
   "surface_material": "acrylic",
   "colors": {
     "card.background": [
@@ -154,7 +154,7 @@
       58,
       82,
       201,
-      215
+      255
     ],
     "widget.gradient.start": [
       251,
@@ -238,7 +238,7 @@
       58,
       82,
       201,
-      215
+      255
     ],
     "media.volume.outline": [
       48,
@@ -256,7 +256,7 @@
       58,
       82,
       201,
-      215
+      255
     ],
     "media.progress.glow": [
       58,
@@ -274,7 +274,7 @@
       58,
       82,
       201,
-      215
+      255
     ],
     "gmail.sender": [
       42,
@@ -322,7 +322,7 @@
       58,
       82,
       201,
-      215
+      255
     ],
     "context.submenu.indicator.border": [
       27,
@@ -334,7 +334,7 @@
       58,
       82,
       201,
-      215
+      255
     ]
   }
 }

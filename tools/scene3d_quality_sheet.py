@@ -30,8 +30,7 @@ def pick_themes(entries):
     measure, never a list of names)."""
     from ui.theme_semantics import settings_theme_is_light
 
-    rows = sorted((e for e in entries if not e.is_builtin and e.source_path is not None), key=lambda e: e.name.casefold())
-    light = next(e for e in rows if settings_theme_is_light(e.theme))
+    light = next(e for e in entries if settings_theme_is_light(e.theme))
 
     def spread(entry):
         t = entry.theme
@@ -39,7 +38,7 @@ def pick_themes(entries):
                    abs(_luminance(t.color("control.checkbox.checked.surface"))
                        - _luminance(t.color("control.checkbox.indicator.surface"))))
 
-    low = min((e for e in rows if e is not light), key=spread)
+    low = min((e for e in entries if e is not light), key=spread)
     return [("light", light), ("low_contrast", low)]
 
 
@@ -82,7 +81,7 @@ def main(argv=None) -> int:
     from core.settings.settings_manager import SettingsManager
     from core.settings.visualizer_mode_registry import build_visualizer_mode_activation
     from ui.settings_dialog import SettingsDialog
-    from ui.settings_theme_catalog import build_settings_theme_catalog
+    from tools.shipped_themes import shipped_themes
     from ui.widgets.segmented_choice import SegmentedChoice
     from ui.widgets.toggle_switch import ToggleSwitch
 
@@ -164,15 +163,14 @@ def main(argv=None) -> int:
         pump(0.1)
         return crops
 
-    catalog = build_settings_theme_catalog(root / "themes")
     report = {"themes": [], "sheets": [], "run_abilities": args.run_abilities}
-    for tone, entry in pick_themes(catalog.entries):
+    for tone, entry in pick_themes(shipped_themes(root / "themes")):
         profile = profile_root / tone
         profile.mkdir(parents=True, exist_ok=True)
         settings = SettingsManager(application="scene3d_quality_sheet", storage_base_dir=profile)
         settings.set("sources.folders", [str(profile)])
         settings.set("ui.last_tab_key", "scene3d")
-        settings.set("ui.settings_theme_selection", f"file:{entry.source_path.name}")
+        settings.set("appearance.selected_id", entry.theme_id)
         settings.set("scene3d.waveform_ribbon_vrs", "Off")        # one switch Off, one On: both states in the crops
         config = deepcopy(settings.get("widgets.spotify_visualizer"))
         config.update(mode="extruded_bubble", enabled=True, visualizers_enabled=True,

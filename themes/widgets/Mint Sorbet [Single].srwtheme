@@ -3,7 +3,7 @@
   "schema_version": 3,
   "theme_id": "widget:material:mint-sorbet",
   "name": "Mint Sorbet [Single]",
-  "linked_settings_theme_id": null,
+  "linked_settings_theme_id": "file:Mint Sorbet [Single] [Frosted].srtheme",
   "surface_material": "frosted",
   "colors": {
     "card.background": [
@@ -154,7 +154,7 @@
       29,
       107,
       66,
-      215
+      255
     ],
     "widget.gradient.start": [
       240,
@@ -238,7 +238,7 @@
       29,
       107,
       66,
-      215
+      255
     ],
     "media.volume.outline": [
       47,
@@ -256,7 +256,7 @@
       29,
       107,
       66,
-      215
+      255
     ],
     "media.progress.glow": [
       29,
@@ -274,7 +274,7 @@
       29,
       107,
       66,
-      215
+      255
     ],
     "gmail.sender": [
       31,
@@ -322,7 +322,7 @@
       29,
       107,
       66,
-      215
+      255
     ],
     "context.submenu.indicator.border": [
       22,
@@ -334,7 +334,7 @@
       29,
       107,
       66,
-      215
+      255
     ]
   }
 }

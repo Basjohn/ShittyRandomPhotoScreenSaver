@@ -29,11 +29,11 @@ assert app.platformName() == "offscreen"
 from core.animation import AnimationManager
 from core.settings.settings_manager import SettingsManager
 from ui.settings_dialog import SettingsDialog
-from ui.settings_theme_catalog import build_settings_theme_catalog
+from tools.shipped_themes import shipped_themes
 from ui.theme_semantics import settings_theme_is_light
 
 root = Path(sys.argv[1]); tmp = Path(sys.argv[2])
-catalog = build_settings_theme_catalog(root / "themes")
+catalog = shipped_themes(root / "themes")
 
 
 def pump():
@@ -42,7 +42,7 @@ def pump():
 
 
 def pick(light):
-    return next(e for e in catalog.entries if e.source_path is not None and settings_theme_is_light(e.theme) == light)
+    return next(e for e in catalog if settings_theme_is_light(e.theme) == light)
 
 
 results = {}
@@ -51,11 +51,10 @@ for light in (False, True):
     settings = SettingsManager(application=f"tooltipprobe{int(light)}", storage_base_dir=tmp / f"profile{int(light)}")
     settings.set("sources.folders", [str(tmp)])
     settings.set("ui.last_tab_key", "themes")
-    settings.set("ui.settings_theme_selection", f"file:{entry.source_path.name}")
+    settings.set("appearance.selected_id", entry.theme_id)
     dialog = SettingsDialog(settings, AnimationManager(), themes_directory=root / "themes")
     dialog.resize(1280, 760); dialog.show(); pump()
     dialog._switch_tab(dialog._tab_index_for_key("themes"), animate=False); pump()
-    dialog.themes_tab._select_page(0); pump()
     button = dialog.themes_tab.borderless_settings_btn
     if len(sys.argv) > 3:   # the control: the same words as plain text
         import html, re

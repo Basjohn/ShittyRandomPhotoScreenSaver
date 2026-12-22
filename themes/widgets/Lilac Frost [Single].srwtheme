@@ -3,8 +3,8 @@
   "schema_version": 3,
   "theme_id": "widget:material:lilac-frost",
   "name": "Lilac Frost [Single]",
-  "linked_settings_theme_id": null,
-  "surface_material": "glass",
+  "linked_settings_theme_id": "file:Lilac Frost [Single] [Frosted].srtheme",
+  "surface_material": "frosted",
   "colors": {
     "card.background": [
       232,
@@ -154,7 +154,7 @@
       90,
       63,
       174,
-      215
+      255
     ],
     "widget.gradient.start": [
       245,
@@ -238,7 +238,7 @@
       90,
       63,
       174,
-      215
+      255
     ],
     "media.volume.outline": [
       106,
@@ -256,7 +256,7 @@
       90,
       63,
       174,
-      215
+      255
     ],
     "media.progress.glow": [
       90,
@@ -274,7 +274,7 @@
       90,
       63,
       174,
-      215
+      255
     ],
     "gmail.sender": [
       59,
@@ -322,7 +322,7 @@
       90,
       63,
       174,
-      215
+      255
     ],
     "context.submenu.indicator.border": [
       39,
@@ -334,7 +334,7 @@
       90,
       63,
       174,
-      215
+      255
     ]
   }
 }

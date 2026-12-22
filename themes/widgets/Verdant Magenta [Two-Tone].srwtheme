@@ -3,7 +3,7 @@
   "schema_version": 3,
   "theme_id": "widget:material:verdant-magenta",
   "name": "Verdant Magenta [Two-Tone]",
-  "linked_settings_theme_id": null,
+  "linked_settings_theme_id": "file:Verdant Magenta [Two-Tone] [Acrylic].srtheme",
   "surface_material": "acrylic",
   "colors": {
     "card.background": [
@@ -154,7 +154,7 @@
       240,
       112,
       200,
-      215
+      255
     ],
     "widget.gradient.start": [
       10,
@@ -238,7 +238,7 @@
       240,
       112,
       200,
-      215
+      255
     ],
     "media.volume.outline": [
       95,
@@ -256,7 +256,7 @@
       240,
       112,
       200,
-      215
+      255
     ],
     "media.progress.glow": [
       240,
@@ -274,7 +274,7 @@
       240,
       112,
       200,
-      215
+      255
     ],
     "gmail.sender": [
       243,
@@ -322,7 +322,7 @@
       240,
       112,
       200,
-      215
+      255
     ],
     "context.submenu.indicator.border": [
       242,
@@ -334,7 +334,7 @@
       240,
       112,
       200,
-      215
+      255
     ]
   }
 }

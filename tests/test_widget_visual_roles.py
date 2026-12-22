@@ -10,7 +10,6 @@ from ui.widget_theme_spec import (
     WIDGET_THEME_SCHEMA_VERSION,
     WidgetThemeSpec,
 )
-from ui.widget_theme_runtime import WidgetThemeState, begin_theme_owned_edit, with_color
 from ui.widget_visual_roles import resolve_widget_visual_color
 
 
@@ -114,51 +113,34 @@ def test_default_dark_context_roles_are_owned_by_current_core_schema() -> None:
         assert isinstance(colors[role], Rgba)
 
 
-def test_custom_edit_can_add_known_optional_role() -> None:
-    edited = with_color(DEFAULT_DARK_WIDGET_THEME, "media.mute.icon", Rgba(3, 4, 5, 6))
-    assert edited.colors["media.mute.icon"] == Rgba(3, 4, 5, 6)
+def _edited(theme: WidgetThemeSpec, token: str, color: Rgba):
+    """The working copy a colour edit makes of ``theme`` (``ui/appearance_selection.edited_appearance``)."""
+    from ui.appearance_projection import appearance_from_projections
+    from ui.appearance_selection import edited_appearance
+    from ui.settings_theme_spec import DEFAULT_DARK_SETTINGS_THEME
+
+    return edited_appearance(appearance_from_projections(DEFAULT_DARK_SETTINGS_THEME, theme), token, color)
 
 
-def test_custom_snapshot_can_freeze_current_sparse_optional_role() -> None:
-    current = Rgba(35, 35, 35, 176)
-    custom, state = begin_theme_owned_edit(
-        WidgetThemeState(selected_id="default_dark", keep_synced=True, custom_payload=None),
-        DEFAULT_DARK_WIDGET_THEME,
-        "media.transport.border",
-        Rgba(9, 8, 7, 6),
-        resolved_optional_colors={"media.transport.surface": current},
-    )
-    assert custom.colors["media.transport.surface"] == current
-    assert custom.colors["media.transport.border"] == Rgba(9, 8, 7, 6)
-    assert state.selected_id == "custom"
-    assert state.keep_synced is False
+def test_an_edit_can_add_a_known_optional_role_and_no_other() -> None:
+    edited = _edited(DEFAULT_DARK_WIDGET_THEME, "media.mute.icon", Rgba(3, 4, 5, 6))
+    assert edited.widgets.colors["media.mute.icon"] == Rgba(3, 4, 5, 6)
+    with pytest.raises((KeyError, ValueError)):
+        _edited(DEFAULT_DARK_WIDGET_THEME, "no.such.role", Rgba(3, 4, 5, 6))
+    with pytest.raises(TypeError):
+        _edited(DEFAULT_DARK_WIDGET_THEME, "media.mute.icon", (3, 4, 5, 6))
 
 
-def test_custom_snapshot_freezes_resolved_optional_context_detail_not_default_dark() -> None:
-    inherited_indicator = Rgba(8, 18, 28, 238)
-    sparse_colors = {
-        role: DEFAULT_DARK_WIDGET_THEME.colors[role]
-        for role in WIDGET_THEME_CORE_COLOR_ROLES
-    }
-    sparse_colors["context.menu.border"] = inherited_indicator
-    sparse = WidgetThemeSpec(
-        theme_id="sparse_context_custom",
-        name="Sparse Context Custom",
-        colors=sparse_colors,
-    )
-    custom, _state = begin_theme_owned_edit(
-        WidgetThemeState(selected_id="default_dark", keep_synced=True, custom_payload=None),
-        sparse,
-        "media.transport.border",
-        Rgba(9, 8, 7, 6),
-        resolved_optional_colors={
-            "context.menu.indicator.border": inherited_indicator,
-        },
-    )
-    assert custom.colors["context.menu.indicator.border"] == inherited_indicator
-    assert custom.colors["context.menu.indicator.border"] != (
-        DEFAULT_DARK_WIDGET_THEME.colors["context.menu.indicator.border"]
-    )
+def test_an_edit_freezes_what_the_theme_itself_resolves_not_default_dark() -> None:
+    """A context-menu role a sparse theme leaves to its parent keeps the parent's colour in the working copy."""
+    inherited = Rgba(8, 18, 28, 238)
+    colors = {role: DEFAULT_DARK_WIDGET_THEME.colors[role] for role in WIDGET_THEME_CORE_COLOR_ROLES}
+    colors["context.menu.border"] = inherited
+    sparse = WidgetThemeSpec(theme_id="sparse", name="Sparse", colors=colors)
+    frozen = _edited(sparse, "media.transport.border", Rgba(9, 8, 7, 6)).widgets.colors
+    assert frozen["media.transport.border"] == Rgba(9, 8, 7, 6)
+    assert frozen["context.menu.indicator.border"] == inherited
+    assert frozen["context.menu.indicator.border"] != DEFAULT_DARK_WIDGET_THEME.colors["context.menu.indicator.border"]
 
 
 def test_reddit2_roles_inherit_shared_reddit_header_parent() -> None:

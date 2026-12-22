@@ -26,16 +26,16 @@ ROOT = Path(__file__).resolve().parents[1]
 THEMES = ROOT / "themes"
 
 
-def _shipped_theme(light: bool) -> Path:
-    from ui.settings_theme_io import load_settings_theme_file
+def _shipped_theme(light: bool):
+    from tools.shipped_themes import shipped_themes
     from ui.theme_semantics import settings_theme_is_light
 
-    for path in sorted(THEMES.glob("*.srtheme")):
-        theme = load_settings_theme_file(path)
+    for shipped in shipped_themes(THEMES):
+        theme = shipped.theme
         # A theme whose shell surface is nearly opaque is the case that hid the edge.
         if settings_theme_is_light(theme) == light and theme.backdrop.mode != "off":
             if not light or theme.color("window.dialog_glass").a >= 128 or theme.color("window.titlebar.surface").a >= 128:
-                return path
+                return shipped
     pytest.skip(f"the shipped catalogue has no {'light' if light else 'dark'} theme for this check")
 
 
@@ -58,14 +58,14 @@ def manager(tmp_path, monkeypatch):
     set_active_settings_theme(before)
 
 
-def _grab(manager, path: Path):
+def _grab(manager, shipped):
     from core.animation import AnimationManager
     from ui.settings_dialog import SettingsDialog
-    from ui.settings_theme_catalog import activate_persisted_settings_theme
+    from ui.appearance_selection import activate_persisted_appearance, resolve_stored_appearance
 
-    manager.set("ui.settings_theme_selection", f"file:{path.name}")
-    resolution = activate_persisted_settings_theme(manager, THEMES).resolution
-    assert not resolution.used_fallback
+    manager.set("appearance.selected_id", shipped.theme_id)
+    activate_persisted_appearance(manager, THEMES)
+    assert not resolve_stored_appearance(manager).error
     dialog = SettingsDialog(manager, AnimationManager())
     try:
         dialog.resize(900, 640)
@@ -80,7 +80,7 @@ def _grab(manager, path: Path):
         dialog.deleteLater()
         QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
         QCoreApplication.processEvents()
-    return resolution.entry.theme, image
+    return shipped.theme, image
 
 
 def _close(actual: QColor, expected, tolerance: int = 3) -> bool:

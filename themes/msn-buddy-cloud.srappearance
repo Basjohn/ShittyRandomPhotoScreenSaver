@@ -1,0 +1,442 @@
+{
+  "format": "srpss.appearance-theme",
+  "schema_version": 1,
+  "theme_id": "srpss:msn-buddy-cloud",
+  "name": "MSN Buddy Cloud [Complex] [Frosted]",
+  "settings": {
+    "backdrop": {
+      "mode": "frosted",
+      "tint": [192, 227, 244, 236]
+    },
+    "colors": {
+      "window.dialog_glass": [237, 247, 252, 96],
+      "window.titlebar.surface": [251, 254, 255, 150],
+      "window.titlebar.text": [10, 32, 44, 255],
+      "window.titlebar.button.surface": [251, 254, 255, 0],
+      "window.titlebar.button.hover": [200, 231, 244, 188],
+      "window.titlebar.button.pressed": [164, 215, 237, 218],
+      "window.titlebar.close.hover": [190, 73, 86, 230],
+      "navigation.sidebar.surface": [251, 254, 255, 64],
+      "navigation.tab.surface": [251, 254, 255, 150],
+      "navigation.tab.text": [10, 32, 44, 255],
+      "navigation.tab.hover_surface": [200, 231, 244, 235],
+      "navigation.tab.hover_text": [10, 32, 44, 255],
+      "navigation.tab.selected_surface": [8, 82, 116, 255],
+      "navigation.tab.selected_text": [255, 255, 255, 255],
+      "navigation.subtab.surface": [237, 247, 252, 230],
+      "navigation.subtab.text": [10, 32, 44, 255],
+      "navigation.subtab.border": [14, 94, 128, 255],
+      "navigation.subtab.hover_surface": [200, 231, 244, 230],
+      "navigation.subtab.selected_surface": [164, 215, 237, 230],
+      "bucket.closed.surface": [237, 247, 252, 235],
+      "bucket.closed.text": [10, 32, 44, 255],
+      "bucket.closed.border": [14, 94, 128, 225],
+      "bucket.closed.hover_surface": [200, 231, 244, 242],
+      "bucket.closed.hover_border": [14, 94, 128, 205],
+      "bucket.open.surface": [164, 215, 237, 250],
+      "bucket.open.text": [10, 32, 44, 255],
+      "bucket.open.border": [14, 94, 128, 255],
+      "bucket.open.hover_surface": [200, 231, 244, 246],
+      "content.surface": [251, 254, 255, 0],
+      "panel.group.surface": [251, 254, 255, 165],
+      "panel.subsection.surface": [237, 247, 252, 150],
+      "panel.border": [14, 94, 128, 255],
+      "text.primary": [10, 32, 44, 255],
+      "text.disabled": [98, 122, 134, 255],
+      "text.secondary": [38, 66, 82, 255],
+      "text.tertiary": [52, 80, 96, 255],
+      "text.helper": [38, 66, 82, 255],
+      "text.helper_disabled": [98, 122, 134, 255],
+      "control.input.surface": [251, 254, 255, 255],
+      "control.input.hover_surface": [200, 231, 244, 255],
+      "control.input.focus_surface": [164, 215, 237, 255],
+      "control.input.text": [10, 32, 44, 255],
+      "control.input.border": [14, 94, 128, 255],
+      "control.input.disabled_text": [98, 122, 134, 255],
+      "control.input.disabled_border": [14, 94, 128, 255],
+      "control.stepper.surface": [219, 237, 246, 255],
+      "control.stepper.hover_surface": [200, 231, 244, 255],
+      "control.stepper.pressed_surface": [164, 215, 237, 255],
+      "control.stepper.disabled_surface": [219, 237, 246, 255],
+      "combo.popup.surface": [251, 254, 255, 240],
+      "combo.popup.border": [14, 94, 128, 255],
+      "combo.popup.selection_surface": [164, 215, 237, 62],
+      "combo.popup.text": [10, 32, 44, 255],
+      "combo.popup.selection_text": [10, 32, 44, 255],
+      "tooltip.surface": [251, 254, 255, 246],
+      "tooltip.text": [10, 32, 44, 255],
+      "tooltip.border": [14, 94, 128, 220],
+      "control.list.surface": [251, 254, 255, 235],
+      "control.list.text": [10, 32, 44, 255],
+      "control.list.border": [14, 94, 128, 230],
+      "control.list.selected_surface": [164, 215, 237, 235],
+      "control.list.selected_accent": [168, 60, 28, 255],
+      "control.list.hover_surface": [200, 231, 244, 190],
+      "control.button.surface": [251, 254, 255, 245],
+      "control.button.text": [10, 32, 44, 255],
+      "control.button.border": [14, 94, 128, 255],
+      "control.button.hover_surface": [200, 231, 244, 230],
+      "control.button.pressed_surface": [164, 215, 237, 230],
+      "control.button.pressed_border": [14, 94, 128, 205],
+      "control.setup_action.surface": [237, 247, 252, 230],
+      "control.setup_action.text": [10, 32, 44, 255],
+      "control.setup_action.border": [200, 74, 32, 255],
+      "control.setup_action.hover_surface": [250, 186, 158, 230],
+      "control.setup_action.pressed_surface": [253, 206, 184, 230],
+      "control.ghost_action.surface": [219, 237, 246, 230],
+      "control.ghost_action.text": [10, 32, 44, 255],
+      "control.ghost_action.border": [14, 94, 128, 100],
+      "control.ghost_action.hover_surface": [200, 231, 244, 230],
+      "control.ghost_action.hover_border": [14, 94, 128, 140],
+      "control.ghost_action.pressed_surface": [164, 215, 237, 230],
+      "control.ghost_action.disabled_text": [98, 122, 134, 95],
+      "control.ghost_action.disabled_surface": [219, 237, 246, 230],
+      "control.ghost_action.disabled_border": [14, 94, 128, 40],
+      "control.mode.surface": [251, 254, 255, 255],
+      "control.mode.text": [10, 32, 44, 255],
+      "control.mode.border": [200, 74, 32, 255],
+      "control.mode.hover_surface": [200, 231, 244, 255],
+      "control.mode.checked_surface": [253, 206, 184, 255],
+      "control.mode.checked_border": [200, 74, 32, 255],
+      "control.mode.disabled_text": [98, 122, 134, 255],
+      "control.mode.disabled_border": [200, 74, 32, 255],
+      "control.checkbox.text": [10, 32, 44, 255],
+      "control.checkbox.indicator.surface": [237, 247, 252, 205],
+      "control.checkbox.indicator.highlight_border": [14, 94, 128, 255],
+      "control.checkbox.indicator.right_shadow_border": [251, 254, 255, 175],
+      "control.checkbox.indicator.bottom_shadow_border": [251, 254, 255, 190],
+      "control.checkbox.checked.surface": [253, 206, 184, 225],
+      "control.checkbox.checked.highlight_border": [14, 94, 128, 220],
+      "control.checkbox.checked.right_shadow_border": [251, 254, 255, 175],
+      "control.checkbox.checked.bottom_shadow_border": [251, 254, 255, 190],
+      "panel.group.text": [10, 32, 44, 255],
+      "panel.group.title_text": [10, 32, 44, 255],
+      "sources.ratio.surface": [237, 247, 252, 255],
+      "sources.ratio.border": [14, 94, 128, 255],
+      "sources.ratio.disabled_surface": [237, 247, 252, 255],
+      "sources.ratio.disabled_border": [14, 94, 128, 255],
+      "sources.rss_input.surface": [237, 247, 252, 220],
+      "sources.rss_input.border": [14, 94, 128, 170],
+      "sources.rss_input.focus_border": [14, 94, 128, 215],
+      "shadow.direction.surface": [219, 237, 246, 228],
+      "shadow.direction.border": [14, 94, 128, 220],
+      "shadow.direction.hover_surface": [200, 231, 244, 235],
+      "shadow.direction.hover_border": [14, 94, 128, 255],
+      "shadow.direction.pressed_surface": [164, 215, 237, 242],
+      "shadow.direction.checked_surface": [253, 206, 184, 74],
+      "shadow.direction.checked_border": [14, 94, 128, 255],
+      "slider.groove.border": [14, 94, 128, 235],
+      "slider.groove.top_border": [14, 94, 128, 180],
+      "slider.groove.bottom_border": [14, 94, 128, 80],
+      "slider.fill.border": [14, 94, 128, 220],
+      "slider.fill.top_border": [14, 94, 128, 185],
+      "slider.fill.bottom_border": [14, 94, 128, 95],
+      "slider.handle.border": [14, 94, 128, 255],
+      "slider.handle.hover_border": [200, 74, 32, 255],
+      "slider.handle.pressed_border": [200, 74, 32, 255],
+      "slider.handle.disabled_surface": [219, 237, 246, 255],
+      "slider.handle.active_border": [200, 74, 32, 255],
+      "slider.recommended_mark": [200, 74, 32, 185],
+      "about.card.surface": [237, 247, 252, 190],
+      "about.card.border": [14, 94, 128, 255],
+      "about.blurb.text": [38, 66, 82, 255],
+      "about.hotkeys.text": [38, 66, 82, 255],
+      "about.link.surface": [219, 237, 246, 230],
+      "about.link.text": [10, 32, 44, 255],
+      "about.link.border": [200, 74, 32, 255],
+      "about.link.hover_surface": [250, 186, 158, 230],
+      "about.link.pressed_surface": [253, 206, 184, 230],
+      "about.link.pressed_border": [200, 74, 32, 215],
+      "about.more.surface": [219, 237, 246, 230],
+      "about.more.text": [10, 32, 44, 230],
+      "about.more.border": [14, 94, 128, 165],
+      "about.more.hover_surface": [200, 231, 244, 230],
+      "about.notice.surface": [253, 206, 184, 225],
+      "about.notice.text": [10, 32, 44, 255],
+      "about.art.liquid": [14, 94, 128, 255],
+      "popup.container.surface": [251, 254, 255, 246],
+      "popup.container.border": [14, 94, 128, 190],
+      "popup.icon.info": [61, 103, 154, 255],
+      "popup.icon.warning": [155, 108, 30, 255],
+      "popup.icon.error": [184, 59, 78, 255],
+      "popup.icon.success": [54, 126, 83, 255],
+      "popup.icon.question": [111, 82, 156, 255],
+      "popup.title.text": [10, 32, 44, 245],
+      "popup.message.text": [38, 66, 82, 230],
+      "popup.button.surface": [237, 247, 252, 230],
+      "popup.button.border": [14, 94, 128, 195],
+      "popup.button.text": [10, 32, 44, 240],
+      "popup.button.hover_surface": [200, 231, 244, 230],
+      "popup.button.pressed_surface": [164, 215, 237, 230],
+      "popup.input.surface": [237, 247, 252, 225],
+      "popup.input.border": [14, 94, 128, 100],
+      "popup.input.text": [10, 32, 44, 255],
+      "popup.input.focus_border": [14, 94, 128, 255],
+      "swatch.hover_mix": [164, 215, 237, 255],
+      "swatch.pressed_mix": [253, 206, 184, 255],
+      "swatch.inner_highlight": [14, 94, 128, 30],
+      "swatch.inner_shade": [251, 254, 255, 35],
+      "swatch.border": [200, 74, 32, 235],
+      "swatch.light_accent": [14, 94, 128, 70],
+      "swatch.dark_accent": [251, 254, 255, 100],
+      "color_picker.window": [251, 254, 255, 255],
+      "color_picker.window_text": [10, 32, 44, 255],
+      "color_picker.base": [251, 254, 255, 255],
+      "color_picker.text": [10, 32, 44, 255],
+      "color_picker.button": [237, 247, 252, 255],
+      "color_picker.button_text": [10, 32, 44, 255],
+      "context.menu.surface": [251, 254, 255, 246],
+      "context.menu.border": [14, 94, 128, 230],
+      "context.menu.text": [10, 32, 44, 255],
+      "context.menu.selected_surface": [164, 215, 237, 224],
+      "context.menu.disabled_text": [98, 122, 134, 160],
+      "context.menu.separator": [14, 94, 128, 165],
+      "context.submenu.surface": [251, 254, 255, 246],
+      "context.submenu.border": [14, 94, 128, 230],
+      "context.submenu.text": [10, 32, 44, 255],
+      "context.submenu.selected_surface": [164, 215, 237, 224],
+      "context.submenu.checked_text": [10, 32, 44, 255],
+      "context.submenu.checked_surface": [164, 215, 237, 224],
+      "chrome.outer_border": [214, 84, 42, 255],
+      "chrome.size_grip": [214, 84, 42, 230]
+    },
+    "shadows": {
+      "input.spin_combo": {
+        "blur_radius": 0.0,
+        "offset_x": 6.0,
+        "offset_y": 8.0,
+        "color": [20, 84, 112, 74],
+        "disabled_alpha_scale": 0.4
+      },
+      "button.pill": {
+        "blur_radius": 0.0,
+        "offset_x": 5.0,
+        "offset_y": 6.0,
+        "color": [20, 84, 112, 59],
+        "disabled_alpha_scale": 0.4
+      },
+      "navigation.tab": {
+        "blur_radius": 0.0,
+        "offset_x": 5.0,
+        "offset_y": 6.0,
+        "color": [20, 84, 112, 68],
+        "disabled_alpha_scale": 0.4
+      },
+      "bucket.closed": {
+        "blur_radius": 0.0,
+        "offset_x": 3.0,
+        "offset_y": 4.0,
+        "color": [20, 84, 112, 37],
+        "disabled_alpha_scale": 0.4
+      },
+      "bucket.open": {
+        "blur_radius": 0.0,
+        "offset_x": 5.0,
+        "offset_y": 6.0,
+        "color": [20, 84, 112, 65],
+        "disabled_alpha_scale": 0.4
+      },
+      "text.section": {
+        "blur_radius": 0.0,
+        "offset_x": 1.0,
+        "offset_y": 1.0,
+        "color": [20, 84, 112, 22],
+        "disabled_alpha_scale": 0.4
+      },
+      "text.page": {
+        "blur_radius": 0.0,
+        "offset_x": 1.0,
+        "offset_y": 1.0,
+        "color": [20, 84, 112, 25],
+        "disabled_alpha_scale": 0.4
+      },
+      "text.title": {
+        "blur_radius": 0.0,
+        "offset_x": 2.0,
+        "offset_y": 2.0,
+        "color": [20, 84, 112, 27],
+        "disabled_alpha_scale": 0.4
+      },
+      "shell.panel": {
+        "blur_radius": 0.0,
+        "offset_x": 6.0,
+        "offset_y": 8.0,
+        "color": [20, 84, 112, 60],
+        "disabled_alpha_scale": 0.4
+      },
+      "scrollbar": {
+        "blur_radius": 0.0,
+        "offset_x": 4.0,
+        "offset_y": 5.0,
+        "color": [20, 84, 112, 68],
+        "disabled_alpha_scale": 0.4
+      },
+      "panel.group": {
+        "blur_radius": 0.0,
+        "offset_x": 6.0,
+        "offset_y": 8.0,
+        "color": [20, 84, 112, 56],
+        "disabled_alpha_scale": 0.4
+      },
+      "popup.dialog": {
+        "blur_radius": 20.0,
+        "offset_x": 0.0,
+        "offset_y": 4.0,
+        "color": [20, 84, 112, 93],
+        "disabled_alpha_scale": 0.4
+      }
+    },
+    "gradients": {
+      "slider.groove.surface": {
+        "stops": [
+          {
+            "position": 0.0,
+            "color": [219, 237, 246, 255]
+          },
+          {
+            "position": 0.5,
+            "color": [237, 247, 252, 255]
+          },
+          {
+            "position": 1.0,
+            "color": [251, 254, 255, 255]
+          }
+        ]
+      },
+      "slider.fill.surface": {
+        "stops": [
+          {
+            "position": 0.0,
+            "color": [24, 122, 162, 255]
+          },
+          {
+            "position": 1.0,
+            "color": [8, 82, 116, 255]
+          }
+        ]
+      },
+      "slider.handle.surface": {
+        "stops": [
+          {
+            "position": 0.0,
+            "color": [14, 94, 128, 255]
+          },
+          {
+            "position": 0.85,
+            "color": [237, 247, 252, 255]
+          },
+          {
+            "position": 1.0,
+            "color": [251, 254, 255, 255]
+          }
+        ]
+      },
+      "slider.handle.hover_surface": {
+        "stops": [
+          {
+            "position": 0.0,
+            "color": [200, 74, 32, 255]
+          },
+          {
+            "position": 0.85,
+            "color": [172, 58, 22, 255]
+          },
+          {
+            "position": 1.0,
+            "color": [164, 215, 237, 255]
+          }
+        ]
+      },
+      "slider.handle.pressed_surface": {
+        "stops": [
+          {
+            "position": 0.0,
+            "color": [172, 58, 22, 255]
+          },
+          {
+            "position": 1.0,
+            "color": [164, 215, 237, 255]
+          }
+        ]
+      },
+      "slider.handle.active_surface": {
+        "stops": [
+          {
+            "position": 0.0,
+            "color": [200, 74, 32, 255]
+          },
+          {
+            "position": 0.85,
+            "color": [172, 58, 22, 255]
+          },
+          {
+            "position": 1.0,
+            "color": [164, 215, 237, 255]
+          }
+        ]
+      }
+    }
+  },
+  "widgets": {
+    "colors": {
+      "card.background": [251, 254, 255, 232],
+      "card.border": [14, 94, 128, 255],
+      "card.text": [10, 32, 44, 255],
+      "context.menu.surface": [251, 254, 255, 246],
+      "context.menu.border": [14, 94, 128, 230],
+      "context.menu.text": [10, 32, 44, 255],
+      "context.menu.selected_surface": [164, 215, 237, 224],
+      "context.menu.disabled_text": [38, 66, 82, 255],
+      "context.menu.separator": [14, 94, 128, 165],
+      "context.submenu.surface": [251, 254, 255, 246],
+      "context.submenu.border": [14, 94, 128, 230],
+      "context.submenu.text": [10, 32, 44, 255],
+      "context.submenu.selected_surface": [164, 215, 237, 224],
+      "context.submenu.checked_text": [10, 32, 44, 255],
+      "context.submenu.checked_surface": [164, 215, 237, 224],
+      "header.fill": [164, 215, 237, 230],
+      "header.border": [14, 94, 128, 255],
+      "header.text": [10, 32, 44, 255],
+      "widget.panel": [251, 254, 255, 255],
+      "widget.panel.alt": [237, 247, 252, 150],
+      "widget.outline": [14, 94, 128, 255],
+      "widget.separator": [14, 94, 128, 225],
+      "widget.icon": [10, 32, 44, 255],
+      "widget.muted": [38, 66, 82, 255],
+      "widget.accent": [168, 60, 28, 255],
+      "widget.gradient.start": [219, 237, 246, 255],
+      "widget.gradient.middle": [237, 247, 252, 255],
+      "widget.gradient.end": [251, 254, 255, 255],
+      "media.transport.surface": [251, 254, 255, 245],
+      "media.transport.border": [14, 94, 128, 255],
+      "media.transport.separator": [14, 94, 128, 225],
+      "media.transport.icon": [10, 32, 44, 255],
+      "media.mute.surface": [251, 254, 255, 255],
+      "media.mute.border": [200, 74, 32, 255],
+      "media.mute.inner_border": [14, 94, 128, 235],
+      "media.mute.icon": [10, 32, 44, 255],
+      "media.mute.muted_icon": [38, 66, 82, 255],
+      "media.volume.track": [251, 254, 255, 255],
+      "media.volume.fill": [168, 60, 28, 255],
+      "media.volume.outline": [14, 94, 128, 235],
+      "media.progress.track": [14, 94, 128, 71],
+      "media.progress.fill": [168, 60, 28, 255],
+      "media.progress.glow": [168, 60, 28, 184],
+      "media.progress.shadow": [38, 66, 82, 143],
+      "abandonment_issues.accent": [168, 60, 28, 255],
+      "gmail.sender": [38, 66, 82, 255],
+      "gmail.read_sender": [38, 66, 82, 255],
+      "gmail.read_subject": [10, 32, 44, 255],
+      "gmail.timestamp": [38, 66, 82, 255],
+      "reddit.age": [38, 66, 82, 255],
+      "reddit2.age": [38, 66, 82, 255],
+      "context.menu.indicator.border": [10, 32, 44, 255],
+      "context.menu.indicator.fill": [168, 60, 28, 255],
+      "context.submenu.indicator.border": [10, 32, 44, 255],
+      "context.submenu.indicator.fill": [168, 60, 28, 255]
+    },
+    "roles": {
+      "card.material": "frosted"
+    }
+  }
+}

@@ -132,10 +132,7 @@ Guided Setup follow-ups and a theme catalogue release question.
 - [ ] Guided Setup: the Ready summary lists the Borderless choice beside the other choices.
 - [ ] Guided Setup: the step label "Interaction" names both choices on its page (for example "Interaction and
   Borders").
-- [ ] Release the published Widget theme catalogue after close if its remaining readers permit it. The Settings
-  session compares effective active colours/material and no longer retains or compares the catalogue. Trace the
-  selection/onboarding readers before changing the global lifetime; preserve the active theme and avoid rescans.
-- [ ] Unproven: a reader of the published Settings theme catalogue after the dialog is destroyed
-  (`ui/onboarding/selection_pages.py`, `rederive_active_themes` in `ui/settings_theme_selection.py`) sees only the
+- [ ] Unproven: a reader of the published theme catalogue after the dialog is destroyed
+  (`ui/onboarding/selection_pages.py`, `rederive_active_appearance` in `ui/appearance_selection.py`) sees only the
   built-in and the active theme. Confirm each such reader publishes its own catalogue first or cannot run then; a
   revert must never run after the dialog is destroyed.

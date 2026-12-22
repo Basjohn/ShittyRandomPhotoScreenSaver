@@ -2,7 +2,7 @@
 
 The Dashboard keeps its display runtime alive while Settings is open (``engine/settings_session.py``). At close the
 runtime is rebuilt only if a key changed that something outside the Settings window reads. The ``ui`` bucket is
-dialog state (the remembered tab, the window geometry, bucket open/closed states, the Settings theme and borders): it
+dialog state (the remembered tab, the window geometry, bucket open/closed states, the Settings window's borders): it
 is read by the Settings dialog, the Studio and onboarding only, and a search of ``engine``, ``rendering`` and
 ``widgets`` finds no runtime reader (two diagnostics record it). A new bucket enters this list only with the same
 evidence; every other key counts, so an unknown key can only cause a rebuild, never skip one.
@@ -15,6 +15,9 @@ from collections.abc import Iterable
 
 #: Top-level store keys that only dialog windows read. ``ui`` is the whole list today.
 NO_RUNTIME_CONSUMER_ROOTS = frozenset({"ui"})
+#: Members of the ``appearance`` root that draw nothing: the starred themes (the theme lists) and where the older
+#: themes' backup is (read at load). The selection beside them is what the runtime draws, so the root counts.
+NO_RUNTIME_CONSUMER_KEYS = frozenset({"appearance.favourites", "appearance.conversion"})
 
 #: Leaves inside a structured change key that nothing outside the Settings window reads: ``{change key: leaf names}``.
 #: The store names a structured root one level down (``widgets.global``), so the leaf is judged inside the net
@@ -52,8 +55,8 @@ NEXT_START_KEYS = frozenset({
 #: ``ui`` leaves that are user settings (the Settings theme group of Live_Settings_L2_Readiness sec. 2). Every other
 #: ``ui`` leaf is the dialog's own view state (remembered tab, geometry, bucket open states): a session's revert writes
 #: it back like any journaled key, but Revert Changes does not count it as a changed setting.
-UI_USER_SETTINGS = frozenset({"ui.settings_theme_selection", "ui.settings_borderless", "ui.theme_favourites",
-                              "ui.window_motion.fade", "ui.window_motion.slide", "ui.window_motion.slide_from"})
+UI_USER_SETTINGS = frozenset({"ui.settings_borderless", "ui.window_motion.fade",
+                              "ui.window_motion.slide", "ui.window_motion.slide_from"})
 
 #: ``{derived key: its source}``: the manager writes the derived key from its source in the same write, so a changed
 #: setting is counted once (the derived key only when its source did not change too).
@@ -161,7 +164,7 @@ def outside_store_changes_renewal_carries(mark: int) -> bool:
 def has_runtime_consumer(key: str) -> bool:
     """Whether a store key (``ui.dialog_geometry.width``, ``widgets.clock.enabled``, ``ui``) can change what runs."""
     root = str(key).split(".", 1)[0]
-    return root not in NO_RUNTIME_CONSUMER_ROOTS
+    return root not in NO_RUNTIME_CONSUMER_ROOTS and str(key) not in NO_RUNTIME_CONSUMER_KEYS
 
 
 def keys_needing_runtime_rebuild(keys: Iterable[str]) -> list[str]:

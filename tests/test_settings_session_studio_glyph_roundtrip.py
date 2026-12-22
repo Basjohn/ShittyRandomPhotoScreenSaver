@@ -51,16 +51,12 @@ def _settle_as_a_used_profile(settings) -> None:
                  apply_preset_to_config(MODE, resolve_preset_index_from_mapping(MODE, section), section))
 
 
-def _activate_the_persisted_widget_theme(settings) -> None:
-    """The engine's start-up step (``ScreensaverEngine`` before any runtime): the store's Widget theme is active before
+def _activate_the_persisted_theme(settings) -> None:
+    """The engine's start-up step (``ScreensaverEngine`` before any runtime): the store's theme is active before
     the session reads its begin state, as in a running saver (the conftest restores the process-wide theme after)."""
-    from ui.settings_theme_catalog import read_persisted_theme_id
-    from ui.settings_theme_paths import resolve_settings_themes_directory
-    from ui.widget_theme_paths import resolve_widget_themes_directory
-    from ui.widget_theme_selection import activate_persisted_widget_theme
+    from ui.appearance_selection import activate_persisted_appearance
 
-    activate_persisted_widget_theme(settings, resolve_widget_themes_directory(resolve_settings_themes_directory()),
-                                    settings_theme_id=read_persisted_theme_id(settings))
+    activate_persisted_appearance(settings)
 
 
 @pytest.fixture
@@ -75,7 +71,7 @@ def studio_rig(vrig, recorded, no_gl_checks, popups, tmp_path):  # noqa: F811
     m.rig.manager.set("widgets.spotify_visualizer.mode", MODE)
     m.rig.manager.set("widgets.spotify_visualizer.mode_activation", build_visualizer_mode_activation([MODE]))
     _settle_as_a_used_profile(m.rig.manager)
-    _activate_the_persisted_widget_theme(m.rig.manager)
+    _activate_the_persisted_theme(m.rig.manager)
     record, state = recorded
     made: list = []
     real_open = settings_link.open_mode_studio

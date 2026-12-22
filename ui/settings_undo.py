@@ -10,15 +10,15 @@ value the same way a user edit would (the page saves it, switches to Custom and 
 outside a Settings dialog (Guided Setup and the like) record nothing. Text fields keep their own native Ctrl+Z while
 focused.
 
-A **store step** (``store_step``: a Settings or Widget theme click, an Arrange Apply) has no control to replay, so it is
+A **store step** (``store_step``: a theme click, an Arrange Apply) has no control to replay, so it is
 captured from the store itself: while the click runs, the store's change observer hands over every key it writes and
 that key's value before the first write; afterwards each key's stored value is read. Undo writes the "before" values
 back (Redo the "after" values) through ``SettingsManager`` in one change set, so the session journal sees them as any
-edit, then the dialog re-reads its controls (the reset/import reload edge, which also re-derives the active themes) and
+edit, then the dialog re-reads its controls (the reset/import reload edge, which also re-derives the active theme) and
 the step's own owner follows (Arrange shows the store). Only keys whose value really changed are kept; a click that
 changed nothing is no step. Writes of another thread during the click are not part of it.
 
-A store step puts back whole child sections (``widgets.clock``, ``widget_theme.<child>``), so it is applied only while
+A store step puts back whole child sections (``widgets.clock``, ``appearance.selected_id``), so it is applied only while
 the store still holds exactly what the step left there: every key must equal the step's "after" side for an Undo (its
 "before" side for a Redo). Anything else wrote those keys since (a tab edit that is not a step, a Card Surface edit, a
 Reset, an Import, a Revert, another thread), so the step is refused: nothing is written, the step is dropped (for a

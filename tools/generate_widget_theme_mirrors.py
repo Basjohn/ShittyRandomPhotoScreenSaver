@@ -321,8 +321,8 @@ class MirrorRegenerationPlan:
     writes: Mapping[Path, str]
     # Existing files whose text the regeneration would change: hand-authored mirrors.
     overwrites_authored: tuple[Path, ...]
-    # Existing ``.srwtheme`` files the regeneration would delete (unlinked themes, the
-    # ``widget:material:*`` themes among them, and orphans).
+    # Existing ``.srwtheme`` files the regeneration would delete (themes without a
+    # Settings partner, and orphans).
     deletes: tuple[Path, ...]
 
     def describe(self) -> str:
@@ -392,7 +392,7 @@ def generate_widget_theme_mirrors(
     explicit permission: without ``overwrite_authored`` it refuses when any existing
     mirror is not byte for byte what it would write (hand-authored colour roles);
     without ``delete_unlinked`` it refuses when it would delete any file (the
-    unlinked ``widget:material:*`` themes). A refusal writes nothing. To add one
+    themes without a Settings partner). A refusal writes nothing. To add one
     projected field to the shipped pack use :func:`fill_widget_theme_mirror_materials`.
     """
 
@@ -503,7 +503,7 @@ _USAGE = """usage: generate_widget_theme_mirrors.py MODE
                        overwrite hand-authored mirrors or delete other Widget themes
                        unless these name that intent too:
       --overwrite-authored   allow overwriting mirrors the generator would change
-      --delete-unlinked      allow deleting every other .srwtheme (material themes)
+      --delete-unlinked      allow deleting every other .srwtheme (no Settings partner)
 With no mode it changes nothing and prints what --regenerate-all would do."""
 
 

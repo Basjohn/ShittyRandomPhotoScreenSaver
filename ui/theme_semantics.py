@@ -82,12 +82,12 @@ class ThemeFilterTerms:
     """What a theme is, derived from its own colours and material: never a hand-kept tag."""
 
     tone: str                      # one of THEME_TONES
-    material: str                  # a SURFACE_MATERIAL_LABELS label ("Normal", "Glass", ...)
+    materials: tuple[str, ...]     # SURFACE_MATERIAL_LABELS labels ("Normal", "Glass", ...), the window's first
     colours: tuple[str, ...]       # THEME_COLOUR_FAMILIES members, canonical order
 
     @property
     def terms(self) -> tuple[str, ...]:
-        return (self.tone, self.material, *self.colours)
+        return (self.tone, *self.materials, *self.colours)
 
 
 def colour_family(color: Rgba, *, min_chroma: int = NEUTRAL_CHROMA,
@@ -101,42 +101,30 @@ def colour_family(color: Rgba, *, min_chroma: int = NEUTRAL_CHROMA,
     return next(family for bound, family in _HUE_FAMILY_BOUNDS if hue < bound)
 
 
-def _signature_colours(theme) -> tuple[Rgba, Rgba, Rgba | None]:
-    """(ink, surface, accent) of a Settings or Widget theme, read from its authored role map."""
-    colors = theme.colors
-    if hasattr(theme, "backdrop"):  # SettingsThemeSpec
-        return colors["text.primary"], colors["panel.group.surface"], colors.get("control.list.selected_accent")
-    return colors["card.text"], colors["card.background"], colors.get("widget.accent", colors.get("card.border"))
-
-
-def _theme_material_label(theme) -> str:
-    from rendering.quick.widgets.surface_material import NORMAL, SURFACE_MATERIAL_LABELS, normalize_surface_material
-
-    if hasattr(theme, "backdrop"):
-        mode = theme.backdrop.mode
-        return SURFACE_MATERIAL_LABELS[NORMAL if mode == "off" else mode]
-    return SURFACE_MATERIAL_LABELS[normalize_surface_material(getattr(theme, "surface_material", None)) or NORMAL]
-
-
 def theme_filter_terms(theme) -> ThemeFilterTerms:
-    """Derive a Settings or Widget theme's filter terms from the theme's own data.
+    """Derive an Appearance Theme's filter terms from the theme's own data.
 
-    * Tone: Light when its ink is dark on a light surface (``uses_dark_text_on_light_surface``), else Dark.
-    * Material: the Settings backdrop mode (``off`` is Normal) or the Widget card ``surface_material``,
+    * Tone: Light when the Settings window's ink is dark on a light surface (``uses_dark_text_on_light_surface``).
+    * Materials: the window's backdrop mode (``off`` is Normal) and the widget cards' material, once when they agree,
       labelled by the card material owner.
-    * Colours: the visible identity: the accent's hue family always, the surface's only when the surface is
-      clearly coloured (``SURFACE_MIN_CHROMA`` and ``SURFACE_MIN_SATURATION``); Grey when neither names one.
+    * Colours: the visible identity of both: an accent's hue family always, a surface's only when the surface is
+      clearly coloured (``SURFACE_MIN_CHROMA`` and ``SURFACE_MIN_SATURATION``); Grey when nothing names one.
 
     Pure: authored role maps only (no active-theme or opacity state), so imported and user themes are covered.
     """
-    ink, surface, accent = _signature_colours(theme)
-    tone = THEME_TONES[1] if uses_dark_text_on_light_surface(ink, surface) else THEME_TONES[0]
-    found = {colour_family(surface, min_chroma=SURFACE_MIN_CHROMA, min_saturation=SURFACE_MIN_SATURATION)}
-    if accent is not None:
-        found.add(colour_family(accent))
-    found.discard(GREY_FAMILY)
-    colours = tuple(family for family in THEME_COLOUR_FAMILIES if family in found) or (GREY_FAMILY,)
-    return ThemeFilterTerms(tone=tone, material=_theme_material_label(theme), colours=colours)
+    from rendering.quick.widgets.surface_material import NORMAL, SURFACE_MATERIAL_LABELS
+
+    window, cards = theme.settings.colors, theme.widgets.colors
+    surfaces = (window["panel.group.surface"], cards["card.background"])
+    accents = (window["control.list.selected_accent"], cards.get("widget.accent", cards["card.border"]))
+    found = {colour_family(surface, min_chroma=SURFACE_MIN_CHROMA, min_saturation=SURFACE_MIN_SATURATION)
+             for surface in surfaces} | {colour_family(accent) for accent in accents}
+    mode = theme.settings.backdrop.mode
+    materials = (NORMAL if mode == "off" else mode, theme.widgets.roles.get("card.material") or NORMAL)
+    return ThemeFilterTerms(
+        tone=THEME_TONES[uses_dark_text_on_light_surface(window["text.primary"], surfaces[0])],
+        materials=tuple(dict.fromkeys(SURFACE_MATERIAL_LABELS[material] for material in materials)),
+        colours=tuple(family for family in THEME_COLOUR_FAMILIES if family in found - {GREY_FAMILY}) or (GREY_FAMILY,))
 
 
 def filter_words(text: str) -> tuple[str, ...]:

@@ -102,7 +102,7 @@ def main(argv=None) -> int:
     from core.settings.settings_manager import SettingsManager
     from tools.settings_border_experiment import pick_themes
     from ui.settings_dialog import SettingsDialog
-    from ui.settings_theme_catalog import build_settings_theme_catalog
+    from tools.shipped_themes import shipped_themes
     from ui.widgets.continuous_border import BucketToggle
 
     out = artifact_paths.evidence_arg(args.out) if args.out else artifact_paths.evidence_dir(
@@ -286,16 +286,16 @@ def main(argv=None) -> int:
         combo.hidePopup()
         pump(0.3)
 
-    catalog = build_settings_theme_catalog(root / "themes")
+    shipped = shipped_themes(root / "themes", builtin=True)
     if args.themes:
         chosen = []
         for wanted in args.themes:
-            entry = next((e for e in catalog.entries if wanted.lower() in e.name.lower()), None)
+            entry = next((e for e in shipped if wanted.lower() in e.name.lower()), None)
             if entry is None:
                 parser.error(f"no theme matches {wanted!r}")
             chosen.append(entry)
     else:
-        chosen = pick_themes(catalog.entries, args.count)
+        chosen = pick_themes(shipped, args.count)
     report = {"dpr": args.dpr, "themes": [], "pressed": not (args.off_only or args.window_checks)}
     for entry in chosen:
         stem = "".join(c if c.isalnum() else "_" for c in entry.name).strip("_")
@@ -304,7 +304,7 @@ def main(argv=None) -> int:
         settings = SettingsManager(application="settings_borderless_capture", storage_base_dir=profile)
         settings.set("sources.folders", [str(profile)])
         settings.set("ui.last_tab_key", "themes")
-        settings.set("ui.settings_theme_selection", entry.theme_id)
+        settings.set("appearance.selected_id", entry.theme_id)
         dialog = SettingsDialog(settings, AnimationManager(owner="settings:borderless-capture"),
                                 themes_directory=root / "themes")
         try:
@@ -317,21 +317,16 @@ def main(argv=None) -> int:
 
             def capture_set(state):
                 dialog._switch_tab(dialog._tab_index_for_key("themes"), animate=False)
-                for page, label in ((0, "themes_setting"), (1, "themes_widget")):
-                    themes._select_page(page)
-                    pump(0.7)
-                    crops = ()
-                    if page == 0:
-                        tab = next((b for b in dialog.findChildren(QPushButton)
-                                    if b.objectName() == "tabButton" and b.isVisible()), None)
-                        crops = (("filter", themes.settings_theme_filter, 14), ("window_corner", None, 60),
-                                 ("panel_corner", dialog.findChild(QWidget, "contentArea"), 0),
-                                 ("sidebar_corner", dialog.findChild(QWidget, "sidebar"), 0),
-                                 ("tab_corner", tab, 0), ("tab_corner_br", tab, 0))
-                        crops = tuple(c for c in crops if c[1] is not None or c[0] == "window_corner")
-                    save(dialog, f"{stem}__{label}__{state}", crops)
-                    if page == 0 and getattr(themes, "borderless_settings_btn", None) is not None:
-                        save_tooltip(dialog, themes.borderless_settings_btn, f"{stem}__tooltip__{state}")
+                pump(0.7)
+                tab = next((b for b in dialog.findChildren(QPushButton)
+                            if b.objectName() == "tabButton" and b.isVisible()), None)
+                crops = (("filter", themes.theme_filter, 14), ("window_corner", None, 60),
+                         ("panel_corner", dialog.findChild(QWidget, "contentArea"), 0),
+                         ("sidebar_corner", dialog.findChild(QWidget, "sidebar"), 0),
+                         ("tab_corner", tab, 0), ("tab_corner_br", tab, 0))
+                save(dialog, f"{stem}__themes__{state}",
+                     tuple(c for c in crops if c[1] is not None or c[0] == "window_corner"))
+                save_tooltip(dialog, themes.borderless_settings_btn, f"{stem}__tooltip__{state}")
                 dialog._switch_tab(dialog._tab_index_for_key("widgets"), animate=False)
                 pump(0.6)
                 page = dialog.content_stack.currentWidget()
@@ -379,14 +374,8 @@ def main(argv=None) -> int:
             capture_set("off")
             if not args.off_only:
                 dialog._switch_tab(dialog._tab_index_for_key("themes"), animate=False)
-                themes._select_page(0)
                 pump(0.5)
-                button = getattr(themes, "borderless_settings_btn", None)
-                if button is not None:
-                    button.click()                 # the product's own path, live
-                else:                              # before the button exists: the runtime owner directly
-                    from ui.settings_theme_runtime import apply_settings_borderless
-                    apply_settings_borderless(True)
+                themes.borderless_settings_btn.click()                 # the product's own path, live
                 pump(0.9)
                 capture_set("on")
             report["themes"].append({"name": entry.name, "stem": stem,

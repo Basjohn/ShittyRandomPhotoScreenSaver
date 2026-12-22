@@ -84,22 +84,22 @@ def treat(rgba, mode: str, factor: float):
 
 
 def write_variant(source: Path, target_dir: Path, mode: str, factor: float) -> dict:
-    """Write ``source`` (a shipped .srtheme) into ``target_dir`` with the border treatment of ``mode``."""
-    from ui.settings_theme_io import load_settings_theme_file, save_settings_theme_file
+    """Write ``source`` (a shipped document) into ``target_dir`` with the border treatment of ``mode``."""
+    from ui.appearance_theme import load_appearance_file, save_appearance_file
     target_dir.mkdir(parents=True, exist_ok=True)
     target = target_dir / source.name
     if mode == "baseline":
         shutil.copyfile(source, target)
         return {}
-    theme = load_settings_theme_file(source)
-    colors = dict(theme.colors)
+    theme = load_appearance_file(source)
+    colors = dict(theme.settings.colors)
     changed = {}
     for token in treated_tokens(colors):
         new = treat(colors[token], mode, factor)
         if new != colors[token]:
             changed[token] = [list(colors[token].as_tuple()), list(new.as_tuple())]
             colors[token] = new
-    save_settings_theme_file(dataclasses.replace(theme, colors=colors), target)
+    save_appearance_file(dataclasses.replace(theme, settings=dataclasses.replace(theme.settings, colors=colors)), target)
     return changed
 
 
@@ -107,9 +107,7 @@ def pick_themes(entries, count: int):
     """Choose from the live catalogue by appearance, never by name: a dark opaque, a light, then dark Glass/Mica/
     Acrylic/Smoked materials, first alphabetically within each slot; leftovers fill by new (tone, material) pairs."""
     from ui.theme_semantics import settings_theme_is_light
-    rows = sorted((e for e in entries if not e.is_builtin and e.source_path is not None),
-                  key=lambda e: e.name.casefold())
-    info = [(e, bool(settings_theme_is_light(e.theme)), e.theme.backdrop.mode) for e in rows]
+    info = [(e, bool(settings_theme_is_light(e.theme)), e.theme.backdrop.mode) for e in entries]
     slots = [(False, "off"), (True, None), (False, "glass"), (False, "mica"), (True, "off"), (False, "acrylic"),
              (False, "smoked"), (True, "frosted")]
     chosen = []
@@ -202,9 +200,9 @@ def run_controls(args, root) -> int:
     settings.set("sources.folders", [str(profile)])
     settings.set("ui.last_tab_key", "sources")
     from PySide6.QtGui import QColor, QImage, QPainter
-    from ui.settings_theme_catalog import build_settings_theme_catalog
-    entry = pick_themes(build_settings_theme_catalog(root / "themes").entries, 1)[0]   # a dark opaque one, by look
-    settings.set("ui.settings_theme_selection", f"file:{entry.source_path.name}")
+    from tools.shipped_themes import shipped_themes
+    entry = pick_themes(shipped_themes(root / "themes"), 1)[0]   # a dark opaque one, by look
+    settings.set("appearance.selected_id", entry.theme_id)
     dialog = SettingsDialog(settings, AnimationManager(owner="settings:control-alignment"), themes_directory=root / "themes")
     dialog.resize(W, H)
     dialog.show()
@@ -343,7 +341,7 @@ def main(argv=None) -> int:
     from core.animation import AnimationManager
     from core.settings.settings_manager import SettingsManager
     from ui.settings_dialog import SettingsDialog
-    from ui.settings_theme_catalog import build_settings_theme_catalog
+    from tools.shipped_themes import shipped_themes
     from ui.theme_semantics import settings_theme_is_light
     from ui.widgets.bucket_tree import BucketTreeBody
     from ui.widgets.continuous_border import BucketToggle
@@ -397,7 +395,7 @@ def main(argv=None) -> int:
         settings = SettingsManager(application="settings_border_experiment", storage_base_dir=profile)
         settings.set("sources.folders", [str(profile)])        # a configured source: no Guided Setup takeover
         settings.set("ui.last_tab_key", PAGE_TAB)
-        settings.set("ui.settings_theme_selection", f"file:{entry.source_path.name}")
+        settings.set("appearance.selected_id", entry.theme_id)
         observer.seen.clear()
         dialog = SettingsDialog(settings, AnimationManager(owner="settings:border-experiment"),
                                 themes_directory=variant_dir)
@@ -468,8 +466,7 @@ def main(argv=None) -> int:
             pump(0.2)
             assert settings.flush(timeout=5.0)
 
-    catalog = build_settings_theme_catalog(themes_dir)
-    chosen = pick_themes(catalog.entries, args.count)
+    chosen = pick_themes(shipped_themes(themes_dir), args.count)
     if len(chosen) < 4:
         raise RuntimeError(f"catalogue offers only {len(chosen)} suitable themes")
 

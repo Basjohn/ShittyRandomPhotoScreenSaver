@@ -1,4 +1,4 @@
-"""Themes -> Widget Themes "Borderless": a latch on the real SettingsDialog.
+"""Themes -> "Borderless Widgets": a latch on the real SettingsDialog.
 
 The control lives on the Themes tab and writes ``widgets.global.borderless``; the Widgets tab (General -> Style
 Overrides) only releases it.
@@ -84,24 +84,19 @@ def test_the_control_lives_on_themes_and_not_on_widgets(manager):
     try:
         themes = dialog.themes_tab
         assert themes.borderless_btn.isCheckable()
-        assert themes.widget_themes_pill is not None
-        assert themes._page_stack.widget(1).isAncestorOf(themes.borderless_btn)
         assert getattr(tab, "borderless_btn", None) is None
         assert not [b for b in tab.findChildren(type(themes.borderless_btn)) if b.text() == "Borderless"]
-        assert getattr(tab, "borderless_btn", None) is None
-        # Placed in the Linked/filter row: Linked, then Borderless, then the filter; a matched pair.
-        group_layout = themes._page_stack.widget(1).layout().itemAt(0).widget().layout()
+        # Placed in the filter row: the two switches, then the filter; a matched pair.
+        group_layout = themes.theme_list.parentWidget().layout()
         link_row = next(group_layout.itemAt(i).layout() for i in range(group_layout.count())
                         if group_layout.itemAt(i).layout() is not None)
         order = [link_row.itemAt(i).widget() for i in range(link_row.count()) if link_row.itemAt(i).widget()]
-        assert order == [themes.widget_keep_synced, themes.borderless_btn, themes.widget_theme_filter]
+        assert order == [themes.borderless_settings_btn, themes.borderless_btn, themes.theme_filter]
         from PySide6.QtWidgets import QPushButton
         assert isinstance(themes.borderless_btn, QPushButton)
-        assert themes.borderless_btn.objectName() == themes.widget_keep_synced.objectName()
-        assert themes.borderless_btn.minimumWidth() == themes.widget_keep_synced.minimumWidth()
-        # The two Borderless buttons share the one two-line treatment (Linked keeps its single-line style).
+        assert themes.borderless_btn.minimumWidth() == themes.borderless_settings_btn.minimumWidth()
+        # The two Borderless buttons share the one two-line treatment.
         assert themes.borderless_btn.styleSheet() == themes.borderless_settings_btn.styleSheet()
-        assert themes.borderless_btn.styleSheet() != themes.widget_keep_synced.styleSheet()
     finally:
         _close(dialog)
 

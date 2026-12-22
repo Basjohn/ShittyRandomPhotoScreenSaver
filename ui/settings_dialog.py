@@ -637,48 +637,28 @@ class SettingsDialog(QDialog):
         # Settings child exists. There is no intermediate Default Dark
         # activation before a valid custom theme, so this cannot create a
         # Default->custom first-paint flash.
-        settings_theme_catalog = None
+        appearance_catalog = None
         try:
-            from ui.settings_theme_catalog import activate_persisted_settings_theme
-            from ui.settings_theme_paths import resolve_settings_themes_directory
+            from ui.appearance_selection import activate_persisted_appearance
 
-            resolved_themes_directory = resolve_settings_themes_directory(
-                themes_directory
-            )
-            settings_theme_startup = activate_persisted_settings_theme(
-                settings_manager,
-                resolved_themes_directory,
-            )
-            settings_theme_catalog = settings_theme_startup.catalog
-
-            # Resolve the Widget Theme from the same active theme root before any
-            # Widgets/Quick-facing Settings surface is constructed.  This is a
-            # one-shot configuration boundary, never a renderer poller.
-            from ui.widget_theme_paths import resolve_widget_themes_directory
-            from ui.widget_theme_selection import activate_persisted_widget_theme
-
-            activate_persisted_widget_theme(
-                settings_manager,
-                resolve_widget_themes_directory(resolved_themes_directory),
-                settings_theme_id=settings_theme_startup.resolution.entry.theme_id,
-            )
+            appearance_catalog = activate_persisted_appearance(settings_manager, themes_directory)
         except Exception:
             # Runtime activation is transactional; cold startup already owns
             # compiled Default Dark, so disk themes can never leave Settings
             # without a valid style.
             logger.warning(
-                "Failed to resolve persisted Settings theme before UI construction",
+                "Failed to activate the stored Appearance Theme before UI construction",
                 exc_info=True,
             )
 
         super().__init__(parent)
         from ui import settings_disk_notice
         settings_disk_notice.install()          # a file action waiting on a stalled disk says so (proposal 8)
-        if settings_theme_catalog is not None:
-            # The catalogue this dialog built leaves with it: only the active theme outlives the dialog.
-            from ui.settings_theme_catalog import release_settings_theme_catalog
-            def _release_theme_catalog(*_args, _catalog=settings_theme_catalog) -> None:
-                release_settings_theme_catalog(_catalog)     # captures the catalogue only, never the dialog
+        if appearance_catalog is not None:
+            # The catalogue this dialog opened leaves with it: only the active theme outlives the dialog.
+            from ui.appearance_catalog import release_appearance_catalog
+            def _release_theme_catalog(*_args, _catalog=appearance_catalog) -> None:
+                release_appearance_catalog(_catalog)         # captures the catalogue only, never the dialog
 
             self.destroyed.connect(_release_theme_catalog)
         # Ctrl+Z / Ctrl+Y over this session's slider and visual-editor edits, theme clicks and Arrange Apply (memory
@@ -722,8 +702,8 @@ class SettingsDialog(QDialog):
         self._background_hydration_step_delay_ms = 150
         # Idle work after the open (plan 13.2t), ahead of the warm tabs and in the same queue: short steps, one per
         # slice, each returning whether it has more to do. First what the first Studio open would import and derive
-        # (ui/studio/warm_up.py; only where the Visualizers tab is offered), then the rest of the Settings theme
-        # catalogue (ui/settings_theme_catalog.py "Reading the catalogue"). A close drops what is left.
+        # (ui/studio/warm_up.py; only where the Visualizers tab is offered), then the rest of the theme
+        # catalogue (ui/appearance_catalog.py, "Reading"). A close drops what is left.
         self._idle_steps: list = []
         self._idle_step_delay_ms = 16
         self._closing = False
@@ -1503,8 +1483,8 @@ class SettingsDialog(QDialog):
         if "visualizers" in self._tab_keys and self._visualizers_tab_eligibility()[0]:
             from ui.studio.warm_up import studio_warm_up_steps
             steps.extend(studio_warm_up_steps(self._settings.get("widgets.spotify_visualizer.mode")))
-        from ui.settings_theme_catalog import complete_settings_theme_catalog_step
-        steps.append(complete_settings_theme_catalog_step)
+        from ui.appearance_catalog import complete_appearance_catalog_step
+        steps.append(complete_appearance_catalog_step)
         return steps
 
     def _start_background_tab_hydration(self) -> None:
@@ -2333,8 +2313,8 @@ class SettingsDialog(QDialog):
         (AC-19), so the window, the reloaded tabs and the runtime rebuilt after close all see the stored choice.
         """
         try:
-            from ui.settings_theme_selection import rederive_active_themes
-            rederive_active_themes(self._settings)
+            from ui.appearance_selection import rederive_active_appearance
+            rederive_active_appearance(self._settings)
         except Exception:
             logger.warning("[SETTINGS] Could not re-derive the active themes after a reload", exc_info=True)
         current = self.content_stack.currentWidget()

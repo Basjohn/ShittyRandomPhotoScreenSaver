@@ -94,7 +94,7 @@ own owner-specific tests.
 
 The reviewed standard/Screensaver baseline is intentionally conservative about screen space and capability cost:
 
-- Settings theme: `Default Dark [Single] [Glass]`; Widget Theme remains linked to `default_dark`;
+- Theme: `appearance.selected_id`, the shipped `Default Dark [Single] [Glass]`;
 - all canonical Settings bucket state starts collapsed; sparse bucket persistence begins with no remembered open
   identity;
 - every ordinary/Visualizer widget monitor route in the standard profile starts on **Display 1**; changing a route does

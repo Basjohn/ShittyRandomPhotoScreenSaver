@@ -230,6 +230,11 @@ text at 55 % unless a family passes its own) at 4.8:1, which dark ink cannot rea
   the same rule). Since M2 the plate fades in over
   5 px from its edge (`edgeSoftness`; rows keep their 1.5 px antialiasing) and extends that far past the painted run,
   so it reads as a soft glow under the run rather than a sticker (lead review, 11 Nov).
+- *A glyph on a child material* (22 Dec 2026). A child control may run without a text panel (`legibilityPanel: false`),
+  so its wallpaper reads through: Media's transport bar does, and its pale glyphs vanished over a bright wallpaper.
+  Each glyph there now has a `MaterialGlyphPlate`: the same plate, at the 3:1 a graphic needs, one disc for the whole
+  set. It draws nothing where the glyph already reads, and is not loaded on Normal, for floating glyphs, or when the
+  theme gives the bar its panel. A textless child needs none. Bar: `tests/test_media_transport_glyph_legibility.py`.
 
 *Why the bound sits above the real Settings window (lead decision, 11 Nov).* For the named light themes the card bound
 is about 0.73-0.76 (Polished Chrome and Pearl Blush 0.73, Platinum Workstation 0.76), the real Settings window's shell
@@ -476,13 +481,13 @@ widgets.<family>.surface_material       Inherit (default) | Normal | the five ma
   the Theme Foundry and the Theme Sorter call) projects `backdrop.mode` once (each material to the same card material,
   `off` -> none; since 8 Nov 2026 the Settings window also takes Frosted, Mica and Smoked, so a pair keeps one material
   for the window and the cards) through `surface_material_for_settings_theme`. The runtime resolver never reads the
-  Settings theme; under Keep Synced the selected mirror simply names the material, and `resolve_global_surface_material`
-  / `theme_surface_material` read it as for any theme. So the canonical default pair (`Default Dark [Single] [Glass]`,
-  Keep Synced) draws Glass cards on a fresh profile (accepted), and Style Overrides set to anything but Theme still win.
-  The shipped mirrors got the key by a **one-key fill**
+  Settings half; since 22 Dec 2026 the pair is one document whose `card.material` role names the material, and
+  `resolve_global_surface_material` / `theme_surface_material` read it as for any theme. So the canonical default pair
+  (`Default Dark [Single] [Glass]`) draws Glass cards on a fresh profile (accepted), and Style Overrides
+  set to anything but Theme still win. The shipped mirrors got the key by a **one-key fill**
   (`python tools/generate_widget_theme_mirrors.py --fill-materials`, like the preset repair fill), never by
   regeneration: ten mirrors carry hand-authored colour roles (for example `media.volume.fill`) that the wholesale
-  generator would erase, and it would also delete every unlinked theme in the folder (so it now refuses both unless a
+  generator would erase, and it would also delete every theme without a partner (so it now refuses both unless a
   flag names each intent; with no arguments the script changes nothing). The fill refuses a file the canonical writer
   would not reproduce byte for byte. Two pairs name none: `Matte Graphite [Single]` (backdrop `off`) and the built-in
   Default Dark, whose Widget half is the compiled `DEFAULT_DARK_WIDGET_THEME`: the unconditional fallback and the
@@ -490,14 +495,15 @@ widgets.<family>.surface_material       Inherit (default) | Normal | the five ma
   draws an Acrylic window, but its name carries no tag). The Themes tab tags a Widget theme's list label with its
   material (`Name [Glass]`); file names and stored ids are unchanged. Regression bar:
   `tests/test_theme_pair_surface_material.py`.
-- **Material themes.** Fifteen material themes (6 Nov, three per material,
-  unlinked, `theme_id` `widget:material:*`) cover the hues the first 100 rarely use (chartreuse, green, yellow,
-  violet, blue and magenta borders/accents; light cards; green/magenta, yellow/blue, violet/gold, blue/lime
-  pairings). They are unlinked, so Keep Synced (the default) refuses them; they are reached with Independent. Themes
-  are authored content: tests check structure and that each of these unlinked material themes' own text roles reads
-  at 4.5:1 on its own surface, never its values. The linked mirrors are not held to that authoring bar (their
-  colours are their Settings theme's projection); 18 of the 98 material mirrors sit under it, mostly
-  `widget.accent` on `widget.panel` (`Docs/Tasks/Materials.md`).
+- **Material themes.** Fifteen material themes (6 Nov, `theme_id` `widget:material:*`) cover the hues the first 100
+  rarely use (chartreuse, green, yellow, violet, blue and magenta borders/accents; light cards; green/magenta,
+  yellow/blue, violet/gold, blue/lime pairings). They had no Settings theme until 22 Dec, when each got one made from
+  its own card colours ([how](../Tasks/Design/M4_Appearance.md#the-design-of-section-3)). Three per material, except
+  that Lilac Frost moved from Glass to Frosted with its window: a light theme needs a tinted material. Themes are
+  authored content: tests check structure and that each of these material themes' own text roles reads at 4.5:1 on its
+  own surface, never its values. The linked mirrors are not held to that authoring bar (their colours are their Settings
+  theme's projection); 18 of the 98 material mirrors sit under it, mostly `widget.accent` on `widget.panel`
+  (`Docs/Tasks/Materials.md`).
 - **Baseline.** `Widgets -> General -> Style Overrides -> Surface Material` sets the baseline beside Card Border
   Width; its first option, **Theme** (the new default), follows the active Widget Theme's material and is Normal when
   the theme names none (`resolve_global_surface_material` / `theme_surface_material` in

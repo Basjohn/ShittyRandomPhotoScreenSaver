@@ -1,4 +1,4 @@
-"""Real asynchronous dialog close resolves linked selections before catalogue release."""
+"""Real asynchronous dialog close resolves the stored theme before the catalogue is released."""
 from dataclasses import replace
 
 import pytest
@@ -12,22 +12,19 @@ from tests.test_settings_live_theme_l4 import _light_theme
 
 @pytest.mark.qt
 @pytest.mark.parametrize("via_ui", [False, True])
-def test_linked_selection_survives_real_dialog_destruction(dialog_rig, tmp_path, monkeypatch, via_ui):
-    from ui import settings_theme_catalog as settings_catalog, widget_theme_catalog as widget_catalog
-    from ui.settings_theme_io import save_settings_theme_file
-    from ui.widget_theme_io import save_widget_theme_file
-    from ui.settings_theme_runtime import get_active_settings_theme, set_active_settings_theme
-    from ui.widget_theme_active import get_active_widget_theme, set_active_widget_theme
+def test_a_selection_survives_real_dialog_destruction(dialog_rig, tmp_path, via_ui):
+    from PySide6.QtCore import Qt
+    from ui.appearance_active import get_active_appearance
+    from ui.appearance_catalog import appearance_filename, get_current_appearance_catalog
+    from ui.appearance_projection import appearance_from_projections
+    from ui.appearance_theme import save_appearance_file
+    from ui.widget_theme_active import get_active_widget_theme
 
-    prior_settings, prior_widget = get_active_settings_theme(), get_active_widget_theme()
-    monkeypatch.setattr(settings_catalog, "_current_settings_theme_catalog", settings_catalog.get_current_settings_theme_catalog())
-    monkeypatch.setattr(widget_catalog, "_current_widget_theme_catalog", widget_catalog.get_current_widget_theme_catalog())
     themes = tmp_path / "themes"
     for name, widget in (("first", DEFAULT_DARK_WIDGET_THEME), ("second", _light_theme())):
-        save_settings_theme_file(replace(DEFAULT_DARK_SETTINGS_THEME, name=name.title()), themes / f"{name}.srtheme")
-        save_widget_theme_file(replace(widget, theme_id=name, name=name.title(),
-                                       linked_settings_theme_id=f"file:{name}.srtheme"),
-                               themes / "widgets" / f"{name}.srwtheme")
+        theme = appearance_from_projections(replace(DEFAULT_DARK_SETTINGS_THEME, name=name), widget,
+                                            theme_id=f"srpss:{name}", name=name.title())
+        save_appearance_file(theme, themes / appearance_filename(theme.theme_id))
     rig = dialog_rig
     base = rig.dialog_cls
 
@@ -37,8 +34,7 @@ def test_linked_selection_survives_real_dialog_destruction(dialog_rig, tmp_path,
             super().__init__(*args, **kwargs)
 
     rig.dialog_cls = ThemedDialog
-    rig.manager.set("ui.settings_theme_selection", "file:first.srtheme")
-    rig.manager.set("widget_theme.keep_synced", True)
+    rig.manager.set("appearance.selected_id", "srpss:first")
     manager = rig.engine.display_manager
     order = []
     manager.replace_widgets_snapshots = lambda: order.append("snapshot")
@@ -51,26 +47,25 @@ def test_linked_selection_survives_real_dialog_destruction(dialog_rig, tmp_path,
     manager.finish_live_presence = lambda admitted: order.append("finish")
     try:
         rig.open()
-        assert settings_catalog.get_current_settings_theme_catalog().entry_by_id("file:second.srtheme") is not None
+        assert get_current_appearance_catalog().entry_by_id("srpss:second") is not None
         first_widget = get_active_widget_theme()
         if via_ui:
-            page = rig.dialog._get_tab_instance("themes")
-            selection = next(entry.theme_id for entry in widget_catalog.get_current_widget_theme_catalog().entries
-                             if entry.theme.name == "Second")
-            page._select_widget_theme_id(selection)
+            view = rig.dialog._get_tab_instance("themes").theme_list
+            view.setCurrentRow(next(row for row in range(view.count())
+                                    if view.item(row).data(Qt.ItemDataRole.UserRole) == "srpss:second"))
             assert get_active_widget_theme().colors == _light_theme().colors
         else:
             # A store-only writer does not activate anything while the dialog is open.
-            rig.manager.set("ui.settings_theme_selection", "file:second.srtheme")
+            rig.manager.set("appearance.selected_id", "srpss:second")
             assert get_active_widget_theme() == first_widget
         destroyed = []
-        rig.dialog.destroyed.connect(lambda: destroyed.append(get_active_settings_theme().name))
+        rig.dialog.destroyed.connect(lambda: destroyed.append(get_active_appearance().name))
         rig.dialog.close()
         # The never-shown QDialog has no visible-window completion; deliver the same public completion signal after
         # running the real closeEvent. The session then runs its queued close/flush and real destruction barrier.
         rig.dialog.finished.emit(0)
         rig.drain()
-        assert rig.manager.get("ui.settings_theme_selection") == "file:second.srtheme"
+        assert rig.manager.get("appearance.selected_id") == "srpss:second"
         for _ in range(4):
             QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
             QCoreApplication.processEvents()
@@ -80,12 +75,10 @@ def test_linked_selection_survives_real_dialog_destruction(dialog_rig, tmp_path,
         assert rig.stops == []
         assert "typography" in order and "renew" in order and "families" not in order
         assert get_active_widget_theme().colors == _light_theme().colors
-        remaining = settings_catalog.get_current_settings_theme_catalog()
-        assert remaining.entry_by_id("file:second.srtheme") is not None
-        assert remaining.entry_by_id("file:first.srtheme") is None
+        remaining = get_current_appearance_catalog()
+        assert remaining.entry_by_id("srpss:second") is not None
+        assert remaining.entry_by_id("srpss:first") is None
     finally:
         from shiboken6 import isValid
         if rig.dialog is not None and not isValid(rig.dialog):
             rig.dialog = None
-        set_active_settings_theme(prior_settings)
-        set_active_widget_theme(prior_widget)
