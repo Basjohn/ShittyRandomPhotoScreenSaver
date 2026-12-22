@@ -1053,6 +1053,7 @@ DEFAULT_SETTINGS = {'accessibility': {'dimming': {'enabled': True, 'opacity': 15
                                     'waveform_ribbon_material_glint_reactivity': [0.4, 1.5],
                                     'waveform_ribbon_floor_wetness': [0.02, 0.02],
                                     'waveform_ribbon_floor_streak': [0.5, 0.5],
+                                    'waveform_ribbon_floor_style': 'Streaks',
                                     'waveform_ribbon_floor_column': [6.0, 6.0],
                                     'waveform_ribbon_floor_glow_limit': 0.5,
                                     'waveform_ribbon_floor_colour': 2.4,

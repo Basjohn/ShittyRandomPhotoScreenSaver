@@ -90,11 +90,24 @@ grid cannot hold an edge. The grid has 160 columns over about 140 degrees, near 
 - [~] **Canopy Cut** ([study](#two-directional-studies)): built on the depth map, with controls and a preset; third
       stage merged as a candidate and timed at 4K (22 Dec). The fourth stage is open: [what both audits asked
       for](#canopy-cut-fourth-stage).
-- [ ] **Cloth on the older Waveform presets**, the operator's yes or no. Blind audit, 21 Dec: 1, 2, 3 and 8 gain, 4 to 7
-  stay as they are. Since 22 Dec there are clips of today beside cloth over a darker, richer floor
-  (`.artifacts/evidence/visualizers/waveform_ribbon/older_presets_cloth/20261222/`), at their own audit; then shown.
-  Ideas beside it, not promised: a Cloth starting tile in the Studio's materials; colour rows that carry their opacity
-  on one line; curve editors using the free height below them.
+- [~] **Cloth and Reflection Style on the Waveform presets** (operator, 22 Dec: cloth on 1, 2, 8, and 3 once its
+  reflection is right; "either sharp or a clean Gaussian"; "keep all of these as reflection styles selectable in the
+  studio", each on at least one preset). Built 22 Dec, passed by the Visual Auditor after four rounds, before and after
+  in `.artifacts/evidence/visualizers/waveform_ribbon/reflection_styles/20261222/`; waits for the operator's eye.
+  - Cloth: 1 and 8 with their columns (Streaks), 2 with Soft Mirror, 3 with Mirror. 6 keeps its ribbons, with Soft
+    Mirror. New: **10 Night Drive** (car-light trails on wet asphalt, Light Pools; the look the operator wants more of,
+    with rain later) and **11 Aurora Lake** (Mirror). 4, 5, 7 and 9 are unchanged.
+  - The cloth uses no Key Light there: it lit the bare stone, which was the floor too light in the first round.
+  - Cost on the card at 4K, the whole picture, median: 3 from 1.8 to 2.6 ms; 2 from 3.6 to 4.1; Night Drive 4.3, of
+    which its pools 0.7. Light Pools was tried on 8 and left: its floor followed the music less than its columns do.
+  - Ideas, not promised: a Cloth starting tile in the Studio's materials; colour rows that carry their opacity on one
+    line; curve editors using the free height below them.
+- [ ] **A crisp mirror on pale stone** (found 22 Dec, Shadow Theatre with Mirror at full strength, which no preset uses):
+  a few mirrored edges stop short and are redder than the ribbon's own. Soft Mirror there is clean.
+- [ ] **The core's limit of 256 fields a mode**: Waveform fills it exactly, so its next value does not fit. Raise it in
+  `mode_schema.cpp` and `native_schema.py` together, Windows and Linux, with the next native build.
+- [~] **Centre In** for pulses and beads (operator, 22 Dec: "Can light (pulses) and beads have a centre in option?"):
+  from both ends, meeting and passing through each other.
 - [ ] **Orbit leftovers**: judged moving with music (Auto Orbit at 180, held key, drag), whether the key light reads
   from behind, wide cards, the end-on pinch.
 
@@ -235,18 +248,15 @@ What the plate turned out to need (built, not accepted yet: `[~]`):
 - [~] **VRS is safe here** (21 Dec): it coarsens Waveform's floor alone (2x1), never the cloth. On this shadow, at 4K,
   0.14 % of the pixels change by more than two levels and the most by 17, all along soft edges.
 
-- [~] **The floor reflects the cloth, as an option** (operator, 21 Dec: "is the light floor optionally reflective?
-  Optionally, I don't intend for the showcase preset to have that."). Built 21 Dec, off in Shadow Theatre; not timed
-  yet.
+- [~] **The floor reflects the ribbons themselves, as an option** (operator, 21 Dec: "is the light floor optionally
+  reflective? Optionally, I don't intend for the showcase preset to have that."). Off in Shadow Theatre. Since 22 Dec it
+  is Reflection Style, for cloth and light alike (the [reference](../../Reference/Visualizer_Reference.md) says what
+  each does).
   - **What was wrong**: the floor mirrored the ribbons' light alone, so on a pale floor the dark cloth had no reflection
     and its glow, drawn out into a column, was the red patch with a visible end.
-  - **Now** the cloth itself is drawn through the mirrored camera (`cloth_sheets`), made one picture (`cloth_picture`,
-    at most 720 rows) and laid on the floor by Reflectivity and Wetness
-    (`rendering/gl_programs/waveform_cloth_mirror.py`). It is sharp where it touches the floor and softer the higher it
-    hangs; Streak Length says by how much, 0 is a clean mirror. No new setting. Light that is not cloth (sparks,
-    strands, the Bead, a sheet of light) reflects as before.
-  - Without cloth, or at Reflectivity 0, nothing is drawn and both pictures are one texel. The Python OpenGL renderer
-    has no cloth mirror (Vulkan first).
+  - The ribbons are drawn through the mirrored camera (`cloth_sheets`) and made one picture (`cloth_picture`, at most
+    720 rows) that the floor reads. The softness follows the exact height of the ribbons' axis; a map of heights, tried
+    first, stepped at its edges.
   - Tried first: blurring the added sheets directly. The nearest sheet's faint fringe painted over what lay behind it in
     steps, so the picture is made before the blur. Bright rims are held back while blurring, or they leave red blots.
 - [~] **Pan Up/Down did nothing in Waveform** (found 21 Dec, older than this work): its camera holds the eye's height.

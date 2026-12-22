@@ -85,7 +85,7 @@ def waveform_pass_values(state,size,*,camera=None,values=None):
                                                          fog_volume_values, pulse_rim_values)
     from rendering.quick.scene3d.waveform_plan import (field_receiver_values, floor_light_pass, floor_prepass,
                                                        floor_values, fog_focus, fog_grid, frame_geometry,
-                                                       history_mist, history_mvp, medium_values, reflection_size,
+                                                       history_mist, history_mvp, medium_values, reflection_size, ribbons_drawn_out,
                                                        shadow_values, sky_values)
     if camera is None:camera=waveform_camera(state)
     if camera is None:raise ValueError('a Waveform frame without a framed view has no camera')
@@ -135,6 +135,8 @@ def waveform_pass_values(state,size,*,camera=None,values=None):
             passes['ribbon'+name],counts['ribbon_vertices']=found
             way=recipe.key.direction
             found[0].update(uKey=tuple(recipe.key.light),uKeyWay=(side*way[0],*way[1:]))
+            # Drawn out into columns, cloth is light like any ribbon: only its picture shows it as cloth.
+            if name and ribbons_drawn_out(recipe):found[0]['uWeave']=(0.,*found[0]['uWeave'][1:])
         if recipe.strays is not None:
             stray=values.sparks(packet,mvp,RibbonSparks(),now,draw['mist'],draw['mist_frame'],draw['grade'],
                                 recipe.material,_sweep_axis(draw['sweep_axis']),draw['floor'],recipe.strays,

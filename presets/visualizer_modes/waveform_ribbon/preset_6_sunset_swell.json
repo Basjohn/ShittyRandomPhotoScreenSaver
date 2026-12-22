@@ -89,13 +89,14 @@
         "waveform_ribbon_floor_light_far": 0.2,
         "waveform_ribbon_floor_light_reach": 35.0,
         "waveform_ribbon_floor_reflection": [
-          0.65,
-          0.65
+          2.0,
+          7.0
         ],
         "waveform_ribbon_floor_streak": [
-          0.35,
-          0.35
+          0.6,
+          0.6
         ],
+        "waveform_ribbon_floor_style": "Soft Mirror",
         "waveform_ribbon_floor_texture": 1.0,
         "waveform_ribbon_floor_tint": [
           255,

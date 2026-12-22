@@ -1238,10 +1238,10 @@ structure, never authored values:
   centre, both hold while the camera is operated (turning it mid-hold never steps the truck), switching options
   never jumps and leaving the Waveform resets both;
 - `tests/test_waveform_ribbon_dynamics.py`, `tests/test_waveform_ribbon_ranges.py`.
-- `tests/test_waveform_cloth_mirror.py` — the reflective floor's picture of the cloth: drawn only for cloth on a floor
-  that reflects (its passes, sizes and the floor's own share), and at true pixels a picture, not a glow (cloth darker
-  than the floor darkens it), on the floor alone, softer with Streak Length; under cloth alone no reflected light is
-  worked out, and any light of its own brings it back.
+- `tests/test_waveform_cloth_mirror.py` — Waveform's Reflection Style: each style draws only what it shows (columns, the
+  ribbons' picture, or pools over columns) and nothing on a floor that reflects nothing; at true pixels a picture, not a
+  glow (cloth darker than the floor darkens it), on the floor alone; Reflection Spread softens Soft Mirror and Light
+  Pools, never Mirror; under a picture alone no reflected light is worked out, and any light of its own brings it back.
 - `tests/test_waveform_cloth.py` — cloth and its folds: curves stay curves, folds stay on the cloth, an even ribbon is
   left alone.
 - `tests/test_waveform_key_light.py` — the key light's shadow: only a light that is on and stops something casts, what

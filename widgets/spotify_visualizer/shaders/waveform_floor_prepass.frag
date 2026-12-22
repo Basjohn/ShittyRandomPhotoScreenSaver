@@ -23,7 +23,6 @@
 #define uPool floor_u_pool
 #define uPoolZ floor_u_pool_z
 #define uColumn floor_u_column
-#define uReflectionHue floor_u_reflection_hue
 #define uBound floor_u_bound
 #define uSpecMode floor_prepass_u_spec_mode
 #define uForward floor_u_forward
@@ -31,6 +30,7 @@
 #define uKey floor_u_key
 #define uShadowLight floor_u_shadow_light
 #define uShadowRead floor_u_shadow_read
+#define uMirror floor_u_mirror
 #define uFloorCache floor_u_floor_cache
 #define uFieldOrigin floor_u_field_origin
 #define uFieldSide floor_u_field_side

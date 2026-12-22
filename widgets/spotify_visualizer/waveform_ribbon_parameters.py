@@ -91,8 +91,7 @@ class CompiledWaveformSettings:
                                                          'gather_arch'))))
         # The scene's alone, set once the dynamics have theirs: an edit of the light replays nothing in the Studio.
         light=float(read('key_light')) if read('key_enabled') else 0.
-        self.base=replace(self.base,cloth=max(read('material_strand_body'))>0.,
-                          cloth_alone=min(read('material_strand_body'))>=1.,key=detached(KeyLight(
+        self.base=replace(self.base,cloth=max(read('material_strand_body'))>0.,key=detached(KeyLight(
             light=tuple(light*v for v in linear_colour(read('key_colour'))),
             direction=key_light_direction(read('key_turn'),read('key_height')),
             shadow=float(read('key_shadow')),softness=float(read('key_softness')),
@@ -122,7 +121,7 @@ class CompiledWaveformSettings:
         floor=(tuple(span(key) for key in ('floor_reflection','floor_brightness','floor_wetness','floor_streak',
                                            'floor_column')),
                linear_colour(read('floor_tint')),
-               dict(reflects=max(read('floor_reflection'))>0.,glow_limit=float(read('floor_glow_limit')),hue=float(read('floor_colour')),
+               dict(reflects=max(read('floor_reflection'))>0.,style=str(read('floor_style')),glow_limit=float(read('floor_glow_limit')),hue=float(read('floor_colour')),
                     hot=(float(read('floor_contrast')),*self.base.floor.hot[1:]),
                     light_reach=float(read('floor_light_reach')),light_far=float(read('floor_light_far')),
                     contrast=self.base.floor.contrast*float(read('floor_texture')),

@@ -125,7 +125,7 @@ LAYOUT = Layout(PREFIX, (
             "mist_enabled", "fog_density", "fog_height", "fog_light", "fog_clearance", "fog_softness",
             "fog_variation", "fog_drift")),
         Panel("Floor", "floor", "Floor & reflections", HEADLINE_FLOOR + (
-            "floor_wetness", "floor_streak", "floor_column", "floor_tint", "floor_texture", "floor_light_reach",
+            "floor_style", "floor_streak", "floor_wetness", "floor_column", "floor_tint", "floor_texture", "floor_light_reach",
             "floor_give")),
         Panel("Key Light & Shadow", "sun", "One far light over the floor", (
             "key_enabled", "key_light", "key_colour", "key_turn", "key_height", "key_shadow", "key_layers", "key_softness")))),
@@ -182,6 +182,11 @@ _CHOICE_NOTES = {PREFIX + "reaction_mode": {
 }, PREFIX + "travel_direction": {
     "Right To Left": "New history enters at the right and flows to the left.",
     "Left To Right": "New history enters at the left and flows to the right (the mirror image).",
+}, PREFIX + "floor_style": {
+    "Streaks": "The waveform's light drawn out into columns, as on wet concrete.",
+    "Mirror": "A crisp picture of the waveform.",
+    "Soft Mirror": "A picture of the waveform, softer the higher it hangs.",
+    "Light Pools": "Round pools of its light, like a city at night on a wet street.",
 }}
 # Targets kept in data but no longer moving geometry: never in the tuner (``LAYOUT``: Advanced only).
 _RETIRED_TARGETS = frozenset({"stretch"})

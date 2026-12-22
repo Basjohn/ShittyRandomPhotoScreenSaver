@@ -398,8 +398,8 @@ def waveform_card_size(presentation: Any) -> tuple[int, int]:
 #: body), the planar reflection (exact size, its box chain read by the floor) and the floor's reduced pre-pass.
 WAVEFORM_SCENE, WAVEFORM_OIT, WAVEFORM_REFLECTION, WAVEFORM_PREPASS = "scene", "scene_oit", "reflection", "prepass"
 WAVEFORM_CLOTH = "cloth_front"             # how far forward the nearest sheet of cloth stands (one texel without cloth)
-WAVEFORM_CLOTH_SHEETS = "cloth_sheets"     # the cloth through the mirrored camera, its layers added
-WAVEFORM_CLOTH_MIRROR = "cloth_picture"    # and as one picture for the floor (one texel without cloth or reflection)
+WAVEFORM_CLOTH_SHEETS = "cloth_sheets"     # the ribbons through the mirrored camera, their layers added
+WAVEFORM_CLOTH_MIRROR = "cloth_picture"    # and as one picture for the floor (one texel in Streaks or without reflection)
 WAVEFORM_SHADOW = "key_shadow"             # the key light's map of the ribbons (N4.h), only in a program that casts
 WAVEFORM_BEHIND = "ribbon_behind"          # the Bead's picture of the ribbons (``waveform_plan.bead_view_size``)
 #: 8.W: the floor's view-fixed terms (``waveform_ribbon.FLOOR_FRAGMENT``'s albedo grain and rise), one r32f attachment
@@ -559,7 +559,7 @@ def waveform_program(variant: tuple) -> dict:
                stray("_mirror", WAVEFORM_REFLECTION, add, mirrored),
                burst("_mirror", WAVEFORM_REFLECTION, add, mirrored),
                bead("bead_glow_mirror", "_mirror", WAVEFORM_REFLECTION, add, mirrored),
-               # Cloth in it is a picture, not light: its paint, and what is left behind it, in any order.
+               # The ribbons as a picture, not light: their paint, and what is left behind it, in any order.
                ModePass("cloth_sheets", pack("waveform_ribbon_mirror.frag"), add, target=WAVEFORM_CLOTH_SHEETS,
                         outputs=(PassOutput(True, add), PassOutput(True, BlendState(*LIGHT_THROUGH_BLEND))),
                         samplers=(fog_sampler("_mirror"), give_sampler),
@@ -567,7 +567,7 @@ def waveform_program(variant: tuple) -> dict:
                                               instances="cloth_mirror_draws",
                                               storage=(("Paths", "ribbon_knots"), ("PulseRimField", "ribbon_pulse")))),
                ModePass("cloth_mirror", pack("waveform_cloth_mirror.frag"), replace, target=WAVEFORM_CLOTH_MIRROR,
-                        outputs=(PassOutput(True, replace), PassOutput(True, replace)),
+                        outputs=(PassOutput(True, replace),),
                         samplers=tuple(PassSampler(name, f"{WAVEFORM_CLOTH_SHEETS}.{kept}", "nearest", "clamp")
                                        for name, kept in (("uPaint", "paint"), ("uLeft", "left"))),
                         geometry=PassGeometry(pack("waveform_cloth_mirror.vert"), vertices=3,
@@ -625,7 +625,6 @@ def waveform_program(variant: tuple) -> dict:
                  target=WAVEFORM_SCENE, outputs=opaque, depth_test="less", depth_write=True,
                  samplers=(*floor_samplers(PassSampler("uSpecular", f"{WAVEFORM_PREPASS}.colour", **linear)),
                            PassSampler("uClothPicture", f"{WAVEFORM_CLOTH_MIRROR}.colour", "linear", "clamp", "linear"),
-                           PassSampler("uClothStood", f"{WAVEFORM_CLOTH_MIRROR}.stood", "linear", "clamp", "linear"),
                            *((PassSampler("uShadowMap", f"{WAVEFORM_SHADOW}.light", "linear", "clamp", "linear"),)
                              if casts else ())),
                  geometry=PassGeometry(pack("waveform_floor.vert"), vertices="mesh", mesh="floor",
@@ -675,7 +674,7 @@ def waveform_program(variant: tuple) -> dict:
         ModeTarget(WAVEFORM_CLOTH_SHEETS, (TargetAttachment("paint", "rgba16f"),
                                            TargetAttachment("left", LIGHT_THROUGH_FORMAT, clear=LIGHT_THROUGH_CLEAR)),
                    size=_WAVEFORM_IDLE, allocation="exact"),
-        ModeTarget(WAVEFORM_CLOTH_MIRROR, (TargetAttachment("colour", "rgba16f"), TargetAttachment("stood", "rgba16f")),
+        ModeTarget(WAVEFORM_CLOTH_MIRROR, (TargetAttachment("colour", "rgba16f"),),
                    size=_WAVEFORM_IDLE, mips=True, allocation="exact"),
         # Surface-sized and bucketed beside the scene, so both allocate in lockstep: the same content origin, so the
         # cache's pass shades the floor's own 2x2 quads (its derivatives, so its values, exactly the floor's).
@@ -711,8 +710,8 @@ def waveform_settings_values(snapshot: Any, size: tuple[int, int] | None = None)
     (``size``, or the snapshot's ``waveform_card_size``): every pass's viewport and the floor's pre-pass mode; the fog
     media's and volumes' compute groups, and the skies' and the pre-pass's draws (``fog_draws``,
     ``floor_prepass_draws``: 0 while the stage is off, its passes then drawing nothing)."""
-    from rendering.quick.scene3d.waveform_plan import (cloth_mirror_size, cloth_mirrored, floor_light_pass, fog_grid,
-                                                       light_mirrored, reflection_size)
+    from rendering.quick.scene3d.waveform_plan import (cloth_mirror_size, floor_light_pass, fog_grid, light_mirrored,
+                                                       reflection_size, ribbons_drawn_out, ribbons_mirrored)
 
     recipe = snapshot.logical.mode_state.scene
     size = waveform_card_size(snapshot.presentation) if size is None else (int(size[0]), int(size[1]))
@@ -724,7 +723,7 @@ def waveform_settings_values(snapshot: Any, size: tuple[int, int] | None = None)
                  "floor": size, "strays": size, "strays_mirror": mirrored,
                  "bursts": size, "bursts_mirror": mirrored, "floor_prepass": prepass or _WAVEFORM_IDLE, "sky": size,
                  "sky_mirror": mirrored,
-                 "cloth_mirror": cloth_mirror_size(size) if cloth_mirrored(recipe) else _WAVEFORM_IDLE}
+                 "cloth_mirror": cloth_mirror_size(size) if ribbons_mirrored(recipe) else _WAVEFORM_IDLE}
     from core.visualizer_engine.waveform_native_schema import member_name
 
     values: dict = {member_name(pass_id, "uViewport"): [float(v) for v in viewport]
@@ -734,9 +733,11 @@ def waveform_settings_values(snapshot: Any, size: tuple[int, int] | None = None)
     values["floor_prepass_draws"] = 0.0 if prepass is None else 1.0
     sheets = float(snapshot.logical.mode_state.packet.instances)
     values["cloth_draws"] = sheets if recipe.cloth else 0.0
-    values["ribbon_mirror_draws"] = sheets if light_mirrored(recipe, beads) else 0.0
-    values["cloth_mirror_draws"] = sheets if cloth_mirrored(recipe) else 0.0
-    values["cloth_picture_draws"] = 1.0 if cloth_mirrored(recipe) else 0.0
+    # The ribbons in the floor: their light drawn out into columns, their mirror image, or pools of light over columns.
+    pictured = ribbons_mirrored(recipe)
+    values["ribbon_mirror_draws"] = sheets if ribbons_drawn_out(recipe) else 0.0
+    values["cloth_mirror_draws"] = sheets if pictured else 0.0
+    values["cloth_picture_draws"] = 1.0 if pictured else 0.0
     fog = recipe.fog
     values["fog_draws"] = 0.0 if fog is None else 1.0
     values["sky_mirror_draws"] = 1.0 if fog is not None and recipe.floor.reflects else 0.0
@@ -754,7 +755,7 @@ def waveform_settings_values(snapshot: Any, size: tuple[int, int] | None = None)
 def waveform_sizes(snapshot: Any, size: tuple[int, int] | None = None) -> dict:
     """Waveform's explicit sizes at the card's device pixels: the reflection and pre-pass targets, the world field,
     the yielding floor's images and both fog volumes (one texel where the stage is off), sent when they change."""
-    from rendering.quick.scene3d.waveform_plan import (cloth_mirror_size, cloth_mirrored, floor_light_pass, fog_grid,
+    from rendering.quick.scene3d.waveform_plan import (cloth_mirror_size, ribbons_mirrored, floor_light_pass, fog_grid,
                                                        light_mirrored, reflection_size)
 
     recipe = snapshot.logical.mode_state.scene
@@ -778,7 +779,7 @@ def waveform_sizes(snapshot: Any, size: tuple[int, int] | None = None) -> dict:
              WAVEFORM_BEHIND: waveform_behind_size(snapshot, size),
              WAVEFORM_CLOTH: size if recipe.cloth else _WAVEFORM_IDLE,
              **dict.fromkeys((WAVEFORM_CLOTH_SHEETS, WAVEFORM_CLOTH_MIRROR),
-                             cloth_mirror_size(size) if cloth_mirrored(recipe) else _WAVEFORM_IDLE),
+                             cloth_mirror_size(size) if ribbons_mirrored(recipe) else _WAVEFORM_IDLE),
              "field": (field, FIELD_ROWS if recipe.fog is not None else 1),
              "give_sections": (give, FIELD_RIBBONS if give > 1 else 1),
              "give_field": (give, FLOOR_GIVE_ROWS if give > 1 else 1)}

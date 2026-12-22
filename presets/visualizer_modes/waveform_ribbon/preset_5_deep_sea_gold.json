@@ -96,6 +96,7 @@
           0.35,
           0.35
         ],
+        "waveform_ribbon_floor_style": "Streaks",
         "waveform_ribbon_floor_texture": 1.0,
         "waveform_ribbon_floor_tint": [
           238,

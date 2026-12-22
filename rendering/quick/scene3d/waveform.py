@@ -361,8 +361,10 @@ class WaveformScene:
                 # The mist's own light, mirrored (additive); alpha stays the emitters' weighted height.
                 self._sky(self.reflected_fog,reflection=True)
             reflected_mvp = frame.reflected_mvp
-            self.ribbons.draw(packet, reflected_mvp, shading='light', **{**draw, 'view': tuple(frame.reflected_view.flatten(order='F')),
-                                                                          'viewport': self.reflection.size})
+            # Drawn out into columns (this renderer's one style), cloth is light like any ribbon.
+            self.ribbons.draw(packet, reflected_mvp, shading='light',
+                              **{**draw, 'material': replace(draw['material'], strand_body=0.),
+                                 'view': tuple(frame.reflected_view.flatten(order='F')), 'viewport': self.reflection.size})
             if self.recipe.sparks is not None and self._burst_payload is None:
                 self.ribbons.draw(packet, reflected_mvp, shading='sparks', sparks=self.recipe.sparks, now=self._now,
                                   mist=draw['mist'], mist_frame=draw['mist_frame'], material=self.recipe.material,

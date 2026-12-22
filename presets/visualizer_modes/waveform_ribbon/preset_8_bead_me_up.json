@@ -674,8 +674,8 @@
           0.018
         ],
         "waveform_ribbon_material_strand_light": [
-          1.5,
-          1.5
+          2.2,
+          3.2
         ],
         "waveform_ribbon_material_strand_warp": [
           0.18,
@@ -694,8 +694,8 @@
           3.8249999999999997
         ],
         "waveform_ribbon_material_body_alpha": [
-          0.02125,
-          0.02125
+          0.6,
+          0.6
         ],
         "waveform_ribbon_material_body_tint": [
           0.4,
@@ -766,20 +766,21 @@
           0.03
         ],
         "waveform_ribbon_material_strand_body": [
-          0.0,
-          0.0
+          0.7,
+          0.7
         ],
         "waveform_ribbon_material_strand_gap": [
-          0.5,
-          0.5
+          0.06,
+          0.06
         ],
         "waveform_ribbon_material_strand_sheen": [
-          0.5,
-          0.5
+          0.4,
+          0.4
         ],
         "waveform_ribbon_sparks_enabled": true,
         "waveform_ribbon_strands_enabled": false,
         "waveform_ribbon_mist_enabled": true,
+        "waveform_ribbon_floor_style": "Streaks",
         "waveform_ribbon_spark_count": [
           0.0,
           64.0

@@ -780,6 +780,7 @@
         "waveform_ribbon_sparks_enabled": true,
         "waveform_ribbon_strands_enabled": true,
         "waveform_ribbon_mist_enabled": true,
+        "waveform_ribbon_floor_style": "Streaks",
         "waveform_ribbon_spark_count": [
           0.0,
           64.0
