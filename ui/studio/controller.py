@@ -1,13 +1,11 @@
-"""Studio session lifecycle and the QML-facing bridge.
+"""The Visualizer Studio: its session, preview and QML-facing bridge over the mode-neutral Studio.
 
-``StudioController`` is the single-instance owner of one authoring session: it
-builds the edit session from the canonical store, presents the Studio surface,
-conceals the originating Settings window only once the surface has presented a
-frame, and on every exit path retires playback, the evaluator, GL resources and
-the window before revealing and refreshing the *same* Settings window.
+``StudioController`` owns one Visualizer's authoring session: the edit session over the canonical store, the evaluator,
+the transport, the clips and the scene viewport. How a Studio window opens, reveals, fails, closes and retires is
+``ui.studio.editor_controller.EditorController``'s, for every kind of Studio.
 
-``StudioBridge`` is the only object QML sees. Its slots are plain methods (no
-``result=``): QML signal handlers connected to result slots crash PySide during
+``StudioBridge`` is the only object QML sees (``ui.studio.editor_bridge.EditorBridge`` holds the mode-neutral half).
+Its slots are plain methods (no ``result=``): QML signal handlers connected to result slots crash PySide during
 Quick layout in this project.
 """
 from __future__ import annotations
@@ -15,11 +13,12 @@ from __future__ import annotations
 import time
 from typing import Any, Callable, ClassVar, Mapping
 
-from PySide6.QtCore import Property, QObject, Qt, Signal, Slot
-from PySide6.QtQml import QQmlPropertyMap
+from PySide6.QtCore import Property, Qt, Signal, Slot
 
 from core.logging.logger import get_logger
 from ui.studio.adapter import PREVIEW_PENDING, RECORDED, StudioFixture, StudioModeAdapter
+from ui.studio.editor_bridge import EditorBridge, StudioValueMap, attached
+from ui.studio.editor_controller import EditorController
 from ui.studio.schema import CHOICE, COLOUR, COUNT, GRADIENT, RANGE, SCALAR, SHAPE, SWITCH, StudioProperty
 from ui.studio.session import CanonicalStore, StudioEditSession, read_path
 from ui.studio.transport import StudioTransport
@@ -75,80 +74,15 @@ def _gradient_value(prop: StudioProperty, display: Any, previous: Any) -> list:
     return out
 
 
-class StudioValueMap(QQmlPropertyMap):
-    """The inspector's displayed values, one QML property per property id.
-
-    Each key notifies on its own, so a value that changes re-evaluates only the bindings that read that key: a
-    drag of one slider never re-binds the whole inspector. Python reads it like a mapping."""
-
-    def __init__(self, parent: QObject) -> None:
-        import warnings
-        with warnings.catch_warnings():
-            # PySide binds only QQmlPropertyMap(QObject *parent), which Qt marks deprecated for subclasses.
-            warnings.simplefilter("ignore", DeprecationWarning)
-            super().__init__(parent)
-        self._shown: dict[str, Any] = {}
-
-    def __getitem__(self, key: str) -> Any:
-        return self._shown[key]
-
-    def __contains__(self, key: object) -> bool:
-        return key in self._shown
-
-    def get(self, key: str, default: Any = None) -> Any:
-        return self._shown.get(key, default)
-
-    def as_dict(self) -> dict[str, Any]:
-        return dict(self._shown)
-
-    def publish(self, values: Mapping[str, Any], *, only: frozenset[str] | None = None) -> int:
-        """Show ``values`` (every key, or just ``only``); a key absent from ``values`` reads as undefined.
-        Only keys whose value differs notify. Returns how many did."""
-        keys = set(values) | set(self._shown) if only is None else only
-        changed = 0
-        for key in keys:
-            if key in values:
-                value = values[key]
-                if key in self._shown and self._shown[key] == value:
-                    continue
-                self._shown[key] = value
-                self.insert(key, value)
-                changed += 1
-            elif key in self._shown:
-                del self._shown[key]
-                self.clear(key)
-                changed += 1
-        return changed
-
-
-def _attached(method: Callable) -> Callable:
-    """A QML entry point of ``StudioBridge`` acts only while its bridge is the controller's: a retiring shell keeps its
-    bridge until its engine is destroyed (R-200), and from retirement on nothing it calls may reach the session the
-    controller holds then (the next mode's after a switch, a closed one after a close)."""
-    import functools
-
-    @functools.wraps(method)
-    def call(self, *args) -> None:
-        if self._detached:
-            logger.debug("[STUDIO] %s ignored: called on a retired shell's bridge", method.__name__)
-            return None
-        return method(self, *args)
-    call.studio_attached = True
-    return call
-
-
-class StudioBridge(QObject):
-    headerChanged = Signal()
-    workspaceChanged = Signal()
+class StudioBridge(EditorBridge):
+    # The base's ``headerChanged``, relayed for this class's own header properties (see ``editor_bridge``).
+    presetChanged = Signal()
     objectsChanged = Signal()
     inspectorChanged = Signal()
     valuesChanged = Signal()
     transportChanged = Signal()
     timeChanged = Signal()
     viewportChanged = Signal()
-    messageChanged = Signal()
-    themeChanged = Signal()
-    closeRequested = Signal()
     framingChanged = Signal()
     contentRotationChanged = Signal()
     measurementsChanged = Signal()
@@ -156,28 +90,18 @@ class StudioBridge(QObject):
     busyChanged = Signal()
 
     def __init__(self, controller: "StudioController") -> None:
-        super().__init__()
-        self._c = controller
-        # Set once, at the controller's retirement of this bridge's shell (``detach``): every slot is inert from then.
-        self._detached = False
-        schema = controller.session.schema
-        self._schema = schema
-        self._workspace = schema.workspaces[0].id
+        self._schema = controller.session.schema
+        super().__init__(controller)
+        self.headerChanged.connect(self.presetChanged)
+        schema = self._schema
         objects = controller.adapter.scene_objects(controller.session.values)
         self._selected = objects[0].id if objects else ""
         self._inspector: list[dict] = []
-        self._values = StudioValueMap(self)
-        # Previews a drag hands over between frames: (property id, endpoint) -> (kind, payload). The newest
-        # replaces the older one; ``apply_pending_previews`` applies them once, at the next frame start.
-        self._pending: dict[tuple[str, int], tuple[str, Any]] = {}
-        self.previews_applied = 0
         self._when_keys = schema.condition_keys
         self._objects: list[dict] = []
         self._viewport_status = "preparing"
         self._viewport_error = ""
         self._busy = ""
-        self._message = ""
-        self._theme: dict[str, str] = {}
         self._framing_id = ""
         self._measurements: dict = {"sources": {}, "targets": {}, "signals": {}}
         from collections import deque
@@ -202,17 +126,8 @@ class StudioBridge(QObject):
         self._rebuild_inspector()
         self._rebuild_values()
 
-    def detach(self) -> None:
-        """The controller retired this bridge's shell. Its slots do nothing from now on; its properties still read
-        (the retiring shell's bindings may re-evaluate until its engine is destroyed, and must never read null)."""
-        self._detached = True
-
-    @property
-    def detached(self) -> bool:
-        return self._detached
-
     # ------------------------------------------------------------ header
-    def _title(self) -> str:
+    def studio_title(self) -> str:
         return self._schema.title
 
     def _preset(self) -> str:
@@ -235,10 +150,10 @@ class StudioBridge(QObject):
         reader = getattr(self._c.store, "save_target_label", None)
         return str(reader()) if callable(reader) else ""
 
-    savePresetTarget = Property(str, _save_preset_target, notify=headerChanged)      # "": not offered
+    savePresetTarget = Property(str, _save_preset_target, notify=presetChanged)      # "": not offered
 
     @Slot(int)
-    @_attached
+    @attached
     def selectPreset(self, index: int) -> None:
         self._c.select_preset(int(index))
 
@@ -247,10 +162,10 @@ class StudioBridge(QObject):
         value = reader() if callable(reader) else None
         return -1 if value is None else int(bool(value))
 
-    includeView = Property(int, _include_view, notify=headerChanged)      # -1: not offered
+    includeView = Property(int, _include_view, notify=presetChanged)      # -1: not offered
 
     @Slot(bool)
-    @_attached
+    @attached
     def setIncludeView(self, include: bool) -> None:
         setter = getattr(self._c.store, "set_include_view", None)
         if callable(setter):
@@ -258,14 +173,14 @@ class StudioBridge(QObject):
             self.headerChanged.emit()
 
     @Slot()
-    @_attached
+    @attached
     def moveToCustom(self) -> None:
         action = getattr(self._c.store, "move_to_custom", None)
         if callable(action):
             self._c.store_switched(action)
 
     @Slot()
-    @_attached
+    @attached
     def saveToPreset(self) -> None:
         """Save To <Preset>: the store confirms, writes the curated preset's file and reloads presets."""
         action = getattr(self._c.store, "save_to_preset", None)
@@ -282,18 +197,18 @@ class StudioBridge(QObject):
             self.notify(notice)
 
     canSave = Property(bool, lambda self: callable(getattr(self._c.store, "save_current", None)),
-                       notify=headerChanged)
+                       notify=presetChanged)
     canSaveCamera = Property(bool, lambda self: callable(getattr(self._c.store, "save_camera", None)),
-                             notify=headerChanged)
-    viewSaveHint = Property(str, lambda self: self._c.view_save_hint(), notify=headerChanged)
+                             notify=presetChanged)
+    viewSaveHint = Property(str, lambda self: self._c.view_save_hint(), notify=presetChanged)
 
     @Slot()
-    @_attached
+    @attached
     def saveCurrent(self) -> None:
         self._save_action("save_current")
 
     @Slot()
-    @_attached
+    @attached
     def saveCamera(self) -> None:
         self._save_action("save_camera", camera=True)
 
@@ -324,23 +239,6 @@ class StudioBridge(QObject):
         if notice:
             self.notify(notice)
 
-    def _dirty(self) -> bool:
-        return self._c.session.dirty
-
-    def _can_undo(self) -> bool:
-        return bool(self._c.session.undo_label)
-
-    def _can_redo(self) -> bool:
-        return bool(self._c.session.redo_label)
-
-    def _undo_text(self) -> str:
-        return self._c.session.undo_label
-
-    def _redo_text(self) -> str:
-        return self._c.session.redo_label
-
-    title = Property(str, _title, constant=True)
-
     def _modes(self) -> list:
         return [{"id": mode_id, "title": title} for mode_id, title in self._c.modes()]
 
@@ -363,7 +261,7 @@ class StudioBridge(QObject):
                                        notify=contentRotationChanged)
 
     @Slot()
-    @_attached
+    @attached
     def rotateContent(self) -> None:
         self._c.rotate_content()
 
@@ -378,35 +276,19 @@ class StudioBridge(QObject):
     modeSwitchRequested = Signal(str)
 
     @Slot(str)
-    @_attached
+    @attached
     def switchMode(self, mode_id: str) -> None:
         self.modeSwitchRequested.emit(str(mode_id))
-    presetLabel = Property(str, _preset, notify=headerChanged)
-    presets = Property("QVariantList", _presets, notify=headerChanged)
-    dirty = Property(bool, _dirty, notify=headerChanged)
-    canUndo = Property(bool, _can_undo, notify=headerChanged)
-    canRedo = Property(bool, _can_redo, notify=headerChanged)
-    undoText = Property(str, _undo_text, notify=headerChanged)
-    redoText = Property(str, _redo_text, notify=headerChanged)
+
+    presetLabel = Property(str, _preset, notify=presetChanged)
+    presets = Property("QVariantList", _presets, notify=presetChanged)
 
     # -------------------------------------------------------- workspaces
-    def _workspaces(self) -> list:
+    def workspace_tabs(self) -> list:
         return [{"id": w.id, "title": w.title, "icon": w.icon, "help": w.help} for w in self._schema.workspaces]
 
-    def _current_workspace(self) -> str:
-        return self._workspace
-
-    workspaces = Property("QVariantList", _workspaces, constant=True)
-    workspace = Property(str, _current_workspace, notify=workspaceChanged)
-
-    @Slot(str)
-    @_attached
-    def setWorkspace(self, workspace_id: str) -> None:
-        if workspace_id == self._workspace or workspace_id not in {w.id for w in self._schema.workspaces}:
-            return
-        self._workspace = workspace_id
+    def _on_workspace(self) -> None:
         self._rebuild_inspector()
-        self.workspaceChanged.emit()
         self._c.refresh_handles()
         self._c.refresh_preset_previews()
 
@@ -437,7 +319,7 @@ class StudioBridge(QObject):
     canAddObject = Property(bool, _can_add, notify=objectsChanged)
 
     @Slot(str, bool)
-    @_attached
+    @attached
     def setObjectVisible(self, object_id: str, visible: bool) -> None:
         edit = self._c.adapter.set_object_visible(self._c.session.values, object_id, bool(visible))
         if edit is not None:
@@ -445,14 +327,14 @@ class StudioBridge(QObject):
                                                     + self._schema.object_noun))
 
     @Slot()
-    @_attached
+    @attached
     def addObject(self) -> None:
         edit = self._c.adapter.add_object(self._c.session.values)
         if edit is not None:
             self._guard(lambda: self._c.session.set(edit[0], edit[1], "Add " + self._schema.object_noun))
 
     @Slot(str)
-    @_attached
+    @attached
     def selectObject(self, object_id: str) -> None:
         if object_id == self._selected:
             return
@@ -463,7 +345,7 @@ class StudioBridge(QObject):
         self._c.refresh_preset_previews()
 
     @Slot(int)
-    @_attached
+    @attached
     def stepObject(self, step: int) -> None:
         """Select the previous / next scene object (the per-object panel's header arrows), wrapping."""
         ids = [o["id"] for o in self._objects]
@@ -476,7 +358,7 @@ class StudioBridge(QObject):
     frameCopied = Signal(str)
 
     @Slot()
-    @_attached
+    @attached
     def copyFrame(self) -> None:
         """Copy the presented frame (production render, no overlays) to the clipboard as an image."""
         self._c.copy_frame()
@@ -662,9 +544,6 @@ class StudioBridge(QObject):
             self._refresh_conditions(values, self._values.as_dict())
             self.valuesChanged.emit()
 
-    def _value_map(self) -> QObject:
-        return self._values
-
     def _hidden_by_condition(self) -> dict:
         return getattr(self, "_condition_hidden", {})
 
@@ -697,7 +576,7 @@ class StudioBridge(QObject):
     activePresets = Property("QVariantMap", _presets_active, notify=valuesChanged)
 
     @Slot(str, str)
-    @_attached
+    @attached
     def applyPreset(self, group: str, preset_id: str) -> None:
         presets = dict(self._schema.group_presets).get(group, ())
         preset = next((p for p in presets if p.id == preset_id), None)
@@ -710,7 +589,7 @@ class StudioBridge(QObject):
                                                          f"{preset.label}"))
 
     @Slot(str, str)
-    @_attached
+    @attached
     def previewGradient(self, property_id: str, nodes: str) -> None:
         self._queue_preview(property_id, 0, "gradient", nodes)
 
@@ -724,19 +603,34 @@ class StudioBridge(QObject):
         self._c.session.preview(prop.path, _gradient_value(prop, nodes, previous))
 
     # ---------------------------------------------------- coalesced drag previews
-    def _queue_preview(self, property_id: str, endpoint: int, kind: str, payload: Any) -> None:
-        """A drag's newest value: kept until the next frame start, replacing any older one for the same target.
-        However many moves arrive between two frames, one preview is applied per frame (latest wins)."""
-        if property_id in self._schema.disabled_ids:
-            return
-        key = (str(property_id), int(endpoint))
-        self._pending.pop(key, None)
-        self._pending[key] = (kind, payload)
-        self._c.request_preview_frame()
+    def _queue_preview(self, target_id: str, endpoint: int, kind: str, payload: Any) -> None:
+        if target_id not in self._schema.disabled_ids:
+            super()._queue_preview(target_id, endpoint, kind, payload)
 
-    @property
-    def pending_previews(self) -> int:
-        return len(self._pending)
+    def _apply_preview(self, target_id: str, endpoint: int, kind: str, payload: Any) -> None:
+        if kind == "shape":
+            self.shapes.drag(*payload)
+        elif kind == "value":
+            self._apply_value(target_id, endpoint, payload)
+        elif kind == "place":
+            self._apply_place(target_id, payload)
+        elif kind == "colour":
+            self._apply_colour(target_id, payload)
+        else:
+            self._apply_gradient(target_id, payload)
+
+    def apply_pending_previews(self) -> None:
+        self._flush_brush()
+        super().apply_pending_previews()
+        if self._pose_dirty:                     # after the held values: a view-pose slider's preview included
+            self._pose_dirty = False
+            self._rebuild_values()
+
+    def drop_pending_previews(self) -> None:
+        super().drop_pending_previews()
+        if self.brush is not None:
+            self.brush.cancel()
+        self.shapes.gesture = None          # whatever dropped the previews also ends or cancels the session gesture
 
     _pose_dirty = False
 
@@ -746,39 +640,12 @@ class StudioBridge(QObject):
         pointer moves arrive (each used to rebuild the whole map and re-bind the inspector, 1-4 ms a move)."""
         self._pose_dirty = True
 
-    def apply_pending_previews(self) -> None:
-        """Frame start (and before anything that ends or replaces the gesture): apply the held previews."""
-        self._flush_brush()
-        while self._pending:
-            (property_id, endpoint), (kind, payload) = next(iter(self._pending.items()))
-            del self._pending[(property_id, endpoint)]
-            self.previews_applied += 1
-            if kind == "shape":
-                self._guard(lambda: self.shapes.drag(*payload))
-            elif kind == "value":
-                self._guard(lambda: self._apply_value(property_id, endpoint, payload))
-            elif kind == "place":
-                self._guard(lambda: self._apply_place(property_id, payload))
-            elif kind == "colour":
-                self._guard(lambda: self._apply_colour(property_id, payload))
-            else:
-                self._guard(lambda: self._apply_gradient(property_id, payload))
-        if self._pose_dirty:                     # after the held values: a view-pose slider's preview included
-            self._pose_dirty = False
-            self._rebuild_values()
-
-    def drop_pending_previews(self) -> None:
-        self._pending.clear()
-        if self.brush is not None:
-            self.brush.cancel()
-        self.shapes.gesture = None          # whatever dropped the previews also ends or cancels the session gesture
-
     # --------------------------------------------------------- the shape instrument (shared instrument)
     # An exact entry or a keyboard step can carry its element past a neighbour: (property id, part, new index).
     shapeSelected = Signal(str, str, int)
 
     @Slot(str, str, int)
-    @_attached
+    @attached
     def shapePress(self, property_id: str, part: str, index: int) -> None:
         """The pointer took hold of a node ("node"), a lane's tag ("lane"), a lane's strength marker ("strength")
         or empty space ("add"). Nothing changes until ``shapeDrag``."""
@@ -789,7 +656,7 @@ class StudioBridge(QObject):
         self._guard(lambda: self.shapes.press(str(property_id), str(part), int(index)))
 
     @Slot(str, float, float)
-    @_attached
+    @attached
     def shapeDrag(self, property_id: str, x: float, y: float) -> None:
         """The held pointer (position along the axis, value; both 0..1): applied at the next frame start, the
         newest only."""
@@ -798,20 +665,20 @@ class StudioBridge(QObject):
             self._queue_preview(property_id, 0, "shape", (float(x), float(y)))
 
     @Slot()
-    @_attached
+    @attached
     def shapeRelease(self) -> None:
         """The gesture ends at the last held position: one save and one undo entry when anything changed."""
         self.apply_pending_previews()
         self._guard(self.shapes.release)
 
     @Slot()
-    @_attached
+    @attached
     def shapeCancel(self) -> None:
         self._pending.clear()
         self.shapes.cancel()
 
     @Slot(str, str, int, float, float)
-    @_attached
+    @attached
     def shapeStep(self, property_id: str, part: str, index: int, dx: float, dy: float) -> None:
         """A keyboard step of a node ("node") or a lane ("lane": dx its position, dy its strength): one committed
         edit per step."""
@@ -830,7 +697,7 @@ class StudioBridge(QObject):
             self.shapeSelected.emit(property_id, part, moved)
 
     @Slot(str, str, int, int, str)
-    @_attached
+    @attached
     def shapeCommitText(self, property_id: str, part: str, index: int, axis: int, text: str) -> None:
         """An exact value typed for a node or a lane (axis 0: its position; 1: its value or strength)."""
         self.apply_pending_previews()
@@ -887,7 +754,7 @@ class StudioBridge(QObject):
     screenCaptureAllowed = Property(bool, _screen_capture_allowed, constant=True)
 
     @Slot()
-    @_attached
+    @attached
     def captureScreen(self) -> None:
         """Save the whole display the Studio is on (``diagnostic_capture.capture_screen_of``)."""
         surface = getattr(self._c, "surface", None)
@@ -897,7 +764,7 @@ class StudioBridge(QObject):
             capture_screen_of(window)
 
     @Slot(bool)
-    @_attached
+    @attached
     def setBrushActive(self, active: bool) -> None:
         if self.brush is None:
             return
@@ -906,14 +773,14 @@ class StudioBridge(QObject):
         self.brushCursorChanged.emit()
 
     @Slot(str, "QVariant")
-    @_attached
+    @attached
     def setBrushValue(self, name: str, value: Any) -> None:
         """A brush setting (mode, radius, strength, falloff, flatten_height): tool state, never saved."""
         if self.brush is not None and self.brush.set_value(str(name), value):
             self.brushChanged.emit()
 
     @Slot(float, float)
-    @_attached
+    @attached
     def brushPress(self, x: float, y: float) -> None:
         """A stroke starts at (x, y) in presented-frame pixels; the paint follows at the next frame start."""
         if self.brush is None or not self.brush.active:
@@ -925,19 +792,19 @@ class StudioBridge(QObject):
         self.brushChanged.emit()
 
     @Slot(float, float)
-    @_attached
+    @attached
     def brushMove(self, x: float, y: float) -> None:
         if self.brush is not None and self.brush.active:
             self.brush.move((x, y))
 
     @Slot(float, float)
-    @_attached
+    @attached
     def brushHover(self, x: float, y: float) -> None:
         if self.brush is not None and self.brush.active:
             self.brush.hover((x, y))
 
     @Slot()
-    @_attached
+    @attached
     def brushLeave(self) -> None:
         if self.brush is not None:
             refused = self.brush.refused
@@ -947,7 +814,7 @@ class StudioBridge(QObject):
                 self.brushChanged.emit()
 
     @Slot()
-    @_attached
+    @attached
     def brushRelease(self) -> None:
         """The stroke ends: the held points are painted and the record is saved once (one undo entry)."""
         if self.brush is None:
@@ -957,7 +824,7 @@ class StudioBridge(QObject):
         self.brushCursorChanged.emit()
 
     @Slot()
-    @_attached
+    @attached
     def brushCancel(self) -> None:
         if self.brush is None:
             return
@@ -965,7 +832,7 @@ class StudioBridge(QObject):
         self.brushChanged.emit()
 
     @Slot(str, str)
-    @_attached
+    @attached
     def commitGradient(self, property_id: str, nodes: str) -> None:
         self.apply_pending_previews()
 
@@ -1002,7 +869,7 @@ class StudioBridge(QObject):
     cardEndpoints = Property("QVariantMap", _card_endpoints_map, notify=cardEndpointsChanged)
 
     @Slot(str, int)
-    @_attached
+    @attached
     def setCardEndpoint(self, group: str, endpoint: int) -> None:
         endpoints = dict(getattr(self, "_card_endpoints", {}))
         if endpoints.get(group) == int(endpoint):
@@ -1013,7 +880,7 @@ class StudioBridge(QObject):
         self._c.refresh_preset_previews()
 
     @Slot(str, int)
-    @_attached
+    @attached
     def selectEndpoint(self, property_id: str, endpoint: int) -> None:
         """A press on one handle of a range: its group's rendered Quiet / Peak card shows that end (no edit)."""
         prop = self._schema.find(property_id)
@@ -1041,8 +908,6 @@ class StudioBridge(QObject):
     def set_handles(self, state: Mapping[str, Any]) -> None:
         self._handle_state = dict(state)
         self.handlesChanged.emit()
-
-    values = Property(QObject, _value_map, constant=True)
 
     def on_session_changed(self, reason: str) -> None:
         if reason == "preview":
@@ -1083,15 +948,8 @@ class StudioBridge(QObject):
             raise ValueError(f"{prop.label} has no choice {value!r}")
         return value
 
-    def _guard(self, action: Callable[[], Any]) -> None:
-        try:
-            action()
-        except (ValueError, TypeError, KeyError) as exc:
-            self._c.session.cancel_gesture()
-            self.notify(f"Not applied: {exc}")
-
     @Slot(str, str)
-    @_attached
+    @attached
     def beginEdit(self, property_id: str, label: str) -> None:
         prop = self._schema.find(property_id)
         if not prop.enabled:
@@ -1102,7 +960,7 @@ class StudioBridge(QObject):
         self._c.session.begin_gesture(label or prop.label)
 
     @Slot(str, int, float)
-    @_attached
+    @attached
     def previewValue(self, property_id: str, endpoint: int, value: float) -> None:
         self.note_endpoint_edit(property_id, endpoint)
         self._queue_preview(property_id, endpoint, "value", float(value))
@@ -1114,20 +972,19 @@ class StudioBridge(QObject):
             return
         self._c.session.preview(path, self._coerce(prop, value))
 
-    @Slot()
-    @_attached
-    def endEdit(self) -> None:
-        self.apply_pending_previews()          # the release position is the committed one
-        if getattr(self, "_pose_edit", False):
+    _pose_edit = False
+
+    def _finish_edit(self) -> None:
+        if self._pose_edit:
             self._pose_edit = False
-            self._guard(self._c.end_orbit)
+            self._c.end_orbit()
             return
-        self._guard(self._c.session.end_gesture)
+        super()._finish_edit()
 
     _place_base: Mapping[str, Any] = {}
 
     @Slot(str, str)
-    @_attached
+    @attached
     def beginPlace(self, handle_id: str, label: str) -> None:
         """A "free" scene handle's drag begins: the object follows the pointer (``StudioModeAdapter.place_handle``)
         until ``endEdit`` saves it, as one edit."""
@@ -1135,7 +992,7 @@ class StudioBridge(QObject):
         self._c.session.begin_gesture(f"Move {label}")
 
     @Slot(str, float, float)
-    @_attached
+    @attached
     def previewPlace(self, handle_id: str, x: float, y: float) -> None:
         """The object's new place in presented-frame pixels; applied once at the next frame start."""
         self._queue_preview(handle_id, 0, "place", (float(x), float(y)))
@@ -1149,7 +1006,7 @@ class StudioBridge(QObject):
             self._c.session.preview((key,), value)
 
     @Slot(str, str)
-    @_attached
+    @attached
     def previewColour(self, property_id: str, hex_text: str) -> None:
         """Live colour preview while a picker is dragged (one gesture; endEdit commits it)."""
         self._queue_preview(property_id, 0, "colour", str(hex_text))
@@ -1165,7 +1022,7 @@ class StudioBridge(QObject):
     revealed = Signal(str, int)
 
     @Slot(str, int)
-    @_attached
+    @attached
     def revealProperty(self, property_id: str, endpoint: int = 0) -> None:
         """Open the property's group in the inspector and focus its exact-entry field."""
         prop = self._schema.find(property_id)
@@ -1175,14 +1032,8 @@ class StudioBridge(QObject):
         self._rebuild_inspector()
         self.revealed.emit(property_id, int(endpoint))
 
-    @Slot()
-    @_attached
-    def cancelEdit(self) -> None:
-        self.drop_pending_previews()
-        self._c.session.cancel_gesture()
-
     @Slot(str, int, "QVariant")
-    @_attached
+    @attached
     def commitValue(self, property_id: str, endpoint: int, value: Any) -> None:
         self.apply_pending_previews()
         self.note_endpoint_edit(property_id, endpoint)
@@ -1197,7 +1048,7 @@ class StudioBridge(QObject):
         self._guard(run)
 
     @Slot(str, int, str)
-    @_attached
+    @attached
     def commitText(self, property_id: str, endpoint: int, text: str) -> None:
         """Exact numeric/hex entry; out-of-range numbers are clamped and the clamp is reported."""
         self.apply_pending_previews()
@@ -1228,48 +1079,19 @@ class StudioBridge(QObject):
         self._guard(run)
 
     @Slot(str)
-    @_attached
+    @attached
     def resetProperty(self, property_id: str) -> None:
         prop = self._schema.find(property_id)
         self._guard(lambda: self._c.session.reset_property(prop.path, f"Reset {prop.label}"))
 
     @Slot()
-    @_attached
-    def undo(self) -> None:
-        self.drop_pending_previews()
-        self._guard(self._c.session.undo)
-
-    @Slot()
-    @_attached
-    def redo(self) -> None:
-        self.drop_pending_previews()
-        self._guard(self._c.session.redo)
-
-    @Slot()
-    @_attached
-    def revertAll(self) -> None:
-        self._guard(self._c.session.revert_all)
-
-    @Slot()
-    @_attached
+    @attached
     def savePresetAs(self) -> None:
         save = getattr(self._c.store, "save_preset_as", None)
         if callable(save):
             save()
         else:
             self.notify("Save As is not available for this store")
-
-    @Slot()
-    @_attached
-    def requestClose(self) -> None:
-        self.requestCloseFrom("close request")
-
-    @Slot(str)
-    @_attached
-    def requestCloseFrom(self, source: str) -> None:
-        """A close asked for by the shell; ``source`` names the path (the Close button, Esc) for the log."""
-        self.close_source = str(source) or "close request"
-        self.closeRequested.emit()
 
     # --------------------------------------------------------- transport
     def _playing(self) -> bool:
@@ -1334,23 +1156,23 @@ class StudioBridge(QObject):
     time = Property(float, _time, notify=timeChanged)
 
     @Slot()
-    @_attached
+    @attached
     def togglePlay(self) -> None:
         self._c.set_playing(not self._c.transport.playing)
 
     @Slot(float)
-    @_attached
+    @attached
     def seek(self, seconds: float) -> None:
         self._c.seek(seconds)
 
     @Slot(bool)
-    @_attached
+    @attached
     def setLoop(self, enabled: bool) -> None:
         self._c.transport.loop = bool(enabled)
         self.transportChanged.emit()
 
     @Slot(str)
-    @_attached
+    @attached
     def selectFixture(self, fixture_id: str) -> None:
         self._c.select_fixture(fixture_id)
 
@@ -1370,37 +1192,37 @@ class StudioBridge(QObject):
             self.viewportChanged.emit()
 
     @Slot(int, bool, bool)
-    @_attached
+    @attached
     def navigationKey(self, key: int, pressed: bool, shifted: bool) -> None:
         self._c.navigation_key(key, pressed, shifted)
 
     @Slot()
-    @_attached
+    @attached
     def releaseNavigationKeys(self) -> None:
         self._c.release_navigation_keys()
 
     @Slot(float, float)
-    @_attached
+    @attached
     def orbitBy(self, dx: float, dy: float) -> None:
         self._c.orbit_by(dx, dy)
 
     @Slot()
-    @_attached
+    @attached
     def endOrbit(self) -> None:
         self._guard(self._c.end_orbit)
 
     @Slot()
-    @_attached
+    @attached
     def resetCamera(self) -> None:
         self._c.reset_camera()
 
     @Slot(float, bool)
-    @_attached
+    @attached
     def zoomBy(self, steps: float, dolly: bool) -> None:
         self._c.zoom_by(steps, dolly=dolly)
 
     @Slot(float, float, float, float)
-    @_attached
+    @attached
     def panBy(self, dx: float, dy: float, width: float, height: float) -> None:
         self._c.pan_by(dx, dy, width, height)
 
@@ -1425,7 +1247,7 @@ class StudioBridge(QObject):
     framingId = Property(str, _framing, notify=framingChanged)
 
     @Slot(str)
-    @_attached
+    @attached
     def selectFraming(self, framing_id: str) -> None:
         self._c.select_framing(framing_id)
 
@@ -1481,7 +1303,7 @@ class StudioBridge(QObject):
                  "enabled": self._c.adapter.structure_edit(a.id, values) is not None} for a in actions]
 
     @Slot(str)
-    @_attached
+    @attached
     def runAction(self, action_id: str) -> None:
         """Run a structural edit (add / remove / reorder) as ONE undoable edit through the session."""
         edit = self._c.adapter.structure_edit(str(action_id), self._c.session.values)
@@ -1540,7 +1362,7 @@ class StudioBridge(QObject):
         return max(target.cells, key=gain).source
 
     @Slot(str)
-    @_attached
+    @attached
     def selectTarget(self, target_id: str) -> None:
         if target_id != self._target:
             self._target = target_id
@@ -1548,95 +1370,16 @@ class StudioBridge(QObject):
             self.responseChanged.emit()
 
     @Slot(str)
-    @_attached
+    @attached
     def selectSource(self, source_id: str) -> None:
         if source_id != self._source:
             self._source = source_id
             self.responseChanged.emit()
 
-    # ---------------------------------------------------------- notices/theme
-    def _message_text(self) -> str:
-        return self._message
 
-    message = Property(str, _message_text, notify=messageChanged)
+class StudioController(EditorController):
+    """One Visualizer authoring session from open to the Settings reveal."""
 
-    def _message_action_label(self) -> str:
-        return getattr(self, "_message_action", ("", None))[0]
-
-    messageAction = Property(str, _message_action_label, notify=messageChanged)     # "" : the notice has no action
-
-    def notify(self, text: str, action: str = "", callback: Callable[[], Any] | None = None) -> None:
-        """Show a notice; with ``action`` the notice offers one button that runs ``callback`` (e.g. Retry)."""
-        self._message = str(text)
-        self._message_action = (str(action), callback) if action and callback is not None else ("", None)
-        self.messageChanged.emit()
-
-    @Slot()
-    @_attached
-    def runMessageAction(self) -> None:
-        _label, callback = getattr(self, "_message_action", ("", None))
-        self.notify("")
-        if callback is not None:
-            callback()
-
-    @Slot()
-    @_attached
-    def dismissMessage(self) -> None:
-        self.notify("")
-
-    def _theme_map(self) -> dict:
-        return self._theme
-
-    theme = Property("QVariantMap", _theme_map, notify=themeChanged)
-
-    def set_theme(self, theme: Mapping[str, str]) -> None:
-        self._theme = dict(theme)
-        self.themeChanged.emit()
-
-    # ------------------------------------------------------------ window chrome
-    # The shell's custom title bar and edges act on the window through the surface (a hidden surface ignores them).
-    windowStateChanged = Signal()
-
-    def _surface_call(self, name: str, *args) -> Any:
-        method = getattr(self._c.surface, name, None)
-        return method(*args) if callable(method) else None
-
-    def _window_maximized(self) -> bool:
-        return bool(getattr(self._c.surface, "maximized", False))
-
-    windowMaximized = Property(bool, _window_maximized, notify=windowStateChanged)
-
-    @Slot()
-    @_attached
-    def startWindowMove(self) -> None:
-        self._surface_call("start_move")
-        self.windowStateChanged.emit()          # a drag from maximised restores first
-
-    @Slot(int)
-    @_attached
-    def startWindowResize(self, edges: int) -> None:
-        self._surface_call("start_resize", int(edges))
-
-    @Slot()
-    @_attached
-    def toggleMaximize(self) -> None:
-        self._surface_call("toggle_maximize")
-        self.windowStateChanged.emit()
-
-    @Slot()
-    @_attached
-    def minimizeWindow(self) -> None:
-        self._surface_call("minimize")
-
-
-class StudioController(QObject):
-    """One authoring session from open to the Settings reveal."""
-
-    presented = Signal()
-    closed = Signal()
-    failed = Signal(str)
-
-    _active: ClassVar["StudioController | None"] = None
     # GUI-thread time one evaluation may spend on an exact replay (the rest of a ~16 ms frame stays free).
     EVALUATION_BUDGET_S: ClassVar[float] = 0.008
     # A replay converging longer than this many frames says so ("Updating…"); a click's one-frame live-applied
@@ -1647,15 +1390,6 @@ class StudioController(QObject):
     PREVIEW_GAP_LOG_S: ClassVar[float] = 0.25
     # A change whose replay took longer than this (or converged over frames, or restarted the pass) is logged.
     REPLAY_LOG_S: ClassVar[float] = 0.03
-    # The content-ready reveal's bound: a window whose preview has not drawn this long after its first frame (a cold
-    # pipeline compile) is revealed anyway, with its Preparing badge.
-    REVEAL_BOUND_MS: ClassVar[int] = 1500
-    # From the show, whatever happened since (no first frame, a stalled swap): the window is uncloaked.
-    REVEAL_CEILING_MS: ClassVar[int] = 5000
-
-    @classmethod
-    def active(cls) -> "StudioController | None":
-        return cls._active
 
     modeSwitched = Signal(str)
 
@@ -1664,42 +1398,16 @@ class StudioController(QObject):
                  mode_switcher: Callable[[str], tuple] | None = None,
                  modes: Callable[[], tuple] | None = None,
                  initial_pose: Mapping[str, Any] | None = None, motion=None) -> None:
-        super().__init__()
-        # Window Motion (core.settings.window_motion.WindowMotion, read when Settings opens the Studio; None: no
-        # motion): the window surface reads its Fade and Slide (Visualizer_Studio.md section 4, Studio fades).
-        self.motion = motion
+        super().__init__(presence, surface_factory, theme_provider=theme_provider, motion=motion)
         self.adapter = adapter
         self.store = store
-        self.presence = presence
-        self._surface_factory = surface_factory
-        self._theme_provider = theme_provider
         self._mode_switcher = mode_switcher
         self._modes = modes
         self.session: StudioEditSession | None = None
+        self.bridge: StudioBridge | None = None
         self.evaluator = None
         self.transport = StudioTransport()
-        self.bridge: StudioBridge | None = None
-        self.surface = None
         self.viewport = None
-        self.state = "idle"           # idle -> opening -> presented -> closed
-        # The content-ready reveal (Visualizer_Studio.md section 4): the window is put on screen, and Settings
-        # concealed, once the preview has drawn, or at the bound after the first frame.
-        self.revealed = False
-        self._shown_in_full = False   # revealed and its fade-in (if any) ended: Settings concealed, presented emitted
-        self._content_drawn = False
-        self._reveal_reason: str | None = None
-        self._outgoing = None         # the previous mode's surface, held on screen until this one is revealed
-        from PySide6.QtCore import QTimer
-        self._reveal_bound = QTimer(self)
-        self._reveal_bound.setSingleShot(True)
-        self._reveal_bound.setInterval(self.REVEAL_BOUND_MS)
-        self._reveal_bound.timeout.connect(self._on_reveal_bound)
-        # The last fallback: however far the window got, it is uncloaked this long after its show (never an invisible
-        # modal window).
-        self._reveal_ceiling = QTimer(self)
-        self._reveal_ceiling.setSingleShot(True)
-        self._reveal_ceiling.setInterval(self.REVEAL_CEILING_MS)
-        self._reveal_ceiling.timeout.connect(self._on_reveal_ceiling)
         self._eval_dirty = True
         self._motion_geometry_dirty = True
         self._pose: dict[str, Any] = {}
@@ -1709,7 +1417,6 @@ class StudioController(QObject):
         self._navigation_wall: float | None = None
         self._navigation_flight = None
         self.content_rotation_quarters = 0
-        self._unsubscribe = None
         self._clip_jobs: dict[str, Any] = {}
         self._clip_collection: tuple | None = None
         self._clip_analysis: dict[str, str] = {}   # clip id -> the analysis values its loaded inputs were made under
@@ -1738,114 +1445,91 @@ class StudioController(QObject):
         self._clip_job_started: dict[str, float] = {}
 
     # ---------------------------------------------------------------- open
-    def open(self) -> bool:
-        """Create and show the Studio. Settings stays visible until the first presented frame."""
-        current = StudioController._active
-        if current is not None and current is not self:
-            current.raise_surface()
-            return False
-        if self.state != "idle":
-            return False
-        StudioController._active = self
-        self.state = "opening"
+    def subject(self) -> str:
+        return f"mode={self.adapter.mode_id}"
+
+    def _build_session(self) -> None:
         self._clip_collection = None             # a new mode session discovers its sources afresh
-        self.revealed = False
-        self._shown_in_full = False
-        self._content_drawn = False
-        self._reveal_reason = None
-        import time
-        self._opened_at = time.perf_counter()
-        logger.info("[STUDIO] open mode=%s", self.adapter.mode_id)
-        try:
-            self.capabilities = self.adapter.capabilities()
-            self.session = StudioEditSession(self.adapter.schema(), self.store)
-            # Live view handoff is *presentation-only*. Preserve the selected
-            # curated preset and its authored camera policy; do not auto-save.
-            from copy import deepcopy
-            self._pose = {key: tuple(value) if isinstance(value, list) else deepcopy(value)
-                          for key, value in self._initial_pose.items() if key in self.session.values}
-            self._initial_pose.clear()
-            self.evaluator = self.adapter.create_evaluator()
-            budget = getattr(self.evaluator, "set_frame_budget", None)
-            if callable(budget):
-                # An evaluator whose exact replay can outgrow a frame spreads it over frames within this budget.
-                budget(self.EVALUATION_BUDGET_S)
-            # A preview whose first render replays history spreads it the same way (``PREVIEW_PENDING``).
-            self.adapter.preview_budget_s = self.EVALUATION_BUDGET_S
-            notify = getattr(self.evaluator, "set_invalidate", None)
-            if callable(notify):
-                # An evaluator that analyses in the background asks for a fresh evaluation when its result lands.
-                notify(self._on_evaluator_changed)
-            environment = getattr(self.evaluator, "set_environment", None)
-            source = getattr(self.store, "environment_image", None)
-            if callable(environment) and callable(source):
-                # A reflecting mode mirrors what the saver would show (production reflects the photograph).
-                try:
-                    environment(source())
-                except Exception:
-                    logger.exception("[STUDIO] No reflection environment")
-            self.transport.set_duration(self.evaluator.fixture.duration)
-            self._release_only = None            # derived from this session's evaluator
-            self.bridge = StudioBridge(self)
-            if self._theme_provider is not None:
-                self.bridge.set_theme(self._theme_provider())
-            self._unsubscribe = self.session.subscribe(self._on_session_changed)
-            self.bridge.closeRequested.connect(self._on_bridge_close)
-            # Queued: the picker's ``onActivated`` returns, and the ComboBox finishes its activation, before the
-            # switch retires that shell and opens the next. Run inside the handler, the retiring shell's own signal
-            # handler was still on the stack while its bridge was cut off and its window queued for destruction.
-            self.bridge.modeSwitchRequested.connect(self.request_mode_switch, Qt.ConnectionType.QueuedConnection)
-            self.surface = self._surface_factory(self)
-            self.viewport = self.surface.viewport
-            self.viewport.rendered.connect(self._on_rendered, Qt.ConnectionType.QueuedConnection)
-            self.viewport.renderError.connect(self._on_render_error, Qt.ConnectionType.QueuedConnection)
-            self.viewport.preparing.connect(self._on_preparing, Qt.ConnectionType.QueuedConnection)
-            self.viewport.snapshotReady.connect(self._on_snapshot, Qt.ConnectionType.QueuedConnection)
-            self.viewport.snapshotFailed.connect(self._on_snapshot_failed, Qt.ConnectionType.QueuedConnection)
-            self.viewport.snapshotPending.connect(self._on_snapshot_pending, Qt.ConnectionType.QueuedConnection)
-            # Handles are projected in presented-frame pixels: a resized frame (window, expanded viewport,
-            # a filling framing) re-projects them.
-            self.viewport.widthChanged.connect(self._on_viewport_resized, Qt.ConnectionType.QueuedConnection)
-            self.viewport.heightChanged.connect(self._on_viewport_resized, Qt.ConnectionType.QueuedConnection)
-            self.viewport.framebufferChanged.connect(self._on_viewport_resized, Qt.ConnectionType.QueuedConnection)
-            self._preview_jobs = []
-            self._preview_sent = {}
-            self._preview_done = {}
-            self.surface.frameStarted.connect(self.on_frame)
-            self.surface.presented.connect(self._on_presented)
-            revealed = getattr(self.surface, "revealed", None)
-            if revealed is not None:
-                revealed.connect(self._on_revealed)
-            faded = getattr(self.surface, "faded", None)
-            if faded is not None:
-                faded.connect(self._on_shown_in_full)
-            if self._outgoing is not None and callable(getattr(self.surface, "inherit_placement", None)):
-                self.surface.inherit_placement(self._outgoing)     # a mode switch opens where the old window is
-            self.surface.closeRequested.connect(self._on_window_close)
-            self.surface.lost.connect(self._on_surface_lost)
-            self.surface.failed.connect(self._fail)
-            if self.capabilities.viewport:
-                card_extent = getattr(self.store, "card_extent", lambda: None)()
-                card_style = getattr(self.store, "card_style", lambda: None)()
-                self.framings = tuple(self.adapter.framings(card_extent, card_style))
-                if self.framings:
-                    wanted = self.adapter.default_framing()
-                    self.select_framing(next((f.id for f in self.framings if f.id == wanted), self.framings[0].id))
-            else:
-                # Inspector-only Studio: the item never gets a scene-graph node, so no renderer exists.
-                self.viewport.setVisible(False)
-                self.framings = ()
-                self.bridge.set_viewport("none")
-            self._choose_default_source()
-            self.surface.show()
-            if getattr(self.surface, "awaits_content", False):
-                self._reveal_ceiling.start()
-            logger.info("[STUDIO] shown mode=%s preset=%s", self.adapter.mode_id, self.session.preset_label)
-        except Exception as exc:
-            logger.exception("[STUDIO] Studio failed to open")
-            self._fail(f"{type(exc).__name__}: {exc}")
-            return False
-        return True
+        self.capabilities = self.adapter.capabilities()
+        self.session = StudioEditSession(self.adapter.schema(), self.store)
+        # Live view handoff is *presentation-only*. Preserve the selected
+        # curated preset and its authored camera policy; do not auto-save.
+        from copy import deepcopy
+        self._pose = {key: tuple(value) if isinstance(value, list) else deepcopy(value)
+                      for key, value in self._initial_pose.items() if key in self.session.values}
+        self._initial_pose.clear()
+        self.evaluator = self.adapter.create_evaluator()
+        budget = getattr(self.evaluator, "set_frame_budget", None)
+        if callable(budget):
+            # An evaluator whose exact replay can outgrow a frame spreads it over frames within this budget.
+            budget(self.EVALUATION_BUDGET_S)
+        # A preview whose first render replays history spreads it the same way (``PREVIEW_PENDING``).
+        self.adapter.preview_budget_s = self.EVALUATION_BUDGET_S
+        notify = getattr(self.evaluator, "set_invalidate", None)
+        if callable(notify):
+            # An evaluator that analyses in the background asks for a fresh evaluation when its result lands.
+            notify(self._on_evaluator_changed)
+        environment = getattr(self.evaluator, "set_environment", None)
+        source = getattr(self.store, "environment_image", None)
+        if callable(environment) and callable(source):
+            # A reflecting mode mirrors what the saver would show (production reflects the photograph).
+            try:
+                environment(source())
+            except Exception:
+                logger.exception("[STUDIO] No reflection environment")
+        self.transport.set_duration(self.evaluator.fixture.duration)
+        self._release_only = None            # derived from this session's evaluator
+        self._preview_jobs = []
+        self._preview_sent = {}
+        self._preview_done = {}
+        self.bridge = StudioBridge(self)
+        # Queued: the picker's ``onActivated`` returns, and the ComboBox finishes its activation, before the
+        # switch retires that shell and opens the next. Run inside the handler, the retiring shell's own signal
+        # handler was still on the stack while its bridge was cut off and its window queued for destruction.
+        self.bridge.modeSwitchRequested.connect(self.request_mode_switch, Qt.ConnectionType.QueuedConnection)
+
+    def _bridge_signals(self, bridge) -> list:
+        return [(bridge.modeSwitchRequested, self.request_mode_switch)]
+
+    def _surface_signals(self, surface) -> list:
+        """The viewport's own signals. A resized frame (window, expanded viewport, a filling framing) re-projects the
+        handles, which are in presented-frame pixels."""
+        viewport = getattr(surface, "viewport", None)
+        if viewport is None:
+            return []
+        return [(viewport.rendered, self._on_rendered), (viewport.renderError, self._on_render_error),
+                (viewport.preparing, self._on_preparing), (viewport.snapshotReady, self._on_snapshot),
+                (viewport.snapshotFailed, self._on_snapshot_failed),
+                (viewport.snapshotPending, self._on_snapshot_pending),
+                (viewport.widthChanged, self._on_viewport_resized),
+                (viewport.heightChanged, self._on_viewport_resized),
+                (viewport.framebufferChanged, self._on_viewport_resized)]
+
+    def _surface_built(self) -> None:
+        self.viewport = self.surface.viewport
+        for signal, slot in self._surface_signals(self.surface):
+            signal.connect(slot, Qt.ConnectionType.QueuedConnection)
+        if self.capabilities.viewport:
+            card_extent = getattr(self.store, "card_extent", lambda: None)()
+            card_style = getattr(self.store, "card_style", lambda: None)()
+            self.framings = tuple(self.adapter.framings(card_extent, card_style))
+            if self.framings:
+                wanted = self.adapter.default_framing()
+                self.select_framing(next((f.id for f in self.framings if f.id == wanted), self.framings[0].id))
+        else:
+            # Inspector-only Studio: the item never gets a scene-graph node, so no renderer exists.
+            self.viewport.setVisible(False)
+            self.framings = ()
+            self.bridge.set_viewport("none")
+        self._choose_default_source()
+        logger.info("[STUDIO] preset=%s", self.session.preset_label)
+
+    def _reveal_without_content(self) -> str | None:
+        return None if self.capabilities.viewport else "inspector"
+
+    def _let_go_of_surface(self) -> None:
+        super()._let_go_of_surface()
+        self.viewport = None
 
     def store_switched(self, action: Callable[[], Any]) -> None:
         """Run a store action that changes the preset slot, then re-open the session on the result."""
@@ -1934,180 +1618,6 @@ class StudioController(QObject):
         self.state = "idle"
         self.modeSwitched.emit(mode_id)
         self.open()
-
-    def raise_surface(self) -> None:
-        if self.surface is not None:
-            self.surface.raise_()
-
-    def _on_presented(self) -> None:
-        """The window's first frame (cloaked where it awaits content): reveal now, or once the preview has drawn, or at
-        the bound."""
-        if self.state != "opening":
-            return
-        self.state = "presented"
-        import time
-        logger.info("[STUDIO] presented mode=%s first frame %.0f ms after open", self.adapter.mode_id,
-                    (time.perf_counter() - getattr(self, "_opened_at", time.perf_counter())) * 1000.0)
-        if self.revealed:
-            return                                   # the ceiling already put it on screen
-        if not getattr(self.surface, "awaits_content", False):
-            self._request_reveal("first frame")
-        elif not self.capabilities.viewport:
-            self._request_reveal("inspector")
-        elif self._content_drawn:
-            self._request_reveal("drawn")
-        else:
-            self._reveal_bound.start()
-
-    def _on_reveal_bound(self) -> None:
-        if self.state == "presented" and not self.revealed:
-            self._force_reveal("bound")
-
-    def _on_reveal_ceiling(self) -> None:
-        if self.state in ("opening", "presented") and not self.revealed:
-            self._force_reveal("ceiling")
-
-    def _request_reveal(self, reason: str) -> None:
-        """Ask the surface for its reveal (at its swapped frames). The bound and the ceiling stay armed until
-        ``revealed``: a request that never completes is forced."""
-        if self.revealed or self._reveal_reason is not None or self.surface is None:
-            return
-        self._reveal_reason = reason
-        reveal = getattr(self.surface, "reveal", None)
-        if callable(reveal):
-            reveal()
-        else:
-            self._on_revealed()
-
-    def _force_reveal(self, reason: str) -> None:
-        """Uncloak now, without waiting for swaps (a stalled or absent frame shows the shell late, never nothing)."""
-        if self.revealed or self.surface is None:
-            return
-        if self._reveal_reason is None and reason == "bound":
-            self._reveal_reason = reason             # the ordinary bound: no draw yet (a cold compile)
-        else:
-            stalled = self._reveal_reason or "no reveal requested"
-            self._reveal_reason = reason if self._reveal_reason is None else f"{self._reveal_reason}, forced at the {reason}"
-            logger.warning("[STUDIO] reveal forced at the %s mode=%s (%s)", reason, self.adapter.mode_id, stalled)
-        reveal = getattr(self.surface, "reveal", None)
-        if callable(reveal):
-            reveal(force=True)
-        else:
-            self._on_revealed()
-
-    def _on_revealed(self) -> None:
-        """The window is on screen: Settings is concealed (no-op when a mode switch kept it so), the old mode's window
-        goes, and the line ``[STUDIO] live`` records when."""
-        if self.revealed or self.state not in ("opening", "presented"):
-            return
-        self.revealed = True
-        self._reveal_bound.stop()
-        self._reveal_ceiling.stop()
-        import time
-        logger.info("[STUDIO] live mode=%s %.0f ms after open (%s)", self.adapter.mode_id,
-                    (time.perf_counter() - getattr(self, "_opened_at", time.perf_counter())) * 1000.0,
-                    self._reveal_reason or "first frame")
-        if getattr(self.surface, "fading_in", False):
-            return                                   # Settings and the old window stay until the fade-in ends
-        self._on_shown_in_full()
-
-    def _on_shown_in_full(self) -> None:
-        """The window is fully visible (its fade-in ended, or it cut in): Settings is concealed, the old mode's window
-        goes, and ``presented`` is emitted."""
-        if self._shown_in_full or not self.revealed or self.state not in ("opening", "presented"):
-            return
-        self._shown_in_full = True
-        import time
-        logger.info("[STUDIO] shown in full mode=%s %.0f ms after open (%s)", self.adapter.mode_id,
-                    (time.perf_counter() - getattr(self, "_opened_at", time.perf_counter())) * 1000.0,
-                    "fade" if getattr(self.surface, "fades", False) else "cut")
-        try:
-            self.presence.conceal()
-        except Exception:
-            logger.exception("[STUDIO] Could not conceal Settings; it stays visible")
-        self._retire_outgoing()
-        self.presented.emit()
-
-    # ------------------------------------------------- the mode switch's held window
-    def _hold_outgoing(self) -> None:
-        """Detach the current surface from this controller but keep it on screen (its last frame, no input): the next
-        mode's window replaces it at its reveal. A window not yet revealed, or not on screen at all (the hidden host),
-        has nothing worth holding: it is retired with the session, as before."""
-        surface = self.surface
-        if surface is None:
-            return
-        if self._outgoing is not None and not self.revealed:
-            # A switch during a switch coalesces: the held window stays on screen, only the unrevealed one goes (with
-            # the session) and the latest pick is built.
-            return
-        self._retire_outgoing()                      # never more than one held window
-        on_screen = getattr(surface, "covering_window", None)
-        try:
-            shown = callable(on_screen) and on_screen() is not None
-        except Exception:
-            shown = False
-        if not self.revealed or not shown or not callable(getattr(surface, "hold", None)):
-            return
-        self.surface, self.viewport = None, None
-        self._disconnect_surface(surface)
-        surface.closeRequested.connect(self._on_window_close)
-        surface.lost.connect(self._on_outgoing_lost)
-        surface.hold()
-        self._outgoing = surface
-
-    def _disconnect_surface(self, surface) -> None:
-        pairs = [(surface.frameStarted, self.on_frame), (surface.presented, self._on_presented),
-                 (surface.closeRequested, self._on_window_close), (surface.lost, self._on_surface_lost),
-                 (surface.failed, self._fail)]
-        revealed = getattr(surface, "revealed", None)
-        if revealed is not None:
-            pairs.append((revealed, self._on_revealed))
-        faded = getattr(surface, "faded", None)
-        if faded is not None:
-            pairs.append((faded, self._on_shown_in_full))
-        viewport = getattr(surface, "viewport", None)
-        if viewport is not None:
-            pairs += [(viewport.rendered, self._on_rendered), (viewport.renderError, self._on_render_error),
-                      (viewport.preparing, self._on_preparing), (viewport.snapshotReady, self._on_snapshot),
-                      (viewport.snapshotFailed, self._on_snapshot_failed),
-                      (viewport.snapshotPending, self._on_snapshot_pending),
-                      (viewport.widthChanged, self._on_viewport_resized),
-                      (viewport.heightChanged, self._on_viewport_resized),
-                      (viewport.framebufferChanged, self._on_viewport_resized)]
-        for signal, slot in pairs:
-            try:
-                signal.disconnect(slot)
-            except (RuntimeError, TypeError):
-                pass
-
-    def _on_outgoing_lost(self) -> None:
-        self._outgoing = None
-
-    def _retire_outgoing(self) -> None:
-        surface, self._outgoing = self._outgoing, None
-        if surface is None:
-            return
-        for signal, slot in ((surface.closeRequested, self._on_window_close), (surface.lost, self._on_outgoing_lost)):
-            try:
-                signal.disconnect(slot)
-            except (RuntimeError, TypeError):
-                pass
-        try:
-            surface.retire()
-            logger.info("[STUDIO] the previous mode's window retired")
-        except Exception:
-            logger.exception("[STUDIO] Retiring the previous mode's window failed")
-
-    def _fail(self, message: str) -> None:
-        """Opening or presenting failed: retire everything, keep/restore Settings, report."""
-        logger.error("[STUDIO] failed mode=%s state=%s: %s", self.adapter.mode_id, self.state, message)
-        try:
-            self._retire(reveal=self.state == "presented" or bool(getattr(self.presence, "concealed", False)))
-        finally:
-            self.state = "closed"
-            if StudioController._active is self:
-                StudioController._active = None
-            self.failed.emit(str(message))
 
     # --------------------------------------------------------------- frames
     def _on_session_changed(self, reason: str) -> None:
@@ -2253,11 +1763,6 @@ class StudioController(QObject):
 
     def _invalidate(self) -> None:
         self._eval_dirty = True
-        if self.surface is not None:
-            self.surface.request_frame()
-
-    def request_preview_frame(self) -> None:
-        """A drag handed over a new value: the next frame start applies it (no timer, no per-move work)."""
         if self.surface is not None:
             self.surface.request_frame()
 
@@ -2425,9 +1930,7 @@ class StudioController(QObject):
         if self.bridge is not None:
             self.bridge.set_viewport("live")
         if not self._content_drawn:
-            self._content_drawn = True
-            if self.state == "presented" and not self.revealed:
-                self._request_reveal("drawn")
+            self.content_drawn()
 
     def _on_render_error(self, signature: str) -> None:
         if not self._from_current_viewport():
@@ -2978,57 +2481,8 @@ class StudioController(QObject):
         self.refresh_preset_previews()
 
     # ---------------------------------------------------------------- close
-    def close(self) -> None:
-        self.release_navigation_keys()
-        self.close_from("close()")
-
-    def _on_bridge_close(self) -> None:
-        self.close_from(getattr(self.bridge, "close_source", "") or "close request")
-
-    def _on_window_close(self) -> None:
-        self.close_from("window close (X / Alt+F4)")
-
-    def close_for_quit(self, *_args) -> None:
-        self.close_from("application quit")
-
-    def close_for_settings_gone(self, *_args) -> None:
-        self.close_from("Settings destroyed")
-
-    def close_from(self, source: str) -> None:
-        """Every exit path (Close, Esc, window X / Alt+F4, a lost window, app quit, Settings going away) ends
-        here. Settings is revealed *before* anything is torn down, so no teardown failure or hang can keep it
-        hidden, and the controller always ends closed."""
-        if self.state not in ("opening", "presented"):
-            return
+    def _before_close(self) -> None:
         self.release_navigation_keys()  # a window close can arrive without a physical key-up event
-        if not self.settle_draft(interactive=source in self.INTERACTIVE_CLOSES):
-            logger.info("[STUDIO] close via %s kept open: unsaved preset changes not settled", source)
-            return
-        reveal = self.state == "presented" or bool(getattr(self.presence, "concealed", False))
-        logger.info("[STUDIO] close requested mode=%s via %s (state=%s, reveal=%s)", self.adapter.mode_id,
-                    source, self.state, reveal)
-        try:
-            # The request is on disk before any teardown runs (a native fault or hang leaves this trace).
-            from core.logging.logger import flush_logging
-            flush_logging(0.25)
-        except Exception:
-            pass
-        try:
-            # Fade on: the user's own ways out fade the window out; quit, loss and Settings going away cut.
-            self._retire(reveal=reveal, fade_out=source in self.INTERACTIVE_CLOSES)
-        finally:
-            self.state = "closed"
-            if StudioController._active is self:
-                StudioController._active = None
-            try:
-                self.closed.emit()
-            except Exception:
-                logger.exception("[STUDIO] closed notification failed")
-
-    # The user's own ways out: these ask what to do with unsaved edits of a curated preset. Every other exit (quit,
-    # Settings going away, a lost window, a failure, a programmatic close) keeps them in Custom without asking.
-    INTERACTIVE_CLOSES: ClassVar[frozenset[str]] = frozenset(
-        {"close button", "escape", "title bar close", "window close (X / Alt+F4)"})
 
     def settle_draft(self, *, interactive: bool) -> bool:
         """Edits held on a curated preset are settled before the session ends or leaves that preset (the store's
@@ -3044,165 +2498,33 @@ class StudioController(QObject):
             logger.exception("[STUDIO] Settling unsaved preset changes failed")
             return True                       # never trap the user in the Studio
 
-    def _on_surface_lost(self) -> None:
-        """The window disappeared without our close (crash/destroy): recover Settings."""
-        if self.state in ("opening", "presented"):
-            self.surface = None
-            self.close_from("window lost")
+    def _stop_work(self) -> None:
+        self.transport.stop()
 
-    def _retire(self, *, reveal: bool, keep_outgoing: bool = False, fade_out: bool = False) -> None:
-        """Retire in a fixed order and record each step's cost (``close_timings``, milliseconds).
-
-        Each step is isolated: a failing step is logged and the next one still runs. Settings is revealed
-        right after the edit and playback stop, *before* the clip jobs, the window and the models are retired,
-        and again (idempotently) in ``finally``, so neither a failing nor a hanging teardown step can leave
-        Settings concealed. ``keep_outgoing``: a mode switch's retirement, which leaves the held old window on screen
-        for the next session's reveal; every other retirement retires it too. ``fade_out``: a close (never a failure);
-        a window on screen whose surface fades (Fade on) fades out before its own retirement."""
-        import time
-        timings: dict[str, float] = {}
-        failures: list[str] = []
-        mark = time.perf_counter()
-        self._reveal_bound.stop()
-        self._reveal_ceiling.stop()
-        outgoing = None if keep_outgoing else self._outgoing
-        # One transition out: while the Studio's window is still on screen, Settings is revealed beneath it (shown and
-        # painted, not activated) and comes forward once the window is gone. Raising and activating it over the still
-        # shown application-modal window made Settings and the Studio swap places twice (the 8 Nov double flicker).
-        # A window still cloaked is not on screen: the held old window (a switch not yet revealed) covers instead.
-        covering = None
-        if reveal:
-            for candidate in (self.surface, outgoing):
-                find = getattr(candidate, "covering_window", None)
+    def _cancel_jobs(self) -> None:
+        for clip_id in tuple(self._clip_jobs):
+            self._log_job_end(clip_id, "cancelled: the Studio closed")
+        jobs, self._clip_jobs = tuple(self._clip_jobs.values()), {}
+        refused = None
+        for job in jobs:
+            cancel = getattr(job, "cancel", None)
+            if callable(cancel):
                 try:
-                    covering = find() if callable(find) else None
-                except Exception:
-                    logger.exception("[STUDIO] Could not read the Studio window's state; Settings comes forward at once")
-                if covering is not None:
-                    break
-        awaiting_window = False
+                    cancel()
+                except Exception as exc:        # the others are still cancelled
+                    refused = exc
+        if refused is not None:
+            raise refused
 
-        def reveal_settings() -> None:
-            if not getattr(self.presence, "concealed", True) and covering is not None:
-                # Never concealed (closed before the reveal): nothing to show, but Settings still comes forward
-                # once the Studio window is gone.
-                hold = getattr(self.presence, "forward_after_covering", None)
-                if callable(hold):
-                    hold()
-            elif covering is not None:
-                self.presence.reveal(beneath=covering)
-            else:
-                self.presence.reveal()
-
-        def step(name: str, action: Callable[[], Any] | None = None) -> None:
-            nonlocal mark
-            if action is not None:
-                try:
-                    action()
-                except Exception:
-                    failures.append(name)
-                    logger.exception("[STUDIO] retire step %s failed", name)
-            now = time.perf_counter()
-            timings[name] = round((now - mark) * 1000.0, 2)
-            mark = now
-            logger.info("[STUDIO] retire step %s %s %.1f ms", name, "failed" if name in failures else "done",
-                        timings[name])
-
-        def cancel_jobs() -> None:
-            for clip_id in tuple(self._clip_jobs):
-                self._log_job_end(clip_id, "cancelled: the Studio closed")
-            jobs, self._clip_jobs = tuple(self._clip_jobs.values()), {}
-            for job in jobs:
-                cancel = getattr(job, "cancel", None)
-                if callable(cancel):
-                    try:
-                        cancel()
-                    except Exception:
-                        failures.append("jobs")
-                        logger.exception("[STUDIO] clip job cancel failed")
-            unsubscribe, self._unsubscribe = self._unsubscribe, None
-            if unsubscribe is not None:
-                unsubscribe()
-
-        def cut_off_bridge() -> None:
-            # The shell keeps its bridge until its engine is destroyed (R-200); from here nothing it calls reaches the
-            # controller, whose session is the next mode's after a switch.
-            bridge = self.bridge
-            if bridge is None:
-                return
-            bridge.detach()
-            for signal, slot in ((bridge.closeRequested, self._on_bridge_close),
-                                 (bridge.modeSwitchRequested, self.request_mode_switch)):
-                try:
-                    signal.disconnect(slot)
-                except (RuntimeError, TypeError):
-                    pass
-
-        def retire_surface() -> None:
-            nonlocal awaiting_window
-            surface, self.surface = self.surface, None
-            self.viewport = None
-            window = getattr(surface, "window", None) if surface is not None else None
-            # The window Settings waits for: the one covering it, else this session's.
-            awaited = covering if covering is not None else window
-            watch = getattr(self.presence, "watch", None)
-            if watch is not None and watch.active and awaited is not None:
-                awaited.destroyed.connect(lambda *_a: watch.note("studio window destroyed"))
-            forward = (getattr(self.presence, "bring_forward", None)
-                       or getattr(self.presence, "repaint_revealed", None))
-            if reveal and forward is not None and awaited is not None and (
-                    getattr(self.presence, "reveal_count", 0) or getattr(self.presence, "forward_pending", False)):
-                # Once the modal Studio window is gone, Settings comes forward (when it was revealed beneath it) and
-                # repaints once more (see WindowPresence.bring_forward / repaint_revealed).
-                awaited.destroyed.connect(lambda *_a: forward())
-                awaiting_window = True
-            if outgoing is not None:
-                self._retire_outgoing()             # a close or failure during a mode switch retires both windows
-            if surface is None:
-                return
-            self._disconnect_surface(surface)
-            fade = getattr(surface, "fade_out_and_retire", None)
-            if fade_out and covering is not None and covering is window and callable(fade):
-                fade()                              # the user's exit with Fade on: out in 150 ms, then the retirement
-            else:
-                surface.retire()
-
-        def release_models() -> None:
-            evaluator = self.evaluator
-            try:
-                if evaluator is not None:
-                    evaluator.release()
-            finally:
-                try:
-                    self.adapter.release()
-                finally:
-                    self._preview_jobs, self._preview_sent, self._preview_done = [], {}, {}
-
+    def _release_models(self) -> None:
         try:
-            session = self.session
-            step("bridge", cut_off_bridge)              # first: nothing the retiring shell calls acts from here
-            step("gesture", session.cancel_gesture if session is not None else None)   # a drag is not a save
-            step("transport", self.transport.stop)
-            step("settings", reveal_settings if reveal else None)                       # Settings back first
-            step("jobs", cancel_jobs)
-            step("surface", retire_surface)
-            step("evaluator", release_models)
+            if self.evaluator is not None:
+                self.evaluator.release()
         finally:
-            if StudioController._active is self:
-                StudioController._active = None
-            if reveal and getattr(self.presence, "concealed", False):
-                step("settings_retry", self.presence.reveal)   # the first reveal raised before un-concealing
-            forward = getattr(self.presence, "bring_forward", None)
-            if reveal and covering is not None and callable(forward) and (not awaiting_window or "surface" in failures):
-                # Revealed beneath a window whose going is not awaited (or whose retirement failed, so it may stay):
-                # Settings comes forward now, never left behind it.
-                step("settings_forward", forward)
-            timings["total"] = round(sum(timings.values()), 2)
-            self.close_timings = timings
-            self.close_failures = tuple(failures)
-            logger.info("[STUDIO] retire reveal=%s %s%s", reveal,
-                        " ".join(f"{k}={v}ms" for k, v in timings.items()),
-                        f" failed={','.join(failures)}" if failures else "")
+            try:
+                self.adapter.release()
+            finally:
+                self._preview_jobs, self._preview_sent, self._preview_done = [], {}, {}
 
 
 __all__ = ["StudioBridge", "StudioController"]

@@ -1309,7 +1309,8 @@ data, not frozen behavioural test oracles.
 ```text
 Settings Custom launcher (ui/tabs/media/spec_mode_builder.py)
 -> open_mode_studio + VisualizerSettingsStore (ui/studio/settings_link.py)
--> single StudioController + StudioEditSession (ui/studio/controller.py, session.py)
+-> open_from_settings (ui/studio/settings_entry.py)
+-> single StudioController + StudioEditSession (ui/studio/controller.py over editor_controller.py, session.py)
 -> registered mode adapter (ui/studio/registry.py): schema, own production evaluator, fixtures
 -> native viewport (ui/studio/native_viewport.py) drawn by the native core on the Studio window's render thread
 -> commit: body load (signals blocked) -> _force_visualizer_preset_to_custom -> _save_settings_now
