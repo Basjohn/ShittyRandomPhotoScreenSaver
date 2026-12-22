@@ -643,9 +643,9 @@ def _make_balanced_batches(files: list[Path], count: int,
         gpu_count = count
     ordinary_count = count - gpu_count
     if ordinary and ordinary_count == 0:
-        ordinary_count, gpu_count = 1, count - 1
+        ordinary_count = 1  # one more than asked for, never a file left out
     if gpu and gpu_count == 0:
-        gpu_count, ordinary_count = 1, count - 1
+        gpu_count = 1
 
     bins: list[tuple[bool, list[Path], float]] = []
     for exclusive, candidates, slots in ((True, gpu, gpu_count), (False, ordinary, ordinary_count)):
