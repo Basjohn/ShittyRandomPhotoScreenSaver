@@ -72,7 +72,7 @@ float tube(vec3 p, float r, float h) { vec2 d = vec2(length(p.xz) - r, abs(p.y) 
 CORNER_GLSL = """
 // ---- the place. x right, y up, z away; metres.
 const float ROOF = 16.0;      // nothing stands higher
-const float SMEAR = 1.0, RIMS = 0.0, GREY = 1.0, CRESTS = 1.0, RIPPLES = 1.0, BROKEN = 1.0, FACETS = 0.0, STANDING = 0.0, SHOWS = 1.0, VEIL = 1.0, LENS = 1.0, BENDS = 36.0; const vec4 RAIN = vec4(1.0, 1.0, 1.0, 1.1); const vec3 BOLD = vec3(6.0, 1.30, 1.0); const vec4 SPLASH = vec4(1.0, 1.0, 0.0, 1.0);      // how far wet air smears what is far; what light wet edges take; the night's grey in the water and in a ring's crest; how high the rain's rings stand; how finely the water breaks a light, and the picture in it; how much shows on water standing deep; how clearly the street stands in it; the rain's light where no lamp gives any; the rain's splashes: their light, how far out they go, how many are jets still joined to the water, how heavy
+const float SMEAR = 1.0, RIMS = 0.0, GREY = 1.0, CRESTS = 1.0, RIPPLES = 1.0, BROKEN = 1.0, FACETS = 0.0, STANDING = 0.0, SHOWS = 1.0, VEIL = 1.0, HELD = 1.0, LENS = 1.0, BENDS = 36.0; const vec4 RAIN = vec4(1.0, 1.0, 1.0, 1.1); const vec3 BOLD = vec3(6.0, 1.30, 1.0); const vec4 SPLASH = vec4(1.0, 1.0, 0.0, 1.0);      // how far wet air smears what is far; what light wet edges take; the night's grey in the water and in a ring's crest; how high the rain's rings stand; how finely the water breaks a light, and the picture in it; how much shows on water standing deep; how clearly the street stands in it; the rain's light where no lamp gives any; the rain's splashes: their light, how far out they go, how many are jets still joined to the water, how heavy
 const float KERB_H = 0.16, KERB_W = 0.30, CORNER = 1.7;
 const mat2 TURN = mat2(0.9848, 0.1736, -0.1736, 0.9848);
 const int ROAD = 1, SLAB = 2, KERB = 3, IRON = 4, ZINC = 5, WALL = 6, HOUSE = 7, GLOW = 8, POST = 9, FRAME = 11, PAVE = 12, GRASS = 13;
@@ -627,7 +627,7 @@ vec3 trace(vec3 o, vec3 v) {
         if (v.z > 0.0) got += farLights(o, v, t);
         Stuff s; vec3 p = o + v * t;
         if (met) { s = stuffAt(p, id, t); got += s.glow * clear(t); if (hop == 0) gSkin = vec4(s.normal.xz, s.film, t); }
-        got *= through; if (hop > 0) got = tame(got, 1.6);
+        got *= through; if (hop > 0) got = tame(got, 1.6 * HELD);
         sum += got;
         if (!met || k >= 0 || hop == HOPS - 1) break;
         through *= clear(t);
@@ -655,7 +655,7 @@ vec3 trace(vec3 o, vec3 v) {
             float t2, past = hop == 0 ? startsPast(id, p) : 0.0; if (seek(p + w * past, w, far - 0.45 - past, t2) && t2 < far - 0.5 - past) continue;
             if (hop == 0) gReach[i] = 4.0;
             vec3 add = through * f * LAMP[i].light * clear(far) / (pl + pb) * (hop == 0 ? 4.0 : float(LAMPS));
-            if (hop == 0) add = lampOn(i, id, p, far, add); sum += tame(add, hop > 0 ? 1.4 : gFar > 30.0 ? 1.5 : 400.0);
+            if (hop == 0) add = lampOn(i, id, p, far, add); sum += tame(add, hop > 0 ? 1.4 * HELD : gFar > 30.0 ? 1.5 : 400.0);
         }
         vec3 w;
         if (rnd() < q.mirror) w = reflect(v, bend(n, v, q.a));
