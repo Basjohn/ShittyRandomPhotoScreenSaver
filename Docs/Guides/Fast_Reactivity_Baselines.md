@@ -555,6 +555,13 @@ Compute blocks are now digested by member (`_neon_layouts`), and the old L then 
 Evidence `.artifacts/evidence/visualizers/shockwave_grid/reactivity_rebaseline/20261222_capture_crescent_gap/`,
 `20261222_compare_crescent_gap/`.
 
+**Extruded Bubble re-captured (22 Dec 2026, the same order).** Its L and P stores, all thirteen runs, are of
+`b084707ab` with the module at ABI 87, captured once and compared once, both passing. What had moved: L only by the
+retired Specks setting, whose names left the values and the blocks (with them put back at zero the old L passed in all
+thirteen runs); P by intent (glass now covers the glow behind it once, most visible in large bubbles before bright
+water). Evidence `.artifacts/evidence/visualizers/extruded_bubble/reactivity_rebaseline/20261222_blocks/`,
+`_pixels_cause/`, `_capture_glow/`, `_compare_glow/`.
+
 **Waveform references draw at full rate (18 Dec 2026).** The 3D Quality toggle `scene3d.waveform_ribbon_vrs` (Auto:
 On) shades Waveform's floor at a coarse rate on Vulkan where the device supports it (Performance 8.V). A coarse
 rate is lossy and the device's, so the references and every replay draw the toggle's other program, VRS off
