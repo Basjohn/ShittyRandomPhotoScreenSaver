@@ -105,8 +105,9 @@ grid cannot hold an edge. The grid has 160 columns over about 140 degrees, near 
     line; curve editors using the free height below them.
 - [ ] **A crisp mirror on pale stone** (found 22 Dec, Shadow Theatre with Mirror at full strength, which no preset
   uses): a few mirrored edges stop short and are redder than the ribbon's own. Soft Mirror there is clean.
-- [~] **The core's limit of 256 fields a mode**: Waveform filled it exactly. 1024 since ABI 84 (22 Dec), held by the
-  layout's own builder too, so a record past it fails where it is written, not where it is drawn.
+- [~] **The core's limit of 256 fields a mode**: Waveform filled it exactly. 1024 since ABI 84 (built 22 Dec, Windows
+  and Linux), held by the layout's own builder too, so a record past it fails where it is written, not where it is
+  drawn.
 - [~] **Centre In** for pulses and beads (operator, 22 Dec: "Can light (pulses) and beads have a centre in option?"):
   from both ends, meeting and passing through each other. Built 22 Dec: Pulse Direction's fourth way, and Bead Direction
   with the same four. Beads now also run to the card's edge where a ribbon's history ends short of it (slow presets, for
