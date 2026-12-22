@@ -119,7 +119,8 @@ research done but make our own". So nothing the product stands on belongs to FFm
   ReplayGain, volume, fades, resampling, loudness, channel layouts and everything the Visualizers are given.
 - **Unpacking a file is one small interface:** open, format, read samples, go to sample N, close. Samples come out in
   the file's own format, ahead of time, on a decoder thread. No decoder's types or errors are seen outside its own
-  folder; a test refuses their headers anywhere else.
+  folder; a test refuses their headers anywhere else. Every file's structure is read by our own code, and a decoder is
+  handed packets only ([how](06_Audio_Core_Design.md#2-the-decoder-interface)).
 - **The main formats use small open decoders, compiled into the core from pinned sources,** which we may change where it
   helps. One decoder per format in the product; a second one only in the tests, as the reference to compare with.
 
@@ -127,9 +128,9 @@ research done but make our own". So nothing the product stands on belongs to FFm
 | --- | --- | --- | --- |
 | WAV, AIFF | own | ours | - |
 | FLAC | libFLAC | BSD-3-Clause (the library; its tools are GPL and stay out) | 23 Dec, xiph.org |
-| MP3 | minimp3 with its seek index: exact to the sample, reads the encoder's delay and padding | CC0 | 23 Dec |
-| Opus | libopus, opusfile, libogg | BSD-3-Clause | 23 Dec; libogg's own text still to read |
-| Ogg Vorbis | libvorbis | BSD-3-Clause | 23 Dec |
+| MP3 | minimp3's frame decoder; the index, delay and padding are read by us | CC0 | 23 Dec |
+| Opus | libopus, own Ogg reader | BSD-3-Clause | 23 Dec |
+| Ogg Vorbis | libvorbis with libogg's bit reader, own Ogg reader | BSD-3-Clause | 23 Dec; libogg's own text still to read |
 | ALAC | Apple's decoder, own reader for the M4A file around it | Apache-2.0 | 23 Dec |
 | WavPack | its own library | BSD-3-Clause | 23 Dec; take only the library's files |
 | APE | Monkey's Audio SDK, 10.18 or newer (older ones have another licence) | BSD-3-Clause since August 2023 | 23 Dec; after the others |

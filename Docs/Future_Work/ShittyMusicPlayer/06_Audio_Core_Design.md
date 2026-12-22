@@ -15,6 +15,7 @@ do.
 - [The path of a sample](#the-path-of-a-sample)
 - [1. The core and the media host](#1-the-core-and-the-media-host)
 - [2. The decoder interface](#2-the-decoder-interface)
+  - [Gains: the format's and the host's](#gains-the-formats-and-the-hosts)
 - [3. Sample formats](#3-sample-formats)
 - [4. Three clocks](#4-three-clocks)
 - [5. The ring for the Visualizers](#5-the-ring-for-the-visualizers)
@@ -25,6 +26,7 @@ do.
 - [10. Versions](#10-versions)
 - [11. Both systems](#11-both-systems)
 - [12. Proof and licences](#12-proof-and-licences)
+- [13. The resampler and the filters' memory](#13-the-resampler-and-the-filters-memory)
 - [Where a wall could still stand](#where-a-wall-could-still-stand)
 - [Owed on a real device](#owed-on-a-real-device)
 
@@ -35,16 +37,18 @@ what](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#who-does-what-ours-and-t
 budgets](Verification.md)
 
 This page owns the core's shape. Chapter 03 owns what it must be able to do, `Verification.md` the budgets and the rules
-for sound and drives. Nothing here is a setting or a screen. `[~]` until the lead has answered.
+for sound and drives. Nothing here is a setting or a screen. Accepted by the lead on 23 December 2026, with seven points
+that are worked in; `[~]` until it is built.
 
 ## The path of a sample
 
 ```text
-file -> reader -> decoder -> deck ------------> mixer ----------------> take -> render thread -> output
-        256 KB    the file's  4 s of samples    resample, ReplayGain,    0.5 s   play/pause fade,  WASAPI, Pulse
-        pieces    own format  in that format    join, equalizer          ahead   volume, dither    or memory
-                                                     |
-                                                     +-> ring (shared memory) -> any number of Visualizer readers
+file -> reader -> container -> codec -> deck -------> mixer ---------> take -> render thread -> output
+        256 KB    packets,     the       4 s in the   resample,        0.5 s   play/pause fade,  WASAPI, Pulse
+        pieces    delay,       file's    file's own   ReplayGain,      ahead   volume, dither    or memory
+                  seek points  samples   format       join, equalizer
+                                                         |
+                                                         +-> ring (shared memory) -> any number of Visualizer readers
 ```
 
 - **Deck:** one opened track and the samples unpacked from it. Two in normal playing: the current and the next.
@@ -66,24 +70,57 @@ file -> reader -> decoder -> deck ------------> mixer ----------------> take -> 
 
 ## 2. The decoder interface
 
-One small C++ interface, one folder per format, `native/audio/src/decoders/<format>/`:
+Reading a file's structure and unpacking its sound are two jobs with two small C++ interfaces.
+
+**Containers are ours,** all of them, in `native/audio/src/containers/`:
 
 | Call | Contract |
 | --- | --- |
-| `open(reader)` | Reads the header only. Gives the format, the length in frames (or "unknown") and what it knows of delay and padding, or a reason |
-| `read(block)` | The next samples in the file's own format, already without encoder delay and padding. May say "the format changes here" |
-| `seek(frame)` | The next `read` starts with exactly this frame of the finished sound. Never "near it" |
-| `close` | Destruction. Always possible, also after an error |
+| `open(reader)` | Reads the structure only. Gives the codec and its setup bytes, format, length in frames (or "unknown"), delay, padding and the gain that belongs to the format, or a reason |
+| `next(packet)` | The next packet and the frame of the track it starts at |
+| `seek(frame)` | The place to start unpacking from so that this frame comes out right, run-up included |
 
-- **Files are read by one reader of ours,** not by the libraries: pieces of 256 KB, up to 32 MB of the packed file
-  ahead. Most songs are read once, in one go, and then play from memory, so a disk can sleep. The next track is opened
-  30 s before it is due.
+**Codecs** only turn packets into samples, one folder each in `native/audio/src/codecs/<format>/`: `open(setup)`,
+`decode(packet, block)`, `reset()`, and how much run-up they need. They never see a file.
+
+**One track class joins the two** and is the only place that counts frames: it drops delay, run-up and padding, so
+`read` always continues exactly and `seek(frame)` gives exactly that frame of the finished sound, never "near it".
+
+| Container of ours | Codec | What stays with the library, and why |
+| --- | --- | --- |
+| WAV with RF64, AIFF with AIFC | our own conversion | nothing |
+| FLAC frames, found by their checksums; Ogg | libFLAC | it reads the frame's own header, which is part of the codec. It gets one frame at a time |
+| Ogg | libopus | nothing. opusfile and libogg are not needed |
+| Ogg | libvorbis | it needs libogg's bit reader and packet type. Only those are taken, not libogg's page reader and not vorbisfile |
+| MP3 frames, with the index of all frames | minimp3's frame decoder | nothing. Its file and seek layer is not taken |
+| MP4 | Apple's ALAC decoder; later AAC through FFmpeg | `avcodec` and `avutil` see single AAC packets. **`avformat` is never built** |
+| WavPack blocks | WavPack's library | it insists on the block's own header. It gets only whole blocks we found and checked, and a jump opens it afresh at our block |
+
+- **Files are read by one reader of ours:** pieces of 256 KB, up to 32 MB of the packed file ahead. Most songs are read
+  once, in one go, and then play from memory, so a disk can sleep. The next track is opened 30 s before it is due.
 - **Reasons, not library errors:** not this format, not supported, damaged, cut short, cannot be read. Each with one
   plain sentence. No library's type, header or number leaves its folder; a test refuses their headers elsewhere.
 - **A track is a file and a range in it,** so an album in one file with a cue sheet is ordinary.
-- *Why:* seeking and joins exact to the sample are ours to guarantee, and the format list can change one line at a time.
-- *Keeps open:* radio and network files (a reader with no known length), more formats, moving a decoder we do not trust
-  into a process of its own (the interface carries only plain data).
+- *Why:* a stranger's file meets our own checked reader first. Joins and jumps are exact by our own numbers, for every
+  format in the same way, and AAC will share the MP4 reader that ALAC has already proven.
+- *Keeps open:* radio and network files (a reader with no known length), tags, pictures and chapters (they lie in the
+  containers we read), more formats, moving a codec we do not trust into a process of its own.
+
+### Gains: the format's and the host's
+
+A gain that belongs to the format is part of unpacking and is always applied. Every other gain is a wish about loudness:
+the container passes it on, and only the host decides whether the mixer uses it.
+
+| Format | Always applied | The host's choice |
+| --- | --- | --- |
+| Opus | the header's output gain | `R128_TRACK_GAIN` and `R128_ALBUM_GAIN` (measured on top of the header's gain), ReplayGain tags |
+| MP3 | the gain inside each frame, also where mp3gain has rewritten it | ReplayGain in the LAME header, ID3 or APE tags |
+| AAC in MP4 | the gain inside each packet | ReplayGain tags, Apple's Sound Check, the stream's own loudness and range hints |
+| ALAC in MP4 | none | ReplayGain tags, Sound Check |
+| Vorbis | none beyond the packets | ReplayGain tags |
+| FLAC | none | ReplayGain tags |
+| WavPack | the scale of float samples | ReplayGain in APE tags |
+| WAV, AIFF | none. Float samples above full scale stay as they are | ReplayGain in an ID3 chunk, a broadcast header's loudness |
 
 ## 3. Sample formats
 
@@ -96,7 +133,7 @@ One small C++ interface, one folder per format, `native/audio/src/decoders/<form
 - **The format description** is one record, used for files, engine, outputs and ring: rate (up to 768 kHz), channels (up
   to 32), layout (the Windows speaker mask, or "no layout"), kind of number, bits that count, bits it is stored in, and
   one mark: *must not be altered*.
-- **Channel order is always the Windows order.** Each decoder's folder turns its format's own order into it.
+- **Channel order is always the Windows order.** Each codec's folder turns its format's own order into it.
 - *Why:* one path is simpler than two and cannot drift apart. Float32 would fail on 32 bit files (audit F11).
 - *Keeps open:* upmixing and downmixing (a stage between two layouts), DSD and digital passthrough to a receiver (the
   "must not be altered" mark switches every stage off).
@@ -110,7 +147,8 @@ One small C++ interface, one folder per format, `native/audio/src/decoders/<form
 | **Heard time** | the moment a stream position reaches the ear | the device, measured |
 
 - **The render thread writes one clock record** with every period: this stream position is heard at this time, at this
-  measured rate, running or stopped. Everyone computes from it. Nobody asks for the position on a timer.
+  measured rate, running or stopped, and how far the play or pause fade is: where it began, how long it lasts, from
+  which level to which. Everyone computes from it. Nobody asks for the position on a timer.
 - **The time is the computer's own steady clock** (QPC; `CLOCK_MONOTONIC` on Linux). Python's `perf_counter` is the same
   clock, and the Visualizers' authored clock is `perf_counter`, so nothing has to be converted.
 - **A short list of segments ties track to stream:** from this stream frame on, this track from this frame, at this
@@ -137,17 +175,35 @@ Shared memory, one writer (the mixer), any number of readers. The layout is plai
   time written half a second early would be wrong after every pause.
 - **Overwritten, never waiting.** Every block has a number before and after its content. A reader that finds them
   different, or finds a newer block in its place, knows it came too late and goes on from the present.
+- **A stopped clock means silence.** The ring still holds half a second nobody will hear when the user pauses. So a
+  reader gives the sound times the clock record's fade, and zeros once the clock stands, over exactly the time the
+  sound itself fades. A running clock nobody has renewed for 250 ms counts as stopped, so a dead media host ends in
+  silence too. Without this rule every Visualizer would freeze on its last loud moment. It is part of the layout's
+  contract for every reader, and a test of the Python reader with a control that takes it out.
 - **The lead can be taken back.** After a seek or an equalizer change the coming blocks are written again with a higher
   revision. A reader that looked ahead compares one number.
-- **Room for more lanes:** the header lists lanes, each with its format and place. Version 1 has one. If step 4 needs
-  the sound at a fixed 48 kHz, as today's analysis assumes, the core writes a second lane once; readers do not each
-  convert. This replaces the audit's F2 format, not its other rules.
+- **Room for more lanes:** the header lists lanes, each with its format and place. Version 1 has one. This replaces the
+  audit's F2 format, not its other rules. Whether a second lane at a fixed 48 kHz is needed is decided at step 4 by
+  measuring (below). If so, the core writes it once; readers do not each convert.
 - **The fixed level constant** of audit F2 belongs to the reader. The ring carries the true level.
 - **The name is random** and handed out by the media host. Only the same user can open it, readers read-only. It is
   written only while somebody wants it.
 - *Why:* today's worker can read it with numpy and no new module, and a native reader can read the same bytes later.
 - *Keeps open:* analysis in C++, a hit drawn at the moment it is heard, one fixed scale for a whole song, a recorder, a
   level meter, several Visualizers in several programs.
+
+**What today's analysis does with other rates** (read in the code, 23 December; not measured). It meets them and does
+not correct for them:
+
+- The Windows capture opens at the device's own rate (`utils/audio_capture.py`). The drawn history of Waveform and the
+  Oscilloscope carries that rate along and is right.
+- The bars are not. `bar_computation.py` transforms the newest block, at most 2048 samples, and spreads the bars over
+  the transform's bins by number. So for one block size the frequencies of a bar move with the rate: about 8 % lower on
+  a 44.1 kHz device than on 48 kHz, twice as high on 96 kHz, four times on 192 kHz.
+- Neon Lake and the Sphere turn bars into frequencies and assume 48 kHz (`raw_audio_scale.ANALYSIS_SAMPLE_RATE`).
+
+Step 4 therefore plays one recording at 44.1, 48 and 96 kHz, compares the bars at the stream's own rate and at 48 kHz
+with today's, and takes the one that keeps today's reaction.
 
 ## 6. Threads
 
@@ -168,6 +224,11 @@ zero, with a control that breaks the rule on purpose.
   refuses, and the mixer tries again further ahead. The join is already faded inside the new take.
 - **Changes of equalizer, ReplayGain, seek, skip and next track** all go this way and are heard after about 30 ms plus
   the device's own delay. **Pause, volume and mute** are the render thread's own and act within one period.
+- **Paused costs nothing.** For 3 s after a pause the output keeps running on silence, so a quick "go on" is instant.
+  Then it is stopped and released, also a device in exclusive use, and no thread of the core wakes until a command
+  comes or the system reports a change of devices: every wait is without a time limit. A disk, a USB device and the
+  processor can sleep, and other programs get the device. Going on opens the output again as a new stream at the kept
+  place. Every thread counts its wake-ups, the counts are in the state, and a test holds them at zero while paused.
 - *Why:* a slow program, disk or decoder has half a second, then four more, before anything could be heard.
 - *Keeps open:* heavy or foreign processing. A plug-in could run in a process of its own and still be in time.
 
@@ -203,6 +264,9 @@ The user has one of two wishes: "follow the system" or "this device".
 - Unplugging also changes the default, and Windows reports the two in any order. So the old device's own condition is
   asked before a changed default is followed.
 - A new device means a new stream number. Queue, track and place are untouched.
+- **Exclusive use is only ever the user's own choice.** It silences every other program, so it is never a default,
+  never a fallback when shared use fails, and never carried over to another device. The state always says which is in
+  use.
 - *Keeps open:* settings per device, "if exclusive is refused, use shared" as a choice the user makes beforehand.
 
 ## 9. Failures
@@ -257,6 +321,35 @@ The user has one of two wishes: "follow the system" or "this device".
 - **Outside code** is a pinned release with its hash, fetched by the build, its licence text read there and carried into
   the notices. Loudness is measured by our own code; libebur128 is a reference in the tests only.
 
+## 13. The resampler and the filters' memory
+
+**The resampler is ours,** one for every open track, in float64, and it runs only when the track's rate is not the
+output's. It is a linear-phase filter with an exact table for the two rates, so nothing is estimated between table rows.
+Rare rates whose table would be too large share a finer one and are held to the same figures.
+
+| It must reach | Figure, measured by the runner |
+| --- | --- |
+| Flat | within 0.001 dB from 0 to 20 kHz, from 44.1 kHz and every higher rate |
+| Images, folding and noise | below -150 dB of full scale. 24 bit ends at -144 dB |
+| Delay | known exactly and taken out: the first sample out belongs to the moment of the first sample in |
+| Joins | two tracks of one rate run through it as one signal, so a gapless album stays gapless |
+
+These lie below what 24 bit can hold, so no other player can sound better at this point.
+
+**Filters never start from zero in the middle of the music.** An equalizer remembers the sound before, and one that
+begins empty at a join gives a thump. So a new take is warmed up before it is heard:
+
+- **After a change of the equalizer:** the new filter first runs, unheard, over the sound just before the change, until
+  its memory is as if it had always been on: as long as its slowest band needs to fall below -150 dB, at most 1 s. Then
+  old and new are faded into each other over 30 ms. A deck therefore also keeps the last second behind the play
+  position.
+- **After a seek:** the filters and the resampler start that much before the place asked for.
+- **From one track to the next:** nothing is reset. The filters hear one continuous signal.
+- **A test** compares the sound after a change with the same music played with the new setting from the start, on a
+  strong 30 Hz boost. The control starts the filter empty and must fail.
+
+*Keeps open:* playing speed, crossfeed, convolution and other effects with a memory: each states its warm-up.
+
 ## Where a wall could still stand
 
 | Wall | How high | What is left |
@@ -266,7 +359,8 @@ The user has one of two wishes: "follow the system" or "this device".
 | **Two songs of different rates in exclusive mode** need the device opened again | a short gap | convert the second one, the user's choice |
 | **DSD without conversion** needs DoP or a driver of its own | the format carries it; drivers decide | the first DSD step finds out |
 | **ASIO** has its own licence terms | not read yet | an output of its own if exclusive WASAPI is not enough |
-| **AAC** stays FFmpeg's | its joins are only as exact as its delay data | our own delay and padding handling around it; proven at that step |
+| **AAC** is unpacked by FFmpeg | low: it sees packets only. A file without delay data has to join by the usual delay of its encoder | our own MP4 reader and count around it |
+| **Rare formats** (WMA, TAK, TTA and the like) cannot lean on FFmpeg's file parsing | each needs a container reader of ours first | written one by one, when a format is wanted |
 | **The media host is Python** | a stopped Python delays commands, never sound | the engine plays on, also through the next track it already has |
 | **A seek or equalizer change takes the lead back** | a Visualizer that looked ahead must let go of about 0.5 s | the revision number |
 | **Linux timing** depends on the sound server | PulseAudio itself allows no exact bits | PipeWire directly |
