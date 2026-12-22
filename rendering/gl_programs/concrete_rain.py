@@ -33,7 +33,7 @@ vec3 dropLight(vec3 p, vec3 v, vec4 ra, vec4 rb) {
     vec3 sum = vec3(0.016, 0.018, 0.021);
     for (int i = 0; i < LAMPS; ++i) {
         vec3 to = LAMP[i].at - p; float far = length(to), c = max(dot(to / far, v), 0.0), c2 = c * c, c4 = c2 * c2, c16 = c4 * c4 * c4 * c4;
-        sum += LIT(i) * PI * pow(LAMP[i].size / far, 2.0) * (0.012 + 0.26 * c4 + 3.2 * c16 * c4) * (i == 3 || i == 6 ? 0.34 : 1.0) * (i < 4 ? ra[i] : rb[i - 4]);
+        sum += LIT(i) * PI * pow(LAMP[i].size / far, 2.0) * (0.008 + 0.16 * c4 + 3.2 * c16 * c4) * (i == 3 || i == 6 ? 0.34 : 1.0) * (i < 4 ? ra[i] : rb[i - 4]);
     }
     return sum;
 }
@@ -60,7 +60,7 @@ void main() {
     vec3 p = u_street_eye.xyz + ahead * away + side * (r.x - 0.5) * away / u_street_eye.w * 1.2; p.y += -away * tan(u_street_aim.y) + tall * (0.5 - fract(turn));
     if (p.y < 0.02) { hide(); return; }
     vec2 gust = p.xz * 0.35 + vec2(0.5, 0.2) * u_water.x; float curtain = smoothstep(0.25, 0.75, 0.65 * vnoise(gust) + 0.35 * vnoise(gust * 2.7 + 9.0));      // rain comes in curtains
-    float bold = mix(0.16, 1.30, pow(way_.x, 6.0)) * mix(0.46, 0.44, smoothstep(1.5, 6.0, away)) * mix(1.0, 0.55, smoothstep(12.0, 24.0, away)) * smoothstep(0.5, 6.0, away + 1.5) * mix(0.45, 1.25, curtain);
+    float bold = mix(0.16, 1.30, pow(way_.x, 6.0)) * mix(0.46, 0.44, smoothstep(1.5, 6.0, away)) * mix(1.0, 0.30, smoothstep(7.0, 20.0, away)) * smoothstep(0.5, 6.0, away + 1.5) * mix(0.45, 1.25, curtain);
     vec3 way = normalize(vec3(0.012 + 0.03 * (curtain - 0.5) + 0.060 * (way_.y - 0.5), -1.0, 0.01 + 0.03 * (way_.z - 0.5))), q = p - way * pace * mix(0.014, 0.040, r.z * r.z) * clamp(away / 5.0, 0.30, 1.6), v = p - u_street_eye.xyz; float far = length(v); v /= far;
     float thin = stroke(pixelOf(q), pixelOf(p), mix(0.00040, 0.00085, r.y) * mix(3.2, 2.0, smoothstep(1.5, 6.0, away)) * (1.0 + 0.10 * far) / far * u_street_eye.w * u_street_size.x);
     vec3 light = dropLight(p, v, vec4(1.0), vec4(1.0)) + vec3(0.0045, 0.0053, 0.0058) * (0.4 + 0.9 * way_.y); light = mix(light, dot(light, vec3(0.33)) * vec3(0.97, 1.0, 1.02), mix(0.85, 0.10, smoothstep(0.10, 0.55, light.r))) * min(1.0, 0.42 / max(light.r, 1e-4)); vLight = vec4(light * thin * shown * bold * (0.75 + 1.5 * u_pour.z * step(0.6, way_.z)) * smoothstep(0.7, 1.8, away) * clear(far), far);
