@@ -1,7 +1,7 @@
 """Voxel Sphere's surface on recorded music, voxel by voxel: python -m tools.visualizer_replay.sphere_zones --clip X.jsonl
 
 Replays whole songs through Sphere's production capture without a reset and asks of the *surface* (each of the shell's
-voxels, moved by the CPU mirror of the vertex stage: ``fragment_radial``, ``flow_state``) what a viewer would:
+voxels, moved by the CPU mirror of the vertex stage: ``fragment_radial``, ``cohort_flow``) what a viewer would:
 
 * how much of it one reaction moves, and in how many separate places (``area``, ``places``);
 * how soon it answers the song's own onsets, and how many of them (``lag``, ``answered``; ``by_chance`` is the share
@@ -57,110 +57,110 @@ def smoothstep(low, high, x):
 
 
 def zone_weights(directions):
-    """(voxels, zones): how high each voxel stands on every zone's mound (1: its peak), the shader's ``moundField``."""
+    """(voxels, shell zones): how high each voxel stands on every zone's dome (1: its peak), the shader's ``moundField``."""
     from widgets.spotify_visualizer.sphere_zones import MOUND_POWER, MOUND_REACH, ZONE_DIRECTIONS
 
     chord = np.sqrt(np.maximum(0.0, 2.0 - 2.0 * directions @ np.array(ZONE_DIRECTIONS).T))
     return np.maximum(0.0, 1.0 - chord / MOUND_REACH) ** MOUND_POWER
 
 
-def mounds(drives, weights):
-    """(frames, voxels) twice: how high the shell stands, every zone's mounds and the voice's alone (``moundField``)."""
-    from widgets.spotify_visualizer.sphere_zones import MOUND_RISE, VOICE_LANES, ZONE_LANES
+def home_dome(drives, toward):
+    """(frames, voxels): how high each voxel stands on the voice's domes, which stay where they are in the picture.
+    ``toward``: (frames, voxels, 3), the voxels as the camera sees them (``turned``)."""
+    from widgets.spotify_visualizer.sphere_zones import HOME, HOME_REACH, HOME_RISE, HOME_SEEN, SECOND_SIZE
 
-    stands = np.clip(np.asarray(drives, float), 0.0, 1.0) ** (4.0 * MOUND_RISE)
-    flanks = weights.T ** 4
-    voice = np.isin(np.array(ZONE_LANES), VOICE_LANES)
-    return np.minimum((stands @ flanks) ** 0.25, 1.0), np.minimum(((stands * voice) @ flanks) ** 0.25, 1.0)
+    drives = np.clip(np.asarray(drives, float), 0.0, 1.0)
+    out = np.zeros(toward.shape[:2])
+    for index, seen in enumerate(HOME_SEEN):
+        drive = drives[:, HOME + index, None]
+        size = 1.0 if index == 0 else SECOND_SIZE
+        reach = size * (HOME_REACH[0] + (HOME_REACH[1] - HOME_REACH[0]) * drive)
+        apart = ((toward - np.array(seen)) ** 2).sum(-1) / reach ** 2
+        out += (size * drive ** HOME_RISE * np.maximum(0.0, 1.0 - apart)) ** 4
+    return out ** 0.25
 
 
-def fragment_radial(drives, weights, polarity, strength, seeds):
-    """(frames, voxels) radial travel of the fragmentation, in shell radii: the mounds, and the blocks the hardest
-    hits throw clear."""
+def mounds(drives, weights, toward):
+    """(frames, voxels) twice: how high the shell stands, every place's domes and the voice's alone (``moundField``)."""
+    from widgets.spotify_visualizer.sphere_zones import HOME_HEIGHT, MOUND_HEIGHT, MOUND_RISE, SHELL_ZONES
+
+    stands = np.clip(np.asarray(drives, float)[:, :SHELL_ZONES], 0.0, 1.0) ** (4.0 * MOUND_RISE)
+    voice = home_dome(drives, toward)
+    height = (stands @ weights.T ** 4 + (voice * HOME_HEIGHT / MOUND_HEIGHT) ** 4) ** 0.25
+    return np.minimum(height, 1.0), np.minimum(voice, 1.0)
+
+
+def fragment_radial(drives, weights, polarity, strength, toward):
+    """(frames, voxels) radial travel of the fragmentation, in shell radii: the domes."""
+    from widgets.spotify_visualizer.sphere_zones import MOUND_FOLLOW, MOUND_HEIGHT
+
+    height, voice = mounds(drives, weights, toward)
+    follow = np.where(polarity > 0.0, 1.0, MOUND_FOLLOW + (1.0 - MOUND_FOLLOW) * np.clip(4.0 * voice, 0.0, 1.0))
+    return strength * MOUND_HEIGHT * height * follow
+
+
+def heap(lift, body, variation=0.0):
+    """(ranks,) twice: how far out each block of one column stands and half its width, the block itself first and the
+    ones under it after it (the shader's ``stands`` and ``halfExtent``), lifted ``lift`` radii on a ball grown to
+    ``body``."""
+    from rendering.quick.visualizer.implementations.sphere_voxel_geometry import VOXEL_HALF_EXTENT, VOXEL_SHELL_RADIUS
     from widgets.spotify_visualizer.sphere_zones import (
-        MOUND_FOLLOW, MOUND_HEIGHT, THROW_FAR, THROW_FROM, THROW_FULL, THROW_SHARE)
+        BLOCK_GROWTH, FILL_BLOCKS, FILL_INSET, FILL_STEP, FILL_WIDTH, MOUND_GROWTH)
 
-    height, voice = mounds(drives, weights)
-    own = np.mod(np.asarray(seeds) * 31.417 + 0.271, 1.0) >= 1.0 - THROW_SHARE
-    thrown = own * smoothstep(THROW_FROM, THROW_FULL, np.where(voice < height * 0.98, height, 0.0))
-    return strength * (height * MOUND_HEIGHT * np.where(polarity > 0.0, 1.0, MOUND_FOLLOW) + thrown * THROW_FAR)
-
-
-def block_shape(lift, extent):
-    """(half its width, its length over its width) of a block of half width ``extent`` lifted ``lift`` shell radii by its
-    dome: it grows with its lift and reaches back a little towards its foot (the shader's ``rooted``)."""
-    from widgets.spotify_visualizer.sphere_zones import MOUND_GROWTH, MOUND_ROOT, MOUND_ROOT_MOST
-
-    lift = np.asarray(lift, float)
-    half = extent * (1.0 + MOUND_GROWTH * np.clip(lift, 0.0, 1.0))
-    return half, 1.0 + np.minimum(2.0 * MOUND_ROOT_MOST * half, MOUND_ROOT * np.maximum(lift, 0.0)) / (2.0 * half)
+    rank = np.arange(FILL_BLOCKS + 1)
+    stands = np.maximum(0.0, np.minimum(lift - FILL_STEP * rank, (1.0 + lift) ** (1.0 - rank / FILL_BLOCKS) - 1.0))
+    half = VOXEL_HALF_EXTENT * (1.0 + variation) * (1.0 + BLOCK_GROWTH * (body - 1.0) + MOUND_GROWTH * stands)
+    whole = FILL_WIDTH * 0.5 / VOXEL_SHELL_RADIUS * (body + stands)
+    filled = 0.97 * half + (whole - 0.97 * half) * float(smoothstep(0.0, 0.12, body - 1.0 + lift))
+    behind = FILL_INSET * np.clip(1.0 - 10.0 * lift, 0.0, 1.0) * (rank > 0)
+    return body + stands - behind * body, np.where(rank > 0, filled, half)
 
 
-def voice_hue(body):
-    """The voice's hue (0..1) against a body of hue ``body``: the shader's ``voiceHue``."""
-    from widgets.spotify_visualizer.sphere_zones import VOICE_LEAN, VOICE_WARM
-
-    opposite = np.asarray(body, float) + 0.5
-    return np.mod(opposite + VOICE_LEAN * np.sin(2.0 * np.pi * (VOICE_WARM - opposite)), 1.0)
-
-
-def music_light(drives, weights, seeds):
+def music_light(drives, weights, seeds, toward):
     """What the shader's lights read, (frames, voxels) each: the voice at a block's place, the voice everywhere (the
     core, the same for all), the highs' glint."""
-    from widgets.spotify_visualizer.sphere_zones import GLINT_BLOCKS, GLINT_LANES, VOICE_LANES, VOICE_ZONES, ZONE_LANES
+    from widgets.spotify_visualizer.sphere_zones import GLINT_BLOCKS, GLINT_LANES, HOME, SHELL_ZONES, ZONE_LANES
 
-    drives, lanes = np.clip(np.asarray(drives, float), 0.0, 1.0), np.array(ZONE_LANES)
-    voice, highs = drives * np.isin(lanes, VOICE_LANES), drives * np.isin(lanes, GLINT_LANES)
-    own = np.mod(np.asarray(seeds)[:, None] * 91.7 + np.arange(len(lanes)) * 0.618034, 1.0) >= 1.0 - GLINT_BLOCKS
-    core = np.repeat(voice.sum(1, keepdims=True) / VOICE_ZONES, len(own), 1)
-    return mounds(drives, weights)[1], core, (highs[:, None] * own).max(2)
-
-
-def flow_selection(directions, seeds, zone, lane, density, amount):
-    """The shader's ``stableFlowSelection`` for one cohort."""
-    from widgets.spotify_visualizer.sphere_zones import FLOW_FAR, FLOW_NEAR, FLOW_REACH, ZONE_DIRECTIONS
-
-    x, y = directions[:, 0], directions[:, 1]
-    quadrant = (x < 0.0).astype(int) | ((y < 0.0).astype(int) << 1)
-    near = smoothstep(*FLOW_REACH, directions @ np.array(ZONE_DIRECTIONS[zone]))
-    admission = np.clip((FLOW_FAR + (FLOW_NEAR - FLOW_FAR) * near) * np.clip(density, 0, 1)
-                        * np.clip(amount, 0.25, 1.75), 0.0, 1.0)
-    return _picked(seeds, quadrant, lane, admission, x, y)
+    drives = np.clip(np.asarray(drives, float), 0.0, 1.0)
+    highs = drives[:, :SHELL_ZONES] * np.isin(np.array(ZONE_LANES[:SHELL_ZONES]), GLINT_LANES)
+    own = np.mod(np.asarray(seeds)[:, None] * 91.7 + np.arange(SHELL_ZONES) * 0.618034, 1.0) >= 1.0 - GLINT_BLOCKS
+    core = np.repeat(0.5 * drives[:, HOME:].max(1, keepdims=True), len(own), 1)
+    return mounds(drives, weights, toward)[1], core, (highs[:, None] * own).max(2)
 
 
-def _picked(seeds, quadrant, lane, admission, x, y):
-    pick = np.mod(seeds * 19.371 + quadrant * 0.271 + 0.137, 1.0)
-    selected = pick >= 1.0 - admission
-    lanes = np.floor(np.mod(seeds * 43.117 + quadrant * 0.193 + 0.419, 1.0) * 4.0).astype(int) & 3
-    return selected * (lanes == lane) * (0.82 + 0.18 * smoothstep(0.0, 0.16, np.minimum(np.abs(x), np.abs(y))))
+def in_cohort(directions, zone, density, amount):
+    """The voxels of one cohort: one piece of the shell around its zone (the shader's ``inCohort``)."""
+    from widgets.spotify_visualizer.sphere_zones import FLOW_REACH, ZONE_DIRECTIONS
+
+    fullness = float(np.clip(np.clip(density, 0.0, 1.0) * np.clip(amount, 0.25, 1.75), 0.0, 1.0))
+    apart = np.linalg.norm(directions - np.array(ZONE_DIRECTIONS[zone]), axis=1)
+    return apart < FLOW_REACH[0] + (FLOW_REACH[1] - FLOW_REACH[0]) * fullness
 
 
-def cohort_flow(cohort, selected, *, leave=True):
-    """(radial, base alpha) of one intake cohort (the outtake's replacement voxel only fades). ``leave``: the voxel
-    leaves its slot before it arrives from outside (the shader's ``intakeLeave``)."""
+def cohort_flow(cohort):
+    """(travel, size) of one intake cohort's piece: how far out it is, and how much of it there is to see (it grows from
+    nothing). An outtake's piece is a copy the base pass never moves: (0, 1)."""
+    from widgets.spotify_visualizer.sphere_zones import FADED_GROWS, FLOW_GROWN
+
+    if cohort.outtake:
+        return 0.0, 1.0
     progress, velocity = cohort.progress, cohort.velocity_accent
     gentle = progress * progress * (3.0 - 2.0 * progress)
     travel = gentle + (1.0 - (1.0 - progress) ** 1.7 - gentle) * 0.18 * velocity
-    if cohort.outtake:
-        return np.zeros_like(selected), 1.0 + (smoothstep(0.08, 0.72, travel) - 1.0) * (selected > 0.001)
     recoil = 0.15 * cohort.vocal_bounce * np.exp(-((progress - 0.70) / 0.115) ** 2)
     remaining = float(np.clip(1.0 - travel + recoil, 0.0, 1.2))
     floor = 0.018 + 0.042 * velocity
-    arrival = floor + (1.0 - floor) * smoothstep(0.02, 0.96 - 0.24 * velocity, progress)
-    arrival = arrival * (1.0 - smoothstep(1.0, 1.18, remaining))
-    if leave:
-        from widgets.spotify_visualizer.sphere_zones import INTAKE_LEAVE
-
-        if progress < INTAKE_LEAVE:
-            return np.zeros_like(selected), 1.0 - (selected > 0.001) * float(smoothstep(0.0, INTAKE_LEAVE, progress))
-        arrival = arrival * float(smoothstep(INTAKE_LEAVE, 2.0 * INTAKE_LEAVE, progress))
-    return selected * cohort.strength * remaining, 1.0 + (arrival - 1.0) * (selected > 0.001 if leave else selected)
+    arrival = floor + (1.0 - floor) * float(smoothstep(0.02, 0.96 - 0.24 * velocity, progress))
+    arrival = max(arrival, 0.5 * float(smoothstep(0.0, FLOW_GROWN, progress)))
+    arrival *= 1.0 - float(smoothstep(1.0, 1.18, remaining))
+    return cohort.strength * remaining, 1.0 - (1.0 - arrival) ** FADED_GROWS
 
 
 def turned(phases, directions, parameters):
     """(frames, voxels, 3): the shell's directions as the camera sees them (the shader's ``rotation`` and view pose)."""
-    axes = {"Reverse": (-0.21, -0.57, -0.29), "Y Clockwise": (0.0, 0.57, 0.0), "Y Counterclockwise": (0.0, -0.57, 0.0)}
-    angles = np.asarray(phases, float)[:, None] * np.array(axes.get(parameters["sphere_spin_direction"], (0.21, 0.57, 0.29)))
+    from widgets.spotify_visualizer.sphere_zones import SPIN_AXES, SPIN_DEFAULT
+
+    angles = np.asarray(phases, float)[:, None] * np.array(SPIN_AXES.get(parameters["sphere_spin_direction"], SPIN_DEFAULT))
     x, y, z = np.broadcast_to(directions.T[:, None], (3, len(angles), len(directions)))
 
     def spin(first, second, angle):
@@ -209,36 +209,36 @@ class Surface:
     """The shell's motion over a run of frames: ``radial`` (fragmentation plus intake) and ``alpha``, (frames, voxels).
     ``fragments`` is what the zones ask for; ``radial`` what is drawn, eased before the picture's edge (``eased``)."""
 
-    def __init__(self, states, *, weights=None, select=None, leave=True, body_ceiling=None, eased=True):
+    def __init__(self, states, *, body_ceiling=None, eased=True):
         from widgets.spotify_visualizer.sphere_frame_runtime import body_top
-        from widgets.spotify_visualizer.sphere_zones import ZONE_LANES
 
         self.centres, self.directions, seeds, polarity = shell()
         parameters = states[0].parameters
         strength = float(parameters["sphere_fragment_strength"])
         scale = 0.88 + 0.42 * float(np.clip(parameters["sphere_particle_distance"], 0.0, 4.5))
         amount = float(parameters["sphere_particle_amount"])
-        weights = zone_weights(self.directions) if weights is None else weights
-        select = flow_selection if select is None else select
+        weights = zone_weights(self.directions)
         self.drives = np.array([state.section_drives for state in states])
-        self.fragments = fragment_radial(self.drives, weights, polarity, strength, seeds)
-        self.lights = music_light(self.drives, weights, seeds) if self.drives.shape[1] == len(ZONE_LANES) else None
+        self.toward = turned([state.rotation_phase for state in states], self.directions, parameters)
+        self.fragments = fragment_radial(self.drives, weights, polarity, strength, self.toward)
+        self.lights = music_light(self.drives, weights, seeds, self.toward)
         self.flow = np.zeros_like(self.fragments)
         self.alpha = np.ones_like(self.fragments)
         chosen: dict = {}
         if bool(parameters["sphere_fade_incoming_blocks"]):
             for index, state in enumerate(states):
                 for cohort in state.particle_cohorts:
-                    key = (cohort.section, cohort.lane, cohort.density)
+                    key = (cohort.section, cohort.density)
                     if key not in chosen:
-                        chosen[key] = select(self.directions, seeds, cohort.section, cohort.lane, cohort.density,
-                                             amount)
-                    radial, alpha = cohort_flow(cohort, chosen[key], leave=leave)
-                    self.flow[index] = np.maximum(self.flow[index], radial * scale)
-                    self.alpha[index] = np.minimum(self.alpha[index], alpha)
+                        chosen[key] = in_cohort(self.directions, cohort.section, cohort.density, amount)
+                    travel, size = cohort_flow(cohort)
+                    if cohort.outtake:
+                        continue
+                    travel = max(travel * scale, 1.0e-5)
+                    mine = chosen[key] & ((self.flow[index] == 0.0) | (travel < self.flow[index]))
+                    self.flow[index][mine], self.alpha[index][mine] = travel, size
         self.size = np.array([state.size_pulse for state in states])
         self.body = np.linalg.norm(self.centres, axis=1) * (1.0 + self.size[:, None])
-        self.toward = turned([state.rotation_phase for state in states], self.directions, parameters)
         self.perspective = float(parameters["sphere_perspective_strength"])
         asked = self.fragments + self.flow
         self.by_room = {name: asked if not eased else
@@ -361,7 +361,7 @@ def _follow_lag(signal, motion, reach=27):
 
 
 def vocal_measures(size, pcm) -> dict:
-    """The voice's own places: the quarter of the shell that follows the PCM voice best (found per song with
+    """The voice's own places: the quarter of the ball as the viewer sees it (``in_the_picture``) that follows the PCM voice best (found per song with
     hindsight, the same way whatever the zones are), scored on the voice and while the bass is loud."""
     voice, bass = smooth(pcm[:, 0], 4.0), smooth(pcm[:, 1], 4.0)
     moved = np.array([smooth(column, 4.0) for column in size.T])
@@ -381,6 +381,13 @@ def vocal_measures(size, pcm) -> dict:
     rest = voice[:-lagged] - np.polyval(np.polyfit(bass[:-lagged], voice[:-lagged], 1), bass[:-lagged])
     out["voice_r_free"] = float(np.corrcoef(rest, clean)[0, 1])
     return out
+
+
+def in_the_picture(values, toward):
+    """(frames, voxels) of the shell -> the same at places that stand still in the picture: the shell's own directions
+    held against the camera, each taking the voxel nearest to it in that frame."""
+    held = toward[0]
+    return np.array([row[np.argmax(held @ seen.T, axis=1)] for row, seen in zip(values, toward)])
 
 
 def _contrast(values):
@@ -428,9 +435,9 @@ def measure(surface: Surface, facts) -> dict:
     marks = np.sort(np.concatenate([marks for _level, marks in facts["parts"].values()]))
     out["locked"], out["locked_ms"] = _locked(marks, rise)
     if facts.get("pcm") is not None:
-        out.update(vocal_measures(size, facts["pcm"]))
+        out.update(vocal_measures(in_the_picture(size, surface.toward), facts["pcm"]))
     # The lights (Inner Glow, Edge Glints): the core against the song's voice, the glints against its highs.
-    if surface.lights is not None and facts.get("pcm") is not None:
+    if facts.get("pcm") is not None:
         core, glint = surface.lights[1][:, 0], surface.lights[2].mean(1)
         out["core_r"], out["core_ms"] = _follow_lag(smooth(np.array(facts["pcm"])[:, 0], 4.0), smooth(core, 4.0))
         highs = facts["parts"]["high"][1]
@@ -507,12 +514,13 @@ def measure(surface: Surface, facts) -> dict:
     third = frames // 3
     out["late"] = _contrast(mean[-third:]) / max(1e-9, _contrast(mean[:third]))
     out["song_late"] = _contrast(envelope[-third:]) / max(1e-9, _contrast(envelope[:third]))
-    # Smoothness: what is seen (a voxel hidden at its launch may move freely).
-    seen = np.minimum(surface.alpha[1:], surface.alpha[:-1]) > 0.10
+    # Smoothness: what is seen. A piece on its way home appears out there anew, while its place on the ball stays filled.
+    launched = (surface.flow[1:] > 0.2) & (surface.flow[:-1] < 0.1)
+    seen = (np.minimum(surface.alpha[1:], surface.alpha[:-1]) > 0.10) & ~launched
     steps = np.abs(np.diff(surface.radial, axis=0)) * seen
     jerk = np.abs(np.diff(surface.fragments, n=3, axis=0))
     out.update(step_max=float(steps.max()), step_p999=float(np.percentile(steps, 99.9)),
-               jerk_p999=float(np.percentile(jerk, 99.9)), pop_max=float(np.abs(np.diff(surface.alpha, axis=0)).max()),
+               jerk_p999=float(np.percentile(jerk, 99.9)), pop_max=float((np.abs(np.diff(surface.alpha, axis=0)) * ~launched).max()),
                travel_p99=float(np.percentile(size, 99)), travel_mean=float(size.mean()))
     return out
 

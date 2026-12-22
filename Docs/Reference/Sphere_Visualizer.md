@@ -35,86 +35,81 @@ The operator asked for faster reactions "in more targeted zones across its surfa
 outside of rare cases)", smooth and never pinned, with vocals always first. `sphere_zones.py` owns the zones,
 `sphere_frame_runtime.py` what they do, `sphere_voxel.py`'s vertex shader how the shell joins them.
 
-- **32 places** spread over the whole shell replace the eight octants (`uSectionDrives[32]`, record schema version 2).
-- **A loud place is a dome growing out of the ball** (sixth round, `moundField`): highest in its middle, the ring of
-  blocks beside it about 60 % as high, the next about 30 %, nothing 0.60 of the radius away. Where two meet the higher
-  one leads, so there is no seam and no pile-up. The height is the block's travel, on a curve that lets the middle of
-  the voice's range move as visibly as its peaks (`MOUND_RISE`). A lifted block is still a block: along its nearest
-  lattice axis it is at most 1.5 times as long as wide, always a straight cuboid, and it grows a little with its lift
-  (`MOUND_GROWTH`), so a spreading dome stays closed. Calmer blocks (negative radial polarity) rise 0.9 of the way. Only
-  the hardest hits that are not the voice's throw a quarter of their crest's blocks clear. The blocks grow with the
-  body, so a loud ball stays whole.
-- **The voice has a hue of its own** (`voiceHue`): the one opposite the preset's body colour (the fill, or the middle of
-  the rainbow over the ball now), leaned up to 36 degrees towards amber, fully saturated; a body without a hue is
-  answered in amber. So it is warm against a cool ball and cool against a warm one, and turns with a drifting rainbow
-  without a jump. It is the block's own colour, so light, edges, cel shading and the mirror's tint treat it as any
-  other, and it comes in only from about a third of a place's height. Every other crest deepens in its own hue. White is
-  the tracer's alone.
+- **30 places on the shell and two in the picture** replace the eight octants (`uSectionDrives[32]`, record schema
+  version 2).
+- **A loud place is a dome growing out of the ball** (`moundField`): highest in its middle, the ring of blocks beside it
+  about 60 % as high, the next about 30 %, nothing 0.60 of the radius away. Where two meet the higher one leads, so
+  there is no seam and no pile-up. Calmer blocks (negative radial polarity) rise 0.9 of the way.
+- **The ball is solid** (seventh round): under each of the 278 shell blocks stand six more (`build_voxel_instances`,
+  `aInstanceFill`, 1946 instances), so a raised column is filled from its foot to its top and no window, slit or pinhole
+  opens. They are as wide as their share of the ball there. On a calm ball only the lowest is drawn, hidden behind its
+  block. No block is stretched and none is thrown clear.
+- **The voice has one home** (seventh round, `HOME_SEEN`): a round dome that stays where it is in the picture, beside
+  the middle and facing the viewer, while the ball turns under it. It widens and rises with the singing, so blocks join
+  and leave at its edge and it never goes anywhere. It sinks between syllables without blinking (`_SWELL_FALL_S`), eases
+  off under a held note and tires a little while it stands high (`_HOME_TIRES`). Louder music around the voice makes it
+  reach further, and a soft voice still shows in it (`_SUNG_SOFT`). A very hard onset over a home that already stands
+  high opens a smaller second place, at most once in 15 s.
+- **The voice has one warm colour family**: amber where it begins, gold, nearly white at its strongest, always luminous
+  and opaque. The edge to the body goes through a pale light, never through olive, brown or pink. On a body that is warm
+  itself the home starts near white. Every other crest deepens in its own hue. White is the tracer's alone.
 - **Up at once, home over several pictures:** a place's drive loses at most 16 % in a logical frame (`_ZONE_HOME_S`), so
   a dome sinks into the ball over about five pictures at 24 a second; the way up is not touched by it, and rises at most
   `_ZONE_STEP` a frame.
 - **Five lanes** of the analysis spectrum own them, chosen by frequency so a changed block size keeps a lane's music
-  (`lane_bands`): low (below 240 Hz) 5 places, voice (240-820 Hz) 8, vowel (820-2700 Hz) 8, snap (2.7-6.2 kHz) 6, air 5.
-  Sizes were read at Sphere's own 512-sample block. A 128-sample block cannot tell the voice lane from the bass: that
-  lane then rests and the vowel lane alone carries the singing.
+  (`lane_bands`): low (below 240 Hz) 7 places, mid (240-820 Hz) 8, vowel (820-2700 Hz) the voice's two, snap (2.7-6.2
+  kHz) 8, air 7. Sizes were read at Sphere's own 512-sample block. A 128-sample block cannot tell the mid lane from the
+  bass: that lane then rests and the vowel lane alone hears the singing.
 - **Each lane hears its own onsets** and answers on the same logical frame in one place; its next onset takes the next
   place of its walk that nothing moving touches. A louder lane makes the others yield part of their size, the voice
-  lanes least; no lane's gap blocks another's, so a kick never takes the voice's turn.
-- **Vocals** also hold two places per phrase: they rise with the singing, follow its level, ease home during a long held
-  note and move on at the next phrase. The singing then spreads over the voice's other six vowel places, pair after
-  pair (`_spread_voice`): each pair rises quickly once the one before it stands clearly above it, moves with the voice's
-  peaks and eases off just after it, so loud singing opens and closes the ball syllable by syllable. Louder music around
-  the voice makes all eight reach further. A pair that has been out for 1.2 s goes home and rests before it may rise
-  again, so singing without a rest never holds a place out. While the loudness falls every raised place goes home
-  sooner.
+  least; no lane's gap blocks another's, so a kick never takes the voice's turn.
 - **A full band striking together** keeps the voice's places and the strongest other one at full size, or the voice's
-  alone when the voice truly strikes with it (at least a quarter as hard as the strongest); the rest answer at a tenth
+  alone when the voice truly strikes with it (at least a quarter as hard as the strongest); the rest answer at a fifth
   of theirs, which gives the voice the room. A bass hit that only leaks into the voice's bands keeps its place.
 - **Big moments** (at least four lanes at once in a loud passage, at most one in six seconds) may still move two to
   three times as much of the shell as an ordinary hit.
 - **The body** follows the absolute loudness on one always rising curve (`_BODY_CURVE`), up within 0.15 s and down over
-  0.5 s, so it is large at the crests, small in quiet passages and no beat pulse. The other places breathe a little with
-  a crest too. The passage intensity it used before is full from loudness ~10.7 and held the body at its ceiling for
+  0.5 s, so it is large at the crests, small in quiet passages and no beat pulse. Loudness alone moves no
+  place. The passage intensity it used before is full from loudness ~10.7 and held the body at its ceiling for
   70-96 % of eight of the nine recordings.
 - **Never pinned:** zone drives end in a soft top (0.86) and leave it at once. The body's top is 1.45 times the old one
   (0.609 at full Size Response, `body_top`, the same bound as the renderer's `SPHERE_MAX_SIZE_PULSE`) and only the very
   loudest music nears it. Expanded keeps its size and lets those peaks use the spare height.
-- **Particles** come mostly from around the struck zone. A block travels whole or not at all, and an intake block fades
-  out of its slot before it arrives from outside, so none pops.
+- **Particles** travel as one closed piece of the shell, two blocks thick (`inCohort`), towards a free place of the lane
+  that sent them, beside the dome its sound raised. A piece grows from nothing to nearly its whole size in the first
+  seventh of its way (`FLOW_GROWN`), and the blocks under the place it belongs to stand in for it meanwhile, so no hole
+  and no trail of specks.
 - **Inside the picture:** the vertex stage eases outward travel off before the picture ends (`easedTravel`; `uRoom`, the
   way to the card's edge, or with Scene Overflow to the end of the scene target or the window, whichever is nearer) and
   lets a block coming straight at the camera travel only 0.6 radii more, so none is cut and none fills the view. Every
-  block has its own share of that way, so they never line up at it. A fading block shrinks with its fade and is solid
-  for most of it: small, never a dark speck.
+  block has its own share of that way, so they never line up at it.
 - **Three lights, off by default** (operator 2026-12-22: "help show reactivity in multiple ways"), each its own part of
   the music, read from the same zone drives and body growth as the motion, so as quick and as smooth (`musicLight`):
-  **Inner Glow** (`uInnerGlow`), a warm core that follows the voice and shines through the gaps while the singing places
-  glow themselves; **Edge Glints** (`uEdgeGlints`), the snap and air places flashing on the edges of a tenth of all
+  **Inner Glow** (`uInnerGlow`), a warm core that follows the voice and shines through the gaps while the voice's home
+  glows itself; **Edge Glints** (`uEdgeGlints`), the snap and air places flashing on the edges of a tenth of all
   blocks each, scattered over the ball; **Body Light** (`uBodyLight`), a rim and key light that grow with the body, over
   blocks that shade one another where they meet. At 0 the picture is the old one to the pixel. The preset Ember Heart is
   made for them.
 - Every size is a fixed function of the music now playing; nothing is learned from the track.
 
 `python -m tools.visualizer_replay.sphere_zones --clip PATH` measures all of this on a recording (today's production DSP
-on the recording's own PCM; `--recorded-lanes` for the stored, quieter lanes). Measured on nine whole songs, before to
-after (sixth round, 2026-12-22): one reaction moves a median 22-25 % to 13-16 % of the shell, its largest single place
-13 % to 6 %, the largest 5 % of reactions 27 % to 25-30 %; onsets are answered at 11-33 ms to 11 ms (90 % within 122-156
-to 33-56 ms); the voice's places follow the PCM voice at r 0-0.42 to 0.52-0.85, and while the bass is loud at r
-0.01-0.33 to 0.58-0.82; no place stays out longer than 1.6 s; the ball's outline follows the loudness at r 0.51-0.80
-(0.09-0.69 before); the largest step of a block between two frames is 0.37 radii (1.59 before); a block was cut by the
-picture's edge in up to 44 % of the frames and now in none, kept to the card or Expanded; the body's loud end is larger
-than before on all nine and follows the loudness at r 0.78-0.97 (0.18-0.85 before, a second late); it is near its
-ceiling at most 2 % of a song.
+on the recording's own PCM; `--recorded-lanes` for the stored, quieter lanes). Measured on nine whole songs, before the
+zones to now (seventh round, 2026-12-22): one reaction moves a median 22-25 % to 10-12 % of the shell, its largest
+single place 13 % to 6-7 %; onsets are answered at 11-33 ms to 11 ms (90 % within 122-156 to 33-67 ms); the largest step
+of a block between two frames is 0.32 radii (1.59 before); no block is cut by the picture's edge. The voice is now
+scored at places that stand still in the picture: they follow the PCM voice at r 0.57-0.81, 11-22 ms behind it (sixth
+round: 0.58-0.83, 44-89 ms), and at r 0.46-0.77 while the bass is loud (0.52-0.83).
 
-Known costs, open to the operator's eye. In the loudest third of a song a block stands out by 0.15-0.22 radii on average
-(0.07-0.14 in the fifth round, 0.19-0.32 in the fourth), and under loud bass the voice's places travel 0.22-0.46
-(0.18-0.41 and 0.33-0.77), which is below the version before the zones on seven of nine songs, whose places took a
-quarter of the ball each. On "nightsolong" 90 % of the onsets show within 56 ms (44 in the fourth round) and on
-"growingpains" within 33 (22). The sharpest change of a block's speed is about a tenth larger than in the fourth round
-(the quicker way up). A dome standing right on one of the shell's flat lattice faces can still show a gap beside its
-foot. On the quieter recorded lanes 53-98 % of the onsets are answered and the voice is followed at r 0.50-0.78, as in
-the fourth round. The logical step costs about 27 us more than before the zones (85 to 111 us on two recorded songs,
-interleaved, on a machine others were using); the vertex stage's GPU time is not measured yet.
+Known costs, open to the operator's eye. The ball away from the voice is much calmer than in the sixth round: 11-17 % of
+it is out at a time (38-54 %), and in the loudest third of a song a block stands out by 0.05-0.07 radii on average
+(0.15-0.22). The voice's quarter of the picture travels 0.10-0.13 radii under loud bass (0.16-0.25), because one place
+carries it. A voice that never pauses keeps its home up: on "dontyouseemetrying" it stays above 0.3 for 25 s, moving all
+the while and never longer than 0.34 s near its highest on any song. Onset p90 is 67 ms on "cindarellaman" (44) and 56
+ms on "nightsolong" (56), 33-44 ms on the others. On the quieter recorded lanes the voice is followed at r 0.41-0.61
+(0.50-0.78) and moves little. The logical step costs 13-14 us more than before the zones (91 to 104 and 86 to 100 us on
+two recorded songs, interleaved on a quiet machine). Seven times the instances are sent; whole offscreen draws with
+their read-back did not separate the two rounds from their own spread (5.2-7.7 ms against 5.7-9.1), so the vertex
+stage's GPU time still needs a timer query.
 
 ## Consolidated Sphere event/cohort investigation
 
@@ -123,10 +118,10 @@ The five September 10 incidents about silent intakes, density, velocity and corn
 is **source active ≠ live acoustic energy ≠ transient confidence ≠ particle population ≠ per-cohort speed**. A new
 cohort needs current pre-AGC energy and a qualified event, not a stale playing flag or held gate. Shared event
 confidence may saturate at 1.0 and cannot alone set maximum velocity; local onset contrast/flux accents and stable
-per-cohort launch state own travel. Passage loudness is not population authority. Each voxel keeps a stable seed rank;
-the struck zone only admits more of the voxels around it, without re-ranking the entire shell. New events must not
-teleport or accelerate existing cohorts. Specific historical threshold/population percentages are evidence, not
-immutable operator-curated preset defaults.
+per-cohort launch state own travel. Passage loudness is not population authority. Each voxel keeps a stable seed rank; a
+cohort takes the voxels around one free place of its lane, more of them the fuller it is, without re-ranking the shell.
+New events must not teleport or accelerate existing cohorts. Specific historical threshold/population percentages are
+evidence, not immutable operator-curated preset defaults.
 
 ## Isolation / ownership contract
 
@@ -145,7 +140,7 @@ retain migration.
 | Logical fragment/flow response | `fragment_interpolation_enabled`, `incoming_density_response_enabled`, `incoming_transient_velocity_enabled`, `particle_outtake_enabled`, `vocal_response` | Section easing and immutable cohort density, event velocity, intake/outtake direction and vocal recoil |
 | Logical body/tracer motion | `size_response`, `light_tracer_enabled`, `base_rotation_speed`, `rotation_speed` | Body growth, event-stepped tracer travel, continuous base rotation and musical velocity reaction |
 | Voxel transform | `fragment_strength`, `particle_distance`, `particle_amount`, `perspective_strength`, `voxel_size_variation`, `fade_incoming_blocks` | The same hero/shadow vertex transform; bounded section displacement, travel/population, projection, cube size and replacement fade |
-| Surface material | `fill_color`, `edge_color`, `tracer_color`, `edge_weight`, `gloss`, `specular`, `light_direction`, `cel_shading`, `depth_shading_enabled`, `depth_shading_strength` | Literal independent RGBA, face lighting, edge thresholds, tracer colour, cel quantization and rear-depth luminance; audio does not recolour the material |
+| Surface material | `fill_color`, `edge_color`, `tracer_color`, `edge_weight`, `gloss`, `specular`, `light_direction`, `cel_shading`, `depth_shading_enabled`, `depth_shading_strength` | Literal independent RGBA, face lighting, edge thresholds, tracer colour, cel quantization and rear-depth luminance; of the music only the voice's home recolours blocks |
 | Music lights | `inner_glow`, `edge_glints`, `body_light` | Light added by the voice, the highs and the loudness, from the zone drives and the body's growth; each 0 leaves the material alone |
 | Rainbow | `taste_the_rainbow_enabled`, `taste_the_rainbow_surfaces`, `taste_the_rainbow_edges`, `taste_the_rainbow_speed`, `taste_the_rainbow_extent` | Independent surface/edge switches, phase speed and spatial hue extent; canonical `0.05` / `0.22` preserve the accepted field |
 | Shared source analysis | `bar_count`, `audio_block_size`, `adaptive_sensitivity`, `sensitivity`, `dynamic_floor`, `manual_floor`, `input_gain`, `transient_clamp`, `analysis_notch_positions` | Analysis band count, PCM block size, FFT sensitivity/floor/gain, transient clamp and exact two selected frequency splits |
@@ -365,6 +360,11 @@ differ from the first long phrase on (frame 214; peaks: flat low bed 0.691 to 0.
 **Re-recorded the same day for the sixth round:** a place rises quicker (follower 0.030 to 0.017 s, at most 0.13 a
 frame) and falls no faster than `_ZONE_HOME_S` lets it, so every frame with a drive differs; no cohort, tracer, rotation
 or body value does.
+
+**Re-recorded the same day for the seventh round:** the voice's drives are its home and its second place (30 and 31)
+instead of eight places on the shell, the other lanes' places are dealt anew over 30 zones, and a cohort names the free
+place it flies to. Highest drive per segment: vocals 0.597 to 0.623, big hit 0.825 to 0.728, sustained 0.742 to 0.710,
+flat low bed 0.710 to 0.663, the rest within 0.023. No tracer, rotation or body peak changes.
 
 Presets are authored content and never tested against (operator 2026-10-04). Every case is wholly test-owned:
 its resolved Sphere settings are frozen in the historical reference and replayed unchanged even when using `--write`.

@@ -95,6 +95,16 @@ def build_voxel_shell_instances(
     return np.ascontiguousarray(points, dtype=np.float32).reshape(-1)
 
 
+def build_voxel_instances() -> np.ndarray:
+    """What is drawn: every shell voxel, and then under each of them its ``FILL_BLOCKS`` more, nearest first (one more
+    number: 0 the voxel itself, 1.. the one under it). The shell comes first, so what lies under it costs no pixel."""
+    from widgets.spotify_visualizer.sphere_zones import FILL_BLOCKS
+
+    shell = build_voxel_shell_instances().reshape(-1, VOXEL_INSTANCE_STRIDE_FLOATS)
+    rows = [np.column_stack((shell, np.full(len(shell), float(rank)))) for rank in range(FILL_BLOCKS + 1)]
+    return np.ascontiguousarray(np.concatenate(rows), dtype=np.float32).reshape(-1)
+
+
 __all__ = [
     "VOXEL_HALF_EXTENT",
     "VOXEL_INSTANCE_STRIDE_FLOATS",
@@ -102,5 +112,6 @@ __all__ = [
     "VOXEL_SHELL_THICKNESS",
     "VOXEL_VERTEX_STRIDE_FLOATS",
     "build_voxel_cube_mesh",
+    "build_voxel_instances",
     "build_voxel_shell_instances",
 ]

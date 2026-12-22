@@ -120,10 +120,10 @@ def test_voxel_renderer_is_sectional_audio_geometry_not_time_motion() -> None:
     from rendering.quick.visualizer.implementations.sphere_voxel import _VERTEX_SOURCE
     from widgets.spotify_visualizer.sphere_zones import ZONE_COUNT
     assert f"uSectionDrives[{ZONE_COUNT}]" in _VERTEX_SOURCE
-    assert "moundField(direction)" in vertex
+    assert "moundField(direction, toward)" in vertex
     assert "* uFragmentStrength" in vertex
     assert "uBars[64]" not in source.split("_FRAGMENT_SOURCE", 1)[0]
-    assert "direction * radial" in vertex
+    assert "direction * (stands" in vertex
     assert "aRadialPolarity" in vertex
     assert "uRotationPhase" in source
     assert "uRotationDrive" not in source
@@ -984,20 +984,13 @@ def test_light_tracer_is_optional_event_owned_and_uses_connected_ribbon() -> Non
     assert "ribbonWidth" in source and "tailLength" in source
     assert "tracerHead" not in source
 
-def test_incoming_population_rank_is_stable_and_cohorts_partition_the_population() -> None:
+def test_a_cohort_is_one_stable_piece_of_the_shell() -> None:
     source = (ROOT / "rendering/quick/visualizer/implementations/sphere_voxel.py").read_text(encoding="utf-8")
-    stable = source.split("float stableFlowSelection", 1)[1].split("float cohortTravel", 1)[0]
-    # The cohort comes home around the zone its sound struck, a few blocks from everywhere.
-    assert "dot(direction, struck)" in stable and "float admission = mix(" in stable
-    assert "admission *= clamp(densityScale, 0.0, 1.0)" in stable
-    assert "aInstanceSeed * 19.371" in stable and "float(quadrant) * 0.271" in stable
-    assert "+ float(dominant)" not in stable
-    assert "uIncomingPreviousSection" not in stable
-    assert "uIncomingBlend" not in stable
-    assert "stableLane == (lane & 3)" in stable
-    assert "aInstanceSeed * 43.117" in stable
-    # A block travels whole or not at all: a half-chosen one slid outward while it still showed.
-    assert "float selected = step(1.0 - admission, pick)" in stable
+    stable = source.split("bool inCohort", 1)[1].split("float cohortTravel", 1)[0]
+    # Chosen by where a block sits alone: never by chance, by time or by the frame's aggregate fields.
+    assert "clamp(uCohortDensity[i], 0.0, 1.0)" in stable and "uParticleAmount" in stable
+    for other in ("aInstanceSeed", "uCohortProgress", "uIncomingPreviousSection", "uIncomingBlend"):
+        assert other not in stable
 
     # Particle motion is cohort-owned: nothing in the shader reads the frame's aggregate fields.
     assert "incomingField" not in source
@@ -1337,7 +1330,7 @@ def test_particle_cohorts_are_bounded_independent_and_keep_progress_when_new_eve
     assert len(frame.particle_cohorts) <= sphere_runtime._PARTICLE_COHORT_COUNT == 4
 
 
-def test_particle_outtake_direction_is_captured_at_launch_and_replacement_crossfade_is_renderer_owned() -> None:
+def test_particle_outtake_direction_is_captured_at_launch_and_its_motion_is_renderer_owned() -> None:
     render_state, sphere_frame_runtime = _load_plain_visualizer_modules()
 
     reactive = render_state.VisualizerEnergyState(bass=0.40, mid=0.56, high=0.33, overall=0.46)
@@ -1363,10 +1356,9 @@ def test_particle_outtake_direction_is_captured_at_launch_and_replacement_crossf
 
     shader = (ROOT / "rendering/quick/visualizer/implementations/sphere_voxel.py").read_text(encoding="utf-8")
     assert "float cohortTravel(float progress, float velocityAccent)" in shader
-    assert "float replacementFade = smoothstep(0.08, 0.72, travel)" in shader
     assert "uRenderPass == 1" in shader
-    assert "radial += outtakeRadial * flowScale" in shader
-    assert "arrivalFade = outtakeAlpha" in shader
+    assert "float gone = uRenderPass == 1 ? outtakeRadial : intakeRadial" in shader
+    assert "float arrivalFade = uRenderPass == 1 ? outtakeAlpha" in shader
     assert "float fadeEnd = mix(0.96, 0.72, velocity)" in shader
     assert "float excursionFade = 1.0 - smoothstep(1.00, 1.18, remaining)" in shader
     assert "sphere_particle_outtake_enabled" not in shader
@@ -1537,7 +1529,7 @@ def test_without_a_cohort_in_flight_nothing_is_said_to_travel() -> None:
 def test_blocks_travel_only_in_cohorts_and_a_sphere_without_one_is_whole() -> None:
     source = (ROOT / "rendering/quick/visualizer/implementations/sphere_voxel.py").read_text(encoding="utf-8")
     vertex = source.split('_VERTEX_SOURCE = f"""', 1)[1].split('_FRAGMENT_SOURCE', 1)[0]
-    drawn = vertex.split("float stableFlowSelection", 1)[1]
+    drawn = vertex.split("bool inCohort", 1)[1]
     for aggregate in ("uIncomingDrive", "uIncomingDensity", "uIncomingSection", "uIncomingPreviousSection",
                       "uIncomingBlend"):
         assert aggregate not in drawn
