@@ -382,7 +382,28 @@ def resolve_header_colors(
     )
 
 
+class ReadsThemeColours:
+    """A card's model with colours it asks the active theme for whenever they are read. They are in neither its config nor
+    its style, so a theme that differs in nothing else would never be drawn: ``apply_theme_projection`` is how the family
+    binder tells it."""
+
+    THEME_COLOURS: tuple[str, ...] = ()
+    _told_colours: tuple[int, ...] | None = None
+
+    @property
+    def theme_projection(self) -> tuple[int, ...]:
+        return tuple(getattr(self, name).rgba() for name in self.THEME_COLOURS)
+
+    def apply_theme_projection(self, projection: tuple[int, ...]) -> bool:
+        if projection == self._told_colours:
+            return False
+        self._told_colours = projection
+        self.stateChanged.emit()
+        return True
+
+
 __all__ = [
+    "ReadsThemeColours",
     "RgbaTuple",
     "as_rgba",
     "as_tuple",

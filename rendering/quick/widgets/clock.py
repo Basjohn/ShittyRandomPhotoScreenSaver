@@ -30,6 +30,7 @@ from widgets.clock_ticker import GlobalClockTicker, get_global_clock_ticker
 from widgets.timezone_utils import resolve_timezone
 
 from .theme_projection import (
+    ReadsThemeColours,
     drawn_card_corners,
     resolve_soft_text_shadow,
     resolve_card_surface_colors,
@@ -560,7 +561,7 @@ def clock_config_with_size_payload(
     return replace(config, font_size=max(8, font_size))
 
 
-class ClockPresentationModel(QObject):
+class ClockPresentationModel(ReadsThemeColours, QObject):
     """One stable presentation-oriented model per logical Clock instance.
 
     Two semantic notify epochs: ``timeChanged`` carries the once-per-second
@@ -570,6 +571,7 @@ class ClockPresentationModel(QObject):
     depend on config (display mode), never on ``timeChanged``.
     """
 
+    THEME_COLOURS = ("separatorColor",)
     stateChanged = Signal()
     timeChanged = Signal()
     customGeometryChanged = Signal()

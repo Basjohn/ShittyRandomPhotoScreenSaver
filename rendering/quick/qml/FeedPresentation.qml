@@ -348,14 +348,14 @@ OverlayWidget {
                 && !feedRoot.customLayoutInputBlocked
 
             // Header accessory hover, identical across Reddit, Gmail, Games You
-            // Follow and FEEDS: a white frame and a full-opacity white glyph.
+            // Follow and FEEDS: a frame and a full-opacity glyph in ``hoverColor``.
             Rectangle {
                 objectName: "feedRefreshHoverFrame"
                 anchors.fill: parent
                 radius: 6.0
                 color: "transparent"
                 border.color: refreshHover.hovered && refreshTarget.canActivate
-                    ? "white" : "transparent"
+                    ? feedRoot.hoverColor : "transparent"
                 border.width: refreshHover.hovered && refreshTarget.canActivate
                     ? feedRoot.scaleAwareChildStrokeWidth(1.5, Math.min(
                         feedRoot.childWidthScale("refresh"),
@@ -379,6 +379,7 @@ OverlayWidget {
                 hovered: refreshHover.hovered
                 canActivate: refreshTarget.canActivate
                 glyphColor: feedRoot.feedModel.headerTextColor
+                hoverColor: feedRoot.hoverColor
                 fontFamily: feedRoot.feedModel.fontFamily
                 shadowEnabled: feedRoot.feedModel.textShadowEnabled
                 shadowSoft: feedRoot.feedModel.textShadowSoft
@@ -505,7 +506,7 @@ OverlayWidget {
                         anchors.margins: 2.0
                         radius: 4.0
                         color: listHover.hovered && listRow.canActivate
-                            ? Qt.rgba(1.0, 1.0, 1.0, 0.065)
+                            ? Qt.alpha(feedRoot.hoverColor, 0.065)
                             : "transparent"
                         border.width: 0.0
                     }
@@ -565,7 +566,7 @@ OverlayWidget {
                                     radius: parent.radius
                                     color: "transparent"
                                     border.color: listHover.hovered && listRow.canActivate
-                                        ? "white" : feedRoot.feedModel.headerBorderColor
+                                        ? feedRoot.hoverColor : feedRoot.feedModel.headerBorderColor
                                     border.width: feedRoot.scaleAwareStrokeWidth(0.75)
                                 }
                             }
@@ -690,7 +691,7 @@ OverlayWidget {
                     // The tile's runs sit on this fill: their ink is judged on it with its row (ShadowedText).
                     readonly property Item textLegibilityRow: gridLegibility
                     border.color: gridHover.hovered && canActivate
-                        ? "white" : feedRoot.feedModel.headerBorderColor
+                        ? feedRoot.hoverColor : feedRoot.feedModel.headerBorderColor
                     border.width: gridHover.hovered && canActivate
                         ? feedRoot.scaleAwareStrokeWidth(1.25) : feedRoot.scaleAwareStrokeWidth(1.0)
                     // A tile shorter than its authored cell lays its own content out to the
@@ -871,7 +872,7 @@ OverlayWidget {
                                     radius: parent.radius
                                     color: "transparent"
                                     border.color: gridHover.hovered && gridCard.canActivate
-                                        ? "white" : feedRoot.feedModel.headerBorderColor
+                                        ? feedRoot.hoverColor : feedRoot.feedModel.headerBorderColor
                                     border.width: feedRoot.scaleAwareStrokeWidth(0.75)
                                 }
                             }

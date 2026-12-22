@@ -49,15 +49,17 @@ OverlayWidget {
             height: width
             y: (parent.height - height) / 2
             // A volume-key burst changes the bar, not the speaker silhouette.
-            // Repaint Canvas only when the glyph state/size actually changes.
+            // Repaint Canvas only when the glyph state, colour or size actually changes.
             property bool paintMuted: osdModel.muted
+            property color paintColor: osdModel.accentColor
             onPaintMutedChanged: requestPaint()
+            onPaintColorChanged: requestPaint()
             onWidthChanged: requestPaint()
             onHeightChanged: requestPaint()
             onPaint: {
                 const context = getContext("2d")
                 context.clearRect(0, 0, width, height)
-                context.strokeStyle = osdModel.accentColor.toString()
+                context.strokeStyle = paintColor.toString()
                 context.lineWidth = 1.7
                 context.lineCap = "round"
                 context.lineJoin = "round"

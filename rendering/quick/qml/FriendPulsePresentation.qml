@@ -654,7 +654,7 @@ OverlayWidget {
                     antialiasing: true
                     z: 2
                     border.color: rowAvatarHover.hovered && rowAvatarHover.enabled
-                        ? "white" : friendRoot.friendPulseModel.rowInnerBorderColor
+                        ? friendRoot.hoverColor : friendRoot.friendPulseModel.rowInnerBorderColor
                     border.width: friendRoot.friendAvatarStrokeWidth(
                         rowAvatarHover.hovered && rowAvatarHover.enabled ? 2.25 : 1.0
                     )
@@ -680,7 +680,7 @@ OverlayWidget {
                     height: 23.0 * friendRoot.friendPulseModel.customUsernameHeightScale
                     text: primaryText
                     color: rowAvatarHover.hovered && rowAvatarHover.enabled
-                        ? "white" : friendRoot.friendPulseModel.textColor
+                        ? friendRoot.hoverColor : friendRoot.friendPulseModel.textColor
                     font.family: friendRoot.friendPulseModel.fontFamily
                     font.pointSize: friendRoot.friendPulseModel.fontSize
                         * friendRoot.friendPulseModel.customUsernameHeightScale
@@ -706,7 +706,7 @@ OverlayWidget {
                     text: (secondaryText.length > 0
                         ? secondaryText + "  " + presenceText
                         : presenceText).toUpperCase()
-                    color: rowGameHover.hovered ? "white" : friendRoot.friendPulseModel.mutedTextColor
+                    color: rowGameHover.hovered ? friendRoot.hoverColor : friendRoot.friendPulseModel.mutedTextColor
                     font.family: friendRoot.friendPulseModel.fontFamily; font.pointSize: friendRoot.friendPulseModel.fontSize * 0.72; verticalAlignment: Text.AlignVCenter; fontSizeMode: Text.HorizontalFit; minimumPointSize: 6.0; elide: Text.ElideRight
                     shadowEnabled: friendRoot.friendPulseModel.textShadowEnabled; shadowSoft: friendRoot.friendPulseModel.textShadowSoft; shadowColor: friendRoot.friendPulseModel.textShadowColor; shadowOffsetX: friendRoot.friendPulseModel.textShadowOffsetX; shadowOffsetY: friendRoot.friendPulseModel.textShadowOffsetY
                     HoverHandler { id: rowGameHover; cursorShape: Qt.PointingHandCursor; enabled: friendRoot.friendPulseModel.interactionEnabled && gameActionAvailable }
@@ -721,13 +721,13 @@ OverlayWidget {
                 anchors.right: rowMenuButton.left; anchors.rightMargin: 2.0; anchors.verticalCenter: parent.verticalCenter
                 color: pinned
                     ? Qt.rgba(friendRoot.friendPulseModel.accentColor.r, friendRoot.friendPulseModel.accentColor.g, friendRoot.friendPulseModel.accentColor.b, 0.34)
-                    : rowPinHover.hovered ? Qt.rgba(1.0, 1.0, 1.0, 0.16) : "transparent"
+                    : rowPinHover.hovered ? Qt.alpha(friendRoot.hoverColor, 0.16) : "transparent"
                 Item {
                     anchors.centerIn: parent; width: 11.0; height: 14.0
                     Rectangle { x: 2.0; y: 1.0; width: 7.0; height: 7.0; radius: 1.0; rotation: 45; color: pinned ? friendRoot.friendPulseModel.accentColor
-                            : rowPinHover.hovered ? "white" : friendRoot.friendPulseModel.mutedTextColor; antialiasing: true }
+                            : rowPinHover.hovered ? friendRoot.hoverColor : friendRoot.friendPulseModel.mutedTextColor; antialiasing: true }
                     Rectangle { x: 4.5; y: 6.0; width: 2.0; height: 7.0; radius: 1.0; color: pinned ? friendRoot.friendPulseModel.accentColor
-                            : rowPinHover.hovered ? "white" : friendRoot.friendPulseModel.mutedTextColor; antialiasing: true }
+                            : rowPinHover.hovered ? friendRoot.hoverColor : friendRoot.friendPulseModel.mutedTextColor; antialiasing: true }
                 }
                 HoverHandler { id: rowPinHover; cursorShape: Qt.PointingHandCursor; enabled: friendRoot.friendPulseModel.interactionEnabled }
                 TapHandler { enabled: friendRoot.friendPulseModel.interactionEnabled; acceptedButtons: Qt.LeftButton; onTapped: friendRoot.friendPinToggleRequested(index) }
@@ -738,8 +738,8 @@ OverlayWidget {
                 visible: friendActionAvailable
                 width: 24.0; height: 30.0; radius: 7.0
                 anchors.right: parent.right; anchors.rightMargin: 7.0; anchors.verticalCenter: parent.verticalCenter
-                color: rowMenuHover.hovered ? Qt.rgba(1.0, 1.0, 1.0, 0.14) : "transparent"
-                ThemedText { anchors.fill: parent; text: "⋮"; color: rowMenuHover.hovered ? "white" : friendRoot.friendPulseModel.mutedTextColor; sourceFont.pixelSize: 20.0; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                color: rowMenuHover.hovered ? Qt.alpha(friendRoot.hoverColor, 0.14) : "transparent"
+                ThemedText { anchors.fill: parent; text: "⋮"; color: rowMenuHover.hovered ? friendRoot.hoverColor : friendRoot.friendPulseModel.mutedTextColor; sourceFont.pixelSize: 20.0; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                 HoverHandler { id: rowMenuHover; cursorShape: Qt.PointingHandCursor; enabled: friendRoot.friendPulseModel.interactionEnabled }
                 TapHandler { enabled: friendRoot.friendPulseModel.interactionEnabled; acceptedButtons: Qt.LeftButton; onTapped: friendRoot.openActionMenu(index, friendActionAvailable, gameActionAvailable, rowMenuButton) }
             }
@@ -981,7 +981,7 @@ OverlayWidget {
                         antialiasing: true
                         z: 2
                         border.color: gridAvatarHover.hovered && gridAvatarHover.enabled
-                            ? "white" : friendRoot.friendPulseModel.rowInnerBorderColor
+                            ? friendRoot.hoverColor : friendRoot.friendPulseModel.rowInnerBorderColor
                         border.width: friendRoot.friendAvatarStrokeWidth(
                             gridAvatarHover.hovered && gridAvatarHover.enabled ? 2.25 : 1.0
                         )
@@ -1014,7 +1014,7 @@ OverlayWidget {
                             * friendRoot.friendPulseModel.customUsernameHeightScale
                         : 0.0
                     visible: friendRoot.friendPulseModel.showNames; text: primaryText; color: gridAvatarHover.hovered && gridAvatarHover.enabled
-                        ? "white" : friendRoot.friendPulseModel.textColor
+                        ? friendRoot.hoverColor : friendRoot.friendPulseModel.textColor
                     font.family: friendRoot.friendPulseModel.fontFamily; font.pointSize: friendRoot.friendPulseModel.nameFontSize * friendRoot.friendPulseModel.customUsernameHeightScale; font.bold: true
                     horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
                     // ALL-CAPS names are wide and the name box is one line tall, so a
@@ -1032,7 +1032,7 @@ OverlayWidget {
                     text: (secondaryText.length > 0
                         ? presenceText + "  " + secondaryText
                         : presenceText).toUpperCase()
-                    color: gridGameHover.hovered ? "white" : friendRoot.friendPulseModel.mutedTextColor
+                    color: gridGameHover.hovered ? friendRoot.hoverColor : friendRoot.friendPulseModel.mutedTextColor
                     font.family: friendRoot.friendPulseModel.fontFamily; font.pointSize: friendRoot.friendPulseModel.fontSize * 0.68
                     // Long game names shrink to fit the tile's box. No line cap:
                     // a two-line cap truncated what Fit could still fit on three.
@@ -1050,13 +1050,13 @@ OverlayWidget {
                     width: 22.0; height: 22.0; radius: 6.0
                     color: pinned
                         ? Qt.rgba(friendRoot.friendPulseModel.accentColor.r, friendRoot.friendPulseModel.accentColor.g, friendRoot.friendPulseModel.accentColor.b, 0.34)
-                        : gridPinHover.hovered ? Qt.rgba(1.0, 1.0, 1.0, 0.16) : "transparent"
+                        : gridPinHover.hovered ? Qt.alpha(friendRoot.hoverColor, 0.16) : "transparent"
                     Item {
                         anchors.centerIn: parent; width: 11.0; height: 14.0
                         Rectangle { x: 2.0; y: 1.0; width: 7.0; height: 7.0; radius: 1.0; rotation: 45; color: pinned ? friendRoot.friendPulseModel.accentColor
-                                : gridPinHover.hovered ? "white" : friendRoot.friendPulseModel.mutedTextColor; antialiasing: true }
+                                : gridPinHover.hovered ? friendRoot.hoverColor : friendRoot.friendPulseModel.mutedTextColor; antialiasing: true }
                         Rectangle { x: 4.5; y: 6.0; width: 2.0; height: 7.0; radius: 1.0; color: pinned ? friendRoot.friendPulseModel.accentColor
-                                : gridPinHover.hovered ? "white" : friendRoot.friendPulseModel.mutedTextColor; antialiasing: true }
+                                : gridPinHover.hovered ? friendRoot.hoverColor : friendRoot.friendPulseModel.mutedTextColor; antialiasing: true }
                     }
                     HoverHandler { id: gridPinHover; cursorShape: Qt.PointingHandCursor; enabled: friendRoot.friendPulseModel.interactionEnabled }
                     TapHandler { enabled: friendRoot.friendPulseModel.interactionEnabled; acceptedButtons: Qt.LeftButton; onTapped: friendRoot.friendPinToggleRequested(index) }
@@ -1067,8 +1067,8 @@ OverlayWidget {
                     visible: friendActionAvailable
                     anchors.right: parent.right; anchors.rightMargin: 6.0; anchors.top: parent.top; anchors.topMargin: 4.0
                     width: 24.0; height: 28.0; radius: 7.0
-                    color: gridMenuHover.hovered ? Qt.rgba(1.0, 1.0, 1.0, 0.14) : "transparent"
-                    ThemedText { anchors.fill: parent; text: "⋮"; color: gridMenuHover.hovered ? "white" : friendRoot.friendPulseModel.mutedTextColor; sourceFont.pixelSize: 20.0; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                    color: gridMenuHover.hovered ? Qt.alpha(friendRoot.hoverColor, 0.14) : "transparent"
+                    ThemedText { anchors.fill: parent; text: "⋮"; color: gridMenuHover.hovered ? friendRoot.hoverColor : friendRoot.friendPulseModel.mutedTextColor; sourceFont.pixelSize: 20.0; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                     HoverHandler { id: gridMenuHover; cursorShape: Qt.PointingHandCursor; enabled: friendRoot.friendPulseModel.interactionEnabled }
                     TapHandler { enabled: friendRoot.friendPulseModel.interactionEnabled; acceptedButtons: Qt.LeftButton; onTapped: friendRoot.openActionMenu(index, friendActionAvailable, gameActionAvailable, gridMenuButton) }
                 }
@@ -1304,8 +1304,9 @@ OverlayWidget {
             width: 176.0; height: actionColumn.height + 16.0; radius: 10.0
             x: friendRoot.actionPopupX
             y: friendRoot.actionPopupY
-            color: friendRoot.friendPulseModel.headerFillColor
-            border.color: friendRoot.friendPulseModel.headerBorderColor
+            // The Steam cards' one opaque surface with its own ink: a header's fill lets the names under it through.
+            color: friendRoot.friendPulseModel.steamTooltipSurfaceColor
+            border.color: friendRoot.friendPulseModel.steamTooltipBorderColor
             border.width: friendRoot.friendStrokeWidth(2.0)
             Column {
                 id: actionColumn
@@ -1316,9 +1317,9 @@ OverlayWidget {
                         required property string modelData
                         property bool enabledAction: (modelData === "profile" || modelData === "chat") ? friendRoot.menuFriendActionAvailable : (modelData === "store" ? friendRoot.menuGameActionAvailable : friendRoot.menuFriendActionAvailable)
                         visible: enabledAction; width: parent ? parent.width : 0.0; height: visible ? 29.0 : 0.0; radius: 6.0
-                        color: actionHover.hovered ? Qt.rgba(1.0, 1.0, 1.0, 0.12) : "transparent"
+                        color: actionHover.hovered ? Qt.alpha(friendRoot.friendPulseModel.steamTooltipTextColor, 0.12) : "transparent"
                         objectName: "friendPulseAction_" + modelData
-                        ThemedText { anchors.fill: parent; leftPadding: 8.0; text: modelData === "profile" ? "View Profile" : (modelData === "chat" ? "Start Chat" : (modelData === "store" ? "View Game in Store" : "Copy Steam ID")); color: actionHover.hovered ? "white" : friendRoot.friendPulseModel.textColor; sourceFont.family: friendRoot.friendPulseModel.fontFamily; sourceFont.pointSize: friendRoot.friendPulseModel.fontSize * 0.78; verticalAlignment: Text.AlignVCenter }
+                        ThemedText { anchors.fill: parent; leftPadding: 8.0; text: modelData === "profile" ? "View Profile" : (modelData === "chat" ? "Start Chat" : (modelData === "store" ? "View Game in Store" : "Copy Steam ID")); color: friendRoot.friendPulseModel.steamTooltipTextColor; sourceFont.family: friendRoot.friendPulseModel.fontFamily; sourceFont.pointSize: friendRoot.friendPulseModel.fontSize * 0.78; verticalAlignment: Text.AlignVCenter }
                         HoverHandler { id: actionHover; cursorShape: Qt.PointingHandCursor; enabled: parent.enabledAction && friendRoot.friendPulseModel.interactionEnabled }
                         TapHandler {
                             enabled: parent.enabledAction && friendRoot.friendPulseModel.interactionEnabled

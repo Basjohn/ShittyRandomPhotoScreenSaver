@@ -72,6 +72,32 @@ def test_theme_commit_matches_fresh_bind_without_replacing_family_owners(qt_app,
 
 
 @pytest.mark.qt
+@pytest.mark.parametrize("widget_id, role, drawn", [
+    ("clock", "clock.separator", "separatorColor"), ("weather", "weather.separator", "separatorColor"),
+    ("reddit", "reddit.age", "ageColor"), ("reddit", "reddit.separator", "separatorColor"),
+    ("gmail", "gmail.sender", "senderColor"), ("gmail", "gmail.read_sender", "readSenderColor"),
+    ("gmail", "gmail.read_subject", "readSubjectColor"), ("gmail", "gmail.timestamp", "timestampColor")])
+def test_a_theme_that_differs_in_one_line_or_text_is_drawn(qt_app, restored_theme, widget_id, role, drawn):
+    """These colours are in no config and no style: with nothing else to apply, the card has to be told of them."""
+    from PySide6.QtTest import QSignalSpy
+
+    widgets = {widget_id: {"enabled": True}, "global": _global()}
+    runtime, factory, binder, _built = _bound(qt_app, 1802, widget_id, widgets, _shadows(), runtime_generation=1802)
+    try:
+        model = binder.presentation_for_widget_id(widget_id).model
+        theme = replace(DEFAULT_DARK_WIDGET_THEME, theme_id="test:one-role",
+                        colors={**DEFAULT_DARK_WIDGET_THEME.colors, role: Rgba(12, 200, 90, 255)})
+        said = QSignalSpy(model.stateChanged)
+        set_active_widget_theme(theme)
+        binder.apply_live_appearance(widgets, _shadows(), [widget_id], theme_changed=True)
+        assert said.count() == 1 and getattr(model, drawn).getRgb() == (12, 200, 90, 255)
+        binder.apply_live_appearance(widgets, _shadows(), [widget_id], theme_changed=True)
+        assert said.count() == 1
+    finally:
+        _close_runtime(qt_app, runtime, factory)
+
+
+@pytest.mark.qt
 @pytest.mark.parametrize("component", ["ThemedText", "ShadowedText"])
 def test_typography_notifies_existing_qml_bindings_once_and_restores_authored_font(qt_app, component):
     from pathlib import Path

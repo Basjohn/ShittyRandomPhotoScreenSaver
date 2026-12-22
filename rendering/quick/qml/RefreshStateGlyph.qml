@@ -11,6 +11,7 @@ Item {
     property bool hovered: false
     property bool canActivate: true
     property color glyphColor: "white"
+    property color hoverColor: "white"
     property string fontFamily: ""
     property bool bold: false
     property real restOpacity: 0.7
@@ -77,7 +78,7 @@ Item {
         // The crossfade is transient: the ink is solved at the resting opacity (ShadowedText).
         inkOpacity: refreshStateGlyph.presentationOpacity
         color: refreshStateGlyph.hovered && refreshStateGlyph.canActivate
-            ? "white" : refreshStateGlyph.glyphColor
+            ? refreshStateGlyph.hoverColor : refreshStateGlyph.glyphColor
         font.family: refreshStateGlyph.fontFamily
         font.pixelSize: Math.min(parent.width, parent.height) * 0.72
         font.bold: refreshStateGlyph.bold
@@ -98,7 +99,7 @@ Item {
             * refreshStateGlyph.transitionProgress
         inkOpacity: refreshStateGlyph.presentationOpacity
         color: refreshStateGlyph.hovered && refreshStateGlyph.canActivate
-            ? "white" : refreshStateGlyph.glyphColor
+            ? refreshStateGlyph.hoverColor : refreshStateGlyph.glyphColor
         font.family: refreshStateGlyph.fontFamily
         font.pixelSize: Math.min(parent.width, parent.height) * 0.72
         font.bold: refreshStateGlyph.bold
