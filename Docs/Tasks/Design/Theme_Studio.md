@@ -127,16 +127,28 @@ save is a new file and a new selection, which the outer Undo, Revert Changes and
   production loader into the draft as one undoable edit: nothing is selected or saved until the user saves, and a save
   then always asks for a name.
 
-- [ ] Validate and serialize through the same M4 IO used at startup. Protect built-ins and personal files.
-  Stage an editable user result through the existing Settings transaction. Define file publication, selection
-  and rollback together so failed Save leaves the draft recoverable and outer Settings revert restores the
-  prior effective selection. Exercise successful Save, reopen, restart and outer undo/revert.
-- [ ] Cancel and discard must remove preview effects and preserve unrelated Settings edits. Test close while
+- [~] Validate and serialize through the same M4 IO used at startup. Protect built-ins and personal files. Stage an
+  editable user result through the existing Settings transaction. Define file publication, selection and rollback
+  together so failed Save leaves the draft recoverable and outer Settings revert restores the prior effective selection.
+  Exercise successful Save, reopen, restart and outer undo/revert. **Built 22 Dec** (`ui/appearance_user_files.py`,
+  `ui/studio/appearance/theme_files.py`), tested with a refused file and a refused settings write, a restart, one Undo
+  and Redo in Settings, Revert Changes on a live session and the other product's choice
+  (`tests/test_theme_studio_saving.py`).
+- [~] Cancel and discard must remove preview effects and preserve unrelated Settings edits. Test close while
   dirty, save failure, lost preview, cancelled chooser and duplicate close events. Keep the original files and
   active theme unchanged on refusal.
-- [ ] Export a validated draft and import into a draft through the production loader. Test round-trip,
+  **Built 22 Dec,** every named case tested. A quit while the question is up, too: the edits are kept.
+- [~] Export a validated draft and import into a draft through the production loader. Test round-trip,
   malformed and future versions, ID collisions and denied writes with private fixtures. Report precise errors.
   Verify importing cannot silently select a theme, overwrite a file or bypass validation.
-- [ ] Extend the real Settings session Studio round-trip and theme transaction tests. Run the relevant cases
-  in `tools/live_check_settings_session.py` for first-present, paint, focus and retirement. Independently
-  inspect usability at both DPRs and parity of every preview family before retiring this checklist.
+  **Built 22 Dec.** Seven kinds of file that are no theme are each refused with their reason.
+- [~] Extend the real Settings session Studio round-trip and theme transaction tests. Run the relevant cases in
+  `tools/live_check_settings_session.py` for first-present, paint, focus and retirement. Independently inspect usability
+  at both DPRs and parity of every preview family before retiring this checklist. **22 Dec:** proved by
+  `tools/theme_studio_live.py` instead, which opens the real Settings and Studio windows on a private desktop (names
+  typed, keys pressed, buttons clicked): save 0.2 to 0.4 s, back in Settings 0.4 s after a save at the close, nothing
+  left after a quit with edits. Over the running saver, `tools/studio_harness.py --hidden --theme-studio` (hidden on
+  Display 1, the frozen profile) opens Settings from the saver's own menu, edits the card colour, saves a new theme and
+  closes: the theme the profile chose is the one the saver draws, and every card behind has the new colour
+  (`20261222_stage5_over_saver/frames/before.png` and `after.png`). `tools/live_check_settings_session.py` itself still
+  refuses a Studio. Usability and parity wait for the lead's audit.

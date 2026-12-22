@@ -14,6 +14,7 @@ import pytest
 from PySide6.QtWidgets import QFileDialog, QLineEdit
 
 from core.settings.settings_manager import SettingsManager
+from tests.test_settings_session_l2d_revert import _click, popups, rig                                                       # noqa: F401
 from tests.test_theme_studio_lifecycle import _active_theme, _opened, _turn, themes                                      # noqa: F401
 from ui.appearance_catalog import (
     BUILTIN_APPEARANCE, BUILTIN_APPEARANCE_ID, SET_ASIDE_FOLDER, appearance_folders, get_current_appearance_catalog,
@@ -22,7 +23,7 @@ from ui.appearance_selection import (
     activate_persisted_appearance, edit_widget_color, read_appearance_state, select_appearance, toggle_favourite,
 )
 from ui.appearance_theme import appearance_to_payload, load_appearance_file, save_appearance_file
-from ui.appearance_user_files import keep_unchosen, user_document
+from ui.appearance_user_files import keep_and_choose, keep_unchosen, user_document
 from ui.settings_theme_spec import Rgba
 from ui.settings_undo import settings_undo_for
 
@@ -225,6 +226,26 @@ def test_one_undo_in_settings_takes_back_a_save_and_redo_brings_it_again(studio)
     assert files(studio) == {before.name} and len(list(studio.folder.glob("*.srappearance"))) == 2       # both are the user's
     assert after_a_restart(studio)[0] == before
     assert history.redo() and _active_theme() == saved
+
+
+def test_revert_changes_takes_back_a_save_and_every_choice_since_the_session_began(rig, popups):                    # noqa: F811
+    """The saver's own Settings session: its revert knows the stored choice, the files stay the user's."""
+    settings = rig.manager
+    folder = appearance_folders(settings).user
+    before = keep_unchosen(settings, replace(BUILTIN_APPEARANCE, name="Meadow"))
+    select_appearance(settings, before.theme_id)
+    rig.open()
+    page = rig.dialog._get_tab_instance("themes")
+    saved = keep_and_choose(settings, user_document(replace(before, name="Second Meadow")), replaces=before.theme_id)
+    page.follow_catalogue()
+    assert _active_theme() == saved and before.name not in listed(page)
+    _turn()
+    rig.dialog.revert_changes_btn.click()
+    _click(popups[0], "revert")
+    assert read_appearance_state(settings).selected_id == before.theme_id and _active_theme() == before
+    assert page.theme_list.currentItem().text() == before.name
+    kept = [load_appearance_file(path).name for path in folder.rglob("*.srappearance")]
+    assert sorted(kept) == [before.name, saved.name] and len(popups) == 1                    # and no outcome popup: all of it
 
 
 def test_a_version_replaced_elsewhere_is_still_drawn_and_has_a_row_while_it_is_the_choice(studio):
