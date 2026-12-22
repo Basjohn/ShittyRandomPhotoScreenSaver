@@ -14,8 +14,8 @@ from typing import Any
 
 from core.settings.concrete_rain_streets import STREETS, Street
 
-#: 3D Detail: how much of the view one step marches (Mpx) and how many samples a place gets.
-DETAIL = {"High": (0.25, 96), "Balanced": (0.18, 80), "Performance": (0.12, 64), "KAK": (0.06, 48)}
+#: 3D Detail: how much of the view one step marches (Mpx: low enough that no frame of the music is late for it) and how many samples a place gets.
+DETAIL = {"High": (0.125, 96), "Balanced": (0.09, 80), "Performance": (0.06, 64), "KAK": (0.03, 48)}
 #: The picture's exposure and how much of its glow is laid over it (``u_show``).
 SHOW = (0.6, 0.085)
 #: Of the water's stir, what stands when nothing plays and what the music adds.

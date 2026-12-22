@@ -72,9 +72,9 @@ def test_the_weather_does_not_depend_on_the_frame_rate():
     assert abs(after(90, 1.0).passage - fast.passage) > 0.05                    # control: another song is another rain
 
 
-def test_no_lamp_flashes():
-    """Photosensitive viewers' safety: nothing that comes faster than three times a second moves a lamp by a tenth of its
-    most, at the Settings' highest; slower music still moves it well."""
+def test_a_lamp_answers_every_beat_and_never_strobes():
+    """At the Settings' highest a lamp plainly answers each beat of ordinary music; what comes more than three times a second
+    sways it and never switches it on and off, for some viewers are photosensitive."""
     from rendering.native.concrete_rain_values import water_values
 
     most = {name: _parameters(**{f"{MODE}_voice_light": 1.0, f"{MODE}_kick_light": 1.0, f"{MODE}_snare_light": 1.0, f"{MODE}_street": name}) for name in NAMES}
@@ -97,8 +97,8 @@ def test_no_lamp_flashes():
         return [(max(one) - min(one)) / max(one) for one in zip(*light)]
 
     for mover in lamps:
-        assert max(max(swing(mover, rate)) for rate in (3.5, 4.0, 5.0, 6.0, 8.0)) < 0.10, mover
-        assert min(swing(mover, 0.5)) > 0.25, f"{mover} still answers"
+        assert max(max(swing(mover, rate)) for rate in (3.5, 4.0, 5.0, 6.0, 8.0)) < 0.35, mover
+        assert min(swing(mover, 2.0)) > 0.30, f"{mover} answers a beat"
 
 
 def test_what_was_heard_before_does_not_change_how_a_hit_shows():

@@ -27,7 +27,7 @@ def main() -> int:
     ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ask.add_argument("--size", default="1920x1080")
     ask.add_argument("--samples", type=int, default=96)
-    ask.add_argument("--megapixels", type=float, default=0.25, help="how much of the view one step marches")
+    ask.add_argument("--megapixels", type=float, default=0.125, help="how much of the view one step marches")
     ask.add_argument("--frames", nargs="+", default=["2.3,0.15,0.6,0.1,0.3,0.6"])
     ask.add_argument("--early", type=int, nargs="*", default=[], help="also a picture after this many samples")
     ask.add_argument("--view", default="", help="yaw,pitch,x,y,z added to the home view (degrees, metres)")

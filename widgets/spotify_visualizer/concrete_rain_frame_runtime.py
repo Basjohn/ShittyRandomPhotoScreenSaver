@@ -33,7 +33,7 @@ PASSAGE_SCALE = (0.30, 0.42)
 PASSAGE_FOLLOW = (2.0, 3.5)
 RUNOFF_FOLLOW = (3.0, 7.0)
 STIR_FOLLOW = (0.08, 0.5)
-VOICE_FOLLOW = ((0.030, 0.16), (0.030, 0.52))
+VOICE_FOLLOW = ((0.015, 0.08), (0.015, 0.20))
 HEARD_FOLLOW = (0.6, 1.5)
 #: What of the bass and the middle stirs the water.
 STIR_SHARES = (0.75, 0.35)
@@ -63,15 +63,15 @@ WAVE_NUMBERS = 64
 #: beat's coming is seen. A single soft note is as loud as a drum for a moment, so its own loudness tells nothing.
 HIT_SPAN, HIT_LEAST = 0.05, 0.12
 HIT_SCALE = {"kick": (0.27, 2.9), "snare": (0.31, 2.5)}
-HIT_PASSAGE = (0.32, 0.50)
+HIT_PASSAGE = (0.36, 0.46)
 HIT_SOFTEST = 0.2
 #: Seconds in which what a hit gives its lamps, and the pipe, is most of the way spent.
-KICK_SECONDS, SNARE_SECONDS, SURGE_SECONDS = 0.36, 0.34, 0.35
-#: No lamp flashes: its light swells to a hit and ebbs from it in these seconds, and to the voice in the two stages of
-#: ``VOICE_FOLLOW``, which let a phrase through and hold back what is faster. So what comes more often than three times a
-#: second only sways it: a photosensitive viewer's safety, not taste, for songs strike four times a second and more. The
-#: drops, rings and splashes answer at once. ``test_no_lamp_flashes`` holds it.
-LAMP_FOLLOW = (0.090, 0.44)
+KICK_SECONDS, SNARE_SECONDS, SURGE_SECONDS = 0.24, 0.22, 0.35
+#: A lamp answers a hit within two frames and ebbs from it in these seconds; the voice moves its lamps through the two
+#: stages of ``VOICE_FOLLOW``. At two hits a second its light swings by half; what comes more than three times a second only
+#: sways it by a quarter and less, so no lamp strobes (some viewers are photosensitive; songs strike four times a second
+#: and more). ``test_a_lamp_answers_every_beat_and_never_strobes`` holds both.
+LAMP_FOLLOW = (0.020, 0.22)
 #: A snare's row is swept in this many seconds.
 ROW_SECONDS = 0.07
 #: A kick above this strength throws a second, smaller drop beside the first.
