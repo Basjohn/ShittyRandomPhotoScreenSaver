@@ -263,6 +263,11 @@ def test_every_hit_lands_where_the_home_view_shows_it(name):
     for x, z, _strength, _after in [*kicks, *(drop for row in rows for drop in row)]:
         across, down = _seen_from_home(street, x, z)
         assert abs(across) < 1.0 and 0.0 < down < 1.0, (x, z)
+    narrow = (16.0 / 9.0) / 1.5                                                          # a card of 3:2 shows less at its sides
+    for x, z, _strength, _after in kicks:                                                # and the whole crown stands in it, .2 m to each side
+        assert max(abs(_seen_from_home(street, x + side, z)[0]) for side in (-0.2, 0.2)) * narrow < 1.0, (x, z)
+    for x, z, _strength, _after in (drop for row in rows for drop in row):
+        assert abs(_seen_from_home(street, x, z)[0]) * narrow < 1.0, (x, z)
     assert max(k[0] for k in kicks) - min(k[0] for k in kicks) > 1.0                    # spread, not one spot
     from rendering.gl_programs.concrete_rain import KICK_LEAST
 

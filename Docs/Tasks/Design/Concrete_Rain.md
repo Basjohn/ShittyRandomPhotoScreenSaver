@@ -85,7 +85,18 @@ Both plates are the operator's and both must be reachable in Studio with setting
 - **Rain** is the [falling population](N6_1_Surface.md#rainfall-echo) of Rainfall Echo, seen where a lamp stands behind
   it and almost nowhere else.
 - **Impacts** are rings in the field and splashes that differ in height, lean, number of beads and softness; many are
-  only a puff of spray. No crown twice, none crisp (operator, 22 Dec).
+  only a puff of spray. No crown twice, none crisp (operator, 22 Dec). A hit's crown stands in a whole ring, uneven, a
+  finer lap inside it: torn into pieces it was read as a ruled line through the foot. At the corner it takes the
+  colour of the lamps beside it, held under its brightest without paling: an orange, never a yellow (operator, 23 Dec).
+- **A splash is clear water, small, and judged at full size first** (operator, 23 Dec: "thin milk", then "large
+  translucent hands"). It has its own fragment (`splashes.frag`, `concrete_splash.py`), drawn over the street and not
+  added to it: it works out how thick the water is, bends the lit street behind it through that slope, and takes light
+  only where it turns away or glints. Light added to the picture can only ever look like milk. A kick's crown is a
+  hand's width across at the foot, a low ragged cup with short tips and loose drops; a harder hit throws **more**
+  splashes round it (`STRIKE_SPLASHES`), a wider ring and more spray, never one bigger splash.
+- **Far things in the water** follow one level of the lamps (`far` in `concrete_water.py`), as the end wall itself does:
+  between a near wall and the far end the picture's distance passes through places beside a lamp, and that sliver stood
+  in the alley's water as an upright strip at every strong moment.
 - **Running water** from the pipe and over the kerb is the [smoke's sheets](N6_3_Smoke.md) with weight instead of lift:
   lines let go from a lip, falling, torn into threads, bright where they turn their edge. The gutter's current is the
   field pushed toward the grate. **Steam** from the grate is the smoke itself.
@@ -153,8 +164,14 @@ offscreen tests beside it):**
   (`.artifacts/evidence/visualizers/concrete_rain/vrs/20261222_4k/`). DLSS costs more and is softer, so the native
   size with VRS is the default, and VRS stays off under an upscaler.
 - **Measure with real strikes.** Without them the water looked a millisecond cheaper than it is.
-- **The first seconds after a change of view** march the street: about 7 to 8.5 ms a frame, the slowest 5 % over the 90
-  Hz frame's 11.1 ms. Open, below 6e.
+- **The first seconds after a change of view** march the street, now in steps half as high (`DETAIL`, .125 Mpx at High):
+  timed in turn with the old size on a busy card, the slowest 5 % of frames fell from 14 to 16 ms to about 11 ms in the
+  corner and from 13 to 7 ms in the alley (a 90 Hz frame is 11.1 ms). The picture fades in over two seconds, and the
+  filter that hides early grain is gone after 16 passes, so it is sharp after 12 s (18 s before); 16 passes show no
+  grain.
+- **What the parts of the water cost** (4K, VRS on; each switched off in turn): the alley's own air .33 ms, the strikes
+  .1 to .2, the far smear about .1, all else under .1. A cheaper form of the air's integral gave the same picture and no
+  gain; keeping the smear in memory is not worth 66 MB.
 - **Images** take 325 MB kept and 285 MB drawn into at 4K in the corner (the alley 63 MB less), some 150 MB more under
   an upscaler: over the direction above. Cadence comes before memory here (operator, 22 Dec); what costs no look may go.
 
@@ -195,17 +212,19 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
   them, lying about, floating to the grate and coming down through the rain. Settings: Leaves, Drifting Leaves (0:
   none).
 - [~] 6. **The music**, over seven recorded songs, voices first, in both streets (22 Dec). Pictures, both presets at the
-  same moments: `.artifacts/evidence/visualizers/concrete_rain/music/20261222_third/`.
+  same moments: `.artifacts/evidence/visualizers/concrete_rain/music/20261222_ten_songs/` (a calm and a strong moment of
+  each of ten songs).
   - **Voice.** The lamps follow it at r .67 to .83 over all ten songs, some 50 ms behind. Its curve is steep in the
     middle (`VOICE_STEEP`): a quiet song and a held passage stay well under a loud voice (the middle of a song .4 to .7
     of the way up), and within four seconds the light moves by .38 to .65 of its range (.21 to .44 before the lamps were
     made quicker). No song reaches the top; the longest any song holds a light within .08 is 2.1 s.
-  - **Hits** throw the heavy drop's crown (`great` in `concrete_rain.py`); the old mesh crown and its ring of dots are
-    gone, 13 thousand pieces a frame less. A kick throws .40 to 1.75, a snare's drop .24 to .60, and an equally strong
-    kick always more; only a kick over `KICK_LEAST` stands up as a tall crown, so a soft one stays a small drop. What
-    lies between two strong hits is kept small (`THROW_CURVE`), so the beat stands out. A strike's rings last by its
-    size (.55 to 2.2 s) and fade out: before, all 32 places were always taken and old rings were cut off while still
-    seen. `test_every_hit_lands_where_the_home_view_shows_it` keeps every place inside the picture.
+  - **Hits** throw the heavy drop's crown (`great` in `concrete_splash.py`) and up to seven small ones about it; the old
+    mesh crown and its ring of dots are gone, 13 thousand pieces a frame less. A kick throws .40 to 1.75, a snare's drop
+    .24 to .60, and an equally strong kick always more; only a kick over `KICK_LEAST` stands up as a tall crown, so a
+    soft one stays a small drop. What lies between two strong hits is kept small (`THROW_CURVE`), so the beat stands
+    out. A strike's rings last by its size (.55 to 2.2 s) and fade out: before, all 32 places were always taken and old
+    rings were cut off while still seen. `test_every_hit_lands_where_the_home_view_shows_it` keeps every place inside
+    the picture.
   - **Lamps and air.** What is far keeps the night's own glow: a lamp there lights the air close by, never a whole roof
     or the horizon (`breath`, `far_`). In the alley the air breathes with the lamps that light the air (`airOf`,
     `AIR_OWN`): the kept light of a wall and of the mist before it were dimmed as one, so the wall's shadows cut

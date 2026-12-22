@@ -124,10 +124,11 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   is built](Docs/Tasks/Design/Concrete_Rain.md)); left are its last audit, more presets and the orbit. The wet ground,
   mesh stones and Waveform's floors landed before it. The [Theme Studio](Docs/Tasks/Design/Theme_Studio.md) works over
   the running saver; its light theme and its own window are being finished. The operator's [visual
-  improvements](Docs/Tasks/VisualImprovements.md) are under way, the flicker first. Melt Pool and SMP are deferred. Open
-  defects are in [SideDefects](Docs/Tasks/SideDefects.md). The operator leaves the order to the lead (19 Dec). [Settings
-  architecture](Docs/Architecture/Settings_Architecture.md), its guards and cost contracts, gates every step that
-  touches settings, new primitives' controls included; the [primitive
+  improvements](Docs/Tasks/VisualImprovements.md) are shared out (23 Dec): Smoke Signals with their own builder,
+  Crescent Gap with the lead's builder, the menu and card icons with the Theme Studio's. Melt Pool and SMP are deferred.
+  Open defects are in [SideDefects](Docs/Tasks/SideDefects.md). The operator leaves the order to the lead (19 Dec).
+  [Settings architecture](Docs/Architecture/Settings_Architecture.md), its guards and cost contracts, gates every step
+  that touches settings, new primitives' controls included; the [primitive
   rules](Docs/Reference/Primitives.md#what-keeps-a-primitive-cheap-and-rich) gate every new shape.
 
 - Live checklist: every open step is its own box; landed boxes are deleted at merge; keep `[~]` validation steps and

@@ -6,9 +6,14 @@ which two usage cut-offs, a session change and duplicated historical-bug numbers
 
 ## 1. Roles and roster
 
-**Current roster (operator, 19, 20 and 21 Dec 2026; supersedes the 11 Dec roster and every slot table, cap and provider
-below until the operator changes it):** the lead builds and does the hardest work itself (design, owners, lifecycle,
-the native core) on main. Beside it, reused through SendMessage for related work rather than spawned again:
+**Current roster (operator, 19 to 23 Dec 2026; supersedes the 11 Dec roster and every slot table, cap and provider
+below until the operator changes it):** since 23 Dec the lead orchestrates, plans deep and reviews critically: it reads
+every branch against the operator's own words, sends what needs an audit and relays the findings, and decides what
+merges and when, with the last say after the operator. It no longer builds what a builder can. Beside it, reused through
+SendMessage for related work rather than spawned again:
+- **the Builder**, Opus 5.6 on extra reasoning (operator, 23 Dec: "handing off the tasks you would be doing to an extra
+  5.6 extra reasoning opus agent"): the work the lead would have built, in its own worktree. Agents the operator opened
+  for one list (the visual improvements, the Theme Studio) run at the same strength beside it until their list is done;
 - **the Workhorse**, Sonnet 5.6 Medium: mechanical and well-bounded fixes, merges, test runs;
 - **the Auditor**, Sonnet 5.6 High: reads diffs against the plan's invariants, never builds;
 - **the Visual Auditor**, Opus 5.6 High (since 22 Dec: the operator found most of a Sonnet report wrong; it refutes each
@@ -35,12 +40,20 @@ the native core) on main. Beside it, reused through SendMessage for related work
 - **A fault is isolated by switching layers off** before anything is changed.
 - **Whoever finds a defect records it,** in the same turn, where the next one will look.
 
-Primitive work runs without long pauses: the lead builds, the Visual Auditor judges, the lead fixes, round after
+**Learnt from the first review of the helpers (23 Dec 2026):**
+- **A brief's extras cost as much as its work.** The ten-mode flicker survey was the lead's own order; its commands
+  alone took some 45 minutes of the first five hours while Smoke Signals and Crescent Gap waited. A survey nobody asked
+  for is not in a brief.
+- **A redesign shows a whole picture first,** before its page, tests and costs are finished.
+- **A list of unlike jobs is split by who already has the files open,** not kept whole. Two helpers never share a file.
+- **Audit pictures come in pairs.** A "before" without its "after" is not evidence.
+
+Primitive work runs without long pauses: the builder builds, the Visual Auditor judges, the builder fixes, round after
 round. The operator sees milestones and accepts an older preset's change from before and after WebPs; nothing waits
 on the operator between those.
 
-No orchestration beyond this unless the operator says so: no Codex (Terra, Sol, Astra), no Opus High builders or
-first passes, and Fable only on the operator's request. An audit where a missed defect loses data or where
+No orchestration beyond this unless the operator says so: no Codex (Terra, Sol, Astra), no builders beyond those above,
+and Fable only on the operator's request. An audit where a missed defect loses data or where
 owner/lifecycle code changed goes to Sonnet High, or to the Opus Medium agent when it is free. Check live quota
 before dispatch.
 

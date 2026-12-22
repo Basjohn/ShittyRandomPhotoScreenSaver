@@ -18,11 +18,11 @@ WET, MOTION, SCALE = "wet", "motion", (2, 3)
 #: The record's u32 fields: one more step; the groups of a band, the street's and the picture's under the road.
 STEP, STREET_GROUPS, MIRROR_GROUPS = "street_step", "street_groups", "mirror_groups"
 #: The packs' names, in the order of ``texts``.
-PACKS = ("near.comp", "far.comp", "noise.comp", "noise_deep.comp", "progress.comp", "street.comp", "mirror.comp", "water.frag", "show.frag", "streaks.vert", "splashes.vert", "falling.frag",
+PACKS = ("near.comp", "far.comp", "noise.comp", "noise_deep.comp", "progress.comp", "street.comp", "mirror.comp", "water.frag", "show.frag", "streaks.vert", "splashes.vert", "falling.frag", "splashes.frag",
          "pour.vert", "leaves.vert", "leaves.frag", "liquid.vert", "liquid.frag", "body.frag",
          "small.frag", "motion.frag", "lift.frag", "open.frag")
 #: The packs that know no street: every street draws with the same ones.
-SHARED = ("noise.comp", "noise_deep.comp", "progress.comp", "show.frag", "falling.frag", "motion.frag", "lift.frag", "open.frag")
+SHARED = ("noise.comp", "noise_deep.comp", "progress.comp", "show.frag", "falling.frag", "splashes.frag", "motion.frag", "lift.frag", "open.frag")
 #: The packs of thick water, which a street without a pipe has not.
 POURING = ("pour.vert", "liquid.vert", "liquid.frag")
 #: Samples a place gets.
@@ -39,11 +39,11 @@ def pack_names(street: str) -> tuple[str, ...]:
 def texts(street: str = "Corner") -> dict[str, str]:
     """Every pack's source by its name, for one of the mode's streets (``core.settings.concrete_rain_streets``)."""
     from rendering.gl_programs import (
-        concrete_leaves as leaves, concrete_liquid as liquid, concrete_rain as rain, concrete_street as corner, concrete_thrown as thrown, concrete_water as water)
+        concrete_leaves as leaves, concrete_liquid as liquid, concrete_rain as rain, concrete_splash as splash, concrete_street as corner, concrete_thrown as thrown, concrete_water as water)
 
     made = dict(zip(PACKS, (corner.volume_text(True), corner.volume_text(False), corner.noise_text(False), corner.noise_text(True), corner.progress_text(), corner.street_text(),
                             corner.mirror_text(), water.water_text(), water.show_text(), rain.vertex_text("streaks"),
-                            rain.vertex_text("splashes"), rain.light_text(), thrown.vertex_text("pour"),
+                            rain.vertex_text("splashes"), rain.light_text(), splash.fragment_text(), thrown.vertex_text("pour"),
                             leaves.vertex_text(), leaves.fragment_text(), liquid.vertex_text(), liquid.piece_text(), liquid.surface_text(),
                             water.water_text(small=True), water.motion_text(), water.lift_text(), water.open_text())))
     if street == "Corner":
@@ -142,10 +142,11 @@ def program(packs: dict[str, bytes], size: tuple[int, int], upscaler: str | None
         *(ModePass(name, packs["falling.frag"], "premultiplied", target=LIGHT, samplers=falling,
                    geometry=PassGeometry(packs[f"{name}.vert"], topology="triangle_strip", vertices=4, instances=thrown.DRAWS[name]))
           for name in thrown.DRAWS if pours),
-        *(ModePass(name, packs["falling.frag"], "additive", target=LIGHT,
-                   samplers=falling,
-                   geometry=PassGeometry(packs[f"{name}.vert"], topology="triangle_strip", vertices=4, instances=rain.DRAWS[name]))
-          for name in ("splashes", "streaks")),
+        # clear water: it covers what is behind it and bends it, so it reads the lit street it stands before
+        ModePass("splashes", packs["splashes.frag"], "premultiplied", target=LIGHT, samplers=(*falling, PassSampler("uUnder", read["uUnder"])),
+                 geometry=PassGeometry(packs["splashes.vert"], topology="triangle_strip", vertices=4, instances=rain.DRAWS["splashes"])),
+        ModePass("streaks", packs["falling.frag"], "additive", target=LIGHT, samplers=falling,
+                 geometry=PassGeometry(packs["streaks.vert"], topology="triangle_strip", vertices=4, instances=rain.DRAWS["streaks"])),
         BloomStep("bloom", f"{LIGHT}.colour"),
         ModePass("show", packs["show.frag"], "replace", target=SCENE,
                  samplers=(PassSampler("uLight", f"{LIGHT}.colour"), PassSampler("uGlow", "bloom.glow"))),
