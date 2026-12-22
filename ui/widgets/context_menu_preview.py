@@ -13,7 +13,11 @@ from PySide6.QtCore import QEvent, QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QLinearGradient, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
-from rendering.quick.context_menu import QuickContextMenuEntry, project_quick_context_menu_palette
+from rendering.quick.context_menu import (
+    QuickContextMenuEntry,
+    glyph_ink_middle,
+    project_quick_context_menu_palette,
+)
 from ui.settings_theme_runtime import get_active_settings_theme
 
 _MENU_WIDTH, _ROW, _SEPARATOR = 292.0, 38.0, 7.0
@@ -140,6 +144,12 @@ class ContextMenuPreview(QWidget):
             painter.drawEllipse(centre, radius / 2, radius / 2)
 
     @staticmethod
+    def _glyph(painter: QPainter, centre: QPointF, glyph: str) -> None:
+        """``glyph`` in the painter's font, its ink about ``centre`` (``ContextMenu.qml``'s ``MenuGlyph``)."""
+        spot = centre - QPointF(*glyph_ink_middle(glyph)) * painter.font().pixelSize()
+        painter.drawText(spot.toPoint(), glyph)                      # a widget's text stands on whole pixels
+
+    @staticmethod
     def _surface(painter: QPainter, rect: QRectF, radius: float, fill: QColor, border: QColor) -> None:
         painter.setPen(Qt.PenStyle.NoPen)
         for step in range(7, 0, -1):         # a soft cast, down and to the right
@@ -206,6 +216,10 @@ class ContextMenuPreview(QWidget):
                                  Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, "▸")
                 right -= 24.0
             painter.setFont(font)
+            if entry.glyph:
+                left = row.left() + (37.0 if entry.kind in ("toggle", "choice") else 9.0)
+                self._glyph(painter, QPointF(left + 9.0, row.center().y()), entry.glyph)
+                left += 25.0
             painter.drawText(QRectF(left, row.top(), right - left, row.height()), left_middle,
                              QFontMetricsF(font).elidedText(entry.label, Qt.TextElideMode.ElideRight, right - left))
         painter.setOpacity(1.0)
@@ -234,6 +248,8 @@ class ContextMenuPreview(QWidget):
             font = self._font(13, QFont.Weight.Bold if child.checked else QFont.Weight.DemiBold)
             painter.setFont(font)
             painter.setPen(color(style.submenu_checked_text if child.checked else style.submenu_text))
+            if child.glyph:
+                self._glyph(painter, QPointF(row.left() + 15.0, row.center().y()), child.glyph)
             text = QRectF(row.left() + 33.0, row.top(), row.width() - 41.0, row.height())
             painter.drawText(text, left_middle,
                              QFontMetricsF(font).elidedText(child.label, Qt.TextElideMode.ElideRight, text.width()))

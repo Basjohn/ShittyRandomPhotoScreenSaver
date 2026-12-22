@@ -21,9 +21,9 @@ guardrails, and a later section on Vulkan-native construction and a bounded 360-
 
 ## Scope and status
 
-**Status:** the first new mode, before Melt Pool (operator, 22 Dec; [New modes](../Tasks/NewModes.md), step 12 of
-`Current_Plan.md`), built lab-first (§7.0) on the shared 3D primitives of §6. This document records the visual target,
-likely shared architecture and the guardrails for future admission.
+**Status:** the new mode in the works, Melt Pool being deferred (operator, 22 Dec; [New modes](../Tasks/NewModes.md),
+step 12 of `Current_Plan.md`), built lab-first (§7.0) on the shared 3D primitives of §6. This document records the
+visual target, likely shared architecture and the guardrails for future admission.
 
 **Reference image:** `references/Low and High Reactivity Concrete Rain Comparison.png` (operator-owned local reference;
 intentionally omitted from GODZIP payloads). The left panel is the low-reactivity target and the right panel is the

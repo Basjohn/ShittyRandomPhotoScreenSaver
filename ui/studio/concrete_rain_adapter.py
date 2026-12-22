@@ -20,7 +20,7 @@ from ui.studio.pages import Layout, Page, Panel
 from ui.studio.registry import studio_title
 from ui.studio.schema import SCALAR, StudioProperty, StudioSchema
 from ui.studio.technical import TECHNICAL_GROUP, admit_technical, technical_properties
-from widgets.spotify_visualizer.concrete_rain_frame_runtime import STRIKE_SECONDS
+from widgets.spotify_visualizer.concrete_rain_frame_runtime import strike_life
 
 MODE = "concrete_rain"
 PREFIX = "concrete_rain_"
@@ -30,13 +30,14 @@ LAYOUT = Layout(PREFIX, (
     Page("rain", "Rain", "flow",
          "How hard it rains, how the water answers the music, and the audio analysis feeding both.", (
         Panel("Rain", "flow", "The rain and what the passage adds", ("rain", "rain_reactivity")),
-        Panel("Water", "wave", "The water's skin and the hits on it", ("stir", "strike_size")),
+        Panel("Water", "wave", "The water's skin, and what the music throws up from it",
+              ("stir", "kick_size", "snare_size", "voice_ripples", "glitter", "surge")),
         Panel(TECHNICAL_GROUP, "bars", "Live analysis feeding the street"))),
     Page("street", "Street & Light", "sun",
          "The lamps and what the music does to them, the wet ground and the night air.", (
         Panel("Lamps", "colour", "The colour of each lamp",
               ("street_lamp_color", "side_lamp_color", "far_lamp_color", "signal_light_color")),
-        Panel("Light", "sun", "How the music moves them", ("voice_light", "hit_light")),
+        Panel("Light", "sun", "How the music moves them", ("voice_light", "kick_light", "snare_light")),
         Panel("Street", "floor", "Which street, its ground and its air", ("street", "wetness", "haze", "leaves", "leaf_drift")),
         Panel("Window", "view", "Whose shadow stands in the lit window", ("silhouette", "silhouette_rock")))),
     Page("camera", "Camera", "camera",
@@ -44,8 +45,8 @@ LAYOUT = Layout(PREFIX, (
         Panel("Camera", "camera", "Lens and position", ("camera_fov", "camera_position")),
         Panel(VIEW_GROUP, "view", "What dragging the preview sets"))),
 ), fallback="street")
-_ROW_ICONS = {"rain": "flow", "rain_reactivity": "bolt", "stir": "wave", "strike_size": "bolt",
-              "voice_light": "sun", "hit_light": "bolt", "street": "view", "wetness": "floor", "haze": "gradient", "leaves": "flow", "leaf_drift": "flow",
+_ROW_ICONS = {"rain": "flow", "rain_reactivity": "bolt", "stir": "wave", "kick_size": "bolt", "snare_size": "bolt",
+              "voice_ripples": "wave", "glitter": "bolt", "surge": "flow", "voice_light": "sun", "kick_light": "bolt", "snare_light": "bolt", "street": "view", "wetness": "floor", "haze": "gradient", "leaves": "flow", "leaf_drift": "flow",
               "silhouette": "view", "silhouette_rock": "wave", "camera_fov": "camera"}
 
 
@@ -102,8 +103,8 @@ class ConcreteRainStudioEvaluator(EngineAnswerEvaluator):
         if frame is None:
             return {"sources": {}, "targets": {}, "signals": {}}
         state = frame.mode_state
-        rings = [strength * max(0.0, 1.0 - age / STRIKE_SECONDS)
-                 for strength, age in zip(state.strikes[2::4], state.strikes[3::4])]
+        rings = [size * max(0.0, 1.0 - age / strike_life(size))
+                 for size, age in zip(map(abs, state.strikes[2::4]), state.strikes[3::4])]
         return {"sources": {}, "targets": {}, "signals": {
             "Passage": float(state.passage), "Stir": float(state.stir), "Voice": float(state.voice),
             "Glitter": float(state.glitter), "Kick": float(state.kick), "Snare": float(state.snare),

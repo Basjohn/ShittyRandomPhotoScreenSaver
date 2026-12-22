@@ -118,23 +118,26 @@ private, Settings-configured BeatEngine with no window and writes a schema 2 cli
 ranges; `replay_clip(clip, "sphere", preset=N)` replays it. Purpose: the S19 Sphere golden and ramp retune. On those
 clips, `python -m tools.visualizer_replay.sphere_ramp` measures Sphere's reaction rate and size per passage-intensity
 band, `python -m tools.visualizer_replay.sphere_zones --clip PATH` its places on the surface (area and places per
-reaction, onset lag, how the voice's places follow the PCM voice, time near a ceiling, smoothness; production DSP on the
-recording's PCM), and `python -m tools.visualizer_replay.mode_audit` audits the modes in its `MODES` (Spectrum,
-Oscilloscope, DevCurve, Shockwave Grid and Bubble; Sine Wave is retired) for the reactivity guide's warning signs
-(level, motion, ceiling/zero occupancy). New recordings replay the native history and its newest 256 samples without
-resampling. Older clips retain their reduced 64-sample waveform preview; their interpolation cannot validate full
-Oscilloscope fidelity (replay logs this limitation). On schema 2 clips the continuous lane is derived from raw bars
-through the replayed mode's own smoothing. A recording's bars are the recorder's own (it is configured as Sphere, and
-since R160 only the Spectrum family shapes bars, so full-history takes record zeros); for a Spectrum-family mode a clip
-with the capture history therefore replays its bars from the audio: the newest capture block (the mode's block size, or
-10 ms when unspecified) through that mode's configured DSP, as production analyzes a tick. Older clips without the
-history keep their recorded bars. Schema 1 fixtures carry no musical level, so an audible v1 frame reads as ordinary
-music in a full passage (`SCHEMA_1_MUSIC`). DevCurve's level is constant by design (its reaction is a zero-mean
-undulation around the authored contour); judge it by swing from the resting contour per layer.
-`python -m tools.visualizer_replay.sphere_golden` is the S19 Sphere promotion golden (behavioural replay of the curated
-goldens on a deterministic clip, visual captures through the production render host; `--visual` review sheets;
-`--write`/`--write-visual` only for intended changes); `replay_clip(..., overrides=..., snapshots_at=...)` serves
-Settings-model overrides and published snapshots for such captures.
+reaction, onset lag, how the voice's places follow the PCM voice, time near a ceiling, smoothness, the swell of its
+lights and the tracer's way; production DSP on the recording's PCM),
+`python -m tools.visualizer_replay.light_flicker --mode MODE --preset N --out DIR` the flashes a second of any mode's
+drawn light against the epilepsy limits (WCAG 2.3.1, ITU-R BT.1702-3), and
+`python -m tools.visualizer_replay.mode_audit` audits the modes in its `MODES` (Spectrum, Oscilloscope, DevCurve,
+Shockwave Grid and Bubble; Sine Wave is retired) for the reactivity guide's warning signs (level, motion, ceiling/zero
+occupancy). New recordings replay the native history and its newest 256 samples without resampling. Older clips retain
+their reduced 64-sample waveform preview; their interpolation cannot validate full Oscilloscope fidelity (replay logs
+this limitation). On schema 2 clips the continuous lane is derived from raw bars through the replayed mode's own
+smoothing. A recording's bars are the recorder's own (it is configured as Sphere, and since R160 only the Spectrum
+family shapes bars, so full-history takes record zeros); for a Spectrum-family mode a clip with the capture history
+therefore replays its bars from the audio: the newest capture block (the mode's block size, or 10 ms when unspecified)
+through that mode's configured DSP, as production analyzes a tick. Older clips without the history keep their recorded
+bars. Schema 1 fixtures carry no musical level, so an audible v1 frame reads as ordinary music in a full passage
+(`SCHEMA_1_MUSIC`). DevCurve's level is constant by design (its reaction is a zero-mean undulation around the authored
+contour); judge it by swing from the resting contour per layer. `python -m tools.visualizer_replay.sphere_golden` is the
+S19 Sphere promotion golden (behavioural replay of the curated goldens on a deterministic clip, visual captures through
+the production render host; `--visual` review sheets; `--write`/`--write-visual` only for intended changes);
+`replay_clip(..., overrides=..., snapshots_at=...)` serves Settings-model overrides and published snapshots for such
+captures.
 
 **Music recorder UI:** choose **GODZIP Foundry → FOUNDRIES → TOOLS → MUSIC CLIP RECORDER**,
 or run `.venv\Scripts\python.exe tools\music_recorder.py`. Enter a friendly clip name,

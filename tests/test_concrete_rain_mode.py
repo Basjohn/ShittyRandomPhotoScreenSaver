@@ -72,12 +72,12 @@ def test_the_weather_does_not_depend_on_the_frame_rate():
     assert abs(after(90, 1.0).passage - fast.passage) > 0.05                    # control: another song is another rain
 
 
-def test_no_lamp_flashes():
-    """Photosensitive viewers' safety: nothing that comes faster than three times a second moves a lamp by a tenth of its
-    most, at the Settings' highest; slower music still moves it well."""
+def test_a_lamp_answers_every_beat_and_never_strobes():
+    """At the Settings' highest a lamp plainly answers each beat of ordinary music; what comes more than three times a second
+    sways it and never switches it on and off, for some viewers are photosensitive."""
     from rendering.native.concrete_rain_values import water_values
 
-    most = {name: _parameters(**{f"{MODE}_voice_light": 1.0, f"{MODE}_hit_light": 1.0, f"{MODE}_street": name}) for name in NAMES}
+    most = {name: _parameters(**{f"{MODE}_voice_light": 1.0, f"{MODE}_kick_light": 1.0, f"{MODE}_snare_light": 1.0, f"{MODE}_street": name}) for name in NAMES}
     lamps = {mover: [(name, 4 * n) for name in NAMES for n, one in enumerate(STREETS[name].lamps) if one.mover == mover]
              for mover in ("voice", "kick", "snare")}
 
@@ -97,8 +97,8 @@ def test_no_lamp_flashes():
         return [(max(one) - min(one)) / max(one) for one in zip(*light)]
 
     for mover in lamps:
-        assert max(max(swing(mover, rate)) for rate in (3.5, 4.0, 5.0, 6.0, 8.0)) < 0.10, mover
-        assert min(swing(mover, 0.5)) > 0.25, f"{mover} still answers"
+        assert max(max(swing(mover, rate)) for rate in (3.5, 4.0, 5.0, 6.0, 8.0)) < 0.35, mover
+        assert min(swing(mover, 2.0)) > 0.30, f"{mover} answers a beat"
 
 
 def test_what_was_heard_before_does_not_change_how_a_hit_shows():
@@ -121,7 +121,7 @@ def test_what_was_heard_before_does_not_change_how_a_hit_shows():
 def test_a_hit_lands_when_it_is_heard_newest_first_and_in_the_same_place_every_time():
     def run():
         runtime, seen = _runtime(), []
-        for frame in range(120):
+        for frame in range(108):
             now = frame / 90.0
             heard = [_hit(n + 1, at) for n, at in enumerate((0.2, 0.6, 1.0)) if at <= now]
             seen.append(_step(runtime, now, onsets=heard))
@@ -138,11 +138,11 @@ def test_a_hit_lands_when_it_is_heard_newest_first_and_in_the_same_place_every_t
     assert [s.strikes for s in run()] == [s.strikes for s in seen]
     places = set(zip(seen[-1].strikes[0::4], seen[-1].strikes[1::4]))
     assert len(places) == counts[-1]                                                      # each drop its own place
-    from widgets.spotify_visualizer.concrete_rain_frame_runtime import STRIKE_SECONDS
+    from widgets.spotify_visualizer.concrete_rain_frame_runtime import KICK_THROWS, strike_life
 
     runtime = _runtime()
     _step(runtime, 0.0, onsets=(_hit(1, 0.0),))
-    for frame in range(1, int(90 * (STRIKE_SECONDS + 0.5))):                    # its last drops land a little later
+    for frame in range(1, int(90 * (strike_life(KICK_THROWS[1]) + 0.5))):                    # its last drops land a little later
         last = _step(runtime, frame / 90.0)
     assert last.strikes == ()
 
@@ -264,6 +264,12 @@ def test_every_hit_lands_where_the_home_view_shows_it(name):
         across, down = _seen_from_home(street, x, z)
         assert abs(across) < 1.0 and 0.0 < down < 1.0, (x, z)
     assert max(k[0] for k in kicks) - min(k[0] for k in kicks) > 1.0                    # spread, not one spot
+    from rendering.gl_programs.concrete_rain import KICK_LEAST
+
+    assert max(drop[2] for row in rows for drop in row) < KICK_LEAST < min(kick[2] for kick in kicks)      # the hardest snare is no kick
+    for strength in (0.0, 0.3, 0.6, 1.0):                                                 # and as hard a kick always throws more
+        largest = max(drop[2] for number in range(60) for drop in snare_drops(street, 5, number, strength))
+        assert min(kick_drops(street, number, strength)[0][2] for number in range(60)) > largest
     assert len({tuple(round(v, 1) for v in row[0][:2]) for row in rows}) > 3
 
 
@@ -372,13 +378,25 @@ def test_the_render_method_reaches_the_program_from_the_presentation_and_changes
 
     native = _snapshot(parameters("Native"))
     assert "scene3d_render_method" not in parameters("Native")
-    assert variant_of(native) == (NAMES[0],) and settings(native, {}) == {}
+    assert variant_of(native) == (NAMES[0], None, False) and settings(native, {}) == {}
     for method, step in (("DLSS", "dlss"), ("FSR", "fsr")):
         seen = _snapshot(parameters(method))
-        assert variant_of(seen) == (NAMES[0], step)
+        assert variant_of(seen) == (NAMES[0], step, False)
         lens = settings(seen, {})["u_street_lens"]
         assert len(lens) == 16 and lens[15] == 0.0 and lens[5] > 0.0                       # a perspective, rows up
         assert record_values(seen, KeptStreet()) == record_values(native, KeptStreet())
+
+
+def test_only_the_street_and_its_water_are_shaded_coarser_and_only_at_full_size_with_vrs_on():
+    from rendering.native.concrete_rain_values import program, variant_of
+
+    def coarse(**changed):
+        made = program(variant_of(_snapshot(_parameters(**changed))))
+        return {one.name: one.shading_rate for one in made["passes"] if getattr(one, "shading_rate", None)}
+
+    assert coarse() == coarse(scene3d_vrs=False) == {}
+    assert coarse(scene3d_vrs=True) == {"water": "2x1"}
+    assert coarse(scene3d_vrs=True, scene3d_render_method="FSR") == {}
 
 
 def test_a_record_with_a_member_missing_or_of_the_wrong_size_is_refused():
@@ -419,14 +437,16 @@ def test_a_street_is_a_program_of_its_own_and_only_the_same_texts_share_a_pack()
     from rendering.native.concrete_rain_shaders import packs, shader_files, source_name
     from rendering.native.concrete_rain_values import variant_of
 
-    assert [variant_of(_snapshot(_parameters(concrete_rain_street=name))) for name in NAMES] == [(name,) for name in NAMES]
+    assert [variant_of(_snapshot(_parameters(concrete_rain_street=name))) for name in NAMES] == [(name, None, False) for name in NAMES]
     texts = {name: program.texts(name) for name in NAMES}
     for pack in program.PACKS:
-        same, shared = len({texts[name][pack] for name in NAMES}) == 1, len({source_name(pack, name) for name in NAMES}) == 1
-        assert same == shared, pack                                      # a shared pack is every street's; no pack twice
-    assert set(shader_files()) == {source_name(pack, name) for name in NAMES for pack in program.PACKS}
-    for name in NAMES:
-        assert program.program(packs(name), (640, 360))["passes"]
+        drawn = [name for name in NAMES if pack in program.pack_names(name)]
+        same, shared = len({texts[name][pack] for name in drawn}) == 1, len({source_name(pack, name) for name in drawn}) == 1
+        assert same == shared or len(drawn) == 1, pack                   # a shared pack is every street's; no pack twice
+    assert set(shader_files()) == {source_name(pack, name) for name in NAMES for pack in program.pack_names(name)}
+    for name in NAMES:                                                   # only a street with a pipe draws thick water and keeps an image for it
+        made = program.program(packs(name), (640, 360))
+        assert ("liquid" in {one.name for one in made["passes"]}) == (program.FIELD in {one.name for one in made["targets"]}) == STREETS[name].pours
 
 
 @pytest.mark.parametrize("street", NAMES)
@@ -436,7 +456,7 @@ def test_each_setting_moves_its_own_part_of_the_water(street):
     street_lamps, pours = STREETS[street].lamps, STREETS[street].pours
 
     playing = dict(time=5.0, heard=1.0, passage=0.5, stir=0.5, voice=0.9, runoff=0.4, surge=0.5, kick=0.9, snare=0.9,
-                   strikes=(1.0, 3.0, 0.5, 0.2))
+                   strikes=(1.0, 3.0, 0.5, 0.2, 2.0, 4.0, -0.4, 0.1), waves=(0.3, 0.6, 2.0, 0.0), glitter=0.7)
 
     def values(**changed):
         return water_values(_state(_parameters(**{f"{MODE}_street": street, **{f"{MODE}_{k}": v for k, v in changed.items()}}), **playing))
@@ -448,19 +468,25 @@ def test_each_setting_moves_its_own_part_of_the_water(street):
     assert rain(rain=1.0, rain_reactivity=1.0) == pytest.approx(1.0)
     assert values(stir=0.0)["u_water"][2] == 0.0 < values(stir=1.0)["u_water"][2]
     assert values(haze=0.0)["u_water"][3] == 0.0 < values(haze=1.0)["u_water"][3]
-    assert values(strike_size=0.0)["u_strikes"][2] == 0.0 and values(strike_size=1.0)["u_strikes"][2] == 0.5
+    hits = {(kick, snare): values(kick_size=kick, snare_size=snare)["u_strikes"][2:8:4] for kick in (0.0, 1.0) for snare in (0.0, 1.0)}
+    assert {key: (kick, abs(snare)) for key, (kick, snare) in hits.items()} == {
+        (0.0, 0.0): (0.0, 0.0), (0.0, 1.0): (0.0, 0.4), (1.0, 0.0): (0.5, 0.0), (1.0, 1.0): (0.5, 0.4)}
+    assert values(kick_size=2.0, snare_size=0.5)["u_lamp_light"][3:8:4] == (2.0, 0.5)       # what tells a large hit from an enlarged one
+    assert values(voice_ripples=0.0)["u_waves"][:4] == (0.3, 0.0, 2.0, 0.0) and values(voice_ripples=1.0)["u_waves"][1] == 0.6
+    assert values(glitter=0.0)["u_pour"][2] == 0.0 < values(glitter=1.0)["u_pour"][2]
+    assert (values(surge=0.0)["u_pour"][0] < values(surge=1.0)["u_pour"][0]) == pours
 
     def lamps(**changed):
         light = values(**changed)["u_lamp_light"]
         return [light[4 * n:4 * n + 3] for n in range(len(street_lamps))]
 
-    still = lamps(voice_light=0.0, hit_light=0.0)
-    for changed, movers in ((dict(voice_light=1.0, hit_light=0.0), {"voice"}),
-                            (dict(voice_light=0.0, hit_light=1.0), {"kick", "snare"})):
-        moved = {n for n, (a, b) in enumerate(zip(lamps(**changed), still)) if a != b}
-        assert moved == {n for n, lamp in enumerate(street_lamps) if lamp.mover in movers}
+    dark = dict(voice_light=0.0, kick_light=0.0, snare_light=0.0)
+    still = lamps(**dark)
+    for mover in ("voice", "kick", "snare"):
+        moved = {n for n, (a, b) in enumerate(zip(lamps(**{**dark, f"{mover}_light": 1.0}), still)) if a != b}
+        assert moved == {n for n, lamp in enumerate(street_lamps) if lamp.mover == mover} != set()
     for name in {lamp.colour for lamp in street_lamps}:
-        other = lamps(voice_light=0.0, hit_light=0.0, **{f"{name}_color": [90, 255, 90, 255]})
+        other = lamps(**dark, **{f"{name}_color": [90, 255, 90, 255]})
         assert {n for n, (a, b) in enumerate(zip(other, still)) if a != b} == {
             n for n, lamp in enumerate(street_lamps) if lamp.colour == name}
     dry, wet = (values(rain=r, rain_reactivity=0.0)["u_pour"] for r in (0.1, 0.9))

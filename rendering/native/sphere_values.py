@@ -25,7 +25,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from widgets.spotify_visualizer.sphere_zones import SHELL_ZONES, VOICE_PLACES, ZONE_COUNT
+from widgets.spotify_visualizer.sphere_zones import VOICE_PLACES, ZONE_COUNT
 
 #: The Python programs' one block, named for the native text.
 PROGRAM = "sphere"
@@ -43,7 +43,7 @@ DROPPED_MEMBERS = frozenset({"uTargetSize"})
 CORE_FILLED = {"uFade": "u_fade"}
 #: The program's members the frame decides (the record's); every other one is a setting.
 STATE_MEMBERS = frozenset({
-    "uSectionDrives", "uRotationPhase", "uSizePulse", "uTracerDrive", "uTracerPhase", "uVoicePlaces", "uHitLights",
+    "uSectionDrives", "uRotationPhase", "uSizePulse", "uTracerDrive", "uTracerPhase", "uVoicePlaces", "uZoneLights",
     "uCohortCount",
     "uCohortProgress", "uCohortStrength", "uCohortDensity", "uCohortVelocity", "uCohortBounce", "uCohortSection",
     "uCohortLane", "uCohortOuttake", "uRainbowPhase", "uMirror", "uBackdropBlend"})
@@ -230,7 +230,7 @@ def state_values(logical: Any, presentation: Any, reflection: Any) -> tuple[dict
         "uTracerDrive": float(state.tracer_drive),
         "uTracerPhase": float(state.tracer_phase),
         "uVoicePlaces": tuple(state.voice_places) or (0.0,) * (3 * VOICE_PLACES),
-        "uHitLights": tuple(state.hit_lights) or tuple(drives[:SHELL_ZONES]),
+        "uZoneLights": tuple(state.zone_lights) or tuple(drives),
         "uRainbowPhase": math.fmod(max(0.0, float(logical.logical_timestamp))
                                    * float(parameters["sphere_taste_the_rainbow_speed"]), 1.0),
         "uMirror": float(mirror),

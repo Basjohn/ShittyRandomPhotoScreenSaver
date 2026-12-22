@@ -56,9 +56,9 @@ for the full control and visual requirements. Independent harnesses need no arti
 - After step 11 and its overlay roles, step 14 goes from [M4 Appearance Theme](M4_Appearance.md) to
   [Theme Studio](Theme_Studio.md). M3 material-border acceptance precedes M4.
 - [N6.7 mesh shaders](N6_7_Mesh.md) closes step 10 with its own harness (operator, 16 Dec: every planned primitive comes
-  before Melt Pool). Step 12 is [Concrete Rain](../../Future_Work/Concrete_Rain.md), then [Melt
-  Pool](../../Future_Work/Melt_Pool.md) (operator, 22 Dec), so after N4.h come the two it stands on: N4.d's Rain-Slick
-  Floor (6), then N6.1's Rainfall Echo (3). Kelp never gates mesh bring-up.
+  before Melt Pool). Step 12 is [Concrete Rain](../../Future_Work/Concrete_Rain.md) ([Melt
+  Pool](../../Future_Work/Melt_Pool.md) is deferred: operator, 22 Dec), so after N4.h come the two it stands on: N4.d's
+  Rain-Slick Floor (6), then N6.1's Rainfall Echo (3). Kelp never gates mesh bring-up.
 - **Parked** until a real consumer is admitted per the [catalogue](../../Reference/Primitives.md) are
   [N6.4 photo shells](N6_4_Photo.md), [N6.5 deformable sheet](N6_5_Sheet.md) and
   [N6.6 lightning](N6_6_Lightning.md). No implementation or schedule is implied.

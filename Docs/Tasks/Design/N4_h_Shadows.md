@@ -27,8 +27,9 @@ light. Shadow Theatre (Waveform's strands, see-through) and Canopy Cut (kelp on 
 
 [Shadow Theatre concept](Mockups.md#shadow-theatre) · [Canopy Cut](Mockups.md#extruded-bubble-studies)
 
-**Harness first**, independent of any mode. Follow [playbook E21](../../Guides/Native_Port_Playbook.md#pb-e21).
-Sphere silhouettes and tile shadows remain [N4.l](N4_l_Grid_and_Shadows.md). Keep rejected Extruded cast shadows off.
+**Harness first**, independent of any mode. Follow [playbook E21](../../Guides/Native_Port_Playbook.md#pb-e21). Sphere
+silhouettes and tile shadows remain [N4.l](N4_l_Grid_and_Shadows.md). Extruded Spectrum's cast shadow is its own (strips
+on its floor, 22 Dec), not a shadow map.
 
 Sphere's and Exploding Tiles' silhouette shadows cannot be reused for leaf shadows. Counted 17 Dec: Extruded Bubble
 already declares all 6 targets a program may hold (`kMaxSceneTargets`, `MAX_TARGETS`), so a shadow target there needs

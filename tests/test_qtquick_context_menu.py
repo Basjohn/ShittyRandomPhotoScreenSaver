@@ -5,6 +5,7 @@ from tests._invisible_windows import keep_off_screen  # real but never on screen
 
 from pathlib import Path
 
+import pytest
 from PySide6.QtCore import QEvent, QEventLoop, QObject, QPointF, QSize, QTimer, Qt
 from PySide6.QtGui import QMouseEvent
 from PySide6.QtQuick import QQuickItem, QQuickWindow
@@ -25,6 +26,7 @@ def _entries(
     *,
     edit_mode: bool = False,
     layout_available: bool = True,
+    pause_resumes: bool = False,
 ) -> tuple[QuickContextMenuEntry, ...]:
     return build_quick_context_menu_entries(
         transition_names=("Crossfade", "Wipe"),
@@ -39,6 +41,7 @@ def _entries(
         interaction_mode_locked=False,
         edit_mode_active=edit_mode,
         layout_actions_available=layout_available,
+        pause_resumes=pause_resumes,
     )
 
 
@@ -52,13 +55,13 @@ def test_context_menu_builder_preserves_admitted_product_structure() -> None:
         ("ban_image", "action"), ("clear_image_bans", "action"),
     ]
     assert not {child.action_id for child in images.children} & {entry.action_id for entry in entries}
-    assert "⚙  Settings" in labels
-    assert "✥  Edit Widget Layout" in labels
-    assert "✓  Save Widget Layout" not in labels
-    assert labels[-1] == "✕  Exit Screensaver"
+    assert "Settings" in labels
+    assert "Edit Widget Layout" in labels
+    assert "Save Widget Layout" not in labels
+    assert labels[-1] == "Exit Screensaver"
 
     transition_menu = next(
-        entry for entry in entries if entry.label == "⟳  Change Transition"
+        entry for entry in entries if entry.label == "Change Transition"
     )
     assert [(child.payload, child.enabled, child.checked) for child in transition_menu.children] == [
         ("Random", False, False),
@@ -66,7 +69,7 @@ def test_context_menu_builder_preserves_admitted_product_structure() -> None:
         ("Wipe", True, True),
     ]
     visualizer_menu = next(
-        entry for entry in entries if entry.label == "⟳  Change Visualizer"
+        entry for entry in entries if entry.label == "Change Visualizer"
     )
     assert [(child.payload, child.checked) for child in visualizer_menu.children] == [
         ("spectrum", False),
@@ -74,16 +77,16 @@ def test_context_menu_builder_preserves_admitted_product_structure() -> None:
     ]
 
     active_labels = [entry.label for entry in _entries(edit_mode=True)]
-    assert "✥  Edit Widget Layout" not in active_labels
-    assert "✓  Save Widget Layout" in active_labels
-    assert "↺  Cancel Widget Layout" in active_labels
-    assert "⟲  Reset To Saved Layout" in active_labels
+    assert "Edit Widget Layout" not in active_labels
+    assert "Save Widget Layout" in active_labels
+    assert "Cancel Widget Layout" in active_labels
+    assert "Reset To Saved Layout" in active_labels
 
     unavailable_labels = [
         entry.label for entry in _entries(layout_available=False)
     ]
-    assert "✥  Edit Widget Layout" not in unavailable_labels
-    assert "✓  Save Widget Layout" not in unavailable_labels
+    assert "Edit Widget Layout" not in unavailable_labels
+    assert "Save Widget Layout" not in unavailable_labels
 
 
 
@@ -497,6 +500,85 @@ def test_retained_context_menu_draws_real_quick_pixels_and_clamps(qt_app) -> Non
         qt_app.processEvents()
 
 
+def _ink_runs(image, top: int, bottom: int, left: int, right: int, gap: int):
+    """The drawn things of one row, left to right, as (left, top, right, bottom): bright pixels, parted by ``gap``."""
+    inked = [(x, y) for x in range(left, right) for y in range(top, bottom) if image.pixelColor(x, y).lightness() > 110]
+    runs: list[list[int]] = []
+    for x, y in inked:
+        if not runs or x - runs[-1][2] > gap:
+            runs.append([x, y, x, y])
+        run = runs[-1]
+        run[1], run[2], run[3] = min(run[1], y), x, max(run[3], y)
+    return runs
+
+
+@pytest.mark.parametrize("resumes", (False, True))
+def test_every_glyph_stands_in_one_column_and_every_label_starts_at_one_place(qt_app, resumes) -> None:
+    """Read from the drawn menu: the glyphs come from several fonts, each with a width and a height of its own."""
+    owner = QObject()
+    factory = QuickSceneFactory(owner)
+    window = QQuickWindow()
+    window.resize(640, 640)
+    context, root = factory.create_display_root(owner=owner, screen_index=0, runtime_generation=1)
+    root.setParent(window.contentItem())
+    root.setParentItem(window.contentItem())
+    root.setWidth(640.0)
+    root.setHeight(640.0)
+    model = QuickContextMenuModel(screen_index=0, runtime_generation=1, parent=owner)
+    entries = _entries(pause_resumes=resumes)
+    model.replace_entries(entries)
+    root.setProperty("contextMenuModel", model)
+    surface = root.findChild(QQuickItem, "retainedContextMenuSurface")
+    try:
+        keep_off_screen(window)
+        window.show()
+        assert model.open_at(20.0, 20.0) is True
+        settle = QEventLoop()
+        QTimer.singleShot(250, settle.quit)
+        settle.exec()
+        result = surface.grabToImage(QSize(int(surface.width()) * 2, int(surface.height()) * 2))
+        loop = QEventLoop()
+        result.ready.connect(loop.quit)
+        QTimer.singleShot(5_000, loop.quit)
+        loop.exec()
+        image = result.image()
+        assert not image.isNull()
+        scale = image.width() / surface.width()                    # the display's own scale is in it
+        rows, middles, columns, starts = 0, [], [], []
+        pending = [surface]
+        while pending:
+            node = pending.pop()
+            pending.extend(node.childItems())
+            if node.objectName() != "retainedContextMenuRow":
+                continue
+            entry = entries[node.property("index")]
+            if entry.kind not in ("action", "submenu"):
+                continue
+            rows += 1
+            place = node.mapToItem(surface, QPointF(0.0, 0.0))
+            top, height = place.y() * scale, node.height() * scale
+            left = place.x() * scale
+            runs = _ink_runs(image, int(top + 4 * scale), int(top + height - 4 * scale),
+                             int(left + 6 * scale), int(left + 150 * scale), 5 * scale)
+            glyph, label = runs[0], runs[1]
+            middles.append((glyph[1] + glyph[3] + 1) / 2 - (top + height / 2))
+            columns.append((glyph[0] + glyph[2] + 1) / 2 - left)
+            starts.append(label[0] - left)
+        assert rows == sum(entry.kind in ("action", "submenu") for entry in entries) >= 6
+        assert max(abs(value) for value in middles) <= 1.0 * scale, middles
+        assert max(columns) - min(columns) <= 1.5 * scale, columns
+        assert max(starts) - min(starts) <= 1.5 * scale, starts
+    finally:
+        window.hide()
+        root.setParentItem(None)
+        root.setParent(None)
+        root.deleteLater()
+        context.deleteLater()
+        window.deleteLater()
+        owner.deleteLater()
+        qt_app.processEvents()
+
+
 def test_submenu_arrows_take_their_labels_ink(qt_app) -> None:
     # 1B.8 follow-up: the submenu arrow is part of its row's label, so it is drawn in the label's
     # ink (the theme's separate arrow tone read 1.7-3.6:1 on Polished Chrome and Pearl Blush).
@@ -517,7 +599,7 @@ def test_submenu_arrows_take_their_labels_ink(qt_app) -> None:
         while pending:
             node = pending.pop()
             pending.extend(node.childItems())
-            if node.property("text") == "▸":
+            if node.objectName() == "retainedContextMenuSubmenuArrow":
                 arrows.append(node)
         submenus = sum(1 for entry in _entries() if entry.kind == "submenu")
         assert submenus and len(arrows) >= submenus

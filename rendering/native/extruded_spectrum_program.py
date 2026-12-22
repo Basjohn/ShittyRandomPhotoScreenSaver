@@ -8,18 +8,18 @@ box mesh drawn instanced once per bar (the record's ``bar_instances``, each read
 ``bars`` stream by its draw-order index), every pass skipped where the record's ``drawn`` is 0 (Python's early returns
 and a frame where nothing of a bar shows), in the renderer's order and with its state:
 
-1. **The bars**, one of two passes by the bar colours: ``bars_opaque`` (an opaque fill: depth tested and written) or
+1. **The cast shadow** (its option on, a strength above 0), each bar's strip of the floor behind it: no depth, summed.
+2. **The bars**, one of two passes by the bar colours: ``bars_opaque`` (an opaque fill: depth tested and written) or
    ``bars_translucent`` (a translucent fill, or a transparent one with visible edges: no depth, the records'
    far-to-near order resolving overlaps); where nothing of a bar shows, a stand-in ``bars_translucent`` the record
    always skips (``declared_passes``: its run clears the target, so the composite shows nothing, as Python's does).
-2. **The reflection** (Reflection above 0) and **the ghost** (Ghosting on with an alpha above 0), never writing depth,
+3. **The reflection** (Reflection above 0) and **the ghost** (Ghosting on with an alpha above 0), never writing depth,
    tested against the bars' depth after an opaque pass (``GL_LESS``: Python enables the test and never sets the
    function, so OpenGL's default holds) and untested otherwise (nothing wrote depth: every test would pass).
-3. **The composite** (the overlay, the content fade applied), in the content's orientation.
+4. **The composite** (the overlay, the content fade applied), in the content's orientation.
 
-Every pass blends straight alpha over (SRC_ALPHA, ONE_MINUS_SRC_ALPHA; alpha ONE, ONE_MINUS_SRC_ALPHA: the Python
-render host's state, the core's ``alpha``), unculled (the host's). The cast shadow (pass 4) is never drawn
-(``EXTRUDED_CAST_SHADOW_AVAILABLE`` is False).
+Every pass but the shadow's blends straight alpha over (SRC_ALPHA, ONE_MINUS_SRC_ALPHA; alpha ONE, ONE_MINUS_SRC_ALPHA: the Python
+render host's state, the core's ``alpha``), unculled (the host's).
 
 Mirror Faces reads the wallpaper from two item textures (``backdrop``, ``backdrop_previous``: ``BackdropEnvironment``'s
 two slots, the units Python binds), mipmapped, linear, clamped, the rows as Python uploads them; both hold a 1x1
@@ -39,7 +39,7 @@ TEXTURES = {"uBackdrop": "backdrop", "uBackdropPrevious": "backdrop_previous"}
 BARS = (("ExtrudedBars", "bars"),)
 #: The placeholder both textures hold before a first wallpaper (one transparent texel).
 PLACEHOLDER = (bytes(4), (1, 1))
-_VARIANT_FIELDS = ("samples", "bars", "reflection", "ghost")
+_VARIANT_FIELDS = ("samples", "bars", "reflection", "ghost", "shadow")
 #: The samples ``single_sampled`` holds (None: the tier's).
 _SAMPLES_HELD: int | None = None
 
@@ -61,24 +61,25 @@ def single_sampled():
 
 def variant_of_values(parameters, count: int, fill: tuple, border: tuple) -> tuple:
     """The program variant of the Settings, the bar count and the style's colours: (samples, the bar pass
-    ``"opaque"``, ``"translucent"`` or None, Reflection above 0, the ghost drawn). No bars: no pass. The samples are
-    one while ``single_sampled`` holds."""
+    ``"opaque"``, ``"translucent"`` or None, Reflection above 0, the ghost drawn, the cast shadow drawn). No bars: no
+    pass. The samples are one while ``single_sampled`` holds."""
     from rendering.gl_programs.extruded_spectrum_options import EXTRUDED_COLOURINGS
     from rendering.quick.visualizer.implementation_values import parameter
-    from rendering.quick.visualizer.implementations.extruded_spectrum import extruded_quality
+    from rendering.quick.visualizer.implementations.extruded_spectrum import extruded_quality, extruded_shadow
 
     samples, _mirror = extruded_quality(parameters)
     if _SAMPLES_HELD is not None:
         samples = _SAMPLES_HELD
     if int(count) <= 0:
-        return int(samples), None, False, False
+        return int(samples), None, False, False, False
     colouring = EXTRUDED_COLOURINGS.index(str(parameter(parameters, "extruded_spectrum_colouring")))
     edges_visible = colouring == 1 or float(border[3]) > 0.0
     bars = "opaque" if float(fill[3]) >= 1.0 else "translucent" if float(fill[3]) > 0.0 or edges_visible else None
     ghost = (bool(parameter(parameters, "spectrum_ghosting_enabled"))
              and max(0.0, min(1.0, float(parameter(parameters, "spectrum_ghost_alpha")))) > 0.0)
     reflection = float(parameter(parameters, "extruded_spectrum_reflection")) > 0.0
-    return int(samples), bars, bool(reflection), bool(ghost)
+    shadow = bars is not None and extruded_shadow(parameters)[1] > 0.0          # what does not show casts none
+    return int(samples), bars, bool(reflection), bool(ghost), bool(shadow)
 
 
 def variant_of(snapshot: Any) -> tuple:
@@ -97,7 +98,7 @@ def _named(variant: tuple) -> dict[str, Any]:
 def pass_names(variant: tuple) -> list[str]:
     """The variant's passes in the renderer's order (``extruded_spectrum_shaders.PASSES``' names)."""
     v = _named(variant)
-    names = [f"bars_{v['bars']}"] if v["bars"] else []
+    names = (["shadow"] if v["shadow"] else []) + ([f"bars_{v['bars']}"] if v["bars"] else [])
     if v["reflection"]:
         names.append("reflection")
     if v["ghost"]:
@@ -144,13 +145,14 @@ def program(variant: tuple) -> dict:
     def drawn(name: str) -> ModePass:
         if name == "bars_opaque":
             depth, write = "less", True
-        elif name == "bars_translucent":
+        elif name in ("bars_translucent", "shadow"):          # the floor lies under everything that stands on it
             depth, write = None, False
         else:                                    # after the bars: tested against an opaque pass's depth, never written
             depth, write = ("less" if opaque else None), False
         geometry = PassGeometry(pack(vertex_pack_name(name)), mesh=BOX_MESH, vertices="mesh",
                                 instances="bar_instances", storage=BARS)
-        return ModePass(name, pack(fragment_pack_name(name)), "alpha", samplers=samplers, target=SCENE,
+        return ModePass(name, pack(fragment_pack_name(name)), "additive" if name == "shadow" else "alpha",
+                        samplers=samplers, target=SCENE,
                         depth_test=depth, depth_write=write, geometry=geometry, when="drawn")
 
     passes: list = [drawn(name) for name in names]

@@ -571,7 +571,7 @@ def test_display_manager_admits_exactly_one_configured_quick_visualizer_owner(
         # this exact owner after the same-mode transaction.
         menu = chosen.runtime.context_menu_model
         visualizer_menu = next(
-            entry for entry in menu.entries if entry["label"] == "⟳  Change Visualizer"
+            entry for entry in menu.entries if entry["label"] == "Change Visualizer"
         )
         assert next(
             child for child in visualizer_menu["children"] if child["payload"] == "bubble"
@@ -615,7 +615,7 @@ def test_display_manager_admits_exactly_one_configured_quick_visualizer_owner(
         assert settings.get("widgets.spotify_visualizer.mode") == "devcurve"
         assert settings.save_calls == 2
         visualizer_menu = next(
-            entry for entry in menu.entries if entry["label"] == "⟳  Change Visualizer"
+            entry for entry in menu.entries if entry["label"] == "Change Visualizer"
         )
         assert next(
             child for child in visualizer_menu["children"] if child["payload"] == "devcurve"
@@ -799,8 +799,8 @@ def test_display_manager_populates_and_routes_retained_context_menu(
         unit = manager.displays[0]
         model = unit.runtime.context_menu_model
         labels = [entry["label"] for entry in model.entries]
-        assert "✥  Edit Widget Layout" not in labels
-        assert "⟳  Change Visualizer" not in labels
+        assert "Edit Widget Layout" not in labels
+        assert "Change Visualizer" not in labels
 
         def _request(action_id: str, payload: str = "", checked: bool = True):
             assert model.open_at(10.0, 12.0) is True

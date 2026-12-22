@@ -65,10 +65,10 @@ def test_extruded_controls_apply_once_through_the_existing_source_and_presentati
     assert set(spec.keys()) & set(parameters) == {control.key for control in spec.presentation_controls()}
 
 
-def test_extruded_custom_hooks_load_silently_and_preserve_unavailable_shadow_and_orbit_boundaries(
+def test_extruded_custom_hooks_load_silently_and_preserve_shadow_and_orbit_boundaries(
     qt_app, settings_manager, monkeypatch,
 ):
-    """The Studio-owned body loads silently, keeps the unavailable cast-shadow values latent, and owns neither the
+    """The Studio-owned body loads silently, keeps the cast shadow's values, and owns neither the
     live orbit nor the page's shared bar colours."""
     from ui.tabs.media.spec_mode_builder import collect_spec_mode_settings, load_spec_mode_settings
     from ui.tabs.visualizers_tab import VisualizersTab

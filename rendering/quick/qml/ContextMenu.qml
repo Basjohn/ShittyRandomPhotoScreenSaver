@@ -47,6 +47,31 @@ Item {
     readonly property real menuWidth: 292.0
     readonly property real menuHeight: menuColumn.implicitHeight + 16.0
 
+    // A row's glyph. Every one has the same box and its ink stands in the box's middle, whatever font it comes from:
+    // the glyphs are of several fallback fonts, each with a width and a height of its own, and typed in front of the
+    // labels they stood at different heights and pushed the labels about.
+    component MenuGlyph: Item {
+        id: glyphBox
+        property string glyph: ""
+        property var inkMiddle: [0.0, 0.0]        // from the pen point, as shares of the pixel size
+        property color ink: "white"
+        property int pixelSize: 14
+        width: 18.0
+        height: 18.0
+        visible: glyph !== ""
+
+        ThemedText {
+            id: glyphText
+            x: glyphBox.width / 2.0 - glyphBox.inkMiddle[0] * glyphBox.pixelSize
+            y: glyphBox.height / 2.0 - baselineOffset - glyphBox.inkMiddle[1] * glyphBox.pixelSize
+            text: glyphBox.glyph
+            color: glyphBox.ink
+            sourceFont.family: "Jost"
+            sourceFont.pixelSize: glyphBox.pixelSize
+            sourceFont.weight: Font.DemiBold
+        }
+    }
+
     anchors.fill: parent
     visible: contextMenuModel !== null && contextMenuModel.menuVisible
     enabled: visible
@@ -168,6 +193,7 @@ Item {
 
                 delegate: Item {
                     id: menuRow
+                    objectName: "retainedContextMenuRow"
                     required property var modelData
                     required property int index
                     width: menuColumn.width
@@ -231,9 +257,19 @@ Item {
                             }
                         }
 
+                        MenuGlyph {
+                            id: rowGlyph
+                            glyph: menuRow.modelData.glyph
+                            inkMiddle: menuRow.modelData.glyphInk
+                            ink: menuRoot.textColor
+                            x: indicator.visible ? indicator.x + indicator.width + 9.0 : 9.0
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+
                         ThemedText {
-                            anchors.left: indicator.visible ? indicator.right : parent.left
-                            anchors.leftMargin: indicator.visible ? 10.0 : 10.0
+                            anchors.left: rowGlyph.visible ? rowGlyph.right
+                                : (indicator.visible ? indicator.right : parent.left)
+                            anchors.leftMargin: rowGlyph.visible ? 7.0 : 10.0
                             anchors.right: submenuArrow.left
                             anchors.rightMargin: 8.0
                             anchors.verticalCenter: parent.verticalCenter
@@ -428,6 +464,15 @@ Item {
                                             color: menuRoot.submenuIndicatorFillColor
                                             visible: submenuRow.modelData.checked
                                         }
+                                    }
+
+                                    // Where a choice has its ring, a plain action has its glyph.
+                                    MenuGlyph {
+                                        glyph: submenuRow.modelData.glyph
+                                        inkMiddle: submenuRow.modelData.glyphInk
+                                        ink: menuRoot.submenuTextColor
+                                        pixelSize: 13
+                                        anchors.centerIn: submenuIndicator
                                     }
 
                                     ThemedText {

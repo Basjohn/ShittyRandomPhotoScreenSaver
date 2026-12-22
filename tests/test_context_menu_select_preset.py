@@ -158,8 +158,8 @@ def test_select_preset_is_in_the_menu_beside_change_visualizer_with_the_owners_r
     assert {row.action_id for row in rows} == {SELECT_PRESET_ACTION}
     assert [row.enabled for row in rows] == [not preset_unmet_reason(mode, index) for index in range(len(rows))]
     labels = [entry.label for entry in _entries(rows)]
-    assert labels.index("⟳  Select Preset") == labels.index("⟳  Change Visualizer") + 1
-    assert "⟳  Select Preset" not in [entry.label for entry in _entries(())]
+    assert labels.index("Select Preset") == labels.index("Change Visualizer") + 1
+    assert "Select Preset" not in [entry.label for entry in _entries(())]
 
 
 def test_rows_are_rebuilt_only_when_the_catalogue_mode_or_active_preset_changes(mode, monkeypatch):

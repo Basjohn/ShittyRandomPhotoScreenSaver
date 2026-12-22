@@ -19,15 +19,15 @@ from rendering.gl_programs.extruded_spectrum_program import (
     EXTRUDED_MAX_DEPTH,
     EXTRUDED_MAX_TILT,
     EXTRUDED_MAX_TURN,
+    EXTRUDED_SHADOW_LENGTHS,
     extruded_fit,
     extruded_fullscreen_fit,
     extruded_reach,
 )
 from rendering.gl_programs.scene3d import scene3d_detail, scene_samples
 from rendering.quick.scene3d.frame import reach_item_frame
-from rendering.quick.scene3d.shadow_geometry import directional_shadow_vector, extruded_shadow_length
 
-from ..implementation_values import parameter, rgba
+from ..implementation_values import parameter
 from .spectrum import compute_quick_spectrum_layout
 
 _MAX_BARS = SPECTRUM_MAX_BARS
@@ -44,6 +44,15 @@ def extruded_quality(parameters) -> tuple[int, float]:
         mirror = 0.0
     samples = scene_samples(detail)
     return (samples if smooth else min(1, samples)), mirror
+
+
+def extruded_shadow(parameters) -> tuple[float, float]:
+    """The cast shadow's (length in bar heights, strength): (0, 0) where none is drawn."""
+    strength = max(0.0, min(1.0, float(parameter(parameters, "extruded_spectrum_shadow_strength"))))
+    if not EXTRUDED_CAST_SHADOW_AVAILABLE or strength <= 0.0 or not bool(
+            parameter(parameters, "extruded_spectrum_shadow_enabled")):
+        return 0.0, 0.0
+    return EXTRUDED_SHADOW_LENGTHS[str(parameter(parameters, "extruded_spectrum_shadow_reach"))], strength
 
 
 def extruded_bar_records(levels, peaks, count: int, order=None) -> bytes:
@@ -95,8 +104,9 @@ def extruded_scene(frame, memo: SimpleNamespace):
     reflection = float(parameter(parameters, "extruded_spectrum_reflection"))
     overflow = bool(parameter(parameters, "extruded_spectrum_allow_overflow"))
     expanded = bool(getattr(presentation, "expanded_display", False))
+    shadow = extruded_shadow(parameters)[0]
     key = (round(layout.bar_span / height, 6), round(depth, 6), round(tilt, 6), round(turn, 6),
-           round(reflection, 6), round(content_width / height, 6), overflow, expanded)
+           round(reflection, 6), round(content_width / height, 6), overflow, expanded, shadow)
     if key != memo.fit_key:
         if expanded:
             scale, floor, memo.xoffset = extruded_fullscreen_fit(
@@ -104,7 +114,7 @@ def extruded_scene(frame, memo: SimpleNamespace):
             memo.fit = (scale, floor)
         else:
             memo.fit = extruded_fit(0.5 * layout.bar_span / height, depth, tilt, reflection, content_width / height,
-                                    turn, overflow)
+                                    turn, overflow, shadow)
             memo.xoffset = 0.0
         memo.fit_key = key
     if expanded:
@@ -118,21 +128,10 @@ def extruded_target_frame(frame, scene):
     if scene is None or not scene[7]:
         return frame
     layout, field, centre, depth, tilt, turn, reflection, _overflow, fit = scene
-    parameters = frame.snapshot.logical.mode_state.parameters
-    shadow_vector = (0.0, 0.0)
-    if (EXTRUDED_CAST_SHADOW_AVAILABLE
-            and bool(parameter(parameters, "extruded_spectrum_shadow_enabled"))
-            and float(parameter(parameters, "extruded_spectrum_shadow_strength")) > 0.0
-            and rgba(frame.snapshot.presentation.shell_style["shadow_color"])[3] > 0.0):
-        shadow_vector = directional_shadow_vector(
-            frame.snapshot.presentation.shell_style["shadow_offset"],
-            extruded_shadow_length(str(parameter(parameters, 'extruded_spectrum_shadow_reach'))),
-        )
     return reach_item_frame(frame, extruded_reach(
         field, centre, 0.5 * layout.bar_span / field[3], depth, tilt, turn, fit, reflection,
-        shadow_vector=shadow_vector,
-        shadow_mode=str(parameter(parameters, 'extruded_spectrum_shadow_reach'))))
+        extruded_shadow(frame.snapshot.logical.mode_state.parameters)[0]))
 
 
 __all__ = ["extruded_bar_records", "extruded_fit_memo", "extruded_hue_shift", "extruded_quality", "extruded_scene",
-           "extruded_target_frame"]
+           "extruded_shadow", "extruded_target_frame"]

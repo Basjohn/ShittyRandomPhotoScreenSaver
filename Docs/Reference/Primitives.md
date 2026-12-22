@@ -161,8 +161,8 @@ there three tracks, one High slot each:
   (item 8b, "Order" paragraph).
 
 Then **NF** (the flip, item 8b, NF), followed by substantial current-product QoL/theme/live-Settings work and the
-remaining new-mode primitives, then native-only **Concrete Rain then Melt Pool** (operator, 22 Dec; item 9 / §7). SMP
-foundations remain deferred in `Future_Work.md` §2.5 until explicit operator readmission.
+remaining new-mode primitives, then native-only **Concrete Rain** (item 9 / §7; Melt Pool is deferred: operator, 22
+Dec). SMP foundations remain deferred in `Future_Work.md` §2.5 until explicit operator readmission.
 
 For **N6.7 mesh/task shaders**, distinguish capability bring-up from artistic integration: prove the reusable Vulkan
 service first in a focused native harness. The two new modes are its preferred first consumers because they are new
@@ -501,11 +501,10 @@ owner and an occluder input are not (N4.k). Port rules and proof: [playbook](../
 
 <a id="e21"></a>
 ### E21. Shadows (planar and directional silhouettes)
-`rendering/quick/scene3d/shadows.py` (`draw_planar_shadows`, `directional_shadow_vector`, `directional_shadow_pass`,
-`extruded_shadow_length`). The photograph-darkening MIN-blended planar shadow of the 3D transitions and the target-free
-directional silhouette of the Extruded Spectrum. Consumers: Exploding Tiles (planar), Extruded Spectrum (directional);
-Sphere has its own projected-shadow pass in its program and renderer. Tests: `test_extruded_shadow_reach.py`,
-`test_qtquick_extruded_spectrum.py`. Native: **N4.l** (silhouette shadows as one shared primitive, distinct from N4.h)
+`rendering/quick/scene3d/shadows.py` (`draw_planar_shadows`): the photograph-darkening MIN-blended planar shadow of the
+3D transitions; consumer Exploding Tiles. Sphere has its own projected-shadow pass in its program and renderer, and
+Extruded Spectrum its own strips of shadow on the floor (`extruded_shadow_corners`, pass `shadow`;
+`test_extruded_cast_shadow.py`). Native: **N4.l** (silhouette shadows as one shared primitive, distinct from N4.h)
 and **N4.h** (a light's fitted view, for solid casters a depth map and for see-through ones a light map; Vulkan only;
 [as built](../Tasks/Design/N4_h_Shadows.md#what-is-built)). The view is `rendering/native/light_fit.py` (`fit_light`,
 `light_block`): laid round what casts, face-on to the light or on the floor it shadows, and held still in whole texels.
@@ -617,7 +616,7 @@ and `liquidAt` (cover, distance, thickness, air and normal at a pixel). The mode
 it draws the lit scene into a target of its own first, so its surface pass bends the finished picture, reflections
 included. A piece's depth reach may be less than its reach on the screen, which makes a skin instead of a rope.
 Consumers: Concrete Rain (`concrete_liquid.py`: the pipe's pour, its mound, the kerb's runnels, the hits' crowns; 16,000
-pieces at most); [Melt Pool](../Future_Work/Melt_Pool.md) is next for its droplets and necks. Test:
+pieces at most); [Melt Pool](../Future_Work/Melt_Pool.md) (deferred) would take it for its droplets and necks. Test:
 `test_liquid_body.py`. Cost: Concrete Rain went from 1.38 ms to 1.44 ms at 2560 x 1440 with it, field, surface and one
 more full-screen target included (22 Dec; 4K owed). High potential. Notes: bodies one behind the other on the same
 pixels read as one, at a distance between them, so a body that must stand clear gets its own field; the field's distance
@@ -771,7 +770,7 @@ proof of reactivity. Operator signs off live music response and editable authore
 - **Do not convert the above checkboxes into mere request fulfilment screenshots.**
 - Their art targets are concrete quality bars for the live, editable, reactive Studio/production-renderer behaviour;
   the recorded demonstration preset is only one freely mutable example of what the canonical controls can do.
-- For new, genuinely post-flip Vulkan-exclusive modes Concrete Rain then Melt Pool, N6.7's distinct no-OpenGL-twin
+- For new, genuinely post-flip Vulkan-exclusive modes (Concrete Rain), N6.7's distinct no-OpenGL-twin
   policy continues to apply.
 - This optional existing-mode work must not delay either the port/Studio/native flip or the designated new-mode order.
 
@@ -969,17 +968,18 @@ merely speed). **Two distinct consumers, with different compatibility contracts:
   it enables their intended geometry and fidelity; **no OpenGL or non-mesh twin and no pixel-parity obligation to an
   implementation that never existed.** Selectable OpenGL remains for existing modes, not as a mandated renderer for new
   Vulkan-only modes. Modes requiring unavailable capabilities are visibly unavailable with an accurate reason rather
-  than silently substituted, degraded, or allowed to fail device creation. Consumers in order: **Concrete Rain first,
-  Reactive Liquid / Audio Melt Pool second** (operator, 22 Dec; their contracts are in `Docs/Future_Work/`). Neither is
-  obliged to use mesh shaders for every pass; admit where it helps the authored target. Higher fidelity is a valid
-  admission reason without proving that traditional rendering was too slow.
+  than silently substituted, degraded, or allowed to fail device creation. Its consumer among the new modes is
+  **Concrete Rain** (contract in `Docs/Future_Work/`; Melt Pool is deferred: operator, 22 Dec). It is not obliged to use
+  mesh shaders for every pass; admit where it helps the authored target. Higher fidelity is a valid admission reason
+  without proving that traditional rendering was too slow.
 - **Built 22 Dec (ABI 86), first used by Waveform's floor stones** (operator, 22 Dec: "Why not draw the pebbles etc with
   mesh shaders?"; [N6.7](../Tasks/Design/N6_7_Mesh.md) owns how the core draws one and what remains). The consumer order
   below is the 4 Dec plan it was built from.
 - **N6.7 bring-up and first consumer order (operator, 4 Dec):** prove the reusable mesh/task pipeline first in a focused
   native harness: feature/limit discovery, shader admission, raw-pass recording, one triangle-count scene, clean
-  validation and measured cost; barriers, bounds, teardown and device loss are proved with Melt Pool. **Melt Pool is a
-  preferred production/artistic consumer** (Concrete Rain now comes before it), because it is a newly authored
+  validation and measured cost; barriers, bounds, teardown and device loss were to be proved with Melt Pool and now are
+  with the first mode that draws with it ([N6.7](../Tasks/Design/N6_7_Mesh.md#proofs-owed-with-a-mode)). **Melt Pool was
+  a preferred production/artistic consumer** (Concrete Rain now comes before it), because it is a newly authored
   Vulkan-native mode with no legacy OpenGL picture or existing-mode parity debt; it exercises the capability against the
   architecture N6.7 was created to enable. Kelp Cathedral remains approved eventual work and may use the already-proven
   capability, but it is **not the foundation or a prerequisite for Melt Pool**: using an accepted dual-backend mode
@@ -999,7 +999,7 @@ merely speed). **Two distinct consumers, with different compatibility contracts:
   `.vert/.frag/.comp` checks intact. Never try to cross-compile mesh/task stages to GLSL 430, HLSL 5.0 or
   MSL 1.2. Harness proof: a compilation failure control, feature-disabled refusal, one triangle-count scene
   with GPU timing and clean validation; synchronisation, limits, teardown, device loss and the visual acceptance
-  against the authored mock belong to Melt Pool's own boxes. No raw pipeline is created on devices without support.
+  against the authored mock belong to the mode that uses it. No raw pipeline is created on devices without support.
 
 ### Unbuilt N4 items (ported with their consumer, or on the primitives track)
 

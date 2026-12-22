@@ -41,11 +41,11 @@ def shader_files() -> dict[str, str]:
 
 def packs(street: str) -> dict[str, bytes]:
     """The baked packs of ``street`` by the program's names, as ``concrete_rain_program.program`` takes them."""
-    from rendering.native.concrete_rain_program import PACKS
+    from rendering.native.concrete_rain_program import pack_names
     from rendering.native.shader_packs import folder_pack
 
     return {pack: folder_pack(PACK_FOLDER, source_name(pack, street), "run tools/concrete_rain_native_shaders.py --write")
-            for pack in PACKS}
+            for pack in pack_names(street)}
 
 
 __all__ = ["PACK_FOLDER", "named_blocks", "packs", "shader_files", "source_name"]

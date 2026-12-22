@@ -61,7 +61,8 @@ def test_unavailable_nested_element_blocks_parent_replacement_but_retains_siblin
 def test_unavailable_rows_retain_layout_tooltips_and_block_qml_and_bridge_edits(studio_root, monkeypatch):
     from core.settings import visualizer_mode_registry
     monkeypatch.setattr(visualizer_mode_registry, "EXTRUDED_CAST_SHADOW_AVAILABLE", False)
-    root = studio_root("extruded_spectrum")
+    shown = {"extruded_spectrum_shadow_enabled": True}         # the shadow's own rows show only with it on
+    root = studio_root("extruded_spectrum", values=shown)
     bridge = studio_root.bridge
     session = bridge._c.session
     schema = bridge._schema
@@ -120,7 +121,7 @@ def test_unavailable_rows_retain_layout_tooltips_and_block_qml_and_bridge_edits(
 
     # The same controls, now available, occupy exactly the same layout and have no hover blocker.
     monkeypatch.setattr(visualizer_mode_registry, "EXTRUDED_CAST_SHADOW_AVAILABLE", True)
-    enabled_root = studio_root("extruded_spectrum")
+    enabled_root = studio_root("extruded_spectrum", values=shown)
     enabled_bridge = studio_root.bridge
     enabled_schema = enabled_bridge._schema
     enabled_bridge._schema = replace(enabled_schema, workspaces=tuple(

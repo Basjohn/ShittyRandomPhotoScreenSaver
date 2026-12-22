@@ -201,8 +201,6 @@
  "test_extruded_bubble_world_probe_camera.py": 1.49,
  "test_extruded_bubble_world_shaft_gpu.py": 3.37,
  "test_extruded_settings_spec.py": 3.76,
- "test_extruded_shadow_reach.py": 3.78,
- "test_extruded_shadow_receiver_contract.py": 1.44,
  "test_extruded_spectrum_studio.py": 109.04,
  "test_f0_5_shadow_controls.py": 1.64,
  "test_fatal_exit_backstop.py": 2.28,

@@ -199,6 +199,8 @@ right](Plates/Backdrops.jpg)
 
 ## Melt Pool
 
+Deferred (operator, 22 Dec); kept for the record.
+
 **Molten Crown · [N6.7](N6_7_Mesh.md).** At a peak, separate one tall crest, lower folds and a handful
 of droplets against the dark chamber. Remove the transient impulse to inspect the return to the same
 pool and rim. Compare mesh detail tiers at the thinnest silhouette. [Mode brief](../../Future_Work/Melt_Pool.md)

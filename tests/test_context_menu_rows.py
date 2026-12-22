@@ -64,8 +64,8 @@ def _menu(**changes) -> tuple[QuickContextMenuEntry, ...]:
 
 
 def _names(entries) -> list[str]:
-    """Each entry by the end of its label (the glyph apart), a separator as ``-``."""
-    return ["-" if entry.kind == "separator" else entry.label.split("  ", 1)[1] for entry in entries]
+    """Each entry by its label, a separator as ``-``."""
+    return ["-" if entry.kind == "separator" else entry.label for entry in entries]
 
 
 # --- the composition -----------------------------------------------------------------------------------------------------
@@ -84,7 +84,7 @@ def test_with_nothing_turned_off_the_menu_is_the_one_before_plus_the_approved_ro
         ("toggle_dimming", "toggle", True, True), ("toggle_interaction", "toggle", True, False),
         ("exit", "action", True, False)]
     assert by_name["Select Preset"].children == _PRESET_ROWS
-    assert by_name["Pause"] == QuickContextMenuEntry(PAUSE_ACTION, by_name["Pause"].label)
+    assert by_name["Pause"] == QuickContextMenuEntry(PAUSE_ACTION, "Pause", glyph=by_name["Pause"].glyph)
 
 
 def test_every_subset_keeps_the_order_and_only_separates_what_shows():

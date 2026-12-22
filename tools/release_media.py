@@ -313,7 +313,7 @@ def wallpaper_backdrop(picture, name: str):
         pixel_size=(width, height), row_stride=width * 4, rgba8=picture.convert("RGBA").tobytes()))
 
 
-def showcase_presentation(mode_id: str, size: tuple[int, int]):
+def showcase_presentation(mode_id: str, size: tuple[int, int], *, stage_fraction: float = VISUALIZER_STAGE_FRACTION):
     """The presentation a Visualizer showcase is drawn through: the product's canonical card, uniformly scaled.
 
     A framed 3D mode's lens is authored against the canonical card height (``framed_aperture_scale``: the
@@ -321,6 +321,7 @@ def showcase_presentation(mode_id: str, size: tuple[int, int]):
     extent instead of scaling the card would reveal more of the scene than the preset's starting view frames.
     So the capture's aspect is kept by widening the extent at the canonical height, and the card grows by the
     uniform visual scale (which changes display size only), exactly as a resized product card does.
+    ``stage_fraction``: how much of the frame the card fills (1: all of it, as an expanded card).
     """
     from core.settings.visualizer_mode_registry import get_visualizer_presentation_policy
     from widgets.spotify_visualizer.presentation_geometry import resolve_visualizer_presentation
@@ -331,7 +332,7 @@ def showcase_presentation(mode_id: str, size: tuple[int, int]):
     return resolve_visualizer_presentation(
         policy=get_visualizer_presentation_policy(mode_id), display_size=(width, height),
         viewport_extent=(baseline_height * width / height, baseline_height),
-        uniform_visual_scale=height * VISUALIZER_STAGE_FRACTION / baseline_height,
+        uniform_visual_scale=height * stage_fraction / baseline_height,
         border_width=0, corner_radius=0, content_inset=0,
         background_color=(0, 0, 0, 0), border_color=(0, 0, 0, 0), shadow_enabled=False,
         shadow_color=(0, 0, 0, 0), shadow_blur=0, shadow_offset=(0, 0), shadow_spread=0,

@@ -114,7 +114,7 @@ frame, loss sheets, cost). The integration stays: the facts, the
   until a mode saves more than the evaluate: a pixel-bound frame over about 1.67 ms at 4K (0.93 / (1 -
 4/9), the break-even of Stage 2 below), judged by the measured saving, not that estimate. The integration is kept for
 the modes and primitive
-  presets to come, each placed by that threshold (operator, 19 Dec: Melt Pool, visually intense, the likeliest next).
+  presets to come, each placed by that threshold (operator, 19 Dec; Concrete Rain was the next).
   Waveform's most used preset (4, Violet Ice, a frozen copy of its values on the frozen section,
 `20261219_takes/waveform_ribbon`) measured on its own 40 s take: 0.88 ms median, 0.89 p90 at 4K against 0.59 and
 0.60 at Quality's input, a 0.29 ms saving: Waveform is ruled out. It has no pixel accumulation of its own (its
@@ -129,7 +129,7 @@ the modes and primitive
 
 ## A mode taking the whole-scene upscale
 
-DLSS is not Extruded Bubble's alone (operator, 19 Dec: more modes are coming, and Melt Pool is a likely taker). The
+DLSS is not Extruded Bubble's alone (operator, 19 Dec: more modes are coming; Concrete Rain took it). The
 core's upscale step is a mode program's, any mode's (`UpscaleStep`, ABI 70 on); what a mode does to take it is what
 Extruded Bubble's P1-P2.3 found:
 

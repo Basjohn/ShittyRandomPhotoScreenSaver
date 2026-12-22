@@ -492,8 +492,8 @@ class SphereFrame:
 
     ``section_drives`` are mode-owned 3D spatial reaction envelopes.  The renderer
     consumes them passively; it does not derive motion from absolute audio levels.
-    ``voice_places`` is where on the shell the voice's of them stand: x, y and z of each, one after the other. ``hit_lights`` is each patch's light, a drive of
-    its own (empty: its section drive's)
+    ``voice_places`` is where on the shell the voice's of them stand: x, y and z of each, one after the other.
+    ``zone_lights`` is each place's light, which swells and dims gently beside its drive (empty: the drives).
     """
 
     authored_time: float = 0.0
@@ -504,7 +504,7 @@ class SphereFrame:
     tracer_phase: float = 0.0
     section_drives: tuple[float, ...] = ()
     voice_places: tuple[float, ...] = ()
-    hit_lights: tuple[float, ...] = ()
+    zone_lights: tuple[float, ...] = ()
     incoming_drive: float = 0.0
     incoming_density: float = 1.0
     particle_cohorts: tuple[SphereParticleCohort, ...] = ()
@@ -531,15 +531,13 @@ class SphereFrame:
         if tracer_drive < 0.0 or tracer_drive > 1.0:
             raise ValueError("sphere tracer drive must be within 0..1")
         object.__setattr__(self, "tracer_drive", tracer_drive)
-        tracer_phase = _finite(self.tracer_phase, name="sphere tracer phase")
-        if tracer_phase < 0.0:
-            raise ValueError("sphere tracer phase must be non-negative")
-        object.__setattr__(self, "tracer_phase", tracer_phase)
+        # A longitude on the ball, either side of where it began: the tracer goes back over it where the ball turns away.
+        object.__setattr__(self, "tracer_phase", _finite(self.tracer_phase, name="sphere tracer phase"))
         object.__setattr__(
             self, "section_drives", _float_tuple(self.section_drives, name="sphere section drive")
         )
         object.__setattr__(self, "voice_places", _float_tuple(self.voice_places, name="sphere voice place"))
-        object.__setattr__(self, "hit_lights", _float_tuple(self.hit_lights, name="sphere hit light"))
+        object.__setattr__(self, "zone_lights", _float_tuple(self.zone_lights, name="sphere zone light"))
         incoming_drive = _finite(self.incoming_drive, name="sphere incoming drive")
         if incoming_drive < 0.0 or incoming_drive > 1.0:
             raise ValueError("sphere incoming drive must be within 0..1")
@@ -936,7 +934,7 @@ class ConcreteRainFrame:
     """Concrete Rain's authored state (``concrete_rain_frame_runtime``): its own clock in seconds; whether anything
     plays (eased), how loud the passage is (over seconds), the water's stir, the voice, what of the passage still runs
     off, the last kick's fading surge, the hats, and the last kick's and snare's fading light, each 0..1; the hits on
-    the near road, newest first, four numbers each (x, z, strength, age); the voice's waves, newest first, four each
+    the near road, newest first, four numbers each (x, z, size with a snare's below 0, age); the voice's waves, newest first, four each
     (age, strength, number, 0); and the renderer parameters."""
 
     time: float = 0.0

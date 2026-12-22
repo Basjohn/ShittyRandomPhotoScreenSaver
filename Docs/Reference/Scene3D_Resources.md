@@ -1,10 +1,12 @@
 # Shared scene3d GPU resources
 
-The catalogue of every primitive and shared service (consumers, harnesses, native-ladder ids, potential classes, planned ones) is `Docs/Reference/Primitives.md`; this file keeps the resource-level detail.
+The catalogue of every primitive and shared service (consumers, harnesses, native-ladder ids, potential classes, planned
+ones) is `Docs/Reference/Primitives.md`; this file keeps the resource-level detail.
 
-The retained Quick transition and visualizer hosts remain their scenes' render owners. `rendering/quick/scene3d/` supplies context-local,
-lazy resources; it does not create a clock, scheduler, global texture cache or alternate renderer. All admitted
-operations require the validated OpenGL 4.6 context. PyOpenGL DSA creation calls use explicit output arrays.
+The retained Quick transition and visualizer hosts remain their scenes' render owners. `rendering/quick/scene3d/`
+supplies context-local, lazy resources; it does not create a clock, scheduler, global texture cache or alternate
+renderer. All admitted operations require the validated OpenGL 4.6 context. PyOpenGL DSA creation calls use explicit
+output arrays.
 
 Visualizer content quarter-turns use the shared scene-frame orientation and the target's existing final composite.
 The logical camera viewport swaps axes for odd turns, at unchanged uniform pixel scale; integer texels map back into
@@ -13,19 +15,24 @@ reach remains in the oriented scene frame and clips to the same physical window.
 
 ## Rejected Extruded cast-shadow receiver and Scene3D camera (R-120/R-121 consolidation)
 
-Early E8 receiver attempts produced triangular near-footprint casts or a corner-only sliver even at long distance. A translated top cap is **not** the requested cast: any future operator-approved design must sweep from the bar base footprint toward the shifted upper silhouette, stay visible without gigantic side smear, and respect screen-edge clipping and overflow without shrinking the authored Spectrum geometry. These experiments remain rejected/disabled; see `Docs/Historical_Bugs/R-125_to_R-128_Extruded_Cast_Shadow_Failure.md` for the full negative history. Sphere's turn/tilt/box and Edit cage share the live Scene3D pose authority, not preset-managed camera copies. The E8-era Python 3.13 sequencing and two-original WebP paths were superseded and are **not** current product instructions.
+Early E8 receiver attempts produced triangular near-footprint casts or a corner-only sliver even at long distance. A
+translated top cap is **not** the requested cast: any future operator-approved design must sweep from the bar base
+footprint toward the shifted upper silhouette, stay visible without gigantic side smear, and respect screen-edge
+clipping and overflow without shrinking the authored Spectrum geometry. These experiments remain rejected/disabled; see
+`Docs/Historical_Bugs/R-125_to_R-128_Extruded_Cast_Shadow_Failure.md` for the full negative history. Sphere's
+turn/tilt/box and Edit cage share the live Scene3D pose authority, not preset-managed camera copies. The E8-era Python
+3.13 sequencing and two-original WebP paths were superseded and are **not** current product instructions.
 
 ## Shared framed-camera and transparent-scene admission contract
 
 The opt-in **framed 3D camera capability** is implemented in `core/settings/framed_camera.py` with the existing
-view-orbit/scene-transform declarations and shared physical projection/admission helpers. Neon Lake, Extruded Bubble
-and Waveform Ribbon are current consumers (each declares `framed_camera` in `core/settings/visualizer_mode_registry.py`);
-future modes reuse this owner rather than repeating per-mode camera plumbing.
-The outer retained card and CUSTOM stage remain fixed, while its content orbits/pans/zooms inside
-CARD_INTERIOR. Mode declarations supply bounds, pivot, pan/zoom safety, fit and near-plane behavior; do **not**
-globalize landscape angles, wrap bounded modes, give future modes copied camera controllers or change unframed 3D
-behavior. Live gesture pose persistence stays with the existing view-pose/presentation owner; a mode's authored initial
-pose retains its declared Settings/preset keys.
+view-orbit/scene-transform declarations and shared physical projection/admission helpers. Neon Lake, Extruded Bubble and
+Waveform Ribbon are current consumers (each declares `framed_camera` in `core/settings/visualizer_mode_registry.py`);
+future modes reuse this owner rather than repeating per-mode camera plumbing. The outer retained card and CUSTOM stage
+remain fixed, while its content orbits/pans/zooms inside CARD_INTERIOR. Mode declarations supply bounds, pivot, pan/zoom
+safety, fit and near-plane behavior; do **not** globalize landscape angles, wrap bounded modes, give future modes copied
+camera controllers or change unframed 3D behavior. Live gesture pose persistence stays with the existing
+view-pose/presentation owner; a mode's authored initial pose retains its declared Settings/preset keys.
 
 Perspective is the only camera projection for every 3D mode. The 28 October "Orthographic default" decision is
 superseded: Orthographic was removed from the whole project on 5 Nov 2026 (operator), including `orthographic_matrix`,
@@ -46,12 +53,13 @@ Before a consumer with overlapping translucent geometry, prove these **separate,
   dispersion, following G3A. Existing material math should be reused; any omitted feature remains deferred,
   not a silent EB-local implementation.
 
-G0 measures the exact existing delta before these additions. Their opt-in allocations, shaders and per-frame work
-must be absent for all inactive consumers. Validate opposite-order overlapping sphere renders, near-plane crossings,
-window/card resize and mixed DPR, alpha/depth/bloom agreement, context-loss/retirement, dual-display and
-CPU/GPU budgets. Shared primitives may be proved by small test scenes without shipping a fake consumer. G4 particle
-ribbons and G5 volumes are demand-driven separate gates. `Current_Plan.md` section 1, item 8b (stages N0 to N6: the 3D work inside the native core) is the live implementation checklist since 12 Nov 2026;
-`Docs/Reference/Visualizer_Reference.md` owns visible/view-pose semantics.
+G0 measures the exact existing delta before these additions. Their opt-in allocations, shaders and per-frame work must
+be absent for all inactive consumers. Validate opposite-order overlapping sphere renders, near-plane crossings,
+window/card resize and mixed DPR, alpha/depth/bloom agreement, context-loss/retirement, dual-display and CPU/GPU
+budgets. Shared primitives may be proved by small test scenes without shipping a fake consumer. G4 particle ribbons and
+G5 volumes are demand-driven separate gates. `Current_Plan.md` section 1, item 8b (stages N0 to N6: the 3D work inside
+the native core) is the live implementation checklist since 12 Nov 2026; `Docs/Reference/Visualizer_Reference.md` owns
+visible/view-pose semantics.
 
 ## Static meshes and per-draw image bindings
 
@@ -105,27 +113,26 @@ construction alone is not claimed to improve steady frames.
 ## Opt-in authored heightfields
 
 `scene3d_grid_points` supplies unique UV vertices for an optional point presentation. Consumers draw the same displaced
-lattice as their surface triangles, retain real depth/occlusion and own the lazy mesh with MeshResources. A consumer that
-uses edges only acquires no point mesh or point-size state work.
-Both grid helpers accept an optional bounded front extension; default consumers keep the original UV domain/data.
-An extended mesh's near controls sample clamped authored data, with identical point/triangle UV coordinates.
+lattice as their surface triangles, retain real depth/occlusion and own the lazy mesh with MeshResources. A consumer
+that uses edges only acquires no point mesh or point-size state work. Both grid helpers accept an optional bounded front
+extension; default consumers keep the original UV domain/data. An extended mesh's near controls sample clamped authored
+data, with identical point/triangle UV coordinates.
 
 `rendering/gl_programs/heightfield.py` and `heightfield_glsl.py` share bilinear authored-zero water classification and
 opt-in positive cubic B-spline surface sampling, over the existing bendable mesh. Fragment-only helpers supply curved
-surface wire coordinates and contours; tessellation edges are not the artistic wireframe.
-Only admitted heightfield consumers import/use these primitives. `rendering/quick/scene3d/heightfield.py` owns one lazy
-immutable R32F or explicitly requested two-component (RGBA32F storage since N1.7, uploaded as RG) texture per consumer/context, with upload-on-change and explicit
-unpack/texture/sampler restoration. The optional second channel holds authored distance to bilinear land support;
-its bounded separable distance transform runs at configuration, never on the logical or render clock.
-Failed release retains the owned handle for retry. There is no shared simulation, clock or global texture cache.
+surface wire coordinates and contours; tessellation edges are not the artistic wireframe. Only admitted heightfield
+consumers import/use these primitives. `rendering/quick/scene3d/heightfield.py` owns one lazy immutable R32F or
+explicitly requested two-component (RGBA32F storage since N1.7, uploaded as RG) texture per consumer/context, with
+upload-on-change and explicit unpack/texture/sampler restoration. The optional second channel holds authored distance to
+bilinear land support; its bounded separable distance transform runs at configuration, never on the logical or render
+clock. Failed release retains the owned handle for retry. There is no shared simulation, clock or global texture cache.
 `heightfield_volume_glsl.py` supplies opt-in bounded single scattering over that same sampler. High/Balanced/
-Performance/KAK admit 12/8/6/4 world-ray steps with four coarse light-occlusion taps each, at most 60 height samples
-per fragment. Density fades from water/lower slopes with world height; zero strength returns transparent black.
-Thin ridges between taps may be missed, and this is not a shadow map or a fluid simulation. The consumer reuses its
-target/program/quad and owns admission; no volume texture or independent clock is created. Unrelated consumers
-do not import this shader fragment or acquire its work.
-Neon Lake's source/authoring contract lives in `Docs/Reference/Neon_Lake_Basin.md`; its cost/fidelity gates remain
-in `Current_Plan.md` until measured and accepted.
+Performance/KAK admit 12/8/6/4 world-ray steps with four coarse light-occlusion taps each, at most 60 height samples per
+fragment. Density fades from water/lower slopes with world height; zero strength returns transparent black. Thin ridges
+between taps may be missed, and this is not a shadow map or a fluid simulation. The consumer reuses its
+target/program/quad and owns admission; no volume texture or independent clock is created. Unrelated consumers do not
+import this shader fragment or acquire its work. Neon Lake's source/authoring contract lives in
+`Docs/Reference/Neon_Lake_Basin.md`; its cost/fidelity gates remain in `Current_Plan.md` until measured and accepted.
 
 ## Photo reflection resources
 
@@ -183,29 +190,29 @@ The caller draws the same scene snapshot, excludes the receiver, disables windin
 above the plane: this primitive does not yet clip crossing geometry. `end()` builds mips and restores the saved
 framebuffer, viewport, depth test/write mask and colour mask. Release belongs to the owning current context.
 
-The receiver samples the reflected scene at its projected position. Optical roughness defines a short-axis mip
-footprint and a longer vertical footprint; `textureGrad` integrates it using anisotropy capped at the lesser of
-16 and the OpenGL 4.6 device limit. A streak longer than 16:1 is split into up to eight abutting, Gaussian-weighted
-segments so the short axis keeps its mip (one long footprint washed neighbouring highlights together).
-Optional contact hardening (`uReflectionContact`: plane height, spread per unit height, along/across ratio, probe
-mip) reads the light-weighted height of what is reflected from a coarse probe of the target's alpha and widens the
-footprint with it. Emitters opt in by writing luminance x world height into alpha and blending alpha ONE, ONE in
-the reflection pass. The ribbon light and spark passes do; scene targets keep alpha with ZERO, ONE. The capability query occurs only on allocation. This replaces seven discrete
-samples that copied a bright highlight into seven separated bands. It adds no targets or passes; hardware sampling
-cost must be measured rather than inferred from shader call count. This is a bounded directional filter, not a full
-microfacet ray-traced reflection. In `wr05_floor_candidate/filter_cost.json`, 45 warm draws per state at 820x718 on
+The receiver samples the reflected scene at its projected position. Optical roughness defines a short-axis mip footprint
+and a longer vertical footprint; `textureGrad` integrates it using anisotropy capped at the lesser of 16 and the OpenGL
+4.6 device limit. A streak longer than 16:1 is split into up to eight abutting, Gaussian-weighted segments so the short
+axis keeps its mip (one long footprint washed neighbouring highlights together). Optional contact hardening
+(`uReflectionContact`: plane height, spread per unit height, along/across ratio, probe mip) reads the light-weighted
+height of what is reflected from a coarse probe of the target's alpha and widens the footprint with it. Emitters opt in
+by writing luminance x world height into alpha and blending alpha ONE, ONE in the reflection pass. The ribbon light and
+spark passes do; scene targets keep alpha with ZERO, ONE. The capability query occurs only on allocation. This replaces
+seven discrete samples that copied a bright highlight into seven separated bands. It adds no targets or passes; hardware
+sampling cost must be measured rather than inferred from shader call count. This is a bounded directional filter, not a
+full microfacet ray-traced reflection. In `wr05_floor_candidate/filter_cost.json`, 45 warm draws per state at 820x718 on
 RTX 4090 measured the same low/high medians before and after (0.039/0.040 ms); p90 rose by about 0.002 ms. This
 same-recipe comparison measures only the floor draw, excluding reflection generation and every other scene pass.
 
 `tests/test_scene3d_reflection.py` proves mirrored object registration in both projections with camera translation,
 foreign-context rejection, lazy reuse/retirement, a continuous elongated highlight, a narrow segmented long streak
 (negative control: one footprint, more than twice as wide and displaced) and height-proportional contact spread
-(negative control: spread off ignores height); `test_ribbon_material.py` proves the light pass's height alpha.
-Same-code floor draw at 820x718 on RTX 4090 (`wr05_wet_contact/floor_cost.json`): 0.162 to 0.222 ms median for the
-wet recipe; reflection generation medians are unchanged, and its p90 is spiky in both recipes and unexplained. The highlight regression
-fails the old kernel with twelve-pixel gaps between copies. Consumer OIT-body/volume inclusion, clipping, resize and
-failure-path proof, whole-scene cost and visual acceptance remain in the Waveform Lab Plan; existing focused checks
-must not be cited as completion of those gates.
+(negative control: spread off ignores height); `test_ribbon_material.py` proves the light pass's height alpha. Same-code
+floor draw at 820x718 on RTX 4090 (`wr05_wet_contact/floor_cost.json`): 0.162 to 0.222 ms median for the wet recipe;
+reflection generation medians are unchanged, and its p90 is spiky in both recipes and unexplained. The highlight
+regression fails the old kernel with twelve-pixel gaps between copies. Consumer OIT-body/volume inclusion, clipping,
+resize and failure-path proof, whole-scene cost and visual acceptance remain in the Waveform Lab Plan; existing focused
+checks must not be cited as completion of those gates.
 
 ## Fixed-size scene and post-process allocations
 
@@ -257,16 +264,16 @@ without one owns a private ring). `update_fields` writes a patched copy and rebi
 their values. Exploding Tiles' frame and ghost blocks share one ring, allocated by its gradual warm-up rather than its
 first frame, kept warm across `park()` and released with the renderer. A ring nobody writes allocates nothing.
 
-`Scene3DStorageLayout` (import-safe, `rendering/gl_programs/scene3d.py`) declares one std430 record array: GLSL struct and
-buffer block, member offsets, record stride (rounded to the largest member alignment only, so three floats stride 12),
-`pack(records)` and an equivalent numpy structured `dtype()`. Records bind through the same ring at a consumer-chosen
-storage binding. Sphere's bounded section drives and cohort arrays instead travel together in its shared
-`SphereFrameBlock`: `Scene3DBlockLayout` supports fixed-size std140 scalar/vector/matrix arrays with their standard padded
-strides. Hero and projected-shadow programs share that declaration and one renderer-owned ring. Intake uses one bounded
-scope with distinct immutable shadow/hero copies; outtake uses bounded per-layer scopes with its extra pass patched inside
-each. Program attachment is allocation
-free, prepared reveal warms the ring only for admitted Sphere, and the normal renderer retirement releases it. The detailed
-consumer/ownership contract is in `Sphere_Visualizer.md` → Shared frame upload and retirement.
+`Scene3DStorageLayout` (import-safe, `rendering/gl_programs/scene3d.py`) declares one std430 record array: GLSL struct
+and buffer block, member offsets, record stride (rounded to the largest member alignment only, so three floats stride
+12), `pack(records)` and an equivalent numpy structured `dtype()`. Records bind through the same ring at a
+consumer-chosen storage binding. Sphere's bounded section drives and cohort arrays instead travel together in its shared
+`SphereFrameBlock`: `Scene3DBlockLayout` supports fixed-size std140 scalar/vector/matrix arrays with their standard
+padded strides. Hero and projected-shadow programs share that declaration and one renderer-owned ring. Intake uses one
+bounded scope with distinct immutable shadow/hero copies; outtake uses bounded per-layer scopes with its extra pass
+patched inside each. Program attachment is allocation free, prepared reveal warms the ring only for admitted Sphere, and
+the normal renderer retirement releases it. The detailed consumer/ownership contract is in `Sphere_Visualizer.md` →
+Shared frame upload and retirement.
 
 Measured (960x540 offscreen Exploding Tiles, three interleaved HEAD/new process pairs, 210 warm frames each, flush per
 frame; 28 frames across four setups byte-identical): GL calls per frame 215 -> 211 by default and 281 -> 267 with Motion
@@ -293,20 +300,21 @@ a steady frame free of uniform lookups and within its read budget.
 
 `compute.py` is the whole seam: `dispatch(groups, barriers)` takes explicit workgroup counts and the barrier bits its
 readers need, and issues that barrier straight after the dispatch (the writer owns it; readers never know a writer
-exists). `bound_image(unit, texture, access, format)` binds level 0 of an owned texture for the scope and hands the unit's
-previous binding back (name, level, layering, access, format), because the transition host does not fence image units.
-`MeshResources.compute_program` compiles through `compile_compute_program` (shared link/cleanup with graphics programs)
-and `warm_programs` accepts `(resources, key, compute_source)` entries, so compute programs are gradual warm-up steps.
-No queue, scheduler, worker, readback or polling exists: work runs on the owning render thread in the frame that uses it.
-A compute program has no loose uniforms (Vulkan GLSL, N1.2): its values are one std140 `Scene3DBlockLayout` declared
-with `layout.glsl(COMPUTE_BLOCK_BINDING)`, which the pass's owner binds through its own `DispatchBlocks` (a small
-stream ring, warmed as one step of the owner's `warm`, left unbound after each scope; `rebind` gives a later dispatch
-in the same scope its own values). Every resource in a compute source has its own binding number (samplers, images,
-storage and the block share one namespace on Vulkan); in OpenGL the texture or image unit is that number.
-`tools/compute_pass_identity.py` records each converted pass's outputs on fixed inputs, its GL calls and its textures'
-memory, and compares two records bit by bit; `paired` times a git revision's owner against the working tree's in one
-process. Storage-image formats are the shipped backends' (SPIR-V, GLSL 430, HLSL 5.0, MSL 1.2): a scalar half-float
-image is `r16f` (the edge field's luma, blur and strength images, the fog's steady share); GLSL ES is not a target.
+exists). `bound_image(unit, texture, access, format)` binds level 0 of an owned texture for the scope and hands the
+unit's previous binding back (name, level, layering, access, format), because the transition host does not fence image
+units. `MeshResources.compute_program` compiles through `compile_compute_program` (shared link/cleanup with graphics
+programs) and `warm_programs` accepts `(resources, key, compute_source)` entries, so compute programs are gradual
+warm-up steps. No queue, scheduler, worker, readback or polling exists: work runs on the owning render thread in the
+frame that uses it. A compute program has no loose uniforms (Vulkan GLSL, N1.2): its values are one std140
+`Scene3DBlockLayout` declared with `layout.glsl(COMPUTE_BLOCK_BINDING)`, which the pass's owner binds through its own
+`DispatchBlocks` (a small stream ring, warmed as one step of the owner's `warm`, left unbound after each scope; `rebind`
+gives a later dispatch in the same scope its own values). Every resource in a compute source has its own binding number
+(samplers, images, storage and the block share one namespace on Vulkan); in OpenGL the texture or image unit is that
+number. `tools/compute_pass_identity.py` records each converted pass's outputs on fixed inputs, its GL calls and its
+textures' memory, and compares two records bit by bit; `paired` times a git revision's owner against the working tree's
+in one process. Storage-image formats are the shipped backends' (SPIR-V, GLSL 430, HLSL 5.0, MSL 1.2): a scalar
+half-float image is `r16f` (the edge field's luma, blur and strength images, the fog's steady share); GLSL ES is not a
+target.
 
 **First consumer: motion blur's tile max.** The candidates were measured first (2560x1440 offscreen, RTX 4090):
 
@@ -318,23 +326,24 @@ image is `r16f` (the edge field's luma, blur and strength images, the fog's stea
   bound every frame (about 8-15 us), more total CPU per run than the scan it removes.
 - Bloom: still one pass per level with a barrier each, so compute removes no calls.
 - Motion blur's separable tile max (two fragment passes into two targets) and neighbour max (a third) were the one
-  consumer where compute removes passes, targets and calls for every admitted shared-Scene3D transition that enables Motion Blur.
+  consumer where compute removes passes, targets and calls for every admitted shared-Scene3D transition that enables
+  Motion Blur.
 
 The tile max is one dispatch, one workgroup per K x K tile: an invocation per tile row finds the first strictly longest
-motion left to right, then the first invocation takes the first strictly longest row top to bottom, which is exactly
-the separable column-then-row scan (ties and partial edge tiles included). The gather takes the 3 x 3 neighbourhood
-maximum of the tile image itself (same scan order). Values are half-float velocity texels (.xy of an RGBA16F since N1.7) stored back unchanged. Tile
-rows are held in a fixed 256-row shared array; a target needing larger tiles (over ~10,000 px high) is a loud error.
-The dispatch issues `GL_TEXTURE_FETCH_BARRIER_BIT` for the gather's sampled read. Motion Blur Off compiles, allocates
-and dispatches nothing.
+motion left to right, then the first invocation takes the first strictly longest row top to bottom, which is exactly the
+separable column-then-row scan (ties and partial edge tiles included). The gather takes the 3 x 3 neighbourhood maximum
+of the tile image itself (same scan order). Values are half-float velocity texels (.xy of an RGBA16F since N1.7) stored
+back unchanged. Tile rows are held in a fixed 256-row shared array; a target needing larger tiles (over ~10,000 px high)
+is a loud error. The dispatch issues `GL_TEXTURE_FETCH_BARRIER_BIT` for the gather's sampled read. Motion Blur Off
+compiles, allocates and dispatches nothing.
 
-Measured on the then-current shared-3D transition cohort: 84 frames across two sizes (2560x1440; 1366x768 with partial tiles) and Exploding
-Tiles' High/Balanced/trails setups are byte-identical to the fragment passes. GL calls per frame with Motion Blur fall
-by 14 (Tiles 260 -> 246, Glass 191 -> 177, Crumble 199 -> 185, Accretion 183 -> 169, Block Spins 182 -> 168). Owned
-memory per motion target falls by two textures and three framebuffers (about 0.42 MB at 2560x1440). Separate-process
-timing was dominated by GPU clock state, so the accepted comparison alternates old and new reductions frame by frame
-on one renderer (two runs of 480 frames per transition): CPU submit median -0.05 to -0.07 ms (p90 -0.05 to -0.09),
-reduction stage GPU -0.006 to -0.022 ms, whole-frame GPU -0.006 to -0.020 ms with lower p90.
+Measured on the then-current shared-3D transition cohort: 84 frames across two sizes (2560x1440; 1366x768 with partial
+tiles) and Exploding Tiles' High/Balanced/trails setups are byte-identical to the fragment passes. GL calls per frame
+with Motion Blur fall by 14 (Tiles 260 -> 246, Glass 191 -> 177, Crumble 199 -> 185, Accretion 183 -> 169, Block Spins
+182 -> 168). Owned memory per motion target falls by two textures and three framebuffers (about 0.42 MB at 2560x1440).
+Separate-process timing was dominated by GPU clock state, so the accepted comparison alternates old and new reductions
+frame by frame on one renderer (two runs of 480 frames per transition): CPU submit median -0.05 to -0.07 ms (p90 -0.05
+to -0.09), reduction stage GPU -0.006 to -0.022 ms, whole-frame GPU -0.006 to -0.020 ms with lower p90.
 
 On this driver, dropping the barrier changed none of 30 frames: the hazard is not observable here, so the bar is the
 recorded dispatch -> barrier(texture fetch) -> gather order rather than a pixel failure.
@@ -386,28 +395,28 @@ the CPU side stays constant. A future consumer with a smaller pool should be mea
 
 ## Edge fields (contour distance)
 
-`rendering/quick/scene3d/edge_field.py` derives, once per run and photograph, a field of the distance to the
-picture's nearest structural contour and that contour's strength (.rg of an RGBA16F, linear) from the lent presentation texture:
-luma copy, two binomial blurs, Sobel ridges after non-maximum suppression (seeded at their sub-texel ridge position), jump flooding on 32-bit positions, resolve. Seven dispatches
-plus one per flood step, on the render thread in the frame that first needs it; image units are scoped by
-`bound_image`. Six textures at 768 px on the longer side (about 14.6 MiB at 16:9: three R16F for the luma, blur
-and strength, two RGBA32F flood buffers whose .rg hold the seed positions, the RGBA16F field; N1.2 widened the scalar
-images to RGBA16F for GLSL ES, which is no longer a target, and they went back to R16F; N1.7 widened the flood
-buffers from RG32F and the field from RG16F, which QRhi lacks: each step bit-identical, the build +0.035 ms GPU at
-1080p, once per run), allocated by the consumer's warm-up
-for the render size and dropped at its `park()`; nothing exists otherwise. `edge_field_reference` is the CPU mirror
-(tests compare ridges and flooded distances). First consumer: Edge Bloom Reveal. Seeded differently it can serve
-organic fills (Capillary Bloom, Surface Tension Merge).
+`rendering/quick/scene3d/edge_field.py` derives, once per run and photograph, a field of the distance to the picture's
+nearest structural contour and that contour's strength (.rg of an RGBA16F, linear) from the lent presentation texture:
+luma copy, two binomial blurs, Sobel ridges after non-maximum suppression (seeded at their sub-texel ridge position),
+jump flooding on 32-bit positions, resolve. Seven dispatches plus one per flood step, on the render thread in the frame
+that first needs it; image units are scoped by `bound_image`. Six textures at 768 px on the longer side (about 14.6 MiB
+at 16:9: three R16F for the luma, blur and strength, two RGBA32F flood buffers whose .rg hold the seed positions, the
+RGBA16F field; N1.2 widened the scalar images to RGBA16F for GLSL ES, which is no longer a target, and they went back to
+R16F; N1.7 widened the flood buffers from RG32F and the field from RG16F, which QRhi lacks: each step bit-identical, the
+build +0.035 ms GPU at 1080p, once per run), allocated by the consumer's warm-up for the render size and dropped at its
+`park()`; nothing exists otherwise. `edge_field_reference` is the CPU mirror (tests compare ridges and flooded
+distances). First consumer: Edge Bloom Reveal. Seeded differently it can serve organic fills (Capillary Bloom, Surface
+Tension Merge).
 
 ## Propagation fields (geodesic arrival)
 
 `rendering/quick/scene3d/propagation_field.py` derives, once per run, the cheapest cost-weighted arrival from a few
 sources over a consumer's GLSL cost function (`propagationCost`): a seed stage (cost plus a straight-line upper bound),
-192 relaxation passes over a 16-neighbour stencil, each reading one arrival field and writing the other (ping-pong,
-so the result is bit-repeatable; relaxing in place read texels other workgroups were writing, R-203) and a
-one-workgroup reduction to the largest arrival in a 1x1 texture consumers read with `texelFetch`. Four R32F textures,
-three of them 256 px on the longer side (about 0.44 MB at 16:9), allocated and built by the consumer's gradual warm-up in bounded steps
-(48 passes per step) because the cost depends only on the run's seed and the render's aspect, and dropped at its
+192 relaxation passes over a 16-neighbour stencil, each reading one arrival field and writing the other (ping-pong, so
+the result is bit-repeatable; relaxing in place read texels other workgroups were writing, R-203) and a one-workgroup
+reduction to the largest arrival in a 1x1 texture consumers read with `texelFetch`. Four R32F textures, three of them
+256 px on the longer side (about 0.44 MB at 16:9), allocated and built by the consumer's gradual warm-up in bounded
+steps (48 passes per step) because the cost depends only on the run's seed and the render's aspect, and dropped at its
 `park()`; nothing exists otherwise. `propagation_reference` is the CPU mirror. First consumer: Capillary Bloom.
 
 ## Sphere impostors
@@ -494,17 +503,17 @@ straight and spreading the rest, wave gradients equal to finite differences, a t
 overhead and the deep past the window, the medium's colour with distance).
 
 Light paths through spheres (2026-10-17, `scene3d_optics.py`): `sceneSpherePaths` (a homogeneous sphere: front
-reflection, through, one inner bounce, exact Fresnel weights) and `sceneHollowSphereTrace` (a ray traced through a
-shell between two concentric spheres, outside/shell/core indices: every interface splits by Fresnel, the reflected
-share handed back as a path and the refracted share followed, total internal reflection followed without loss, so
-light entering a glass wall near the silhouette is guided round inside it; up to eight direction/weight paths with
-matching local interface/exit points, the last the ray that leaves). GLSL returns `paths[8]` and `points[8]`;
-`capturePoints=false` omits unused point metadata for directional consumers, which must not read those outputs.
-the CPU mirror returns `(direction, weight, point)` triples. `sceneSphereRefraction` also returns its matching
-unit-sphere chord exit via `exitNormal`, including the front point on entry TIR. EB uses these points to evaluate
-the physical Deep Source direction; directional/probe consumers retain their ray directions. Tests hold both to CPU mirrors on the
-GPU, conservation, the air bubble's mirror band, straight passage with matched indices and a solid sphere's
-reflection when the core is empty.
+reflection, through, one inner bounce, exact Fresnel weights) and `sceneHollowSphereTrace` (a ray traced through a shell
+between two concentric spheres, outside/shell/core indices: every interface splits by Fresnel, the reflected share
+handed back as a path and the refracted share followed, total internal reflection followed without loss, so light
+entering a glass wall near the silhouette is guided round inside it; up to eight direction/weight paths with matching
+local interface/exit points, the last the ray that leaves). GLSL returns `paths[8]` and `points[8]`;
+`capturePoints=false` omits unused point metadata for directional consumers, which must not read those outputs. the CPU
+mirror returns `(direction, weight, point)` triples. `sceneSphereRefraction` also returns its matching unit-sphere chord
+exit via `exitNormal`, including the front point on entry TIR. EB uses these points to evaluate the physical Deep Source
+direction; directional/probe consumers retain their ray directions. Tests hold both to CPU mirrors on the GPU,
+conservation, the air bubble's mirror band, straight passage with matched indices and a solid sphere's reflection when
+the core is empty.
 
 ## Shared Scene3D capability inventory
 
@@ -559,11 +568,8 @@ Extruded Spectrum keeps its opaque body draw unchanged at body alpha 1. Below th
 eye-facing faces, in the existing far-to-near bar order, with depth writes disabled; this is exact for the row's
 disjoint x slabs and lets the photographed backdrop remain visible. This is not an Extruded-local OIT target.
 
-`directional_shadow_vector()` and `directional_shadow_pass()` are target-free shared Scene3D primitives. A consumer
-derives orientation only from the already-resolved canonical `widgets.shadows.direction` projection, keeps its own
-shadow magnitude/strength, and draws into its existing scene target. An off shadow therefore creates no target,
-program, texture or background cadence; an active shadow adds one direct silhouette draw. Consumers explicitly restore
-their following body-pass depth state.
+Extruded Spectrum's cast shadow is one more pass into the same scene target, drawn before the bars with no depth and
+summed blending. Off, the program declares no such pass: no target, texture or background cadence comes with it.
 
 ## Change boundaries and regression routes
 
@@ -572,8 +578,9 @@ their following body-pass depth state.
 - `test_scene3d_dsa_targets.py`: real immutable scene/post storage and completeness, untouched active texture and
   draw/read framebuffer bindings, and injected partial-allocation failures that leave no owned names behind.
 - `test_qtquick_bootstrap.py`: each required entry point must resolve on the actual context; no frame-time probing.
-- Existing transition warm-up, scene foundation, target, environment and Motion Trails tests protect pixels,
-  gradual preparation, parked resources and disabled-feature dormancy across registry-discovered shared-Scene3D transition consumers.
+- Existing transition warm-up, scene foundation, target, environment and Motion Trails tests protect pixels, gradual
+  preparation, parked resources and disabled-feature dormancy across registry-discovered shared-Scene3D transition
+  consumers.
 
 - `test_scene3d_stream.py`: driver-reported std430 offsets/strides equal the layout and values arrive through the
   ring; indexed ranges restored and generic bindings untouched for uniform and storage targets; every reused slot
@@ -590,9 +597,9 @@ their following body-pass depth state.
   GL call, release/rebuild.
 - `test_scene3d_compute.py`: the compute tile max equals the column-then-row reference exactly on random, tied,
   single-texel and still fields with partial edge tiles (a non-strict tie rule fails it); the dispatch is followed by a
-  texture-fetch barrier before the gather; dispatches name groups and barriers; image units come back (bound or
-  unbound, after a failure, and across a real motion-blurred frame); runs without Motion Blur compile and dispatch no
-  compute for every covered transition consumer; fixed loud tile capacity; release returns to zero and rebuilds; failed compute
+  texture-fetch barrier before the gather; dispatches name groups and barriers; image units come back (bound or unbound,
+  after a failure, and across a real motion-blurred frame); runs without Motion Blur compile and dispatch no compute for
+  every covered transition consumer; fixed loud tile capacity; release returns to zero and rebuilds; failed compute
   compiles/links leave no shader or program.
 - `test_scene3d_target.py` (G1, shafts): a depth-texture target draws the same pixels as the renderbuffer one; its
   mid-scope background holds the colour and nearest depth at 1 and 4 samples and drawing resumes exactly where it was;
@@ -615,10 +622,11 @@ their following body-pass depth state.
 
 ## S3D-1 CPU test references and independent GPU prototype
 
-`core/ribbon_geometry.py` provides bounded absolute-coordinate CPU history and centripetal interpolation for
-new strips; see `Docs/Reference/Ribbon_Path.md`. The standalone CPU path probe is its current consumer.
-`core/ribbon_frames.py` adds the CPU transported/camera-facing width reference. Neither module migrates EB wakes. WR-02a adds the independent oriented SSBO strip prototype in
-`rendering/quick/scene3d/ribbon.py` and `rendering/gl_programs/ribbon.py`, admitted packets in `core/ribbon_packet.py`.
-See the focused path reference for native proof and input-path separation: the current packet builder invokes
-the CPU test oracle, whose full rebuild timing is neither a software-rendering backend nor an app runtime cost. OIT, defocus,
-camera-facing GPU behavior, broader normal/precision/native proof and scene composition remain open.
+`core/ribbon_geometry.py` provides bounded absolute-coordinate CPU history and centripetal interpolation for new strips;
+see `Docs/Reference/Ribbon_Path.md`. The standalone CPU path probe is its current consumer. `core/ribbon_frames.py` adds
+the CPU transported/camera-facing width reference. Neither module migrates EB wakes. WR-02a adds the independent
+oriented SSBO strip prototype in `rendering/quick/scene3d/ribbon.py` and `rendering/gl_programs/ribbon.py`, admitted
+packets in `core/ribbon_packet.py`. See the focused path reference for native proof and input-path separation: the
+current packet builder invokes the CPU test oracle, whose full rebuild timing is neither a software-rendering backend
+nor an app runtime cost. OIT, defocus, camera-facing GPU behavior, broader normal/precision/native proof and scene
+composition remain open.

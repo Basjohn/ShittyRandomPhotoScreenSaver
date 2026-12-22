@@ -4,15 +4,15 @@
 
 The checklist for dense procedural geometry using Vulkan mesh shaders (the last of step 10's primitives), proved by a
 native harness. It verifies capability plumbing and refusal, adds mesh and task shader compilation, owns the pipeline
-inside the existing frame graph, and runs a deterministic triangle-count scene. Concrete Rain is the first new mode that
-may use it and Melt Pool follows.
+inside the existing frame graph, and runs a deterministic triangle-count scene. Waveform's stones use it, and Concrete
+Rain may.
 
 ## Index
 
 - [Scope and status](#scope-and-status)
 - [How the core draws one](#how-the-core-draws-one)
 - [Stones, its first use](#stones-its-first-use)
-- [Hand-off to Melt Pool](#hand-off-to-melt-pool)
+- [Proofs owed with a mode](#proofs-owed-with-a-mode)
 - [New-mode views after harness admission](#new-mode-views-after-harness-admission)
 
 ## Scope and status
@@ -21,8 +21,8 @@ may use it and Melt Pool follows.
 
 **Step 10 closes with this native harness (operator, 16 Dec: every planned primitive before Melt Pool).** [Concrete
 Rain](../../Future_Work/Concrete_Rain.md) is the first new mode (operator, 22 Dec) and may use it where the street gains
-from it; [Melt Pool](../../Future_Work/Melt_Pool.md) follows. Preserve the separate compatibility cases in
-[Primitives](../../Reference/Primitives.md). Fidelity can justify admission.
+from it; [Melt Pool](../../Future_Work/Melt_Pool.md), planned after it, is deferred. Preserve the separate compatibility
+cases in [Primitives](../../Reference/Primitives.md). Fidelity can justify admission.
 
 - [~] Verify existing capability plumbing in `native/core/src/vulkan_context.cpp`, `host_adapter.cpp` and
   the mesh round of `device_loss_check.py`. Distinguish advertised, enabled, command-resolved and usable.
@@ -90,7 +90,9 @@ it.
 - **Judged** by the plate beside it, whole shape first. **Cost** at 4K against the same preset without stones: 0.6 ms
   hoped for, 1 ms the most, measured on a quiet GPU.
 
-## Hand-off to Melt Pool
+## Proofs owed with a mode
+
+Melt Pool was to give these; it is deferred, so they are owed with Waveform's stones, the one mode that draws this way.
 
 - [ ] Prove real producer/consumer barriers, bounds, resize, retirement, device loss/recovery and fidelity
   against its authored goal with the mode. Show a precise availability reason on unsupported devices.
@@ -103,12 +105,12 @@ The shared camera and Settings owners already exist. Neither new mode supplies a
 control set. Register the following mode-specific controls through the typed route in
 [shared proof](README.md#shared-proof-for-primitive-sheets) when its mode is admitted.
 
-- [ ] **[Molten Crown · Melt Pool](Plates/Melt_Pool.jpg).** Build the circular rim, pillars and chamber
-  as [retained geometry](N6_2_Geometry.md). Frame the liquid low enough for a distinct front lip. Use
-  [surface state](N6_1_Surface.md) for a bounded viscous mound, direct N6.7 detail to its thin crests
-  and add sparse detached droplets. Expose damping, crest limit, emission tint, roughness and onset
-  threshold. Hold camera and chamber fixed. Remove transient input and verify the crest rejoins the
-  pool without seams, displaced reflections or a new background. Follow [mode gates](../../Future_Work/Melt_Pool.md).
+- **Deferred with its mode: [Molten Crown · Melt Pool](Plates/Melt_Pool.jpg).** Build the circular rim, pillars and
+  chamber as [retained geometry](N6_2_Geometry.md). Frame the liquid low enough for a distinct front lip. Use [surface
+  state](N6_1_Surface.md) for a bounded viscous mound, direct N6.7 detail to its thin crests and add sparse detached
+  droplets. Expose damping, crest limit, emission tint, roughness and onset threshold. Hold camera and chamber fixed.
+  Remove transient input and verify the crest rejoins the pool without seams, displaced reflections or a new background.
+  Follow [mode gates](../../Future_Work/Melt_Pool.md).
 - [ ] **[Kerbside · Concrete Rain](Plates/Concrete_Rain.jpg).** Frame a raised kerb, drain, downpipe
   and crosswalk in a bounded street. Keep warm windows and cool distant lights fixed. Use N6.7 where
   close relief or crown silhouettes warrant it. Vary [wet receivers](N4_d_Receivers.md) by surface,

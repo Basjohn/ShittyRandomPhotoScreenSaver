@@ -15,9 +15,9 @@ from functools import lru_cache
 
 from core.settings.sliced_roots import SlicedRoot
 
-# R128: hard-disabled pending a physically accepted shadow implementation.
-# Preserve saved keys/presets for compatibility, but never admit the render pass.
-EXTRUDED_CAST_SHADOW_AVAILABLE = False
+# The one switch of Extruded Spectrum's cast shadow: its controls' ``availability``, its pass and its reach read it.
+# Off from R-128 until the operator named the shadow he wants (22 Dec 2026): flat on the floor behind the bars.
+EXTRUDED_CAST_SHADOW_AVAILABLE = True
 
 
 class VisualizerShellPolicy(str, Enum):
@@ -544,7 +544,9 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         view_orbit_steps=(0.1, 0.05),          # a degree and half a degree (``concrete_rain_camera.UNIT_DEG``)
         view_orbit_turn_wraps=False,
         framed_camera="core.settings.concrete_rain_camera:SPEC",
-        quality_features=(('render_method', 'DLSS or FSR: the street with the water on it drawn at two thirds and'
+        quality_features=(('vrs', 'the street and its water shaded two pixels wide; leaves, falling and thrown water at'
+                                  ' full rate, and all of it with DLSS or FSR'),
+                          ('render_method', 'DLSS or FSR: the street with the water on it drawn at two thirds and'
                                             ' upscaled; leaves, falling and thrown water at full size'),),
         # The pan's envelope is ``concrete_rain_camera.PAN_LIMIT`` to each side.
         scene_pan_envelope=(0.5, 0.5, 0.5, 0.4, 0.6),

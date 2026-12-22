@@ -59,7 +59,7 @@ from widgets.spotify_visualizer.transient_bus import (
 )
 from widgets.spotify_visualizer.sphere_zones import (
     AIR, LANES, LANE_ZONES, LOW, MID, SHELL_ZONES, SNAP, SUNG_LANES, VOICE_ZONES, VOWEL, ZONE_COUNT, ZONE_DIRECTIONS,
-    HIT_FADES, ZONE_LANES, alignment_row, lane_bands, open_voice_place, patch_blocks, picture_on_shell, seen_on_shell, zone_bands,
+    LIGHT_BY_STRENGTH, SPIN_AXES, SPIN_DEFAULT, ZONE_LANES, alignment_row, lane_bands, open_voice_place, patch_blocks, picture_on_shell, seen_on_shell, zone_bands,
 )
 
 logger = get_logger(__name__)
@@ -133,14 +133,20 @@ _BODY_CURVE = ((3.0, 0.0), (6.0, 0.08), (8.5, 0.335), (11.0, 0.72), (14.0, 0.79)
 # the target architecture.
 _SPHERE_ROTATION_ATTACK_S = 0.040
 _SPHERE_ROTATION_RELEASE_S = 0.34
-_TRACER_ATTACK_S = 0.045
-_TRACER_RELEASE_S = 0.34
+# Its light comes and goes gently, as every light does; its travel is what follows the music.
+_TRACER_ATTACK_S = 0.16
+_TRACER_RELEASE_S = 0.80
 _TRACER_EVENT_DEBOUNCE_S = 0.090
-_TRACER_TARGET_STEP_MIN = 0.28
-_TRACER_TARGET_STEP_MAX = 0.44
-_TRACER_MAX_BACKLOG = 1.05
-_TRACER_PHASE_SPEED_MIN = 0.38
-_TRACER_PHASE_SPEED_MAX = 0.78
+# The travel one event queues (radians round the ball, as the viewer sees it) and the most that waits: a lap takes four
+# to five seconds of loud music. Every hit speeds it up and it slows between them, down to this share of its speed; it
+# leaves and arrives softly, for its speed follows what still waits.
+_TRACER_STEP_MIN = 0.42
+_TRACER_STEP_MAX = 0.80
+_TRACER_MAX_BACKLOG = 1.60
+_TRACER_SPEED = 1.90
+_TRACER_BETWEEN = 0.40
+_TRACER_ARRIVES_S = 0.45
+_TRACER_LEAVES_S = 0.09
 _TRACER_SETTLE_EPS = 0.012
 
 # Optional visual-only interpolation for detached fragment geometry.  Audio
@@ -198,16 +204,15 @@ _LANE_OFTEN = 0.6
 _ZONE_STEP = 0.17
 # A hit is there at once: its first frame has this share of its drive (more than half of its height, ``PATCH_RISE``), its
 # next the rest, but none more than this: a high one takes a few frames, for a jerk grows as the largest step does
-# (0.45 here: half of any hit in the first frame, and twice the jerk). Its light has no way to go: nearly all of it is
-# there in the first.
+# (0.45 here: half of any hit in the first frame, and twice the jerk).
 _HIT_FIRST = 0.46
 _HIT_MOST = 0.17
-_LIGHT_FIRST = 0.94
-# What sounds together lights one place after the other: in a frame the hit that adds the most light the viewer sees has
-# all of it, and the others share what that leaves of this much (1: one place from dark to full), each at least the next
-# of these shares of what it still lacks, so the last has all of its own three frames later. No side of the ball flashes.
-_LIGHT_BUDGET = 0.45
-_LIGHT_WAITS = (0.0, 0.25, 0.50, 1.0)
+# The lights are the slow half of a reaction (operator, 22 Dec: "Light changes need to be generally gentle but still
+# reactive"; a light that flickers can harm the one who watches, ``tools/visualizer_replay/light_flicker.py``). A place's
+# light swells in two stages of this long each, so it eases in and out of its rise and is whole about a quarter of a second
+# after the hit, and dims over this long. The height answers the hit itself, in its first frame.
+_LIGHT_SWELL_S = 0.075
+_LIGHT_DIMS_S = 0.75
 # A patch struck again while it still stands out answers with its light and this small push from where it has sunk to: it
 # goes on falling between its hits, and never stands still out there.
 _AGAIN_PUSH = 0.10
@@ -364,7 +369,7 @@ class SphereResolvedFrame:
     tracer_phase: float
     section_drives: tuple[float, ...]
     voice_places: tuple[float, ...]
-    hit_lights: tuple[float, ...]
+    zone_lights: tuple[float, ...]
     incoming_drive: float
     incoming_density: float
     particle_cohorts: tuple[SphereParticleCohort, ...]
@@ -652,9 +657,9 @@ class SphereFrameRuntime(RetirableFrameRuntime):
         self._heard: tuple[float, ...] = ()
         self._bands: tuple[int, ...] = ()
         self._patch_struck = [-1.0e9] * SHELL_ZONES
-        self._light_targets = [0.0] * SHELL_ZONES
-        self._hit_lights = [0.0] * SHELL_ZONES
-        self._light_waits = [0] * SHELL_ZONES
+        self._light_targets = [0.0] * ZONE_COUNT
+        self._light_swells = [0.0] * ZONE_COUNT
+        self._zone_lights = [0.0] * ZONE_COUNT
         many, few = _NARROW
         self._narrow = [_clamp01((many - blocks) / (many - few)) for blocks in patch_blocks()]
         self._stands_from = [_EDGE_STANDS[0] - _NARROW_STANDS[0] * narrow for narrow in self._narrow]
@@ -667,7 +672,7 @@ class SphereFrameRuntime(RetirableFrameRuntime):
         self._phrase_open = False
         self._phrase_started = -1.0e9
         self._phrase_heard = -1.0e9
-        self._tracer_target_phase = 0.0
+        self._tracer_queued = self._tracer_speed = 0.0
         self._tracer_impulse = 0.0
         self._last_tracer_event_ts = -1.0e9
         self._fullness_floor = 0.0
@@ -697,7 +702,7 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             0.0,
             tuple(0.0 for _ in range(SECTION_COUNT)),
             tuple(self._voice_places),
-            tuple(self._hit_lights),
+            tuple(self._zone_lights),
             0.0,
             1.0,
             (),
@@ -812,41 +817,28 @@ class SphereFrameRuntime(RetirableFrameRuntime):
                 drawn[zone] = eased + (drive - eased) * _smooth_gate(toward, *_OUTLINE)
         return tuple(drawn)
 
-    def _light_hits(self, kept: float) -> None:
-        """The hits' light one frame on: up nearly at once, but no more new light in a frame than ``_LIGHT_BUDGET``
-        beside the largest; down to at least its share ``kept``."""
-        lights, waits, rising = self._hit_lights, self._light_waits, []
-        for zone, (target, light) in enumerate(zip(self._light_targets, lights)):
-            if target > light:
-                rising.append(zone)
-                continue
-            if light > 0.0:
-                waits[zone] = 0
-                light *= kept
-                lights[zone] = light if light > target else target
-        shares = {}
-        if len(rising) > 1:
-            a, b, c = self._viewer()
-            seen = {zone: (self._light_targets[zone] ** HIT_FADES - lights[zone] ** HIT_FADES)
-                    * _clamp01(0.5 + 1.5 * (x * a + y * b + z * c))
-                    for zone in rising for x, y, z in (ZONE_DIRECTIONS[zone],)}
-            first = max(rising, key=seen.__getitem__)
-            left, others = max(0.0, _LIGHT_BUDGET - seen[first]), sum(seen.values()) - seen[first]
-            if others > left:
-                shares = {zone: max(left / others, _LIGHT_WAITS[waits[zone]]) for zone in rising if zone != first}
-        for zone in rising:
-            light, target, share = lights[zone], self._light_targets[zone], shares.get(zone, 1.0)
-            if share < 1.0:
-                waits[zone] += 1
-                was = light ** HIT_FADES
-                target = (was + share * (target ** HIT_FADES - was)) ** (1.0 / HIT_FADES)
-            else:
-                waits[zone] = 0
-            lights[zone] = light + _LIGHT_FIRST * (target - light)
+    def _ease_lights(self, dt: float) -> None:
+        """Every place's light one frame on: towards what its last hit (or the voice) asks for, through two equal stages,
+        so it neither starts nor stops at once."""
+        if dt <= 0.0:
+            return
+        step = 1.0 - math.exp(-dt / _LIGHT_SWELL_S)
+        swells, lights = self._light_swells, self._zone_lights
+        for zone, target in enumerate(self._light_targets):
+            swell = swells[zone] = swells[zone] + step * (target - swells[zone])
+            light = lights[zone] + step * (swell - lights[zone])
+            lights[zone] = light if light > 1.0e-5 or target > 0.0 else 0.0
 
     def _resting_patch(self, lane: int) -> int:
         """The patch of ``lane`` struck longest ago."""
         return min(LANE_ZONES[lane], key=lambda zone: (self._patch_struck[zone], zone))
+
+    def _struck_patch(self, lane: int) -> int:
+        """The patch ``lane`` struck last; the voice's, the one its phrase stands on."""
+        if lane != VOWEL or self._voice_slot < 0:
+            return max(LANE_ZONES[AIR if lane == VOWEL else lane], key=lambda zone: (self._patch_struck[zone], -zone))
+        place = self._voice_places[3 * self._voice_slot:3 * self._voice_slot + 3]
+        return max(range(SHELL_ZONES), key=lambda zone: sum(a * b for a, b in zip(ZONE_DIRECTIONS[zone], place)))
 
     def _voice_turned_away(self) -> bool:
         """Whether the ball has carried the singing place to its edge as the viewer sees it."""
@@ -857,9 +849,10 @@ class SphereFrameRuntime(RetirableFrameRuntime):
     def _open_phrase(self) -> None:
         """Give the phrase that begins now its place (``open_voice_place``), in the slot longest home; while none is home
         it goes on where the last one sang."""
-        slot = min(range(len(VOICE_ZONES)), key=lambda at: self._section_drives[VOICE_ZONES[at]])
-        if self._section_drives[VOICE_ZONES[slot]] > _VOICE_HOME:
+        home = [at for at, zone in enumerate(VOICE_ZONES) if self._section_drives[zone] <= _VOICE_HOME]
+        if not home:
             return
+        slot = min(home, key=lambda at: self._zone_lights[VOICE_ZONES[at]])     # its light, too, is gone: none leaps
         places = [tuple(self._voice_places[3 * at:3 * at + 3]) for at in range(len(VOICE_ZONES))]
         spin, (turn, tilt) = str(self._fields.get("sphere_spin_direction", "")), self._view
         ahead = self._rotation_phase + self._turning * _PHRASE_AHEAD_S
@@ -902,15 +895,18 @@ class SphereFrameRuntime(RetirableFrameRuntime):
         self._voice_peak = max(voice, _decay(self._voice_peak, dt, _VOICE_HOLD_S))
         return max(voice, _VOICE_HOLD * self._voice_peak)
 
-    def _light(self, zone: int, amplitude: float) -> None:
+    def _sing(self, zone: int, amplitude: float) -> None:
+        """The voice at its place, its height and its light."""
         if amplitude >= _PACKET_MIN_AMPLITUDE:
-            self._section_targets[zone] = max(self._section_targets[zone], _soft_top(amplitude))
+            high = _soft_top(amplitude)
+            self._light_targets[zone] = max(self._light_targets[zone], high)
+            self._section_targets[zone] = max(self._section_targets[zone], high)
 
     def _strike(self, zone: int, amplitude: float, most: float) -> None:
         """A hit on a patch: all of its light, and its height up to ``most``."""
         if amplitude >= _PACKET_MIN_AMPLITUDE:
             high = _soft_top(amplitude)
-            self._light_targets[zone] = max(self._light_targets[zone], high)
+            self._light_targets[zone] = max(self._light_targets[zone], high ** LIGHT_BY_STRENGTH)
             self._section_targets[zone] = max(self._section_targets[zone], min(high, most))
 
     def _move_lanes(self, *, now: float, reward: float, sung: float, vocal_response: float) -> None:
@@ -918,14 +914,14 @@ class SphereFrameRuntime(RetirableFrameRuntime):
         is under way holds its patches at what each has earned of it: the voice's lane the phrase's place."""
         singing = VOICE_ZONES[max(0, self._voice_slot)]
         if self._phrase_open:
-            self._light(singing, sung)
+            self._sing(singing, sung)
         for lane, state in enumerate(self._lanes):
             if now - state.started > _LANE_ATTACK_S or state.strength <= 0.0:
                 continue
             amplitude = state.strength * reward
             if lane == VOWEL:
                 if self._phrase_open:
-                    self._light(singing, amplitude * vocal_response * _VOICE_STRIKE)
+                    self._sing(singing, amplitude * vocal_response * _VOICE_STRIKE)
                 continue
             for zone, share, most in state.struck:
                 self._strike(zone, amplitude * share, most)
@@ -1038,7 +1034,7 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             )
             minimum_duration = _INCOMING_TRAVEL_FAST_S
 
-        # The cohort is the piece of the shell around ``zone`` (``sphere_zones.FLOW_REACH``).
+        # The cohort is blocks of the shell round ``zone`` (``sphere_zones.FLOW_REACH``).
         slot_index = self._particle_cohorts.index(slot)
         slot.active = True
         slot.progress = 0.0
@@ -1170,12 +1166,8 @@ class SphereFrameRuntime(RetirableFrameRuntime):
         value = _clamp01(strength)
         if value <= 0.0 or now - self._last_tracer_event_ts < debounce:
             return
-        step = _TRACER_TARGET_STEP_MIN + (
-            _TRACER_TARGET_STEP_MAX - _TRACER_TARGET_STEP_MIN
-        ) * value
-        remaining = max(0.0, self._tracer_target_phase - self._tracer_phase)
-        queued = min(_TRACER_MAX_BACKLOG, remaining + step)
-        self._tracer_target_phase = self._tracer_phase + queued
+        step = _TRACER_STEP_MIN + (_TRACER_STEP_MAX - _TRACER_STEP_MIN) * value
+        self._tracer_queued = min(_TRACER_MAX_BACKLOG, self._tracer_queued + step)
         # The tracer's light follows what the step earned (it used to start at 0.72 whatever the
         # music, and with steps every ~0.3 s sat pinned near 1).
         self._tracer_impulse = max(self._tracer_impulse, 0.30 + 0.70 * value)
@@ -1239,9 +1231,9 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             self._tracer_phase = 0.0
             self._section_targets = [0.0] * SECTION_COUNT
             self._section_drives = [0.0] * SECTION_COUNT
-            self._light_targets = [0.0] * SHELL_ZONES
-            self._hit_lights = [0.0] * SHELL_ZONES
-            self._light_waits = [0] * SHELL_ZONES
+            self._light_targets = [0.0] * ZONE_COUNT
+            self._light_swells = [0.0] * ZONE_COUNT
+            self._zone_lights = [0.0] * ZONE_COUNT
             self._section_velocities = [0.0] * SECTION_COUNT
             self._incoming_drive = 0.0
             self._incoming_density = 1.0
@@ -1274,7 +1266,7 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             self._phrase_open = False
             self._phrase_started = -1.0e9
             self._phrase_heard = -1.0e9
-            self._tracer_target_phase = 0.0
+            self._tracer_queued = self._tracer_speed = 0.0
             self._tracer_impulse = 0.0
             self._last_tracer_event_ts = -1.0e9
             initial_live_bass = _bounded_nonnegative(presence_energy.bass, 2.5) if active else 0.0
@@ -1374,8 +1366,8 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             self._section_targets = [
                 0.0 if target < 1.0e-5 else target * (leaves if lane == VOWEL and zone != singing else kept[lane])
                 for zone, (target, lane) in enumerate(zip(self._section_targets, ZONE_LANES))]
-            self._light_targets = [0.0 if target < 1.0e-5 else target * kept[lane]
-                                   for target, lane in zip(self._light_targets, ZONE_LANES)]
+            dims = math.exp(-dt / _LIGHT_DIMS_S)
+            self._light_targets = [0.0 if target < 1.0e-5 else target * dims for target in self._light_targets]
 
         if not active:
             self._bass_fast = self._bass_slow = 0.0
@@ -1390,8 +1382,7 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             self._phrase_open = False
             self._flux_mean = 0.0
             self._flux_dev = 0.0
-            self._tracer_impulse = 0.0
-            self._tracer_target_phase = self._tracer_phase
+            self._tracer_impulse = self._tracer_queued = 0.0
             self._incoming_gate_open = False
             self._intake_energy_slow = 0.0
             self._last_intake_motion_intensity = 0.0
@@ -1577,8 +1568,9 @@ class SphereFrameRuntime(RetirableFrameRuntime):
                     ("snare", SNAP, snare_event_strength, _INCOMING_SNARE_MIN, 0.10, (0.30, 0.38)),
                     ("onset", AIR, onset_strength, _INCOMING_ONSET_MIN, 0.06, (0.26, 0.38))):
                 if event >= least:
-                    # Not where its sound struck: the hill there keeps its blocks, the piece comes home elsewhere.
-                    zone = self._resting_patch(AIR if lane == VOWEL else lane)
+                    # Fragments break off where their sound struck; those that come home land where it is calm.
+                    zone = (self._struck_patch(lane) if outtake_enabled
+                            else self._resting_patch(AIR if lane == VOWEL else lane))
                     incoming_candidates.append((event + priority, source, zone,
                                                 floor + span * math.sqrt(event), event))
             particle_energy_floor = _clamp01(float(fields.get(
@@ -1702,21 +1694,21 @@ class SphereFrameRuntime(RetirableFrameRuntime):
 
             tracer_enabled = active and bool(fields["sphere_light_tracer_enabled"])
             if not tracer_enabled:
-                self._tracer_impulse = 0.0
-                self._tracer_target_phase = self._tracer_phase
+                self._tracer_impulse = self._tracer_queued = self._tracer_speed = 0.0
                 tracer_target = 0.0
             else:
-                remaining = max(0.0, self._tracer_target_phase - self._tracer_phase)
-                moving = remaining > _TRACER_SETTLE_EPS
+                moving = self._tracer_queued > _TRACER_SETTLE_EPS
                 if moving:
-                    backlog = _clamp01(remaining / _TRACER_MAX_BACKLOG)
-                    phase_speed = (_TRACER_PHASE_SPEED_MIN + (
-                        _TRACER_PHASE_SPEED_MAX - _TRACER_PHASE_SPEED_MIN
-                    ) * backlog) * (0.5 + 0.5 * self._intensity_now)
-                    self._tracer_phase += min(remaining, phase_speed * dt)
+                    wanted = min(_TRACER_SPEED * (0.5 + 0.5 * self._intensity_now)
+                                 * (_TRACER_BETWEEN + (1.0 - _TRACER_BETWEEN) * self._tracer_impulse),
+                                 self._tracer_queued / _TRACER_ARRIVES_S)
+                    self._tracer_speed = _ema(self._tracer_speed, wanted, dt, _TRACER_LEAVES_S)
+                    travelled = min(self._tracer_queued, self._tracer_speed * dt)
+                    self._tracer_queued -= travelled
+                    self._tracer_phase += travelled
                     tracer_target = max(0.30 + 0.42 * self._intensity_now, self._tracer_impulse)
                 else:
-                    self._tracer_phase = self._tracer_target_phase
+                    self._tracer_queued = self._tracer_speed = 0.0
                     tracer_target = self._tracer_impulse
                 # The light's impulse fades while the tracer travels too: with steps queued it is
                 # rarely at rest, and an impulse that only faded at rest held the brightest step
@@ -1736,6 +1728,12 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             velocity_reaction = max(0.0, min(2.0, float(fields["sphere_rotation_speed"])))
             rotation_velocity = base_rotation_speed + velocity_reaction * self._rotation_drive
             self._rotation_phase += rotation_velocity * dt
+            if self._tracer_queued > 0.0:
+                # The ball turns the other way under it, as fast in loud music as it used to travel: it stood still in the
+                # picture for seconds. While it travels it goes with the viewer, not with the ball; at rest it lies on
+                # its blocks and turns with them.
+                self._tracer_phase += SPIN_AXES.get(
+                    str(fields.get("sphere_spin_direction", "")), SPIN_DEFAULT)[1] * rotation_velocity * dt
             self._turning = rotation_velocity
         else:
             base_rotation_speed = max(0.0, min(0.5, float(fields["sphere_base_rotation_speed"])))
@@ -1748,18 +1746,16 @@ class SphereFrameRuntime(RetirableFrameRuntime):
         # it never delays/filters onset detection or lowers authored packet strength.
         interpolate_fragments = bool(fields["sphere_fragment_interpolation_enabled"])
         if interpolate_fragments and dt > 0.0:
-            kept_on = math.exp(-dt / _ZONE_HOME_S)
             _critical_damp(self._section_drives, self._section_velocities, targets, dt,
-                           _FRAGMENT_VISUAL_SMOOTH_TIME_S, _ZONE_STEP, kept_on)
-            self._light_hits(kept_on)
+                           _FRAGMENT_VISUAL_SMOOTH_TIME_S, _ZONE_STEP, math.exp(-dt / _ZONE_HOME_S))
         else:
             self._section_drives = list(targets)
             self._section_velocities = [0.0] * SECTION_COUNT
-            self._hit_lights = list(self._light_targets)
+        self._ease_lights(dt)                   # whatever the setting: no light may flicker
 
         authored_time = max(0.0, now - self._started_at)
         section_tuple = self._eased_at_the_outline()
-        hit_lights = tuple(self._hit_lights)
+        zone_lights = tuple(self._zone_lights)
         voice_places = tuple(self._voice_places)
         particle_cohorts = self._particle_cohort_snapshot()
         resolved = SphereResolvedFrame(
@@ -1771,7 +1767,7 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             self._tracer_phase,
             section_tuple,
             voice_places,
-            hit_lights,
+            zone_lights,
             self._incoming_drive,
             self._incoming_density,
             particle_cohorts,
@@ -1787,7 +1783,7 @@ class SphereFrameRuntime(RetirableFrameRuntime):
                 self._tracer_drive,
                 self._tracer_phase,
                 section_tuple,
-                hit_lights,
+                zone_lights,
                 self._incoming_drive,
                 self._incoming_density,
                 particle_cohorts,
@@ -1838,8 +1834,8 @@ class SphereFrameRuntime(RetirableFrameRuntime):
                 self._size_pulse,
                 self._tracer_drive,
                 self._tracer_phase,
-                self._tracer_target_phase,
-                max(0.0, self._tracer_target_phase - self._tracer_phase),
+                self._tracer_phase + self._tracer_queued,
+                self._tracer_queued,
                 self._rotation_drive,
                 rotation_target,
                 rotation_velocity,
@@ -1890,7 +1886,7 @@ def resolved_differs(
     tracer_drive: float,
     tracer_phase: float,
     section_drives: tuple[float, ...],
-    hit_lights: tuple[float, ...],
+    zone_lights: tuple[float, ...],
     incoming_drive: float,
     incoming_density: float,
     particle_cohorts: tuple[SphereParticleCohort, ...],
@@ -1906,7 +1902,7 @@ def resolved_differs(
         or previous.tracer_drive != tracer_drive
         or previous.tracer_phase != tracer_phase
         or previous.section_drives != section_drives
-        or previous.hit_lights != hit_lights
+        or previous.zone_lights != zone_lights
         or previous.incoming_drive != incoming_drive
         or previous.incoming_density != incoming_density
         or previous.particle_cohorts != particle_cohorts
