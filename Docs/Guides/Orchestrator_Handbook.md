@@ -23,6 +23,18 @@ the native core) on main. Beside it, reused through SendMessage for related work
 **Helpers run on the 5.6 models** (operator, 21 Dec: "Make sure you use 5.6 agents"). The Agent tool takes `sonnet` and
 `opus`, not a version, so every brief asks the helper to name the model it runs on in its first journal line.
 
+**Agreed with the operator on 22 Dec 2026:**
+- **Successors, not marathons.** An agent hands over at a stage's end in writing (what stands, what is open, what it
+  learnt) and a fresh one goes on; the lead's own record is kept so that a compaction loses nothing.
+- **Commit at every working stage,** and nothing is done until the auditor has compared it.
+- **Motion and the 4K cost are planned from the first draft,** and the cost is measured with real music's load (Concrete
+  Rain's figures were low until all 32 strikes a real song keeps were in them), with clock, power and what the helpers
+  run beside every figure.
+- **A mock is matched object by object:** one close-up pair for each object and each light, beside the mock's, before
+  the whole picture is judged.
+- **A fault is isolated by switching layers off** before anything is changed.
+- **Whoever finds a defect records it,** in the same turn, where the next one will look.
+
 Primitive work runs without long pauses: the lead builds, the Visual Auditor judges, the lead fixes, round after
 round. The operator sees milestones and accepts an older preset's change from before and after WebPs; nothing waits
 on the operator between those.

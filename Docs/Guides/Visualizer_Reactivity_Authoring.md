@@ -144,9 +144,11 @@ for music you cannot analyse ahead of [time]."
   the last ~50 ms on the fixed-scale body bands: `1 - exp(-(jump / whole) ** steep)`, gated by `audible`. Always keep
   the frame before in that window, or a slow frame loses its hit. On seven songs the jump spreads well (kick .12-.37,
   snare .11-.55, 5th to 95th percentile) and follows loudness only in part (correlation -.12 to .67 by song), so a hit
-  over a loud bed still shows. Fit `whole` and `steep` to the strengths the approved look had, by percentile. Proof: the
-  same 9-12 s of a recording cold and after a loud song through `ProductionLaneEngine`; from 1.5 s in the hits must be
-  identical.
+  over a loud bed still shows. Fit `whole` and `steep` to the strengths the approved look had, by percentile. **Then
+  weigh it by its passage** (`PassageIntensity`, fixed too, up in .4 s): a soft bass note jumps, and is loud for a
+  moment, like a drum. On ThisisStan the hit's own loudness told the soft intro from the beat in 79 % of pairs, the
+  passage in 95 %; weighed so, the intro stays soft and the beat's coming is seen. Proof: the same 9-12 s of a recording
+  cold and after a loud song through `ProductionLaneEngine`; from 1.5 s in the hits must be identical.
 - **Prove it in continuous play.** Replay songs back to back without a reset and splice a 2-5 s break into recorded
   music (§13D "A break is a test of every running reference"); score the response against the song's own PCM
   (`tools/visualizer_replay/waveform_music_response.py`, which flags re-scaling at equal loudness early vs late).

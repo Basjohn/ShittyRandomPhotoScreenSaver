@@ -98,9 +98,9 @@ No anticipation, and nothing waits for a drop to fall: a hit is water that lands
 | Heard | Seen | Speed |
 |---|---|---|
 | Loudness of the passage | How hard it rains; how stirred the reflections are at rest | Seconds |
-| Kick and bass hits | One heavy drop lands on dark water between two lamps' streaks, always the largest crown there is, with a ring that travels far. The pipe surges just after; the lamps down the road swell | The water on the frame, .3 s tail; the lamps ease |
+| Kick and bass hits | One heavy drop lands on dark water between two lamps' streaks, larger than any snare's as strong and a tall crown once the kick is a real one, with a ring that travels far. The pipe surges just after; the lamps down the road swell | The water on the frame, .3 s tail; the lamps ease |
 | **Voice** | The warm light: the voice draws waves through the window's and the lamp's columns, a syllable a wave, running toward the eye; the lamps themselves swell and ebb with it | The waves on the frame, the lamps some 80 ms behind |
-| Snare and claps | Five or six small crowns, swept in one bowed row across the near water | On the frame |
+| Snare and claps | Three to six small crowns, swept in one bowed row across the near water | On the frame |
 | Hats and air | Fine drizzle that glitters where the light falls | Frames |
 | Silence | Last drops, slow rings, still columns, steam | Seconds |
 
@@ -117,9 +117,11 @@ operator's bar for it (22 Dec):
   song's own last six seconds (`MusicalOnset.presence`) and the detector's adaptive threshold (`magnitude`); a hit is
   now as strong as its own part of the music jumps in it (`hit_strength`: bass for a kick, middle or top for a snare,
   above the lowest of the last 50 ms, fixed scale). The two scales are fitted on 3134 hits of seven songs, so the usual
-  hit shows as it did in the approved version. Measured (22 Dec), one passage cold and right after a loud song, from
-  1.5 s in: voice, kicks and snares differ by 0, stir by .02 and hats by .08 at most; the amount of rain still differs
-  for some seconds, because it eases from what fell before.
+  hit shows as it did in the approved version. **And it weighs what its passage is loud** (`HIT_PASSAGE`, the fixed
+  `PassageIntensity`): a soft bass note is as loud for a moment as a drum, so before that a soft intro threw as much
+  water as the beat after it. Measured (22 Dec), one passage cold and right after a loud song, from 1.5 s in: voice,
+  kicks and snares differ by 0, stir by .02 and hats by .08 at most; the amount of rain still differs for some seconds,
+  because it eases from what fell before.
 
 - **No lamp flashes** (safety: the operator is epileptic; 22 Dec: "light changes need to be generally gentle but still
   reactive", and "rain is not a general trigger"). Large lights swell and ebb, and never strobe: before, the lamps
@@ -171,18 +173,30 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
   them, lying about, floating to the grate and coming down through the rain. Settings: Leaves, Drifting Leaves (0:
   none).
 - [~] 6. **The music**, over seven recorded songs, voices first, in both streets (22 Dec). Pictures, both presets at the
-  same moments: `.artifacts/evidence/visualizers/concrete_rain/music/20261222_second/`.
+  same moments: `.artifacts/evidence/visualizers/concrete_rain/music/20261222_third/`.
   - **Voice.** The lamps follow it at r .58 to .78, some 100 ms behind. Its curve is steep in the middle
     (`VOICE_STEEP`): a quiet song and a held passage stay well under a loud voice (the middle of a song .4 to .7 of the
     way up), and within any four seconds the light still moves by .35 to .57 of its range. No song reaches the top.
   - **Hits** throw the heavy drop's crown (`great` in `concrete_rain.py`); the old mesh crown and its ring of dots are
-    gone, 13 thousand pieces a frame less. A kick throws .85 to 1.75, a snare's drop .26 to .58, so the two are told
-    apart at any strength. `test_every_hit_lands_where_the_home_view_shows_it` keeps every place inside the picture.
+    gone, 13 thousand pieces a frame less. A kick throws .40 to 1.75, a snare's drop .24 to .60, and an equally strong
+    kick always more; only a kick over `KICK_LEAST` stands up as a tall crown, so a soft one stays a small drop. What
+    lies between two strong hits is kept small (`THROW_CURVE`), so the beat stands out. A strike's rings last by its
+    size (.55 to 2.2 s) and fade out: before, all 32 places were always taken and old rings were cut off while still
+    seen. `test_every_hit_lands_where_the_home_view_shows_it` keeps every place inside the picture.
   - **Lamps and air.** What is far keeps the night's own glow: a lamp there lights the air close by, never a whole roof
     or the horizon (`breath`, `far_`). In the alley the air breathes with the lamps that light the air (`airOf`,
     `AIR_OWN`): the kept light of a wall and of the mist before it were dimmed as one, so the wall's shadows cut
     straight edges into the lamp's glow.
-  - **No flash** in any second of any song above 2.5 (limit 3), measured again after the curve changed.
+  - **No flash** in any second of any song above 2.5 (limit 3), measured again after the curve and the hits changed.
+  - **ThisisStan, once, as a torture test** (operator, 22 Dec: soft start, the beat at about 30 s seen as regular
+    reactions, the voice at about 50 s still told from an unchanged beat). It found the three faults named above (soft
+    hits as large as the beat's, the beat's coming unseen, rings cut off). Now kicks throw .58 to .64 in the first 20 s
+    and .76 to 1.06 from 30 s on; the strong snares sit on the song's .375 s grid (r .75); from 45 to 58 s the voice's
+    lamp moves between .38 and .82, r .43 with the voice and .05 with the beat's lamp. What is left is the song's: its
+    kicks are syncopated, and soft bass notes are heard as kicks.
+  - **Every reaction has its own row in Studio** (22 Dec): Rain Reactivity, Stir, Kick and Snare Splashes, Voice
+    Ripples, Hi-Hat Glitter, Pipe Surge (the corner), Voice, Kick and Snare Light. Strike Size and Hit Light, which
+    moved kicks and snares together, hand their value to both (`SPLIT_VISUALIZER_KEYS`).
 - [~] 6b. **Back to the plate** (operator, 22 Dec: the plate is still better in everything but its splashes). Rebuilt:
   the corner house and nine blocks behind it with cut windows, lamps with hoods, soft far lights, a cold night with
   amber only near a lamp, spray hanging over the road, a veil of far rain, a steel pipe with one bend; all thick water

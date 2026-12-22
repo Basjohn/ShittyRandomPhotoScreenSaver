@@ -1251,8 +1251,10 @@ and storage images); on OpenGL it is skipped and greyed with that reason.
 | Program, texts and packs | `rendering/native/concrete_rain_program.py`, `rendering/gl_programs/concrete_*.py`, `rendering/native/concrete_rain_shaders.py`, `tools/concrete_rain_native_shaders.py` |
 | Studio | `ui/studio/concrete_rain_adapter.py`; worker `concrete_rain_recorded_inputs.py` |
 
-- **One program a street.** The Street setting picks it (`variant_of`); a street's packs are baked under its name, those
-  whose text every street shares once (`concrete_rain_program.SHARED`). The record is the same for all.
+- **One program a street, a Render Method and VRS.** The settings pick it (`variant_of`); VRS (3D Quality) shades the
+  street and its water two pixels wide at full size, never under DLSS or FSR, whose picture is small already; a street's
+  packs are baked under its name, those whose text every street shares once (`concrete_rain_program.SHARED`). The record
+  is the same for all.
 - **The kept street.** Each record asks for one more step until the view has all its samples (and 900 more, for records
   taken while the core still builds its programs); then the step stands still and nothing is marched. The view, the
   drawn size, the street, Wetness and 3D Detail are what the images show: a change of any gives the view another number
@@ -1265,7 +1267,9 @@ and storage images); on OpenGL it is skipped and greyed with that reason.
   drawn every frame in the window's own plane over the kept street, so a change of In the Window or Slow Rock never
   marches anything anew. Each street says where a shape stands and how far it may lean (`FIGURE`, `ROCKS`).
 - **Lamps ease, water does not.** Lamps follow the voice and the hits through `VOICE_FOLLOW` and `LAMP_FOLLOW`, slow
-  enough that nothing large flashes (`test_no_lamp_flashes`); rain, splashes, rings and waves answer on the frame.
+  enough that nothing large flashes (`test_no_lamp_flashes`); rain, splashes, rings and waves answer on the frame. A
+  strike is its place, its size (a snare's below 0) and its age; the size before the Settings' own factor says how it
+  breaks and how long its rings are seen (`STRIKE_LIFE`).
 - **Raw signals.** It reads the fixed-scale body bands, the passage's intensity and the bus's onsets, so its Audio
   Analysis offers only the bands' count, the block size and the input gain.
 
