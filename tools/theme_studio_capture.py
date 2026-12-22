@@ -56,8 +56,8 @@ def find_theme(catalog, words: str):
 
 
 def changed_pixels(surface, picture, frame, dpr: float) -> int | None:
-    """How many of the preview's own pixels look different in the Studio's window (its rounded corners left out); None
-    for a see-through frame."""
+    """How many of the preview's own pixels look different in the Studio's window (the rim over its edge and its
+    rounded corners left out); None for a see-through frame."""
     import numpy as np
     from PySide6.QtCore import QPointF
 
@@ -73,7 +73,8 @@ def changed_pixels(surface, picture, frame, dpr: float) -> int | None:
     for rows in (slice(0, away), slice(-away, None)):
         for columns in (slice(0, away), slice(-away, None)):
             unlike[rows, columns] = False
-    return int(unlike.sum())
+    rim = round(3 * dpr)
+    return int(unlike[rim:-rim, rim:-rim].sum())
 
 
 def capture(output: Path, *, theme, chrome, views: list[tuple[str, str, str]], dpr: float, size: tuple[int, int],
