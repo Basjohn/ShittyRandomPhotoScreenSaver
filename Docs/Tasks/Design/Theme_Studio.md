@@ -159,7 +159,7 @@ save is a new file and a new selection, which the outer Undo, Revert Changes and
       like the two choices beside it: no missing role, no stale preview. On the themes themselves: light cards are as
       solid as their text needs ([why](../../Architecture/Card_Surface_Materials.md#33-legibility)), a submenu casts its
       menu's shadow, an open list is its own colour with a visible chosen row, the selected page and pill stand out in
-      every dark theme, and the colour dialog has every popup's body and no black bar. Before and after:
-      `.artifacts/evidence/settings/theme_studio/20261222_auditor_fixes/`. Tests:
+      every dark theme, and the colour dialog has every popup's body and no black bar. Before and after, each view and
+      theme beside itself: `.artifacts/evidence/settings/theme_studio/20261222_auditor_fixes/`. Tests:
       `tests/test_theme_studio_questions.py`, `tests/test_theme_studio_locate.py`,
       `tests/test_theme_studio_lifecycle.py`.

@@ -60,15 +60,15 @@ below own the status.
   Settings and Widget themes into ONE typed, versioned Appearance Theme, one chosen ID and one global selector. Keep
   separate actual native Settings-HWND and Qt Quick rendering projections. Current linked pairs and mirror generation
   are transitional, not the desired permanent architecture.
-  - [ ] Shared semantic roles with independently authored Settings / Widget scopes: surface colour/material, **surface
-    transparency bias** (neutral 0), border-surface colour/material, **border transparency bias** (neutral 0), **border
-    thickness** and **four-corner curvature** (correct concentric inner edge; not the Settings and Studio windows' own
-    corners, whose radius is Windows'), plus typography/contrast. The skinning system does not own these global
-    renderers. Neutral user Style Overrides inherit the authored theme value; nonzero user biases are relative
-    adjustments applied once.
-  - [ ] Retire roles left unused by the 22 Nov tile unification (System Stats' `metric_surface_color` and its theme
-    role;
-    tiles now take `tile_wash`) when the themes are regenerated here.
+  - [~] (built 22 Dec, `ui/appearance_roles.py`) Shared semantic roles with independently authored Settings / Widget
+    scopes: surface colour/material, **surface transparency bias** (neutral 0), border-surface colour/material, **border
+    transparency bias** (neutral 0), **border thickness** and **four-corner curvature** (correct concentric inner edge;
+    not the Settings and Studio windows' own corners, whose radius is Windows'), plus typography/contrast. The skinning
+    system does not own these global renderers. Neutral user Style Overrides inherit the authored theme value; nonzero
+    user biases are relative adjustments applied once.
+  - [~] Retire roles left unused by the 22 Nov tile unification (System Stats' `metric_surface_color` and its theme
+        role; tiles now take `tile_wash`) when the themes are regenerated here. That one is gone (22 Dec); the roles
+        nothing draws are listed in [the side defects](SideDefects.md) for the format's next version.
   - [~] Borderless on the one unified theme page (operator, 28 Nov): today it sits on only one of the two theme pages;
     it belongs on both, so it lands here when the unification leaves a single page.
     Named by the operator on 4 Dec: the unified page carries two buttons, "Borderless Settings" and "Borderless
@@ -92,25 +92,27 @@ below own the status.
     label boxes in the QoL list name three choices once this lands.
   - [~] The overlay roles seeded in the QoL round (`overlay.control.*`, `overlay.paused`) move into the unified theme
     with the other roles; their defaults stay today's look.
-  - [ ] **Semantic completeness alongside unification (operator, 18 Nov):** typed roles for the elements that
-    genuinely have an authored surface/ink purpose (the Media Control Bar, volume child, branded headers, seekbar
-    track/fill, overlay controls), each seeded with today's effective value so the default theme is visually unchanged,
-    proved by before/after pixels before any re-authoring; fullscreen Now Playing's two fill-opacity biases stay neutral
-    zero adjustments. Detail: `Docs/Architecture/Settings_Theme_Architecture.md`, "M4 Unified Appearance Theme".
-  - [ ] **Media application-volume child border thickness becomes semantic (operator, 19 Nov):** a typed
+  - [~] **Semantic completeness alongside unification (operator, 18 Nov; built 22 Dec, [the
+    roles](Design/M4_Appearance.md)):** typed roles for the elements that genuinely have an authored surface/ink purpose
+    (the Media Control Bar, volume child, branded headers, seekbar track/fill, overlay controls), each seeded with
+    today's effective value so the default theme is visually unchanged, proved by before/after pixels before any
+    re-authoring; fullscreen Now Playing's two fill-opacity biases stay neutral zero adjustments. Detail:
+    `Docs/Architecture/Settings_Theme_Architecture.md`, "M4 Unified Appearance Theme".
+  - [~] **Media application-volume child border thickness becomes semantic (operator, 19 Nov; built 22 Dec):** a typed
     `media.volume.outline.width` role (baseline the current 2.5 logical px) that the Widgets -> Media -> Volume Control
     Outline Width setting then overrides; an untouched value inherits the theme, non-default widths (zero included)
     survive migration.
-  - [ ] **Hierarchical sub-semantics (operator, 20 Nov), if architecture and cost allow:** resolved once at theme load
-    and on change into flat per-element values (zero recurring work; precedence element, role, theme default, user
-    Style Override), no sub-semantic authored where today's look comes from the role.
-  - [ ] **Theme-authored legibility guard per eligible surface:** a typed on/off with the same precedence, defaults
-    mirroring each component's current guard state; no global switch, no duplicate shader or capture.
-  - [ ] Regenerate the curated themes semantically into the new format (old bundled pairs need not be byte-identical);
-    retire the duplicate catalogues and mirror sync after accepted projection; convert user themes and Custom values in
-    a bounded one-time importer or back them up (no silent deletion); author the colour fixes in the same pass (the
-    accent-collapse and sub-3:1 accents on eight dark themes and the raw Widget Theme roles failing
-    `tools/theme_legibility.py`; figures in the same section).
+  - [~] **Hierarchical sub-semantics (operator, 20 Nov; built 22 Dec, a role names its parent), if architecture and cost
+    allow:** resolved once at theme load and on change into flat per-element values (zero recurring work; precedence
+    element, role, theme default, user Style Override), no sub-semantic authored where today's look comes from the role.
+  - [~] **Theme-authored legibility guard per eligible surface (built 22 Dec, `*.guard`):** a typed on/off with the same
+    precedence, defaults mirroring each component's current guard state; no global switch, no duplicate shader or
+    capture.
+  - [~] (built 22 Dec, the colours corrected 23 Dec) Regenerate the curated themes semantically into the new format (old
+    bundled pairs need not be byte-identical); retire the duplicate catalogues and mirror sync after accepted
+    projection; convert user themes and Custom values in a bounded one-time importer or back them up (no silent
+    deletion); author the colour fixes in the same pass (the accent-collapse and sub-3:1 accents on eight dark themes
+    and the raw Widget Theme roles failing `tools/theme_legibility.py`; figures in the same section).
   - [ ] Prove dark/light/material themes, Settings, Context Menu, Media and ordinary widgets; neutral and non-neutral
     surface/border bias, border width/curves, flat/material fallback, DPR 100 and 150%, real bright/dark
     backgrounds, hot selection, legibility and no extra underlay capture. The M3 material-border pass and native

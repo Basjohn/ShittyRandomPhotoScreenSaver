@@ -123,6 +123,12 @@ stall pair) are in the [Watchlist](Watchlist.md).
     their page was built and from the active theme afterwards, so the two could differ. They now read the active theme.
   - In Settings: the chosen row of an open list was drawn as any other; an open bucket's title ignored its own colour; a
     popup's shadow was cut off at its window's edge; the warning icon of a popup was a coloured emoji.
+- [ ] **The Media bar's surface choice has no default of its own (23 Dec, Theme Studio).**
+      `widgets.global.media_controls_surface_mode` is missing in `default_settings.py`:
+      `resolve_media_controls_surface_mode` (`rendering/quick/widgets/surface_material.py`) lets the older
+      `widgets.media.controls_surface_material` speak while the new key is absent, so it migrates at every read.
+      Proposed: move the old value once at load, declare the default `inherit` beside the header's and the border's,
+      read one key. Harmless today: both spellings give the same look.
 - [ ] **Roles a theme can hold and nothing draws (22 Dec, Theme Studio).** The list is `WITHOUT_EFFECT` in
       `ui/studio/appearance/parts.py`. In Settings: the size grip, disabled helper text, group title text, the slider's
       recommended mark, the ghost action's own colours, the check box's four edge colours twice, the popup's own
