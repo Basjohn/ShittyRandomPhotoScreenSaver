@@ -9,21 +9,22 @@ from rendering.gl_programs.concrete_street import LAMPS, MIRROR_WIDER, STREET_GL
 #: The music's heavy drops: world x and z, how strong (0 none), seconds old.
 STRIKES = 16
 SAMPLERS = ("uStreet", "uSkin", "uReachA", "uReachB", "uMirror", "uProgress")
-#: Water: the clock, how hard it rains, how stirred it is. Levels: each lamp's.
+#: Water: the clock, how hard it rains, how stirred it is, how much haze hangs in the street. Levels: each lamp's.
 WATER_MEMBERS = f"vec4 u_water; vec4 u_lamp_levels[{LAMPS // 4}]; vec4 u_strikes[{STRIKES}];"
 RINGS_GLSL = """
-// A drop's rings: waves let go at one point, the short ones ahead; its slope at q, `age` seconds after.
-vec2 ring(vec2 q, float age, float size, float px) {
+// Each gives the water's slope and, third, how much slope it holds that is finer than a pixel: that part roughens the mirror.
+// A drop's rings: waves let go at one point, the short ones ahead; at q, `age` seconds after.
+vec3 ring(vec2 q, float age, float size, float px) {
     float turn_ = atan(q.y, q.x), r = length(q) * (1.0 + 0.05 * sin(turn_ * 3.0 + size * 90.0) + 0.03 * sin(turn_ * 5.0 - size * 40.0)), speed = 0.26 + 0.6 * size, front = speed * age, wide = 0.012 + 0.10 * front;
-    float behind = front - r; if (behind < -0.02 || behind > 0.05 + 0.75 * front) return vec2(0.0);
+    float behind = front - r; if (behind < -0.02 || behind > 0.05 + 0.75 * front) return vec3(0.0);
     float len = 0.020 + 0.050 * size + 0.030 * front, k = 2.0 * PI / len;
-    float seen = 1.0 - smoothstep(0.12, 0.28, px / len);
+    float seen = 1.0 - smoothstep(0.12, 0.34, px / len);
     float shape = smoothstep(-0.006, 0.006, behind) * exp(-behind / (0.22 * front + 0.010));
     float high = size * 1.35 * exp(-age * 2.4) * smoothstep(0.0, 0.03, age) / sqrt(1.0 + r * 22.0);
-    return q / max(r, 1e-4) * cos(k * behind) * shape * high * seen;
+    high *= shape; return vec3(q / max(r, 1e-4) * cos(k * behind) * high * seen, 0.25 * high * high * (1.0 - seen * seen));
 }
-vec2 rainSlope(vec2 p, float px) {
-    vec2 s = vec2(0.0);
+vec3 rainSlope(vec2 p, float px) {
+    vec3 s = vec3(0.0);
     for (int layer = 0; layer < 3; ++layer) {
         float cell = layer == 0 ? 0.36 : layer == 1 ? 0.21 : 0.13, period = layer == 0 ? 1.15 : layer == 1 ? 0.80 : 0.55; vec2 g = p / cell + float(layer) * 0.37; ivec2 c = ivec2(floor(g));
         for (int y = -1; y <= 1; ++y) for (int x = -1; x <= 1; ++x) {
@@ -34,16 +35,17 @@ vec2 rainSlope(vec2 p, float px) {
     }
     return s;
 }
-vec2 strikeSlope(vec2 p, float px) {
-    vec2 s = vec2(0.0);
+vec3 strikeSlope(vec2 p, float px) {
+    vec3 s = vec3(0.0);
     for (int i = 0; i < STRIKES; ++i) { vec4 one = u_strikes[i]; if (one.z <= 0.0) continue; vec2 q = p - one.xy; if (dot(q, q) < 1.4) s += ring(q, one.w, 0.45 * one.z, px); }
     return s;
 }
-vec2 shiver(vec2 p, float px) {     // the water's skin under wind and drizzle: waves of every length from every side, each in patches of its own
-    vec2 s = vec2(0.0); float len = 0.55, a = 0.0085;
+vec3 shiver(vec2 p, float px) {     // the water's skin under wind and drizzle: waves of every length from every side, each in patches of its own
+    vec3 s = vec3(0.0); float len = 0.55, a = 0.0085;
     for (int i = 0; i < 8; ++i) { float th = float(i) * 2.399 + 0.6 + 1.1 * (vnoise(p * 0.7 / len + float(i) * 5.0) - 0.5); vec2 d = vec2(cos(th), sin(th)); float k = 2.0 * PI / len, w = sqrt(9.81 * k + 7.3e-5 * k * k * k), patch_ = smoothstep(0.25, 0.75, vnoise(p * 0.45 / len + float(i) * 3.7 + 0.1 * u_water.x));
-        s += d * a * patch_ * cos(dot(p, d) * k - w * u_water.x * 0.6 + float(i) * 1.7 + 5.0 * vnoise(p * 0.8 / len + float(i))) * (1.0 - smoothstep(0.2, 0.5, px / len)); len *= 0.66; a *= 1.02; }
-    return s * u_water.z;
+        float seen = 1.0 - smoothstep(0.2, 0.5, px / len), high = a * patch_;
+        s += vec3(d * high * seen * cos(dot(p, d) * k - w * u_water.x * 0.6 + float(i) * 1.7 + 5.0 * vnoise(p * 0.8 / len + float(i))), 0.5 * high * high * (1.0 - seen * seen)); len *= 0.66; a *= i < 4 ? 1.02 : 0.84; }
+    return s * vec3(vec2(u_water.z), u_water.z * u_water.z);
 }
 """
 
@@ -76,10 +78,10 @@ void main() {
         vec4 ra = reachA / street.a, rb = reachB / street.a; float t = skin.w;
         vec3 v = viewRay(px), eye = u_street_eye.xyz, p = eye + v * t;
         float foot = t / size.x / u_street_eye.w, fine = mix(foot, foot / max(-v.y, 0.03), 0.8), film = skin.z;
-        vec2 water = (rainSlope(p.xz, fine) + strikeSlope(p.xz, fine) + shiver(p.xz, fine)) * mix(0.25, 1.0, film);
+        float deep = mix(0.25, 1.0, film); vec3 water = (rainSlope(p.xz, fine) + strikeSlope(p.xz, fine) + shiver(p.xz, fine)) * vec3(vec2(deep), deep * deep);
         vec3 n0 = vec3(skin.x, sqrt(max(1.0 - dot(skin.xy, skin.xy), 0.0)), skin.y), n = normalize(mix(n0, vec3(0, 1, 0), 0.86 * film) - vec3(water.x, 0.0, water.y));
         if (dot(n, v) > -0.02) n = normalize(n - v * (dot(n, v) + 0.02));
-        float a = mix(0.19, 0.095, film); a = max(a * a, 0.006); float nv = max(dot(n, -v), 0.02);
+        float a = mix(0.19, 0.095, film); a = sqrt(max(a * a * a * a, 0.000036) + 2.0 * water.z); float nv = max(dot(n, -v), 0.02);
         vec3 got = vec3(0.0);
         for (int i = 0; i < LAMPS; ++i) {
             float reach = i < 4 ? ra[i] : rb[i - 4]; vec3 to = LAMP[i].at - p; float far = length(to); to /= far;
@@ -93,6 +95,11 @@ void main() {
         vec2 to = viewPlace(seen) / WIDER * shape + 0.5; vec3 m = vec3(0.0);
         for (int i = -2; i <= 2; ++i) for (int j = -1; j <= 1; ++j) m += textureLod(uMirror, to + vec2(0.30 * float(j), 0.62 * float(i)) * a, 0.0).rgb * (i == 0 ? 0.30 : abs(i) == 1 ? 0.22 : 0.13) * (j == 0 ? 0.5 : 0.25);
         c += (got + m * fresnel(0.04, nv) * (1.0 - 0.6 * a)) * clear(t) * street.a;
+    }
+    float away = min(skin.w, 60.0), haze = u_water.w;      // rain in the air: what is far pales, and every lamp has its glow in it
+    if (haze > 0.0) {
+        vec3 v = viewRay(px); float low = v.y < 0.0 ? min(away, u_street_eye.y / -v.y) : away;
+        c = c * exp(-0.014 * haze * away) + air(u_street_eye.xyz, v, away) * 1.7 * haze + air(u_street_eye.xyz, v, low) * haze * 0.35 * exp(-9.0 * abs(u_street_eye.y / max(low, 1.0) + v.y));
     }
     colour = vec4(c * smoothstep(1.0, 4.0, turns), 1.0);
 }

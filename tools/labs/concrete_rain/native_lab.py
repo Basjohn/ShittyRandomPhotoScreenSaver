@@ -2,7 +2,7 @@
 program over records written here. For judging the picture and its cost before the mode is admitted.
 
   python tools/labs/concrete_rain/native_lab.py --size 2560x1440 --samples 96 --out <folder> [--frames 2.3,0.15,0.6 ...]
-A frame is "time,rain,stir". Writes frame_<n>.png and prints what the steps and the frames cost on the GPU."""
+A frame is "time,rain,stir,haze". Writes frame_<n>.png and prints what the steps and the frames cost on the GPU."""
 from __future__ import annotations
 
 import argparse
@@ -22,7 +22,7 @@ def main() -> int:
     ask.add_argument("--size", default="1920x1080")
     ask.add_argument("--samples", type=int, default=96)
     ask.add_argument("--megapixels", type=float, default=0.25, help="how much of the view one step marches")
-    ask.add_argument("--frames", nargs="+", default=["2.3,0.15,0.6"])
+    ask.add_argument("--frames", nargs="+", default=["2.3,0.15,0.6,0.1"])
     ask.add_argument("--early", type=int, nargs="*", default=[], help="also a picture after this many samples")
     ask.add_argument("--out", type=Path, required=True)
     args = ask.parse_args()
@@ -97,12 +97,12 @@ def main() -> int:
         print(f"{size[0]}x{size[1]}: {rows} rows a step, {bands} steps a sample, {step} steps in {took:.1f} s; "
               f"{scene.mode.state().get('last_reason') or 'no complaint'}")
         for n, frame in enumerate(args.frames):
-            when, falls, stir = (float(v) for v in frame.split(","))
+            when, falls, stir, haze = (float(v) for v in frame.split(","))
             for _ in range(30):
-                scene.publish(u_water=[when, falls, stir, 0.0])
+                scene.publish(u_water=[when - 0.5 + _ / 60.0, falls, stir, haze])
                 scene.mode.update()
                 host.frames(1)
-            picture(f"frame_{n}", u_water=[when, falls, stir, 0.0])
+            picture(f"frame_{n}", u_water=[when, falls, stir, haze])
         for name, spent in (("marching", marching), ("standing", costs())):
             if spent:
                 spent.sort()
