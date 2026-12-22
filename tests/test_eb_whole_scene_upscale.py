@@ -63,7 +63,9 @@ def test_on_the_scene_is_scaled_single_sampled_and_upscaled_by_dlss():
     order = list(passes)
     assert (order.index("backdrop") < order.index("scene_motion") < order.index("scene_lift")
             < order.index("scene_dlss") < order.index("scene_bloom"))
-    assert passes["scene_bloom"].declaration()["bloom"] == "upscaled.emission"
+    # The bloom's glow is the card's, less what the glass covers of it.
+    assert {s.texture for name in ("glow_behind", "glow_shown") for s in passes[name].samplers} == {"upscaled.emission"}
+    assert passes["scene_bloom"].declaration()["bloom"] == f"{passes['glow_shown'].target}.colour"
     assert passes["scene_show"].declaration()["scene"] == "upscaled.colour"
 
 

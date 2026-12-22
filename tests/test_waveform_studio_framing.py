@@ -61,15 +61,22 @@ def visible_world(frame, presentation):
     clip = projection @ view
     pivot = np.asarray(spec_for_mode(MODE).pivot, dtype=float)
 
-    def span(axis):
-        samples = np.linspace(-4000.0, 4000.0, 16001)
+    def edges(axis, samples):
         points = np.tile(np.append(pivot, 1.0), (samples.size, 1))
         points[:, axis] += samples
         projected = points @ clip.T
         w = projected[:, 3]
         ndc = projected[:, axis] / np.where(np.abs(w) > 1e-9, w, np.nan)
         inside = samples[(w > 0) & (np.abs(ndc) <= 1.0)]
-        return float(inside.max() - inside.min()) if inside.size else 0.0
+        return (float(inside.min()), float(inside.max())) if inside.size else None
+
+    def span(axis):
+        """Its two ends to a thousandth: a small card shows ten units of world, where half a unit is a twentieth."""
+        rough = edges(axis, np.linspace(-4000.0, 4000.0, 16001))
+        if rough is None:
+            return 0.0
+        low, high = (edges(axis, np.linspace(end - 0.5, end + 0.5, 1001))[side] for side, end in enumerate(rough))
+        return high - low
     away = -float((view @ np.append(pivot, 1.0))[2])
     return float(lens[0])*away, float(lens[1])*away, span(0), span(1), visible_crests(frame, clip)
 
