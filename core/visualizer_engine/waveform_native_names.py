@@ -7,6 +7,8 @@ import re
 
 #: The Bead's look (``waveform_beads.py``), its members the sparks have no use for.
 _BEAD_LOOK = frozenset({"uBeadLook", "uBeadColour", "uBeadGlowColour"})
+#: The smoke's own members (``waveform_smoke.py``), beside the sparks' cameras.
+_SMOKE_LOOK = frozenset({"uSmokeFrame", "uSmokeLook", "uSmokeColour"})
 
 #: A pass whose members hold another pass's values names them as that pass does (one record field fills both): pass id
 #: -> (the pass it shares, the members it keeps its own). The floor's reduced pre-pass draws the floor's members
@@ -23,7 +25,11 @@ SHARED_MEMBERS = {"floor_prepass": ("floor", frozenset({"uViewport", "uSpecMode"
                   # The Bead draws in the sparks' frame: the same cameras on the history axis, mist and grade.
                   "beads": ("bursts", _BEAD_LOOK | {"uEye", "uBackdrop"}),
                   "bead_glow": ("beads", frozenset()),
-                  "bead_glow_mirror": ("bursts_mirror", _BEAD_LOOK | {"uEye"})}
+                  "bead_glow_mirror": ("bursts_mirror", _BEAD_LOOK | {"uEye"}),
+                  # The smoke (N6.3) leaves the cloth the field reads and is drawn in the sparks' frame.
+                  "smoke_source": ("field", frozenset({"uSmokeWhirls", "uSmokeAmounts", "uSmokeWicks", "uSmokeCloth"})),
+                  "smoke": ("bursts", _SMOKE_LOOK | {"uEye"}),
+                  "smoke_mirror": ("bursts_mirror", _SMOKE_LOOK | {"uEye"})}
 
 #: One member that holds another pass's value: (pass id, member) -> (that pass, its member). The Bead's glass
 #: fades into the floor's backdrop; its mirrored halo has the look of the halo it mirrors.
@@ -33,12 +39,15 @@ MEMBER_SOURCES = {("beads", "uBackdrop"): ("floor", "uBackdrop"),
                   # One key light on the floor and on the ribbons' cloth.
                   ("ribbon", "uKey"): ("floor", "uKey"), ("ribbon_mirror", "uKey"): ("floor", "uKey"),
                   ("ribbon_mirror", "uKeyWay"): ("ribbon", "uKeyWay"),
+                  # One air for the whirls' two readers, one look for the smoke and its mirror image.
+                  ("smoke_source", "uSmokeWhirls"): ("smoke_carry", "uSmokeWhirls"),
+                  **{("smoke_mirror", member): ("smoke", member) for member in _SMOKE_LOOK},
                   **{("bead_glow_mirror", member): ("beads", member) for member in _BEAD_LOOK}}
 
 #: The members the core fills itself under their own names (``mode_content.cpp``'s table), never the record or the
-#: settings: ``u_target_px``, the drawn target's pixels (``conventions.SRPSS_TARGET_CLIP_GLSL``). The Python renderer
+#: settings: ``u_srpss_compute``, a compute entry's step counts, and ``u_target_px``, the drawn target's pixels (``conventions.SRPSS_TARGET_CLIP_GLSL``). The Python renderer
 #: leaves them zero; the programs read them only on the core's targets (the conventions block's z).
-CORE_MEMBERS = frozenset({"u_target_px"})
+CORE_MEMBERS = frozenset({"u_target_px", "u_srpss_compute"})
 
 
 def member_name(pass_id: str, member: str) -> str:

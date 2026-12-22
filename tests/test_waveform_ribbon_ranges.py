@@ -11,6 +11,7 @@ def settings():
             for control in require_mode_settings('waveform_ribbon').controls}
     values['waveform_ribbon_strands_enabled']=True
     values['waveform_ribbon_mist_enabled']=True
+    values['waveform_ribbon_smoke_enabled']=True
     values['waveform_ribbon_sparkle']=[1.,1.]  # Admit events while isolating the other particle ranges.
     values['waveform_ribbon_colour_threshold']=.1
     values['waveform_ribbon_pulse_particles']=0.  # Swell-funded births would mask the count handles at the cap.
@@ -25,7 +26,7 @@ def observed(values,snapshot=None):
             snapshot=model.advance(1/90,bands=(.45,.5,.55),intensity=.5,presence=1.,hit=.8 if index in (20,50) else 0.)
     scene=config.scene(snapshot)
     # Read the retained scene inputs and actual body/birth bytes, never the original settings or realized dictionary.
-    return (snapshot.packet.payload,snapshot.particles,snapshot.strands,snapshot.rotation_angle,repr(scene)),snapshot
+    return (snapshot.packet.payload,snapshot.particles,snapshot.strands,snapshot.rotation_angle,snapshot.smoke,repr(scene)),snapshot
 
 
 def test_both_range_handles_reach_the_body_birth_records_or_retained_scene():

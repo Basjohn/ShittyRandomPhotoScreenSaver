@@ -3,7 +3,7 @@
 ``_draw_scene_shadow``) as one declared program of the generic mode, drawn from its packs (``sphere_shaders``).
 
 Into one scene target (colour and depth, cleared to 0 and 1 as ``SceneTarget.scope`` clears them; the 3D Detail tier's
-samples), the voxel cube mesh drawn instanced once per shell voxel (``build_voxel_shell_instances``' 278, the mesh's
+samples), the voxel cube mesh drawn instanced once per shell voxel and per block under it (``build_voxel_instances``, the mesh's
 own instance stream), in the renderer's order and with its state:
 
 1. **The shadow's soft layer** (the shadow shown and Shadow Softness above 0.001: ``sphere_values.soft_shown``), then
@@ -178,16 +178,17 @@ def overflow_frame(frame: Any) -> Any:
 # ------------------------------------------------------------------------------------------- the resources
 
 def voxel_mesh() -> tuple[bytes, Any, bytes, Any]:
-    """The voxel cube (``build_voxel_cube_mesh``: 36 vertices of position and normal) with the shell's instances
-    (``build_voxel_shell_instances``: centre, seed, radial polarity), and their layouts."""
+    """The voxel cube (``build_voxel_cube_mesh``: 36 vertices of position and normal) with the drawn instances
+    (``build_voxel_instances``: centre, seed, radial polarity, rank under the shell), and their layouts."""
     from rendering.native.mode import MeshAttribute, RecordLayout
     from rendering.quick.visualizer.implementations.sphere_voxel_geometry import (
-        build_voxel_cube_mesh, build_voxel_shell_instances)
+        build_voxel_cube_mesh, build_voxel_instances)
 
     vertices = RecordLayout(24, (MeshAttribute("aPosition", 3, 0), MeshAttribute("aNormal", 3, 12)))
-    instances = RecordLayout(20, (MeshAttribute("aInstanceCenter", 3, 0), MeshAttribute("aInstanceSeed", 1, 12),
-                                  MeshAttribute("aRadialPolarity", 1, 16)))
-    return build_voxel_cube_mesh().tobytes(), vertices, build_voxel_shell_instances().tobytes(), instances
+    instances = RecordLayout(24, (MeshAttribute("aInstanceCenter", 3, 0), MeshAttribute("aInstanceSeed", 1, 12),
+                                  MeshAttribute("aRadialPolarity", 1, 16),
+                                  MeshAttribute("aInstanceFill", 1, 20)))
+    return build_voxel_cube_mesh().tobytes(), vertices, build_voxel_instances().tobytes(), instances
 
 
 def resources_held(snapshot: Any, reflection: Any) -> tuple[Any, Any]:

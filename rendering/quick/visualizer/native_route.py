@@ -458,6 +458,7 @@ def waveform_program(variant: tuple) -> dict:
     from core.visualizer_engine.waveform_native_names import member_name
     from rendering.gl_programs.light_view_glsl import LIGHT_THROUGH_BLEND, LIGHT_THROUGH_CLEAR, LIGHT_THROUGH_FORMAT
     from rendering.gl_programs.ribbon import CLOTH_FRONT_FORMAT, CLOTH_NOWHERE
+    from rendering.gl_programs.smoke_sheets import smoke_storage
     from rendering.gl_programs.stones import PLAIN_VERTICES
     from rendering.gl_programs.waveform_shader_files import PASS_FILES
     from rendering.native.mode import (
@@ -510,7 +511,15 @@ def waveform_program(variant: tuple) -> dict:
                                   ComputeBinding("uOutput", "give_field", "image", "write"))),
             ComputePass("field", pack("waveform_field.comp"), groups=("field_groups", 1, 1),
                         bindings=(ComputeBinding("Paths", "ribbon_knots", "stream"),
-                                  ComputeBinding("uOutput", "field", "image", "write")))]
+                                  ComputeBinding("uOutput", "field", "image", "write"))),
+            # The smoke (N6.3), when a step of its clock is due: where its wicks are now, then every line of it on.
+            ComputePass("smoke_source", pack("waveform_smoke_source.comp"), groups=(1, "smoke_wicks", 1), trigger="smoke_step",
+                        bindings=(ComputeBinding("Paths", "ribbon_knots", "stream"),
+                                  ComputeBinding("SmokeSources", "smoke_sources", access="read_write"))),
+            ComputePass("smoke_carry", pack("waveform_smoke_carry.comp"), groups=(1, "smoke_rows", "smoke_wicks"),
+                        trigger="smoke_step",
+                        bindings=(ComputeBinding("SmokePoints", "smoke_points", access="read_write"),
+                                  ComputeBinding("SmokeSources", "smoke_sources")))]
     for camera in ("", "_mirror"):
         passes += [
                 ComputePass("medium" + camera, pack(f"waveform_medium{camera}.comp"),
@@ -547,6 +556,12 @@ def waveform_program(variant: tuple) -> dict:
                                               vertices=4, mesh="burst_quad", instances="bursts_instances",
                                               storage=(("Bursts", "ribbon_bursts"),)))
 
+    def smoke(camera, target, blend, outputs):
+        return ModePass("smoke" + camera, pack(f"waveform_smoke{camera}.frag"), blend, target=target, outputs=outputs,
+                        depth_test="less", samplers=(fog_sampler(camera),),
+                        geometry=PassGeometry(pack(f"waveform_smoke{camera}.vert"), vertices="smoke_vertices",
+                                              instances=f"smoke{camera}_wicks", storage=(("SmokePoints", "smoke_points"),)))
+
     def bead(name, camera, target, blend, outputs, samplers=(), **depth):
         return ModePass(name, pack(f"waveform_{name}.frag"), blend, target=target, outputs=outputs,
                         samplers=(fog_sampler(camera), *samplers), **depth,
@@ -563,6 +578,7 @@ def waveform_program(variant: tuple) -> dict:
                                               instances="sky_mirror_draws")),
                ribbon("ribbon_mirror", "waveform_ribbon_light_mirror.frag", "_mirror", WAVEFORM_REFLECTION, add,
                       mirrored),
+               smoke("_mirror", WAVEFORM_REFLECTION, add, mirrored),
                stray("_mirror", WAVEFORM_REFLECTION, add, mirrored),
                burst("_mirror", WAVEFORM_REFLECTION, add, mirrored),
                bead("bead_glow_mirror", "_mirror", WAVEFORM_REFLECTION, add, mirrored),
@@ -672,6 +688,7 @@ def waveform_program(variant: tuple) -> dict:
                       samplers=(PassSampler("uClothFront", f"{WAVEFORM_CLOTH}.front", "nearest", "clamp"),)),
                TransparencyResolve("ribbon_resolve", WAVEFORM_OIT),
                ribbon("ribbon_light", "waveform_ribbon_light.frag", "", WAVEFORM_SCENE, light, lit),
+               smoke("", WAVEFORM_SCENE, glass, (PassOutput(True, glass), PassOutput(True, add))),
                stray("", WAVEFORM_SCENE, light, lit), burst("", WAVEFORM_SCENE, light, lit),
                bead("bead_glow", "", WAVEFORM_SCENE, light, lit)]
     passes += [BloomStep("waveform_bloom", f"{WAVEFORM_SCENE}.emission"),
@@ -710,7 +727,7 @@ def waveform_program(variant: tuple) -> dict:
                ModeStream("ribbon_beads", "ribbon_beads", "storage", used="ribbon_bead_floats")]
     drawn = {p.name for p in passes} | {"ribbon"} | (set() if casts else {"ribbon_shadow"})
     assert {pass_id for _name, _body, pass_id in PASS_FILES} <= drawn
-    return {"passes": passes, "targets": targets, "streams": streams, "images": images,
+    return {"passes": passes, "targets": targets, "streams": streams, "images": images, "buffers": list(smoke_storage()),
             "unread": [] if casts else [member_name("ribbon_shadow", "uShadow")]}
 
 
@@ -756,6 +773,7 @@ def waveform_settings_values(snapshot: Any, size: tuple[int, int] | None = None)
     values["cloth_mirror_draws"] = sheets if pictured else 0.0
     values["cloth_picture_draws"] = 1.0 if pictured else 0.0
     values.update(_stone_values(snapshot.logical.mode_state, size))
+    values.update(_smoke_values(recipe))
     fog = recipe.fog
     values["fog_draws"] = 0.0 if fog is None else 1.0
     values["sky_mirror_draws"] = 1.0 if fog is not None and recipe.floor.reflects else 0.0
@@ -768,6 +786,18 @@ def waveform_settings_values(snapshot: Any, size: tuple[int, int] | None = None)
         values[f"integrate{camera}_groups_x"] = float(-(-int(grid[0]) // 8))
         values[f"integrate{camera}_groups_y"] = float(-(-int(grid[1]) // 8))
     return values
+
+
+def _smoke_values(recipe: Any) -> dict:
+    """What the smoke draws and its buffers' size (N6.3): nothing, and the least a buffer may hold, without smoke."""
+    from core.smoke_sheets import POINT_BYTES, COLUMNS, ROWS, WICKS
+    from rendering.gl_programs.smoke_sheets import VERTICES
+
+    on = recipe.smoke is not None
+    return {"smoke_wicks": float(WICKS if on else 0), "smoke_rows": float(ROWS if on else 0),
+            "smoke_mirror_wicks": float(WICKS if on and recipe.floor.reflects else 0),
+            "smoke_vertices": float(VERTICES if on else 0),
+            "smoke_bytes": float(POINT_BYTES * (WICKS * ROWS * COLUMNS if on else 1))}
 
 
 def _stone_values(state: Any, size: tuple[int, int]) -> dict:

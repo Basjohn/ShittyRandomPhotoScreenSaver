@@ -118,7 +118,7 @@ def to_inputs(data: Mapping[str, Any], fixture):
                              authoritative=float(s["authoritative"]), fresh=bool(s["fresh"]),
                              scheduler=bool(s["scheduler"]), energy=tuple(s["energy"]), live=tuple(s["live"]),
                              musical_level=tuple(s["musical_level"]), musical_intensity=float(s["musical_intensity"]),
-                             spectrum=tuple(s["spectrum"]))
+                             spectrum=tuple(s["spectrum"]), fft_bins=int(s["fft_bins"]))
                   for s in data["steps"])
     from ui.studio.clip_loop import looped_fixture
     return RecordedInputs(looped_fixture(fixture, data), steps, float(data["origin"]),

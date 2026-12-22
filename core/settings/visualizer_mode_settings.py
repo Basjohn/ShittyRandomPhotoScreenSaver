@@ -1650,10 +1650,16 @@ _SPHERE = ModeSettings(
                'Controls per-face reflected sheen strength. Zero is matte; high values increase face shine without a shell-space glow lobe.', bucket='appearance', logical=True, runtime_strict=True, recommended=1.08),
         Slider('sphere_mirror', 'Mirror Cubes:', 0.0, 1.0,
                "Gives the cubes' faces (not their edges) a polished mirror surface reflecting the wallpaper, sharper with Gloss; zero leaves them plain. Needs a 3D Detail tier with reflections.", bucket='appearance', logical=False, runtime_strict=True),
+        Slider('sphere_inner_glow', 'Inner Glow:', 0.0, 1.0,
+               'A warm light inside the ball that follows the singing: it shines through the gaps, and the places that sing glow as they move. Zero leaves it dark.', bucket='appearance', logical=True, runtime_strict=True),
+        Slider('sphere_edge_glints', 'Edge Glints:', 0.0, 1.0,
+               'Cymbals and other high sounds flash on the edges of a few scattered blocks without moving them. Zero turns the glints off.', bucket='appearance', logical=True, runtime_strict=True),
+        Slider('sphere_body_light', 'Body Light:', 0.0, 1.0,
+               'A light around the ball that grows as the music gets louder, over blocks that shade one another where they meet. Zero keeps the plain light.', bucket='appearance', logical=True, runtime_strict=True),
         Toggle('sphere_fade_incoming_blocks', 'Particle Flow:', 'Enable detached voxel intake/outtake',
                'Master detached-voxel presentation. In Intake mode selected shell voxels begin outside and return to their canonical slots; Particle Outtake reverses newly launched cohorts so source voxels leave/fade while replacements fade into the canonical shell.', bucket='particle_flow', logical=True, runtime_bool=True),
         Toggle('sphere_incoming_density_response_enabled', 'Particle Density Response:', 'Scale detached voxel count with live energy',
-               'Keeps all four stable ingress quadrants participating, but quiet passages launch a smaller subset and strong passages approach the full 46/46/46/70 population. Playing-state silence still admits no new detached voxels even when this option is off.', bucket='particle_flow', logical=True, runtime_bool=True, enabled_when=('sphere_fade_incoming_blocks', True)),
+               'Quiet or slight sounds launch only a few detached voxels, strong ones many, most of them around the place the sound struck. Silence launches none, even when this is off.', bucket='particle_flow', logical=True, runtime_bool=True, enabled_when=('sphere_fade_incoming_blocks', True)),
         Toggle('sphere_incoming_transient_velocity_enabled', 'Particle Velocity:', 'Use transient-responsive detached-voxel travel speed',
                'Uses real cohort travel progress. Speed is captured from Sphere-local acoustic contrast at launch; in-flight cohorts do not globally chase later audio.', bucket='particle_flow', logical=True, runtime_bool=True, enabled_when=('sphere_fade_incoming_blocks', True)),
         Toggle('sphere_particle_outtake_enabled', 'Particle Outtake:', 'Reverse detached voxel flow outward',
@@ -1671,7 +1677,7 @@ _SPHERE = ModeSettings(
         Slider('sphere_particle_distance', 'Particle Distance:', 0.0, 4.5,
                'Controls detached intake/outtake travel distance only. It no longer changes local fragment strength.', bucket='reaction', logical=True, runtime_strict=True, recommended=2.25),
         Slider('sphere_size_response', 'Size Response:', 0.0, 2.54,
-               'Controls staged slow sustained passage-weight growth without beat-pulsing or flicker. The range stops where the existing growth equation saturates.', bucket='reaction', logical=True, runtime_strict=True, recommended=2.25),
+               'How far the whole body grows as the music gets louder: small in quiet passages, largest at the loudest moments. It follows the loudness and never pulses on the beat.', bucket='reaction', logical=True, runtime_strict=True, recommended=2.25),
         Slider('sphere_vocal_response', 'Vocal Response:', 0.0, 1.35,
                'Controls the dominant vocal/mid-high sectional event voice. The range ends at the existing effective maximum rather than exposing a dead tail.', bucket='reaction', logical=True, runtime_strict=True, recommended=1.35),
         Choice("sphere_spin_direction", "Spin Direction:", ("Default", "Reverse", "Y Clockwise", "Y Counterclockwise"),
@@ -2267,6 +2273,7 @@ def _waveform_ribbon() -> ModeSettings:
         ('strands','Free Strands','Smooth filaments peel from the ribbon rims.',False),
         ('bead','Bead','A small glass sphere that travels down the waveform.',False),
         ('mist','Mist','One continuous night atmosphere displaced by the actual waveform.',False),
+        ('smoke','Smoke','Sheets of smoke that leave the ribbons, rise and roll up on their own.',False),
         ('floor','Floor','Wet concrete tint, brightness and reflection.',False),
         ('key','Key Light & Shadow','One far light over the floor, and the shadow the waveform casts in it.',False),
         ('reaction','Response','Elastic timing, attack and decay on the logical clock.',True),
@@ -2516,6 +2523,36 @@ def _waveform_ribbon() -> ModeSettings:
                tooltip='How fast the bead runs while no music plays (world units per second), on top of the '
                        "waveform's own travel. It eases into Speed when music starts."),
     ))
+    smoking = dict(bucket='smoke',when=(prefix+'smoke_enabled',True))
+    entries.extend((
+        Toggle(prefix+'smoke_enabled','','Smoke',bucket='smoke',logical=True,needs=Needs(VULKAN,off=False),
+               tooltip='Thin sheets of smoke leave two ribbons in their own light, rise, roll up and thin out. Smoke that has '
+                       'left goes its own way, whatever the ribbon does next.'),
+        Range(prefix+'smoke_amount','Amount:',0.,3.,logical=True,**smoking,
+              tooltip='How much smoke the ribbons let go of with quiet music and with loud. What is already in the air stays.'),
+        Range(prefix+'smoke_rise','Rise:',0.,3.,logical=True,**smoking,
+              tooltip='How fast the smoke climbs (world units a second), quiet → loud.'),
+        Slider(prefix+'smoke_wind','Wind:',-3.,3.,signed=True,logical=True,**smoking,
+               tooltip='How fast it drifts across the picture (world units a second): behind the ribbons, away from where they travel. Below 0 it runs ahead of them.'),
+        Range(prefix+'smoke_curl','Curl:',0.,3.,logical=True,**smoking,
+              tooltip='How strongly the air rolls it up, quiet → loud. 0 lets it rise in straight veils.'),
+        Slider(prefix+'smoke_whirls','Whirls On Hits:',0.,3.,logical=True,**smoking,
+               tooltip='A hit lets a slow whirl go beside the smoke that winds it into a spiral as they drift off together. '
+                       '0 lets none go.'),
+        Slider(prefix+'smoke_place','Source Place:',0.,1.,percent=True,logical=True,**smoking,
+               tooltip='Where along the picture the smoke leaves the ribbons: 0% at the side they travel to, 100% where they come from.'),
+        Slider(prefix+'smoke_length','Source Length:',0.,4.,**smoking,
+               tooltip='How far the smoke\'s source runs along the ribbon (world units). Short gives narrow wisps, long broad veils.'),
+        Slider(prefix+'smoke_life','Lifetime:',1.,12.,suffix=' s',decimals=1,**smoking,
+               tooltip='How long smoke stays in the air before it is gone.'),
+        Slider(prefix+'smoke_strands','Threads:',0.,1.,percent=True,**smoking,
+               tooltip='From even, soft sheets to smoke drawn in fine threads.'),
+        Slider(prefix+'smoke_body','Body:',0.,1.,percent=True,**smoking,
+               tooltip='How much of what is behind it the thickest smoke hides. 0% is light alone.'),
+        Slider(prefix+'smoke_light','Light:',0.,4.,**smoking,tooltip='How brightly the smoke shines.'),
+        Slider(prefix+'smoke_cooling','Cooling:',.2,6.,suffix=' s',decimals=1,**smoking,
+               tooltip='How soon it gives up the ribbon\'s light for its own colour.'),
+        Colour(prefix+'smoke_colour','Smoke Colour:','Smoke Colour',alpha=False,**smoking)))
     lit = (prefix+'key_enabled',True)
     orbiting = (prefix+'auto_rotate',True)
     entries.extend((

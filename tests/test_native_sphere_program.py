@@ -227,16 +227,16 @@ class _Item:
 
 def test_the_resources_are_the_voxel_mesh_and_the_placeholders_before_a_wallpaper():
     from rendering.quick.visualizer.implementations.sphere_voxel_geometry import (
-        build_voxel_cube_mesh, build_voxel_shell_instances)
+        build_voxel_cube_mesh, build_voxel_instances)
 
     key, send = sphere.resources(_snapshot())
     assert key == (None, None)
     item = _Item()
     send(item)
     vertices, attributes, instances, instance_attributes = item.meshes[sphere.VOXEL_MESH]
-    assert vertices == build_voxel_cube_mesh().size // 6 and instances == build_voxel_shell_instances().size // 5
+    assert vertices == build_voxel_cube_mesh().size // 6 and instances == build_voxel_instances().size // 6
     assert attributes == ("aPosition", "aNormal")
-    assert instance_attributes == ("aInstanceCenter", "aInstanceSeed", "aRadialPolarity")
+    assert instance_attributes == ("aInstanceCenter", "aInstanceSeed", "aRadialPolarity", "aInstanceFill")
     assert item.textures == {name: ((1, 1), 4, True) for name in sphere.TEXTURES.values()}
 
 

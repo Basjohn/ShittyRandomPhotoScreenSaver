@@ -260,7 +260,7 @@ handbook do.
 | Steam source/auth/privacy contract | `Docs/Reference/Steam_Source_Contracts.md` |
 | Friend Pulse current contract | `Docs/Reference/Steam_Friend_Pulse.md` |
 | System Stats current contract | `Docs/Reference/System_Stats_Widget.md` |
-| Voxel Sphere (`sphere`) standard-mode contract, analysis-only DSP and accepted horizon shaped like Neon Lake's (`shockwave_grid`); its native route, packs and settings | `Docs/Reference/Sphere_Visualizer.md`; `Docs/Historical_Bugs/R-150_Sphere_Analysis_Only_Shockwave_Shaper_Audit.md`; `rendering/native/sphere_program.py`, `rendering/native/sphere_values.py`, `core/visualizer_engine/sphere_native_schema.py`, `widgets/spotify_visualizer/shaders/sphere/` |
+| Voxel Sphere (`sphere`) standard-mode contract, analysis-only DSP and accepted horizon shaped like Neon Lake's (`shockwave_grid`); its native route, packs and settings | `Docs/Reference/Sphere_Visualizer.md`; `Docs/Historical_Bugs/R-150_Sphere_Analysis_Only_Shockwave_Shaper_Audit.md`; `rendering/native/sphere_program.py`, `rendering/native/sphere_values.py`, `core/visualizer_engine/sphere_native_schema.py`, `widgets/spotify_visualizer/shaders/sphere/`; musical zones `widgets/spotify_visualizer/sphere_zones.py` |
 | historical bug / rejected-method routing | `Docs/Historical_Bugs.md` (sole index) |
 | compatibility / schema-migration bridges | `Docs/Architecture/Persisted_Input_Compatibility.md` |
 | deferred features / long-horizon graphics and Visualizer ideas | `Future_Work.md` |

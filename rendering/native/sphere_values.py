@@ -3,7 +3,7 @@ frame block (``sphere_voxel._SPHERE_FRAME_BLOCK``, read by both Python programs,
 renderer sets it at each draw (``QuickSphereVoxelRenderer.render`` and ``_draw_scene_shadow``), split by what decides
 it:
 
-- ``state_values``: what follows the frame (the size pulse, rotation, tracer, section and incoming drives, the particle
+- ``state_values``: what follows the frame (the size pulse, rotation, tracer, section drives, the voice's places, the hits' light, the particle
   cohorts, the content fade, the rainbow's phase, Mirror Cubes' strength and crossfade, and the shadow layers' colour
   and offset, which follow the size pulse), the route's record (``core.visualizer_engine.sphere_native_schema``), plus
   the record's own field ``outtake`` (an admitted cohort departs: the second draw of each layer);
@@ -25,6 +25,8 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from widgets.spotify_visualizer.sphere_zones import SHELL_ZONES, VOICE_PLACES, ZONE_COUNT
+
 #: The Python programs' one block, named for the native text.
 PROGRAM = "sphere"
 #: The layers a frame draws with the one block (``_draw_scene_shadow``'s two, then the hero).
@@ -41,8 +43,8 @@ DROPPED_MEMBERS = frozenset({"uTargetSize"})
 CORE_FILLED = {"uFade": "u_fade"}
 #: The program's members the frame decides (the record's); every other one is a setting.
 STATE_MEMBERS = frozenset({
-    "uSectionDrives", "uRotationPhase", "uSizePulse", "uTracerDrive", "uTracerPhase", "uIncomingDrive",
-    "uIncomingDensity", "uIncomingSection", "uIncomingPreviousSection", "uIncomingBlend", "uCohortCount",
+    "uSectionDrives", "uRotationPhase", "uSizePulse", "uTracerDrive", "uTracerPhase", "uVoicePlaces", "uHitLights",
+    "uCohortCount",
     "uCohortProgress", "uCohortStrength", "uCohortDensity", "uCohortVelocity", "uCohortBounce", "uCohortSection",
     "uCohortLane", "uCohortOuttake", "uRainbowPhase", "uMirror", "uBackdropBlend"})
 #: The layered members the frame decides, by layer: the shadow layers' colour (its alpha follows the size pulse) and
@@ -205,9 +207,8 @@ def state_values(logical: Any, presentation: Any, reflection: Any) -> tuple[dict
 
     state = logical.mode_state
     parameters = state.parameters
-    count = min(8, len(state.section_drives))
-    drives = [0.0] * 8
-    for index in range(count):
+    drives = [0.0] * ZONE_COUNT
+    for index in range(min(ZONE_COUNT, len(state.section_drives))):
         drives[index] = _f32(max(0.0, min(1.0, float(state.section_drives[index]))))   # Python's float32 array
     # The renderer draws only while the content shows: at a content fade of 0 its host prepares instead
     # (``QuickVisualizerRenderHost.render``), so its wallpaper environment is not stepped there either.
@@ -228,11 +229,8 @@ def state_values(logical: Any, presentation: Any, reflection: Any) -> tuple[dict
         "uSizePulse": float(state.size_pulse),
         "uTracerDrive": float(state.tracer_drive),
         "uTracerPhase": float(state.tracer_phase),
-        "uIncomingDrive": float(state.incoming_drive),
-        "uIncomingDensity": float(state.incoming_density),
-        "uIncomingSection": int(state.incoming_section),
-        "uIncomingPreviousSection": int(state.incoming_previous_section),
-        "uIncomingBlend": float(state.incoming_blend),
+        "uVoicePlaces": tuple(state.voice_places) or (0.0,) * (3 * VOICE_PLACES),
+        "uHitLights": tuple(state.hit_lights) or tuple(drives[:SHELL_ZONES]),
         "uRainbowPhase": math.fmod(max(0.0, float(logical.logical_timestamp))
                                    * float(parameters["sphere_taste_the_rainbow_speed"]), 1.0),
         "uMirror": float(mirror),
@@ -262,7 +260,8 @@ def state_values(logical: Any, presentation: Any, reflection: Any) -> tuple[dict
 def settings_values(parameters, presentation: Any, frame: Any) -> dict[str, Any]:
     """The route's settings by native name: every member no frame state decides, as the renderer draws it, on the
     render node's ``frame`` (``card_frame`` in the window's viewport: the wallpaper map spans it)."""
-    from rendering.quick.visualizer.implementations.sphere_voxel import sphere_pixel_geometry, sphere_tracer_color_rgba
+    from rendering.quick.visualizer.implementations.sphere_voxel import (
+        sphere_pixel_geometry, sphere_room, sphere_tracer_color_rgba)
 
     light, _xy = light_terms(parameters)
     rainbow = bool(parameters["sphere_taste_the_rainbow_enabled"])
@@ -276,6 +275,7 @@ def settings_values(parameters, presentation: Any, frame: Any) -> dict[str, Any]
         "uParticleDistance": float(parameters["sphere_particle_distance"]),
         "uParticleAmount": float(parameters["sphere_particle_amount"]),
         "uPerspectiveStrength": float(parameters["sphere_perspective_strength"]),
+        "uRoom": sphere_room(presentation, parameters, frame),
         "uSpinMode": _SPIN[str(parameters["sphere_spin_direction"])],
         "uVoxelSizeVariation": float(parameters["sphere_voxel_size_variation"]),
         "uFadeIncoming": 1 if bool(parameters["sphere_fade_incoming_blocks"]) else 0,
@@ -286,6 +286,9 @@ def settings_values(parameters, presentation: Any, frame: Any) -> dict[str, Any]
         "uEdgeColor": tuple(float(v) / 255.0 for v in parameters["sphere_edge_color"]),
         "uTracerColor": sphere_tracer_color_rgba(parameters["sphere_tracer_color"]),
         "uEdgeWeight": float(parameters["sphere_edge_weight"]),
+        "uInnerGlow": float(parameters["sphere_inner_glow"]),
+        "uEdgeGlints": float(parameters["sphere_edge_glints"]),
+        "uBodyLight": float(parameters["sphere_body_light"]),
         "uDepthShading": (float(parameters["sphere_depth_shading_strength"])
                           if bool(parameters["sphere_depth_shading_enabled"]) else 0.0),
         "uCelShading": 1 if bool(parameters["sphere_cel_shading"]) else 0,

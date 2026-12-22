@@ -139,6 +139,7 @@ COUNT_ENTRIES: tuple[tuple[str, str, int], ...] = (
     ("field_groups", "u32", 1),
     ("give_groups", "u32", 1),
     ("floor_cache_key", "u32", 1),
+    ("smoke_step", "u32", 1),
 )
 _ENTRIES = MEMBER_ENTRIES + STREAM_ENTRIES + COUNT_ENTRIES
 LAYOUT = NativeLayout.build(_ENTRIES)
@@ -158,6 +159,7 @@ FIELD_CHECKS: tuple[tuple[str, str, int], ...] = tuple(
     ("beads_instances", "at_most", CAPACITIES["bead_instances"]),
     ("field_groups", "at_most", CAPACITIES["groups"]),
     ("give_groups", "at_most", CAPACITIES["groups"]),
+    ("smoke_step", "at_most", INT_LIMIT),
 )
 
 
@@ -229,6 +231,7 @@ def project(frame: Any) -> dict[str, object]:
     values["beads_instances"] = int(counts.get("beads_instances", 0))
     values["field_groups"] = -(-int(counts.get("field_samples", 0)) // 64)
     values["give_groups"] = -(-int(counts.get("give_samples", 0)) // 64)
+    values["smoke_step"] = 0 if state.smoke is None else int(state.smoke.step)   # the clock its two entries follow
     # 8.W: the floor cache only while the camera holds (the authored framing: Auto-Zoom moves the projection, and
     # Follow Pulse's truck the eye, every frame, so a cache there is redrawn every frame for nothing) and the yielding
     # floor is off (it moves the hit). Off, its key holds at 0: its pass draws once and the floor never reads it.

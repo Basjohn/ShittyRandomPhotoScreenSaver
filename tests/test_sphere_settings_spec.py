@@ -33,7 +33,7 @@ def test_sphere_each_control_installs_once_and_freezes_only_on_logical_configura
             object.__setattr__(self, key, value)
 
     spec = require_mode_settings("sphere")
-    assert len(spec.logical_controls()) == 39
+    assert len(spec.logical_controls()) == 42
     assert spec.controls is spec.controls
     assert spec.logical_controls() is spec.logical_controls()
     assert spec.presentation_controls() is spec.presentation_controls()

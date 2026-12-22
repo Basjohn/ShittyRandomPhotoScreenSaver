@@ -3,9 +3,9 @@
 ## Summary
 
 The checklist for reduced-resolution volumes and mixed-resolution soft layers. It follows the fog volume sheet and
-precedes Smoke Signals and Expanded Visualizer M6. The work is to port the detail march to a bounded reduced target with
-depth-aware reconstruction, apply the same rules to bloom and glows where touched, and compare against the reference. It
-also carries the Veil Study composition.
+precedes Expanded Visualizer M6 (Smoke Signals no longer needs it: its smoke is moving sheets). The work is to port the
+detail march to a bounded reduced target with depth-aware reconstruction, apply the same rules to bloom and glows where
+touched, and compare against the reference. It also carries the Veil Study composition.
 
 ## Index
 
@@ -14,9 +14,9 @@ also carries the Veil Study composition.
 
 ## Scope and status
 
-[Veil Study concept](Mockups.md#veil-study) · [Smoke Signals](Mockups.md#smoke-signals)
+[Veil Study concept](Mockups.md#veil-study)
 
-After [N4.f1](N4_f1_Fog.md), before [Smoke Signals](N6_3_Smoke.md) and Expanded Visualizer M6.
+After [N4.f1](N4_f1_Fog.md), before Expanded Visualizer M6. [Smoke](N6_3_Smoke.md) does not stand on it.
 `rendering/quick/scene3d/fog_volume.py::FogMarch` and `rendering/gl_programs/fog_volume.py` supply the
 reference. Inspect existing level handling in `native/core/src/post_stages.cpp` and depth in `scene_targets.cpp`.
 

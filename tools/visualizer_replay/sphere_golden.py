@@ -279,17 +279,21 @@ def synthetic_backdrop():
                               rgba=np.ascontiguousarray(rgba.astype(np.uint8)).tobytes())
 
 
-def _custom_presentation(width: float, height: float):
+def _custom_presentation(width: float, height: float, at: tuple[float, float] = (0.0, 0.0)):
+    """A CUSTOM card of this size whose corner stands at ``at`` in its window (the room around it is the drawing's)."""
     from widgets.spotify_visualizer.presentation_geometry import resolve_visualizer_presentation
     from core.settings.visualizer_mode_registry import get_visualizer_presentation_policy
 
-    return resolve_visualizer_presentation(
+    presentation = resolve_visualizer_presentation(
         policy=get_visualizer_presentation_policy("sphere"), display_size=(1920.0, 1080.0),
         viewport_extent=(float(width), float(height)), border_width=0.0, corner_radius=0.0, content_inset=0.0,
         background_color=(0, 0, 0, 0), border_color=(0, 0, 0, 0), shadow_enabled=False,
         shadow_color=(0, 0, 0, 0), shadow_blur=0.0, shadow_offset=(0.0, 0.0), shadow_spread=0.0,
         shadow_extensions=(0.0, 0.0, 0.0, 0.0),
     )
+    moved = {name: (rect[0] + at[0], rect[1] + at[1], *rect[2:])
+             for name, rect in (("outer_rect", presentation.outer_rect), ("content_rect", presentation.content_rect))}
+    return dataclasses.replace(presentation, **moved)
 
 
 def render_visual_cases(cases=VISUAL_CASES) -> dict:
@@ -320,7 +324,7 @@ def render_visual_cases(cases=VISUAL_CASES) -> dict:
             extra["backdrop"] = synthetic_backdrop()
         state = dataclasses.replace(state, parameters=freeze_render_fields(
             {**dict(state.parameters), "scene3d_detail": VISUAL_TIER, **extra}))
-        snapshots[name] = dataclasses.replace(snapshot, presentation=_custom_presentation(width, height),
+        snapshots[name] = dataclasses.replace(snapshot, presentation=_custom_presentation(width, height, (width, height)),
                                               logical=dataclasses.replace(snapshot.logical, mode_state=state))
         # The item in the middle of a window one item larger on every side (Sphere overflows).
         prime = ()

@@ -12,10 +12,17 @@ import math
 from rendering.gl_programs.conventions import SRPSS_CONVENTIONS_FRAGMENT_GLSL
 from rendering.gl_programs.portable import portable_program
 from rendering.gl_programs.scene3d import (
-    SCENE3D_FRAME_BLOCK_BINDING, SCENE3D_GLSL, SCENE3D_SPHERE_CAMERA_GLSL, Scene3DBlockLayout, scene3d_detail,
-    scene_samples, scene3d_sphere_projected_radius,
+    SCENE3D_FRAME_BLOCK_BINDING, SCENE3D_GLSL, SCENE3D_SPHERE_CAMERA_DISTANCE, SCENE3D_SPHERE_CAMERA_GLSL,
+    Scene3DBlockLayout, scene3d_detail, scene_samples, scene3d_sphere_projected_radius,
 )
 from rendering.quick.scene3d.frame import reach_item_frame
+from widgets.spotify_visualizer.sphere_zones import (
+    BLOCK_GROWTH, FADED_GROWS, FADED_SOLID, FILL_STANDS, FILL_WIDTH, FLOW_GROWN, FLOW_REACH, GLINT_BLOCKS, HIT_FADES,
+    HIT_LIGHT, HIT_REACH, HIT_RIM, HIT_SPILL, MOUND_FOLLOW, MOUND_GROWTH, PATCH_HEIGHT, PATCH_REACH, PATCH_RISE, PATCH_TOP,
+    REST_LIGHT, ROOM_FACING, ROOM_FREE, ROOM_LEAST, ROOM_MARGIN, ROOM_NEAR, ROOM_OWN, SHELL_ZONES, STRENGTH_ROOM, STRENGTH_WHOLE, VOICE_CLEARER, VOICE_HEIGHT, VOICE_LIGHTER, VOICE_PALE_EDGE,
+    VOICE_PALE_FACE, VOICE_PALE_RAINBOW, VOICE_PLACES, VOICE_QUIETS, VOICE_REACH, VOICE_RIM, VOICE_SHOWN, VOICE_TURN, VOICE_WARM, VOICE_WHITE, ZONE_COUNT,
+    zone_table_glsl,
+)
 
 from ..implementation_values import parameter
 from .sphere_voxel_geometry import VOXEL_HALF_EXTENT, VOXEL_SHELL_RADIUS
@@ -26,7 +33,6 @@ from .sphere_voxel_geometry import VOXEL_HALF_EXTENT, VOXEL_SHELL_RADIUS
 # copy of the rejected smooth-sphere silhouette.
 SPHERE_RADIUS_FRACTION = 0.215
 
-_SPHERE_SECTION_COUNT = 8
 _PARTICLE_COHORT_COUNT = 4
 
 # The accepted tracer predates a user-facing colour swatch and was authored as
@@ -61,19 +67,42 @@ def sphere_pixel_geometry(presentation) -> tuple[float, float, float]:
 
 # The size pulse's ceiling (the runtime's growth cap at the highest Size Response): the reach is
 # computed at it, so the scene target is stable for a given set of settings, never resized by music.
-SPHERE_MAX_SIZE_PULSE = 0.42
-_SPHERE_BODY_BOUND = ((VOXEL_SHELL_RADIUS + 0.25) / VOXEL_SHELL_RADIUS * (1.0 + SPHERE_MAX_SIZE_PULSE)
-                      + math.sqrt(3.0) * VOXEL_HALF_EXTENT * 1.09 * (1.0 + 0.28 * SPHERE_MAX_SIZE_PULSE))
-SPHERE_EXPANDED_RADIUS_FRACTION = (0.8 * 0.8) * 0.48 / scene3d_sphere_projected_radius(_SPHERE_BODY_BOUND)
+SPHERE_MAX_SIZE_PULSE = 0.609
+
+
+def _body_bound(size_pulse: float) -> float:
+    """The farthest corner of the body at ``size_pulse``, in shell radii."""
+    return ((VOXEL_SHELL_RADIUS + 0.25) / VOXEL_SHELL_RADIUS * (1.0 + size_pulse)
+            + math.sqrt(3.0) * VOXEL_HALF_EXTENT * 1.09 * (1.0 + BLOCK_GROWTH * size_pulse))
+
+
+def raises(strength: float) -> float:
+    """Fragment Strength as the shader takes it: 1 at the accepted value, in proportion below it, ever less beyond."""
+    strength = max(0.0, float(strength)) / STRENGTH_WHOLE
+    return strength if strength <= 1.0 else 1.0 + STRENGTH_ROOM * (1.0 - math.exp((1.0 - strength) / STRENGTH_ROOM))
+
+
+#: The ball at its largest, its highest place at the viewer's edge of it, as projected (shell radii), with the room
+#: ``easedTravel`` keeps before a picture's end.
+SPHERE_LARGEST = ROOM_MARGIN + scene3d_sphere_projected_radius(
+    _body_bound(SPHERE_MAX_SIZE_PULSE)
+    + max(VOICE_HEIGHT, PATCH_HEIGHT) * (1.0 + STRENGTH_ROOM) * (1.0 + SPHERE_MAX_SIZE_PULSE))
+
+# Expanded sizes the body so that at this pulse (loud music) it takes 0.64 of the fitted height; the few loudest
+# moments grow into the room left, still inside the frame.
+_SPHERE_EXPANDED_PULSE = 0.42
+SPHERE_EXPANDED_RADIUS_FRACTION = (0.8 * 0.8) * 0.48 / scene3d_sphere_projected_radius(
+    _body_bound(_SPHERE_EXPANDED_PULSE))
 
 
 def sphere_reach(presentation, parameters) -> tuple[float, float, float, float]:
     """The item-local (left, top, right, bottom) bounds of everything Sphere can draw: the shell,
     its farthest fragment or particle travel and, with the shadow on, the offset silhouette."""
     cx, cy, radius = sphere_pixel_geometry(presentation)
-    fragment_radial = 0.68 * max(0.0, float(parameters["sphere_fragment_strength"]))
-    particle_radial = 0.88 + 0.42 * max(0.0, float(parameters["sphere_particle_distance"]))
-    hero_extent = 1.22 + max(fragment_radial, particle_radial)
+    # The ball at its largest with a raised place on it; blocks that travel go farther.
+    hero_extent = SPHERE_LARGEST
+    if bool(parameters["sphere_fade_incoming_blocks"]):
+        hero_extent = max(hero_extent, 2.10 + 0.42 * max(0.0, float(parameters["sphere_particle_distance"])))
     max_extent = hero_extent
     if bool(parameters["sphere_shadow_enabled"]):
         softness_norm = max(0.0, min(1.0, float(parameters["sphere_shadow_softness"]) / 0.45))
@@ -84,6 +113,22 @@ def sphere_reach(presentation, parameters) -> tuple[float, float, float, float]:
         max_extent = max(max_extent, silhouette_extent + offset_extent)
     extent = radius * max_extent
     return cx - extent, cy - extent, cx + extent, cy + extent
+
+
+def sphere_room(presentation, parameters, frame) -> tuple[float, float, float, float]:
+    """How far the picture goes on past the ball's middle, (left, top, right, bottom) in shell radii: to the card's
+    edge, or with overflow as far as the scene target and the window go (``frame``: the drawn card's in the window)."""
+    cx, cy, radius = sphere_pixel_geometry(presentation)
+    width, height = frame.logical_size
+    bounds = (0.0, 0.0, width, height)
+    if bool(parameters["sphere_allow_overflow"]):
+        m = frame.matrix_values
+        left, top = -(m[12] + 1.0) / m[0], (1.0 - m[13]) / m[5]             # the window's corner from the card's
+        reach = sphere_reach(presentation, parameters)
+        bounds = (max(reach[0], left), max(reach[1], top),
+                  min(reach[2], left + 2.0 / m[0]), min(reach[3], top - 2.0 / m[5]))
+    return tuple(max(0.0, side) / max(radius, 1.0e-6)
+                 for side in (cx - bounds[0], cy - bounds[1], bounds[2] - cx, bounds[3] - cy))
 
 
 def sphere_mirror(parameters) -> float:
@@ -105,11 +150,12 @@ _SPHERE_FRAME_BLOCK = Scene3DBlockLayout.of("SphereFrameBlock", (
     ('uGeometry', 'vec3'),
     ('uItemSize', 'vec2'),
     ('uViewPose', 'vec2'),
-    ('uSectionDrives', 'float[8]'),
+    ('uSectionDrives', f'float[{ZONE_COUNT}]'),
     ('uFragmentStrength', 'float'),
     ('uParticleDistance', 'float'),
     ('uParticleAmount', 'float'),
     ('uPerspectiveStrength', 'float'),
+    ('uRoom', 'vec4'),
     ('uRotationPhase', 'float'),
     ('uSpinMode', 'int'),
     ('uSizePulse', 'float'),
@@ -118,11 +164,8 @@ _SPHERE_FRAME_BLOCK = Scene3DBlockLayout.of("SphereFrameBlock", (
     ('uProjectionScale', 'float'),
     ('uVoxelScale', 'float'),
     ('uFadeIncoming', 'int'),
-    ('uIncomingDrive', 'float'),
-    ('uIncomingDensity', 'float'),
-    ('uIncomingSection', 'int'),
-    ('uIncomingPreviousSection', 'int'),
-    ('uIncomingBlend', 'float'),
+    ('uVoicePlaces', f'float[{3 * VOICE_PLACES}]'),
+    ('uHitLights', f'float[{SHELL_ZONES}]'),
     ('uCohortCount', 'int'),
     ('uCohortProgress', 'float[4]'),
     ('uCohortStrength', 'float[4]'),
@@ -142,6 +185,9 @@ _SPHERE_FRAME_BLOCK = Scene3DBlockLayout.of("SphereFrameBlock", (
     ('uEdgeColor', 'vec4'),
     ('uTracerColor', 'vec4'),
     ('uEdgeWeight', 'float'),
+    ('uInnerGlow', 'float'),
+    ('uEdgeGlints', 'float'),
+    ('uBodyLight', 'float'),
     ('uDepthShading', 'float'),
     ('uFade', 'float'),
     ('uCelShading', 'int'),
@@ -167,6 +213,7 @@ layout(location = 1) in vec3 aNormal;
 layout(location = 2) in vec3 aInstanceCenter;
 layout(location = 3) in float aInstanceSeed;
 layout(location = 4) in float aRadialPolarity;
+layout(location = 5) in float aInstanceFill;     // 0: the block itself; 1.. : one of those under it
 
 
 out vec3 vScreenCenter;
@@ -178,6 +225,9 @@ out float vArrivalFade;
 out float vTracer;
 flat out float vRainbowCoordinate;
 flat out float vDepthCoordinate;
+flat out vec4 vMusicLight;      // the voice here, the voice everywhere, the highs' glint, how far this block is out
+flat out vec4 vCrest;           // the voice's own blocks, how loud it sings there, a hit's light, a block under another
+flat out vec3 vOutward;         // away from the ball's middle, in the picture
 
 mat3 rotation() {{
     vec3 axes = uSpinMode == 1 ? vec3(-0.21, -0.57, -0.29)
@@ -204,72 +254,78 @@ mat3 axisAngle(vec3 axis, float angle) {{
     );
 }}
 
-float sectionField(vec3 direction) {{
-    const vec3 sectionDirs[8] = vec3[8](
-        normalize(vec3( 1.0,  1.0,  1.0)),
-        normalize(vec3(-1.0,  1.0,  1.0)),
-        normalize(vec3( 1.0, -1.0,  1.0)),
-        normalize(vec3(-1.0, -1.0,  1.0)),
-        normalize(vec3( 1.0,  1.0, -1.0)),
-        normalize(vec3(-1.0,  1.0, -1.0)),
-        normalize(vec3( 1.0, -1.0, -1.0)),
-        normalize(vec3(-1.0, -1.0, -1.0))
-    );
-    float drive = 0.0;
-    for (int i = 0; i < 8; ++i) {{
-        float alignment = dot(direction, normalize(sectionDirs[i]));
-        float weight = smoothstep(0.62, 0.95, alignment);
-        weight *= weight;
-        drive += uSectionDrives[i] * weight;
+{zone_table_glsl()}
+
+vec4 moundField(vec3 direction) {{
+    // x: how high the shell stands here, in shell radii at the accepted Fragment Strength. Each patch is a small hill,
+    // and where hills meet the higher one leads (a 4-norm: no seam between them, no sum of them). y: how much of this
+    // block is the voice's: there its own hill stands alone, whatever else sounds. z: how much a hit lights it, its own
+    // or a neighbour's (it gives way to a voice that opens on it as its height does, over several pictures). w: how loud
+    // the voice sings here.
+    float height = 0.0, voice = 0.0, own = 0.0, lit = 0.0, sings = 0.0, quiets = 0.0;
+    for (int i = 0; i < {SHELL_ZONES}; ++i) {{
+        float drive = clamp(uSectionDrives[i], 0.0, 1.0), light = clamp(uHitLights[i], 0.0, 1.0);
+        if (max(drive, light) <= 0.0) continue;
+        vec3 apart = direction - zoneDirections[i];
+        float off = sqrt(dot(apart, apart));
+        if (off >= {HIT_REACH:.9f}) continue;
+        float flank = clamp((1.0 - off / {PATCH_REACH:.9f}) / {1.0 - PATCH_TOP:.9f}, 0.0, 1.0), spill = 1.0 - off / {HIT_REACH:.9f};
+        flank *= flank * (3.0 - 2.0 * flank);
+        lit = max(lit, pow(light, {HIT_FADES:.9f}) * mix({HIT_SPILL:.9f} * spill, 1.0, smoothstep(0.10, 0.55, flank)));
+        float stands = pow(drive, {PATCH_RISE:.9f}) * flank;
+        stands *= stands;
+        height += stands * stands;
     }}
-    return clamp(drive, 0.0, 1.0);
+    for (int i = 0; i < {VOICE_PLACES}; ++i) {{
+        float drive = clamp(uSectionDrives[{SHELL_ZONES} + i], 0.0, 1.0);
+        if (drive <= 0.0) continue;
+        vec3 apart = (direction - vec3(uVoicePlaces[3 * i], uVoicePlaces[3 * i + 1], uVoicePlaces[3 * i + 2]))
+                   / mix({VOICE_REACH[0]:.9f}, {VOICE_REACH[1]:.9f}, drive);
+        float dome = 1.0 - dot(apart, apart);
+        if (dome <= 0.0) continue;
+        float middle = smoothstep({VOICE_RIM[0]:.9f}, {VOICE_RIM[1]:.9f}, dome);
+        own = max(own, middle * smoothstep({VOICE_SHOWN[0]:.9f}, {VOICE_SHOWN[1]:.9f}, drive));
+        quiets = max(quiets, middle * smoothstep(0.0, {VOICE_QUIETS:.9f}, drive));
+        sings = max(sings, drive);
+        float stands = dome * drive;
+        stands *= stands;
+        voice += stands * stands;
+    }}
+    float left = 1.0 - quiets, low = left * left;
+    float patches = height * low * low * {PATCH_HEIGHT ** 4:.12f};
+    return vec4(sqrt(sqrt(patches + voice * {VOICE_HEIGHT ** 4:.12f})), own, lit * left, sings);
 }}
 
-float stableFlowSelection(vec3 direction, int dominant, int lane, float densityScale) {{
-    // Every cohort reuses the same stable per-voxel rank. Event identity and
-    // current dominance never re-hash the foundational population. The selected
-    // quadrant receives the familiar +24% fringe while all four participate.
-    int quadrant = (direction.x < 0.0 ? 1 : 0) | (direction.y < 0.0 ? 2 : 0);
-    float admission = 0.46 + (quadrant == (dominant & 3) ? 0.24 : 0.0);
-    admission *= clamp(densityScale, 0.0, 1.0);
-    admission = clamp(admission * clamp(uParticleAmount, 0.25, 1.75), 0.0, 1.0);
-    float pick = fract(
-        aInstanceSeed * 19.371
-        + float(quadrant) * 0.271
-        + 0.137
-    );
-    float threshold = 1.0 - admission;
-    float selected = smoothstep(threshold - 0.028, threshold + 0.028, pick);
-    // Four fixed cohort lanes partition the eligible population. Concurrent
-    // cohorts therefore travel independently instead of repeatedly resetting
-    // the same majority of shell voxels. The partition is spatially scrambled,
-    // so it cannot form visible quadrant/lattice seams.
-    float lanePick = fract(aInstanceSeed * 43.117 + float(quadrant) * 0.193 + 0.419);
-    int stableLane = int(floor(lanePick * 4.0)) & 3;
-    selected *= stableLane == (lane & 3) ? 1.0 : 0.0;
-    float axisDistance = min(abs(direction.x), abs(direction.y));
-    float seamFeather = smoothstep(0.00, 0.16, axisDistance);
-    return selected * mix(0.82, 1.0, seamFeather);
+float raises() {{
+    // Fragment Strength: the hills as they stand at its accepted value, in proportion below it, ever less beyond.
+    float strength = uFragmentStrength / {STRENGTH_WHOLE:.9f};
+    return strength <= 1.0 ? strength : 1.0 + {STRENGTH_ROOM:.9f} * (1.0 - exp((1.0 - strength) / {STRENGTH_ROOM:.9f}));
 }}
 
-float incomingField(vec3 direction) {{
-    // Legacy aggregate fallback retained only for no-cohort compatibility.
-    // Live Sphere travel is cohort-authored below.
-    int dominant = clamp(uIncomingSection, 0, 7) & 3;
-    int previousDominant = clamp(uIncomingPreviousSection, 0, 7) & 3;
-    int quadrant = (direction.x < 0.0 ? 1 : 0) | (direction.y < 0.0 ? 2 : 0);
-    float dominanceBlend = smoothstep(0.0, 1.0, clamp(uIncomingBlend, 0.0, 1.0));
-    float previousBoost = quadrant == previousDominant ? 0.24 : 0.0;
-    float currentBoost = quadrant == dominant ? 0.24 : 0.0;
-    float admission = 0.46 + mix(previousBoost, currentBoost, dominanceBlend);
-    admission *= clamp(uIncomingDensity, 0.0, 1.0);
-    admission = clamp(admission * clamp(uParticleAmount, 0.25, 1.75), 0.0, 1.0);
-    float pick = fract(aInstanceSeed * 19.371 + float(quadrant) * 0.271 + 0.137);
-    float threshold = 1.0 - admission;
-    float selected = smoothstep(threshold - 0.028, threshold + 0.028, pick);
-    float axisDistance = min(abs(direction.x), abs(direction.y));
-    float seamFeather = smoothstep(0.00, 0.16, axisDistance);
-    return clamp(uIncomingDrive, 0.0, 1.0) * selected * mix(0.82, 1.0, seamFeather);
+vec2 musicLight() {{
+    // What each part of the music lights beside its own place (both 0 with the three lights off): the singing
+    // anywhere (the core), and the highs. Every one of the highs' places has its own few blocks, scattered
+    // over the whole shell; they flash as it strikes and fade as it goes home.
+    float core = 0.0, glint = 0.0;
+    for (int i = 0; i < {VOICE_PLACES}; ++i) core = max(core, clamp(uSectionDrives[{SHELL_ZONES} + i], 0.0, 1.0));
+    for (int i = 0; i < {SHELL_ZONES}; ++i) {{
+        float drive = clamp(uSectionDrives[i], 0.0, 1.0);
+        float own = fract(aInstanceSeed * 91.7 + float(i) * 0.618034);
+        glint = max(glint, drive * zoneGlint[i] * step({1.0 - GLINT_BLOCKS:.9f}, own));
+    }}
+    return vec2(0.5 * core, glint);
+}}
+
+vec3 cohortZone(int i) {{
+    return zoneDirections[clamp(uCohortSection[i], 0, {SHELL_ZONES - 1})];
+}}
+
+bool inCohort(vec3 direction, int i) {{
+    // A cohort is one piece of the shell: every block around its zone, more of them for a fuller one. Never a
+    // scattered few: what travels apart from the ball is one closed cluster.
+    float fullness = clamp(clamp(uCohortDensity[i], 0.0, 1.0) * clamp(uParticleAmount, 0.25, 1.75), 0.0, 1.0);
+    vec3 apart = direction - cohortZone(i);
+    return length(apart) < mix({FLOW_REACH[0]:.9f}, {FLOW_REACH[1]:.9f}, fullness);
 }}
 
 float cohortTravel(float progress, float velocityAccent) {{
@@ -287,63 +343,45 @@ float cohortTravel(float progress, float velocityAccent) {{
 
 void particleFlow(
     vec3 direction,
+    out vec3 intakeWay,             // the zone its cohort left from and comes home to: the whole piece goes that way
+    out vec3 outtakeWay,
     out float intakeRadial,
     out float baseAlpha,
     out float outtakeRadial,
-    out float outtakeAlpha,
-    out float flowActivity
+    out float outtakeAlpha
 ) {{
+    intakeWay = outtakeWay = direction;
     intakeRadial = 0.0;
     baseAlpha = 1.0;
     outtakeRadial = 0.0;
     outtakeAlpha = 0.0;
-    flowActivity = 0.0;
 
     if (uFadeIncoming == 0) return;
-
-    if (uCohortCount <= 0) {{
-        float legacy = incomingField(direction);
-        intakeRadial = legacy;
-        if (legacy > 0.0) {{
-            float incomingReturn = 1.0 - smoothstep(0.08, 0.92, legacy);
-            baseAlpha = min(baseAlpha, mix(0.08, 1.0, incomingReturn));
-            flowActivity = legacy;
-        }}
-        return;
-    }}
 
     for (int i = 0; i < 4; ++i) {{
         if (i >= uCohortCount) break;
         float strength = clamp(uCohortStrength[i], 0.0, 1.0);
         if (strength <= 0.001) continue;
-        float selected = stableFlowSelection(
-            direction, uCohortSection[i], uCohortLane[i], uCohortDensity[i]
-        );
-        if (selected <= 0.001) continue;
+        if (!inCohort(direction, i)) continue;
 
         float progress = clamp(uCohortProgress[i], 0.0, 1.0);
         float travel = cohortTravel(progress, uCohortVelocity[i]);
-        flowActivity = max(flowActivity, selected * strength * (1.0 - progress));
 
         if (uCohortOuttake[i] != 0) {{
-            // Outtake: source voxel leaves the shell while its canonical
-            // replacement fades in underneath. The replacement is rendered in
-            // the base pass; the departing source is rendered by uRenderPass=1.
-            float radial = selected * strength * travel;
+            // Outtake: a copy of the piece leaves the ball, drawn by uRenderPass=1; the ball under it stays whole.
+            float radial = strength * travel;
+            if (radial > outtakeRadial) outtakeWay = cohortZone(i);
             outtakeRadial = max(outtakeRadial, radial);
             float sourceFade = 1.0 - smoothstep(0.16, 0.96, travel);
-            outtakeAlpha = max(outtakeAlpha, selected * sourceFade);
-            float replacementFade = smoothstep(0.08, 0.72, travel);
-            baseAlpha = min(baseAlpha, mix(1.0, replacementFade, selected));
+            outtakeAlpha = max(outtakeAlpha, sourceFade);
         }} else {{
-            // Intake: the actual shell voxel begins detached and returns to its
-            // own canonical slot. Vocal-owned cohorts retain a small late-flight
+            // Intake: the piece begins detached and comes home to its own place, where the blocks under it
+            // stand in for it meanwhile. Vocal-owned cohorts retain a small late-flight
             // outward recoil before the final settle.
             float recoilX = (progress - 0.70) / 0.115;
             float recoil = 0.15 * clamp(uCohortBounce[i], 0.0, 1.0)
                          * exp(-recoilX * recoilX);
             float remaining = clamp(1.0 - travel + recoil, 0.0, 1.20);
-            intakeRadial = max(intakeRadial, selected * strength * remaining);
 
             // Intake fade is intentionally gentler than outtake and follows
             // authored cohort time rather than the accelerated travel curve.
@@ -355,6 +393,8 @@ void particleFlow(
             float arrival = mix(
                 fadeFloor, 1.0, smoothstep(0.02, fadeEnd, progress)
             );
+            // Its size does not wait for that: a piece is whole early in its way, never a speck beside the ball.
+            arrival = max(arrival, 0.5 * smoothstep(0.0, {FLOW_GROWN:.9f}, progress));
 
             // Vocal recoil is allowed to push an intake voxel farther outward
             // than its launch distance.  Instead of exposing a hard viewport/card
@@ -362,7 +402,13 @@ void particleFlow(
             // a small radial field; canonical travel/recoil amplitude is untouched.
             float excursionFade = 1.0 - smoothstep(1.00, 1.18, remaining);
             arrival *= excursionFade;
-            baseAlpha = min(baseAlpha, mix(1.0, arrival, selected));
+            // A block two pieces want goes home with the nearer one: it never leaps from one to the other.
+            float distance = max(strength * remaining, 1.0e-5);
+            if (intakeRadial == 0.0 || distance < intakeRadial) {{
+                intakeWay = cohortZone(i);
+                intakeRadial = distance;
+                baseAlpha = arrival;
+            }}
         }}
     }}
 }}
@@ -399,47 +445,96 @@ float tracerField(vec3 direction) {{
     return clamp(crossGate * frontGate * rearGate * tailTaper * driveGate, 0.0, 1.0);
 }}
 
+float easedTravel(float travel, float body, vec3 toward, float seed) {{
+    // Outward travel eases off before the picture's edge, and a block coming at the
+    // camera stops short of filling it. The room is the block's own way there: it
+    // changes only as slowly as the ball grows and turns, round (an ellipse in the picture)
+    // and a little its own, so blocks never line up at it. Inward travel is free.
+    if (travel <= 0.0) return travel;
+    float near = uPerspectiveStrength / {SCENE3D_SPHERE_CAMERA_DISTANCE:.9f};
+    vec2 side = vec2(toward.x > 0.0 ? uRoom.z : uRoom.x, toward.y > 0.0 ? uRoom.y : uRoom.w)
+              - {ROOM_MARGIN:.9f};
+    float edge = 1.0 / max(length(toward.xy / max(side, vec2(1.0e-3))) + toward.z * near, 1.0e-3);
+    float room = mix({ROOM_OWN:.9f}, 1.0, seed) * edge - body;
+    room = min(room, mix(8.0, {ROOM_NEAR:.9f},
+                         uPerspectiveStrength * smoothstep({ROOM_FACING[0]:.9f}, {ROOM_FACING[1]:.9f}, toward.z)));
+    room = max(room, {ROOM_LEAST:.9f});
+    float free = {ROOM_FREE:.9f} * room;
+    return travel <= free ? travel : free + (room - free) * (1.0 - exp((free - travel) / (room - free)));
+}}
+
 void main() {{
     vec3 direction = normalize(aInstanceCenter);
-    float localDrive = sectionField(direction);
-
-    float polarityScale = aRadialPolarity > 0.0 ? 1.12 : 0.72;
-    float radial = localDrive * (0.68 * uFragmentStrength) * aRadialPolarity * polarityScale;
-
+    mat3 turn = rotation();
+    vec4 lens = vec4(1.0, 1.0, 0.0, 0.0), pose = vec4(uViewPose.y, uViewPose.x, 0.0, 0.0);
+    vec3 toward = sceneCameraSpace(turn * direction, lens, pose);
+    vec4 mound = moundField(direction);
+    bool fills = aInstanceFill > 0.5;
+    // Two blocks stand under this one (1: halfway down, 2: near its foot on the ball), so a raised place is a solid heap
+    // and what a travelling block leaves behind is no hole. On a calm ball only the foot is drawn: it closes the gaps
+    // between the blocks before it.
+    bool lowest = aInstanceFill > 1.5, next = fills && !lowest;
+    vec3 intakeWay, outtakeWay;
     float intakeRadial = 0.0;
     float baseAlpha = 1.0;
     float outtakeRadial = 0.0;
     float outtakeAlpha = 0.0;
-    float flowActivity = 0.0;
-    particleFlow(
-        direction, intakeRadial, baseAlpha, outtakeRadial, outtakeAlpha, flowActivity
-    );
-    float flowScale = 0.88 + 0.42 * clamp(uParticleDistance, 0.0, 4.5);
-
-    float arrivalFade = 1.0;
-    if (uRenderPass == 1) {{
-        // Dedicated outgoing-source overlay. The base pass has already rendered
-        // the canonical replacement geometry at its authored fade level.
-        radial += outtakeRadial * flowScale;
-        arrivalFade = outtakeAlpha;
-    }} else {{
-        radial += intakeRadial * flowScale;
-        arrivalFade = baseAlpha;
+    particleFlow(direction, intakeWay, outtakeWay, intakeRadial, baseAlpha, outtakeRadial, outtakeAlpha);
+    // A travelling piece is two blocks thick: the next block goes with it.
+    float gone = uRenderPass == 1 ? outtakeRadial : intakeRadial;
+    bool rides = next && gone > 0.0;
+    if (fills && !rides && (uRenderPass == 1 || (!lowest && mound.x * raises() < 0.02))) {{
+        gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
+        vScreenCenter = vLocalPosition = vWorldLocalPosition = vec3(0.0);
+        vLocalFaceNormal = vWorldFaceNormal = aNormal;
+        vArrivalFade = vTracer = 0.0;
+        vRainbowCoordinate = vDepthCoordinate = 0.0;
+        vMusicLight = vec4(0.0);
+        vCrest = vec4(0.0);
+        vOutward = vec3(0.0, 0.0, 1.0);
+        return;
     }}
-
+    // The shell's calmer blocks follow their hill a little lower: a texture on it, never a hole in it. The voice's own
+    // hill is whole.
+    float follow = aRadialPolarity > 0.0 ? 1.0 : mix({MOUND_FOLLOW:.9f}, 1.0, mound.y);
+    // As the blocks grow with the ball, so do its hills: always so many block widths.
     float bodyScale = 1.0 + uSizePulse;
-    vec3 center = aInstanceCenter * bodyScale + direction * radial;
+    float radial = mound.x * raises() * follow * bodyScale;
+
+    float flowScale = 0.88 + 0.42 * clamp(uParticleDistance, 0.0, 4.5);
+    // The outgoing-source overlay (the base pass has already drawn the replacement at its authored fade), or the base.
+    vec3 way = uRenderPass == 1 ? outtakeWay : intakeWay;
+    float afar = fills && !rides ? 0.0 : flowScale * gone;
+    float arrivalFade = uRenderPass == 1 ? outtakeAlpha : fills && !rides ? 1.0 : baseAlpha;
+
+    radial = easedTravel(radial, length(aInstanceCenter) * bodyScale, toward, aInstanceSeed);
+    float stands = !fills || rides ? radial : max(radial, 0.0) * (lowest ? {FILL_STANDS[1]:.9f} : {FILL_STANDS[0]:.9f});
+    bool standsIn = lowest && intakeRadial > 0.0;                 // its own block is on its way: this one takes its place
+    float behind = !fills || standsIn ? 0.0 : (rides ? 0.15 : 0.05 * clamp(1.0 - 10.0 * radial, 0.0, 1.0));
+    vec3 center = aInstanceCenter * bodyScale + direction * (stands - behind * bodyScale);
 
     float seedVariation = (aInstanceSeed - 0.5) * 0.18 * uVoxelSizeVariation;
-    float blockGrowth = 1.0 + 0.28 * uSizePulse;
-    float halfExtent = {VOXEL_HALF_EXTENT:.9f}
-                     * max(0.58, 1.0 + seedVariation)
-                     * blockGrowth;
+    float halfExtent = {VOXEL_HALF_EXTENT:.9f} * max(0.58, 1.0 + seedVariation)
+                     * (1.0 + {BLOCK_GROWTH:.9f} * uSizePulse + {MOUND_GROWTH:.9f} * stands);
+    if (fills && !standsIn) {{
+        // As wide as its share of the ball there: no slit beside it.
+        halfExtent = {FILL_WIDTH * 0.5 / VOXEL_SHELL_RADIUS:.9f} * (bodyScale + stands);
+    }}
+    // A travelling piece of the shell goes one way as a whole and keeps its shape; it shrinks about its own middle
+    // with its fade.
+    if (afar > 0.0) {{
+        vec3 away = way * (bodyScale + easedTravel(afar, bodyScale, sceneCameraSpace(turn * way, lens, pose), 0.5));
+        float whole = 1.0 - pow(1.0 - clamp(arrivalFade, 0.0, 1.0), {FADED_GROWS:.1f});
+        center = away + (center - way * bodyScale) * whole;
+        halfExtent *= whole;
+    }}
+    float extent = halfExtent * uVoxelScale;
+    arrivalFade = clamp(arrivalFade / {FADED_SOLID:.9f}, 0.0, 1.0);
 
     // Intentional version of the useful "one bright block" accident.  Stronger
     // articulation extends the head into a short snake. Selected cubes rotate
     // around deterministic local axes before the rigid shell rotation.
-    float tracer = uRenderPass == 1 ? 0.0 : tracerField(direction);
+    float tracer = uRenderPass == 1 || fills ? 0.0 : tracerField(direction);
     vec3 localAxis = normalize(vec3(
         fract(aInstanceSeed * 7.137 + 0.11) - 0.5,
         fract(aInstanceSeed * 11.731 + 0.37) - 0.5,
@@ -449,9 +544,8 @@ void main() {{
     localAngle *= 0.94 + 0.06 * sin(aInstanceSeed * 23.17 + uTracerPhase * 0.61);
     mat3 localTurn = axisAngle(localAxis, localAngle);
 
-    mat3 turn = rotation();
     vec3 turnedCenter = turn * center;
-    vec3 turnedPosition = turnedCenter + turn * (localTurn * (aPosition * halfExtent * uVoxelScale));
+    vec3 turnedPosition = turnedCenter + turn * (localTurn * (aPosition * extent));
 
     vScreenCenter = turnedCenter;
     vLocalPosition = aPosition;
@@ -476,6 +570,12 @@ void main() {{
     // Depth Shading reuses transformed shell depth only. Normalize away radial
     // reaction/travel distance so the cue follows front/back orientation rather
     // than becoming an accidental second reactivity multiplier.
+    vCrest = vec4(mound.y, mound.w, mound.z, fills && !rides ? 1.0 : 0.0);
+    vOutward = turn * direction;
+    vMusicLight = vec4(0.0);
+    if (uInnerGlow > 0.0 || uEdgeGlints > 0.0 || uBodyLight > 0.0) {{
+        vMusicLight = vec4(mound.y, musicLight(), max(radial, 0.0));
+    }}
     float depthRadius = max(length(turnedCenter), 1.0e-5);
     vDepthCoordinate = clamp(0.5 + 0.5 * turnedCenter.z / depthRadius, 0.0, 1.0);
     // 1.0 is the accepted projection exactly; lower values only flatten it
@@ -489,7 +589,19 @@ void main() {{
 }}
 """
 
-_FRAGMENT_SOURCE = "#version 460 core\n" + _SPHERE_FRAME_BLOCK.glsl(SCENE3D_FRAME_BLOCK_BINDING) + """
+_FRAGMENT_SOURCE = "#version 460 core\n" + _SPHERE_FRAME_BLOCK.glsl(SCENE3D_FRAME_BLOCK_BINDING) + f"""
+const float REST_LIGHT = {REST_LIGHT:.9f};
+const float HIT_LIGHT = {HIT_LIGHT:.9f};
+const float HIT_RIM = {HIT_RIM:.9f};
+const vec2 VOICE_LIGHTER = vec2{VOICE_LIGHTER};
+const float VOICE_TURN = {math.radians(VOICE_TURN):.9f};
+const float VOICE_WARM = {math.radians(VOICE_WARM):.9f};
+const float VOICE_PALE_EDGE = {VOICE_PALE_EDGE:.9f};
+const float VOICE_PALE_FACE = {VOICE_PALE_FACE:.9f};
+const float VOICE_PALE_RAINBOW = {VOICE_PALE_RAINBOW:.9f};
+const float VOICE_CLEARER = {VOICE_CLEARER:.9f};
+const vec3 VOICE_WHITE = vec3{VOICE_WHITE};
+""" + """
 in vec3 vScreenCenter;
 in vec3 vLocalPosition;
 in vec3 vWorldLocalPosition;
@@ -499,6 +611,9 @@ in float vArrivalFade;
 in float vTracer;
 flat in float vRainbowCoordinate;
 flat in float vDepthCoordinate;
+flat in vec4 vMusicLight;
+flat in vec4 vCrest;
+flat in vec3 vOutward;
 out vec4 fragColor;
 
 uniform sampler2D uBackdrop;    // the displayed wallpaper, a small mipmapped copy
@@ -510,14 +625,44 @@ vec3 rainbowRgb(float hue) {
     return mix(vec3(1.0), pure, 0.82);
 }
 
+vec3 sungColour(vec3 seen, float edge, float sings, float shown) {
+    // The voice's blocks, from the ball's own colour as it is seen there: its hue turned a little towards the warm side
+    // (not at all where that side is as far either way: no hue on the wheel jumps), lighter, and paler at the edges.
+    float lit = max(seen.r, max(seen.g, seen.b)), grey = min(seen.r, min(seen.g, seen.b));
+    float hue = atan(1.7320508 * (seen.g - seen.b), 2.0 * seen.r - seen.g - seen.b);
+    float turn = VOICE_TURN * clamp(1.5 * sin(VOICE_WARM - hue), -1.0, 1.0);
+    vec3 axis = vec3(0.57735027);
+    vec3 turned = seen * cos(turn) + cross(axis, seen) * sin(turn) + axis * dot(axis, seen) * (1.0 - cos(turn));
+    turned = max(turned, vec3(0.0));
+    turned *= lit / max(max(turned.r, max(turned.g, turned.b)), 0.001);
+    turned = mix(lit * VOICE_WHITE, turned, smoothstep(0.06, 0.24, (lit - grey) / max(lit, 0.001)));
+    turned *= 1.0 + mix(VOICE_LIGHTER.x, VOICE_LIGHTER.y, sings);
+    float over = max(turned.r, max(turned.g, turned.b));
+    if (over > 1.0) turned = mix(turned / over, vec3(1.0), 0.8 * (1.0 - 1.0 / over));     // no brighter: paler
+    // A ball in every hue has none of its own for the voice to turn: there its blocks are all but white, each face
+    // with its own shade and the edges whole.
+    float every = uRainbowSurfaces != 0 ? smoothstep(0.35, 0.80, uRainbowExtent) : 0.0;
+    float pale = mix(VOICE_PALE_FACE * mix(0.3, 1.0, sings), VOICE_PALE_RAINBOW, every);
+    float shade = mix(clamp(0.42 + 0.78 * lit, 0.0, 1.0) * (0.86 + 0.14 * sings), 1.0, 0.75 * edge);
+    // Over a warm part of that rainbow warm is no contrast: there the voice is a clear, brighter white, all of it, and
+    // shows as such from its first breath (a little of that white over orange or rose is only a paler skin tone).
+    float warm = every * smoothstep(0.10, 0.70, cos(VOICE_WARM - hue)) * smoothstep(0.06, 0.24, (lit - grey) / max(lit, 0.001));
+    shade = mix(shade, 1.0, VOICE_CLEARER * warm);
+    vec3 white = mix(VOICE_WHITE, vec3(1.0), 0.8 * warm) * mix(1.0, shade, every);
+    vec3 voice = mix(turned, mix(max(turned, white), white, every), clamp(max(pale, warm) + VOICE_PALE_EDGE * edge, 0.0, 1.0));
+    float early = 1.0 - shown;
+    return mix(seen, voice, mix(shown, 1.0 - early * early * early, warm));
+}
+
 void main() {
     // The edge's derivative is taken before the departed cube's discard: fwidth in uniform control flow (the
     // native port's derivative scan, N5.3); the same values, the face identity read from the varyings alone.
     vec3 absLocalFace = abs(normalize(vLocalFaceNormal));
+    vec3 fromMiddle = abs(vLocalPosition);
     vec2 faceUV = absLocalFace.x > 0.5
-                ? vLocalPosition.yz
-                : (absLocalFace.y > 0.5 ? vLocalPosition.xz : vLocalPosition.xy);
-    float edgeCoordinate = max(abs(faceUV.x), abs(faceUV.y));
+                ? fromMiddle.yz
+                : (absLocalFace.y > 0.5 ? fromMiddle.xz : fromMiddle.xy);
+    float edgeCoordinate = max(faceUV.x, faceUV.y);
     float edgeAA = max(fwidth(edgeCoordinate), 0.006);
     if (vArrivalFade <= 0.001) discard;
     vec3 light = normalize(uLight);
@@ -526,7 +671,8 @@ void main() {
 
     // Key illumination is screen anchored.  Rigid shell rotation and tracer-local
     // cube rotation cannot move the authored light quadrant.
-    float directional = dot(vScreenCenter.xy, lightXY);
+    // By the ball's own size: it does not brighten on one side as the body grows with the music.
+    float directional = dot(vScreenCenter.xy, lightXY) / (1.0 + uSizePulse);
     float shellDiffuse = clamp(0.56 + 0.44 * directional, 0.12, 1.0);
 
     // Stable local face identity is the accepted anti-snap seam.
@@ -577,6 +723,11 @@ void main() {
         if (uRainbowSurfaces != 0) base = max(rainbowColor, vec3(0.001));
         if (uRainbowEdges != 0) edgeColor = rainbowColor;
     }
+    // The voice's blocks are lit as the ball's own and coloured from what is seen of it (sungColour, below). Where the
+    // faces are dark glass between bright edges, the edges' colour is the ball's: a sung block fills with it.
+    float sung = clamp(vCrest.x, 0.0, 1.0), hit = clamp(vCrest.z, 0.0, 1.0);
+    float glass = 1.0 - smoothstep(0.03, 0.16, max(base.r, max(base.g, base.b)));
+    base = mix(base, 0.42 * edgeColor, sung * glass);
     vec3 color;
 
     if (uCelShading != 0) {
@@ -595,12 +746,93 @@ void main() {
                * toonHighlight
                * (0.08 + 0.14 * gloss + 0.14 * specularStrength);
     } else {
-        color = base * (0.20 + 0.88 * shellDiffuse) * faceModel;
+        // One key light, lower over the picture than the highlights' (a block's face toward the viewer is neither its
+        // brightest nor its darkest): its faces are told apart by how they stand to it, and the ball by its side of it.
+        float key = smoothstep(-0.45, 0.95, dot(worldNormal, normalize(light * vec3(1.0, 1.0, 0.55))));
+        color = base * mix(0.07, 1.25, key) * (0.42 + 0.62 * shellDiffuse) * faceModel;
         color = mix(color, edgeColor, edgeDefinition * 0.46);
         color += vec3(1.0, 0.985, 0.95) * (glossSheen + specEnergy);
         color += mix(edgeColor, vec3(1.0), 0.70) * edgeSheen;
         float rim = smoothstep(0.67, 1.03, length(vScreenCenter.xy));
         color += mix(base, vec3(1.0), 0.48) * rim * (0.025 + 0.18 * gloss);
+    }
+
+    vec3 outward = normalize(vOutward);
+    // Polished blocks mirror a studio, each its own part of it (by where it sits on the ball): dark below, bright above,
+    // two strips of light, and the key light itself as a glint. Nothing of it on a matt finish.
+    float polished = gloss * gloss * min(specularStrength, 1.3);
+    float studio = 1.0, glints = 0.0;                             // what it shades and what it adds, in linear light
+    if (polished > 0.001) {
+        // A face is a little domed, so its reflection runs from dark to bright across it.
+        // Every tile sits a little askew, its own way, so no two carry the same glint.
+        vec3 askew = fract(vRainbowCoordinate * vec3(417.31, 733.97, 951.73)) - 0.5;
+        vec3 mirrors = reflect(-viewDir, normalize(worldNormal + 0.42 * outward + 0.30 * faceOffset + 0.55 * askew));
+        float sky = smoothstep(-0.15, 0.85, mirrors.y - 0.35 * mirrors.x);
+        float strips = smoothstep(0.86, 0.95, sin(6.0 * mirrors.y - 5.0 * mirrors.x + 0.6));
+        float glintHere = smoothstep(0.976, 0.993, dot(mirrors, light)) * (0.35 + 1.3 * fract(askew.x * 7.0 + askew.y * 5.0));
+        float shows = min(1.0, polished);
+        // Metal goes dark where the room is; tinted glass keeps the light that comes through it.
+        float tinted = 1.0 - min(base.r, min(base.g, base.b)) / max(base.r, max(base.g, base.b));
+        studio = mix(1.0, mix(0.15, 0.62, smoothstep(0.25, 0.70, tinted)) + 1.50 * sky * sky, shows);
+        glints = shows * (0.42 * strips * sky + 2.4 * glintHere);
+        color = color * studio + vec3(1.0, 0.985, 0.95) * glints;
+    }
+
+    // Between the blocks it is dark: a block's sides, the more the nearer to its foot, and the blocks that only fill a
+    // raised column. What stands out of the ball is told from what does not by this, face-on too.
+    float side = 1.0 - smoothstep(0.15, 0.75, dot(worldNormal, outward));
+    float foot = 0.5 - 0.5 * clamp(dot(vWorldLocalPosition, outward), -1.0, 1.0);
+    color *= (1.0 - side * (0.18 + 0.50 * foot)) * (1.0 - 0.35 * clamp(vCrest.w, 0.0, 1.0));
+
+    // A hit lights its blocks and spills onto the ones beside them, in the block's own hue, as bright as that
+    // hue goes and never paler (pale is the voice's). The rest of the ball is darker for it.
+    vec3 hue = base / max(max(base.r, base.g), max(base.b, 0.001));
+    // Where only the edges are coloured, theirs is the block's hue.
+    float edgeMost = max(max(edgeColor.r, edgeColor.g), max(edgeColor.b, 0.001));
+    float edgeTint = 1.0 - min(edgeColor.r, min(edgeColor.g, edgeColor.b)) / edgeMost;
+    float fillTint = 1.0 - min(hue.r, min(hue.g, hue.b));
+    vec3 own = mix(hue, edgeColor / edgeMost, smoothstep(0.0, 0.3, edgeTint - fillTint));
+    color *= mix(REST_LIGHT, HIT_LIGHT, hit);
+    color = mix(color, own, HIT_RIM * hit * edgeDefinition);
+    float over = max(color.r, max(color.g, color.b));
+    color = mix(color, color / max(over, 1.0), hit);
+
+    // The three lights of the music (each 0: exactly the look without it). They answer with the zones' own drives and
+    // the body's growth, so they come as fast as the motion and ease off with it.
+    vec3 musicEmission = vec3(0.0);
+    if (uInnerGlow > 0.0 || uEdgeGlints > 0.0 || uBodyLight > 0.0) {
+        float away = max(length(vScreenCenter), 1.0e-4);
+        vec3 inward = -vScreenCenter / away;
+        float facesCore = dot(worldNormal, inward);
+        // 0 at a block's outer corners, 1 at its inner ones: what lies deep between its neighbours.
+        float deep = smoothstep(-0.7, 1.3, dot(vWorldLocalPosition, inward));
+        float leak = max(smoothstep(0.0, 0.8, facesCore), deep * (1.0 - smoothstep(0.35, 1.0, abs(facesCore))));
+
+        // Body Light: blocks at rest shade one another where they meet; a rim from behind the ball grows with
+        // the body of the sound.
+        float closed = 1.0 - smoothstep(0.05, 0.6, vMusicLight.w);
+        float loud = smoothstep(0.02, 0.55, uSizePulse);
+        color *= 1.0 - 0.60 * uBodyLight * deep * closed;
+        float outline = smoothstep(0.62, 0.98, length(vScreenCenter.xy) / away);
+        float behind = clamp(0.62 - 0.45 * directional, 0.15, 1.0);
+        float here = vMusicLight.x;
+        // Where the block glows warm the cool rim stands back: the two lights never mix to a pale one.
+        musicEmission += hue * (1.0 - 0.8 * uInnerGlow * smoothstep(0.0, 0.4, here)) * uBodyLight * outline * behind * (0.02 + 0.30 * loud);
+
+        // Inner Glow: a warm core, tinted by the block's own colour, seen through the gaps; where the voice sings the
+        // block itself warms through.
+        vec3 warm = mix(hue * 0.6, vec3(1.0, 0.24, 0.025), 0.82);
+        float near = 1.0 / (1.0 + 0.35 * away * away);
+        musicEmission += warm * uInnerGlow
+                       * (leak * near * (1.15 + 1.6 * vMusicLight.y))
+                       + hue * uInnerGlow * 0.5 * here * (0.3 + 0.7 * deep);
+
+        // Edge Glints: the highs, on the edges and corners of a few scattered blocks, without moving them.
+        float corner = smoothstep(0.76, 1.0, edgeCoordinate)
+                     * (0.45 + 0.55 * smoothstep(0.55, 1.0, min(faceUV.x, faceUV.y)));
+        float glint = smoothstep(0.06, 0.50, vMusicLight.z);
+        musicEmission += mix(edgeColor, vec3(1.0, 0.98, 0.94), 0.72) * uEdgeGlints * glint * (1.5 * corner + 0.10);
+        color += musicEmission;
     }
 
     // Optional front/back luminance cue. This is not AO or mutual shadowing:
@@ -614,8 +846,13 @@ void main() {
     // Intentional tracer: preserve the happy-accident bright block as a causal
     // articulation cue. Stronger drive creates a short snake in the vertex stage.
     // The default RGBA resolves exactly to the former hard-coded warm cream.
-    float tracerMix = clamp(vTracer * 0.72 * uTracerColor.a, 0.0, 0.76);
-    color = mix(color, uTracerColor.rgb, tracerMix);
+    // The tracers pass under the voice: its blocks stay its own.
+    float tracerMix = clamp(vTracer * 0.72 * uTracerColor.a, 0.0, 0.76) * (1.0 - 0.85 * sung);
+    // It is light on the blocks, not paint: their shading stays in it and their hue, deeper, so it
+    // is never a grey chip.
+    vec3 traced = uTracerColor.rgb * mix(vec3(1.0), own * own, 0.88);
+    float facing = smoothstep(-0.45, 0.95, dot(worldNormal, normalize(light * vec3(1.0, 1.0, 0.55))));
+    color = mix(color, traced * mix(0.85, 2.2, facing), tracerMix);
 
     // Much gentler mapping than the rejected finish path; it no longer compresses
     // matte and glossy results back toward the same output.
@@ -644,12 +881,16 @@ void main() {
         vec3 seen = mix(textureLod(uBackdropPrevious, uv, lod).rgb, textureLod(uBackdrop, uv, lod).rgb,
                         uBackdropBlend);
         vec3 tint = mix(vec3(1.0), base * 1.35, 0.25);
-        vec3 highlight = vec3(1.0, 0.985, 0.95) * (glossSheen + specEnergy + edgeSheen);
-        vec3 mirrored = seen * tint + color * 0.1 + pow(highlight, vec3(1.0 / 2.2)) * 0.8;
+        vec3 highlight = vec3(1.0, 0.985, 0.95) * (glossSheen + specEnergy + edgeSheen + glints) + musicEmission;
+        // The room's light on it as on any face (the hit's, the dark between the blocks, the studio's), in display space.
+        float lights = mix(REST_LIGHT, HIT_LIGHT, hit) * (1.0 - side * (0.18 + 0.50 * foot)) * mix(1.0, studio, 0.7);
+        vec3 mirrored = (seen * tint + color * 0.1) * pow(lights, 1.0 / 2.2) + pow(highlight, vec3(1.0 / 2.2)) * 0.8;
         float fresnel = 0.8 + 0.2 * pow(1.0 - max(dot(worldNormal, eyeToward), 0.0), 5.0);
-        faceMirror = clamp(uMirror * fresnel * (1.0 - edgeDefinition) * (1.0 - tracerMix / 0.76), 0.0, 1.0);
+        faceMirror = clamp(uMirror * fresnel * (1.0 - 0.35 * sung) * (1.0 - edgeDefinition) * (1.0 - tracerMix / 0.76), 0.0, 1.0);
         color = mix(color, mirrored, faceMirror);
     }
+
+    color = mix(color, sungColour(clamp(color, 0.0, 1.0), edgeDefinition, clamp(vCrest.y, 0.0, 1.0), sung), 1.0 - tracerMix / 0.76);
 
     // Fill and edge alpha are independent authored channels. Fully opaque
     // edges remain opaque around a translucent fill interior.
@@ -660,6 +901,8 @@ void main() {
     float authoredAlpha = mix(uFillColor.a, uEdgeColor.a, alphaEdge);
     // A mirrored face is mostly surface: it hides more of what lies behind it.
     authoredAlpha = mix(authoredAlpha, 1.0, 0.5 * faceMirror);
+    // The voice is never a dim glass block.
+    authoredAlpha = mix(authoredAlpha, 1.0, 0.92 * sung);
     fragColor = vec4(
         color,
         clamp(uFade * vArrivalFade * authoredAlpha, 0.0, 1.0)
@@ -717,7 +960,7 @@ def sphere_particle_cohort_values(cohorts) -> dict[str, object]:
         density[index] = max(0.0, min(1.0, float(cohort.density)))
         velocity[index] = max(0.0, min(1.0, float(cohort.velocity_accent)))
         bounce[index] = max(0.0, min(1.0, float(cohort.vocal_bounce)))
-        section[index] = int(cohort.section) & 3
+        section[index] = int(cohort.section)        # the zone its sound struck (validated by the cohort)
         lane[index] = int(cohort.lane) & 3
         outtake[index] = 1 if bool(cohort.outtake) else 0
     return {
@@ -739,6 +982,7 @@ __all__ = [
     "sphere_particle_cohort_values",
     "sphere_pixel_geometry",
     "sphere_reach",
+    "sphere_room",
     "sphere_samples",
     "sphere_target_frame",
     "sphere_tracer_color_rgba",

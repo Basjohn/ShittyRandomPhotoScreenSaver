@@ -1099,10 +1099,10 @@ Glow size/intensity and line-core antialiasing remain independent.
 Voxel Sphere (`sphere`) is a **standard registered Visualizer mode** with the same canonical per-mode
 activation/selection semantics as other modes; registry growth must not require rewriting this contract. The current
 representation is **Voxel Sphere**: a frameless transparent stepped-voxel shell using one static cube mesh and one
-static instance buffer with vertex-shader deformation. Its current musical behaviour—event-owned fragmentation/cohorts,
-stable four-corner population identity, sustained body growth, event-stepped tracer travel, continuous rotation and
-vocal-linked intake recoil—is a golden preservation target. Presentation or maintenance work may not reduce its
-reactivity/freshness or introduce ambient/private cadence.
+static instance buffer with vertex-shader deformation. Its current musical behaviour—32 small zones owned by five parts
+of the spectrum with vocals first, event-owned fragmentation/cohorts, stable per-voxel population identity, sustained
+body growth, event-stepped tracer travel, continuous rotation and vocal-linked intake recoil—is a golden preservation
+target. Presentation or maintenance work may not reduce its reactivity/freshness or introduce ambient/private cadence.
 
 Sphere uses the shared Scene3D resource/ring substrate while its reaction remains mode-owned. Its descriptor lazily
 resolves its Settings builder, capture, frame runtime and renderer; heavy resources stay dormant while disabled and
