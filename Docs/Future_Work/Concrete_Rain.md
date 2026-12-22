@@ -74,7 +74,8 @@ Do not let reactivity teleport the camera, change environment geometry, or radic
 
 Promote only through reusable substrate work, not a one-off mode-private renderer:
 
-1. **Wet-surface / puddle substrate**
+1. **Wet-surface / puddle substrate** (first built with Waveform's [Rain-Slick
+   Floor](../Tasks/Design/N4_d_Receivers.md#rain-slick-floor), designed for this street)
    - shallow water-sheet/puddle mask semantics over authored ground geometry;
    - coherent roughness/specular/reflection treatment;
    - optional thickness/distortion logic for puddled regions.
@@ -84,7 +85,9 @@ Promote only through reusable substrate work, not a one-off mode-private rendere
    - local impact records driving rings, crowns and secondary droplets;
    - density and energy controls that remain count-bounded.
 
-3. **Ripple / crown primitives**
+3. **Ripple / crown primitives** ([N6.1](../Tasks/Design/N6_1_Surface.md#rainfall-echo) owns them)
+   - **Splashes vary and are soft** (operator, 22 Dec: "We want more variation and less sharpness to the splashes though
+     than in the mocks"). The mocks' crowns are one crisp crown stamped at several sizes: do not copy them.
    - expanding ring wavefronts with interference/overlap behaviour;
    - crown/splash primitives that can scale from drizzle to burst without requiring fluid simulation.
 

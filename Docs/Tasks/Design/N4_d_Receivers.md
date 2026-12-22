@@ -36,14 +36,27 @@ Rain-Slick Floor, Probe Room and Shoreline proof-preset compositions.
 ## Rain-Slick Floor
 
 - [ ] **How it is built** (lead, 22 Dec, before code). It starts when N4.h closes, as Concrete Rain's first ground.
-  - *Where water lies.* One field of heights over the floor's world x and z, seeded and still: broad hollows with a
-    ragged edge from the concrete's own grain. Water fills it to one level, so more water widens the same pools and
-    never moves them. The field is a shared shader piece with no Waveform names in it: Concrete Rain and Rainfall Echo's
-    shore read the same one. A mask over a fixed level gives three grounds in one read: water, a damp dark rim, dry
-    concrete.
-  - *What each ground does.* Water: flat, dark, sharp; it shows the ribbons' true mirror image (Soft Mirror's picture,
-    little softened) and fine ripples bend it. Rim: darker concrete, a tight highlight. Dry: today's concrete, rough and
-    lit by the ribbons, with next to no reflection, so a reflected arc breaks at the water's edge as the plate shows.
+  - *Made for Concrete Rain too* (operator, 22 Dec: "check the concrete rain mock as well first so we cover all bases";
+    [plate](Plates/Concrete_Rain.jpg) and its annotated study). That street is wet everywhere: a thin film with pools in
+    its seams, dips and gutter, on slabs, a kerb and a cambered road, with paint under the water. So the shared piece
+    owns no ground and no flat plane.
+  - *The shared piece* (`wet_ground`, no mode's name in it) is given a point's height, its water level, the ground's own
+    normal, colour and roughness, and a ripple slope. It answers with the depth of water there, and from that depth
+    alone: the colour (paint and grain darken under water, never vanish), the roughness and the normal (the grain's own
+    through a thin film, flat water's in a pool). Depth runs on from dry through damp and film to pool, so nothing is a
+    cut-out mask.
+  - *Where water lies.* Each mode gives its height. Waveform: broad seeded hollows with a ragged edge from the
+    concrete's own grain, still. Concrete Rain: its slabs, seams, camber and gutter. More water widens the same pools
+    and never moves them.
+  - *Ripples* are a slope the shared piece is given, never its own: Waveform's fine shimmer, and rain's rings, which
+    spread, cross and add up. The rings are N6.1's strikes (a seed, a clock, a rate and a strength), first drawn there.
+  - *Reflections* bend by the final normal, so rings break a lamp's streak as the plate shows. The street's lamps and
+    windows draw out into long streaks on film and stay whole in pools: the depth sets how long. Wet grain near a lamp
+    glitters.
+  - *What each ground does in Waveform.* Water: flat, dark, sharp; it shows the ribbons' true mirror image (Soft
+    Mirror's picture, little softened) and fine ripples bend it. Rim: darker concrete, a tight highlight. Dry: today's
+    concrete, rough and lit by the ribbons, with next to no reflection, so a reflected arc breaks at the water's edge as
+    the plate shows.
   - *Music.* Ripples alone: a steady level and a beat's burst, each its own control. Pools, edges and stones never move.
   - *Controls.* Puddles (0: off, and the program is today's), Puddle Size, Edge, Ripples, Ripple On Beat.
   - *Limits.* The floor's program has its mirror picture already on Vulkan; the field is drawn once into the floor cache
