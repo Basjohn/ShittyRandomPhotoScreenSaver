@@ -711,11 +711,14 @@ class ClockFamilyAdapter:
         on_mode_toggle: Callable[
             [str, str, str, OverlayWidgetGeometry, Mapping[str, object]], None
         ] | None = None,
+        now_provider: Callable[..., Any] | None = None,
     ) -> None:
         # Product persistence stays outside the retained presentation. The
         # adapter only binds one already-existing semantic callback into the
         # presentation for this display/widget identity.
         self._on_mode_toggle = on_mode_toggle
+        # None: the clock's own (the real time). Theme Studio's preview holds one time.
+        self._now_provider = now_provider
 
     @property
     def family_id(self) -> str:
@@ -757,7 +760,7 @@ class ClockFamilyAdapter:
         config = with_borderless(config, widgets_config)
         style = ClockPresentationStyle.project(config, shadow_values, border_width=drawn_card_border_width_px(widgets_config, widget_id))
         style = with_surface_material(style, widgets_config, widget_id)
-        return ClockPresentationModel(config, style)
+        return ClockPresentationModel(config, style, now_provider=self._now_provider)
 
     def apply_committed_size_payload(self, model: Any, payload: Mapping[str, object]) -> None:
         """Present ``model`` as a committed CUSTOM payload does (its font size)."""
@@ -1840,17 +1843,19 @@ def default_ordinary_family_adapters(
     gmail_open_inbox_requested: Callable[[], bool] | None = None,
     gmail_browser_opened: Callable[[], object] | None = None,
     settings_target_requested: Callable[[str], bool] | None = None,
+    clock_now: Callable[..., Any] | None = None,
 ) -> tuple[OrdinaryFamilyAdapter, ...]:
     """Return the explicit ordered ordinary-family adapters currently wired.
 
     Product semantic actions are injected only into the two families that need
     them. The adapters remain lifetime-neutral and hold no DisplayManager owner;
     production supplies weak callbacks. Order is deterministic build order and
-    does not imply Z-order, which the host owns.
+    does not imply Z-order, which the host owns. ``clock_now``: the clocks' time
+    source, None for the real time.
     """
 
     return (
-        ClockFamilyAdapter(on_mode_toggle=clock_mode_toggle),
+        ClockFamilyAdapter(on_mode_toggle=clock_mode_toggle, now_provider=clock_now),
         WeatherFamilyAdapter(on_settings_requested=settings_target_requested),
         MediaFamilyAdapter(),
         RedditFamilyAdapter(on_open_requested=reddit_open_requested),

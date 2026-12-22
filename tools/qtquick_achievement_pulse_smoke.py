@@ -155,6 +155,7 @@ def _prepared(
 
 def run(output_dir: Path) -> dict[str, object]:
     from tools import onboarding_preview_foundry as foundry
+    from rendering.quick.widgets.sample_content import unsettled_images
     from widgets.steam_achievement_preparation import AchievementPulsePreparedPresentation
     from widgets.steam_card_models import (
         build_mock_steam_view_model,
@@ -287,7 +288,7 @@ def run(output_dir: Path) -> dict[str, object]:
                 )
             scene.settle(
                 minimum_ms=1200,
-                until=lambda item=presentation.item: not foundry._unsettled_images(item),
+                until=lambda item=presentation.item: not unsettled_images(item),
             )
             image = foundry.crop_item(scene, scene.read(), presentation.item)
             sheet_cases.append((name, image))

@@ -960,8 +960,7 @@ def main(argv: list[str] | None = None) -> int:
     if not args.wallpapers:
         parser.error("--wallpapers is required")
 
-    from tools import onboarding_preview_foundry as foundry
-
+    from rendering.quick.widgets.sample_content import track_art
     from tools.native_transition_capture import ensure_application
 
     ensure_application()
@@ -971,7 +970,7 @@ def main(argv: list[str] | None = None) -> int:
     # all in one folder that the run removes.
     fixtures = args.output / "_fixtures"
     fixtures.mkdir(exist_ok=True)
-    art = foundry._gradient_art(fixtures / "_media_art.png", (480, 480), ("#27336e", "#e7678a"), 1)
+    art = track_art(fixtures / "_media_art.png")
     scene = MaterialScene(*SCENE, dpr=args.dpr, timestamps=args.cost)
     report ={"scene": list(SCENE), "wallpapers": [p.name for p in args.wallpapers]}
     try:

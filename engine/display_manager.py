@@ -1968,15 +1968,9 @@ class DisplayManager(QObject):
         settings = self.settings_manager
         if settings is None:
             return []
-        from rendering.quick.paused_look import resolve_paused_look
-        from ui.widget_theme_active import get_active_widget_theme
+        from rendering.quick.display_look import apply_paused_look
 
-        try:
-            theme = get_active_widget_theme()
-        except Exception:
-            theme = None
-        look = resolve_paused_look(settings.get, theme=theme)
-        applied = [bool(unit.runtime.scene_controller.set_paused_look(look))]
+        applied = [apply_paused_look(unit.runtime.scene_controller, settings)]
         # A display built mid-pause joins the spot; one mid-move keeps the dip (a look edit never pops PAUSED in).
         unit.runtime.scene_controller.set_paused_spot(self._paused_spot, self._paused_indicator_opacity)
         unit.runtime.scene_controller.set_paused_resumable(self._paused_click_resumes())
@@ -1987,16 +1981,10 @@ class DisplayManager(QObject):
         """The overlay control glyphs on one display (Pause_Controls_and_Hidden_Work decisions 6 and 7): the product's
         set (the display window policy's role), their tooltips and the active Widget Theme's ``overlay.control.glyph``
         colour, and whether they are held back (the Settings session's pause). Re-callable."""
-        from rendering.quick.overlay_controls import CONTROL_TIPS, controls_for_role, resolve_overlay_controls_look
-        from ui.widget_theme_active import get_active_widget_theme
+        from rendering.quick.display_look import apply_overlay_controls
 
-        try:
-            theme = get_active_widget_theme()
-        except Exception:
-            theme = None
         controller = unit.runtime.scene_controller
-        applied = [bool(controller.set_overlay_controls(
-            controls_for_role(self._quick_window_policy().role), CONTROL_TIPS, resolve_overlay_controls_look(theme=theme)))]
+        applied = [apply_overlay_controls(controller, self._quick_window_policy().role)]
         controller.set_overlay_controls_held(PAUSE_SETTINGS_SESSION in self._pause_state.reasons)
         controller.set_hover_edit_held(self._layout_edit_refused())
         return applied
@@ -2041,64 +2029,18 @@ class DisplayManager(QObject):
         settings = self.settings_manager
         if settings is None:
             return []
-        auxiliary = unit.runtime.auxiliary_controller
-        answers = [auxiliary.set_halo_shape(settings.get("input.halo_shape"))]
+        from rendering.quick.display_look import apply_halo_and_glow
 
-        from core.settings.models import InputSettings
-        from ui.widget_glow_style import resolve_widget_glow_color
-
-        input_options = InputSettings.from_settings(settings)
-        answers.append(unit.runtime.input_controller.configure_widget_glow(
-            on_hover=input_options.widget_glow_on_hover,
-            on_click=input_options.widget_glow_on_click,
-            intensity=input_options.widget_glow_intensity / 100.0,
-            distance=float(input_options.widget_glow_distance),
-            color=resolve_widget_glow_color(input_options.widget_glow_color),
-            jedi_mode=input_options.widget_glow_jedi_mode,
-            always_show_glyphs=input_options.always_show_glyphs,
-            show_3d_control_hints=input_options.show_3d_control_hints,
-        ))
-        return [bool(answer) if isinstance(answer, bool) else True for answer in answers]
+        return apply_halo_and_glow(unit.runtime, settings)
 
     def _apply_quick_card_chrome(self, unit: QuickDisplayUnit) -> list[bool]:
         """The context menu's shadow, palette and surface material and the Visualizer's frame material from this
         generation's snapshots (one display). The scene entries compare before they set. Returns each entry's answer."""
 
-        # The retained context menu is a runtime-scene overlay, so its shadow
-        # follows the canonical widget Card shadow contract for this generation.
-        # This is one owner-time projection, not a menu-open poll/settings read.
-        from rendering.quick.context_menu import (
-            project_quick_context_menu_palette,
-            project_quick_context_menu_shadow,
-        )
+        from rendering.quick.display_look import apply_card_chrome
 
-        scene = unit.runtime.scene_controller
-        answers = [scene.apply_context_menu_shadow_style(
-            project_quick_context_menu_shadow(self._shadow_values_snapshot)
-        )]
-        # Context Menu has no family swatches; consume the active Widget Theme
-        # directly once per display generation, alongside the shadow snapshot.
-        answers.append(scene.apply_context_menu_palette_style(project_quick_context_menu_palette()))
-        # The Context Menu's surface material is the Widget Theme baseline (it has no
-        # per-family layer); Normal creates nothing (Card_Surface_Materials.md).
-        from rendering.quick.widgets.surface_material import (
-            resolve_global_surface_material, resolve_border_surface_mode,
-        )
-
-        baseline_material = resolve_global_surface_material(self._widgets_config_snapshot)
-        from rendering.quick.widgets.theme_projection import drawn_opacity_adjust, theme_surface_mode
-        from ui.widget_theme_active import get_active_widget_theme
-        opacity_adjust = drawn_opacity_adjust(self._widgets_config_snapshot, "widget")
-        answers.append(scene.apply_context_menu_surface_material(
-            baseline_material, opacity_adjust, get_active_widget_theme().value("context.menu.guard")))
-        # The Visualizer has independent frame chrome: share the ordinary widget
-        # border choice while leaving its foreground pixels above the card face.
-        answers.append(scene.apply_visualizer_surface_material(
-            baseline_material, opacity_adjust,
-            theme_surface_mode(resolve_border_surface_mode(self._widgets_config_snapshot), "card.border.material"),
-            drawn_opacity_adjust(self._widgets_config_snapshot, "border_surface"),
-        ))
-        return [bool(answer) if isinstance(answer, bool) else True for answer in answers]
+        return apply_card_chrome(unit.runtime.scene_controller, self._widgets_config_snapshot,
+                                 self._shadow_values_snapshot)
 
     # Live appearance apply (L2-b): the Settings session's close hands the kept generation a new snapshot --------------
     def replace_widgets_snapshots(self) -> None:

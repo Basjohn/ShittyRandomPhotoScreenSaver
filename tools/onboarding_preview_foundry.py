@@ -40,6 +40,8 @@ DEFAULT_OUTPUT: Final = ROOT / "ui" / "assets" / "onboarding" / "source"
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from rendering.quick.widgets import sample_content  # noqa: E402
+
 # Previews are transparent around the card, with the card's real shadow left
 # hanging off it, so they sit naturally on any Settings theme.
 _SHADOW_MARGIN: Final = 36
@@ -283,41 +285,15 @@ def _straight_alpha(pixels):
     return Image.fromarray(out, "RGBA")
 
 
-def _unsettled_images(item) -> list[str]:
-    """Visible Images under ``item`` still decoding, or artwork fades still pending."""
-
-    unsettled: list[str] = []
-    pending = [item]
-    while pending:
-        node = pending.pop()
-        pending.extend(node.childItems())
-        if not node.isVisible():
-            continue
-        if str(node.property("_pendingSource") or ""):
-            unsettled.append(f"fade:{node.objectName() or node.metaObject().className()}")
-            continue
-        if not node.inherits("QQuickImageBase"):
-            continue
-        source = node.property("source")
-        source = source.toString() if hasattr(source, "toString") else str(source or "")
-        if not source:
-            continue
-        if node.property("progress") < 1.0:
-            unsettled.append(f"loading:{node.objectName() or source}")
-        elif node.property("paintedWidth") <= 0.0 and node.width() > 0.0:
-            raise RuntimeError(f"preview image failed to decode: {node.objectName() or source}")
-    return unsettled
-
-
 def _capture_item(scene: "NativeHiddenScene", item, *, minimum_ms: int = 1100):
     """Render until settled, then crop the item and its card shadow."""
 
     from PySide6.QtCore import QRectF
 
     try:
-        scene.settle(minimum_ms=minimum_ms, until=lambda: not _unsettled_images(item))
+        scene.settle(minimum_ms=minimum_ms, until=lambda: not sample_content.unsettled_images(item))
     except RuntimeError as error:
-        raise RuntimeError(f"{error}: {_unsettled_images(item)}") from None
+        raise RuntimeError(f"{error}: {sample_content.unsettled_images(item)}") from None
     frame = scene.read()
     rect = item.mapRectToScene(QRectF(0.0, 0.0, item.width(), item.height()))
     k, margin = scene.dpr, round(_SHADOW_MARGIN * scene.dpr)
@@ -454,146 +430,6 @@ def _preview_shadows() -> dict[str, object]:
     return dict(require_canonical_default("widgets.shadows"))
 
 
-def _gradient_art(path: Path, size: tuple[int, int], stops: tuple[str, str], motif: int) -> Path:
-    """A synthetic artwork thumbnail; never a real cover, photo or person."""
-
-    from PySide6.QtCore import QPointF, Qt
-    from PySide6.QtGui import QColor, QImage, QLinearGradient, QPainter, QRadialGradient
-
-    image = QImage(size[0], size[1], QImage.Format.Format_ARGB32_Premultiplied)
-    painter = QPainter(image)
-    try:
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        gradient = QLinearGradient(0.0, 0.0, size[0], size[1])
-        gradient.setColorAt(0.0, QColor(stops[0]))
-        gradient.setColorAt(1.0, QColor(stops[1]))
-        painter.fillRect(image.rect(), gradient)
-        glow = QRadialGradient(QPointF(size[0] * (0.3 + 0.2 * (motif % 3)), size[1] * 0.38), size[1] * 0.55)
-        glow.setColorAt(0.0, QColor(255, 244, 214, 190))
-        glow.setColorAt(1.0, QColor(255, 244, 214, 0))
-        painter.fillRect(image.rect(), glow)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(8, 12, 24, 120))
-        base = size[1] * 0.72
-        step = size[0] / 6.0
-        for index in range(7):
-            peak = base - size[1] * (0.12 + 0.1 * ((index * (motif + 2)) % 3))
-            painter.drawPolygon([QPointF(step * (index - 1), size[1]), QPointF(step * index, peak),
-                                 QPointF(step * (index + 1), size[1])])
-    finally:
-        painter.end()
-    if not image.save(str(path), "PNG"):
-        raise RuntimeError(f"could not save synthetic artwork {path.name}")
-    return path
-
-
-def _avatar_art(path: Path, stops: tuple[str, str]) -> Path:
-    """A synthetic portrait silhouette; deliberately not any real identity."""
-
-    from PySide6.QtCore import QRectF, Qt
-    from PySide6.QtGui import QColor, QImage, QLinearGradient, QPainter
-
-    image = QImage(96, 96, QImage.Format.Format_ARGB32_Premultiplied)
-    painter = QPainter(image)
-    try:
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        gradient = QLinearGradient(0.0, 0.0, 96.0, 96.0)
-        gradient.setColorAt(0.0, QColor(stops[0]))
-        gradient.setColorAt(1.0, QColor(stops[1]))
-        painter.fillRect(image.rect(), gradient)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 215))
-        painter.drawEllipse(QRectF(30.0, 18.0, 36.0, 36.0))
-        painter.drawRoundedRect(QRectF(16.0, 58.0, 64.0, 50.0), 25.0, 25.0)
-    finally:
-        painter.end()
-    if not image.save(str(path), "PNG"):
-        raise RuntimeError(f"could not save synthetic avatar {path.name}")
-    return path
-
-
-class _Lease:
-    """Activation-compatible inert service: no source, network or timer."""
-
-    def __init__(self, on_start: Callable[[Any], None] | None = None) -> None:
-        self.consumer = None
-        self._on_start = on_start
-
-    def configure(self, _config: Any) -> None:
-        return None
-
-    def set_thread_manager(self, *_args: Any, **_kwargs: Any) -> None:
-        return None
-
-    def attach_consumer(self, consumer: Any) -> None:
-        self.consumer = consumer
-
-    def detach_consumer(self, consumer: Any = None) -> None:
-        if consumer is None or consumer is self.consumer:
-            self.consumer = None
-
-    def start(self, *_args: Any, **_kwargs: Any) -> bool:
-        if self._on_start is not None and self.consumer is not None:
-            self._on_start(self.consumer)
-        return True
-
-    def stop(self) -> None:
-        return None
-
-    def refresh(self, *_args: Any, **_kwargs: Any) -> bool:
-        return False
-
-    def request_refresh(self) -> bool:
-        return False
-
-    def update_visible_range(self, _first: int, _last: int) -> bool:
-        return True
-
-    def current_snapshot(self) -> None:
-        return None
-
-    def set_provider_runtime(self, *_args: Any, **_kwargs: Any) -> bool:
-        return True
-
-    def set_runtime_volume_source(self, *_args: Any) -> bool:
-        return True
-
-    def set_volume_optimistic(self, _level: float) -> bool:
-        return True
-
-    def seek_fraction(self, _fraction: float, *, execute: bool = True) -> bool:
-        return bool(execute)
-
-    def toggle_mute(self) -> bool:
-        return True
-
-    def step_system_volume(self, _delta: float) -> float:
-        return 0.5
-
-
-class _WeatherLease(_Lease):
-    def __init__(self, sample: dict[str, object]) -> None:
-        super().__init__()
-        self._sample = sample
-        self.location = ""
-
-    def set_location(self, location: str) -> None:
-        self.location = str(location or "")
-
-    def has_cached_data(self) -> bool:
-        return False
-
-    def is_running(self) -> bool:
-        return True
-
-    def fetch_weather(self) -> None:
-        return None
-
-    def publish(self) -> None:
-        if self.consumer is not None:
-            self.consumer.on_weather_state(dict(self._sample), from_cache=False)
-
-
 def _activate(presentation) -> None:
     presentation.activate(object())
 
@@ -601,7 +437,6 @@ def _activate(presentation) -> None:
 def _preview_clocks(scene: "NativeHiddenScene", art: Path):
     """Clock 1 (analog, the default) beside Clock 2 (digital)."""
 
-    from datetime import datetime
     from PIL import Image
     from rendering.quick.widgets.clock import (ClockPresentationConfig, ClockPresentationModel,
         ClockPresentationStyle, RetainedClockPresentation)
@@ -615,7 +450,7 @@ def _preview_clocks(scene: "NativeHiddenScene", art: Path):
     for widget_id in ("clock", "clock2"):
         config = ClockPresentationConfig.from_widgets_mapping(widget_id, widgets, display_signature="preview")
         model = ClockPresentationModel(config, ClockPresentationStyle.project(config, _preview_shadows()),
-            now_provider=lambda _zone: datetime(2026, 8, 25, 13, 24, 30), parent=scene.owner)
+            now_provider=sample_content.sample_now, parent=scene.owner)
         presentation = RetainedClockPresentation(host=scene.host, model=model,
             geometry=OverlayWidgetGeometry(*_WIDGET_ORIGIN, 300, 300),
             display_bounds=OverlayWidgetGeometry(0.0, 0.0, *_SCENE_SIZE), display_identity="preview")
@@ -642,17 +477,13 @@ def _preview_weather(scene: "NativeHiddenScene", art: Path):
     widgets = _preview_widgets(weather={"location": "Cape Town", "show_forecast": True,
                                         "show_details_row": True})
     config = WeatherPresentationConfig.from_widgets_mapping(widgets)
-    lease = _WeatherLease({
-        "temperature": 22.4, "condition": "partly cloudy", "location": "Cape Town", "weather_code": 2,
-        "is_day": 1, "precipitation_probability": 17, "humidity": 68, "windspeed": 12.6,
-        "forecast": "Tomorrow: 19°C, light rain",
-    })
+    lease = sample_content.SampleService()
     model = WeatherPresentationModel(config, WeatherPresentationStyle.project(config, _preview_shadows()),
                                      lease, parent=scene.owner)
     presentation = RetainedWeatherPresentation(host=scene.host, model=model,
                                                geometry=OverlayWidgetGeometry(*_WIDGET_ORIGIN, 400, 240))
     _activate(presentation)
-    lease.publish()
+    model.on_weather_state(dict(sample_content.SAMPLE_WEATHER), from_cache=False)
     _place_preferred(scene, presentation)
     return presentation
 
@@ -661,13 +492,9 @@ def _preview_media(scene: "NativeHiddenScene", art: Path, *, borderless: bool | 
     """The Media card. ``borderless`` None is the family preview; True/False renders the card the way the
     family binder draws it Borderless or Bordered (``widgets.global.borders``)."""
     from PySide6.QtGui import QImage
-    from core.media.media_controller import MediaPlaybackState, MediaTrackInfo
     from rendering.quick.widgets.host import OverlayWidgetGeometry
     from rendering.quick.widgets.media import (MediaPresentationConfig, MediaPresentationModel,
         MediaPresentationStyle, RetainedMediaPresentation)
-    from widgets.media_runtime import MediaRuntimeSnapshot, PreparedMediaArtwork
-    from widgets.media_volume_runtime import MediaVolumeRuntimeSnapshot
-    from widgets.system_mute_runtime import SystemMuteRuntimeSnapshot
 
     widgets = _preview_widgets(media={"spotify_volume_enabled": True, "mute_button_enabled": True})
     if borderless is not None:
@@ -679,31 +506,20 @@ def _preview_media(scene: "NativeHiddenScene", art: Path, *, borderless: bool | 
     else:
         config = MediaPresentationConfig.from_widgets_mapping(widgets)
 
-    class VolumeLease(_Lease):
-        def current_snapshot(self):
-            return MediaVolumeRuntimeSnapshot(revision=1, provider=config.provider, browser_process=None,
-                                              supported=True, available=True, level=0.68, source="preview")
-
-    class MuteLease(_Lease):
-        def current_snapshot(self):
-            return SystemMuteRuntimeSnapshot(revision=1, available=True, muted=False, source="preview")
-
     style_arguments = {} if borderless is None else {"border_width": border_width}
     model = MediaPresentationModel(config, MediaPresentationStyle.project(config, _preview_shadows(), **style_arguments),
-        scene.factory.media_artwork_provider, _Lease(), volume_runtime_service=VolumeLease(),
-        system_mute_runtime_service=MuteLease(), parent=scene.owner)
+        scene.factory.media_artwork_provider, sample_content.SampleService(),
+        volume_runtime_service=sample_content.SampleService(
+            current=sample_content.media_volume_snapshot(config.provider)),
+        system_mute_runtime_service=sample_content.SampleService(current=sample_content.system_mute_snapshot()),
+        parent=scene.owner)
     presentation = RetainedMediaPresentation(host=scene.host, model=model,
                                              geometry=OverlayWidgetGeometry(*_WIDGET_ORIGIN, 600, 300))
     _activate(presentation)
     artwork = QImage(str(art))
     if artwork.isNull():
         raise RuntimeError("synthetic media artwork did not load")
-    model.on_media_runtime_snapshot(MediaRuntimeSnapshot(
-        1, config.provider,
-        MediaTrackInfo(title="Neon Harbour", artist="The Quiet Arcade", album="Night Transit",
-                       state=MediaPlaybackState.PLAYING, can_play_pause=True, can_next=True,
-                       can_previous=True, can_seek=True, position_ms=84_000, duration_ms=231_000),
-        PreparedMediaArtwork((1, "onboarding-preview-artwork"), artwork, 0.0)))
+    model.on_media_runtime_snapshot(sample_content.media_snapshot(config.provider, artwork))
     if not model.hasArtwork:
         raise RuntimeError("media preview artwork was not admitted")
     _place_preferred(scene, presentation)
@@ -711,7 +527,6 @@ def _preview_media(scene: "NativeHiddenScene", art: Path, *, borderless: bool | 
 
 
 def _preview_reddit(scene: "NativeHiddenScene", art: Path):
-    from core.reddit_preparation import RedditPost
     from rendering.quick.widgets.host import OverlayWidgetGeometry
     from rendering.quick.widgets.reddit import (RedditPresentationConfig, RedditPresentationModel,
         RedditPresentationStyle, RetainedRedditPresentation)
@@ -721,13 +536,7 @@ def _preview_reddit(scene: "NativeHiddenScene", art: Path):
     model = RedditPresentationModel(config, RedditPresentationStyle.project(config, _preview_shadows()),
                                     parent=scene.owner)
     now = 100_000_000.0
-    model.publish_posts((
-        RedditPost("Sunrise over the fjord, shot on my phone", "https://reddit.invalid/1", 2140, now - 25 * 60),
-        RedditPost("Minimal dark mountains [3840x2160]", "https://reddit.invalid/2", 1310, now - 3 * 3600),
-        RedditPost("Rainy neon street at night", "https://reddit.invalid/3", 980, now - 7 * 3600),
-        RedditPost("Aurora above the cabin", "https://reddit.invalid/4", 760, now - 26 * 3600),
-        RedditPost("Desert road, golden hour", "https://reddit.invalid/5", 540, now - 3 * 86400),
-    ), now_ts=now)
+    model.publish_posts(sample_content.reddit_posts(now), now_ts=now)
     presentation = RetainedRedditPresentation(host=scene.host, model=model,
                                               geometry=OverlayWidgetGeometry(*_WIDGET_ORIGIN, 560, 280))
     presentation.activate()
@@ -736,17 +545,9 @@ def _preview_reddit(scene: "NativeHiddenScene", art: Path):
 
 
 def _preview_gmail(scene: "NativeHiddenScene", art: Path):
-    from datetime import datetime, timezone
-    from core.gmail.gmail_client import EmailMetadata
     from rendering.quick.widgets.gmail import (GmailPresentationConfig, GmailPresentationModel,
         GmailPresentationStyle, RetainedGmailPresentation)
-    from types import SimpleNamespace
     from rendering.quick.widgets.host import OverlayWidgetGeometry
-
-    def email(identity: str, sender: str, subject: str, unread: bool, minute: int) -> EmailMetadata:
-        return EmailMetadata(id=identity, thread_id=f"thread-{identity}", sender=sender, subject=subject,
-            date=datetime(2026, 8, 27, 14, minute, tzinfo=timezone.utc),
-            labels=("INBOX", "UNREAD") if unread else ("INBOX",), is_unread=unread, provider="gmail_api")
 
     widgets = _preview_widgets(gmail={"limit": 4})
     config = GmailPresentationConfig.from_widgets_mapping(widgets)
@@ -755,35 +556,12 @@ def _preview_gmail(scene: "NativeHiddenScene", art: Path):
     presentation = RetainedGmailPresentation(host=scene.host, model=model,
                                              geometry=OverlayWidgetGeometry(*_WIDGET_ORIGIN, 560, 260))
     presentation.activate()
-    emails = (
-        email("one", "Mira Holt <mira@example.invalid>", "Weekend photos are up", True, 42),
-        email("two", "Book Club <club@example.invalid>", "Next month's pick", True, 30),
-        email("three", "Build Bot <ci@example.invalid>", "Nightly build passed", True, 12),
-        email("four", "Calendar <calendar@example.invalid>", "Dinner at 7 tomorrow", False, 3),
-    )
-    # The runtime snapshot shape, without importing the credential-owning
-    # Gmail runtime module (the foundry's import guard forbids it).
-    model.on_gmail_runtime_snapshot(SimpleNamespace(revision=1, emails=emails, unread_count=3,
-        error=None, refreshing=False, source="preview"))
+    model.on_gmail_runtime_snapshot(sample_content.gmail_snapshot())
     _place_preferred(scene, presentation)
     return presentation
 
 
-_FRIENDS: Final = (
-    ("nova", "Nova", 220, "Half-Life 2", 1, ("#5bd6ff", "#3152a4")),
-    ("wren", "Wren", 1145360, "Hades", 1, ("#c995ff", "#6c3ca5")),
-    ("kestrel", "Kestrel", 440, "Team Fortress 2", 1, ("#ffb86b", "#b75b42")),
-    ("juniper", "Juniper", 753640, "Outer Wilds", 1, ("#7de0bc", "#227a69")),
-    ("orbit", "Orbit", None, None, 1, ("#ffd572", "#a86835")),
-    ("sable", "Sable", None, None, 3, ("#86a8ff", "#4a529f")),
-    ("marlowe", "Marlowe", None, None, 2, ("#f28cb1", "#984269")),
-    ("pixel", "Pixel", None, None, 0, ("#9fd478", "#477a3d")),
-)
-
-
 def _preview_steam(scene: "NativeHiddenScene", art: Path):
-    from core.steam.friend_pulse import FriendPulseEntry, FriendPulseSnapshot, project_friend_pulse
-    from core.steam.models import SteamResultStatus
     from rendering.quick.widgets.friend_pulse import (FriendPulsePresentationConfig,
         FriendPulsePresentationModel, FriendPulsePresentationStyle, RetainedFriendPulsePresentation)
     from rendering.quick.widgets.host import OverlayWidgetGeometry
@@ -792,25 +570,16 @@ def _preview_steam(scene: "NativeHiddenScene", art: Path):
     config = FriendPulsePresentationConfig.from_widgets_mapping(widgets)
     model = FriendPulsePresentationModel(config, FriendPulsePresentationStyle.project(config, _preview_shadows()),
                                          runtime_generation=1, parent=scene.owner)
-    model.set_runtime_service(_Lease())
+    model.set_runtime_service(sample_content.SampleService())
     presentation = RetainedFriendPulsePresentation(host=scene.host, model=model,
         geometry=OverlayWidgetGeometry(*_WIDGET_ORIGIN, config.authored_width, config.authored_height))
     _activate(presentation)
-    avatars = {identity: _avatar_art(art.parent / f"avatar_{identity}.png", stops).resolve().as_uri()
-               for identity, _name, _app, _game, _state, stops in _FRIENDS}
-    snapshot = FriendPulseSnapshot(status=SteamResultStatus.SUCCESS, authoritative=True, playing_count=4,
-        online_count=7, entries=tuple(FriendPulseEntry(identity, name, app, game, persona_state=state)
-                                      for identity, name, app, game, state, _stops in _FRIENDS))
-    projection = project_friend_pulse(snapshot, privacy_mode="Rich", capacity=config.capacity,
-        avatar_sources=avatars, friend_action_identities={entry.identity_fingerprint for entry in snapshot.entries})
-    model.on_friend_pulse_runtime_snapshot(snapshot, projection)
+    model.on_friend_pulse_runtime_snapshot(*sample_content.friend_pulse_content(art.parent, config.capacity))
     _place_preferred(scene, presentation)
     return presentation
 
 
 def _preview_system_stats(scene: "NativeHiddenScene", art: Path):
-    from types import SimpleNamespace
-    from core.system_stats.source import CpuRamSample
     from rendering.quick.widgets.host import OverlayWidgetGeometry
     from rendering.quick.widgets.system_stats import (RetainedSystemStatsPresentation,
         SystemStatsPresentationConfig, SystemStatsPresentationModel, SystemStatsPresentationStyle)
@@ -819,64 +588,41 @@ def _preview_system_stats(scene: "NativeHiddenScene", art: Path):
     config = SystemStatsPresentationConfig.from_widgets_mapping(widgets)
     model = SystemStatsPresentationModel(config, SystemStatsPresentationStyle.project(config, _preview_shadows()),
                                          runtime_generation=1, parent=scene.owner)
-    model.set_runtime_service(_Lease())
+    model.set_runtime_service(sample_content.SampleService())
     presentation = RetainedSystemStatsPresentation(host=scene.host, model=model,
                                                    geometry=OverlayWidgetGeometry(*_WIDGET_ORIGIN, 520, 270))
     _activate(presentation)
-    model.on_system_stats_runtime_snapshot(SimpleNamespace(revision=1, sample=CpuRamSample(
-        "ok", 37.6, "ok", round(10.7 * 1024**3), round(31.9 * 1024**3))))
+    model.on_system_stats_runtime_snapshot(sample_content.system_stats_snapshot())
     _place_preferred(scene, presentation)
     return presentation
 
 
 def _preview_feeds(scene: "NativeHiddenScene", art: Path):
-    from core.feeds.models import FeedDocument, FeedHealth, FeedItem, FeedRefreshResult, FeedSnapshot
     from rendering.quick.widgets.feeds import (FeedPresentationConfig, FeedPresentationModel,
         FeedPresentationStyle, RetainedFeedPresentation)
     from rendering.quick.widgets.host import OverlayWidgetGeometry
 
-    stories = (
-        ("story-1", "Coastal towns prepare for a record tide", "Harbour Post", ("#244c7e", "#65c5e8")),
-        ("story-2", "New telescope images reveal a stellar nursery", "Sky Desk", ("#663f8c", "#e67d9f")),
-        ("story-3", "Rail link reopens after a year of repairs", "Metro Wire", ("#2c706d", "#c6dc72")),
-        ("story-4", "Local orchestra tours small mountain villages", "Valley Times", ("#8a4b2a", "#f2b26b")),
-        ("story-5", "City parks add night-time lantern trails", "Harbour Post", ("#1f3a5a", "#9ab8d8")),
-        ("story-6", "Volunteers restore a century-old lighthouse", "Coast Weekly", ("#3b2f5c", "#c79ad8")),
-    )
-    # The runtime artwork cache hands the model file URIs (core.feeds.artwork).
-    artwork = tuple((identity, _gradient_art(art.parent / f"{identity}.png", (640, 360), stops, index)
-                     .resolve().as_uri())
-                    for index, (identity, _title, _publisher, stops) in enumerate(stories))
-    widgets = _preview_widgets(feeds_news_world={"item_limit": len(stories), "show_images": True})
+    widgets = _preview_widgets(feeds_news_world={"item_limit": len(sample_content.STORIES), "show_images": True})
     config = FeedPresentationConfig.from_widgets_mapping(widgets, widget_id="feeds_news_world")
     model = FeedPresentationModel(config, FeedPresentationStyle.project(config, _preview_shadows()))
-    model.set_runtime_service(_Lease())
+    model.set_runtime_service(sample_content.SampleService())
     presentation = RetainedFeedPresentation(host=scene.host, model=model,
         geometry=OverlayWidgetGeometry(*_WIDGET_ORIGIN, config.preferred_width, config.preferred_height))
     _activate(presentation)
-    # Ages are relative to authoring time, so the card reads "2H AGO", not weeks.
-    published = int(time.time())
-    snapshot = FeedSnapshot(FeedDocument("World News", "https://news.invalid/", "rss", tuple(
-        FeedItem(identity, title, summary="", author=publisher, published_at=published - 2400 * (index + 1))
-        for index, (identity, title, publisher, _stops) in enumerate(stories))), fetched_at=published)
-    model.on_feed_runtime_result(FeedRefreshResult("available", snapshot, FeedHealth(),
-                                                   local_artwork_by_item=artwork), from_cache=False)
+    model.on_feed_runtime_result(sample_content.feed_result(art.parent), from_cache=False)
     _place_preferred(scene, presentation)
     return presentation
 
 
 def _preview_system_audio_osd(scene: "NativeHiddenScene", art: Path):
-    from types import SimpleNamespace
     from rendering.quick.widgets.host import OverlayWidgetGeometry
     from rendering.quick.widgets.system_audio_osd import (RetainedSystemAudioOSDPresentation,
         SystemAudioOSDConfig, SystemAudioOSDPresentationModel)
 
-    def volume(revision: int, level: float):
-        return SimpleNamespace(revision=revision, endpoint_token=1, available=True, volume=level,
-                               muted=False, source="preview")
-
     # The first snapshot silently seeds state; a change is what reveals the OSD.
-    lease = _Lease(lambda consumer: consumer.on_system_mute_runtime_snapshot(volume(1, .60)))
+    volume = sample_content.system_volume_snapshot
+    lease = sample_content.SampleService(
+        lambda consumer: consumer.on_system_mute_runtime_snapshot(volume(1, .60)))
     # The OSD hides after its inactivity deadline; hold it for the capture.
     widgets = _preview_widgets(system_audio_osd={"inactivity_ms": 12000})
     model = SystemAudioOSDPresentationModel(SystemAudioOSDConfig.from_widgets_mapping(widgets))
@@ -1266,9 +1012,9 @@ def _capture_card_region(scene: "NativeHiddenScene", item, *, margin: int):
     from PySide6.QtCore import QRectF
 
     try:
-        scene.settle(minimum_ms=1100, until=lambda: not _unsettled_images(item))
+        scene.settle(minimum_ms=1100, until=lambda: not sample_content.unsettled_images(item))
     except RuntimeError as error:
-        raise RuntimeError(f"{error}: {_unsettled_images(item)}") from None
+        raise RuntimeError(f"{error}: {sample_content.unsettled_images(item)}") from None
     frame = scene.read()
     rect = item.mapRectToScene(QRectF(0.0, 0.0, item.width(), item.height()))
     k, pad = scene.dpr, round(margin * scene.dpr)
@@ -1326,7 +1072,7 @@ def _build_widget_previews(output: Path, scratch: Path, *,
 
     app = QGuiApplication.instance() or QGuiApplication(["onboarding-preview-foundry"])
     del app
-    art = _gradient_art(scratch / "media_artwork.png", (480, 480), ("#27336e", "#e7678a"), 1)
+    art = sample_content.track_art(scratch / "media_artwork.png")
     start_tool_backend()
     # Every render of a mode's own frame comes first: it takes the core's one hidden host at its own size, which the
     # scene below then takes at the scene's.

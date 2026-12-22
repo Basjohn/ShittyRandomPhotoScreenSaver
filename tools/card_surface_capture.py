@@ -60,9 +60,9 @@ def _clock(scene, art, *, mode: str, **overrides):
 
 def _steam_art(path: Path, accent: str, size=(360, 504)) -> "object":
     from PySide6.QtGui import QImage
-    from tools import onboarding_preview_foundry as foundry
+    from rendering.quick.widgets.sample_content import gradient_art
 
-    foundry._gradient_art(path, size, (accent, "#10141c"), 2)
+    gradient_art(path, size, (accent, "#10141c"), 2)
     return QImage(str(path))
 
 
@@ -133,19 +133,20 @@ def _games_you_follow(scene, art):
     from rendering.quick.widgets.games_you_follow import (FollowedPresentationConfig,
         GamesYouFollowPresentationModel, RetainedGamesYouFollowPresentation, followed_visual_style)
     from rendering.quick.widgets.host import OverlayWidgetGeometry
+    from rendering.quick.widgets.sample_content import SampleService, gradient_art
 
     widgets = foundry._preview_widgets(steam_progress={})
     config = FollowedPresentationConfig.from_widgets_mapping(widgets)
     visual = followed_visual_style(widgets, foundry._preview_shadows())
     model = GamesYouFollowPresentationModel(config, runtime_generation=1, visual_style=visual, widgets=widgets)
-    model.set_runtime_service(foundry._Lease())
+    model.set_runtime_service(SampleService())
     titles = (("Hades II", "Patch 1.2: The Night Market opens"), ("Outer Wilds", "Anniversary soundtrack"),
               ("Limbus Company", "Season 6 roadmap"), ("Factorio", "Space Age hotfix 2.0.21"))
     paths = []
     for index in range(len(titles)):
-        path = foundry._gradient_art(art.parent / f"followed_{index}.png", (460, 215),
-                                     (("#244c7e", "#65c5e8"), ("#663f8c", "#e67d9f"), ("#2c706d", "#c6dc72"),
-                                      ("#8a4b2a", "#f2b26b"))[index], index)
+        path = gradient_art(art.parent / f"followed_{index}.png", (460, 215),
+                            (("#244c7e", "#65c5e8"), ("#663f8c", "#e67d9f"), ("#2c706d", "#c6dc72"),
+                             ("#8a4b2a", "#f2b26b"))[index], index)
         paths.append(str(path))
     snapshot = FollowedNewsSnapshot("available", tuple(FollowedNewsStory(
         appid=10000 + n, gid=str(90000 + n), title=title, published_at=1762400000 - 3600 * n, feed_name="News",
@@ -557,11 +558,11 @@ def main(argv: list[str] | None = None) -> int:
     configure_quick_graphics(backend="opengl", reason="card-surface-capture")   # its subject: a hidden GL texture
     app = QGuiApplication(["card-surface-capture"])
     del app
-    from tools import onboarding_preview_foundry as foundry
+    from rendering.quick.widgets.sample_content import track_art
     from tools import surface_material_capture as smc
 
     with artifact_paths.scratch("card_surface_capture") as scratch:
-        art = foundry._gradient_art(scratch / "media_art.png", (480, 480), ("#27336e", "#e7678a"), 1)
+        art = track_art(scratch / "media_art.png")
         smc.activate_theme(args.theme)
         only = set(args.only or ())
         bars = render_visualizer_bars(art) if not args.media_controls and (not only or "visualizer" in only) else {}

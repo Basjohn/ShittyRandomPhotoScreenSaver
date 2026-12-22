@@ -454,12 +454,14 @@ def create_quick_display_unit(
     interaction_mode_enabled: bool = False,
     custom_layout_active_provider: Callable[[], bool] | None = None,
     adapters: Sequence[OrdinaryFamilyAdapter] | None = None,
+    widget_runtime_manager: Any | None = None,
 ) -> QuickDisplayUnit:
     """Construct one display's full Quick destination chain.
 
     The runtime's cross-display Ctrl seam is bound to ``ctrl_coordinator`` so this
     generation publishes only its own Ctrl contribution while receiving pushed
     authoritative global-held truth. The key is ``(runtime_generation, screen_index)``.
+    ``widget_runtime_manager`` replaces the display's own (Theme Studio's preview, which feeds made-up content).
     """
 
     ctrl_key = (int(runtime_generation), int(screen_index))
@@ -472,6 +474,7 @@ def create_quick_display_unit(
         interaction_mode_enabled=bool(interaction_mode_enabled),
         custom_layout_active_provider=custom_layout_active_provider,
         ctrl_state_publisher=ctrl_coordinator.publisher_for(ctrl_key),
+        widget_runtime_manager=widget_runtime_manager,
     )
     ctrl_coordinator.subscribe(
         ctrl_key,
