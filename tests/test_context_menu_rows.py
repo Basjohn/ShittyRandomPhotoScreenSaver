@@ -244,7 +244,7 @@ def paused_manager(qt_app, settings_manager):
     from engine import display_manager as dm
 
     manager = bare_display_manager(settings_manager=settings_manager, _runtime_generation=1,
-                                   _quick_custom_layout_owner=SimpleNamespace(is_active=False, can_start=lambda: True))
+                                   _quick_custom_layout_owner=SimpleNamespace(is_active=False, is_editing=False))
     manager.attach_pause_owner(bound_pause_owner(manager))
 
     def menu():
@@ -284,6 +284,17 @@ def test_the_pause_row_never_ends_the_settings_pause_and_does_nothing_without_an
     assert PAUSE_SETTINGS_SESSION in owner.reasons and owner.paused
     manager._pause_owner = None
     assert _pause_row(paused_manager.menu()).enabled is False
+
+
+def test_the_pause_row_never_discards_an_open_edit(paused_manager):
+    """A pause cancels an open Edit unsaved, so the row does nothing there, as P does."""
+    manager, owner, parent = paused_manager.manager, paused_manager.owner, QObject()
+    before = paused_manager.menu()
+    manager._quick_custom_layout_owner = SimpleNamespace(is_active=True, is_editing=True)
+    assert _pause_row(paused_manager.menu()).enabled is False
+    model = _asked(manager, before, parent)
+    assert model.open_at(1.0, 1.0) and model.requestAction(PAUSE_ACTION, "", True) is False
+    assert not owner.paused
 
 
 def test_the_menus_follow_every_change_of_the_pause_rows_answer_and_nothing_else(paused_manager, monkeypatch):

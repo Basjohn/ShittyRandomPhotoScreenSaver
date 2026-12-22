@@ -264,10 +264,11 @@ def _fullscreen_edit_open(manager: Any) -> bool:
 
 
 def _pause_menu_row(manager: Any) -> tuple[bool, bool]:
-    """The menu's Pause row: whether it does anything (not while the Settings session holds the pause), and whether it
-    resumes (PAUSED's own answer) instead of pausing."""
+    """The menu's Pause row: whether it does anything (P's own refusals: not while the Settings session holds the pause,
+    nor in Edit, whose draft a pause would discard), and whether it resumes (PAUSED's own answer) instead of pausing."""
     available = (getattr(manager, "_pause_owner", None) is not None and not manager._retired
-                 and PAUSE_SETTINGS_SESSION not in manager._pause_state.reasons)
+                 and PAUSE_SETTINGS_SESSION not in manager._pause_state.reasons
+                 and not getattr(getattr(manager, "_quick_custom_layout_owner", None), "is_editing", False))
     return available, available and manager._paused_click_resumes()
 
 

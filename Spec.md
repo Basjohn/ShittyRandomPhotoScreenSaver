@@ -770,6 +770,22 @@ folder when the user ever chose one, else `Pictures/SRPSS Collections`. The firs
 `sources.folders`; the engine marks this one write as its own so the running sources and prefetch are not rebuilt (the
 image is already in rotation). No timer, poll, extra size or cache change is involved.
 
+**What the right-click menu holds.** Its rows and their order are one table, `core/settings/context_menu_rows.py`:
+Images | Change Transition, Change Visualizer, Select Preset, Select Layout Slot | Settings, Edit Widget Layout (Save,
+Cancel and Reset while editing), Pause | Background Dimming, Interaction Mode | Exit Screensaver. Settings → Layout →
+Context Menu turns each row on or off; `input.context_menu_hidden_rows` stores the ids turned **off**, so a row added
+later shows by default and an unknown id is kept. `build_quick_context_menu_entries` is the one composition: a hidden
+row leaves no entry and so no action to ask for, a submenu with nothing to pick is left out, a separator stands only
+between two sections that show something, and with every row off a right click opens nothing. Keys, glyphs and action
+owners do not change. The preview beside the checkboxes paints the same entries: both sides take the settings' share
+of the facts from `rendering/quick/context_menu_facts.py`; it holds no action.
+
+- **Pause** is P's toggle (`DisplayManager._toggle_user_pause`): it reads Resume while a user or auto pause holds, and
+  is disabled while Settings holds the pause and in Edit, whose draft a pause would discard.
+- **Select Layout Slot** lists the saved slots with the widgets each shows and loads one through the number keys' own
+  `_load_layout_slot`; it is disabled in Fullscreen Edit. No slot is marked as current: nothing records which one was
+  loaded.
+
 Each display's retained context menu (`rendering/quick/context_menu.py::QuickContextMenuModel`) always holds the
 current rows, but a hidden menu tells QML only when it next opens: `replace_entries` on a hidden menu marks the rows
 stale and `open_at` publishes them before it shows. An open menu updates at once. A Visualizer mode change therefore
