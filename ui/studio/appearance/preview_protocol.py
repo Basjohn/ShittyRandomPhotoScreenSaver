@@ -17,7 +17,7 @@ import json
 import struct
 from typing import Any, Final
 
-from ui.studio.appearance.preview_views import BACKDROPS, preview_view
+from ui.studio.appearance.preview_views import BACKDROPS, REST, preview_view
 
 _LENGTH: Final = struct.Struct(">I")
 #: A theme document is about 60 KB; anything far beyond is not one of these messages.
@@ -71,8 +71,9 @@ def _whole(value: Any, name: str, least: int, most: int) -> int:
 
 @dataclass(frozen=True, slots=True)
 class ViewRequest:
-    """What the stage shows: ``width`` x ``height`` device pixels of ``page`` of ``view``, on a screen of ``dpr`` device
-    pixels to a logical one, over the ``backdrop`` photograph. ``serial`` counts the Studio's requests."""
+    """What the stage shows: ``width`` x ``height`` device pixels of ``page`` of ``view`` with its controls in ``state``, on
+    a screen of ``dpr`` device pixels to a logical one, over the ``backdrop`` photograph. ``serial`` counts the Studio's
+    requests."""
 
     serial: int
     view: str
@@ -81,6 +82,7 @@ class ViewRequest:
     height: int
     dpr: float
     backdrop: str
+    state: str = REST
 
     def to_message(self) -> dict[str, Any]:
         return {"op": "view", **asdict(self)}
@@ -91,14 +93,14 @@ class ViewRequest:
             view = preview_view(str(message["view"]))
             page = view.page(str(message["page"]))
             dpr = float(message["dpr"])
-            backdrop = str(message["backdrop"])
+            backdrop, state = str(message["backdrop"]), str(message["state"])
             serial, width, height = message["serial"], message["width"], message["height"]
         except (KeyError, TypeError, ValueError) as error:
             raise ProtocolError(f"not a view request: {error}") from None
-        if not 0.5 <= dpr <= 8.0 or backdrop not in BACKDROPS:
-            raise ProtocolError(f"not a view request: dpr {dpr!r}, backdrop {backdrop!r}")
+        if not 0.5 <= dpr <= 8.0 or backdrop not in BACKDROPS or state not in view.states:
+            raise ProtocolError(f"not a view request: dpr {dpr!r}, backdrop {backdrop!r}, state {state!r}")
         return cls(_whole(serial, "serial", 0, 2**53), view.view_id, page.page_id,
-                   _whole(width, "width", 1, MOST_PIXELS), _whole(height, "height", 1, MOST_PIXELS), dpr, backdrop)
+                   _whole(width, "width", 1, MOST_PIXELS), _whole(height, "height", 1, MOST_PIXELS), dpr, backdrop, state)
 
 
 @dataclass(frozen=True, slots=True)
@@ -151,8 +153,8 @@ class Search:
 @dataclass(frozen=True, slots=True)
 class Finding:
     """The answer to a search lies in the block, a byte a pixel: 0, or n for ``parts[n - 1]`` (for a search of parts 1,
-    whichever it is). ``view`` and ``page``: the picture it is about, the stage's or, where that shows nothing of the
-    parts, another; "" when none does, and then nothing lies there."""
+    whichever it is). ``view``, ``page`` and ``state``: the picture it is about, the stage's or, where that shows nothing of
+    the parts, another; "" when none does, and then nothing lies there."""
 
     ticket: int
     serial: int
@@ -162,6 +164,7 @@ class Finding:
     width: int
     height: int
     parts: tuple[str, ...]
+    state: str = REST
 
     @property
     def size(self) -> int:
@@ -172,17 +175,17 @@ class Finding:
 
     @classmethod
     def from_message(cls, message: Mapping[str, Any]) -> "Finding":
-        view, page = message.get("view"), message.get("page")
+        view, page, state = message.get("view"), message.get("page"), message.get("state")
         try:
-            known = page == "" or preview_view(str(view)).page(str(page)) is not None
+            known = page == "" or (preview_view(str(view)).page(str(page)) and state in preview_view(str(view)).states)
         except ValueError:
             known = False
         if not known:
-            raise ProtocolError(f"found something on {view!r}, {page!r}")
+            raise ProtocolError(f"found something on {view!r}, {page!r}, {state!r}")
         return cls(_whole(message.get("ticket"), "ticket", 0, 2**53), _whole(message.get("serial"), "serial", 0, 2**53),
                    _whole(message.get("revision"), "revision", 0, 2**53), str(view), str(page),
                    _whole(message.get("width"), "width", 1, MOST_PIXELS),
-                   _whole(message.get("height"), "height", 1, MOST_PIXELS), _words(message.get("parts"), "parts"))
+                   _whole(message.get("height"), "height", 1, MOST_PIXELS), _words(message.get("parts"), "parts"), str(state))
 
 
 __all__ = ["Finding", "FrameNotice", "MOST_PIXELS", "ProtocolError", "Search", "Unpacker", "ViewRequest", "pack"]

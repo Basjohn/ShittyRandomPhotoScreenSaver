@@ -26,6 +26,11 @@ EditorShell {
         }
     }
 
+    component StageLabel: Text {
+        color: shell.cDim; font.pixelSize: shell.fontBase - 1
+        height: 26; verticalAlignment: Text.AlignVCenter; rightPadding: 2
+    }
+
     // Header -------------------------------------------------------------------------
     Rectangle {
         id: header
@@ -80,10 +85,12 @@ EditorShell {
             surfaceColor: shell.cPanelFill; strokeColor: shell.cOutline; surfaceTopColor: shell.cPanelFillTop
             shadowColor: shell.cShadow; shadowX: shell.shadowX; shadowY: shell.shadowY
         }
-        Row {                           // what the stage shows of this view
+        Flow {                          // what the stage shows of this view
             id: pageRow
             objectName: "stagePages"
-            x: 14; y: 9
+            anchors.left: parent.left; anchors.leftMargin: 14
+            anchors.right: pick.left; anchors.rightMargin: 14
+            y: 9
             spacing: 8
             Repeater {
                 model: studio.pages
@@ -91,28 +98,20 @@ EditorShell {
                                  onPicked: studio.setPage(modelData.id) }
             }
         }
-        Row {                           // what it stands on
+        StudioButton {
+            id: pick
+            objectName: "pickButton"
             anchors.right: parent.right; anchors.rightMargin: 14
-            y: 9
-            spacing: 8
-            StudioButton { objectName: "pickButton"; icon: "target"; iconSize: 15; text: "Pick a Part"
-                           textSize: shell.fontBase - 1; height: 26
-                           checked: studio.picking; enabledState: stage.live && studio.previewStopped === ""
-                           tip: "Point at the stage to see which part of the theme is there, and click to edit it"
-                           onClicked: studio.setPicking(!studio.picking) }
-            Item { width: 6; height: 1 }
-            Text { text: "Behind It"; color: shell.cDim; font.pixelSize: shell.fontBase - 1
-                   anchors.verticalCenter: parent.verticalCenter }
-            Repeater {
-                model: studio.backdrops
-                delegate: Chip { objectName: "backdropChip"; text: modelData.title; selected: studio.backdrop === modelData.id
-                                 onPicked: studio.setBackdrop(modelData.id) }
-            }
+            y: 9; height: 26
+            icon: "target"; iconSize: 15; text: "Pick a Part"; textSize: shell.fontBase - 1
+            checked: studio.picking; enabledState: stage.live && studio.previewStopped === ""
+            tip: "Point at the stage to see which part of the theme is there, and click to edit it"
+            onClicked: studio.setPicking(!studio.picking)
         }
         Item {
             id: well
-            x: 10; y: 44
-            width: parent.width - 20; height: parent.height - y - 10
+            x: 10; y: pageRow.y + pageRow.height + 9
+            width: parent.width - 20; height: looks.y - y - 9
             StudioFrame { z: -2; anchors.fill: parent; radius: 8; strokeWidth: shell.cardBorder
                           surfaceColor: shell.cViewport; strokeColor: shell.cOutlineSoft }
             PreviewStage {
@@ -144,6 +143,37 @@ EditorShell {
                 }
             }
         }
+        Item {                          // how it shows it
+            id: looks
+            anchors.left: parent.left; anchors.leftMargin: 14
+            anchors.right: parent.right; anchors.rightMargin: 14
+            anchors.bottom: parent.bottom; anchors.bottomMargin: 9
+            height: 26
+            Row {
+                objectName: "stageStates"
+                spacing: 8
+                visible: opacity > 0
+                opacity: studio.states.length > 0 ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: 180 } }
+                StageLabel { text: "Controls" }
+                Repeater {
+                    model: studio.states
+                    delegate: Chip { objectName: "stateChip"; text: modelData.title; selected: studio.state === modelData.id
+                                     onPicked: studio.setState(modelData.id) }
+                }
+            }
+            Row {
+                anchors.right: parent.right
+                spacing: 8
+                StageLabel { text: "Behind It" }
+                Repeater {
+                    model: studio.backdrops
+                    delegate: Chip { objectName: "backdropChip"; text: modelData.title
+                                     selected: studio.backdrop === modelData.id
+                                     onPicked: studio.setBackdrop(modelData.id) }
+                }
+            }
+        }
     }
 
     ThemePanel {
@@ -164,6 +194,7 @@ EditorShell {
                    ["target", "Pick a Part", "Point at the stage to see which part is there; click to edit it"],
                    ["eye", "Show", "Light the selected part, or every place of the selected colour, on the stage"],
                    ["view", "Page chips", "Show another page or set of cards of this view"],
+                   ["button", "Controls", "Show every control as it is under the pointer, pressed or disabled"],
                    ["sun", "Behind It", "Put a dark or a bright photograph behind the surfaces"],
                    ["undo", "Ctrl+Z / Ctrl+Y", "Undo and redo"]]
     }

@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any, Final
 
-from ui.studio.appearance.parts import COLOUR, GRADIENT, PARTS, SHADOW, WINDOW_MATERIAL, resolved
+from ui.studio.appearance.parts import COLOUR, ELSEWHERE, GRADIENT, ONLY_WHEN, PARTS, SHADOW, WINDOW_MATERIAL, resolved
 from ui.studio.appearance.preview_views import VIEWS, preview_view
 from ui.studio.appearance.spotlight import PartsMap, spotlight
 
@@ -120,6 +120,9 @@ class Locator:
         self.set_picking(False)
         scope = preview_view(self._c.bridge.workspace_id).scope
         parts = tuple(key for key in parts if PARTS[key].scope == scope) or parts
+        if parts and all(part in ELSEWHERE for part in parts):
+            self._c.bridge.notify(self._nowhere(parts))
+            return
         if self._c.link is not None and self._c.stage is not None and parts:
             self._ask(("parts", parts), parts, "Looking for it…")
 
@@ -138,8 +141,8 @@ class Locator:
                 bridge.notify(self._nowhere(asked[1]))
                 return
             view = next(view for view in VIEWS if view.view_id == finding.view)
-            self._waiting_light = (self._c.view_key(view.view_id, finding.page), finding.labels > 0)
-            bridge.open_page(view.view_id, finding.page)
+            self._waiting_light = (self._c.view_key(view.view_id, finding.page, finding.state), finding.labels > 0)
+            bridge.open_page(view.view_id, finding.page, finding.state)
             self.on_shown(self._c.shown_key)
             return
         self._maps.pop(asked, None)
@@ -154,7 +157,11 @@ class Locator:
     @staticmethod
     def _nowhere(parts: tuple[str, ...]) -> str:
         what = PARTS[parts[0]].full_title if len(parts) == 1 else "This colour"
-        return f"{what} does not show on any of these pages."
+        when = {next((when for end, when in ONLY_WHEN.items() if part.endswith(end)), "") for part in parts}
+        if len(when) == 1 and "" not in when:
+            return f"{what} shows only {when.pop()}."
+        places = {ELSEWHERE.get(part, "") for part in parts} - {""}
+        return f"{what} shows {' and '.join(sorted(places))}." if places else f"{what} does not show on any of these pages."
 
     # what happens on the stage ---------------------------------------------------------------------------------------------------
     def on_changed(self) -> None:

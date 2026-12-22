@@ -27,6 +27,7 @@ from core.logging.logger import get_logger
 from ui.studio.appearance.preview_protocol import (
     Finding, FrameNotice, ProtocolError, Search, Unpacker, ViewRequest, pack,
 )
+from ui.studio.appearance.preview_views import REST
 
 logger = get_logger(__name__)
 
@@ -84,6 +85,7 @@ class PreviewFinding:
 
     view: str
     page: str
+    state: str
     labels: Any
     parts: tuple[str, ...]
 
@@ -171,12 +173,13 @@ class PreviewLink(QObject):
         logger.info("[THEME_STUDIO] preview process %d started", pid)
 
     # what the Studio asks ------------------------------------------------------------------------------------------------
-    def open_view(self, *, view: str, page: str, width: int, height: int, dpr: float, backdrop: str) -> None:
+    def open_view(self, *, view: str, page: str, width: int, height: int, dpr: float, backdrop: str, state: str = REST
+                  ) -> None:
         """The stage shows this from now on (the newest call wins)."""
         if self._closed:
             return
         self._serial += 1
-        self._wanted = ViewRequest(self._serial, view, page, int(width), int(height), float(dpr), backdrop)
+        self._wanted = ViewRequest(self._serial, view, page, int(width), int(height), float(dpr), backdrop, state)
         self._send_view()
 
     def set_theme(self, payload: Callable[[], dict[str, Any]]) -> None:
@@ -318,7 +321,7 @@ class PreviewLink(QObject):
             self._send_search()                             # about a picture that is gone: once more, about this one
             return
         self._search = None
-        self.found.emit(PreviewFinding(finding.view, finding.page, labels, finding.parts))
+        self.found.emit(PreviewFinding(finding.view, finding.page, finding.state, labels, finding.parts))
 
     # the end ----------------------------------------------------------------------------------------------------------------
     def _on_output(self) -> None:

@@ -17,7 +17,8 @@ import pytest
 from ui.appearance_theme import AppearanceTheme, SettingsScope, WidgetScope, appearance_to_payload
 from ui.settings_theme_spec import DEFAULT_DARK_SETTINGS_THEME, Rgba
 from ui.studio.appearance import preview_link as pl
-from ui.studio.appearance.preview_views import VIEWS
+from ui.studio.appearance.parts import COLOUR, PARTS, state_of
+from ui.studio.appearance.preview_views import DISABLED, HOVER, PRESSED, REST, VIEWS, preview_view
 from ui.widget_theme_spec import DEFAULT_DARK_WIDGET_THEME, WIDGET_THEME_CORE_COLOR_ROLES
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -46,6 +47,14 @@ def share(frame, colour: tuple) -> float:
     return float(((lengths > 40.0) & (alike > 0.985 * lengths)).mean())
 
 
+def apart(one, other) -> float:
+    """The share of the pixels that differ. A few levels do not count: where a letter lies in the scene graph's glyph
+    texture depends on what was written before it, and its edges are rounded there."""
+    first, second = (np.frombuffer(image.constBits(), np.uint8).reshape(image.height(), image.width(), 4).astype(int)
+                     for image in (one, other))
+    return float((np.abs(first - second).max(axis=2) > 4).mean())
+
+
 class Preview:
     """A link and what it said, driven by the test's own loop."""
 
@@ -66,9 +75,9 @@ class Preview:
             QCoreApplication.processEvents(QEventLoop.ProcessEventsFlag.AllEvents, 20)
             time.sleep(0.002)
 
-    def stage(self, view: str, page: str, size: tuple = STAGE, dpr: float = 1.0, backdrop: str = "dark"):
+    def stage(self, view: str, page: str, size: tuple = STAGE, dpr: float = 1.0, backdrop: str = "dark", state: str = REST):
         """The settled picture of a view."""
-        self.link.open_view(view=view, page=page, width=size[0], height=size[1], dpr=dpr, backdrop=backdrop)
+        self.link.open_view(view=view, page=page, width=size[0], height=size[1], dpr=dpr, backdrop=backdrop, state=state)
         asked = self.link._serial
         return self.settled(lambda frame: frame.request.serial == asked)
 
@@ -151,6 +160,34 @@ def test_a_theme_change_reaches_the_drawn_pixels(preview, view, page):
     assert share(after, GREEN) == pytest.approx(share(before, PINK), abs=0.03) and share(after, PINK) < 0.005
 
 
+STATE_COLOURS = {HOVER: (240, 150, 20), PRESSED: (20, 160, 240), DISABLED: (160, 60, 230)}
+
+
+#: A share of the picture that is a few pixels which happen to change to the colour.
+NONE = 0.0002
+
+
+def test_each_state_draws_its_own_colours_and_leaves_every_page_as_it_was(preview):
+    theme = a_theme(PINK, PINK)
+    for key, part in PARTS.items():
+        if key.startswith("settings.colors.") and part.kind == COLOUR and state_of(key) in STATE_COLOURS:
+            theme["settings"]["colors"][key.removeprefix("settings.colors.")] = [*STATE_COLOURS[state_of(key)], 255]
+    preview.restyle(theme)
+    seen = dict.fromkeys(STATE_COLOURS, 0)
+    beside = {PRESSED: {HOVER}}                      # what cannot be pressed is only under the pointer
+    for page in preview_view("settings").pages:
+        rest = preview.stage("settings", page.page_id)
+        for state in STATE_COLOURS:
+            used = preview.stage("settings", page.page_id, state=state)
+            shares = {other: share(used, colour) - share(rest, colour) for other, colour in STATE_COLOURS.items()}
+            seen[state] += shares[state] > NONE
+            others = STATE_COLOURS.keys() - {state} - beside.get(state, set())
+            assert all(shares[other] < NONE for other in others), (page, state, shares)
+            again = preview.stage("settings", page.page_id)
+            assert again.image == rest.image, (page, state)
+    assert min(seen.values()) > len(preview_view("settings").pages) / 2, seen
+
+
 def test_a_page_that_was_away_during_a_theme_change_comes_back_in_the_new_theme(preview):
     """The pages not shown are out of the window, so that a colour being dragged costs one page."""
     preview.restyle(a_theme(PINK, PINK))
@@ -159,9 +196,17 @@ def test_a_page_that_was_away_during_a_theme_change_comes_back_in_the_new_theme(
     preview.restyle(a_theme(GREEN, GREEN))
     back = preview.stage("settings", "accessibility")
     assert share(back, GREEN) > 0.05 and share(back, PINK) < 0.005
-    preview.stage("settings", "display")
+    preview.stage("settings", "general")
     again = preview.stage("settings", "accessibility")
     assert bytes(again.image.constBits()) == bytes(back.image.constBits())
+
+
+def test_widgets_wear_the_theme_after_settings_was_opened_too(preview):
+    """One process has one active theme of each kind, and the Settings window puts its own profile's on when it is built."""
+    preview.restyle(a_theme(GREEN, GREEN))
+    preview.stage("cards", "everyday")
+    preview.stage("settings", "themes")
+    assert share(preview.stage("cards", "news"), GREEN) > 0.05
 
 
 def test_settings_stands_on_the_photograph_which_is_blurred_only_behind_the_window(preview):
@@ -212,7 +257,7 @@ def test_a_map_names_the_part_that_paints_a_pixel_and_the_theme_is_drawn_again_a
     assert (labels[plain] == parts.index(part) + 1).mean() > 0.9
     drawn = len(preview.frames)
     after = preview.restyle(a_theme(PINK, PINK))
-    assert len(preview.frames) > drawn and after.image == before.image
+    assert len(preview.frames) > drawn and apart(after.image, before.image) == 0.0
 
 
 def test_a_part_is_found_where_it_is_and_on_the_page_that_shows_it(preview):

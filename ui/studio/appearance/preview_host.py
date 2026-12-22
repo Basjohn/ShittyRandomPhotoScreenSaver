@@ -30,12 +30,19 @@ SETTLE_STEP_MS: Final = 33
 logger = logging.getLogger("ui.studio.appearance.preview_host")
 
 
+def sample_settings(folder: str) -> dict[str, Any]:
+    """What the preview's own profile holds: its sources, so that nothing asks for some and the Sources page has a list.
+    Nothing is fetched from them (``preview_settings._PreviewDialog``)."""
+    return {"sources.folders": [folder],
+            "sources.rss_feeds": ["https://example.com/wallpapers.rss", "https://example.org/photographs/feed"]}
+
+
 def _build_host(start: Mapping[str, Any]) -> Any:
     from PySide6.QtCore import QObject, QTimer
     from PySide6.QtNetwork import QLocalSocket
 
     from ui.studio.appearance.preview_protocol import Finding, FrameNotice, Search, Unpacker, ViewRequest, pack
-    from ui.studio.appearance.preview_views import DISPLAY, VIEWS, preview_view
+    from ui.studio.appearance.preview_views import DISPLAY, REST, VIEWS, preview_view
 
     class PreviewHost(QObject):
         """The process's one owner: the socket, the surfaces built so far and what is on the stage."""
@@ -157,12 +164,12 @@ def _build_host(start: Mapping[str, Any]) -> Any:
                 memory.close()
 
         # drawing -------------------------------------------------------------------------------------------------------
-        def _surface(self, request: ViewRequest) -> Any:
+        def _surface(self, request: ViewRequest) -> tuple[Any, bool]:
+            """What draws ``request``, in the newest theme and with its page open; whether it had to open it."""
             owner = preview_view(request.view).owner
             surface = self._built(owner)
             self._style(owner)
-            surface.show_page(request)
-            return surface
+            return surface, surface.show_page(request)
 
         def _style(self, owner: str) -> None:
             from ui.appearance_theme import appearance_from_payload
@@ -179,8 +186,7 @@ def _build_host(start: Mapping[str, Any]) -> Any:
                     from core.settings.settings_manager import SettingsManager
 
                     self._settings = SettingsManager(application="theme-preview", storage_base_dir=Path(start["profile"]))
-                    # A profile that has its sources: no first-run questions, nothing to download.
-                    self._settings.set_many({"sources.folders": [str(start["profile"])], "sources.rss_feeds": []})
+                    self._settings.set_many(sample_settings(str(start["profile"])))
                 if owner == DISPLAY:
                     from ui.studio.appearance.preview_display import DisplayPreview
 
@@ -213,17 +219,27 @@ def _build_host(start: Mapping[str, Any]) -> Any:
 
             owner = preview_view(request.view).owner
             surface = self._built(owner)
-            surface.apply_theme(draft_theme(values, "searched"))
+            slow = surface.apply_theme(draft_theme(values, "searched"))
             self._drawn_theme[owner] = -1                   # the next frame of it is drawn with the draft again
-            surface.show_page(request)
+            slow |= surface.show_page(request) and surface.COMES_IN_SLOWLY
             yield
-            image = surface.frame(request)
-            return np.frombuffer(image.constBits(), np.uint8).reshape(image.height(), image.width(), 4).copy()
+
+            def drawn() -> Any:
+                image = surface.frame(request)
+                return np.frombuffer(image.constBits(), np.uint8).reshape(image.height(), image.width(), 4).copy()
+
+            pixels, since = drawn(), time.monotonic()
+            while slow and (waited := time.monotonic() - since) < SETTLE_MOST_S:
+                yield
+                before, pixels = pixels, drawn()
+                if waited >= SETTLE_LEAST_S and not surface.unsettled() and np.array_equal(before, pixels):
+                    break
+            return pixels
 
         def _start_search(self, search: Search) -> Any:
             from ui.appearance_theme import appearance_from_payload
-            from ui.studio.appearance.draft import draft_values
-            from ui.studio.appearance.parts import PARTS
+            from ui.studio.appearance.draft import draft_values, split_key
+            from ui.studio.appearance.parts import PARTS, state_of
             from ui.studio.appearance.preview_search import find_parts, map_parts
 
             request, values = self._request, draft_values(appearance_from_payload(self._theme))
@@ -231,11 +247,16 @@ def _build_host(start: Mapping[str, Any]) -> Any:
             if not search.parts:
                 return map_parts(self._draw_values, request, values, shown.scope)
             scope = PARTS[search.parts[0]].scope
-            requests = [request, *(replace(request, view=view.view_id, page=page.page_id)
-                                   for view in sorted(VIEWS, key=lambda view: view is not shown) for page in view.pages
-                                   if view.scope == scope and (view.view_id, page.page_id) != (request.view, request.page))]
-            return find_parts(self._draw_values, requests if shown.scope == scope else requests[1:], values, search.parts,
-                              on_stage=request)
+            # The picture on the stage first, then every page in the state the parts are of, the likeliest first.
+            states = dict.fromkeys(state_of(key) for key in search.parts)
+            roles = [split_key(key)[1] for key in search.parts]
+            others = [replace(request, view=view.view_id, page=page.page_id, state=state if state in view.states else REST)
+                      for state in states for view in sorted(VIEWS, key=lambda view: view is not shown)
+                      if view.scope == scope
+                      for page in sorted(view.pages, key=lambda page: (-max(map(page.suits, roles)),
+                                                                       page.page_id != request.page))]
+            requests = dict.fromkeys([request, *others] if shown.scope == scope else others)
+            return find_parts(self._draw_values, tuple(requests), values, search.parts, on_stage=request)
 
         def _search_on(self) -> None:
             search, request = self._search, self._request
@@ -258,9 +279,9 @@ def _build_host(start: Mapping[str, Any]) -> Any:
                 self._search_turn.start()
                 return
             self._search = self._work = None
-            view, page = (found.view, found.page) if found is not None else ("", "")
-            self._answer = (Finding(search.ticket, request.serial, self._revision, view, page, request.width,
-                                    request.height, tuple(parts)), b"" if labels is None else labels.astype("u1").tobytes())
+            view, page, state = (found.view, found.page, found.state) if found is not None else ("", "", REST)
+            self._answer = (Finding(search.ticket, request.serial, self._revision, view, page, request.width, request.height,
+                                    tuple(parts), state), b"" if labels is None else labels.astype("u1").tobytes())
             self._schedule()
 
         def _give_answer(self) -> None:
@@ -271,7 +292,9 @@ def _build_host(start: Mapping[str, Any]) -> Any:
             self._memory.buf[:finding.size] = labels
             self._waiting = True
             self._say(finding.to_message())
-            self._surface(self._request)                    # the draft and its page again: what comes next is an edit of it
+            # The draft and its page again: what comes next is an edit of it. A page that had to be opened again comes in anew.
+            _surface, opened = self._surface(self._request)
+            self._due = self._due or opened
 
         # ahead of requests -----------------------------------------------------------------------------------------------
         def _plan_ahead(self) -> None:
@@ -286,7 +309,7 @@ def _build_host(start: Mapping[str, Any]) -> Any:
 
         def _open_ahead(self, view: Any) -> None:
             if view.owner not in self._drawn_theme:         # else it was asked for meanwhile
-                self._surface(replace(self._request, view=view.view_id, page=view.pages[0].page_id))
+                self._surface(replace(self._request, view=view.view_id, page=view.pages[0].page_id, state=view.states[0]))
 
         def _work_ahead(self) -> None:
             if not self._ahead or self._due or not self._settled() or self._search is not None:
@@ -309,7 +332,7 @@ def _build_host(start: Mapping[str, Any]) -> Any:
             due, self._due = self._due, False
             revision = self._revision
             try:
-                surface = self._surface(request)
+                surface, _opened = self._surface(request)
                 image = surface.frame(request)
                 quiet = not surface.unsettled()
             except Exception as error:

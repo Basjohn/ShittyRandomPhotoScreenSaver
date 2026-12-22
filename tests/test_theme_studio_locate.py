@@ -4,6 +4,8 @@ The searches run on small pictures drawn here; ``test_theme_studio_preview.py`` 
 """
 from __future__ import annotations
 
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
@@ -13,7 +15,7 @@ from ui.studio.appearance import draft as d
 from ui.studio.appearance.parts import COLOUR, GRADIENT, PARTS, SHADOW, resolved
 from ui.studio.appearance.preview_link import PreviewFinding
 from ui.studio.appearance.preview_search import CODE_WORDS, find_parts, map_parts
-from ui.studio.appearance.preview_views import preview_view
+from ui.studio.appearance.preview_views import HOVER, PRESSED, REST, preview_view
 from ui.studio.appearance.spotlight import PartsMap, spotlight
 
 CARD, TITLE = "widgets.colors.card.background", "widgets.colors.header.text"
@@ -66,7 +68,9 @@ class Drawing:
 
 def test_the_code_words_stay_apart_and_fit_a_byte():
     assert len(set(CODE_WORDS)) == len(CODE_WORDS) <= 255
-    assert min(bin(one ^ other).count("1") for at, one in enumerate(CODE_WORDS) for other in CODE_WORDS[:at]) >= 3
+    pictures = [tuple(word >> 3 * picture & 7 for picture in range(4)) for word in CODE_WORDS]
+    assert all(colour not in (0, 7) for word in pictures for colour in word), "neither black nor white"
+    assert min(sum(a != b for a, b in zip(one, other)) for at, one in enumerate(pictures) for other in pictures[:at]) >= 2
     for scope in ("settings", "widgets"):
         coloured = [part for part in PARTS.values() if part.scope == scope and part.kind in (COLOUR, SHADOW, GRADIENT)]
         assert len(coloured) < len(CODE_WORDS)
@@ -87,6 +91,25 @@ def test_a_map_names_what_paints_a_pixel_and_nothing_else():
     assert names(slice(40, 45), slice(10, 60)) == {""}, "two parts in like shares are neither"
     assert (labels[:12] > 0).mean() < 0.06, "a photograph is nobody's"
     assert (labels[50:55, 10:60] > 0).mean() == 0.0, "what has no colour of a theme is nobody's"
+
+
+@pytest.mark.parametrize("share", [0.05, 0.15, 0.3, 0.5, 0.7, 0.85, 0.95])
+def test_an_edge_belongs_to_one_of_its_sides_or_to_nobody(share):
+    """Whichever two parts meet: a line between them drawn at some scale is never a third one."""
+    parts = [key for key, part in PARTS.items() if part.scope == "settings" and part.kind == COLOUR]
+    now, sides = {**values(), **{key: [9, 9, 9, 255] for key in parts}}, np.array(range(len(parts)))
+
+    def draw(_page, values):
+        yield
+        colours = np.array([values[key] for key in parts], float)
+        return (colours[:, None] * (1 - share) + colours[None, :] * share).round().astype(np.uint8)
+
+    (labels, keys), _turns = ended(map_parts(draw, "page", now, "settings"))
+    number = np.array([keys.index(key) + 1 for key in parts])
+    third = (labels != 0) & (labels != number[:, None]) & (labels != number[None, :])
+    assert third.mean() < 0.01 and (labels[sides, sides] == number).all()
+    if share <= 0.15:
+        assert (labels == number[:, None]).mean() > 0.95
 
 
 def test_a_part_that_paints_nothing_is_not_in_the_map():
@@ -194,7 +217,7 @@ def a_map(shell, *parts: str) -> PreviewFinding:
     for at in range(len(parts)):
         labels[at * 100:at * 100 + 80] = at + 1
     page = shell.bridge
-    return PreviewFinding(page.workspace_id, page.page_id, labels, tuple(parts))
+    return PreviewFinding(page.workspace_id, page.page_id, page.state_id, labels, tuple(parts))
 
 
 @pytest.fixture
@@ -266,22 +289,59 @@ def test_a_chosen_part_is_shown_on_the_page_that_has_it(staged):
     before = staged.bridge.page_id
     elsewhere = next(page.page_id for page in preview_view(staged.bridge.workspace_id).pages if page.page_id != before)
     found = a_map(staged, SURFACE)
-    staged.link.found.emit(PreviewFinding(found.view, elsewhere, found.labels, found.parts))
+    staged.link.found.emit(replace(found, page=elsewhere))
     assert staged.bridge.page_id == elsewhere and not staged.bridge._spot["source"], "not before its page is there"
     staged.link.draw()
     staged.settle()
     assert staged.bridge._spot["source"] and staged.bridge._spot["passing"]
-    staged.link.found.emit(PreviewFinding(found.view, before, found.labels, found.parts))
+    staged.link.found.emit(replace(found, page=before))
     assert staged.bridge.page_id == elsewhere, "an answer nobody waits for changes nothing"
+
+
+def test_the_stage_shows_the_controls_in_the_state_the_chosen_part_is_of(staged):
+    asked = staged.link.asked
+    staged.bridge.selectPart("settings.colors.control.button.hover_surface")
+    assert asked[-1]["state"] == HOVER
+    staged.bridge.selectPart("settings.colors.control.button.pressed_surface")
+    assert asked[-1]["state"] == PRESSED
+    staged.bridge.selectPart(SURFACE)
+    assert asked[-1]["state"] == REST
+    staged.bridge.selectPart(CARD)
+    assert (asked[-1]["view"], asked[-1]["state"]) == ("cards", REST) and not staged.bridge._state_choices()
+
+
+def test_a_part_picked_in_a_state_leaves_the_stage_in_it(staged):
+    staged.bridge.setState(HOVER)
+    staged.link.draw()
+    staged.settle()
+    staged.controller.locator.set_picking(True)
+    staged.link.found.emit(a_map(staged, SURFACE))
+    asked = len(staged.link.asked)
+    staged.bridge.pickStage(5, 5)
+    assert staged.bridge.parts.selected == SURFACE and staged.bridge.state_id == HOVER and len(staged.link.asked) == asked
+
+
+def test_what_is_found_in_another_state_is_shown_in_it(staged):
+    hover = "settings.colors.control.button.hover_surface"
+    staged.bridge.selectPart(hover)
+    staged.bridge.setState(REST)
+    staged.link.draw()
+    staged.settle()
+    staged.bridge.showPlaces()
+    staged.link.found.emit(replace(a_map(staged, hover), state=HOVER))
+    assert staged.bridge.state_id == HOVER and not staged.bridge._spot["source"]
+    staged.link.draw()
+    staged.settle()
+    assert staged.bridge._spot["source"]
 
 
 def test_a_part_no_page_shows_is_said_and_so_is_a_search_that_failed(staged):
     staged.bridge.selectPart(SURFACE)
     staged.bridge.showPlaces()
-    staged.link.found.emit(PreviewFinding("", "", None, (SURFACE,)))
+    staged.link.found.emit(PreviewFinding("", "", REST, None, (SURFACE,)))
     assert PARTS[SURFACE].full_title in staged.bridge._message and not staged.bridge._searching
     staged.controller.locator.set_picking(True)
-    staged.link.found.emit(PreviewFinding("", "", None, ()))
+    staged.link.found.emit(PreviewFinding("", "", REST, None, ()))
     assert not staged.controller.locator.picking and "search" in staged.bridge._message
 
 

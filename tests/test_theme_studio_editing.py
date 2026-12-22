@@ -16,7 +16,7 @@ from ui.appearance_roles import SETTINGS_ROLES, WIDGET_ROLES, resolve_roles
 from ui.settings_theme_spec import GradientStop, GradientStyle, Rgba
 from ui.studio.appearance import draft as d
 from ui.studio.appearance.colour_sets import colour_sets
-from ui.studio.appearance.parts import CARD, DEFAULT, INHERITED, OWN, PARTS, resolved
+from ui.studio.appearance.parts import CARD, DEFAULT, ELSEWHERE, INHERITED, OWN, PARTS, WITHOUT_EFFECT, resolved
 from ui.studio.session import StudioEditSession
 
 FILL = "widgets.colors.header.fill"
@@ -74,7 +74,8 @@ def rows(bridge, kind: str) -> dict[str, dict]:
 # the parts --------------------------------------------------------------------------------------------------------------------
 
 def test_every_part_of_a_theme_is_listed_once_under_a_name_of_its_own():
-    assert set(PARTS) == d.KEYS - {d.NAME}
+    assert set(PARTS) == d.KEYS - {d.NAME} - WITHOUT_EFFECT
+    assert WITHOUT_EFFECT < d.KEYS and set(ELSEWHERE) < set(PARTS)
     named = [(part.bucket.bucket_id, part.group, part.title) for part in PARTS.values()]
     assert len(set(named)) == len(named)
     assert all(part.title.strip() and "_" not in part.title and "." not in part.title for part in PARTS.values())

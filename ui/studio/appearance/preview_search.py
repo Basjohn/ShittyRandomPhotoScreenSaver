@@ -4,16 +4,17 @@ Nothing states which role paints which pixel: the product's own surfaces decide 
 view with other values than the draft's to its surface, ends its turn (``yield``: the surface lays itself out, and a
 request that arrived is never kept waiting) and returns the pixels; both searches are such generators too.
 
-* ``map_parts`` names the topmost part of every pixel at once. Every part of the view has a code word of twelve bits, and
-  is drawn in four pictures in the plain colour three of its bits make (one a channel): a pixel's colours through the
-  pictures spell the word of what paints it. The words differ in three bits at least and none makes the same colour four
-  times, so a pixel that is nobody's (a photograph, several parts in like shares) hardly ever spells one.
+* ``map_parts`` names the topmost part of every pixel at once. Every part of the view is drawn in four pictures, in each in
+  one of the six colours that have a channel full and one empty: a pixel's colours through the pictures spell the word of
+  what paints it. Two words differ in two pictures at least and none is one colour four times, so a pixel that is nobody's
+  hardly ever spells one: not a photograph's, which stays as it is, nor an edge's, which is some of both its sides.
 * ``find_parts`` draws the parts asked for unmistakably different: what changes is where they are, whatever kind of
   value they have.
 """
 from __future__ import annotations
 
 from collections.abc import Callable, Generator, Mapping, Sequence
+from itertools import product
 from typing import Any, Final
 
 import numpy as np
@@ -27,24 +28,24 @@ Turns = Generator[None, None, Any]
 Draw = Callable[[Any, Mapping[str, Any]], Turns]                # (view request, draft values) -> rows of RGBA
 
 _PICTURES: Final = 4
-_BITS: Final = 3 * _PICTURES
+#: The six colours, a bit a channel.
+_COLOURS: Final = range(1, 7)
 #: A picture's channels are read between its own darkest and lightest one, for the product may lighten a colour or lay it
-#: on thinly; below this range (of 255) they are one grey, dark or light.
+#: on thinly; below this range (of 255) it shows no colour.
 _FLAT: Final = 40
-#: How far from the middle a channel must be to be on or off, a share of the range: of the picture's own, and of a grey's.
-_CLEAR, _CLEAR_GREY = 0.18, 0.08
+#: How far from the middle of the range a channel must be to be full or empty, a share of it.
+_CLEAR: Final = 0.18
+#: What paints a pixel does so as strongly in every picture: the least range of the four, a share of the greatest.
+_EVEN: Final = 0.6
 
 
 def _code_words() -> tuple[int, ...]:
-    """Every usable word: eight free bits and the four of a Hamming code that keeps any two apart."""
+    """Every usable word, three bits a picture: any three colours, and a fourth that says what they add up to."""
     words = []
-    for number in range(256):
-        bit = [number >> at & 1 for at in range(8)]
-        checks = (bit[0] ^ bit[1] ^ bit[3] ^ bit[4] ^ bit[6], bit[0] ^ bit[2] ^ bit[3] ^ bit[5] ^ bit[6],
-                  bit[1] ^ bit[2] ^ bit[3] ^ bit[7], bit[4] ^ bit[5] ^ bit[6] ^ bit[7])
-        word = number | sum(check << 8 + at for at, check in enumerate(checks))
-        if len({word >> 3 * picture & 7 for picture in range(_PICTURES)}) > 1:
-            words.append(word)
+    for first, second, third in product(range(6), repeat=3):
+        colours = [_COLOURS[at] for at in (first, second, third, (first + second + third) % 6)]
+        if len(set(colours)) > 1:
+            words.append(sum(colour << 3 * picture for picture, colour in enumerate(colours)))
     return tuple(words)
 
 
@@ -86,14 +87,18 @@ def _plainer(key: str) -> Any:
     return {MATERIAL: "normal", BIAS: role.high}.get(part.kind)
 
 
-def _read(pixels: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """(the three bits a coded picture's pixel shows, whether it shows them clearly)."""
-    values = pixels[:, :, :3].astype(np.float32)
-    low, high = values.min(axis=2, keepdims=True), values.max(axis=2, keepdims=True)
-    grey = high - low < _FLAT
-    share = np.where(grey, values / 255.0, (values - low) / np.maximum(high - low, 1.0)) - 0.5
-    bits = ((share > 0) * np.array([1, 2, 4], np.uint16)).sum(axis=2, dtype=np.uint16)
-    return bits, (np.abs(share) >= np.where(grey, _CLEAR_GREY, _CLEAR)).all(axis=2)
+def _read(pixels: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """(the three bits a coded picture's pixel shows, whether it shows them clearly, between which range)."""
+    channels = [pixels[:, :, channel].astype(np.float32) for channel in range(3)]
+    low = np.minimum(np.minimum(channels[0], channels[1]), channels[2])
+    span = np.maximum(np.maximum(channels[0], channels[1]), channels[2]) - low
+    bits, clearly = np.zeros(span.shape, np.uint16), span >= _FLAT
+    middle, clear = low + span * 0.5, span * _CLEAR
+    for at, channel in enumerate(channels):
+        channel -= middle
+        bits |= (channel > 0).astype(np.uint16) << at
+        clearly &= np.abs(channel) >= clear
+    return bits, clearly, span
 
 
 def map_parts(draw: Draw, request: Any, values: Mapping[str, Any], scope: str) -> Turns:
@@ -105,17 +110,18 @@ def map_parts(draw: Draw, request: Any, values: Mapping[str, Any], scope: str) -
     assert len(keys) <= len(CODE_WORDS)
     plain = {key: value for key, part in PARTS.items() if part.scope == scope
              and (part.kind == WINDOW_MATERIAL or split_key(key)[0] in ROLES) and (value := _plainer(key)) is not None}
-    word, clear = None, None
+    word, clear, least, most = 0, True, np.inf, 0.0
     for picture in range(_PICTURES):
         coded = {}
         for at, key in enumerate(keys):
             colour = [255 * (CODE_WORDS[at] >> 3 * picture + channel & 1) for channel in range(3)]
             coded.update({_GLASS: [*colour, 255]} if key == material else {key: _painted(key, now[key], colour)})
-        bits, clearly = _read((yield from draw(request, {**values, **plain, **coded})))
-        word, clear = (bits, clearly) if word is None else (word | bits << 3 * picture, clear & clearly)
-    label = np.zeros(1 << _BITS, np.uint8)
+        bits, clearly, span = _read((yield from draw(request, {**values, **plain, **coded})))
+        word, clear = word | bits << 3 * picture, clear & clearly
+        least, most = np.minimum(least, span), np.maximum(most, span)
+    label = np.zeros(1 << 3 * _PICTURES, np.uint8)
     label[list(CODE_WORDS[:len(keys)])] = range(1, len(keys) + 1)
-    return np.where(clear, label[word], 0).astype(np.uint8), keys
+    return np.where(clear & (least >= most * _EVEN), label[word], 0).astype(np.uint8), keys
 
 
 # where parts are --------------------------------------------------------------------------------------------------------------

@@ -6,7 +6,8 @@ display's ``WidgetRuntimeManager``: every family resolves, is admitted and laid 
 handed a ``SampleService`` where the product hands a provider. ``publish`` then gives each model its content through the
 model's own provider callback.
 
-A module that owns credentials or a network client is never imported here (the picture builder refuses such an import).
+A module that owns credentials or a network client is not imported here for the picture builder's cards (it refuses such
+an import); the shapes of a Steam library's news come from one, and only the Theme Studio's preview draws those.
 """
 from __future__ import annotations
 
@@ -50,11 +51,22 @@ STORIES: Final = (
     ("story-6", "Volunteers restore a century-old lighthouse", "Coast Weekly", ("#3b2f5c", "#c79ad8")),
 )
 
+#: game, title, picture colours
+FOLLOWED: Final = (
+    ("Hades II", "Patch 1.2: The Night Market opens", ("#244c7e", "#65c5e8")),
+    ("Outer Wilds", "Anniversary soundtrack", ("#663f8c", "#e67d9f")),
+    ("Limbus Company", "Season 6 roadmap", ("#2c706d", "#c6dc72")),
+    ("Factorio", "Space Age hotfix 2.0.21", ("#8a4b2a", "#f2b26b")),
+)
+
 
 # Pictures ---------------------------------------------------------------------------------------------------------------
 def gradient_art(path: Path, size: tuple[int, int], stops: tuple[str, str], motif: int) -> Path:
-    """A synthetic artwork thumbnail; never a real cover, photo or person."""
+    """A synthetic artwork thumbnail; never a real cover, photo or person. One that is there is left alone: a card may be
+    reading it."""
 
+    if path.exists():
+        return path
     from PySide6.QtCore import QPointF, Qt
     from PySide6.QtGui import QColor, QImage, QLinearGradient, QPainter, QRadialGradient
 
@@ -91,8 +103,10 @@ def track_art(path: Path, size: int = 480) -> Path:
 
 
 def avatar_art(path: Path, stops: tuple[str, str]) -> Path:
-    """A synthetic portrait silhouette; deliberately not any real identity."""
+    """A synthetic portrait silhouette; deliberately not any real identity. One that is there is left alone."""
 
+    if path.exists():
+        return path
     from PySide6.QtCore import QRectF, Qt
     from PySide6.QtGui import QColor, QImage, QLinearGradient, QPainter
 
@@ -223,6 +237,64 @@ def friend_pulse_content(art_dir: Path, capacity: int) -> tuple[Any, Any]:
         friend_action_identities={entry.identity_fingerprint for entry in snapshot.entries})
 
 
+def steam_art(path: Path, accent: str, size: tuple[int, int] = (360, 504)) -> Any:
+    """A game's picture, as the Steam cards are given one: decoded."""
+    from PySide6.QtGui import QImage
+
+    return QImage(str(gradient_art(path, size, (accent, "#10141c"), 2)))
+
+
+def abandonment_content(art_dir: Path) -> Any:
+    from widgets.steam_abandonment_preparation import AbandonmentPreparedPresentation
+    from widgets.steam_card_models import SteamCardField, SteamCardViewModel
+
+    card = SteamCardViewModel(
+        card_id="abandonment_issues", appid=753640, header="Abandonment Issues", title="Outer Wilds",
+        subtitle="You Don't Even Remember Buying This One Do You?", metric_label="Last Visit",
+        metric_value="18 MONTHS AGO", status="BACKLOG 03/19", accent="#de9d58",
+        fields=(SteamCardField("playtime", "Played", "18h"),
+                SteamCardField("achievements", "Achievements", "7 / 31"),
+                SteamCardField("last_unlock", "Last Unlock", "14 MONTHS AGO"),
+                SteamCardField("last_played", "Last Played", "14/02/2025")))
+    path = art_dir / "abandonment_art.png"
+    return AbandonmentPreparedPresentation(model=card, artwork=steam_art(path, "#8e4f2d"), artwork_identity=str(path),
+                                           desaturation_bucket=0)
+
+
+def achievement_content(art_dir: Path, *, connected: bool = True) -> Any:
+    """``connected`` False: what the card shows of its cache while Steam wants signing in again."""
+    from widgets.steam_achievement_preparation import AchievementPulsePreparedPresentation
+    from widgets.steam_card_models import SteamCardField, SteamCardViewModel, with_stale_connection_info
+
+    card = SteamCardViewModel(
+        card_id="achievement_pulse", appid=367520, header="Achievement Pulse", title="Hollow Knight", subtitle="",
+        metric_label="Unlocked", metric_value="42/63", status="Most Recent", accent="#c7d5e0",
+        fields=(SteamCardField("total", "Total", "67%"), SteamCardField("playtime", "Playtime", "42h"),
+                SteamCardField("previous", "Previous", "Outer Wilds"),
+                SteamCardField("source", "Source", "Steam", False), SteamCardField("selected", "Selected", "Recent", False)),
+        latest_unlocks=("Charmed", "Falsehood", "Passing of the Age"))
+    if not connected:
+        card = with_stale_connection_info(card, cache_age_seconds=3 * 86400.0)
+    path, latest = art_dir / "achievement_art.png", art_dir / "achievement_latest.png"
+    return AchievementPulsePreparedPresentation(
+        model=card, artwork=steam_art(path, "#357ea7"), artwork_identity=str(path), artwork_key="sample",
+        latest_artwork=steam_art(latest, "#be802d", (720, 344)), latest_artwork_identity=str(latest),
+        latest_artwork_key="sample-unlock")
+
+
+def followed_news(art_dir: Path) -> Any:
+    from core.steam.games_followed_source import FollowedNewsSnapshot, FollowedNewsStory
+
+    published = int(time.time())
+    return FollowedNewsSnapshot("available", tuple(FollowedNewsStory(
+        appid=10000 + at, gid=str(90000 + at), title=title, published_at=published - 3600 * (at + 1), feed_name="News",
+        action_available=True, game_name=game, preview="A short preview of what the story says.",
+        article_url=f"https://store.steampowered.com/news/app/{10000 + at}/view/{80000 + at}")
+        for at, (game, title, _stops) in enumerate(FOLLOWED)), followed_count=42, checked_count=len(FOLLOWED),
+        artwork_paths=tuple(str(gradient_art(art_dir / f"followed_{at}.png", (460, 215), stops, at))
+                            for at, (_game, _title, stops) in enumerate(FOLLOWED)))
+
+
 def system_stats_snapshot() -> Any:
     from core.system_stats.source import CpuRamSample
 
@@ -231,17 +303,19 @@ def system_stats_snapshot() -> Any:
         2.4 * 1024**2, 310.0 * 1024))
 
 
-def feed_result(art_dir: Path) -> Any:
+def feed_result(art_dir: Path, first: int = 0) -> Any:
+    """``first``: the story it begins with, so that several feeds beside each other differ."""
     from core.feeds.models import FeedDocument, FeedHealth, FeedItem, FeedRefreshResult, FeedSnapshot
 
     # The runtime artwork cache hands the model file URIs (core.feeds.artwork).
     artwork = tuple((identity, gradient_art(art_dir / f"{identity}.png", (640, 360), stops, index).resolve().as_uri())
                     for index, (identity, _title, _publisher, stops) in enumerate(STORIES))
+    stories = STORIES[first:] + STORIES[:first]
     # Ages are relative to authoring time, so the card reads "2H AGO", not weeks.
     published = int(time.time())
     snapshot = FeedSnapshot(FeedDocument("World News", "https://news.invalid/", "rss", tuple(
         FeedItem(identity, title, summary="", author=publisher, published_at=published - 2400 * (index + 1))
-        for index, (identity, title, publisher, _stops) in enumerate(STORIES))), fetched_at=published)
+        for index, (identity, title, publisher, _stops) in enumerate(stories))), fetched_at=published)
     return FeedRefreshResult("available", snapshot, FeedHealth(), local_artwork_by_item=artwork)
 
 
@@ -323,6 +397,9 @@ class SampleService:
     def toggle_mute(self) -> bool:
         return True
 
+    def on_presentation_fade_complete(self) -> None:
+        return None
+
     def step_system_volume(self, _delta: float) -> float:
         return 0.5
 
@@ -340,10 +417,10 @@ class SampleService:
         return None
 
 
-#: The families this module has content for, by runtime service id.
+#: The families this module has content for, by runtime service id. Every feed shows the same stories.
 SAMPLED_SERVICE_IDS: Final = frozenset({
-    "reddit", "reddit2", "feeds_news_world", "weather", "media", "spotify_volume", "mute_button", "system_audio_osd",
-    "gmail", "friend_pulse", "system_stats",
+    "reddit", "reddit2", "weather", "media", "spotify_volume", "mute_button", "system_audio_osd", "gmail", "friend_pulse",
+    "achievement_pulse", "abandonment_issues", "steam_progress", "system_stats",
 })
 
 
@@ -356,7 +433,7 @@ class SampleRuntimeManager(WidgetRuntimeManager):
         self._art_dir = Path(art_dir)
 
     def _build_service(self, spec: Any, widget_id: str, widgets_config: Mapping[str, Any]) -> Any:
-        if widget_id not in SAMPLED_SERVICE_IDS:
+        if widget_id not in SAMPLED_SERVICE_IDS and not widget_id.startswith("feeds_"):
             return None                          # no content: the family is not presented (the product's own rule)
         if widget_id == "spotify_volume":
             media = widgets_config.get("media")
@@ -389,15 +466,27 @@ class SampleRuntimeManager(WidgetRuntimeManager):
             model.on_gmail_runtime_snapshot(gmail_snapshot())
         elif widget_id == "friend_pulse":
             model.on_friend_pulse_runtime_snapshot(*friend_pulse_content(self._art_dir, model.config.capacity))
+        elif widget_id == "achievement_pulse":
+            model.on_achievement_presentation(achievement_content(self._art_dir, connected=False), animate=False)
+            model.request_achievement_fade()     # it waits, unseen, for its content
+        elif widget_id == "abandonment_issues":
+            model.on_abandonment_presentation(abandonment_content(self._art_dir), animate=False)
+            model.request_abandonment_fade()
+        elif widget_id == "steam_progress":
+            model.on_games_followed_runtime_snapshot(followed_news(self._art_dir))
+        elif widget_id == "system_audio_osd":
+            model.on_system_mute_runtime_snapshot(system_volume_snapshot(1, 0.68))
         elif widget_id == "system_stats":
             model.on_system_stats_runtime_snapshot(system_stats_snapshot())
         elif widget_id.startswith("feeds_"):
-            model.on_feed_runtime_result(feed_result(self._art_dir), from_cache=False)
+            feeds = sorted(each for each in self._services if each.startswith("feeds_"))
+            model.on_feed_runtime_result(feed_result(self._art_dir, feeds.index(widget_id) % len(STORIES)), from_cache=False)
 
 
 __all__ = [
-    "FRIENDS", "SAMPLED_SERVICE_IDS", "SAMPLE_TIME", "SAMPLE_WEATHER", "STORIES", "SampleRuntimeManager",
-    "SampleService", "avatar_art", "feed_result", "friend_pulse_content", "gmail_snapshot", "gradient_art",
-    "media_snapshot", "media_volume_snapshot", "reddit_posts", "sample_now", "system_mute_snapshot",
-    "system_stats_snapshot", "system_volume_snapshot", "track_art", "unsettled_images",
+    "FOLLOWED", "FRIENDS", "SAMPLED_SERVICE_IDS", "SAMPLE_TIME", "SAMPLE_WEATHER", "STORIES", "SampleRuntimeManager",
+    "SampleService", "abandonment_content", "achievement_content", "avatar_art", "feed_result", "followed_news",
+    "friend_pulse_content", "gmail_snapshot", "gradient_art", "media_snapshot", "media_volume_snapshot", "reddit_posts",
+    "sample_now", "steam_art", "system_mute_snapshot", "system_stats_snapshot", "system_volume_snapshot", "track_art",
+    "unsettled_images",
 ]

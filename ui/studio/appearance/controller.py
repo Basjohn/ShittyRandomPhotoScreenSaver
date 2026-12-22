@@ -151,12 +151,12 @@ class AppearanceController(EditorController):
         """``view_key`` of the picture on the stage ("" before the first)."""
         return self._shown_key
 
-    def view_key(self, view: str, page: str) -> str:
-        return f"{view}/{page}/{self.bridge.backdrop_id}"
+    def view_key(self, view: str, page: str, state: str) -> str:
+        return f"{view}/{page}/{state}/{self.bridge.backdrop_id}"
 
     def wanted_key(self) -> str:
         """``view_key`` of what the bridge says the stage shows."""
-        return self.view_key(self.bridge.workspace_id, self.bridge.page_id)
+        return self.view_key(self.bridge.workspace_id, self.bridge.page_id, self.bridge.state_id)
 
     def show_view(self) -> None:
         """Ask for what the bridge says the stage shows, at the stage's size."""
@@ -166,7 +166,7 @@ class AppearanceController(EditorController):
         width, height, dpr = self._stage
         bridge = self.bridge
         self.link.open_view(view=bridge.workspace_id, page=bridge.page_id, width=width, height=height, dpr=dpr,
-                            backdrop=bridge.backdrop_id)
+                            backdrop=bridge.backdrop_id, state=bridge.state_id)
         self.locator.on_changed()
         if self.wanted_key() != self._shown_key:
             bridge.set_stage(busy="Preparing the preview…")
@@ -175,7 +175,7 @@ class AppearanceController(EditorController):
         if self.state not in ("opening", "presented"):
             return
         request = frame.request
-        key = f"{request.view}/{request.page}/{request.backdrop}"           # as ``view_key``
+        key = f"{request.view}/{request.page}/{request.state}/{request.backdrop}"           # as ``view_key``
         self.bridge.show_frame({
             "source": self.images.publish(frame.image), "key": key,
             "pixelWidth": request.width, "pixelHeight": request.height,

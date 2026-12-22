@@ -14,6 +14,7 @@ from typing import Any, Final
 
 from ui.appearance_roles import DEFAULT_SETTINGS_VALUES, DEFAULT_WIDGET_VALUES
 from ui.studio.appearance.draft import BACKDROP, COLOURS, GRADIENTS, KEYS, NAME, ROLES, SHADOWS, SPARSE, split_key
+from ui.studio.appearance.preview_views import DISABLED, HOVER, PRESSED, REST
 from ui.widget_visual_roles import WIDGET_VISUAL_ROLE_PARENTS
 
 SETTINGS_SCOPE: Final = "settings"
@@ -56,7 +57,7 @@ _PLACES: Final = (
         "colors.content": "Window", "colors.chrome": "Window", "shadows.shell": "Window",
         "colors.window.titlebar": "Title Bar", "shadows.text.title": "Title Bar",
     }),
-    (SETTINGS_SCOPE, "Text", "text", {"colors.text": "", "roles.text": "", "shadows.text": ""}),
+    (SETTINGS_SCOPE, "Text", "text", {"colors.text": "", "roles.text": "", "shadows.text": "", "colors.control.checkbox": ""}),
     (SETTINGS_SCOPE, "Navigation", "menu", {
         "colors.navigation.sidebar": "Side Bar", "colors.navigation.tab": "Page Buttons",
         "shadows.navigation.tab": "Page Buttons", "colors.navigation.subtab": "Pills",
@@ -66,16 +67,12 @@ _PLACES: Final = (
         "shadows.bucket.closed": "Closed Buckets", "colors.bucket.open": "Open Buckets", "shadows.bucket.open": "Open Buckets",
     }),
     (SETTINGS_SCOPE, "Buttons", "button", {
-        "colors.control.button": "Buttons", "shadows.button": "Buttons", "colors.control.ghost_action": "Quiet Buttons",
+        "colors.control.button": "Buttons", "shadows.button": "Buttons", "colors.control.ghost_action": "Buttons",
         "colors.control.setup_action": "Setup Buttons", "colors.control.mode": "Mode Buttons",
     }),
     (SETTINGS_SCOPE, "Fields & Lists", "edit", {
         "colors.control.input": "Fields", "shadows.input": "Fields", "colors.control.stepper": "Field Arrows",
-        "colors.control.list": "Lists", "colors.combo.popup": "Open Lists", "shadows.scrollbar": "Scroll Bars",
-    }),
-    (SETTINGS_SCOPE, "Check Boxes", "check", {
-        "colors.control.checkbox": "Label", "colors.control.checkbox.indicator": "Empty Box",
-        "colors.control.checkbox.checked": "Checked Box",
+        "colors.control.list": "Lists", "colors.combo.popup": "Open Lists",
     }),
     (SETTINGS_SCOPE, "Sliders", "slider", {
         "colors.slider": "Slider", "colors.slider.groove": "Groove", "gradients.slider.groove": "Groove",
@@ -84,8 +81,8 @@ _PLACES: Final = (
     }),
     (SETTINGS_SCOPE, "Popups & Tooltips", "speech", {
         "colors.popup.container": "Popup", "shadows.popup": "Popup", "colors.popup": "Popup",
-        "colors.popup.button": "Popup Buttons", "colors.popup.input": "Popup Fields", "colors.popup.icon": "Popup Icons",
-        "colors.tooltip": "Tooltips", "colors.context.menu": "Menus", "colors.context.submenu": "Submenus",
+        "colors.popup.input": "Studio Fields", "colors.popup.icon": "Popup Icons",
+        "colors.tooltip": "Tooltips", "colors.context.menu": "Menus",
     }),
     (SETTINGS_SCOPE, "Colour Pickers", "palette", {
         "colors.swatch": "Colour Buttons", "colors.color_picker": "Colour Dialog", "colors.shadow.direction": "Shadow Direction",
@@ -146,19 +143,53 @@ _PLACES: Final = (
                                         "roles.overlay.control": "Controls"}),
 )
 
+_SETTINGS_COLOURS: Final = "settings.colors."
+_WIDGETS_COLOURS: Final = "widgets.colors."
+#: What the format of a theme has a place for and nothing SRPSS draws takes: a theme keeps what it says there, and nobody
+#: is asked for it. (Every control has another role by now; ``Docs/Tasks/SideDefects.md`` has each one's story.)
+WITHOUT_EFFECT: Final = frozenset({"settings.shadows.scrollbar", *(_WIDGETS_COLOURS + role for role in (
+    "gmail.action.hover", "media.mute.border", "media.mute.inner_border", "media.transport.separator",
+    "steam.panel.alt_surface", "steam.artwork.surface", "steam.artwork.stripe", "system_audio_osd.icon", "context.menu.disabled_text")), *(_SETTINGS_COLOURS + role for role in (
+    "chrome.size_grip", "text.helper_disabled", "panel.group.title_text", "slider.recommended_mark",
+    "control.ghost_action.surface", "control.ghost_action.hover_surface", "control.ghost_action.pressed_surface",
+    "control.ghost_action.disabled_surface", "control.ghost_action.border", "control.ghost_action.hover_border",
+    "control.ghost_action.text",
+    *(f"control.checkbox.{box}.{part}" for box in ("indicator", "checked")
+      for part in ("surface", "highlight_border", "right_shadow_border", "bottom_shadow_border")),
+    "popup.container.border", "popup.button.surface", "popup.button.hover_surface", "popup.button.pressed_surface",
+    "popup.button.border", "popup.button.text", "popup.input.surface", "popup.input.border", "popup.input.text",
+    "popup.icon.info", "popup.icon.question",
+    "context.submenu.surface", "context.submenu.selected_surface", "context.submenu.checked_surface", "context.submenu.border",
+    "context.submenu.text", "context.submenu.checked_text",
+    "color_picker.base", "color_picker.text", "color_picker.button", "color_picker.button_text"))})
+#: What no page of the stage shows, and where it is.
+ELSEWHERE: Final[Mapping[str, str]] = MappingProxyType({
+    _WIDGETS_COLOURS + "media.mute.muted_icon": "on the mute button while the sound is off"} | {
+    _SETTINGS_COLOURS + role: where for role, where in {
+    "panel.group.surface": "in Guided Setup and the Studio windows", "panel.group.text": "in Guided Setup",
+    "popup.input.focus_border": "in the Studio windows",
+    "sources.ratio.disabled_surface": "on the Sources page while only folders or only feeds are used",
+    "sources.ratio.disabled_border": "on the Sources page while only folders or only feeds are used",
+}.items()})
+#: What a page shows only in some themes, by how the key ends, and when.
+ONLY_WHEN: Final[Mapping[str, str]] = MappingProxyType({
+    ".guard": "behind a see-through surface", ".border.opacity": "with a see-through border",
+    ".progress.disc": "with a see-through card",
+})
+
 #: What a key is called where its own words would not say it.
 _NAMES: Final[Mapping[str, str]] = MappingProxyType({
     BACKDROP: "Material",
     "settings.colors.window.dialog_glass": "Surface", "settings.colors.window.titlebar.button.surface": "Button",
     "settings.roles.border.shown": "Borders", "settings.colors.content.surface": "Page Surface",
     "settings.colors.about.blurb.text": "Blurb", "settings.colors.about.hotkeys.text": "Hotkeys",
-    "settings.colors.chrome.outer_border": "Outer Border", "settings.colors.chrome.size_grip": "Size Grip",
+    "settings.colors.chrome.outer_border": "Outer Border", "settings.colors.control.checkbox.text": "Check Box Label",
     "settings.shadows.shell.panel": "Panel Shadow", "settings.shadows.text.title": "Title Shadow",
     "settings.shadows.text.page": "Page Title Shadow", "settings.shadows.text.section": "Section Title Shadow",
     "settings.roles.text.tone": "Tone", "settings.shadows.navigation.tab": "Shadow",
     "settings.shadows.panel.group": "Shadow", "settings.shadows.bucket.closed": "Shadow",
     "settings.shadows.bucket.open": "Shadow", "settings.shadows.button.pill": "Shadow",
-    "settings.shadows.input.spin_combo": "Shadow", "settings.shadows.scrollbar": "Shadow",
+    "settings.shadows.input.spin_combo": "Shadow",
     "settings.shadows.popup.dialog": "Shadow",
     "widgets.roles.border.shown": "Borders", "widgets.roles.text.tone": "Text Tone",
     "widgets.roles.card.guard": "Text Backing", "widgets.roles.header.guard": "Text Backing",
@@ -173,9 +204,12 @@ _NAMES: Final[Mapping[str, str]] = MappingProxyType({
 })
 #: State words of a role, in the order a control goes through them.
 _STATES: Final[Mapping[str, str]] = MappingProxyType({
-    "hover": "Hover", "focus": "Focused", "pressed": "Pressed", "active": "Held", "selected": "Selected",
+    "hover": "Hover", "focus": "Focused", "pressed": "Pressed", "active": "Last Moved", "selected": "Selected",
     "checked": "Checked", "read": "Read", "disabled": "Disabled",
 })
+#: Those of them the stage shows its controls in on request; in the others something always is.
+_SHOWN_IN: Final[Mapping[str, str]] = MappingProxyType({
+    "hover": HOVER, "focus": PRESSED, "pressed": PRESSED, "disabled": DISABLED})
 _NOUNS: Final = ("material", "opacity", "surface", "fill", "background", "border", "borders", "outline", "text", "start",
                  "middle", "end")
 
@@ -213,7 +247,7 @@ def _all_parts() -> dict[str, Part]:
         for start, group in starts.items():
             places[f"{scope}.{start}"] = (at, groups.index(group), bucket, group)
     found = []
-    for key in KEYS - {NAME}:
+    for key in KEYS - {NAME} - WITHOUT_EFFECT:
         start = key
         while start not in places:
             start, dot, _ = start.rpartition(".")
@@ -230,6 +264,12 @@ PARTS: Final[Mapping[str, Part]] = MappingProxyType(_all_parts())
 BUCKETS: Final[tuple[Bucket, ...]] = tuple(dict.fromkeys(part.bucket for part in PARTS.values()))
 
 
+def state_of(key: str) -> str:
+    """The state of the stage's controls that shows a part."""
+    words = key.replace(".", "_").split("_")
+    return next((state for word, state in _SHOWN_IN.items() if word in words), REST)
+
+
 # where a value comes from ------------------------------------------------------------------------------------------------------
 
 def _parent(key: str) -> str | None:
@@ -241,7 +281,7 @@ def _parent(key: str) -> str | None:
 
 
 PARENTS: Final[Mapping[str, str]] = MappingProxyType(
-    {key: parent for key in PARTS if (parent := _parent(key)) is not None})
+    {key: parent for key in sorted(KEYS) if (parent := _parent(key)) is not None})
 #: What inherits from a part directly, in the listed order.
 FOLLOWERS: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType(
     {parent: tuple(key for key in PARTS if PARENTS.get(key) == parent) for parent in set(PARENTS.values())})
@@ -296,6 +336,7 @@ def affected(keys: frozenset[str]) -> frozenset[str]:
     return frozenset(found)
 
 
-__all__ = ["BUCKETS", "Bucket", "CARD", "COLOUR", "DEFAULT", "FOLLOWERS", "GRADIENT", "INHERITED", "OWN", "PARENTS",
+__all__ = ["BUCKETS", "Bucket", "CARD", "COLOUR", "DEFAULT", "ELSEWHERE", "FOLLOWERS", "GRADIENT", "INHERITED", "ONLY_WHEN", "OWN", "PARENTS",
            "PARTS", "Part", "Resolved", "SCOPE_TITLES", "SETTINGS_SCOPE", "SHADOW", "WIDGETS_SCOPE", "WINDOW_MATERIAL",
-           "affected", "resolved"]
+           "WITHOUT_EFFECT",
+           "affected", "resolved", "state_of"]

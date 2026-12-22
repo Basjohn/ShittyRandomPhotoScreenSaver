@@ -5,6 +5,7 @@ Test-owned documents only; no process and no window is made here.
 from __future__ import annotations
 
 from dataclasses import replace
+from itertools import product
 
 import pytest
 
@@ -50,8 +51,8 @@ def test_anything_else_is_refused(stream):
 
 def test_a_view_request_and_a_frame_notice_arrive_as_they_were_sent():
     for view in VIEWS:
-        for page in view.pages:
-            request = ViewRequest(7, view.view_id, page.page_id, 1441, 803, 1.5, "bright")
+        for page, state in product(view.pages, view.states):
+            request = ViewRequest(7, view.view_id, page.page_id, 1441, 803, 1.5, "bright", state)
             assert ViewRequest.from_message(request.to_message()) == request
     notice = FrameNotice(7, 3, 1441, 803, True)
     assert FrameNotice.from_message(notice.to_message()) == notice and notice.size == 1441 * 803 * 4
@@ -61,14 +62,14 @@ def test_a_search_and_its_answer_arrive_as_they_were_sent():
     for search in (Search(3), Search(4, ("widgets.colors.card.background",))):
         assert Search.from_message(search.to_message()) == search
     page = VIEWS[0].pages[0].page_id
-    finding = Finding(4, 7, 3, VIEWS[0].view_id, page, 1441, 803, ("a", "b"))
+    finding = Finding(4, 7, 3, VIEWS[0].view_id, page, 1441, 803, ("a", "b"), VIEWS[0].states[-1])
     assert Finding.from_message(finding.to_message()) == finding and finding.size == 1441 * 803
     nowhere = Finding(4, 7, 3, "", "", 1441, 803, ("a",))
     assert Finding.from_message(nowhere.to_message()) == nowhere and nowhere.size == 0
 
 
 @pytest.mark.parametrize("wrong", [{"page": "nowhere"}, {"view": "somewhere"}, {"width": 0}, {"parts": "abc"}, {"parts": [1]},
-                                   {"ticket": -1}])
+                                   {"ticket": -1}, {"state": "asleep"}])
 def test_an_answer_about_nothing_known_is_refused(wrong):
     finding = Finding(4, 7, 3, VIEWS[0].view_id, VIEWS[0].pages[0].page_id, 100, 80, ("a",))
     with pytest.raises(ProtocolError):
@@ -76,7 +77,7 @@ def test_an_answer_about_nothing_known_is_refused(wrong):
 
 
 @pytest.mark.parametrize("wrong", [{"view": "somewhere"}, {"page": "nowhere"}, {"width": 0}, {"height": 10**6}, {"dpr": 0.0},
-                                   {"backdrop": "plaid"}, {"width": True}, {"serial": "7"}])
+                                   {"backdrop": "plaid"}, {"width": True}, {"serial": "7"}, {"state": "asleep"}])
 def test_a_view_that_cannot_be_drawn_is_refused_before_anything_draws(wrong):
     good = ViewRequest(1, VIEWS[0].view_id, VIEWS[0].pages[0].page_id, 100, 100, 1.0, "dark").to_message()
     with pytest.raises(ProtocolError):

@@ -12,8 +12,8 @@ from PySide6.QtCore import Property, QObject, Signal, Slot
 from ui.studio.appearance.colour_sets import colour_sets
 from ui.studio.appearance.inspector import ColoursPanel, PartsPanel, palette
 from ui.studio.appearance.part_fields import parse_hex
-from ui.studio.appearance.parts import PARTS
-from ui.studio.appearance.preview_views import BACKDROPS, VIEWS, preview_view
+from ui.studio.appearance.parts import PARTS, state_of
+from ui.studio.appearance.preview_views import BACKDROPS, STATE_TITLES, VIEWS, preview_view
 from ui.studio.appearance.row_list import RowList
 from ui.studio.editor_bridge import EditorBridge, attached
 
@@ -38,6 +38,7 @@ class AppearanceBridge(EditorBridge):
     def __init__(self, controller) -> None:
         super().__init__(controller)
         self._pages = {view.view_id: view.pages[0].page_id for view in VIEWS}
+        self._states = {view.view_id: view.states[0] for view in VIEWS}
         self._backdrop = BACKDROPS[0]
         self._frame: dict[str, Any] = {"source": ""}
         self._busy = ""
@@ -83,24 +84,38 @@ class AppearanceBridge(EditorBridge):
         return self._pages[self._workspace]
 
     @property
+    def state_id(self) -> str:
+        return self._states[self._workspace]
+
+    @property
     def backdrop_id(self) -> str:
         return self._backdrop
 
     pages = Property("QVariantList", lambda self: [{"id": page.page_id, "title": page.title}
                                                    for page in preview_view(self._workspace).pages], notify=viewChanged)
     page = Property(str, lambda self: self.page_id, notify=viewChanged)
+    #: How the controls of the view can be shown (none where they have but one way), and how they are.
+    states = Property("QVariantList", lambda self: self._state_choices(), notify=viewChanged)
+    state = Property(str, lambda self: self.state_id, notify=viewChanged)
     backdrops = Property("QVariantList", lambda self: [{"id": name, "title": name.title()} for name in BACKDROPS],
                          constant=True)
     backdrop = Property(str, lambda self: self._backdrop, notify=viewChanged)
 
+    def _state_choices(self) -> list[dict[str, str]]:
+        states = preview_view(self._workspace).states
+        return [{"id": state, "title": STATE_TITLES[state]} for state in states] if len(states) > 1 else []
+
     @Slot(str)
     @attached
     def setPage(self, page_id: str) -> None:
-        if page_id == self.page_id or page_id not in {page.page_id for page in preview_view(self._workspace).pages}:
-            return
-        self._pages[self._workspace] = page_id
-        self._c.show_view()
-        self.viewChanged.emit()
+        if page_id in {page.page_id for page in preview_view(self._workspace).pages}:
+            self.open_page(self._workspace, page_id, self.state_id)
+
+    @Slot(str)
+    @attached
+    def setState(self, state: str) -> None:
+        if state in preview_view(self._workspace).states:
+            self.open_page(self._workspace, self.page_id, state)
 
     @Slot(str)
     @attached
@@ -204,15 +219,20 @@ class AppearanceBridge(EditorBridge):
     @Slot(str)
     @attached
     def selectPart(self, key: str) -> None:
-        """Select a part wherever it is listed; the stage shows the surfaces its half of the theme draws."""
+        """Select a part wherever it is listed; the stage shows the surfaces its half of the theme draws, with their controls
+        in the state it is of."""
         if key not in PARTS:
             return
+        self._edit_part(key)
+        shown = preview_view(self._workspace)
+        view = shown if shown.scope == PARTS[key].scope else next(view for view in VIEWS if view.scope == PARTS[key].scope)
+        state = state_of(key)
+        self.open_page(view.view_id, self._pages[view.view_id], state if state in view.states else view.states[0])
+
+    def _edit_part(self, key: str) -> None:
         self.parts.reveal(key)
         self._panel = PARTS_PANEL
-        if preview_view(self._workspace).scope != PARTS[key].scope:
-            self.setWorkspace(next(view.view_id for view in VIEWS if view.scope == PARTS[key].scope))
-        else:
-            self._refresh_panel()
+        self._refresh_panel()
         self.panelChanged.emit()
 
     @Slot()
@@ -360,11 +380,13 @@ class AppearanceBridge(EditorBridge):
             self._searching = words
             self.stageChanged.emit()
 
-    def open_page(self, view_id: str, page_id: str) -> None:
-        if view_id == self._workspace:
-            self.setPage(page_id)
-        else:
-            self._pages[view_id] = page_id
+    def open_page(self, view_id: str, page_id: str, state: str) -> None:
+        if (page_id, state) != (self._pages[view_id], self._states[view_id]):
+            self._pages[view_id], self._states[view_id] = page_id, state
+            if view_id == self._workspace:
+                self._c.show_view()
+            self.viewChanged.emit()
+        if view_id != self._workspace:
             self.setWorkspace(view_id)
 
     @Slot(bool)
@@ -385,10 +407,10 @@ class AppearanceBridge(EditorBridge):
     @Slot(float, float)
     @attached
     def pickStage(self, x: float, y: float) -> None:
-        """A click on the stage while picking: the part there is the one to edit."""
+        """A click on the stage while picking: the part there is the one to edit, and the stage goes on showing it."""
         part = self._c.locator.pick(x, y)
         if part:
-            self.selectPart(part)
+            self._edit_part(part)
 
     @Slot()
     @attached

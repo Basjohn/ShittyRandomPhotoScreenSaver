@@ -4,11 +4,12 @@ No window is shown: the Studio's own shell renders in the native core's hidden h
 its stage is drawn by the production preview process (``ui.studio.appearance.preview_host``), started as the product
 starts it, in its own private profile. No profile is read and nothing is saved.
 
-Each view of ``--views`` (``view/page/backdrop``) is written as the whole Studio, after its frame stopped changing. A
-fourth word opens the side panel on something: a part's key, ``colours`` (the theme's colours, the most used one open),
+Each view of ``--views`` (``view/page/backdrop``, or ``view/page:state/backdrop`` for controls under the pointer, pressed or
+disabled) is written as the whole Studio, after its frame stopped changing. A fourth word opens the side panel on something:
+a part's key (the controls are then shown in that part's state), ``colours`` (the theme's colours, the most used one open),
 or ``<part>=#rrggbb`` (the part given that colour first); a fifth, ``show``, lights that on the stage. A fourth word
-``pick@X:Y`` points at the stage there (shares of its width and height) to pick a part. The Studio's chrome keeps ``--chrome``'s theme while the stage
-draws ``--theme``, as with a theme that is edited but not in use. A chrome with a native material is laid over Settings'
+``pick@X:Y`` points at the stage there (shares of its width and height) to pick a part. The Studio's chrome keeps
+``--chrome``'s theme while the stage draws ``--theme``, as with a theme that is edited but not in use. A chrome with a native material is laid over Settings'
 own stand-in for it (``ui.settings_material_underlay``): a hidden surface has no desktop behind it. ``timings.json``
 says how long the process, the first frame and each view took: to its first picture, and until nothing in it moved any
 more; and how many of the preview's pixels the window changed (none, when the stage is shown pixel for pixel).
@@ -162,20 +163,25 @@ def capture(output: Path, *, theme, chrome, views: list[tuple[str, ...]], dpr: f
     def arrived(frame) -> None:
         record["ms"].setdefault("first frame", since())
         newest[0] = frame
-        first.setdefault(f"{frame.request.view}/{frame.request.page}/{frame.request.backdrop}", time.perf_counter())
-        settled[0] = f"{frame.request.view}/{frame.request.page}/{frame.request.backdrop}" if frame.settled else None
+        shown = frame.request
+        key = controller.view_key(shown.view, shown.page, shown.state)
+        first.setdefault(key, time.perf_counter())
+        settled[0] = key if frame.settled and shown.backdrop == bridge.backdrop_id else None
 
     controller.link.frame.connect(arrived)
     controller.link.refused.connect(lambda reason: failures.append(reason))
     output.mkdir(parents=True, exist_ok=True)
     try:
         for view, page, backdrop, *panel in views:
-            asked, key = time.perf_counter(), f"{view}/{page}/{backdrop}"
-            settled[0] = None if settled[0] != key else key
-            first.pop(key, None)
+            page, _is, state = page.partition(":")
+            asked = time.perf_counter()
             bridge.setWorkspace(view)
             bridge.setPage(page)
             bridge.setBackdrop(backdrop)
+            bridge.setState(state or bridge.states[0]["id"] if bridge.states else "")
+            key = controller.wanted_key()
+            settled[0] = None if settled[0] != key else key
+            first.pop(key, None)
             if not pump_until(surface, lambda: settled[0] == key or bool(failures) or controller.link is None, 60.0):
                 raise RuntimeError(f"{key} never settled")
             if failures or controller.link is None:
@@ -185,12 +191,13 @@ def capture(output: Path, *, theme, chrome, views: list[tuple[str, ...]], dpr: f
             if panel:
                 settled[0] = key if "=" not in panel[0] else None
                 open_panel(bridge, panel[0])
+                key = controller.wanted_key()                   # a part shows its own state
                 if not pump_until(surface, lambda: settled[0] == key, 60.0):
                     raise RuntimeError(f"{key} never settled with {panel[0]}")
                 light(controller, surface, panel)
             settle(surface, 0.7)                                # the shell's own fades
             opened = "_".join(panel).partition("=")[0].replace(".", "_").replace("@", "_").replace(":", "_") if panel else ""
-            path = output / ("_".join(filter(None, (view, page, backdrop, opened, f"{round(dpr * 100)}", tag))) + ".png")
+            path = output / ("_".join(filter(None, (view, page, state, backdrop, opened, f"{round(dpr * 100)}", tag))) + ".png")
             picture = composed(surface.grab(), (underlay.r, underlay.g, underlay.b))
             Image.fromarray(picture).save(path)
             if not bridge.property("spot")["source"]:

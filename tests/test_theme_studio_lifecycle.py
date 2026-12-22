@@ -209,11 +209,16 @@ def test_views_pages_and_backdrops_ask_for_what_they_show(themes):
         for page in view.pages:
             bridge.setPage(page.page_id)
             assert (link.asked[-1]["view"], link.asked[-1]["page"]) == (view.view_id, page.page_id)
+        for state in view.states:
+            bridge.setState(state)
+            assert (link.asked[-1]["page"], link.asked[-1]["state"]) == (page.page_id, state)
     first = VIEWS[0]
     bridge.setWorkspace(first.view_id)
-    assert link.asked[-1]["page"] == first.pages[-1].page_id              # each view keeps its page
+    assert link.asked[-1]["page"] == first.pages[-1].page_id              # each view keeps its page and its state
+    assert link.asked[-1]["state"] == first.states[-1]
     asked = len(link.asked)
     bridge.setPage("no such page")
+    bridge.setState("no such state")
     bridge.setPage(first.pages[-1].page_id)
     assert len(link.asked) == asked
 
