@@ -123,6 +123,7 @@ layout(location = 2) flat in vec4 vDye;
 layout(location = 3) flat in vec4 vGlow;
 layout(location = 4) flat in vec4 vState;
 layout(location = 5) flat in float vShown;
+layout(location = 6) flat in float vLead;
 layout(location=0) out vec4 FragColor;
 #ifdef SRPSS_NO_EMISSION
 vec4 Emission;
@@ -248,6 +249,9 @@ vec4 ballMiss(vec3 ray) {
     vec3 nearest=(from-dot(from,ray)*ray)/vBall.w;
     return vec4(nearest,length(nearest));
 }
+// The night is a little lighter above than below: a ball's outline is brightest at its crown and thins toward its
+// foot, so it reads as round. An even line all the way round reads as a flat ring.
+float crown(vec3 outward, vec3 up) { float high=0.5+0.5*dot(outward,up); return mix(0.30,1.25,high*high*(3.0-2.0*high)); }
 vec3 dyeAt(vec4 colour, float gradedShare) { return gradedShare>0.5?graded(colour.rgb,vBall.x):colour.rgb; }
 // A small round light on the ball's disc (radii), never finer than its pixels: a distant bead's dims, it does not
 // flicker.
@@ -342,10 +346,15 @@ void main() {
     body+=mix(dye,vec3(1.0),0.12)*lamp*gathered*(1.1+0.6*clarity);
     // Light caught along the rim, where the glass turns away: what makes it read as a ball of light and not a hole.
     float rim=pow(1.0-facing,3.0);
-    body+=colour*rim*(0.55+0.35*clarity);
+    float crowned=crown(normal,up);
+    body+=colour*rim*(0.55+0.35*clarity)*crowned;
     // Its own glow fills it from inside, strongest at the heart.
     vec3 glow=glowLight();
     body+=glow*(0.06+0.16*facing*facing);
+    body*=mix(0.62,1.12,smoothstep(-0.9,0.7,dot(normal,up)));      // and it is darker toward its foot
+    // The leading bead carries a lit heart; its echoes are clear glass.
+    float core=1.0-facing;
+    body+=(mix(dye,vec3(1.0),0.45)*0.55+glow*0.45)*vLead*1.35*exp(-core*9.0);
     // Polish: small glints where light falls on the glass. One toward the strongest light; a finer one beside it, on
     // the side the light also comes from, while it comes along one line more than across it; one opposite while there
     // is light there too. So a bead shows one, two or three, and they move and go with the ribbons around it.
@@ -356,6 +365,10 @@ void main() {
     float opposite=dot(amounts,from.yxwz)/max(dot(from,vec4(1.0)),1e-4);
     vec3 polish=lamp*(3.4*glint(disc,toward*0.58,0.085,edge)+2.4*beside*glint(disc,second*0.80,0.05,edge)
                       +2.0*opposite/(opposite+0.35)*glint(disc,-toward*0.70,0.055,edge));
+    // Under even light (a bead on its own ribbon) none of those shows: one soft glint of its own light stays by its
+    // crown, as the others come up it goes.
+    polish+=mix(dye,vec3(1.0),0.6)*(1.0-oneSided*amount/(amount+0.12))
+           *(1.1*glint(disc,vec2(-0.34,0.52),0.15,edge)+0.9*glint(disc,vec2(-0.40,0.58),0.06,edge));
     vec3 surface=mix(body,sheen,fresnel)+polish;
     surface*=vState.x;
     vec3 hit=vBall.xyz+normal*vBall.w;
