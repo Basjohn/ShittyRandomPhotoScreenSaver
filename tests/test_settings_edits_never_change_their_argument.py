@@ -435,6 +435,9 @@ CASES = {
         lambda value: _fn("visualizer_view_orbit.resolve_visualizer_view_orbit")(value, {}, mode="sphere", values={
             key: value[key] for key in _fn("visualizer_view_orbit.get_visualizer_view_pose_keys")("sphere")
             if key in value})),
+    "border_choice_input_compat.bridge_border_choices": (
+        lambda s: {"ui": {"settings_borderless": True, "other": [1]}, "widgets": {"global": {"borderless": True}}},
+        lambda value: _fn("border_choice_input_compat.bridge_border_choices")(value)),
     "widget_opacity_base_input_compat.bridge_widget_opacity_base": (
         lambda s: {"widget_opacity_adjust": 0.2, "other": [1]},
         lambda value: _fn("widget_opacity_base_input_compat.bridge_widget_opacity_base")(value)),

@@ -552,7 +552,9 @@ def _apply_theme_to_widget(widget, theme: SettingsThemeSpec) -> bool:
     if not _is_live_qobject(widget):
         return False
 
-    widget.setStyleSheet(_build_settings_root_stylesheet(theme))
+    sheet = _build_settings_root_stylesheet(theme)
+    if widget.styleSheet() != sheet:            # the same one would restyle the whole window for nothing
+        widget.setStyleSheet(sheet)
     from ui.theme_typography import apply_settings_typography, apply_settings_tooltip_typography
     apply_settings_typography(widget, theme)
     apply_settings_tooltip_typography(theme)

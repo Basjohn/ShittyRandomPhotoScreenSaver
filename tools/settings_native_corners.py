@@ -527,7 +527,7 @@ def capture(label, material, dark_theme=None, light_theme=None, text_evidence=Fa
                 settings = SettingsManager(application="native_settings_corner_evidence", storage_base_dir=profile)
                 settings.set("sources.folders", [str(profile)])
                 settings.set("ui.last_tab_key", page)
-                settings.set("ui.settings_borderless", bool(borderless))
+                settings.set("ui.settings_borders", "borderless" if borderless else "bordered")
                 settings.set("appearance.selected_id", load_appearance_file(theme_path).theme_id)
                 activate_persisted_appearance(settings, ROOT / "themes")
                 if resolve_stored_appearance(settings).error:

@@ -289,7 +289,7 @@ OverlayWidget {
                     radius: 6.0
                     color: "transparent"
                     border.color: refreshHover.hovered && refreshTarget.canActivate
-                        ? "white" : redditRoot.redditModel.headerBorderColor
+                        ? redditRoot.hoverColor : redditRoot.redditModel.headerBorderColor
                     border.width: refreshHover.hovered && refreshTarget.canActivate
                         ? redditRoot.scaleAwareChildStrokeWidth(1.5, Math.min(
                             redditRoot.childWidthScale("refresh"),
@@ -310,6 +310,7 @@ OverlayWidget {
                     hovered: refreshHover.hovered
                     canActivate: refreshTarget.canActivate
                     glyphColor: redditRoot.redditModel.textColor
+                    hoverColor: redditRoot.hoverColor
                     fontFamily: redditRoot.redditModel.fontFamily
                     bold: true
                     shadowEnabled: redditRoot.redditModel.textShadowEnabled
@@ -526,7 +527,7 @@ OverlayWidget {
                     height: parent.height
                     text: postRow.postTitle
                     color: postHover.hovered && postRow.canActivate
-                        ? "white" : redditRoot.redditModel.textColor
+                        ? redditRoot.hoverColor : redditRoot.redditModel.textColor
                     font.family: redditRoot.redditModel.fontFamily
                     font.pointSize: redditRoot.redditModel.fontSize
                     font.weight: Font.DemiBold
@@ -550,7 +551,7 @@ OverlayWidget {
                         redditRoot.extentSeparatorThickness
                     )
                     color: postHover.hovered && postRow.canActivate
-                        ? "white" : redditRoot.redditModel.separatorColor
+                        ? redditRoot.hoverColor : redditRoot.redditModel.separatorColor
                 }
 
                 TapHandler {

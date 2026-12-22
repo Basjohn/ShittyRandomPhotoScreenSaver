@@ -31,6 +31,7 @@ from rendering.quick.column_rails import normalize_column_rails
 from rendering.widget_descriptors import get_widget_runtime_descriptor
 from core.settings.widget_capacity_policy import LIST_WIDGET_MAX_CAPACITY
 from rendering.quick.widgets.theme_projection import (
+    ReadsThemeColours,
     drawn_card_corners,
     resolve_soft_text_shadow,
     configured_rgba_override,
@@ -490,7 +491,8 @@ class GmailPresentationSnapshot:
 _MAX_HELD_EMAILS = LIST_WIDGET_MAX_CAPACITY
 
 
-class GmailPresentationModel(QObject):
+class GmailPresentationModel(ReadsThemeColours, QObject):
+    THEME_COLOURS = ("senderColor", "readSenderColor", "readSubjectColor", "timestampColor")
     stateChanged = Signal()
     customGeometryChanged = Signal()
     columnOrderChanged = Signal()  # Discrete rail reorder, independent of child/parent geometry.

@@ -20,13 +20,12 @@ from core.settings.stored_values import thaw
 from core.settings.widget_theme_input_compat import promote_legacy_widget_theme_state
 from ui.appearance_catalog import (
     BUILTIN_APPEARANCE_ID, CUSTOM_APPEARANCE_ID, USER_ID_PREFIX, AppearanceFolders, admit_user_appearance,
-    appearance_filename, appearance_folders,
+    appearance_filename, appearance_folders, user_appearance_file,
 )
-from ui.appearance_conversion import (
-    ConversionHeld, convert_snapshot, document_is_here, placed_document, save_user_document, user_document,
-)
+from ui.appearance_conversion import ConversionHeld, convert_snapshot
 from ui.appearance_older_themes import OLDER_SETTINGS_KEYS, OLDER_WIDGET_ROOT
 from ui.appearance_theme import appearance_from_json, appearance_to_text, load_appearance_file
+from ui.appearance_user_files import document_is_here, placed_document, save_user_document, user_document, user_folder
 
 logger = get_logger(__name__)
 
@@ -62,10 +61,7 @@ def outgoing_snapshot(settings, snapshot: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _user_document(settings, theme_id: str):
-    folder = appearance_folders(settings).user
-    if folder is None:
-        raise OSError("this profile has no folder for the user's own themes")
-    return load_appearance_file(folder / appearance_filename(theme_id))
+    return load_appearance_file(user_appearance_file(user_folder(settings), theme_id))
 
 
 def _is_here(folders: AppearanceFolders, theme_id: str) -> bool:

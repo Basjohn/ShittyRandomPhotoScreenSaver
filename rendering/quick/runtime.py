@@ -95,6 +95,7 @@ class QuickDisplayRuntime(QObject):
         interaction_mode_enabled: bool = False,
         ctrl_state_publisher: Callable[[bool], None] | None = None,
         custom_layout_active_provider: Callable[[], bool] | None = None,
+        widget_runtime_manager: WidgetRuntimeManager | None = None,
         parent: QObject | None = None,
     ) -> None:
         super().__init__(parent)
@@ -178,9 +179,10 @@ class QuickDisplayRuntime(QObject):
         # owner per display generation (H §7 cardinality). It is constructed
         # hostless; the per-display family presentation binder binds a registry
         # host and drives admission/service lifetimes through it. Never run a
-        # second neutral manager in parallel for this display.
+        # second neutral manager in parallel for this display. A caller may hand
+        # its own (Theme Studio's preview: made-up content, no provider).
         self._widget_runtime_manager: WidgetRuntimeManager | None = (
-            WidgetRuntimeManager()
+            widget_runtime_manager or WidgetRuntimeManager()
         )
         self._close_meta_calls_queued = False
         self._window_delete_queued = False

@@ -20,15 +20,15 @@ _RADIUS = re.compile(r"border-radius:\s*([0-9.]+)px")
 @pytest.fixture
 def borderless():
     QApplication.instance() or QApplication([])
-    from core.settings.surface_borders import project_settings_borderless, settings_borderless
+    from core.settings.surface_borders import BORDERLESS, THEME_BORDERS, project_settings_border_choice, stored_settings_border_choice
 
-    before = settings_borderless()
+    before = stored_settings_border_choice()
 
     def set_to(value: bool) -> None:
-        project_settings_borderless(value)
+        project_settings_border_choice(BORDERLESS if value else THEME_BORDERS)
 
     yield set_to
-    project_settings_borderless(before)
+    project_settings_border_choice(before)
 
 
 def test_the_radius_source_is_identity_when_bordered_and_rounder_when_borderless(borderless) -> None:

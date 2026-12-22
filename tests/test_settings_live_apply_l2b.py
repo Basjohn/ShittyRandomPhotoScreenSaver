@@ -585,8 +585,7 @@ def test_a_live_applied_family_equals_a_fresh_bind_of_the_same_store(qt_app, wid
         width = require_canonical_default("widgets.global.card_border_width_px")
         after = {widget_id: {"enabled": True}, "global": _global(card_border_width_px=float(width) + 3.0)}
     elif kind == "borderless":
-        latch = bool(require_canonical_default("widgets.global.borderless"))
-        after = {widget_id: {"enabled": True}, "global": _global(borderless=not latch)}
+        after = {widget_id: {"enabled": True}, "global": _global(borders="borderless")}
     else:
         leaves = ("color", "bg_color") if kind == "colours" else ("bg_opacity", "border_color", "border_opacity")
         after = {widget_id: {"enabled": True, **{leaf: _moved(widget_id, leaf) for leaf in leaves}}, "global": _global()}

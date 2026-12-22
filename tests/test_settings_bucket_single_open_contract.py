@@ -4,6 +4,9 @@ import ast
 import json
 from pathlib import Path
 
+from PySide6.QtCore import QRectF, Qt
+from PySide6.QtWidgets import QVBoxLayout, QWidget
+
 from core.settings.default_settings import DEFAULT_SETTINGS
 from core.settings.defaults import get_flat_defaults
 from core.settings.structured_roots import (
@@ -22,6 +25,9 @@ from core.settings.ui_bucket_state import (
     visualizer_bucket_scope,
     widget_bucket_scope,
 )
+
+from ui.tabs.shared_styles import build_bucket_toggle, set_bucket_toggle_checked
+from ui.widgets.control_shadow import apply_shadows_to_inputs
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -279,16 +285,34 @@ def test_structured_default_merge_does_not_materialize_sparse_bucket_maps() -> N
         }
     )
 
-def test_shared_bucket_helper_closes_peers_synchronously_without_timer() -> None:
-    source = (ROOT / "ui" / "tabs" / "shared_styles.py").read_text(encoding="utf-8")
-    start = source.index("def bind_bucket_accordion(")
-    end = source.index("\ndef build_bucket_toggle(", start)
-    accordion_source = source[start:end]
+def _cast(toggle):
+    """How far down and right its shadow reaches: an open bucket's is deeper than a closed one's."""
+    effect = toggle.graphicsEffect()
+    return effect.boundingRectFor(QRectF(0, 0, 100, 30)).getCoords(), effect._color.alpha()
 
-    assert "QSignalBlocker" in accordion_source
-    assert "peer.setChecked(False)" in accordion_source
-    assert "apply_peer(False)" in accordion_source
-    assert "QTimer" not in accordion_source
+
+def test_a_bucket_opened_or_closed_by_another_is_shown_so_at_once(qt_app) -> None:
+    """No event loop in between, no ``toggled`` for what it stores, and the shadow of the state it is in."""
+    host = QWidget()
+    layout = QVBoxLayout(host)
+    told = []
+    first, first_body, _ = build_bucket_toggle(layout, "First", on_toggle=lambda on: told.append(("first", on)))
+    second, second_body, _ = build_bucket_toggle(layout, "Second", on_toggle=lambda on: told.append(("second", on)))
+    apply_shadows_to_inputs(host)
+    closed = _cast(first)
+    first.click()
+    opened = _cast(first)
+    assert opened != closed and _cast(second) == closed
+
+    second.click()                                              # closes its peer
+    assert (first.isChecked(), first_body.isHidden(), first.arrowType()) == (False, True, Qt.ArrowType.RightArrow)
+    assert _cast(first) == closed and _cast(second) == opened
+    assert told == [("first", True), ("second", True)]
+
+    set_bucket_toggle_checked(first, True)                      # as a restored page opens one
+    assert not first_body.isHidden() and second_body.isHidden()
+    assert _cast(first) == opened and _cast(second) == closed
+    assert told == [("first", True), ("second", True)]
 
 
 def test_widget_bucket_finalization_has_one_shared_owner() -> None:

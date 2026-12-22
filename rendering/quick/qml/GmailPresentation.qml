@@ -357,7 +357,7 @@ OverlayWidget {
                     radius: 6.0
                     color: "transparent"
                     border.color: refreshHover.hovered && refreshTarget.canActivate
-                        ? "white" : gmailRoot.gmailModel.headerBorderColor
+                        ? gmailRoot.hoverColor : gmailRoot.gmailModel.headerBorderColor
                     border.width: refreshHover.hovered && refreshTarget.canActivate
                         ? gmailRoot.scaleAwareChildStrokeWidth(1.5, Math.min(
                             gmailRoot.childWidthScale("refresh"),
@@ -378,6 +378,7 @@ OverlayWidget {
                     hovered: refreshHover.hovered
                     canActivate: refreshTarget.canActivate
                     glyphColor: gmailRoot.gmailModel.textColor
+                    hoverColor: gmailRoot.hoverColor
                     fontFamily: gmailRoot.gmailModel.fontFamily
                     bold: true
                     shadowEnabled: gmailRoot.gmailModel.textShadowEnabled
@@ -638,7 +639,7 @@ OverlayWidget {
                                 height: parent.height
                                 text: messageRow.messageSubject
                                 color: messageHover.hovered && openArea.canActivate
-                                    ? "white"
+                                    ? gmailRoot.hoverColor
                                     : messageRow.messageUnread
                                         ? gmailRoot.gmailModel.textColor
                                         : gmailRoot.gmailModel.readSubjectColor
@@ -712,7 +713,7 @@ OverlayWidget {
                             * gmailRoot.extentSeparatorScale
                     ) : 0.0
                     color: messageHover.hovered && openArea.canActivate
-                        ? "white" : gmailRoot.gmailModel.separatorColor
+                        ? gmailRoot.hoverColor : gmailRoot.gmailModel.separatorColor
                 }
             }
         }
@@ -784,7 +785,7 @@ OverlayWidget {
                     height: Math.max(30.0, gmailRoot.gmailModel.fontSize * 1.8)
                     radius: 3.0
                     color: actionHover.hovered
-                        ? Qt.rgba(1.0, 1.0, 1.0, 0.12) : "transparent"
+                        ? Qt.alpha(gmailRoot.gmailModel.actionPopupTextColor, 0.12) : "transparent"
 
                     Row {
                         anchors.fill: parent
@@ -816,7 +817,7 @@ OverlayWidget {
                                 if (popupAction.modelData === "spam") return "Mark as Spam"
                                 return "Delete"
                             }
-                            color: actionHover.hovered ? "white" : gmailRoot.gmailModel.actionPopupTextColor
+                            color: gmailRoot.gmailModel.actionPopupTextColor
                             sourceFont.family: gmailRoot.gmailModel.fontFamily
                             sourceFont.pixelSize: 12.0
                             verticalAlignment: Text.AlignVCenter

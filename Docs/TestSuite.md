@@ -1275,6 +1275,34 @@ structure, never authored values:
 
 These establish mechanisms only; musical feel and visual acceptance stay in `Docs/Tasks/Waveform.md` 7.1.
 
+**Theme Studio** (`ui/studio/appearance/`; [contract](Architecture/Settings_Theme_Architecture.md#theme-studio)). No
+window shows.
+
+- `tests/test_theme_studio_protocol.py` — what the two processes say to each other: requests, pictures and words survive
+  the trip and anything else is refused; and the draft: it holds every role a theme can hold, tells an explicit zero
+  from an inherited value, goes back unchanged and refuses what a theme file refuses;
+- `tests/test_theme_studio_lifecycle.py` — opening from the real Themes page and coming back to it: Settings away only
+  after the reveal, the same page, scroll and focus, failure before the first frame, a second press, quit;
+- `tests/test_theme_studio_preview.py` — the real preview process: pages fill the stage and come to rest, a theme edit
+  reaches the pixels (with a control), the newest request wins, the other view is ready ahead, a view looks the same
+  whichever was opened first, a map names the part that paints a pixel, a part is found on the page that shows it, a
+  request in the middle of a search comes first, a death is said once, nothing is left after close, quit or a killed
+  Studio;
+- `tests/test_theme_studio_editing.py` — the draft's parts and where a value comes from, one gesture as one step, whole
+  colour sets, the user's own overrides told and never taken; the side panel with real mouse events;
+- `tests/test_theme_studio_saving.py` — Save, Close, Export and Import from the real Themes page, questions and file
+  dialogs answered by the test: what each kind of theme becomes, Undo and Redo in Settings, a restart, the other
+  product's choice, failed writes, a quit with edits, files that are no theme;
+- `tests/test_theme_studio_locate.py` — finding parts on the stage: what the searches conclude from small drawn
+  pictures, how a find is lit, and what the Studio asks and keeps;
+- `tests/test_theme_studio_coverage.py`, `tests/test_theme_studio_card_coverage.py` — every part the Studio lists is on
+  a page of the stage in the state it is of, what is not listed changes no page, and a Settings page is as it was after
+  its controls were shown in use;
+- `tests/test_theme_studio_parity.py` — a stage edited into a theme is the one a start with that theme draws, on every
+  page, light and dark, at two scales; a half that is held back is seen; and Settings is the window the product builds;
+- `tests/test_theme_studio_material.py` — the picture of Windows' blur behind the Settings window;
+- `tests/test_border_choice_input_compat.py` — older on/off border choices read as today's three states.
+
 **Visualizer Studio** (`ui/studio/`; contract in `Docs/Reference/Visualizer_Studio.md`). Nothing shows a window: the
 shell renders through `HiddenStudioSurface` and Settings dialogs are never shown.
 

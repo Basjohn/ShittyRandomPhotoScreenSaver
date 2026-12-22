@@ -32,11 +32,11 @@ _KINDS = ["field", "combo", "stepper", "pill", "panel"]
 @pytest.fixture
 def borderless():
     QApplication.instance() or QApplication([])
-    from core.settings.surface_borders import project_settings_borderless, settings_borderless
+    from core.settings.surface_borders import BORDERLESS, THEME_BORDERS, project_settings_border_choice, stored_settings_border_choice
 
-    before = settings_borderless()
-    yield project_settings_borderless
-    project_settings_borderless(before)
+    before = stored_settings_border_choice()
+    yield lambda on: project_settings_border_choice(BORDERLESS if on else THEME_BORDERS)
+    project_settings_border_choice(before)
 
 
 def _config():

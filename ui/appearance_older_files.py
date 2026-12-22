@@ -25,7 +25,7 @@ from pathlib import Path
 import time
 
 from core.logging.logger import get_logger
-from core.utils.atomic_files import atomic_write_bytes
+from core.utils.atomic_files import BUSY_TRIES, BUSY_WAIT_S, atomic_write_bytes, patiently
 from ui.appearance_catalog import AppearanceFolders, appearance_filename
 from ui.appearance_older_themes import (
     OLDER_THEME_SUFFIXES, is_canonical_file, means_theme, older_id_name, shipped_appearance_id,
@@ -38,18 +38,6 @@ logger = get_logger(__name__)
 SHIPPED_OLDER_THEMES = "shipped-older-themes.txt"
 LEDGER = Path("state") / "older_themes.json"
 _LEDGER_VERSION = 1
-#: A virus scanner or a sync client holds a new file for a moment; this long is waited for it.
-_BUSY_TRIES, _BUSY_WAIT_S = 5, 0.02
-
-
-def patiently(act: Callable):
-    """``act()``, tried again for a moment while the system says "Permission denied"."""
-    for _attempt in range(_BUSY_TRIES - 1):
-        try:
-            return act()
-        except PermissionError:
-            time.sleep(_BUSY_WAIT_S)
-    return act()
 
 
 def file_mark(relative: str, data: bytes) -> str:
@@ -127,7 +115,7 @@ class OlderFiles:
         for again for a moment, together: a hundred of them cost no longer than one."""
         found: dict[Path, bytes | OSError] = {}
         asked = self._unseen
-        for attempt in range(_BUSY_TRIES):
+        for attempt in range(BUSY_TRIES):
             for root, name in asked:
                 try:
                     found[root / name] = (root / name).read_bytes()
@@ -139,8 +127,8 @@ class OlderFiles:
                      and name not in self._seen.get(str(root), {})]
             if not asked:
                 break
-            if attempt < _BUSY_TRIES - 1:
-                time.sleep(_BUSY_WAIT_S)
+            if attempt < BUSY_TRIES - 1:
+                time.sleep(BUSY_WAIT_S)
         return found
 
     def look(self) -> None:
@@ -251,5 +239,5 @@ class OlderFiles:
 
 
 __all__ = [
-    "LEDGER", "SHIPPED_OLDER_THEMES", "OlderFiles", "file_mark", "list_older_files", "patiently", "read_shipped_marks",
+    "LEDGER", "SHIPPED_OLDER_THEMES", "OlderFiles", "file_mark", "list_older_files", "read_shipped_marks",
 ]

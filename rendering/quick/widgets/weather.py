@@ -26,6 +26,7 @@ from rendering.custom_child_geometry import CustomChildSize, child_role_map, cla
 from rendering.widget_descriptors import get_widget_runtime_descriptor
 
 from .theme_projection import (
+    ReadsThemeColours,
     drawn_card_corners,
     resolve_soft_text_shadow,
     resolve_card_surface_colors,
@@ -405,9 +406,10 @@ def _initial_snapshot(
     )
 
 
-class WeatherPresentationModel(QObject):
+class WeatherPresentationModel(ReadsThemeColours, QObject):
     """Stable Weather runtime consumer and QML-facing state model."""
 
+    THEME_COLOURS = ("separatorColor",)
     stateChanged = Signal()
     # Forecast delegates are stable while content extent and presentation
     # settings change during live editing; refresh the Repeater only on data.

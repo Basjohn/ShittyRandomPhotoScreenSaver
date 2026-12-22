@@ -34,13 +34,13 @@ _listeners: list[SettingsThemeListener] = []
 def _publish(theme: SettingsThemeSpec) -> None:
     """Make ``theme`` the active one, with its own window density and border choice (the user's go on top)."""
 
-    from core.settings.surface_borders import project_theme_borderless
+    from core.settings.surface_borders import project_theme_borders
     from core.settings.surface_opacity import project_theme_opacity_adjust
 
     global _active_theme
     _active_theme = theme
     project_theme_opacity_adjust(theme.values["window.opacity"])
-    project_theme_borderless(not theme.values["border.shown"])
+    project_theme_borders(theme.values["border.shown"])
 
 
 def get_active_settings_theme() -> SettingsThemeSpec:
@@ -162,12 +162,12 @@ def apply_settings_opacity_adjust(value: object) -> bool:
     return True
 
 
-def apply_settings_borderless(value: object) -> bool:
-    """Apply the stored Borderless Settings switch live: re-project the active theme and refresh every renderer."""
-    from core.settings.surface_borders import project_settings_borderless, stored_settings_borderless
+def apply_settings_border_choice(value: object) -> bool:
+    """Apply the stored Settings border choice live: re-project the active theme and refresh every renderer."""
+    from core.settings.surface_borders import project_settings_border_choice, stored_settings_border_choice
 
-    previous = stored_settings_borderless()
-    if not project_settings_borderless(value):
+    previous = stored_settings_border_choice()
+    if not project_settings_border_choice(value):
         return False
     notified = []
     try:
@@ -175,14 +175,14 @@ def apply_settings_borderless(value: object) -> bool:
             notified.append(listener)
             listener(_active_theme)
     except Exception:
-        project_settings_borderless(previous)
+        project_settings_border_choice(previous)
         for listener in reversed(notified):
             try:
                 listener(_active_theme)
             except Exception:
-                logger.exception("Borderless Settings rollback renderer failed")
+                logger.exception("Settings border-choice rollback renderer failed")
         raise
-    logger.info("[SETTINGS_THEME] borderless=%s", stored_settings_borderless())
+    logger.info("[SETTINGS_THEME] borders=%s", stored_settings_border_choice())
     return True
 
 
@@ -207,7 +207,7 @@ def activate_settings_theme_file(
 __all__ = [
     "SettingsThemeListener",
     "activate_settings_theme_file",
-    "apply_settings_borderless",
+    "apply_settings_border_choice",
     "apply_settings_opacity_adjust",
     "get_active_settings_theme",
     "reset_active_settings_theme",

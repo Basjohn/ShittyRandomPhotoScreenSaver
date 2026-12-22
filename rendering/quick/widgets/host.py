@@ -376,10 +376,9 @@ class RetainedOverlayWidget:
     def set_fade_opacity(self, opacity: float) -> None:
         """Set the whole-widget authored fade (root opacity), clamped to [0, 1]."""
 
-        clamped = max(0.0, min(1.0, float(opacity)))
-        item = self.item
-        if item.property("fadeOpacity") != clamped:
-            item.setProperty("fadeOpacity", clamped)
+        # Always written: a card may animate it (the Volume OSD), and what it reads then is where the animation is, not
+        # where it goes. The card itself ignores a value it already has.
+        self.item.setProperty("fadeOpacity", max(0.0, min(1.0, float(opacity))))
 
     def set_startup_reveal_opacity(self, opacity: float) -> None:
         """Set the independent generation-scoped startup visibility gate."""

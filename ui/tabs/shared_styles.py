@@ -630,20 +630,17 @@ class NoWheelSlider(QSlider):
 
 def mark_last_moved_control(widget) -> None:
     """Give ``widget`` the page's single last-moved highlight (``lastMoved`` property), taking it from the
-    previous holder: shared sliders and the shared visual controls (``ui/widgets/visual_controls.py``)."""
+    previous holder: shared sliders and the shared visual controls (``ui/widgets/visual_controls.py``). None: nobody has
+    it."""
     global _last_moved_slider
-    if not _is_live_qobject(widget):
-        _last_moved_slider = None
-        return
     prev = _last_moved_slider() if _last_moved_slider is not None else None
-    if prev is widget:
+    if prev is not None and prev is widget:
         return
-    if prev is not None and _is_live_qobject(prev):
-        NoWheelSlider._set_last_moved_state(prev, False)
-    elif prev is not None:
-        _last_moved_slider = None
-    NoWheelSlider._set_last_moved_state(widget, True)
-    _last_moved_slider = weakref.ref(widget)
+    _last_moved_slider = None
+    NoWheelSlider._set_last_moved_state(prev, False)
+    if _is_live_qobject(widget):
+        NoWheelSlider._set_last_moved_state(widget, True)
+        _last_moved_slider = weakref.ref(widget)
 
 
 class RecommendedMarkSlider(NoWheelSlider):
@@ -1133,6 +1130,13 @@ def _build_combobox_popup_view_style(theme: SettingsThemeSpec | None = None) -> 
         border-radius: @@radius:8:14@@;
         background: transparent;
     }
+    /* The row under the pointer or the keys: Qt moves the list's selection to it. An item's own background (above) hides
+       the view's selection colour, so the row says it itself. */
+    QListView[customComboPopup='true']::item:selected,
+    QListWidget[customComboPopup='true']::item:selected {
+        background: @@rgba:combo.popup.selection_surface@@;
+        color: @@color:combo.popup.selection_text@@;
+    }
     QListView[customComboPopup='true']::item:disabled,
     QListWidget[customComboPopup='true']::item:disabled {
         color: @@rgba:control.input.disabled_text@@;
@@ -1226,11 +1230,19 @@ def _build_subsection_divider_style() -> str:
 SUBSECTION_DIVIDER_STYLE = _build_subsection_divider_style()
 
 
+def set_style_sheet(widget, sheet: str) -> None:
+    """Give ``widget`` this sheet, if it has another. Qt restyles the widget and everything in it even for the same
+    one, and most of a theme's sheets are the same after one of its colours changed."""
+    if widget.styleSheet() != sheet:
+        widget.setStyleSheet(sheet)
+
+
 def style_group_box(box) -> None:
     """Apply the subsection border + title style to a QGroupBox."""
 
     _LIVE_GROUP_BOXES.add(box)
-    box.setStyleSheet(
+    set_style_sheet(
+        box,
         (
             f"QGroupBox {{{SUBSECTION_DIVIDER_STYLE}}}"
             "QGroupBox::title {"
@@ -1524,7 +1536,7 @@ THEME_BUTTON_BORDER_PX = 2
 
 
 def _build_theme_two_line_button_style() -> str:
-    """The Themes page's two-line switches ("Borderless" over "Settings", "Borderless" over "Widgets"): the mode
+    """The Themes page's two-line border choices ("Borderless" over "Settings", "Theme: Bordered" over "Widgets"): the mode
     toggle's colours, smaller, with the vertical padding and radius that suit two centred lines."""
 
     return (
@@ -1925,30 +1937,46 @@ def _refresh_live_shared_widgets(theme: SettingsThemeSpec) -> None:
     """Refresh widget families whose styling is owned directly in this module."""
 
     _install_theme_styles(theme)
+    if _PAGES_APART:
+        _restyle_live_widgets(theme, lambda widget: widget.window() not in _PAGES_APART)
+    else:
+        _restyle_live_widgets(theme, lambda _widget: True)
 
+
+#: Pages that were taken out of their window, each now a window of its own that nobody sees.
+_PAGES_APART: "weakref.WeakSet[QWidget]" = weakref.WeakSet()
+
+
+def set_page_apart(page: QWidget) -> None:
+    """``page`` was taken out of its window: a theme change costs nothing for it until ``bring_page_back``."""
+    _PAGES_APART.add(page)
+
+
+def bring_page_back(page: QWidget) -> None:
+    """Style a page that was set apart for the theme that is active now; call it before it is in a window again."""
+    if page in _PAGES_APART:
+        _PAGES_APART.discard(page)
+        _restyle_live_widgets(_SETTINGS_THEME, lambda widget: widget.window() is page)
+
+
+def _restyle_live_widgets(theme: SettingsThemeSpec, wanted: Callable[[QWidget], bool]) -> None:
     for label, role in tuple(_LIVE_STYLED_LABELS.items()):
-        if _is_live_qobject(label):
+        if _is_live_qobject(label) and wanted(label):
             style_sheet = globals().get(role)
             if isinstance(style_sheet, str):
-                label.setStyleSheet(style_sheet)
+                set_style_sheet(label, style_sheet)
 
     for widget, binding in tuple(_LIVE_STYLE_BUNDLES.items()):
-        if _is_live_qobject(widget):
+        if _is_live_qobject(widget) and wanted(widget):
             base_style, style_roles, trailing_style = binding
-            widget.setStyleSheet(
-                _render_shared_style_bundle(
-                    base_style,
-                    style_roles,
-                    trailing_style,
-                )
-            )
+            set_style_sheet(widget, _render_shared_style_bundle(base_style, style_roles, trailing_style))
 
     for box in tuple(_LIVE_GROUP_BOXES):
-        if _is_live_qobject(box):
+        if _is_live_qobject(box) and wanted(box):
             style_group_box(box)
 
     for slider in tuple(_LIVE_RECOMMENDED_SLIDERS):
-        if _is_live_qobject(slider):
+        if _is_live_qobject(slider) and wanted(slider):
             slider._refresh_theme_marker(theme)
 
     # Shared visual controls (range slider, triangle and direction mappers) paint from the theme's tokens.
@@ -2001,6 +2029,21 @@ def bind_bucket_accordion(
     toggle._srpss_bucket_apply_visual_state = apply_visual_state  # type: ignore[attr-defined]
 
 
+def _set_bucket_quietly(toggle: QToolButton, checked: bool) -> None:
+    """Open or close a bucket with everything that shows it, and nothing that stores it: its signals say nothing, so its
+    shadow, which follows them, is told."""
+
+    from ui.widgets.control_shadow import follow_checked_state
+
+    blocker = QSignalBlocker(toggle)
+    toggle.setChecked(checked)
+    follow_checked_state(toggle)
+    apply_state = getattr(toggle, "_srpss_bucket_apply_visual_state", None)
+    if callable(apply_state):
+        apply_state(checked)
+    del blocker
+
+
 def close_bucket_accordion_peers(toggle: QToolButton) -> None:
     """Close checked peers in ``toggle``'s current local accordion scope."""
 
@@ -2019,14 +2062,8 @@ def close_bucket_accordion_peers(toggle: QToolButton) -> None:
         if not callable(peer_provider) or peer_provider() != current_scope:
             continue
         try:
-            if not peer.isChecked():
-                continue
-            blocker = QSignalBlocker(peer)
-            peer.setChecked(False)
-            apply_peer = getattr(peer, "_srpss_bucket_apply_visual_state", None)
-            if callable(apply_peer):
-                apply_peer(False)
-            del blocker
+            if peer.isChecked():
+                _set_bucket_quietly(peer, False)
         except RuntimeError:
             continue
 
@@ -2044,12 +2081,7 @@ def set_bucket_toggle_checked(
     target = bool(checked)
     if target and coordinate:
         close_bucket_accordion_peers(toggle)
-    blocker = QSignalBlocker(toggle)
-    toggle.setChecked(target)
-    apply_state = getattr(toggle, "_srpss_bucket_apply_visual_state", None)
-    if callable(apply_state):
-        apply_state(target)
-    del blocker
+    _set_bucket_quietly(toggle, target)
 
 
 def close_unrelated_settings_buckets(opened: QToolButton) -> None:

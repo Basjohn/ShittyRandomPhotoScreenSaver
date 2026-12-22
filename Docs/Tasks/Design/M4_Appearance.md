@@ -139,7 +139,9 @@ both read it. A shipped file wins over a user file of the same ID, and the loser
 
 **IDs.** `builtin:default-dark`, `srpss:<name>` for shipped documents, `user:<hash>` for the user's. A shipped ID holds
 no material, so a theme that moves to another material keeps its ID and the retag bridge ends. A user ID is the hash of
-the document's content: writing the same document twice gives the same file. A file is named after its ID, so opening
+the document's content: writing the same document twice gives the same file, and an edited theme is another file. The
+version a save in the Theme Studio replaces moves to `themes/set_aside/`, where its ID still finds it
+([contract](../../Architecture/Settings_Theme_Architecture.md#theme-studio)). A file is named after its ID, so opening
 Settings or starting the saver reads one file; the rest is read at idle or by the first reader, as before.
 
 **One selection.** The structured root `appearance` replaces `ui.settings_theme_selection`, `ui.theme_favourites` and
@@ -325,15 +327,16 @@ them changes looks, so they are a separate change on the finished catalogue.
 
 ## 4. Finish user controls and proof
 
-- [ ] In `ui/tabs/themes_tab.py`, retain filtering, favourites and palette previews on one selector. Put the
-  two-line **Borderless Settings** and **Borderless Widgets** buttons together. Each cycles or selects Theme,
-  Bordered or Borderless, with the effective state accessible. All built-ins declare bordered. Distinguish
-  absent choice from stored true/false during migration. Apply explicit user choice last, including after
-  family resolution in `with_borderless` and Settings' `core/settings/surface_borders.py`.
-- [ ] Move Style Overrides from `ui/tabs/widgets_tab_defaults.py` to the Themes second pill with the same
-  ownership, reset, signals and undo. Remove the old controls. In `ui/onboarding/basic_pages.py` keep both
-  stills and add **Let My Theme Decide** without a preview. Exercise all choices through the step label,
-  Ready summary, back/forward and commit. Match Guided Setup's existing target scope.
+- [~] In `ui/tabs/themes_tab.py`, retain filtering, favourites and palette previews on one selector. Put the two-line
+  **Borderless Settings** and **Borderless Widgets** buttons together. Each cycles or selects Theme, Bordered or
+  Borderless, with the effective state accessible. All built-ins declare bordered. Distinguish absent choice from stored
+  true/false during migration. Apply explicit user choice last, including after family resolution in `with_borderless`
+  and Settings' `core/settings/surface_borders.py`. **22 Dec:** built. An older stored false maps to Theme, not to
+  Bordered: it was the stored default and let the theme decide, so the look is kept.
+- [ ] Move Style Overrides from `ui/tabs/widgets_tab_defaults.py` to the Themes second pill with the same ownership,
+  reset, signals and undo. Remove the old controls. In `ui/onboarding/basic_pages.py` keep both stills and add **Let My
+  Theme Decide** without a preview (built 22 Dec). Exercise all choices through the step label, Ready summary,
+  back/forward and commit. Match Guided Setup's existing target scope.
 - [ ] Extend `tests/test_appearance_selection.py`, `tests/test_settings_live_theme_l4.py`
   and relevant Guided Setup tests with generated fixtures. Prove rollback when projection two fails,
   explicit override precedence and no duplicate notification. Repeat the baseline matrix and hot-switch cost

@@ -29,7 +29,7 @@ from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Any, Mapping
 
-from core.settings.surface_borders import stored_settings_borderless
+from core.settings.surface_borders import borders_hidden, stored_settings_border_choice
 from core.settings.surface_opacity import admit_opacity_adjust, stored_settings_opacity_adjust
 from ui.appearance_roles import DEFAULT_SETTINGS_VALUES
 
@@ -325,7 +325,7 @@ class SettingsThemeSpec:
     def _ensure_surface_projection_epoch(self) -> None:
         # This theme's own values with the user's on top, so a theme that is not the active one projects as itself.
         adjustment = (admit_opacity_adjust(stored_settings_opacity_adjust() + self.values["window.opacity"]),
-                      stored_settings_borderless() or not self.values["border.shown"])
+                      borders_hidden(stored_settings_border_choice(), self.values["border.shown"]))
         if adjustment != self._surface_projection_adjustment:
             from ui.settings_surface_composition import project_settings_composition
 

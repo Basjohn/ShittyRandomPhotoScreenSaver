@@ -15,6 +15,38 @@ def _rgba(theme: SettingsThemeSpec, token: str) -> str:
     return render_qss_rgba255(theme.color(token))
 
 
+def build_settings_menu_stylesheet(theme: SettingsThemeSpec | None = None) -> str:
+    """The menus of the Settings window, in the semantic context-menu palette of the app's own."""
+    theme = theme or get_active_settings_theme()
+    return f"""
+        QMenu {{
+            background-color: {_rgba(theme, 'context.menu.surface')};
+            border: 1px solid {_rgba(theme, 'context.menu.border')};
+            border-radius: 6px;
+            padding: 4px 2px;
+        }}
+        QMenu::item {{
+            background-color: transparent;
+            color: {_rgba(theme, 'context.menu.text')};
+            padding: 6px 16px;
+            margin: 1px 3px;
+            border-radius: 3px;
+            font-size: 11px;
+        }}
+        QMenu::item:selected {{
+            background-color: {_rgba(theme, 'context.menu.selected_surface')};
+        }}
+        QMenu::item:disabled {{
+            color: {_rgba(theme, 'context.menu.disabled_text')};
+        }}
+        QMenu::separator {{
+            height: 1px;
+            background-color: {_rgba(theme, 'context.menu.separator')};
+            margin: 3px 8px;
+        }}
+    """
+
+
 def build_tray_menu_stylesheet(
     theme: SettingsThemeSpec | None = None,
 ) -> str:
@@ -52,4 +84,4 @@ def build_tray_menu_stylesheet(
     """
 
 
-__all__ = ["build_tray_menu_stylesheet"]
+__all__ = ["build_settings_menu_stylesheet", "build_tray_menu_stylesheet"]

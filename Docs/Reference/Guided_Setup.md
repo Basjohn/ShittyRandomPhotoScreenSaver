@@ -54,14 +54,14 @@ prepositions lowercase, short tags in ALL CAPS, user data (paths, URLs, addresse
   Bar: `tests/test_onboarding_flow.py`.
 
 Displays use the existing ALL or 1-based monitor selection. The theme page and full Themes tab share
-`ui/appearance_selection.py`: one choice, drawn at once and stored in the draft.
-Pause writes `accessibility.pause.auto_*` alone.
-Interaction writes `input.interaction_mode`. The same page offers Borderless: two rendered stills of the Media card
-(`borderless_off.png`, `borderless_on.png`, same wallpaper and theme, listed under `borderless` in the onboarding
-manifest and rendered by `tools/onboarding_preview_foundry.py --widgets-only --family borderless`, wallpaper recorded
-in `preview_runs.json`) and one choice that stages `widgets.global.borderless` (the key Style Overrides' Borderless
-writes) in the wizard's draft. The step is named after both choices ("Interaction and Borders"), and the Ready summary
-lists both.
+`ui/appearance_selection.py`: one choice, drawn at once and stored in the draft. Pause writes
+`accessibility.pause.auto_*` alone. Interaction writes `input.interaction_mode`. The same page asks about widget
+borders, with three choices: Let My Theme Decide (first and the default, without a picture), Keep Borders and Go
+Borderless. The last two have rendered stills of the Media card (`borderless_off.png`, `borderless_on.png`, same
+wallpaper and theme, listed under `borderless` in the onboarding manifest and rendered by
+`tools/onboarding_preview_foundry.py --widgets-only --family borderless`, wallpaper recorded in `preview_runs.json`) and
+all three stage `widgets.global.borders` (the key the Themes page's Widgets border button writes) in the wizard's draft.
+The step is named after both choices ("Interaction and Borders"), and the Ready summary names both.
 
 Widget families and dependency admission come from the canonical family catalog and capability normalizer.
 Member controls write their original settings sections, including Media-owned volume/mute controls. Setup sections

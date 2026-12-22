@@ -6,8 +6,8 @@
 
 The temporary checklist of side defects: a lab check owed at reuse, the onboarding media mismatch and stepped edges on
 Waveform's ribbons and dashes on Extruded Bubble's single shells are open, and so are five tests that fail on main (22
-Dec); two of the native core await their proof on a build (hosting a window held the GUI thread, a process ending with
-the core's objects open hung); its spikes on fused shells and glow that shone through its glass are closed. The watches
+Dec); two of the native core (hosting a window held the GUI thread, a process ending with the core's objects open hung)
+are closed with their build; its spikes on fused shells and glow that shone through its glass are closed. The watches
 with no work owed (a Studio tooltip failure, a rehearsal probe failure, an Extruded Bubble P repeat frame, an 18 Dec
 stall pair) are in the [Watchlist](Watchlist.md).
 
@@ -75,27 +75,70 @@ stall pair) are in the [Watchlist](Watchlist.md).
       Setup's last page shows a full scroll bar for a page that fits, and its sample menu is cut above and below with
       hard white side lines, worst on light. Owner: the lead, right after the Theme Studio's branch is merged (it
       changes the same files); one width in one place.
-- [~] **Hosting a window on the native core held the GUI thread for about 0.7 s (22 Dec, Theme Studio).** On the click
-      of OPEN STUDIO the first opening held Settings for 1.3 s, 0.8 s of it in `attach_host`; the second took 0.6 s,
-      later ones 0.15 s. Every hosted window goes the same way. The parts, on the RTX 4090 with nothing else in the
-      process: of the first window's 734 ms, 630 are NVIDIA's NGX loading itself to say which device extensions DLSS
-      needs, 99 are `vkCreateDevice`, 4 the rest; the second window's 719 ms are 634 and 79, because the DLSS
-      availability check that starts with the first device makes NGX load again; from the third on the question takes 1
-      ms and a window 80 ms. The answer never changes for a graphics card. The core now asks once, on a thread of its
-      own from the start of the Vulkan instance, and keeps it ([how](../Guides/Upscalers_DLSS_FSR.md)); it also held no
-      NGX lock while it asked, so it could run into the availability check, which NGX does not allow. What stays is
-      `vkCreateDevice` (75 to 100 ms a window, the driver's). Same source on Linux; cards that are not NVIDIA's are
-      never asked. Test `tests/test_native_core_process_gpu.py`. Owed: the figures of the next build.
-- [~] **A process that ended with the core's objects open hung or crashed (22 Dec, Theme Studio).** `os._exit(0)` with a
-      hidden host open never ended; with a hosted window open it crashed (0xC0000005). Both are the module's static
-      destructors: Windows ends every other thread first and then runs them inside the module's `DllMain` detach, where
-      the host's close waited for its render thread and the window's device was destroyed in a driver without its
-      threads. With the module's static destructors skipped, the same two processes end in 76 and 71 ms with code 0. The
-      core's module state is now never destroyed (`native/core/README.md`), on Linux too, where `exit()` would run the
-      destructors while those threads still work. No wait was added. Stack:
+- [x] **Hosting a window on the native core held the GUI thread for about 0.7 s (found and closed 22 Dec, Theme
+      Studio).** On the click of OPEN STUDIO the first opening held Settings for 1.3 s, 0.8 s of it in `attach_host`;
+      the second took 0.6 s, later ones 0.15 s. Every hosted window goes the same way. The parts, on the RTX 4090 with
+      nothing else in the process: of the first window's 734 ms, 630 are NVIDIA's NGX loading itself to say which device
+      extensions DLSS needs, 99 are `vkCreateDevice`, 4 the rest; the second window's 719 ms are 634 and 79, because the
+      DLSS availability check that starts with the first device makes NGX load again; from the third on the question
+      takes 1 ms and a window 80 ms. The answer never changes for a graphics card. The core now asks once, on a thread
+      of its own from the start of the Vulkan instance, and keeps it ([how](../Guides/Upscalers_DLSS_FSR.md)); it also
+      held no NGX lock while it asked, so it could run into the availability check, which NGX does not allow. What stays
+      is `vkCreateDevice` (75 to 100 ms a window, the driver's). Same source on Linux; cards that are not NVIDIA's are
+      never asked. Test `tests/test_native_core_process_gpu.py`. With the build of 22 Dec, the GPU otherwise idle, the
+      click on OPEN STUDIO holds Settings for 0.61 and 0.64 s the first time (before: 1.95 and 1.48), 0.20 the second
+      (0.74 and 0.68) and 0.19 to 0.24 the third (0.20). A window hosted the instant the backend has started still waits
+      for the answer (0.67 to 0.72 s, as before); the one after it takes 0.08 s (before: 0.53 to 0.91). DLSS works in a
+      hosted window: a saver run with Extruded Bubble set to it drew 1658 frames by DLSS and none enlarged plainly.
+      Evidence: `settings/theme_studio/20261222_core_defects_proof/`.
+- [x] **A process that ended with the core's objects open hung or crashed (found and closed 22 Dec, Theme Studio).**
+      `os._exit(0)` with a hidden host open never ended; with a hosted window open it crashed (0xC0000005). Both are the
+      module's static destructors: Windows ends every other thread first and then runs them inside the module's
+      `DllMain` detach, where the host's close waited for its render thread and the window's device was destroyed in a
+      driver without its threads. With the module's static destructors skipped, the same two processes end in 76 and 71
+      ms with code 0. The core's module state is now never destroyed (`native/core/README.md`), on Linux too, where
+      `exit()` would run the destructors while those threads still work. No wait was added. Stack:
       `settings/theme_studio/20261222_exit_hang/stack_of_the_last_thread.txt`. Tests:
-      `tests/test_native_core_process_gpu.py`, the source guard in `tests/test_native_core_host.py`. Owed: the same
-      tests on the next build.
+      `tests/test_native_core_process_gpu.py`, the source guard in `tests/test_native_core_host.py`; all pass on the
+      build of 22 Dec.
+- [~] **What the Theme Studio's coverage found and fixed in the product (22 Dec).** Every entry was a role a theme sets
+      and the surface did not show, or something unreadable in some themes:
+  - A theme that differs only in a card's lines or small text (`clock.separator`, `weather.separator`, `reddit.age`,
+    `reddit.separator`, Gmail's sender, read and time colours) never reached a live card: those colours are in neither
+    its config nor its style, and the card was told only of those. Now `ReadsThemeColours`
+    (`rendering/quick/widgets/theme_projection.py`); test in `tests/test_settings_live_theme_l4.py`.
+  - The Volume display could stay hidden when it was asked to show in the instant its fade-out began: the host compared
+    with where the fade was, not with where it was going (`rendering/quick/widgets/host.py`). Its speaker also kept the
+    old colour after a theme change. Test in `tests/test_qtquick_system_audio_osd.py`.
+  - What a click target brightens to under the pointer was white on every card, invisible on a light one. Now one
+    `hoverColor` on `OverlayWidget.qml` (black on a light theme). The action menus of Gmail and Friend Pulse light a row
+    with their own text's colour, and Friend Pulse's stands on the Steam cards' opaque tooltip surface instead of the
+    header's fill, through which the names under it showed.
+  - A bucket opened or closed by code (its peer was opened, or a page came back as it was left) kept the shadow of the
+    state it had left until something restyled it: its signals are blocked then, and the shadow follows them. Now
+    `follow_checked_state` (`ui/widgets/control_shadow.py`); test in
+    `tests/test_settings_bucket_single_open_contract.py`.
+  - The three shared colour swatches of Widgets, General (surface, border, header fill) were read from the profile when
+    their page was built and from the active theme afterwards, so the two could differ. They now read the active theme.
+  - In Settings: the chosen row of an open list was drawn as any other; an open bucket's title ignored its own colour; a
+    popup's shadow was cut off at its window's edge; the warning icon of a popup was a coloured emoji.
+- [ ] **Roles a theme can hold and nothing draws (22 Dec, Theme Studio).** The list is `WITHOUT_EFFECT` in
+      `ui/studio/appearance/parts.py`. In Settings: the size grip, disabled helper text, group title text, the slider's
+      recommended mark, the ghost action's own colours, the check box's four edge colours twice, the popup's own
+      container, button and input colours, two popup icons, the context submenu and the colour dialog's own palette. In
+      the widgets: `gmail.action.hover`, `media.mute.border`, `media.mute.inner_border`, `media.transport.separator`,
+      `steam.panel.alt_surface`, `steam.artwork.surface`, `steam.artwork.stripe`, `system_audio_osd.icon`,
+      `context.menu.disabled_text`. Each control takes another role today (the mute button the transport bar's border,
+      the Volume display's speaker the accent). They stay in the format because shipped themes author them. Owner: the
+      format's next version drops them, with the themes rewritten by the converter.
+- [ ] **The colour dialog has no outline and a see-through title bar (22 Dec, Theme Studio).** Every other popup of
+      Settings stands in `StyledPopup`'s bordered body; `_ColorPickerDialog` (`ui/styled_popup.py`) puts a title frame
+      and an opaque content frame together itself, so on a bright picture its edge is lost and its title crosses what is
+      behind it. Fix: give it the same body and `popup.border`.
+- [ ] **Two icons vanish on light themes (22 Dec, Theme Studio).** Archive in Gmail's action menu is a white picture and
+      the gear of Settings in the display's context menu a pale emoji: both ignore the menu's text colour. Fix: draw
+      them in the menu's text colour like the other rows' signs (`GmailPresentationModel.actionIconSource`,
+      `rendering/quick/context_menu.py`).
 - [x] **A profile's default preset was named by its slot (found and closed 22 Dec).** Every mode's default names its
       preset now, so presets can be added or moved without touching the defaults ([Persisted Input
       Compatibility](../Architecture/Persisted_Input_Compatibility.md), "Visualizer preset references"). Waveform's is

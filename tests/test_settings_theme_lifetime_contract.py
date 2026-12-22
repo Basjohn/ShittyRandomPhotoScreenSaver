@@ -69,6 +69,9 @@ class _FakeWidget:
         self.raises = raises
         self.styles: list[str] = []
 
+    def styleSheet(self) -> str:
+        return self.styles[-1] if self.styles else ""
+
     def setStyleSheet(self, stylesheet: str) -> None:
         if self.raises:
             raise RuntimeError("live renderer failure")
@@ -109,3 +112,16 @@ def test_live_renderer_runtime_error_still_aborts_transaction(monkeypatch) -> No
         module._refresh_registered_widgets(types.SimpleNamespace(name="Test"))
 
     assert broken_live in module._THEMED_WIDGETS
+
+
+def test_a_theme_change_that_leaves_the_windows_sheet_as_it_was_does_not_restyle_it(monkeypatch) -> None:
+    module = _load_settings_theme_module(monkeypatch)
+    module.Shiboken = _FakeShiboken
+    module._build_settings_root_stylesheet = lambda theme: theme.name
+    live = _FakeWidget(live=True)
+    module._THEMED_WIDGETS.add(live)
+
+    for name in ("A", "A", "B"):
+        module._refresh_registered_widgets(types.SimpleNamespace(name=name))
+
+    assert live.styles == ["A", "B"]

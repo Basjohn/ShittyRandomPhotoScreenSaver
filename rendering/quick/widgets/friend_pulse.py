@@ -1230,6 +1230,18 @@ class FriendPulsePresentationModel(QObject):
         return QColor(*self.config.header_border_color)
 
     @Property(QColor, notify=appearanceChanged)
+    def steamTooltipSurfaceColor(self) -> QColor:
+        return QColor(*self.config.semantic_palette.tooltip_surface)
+
+    @Property(QColor, notify=appearanceChanged)
+    def steamTooltipBorderColor(self) -> QColor:
+        return QColor(*self.config.semantic_palette.tooltip_border)
+
+    @Property(QColor, notify=appearanceChanged)
+    def steamTooltipTextColor(self) -> QColor:
+        return QColor(*self.config.semantic_palette.tooltip_text)
+
+    @Property(QColor, notify=appearanceChanged)
     def headerTextColor(self) -> QColor:
         return QColor(*self.config.header_text_color)
 

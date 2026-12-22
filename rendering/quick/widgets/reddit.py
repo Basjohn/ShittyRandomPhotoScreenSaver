@@ -38,6 +38,7 @@ from rendering.quick.column_rails import normalize_column_rails
 from rendering.widget_descriptors import get_widget_runtime_descriptor
 
 from .theme_projection import (
+    ReadsThemeColours,
     drawn_card_corners,
     resolve_soft_text_shadow,
     resolve_card_surface_colors,
@@ -481,9 +482,10 @@ class RedditPresentationSnapshot:
 _MAX_HELD_POSTS = 25
 
 
-class RedditPresentationModel(QObject):
+class RedditPresentationModel(ReadsThemeColours, QObject):
     """Stable coherent state for one Reddit or Reddit2 retained card."""
 
+    THEME_COLOURS = ("ageColor", "separatorColor")
     stateChanged = Signal()
     customGeometryChanged = Signal()
     columnOrderChanged = Signal()  # Discrete rail reorder, independent of child/parent geometry.

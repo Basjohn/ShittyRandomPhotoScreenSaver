@@ -1,9 +1,9 @@
-"""Themes -> "Borderless Widgets": a latch on the real SettingsDialog.
+"""Themes -> the Widgets border choice on the real SettingsDialog.
 
-The control lives on the Themes tab and writes ``widgets.global.borderless``; the Widgets tab (General -> Style
-Overrides) only releases it.
+The control lives on the Themes tab and writes ``widgets.global.borders``; the Widgets tab (General -> Style
+Overrides) only ends a Borderless.
 
-Latch, every un-latch path (Reset Colours, the border width, each surface choice), persistence across a reload,
+Borderless, every path that ends it (Reset Colours, the border width, each surface choice), persistence across a reload,
 and what the latch does to the resolvers every card reads. No preset or default value is pinned: widths and
 materials are derived from the combos' own items and the canonical contract.
 """
@@ -15,10 +15,9 @@ from PySide6.QtWidgets import QApplication
 
 from core.animation import AnimationManager
 from core.settings.default_contract import (
-    resolve_card_border_width_px,
     resolve_card_border_width_setting_px,
-    resolve_widgets_borderless,
 )
+from core.settings.surface_borders import BORDERED, BORDERLESS, THEME_BORDERS, widgets_border_choice
 from core.settings.settings_manager import SettingsManager
 from ui.settings_dialog import SettingsDialog
 from ui.styled_popup import StyledPopup
@@ -61,11 +60,11 @@ def _close(dialog):
 
 
 def _btn(tab):
-    return tab.window().themes_tab.borderless_btn
+    return tab.window().themes_tab.widget_borders_btn
 
 
 def _stored(manager) -> bool:
-    return resolve_widgets_borderless(manager.get("widgets", {}))
+    return widgets_border_choice(manager.get("widgets", {})) == BORDERLESS
 
 
 def _latch(tab):
@@ -76,27 +75,27 @@ def _latch(tab):
 
 
 def _stored_from(tab):
-    return resolve_widgets_borderless(tab._settings.get("widgets", {}))
+    return widgets_border_choice(tab._settings.get("widgets", {})) == BORDERLESS
 
 
 def test_the_control_lives_on_themes_and_not_on_widgets(manager):
     dialog, tab = _open(manager)
     try:
         themes = dialog.themes_tab
-        assert themes.borderless_btn.isCheckable()
-        assert getattr(tab, "borderless_btn", None) is None
-        assert not [b for b in tab.findChildren(type(themes.borderless_btn)) if b.text() == "Borderless"]
-        # Placed in the filter row: the two switches, then the filter; a matched pair.
+        assert themes.widget_borders_btn.isCheckable()
+        assert getattr(tab, "widget_borders_btn", None) is None
+        assert not [b for b in tab.findChildren(type(themes.widget_borders_btn)) if b.text() == "Borderless"]
+        # Placed in the filter row: the two switches, the filter, then the Theme Studio; the switches are a matched pair.
         group_layout = themes.theme_list.parentWidget().layout()
         link_row = next(group_layout.itemAt(i).layout() for i in range(group_layout.count())
                         if group_layout.itemAt(i).layout() is not None)
         order = [link_row.itemAt(i).widget() for i in range(link_row.count()) if link_row.itemAt(i).widget()]
-        assert order == [themes.borderless_settings_btn, themes.borderless_btn, themes.theme_filter]
+        assert order == [themes.settings_borders_btn, themes.widget_borders_btn, themes.theme_filter, themes.studio_btn]
         from PySide6.QtWidgets import QPushButton
-        assert isinstance(themes.borderless_btn, QPushButton)
-        assert themes.borderless_btn.minimumWidth() == themes.borderless_settings_btn.minimumWidth()
+        assert isinstance(themes.widget_borders_btn, QPushButton)
+        assert themes.widget_borders_btn.minimumWidth() == themes.settings_borders_btn.minimumWidth()
         # The two Borderless buttons share the one two-line treatment.
-        assert themes.borderless_btn.styleSheet() == themes.borderless_settings_btn.styleSheet()
+        assert themes.widget_borders_btn.styleSheet() == themes.settings_borders_btn.styleSheet()
     finally:
         _close(dialog)
 
@@ -104,10 +103,11 @@ def test_the_control_lives_on_themes_and_not_on_widgets(manager):
 def test_toggling_saves_the_key_without_the_widgets_tab(manager):
     dialog, tab = _open(manager)
     try:
-        dialog.themes_tab.borderless_btn.click()
-        assert _stored(manager)
-        dialog.themes_tab.borderless_btn.click()
-        assert not _stored(manager)
+        seen = []
+        for _ in range(3):
+            dialog.themes_tab.widget_borders_btn.click()
+            seen.append(widgets_border_choice(manager.get("widgets", {})))
+        assert sorted(seen) == sorted((THEME_BORDERS, BORDERED, BORDERLESS)) and seen[-1] == THEME_BORDERS
     finally:
         _close(dialog)
 
@@ -119,8 +119,8 @@ def test_latch_persists_and_resolvers_draw_no_border(manager):
         assert _btn(tab).isCheckable()
         _latch(tab)
         widgets = manager.get("widgets", {})
-        assert resolve_widgets_borderless(widgets)
-        assert resolve_card_border_width_px(widgets) == 0.0
+        from rendering.quick.widgets.theme_projection import drawn_card_border_width_px
+        assert drawn_card_border_width_px(widgets) == 0.0
         # The stored width stays what the spin shows, so un-latching restores it.
         assert resolve_card_border_width_setting_px(widgets) == tab.card_border_width_spin.value()
     finally:
@@ -235,7 +235,7 @@ def _family_models(widgets):
             (family_binder.FriendPulseFamilyAdapter, "friend_pulse"),
             (family_binder.SystemStatsFamilyAdapter, "system_stats"),
             (family_binder.MediaFamilyAdapter, "media")):
-        adapter = adapter_cls.__new__(adapter_cls)
+        adapter = adapter_cls()
         models[widget_id] = adapter.presentation_model(
             widget_id=widget_id, widgets_config=widgets, shadow_values=shadows)
     return models
@@ -267,7 +267,7 @@ def test_the_built_family_configs_carry_invisible_borders_and_nothing_else_chang
             widgets[section]["border_color"] = [10, 20, 30, 200]
     open_models = _family_models(widgets)
     latched = deepcopy(widgets)
-    latched["global"]["borderless"] = True
+    latched["global"]["borders"] = BORDERLESS
     shut_models = _family_models(latched)
     assert open_models and open_models.keys() == shut_models.keys()
     seen = 0

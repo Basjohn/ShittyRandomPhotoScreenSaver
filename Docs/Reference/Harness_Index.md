@@ -549,6 +549,12 @@ its controller's `presented`; the exit: the Studio window destroyed with Setting
 .venv\Scripts\python.exe tools\studio_harness.py --hidden --mode spectrum --switch-to sphere --label before
 ```
 
+- **The Theme Studio (22 Dec):** `--theme-studio` presses the Themes page's OPEN STUDIO instead. `--commit KEY=JSON`
+  then edits a part of the draft (`ui/studio/appearance/draft.py`'s keys, e.g.
+  `'widgets.colors.card.background=[10,90,40,200]'`), `--save` is Save As New Theme with its question answered, and the
+  report's `theme` names the theme the profile chose and the one the saver drew with. `--step AT:KIND:ARG` is passed to
+  `d1_run`, e.g. `--step 5:grab:before --step 50:grab:after` for the saver's own pictures before Settings opens and
+  after it closed.
 - **The edit-and-save path (plan 13.1, 11 Dec):** `--commit PROPERTY_ID=JSON` (repeatable) commits Studio edits through
   the bridge's `commitValue`, one per dwell, once the first mode is fully visible; `--save` then runs Save, and is
   refused unless the mode's selected slot is Custom (a curated preset's file is never written); `--switch-to none`

@@ -24,14 +24,14 @@ def test_targeted_repeat_navigates_the_existing_dialog_and_keeps_runtime(rig, en
 
 @pytest.mark.parametrize("target", ["", "weather_location"])
 def test_repeat_request_raises_owned_studio_without_exposing_settings(rig, monkeypatch, caplog, target):
-    from ui.studio.controller import StudioController
+    from ui.studio.editor_controller import EditorController
 
     rig.open()
     raised = []
     monkeypatch.setattr(rig.dialog, "raise_", lambda: raised.append("settings"))
     studio = SimpleNamespace(presence=SimpleNamespace(widget=rig.dialog),
                              raise_surface=lambda: raised.append("studio"))
-    monkeypatch.setattr(StudioController, "_active", studio)
+    monkeypatch.setattr(EditorController, "_active", studio)
     with caplog.at_level("INFO"):
         assert session.refocus_session(rig.engine, target=target) is (not bool(target))
     assert raised == ["studio"] and rig.stops == []

@@ -1,4 +1,4 @@
-// Mode-neutral Studio shell. Everything mode-specific arrives through `studio`
+// The Visualizer Studio's shell. Everything mode-specific arrives through `studio`
 // (StudioBridge): workspaces, scene objects, inspector rows, values and fixtures.
 // Edits call plain bridge slots; the viewport pixels are drawn by the production
 // renderer under the `viewportSlot` item.
@@ -6,12 +6,10 @@ import QtQuick
 import QtQuick.Controls.Basic as C
 import SRPSS.StudioChrome 1.0
 
-Rectangle {
+EditorShell {
     id: shell
     objectName: "studioShell"
-    focus: true
 
-    readonly property var t: studio.theme
     // What the active mode's viewport supports (adapter-declared): viewport / camera / handles.
     readonly property var caps: studio.capabilities
     function endpointValue(id, endpoint) {
@@ -19,40 +17,9 @@ Rectangle {
         if (v === undefined) return 0
         return (typeof v === "object" && v !== null && v.length !== undefined) ? Number(v[endpoint]) : Number(v)
     }
-    function tc(name, fallback) { return (t && t[name]) ? t[name] : fallback }
-    readonly property color cBg: tc("bg", "#0b0d14")
-    readonly property color cPanelBase: tc("panel", "#121621")
-    readonly property color cPanel: withAlpha(cPanelBase, panelAlpha)
-    readonly property color cRaised: tc("panelRaised", "#181d2b")
-    readonly property color cOutline: tc("outline", "#7a6248")
-    readonly property color cOutlineSoft: tc("outlineSoft", "#3a3128")
-    readonly property color cAccent: tc("accent", "#9a7cff")
-    readonly property color cAccentSoft: tc("accentSoft", "#2c2350")
-    readonly property color cText: tc("text", "#f0f0f0")
-    readonly property color cDim: tc("textDim", "#b8b8c0")
-    readonly property color cDisabled: tc("textDisabled", "#73737a")
-    readonly property color cInput: tc("input", "#1f1f1f")
-    readonly property color cTrack: tc("track", "#2a2f3d")
-    readonly property color cFocus: tc("focus", "#ffffffb4")
-    readonly property color cDanger: tc("danger", "#e0605a")
-    readonly property color cViewport: tc("viewportBg", "#05060a")
-    readonly property color cHeader: tc("header", "#101010")
-    readonly property color cAccentText: tc("accentText", "#ffffff")
-    readonly property color cTrace1: tc("trace1", "#9a7cff")
-    readonly property color cTrace2: tc("trace2", "#b8b8c0")
-    readonly property color cTrace3: tc("trace3", "#6aa9d9")
-    // Instrument wells (trace cards, the response curve, the transport bar) and the inks checked on them
-    // (ui/studio/theme.py): the theme's input surface in every palette polarity.
-    readonly property color cWell: tc("well", cViewport)
-    readonly property color cWellText: tc("wellText", cText)
-    readonly property color cWellDim: tc("wellDim", cDim)
-    readonly property color cWellTrace1: tc("wellTrace1", cTrace1)
-    readonly property color cWellTrace2: tc("wellTrace2", cTrace2)
-    readonly property color cWellTrace3: tc("wellTrace3", cTrace3)
-    readonly property int unit: 8
     // Row action buttons sit after the value box. Every slider row of a panel keeps the room of the widest row's
     // actions free, so all value boxes of the panel end at one right edge instead of at a row-dependent one.
-    readonly property int rowActionSlots: {
+    rowActionSlots: {
         var most = 0, groups = studio.inspector || []
         for (var g = 0; g < groups.length; ++g) {
             var rows = groups[g].rows || []
@@ -72,54 +39,6 @@ Rectangle {
         return true
     }
     property bool viewportExpanded: false
-    readonly property int fontBase: 13
-    // Glow semantics (mock): every highlight is the theme accent at a few strengths, never a fixed colour.
-    function accentA(alpha) { return Qt.rgba(cAccent.r, cAccent.g, cAccent.b, alpha) }
-    readonly property color cGlow: accentA(0.38)
-    readonly property color cGlowSoft: accentA(0.16)
-    readonly property color cPanelTop: Qt.lighter(cPanel, 1.18)
-
-    // Window chrome as Settings draws it (ui/studio/theme.py): the native backdrop mode of the active theme, the
-    // title bar roles, the forged edge, and Settings' panel cast scaled to the Studio's gutters.
-    readonly property bool translucent: tc("backdrop", "off") !== "off"
-    readonly property color cWindow: tc("windowSurface", cBg)
-    readonly property color cTitlebar: tc("titlebar", cHeader)
-    readonly property color cTitleText: tc("titlebarText", cText)
-    readonly property color cTitleHover: tc("titlebarHover", cRaised)
-    readonly property color cTitlePressed: tc("titlebarPressed", cRaised)
-    readonly property color cCloseHover: tc("closeHover", "#e81123")
-    readonly property real panelAlpha: Number(tc("panelAlpha", "1"))
-    function withAlpha(c, a) { return Qt.rgba(c.r, c.g, c.b, c.a * a) }
-    readonly property color cPanelFill: cPanel
-    readonly property color cPanelFillTop: cPanelTop
-    readonly property color cShadow: tc("shadow", "#5a000000")
-    readonly property real shadowX: Number(tc("shadowX", "3"))
-    readonly property real shadowY: Number(tc("shadowY", "4"))
-    // Card and section borders: one painted path (StudioFrame) or one Quick ring, never QSS-like segments.
-    readonly property real cardBorder: 1.5
-    readonly property bool maximized: studio.windowMaximized === true
-    // Full-window fills keep their corners inside the rounded window border (ui/settings_window_edge.py: the
-    // border's path is inset 0.5 with radius 6.5, so a radius-7 corner lies under its 4 px stroke), leaving the
-    // corners outside the border see-through. Maximised, the window is a plain rectangle.
-    readonly property real windowFillRadius: maximized ? 0 : 7
-
-    color: "transparent"
-    // The window surface: the theme's own window role (translucent under Glass/Acrylic); Normal keeps the
-    // opaque lit gradient.
-    Rectangle {
-        objectName: "studioWindowSurface"
-        anchors.fill: parent
-        radius: shell.windowFillRadius
-        color: shell.cWindow
-        gradient: shell.translucent ? null : windowGradient
-        Gradient {
-            id: windowGradient
-            GradientStop { position: 0.0; color: Qt.lighter(shell.cBg, 1.35) }
-            GradientStop { position: 0.45; color: shell.cBg }
-            GradientStop { position: 1.0; color: Qt.darker(shell.cBg, 1.2) }
-        }
-    }
-
     function cameraKey(key) {
         return key === Qt.Key_W || key === Qt.Key_A || key === Qt.Key_S || key === Qt.Key_D
             || key === Qt.Key_Q || key === Qt.Key_E || key === Qt.Key_Shift || key === Qt.Key_R
@@ -167,422 +86,7 @@ Rectangle {
         }
     }
 
-    // A theme colour with full alpha (backings that must hide the scene behind them).
-    function opaque(c) { return Qt.rgba(c.r, c.g, c.b, 1.0) }
-
-    function fmt(value, decimals, units) {
-        if (value === undefined || value === null || isNaN(value)) return "–"
-        return Number(value).toFixed(decimals) + (units || "")
-    }
-
-    // A row's unit, where its longest value and the unit fit the value box (``room`` characters).
-    function unitFor(row, room) {
-        var units = row.units || ""
-        var ends = [row.min, row.max].map(function (v) { return fmt(v * (row.shownScale || 1), row.decimals, "").length })
-        return Math.max(ends[0], ends[1]) + units.length <= room ? units : ""
-    }
-
-    // ------------------------------------------------------------------ primitives
-    component FocusRing: Rectangle {
-        anchors.fill: parent
-        anchors.margins: -3
-        radius: 6
-        color: "transparent"
-        border.width: 2
-        border.color: shell.cFocus
-    }
-
-    // A soft accent halo around a selected / active element (mock's glowing selection).
-    component SelectionGlow: Rectangle {
-        property real spread: 3
-        anchors.fill: parent
-        anchors.margins: -spread
-        radius: (parent.radius || 0) + spread
-        color: "transparent"
-        border.width: spread
-        border.color: shell.cGlowSoft
-        z: -1
-        Rectangle { anchors.fill: parent; anchors.margins: parent.spread - 1; radius: parent.radius - parent.spread + 1
-                    color: "transparent"; border.width: 1; border.color: shell.cGlow }
-    }
-
-    // Panel finish: a faint accent rim, a 1 px ring just outside a main panel's border (the lit top edge fading
-    // down is its frame's surfaceTopColor). A panel that clips gets its rim beside it (panel: the panel), as it gets
-    // its frame: inside the clip only the rim's corner arcs survived, bright corners on dark edges (operator, 7 Dec).
-    component PanelRim: Rectangle {
-        property Item panel: parent
-        readonly property bool beside: panel !== parent
-        objectName: "panelRim"
-        visible: panel ? panel.visible : false
-        x: (beside && panel ? panel.x : 0) - 1
-        y: (beside && panel ? panel.y : 0) - 1
-        width: (panel ? panel.width : 0) + 2
-        height: (panel ? panel.height : 0) + 2
-        radius: (panel && panel.radius || 0) + 1
-        color: "transparent"
-        border.width: 1
-        border.color: shell.accentA(0.22)
-        z: -1
-    }
-
-    component StudioButton: Rectangle {
-        id: btn
-        property string text: ""
-        property string tip: ""
-        property bool primary: false
-        property bool checked: false
-        property bool enabledState: true
-        property int textSize: shell.fontBase
-        property string icon: ""
-        property int iconSize: 18
-        signal clicked()
-        implicitWidth: Math.max(34, (icon !== "" ? iconSize + (text !== "" ? 8 : 0) : 0) + label.implicitWidth + 22)
-        implicitHeight: 30
-        radius: 5
-        opacity: enabledState ? 1.0 : 0.45
-        color: checked ? shell.cAccentSoft : (mouse.containsMouse && enabledState ? shell.cRaised : shell.cPanel)
-        border.width: 1
-        border.color: checked || primary ? shell.cAccent : shell.cOutlineSoft
-        activeFocusOnTab: true
-        Accessible.role: Accessible.Button
-        Accessible.name: text || tip
-        Row {
-            anchors.centerIn: parent
-            spacing: 8
-            StudioIcon { visible: btn.icon !== ""; name: btn.icon; width: btn.iconSize; height: btn.iconSize
-                         anchors.verticalCenter: parent.verticalCenter
-                         color: btn.primary ? shell.cAccent : shell.cText; filled: btn.icon === "play" }
-            Text {
-                id: label
-                visible: text !== ""
-                anchors.verticalCenter: parent.verticalCenter
-                text: btn.text
-                color: btn.checked ? shell.cText : (btn.primary ? shell.cAccent : shell.cText)
-                font.pixelSize: btn.textSize
-                font.bold: btn.checked
-            }
-        }
-        MouseArea {
-            id: mouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: if (btn.enabledState) { btn.forceActiveFocus(); btn.clicked() }
-        }
-        Keys.onReturnPressed: if (enabledState) clicked()
-        Keys.onSpacePressed: if (enabledState) clicked()
-        SelectionGlow { visible: btn.checked || (btn.primary && mouse.containsMouse && btn.enabledState); spread: 2 }
-        FocusRing { visible: btn.activeFocus }
-        C.ToolTip.visible: mouse.containsMouse && btn.tip !== ""
-        C.ToolTip.text: btn.tip
-        C.ToolTip.delay: 500
-    }
-
-    component Chip: Rectangle {
-        id: chip
-        property string text: ""
-        property bool selected: false
-        signal picked()
-        implicitWidth: chipLabel.implicitWidth + 20
-        implicitHeight: 26
-        radius: 13
-        color: selected ? shell.cAccentSoft : (chipMouse.containsMouse ? shell.cRaised : "transparent")
-        border.width: selected ? 2 : 1
-        border.color: selected ? shell.cAccent : shell.cOutlineSoft
-        activeFocusOnTab: true
-        Accessible.role: Accessible.RadioButton
-        Accessible.name: text
-        Accessible.checked: selected
-        Text {
-            id: chipLabel
-            anchors.centerIn: parent
-            text: chip.text
-            color: shell.cText
-            font.pixelSize: shell.fontBase - 1
-            font.bold: chip.selected
-        }
-        MouseArea { id: chipMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                    onClicked: { chip.forceActiveFocus(); chip.picked() } }
-        Keys.onReturnPressed: picked()
-        Keys.onSpacePressed: picked()
-        SelectionGlow { visible: chip.selected; spread: 2 }
-        FocusRing { visible: chip.activeFocus; radius: 15 }
-    }
-
-    // A compact slider whose shown value follows the bridge except while it is being dragged.
-    component ValueSlider: Item {
-        id: vs
-        objectName: "valueSlider"
-        property string propId: ""
-        property string label: ""
-        property real from: 0
-        property real to: 1
-        property real value: 0
-        property bool integer: false
-        // An arrow key moves a count by one; a whole number shown as a share (an opacity) by a hundredth of it.
-        property bool counts: integer
-        property int decimals: 2
-        property real dragValue: 0
-        // An edit the preview follows only on release (the engine re-analyses it once, when the drag ends).
-        property bool releaseOnly: false
-        // A tool setting (the brush's radius, strength...): set on the bridge directly, never a saved edit.
-        property string toolName: ""
-        property bool dropped: false            // Esc ended the drag; the held pointer moves nothing more
-        readonly property bool dragging: area.pressed && !dropped
-        readonly property real shown: dragging ? dragValue : value
-        function frac(v) { return to > from ? Math.max(0, Math.min(1, (v - from) / (to - from))) : 0 }
-        function valueAt(x) {
-            var v = from + Math.max(0, Math.min(1, (x - 7) / Math.max(1, width - 14))) * (to - from)
-            return integer ? Math.round(v) : v
-        }
-        function step(sign, coarse) {
-            var s = counts ? 1 : (to - from) / (coarse ? 10 : 100)
-            var next = Math.max(from, Math.min(to, value + sign * s))
-            if (toolName !== "") studio.setBrushValue(toolName, next)
-            else studio.commitValue(propId, 0, next)
-        }
-        implicitHeight: 22
-        activeFocusOnTab: true
-        Accessible.role: Accessible.Slider
-        Accessible.name: label
-        Rectangle {                        // track, filled with the accent up to the value
-            anchors.verticalCenter: parent.verticalCenter
-            x: 7; width: parent.width - 14; height: 6; radius: 3
-            color: shell.cTrack
-            Rectangle {
-                width: Math.max(parent.height, parent.width * vs.frac(vs.shown)); height: parent.height; radius: 3
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop { position: 0.0; color: Qt.darker(shell.cAccent, 1.7) }
-                    GradientStop { position: 1.0; color: shell.cAccent }
-                }
-            }
-        }
-        Rectangle {                        // knob halo while hovered / dragged
-            x: 7 + (vs.width - 14) * vs.frac(vs.shown) - width / 2
-            anchors.verticalCenter: parent.verticalCenter
-            width: 26; height: 26; radius: 13
-            color: shell.cGlowSoft
-            visible: vs.dragging || area.containsMouse
-        }
-        Rectangle {                        // handle
-            x: 7 + (vs.width - 14) * vs.frac(vs.shown) - width / 2
-            anchors.verticalCenter: parent.verticalCenter
-            width: 16; height: 16; radius: 8
-            color: vs.dragging ? shell.cText : Qt.lighter(shell.cRaised, 1.4)
-            border.width: 2
-            border.color: vs.activeFocus ? shell.cFocus : shell.cAccent
-        }
-        Text {                             // a held edit says so while it is dragged
-            objectName: "releaseHint"
-            visible: vs.dragging && vs.releaseOnly
-            anchors.right: parent.right; anchors.rightMargin: 7
-            anchors.bottom: parent.top; anchors.bottomMargin: -4
-            text: "Updates On Release"
-            color: shell.cDim; font.pixelSize: shell.fontBase - 3
-        }
-        MouseArea {
-            id: area
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            // The panel scrolls (a Flickable): without this, any vertical wobble past the drag threshold hands the
-            // press to the scroll view mid-drag and the slider lets go (operator, 6 Nov: "snap out of being dragged").
-            preventStealing: true
-            onPressed: function(mouse) {
-                vs.forceActiveFocus(); vs.dropped = false
-                vs.dragValue = vs.valueAt(mouse.x)
-                if (vs.toolName !== "") { studio.setBrushValue(vs.toolName, vs.dragValue); return }
-                studio.beginEdit(vs.propId, vs.label)
-                studio.previewValue(vs.propId, 0, vs.dragValue)
-            }
-            onPositionChanged: function(mouse) {
-                if (!vs.dragging) return
-                vs.dragValue = vs.valueAt(mouse.x)
-                if (vs.toolName !== "") { studio.setBrushValue(vs.toolName, vs.dragValue); return }
-                studio.previewValue(vs.propId, 0, vs.dragValue)
-            }
-            onReleased: if (vs.toolName === "" && !vs.dropped) studio.endEdit()
-            onCanceled: if (vs.toolName === "" && !vs.dropped) studio.cancelEdit()
-        }
-        Keys.onLeftPressed: function(e) { step(-1, e.modifiers & Qt.ShiftModifier); e.accepted = true }
-        Keys.onRightPressed: function(e) { step(1, e.modifiers & Qt.ShiftModifier); e.accepted = true }
-        Keys.onEscapePressed: if (dragging && toolName === "") { dropped = true; studio.cancelEdit() }
-    }
-
-    // The width of the widest of `texts` at the given font, following the list as it changes (the same rule as
-    // Settings' follow_model_width): a picker is as wide as its longest item plus its own padding, never a fixed
-    // number. Measured by invisible Text items, so no timer and no poll.
-    component WidestText: Item {
-        id: wt
-        property var texts: []
-        property real pixelSize: shell.fontBase
-        property real widest: 0
-        visible: false
-        function measure() {
-            var w = 0
-            for (var i = 0; i < wtRepeater.count; ++i) {
-                var it = wtRepeater.itemAt(i)
-                if (it) w = Math.max(w, it.implicitWidth)
-            }
-            widest = Math.ceil(w)
-        }
-        Repeater {
-            id: wtRepeater
-            model: wt.texts
-            delegate: Text {
-                text: modelData
-                font.pixelSize: wt.pixelSize
-                onImplicitWidthChanged: wt.measure()
-            }
-            onItemAdded: wt.measure()
-            onItemRemoved: wt.measure()
-        }
-        onPixelSizeChanged: measure()
-    }
-
-    // Exact entry: shows the value; editing commits on Enter / focus loss. Values start at the left edge.
-    component NumberField: Rectangle {
-        id: nf
-        property string propId: ""
-        property int endpoint: 0
-        property string display: ""
-        // The value starts at the left of its box (the Settings spin rule).
-        readonly property bool startsAtLeft: input.horizontalAlignment === TextInput.AlignLeft
-        implicitWidth: 64
-        implicitHeight: 24
-        radius: 4
-        color: shell.cInput
-        border.width: 1
-        border.color: input.activeFocus ? shell.cAccent : shell.cOutlineSoft
-        TextInput {
-            id: input
-            objectName: "valueInput"
-            anchors.fill: parent
-            anchors.margins: 4
-            horizontalAlignment: TextInput.AlignLeft
-            verticalAlignment: TextInput.AlignVCenter
-            color: shell.cText
-            font.pixelSize: shell.fontBase - 1
-            selectByMouse: true
-            text: nf.display
-            activeFocusOnTab: true
-            Accessible.name: "Exact value"
-            onEditingFinished: if (text !== nf.display) studio.commitText(nf.propId, nf.endpoint, text)
-            Keys.onEscapePressed: { text = nf.display; focus = false }
-        }
-        Binding { target: input; property: "text"; value: nf.display; when: !input.activeFocus }
-        Connections {
-            target: studio
-            function onRevealed(id, endpoint) {
-                if (id !== nf.propId || endpoint !== nf.endpoint) return
-                input.forceActiveFocus(); input.selectAll()
-                Qt.callLater(function() {
-                    var scroll = nf.parent
-                    while (scroll && scroll.objectName !== "inspectorScroll") scroll = scroll.parent
-                    if (!scroll) return
-                    var flick = scroll.contentItem
-                    var p = nf.mapToItem(flick.contentItem, 0, 0)
-                    flick.contentY = Math.max(0, Math.min(flick.contentHeight - flick.height, p.y - 80))
-                })
-            }
-        }
-    }
-
-    // The Studio's one tooltip form. Every `C.ToolTip.*` in this shell shows Qt's single shared tooltip, so styling
-    // that instance once gives every row, button and handle the same tip: theme surface, outline and text; wrapped
-    // to at most `tipMaxWidth` (never wider than the window less the popup's margins, which keep it inside). The
-    // instance belongs to the QML engine, which outlives one Studio, so each shell restyles it with its own theme.
-    readonly property real tipMaxWidth: Math.max(160, Math.min(420, width - 2 * 12))
-    Component {
-        id: studioTipBackground
-        Rectangle {
-            objectName: "studioTipBackground"
-            radius: 5
-            color: Qt.rgba(shell.cRaised.r, shell.cRaised.g, shell.cRaised.b, 1)   // opaque over any material
-            border.width: 1
-            border.color: shell.cOutline
-        }
-    }
-    Component {
-        id: studioTipText
-        Text {
-            objectName: "studioTipText"
-            property var popup: null
-            text: popup ? popup.text : ""
-            wrapMode: Text.Wrap
-            color: shell.cText
-            font.pixelSize: shell.fontBase - 1
-            lineHeight: 1.1
-        }
-    }
-    function styleSharedToolTip() {
-        var tip = C.ToolTip.toolTip
-        if (!tip)
-            return
-        tip.objectName = "studioToolTip"
-        tip.margins = 12
-        tip.padding = 8
-        var oldBackground = tip.background, oldContent = tip.contentItem
-        // Created under the shell (an item, so Qt does not warn), then unparented: a control adopts only a piece
-        // with no parent, and an adopted-elsewhere text would draw at the shell's corner instead of in the tip.
-        var background = studioTipBackground.createObject(shell)
-        var content = studioTipText.createObject(shell, { popup: tip })
-        background.parent = null
-        content.parent = null
-        tip.background = background
-        tip.contentItem = content
-        // Only a previous Studio's created pieces are ours to free (the style's own are declared, not created).
-        if (oldBackground && oldBackground.objectName === "studioTipBackground") oldBackground.destroy()
-        if (oldContent && oldContent.objectName === "studioTipText") oldContent.destroy()
-        tip.implicitWidth = Qt.binding(function() {
-            return Math.min(shell.tipMaxWidth, tip.implicitContentWidth + tip.leftPadding + tip.rightPadding)
-        })
-    }
-    Component.onCompleted: styleSharedToolTip()
-
-    // One line that never overflows: elided to its width, the full text on hover when it is cut.
-    component HintText: Text {
-        id: hint
-        objectName: "hintText"
-        property string full: text
-        elide: Text.ElideRight
-        maximumLineCount: 1
-        color: shell.cDim
-        font.pixelSize: shell.fontBase - 3
-        MouseArea { id: hintArea; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton }
-        C.ToolTip.visible: hintArea.containsMouse && hint.truncated
-        C.ToolTip.text: hint.full
-        C.ToolTip.delay: 300
-    }
-
-    // A row's label in the 118 px label column. A label longer than the column wraps onto a second line (at a word
-    // boundary where it can) rather than eliding: no label is cut while two lines hold it. A row sizes itself to
-    // its label with rowHeight(label, minimum), so the column and every slider stay aligned.
-    component RowLabel: Text {
-        id: rowLabel
-        property string tip: ""
-        property string icon: ""          // a canonical glyph before the label (mock), when the row has one
-        objectName: "rowLabel"
-        leftPadding: icon !== "" ? 22 : 0
-        color: shell.cDim
-        font.pixelSize: shell.fontBase - 1
-        wrapMode: Text.Wrap
-        maximumLineCount: 2
-        elide: Text.ElideRight
-        width: 118
-        verticalAlignment: Text.AlignVCenter
-        StudioIcon { visible: rowLabel.icon !== ""; name: rowLabel.icon; width: 15; height: 15; stroke: 1.6
-                     color: shell.cDim; anchors.verticalCenter: parent.verticalCenter }
-        MouseArea { id: tipArea; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.RightButton
-                    onClicked: studio.resetProperty(parent.propId) }
-        property string propId: ""
-        C.ToolTip.visible: tipArea.containsMouse && (tip !== "" || truncated)
-        C.ToolTip.text: (truncated ? text + (tip !== "" ? "\n" : "") : "") + tip
-                        + (tip !== "" ? "\nRight-click: reset to the value the Studio opened with." : "")
-        C.ToolTip.delay: 600
-    }
-
+    // ------------------------------------------------------------------ instruments
     // A live trace of named measured signals (0..1), newest at the right. Repaints only on new data.
     component SignalTrace: Rectangle {
         id: trace
@@ -628,253 +132,6 @@ Rectangle {
         Accessible.name: "Live trace: " + channels.join(", ")
     }
 
-
-    // ------------------------------------------------------------- colour helpers (display sRGB)
-    function hexToRgb(h) {
-        h = String(h).replace("#", "")
-        if (h.length === 8) h = h.slice(2)
-        return [parseInt(h.slice(0, 2), 16) / 255, parseInt(h.slice(2, 4), 16) / 255, parseInt(h.slice(4, 6), 16) / 255]
-    }
-    function rgbToHex(c) {
-        function two(v) { var s = Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16); return s.length < 2 ? "0" + s : s }
-        return "#" + two(c[0]) + two(c[1]) + two(c[2])
-    }
-    function rgbToHsv(c) {
-        var mx = Math.max(c[0], c[1], c[2]), mn = Math.min(c[0], c[1], c[2]), d = mx - mn, h = 0
-        if (d > 1e-6) {
-            if (mx === c[0]) h = ((c[1] - c[2]) / d) % 6
-            else if (mx === c[1]) h = (c[2] - c[0]) / d + 2
-            else h = (c[0] - c[1]) / d + 4
-            h /= 6; if (h < 0) h += 1
-        }
-        return [h, mx > 0 ? d / mx : 0, mx]
-    }
-    function hsvToRgb(h, sat, v) {
-        var i = Math.floor(h * 6), f = h * 6 - i, p = v * (1 - sat), q = v * (1 - f * sat), t = v * (1 - (1 - f) * sat)
-        switch (((i % 6) + 6) % 6) {
-        case 0: return [v, t, p]; case 1: return [q, v, p]; case 2: return [p, v, t]
-        case 3: return [p, q, v]; case 4: return [t, p, v]; default: return [v, p, q]
-        }
-    }
-
-    // A display-space HSV picker. `changed` previews while dragging, `picked` commits on release / Enter.
-    component ColourPicker: Column {
-        id: picker
-        property string hex: "#808080"
-        signal changed(string hex)
-        signal picked(string hex)
-        property var hsv: shell.rgbToHsv(shell.hexToRgb(hex))
-        onHexChanged: if (!svArea.pressed && !hueArea.pressed) hsv = shell.rgbToHsv(shell.hexToRgb(hex))
-        function current() { return shell.rgbToHex(shell.hsvToRgb(hsv[0], hsv[1], hsv[2])) }
-        spacing: 6
-        Row {
-            spacing: 8
-            Rectangle {
-                id: sv
-                width: Math.max(120, picker.width - 116); height: 108; radius: 4
-                border.width: 1; border.color: shell.cOutlineSoft
-                color: shell.rgbToHex(shell.hsvToRgb(picker.hsv[0], 1, 1))
-                Rectangle { anchors.fill: parent; radius: 4
-                            gradient: Gradient { orientation: Gradient.Horizontal
-                                                 GradientStop { position: 0; color: "#ffffffff" }
-                                                 GradientStop { position: 1; color: "#00ffffff" } } }
-                Rectangle { anchors.fill: parent; radius: 4
-                            gradient: Gradient { GradientStop { position: 0; color: "#00000000" }
-                                                 GradientStop { position: 1; color: "#ff000000" } } }
-                Rectangle { x: picker.hsv[1] * sv.width - 6; y: (1 - picker.hsv[2]) * sv.height - 6
-                            width: 12; height: 12; radius: 6; color: "transparent"; border.width: 2; border.color: "white" }
-                MouseArea {
-                    id: svArea
-                    anchors.fill: parent
-                    preventStealing: true                  // a drag holds until release, even in a scrolling panel
-                    function pick(m) {
-                        picker.hsv = [picker.hsv[0], Math.max(0, Math.min(1, m.x / width)), Math.max(0, Math.min(1, 1 - m.y / height))]
-                        picker.changed(picker.current())
-                    }
-                    onPressed: function(m) { pick(m) }
-                    onPositionChanged: function(m) { if (pressed) pick(m) }
-                    onReleased: picker.picked(picker.current())
-                }
-            }
-            Rectangle {
-                id: hueBar
-                width: 16; height: 108; radius: 3
-                gradient: Gradient {
-                    GradientStop { position: 0.0; color: "#ff0000" } GradientStop { position: 0.17; color: "#ffff00" }
-                    GradientStop { position: 0.33; color: "#00ff00" } GradientStop { position: 0.5; color: "#00ffff" }
-                    GradientStop { position: 0.67; color: "#0000ff" } GradientStop { position: 0.83; color: "#ff00ff" }
-                    GradientStop { position: 1.0; color: "#ff0000" }
-                }
-                Rectangle { y: picker.hsv[0] * hueBar.height - 2; width: hueBar.width; height: 4; color: "white" }
-                MouseArea {
-                    id: hueArea
-                    anchors.fill: parent
-                    preventStealing: true
-                    function pick(m) {
-                        picker.hsv = [Math.max(0, Math.min(0.999, m.y / height)), picker.hsv[1], picker.hsv[2]]
-                        picker.changed(picker.current())
-                    }
-                    onPressed: function(m) { pick(m) }
-                    onPositionChanged: function(m) { if (pressed) pick(m) }
-                    onReleased: picker.picked(picker.current())
-                }
-            }
-            Column {
-                spacing: 6
-                Rectangle { width: 46; height: 30; radius: 4; color: picker.current(); border.width: 1; border.color: shell.cOutline }
-                Rectangle {
-                    width: 76; height: 24; radius: 4; color: shell.cInput; border.width: 1
-                    border.color: hexInput.activeFocus ? shell.cAccent : shell.cOutlineSoft
-                    TextInput { id: hexInput; anchors.fill: parent; anchors.margins: 4; color: shell.cText
-                                font.pixelSize: shell.fontBase - 1; selectByMouse: true; text: picker.current()
-                                Accessible.name: "Hex colour"
-                                onAccepted: if (/^#?[0-9a-fA-F]{6}$/.test(text)) picker.picked(text.charAt(0) === "#" ? text : "#" + text) }
-                }
-            }
-        }
-    }
-
-    // Ordered colour nodes on a strip: drag to move, click to pick a colour, double-click to add.
-    component GradientRow: Column {
-        id: gr
-        objectName: "gradientRow"
-        property var row
-        readonly property var nodes: studio.values[row.id] || []
-        property int selected: -1
-        property var working: null        // nodes during a drag/pick (display), else null
-        readonly property var shown: working || nodes
-        function payload(list) {
-            var out = []
-            for (var i = 0; i < list.length; ++i) out.push({"pos": list[i].pos, "hex": list[i].hex, "from": list[i].from})
-            return JSON.stringify(out)
-        }
-        function tagged() {
-            var out = []
-            for (var i = 0; i < nodes.length; ++i) out.push({"pos": nodes[i].pos, "hex": nodes[i].hex, "from": i})
-            return out
-        }
-        spacing: 6
-        Row {
-            spacing: 8
-            RowLabel { id: gradientLabel; text: row.label; icon: row.icon || ""; tip: row.tooltip; propId: row.id
-                       height: shell.rowHeight(gradientLabel, 22) }
-            Text { anchors.verticalCenter: parent.verticalCenter; text: gr.shown.length + " / " + Math.round(row.max) + " nodes"
-                   color: shell.cDim; font.pixelSize: shell.fontBase - 2 }
-        }
-        Item {
-            id: strip
-            width: gr.width; height: 34
-            Canvas {
-                id: stripCanvas
-                anchors.fill: parent
-                anchors.topMargin: 4; anchors.bottomMargin: 8
-                onPaint: {
-                    var ctx = getContext("2d"); ctx.reset()
-                    var list = gr.shown
-                    if (!list.length) return
-                    var g = ctx.createLinearGradient(0, 0, width, 0)
-                    for (var i = 0; i < list.length; ++i) g.addColorStop(Math.max(0, Math.min(1, list[i].pos)), list[i].hex)
-                    ctx.fillStyle = g
-                    ctx.fillRect(0, 0, width, height)
-                    ctx.strokeStyle = shell.cOutline; ctx.lineWidth = 1; ctx.strokeRect(0.5, 0.5, width - 1, height - 1)
-                }
-                Connections { target: gr; function onShownChanged() { stripCanvas.requestPaint() } }
-                Component.onCompleted: requestPaint()
-            }
-            MouseArea {
-                anchors.fill: parent
-                onDoubleClicked: function(m) {
-                    if (gr.nodes.length >= row.max) return
-                    var list = gr.tagged(), pos = m.x / width, hex = list.length ? list[0].hex : "#808080"
-                    for (var i = 0; i < list.length; ++i) if (list[i].pos <= pos) hex = list[i].hex
-                    list.push({"pos": pos, "hex": hex, "from": -1})
-                    list.sort(function(a, b) { return a.pos - b.pos })
-                    studio.commitGradient(row.id, gr.payload(list))
-                }
-            }
-            Repeater {
-                // A count, not the list: a drag replaces the list every move, and an array model would rebuild every
-                // node (and the MouseArea holding the drag) on each one, so a node never followed the pointer.
-                model: gr.shown.length
-                delegate: Rectangle {
-                    id: node
-                    readonly property var nodeData: gr.shown[index] || ({"pos": 0, "hex": "#808080"})
-                    x: nodeData.pos * (strip.width - 14)
-                    y: 0
-                    width: 14; height: 30; radius: 3
-                    color: nodeData.hex
-                    border.width: gr.selected === index ? 3 : 1.5
-                    border.color: gr.selected === index ? shell.cFocus : "white"
-                    activeFocusOnTab: true
-                    Accessible.role: Accessible.Slider
-                    Accessible.name: row.label + " node " + (index + 1)
-                    MouseArea {
-                        anchors.fill: parent
-                        anchors.margins: -4
-                        cursorShape: Qt.SizeHorCursor
-                        preventStealing: true
-                        property real grab: 0         // where on the node the pointer took it
-                        property bool moved: false
-                        onPressed: function(m) { gr.selected = index; grab = mapToItem(node, m.x, m.y).x; moved = false
-                                                 gr.working = gr.tagged(); node.forceActiveFocus() }
-                        onPositionChanged: function(m) {
-                            if (!pressed) return
-                            var list = gr.tagged()
-                            // The pointer on the strip, less the grab: the node stays under the pointer either way.
-                            var at = mapToItem(strip, m.x, m.y).x - grab
-                            var p = Math.max(0, Math.min(1, at / (strip.width - 14)))
-                            var lo = index > 0 ? list[index - 1].pos + 0.001 : 0
-                            var hi = index < list.length - 1 ? list[index + 1].pos - 0.001 : 1
-                            list[index].pos = Math.max(lo, Math.min(hi, p))
-                            moved = true
-                            gr.working = list
-                            studio.previewGradient(row.id, gr.payload(list))
-                        }
-                        onReleased: {
-                            if (moved) studio.commitGradient(row.id, gr.payload(gr.working))
-                            gr.working = null
-                        }
-                    }
-                    Keys.onDeletePressed: if (gr.nodes.length > row.min) {
-                        var list = gr.tagged(); list.splice(index, 1); gr.selected = -1
-                        gr.forceActiveFocus()           // the node stays (the list counts), so one Delete is one node
-                        studio.commitGradient(row.id, gr.payload(list))
-                    }
-                    FocusRing { visible: node.activeFocus }
-                }
-            }
-        }
-        HintText {
-            visible: gr.selected < 0
-            text: "Click a node to colour it · drag to move · double-click the strip to add"
-            width: gr.width
-        }
-        Column {
-            visible: gr.selected >= 0 && gr.selected < gr.nodes.length
-            spacing: 6
-            ColourPicker {
-                width: gr.width
-                hex: gr.selected >= 0 && gr.selected < gr.nodes.length ? gr.nodes[gr.selected].hex : "#808080"
-                onChanged: function(h) {
-                    var list = gr.tagged(); list[gr.selected].hex = h; gr.working = list
-                    studio.previewGradient(row.id, gr.payload(list))
-                }
-                onPicked: function(h) {
-                    var list = gr.tagged(); list[gr.selected].hex = h; gr.working = null
-                    studio.commitGradient(row.id, gr.payload(list))
-                }
-            }
-            Row {
-                spacing: 8
-                StudioButton { text: "Remove Node"; icon: "minus"; iconSize: 14; enabledState: gr.nodes.length > row.min
-                               tip: "Remove this node (Delete)"
-                               onClicked: { var list = gr.tagged(); list.splice(gr.selected, 1); gr.selected = -1
-                                            studio.commitGradient(row.id, gr.payload(list)) } }
-                StudioButton { text: "Done"; onClicked: gr.selected = -1 }
-            }
-        }
-    }
-
     // Exact entry for an instrument that commits its own way (the shape instrument's selected element).
     component ExactField: Rectangle {
         id: ef
@@ -899,6 +156,7 @@ Rectangle {
             color: shell.cText
             font.pixelSize: shell.fontBase - 2
             selectByMouse: true
+            selectionColor: shell.cAccentSoft; selectedTextColor: shell.cText
             readOnly: !ef.editable
             activeFocusOnTab: ef.editable
             text: ef.display
@@ -2110,31 +1368,6 @@ Rectangle {
         Accessible.name: (spec.title || "") + " schematic"
     }
 
-    function rowHeight(label, minimum) { return Math.max(minimum, Math.ceil(label.implicitHeight) + 2) }
-
-    // A dashboard panel's title bar (mock): accent icon, title, a dim subtitle after a dash.
-    component PanelHeader: Item {
-        property string icon: ""
-        property string title: ""
-        property string subtitle: ""
-        width: parent ? parent.width : 0
-        height: 40
-        Row {
-            x: 14; anchors.verticalCenter: parent.verticalCenter
-            spacing: 10
-            StudioIcon { name: parent.parent.icon; visible: parent.parent.icon !== ""; width: 20; height: 20
-                         color: shell.cAccent; anchors.verticalCenter: parent.verticalCenter }
-            Text { id: headerTitle; text: parent.parent.title; color: shell.cText; font.pixelSize: shell.fontBase + 2
-                   font.bold: true; anchors.verticalCenter: parent.verticalCenter
-                   width: Math.min(implicitWidth, parent.parent.width - 60); elide: Text.ElideRight }
-            Text { visible: parent.parent.subtitle !== ""; text: "–  " + parent.parent.subtitle; color: shell.cDim
-                   font.pixelSize: shell.fontBase + 1; anchors.verticalCenter: parent.verticalCenter
-                   width: Math.max(0, Math.min(implicitWidth, parent.parent.width - headerTitle.width - 70))
-                   elide: Text.ElideRight }
-        }
-        Rectangle { anchors.bottom: parent.bottom; x: 1; width: parent.width - 2; height: 1; color: shell.cOutlineSoft }
-    }
-
     // One collapsible inspector group: header, live traces, card, starting-point tiles, lifetime and rows.
     // One row of a group: the instrument of its property, hidden or greyed by its Settings conditions.
     component InspectorRow: Loader {
@@ -2303,38 +1536,6 @@ Rectangle {
     }
 
     // ------------------------------------------------------------------- rows
-    component ScalarRow: Row {
-        id: scalarRow
-        property var row
-        readonly property var rowActions: row.actions || []
-        spacing: 8
-        height: shell.rowHeight(scalarLabel, 28)
-        RowLabel { id: scalarLabel; text: row.label; icon: row.icon || ""; tip: row.tooltip; propId: row.id
-                   height: parent.height }
-        ValueSlider {
-            id: scalarSlider
-            width: parent.width - 118 - 72 - 16 - shell.rowActionSlots * 30
-            anchors.verticalCenter: parent.verticalCenter
-            propId: row.id; label: row.label; from: row.min; to: row.max; integer: row.integer
-            counts: row.integer && row.shownScale === 1
-            releaseOnly: row.releaseOnly === true
-            value: studio.values[row.id] !== undefined ? studio.values[row.id] : row.min
-        }
-        // While dragged the readout follows the slider at once (the scene follows at the next frame).
-        NumberField { objectName: "sliderValueField"; propId: row.id; anchors.verticalCenter: parent.verticalCenter
-                      display: shell.fmt((scalarSlider.dragging ? scalarSlider.dragValue : studio.values[row.id])
-                                         * row.shownScale, row.decimals, shell.unitFor(row, 9)) }
-        Repeater {          // structural edits of this element (remove a node, reorder a lane)
-            model: scalarRow.rowActions
-            delegate: StudioButton { objectName: "rowAction"; icon: modelData.icon; iconSize: 14; width: 22
-                                     height: 22; anchors.verticalCenter: parent.verticalCenter
-                                     enabledState: modelData.enabled; tip: modelData.label
-                                     + (modelData.tooltip !== "" ? "
-" + modelData.tooltip : "")
-                                     onClicked: studio.runAction(modelData.id) }
-        }
-    }
-
     // Two handles on one track (Settings' RangeSlider UX): the low handle is the quiet endpoint, the high one the loud
     // endpoint; neither passes the other. A drag is one gesture (one undo); the keyboard steps the active handle
     // (Tab moves from the low handle to the high one). Each end has its exact entry.
@@ -2501,75 +1702,6 @@ Rectangle {
         }
     }
 
-    // An Item, not a Row: a Row positions every visible child in sequence and ignores their x, which pushed the click
-    // area past the end of the text (the 6 Nov "Tilt Shift is unclickable": no switch row could be clicked).
-    component SwitchRow: Item {
-        id: switchRow
-        property var row
-        readonly property bool on: studio.values[row.id] === true
-        implicitHeight: 20
-        height: 20
-        Rectangle {
-            id: track
-            objectName: "checkBox"
-            anchors.verticalCenter: parent.verticalCenter
-            width: 20; height: 20; radius: 5
-            color: on ? shell.cAccent : "transparent"
-            border.width: on ? 0 : 1.5; border.color: shell.cOutline
-            activeFocusOnTab: true
-            Accessible.role: Accessible.CheckBox
-            Accessible.name: row.label
-            Accessible.checked: on
-            StudioIcon { anchors.centerIn: parent; visible: switchRow.on; name: "check"; width: 14; height: 14
-                         stroke: 2.4; color: shell.cAccentText }
-            Keys.onSpacePressed: studio.commitValue(row.id, 0, !on)
-            FocusRing { visible: track.activeFocus; radius: 7 }
-        }
-        Text { x: 30; anchors.verticalCenter: parent.verticalCenter; text: row.label; color: shell.cText
-               font.pixelSize: shell.fontBase - 1; width: switchRow.width - 30; elide: Text.ElideRight }
-        MouseArea { objectName: "switchHit"; anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                    hoverEnabled: true
-                    onClicked: studio.commitValue(row.id, 0, !switchRow.on)
-                    C.ToolTip.visible: containsMouse && row.tooltip !== ""
-                    C.ToolTip.text: row.tooltip
-                    C.ToolTip.delay: 600 }
-    }
-
-    // Choices get their own full-width row under the label: chips wrap freely and never overlap.
-    component ChoiceRow: Column {
-        id: choiceRow
-        property var row
-        readonly property int current: row.choices.indexOf(studio.values[row.id])
-        readonly property string note: row.notes && current >= 0 && current < row.notes.length ? row.notes[current] : ""
-        spacing: 4
-        topPadding: 2
-        bottomPadding: 4
-        RowLabel { text: row.label; icon: row.icon || ""; tip: row.tooltip; propId: row.id; height: 20; width: choiceRow.width }
-        Flow {
-            width: choiceRow.width
-            spacing: 6
-            Repeater {
-                model: row.choices
-                delegate: Chip {
-                    text: modelData; selected: studio.values[row.id] === modelData
-                    onPicked: studio.commitValue(row.id, 0, modelData)
-                    HoverHandler { id: chipHover }
-                    C.ToolTip.visible: chipHover.hovered && row.notes && index < row.notes.length
-                    C.ToolTip.text: row.notes && index < row.notes.length ? row.notes[index] : ""
-                    C.ToolTip.delay: 400
-                }
-            }
-        }
-        Text {
-            visible: choiceRow.note !== ""
-            width: choiceRow.width
-            wrapMode: Text.Wrap
-            text: choiceRow.note
-            color: shell.cDim
-            font.pixelSize: shell.fontBase - 2
-        }
-    }
-
     component CountRow: Row {
         property var row
         spacing: 8
@@ -2622,75 +1754,10 @@ Rectangle {
         }
     }
 
-    // ---------------------------------------------------------------- title bar
-    // Settings' custom title bar (ui/settings_dialog.py CustomTitleBar): the window title and minimise / maximise /
-    // close, on the theme's title bar roles. Dragging moves the window through the system (Windows snap and
-    // Aero snap included); double-click maximises; the window edges resize it.
-    Rectangle {
-        id: titleBar
-        objectName: "studioTitleBar"
-        width: parent.width; height: 40
-        topLeftRadius: shell.windowFillRadius
-        topRightRadius: shell.windowFillRadius
-        color: shell.cTitlebar
-        MouseArea {
-            anchors.fill: parent
-            acceptedButtons: Qt.LeftButton
-            onPressed: studio.startWindowMove()
-            onDoubleClicked: studio.toggleMaximize()
-        }
-        Row {
-            anchors.left: parent.left; anchors.leftMargin: 14
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 10
-            StudioIcon { name: "wave"; width: 24; height: 24; stroke: 2.2; color: shell.cAccent
-                         anchors.verticalCenter: parent.verticalCenter }
-            Text { objectName: "titleBarLabel"; text: "SRPSS STUDIO"; color: shell.cTitleText
-                   font.family: "Jost"; font.pixelSize: 19; font.bold: true; font.letterSpacing: 0.5
-                   anchors.verticalCenter: parent.verticalCenter }
-        }
-        Row {
-            anchors.right: parent.right; anchors.rightMargin: 10
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 10
-            Repeater {
-                model: [{"id": "minimize", "glyph": "−", "tip": "Minimise"},
-                        {"id": "maximize", "glyph": shell.maximized ? "❐" : "□",
-                         "tip": shell.maximized ? "Restore" : "Maximise"},
-                        {"id": "close", "glyph": "×", "tip": "Close the Studio and return to Settings"}]
-                delegate: Rectangle {
-                    objectName: "titleBarButton"
-                    property string action: modelData.id
-                    width: 40; height: 30; radius: 4
-                    color: buttonMouse.pressed ? (action === "close" ? shell.cCloseHover : shell.cTitlePressed)
-                           : buttonMouse.containsMouse ? (action === "close" ? shell.cCloseHover : shell.cTitleHover)
-                           : "transparent"
-                    Accessible.role: Accessible.Button
-                    Accessible.name: modelData.tip
-                    Text { anchors.centerIn: parent; text: modelData.glyph; color: shell.cTitleText
-                           font.pixelSize: action === "close" ? 18 : 16; font.bold: true }
-                    MouseArea {
-                        id: buttonMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        onClicked: {
-                            if (parent.action === "minimize") studio.minimizeWindow()
-                            else if (parent.action === "maximize") studio.toggleMaximize()
-                            else Qt.callLater(studio.requestCloseFrom, "title bar close")
-                        }
-                    }
-                    C.ToolTip.visible: buttonMouse.containsMouse
-                    C.ToolTip.text: modelData.tip
-                    C.ToolTip.delay: 600
-                }
-            }
-        }
-    }
-
     // ------------------------------------------------------------------- layout
     Column {
         anchors.fill: parent
-        anchors.topMargin: titleBar.height
+        anchors.topMargin: shell.titleBarHeight
         spacing: 0
 
         // Header ---------------------------------------------------------------------
@@ -2762,51 +1829,20 @@ Rectangle {
                 anchors.verticalCenterOffset: header.wrapped ? 22 : 0
                 spacing: 8
                 // Preset picker: opens a list of the mode's presets; only an explicit pick switches.
-                Rectangle {
+                MenuPill {
                     id: presetPill
                     objectName: "presetPill"
-                    readonly property bool interactive: studio.presets.length > 0
-                    height: 34
-                    width: Math.min(presetText.implicitWidth + 52,
-                                    Math.max(100, header.width - 28 - headerButtons.width - presetActions.spacing))
-                    radius: 6
-                    color: pillMouse.containsMouse && interactive ? Qt.lighter(shell.cRaised, 1.15) : shell.cRaised
-                    border.width: presetMenu.opened ? 2 : 1
-                    border.color: presetMenu.opened ? shell.cAccent : shell.cOutline
-                    activeFocusOnTab: interactive
-                    Accessible.role: Accessible.ComboBox
+                    text: studio.presetLabel
+                    interactive: studio.presets.length > 0
+                    widest: Math.max(100, header.width - 28 - headerButtons.width - presetActions.spacing)
+                    menu: presetMenu
+                    tip: "Choose the preset to edit. Save writes the selected preset; unsaved edits are settled before switching."
                     Accessible.name: "Preset: " + studio.presetLabel
-                    Row {
-                        anchors.centerIn: parent; spacing: 10
-                        Text { id: presetText; text: studio.presetLabel; color: shell.cText; font.pixelSize: shell.fontBase + 1
-                               width: Math.min(implicitWidth, presetPill.width - 52); elide: Text.ElideRight
-                               anchors.verticalCenter: parent.verticalCenter }
-                        StudioIcon { name: "chevron-down"; width: 14; height: 14; color: shell.cDim; visible: presetPill.interactive
-                                     anchors.verticalCenter: parent.verticalCenter }
-                    }
-                    MouseArea { id: pillMouse; anchors.fill: parent; hoverEnabled: true
-                                cursorShape: presetPill.interactive ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                onClicked: if (presetPill.interactive) presetMenu.open() }
-                    Keys.onSpacePressed: if (interactive) presetMenu.open()
-                    Keys.onReturnPressed: if (interactive) presetMenu.open()
-                    Keys.onDownPressed: if (interactive) presetMenu.open()
-                    FocusRing { visible: presetPill.activeFocus }
-                    C.ToolTip.visible: pillMouse.containsMouse && !presetMenu.opened
-                    C.ToolTip.text: "Choose the preset to edit. Save writes the selected preset; unsaved edits are "
-                                    + "settled before switching."
-                    C.ToolTip.delay: 600
-                    C.Popup {
+                    StudioMenu {
                         id: presetMenu
                         objectName: "presetMenu"
-                        y: presetPill.height + 6
                         x: presetPill.width - width
                         width: Math.max(presetPill.width, 280)
-                        padding: 6
-                        modal: false
-                        focus: true
-                        closePolicy: C.Popup.CloseOnEscape | C.Popup.CloseOnPressOutside
-                        background: Rectangle { radius: 8; color: shell.cRaised; border.width: 1; border.color: shell.cOutline
-                                                SelectionGlow { spread: 2 } }
                         onOpened: presetList.forceActiveFocus()
                         readonly property bool onCustom: {
                             for (var i = 0; i < studio.presets.length; ++i)
@@ -2874,53 +1910,28 @@ Rectangle {
                               { key: "save", label: "Save Preset As…", icon: "save", shown: presetMenu.onCustom,
                                 tip: "Save the current Custom settings as a preset file. Takes effect at once and is not undone by Revert Changes." }
                             ]
-                            delegate: Rectangle {
+                            delegate: MenuAction {
                                 objectName: "presetAction"
                                 property string actionKey: modelData.key
                                 visible: modelData.shown
-                                width: presetMenu.availableWidth; height: visible ? 30 : 0; radius: 6
-                                color: actionMouse.containsMouse ? shell.cAccentSoft : "transparent"
-                                Row {
-                                    x: 8; anchors.verticalCenter: parent.verticalCenter; spacing: 10
-                                    StudioIcon { name: modelData.icon; width: 14; height: 14; color: shell.cDim
-                                                 anchors.verticalCenter: parent.verticalCenter }
-                                    Text { text: modelData.label; color: shell.cText; font.pixelSize: shell.fontBase - 1
-                                           anchors.verticalCenter: parent.verticalCenter }
+                                width: presetMenu.availableWidth
+                                text: modelData.label; icon: modelData.icon; tip: modelData.tip
+                                onPicked: {
+                                    presetMenu.close()
+                                    if (modelData.key === "move") Qt.callLater(studio.moveToCustom)
+                                    else if (modelData.key === "into") Qt.callLater(studio.saveToPreset)
+                                    else Qt.callLater(studio.savePresetAs)
                                 }
-                                MouseArea {
-                                    id: actionMouse; anchors.fill: parent; hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        presetMenu.close()
-                                        if (modelData.key === "move") Qt.callLater(studio.moveToCustom)
-                                        else if (modelData.key === "into") Qt.callLater(studio.saveToPreset)
-                                        else Qt.callLater(studio.savePresetAs)
-                                    }
-                                }
-                                C.ToolTip.visible: actionMouse.containsMouse
-                                C.ToolTip.text: modelData.tip
-                                C.ToolTip.delay: 500
                             }
                           }
-                          Rectangle {
+                          MenuAction {
                             objectName: "includeViewRow"
                             visible: studio.includeView >= 0 && presetMenu.onCustom
-                            width: presetMenu.availableWidth; height: visible ? 30 : 0; radius: 6
-                            color: viewMouse.containsMouse ? shell.cAccentSoft : "transparent"
-                            Row {
-                                x: 8; anchors.verticalCenter: parent.verticalCenter; spacing: 10
-                                StudioIcon { name: "check"; width: 14; height: 14; color: shell.cAccent
-                                             opacity: studio.includeView > 0 ? 1 : 0.15
-                                             anchors.verticalCenter: parent.verticalCenter }
-                                Text { text: "Include Camera View When Saving"; color: shell.cText
-                                       font.pixelSize: shell.fontBase - 1; anchors.verticalCenter: parent.verticalCenter }
-                            }
-                            MouseArea { id: viewMouse; anchors.fill: parent; hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: studio.setIncludeView(!(studio.includeView > 0)) }
-                            C.ToolTip.visible: viewMouse.containsMouse
-                            C.ToolTip.text: "Save the current camera view into the preset (Settings' own choice)."
-                            C.ToolTip.delay: 500
+                            width: presetMenu.availableWidth
+                            text: "Include Camera View When Saving"
+                            icon: "check"; iconColour: shell.cAccent; iconOpacity: studio.includeView > 0 ? 1 : 0.15
+                            tip: "Save the current camera view into the preset (Settings' own choice)."
+                            onPicked: studio.setIncludeView(!(studio.includeView > 0))
                           }
                         }
                     }
@@ -2928,26 +1939,7 @@ Rectangle {
                 Row {
                     id: headerButtons
                     spacing: 8
-                    Text {
-                        // Always takes its room: appearing with the first edit, it pushed the buttons aside and could
-                        // wrap the header, which resized the preview and replayed its history.
-                        objectName: "modifiedLabel"
-                        anchors.verticalCenter: parent.verticalCenter
-                        opacity: studio.dirty ? 1 : 0
-                        text: "● Modified"
-                        color: shell.cAccent; font.pixelSize: shell.fontBase - 1; font.bold: true
-                        Accessible.ignored: !studio.dirty
-                        Accessible.name: "Modified since the Studio opened"
-                    }
-                    StudioButton { icon: "undo"; iconSize: 18; width: 36; enabledState: studio.canUndo
-                                   tip: studio.canUndo ? "Undo " + studio.undoText + " (Ctrl+Z)" : "Nothing to undo"
-                                   onClicked: studio.undo() }
-                    StudioButton { icon: "redo"; iconSize: 18; width: 36; enabledState: studio.canRedo
-                                   tip: studio.canRedo ? "Redo " + studio.redoText + " (Ctrl+Y)" : "Nothing to redo"
-                                   onClicked: studio.redo() }
-                    StudioButton { icon: "reset"; iconSize: 18; width: 36; enabledState: studio.dirty
-                                   tip: "Revert: restore everything to the state the Studio opened with (undoable)"
-                                   onClicked: studio.revertAll() }
+                    HistoryButtons {}
                     StudioButton { objectName: "helpButton"; icon: "help"; iconSize: 18; width: 34
                                    checked: helpOverlay.open
                                    tip: "How the Studio works: workspaces and gestures (F1)"
@@ -2971,55 +1963,7 @@ Rectangle {
             }
         }
 
-        // Workspace tabs ------------------------------------------------------------------
-        Item {
-            width: parent.width; height: 52
-            StudioFrame {                     // the segmented bar the tabs sit in, with its cast
-                objectName: "tabStripFrame"
-                x: (parent.width - tabRow.width - 8) / 2; y: (parent.height - 42) / 2
-                width: tabRow.width + 8 + shell.shadowX; height: 42 + shell.shadowY
-                radius: 9; strokeWidth: shell.cardBorder
-                surfaceColor: Qt.darker(shell.cPanel, 1.15)
-                strokeColor: shell.cOutlineSoft
-                shadowColor: shell.cShadow; shadowX: shell.shadowX; shadowY: shell.shadowY
-            }
-            Row {
-                id: tabRow
-                // As wide as the mock's, narrower where the window cannot hold them all (then without their icons).
-                readonly property real tabWidth: Math.min(196, (parent.width - 28) / Math.max(1, studio.workspaces.length) - 2)
-                anchors.centerIn: parent
-                spacing: 2
-                Repeater {
-                    model: studio.workspaces
-                    delegate: Rectangle {
-                        id: tab
-                        readonly property bool current: studio.workspace === modelData.id
-                        width: tabRow.tabWidth; height: 34; radius: 7
-                        color: current ? shell.cAccentSoft : (tabMouse.containsMouse ? shell.cRaised : "transparent")
-                        gradient: current ? currentTabFill : null
-                        border.width: current ? 1 : 0
-                        border.color: shell.cAccent
-                        SelectionGlow { visible: tab.current; spread: 2 }
-                        activeFocusOnTab: true
-                        Accessible.role: Accessible.PageTab
-                        Accessible.name: modelData.title
-                        Row {
-                            anchors.centerIn: parent
-                            spacing: 8
-                            StudioIcon { name: modelData.icon || ""; width: 18; height: 18
-                                         visible: modelData.icon !== "" && tab.width >= 132
-                                         color: tab.current ? shell.cAccent : shell.cDim; anchors.verticalCenter: parent.verticalCenter }
-                            Text { text: modelData.title; color: shell.cText; anchors.verticalCenter: parent.verticalCenter
-                                   font.pixelSize: shell.fontBase + 1; font.bold: tab.current }
-                        }
-                        MouseArea { id: tabMouse; anchors.fill: parent; hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor; onClicked: studio.setWorkspace(modelData.id) }
-                        Keys.onSpacePressed: studio.setWorkspace(modelData.id)
-                        FocusRing { visible: tab.activeFocus }
-                    }
-                }
-            }
-        }
+        WorkspaceTabs {}
 
         // Main row: objects | viewport | inspector -------------------------------------------
         Item {
@@ -3226,22 +2170,10 @@ Rectangle {
                             }
                         }
                     }
-                    Rectangle {            // what the preview waits for (an analysis, a replay); fades in and out
-                        id: busyChip
-                        objectName: "previewBusy"
-                        property string shownText: ""
+                    BusyChip {             // what the preview waits for (an analysis, a replay)
+                        busy: studio.previewBusy
                         x: 10; y: Math.max(toolbarLeft.y + toolbarLeft.height,
                                           toolbarRightBacking.y + toolbarRightBacking.height) + 6; z: 2
-                        width: busyText.implicitWidth + 20; height: busyText.implicitHeight + 10
-                        radius: 6; color: shell.opaque(shell.cPanel)
-                        border.width: shell.cardBorder; border.color: shell.cOutlineSoft
-                        opacity: studio.previewBusy !== "" ? 1 : 0     // at 0 it is not drawn
-                        Behavior on opacity { NumberAnimation { duration: 180 } }
-                        Component.onCompleted: shownText = studio.previewBusy
-                        Connections { target: studio
-                                      function onBusyChanged() { if (studio.previewBusy !== "") busyChip.shownText = studio.previewBusy } }
-                        Text { id: busyText; anchors.centerIn: parent; text: busyChip.shownText
-                               color: shell.cText; font.pixelSize: shell.fontBase - 1 }
                     }
                     Rectangle {
                         id: toolbarRightBacking
@@ -3883,29 +2815,8 @@ Rectangle {
                     }
 
                     // Transient notices (clamps, rejected values, camera policy)
-                    Rectangle {
-                        visible: studio.message !== ""
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        anchors.bottom: scrubBar.top; anchors.bottomMargin: 10
-                        width: Math.min(parent.width - 40, noticeText.implicitWidth + 60
-                                        + (noticeAction.visible ? noticeAction.implicitWidth + 10 : 0)); height: 32; radius: 6
-                        color: shell.cRaised; border.width: 1; border.color: shell.cOutline
-                        z: 3
-                        Text { id: noticeText; anchors.verticalCenter: parent.verticalCenter; x: 12
-                               width: Math.min(implicitWidth, parent.width - 60
-                                               - (noticeAction.visible ? noticeAction.implicitWidth + 10 : 0))
-                               elide: Text.ElideRight
-                               text: studio.message; color: shell.cText; font.pixelSize: shell.fontBase - 1 }
-                        // A notice may offer one action (e.g. Retry a failed analysis).
-                        StudioButton { id: noticeAction; objectName: "noticeAction"; visible: studio.messageAction !== ""
-                                       text: studio.messageAction; height: 24; textSize: shell.fontBase - 1
-                                       anchors.verticalCenter: parent.verticalCenter
-                                       anchors.left: noticeText.right; anchors.leftMargin: 10
-                                       onClicked: studio.runMessageAction() }
-                        Text { anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
-                               text: "✕"; color: shell.cDim
-                               MouseArea { anchors.fill: parent; anchors.margins: -6; onClicked: studio.dismissMessage() } }
-                    }
+                    NoticeBar { anchors.horizontalCenter: parent.horizontalCenter
+                                anchors.bottom: scrubBar.top; anchors.bottomMargin: 10; z: 3 }
                 }
             }
 
@@ -4316,17 +3227,11 @@ Rectangle {
         }
     }
 
-    // Help overlay: what each workspace is for and the gestures this mode supports (from its capabilities).
-    Rectangle {
+    HelpOverlay {
         id: helpOverlay
-        objectName: "helpOverlay"
-        property bool open: false
-        anchors.fill: parent
-        visible: open
-        z: 100
-        color: "#b3000000"
-        MouseArea { anchors.fill: parent; onClicked: helpOverlay.open = false; onWheel: function(w) { w.accepted = true } }
-        readonly property var gestures: {
+        intro: "Pick a workspace, select an object on the left and shape it on the right. The preview "
+               + "is the real visualizer, driven by the input chosen above it."
+        gestures: {
             var out = []
             if (shell.caps.camera === true) {
                 out.push(["view", "Drag the preview", "Orbit the camera to look around; " + studio.viewSaveHint])
@@ -4346,114 +3251,6 @@ Rectangle {
             out.push(["play", "Space", "Play or pause the preview input; drag the waveform bar to scrub"])
             return out
         }
-        Rectangle {
-            anchors.centerIn: parent
-            width: Math.min(parent.width - 48, 680)
-            height: Math.min(parent.height - 48, helpColumn.implicitHeight + 48)
-            radius: 10
-            color: shell.cPanel
-            border.width: shell.cardBorder; border.color: shell.cOutline
-            MouseArea { anchors.fill: parent }       // clicks inside do not close
-            C.ScrollView {
-                id: helpScroll
-                anchors.fill: parent; anchors.margins: 24
-                clip: true
-                contentWidth: availableWidth
-                Column {
-                    id: helpColumn
-                    width: helpScroll.availableWidth
-                    spacing: 10
-                    Row {
-                        spacing: 10
-                        StudioIcon { name: "help"; width: 22; height: 22; color: shell.cAccent }
-                        Text { text: "How the " + studio.title + " Works"; color: shell.cText
-                               font.pixelSize: shell.fontBase + 4; font.bold: true }
-                    }
-                    Text { width: parent.width; wrapMode: Text.Wrap; color: shell.cDim; font.pixelSize: shell.fontBase
-                           text: "Pick a workspace, select an object on the left and shape it on the right. The preview "
-                                 + "is the real visualizer, driven by the input chosen above it." }
-                    Text { text: "Workspaces"; color: shell.cText; font.bold: true; font.pixelSize: shell.fontBase + 1
-                           topPadding: 6 }
-                    Repeater {
-                        model: studio.workspaces
-                        delegate: Row {
-                            spacing: 12
-                            width: helpColumn.width
-                            StudioIcon { name: modelData.icon || ""; width: 18; height: 18; color: shell.cAccent }
-                            Text { text: modelData.title; width: 110; color: shell.cText; font.bold: true
-                                   font.pixelSize: shell.fontBase }
-                            Text { width: parent.width - 150; wrapMode: Text.Wrap; color: shell.cDim
-                                   font.pixelSize: shell.fontBase; text: modelData.help || "" }
-                        }
-                    }
-                    Text { text: "Gestures"; color: shell.cText; font.bold: true; font.pixelSize: shell.fontBase + 1
-                           topPadding: 6 }
-                    Repeater {
-                        model: helpOverlay.gestures
-                        delegate: Row {
-                            objectName: "helpGesture"
-                            spacing: 12
-                            width: helpColumn.width
-                            StudioIcon { name: modelData[0]; width: 18; height: 18; color: shell.cAccent }
-                            Text { text: modelData[1]; width: 160; color: shell.cText; font.pixelSize: shell.fontBase
-                                   wrapMode: Text.Wrap }
-                            Text { width: parent.width - 200; wrapMode: Text.Wrap; color: shell.cDim
-                                   font.pixelSize: shell.fontBase; text: modelData[2] }
-                        }
-                    }
-                    Text { text: "Hover any control for its explanation. Esc or F1 closes this help."
-                           color: shell.cDim; font.pixelSize: shell.fontBase - 1; topPadding: 6 }
-                }
-            }
-            StudioButton { anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 10
-                           icon: "close"; iconSize: 16; width: 30; height: 28; tip: "Close help (Esc)"
-                           onClicked: helpOverlay.open = false }
-        }
-    }
-
-    // The rounded window edge, painted by Settings' own painter over everything: the rounded border is the
-    // silhouette and the corners outside it stay see-through (the window's full-window fills are rounded to
-    // shell.windowFillRadius beneath it), then the resize edges a frameless window needs.
-    StudioWindowEdge {
-        objectName: "studioWindowEdge"
-        anchors.fill: parent
-        z: 1000
-        maximized: shell.maximized
-        outerBorder: shell.tc("outerBorder", shell.cOutline)
-    }
-    Repeater {
-        // Every side and corner: the Qt edges it resizes (through the system) and its cursor.
-        model: shell.maximized ? [] : [
-            {"edges": Qt.LeftEdge, "cursor": Qt.SizeHorCursor}, {"edges": Qt.RightEdge, "cursor": Qt.SizeHorCursor},
-            {"edges": Qt.TopEdge, "cursor": Qt.SizeVerCursor}, {"edges": Qt.BottomEdge, "cursor": Qt.SizeVerCursor},
-            {"edges": Qt.TopEdge | Qt.LeftEdge, "cursor": Qt.SizeFDiagCursor},
-            {"edges": Qt.BottomEdge | Qt.RightEdge, "cursor": Qt.SizeFDiagCursor},
-            {"edges": Qt.TopEdge | Qt.RightEdge, "cursor": Qt.SizeBDiagCursor},
-            {"edges": Qt.BottomEdge | Qt.LeftEdge, "cursor": Qt.SizeBDiagCursor}]
-        delegate: MouseArea {
-            objectName: "resizeEdge"
-            readonly property int grip: 5
-            readonly property int corner: 14
-            readonly property bool onLeft: (modelData.edges & Qt.LeftEdge) !== 0
-            readonly property bool onRight: (modelData.edges & Qt.RightEdge) !== 0
-            readonly property bool onTop: (modelData.edges & Qt.TopEdge) !== 0
-            readonly property bool onBottom: (modelData.edges & Qt.BottomEdge) !== 0
-            readonly property bool isCorner: (onLeft || onRight) && (onTop || onBottom)
-            z: 1001
-            x: onRight ? shell.width - (isCorner ? corner : grip) : (onLeft ? 0 : corner)
-            y: onBottom ? shell.height - (isCorner ? corner : grip) : (onTop ? 0 : corner)
-            width: isCorner ? corner : (onLeft || onRight ? grip : shell.width - 2 * corner)
-            height: isCorner ? corner : (onTop || onBottom ? grip : shell.height - 2 * corner)
-            cursorShape: modelData.cursor
-            acceptedButtons: Qt.LeftButton
-            onPressed: studio.startWindowResize(modelData.edges)
-        }
-    }
-
-    Gradient {
-        id: currentTabFill
-        GradientStop { position: 0.0; color: Qt.lighter(shell.cAccentSoft, 1.35) }
-        GradientStop { position: 1.0; color: shell.cAccentSoft }
     }
 
     Component { id: scalarDelegate; ScalarRow { width: parent ? parent.width : 0; row: rowData } }

@@ -253,9 +253,12 @@ def test_border_width_and_borderless_apply_over_the_theme(payload):
     assert (width({}, "clock"), width({}, "gmail"), width({})) == (1.0, 4.0, 1.0)
     assert width({"global": {"card_border_width_px": default}}, "gmail") == 4.0      # untouched: the theme's
     assert width({"global": {"card_border_width_px": 5.0}}, "gmail") == 5.0
-    assert width({"global": {"borderless": True}}, "gmail") == 0.0
+    assert width({"global": {"borders": "borderless"}}, "gmail") == 0.0
+    assert width({"global": {"borders": "bordered"}}, "gmail") == 4.0
     activate_appearance(document(payload, widgets={**theme, "border.shown": False}))
     assert drawn_borderless({}) and width({"global": {"card_border_width_px": 5.0}}, "gmail") == 0.0
+    # The user's own choice beats a theme that hides them.
+    assert not drawn_borderless({"global": {"borders": "bordered"}}) and width({"global": {"borders": "bordered"}}, "gmail") == 4.0
 
 
 def test_a_volume_outline_the_user_set_is_kept_and_an_untouched_one_follows_the_theme(payload):
@@ -273,17 +276,20 @@ def test_a_volume_outline_the_user_set_is_kept_and_an_untouched_one_follows_the_
 
 def test_the_settings_window_adds_the_users_offset_to_the_themes_and_keeps_both(payload):
     from core.settings import surface_borders, surface_opacity
-    from ui.settings_theme_runtime import apply_settings_borderless, apply_settings_opacity_adjust
+    from ui.settings_theme_runtime import apply_settings_border_choice, apply_settings_opacity_adjust
 
-    before = surface_opacity.stored_settings_opacity_adjust(), surface_borders.stored_settings_borderless()
+    before = surface_opacity.stored_settings_opacity_adjust(), surface_borders.stored_settings_border_choice()
     try:
         apply_settings_opacity_adjust(.1)
-        apply_settings_borderless(False)
+        apply_settings_border_choice("theme")
         plain = get_active_settings_theme().window_surface()
         activate_appearance(document(payload, settings={"window.opacity": -.4, "border.shown": False}))
         assert surface_opacity.settings_opacity_adjust() == pytest.approx(-.3)
         assert surface_opacity.stored_settings_opacity_adjust() == pytest.approx(.1)
-        assert surface_borders.settings_borderless() and not surface_borders.stored_settings_borderless()
+        assert surface_borders.settings_borderless() and surface_borders.stored_settings_border_choice() == "theme"
+        apply_settings_border_choice("bordered")          # the user's own choice beats the theme's
+        assert not surface_borders.settings_borderless()
+        apply_settings_border_choice("theme")
         assert get_active_settings_theme().window_surface().a < plain.a
         # A theme that is not active (a preview) projects with its own values, never the active theme's.
         assert DEFAULT_DARK_SETTINGS_THEME.window_surface() == plain
@@ -292,7 +298,7 @@ def test_the_settings_window_adds_the_users_offset_to_the_themes_and_keeps_both(
         assert not surface_borders.settings_borderless()
     finally:
         apply_settings_opacity_adjust(before[0])
-        apply_settings_borderless(before[1])
+        apply_settings_border_choice(before[1])
 
 
 def test_a_named_tone_beats_the_colours(payload):

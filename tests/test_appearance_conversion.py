@@ -20,6 +20,7 @@ from core.settings.settings_manager import SettingsManager
 from core.settings.stored_values import thaw
 from tests._appearance_pack import DEFAULT_STEM, Pack, settings_theme
 import ui.appearance_conversion as conversion
+import ui.appearance_user_files as user_files
 from ui.appearance_active import get_active_appearance
 from ui.appearance_catalog import AppearanceFolders, appearance_filename, build_appearance_catalog
 from ui.appearance_older_themes import shipped_appearance_id
@@ -526,7 +527,7 @@ def test_a_theme_file_edited_by_hand_survives_the_other_products_conversion(pack
         assert window.draws_like(pack.pairs[ALPHA][0]) and cards.draws_like(pack.pairs[BETA][1])
         assert len(list(shared.iterdir())) == 2
     with pytest.raises(OSError, match="another theme"):
-        conversion.save_user_document(replace(made, theme_id=first.root["selected_id"]), shared)
+        user_files.save_user_document(replace(made, theme_id=first.root["selected_id"]), shared)
     assert file.read_bytes() == edited
 
 
@@ -887,7 +888,7 @@ def test_a_selected_odd_file_leaves_a_look_and_the_choice(pack, launches, odd):
 def test_a_document_that_is_busy_for_a_moment_is_asked_for_again(pack, tmp_path, monkeypatch):
     older = pack.older_settings(ALPHA, BETA)
     folder = tmp_path / "busy"
-    real, refused = conversion.load_appearance_file, []
+    real, refused = user_files.load_appearance_file, []
 
     def busy(path):
         if Path(path).parent == folder / "themes" and len(refused) < 2:
@@ -895,9 +896,9 @@ def test_a_document_that_is_busy_for_a_moment_is_asked_for_again(pack, tmp_path,
             raise PermissionError(errno.EACCES, "Permission denied", str(path))
         return real(path)
 
-    monkeypatch.setattr(conversion, "load_appearance_file", busy)
+    monkeypatch.setattr(user_files, "load_appearance_file", busy)
     assert _convert(pack, folder, older).selected_name == "Alpha + Beta" and len(refused) == 2
-    monkeypatch.setattr(conversion, "load_appearance_file", lambda path: refused.append(path) or (_ for _ in ()).throw(
+    monkeypatch.setattr(user_files, "load_appearance_file", lambda path: refused.append(path) or (_ for _ in ()).throw(
         PermissionError(errno.EACCES, "Permission denied", str(path))) if Path(path).parent == folder / "themes" else real(path))
     refused.clear()
     with pytest.raises(conversion.ConversionHeld, match="Permission denied"):

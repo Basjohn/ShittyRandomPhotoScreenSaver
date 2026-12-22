@@ -4,6 +4,7 @@ No real endpoint or external hardware changes are used by these tests.
 """
 from __future__ import annotations
 
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -171,6 +172,33 @@ def test_retained_qml_bar_tracks_actual_master_volume_without_recreation(qt_app)
         item.deleteLater()
         engine.deleteLater()
         qt_app.processEvents()
+
+
+def test_a_reveal_right_after_the_hiding_began_is_not_lost(qt_app):
+    """The card fades, so at that moment it still reads as fully shown; it is on its way out all the same."""
+    from rendering.quick.widgets.host import RetainedOverlayWidget
+    model = _model(_Lease())
+    engine = QQmlEngine()
+    component = QQmlComponent(engine, QUrl.fromLocalFile(str(QML_ROOT / "SystemAudioOSDPresentation.qml")))
+    item = component.createWithInitialProperties({"osdModel": model})
+    assert isinstance(item, QQuickItem), [error.toString() for error in component.errors()]
+    model.setParent(item)
+    fade = SimpleNamespace(item=item)
+    try:
+        assert item.property("fadeOpacity") == 1.0
+        RetainedOverlayWidget.set_fade_opacity(fade, 0.0)
+        assert item.property("fadeOpacity") == 1.0
+        RetainedOverlayWidget.set_fade_opacity(fade, 1.0)
+        seen, until = [], time.monotonic() + 0.4
+        while time.monotonic() < until:
+            qt_app.processEvents()
+            seen.append(item.property("fadeOpacity"))
+            time.sleep(0.005)
+        assert min(seen) > 0.9
+    finally:
+        model.retire()
+        item.deleteLater()
+        engine.deleteLater()
 
 
 def test_osd_colour_inheritance_respects_active_widget_theme_and_authored_overrides():

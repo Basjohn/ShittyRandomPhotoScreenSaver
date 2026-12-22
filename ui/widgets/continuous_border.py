@@ -126,6 +126,8 @@ class BucketToggle(QToolButton):
         if option.state & (QStyle.StateFlag.State_Sunken | QStyle.StateFlag.State_On):
             content.translate(self.style().pixelMetric(QStyle.PixelMetric.PM_ButtonShiftHorizontal, option, self),
                               self.style().pixelMetric(QStyle.PixelMetric.PM_ButtonShiftVertical, option, self))
+        if self.isChecked() and self.isEnabled():       # the palette only knows the closed header's text
+            option.palette.setColor(self.foregroundRole(), theme_color("bucket.open.text"))
         arrow_box = QRect(content.left(), content.top(), self.iconSize().width() + 4, content.height())
         primitive = {
             Qt.ArrowType.DownArrow: QStyle.PrimitiveElement.PE_IndicatorArrowDown,
@@ -139,7 +141,7 @@ class BucketToggle(QToolButton):
             painter.drawPrimitive(primitive, arrow_option)
         title = content.adjusted(arrow_box.width() + self._title_shift(), 0, 0, 0)
         painter.drawItemText(title, int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
-                             self.palette(), self.isEnabled(), text, self.foregroundRole())
+                             option.palette, self.isEnabled(), text, self.foregroundRole())
         painter.end()
         stroke_rounded_border(self, theme_color(self._border_token()), self.BORDER_WIDTH, self._radius())
 

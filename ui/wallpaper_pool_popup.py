@@ -100,8 +100,8 @@ class WallpaperPoolPopup(StyledPopup):
         super().__init__(parent, "Just Make It Work Pools", "",
                          buttons=[("Apply Pools", "apply"), ("Cancel", "cancel")],
                          default_button_index=1, content=content)
-        self.setMinimumWidth(620)
-        self.setMaximumHeight(760)
+        self.body.setMinimumWidth(620)
+        self.body.setMaximumHeight(760)
 
     def _update_group_counts(self, *_args):
         for button, title, checks in self._group_checks:

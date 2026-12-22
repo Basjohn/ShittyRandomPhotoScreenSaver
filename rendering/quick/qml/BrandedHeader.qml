@@ -124,7 +124,7 @@ Item {
             legibilityPanel: !header.materialCard || header.materialCard.cardHeaderGuard !== false
         }
         border.color: headerHover.hovered && header.interactionEnabled
-            ? "white" : header.borderColor
+            ? (header.materialCard ? header.materialCard.hoverColor : "white") : header.borderColor
         border.width: header.borderWidth + (headerHover.hovered && header.interactionEnabled ? 0.5 : 0.0)
         clip: false
     }
