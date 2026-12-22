@@ -67,7 +67,7 @@ void main() {
     float bold = mix(0.16, BOLD.y, pow(way_.x, BOLD.x)) * mix(BOLD.z, 1.0, smoothstep(3.0, 8.0, away)) * mix(0.46, 0.44, smoothstep(1.5, 6.0, away)) * mix(1.0, 0.30, smoothstep(7.0, 20.0, away)) * smoothstep(0.5, 6.0, away + 1.5) * mix(0.45, 1.25, curtain);
     vec3 way = normalize(vec3(0.012 + 0.03 * (curtain - 0.5) + 0.060 * (way_.y - 0.5), -1.0, 0.01 + 0.03 * (way_.z - 0.5))), q = p - way * pace * mix(0.014, 0.040, r.z * r.z) * RAIN.y * (1.0 + 0.4 * downpour()) * clamp(away / 5.0, 0.30, 1.6), v = p - u_street_eye.xyz; float far = length(v); v /= far; if (STANDING > 0.0) q = p - way * min(length(p - q), 0.050 * away);
     float thin = stroke(pixelOf(q), pixelOf(p), mix(0.00040, 0.00085, r.y) * RAIN.x * mix(3.2, 2.0, smoothstep(1.5, 6.0, away)) * (1.0 + 0.10 * far) / far * u_street_eye.w * u_street_size.x);
-    vec3 light = dropLight(p, v, vec4(1.0), vec4(1.0)) + VEIL * vec3(0.0045, 0.0053, 0.0058) * (0.4 + 0.9 * way_.y); light = mix(light, dot(light, vec3(0.33)) * vec3(0.97, 1.0, 1.02), mix(0.95, 0.50, smoothstep(0.25, 0.90, light.r))) * min(1.0, 0.42 / max(light.r, 1e-4)); vLight = vec4(light * thin * shown * bold * RAIN.z * (1.0 + 1.2 * downpour()) * (0.75 + 1.5 * u_pour.z * step(0.6, way_.z)) * smoothstep(0.7, 1.8, away) * clear(far), far);
+    vec3 light = dropLight(p, v, vec4(1.0), vec4(1.0)) + VEIL * vec3(0.0045, 0.0053, 0.0058) * (0.4 + 0.9 * way_.y); light = mix(light, dot(light, vec3(0.33)) * vec3(0.97, 1.0, 1.02), mix(0.95, 0.50, smoothstep(0.25, 0.90, light.r))) * min(1.0, mix(0.42, 0.75, STANDING) / max(light.r, 1e-4)); if (STANDING > 0.0) light *= smoothstep(1.8, 4.5, away); vLight = vec4(light * thin * shown * bold * RAIN.z * (1.0 + 1.2 * downpour()) * (0.75 + 1.5 * u_pour.z * step(0.6, way_.z)) * smoothstep(0.7, 1.8, away) * clear(far), far);
 }
 """
 _SPLASHES = """
@@ -133,11 +133,12 @@ float own(float a, float b) { return fract(sin(a * 127.1 + b * 311.7) * 43758.54
 float crown(vec2 q, float which, float t) {
     vec2 p = vec2(q.x * 1.7, q.y + 0.6); float px = max(fwidth(p.x), 1e-4), up = max(t * (2.0 - t), 0.0), gone = smoothstep(2.1, 0.9, t), sum = 0.0, full = which > 41.5 ? 1.0 : 0.0;      // most only break the skin: a torn rim and a drop or two
     vec2 e = vec2(p.x, p.y / 0.22); float r = length(e), front = 0.40 + 0.75 * t, turn = atan(e.y, e.x); sum += 0.40 * smoothstep(1.3 * px / 0.55, 0.0, abs(r - front) * mix(0.22, 1.0, abs(e.x) / max(r, 1e-3))) * (0.05 + 0.95 * smoothstep(0.50, 0.85, 0.5 + 0.5 * sin(turn * 3.0 + which * 7.0 + 2.0 * sin(turn * 2.0 + which)))) * gone;
-    float wall = (0.13 + 0.16 * up) * mix(0.55, 1.0, full); sum += 0.24 * smoothstep(0.52, 0.25, abs(p.x)) * smoothstep(wall, 0.3 * wall, p.y + 0.10 * sin(p.x * 19.0 + which)) * smoothstep(-0.10, -0.02, p.y) * gone * (0.8 + 0.3 * sin(p.x * 11.0 + which * 3.0));
-    for (int i = 0; i < 7; ++i) {
-        float a = own(float(i), which), b = own(float(i) + 9.0, which), c = own(float(i) + 21.0, which), th = 6.2832 * (float(i) + 0.7 * a) / 7.0; vec2 foot = vec2(cos(th) * 0.36, -0.07 * sin(th)), tip = foot + vec2(cos(th) * (0.10 + 0.34 * c) * t, (0.12 + 0.95 * b * b) * up * mix(b > 0.75 ? 0.9 : 0.25, 1.0, full));
-        vec2 way = tip - foot; float on = clamp(dot(p - foot, way) / max(dot(way, way), 1e-4), 0.0, 1.0), thick = mix(0.060, 0.014, sqrt(on)) * (0.6 + 0.8 * c), off = length(p - foot - way * on); sum += 0.62 * step(0.18, a) * smoothstep(1.0, 0.0, off / max(thick, 0.7 * px)) * min(thick / (0.7 * px), 1.0) * mix(0.45, 1.0, on) * gone;
-        float bead = (0.014 + 0.036 * a * a) * step(0.35, fract(a * 5.0 + b)); vec2 at = tip + vec2(0.05 * (a - 0.5), 0.22 * c * c * t); sum += 1.1 * smoothstep(1.0, 0.3, length(p - at) / max(bead, 0.8 * px)) * min(bead / (0.8 * px), 1.0) * gone; }
+    float own_ = own(which, 3.0), lip = (0.07 + 0.10 * own_ + 0.16 * full) * up * (0.55 + 0.5 * sin(p.x * 13.0 + which * 5.0) * sin(p.x * 7.0 + which) + 0.3 * sin(p.x * 31.0 + which)); lip = max(lip, 0.01);      // a low wall of water, its edge ragged and bright
+    sum += smoothstep(0.52, 0.34, abs(p.x)) * smoothstep(-0.09, -0.02, p.y) * (0.13 * smoothstep(lip, 0.4 * lip, p.y) + 0.42 * smoothstep(max(0.030, 1.2 * px), 0.0, abs(p.y - lip)) * (0.35 + 0.65 * step(0.0, sin(p.x * 17.0 + which * 3.0)))) * gone;
+    for (int i = 0; i < 9; ++i) {      // what leaves it: loose drops, each its own way; a few still hang on a thread
+        float a = own(float(i), which), b = own(float(i) + 9.0, which), c = own(float(i) + 21.0, which), from_ = (a - 0.5) * 0.70, high = (0.16 + 0.62 * b * b * (0.45 + 0.75 * full)) * max(up - 0.25 * c, 0.0); vec2 at = vec2(from_ + (a - 0.5) * (0.35 + 0.8 * c) * t, high);
+        if (i < 3 && b > 0.35) { float s_ = clamp(p.y / max(high, 1e-3), 0.0, 1.0), mid_ = mix(from_, at.x, s_ * s_), thick = mix(0.050, 0.010, sqrt(s_)); sum += 0.40 * step(0.0, p.y + 0.01) * step(p.y, high) * smoothstep(1.0, 0.0, abs(p.x - mid_) / max(thick, 0.7 * px)) * min(thick / (0.7 * px), 1.0) * mix(0.9, 0.35, s_) * smoothstep(1.5, 0.6, t) * gone; }
+        float bead = 0.010 + 0.034 * c * c * c; sum += 1.0 * step(0.25, fract(a * 7.0 + b)) * smoothstep(1.0, 0.3, length((p - at) * vec2(1.0, 0.75)) / max(bead, 0.8 * px)) * min(bead / (0.8 * px), 1.0) * gone; }
     return min(sum, 1.4);
 }
 void main() {
