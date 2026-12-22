@@ -50,6 +50,9 @@ def test_the_on_variant_parses_with_its_step(core, on_variant):
     colours = {c["name"]: c for c in targets["upscaled"]["colour"]}
     assert colours["colour"].get("load_store") is True and not colours["emission"].get("load_store")
     assert targets["scene"]["depth_sampled"] is True
+    # ABI 85: what an upscaler reads fills its image (DLSS broke on inputs that start 21 or 32 rows in).
+    assert targets["scene"]["allocation"] == targets["motion"]["allocation"] == "exact"
+    assert targets["upscaled"]["allocation"] == "bucket"
 
 
 @pytest.mark.parametrize("edit", [

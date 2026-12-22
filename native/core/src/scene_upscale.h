@@ -3,12 +3,12 @@
 // colour, depth and motion to DLSS Super Resolution at Quality, which writes the card's colour into the out target. One
 // SceneUpscale per mode content: NGX held on the device (upscalers.h upscaleDeviceRequest; P3, ABI 74: its initialisation
 // off the frame, the card lifted bilinearly by a blit until DLSS is ready or where it fails), the feature made at a size
-// change
-// and its predecessor retired on the window's frame edges, as are the image views it reads and writes through
+// change and its predecessor retired on the window's frame edges, as are the image views it reads and writes through
 // (vulkan_context.h deferRawVulkanDestroy). Render thread only; Vulkan only (elsewhere the step refuses with its reason).
 // P4 (ABI 79): FSR as the step's other method ("upscale": "fsr"): FFX's context made at the allocations' sizes and
-// retired as a feature is; FFX reads and writes from each image's first row, so where the content sits lower in its
-// allocation (bucketed) the inputs are copied to scratch images first and the output copied back after.
+// retired as a feature is. ABI 85: the inputs fill their images (a scaled target's allocation is exact) and any other
+// size is refused: DLSS goes wrong on inputs that start below their image's first row, whatever base it is told. FFX
+// writes from the first row, so where the card sits lower in the out's allocation (bucketed) it is copied there after.
 #pragma once
 
 #include "rhi_owned.h"
@@ -82,10 +82,10 @@ private:
     // The scaled scene's content blitted onto the card's, bilinearly (no DLSS this frame).
     bool lift(QRhiCommandBuffer *cb, const SceneUpscaleFrame &f, QString *error);
     void retireView(View &view, qint64 edge);
-    // ABI 79: FSR's frame (the caller holds FSR's call scope), and the scratch image `index` (colour, depth, motion, out)
+    // ABI 79: FSR's frame (the caller holds FSR's call scope), and the scratch image it writes
     // at `size` (made again at a change; the old one released after the frames in flight).
     bool recordFsr(QRhi *rhi, QRhiCommandBuffer *cb, const SceneUpscaleFrame &f, qint64 edge, QString *error);
-    bool ensureScratch(QRhi *rhi, int index, const QSize &size, QString *error);
+    bool ensureScratch(QRhi *rhi, const QSize &size, QString *error);
 
     quint64 m_device = 0;
     QVulkanDeviceFunctions *m_functions = nullptr;
@@ -102,7 +102,7 @@ private:
     void *m_fsr = nullptr;               // ABI 79: FSR's context, from at most m_fsrMaxRender to at most m_fsrMaxOut
     QSize m_fsrMaxRender;
     QSize m_fsrMaxOut;
-    RhiOwned<QRhiTexture> m_scratch[4];        // colour, depth, motion, out at (0, 0), where the content is not
+    RhiOwned<QRhiTexture> m_scratch; // FSR's out at (0, 0), where the card is not
 };
 
 } // namespace srpss_core
