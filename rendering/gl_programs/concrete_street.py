@@ -72,6 +72,7 @@ float tube(vec3 p, float r, float h) { vec2 d = vec2(length(p.xz) - r, abs(p.y) 
 CORNER_GLSL = """
 // ---- the place. x right, y up, z away; metres.
 const float ROOF = 16.0;      // nothing stands higher
+const float SMEAR = 1.0, RIMS = 0.0, GREY = 1.0, CRESTS = 1.0, RIPPLES = 1.0, BROKEN = 1.0, FACETS = 0.0;      // how far wet air smears what is far; what light wet edges take; the night's grey in the water and in a ring's crest; how high the rain's rings stand; how finely the water breaks a light, and the picture in it
 const float KERB_H = 0.16, KERB_W = 0.30, CORNER = 1.7;
 const mat2 TURN = mat2(0.9848, 0.1736, -0.1736, 0.9848);
 const int ROAD = 1, SLAB = 2, KERB = 3, IRON = 4, ZINC = 5, WALL = 6, HOUSE = 7, GLOW = 8, POST = 9, FRAME = 11, PAVE = 12, GRASS = 13;
@@ -560,6 +561,9 @@ vec3 farLights(vec3 o, vec3 v, float t) {
 // ---- how each lamp serves each thing here
 float shade(float up);
 bool hooded(int i) { return i != 3 && i != 6; }
+bool seen(int i) { return true; }      // whether an eye may meet the lamp itself
+vec2 edgesAt(vec3 p) { return vec2(1.0); }      // how much of the wet edges' light a thing's ends and its folds take here
+vec4 glintAt(int i) { return vec4(LAMP[i].at, 1.0); }      // where the water's glints have it, and how much of it
 bool isGround(int id) { return id == ROAD || id == SLAB || id == KERB || id == PAVE; }
 float liveWater(int id, vec3 n) { return id == PAVE ? 0.0 : smoothstep(0.78, 0.93, n.y); }
 float wetHere(int id, vec3 p, vec3 n) {      // a kerbstone's worn edge shines in places only
@@ -585,7 +589,7 @@ vec3 bend(vec3 n, vec3 v, float a) { float r1 = rnd(), r2 = rnd(), c = sqrt((1.0
 
 int seenLamp(vec3 o, vec3 v, float t) {
     int k = -1;
-    for (int i = 0; i < LAMPS; ++i) { vec3 q = LAMP[i].at - o; float b = dot(q, v); vec3 e = q - v * b; if (!gCoarse && hooded(i)) e.y *= e.y < 0.0 ? 3.0 : 1.7; if (b > 0.0 && b < t && dot(e, e) < LAMP[i].size * LAMP[i].size) { t = b; k = i; } }
+    for (int i = 0; i < LAMPS; ++i) { if (!seen(i)) continue; vec3 q = LAMP[i].at - o; float b = dot(q, v); vec3 e = q - v * b; if (!gCoarse && hooded(i)) e.y *= e.y < 0.0 ? 3.0 : 1.7; if (b > 0.0 && b < t && dot(e, e) < LAMP[i].size * LAMP[i].size) { t = b; k = i; } }
     return k;
 }
 float coneOf(int k, vec3 p) { vec3 q = LAMP[k].at - p; float s2 = LAMP[k].size * LAMP[k].size / dot(q, q); return s2 / (1.0 + sqrt(1.0 - s2)); }   // 1 - cos
