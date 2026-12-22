@@ -471,8 +471,8 @@ def build_clock_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     font_row.addStretch()
 
     # Text color
-    color_row = _swatch_row(appearance_layout, "Text Color:")
-    tab.clock_color_btn = ColorSwatchButton(title="Choose Clock Color")
+    color_row = _swatch_row(appearance_layout, "Text Colour:")
+    tab.clock_color_btn = ColorSwatchButton(title="Choose Clock Colour")
     tab.clock_color_btn.set_color(tab._clock_color)
     tab.clock_color_btn.color_changed.connect(
         lambda c: (setattr(tab, '_clock_color', c), tab._save_settings())
@@ -518,8 +518,8 @@ def build_clock_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     opacity_row.addWidget(tab.clock_opacity_label)
 
     # Background color
-    clock_bg_color_row = _swatch_row(appearance_layout, "Background Color:")
-    tab.clock_bg_color_btn = ColorSwatchButton(title="Choose Clock Background Color")
+    clock_bg_color_row = _swatch_row(appearance_layout, "Background Colour:")
+    tab.clock_bg_color_btn = ColorSwatchButton(title="Choose Clock Background Colour")
     tab.clock_bg_color_btn.set_color(tab._clock_bg_color)
     tab.clock_bg_color_btn.color_changed.connect(
         lambda c: (setattr(tab, '_clock_bg_color', c), tab._save_settings())
@@ -528,8 +528,8 @@ def build_clock_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     clock_bg_color_row.addStretch()
 
     # Background border color
-    clock_border_color_row = _swatch_row(appearance_layout, "Border Color:")
-    tab.clock_border_color_btn = ColorSwatchButton(title="Choose Clock Border Color")
+    clock_border_color_row = _swatch_row(appearance_layout, "Border Colour:")
+    tab.clock_border_color_btn = ColorSwatchButton(title="Choose Clock Border Colour")
     tab.clock_border_color_btn.set_color(tab._clock_border_color)
     tab.clock_border_color_btn.color_changed.connect(
         lambda c: (setattr(tab, '_clock_border_color', c), tab._save_settings())

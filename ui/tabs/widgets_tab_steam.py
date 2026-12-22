@@ -1329,7 +1329,7 @@ def _build_card_group(
         )
         tab.achievement_pulse_capsule_fill_color_btn = ColorSwatchButton(
             tab._achievement_capsule_fill_color,
-            title="Choose Achievement Capsule Fill Color",
+            title="Choose Achievement Capsule Fill Colour",
             show_alpha=True,
         )
         tab.achievement_pulse_capsule_fill_color_btn.color_changed.connect(
@@ -1345,7 +1345,7 @@ def _build_card_group(
         )
         tab.achievement_pulse_capsule_border_color_btn = ColorSwatchButton(
             tab._achievement_capsule_border_color,
-            title="Choose Achievement Capsule Border Color",
+            title="Choose Achievement Capsule Border Colour",
             show_alpha=True,
         )
         tab.achievement_pulse_capsule_border_color_btn.color_changed.connect(

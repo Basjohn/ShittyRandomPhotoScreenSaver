@@ -583,7 +583,7 @@ class ColorSwatchButton(QPushButton):
         self,
         color: Optional[QColor] = None,
         parent: Optional[QWidget] = None,
-        title: str = "Choose Color",
+        title: str = "Choose Colour",
         show_alpha: bool = True,
         auto_picker: bool = True,
     ) -> None:
@@ -735,7 +735,7 @@ class StyledColorPicker:
     def get_color(
         initial: QColor,
         parent: Optional[QWidget] = None,
-        title: str = "Choose Color",
+        title: str = "Choose Colour",
         show_alpha: bool = True,
     ) -> Optional[QColor]:
         """Show a styled color picker dialog.
@@ -759,7 +759,7 @@ class StyledColorPicker:
     def choose_color(
         current_color: QColor,
         parent: Optional[QWidget] = None,
-        title: str = "Choose Color",
+        title: str = "Choose Colour",
     ) -> QColor:
         """Convenience method that returns current color if cancelled.
         

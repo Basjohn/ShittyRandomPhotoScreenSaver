@@ -1458,7 +1458,7 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
 
     def _choose_clock_color(self) -> None:
         """Choose clock text color."""
-        color = StyledColorPicker.get_color(self._clock_color, self, "Choose Clock Color")
+        color = StyledColorPicker.get_color(self._clock_color, self, "Choose Clock Colour")
         if color is not None:
             self._clock_color = color
             self._save_settings()
@@ -1485,56 +1485,56 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
     
     def _choose_clock_bg_color(self) -> None:
         """Choose clock background color."""
-        color = StyledColorPicker.get_color(self._clock_bg_color, self, "Choose Clock Background Color")
+        color = StyledColorPicker.get_color(self._clock_bg_color, self, "Choose Clock Background Colour")
         if color is not None:
             self._clock_bg_color = color
             self._save_settings()
     
     def _choose_clock_border_color(self) -> None:
         """Choose clock border color."""
-        color = StyledColorPicker.get_color(self._clock_border_color, self, "Choose Clock Border Color")
+        color = StyledColorPicker.get_color(self._clock_border_color, self, "Choose Clock Border Colour")
         if color is not None:
             self._clock_border_color = color
             self._save_settings()
     
     def _choose_weather_color(self) -> None:
         """Choose weather text color."""
-        color = StyledColorPicker.get_color(self._weather_color, self, "Choose Weather Color")
+        color = StyledColorPicker.get_color(self._weather_color, self, "Choose Weather Colour")
         if color is not None:
             self._weather_color = color
             self._save_settings()
     
     def _choose_weather_bg_color(self) -> None:
         """Choose weather background color."""
-        color = StyledColorPicker.get_color(self._weather_bg_color, self, "Choose Weather Background Color")
+        color = StyledColorPicker.get_color(self._weather_bg_color, self, "Choose Weather Background Colour")
         if color is not None:
             self._weather_bg_color = color
             self._save_settings()
 
     def _choose_weather_border_color(self) -> None:
         """Choose weather border color."""
-        color = StyledColorPicker.get_color(self._weather_border_color, self, "Choose Weather Border Color")
+        color = StyledColorPicker.get_color(self._weather_border_color, self, "Choose Weather Border Colour")
         if color is not None:
             self._weather_border_color = color
             self._save_settings()
     
     def _choose_media_color(self) -> None:
         """Choose media text color."""
-        color = StyledColorPicker.get_color(self._media_color, self, "Choose Spotify Color")
+        color = StyledColorPicker.get_color(self._media_color, self, "Choose Spotify Colour")
         if color is not None:
             self._media_color = color
             self._save_settings()
 
     def _choose_media_bg_color(self) -> None:
         """Choose media background color."""
-        color = StyledColorPicker.get_color(self._media_bg_color, self, "Choose Spotify Background Color")
+        color = StyledColorPicker.get_color(self._media_bg_color, self, "Choose Spotify Background Colour")
         if color is not None:
             self._media_bg_color = color
             self._save_settings()
 
     def _choose_media_border_color(self) -> None:
         """Choose media border color."""
-        color = StyledColorPicker.get_color(self._media_border_color, self, "Choose Spotify Border Color")
+        color = StyledColorPicker.get_color(self._media_border_color, self, "Choose Spotify Border Colour")
         if color is not None:
             self._media_border_color = color
             self._save_settings()
@@ -1544,7 +1544,7 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
         color = StyledColorPicker.get_color(
             getattr(self, "_media_volume_fill_color", self._color_from_default("media", "spotify_volume_fill_color")),
             self,
-            "Choose Spotify Volume Fill Color",
+            "Choose Spotify Volume Fill Colour",
         )
         if color is not None:
             self._media_volume_fill_color = color
@@ -1552,21 +1552,21 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
 
     def _choose_reddit_color(self) -> None:
         """Choose Reddit text color."""
-        color = StyledColorPicker.get_color(self._reddit_color, self, "Choose Reddit Color")
+        color = StyledColorPicker.get_color(self._reddit_color, self, "Choose Reddit Colour")
         if color is not None:
             self._reddit_color = color
             self._save_settings()
 
     def _choose_reddit_bg_color(self) -> None:
         """Choose Reddit background color."""
-        color = StyledColorPicker.get_color(self._reddit_bg_color, self, "Choose Reddit Background Color")
+        color = StyledColorPicker.get_color(self._reddit_bg_color, self, "Choose Reddit Background Colour")
         if color is not None:
             self._reddit_bg_color = color
             self._save_settings()
 
     def _choose_reddit_border_color(self) -> None:
         """Choose Reddit border color."""
-        color = StyledColorPicker.get_color(self._reddit_border_color, self, "Choose Reddit Border Color")
+        color = StyledColorPicker.get_color(self._reddit_border_color, self, "Choose Reddit Border Colour")
         if color is not None:
             self._reddit_border_color = color
             self._save_settings()

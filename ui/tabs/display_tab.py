@@ -505,13 +505,13 @@ class DisplayTab(SectionPills, QWidget):
         widget_glow_color_widget, widget_glow_color_row, _ = (
             add_aligned_row_widget(
                 layout,
-                "Widget Glow Color:",
+                "Widget Glow Colour:",
                 label_width=self._LABEL_WIDTH,
                 wrap=False,
             )
         )
         self.widget_glow_color_btn = ColorSwatchButton(
-            title="Choose Widget Glow Color",
+            title="Choose Widget Glow Colour",
             show_alpha=True,
         )
         self.widget_glow_color_btn.setToolTip(
