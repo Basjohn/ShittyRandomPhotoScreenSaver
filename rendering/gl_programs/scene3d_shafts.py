@@ -10,6 +10,13 @@ from rendering.gl_programs.portable import portable_program
 from rendering.quick.scene3d.post import FULLSCREEN_VERTEX_SOURCE
 
 SHAFT_TAPS = 16
+#: How near the light the rays gather, as a share of a pixel's way to it (a full reach never arrives at 0).
+SHAFT_NEAREST = 0.02
+
+
+def fine_reach(reach: float) -> float:
+    """The second gather's reach: one step of the first's."""
+    return 1.0 - max(1.0 - reach, SHAFT_NEAREST) ** (1.0 / SHAFT_TAPS)
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,13 +62,22 @@ out vec4 FragColor;
 uniform sampler2D uSource;
 uniform vec2 uLight;   // the light, in uv (may lie outside 0..1)
 uniform float uReach;  // the share of the way to the light this pass gathers over
+uniform float uThrow;  // how slowly the rays fall off with the way from the light: 1 the plain mean of it, less carries farther
 void main() {
-    vec2 way = (uLight - vUv) * uReach;
-    float sum = 0.0;
-    for (int i = 0; i < %d; ++i) sum += textureLod(uSource, vUv + way * (float(i) + 0.5) / %d.0, 0.0).r;
-    FragColor = vec4(sum / %d.0, 0.0, 0.0, 1.0);
+    // Each tap stands the same share nearer the light than the last, and weighs the length of way it stands for. A second
+    // pass over one such share then fills every gap of the first exactly: taps evenly apart left gaps near the light,
+    // which showed as rings and as bars across the rays.
+    float nearer = pow(max(1.0 - uReach, %.2f), 1.0 / %d.0), at = 1.0, sum = 0.0, all = 0.0;
+    float weight = 1.0, lighter = pow(nearer, uThrow);
+    for (int i = 0; i < %d; ++i) {
+        sum += weight * textureLod(uSource, uLight + (vUv - uLight) * at, 0.0).r;
+        all += weight;
+        at *= nearer;
+        weight *= lighter;
+    }
+    FragColor = vec4(sum / all, 0.0, 0.0, 1.0);
 }
-""" % (SHAFT_TAPS, SHAFT_TAPS, SHAFT_TAPS)
+""" % (SHAFT_NEAREST, SHAFT_TAPS, SHAFT_TAPS)
 
 # N1.6 (``portable_program``): each pass's values in one std140 pass block, its source at unit 0 (the unit it read as
 # a loose uniform); the gather's two draws each bind their own copy.
@@ -82,4 +98,4 @@ SHAFT_SAMPLES_PROGRAMS = (
 )
 
 
-__all__ = ['DOWNSAMPLE_FRAGMENT', 'DOWNSAMPLE_SAMPLES_BLOCK', 'DOWNSAMPLE_SAMPLES_FRAGMENT', 'GATHER_BLOCK', 'GATHER_FRAGMENT', 'SHAFT_PROGRAMS', 'SHAFT_SAMPLES_PROGRAMS', 'SHAFT_TAPS', 'ShaftLight']
+__all__ = ['DOWNSAMPLE_FRAGMENT', 'DOWNSAMPLE_SAMPLES_BLOCK', 'DOWNSAMPLE_SAMPLES_FRAGMENT', 'GATHER_BLOCK', 'GATHER_FRAGMENT', 'SHAFT_PROGRAMS', 'SHAFT_SAMPLES_PROGRAMS', 'SHAFT_NEAREST', 'SHAFT_TAPS', 'ShaftLight', 'fine_reach']

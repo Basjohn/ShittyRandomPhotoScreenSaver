@@ -301,14 +301,19 @@ def _rays_files() -> dict[str, str]:
     from rendering.gl_programs.scene3d_shafts import GATHER_FRAGMENT as _GATHER_FRAGMENT
     from rendering.gl_programs.scene3d_shafts import SHAFT_TAPS
 
-    fine = _replaced(_GATHER_FRAGMENT, "vec2 way = (uLight - vUv) * uReach;",
-                     f"vec2 way = (uLight - vUv) * (uReach / {SHAFT_TAPS}.0);")
+    # The second gather goes over one step of the first (``fine_reach``).
+    fine = _replaced(_GATHER_FRAGMENT, f"1.0 / {SHAFT_TAPS}.0)", f"1.0 / {SHAFT_TAPS * SHAFT_TAPS}.0)")
+    fine = _replaced(fine, "void main() {", "layout(binding = 1) uniform sampler2D uStanding;\nvoid main() {")
+    fine = _replaced(fine, "vec4(sum / all,", "vec4(sum / all * clamp(1.0 + textureLod(uStanding, vUv, 0.0).r, 0.0, 1.0),")
     return {"neon_rays.vert": FULLSCREEN_VERTEX_SOURCE,
-            rays_pack_name("rays_down"): _DOWNSAMPLE_FRAGMENT,
+            # A dark body before the light is below -1 there, by the light behind it (``basinShaftSource``): its rays
+            # start behind it, and none falls on its face.
+            rays_pack_name("rays_down"): _replaced(_DOWNSAMPLE_FRAGMENT, "texture(uSource, vUv).r",
+                                                   "max(texture(uSource, vUv).r, -1.0 - texture(uSource, vUv).r)"),
             rays_pack_name("rays_wide"): _instanced(_renamed(_GATHER_FRAGMENT, RAYS_PROGRAM, "the shafts' gather"),
                                                     RAYS_PROGRAM),
-            rays_pack_name("rays_fine"): _instanced(_renamed(fine, RAYS_PROGRAM, "the shafts' fine gather (a "
-                                                             "sixteenth of the reach)"), RAYS_PROGRAM)}
+            rays_pack_name("rays_fine"): _instanced(_renamed(fine, RAYS_PROGRAM, "the shafts' fine gather (one "
+                                                             "step of the first)"), RAYS_PROGRAM)}
 
 
 def _rain_files() -> dict[str, str]:

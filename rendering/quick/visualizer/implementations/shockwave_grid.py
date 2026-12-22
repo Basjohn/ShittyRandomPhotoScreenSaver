@@ -139,6 +139,7 @@ def bind_celestial(values,parameters,half_width,animation_time,view,drift_time):
     values["uBodyKind"]=int(BASIN_BODY_MODES[str(parameter(parameters,"shockwave_grid_sun_mode"))])
     values["uSunEnabled"]=int(bool(parameter(parameters,"shockwave_grid_sun_enabled")))
     values["uMoonPhase"]=float(parameter(parameters,"shockwave_grid_moon_phase"))
+    values["uMoonTilt"]=math.radians(float(parameter(parameters,"shockwave_grid_moon_tilt")))
     values["uMoonStyle"]=int(BASIN_MOON_STYLES[str(parameter(parameters,"shockwave_grid_moon_style"))])
     values["uSkyEnabled"]=int(bool(parameter(parameters,"shockwave_grid_sky_enabled")))
     values["uSkyStrength"]=float(parameter(parameters,"shockwave_grid_sky_strength"))

@@ -320,6 +320,8 @@ them changes looks, so they are a separate change on the finished catalogue.
   one ran only under Git Bash.
 - [ ] After parity is accepted, correct the documented accent collapse, eight low-contrast dark accents and failing raw
   Widget roles using `tools/theme_legibility.py`. This changes looks: review the changed pixels on their own.
+  Seen on 22 Dec over a bright wallpaper: near-white control bars and volume pills look weak on the dark cards of
+  Electric Violet Gold, Ultramarine Lime and Grape Citrine, and dark cards lose their hue over white.
 
 ## 4. Finish user controls and proof
 

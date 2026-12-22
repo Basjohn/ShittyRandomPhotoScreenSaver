@@ -386,6 +386,12 @@ it; the Extruded Bubble load box in Performance owns the 45-64 ms stalls.
   its modules on the GUI thread, a 59.6 ms stall at 03:40:34 (the R-287 pattern). The fix would import them in the
   idle warm-up.
 
+#### Card captures of Waveform under the OpenGL pin
+
+- `tools/card_surface_capture.py` (`render_visualizer_bars`) fails for `waveform_ribbon` with "native content's build
+  failed" when the capture pins OpenGL (found 22 Dec by the theme work; the product draws Waveform on OpenGL). Trace it
+  when a card capture next needs Waveform.
+
 #### Conditional evidence only
 
 - Original Bubble tiny-radius judder (R-105) needs a new reproduction.
