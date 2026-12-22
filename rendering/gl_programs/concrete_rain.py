@@ -97,11 +97,11 @@ void main() {
     vec4 street = texelFetch(uStreet, pixel, 0), ra = vec4(0.55), rb = vec4(0.55); if (street.a > 0.05) { ra = texelFetch(uReachA, pixel, 0); rb = texelFetch(uReachB, pixel, 0); }
     vec3 r = roll(whole * 16 + part, turn, 84), light = dropLight(foot + vec3(0.0, 0.03, 0.0), v, ra, rb) * clear(skin.w) * shown * lit; if (whole >= first && whole < first + POUR_SPLASHES) light = mix(light, dot(light, vec3(0.33)) * vec3(0.90, 1.0, 1.08), 0.7); float scale = u_street_eye.w * u_street_size.x / skin.w, t = age / lasts;
     if (part == 0 && whole < first + POUR_SPLASHES) { hide(); return; }      // the hits' crowns and the pipe's foam are ``concrete_thrown``'s
-    if (part == 0) {      // a low veil of spray, wider than it is high, gone first
+    if (part == 0 || part == 1 && SPLASH.z > 0.0) {      // a low veil of spray, wider than it is high, gone first
         float up = mix(0.014, 0.042, r.x) * strong * sqrt(t) * (1.6 - 0.6 * t), wide = mix(0.014, 0.036, r.y) * strong * (0.6 + sqrt(t)); vec2 a = pixelOf(foot);
-        if (SPLASH.z > 0.0) { float flat_ = min(wide * scale * 1.5, 16.0 * u_street_size.y / 1080.0); float thin = stroke(a - vec2(flat_, 0.0), a + vec2(flat_, 0.0), 0.55 * u_street_size.y / 1080.0); vPlace.z = 0.3; vLight = vec4(light * thin * 1.5 * max(1.0 - t, 0.0), skin.w - 0.05); return; }      // the ring it breaks, seen from the side
-        float thin = stroke(a, a - vec2((r.z - 0.5) * wide * scale, up * scale), wide * scale); vPlace.z = 1.0;
-        vLight = vec4(light * thin * 0.20 / max(lit * 0.7, 1.0) * max(1.0 - t, 0.0) * smoothstep(0.0, 0.15, t), skin.w); return;
+        if (SPLASH.z > 0.0 && part == 0) { float flat_ = min(wide * scale * 1.5, 16.0 * u_street_size.y / 1080.0); float thin = stroke(a - vec2(flat_, 0.0), a + vec2(flat_, 0.0), 0.55 * u_street_size.y / 1080.0); vPlace.z = 0.3; vLight = vec4(light * thin * 1.5 * max(1.0 - t, 0.0), skin.w - 0.05); return; }      // the ring it breaks, seen from the side
+        float thin = stroke(a, a - vec2((r.z - 0.5) * wide * scale, up * scale), wide * scale * (SPLASH.z > 0.0 ? 0.7 : 1.0)); vPlace.z = 1.0;
+        vLight = vec4(light * thin * (SPLASH.z > 0.0 ? 0.30 : 0.20 / max(lit * 0.7, 1.0)) * max(1.0 - t, 0.0) * smoothstep(0.0, 0.15, t), skin.w); return;
     }
     if (r.z > 0.35 + 0.5 * strong) { hide(); return; }      // some throw many, some hardly any
     float round_ = 2.0 * PI * (r.x + float(part) / float(PARTS)), out_ = mix(0.15, 0.75, r.y) * sqrt(strong) * SPLASH.y, rise = mix(0.55, 1.75, r.z / (0.35 + 0.5 * strong)) * sqrt(strong) * (SPLASH.z > 0.0 ? 1.25 : 1.0);

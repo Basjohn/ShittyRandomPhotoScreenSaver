@@ -13,7 +13,7 @@ EYE, AIM = (0.0, 0.9, 0.0, 0.62), (-0.114, -0.136)
 
 _PLACE = """
 // ---- the place. x right, y up, z away; metres.
-const float ROOF = 27.0, KERB_H = 0.0, KERB_W = 0.0, SMEAR = 0.05, RIMS = 2.6, GREY = 0.22, CRESTS = 5.0, RIPPLES = 2.6, BROKEN = 0.7, FACETS = 1.0, STANDING = 1.0, SHOWS = 1.7, VEIL = 0.6, LENS = 0.22, BENDS = 32.0; const vec4 SPLASH = vec4(3.4, 0.30, 0.60, 1.0), RAIN = vec4(0.45, 1.35, 1.5, 0.75); const vec3 BOLD = vec3(2.2, 0.95, 0.42);
+const float ROOF = 27.0, KERB_H = 0.0, KERB_W = 0.0, SMEAR = 0.05, RIMS = 2.6, GREY = 0.22, CRESTS = 5.0, RIPPLES = 2.6, BROKEN = 0.7, FACETS = 1.0, STANDING = 1.0, SHOWS = 1.7, VEIL = 0.6, LENS = 0.22, BENDS = 32.0; const vec4 SPLASH = vec4(3.4, 0.80, 0.16, 1.0), RAIN = vec4(0.45, 1.35, 1.5, 0.75); const vec3 BOLD = vec3(2.2, 0.95, 0.42);
 const mat2 TURN = mat2(1.0, 0.0, 0.0, 1.0);
 const vec2 TAG[14] = vec2[14](vec2(1.397, 0.876), vec2(1.362, 1.344), vec2(1.296, 1.343), vec2(1.276, 0.889), vec2(1.218, 1.243), vec2(1.133, 0.968), vec2(1.067, 1.268), vec2(1.053, 0.863), vec2(0.954, 1.189), vec2(0.973, 1.006), vec2(1.024, 0.915), vec2(0.776, 0.993), vec2(0.996, 0.915), vec2(0.877, 0.674));
 const vec2 RED[16] = vec2[16](vec2(0.170, 0.330), vec2(0.150, 0.560), vec2(0.215, 0.500), vec2(0.200, 0.360), vec2(0.250, 0.150), vec2(0.315, 0.610), vec2(0.385, 0.170), vec2(0.310, 0.360), vec2(0.440, 0.450), vec2(0.500, 0.570), vec2(0.530, 0.170), vec2(0.460, 0.280), vec2(0.600, 0.400), vec2(0.660, 0.320), vec2(0.700, 0.400), vec2(0.680, 0.190));
@@ -120,13 +120,9 @@ float mapAlley(vec3 p, out int id) {
     {      // on the right: the near wall, turned; a dark gap; a pier with the post before it; then the far wall, shuttered from half way
         float s_ = turned(p.xz), out_ = dot(p.xz - TURN_AT, vec2(-0.843, -0.537)); if (s_ > -0.6) { one = max(max(out_ + bricks(vec2(s_, p.y), LARGE), -s_), p.y - 7.0); if (one < d) { d = one; id = BRICK; } } else d = min(d, max(-s_ - 0.1, 0.05));
         one = max(max(abs(p.x - 3.12) - 0.14, abs(p.z - 8.0) - 0.30) + bricks(abs(p.z - 7.7) < 0.03 ? p.xy : p.zy), p.y - 8.0); if (one < d) { d = one; id = BRICK; }
-        one = RIGHT - p.x + (p.z < 13.0 ? bricks(p.zy) : 0.02); vec2 bay = abs(p.zy - vec2(15.6, 1.9)) - vec2(3.5, 1.9); one = max(one, -max(max(bay.x, bay.y), p.x - RIGHT - 0.28)); one = max(max(one, p.y - 7.5), 7.4 - p.z);
-        if (one < d) { d = one; id = BRICK; } if (p.z > 11.5 && p.z < 21.0 && p.x > 3.0) { one = max(max(bay.x, bay.y), RIGHT + 0.20 - p.x - 0.020 * smoothstep(0.10, 0.02, abs(fract(p.z / 0.92) - 0.5)) + 0.004 * vnoise(p.zy * vec2(30.0, 3.0))); if (one < d) { d = one; id = DOOR; } one = box(p - vec3(RIGHT, 3.88, 15.6), vec3(0.08, 0.05, 3.7), 0.01); if (one < d) { d = one; id = IRON; } }
+        one = RIGHT - p.x + (p.z < 13.0 ? bricks(p.zy) : 0.02); vec2 bay = abs(p.zy - vec2(15.6, 1.9)) - vec2(3.5, 1.9); one = max(one, -max(max(bay.x, bay.y), p.x - RIGHT - 0.28)); one = max(max(one, p.y - 7.5 - 0.6 * step(17.0, p.z)), 7.4 - p.z);
+        if (one < d) { d = one; id = BRICK; } if (p.z > 11.0 && p.z < 26.0 && p.x > 3.0) { one = max(max(bay.x, bay.y), RIGHT + 0.20 - p.x - 0.020 * smoothstep(0.10, 0.02, abs(fract(p.z / 0.92) - 0.5)) + 0.004 * vnoise(p.zy * vec2(30.0, 3.0))); if (one < d) { d = one; id = DOOR; } one = min(box(p - vec3(RIGHT, 3.84, 15.9), vec3(0.10, 0.035, 4.4), 0.01), box(p - vec3(RIGHT, 5.35, 18.5), vec3(0.06, 0.035, 7.0), 0.01)); if (one < d) { d = one; id = IRON; } one = min(box(p - vec3(RIGHT, 3.7, 21.6), vec3(0.16, 0.42, 0.40), 0.01), box(p - vec3(RIGHT, 1.6, 23.2), vec3(0.18, 1.7, 0.22), 0.01)); if (one < d) { d = one; id = STONE; } }
     }
-    if (p.z > STEP_R - 0.6) {      // the right side steps in: a dark back door, ledges, a pipe
-        one = max(RIGHT_FAR - p.x + bricks(p.zy), STEP_R - p.z + bricks(p.xy)); one = max(one, p.y - 8.6); { vec2 g = abs(vec2(p.x - 2.5, p.y - 1.5)) - vec2(0.55, 1.5); one = max(one, -max(max(g.x, g.y), p.z - STEP_R - 0.3)); } if (one < d) { d = one; id = BRICK; } one = max(abs(p.x - 2.5) - 0.55, max(p.y - 3.0, STEP_R + 0.25 - p.z)); if (one < d) { d = one; id = DOOR; }
-        for (int k = 0; k < 2; ++k) { one = box(p - vec3(2.7, 3.3 + 3.2 * float(k), STEP_R + 0.02), vec3(1.30, 0.08, 0.16), 0.01); if (one < d) { d = one; id = STONE; } } one = length(p.xz - vec2(RIGHT_FAR + 0.22, STEP_R - 0.10)) - 0.07; if (one < d) { d = one; id = STEEL; }
-    } else d = min(d, max(STEP_R - p.z, 0.05));
     bool lid; one = skip(p, lid); if (one < d) { d = one; id = SKIP; }
     one = bag(p, vec3(-3.02, 0.0, 3.70), 0.98, 3.0); if (p.z > 7.0) { one = min(one, bag(p, vec3(-2.36, 0.0, 9.0), 1.02, 11.0)); one = min(one, bag(p, vec3(-1.76, -0.06, 8.75), 0.55, 17.0)); one = min(one, bag(p, vec3(-1.62, 0.0, 19.2), 0.75, 5.0)); one = min(one, bag(p, vec3(-1.02, -0.05, 20.2), 0.62, 8.0)); } if (one < d) { d = one; id = BAG; }
     {      // the post, its bands, its arm and the hood
@@ -140,7 +136,7 @@ float mapAlley(vec3 p, out int id) {
         one = max(max(in_.x, in_.y), 0.55 - q.z + (abs(q.x) < 0.02 ? 0.03 : 0.0)); if (one < d && one > -0.4) { d = one; id = DOOR; } one = box(q - vec3(0.0, 3.55, -0.12), vec3(1.15, 0.12, 0.30), 0.01); if (one < d) { d = one; id = STONE; }
         one = min(capsule(p, vec3(-2.05, 4.62, 21.6), vec3(-1.12, 4.97, 21.6), 0.03), max(length(p.xz - vec2(-2.05, 21.6)) - 0.07, p.y - 5.3)); vec3 h = p - vec3(-1.07, 4.79, 21.6); one = min(one, min(max(length(h * vec3(1.0, 1.7, 1.0)) - 0.27, -h.y) * 0.6, max(length(h * vec3(1.0, 3.6, 1.0)) - 0.245, h.y) * 0.5)); if (one < d) { d = one; id = STEEL; }
         one = box(p - vec3(-1.62, 0.56, 20.4), vec3(0.32, 0.56, 0.30), 0.05); one = min(one, box(p - vec3(-1.62, 1.16 + 0.16 * (p.x + 1.62) * -1.0, 20.4), vec3(0.37, 0.05, 0.36), 0.03)); if (one < d) { d = one; id = SKIP; }
-        if (p.z > 30.0) { q = p - vec3(-2.0, 0.0, 40.0); one = max(-q.z, q.y - (q.x > 3.6 ? 18.0 : 18.9) - (abs(q.x + 2.2) < 0.8 ? 0.5 : 0.0)); one = max(one, abs(q.x) - 13.0); if (one < d) { d = one; id = HOUSE; } } else d = min(d, 40.0 - p.z);
+        if (p.z > 30.0) { q = p - vec3(-2.0, 0.0, 40.0); one = max(-q.z, q.y - (q.x > 5.4 ? 15.6 : q.x > 3.4 ? 17.7 : q.x < -1.6 ? 19.6 : 18.9) - (abs(q.x - 0.6) < 0.7 ? 1.1 : 0.0) - (abs(q.x - 2.7) < 0.10 ? 1.6 : 0.0)); one = max(one, abs(q.x) - 13.0); if (one < d) { d = one; id = HOUSE; } } else d = min(d, 40.0 - p.z);
     } else d = min(d, 19.4 - p.z);
     return d;
 }
@@ -165,7 +161,7 @@ Stuff stuffAt(vec3 p, inout int id, float t) {
     if (id == ROAD) {      // black water over broken tar: here and there the tar comes near the top
         float high = fbm(p.xz * 0.8 + 3.0) + 0.25 * fbm(p.xz * 5.0); s.normal = vec3(0, 1, 0); s.colour = vec3(0.010, 0.0105, 0.011) * (0.5 + 1.2 * fbm(p.xz * 14.0)); s.rough = 0.5; s.film = 1.0 - 0.45 * smoothstep(0.62, 0.80, high);
     } else if (id == BRICK) {
-        bool near_ = p.x > 3.0 && p.z < 7.2, end = p.z > END - 0.1 || abs(p.z - STEP) < 0.06 && p.x < LEFT_FAR || abs(p.z - STEP_R) < 0.06 && p.x > RIGHT_FAR || abs(p.z - 7.7) < 0.03 && p.x > 2.7; vec2 q = near_ ? vec2(turned(p.xz), p.y) : end ? p.xy : p.zy, brick = near_ ? LARGE : end ? SMALL : brickAt(p); ivec2 which; vec2 b = bond(q, brick, which); vec3 own = h3(ivec3(which, 63)); float mortar = smoothstep(0.15, 0.07, min(1.4 * b.x, b.y) / brick.y), soot = fbm(q * vec2(0.9, 0.5) + 4.0), run_ = fbm(vec2(q.x * 7.0, q.y * 0.45) + 11.0);
+        bool near_ = p.x > 3.0 && p.z < 7.2, end = p.z > END - 0.1 || abs(p.z - STEP) < 0.06 && p.x < LEFT_FAR || abs(p.z - 7.7) < 0.03 && p.x > 2.7; vec2 q = near_ ? vec2(turned(p.xz), p.y) : end ? p.xy : p.zy, brick = near_ ? LARGE : end ? SMALL : brickAt(p); ivec2 which; vec2 b = bond(q, brick, which); vec3 own = h3(ivec3(which, 63)); float mortar = smoothstep(0.15, 0.07, min(1.4 * b.x, b.y) / brick.y), soot = fbm(q * vec2(0.9, 0.5) + 4.0), run_ = fbm(vec2(q.x * 7.0, q.y * 0.45) + 11.0);
         float stain = smoothstep(0.35, 0.65, fbm(vec2(q.x * 3.1 + 5.0, q.y * 0.55))), drip = smoothstep(0.46, 0.64, vnoise(vec2(q.x * 26.0, q.y * 1.1 + 3.0)) * 0.6 + 0.4 * run_);
         s.colour = mix(vec3(0.052, 0.056, 0.058), vec3(0.082, 0.070, 0.062), own.x * own.x) * (0.40 + 1.05 * own.y) * (0.65 + 0.7 * vnoise(q * 31.0)); s.colour = mix(s.colour, vec3(0.018, 0.019, 0.020), 0.85 * mortar) * mix(1.25, 0.45, stain) * mix(1.0, 0.62, drip) * mix(1.15, 0.6, smoothstep(0.35, 0.62, soot)); if (p.x < 0.0) s.colour *= p.z > 7.0 && !end ? mix(1.6, 2.6, smoothstep(7.0, 11.0, p.z)) : 1.6; if (gCoarse) s.colour = vec3(0.045); if (p.x < LEFT - 0.05 && p.z < STEP || p.x > 3.3 && p.z > 7.3 && p.z < 10.5) s.colour = vec3(0.003);
         s.rough = mix(0.50, 0.24, drip); s.f0 = 0.045; s.soak = 0.5;
@@ -204,14 +200,17 @@ Stuff stuffAt(vec3 p, inout int id, float t) {
     } else {      // the tall house in the rain: a few small windows with somebody still up
         const vec2 LIT_[9] = vec2[9](vec2(-5.43, 17.2), vec2(-2.06, 15.2), vec2(-0.25, 16.9), vec2(-2.06, 12.54), vec2(-0.25, 10.26), vec2(1.30, 14.63), vec2(-5.39, 13.64), vec2(-2.0, 10.21), vec2(-0.25, 7.04)); const float HOW[9] = float[9](1.0, 1.0, 0.9, 0.85, 0.42, 0.22, 0.20, 0.12, 0.38);
         vec2 bay = vec2(fract(p.x / 1.78 + 0.655), fract(p.y / 2.36 + 0.21)) - 0.5; float dark_ = smoothstep(0.02, -0.02, max(abs(bay.x) - 0.17, abs(bay.y) - 0.17)), ledge = smoothstep(0.05, 0.02, abs(bay.y + 0.30));      // rows of blind windows, a ledge under each
-        s.colour = vec3(0.030, 0.034, 0.037); s.rough = 0.8; s.glow = vec3(0.0020, 0.0030, 0.0036) * (0.6 + 0.8 * fbm(vec2(p.x * 0.5, p.y * 0.16) + 2.0)) * (1.0 - 0.45 * dark_ + 0.35 * ledge) + vec3(0.0030, 0.0044, 0.0053) * smoothstep(11.0, 18.5, p.y);
+        s.colour = vec3(0.030, 0.034, 0.037); s.rough = 0.8; s.glow = vec3(0.0046, 0.0066, 0.0078) * (0.35 + 1.1 * fbm(vec2(p.x * 0.5, p.y * 0.16) + 2.0)) * (0.7 + 0.6 * vnoise(vec2(p.x * 5.0, p.y * 0.5))) * (1.0 - 0.75 * dark_ + 0.8 * ledge);
         for (int i = 0; i < 9; ++i) { vec2 f = p.xy - LIT_[i], w = abs(f) - vec2(0.33, 0.38), n_ = floor(f / 0.35); float own = h3(ivec3(ivec2(n_), i + 90)).x, spot = exp(-dot(f - vec2(0.08, -0.12), f - vec2(0.08, -0.12)) / 0.012) + exp(-dot(f - vec2(-0.17, 0.16), f - vec2(-0.17, 0.16)) / 0.008); s.glow += mix(vec3(1.0, 0.82, 0.58), vec3(0.75, 0.86, 1.0), i == 5 || i == 6 ? 0.8 : 0.0) * HOW[i] * smoothstep(0.015, -0.015, max(w.x, w.y)) * (1.0 - 0.92 * smoothstep(0.050, 0.030, min(abs(f.x), abs(f.y - 0.03)))) * (0.35 + 0.6 * own + 1.6 * spot); }
     }
     return s;
 }
 // ---- the air: colourless, nearly black, and white only under a lamp
 float cool(vec3 o, vec3 v) { return 0.0; }
-vec3 night(vec3 v) { vec2 q = v.xy / max(v.z, 0.1) - vec2(0.022, 0.520); float torn = fbm(q * vec2(9.0, 7.0) + 3.0); return vec3(0.0010, 0.0014, 0.0017) + vec3(0.018, 0.028, 0.036) * exp(-dot(q * vec2(10.0, 15.0), q * vec2(10.0, 15.0))) * smoothstep(0.25, 0.75, torn + 0.15); }      // no sky, only a rag of cloud with the town's light in it
+vec3 night(vec3 v) {      // no sky: low cloud, torn, with the town's light in one rag of it behind the tall house
+    vec2 q = v.xy / max(v.z, 0.1) - vec2(0.026, 0.525); float a = fbm(q * vec2(13.0, 11.0) + 3.0), b = fbm(q * vec2(31.0, 26.0) + 1.7 * a), rag = smoothstep(0.30, 0.78, 0.62 * a + 0.38 * b + 0.12), wide = exp(-dot(q * vec2(3.4, 5.0), q * vec2(3.4, 5.0)));
+    return vec3(0.0060, 0.0088, 0.0106) * (0.4 + 0.9 * rag) + vec3(0.024, 0.040, 0.050) * wide * rag * rag + vec3(0.090, 0.140, 0.178) * exp(-dot(q * vec2(9.5, 14.0), q * vec2(9.5, 14.0))) * rag;
+}
 vec3 sky(vec3 v) { float up = max(v.y, 0.0);      // what lights the alley where no lamp does: the wet air itself, over the roofs and at the end
 #ifdef STREET_MIRROR
     return mix(vec3(0.0085, 0.0105, 0.0122), vec3(0.0050, 0.0062, 0.0072), smoothstep(0.0, 0.35, up));
@@ -219,7 +218,12 @@ vec3 sky(vec3 v) { float up = max(v.y, 0.0);      // what lights the alley where
     return vec3(0.110, 0.160, 0.190) * (0.35 + 0.65 * up) + vec3(0.070, 0.104, 0.122) * max(v.z, 0.0) * (1.0 - up);
 #endif
 }
-vec3 mist(vec3 o, vec3 v, float t) { float far = max(min(t, 90.0) - 6.0, 0.0), p_ = far * 0.028 + far * far * 0.0020; vec2 q = (o + v * min(t, 30.0)).xy * vec2(0.16, 0.10); return vec3(0.0060, 0.0088, 0.0106) * (0.72 + 0.56 * fbm(q + vec2(0.0, 3.0))) * (1.0 - exp(-p_)); }
+vec3 mist(vec3 o, vec3 v, float t) {      // it hangs everywhere, and thickens and brightens towards the lights at the end; banks of it drift
+    float far = max(min(t, 90.0) - 6.0, 0.0), flat_ = max(length(v.xz), 1e-3), side = v.x / max(v.z, 0.05) - 0.03, up = v.y / flat_; if (v.z <= 0.0) return vec3(0.0);
+    vec2 q = vec2(v.x / max(v.z, 0.05), up); float torn = fbm(q * vec2(7.0, 4.5) + vec2(0.020 * SPRAY_CLOCK, 3.0 - 0.010 * SPRAY_CLOCK)) + 0.5 * fbm(q * vec2(19.0, 8.0) + vec2(-0.03 * SPRAY_CLOCK, 9.0)), bank = 0.30 + 1.30 * smoothstep(0.42, 1.05, torn);
+    float here = exp(-side * side / 0.055) * (0.30 + 0.70 * exp(-max(up - 0.05, 0.0) * 2.6)), hang = 1.0 - exp(-far * 0.022 - far * far * 0.0022), deep = 1.0 - exp(-far * far * 0.0034);
+    return vec3(0.0036, 0.0052, 0.0062) * (0.5 + 0.7 * bank) * hang + vec3(0.0092, 0.0150, 0.0182) * here * bank * deep;
+}
 vec3 ground(vec3 o, vec3 v, float t) { return vec3(0.0); }
 vec3 spray(vec3 o, vec3 v, float t) {      // the far half of the alley stands in lit spray
     float far = min(t, 45.0); if (far < 7.0) return vec3(0.0); vec3 sum = vec3(0.0); float dt = (far - 7.0) / 5.0;
@@ -230,7 +234,7 @@ vec3 spray(vec3 o, vec3 v, float t) {      // the far half of the alley stands i
 vec3 banks(vec3 o, vec3 v, float t) { return vec3(0.0); }
 vec3 air(vec3 o, vec3 v, float t) {
     vec3 sum = vec3(0.0);
-    for (int i = 0; i < 7; ++i) { if (i == 5) continue; vec3 q = LAMP[i].at - o; float b = dot(q, v), h = sqrt(max(dot(q, q) - b * b, 0.02) + (i == 4 ? 7.0 : 0.0)), low = smoothstep(-0.10, 0.45, LAMP[i].at.y - (o.y + v.y * b)); sum += LIT(i) * LAMP[i].size * LAMP[i].size * PI * (atan((t - b) / h) + atan(b / h)) / h * (0.35 + 1.8 * exp(-2.0 * h * h) + (i == 0 ? 15.0 : 8.0) * exp(-22.0 * h * h)) / (1.0 + (i < 2 ? 0.09 : 0.22) * h * h) * (i == 4 ? 0.25 : 1.0) * (i == 0 ? mix(0.15, 0.6, low) : i == 1 ? mix(0.30, 1.0, low) : 0.8); }
+    for (int i = 0; i < 5; ++i) { vec3 q = LAMP[i].at - o; float b = dot(q, v), h = sqrt(max(dot(q, q) - b * b, 0.02) + (i == 4 ? 7.0 : 0.0)), low = smoothstep(-0.10, 0.45, LAMP[i].at.y - (o.y + v.y * b)); sum += LIT(i) * LAMP[i].size * LAMP[i].size * PI * (atan((t - b) / h) + atan(b / h)) / h * (0.35 + 1.8 * exp(-2.0 * h * h) + (i == 0 ? 15.0 : 8.0) * exp(-22.0 * h * h)) / (1.0 + (i < 2 ? 0.09 : 0.22) * h * h) * (i == 4 ? 0.25 : i == 1 ? 1.5 : 1.0) * (i == 0 ? mix(0.15, 0.6, low) : i == 1 ? mix(0.30, 1.0, low) : 0.8); }
     return sum * 0.00020 * vec3(0.93, 0.99, 1.03) + (0.95 * mist(o, v, t) + 0.36 * spray(o, v, t)) * vec3(0.78, 0.97, 1.06);
 }
 vec3 clear(float t) { return vec3(exp(-0.012 * t - 0.014 * max(t - 20.0, 0.0))); }
@@ -240,7 +244,7 @@ float shade(float up);
 bool hooded(int i) { return i == 0 || i == 1; }
 vec2 edgesAt(vec3 p) {      // where water stands on an edge and shows it: which ends, which folds
     if (turned(p.xz) > 0.0 && p.x > 3.0) return vec2(0.0, 0.03); if (p.x < LEFT + 0.03) return vec2(0.0, 0.35 * smoothstep(0.40, 0.66, vnoise(p.zy * 0.9 + 3.0)) + 2.2 * step(4.24, p.y) * smoothstep(0.14, 0.06, abs(p.y - 4.40)) * step(abs(p.z - 5.7), 1.2));
-    if (p.x > 3.7 && abs(p.y - 3.93) < 0.09 && p.z > 11.0) return vec2(1.4, 0.0); if (p.z > 19.0 && p.y < 1.5 && p.x < -0.6) return vec2(1.6, 0.6); if (p.x < LEFT + 0.25 && p.z > 15.5) return vec2(p.y > 4.1 && p.y < 5.6 ? 5.0 : 1.2, 0.0); if (p.x > 3.8 || p.z > STEP - 0.2) return vec2(0.10, 0.0); if (p.z > 7.65 && p.x > 2.6 && p.x < 3.4) return vec2(0.03, 0.0); if (p.x < LEFT + 2.3 && p.z > 9.0 && p.y > 3.0) return vec2(p.z < 9.6 || p.x > LEFT + 1.87 ? 2.2 : 0.6, 0.0); if (p.y > 3.5 && p.z > 12.0) return vec2(0.8, 0.0); if (p.x < LEFT + 0.30 && p.y < 2.0) return vec2(3.0, 1.5); if (p.x < -1.7 && p.z > 3.8 && p.z < 6.4) { vec3 q = skipSpace(p); if (q.y > lidAt(q.z) - 0.02) return vec2(1.6, 0.10); if (q.z > 0.03) return vec2(0.12, 0.0); } return vec2(1.0);
+    if (p.x > 3.6 && p.z > 11.0) return vec2(abs(p.y - 3.86) < 0.09 ? 5.0 : abs(p.y - 5.38) < 0.09 ? 2.0 : 0.8, 0.0); if (p.z > 19.0 && p.y < 1.5 && p.x < -0.6) return vec2(1.6, 0.6); if (p.x < LEFT + 0.25 && p.z > 15.5) return vec2(p.y > 4.1 && p.y < 5.6 ? 5.0 : 1.2, 0.0); if (p.x > 3.8 || p.z > STEP - 0.2) return vec2(0.10, 0.0); if (p.z > 7.65 && p.x > 2.6 && p.x < 3.4) return vec2(0.03, 0.0); if (p.x < LEFT + 2.3 && p.z > 9.0 && p.y > 3.0) return vec2(p.z < 9.6 || p.x > LEFT + 1.87 ? 2.2 : 0.6, 0.0); if (p.y > 3.5 && p.z > 12.0) return vec2(0.8, 0.0); if (p.x < LEFT + 0.30 && p.y < 2.0) return vec2(3.0, 1.5); if (p.x < -1.7 && p.z > 3.8 && p.z < 6.4) { vec3 q = skipSpace(p); if (q.y > lidAt(q.z) - 0.02) return vec2(1.6, 0.10); if (q.z > 0.03) return vec2(0.12, 0.0); } return vec2(1.0);
 }
 vec4 perch(vec3 r) {      // drops burst on the lid and the near bag too
     if (r.x > 0.16) return vec4(0.0); if (r.x > 0.13) return vec4(-3.04 + 0.7 * (r.y - 0.5), 0.0, 0.0, 0.0); float a = r.y * 1.55 - 0.02, b = r.z * 1.60 - 0.05; vec2 q = SKIP_AT + vec2(a * SKIP_WAY.x - b, a * SKIP_WAY.y); return vec4(q.x, lidAt(b) + 0.04, q.y, 1.0);
@@ -248,20 +252,20 @@ vec4 perch(vec3 r) {      // drops burst on the lid and the near bag too
 vec3 litRain(vec3 p, vec3 w) {      // low, at the alley's end; and under each lamp, a shaft from its hood to the ground
     float up = max(w.y, 0.0); vec2 way = w.xz / max(length(w.xz), 1e-3); vec3 sum = vec3(0.036, 0.052, 0.063) * exp(-up * up / 0.014) * exp(-pow((way.x + 0.02) / 0.42, 2.0)) * step(0.0, way.y);
     for (int i = 0; i < 4; ++i) { if (i == 2) continue; vec3 to = LAMP[i].at - p; float far = length(to.xz), off = way.x * to.z - way.y * to.x, ahead = dot(way, to.xz); if (ahead < 0.5) continue;
-        float high = p.y + up / max(length(w.xz), 1e-3) * ahead, top = LAMP[i].at.y, wide = 0.20 + 0.10 * max(top - high, 0.0); sum += LIT(i) * LAMP[i].size * LAMP[i].size * (i == 0 ? 0.022 : i == 1 ? 0.045 : 0.30) * exp(-off * off / (wide * wide)) * smoothstep(top + 0.5, top - 1.5, high) * exp(-0.35 * max(top - high, 0.0)); }
-    for (int i = 0; i < 3; ++i) { float off = (way.x - (i == 0 ? -0.1298 : i == 1 ? 0.0480 : -0.0060)) / (i == 2 ? 0.0170 : 0.0085); sum += (i == 2 ? vec3(0.62, 0.84, 1.0) * 1.7 : vec3(1.0, 0.74, 0.48) * (i == 0 ? 0.42 : 0.22)) * exp(-off * off) * exp(-up * up / 0.05) * step(0.0, way.y) * smoothstep(3.6, 5.5, length(p.xz)); }      // the lit windows of the tall house, the lit doorway
+        float high = p.y + up / max(length(w.xz), 1e-3) * ahead, top = LAMP[i].at.y, wide = 0.20 + 0.10 * max(top - high, 0.0); sum += LIT(i) * LAMP[i].size * LAMP[i].size * (i == 0 ? 0.20 : i == 1 ? 0.060 : 0.30) * exp(-off * off / (wide * wide)) * smoothstep(top + 0.5, top - 1.5, high) * exp(-0.35 * max(top - high, 0.0)); }
+    for (int i = 0; i < 3; ++i) { float off = (way.x - (i == 0 ? -0.1298 : i == 1 ? 0.0480 : -0.0060)) / (i == 2 ? 0.0170 : 0.0085); sum += (i == 2 ? vec3(0.62, 0.84, 1.0) * 1.1 : vec3(1.0, 0.74, 0.48) * (i == 0 ? 0.42 : 0.22)) * exp(-off * off) * exp(-up * up / 0.05) * step(0.0, way.y) * smoothstep(3.6, 5.5, length(p.xz)); }      // the lit windows of the tall house, the lit doorway
     return sum;
 }
 vec3 beadsAlong(vec3 p) { if (p.x < -1.7 && p.z > 3.8 && p.z < 6.4 && p.y > 1.02 && p.x > LEFT + 0.05) { vec3 q = skipSpace(p); return vec3(0.42 * q.x, 0.0, 0.16 * q.z); } return p; }      // down the lid's ribs
 bool seen(int i) { return i == 3; }
-vec4 glintAt(int i) { return i == 0 ? vec4(1.64, 0.7, 7.5, 0.12) : i == 1 ? vec4(-0.95, 2.4, 21.6, 0.16) : i == 3 ? vec4(0.05, 2.4, 26.0, 3.2) : vec4(LAMP[i].at, 1.0); }      // under the hoods the rain itself is alight, down to the ground
+vec4 glintAt(int i) { return i == 0 ? vec4(1.64, 0.7, 7.5, 0.018) : i == 1 ? vec4(-0.95, 2.4, 21.6, 0.05) : i == 3 ? vec4(0.05, 2.4, 26.0, 0.8) : vec4(LAMP[i].at, 1.0); }      // under the hoods the rain itself is alight, down to the ground
 bool isGround(int id) { return id == ROAD; }
 float liveWater(int id, vec3 n) { return smoothstep(0.78, 0.93, n.y); }
 float wetHere(int id, vec3 p, vec3 n) { return 1.0; }
 float glossOf(int id) { return id == BAG ? 0.45 : 1.0; }
 float throwsAt(int i, int id, vec3 w) { return i == 0 || i == 1 ? mix(0.10, 1.0, smoothstep(-0.05, 0.40, w.y)) : 1.0; }
 float startsPast(int id, vec3 p) { return 0.0; }
-vec3 lampOn(int i, int id, vec3 p, float far, vec3 add) { if (i == 2 && id == GLASS || i == 4) return vec3(0.0); if (i == 0) add *= vec3(0.70, 0.90, 1.08); if (id == STEEL) add *= i == 0 ? vec3(0.22, 0.20, 0.17) : vec3(0.35); if (id == BRICK) add *= (i == 0 ? 0.34 : 0.5) * (p.x > 0.0 ? (p.z > 7.3 ? 0.16 : i > 4 ? 0.12 : 0.13) : i > 4 && p.z < 4.7 ? 0.08 : 0.30); if (id == DOOR) add *= p.x < 0.0 ? 0.03 : 0.12; if (id == SKIP && p.y > 1.02) { vec3 q = skipSpace(p); add *= vec3(0.80, 0.95, 1.12) * (0.03 + 2.0 * smoothstep(0.52, 0.74, 0.6 * vnoise(vec2(q.z * 13.0, 5.0 * floor(q.x / 0.095))) + 0.4 * vnoise(vec2(q.z * 37.0, q.x * 23.0)))); } if (id == IRON) add *= 0.30; if (id == SKIP && i == 2) add *= 0.1; if (id == SKIP && i > 4) add *= vec3(0.75, 0.95, 1.15); if (id == BAG) add *= i == 0 ? 0.35 : i == 1 ? 0.8 : 0.05; return add / (1.0 + 0.9 * max(add.x, max(add.y, add.z))); }
+vec3 lampOn(int i, int id, vec3 p, float far, vec3 add) { if (i == 2 && id == GLASS || i == 4) return vec3(0.0); if (i == 0) add *= vec3(0.70, 0.90, 1.08); if (id == STEEL) add *= i == 0 ? vec3(0.22, 0.20, 0.17) : vec3(0.35); if (id == BRICK) add *= (i == 0 ? 0.34 : 0.5) * (p.x > 0.0 ? (p.z > 7.3 ? 0.16 : i > 4 ? 0.12 : 0.13) : i > 4 && p.z < 4.7 ? 0.08 : 0.30); if (id == DOOR) add *= p.x < 0.0 ? 0.03 : p.z > END ? 0.12 : 0.03; if (id == SKIP && p.y > 1.02) { vec3 q = skipSpace(p); add *= vec3(0.80, 0.95, 1.12) * (0.03 + 2.0 * smoothstep(0.52, 0.74, 0.6 * vnoise(vec2(q.z * 13.0, 5.0 * floor(q.x / 0.095))) + 0.4 * vnoise(vec2(q.z * 37.0, q.x * 23.0)))); } if (id == IRON) add *= 0.30; if (id == SKIP && i == 2) add *= 0.1; if (id == SKIP && i > 4) add *= vec3(0.75, 0.95, 1.15); if (id == BAG) add *= i == 0 ? 0.35 : i == 1 ? 0.8 : 0.05; return add / (1.0 + 0.9 * max(add.x, max(add.y, add.z))); }
 """
 
 ALLEY_GLSL = NUMBERS_GLSL + _PLACE + MARCH_GLSL + _STUFF + LIGHT_GLSL
