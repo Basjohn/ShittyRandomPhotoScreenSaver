@@ -16,12 +16,12 @@ class ShippedTheme:
     name: str
     document: AppearanceTheme
     theme: SettingsThemeSpec
-    source_path: Path
+    source_path: Path | None
 
 
-def shipped_themes(themes_dir: Path) -> list[ShippedTheme]:
-    """Every readable document of ``themes_dir``, by name."""
+def shipped_themes(themes_dir: Path, *, builtin: bool = False) -> list[ShippedTheme]:
+    """Every readable document of ``themes_dir``, by name; with ``builtin`` the compiled theme, which has no file, too."""
     entries = build_appearance_catalog(AppearanceFolders(Path(themes_dir))).entries
     return sorted((ShippedTheme(entry.theme_id, entry.name, entry.theme, project_appearance(entry.theme)[0],
-                                entry.source_path) for entry in entries if entry.source_path is not None),
+                                entry.source_path) for entry in entries if builtin or entry.source_path is not None),
                   key=lambda theme: theme.name.casefold())

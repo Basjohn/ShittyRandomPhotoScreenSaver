@@ -286,7 +286,7 @@ def main(argv=None) -> int:
         combo.hidePopup()
         pump(0.3)
 
-    shipped = shipped_themes(root / "themes")
+    shipped = shipped_themes(root / "themes", builtin=True)
     if args.themes:
         chosen = []
         for wanted in args.themes:
