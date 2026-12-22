@@ -89,9 +89,17 @@ resolver and two production projections remain authoritative. Keep future player
   profile. An edit of only one half that is held back is seen on that half's pages and on no other. It found six
   differences, all fixed. Not covered: the cards against a running saver's window (the stage is the same display unit,
   never its own window).
-- [ ] Trace input to first changed preview pixels, CPU/GPU p50 and p90, allocations, underlay captures and idle
-  activity. Rapidly drag, switch targets, undo and close. Fence queued preview work by draft/session revision.
-  Check that hidden targets retire and that repeated entry does not grow resources.
+- [~] Trace input to first changed preview pixels, CPU/GPU p50 and p90, allocations, underlay captures and idle
+  activity. Rapidly drag, switch targets, undo and close. Fence queued preview work by draft/session revision. Check
+  that hidden targets retire and that repeated entry does not grow resources. **Measured 22 Dec** (stage 1148 x 650 at
+  100%, wall time; no GPU timers): one edit to its first changed pixels takes 36 to 51 ms on the display's pages and 64
+  to 103 ms on Settings' (p50; the longest of nine 117 ms). A drag draws 20 to 29 pictures a second on the display's
+  pages and 7 to 12 on Settings'; the control under the pointer follows at once, and of the values in between only those
+  that are drawn are built. Settings' share is Qt's own `setStyleSheet` on the shown page's widgets, already only on
+  those whose text changed. A stage nobody touches draws nothing and takes no processor time (0 to 16 ms in 3 s). Its
+  memory grows with the first look at each page, to 0.68 GB in use of 1.83 GB committed (0.13 of 0.84 GB before the
+  first page), and five more rounds of every page change neither that nor its handles or threads. Open: GPU p50 and p90;
+  what the committed but unused memory is for.
 
 ## 4. Save, cancel and exchange
 

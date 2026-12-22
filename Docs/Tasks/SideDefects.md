@@ -88,6 +88,10 @@ Extruded Bubble P repeat frame, an 18 Dec stall pair) are in the [Watchlist](Wat
       `context.menu.disabled_text`. Each control takes another role today (the mute button the transport bar's border,
       the Volume display's speaker the accent). They stay in the format because shipped themes author them. Owner: the
       format's next version drops them, with the themes rewritten by the converter.
+- [ ] **The colour dialog has no outline and a see-through title bar (22 Dec, Theme Studio).** Every other popup of
+      Settings stands in `StyledPopup`'s bordered body; `_ColorPickerDialog` (`ui/styled_popup.py`) puts a title frame
+      and an opaque content frame together itself, so on a bright picture its edge is lost and its title crosses what is
+      behind it. Fix: give it the same body and `popup.border`.
 - [ ] **Two icons vanish on light themes (22 Dec, Theme Studio).** Archive in Gmail's action menu is a white picture and
       the gear of Settings in the display's context menu a pale emoji: both ignore the menu's text colour. Fix: draw
       them in the menu's text colour like the other rows' signs (`GmailPresentationModel.actionIconSource`,
