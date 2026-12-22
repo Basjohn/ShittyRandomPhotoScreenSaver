@@ -30,16 +30,19 @@ def a_theme(group: tuple, card: tuple) -> dict:
     colours = {role: cards.colors[role] for role in WIDGET_THEME_CORE_COLOR_ROLES}
     return appearance_to_payload(AppearanceTheme(
         "preview-test", "Preview Test",
-        SettingsScope(spec.backdrop, {**spec.colors, "panel.group.surface": Rgba(*group, 255)}, spec.shadows,
+        SettingsScope(spec.backdrop, {**spec.colors, "panel.subsection.surface": Rgba(*group, 255)}, spec.shadows,
                       spec.gradients, {}),
         WidgetScope({**colours, "card.background": Rgba(*card, 255)}, {})))
 
 
 def share(frame, colour: tuple) -> float:
-    """How much of the picture is ``colour`` (a few levels either way: a material may lie over it)."""
+    """How much of the picture has ``colour``'s hue: its own channels in proportion, however see-through or shaded a
+    material leaves it."""
     image = frame.image
-    pixels = np.frombuffer(image.constBits(), np.uint8).reshape(image.height(), image.width(), 4)[:, :, :3].astype(int)
-    return float((np.abs(pixels - colour).max(axis=2) <= 12).mean())
+    pixels = np.frombuffer(image.constBits(), np.uint8).reshape(image.height(), image.width(), 4)[:, :, :3].astype(float)
+    lengths = np.linalg.norm(pixels, axis=2)
+    alike = pixels @ np.asarray(colour, float) / np.linalg.norm(colour)
+    return float(((lengths > 40.0) & (alike > 0.985 * lengths)).mean())
 
 
 class Preview:
@@ -65,8 +68,8 @@ class Preview:
     def show(self, view: str, page: str, size: tuple = STAGE, dpr: float = 1.0, backdrop: str = "dark"):
         """The settled picture of a view."""
         self.link.show(view=view, page=page, width=size[0], height=size[1], dpr=dpr, backdrop=backdrop)
-        return self.settled(lambda frame: (frame.request.view, frame.request.page, frame.request.width,
-                                           frame.request.backdrop) == (view, page, size[0], backdrop))
+        asked = self.link._serial
+        return self.settled(lambda frame: frame.request.serial == asked)
 
     def settled(self, wanted=lambda frame: True):
         def there() -> bool:
