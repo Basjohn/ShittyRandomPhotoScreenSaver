@@ -1,8 +1,9 @@
 """Tools never name presets in code: an onboarding preview's preset is a run choice or recorded data (1D.1).
 
 The onboarding preview foundry's chosen looks live in ``preview_runs.json`` beside the manifest, as the options the
-run took (the preset by the number Settings shows); a recorded number past the catalogue falls back quietly to the
-mode's default. Never asserts preset names, counts or contents: catalogues are fakes, numbers derived.
+run took, the preset by its name, so one added or moved never changes the look; a recorded preset the catalogue no
+longer has falls back quietly to the mode's default. Never asserts preset names, counts or contents: catalogues are
+fakes, numbers derived.
 """
 from __future__ import annotations
 
@@ -13,8 +14,10 @@ import pytest
 from core.settings import visualizer_presets as vp
 
 
-def _fake_catalogue(monkeypatch, size):
-    monkeypatch.setattr(vp, "get_custom_preset_index", lambda mode: size)
+def _fake_catalogue(monkeypatch, *titles):
+    names = [f"Preset {slot} ({title})" for slot, title in enumerate(titles, start=1)] + ["Custom"]
+    monkeypatch.setattr(vp, "get_preset_names", lambda mode: names)
+    monkeypatch.setattr(vp, "get_missing_preset_fallback_index", lambda mode: 0)
 
 
 def _record(tmp_path, monkeypatch, runs):
@@ -27,20 +30,28 @@ def _record(tmp_path, monkeypatch, runs):
 
 
 def test_onboarding_preview_preset_comes_from_the_run_then_the_record_then_the_default(tmp_path, monkeypatch):
-    foundry = _record(tmp_path, monkeypatch, [{"visualizer_mode": "some_mode", "visualizer_preset": 3}])
-    monkeypatch.setattr(foundry, "_PRESET_NUMBERS", {})
-    _fake_catalogue(monkeypatch, 5)
-    assert foundry._preview_preset_index("some_mode") == 2            # recorded number, 1-based
+    foundry = _record(tmp_path, monkeypatch, [{"visualizer_mode": "some_mode", "visualizer_preset": "Three"}])
+    monkeypatch.setattr(foundry, "_PRESET_CHOICES", {})
+    _fake_catalogue(monkeypatch, "One", "Two", "Three", "Four")
+    assert foundry._preview_preset_index("some_mode") == 2            # the recorded preset
     assert foundry._preview_preset_index("an_unrecorded_mode") == 0   # the mode's own default
-    monkeypatch.setattr(foundry, "_PRESET_NUMBERS", {"some_mode": 5})
-    assert foundry._preview_preset_index("some_mode") == 4            # this run's choice wins
-    # A recorded number the catalogue no longer has falls back quietly; this run's own choice stays loud.
-    monkeypatch.setattr(foundry, "_PRESET_NUMBERS", {})
-    _fake_catalogue(monkeypatch, 2)
+    monkeypatch.setattr(foundry, "_PRESET_CHOICES", {"some_mode": 4})
+    assert foundry._preview_preset_index("some_mode") == 3            # this run's choice wins, by number
+    monkeypatch.setattr(foundry, "_PRESET_CHOICES", {"some_mode": "two"})
+    assert foundry._preview_preset_index("some_mode") == 1            # or by name
+    # Presets added before it and moved: the record still means the same preset.
+    monkeypatch.setattr(foundry, "_PRESET_CHOICES", {})
+    _fake_catalogue(monkeypatch, "Three", "New", "One", "Two")
     assert foundry._preview_preset_index("some_mode") == 0
-    monkeypatch.setattr(foundry, "_PRESET_NUMBERS", {"some_mode": 3})
-    with pytest.raises(LookupError):
-        foundry._preview_preset_index("some_mode")
+    _fake_catalogue(monkeypatch, "New", "Newer", "One", "Three")
+    assert foundry._preview_preset_index("some_mode") == 3
+    # A recorded preset the catalogue no longer has falls back quietly; this run's own choice stays loud.
+    _fake_catalogue(monkeypatch, "One", "Two")
+    assert foundry._preview_preset_index("some_mode") == 0
+    for gone in (3, "Three"):
+        monkeypatch.setattr(foundry, "_PRESET_CHOICES", {"some_mode": gone})
+        with pytest.raises(LookupError):
+            foundry._preview_preset_index("some_mode")
 
 
 def test_onboarding_preview_names_no_preset_in_code():
@@ -53,12 +64,12 @@ def test_onboarding_preview_names_no_preset_in_code():
 def test_recorded_runs_are_the_options_of_a_real_run_and_rebuild_by_default(tmp_path, monkeypatch):
     """Each recorded run reads back as the command-line options it stands for, and a run without
     ``--visualizer-mode`` renders the recorded modes as well as the rendered set."""
-    run = {"visualizer_mode": "bubble", "visualizer_preset": 2, "photo": str(tmp_path / "wall.png")}
+    run = {"visualizer_mode": "bubble", "visualizer_preset": "Some Name", "photo": str(tmp_path / "wall.png")}
     foundry = _record(tmp_path, monkeypatch, [run])
     arguments = foundry.preview_run_arguments(run)
     assert arguments[:2] == ["--visualizer-mode", "bubble"]
     preset = arguments[arguments.index("--visualizer-preset") + 1]
-    assert foundry.parse_preset_numbers([preset]) == {"bubble": 2}
+    assert foundry.parse_preset_choices([preset]) == {"bubble": "Some Name"}
     assert arguments[arguments.index("--photo") + 1] == run["photo"]
     modes = foundry.default_rendered_modes()
     assert set(foundry._RENDERED_VISUALIZER_PREVIEWS) | {"bubble"} == set(modes)
@@ -78,7 +89,7 @@ def test_committed_preview_record_names_registered_modes_with_run_options_only()
         assert mode in known
         assert set(run) <= {"visualizer_mode", "visualizer_preset", "photo"}
         if run.get("visualizer_preset") is not None:
-            assert isinstance(run["visualizer_preset"], int) and run["visualizer_preset"] >= 1
+            assert isinstance(run["visualizer_preset"], str) and not run["visualizer_preset"].isdigit()   # by name
 
 
 def test_sheet_cut_outs_leave_recorded_modes_alone(tmp_path, monkeypatch):
@@ -93,7 +104,7 @@ def test_sheet_cut_outs_leave_recorded_modes_alone(tmp_path, monkeypatch):
     monkeypatch.setattr(sheets, "VISUALIZER_UNFRAMED", {"some_mode": (10, 10, 110, 90)})
     output = tmp_path / "out"
     output.mkdir()
-    _record(tmp_path, monkeypatch, [{"visualizer_mode": "some_mode", "visualizer_preset": 1}])
+    _record(tmp_path, monkeypatch, [{"visualizer_mode": "some_mode", "visualizer_preset": "One"}])
     assert sheets.build_visualizers(sheet, output) == []
     assert not (output / "visualizer_some_mode.png").exists()
     _record(tmp_path, monkeypatch, [])

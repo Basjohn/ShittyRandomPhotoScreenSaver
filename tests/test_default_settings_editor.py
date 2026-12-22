@@ -134,6 +134,36 @@ def test_editor_transactional_save_and_single_level_undo(qt_app, tmp_path) -> No
         editor.close()
 
 
+def test_a_default_preset_changed_by_its_number_is_saved_by_its_name(qt_app, tmp_path, monkeypatch) -> None:
+    from core.settings import visualizer_presets as vp
+    from core.settings.visualizer_mode_registry import get_preset_key
+    from core.settings.visualizer_preset_indices import PRESET_REFERENCES_KEY
+
+    mode = "bubble"
+    monkeypatch.setattr(vp, "get_preset_names", lambda _mode: [*(f"Preset {n} (Look {n})" for n in range(1, 9)), "Custom"])
+    base_path = _copy_base_source(tmp_path)
+    overrides_path = tmp_path / "default_profile_overrides.py"
+    overrides_path.write_text(render_profile_overrides_module({NORMAL_PROFILE: {}, DASHBOARD_PROFILE: {}}),
+                              encoding="utf-8")
+    editor = DefaultSettingsEditor(base_path=base_path, overrides_path=overrides_path,
+                                   undo_path=tmp_path / "undo.json", validate=lambda: "")
+    try:
+        section = ("widgets", "spotify_visualizer")
+        before = load_default_settings_source(base_path)["widgets"]["spotify_visualizer"]
+        slot = before[get_preset_key(mode)] + 1
+        for model in editor._models.values():
+            set_path(model, (*section, get_preset_key(mode)), slot)
+        editor._save_and_validate()
+        after = load_default_settings_source(base_path)["widgets"]["spotify_visualizer"]
+        assert after[PRESET_REFERENCES_KEY][mode]["preset"] == f"Look {slot + 1}"
+        others = [{name: value for name, value in one[PRESET_REFERENCES_KEY].items() if name != mode}
+                  for one in (before, after)]
+        assert others[0] == others[1]                     # a default not touched keeps its entry
+        assert load_profile_overrides(overrides_path)[DASHBOARD_PROFILE] == {}
+    finally:
+        editor.close()
+
+
 def test_failed_save_restores_previous_undo_source_and_artifacts(qt_app, tmp_path, monkeypatch) -> None:
     base_path = _copy_base_source(tmp_path)
     base_source_before = base_path.read_text(encoding="utf-8")

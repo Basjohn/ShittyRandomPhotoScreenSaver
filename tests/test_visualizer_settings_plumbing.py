@@ -962,26 +962,20 @@ class TestVisualizerModeRegistryContract:
             "transient_clamp",
         }
 
-    def test_missing_preset_fallback_uses_canonical_per_mode_default(self):
+    def test_missing_preset_fallback_uses_canonical_per_mode_default(self, monkeypatch):
+        from core.settings import visualizer_presets as vp
         from core.settings.default_contract import require_canonical_default
-        from core.settings.visualizer_mode_registry import (
-            VISUALIZER_MODE_IDS,
-            get_preset_key,
-        )
-        from core.settings.visualizer_presets import (
-            get_custom_preset_index,
-            get_missing_preset_fallback_index,
-        )
+        from core.settings.visualizer_mode_registry import VISUALIZER_MODE_IDS
 
-        # The fallback is the canonical preset_<mode> selector, clamped to the
-        # curated range (never the trailing Custom slot). The test deliberately
-        # does not restate today's selector values.
+        # Every mode's canonical default names a preset; the fallback is where
+        # that preset sits now, or the first one when none has the name (never
+        # the trailing Custom slot). The catalogues are invented.
         for mode in VISUALIZER_MODE_IDS:
-            canonical = int(
-                require_canonical_default(f"widgets.spotify_visualizer.{get_preset_key(mode)}")
-            )
-            expected = max(0, min(get_custom_preset_index(mode) - 1, canonical))
-            assert get_missing_preset_fallback_index(mode) == expected
+            named = require_canonical_default(f"widgets.spotify_visualizer.preset_references.{mode}.preset")
+            for titles, expected in ((("A Look", "Another", named), 2), ((named, "A Look"), 0), (("A Look", "Another"), 0)):
+                names = [*(f"Preset {slot} ({title})" for slot, title in enumerate(titles, start=1)), "Custom"]
+                monkeypatch.setattr(vp, "get_preset_names", lambda _mode, names=names: names)
+                assert vp.get_missing_preset_fallback_index(mode) == expected
 
     def test_unknown_mode_falls_back_to_default_mode(self):
         from core.settings.models import VisualizerSettings

@@ -24,6 +24,7 @@ from core.settings.visualizer_preset_indices import (
     normalize_preset_references,
     resolve_all_preset_indices_from_mapping,
     stamp_preset_references,
+    with_default_choices,
 )
 from core.settings.visualizer_settings_contract import resolve_visualizer_active_mode_rainbow_state
 
@@ -256,6 +257,7 @@ class VisualizerSharedModel:
         from core.settings.visualizer_migrations import refuse_legacy_visualizer_input
 
         refuse_legacy_visualizer_input(values, where="VisualizerSharedModel.from_slice")
+        values = with_default_choices(values)
         mode = coerce_visualizer_mode_id(values.get("mode", visualizer_default("mode")))
         active = members.get(mode) or {}
         indices = resolve_mapping_preset_indices(values, prefix=VISUALIZER_PREFIX,
