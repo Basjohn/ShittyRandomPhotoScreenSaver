@@ -143,8 +143,9 @@ Keep these deferred unless new evidence or an explicit request promotes them:
   for asset hashes `4b349d51e996` and `3f5b734df3c5`. Resolve the source identities and verify failure backoff before
   changing asset admission;
 - [Steam Release Calendar card](Docs/Tasks/Design/Steam_Release_Calendar.md) (researched 22 Dec, asked for by the
-  operator): Valve has no public interface for its Personal Calendar; wishlisted and followed games can match it, the
-  suggestions only approximate it. Waits for the operator's word, first on one request with their own SteamID;
+  operator): personal wishlists are out (operator, 22 Dec); it would rest on genres and followed games. Genres work only
+  when sorted by Steam's public "most wishlisted" order, from one undocumented page, and give 0 to 9 games a week. Waits
+  for the operator's word on that order, then a repeat of the test on three days before any code;
 - bindless/sparse texture extension research only for a concrete consumer and without a permanent duplicate renderer
   path.
 - optional long-tail test-oracle cleanup from the completed durability tranche: manually review remaining default-pin,
