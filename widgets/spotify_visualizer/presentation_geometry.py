@@ -437,7 +437,7 @@ def expanded_card_inset(ordinary: ResolvedVisualizerPresentation) -> float:
     Only what the card's own chrome needs (operator, 7 Nov: "Don't reach nearly close enough to the screen borders";
     the card keeps its border colour and surface, never edge to edge), plus ``EXPANDED_CARD_EDGE_GAP``:
 
-    * the card border width, the one Card Border Width every card draws (``resolve_card_border_width_px``, AC-09,
+    * the card border width, the one Card Border Width every card draws (``drawn_card_border_width_px``, AC-09,
       carried by the ordinary record as ``authored_border_width``): the frame is set off from the display edge by
       its own width, so it reads as the card's frame and not as the bezel;
     * when the card casts a shadow, the shadow's displaced body beyond the card (signed base offset plus the

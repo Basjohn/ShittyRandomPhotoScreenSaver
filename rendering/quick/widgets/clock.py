@@ -30,6 +30,7 @@ from widgets.clock_ticker import GlobalClockTicker, get_global_clock_ticker
 from widgets.timezone_utils import resolve_timezone
 
 from .theme_projection import (
+    drawn_card_corners,
     resolve_soft_text_shadow,
     resolve_card_surface_colors,
     resolve_primary_text_color,
@@ -411,7 +412,7 @@ class ClockPresentationStyle:
                     config.border_color, config.border_opacity
                 ),
                 border_width=max(0.0, float(border_width)),
-                corner_radius=12.0,
+                **drawn_card_corners("clock"),
                 padding=10.0,
                 shadow_enabled=(
                     config.show_background and frame_shadow_enabled

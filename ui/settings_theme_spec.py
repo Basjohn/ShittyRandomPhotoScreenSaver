@@ -27,10 +27,11 @@ import re
 
 from dataclasses import dataclass, field
 from types import MappingProxyType
-from typing import Mapping
+from typing import Any, Mapping
 
-from core.settings.surface_borders import settings_borderless
-from core.settings.surface_opacity import settings_opacity_adjust
+from core.settings.surface_borders import stored_settings_borderless
+from core.settings.surface_opacity import admit_opacity_adjust, stored_settings_opacity_adjust
+from ui.appearance_roles import DEFAULT_SETTINGS_VALUES
 
 
 SETTINGS_THEME_SCHEMA_VERSION = 6
@@ -256,6 +257,8 @@ class SettingsThemeSpec:
     shadows: Mapping[str, ShadowStyle]
     gradients: Mapping[str, GradientStyle] = field(default_factory=dict)
     schema_version: int = SETTINGS_THEME_SCHEMA_VERSION
+    # Every role that is not a colour, resolved (``ui.appearance_roles``): one flat value per role.
+    values: Mapping[str, Any] = field(default_factory=lambda: DEFAULT_SETTINGS_VALUES)
     # Bounded derived semantic cache: this immutable theme's finite surface-role
     # and ink map at one admitted opacity value. Not a persistence or lifetime owner.
     _surface_projection_cache: dict[str, Rgba] = field(default_factory=dict, init=False, compare=False, repr=False)
@@ -303,7 +306,9 @@ class SettingsThemeSpec:
         return self._surface_projection_cache[token]
 
     def _ensure_surface_projection_epoch(self) -> None:
-        adjustment = (settings_opacity_adjust(), settings_borderless())
+        # This theme's own values with the user's on top, so a theme that is not the active one projects as itself.
+        adjustment = (admit_opacity_adjust(stored_settings_opacity_adjust() + self.values["window.opacity"]),
+                      stored_settings_borderless() or not self.values["border.shown"])
         if adjustment != self._surface_projection_adjustment:
             from ui.settings_surface_composition import project_settings_composition
 

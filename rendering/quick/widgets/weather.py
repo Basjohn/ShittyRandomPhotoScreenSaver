@@ -26,6 +26,7 @@ from rendering.custom_child_geometry import CustomChildSize, child_role_map, cla
 from rendering.widget_descriptors import get_widget_runtime_descriptor
 
 from .theme_projection import (
+    drawn_card_corners,
     resolve_soft_text_shadow,
     resolve_card_surface_colors,
     resolve_primary_text_color,
@@ -324,7 +325,7 @@ class WeatherPresentationStyle:
                 ),
                 border_color=_with_alpha(config.border_color, config.border_opacity),
                 border_width=max(0.0, float(border_width)),
-                corner_radius=8.0,
+                **drawn_card_corners("weather"),
                 padding=14.0,
                 shadow_enabled=(
                     config.show_background

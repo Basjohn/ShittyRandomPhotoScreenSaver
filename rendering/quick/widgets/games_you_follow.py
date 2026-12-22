@@ -18,11 +18,7 @@ from math import isfinite
 from PySide6.QtCore import QAbstractListModel, QModelIndex, QObject, Property, Qt, Signal, QUrl
 from PySide6.QtGui import QColor
 
-from core.settings.default_contract import (
-    require_canonical_default,
-    resolve_card_border_width_px,
-    resolve_widgets_borderless,
-)
+from core.settings.default_contract import require_canonical_default
 from ui.resources.assets import resource_url
 from core.steam.games_followed_projection import FollowedNewsDisplay, project_followed_news
 from core.steam.games_followed_source import FollowedNewsSnapshot
@@ -35,6 +31,7 @@ from widgets.steam_followed_layout import followed_news_layout
 from .work_suspension import ProviderWorkSuspension
 from .host import OrdinaryWidgetPresentationHost, OverlayCardStyle, OverlayWidgetGeometry, RetainedOverlayWidget
 from .theme_projection import (
+    drawn_borderless, drawn_card_border_width_px,
     hide_borders, tile_wash, resolve_card_surface_colors, resolve_header_colors, resolve_primary_text_color,
 )
 from .steam_common import (
@@ -204,7 +201,7 @@ def followed_visual_style(
         border_color=steam_rgba(values.get("border_color"), tuple(defaults["border_color"])),
         border_opacity=bounded_float(values.get("border_opacity"), defaults["border_opacity"], 0.0, 1.0),
     )
-    width = resolve_card_border_width_px(widgets)
+    width = drawn_card_border_width_px(widgets, "steam_progress")
     return project_steam_card_style(
         show_background=as_bool(values.get("show_background"), defaults["show_background"]),
         background_color=background, background_opacity=1.0,
@@ -266,7 +263,7 @@ class GamesYouFollowPresentationModel(QObject):
             info_border=(102, 192, 244, 230),
             info_text=(237, 246, 252, 245),
         ))
-        if resolve_widgets_borderless(widgets):  # Widget Themes' Borderless latch
+        if drawn_borderless(widgets):
             self._header_border = (*self._header_border[:3], 0)
             self._palette = hide_borders(self._palette)
         self._display = project_followed_news(FollowedNewsSnapshot("unavailable"))

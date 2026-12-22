@@ -29,10 +29,7 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Any, Optional, Protocol, runtime_checkable
 
 from core.logging.logger import get_logger
-from core.settings.default_contract import (
-    require_canonical_default,
-    resolve_card_border_width_px,
-)
+from core.settings.default_contract import require_canonical_default
 from rendering.widget_descriptors import widget_route_admits_screen
 
 from .host import OrdinaryWidgetPresentationHost, OverlayWidgetGeometry
@@ -82,7 +79,7 @@ def _enabled_from_candidates(
 
 
 from .surface_material import with_surface_material  # noqa: E402  (style projection seam)
-from .theme_projection import with_borderless  # noqa: E402  (Borderless latch seam)
+from .theme_projection import drawn_card_border_width_px, with_borderless  # noqa: E402  (theme and user borders)
 
 
 def _attach_runtime_service(
@@ -758,7 +755,7 @@ class ClockFamilyAdapter:
             display_signature=display_identity,
         )
         config = with_borderless(config, widgets_config)
-        style = ClockPresentationStyle.project(config, shadow_values, border_width=resolve_card_border_width_px(widgets_config))
+        style = ClockPresentationStyle.project(config, shadow_values, border_width=drawn_card_border_width_px(widgets_config, widget_id))
         style = with_surface_material(style, widgets_config, widget_id)
         return ClockPresentationModel(config, style)
 
@@ -860,7 +857,7 @@ class WeatherFamilyAdapter:
 
         config = WeatherPresentationConfig.from_widgets_mapping(widgets_config)
         config = with_borderless(config, widgets_config)
-        style = WeatherPresentationStyle.project(config, shadow_values, border_width=resolve_card_border_width_px(widgets_config))
+        style = WeatherPresentationStyle.project(config, shadow_values, border_width=drawn_card_border_width_px(widgets_config, widget_id))
         style = with_surface_material(style, widgets_config, widget_id)
         return WeatherPresentationModel(config, style)
 
@@ -947,7 +944,7 @@ class RedditFamilyAdapter:
             widgets_config, widget_id=widget_id
         )
         config = with_borderless(config, widgets_config)
-        style = RedditPresentationStyle.project(config, shadow_values, border_width=resolve_card_border_width_px(widgets_config))
+        style = RedditPresentationStyle.project(config, shadow_values, border_width=drawn_card_border_width_px(widgets_config, widget_id))
         style = with_surface_material(style, widgets_config, widget_id)
         return RedditPresentationModel(config, style)
 
@@ -1036,7 +1033,7 @@ class FeedFamilyAdapter:
             widgets_config, widget_id=widget_id
         )
         config = with_borderless(config, widgets_config)
-        style = FeedPresentationStyle.project(config, shadow_values, border_width=resolve_card_border_width_px(widgets_config))
+        style = FeedPresentationStyle.project(config, shadow_values, border_width=drawn_card_border_width_px(widgets_config, widget_id))
         style = with_surface_material(style, widgets_config, widget_id)
         return FeedPresentationModel(
             config, style, runtime_generation=runtime_generation
@@ -1147,7 +1144,7 @@ class GmailFamilyAdapter:
 
         config = GmailPresentationConfig.from_widgets_mapping(widgets_config)
         config = with_borderless(config, widgets_config)
-        style = GmailPresentationStyle.project(config, shadow_values, border_width=resolve_card_border_width_px(widgets_config))
+        style = GmailPresentationStyle.project(config, shadow_values, border_width=drawn_card_border_width_px(widgets_config, widget_id))
         style = with_surface_material(style, widgets_config, widget_id)
         return GmailPresentationModel(
             config, style, runtime_generation=runtime_generation
@@ -1234,7 +1231,7 @@ class AchievementPulseFamilyAdapter:
             widgets_config
         )
         config = with_borderless(config, widgets_config)
-        style = AchievementPulsePresentationStyle.project(config, shadow_values, border_width=resolve_card_border_width_px(widgets_config))
+        style = AchievementPulsePresentationStyle.project(config, shadow_values, border_width=drawn_card_border_width_px(widgets_config, widget_id))
         style = with_surface_material(style, widgets_config, widget_id)
         return AchievementPulsePresentationModel(config, style)
 
@@ -1399,7 +1396,7 @@ class AbandonmentIssuesFamilyAdapter:
             widgets_config
         )
         config = with_borderless(config, widgets_config)
-        style = AbandonmentIssuesPresentationStyle.project(config, shadow_values, border_width=resolve_card_border_width_px(widgets_config))
+        style = AbandonmentIssuesPresentationStyle.project(config, shadow_values, border_width=drawn_card_border_width_px(widgets_config, widget_id))
         style = with_surface_material(style, widgets_config, widget_id)
         return AbandonmentIssuesPresentationModel(config, style)
 
@@ -1490,7 +1487,7 @@ class FriendPulseFamilyAdapter:
 
         config = FriendPulsePresentationConfig.from_widgets_mapping(widgets_config)
         config = with_borderless(config, widgets_config)
-        style = FriendPulsePresentationStyle.project(config, shadow_values, border_width=resolve_card_border_width_px(widgets_config))
+        style = FriendPulsePresentationStyle.project(config, shadow_values, border_width=drawn_card_border_width_px(widgets_config, widget_id))
         style = with_surface_material(style, widgets_config, widget_id)
         return FriendPulsePresentationModel(
             config,
@@ -1577,7 +1574,7 @@ class SystemStatsFamilyAdapter:
 
         config = SystemStatsPresentationConfig.from_widgets_mapping(widgets_config)
         config = with_borderless(config, widgets_config)
-        style = SystemStatsPresentationStyle.project(config, shadow_values, border_width=resolve_card_border_width_px(widgets_config))
+        style = SystemStatsPresentationStyle.project(config, shadow_values, border_width=drawn_card_border_width_px(widgets_config, widget_id))
         style = with_surface_material(style, widgets_config, widget_id)
         return SystemStatsPresentationModel(
             config,
@@ -1723,7 +1720,7 @@ class MediaFamilyAdapter:
 
         config = MediaPresentationConfig.from_widgets_mapping(widgets_config)
         config = with_borderless(config, widgets_config)
-        style = MediaPresentationStyle.project(config, shadow_values, border_width=resolve_card_border_width_px(widgets_config))
+        style = MediaPresentationStyle.project(config, shadow_values, border_width=drawn_card_border_width_px(widgets_config, widget_id))
         style = with_surface_material(style, widgets_config, widget_id)
         return MediaPresentationModel(
             config,

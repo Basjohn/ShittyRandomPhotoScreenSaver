@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+from ui.appearance_roles import card_role
 from ui.settings_theme_spec import Rgba
 from ui.widget_theme_active import get_active_widget_theme
 from ui.widget_visual_roles import resolve_widget_visual_color
@@ -69,12 +70,61 @@ def tile_wash(ink: RgbaTuple) -> RgbaTuple:
     return (r, g, b, round(255 * TILE_WASH_ALPHA))
 
 
-def with_borderless(config, widgets_config):
-    """``config`` as Widget Themes' Borderless latch in ``widgets_config`` wants it drawn."""
+# What the cards draw: the active theme's value, then the user's Style Override. An untouched setting (its canonical
+# default, or ``inherit``) leaves the theme's value; a changed one replaces it, except a density offset, which adds.
+
+def drawn_borderless(widgets_config) -> bool:
+    """Whether the cards draw no borders: the user's Borderless latch, or a theme that hides them."""
 
     from core.settings.default_contract import resolve_widgets_borderless
 
-    return hide_borders(config) if resolve_widgets_borderless(widgets_config) else config
+    return resolve_widgets_borderless(widgets_config) or not get_active_widget_theme().value("border.shown")
+
+
+def with_borderless(config, widgets_config):
+    """``config`` with its borders as the cards draw them (``drawn_borderless``)."""
+
+    return hide_borders(config) if drawn_borderless(widgets_config) else config
+
+
+def drawn_card_border_width_px(widgets_config, widget_id: str = "") -> float:
+    """The border width ``widget_id``'s card draws (no id: a card the theme does not address, the Visualizer's)."""
+
+    from core.settings.default_contract import (
+        CARD_BORDER_WIDTH_KEY, require_canonical_default, resolve_card_border_width_px,
+    )
+
+    if drawn_borderless(widgets_config):
+        return 0.0
+    width = resolve_card_border_width_px(widgets_config)
+    if width != float(require_canonical_default(CARD_BORDER_WIDTH_KEY)):
+        return width
+    return get_active_widget_theme().value(card_role(widget_id, "border.width"))
+
+
+def drawn_card_corners(widget_id: str) -> dict[str, object]:
+    """``widget_id``'s card corners as ``OverlayCardStyle`` takes them: the largest radius and all four."""
+
+    corners = get_active_widget_theme().value(card_role(widget_id, "corners"))
+    return {"corner_radius": max(corners), "corner_radii": corners}
+
+
+def theme_surface_mode(stored: str, role: str) -> str:
+    """The user's surface choice, or the theme's for ``role`` when the user follows the card."""
+
+    return get_active_widget_theme().value(role) if stored == "inherit" else stored
+
+
+_OPACITY_ROLES = {"widget": "card.opacity", "border_surface": "card.border.opacity", "header_surface": "header.opacity",
+                  "media_controls": "media.transport.opacity"}
+
+
+def drawn_opacity_adjust(widgets_config, target: str) -> float:
+    """The theme's density offset for ``target`` plus the user's stored one, bounded once."""
+
+    from core.settings.surface_opacity import effective_opacity_adjust
+
+    return effective_opacity_adjust(widgets_config, target, get_active_widget_theme().value(_OPACITY_ROLES[target]))
 
 
 def as_rgba(value: object, fallback: RgbaTuple) -> Rgba:

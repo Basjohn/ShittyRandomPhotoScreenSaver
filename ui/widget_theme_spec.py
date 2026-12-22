@@ -32,8 +32,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from types import MappingProxyType
-from typing import Mapping
+from typing import Any, Mapping
 
+from ui.appearance_roles import DEFAULT_WIDGET_VALUES
 from ui.settings_theme_spec import Rgba
 
 
@@ -91,6 +92,11 @@ class WidgetThemeSpec:
     # rendering.quick.widgets.surface_material.SURFACE_MATERIALS); None = names none,
     # which the "Theme" baseline treats as Normal.
     surface_material: str | None = None
+    # Every role that is not a colour, resolved (``ui.appearance_roles``): one flat value per role.
+    values: Mapping[str, Any] = field(default_factory=lambda: DEFAULT_WIDGET_VALUES)
+    # Where each asked colour role ends, once per theme: (source role, colour), or (its ``local.*`` end, None).
+    _color_routes: dict[str, tuple[str, Rgba | None]] = field(
+        default_factory=dict, init=False, compare=False, repr=False)
 
     def __post_init__(self) -> None:
         if not isinstance(self.theme_id, str) or not self.theme_id.strip():
@@ -132,6 +138,15 @@ class WidgetThemeSpec:
         object.__setattr__(self, "theme_id", self.theme_id.strip())
         object.__setattr__(self, "name", self.name.strip())
         object.__setattr__(self, "colors", MappingProxyType(dict(self.colors)))
+        # ``surface_material`` is the one author of ``card.material``.
+        material = self.surface_material or DEFAULT_WIDGET_VALUES["card.material"]
+        if self.values is not DEFAULT_WIDGET_VALUES or material != DEFAULT_WIDGET_VALUES["card.material"]:
+            object.__setattr__(self, "values", MappingProxyType({**self.values, "card.material": material}))
+
+    def value(self, role: str) -> Any:
+        """One resolved role that is not a colour (``media.card.corners``)."""
+
+        return self.values[role]
 
     def color(self, token: str) -> Rgba:
         """Return one semantic colour or raise a useful error."""

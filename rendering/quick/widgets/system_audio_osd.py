@@ -15,13 +15,10 @@ from PySide6.QtCore import QObject, Property, QTimer, Signal
 from PySide6.QtGui import QColor
 
 from core.media.system_audio_osd_policy import SystemAudioOSDPolicy
-from core.settings.default_contract import (
-    require_canonical_default,
-    resolve_card_border_width_px,
-)
+from core.settings.default_contract import require_canonical_default
 from ui.widget_theme_active import get_active_widget_theme
 from .theme_projection import (
-    configured_rgba_override, resolve_card_surface_colors,
+    configured_rgba_override, drawn_card_border_width_px, drawn_card_corners, resolve_card_surface_colors,
     resolve_primary_text_color, resolve_rgba_role,
 )
 from .host import OrdinaryWidgetPresentationHost, OverlayCardStyle, OverlayWidgetGeometry, RetainedOverlayWidget
@@ -97,7 +94,7 @@ class SystemAudioOSDConfig:
                 current, _DEFAULTS, "track_color", color("track_color")
             ),
         )
-        card_border_width = resolve_card_border_width_px(widgets)
+        card_border_width = drawn_card_border_width_px(widgets, "system_audio_osd")
         return cls(
             preferred_width=get_number("preferred_width", 180.0, 900.0),
             preferred_height=get_number("preferred_height", 48.0, 220.0),
@@ -112,7 +109,7 @@ class SystemAudioOSDConfig:
             card_style=OverlayCardStyle(
                 shell_enabled=bool(values.get("show_background", _DEFAULTS["show_background"])),
                 background_color=QColor(*shell_bg), border_color=QColor(*shell_border),
-                border_width=card_border_width, corner_radius=12.0, padding=10.0,
+                border_width=card_border_width, padding=10.0, **drawn_card_corners("system_audio_osd"),
             ),
         )
 

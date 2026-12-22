@@ -48,6 +48,7 @@ Item {
     // surface is not Normal. The backdrop item itself is parented here by Python at z 2.
     property string contextMenuSurfaceMaterial: "normal"
     property real contextMenuSurfaceOpacityAdjust: 0.0
+    property bool contextMenuGuard: true
     property color contextMenuNormalSurfaceColor: contextMenuSurfaceColor
     property color contextSubmenuNormalSurfaceColor: contextSubmenuSurfaceColor
     property var contextMenuSurfaceBackdrop: null
@@ -645,6 +646,7 @@ Item {
         submenuIndicatorFillColor: displayScene.contextSubmenuIndicatorFillColor
         surfaceMaterial: displayScene.contextMenuSurfaceMaterial
         surfaceOpacityAdjust: displayScene.contextMenuSurfaceOpacityAdjust
+        guard: displayScene.contextMenuGuard
         normalSurfaceColor: displayScene.contextMenuNormalSurfaceColor
         normalSubmenuSurfaceColor: displayScene.contextSubmenuNormalSurfaceColor
         surfaceBackdrop: displayScene.contextMenuSurfaceBackdrop

@@ -58,6 +58,8 @@ Rectangle {
     // "inherit" (default) follows the theme; "normal" keeps the authored flat fill.
     // This applies to the bar alone, never the Media widget or floating glyphs.
     property string materialMode: "inherit"
+    // The bar's own legibility guard: off unless the theme turns it on, whatever the card's is.
+    property bool materialGuard: false
     // Room kept clear at the bar's right end for a child the caller places there (the card's mute button).
     property real transportReserve: 0.0
 
@@ -113,7 +115,7 @@ Rectangle {
         // The outer Media widget, its contrast guard, and every other child
         // retain their own independent material settings.
         tintAlphaScale: 0.4
-        legibilityPanel: false
+        legibilityPanel: bar.materialGuard
     }
 
     // The body and the material render below both ink elements. The outline and

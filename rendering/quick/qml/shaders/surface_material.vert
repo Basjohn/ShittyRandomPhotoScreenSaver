@@ -10,7 +10,7 @@ layout(std140, binding = 0) uniform buf {
     mat4 qt_Matrix;
     float qt_Opacity;
     vec2 itemSize;
-    float cornerRadius;
+    vec4 cornerRadii;
     float contentInset;
     float borderWidth;
     float opacityAdjust;

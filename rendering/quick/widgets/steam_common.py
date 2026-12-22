@@ -16,7 +16,7 @@ from core.settings.shadow_direction import (
     resolve_signed_offset,
 )
 from rendering.quick.shadow_snapshot import QuickShadowSnapshot
-from .theme_projection import resolve_rgba_role, resolve_soft_text_shadow
+from .theme_projection import drawn_card_corners, resolve_rgba_role, resolve_soft_text_shadow
 from .host import (
     ORDINARY_CARD_SHADOW_BASE,
     ORDINARY_TEXT_SHADOW_BASE,
@@ -201,7 +201,7 @@ def project_steam_card_style(
             background_color=with_alpha(background_color, background_opacity),
             border_color=with_alpha(border_color, border_opacity),
             border_width=max(0.0, float(border_width)),
-            corner_radius=10.0,
+            **drawn_card_corners("steam"),
             padding=0.0,
             shadow_enabled=(
                 show_background and shadow.enabled

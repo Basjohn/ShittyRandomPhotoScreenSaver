@@ -246,3 +246,41 @@ def test_media_bar_shadow_is_not_cut_and_the_mute_button_clears_the_end_cap() ->
     assert "clip: false" in column and "clip: true" not in column
     mute = media.split('objectName: "mediaSystemMuteButton"', 1)[1].split("transform:", 1)[0]
     assert "anchors.rightMargin: Math.max(8.0, (parent.height - height) / 2.0)" in mute
+
+
+@pytest.mark.parametrize("material", ["normal", "glass"])
+def test_each_corner_takes_its_own_radius_from_the_theme(material_scene, material) -> None:
+    """Fill, border and material face share one outline: top left, top right, bottom right, bottom left."""
+    import numpy
+    from PySide6.QtGui import QColor
+
+    scene = material_scene
+    scene.set_wallpaper(_flat_image(640, 360, (255, 255, 255, 255), "white"))
+    radii = (0.0, 16.0, 32.0, 48.0)
+    _card(scene, border_width=2.0, border_color=QColor(20, 20, 20, 255), corner_radius=max(radii), corner_radii=radii)
+    scene.set_material(material)
+    scene.render(4)
+    drawn = numpy.asarray(scene.read(), numpy.int32).sum(axis=2) < 600
+    left, top, right, bottom = 170, 100, 470 - 1, 260 - 1
+    starts = [next(step for step in range(40) if drawn[y + dy * step, x + dx * step])
+              for x, y, dx, dy in ((left, top, 1, 1), (right, top, -1, 1), (right, bottom, -1, -1), (left, bottom, 1, -1))]
+    for start, radius in zip(starts, radii):
+        assert abs(start - radius * (1.0 - 2.0 ** -0.5)) <= 1.5, (starts, radii)
+
+
+def test_a_cards_guard_is_its_themes_choice(material_scene) -> None:
+    """Off, the face keeps the wallpaper's light; on, it holds the text's contrast floor."""
+    import numpy
+
+    scene = material_scene
+    scene.set_wallpaper(_flat_image(640, 360, (250, 250, 250, 255), "bright"))
+    card = _card(scene, border_width=0.0)
+    scene.set_material("glass")
+
+    def face(guard):
+        card.item.setProperty("cardGuard", guard)
+        scene.render(4)
+        return numpy.asarray(scene.read(), numpy.float64)[140:220, 220:420].mean()
+
+    held, open_face, again = face(True), face(False), face(True)
+    assert open_face > held + 10 and again == held

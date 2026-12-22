@@ -172,9 +172,10 @@ without the safe path below.
 - **Retired Widget Theme colour roles** (`ui/widget_theme_io.py`, `RETIRED_WIDGET_THEME_COLOR_ROLES`, applied in
   `widget_theme_from_payload`, the one input seam for `.srwtheme` files, Theme Foundry imports and the stored Custom
   snapshot `widget_theme.custom`; 12 Nov 2026). `context.menu.arrow` retired when the Context Menu's submenu arrow took
-  its label's ink (Card_Surface_Materials.md, "Context Menu submenu arrows"): the role had no reader. A theme that
-  still carries a retired role loads and drops it silently; every other role is kept exactly; nothing declares,
-  generates or writes it again, so a second load does nothing. The shipped pack was repaired by
+  its label's ink (Card_Surface_Materials.md, "Context Menu submenu arrows"): the role had no reader.
+  `system_stats.metric.surface` retired 22 Dec 2026 for the same reason: the tile is a wash of the card's text colour. A
+  theme that still carries a retired role loads and drops it silently; every other role is kept exactly; nothing
+  declares, generates or writes it again, so a second load does nothing. The shipped pack was repaired by
   `tools/generate_widget_theme_mirrors.py --drop-retired-roles` (changes nothing else; refuses a non-canonical file).
   Fixture: the raw old file `tests/fixtures/widget_theme_retired_context_menu_arrow.srwtheme`; tests:
   `tests/test_widget_theme_retired_roles.py` (load, Custom snapshot, idempotence, the generator's repair, and no

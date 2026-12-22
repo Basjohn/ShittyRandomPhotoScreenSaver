@@ -895,6 +895,7 @@ OverlayWidget {
                 materialChildOpacityAdjust: mediaRoot.mediaModel.controlsSurfaceOpacityAdjust
                 materialTextColor: mediaRoot.cardSurfaceTextColor
                 materialMode: mediaRoot.mediaModel.controlsSurfaceMaterial
+                materialGuard: mediaRoot.mediaModel.controlsGuard
                 transportReserve: systemMuteButton.visible && mediaRoot.muteOnAuthoredRail
                     ? systemMuteButton.width + systemMuteButton.anchors.rightMargin + 4.0 : 0.0
                 onTransportRequested: function(key) {
@@ -1158,7 +1159,7 @@ OverlayWidget {
                     // Operator 7 Nov: "deserves more transparency". The track carries no
                     // text; its fill and outline sit on top unchanged.
                     tintAlphaScale: 0.4
-                    legibilityPanel: false
+                    legibilityPanel: mediaRoot.mediaModel.appVolumeGuard
                 }
     
                 // Material-border mode alone: reproduce the outer track outline
@@ -1265,7 +1266,7 @@ OverlayWidget {
                         card: mediaRoot
                         fillColor: mediaRoot.mediaModel.appVolumeFillColor
                         cornerRadius: parent.radius
-                        legibilityPanel: false
+                        legibilityPanel: mediaRoot.mediaModel.appVolumeGuard
                     }
                 }
     

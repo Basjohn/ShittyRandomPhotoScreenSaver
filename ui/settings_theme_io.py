@@ -8,11 +8,13 @@ The strict loader rejects incomplete or mistyped semantic role sets rather
 than silently merging them. The safe loader converts every file/read/parse/
 schema/validation failure into the built-in Default Dark ThemeSpec plus an
 error string suitable for a future Themes UI.
+
+What a theme may hold is decided in one place, the Appearance Theme's Settings scope (``ui/appearance_theme.py``):
+this module reads the older file into that scope and draws its projection.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from dataclasses import dataclass
 import json
 import os
@@ -20,19 +22,19 @@ from pathlib import Path
 import tempfile
 from typing import Any
 
+from ui.appearance_projection import project_settings_scope, settings_scope_of
+from ui.appearance_theme import (
+    ThemeFileError as SettingsThemeFileError, decode_theme_json, expect_exact_keys, expect_int, expect_mapping,
+    expect_text, settings_scope_from_payload, settings_scope_to_payload,
+)
 from ui.settings_theme_input_compat import (
     LegacySettingsThemeInputError,
     promote_legacy_settings_theme_payload,
 )
 from ui.settings_theme_spec import (
-    NativeBackdropStyle,
     DEFAULT_DARK_SETTINGS_THEME,
-    GradientStop,
-    GradientStyle,
-    Rgba,
     SETTINGS_THEME_SCHEMA_VERSION,
     SettingsThemeSpec,
-    ShadowStyle,
 )
 
 
@@ -53,10 +55,6 @@ _TOP_LEVEL_KEYS = frozenset(
 )
 
 
-class SettingsThemeFileError(ValueError):
-    """A ``.srtheme`` file is readable but not a valid Settings theme."""
-
-
 @dataclass(frozen=True, slots=True)
 class SettingsThemeLoadResult:
     """Outcome returned by the non-throwing safe loader."""
@@ -71,207 +69,21 @@ class SettingsThemeLoadResult:
         return not self.loaded_from_file
 
 
-def _error(path: str, message: str) -> SettingsThemeFileError:
-    return SettingsThemeFileError(f"{path}: {message}")
-
-
-def _expect_mapping(value: Any, path: str) -> Mapping[str, Any]:
-    if not isinstance(value, dict):
-        raise _error(path, "must be an object")
-    return value
-
-
-def _expect_exact_keys(
-    value: Mapping[str, Any],
-    expected: set[str] | frozenset[str],
-    path: str,
-) -> None:
-    actual = set(value)
-    missing = sorted(expected - actual)
-    unexpected = sorted(actual - expected)
-    if missing or unexpected:
-        details: list[str] = []
-        if missing:
-            details.append(f"missing {missing!r}")
-        if unexpected:
-            details.append(f"unexpected {unexpected!r}")
-        raise _error(path, "; ".join(details))
-
-
-def _expect_bool(value: Any, path: str) -> bool:
-    if not isinstance(value, bool):
-        raise _error(path, "must be a boolean")
-    return value
-
-
-def _expect_int(value: Any, path: str) -> int:
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise _error(path, "must be an integer")
-    return value
-
-
-def _expect_number(value: Any, path: str) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise _error(path, "must be numeric")
-    return float(value)
-
-
-def _rgba_from_payload(value: Any, path: str) -> Rgba:
-    if not isinstance(value, list) or len(value) != 4:
-        raise _error(path, "must be an [r, g, b, a] list")
-    channels = [
-        _expect_int(channel, f"{path}[{index}]")
-        for index, channel in enumerate(value)
-    ]
-    try:
-        return Rgba(*channels)
-    except (TypeError, ValueError) as exc:
-        raise _error(path, str(exc)) from exc
-
-
-def _require_role_set(
-    value: Mapping[str, Any],
-    reference: Mapping[str, Any],
-    path: str,
-) -> None:
-    expected = set(reference)
-    actual = set(value)
-    missing = sorted(expected - actual)
-    unexpected = sorted(actual - expected)
-    if missing or unexpected:
-        details: list[str] = []
-        if missing:
-            details.append(f"missing semantic roles {missing!r}")
-        if unexpected:
-            details.append(f"unknown semantic roles {unexpected!r}")
-        raise _error(path, "; ".join(details))
-
-
-def _backdrop_from_payload(value: Any) -> NativeBackdropStyle:
-    obj = _expect_mapping(value, "backdrop")
-    _expect_exact_keys(obj, {"mode", "tint"}, "backdrop")
-
-    mode = obj["mode"]
-    if not isinstance(mode, str) or not mode.strip():
-        raise _error("backdrop.mode", "must be a non-empty string")
-
-    try:
-        return NativeBackdropStyle(
-            mode=mode,
-            tint=_rgba_from_payload(obj["tint"], "backdrop.tint"),
-        )
-    except (TypeError, ValueError) as exc:
-        if isinstance(exc, SettingsThemeFileError):
-            raise
-        raise _error("backdrop", str(exc)) from exc
-
-
-def _shadow_from_payload(value: Any, path: str) -> ShadowStyle:
-    obj = _expect_mapping(value, path)
-    _expect_exact_keys(
-        obj,
-        {
-            "blur_radius",
-            "offset_x",
-            "offset_y",
-            "color",
-            "disabled_alpha_scale",
-        },
-        path,
-    )
-    try:
-        return ShadowStyle(
-            blur_radius=_expect_number(obj["blur_radius"], f"{path}.blur_radius"),
-            offset_x=_expect_number(obj["offset_x"], f"{path}.offset_x"),
-            offset_y=_expect_number(obj["offset_y"], f"{path}.offset_y"),
-            color=_rgba_from_payload(obj["color"], f"{path}.color"),
-            disabled_alpha_scale=_expect_number(
-                obj["disabled_alpha_scale"],
-                f"{path}.disabled_alpha_scale",
-            ),
-        )
-    except (TypeError, ValueError) as exc:
-        if isinstance(exc, SettingsThemeFileError):
-            raise
-        raise _error(path, str(exc)) from exc
-
-
-def _gradient_from_payload(value: Any, path: str) -> GradientStyle:
-    obj = _expect_mapping(value, path)
-    _expect_exact_keys(obj, {"stops"}, path)
-    raw_stops = obj["stops"]
-    if not isinstance(raw_stops, list):
-        raise _error(f"{path}.stops", "must be a list")
-
-    stops: list[GradientStop] = []
-    for index, raw_stop in enumerate(raw_stops):
-        stop_path = f"{path}.stops[{index}]"
-        stop_obj = _expect_mapping(raw_stop, stop_path)
-        _expect_exact_keys(stop_obj, {"position", "color"}, stop_path)
-        try:
-            stops.append(
-                GradientStop(
-                    position=_expect_number(
-                        stop_obj["position"],
-                        f"{stop_path}.position",
-                    ),
-                    color=_rgba_from_payload(
-                        stop_obj["color"],
-                        f"{stop_path}.color",
-                    ),
-                )
-            )
-        except (TypeError, ValueError) as exc:
-            if isinstance(exc, SettingsThemeFileError):
-                raise
-            raise _error(stop_path, str(exc)) from exc
-
-    try:
-        return GradientStyle(stops=tuple(stops))
-    except (TypeError, ValueError) as exc:
-        raise _error(path, str(exc)) from exc
-
-
 def settings_theme_to_payload(theme: SettingsThemeSpec) -> dict[str, Any]:
     """Return the canonical JSON-compatible payload for one resolved ThemeSpec."""
 
     if not isinstance(theme, SettingsThemeSpec):
         raise TypeError("theme must be a SettingsThemeSpec")
+    roles = settings_scope_of(theme).roles
+    if roles:
+        raise SettingsThemeFileError(f"theme: a {SETTINGS_THEME_FILE_EXTENSION} file cannot hold {sorted(roles)!r}; "
+                                     "save it as an Appearance theme")
 
     return {
         "format": SETTINGS_THEME_FILE_FORMAT,
         "schema_version": theme.schema_version,
         "name": theme.name,
-        "backdrop": {
-            "mode": theme.backdrop.mode,
-            "tint": theme.backdrop.tint.as_list(),
-        },
-        "colors": {
-            token: color.as_list()
-            for token, color in theme.colors.items()
-        },
-        "shadows": {
-            token: {
-                "blur_radius": shadow.blur_radius,
-                "offset_x": shadow.offset_x,
-                "offset_y": shadow.offset_y,
-                "color": shadow.color.as_list(),
-                "disabled_alpha_scale": shadow.disabled_alpha_scale,
-            }
-            for token, shadow in theme.shadows.items()
-        },
-        "gradients": {
-            token: {
-                "stops": [
-                    {
-                        "position": stop.position,
-                        "color": stop.color.as_list(),
-                    }
-                    for stop in gradient.stops
-                ]
-            }
-            for token, gradient in theme.gradients.items()
-        },
+        **settings_scope_to_payload(theme),
     }
 
 
@@ -291,99 +103,32 @@ def settings_theme_to_json(theme: SettingsThemeSpec) -> str:
 def settings_theme_from_payload(payload: Any) -> SettingsThemeSpec:
     """Strictly validate a decoded ``.srtheme`` payload."""
 
-    obj = _expect_mapping(payload, "theme")
-    _expect_exact_keys(obj, _TOP_LEVEL_KEYS, "theme")
-
-    file_format = obj["format"]
-    if file_format != SETTINGS_THEME_FILE_FORMAT:
-        raise _error(
-            "theme.format",
-            f"expected {SETTINGS_THEME_FILE_FORMAT!r}, got {file_format!r}",
-        )
+    obj = expect_mapping(payload, "theme")
+    expect_exact_keys(obj, _TOP_LEVEL_KEYS, "theme")
+    if obj["format"] != SETTINGS_THEME_FILE_FORMAT:
+        raise SettingsThemeFileError(
+            f"theme.format: expected {SETTINGS_THEME_FILE_FORMAT!r}, got {obj['format']!r}")
 
     try:
         obj, _ = promote_legacy_settings_theme_payload(obj)
     except LegacySettingsThemeInputError as exc:
-        raise _error("theme", str(exc)) from exc
+        raise SettingsThemeFileError(f"theme: {exc}") from exc
 
-    schema_version = _expect_int(obj["schema_version"], "theme.schema_version")
+    schema_version = expect_int(obj["schema_version"], "theme.schema_version")
     if schema_version != SETTINGS_THEME_SCHEMA_VERSION:
-        raise _error(
-            "theme.schema_version",
-            f"unsupported version {schema_version}; expected {SETTINGS_THEME_SCHEMA_VERSION}",
-        )
-
-    name = obj["name"]
-    if not isinstance(name, str) or not name.strip():
-        raise _error("theme.name", "must be a non-empty string")
-
-    raw_colors = _expect_mapping(obj["colors"], "colors")
-    raw_shadows = _expect_mapping(obj["shadows"], "shadows")
-    raw_gradients = _expect_mapping(obj["gradients"], "gradients")
-
-    _require_role_set(
-        raw_colors,
-        DEFAULT_DARK_SETTINGS_THEME.colors,
-        "colors",
-    )
+        raise SettingsThemeFileError(f"theme.schema_version: unsupported version {schema_version}; "
+                                     f"expected {SETTINGS_THEME_SCHEMA_VERSION}")
+    expect_text(obj["name"], "theme.name")
 
     # A typo or omitted role is a whole-theme validation failure. Historical
     # schema promotion has already happened at the explicit input boundary.
-    _require_role_set(
-        raw_shadows,
-        DEFAULT_DARK_SETTINGS_THEME.shadows,
-        "shadows",
-    )
-    _require_role_set(
-        raw_gradients,
-        DEFAULT_DARK_SETTINGS_THEME.gradients,
-        "gradients",
-    )
-
-    colors = {
-        token: _rgba_from_payload(raw_colors[token], f"colors.{token}")
-        for token in DEFAULT_DARK_SETTINGS_THEME.colors
-    }
-    shadows = {
-        token: _shadow_from_payload(raw_shadows[token], f"shadows.{token}")
-        for token in DEFAULT_DARK_SETTINGS_THEME.shadows
-    }
-    gradients = {
-        token: _gradient_from_payload(
-            raw_gradients[token],
-            f"gradients.{token}",
-        )
-        for token in DEFAULT_DARK_SETTINGS_THEME.gradients
-    }
-
-    try:
-        return SettingsThemeSpec(
-            name=name,
-            backdrop=_backdrop_from_payload(obj["backdrop"]),
-            colors=colors,
-            shadows=shadows,
-            gradients=gradients,
-            schema_version=SETTINGS_THEME_SCHEMA_VERSION,
-        )
-    except (TypeError, ValueError) as exc:
-        if isinstance(exc, SettingsThemeFileError):
-            raise
-        raise _error("theme", str(exc)) from exc
+    return project_settings_scope(settings_scope_from_payload(obj), name=obj["name"])
 
 
 def settings_theme_from_json(text: str) -> SettingsThemeSpec:
     """Strictly parse and validate canonical ``.srtheme`` JSON text."""
 
-    if not isinstance(text, str):
-        raise TypeError("Theme JSON text must be a string")
-    try:
-        payload = json.loads(text)
-    except json.JSONDecodeError as exc:
-        raise SettingsThemeFileError(
-            f"Invalid Settings theme JSON at line {exc.lineno}, "
-            f"column {exc.colno}: {exc.msg}"
-        ) from exc
-    return settings_theme_from_payload(payload)
+    return settings_theme_from_payload(decode_theme_json(text, "Settings theme", strict=False))
 
 
 def load_settings_theme_file(path: str | os.PathLike[str]) -> SettingsThemeSpec:

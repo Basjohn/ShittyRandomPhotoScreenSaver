@@ -11,7 +11,7 @@ layout(std140, binding = 0) uniform buf {
     mat4 qt_Matrix;
     float qt_Opacity;
     vec2 itemSize;
-    float cornerRadius;
+    vec4 cornerRadii;
     float contentInset;
     float borderWidth;
     float opacityAdjust;
@@ -64,6 +64,12 @@ float adjustedDensity(float density) {
 
 vec3 unpremultiply(vec4 c) { return c.a > 0.0 ? c.rgb / c.a : c.rgb; }
 
+// The radius of the corner p is nearest (p from the centre, y down): cornerRadii is top left, top right, bottom right,
+// bottom left. Inside the shape the distance does not depend on it, so the quadrants meet without a seam.
+float cornerAt(vec2 p) {
+    return p.y < 0.0 ? (p.x < 0.0 ? cornerRadii.x : cornerRadii.y) : (p.x < 0.0 ? cornerRadii.w : cornerRadii.z);
+}
+
 float roundedBox(vec2 p, vec2 halfSize, float r, out vec2 normal) {
     vec2 q = abs(p) - halfSize + vec2(r);
     vec2 s = vec2(p.x < 0.0 ? -1.0 : 1.0, p.y < 0.0 ? -1.0 : 1.0);
@@ -90,7 +96,7 @@ float grain(vec2 pixel) {
 vec4 surfaceAt(vec2 p, vec2 cardSize, vec2 screen, vec2 uvPerUnit, float grainValue) {
     vec2 halfSize = cardSize * 0.5;
     vec2 cardUnit = p / max(cardSize, vec2(1.0)) + vec2(0.5);
-    float r = clamp(cornerRadius, 0.0, min(halfSize.x, halfSize.y));
+    float r = clamp(cornerAt(p), 0.0, min(halfSize.x, halfSize.y));
     vec2 n;
     float d = roundedBox(p, halfSize, r, n);
     float rim = 1.0 - smoothstep(0.0, max(1.0, glassLegibility.y * 3.0), -d);
@@ -230,7 +236,7 @@ vec4 borderAt(vec2 p, vec2 screen, vec2 uvPerUnit, float grainValue, float d, ve
 void main() {
     vec2 p = (vLocal - vec2(0.5)) * itemSize;
     vec2 halfSize = itemSize * 0.5;
-    float radius = clamp(cornerRadius, 0.0, min(halfSize.x, halfSize.y));
+    float radius = clamp(cornerAt(p), 0.0, min(halfSize.x, halfSize.y));
     vec2 n;
     float d = roundedBox(p, halfSize, radius, n);
     float aa = max(fwidth(d), 0.001);

@@ -45,6 +45,8 @@ Item {
     enabled: false
     clip: false
 
+    readonly property bool mixedCorners: !!sourceWidget && sourceWidget.cardMixedCorners === true
+    readonly property vector4d cornerRadii: sourceWidget ? sourceWidget.cardCornerRadii : Qt.vector4d(0, 0, 0, 0)
     readonly property real baseLeft: sourceWidget
         ? Math.max(0.0, -Number(sourceWidget.cardShadowOffsetX)) * sourceScale
         : 0.0
@@ -91,6 +93,10 @@ Item {
         radius: shadowUnderlay.sourceWidget
             ? Number(shadowUnderlay.sourceWidget.cardCornerRadius) * shadowUnderlay.sourceScale
             : 0.0
+        topLeftRadius: shadowUnderlay.mixedCorners ? shadowUnderlay.cornerRadii.x * shadowUnderlay.sourceScale : undefined
+        topRightRadius: shadowUnderlay.mixedCorners ? shadowUnderlay.cornerRadii.y * shadowUnderlay.sourceScale : undefined
+        bottomRightRadius: shadowUnderlay.mixedCorners ? shadowUnderlay.cornerRadii.z * shadowUnderlay.sourceScale : undefined
+        bottomLeftRadius: shadowUnderlay.mixedCorners ? shadowUnderlay.cornerRadii.w * shadowUnderlay.sourceScale : undefined
         spread: shadowUnderlay.sourceWidget
             ? Number(shadowUnderlay.sourceWidget.cardShadowSpread) * shadowUnderlay.sourceScale
             : 0.0
