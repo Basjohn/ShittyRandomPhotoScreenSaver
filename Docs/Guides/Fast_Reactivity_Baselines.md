@@ -539,13 +539,13 @@ commit or ABI, and this section; the passing L compare receipts; the failing com
 references, preserved first (11.1 step 2); the one compare against the published files (11.1 steps 3-4); and the
 changed reference files with their evidence in the commit (11.1 step 5). The procedure itself is 11.1.
 
-**Known out of date (18 Dec 2026): Waveform's frame references.** Waveform's axial projection (`Ribbon_Path.md`,
-"Axial projection") is a genuine fix of a visible fault the operator reported (the ribbon's sides warped): it moves
-where every ribbon-attached point is drawn toward the frame's sides, so Waveform's P references, and any Waveform frame
-digest in the suite, predate it and are expected to differ. Its L is untouched (the logical capture draws nothing). The
-operator (18 Dec): "waveform tests and the reactivity hashes will likely be out of date because of this genuine fix,
-we'll rebaseline much later after the github build at the earliest." So a Waveform P difference attributed to it is
-not chased or re-captured until the operator rules the re-baseline on the second ground; no other mode moves.
+**Waveform re-captured (22 Dec 2026, the operator's order).** Its L and P stores, all six runs, are of main at
+`6e8aa010b` with the module at `11981d8ff` (ABI 86), captured once and compared once, both passing. What had moved since
+the old ones is known and was looked at column by column before the capture: the camera and its framing (the axial
+projection, a genuine fix), each ribbon's constant offset, the floor's lift, and which rows the view culls. The
+settings, the glow, the tone, the strands and the clocks were the same, and a pulse's share moved by 0.021 at most.
+Evidence `.artifacts/evidence/visualizers/waveform_ribbon/reactivity_rebaseline/20261222_before/`, `_capture/`,
+`_compare/`.
 
 **Waveform references draw at full rate (18 Dec 2026).** The 3D Quality toggle `scene3d.waveform_ribbon_vrs` (Auto:
 On) shades Waveform's floor at a coarse rate on Vulkan where the device supports it (Performance 8.V). A coarse
@@ -1702,6 +1702,9 @@ The lead admits the frozen Custom fixture, expanded 3840×2160/DPR 1.5/default P
 Selection used respectively the sum of within-bucket pooled pulse ranges, mean retained knot width, and last-three minus
 first-three bucket mean emission. Each uses six fully drawn 90-input buckets and earliest ties; these describe consumed
 fields, not audio semantics. See `20261201_waveform_regime_selection/actual_response_lanes/selection_proposal.json`.
+
+**Since 22 Dec 2026 a sixth run, `branch:waveform_key_shadow`**, draws the variant the studio light added (a key light
+with its shadow over a mirror floor) on the same inputs as `waveform_stages`; the mode refused a capture without it.
 
 The `waveform_stages` L/P sentinel selects original anything_mixed2 [360,372), warming from input zero. The expanded
 owner records positive ribbon, fog, floor-give, prepass, live stray-cohort and active burst payloads;

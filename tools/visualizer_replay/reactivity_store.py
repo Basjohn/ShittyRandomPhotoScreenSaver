@@ -182,6 +182,7 @@ SENTINELS: dict[str, tuple[Sentinel, ...]] = {
     "shockwave_grid": _branch_sentinels("shockwave_grid", ("human_heavy1", "neon_branch")),
     "waveform_ribbon": (
         Sentinel("waveform_stages", "", ("anything_mixed2", "waveform_stages"), ("L", "P")),
+        Sentinel("waveform_key_shadow", ":waveform_key_shadow", ("anything_mixed2", "waveform_stages"), ("L", "P")),
     ),
     "extruded_spectrum": _branch_sentinels("extruded_spectrum", ("human_heavy1", "es_branch")),
     "bubble": (

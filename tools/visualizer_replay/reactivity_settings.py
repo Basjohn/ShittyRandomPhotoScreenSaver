@@ -75,6 +75,9 @@ def _neon_edges(full: bool = False) -> dict[str, dict]:
 SETTING_EDGES = {'bubble': {':bubble_particle_glow_brightness=4': {'bubble_particle_glow_brightness': 4.0}},
                  'oscilloscope': {':osc_glow=0': {'osc_glow': 0.0}}, 'extruded_spectrum': _es_edges(),
                  'extruded_bubble': {':eb_deep_light': {'extruded_bubble_light_type': 'Deep Light'}},
+                 'waveform_ribbon': {':waveform_key_shadow': {
+                     'waveform_ribbon_key_enabled': True, 'waveform_ribbon_key_light': 4.0,
+                     'waveform_ribbon_key_shadow': 0.9, 'waveform_ribbon_floor_style': 'Mirror'}},
                  'shockwave_grid': _neon_edges()}
 
 
