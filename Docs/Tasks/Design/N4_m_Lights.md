@@ -78,8 +78,13 @@ Reach, Light On Glass, Glow In Water, Drift Speed, Pulse On Hits, three colours,
 - **All of a chain stays in the picture** (`intoFrame`). Both its ends and its middle are projected, each at its own
   depth, and the whole chain is moved as one so that they lie inside the frame, above its lowest fifth, from any camera;
   one so near that the frame cannot hold it stands farther off. The hold is soft, and inside the room it does nothing.
-- **A chain has one path at a time.** All of it lies on its head's path and lights and goes dark together; before, the
-  tail was still on the last path while the head began the next.
+- **From path to path a chain hands itself over** (round four). The head begins the next path while the tail still ends
+  the last, link by link over about a seventh of a path; each link is dark only for its own moment and never seen to
+  jump. In round three the whole chain went dark together, so for a second or two in every sixteen one colour of the
+  three was missing. For about as long it now hangs in two short pieces: a slower change (a fifth of a path) was
+  tried, and showed those pieces far too often.
+- **The voice swings a strand in one long wave and its own bend gives way to it** (round four), so the two never add up
+  to a corner. A shell as wide as the strand is long can still turn one sharply where it goes round it.
 - **Each colony keeps its lane across the water** (the first left and near, the second right, the third in the middle),
   and all lean one way, so two or three strands share the picture without lying on each other.
 - **A lantern is a flame, not a shape filled in:** all but white along its middle, falling to its colour at the skin,
@@ -104,7 +109,7 @@ Reach, Light On Glass, Glow In Water, Drift Speed, Pulse On Hits, three colours,
   place comes in from nothing.
 - **Bound.** A lantern's brightness leans on 3.8 and the light on a shell on 3.4; neither is ever reached.
   A chain has to rest dim: from a bright rest the picture's own shoulder flattens a hit until its run cannot be seen.
-- **Two chains that hear the same part are half a path apart,** so while one is dark the other is in the open.
+- **Two chains that hear the same part are half a path apart,** so they never change paths together.
 - **Not lit:** the kelp the lens blurs right before the eye. Rock and kelp take the light at their vertices.
 
 ## Limits and budget
@@ -125,11 +130,12 @@ Reach, Light On Glass, Glow In Water, Drift Speed, Pulse On Hits, three colours,
   of them close, behind, before and inside, a bead never becomes a disc of it, and the four chosen are the four
   strongest.
 - [~] Settings, needs, Studio page and preset 12, authored beside its plate over four recorded songs. The Visual Auditor
-  gave round two 6 of 10 against the plate; round three has not been seen.
+  gave round two 6 of 10 against the plate; rounds three and four have not been seen.
 - [ ] Cost at 4K for six colonies: +.54 to +.72 ms with the card at 1260 to 1500 MHz, +.03 ms in a run at 2595 MHz (22
   Dec, another job's tests running): not settled, and at low clocks over the ceiling. With the upscaler: not measured.
-- [~] Older presets with Lanterns off: presets 1, 4, 9, 10 and 11 at two moments each are the same picture to the last
-  bit as before the change.
+- [~] Older presets with Lanterns off: presets 1 to 11 at three moments each are the same as round three's
+  to the last bit (33 of 33). Against main without the lanterns 29 of 33 are; the other four (presets 3, 6 and 10) hold
+  round two's cure of the thin spikes on fused shells ([side defects](../SideDefects.md)).
 - [ ] What the older presets could take from it: Deep Water, Abyss and both Kelp Cathedrals first. Tried in a still:
   Kelp Cathedral takes them best (dark water, so they carry the middle of the picture); in Canopy Cut's daylight they
   are pale and belong only in its shadows.

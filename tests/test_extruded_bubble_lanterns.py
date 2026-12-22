@@ -253,7 +253,7 @@ def test_every_lantern_hangs_where_its_head_has_been(entry):
     lamps = _lamps(entry.place(8.0, **wide)[1])
     assert all(len(found) == lanterns.LANTERNS for found in lamps.values())
     for colony, (first, second, third) in lamps.items():
-        start = 11.0 + 0.5 * lanterns.PATH * (colony // 3)                    # none of its three ends a path meanwhile
+        start = lanterns.PATH * (2.3 - lanterns.STARTS[colony] % 1.0)         # none of its three changes to another path meanwhile
         lights, _links = entry.place(start, **wide)
         for later in (second, third):
             way = lanterns.CHAIN * (_back(later) - _back(first))
@@ -276,6 +276,35 @@ def test_nothing_of_a_chain_comes_or_goes_in_the_light(entry):
             assert np.abs(light - was).max() < 0.12
         before = links
     assert jumps > 0                                                          # the paths did end, unseen
+
+
+@pytest.mark.qt
+def test_a_chain_is_never_gone_between_its_paths(entry):
+    """Its new path is begun by the head while the rest is still on the old one: at no moment is it anywhere near out."""
+    lamps, light = list(lanterns.LAMPS), []
+    for swim in np.arange(0.0, lanterns.PATH, 0.1):
+        light.append(entry.place(float(swim), bubbles=())[1][:3, lamps, 2, 0])
+    light = np.asarray(light)                                                 # (moment, colony, lantern)
+    usual = np.median(light.sum(2), axis=0)
+    assert (light.min(0) < 0.1 * light.max(0)).all()                         # every lantern does change, in the dark
+    assert (light.sum(2).min(0) > 0.35 * usual).all()
+
+
+@pytest.mark.qt
+def test_the_loudest_voice_never_folds_a_strand_to_a_corner(entry):
+    """Seen from the front, over two paths: all of a strand keeps the way it goes to well within a right angle."""
+    widest = 0.0
+    for swim in np.arange(0.0, 2.0 * lanterns.PATH, 0.4):
+        links = entry.place(float(swim), levels=(0.8, 0.8, 0.8), sway=0.75)[1]
+        for colony in range(3):
+            strand = links[colony, :lanterns.STRAND]
+            if strand[:, 2, 0].min() < 0.05:                                 # it is changing to its next path
+                continue
+            line = strand[:, 0, :2] / -strand[:, 0, 2:3]
+            way = np.diff(line, axis=0)
+            turned = np.degrees(np.unwrap(np.arctan2(way[:, 1], way[:, 0])))
+            widest = max(widest, float(turned.max() - turned.min()))
+    assert 30.0 < widest < 78.0, widest
 
 
 @pytest.mark.qt
@@ -367,9 +396,10 @@ def _turned(turn: float, away: float):
 @pytest.mark.qt
 @pytest.mark.parametrize("turn, away", [(0.0, 15.0), (0.9, 15.0), (-2.2, 17.0)])
 def test_no_strand_leaves_the_picture_wherever_the_camera_stands(entry, turn, away):
-    """A whole path long every strand lies inside the frame, over its lowest part, and mostly on a slope."""
+    """A whole path long every strand lies inside the frame, over its lowest part, and mostly on a slope
+    (asked of those that are all on one path: one that is changing has no slope of its own)."""
     view, eye = _turned(turn, away)
-    seen, sloped = 0, 0
+    seen, whole, sloped = 0, 0, 0
     for swim in np.arange(0.0, lanterns.PATH, 0.5):
         links = entry.place(float(swim), sway=0.4, shells_u_world_to_view=view, shells_u_eye=eye)[1]
         for colony in range(3):
@@ -379,8 +409,10 @@ def test_no_strand_leaves_the_picture_wherever_the_camera_stands(entry, turn, aw
             seen += 1
             across, up = (strand[:, 0, axis] / -strand[:, 0, 2] / half for axis, half in ((0, _HALF_WIDE), (1, _HALF_TALL)))
             assert np.abs(across).max() < 1.0 and up.max() < 1.0 and up.min() > -0.75
-            sloped += abs(up[0] - up[-1]) > 0.2
-    assert seen > 30 and sloped > 0.8 * seen
+            if strand[:, 2, 0].min() > 0.05:
+                whole += 1
+                sloped += abs(up[0] - up[-1]) > 0.2
+    assert seen > 45 and whole > 30 and sloped > 0.8 * whole
 
 
 @pytest.mark.qt
@@ -416,12 +448,12 @@ def test_a_chain_swims_round_a_bubble_in_its_way_and_keeps_off_the_eye(entry):
 
 @pytest.mark.qt
 def test_a_hit_runs_from_the_head_to_the_tail_of_its_own_part_and_is_gone(entry):
-    rest = entry.place(6.0)[1][:, :lanterns.STRAND, 2, 0]
+    rest = entry.place(12.0)[1][:, :lanterns.STRAND, 2, 0]
     shown = rest[0] > 0.01
     assert shown.all()
 
     def lifted(age: float) -> np.ndarray:
-        return entry.place(6.0, hits=((0, age, 1.0),))[1][:, :lanterns.STRAND, 2, 0]
+        return entry.place(12.0, hits=((0, age, 1.0),))[1][:, :lanterns.STRAND, 2, 0]
 
     middles = []
     for age in (0.06, 0.2, 0.34):

@@ -13,8 +13,9 @@ A program without the lanterns runs the text it always ran: every piece here is 
 **A chain.** A strand of lights on one smooth curve, tiny at both ends and largest in the middle, where its lanterns hang, on
 two faint threads that wind about each other, with fine motes beside it, thinning away from it. Its head follows a path up
 through the water with the stream and the rest hangs where the head was a little earlier, so all of it is a function of
-colony, link and how far it has swum. A whole chain lights and goes dark together, at the ends of its path, and is moved as
-one so that all of it stays in the picture (``intoFrame``). What the bubbles do to it is a push that depends on the place
+colony, link and how far it has swum. At the end of a path the next one is begun by the head and the rest follows link by
+link, each dark for its own moment only, so a chain is never gone. All of it that is on one path is moved as one, so that it
+stays in the picture (``intoFrame``). What the bubbles do to it is a push that depends on the place
 alone, so a chain bends round a bubble in its way.
 
 **The music.** The voice opens the lanterns (larger, rounder, a wider halo), runs warm down the threads and swings the curve;
@@ -36,8 +37,12 @@ BUFFER_BYTES = 16 * (1 + LIGHT_ROWS * LIGHTS + LINK_ROWS * COLONIES * LINKS)
 #: The buffer's binding in every program that reads it (free of the glass's, the kelp's and the conventions' own).
 LIGHT_BINDING = 20
 BLOCK_BINDING = 14
-#: How far a chain swims from dark to dark, and how long it is, world units.
+#: How far a chain swims on one path, and how long it is, world units; and, in shares of a path, where on it each colony
+#: starts (two that hear the same part are half a path apart), how much later than its head a chain's tail changes to the
+#: next path, and how long a link takes to go dark, and to light again, at its change.
 PATH, CHAIN = 9.0, 6.6
+STARTS = tuple(round(0.42 + 0.3819660 * (colony % 3) + 0.5 * (colony // 3), 6) for colony in range(COLONIES))
+CHANGE, FADE = 0.14, 0.045
 #: How long a hit takes from head to tail, its rise and its tail (s): with ``core.abyssal_lanterns.HIT_LIFE``.
 HIT_RUN, HIT_RISE, HIT_TAIL = 0.35, 0.014, 0.085
 NEAREST_EYE = 4.6                                        # no link comes nearer to the eye
@@ -81,36 +86,41 @@ _FIELDS_GLSL = """
 """
 
 PATH_GLSL = f"""
-const float LANTERN_PATH = {PATH:.1f}, LANTERN_CHAIN = {CHAIN:.1f};
+const float LANTERN_PATH = {PATH:.1f}, LANTERN_CHAIN = {CHAIN:.1f}, LANTERN_CHANGE = {CHANGE}, LANTERN_FADE = {FADE};
+const float LANTERN_START[{COLONIES}] = float[]({", ".join(map(str, STARTS))});
 """ + """
 float lanternRandom(int colony, int round_, uint salt) {
     return sceneRandom(uint(colony + 1) * 0x8da6b343u ^ uint(round_ + 4096) * 0xd8163841u, salt, 1401u);
 }
-// The place ``back`` (0 head, 1 tail) along a colony's chain once it has swum ``way``; ``along``: how far up its path (0..1).
-// The whole chain is on its head's path, so a new path is begun by all of it at once, in the dark.
-vec3 lanternPath(int colony, float way, float back, float sway, out float along) {
-    // Two that hear the same part are half a path apart: while one is dark the other is in the open.
-    float start = (0.42 + 0.3819660 * float(colony % 3) + 0.5 * float(colony / 3)) * LANTERN_PATH, s = (way + start) / LANTERN_PATH;
-    int round_ = int(floor(s));
-    along = s - floor(s);
+// Which path the place ``back`` (0 head, 1 tail) of a colony's chain is on once it has swum ``way``, and how far through it.
+int lanternRound(int colony, float way, float back, out float since) {
+    float s = way / LANTERN_PATH + LANTERN_START[colony] - LANTERN_CHANGE * clamp(back, 0.0, 1.0);
+    since = s - floor(s);
+    return int(floor(s));
+}
+// That place on the path ``round_``.
+vec3 lanternPath(int colony, int round_, float way, float back, float sway) {
+    float along = way / LANTERN_PATH + LANTERN_START[colony] - float(round_);
     // Each has its own lane across the water, never quite the same place twice, and all lean one way: they may pass before
     // each other's depth and never lie on one another. The second three stand deeper, between the lanes of the first.
     float lane = float[6](-5.2, 7.4, 0.8, 11.0, -9.4, -2.2)[colony] + 1.0 * (lanternRandom(colony, round_, 3u) - 0.5);
     float set_ = float[6](-1.6, 0.8, 0.4, 5.0, 4.4, 5.6)[colony] + 1.4 * (lanternRandom(colony, round_, 5u) - 0.5);
     float first = 6.2831853 * lanternRandom(colony, round_, 7u);
-    float second = 6.2831853 * lanternRandom(colony, round_, 11u), wide = 0.54 + 0.14 * lanternRandom(colony, round_, 13u);
+    float second = 6.2831853 * lanternRandom(colony, round_, 11u), wide = (0.56 + 0.14 * lanternRandom(colony, round_, 13u)) * (1.0 - 0.35 * sway);
     float lean = 1.00 + 0.40 * lanternRandom(colony, round_, 17u), deep = 0.5 * (lanternRandom(colony, round_, 19u) - 0.5);
     vec3 up = beads_u_stream_world, across = beads_u_stream_across, depth = beads_u_stream_depth;
     vec3 course = normalize(up + across * lean + depth * deep), aside = normalize(across - up * lean);
     // One turn of the bend is a chain long: whatever part of it the chain is on, it is an S.
-    float climbed = (along - 0.5) * LANTERN_PATH + (0.5 - back) * LANTERN_CHAIN, bend = 6.2831853 * climbed / (1.06 * LANTERN_CHAIN);
-    float swung = 1.1 * sway * (0.35 + 0.65 * back) * sin(5.2 * back - 2.6 * way + second);
+    float climbed = (along - 0.5 - 0.5 * LANTERN_CHANGE) * LANTERN_PATH + (0.5 - back) * LANTERN_CHAIN, bend = 6.2831853 * climbed / (1.06 * LANTERN_CHAIN);
+    // The voice swings it in one long wave, the bend giving way to it: the two together never fold it to a corner.
+    float swung = 1.2 * sway * (0.35 + 0.65 * back) * sin(3.2 * back - 2.6 * way + second);
     return across * lane + depth * (set_ + 0.8 * wide * sin(0.5 * bend + second))
          + aside * (wide * sin(bend + first) + swung) + course * climbed + up * 1.6;
 }
-// Dark where a path starts and ends, and under the surface.
-float lanternShown(float along, vec3 p) {
-    return smoothstep(0.0, 0.09, along) * (1.0 - smoothstep(0.91, 1.0, along)) * (1.0 - smoothstep(7.4, 8.8, p.y));
+// Dark where it changes from path to path, and under the surface.
+float lanternShown(float since, vec3 p) {
+    float near_ = min(since, 1.0 - since);                 // black a moment before and after it, so nothing is seen to jump
+    return smoothstep(0.006, 0.006 + LANTERN_FADE, near_) * (1.0 - smoothstep(7.4, 8.8, p.y));
 }
 """
 
@@ -134,11 +144,11 @@ vec3 clearOf(vec3 p, vec3 middle, float room, float wide) {
 // Into the picture, all of a chain at once: its middle is held where both its ends and its bends are inside the frame, each
 // at its own depth, clear of the lowest part, wherever the camera stands. Inside that room it is all but untouched.
 vec3 framed = vec3(0.0);
-void intoFrame(int colony) {
-    float along, nearest = 1e6;
+void intoFrame(int colony, int round_) {
+    float nearest = 1e6;
     vec3 ends[3];
     for (int i = 0; i < 3; ++i) {
-        ends[i] = shells_u_world_to_view * (lanternPath(colony, lantern_counts.z, 0.5 * float(i), 0.0, along) - shells_u_eye);
+        ends[i] = shells_u_world_to_view * (lanternPath(colony, round_, lantern_counts.z, 0.5 * float(i), 0.0) - shells_u_eye);
         nearest = min(nearest, -ends[i].z);
     }
     // One that comes so near that the frame cannot hold it stands farther off.
@@ -155,10 +165,9 @@ void intoFrame(int colony) {
     vec2 held = off / sqrt(sqrt(1.0 + x * x * x * x));
     framed = transpose(shells_u_world_to_view) * vec3((held - off) * size, -back_);
 }
-vec3 placed(int colony, float back, float room, out float shown) {
-    float along;
-    vec3 p = lanternPath(colony, lantern_counts.z, back, lantern_counts.w, along) + framed, push = vec3(0.0);
-    shown = lanternShown(along, p);
+vec3 placed(int colony, int round_, float since, float back, float room, out float shown) {
+    vec3 p = lanternPath(colony, round_, lantern_counts.z, back, lantern_counts.w) + framed, push = vec3(0.0);
+    shown = lanternShown(since, p);
     for (int i = 0; i < bubbles(); ++i) {
         vec4 b = lanternGlass[i];
         push += smoothstep(0.12, 0.35, b.w) * clearOf(p, b.xyz, 1.18 * b.w + room, 1.55 * b.w + room);
@@ -201,7 +210,6 @@ void main() {
     vec3 r = vec3(lanternRandom(colony, link, 29u), lanternRandom(colony, link, 31u), lanternRandom(colony, link, 37u));
     vec3 q = vec3(lanternRandom(colony, link, 41u), lanternRandom(colony, link, 43u), lanternRandom(colony, link, 47u));
     bool lamp = which >= 0;
-    intoFrame(colony);
     // Along the strand the lights stand closer toward both ends as they grow smaller, none quite where the rule puts it; the
     // threads' pieces stand evenly; a mote is beside the strand anywhere, more of them round its middle.
     int piece = (link - STRAND) / 2, pieces = THREAD / 2;
@@ -213,10 +221,12 @@ void main() {
     float sung = smoothstep(0.15, 0.78, mix(lantern_levels[0], lantern_counts.w, 0.7 * late));
     float half_ = size * (lamp ? 0.27 * (which == 1 ? 1.0 : 0.80 + 0.14 * r.y) * (0.70 + 0.95 * sung)
         : strand ? mix(0.036, 0.092, grown) * (0.62 + mix(0.20, 0.95, grown) * r.y * r.y + 0.55 * sung) : thread ? 1.15 * LANTERN_CHAIN / float(pieces) / size : 0.007 + 0.013 * r.y * r.y * r.y);
-    float shown, ahead, room = 0.45 * size;
-    vec3 p = placed(colony, late, room, shown);
+    float shown, ahead, since, room = 0.45 * size;
+    int round_ = lanternRound(colony, lantern_counts.z, late, since);
+    intoFrame(colony, round_);
+    vec3 p = placed(colony, round_, since, late, room, shown);
     // A light lies along the strand where it hangs.
-    vec3 before = placed(colony, late - 0.02, room, ahead), after = placed(colony, late + 0.02, room, ahead);
+    vec3 before = placed(colony, round_, since, late - 0.02, room, ahead), after = placed(colony, round_, since, late + 0.02, room, ahead);
     vec3 course = normalize(before - after + vec3(0.0, 1e-5, 0.0));
     float loose = 0.0;
     if (thread) {                                   // two of them, winding about each other, one at both ends
@@ -561,5 +571,5 @@ def lit_solid(vertex: str, fragment: str, kind: str) -> tuple[str, str]:
 
 
 __all__ = ["BUFFER", "BUFFER_BYTES", "CHAIN", "COLONIES", "DRAW_FRAGMENT", "DRAW_VERTEX", "GROUP", "HIT_RUN", "LAMPS", "LANTERNS",
-           "LIGHTS", "LIGHT_BINDING", "LIGHT_ROWS", "LINKS", "LINK_ROWS", "PATH", "STRAND", "THREAD", "compute_texts", "lit_glass_fragment", "lit_glass_vertex",
+           "LIGHTS", "LIGHT_BINDING", "LIGHT_ROWS", "LINKS", "LINK_ROWS", "PATH", "STARTS", "STRAND", "THREAD", "compute_texts", "lit_glass_fragment", "lit_glass_vertex",
            "lit_solid", "lit_specks_vertex"]

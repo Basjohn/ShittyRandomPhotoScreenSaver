@@ -34,7 +34,9 @@ an Extruded Bubble P repeat frame, an 18 Dec stall pair) are in the [Watchlist](
       where it would be a spike. Presets 1 to 11 at three moments of 1920x1080: 27 of 33 pictures the same to the bit,
       the other six (3, 6 and 10, a formation close by) changed only there.
 - [ ] **The same points on single shells far off the axis are short dashes (found 22 Dec with the spikes).** Same cause;
-      left alone, for its cure moves every lit preset's points: lay them out across the view ray, as `clearGlass` does
+      it is not the lanterns' light: `litGlassLight` in
+      `extruded_bubble_shade_glsl.py` (`embers`, `glimmer`), which a single shell draws with `glassRound` at 1. Left
+      alone, for its cure moves every lit preset's points: lay them out across the view ray, as `clearGlass` does
       its glints. Owner: Extruded Bubble's glass, with its next pass.
 - [x] **What glows behind an Extruded Bubble shone through it unbent (found and closed 22 Dec).** The glass only added
       its own glow to the scene's, so nothing it covered was dimmed: the bloom of a glint or ember straight behind a
