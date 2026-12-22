@@ -63,6 +63,11 @@ def image_sizes(size: tuple[int, int]) -> dict[str, tuple[int, int]]:
             "mirror": (max(8, width // 2), max(8, height // 2))}
 
 
+#: The street and its water where VRS is on (3D Quality, ``scene3d.concrete_rain_vrs``): two pixels wide and one tall. The
+#: water's glints and the rings lie along the rows, so nothing of them is lost; a rate two rows tall breaks them into steps.
+WATER_SHADING_RATE = "2x1"
+
+
 def band_rows(size: tuple[int, int], megapixels: float) -> int:
     """How many rows of a view of ``size`` one step marches: a whole number of sixteens (a group of the half-size picture is
     eight rows of its own), at least one, about ``megapixels`` of the view."""
@@ -82,10 +87,11 @@ def steps_wanted(size: tuple[int, int], rows: int, samples: int = SAMPLES) -> in
     return (-(-int(size[1]) // rows) * samples * 3 + 1) // 2
 
 
-def program(packs: dict[str, bytes], size: tuple[int, int], upscaler: str | None = None) -> dict:
+def program(packs: dict[str, bytes], size: tuple[int, int], upscaler: str | None = None, vrs: bool = False) -> dict:
     """The program over ``packs`` (a street's ``pack_names``: without the thick water's there is no pour and no image for it) for a surface of ``size`` pixels (later sizes: ``NativeMode.image_size``).
     ``upscaler``: "dlss" or "fsr", what brings the street and its water to the card's size (None: drawn at it). What moves by
-    itself, the leaves and all that falls or is thrown, is drawn after it at the card's size either way."""
+    itself, the leaves and all that falls or is thrown, is drawn after it at the card's size either way.
+    ``vrs``: the street and its water shaded ``WATER_SHADING_RATE`` at the card's size (an upscaler's picture is small already)."""
     from rendering.gl_programs import concrete_leaves as leaves, concrete_liquid as liquid, concrete_rain as rain, concrete_thrown as thrown
     from rendering.gl_programs import liquid_body
     from rendering.gl_programs.concrete_street import FAR, NEAR, NOISE_DEEP, NOISE_FLAT
@@ -124,6 +130,7 @@ def program(packs: dict[str, bytes], size: tuple[int, int], upscaler: str | None
         ComputePass("mirror", packs["mirror.comp"], groups=(f"{MIRROR_GROUPS}_x", MIRROR_GROUPS, 1), trigger=STEP, samplers=volumes,
                     bindings=(kept("uMirror", "mirror"), kept("uProgress", "progress", "read"))),
         ModePass("water", packs["small.frag" if upscaler else "water.frag"], "replace", target=WET, **({"depth_test": "always", "depth_write": True} if upscaler else {}),
+                 shading_rate=WATER_SHADING_RATE if vrs and not upscaler else None,
                  samplers=tuple(PassSampler(name, image) for name, image in zip(SAMPLERS, ("street", "skin", "reach_a", "reach_b", "mirror", "progress", "noise", "noise_deep")))),
         *raised,
         ModePass("leaves", packs["leaves.frag"], "premultiplied", target=lit, samplers=falling, outputs=() if upscaler else (PassOutput(), PassOutput(False)),
@@ -152,5 +159,5 @@ def program(packs: dict[str, bytes], size: tuple[int, int], upscaler: str | None
     return {"passes": passes, "targets": targets, "images": images}
 
 
-__all__ = ["LIGHT", "MIRROR_GROUPS", "PACKS", "POURING", "SAMPLES", "SCENE", "SHARED", "STEP", "STREET_GROUPS", "band_rows", "image_sizes", "pack_names",
+__all__ = ["LIGHT", "MIRROR_GROUPS", "PACKS", "POURING", "SAMPLES", "SCENE", "SHARED", "STEP", "STREET_GROUPS", "WATER_SHADING_RATE", "band_rows", "image_sizes", "pack_names",
            "plan_values", "program", "steps_wanted", "texts"]

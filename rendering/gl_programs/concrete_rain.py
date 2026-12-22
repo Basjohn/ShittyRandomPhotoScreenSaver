@@ -8,7 +8,7 @@ high, how many of its drops are seen and how long it stands all roll for themsel
 from __future__ import annotations
 
 from rendering.gl_programs.concrete_street import LAMPS, STREET_GLSL, VIEW_GLSL, VIEW_MEMBERS
-from rendering.gl_programs.concrete_water import PLACES_GLSL, STRIKES, WATER_MEMBERS
+from rendering.gl_programs.concrete_water import PLACES_GLSL, STRIKE_GLSL, STRIKES, WATER_MEMBERS
 
 #: Streaks at the hardest rain; splashes at a time, and the parts of one (its veil of spray, then its drops). Each of the
 #: music's strikes has a splash of its own, the first ones: a heavy drop's crown.
@@ -26,7 +26,7 @@ MEMBERS = "layout(std140, binding = 0) uniform ConcreteRain { mat4 uMatrix; vec2
 BLOCK = (MEMBERS + "".join(f"layout(binding = {n + 1}) uniform sampler2D {name};\n" for n, name in enumerate(SAMPLERS)))
 #: What every vertex stage of the falling water begins with.
 VERTEX_HEAD = ("#version 440\n#define STREET_VOLUME\n#define LIT(i) (LAMP[i].light * u_lamp_light[i].xyz)\n" + BLOCK
-           + f"const int PARTS = {PARTS}, STRIKES = {STRIKES}, STRIKE_SPLASHES = {STRIKE_SPLASHES}, POUR_SPLASHES = {POUR_SPLASHES}, GREAT = {GREAT};\nconst float KICK_LEAST = {KICK_LEAST!r}, STREAKS = {float(STREAKS)!r}, SPLASHES = {float(SPLASHES)!r};\n"
+           + f"const int PARTS = {PARTS}, STRIKES = {STRIKES}, STRIKE_SPLASHES = {STRIKE_SPLASHES}, POUR_SPLASHES = {POUR_SPLASHES}, GREAT = {GREAT};\nconst float KICK_LEAST = {KICK_LEAST!r}, STREAKS = {float(STREAKS)!r}, SPLASHES = {float(SPLASHES)!r};\n" + STRIKE_GLSL
            + VIEW_GLSL + STREET_GLSL + PLACES_GLSL + """
 layout(location = 0) out vec3 vPlace;      // across, along (-1 .. 1), what it is: 0 a streak, .3 a thrown drop, 1 a veil of spray
 layout(location = 1) flat out vec4 vLight;      // its light, how far away it is
@@ -79,7 +79,7 @@ void main() {
     int whole = gl_InstanceIndex / PARTS, part = gl_InstanceIndex - PARTS * whole, first = STRIKES * STRIKE_SPLASHES; vBody = 0.0; vPlace = vec3(0.0); vLight = vec4(0.0);
     vec2 at; float age, strong, shown = 1.0, lit = 1.0; int turn = 0;
     if (whole < first) {      // the music's
-        vec4 one = u_strikes[whole / STRIKE_SPLASHES]; if (one.z <= 0.0) { hide(); return; }
+        vec4 one = u_strikes[whole / STRIKE_SPLASHES]; if (one.z == 0.0) { hide(); return; } one.z = abs(one.z);
         turn = int(mod(floor(abs(one.x * 7919.0) + abs(one.y * 104729.0)), 65536.0)); at = one.xy; age = one.w; strong = heavyAs(one); lit = 4.0; if (STANDING <= 0.0) { vec2 pit = abs(TURN * at - vec2(0.86, 2.95)) - vec2(0.29, 0.40); if (max(pit.x, pit.y) < 0.0) { hide(); return; } }      // over the grate there is nothing to throw up
              // a hit's water stands in more light than the drizzle's
     } else if (whole < first + POUR_SPLASHES) {
@@ -103,7 +103,7 @@ void main() {
     vec3 r = roll(whole * 16 + part, turn, 84), light = dropLight(foot + vec3(0.0, 0.03, 0.0), v, ra, rb) * clear(skin.w) * shown * lit; if (whole >= first && whole < first + POUR_SPLASHES) light = mix(light, dot(light, vec3(0.33)) * vec3(0.90, 1.0, 1.08), 0.7); float scale = u_street_eye.w * u_street_size.x / skin.w, t = age / lasts;
     if (part == 0 && whole >= first && whole < first + POUR_SPLASHES) { hide(); return; }      // the pipe's foam is ``concrete_thrown``'s
     if (part == 0 && whole < first) {      // the music's crown: at once there, soon at its height, slow to fall
-        bool kick = u_strikes[whole / STRIKE_SPLASHES].z > KICK_LEAST * u_lamp_light[0].w; t = 2.2 * pow(t / 2.2, kick ? 0.46 : 0.66); float wide = (0.080 + 0.200 * strong) * mix(0.88, 1.15, r.x), R = max(wide * scale, 2.0); vec2 corner = vec2(gl_VertexIndex & 1, gl_VertexIndex >> 1) * 2.0 - 1.0, to = pixelOf(foot) + vec2(corner.x * 1.7, -(corner.y * 1.15 + 0.55)) * R; float cool = dot(light, vec3(0.30, 0.45, 0.25));
+        vec4 hit_ = u_strikes[whole / STRIKE_SPLASHES]; bool kick = hit_.z > 0.0 && strikeOwn(hit_) > KICK_LEAST; t = 2.2 * pow(t / 2.2, kick ? 0.46 : 0.66); float wide = (0.080 + 0.200 * strong) * mix(0.88, 1.15, r.x), R = max(wide * scale, 2.0); vec2 corner = vec2(gl_VertexIndex & 1, gl_VertexIndex >> 1) * 2.0 - 1.0, to = pixelOf(foot) + vec2(corner.x * 1.7, -(corner.y * 1.15 + 0.55)) * R; float cool = dot(light, vec3(0.30, 0.45, 0.25));
         vPlace = vec3(corner, (kick ? 242.0 : 202.0) + floor(r.y * 40.0) + clamp(t / 2.2, 0.01, 0.99)); vPixel = to; gl_Position = uMatrix * vec4(to / u_street_size.xy * u_resolution, 0.0, 1.0); vLight = vec4(min(mix(light, vec3(0.88, 1.10, 1.24) * cool, 0.90) + vec3(0.030, 0.038, 0.044), vec3(0.34)), skin.w - 0.12 - 2.0 * wide); return; }
     if (SPLASH.z > 0.0 && part == 0) {      // on standing water: one crown, drawn whole by the fragment (2 + which + how far on)
         float big = smoothstep(0.70, 1.7, strong); bool hard = on.w > 0.0 && on.y > 0.3, tall = on.w <= 0.0 && big <= 0.0 && fract(r.x * 29.0) > 0.86; if (great ? r.z > 0.8 : r.z > (hard ? 0.55 : big > 0.0 ? 0.45 : 0.85)) { hide(); return; } float wide = (hard ? 0.078 : tall ? 0.105 : mix(0.024 + 0.034 * r.y * r.y, 0.044 * strong, big)) * mix(0.75, 1.3, r.x); if (great) wide = 0.112 * strong * mix(0.85, 1.15, r.x); float R = max(wide * scale, 1.4); vec2 corner = vec2(gl_VertexIndex & 1, gl_VertexIndex >> 1) * 2.0 - 1.0, to = pixelOf(foot) + vec2(corner.x * 1.7, -(corner.y * 1.15 + 0.55)) * R;

@@ -31,6 +31,7 @@ from core.settings.visualizer_retired_modes import (
     RETIRED_VISUALIZER_KEYS,
     RETIRED_VISUALIZER_MODE_IDS,
     RETIRED_VISUALIZER_PREFIXES,
+    SPLIT_VISUALIZER_KEYS,
     is_retired_visualizer_mode,
     strip_retired_visualizer_custom_cache,
     strip_retired_visualizer_settings,
@@ -171,6 +172,17 @@ def _drop_card_growth(data: Dict[str, Any], prefix: str) -> Dict[str, Any]:
     return data
 
 
+def _split_keys(data: Dict[str, Any], prefix: str = PREFIX) -> Dict[str, Any]:
+    """Each row that became several (``SPLIT_VISUALIZER_KEYS``) hands its value to those not set yet; it is dropped here."""
+    for old, news in SPLIT_VISUALIZER_KEYS.items():
+        for scope in ("", f"{prefix}."):
+            if scope + old in data:
+                value = data.pop(scope + old)
+                for new in news:
+                    data.setdefault(scope + new, value)
+    return data
+
+
 def _section_steps(prefix: str, schema_version: int | None) -> list[tuple[str, Callable[[Dict[str, Any]], Dict[str, Any]]]]:
     """The section migration's steps, in order, each named for the failure record."""
     steps: list[tuple[str, Callable[[Dict[str, Any]], Dict[str, Any]]]] = []
@@ -185,6 +197,7 @@ def _section_steps(prefix: str, schema_version: int | None) -> list[tuple[str, C
         ("Sphere finish", lambda data: migrate_legacy_sphere_finish_keys(data, prefix=prefix)),
         ("Sphere controls", lambda data: migrate_legacy_sphere_control_keys(data, prefix=prefix)),
         ("Extruded Bubble rays", lambda data: migrate_extruded_bubble_ray_controls(data, prefix=prefix)),
+        ("split rows", lambda data: _split_keys(data, prefix)),
         ("retired keys", lambda data: strip_retired_visualizer_settings(data, prefix=prefix)),
         ("card growth", lambda data: _drop_card_growth(data, prefix)),
         ("Neon Lake surface style", lambda data: migrate_retired_neon_surface_style(data, prefix=prefix)),
@@ -387,6 +400,7 @@ def migrate_preset_own_shapes(mode: str, section: Mapping[str, Any]) -> Dict[str
         settings = migrate_retired_neon_surface_style(settings)
     if mode == "sphere":
         settings = migrate_legacy_sphere_control_keys(migrate_legacy_sphere_finish_keys(settings))
+    _split_keys(settings)
     _collapse_doubled_prefixes(mode, settings)
     if mode == "spectrum":
         _migrate_spectrum_preset_keys(settings)

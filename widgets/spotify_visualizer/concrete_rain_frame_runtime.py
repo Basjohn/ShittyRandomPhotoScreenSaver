@@ -186,7 +186,7 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
         self._waves: tuple[tuple[float, float, int], ...] = ()                # when it was born, strength, its number
         self._born = self._kicks = self._snares = 0
         self._parts = ()
-        self._strikes: tuple[tuple[float, float, float, float], ...] = ()      # x, z, strength, when it lands
+        self._strikes: tuple[tuple[float, float, float, float], ...] = ()      # x, z, size (a snare's below 0), when it lands
 
     @retirement_fenced
     def rebase_clock(self) -> None:
@@ -239,7 +239,7 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
                 if live:
                     self._hit(onset, STREETS[street], float(intensity))
         self._strikes = tuple(one for one in self._strikes
-                              if self._time - one[3] < strike_life(one[2]))[:CONCRETE_RAIN_STRIKES]
+                              if self._time - one[3] < strike_life(abs(one[2])))[:CONCRETE_RAIN_STRIKES]
         strikes = tuple(v for x, z, strength, when in self._strikes if when <= self._time
                         for v in (x, z, strength, self._time - when))
         waves = tuple(v for born, strength, number in self._waves
@@ -265,7 +265,7 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
         else:
             self._snares += 1
             drops = snare_drops(street, self._seed, self._snares, strength)
-        landing = [(x, z, size, self._time + after) for x, z, size, after in drops]
+        landing = [(x, z, size if onset.kind == "kick" else -size, self._time + after) for x, z, size, after in drops]
         self._strikes = tuple(sorted((*landing, *self._strikes), key=lambda one: -one[3]))
 
     def _sing(self, voice: float, dt: float, live: bool) -> None:
@@ -287,5 +287,5 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
         return 1.0 - math.exp(-max(0.0, self._sung - self._rose_from) / WAVE_WHOLE)
 
 
-__all__ = ["ConcreteRainFrameRuntime", "ConcreteRainSnapshot", "MAX_STEP_SECONDS", "STRIKE_SECONDS", "follow",
+__all__ = ["ConcreteRainFrameRuntime", "ConcreteRainSnapshot", "MAX_STEP_SECONDS", "follow",
            "hit_strength", "kick_drops", "snare_drops", "strike_life"]

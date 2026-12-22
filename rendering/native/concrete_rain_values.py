@@ -105,15 +105,15 @@ def lamp_light(state: Any) -> tuple[float, ...]:
     read, street = state.parameters, street_of(state.parameters)
     (low, span), (gain, steep) = VOICE_SCALE, VOICE_STEEP
     moved = {"voice": 1.0 - math.exp(-(gain * max(0.0, state.voice - low) / span) ** steep), "kick": state.kick, "snare": state.snare}
-    amount = {"voice": float(read["concrete_rain_voice_light"])}
-    amount["kick"] = amount["snare"] = float(read["concrete_rain_hit_light"])
+    amount = {mover: float(read[f"concrete_rain_{mover}_light"]) for mover in moved}
     out: list[float] = []
     for lamp in street.lamps:
         # a street nobody plays to stands in its own light: only music brings a lamp down to be sung up again
         level = 1.0 + amount[lamp.mover] * (lamp.above * moved[lamp.mover] - lamp.below * state.heard)
         colour = lamp_colour(street.marched[lamp.colour], tuple(read[f"concrete_rain_{lamp.colour}_color"]))
         out += [level * v for v in colour] + [0.0]
-    out[3] = float(read["concrete_rain_strike_size"])      # what every strike's size was multiplied by: its kind and its life are the hit's
+    # What a kick's and a snare's size were multiplied by: how a strike breaks and how long it is seen stay the hit's own.
+    out[3], out[7] = float(read["concrete_rain_kick_size"]), float(read["concrete_rain_snare_size"])
     return tuple(out)
 
 
@@ -136,15 +136,16 @@ def water_values(state: Any) -> dict[str, Any]:
     rain = rests + rises * state.passage
     haze = float(read["concrete_rain_haze"]) * (HAZE_RESTS + HAZE_RAINS * rain)
     stir = float(read["concrete_rain_stir"]) * (STIR_RESTS + STIR_PLAYS * state.stir)
-    size = float(read["concrete_rain_strike_size"])
-    strikes = [v * size if n % 4 == 2 else v for n, v in enumerate(state.strikes)]
+    kick, snare = float(read["concrete_rain_kick_size"]), float(read["concrete_rain_snare_size"])
+    strikes = [v * (snare if v < 0.0 else kick) if n % 4 == 2 else v for n, v in enumerate(state.strikes)]
+    waves = [v * float(read["concrete_rain_voice_ripples"]) if n % 4 == 1 else v for n, v in enumerate(state.waves)]
     return {"u_water": (state.time, rain, stir, haze),
             # the pipe follows the rain's own slow tail, and the grate steams as the rain falls off
-            "u_pour": (*((rests + rises * state.runoff + SURGE * state.surge, STEAM * (1.0 - rain))
-                         if street_of(read).pours else (0.0, 0.0)), state.glitter, 0.0),
+            "u_pour": (*((rests + rises * state.runoff + SURGE * float(read["concrete_rain_surge"]) * state.surge, STEAM * (1.0 - rain))
+                         if street_of(read).pours else (0.0, 0.0)), float(read["concrete_rain_glitter"]) * state.glitter, 0.0),
             "u_lamp_light": lamp_light(state),
             "u_strikes": (*strikes, *(0.0,) * (4 * CONCRETE_RAIN_STRIKES - len(strikes))),
-            "u_waves": (*state.waves, *(0.0,) * (4 * CONCRETE_RAIN_WAVES - len(state.waves))),
+            "u_waves": (*waves, *(0.0,) * (4 * CONCRETE_RAIN_WAVES - len(waves))),
             "u_leaves": (float(read["concrete_rain_leaves"]), float(read["concrete_rain_leaf_drift"]), *window_values(state)),
             "u_show": (*SHOW, 0.0, 0.0)}
 
@@ -159,7 +160,7 @@ def record_values(snapshot: Any, held: Any) -> dict[str, Any]:
 
 def settings(snapshot: Any, card: dict) -> dict:
     """The record carries everything but the view as a projection, which only an upscaler's program has."""
-    if len(variant_of(snapshot)) < 2:
+    if variant_of(snapshot)[1] is None:
         return {}
     from core.settings.concrete_rain_camera import street_view
     from rendering.gl_programs.concrete_water import lens
@@ -169,20 +170,19 @@ def settings(snapshot: Any, card: dict) -> dict:
 
 
 def variant_of(snapshot: Any) -> tuple:
-    """One program a street, and one a Render Method: the street's name, and "dlss" or "fsr" while it is not Native."""
+    """What a program is made for: the street's name, "dlss" or "fsr" (None: the Render Method is Native), and VRS."""
     from rendering.native.extruded_bubble_upscale import upscale_method
 
     parameters = snapshot.logical.mode_state.parameters
-    method = upscale_method(parameters)
-    return (str(parameters["concrete_rain_street"]), *(() if method is None else (method,)))
+    return str(parameters["concrete_rain_street"]), upscale_method(parameters), bool(parameters.get("scene3d_vrs", False))
 
 
 def program(variant: tuple) -> dict:
     from rendering.native.concrete_rain_program import program as built
     from rendering.native.concrete_rain_shaders import packs
 
-    street, *upscaler = variant
-    return {"streams": (), **built(packs(street), IDLE_SIZE, *upscaler)}
+    street, upscaler, vrs = variant
+    return {"streams": (), **built(packs(street), IDLE_SIZE, upscaler, vrs)}
 
 
 def target_sizes(snapshot: Any, settings: dict | None = None) -> dict:
