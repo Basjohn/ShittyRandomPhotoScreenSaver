@@ -122,15 +122,27 @@ def test_midtone_ink_chooses_the_readable_hue_preserving_direction_on_a_light_su
     assert contrast_ratio(Rgba(result.r+1, result.g+1, result.b+1), surface) < 4.5
 
 
-def test_a_pressed_switch_writes_its_label_in_the_state_ink_offscreen(qt_app):
-    """A pressed Themes switch changes its fill, so its label needs the ink of that fill, not the resting one."""
+@pytest.mark.parametrize("checked, under_pointer, state", [(True, False, "checked"), (False, True, "hover"),
+                                                           (True, True, "checked")])
+def test_a_switch_writes_its_label_in_the_ink_of_its_state_offscreen(qt_app, checked, under_pointer, state):
+    """A pressed or hovered Themes switch changes its fill, so its label needs the ink of that fill, not the resting
+    one; a pressed switch keeps its own under the pointer."""
     import numpy as np
     from PySide6.QtGui import QImage
+    from PySide6.QtWidgets import QStyle
     from ui.settings_theme_runtime import get_active_settings_theme, set_active_settings_theme
     from ui.settings_theme_spec import DEFAULT_DARK_SETTINGS_THEME, NativeBackdropStyle, Rgba
     from ui.theme_semantics import contrast_ratio
     from ui.widgets.two_line_button import TwoLineButton
+
+    class Switch(TwoLineButton):
+        def initStyleOption(self, option):  # noqa: N802
+            super().initStyleOption(option)
+            if under_pointer:                # a never-shown widget has no pointer: its style option says so instead
+                option.state |= QStyle.StateFlag.State_MouseOver
+
     before = get_active_settings_theme()
+    surface = f"control.mode.{state}_surface"
     theme = replace(DEFAULT_DARK_SETTINGS_THEME,
                     backdrop=NativeBackdropStyle("off", Rgba(10, 20, 30, 40)),
                     colors={**DEFAULT_DARK_SETTINGS_THEME.colors,
@@ -138,21 +150,19 @@ def test_a_pressed_switch_writes_its_label_in_the_state_ink_offscreen(qt_app):
                             "control.mode.checked_surface": Rgba(64, 67, 70),
                             "control.mode.hover_surface": Rgba(80, 84, 88),
                             "control.mode.text": Rgba(30, 32, 34)})
-    button = TwoLineButton("Borderless", "Widgets")
-    button.setCheckable(True)
+    button = Switch("Borderless", "Widgets")
     button.resize(280, 60)
     try:
-        for current in (theme, replace(theme, colors={**theme.colors,
-                                                      "control.mode.checked_surface": Rgba(236, 238, 240)})):
+        for current in (theme, replace(theme, colors={**theme.colors, surface: Rgba(236, 238, 240)})):
             set_active_settings_theme(current)
-            button.setChecked(True)
+            button.setChecked(checked)
             button.ensurePolished()
             frame = QImage(button.size(), QImage.Format.Format_RGBA8888)
             frame.fill(0)
             button.render(frame)
             pixels = np.frombuffer(frame.bits(), np.uint8).reshape(frame.height(), frame.bytesPerLine())
             pixels = pixels[:, :frame.width() * 4].reshape(frame.height(), frame.width(), 4).astype(int)
-            fill, ink = current.color("control.mode.checked_surface"), current.mode_state_ink("checked")
+            fill, ink = current.color(surface), current.mode_state_ink(state)
             assert np.max(np.abs(pixels[30, 12, :3] - np.array(fill.as_tuple()[:3]))) <= 1
             # Only fully covered glyph pixels carry the ink colour: an antialiased edge pixel is a blend.
             assert (np.max(np.abs(pixels[:, :, :3] - np.array(ink.as_tuple()[:3])), axis=2) <= 1).sum() > 20
