@@ -284,11 +284,12 @@ float stalkRadius(KelpPlant k, float u) {
          * (1.0 + 0.30 * (skyNoise2(vec2(s * k.height * 2.3, 31.0 * k.seed), 769u) - 0.5));
 }
 """
-_FAN_GLSL = f"const float SHADOW_FAN = {SHADOW_FAN:.2f}, SHADOW_BROAD = {SHADOW_BROAD:.2f};" + """
-// A plant's shadow turned round its foot (SHADOW_FAN).
+_FAN_GLSL = f"const float SHADOW_FAN = {SHADOW_FAN:.2f}, SHADOW_BROAD = {SHADOW_BROAD:.2f}, SHADOW_FOOT = {SHELF_HEIGHT + 0.12:.2f};" + """
+// A plant's shadow turned round its foot (SHADOW_FAN): where it leaves the rock, not where its root is, deep in the
+// crevice, or its shadow would come down on the ledge beside it.
 vec3 fanned(vec3 p, KelpPlant k, int plant) {
     vec2 aside = normalize(vec2(-shelf_sun.z, shelf_sun.x) + vec2(1e-5));
-    p.xz += aside * SHADOW_FAN * mix(1.51, -0.43, pow(k.stand, 0.7)) * max(p.y - k.root.y, 0.0);
+    p.xz += aside * SHADOW_FAN * mix(1.75, -0.98, pow(k.stand, 0.7)) * max(p.y - max(k.root.y, SHADOW_FOOT), 0.0);
     return p;
 }
 """
@@ -304,7 +305,7 @@ void main() {
     vec3 p = fanned(stalkAt(k, l, s), k, gl_InstanceID), along = fanned(stalkAt(k, l, s + 0.012), k, gl_InstanceID)
         - fanned(stalkAt(k, l, s - 0.012), k, gl_InstanceID) + vec3(0.0, 1e-5, 0.0);
     vec3 across = normalize(cross(along, shelf_sun.xyz) + vec3(1e-5, 0.0, 0.0));
-    gl_Position = k.height > 0.0 ? lightClip(lightPlace(shelf_light, p + across * side * stalkRadius(k, s))) : vec4(2.0, 2.0, 2.0, 1.0);
+    gl_Position = k.height > 0.0 ? lightClip(lightPlace(shelf_light, p + across * side * stalkRadius(k, s) * 2.0)) : vec4(2.0, 2.0, 2.0, 1.0);
 }
 """
 LEAF_CAST_VERTEX = _CAST_HEAD + f"""
@@ -343,8 +344,10 @@ float shelfLit(vec3 p, vec3 lie) {
     float turn = 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     float gap = lightDepthGap(uShelfStands, place, slope, vec2(shelf_map.y), int(shelf_map.z), turn);
     if (gap <= 0.0) return 1.0;
-    float edge = clamp(shelf_sun.w * gap * shelf_map.x, 1.0 / texels.x, shelf_map.y);
-    return lightDepthLit(uShelfLit, place, slope, vec2(edge), int(shelf_map.w), turn);
+    // Hard where it touches; wide and pale far from what casts it, whose light the water has filled in from all round.
+    float wide = shelf_sun.w * gap * shelf_map.x, off = gap * shelf_map.x / length(vec3(shelf_light[0][0], shelf_light[1][0], shelf_light[2][0]));
+    float left = lightDepthLit(uShelfLit, place, slope, vec2(clamp(wide, 1.0 / texels.x, shelf_map.y)), int(shelf_map.w), turn);
+    return 1.0 - (1.0 - left) * mix(1.0, 0.74, smoothstep(4.0, 16.0, off));
 }
 """
 _KELP_MAP_GLSL = _LIT_GLSL + """
@@ -508,7 +511,10 @@ void main() {
     vec3 water = basinMedium(vec3(n.x, abs(n.y), n.z), 0.0);
     vec3 round_ = (mix(water, vec3(dot(water, vec3(0.30, 0.45, 0.25))), 0.62) * 1.5 + uLightColour * 0.035 * uLightStrength) * (0.55 + 0.45 * n.y);
     // Under a blade the bright water it hides is missing too.
-    round_ *= face > 0.0 ? mix(0.66, 1.0, lit) : 1.0;
+    // What is left there is the water's own blue, where the rock lies open to it.
+    // As far as the sun would reach the face: no step where it turns from it.
+    round_ *= mix(vec3(1.0), mix(vec3(0.66), vec3(0.48, 0.61, 0.76), smoothstep(0.50, 0.85, min(n.y, lie.y)) * (1.0 - smoothstep(0.0, 0.2, sunk))),
+                  (1.0 - lit) * smoothstep(0.0, 0.35, face));
     vec3 warm = uLightColour * vec3(1.20, 1.0, 0.74);                   // what sunlight is once the ledge has thrown it about
     vec3 colour = stone * (warm * uLightStrength * 2.05 * face * lit * sunlight + round_ * 1.15)
                 * mix(0.26, 1.0, lies) * mix(mix(0.74, 0.55, broken), 1.0, open_) * held;

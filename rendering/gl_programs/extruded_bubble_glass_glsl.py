@@ -191,7 +191,9 @@ void main() {
                 vec2 first = at - side * mix(0.28, 0.66, more), second = at + side * mix(0.40, 0.70, kind);
                 spark = (kind < 0.25 ? 0.0 : 1.5) * exp(-dot(first, first) * mix(16.0, 60.0, kind)) + (more > 0.45 ? 0.8 : 0.0) * exp(-dot(second, second) * 40.0);
             }
+            float few = uOpenSun > 0.0 ? mix(0.70, 2.4, smoothstep(0.86, 0.92, fract(vExtra.x * 419.3))) : 1.0;     // a few catch it
             float shone = mix((0.24 + 2.6 * own_ * own_) * exp(-2.6 * r * r), seen_ * (arc + spark) * (0.35 + 0.9 * own_), wide);
+            if (uOpenSun > 0.0) shone *= few;
             vec3 tiny = mix(uShaftColour, vec3(1.0), 0.78 * glassPale(uShaftColour)) * shone * (0.35 + 1.0 * glassLight);
             float clear_ = smoothstep(0.0, kClearWhole, uAtmosphere), own = clamp(0.02 * seen_ + shone * 0.85, 0.0, 1.0);
             light = mix(light, tiny / max(own, 1e-3) * (0.45 + 0.55 * own), clear_);

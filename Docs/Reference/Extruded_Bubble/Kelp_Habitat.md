@@ -200,16 +200,20 @@ Light the valley is drawn. The habitat's own texts are used with these parts of 
 - **The bubbles rise from the ledge** (`ledge`: its height over its swells and its slopes, the simulation's `floor`). A
   birth under it is carried up the stream until its foot is clear, so its fade-in is seen whole. One that the music
   swells while still low is lifted by the ground, and one that sinks starts to leave as it touches it. The bead chains
-  come in over the first 0.9 units above it (`uBirthFloor`). Off the shelf there is no floor: the bubbles rise out of
+  come in over the first 0.9 units above it (`uBirthFloor`) and stand in up to six uneven columns (Lane Count,
+  `COLUMN`), placed in a block of their own in `beadInstance`: the lanes' sums before it are shared with other presets,
+  and a branch inside them changes how those round. Off the shelf there is no floor: the bubbles rise out of
   the deep, as they did.
 - **Two directions of one sun.** What casts stands behind the ledge, to the side Light Source sets and as high as Sun
   Height says. The water, rays and glass are lit from nearer the middle of the view and lower (`GLARE_TURN`,
   `GLARE_HEIGHT`). With one real sun in the frame every shadow would run at the eye.
 - **What casts is not quite what stands there.** A far sun lays every shadow the same way and as narrow as the blade;
-  seen low over the ledge that is a bundle of lines. So each plant's shadow turns its own way round its foot
-  (`SHADOW_FAN`) and each blade's is wider than the blade, in lenses (`SHADOW_BROAD`). Both start from nothing at the
-  foot. A stalk's second blade casts none, so light is left between them. A shadow toward the home view is only seen
-  while the stand's foot is well above the picture's lower edge and the ledge runs out under it.
+  seen low over the ledge that is a bundle of lines. So each plant's shadow turns its own way round its foot, where it
+  leaves the rock and not where its root is (`SHADOW_FAN`, `SHADOW_FOOT`), and each blade's is wider than the blade, in
+  lenses (`SHADOW_BROAD`). Both start from nothing at the foot. The edge widens and the shade pales with the distance to
+  what casts it (`shelfLit`), and what is left in it is the water's blue. A stalk's second blade casts none, so light is
+  left between them. A shadow toward the home view is only seen while the stand's foot is well above the picture's lower
+  edge and the ledge runs out under it.
 - **The light on the ledge** is a light map (`extruded_bubble_shelf_net`, 768 x 768, its smaller copies the core's).
   Once a frame a sheet of surface points is carried down to the ledge, each bent by eighteen waves, and drawn there with
   the light it brought spread over the room it lands on. Its folds are the threads, so the net is always joined. Every

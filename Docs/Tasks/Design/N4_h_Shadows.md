@@ -21,6 +21,7 @@ light. Shadow Theatre (Waveform's strands, see-through) and Canopy Cut (kelp on 
   - [Canopy Cut, fifth round](#canopy-cut-fifth-round)
   - [Canopy Cut, sixth round](#canopy-cut-sixth-round)
   - [Canopy Cut, seventh round](#canopy-cut-seventh-round)
+  - [Canopy Cut, eighth round](#canopy-cut-eighth-round)
 
 ## Scope and status
 
@@ -501,7 +502,26 @@ From the audit of the sixth (6.5 against the plate, 7 on its own, nothing that b
 - [~] **A bubble near the picture's edge** is eased smaller (`EASED`), so one the music swells there stays whole.
 - [~] **Bubbles** have brighter rims; the bead chains are strings, with less scatter and wander.
 - [~] **Gone with the new front**: the cream shard under the middle slab and the slats below the joint.
-- [ ] **Left**: at 3x the nearest slab shows a few hard, slanted facets in the seam under its lip, where its points jump
-  from the lip to the hollow behind it; the shadows, though fanned, are longer and more even bands than the plate's.
+- [~] **Left then**, taken up in the [eighth round](#canopy-cut-eighth-round): hard facets under the nearest slab's lip,
+  and shadows that were longer and more even bands than the plate's.
 - [ ] **Cost at 4K** of this and the sixth round: to be timed by the lead. The rock no longer looks for its joints in
   two rounds of nine cells a pixel, only for three lines; beads are some more, blades and passes the same.
+
+### Canopy Cut, eighth round
+
+Two gains asked for after the audit of the seventh (7 against the plate, 7.5 on its own). Candidates of 22 Dec.
+
+- [~] **The shadows leave the stalks' feet.** Each was turned about its root, deep in the crevice, so it came down on
+  the ledge up to three units to the side; it is turned about where the stalk leaves the rock (`SHADOW_FOOT`). The fan
+  is wider, more of it to the viewer, and a stalk's shadow twice as thick. Hard where it touches, wider and paler with
+  the distance to what casts it, and the water's blue in place of grey-green.
+- [~] **Six uneven columns of beads** (`COLUMN`, `IN_COLUMN`), some full, some thin, with travelling gaps, unlike
+  spacing, a few beads that catch the light, and a gentler lean to the right that differs a little from one to the next.
+  They read as rain because the path's own scatter stayed on after the lanes had gathered the chains, one line a chain.
+  Lane Count still says how many stand, up to six.
+- [~] **The outlined facets under the slabs' lips** were a step in the shade where a face turns from the sun, not only
+  the points' jump: the step is gone, a few soft folds are left.
+- [ ] **Left**: the cream fleck at the left of the gap under the slabs, a sunlit scrap of the slab behind with a ragged
+  edge; the shadows' leaf shapes are less clear than the plate's; the middle ribbons still cross.
+- [ ] **Cost at 4K**: to be timed by the lead. No pass and no tap was added; a shadow's edge is looked for over a wider
+  disc (`WIDEST`), and each bead's place takes a few more sums.
