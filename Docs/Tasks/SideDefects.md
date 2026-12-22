@@ -55,10 +55,11 @@ stall pair) are in the [Watchlist](Watchlist.md).
       with it QtQuick, QtQml and QtGui.
       `test_visualizer_engine_worker.py::test_the_worker_loads_no_gui_stack_in_a_production_spawn` fails. Fix: hold the
       block geometry where importing it loads no Quick item. Owner: Sphere's zones, still in work.
-- [ ] **Colour rows' labels do not line up with their neighbours (22 Dec, seen on Widgets > Clocks > Appearance).**
-      "Text Colour:" is a little smaller and starts 3 px left of "Surface Material:" below it: colour rows use
-      `add_swatch_label` (`SWATCH_LABEL_STYLE`, `ui/tabs/shared_styles.py`), every other row the form row label. Fix:
-      the form row label in both, checked on every tab with a colour row. Owner: Settings.
+- [x] **Colour rows' labels did not line up with their neighbours (found and closed 22 Dec).** "Text Colour:" was 13 px
+      beside 14 px labels and started 3 px left of them on Clocks, Weather, Media, Reddit, Gmail and Transitions: six
+      copies of a colour row with a label style of its own. The copies and the style are gone, a colour row is the
+      shared row (`add_aligned_row`), as the Steam pages' always were. Guard: the whole-dialog test in
+      `tests/test_control_alignment.py`. Evidence `settings/qol_20261222/colour_row_labels/`.
 - [ ] **Five more tests fail on main (22 Dec, the same on an untouched copy).** Extruded Bubble's paced worker session
       drops 0.05 to 0.11 s of audio (`test_visualizer_engine_paced.py`, cause not looked for). The habitat's sources do
       not bake as Vulkan GLSL and `neon_rain.py:47` calls `step_text` with an argument the checker cannot resolve
@@ -68,10 +69,6 @@ stall pair) are in the [Watchlist](Watchlist.md).
       and `SmokeAir` were not in the frame codec, so every such frame was refused at the worker's publish.
 - [x] **`run_chunked.py --chunks 1` left files out and reported a pass (found and closed 22 Dec).** With files of both
       lanes one batch held the GPU lane's alone. Results of such runs before this date prove only that lane.
-- [ ] **A profile's default preset is named by its slot (22 Dec).** `preset_waveform_ribbon: 2` in
-      `core/settings/default_settings.py` (the other modes start on slot 0): a Waveform preset inserted before that slot
-      gives new profiles another starting preset. A stored choice is safe (it carries the preset's name). Owner: the
-      next round of Waveform presets; check that line when one is inserted or moved.
 - [~] **Hosting a window on the native core held the GUI thread for about 0.7 s (22 Dec, Theme Studio).** On the click
       of OPEN STUDIO the first opening held Settings for 1.3 s, 0.8 s of it in `attach_host`; the second took 0.6 s,
       later ones 0.15 s. Every hosted window goes the same way. The parts, on the RTX 4090 with nothing else in the
@@ -93,3 +90,10 @@ stall pair) are in the [Watchlist](Watchlist.md).
       `settings/theme_studio/20261222_exit_hang/stack_of_the_last_thread.txt`. Tests:
       `tests/test_native_core_process_gpu.py`, the source guard in `tests/test_native_core_host.py`. Owed: the same
       tests on the next build.
+- [x] **A profile's default preset was named by its slot (found and closed 22 Dec).** Every mode's default names its
+      preset now, so presets can be added or moved without touching the defaults ([Persisted Input
+      Compatibility](../Architecture/Persisted_Input_Compatibility.md), "Visualizer preset references"). Waveform's is
+      Night Drive, its first preset (operator, 22 Dec: new profiles start on Preset 1); it was Teal And Ember.
+- [x] **The next Guided Setup rebuild would have drawn another Extruded Bubble preset than was chosen (found and closed
+      22 Dec).** The recorded run said preset 9: Deep Red Ocean when it was recorded (12 Nov), Kelp Cathedral since 17
+      Dec. The recorded runs name their preset now. The committed picture is still the chosen one, never redrawn since.

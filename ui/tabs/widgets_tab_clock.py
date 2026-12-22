@@ -21,7 +21,6 @@ from ui.styled_popup import ColorSwatchButton
 from ui.tabs import shared_styles
 from ui.tabs.shared_styles import (
     STATUS_LABEL_STYLE,
-    add_swatch_label,
     style_group_box,
     add_aligned_row,
     add_aligned_row_widget,
@@ -167,18 +166,6 @@ def build_clock_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
             wrap=wrap,
         )
         return row
-
-    def _swatch_row(parent: QVBoxLayout, label_text: str) -> QHBoxLayout:
-        row = QHBoxLayout()
-        row.setContentsMargins(0, 8, 0, 8)
-        row.setSpacing(12)
-        add_swatch_label(row, label_text, LABEL_WIDTH)
-        content = QHBoxLayout()
-        content.setContentsMargins(0, 0, 0, 0)
-        content.setSpacing(12)
-        row.addLayout(content, 1)
-        parent.addLayout(row)
-        return content
 
     def _inline_label(text: str) -> QLabel:
         return create_inline_label(text)
@@ -471,7 +458,7 @@ def build_clock_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     font_row.addStretch()
 
     # Text color
-    color_row = _swatch_row(appearance_layout, "Text Colour:")
+    color_row = _aligned_row(appearance_layout, "Text Colour:")
     tab.clock_color_btn = ColorSwatchButton(title="Choose Clock Colour")
     tab.clock_color_btn.set_color(tab._clock_color)
     tab.clock_color_btn.color_changed.connect(
@@ -518,7 +505,7 @@ def build_clock_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     opacity_row.addWidget(tab.clock_opacity_label)
 
     # Background color
-    clock_bg_color_row = _swatch_row(appearance_layout, "Background Colour:")
+    clock_bg_color_row = _aligned_row(appearance_layout, "Background Colour:")
     tab.clock_bg_color_btn = ColorSwatchButton(title="Choose Clock Background Colour")
     tab.clock_bg_color_btn.set_color(tab._clock_bg_color)
     tab.clock_bg_color_btn.color_changed.connect(
@@ -528,7 +515,7 @@ def build_clock_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     clock_bg_color_row.addStretch()
 
     # Background border color
-    clock_border_color_row = _swatch_row(appearance_layout, "Border Colour:")
+    clock_border_color_row = _aligned_row(appearance_layout, "Border Colour:")
     tab.clock_border_color_btn = ColorSwatchButton(title="Choose Clock Border Colour")
     tab.clock_border_color_btn.set_color(tab._clock_border_color)
     tab.clock_border_color_btn.color_changed.connect(

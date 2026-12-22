@@ -116,6 +116,9 @@ _DEFAULT_SETTINGS_MODULE_HEADER = '''"""Canonical Normal-profile defaults.
 This literal is the authoritative fresh-install and Reset to Defaults source.
 It may be edited directly or through ``tools/default_settings_editor.py``.
 Nothing is generated from it; every reader uses it directly.
+
+A Visualizer mode's default preset is the one named in ``preset_references``. The ``preset_<mode>`` number and its
+``slot`` are where it stood when it was named: adding, inserting or moving presets needs no edit here.
 """
 from __future__ import annotations
 
@@ -267,6 +270,19 @@ def build_canonical_default_source(
     }
     result.update(deepcopy(dict(normal_model)))
     return result
+
+
+def name_edited_default_presets(model: dict[str, Any]) -> None:
+    """Name the preset of every default whose ``preset_<mode>`` number was changed here: the number says which preset is
+    meant in today's catalogue, the stored name keeps it that one (``visualizer_preset_indices.preset_choice``)."""
+    from core.settings.visualizer_mode_registry import VISUALIZER_MODE_IDS, get_preset_key
+    from core.settings.visualizer_preset_indices import PRESET_REFERENCES_KEY, preset_choice
+
+    section = model["widgets"]["spotify_visualizer"]
+    for mode in VISUALIZER_MODE_IDS:
+        slot = section[get_preset_key(mode)]
+        if section[PRESET_REFERENCES_KEY].get(mode, {}).get("slot") != slot:
+            section.update(preset_choice(section, mode, slot))
 
 
 def render_default_settings_module(settings: Mapping[str, Any]) -> str:
@@ -1422,6 +1438,8 @@ class DefaultSettingsEditor(QMainWindow):
     def _save_and_validate(self) -> None:
         try:
             self._preflight_models()
+            for model in self._models.values():
+                name_edited_default_presets(model)
         except Exception as exc:
             QMessageBox.critical(self, "Defaults Validation Failed", str(exc))
             self._set_status("Save blocked by schema/privacy validation; nothing was written.")

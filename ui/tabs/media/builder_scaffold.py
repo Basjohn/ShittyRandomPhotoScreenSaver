@@ -8,7 +8,6 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QToolButton, QVBoxLayout, QWidget
 
 from ui.tabs import shared_styles
-from ui.tabs.shared_styles import add_swatch_label
 from ui.widgets.continuous_border import BucketToggle
 from ui.widgets.bucket_tree import BUCKET_CHILD_INDENT, BucketTreeBody
 
@@ -57,26 +56,6 @@ def bind_color_button(
         tab._save_settings()
 
     button.color_changed.connect(_on_color)
-
-
-def add_builder_swatch_row(
-    parent_layout: QVBoxLayout,
-    label_text: str,
-    *,
-    label_width: int,
-) -> tuple[QWidget, QHBoxLayout, QLabel]:
-    """Create a standard color-swatch row with the shared visualizer spacing."""
-    row_widget = QWidget()
-    row_layout = QHBoxLayout(row_widget)
-    row_layout.setContentsMargins(0, 8, 0, 8)
-    row_layout.setSpacing(12)
-    label = add_swatch_label(row_layout, label_text, label_width)
-    content = QHBoxLayout()
-    content.setContentsMargins(0, 0, 0, 0)
-    content.setSpacing(12)
-    row_layout.addLayout(content, 1)
-    parent_layout.addWidget(row_widget)
-    return row_widget, content, label
 
 
 def _build_collapsible_bucket_core(

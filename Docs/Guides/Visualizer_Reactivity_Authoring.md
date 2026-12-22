@@ -140,12 +140,13 @@ for music you cannot analyse ahead of [time]."
   scores .22 against .61. Size every reward on the fixed scale (`musical_emphasis`, `passage_ramp`), or by the hit's own
   jump:
 - **Size a hit by its own jump (new modes start here; Concrete Rain, 22 Dec 2026).** The bus says that something was
-  struck; the size is how far the hit's own band (bass for a kick, middle or top for a snare) stands above its lowest
-  of the last ~50 ms on the fixed-scale body bands: `1 - exp(-(jump / whole) ** steep)`, gated by `audible`. Always
-  keep the frame before in that window, or a slow frame loses its hit. On seven songs the jump spreads well (kick
-  .12-.37, snare .11-.55, 5th to 95th percentile) and hardly follows loudness, so a hit over a loud bed still shows.
-  Fit `whole` and `steep` to the strengths the approved look had, by percentile. Proof: the same 9-12 s of a recording
-  cold and after a loud song through `ProductionLaneEngine`; from 1.5 s in the hits must be identical.
+  struck; the size is how far the hit's own band (bass for a kick, middle or top for a snare) stands above its lowest of
+  the last ~50 ms on the fixed-scale body bands: `1 - exp(-(jump / whole) ** steep)`, gated by `audible`. Always keep
+  the frame before in that window, or a slow frame loses its hit. On seven songs the jump spreads well (kick .12-.37,
+  snare .11-.55, 5th to 95th percentile) and follows loudness only in part (correlation -.12 to .67 by song), so a hit
+  over a loud bed still shows. Fit `whole` and `steep` to the strengths the approved look had, by percentile. Proof: the
+  same 9-12 s of a recording cold and after a loud song through `ProductionLaneEngine`; from 1.5 s in the hits must be
+  identical.
 - **Prove it in continuous play.** Replay songs back to back without a reset and splice a 2-5 s break into recorded
   music (§13D "A break is a test of every running reference"); score the response against the song's own PCM
   (`tools/visualizer_replay/waveform_music_response.py`, which flags re-scaling at equal loudness early vs late).

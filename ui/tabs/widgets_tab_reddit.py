@@ -26,7 +26,6 @@ from ui.styled_popup import ColorSwatchButton
 from ui.tabs import shared_styles
 from ui.tabs.shared_styles import (
     STATUS_LABEL_STYLE,
-    add_swatch_label,
     style_group_box,
     add_aligned_row,
     create_inline_label,
@@ -72,18 +71,6 @@ def build_reddit_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
             wrap=wrap,
         )
         return row
-
-    def _swatch_row(parent: QVBoxLayout, label_text: str) -> QHBoxLayout:
-        row = QHBoxLayout()
-        row.setContentsMargins(0, 8, 0, 8)
-        row.setSpacing(12)
-        add_swatch_label(row, label_text, LABEL_WIDTH)
-        content = QHBoxLayout()
-        content.setContentsMargins(0, 0, 0, 0)
-        content.setSpacing(12)
-        row.addLayout(content, 1)
-        parent.addLayout(row)
-        return content
 
     def _inline_label(text: str) -> QLabel:
         return create_inline_label(text)
@@ -280,7 +267,7 @@ def build_reddit_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     reddit_margin_row.addStretch()
 
     # Text color
-    reddit_color_row = _swatch_row(appearance_layout, "Text Colour:")
+    reddit_color_row = _aligned_row(appearance_layout, "Text Colour:")
     tab.reddit_color_btn = ColorSwatchButton(title="Choose Reddit Text Colour")
     tab.reddit_color_btn.set_color(tab._reddit_color)
     tab.reddit_color_btn.color_changed.connect(
@@ -332,7 +319,7 @@ def build_reddit_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     reddit_opacity_row.addWidget(tab.reddit_bg_opacity_label)
 
     # Background color
-    reddit_bg_color_row = _swatch_row(appearance_layout, "Background Colour:")
+    reddit_bg_color_row = _aligned_row(appearance_layout, "Background Colour:")
     tab.reddit_bg_color_btn = ColorSwatchButton(title="Choose Reddit Background Colour")
     tab.reddit_bg_color_btn.set_color(tab._reddit_bg_color)
     tab.reddit_bg_color_btn.color_changed.connect(
@@ -342,7 +329,7 @@ def build_reddit_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     reddit_bg_color_row.addStretch()
 
     # Border color
-    reddit_border_color_row = _swatch_row(appearance_layout, "Border Colour:")
+    reddit_border_color_row = _aligned_row(appearance_layout, "Border Colour:")
     tab.reddit_border_color_btn = ColorSwatchButton(title="Choose Reddit Border Colour")
     tab.reddit_border_color_btn.set_color(tab._reddit_border_color)
     tab.reddit_border_color_btn.color_changed.connect(
