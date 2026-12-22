@@ -98,10 +98,10 @@ float mapGround(vec3 p, out int id) {
         vec3 h = h3(ivec3(int(k), 5, 1));
         float chip = smoothstep(0.64, 0.78, fbm3(p * vec3(5.0, 7.0, 5.0) + 3.0)) * smoothstep(0.045, 0.0, abs(edge.x) + abs(KERB_H - p.y));
         float worn = 0.0016 * fbm3(p * 18.0) + 0.012 * chip;
-        float groove = 0.030 * exp(-seam * seam / 0.000028);
-        vec2 w = vec2(max(edge.x + (h.x - 0.5) * 0.018, -0.16 - edge.x), p.y - KERB_H - (h.y - 0.5) * 0.018 - edge.x * (h.z - 0.5) * 0.06) + worn + groove + 0.012;
+        float groove = 0.034 * exp(-seam * seam / 0.00009) + 0.010 * smoothstep(0.035, 0.0, seam) * vnoise3(p * 31.0);
+        vec2 w = vec2(max(edge.x + (h.x - 0.5) * 0.026, -0.16 - edge.x), p.y - KERB_H - (h.y - 0.5) * 0.024 - edge.x * (h.z - 0.5) * 0.06) + worn + groove + 0.012;
         float kerb = min(max(w.x, w.y), 0.0) + length(max(w, 0.0)) - 0.012;
-        vec2 front = vec2(edge.x + (h.x - 0.5) * 0.018, p.y - KERB_H - (h.y - 0.5) * 0.018); kerb = max(kerb, dot(front + vec2(0.016 + 0.007 * vnoise3(p * 3.1) + 0.022 * chip, 0.0), normalize(vec2(1.0, 1.25))));
+        vec2 front = vec2(edge.x + (h.x - 0.5) * 0.026, p.y - KERB_H - (h.y - 0.5) * 0.024); kerb = max(kerb, dot(front + vec2(0.016 + 0.012 * vnoise3(p * 3.1) + 0.006 * vnoise3(p * 13.0) + groove + 0.022 * chip, 0.0), normalize(vec2(1.0, 1.25))));
         if (gCoarse) kerb += 0.012;
         if (kerb < d) { d = kerb; id = KERB; }
         // slabs
@@ -274,9 +274,15 @@ bool march(vec3 o, vec3 v, float reach, out float t, out int id) {
     }
     return true;
 }
-vec3 normalAt(vec3 p, float e) {
-    int id; vec2 k = vec2(1, -1);
-    return normalize(k.xyy * map(p + k.xyy * e, id) + k.yyx * map(p + k.yyx * e, id) + k.yxy * map(p + k.yxy * e, id) + k.xxx * map(p + k.xxx * e, id));
+// How the nearest thing lies at p, and which it is when that is not known yet (id below 0). One place in the text asks for the
+// distance, in a loop no compiler can lay out flat: laid out, the whole street stood in this shader thirteen times (17 s).
+vec3 normalAt(vec3 p, float e, inout int id) {
+    vec3 n = vec3(0.0); int none = min(0, int(u_street_ground.x)), first = id < 0 ? -1 : 0;
+    for (int i = first + none; i < 4; ++i) {
+        vec3 k = i < 0 ? vec3(0.0) : vec3(float(((i + 3) >> 1) & 1), float((i >> 1) & 1), float(i & 1)) * 2.0 - 1.0; int which; float d = map(p + k * e, which);
+        if (i < 0) id = which; else n += k * d;
+    }
+    return normalize(n);
 }
 // ---- what things are made of
 struct Stuff { float soak; vec3 colour; float rough; float f0; vec3 normal; vec3 glow; float film; };   // film: how smooth the water on it lies
@@ -285,9 +291,9 @@ float grain(vec2 p) { if (gCoarse) return 0.2;     // how high a stone stands ou
     for (int i = 0; i < 4; ++i) { vec3 c = cells(p * size + float(i) * 7.3 + 0.35 * vnoise(p * size * 0.6)); r = max(r, high * smoothstep(bare, bare + 0.25, c.z) * (0.3 + 0.7 * fract(c.z * 7.0)) * (1.0 - smoothstep(0.04, 0.46, c.x))); p = mat2(0.8, 0.6, -0.6, 0.8) * p; size *= 1.75; high *= 0.66; }
     return r + 0.06 * vnoise(p * 60.0);
 }
-Stuff stuffAt(vec3 p, int id, float t) {
+Stuff stuffAt(vec3 p, inout int id, float t) {
     Stuff s; s.soak = 1.0; s.glow = vec3(0.0); s.f0 = 0.04; s.film = 0.0;
-    s.normal = gCoarse && (id == ROAD || id == SLAB) ? vec3(0, 1, 0) : normalAt(p, gCoarse ? 0.004 : max(0.0012, 0.0006 * t));
+    s.normal = gCoarse && (id == ROAD || id == SLAB) ? vec3(0, 1, 0) : normalAt(p, gCoarse ? 0.004 : max(0.0012, 0.0006 * t), id);
     vec2 edge = pavement(p.xz);
     float dirt = fbm(p.xz * 1.7 + 4.0);
     if (id == ROAD) {
@@ -314,7 +320,7 @@ Stuff stuffAt(vec3 p, int id, float t) {
         vec3 h = h3(ivec3(c, 2));
         s.colour = mix(vec3(0.27, 0.225, 0.18), vec3(0.19, 0.185, 0.18), h.x) * (0.55 + 0.7 * g) * (0.7 + 0.5 * dirt) * (1.0 - 0.4 * pores);
         if (id == KERB) s.colour = vec3(0.24, 0.225, 0.21) * (0.45 + 0.6 * g + 0.5 * vnoise3(p * 210.0)) * (0.75 + 0.5 * h3(ivec3(int(floor(edge.y / 0.92)), 8, 8)).x);
-        if (id == KERB) s.rough = mix(1.0, s.rough, smoothstep(0.80, 0.98, s.normal.y));
+        if (id == KERB) s.rough = mix(1.0, s.rough, smoothstep(0.86, 0.995, s.normal.y));
         s.colour *= 1.0 - 0.8 * joint; s.f0 *= 1.0 - 0.9 * joint;
         s.normal = normalize(s.normal + 0.16 * (vec3(vnoise3(p * 120.0), vnoise3(p * 120.0 + 31.0), vnoise3(p * 120.0 + 57.0)) - 0.5) / (1.0 + t * t * 0.05));
         s.rough = 0.7; s.rough = mix(s.rough, 1.0, joint); s.normal = normalize(mix(s.normal, vec3(0, 1, 0), 0.75 * joint)); s.film = (1.0 - joint) * 0.9 * smoothstep(0.42, 0.58, fbm(p.xz * 2.2 + 2.0)) * smoothstep(-0.0, 0.2, -edge.x);
@@ -383,7 +389,7 @@ int seenLamp(vec3 o, vec3 v, float t) {
 float coneOf(int k, vec3 p) { vec3 q = LAMP[k].at - p; float s2 = LAMP[k].size * LAMP[k].size / dot(q, q); return s2 / (1.0 + sqrt(1.0 - s2)); }   // 1 - cos
 vec3 tame(vec3 c, float most) { return c * min(1.0, most / max(max(c.x, max(c.y, c.z)), 1e-6)); }      // a rare bright ray held down, its colour kept
 struct Skin { vec3 n; vec3 body; float a, f0, mirror, gloss; };
-float gLive, gReach[LAMPS]; bool gNoLamps = false;
+float gLive, gReach[LAMPS]; bool gNoLamps = false; vec4 gSkin;
 vec3 skinLight(Skin k, vec3 v, vec3 w, out float pdf) {       // what goes from w to the eye, times the cosine
     float nl = dot(k.n, w), nv = max(dot(k.n, -v), 0.02); pdf = 0.0; if (nl <= 0.0) return vec3(0.0);
     vec3 h = normalize(w - v); float nh = max(dot(k.n, h), 1e-4), vh = max(dot(-v, h), 1e-4), d = ggx(nh, k.a);
@@ -394,15 +400,15 @@ const int HOPS = 3;
 float gFar; int gTurn;
 vec3 trace(vec3 o, vec3 v) {
     for (int i = 0; i < LAMPS; ++i) gReach[i] = 0.0; gLive = 0.0;
-    vec3 sum = vec3(0.0), through = vec3(1.0); float from = 0.0;     // the pdf of the way here (0: the eye's own ray)
+    gSkin = vec4(0.0, 0.0, 0.0, 80.0); vec3 sum = vec3(0.0), through = vec3(1.0); float from = 0.0;     // the pdf of the way here (0: the eye's own ray)
     for (int hop = 0; hop < HOPS; ++hop) {
-        float t; int id; bool met; if (hop == 0) { gCoarse = false; met = march(o, v, 80.0, t, id); gFar = met ? t : 80.0; } else { int gid; float tg = groundOn(o, v, gid); met = seek(o, v, min(80.0, tg), t); if (met) map(o + v * t, id); else if (tg < 80.0) { met = true; t = tg; id = gid; } } if (!met) t = 80.0;
+        float t; int id; bool met; if (hop == 0) { gCoarse = false; met = march(o, v, 80.0, t, id); gFar = met ? t : 80.0; } else { int gid; float tg = groundOn(o, v, gid); met = seek(o, v, min(80.0, tg), t); if (met) id = -1; else if (tg < 80.0) { met = true; t = tg; id = gid; } } if (!met) t = 80.0;
         vec3 got = air(o, v, t) * (hop == 0 ? 1.0 : 0.8);
         int k = seenLamp(o, v, t + 0.3);
         if (k >= 0 && !(gNoLamps && hop == 0)) { float pl = 1.0 / (2.0 * PI * coneOf(k, o)); got += LAMP[k].light * clear(length(LAMP[k].at - o)) * (hop == 0 ? min(1.0, 40.0 / max(LAMP[k].light.x, LAMP[k].light.z)) : from / (from + pl)); }
         if (!met && k < 0) got += sky(v);
         Stuff s; vec3 p = o + v * t;
-        if (met) { s = stuffAt(p, id, t); got += s.glow * clear(t); }
+        if (met) { s = stuffAt(p, id, t); got += s.glow * clear(t); if (hop == 0) gSkin = vec4(s.normal.xz, s.film, t); }
         got *= through; if (hop > 0) got = tame(got, 3.0);
         sum += got;
         if (!met || k >= 0 || hop == HOPS - 1) break;
@@ -479,21 +485,18 @@ void main() {
     int first, turn; if (!due(first, turn)) return;
     ivec2 size = ivec2(u_street_size.xy), at = ivec2(gl_GlobalInvocationID.xy) + ivec2(0, first);
     if (at.y >= first + int(u_street_plan.y) || any(greaterThanEqual(at, size))) return;
-    if (turn == 0) {      // the pixel's middle, once: what the water lies on
-        float t; int id; vec3 w = viewRay((vec2(at) + 0.5 - 0.5 * vec2(size)) / float(size.x)); vec4 skin = vec4(0.0, 0.0, 0.0, 80.0);
-        if (march(u_street_eye.xyz, w, 80.0, t, id)) { Stuff s = stuffAt(u_street_eye.xyz + w * t, id, t); skin = vec4(s.normal.xz, s.film, t); }
-        imageStore(uSkin, at, skin);
-    }
     gSeed = mixed(uvec3(at, turn)).x; gTurn = (turn + int(mixed(uvec3(at, 5)).x & 3u)) & 3;
-    vec2 px = (vec2(at) + vec2(rnd(), rnd()) - 0.5 * vec2(size)) / float(size.x);
+    vec2 in_ = vec2(rnd(), rnd()); if (turn == 0) in_ = vec2(0.5);      // the first sample is the pixel's middle: what the water lies on
+    vec2 px = (vec2(at) + in_ - 0.5 * vec2(size)) / float(size.x);
     vec3 v = viewRay(px), side = normalize(cross(vec3(0, 1, 0), v)), over = cross(v, side);
-    float r = sqrt(rnd()) * 0.010, q = rnd() * 2.0 * PI; vec3 off = side * r * cos(q) + over * r * sin(q);      // the lens, sharp at the kerb
+    float r = turn == 0 ? 0.0 : sqrt(rnd()) * 0.010, q = rnd() * 2.0 * PI; vec3 off = side * r * cos(q) + over * r * sin(q);      // the lens, sharp at the kerb
     vec3 aim = v * (3.6 / max(dot(v, viewRay(vec2(0.0))), 0.1)), eye = u_street_eye.xyz + off; v = normalize(aim - off);
     if (turn > 0) {      // the eye's ray starts where the nearest thing round this pixel was
         float near = 1e9; for (int y = -1; y <= 1; ++y) for (int x = -1; x <= 1; ++x) near = min(near, imageLoad(uSkin, clamp(at + ivec2(x, y), ivec2(0), size - 1)).w);
         gFrom = max(0.001, near * 0.985 - 0.03);
     }
     vec3 c = trace(eye, v); if (any(isnan(c)) || any(isinf(c))) c = vec3(0.0);
+    if (turn == 0) imageStore(uSkin, at, gSkin);
     float share = 1.0 / float(turn + 1);
     vec4 light = vec4(c, gLive), a = vec4(gReach[0], gReach[1], gReach[2], gReach[3]) * gLive, b = vec4(gReach[4], gReach[5], gReach[6], gReach[7]) * gLive;
     if (turn > 0) { light = mix(imageLoad(uStreet, at), light, share); a = mix(imageLoad(uReachA, at), a, share); b = mix(imageLoad(uReachB, at), b, share); }
@@ -514,7 +517,7 @@ void main() {{
     vec3 eye = u_street_eye.xyz * vec3(1.0, -1.0, 1.0), c = vec3(0.0); float away = 80.0;
     if (v.y > -0.02) {{
         float t0 = v.y > 1e-3 ? (u_street_eye.y + 0.02) / v.y : 60.0; vec3 o = eye + v * max(t0, 0.0);
-        if (t0 < 60.0) {{ float t; int id; if (march(o, v, 80.0, t, id)) away = t; c = trace(o, v); }} else c = sky(v);
+        if (t0 < 60.0) {{ c = trace(o, v); away = gSkin.w; }} else c = sky(v);
     }}
     if (any(isnan(c)) || any(isinf(c))) c = vec3(0.0);
     vec4 light = vec4(tame(c, 20.0), away); if (turn > 0) light = mix(imageLoad(uMirror, at), light, 1.0 / float(turn + 1));

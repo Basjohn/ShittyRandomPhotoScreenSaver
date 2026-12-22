@@ -2,7 +2,7 @@
 program over records written here. For judging the picture and its cost before the mode is admitted.
 
   python tools/labs/concrete_rain/native_lab.py --size 2560x1440 --samples 96 --out <folder> [--frames 2.3,0.15,0.6 ...]
-A frame is "time,rain,stir". Writes frame_<n>.png and prints what the steps and the frames cost on the GPU."""
+A frame is "time,rain,stir,haze,pour,steam". Writes frame_<n>.png and prints what the steps and the frames cost on the GPU."""
 from __future__ import annotations
 
 import argparse
@@ -22,8 +22,9 @@ def main() -> int:
     ask.add_argument("--size", default="1920x1080")
     ask.add_argument("--samples", type=int, default=96)
     ask.add_argument("--megapixels", type=float, default=0.25, help="how much of the view one step marches")
-    ask.add_argument("--frames", nargs="+", default=["2.3,0.15,0.6"])
+    ask.add_argument("--frames", nargs="+", default=["2.3,0.15,0.6,0.1,0.3,0.6"])
     ask.add_argument("--early", type=int, nargs="*", default=[], help="also a picture after this many samples")
+    ask.add_argument("--cold", nargs="*", default=[], help="packs the driver must compile anew (a number of theirs changed), to time that")
     ask.add_argument("--out", type=Path, required=True)
     args = ask.parse_args()
     size = tuple(int(v) for v in args.size.split("x"))
@@ -49,16 +50,17 @@ def main() -> int:
         print("no Vulkan instance:", made)
         return 1
     with tempfile.TemporaryDirectory() as folder:
-        packs = {name: probe_rings.bake(text, f"concrete_{name}", Path(folder)) for name, text in rain.texts().items()}
+        salt = f"{1013904223 + 2 * (time.time_ns() % 1000003)}u"
+        packs = {name: probe_rings.bake(text.replace("1013904223u", salt) if name in args.cold else text, f"concrete_{name}", Path(folder)) for name, text in rain.texts().items()}
     entries = (("u_street_size", "f64", 4), ("u_street_plan", "f64", 4), ("u_street_eye", "f64", 4), ("u_street_aim", "f64", 4),
-               ("u_street_ground", "f64", 4), ("u_water", "f64", 4), ("u_lamp_levels", "f64", 8), ("u_strikes", "f64", 4 * STRIKES),
+               ("u_street_ground", "f64", 4), ("u_water", "f64", 4), ("u_pour", "f64", 4), ("u_lamp_levels", "f64", 8), ("u_strikes", "f64", 4 * STRIKES),
                ("u_show", "f64", 4), (rain.STEP, "u32", 1), (rain.STREET_GROUPS, "u32", 1), (rain.STREET_GROUPS + "_x", "u32", 1),
                (rain.MIRROR_GROUPS, "u32", 1), (rain.MIRROR_GROUPS + "_x", "u32", 1))
     schema = mesh_buffers.schema("concrete_rain_lab", entries, tuple((name, "at_most", 1024) for name, kind, _n in entries if kind == "u32" and name != rain.STEP),
                                  code=226)
     rows = rain.band_rows(size, args.megapixels)
     record = {**rain.plan_values(size, rows, 1, args.samples), **HOME, "u_street_ground": [1.0, 0.0, 0.0, 0.0], "u_water": [0.0] * 4,
-              "u_lamp_levels": [1.0] * 8, "u_strikes": [0.0] * 4 * STRIKES, "u_show": [0.6, 0.085, 0.0, 0.0], rain.STEP: 0,
+              "u_pour": [0.0] * 4, "u_lamp_levels": [1.0] * 8, "u_strikes": [0.0] * 4 * STRIKES, "u_show": [0.6, 0.085, 0.0, 0.0], rain.STEP: 0,
               rain.STREET_GROUPS + "_x": -(-size[0] // 8), rain.MIRROR_GROUPS + "_x": -(-size[0] // 16)}
     made = rain.program(packs, size)
     spec = SceneSpec("concrete_rain", tuple(made["passes"]), tuple(made["targets"]), (), {}, schema, record, images=made["images"])
@@ -97,12 +99,12 @@ def main() -> int:
         print(f"{size[0]}x{size[1]}: {rows} rows a step, {bands} steps a sample, {step} steps in {took:.1f} s; "
               f"{scene.mode.state().get('last_reason') or 'no complaint'}")
         for n, frame in enumerate(args.frames):
-            when, falls, stir = (float(v) for v in frame.split(","))
+            when, falls, stir, haze, pour, steam = (float(v) for v in frame.split(","))
             for _ in range(30):
-                scene.publish(u_water=[when, falls, stir, 0.0])
+                scene.publish(u_water=[when - 0.5 + _ / 60.0, falls, stir, haze], u_pour=[pour, steam, 0.0, 0.0])
                 scene.mode.update()
                 host.frames(1)
-            picture(f"frame_{n}", u_water=[when, falls, stir, 0.0])
+            picture(f"frame_{n}", u_water=[when, falls, stir, haze], u_pour=[pour, steam, 0.0, 0.0])
         for name, spent in (("marching", marching), ("standing", costs())):
             if spent:
                 spent.sort()
