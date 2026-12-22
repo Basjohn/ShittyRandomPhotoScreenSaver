@@ -410,6 +410,19 @@ def _summary_line(output: str) -> str:
     return lines[-1] if lines else "(no output)"
 
 
+def _interpreter_pid(pid: int) -> int:
+    """The process that runs the tests: a virtual environment's ``python.exe`` on Windows is a small launcher that starts
+    the real interpreter as its only child and waits, so a dump of the process we started shows nothing of a hang (the
+    two dumps kept from 14 and 20 Dec hold the launcher alone)."""
+    import psutil
+    try:
+        name = psutil.Process(pid).name().lower()
+        children = [child for child in psutil.Process(pid).children() if child.name().lower() == name]
+        return children[0].pid if len(children) == 1 else pid
+    except psutil.Error:
+        return pid
+
+
 def _write_windows_timeout_dump(process: subprocess.Popen, path: Path) -> str:
     """Best-effort native thread/stack minidump of a *still-running* pytest child.
 
@@ -429,6 +442,7 @@ def _write_windows_timeout_dump(process: subprocess.Popen, path: Path) -> str:
     # Thread info, unloaded modules, process/thread data: useful for Qt/C++
     # deadlocks without copying all GPU/system memory into a massive dump.
     MINIDUMP_FLAGS = 0x00001000 | 0x00000020 | 0x00000100
+    pid = _interpreter_pid(process.pid)
     kernel = ctypes.WinDLL("kernel32", use_last_error=True)
     dbghelp = ctypes.WinDLL("dbghelp", use_last_error=True)
     kernel.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
@@ -440,19 +454,19 @@ def _write_windows_timeout_dump(process: subprocess.Popen, path: Path) -> str:
                                           ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)
     dbghelp.MiniDumpWriteDump.restype = wintypes.BOOL
     handle = kernel.OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ | PROCESS_DUP_HANDLE,
-                                False, process.pid)
+                                False, pid)
     if not handle:
         return f"Native minidump OpenProcess failed: Win32 {ctypes.get_last_error()}"
     try:
         with path.open("wb") as output:
-            ok = dbghelp.MiniDumpWriteDump(handle, process.pid,
+            ok = dbghelp.MiniDumpWriteDump(handle, pid,
                                             wintypes.HANDLE(msvcrt.get_osfhandle(output.fileno())),
                                             MINIDUMP_FLAGS, None, None, None)
             failure = ctypes.get_last_error() if not ok else 0
         if not ok:
             path.unlink(missing_ok=True)
             return f"Native minidump MiniDumpWriteDump failed: Win32 {failure}"
-        return f"Native minidump saved: {path} ({path.stat().st_size} bytes)"
+        return f"Native minidump of PID {pid} saved: {path} ({path.stat().st_size} bytes)"
     except (OSError, ValueError) as exc:
         path.unlink(missing_ok=True)
         return f"Native minidump unavailable: {type(exc).__name__}: {exc}"
