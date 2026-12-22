@@ -30,6 +30,7 @@ from ui.appearance_selection import (
     toggle_favourite,
 )
 from ui.appearance_theme import AppearanceTheme
+from ui.appearance_user_files import list_chosen_again
 from ui.settings_theme_runtime import apply_settings_border_choice
 from ui.settings_undo import store_step
 from ui.tabs import shared_styles
@@ -182,11 +183,16 @@ class ThemesTab(QWidget):
         self._loading = True
         try:
             self.theme_list.clear()
-            for entry in self._catalog.entries:
+            for entry in (*self._catalog.entries, *self._chosen_set_aside()):
                 self._add_row(entry.theme_id, entry.theme, _row_tip(entry))
         finally:
             self._loading = False
         self._follow_store()
+
+    def _chosen_set_aside(self) -> list[AppearanceEntry]:
+        """The version of a theme that was replaced elsewhere and is still the choice here: it has a row like any other."""
+        chosen = read_appearance_state(self._settings).selected_id
+        return [entry for entry in self._catalog.set_aside if entry.theme_id == chosen]
 
     def _add_row(self, theme_id: str, theme: AppearanceTheme, tip: str) -> None:
         item = QListWidgetItem(theme.name)
@@ -269,13 +275,20 @@ class ThemesTab(QWidget):
     def _on_store_changed(self, key, _value) -> None:
         if notice_touches(key, WIDGETS_BORDERS_KEY) or notice_touches(key, SETTINGS_BORDERS_KEY):
             self._sync_border_buttons()
-        if key == APPEARANCE_ROOT:                        # a colour edit on the Widgets page wrote the working copy
-            self._follow_store()
+        if key == APPEARANCE_ROOT:          # a colour edit on the Widgets page wrote the working copy, or the Studio saved
+            if not self.follow_catalogue():
+                self._follow_store()
 
     def load_from_settings(self) -> None:
         """The Reset, Import and Undo edge; the dialog has already made the active theme follow the store."""
         self._sync_border_buttons()
-        if get_current_appearance_catalog() is not self._catalog:       # an import brought a theme file with it
-            self._populate()
-        else:
+        list_chosen_again(self._settings)                 # back to the version before a save in the Theme Studio
+        if not self.follow_catalogue():
             self._follow_store()
+
+    def follow_catalogue(self) -> bool:
+        """Show the themes there are now, if an import or the Theme Studio brought or replaced one; whether it did."""
+        if get_current_appearance_catalog() is self._catalog:
+            return False
+        self._populate()
+        return True

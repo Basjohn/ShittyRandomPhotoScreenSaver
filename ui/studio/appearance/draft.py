@@ -5,6 +5,7 @@ whatever it resolves to. A user's own Style Override is not in it at all.
 
 Values are flat, one key a role, in the plain form the edit session (``ui.studio.session``) compares and keeps:
 
+* ``theme_id`` - which document the draft is of
 * ``name``
 * ``settings.backdrop`` - ``{"mode", "tint"}``
 * ``settings.colors.<role>``, ``widgets.colors.<role>`` - ``[r, g, b, a]``
@@ -27,9 +28,10 @@ from ui.settings_theme_spec import (
 from ui.widget_theme_spec import WIDGET_THEME_CORE_COLOR_ROLES
 from ui.widget_visual_roles import WIDGET_THEME_OPTIONAL_COLOR_ROLES
 
+ID: Final = "theme_id"
 NAME: Final = "name"
 BACKDROP: Final = "settings.backdrop"
-#: The kinds of value a key holds, by its first two words (``name`` and ``settings.backdrop`` are their own).
+#: The kinds of value a key holds, by its first two words (``theme_id``, ``name`` and ``settings.backdrop`` are their own).
 COLOURS: Final = ("settings.colors", "widgets.colors")
 SHADOWS: Final = "settings.shadows"
 GRADIENTS: Final = "settings.gradients"
@@ -39,7 +41,7 @@ _SHADOW_NUMBERS: Final = ("blur_radius", "offset_x", "offset_y", "disabled_alpha
 
 def split_key(key: str) -> tuple[str, str]:
     """``widgets.colors.card.fill`` -> (``widgets.colors``, ``card.fill``); a key without a role is its own kind."""
-    if key in (NAME, BACKDROP):
+    if key in (ID, NAME, BACKDROP):
         return key, ""
     scope, kind, role = key.split(".", 2)
     return f"{scope}.{kind}", role
@@ -51,7 +53,7 @@ def _all_keys() -> frozenset[str]:
         "settings.colors": reference.colors, SHADOWS: reference.shadows, GRADIENTS: reference.gradients,
         "widgets.colors": (*WIDGET_THEME_CORE_COLOR_ROLES, *WIDGET_THEME_OPTIONAL_COLOR_ROLES), **ROLES,
     }
-    return frozenset((NAME, BACKDROP, *(f"{kind}.{role}" for kind, roles in names.items() for role in roles)))
+    return frozenset((ID, NAME, BACKDROP, *(f"{kind}.{role}" for kind, roles in names.items() for role in roles)))
 
 
 KEYS: Final[frozenset[str]] = _all_keys()
@@ -99,8 +101,8 @@ def admit_value(key: str, value: Any) -> Any:
             raise ValueError("every theme says this one itself; there is nothing to inherit from")
         return None
     kind, role = split_key(key)
-    if key == NAME:
-        return expect_text(value, NAME)
+    if key in (ID, NAME):
+        return expect_text(value, key)
     if key == BACKDROP:
         style = _backdrop(value)
         return {"mode": style.mode, "tint": style.tint.as_list()}
@@ -119,7 +121,7 @@ def draft_values(theme: AppearanceTheme) -> dict[str, Any]:
     """``theme`` as one value a key; what it does not say is ``None``."""
     settings, widgets = theme.settings, theme.widgets
     values: dict[str, Any] = dict.fromkeys(KEYS)
-    values[NAME] = theme.name
+    values[ID], values[NAME] = theme.theme_id, theme.name
     values[BACKDROP] = {"mode": settings.backdrop.mode, "tint": settings.backdrop.tint.as_list()}
     for kind, colours in (("settings.colors", settings.colors), ("widgets.colors", widgets.colors)):
         values.update((f"{kind}.{role}", colour.as_list()) for role, colour in colours.items())
@@ -131,11 +133,11 @@ def draft_values(theme: AppearanceTheme) -> dict[str, Any]:
     return values
 
 
-def draft_theme(values: Mapping[str, Any], theme_id: str) -> AppearanceTheme:
+def draft_theme(values: Mapping[str, Any]) -> AppearanceTheme:
     """The document ``values`` say, admitted whole as a theme file is."""
     parts: dict[str, dict[str, Any]] = {kind: {} for kind in (*COLOURS, SHADOWS, GRADIENTS, *ROLES)}
     for key, value in values.items():
-        if value is None or key in (NAME, BACKDROP):
+        if value is None or key in (ID, NAME, BACKDROP):
             continue
         kind, role = split_key(key)
         if kind in COLOURS:
@@ -148,7 +150,7 @@ def draft_theme(values: Mapping[str, Any], theme_id: str) -> AppearanceTheme:
             value = tuple(value)
         parts[kind][role] = value
     return AppearanceTheme(
-        theme_id=theme_id, name=values[NAME],
+        theme_id=values[ID], name=values[NAME],
         settings=SettingsScope(backdrop=_backdrop(values[BACKDROP]), colors=parts["settings.colors"],
                                shadows=parts[SHADOWS], gradients=parts[GRADIENTS], roles=parts["settings.roles"]),
         widgets=WidgetScope(colors=parts["widgets.colors"], roles=parts["widgets.roles"]))
@@ -179,7 +181,6 @@ class DraftStore:
     """The edit session's store: the draft itself, in memory. Nothing is written until the user saves."""
 
     def __init__(self, theme: AppearanceTheme) -> None:
-        self.theme_id = theme.theme_id
         self._values = draft_values(theme)
 
     def snapshot(self) -> dict[str, Any]:
@@ -193,5 +194,5 @@ class DraftStore:
         return str(self._values[NAME])
 
 
-__all__ = ["BACKDROP", "COLOURS", "DraftFields", "DraftStore", "GRADIENTS", "KEYS", "NAME", "ROLES", "SHADOWS", "SPARSE",
+__all__ = ["BACKDROP", "COLOURS", "DraftFields", "DraftStore", "GRADIENTS", "ID", "KEYS", "NAME", "ROLES", "SHADOWS", "SPARSE",
            "admit_value", "draft_theme", "draft_values", "split_key"]

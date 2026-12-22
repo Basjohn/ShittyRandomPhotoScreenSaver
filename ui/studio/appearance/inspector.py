@@ -11,7 +11,7 @@ from collections.abc import Iterable, Mapping
 from typing import Any, Final
 
 from ui.studio.appearance.colour_sets import ColourUse, Rgb, colour_sets, colour_uses, recoloured
-from ui.studio.appearance.draft import NAME, SPARSE
+from ui.studio.appearance.draft import ID, NAME, SPARSE
 from ui.studio.appearance.own_styles import OwnStyle
 from ui.studio.appearance.part_fields import (
     GRADIENT_STOPS_MOST, argb_text, controls, edited, has_picker, hex_text, parse_hex, shown, summary, swatches,
@@ -112,7 +112,7 @@ class PartsPanel:
 
     def touched(self, keys: frozenset[str]) -> frozenset[str]:
         """The part rows an edit of ``keys`` may have changed."""
-        return affected(keys - {NAME})
+        return affected(keys - {ID, NAME})
 
     def toggle(self, bucket_id: str) -> None:
         self.open ^= {bucket_id}

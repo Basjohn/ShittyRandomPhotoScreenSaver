@@ -115,7 +115,7 @@ class StudioEditSession:
 
     @property
     def baseline_values(self) -> dict[str, Any]:
-        """The canonical values the session opened with (reversible starting points use these)."""
+        """The canonical values the session opened with, or last saved whole (reversible starting points use these)."""
         return self._baseline
 
     def accept_saved_values(self, values: Mapping[str, Any]) -> None:
@@ -123,6 +123,13 @@ class StudioEditSession:
         for key, value in values.items():
             if key in self._schema.keys:
                 self._committed[key] = deepcopy(value)
+        self._changed("saved")
+
+    def mark_saved(self, values: Mapping[str, Any]) -> None:
+        """The committed state was saved whole, with ``values`` as the save made them (a name, an ID): ``dirty``, Revert and
+        Original measure from it from now on. The history stays, so an Undo past the save is an edit of what was saved."""
+        self._committed.update(deepcopy(dict(values)))
+        self._baseline = deepcopy(self._committed)
         self._changed("saved")
 
     def set_many(self, changes: dict[Path, Any], label: str) -> bool:
@@ -138,7 +145,7 @@ class StudioEditSession:
 
     @property
     def dirty(self) -> bool:
-        """The canonical state differs from what the session opened with."""
+        """The canonical state differs from what the session opened with (``mark_saved``: from what was last saved)."""
         return bool(self.changed_keys)
 
     @property
@@ -256,7 +263,7 @@ class StudioEditSession:
         return True
 
     def revert_all(self) -> bool:
-        """Restore the opening snapshot as one undoable action."""
+        """Restore the baseline as one undoable action."""
         self.cancel_gesture()
         before = {key: deepcopy(self._committed[key]) for key in self.changed_keys}
         if not before:
@@ -269,7 +276,7 @@ class StudioEditSession:
         return True
 
     def reset_property(self, path: Path, label: str) -> bool:
-        """Restore one value to the opening snapshot (explicit, scoped reset)."""
+        """Restore one value to the baseline (explicit, scoped reset)."""
         return self.set(path, read_path(self._baseline, path), label)
 
     # ------------------------------------------------------------ plumbing

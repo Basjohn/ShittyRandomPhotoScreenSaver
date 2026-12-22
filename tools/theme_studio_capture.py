@@ -26,6 +26,7 @@ from pathlib import Path
 import sys
 import tempfile
 import time
+from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -133,6 +134,7 @@ def capture(output: Path, *, theme, chrome, views: list[tuple[str, ...]], dpr: f
     from ui.studio.appearance.controller import AppearanceController
     from ui.studio.appearance.settings_link import preview_link_for
     from ui.studio.appearance.surface import HiddenAppearanceSurface
+    from ui.studio.appearance.theme_files import ThemeFiles
     from ui.studio.theme import studio_theme
 
     settings = SettingsManager(application="theme-studio-capture", storage_base_dir=profile)
@@ -149,7 +151,7 @@ def capture(output: Path, *, theme, chrome, views: list[tuple[str, ...]], dpr: f
         return HiddenAppearanceSurface(controller, size=size, dpr=dpr, present_on_show=False, transparent=True)
 
     controller = AppearanceController(theme, NoPresence(), factory, make_link=lambda: preview_link_for(settings),
-                                      origin="Comes With SRPSS", theme_provider=studio_theme)
+                                      files=ThemeFiles(SimpleNamespace(_settings=settings)), theme_provider=studio_theme)
     failures: list[str] = []
     controller.failed.connect(failures.append)
     if not controller.open():
@@ -242,10 +244,11 @@ def main() -> int:
 
     app = QApplication([sys.argv[0]])
     start_tool_backend()
-    from ui.appearance_catalog import AppearanceFolders, build_appearance_catalog
+    from ui.appearance_catalog import AppearanceFolders, build_appearance_catalog, set_current_appearance_catalog
 
     with tempfile.TemporaryDirectory(prefix="theme_studio_capture_", ignore_cleanup_errors=True) as folder:
         catalog = build_appearance_catalog(AppearanceFolders(ROOT / "themes"))
+        set_current_appearance_catalog(catalog)
         views = [tuple(view.strip().split("/")) for view in args.views.split(",")]
         width, height = (int(part) for part in args.size.lower().split("x"))
         for opening in range(1, args.openings + 1):         # a second one finds the first one's compiled shaders

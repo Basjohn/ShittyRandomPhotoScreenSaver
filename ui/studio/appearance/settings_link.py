@@ -1,24 +1,11 @@
 """The Theme Studio from the Themes page: what it edits, where its preview keeps its files, and the way back.
 
 Opening and closing it writes nothing: it starts on the document the stored choice draws (``resolve_stored_appearance``),
-and the active theme stays the stored one throughout.
+and the active theme stays the stored one until the user saves (``theme_files``).
 """
 from __future__ import annotations
 
 from typing import Any
-
-from ui.appearance_catalog import CUSTOM_APPEARANCE_ID
-
-
-def _origin(theme_id: str) -> str:
-    from ui.appearance_catalog import get_current_appearance_catalog
-
-    if theme_id == CUSTOM_APPEARANCE_ID:
-        return "Your Edited Copy"
-    entry = get_current_appearance_catalog().entry_by_id(theme_id)
-    if entry is None:
-        return ""
-    return "Built Into SRPSS" if entry.is_builtin else "Your Own Theme" if entry.user_owned else "Comes With SRPSS"
 
 
 def preview_link_for(settings: Any):
@@ -38,6 +25,7 @@ def open_theme_studio(page, *, surface_factory=None, presence=None, make_link=No
     from ui.appearance_selection import resolve_stored_appearance
     from ui.studio.appearance.controller import AppearanceController
     from ui.studio.appearance.own_styles import own_styles
+    from ui.studio.appearance.theme_files import ThemeFiles
     from ui.studio.settings_entry import open_from_settings, settings_anchor, settings_motion, settings_presence
     from ui.studio.theme import studio_theme
 
@@ -53,7 +41,7 @@ def open_theme_studio(page, *, surface_factory=None, presence=None, make_link=No
         surface_factory = lambda controller: AppearanceWindowSurface(controller, anchor=anchor)  # noqa: E731
     theme = resolve_stored_appearance(settings).theme
     controller = AppearanceController(
-        theme, presence or settings_presence(page), surface_factory, origin=_origin(theme.theme_id),
+        theme, presence or settings_presence(page, refresh=page.follow_catalogue), surface_factory, files=ThemeFiles(page),
         styles=own_styles(settings.get("widgets"), settings.get("ui")),
         make_link=make_link or (lambda: preview_link_for(settings)), theme_provider=studio_theme,
         motion=settings_motion(settings))

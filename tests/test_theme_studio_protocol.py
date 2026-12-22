@@ -88,7 +88,7 @@ def test_a_view_that_cannot_be_drawn_is_refused_before_anything_draws(wrong):
 
 def test_a_theme_becomes_a_draft_and_back_unchanged():
     theme = a_theme(**{"card.corners": 0.0, "media.card.corners": (1.0, 2.0, 3.0, 4.0), "card.guard": False})
-    again = d.draft_theme(d.draft_values(theme), theme.theme_id)
+    again = d.draft_theme(d.draft_values(theme))
     assert again == theme
     assert appearance_from_payload(appearance_to_payload(again)) == theme
 
@@ -131,7 +131,7 @@ def test_a_tinted_material_never_loses_its_tint():
     assert session.get((d.BACKDROP, "tint"))[3] > 0
     session.set((d.BACKDROP, "tint"), [9, 9, 9, 0], "Window Tint")
     assert session.get((d.BACKDROP, "tint"))[3] > 0
-    d.draft_theme(session.values, "studio-test")                     # still a theme
+    d.draft_theme(session.values)                     # still a theme
 
 
 def test_every_role_a_theme_can_hold_is_in_the_draft():

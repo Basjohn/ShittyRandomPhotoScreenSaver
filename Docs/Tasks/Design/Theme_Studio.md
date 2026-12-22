@@ -104,6 +104,29 @@ resolver and two production projections remain authoritative. Keep future player
 
 ## 4. Save, cancel and exchange
 
+**What each does (22 Dec).** A user document's ID is the hash of its content, so a saved theme is never written over: a
+save is a new file and a new selection, which the outer Undo, Revert Changes and the saver's own renewal already follow.
+
+| The draft is of | Save | Save As New Theme |
+|---|---|---|
+| a shipped or the built-in theme, or a file just imported | asks for a name, becomes a theme of the user's own | the same |
+| the working copy (`custom`) | the same, and the working copy it was made from is no longer kept | the working copy stays |
+| a theme of the user's own | the new version takes its place in the list, its name and its star | asks for a name; the old one stays |
+
+- The version a save replaces is **set aside**, not deleted: `themes/set_aside/` keeps it, because Undo and Revert
+  Changes in Settings, the other product (saver and Dashboard share the folder, each with its own selection) and an
+  older snapshot may still name it. It resolves by its ID, is listed only while it is the selection, and an Undo or a
+  revert that selects it puts it back in the list.
+- File, selection and rollback are one: the file is written and read back, then the choice is stored in one write (one
+  Undo step in Settings), then the old version is set aside. A failure before the last step removes the new file again,
+  leaves the selection and the active theme as they were, and the draft stays open and modified.
+- After a save the Studio goes on with what was saved: Modified and Revert measure from there, the edit history stays.
+- **Close with unsaved changes** asks: Save, Discard or Keep Editing. When nobody can be asked (quit, Settings gone, a
+  lost window) the draft is kept as a theme of its own, "<name> (unsaved)", and nothing is selected.
+- **Export** writes the draft as it stands, never into SRPSS's own theme folders. **Import** reads a file through the
+  production loader into the draft as one undoable edit: nothing is selected or saved until the user saves, and a save
+  then always asks for a name.
+
 - [ ] Validate and serialize through the same M4 IO used at startup. Protect built-ins and personal files.
   Stage an editable user result through the existing Settings transaction. Define file publication, selection
   and rollback together so failed Save leaves the draft recoverable and outer Settings revert restores the

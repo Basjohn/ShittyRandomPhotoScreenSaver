@@ -10,6 +10,7 @@ from typing import Any
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from ui.studio.appearance.colour_sets import colour_sets
+from ui.studio.appearance.draft import NAME
 from ui.studio.appearance.inspector import ColoursPanel, PartsPanel, palette
 from ui.studio.appearance.part_fields import parse_hex
 from ui.studio.appearance.parts import PARTS, state_of
@@ -60,7 +61,50 @@ class AppearanceBridge(EditorBridge):
         return "Theme Studio"
 
     themeName = Property(str, lambda self: self._c.theme_name, notify=draftChanged)
-    themeOrigin = Property(str, lambda self: self._c.origin, constant=True)
+    themeOrigin = Property(str, lambda self: self._c.files.origin(self._c.theme_id), notify=draftChanged)
+    canSave = Property(bool, lambda self: self._c.can_save, notify=draftChanged)
+    saveText = Property(str, lambda self: self._save_text(), notify=draftChanged)
+
+    def revert_text(self) -> str:
+        return "Revert: everything as it was last saved (undoable)"
+
+    def modified_text(self) -> str:
+        return "Modified since it was last saved"
+
+    def _save_text(self) -> str:
+        """What Save does with this draft, for its tooltip."""
+        if not self._c.can_save:
+            return "Nothing to save"
+        if self._c.files.is_own(self._c.theme_id):
+            return "Save your theme and use it (Ctrl+S). Undo in Settings returns to the version before."
+        return "Save as a theme of your own and use it (Ctrl+S). The one it was made from stays as it is."
+
+    # what the user does with the whole theme ----------------------------------------------------------------------------------
+    @Slot()
+    @attached
+    def save(self) -> None:
+        if self._c.can_save:
+            self._c.save()
+
+    @Slot()
+    @attached
+    def saveAsNew(self) -> None:
+        self._c.save(as_new=True)
+
+    @Slot()
+    @attached
+    def exportTheme(self) -> None:
+        self._c.export_theme()
+
+    @Slot()
+    @attached
+    def importTheme(self) -> None:
+        self._c.import_theme()
+
+    @Slot(str)
+    @attached
+    def renameTheme(self, name: str) -> None:
+        self._guard(lambda: self._c.session.set((NAME,), name, "Name"))
 
     def on_session_changed(self, reason: str) -> None:
         if reason == "preview":

@@ -219,7 +219,7 @@ def _build_host(start: Mapping[str, Any]) -> Any:
 
             owner = preview_view(request.view).owner
             surface = self._built(owner)
-            slow = surface.apply_theme(draft_theme(values, "searched"))
+            slow = surface.apply_theme(draft_theme(values))
             self._drawn_theme[owner] = -1                   # the next frame of it is drawn with the draft again
             slow |= surface.show_page(request) and surface.COMES_IN_SLOWLY
             yield

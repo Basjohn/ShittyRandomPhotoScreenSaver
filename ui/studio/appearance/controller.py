@@ -2,24 +2,28 @@
 
 How the window opens, reveals, fails, closes and retires is ``ui.studio.editor_controller.EditorController``'s. This
 class edits one ``AppearanceTheme`` (``draft``), keeps the stage's picture up to date (``preview_link``) and touches
-neither the active theme nor any stored setting: the Settings window behind it keeps the look it has.
+neither the active theme nor any stored setting, until the user saves: the Settings window behind it keeps the look it
+has. What a save, an export and an import do and ask is ``files``' (``theme_files.ThemeFiles``).
 """
 from __future__ import annotations
 
-from typing import Any, Callable, Mapping
+from contextlib import contextmanager
+from typing import Any, Callable, Iterator, Mapping
 
 from PySide6.QtCore import QSize
 from PySide6.QtGui import QImage
 from PySide6.QtQuick import QQuickImageProvider
 
 from core.logging.logger import get_logger
+from ui.appearance_catalog import CUSTOM_APPEARANCE_ID
 from ui.appearance_theme import AppearanceTheme, appearance_to_payload
 from ui.studio.appearance.bridge import AppearanceBridge
-from ui.studio.appearance.draft import NAME, DraftFields, DraftStore, draft_theme
+from ui.studio.appearance.draft import ID, NAME, DraftFields, DraftStore, draft_theme, draft_values
 from ui.studio.appearance.locator import Locator
 from ui.studio.appearance.own_styles import OwnStyle
 from ui.studio.appearance.preview_link import PreviewFrame, PreviewLink, end_all
 from ui.studio.appearance.preview_views import preview_view
+from ui.studio.appearance.theme_files import DISCARD, SAVE, ThemeFiles
 from ui.studio.editor_controller import EditorController
 from ui.studio.session import StudioEditSession
 
@@ -49,14 +53,16 @@ class StageImages(QQuickImageProvider):
 
 
 class AppearanceController(EditorController):
-    """One theme's authoring session. ``make_link``: a new, unstarted ``PreviewLink``. ``origin``: what the theme is, in
-    a few words, for the header. ``styles``: where this user's Style Overrides stand over a theme (``own_styles``)."""
+    """One theme's authoring session. ``make_link``: a new, unstarted ``PreviewLink``. ``files``: the profile's themes.
+    ``styles``: where this user's Style Overrides stand over a theme (``own_styles``)."""
 
     def __init__(self, theme: AppearanceTheme, presence, surface_factory, *, make_link: Callable[[], PreviewLink],
-                 origin: str = "", styles: Mapping[str, tuple[OwnStyle, ...]] | None = None, theme_provider: Callable[[], Mapping[str, str]] | None = None, motion=None) -> None:
+                 files: ThemeFiles, styles: Mapping[str, tuple[OwnStyle, ...]] | None = None,
+                 theme_provider: Callable[[], Mapping[str, str]] | None = None, motion=None) -> None:
         super().__init__(presence, surface_factory, theme_provider=theme_provider, motion=motion)
         self._theme = theme
-        self.origin = origin
+        self.files = files
+        self._asking = False                                # a question or a file dialog is up
         self.styles = styles or {}
         self._make_link = make_link
         self.link: PreviewLink | None = None
@@ -67,7 +73,12 @@ class AppearanceController(EditorController):
         self._sent: dict[str, Any] | None = None            # the draft's values as the preview was last given them
 
     def subject(self) -> str:
-        return f"theme={self._theme.theme_id}"
+        return f"theme={self._theme.theme_id if self.session is None else self.theme_id}"
+
+    @property
+    def theme_id(self) -> str:
+        """The document the draft is of (an import makes it another one, its undo brings the first back)."""
+        return str(self.session.get((ID,)))
 
     @property
     def theme_name(self) -> str:
@@ -75,7 +86,7 @@ class AppearanceController(EditorController):
 
     def draft(self) -> AppearanceTheme:
         """The draft as it is now, the gesture in hand included."""
-        return draft_theme(self.session.values, self._theme.theme_id)
+        return draft_theme(self.session.values)
 
     # the session -----------------------------------------------------------------------------------------------------------
     def _build_session(self) -> None:
@@ -211,6 +222,71 @@ class AppearanceController(EditorController):
             self._disconnect(((link.frame, self._on_frame_arrived), (link.found, self.locator.on_found),
                               (link.refused, self._on_refused), (link.lost, self._on_lost)))
         return link
+
+    # save, export, import ------------------------------------------------------------------------------------------------------
+    @property
+    def can_save(self) -> bool:
+        return self.session.dirty or self.theme_id == CUSTOM_APPEARANCE_ID
+
+    @contextmanager
+    def _asked(self) -> Iterator[bool]:
+        """Something that may ask the user: whether it may go ahead. The edit in hand is ended first, and while one question
+        is up there is no second. A question runs an event loop, so the session can be over when it returns."""
+        if self._asking or self.state != "presented":
+            yield False
+            return
+        self.bridge.apply_pending_previews()
+        self.session.end_gesture()
+        self._asking = True
+        try:
+            yield True
+        finally:
+            self._asking = False
+
+    def save(self, *, as_new: bool = False) -> bool:
+        """Save the draft; the Studio goes on with what was saved. False: nothing was (the user knows why)."""
+        with self._asked() as may:
+            saved = self.files.save(self.draft(), as_new=as_new) if may else None
+        if saved is None:
+            return False
+        if self.state == "presented":
+            self.session.mark_saved({ID: saved.theme_id, NAME: saved.name})
+            self.bridge.notify(f"Saved {saved.name}.")
+        return True
+
+    def export_theme(self) -> None:
+        with self._asked() as may:
+            path = self.files.export(self.draft()) if may else None
+        if path is not None and self.state == "presented":
+            self.bridge.notify(f"Exported to {path.name}.")
+
+    def import_theme(self) -> None:
+        """A theme out of a file becomes the draft, as one edit: Undo brings back what was there."""
+        with self._asked() as may:
+            theme = self.files.open_file() if may else None
+        if theme is not None and self.state == "presented":
+            self.session.set_many({(key,): value for key, value in draft_values(theme).items()}, f"Import {theme.name}")
+            self.bridge.notify(f"Imported {theme.name}. Save keeps it as a theme of your own; Undo takes it back.")
+
+    def settle_draft(self, *, interactive: bool) -> bool:
+        session = self.session
+        if session is None:
+            return True
+        session.cancel_gesture()                                # an unfinished drag is not an edit
+        if not session.dirty:
+            return True
+        if interactive:
+            try:
+                with self._asked() as may:
+                    answer = self.files.ask_unsaved(self.theme_name) if may else None
+                return self.save() if answer == SAVE else answer == DISCARD
+            except Exception:
+                logger.exception("[THEME_STUDIO] the user could not be asked about unsaved edits")
+        try:
+            self.files.keep_unsaved(self.draft())
+        except Exception:
+            logger.exception("[THEME_STUDIO] unsaved edits could not be kept")
+        return True                                             # never a Studio nobody can close
 
     # the end ---------------------------------------------------------------------------------------------------------------------
     def _stop_work(self) -> None:

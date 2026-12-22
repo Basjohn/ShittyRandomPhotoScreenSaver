@@ -30,10 +30,25 @@ PILL = "settings.shadows.button.pill"
 GROOVE = "settings.gradients.slider.groove.surface"
 
 
+class NoFiles:
+    """The profile's themes for a Studio that saves nothing."""
+
+    def origin(self, _theme_id) -> str:
+        return ""
+
+    def is_own(self, _theme_id) -> bool:
+        return False
+
+    def keep_unsaved(self, _theme) -> None:
+        pass
+
+
 class Desk:
     """What the bridge needs of its controller."""
 
-    origin = theme_name = ""
+    theme_id = theme_name = ""
+    can_save = False
+    files = NoFiles()
     surface = None
 
     def __init__(self, theme, styles=None) -> None:
@@ -74,7 +89,7 @@ def rows(bridge, kind: str) -> dict[str, dict]:
 # the parts --------------------------------------------------------------------------------------------------------------------
 
 def test_every_part_of_a_theme_is_listed_once_under_a_name_of_its_own():
-    assert set(PARTS) == d.KEYS - {d.NAME} - WITHOUT_EFFECT
+    assert set(PARTS) == d.KEYS - {d.ID, d.NAME} - WITHOUT_EFFECT
     assert WITHOUT_EFFECT < d.KEYS and set(ELSEWHERE) < set(PARTS)
     named = [(part.bucket.bucket_id, part.group, part.title) for part in PARTS.values()]
     assert len(set(named)) == len(named)
@@ -483,7 +498,7 @@ def shell(qt_app, monkeypatch):
             return lambda *_a, **_k: None
 
     controller = AppearanceController(theme, Presence(), lambda owner: HiddenAppearanceSurface(owner, size=(1400, 800)),
-                                      make_link=StandInLink)
+                                      make_link=StandInLink, files=NoFiles())
     controller.open()
 
     class Shell:

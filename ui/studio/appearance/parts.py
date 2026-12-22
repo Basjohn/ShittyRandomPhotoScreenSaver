@@ -13,7 +13,7 @@ from types import MappingProxyType
 from typing import Any, Final
 
 from ui.appearance_roles import DEFAULT_SETTINGS_VALUES, DEFAULT_WIDGET_VALUES
-from ui.studio.appearance.draft import BACKDROP, COLOURS, GRADIENTS, KEYS, NAME, ROLES, SHADOWS, SPARSE, split_key
+from ui.studio.appearance.draft import BACKDROP, COLOURS, GRADIENTS, ID, KEYS, NAME, ROLES, SHADOWS, SPARSE, split_key
 from ui.studio.appearance.preview_views import DISABLED, HOVER, PRESSED, REST
 from ui.widget_visual_roles import WIDGET_VISUAL_ROLE_PARENTS
 
@@ -247,7 +247,7 @@ def _all_parts() -> dict[str, Part]:
         for start, group in starts.items():
             places[f"{scope}.{start}"] = (at, groups.index(group), bucket, group)
     found = []
-    for key in KEYS - {NAME} - WITHOUT_EFFECT:
+    for key in KEYS - {ID, NAME} - WITHOUT_EFFECT:
         start = key
         while start not in places:
             start, dot, _ = start.rpartition(".")

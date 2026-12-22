@@ -9,12 +9,20 @@ EditorShell {
     titleText: "SRPSS THEME STUDIO"
     titleIcon: "palette"
 
+    // A value being typed is entered first. A question may follow, so never from inside a handler.
+    function save(asNew) {
+        shell.forceActiveFocus()
+        Qt.callLater(asNew ? studio.saveAsNew : studio.save)
+    }
+
     Keys.onPressed: function(event) {
         if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Z) {
             if (event.modifiers & Qt.ShiftModifier) studio.redo(); else studio.undo()
             event.accepted = true
         } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Y) {
             studio.redo(); event.accepted = true
+        } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_S) {
+            shell.save((event.modifiers & Qt.ShiftModifier) !== 0); event.accepted = true
         } else if (event.key === Qt.Key_F1 || event.key === Qt.Key_Question) {
             help.open = !help.open; event.accepted = true
         } else if (event.key === Qt.Key_Escape && help.open) {
@@ -50,9 +58,76 @@ EditorShell {
             anchors.right: actions.left; anchors.rightMargin: 18
             anchors.verticalCenter: parent.verticalCenter
             spacing: 12
-            Text { id: themeName; objectName: "themeName"; text: studio.themeName; color: shell.cText; font.pixelSize: 19
-                   width: Math.min(implicitWidth, parent.width - origin.width - 12); elide: Text.ElideRight
-                   anchors.verticalCenter: parent.verticalCenter }
+            MenuPill {
+                id: themePill
+                objectName: "themePill"
+                anchors.verticalCenter: parent.verticalCenter
+                text: studio.themeName; textSize: 17
+                widest: parent.width - origin.width - 12
+                menu: themeMenu
+                tip: "Rename this theme, save it as a new one, or bring one in from a file"
+                Accessible.name: "Theme: " + studio.themeName
+                StudioMenu {
+                    id: themeMenu
+                    objectName: "themeMenu"
+                    width: Math.max(themePill.width, 300)
+                    onOpened: { nameInput.text = studio.themeName; nameInput.forceActiveFocus(); nameInput.selectAll() }
+                    onAboutToHide: nameInput.keep()
+                    contentItem: Column {
+                        spacing: 4
+                        Row {
+                            leftPadding: 8; bottomPadding: 2; spacing: 10
+                            Text { text: "Name"; color: shell.cDim; font.pixelSize: shell.fontBase - 1
+                                   height: 28; verticalAlignment: Text.AlignVCenter }
+                            Rectangle {
+                                width: themeMenu.availableWidth - x - 4; height: 28; radius: 4
+                                color: shell.cInput; border.width: 1
+                                border.color: nameInput.activeFocus ? shell.cAccent : shell.cOutlineSoft
+                                clip: true
+                                TextInput {
+                                    id: nameInput
+                                    objectName: "themeNameInput"
+                                    anchors.fill: parent; anchors.leftMargin: 8; anchors.rightMargin: 8
+                                    verticalAlignment: TextInput.AlignVCenter
+                                    color: shell.cText; font.pixelSize: shell.fontBase
+                                    maximumLength: 60; selectByMouse: true; clip: true
+                                    Accessible.name: "Theme Name"
+                                    function keep() {
+                                        var said = text.trim()
+                                        if (said !== "" && said !== studio.themeName) studio.renameTheme(said)
+                                        text = studio.themeName
+                                    }
+                                    onAccepted: themeMenu.close()
+                                    Keys.onEscapePressed: { text = studio.themeName; themeMenu.close() }
+                                }
+                            }
+                        }
+                        Rectangle { width: themeMenu.availableWidth; height: 1; color: shell.cOutline }
+                        Repeater {
+                            model: [
+                                { key: "new", label: "Save As New Theme…", icon: "copy",
+                                  tip: "Save what you see as another theme of your own and use it (Ctrl+Shift+S). This one stays as it is." },
+                                { key: "export", label: "Export to a File…", icon: "upload",
+                                  tip: "Write the theme as you see it to a file, to keep or to share." },
+                                { key: "import", label: "Import From a File…", icon: "download",
+                                  tip: "Edit a theme somebody gave you. Nothing is saved or used until you save it; Undo takes it back." }
+                            ]
+                            delegate: MenuAction {
+                                objectName: "themeAction"
+                                property string actionKey: modelData.key
+                                width: themeMenu.availableWidth
+                                text: modelData.label; icon: modelData.icon; tip: modelData.tip
+                                onPicked: {
+                                    themeMenu.close()
+                                    if (modelData.key === "new") shell.save(true)
+                                    else if (modelData.key === "export") Qt.callLater(studio.exportTheme)
+                                    else Qt.callLater(studio.importTheme)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             Text { id: origin; objectName: "themeOrigin"; text: studio.themeOrigin; color: shell.cDim
                    font.pixelSize: shell.fontBase; anchors.verticalCenter: parent.verticalCenter }
         }
@@ -64,6 +139,8 @@ EditorShell {
             HistoryButtons {}
             StudioButton { objectName: "helpButton"; icon: "help"; iconSize: 18; width: 34; checked: help.open
                            tip: "How the Theme Studio works (F1)"; onClicked: help.open = !help.open }
+            StudioButton { objectName: "saveButton"; text: "Save"; icon: "save"; enabledState: studio.canSave
+                           tip: studio.saveText; onClicked: shell.save(false) }
             StudioButton { objectName: "closeButton"; text: "Close"; primary: true
                            tip: "Close the Studio and return to Settings"
                            onClicked: Qt.callLater(studio.requestCloseFrom, "close button") }
@@ -196,6 +273,7 @@ EditorShell {
                    ["view", "Page chips", "Show another page or set of cards of this view"],
                    ["button", "Controls", "Show every control as it is under the pointer, pressed or disabled"],
                    ["sun", "Behind It", "Put a dark or a bright photograph behind the surfaces"],
-                   ["undo", "Ctrl+Z / Ctrl+Y", "Undo and redo"]]
+                   ["undo", "Ctrl+Z / Ctrl+Y", "Undo and redo"],
+                   ["save", "Ctrl+S", "Save as a theme of your own and use it; its name opens the menu to rename, export and import"]]
     }
 }

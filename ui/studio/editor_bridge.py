@@ -126,6 +126,16 @@ class EditorBridge(QObject):
     undoText = Property(str, lambda self: self._c.session.undo_label, notify=headerChanged)
     redoText = Property(str, lambda self: self._c.session.redo_label, notify=headerChanged)
 
+    #: What Revert goes back to, and since when the edits are Modified.
+    revertText = Property(str, lambda self: self.revert_text(), constant=True)
+    modifiedText = Property(str, lambda self: self.modified_text(), constant=True)
+
+    def revert_text(self) -> str:
+        return "Revert: restore everything to the state the Studio opened with (undoable)"
+
+    def modified_text(self) -> str:
+        return "Modified since the Studio opened"
+
     def studio_title(self) -> str:
         """What this Studio calls itself (its help and its window)."""
         raise NotImplementedError

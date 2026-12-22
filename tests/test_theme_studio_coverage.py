@@ -60,7 +60,7 @@ def window(tmp_path_factory):
 
 
 def pixels(window, asked: ViewRequest, values: dict) -> np.ndarray:
-    window.apply_theme(d.draft_theme(values, "coverage"))
+    window.apply_theme(d.draft_theme(values))
     window.show_page(asked)
     QApplication.processEvents()
     image = window.frame(asked)
