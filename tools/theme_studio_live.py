@@ -6,7 +6,7 @@ way; closing brings back the same page, scroll position and focus; a second and 
 preview process that dies leaves the Studio open and starts again on request; quitting with the Studio open leaves no
 process and no folder.
 
-``live.json`` holds each step's findings and times, ``failures`` what went wrong; the exit code says whether anything
+The run is made twice, with empty caches and with the first run's (``first``, ``later``). Each ``live.json`` holds each step's findings and times, ``failures`` what went wrong; the exit code says whether anything
 did. Each picture is the window's own swap chain. The run has a private profile and private per-user folders.
 
     .venv\\Scripts\\python.exe tools\\theme_studio_live.py --output .artifacts/evidence/settings/theme_studio/20261222_live
@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import os
 from pathlib import Path
 import sys
@@ -60,7 +61,7 @@ class Session:
                 "focus": focus.objectName() or type(focus).__name__ if focus is not None else ""}
 
     def grab(self, name: str):
-        from tools.d1_run import _FrameGrab
+        from tools.d1_run import _FrameGrab, frame_image
 
         done: list = []
         grab = _FrameGrab(self.controller.surface.window, done.append)
@@ -70,7 +71,7 @@ class Session:
             self.expect(False, f"{name}: no picture ({done[0]})")
             return
         path = self.output / f"{name}.png"
-        done[0].save(str(path))
+        frame_image(done[0]).save(str(path))
         self.report.setdefault("images", []).append(path.name)
 
     # the steps -------------------------------------------------------------------------------------------------------------
@@ -86,8 +87,7 @@ class Session:
         dialog.activateWindow()
         page.theme_filter.setFocus()
         yield 0.4
-        self.home = self.place()
-        self.report["settings before"] = self.home
+        self.report["settings before"] = self.place()
         for number in range(1, self.openings + 1):
             yield from self.opening(number)
         yield from self.a_preview_dies()
@@ -106,6 +106,7 @@ class Session:
         button = page.studio_btn
         QTest.mouseClick(button, Qt.MouseButton.LeftButton, pos=QPoint(button.width() // 2, button.height() // 2))
         step["click returned ms"] = since()
+        self.home = self.place()                    # the click itself gave the button the focus
         self.controller = controller = getattr(page, "_studio_controller", None)
         self.expect(controller is not None, f"{name}: the button opened nothing")
         if controller is None:
@@ -245,6 +246,9 @@ def inside(profile: Path, output: Path, openings: int) -> int:
     from rendering.quick.bootstrap import configure_quick_graphics
     from tools.tool_backend import start_tool_backend
 
+    logging.basicConfig(level=logging.WARNING, format="%(relativeCreated)7.0f %(message)s")
+    for name in ("ui.studio.editor_controller", "ui.studio.surface", "ui.studio.appearance"):
+        logging.getLogger(name).setLevel(logging.INFO)
     configure_quick_graphics(reason="theme-studio-live")
     import psutil
     from PySide6.QtWidgets import QApplication
@@ -281,19 +285,27 @@ def main() -> int:
     with evidence_media.evidence_workspace("theme_studio_live", args.output) as work, \
             tempfile.TemporaryDirectory(prefix="theme_studio_live_", ignore_cleanup_errors=True) as folder, \
             PrivateDesktop() as desktop:
+        work.mkdir()
         for name in ("user", "profile"):
             (Path(folder) / name).mkdir()
         for variable in ("APPDATA", "LOCALAPPDATA"):
             os.environ[variable] = str(Path(folder) / "user")
-        outcome = supervise(
-            [sys.executable, str(Path(__file__).resolve()), "--openings", str(args.openings),
-             "--inside", str(Path(folder) / "profile"), str(work)],
-            log_path=work / "log.txt", deadline_s=DEADLINE_S, guard=lambda _pids: desktop.violation(), start=desktop.start)
-        report = work / "live.json"
-        print(json.dumps(outcome))
-        print(report.read_text(encoding="utf-8") if report.exists() else (work / "log.txt").read_text(encoding="utf-8")[-4000:])
+        # Twice: the first process compiles its QML and shaders into the private folders, as after an update; the
+        # second finds them, as every later one does.
+        good = True
+        for run in ("first", "later"):
+            (work / run).mkdir()
+            outcome = supervise(
+                [sys.executable, str(Path(__file__).resolve()), "--openings", str(args.openings),
+                 "--inside", str(Path(folder) / "profile"), str(work / run)],
+                log_path=work / run / "log.txt", deadline_s=DEADLINE_S, guard=lambda _pids: desktop.violation(),
+                start=desktop.start)
+            report = work / run / "live.json"
+            print(run, json.dumps(outcome))
+            print((report if report.exists() else work / run / "log.txt").read_text(encoding="utf-8")[-6000:])
+            good = good and outcome["ended"] == "exited" and outcome["returncode"] == 0
     print(args.output)
-    return 0 if outcome["ended"] == "exited" and outcome["returncode"] == 0 else 1
+    return 0 if good else 1
 
 
 if __name__ == "__main__":

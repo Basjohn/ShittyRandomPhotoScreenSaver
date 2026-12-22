@@ -27,7 +27,7 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
-from tools import artifact_paths  # noqa: E402
+from tools import artifact_paths, evidence_media  # noqa: E402
 
 DEFAULT_VIEWS = "settings/themes/dark,settings/widgets/bright,cards/everyday/dark,cards/news/bright"
 
@@ -173,6 +173,7 @@ def main() -> int:
     parser.add_argument("--openings", type=int, default=1, help="open the Studio this often, one after the other")
     parser.add_argument("--tag", default="")
     args = parser.parse_args()
+    evidence_media.redirect_output(args, "output", "theme_studio_capture")
     logging.basicConfig(level=logging.WARNING, format="%(message)s")
     logging.getLogger("ui.studio.appearance.preview_link").setLevel(logging.INFO)     # the preview's own words
     from rendering.quick.bootstrap import configure_quick_graphics
@@ -199,4 +200,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(evidence_media.finish(main()))
