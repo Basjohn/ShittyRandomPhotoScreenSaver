@@ -17,6 +17,8 @@ _HABITAT = tuple(f"kelp_{draw}" for draw in shaders.HABITAT_DRAWS)     # always 
 _PLACED = (*shaders.PLACED, *_HABITAT)
 #: Drawn over the whole target from its own copy: it keeps itself inside the scene instead of being placed there.
 _KEEPS_INSIDE = {"kelp_edges"}
+#: Drawn over the whole target texel for texel from one of its size: what lies past the scene is as empty in both.
+_TEXEL_FOR_TEXEL = {"glow_behind", "glow_shown", "glow_near"}
 
 
 def _passes_and_targets():
@@ -30,7 +32,7 @@ def test_every_pass_into_a_bucketed_target_is_placed():
     passes, targets = _passes_and_targets()
     exact = {t.name for t in targets if getattr(t, "allocation", None) == "exact"}
     drawn = [p for p in passes if type(p).__name__ == "ModePass"]
-    assert {p.name for p in drawn if p.target not in exact} - _KEEPS_INSIDE == set(_PLACED)
+    assert {p.name for p in drawn if p.target not in exact} - _KEEPS_INSIDE - _TEXEL_FOR_TEXEL == set(_PLACED)
     assert not {p.name for p in drawn if p.target in exact} & set(_PLACED)
 
 
@@ -42,6 +44,18 @@ def test_a_pass_that_is_not_placed_never_reads_or_draws_past_the_scene():
         text = files[f"eb_{name}.frag"]
         assert text.count("textureLod(uBackground") == 1 and "clamp(at," in text.split("textureLod(uBackground", 1)[1]
         assert "u_scene_item.zw;" in _main(text) and "discard" in _main(text).split(";")[1] + _main(text).split(";")[2]
+
+
+def test_a_pass_that_copies_texel_for_texel_reads_its_own_place_in_a_target_of_its_size():
+    passes, targets = _passes_and_targets()
+    whole = {t.name for t in targets if getattr(t, "size", None) is None and getattr(t, "scale", None) is None}
+    files = shaders.shader_files()
+    copies = [p for p in passes if p.name in _TEXEL_FOR_TEXEL]
+    assert {p.name for p in copies} == _TEXEL_FOR_TEXEL
+    for p in copies:
+        assert p.viewport == "allocation" and {p.target, *(s.texture.split(".")[0] for s in p.samplers)} <= whole
+        text = files[f"eb_{p.name}.frag"]
+        assert text.count("texelFetch(") == text.count(", ivec2(gl_FragCoord.xy), 0)") == 1 and "textureLod" not in text
 
 
 def _main(text: str) -> str:

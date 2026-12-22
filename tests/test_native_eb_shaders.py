@@ -194,8 +194,9 @@ def test_every_anonymous_block_is_named_alike_in_every_stage():
 
 def _main_body(text: str) -> str:
     """``main``'s body, preprocessed for the conditionals inside it (``#ifdef``/``#ifndef``/``#else``/``#endif``
-    against the names the text defines before it), its comments dropped."""
-    head, rest = text.split("void main() {", 1)
+    against the names the text defines before it), its comments dropped. A glass text's own main is the one its last
+    line's wrapper calls (``_covering``)."""
+    head, rest = text.split("void ebTransparentMain() {" if "void ebTransparentMain() {" in text else "void main() {", 1)
     defined = set(re.findall(r"^\s*#define (\w+)", head, re.M))
     depth, end = 1, 0
     for end, char in enumerate(rest):
@@ -268,7 +269,8 @@ def test_only_a_scene_with_atmosphere_draws_the_clear_bubbles_and_the_rest_keep_
         plain, clear = files[f"eb_{name}.frag"], files[f"eb_{name}_clear.frag"]
         assert "glassHaze(" in _active_text(clear) and "glassHaze(" not in _active_text(plain)
     plain, clear = program((4, False, False)), program((4, False, True))
-    assert {p.name for p in plain["passes"]} - {p.name for p in clear["passes"]} == {"near", "near_clusters", "near_defocus"}
+    assert {p.name for p in plain["passes"]} - {p.name for p in clear["passes"]} == {
+        "near", "near_clusters", "near_defocus", "glow_near"}
     drawn = {p.name: p for p in clear["passes"]}
     assert all(drawn[name].pack == pack(f"eb_{name}_clear.frag") for name in CLEAR)
     assert drawn["trails"].pack == pack("eb_trails.frag")

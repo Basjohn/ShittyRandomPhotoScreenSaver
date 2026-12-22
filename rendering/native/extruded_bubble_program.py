@@ -14,9 +14,10 @@ In the renderer's order:
 3. **Shafts.** The half-resolution march into ``shafts_a``, the separable blur through ``shafts_b`` back into it.
 4. **Scene.** The backdrop (emission added) and the specks (light added, while the record has any), the background
    capture, the transparent glass (shells, clusters, beads with snow and fizz, the wake trails) resolved onto the
-   scene, the near layer's bubbles defocused onto it (while the record has a shell or a cluster), the emission's
-   bloom and the overlay composite with the glow, tone mapped at the scene's exposure, in the content's orientation
-   with OpenGL's rows (every pass draws the Python text's own clip space, as Waveform's).
+   scene, the near layer's bubbles defocused onto it (while the record has a shell or a cluster), the bloom of the
+   emission, what the glass covers of it dimmed (``_glow_files``), and the overlay composite with the glow, tone mapped
+   at the scene's exposure, in the content's orientation with OpenGL's rows (every pass draws the Python text's own clip
+   space, as Waveform's).
 
 Every count is the record's (a pass with no instances draws nothing, Python's ``if count:``); the explicit sizes
 (the cube's face, the shafts' half resolution) are ``target_sizes``'.
@@ -28,6 +29,7 @@ from typing import Any
 #: The targets.
 PROBE, SHAFTS_A, SHAFTS_B, SCENE, GLASS, NEAR = "probe", "shafts_a", "shafts_b", "scene", "glass", "near"
 FRAME_EDGE = "frame_edge"                                    # the broad light a view that leaves the frame sees
+GLOW = "glow"                                                # the scene's glow, as the glass before it leaves it
 #: The storage the drift entries write and the draws read: its one output.
 DRIFT_OUT = "drift_out"
 #: The record's instance streams: (stream, its count field, its layout's attributes as (name, components)).
@@ -130,7 +132,7 @@ def _habitat(pack, replace, shafts, rate, shelf=None) -> tuple:
     light grid and, its stand withering near the eye, nothing the lens blurs."""
     from rendering.gl_programs import extruded_bubble_habitat as kelp, extruded_bubble_relief as relief
     from rendering.native.mode import (
-        ComputeBinding, ComputePass, ModePass, PassGeometry, PassOutput, PassSampler, StorageBuffer,
+        BlendState, ComputeBinding, ComputePass, ModePass, PassGeometry, PassOutput, PassSampler, StorageBuffer,
         StorageImage,
     )
 
@@ -175,9 +177,11 @@ def _habitat(pack, replace, shafts, rate, shelf=None) -> tuple:
         leaf_vertices = blade_vertices()
         read = {name: (*tiles_, *map_samplers(shelf, name)) for name, tiles_ in read.items()}
 
+    dark = BlendState(("add", "zero", "zero"), ("add", "zero", "one"))     # none of it glows; the glow's alpha kept at 1
+
     def draw(name, geometry, as_=None):
         return ModePass(f"kelp_{as_ or name}", pack(f"{packs[name]}{own}.frag"), "replace", target=SCENE, samplers=(shafts, *shade, *read[name]),
-                        outputs=(PassOutput(True, replace), PassOutput(True, replace)), depth_test="less",
+                        outputs=(PassOutput(True, replace), PassOutput(True, dark)), depth_test="less",
                         depth_write=True, geometry=geometry, shading_rate=rate(f"kelp_{name}") if shelf is None else None)
 
     def strip(name, vertices, instances, block, buffer, cull="none"):
@@ -285,14 +289,15 @@ def program(variant: tuple) -> dict:
     # The scene: colour replaced and emission added (``SceneTarget.emission_writes``); the scope leaves the depth test
     # off, so neither the backdrop nor the specks write depth. The Kelp Habitat alone does: with it drawn the backdrop
     # and the specks are tested against it, as the glass always is.
+    # The glow's light alone is added: its alpha is the share the glass lets through (``_glow_files``), 1 until then.
     passes += [*kelp_draws,
                ModePass("backdrop", qsb(f"eb_{water}backdrop.frag"), "replace", target=SCENE,
-                        outputs=(PassOutput(True, replace), PassOutput(True, "additive")), geometry=full("backdrop"),
+                        outputs=(PassOutput(True, replace), PassOutput(True, light)), geometry=full("backdrop"),
                         samplers=(shafts,), depth_test="less" if habitat else None, shading_rate=rate("backdrop")),
                *(_upscale_passes(qsb, replace, linear, "fsr" if "fsr" in flags else "dlss",
                                  None if not habitat else "kelp" if shelf is None else "shelf") if upscale else ()),
                ModePass("specks", qsb("eb_specks.frag"), light, target=card,
-                        outputs=(PassOutput(True, light), PassOutput(True, "additive")),
+                        outputs=(PassOutput(True, light), PassOutput(True, light)),
                         depth_test="less" if habitat else None,
                         geometry=PassGeometry(qsb("eb_specks.vert"), topology="triangle_strip", vertices=4,
                                               instances="speck_count",
@@ -300,12 +305,17 @@ def program(variant: tuple) -> dict:
                CapturePass("background", card),
                # What the glass sees where its bent view leaves the frame (``_frame_edge_files``).
                ModePass("frame_edge", qsb("eb_frame_edge.frag"), "replace", target=FRAME_EDGE,
-                        geometry=full("frame_edge"), samplers=(background,))]
+                        geometry=full("frame_edge"), samplers=(background,)),
+               ModePass("glow_behind", qsb("eb_glow_behind.frag"), "replace", target=GLOW, viewport="allocation",
+                        samplers=(PassSampler("uGlow", f"{card}.emission", filter="nearest"),))]
     if habitat and not upscale:                              # its outlines smoothed, from the copy just taken (DLSS
         # antialiases them under the upscale)
         passes.append(ModePass("kelp_edges", qsb("eb_kelp_edges.frag"), "replace", target=SCENE, geometry=full("kelp_edges"),
                                outputs=(PassOutput(True, replace), PassOutput(False)), samplers=(background,)))
-    glass = (PassOutput(True), PassOutput(True), PassOutput(True, "additive"))
+    # Its own glow is added. What it covers of the scene it covers of the glow behind it too: the glow's alpha is
+    # multiplied by what it lets through, the same in whatever order the bubbles are drawn (``_glow_files``).
+    lets_through = BlendState(("add", "one", "one"), ("add", "zero", "one_minus_src_alpha"))
+    glass = (PassOutput(True), PassOutput(True), PassOutput(True, lets_through))
     seen = (background, probe, PassSampler("uFrameEdge", f"{FRAME_EDGE}.colour", filter="nearest"))
 
     own = "_clear" if clear else ""                          # Atmosphere's bubbles, from their own packs
@@ -326,7 +336,11 @@ def program(variant: tuple) -> dict:
                                                   storage=(("EbWakes", "wakes"),)), (background,), look="")]
     if grid:                                                 # last, the nearest, where nothing sorts them
         passes.append(transparent("kelp_near", *kelp_near, look=""))
-    passes.append(TransparencyResolve("glass_resolve", GLASS))
+    passes += [TransparencyResolve("glass_resolve", GLASS),
+               # The glow from before the glass, less what it covers of it, and the glass's own.
+               ModePass("glow_shown", qsb("eb_glow_shown.frag"),
+                        BlendState(("subtract", "one", "one_minus_src_alpha"), ("add", "zero", "one")), target=GLOW,
+                        viewport="allocation", samplers=(PassSampler("uGlow", f"{card}.emission", filter="nearest"),))]
     near = (PassOutput(True, "premultiplied"), PassOutput(True, maximum))
     # Clear bubbles soften by themselves (``EB_CLEAR_GLASS``): no near layer, no gather over the whole frame.
     passes += [] if clear else [
@@ -334,8 +348,13 @@ def program(variant: tuple) -> dict:
                         samplers=seen, geometry=quads("near", instance_from="shells")),
                ModePass("near_clusters", qsb("eb_near_clusters.frag"), "premultiplied", target=NEAR, outputs=near,
                         samplers=seen, geometry=quads("near_clusters", instance_from="clusters")),
-               DefocusStep("near_defocus", NEAR, card, when="near_layer")]
-    passes += [BloomStep("scene_bloom", f"{card}.emission"),
+               DefocusStep("near_defocus", NEAR, card, when="near_layer"),
+               # They stand in front of everything, so they dim all of the glow (``_glow_files``).
+               ModePass("glow_near", qsb("eb_glow_near.frag"),
+                        BlendState(("add", "zero", "one_minus_src_alpha"), ("add", "zero", "one")), target=GLOW,
+                        viewport="allocation", when="near_layer",
+                        samplers=(PassSampler("uNear", f"{NEAR}.colour", filter="nearest"),))]
+    passes += [BloomStep("scene_bloom", f"{GLOW}.colour"),
                CompositeStep("scene_show", "overlay_glow", f"{card}.colour", "scene_bloom.glow",
                              scene_frame="oriented")]
     one = (1, 1)
@@ -345,7 +364,9 @@ def program(variant: tuple) -> dict:
         ModeTarget(SHAFTS_A, (TargetAttachment("colour", "r16f"),), size=one, allocation="exact"),
         ModeTarget(SHAFTS_B, (TargetAttachment("colour", "r16f"),), size=one, allocation="exact"),
         ModeTarget(FRAME_EDGE, (TargetAttachment("colour", "rgba16f"),), size=EB_FRAME_EDGE_SIZE, allocation="exact"),
-        ModeTarget(SCENE, (TargetAttachment("colour", "rgba16f"), TargetAttachment("emission", "rgba16f")),
+        ModeTarget(GLOW, (TargetAttachment("colour", "rgba16f"),)),
+        ModeTarget(SCENE, (TargetAttachment("colour", "rgba16f"),
+                           TargetAttachment("emission", "rgba16f", clear=(0.0, 0.0, 0.0, 1.0))),
                    depth=True, samples=int(samples), scale=SCALE if upscale else None),
     ]
     if upscale:                                              # the card: its depth the lift's, for the glass's test
