@@ -125,7 +125,8 @@ def sung_colour(seen, edge=0.0, sings=0.5, every=0.0, shown=1.0):
     ``every`` how much of the rainbow the ball shows at once, ``shown`` how far the block is the voice's (the shader's
     ``sungColour``)."""
     from widgets.spotify_visualizer.sphere_zones import (
-        VOICE_CLEARER, VOICE_LIGHTER, VOICE_PALE_EDGE, VOICE_PALE_FACE, VOICE_PALE_RAINBOW, VOICE_TURN, VOICE_WARM, VOICE_WHITE,
+        VOICE_ACROSS, VOICE_CLEARER, VOICE_COOL, VOICE_LIGHTER, VOICE_PALE_ACROSS, VOICE_PALE_EDGE, VOICE_PALE_FACE,
+        VOICE_PALE_RAINBOW, VOICE_STANDS, VOICE_SURE, VOICE_TURN, VOICE_WARM, VOICE_WHITE,
     )
 
     seen, white = np.asarray(seen, float), np.array(VOICE_WHITE)
@@ -143,15 +144,26 @@ def sung_colour(seen, edge=0.0, sings=0.5, every=0.0, shown=1.0):
         out = out / over + (1.0 - out / over) * 0.8 * (1.0 - 1.0 / over)
     pale = VOICE_PALE_FACE * (0.3 + 0.7 * sings)
     pale += (VOICE_PALE_RAINBOW - pale) * every
+    hued = smoothstep(0.06, 0.24, (lit - seen.min()) / max(lit, 0.001))
+    across = (1.0 - every) * hued * smoothstep(*VOICE_ACROSS, -np.cos(np.radians(VOICE_WARM) - hue))
+    pale = max(pale, VOICE_PALE_ACROSS * across)
+    cool = (1.0 - every) * hued * smoothstep(*VOICE_COOL, -np.cos(np.radians(VOICE_WARM) - hue))
+    white = (white + (1.0 - white) * cool) * (1.0 - 0.22 * cool * (1.0 - sings) * (1.0 - edge))
     shade = min(1.0, 0.42 + 0.78 * lit) * (0.86 + 0.14 * sings)
     shade += (1.0 - shade) * 0.75 * edge
-    warm = every * smoothstep(0.10, 0.70, np.cos(np.radians(VOICE_WARM) - hue)) * smoothstep(0.06, 0.24, (lit - seen.min()) / max(lit, 0.001))
+    warm = every * smoothstep(0.10, 0.70, np.cos(np.radians(VOICE_WARM) - hue)) * hued
     shade += (1.0 - shade) * VOICE_CLEARER * warm
     pale = max(pale, warm)
+    tint = out / max(out.max(), 0.001)
+    tint = tint + (white - tint) * max(0.72, VOICE_PALE_ACROSS * across)
     white = (white + (1.0 - white) * 0.8 * warm) * (1.0 + (shade - 1.0) * every)
-    to = np.maximum(out, white) + (white - np.maximum(out, white)) * every
+    to = np.maximum(out, white) + (white - np.maximum(out, white)) * max(every, cool)
     voice = out + (to - out) * min(1.0, pale + VOICE_PALE_EDGE * edge)
-    return seen + (voice - seen) * (shown + (1.0 - (1.0 - shown) ** 3 - shown) * warm)
+    lacks = (1.0 - every) * np.clip(1.0 - (voice - seen) @ (0.2126, 0.7152, 0.0722) / VOICE_STANDS, 0.0, 1.0)
+    bright = 0.74 + 0.2 * lit + 0.06 * sings
+    sure = tint * (bright + (1.0 - bright) * edge)
+    voice = voice + (np.maximum(voice, sure) - voice) * VOICE_SURE * lacks
+    return seen + (voice - seen) * (shown + (1.0 - (1.0 - shown) ** 6 - shown) * max(warm, lacks, across))
 
 
 def heap(lift, body, variation=0.0):

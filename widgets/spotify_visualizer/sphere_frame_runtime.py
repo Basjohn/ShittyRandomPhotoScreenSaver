@@ -59,7 +59,7 @@ from widgets.spotify_visualizer.transient_bus import (
 )
 from widgets.spotify_visualizer.sphere_zones import (
     AIR, LANES, LANE_ZONES, LOW, MID, SHELL_ZONES, SNAP, SUNG_LANES, VOICE_ZONES, VOWEL, ZONE_COUNT, ZONE_DIRECTIONS,
-    ZONE_LANES, alignment_row, lane_bands, open_voice_place, seen_on_shell, zone_bands,
+    HIT_FADES, ZONE_LANES, alignment_row, lane_bands, open_voice_place, patch_blocks, picture_on_shell, seen_on_shell, zone_bands,
 )
 
 logger = get_logger(__name__)
@@ -203,6 +203,11 @@ _ZONE_STEP = 0.17
 _HIT_FIRST = 0.46
 _HIT_MOST = 0.17
 _LIGHT_FIRST = 0.94
+# What sounds together lights one place after the other: in a frame the hit that adds the most light the viewer sees has
+# all of it, and the others share what that leaves of this much (1: one place from dark to full), each at least the next
+# of these shares of what it still lacks, so the last has all of its own three frames later. No side of the ball flashes.
+_LIGHT_BUDGET = 0.45
+_LIGHT_WAITS = (0.0, 0.25, 0.50, 1.0)
 # A patch struck again while it still stands out answers with its light and this small push from where it has sunk to: it
 # goes on falling between its hits, and never stands still out there.
 _AGAIN_PUSH = 0.10
@@ -270,6 +275,15 @@ _PATCH_RISES_S = 0.10
 # first of the _EDGE_STANDS heights towards the second instead of its own: there a full one is a snout or a tail.
 _OUTLINE = (0.60, 0.85)
 _EDGE_STANDS = (0.28, 0.50)
+# At the lower outline (from the first of these cosines to the picture's down, wholly from the second) a patch of few
+# blocks (from the first of these counts, wholly at the second) hangs as a tail: there it stands lower still, by these,
+# and is taken later than another of its lane, by this much.
+_LOW = (0.15, 0.50)
+_NARROW = (9, 5)
+_NARROW_STANDS = (0.16, 0.31)
+_TAIL_SAY = 10.0
+# And louder is still the higher there: this much of what it rises beyond.
+_NARROW_RISES = 0.06
 # Places between these cosines of one another are neighbours, the nearer the more.
 _BESIDE = (0.58, 0.82)
 
@@ -640,10 +654,14 @@ class SphereFrameRuntime(RetirableFrameRuntime):
         self._patch_struck = [-1.0e9] * SHELL_ZONES
         self._light_targets = [0.0] * SHELL_ZONES
         self._hit_lights = [0.0] * SHELL_ZONES
+        self._light_waits = [0] * SHELL_ZONES
+        many, few = _NARROW
+        self._narrow = [_clamp01((many - blocks) / (many - few)) for blocks in patch_blocks()]
+        self._stands_from = [_EDGE_STANDS[0] - _NARROW_STANDS[0] * narrow for narrow in self._narrow]
         self._voice_places = [0.0] * (3 * len(VOICE_ZONES))
         self._voice_slot = -1
         self._voice_peak = 0.0
-        self._parameters = FrozenFields()
+        self._parameters, self._fields = FrozenFields(), {}
         self._view = (0.0, 0.0)
         self._turning = 0.0
         self._phrase_open = False
@@ -715,14 +733,21 @@ class SphereFrameRuntime(RetirableFrameRuntime):
 
     def _viewer(self) -> tuple[float, float, float]:
         """The shell's direction that faces the viewer now."""
-        return seen_on_shell((0.0, 0.0, 1.0), self._rotation_phase,
-                             str(self._parameters.get("sphere_spin_direction", "")), *self._view)
+        return self._picture()[2]
+
+    def _downward(self) -> tuple[float, float, float]:
+        """The shell's direction that is the picture's down now."""
+        x, y, z = self._picture()[1]
+        return -x, -y, -z
+
+    def _picture(self) -> tuple[tuple[float, float, float], ...]:
+        return picture_on_shell(self._rotation_phase, str(self._fields.get("sphere_spin_direction", "")), *self._view)
 
     def _patches_for(self, lane: int, *, now: float, count: int) -> tuple[tuple[int, float, float], ...]:
         """The patches of ``lane`` that answer the sound striking it now, each with its share and the most it may rise to
         (one that still stands out: ``_AGAIN_PUSH``): a hit is always seen, in a place that stood still before it, away
         from what still stands out."""
-        zones, viewer = LANE_ZONES[lane], self._viewer()
+        zones, viewer, down = LANE_ZONES[lane], self._viewer(), self._downward()
         levels = [self._heard[self._bands[zone]] for zone in zones] if self._bands else [1.0] * len(zones)
         loudest = max(max(levels), 1.0e-6)
         far, near = _PATCH_VIEW
@@ -738,7 +763,12 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             since = now - self._patch_struck[zone]
             rested = min(1.0, since / _PATCH_RESTS_S) - (_VIEW_SAY + _CROWD_SAY if since < _PATCH_AGAIN_S else 0.0)
             crowd = max((share for other, share in _NEIGHBOURS[zone] if out[other]), default=0.0)
-            worth[zone] = (_VIEW_SAY * seen + 2.2 * rested + _BAND_SAY * level / loudest
+            hangs = self._narrow[zone]
+            if hangs > 0.0:
+                hangs *= _smooth_gate(x * down[0] + y * down[1] + z * down[2], *_LOW)
+            if hangs > 0.0:
+                hangs *= 1.0 - _smooth_gate(x * viewer[0] + y * viewer[1] + z * viewer[2], *_OUTLINE)
+            worth[zone] = (_VIEW_SAY * seen - _TAIL_SAY * hangs + 2.2 * rested + _BAND_SAY * level / loudest
                            - _CROWD_SAY * crowd)
             beside = max((x * a + y * b + z * c for a, b, c in singing), default=-1.0)
             worth[zone] -= _CLEAR_SAY * max(0.0, beside - _VOICE_CLEAR)
@@ -760,20 +790,59 @@ class SphereFrameRuntime(RetirableFrameRuntime):
     def _eased_at_the_outline(self) -> tuple[float, ...]:
         """The drives as drawn: near the outline a patch stays lower (``_EDGE_STANDS``), a louder one still the higher.
         Only one above the first of those heights is looked at: below it nothing changes."""
-        drives, (knee, top) = self._section_drives, _EDGE_STANDS
-        drawn, viewer = list(drives), None
-        for zone in range(SHELL_ZONES):
-            drive = drives[zone]
-            if drive <= knee:
+        viewer = down = None
+        drawn = list(self._section_drives)
+        for zone, drive, least in zip(range(SHELL_ZONES), drawn, self._stands_from):
+            if drive <= least:
                 continue
             if viewer is None:
                 viewer = a, b, c = self._viewer()
             x, y, z = ZONE_DIRECTIONS[zone]
-            edge = 1.0 - _smooth_gate(x * a + y * b + z * c, *_OUTLINE)
-            if edge > 0.0:
-                eased = knee + (top - knee) * (1.0 - math.exp((knee - drive) / (top - knee)))
-                drawn[zone] = drive + (eased - drive) * edge
+            toward = x * a + y * b + z * c
+            if toward >= _OUTLINE[1]:
+                continue
+            (knee, top), hangs = _EDGE_STANDS, self._narrow[zone]
+            if hangs > 0.0:
+                down = down or self._downward()
+                hangs *= _smooth_gate(x * down[0] + y * down[1] + z * down[2], *_LOW)
+                knee, top = knee - _NARROW_STANDS[0] * hangs, top - _NARROW_STANDS[1] * hangs
+            if drive > knee:
+                eased = (knee + (top - knee) * (1.0 - math.exp((knee - drive) / (top - knee)))
+                         + _NARROW_RISES * hangs * (drive - knee))
+                drawn[zone] = eased + (drive - eased) * _smooth_gate(toward, *_OUTLINE)
         return tuple(drawn)
+
+    def _light_hits(self, kept: float) -> None:
+        """The hits' light one frame on: up nearly at once, but no more new light in a frame than ``_LIGHT_BUDGET``
+        beside the largest; down to at least its share ``kept``."""
+        lights, waits, rising = self._hit_lights, self._light_waits, []
+        for zone, (target, light) in enumerate(zip(self._light_targets, lights)):
+            if target > light:
+                rising.append(zone)
+                continue
+            if light > 0.0:
+                waits[zone] = 0
+                light *= kept
+                lights[zone] = light if light > target else target
+        shares = {}
+        if len(rising) > 1:
+            a, b, c = self._viewer()
+            seen = {zone: (self._light_targets[zone] ** HIT_FADES - lights[zone] ** HIT_FADES)
+                    * _clamp01(0.5 + 1.5 * (x * a + y * b + z * c))
+                    for zone in rising for x, y, z in (ZONE_DIRECTIONS[zone],)}
+            first = max(rising, key=seen.__getitem__)
+            left, others = max(0.0, _LIGHT_BUDGET - seen[first]), sum(seen.values()) - seen[first]
+            if others > left:
+                shares = {zone: max(left / others, _LIGHT_WAITS[waits[zone]]) for zone in rising if zone != first}
+        for zone in rising:
+            light, target, share = lights[zone], self._light_targets[zone], shares.get(zone, 1.0)
+            if share < 1.0:
+                waits[zone] += 1
+                was = light ** HIT_FADES
+                target = (was + share * (target ** HIT_FADES - was)) ** (1.0 / HIT_FADES)
+            else:
+                waits[zone] = 0
+            lights[zone] = light + _LIGHT_FIRST * (target - light)
 
     def _resting_patch(self, lane: int) -> int:
         """The patch of ``lane`` struck longest ago."""
@@ -792,7 +861,7 @@ class SphereFrameRuntime(RetirableFrameRuntime):
         if self._section_drives[VOICE_ZONES[slot]] > _VOICE_HOME:
             return
         places = [tuple(self._voice_places[3 * at:3 * at + 3]) for at in range(len(VOICE_ZONES))]
-        spin, (turn, tilt) = str(self._parameters.get("sphere_spin_direction", "")), self._view
+        spin, (turn, tilt) = str(self._fields.get("sphere_spin_direction", "")), self._view
         ahead = self._rotation_phase + self._turning * _PHRASE_AHEAD_S
         self._voice_places[3 * slot:3 * slot + 3] = open_voice_place(
             places[self._voice_slot] if self._voice_slot >= 0 else None,
@@ -1172,6 +1241,7 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             self._section_drives = [0.0] * SECTION_COUNT
             self._light_targets = [0.0] * SHELL_ZONES
             self._hit_lights = [0.0] * SHELL_ZONES
+            self._light_waits = [0] * SHELL_ZONES
             self._section_velocities = [0.0] * SECTION_COUNT
             self._incoming_drive = 0.0
             self._incoming_density = 1.0
@@ -1237,7 +1307,9 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             dt = 0.0 if self._last_ts is None else max(0.0, min(_SPHERE_MAX_STEP_S, now - self._last_ts))
             self._last_ts = now
 
-        self._parameters, self._view = parameters, view
+        if parameters is not self._parameters:
+            self._parameters, self._fields = parameters, dict(parameters.entries)
+        fields, self._view = self._fields, view         # (the frozen fields are looked up by a walk through them)
         # Existing detached cohorts are presentation state and finish naturally
         # even when the source becomes quiet or inactive. Playback state only
         # controls whether another cohort may be authored.
@@ -1429,7 +1501,7 @@ class SphereFrameRuntime(RetirableFrameRuntime):
                         self._transient_slow[idx], value, dt, _TRANSIENT_BASELINE_S
                     )
 
-            vocal_response = max(0.0, min(1.35, float(parameters["sphere_vocal_response"])))
+            vocal_response = max(0.0, min(1.35, float(fields["sphere_vocal_response"])))
             # A typed event is its lane's onset, heard by the shared classifier: it joins the attack the
             # spectrum already found or starts one. No lane waits for another.
             typed = []
@@ -1452,7 +1524,7 @@ class SphereFrameRuntime(RetirableFrameRuntime):
 
             # Authored acoustic floors are post-qualification admission gates. Below the fragments' own nothing of
             # theirs moves: neither a hit nor the singing.
-            fragment_energy_floor = _clamp01(float(parameters.get("sphere_fragment_energy_floor", 0.0)))
+            fragment_energy_floor = _clamp01(float(fields.get("sphere_fragment_energy_floor", 0.0)))
             admitted = musical > 0.0 and intensity >= fragment_energy_floor
             sung = self._hear_voice(now=now, dt=dt, loudness=level_loudness, response=vocal_response,
                                     weight=musical if admitted else 0.0)
@@ -1466,9 +1538,9 @@ class SphereFrameRuntime(RetirableFrameRuntime):
 
             # Density and velocity are captured per cohort on its event frame.
             # They do not continuously modulate already travelling voxels.
-            density_enabled = bool(parameters["sphere_incoming_density_response_enabled"])
-            velocity_enabled = bool(parameters["sphere_incoming_transient_velocity_enabled"])
-            outtake_enabled = bool(parameters["sphere_particle_outtake_enabled"])
+            density_enabled = bool(fields["sphere_incoming_density_response_enabled"])
+            velocity_enabled = bool(fields["sphere_incoming_transient_velocity_enabled"])
+            outtake_enabled = bool(fields["sphere_particle_outtake_enabled"])
 
             # Incoming fallout is independently owned by strong typed/onset
             # events. A rise packet winning the fragmentation race must not hide a
@@ -1496,7 +1568,7 @@ class SphereFrameRuntime(RetirableFrameRuntime):
 
             # The voice outranks the drums it arrives with (guide section 2C); the drums' blocks come with
             # their next hit.
-            travels = bool(parameters["sphere_fade_incoming_blocks"])       # off: none is drawn, none is authored
+            travels = bool(fields["sphere_fade_incoming_blocks"])       # off: none is drawn, none is authored
             incoming_candidates: list[tuple[float, str, int, float, float]] = []
             for source, lane, event, least, priority, (floor, span) in () if not travels else (
                     ("vocal", VOWEL, vocal_event_strength,
@@ -1509,7 +1581,7 @@ class SphereFrameRuntime(RetirableFrameRuntime):
                     zone = self._resting_patch(AIR if lane == VOWEL else lane)
                     incoming_candidates.append((event + priority, source, zone,
                                                 floor + span * math.sqrt(event), event))
-            particle_energy_floor = _clamp01(float(parameters.get(
+            particle_energy_floor = _clamp01(float(fields.get(
                 "sphere_particle_energy_floor", _INCOMING_AUTHOR_FLOOR
             )))
             # Real PCM silence cannot author a detached cohort whatever the slider: the live
@@ -1587,7 +1659,7 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             ))
             # One event stream owns tracer travel. Spectral and typed evidence
             # are coalesced so one sound cannot queue several copies of itself.
-            tracer_enabled = bool(parameters["sphere_light_tracer_enabled"])
+            tracer_enabled = bool(fields["sphere_light_tracer_enabled"])
             tracer_event_strength = _clamp01(max(
                 spectral_onset_strength,
                 _event_packet(kick_event_strength),
@@ -1626,9 +1698,9 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             # Near silence the body stays small.
             relative_fullness = staged_growth = (
                 _clamp01(self._sustained_drive) * _smooth_gate(self._sustained_drive, 0.02, 0.10))
-            self._size_pulse = body_top(parameters["sphere_size_response"]) * relative_fullness
+            self._size_pulse = body_top(fields["sphere_size_response"]) * relative_fullness
 
-            tracer_enabled = active and bool(parameters["sphere_light_tracer_enabled"])
+            tracer_enabled = active and bool(fields["sphere_light_tracer_enabled"])
             if not tracer_enabled:
                 self._tracer_impulse = 0.0
                 self._tracer_target_phase = self._tracer_phase
@@ -1660,27 +1732,26 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             )
             self._rotation_drive = _ema(self._rotation_drive, rotation_target, dt, rotation_tau)
 
-            base_rotation_speed = max(0.0, min(0.5, float(parameters["sphere_base_rotation_speed"])))
-            velocity_reaction = max(0.0, min(2.0, float(parameters["sphere_rotation_speed"])))
+            base_rotation_speed = max(0.0, min(0.5, float(fields["sphere_base_rotation_speed"])))
+            velocity_reaction = max(0.0, min(2.0, float(fields["sphere_rotation_speed"])))
             rotation_velocity = base_rotation_speed + velocity_reaction * self._rotation_drive
             self._rotation_phase += rotation_velocity * dt
             self._turning = rotation_velocity
         else:
-            base_rotation_speed = max(0.0, min(0.5, float(parameters["sphere_base_rotation_speed"])))
-            velocity_reaction = max(0.0, min(2.0, float(parameters["sphere_rotation_speed"])))
+            base_rotation_speed = max(0.0, min(0.5, float(fields["sphere_base_rotation_speed"])))
+            velocity_reaction = max(0.0, min(2.0, float(fields["sphere_rotation_speed"])))
             rotation_velocity = base_rotation_speed + velocity_reaction * self._rotation_drive
 
         targets = self._section_targets
         # Audio packets always update ``_section_targets`` immediately.  The
         # optional visual interpolation changes only rendered geometry continuity;
         # it never delays/filters onset detection or lowers authored packet strength.
-        interpolate_fragments = bool(parameters["sphere_fragment_interpolation_enabled"])
+        interpolate_fragments = bool(fields["sphere_fragment_interpolation_enabled"])
         if interpolate_fragments and dt > 0.0:
             kept_on = math.exp(-dt / _ZONE_HOME_S)
             _critical_damp(self._section_drives, self._section_velocities, targets, dt,
                            _FRAGMENT_VISUAL_SMOOTH_TIME_S, _ZONE_STEP, kept_on)
-            self._hit_lights = [light + _LIGHT_FIRST * (target - light) if target > light else max(target, light * kept_on)
-                                for light, target in zip(self._hit_lights, self._light_targets)]
+            self._light_hits(kept_on)
         else:
             self._section_drives = list(targets)
             self._section_velocities = [0.0] * SECTION_COUNT
