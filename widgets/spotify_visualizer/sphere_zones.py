@@ -98,6 +98,13 @@ LANE_ZONES = _lane_zones()
 ZONE_LANES = tuple(next(lane for lane, zones in enumerate(LANE_ZONES) if zone in zones) for zone in range(ZONE_COUNT))
 
 
+#: The lights' lanes (Inner Glow: the voice's; Edge Glints: the highs'), and the share of all blocks one of the highs'
+#: places makes glint.
+GLINT_LANES = (SNAP, AIR)
+VOICE_ZONES = sum(lane in VOICE_LANES for lane in ZONE_LANES)
+GLINT_BLOCKS = 0.10
+
+
 @lru_cache(maxsize=16)
 def lane_bands(count: int, fft_bins: int) -> tuple[tuple[int, int], ...]:
     """Each lane's (first, last + 1) bands of a ``count``-band analysis spectrum over ``fft_bins`` magnitude bins
@@ -120,7 +127,11 @@ def lane_bands(count: int, fft_bins: int) -> tuple[tuple[int, int], ...]:
 def zone_table_glsl() -> str:
     """The zones' directions as the shader's constant table."""
     rows = ",\n    ".join(f"vec3({x:.9f}, {y:.9f}, {z:.9f})" for x, y, z in ZONE_DIRECTIONS)
-    return f"const vec3 zoneDirections[{ZONE_COUNT}] = vec3[{ZONE_COUNT}](\n    {rows}\n);"
+    light = ",\n    ".join(f"vec2({float(lane in VOICE_LANES):.1f}, {float(lane in GLINT_LANES):.1f})"
+                           for lane in ZONE_LANES)
+    return (f"const vec3 zoneDirections[{ZONE_COUNT}] = vec3[{ZONE_COUNT}](\n    {rows}\n);\n"
+            f"// What a zone lights beside its motion: the voice's the core, the highs' the glints.\n"
+            f"const vec2 zoneLight[{ZONE_COUNT}] = vec2[{ZONE_COUNT}](\n    {light}\n);")
 
 
 __all__ = ["AIR", "FLOW_FAR", "FLOW_NEAR", "FLOW_REACH", "INTAKE_LEAVE", "LANES", "LANE_ZONES", "LOW", "SNAP", "VOICE",

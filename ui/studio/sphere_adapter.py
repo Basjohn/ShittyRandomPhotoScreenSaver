@@ -48,6 +48,8 @@ LAYOUT = Layout(PREFIX, (
          "Where the light comes from, how depth is shaded, the drop shadow and the light tracer.", (
         Panel("Light", "sun", "Direction and shading", (
             "light_direction", "depth_shading_enabled", "depth_shading_strength", "cel_shading")),
+        Panel("Music Light", "sparkle", "What the voice, the highs and the loudness light", (
+            "inner_glow", "edge_glints", "body_light")),
         Panel("Drop Shadow", "floor", "Reach and softness", (
             "shadow_enabled", "shadow_opacity", "shadow_softness", "shadow_distance", "shadow_size")),
         Panel("Tracer & Scene", "sparkle", "Light tracer, perspective and overflow", groups=(

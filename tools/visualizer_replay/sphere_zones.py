@@ -70,6 +70,18 @@ def fragment_radial(drives, weights, polarity, strength):
     return local * (0.68 * strength) * polarity * np.where(polarity > 0.0, 1.12, 0.72)
 
 
+def music_light(drives, weights, seeds):
+    """The shader's ``musicLight``, (frames, voxels) each: the voice at a block's place, the voice everywhere (the
+    core, the same for all), the highs' glint."""
+    from widgets.spotify_visualizer.sphere_zones import GLINT_BLOCKS, GLINT_LANES, VOICE_LANES, VOICE_ZONES, ZONE_LANES
+
+    drives, lanes = np.clip(np.asarray(drives, float), 0.0, 1.0), np.array(ZONE_LANES)
+    voice, highs = drives * np.isin(lanes, VOICE_LANES), drives * np.isin(lanes, GLINT_LANES)
+    own = np.mod(np.asarray(seeds)[:, None] * 91.7 + np.arange(len(lanes)) * 0.618034, 1.0) >= 1.0 - GLINT_BLOCKS
+    core = np.repeat(voice.sum(1, keepdims=True) / VOICE_ZONES, len(own), 1)
+    return voice @ weights.T, core, (highs[:, None] * own).max(2)
+
+
 def flow_selection(directions, seeds, zone, lane, density, amount):
     """The shader's ``stableFlowSelection`` for one cohort."""
     from widgets.spotify_visualizer.sphere_zones import FLOW_FAR, FLOW_NEAR, FLOW_REACH, ZONE_DIRECTIONS
@@ -165,6 +177,7 @@ class Surface:
 
     def __init__(self, states, *, weights=None, select=None, leave=True, body_ceiling=None, eased=True):
         from widgets.spotify_visualizer.sphere_frame_runtime import body_top
+        from widgets.spotify_visualizer.sphere_zones import ZONE_LANES
 
         self.centres, self.directions, seeds, polarity = shell()
         parameters = states[0].parameters
@@ -175,6 +188,7 @@ class Surface:
         select = flow_selection if select is None else select
         self.drives = np.array([state.section_drives for state in states])
         self.fragments = fragment_radial(self.drives, weights, polarity, strength)
+        self.lights = music_light(self.drives, weights, seeds) if self.drives.shape[1] == len(ZONE_LANES) else None
         self.flow = np.zeros_like(self.fragments)
         self.alpha = np.ones_like(self.fragments)
         chosen: dict = {}
@@ -381,6 +395,13 @@ def measure(surface: Surface, facts) -> dict:
     out["locked"], out["locked_ms"] = _locked(marks, rise)
     if facts.get("pcm") is not None:
         out.update(vocal_measures(size, facts["pcm"]))
+    # The lights (Inner Glow, Edge Glints): the core against the song's voice, the glints against its highs.
+    if surface.lights is not None and facts.get("pcm") is not None:
+        core, glint = surface.lights[1][:, 0], surface.lights[2].mean(1)
+        out["core_r"], out["core_ms"] = _follow_lag(smooth(np.array(facts["pcm"])[:, 0], 4.0), smooth(core, 4.0))
+        highs = facts["parts"]["high"][1]
+        out["glint_x"], out["glint_ms"] = _locked(highs, np.maximum(0.0, np.gradient(glint)))
+        out["glint_step"], out["core_step"] = float(np.diff(glint).max()), float(np.abs(np.diff(core)).max())
     # The falls: after a loudness crest, when the surface's own crest passes.
     mean = smooth(size.mean(1), 1.0)
     whole = smooth(np.maximum(size, 0.0).mean(1) + surface.size, 1.0)       # the body with them: what is seen
@@ -492,6 +513,9 @@ ROWS = (("reactions_per_s", "reactions/s", "{:.1f}"), ("area_median", "area per 
         ("held_s", "a place out without a rest, s", "{:.1f}"), ("held_places", "places out at a time", "{:.1f}"),
         ("cut_overflow", "a block cut, Scene Overflow", "{:.1%}"), ("cut_card", "  kept to the card", "{:.1%}"),
         ("cut_expanded", "  Expanded", "{:.1%}"), ("near_p99", "nearest block's size, p99 (x)", "{:.2f}"),
+        ("core_r", "core light follows voice (r)", "{:.2f}"), ("core_ms", "  at a lag of ms", "{:.0f}"),
+        ("core_step", "  largest change in a frame", "{:.3f}"),
+        ("glint_x", "glints at the highs' onsets (x)", "{:.2f}"), ("glint_ms", "  ms to half of it", "{:.0f}"),
         ("tracer_pinned", "tracer at its ceiling", "{:.1%}"),
         ("alike", "distant places alike (r)", "{:.2f}"), ("own_band", "keeps to its own band (dr)", "{:.3f}"),
         ("late", "late/early contrast", "{:.2f}"), ("song_late", "  the song's own", "{:.2f}"),

@@ -66,22 +66,30 @@ outside of rare cases)", smooth and never pinned, with vocals always first. `sph
   the way to the card's edge, or with Scene Overflow to the end of the scene target or the window, whichever is
   nearer) and lets a block coming straight at the camera travel only 0.6 radii more, so none is cut and none fills the
   view. Every block has its own share of that way, so they never line up at it. A fading block shrinks with its fade.
+- **Three lights, off by default** (operator 2026-12-22: "help show reactivity in multiple ways"), each its own part of
+  the music, read from the same zone drives and body growth as the motion, so as quick and as smooth (`musicLight`):
+  **Inner Glow** (`uInnerGlow`), a warm core that follows the voice and shines through the gaps while the singing places
+  glow themselves; **Edge Glints** (`uEdgeGlints`), the snap and air places flashing on the edges of a tenth of all
+  blocks each, scattered over the ball; **Body Light** (`uBodyLight`), a rim and key light that grow with the body, over
+  blocks that shade one another where they meet. At 0 the picture is the old one to the pixel. The preset Ember Heart is
+  made for them.
 - Every size is a fixed function of the music now playing; nothing is learned from the track.
 
 `python -m tools.visualizer_replay.sphere_zones --clip PATH` measures all of this on a recording (today's production DSP
 on the recording's own PCM; `--recorded-lanes` for the stored, quieter lanes). Measured on nine whole songs, before to
-after (second round, 2026-12-22): one reaction moves a median 22-25 % to 13-18 % of the shell, its largest single place
-13 % to 7 %; onsets are answered at 11-33 ms to 0-11 ms (90 % within 122-156 to 33-56 ms); the voice's places follow the
-PCM voice at r 0-0.42 to 0.41-0.83, and while the bass is loud they travel further than before on all nine songs; the
-body's loud end is larger than before on all nine and follows the loudness at r 0.77-0.97 (0.18-0.85 before, a second
-late); it is near its ceiling at most 2 % of a song.
+after (third round, 2026-12-22): one reaction moves a median 22-25 % to 15-19 % of the shell, its largest single place
+13 % to 7-8 %; onsets are answered at 11-33 ms to 0-11 ms (90 % within 122-156 to 33-56 ms); the voice's places follow
+the PCM voice at r 0-0.42 to 0.29-0.84, and while the bass is loud at r 0.01-0.33 to 0.24-0.79; no place stays out
+longer than 3.6 s (25.6 s in the second round); the ball's outline follows the loudness at r 0.57-0.84 (0.09-0.69
+before); a block was cut by the picture's edge in up to 44 % of the frames and now in none, kept to the card or
+Expanded; the body's loud end is larger than before on all nine and follows the loudness at r 0.77-0.97 (0.18-0.85
+before, a second late); it is near its ceiling at most 2 % of a song.
 
-Known costs, open to the operator's eye: the largest 5 % of reactions cover 28-30 % on three songs (27 % before; in
-these 4.8-5.0 of the five lanes strike, 4.0-4.5 in the others); the swell moves the voice's eight places together, so
-distant places are more alike than in the first round; where a voice stands alone in a quiet part its places may move
-more than at that song's crests; on the loudest song they follow the voice a little less while the bass is loud (r 0.29
-to 0.23); on the quieter recorded lanes they travel less than before on seven songs; the logical step costs about 20 us
-more per frame.
+Known costs, open to the operator's eye: the largest 5 % of reactions cover 28-32 % on six songs (27 % before); places
+that come home between phrases travel less under loud bass than in the second round, on five of the nine songs less than
+before the zones; on the loudest song they follow the voice a little less while the bass is loud (r 0.29 to 0.24); on
+the quieter recorded lanes they travel less than before; over a strongly blue or cyan ball the warm glow turns pale; the
+logical step costs about 20 us more per frame.
 
 ## Consolidated Sphere event/cohort investigation
 
@@ -113,6 +121,7 @@ retain migration.
 | Logical body/tracer motion | `size_response`, `light_tracer_enabled`, `base_rotation_speed`, `rotation_speed` | Body growth, event-stepped tracer travel, continuous base rotation and musical velocity reaction |
 | Voxel transform | `fragment_strength`, `particle_distance`, `particle_amount`, `perspective_strength`, `voxel_size_variation`, `fade_incoming_blocks` | The same hero/shadow vertex transform; bounded section displacement, travel/population, projection, cube size and replacement fade |
 | Surface material | `fill_color`, `edge_color`, `tracer_color`, `edge_weight`, `gloss`, `specular`, `light_direction`, `cel_shading`, `depth_shading_enabled`, `depth_shading_strength` | Literal independent RGBA, face lighting, edge thresholds, tracer colour, cel quantization and rear-depth luminance; audio does not recolour the material |
+| Music lights | `inner_glow`, `edge_glints`, `body_light` | Light added by the voice, the highs and the loudness, from the zone drives and the body's growth; each 0 leaves the material alone |
 | Rainbow | `taste_the_rainbow_enabled`, `taste_the_rainbow_surfaces`, `taste_the_rainbow_edges`, `taste_the_rainbow_speed`, `taste_the_rainbow_extent` | Independent surface/edge switches, phase speed and spatial hue extent; canonical `0.05` / `0.22` preserve the accepted field |
 | Shared source analysis | `bar_count`, `audio_block_size`, `adaptive_sensitivity`, `sensitivity`, `dynamic_floor`, `manual_floor`, `input_gain`, `transient_clamp`, `analysis_notch_positions` | Analysis band count, PCM block size, FFT sensitivity/floor/gain, transient clamp and exact two selected frequency splits |
 | Projected shadow | `shadow_enabled`, `shadow_opacity`, `shadow_softness`, `shadow_distance`, `shadow_size` | Actual voxel silhouette, optionally one expanded feather layer; disabled/zero-opacity does not issue a shadow draw |
@@ -354,7 +363,8 @@ eases towards its top and lanes that strike together share their size. The froze
 
 Re-recorded twice more the same day for the third round: the breath no longer starts from no loudness at all (vocals
 fragment peak 0.691 to 0.662), then raised places come home sooner in softer music (vocals 0.662 to 0.608, quiet outro
-0.713 to 0.684, silence after the end 0.179 to 0.052; sustained and big hit within 0.012). Nothing else in it moved.
+0.713 to 0.684, silence after the end 0.179 to 0.052; sustained and big hit within 0.012). Every other segment's peak
+stays within 0.015.
 
 For any future shared-resource change, replay the same test-owned evidence. Sphere's behavioural golden is a
 **historical reference, not a lock**: the 2026-10-04 replay identified under-reactive and overactive bands, after which

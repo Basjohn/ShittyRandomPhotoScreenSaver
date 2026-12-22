@@ -17,8 +17,8 @@ from rendering.gl_programs.scene3d import (
 )
 from rendering.quick.scene3d.frame import reach_item_frame
 from widgets.spotify_visualizer.sphere_zones import (
-    FADED_SIZE, FLOW_FAR, FLOW_NEAR, FLOW_REACH, INTAKE_LEAVE, ROOM_FACING, ROOM_FREE, ROOM_LEAST, ROOM_MARGIN,
-    ROOM_NEAR, ROOM_OWN, ZONE_COUNT, ZONE_CUT, zone_table_glsl,
+    FADED_SIZE, FLOW_FAR, FLOW_NEAR, FLOW_REACH, GLINT_BLOCKS, INTAKE_LEAVE, ROOM_FACING, ROOM_FREE, ROOM_LEAST, ROOM_MARGIN,
+    ROOM_NEAR, ROOM_OWN, VOICE_ZONES, ZONE_COUNT, ZONE_CUT, zone_table_glsl,
 )
 
 from ..implementation_values import parameter
@@ -172,6 +172,9 @@ _SPHERE_FRAME_BLOCK = Scene3DBlockLayout.of("SphereFrameBlock", (
     ('uEdgeColor', 'vec4'),
     ('uTracerColor', 'vec4'),
     ('uEdgeWeight', 'float'),
+    ('uInnerGlow', 'float'),
+    ('uEdgeGlints', 'float'),
+    ('uBodyLight', 'float'),
     ('uDepthShading', 'float'),
     ('uFade', 'float'),
     ('uCelShading', 'int'),
@@ -208,6 +211,7 @@ out float vArrivalFade;
 out float vTracer;
 flat out float vRainbowCoordinate;
 flat out float vDepthCoordinate;
+flat out vec4 vMusicLight;      // the voice here, the voice everywhere, the highs' glint, how far this block is out
 
 mat3 rotation() {{
     vec3 axes = uSpinMode == 1 ? vec3(-0.21, -0.57, -0.29)
@@ -236,19 +240,41 @@ mat3 axisAngle(vec3 axis, float angle) {{
 
 {zone_table_glsl()}
 
+float zoneShare(vec3 direction, int zone) {{
+    float share = max(0.0, dot(direction, zoneDirections[zone]) - {ZONE_CUT:.9f});
+    share *= share;
+    share *= share;  // sphere_zones.ZONE_POWER
+    return share;
+}}
+
 float sectionField(vec3 direction) {{
     // Each voxel takes the zones around it in shares that sum to 1: neighbours join
     // softly, no part of the shell is left out and no sum can saturate.
     float drive = 0.0;
     float whole = 0.0;
     for (int i = 0; i < {ZONE_COUNT}; ++i) {{
-        float share = max(0.0, dot(direction, zoneDirections[i]) - {ZONE_CUT:.9f});
-        share *= share;
-        share *= share;  // sphere_zones.ZONE_POWER
+        float share = zoneShare(direction, i);
         drive += uSectionDrives[i] * share;
         whole += share;
     }}
     return clamp(drive / max(whole, 1.0e-6), 0.0, 1.0);
+}}
+
+vec3 musicLight(vec3 direction) {{
+    // What each part of the music lights (all 0 with the three lights off): the singing at this block's place, the
+    // singing anywhere (the core), and the highs. Every one of the highs' places has its own few blocks, scattered
+    // over the whole shell; they flash as it strikes and fade as it goes home.
+    float here = 0.0, whole = 0.0, core = 0.0, glint = 0.0;
+    for (int i = 0; i < {ZONE_COUNT}; ++i) {{
+        float drive = clamp(uSectionDrives[i], 0.0, 1.0);
+        float share = zoneShare(direction, i);
+        whole += share;
+        here += drive * share * zoneLight[i].x;
+        core += drive * zoneLight[i].x;
+        float own = fract(aInstanceSeed * 91.7 + float(i) * 0.618034);
+        glint = max(glint, drive * zoneLight[i].y * step({1.0 - GLINT_BLOCKS:.9f}, own));
+    }}
+    return vec3(here / max(whole, 1.0e-6), core / {VOICE_ZONES:.1f}, glint);
 }}
 
 float stableFlowSelection(vec3 direction, int zone, int lane, float densityScale) {{
@@ -534,6 +560,10 @@ void main() {{
     // Depth Shading reuses transformed shell depth only. Normalize away radial
     // reaction/travel distance so the cue follows front/back orientation rather
     // than becoming an accidental second reactivity multiplier.
+    vMusicLight = vec4(0.0);
+    if (uInnerGlow > 0.0 || uEdgeGlints > 0.0 || uBodyLight > 0.0) {{
+        vMusicLight = vec4(musicLight(direction), max(radial, 0.0));
+    }}
     float depthRadius = max(length(turnedCenter), 1.0e-5);
     vDepthCoordinate = clamp(0.5 + 0.5 * turnedCenter.z / depthRadius, 0.0, 1.0);
     // 1.0 is the accepted projection exactly; lower values only flatten it
@@ -557,6 +587,7 @@ in float vArrivalFade;
 in float vTracer;
 flat in float vRainbowCoordinate;
 flat in float vDepthCoordinate;
+flat in vec4 vMusicLight;
 out vec4 fragColor;
 
 uniform sampler2D uBackdrop;    // the displayed wallpaper, a small mipmapped copy
@@ -661,6 +692,44 @@ void main() {
         color += mix(base, vec3(1.0), 0.48) * rim * (0.025 + 0.18 * gloss);
     }
 
+    // The three lights of the music (each 0: exactly the look without it). They answer with the zones' own drives and
+    // the body's growth, so they come as fast as the motion and ease off with it.
+    vec3 musicEmission = vec3(0.0);
+    if (uInnerGlow > 0.0 || uEdgeGlints > 0.0 || uBodyLight > 0.0) {
+        float away = max(length(vScreenCenter), 1.0e-4);
+        vec3 inward = -vScreenCenter / away;
+        float facesCore = dot(worldNormal, inward);
+        // 0 at a block's outer corners, 1 at its inner ones: what lies deep between its neighbours.
+        float deep = smoothstep(-0.7, 1.3, dot(vWorldLocalPosition, inward));
+        float leak = max(smoothstep(0.0, 0.8, facesCore), deep * (1.0 - smoothstep(0.35, 1.0, abs(facesCore))));
+
+        // Body Light: blocks at rest shade one another where they meet; a rim from behind the ball and the key light
+        // grow with the body of the sound.
+        float closed = 1.0 - smoothstep(0.05, 0.6, vMusicLight.w);
+        float loud = smoothstep(0.02, 0.55, uSizePulse);
+        color *= 1.0 - 0.60 * uBodyLight * deep * closed;
+        color *= 1.0 + 0.45 * uBodyLight * loud * shellDiffuse;
+        float outline = smoothstep(0.62, 0.98, length(vScreenCenter.xy) / away);
+        float behind = clamp(0.62 - 0.45 * directional, 0.15, 1.0);
+        vec3 hue = base / max(max(base.r, base.g), max(base.b, 0.001));
+        float sung = vMusicLight.x;
+        // Where the block glows warm the cool rim stands back: the two lights never mix to a pale one.
+        musicEmission += hue * (1.0 - 0.8 * uInnerGlow * smoothstep(0.0, 0.4, sung)) * uBodyLight * outline * behind * (0.02 + 0.30 * loud);
+
+        // Inner Glow: a warm core, tinted by the block's own colour, seen through the gaps; where the voice sings the
+        // block itself warms through.
+        vec3 warm = mix(hue * 0.6, vec3(1.0, 0.24, 0.025), 0.82);
+        float near = 1.0 / (1.0 + 0.35 * away * away);
+        musicEmission += warm * uInnerGlow
+                       * (leak * near * (0.14 + 3.6 * vMusicLight.y + 2.4 * sung) + 1.3 * sung * (0.15 + 0.85 * deep));
+
+        // Edge Glints: the highs, on the edges and corners of a few scattered blocks, without moving them.
+        float corner = smoothstep(0.55, 1.0, edgeCoordinate) * (0.45 + 0.55 * smoothstep(0.55, 1.0, min(abs(faceUV.x), abs(faceUV.y))));
+        float glint = smoothstep(0.06, 0.50, vMusicLight.z);
+        musicEmission += mix(edgeColor, vec3(1.0, 0.98, 0.94), 0.72) * uEdgeGlints * glint * (1.5 * corner + 0.10);
+        color += musicEmission;
+    }
+
     // Optional front/back luminance cue. This is not AO or mutual shadowing:
     // it samples no neighbours and adds no render pass. Front-facing voxels are
     // unchanged; rear voxels receive at most the authored restrained darkening.
@@ -702,7 +771,7 @@ void main() {
         vec3 seen = mix(textureLod(uBackdropPrevious, uv, lod).rgb, textureLod(uBackdrop, uv, lod).rgb,
                         uBackdropBlend);
         vec3 tint = mix(vec3(1.0), base * 1.35, 0.25);
-        vec3 highlight = vec3(1.0, 0.985, 0.95) * (glossSheen + specEnergy + edgeSheen);
+        vec3 highlight = vec3(1.0, 0.985, 0.95) * (glossSheen + specEnergy + edgeSheen) + musicEmission;
         vec3 mirrored = seen * tint + color * 0.1 + pow(highlight, vec3(1.0 / 2.2)) * 0.8;
         float fresnel = 0.8 + 0.2 * pow(1.0 - max(dot(worldNormal, eyeToward), 0.0), 5.0);
         faceMirror = clamp(uMirror * fresnel * (1.0 - edgeDefinition) * (1.0 - tracerMix / 0.76), 0.0, 1.0);

@@ -289,6 +289,9 @@ def settings_values(parameters, presentation: Any, frame: Any) -> dict[str, Any]
         "uEdgeColor": tuple(float(v) / 255.0 for v in parameters["sphere_edge_color"]),
         "uTracerColor": sphere_tracer_color_rgba(parameters["sphere_tracer_color"]),
         "uEdgeWeight": float(parameters["sphere_edge_weight"]),
+        "uInnerGlow": float(parameters["sphere_inner_glow"]),
+        "uEdgeGlints": float(parameters["sphere_edge_glints"]),
+        "uBodyLight": float(parameters["sphere_body_light"]),
         "uDepthShading": (float(parameters["sphere_depth_shading_strength"])
                           if bool(parameters["sphere_depth_shading_enabled"]) else 0.0),
         "uCelShading": 1 if bool(parameters["sphere_cel_shading"]) else 0,

@@ -490,3 +490,50 @@ def test_the_room_around_the_ball_ends_at_the_card_or_with_overflow_at_the_windo
     left, top, right, bottom = sphere_room(card, {**parameters, "sphere_allow_overflow": True}, frame)
     assert np.isclose(left * radius, 230.0, atol=0.01)           # the window's left edge, 30 past the card's
     assert right == bottom == top and top * radius < 450.0       # as far as the scene is drawn, well inside the window
+
+
+# ------------------------------------------------------------------------------------------------------- the lights
+
+def _lit(song, spectrum, frames=6):
+    from tools.visualizer_replay.sphere_zones import music_light
+
+    return music_light([song.step(spectrum).section_drives for _ in range(frames)], WEIGHTS, _SEEDS)
+
+
+def test_the_voice_lights_the_core_and_the_highs_glint_each_by_itself_and_at_once():
+    here, core, glint = _lit(_Song(), QUIET)
+    assert here.max() == core.max() == glint.max() == 0.0
+    for lane in range(len(zones.LANES)):
+        song = _Song()
+        song.settle()
+        here, core, glint = _lit(song, _sound(lane))
+        voice, high = lane in (zones.VOICE, zones.VOWEL), lane in (zones.SNAP, zones.AIR)
+        assert (core[0].max() > 0.0) == (here[0].max() > 0.0) == voice      # in the frame it is heard
+        assert (glint[0].max() > 0.0) == high
+        if voice:                                                           # brightest where it sings
+            brightest = np.argmax(here[-1])
+            assert zones.ZONE_LANES[int(np.argmax(WEIGHTS[brightest]))] == lane
+        if high:                                                            # a few blocks, all over the ball
+            lit = glint[-1] > 0.0
+            assert 0.03 < lit.mean() < 0.40
+            assert (DIRECTIONS[lit].max(0) > 0.4).all() and (DIRECTIONS[lit].min(0) < -0.4).all()
+
+
+def test_the_lights_ease_off_and_never_flicker_through_a_loud_passage():
+    song = _Song(interpolated=True)
+    song.settle()
+    frames = [_lit(song, _sound(*range(5)) if index % 30 < 15 else QUIET, frames=1) for index in range(270)]
+    core = np.array([frame[1][0, 0] for frame in frames])
+    glint = np.array([frame[2][0] for frame in frames])
+    assert np.abs(np.diff(core)).max() < 0.12                               # the whole ball never flashes
+    fall = np.diff(glint, axis=0)
+    assert (-fall).max() < 0.7 * fall.max()                                 # a glint fades slower than it comes
+    dark = [_lit(song, QUIET, frames=1) for _ in range(180)][-1]
+    assert max(light.max() for light in dark) < 0.02
+
+
+def test_the_lights_are_off_until_they_are_asked_for():
+    from core.settings.default_contract import require_canonical_default
+
+    section = require_canonical_default("widgets.spotify_visualizer")
+    assert all(section[key] == 0.0 for key in ("sphere_inner_glow", "sphere_edge_glints", "sphere_body_light"))
