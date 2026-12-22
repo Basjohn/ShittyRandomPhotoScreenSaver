@@ -79,8 +79,10 @@ Source: ".\reddit_helper_task_template.xml"; Flags: dontcopy
 
 ; Curated visualizer presets and sounds.
 Source: ".\..\presets\visualizer_modes\*"; DestDir: "{commonappdata}\SRPSS\presets\visualizer_modes"; Flags: recursesubdirs createallsubdirs ignoreversion; Tasks: replacevispresets
-; Curated Settings + Widget themes share one ProgramData root.
-Source: ".\..\themes\*"; DestDir: "{commonappdata}\SRPSS\themes"; Flags: recursesubdirs createallsubdirs ignoreversion; Tasks: replacethemes
+; The shipped Appearance Themes, one ProgramData root for both products. Always replaced: the theme list is these.
+Source: ".\..\themes\*.srappearance"; DestDir: "{commonappdata}\SRPSS\themes"; Flags: ignoreversion
+; The older theme pairs, read once more to carry a stored choice over (ui\appearance_conversion.py).
+Source: ".\..\themes\*"; DestDir: "{commonappdata}\SRPSS\themes"; Excludes: "*.srappearance"; Flags: recursesubdirs createallsubdirs ignoreversion; Tasks: replacethemes
 Source: ".\..\resources\tutuogg.ogg"; DestDir: "{commonappdata}\SRPSS\sounds"; Flags: ignoreversion
 Source: ".\..\resources\jedimodeyall.mp3"; DestDir: "{commonappdata}\SRPSS\sounds"; Flags: ignoreversion
 
@@ -122,7 +124,9 @@ Type: files; Name: "{sys}\\ShittyRandomPhotoScreenSaver.scr"
 ; Clean-replace shipped data and helper bundle. {app} itself is clean-replaced
 ; in CurStepChanged while preserving only Inno's unins* bookkeeping files.
 Type: filesandordirs; Name: "{commonappdata}\SRPSS\presets\visualizer_modes"; Tasks: replacevispresets
-Type: filesandordirs; Name: "{commonappdata}\SRPSS\themes"; Tasks: replacethemes
+; Only the shipped documents are cleared. The rest of the folder can hold themes the user made, which the first
+; launch protects and converts; emptying it here would lose them.
+Type: files; Name: "{commonappdata}\SRPSS\themes\*.srappearance"
 Type: filesandordirs; Name: "{commonappdata}\SRPSS\helper"
 Type: files; Name: "{commonappdata}\SRPSS\sounds\tutuogg.ogg"
 Type: files; Name: "{commonappdata}\SRPSS\sounds\jedimodeyall.mp3"

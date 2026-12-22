@@ -83,8 +83,10 @@ Source: "..\release\dashboard\*"; DestDir: "{app}"; Flags: recursesubdirs create
 Source: "..\release\dashboard\presets\visualizer_modes\*"; DestDir: "{app}\presets\visualizer_modes"; Flags: recursesubdirs createallsubdirs ignoreversion
 ; Active curated preset tree shared with SCR/NORMAL builds.
 Source: "..\release\dashboard\presets\visualizer_modes\*"; DestDir: "{commonappdata}\SRPSS\presets\visualizer_modes"; Flags: recursesubdirs createallsubdirs ignoreversion; Tasks: replacevispresets
-; Active curated Settings + Widget theme tree shared with SCR/NORMAL builds.
-Source: "..\release\dashboard\themes\*"; DestDir: "{commonappdata}\SRPSS\themes"; Flags: recursesubdirs createallsubdirs ignoreversion; Tasks: replacethemes
+; The shipped Appearance Themes, one ProgramData root for both products. Always replaced: the theme list is these.
+Source: "..\release\dashboard\themes\*.srappearance"; DestDir: "{commonappdata}\SRPSS\themes"; Flags: ignoreversion
+; The older theme pairs, read once more to carry a stored choice over (ui\appearance_conversion.py).
+Source: "..\release\dashboard\themes\*"; DestDir: "{commonappdata}\SRPSS\themes"; Excludes: "*.srappearance"; Flags: recursesubdirs createallsubdirs ignoreversion; Tasks: replacethemes
 Source: "..\release\dashboard\resources\tutuogg.ogg"; DestDir: "{commonappdata}\SRPSS\sounds"; Flags: ignoreversion
 Source: "..\release\dashboard\resources\jedimodeyall.mp3"; DestDir: "{commonappdata}\SRPSS\sounds"; Flags: ignoreversion
 
@@ -132,7 +134,9 @@ Type: files; Name: "{commonprograms}\SRPSS - Media Center\SRPSS - Media Center.l
 ; preserving only Inno's unins* bookkeeping files. Keep shared mutable/catalogue
 ; trees below clean-replaced independently.
 Type: filesandordirs; Name: "{commonappdata}\SRPSS\presets\visualizer_modes"; Tasks: replacevispresets
-Type: filesandordirs; Name: "{commonappdata}\SRPSS\themes"; Tasks: replacethemes
+; Only the shipped documents are cleared. The rest of the folder can hold themes the user made, which the first
+; launch protects and converts; emptying it here would lose them.
+Type: files; Name: "{commonappdata}\SRPSS\themes\*.srappearance"
 Type: files; Name: "{commonappdata}\SRPSS\sounds\tutuogg.ogg"
 Type: files; Name: "{commonappdata}\SRPSS\sounds\jedimodeyall.mp3"
 

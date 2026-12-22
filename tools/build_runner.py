@@ -1348,6 +1348,8 @@ def run_preflight(mode: ModeName, repo_root: Path = REPO_ROOT, *, iscc_override:
         if not directory.is_dir():
             result.errors.append(f"Required product asset directory is missing: {directory}")
 
+    if (repo_root / "themes").is_dir() and not any((repo_root / "themes").glob("*.srappearance")):
+        result.errors.append("No shipped .srappearance files were found under themes")
     if (repo_root / "themes").is_dir() and not any((repo_root / "themes").glob("*.srtheme")):
         result.errors.append("No shipped Settings .srtheme files were found under themes")
     if (repo_root / "themes" / "widgets").is_dir() and not any(

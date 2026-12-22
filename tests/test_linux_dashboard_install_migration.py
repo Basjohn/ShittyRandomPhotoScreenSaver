@@ -65,6 +65,40 @@ def test_seed_initializes_once_without_installing_and_preserves_existing(install
     assert not (data / 'applications').exists()
 
 
+def _with_documents(source, **documents):
+    for name, text in documents.items():
+        (source / f'themes/{name}.srappearance').write_text(text)
+    return source
+
+
+def test_seed_gives_an_earlier_themes_folder_the_appearance_themes_it_lacks(install):
+    _, data, payload, run = install
+    dash = _with_documents(payload(), one='shipped one', two='shipped two')
+    themes = data / 'SRPSS/themes'
+    themes.mkdir(parents=True)
+    (themes / 'mine.srtheme').write_text('keep')
+    (themes / 'one.srappearance').write_text('here already')
+    result = run(dash, '--seed-missing-data')
+    assert result.returncode == 0, result.stderr
+    assert {path.name: path.read_text() for path in themes.iterdir()} == {
+        'mine.srtheme': 'keep', 'one.srappearance': 'here already', 'two.srappearance': 'shipped two'}
+
+
+@pytest.mark.parametrize('keep', [False, True])
+def test_an_install_replaces_the_appearance_themes_and_never_removes_a_theme_the_user_made(install, keep):
+    _, data, payload, run = install
+    dash = _with_documents(payload(), one='shipped one')
+    themes = data / 'SRPSS/themes'
+    themes.mkdir(parents=True)
+    for name, text in {'mine.srtheme': 'keep', 'a': 'earlier', 'one.srappearance': 'earlier',
+                       'gone.srappearance': 'earlier'}.items():
+        (themes / name).write_text(text)
+    result = run(dash, *(['--keep-themes'] if keep else []))
+    assert result.returncode == 0, result.stderr
+    assert {path.name: path.read_text() for path in themes.iterdir()} == {
+        'mine.srtheme': 'keep', 'a': 'earlier' if keep else 'test', 'one.srappearance': 'shipped one'}
+
+
 def test_seed_refuses_incomplete_payload_and_wrong_type_without_overwrite(install):
     _, data, payload, run = install
     source = payload()

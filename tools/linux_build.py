@@ -17,7 +17,7 @@ Linux differences, all deliberate:
 * no Windows-only payload (WinRT, PyAudioWPatch, ``.scr``, Reddit secure-desktop helper);
 * the curated trees the Windows installer places in ``%ProgramData%\\SRPSS`` are installed by
   the bundled ``install.sh`` into ``~/.local/share/SRPSS`` (``core/platform_paths.py``),
-  with the same whole-tree replacement for presets and themes.
+  with the same rules for the shared presets and themes (a theme the user made is never removed).
 
 Output (default ``release/linux``): ``SRPSS-<version>-linux-dashboard-x86_64`` with a matching ``.tar.gz``.
 glibc compatibility follows the build machine: a binary built on glibc 2.39 needs >= 2.39.
@@ -259,7 +259,7 @@ def _app_version() -> str:
 INSTALL_SH = r"""#!/usr/bin/env bash
 # Install this SRPSS Linux build for the current user.
 #   ./install.sh            install to the product’s existing ~/.local/opt directory, create CLI links and menu entries
-#   ./install.sh --keep-themes       preserve existing themes, replace presets
+#   ./install.sh --keep-themes       leave the older theme pairs as they are, replace presets
 #   ./install.sh --keep-presets      preserve existing presets, replace themes
 #   ./install.sh --keep-themes --keep-presets  preserve both catalogues
 #   ./install.sh --uninstall
@@ -267,6 +267,8 @@ INSTALL_SH = r"""#!/usr/bin/env bash
 # Curated presets/themes/sounds share ~/.local/share/SRPSS across Screensaver/Dashboard.
 # Replacement is the default for both independent catalogues, like Windows' checked
 # installer tasks. Preservation switches opt out without merging the catalogues.
+# The Appearance Themes (*.srappearance) are the theme list, so they are always the bundled ones; what else is in
+# the themes folder can be the user's own and stays (the first launch carries it over).
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/__PAYLOAD_RELATIVE__" && pwd -P)"
 DATA="${XDG_DATA_HOME:-}"
@@ -370,6 +372,16 @@ if (( SEED_ONLY )); then
       SEED_TARGETS+=("$target") SEED_SOURCES+=("$stage/$index")
     fi
   done
+  # A themes folder of an earlier version gets the Appearance Themes it lacks; nothing in it changes.
+  if [[ -d "$DATA/SRPSS/themes" ]]; then
+    for document in "$HERE/themes"/*.srappearance; do
+      target="$DATA/SRPSS/themes/${document##*/}"
+      [[ -f "$document" && ! -e "$target" && ! -L "$target" ]] || continue
+      index=${#SEED_TARGETS[@]}
+      cp -a -- "$document" "$stage/$index"
+      SEED_TARGETS+=("$target") SEED_SOURCES+=("$stage/$index")
+    done
+  fi
   for ((i=0; i<${#SEED_TARGETS[@]}; ++i)); do
     target="${SEED_TARGETS[i]}"
     [[ ! -e "$target" && ! -L "$target" ]] || { echo "[INSTALL] Seed target appeared: $target" >&2; exit 1; }
@@ -532,9 +544,19 @@ if (( REPLACE_PRESETS )); then
   prepare_target "$DATA/SRPSS/presets/visualizer_modes"
   cp -a -- "$HERE/presets/visualizer_modes" "$PREPARED"
 fi
+prepare_target "$DATA/SRPSS/themes"
+mkdir -- "$PREPARED"
+if [[ -d "$DATA/SRPSS/themes" ]]; then
+  cp -a -- "$DATA/SRPSS/themes/." "$PREPARED/"
+  rm -f -- "$PREPARED"/*.srappearance
+fi
 if (( REPLACE_THEMES )); then
-  prepare_target "$DATA/SRPSS/themes"
-  cp -a -- "$HERE/themes" "$PREPARED"
+  cp -a -- "$HERE/themes/." "$PREPARED/"
+else
+  for document in "$HERE/themes"/*.srappearance; do
+    [[ -f "$document" ]] || continue
+    cp -a -- "$document" "$PREPARED/"
+  done
 fi
 for sound in tutuogg.ogg jedimodeyall.mp3; do
   prepare_target "$DATA/SRPSS/sounds/$sound"
