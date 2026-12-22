@@ -150,7 +150,8 @@ class _Ribbon:
         self.path, self.origin = path, origin
         knots = knots[start:end] if end <= capacity else np.concatenate((knots[start:capacity], knots[:end - capacity]))
         # To both ends of the view: past its history a ribbon is drawn on by its continuation, and a bead rides that too.
-        self.knots = reaching(knots, float(path[1, 3]), low - origin[0], high - origin[0])
+        self.knots = reaching(knots, float(path[1, 3]), low - origin[0], high - origin[0],
+                              float(path[3, 3]))
         points = self.knots[:, 0, :3].astype(float)
         self.x = points[:, 0] + origin[0]
         steps = np.diff(points, axis=0)

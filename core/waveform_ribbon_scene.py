@@ -144,6 +144,9 @@ class Floor:
     puddle_size: float = 7.
     puddle_edge: float = .6
     ripples: float = 0.
+    # Loose stones on the ground between the puddles (N6.7): how many, and how large.
+    stones: float = 0.
+    stone_size: float = 1.4
 
 
 @dataclass(frozen=True)

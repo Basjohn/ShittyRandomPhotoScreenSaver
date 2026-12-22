@@ -212,7 +212,8 @@ def _fade_ribbons_fp64(self, data, rows):
         data[index, 3, :3] = card['quiet'][1]
     rows[:, :, 1:3] *= shares[:, None, None]
     rows[:, :, 3] = np.maximum(1e-5, rows[:, :, 3]*shares[:, None])
-    data[:, 2:4, 3] *= shares[:, None]
+    data[:, 2, 3] *= shares
+    data[:, 3, 3] = self._waves()
     data[:, 7::KNOT_ROWS, 3] *= shares[:, None]
     data[:, 6::KNOT_ROWS, 3] *= shares[:, None]
 

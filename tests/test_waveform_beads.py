@@ -618,7 +618,7 @@ def test_past_its_history_a_bead_sits_on_the_ribbon_as_it_is_drawn():
         records = _records(shot)
         records = records[records[:, 0] < origin[0] + knots[0, 0, 0]]
         if len(records):
-            drawn = cloth_values(knots, records[:, 0] - origin[0], phase=float(path[1, 3]))
+            drawn = cloth_values(knots, records[:, 0] - origin[0], phase=float(path[1, 3]), wave=float(path[3, 3]))
             worst = max(worst, float(np.abs(records[:, 1:3] - drawn[:, :2] - origin[1:]).max()))
             past += len(records)
     assert past > 200 and worst < .02, (past, worst)

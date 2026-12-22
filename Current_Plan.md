@@ -155,16 +155,16 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
   Waveform's Rain-Slick Floor and N6.1 with Neon Lake's Rainfall Echo, because Concrete Rain is the first new mode and
   stands on both. **N6.7's mesh shaders come forward into it** (operator, 22 Dec: "Why not draw the pebbles etc with
   mesh shaders? The current work relying on textures is extremely far"): the ground is real stones and the floor plane
-  is the water they stand in ([the design](Docs/Tasks/Design/N6_7_Mesh.md#stones-its-first-use)). Then N4.k shafts and
-  the rest. [Follow the dependency map and per-primitive checklists](Docs/Tasks/Design/README.md). Use the [visual
-  targets](Docs/Tasks/Design/Mockups.md) and [dedicated proof presets](Docs/Tasks/Design/ProofPresets.md). N6.2's
-  retained-mesh validation and cost wait for a consumer that sends a mesh. Require host parity and Studio acceptance
-  before artistic integration. Include N6.1 and meet the N6.8 ice mock goal before closing. **Every primitive's gains
-  are offered to the older presets as uplift** (operator, 17 Dec: "many of your changes could provide visual uplift for
-  older presets, this will be true for all primitives going forward"). A primitive closes with a box naming what each
-  older preset could take from it. **Parity+** (operator, 22 Dec: "If it is an objective improvement it is always
-  welcome"): older presets take such a gain once the Visual Auditor passes it, and the operator sees before and after
-  WebPs. How it is done without tangling the spec: [one control for each
+  is the water they stand in ([the design](Docs/Tasks/Design/N6_7_Mesh.md#stones-its-first-use)). `[~]` 22 Dec: built
+  and in Rain Slick; its cost at 4K is owed. Then N4.k shafts and the rest. [Follow the dependency map and per-primitive
+  checklists](Docs/Tasks/Design/README.md). Use the [visual targets](Docs/Tasks/Design/Mockups.md) and [dedicated proof
+  presets](Docs/Tasks/Design/ProofPresets.md). N6.2's retained-mesh validation and cost wait for a consumer that sends a
+  mesh. Require host parity and Studio acceptance before artistic integration. Include N6.1 and meet the N6.8 ice mock
+  goal before closing. **Every primitive's gains are offered to the older presets as uplift** (operator, 17 Dec: "many
+  of your changes could provide visual uplift for older presets, this will be true for all primitives going forward"). A
+  primitive closes with a box naming what each older preset could take from it. **Parity+** (operator, 22 Dec: "If it is
+  an objective improvement it is always welcome"): older presets take such a gain once the Visual Auditor passes it, and
+  the operator sees before and after WebPs. How it is done without tangling the spec: [one control for each
   gain](Docs/Tasks/Design/README.md#how-a-primitives-gains-reach-the-other-presets).
 - [ ] **8 — General Vulkan performance watch.** Track shared presentation and per-frame cost in [8.V and
   8.0](Docs/Tasks/Performance.md). Investigate repeatable stalls or regressions alongside affected work. Controls and

@@ -105,6 +105,32 @@ def folded_yaw(yaw):
     return min(turned,math.pi-turned)
 
 
+#: How far a unit of depth may shift a ribbon sideways in the picture, in units along it, before the ribbon's swing in
+#: depth narrows there (``depth_drawn``).
+DEPTH_LEAN = .28
+
+
+def depth_drawn(matrix, x):
+    """The share of a ribbon's swing in depth drawn at each world ``x``, 1 for an unturned camera. A ribbon swings as far
+    in depth as in height. Seen from a turned camera that depth becomes a shift along the ribbon, more so toward the far
+    side: past one unit a unit every crest folds over itself, so the waves stood as a row of pinched arches (operator,
+    22 Dec). The shift a unit of depth makes never passes ``DEPTH_LEAN`` with this. The heights, and so all the music
+    moves, stay as they are. Along the ribbons (``END_ON``) the whole swing is back: there the depth is their shape."""
+    matrix = np.asarray(matrix,float)
+    across,_,deep = matrix[0,:3]
+    if not deep:
+        return 1.
+    turned = _eased(END_ON[1],END_ON[0],abs(across)/math.hypot(across,deep))
+    if not turned:
+        return 1.
+    y,z = AXIAL_REST
+    w = np.maximum(matrix[3,0]*x+matrix[3,1]*y+matrix[3,2]*z+matrix[3,3],NEAR)
+    # How far a step along the ribbon moves the picture's x there, for the depth ``w`` a step in depth moves it by ``deep``.
+    along = np.abs(across-(across*x+matrix[0,1]*y+deep*z+matrix[0,3])*matrix[3,0]/w)
+    lean = abs(deep)/np.maximum(along,1e-3*abs(deep))
+    return 1.-turned*(1.-1./np.sqrt(1.+(lean/DEPTH_LEAN)**2))
+
+
 def ribbon_ends(back, eye):
     """(where the ribbons begin to fade, where they are gone, both in world x to either side of the middle; the share of
     their light left) for a camera looking along -``back`` from ``eye``. Out of reach, and all of it, from the front."""

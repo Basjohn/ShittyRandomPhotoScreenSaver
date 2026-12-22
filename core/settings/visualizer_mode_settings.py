@@ -2512,6 +2512,11 @@ def _waveform_ribbon() -> ModeSettings:
                            tooltip='How wide the hollows are (world units).'),
                     Slider(prefix+'floor_puddle_edge','Shore Roughness:',0.,1.,percent=True,bucket='floor',
                            tooltip='From smooth, rounded puddles to shores broken up by stones and grit.'),
+                    Slider(prefix+'floor_stones','Stones:',0.,1.,percent=True,bucket='floor',
+                           tooltip='How much loose wet rock lies on the floor, from grit to large stones. It leaves the '
+                                   'puddles clear and piles up along their shores. 0% is a floor without any.'),
+                    Slider(prefix+'floor_stone_size','Stone Size:',.6,3.,bucket='floor',decimals=1,
+                           tooltip='How large the stones are, all sizes together.'),
                     Slider(prefix+'floor_light_far','Far Surface Level:',0.,1.,bucket='floor',
                            tooltip='Concrete brightness far from the ribbons, as a share of its lit level.'),
                     Slider(prefix+'exposure','Exposure:',.2,2.,bucket='lens'),

@@ -79,6 +79,8 @@ SETTINGS_MEMBERS = frozenset({
                                                         "bursts_mirror", "floor", "floor_prepass", "sky",
                                                         "sky_mirror", "cloth_mirror")),
     member_name("floor", "uSpecMode"), member_name("floor_prepass", "uSpecMode"),
+    # The stones' tiles are the ground the card shows (N6.7).
+    member_name("floor", "uStones"), member_name("stones", "uStoneTiles"),
 })
 
 

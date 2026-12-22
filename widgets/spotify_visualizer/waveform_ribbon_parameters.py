@@ -129,7 +129,8 @@ class CompiledWaveformSettings:
                     contrast=self.base.floor.contrast*float(read('floor_texture')),
                     shading=self.base.floor.shading*float(read('floor_texture')),
                     give=float(read('floor_give')),puddles=float(read('floor_puddles')),
-                    puddle_size=float(read('floor_puddle_size')),puddle_edge=float(read('floor_puddle_edge'))))
+                    puddle_size=float(read('floor_puddle_size')),puddle_edge=float(read('floor_puddle_edge')),
+                    stones=float(read('floor_stones')),stone_size=float(read('floor_stone_size'))))
         sparks=tuple(span(key) for key in ('spark_size','spark_lifetime','spark_drift','spark_rise','spark_light',
                                            'spark_white')) if read('sparks_enabled') else None
         strays=tuple(span(key) for key in ('strand_length','strand_reach','strand_chance','strand_count',

@@ -1066,6 +1066,8 @@ DEFAULT_SETTINGS = {'accessibility': {'dimming': {'enabled': True, 'opacity': 15
                                     'waveform_ribbon_floor_puddle_size': 7.0,
                                     'waveform_ribbon_floor_puddle_edge': 0.6,
                                     'waveform_ribbon_floor_ripples': [0.15, 0.4],
+                                    'waveform_ribbon_floor_stones': 0.0,
+                                    'waveform_ribbon_floor_stone_size': 1.4,
                                     'waveform_ribbon_travel_direction': 'Right To Left',
                                     'waveform_ribbon_spark_count': [0.0, 64.0],
                                     'waveform_ribbon_strand_count': [4.0, 4.0],
