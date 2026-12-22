@@ -1,0 +1,7 @@
+#version 460 core
+// Waveform Ribbon (rendering/gl_programs/waveform_shader_files.py): waveform_smoke_carry for the smoke_carry pass, its block's members named for it (the arithmetic the body's)
+#define uSmokeAir smoke_carry_u_smoke_air
+#define uSmokeLife smoke_carry_u_smoke_life
+#define uSmokeMoved smoke_carry_u_smoke_moved
+#define uSmokeWhirls smoke_carry_u_smoke_whirls
+#include "waveform_smoke_carry.glsl"

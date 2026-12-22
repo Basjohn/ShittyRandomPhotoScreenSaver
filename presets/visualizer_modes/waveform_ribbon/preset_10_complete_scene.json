@@ -886,6 +886,34 @@
             ]
           ]
         },
+        "waveform_ribbon_smoke_amount": [
+          0.35,
+          1.0
+        ],
+        "waveform_ribbon_smoke_body": 0.2,
+        "waveform_ribbon_smoke_colour": [
+          116,
+          86,
+          184,
+          255
+        ],
+        "waveform_ribbon_smoke_cooling": 1.6,
+        "waveform_ribbon_smoke_curl": [
+          0.7,
+          1.3
+        ],
+        "waveform_ribbon_smoke_enabled": false,
+        "waveform_ribbon_smoke_length": 0.5,
+        "waveform_ribbon_smoke_life": 7.0,
+        "waveform_ribbon_smoke_light": 1.0,
+        "waveform_ribbon_smoke_place": 0.3,
+        "waveform_ribbon_smoke_rise": [
+          0.6,
+          1.1
+        ],
+        "waveform_ribbon_smoke_strands": 0.6,
+        "waveform_ribbon_smoke_whirls": 1.0,
+        "waveform_ribbon_smoke_wind": 0.9,
         "waveform_ribbon_spark_count": [
           0.0,
           64.0

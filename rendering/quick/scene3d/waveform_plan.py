@@ -361,6 +361,29 @@ def medium_values(recipe, *, now, origin, count, mirror, grade, away) -> dict:
     return values
 
 
+#: The smoke's two spots: which ribbon each leaves, how far along from the first (world units), how much of it; and how
+#: far along the ribbon (world units) a spot looks for the crest it leaves from.
+SMOKE_SPOTS, SMOKE_REACH = ((0, 0., 1.), (1, 5., .7)), 3.
+
+
+def smoke_values(recipe, smoke, *, eye, side) -> tuple[dict, dict, dict]:
+    """(the wicks', the air's, the sheets') own members of the frame's ``smoke`` (``core.smoke_sheets.SmokeFrame``)."""
+    from core.smoke_sheets import STEPS_PER_SECOND
+
+    look, wicks, amounts = recipe.smoke, [], []
+    for wick, (offset, riding, serial) in enumerate(smoke.rides):
+        owner, along, share = SMOKE_SPOTS[wick//2]
+        wicks.append((smoke.at+(along+offset)*side, look.length*side, float(owner), serial))
+        amounts.append(smoke.amount*share*riding)
+    air = smoke.air
+    return ({'uSmokeWicks': tuple(wicks), 'uSmokeAmounts': tuple(amounts),
+             'uSmokeCloth': (FLOOR_CONTACT[0]+FLOOR_CONTACT[1], FLOOR_CONTACT[2], recipe.material.cross_curve, SMOKE_REACH)},
+            {'uSmokeAir': (air.rise, air.wind, air.curl, 0.), 'uSmokeLife': (look.life, 1.3, 1., 0.),
+             'uSmokeMoved': (*smoke.moved, 0.), 'uSmokeWhirls': smoke.whirls},
+            {'uSmokeFrame': (side, smoke.past/STEPS_PER_SECOND, float(smoke.step), look.life),
+             'uSmokeLook': (look.strands, look.body, look.light, look.cooling), 'uSmokeColour': (*look.colour, 1.)})
+
+
 def sky_values(fog_uniforms, *, backdrop, reflection, size) -> dict:
     """The sky's members: the volume's receiver uniforms, the backdrop, whether it draws the mirrored sky and its
     target's size (the scene's or the reflection's)."""
@@ -374,10 +397,12 @@ RIPPLE_DRIFT = (.031, .043, -.052, .027)
 
 def puddle_values(floor, now) -> tuple[tuple, tuple]:
     """(``uPuddles``, ``uRippleDrift``) of the water in the floor's hollows at time ``now``. Puddles 0 to 1 raises the
-    water from the deepest hollow to all but the highest ground."""
+    water from the deepest hollow over the highest ground."""
     if floor.puddles <= 0.:
         return (0., 1., 0., 0.), (0., 0., 0., 0.)
-    return ((.2+.62*floor.puddles, 1./floor.puddle_size, floor.puddle_edge, floor.ripples),
+    # Full means no dry ground: the last tenth rises over the highest of it.
+    level=.2+.62*floor.puddles+2.5*max(floor.puddles-.9, 0.)
+    return ((level, 1./floor.puddle_size, floor.puddle_edge, floor.ripples),
             tuple((rate*now) % 1. for rate in RIPPLE_DRIFT))
 
 

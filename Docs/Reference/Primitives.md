@@ -654,7 +654,7 @@ query helpers (`rendering/quick/gl_query.py`, raw getters for CPU-cheap reads; L
 | S3D-4 | N6.1 | dynamic surface field |
 | S3D-5 | N4.d | planar reflections, rough receivers, scene probe, wet-surface masks |
 | S3D-6 | N4.h | shared shadows |
-| S3D-7 | N4.f1, N4.f2 | reduced-resolution volumes; its smoke is N6.3, its lightning N6.6 |
+| S3D-7 | N4.f1, N4.f2 | reduced-resolution volumes; smoke is N6.3 (moving sheets, not a volume), its lightning N6.6 |
 
 ### Six approved real-mode demonstrations (23 Nov 2026; the native and Studio flip is done)
 
@@ -672,7 +672,7 @@ direction" below. No new mode renderer, camera, clock, audio analysis lane or ba
 | Approved demonstration | Host mode | Primary shared primitives | What becomes possible |
 |---|---|---|---|
 | **Kelp Cathedral** | Extruded Bubble | N6.2, N4.h, N4.k; N6.7 mesh shaders only where useful | Rooted underwater curved stalks and attached independently lagging leaves with depth, lighting and phrase-responsive current/flutter. Optional Vulkan-only kelp is permitted; original EB remains OpenGL-capable. |
-| **Smoke Signals** | Waveform Ribbon | N6.3, N4.f2 | Real 3D smoke emitted by moving ribbons, advected and dissipated with musical phrases and transients, preserving source history. |
+| **Smoke Signals** | Waveform Ribbon | N6.3 | Real 3D smoke emitted by moving ribbons, advected and dissipated with musical phrases and transients, preserving source history. |
 | **Rainfall Echo** | Neon Lake (`shockwave_grid`) | N6.1, N4.d, optional N4.c | Music-driven local water impacts, interfering physical ripples and reflection-normal response without replacing the accepted basin. |
 | **Shadow Theatre** | Waveform Ribbon | N4.h | True shadow-casting ribbons and stable soft floor contact, driven principally by the existing reactive geometry. |
 | **Abyssal Lanterns** | Extruded Bubble | N4.m, optional N4.c | Travelling locally illuminating bioluminescent clusters, lighting real nearby bubbles rather than drawing fake glows. |
@@ -782,8 +782,9 @@ response attack/relax, spatial coherence and turbulence limit. Segments, draw di
 bounded by quality. **Mesh-shader kelp is a genuine optional Vulkan-only feature if that fidelity warrants it; the
 existing accepted EB remains untouched on OpenGL.**
 
-**2. Waveform Ribbon: Smoke Signals (N6.3 advected smoke, N4.f2 reduced-res volumes).**
-Real volumetric smoke emerges from art-directable sources ON the moving ribbons
+**2. Waveform Ribbon: Smoke Signals (N6.3 smoke sheets).** *Built 22 Dec as moving sheets, not a volume, and without
+inherited velocity; [its page](../Tasks/Design/N6_3_Smoke.md) says why.*
+Real smoke emerges from art-directable sources ON the moving ribbons
 (specified edges, points, ends or contact zones) and continues moving in world space
 after emission, inheriting ribbon velocity at birth. Long graceful wisps curl,
 stretch, roll, diffuse and dissipate; density, colour and soft light vary through
@@ -895,7 +896,7 @@ break-up sequence within the same whole-scene ice preset.
 |---|---|---|---|---|---|
 | **N6.1** | Dynamic surface field: a bounded GPU height-and-velocity grid with impulse injection and damping, a displaced mesh with true normals, reflection distortion driven by it | **High** | "water, ripples, pools, melt, any reactive surface" | N4.d (reflection distortion), N4.e (the grid it shares), N3.3 compute, N3.2 meshes | Reactive Liquid / Melt Pool (S3D-4, plan section 7.2), Concrete Rain (ripples, section 7.3), Neon Lake's water (named by the plan, but its reflection is analytic today), SMP surfaces |
 | **N6.2** | Static scene geometry and materials, built once and kept (floors, walls, wells, simple skyline and tunnel slices; roughness, bevel, contact shading) | **High** | "what turns a mode into a place" | N3.2 meshes, N4.d | Melt Pool's chamber (section 7.2), Concrete Rain's street (section 7.3), SMP surfaces |
-| **N6.3** | Advected smoke and haze on the volume primitive | **High** | "atmosphere for every 3D scene" | N4.f2 (shares its reduced-resolution path; the fog detail march is its base), N3.3 | every 3D mode, Waveform's atmosphere, Melt Pool, Concrete Rain |
+| **N6.3** | Smoke as moving sheets (`core/smoke_sheets.py`, `rendering/gl_programs/smoke_sheets.py`) | **High** | "atmosphere for every 3D scene" | N3.3, N4.b | every 3D mode, Waveform's atmosphere, Melt Pool, Concrete Rain |
 | **N6.4** | Photo-textured shells and planes with real depth | **Low until a consumer** | none stated; "a transition or a mode built round the user's photos" | N3.1 targets, N4.j environments | none admitted |
 | **N6.5** | The opt-in deformable sheet | **Low until a consumer** | none stated | N4.l's bendable grid, N4.e | none admitted |
 | **N6.6** | Lightning: procedural bolt geometry and its light | **Low until a consumer** | "one effect" | N4.f2 (S3D-7's lightning), N3.4 bloom | none admitted |

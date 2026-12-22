@@ -20,6 +20,7 @@ from core.ribbon_bursts import MAX_BURST, RibbonAccentControls, RibbonBursts
 from core.ribbon_strand_cohorts import RibbonStrandControls,RibbonStrandCohorts
 from core.waveform_ribbon_beads import SLEEP, WAKE, BeadControls, WaveformBeads, dimmed
 from core.settings.waveform_ribbon_camera import AUTO_ZOOM_OFF
+from core.smoke_sheets import SmokeClock, SmokeControls
 from core.waveform_ribbon_reach import (FLOOR_GIVE_LIFT_MAX, SHEET_CENTRE_SOFT, SHEET_HALF_WIDTH_SOFT,
                                        STATIC_HEIGHT_LIFT, TILT_MAX, TROUGH_LIFT_MAX)
 from core.waveform_ribbon_view import PACKET_REST, depth_drawn, axis_line, axis_reach, axis_window, span_line, truck_room
@@ -682,6 +683,7 @@ class HybridControls:
     stream_attack: float = 0.
     stream_decay: float = 0.
     beads: BeadControls | None = None   # the Bead (core.waveform_ribbon_beads); None: switched off
+    smoke: SmokeControls | None = None  # smoke let go by the ribbons (core.smoke_sheets); None: none
     gather: Gather | None = None      # the folds drawn together at waists along the cloth; None: none
 
 
@@ -708,6 +710,7 @@ class HybridSnapshot:
     direction: float = 1.           # published Travel Direction (Flow.direction): history axis -> world x sign
     pulse: bytes = b''              # published pulse appearance field (pulse_at) on PULSE_GRID, float32, history x
     beads: bytes = b''              # the Bead's visible records (core.waveform_ribbon_beads), history-axis places
+    smoke: object = None            # core.smoke_sheets.SmokeFrame: the smoke's step, air and whirls; None: no smoke
 
 
 def _eased_above(value, ease):
@@ -937,6 +940,7 @@ class WaveformDynamics:
         self._base_packet = self._base_array = None
         self._packet_terms = None   # _PacketTerms of _base_packet
         self._bursts = None
+        self._smoke = None
         self._strand_cohorts = None
         self._beads = None          # WaveformBeads, only while the Bead is on or fading out
         self._elastic_config = None
@@ -1173,6 +1177,16 @@ class WaveformDynamics:
                                     zoom=self.zoom,breath=breath)
             self._snapshot=replace(self._snapshot,beads=self._beads.payload)
             if not kept:self._beads=None
+        if c.smoke is None:
+            self._smoke=None
+        else:
+            if self._smoke is None:self._smoke=SmokeClock()
+            low,high=(-10.,10.) if self._view_world is None else self._view_world
+            side=-1. if c.scene.flow.direction<0. else 1.
+            if side<0.:low,high=high,low
+            self._snapshot=replace(self._snapshot,smoke=self._smoke.advance(dt,c.smoke.air(snapshot.passage,side),
+                amount=c.smoke.amount_at(snapshot.passage)*unit(presence),at=low+(high-low)*c.smoke.place,
+                travel=self.travel,speed=self.speed,hit=hit,whirl=c.smoke.whirls,size=c.smoke.size,side=side))
         if self.direction_share < 1.:
             self._snapshot = self._direction_faded(self._snapshot,self.direction_share)
         return self._snapshot

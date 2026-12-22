@@ -86,7 +86,7 @@ def waveform_pass_values(state,size,*,camera=None,values=None):
     from rendering.quick.scene3d.waveform_plan import (field_receiver_values, floor_light_pass, floor_prepass,
                                                        floor_values, fog_focus, fog_grid, frame_geometry,
                                                        history_mist, history_mvp, medium_values, reflection_size, ribbons_drawn_out,
-                                                       shadow_values, sky_values)
+                                                       shadow_values, sky_values, smoke_values)
     if camera is None:camera=waveform_camera(state)
     if camera is None:raise ValueError('a Waveform frame without a framed view has no camera')
     view,projection,eye,lens=camera
@@ -170,6 +170,17 @@ def waveform_pass_values(state,size,*,camera=None,values=None):
             del passes[name]['uNow']
         passes['bead_glow']=passes['beads']
         counts['beads_instances']=len(state.beads)//(4*BEAD_STRIDE)
+    if state.smoke is not None and recipe.smoke is not None:
+        source,air,look=smoke_values(recipe,state.smoke,eye=eye,side=side)
+        cloth=field_values(packet,translation=frame.scroll[:3,3],span=recipe.fog.field_span if fogged else (-1.,1.,2),grade=grade,side=side)
+        passes['smoke_source']={**{k:v for k,v in cloth.items() if k!='uFieldSpan'},**source}
+        passes['smoke_carry']=air
+        for name,camera_view,height in (('smoke',view,float(eye[1])),('smoke_mirror',frame.mirrored,-float(eye[1]))):
+            draw=draws['_mirror' if name=='smoke_mirror' else '']
+            mvp=tuple(history_mvp(projection@camera_view,frame.mirror).flatten(order='F'))
+            passes[name]={**burst_values(mvp=mvp,now=0.,viewport=draw['viewport'],mist=draw['mist'],grade=draw['grade']),
+                          'uEye':(float(eye[0])*side,height,float(eye[2])),**look}
+            del passes[name]['uNow']
     counts['ribbon_instances']=packet.instances
     passes['floor']=floor_values(recipe,mvp=frame.mvp,eye=eye,view=view,size=size,lit=fogged,give_span=give,
                                  field=field_receiver_values(recipe,origin=frame.continuation_origin,

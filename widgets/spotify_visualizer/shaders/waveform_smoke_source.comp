@@ -1,0 +1,11 @@
+#version 460 core
+// Waveform Ribbon (rendering/gl_programs/waveform_shader_files.py): waveform_smoke_source for the smoke_source pass, its block's members named for it (the arithmetic the body's)
+#define uFieldOrigin field_u_field_origin
+#define uFieldSide field_u_field_side
+#define uGradeStops field_u_grade_stops
+#define uGrade field_u_grade
+#define uSmokeWhirls smoke_carry_u_smoke_whirls
+#define uSmokeAmounts smoke_source_u_smoke_amounts
+#define uSmokeWicks smoke_source_u_smoke_wicks
+#define uSmokeCloth smoke_source_u_smoke_cloth
+#include "waveform_smoke_source.glsl"
