@@ -1287,6 +1287,11 @@ window shows.
   colour sets, the user's own overrides told and never taken; the side panel with real mouse events;
 - `tests/test_theme_studio_locate.py` — finding parts on the stage: what the searches conclude from small drawn
   pictures, how a find is lit, and what the Studio asks and keeps;
+- `tests/test_theme_studio_coverage.py`, `tests/test_theme_studio_card_coverage.py` — every part the Studio lists is on
+  a page of the stage in the state it is of, what is not listed changes no page, and a Settings page is as it was after
+  its controls were shown in use;
+- `tests/test_theme_studio_parity.py` — a stage edited into a theme is the one a start with that theme draws, on every
+  page, light and dark, at two scales; a half that is held back is seen; and Settings is the window the product builds;
 - `tests/test_theme_studio_material.py` — the picture of Windows' blur behind the Settings window;
 - `tests/test_border_choice_input_compat.py` — older on/off border choices read as today's three states.
 

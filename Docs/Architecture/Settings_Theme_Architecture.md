@@ -338,13 +338,26 @@ gradient stops, the material's tint. Each keeps its own opacity, any use can be 
 
 **Parts are found on the stage by drawing it, for nothing states which role paints which pixel** (`preview_search.py`,
 in the preview process). For a map of a page every part that has a colour is given a code word and the page is drawn
-four times, each part in the plain colour of three of its word's bits: a pixel's four colours spell what paints it, and
-one that is nobody's (the photograph, several parts mixed) spells nothing. These four pictures are drawn without the
-window's material: under a dense one the composition below leaves the surfaces over it nothing to paint. To show where a
-chosen part is, whatever its kind, it is drawn unmistakably different; what changes is where it is, on this page or the
-next that shows it. Searches run in short turns, only while the stage stands still, and any request comes first. A map
-stays true while colours change, so it is made once a page and size until a part appears, goes or changes its shape
-(`locator.py`). `spotlight.py` lights what was found and dims the rest.
+four times, each part in one of six plain colours a picture: a pixel's four colours spell what paints it, and one that
+is nobody's (the photograph, an edge that is some of both its sides) spells nothing. These four pictures are drawn
+without the window's material: under a dense one the composition below leaves the surfaces over it nothing to paint. To
+show where a chosen part is, whatever its kind, it is drawn unmistakably different; what changes is where it is, on this
+page or the next that shows it. Searches run in short turns, only while the stage stands still, and any request comes
+first. A page that comes in slowly (the cards fade in) is looked at once it stands still, and a page has the roles it is
+for, so the likeliest is searched first (`preview_views.py::PreviewPage.roles`). A map stays true while colours change,
+so it is made once a page and size until a part appears, goes or changes its shape (`locator.py`). `spotlight.py` lights
+what was found and dims the rest. A part no page shows is answered with where it is (`parts.py`: `ELSEWHERE`,
+`ONLY_WHEN`), one that nothing SRPSS draws takes is not listed (`WITHOUT_EFFECT`; the draft and the file keep its
+value).
+
+**A page can be looked at as it is used.** Settings' controls are put under the pointer, pressed or disabled the way a
+mouse does it (`preview_states.py`), all of a page at once, and are as they were afterwards. Popups, menus and tooltips
+are the product's own windows, rendered hidden and laid over the window where they would open (`preview_guests.py`). On
+the display menus open by real pointer events (`preview_over_cards.py`). A part of the list puts the stage into the
+state its key names; picking keeps the state.
+
+**Each surface puts its own half of the theme on before it opens a page.** The active Settings theme and the active
+Widget Theme are one each in the process, and the Settings window applies its profile's when it is built.
 
 **A theme edit restyles only what it changes.** Qt restyles a widget and everything in it for every `setStyleSheet`,
 even of the same text, so the product sets a sheet only when it differs (`ui/tabs/shared_styles.py::set_style_sheet`),

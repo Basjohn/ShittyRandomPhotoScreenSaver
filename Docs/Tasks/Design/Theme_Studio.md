@@ -52,9 +52,8 @@ resolver and two production projections remain authoritative. Keep future player
   sub-semantics, including material, face/border colour and bias, width, four radii, presentation preference,
   typography, contrast and guards. Let the operator locate the affected component from the role and vice versa. **Built
   22 Dec:** the side panel (Parts and Colours, one editor below), Pick a Part on the stage and Show in the editor ([how
-  they work](../../Architecture/Settings_Theme_Architecture.md#theme-studio)). No page of the stage shows 135 of
-  Settings' 190 colours yet (states under the pointer, pressed, disabled; popups, menus, open lists, Sources): the first
-  box of section 3 brings them.
+  they work](../../Architecture/Settings_Theme_Architecture.md#theme-studio)). Every part the list shows is on a page of
+  the stage since section 3's first box, or the Studio says where it is.
 - [~] Show inherited source, authored override and final effective value, including any masking user override.
   Provide one-click revert to inheritance or the original value as appropriate. Test an inherited role, explicit
   zero, a masked child and a parent edit with two differently overridden children. Revert must remain undoable.
@@ -72,14 +71,24 @@ resolver and two production projections remain authoritative. Keep future player
 
 ## 3. Prove production previews
 
-- [ ] Route resolved drafts to the real Settings surface/QSS and native material projection, plus actual
+- [~] Route resolved drafts to the real Settings surface/QSS and native material projection, plus actual
   Quick ordinary widgets, Media with controls and volume, Context Menu and fullscreen overlays. Use test-owned
   content and preview-scoped state. Keep the concealed Settings editor isolated. Establish a supported native
   preview host for the HWND material first. A recreated QML imitation or static swatch cannot verify it.
-- [ ] Compare each preview with its corresponding product surface under the same geometry, DPI, backdrop and
-  resolved theme. Use real light/dark backgrounds at 100% and 150%, move between DPRs and resize. Check material
-  edges, opacity, corner rings, text, contrast, control states and guard inheritance. Deliberately stale one
-  projection in a test to prove the comparison detects it.
+  **Built 22 Dec** ([how it works](../../Architecture/Settings_Theme_Architecture.md#theme-studio)): eleven pages of the
+  real Settings window with its own popups and menus, each at rest, under the pointer, pressed and disabled, and eight
+  of the display (every card family, the cards' own menus, the context menu and its submenu, PAUSED and the corner
+  controls). Two tests hold it: every listed part is on a page, and what is not listed changes no page. Parts nothing
+  SRPSS draws takes are left out of the list and keep their values ([Side defects](../SideDefects.md)).
+- [~] Compare each preview with its corresponding product surface under the same geometry, DPI, backdrop and resolved
+  theme. Use real light/dark backgrounds at 100% and 150%, move between DPRs and resize. Check material edges, opacity,
+  corner rings, text, contrast, control states and guard inheritance. Deliberately stale one projection in a test to
+  prove the comparison detects it. **Built 22 Dec** (`tests/test_theme_studio_parity.py`): every page of both views,
+  edited into a theme, against a second preview process started with that theme, dark at 100% over the bright backdrop
+  and light at 150% over the dark one; the Settings pages also against the window built with the theme chosen in its
+  profile. An edit of only one half that is held back is seen on that half's pages and on no other. It found six
+  differences, all fixed. Not covered: the cards against a running saver's window (the stage is the same display unit,
+  never its own window).
 - [ ] Trace input to first changed preview pixels, CPU/GPU p50 and p90, allocations, underlay captures and idle
   activity. Rapidly drag, switch targets, undo and close. Fence queued preview work by draft/session revision.
   Check that hidden targets retire and that repeated entry does not grow resources.

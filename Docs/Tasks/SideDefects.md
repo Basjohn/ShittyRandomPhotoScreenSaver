@@ -58,3 +58,37 @@ Extruded Bubble P repeat frame, an 18 Dec stall pair) are in the [Watchlist](Wat
       `settings/theme_studio/20261222_exit_hang/stack_of_the_last_thread.txt`. Tests:
       `tests/test_native_core_process_gpu.py`, the source guard in `tests/test_native_core_host.py`. Owed: the same
       tests on the next build.
+- [~] **What the Theme Studio's coverage found and fixed in the product (22 Dec).** Every entry was a role a theme sets
+      and the surface did not show, or something unreadable in some themes:
+  - A theme that differs only in a card's lines or small text (`clock.separator`, `weather.separator`, `reddit.age`,
+    `reddit.separator`, Gmail's sender, read and time colours) never reached a live card: those colours are in neither
+    its config nor its style, and the card was told only of those. Now `ReadsThemeColours`
+    (`rendering/quick/widgets/theme_projection.py`); test in `tests/test_settings_live_theme_l4.py`.
+  - The Volume display could stay hidden when it was asked to show in the instant its fade-out began: the host compared
+    with where the fade was, not with where it was going (`rendering/quick/widgets/host.py`). Its speaker also kept the
+    old colour after a theme change. Test in `tests/test_qtquick_system_audio_osd.py`.
+  - What a click target brightens to under the pointer was white on every card, invisible on a light one. Now one
+    `hoverColor` on `OverlayWidget.qml` (black on a light theme). The action menus of Gmail and Friend Pulse light a row
+    with their own text's colour, and Friend Pulse's stands on the Steam cards' opaque tooltip surface instead of the
+    header's fill, through which the names under it showed.
+  - A bucket opened or closed by code (its peer was opened, or a page came back as it was left) kept the shadow of the
+    state it had left until something restyled it: its signals are blocked then, and the shadow follows them. Now
+    `follow_checked_state` (`ui/widgets/control_shadow.py`); test in
+    `tests/test_settings_bucket_single_open_contract.py`.
+  - The three shared colour swatches of Widgets, General (surface, border, header fill) were read from the profile when
+    their page was built and from the active theme afterwards, so the two could differ. They now read the active theme.
+  - In Settings: the chosen row of an open list was drawn as any other; an open bucket's title ignored its own colour; a
+    popup's shadow was cut off at its window's edge; the warning icon of a popup was a coloured emoji.
+- [ ] **Roles a theme can hold and nothing draws (22 Dec, Theme Studio).** The list is `WITHOUT_EFFECT` in
+      `ui/studio/appearance/parts.py`. In Settings: the size grip, disabled helper text, group title text, the slider's
+      recommended mark, the ghost action's own colours, the check box's four edge colours twice, the popup's own
+      container, button and input colours, two popup icons, the context submenu and the colour dialog's own palette. In
+      the widgets: `gmail.action.hover`, `media.mute.border`, `media.mute.inner_border`, `media.transport.separator`,
+      `steam.panel.alt_surface`, `steam.artwork.surface`, `steam.artwork.stripe`, `system_audio_osd.icon`,
+      `context.menu.disabled_text`. Each control takes another role today (the mute button the transport bar's border,
+      the Volume display's speaker the accent). They stay in the format because shipped themes author them. Owner: the
+      format's next version drops them, with the themes rewritten by the converter.
+- [ ] **Two icons vanish on light themes (22 Dec, Theme Studio).** Archive in Gmail's action menu is a white picture and
+      the gear of Settings in the display's context menu a pale emoji: both ignore the menu's text colour. Fix: draw
+      them in the menu's text colour like the other rows' signs (`GmailPresentationModel.actionIconSource`,
+      `rendering/quick/context_menu.py`).
