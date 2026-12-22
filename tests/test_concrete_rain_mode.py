@@ -71,6 +71,33 @@ def test_the_weather_does_not_depend_on_the_frame_rate():
     assert abs(after(90, 1.0).passage - fast.passage) > 0.05                    # control: another song is another rain
 
 
+def test_no_lamp_flashes():
+    """Photosensitive viewers' safety: nothing that comes faster than three times a second moves a lamp by a tenth of its
+    most, at the Settings' highest; slower music still moves it well."""
+    from rendering.native.concrete_rain_values import STREET_LAMPS, water_values
+
+    parameters = _parameters(**{f"{MODE}_voice_light": 1.0, f"{MODE}_hit_light": 1.0})
+    lamp = {mover: 4 * next(n for n, one in enumerate(STREET_LAMPS) if one[1] == mover) for mover in ("voice", "kick", "snare")}
+
+    def swing(mover, rate):
+        runtime, light, serial = _runtime(), [], 0
+        for frame in range(9 * 90):
+            now, onsets = frame / 90.0, ()
+            if mover != "voice" and int(now * rate) != int((now - 1 / 90.0) * rate):
+                serial += 1
+                onsets = (_hit(serial, now, mover),)
+            sung = 0.45 - 0.35 * math.cos(2.0 * math.pi * rate * now) if mover == "voice" else 0.0
+            state = _step(runtime, now, onsets=onsets, voice=sung, bands=(0.95, 0.95, 0.9) if onsets else None)
+            if now > 5.0:
+                values = water_values(_state(parameters, **{name: getattr(state, name) for name in state.__slots__}))
+                light.append(values["u_lamp_light"][lamp[mover]])
+        return (max(light) - min(light)) / max(light)
+
+    for mover in lamp:
+        assert max(swing(mover, rate) for rate in (3.5, 4.0, 5.0, 6.0, 8.0)) < 0.10, mover
+        assert swing(mover, 0.5) > 0.25, f"{mover} still answers"
+
+
 def test_what_was_heard_before_does_not_change_how_a_hit_shows():
     """A hit is as strong as its own part of the music jumps. What the bus says of it against the song so far says
     nothing: cold or after a loud stretch, the same sound is the same water."""
@@ -79,7 +106,8 @@ def test_what_was_heard_before_does_not_change_how_a_hit_shows():
     def shown(bands=None, **heard):
         runtime = _runtime()
         _step(runtime, 1.0)
-        return _step(runtime, 1.02, onsets=(replace(_hit(1, 1.02), **heard),), bands=bands)
+        landed = _step(runtime, 1.02, onsets=(replace(_hit(1, 1.02), **heard),), bands=bands)
+        return replace(landed, kick=_step(runtime, 1.12).kick)                 # its light has swelled by then
 
     cold, hot = shown(presence=1.2, magnitude=2.0, strength=1.0), shown(presence=0.3, magnitude=0.1, strength=0.1)
     assert cold.kick > 0.1 and (cold.kick, cold.strikes) == (hot.kick, hot.strikes)

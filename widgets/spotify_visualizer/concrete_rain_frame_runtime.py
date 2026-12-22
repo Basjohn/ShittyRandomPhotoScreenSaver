@@ -31,7 +31,7 @@ PASSAGE_SCALE = (0.30, 0.42)
 PASSAGE_FOLLOW = (2.0, 3.5)
 RUNOFF_FOLLOW = (3.0, 7.0)
 STIR_FOLLOW = (0.08, 0.5)
-VOICE_FOLLOW = (0.045, 0.20)
+VOICE_FOLLOW = ((0.028, 0.11), (0.028, 0.36))
 HEARD_FOLLOW = (0.6, 1.5)
 #: What of the bass and the middle stirs the water.
 STIR_SHARES = (0.75, 0.35)
@@ -58,8 +58,13 @@ WAVE_NUMBERS = 64
 #: differ from the next. The bus only says that something was struck.
 HIT_SPAN, HIT_LEAST = 0.05, 0.12
 HIT_SCALE = {"kick": (0.27, 2.9), "snare": (0.31, 2.5)}
-#: Seconds in which the lamps down the road, the signals and the pipe's surge are most of the way back.
-KICK_SECONDS, SNARE_SECONDS, SURGE_SECONDS = 0.16, 0.13, 0.35
+#: Seconds in which what a hit gives its lamps, and the pipe, is most of the way spent.
+KICK_SECONDS, SNARE_SECONDS, SURGE_SECONDS = 0.36, 0.34, 0.35
+#: No lamp flashes: its light swells to a hit and ebbs from it in these seconds, and to the voice in the two stages of
+#: ``VOICE_FOLLOW``, which let a phrase through and hold back what is faster. So what comes more often than three times a
+#: second only sways it: a photosensitive viewer's safety, not taste, for songs strike four times a second and more. The
+#: drops, rings and splashes answer at once. ``test_no_lamp_flashes`` holds it.
+LAMP_FOLLOW = (0.090, 0.44)
 #: A strike's rings are gone after this many seconds.
 STRIKE_SECONDS = 2.2
 #: The kerb's edge on the near road: x at the eye's feet, and metres to the right for one away.
@@ -150,8 +155,11 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
 
     def reset(self) -> None:
         self._last_ts: float | None = None
-        self._time = self._heard = self._passage = self._runoff = self._stir = self._voice = 0.0
-        self._glitter = self._top = self._kick = self._snare = self._surge = 0.0
+        self._time = self._heard = self._passage = self._runoff = self._stir = 0.0
+        self._voice = self._voice_near = 0.0
+        self._glitter = self._top = self._surge = 0.0
+        self._struck = {"kick": 0.0, "snare": 0.0}                              # what the last hits left for the lamps
+        self._kick = self._snare = 0.0                                          # and the light that follows it
         self._sung = self._trough = self._rose_from = 0.0
         self._waves: tuple[tuple[float, float, int], ...] = ()                # when it was born, strength, its number
         self._born = self._kicks = self._snares = 0
@@ -189,13 +197,16 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
         self._passage = follow(self._passage, unit((float(intensity) - low) / span) if live else 0.0, PASSAGE_FOLLOW, dt)
         self._runoff = follow(self._runoff, self._passage, RUNOFF_FOLLOW, dt)
         self._stir = follow(self._stir, unit(STIR_SHARES[0] * bass + STIR_SHARES[1] * mid), STIR_FOLLOW, dt)
-        self._voice = follow(self._voice, voice, VOICE_FOLLOW, dt)
+        self._voice_near = follow(self._voice_near, voice, VOICE_FOLLOW[0], dt)
+        self._voice = follow(self._voice, self._voice_near, VOICE_FOLLOW[1], dt)
         self._top = follow(self._top, high, (TOP_MEAN_SECONDS, TOP_MEAN_SECONDS), dt)
         above = unit(GLITTER_SHARES[0] * (high - self._top) + GLITTER_SHARES[1] * high)
         self._glitter = follow(self._glitter, above, GLITTER_FOLLOW, dt)
         self._sing(voice, dt, live)
-        self._kick *= math.exp(-dt / KICK_SECONDS)
-        self._snare *= math.exp(-dt / SNARE_SECONDS)
+        self._kick = follow(self._kick, self._struck["kick"], LAMP_FOLLOW, dt)
+        self._snare = follow(self._snare, self._struck["snare"], LAMP_FOLLOW, dt)
+        self._struck["kick"] *= math.exp(-dt / KICK_SECONDS)
+        self._struck["snare"] *= math.exp(-dt / SNARE_SECONDS)
         self._surge *= math.exp(-dt / SURGE_SECONDS)
         # The frame before always counts: after one longer than the span a hit would have nothing to stand above.
         recent = tuple(one for one in self._parts if 0.0 <= self._time - one[0] <= HIT_SPAN) or self._parts[-1:]
@@ -224,13 +235,13 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
                                 * audible(float(onset.loudness)))
         if strength <= 0.0:
             return
+        self._struck[onset.kind] = max(self._struck[onset.kind], strength)
         if onset.kind == "kick":
             self._kicks += 1
-            self._kick, self._surge = max(self._kick, strength), max(self._surge, strength)
+            self._surge = max(self._surge, strength)
             drops = kick_drops(self._kicks, strength)
         else:
             self._snares += 1
-            self._snare = max(self._snare, strength)
             drops = snare_drops(self._seed, self._snares, strength)
         landing = [(x, z, size, self._time + after) for x, z, size, after in drops]
         self._strikes = tuple(sorted((*landing, *self._strikes), key=lambda one: -one[3]))
