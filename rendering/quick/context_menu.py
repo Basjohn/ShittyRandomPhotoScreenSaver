@@ -325,7 +325,8 @@ def build_quick_context_menu_entries(
         "visualizer": submenu("⟳", "Change Visualizer", visualizers if runs else ()),
         "preset": submenu("⟳", "Select Preset", tuple(preset_entries) if runs else ()),
         "layout_slot": submenu("⟳", "Select Layout Slot", tuple(layout_slot_entries)),
-        "settings": (QuickContextMenuEntry("settings", "Settings", glyph="⚙", enabled=bool(settings_available)),),
+        # The gear without its hub: "⚙" is an emoji to Windows and Linux, a pale picture that ignores the menu's ink.
+        "settings": (QuickContextMenuEntry("settings", "Settings", glyph="⛭", enabled=bool(settings_available)),),
         "layout": layout_entries,
         "pause": (QuickContextMenuEntry(
             PAUSE_ACTION, "Resume" if pause_resumes else "Pause", glyph="▸" if pause_resumes else "‖",

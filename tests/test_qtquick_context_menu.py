@@ -135,6 +135,30 @@ def test_context_menu_qml_shadow_is_high_plane_cached_and_never_qt_translated() 
     assert "z: 300" in scene
 
 
+def test_every_glyph_of_the_menu_is_drawn_in_the_menus_ink(qt_app) -> None:
+    """An emoji has colours of its own: the gear of Settings was a pale picture that vanished on a light theme."""
+    from PySide6.QtGui import QColor, QFont, QImage, QPainter
+
+    waiting, glyphs = [*_entries(), *_entries(edit_mode=True)], set()
+    while waiting:
+        entry = waiting.pop()
+        waiting.extend(entry.children)
+        glyphs.add(entry.glyph)
+    font = QFont("Jost")
+    font.setPixelSize(48)
+    ink = QColor(190, 20, 60)
+    for glyph in glyphs - {""}:
+        picture = QImage(96, 96, QImage.Format.Format_ARGB32)
+        picture.fill(0)
+        painter = QPainter(picture)
+        painter.setFont(font)
+        painter.setPen(ink)
+        painter.drawText(12, 64, glyph)
+        painter.end()
+        solid = {picture.pixelColor(x, y).name() for x in range(96) for y in range(96) if picture.pixelColor(x, y).alpha() == 255}
+        assert solid == {ink.name()}, ascii(glyph)
+
+
 def test_a_submenu_casts_the_same_shadow_as_its_menu(qt_app) -> None:
     """The shadow shows through a translucent surface: a submenu without one was far more see-through than its menu."""
     from PySide6.QtGui import QColor

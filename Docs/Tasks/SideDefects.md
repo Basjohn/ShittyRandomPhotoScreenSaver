@@ -131,10 +131,6 @@ stall pair) are in the [Watchlist](Watchlist.md).
       `context.menu.disabled_text`. Each control takes another role today (the mute button the transport bar's border,
       the Volume display's speaker the accent). They stay in the format because shipped themes author them. Owner: the
       format's next version drops them, with the themes rewritten by the converter.
-- [ ] **Two icons vanish on light themes (22 Dec, Theme Studio).** Archive in Gmail's action menu is a white picture and
-      the gear of Settings in the display's context menu a pale emoji: both ignore the menu's text colour. Fix: draw
-      them in the menu's text colour like the other rows' signs (`GmailPresentationModel.actionIconSource`,
-      `rendering/quick/context_menu.py`).
 - [x] **A profile's default preset was named by its slot (found and closed 22 Dec).** Every mode's default names its
       preset now, so presets can be added or moved without touching the defaults ([Persisted Input
       Compatibility](../Architecture/Persisted_Input_Compatibility.md), "Visualizer preset references"). Waveform's is
