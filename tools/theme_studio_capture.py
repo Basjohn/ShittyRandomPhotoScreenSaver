@@ -8,7 +8,8 @@ Each view of ``--views`` (``view/page/backdrop``) is written as the whole Studio
 Studio's chrome keeps ``--chrome``'s theme while the stage draws ``--theme``, as with a theme that is edited but not in
 use. A chrome with a native material is laid over Settings' own stand-in for it (``ui.settings_material_underlay``):
 a hidden surface has no desktop behind it. ``timings.json`` says how long the process, the first frame and each view
-took: to its first picture, and until nothing in it moved any more.
+took: to its first picture, and until nothing in it moved any more; and how many of the preview's pixels the window
+changed (none, when the stage is shown pixel for pixel).
 
     .venv\\Scripts\\python.exe tools\\theme_studio_capture.py --theme pearl-blush --dpr 1.5 ^
         --views settings/themes/dark,cards/everyday/bright
@@ -54,6 +55,27 @@ def find_theme(catalog, words: str):
     raise SystemExit(f"no theme has {words!r} in its name; there are {[entry.name for entry in catalog.entries]}")
 
 
+def changed_pixels(surface, picture, frame, dpr: float) -> int | None:
+    """How many of the preview's own pixels look different in the Studio's window (its rounded corners left out); None
+    for a see-through frame."""
+    import numpy as np
+    from PySide6.QtCore import QPointF
+
+    image = frame.image
+    drawn = np.frombuffer(image.constBits(), np.uint8).reshape(image.height(), image.width(), 4)
+    if int(drawn[:, :, 3].min()) < 255:
+        return None
+    slot = surface.host.slot
+    corner = slot.mapToScene(QPointF(slot.property("frameX"), slot.property("frameY")))
+    x, y, away = round(corner.x() * dpr), round(corner.y() * dpr), round(12 * dpr)
+    shown = np.asarray(picture)[y:y + image.height(), x:x + image.width(), :3].astype(int)
+    unlike = np.abs(shown - drawn[:, :, :3]).max(axis=2) > 1
+    for rows in (slice(0, away), slice(-away, None)):
+        for columns in (slice(0, away), slice(-away, None)):
+            unlike[rows, columns] = False
+    return int(unlike.sum())
+
+
 def capture(output: Path, *, theme, chrome, views: list[tuple[str, str, str]], dpr: float, size: tuple[int, int],
             profile: Path, tag: str = "") -> dict:
     """The pictures of ``views``, each ``(view, page, backdrop)``; needs an application with the Quick bootstrap."""
@@ -76,7 +98,8 @@ def capture(output: Path, *, theme, chrome, views: list[tuple[str, str, str]], d
     underlay = material_underlay(active)
     began = time.perf_counter()
     since = lambda: round((time.perf_counter() - began) * 1000.0)                                      # noqa: E731
-    record: dict = {"theme": theme.name, "chrome": chrome.name, "dpr": dpr, "size": list(size), "ms": {}, "images": []}
+    record: dict = {"theme": theme.name, "chrome": chrome.name, "dpr": dpr, "size": list(size), "ms": {}, "images": [],
+                    "changed pixels": {}}
     settled: list = [None]
 
     def factory(controller):
@@ -91,10 +114,12 @@ def capture(output: Path, *, theme, chrome, views: list[tuple[str, str, str]], d
     surface, bridge = controller.surface, controller.bridge
     controller.link.ready.connect(lambda: record["ms"].setdefault("process ready", since()))
 
+    newest: list = [None]
     first: dict[str, float] = {}                                # when each view had its first picture
 
     def arrived(frame) -> None:
         record["ms"].setdefault("first frame", since())
+        newest[0] = frame
         first.setdefault(f"{frame.request.view}/{frame.request.page}/{frame.request.backdrop}", time.perf_counter())
         settled[0] = f"{frame.request.view}/{frame.request.page}/{frame.request.backdrop}" if frame.settled else None
 
@@ -116,7 +141,9 @@ def capture(output: Path, *, theme, chrome, views: list[tuple[str, str, str]], d
                                  "settled": round((time.perf_counter() - asked) * 1000.0)}
             settle(surface, 0.7)                                # the shell's own fades
             path = output / ("_".join(filter(None, (view, page, backdrop, f"{round(dpr * 100)}", tag))) + ".png")
-            Image.fromarray(composed(surface.grab(), (underlay.r, underlay.g, underlay.b))).save(path)
+            picture = composed(surface.grab(), (underlay.r, underlay.g, underlay.b))
+            Image.fromarray(picture).save(path)
+            record["changed pixels"][key] = changed_pixels(surface, picture, newest[0], dpr)
             record["images"].append(str(path))
             print(f"{key}: {record['ms'][key]} ms  {path}")
     finally:
@@ -165,7 +192,7 @@ def main() -> int:
             tag = "_".join(filter(None, (args.tag, f"opening{opening}" if args.openings > 1 else "")))
             record = capture(args.output, theme=find_theme(catalog, args.theme), chrome=find_theme(catalog, args.chrome),
                              views=views, dpr=args.dpr, size=(width, height), profile=Path(folder), tag=tag)
-            print(json.dumps(record["ms"], indent=1))
+            print(json.dumps({key: record[key] for key in ("ms", "changed pixels")}, indent=1))
     app.processEvents()
     return 0
 

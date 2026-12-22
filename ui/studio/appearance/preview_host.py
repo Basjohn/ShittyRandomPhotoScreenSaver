@@ -219,6 +219,8 @@ def _build_host(start: Mapping[str, Any]) -> Any:
                 logger.warning("a frame of %d bytes does not fit the block of %d", notice.size, memory.size)
                 self._changed_at = 0.0
                 return
+            if due:
+                self._changed_at = time.monotonic()         # what moves, moves from here: building it took its own time
             pixels = bytes(image.constBits())
             key = (request.serial, revision)
             same = not due and key == self._last_key and pixels == self._last
@@ -265,6 +267,11 @@ def main(argv: list[str]) -> int:
     core = bootstrap.native_core()
     if core is not None:
         core.pipeline_cache_directory(str(start["pipeline_cache"]))
+    from rendering.image_decode import configure_qt_decode_cap
+    from ui.font_registration import ensure_custom_fonts
+
+    configure_qt_decode_cap()
+    ensure_custom_fonts()                                   # as the saver does (main.py), before anything measures text
     host = _build_host(start)
     host.begin()
     return int(app.exec())

@@ -1,11 +1,14 @@
 // The Theme Studio's stage: the newest frame of its preview process (`studio.frame`), pixel for pixel on the window's
-// own pixels. A frame of the same view replaces the one before it; another view's fades in over it.
+// own pixels. A frame of the same view replaces the one before it; another view's fades in over it. Its corners follow
+// the rim drawn around it (`radius`).
 import QtQuick
+import QtQuick.Effects
 
 Item {
     id: stage
     objectName: "previewSlot"
     clip: true
+    property real radius: 7
 
     // The slot on whole device pixels, and how many it has: set by the window (ui/studio/appearance/surface.py).
     property real frameX: 0
@@ -52,8 +55,7 @@ Item {
         readonly property bool exact: frame.pixelWidth === stage.pixelWidth && frame.pixelHeight === stage.pixelHeight
         function show(next) { frame = next }
         function clear() { opacity = 0; frame = { "source": "", "photograph": "", "pixelWidth": 0, "pixelHeight": 0, "width": 0, "height": 0 } }
-        x: stage.frameX; y: stage.frameY
-        width: stage.frameWidth; height: stage.frameHeight
+        anchors.fill: parent
         opacity: 0
         Image {                       // what a see-through frame stands on
             anchors.fill: parent
@@ -74,6 +76,25 @@ Item {
             retainWhileLoading: true
         }
     }
-    Layer { id: first; objectName: "stageLayer" }
-    Layer { id: second; objectName: "stageLayer" }
+    Item {
+        id: pictures
+        // On whole pixels: its layer is then the picture itself, never a resampled one.
+        x: stage.frameX; y: stage.frameY
+        width: stage.frameWidth; height: stage.frameHeight
+        layer.enabled: true
+        layer.effect: MultiEffect {
+            autoPaddingEnabled: false
+            maskEnabled: true; maskSource: corners
+            maskThresholdMin: 0.5; maskSpreadAtMin: 1.0
+        }
+        Layer { id: first; objectName: "stageLayer" }
+        Layer { id: second; objectName: "stageLayer" }
+    }
+    Item {
+        id: corners
+        width: stage.frameWidth; height: stage.frameHeight
+        visible: false
+        layer.enabled: true
+        Rectangle { anchors.fill: parent; radius: stage.radius; antialiasing: true }
+    }
 }

@@ -246,3 +246,16 @@ def test_the_other_view_is_ready_before_it_is_asked_for(app, cache):
     preview.end()
     assert share(frame, GREEN) > 0.05 and share(frame, PINK) < 0.005
     assert ready < 1.0, ready                                   # building it takes longer than that by itself
+
+
+@pytest.mark.parametrize("view, page", [("cards", "news"), ("settings", "widgets")])
+def test_a_view_looks_the_same_whichever_was_opened_first(app, cache, preview, view, page):
+    """Fonts, resources and the first fades belong to the process, not to the view that happened to come first."""
+    preview.restyle(a_theme(PINK, PINK))
+    later = preview.show(view, page)
+    fresh = Preview(cache)
+    fresh.link.set_theme(lambda: a_theme(PINK, PINK))
+    first = fresh.show(view, page)
+    fresh.end()
+    one, other = (np.frombuffer(frame.image.constBits(), np.uint8).astype(int) for frame in (first, later))
+    assert float((np.abs(one - other) > 8).mean()) < 0.001
