@@ -190,7 +190,6 @@ def _theme_qss(template: str, *, theme: SettingsThemeSpec | None = None) -> str:
 
 
 FORM_LABEL_HEIGHT = 34
-SWATCH_LABEL_HEIGHT = 34
 LABEL_WIDTH = 140
 
 _last_moved_slider: weakref.ref | None = None
@@ -294,7 +293,6 @@ _SHARED_LABEL_STYLE_ROLES = (
     "PAGE_TITLE_STYLE",
     "SECTION_HEADING_STYLE",
     "SECTION_HEADING_STYLE_DISABLED",
-    "SWATCH_LABEL_STYLE",
     "INFO_LABEL_STYLE",
     "INFO_LABEL_EMPHASIS_STYLE",
     "ADV_HELPER_LABEL_STYLE",
@@ -484,21 +482,6 @@ def add_section_label(
     )
     layout.addWidget(label, alignment=Qt.AlignmentFlag.AlignVCenter)
     return label
-
-
-def add_swatch_label(
-    layout,
-    text: str,
-    width: int | None = None,
-) -> QLabel:
-    return add_section_label(
-        layout,
-        text,
-        width,
-        style=SWATCH_LABEL_STYLE,
-        height=SWATCH_LABEL_HEIGHT,
-        wrap=False,
-    )
 
 
 def add_aligned_row_widget(
@@ -1232,25 +1215,6 @@ def _build_section_heading_style_disabled() -> str:
 
 SECTION_HEADING_STYLE_DISABLED = _build_section_heading_style_disabled()
 
-def _build_swatch_label_style() -> str:
-    return (
-        "font-family: 'Jost', 'Segoe UI', 'Arial', 'Sans Serif';"
-        "font-weight: 500;"
-        "font-size: 13px;"
-        "letter-spacing: 0.4px;"
-        f"color: {_theme_qss_color('text.primary')};"
-        f"min-height: {SWATCH_LABEL_HEIGHT}px;"
-        "line-height: 34px;"
-        "padding-top: 0px;"
-        "padding-bottom: 0px;"
-        "margin-top: 0px;"
-        "margin-bottom: 0px;"
-        "qproperty-alignment: AlignVCenter;"
-    )
-
-
-SWATCH_LABEL_STYLE = _build_swatch_label_style()
-
 def _build_subsection_divider_style() -> str:
     return (
         f"background-color: {_theme_rgba255('panel.subsection.surface')};"
@@ -1914,7 +1878,6 @@ _THEME_STYLE_BUILDERS = {
     "PAGE_TITLE_STYLE": _build_page_title_style,
     "SECTION_HEADING_STYLE": _build_section_heading_style,
     "SECTION_HEADING_STYLE_DISABLED": _build_section_heading_style_disabled,
-    "SWATCH_LABEL_STYLE": _build_swatch_label_style,
     "SUBSECTION_DIVIDER_STYLE": _build_subsection_divider_style,
     "INFO_LABEL_STYLE": _build_info_label_style,
     "INFO_LABEL_EMPHASIS_STYLE": _build_info_label_emphasis_style,

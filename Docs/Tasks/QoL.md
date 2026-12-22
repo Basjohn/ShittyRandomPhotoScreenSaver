@@ -141,6 +141,8 @@ Guided Setup follow-ups and a theme catalogue release question.
   profile, a reset or a mode new to a profile starts on. Night Drive stays Waveform's first preset; the default stays
   Teal And Ember, as before ([Persisted Input Compatibility](../Architecture/Persisted_Input_Compatibility.md),
   "Visualizer preset references").
+- [~] Colour rows' labels line up with the rows around them, in one size, on every Settings page (22 Dec): a colour row
+  is the shared row now.
 - [~] Guided Setup: the Ready summary lists the Borderless choice beside the other choices (22 Dec, "Widget borders").
 - [~] Guided Setup: the step label names both choices on its page: "Interaction and Borders" (22 Dec).
 - [~] No reader of the published theme catalogue runs after the Settings dialog is destroyed (proven 22 Dec, no code
