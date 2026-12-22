@@ -196,7 +196,11 @@ vec2 standing(vec2 p, float px) {
             sum += q / r * cos(6.2832 * behind / len) * high * (0.35 + 1.0 * vnoise(q * 6.0 + float(n))) * (layer == 0 ? 0.95 : 0.75);
         }
     }
-    { vec2 q = p * vec2(3.1, 11.0) + vec2(0.0, 0.55 * u_water.x); float h = 0.15, o = vnoise(q) + 0.5 * vnoise(q * 2.3 + 5.0), far_ = 1.0 - smoothstep(0.02, 0.08, px); sum += vec2(0.0, vnoise(q + vec2(0.0, h)) + 0.5 * vnoise((q + vec2(0.0, h)) * 2.3 + 5.0) - o) / h * 0.050 * far_; }      // and the wind's low chop, which cuts every column across
+    {      // the wind's long low waves, crests lying across the view: whatever the distance the eye finds some it can part, and each lays a bar of light or of dark over every column
+        float l = log2(max(px, 0.0012) * 13.0 / 0.05); float k = floor(l), f = l - k; vec2 slope = vec2(0.0);
+        for (int i = 0; i < 3; ++i) { float len = 0.05 * exp2(k + float(i)), much = i == 0 ? 1.0 - f : i == 1 ? 1.0 : f; vec2 q = vec2(p.x / (4.2 * len) + 0.6 * vnoise(p / (3.0 * len)), p.y / len) + vec2(0.13, -0.42 / sqrt(len)) * u_water.x + 17.0 * (k + float(i)); float o = vnoise(q);
+            slope += much * vec2((vnoise(q + vec2(0.2, 0.0)) - o) / 0.2 * 0.10, (vnoise(q + vec2(0.0, 0.2)) - o) / 0.2) * (i == 1 ? 1.0 : 0.8); }
+        sum += slope * 0.034 * (0.5 + 0.8 * vnoise(p * vec2(0.9, 0.6) + 0.1 * u_water.x)); }
     return sum;
 }
 // How much runs over the kerb here: everywhere a little, most of it before the grate and where the pipe's water comes.
@@ -297,7 +301,7 @@ void main() {
     vec2 size = u_street_size.xy, uv = shownAt(v_uv); ivec2 at = ivec2(uv * size); vec2 px = (uv * size - 0.5 * size) / size.x, shape = vec2(1.0, size.x / size.y);
     vec4 skin = texelFetch(uSkin, at, 0), street, reachA, reachB; ivec2 from = at; float between = 0.0;
     if (skin.w > 10.0) {      // so much falling water between: what is far bends and swims behind it
-        float sc = size.x / 2560.0, far_ = smoothstep(36.0, 70.0, skin.w); vec2 a = vec2(at) / sc; vec2 bend = vec2(0.7 * (vnoise(a / vec2(26.0, 90.0) + vec2(0.0, -2.6 * u_water.x)) - 0.5) + 1.1 * (vnoise(a / vec2(64.0, 190.0) + vec2(5.0, -1.7 * u_water.x)) - 0.5), 0.8 * (vnoise(a / vec2(30.0, 60.0) + vec2(9.0, -2.1 * u_water.x)) - 0.5)) * sc * 36.0 * far_ * (dot(skin.xy, skin.xy) < 0.25 ? 0.22 : 1.0) * (0.35 + 0.65 * u_water.y);
+        float sc = size.x / 2560.0, far_ = smoothstep(BENDS, BENDS + 34.0, skin.w); vec2 a = vec2(at) / sc; vec2 bend = vec2(0.7 * (vnoise(a / vec2(26.0, 90.0) + vec2(0.0, -2.6 * u_water.x)) - 0.5) + 1.1 * (vnoise(a / vec2(64.0, 190.0) + vec2(5.0, -1.7 * u_water.x)) - 0.5), 0.8 * (vnoise(a / vec2(30.0, 60.0) + vec2(9.0, -2.1 * u_water.x)) - 0.5)) * sc * 36.0 * far_ * (dot(skin.xy, skin.xy) < 0.25 ? 0.22 : 1.0) * (0.35 + 0.65 * u_water.y);
         between = fract(bend.x); ivec2 to = at + ivec2(floor(bend.x), round(bend.y)), most = ivec2(size) - 1; vec4 other = texelFetch(uSkin, clamp(to, ivec2(0), most), 0); float beside = min(texelFetch(uSkin, clamp(to + ivec2(3, 0), ivec2(0), most), 0).w, texelFetch(uSkin, clamp(to - ivec2(3, 0), ivec2(0), most), 0).w);
         if (min(other.w, beside) > 10.0) { from = clamp(to, ivec2(0), most - 1); skin = other; } else between = 0.0;
     }
@@ -320,7 +324,7 @@ void main() {
         vec3 v = viewRay(px), eye = u_street_eye.xyz, p = eye + v * t;
         if (dot(skin.xy, skin.xy) < 0.25 && v.y < -0.01) { float lies_ = pavement(p.xz).x < 0.0 ? KERB_H : roadHeight(p.xz, pavement(p.xz).x), t2 = (lies_ - eye.y) / v.y; if (abs(t2 - t) < 0.04 * t) p = eye + v * t2; }      // the kept depth is a half float: too coarse to place a small wave by
         float foot = t / size.x / u_street_eye.w, fine = mix(foot, foot / max(-v.y, 0.03), 0.8), film = skin.z;
-        float deep = mix(0.25, 1.0, film); bool paved = pavement(p.xz).x < 0.0; vec2 look = normalize(p.xz - eye.xz), across_ = vec2(look.y, -look.x); vec3 drum = drummed(p.xz, fine) * (paved ? vec3(0.62, 0.62, 0.7) : vec3(vec2(0.32), 0.12)), lies = shiver(p.xz, fine) + drum + uneven(p.xz, fine) * vec3(0.75 + 0.45 * u_water.zz, 1.0); lies.xy -= across_ * dot(lies.xy, across_) * (paved ? 0.25 : 0.70);
+        float deep = mix(0.25, 1.0, film); bool paved = pavement(p.xz).x < 0.0; vec2 look = normalize(p.xz - eye.xz), across_ = vec2(look.y, -look.x); vec3 drum = drummed(p.xz, fine) * (paved ? vec3(0.62, 0.62, 0.7) : vec3(vec2(0.32), 0.12)), lies = shiver(p.xz, fine) + drum + uneven(p.xz, fine) * vec3(0.75 + 0.45 * u_water.zz, 1.0); lies.xy -= across_ * dot(lies.xy, across_) * (paved ? 0.25 : 0.70); if (STANDING > 0.0) lies *= 0.35;
         float runs; vec3 run_ = streamSlope(p.xz, fine, runs); film = max(film, smoothstep(0.02, 0.30, runs)); deep = mix(deep, 1.0, smoothstep(0.02, 0.30, runs)); lies.xy *= 1.0 - 0.7 * runs; lies.z *= 1.0 - 0.9 * runs; if (paved && u_pour.x > 0.0) c *= mix(1.0, 0.50, smoothstep(-0.110, 0.02, stream(p.xz).x + 0.05 * (vnoise(p.xz * 15.0) - 0.5)) * smoothstep(0.02, 0.35, u_pour.x));
         if (runs > 0.0) { vec2 off = vec2(dot(run_.xy, across_), dot(run_.xy, look)) * vec2(-34.0, 22.0) * size.x / 2560.0; vec3 stone = texelFetch(uStreet, clamp(at + ivec2(off), ivec2(0), ivec2(size) - 1), 0).rgb; c *= mix(vec3(1.0), clamp(stone / max(street.rgb, vec3(1e-4)), 0.4, 2.2), runs) * mix(1.0, 0.50 + 1.5 * run_.z * run_.z, runs); c += vec3(0.0022, 0.0020, 0.0018) * runs * smoothstep(0.004, 0.0, dot(c, vec3(0.33))); }      // the stone bent through it, bright under its crests
         float pool_ = paved ? smoothstep(0.46, 0.62, fbm(p.xz * 3.1 + 70.0) + 0.10 * (vnoise(p.xz * 23.0) - 0.5)) * film * (1.0 - runs) : 0.0; if (paved) pool_ = max(pool_, smoothstep(0.66, 0.40, length((p.xz - vec2(-0.12, 4.36)) * vec2(1.0, 0.80)) + 0.42 * (fbm(p.xz * 5.0 + 3.0) - 0.45)) * (1.0 - runs)); float wet_ = paved ? smoothstep(0.34, 0.56, fbm(p.xz * 2.3 + 40.0) + 0.12 * (vnoise(p.xz * 19.0) - 0.5) + 0.30 * pool_) * film * (1.0 - runs) : 0.0; c *= (1.0 - 0.30 * pool_) * (1.0 - 0.46 * wet_); lies.xy *= 1.0 - 0.45 * pool_; lies.z *= 1.0 - 0.75 * pool_; lies *= 1.0 - 0.40 * wet_;      // where the slabs are hollow it stands, dark and clear
@@ -362,7 +366,7 @@ void main() {
             if (ny > 0.75 && skin.w < 16.0 && p.y > 0.3) c += min(lampsAt(p, v, reachA, reachB), vec3(0.5)) * sparks(vec2(at), skin.w, u_water.y, 1.0) * 1.1;      // rain bursting on every flat top
         } else {
             float foot = 0.0; for (int i = 1; i <= 4; ++i) { ivec2 to = max(at - ivec2(0, i * one_), ivec2(0)); if (texelFetch(uStreet, to, 0).a <= 0.0 && texelFetch(uSkin, to, 0).w < skin.w * 1.06) { foot = 1.0 - 0.22 * float(i - 1); break; } }
-            if (foot > 0.0) { float x_ = dot(p.xz, vec2(0.83, 0.56)); c += min(lampsAt(p, v, reachA, reachB), vec3(0.40)) * foot * 1.3 * pow(vnoise(vec2(x_ * 24.0, 3.0 * u_water.x)), 3.0) * smoothstep(0.30, 0.62, vnoise(vec2(x_ * 3.1, 0.8 * u_water.x + 5.0))) * (0.3 + 0.9 * u_water.y); }
+            if (foot > 0.0) { float x_ = dot(p.xz, vec2(0.83, 0.56)); c += min(lampsAt(p, v, reachA, reachB), vec3(0.40)) * foot * 3.2 * pow(vnoise(vec2(x_ * 24.0, 3.0 * u_water.x)), 3.0) * smoothstep(0.30, 0.62, vnoise(vec2(x_ * 3.1, 0.8 * u_water.x + 5.0))) * (0.3 + 0.9 * u_water.y); }
         }
     }
     if (skin.w < 40.0) {
