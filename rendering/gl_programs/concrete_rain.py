@@ -104,7 +104,7 @@ void main() {
     if (r.z > 0.35 + 0.5 * strong) { hide(); return; }      // some throw many, some hardly any
     float round_ = 2.0 * PI * (r.x + float(part) / float(PARTS)), out_ = mix(0.15, 0.75, r.y) * sqrt(strong) * SPLASH.y, rise = mix(0.55, 1.75, r.z / (0.35 + 0.5 * strong)) * sqrt(strong);
     vec3 way = vec3(cos(round_) * out_, rise, sin(round_) * out_), p = foot + way * age - vec3(0.0, 4.9 * age * age, 0.0), q = p - (way - vec3(0.0, 9.8 * age, 0.0)) * mix(0.0015, 0.0060, r.y * r.y); if (p.y < foot.y) { hide(); return; }
-    if (whole >= first && r.y < SPLASH.z) { q = foot + vec3(way.x, 0.0, way.z) * 0.012 + (p - foot) * 0.35 * smoothstep(0.6, 1.4, t); r.x *= 0.5; }
+    if (whole >= first && r.y < SPLASH.z) { p.y = mix(foot.y, p.y, 0.55); q = foot + vec3(way.x, 0.0, way.z) * 0.012 + (p - foot) * smoothstep(0.35, 1.5, t); r.x *= 0.15; }
     float thin = stroke(pixelOf(q), pixelOf(p), mix(0.0009, 0.0034, r.x * r.y * r.y) * (0.75 + 0.45 * strong) * scale);
     vPlace.z = 0.3; vLight = vec4(light * thin * 1.5 * smoothstep(2.2, 1.2, t), skin.w - 0.05);
 }
