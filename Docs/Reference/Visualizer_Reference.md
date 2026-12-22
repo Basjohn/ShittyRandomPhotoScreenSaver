@@ -1222,6 +1222,33 @@ above 0) or without, so a preset that casts none holds no shadow pass, target or
 Strength through 0 in the Studio therefore builds the other form once. Every other feature is a count in the one
 program.
 
+## 16E. Concrete Rain (`concrete_rain`)
+
+Candidate, not yet accepted (`Docs/Tasks/Design/Concrete_Rain.md`: what it shows and why). A night street marched once
+into kept images, its water, rain, pour and steam drawn over them every frame. Native only and Vulkan only (compute
+and storage images); on OpenGL it is skipped and greyed with that reason.
+
+| Part | Owner |
+| --- | --- |
+| What the music does | `widgets/spotify_visualizer/concrete_rain_frame_runtime.py` (every number of it at the top), captured by `concrete_rain_capture.py` as `render_state.ConcreteRainFrame` |
+| What the Settings make of it, and the view of the drawn card | `rendering/native/concrete_rain_values.py` |
+| The record | `core/visualizer_engine/concrete_rain_native_schema.py` (`MEMBERS`: one line a member) |
+| How far the street has been asked for | `core/kept_street.py`, one `KeptStreet` per drawn item (`native_route.GENERIC_MODE_HELD`) |
+| The camera and how far it may go | `core/settings/concrete_rain_camera.py` (every bound a constant there) |
+| Program, texts and packs | `rendering/native/concrete_rain_program.py`, `rendering/gl_programs/concrete_*.py`, `rendering/native/concrete_rain_shaders.py`, `tools/concrete_rain_native_shaders.py` |
+| Studio | `ui/studio/concrete_rain_adapter.py`; worker `concrete_rain_recorded_inputs.py` |
+
+- **The kept street.** Each record asks for one more step until the view has all its samples (and 900 more, for records
+  taken while the core still builds its programs); then the step stands still and nothing is marched. The view, the
+  drawn size, Wetness and 3D Detail are what the images show: a change of any gives the view another number and the
+  street starts over. Nothing else does. The images belong to the item that drew them, so a display move and a rebuilt
+  program start over too.
+- **One still frame.** `NativeVisualizerRoute.records_short` says how many more drawn records the bound picture wants.
+  A capture (snapshots, preset tiles, the previews) offers its frame again that often before it reads it, and a paused
+  Studio does the same in its window's own frames. Every other mode answers 0.
+- **Raw signals.** It reads the fixed-scale body bands, the passage's intensity and the bus's onsets, so its Audio
+  Analysis offers only the bands' count, the block size and the input gain.
+
 ## 16C. Oscilloscope
 
 **Operator accepted and fully validated, 2026-10-12.** Reopen only for a concrete regression or a newly changed feature.

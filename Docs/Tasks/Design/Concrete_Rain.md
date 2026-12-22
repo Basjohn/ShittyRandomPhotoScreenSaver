@@ -104,7 +104,13 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
   is one curve for all colours. Standing it costs 0.5 ms at 1440p. Left: an orbit is a wipe of bands while the first
   sample is made; the texts baked to packs; the 4K figures. Evidence
   `.artifacts/evidence/visualizers/concrete_rain/native/20261222_first/`.
-- [ ] 3c. **The mode's plumbing** (record, settings, Settings page, Studio, capture and replay), its own agent.
+- [~] 3c. **The mode's plumbing** (22 Dec): `concrete_rain` runs end to end on Vulkan, off by default. It has its
+  record, settings, Settings page, Studio, clip replay and Guided Setup preview; the texts are baked to packs. How it
+  fits together: [Visualizer Reference](../../Reference/Visualizer_Reference.md), section 16E. A new block member is one
+  line in the schema's `MEMBERS` and one in `concrete_rain_values.water_values`. The music's part is plain on purpose
+  (step 6). A still (a snapshot, a paused Studio) waits until its street is whole. Left: Lamp Warmth is stored but
+  nothing in the drawing reads it yet; no reactivity baseline until step 6. Evidence
+  `.artifacts/evidence/visualizers/concrete_rain/plumbing/20261222_end_to_end/`.
 - [~] 4. **Rain, rings, splashes** (22 Dec, `rendering/gl_programs/concrete_rain.py`): streaks and splashes rolled from
   the clock in the vertex stage, each lit by the lamps nearly behind it; a splash asks the kept picture where the ground
   is. Audit of the first pair: quiet 8 and 8, heavy 7.5 and 7.5.
