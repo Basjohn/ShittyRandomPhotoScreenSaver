@@ -1,4 +1,4 @@
-"""Showing a part of a theme on the stage: everything else dimmed, a line in the accent colour around it.
+"""Showing a part of a theme on the stage: everything else dimmed, a line in the accent colour around what is not thin.
 
 The picture the stage draws over its frame has one pixel for two logical ones each way, whatever the display: it follows
 the pointer from part to part, and its line is smoothed for being shown larger.
@@ -11,9 +11,12 @@ import numpy as np
 from PySide6.QtGui import QColor, QImage
 
 _DIM: Final = 0.62                  # how dark the rest gets
-#: In the picture's own pixels: gaps closed (the letters of a line are one lit field; two buttons side by side are not),
-#: room above and beside the part, how far its corners are rounded, and half the line's width.
-_CLOSE, _ROOM, _ROUND, _LINE = 2, (2, 1), 2, 0.75
+#: In the picture's own pixels: room above and beside the part, gaps closed then (the letters of a line are one lit field;
+#: two buttons side by side are not), how far its corners are rounded, and half the line's width.
+_ROOM, _CLOSE, _ROUND, _LINE = (2, 1), 1, 2, 0.75
+#: Half thicknesses the line comes in with, up to a button's: text and borders are lit without one, for two lines beside a
+#: border would hide it.
+_THICK = (4, 5, 6)
 
 
 def _sums(field: np.ndarray, reach: int, axis: int) -> np.ndarray:
@@ -47,27 +50,36 @@ def _pooled(mask: np.ndarray, pool: int) -> np.ndarray:
     return padded.reshape(rows, pool, columns, pool).any(axis=(1, 3))
 
 
-def light_depth(mask: np.ndarray, dpr: float) -> np.ndarray:
-    """How far inside the lit field around ``mask`` (booleans, frame pixels) each of the picture's pixels is, near its
-    edge: positive is lit."""
+def _closed(field: np.ndarray, down: int, across: int) -> np.ndarray:
+    """``field`` with every gap filled that is no wider than twice the reach."""
+    padded = np.pad(field, ((down, down), (across, across)))
+    return ~_near(~_near(padded, down, across), down, across)[down:-down, across:-across]
+
+
+def _light(mask: np.ndarray, dpr: float) -> tuple[np.ndarray, np.ndarray]:
+    """For each of the picture's pixels: how far inside the lit field around ``mask`` (booleans, frame pixels) it is,
+    near its edge (positive is lit), and how strongly the line is drawn there."""
     small = _pooled(mask, max(1, round(2 * dpr)))
-    depth = np.full(small.shape, -0.5 * (2 * _ROUND + 1), np.float32)
+    depth, strength = np.full(small.shape, -0.5 * (2 * _ROUND + 1), np.float32), np.zeros(small.shape, np.float32)
     rows, columns = np.flatnonzero(small.any(axis=1)), np.flatnonzero(small.any(axis=0))
     if not rows.size:
-        return depth
+        return depth, strength
     # Only as far around the part as the light reaches: a small part costs next to nothing.
     margin = max(_ROOM) + 2 * _ROUND + 1
     around = tuple(slice(max(0, found[0] - margin), found[-1] + margin + 1) for found in (rows, columns))
-    part = np.pad(small[around], _CLOSE)
-    closed = ~_near(~_near(part, _CLOSE, _CLOSE), _CLOSE, _CLOSE)[_CLOSE:-_CLOSE, _CLOSE:-_CLOSE]
-    depth[around] = (_smooth(_near(closed, *_ROOM), _ROUND) - 0.5) * (2 * _ROUND + 1)
-    return depth
+    field = _closed(_near(small[around], *_ROOM), _CLOSE, _CLOSE)
+    depth[around] = (_smooth(field, _ROUND) - 0.5) * (2 * _ROUND + 1)
+    for reach in _THICK:                        # what stays of the field when everything thinner is worn away
+        down, across = reach + _ROOM[0] - 1, reach + _ROOM[1] - 1
+        thick = _near(~_near(~field, down, across), down, across)
+        strength[around] += _smooth(_near(thick, _ROUND, _ROUND), _ROUND) / len(_THICK)
+    return depth, strength
 
 
 def spotlight(mask: np.ndarray, dpr: float, accent: str) -> QImage:
     """The picture that lights ``mask``: premultiplied, clear on the part."""
-    depth = light_depth(mask, dpr)
-    line = np.clip(_LINE + 0.5 - np.abs(depth), 0.0, 1.0)
+    depth, strength = _light(mask, dpr)
+    line = np.clip(_LINE + 0.5 - np.abs(depth), 0.0, 1.0) * strength
     dark = np.clip(0.5 - depth, 0.0, 1.0) * _DIM * (1.0 - line)
     colour = QColor(accent)
     picture = np.empty((*depth.shape, 4), np.uint8)
@@ -99,4 +111,4 @@ class PartsMap:
         return self.labels == self.keys.index(key) + 1
 
 
-__all__ = ["PartsMap", "light_depth", "spotlight"]
+__all__ = ["PartsMap", "spotlight"]

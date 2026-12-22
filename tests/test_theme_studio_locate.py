@@ -14,7 +14,7 @@ from ui.studio.appearance.parts import COLOUR, GRADIENT, PARTS, SHADOW, resolved
 from ui.studio.appearance.preview_link import PreviewFinding
 from ui.studio.appearance.preview_search import CODE_WORDS, find_parts, map_parts
 from ui.studio.appearance.preview_views import preview_view
-from ui.studio.appearance.spotlight import PartsMap, light_depth, spotlight
+from ui.studio.appearance.spotlight import PartsMap, spotlight
 
 CARD, TITLE = "widgets.colors.card.background", "widgets.colors.header.text"
 RIM = "widgets.colors.card.border"
@@ -156,19 +156,33 @@ def test_the_light_leaves_the_part_clear_and_the_rest_dark(dpr):
     assert image.pixelColor(100, 75).alpha() == 0
     corner = image.pixelColor(3, 3)
     assert corner.alpha() > 120 and corner.red() == corner.green() == corner.blue() == 0
-    depth = light_depth(mask, dpr)
     row = [image.pixelColor(x, 75) for x in range(30, 70)]
     assert max(colour.red() for colour in row) > 150, "a line in the accent colour goes round it"
-    assert (depth[60:90, 60:140] > 0).all() and (depth[:20] < 0).all()
+
+
+def darkness(mask: np.ndarray) -> np.ndarray:
+    """How much of the frame below each pixel of the light's picture is covered."""
+    image = spotlight(mask, 1.0, "#ff0000")
+    return np.array([[image.pixelColor(x, y).alpha() for x in range(image.width())] for y in range(image.height())])
+
+
+def test_a_thin_border_is_lit_without_lines_that_would_hide_it():
+    ring = np.zeros((200, 200), bool)
+    ring[40:160, 40:160] = True
+    ring[43:157, 43:157] = False
+    image = spotlight(ring, 1.0, "#ff0000")
+    row = [image.pixelColor(x, 50) for x in range(100)]
+    assert max(colour.red() for colour in row) < 90
+    assert row[20].alpha() < 60 < 120 < row[50].alpha(), "the border is lit, what it surrounds is not"
 
 
 def test_letters_are_one_light_and_two_buttons_are_two():
     line = np.zeros((60, 200), bool)
     line[20:32, 20:180] = np.arange(160) % 8 < 3
-    assert (light_depth(line, 1.0)[13, 12:88] > 0).all()
+    assert (darkness(line)[13, 12:88] == 0).all()
     buttons = np.zeros((60, 200), bool)
     buttons[20:40, 20:90] = buttons[20:40, 102:180] = True
-    assert (light_depth(buttons, 1.0)[15, 47:49] < 0).any()
+    assert (darkness(buttons)[15, 45:51] > 0).any()
 
 
 # what the Studio asks -------------------------------------------------------------------------------------------------------------
