@@ -510,7 +510,7 @@ Native is the same to the byte in every row; "turning" is the view turning 0.033
 | 5 | 36.96 to 38.07 | 28.49 to 30.29 | 36.10 to 37.83 | 27.54 to 29.88 |
 | 6 | 44.67 to 49.35 | 43.15 to 47.16 | 40.67 to 49.27 | 38.14 to 46.64 |
 | 7 | 46.03 to 46.69 | 37.49 to 38.75 | 44.06 to 46.90 | 35.18 to 38.74 |
-| 8 | 26.84 to 26.58 | 21.00 to 20.88 | 26.82 to 26.45 | 20.99 to 20.88 |
+| 8 | 26.84 to 37.62 | 21.00 to 28.82 | 26.82 to 38.60 | 20.99 to 30.05 |
 | 9 | 36.52 to 38.15 | 27.23 to 28.96 | 35.62 to 37.64 | 26.31 to 28.43 |
 | 10 | 47.27 to 53.72 | 39.15 to 48.51 | 45.07 to 54.32 | 36.35 to 49.26 |
 | 11 | 34.58 to 36.59 | 27.88 to 29.61 | 31.71 to 35.09 | 25.88 to 28.31 |
@@ -518,8 +518,11 @@ Native is the same to the byte in every row; "turning" is the view turning 0.033
 | 9 turning | 36.91 to 37.57 | 27.93 to 28.49 | 34.65 to 37.39 | 25.34 to 28.18 |
 | 11 turning | 34.41 to 36.20 | 27.75 to 28.98 | 32.09 to 36.08 | 26.09 to 29.45 |
 
-Preset 8 loses a little by number only: its ember grain is laid out in the drawn pixels, so an upscaled frame holds
-other embers than Native, before as now, and a sharper picture of other embers scores lower. By eye they are crisper.
+Preset 8's embers were laid out in the drawn pixels, so an upscaled frame held other, coarser embers than Native. They
+are laid out in the card's now (`uCardHeight`), and all three methods hold the same ones; without that its row read
+26.58 and 26.45. Being finer they shimmer a little more: inside the clouds a frame's change is 5 % over Native's under
+DLSS and 3 % under FSR (3 and 1 % before). A pattern a scene pass sizes in pixels must take the card's, never the
+frame it is drawn into.
 Left: under DLSS a mark one or two pixels wide on a stalk's edge here and there (preset 9 at (2516, 463)), whatever the
 water's margin is.
 

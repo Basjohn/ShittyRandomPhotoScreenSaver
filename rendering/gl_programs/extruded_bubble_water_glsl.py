@@ -292,7 +292,7 @@ vec2 shaftSampleUv(vec2 contentUv, vec2 allocation, vec2 content) {
     return clamp(uv, (origin + 0.5) / allocation, (origin + content - 0.5) / allocation);
 }
 """
-_BACKDROP_BODY = ("uniform vec2 uFrameSize;\n" + SCENE3D_OPTICS_GLSL + SCENE3D_WATER_GLSL + COMMON
+_BACKDROP_BODY = ("uniform vec2 uFrameSize;\nuniform float uCardHeight;   // the card's own pixels: a scaled scene draws fewer\n" + SCENE3D_OPTICS_GLSL + SCENE3D_WATER_GLSL + COMMON
                   + SRPSS_CONVENTIONS_FRAGMENT_GLSL + SHAFT_SAMPLING_GLSL + """
 // The dust's clouds and the streaks inside them, seen at an angle round the scene: (cloud, streaks).
 vec2 dustAngles(float around, vec3 ray) {           // the view's angles turned to run along the stream
@@ -305,10 +305,10 @@ vec2 dustNoise(float around, vec3 ray) {
     return vec2(skyFbm2(rotated * vec2(1.6, 6.5) + vec2(uTime * 0.02, 0.0), 5, 67u),
                 skyFbm2(rotated * vec2(3.5, 24.0) + vec2(uTime * 0.03, 0.0), 4, 71u));
 }
-// Ember Grain's patterns at an angle round the scene: (strands, spark, torn, grit). Sized in pixels (a few px),
+// Ember Grain's patterns at an angle round the scene: (strands, spark, torn, grit). Sized in the card's pixels (a few),
 // filaments run along the stream; all drift with the water. ``body`` is how thick the smoke is there.
 vec4 emberGrainAt(float around, vec3 ray, float body) {
-    float pxPerRadian = uFrameSize.y / (2.0 * uTan.y);
+    float pxPerRadian = uCardHeight / (2.0 * uTan.y);
     vec2 px = dustAngles(around, ray) * pxPerRadian + vec2(uTime * 6.0, 0.0);
     // Wisps: thin smoke strands drawn out along the stream (tens of px long, a few px across).
     float strands = smoothstep(0.48, 0.82, skyFbm2(px * vec2(0.011, 0.07), 4, 79u));

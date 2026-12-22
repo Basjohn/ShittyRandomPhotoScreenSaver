@@ -593,8 +593,8 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
                     "uParticleRadiusShare": 1.0, "uSpeckWarm": floats(knobs["light"]), "uRowMajor": 1,
                     "uPixel": 2.0 / probe_size})
     put("probe_backdrop", {"uTan": (1.0, 1.0), "uLensShift": (0.0, 0.0), "uProbeMode": 1.0,
-                           "uFrameSize": (float(probe_size), float(probe_size))})
-    put("backdrop", {"uLensShift": shift, "uFrameSize": (float(width), float(height)),
+                           "uFrameSize": (float(probe_size), float(probe_size)), "uCardHeight": float(probe_size)})
+    put("backdrop", {"uLensShift": shift, "uFrameSize": (float(width), float(height)), "uCardHeight": float(card_h),
                      "uShaftContentPx": floats(geometry["shafts"])})
     allocation = (float(card_allocation[0]), float(card_allocation[1]))
     for program in (*_GLASS, "trails"):
