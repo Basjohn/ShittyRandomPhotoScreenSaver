@@ -2,7 +2,7 @@
 
 ## Summary
 
-The deferred cross-phase proof chapter and M9 release gate for SMP. It sets the dormancy, lifecycle and performance
+The cross-phase proof chapter and M9 release gate for SMP. It sets the dormancy, lifecycle and performance
 rules for every milestone, lists risks, a planned test and verification matrix whose names are proposals, the handoff
 required after each milestone, decisions that stay evidence-gated and explicit non-goals. A planned harness is never
 evidence of a pass.
@@ -223,9 +223,9 @@ installer, audible playback or product changes.
 
 | Additional planned proof | Required assertions | Gate |
 | --- | --- | --- |
-| Scoped skin loader | Invalid ZIP or asset rejected atomically, opted-out targets unchanged, no action or geometry changes | M1/M7 |
+| Scoped skin loader | Invalid ZIP or asset rejected atomically, opted-out targets unchanged, no action or geometry changes | after the release |
 | Full mode layout | Generated edits tile without overlap or duplication, parity with Arrange and reversible folding | M7 |
-| Studio exchange | Gesture history, preview isolation, deterministic export and clean production reimport | M10 |
+| Studio exchange | Gesture history, preview isolation, deterministic export and clean production reimport | after the release |
 
 **Operator-only physical items, minimized:** a small number of *irreducible* Windows outcomes: visually approving real
 expanded Media and SMP desktop/Pop Out layout; providing physical capture access when automated hardware probes cannot

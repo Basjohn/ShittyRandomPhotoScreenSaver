@@ -29,6 +29,8 @@ logger = get_logger(__name__)
 
 _DEFAULT_TIMEOUT_MS = 8000
 _RESOURCE_RECHECK_MS = 25
+# A bound that ends this much late was not spent waiting: one call held the GUI thread over its end.
+_HELD_THREAD_MS = 1000
 # How long a failing route's exit waits for its Quick windows' destruction (release_quick_windows_then).
 _RELEASE_BOUND_MS = 5000
 
@@ -281,7 +283,7 @@ class RuntimeDestructionBarrier:
         self.reason = str(reason or "runtime")
         self.event = _runtime_event(self.reason)
         self.retiring_generation = retiring_generation
-        self._created_ts = time.monotonic()
+        self._created_ts = self._bound_ts = time.monotonic()
         self._timeout_ms = max(100, int(timeout_ms))
         self._sealed = False
         self._completed = False
@@ -421,7 +423,7 @@ class RuntimeDestructionBarrier:
         self._sealed = True
         if self._timeout_timer is None:
             raise RuntimeError("Runtime destruction barrier timers were disposed")
-        self._timeout_timer.start(self._timeout_ms)
+        self._arm_bound()
         logger.info(
             "[LIFECYCLE_BARRIER] armed reason=%s retiring_generation=%s "
             "qobjects=%d python_owners=%d python_owner_classes=%s",
@@ -727,8 +729,27 @@ class RuntimeDestructionBarrier:
                     1, "replacement_continuation_failed", engine=self._engine_ref()
                 )
 
+    def _arm_bound(self) -> None:
+        self._bound_ts = time.monotonic()
+        self._timeout_timer.start(self._timeout_ms)
+
+    def _bound_was_held(self) -> bool:
+        """The bound ran out inside one call that held the GUI thread (a window's destruction that waits for a cold
+        shader compile: 19 s, 23 Dec). What was released meanwhile is still queued behind this timer, so nothing was
+        waited for yet: the event loop gets the bound anew. A thread that never comes back never gets here."""
+        held_ms = (time.monotonic() - self._bound_ts) * 1000.0 - self._timeout_ms
+        if held_ms < _HELD_THREAD_MS or self._timeout_timer is None:
+            return False
+        logger.warning(
+            "[LIFECYCLE_BARRIER] the GUI thread was held %.0f ms past the bound; waiting anew reason=%s "
+            "retiring_generation=%s", held_ms, self.reason, self.retiring_generation,
+        )
+        self._arm_bound()
+        self._maybe_complete()
+        return True
+
     def _on_timeout(self) -> None:
-        if self._completed:
+        if self._completed or self._bound_was_held():
             return
         pending_python_owner_refs = tuple(
             (

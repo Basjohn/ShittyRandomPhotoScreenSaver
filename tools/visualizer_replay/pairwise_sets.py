@@ -38,21 +38,26 @@ def uncovered_pairs(rows, required_rows) -> list[tuple]:
     return sorted(pairs_of(required_rows) - pairs_of(rows), key=repr)
 
 
-#: Extruded Spectrum: smooth edges, bar fill, reflection, ghost.
-ES_LEVELS = ((False, True), ('opaque', 'translucent', 'none'), (False, True), (False, True))
+#: Extruded Spectrum: smooth edges, bar fill, reflection, ghost, cast shadow.
+ES_LEVELS = ((False, True), ('opaque', 'translucent', 'none'), (False, True), (False, True), (False, True))
 #: Neon Lake: glow, sky, celestial (body, rays), marks, water lines, reflection, terrain origin, rain.
 NEON_LEVELS = ((False, True), (False, True), ('off', 'body', 'rays'), (False, True), (False, True), (False, True),
                ('stored', 'whole'), (False, True))
 
 
+def es_reachable(row) -> bool:
+    """Not a cast shadow of bars that do not show: the program casts none, so no settings reach it."""
+    return not (row[1] == 'none' and row[4])
+
+
 def es_drawn(row) -> bool:
-    """Not ES's two skipped classes (no bar fill, no reflection, no ghost: nothing is drawn)."""
-    return not (row[1] == 'none' and not row[2] and not row[3])
+    """A reachable class that is not one of ES's two skipped ones (no bar fill, no reflection, no ghost: nothing is drawn)."""
+    return es_reachable(row) and not (row[1] == 'none' and not row[2] and not row[3])
 
 
 def es_rows(full: bool = False) -> list[tuple]:
-    """The branch rows; ``full`` is the whole product of 24 (reachability proof only)."""
-    return list(product(*ES_LEVELS)) if full else pairwise_rows(ES_LEVELS, es_drawn)
+    """The branch rows; ``full`` is every class settings reach, 40 (reachability proof only)."""
+    return [row for row in product(*ES_LEVELS) if es_reachable(row)] if full else pairwise_rows(ES_LEVELS, es_drawn)
 
 
 def neon_rows(full: bool = False) -> list[tuple]:
@@ -61,8 +66,8 @@ def neon_rows(full: bool = False) -> list[tuple]:
 
 
 def es_name(row) -> str:
-    smooth, bars, reflection, ghost = row
-    return f':es_smooth{int(smooth)}_{bars}_reflection{int(reflection)}_ghost{int(ghost)}'
+    smooth, bars, reflection, ghost, shadow = row        # without a shadow the name its stored proof has
+    return f':es_smooth{int(smooth)}_{bars}_reflection{int(reflection)}_ghost{int(ghost)}' + ('_shadow1' if shadow else '')
 
 
 def neon_name(row) -> str:

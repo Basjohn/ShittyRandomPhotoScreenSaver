@@ -68,7 +68,7 @@ Regression bars:
   - the activation with and without the skip resolves the same, a mode override included.
 - `tests/test_heightfield.py`: a remembered grid still rejects every malformed record.
 
-Two Sonnet audits; their findings fixed:
+Two independent audits; their findings fixed:
 - the heightfield memo's hash moved inside the validation;
 - the store's lock is no longer held through a pass;
 - the skip is refused for a mode override, whose first pass derived another mode's mirrored keys.

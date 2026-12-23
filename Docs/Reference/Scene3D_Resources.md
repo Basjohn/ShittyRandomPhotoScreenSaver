@@ -3,10 +3,11 @@
 The catalogue of every primitive and shared service (consumers, harnesses, native-ladder ids, potential classes, planned
 ones) is `Docs/Reference/Primitives.md`; this file keeps the resource-level detail.
 
-The retained Quick transition and visualizer hosts remain their scenes' render owners. `rendering/quick/scene3d/`
-supplies context-local, lazy resources; it does not create a clock, scheduler, global texture cache or alternate
-renderer. All admitted operations require the validated OpenGL 4.6 context. PyOpenGL DSA creation calls use explicit
-output arrays.
+**The native core draws every mode and transition and owns their GPU resources** (since 28 Nov 2026,
+[the engine's design](../Future_Work/Native_Core_P2_Engine_Design.md)); shader texts written for it are GLSL 4.60 for
+Vulkan, with OpenGL as the fallback. `rendering/quick/scene3d/` is the older Python OpenGL stage: labs, reference tools
+and tests still read it, no product path draws with it. Where a section below names its context-local resources, read it
+for the geometry, limits and rejected approaches, which still bind, and look up today's owner in `Primitives.md`.
 
 Visualizer content quarter-turns use the shared scene-frame orientation and the target's existing final composite.
 The logical camera viewport swaps axes for odd turns, at unchanged uniform pixel scale; integer texels map back into
@@ -26,8 +27,8 @@ turn/tilt/box and Edit cage share the live Scene3D pose authority, not preset-ma
 ## Shared framed-camera and transparent-scene admission contract
 
 The opt-in **framed 3D camera capability** is implemented in `core/settings/framed_camera.py` with the existing
-view-orbit/scene-transform declarations and shared physical projection/admission helpers. Neon Lake, Extruded Bubble and
-Waveform Ribbon are current consumers (each declares `framed_camera` in `core/settings/visualizer_mode_registry.py`);
+view-orbit/scene-transform declarations and shared physical projection/admission helpers. Neon Lake, Extruded Bubble,
+Waveform Ribbon and Concrete Rain are current consumers (each declares `framed_camera` in `core/settings/visualizer_mode_registry.py`);
 future modes reuse this owner rather than repeating per-mode camera plumbing. The outer retained card and CUSTOM stage
 remain fixed, while its content orbits/pans/zooms inside CARD_INTERIOR. Mode declarations supply bounds, pivot, pan/zoom
 safety, fit and near-plane behavior; do **not** globalize landscape angles, wrap bounded modes, give future modes copied

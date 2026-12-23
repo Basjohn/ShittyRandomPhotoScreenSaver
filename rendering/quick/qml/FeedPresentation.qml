@@ -195,6 +195,8 @@ OverlayWidget {
     // per-delegate animation exists.  These durations are intentionally long
     // enough to read as a transition rather than a refresh flicker.
     readonly property int contentFadeOutDuration: 900
+    // Press pictures are cut to a low, wide place: held well above their middle they keep the faces.
+    readonly property real pressPictureHold: 0.25
     readonly property int contentFadeInDuration: 1200
     Connections {
         target: feedRoot.feedModel
@@ -397,8 +399,10 @@ OverlayWidget {
 
     Rectangle {
         id: divider
+        objectName: "feedDivider"
         x: 0
-        y: feedRoot.bodyTop - feedRoot.bodyGap
+        // As far below the subtitle as the subtitle is below the header, not on its descenders.
+        y: feedRoot.bodyTop - feedRoot.bodyGap + (feedRoot.hasHeaderSubtitle ? feedRoot.subtitleGap : 0.0)
         width: parent.width
         height: Math.max(1.0, feedRoot.scaleAwareHeaderStrokeWidth(1.0))
         color: Qt.rgba(feedRoot.feedModel.textColor.r, feedRoot.feedModel.textColor.g,
@@ -542,6 +546,7 @@ OverlayWidget {
                                     anchors.margins: listArtworkFrame.imageInset
                                     source: parent.visible ? listRow.feedImageSource : ""
                                     fillMode: Image.PreserveAspectCrop
+                                    cropHold: feedRoot.pressPictureHold
                                     asynchronous: true
                                     cache: true
                                     fadeOutDuration: feedRoot.contentFadeOutDuration
@@ -848,6 +853,7 @@ OverlayWidget {
                                     anchors.margins: gridArtworkFrame.imageInset
                                     source: parent.visible ? gridCard.feedImageSource : ""
                                     fillMode: Image.PreserveAspectCrop
+                                    cropHold: feedRoot.pressPictureHold
                                     asynchronous: true
                                     cache: true
                                     fadeOutDuration: feedRoot.contentFadeOutDuration

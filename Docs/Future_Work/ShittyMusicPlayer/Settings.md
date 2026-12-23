@@ -2,7 +2,7 @@
 
 ## Summary
 
-The deferred chapter for M8, player-specific live Settings: reversible live changes, service and device reconfiguration,
+The chapter for M8, player-specific live Settings: reversible live changes, service and device reconfiguration,
 preserved retirement barriers, and the SMP Settings tab with pills. It sits on today's shared Settings foundations and
 keeps the Appearance Theme and skins from owning player state. All boxes are future work.
 
@@ -34,9 +34,9 @@ state.
 
 Start at `engine/engine_handlers.py::on_settings_requested`, `engine/settings_session.py` and
 `engine/settings_session_revert.py`. Preserve the accepted [session
-contract](../Live_Settings_Transactional_Runtime_2026-11-23.md) and secure-desktop restrictions in every product.
-Recheck the actual admission route for the new desktop host. A missing saver display manager in SMP must never force
-construction of the saver.
+contract](../Live_Settings_Transactional_Runtime_2026-11-23.md) in every product; it is the same on every desktop since
+R-291. Recheck the actual admission route for the new desktop host. A missing saver display manager in SMP must never
+force construction of the saver.
 
 - [ ] Classify each key by effect, owner, preview permission, commit point, rollback and stale-result fence.
   Exercise changed then reverted values, a failed second operation, late device replies and a closed dialog.

@@ -16,6 +16,7 @@ Contents:
 - [Wrong facts](#wrong-facts)
 - [Dead names, numbers and pointers](#dead-names-numbers-and-pointers)
 - [Decisions needed](#decisions-needed)
+- [Second sweep, 23 December](#second-sweep-23-december)
 - [Found in the tools and the code](#found-in-the-tools-and-the-code)
 - [Found in documents left alone](#found-in-documents-left-alone)
 - [What was read, and what was not](#what-was-read-and-what-was-not)
@@ -127,9 +128,8 @@ Each line gives a recommendation. None of these was changed.
    operator's machine, unless you have been given it.
 6. **The project's rules file** says to use the repository's `.venv` for frozen builds. `Guardrails.md` allows no local
    frozen build. Strike "and frozen builds".
-7. **The compaction size for Opus** is set for `claude-opus-5-5`, while the roster in the Handbook runs 5.6. The setting
-   may no longer apply. The Handbook and the global instructions repeat the old name. I recommend checking whether the
-   setting still takes effect, then naming the current model in all three places.
+7. **The compaction size** has an entry for one model by its version, which a newer release no longer matches, and the
+   Handbook and the global instructions repeat that name. I recommend one size for every model and no name.
 8. **Boxes that look finished:** 8.10a, 8.10b and 8.10d in `Tasks/Performance.md`, the page box in
    `Scene3D_Quality_Architecture.md`, AC-16, and `Tasks/Appearance.md:68` (System Stats' own surface colour is already
    gone). Tick them if you agree. I corrected the text of the first two and left every box as it was.
@@ -139,6 +139,39 @@ Each line gives a recommendation. None of these was changed.
     with your next edit there.
 11. **`Codex_Delegation.md`** describes a bridge whose folder is not on this machine. Retire it unless the bridge is
     coming back; git keeps the text.
+
+## Second sweep, 23 December
+
+Asked for by the operator, done by the lead at `491ebdec6`, after the Theme Studio, Concrete Rain, Crescent Gap and the
+audio core had come in. All 231 living documents went through the link and file check (no dead link); the plan, the
+index, the handbook, the guardrails, the SMP chapters and everything changed since the first sweep were read.
+
+**The eleven decisions above:**
+
+| | Settled as |
+|---|---|
+| 1 | Open: the core counts its own passes, draws, dispatches and bytes. Taken by the full code audit (step 14b) |
+| 2 | Kept as history, seven documents cite them. The tool now names their cases as not comparable, refuses a mode's name in `--match` and has a test |
+| 3, 4 | WSL2 is the lead's call and few; every run of an agent goes through `tools/run_turn.py` in the background. Hook and rules say the same |
+| 5 | The Build Runner compiles the two installers here, as the last step of a product run the operator asked for |
+| 6 | The operator's own file, reported to them: "and frozen builds" in the project rules |
+| 7 | One compaction size for every model; models are named in one table of the Handbook only (operator, 23 Dec) |
+| 8 | 8.10b, 8.10d and AC-16 closed; 8.10a keeps its inventory; the built parts of Appearance carry `[~]` |
+| 9 | Dropped; what the old Python stage still earns is one question for step 14b |
+| 10, 11 | "Where it stands" is of the 23rd; `Codex_Delegation.md` is gone |
+
+**What else was wrong:**
+- Eighteen passages still called the music player deferred. It is step 15 of the live plan since 23 December.
+- The player's theme page planned a third half of the theme, skins inside the first milestones and a style system of its
+  own. It now says what was decided: card families of the one theme, skins after the release.
+- The handbook listed a helper slot, a doc keeper, a merge order and a process limit that no longer exist.
+- `Spec.md` described Waveform Ribbon by the gates of its lab plan. It now states what the product promises.
+- `Index.md` called a measurement of September the current golden, and pointed at a folder that does not exist.
+- `Scene3D_Resources.md` opened as if Python's OpenGL stage still drew the product.
+- Fifteen closed defects stood among the open ones.
+
+**Not read line by line:** `Fast_Reactivity_Baselines.md`, `Native_Core_P3_Decisions.md`, the Extruded Bubble
+investigations and the older accepted plans, which record their own time.
 
 ## Found in the tools and the code
 

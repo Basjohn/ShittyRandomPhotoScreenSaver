@@ -1048,17 +1048,38 @@ GLSL and CPU mirrors in `rendering/gl_programs/extruded_spectrum_program.py`).
   multiplies that combined surface alpha. Spectral Edges supplies its own opaque spectral edge colour; Bar Colours uses
   the authored edge RGBA. Fully opaque bodies use depth writes; translucent bodies use the same ordered visible-face
   path without depth writes. Ghost and floor-reflection opacity remain independent authored axes.
-- **Cast shadow** (optional; operator 2026-12-22: "flat coming out from the extruded shape |___ ... 90degrees"): it lies
-  on the floor the bars stand on. Every bar has its own strip of it, as wide as the bar, from the bar's foot straight
-  back, and as long as the bar's live height times Shadow Reach (Nearby 2, Distant 5: a low sun, so it shows behind the
-  bars from the front too). It belongs to the bars, not to the view or the widgets' shadow direction, so turning the
-  scene right round brings it to the viewer's side. The edge is sharp at the foot and softens on the way out
-  (`EXTRUDED_SHADOW_*`), and the strips are summed (`additive`), so neighbours never darken a place twice. Seen level
-  the floor has no height on screen and neither has the shadow. It is drawn first, with no depth; bars that do not show
-  cast none. `extruded_shadow_corners` is its one shape for the target's reach, the Edit frame and, with Allow Overflow
-  off, the fit, which makes room for it. Every curated preset has it off: from their front view it lies mostly behind
-  the bars, so tilt or turn the scene to see it. Cost beside the same frame without it: 0.01 ms at 1080p and 0.05 ms at
-  4K (RTX 4090 idling at 400-500 MHz). The swept screen-space casts before it were rejected (R-125 to R-128).
+- **Cast shadow** (optional; operator 2026-12-22: "flat coming out from the extruded shape |___ ... 90degrees", and
+  2026-12-23: "behind the bars not facing us"): it lies on the floor the bars stand on, always on the far side of the
+  row from the viewer. Every bar has its own strip of it, as wide as the bar, from the bar's foot straight away, and
+  longer the higher the bar stands at that moment. The light stands on the viewer's side, so when the view goes round to
+  the other side of the row the shadow lies on the other side too (`extruded_shadow_length`, below 0 on the world's near
+  side). It never flips: as the view comes to look along the row it draws in to nothing, then grows out again. Shadow
+  Reach is its length in bar heights (`EXTRUDED_SHADOW_LENGTHS`: Nearby 1.0, Distant 1.9; the operator, 23 Dec: "half
+  the length they should be"), the same from every height of the view, in the camera's own perspective. So from a low
+  view in front the bars hide it but for what shows between and beside them, and the higher the view the more of it is
+  seen behind them. Its outline is the row's own, step for step: the edge is sharp at the foot and softens evenly to 3 %
+  of the length at the end (`EXTRUDED_SHADOW_SOFT`; at twice that the steps melted into a brush). The gap between two
+  bars shows at the foot only: nine gap widths behind it the two shadows have met in its middle and are one even dark
+  (`EXTRUDED_SHADOW_CLOSES`; open all the way, the gaps looked like rays of light), while a missing or a low bar leaves
+  its hole. A ghost is see-through, so past its bar's own shadow it casts a fainter one (`EXTRUDED_SHADOW_GHOST` of a
+  bar's, times the ghost's alpha), as long as its peak is high. It is drawn first, under everything that stands on the
+  floor, and never meets the mirror image, which comes toward the viewer. Bars that do not show cast none.
+  `extruded_shadow_corners` is its one shape for the target's reach, the Edit frame and, with Allow Overflow off, the
+  fit. There the row gives up 15 % of its size at most for the shadow's room and a longer shadow is shortened to it
+  (`extruded_shadow_kept`), so the card's edge never cuts one. The expanded view, which enlarges the bars past the
+  picture's edges, steps back as far as the shadow stands out beyond them, until the picture holds all of it with every
+  bar at its ceiling (`extruded_fullscreen_fit`); from low views its size is as ever. Long Shadows (Preset 5) shows it
+  off, seen from high up and a little from the side; the other presets keep the option off. On a wallpaper that is
+  nearly black behind the bars there is no light for it to take, and it hardly shows. Cost beside the same frame without
+  it: 0.020 ms at 4K (0.119 against 0.099 ms, a loud frame of Preset 5 on a card 3600 x 1320, RTX 4090 at 2475 MHz, 23
+  Dec); expanded it costs nothing more, for the bars are drawn smaller there. The swept screen-space casts before it
+  were rejected (R-125 to R-128); so were a shadow running toward the viewer and one stretched to stand out over the
+  bars from the front (both 23 Dec). *To change it:* every figure is an `EXTRUDED_SHADOW_*` constant in
+  `extruded_spectrum_program.py`; those the shader reads are baked into the packs
+  (`tools/es_native_shaders.py --write`). The `extruded_*` functions there take radians, not the settings' -1 to 1.
+  `extruded_scene` keeps the fit in a memo keyed on the view and the length, not on the constants: judge a changed one
+  in a fresh process. A test's small picture from straight above cannot hold the long shadow of high bars;
+  `tests/test_extruded_cast_shadow.py` uses low ones there.
 - **Mirror Faces** (0 by default) gives the faces, never the edge lines, a polished mirror surface reflecting the
   wallpaper; procedural brushed/hash grain is intentionally absent because it produced visible vertical ribbing across
   bright reflected faces. An invented studio environment reads as washout/sheen and is not the product contract. The
@@ -1216,7 +1237,7 @@ default leaves an older preset as it was. Keys carry the prefix `waveform_ribbon
 | Floor | `floor_texture` | Surface Texture: the concrete's grain and relief, 0% a smooth, even floor. |
 | Puddles | `floor_puddles`, `floor_puddle_size`, `floor_puddle_edge` (Shore Roughness), `floor_ripples` | Water in fixed, seeded hollows of the floor (`rendering/gl_programs/wet_ground.py`). Puddles raises its level: 0% is the floor without any, and the other three then draw nothing. Water shows the Reflection Style whole and hides the ground's grain; damp ground is darker; dry ground stands up in stones that glint in the ribbons' colours and holds next to no reflection, so a reflected ribbon breaks at the shore. Ripples bend what the water shows, quiet to beat (the Sparkle target drives them); nothing else about the puddles moves with the music. |
 | Stones | `floor_stones`, `floor_stone_size` | Loose wet rock as real geometry (`rendering/gl_programs/stones.py`, lit in `waveform_stones.py`): grit, pebbles and a few large stones, fixed and seeded, on the ground the puddles leave dry, so a shore is stones coming out of the water. 0% draws none, at no cost. Mesh shaders where the device has them; else a plain form without the grit. Vulkan only. Nothing about them moves with the music but the light they mirror. |
-| Smoke | `smoke_enabled`, `_amount`, `_rise`, `_wind`, `_curl`, `_whirls`, `_place`, `_length`, `_life`, `_strands`, `_body`, `_light`, `_cooling`, `_colour` | Sheets of smoke that leave two ribbons in their light and then go their own way (`core/smoke_sheets.py`, `rendering/gl_programs/smoke_sheets.py`, `waveform_smoke.py`; design: `Docs/Tasks/Design/N6_3_Smoke.md`). Amount, Rise and Curl run from quiet to loud; a hit lets a whirl go that winds the smoke into a spiral. Its clock is the frame's (`SmokeClock`, logical), its points live on the GPU and are the same at any frame rate. Off it runs, stores and draws nothing. Vulkan only. |
+| Smoke | `smoke_enabled`, `_amount`, `_rise`, `_wind`, `_curl`, `_whirls`, `_place`, `_length`, `_life`, `_strands`, `_body`, `_light`, `_cooling`, `_colour` | Silk smoke that rises from the ribbons in their light, carried by a flow kept on the GPU (`core/smoke_flow.py`, `rendering/gl_programs/smoke_flow.py`, `waveform_smoke.py`; design: `Docs/Tasks/Design/N6_3_Smoke.md`). Amount, Rise and Curl run from quiet to loud; a hit writes a line in the shape the ribbon has then, as strong as its own jump on the fixed scale, and a strong one lets a whirl go. Its clock is the frame's (`SmokeClock`, logical) and the picture is the same at any frame rate; a still means something only with the frames before it drawn. Off it runs, stores and draws nothing. Vulkan only. |
 | Reflection Style | `floor_style`, with Reflectivity, Reflection Spread, Wetness (`floor_reflection`, `_streak`, `_wetness`) | How the floor shows the ribbons, light or cloth (`rendering/gl_programs/waveform_cloth_mirror.py`). **Streaks**: their light drawn out into columns; Reflection Spread is the columns' length. **Mirror**: a crisp picture; Spread does nothing. **Soft Mirror**: the picture under a clean Gaussian, softer the higher a sheet hangs. **Light Pools**: round out-of-focus lamps, each smearing toward the viewer, over faint columns; Spread is their size, and with the music they swell in place. On a dark floor a mirror keeps hot light and lets dim light sink, and its hot light glows in the scene's bloom. Vulkan only; OpenGL draws Streaks. Off at Reflectivity 0, at no cost. Beside a mirror picture the mist and sparks reflect at a fixed share (`LIGHT_SHARE`). |
 
 The program has two forms (`native_route.waveform_variant`): with a shadow (Key Light on, Light Strength and Shadow

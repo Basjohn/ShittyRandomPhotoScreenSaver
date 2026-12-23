@@ -162,7 +162,7 @@ there three tracks, one High slot each:
 
 Then **NF** (the flip, item 8b, NF), followed by substantial current-product QoL/theme/live-Settings work and the
 remaining new-mode primitives, then native-only **Concrete Rain** (item 9 / §7; Melt Pool is deferred: operator, 22
-Dec). SMP foundations remain deferred in `Future_Work.md` §2.5 until explicit operator readmission.
+Dec). SMP is step 15 of the live plan; it needs no primitive of its own.
 
 For **N6.7 mesh/task shaders**, distinguish capability bring-up from artistic integration: prove the reusable Vulkan
 service first in a focused native harness. The two new modes are its preferred first consumers because they are new
@@ -1026,7 +1026,7 @@ Listed here as never built on 12 Nov; each line says what stands today:
   built as the Render Method, DLSS or FSR ([guide](../Guides/Upscalers_DLSS_FSR.md)); a per-pass one is not.
 - **Not built or admitted** (D8 rows 9, 10, 10a): HDR output, descriptor indexing, ray tracing.
 
-### Candidate consumers beyond today's modes (item 9; SMP deferred)
+### Candidate consumers beyond today's modes (item 9)
 
 New modes ([NewModes](../Tasks/NewModes.md), whose sections these are) are built on the native core only: Concrete Rain
 (section 7.3, S3D-3, S3D-4, S3D-5, S3D-2: N6.2, N6.1, N4.d, N4.c), Reactive Liquid / Melt Pool (section 7.2, same four),

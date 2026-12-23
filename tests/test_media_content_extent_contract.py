@@ -166,7 +166,11 @@ def test_media_authored_xy_reflow_survives_child_editor_and_visibility_gates() -
     # CUSTOM child geometry merely projects onto those existing rails.
     assert "mediaRoot.authoredCardWidth - mediaRoot.shellInset" in qml
     assert "canonicalProgressTrackWidth\n            + (authoredCardContentWidth - canonicalCardContentWidth) * progressTrackWidthShare" in qml
-    assert "width: mediaRoot.authoredProgressTrackWidth\n" in qml
+    # The line grows with the card through its authored width and a saved factor, and never past its band.
+    seek = qml.split("id: progressTrack\n", 1)[1]
+    assert ("requestedWidth: mediaRoot.authoredProgressTrackWidth\n"
+            "                    * mediaRoot.mediaModel.customSeekWidthScale\n") in seek
+    assert "\n                width: Math.max(1.0, Math.min(requestedWidth, progressBand.width))\n" in seek
     assert "width: mediaRoot.authoredCardContentWidth\n" in qml
     # The artwork's width share lives in the one Media artwork rule (plan 1C.3: Now Playing draws it too).
     assert "ArtworkRule.provisionalWidth(\n                    baseArtworkWidth, extraHorizontalRoom," in qml

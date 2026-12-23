@@ -2,6 +2,7 @@
 
 // Pure retained column projection. Called by ordinary geometry bindings when their inputs change and by the
 // selected Edit layer once to predict a discrete reorder. No saved state, provider, item or cadence lives here.
+// ``order`` holds the columns that take room (openColumns).
 function project(order, widths, gaps, geometry, normalizationWidth, laneWidth) {
     const result = {}
     let start = 0.0
@@ -21,6 +22,15 @@ function project(order, widths, gaps, geometry, normalizationWidth, laneWidth) {
         }
     }
     return result
+}
+
+// The columns of an order that take room. A column that Settings switched off (``shown[role] === false``) gives its
+// own up and the others close up; unless it has a saved record: somebody then arranged the whole row around it, and
+// that arrangement stays as it is.
+function openColumns(order, shown, geometry) {
+    return order.filter(function(role) {
+        return shown[role] !== false || !!(geometry && geometry[role])
+    })
 }
 
 function swapped(order, source, target) {

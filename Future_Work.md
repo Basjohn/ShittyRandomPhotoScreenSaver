@@ -3,9 +3,8 @@
 ## Summary
 
 The single router for deferred work; the live plan owns active sequencing and nothing here is admitted until the
-operator or the plan promotes it. It sets admission rules, routes the graphics horizon, visual concepts and the
-long-term player work (SMP, which needs renewed operator instruction), and lists deferred maintenance items and ideas
-moved out of the plan. Landed items move to their owners and leave this file.
+operator or the plan promotes it. It sets admission rules, routes the graphics horizon and visual concepts, and lists
+deferred maintenance items and ideas moved out of the plan. Landed items move to their owners and leave this file.
 
 ## Index
 
@@ -16,8 +15,7 @@ moved out of the plan. Landed items move to their owners and leave this file.
   - [Usu Moonscape: character/world foundations (deferred)](#usu-moonscape-characterworld-foundations-deferred)
 - [4. Deferred maintenance / product work](#4-deferred-maintenance--product-work)
   - [EB composition-lab clean](#eb-composition-lab-clean)
-  - [2.5 SMP: deferred long-term work, not an active milestone (operator, 23 Nov
-    2026)](#25-smp-deferred-long-term-work-not-an-active-milestone-operator-23-nov-2026)
+  - [2.5 SMP: promoted (23 Dec 2026)](#25-smp-promoted-23-dec-2026)
   - [Remaining non-code organization](#remaining-non-code-organization)
   - [Qt distance-field antialiasing set through the environment (moved from the 6
     Dec…](#qt-distance-field-antialiasing-set-through-the-environment-moved-from-the-6-dec-foundations-audit-11-dec-2026)
@@ -117,7 +115,7 @@ combining (no physics engine, no extra animation clock):
   demonstrated; they are not current Settings blockers.
 
 - Give managed worktrees distinct evidence and scratch junction targets (`tools/artifact_paths.py`).
-  Codex worktrees can share the leaf directory name, so the current leaf-based key merges their evidence roots
+  Worktrees of other tools can share the leaf directory name, so the current leaf-based key merges their evidence roots
   and can race first-use junction creation. Preserve existing evidence and update the handover path resolver
   alongside new keys. Until then, use distinct run labels for parallel managed worktrees.
 
@@ -157,12 +155,11 @@ Keep these deferred unless new evidence or an explicit request promotes them:
 Clean up scratch and no longer needed files related to labs unless they explicitly help a future visualizer lab
 implementation.
 
-### 2.5 SMP: deferred long-term work, not an active milestone (operator, 23 Nov 2026)
+### 2.5 SMP: promoted (23 Dec 2026)
 
-**Promoted (operator, 23 Dec 2026).** The music player is step 15 of the [live plan](Current_Plan.md): its audio core is
-built now, the rest after the quality of life round and the other open steps, all behind the SMP gate. Decisions and
-order: [plan 02](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md). Only what that plan
-lists under "Later" is still deferred.
+The music player is step 15 of the [live plan](Current_Plan.md). Only what [plan
+02](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md) lists under "Later" is still
+deferred.
 
 ### Remaining non-code organization
 
@@ -213,7 +210,7 @@ explicit request.
 
 ### EB glass at the surface: the surround approach (parked 19 Dec 2026)
 
-The operator accepted Codex's shader-only fill "for now" (19 Dec). If the glass's fill near the surface is reopened,
+The operator accepted the shader-only fill "for now" (19 Dec). If the glass's fill near the surface is reopened,
 the measured alternative is a surround: a source for the bent views that leave the frame. The measurement worktree's
 findings, kept on the local branch `park/eb-glass-surround` (`51e176a8d`, tools and report only, no product change):
 - On input 1055 the surface bubble's untrusted views leave through the top edge (upper half) and the left edge (left

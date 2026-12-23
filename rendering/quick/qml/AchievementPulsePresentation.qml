@@ -111,6 +111,23 @@ OverlayWidget {
     function containCanvasY(y, extent) {
         return Math.max(headerSafeInsetY, Math.min(authoredHeight - contentInsetBottom - extent, y))
     }
+    // The game's cover can be moved and widened by hand into the lane of the title and the achievements beside it.
+    // Their text then keeps to the wider free side of the lane, as far from the cover as the authored title ends
+    // before the authored cover. Their frames, and so what Edit shows and stores, stay where they are. A cover that
+    // does not touch the lane, or that leaves no usable side, changes nothing.
+    readonly property real coverClearance: 14.0
+    readonly property real coverSmallestLane: 120.0
+    function coverInsets(x, y, width, height) {
+        const left = artworkFrame.x, right = left + artworkFrame.width
+        const none = Qt.point(0.0, 0.0)
+        if (!artworkFrame.visible || right <= x || left >= x + width
+                || artworkFrame.y + artworkFrame.height <= y || artworkFrame.y >= y + height)
+            return none
+        const before = left - coverClearance - x, after = x + width - right - coverClearance
+        if (Math.max(before, after) < coverSmallestLane)
+            return none
+        return before >= after ? Qt.point(0.0, width - before) : Qt.point(width - after, 0.0)
+    }
     function semanticRailX(baseX, baseWidth, onAuthoredRail) {
         return headerFlipped && onAuthoredRail
             ? baseAuthoredWidth - baseX - baseWidth : baseX
@@ -652,16 +669,22 @@ OverlayWidget {
                         > achievementRoot.childReflowPlacementEpsilon
                     || Math.abs(achievementRoot.achievementModel.customGameNameHeightScale - 1.0)
                         > achievementRoot.childReflowPlacementEpsilon
+                readonly property point coverInsets: achievementRoot.coverInsets(x, y, width, height)
+                readonly property bool besideCover: coverInsets.x > 0.0 || coverInsets.y > 0.0
+                laneInsetLeft: coverInsets.x
+                laneInsetRight: coverInsets.y
                 // Preserve the authored title renderer exactly until the user
                 // actually resizes this role. Fitting is editor geometry behavior,
-                // not a normal-presentation restyle.
-                fontSizeMode: customGeometryActive ? Text.Fit : Text.FixedSize
-                minimumPointSize: Math.max(
+                // not a normal-presentation restyle. A title that a moved cover
+                // left a narrower lane gets smaller before it is cut off.
+                fontSizeMode: customGeometryActive ? Text.Fit
+                    : besideCover ? Text.HorizontalFit : Text.FixedSize
+                minimumPointSize: besideCover && !customGeometryActive ? font.pointSize * 0.7 : Math.max(
                     8.0,
                     achievementRoot.achievementModel.fontSize * 0.58
                         * achievementRoot.achievementModel.customGameNameHeightScale
                 )
-                elide: customGeometryActive ? Text.ElideNone : Text.ElideRight
+                elide: customGeometryActive && !besideCover ? Text.ElideNone : Text.ElideRight
                 shadowEnabled: achievementRoot.achievementModel.textShadowEnabled
                 shadowSoft: achievementRoot.achievementModel.textShadowSoft
                 shadowColor: achievementRoot.achievementModel.textShadowColor
@@ -705,6 +728,10 @@ OverlayWidget {
                     // subtitle area's content, rather than painting both layers.
                     visible: text.length > 0 && unlockRepeater.count === 0
                     anchors.fill: parent
+                    readonly property point coverInsets: achievementRoot.coverInsets(
+                        achievementListFrame.x, achievementListFrame.y, width, height)
+                    laneInsetLeft: coverInsets.x
+                    laneInsetRight: coverInsets.y
                     text: achievementRoot.achievementModel.subtitle
                     color: achievementRoot.achievementModel.textColor
                     font.family: achievementRoot.achievementModel.fontFamily
@@ -769,6 +796,10 @@ OverlayWidget {
                         height: index === 0
                             ? 26.0 * achievementRoot.achievementModel.customFirstAchievementHeightScale
                             : 13.0 * achievementRoot.achievementModel.customAchievementListHeightScale
+                        readonly property point coverInsets: achievementRoot.coverInsets(
+                            achievementListFrame.x + x, achievementListFrame.y + y, width, height)
+                        laneInsetLeft: coverInsets.x
+                        laneInsetRight: coverInsets.y
                         text: unlockText
                         color: achievementRoot.achievementModel.textColor
                         font.family: achievementRoot.achievementModel.fontFamily
@@ -880,7 +911,11 @@ OverlayWidget {
                             achievementRoot.canonicalTitleWidth - width)
                     )
                 }
-                x: (atDefaultRail ? defaultRailX
+                // A placed badge stays inside the card's content rectangle like every other child, also where the card
+                // was made smaller than when the badge was placed.
+                x: atDefaultRail ? railX : achievementRoot.containCanvasX(railX, visualWidth)
+                y: atDefaultRail ? railY : achievementRoot.containCanvasY(railY, visualHeight)
+                readonly property real railX: (atDefaultRail ? defaultRailX
                         : (followsListFlip
                             ? achievementListFrame.x + achievementListFrame.width
                                 - (resolvedRailX() - achievementRoot.canonicalAchievementListX)
@@ -890,7 +925,7 @@ OverlayWidget {
                                 achievementRoot.badgeOnAuthoredRail)))
                     + achievementRoot.achievementModel.customBadgeXOffset
                         * achievementRoot.baseAuthoredWidth
-                y: (atDefaultRail ? defaultRailY
+                readonly property real railY: (atDefaultRail ? defaultRailY
                         : achievementRoot.canonicalBadgeY
                             + (achievementRoot.badgeOnAuthoredRail
                                 ? achievementRoot.gameNameLayoutHeightDelta : 0.0))

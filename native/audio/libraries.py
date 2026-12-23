@@ -16,6 +16,7 @@ import shutil
 import subprocess
 import tarfile
 import urllib.request
+import zipfile
 from pathlib import Path
 from typing import Callable
 
@@ -57,10 +58,14 @@ def _fetch(name: str, pin: dict, folder: Path) -> Path:
     archive = folder / pin["url"].rsplit("/", 1)[1]
     archive.write_bytes(data)
     unpacked = folder / f"{name}_unpacked"
-    with tarfile.open(archive) as bundle:
-        bundle.extractall(unpacked, filter="data")
-    top, = unpacked.iterdir()
-    top.rename(target)
+    if archive.suffix == ".zip":
+        with zipfile.ZipFile(archive) as bundle:
+            bundle.extractall(unpacked)
+    else:
+        with tarfile.open(archive) as bundle:
+            bundle.extractall(unpacked, filter="data")
+    inside = list(unpacked.iterdir())  # one folder with everything in it, or everything at once
+    (inside[0] if len(inside) == 1 else unpacked).rename(target)
     return target
 
 
@@ -105,7 +110,7 @@ def prepare(prefix: Path, work: Path, run: Run, generator: list[str], *, memory_
                 run(["cmake", "--build", str(build), "--target", "install"])
             shutil.copytree(source, prefix / "src" / name, ignore=shutil.ignore_patterns(".git", "*.wav", "*.mp3"))
             print(f"[LIBRARIES] {name} {pin['version']} is ready", flush=True)
-        except (OSError, ValueError, subprocess.CalledProcessError, tarfile.TarError) as exc:
+        except (OSError, ValueError, subprocess.CalledProcessError, tarfile.TarError, zipfile.BadZipFile) as exc:
             problems.append(f"{name}: {exc}")
             print(f"[LIBRARIES] {name} FAILED: {exc}", flush=True)
     if not problems:

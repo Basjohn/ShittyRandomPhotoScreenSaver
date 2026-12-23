@@ -49,7 +49,7 @@ Normal GODZIPs intentionally exclude root `assets/`, root `references/`, `ui/ass
 | Complete historical lab material | `Lab/2026-10-18/` (local historical evidence; omitted here) | All 85 original files, including scene recipes and comparisons; reference, not current acceptance |
 | Durable visual/behavior contract and earlier findings | [Target.md](Target.md) | Required appearance, ownership and preserved design provenance |
 | Investigation, attempts, measurements and evidence limits | [Investigation.md](Investigation.md) | Full failure ledger; §§15–18 cover physical world, rejected response, clarification and passage-role candidate |
-| Astra High visual audit | [Visual_Audit_2026-10-20.md](Visual_Audit_2026-10-20.md) | Concrete material/defocus leads and native falsifiers |
+| Independent visual audit | [Visual_Audit_2026-10-20.md](Visual_Audit_2026-10-20.md) | Concrete material/defocus leads and native falsifiers |
 | Original forensic captures | `.artifacts/evidence/visualizers/extruded_bubble/20261020/forensics/` (local historical evidence; omitted here) | 1,029 files moved from the former logs directory |
 | Recovery captures and paired response custody | `.artifacts/evidence/visualizers/extruded_bubble/20261020/recovery/` (local historical evidence; omitted here) | 8,009 files moved from the former logs directory |
 | Asset provenance and move verification | [asset_manifest.json](asset_manifest.json) | Original paths, sizes, SHA-256 for all target/lab files and attachment deduplication |

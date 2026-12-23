@@ -5,13 +5,11 @@ machine, and what results to expect. The offscreen tools draw through the native
 no window, no runtime. Related: `Docs/Guardrails/Performance_Optimization_Contract.md` (when a
 baseline is required), `Docs/Reference/Harness_Index.md` (all harnesses), `Docs/TestSuite.md`.
 
-**What changed on 28 Nov 2026 (N5.2h, the Python renderers deleted).** `tools/overhead_baseline.py` measures the native
-transitions only: the wall time of a drawn frame against a native Crossfade control. It no longer measures Visualizer
-modes, GPU queries, or GL and Python calls a frame. All 24 files in `tools/baselines/overhead/` are older (10 Oct to 14
-Nov, also before Qt 6.12.0) and cannot be compared with a new run: `--compare` against any of them that holds a
-transition stops with `KeyError: 'gpu_median'` (checked 22 Dec). So record the "before" yourself on the parent commit.
-A Visualizer mode's cost is `tools/visualizer_replay/native_stream_cost.py` (GPU time per pass on a delivered take) or,
-live, `tools/visualizer_live_check.py`. The sections marked "until 28 Nov" explain the stored files, not today's tool.
+`tools/overhead_baseline.py` measures the native transitions only: the wall time of a drawn frame against a native
+Crossfade control. The 24 files in `tools/baselines/overhead/` are of October and November 2026, when Python drew: they
+are kept as history, and a comparison names their cases and judges none. So record the "before" yourself on the parent
+commit. A Visualizer mode's cost is `tools/visualizer_replay/native_stream_cost.py` (GPU time per pass on a delivered
+take) or, live, `tools/visualizer_live_check.py`.
 
 | Tool | Answers | Typical run |
 |---|---|---|
@@ -40,106 +38,19 @@ python tools/overhead_baseline.py --compare-only OLD.json NEW.json
 
 ## What is measured, and why it holds up on a busy machine
 
-**Today:** each pass draws the native Crossfade control, then every case, in an order that rotates from pass to pass. A
+Each pass draws the native Crossfade control, then every case, in an order that rotates from pass to pass. A
 case's `native_rel` is its median frame time over the control's in the same pass, so a busy machine moves both; the
 lowest of `--passes` (3) passes is kept and `native_noise` is their spread. A comparison flags a case only when it rose
 by more than `max(20%, twice the noise)`. The time is the whole frame's (draw, submit and readback), not a GPU query.
 
-**Until 28 Nov (what the stored baselines hold):**
+A mode's name in `--match` is refused: it would measure nothing. A comparison in which no case can be judged says so and
+ends with an error, so an old file never passes for "no regressions".
 
-Each sampled frame is rendered three times, each time right after a **control**: one fixed
-Crossfade frame drawn eight times. Only the fastest repeat of each counts, then the median over
-frames (48 by default, spread over the run's progress). Cases run **round-robin** on one shared
-context, so a burst of outside load spoils one pass of many cases rather than every pass of one.
-A pass whose control GPU time ran more than 35% over the controls' lower quartile shared the GPU
-with something else; it is rejected and the case is measured again in a later round (up to
-`--max-rounds`). The machinery lives in `tools/bench_stability.py` (`PairedBench`, `BenchCase`,
-`LoadGate`, `ThreadCpuClock`, `SystemSampler`).
+## Expected results
 
-Every case is recorded three ways:
-
-- **Absolute** milliseconds: `gpu_median` (`GL_TIME_ELAPSED`), `cpu_median` (wall time of the render
-  call) and `cpu_thread_median` (the render thread's own CPU time, `QueryThreadCycleTime`, which
-  preemption by other processes does not inflate).
-- **Relative**, in **Crossfade frames (cf)**: `gpu_rel` and `cpu_rel`, the case divided by the
-  control measured beside it. GPU clock state, contention and a busy core's slowdown move case and
-  control alike and cancel. **Compare runs on these.**
-- **Deterministic counts**: `gl_calls` (every OpenGL call per frame) and `py_calls` (Python function
-  calls per frame). They do not move with load at all: any rise is real added per-frame work.
-
-System conditions are sampled after every pass (other processes' CPU, memory, GPU busy, graphics
-clock, temperature; GPU figures need `nvidia-smi`) and recorded per case (`env`) and per run (`load`).
-
-## Reading the output (until 28 Nov)
-
-Today's tool prints one line per case and pass: the frame's milliseconds and its multiple of the control.
-
-```
-  transition liquid_lens/default   gpu  0.042 ms =   5.13 cf  cpu  0.258 ms =  1.30 cf  noise   2%  admitted 3/3  gl    58  py  406.5
-  load: 93/154 passes admitted; control GPU quiet 0.009 ms, range 0.008-0.035 ms, wall CPU 0.080-0.196 ms
-  conditions: other processes' CPU median 3.3% (max 18.8%), memory 55.5%, GPU busy 21.0% (max 100.0%), GPU clock 1785.0 MHz, 41.5 C
-```
-
-- `gpu ... ms = ... cf`: absolute GPU median, then the same in Crossfade frames.
-- `cpu ... ms = ... cf`: the render thread's CPU time, then relative.
-- `noise`: the spread of the case's admitted pass medians (relative GPU). Below 10% is normal for
-  anything costing 0.05 ms or more; cheap cases (under ~0.03 ms) show large noise because the
-  timer, not the work, dominates.
-- `admitted a/b`: admitted passes out of passes run. Needing more passes than `--passes` means the
-  GPU was shared during some of them.
-- `load` / `conditions`: the run's admission and what else the machine was doing.
-
-A comparison prints both runs' conditions, warns when they differ enough to mislead (other
-processes' CPU by 15 points, GPU busy by 15, GPU clock by 150 MHz, temperature by 10 C), warns
-when the old baseline predates the relative method, and then flags only:
-
-- a GPU rise beyond `max(20%, 0.05 ms, twice either run's noise)`, judged on relative figures;
-- a CPU rise beyond `max(50%, 0.15 ms, twice the noise)`: a hint, not proof (see limits);
-- **any** rise in `gl_calls` or `py_calls`: real added work, whatever the conditions.
-
-## Expected results (until 28 Nov)
-
-No reference has been recorded with today's tool yet ([Hygiene](../Tasks/Hygiene.md) holds the box).
-
-Measured 2026-10-11 on an RTX 4090 at 2560x1440 (`tools/baselines/overhead/2026-10-11_fea39fd6.json`;
-1 cf there was about 0.018 ms of GPU and 0.077 ms of thread CPU):
-
-- **Same code, two runs: "no regressions".** Between a run under full CPU load at a 540 MHz GPU
-  clock and a quiet one, relative GPU figures agreed within 8% for 90% of cases (absolute ones moved
-  by up to half); between two quiet runs whose GPU clocks were 1410 and 1785 MHz, nothing was flagged.
-  The latest reference, `2026-10-11_ffa71024.json`, was recorded with other processes using 42% of
-  the CPU and the GPU 73% busy; compared with the quiet `2baf6568` run it flagged only the intended
-  call-count changes (the shared one-program renderer's +2 Python calls, the Liquid Lens redesign) and
-  no timing on any untouched transition or Visualizer mode.
-- **Relative CPU** still moves up to about 30% between busy and quiet runs (CPU power states and
-  SMT siblings slow the thread itself), so CPU flags are hints; call counts are the proof.
-- **Admission**: 60-100% of passes on a working desktop; much lower means something was competing
-  for the GPU the whole time (the relative figures still hold; the absolute ones do not).
-- **Counts** are identical from run to run and from size to size.
-
-Reference figures (relative GPU in cf, thread CPU in ms, counts per frame):
-
-| Case | GPU (cf) | Thread CPU (ms) | GL calls | Python calls |
-|---|---|---|---|---|
-| Crossfade | 0.66 | 0.078 | 49 | 301 |
-| Wipe | 1.07 | 0.150 | 50 | 306 |
-| Liquid Lens (2026-10-11 pitstop design) | 5.13 | 0.10-0.26 | 58 | 406 |
-| Jigsaw Piece Flip | 6.59 | 0.281 | 119 | 863 |
-| Exploding Tiles | 10.85 | 0.444 | 170 | 1055 |
-| Melt / Drip | 21.00 | 0.094 | 50 | 369 |
-| Particle | 152.4 | 0.145 | 65 | 385 |
-| Spectrum | 2.40 | 0.183 | 17 | 754 |
-| Sphere | 6.86 | 0.394 | 78 | 1473 |
-| Shockwave Grid (flat scene before Neon Lake) | 15.89 | 0.429 | 146 | 1883 |
-| Oscilloscope | 144.0 | 0.325 | 17 | 1768 |
-
-Every transition's own steady cost is recorded beside it in `Docs/Reference/Transitions.md`.
-
-Neon Lake's foundation reference is `tools/baselines/overhead/2026-10-13_6a63dcda.json` at 960×540, compared
-with `2026-10-13_000e222e.json`. All unchanged consumers retained their deterministic call counts. Neon alone added
-its new scene work (146→180 GL calls, 1883→2256 Python calls); its control-relative GPU equivalent rose from 0.190 to
-0.243 ms under different GPU clock conditions. These are foundation measurements; later optional point/celestial
-features require their own focused measurements, not attribution to unchanged consumers.
+No reference has been recorded with today's tool yet ([Hygiene](../Tasks/Hygiene.md) holds the box). Every transition's
+own steady cost is recorded beside it in `Docs/Reference/Transitions.md`. What the stored files hold, how they were
+measured and what was expected of them is in this file at commit `491ebdec6`.
 
 ## Lifecycle contract (no timing)
 

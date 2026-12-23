@@ -8,6 +8,8 @@ import urllib.error
 from io import BytesIO
 from urllib.parse import parse_qs, urlsplit
 
+import pytest
+
 from core.steam.games_followed_source import (
     FollowedNewsSource, MAX_NEWS_APPS_PER_REFRESH, MAX_NEWS_ITEMS_PER_APP,
     MAX_SELECTED_STORIES, normalize_app_news,
@@ -542,6 +544,26 @@ def test_steam_preview_removes_bbcode_and_image_macros_without_source_urls():
     assert 'Update' in result and 'You can play now!' in result
     assert '[p]' not in result and '[b]' not in result and 'STEAM_CLAN_IMAGE' not in result
     assert 'evil.example' not in result and 'http' not in result
+
+
+@pytest.mark.parametrize("tag", [
+    '[img src="https://cdn.example/a b.png"]', '[img src=" "]', "[img src = '']", '[url="https://evil.example/x" style=button]',
+    '[previewyoutube="abc;full"]', '[table equalcells=1 noborder=1]'])
+def test_steam_preview_removes_tags_with_attributes_and_keeps_the_words_round_them(tag):
+    from core.steam.games_followed_source import _plain_preview
+    assert _plain_preview(f"{tag} Patch 3 = better maps") == "Patch 3 = better maps"
+    assert _plain_preview(f"Patch 3 is out {tag[:-1]}") == "Patch 3 is out"             # cut off by the preview's length
+
+
+def test_steam_preview_removes_a_lists_points():
+    from core.steam.games_followed_source import _plain_preview
+    assert _plain_preview("Fixes: [list][*]Better maps[/*][*] No crash[/list]") == "Fixes: Better maps No crash"
+
+
+def test_steam_preview_keeps_brackets_that_are_no_tag():
+    from core.steam.games_followed_source import _plain_preview
+    text = "Damage [was 3 = now 4] and [2 new maps]"
+    assert _plain_preview(text) == text
 
 
 def test_one_unusable_feed_is_skipped_so_the_sweep_and_its_artwork_advance(tmp_path):

@@ -1,8 +1,8 @@
 # Project Overview
 
-SRPSS is a Windows screensaver/media runtime with multi-display image presentation, accelerated transitions, a
-high-fidelity multi-mode visualizer, configurable runtime overlays and durable settings. Linux runs the same source
-(`Spec.md` → Platforms; `Linux_Plan.md`).
+SRPSS is a Windows screensaver, a Dashboard and, in work, a music player: multi-display image presentation, accelerated
+transitions, a high-fidelity multi-mode visualizer, configurable runtime overlays and durable settings. Linux runs the
+same source (`Spec.md` → Platforms; `Linux_Plan.md`).
 
 ## Accepted architecture
 
@@ -36,8 +36,8 @@ The Qt Quick runtime is operator-accepted and is the sole production presentatio
 Python 3.14 source and focused migration/audio/cache repair gates are accepted. Builds run only on GitHub
 (`Docs/Guides/GitHub_Remote_Build.md`) and only by the lead, never a subagent: native core modules as often as useful, a
 full frozen product or installer build only when the operator calls for one or the proof cannot be had otherwise. No
-local frozen builds. Performance/freshness changes are evidence-gated and symptom-driven. Treat the accepted golden as a
-regression reference and use `Docs/Guardrails/Performance_Optimization_Contract.md` for the current admission criteria;
+local frozen builds. Performance/freshness changes are evidence-gated and symptom-driven. Measure a change against its
+own parent commit and use `Docs/Guardrails/Performance_Optimization_Contract.md` for the current admission criteria;
 checkpoint sequencing belongs in the active plan.
 
 ## Current feature-extension boundary

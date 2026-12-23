@@ -160,6 +160,7 @@ void Deck::run(const Opener &opener)
         if (reader)
             track_ = Track::open(std::move(reader), reason);
         if (track_) {
+            codec_ = track_->codec();
             format_ = track_->format();
             loudness_ = track_->loudness();
             const size_t frame = format_.frameBytes();
@@ -215,6 +216,8 @@ void Deck::unpack()
                     busy = track_->readAhead();
                     continue;
                 }
+                if (track_->prepare(kStep))
+                    continue; // a long packet: a jump or the end need not wait until all of it is unpacked
                 // Writing goes in whole steps, so a step never wraps around the ring's end.
                 got = track_->read(ring_.data() + to * format_.frameBytes(), kStep);
                 ended = track_->ended();

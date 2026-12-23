@@ -14,6 +14,7 @@ do.
 - [Scope and status](#scope-and-status)
 - [The path of a sample](#the-path-of-a-sample)
 - [1. The core and the media host](#1-the-core-and-the-media-host)
+  - [What is C++, and what is Python](#what-is-c-and-what-is-python)
 - [2. The decoder interface](#2-the-decoder-interface)
   - [What each format does at its edges](#what-each-format-does-at-its-edges)
   - [Damage inside a song](#damage-inside-a-song)
@@ -21,6 +22,7 @@ do.
   - [Gains: the format's and the host's](#gains-the-formats-and-the-hosts)
 - [3. Sample formats](#3-sample-formats)
   - [Loudness](#loudness)
+  - [The limiter](#the-limiter)
 - [4. Three clocks](#4-three-clocks)
 - [5. The ring for the Visualizers](#5-the-ring-for-the-visualizers)
 - [6. Threads](#6-threads)
@@ -32,6 +34,12 @@ do.
 - [11. Both systems](#11-both-systems)
 - [12. Proof and licences](#12-proof-and-licences)
 - [13. The resampler and the filters' memory](#13-the-resampler-and-the-filters-memory)
+- [14. For the next builder](#14-for-the-next-builder)
+  - [A decoder, from the file to its tests](#a-decoder-from-the-file-to-its-tests)
+  - [Sound and devices](#sound-and-devices)
+  - [Traps](#traps)
+  - [Monkey's Audio: how it is built](#monkeys-audio-how-it-is-built)
+  - [The equalizer's beginnings](#the-equalizers-beginnings)
 - [Where a wall could still stand](#where-a-wall-could-still-stand)
 - [Owed on a real device](#owed-on-a-real-device)
 
@@ -47,9 +55,11 @@ that are worked in; `[~]` until it is built.
 
 Built so far `[~]`: the engine on the memory output (tracks, play, pause, seek, stop, change of format, volume, mute),
 the containers and codecs of the table below, HE-AAC excepted, what a running stream needs (our own resampler, speaker
-maps and dither), [ReplayGain](#loudness), [gapless joins and fades](#from-one-track-to-the-next), and the outputs of
-Windows and Linux: everything they decide is proven on devices that are only pretended, and [no real one has been
-opened](#owed-on-a-real-device). Still to come: the equalizer, the ring and the event that wakes Python.
+maps and dither), [ReplayGain](#loudness), [gapless joins and fades](#from-one-track-to-the-next), the
+[limiter](#the-limiter), and the outputs of Windows and Linux: everything they decide is proven on devices that are only
+pretended, and [no real one has been opened](#owed-on-a-real-device). To listen to it there is a
+[small test player](#11-both-systems), `tools/smp_player.py`. Still to come: the equalizer, the ring and
+the event that wakes Python. Whoever builds one of them begins at [For the next builder](#14-for-the-next-builder).
 
 ## The path of a sample
 
@@ -57,7 +67,7 @@ opened](#owed-on-a-real-device). Still to come: the equalizer, the ring and the 
 file -> reader -> container -> codec -> deck -------> mixer ---------> take -> render thread -> output
         256 KB    packets,     the       4 s in the   resample,        0.5 s   play/pause fade,  WASAPI, Pulse
         pieces    delay,       file's    file's own   ReplayGain,      ahead   volume, dither    or memory
-                  seek points  samples   format       join, equalizer
+                  seek points  samples   format       join, limiter
                                                          |
                                                          +-> ring (shared memory) -> any number of Visualizer readers
 ```
@@ -79,6 +89,44 @@ file -> reader -> container -> codec -> deck -------> mixer ---------> take -> r
 - *Keeps open:* a second output for another room or for listening ahead on headphones (a second engine), and converting
   files (an engine on a clock that runs as fast as it can).
 
+### What is C++, and what is Python
+
+Operator, 13 Dec: a native core "to avoid thread contention, relying on python and so on"; 23 Dec: "anything that we can
+do better in C++ (faster/cheaper/less latency/thread contention) in the core should be part of the core over python. I
+mean this within logical restraint." The lead judges what is worth it, by these questions. **One yes puts it into the
+core, from its first line, never as a port later:**
+
+1. Does it touch samples, or the bytes of a sound file?
+2. Must it be on time, or would a stopped Python be heard or seen?
+3. Is it done for every block, or for every file of a library?
+4. Would Python hold up its other threads with it?
+
+A no to all four stays in Python, where it is shorter to write and to change: a decision made once in a while gains
+nothing in C++.
+
+| In the core (C++) | In the media host (Python) |
+| --- | --- |
+| Reading, unpacking, jumping, every join and fade | Which song comes next: queue, shuffle, repeat, sleep timer |
+| Everything done to the sound: ReplayGain, equalizer and its filters' numbers, upmixing and downmixing, each speaker's level, delay and bass, balance, mono, crossfeed, quiet evenings, limiter, resampler, volume, dither | Which of it is on and how far, the presets, what is remembered per device |
+| Devices: open, follow, lose, recover | What to do about it: pause on unplugged headphones, the message a user reads |
+| Loudness and true peak, the seek bar's peaks, the content hash, all while a song is unpacked anyway | Keeping them in the library's database |
+| Tags, embedded covers, length and format of a file, thumbnails, many files at a time | Which folders, what changed, search, playlists, looking things up online |
+| The ring for the Visualizers, and what a level meter shows | Media keys, the pipe to the windows, Settings |
+| A stream's bytes and its buffer, when radio comes: a slow Python must not be heard | The list of stations and podcasts |
+
+- **One call for one decision.** Python hands over a whole description (an equalizer with all its bands, a layout with
+  all its speakers) and the core works out the rest. Nothing calls into the core per block, per band or per frame, every
+  call that can take long lets Python's other threads run, and nothing is polled ([commands](#7-commands-and-state)).
+- **Restraint counts in C++ too.** A stage that is off is not in the path and costs nothing. No stage brings a thread of
+  its own: it runs in the mixer, ahead of the ear, and only volume, the pause's fade and dither run on the render
+  thread. Work on whole files shares one quiet thread that gives way when a deck runs low. Each stage's cost is
+  measured, at most 2 % of a processor core at 192 kHz.
+- **The Visualizers' analysis** is the one large piece of Python that remains, and it belongs to the product, not to the
+  player. Step 4 first gives it the ring and proves today's reaction. Then its cost and delay are measured. What is
+  worth moving goes into the product's own native core (`_srpss_native_core`), so the Dashboard and the Screensaver gain
+  from it without the player, and only with the same numbers as today's: a test holds the two equal on the recorded
+  songs. It changes no reaction.
+
 ## 2. The decoder interface
 
 Reading a file's structure and unpacking its sound are two jobs with two small C++ interfaces.
@@ -94,7 +142,8 @@ Reading a file's structure and unpacking its sound are two jobs with two small C
 | `skip(reach)` | Behind a damaged place: the next packet that looks whole, and where in the song it belongs |
 
 **Codecs** only turn packets into samples, one folder each in `native/audio/src/codecs/<format>/`: `open(setup)`,
-`decode(packet, block)`, `reset()`, and how much run-up they need. They never see a file.
+`decode(packet, block)`, `reset()`, and how much run-up they need. They never see a file. Where a
+packet takes long, `prepare(packet, block)` does it in small parts ([Monkey's Audio](#monkeys-audio-how-it-is-built)).
 
 **One track class joins the two** and is the only place that counts frames: it drops delay, run-up and padding, so
 `read` always continues exactly and `seek(frame)` gives exactly that frame of the finished sound, never "near it".
@@ -108,6 +157,7 @@ Reading a file's structure and unpacking its sound are two jobs with two small C
 | MP3 frames, with the index of all frames | minimp3's frame decoder | nothing. Its file and seek layer is not taken |
 | AAC frames (ADTS), by the reader of MP3's frames | [our own AAC decoder](#aac-a-decoder-of-our-own) | nothing |
 | MP4 | our own ALAC decoder, our own AAC decoder | nothing |
+| Monkey's Audio (APE), by its table of places | [our own decoder](#monkeys-audio-how-it-is-built) | nothing |
 | WavPack blocks | WavPack's library | it insists on the block's own header and on reading a file. It gets a file that never ends, in which the wanted packet comes next, made of whole blocks we found and checked |
 
 - **ALAC is unpacked by us** because Apple's reference decoder believes every length in its input. Apple's encoder makes
@@ -135,11 +185,13 @@ Reading a file's structure and unpacking its sound are two jobs with two small C
 | MP4 | The length of the last packet comes from the packet itself, or from the file's table where that says less. What an edit list leaves out at the beginning and at the end is left out; new versions of FFmpeg tell the true end only there. Its units are coarse, so an end that differs from the table's by less than one unit is not believed: it would cost a lossless song its last frames. For AAC iTunes' note (`iTunSMPB`) tells the encoder's delay and the exact length, and wins over the edit list |
 | AAC in a file of its own | Nothing tells the encoder's delay, so all that is there is played. FAAC's files are the exception, in MP4 too: that encoder writes its name into the first packet, and its delay is one packet. It is read through once for its length |
 | WavPack | A lossy file with a correction file beside it plays as the lossy one |
+| Monkey's Audio | Its packets last from 1.7 to 27 seconds, and nothing of a packet is heard before its checksum is known to be right. Everything from version 3.93 on plays, up to 32 channels, 32 bit and floats |
 
 **Refused for now, each with a plain sentence:** MPEG layers I and II, Opus for ambisonics, MP4 made of pieces for
-streaming, ALAC in CAF files, WavPack with one bit sound (DSD), songs locked by their shop, AAC of other profiles than
-LC, with packets of 960 frames or with coupled channels, HE-AAC until the last step. **WMA is dropped** (operator, 23
-Dec): it is refused by its name.
+streaming, ALAC in CAF files, WavPack with one bit sound (DSD), Monkey's Audio of
+versions before 3.93, songs locked by their shop, AAC of other profiles than LC, with
+packets of 960 frames or with coupled channels, HE-AAC until the last step. **WMA is dropped** (operator, 23 Dec): it is
+refused by its name.
 
 ### Damage inside a song
 
@@ -151,7 +203,8 @@ Every format skips the damaged place, counts it and plays on (the lead's rule, 2
 - **No click.** The sound fades out over the 10 ms before a gap and in over the 10 ms behind it. It fades out in the
   same way where a file breaks off. That is why the track holds its last 10 ms back until it knows what follows.
 - **A limit.** If no good sound comes for five seconds of the song's own time, or the rest of the file is damaged, the
-  song ends there with its reason. Noise never "plays" as minutes of silence.
+  song ends there with its reason. Noise never "plays" as minutes of silence. **A single damaged packet never ends
+  a song** (the lead, 23 Dec): where packets are long, the limit is one of them and a second.
 - **Told.** Every gap is in the state with its frame, its length and whether that length is exact, about four seconds
   before it is heard. The player writes one line a song into the log.
 
@@ -160,6 +213,7 @@ Every format skips the damaged place, counts it and plays on (the lead's rule, 2
 | FLAC | every frame carries its number |
 | WavPack | every block carries its place. If the first one is damaged, the next one describes the sound |
 | Ogg (Opus, Vorbis, FLAC) | the next good page says where the sound stands. Not exact only when that is the last page, which may hold more than it counts. Damage in the comments or a cover picture costs nothing |
+| Monkey's Audio | every packet but the last is equally long, and each has a checksum of its finished sound. A wrong place in the table costs that one packet |
 | MP4 | its table says it. A wrong place in the table costs that one packet. In AAC every packet leans on the one before it, so the packet behind a lost one is silent too |
 | AAC in a file of its own | the frame's header says it. Not exact when the header itself is damaged |
 | MP3 | at a constant rate the size of the hole says it, otherwise the encoder's notes. Not exact when several places of a file with a variable rate are damaged and more frames than places are missing, or when it has no notes. Behind a hole the next frames may lean on the lost one and stay silent too, more of them the lower the bit rate |
@@ -217,6 +271,7 @@ the container passes it on, and only the host decides whether the mixer uses it 
 | Vorbis | none beyond the packets | ReplayGain tags |
 | FLAC | none | ReplayGain tags |
 | WavPack | the scale of float samples | ReplayGain in APE tags |
+| Monkey's Audio | none | ReplayGain in APE tags |
 | WAV, AIFF | none. Float samples above full scale stay as they are | ReplayGain in an ID3 chunk, a broadcast header's loudness |
 
 ## 3. Sample formats
@@ -274,6 +329,33 @@ Songs are brought to one loudness by what their files say of themselves (ReplayG
   last 30 ms of the song before. Per album there is no step.
 - *Keeps open:* our own measurement of songs without tags and of a mixture's true height, done once by the library and
   handed in with the track.
+
+### The limiter
+
+The last stage of the mixer: whatever stands before it, no sample leaves it above full scale. Built `[~]`
+(`native/audio/src/sound/limiter.cpp`). Without it an output of whole numbers would cut off what two loud songs reach in
+a crossfade (up to 3 dB too much), what a loud song reaches between its samples when its rate is converted, and what
+many MP3 files hold above full scale.
+
+- **Sound that stays within full scale is not touched,** bit for bit, also where it reaches full scale exactly. The
+  stage then only looks.
+- **It looks ahead 5 ms and turns down in time.** Before a sample that is too high the level goes down over the whole 5
+  ms in a smooth curve, so nothing clicks and nothing is cut off. All channels get the same level, so nothing moves in
+  the room.
+- **It comes back at two speeds.** Behind a single peak most of the way within 50 ms, so nobody hears a hole; where the
+  sound has been too loud for a while with 0.4 s, so the level does not go up and down with every beat. After that it is
+  out of the way entirely, not almost: a quarter of a second behind a single peak that was 3.5 dB too high.
+- **Measured on a tone 3 dB above full scale:** what it adds lies 54 dB below the tone at 50 Hz and more than 150 dB
+  below from 100 Hz on. Cutting off adds 17 dB below. It costs 0.01 % of one core at rest and 0.17 % at work.
+- **What was too high ends 1/8192 below full scale,** so dither still fits above it.
+- **It delays nothing.** The 5 ms lie inside the half second that the mixer is ahead: a frame is heard at exactly the
+  place the state names. It only needs 5 ms more of the track to be read.
+- **After a change of the future** the same music comes out with the same numbers, to the last bit: what the limiter
+  remembered at every frame that is mixed ahead is kept, and it goes on from there.
+- **The state counts** the frames it has made quieter (`limited`), and they are not `pure`. ReplayGain and the
+  equalizer's own pre-gain keep it idle; it is the net below them, not a loudness effect.
+- *Keeps open:* catching what lies between two samples (a "true peak" limiter): the same stage, looking at four times
+  as many points.
 
 ## 4. Three clocks
 
@@ -407,8 +489,8 @@ the reel joins it. Built `[~]`.
 - **Anything may change at any time.** The sound is mixed half a second ahead, a join included. When the user picks
   another next track or another gain, the reel goes back to the present and is mixed again; old and new fade over each
   other in 30 ms at the same place of the song. So each deck keeps the last two seconds it has given away.
-- **Known gap `[ ]`:** two songs that are both at full scale can pass it by up to 3 dB in the middle of a crossfade, and
-  an output of whole numbers then cuts that off. The equalizer needs a limiter anyway, and it goes behind both.
+- **Two songs that are both at full scale** would pass it by up to 3 dB in the middle of a crossfade. The
+  [limiter](#the-limiter) behind the reel takes them down for that moment.
 - *Keeps open:* a fade when the user skips by hand, leaving out the silence at songs' ends, a cue sheet's tracks as
   ranges of one file.
 
@@ -421,9 +503,12 @@ the reel joins it. Built `[~]`.
   one before is forgotten; it is refused once that track is over. So one that comes too late changes nothing, and
   `track` with the number of a next one jumps to it with what is unpacked already. `seek` may name the track it means,
   too.
-- **One state record, whole and numbered; the newest wins.** It holds the current and next track, the clock record, the
-  segments, volume and mute, whether the sound is the file's own, the output with asked and given format, the gaps of a
-  [damaged file](#damage-inside-a-song), and the counters.
+- **A pause also holds when there is no track,** for whatever comes next. So a player can make sure that a file it opens
+  makes no sound by itself.
+- **One state record, whole and numbered; the newest wins.** It holds the current and next track, its codec and format,
+  the place that is heard now, the clock record, the segments, volume and mute, whether the sound is the file's own, the
+  output with asked and given format, the gaps of a [damaged file](#damage-inside-a-song), and the counters, those of
+  the [limiter](#the-limiter) among them.
 - **What must not be lost is numbered inside it:** the last 64 results (a command done or refused, a track ended or
   failed), each with a reason. The host reads on from the number it saw last and notices if one is missing.
 - **Python is woken by a system event,** a Windows event or a Linux `eventfd`, and only when something changed. Nothing
@@ -465,7 +550,7 @@ The user has one of two wishes: "follow the system" or "this device".
 | Failure | What happens |
 | --- | --- |
 | A place in a file is damaged | [silence of its length, faded on both sides](#damage-inside-a-song), told in the state, and the song goes on |
-| A file cannot be opened, is cut off, or gives nothing for five seconds | this track ends with its reason, what was good is played, the next one follows. No join is lost |
+| A file cannot be opened, is cut off, or gives nothing for five seconds ([longer where packets are](#damage-inside-a-song)) | this track ends with its reason, what was good is played, the next one follows. No join is lost |
 | A decoder or disk is too slow | counted in frames. The last 10 ms fade out, the track waits and goes on where it stopped, nothing is skipped |
 | The render thread came too late for the device | counted apart, because the cause is another one. Nothing is skipped, and the clock finds back to the ear |
 | No device, or the system's sound service is stopped | paused, place kept. The state says which of the two before anybody presses Play |
@@ -530,6 +615,20 @@ The user has one of two wishes: "follow the system" or "this device".
   test or tool sends a press. *Not chosen:* a second kind of consent in the same module, because every script could
   write that one too and our guard would be a habit; and a look at who started the process, because that can be
   imitated and fails for honest users.
+- **The test player has that road in its smallest form,** built `[~]` (the operator, 23 Dec: a small window for finding
+  files the core does wrong). `tools/smp_player.py` loads a module of its own, `_srpss_audio_listener`: the same object
+  files and one source file more (`device/listener.cpp`), which the CMake switch `SRPSS_AUDIO_LISTENER` compiles in and
+  only the workflow sets. It lands in a folder of its own, `release/audio_listener`. The module that tests, tools and
+  scripts load refuses such an engine.
+  - *A door before the devices.* Until the press they are not opened and not asked what they play, only their names are
+    read. The press is a mark on the play command, and one place in the repository sends it: the slot of that window's
+    Play button. After it the next song, a pause and another device need no new one.
+  - *Shared use only.* The door never lets a stream through that wants a device alone, pressed or not.
+  - *Soft at every start.* The engine begins at -40 dB, not only the slider. The window lets the volume rise by at most
+    20 dB a second, and the limiter stands behind it.
+  - *In memory for us.* `--memory` gives it the memory output, and without that argument it does not even load its
+    module on a desktop that is not the user's, where every test runs. `tests/test_smp_no_sound_here.py` holds the three
+    rules above, fitted to this tool.
 - **On GitHub's own Linux machines the whole player also plays on a real sound server that leads nowhere** (the lead, 23
   Dec): a program of its own (`native/audio/tests/null_sink`) that only the workflow builds. It starts a PulseAudio
   server in a folder of its own whose only sink is a null sink, speaks to that one, asks before every stream whether it
@@ -560,11 +659,12 @@ The user has one of two wishes: "follow the system" or "this device".
   in small ways, one sample among them, by FFmpeg alone. Where the original is known, that alone must do as well.
 - **"We should have each format"** (operator, 23 Dec): on top of the computed signals, every format gets a varied set
   from several independent encoders and their old versions, made by us from music-like sound that we compute or that is
-  clearly CC0. AAC and ALAC also come from Apple's encoder, which a GitHub macOS runner has
-  (`afconvert`; standard runners are free for a public repository). Those files are kept in
-  `native/audio/tests/apple`, because the build's own runners cannot make them. Published conformance and torture sets
-  are not downloaded before the operator has said yes to one list of them. The operator's own songs are used on this
-  machine only, never pushed and never on a runner.
+  clearly CC0. AAC and ALAC also come from Apple's encoder, which a GitHub macOS runner has (`afconvert`; standard
+  runners are free for a public repository). Those files are kept in `native/audio/tests/apple`, because the build's own
+  runners cannot make them. Published conformance and torture sets are not downloaded before the operator has said yes
+  to one list of them. FFmpeg's test files of Monkey's Audio have that yes (23 Dec): GitHub's machines fetch them for
+  the judge and keep nothing of them. The operator's own songs are used on this machine only, never pushed and never on
+  a runner.
 - **Each check has a control** that fails when the code it guards is taken out: `native/audio/controls.json` names a
   piece of code and a test. The Linux build takes each piece out of a copy of the sources, compiles it again, and the
   named test must fail.
@@ -576,7 +676,7 @@ How far two correct decoders may be apart, full scale being 1 (one step of 16 bi
 
 | Format | Mean, furthest | Where the figure is from | Measured |
 | --- | --- | --- | --- |
-| WAV, AIFF, FLAC, ALAC, WavPack | nothing | lossless | nothing |
+| WAV, AIFF, FLAC, ALAC, WavPack, Monkey's Audio | nothing | lossless | nothing |
 | MP3 | 0.0000088, 0.000061 | ISO 11172-4, a decoder of full accuracy | 0.00000013, 0.0000029 |
 | Vorbis | 0.00000012, 0.00000095 | nobody publishes one; rounding of 32 bit floats, one and eight steps of 24 bit sound | 0.000000035, 0.00000039 |
 | Opus | as Vorbis | the same reasoning, against FFmpeg's libopus decoder, another version than ours | 0.00000002, 0.00000036 |
@@ -647,6 +747,160 @@ begins empty at a join gives a thump. So a new take is warmed up before it is he
 
 *Keeps open:* playing speed, crossfeed, convolution and other effects with a memory: each states its warm-up.
 
+**The equalizer is designed and put aside `[ ]`** (operator, 23 Dec: the test player and Monkey's Audio first). What is
+decided, so nobody starts over:
+
+- One curve of three parts: the plain sliders (10, 15 or 31), any number of bands of one's own (bell, low shelf, high
+  shelf; free frequency, gain and width in octaves), and a pre-gain that sets itself to minus the curve's highest point,
+  so the limiter seldom works. A number of the user's own for it is possible.
+- The bands are digital filters matched to the analog curve at 0 Hz, at the centre and at half the rate, so a band at 16
+  kHz has its true shape at 44.1 kHz too, where the usual formulas squeeze it. The sliders' gains are solved so that the
+  curve goes through the values shown, though neighbours overlap.
+- The control thread computes the curve, the mixer takes it with the row, and a change is a new take: warmed up over the
+  kept sound, then faded over. While a slider is dragged the next take waits until the last one has begun, otherwise a
+  drag would starve the sound. Flat runs no stage at all.
+- `native/audio/equalizer_trial.py` compares the arithmetic with the analog curves; it has not been run yet.
+
+## 14. For the next builder
+
+Written at the change of builders on 23 December 2026. The equalizer, the ring and Python's wake-up are tasks of their
+own, each with a builder of its own.
+
+### A decoder, from the file to its tests
+
+| Step | Where |
+| --- | --- |
+| 1. The name | `CodecId` in `src/codecs/codec.h`, `kCodecs` in `src/python_engine.cpp`, `CODECS` and `FILTER` (`LOSSY` too) in `tools/smp_player.py` |
+| 2. The container | `src/containers/<format>_file.cpp` for the interface in `container.h`; `open.cpp` knows it by its first bytes, and `behind = true` there if an APE tag may stand at the end. All lengths and places in a file are checked here, before anything is asked for |
+| 3. The codec | a folder in `src/codecs/`, its maker in `makeCodec` of `src/track.cpp`. Delay, run-up, padding, gaps and fades are the track's work, never the codec's |
+| 4. Outside code | pinned in `libraries.json` with its hash and that of its licence; `"ships": false` if only the tests use it. Its headers stay in the codec's folder (`LIBRARY_HEADERS` in `tests/test_audio_module_build.py`) |
+| 5. The build | the new files in `CMakeLists.txt`; libraries of the tests beside `alac` and `lame` there |
+| 6. Its own tests | `tests/<format>_test.cpp`; `alac_test.cpp` and `wavpack_test.cpp` are the pattern. An encoder makes the file from `makeSound`, then `proveExact` (every sample, the length, forty jumps), `proveGaps`, `proveDamage`, `proveCuts`, `proveLimit` and `survive` from `tests/support.h`. `AddFileKind` puts the format into every test that holds for all of them; how many there are stands in `join_test.cpp`. The end of `makeSound` is silence in 8 bit, so a last packet of it is hardly longer than its head: where a packet must have a body, take `makeLoud` |
+| 7. The second judge | a file per encoder and kind in `judge_files.py`: `"same"` (as FFmpeg and as the original), `"like"` (as FFmpeg, the original is not known), `"cut"` (as FFmpeg up to where the file breaks off), `"published"` (the hash that FFmpeg's project gives, where the pinned FFmpeg is older than what is known) or a lossy format with its figure in `TOLERANCES`. Files of others are pinned in `tests/outside.json`. `judge.py` unpacks each with the core and with FFmpeg and first proves that it would notice a spoiled one |
+| 8. Controls | one in `controls.json` for each piece whose loss should be noticed: the code word for word, once in its file, and the test that must fail |
+| 9. The pages | the tables in [2](#2-the-decoder-interface) and [12](#12-proof-and-licences), the format table on [page 03](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#who-does-what-ours-and-the-guest) |
+
+**The build runs on GitHub only,** from a pushed commit
+([how](../../Guides/GitHub_Remote_Build.md#the-players-audio-core)): about 7 minutes for Windows, 35 to 40 for Linux
+with all controls, where 60 are allowed. No module lands unless the whole run is green. Before a push
+`tests/test_audio_module_build.py` finds a control whose code is not there. What Python calls or reads decides
+`SRPSS_AUDIO_CORE_ABI` (`src/abi.h` and `smp/audio/loader.py`).
+
+### Sound and devices
+
+- **Nothing of ours is ever heard on the operator's computer** without their yes to that one run, then softly. No test,
+  tool or script opens a device, asks it for its formats or changes a volume, not even silently, and WSL plays on the
+  same speakers. Everything plays into the memory output. A consent holds at most -40 dBFS, and none lies in the
+  repository.
+- **The one road to a device** is the listener's own press on Play in `tools/smp_player.py`
+  ([11](#11-both-systems)). Its module is the only one that has it. Nobody but the operator starts that tool without
+  `--memory`. `tests/test_smp_no_sound_here.py` holds all of it and reads the sources as text.
+- **Published test files** wait for the operator's yes to one list of them; Monkey's Audio's have it. Heavy output goes
+  to D:.
+
+### Traps
+
+- **Every length in a file may be a lie,** in tags too: a damaged APE tag behind an MP3 once took sound with it.
+- **A control's test** runs in a copy that holds `native/audio` only, so it may not use the recorded song, and the
+  source must still compile without the piece: no variable may be left unused.
+- **Compilers differ.** Windows' refuses a local or a parameter that hides a member, a member function or a global, and
+  has `near` and `far` as words of its own; Linux' refuses a structure begun with fewer values than it has, so every new
+  member gets a default.
+- **A file that begins or ends with an edge rings** when its rate is converted: up to 0.6 dB too loud for less than a
+  tenth of a millisecond, which is right. Tests of loudness begin softly or at the output's own rate.
+- **A pause lets go of the device after three seconds,** not at once.
+- **A library's own threads, files and lengths** decide whether it may ship. ALAC's reference and Monkey's SDK failed
+  that and are encoders in the tests only.
+- **Until the new modules have landed,** `tests/test_smp_gate.py` fails here after a change of the ABI: the installed
+  ones are older.
+
+### Monkey's Audio: how it is built
+
+**A decoder of our own `[~]`; the SDK is encoder and second opinion in the tests.** The SDK starts threads of its own
+even when told to use one, reads files through classes of its own, is 200 KB of code, and memory overruns in it were
+mended only lately. Its arithmetic was read there; no line of it was taken.
+
+| Part | Where |
+| --- | --- |
+| The file, its table and its words | `containers/ape_file.cpp`. The sound is written in words of four bytes, back to front, counted from the first packet on, and a packet may begin inside a word. It is handed on in the order it was made in |
+| The range coder and the numbers | `codecs/ape/ape_numbers.h` |
+| The long filters, by level: none, 16, 64, 32 and 256, 16 and 256 and 1280 taps | `ape_filter.*`, in SSE2, which every 64 bit processor has |
+| The short predictor and the leaking sum | `ape_predictor.h` |
+| Packets in slices of 2048 frames, pairs, checksum, sample formats | `ape_codec.cpp` |
+| The tests: the SDK; an encoder of our own for what the SDK no longer writes; outside files, pinned by hash | `tests/ape_sdk.cpp`; `ape_pack.cpp`; `outside.json`; all of it used by `ape_test.cpp` and the judge |
+
+**What the files do not say, and what else surprises:**
+
+- **24 bit sound of 2019 to 2022** ("interim") was computed with wider sums in both kinds of filters, and nothing marks
+  it. A 24 bit packet whose checksum fails is unpacked once more the other way; the way that was right last is tried
+  first. So a damaged packet of 24 bit sound costs twice the time. The FFmpeg we pin gets such mono files wrong; the
+  values its project has published since then are the judge.
+- **Every version from 3.99 to today writes 3990.** Before 3.99 the numbers are packed in another way and the encoders
+  left out up to four last bytes of a packet that decide nothing. Before 3.98 the long filters learn in other steps and
+  the head of the file is another one, which does not say how long the sound is. Before 3.95 the two channels know
+  nothing of each other.
+- **Pairs among many channels** are front, back and side speakers, in 16 and 24 bit only, and none at all in five
+  channels. Two channels are a pair at every depth.
+- **Floats** are stored as whole numbers of the same order, so they come back bit for bit, "no number" included.
+- **The likeliest number still takes 1.74 bits,** so a packet that promises more frames than it has room for is refused
+  before memory is taken for it.
+- **Behind 4 GB** the places in the table begin again from 0.
+- **A place in the table is believed** when it stands between its neighbours' and a packet can begin there: behind the
+  checksum stands a byte that is always 0. Otherwise the packet before it reaches to the one behind. So a wrong place
+  costs one packet, never its neighbour, and never plays another packet's sound.
+
+**No sound before its checksum is known** (decided at this step). A packet's checksum is that of all its sound, so its
+first sample is only proven by its last one. Playing early and telling a mismatch afterwards was weighed and dropped:
+
+- A damaged packet is loud noise from the damaged place on, not a small fault. It would be in the listener's ears before
+  anything could be told.
+- The worst jump, to the end of a packet, would cost the same: everything before it has to be unpacked anyway.
+
+**What a jump costs** is one packet at the most. On one core of GitHub's machines, the slowest of six runs on
+Windows and Linux, stereo at 44.1 kHz:
+
+| Level | A packet | 16 bit: times real time, the worst jump | 24 bit | 32 bit |
+| --- | --- | --- | --- | --- |
+| 1000 Fast, 2000 Normal | 1.7 s | 202, 8 ms | 175, 10 ms | 165, 10 ms |
+| 3000 High | 1.7 s | 193, 9 ms | 170, 10 ms | 123, 14 ms |
+| 4000 Extra High | 6.7 s | 130, 51 ms | 116, 58 ms | 70, 96 ms |
+| 5000 Insane | 26.7 s | 60, 0.45 s | 55, 0.49 s | 20, 1.4 s |
+
+- **While it lasts** the old sound goes on for the half second that is mixed already. If that is not enough, it fades,
+  and the state says so: a segment with rate 0, and `stalls`. A player shows the new place at once and, from there on,
+  that it is loading. A processor four times slower than that machine needs about 1.8 seconds for the worst jump in a CD
+  song packed as "Insane"; all lower levels stay within the half second.
+- **A jump inside the packet that is there costs nothing:** the track keeps the last long packet whole (27 s of CD sound
+  are 5 MB). That is most of what a hand at the position bar does in an Insane file.
+- **Playing on never waits:** the next packet is unpacked in a quiet moment while the one before it is heard.
+- **A newer jump or the end does not wait** for the packet that is being unpacked: the decoder's thread looks up after
+  each slice, a few milliseconds.
+- **If it ever bothers anybody,** the best answer is in the deck and not in the decoder: on a jump it could keep its
+  four seconds of old sound until the new place is there, which would hide slow disks too. Behind that: the long filters
+  of the two channels know nothing of each other and could run on two threads, and AVX2, chosen while running, would
+  save perhaps a third.
+
+**In the track** three things came with this format, for every one that sets `Contents::longest`: `prepare`, the kept
+packet, and the limit of one packet and a second. `Packet::cut` says that the file ends inside this packet, so a file
+that breaks off is told as cut short and not as damaged. Only a file from before 3.98 that breaks off inside its very
+last packet is told as damaged there, because nothing in it says how long the sound should be. Nothing that Python calls
+or reads has changed, so the ABI stays at 7; `codec` in the state may now say `"ape"`.
+
+**Without a control:** that the deck looks up between two slices (`Deck::unpack`). A test for it would have to measure
+time. That a packet is unpacked in slices, and that a begun one survives a jump, has its controls in the track.
+
+**Left out:** versions before 3.93. They are refused in plain words. They would need two older ways of packing numbers,
+three older predictors, two older long filters, a table of bits beside the table of places and other rules for the
+checksum: about 400 lines. No encoder can prove them, only FFmpeg on the ten outside files of versions 3800 to 3920,
+which stand in the judge's table already (`"old_ape"`).
+
+### The equalizer's beginnings
+
+What is decided stands in [13](#13-the-resampler-and-the-filters-memory). Drafts of `finish.*` and `reel.*`, in which a
+new curve is warmed up over the kept sound, lie in `.artifacts/handover/equalizer/` (not in Git, the lead has them).
+They were begun before the limiter had its last form and have never been compiled. `sound/equalizer.*` itself is not
+written.
+
 ## Where a wall could still stand
 
 | Wall | How high | What is left |
@@ -666,7 +920,8 @@ begins empty at a join gives a thump. So a new take is warmed up before it is he
 ## Owed on a real device
 
 None of it is claimed before the operator has said yes to that run. Each is one run of its own, at -40 dB or less, with
-a consent that names it.
+a consent that names it. What the operator hears in the [test player](#11-both-systems) is their own use, not one of
+these runs. It is the first real stream all the same (23 December, Windows, shared: "Working well so far"), unmeasured.
 
 | Run | About | What it shows |
 | --- | --- | --- |

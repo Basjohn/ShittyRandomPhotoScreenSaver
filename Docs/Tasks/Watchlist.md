@@ -59,6 +59,8 @@ it, and the frozen release gate is the only box.
   - [Frozen release gate (operator scheduled)](#frozen-release-gate-operator-scheduled)
   - [Extruded Bubble's first-draw import stall](#extruded-bubbles-first-draw-import-stall)
   - [Card captures of Waveform under the OpenGL pin](#card-captures-of-waveform-under-the-opengl-pin)
+  - [A layout load a second after Concrete Rain started ended the
+    run](#a-layout-load-a-second-after-concrete-rain-started-ended-the-run)
   - [Conditional evidence only](#conditional-evidence-only)
 
 ## 5. Watchlist (observe during normal use; reopen only on evidence)
@@ -377,6 +379,9 @@ it; the Extruded Bubble load box in Performance owns the 45-64 ms stalls.
 - [ ] `release/gitpack` and receipt replacement; the installers' v3 reset lines (downgrade to an older executable stays
   unsupported without the documented reverse tool; injected fault tests do not certify real power loss).
 - [ ] L5-j: the promoted live-Settings profiles, once.
+- [ ] `README.md` before anything is published: it does not know Concrete Rain (ten modes now), the layout keys' second
+  press with its preview, or the Theme Studio. It is the operator's own page and voice, so the words are shown to them
+  first.
 - Watch, not a task (operator, 11 Dec: "a watchlist for the next build we deem worthy of a build"): both Windows
   installers carry `third_party_notices/` (the Dashboard's onedir payload, the Screensaver installer's `{app}` line).
   Linux is proved; `Docs/Guides/Third_Party_Notices.md` owns the proof.
@@ -392,6 +397,19 @@ it; the Extruded Bubble load box in Performance owns the 45-64 ms stalls.
 - `tools/card_surface_capture.py` (`render_visualizer_bars`) fails for `waveform_ribbon` with "native content's build
   failed" when the capture pins OpenGL (found 22 Dec by the theme work; the product draws Waveform on OpenGL). Trace it
   when a card capture next needs Waveform.
+
+#### A layout load a second after Concrete Rain started ended the run
+
+- Seen five times of five on 23 Dec between 14:50 and 15:05. A hidden Dashboard run began in `concrete_rain` and loaded
+  a layout before the mode had drawn one frame ("0 drawn by DLSS"): its shaders were still compiling. The old window's
+  destruction waits for the compile in flight (`JobService`'s join; one compile cannot be stopped) and held the GUI
+  thread for about 19 s. The barrier's 8 s had run out by then, its timer came before the releases queued behind it,
+  and the app ended with code 1 (`replacement_barrier_timeout`) with nothing wrong.
+- **Mended 23 Dec:** a bound that ends more than a second late was not spent waiting, so the event loop gets it anew
+  (`engine/runtime_destruction.py::_bound_was_held`; `tests/test_runtime_destruction.py`). Read from the logs, not seen
+  again with the same cold start: watch for `the GUI thread was held` in the log.
+- **Still open:** the hold itself, on a first start of a heavy mode. Concrete Rain's 6e splits its two long compiles,
+  and shaders that prepare themselves (`QoL.md`) keep them out of the saver.
 
 #### Conditional evidence only
 
