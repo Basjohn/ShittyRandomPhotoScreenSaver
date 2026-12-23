@@ -124,7 +124,7 @@ BROKEN = {
     "the user's server, recorded": (PROGRAM, "pa_simple_new(server.name().c_str(),", "pa_simple_new(nullptr,"),
     "a public socket": (PROGRAM, 'return "unix:" + folder_ + "/socket"', 'return "tcp:localhost"'),
     "the system's modules": (PROGRAM, '"pulseaudio", "-n",', '"pulseaudio",'),
-    "a real card": (PROGRAM, '"module-null-sink format', '"module-detect format'),
+    "a real card": (PROGRAM, '"module-null-sink norewinds', '"module-detect norewinds'),
     "a consent": (PROGRAM, "    const std::unique_ptr<Devices> devices_;", "    Consent yes;"),
 }
 

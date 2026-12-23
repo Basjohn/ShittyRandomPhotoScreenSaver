@@ -537,6 +537,21 @@ The one compromise is the fall between 20 and 22.05 kHz, which nobody hears. The
 hold, so no other player can sound better at this point. The same sound gives the same numbers however it is cut into
 pieces.
 
+**What it costs** in share of one processor core, measured on GitHub's Windows machine, in stereo; more channels take as
+much more. A song at the output's own rate costs nothing here, because the resampler does not run.
+
+| From, to | Share |
+| --- | --- |
+| 44.1 to 48 kHz, and back | 0.5 % |
+| 96 to 48 kHz | 1.0 % |
+| 192 to 48 or 44.1 kHz | 2.1 % |
+| 44,099 to 48,000 Hz, the kind that computes between rows | 1.6 % |
+| 44.1 to 768 kHz, the heaviest | 9.8 % |
+| On top for the Visualizers: the finished sound once more, as 32 bit floats | 0.005 %. Should step 4 find that they need 48 kHz of their own, one more line of this table |
+| The whole player: a FLAC file at 44.1 kHz on a device at 48 kHz, with volume | 0.9 % |
+
+A processor four times slower than that machine would play the usual song with less than 4 % of one core.
+
 **Filters never start from zero in the middle of the music.** An equalizer remembers the sound before, and one that
 begins empty at a join gives a thump. So a new take is warmed up before it is heard:
 

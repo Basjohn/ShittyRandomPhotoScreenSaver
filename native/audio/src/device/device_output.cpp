@@ -235,6 +235,17 @@ void DeviceOutput::listenIn(uint32_t room)
         delay_.store(moment.time + std::llround(double(given_ - moment.frame) / moment.pace * 1e9) - now);
 }
 
+Moment DeviceOutput::heard(int64_t)
+{
+    Moment moment = clock_.moment();
+    if (trouble_.load() == Answer::Done || fed_ <= moment.time)
+        return moment;
+    // The stream is over. Its last sign of life was that it had room; what it said about its place may be older than that.
+    moment.frame += int64_t(double(fed_ - moment.time) * 1e-9 * moment.pace);
+    moment.time = fed_;
+    return moment;
+}
+
 void DeviceOutput::give(const void *frames, uint32_t count)
 {
     const Format &format = setup_.format;

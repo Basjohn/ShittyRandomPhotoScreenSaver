@@ -89,7 +89,9 @@ public:
         const std::string path = folder_ + "/socket";
         unlink(path.c_str()); // of a server before this one
         const std::string socket = "module-native-protocol-unix auth-anonymous=1 socket=" + path;
-        const std::string sink = std::string("module-null-sink format=float32le rate=48000 channels=2 sink_name=") + kNullSink;
+        // Without rewinds: when a stream begins, the sink would take back the silence it has mixed ahead. Its monitor has given
+        // that away already, and so would leave out as much of the song's beginning.
+        const std::string sink = std::string("module-null-sink norewinds=1 format=float32le rate=48000 channels=2 sink_name=") + kNullSink;
         process_ = fork();
         if (process_ == 0) {
             for (const char *own : { "HOME", "XDG_RUNTIME_DIR", "XDG_CONFIG_HOME", "PULSE_RUNTIME_PATH", "PULSE_STATE_PATH" })
@@ -230,14 +232,30 @@ Frames floatsOf(const Sound &sound)
     return all;
 }
 
-// `got`, all of it, is the song from `frame` on. Its first frames may still fade in.
-void checkSong(const Frames &got, const Frames &song, int64_t frame, int64_t fades, const char *what)
+// Which pieces of the song `got` is made of, from its frame `from` on. For whoever reads why a test has failed.
+std::string pieces(const Frames &got, const Frames &song, int64_t from)
 {
-    if (got.size() <= size_t(fades) * 2 || size_t(frame) * 2 + got.size() > song.size())
-        fail(what, 0, std::to_string(got.size() / 2) + " frames came, from frame " + std::to_string(frame));
-    for (size_t i = size_t(fades) * 2; i < got.size(); ++i)
-        if (got[i] != song[size_t(frame) * 2 + i])
-            fail(what, 0, "differs at frame " + std::to_string(i / 2) + " of " + std::to_string(got.size() / 2));
+    std::string told;
+    for (size_t i = size_t(from) * 2; i < got.size() && told.size() < 400;) {
+        const auto wanted = got.begin() + ptrdiff_t(i);
+        const auto found = std::search(song.begin(), song.end(), wanted, wanted + ptrdiff_t(std::min<size_t>(got.size() - i, 16)));
+        if (found == song.end())
+            return told + " something else from " + std::to_string(i / 2);
+        const auto end = std::mismatch(wanted, got.end(), found, song.end());
+        told += " " + std::to_string((found - song.begin()) / 2) + " to " + std::to_string((end.second - song.begin()) / 2) + ",";
+        i = size_t(end.first - got.begin());
+    }
+    return told;
+}
+
+// `got` is `frames` frames of the song, from `frame` on. Its first ones may still fade in.
+void checkSong(const Frames &got, const Frames &song, int64_t frame, int64_t frames, int64_t fades, const char *what)
+{
+    const bool whole = int64_t(got.size() / 2) == frames && size_t(frame + frames) * 2 <= song.size();
+    if (!whole || !std::equal(got.begin() + ptrdiff_t(fades * 2), got.end(), song.begin() + ptrdiff_t((frame + fades) * 2)))
+        fail(what, 0,
+             std::to_string(got.size() / 2) + " frames came, " + std::to_string(frames) + " are due from frame " + std::to_string(frame)
+                 + " on. They are, behind the fade," + pieces(got, song, fades));
 }
 
 } // namespace
@@ -266,8 +284,7 @@ TEST(a_real_server_is_given_every_number_of_the_song)
     rest(0.3);
     int holes = 0;
     const Frames got = sounding(recorder.taken(), &holes), whole = sounding(floatsOf(song));
-    CHECK_SAME(got.size(), whole.size());
-    checkSong(got, whole, 0, 0, "the song");
+    checkSong(got, whole, 0, 6 * kSecond, 0, "the song");
     CHECK_SAME(player.state().breaches, uint64_t(0));
     note("from the thread that feeds it to the ear " + std::to_string(double(state.output.delay) * 1e-6) + " ms, pace "
          + std::to_string(pace) + ", gaps counted " + std::to_string(player.state().output.gaps) + ", heard " + std::to_string(holes));
@@ -285,9 +302,12 @@ TEST(a_real_server_is_let_go_in_a_long_pause_and_opened_again)
     CHECK(within(5, [&] { return player.place() > kSecond; }));
     player.send(Kind::Pause);
     rest(0.5);
-    const int64_t stands = player.state().clock.until, frames = int64_t(sounding(recorder.taken()).size() / 2);
+    const int64_t stands = player.state().clock.until;
     CHECK_SAME(player.place(), stands);
-    CHECK(std::abs(frames - stands) <= 2); // the fade's last frame or two are silent
+    Frames until = sounding(recorder.taken());
+    CHECK(std::abs(int64_t(until.size() / 2) - stands) <= 2); // the fade's last frame or two are silent
+    until.resize(size_t(stands - kFade) * 2);
+    checkSong(until, whole, 0, stands - kFade, 0, "until then");
     CHECK(within(5, [&] { return !player.state().open; }));
     rest(0.5); // the server's own news about the stream that has gone
     const uint64_t wakes = player.state().wakes;
@@ -300,8 +320,7 @@ TEST(a_real_server_is_let_go_in_a_long_pause_and_opened_again)
     const Frames all = recorder.taken();
     // The fade begins with a silent frame, so what is heard first is the one behind it.
     const Frames got = sounding(Frames(all.begin() + ptrdiff_t(before), all.end()));
-    CHECK_SAME(int64_t(got.size() / 2), 8 * kSecond - stands - 1);
-    checkSong(got, whole, stands + 1, kFade, "going on");
+    checkSong(got, whole, stands + 1, 8 * kSecond - stands - 1, kFade, "going on");
 }
 
 TEST(a_real_server_that_goes_pauses_the_song_and_a_new_one_goes_on)
@@ -319,7 +338,7 @@ TEST(a_real_server_that_goes_pauses_the_song_and_a_new_one_goes_on)
     CHECK(state.results.back().kind == Result::Kind::OutputFailed && state.results.back().reason.fault == Fault::Device);
     CHECK(!state.results.back().reason.text.empty() && state.output.trouble.failed());
     const int64_t place = player.place();
-    CHECK(place >= before && place < before + kSecond);
+    CHECK(place > before - kSecond / 20 && place < before + kSecond / 2); // what it had taken and not played is played again
     server.begin();
     CHECK(within(10, [&] { return player.state().output.ready; })); // it is seen when it comes back
     CHECK(player.state().phase == Phase::Paused);
@@ -329,7 +348,9 @@ TEST(a_real_server_that_goes_pauses_the_song_and_a_new_one_goes_on)
     player.send(Kind::Stop);
     rest(0.5);
     const Frames got = sounding(recorder.taken());
-    checkSong(Frames(got.begin(), got.begin() + ptrdiff_t(2 * kSecond)), floatsOf(song), place + 1, kFade, "on the new server");
+    CHECK(int64_t(got.size()) > 3 * kSecond);
+    checkSong(Frames(got.begin(), got.begin() + ptrdiff_t(3 * kSecond)), floatsOf(song), place + 1, 3 * kSecond / 2, kFade,
+              "on the new server");
 }
 
 int main(int argc, char **argv)

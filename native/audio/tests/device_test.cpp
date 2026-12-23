@@ -357,12 +357,14 @@ TEST(the_place_that_is_told_is_the_one_at_the_ear)
     double furthest = 0;
     for (const double fast : { 0.0003, -0.0003 })
         for (const bool alone : { false, true })
-            for (const bool silent : { false, true }) {
-                const Case at(std::string(alone ? "alone" : "shared") + (silent ? ", it says nothing about its place" : ""));
+            for (const int says : { 100, 10, 0 }) {
+                const Case at(std::string(alone ? "alone" : "shared") + ", it says its place " + std::to_string(says) + " times a second");
+                const bool silent = says == 0;
                 DevicePlayer player(computer());
                 Unit &a = player.unit("a");
                 a.fast = fast;
-                a.jitter = 0.002;
+                a.jitter = says == 10 ? 0.0005 : 0.002;
+                a.rare = says == 10 ? 0.1 : 0.0;
                 a.latency = 1200;
                 a.silent = silent;
                 player.to("", alone);
@@ -474,15 +476,17 @@ TEST(an_unplugged_device_pauses_the_song_where_it_was_heard_last)
 {
     const Sound song = makeLoud(48000, 2, 16, 6 * kSecond);
     const Numbers whole = numbersOf(song);
-    const char *const ways[] = { "first it goes, then the system names another", "the other way round", "a device the user named" };
-    for (int way = 0; way < 3; ++way) {
+    const char *const ways[] = { "first it goes, then the system names another", "the other way round", "a device the user named",
+                                 "one that says its place ten times a second" };
+    for (int way = 0; way < 4; ++way) {
         const Case at(ways[way]);
         DevicePlayer player(computer());
         Unit &a = player.unit("a"), &b = player.unit("b");
+        a.rare = way == 3 ? 0.1 : 0.0;
         player.to(way == 2 ? "a" : "");
         player.track(makeWav(song), 1);
         player.send(Kind::Play);
-        player.run(100);
+        player.run(105); // the last word about its place is some hundredths old
         const int64_t heard = a.place;
         if (way == 1) {
             player.world->prefer("b");

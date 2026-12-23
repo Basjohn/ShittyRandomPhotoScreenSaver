@@ -87,6 +87,9 @@ public:
         const Unit &unit = world_->units.at(id_);
         if (unit.silent)
             return Answer::Failed;
+        if (double(world_->time_ - said_) * 1e-9 < unit.rare)
+            return Answer::Late;
+        said_ = unit.place > 0 ? world_->time_ : 0;
         last = { unit.place + std::llround((2.0 * random_.unit() - 1.0) * unit.jitter * setup_.format.rate), world_->time_ };
         return over_;
     }
@@ -132,7 +135,7 @@ private:
     Bytes queue_;
     Random random_ { 77 };
     Answer over_ = Answer::Done;
-    int64_t until_ = 0, taken_ = 0;
+    int64_t until_ = 0, taken_ = 0, said_ = 0;
     bool running_ = false, waiting_ = false, woken_ = false, rung_ = false;
 };
 

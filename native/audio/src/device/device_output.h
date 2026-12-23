@@ -38,7 +38,7 @@ public:
     void close() override;
     uint32_t wait() override;
     void give(const void *frames, uint32_t count) override;
-    Moment heard(int64_t) override { return clock_.moment(); }
+    Moment heard(int64_t) override;
     void wake() override;
     int64_t now() override { return devices_->now(); }
     uint32_t most() override { return stream_ ? stream_->block() : 0; }

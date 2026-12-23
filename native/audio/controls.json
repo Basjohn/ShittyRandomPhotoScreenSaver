@@ -1286,5 +1286,12 @@
     "code": "if (sinks.front().id != kNullSink)",
     "without": "if (sinks.front().id.empty())",
     "test": "the_null_sink_program_plays_on_the_null_sink_alone_or_not_at_all"
+  },
+  {
+    "name": "outputs: what has broken off stands where it was heard, not where it was last told",
+    "file": "src/device/device_output.cpp",
+    "code": "moment.frame += int64_t(double(fed_ - moment.time) * 1e-9 * moment.pace);",
+    "without": "",
+    "test": "an_unplugged_device_pauses_the_song_where_it_was_heard_last"
   }
 ]

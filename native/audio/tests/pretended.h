@@ -23,6 +23,7 @@ struct Unit {
     bool worn = false;           // only its wearer hears it
     bool converts = false;       // given another mix, the system goes on with the old stream and converts it
     bool silent = false;         // it never says what it is playing
+    double rare = 0.0;           // it says so only once in so many seconds
     bool stalled = false;        // it takes no more sound and wakes nobody
     bool heals = false;          // the next opening ends that
     int asleep = 0;              // for so many ticks it plays on, but nobody is woken

@@ -29,7 +29,7 @@ namespace {
 constexpr uint32_t kBufferMs = 60;  // what lies between us and the ear, as far as the server can have it so
 constexpr uint32_t kStepMs = 10;    // the least it asks for at once
 constexpr uint32_t kRefillMs = 20;  // after a gap it goes on when so much is there, and leaves nothing out
-constexpr uint32_t kAskMs = 100;    // how often it is asked what it plays
+constexpr int64_t kAskMs = 100;     // how often it is asked what it plays, once it has begun
 constexpr int64_t kPatience = 2000; // milliseconds for any answer
 constexpr int64_t kAgain = 5000;    // and between two looks for a server that is not there
 
@@ -306,7 +306,7 @@ public:
     }
     Answer heard(Heard &last) override
     {
-        if (const int64_t now = steady(); !asking_ && now - asked_ >= int64_t(kAskMs) * 1000000) {
+        if (const int64_t now = steady(); !asking_ && now - asked_ >= (report_.frame > 0 ? kAskMs * 1000000 : 0)) {
             pa_operation *const operation = pulse_.stream_update_timing_info(stream_, told, this);
             asking_ = operation != nullptr;
             asked_ = now;
