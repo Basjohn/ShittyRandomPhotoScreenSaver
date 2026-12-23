@@ -10,6 +10,7 @@ remaining gap kept explicit.
 ## Index
 
 - [Scope and status](#scope-and-status)
+- [How the mock is built](#how-the-mock-is-built)
 - [Research and isolated proofs](#research-and-isolated-proofs)
 - [Demonstration 7 · Faceted chunks and fracture](#demonstration-7--faceted-chunks-and-fracture)
 - [Integration and judgement](#integration-and-judgement)
@@ -33,12 +34,49 @@ notes sparkle in the rime), with calm between; idle is slow.
 
 [Ice Passage proof preset](ProofPresets.md) · [Visual brief](Mockups.md#frost-and-ice)
 
+## How the mock is built
+
+The builder's plan (23 Dec), for the lead's answer. All of it is in packs of its own, as Abyssal Lanterns are: with the
+ice off a scene runs the program, packs and simulation it runs now.
+
+| In the mock | EB has | New |
+| --- | --- | --- |
+| Deep blue-green water, dark corners, the diagonal stream | Depth Colour, Haze, Stream Source to End, bubble sizes | Nothing: the preset |
+| Rime from one side, feathered edges, clear glass beyond | Clear glass (Atmosphere) | **Frost map**: once, when the ice settles, a compute entry grows six-armed crystals and a fibrous mat over a whole sphere (2048 square, with smaller copies) and stores for each place its height and *when* it freezes. A shell reads it in its own turned frame, about the world's freeze direction, so more frost is crystals growing along their arms, never a mask sliding. The far wall's frost shows through the clear side; its crystals stand past the outline |
+| Threads of light in the glass, with coloured edges | The shelf's traced net of light | The same net read on the far wall, three times for its colours |
+| Thick broken sheet, scalloped, full of trapped light, open water and the sun in a gap | Sunlit Surface, its waves, glare and sun | **Sheet map** (once): floes, gaps, the underside's scallops, cracks. One pass follows each ray through that layer in the world, so it has a real underside, thick edges and depth; the light in it is the net at two depths under its skin |
+| Rays through the gap, light on the water below it | World shafts | The shafts' march asks the sheet's map what the ice lets through, so every ray starts at a gap |
+| Clear faceted chunks, long and blunt, with bright inner cracks | The glass's target, its picture of what lies behind | **Chunks**: a compute entry places up to 48 on the stream from seeds and a clock. Each is a solid of 8 to 14 planes met exactly in the fragment, refracted in and out, edges and cracks lit |
+| White, crumbly ones | | The same solid with a rough skin of rime, thicker and opaque |
+| A chunk breaking up (not in the mock) | | Its cracks are the cuts: each piece is the solid less its neighbours' sides, so before they part the pieces *are* the chunk, to the pixel. They fly on with its travel, turn, shed dust and melt |
+| A trail of ice dust and tiny bubbles behind each | Wake Trails and their beads | **Dust**: grains placed on the path their bubble or chunk came by, thrown aside, glinting as they turn |
+| Soft veils of current | Haze's murk | Long faint threads along the stream in the water behind, in the backdrop's pack |
+
+**Order.** Frost, then the sheet with its shafts, then chunks, then their break-up and dust, then the preset. Each is
+judged alone over two songs, a pause and idle, and from the side, below and above.
+
+**Limits taken.** About 5 compute entries (2 of them once), the shelf's 1 or 2 net passes, 3 draws, 3 buffers, 2 images
+with their copies (at most 8 of the 16) and no new target but the net's. The core needs no change as far as the plan
+shows.
+
+**Cost.** At 3840 x 2160 on the operator's card: frost 0.6 ms, sheet 1.0, shafts through it 0.2, chunks 0.4, dust 0.3,
+2.5 together at most, and 6.5 for the whole mode with it on. Low 3D Detail halves the sheet's steps and the dust.
+
+**Music.** Always from fixed scales, nothing learned from the song. The passage moves the frost's edge (seconds out,
+slower back). A drum hit past a fixed strength cracks one chunk, a harder one a larger; at most one in about a second
+and a half, so it stays an event. High notes light single grains of the rime. The voice moves the light in the sheet, up
+from its rest and never under it. The bubbles keep their own reactions.
+
+**Settings**, in one Ice group: Frost (quiet to loud), Freeze Direction, Freeze Speed, Rime Sparkle; Ice Sheet, Sheet
+Openings, Sheet Thickness, Trapped Light; Ice Chunks (quiet to loud), Chunk Size, Chunk Speed (quiet to loud), Chunk
+Break-up, Chill Glow, Ice Dust; Ice Colour. At 0 (Frost, Ice Sheet, Ice Chunks) a part is not in the program.
+
 ## Research and isolated proofs
 
-- [ ] Before coding, mark up the goal by contribution. Map [probe and rough receiver](N4_d_Receivers.md),
-  [environment](N4_j_Environment.md), [surface field](N6_1_Surface.md), [shell optics](N4_g_Optics.md),
-  [shafts](N4_k_Shafts.md) and existing EB stream to it. Record where composition suffices, which new
-  primitives remain and their per-tier cost bounds. Test each missing capability in isolation first.
+- [~] Before coding, mark up the goal by contribution ([done](#how-the-mock-is-built)). Map [probe and rough
+  receiver](N4_d_Receivers.md), [environment](N4_j_Environment.md), [surface field](N6_1_Surface.md), [shell
+  optics](N4_g_Optics.md), [shafts](N4_k_Shafts.md) and existing EB stream to it. Record where composition suffices,
+  which new primitives remain and their per-tier cost bounds. Test each missing capability in isolation first.
 - [ ] **Shell frost.** Grow directional rime in shell-local coordinates. Couple crystal density, normals,
   scatter and sparkle to coverage. Compare zero, partial and full freeze in motion across near and small
   bubbles. Rotate the view to detect screen-locked growth. Keep unfrozen glass transmissive.

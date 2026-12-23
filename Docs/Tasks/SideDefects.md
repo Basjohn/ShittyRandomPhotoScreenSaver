@@ -50,6 +50,13 @@ stall pair) are in the [Watchlist](Watchlist.md).
       `tests/test_native_eb_glow_behind_glass.py`; evidence
       `visualizers/extruded_bubble/glow_behind_glass/20261222_fix/`, the cause in
       `visualizers/extruded_bubble/reactivity_rebaseline/20261222_pixels_cause/`.
+- [ ] **Extruded Bubble's stored reactivity check refuses before it replays (23 Dec, found on main).**
+      `native_record_identity --mode extruded_bubble --store compare --layers L` stops with "missing or stale material
+      provenance" for all 13 stored runs: their `settings_sha256` is no longer the mode's. The recordings and the
+      fixture are the same. The mode has gained settings since the capture (`5ffbe8489`), Abyssal Lanterns' thirteen
+      among them, which is likely the cause and not proven. Until it is mended the store can neither pass nor fail a
+      change to this mode. Fix: `--readmit-provenance` if every judged value is unchanged, else a capture
+      ([the rule](../Guides/Fast_Reactivity_Baselines.md)). Owner: the lead, before Extruded Bubble's next acceptance.
 - [ ] **Sphere loads the GUI stack into the engine worker (22 Dec, found on main).** `sphere_zones._blocks` imports
       `sphere_voxel_geometry` through the package `rendering.quick.visualizer`, whose `__init__` imports `item.py` and
       with it QtQuick, QtQml and QtGui.
