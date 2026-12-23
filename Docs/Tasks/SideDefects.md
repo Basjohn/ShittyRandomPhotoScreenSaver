@@ -31,6 +31,17 @@ failure, an Extruded Bubble P repeat frame, an 18 Dec stall pair) are in the [Wa
       have four, so eleven tests of `tests/test_reactivity_es_coverage.py` fail on main. Whether the shadow becomes a
       switch of its own (more branch runs, their baselines) or stays outside like Neon Lake's eclipse is the lead's
       choice. Owner: Extruded Spectrum's builder.
+- [ ] **Two tests behind their modes (23 Dec, the same on an untouched copy of main `3a46858e6`).**
+      `test_native_delivery_adapters.py::test_program_adapter_uses_delivered_variant_...` expects two fields of
+      Waveform's variant where the adapter now gives three. `test_qtquick_visualizer_all_five_owner_chain.py`'s stand-in
+      engine lacks `get_pre_agc_analysis_spectrum`, which `concrete_rain_capture.py:26` reads. Owners: Waveform's and
+      Concrete Rain's builders.
+- [ ] **The Studio's drag test sometimes counts a write that no drag made (23 Dec, cause not proven).** Eleven cases of
+      `test_studio_drag_io_churn.py` failed in one long run and passed alone; an untouched copy of main `3a46858e6`
+      failed the Sphere case once with settings files 0.4 s slow. Always one settings file, always in the first drag of
+      the mode. Suspected: `opened` saves the mode's settings through the background writer and counts before they are
+      on the disk. Owed: a run that fails every time (0.4 s failed one case in two, 2 s none in three), then
+      `assert settings_manager.flush(timeout=60.)` before `_IO(...)` shown to cure it.
 - [ ] **Hidden solids may be shaded all the same (23 Dec, found on Waveform's stones, worth 9 of 17 ms there at 4K).** A
       fragment drawn into the scene's shared target ends in `srpssItemOnly`, which may throw the pixel away; with a
       depth write the driver then tests depth after shading, so drawing front to back saves nothing. Extruded Bubble's
