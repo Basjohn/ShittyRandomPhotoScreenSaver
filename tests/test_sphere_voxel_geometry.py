@@ -9,7 +9,7 @@ import numpy as np
 def _load_geometry_module():
     path = (
         Path(__file__).resolve().parents[1]
-        / "rendering/quick/visualizer/implementations/sphere_voxel_geometry.py"
+        / "widgets/spotify_visualizer/sphere_voxel_geometry.py"
     )
     spec = importlib.util.spec_from_file_location("_srpss_sphere_voxel_geometry_test", path)
     assert spec is not None and spec.loader is not None

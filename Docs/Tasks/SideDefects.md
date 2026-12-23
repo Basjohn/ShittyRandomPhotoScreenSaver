@@ -71,11 +71,11 @@ failure, an Extruded Bubble P repeat frame, an 18 Dec stall pair) are in the [Wa
       among them, which is likely the cause and not proven. Until it is mended the store can neither pass nor fail a
       change to this mode. Fix: `--readmit-provenance` if every judged value is unchanged, else a capture
       ([the rule](../Guides/Fast_Reactivity_Baselines.md)). Owner: the lead, before Extruded Bubble's next acceptance.
-- [ ] **Sphere loads the GUI stack into the engine worker (22 Dec, found on main).** `sphere_zones._blocks` imports
-      `sphere_voxel_geometry` through the package `rendering.quick.visualizer`, whose `__init__` imports `item.py` and
-      with it QtQuick, QtQml and QtGui.
-      `test_visualizer_engine_worker.py::test_the_worker_loads_no_gui_stack_in_a_production_spawn` fails. Fix: hold the
-      block geometry where importing it loads no Quick item. Owner: Sphere's zones, still in work.
+- [x] **Sphere and Extruded Bubble loaded the GUI stack into the engine worker (found 22 Dec, closed 23 Dec).** Both
+      read plain helpers in `rendering.quick.visualizer`, and that package's `__init__` loaded the item with QtQuick,
+      QtQml and QtGui. Sphere's failure hid Extruded Bubble's. The package now loads nothing by itself; Sphere's block
+      geometry stands beside its reader, `widgets/spotify_visualizer/sphere_voxel_geometry.py`. Guard:
+      `test_visualizer_engine_worker.py::test_the_worker_loads_no_gui_stack_in_a_production_spawn`.
 - [x] **Colour rows' labels did not line up with their neighbours (found and closed 22 Dec).** "Text Colour:" was 13 px
       beside 14 px labels and started 3 px left of them on Clocks, Weather, Media, Reddit, Gmail and Transitions: six
       copies of a colour row with a label style of its own. The copies and the style are gone, a colour row is the
