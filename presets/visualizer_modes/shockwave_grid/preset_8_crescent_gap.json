@@ -23,7 +23,7 @@
                 "shockwave_grid_celestial_glow_enabled": true,
                 "shockwave_grid_celestial_glow_reactivity": 2.0,
                 "shockwave_grid_celestial_glow_strength": 1.4,
-                "shockwave_grid_celestial_rim_vertices": true,
+                "shockwave_grid_celestial_rim_vertices": false,
                 "shockwave_grid_cloud_color": [
                     60,
                     200,
@@ -35,11 +35,12 @@
                 "shockwave_grid_cloud_opacity": 0.9,
                 "shockwave_grid_cloud_scale": 0.5,
                 "shockwave_grid_cloud_softness": 0.7,
+                "shockwave_grid_cloud_threads": 1.0,
                 "shockwave_grid_contour_lines": 0.0,
                 "shockwave_grid_crest_color": [
-                    60,
-                    240,
-                    140,
+                    52,
+                    225,
+                    112,
                     255
                 ],
                 "shockwave_grid_density": 0.42,
@@ -59,9 +60,9 @@
                 "shockwave_grid_glow": 0.42,
                 "shockwave_grid_horizon": 0.6,
                 "shockwave_grid_horizon_color": [
-                    0,
+                    1,
                     7,
-                    4,
+                    3,
                     255
                 ],
                 "shockwave_grid_horizon_thickness": 1.4,
@@ -95,7 +96,7 @@
                     225,
                     255
                 ],
-                "shockwave_grid_moon_phase": 0.89,
+                "shockwave_grid_moon_phase": 0.91,
                 "shockwave_grid_moon_style": "Eclipse",
                 "shockwave_grid_nebula_color_a": [
                     255,
@@ -189,7 +190,7 @@
                     255
                 ],
                 "shockwave_grid_sky_color": [
-                    0,
+                    1,
                     3,
                     2,
                     255
@@ -224,15 +225,15 @@
                 "shockwave_grid_sun_orbit_enabled": false,
                 "shockwave_grid_sun_orbit_speed": 0.001,
                 "shockwave_grid_sun_rays_color": [
-                    80,
-                    220,
-                    145,
+                    116,
+                    212,
+                    152,
                     255
                 ],
                 "shockwave_grid_sun_rays_enabled": true,
                 "shockwave_grid_sun_rays_length": 1.0,
                 "shockwave_grid_sun_rays_spread": 0.05,
-                "shockwave_grid_sun_rays_strength": 0.72,
+                "shockwave_grid_sun_rays_strength": 0.8,
                 "shockwave_grid_sun_size": 0.36,
                 "shockwave_grid_sun_x": -0.85,
                 "shockwave_grid_sun_y": 1.2,
@@ -13126,9 +13127,9 @@
                 "shockwave_grid_visual_smoothing_enabled": false,
                 "shockwave_grid_volumetric_clouds": true,
                 "shockwave_grid_water_color": [
-                    0,
-                    14,
-                    8,
+                    3,
+                    50,
+                    30,
                     255
                 ],
                 "shockwave_grid_water_detail": 0.3,
@@ -13147,8 +13148,9 @@
                 "shockwave_grid_wave_amplitude": 0.85,
                 "shockwave_grid_wave_height": 0.06,
                 "shockwave_grid_wave_speed": 0.35,
+                "shockwave_grid_water_swell": 0.85,
                 "shockwave_grid_wire_display": "Vertices",
-                "shockwave_grid_moon_tilt": 48.0,
+                "shockwave_grid_moon_tilt": 18.0,
                 "shockwave_grid_sun_rays_beams": 1.0
             }
         }

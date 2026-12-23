@@ -949,6 +949,10 @@ _SHOCKWAVE_GRID = ModeSettings(
                "How high musical waves lift the water surface.", bucket="waves"),
         Slider("shockwave_grid_wave_speed", "Wave Speed:", 0.0, 1.0,
                "How fast musical waves propagate across the water.", bucket="waves"),
+        Slider("shockwave_grid_water_swell", "Water Swell:", 0.0, 1.0,
+               "A sea that runs in from the far shore and rises with the music: calm in quiet passages, high in loud "
+               "ones, roughened by the voice, each hit sending rings across it. It takes the place of Wave Height's "
+               "lone waves. 0 turns it off.", bucket="waves"),
         Slider("shockwave_grid_water_detail", "Water Detail:", 0.0, 1.0,
                "Small surface details on the lake, separate from musical wave height.", bucket="waves"),
         Slider("shockwave_grid_water_lines", "Water Lines:", 0.0, 1.0,
@@ -1086,6 +1090,9 @@ _SHOCKWAVE_GRID = ModeSettings(
                bucket="sky", when=_CLOUDS, enabled_when=_CLOUDS),
         Slider("shockwave_grid_cloud_softness", "Cloud Softness:", 0.0, 1.0,
                "Crisp-edged clouds at 0, soft wispy ones at 1.", bucket="sky", when=_CLOUDS, enabled_when=_CLOUDS),
+        Slider("shockwave_grid_cloud_threads", "Cloud Threads:", 0.0, 1.0,
+               "Round, billowing clouds at 0; high cloud the wind has drawn out into long fine threads at 1.",
+               bucket="sky", when=_CLOUDS, enabled_when=_CLOUDS),
         Slider("shockwave_grid_cloud_scale", "Cloud Size:", 0.0, 1.0, "Large, near clouds at 0; small, far ones at 1.",
                bucket="sky", when=_CLOUDS, enabled_when=_CLOUDS),
         Slider("shockwave_grid_cloud_opacity", "Cloud Opacity:", 0.0, 1.0, "How solid the clouds are.",

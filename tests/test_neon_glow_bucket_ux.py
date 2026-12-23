@@ -13,7 +13,7 @@ def test_neon_buckets_group_existing_glow_wave_and_material_controls():
     controls = {entry.key: entry for entry in spec.controls}
     expected = {
         "glow": ("glow", "horizon", "water_line_glow_color", "water_line_glow", "shore_glow", "shore_glow_color"),
-        "waves": ("water_color", "line_color", "crest_color", "wave_height", "wave_speed", "water_detail", "water_lines", "scroll",
+        "waves": ("water_color", "line_color", "crest_color", "wave_height", "wave_speed", "water_swell", "water_detail", "water_lines", "scroll",
                   "idle", "water_reflection", "water_shine", "water_glint", "water_reaction"),
         "rain": ("rain", "rain_drop", "rain_reaction", "rain_splashes"),
         "reaction": ("terrain_reaction_enabled", "terrain_reaction_strength", "terrain_pulses", "terrain_peaks",
@@ -35,7 +35,7 @@ def test_neon_buckets_group_existing_glow_wave_and_material_controls():
         "shockwave_grid_star_color", "shockwave_grid_cloud_color", "shockwave_grid_horizon_color",
         "shockwave_grid_starscape_beat", "shockwave_grid_star_glow_strength", "shockwave_grid_star_glow_reactivity",
         "shockwave_grid_star_glow_color", "shockwave_grid_volumetric_clouds", "shockwave_grid_cloud_coverage",
-        "shockwave_grid_cloud_softness", "shockwave_grid_cloud_scale", "shockwave_grid_cloud_opacity",
+        "shockwave_grid_cloud_softness", "shockwave_grid_cloud_threads", "shockwave_grid_cloud_scale", "shockwave_grid_cloud_opacity",
         "shockwave_grid_cloud_drift", "shockwave_grid_nebula_enabled", "shockwave_grid_nebula_intensity",
         "shockwave_grid_nebula_scale", "shockwave_grid_nebula_drift", "shockwave_grid_nebula_filaments",
         "shockwave_grid_nebula_dust", "shockwave_grid_nebula_position", "shockwave_grid_star_size", "shockwave_grid_nebula_color_a", "shockwave_grid_nebula_color_b",

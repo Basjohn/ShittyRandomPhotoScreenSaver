@@ -6,8 +6,9 @@ packs (``shockwave_grid_shaders``).
 In the renderer's order, into one scene target (colour; the emission while Glow is above 0; the shafts' source while
 the rays are admitted), every pass skipped where the record's ``drawn`` is 0 (Python's early return):
 
-1. **Depth prepass** (Sky or Sun on): the basin's depth alone, a hair behind the land
-   (``shockwave_grid_shaders.PREPASS_BEHIND``), so the surface's LESS_EQUAL always passes where it is the nearest.
+1. **Depth prepass** (Sky or Sun on): the basin's depth, a hair behind the land
+   (``shockwave_grid_shaders.PREPASS_BEHIND``), so the surface's LESS_EQUAL always passes where it is the nearest, and
+   under the water its dark bed: the lake shows that through itself, never the desktop behind the card.
 2. **Sky** (Sky on): the background at the far plane, LESS_EQUAL, so only where no land stands. The land covers
    whatever it stands before entirely (``basinDistanceFade`` is 1), so this is the picture of the sky drawn first and
    taken out again under the land, which cost 0.75 to 1.7 ms at 4K for a half that was never seen (21 Dec 2026).
@@ -54,7 +55,7 @@ EVENTS = (("ShockwaveEvents", "events"),)
 #: What the struck water and the rain over it read (``neon_rain``): of the record, and of the settings.
 FIELD_FIELDS = ("field_steps", *(f"field_slot_{slot}" for slot in range(SLOTS)), "u_field_rain", "u_field_hits")
 FIELD_SETTINGS = ("u_field_grid", "u_field_wave", "u_field_seed", "rain_look")
-_VARIANT_FIELDS = ("samples", "glow", "sky", "sun", "rays", "marks", "lines", "reflection", "grown", "rain")
+_VARIANT_FIELDS = ("samples", "glow", "sky", "sun", "rays", "marks", "lines", "reflection", "grown", "rain", "eclipse", "swell")
 #: The scene's samples whatever the tier asks for, while ``single_sampled`` holds (None: the tier's).
 _SAMPLES_HELD: int | None = None
 
@@ -76,19 +77,23 @@ def single_sampled():
 
 def variant_of_parameters(parameters) -> tuple:
     """The program variant of the Settings: (samples, Glow above 0, Sky on, Sun on, the rays admitted, a marks style,
-    Water Lines above 0, Reflection above 0, a grown grid, Rain above 0). The samples are one while ``single_sampled`` holds."""
+    Water Lines above 0, Reflection above 0, a grown grid, Rain above 0, an eclipsed Moon's rays, Water Swell above 0). The samples
+    are one while ``single_sampled`` holds."""
+    from rendering.native.shockwave_grid_values import eclipsed
     from rendering.quick.visualizer.implementation_values import parameter
     from rendering.quick.visualizer.implementations import shockwave_grid as ng
 
     samples, glow, _cells = ng.shockwave_quality(parameters)
     if _SAMPLES_HELD is not None:
         samples = _SAMPLES_HELD
+    rays = bool(ng._rays_admitted(parameters))
     return (int(samples), bool(glow > 0.0), bool(parameter(parameters, "shockwave_grid_sky_enabled")),
-            bool(parameter(parameters, "shockwave_grid_sun_enabled")), bool(ng._rays_admitted(parameters)),
+            bool(parameter(parameters, "shockwave_grid_sun_enabled")), rays,
             bool(ng._wire_display(parameters) & 2), bool(ng.water_lines_amount(parameters) > 0.0),
             bool(float(parameter(parameters, "shockwave_grid_water_reflection")) > 0.0),
             parameter(parameters, "shockwave_grid_terrain").get("delta") is not None,
-            bool(float(parameter(parameters, "shockwave_grid_rain")) > 0.0))
+            bool(float(parameter(parameters, "shockwave_grid_rain")) > 0.0), rays and eclipsed(parameters),
+            bool(float(parameter(parameters, "shockwave_grid_water_swell")) > 0.0))
 
 
 def variant_of(snapshot: Any) -> tuple:
@@ -117,7 +122,7 @@ def reads(variant: tuple) -> frozenset:
     if _mirrored(v):
         names.add("reflections")
     if v["rays"]:
-        names |= {"shaft_on", member_name(RAYS_PROGRAM, "uLight"), member_name(RAYS_PROGRAM, "uReach"), member_name(RAYS_PROGRAM, "uThrow"),
+        names |= {"shaft_on", *(member_name(RAYS_PROGRAM, member) for member in ("uLight", "uReach", "uThrow", "uFan", "uBeams")),
                   "u_shaft_colour"}
     names.add("sky_map")
     if v["rain"]:
@@ -170,14 +175,18 @@ def program(variant: tuple) -> dict:
 
     drawn = outputs(PassOutput(True, "alpha"), PassOutput(True, "additive"))
 
-    def scene(program_key, variant_key, geometry, *, attachments=drawn, depth=None, write=False, when="drawn", rained=False):
+    def scene(program_key, variant_key, geometry, *, attachments=drawn, depth=None, write=False, when="drawn", rained=False,
+              still=False):
         return ModePass(pass_name(program_key, variant_key),
-                        pack(fragment_pack_name(program_key, variant_key, grown=grown, emission=glow, rained=rained)), "alpha",
+                        pack(fragment_pack_name(program_key, variant_key, grown=grown, emission=glow, rained=rained, still=still)), "alpha",
                         samplers=terrain + (mirrored if program_key == "basin" else ()) + (struck if rained else ()), target=SCENE,
                         outputs=attachments, depth_test=depth, depth_write=write, geometry=geometry, when=when)
 
+    # A lake without Water Swell under no eclipse draws the builds that hold neither: only skipped, their code cost it 3 to 9 %.
+    still = not (v["swell"] or v["eclipse"])
+
     def vertex(program_key, variant_key):
-        return pack(vertex_pack_name(program_key, variant_key, grown=grown))
+        return pack(vertex_pack_name(program_key, variant_key, grown=grown, still=still))
 
     def basin(variant_key):
         return PassGeometry(vertex("basin", variant_key), mesh=BASIN_MESH, vertices="mesh", storage=EVENTS)
@@ -223,7 +232,7 @@ def program(variant: tuple) -> dict:
         struck = (PassSampler("uFieldShape", "field_shape", **linear),)
     if prepared:
         passes.append(scene("basin", "prepass", basin("prepass"),
-                            attachments=outputs(PassOutput(False), PassOutput(False)), depth="less", write=True))
+                            attachments=outputs(PassOutput(True, replace), PassOutput(False)), depth="less", write=True))
     if v["sky"]:
         passes.append(scene("sky", "background", sky, depth="less_equal"))
     if v["reflection"]:
@@ -237,7 +246,7 @@ def program(variant: tuple) -> dict:
     # depth stands there already but for PREPASS_BEHIND. A write there would be no pixel's, and beside the surface
     # shader's discard it can hold the depth test back past that heavy shader (box 8.3).
     passes.append(scene("basin", "surface", basin("surface"), depth="less_equal" if prepared else "less",
-                        write=not prepared, rained=v["rain"]))
+                        write=not prepared, rained=v["rain"], still=still))
     if v["marks"]:
         passes.append(scene("basin", "marks", marks("marks"), depth="less_equal"))
     passes.append(scene("skyline", "skyline",
@@ -280,7 +289,8 @@ def program(variant: tuple) -> dict:
     if glow:
         colour += (TargetAttachment("emission", "rgba16f"),)
     if rays:
-        colour += (TargetAttachment("shafts", "r16f"),)
+        # An eclipse's ground draws what falls on it itself (``basinMoonlight``): under it the last gather gives nothing.
+        colour += (TargetAttachment("shafts", "r16f", clear=(-1.0 if v["eclipse"] else 0.0, 0.0, 0.0, 0.0)),)
     targets = [ModeTarget(SCENE, colour, depth=True, samples=int(v["samples"]))]
     if rays:
         targets += [ModeTarget(name, (TargetAttachment("colour", "r16f"),), size=(1, 1), allocation="exact")

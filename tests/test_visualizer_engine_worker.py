@@ -167,6 +167,25 @@ def test_the_worker_loads_no_gui_stack_in_a_production_spawn(tmp_path):
 
 
 @pytest.mark.qt
+def test_a_setting_that_hears_raw_bands_has_them_in_a_replay_and_crosses_the_mailbox(qt_app):
+    """Neon Lake's Water Swell hears the recording's own bands and rides in every frame; the codec refused its value once."""
+    import tools.expanded_visualizer_evidence as evidence
+    from tests._visualizer_frozen_settings import frozen_visualizer_settings
+
+    settings = {**frozen_visualizer_settings("shockwave_grid"), "shockwave_grid_water_swell": 1.0}
+    reader = PacketMailbox(role="reader")
+    session = EngineSession(mapping=reader.mapping_name, mode="shockwave_grid", runtime_generation=GENERATION, settings=settings)
+    try:
+        for feature in evidence.shipped_clip(2.0).frames:
+            session.tick(feature)
+        swell = reader.take().state.mode_state.water_swell
+        assert swell.moving and swell.sea > 0.0 and swell.clock > 0.0
+    finally:
+        session.close()
+        reader.close()
+
+
+@pytest.mark.qt
 def test_sessions_never_reuse_a_drift_family_label(qt_app):
     # Extruded Bubble's drift revisions are the renderer's geometry cache identity: two sessions (a mode switch, a
     # restarted worker) with their own namespaces never share one, so a stale geometry can never be reused.

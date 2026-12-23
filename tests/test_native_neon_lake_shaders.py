@@ -7,6 +7,7 @@ declared) fails it, or the check's own finder is shown to find what it refuses.
 """
 from __future__ import annotations
 
+import itertools
 import re
 
 import pytest
@@ -19,14 +20,16 @@ def _defines(text: str) -> dict[str, str]:
 
 def _stages():
     """(program, variant, grown, emission, vertex source name, fragment source name) of every scene pass pack pair."""
-    from rendering.native.shockwave_grid_shaders import PASSES, fragment_pack_name, vertex_pack_name
+    from rendering.native.shockwave_grid_shaders import PASSES, SURFACES, fragment_pack_name, vertex_pack_name
 
     for program, variants in PASSES.items():
         for variant in variants:
             for grown in (True, False):
                 for emission in (False, True):
-                    yield (program, variant, grown, emission, vertex_pack_name(program, variant, grown=grown),
-                           fragment_pack_name(program, variant, grown=grown, emission=emission))
+                    surface = (program, variant) == ("basin", "surface")
+                    for rained, still in SURFACES if surface else ((False, False), (False, True)) if program == "basin" else SURFACES[:1]:
+                        yield (program, variant, grown, emission, vertex_pack_name(program, variant, grown=grown, still=still),
+                               fragment_pack_name(program, variant, grown=grown, emission=emission, rained=rained, still=still and surface))
 
 
 def test_every_pass_names_each_block_member_for_its_program_and_holds_its_flips_as_constants():
@@ -79,6 +82,23 @@ def test_every_fragment_writes_its_targets_attachments_at_their_locations():
     assert _outputs(neon_program("sky", True)[2]) == {"FragColor": 0, "Emission": 1, "ShaftSource": 2}
 
 
+def test_a_still_build_reads_neither_water_swell_nor_an_eclipses_rays():
+    from rendering.native.shockwave_grid_shaders import PASSES, SURFACES, fragment_pack_name, shader_files, vertex_pack_name
+
+    files = shader_files()
+    read = re.compile(r"\b(uSwell|uRayFan)\b")
+
+    def worked(text):
+        return re.sub(r"uniform\s+NeonBasin\s*\{[^{}]*\}|^#define .*$", "", text, flags=re.M)
+
+    for grown, emission, (rained, still) in itertools.product((True, False), (False, True), SURFACES):
+        text = files[fragment_pack_name("basin", "surface", grown=grown, emission=emission, rained=rained, still=still)]
+        assert bool(read.search(worked(text))) != still, (grown, emission, rained, still)
+    for grown, variant, still in itertools.product((True, False), PASSES["basin"], (False, True)):
+        text = files[vertex_pack_name("basin", variant, grown=grown, still=still)]
+        assert bool(read.search(worked(text))) != still, (grown, variant, still)
+
+
 def test_the_marks_are_instanced_quads_and_no_stage_sizes_a_point():
     from rendering.native.shockwave_grid_shaders import MARKS, shader_files
 
@@ -117,7 +137,7 @@ def test_every_ground_pass_leaves_the_land_out_of_view_unworked():
 
     grounds = {name: text for name, text in shader_files().items()
                if name.endswith(".vert") and name.startswith(("neon_basin_", "neon_skyline"))}
-    assert len(grounds) == 12
+    assert set(grounds) == {vertex for program, *_, vertex, _ in _stages() if program in ("basin", "skyline")}
     for name, text in grounds.items():
         main = text[text.index("void neonMain() {"):]
         asked, worked = main.index("basinUnseen(aUv,"), main.index("basinBase(aUv)" if "skyline" in name

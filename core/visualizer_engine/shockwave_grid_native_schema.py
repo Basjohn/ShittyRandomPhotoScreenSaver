@@ -1,4 +1,4 @@
-"""Neon Lake's native record (Current_Plan.md N5.5, "The port"; persisted id ``shockwave_grid``), version 6.
+"""Neon Lake's native record (Current_Plan.md N5.5, "The port"; persisted id ``shockwave_grid``), version 7.
 
 A generic mode's runtime schema (D12, ``native_schema._RUNTIME_SCHEMA_MODULES``). The record carries what follows
 the frame: each program's state members (``rendering.native.shockwave_grid_values.STATE_MEMBERS``, named for their
@@ -15,7 +15,8 @@ A change to the fields or the layout is a new version (2, 16 Dec: the reaction's
 says when Growth's sites settle again; 3: Vertex Trace's fronts; 4, 17 Dec: the nebula's drift apart from its turn, and
 ``sky_map``, which says when the mirrored sky is drawn again; 5, 17 Dec: ``shore_ground``, which says when the smooth
 shoreline is worked out again; 6, 22 Dec: the struck water's steps, its rain and the hits the music asks for,
-``neon_rain``).
+``neon_rain``; 7, 23 Dec: Water Swell's sea, chop and rings with the lake's own clock, ``neon_swell``, and an eclipse's
+rays as the ground and the crest lines take them, ``neon_rays``).
 """
 from __future__ import annotations
 
@@ -29,7 +30,7 @@ from core.visualizer_engine.native_schema import (
 from core.visualizer_engine.packet_abi import MODE_CODES
 
 MODE_ID = "shockwave_grid"
-VERSION = 6
+VERSION = 7
 SCHEMA_ID = native_schema_id(MODE_CODES[MODE_ID], VERSION)
 #: The most an int member's u32 field holds (the core fills an int only under a range rule within int32).
 INT_LIMIT = 2147483647
@@ -68,7 +69,8 @@ EVENT_CAPACITY = _event_capacity()
 RECORD_ENTRIES: tuple[tuple[str, str, int], ...] = (
     ("events", "f32", EVENT_CAPACITY), ("events_floats", "u32", 1),
     ("drawn", "u32", 1), ("reflections", "u32", 1),
-    ("shaft_on", "u32", 1), ("rays_u_light", "f64", 2), ("u_shaft_colour", "f64", 3), ("growth_ground", "u32", 1),
+    ("shaft_on", "u32", 1), ("rays_u_light", "f64", 2), ("u_shaft_colour", "f64", 3), ("rays_u_fan", "f64x4", 1),
+    ("rays_u_beams", "f64", 3), ("growth_ground", "u32", 1),
     ("sky_map", "u32", 1), ("shore_ground", "u32", 1),
     *((name, "u32", 1) for name in _FIELD_COUNTS), ("u_field_rain", "f64x4", 1), ("u_field_hits", "f64", 4 * HITS),
 )
