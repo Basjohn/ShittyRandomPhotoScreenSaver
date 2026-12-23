@@ -2977,6 +2977,7 @@ EditorShell {
                             id: targetScroll
                             width: parent.width; height: parent.height - 24
                             clip: true
+                            C.ScrollBar.horizontal.policy: C.ScrollBar.AlwaysOff     // unseen, it took the clicks of the last row
                             C.ScrollBar.vertical: C.ScrollBar {
                                 parent: targetScroll
                                 x: targetScroll.width - width; width: 8; height: targetScroll.height
@@ -3289,6 +3290,7 @@ EditorShell {
                             anchors.fill: parent; anchors.margins: 12; anchors.topMargin: panelHeader.height + 8
                             clip: true
                             contentWidth: availableWidth
+                            C.ScrollBar.horizontal.policy: C.ScrollBar.AlwaysOff     // unseen, it took the clicks of the last row
                             // Shown whenever there is more below; in the panel's margin, never over its fields.
                             C.ScrollBar.vertical: C.ScrollBar {
                                 objectName: "inspectorScrollBar"

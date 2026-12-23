@@ -25,6 +25,7 @@ Item {
         anchors.fill: parent; anchors.topMargin: 12; anchors.bottomMargin: 12
         contentWidth: width
         clip: true
+        C.ScrollBar.horizontal.policy: C.ScrollBar.AlwaysOff     // unseen, it took the clicks of the last row
         C.ScrollBar.vertical: C.ScrollBar {
             anchors.right: parent.right; anchors.rightMargin: 4
             height: parent.height
