@@ -1,0 +1,158 @@
+"""``tools/built_product_run.py``: what it refuses, and that a built product's folders all move into its sandbox.
+
+No product is started here, and nothing about a product's own values is judged.
+"""
+from __future__ import annotations
+
+import ast
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+from tools import built_product_run as run
+
+pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="Windows products and desktops")
+
+
+@pytest.fixture
+def sandbox(tmp_path, monkeypatch) -> Path:
+    monkeypatch.setattr(run, "SANDBOX_PARENT", tmp_path)
+    return tmp_path / "one_run"
+
+
+def _ready(sandbox: Path, settings: dict) -> None:
+    profile = sandbox / "home" / "AppData" / "Roaming" / "SRPSS"
+    profile.mkdir(parents=True)
+    (profile / "settings_v3.json").write_text(json.dumps(settings), encoding="utf-8")
+    beat = run.heartbeat_file(sandbox)
+    beat.parent.mkdir(parents=True)
+    beat.write_text(json.dumps({"updated_at": time.time() + 86400, "pid": 0, "owner_pid": 0, "persistent": True}),
+                    encoding="utf-8")
+
+
+def test_only_a_release_folder_with_one_known_product_is_run(tmp_path):
+    with pytest.raises(run.Refusal, match="installed"):
+        run.find_product(Path(os.environ["SystemRoot"]) / "System32")
+    with pytest.raises(run.Refusal, match="installed"):
+        run.find_product(Path(os.environ["ProgramData"]) / "SRPSS")
+    folder = tmp_path if not any(run._inside(tmp_path, root) for root in run._installed_roots()) else None
+    if folder is None:
+        pytest.skip("the test folder is itself under an installed root")
+    with pytest.raises(run.Refusal, match="0 known"):
+        run.find_product(folder)
+    (folder / "SRPSS_Dashboard.exe").write_bytes(b"")
+    assert run.find_product(folder)[1] == "dashboard"
+
+
+@pytest.mark.parametrize("path", ["C:/Temp/run", "D:/Temp/run", str(run.SANDBOX_PARENT), "D:/Temp/Scratch/SRPSS"])
+def test_a_sandbox_outside_the_tools_own_scratch_is_refused(path):
+    with pytest.raises(run.Refusal, match="sandbox"):
+        run.check_sandbox(Path(path))
+    assert os.path.splitdrive(run.SANDBOX_PARENT)[0].upper() == "D:"
+
+
+def test_every_folder_a_product_reads_moves_and_nothing_of_this_process_is_changed(sandbox):
+    base = {"Path": "x", "UserProfile": "C:/Users/me", "APPDATA": "C:/a", "LOCALAPPDATA": "C:/b", "ProgramData": "C:/c",
+            "TEMP": "C:/t", "HOMEDRIVE": "C:", "QT_QPA_PLATFORM": "offscreen", "PYTHONPATH": "C:/p"}
+    before = dict(base)
+    moved = run.sandbox_environment(sandbox, base)
+    assert base == before
+    assert not any(value.startswith("C:") and not run._inside(Path(value), sandbox) for value in moved.values()
+                   if os.path.splitdrive(value)[1])
+    for name in run.MOVED_FOLDERS:
+        assert run._inside(Path(moved[name]), sandbox), name
+    names = [name.upper() for name in moved]
+    assert len(names) == len(set(names))                    # Windows reads one of two spellings, and not always the new one
+    assert "QT_QPA_PLATFORM" not in moved and "PYTHONPATH" not in moved and moved["Path"] == "x"
+
+
+def test_nothing_starts_with_a_sound_on_or_without_the_helper_heartbeat(sandbox):
+    _ready(sandbox, {"input": {"widget_glow_jedi_mode": False}, "widgets": {"gmail": {"play_sound_on_new_mail": False}}})
+    run.check_ready_to_start(sandbox)
+
+    settings = sandbox / "home/AppData/Roaming/SRPSS/settings_v3.json"
+    quiet = settings.read_text(encoding="utf-8")
+    settings.write_text(quiet.replace('"play_sound_on_new_mail": false', '"play_sound_on_new_mail": true'), encoding="utf-8")
+    with pytest.raises(run.Refusal, match="play_sound_on_new_mail"):
+        run.check_ready_to_start(sandbox)
+    settings.write_text(quiet, encoding="utf-8")
+
+    beat = run.heartbeat_file(sandbox)
+    stale = json.loads(beat.read_text(encoding="utf-8")) | {"updated_at": time.time() - 60}
+    beat.write_text(json.dumps(stale), encoding="utf-8")
+    with pytest.raises(run.Refusal, match="heartbeat"):
+        run.check_ready_to_start(sandbox)
+    beat.unlink()
+    with pytest.raises(run.Refusal, match="heartbeat"):
+        run.check_ready_to_start(sandbox)
+
+
+def test_an_empty_profile_is_refused(sandbox):
+    with pytest.raises(run.Refusal, match="no settings"):
+        run.check_ready_to_start(sandbox)
+
+
+def test_the_operators_display_is_refused(capsys):
+    assert run.main(["D:/anything", "--display", "0"]) == 5
+    assert "REFUSED" in capsys.readouterr().out
+
+
+def test_no_posted_key_can_reach_sound_or_the_screen_capture():
+    media_volume_and_capture = {0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0xDC, *range(0xAD, 0xB8)}
+    assert not media_volume_and_capture & set(run.KEYS.values())
+
+
+def test_pixels_are_read_one_way_only():
+    """On a private desktop every other read returns the user's real screen (23 Dec: a prototype saved the operator's)."""
+    tree = ast.parse(Path(run.__file__).read_text(encoding="utf-8"))
+    called = [node.func.attr for node in ast.walk(tree) if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)]
+    assert not {"BitBlt", "StretchBlt", "grabWindow", "grab", "GetDC"} & set(called)
+    assert called.count("PrintWindow") == 1
+    flags = [node.args[2].id for node in ast.walk(tree) if isinstance(node, ast.Call)
+             and isinstance(node.func, ast.Attribute) and node.func.attr == "PrintWindow"]
+    assert flags == ["PW_RENDERFULLCONTENT"] and run.PW_RENDERFULLCONTENT == 2
+
+
+def test_a_blank_window_is_no_picture_and_a_strange_one_is_not_kept():
+    from PIL import Image
+    flat = Image.new("RGB", (320, 180), (7, 7, 7))
+    flat.putpixel((3, 3), (12, 10, 9))
+    assert run.is_blank(flat)
+    ours = Image.new("RGB", (320, 180), next(iter(run.WALLPAPERS.values())))
+    ours.paste((240, 240, 240), (0, 0, 160, 90))
+    assert not run.is_blank(ours) and run.shows_a_wallpaper(ours)
+    strange = Image.linear_gradient("L").convert("RGB")
+    assert not run.is_blank(strange) and not run.shows_a_wallpaper(strange)
+
+
+def test_the_log_reader_tells_a_fault_from_the_tools_own_noise(tmp_path):
+    (tmp_path / "screensaver.log").write_text(
+        "x │ [ICON] Application icon from D:/p/SRPSS.ico\n"
+        "╭─── ⚠  WARNING ─────\n│  2026-12-23 01:28:45   ·   engine.display\n├────\n│  Something is wrong\n╰────\n",
+        encoding="utf-8")
+    (tmp_path / "diagnostic_crash.log").write_text(
+        "Windows fatal exception: code 0x8001010d\nWindows fatal exception: access violation\n", encoding="utf-8")
+    said = run.read_logs([tmp_path], 0)
+    assert said["facts"]["icon"] and len(said["warnings"]) == 1 and "Something is wrong" in said["warnings"][0]
+    assert len(said["automation_noise"]) == 1 and len(said["faults"]) == 1 and "access violation" in said["faults"][0]
+
+
+@pytest.mark.parametrize("line, started", [
+    ("bootstrap reused healthy-helper source=run_session_start", False),
+    ("bootstrap task-launched source=run_session_start", True),
+    ("launch attempt cwd=C:/x command=['y']", True),
+])
+def test_a_started_helper_is_noticed(line, started):
+    assert bool(run.HELPER_STARTED.search(line)) is started
+
+
+def test_the_first_draw_is_counted_from_the_modes_own_first_second():
+    line = "2026-12-23 02:00:{:02d} - x - INFO - [PERF] [PERF_HUD] screen=1 transition=T_idle viz_mode={} viz_draw_fps={} viz_revision_hz=0"
+    log = "\n".join(line.format(*row) for row in [(1, "none", "0.00"), (5, "sphere", "0.00"), (6, "sphere", "0.00"),
+                                                  (9, "sphere", "43.73")])
+    assert run.first_draw_seconds(log) == 4
+    assert run.first_draw_seconds(log.rsplit("\n", 1)[0]) is None
