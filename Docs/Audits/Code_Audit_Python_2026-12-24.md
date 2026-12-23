@@ -11,6 +11,19 @@ helper, late imports and module names in strings included.
 
 **Sizes:** S up to half a day, M one to two days, L more. **Collides** names work under way in the same files.
 
+## Decided by the lead (24 December 2026)
+
+Checked against the source before deciding: the modules of C3 by name, every PyOpenGL import, the tab fade.
+
+| Batch | What | Why here |
+| --- | --- | --- |
+| 1, now | D2, D1; the wait at each tab click ([section 5](#5-found-on-the-way): the page changes at once); C3 with its guard; C4 without `move_visualizer_to_display`; C1's start line; A6, A7; D4's fifteen; D6 | Small, safe, and every later proof gets cheaper |
+| 2 | C2 steps 1 and 2, with C1's build line; the nine cases of `move_visualizer_to_display` on the living route | No product path draws the old stage |
+| 3, before SMP's cards | B4, B1, B2, B3, B6, in that order | Each new card would be one more copy |
+| 4, before SMP steps 5 to 11, by its own builder and with an auditor who did not build it | A1 and A2 (application kernel), A3, A5, A4 | What must outlive the displays; the order of the ends must stay |
+| Player's builders | A8 with step 4, A9 | Audio modules |
+| Later, each on its own | C5 (stored settings, through the retired-keys way and the presets' repair tool), C2 steps 3 and 4 with the ice's builder and the native reader, D3, B5, B7 | Touches stored values, other builders or little gain |
+
 ## Index
 
 - [1. What the player needs of the app first](#1-what-the-player-needs-of-the-app-first)
