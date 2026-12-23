@@ -37,11 +37,12 @@ failure, an Extruded Bubble P repeat frame, an 18 Dec stall pair) are in the [Wa
       engine lacks `get_pre_agc_analysis_spectrum`, which `concrete_rain_capture.py:26` reads. Owners: Waveform's and
       Concrete Rain's builders.
 - [ ] **The Studio's drag test sometimes counts a write that no drag made (23 Dec, cause not proven).** Eleven cases of
-      `test_studio_drag_io_churn.py` failed in one long run and passed alone; an untouched copy of main `3a46858e6`
-      failed the Sphere case once with settings files 0.4 s slow. Always one settings file, always in the first drag of
-      the mode. Suspected: `opened` saves the mode's settings through the background writer and counts before they are
-      on the disk. Owed: a run that fails every time (0.4 s failed one case in two, 2 s none in three), then
-      `assert settings_manager.flush(timeout=60.)` before `_IO(...)` shown to cure it.
+      `test_studio_drag_io_churn.py` failed in one long run. Six of them (the five scrub cases and Spline Curve's)
+      passed in a short run with the line below in; the other five were not run again. An untouched copy of main
+      `3a46858e6` failed the Sphere case once with settings files 0.4 s slow. Always one settings file, always in the
+      first drag of the mode. Suspected: `opened` saves the mode's settings through the background writer and counts
+      before they are on the disk. Owed: a run that fails every time (0.4 s failed one case in two, 2 s none in three),
+      then `assert settings_manager.flush(timeout=60.)` before `_IO(...)` shown to cure it.
 - [ ] **Hidden solids may be shaded all the same (23 Dec, found on Waveform's stones, worth 9 of 17 ms there at 4K).** A
       fragment drawn into the scene's shared target ends in `srpssItemOnly`, which may throw the pixel away; with a
       depth write the driver then tests depth after shading, so drawing front to back saves nothing. Extruded Bubble's
