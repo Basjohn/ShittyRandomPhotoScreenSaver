@@ -519,11 +519,13 @@ implementation template.
 ### Global CUSTOM hard boundary
 
 CUSTOM is a **global layout mode**, not a per-widget exception list. Authored stacking and Media↔Visualizer adjacency
-are completely dormant when any of these is true:
+are completely dormant when either of these is true:
 
 1. persisted/effective CUSTOM exists;
-2. live Edit Layout begins;
-3. a number-key saved-layout load begins its fenced rebuild.
+2. live Edit Layout begins.
+
+A layout slot's load derives the mode from the slot it brings (`engine/layout_load.py`); the old cards keep their places
+until they have faded out.
 
 A new ordinary widget must not register itself as a stacking obstacle/participant while that subsystem is dormant.
 Family code must not try to compensate locally.

@@ -941,6 +941,9 @@ def test_display_manager_owns_layout_slot_persistence_and_fenced_reload(
         def get_widgets_map(self):
             return deepcopy(self.widgets)
 
+        def peek_store_key(self, _key):
+            return self.widgets
+
         def set_widgets_map(self, widgets, *, emit_change=True) -> None:
             self.widgets = deepcopy(widgets)
 

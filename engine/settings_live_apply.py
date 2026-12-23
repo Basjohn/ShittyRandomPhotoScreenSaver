@@ -14,8 +14,8 @@ Two parts, one owner of each:
   ``classify_changes`` answers no plan and the close takes the full rebuild with the reason logged (a flat key is judged
   by its name alone). One unknown among known ones is a rebuild too. Every default leaf is held to the table by
   ``tests/test_settings_live_every_leaf_l7a.py``.
-* ``apply_live_appearance``: the one apply the session's close calls, always with ``renew`` (operator, 6 Dec: the
-  gentle partial rebuild). It swaps in a new widgets snapshot (a fresh projection of the store, never an edit of the
+* ``apply_live_appearance``: the one apply the session's close and a layout load call, always with ``renew`` (operator,
+  6 Dec: the gentle partial rebuild; ``engine.presentation_renewal``). It swaps in a new widgets snapshot (a fresh projection of the store, never an edit of the
   held one), runs the scene-level stages the plan names
   (theme typography, chrome, stacking, Interaction Mode), the renewal (``manager.renew_live_presentation``, the
   Visualizer still parked) and the retained geometry, then the unpark, the presence finish (the Expanded takeover's
@@ -48,6 +48,7 @@ from core.settings.visualizer_mode_registry import VISUALIZER_MODE_IDS, visualiz
 from core.settings.visualizer_preset_indices import PRESET_REFERENCES_KEY
 from core.settings.visualizer_presets import VISUALIZER_CUSTOM_STORAGE_KEY
 from core.settings.visualizer_settings_snapshot import ACTIVE_MODE_MIRROR_VISUALIZER_SETTINGS
+from engine.renewal_fades import RenewalFade
 from rendering.transition_registry import iter_transition_descriptors
 
 logger = get_logger(__name__)
@@ -551,7 +552,7 @@ del _descriptor
 PRESENCE_GROUPS = frozenset({VISUALIZER_PRESENCE, FAMILY_PRESENCE})
 #: Groups an owner built by the presence step already carries (it is constructed from the store): not issued again.
 _CARRIED_BY_A_NEW_VISUALIZER = frozenset({VISUALIZER_LOOK, VISUALIZER_MODE, VISUALIZER_ADMISSION_READ})
-#: What the Settings exit's renewal carries (``apply_live_appearance(renew=True)``): new owners read the store.
+#: What a renewal carries (``apply_live_appearance`` with ``renew``): new owners read the store.
 RENEWED_GROUPS = frozenset({*_CARRIED_BY_A_NEW_VISUALIZER, VISUALIZER_PRESENCE, FAMILY_PRESENCE, RENEWED_FAMILY_READ})
 
 
@@ -636,14 +637,15 @@ def presented_value(key: str, baseline: Any, current: Any, held_groups: frozense
 
 
 def apply_live_appearance(manager: Any, plan: LiveApplyPlan, resume: Callable[[], Any], *,
-                          renew: bool = False) -> str | None:
+                          renew: RenewalFade | None = None) -> str | None:
     """Apply ``plan`` to the kept generation ``manager``; None on success, else the reason it did not (the caller rebuilds).
 
     ``resume`` unparks the Visualizer: called once, after the scene, family, renewal and geometry entries and before
     ``finish_live_presence``, the overlays and the HUD (not at all when an earlier stage fails: the caller rebuilds).
 
-    ``renew`` (the Settings exit, operator 6 Dec: "the gentle partial rebuild ... reinits everything but the compositor
-    with a gentle fade in"; the close always passes it): every family instance and the Visualizer are replaced from the
+    ``renew`` (whose fades run around it; the Settings exit, operator 6 Dec: "the gentle partial rebuild ... reinits
+    everything but the compositor with a gentle fade in", always, and a layout load; both through
+    ``engine.presentation_renewal``): every family instance and the Visualizer are replaced from the
     snapshot (``manager.renew_live_presentation``), so the plan's family restyle and ``RENEWED_GROUPS`` do not run (a
     fresh owner reads them from the store); the scene-level stages do. Without ``renew`` (the per-edit drains while
     Settings is open) the plan never carries ``HELD_FOR_CLOSE_GROUPS`` (held for the close), and a presence change blocks
@@ -651,7 +653,7 @@ def apply_live_appearance(manager: Any, plan: LiveApplyPlan, resume: Callable[[]
     """
     from rendering.quick.widgets.family_binder import LiveApplyUnavailable
 
-    if renew:
+    if renew is not None:
         plan = without_groups(plan, RENEWED_GROUPS) or LiveApplyPlan(frozenset(), frozenset(), ())
     stage = "start"
     try:
@@ -669,16 +671,16 @@ def apply_live_appearance(manager: Any, plan: LiveApplyPlan, resume: Callable[[]
         if INTERACTION in plan.groups:
             stage = "interaction mode"
             manager.apply_live_interaction_mode()
-        if plan.restyles_families and not renew:
+        if plan.restyles_families and renew is None:
             stage = "families"
             if THEME in plan.groups:
                 manager.apply_live_family_appearance(plan.target_family_ids, theme_changed=True)
             else:
                 manager.apply_live_family_appearance(plan.target_family_ids)
         admitted = None
-        if renew:
+        if renew is not None:
             stage = "presentation renewal"
-            admitted = manager.renew_live_presentation()
+            admitted = manager.renew_live_presentation(renew)
         if GEOMETRY in plan.groups:      # held per edit (``HELD_FOR_CLOSE_GROUPS``): only after the renewal
             stage = "retained geometry"
             manager.apply_live_geometry()

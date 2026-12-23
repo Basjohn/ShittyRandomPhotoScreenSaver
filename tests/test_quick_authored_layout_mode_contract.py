@@ -36,19 +36,10 @@ def test_live_edit_disables_authored_layout_before_custom_session_capture() -> N
     assert disable_at < start_at
 
 
-def test_number_key_slot_load_quiesces_authored_layout_before_rebuild() -> None:
-    source = _function_source("engine/display_manager.py", "_load_layout_slot")
-    disable_at = source.index("_set_quick_authored_layout_enabled(False")
-    cancel_at = source.index("_quick_custom_layout_owner.cancel()")
-    reload_at = source.index('_request_custom_layout_runtime_reload("slot_load")')
-    assert disable_at < cancel_at < reload_at
-
-
 def test_global_disable_detaches_adjacency_observer_and_obstacles() -> None:
     source = _function_source("engine/display_manager.py", "_set_quick_authored_layout_enabled")
     assert "set_layout_observer(None)" in source
     assert "set_external_stack_obstacles(None, reflow=False)" in source
-    assert "_visualizer_host_binding(self).project_base_authored_origin()" in source
 
 
 def test_visualizer_adjacency_requires_global_authored_layout_admission() -> None:
@@ -96,7 +87,7 @@ def test_number_key_slot_save_commits_custom_and_reloads_exactly_once() -> None:
 
     saved_maps: list[tuple[dict, bool]] = []
     settings = SimpleNamespace(
-        get_widgets_map=lambda: {"clock": {"position": "Top Left", "font_size": 24}},
+        peek_store_key=lambda _key: {"clock": {"position": "Top Left", "font_size": 24}},
         set_widgets_map=lambda widgets, *, emit_change=True: saved_maps.append(
             (widgets, emit_change)
         ),
@@ -116,7 +107,7 @@ def test_number_key_slot_save_commits_custom_and_reloads_exactly_once() -> None:
     assert "1" in saved_maps[0][0]["layout_slots"]["slots"]
 
 
-def test_number_key_slot_load_quiesces_and_reloads_exactly_once() -> None:
+def test_number_key_slot_load_ends_edit_and_asks_for_the_layout_exactly_once() -> None:
     from copy import deepcopy
     from types import SimpleNamespace
     from unittest.mock import Mock
@@ -125,14 +116,9 @@ def test_number_key_slot_load_quiesces_and_reloads_exactly_once() -> None:
     from tests._display_manager_doubles import bare_display_manager
 
     manager = bare_display_manager()
-    reload_calls: list[str] = []
-    disable_calls: list[tuple[bool, bool]] = []
-    manager._request_custom_layout_runtime_reload = lambda kind: reload_calls.append(kind)
-    manager._set_quick_authored_layout_enabled = (
-        lambda enabled, *, restore_base=False: disable_calls.append(
-            (enabled, restore_base)
-        )
-    )
+    steps: list[object] = []
+    manager._request_custom_layout_runtime_reload = lambda kind, *, shown=None: steps.append((kind, shown))
+    manager.cancel_custom_layout_session = lambda: steps.append("cancel") or True
 
     owner = Mock()
     owner.is_active = True
@@ -151,10 +137,9 @@ def test_number_key_slot_load_quiesces_and_reloads_exactly_once() -> None:
     }
     saved_maps: list[tuple[dict, bool]] = []
     settings = SimpleNamespace(
-        get_widgets_map=lambda: deepcopy(widgets_map),
-        set_widgets_map=lambda widgets, *, emit_change=True: saved_maps.append(
-            (widgets, emit_change)
-        ),
+        peek_store_key=lambda _key: widgets_map,
+        set_widgets_map=lambda widgets, *, emit_change=True: (
+            saved_maps.append((widgets, emit_change)), steps.append("write")),
         save=Mock(),
     )
     manager.settings_manager = settings
@@ -162,10 +147,9 @@ def test_number_key_slot_load_quiesces_and_reloads_exactly_once() -> None:
 
     assert DisplayManager._load_layout_slot(manager, "1") is True
 
-    # Authored layout quiesced once, the live CUSTOM edit cancelled once, and a
-    # single fenced runtime rebuild requested — never duplicated.
-    assert disable_calls == [(False, True)]
-    owner.cancel.assert_called_once_with()
-    assert reload_calls == ["slot_load"]
+    # The open Edit ends through its whole Cancel (this generation stays) before the store changes, then the layout is
+    # asked for once, with what the displays show until then.
+    assert steps == ["cancel", "write", ("slot_load", widgets_map)]
+    assert widgets_map["clock"]["position"] == "Top Left"
     settings.save.assert_called_once_with()
     assert len(saved_maps) == 1 and saved_maps[0][1] is False

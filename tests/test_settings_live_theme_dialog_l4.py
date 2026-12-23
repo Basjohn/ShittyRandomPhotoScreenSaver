@@ -43,7 +43,7 @@ def test_a_selection_survives_real_dialog_destruction(dialog_rig, tmp_path, via_
     manager.apply_live_family_appearance = lambda *args, **kwargs: order.append("families")
     manager.apply_live_expanded_overlays = lambda: order.append("overlays")
     manager.apply_live_hud_presentation = lambda **kwargs: None
-    manager.renew_live_presentation = lambda: order.append("renew") or ()      # the close renews every family instead
+    manager.renew_live_presentation = lambda fade: order.append("renew") or ()      # the close renews every family instead
     manager.finish_live_presence = lambda admitted: order.append("finish")
     try:
         rig.open()

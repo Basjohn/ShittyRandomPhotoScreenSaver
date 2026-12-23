@@ -16,6 +16,9 @@ The agents of one session run in their own worktrees and cannot see each other's
 - a run with ``--alone`` waits until nothing runs and keeps the others waiting until it is done: measuring only;
 - each run leaves a line in ``history.csv`` beside the turns: how long it waited and ran, and what memory was free;
 - it runs below normal priority, and what it puts in ``%TEMP%`` goes to a hard disk instead of C:;
+- its programs come last on the graphics card, but for a run with ``--alone``: Windows serves the program in front first and
+  the others alike, so on 23 Dec a helper's pictures took the card from the operator's Dashboard as soon as another window
+  was in front (90 frames a second fell to between 5 and 56);
 - a run inside a run (a tool that starts tools through this) goes straight on.
 
 The turns are locks on files, which the system drops with the process, so a killed run never blocks the next one.
@@ -27,6 +30,7 @@ import argparse
 import os
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 from typing import Callable, Sequence
@@ -93,6 +97,36 @@ class _Lock:
 
 def _note_of(path: Path) -> str:
     return path.read_bytes()[:_LOCKED_BYTE].decode("utf-8", "replace") or "a run"
+
+
+def _last_on_the_card(pid: int) -> None:
+    """Give the program ``pid`` the lowest of Windows' graphics priorities (``D3DKMT_SCHEDULINGPRIORITYCLASS_IDLE``). One step
+    below normal changed nothing beside a program of 4 ms a frame; this halved what that one waited (23 Dec)."""
+    import ctypes
+    from ctypes import wintypes
+
+    kernel, graphics = ctypes.WinDLL("kernel32"), ctypes.WinDLL("gdi32")
+    kernel.OpenProcess.restype = wintypes.HANDLE
+    kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+    graphics.D3DKMTSetProcessSchedulingPriorityClass.argtypes = [wintypes.HANDLE, ctypes.c_int]
+    handle = kernel.OpenProcess(0x0200 | 0x0400, False, pid)        # PROCESS_SET_INFORMATION | PROCESS_QUERY_INFORMATION
+    if handle:
+        graphics.D3DKMTSetProcessSchedulingPriorityClass(handle, 0)
+        kernel.CloseHandle(handle)
+
+
+def _yield_the_card(done: threading.Event, pause: float = 0.5) -> None:
+    """Until ``done``: every program this run starts comes last on the card. A child does not inherit that, so each is told."""
+    told: set[tuple[int, float]] = set()
+    while not done.wait(pause):
+        try:
+            for child in psutil.Process().children(recursive=True):
+                name = (child.pid, child.create_time())
+                if name not in told:
+                    told.add(name)
+                    _last_on_the_card(child.pid)
+        except (psutil.Error, OSError):         # one that ended while it was looked at
+            continue
 
 
 def _busy() -> float:
@@ -227,13 +261,16 @@ def run(command: Sequence[str], *, turns: Turns, what: str, minutes: float, ahea
     if turn is None:
         print(f"[RUN_TURN] no turn in {minutes:g} minutes; nothing was run", flush=True)
         return NO_TURN
-    began, free, code = time.time(), _free_gb(), None
+    began, free, code, done = time.time(), _free_gb(), None, threading.Event()
     try:
         if sys.platform == "win32":
             psutil.Process().nice(psutil.BELOW_NORMAL_PRIORITY_CLASS)      # children inherit it
+            if not alone:
+                threading.Thread(target=_yield_the_card, args=(done,), daemon=True).start()
         code = subprocess.run(list(command), env=_environment()).returncode
         return code
     finally:
+        done.set()
         turn.drop()
         name = " ".join(what.replace(",", ";").split())
         turns.remember(f"{time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(asked))},{began - asked:.0f},"

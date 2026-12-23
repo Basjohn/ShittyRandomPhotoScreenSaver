@@ -33,8 +33,9 @@ from typing import Any
 from core.logging.logger import get_logger
 from core.settings.default_contract import require_canonical_default
 from rendering.widget_descriptors import (
-    is_global_custom_layout_mode_selected,
     get_widget_runtime_descriptor,
+    is_custom_position_selected_for_widget,
+    is_global_custom_layout_mode_selected,
 )
 from rendering.quick.custom_layout_size import is_uniform_transform_resize_mode
 from rendering.quick.lifecycle_errors import RetainedRuntimeIncoherenceError
@@ -50,6 +51,7 @@ from .widgets.family_binder import (
 )
 from .widgets.geometry_resolver import (
     OverlayGeometryBinding,
+    OverlayGeometryPolicy,
     connect_overlay_preferred_size,
     resolve_overlay_geometry_policy,
 )
@@ -183,6 +185,12 @@ class QuickDisplayPresenter:
             from .widgets.family_binder import LiveApplyUnavailable
             raise LiveApplyUnavailable("the display presenter has no live family binder")
         return binder.apply_live_appearance(widgets_config, shadow_values, widget_ids, theme_changed=theme_changed)
+
+    @property
+    def startup_reveal_opacity(self) -> float:
+        """Where this display's startup gate stands (0 once retired: nothing of it shows)."""
+
+        return 0.0 if self._retired else self._runtime.scene_controller.ordinary_widget_host.startup_reveal_opacity
 
     def set_startup_reveal_opacity(self, opacity: float) -> tuple[str, ...]:
         """Project/store the independent startup gate at the retained host boundary.
@@ -337,12 +345,7 @@ class QuickDisplayPresenter:
         self._geometry_sinks[widget_id] = geometry_sink
         self._stack_order.append(widget_id)
 
-        values = config.get(widget_id, {})
-        if not isinstance(values, Mapping):
-            values = {}
-        is_custom = str(values.get("position", "")).strip().lower() == "custom"
-        if is_custom or policy.has_committed_rect:
-            self._custom_widget_ids.add(widget_id)
+        self._note_custom_place(widget_id, config, policy)
 
         binding = OverlayGeometryBinding(
             policy=policy,
@@ -450,7 +453,6 @@ class QuickDisplayPresenter:
         self,
         enabled: bool,
         *,
-        restore_base: bool = True,
         reflow: bool = True,
     ) -> bool:
         """Enable/disable the whole authored-layout subsystem at an event edge.
@@ -460,10 +462,8 @@ class QuickDisplayPresenter:
         persisted/effective CUSTOM route starts the generation disabled.  No
         timer or cadence owner is involved.
 
-        When disabling from authored mode, optionally restore each retained
-        ordinary family to its unstacked base rectangle before CUSTOM captures
-        the working session.  Re-enabling after Cancel performs one bounded
-        deterministic reflow.
+        Disabling moves no card: CUSTOM captures the visible places. Re-enabling
+        after Cancel performs one bounded deterministic reflow.
         """
 
         if self._retired:
@@ -472,20 +472,7 @@ class QuickDisplayPresenter:
         changed = target != self._authored_layout_enabled
         self._authored_layout_enabled = target
 
-        if not target:
-            if restore_base:
-                self._layout_suspended += 1
-                try:
-                    for widget_id in self._stack_order:
-                        geometry = self._base_geometries.get(widget_id)
-                        sink = self._geometry_sinks.get(widget_id)
-                        if geometry is not None and sink is not None:
-                            sink(geometry)
-                finally:
-                    self._layout_suspended = max(0, self._layout_suspended - 1)
-            return changed
-
-        if reflow and self._stacking_enabled:
+        if target and reflow and self._stacking_enabled:
             self._reflow_non_custom_layout()
         return changed
 
@@ -669,6 +656,15 @@ class QuickDisplayPresenter:
         self._custom_widget_ids.add(identity)
         binding.set_committed_rect(geometry, committed_entry=committed_entry)
 
+    def _note_custom_place(self, widget_id: str, config: Mapping[str, object], policy: OverlayGeometryPolicy) -> None:
+        """Whether the widget keeps a place of its own, out of the authored stack: a committed one here, or CUSTOM chosen
+        where its position is stored (a second clock's is the first one's). One rule for the bind and a live refresh."""
+
+        if policy.has_committed_rect or is_custom_position_selected_for_widget(widget_id, config):
+            self._custom_widget_ids.add(widget_id)
+        else:
+            self._custom_widget_ids.discard(widget_id)
+
     def refresh_live_geometry(self, widgets_config: Mapping[str, object]) -> None:
         """Re-resolve committed/authored placement without reconnecting or replacing retained families."""
         if self._retired or self._binder is None:
@@ -680,10 +676,7 @@ class QuickDisplayPresenter:
             for widget_id, binding in self._geometry_bindings:
                 self._initial_geometry(widget_id, widgets_config, policies)
                 policy = policies[widget_id]
-                if policy.has_committed_rect:
-                    self._custom_widget_ids.add(widget_id)
-                else:
-                    self._custom_widget_ids.discard(widget_id)
+                self._note_custom_place(widget_id, widgets_config, policy)
                 family = self.presentation_for_widget_id(widget_id)
                 set_commit = getattr(family, "set_geometry_commit_handler", None)
                 if callable(set_commit):

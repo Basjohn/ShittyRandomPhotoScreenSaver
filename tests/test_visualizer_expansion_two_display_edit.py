@@ -164,7 +164,8 @@ class _Rig:
             _quick_custom_layout_owner=self.owner, _quick_visualizer_unit=self.view,
             _quick_visualizer_owner=self.visualizer, settings_manager=settings, displays=list(self.units),
             _retired=False, authored_calls=[], published=[], settings_emits=[],
-            _pause_state=PauseState(), _display_power_on=True)      # running: Edit is admitted
+            _pause_state=PauseState(), _display_power_on=True,
+        renewal_fades=SimpleNamespace(is_fading_out=False, is_revealing=False))      # running: Edit is admitted
         host._visualizer_section = lambda: settings.get("widgets.spotify_visualizer")
         host._visualizer_setting = lambda key, default=None: settings.get(f"widgets.spotify_visualizer.{key}")
         host._set_quick_authored_layout_enabled = lambda *a, **k: host.authored_calls.append((a, k))

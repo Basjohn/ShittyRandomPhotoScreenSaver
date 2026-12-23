@@ -587,7 +587,8 @@ def _manager_host(display, settings):
     host = SimpleNamespace(
         _quick_custom_layout_owner=edit.owner, _quick_visualizer_unit=edit.unit, settings_manager=settings,
         authored_calls=[], menu_refreshes=[], published=[], settings_emits=[],
-        _pause_state=PauseState(), _display_power_on=True)      # running: Edit is admitted
+        _pause_state=PauseState(), _display_power_on=True,
+        renewal_fades=SimpleNamespace(is_fading_out=False, is_revealing=False))      # running: Edit is admitted
     host._visualizer_section = lambda: settings.get("widgets.spotify_visualizer")
     host._visualizer_setting = lambda key, default=None: settings.get(f"widgets.spotify_visualizer.{key}")
     host._set_quick_authored_layout_enabled = lambda *a, **k: host.authored_calls.append((a, k))

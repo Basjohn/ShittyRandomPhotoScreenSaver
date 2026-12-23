@@ -279,17 +279,15 @@ class RuntimeGCPolicy:
         )
         return unreachable
 
-    def collect_closed_settings_session(self) -> int | None:
-        """Reclaim the closed Settings dialog's cyclic garbage, and what the exit's renewal retired, while the runtime it
-        was opened over keeps running.
+    def collect_renewed_generation(self) -> int | None:
+        """Reclaim what a renewal retired, and a closed Settings dialog's cyclic garbage, while the display generation keeps
+        running (``engine.presentation_renewal``: the Settings exit and a layout load).
 
-        The Dashboard keeps its display generation through a Settings session. The exit's gentle partial rebuild
-        (operator, 6 Dec) retires every widget and the Visualizer: the session thaws the frozen heap first
-        (``thaw_for_runtime_retirement``) and calls this once, after the dialog's destruction barrier and the last
-        retirement and while the session's Visualizer park still holds, before the resume; the close freezes again once
-        the session is gone (``ScreensaverEngine._freeze_revealed_generation``). This call itself never freezes or
-        thaws. A no-op (``None``) while the policy is inactive. Its cost is logged per close
-        (``[GC_POLICY] ... settings_session ms=``).
+        The renewal retires every widget and the Visualizer: it thaws the frozen heap first
+        (``thaw_for_runtime_retirement``) and calls this once, after the last retirement and before the renewed
+        Visualizer runs; the generation is frozen again once the new layer's reveal has ended
+        (``ScreensaverEngine._freeze_revealed_generation``). This call itself never freezes or thaws. A no-op (``None``)
+        while the policy is inactive. Its cost is logged each time (``[GC_POLICY] ... event=renewal ms=``).
         """
         with self._lock:
             if not self._active:
@@ -298,7 +296,7 @@ class RuntimeGCPolicy:
         unreachable = gc.collect()
         elapsed_ms = max(0.0, (time.perf_counter_ns() - started_ns) / 1_000_000.0)
         logger.info(
-            "[GC_POLICY] Collected %d unreachable objects of the closed Settings dialog event=settings_session "
+            "[GC_POLICY] Collected %d unreachable objects of the renewed generation event=renewal "
             "frozen=%s ms=%.1f",
             unreachable,
             self._frozen,

@@ -18,8 +18,10 @@ from types import SimpleNamespace
 
 import pytest
 
+from engine import presentation_renewal
 from engine import settings_live_apply as live
 from engine.pause_owner import MANUAL_RESUME_REASONS, PAUSE_SETTINGS_SESSION
+from engine.renewal_fades import SETTINGS_EXIT
 from tests._display_manager_doubles import bound_pause_owner
 from tests.test_settings_live_edit_l2c import _deliver, real_rig  # noqa: F401  (fixtures)
 from tests.test_settings_live_apply_l2b_manager import two_displays  # noqa: F401  (fixture)
@@ -326,9 +328,9 @@ def test_negative_control_a_swallowed_refusal_keeps_the_owner_under_a_store_that
     _unretirable(owner)
     real = type(m.manager).renew_live_presentation
 
-    def _swallowing(self):
+    def _swallowing(self, fade):
         try:
-            return real(self)
+            return real(self, fade)
         except RuntimeError:
             return ()
 
@@ -651,7 +653,7 @@ def _record_paused_edges(m, events: list):
 def _record_order(m, events: list):
     m.monkeypatch.setattr(m.rig.engine, "_gc_policy",
                           SimpleNamespace(thaw_for_runtime_retirement=lambda: events.append("thaw") or True,
-                                          collect_closed_settings_session=lambda: events.append("collect"),
+                                          collect_renewed_generation=lambda: events.append("collect"),
                                           freeze_stable_generation=lambda: events.append("freeze") or True),
                           raising=False)
     manager_type = type(m.manager)
@@ -683,8 +685,8 @@ def test_negative_control_s2_the_collection_first_runs_before_the_retire(vrig, m
     events: list = []
     _record_order(m, events)
     # The collection moved to the front of the close (before the renewal's retirements), as the pre-S2 order had it.
-    monkeypatch.setattr(settings_session, "_thaw_for_the_renewal",
-                        lambda engine: settings_session._collect_closed_dialog(engine) and False)
+    monkeypatch.setattr(presentation_renewal, "thaw_before_the_renewal",
+                        lambda engine: presentation_renewal.collect_retired(engine) and False)
     _session(m, False)
     del events[:]
     _close(m.rig)
@@ -744,9 +746,9 @@ def test_negative_control_s4f_a_presence_stage_after_the_unpark_is_seen(vrig, mo
     _record_presence_order(m, events)
     manager_type = type(m.manager)
     real_renew, real_finish = manager_type.renew_live_presentation, manager_type.finish_live_presence
-    monkeypatch.setattr(manager_type, "renew_live_presentation", lambda self: ())
+    monkeypatch.setattr(manager_type, "renew_live_presentation", lambda self, fade: ())
     monkeypatch.setattr(manager_type, "finish_live_presence",
-                        lambda self, admitted: real_finish(self, real_renew(self)))
+                        lambda self, admitted: real_finish(self, real_renew(self, SETTINGS_EXIT)))
     _session(m, True)
     del events[:]
     _close(m.rig)

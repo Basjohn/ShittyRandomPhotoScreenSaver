@@ -777,11 +777,9 @@ def test_global_custom_resolves_undocked_and_never_follows_media() -> None:
     assert (placement.authored, placement.docked_to) == (False, "none")
     assert binding.install_authored_layout(host, owner, install_observer=True) is False
     assert host.presenter.observer is None and owner.origin is None
-    assert binding.project_base_authored_origin() is True
-    resting = owner.origin
     _move_media(host, 900.0, 300.0)
     assert binding.install_authored_layout(host, owner, install_observer=False) is False
-    assert owner.origin == resting
+    assert owner.origin is None
 
 
 @pytest.mark.parametrize("docked", (True, False), ids=("docked", "undocked"))

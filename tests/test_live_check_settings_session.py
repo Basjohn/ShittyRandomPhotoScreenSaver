@@ -261,7 +261,7 @@ def _mixed_gc_events(cycles):
             events.extend([{"event": "reveal_freeze_edge", "session_open": True, "at": 1.0},
                            {"event": "freeze", "result": True, "session_open": True, "phase": "closing", "at": 1.1}])
         else:
-            events.append({"event": "collect_closed_settings_session", "ms": 5.0, "session_open": True})
+            events.append({"event": "collect_renewed_generation", "ms": 5.0, "session_open": True})
         events.append({"event": "cycle_complete", "index": index})
     return events
 
@@ -303,11 +303,11 @@ def test_mixed_rebuild_gc_exclusion_cannot_hide_open_gc_or_kept_close_faults(fau
         state["gc_slow_collections"][0]["phase"] = "open"
     elif fault == "kept-close-too-slow":
         from tools.live_check_settings_session import CLOSE_COLLECTION_LIMIT_MS
-        next(event for event in events if event["event"] == "collect_closed_settings_session")["ms"] = CLOSE_COLLECTION_LIMIT_MS
+        next(event for event in events if event["event"] == "collect_renewed_generation")["ms"] = CLOSE_COLLECTION_LIMIT_MS
     elif fault == "missing-kept-collection":
-        events.remove(next(event for event in events if event["event"] == "collect_closed_settings_session"))
+        events.remove(next(event for event in events if event["event"] == "collect_renewed_generation"))
     elif fault == "all-collections-missing":
-        events[:] = [event for event in events if event["event"] != "collect_closed_settings_session"]
+        events[:] = [event for event in events if event["event"] != "collect_renewed_generation"]
     else:
         events[close + 1]["generation"] = "wrong-dialog"
     result = analyse_settings_session(state, spec=parse_settings_session("mix=1,still=0"), returncode=0,
@@ -426,7 +426,7 @@ def test_a_stale_first_frame_after_resume_fails_a1():
 
 
 def _with_exit_fade_out(cycles, *, stale_until_ms, finished_ms=600):
-    """Each close fades the old layer out (``fade_out_for_settings_exit``): the parked Visualizer's old revision is drawn
+    """Each close fades the old layer out (``RenewalFades.start_fade_out``): the parked Visualizer's old revision is drawn
     from the close until ``stale_until_ms`` after it, the fade-out's end is noted at ``finished_ms``."""
     events = _events(cycles)
     for cycle in cycles:
@@ -779,7 +779,7 @@ def _kept_close_collections(cycles, *, ms, ends_after_reveal=False):
         reveal = start + 10 * MS if ends_after_reveal else close + 1_200 * MS
         cycle["exit_fade_out"] = [{"edge": "start", "perf_ns": close + 25 * MS}, {"edge": "finished", "perf_ns": fade_end}]
         cycle["exit_reveal"] = [{"edge": "start", "perf_ns": reveal}]
-        events.append({"event": "collect_closed_settings_session", "at": 1.0, "ms": ms, "session_open": True,
+        events.append({"event": "collect_renewed_generation", "at": 1.0, "ms": ms, "session_open": True,
                        "perf_ns": start, "end_perf_ns": end})
     return events
 

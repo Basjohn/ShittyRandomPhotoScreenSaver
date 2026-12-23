@@ -522,9 +522,9 @@ def test_negative_control_a_swallowed_refusal_keeps_the_old_presence_under_the_s
     m.monkeypatch.setattr(QuickDisplayPresenter, "retire_live_family_widget", lambda self, widget_id: True)
     real = type(m.manager).renew_live_presentation
 
-    def _swallowing(self):
+    def _swallowing(self, fade):
         try:
-            return real(self)          # the retirement that kept the old instances makes the readmission refuse
+            return real(self, fade)          # the retirement that kept the old instances makes the readmission refuse
         except Exception:
             return ()
 
@@ -599,7 +599,7 @@ def test_a_family_presence_close_thaws_first_collects_once_after_the_retire_and_
     events: list = []
     m.monkeypatch.setattr(m.rig.engine, "_gc_policy",
                           SimpleNamespace(thaw_for_runtime_retirement=lambda: events.append("thaw") or True,
-                                          collect_closed_settings_session=lambda: events.append("collect"),
+                                          collect_renewed_generation=lambda: events.append("collect"),
                                           freeze_stable_generation=lambda: events.append("freeze") or True),
                           raising=False)
     from rendering.quick.display_presenter import QuickDisplayPresenter

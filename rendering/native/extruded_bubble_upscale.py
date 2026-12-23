@@ -143,21 +143,19 @@ def content_rule() -> str:
 def jitter_members() -> tuple[tuple[str, int, int, int], ...]:
     """The upscale step's jitter entries: every scene program's own projection (floats 8 and 9, its column 2: ndc =
     P0 x / -z - P8, so minus the jitter) and lens shift (floats 0 and 1: a ray's ndc is the pixel's less it, so plus),
-    read from the packs' blocks (the probe's are not drawn into a scaled target). Raster and rays move together.
+    named by the programs' own blocks (the probe's are not drawn into a scaled target). Raster and rays move together.
+    Never read from ``shader_files``' texts: they take well over a second to make, which held the GUI thread at the mode's
+    first picture (23 Dec); the test holds the two together.
 
     Never last frame's (``prev_``): the motion pass is drawn into a scaled target too, and with its previous projection
     jittered every motion vector carried this frame's jitter, so the upscaler read its history from a place that moved
     each frame and it never settled (22 Dec)."""
-    import re
+    from rendering.native.extruded_bubble_shaders import HABITAT, PROGRAMS, block_members, member_name
 
-    from rendering.native.extruded_bubble_shaders import shader_files as scene_files
-
-    names: set[str] = set()
-    for text in scene_files().values():
-        names.update(re.findall(r"\b(\w+_u_projection|\w+_u_lens_shift)\b", text))
-    scene = tuple((name, 8, 9, -1) if name.endswith("_u_projection") else (name, 0, 1, 1)
-                  for name in sorted(names) if not name.startswith(("probe_", "prev_")))
-    return scene
+    names = {member_name(program, member) for program in (*PROGRAMS, HABITAT) for member in block_members(program)
+             if member in ("uProjection", "uLensShift")}
+    return tuple((name, 8, 9, -1) if name.endswith("_u_projection") else (name, 0, 1, 1)
+                 for name in sorted(names) if not name.startswith(("probe_", "prev_")))
 
 
 def shader_files() -> dict[str, str]:

@@ -398,6 +398,12 @@ CONTRACTS: dict[str, dict[str, int]] = {
     # Visualizer section beside them is the stored one, which the memo knows by identity.
     "style_override_edit": dict(normalisations=1, shared_passes=0, own_passes=0, other_passes=0, model_builds=0,
                                 model_kwargs=0, section_copies=0),
+    # A layout slot's load up to its first fade: the key press (the slot laid over the stored root, one write) and the
+    # reading of what it changed on screen. The slot holds the Visualizer's route, never a mode's own values: the one
+    # section asked is remembered (a route not seen lately pays the shared slice, as a move's Save), and neither the
+    # stored root nor a section beside those the slot writes is copied.
+    "layout_slot_load": dict(normalisations=1, shared_passes=0, own_passes=0, other_passes=0, model_builds=0,
+                             model_kwargs=0, section_copies=0),
     # Every load's Visualizer migration (proposal 5), saver launches included, on a profile already current: it reads
     # the stored section and Custom cache without copying them, migrates nothing and writes nothing (the Custom
     # entry's own copy is under the floor). Measured on the frozen profiles: about 1 ms of a 12 ms load (evidence
@@ -951,6 +957,55 @@ def test_a_style_override_pays_what_its_contract_allows(tmp_path, monkeypatch, q
                 _assert_contract("style_override_edit", spent, edit.__name__)
     finally:
         page.deleteLater()
+
+
+def _slot_loads(tmp_path):
+    """A display manager over a store with two slots that differ in places, in what is on and in the Visualizer's route;
+    ``load(slot)`` is the key press and the reading of what it changed (``engine.layout_load.plan_layout_load``)."""
+    from engine.layout_load import plan_layout_load
+    from tests._display_manager_doubles import bare_display_manager
+    store = _manager(tmp_path)
+    asked = []
+    saver = bare_display_manager(
+        settings_manager=store, _runtime_generation=1, _instance_identity="slots",
+        _quick_custom_layout_owner=SimpleNamespace(is_direct=False, is_active=False, take_stored_before_write=lambda: None),
+        _layout_slot_previews=SimpleNamespace(loaded=lambda *_a: None, saved=lambda *_a: None))
+    saver.custom_layout_reload_requested.connect(lambda kind, *_rest: asked.append(kind))
+    assert saver._save_layout_slot("1")
+    route = store.get_widgets_map()["spotify_visualizer"]
+    store.set_many({"widgets.media.position": "Bottom Left", "widgets.clock.enabled": False,
+                    "widgets.spotify_visualizer.monitor": _other_route_value("monitor", route["monitor"])})
+    assert saver._save_layout_slot("2")
+
+    def load(slot):
+        assert saver._load_layout_slot(slot) and asked.pop() == "slot_load"
+        plan, refusal = plan_layout_load(saver)
+        saver.layout_shown = None
+        return plan, refusal
+    return store, load
+
+
+@pytest.mark.parametrize("control", (None, "shared_pass", "other_pass", "section_copy", "whole_root_copy"))
+def test_a_layout_slots_load_pays_what_its_contract_allows(tmp_path, monkeypatch, qt_app, one_more_pass,
+                                                           one_more_section_copy, memo_off, control):
+    store, load = _slot_loads(tmp_path)
+    for slot in ("1", "2"):
+        plan, refusal = load(slot)
+        assert plan is not None and refusal == ""
+    costs = cost_counters.install(monkeypatch, _floor(store))
+    if control == "whole_root_copy":                    # as the load read its map before: a copy of the stored root
+        monkeypatch.setattr(SettingsManager, "peek_store_key", lambda self, key: self.get_widgets_map())
+        kinds = ("section_copies",)
+    else:
+        kinds = _control(control, one_more_pass, one_more_section_copy, memo_off) if control else ()
+    for slot in ("1", "2"):
+        before = costs.snapshot()
+        load(slot)
+        spent = costs.since(before)
+        if control:
+            assert _breaks("layout_slot_load", spent, kinds), (slot, spent)
+        else:
+            _assert_contract("layout_slot_load", spent, slot)
 
 
 _FROZEN = Path(__file__).resolve().parent / "fixtures" / "visualizer_frozen_settings"

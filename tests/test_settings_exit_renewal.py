@@ -22,6 +22,9 @@ from types import SimpleNamespace
 
 import pytest
 
+from engine import presentation_renewal
+from engine.renewal_fades import RenewalFades
+from tests._display_manager_doubles import settings_exit_lengths
 from engine import settings_session as s
 from widgets.spotify_visualizer.visualizer_park import PARK_REASON_SETTINGS_SESSION
 from tests.test_settings_live_edit_l2c import _deliver, real_rig  # noqa: F401  (fixtures)
@@ -76,7 +79,7 @@ def test_negative_control_without_the_renewal_an_exit_that_changed_nothing_keeps
 
     real = live.apply_live_appearance
     m.monkeypatch.setattr(live, "apply_live_appearance",
-                          lambda manager, plan, resume, *, renew=False: real(manager, plan, resume))
+                          lambda manager, plan, resume, *, renew=None: real(manager, plan, resume))
     before = _presentations(m)
     _visit(m)
     assert m.rig.stops == []
@@ -182,29 +185,29 @@ def _held_reveal(m):
     from engine import display_manager as dm
     from rendering.quick.startup_reveal import QUICK_STARTUP_REVEAL_DELAY_MS, QUICK_STARTUP_REVEAL_DURATION_MS
 
-    m.monkeypatch.setattr(dm, "SETTINGS_EXIT_REVEAL_DELAY_MS", QUICK_STARTUP_REVEAL_DELAY_MS)
-    m.monkeypatch.setattr(dm, "SETTINGS_EXIT_REVEAL_DURATION_MS", QUICK_STARTUP_REVEAL_DURATION_MS)
-    m.monkeypatch.setattr(dm, "SETTINGS_EXIT_PAUSED_LIFT_MS", LIFT_MS)
-    real_reveal = dm.DisplayManager._start_settings_exit_reveal
-    real_lift = dm.DisplayManager._start_settings_exit_paused_lift
+    settings_exit_lengths(m.monkeypatch, hold_ms=QUICK_STARTUP_REVEAL_DELAY_MS)
+    settings_exit_lengths(m.monkeypatch, fade_in_ms=QUICK_STARTUP_REVEAL_DURATION_MS)
+    settings_exit_lengths(m.monkeypatch, paused_lift_ms=LIFT_MS)
+    real_reveal = RenewalFades.start_reveal
+    real_lift = RenewalFades.start_paused_lift
 
     def start_paused(self):
         real_reveal(self)
-        if self._settings_exit_reveal is not None:
-            self._settings_exit_reveal._timeline.pause()
+        if self._reveal is not None:
+            self._reveal._timeline.pause()
 
     def lift_paused(self, *, delay_ms):
         real_lift(self, delay_ms=delay_ms)
-        if self._settings_exit_reveal is not None:
-            self._settings_exit_reveal._timeline.pause()
+        if self._reveal is not None:
+            self._reveal._timeline.pause()
 
-    m.monkeypatch.setattr(dm.DisplayManager, "_start_settings_exit_reveal", start_paused)
-    m.monkeypatch.setattr(dm.DisplayManager, "_start_settings_exit_paused_lift", lift_paused, raising=False)
+    m.monkeypatch.setattr(RenewalFades, "start_reveal", start_paused)
+    m.monkeypatch.setattr(RenewalFades, "start_paused_lift", lift_paused, raising=False)
     return QUICK_STARTUP_REVEAL_DELAY_MS, QUICK_STARTUP_REVEAL_DURATION_MS
 
 
 def _step(m, ms):
-    m.manager._settings_exit_reveal._timeline.setCurrentTime(int(ms))
+    m.manager.renewal_fades._reveal._timeline.setCurrentTime(int(ms))
 
 
 def test_the_gates_close_before_the_first_retirement_and_open_after_the_unpark(frig):
@@ -221,26 +224,26 @@ def test_the_gates_close_before_the_first_retirement_and_open_after_the_unpark(f
 
 
 #: The product's fade-out length, read before any fixture replaces it (``real_rig`` makes it immediate).
-from engine import display_manager as _dm  # noqa: E402
+from engine import renewal_fades  # noqa: E402
 
-FADE_OUT_MS = _dm.SETTINGS_EXIT_FADE_OUT_MS
-LIFT_MS = _dm.SETTINGS_EXIT_PAUSED_LIFT_MS          # the product's, read before any rig zeroes the fades
+FADE_OUT_MS = renewal_fades.SETTINGS_EXIT.fade_out_ms
+LIFT_MS = renewal_fades.SETTINGS_EXIT.paused_lift_ms          # the product's, read before any rig zeroes the fades
 
 
 def _held_fade_out(m):
     """The close's fade-out of the old layer at its real length, paused as it starts so the test steps it."""
     from engine import display_manager as dm
 
-    m.monkeypatch.setattr(dm, "SETTINGS_EXIT_FADE_OUT_MS", FADE_OUT_MS)
-    real = dm.DisplayManager.fade_out_for_settings_exit
+    settings_exit_lengths(m.monkeypatch, fade_out_ms=FADE_OUT_MS)
+    real = RenewalFades.start_fade_out
 
-    def start_paused(self, on_faded):
-        started = real(self, on_faded)
-        if started and self._settings_exit_fade_out is not None:
-            self._settings_exit_fade_out._timeline.pause()
+    def start_paused(self, fade, on_faded):
+        started = real(self, fade, on_faded)
+        if started and self._fade_out is not None:
+            self._fade_out._timeline.pause()
         return started
 
-    m.monkeypatch.setattr(dm.DisplayManager, "fade_out_for_settings_exit", start_paused)
+    m.monkeypatch.setattr(RenewalFades, "start_fade_out", start_paused)
 
 
 def _gates_before_the_renewal(events):
@@ -257,7 +260,7 @@ def test_the_old_layer_fades_out_behind_the_held_dim_before_anything_is_renewed(
     _held_fade_out(m)
     events = _record_order(m)
     _visit(m)
-    fade = m.manager._settings_exit_fade_out
+    fade = m.manager.renewal_fades._fade_out
     session = m.rig.engine._settings_session
     assert fade is not None and fade.is_started and session is not None and session.state == s.CLOSING
     assert not [e for e in events if e[0] == "retire"] and _gates(m) == {1.0} and _paused(m) == {1.0}
@@ -278,7 +281,7 @@ def test_negative_control_without_the_fade_out_the_old_layer_drops_in_one_step(f
 
     m = frig
     _startup_revealed(m)
-    m.monkeypatch.setattr(DisplayManager, "fade_out_for_settings_exit", lambda self, on_faded: False)
+    m.monkeypatch.setattr(RenewalFades, "start_fade_out", lambda self, fade, on_faded: False)
     events = _record_order(m)
     _visit(m)
     assert _gates_before_the_renewal(events) == [0.0]                    # the visible step the fade-out removes
@@ -294,7 +297,7 @@ def test_the_displays_input_is_held_while_the_old_layer_fades_out(frig):
     _visit(m)
     sent = sum(_exit_gestures(unit.runtime.window) for unit in m.manager.displays)
     assert exits == [] and m.manager._settings_input_hold.held == sent
-    m.manager._settings_exit_fade_out._timeline.setCurrentTime(FADE_OUT_MS)
+    m.manager.renewal_fades._fade_out._timeline.setCurrentTime(FADE_OUT_MS)
     assert m.manager._settings_input_hold is None and m.rig.stops == []
 
 
@@ -306,11 +309,11 @@ def test_a_process_exit_during_the_fade_out_renews_nothing(frig):
     _held_fade_out(m)
     events = _record_order(m)
     _visit(m)
-    fade = m.manager._settings_exit_fade_out
+    fade = m.manager.renewal_fades._fade_out
     s.abort_session(m.rig.engine)
     fade._timeline.setCurrentTime(FADE_OUT_MS)
     assert not [e for e in events if e[0] == "retire"] and m.rig.stops == []
-    assert m.manager._settings_exit_fade_out is None and m.manager._settings_input_hold is None
+    assert m.manager.renewal_fades._fade_out is None and m.manager._settings_input_hold is None
 
 
 def test_a_running_fade_out_ends_with_the_managers_cleanup(frig):
@@ -320,12 +323,12 @@ def test_a_running_fade_out_ends_with_the_managers_cleanup(frig):
     _startup_revealed(m)
     _held_fade_out(m)
     _visit(m)
-    fade = m.manager._settings_exit_fade_out
+    fade = m.manager.renewal_fades._fade_out
     finished: list = []
     fade.completed.connect(lambda *_: finished.append(True))
     s.abort_session(m.rig.engine)
     _retire_manager(m.app, m.manager)
-    assert m.manager._settings_exit_fade_out is None and m.manager._settings_input_hold is None
+    assert m.manager.renewal_fades._fade_out is None and m.manager._settings_input_hold is None
     import shiboken6
     if shiboken6.isValid(fade) and shiboken6.isValid(fade._timeline):
         fade._timeline.setCurrentTime(FADE_OUT_MS)
@@ -337,7 +340,7 @@ def test_the_renewed_widgets_are_admitted_behind_the_closed_gate(frig):
 
     m = frig
     _startup_revealed(m)
-    m.monkeypatch.setattr(DisplayManager, "_start_settings_exit_reveal", lambda self: None)
+    m.monkeypatch.setattr(RenewalFades, "start_reveal", lambda self: None)
     _visit(m)
     assert m.rig.stops == [] and _gates(m) == {0.0} and _paused(m) == {1.0}
 
@@ -347,10 +350,10 @@ def test_negative_control_without_the_gate_close_the_renewed_widgets_show_at_onc
 
     m = frig
     _startup_revealed(m)
-    m.monkeypatch.setattr(DisplayManager, "_close_gates_for_renewal",
-                          lambda self: setattr(self, "_settings_exit_reveal_pending", True))
-    m.monkeypatch.setattr(DisplayManager, "fade_out_for_settings_exit", lambda self, on_faded: False)
-    m.monkeypatch.setattr(DisplayManager, "_start_settings_exit_reveal", lambda self: None)
+    m.monkeypatch.setattr(RenewalFades, "close_gates",
+                          lambda self, fade: setattr(self, "_pending", True))
+    m.monkeypatch.setattr(RenewalFades, "start_fade_out", lambda self, fade, on_faded: False)
+    m.monkeypatch.setattr(RenewalFades, "start_reveal", lambda self: None)
     _visit(m)
     assert m.rig.stops == [] and _gates(m) == {1.0}
 
@@ -367,7 +370,7 @@ def test_the_exit_reveal_holds_opens_every_gate_behind_paused_then_lifts_paused(
     events: list = []
     _gc_policy(m, events)
     _visit(m)
-    assert m.rig.stops == [] and m.manager._settings_exit_reveal is not None
+    assert m.rig.stops == [] and m.manager.renewal_fades._reveal is not None
     assert _gates(m) == {0.0} and _paused(m) == {1.0}            # the renewed layer waits behind PAUSED
     _step(m, hold - 1)
     assert _gates(m) == {0.0} and _paused(m) == {1.0}            # the hold: nothing fades while the exit's work runs
@@ -376,14 +379,14 @@ def test_the_exit_reveal_holds_opens_every_gate_behind_paused_then_lifts_paused(
     assert 0.0 < gate < 1.0 and _paused(m) == {1.0}              # the widgets fade in behind the held dim
     _step(m, hold + length)
     assert _gates(m) == {1.0} and _paused(m) == {1.0}            # all in, PAUSED still at full
-    assert ("freeze",) not in events and m.manager._settings_exit_reveal is not None    # the lift is the reveal now
-    lift = dm.SETTINGS_EXIT_PAUSED_LIFT_MS
+    assert ("freeze",) not in events and m.manager.renewal_fades._reveal is not None    # the lift is the reveal now
+    lift = renewal_fades.SETTINGS_EXIT.paused_lift_ms
     _step(m, lift // 2)
     (paused,) = _paused(m)
     assert 0.0 < paused < 1.0 and _gates(m) == {1.0}
     assert ("freeze",) not in events                             # no freeze lands inside the lift
     _step(m, lift)
-    assert _gates(m) == {1.0} and _paused(m) == {0.0} and m.manager._settings_exit_reveal is None
+    assert _gates(m) == {1.0} and _paused(m) == {0.0} and m.manager.renewal_fades._reveal is None
     assert events[-1] == ("freeze",)
 
 
@@ -395,11 +398,11 @@ def test_a_session_reopened_while_paused_lifts_brings_paused_back_from_where_it_
     hold, length = _held_reveal(m)
     _visit(m)
     _step(m, hold + length)
-    _step(m, dm.SETTINGS_EXIT_PAUSED_LIFT_MS // 2)
+    _step(m, renewal_fades.SETTINGS_EXIT.paused_lift_ms // 2)
     (lifting,) = _paused(m)
-    assert 0.0 < lifting < 1.0 and m.manager._settings_exit_reveal is not None     # mid-lift
+    assert 0.0 < lifting < 1.0 and m.manager.renewal_fades._reveal is not None     # mid-lift
     m.rig.open()
-    assert m.manager._settings_exit_reveal is None and _gates(m) == {1.0}
+    assert m.manager.renewal_fades._reveal is None and _gates(m) == {1.0}
     assert _paused(m) == {1.0}                                    # back up for the reopened session
     _close(m.rig)
     assert m.rig.stops == []
@@ -413,13 +416,13 @@ def test_a_manager_retired_while_the_gates_open_still_runs_the_reveals_callbacks
     hold, length = _held_reveal(m)
     ran: list = []
     _visit(m)
-    assert m.manager.call_after_settings_exit_reveal(lambda: ran.append(True)) is True
+    assert m.manager.renewal_fades.call_after_reveal(lambda: ran.append(True)) is True
     m.manager._retired = True
     try:
         _step(m, hold + length)
     finally:
         m.manager._retired = False                              # the rig's own teardown retires it for real
-    assert ran == [True] and m.manager._settings_exit_reveal is None
+    assert ran == [True] and m.manager.renewal_fades._reveal is None
 
 
 def test_a_session_reopened_during_the_exit_reveal_opens_the_gates_and_brings_paused_back(frig):
@@ -433,14 +436,14 @@ def test_a_session_reopened_during_the_exit_reveal_opens_the_gates_and_brings_pa
     _visit(m)
     _step(m, hold + length // 2)
     m.rig.open()
-    assert m.manager._settings_exit_reveal is None
+    assert m.manager.renewal_fades._reveal is None
     assert _gates(m) == {1.0} and _paused(m) == {1.0}            # no widget left part-faded; PAUSED back up
     # The cancelled reveal's freeze meets the open session: skipped and recorded, retried by the next close.
     assert ("freeze",) not in events and m.rig.engine._reveal_freeze_skipped_for_session is True
     _close(m.rig)
     assert m.rig.stops == []
     _step(m, hold + length)
-    _step(m, dm.SETTINGS_EXIT_PAUSED_LIFT_MS)
+    _step(m, renewal_fades.SETTINGS_EXIT.paused_lift_ms)
     assert events[-1] == ("freeze",) and _gates(m) == {1.0} and _paused(m) == {0.0}
 
 
@@ -487,7 +490,7 @@ def _gc_policy(m, events, *, frozen=True):
         return frozen
 
     policy = SimpleNamespace(thaw_for_runtime_retirement=thaw,
-                             collect_closed_settings_session=lambda: events.append(("collect",)) or 0,
+                             collect_renewed_generation=lambda: events.append(("collect",)) or 0,
                              freeze_stable_generation=lambda: events.append(("freeze",)) or True)
     m.monkeypatch.setattr(m.rig.engine, "_gc_policy", policy)
 
@@ -518,7 +521,7 @@ def test_negative_control_without_the_thaw_the_frozen_generation_is_never_frozen
     m = frig
     events: list = []
     _gc_policy(m, events)
-    monkeypatch.setattr(s, "_thaw_for_the_renewal", lambda engine: False)
+    monkeypatch.setattr(presentation_renewal, "thaw_before_the_renewal", lambda engine: False)
     _visit(m)
     assert m.rig.stops == [] and ("freeze",) not in events
 
@@ -563,7 +566,7 @@ def _refuse_the_second_displays_renewal(m, thread_manager):
     renewed = [first.presenter.presentation_for_widget_id(widget_id) for widget_id in first.presenter.bound_widget_ids]
     renewed = [p for p in renewed if p is not None and hasattr(p.model, "is_active")]
     assert renewed and all(p.model.is_active for p in renewed)
-    assert m.manager._settings_exit_reveal_pending and _gates(m) == {0.0}       # refused behind the closed gate
+    assert m.manager.renewal_fades._pending and _gates(m) == {0.0}       # refused behind the closed gate
     return renewed
 
 
@@ -578,7 +581,7 @@ def test_a_refused_renewal_leaves_nothing_running_after_the_real_teardown(frig, 
     qtbot.waitUntil(lambda: not m.manager._retiring_quick_units, timeout=3000)
     assert m.manager.displays == [] and not any(p.model.is_active for p in renewed)
     m.manager.finish_live_presence(())                  # a late presence stage of the refused close
-    assert m.manager._settings_exit_reveal is None and m.manager._settings_exit_fade_out is None
+    assert m.manager.renewal_fades._reveal is None and m.manager.renewal_fades._fade_out is None
 
 
 def test_negative_control_without_the_cleanups_cancel_the_refused_renewals_reveal_starts_on_torn_down_displays(
@@ -591,15 +594,15 @@ def test_negative_control_without_the_cleanups_cancel_the_refused_renewals_revea
     _startup_revealed(m)
     _held_reveal(m)
     _refuse_the_second_displays_renewal(m, thread_manager)
-    m.monkeypatch.setattr(DisplayManager, "_cancel_settings_exit_reveal", lambda self, *, open_gates: None)
+    m.monkeypatch.setattr(RenewalFades, "end", lambda self: None)
     m.manager.cleanup()
     qtbot.waitUntil(lambda: not m.manager._retiring_quick_units, timeout=3000)
     m.manager.finish_live_presence(())
-    reveal = m.manager._settings_exit_reveal
+    reveal = m.manager.renewal_fades._reveal
     assert reveal is not None
     reveal.cancel()
     reveal.deleteLater()
-    m.manager._settings_exit_reveal = None
+    m.manager.renewal_fades._reveal = None
 
 
 def test_a_refusal_after_the_thaw_leaves_the_freeze_to_the_replacement(frig):
@@ -847,9 +850,9 @@ def test_negative_control_without_the_gate_close_the_takeovers_uncover_fades_old
     expanded, capable = _expanded_start(m, monkeypatch)
     _startup_revealed(m)
     capable["value"] = False
-    monkeypatch.setattr(DisplayManager, "_close_gates_for_renewal",
-                        lambda self: setattr(self, "_settings_exit_reveal_pending", True))
-    monkeypatch.setattr(DisplayManager, "fade_out_for_settings_exit", lambda self, on_faded: False)
+    monkeypatch.setattr(RenewalFades, "close_gates",
+                        lambda self, fade: setattr(self, "_pending", True))
+    monkeypatch.setattr(RenewalFades, "start_fade_out", lambda self, fade, on_faded: False)
     changes = _record_cover_changes(m, monkeypatch)
     _visit(m)
     assert changes[id(expanded.runtime.scene_controller)] == [(False, 0.25, 1.0)]
@@ -866,15 +869,15 @@ def test_negative_control_without_the_gate_close_the_takeovers_uncover_fades_old
 def _finish_the_reveal(m, hold, length):
     """Steps whichever phase runs to its end, then the lift (a step past a phase's length ends it)."""
     for _phase in range(2):
-        if m.manager._settings_exit_reveal is not None:
+        if m.manager.renewal_fades._reveal is not None:
             _step(m, hold + length + LIFT_MS)
-    assert m.manager._settings_exit_reveal is None
+    assert m.manager.renewal_fades._reveal is None
 
 
 def _settled(m):
     """The gate: every lane shown, PAUSED down, no exit work left running, no rebuild."""
     assert m.rig.stops == [] and _gates(m) == {1.0} and _paused(m) == {0.0}
-    assert m.manager._settings_exit_reveal is None and m.manager._settings_exit_fade_out is None
+    assert m.manager.renewal_fades._reveal is None and m.manager.renewal_fades._fade_out is None
 
 
 def test_a_request_during_the_fade_out_is_kept_and_opens_settings_once_the_renewal_is_done(frig, monkeypatch):
@@ -895,20 +898,20 @@ def test_a_request_during_the_fade_out_is_kept_and_opens_settings_once_the_renew
     monkeypatch.setattr(engine_handlers, "request_settings_requested",
                         lambda engine, *, target="": replayed.append(target))
     _visit(m)
-    fade = m.manager._settings_exit_fade_out
+    fade = m.manager.renewal_fades._fade_out
     m.rig.open()                                                    # the press during the fade-out
-    assert m.manager._settings_exit_fade_out is fade and m.rig.engine._settings_request_after_close == ""
+    assert m.manager.renewal_fades._fade_out is fade and m.rig.engine._settings_request_after_close == ""
     assert replayed == [] and not [e for e in events if e[0] == "retire"]
     fade._timeline.setCurrentTime(FADE_OUT_MS)
     first = [e for e in events if e[0] == "retire"]
     assert len(first) == bound and replayed == [""]                # renewed once, replayed once
-    assert m.manager._settings_exit_reveal is not None             # the renewal's reveal has started
+    assert m.manager.renewal_fades._reveal is not None             # the renewal's reveal has started
     m.rig.open()                                                    # the replayed request lands
     m.rig.drain()
-    assert m.manager._settings_exit_reveal is None and _gates(m) == {1.0} and _paused(m) == {1.0}
+    assert m.manager.renewal_fades._reveal is None and _gates(m) == {1.0} and _paused(m) == {1.0}
     assert ("freeze",) not in events                                # never while a session is open
     _close(m.rig)
-    m.manager._settings_exit_fade_out._timeline.setCurrentTime(FADE_OUT_MS)
+    m.manager.renewal_fades._fade_out._timeline.setCurrentTime(FADE_OUT_MS)
     assert ("freeze",) not in events                                # not inside the reveal either
     _finish_the_reveal(m, hold, length)
     _settled(m)
@@ -929,7 +932,7 @@ def test_display_power_off_during_the_reveal_lets_it_finish_behind_the_dark_disp
         _step(m, hold + length)
         _step(m, LIFT_MS // 2)
     m.manager.set_display_power(False, generation=1)
-    assert m.manager._settings_exit_reveal is not None             # not cancelled, not snapped
+    assert m.manager.renewal_fades._reveal is not None             # not cancelled, not snapped
     _finish_the_reveal(m, hold, length)
     _settled(m)
     m.manager.set_display_power(True, generation=2)
@@ -951,7 +954,7 @@ def test_display_power_off_during_the_fade_out_renews_an_owner_parked_until_powe
     _held_fade_out(m)
     _visit(m)
     m.manager.set_display_power(False, generation=1)
-    m.manager._settings_exit_fade_out._timeline.setCurrentTime(FADE_OUT_MS)
+    m.manager.renewal_fades._fade_out._timeline.setCurrentTime(FADE_OUT_MS)
     new = _running(m)
     assert m.rig.stops == [] and new is not None and new is not old
     assert new.park_reasons == frozenset({PARK_REASON_DISPLAY_POWER}) and new.is_unparked is False
@@ -972,7 +975,7 @@ def test_negative_control_an_owner_that_ignores_the_power_edge_runs_behind_the_d
     _visit(m)
     m.manager.set_display_power(False, generation=1)
     monkeypatch.setattr(QuickDisplayVisualizerOwner, "set_display_power", lambda self, on: False)
-    m.manager._settings_exit_fade_out._timeline.setCurrentTime(FADE_OUT_MS)
+    m.manager.renewal_fades._fade_out._timeline.setCurrentTime(FADE_OUT_MS)
     assert _running(m).park_reasons == frozenset() and _running(m).is_unparked is True
 
 
@@ -1047,7 +1050,7 @@ def test_the_freeze_after_the_renewal_is_fenced_to_its_generation(frig):
     events: list = []
     _gc_policy(m, events)
     engine = m.rig.engine
-    s._freeze_after_the_renewal(engine, m.manager)
+    presentation_renewal.freeze_after_the_reveal(engine, m.manager)
     engine.display_manager = SimpleNamespace()                       # replaced before the fade ended
     try:
         m.rig.drain()
@@ -1062,7 +1065,7 @@ def test_an_engine_not_running_at_the_fade_end_records_the_skip_for_the_next_clo
     _gc_policy(m, events)
     engine = m.rig.engine
     engine._reveal_freeze_skipped_for_session = False
-    s._freeze_after_the_renewal(engine, m.manager)
+    presentation_renewal.freeze_after_the_reveal(engine, m.manager)
     monkeypatch.setattr(engine, "_get_state", lambda: SimpleNamespace(name="PAUSED"))
     m.rig.drain()
     assert ("freeze",) not in events and engine._reveal_freeze_skipped_for_session is True

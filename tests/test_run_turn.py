@@ -217,6 +217,27 @@ def test_the_command_runs_once_with_its_exit_code_and_its_temp_off_the_system_dr
     assert len(head.split(",")) == len(line.split(",")) and line.endswith(",7,mine")
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows' own graphics priorities")
+@pytest.mark.parametrize("alone, expected", [(False, 0), (True, 2)], ids=["beside others", "timing alone"])
+def test_a_helpers_programs_come_last_on_the_graphics_card(tmp_path, alone, expected):
+    """0 is the lowest class and 2 the ordinary one, which a run that times the card keeps."""
+    note = tmp_path / "note.txt"
+    code = f"""
+import ctypes, time
+from ctypes import wintypes
+graphics, kernel = ctypes.WinDLL("gdi32"), ctypes.WinDLL("kernel32")
+kernel.GetCurrentProcess.restype = wintypes.HANDLE
+graphics.D3DKMTGetProcessSchedulingPriorityClass.argtypes = [wintypes.HANDLE, ctypes.POINTER(ctypes.c_int)]
+held, until = ctypes.c_int(-1), time.monotonic() + 3.0
+while held.value != 0 and time.monotonic() < until:
+    time.sleep(0.05)
+    graphics.D3DKMTGetProcessSchedulingPriorityClass(kernel.GetCurrentProcess(), ctypes.byref(held))
+open({str(note)!r}, "w").write(str(held.value))
+"""
+    assert run_turn.run([sys.executable, "-c", code], turns=_turns(tmp_path), what="mine", minutes=0.1, alone=alone) == 0
+    assert note.read_text() == str(expected)
+
+
 def test_without_a_turn_nothing_runs(tmp_path):
     note = tmp_path / "note.txt"
     code = f"open({str(note)!r},'w')"

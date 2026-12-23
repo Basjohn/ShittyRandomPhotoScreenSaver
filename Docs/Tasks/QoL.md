@@ -214,11 +214,10 @@ Guided Setup follow-ups and a theme catalogue release question.
     every preset that is new since the last release's tag.
   - Upload: `gh` 2.99 attaches a picture to an issue or pull request, not to a release; whether that address works in
     release notes needs one test. Nothing is uploaded without the operator's yes.
-- [ ] **A layout load keeps the windows (operator, 23 Dec):** "do our layout loads require full rebuilds or are partial
+- [~] **A layout load keeps the windows (operator, 23 Dec):** "do our layout loads require full rebuilds or are partial
       rebuilds vaible like we do for many other things (the fade out and fade in)?" and "Go for it if it seems viable
-      but after your current more important work". Owner: the lead, after ABI 88 is in main.
-  - **Today:** `DisplayManager._load_layout_slot` writes the slot into the store and asks for the full rebuild
-    (`request_kind="slot_load"`): every window, the wallpaper and every widget go and come again.
+      but after your current more important work". Owner: the lead.
+  - **Before:** a load was the full rebuild: every window, the wallpaper and every widget went and came again.
   - **Viable, measured on the operator's own nine slots (a backup of 23 Dec, read only):** the rules that judge a
     Settings close (`engine/settings_live_apply.py::classify_changes`) accept every change in 70 of the 72 switches from
     one slot to another, in both profiles; the other two change nothing. Widgets that turn on or off are named there
@@ -227,10 +226,40 @@ Guided Setup follow-ups and a theme catalogue release question.
     its order: widgets fade out, are renewed from the store, fade in. No PAUSED dim, no Settings session: what both
     share becomes one owner, never a copy. The windows, the wallpaper, a running transition and the data services stay.
     What the classifier refuses, or a renewal that fails, takes today's full rebuild, logged with its reason.
-  - **Step 2:** a widget shown before and after is not renewed: it stays with its data and moves to its new place. Of
-    about ten widgets on in both slots, six to seven have an unchanged section. The Visualizer stays when its mode,
-    preset and display do.
-  - **Same way for Edit's Save** when it asks for a reload (`save_continue`), if the same rules accept it.
+  - **Step 1's shape (lead, 23 Dec):**
+    - `engine/renewal_fades.py`, `RenewalFades`: the one owner of the fades around a renewal, moved out of
+      `DisplayManager` (`_settings_exit_*`, `fade_out_for_settings_exit`, `_close_gates_for_renewal`,
+      `call_after_settings_exit_reveal`). `SETTINGS_EXIT` keeps its lengths; `LAYOUT_LOAD` is 350 ms out, 60 ms hold,
+      600 ms in, no PAUSED and no input hold. A further load, or one during the start-up reveal, fades on from where
+      the gates stand. A pause ends only the renewal PAUSED covers.
+    - `engine/presentation_renewal.py`: collector thaw, `apply_live_appearance(renew=<fade>)`, the one collection, the
+      freeze after the reveal: moved out of `settings_session.py`, used by both.
+    - `engine/layout_load.py`, called from `engine_handlers._admit_custom_layout_reload` for `slot_load`,
+      `save_continue` and `reset_authored` only. What changed is what the load's own write changed: the stored `widgets`
+      root is remembered before the write, and a section the write kept is the same object after it: nothing is copied,
+      and only a section that was written is compared. `classify_changes`; fade out; judge again at its end (the newest
+      slot wins); renew; the slot's picture and a kept Settings request after it. A slot already on screen fades
+      nothing. A refusal or a failure is the full rebuild, logged.
+    - `_load_layout_slot` no longer moves cards back to authored places before the fade (that path is gone);
+      `ensure_widget_monitor_bindings` runs before the snapshot, as at a start; a Settings request during the fade-out
+      is kept and replayed; Edit cannot start in it; `engine.stop` clears it.
+    - A line in `CONTRACTS` (`test_settings_visualizer_route_write_cost.py`) for the load, and an audit by someone who
+      did not build it (`Settings_Architecture.md`, "Proving a change"). The audit (23 Dec) found three faults, cured
+      with a test each: a load in the hold after a Settings close left PAUSED standing over the running saver; a kept
+      Settings request outlived the generation and could open Settings by itself later; a second load within 2.5 s of
+      the first, or a frame that arrived just after a load, lost the slot's picture. A stalled fade no longer ends in
+      one step, whichever clock the driver keeps.
+  - **Live** (23 Dec, a copy of those nine layouts, Display 1's private desktop): every load renewed in place, about
+    1.5 s from the key to the last fade. The renewal is one block on the GUI thread of 340 to 500 ms: nine widgets at 25
+    to 40 ms each, the collection 60 ms, the Visualizer 60 ms, no single cause. Nothing shows it (the layer is out)
+    unless a photo change is running, which stands still that long. A second pause of 1.2 to 1.4 s behind one load was
+    Extruded Bubble's first picture, cured for every way into the mode
+    ([R-313](../Historical_Bugs/R-313_Extruded_Bubbles_First_Picture_Made_Every_Shader_Text_On_The_GUI_Thread.md)).
+  - **Step 2:** a widget shown before and after is not renewed: it stays with its data and moves to its new place. Over
+    all pairs of the nine slots 328 of the 728 widgets a load shows stay as they are, or change only their place: the
+    block falls to about 280 ms. The Visualizer stays when its mode, preset and display do (6 of the 72 pairs). If a
+    photo change must not stand still at all: admit the rest a widget a turn of the GUI thread, behind the closed gates
+    (the longest block is then one widget), with the request pending until the last.
   - **To prove:** every slot pair from test-made slots ends equal to a fresh start's result (owners, places, z-order),
     with a control; loads in quick succession, during a transition, with an Expanded Visualizer, in Edit, with Settings
     open; no wallpaper change and no black frame; the time from the key to the last fade before and after.
@@ -289,6 +318,11 @@ Guided Setup follow-ups and a theme catalogue release question.
 - [~] **An orbit option in the Visualizer Capture Studio (operator, 18 Dec: "very nice ... when appropriate"; lower
   priority):** built 23 Dec: "Let the camera circle", offered where a mode has Auto Rotate, starts it at the capture's
   first frame as the O key does, at the mode's own speed or a chosen one (`release_media.py --orbit`).
+- [ ] **The first visualizer of a run loads only its own mode (lead, 23 Dec):** `native_schema.schema_for_mode` imports
+      every mode's record schema and, through them, its modules: 275 ms on the GUI thread at the first admission of a
+      start, and once more in the engine's process. Load the asked mode's alone; a later mode's then load on the pool
+      with its preparation (`native_route.prepare_mode`: 160 ms Extruded Bubble, 85 Neon Lake, 10 to 50 the others; none
+      of them lies on an import cycle). Measure a start before and after.
 - [ ] **Shaders prepare themselves ahead (operator, 23 Dec):** "That could be accomplished in the background or a
       visible small themed Shader Compilation step which is increasingly common nowadays. Could even compile in the
       settings menu but would need interupption and resume resilience." Before the next public release; does not hold

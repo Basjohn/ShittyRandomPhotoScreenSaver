@@ -1440,8 +1440,8 @@ rebuilding at the close are classification work for L7-a (L5-i accepted only the
   hold, with a negative control; the renewed real owner's display style, with a negative control).
 - [x] PAUSED and the dim hold until the renewed layer has faded in behind them (operator, 7 Dec: "when exiting
   settings the PAUSED+DIM should ideally last until the refade in is complete behind it"). Two phases on the start-up
-  coordinator: the hold and the gates' 2.5 s under a held PAUSED and dim, then `_start_settings_exit_paused_lift`
-  (`SETTINGS_EXIT_PAUSED_LIFT_MS`, 1.5 s: lifting the dim brightens the whole screen, which the one-phase reveal did
+  coordinator: the hold and the gates' 2.5 s under a held PAUSED and dim, then `RenewalFades.start_paused_lift`
+  (`SETTINGS_EXIT.paused_lift_ms`, 1.5 s: lifting the dim brightens the whole screen, which the one-phase reveal did
   over 2.5 s, so gentler than the open's 600 ms). The re-freeze stays at the end of the whole reveal; a reopen during
   either phase cancels it and brings PAUSED back from where it stands; a start-up reveal still waiting goes from the
   hold straight to the lift. Proof: `tests/test_settings_exit_renewal.py` (phase order stepped, PAUSED at full through
@@ -1611,15 +1611,15 @@ rebuilding at the close are classification work for L7-a (L5-i accepted only the
   (`RENEWED_GROUPS` skipped; GEOMETRY keeps only its payload/layout refresh), every kept close renews (a no-change
   visit's empty plan). Coordinated exit reveal (operator, 6 Dec, after the first cut stuttered in and out: "Fade's for
   coming back should be co-ordinated like our co-ordinator does our start ups, nice and very gentle"): the renewal
-  closes the start-up reveal gate on every display before the retirements (`_close_gates_for_renewal`; hosts and the
+  closes the start-up reveal gate on every display before the retirements (`RenewalFades.close_gates`; hosts and the
   Visualizer controller store it, so every renewed root is admitted closed and a takeover's uncover at the retirement is
-  never seen); after the unpark and the takeover's restore, `_start_settings_exit_reveal` runs the start-up's
+  never seen); after the unpark and the takeover's restore, `RenewalFades.start_reveal` runs the start-up's
   `QuickStartupRevealCoordinator` (300 ms hold, then 2.5 s InOutCubic): one scalar opens every gate behind the held
   PAUSED dim, so nothing fades while the exit's work still runs, and then PAUSED and the dim lift (operator, 7 Dec; box
   under L4). A start-up reveal still waiting for its displays keeps the gates (the exit lifts only the overlay); one
   already running is finished by the exit's reveal, which publishes its completion. A session reopened mid-reveal
   cancels it and snaps the gates open. The re-freeze runs when the reveal ends
-  (`DisplayManager.call_after_settings_exit_reveal`), as a fresh start freezes at its reveal's completion; one
+  (`RenewalFades.call_after_reveal`), as a fresh start freezes at its reveal's completion; one
   collection only (inside the park), none before the freeze (retired owners die by refcount, proven). Proof:
   `tests/test_settings_exit_renewal.py` (fresh-start equality per exit kind, weakref release without a collection, gate
   order, the stepped hold and one-scalar fade, reopen mid-reveal, start-up interplay, takeover cover changes only behind
@@ -1640,8 +1640,8 @@ rebuilding at the close are classification work for L7-a (L5-i accepted only the
   every other desktop (`use_session_route`, R-291). The exit's reveal lifts it; an unpark without a renewal (an
   abandoned open) fades it out alone; a refusal's re-park shows it again for the fallback. The close fades the old layer
   out first (operator, 6 Dec: "Fade out before the dim fades out? Gently."): after the dialog's barrier and before the
-  renewal, `DisplayManager.fade_out_for_settings_exit` runs the same coordinator over every reveal gate (the widgets and
-  the parked Visualizer; `SETTINGS_EXIT_FADE_OUT_MS`, 800 ms, operator 7 Dec: 200 ms gentler; no hold) while PAUSED
+  renewal, `RenewalFades.start_fade_out` runs the same coordinator over every reveal gate (the widgets and
+  the parked Visualizer; `SETTINGS_EXIT.fade_out_ms`, 800 ms, operator 7 Dec: 200 ms gentler; no hold) while PAUSED
   holds and the displays' input is held; the renewal then runs unseen and the exit's reveal brings the new layer in as
   the dim lifts. A process exit during it renews nothing; the manager's cleanup and a re-park end it. Proof:
   `tests/test_settings_paused_overlay.py` (edges on the real manager, the stepped fade-first open, an exit during it,

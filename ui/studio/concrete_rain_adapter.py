@@ -84,7 +84,7 @@ def build_schema() -> StudioSchema:
         raise KeyError(f"{key} is not a Concrete Rain Studio value")
 
     return StudioSchema(MODE, studio_title(MODE), LAYOUT.workspaces(props), tuple(props), admit,
-                        group_traces=(("Rain", ("Passage", "Pour", "Glitter")), ("Water", ("Waves", "Voice", "Strikes")),
+                        group_traces=(("Rain", ("Loud", "Pour", "Glitter")), ("Water", ("Waves", "Voice", "Strikes")),
                                       ("Sparks", ("Sparks",)), ("Window", ("Windows",))),
                         group_icons=tuple(LAYOUT.group_icons.items()), object_noun="Street")
 
@@ -108,7 +108,7 @@ class ConcreteRainStudioEvaluator(EngineAnswerEvaluator):
         rings = [size * max(0.0, 1.0 - age / strike_life(size))
                  for size, age in zip(map(abs, state.strikes[2::4]), state.strikes[3::4])]
         return {"sources": {}, "targets": {}, "signals": {
-            "Passage": float(state.passage), "Stir": float(state.stir), "Voice": float(state.voice), "Windows": float(state.window),
+            "Loud": min(1.0, float(state.loud)), "Stir": float(state.stir), "Voice": float(state.voice), "Windows": float(state.window),
             "Glitter": float(state.glitter), "Waves": float(next(iter(state.past), 0.0)), "Sparks": max(state.flares, default=0.0),
             "Pour": min(1.0, float(state.runoff) + float(state.surge)), "Strikes": min(1.0, max(rings, default=0.0))}}
 

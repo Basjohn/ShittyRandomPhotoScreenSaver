@@ -21,6 +21,7 @@ import numpy as np
 import pytest
 from PySide6.QtCore import QCoreApplication
 
+from tests._display_manager_doubles import settings_exit_at_once
 from engine import settings_session as s
 from rendering.quick.image_state import PresentationImage
 from tests.test_settings_session_l2_journal import _close, rig  # noqa: F401  (fixture)
@@ -211,10 +212,7 @@ def scene(composed_scene, monkeypatch):
 
     monkeypatch.setattr(dm.DisplayManager, "_fade_settings_paused", lambda self, target, *, start: None)
     monkeypatch.setattr(dm.DisplayManager, "_project_settings_paused_opacity", lambda self, opacity: None)
-    monkeypatch.setattr(dm, "SETTINGS_EXIT_REVEAL_DELAY_MS", 0)
-    monkeypatch.setattr(dm, "SETTINGS_EXIT_REVEAL_DURATION_MS", 0)
-    monkeypatch.setattr(dm, "SETTINGS_EXIT_FADE_OUT_MS", 0)
-    monkeypatch.setattr(dm, "SETTINGS_EXIT_PAUSED_LIFT_MS", 0)
+    settings_exit_at_once(monkeypatch)
     return composed_scene
 
 
