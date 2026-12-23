@@ -334,11 +334,13 @@ TEST(a_new_curve_sounds_as_if_it_had_always_been_there)
 TEST(a_slider_that_is_dragged_is_heard_all_the_way_and_never_roughly)
 {
     // One of 31 sliders goes from -12 to 12 dB in a second, in a hundred steps, over a tone that it moves. The gain before
-    // the curve stands still, so the tone's level is what the slider says.
+    // the curve stands still, so the tone's level is what the slider says. In the middle of it one song goes over into the
+    // next, and the tone goes on.
     std::vector<float> samples;
     for (int64_t i = 0; i < 6 * kSecond; ++i)
         samples.insert(samples.end(), 2, float(0.1 * std::sin(kTurn * 1000.0 * double(i) / double(kSecond))));
     const Bytes song = floatWav(48000, 2, samples);
+    const auto cut = samples.begin() + 3 * kSecond;
     const auto at = [](double gain) {
         Equalizing wish { std::vector<double>(31, 0.0), {}, -12.0 };
         wish.sliders[0] = 6.0; // it is never flat
@@ -348,17 +350,21 @@ TEST(a_slider_that_is_dragged_is_heard_all_the_way_and_never_roughly)
     const auto step = [](int i) { return -12.0 + 24.0 * double(i) / 100.0; };
     Player player(stream(SampleType::F32));
     player.sound(with(at(step(0))));
-    player.track(song, 1);
+    player.track(floatWav(48000, 2, { samples.begin(), cut }), 1);
+    player.next(floatWav(48000, 2, { cut, samples.end() }), 2, 1);
     player.send(Kind::Play);
     Numbers got = heard(player, kSecond);
     for (int i = 1; i <= 100; ++i) {
         player.sound(with(at(step(i))));
         const Numbers more = heard(player, kSecond / 100);
         got.insert(got.end(), more.begin(), more.end());
+        if (i == 70) // the engine hears of the next song while the hand still moves
+            CHECK(player.state().track == 2 && ended(player.state()) == std::vector<uint64_t> { 1 });
     }
     const Numbers more = heard(player, 3 * kSecond);
     got.insert(got.end(), more.begin(), more.end());
     CHECK_SAME(player.state().stalls, uint64_t(0));
+    CHECK_SAME(player.output.opened(), 1u);
     player.clean();
 
     double behind = 0;

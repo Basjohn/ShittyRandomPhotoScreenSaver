@@ -1689,15 +1689,15 @@
   {
     "name": "mixer: another future is mixed again",
     "file": "src/engine/mixer.cpp",
-    "code": "else if (finish_->change(cues_))",
-    "without": "else if (finish_->change(cues_) && !live_)",
+    "code": "else if (finish_->change(cues_, equalizer_))",
+    "without": "else if (finish_->change(cues_, equalizer_) && !live_)",
     "test": "the_next_track_can_be_chosen_until_the_last_moment_and_nothing_is_heard_of_it"
   },
   {
     "name": "mixer: a far future is not",
     "file": "src/engine/mixer.cpp",
-    "code": "    else if (finish_->change(cues_))\n        again();",
-    "without": "    else if (finish_->change(cues_) || live_)\n        again();",
+    "code": "    else if (finish_->change(cues_, equalizer_))\n        again();",
+    "without": "    else if (finish_->change(cues_, equalizer_) || live_)\n        again();",
     "test": "naming_the_next_track_changes_no_number_of_this_one"
   },
   {
@@ -1843,8 +1843,8 @@
   {
     "name": "finish: what is made quieter is not told as the song's own",
     "file": "src/engine/finish.cpp",
-    "code": "*depths++ = changed ? kAltered :",
-    "without": "*depths++ = changed && place_ < 0 ? kAltered :",
+    "code": "*depths++ = changed || equalizer_ ? kAltered :",
+    "without": "*depths++ = (changed && place_ < 0) || equalizer_ ? kAltered :",
     "test": "a_step_back_gives_the_same_numbers_again"
   },
   {
