@@ -308,7 +308,7 @@ def test_one_buffer_per_context_held_by_the_programs_that_declare_it(qt_app):
 
 @pytest.mark.qt
 def test_a_context_qt_owns_has_one_entry_one_buffer_and_every_hold_with_no_wrapper_kept(qt_app):
-    """The audit's probe as a guard (Fable, 12 Nov evening): N links in one context Qt owns, the wrapper dropped and
+    """The audit's probe as a guard (12 Nov, evening): N links in one context Qt owns, the wrapper dropped and
     memory churned between calls. Keyed by ``id()`` of the wrapper this gave N entries, N buffers, holds of 1 each, and
     all of them left after the deletes."""
     from OpenGL import GL as gl

@@ -45,6 +45,8 @@ std::unique_ptr<Container> openContainer(Reader &reader, Contents &contents, Rea
             container = makeOggFile(reader, start);
         else if (isTag(head, "wvpk"))
             container = makeWavPackFile(reader, start), behind = true;
+        else if (isTag(head, "MAC ") || isTag(head, "MACF")) // F: made from floats
+            container = makeApeFile(reader, start), behind = true;
         else if (isBox(head))
             container = makeMp4File(reader, start);
         else if (std::memcmp(head, kWma, sizeof kWma) == 0)

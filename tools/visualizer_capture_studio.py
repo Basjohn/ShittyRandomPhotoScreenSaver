@@ -190,11 +190,21 @@ class MainWindow(QMainWindow):
         wg.addWidget(self.start_seconds, 0, 1)
         wg.addWidget(QLabel("Duration"), 1, 0)
         wg.addWidget(self.duration_seconds, 1, 1)
+        self.orbit = QCheckBox("Let the camera circle")
+        self.orbit.setToolTip("The mode's own Auto Rotate, from the capture's first frame on.")
+        self.orbit_speed = self._seconds(0, 30, 0)
+        self.orbit_speed.setDecimals(0)
+        self.orbit_speed.setSingleStep(1.0)
+        self.orbit_speed.setSuffix("° a second")
+        self.orbit_speed.setSpecialValueText("The mode's own speed")
+        self.orbit.toggled.connect(self._orbit_offered)
+        wg.addWidget(self.orbit, 2, 0)
+        wg.addWidget(self.orbit_speed, 2, 1)
         wg.setColumnStretch(1, 1)
         detail = QLabel("The replay includes the music preceding this window, so simulation state is warmed naturally.")
         detail.setObjectName("muted")
         detail.setWordWrap(True)
-        wg.addWidget(detail, 2, 0, 1, 2)
+        wg.addWidget(detail, 3, 0, 1, 2)
         left_layout.addWidget(window_group)
 
         output_group = QGroupBox("3  ·  OUTPUT LOCATION")
@@ -364,6 +374,17 @@ class MainWindow(QMainWindow):
         for case in self._catalogue:
             if case["identity"] == mode:
                 self.preset_combo.addItem(f"{case['label']}  ·  P{int(case['preset']) + 1}", case["variant"])
+        self._orbit_offered()
+
+    def _orbit_offered(self, *_args) -> None:
+        """The orbit controls work for modes whose camera can circle by itself."""
+        offered = any(case.get("orbits") for case in self._catalogue if case["identity"] == self.mode_combo.currentData())
+        self.orbit.setEnabled(offered)
+        self.orbit_speed.setEnabled(offered and self.orbit.isChecked())
+
+    def orbit_degrees(self) -> float | None:
+        """How fast the camera circles (0: the mode's own speed); None leaves it standing."""
+        return self.orbit_speed.value() if self.orbit.isEnabled() and self.orbit.isChecked() else None
 
     def refresh_recordings(self) -> None:
         if self._busy():
@@ -427,6 +448,7 @@ class MainWindow(QMainWindow):
                 max_bytes=self.max_megabytes.value() * 1_000_000,
                 destination=self.output_folder,
                 accept_reduced_fps=self.allow_lower_fps.isChecked(), wallpaper=self.wallpaper(),
+                orbit=self.orbit_degrees(),
             )
             options.validate()
         except (CaptureError, ValueError, OSError) as exc:

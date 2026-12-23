@@ -38,6 +38,19 @@ constexpr std::array<T, 256> checksumTable()
 inline constexpr auto kCrc8 = checksumTable<uint8_t, 0x07>();
 inline constexpr auto kCrc16 = checksumTable<uint16_t, 0x8005>();
 inline constexpr auto kCrc32 = checksumTable<uint32_t, 0x04C11DB7u>();
+
+constexpr std::array<uint32_t, 256> lowFirstTable()
+{
+    std::array<uint32_t, 256> table {};
+    for (uint32_t i = 0; i < 256; ++i) {
+        uint32_t value = i;
+        for (int bit = 0; bit < 8; ++bit)
+            value = (value >> 1) ^ ((value & 1) ? 0xEDB88320u : 0u);
+        table[i] = value;
+    }
+    return table;
+}
+inline constexpr auto kCrc32LowFirst = lowFirstTable();
 } // namespace detail
 
 // FLAC's header and frame checksums and Ogg's page checksum: highest bit first, starting from zero. Over data followed by
@@ -58,6 +71,14 @@ inline uint32_t crc32(uint32_t sum, const uint8_t *p, size_t n)
 {
     while (n--)
         sum = (sum << 8) ^ detail::kCrc32[(sum >> 24) ^ *p++];
+    return sum;
+}
+
+// Monkey's Audio's checksum, the one of ZIP: lowest bit first, starting from all ones, and turned over (~) at the end.
+inline uint32_t crc32LowFirst(uint32_t sum, const uint8_t *p, size_t n)
+{
+    while (n--)
+        sum = (sum >> 8) ^ detail::kCrc32LowFirst[(sum ^ *p++) & 0xFF];
     return sum;
 }
 

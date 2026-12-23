@@ -378,13 +378,12 @@ gate in [Contracts](../Contracts.md#what-this-run-can-draw).
 
 ## Addendum, 23 Nov 2026 (later operator sequencing supersession): defer SMP behind the art and QoL programme
 
-The 5/12 November "SMP foundations immediately after NF" order, and any earlier wording that places SMP before
-new 3D modes, are **superseded**. After the Vulkan-default flip, complete the first two newly authored
-Vulkan-native modes **Reactive Liquid / Audio Melt Pool**, then **Concrete Rain**, followed by a substantial,
-operator-reviewed programme of product quality-of-life improvements. SMP stays entirely **deferred** in
-`Future_Work.md` §2.5, with its full original implementation detail in SMP plan 02. It must be explicitly
-readmitted by the operator after that review; a completed native flip, a pre-SMP primitive or a date does
-not trigger its M0.
+The 5/12 November "SMP foundations immediately after NF" order, and any earlier wording that places SMP before new 3D
+modes, are **superseded**. After the Vulkan-default flip, complete the first two newly authored Vulkan-native modes
+**Reactive Liquid / Audio Melt Pool**, then **Concrete Rain**, followed by a substantial, operator-reviewed programme of
+product quality-of-life improvements. SMP (readmitted on 23 Dec 2026) stayed entirely **deferred** then, in
+`Future_Work.md` §2.5, with its full original implementation detail in SMP plan 02. It must be explicitly readmitted by
+the operator after that review; a completed native flip, a pre-SMP primitive or a date does not trigger its M0.
 
 **Work retained on the live track:** current-product theme/material unification, Context Menu and
 Now Playing surfaces, material borders, and the Appearance Theme Studio after the flip and M4. Those

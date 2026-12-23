@@ -341,19 +341,6 @@ Reel::Piece Reel::mix(double *to, int64_t wanted)
             count = std::min(count, kMost);
 
         Piece piece;
-        piece.place = place_;
-        for (const Strand &strand : strands_)
-            for (const Part &part : strand.parts) {
-                if (part.named > place_) {
-                    count = std::min(count, part.named - place_);
-                    continue;
-                }
-                const int64_t steps = std::max<int64_t>(place_ - strand.begins, 0) * strand.down();
-                piece.track = part.cue.deck->id();
-                piece.rate = part.cue.deck->format().rate;
-                piece.frame = std::max<int64_t>(steps / strand.up() - part.first + part.from, 0);
-            }
-
         bool first = true;
         for (Strand &strand : strands_) {
             if (strand.closes <= place_ || strand.begins > place_)
@@ -379,6 +366,23 @@ Reel::Piece Reel::mix(double *to, int64_t wanted)
         prune();
         return piece;
     }
+}
+
+Reel::Name Reel::nameOf(int64_t place) const
+{
+    Name name;
+    for (const Strand &strand : strands_)
+        for (const Part &part : strand.parts) {
+            if (part.named > place) {
+                name.until = std::min(name.until, part.named);
+                continue;
+            }
+            const int64_t steps = std::max<int64_t>(place - strand.begins, 0) * strand.down();
+            name.track = part.cue.deck->id();
+            name.rate = part.cue.deck->format().rate;
+            name.frame = std::max<int64_t>(steps / strand.up() - part.first + part.from, 0);
+        }
+    return name;
 }
 
 bool Reel::enough(int64_t wanted)

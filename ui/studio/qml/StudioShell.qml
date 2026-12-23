@@ -3209,7 +3209,7 @@ EditorShell {
                             property var rowData: studio.targetRange
                             sourceComponent: rangeDelegate
                         }
-                        Text { text: studio.response.timingNote
+                        Text { text: studio.response.timingNote || ""
                                color: shell.cDim; font.pixelSize: shell.fontBase - 3; width: parent.width; wrapMode: Text.Wrap }
                     }
                 }

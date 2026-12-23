@@ -5,6 +5,7 @@
 #include <optional>
 
 #include "../src/device/device_output.h"
+#include "../src/device/listener.h"
 #include "../src/engine/bell.h"
 #include "player.h"
 
@@ -93,8 +94,14 @@ struct DevicePlayer : PlayerOf<srpss_audio::DeviceOutput> {
         : PlayerOf(pretended(all), std::move(consent)), world(std::move(all))
     {
     }
+    // One that somebody listens to: it is they who press Play.
+    DevicePlayer(std::shared_ptr<World> all, srpss_audio::Road road)
+        : PlayerOf(std::move(road.devices), std::nullopt, road.volume), world(std::move(all)), press(std::move(road.press))
+    {
+    }
 
     std::shared_ptr<World> world;
+    std::function<void()> press;
 
     void to(const std::string &device, bool alone = false)
     {

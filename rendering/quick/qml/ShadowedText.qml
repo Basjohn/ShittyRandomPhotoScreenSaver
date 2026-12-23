@@ -30,6 +30,11 @@ Item {
     property int fontSizeMode: Text.FixedSize
     property real minimumPointSize: 6.0
     property int maximumLineCount: 2147483647
+    // Room kept free inside the box at either side, for a neighbour that stands in the text's lane (the game's cover
+    // over an achievement's title). The box itself, its alignment and what Edit maps stay the caller's.
+    property real laneInsetLeft: 0.0
+    property real laneInsetRight: 0.0
+    readonly property real laneWidth: Math.max(0.0, width - laneInsetLeft - laneInsetRight)
 
     property bool shadowEnabled: true
     property bool shadowSoft: false
@@ -120,9 +125,9 @@ Item {
     Text {
         id: shadowGlyph
         objectName: "shadowedTextShadow"
-        width: shadowedText.width
+        width: shadowedText.laneWidth
         height: shadowedText.height
-        x: shadowedText.shadowOffsetX * shadowedText.shadowOffsetScale
+        x: shadowedText.laneInsetLeft + shadowedText.shadowOffsetX * shadowedText.shadowOffsetScale
         y: shadowedText.shadowOffsetY * shadowedText.shadowOffsetScale
         visible: shadowedText.shadowEnabled
             && !(shadowedText.shadowSoft && shadowedText.onSurfaceMaterial)
@@ -164,12 +169,13 @@ Item {
         readonly property real soft: 5.0
         readonly property real pad: 2.0 + soft
         readonly property real paintedWidth: Math.min(mainText.contentWidth,
-            shadowedText.width > 0 ? shadowedText.width : mainText.contentWidth)
+            shadowedText.laneWidth > 0 ? shadowedText.laneWidth : mainText.contentWidth)
         active: shadowedText.inkNeedsPlate && shadowedText.visible && shadowedText.inkOpacity > 0.0
             && paintedWidth > 0
         visible: active
-        x: (shadowedText.horizontalAlignment === Text.AlignRight ? shadowedText.width - paintedWidth
-            : shadowedText.horizontalAlignment === Text.AlignHCenter ? (shadowedText.width - paintedWidth) / 2.0
+        x: shadowedText.laneInsetLeft
+            + (shadowedText.horizontalAlignment === Text.AlignRight ? shadowedText.laneWidth - paintedWidth
+            : shadowedText.horizontalAlignment === Text.AlignHCenter ? (shadowedText.laneWidth - paintedWidth) / 2.0
             : 0.0) - pad
         y: -soft + 1.0
         width: paintedWidth + 2.0 * pad
@@ -195,7 +201,8 @@ Item {
     Text {
         id: mainText
         objectName: "shadowedTextMain"
-        width: shadowedText.width
+        x: shadowedText.laneInsetLeft
+        width: shadowedText.laneWidth
         height: shadowedText.height
         text: shadowedText.text
         textFormat: shadowedText.textFormat

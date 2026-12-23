@@ -143,7 +143,7 @@ class PretendedDevices final : public Devices {
 public:
     explicit PretendedDevices(std::shared_ptr<World> world) : world_(std::move(world)) { }
 
-    bool real() const override { return world_->real; }
+    bool needsConsent() const override { return world_->real; }
     Answer list(std::vector<Endpoint> &all) override
     {
         std::lock_guard lock(world_->mutex_);

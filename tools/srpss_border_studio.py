@@ -1,4 +1,7 @@
-"""SRPSS Border Studio: Windows-friendly, per-monitor-DPI-aware drag/drop GUI."""
+"""SRPSS Border Studio: Windows-friendly, per-monitor-DPI-aware drag/drop GUI.
+
+Three pages: Borders (this module) borders pictures and joins stills into one WebP; Showcase and Close-ups
+(``showcase_page.py``) propose and make a release's top picture and a WebP of each new Visualizer preset."""
 
 from __future__ import annotations
 
@@ -11,7 +14,7 @@ from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QCheckBox, QComboBox, QFileDialog, QGridLayout, QGroupBox,
     QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMainWindow, QMessageBox,
     QPlainTextEdit, QProgressBar, QPushButton, QSizePolicy, QScrollArea, QFrame, QSpinBox, QSplitter,
-    QVBoxLayout, QWidget,
+    QTabWidget, QVBoxLayout, QWidget,
 )
 
 from srpss_border_core import (
@@ -24,6 +27,7 @@ from srpss_border_core import (
     process_slideshow,
     SUPPORTED_SUFFIXES,
 )
+from showcase_page import CloseUpsPage, ShowcasePage
 
 
 def configure_windows_dpi():
@@ -184,15 +188,28 @@ class MainWindow(QMainWindow):
         self._set_style()
 
     def _make_ui(self):
-        root = QWidget()
-        self.setCentralWidget(root)
-        outer = QVBoxLayout(root)
-        outer.setContentsMargins(18, 16, 18, 16)
-        outer.setSpacing(10)
-
+        window = QWidget()
+        self.setCentralWidget(window)
+        page = QVBoxLayout(window)
+        page.setContentsMargins(18, 16, 18, 16)
+        page.setSpacing(10)
         heading = QLabel("SRPSS BORDER STUDIO")
         heading.setObjectName("heading")
-        outer.addWidget(heading)
+        page.addWidget(heading)
+        self.pages = QTabWidget()
+        self.pages.setDocumentMode(True)
+        page.addWidget(self.pages, 1)
+
+        root = QWidget()
+        self.pages.addTab(root, "Borders")
+        self.showcase = ShowcasePage()
+        self.pages.addTab(self.showcase, "Showcase")
+        self.closeups = CloseUpsPage()
+        self.pages.addTab(self.closeups, "Close-ups")
+        self.pages.currentChanged.connect(lambda page: self.statusBar().setVisible(page == 0))    # it speaks of borders
+        outer = QVBoxLayout(root)
+        outer.setContentsMargins(0, 8, 0, 0)
+        outer.setSpacing(10)
         explainer = QLabel(
             "Drop source images or a ZIP containing one image. Animate WebP/GIF without guessing frame timing. "
             "Still-image queues can also be assembled into one bordered crossfade WebP. Outputs are published only after validation."
@@ -425,23 +442,54 @@ class MainWindow(QMainWindow):
             #intro, #muted { color: #a8b4c9; }
             #fieldLabel { color: #c4cee0; }
             QScrollArea { background: transparent; border: none; }
+            QTabWidget::pane { border: none; }
+            QTabBar::tab { background: #202836; color: #a8b4c9; border: 1px solid #3e485b; border-bottom: none;
+                border-top-left-radius: 6px; border-top-right-radius: 6px; padding: 7px 20px; margin-right: 4px;
+                font-weight: 700; }
+            QTabBar::tab:selected { background: #365b82; color: #f2f5ff; border-color: #8ab5e5; }
+            QLineEdit { background: #202836; color: #f0f4fa; border: 1px solid #4a5770; border-radius: 5px;
+                padding: 5px; }
             QGroupBox { font-weight: 700; color: #b8c8e8; border: 1px solid #3e485b;
                 margin-top: 13px; border-radius: 8px; padding: 10px; }
             QGroupBox::title { subcontrol-origin: margin; left: 13px; padding: 0 7px; }
             QPushButton { background: #303c54; color: #eaf0fb; border: 1px solid #647592;
                 border-radius: 6px; padding: 7px 10px; }
             QPushButton:hover { background: #40516f; }
+            QPushButton:checked { background: #365b82; border: 1px solid #8ab5e5; }
             QPushButton:disabled { background: #252b36; color: #727d8f; }
             #primary { background: #365b82; border: 1px solid #8ab5e5; font-weight: 700; }
-            QSpinBox, QComboBox, QListWidget, QPlainTextEdit { background: #202836; color: #f0f4fa;
+            #primary:disabled { background: #252b36; border: 1px solid #3e485b; color: #727d8f; }
+            #quiet { background: transparent; border: 1px solid #3e485b; color: #a8b4c9; }
+            #quiet:hover { background: #252d3b; color: #e4e9f3; }
+            #quiet:disabled { color: #5b6575; }
+            QPushButton#face, QPushButton#figure, QPushButton#writing { background: transparent; padding: 7px 16px; }
+            QPushButton#face:checked { background: #3b3122; border: 2px solid #ffb45c; color: #ffd6a3; }
+            QPushButton#figure:checked { background: #1e3345; border: 2px solid #6fc3ff; color: #bfe4ff; }
+            QPushButton#writing:checked { background: #1f3a2a; border: 2px solid #7ddc9a; color: #c6f2d3; }
+            QScrollBar:vertical { background: transparent; width: 12px; margin: 2px; }
+            QScrollBar:horizontal { background: transparent; height: 12px; margin: 2px; }
+            QScrollBar::handle { background: #4a5770; border-radius: 4px; }
+            QScrollBar::handle:vertical { min-height: 34px; }
+            QScrollBar::handle:horizontal { min-width: 34px; }
+            QScrollBar::handle:hover { background: #647592; }
+            QScrollBar::handle:disabled { background: transparent; }
+            QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }
+            QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
+            QComboBox, QListWidget, QPlainTextEdit { background: #202836; color: #f0f4fa;
                 border: 1px solid #4a5770; border-radius: 5px; padding: 5px; }
             QListWidget::item { padding: 6px; }
             QListWidget::item:selected { background: #486184; }
             QProgressBar { background: #242d3b; border: 1px solid #4a5770; border-radius: 5px; }
             QProgressBar::chunk { background: #73a7db; }
-            QCheckBox { spacing: 8px; }
+            QCheckBox { spacing: 6px; }
+            QCheckBox::indicator { width: 17px; height: 17px; }
+            QCheckBox::indicator:unchecked { image: url(ICONS/circle_checkbox_unchecked.svg); }
+            QCheckBox::indicator:unchecked:hover { image: url(ICONS/circle_checkbox_unchecked_hover.svg); }
+            QCheckBox::indicator:checked { image: url(ICONS/circle_checkbox_checked.svg); }
+            QCheckBox::indicator:checked:hover { image: url(ICONS/circle_checkbox_checked_hover.svg); }
+            QCheckBox:disabled, QComboBox:disabled, QAbstractSpinBox:disabled, QLabel:disabled { color: #727d8f; }
             QSplitter::handle { background: #2c3546; }
-        """)
+        """.replace("ICONS", (Path(__file__).resolve().parents[1] / "ui/assets/ui/icons").as_posix()))    # the app's own ticks
 
     def on_mode_changed(self, enabled: bool):
         # A 4K still-image slideshow has far more information than a single still.
@@ -690,6 +738,9 @@ class MainWindow(QMainWindow):
                 QMessageBox.warning(self, "Still processing", "A WebP encode is still finishing. Cancel again after it stops.")
                 event.ignore()
                 return
+        if not (self.showcase.close_down() and self.closeups.close_down()):
+            event.ignore()
+            return
         event.accept()
 
 

@@ -87,25 +87,26 @@ to the existing modes (operator, 19 Dec). So the two layers do different jobs.
   (decided 19 Dec, the operator asking for a middle ground): every value of every branch switch, and every pair of
   values of any two switches, appears in some run. Neon Lake's full product of 192 becomes 9 runs (about 19 min to about
   1 min) (384 and 12 since rain, its eighth switch, 22 Dec), Extruded Spectrum's 24 becomes 6 (7 before redundant rows
-  were dropped). A drawing break that needs one switch or two switches together is caught; only one that needs three or
-  more at once can pass. The ladder it was chosen from, cheapest first: the canonical window alone (misses any break in
-  a branch drawing); plus all switches on and all off (each switch drawn both ways, but a break visible only in a mix
-  passes); pairwise; the full product. It is re-captured once after each accepted batch of uplifts, or after a milestone
-  (a Vulkan, Qt, driver or shader-compiler change), queued with the displays off; never per feature.
+  were dropped; 40 and 7 since the cast shadow, its fifth switch, 22 Dec). A drawing break that needs one switch or two
+  switches together is caught; only one that needs three or more at once can pass. The ladder it was chosen from,
+  cheapest first: the canonical window alone (misses any break in a branch drawing); plus all switches on and all off
+  (each switch drawn both ways, but a break visible only in a mix passes); pairwise; the full product. It is re-captured
+  once after each accepted batch of uplifts, or after a milestone (a Vulkan, Qt, driver or shader-compiler change),
+  queued with the displays off; never per feature.
 - **The branch coverage contract (built 19 Dec).** `reactivity_settings.pairwise_rows` builds each set (a deterministic
   greedy pick, first row in product order that covers the most uncovered pairs) and
   `reactivity_store.uncovered_variants` judges it. For Neon Lake (`_neon_edges`: glow, sky, celestial body/rays, marks,
   lines, reflection, terrain origin: 9 runs) and Extruded Spectrum (`_es_edges`: smooth edges, bar fill, reflection,
-  ghost, over the 22 classes that draw something: 6 runs) the contract is that every pair of values of any two switches
-  that some drawable program variant holds is in the canonical or a sentinel run, which includes every value of every
-  switch. It is not that every program variant (192 and 22) is reached. What it catches: a break that needs one switch,
-  or two together (the whole of what a mix needs in practice: a pass that is skipped, bound or sorted wrongly under one
-  setting or a pair). What it cannot catch: a break visible only when three or more switches are set together, which can
-  pass. Reachability of every variant from settings is still proved, once, by the tests over the full product
-  (`_neon_edges(True)`, `_es_edges(True)`), so a variant no setting reaches stays a failing test; only drawing every one
-  is dropped. The other modes keep the exact contract (every material variant has a run). A change that makes a
-  three-way interaction matter, or a new switch, extends the levels in `reactivity_settings` and the set follows; the
-  tests check the pairwise property itself and fail when a run is removed.
+  ghost, cast shadow, over the 38 classes that draw something: 7 runs) the contract is that every pair of values of any
+  two switches that some drawable program variant holds is in the canonical or a sentinel run, which includes every
+  value of every switch. It is not that every program variant (192 and 38) is reached. What it catches: a break that
+  needs one switch, or two together (the whole of what a mix needs in practice: a pass that is skipped, bound or sorted
+  wrongly under one setting or a pair). What it cannot catch: a break visible only when three or more switches are set
+  together, which can pass. Reachability of every variant from settings is still proved, once, by the tests over the
+  full product (`_neon_edges(True)`, `_es_edges(True)`), so a variant no setting reaches stays a failing test; only
+  drawing every one is dropped. The other modes keep the exact contract (every material variant has a run). A change
+  that makes a three-way interaction matter, or a new switch, extends the levels in `reactivity_settings` and the set
+  follows; the tests check the pairwise property itself and fail when a run is removed.
 
 ---
 
@@ -554,6 +555,15 @@ was the tool's: the sky map's compute block was digested whole, so three added m
 Compute blocks are now digested by member (`_neon_layouts`), and the old L then passed on the old tree in all thirteen.
 Evidence `.artifacts/evidence/visualizers/shockwave_grid/reactivity_rebaseline/20261222_capture_crescent_gap/`,
 `20261222_compare_crescent_gap/`.
+
+**Extruded Spectrum waits for the next batch the operator orders (23 Dec 2026).** Its cast shadow (22 Dec) gave the
+option a picture. The frozen fixture has had it on since 1 Dec, when nothing drew it, so the canonical window (and the
+three L windows' own records) now holds a shadow its stored proof does not: a compare there differs by that. Three
+branch runs carry it by name and have no stored proof (`es_smooth0_opaque_reflection0_ghost1_shadow1`,
+`es_smooth0_translucent_reflection1_ghost1_shadow1`, `es_smooth1_opaque_reflection1_ghost0_shadow1`), nor has
+`es_smooth0_opaque_reflection0_ghost0`; the stored `es_smooth0_opaque_reflection0_ghost1`,
+`es_smooth0_translucent_reflection1_ghost1` and `es_smooth1_opaque_reflection1_ghost0` are asked for no more. The other
+three keep their key and draw no shadow.
 
 **Extruded Bubble re-captured (22 Dec 2026, the same order).** Its L and P stores, all thirteen runs, are of
 `b084707ab` with the module at ABI 87, captured once and compared once, both passing. What had moved: L only by the
@@ -1638,7 +1648,7 @@ selected 20–31 window: `native_core/fast_proof/20261130_response_view/osc_resp
 The focused source/CPU proof covers real ordinary capture versus no-L response replay, accepted transaction
 publication, zero passing-compare response work, one scoped failure replay, unchanged accepted bytes, strict
 schema/whitelist/privacy checks and aggregate controls. Root's adjacent response/acceptance/store/player gate
-passes 165 checks in 11.39 s; two older full Bubble/EB repeat controls are deliberately excluded. Terra High's
+passes 165 checks in 11.39 s; two older full Bubble/EB repeat controls are deliberately excluded. The auditor's
 bounded source audit is clear after the pooled-group validation fix. No additional native build or GPU sweep is needed.
 
 The standard is unchanged: **accepted behavior must not drift unnoticed**. The process is changed so the standard is

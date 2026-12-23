@@ -1672,3 +1672,119 @@ def test_the_shared_mock_emits_only_fields_the_achievement_card_accepts() -> Non
     ids = [field.field_id for field in card.fields]
     assert ids and set(ids) <= set(_FIELD_IDS)
     assert len(ids) == len(set(ids))
+
+
+def _pulse_scene(qt_app, tmp_path, *, title="Root Letter: The Long Way Round to the Lighthouse"):
+    model = _model()
+    model.activate()
+    badge_file = tmp_path / "achievement-lane-badge.png"
+    model.on_achievement_presentation(
+        AchievementPulsePreparedPresentation(
+            model=replace(build_mock_steam_view_model("achievement_pulse"), title=title,
+                          latest_unlocks=("First large unlock", "Second small unlock")),
+            latest_artwork=_image(badge_file), latest_artwork_identity=str(badge_file), latest_artwork_key="lane-badge",
+        ),
+        animate=False,
+    )
+    engine, component, item = _create_qml_item(model)
+    qt_app.processEvents()
+
+    def close():
+        item.setParentItem(None)
+        item.setParent(None)
+        item.deleteLater()
+        component.deleteLater()
+        engine.deleteLater()
+        qt_app.processEvents()
+
+    return model, item, close
+
+
+def _painted(text, canvas):
+    """Where a text's glyphs are, left and right, in the card."""
+    glyphs = _find_visual_item(text, "shadowedTextMain")
+    left = glyphs.mapToItem(canvas, 0.0, 0.0).x()
+    painted = float(glyphs.property("contentWidth"))
+    if int(text.property("horizontalAlignment")) == int(Qt.AlignmentFlag.AlignRight):
+        left += glyphs.width() - painted
+    return left, left + painted
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("flipped", (False, True))
+def test_a_moved_cover_keeps_the_title_beside_it_and_leaves_every_other_card_alone(qt_app, tmp_path, flipped) -> None:
+    """The cover moved and widened by hand into the title's lane: the title stays on the lane's free side, smaller
+    before it is cut. Its frame (what Edit maps) does not move, and a cover outside the lane changes nothing."""
+    model, item, close = _pulse_scene(qt_app, tmp_path)
+    try:
+        canvas = _find_visual_item(item, "achievementAuthoredCanvas")
+        title = _find_visual_item(item, "achievementGameTitle")
+        cover = _find_visual_item(item, "achievementArtworkFrame")
+        glyphs = _find_visual_item(title, "shadowedTextMain")
+        header = {"header": {"alignment": "right"}} if flipped else {}
+
+        assert model.set_custom_child_geometry(header) or not header
+        qt_app.processEvents()
+        authored = (glyphs.x(), glyphs.width(), title.property("fontSizeMode"), title.property("elide"))
+        frame = (title.x(), title.width())
+        assert glyphs.width() == pytest.approx(title.width()) and glyphs.x() == 0.0
+        full_size = float(glyphs.property("contentHeight"))
+
+        def standing_at(x):
+            return {"x_offset": (x - float(item.property("canonicalArtworkX"))) / float(item.property("baseAuthoredWidth"))}
+
+        # Pushed a third of the way into the lane, from whichever side it stands on.
+        pushed = standing_at(title.x() + title.width() / 3.0 - cover.width() if flipped
+                             else title.x() + title.width() * 2.0 / 3.0)
+        assert model.set_custom_child_geometry({**header, "artwork": pushed})
+        qt_app.processEvents()
+        assert (title.x(), title.width()) == pytest.approx(frame, abs=0.01)
+        assert title.x() < cover.x() + cover.width() and cover.x() < title.x() + title.width(), "it must stand in the lane"
+        left, right = _painted(title, canvas)
+        if flipped:
+            assert left >= cover.x() + cover.width() + 10.0
+        else:
+            assert right <= cover.x() - 10.0
+        assert right - left > 60.0
+        assert float(glyphs.property("contentHeight")) < full_size, "it gets smaller before it is cut off"
+
+        # A cover below the title's row, or one that leaves no usable side, is no reason to move anything.
+        nearly_all = {**standing_at(title.x() + 80.0), "width_scale": (title.width() - 100.0) / cover.width()}
+        for artwork in ({**pushed, "y_offset": 0.6}, nearly_all):
+            assert model.set_custom_child_geometry({**header, "artwork": artwork})
+            qt_app.processEvents()
+            assert (glyphs.x(), glyphs.width(), title.property("fontSizeMode"), title.property("elide")) == authored
+    finally:
+        close()
+
+
+@pytest.mark.qt
+def test_a_placed_latest_icon_stays_inside_a_card_that_was_made_smaller(qt_app, tmp_path) -> None:
+    model, item, close = _pulse_scene(qt_app, tmp_path)
+    try:
+        canvas = _find_visual_item(item, "achievementAuthoredCanvas")
+        badge = _find_visual_item(item, "achievementLatestArtworkFrame")
+        assert badge.isVisible()
+
+        def box():
+            return (badge.x(), badge.y(), badge.x() + badge.width() * badge.scale(),
+                    badge.y() + badge.height() * badge.scale())
+
+        # A place well inside the card is kept to the pixel, and there is nothing for Edit to fold.
+        assert model.set_custom_child_geometry({"badge": {"x_offset": 0.2, "y_offset": 0.1}})
+        qt_app.processEvents()
+        inside = box()
+        assert inside[2] < canvas.width() - 18.0 and inside[3] < float(item.property("authoredHeight")) - 16.0
+        assert float(badge.property("customEditPlacementCompensationX")) == pytest.approx(0.0, abs=0.01)
+        assert float(badge.property("customEditPlacementCompensationY")) == pytest.approx(0.0, abs=0.01)
+
+        # A place on or past the lower right edge is drawn inside the padding, and Edit is told how far it was moved.
+        assert model.set_custom_child_geometry({"badge": {"x_offset": 0.95, "y_offset": 0.95}})
+        qt_app.processEvents()
+        kept = box()
+        assert kept[2] <= float(item.property("authoredWidth")) - 18.0 + 0.01
+        assert kept[3] <= float(item.property("authoredHeight")) - 16.0 + 0.01
+        assert float(badge.property("customEditPlacementCompensationX")) < -1.0
+        assert float(badge.property("customEditPlacementCompensationY")) < -1.0
+    finally:
+        close()

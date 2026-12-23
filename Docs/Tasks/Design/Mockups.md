@@ -192,7 +192,7 @@ without erasing outlines. Based on the [Bubble card](../../../ui/assets/onboardi
 errors on [Sphere](../../../ui/assets/onboarding/source/visualizer_sphere.png). Right, **Night Skyline**
 spaces the tall [Extruded Spectrum](../../../ui/assets/onboarding/source/visualizer_extruded_spectrum.png)
 bars to reveal reflected city lights. Set Mirror Cubes or Mirror Faces to zero. Keep each wallpaper
-visible and compare the separate reflection below the bars. Extruded Spectrum casts no shadow.
+visible and compare the separate reflection below the bars. This composition casts no shadow.
 
 ![Reflective silver voxel sphere on the left and dark equalizer bars against city lights on the
 right](Plates/Backdrops.jpg)

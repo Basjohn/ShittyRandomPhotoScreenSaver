@@ -45,16 +45,20 @@ public:
     // The first track of the row from its frame `frame` on, then the others.
     Reel(std::vector<Cue> row, int64_t frame, const Format &stream);
 
-    // What came out: frames of one track with one Take::depth(). No frames: nothing has come yet, or it is over.
+    // What came out: frames with one Take::depth(). No frames: nothing has come yet, or it is over.
     struct Piece {
         int64_t frames = 0;
         uint8_t depth = kAltered;
-        int64_t place = 0;  // of the first one in the reel
-        uint64_t track = 0; // and what it is of the track whose name it has
-        int64_t frame = 0;
-        uint32_t rate = 0;
     };
     Piece mix(double *to, int64_t wanted);
+    // What is heard at a place, up to a second behind the next frame: the track, its frame, and its rate, up to another place.
+    struct Name {
+        uint64_t track = 0;
+        int64_t frame = 0;
+        uint32_t rate = 0;
+        int64_t until = kNever;
+    };
+    Name nameOf(int64_t place) const;
     bool enough(int64_t wanted); // that many frames are there, or all that will come of the track that is read
     bool over() const;           // everything has come out
     int64_t left();              // frames until the last track of the row ends, -1: nobody knows

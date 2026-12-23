@@ -289,8 +289,8 @@ Windows contract on any OS uses the `windows_platform` fixture or a stated skip
 
 Operator environment (1 Dec): Debian WSL2 is installed on the Windows development machine. This is a local
 test environment, not a required Windows product dependency and not a replacement for a native Linux
-desktop. Codex/Claude running locally may use `wsl.exe` in their existing Windows sessions if their
-execution sandbox permits it; there is no need to switch their default execution environment. Cloud agents
+desktop. An agent running locally may use `wsl.exe` in its existing Windows session if its
+execution sandbox permits it; there is no need to switch its default execution environment. Cloud agents
 cannot access this installation. The lead coordinates the lane and records its actual capabilities.
 Approved provisioning: gnome-keyring (48.0, operator's yes 7 Dec) for the native credential gate
 `tests/test_linux_secret_service_real.py`. D-Bus starts it on demand on the Debian user's own bus, and no test

@@ -1,6 +1,6 @@
 # R-198 | The conventions buffer registry was keyed by a PySide wrapper that Qt Quick's context does not keep
 
-**Status:** fixed 12 Nov 2026, the day it shipped (cefbfa2b, N1.4's conventions include). Found by the Fable audit of
+**Status:** fixed 12 Nov 2026, the day it shipped (cefbfa2b, N1.4's conventions include). Found by the architectural audit of
 12 Nov evening (finding 1 High and finding 2 Medium; the closed report is in git history,
 `git show 66e64a363:Docs/Future_Work/Audit_2026-11-12_Evening.md`). Owner:
 `rendering/quick/render/gl_resources.py`. Regression bars in `tests/test_conventions_include.py`:

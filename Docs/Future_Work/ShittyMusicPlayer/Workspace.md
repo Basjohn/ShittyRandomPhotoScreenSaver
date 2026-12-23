@@ -2,7 +2,7 @@
 
 ## Summary
 
-The deferred chapter for M1 and M2: a Library and Playlists Settings entry with two independently movable panes and no
+The chapter for M1 and M2: a Library and Playlists Settings entry with two independently movable panes and no
 player backend, then the identity and schema decision, the first usable UI and the persistence layout with an initial
 database. M1 is the first SMP feature after the native media core. All boxes are future work.
 
@@ -25,11 +25,16 @@ Read [M0 and the launch gate](Reentry.md), [Settings §14](Settings.md) and [sty
 paint](05_Theme_Skin_Studio.md). [Mock R7–R10](04_Full_Player_Mock_2026-11-11.md) distinguishes Library, Playlist and
 the eventual compact queue.
 
-**M1 | MusicWorkspace capability + independent Library/Playlist panes [FIRST FEATURE]**
+**Order (operator, 23 Dec: no prototypes).** [Plan 02's
+ladder](02_ShittyMusicPlayer_Implementation_Plan.md#0a3-phase-ladder-with-entry-and-exit-gates) decides: the sound, the
+player and the library database come first, so the two panes show real songs from their first frame. The empty state
+below is what a user without a library sees, never a stage of its own.
+
+**M1 | MusicWorkspace capability + independent Library/Playlist panes**
 
 - [ ] One `Library & Playlists` Settings entry, two independently routed/resized/movable QML panes; master capability
       and ordinary on/off, pane visibility, proper CUSTOM and Dashboard profile persistence.
-- [ ] No decoder/output/player backend yet. Empty-state pane UI and same-generation icon/theme/hitbox/native Quick
+- [ ] Pane UI on the real library, its empty state included, and same-generation icon/theme/hitbox/native Quick
       geometry tests. Render both panes through section 8.2A semantic styles and Studio-derived motion tokens from first
       paint, including zero-radius, nested radii and disabled-motion proof; no hard-coded one-off QML skin. No import
       startup of music backend from family registry alone.
@@ -71,7 +76,7 @@ widgets.music_workspace:
 ```
 
 **Critical integration audit:** `rendering.widget_descriptors`, `core.settings.widget_family_catalog`,
-`capability_activation`, `WidgetRuntimeManager`, display route filtering, Settings SETUP, CUSTOM three-slot
+`capability_activation`, `WidgetRuntimeManager`, display route filtering, Settings SETUP, CUSTOM ten-slot
 load/save/undo, stored geometry normalization, pane-specific close/restore, Guided Setup and `Docs/Contracts.md` must
 agree. If this one-Settings-entry mapping is simpler with current canonical `widgets.music_library` /
 `widgets.music_playlists` children, that is acceptable **only if** the UI groups them as ONE feature and there is

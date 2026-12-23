@@ -198,8 +198,8 @@
   {
     "name": "mixer: a refused take is made again",
     "file": "src/engine/mixer.cpp",
-    "code": "        if (!building_ && reel_) {",
-    "without": "        if (building_ && reel_) {",
+    "code": "        if (!building_ && finish_) {",
+    "without": "        if (building_ && finish_) {",
     "test": "a_pause_right_behind_a_seek_still_starts_there"
   },
   {
@@ -611,7 +611,7 @@
   {
     "name": "track: more than five seconds are not bridged",
     "file": "src/track.cpp",
-    "code": "if (lost > kMostLost * int64_t(contents_.format.rate) || after <= first)",
+    "code": "if (lost > mostLost() || after <= first)",
     "without": "if (after <= first)",
     "test": "flac_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on"
   },
@@ -1011,14 +1011,14 @@
     "name": "dither: a fade computes",
     "file": "src/engine/mixer.cpp",
     "code": "std::fill_n(depth, altered, kAltered);",
-    "without": "std::fill_n(depth, altered, is);",
+    "without": "std::copy_n(depths_.begin(), altered, depth);",
     "test": "only_what_does_not_fit_is_dithered"
   },
   {
     "name": "dither: behind a fade nothing is computed any more",
     "file": "src/engine/mixer.cpp",
-    "code": "std::fill_n(depth + altered, count - altered, is);",
-    "without": "std::fill_n(depth + altered, count - altered, uint8_t(is | kAltered));",
+    "code": "std::copy(depths_.begin() + ptrdiff_t(altered), depths_.begin() + ptrdiff_t(count), depth + altered);",
+    "without": "std::fill_n(depth + altered, count - altered, kAltered);",
     "test": "only_what_does_not_fit_is_dithered"
   },
   {
@@ -1167,6 +1167,62 @@
     "code": "level_.jump(loudest < 1.0 ? 0.0 : volume);",
     "without": "level_.jump(loudest < 0.0 ? 0.0 : volume);",
     "test": "nobody_hears_anything_without_a_consent"
+  },
+  {
+    "name": "listener: without the press the door is shut",
+    "file": "src/device/listener.cpp",
+    "code": "return !pressed_->load();",
+    "without": "return !pressed_->load() && false;",
+    "test": "the_listeners_own_press_on_play_opens_a_device_and_nothing_else_does"
+  },
+  {
+    "name": "listener: the press is the consent",
+    "file": "src/device/listener.cpp",
+    "code": "needsConsent() const override { return shut(); }",
+    "without": "needsConsent() const override { return behind_->needsConsent(); }",
+    "test": "the_listeners_own_press_on_play_opens_a_device_and_nothing_else_does"
+  },
+  {
+    "name": "listener: before the press no device is asked",
+    "file": "src/device/listener.cpp",
+    "code": "return shut() ? Answer::Barred : behind_->mix(device, format);",
+    "without": "return behind_->mix(device, format);",
+    "test": "the_door_to_the_devices_lets_nobody_through_before_the_press_and_nobody_alone"
+  },
+  {
+    "name": "listener: before the press none is opened",
+    "file": "src/device/listener.cpp",
+    "code": "return shut() || setup.alone ? Answer::Barred : behind_->open(setup, stream);",
+    "without": "return setup.alone ? Answer::Barred : behind_->open(setup, stream);",
+    "test": "the_door_to_the_devices_lets_nobody_through_before_the_press_and_nobody_alone"
+  },
+  {
+    "name": "listener: none is opened alone",
+    "file": "src/device/listener.cpp",
+    "code": "return shut() || setup.alone ? Answer::Barred : behind_->open(setup, stream);",
+    "without": "return shut() ? Answer::Barred : behind_->open(setup, stream);",
+    "test": "the_door_to_the_devices_lets_nobody_through_before_the_press_and_nobody_alone"
+  },
+  {
+    "name": "listener: none is asked what it takes alone",
+    "file": "src/device/listener.cpp",
+    "code": "return shut() || setup.alone ? Answer::Barred : behind_->takes(setup);",
+    "without": "return shut() ? Answer::Barred : behind_->takes(setup);",
+    "test": "the_door_to_the_devices_lets_nobody_through_before_the_press_and_nobody_alone"
+  },
+  {
+    "name": "listener: soft at every start",
+    "file": "src/device/listener.cpp",
+    "code": "kFirstVolume = 0.01;",
+    "without": "kFirstVolume = 0.1;",
+    "test": "the_listeners_own_press_on_play_opens_a_device_and_nothing_else_does"
+  },
+  {
+    "name": "listener: the engine begins at the output's volume",
+    "file": "src/engine/engine.cpp",
+    "code": "    volume_ = state_.volume = output.firstVolume();\n",
+    "without": "    volume_ = state_.volume = std::max(output.firstVolume(), 1.0);\n",
+    "test": "the_listeners_own_press_on_play_opens_a_device_and_nothing_else_does"
   },
   {
     "name": "outputs: a device that takes no more is noticed",
@@ -1542,15 +1598,15 @@
   {
     "name": "mixer: another future is mixed again",
     "file": "src/engine/mixer.cpp",
-    "code": "else if (reel_->change(cues_))",
-    "without": "else if (reel_->change(cues_) && !live_)",
+    "code": "else if (finish_->change(cues_))",
+    "without": "else if (finish_->change(cues_) && !live_)",
     "test": "the_next_track_can_be_chosen_until_the_last_moment_and_nothing_is_heard_of_it"
   },
   {
     "name": "mixer: a far future is not",
     "file": "src/engine/mixer.cpp",
-    "code": "    else if (reel_->change(cues_))\n        again();",
-    "without": "    else if (reel_->change(cues_) || live_)\n        again();",
+    "code": "    else if (finish_->change(cues_))\n        again();",
+    "without": "    else if (finish_->change(cues_) || live_)\n        again();",
     "test": "naming_the_next_track_changes_no_number_of_this_one"
   },
   {
@@ -1589,6 +1645,13 @@
     "test": "songs_that_belong_together_are_never_faded"
   },
   {
+    "name": "engine: a pause without a track",
+    "file": "src/engine/engine.cpp",
+    "code": "} else if (!deck_ && command.kind != Kind::Pause) {",
+    "without": "} else if (!deck_) {",
+    "test": "a_pause_holds_for_the_next_track_when_there_is_none_now"
+  },
+  {
     "name": "reel: a track that is over is let go",
     "file": "src/engine/reel.cpp",
     "code": "while (strand.part > 0 && strand.parts[1].named <= kept) {",
@@ -1599,7 +1662,231 @@
     "name": "mixer: the engine hears of a track that is let go",
     "file": "src/engine/mixer.cpp",
     "code": "bool news = holds < holds_;",
-    "without": "bool news = holds < holds_ && !reel_;",
+    "without": "bool news = holds < holds_ && !finish_;",
     "test": "a_track_that_was_played_is_let_go_while_the_next_one_plays"
+  },
+  {
+    "name": "limiter: what stays within full scale is not touched",
+    "file": "src/sound/limiter.cpp",
+    "code": "least(highest > 1.0 ?",
+    "without": "least(highest > kCeiling ?",
+    "test": "soon_after_a_single_peak_the_sound_is_its_own_again"
+  },
+  {
+    "name": "limiter: the loudest channel counts",
+    "file": "src/sound/limiter.cpp",
+    "code": "highest = std::max(highest, std::abs(in[c]));",
+    "without": "highest = std::abs(in[c]);",
+    "test": "nothing_passes_full_scale_and_only_what_is_near_it_is_changed"
+  },
+  {
+    "name": "limiter: its means reach no farther than it looks",
+    "file": "src/sound/limiter.cpp",
+    "code": "means_[0].past.resize(size_t(ahead_ / 2) + 1);",
+    "without": "means_[0].past.resize(size_t(ahead_) + 1);",
+    "test": "nothing_passes_full_scale_and_only_what_is_near_it_is_changed"
+  },
+  {
+    "name": "limiter: the level goes down without a step",
+    "file": "src/sound/limiter.cpp",
+    "code": "        level = mean.next(level);\n",
+    "without": "        mean.next(level);\n",
+    "test": "the_level_goes_down_before_a_peak_without_a_step_and_comes_back"
+  },
+  {
+    "name": "limiter: it comes back later where it was loud for a while",
+    "file": "src/sound/limiter.cpp",
+    "code": "slow -= (slow - most) * chargeShare_;",
+    "without": "slow -= 0.0 * (slow - most) * chargeShare_;",
+    "test": "the_level_goes_down_before_a_peak_without_a_step_and_comes_back"
+  },
+  {
+    "name": "limiter: it comes back all the way",
+    "file": "src/sound/limiter.cpp",
+    "code": "constexpr double kBeyond = 0.02; ",
+    "without": "constexpr double kBeyond = 0.0; ",
+    "test": "the_level_goes_down_before_a_peak_without_a_step_and_comes_back"
+  },
+  {
+    "name": "limiter: a tone stays a tone",
+    "file": "src/sound/limiter.cpp",
+    "code": "quick = std::min({ most, slow, quick + (slow + kBeyond - quick) * quickShare_ });",
+    "without": "quick = most;",
+    "test": "a_tone_that_is_too_loud_stays_a_tone"
+  },
+  {
+    "name": "limiter: it goes on with what it remembered",
+    "file": "src/sound/limiter.cpp",
+    "code": "    now_ = then;\n",
+    "without": "    now_ = then.quick > 9.0 ? then : Levels {};\n",
+    "test": "a_step_back_gives_the_same_numbers_again"
+  },
+  {
+    "name": "finish: the frames before a step back go in again",
+    "file": "src/engine/finish.cpp",
+    "code": "fed_ = std::max<int64_t>(from - limiter_.ahead() - 1, 0);",
+    "without": "fed_ = from;",
+    "test": "a_step_back_gives_the_same_numbers_again"
+  },
+  {
+    "name": "finish: what is made quieter is not told as the song's own",
+    "file": "src/engine/finish.cpp",
+    "code": "*depths++ = changed ? kAltered :",
+    "without": "*depths++ = changed && place_ < 0 ? kAltered :",
+    "test": "a_step_back_gives_the_same_numbers_again"
+  },
+  {
+    "name": "finish: a frame has the name of its place",
+    "file": "src/engine/finish.cpp",
+    "code": "piece.name = reel_->nameOf(place_);",
+    "without": "piece.name = reel_->nameOf(place_ + ahead);",
+    "test": "a_step_back_gives_the_same_numbers_again"
+  },
+  {
+    "name": "finish: two songs together are limited",
+    "file": "src/engine/finish.cpp",
+    "code": "    limiter_.pass(work_.data(), count, changed_.data(), first ? levels_.data() + at : nullptr);\n",
+    "without": "    for (int64_t i = 0; i < count * stream_.channels; ++i)\n        work_[size_t(i)] = std::clamp(work_[size_t(i)], -1.0, 1.0);\n    limiter_.pass(work_.data(), count, changed_.data(), first ? levels_.data() + at : nullptr);\n",
+    "test": "two_songs_at_full_scale_are_laid_over_each_other_within_it"
+  },
+  {
+    "name": "ape: every packet is checked against its checksum",
+    "file": "src/codecs/ape/ape_codec.cpp",
+    "code": "state_ = (~sum_ >> 1) == wanted_ ? State::Good : State::Bad;",
+    "without": "state_ = State::Good;",
+    "test": "ape_a_damaged_packet_is_silent_as_long_as_it_was_and_the_song_goes_on"
+  },
+  {
+    "name": "ape: a packet may begin inside a word",
+    "file": "src/containers/ape_file.cpp",
+    "code": "out.erase(out.begin(), out.begin() + ptrdiff_t(skipped));",
+    "without": "",
+    "test": "ape_packets_begin_anywhere_inside_a_word"
+  },
+  {
+    "name": "ape: a packet without numbers",
+    "file": "src/codecs/ape/ape_codec.cpp",
+    "code": "(codes & 3) == 3)\n                coded_ = 0;",
+    "without": "(codes & 3) == 3)\n                coded_ = 2;",
+    "test": "ape_packets_without_numbers_and_with_two_equal_channels"
+  },
+  {
+    "name": "ape: pairs of speakers among many channels",
+    "file": "src/codecs/ape/ape_codec.cpp",
+    "code": "if (paired_ && channels_ >= 4 && channels_ != 5)",
+    "without": "if (paired_ && channels_ > 32)",
+    "test": "ape_up_to_32_channels_and_the_speakers_a_file_names"
+  },
+  {
+    "name": "ape: the speakers in the stored head of the WAV file",
+    "file": "src/containers/ape_file.cpp",
+    "code": "return le32(p + 20);",
+    "without": "return usualLayout(channels);",
+    "test": "ape_up_to_32_channels_and_the_speakers_a_file_names"
+  },
+  {
+    "name": "ape: the long filters see no number larger than 16 bits",
+    "file": "src/codecs/ape/ape_filter.cpp",
+    "code": "past_[at_] = Small(std::clamp<T>(result, -32768, 32767));",
+    "without": "past_[at_] = Small(result);",
+    "test": "ape_every_level_and_depth_gives_every_sample_and_every_jump"
+  },
+  {
+    "name": "ape: a number too large even for the last symbol",
+    "file": "src/codecs/ape/ape_numbers.h",
+    "code": "if (times == 1) {",
+    "without": "if (times == 0) {",
+    "test": "ape_the_largest_numbers_of_32_bit_sound"
+  },
+  {
+    "name": "ape: the steps of the versions before 3.98",
+    "file": "src/codecs/ape/ape_filter.cpp",
+    "code": "            step[-4] = Small(step[-4] >> 1);\n",
+    "without": "",
+    "test": "ape_older_versions_as_the_sdk_reads_them"
+  },
+  {
+    "name": "ape: 24 bit sound of 2019 to 2022",
+    "file": "src/codecs/ape/ape_codec.cpp",
+    "code": "if (bits_ == 24 && !tried_)",
+    "without": "if (bits_ == 23 && !tried_)",
+    "test": "ape_24_bit_sound_of_2019_to_2022"
+  },
+  {
+    "name": "ape: a packet promises no more than it has room for",
+    "file": "src/codecs/ape/ape_codec.cpp",
+    "code": "if (n < head_ || uint64_t(packet.frames) * coded_ * 17 / 80 > n)",
+    "without": "if (n < head_)",
+    "test": "ape_a_packet_promises_no_more_than_it_has_room_for"
+  },
+  {
+    "name": "ape: a place in the table is looked at before it is believed",
+    "file": "src/containers/ape_file.cpp",
+    "code": "place <= limit && isPacket(place))",
+    "without": "place <= limit)",
+    "test": "ape_a_wrong_place_in_the_table_costs_one_packet"
+  },
+  {
+    "name": "ape: behind 4 GB the table begins again",
+    "file": "src/containers/ape_file.cpp",
+    "code": "turns_.push_back(int64_t(i));",
+    "without": "turns_.clear();",
+    "test": "ape_files_of_more_than_4_gigabytes"
+  },
+  {
+    "name": "ape: versions before 3.93 are refused",
+    "file": "src/containers/ape_file.cpp",
+    "code": "if (p && version < kOldest)",
+    "without": "if (p && version < 1)",
+    "test": "ape_what_cannot_be_played_is_refused_with_a_reason"
+  },
+  {
+    "name": "track: a packet in which the file ends is cut short and not damaged",
+    "file": "src/track.cpp",
+    "code": "if (reason.failed() && packet_.cut)",
+    "without": "if (reason.failed() && packet_.frame < 0)",
+    "test": "ape_cut_and_damaged_files_play_what_is_good_and_say_why_they_end"
+  },
+  {
+    "name": "track: one lost packet never ends a song",
+    "file": "src/track.cpp",
+    "code": "contents_.longest ? contents_.longest + contents_.format.rate : 0);",
+    "without": "int64_t(0));",
+    "test": "ape_one_lost_packet_never_ends_a_song_however_long_it_is"
+  },
+  {
+    "name": "track: a jump inside a long packet that is there",
+    "file": "src/track.cpp",
+    "code": "if (contents_.longest && (over_ || !closed_) && place >= 0",
+    "without": "if (contents_.longest < 0 && (over_ || !closed_) && place >= 0",
+    "test": "ape_a_jump_inside_the_packet_that_is_there_costs_nothing"
+  },
+  {
+    "name": "track: a packet that is begun is not begun again",
+    "file": "src/track.cpp",
+    "code": "        return; // into the one that is begun",
+    "without": "        taken_ = false;",
+    "test": "ape_a_long_packet_is_unpacked_in_small_steps"
+  },
+  {
+    "name": "track: the next long packet is begun in a quiet moment",
+    "file": "src/track.cpp",
+    "code": "return reader_->readAhead() || prepare(std::numeric_limits<size_t>::max());",
+    "without": "return reader_->readAhead();",
+    "test": "ape_a_long_packet_is_unpacked_in_small_steps"
+  },
+  {
+    "name": "ape: a place out of its order is not believed",
+    "file": "src/containers/ape_file.cpp",
+    "code": "return before >= after || (before < place && place < after);",
+    "without": "return before >= after || before != place;",
+    "test": "ape_a_wrong_place_in_the_table_costs_one_packet"
+  },
+  {
+    "name": "ape: old packets may lack their last bytes",
+    "file": "src/codecs/ape/ape_numbers.h",
+    "code": "return missing_ > 4;",
+    "without": "return missing_ > 0;",
+    "test": "ape_older_versions_as_the_sdk_reads_them"
   }
 ]

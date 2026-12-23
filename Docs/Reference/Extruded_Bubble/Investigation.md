@@ -543,7 +543,7 @@ held small-envelope factor is unchanged. Both corrected artifacts retain their s
 
 ## 11. Lower-left distortion: independent native coverage audit
 
-One operator-requested Sol 6.1 Medium agent performed the read-only source audit and a bounded native
+One operator-requested independent agent performed the read-only source audit and a bounded native
 falsifier; the primary inspected its source, images and metadata. The still cannot establish the original
 offending shell's cluster membership, but the renderer discrepancy is independently reproduced.
 
@@ -639,7 +639,7 @@ opacity retirement. Auto Rotate remains the later challenge. No overlap-policy i
 
 ## 14. Next geometry boundary: fixed metric, population domain and depth readability
 
-The same single Sol 6.1 Medium reviewer performed a bounded read-only sequencing audit; the primary re-read
+The same single independent reviewer performed a bounded read-only sequencing audit; the primary re-read
 the production seams. No new probes or geometry edits were used for this architectural finding.
 
 The present mismatch starts before rendering: `_spawn`, upstream entry, `_outside`, motion and cluster offsets
@@ -732,7 +732,7 @@ centre/edge silhouettes, near-plane and inside starts, finite reflected/transmit
 exclusive normal/near routing and actual aperture consumption. Prepared yaw/tilt/zoom renders compile and allocate
 nothing. Shared optics exterior regressions and analytic core/wall Fresnel starts are included. The migrated lab
 also completed an ExBubble6Diagonal smoke render at 836×470; its authored placements and 23,721 instances are not
-production population, performance or fidelity acceptance. The same single Sol 6.1 Medium read-only reviewer
+production population, performance or fidelity acceptance. The same single independent read-only reviewer
 checked the boundary and the final speck change; no additional agents were used.
 
 Final-source native artifacts (ignored local evidence, with source/clip/settings receipts):
@@ -932,7 +932,7 @@ lesson is distinct passage/change authority and bounded support, not one common 
 direct .25 bass addition, .50 held-small term, stronger delta and shared level consumers require re-evaluation
 against the clarified role. Its 61 passing checks and §16 numeric spans do not close that requirement.
 
-One user-authorized Astra High reviewer inspected the targets and native evidence. Full findings and owning
+One user-authorized independent reviewer inspected the targets and native evidence. Full findings and owning
 source locations are in [Visual_Audit_2026-10-20.md](Visual_Audit_2026-10-20.md). The strongest lead is the P7
 regular dot lattice: actual bright pixels align to the exact 8-pixel near-defocus highlight sampling grid, rather
 than proving a flat particle source. Other concrete discrepancies are opposing background/light lens conventions,

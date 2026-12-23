@@ -6,9 +6,9 @@
 
 The temporary checklist for the native core (item 8b): one C++ core for everything drawn, Vulkan by default and OpenGL
 selectable. Its context lists the decisions and records, and its standing rules say the native module is built only by
-the GitHub workflow. The open work is the remainders of the worker, N0 decisions and proofs, N1 portable shaders, N2 and
-N2b, and the N3 3D substrate (capture cost, trigger handling, lifetime and device loss). Section 1's Order is the only
-global order.
+the GitHub workflow. The open work is the remainders of the worker, N0 decisions and proofs, what is left of N1's old
+stage, N2 and N2b, and the N3 3D substrate (capture cost, trigger handling, lifetime and device loss). Section 1's Order
+is the only global order.
 
 ## Index
 
@@ -19,8 +19,8 @@ global order.
     open)](#p2-remainders-the-worker-is-the-default-none-of-these-holds-n0-to-n2-open)
   - [N0. Decisions, contracts and proofs (design and harness only; can start
     now)](#n0-decisions-contracts-and-proofs-design-and-harness-only-can-start-now)
-  - [N1. Every shader portable, in the existing OpenGL renderer (no C++; can start
-    now)](#n1-every-shader-portable-in-the-existing-opengl-renderer-no-c-can-start-now)
+  - [N1. Every shader portable: done; what is left of the old
+    stage](#n1-every-shader-portable-done-what-is-left-of-the-old-stage)
   - [N2. The substrate's 2D half and Spectrum (C++; `native/spike_p1` stays evidence, never
     a…](#n2-the-substrates-2d-half-and-spectrum-c-nativespike_p1-stays-evidence-never-a-shipped-renderer)
   - [N2b. The background layer, natively, and the first full
@@ -130,52 +130,18 @@ global order.
     property" and QML component errors (the next D1 run and the next hidden-window test run); each hit is fixed at
     its component.
 
-#### N1. Every shader portable, in the existing OpenGL renderer (no C++; can start now)
+#### N1. Every shader portable: done; what is left of the old stage
 
-- Before any N1 box: list which of these shaders still ship; drop boxes for shaders the native core replaced.
-- [ ] The beads at the near plane: D4.4's 1.4 px bound is geometric; check the bead shader's near culling and the
-  near layer's defocus before the bound is quoted as visible error.
-- [ ] Verify the drift programs through fxc/dxc and the Vulkan backend when the native core first runs them
-  (D4.7's self-check reports a compiler that breaks the pairs). Other vendors are best effort, never tested.
-- [ ] Side defect: `tools/gl_object_ledger.py:84` records only names a create call returns; objects created through
-  out-parameters (`glCreateBuffers(1, arr)` in `scene3d/stream.py`, `population.py`, the defocus targets) are
-  invisible to the lifecycle tests: record those too, with a test.
-- [ ] Side defect: `waveform_ribbon.py:54` (`0.5*(clip.z/clip.w+1.0)`) and `scene3d_spheres.py:197` assume OpenGL's
-  -1..1 depth: route both through `viewDepthFromDepthTexture`/the include before matrices are corrected at upload.
+**Closed as a stage (23 Dec).** Every shader the product draws is the native core's. What the open boxes here were
+about, the Python OpenGL stage (`rendering/quick/scene3d/` with its composites, per-sample reads, loose uniforms and
+depth range, and the tools that count its objects), is drawn by no product path: labs, reference tools and tests still
+read it. The boxes are in git at `491ebdec6`.
+
+- [ ] Decide with the full code audit (step 14b of the live plan) what of that stage still earns its keep: which lab,
+  oracle or test needs which file, and delete the rest with its tests.
 - [ ] Side defect (low): `tests/test_qrhi_texture_formats.py` scans `rendering/` only, by the enum's text, so a format
   QRhi lacks under `widgets/` (its shaders included) or reached through an alias passes. Scan `widgets/` too, with a
   control that plants an `rg16f` image layout there.
-
-- [ ] N1.4's remainder: the eight scene composites in `scene3d/target.py:125-286` (and their oriented forms) keep raw
-  `gl_FragCoord` and are never converted: D5.2 replaces them with a texture node.
-
-- [ ] N1.6 Loose uniforms into blocks across the renderer (`qsb` needs blocks), each group pixel-identical in OpenGL
-  before and after and with GL calls per frame recorded before and after (fewer calls is a gain today); `.qsb` baked
-  for every backend, not `--glsl 460` only; each group leaves the readiness ratchet in the same change. A group whose
-  conversion is not pixel-identical inside one dispatch is converted at its port instead. Order: by first consumer on
-  the ladder, not N5's order. Remainder (ratchet 3 on 22 Dec, none drawn by the product):
-  - [ ] Prove new conversions and ports at the widened run set (variants `a` and `b` and, with `--offers`, every Choice
-    offer: `tools/conventions_identity.py`, `tests/test_conventions_identity_runs.py`), first parent against merge.
-  - [ ] Convert at its port, not here: Extruded Bubble's traced glass.
-  - `rendering/gl_programs/lighting.py` belongs to N4.m: it is not a product shader (no `#version`; only its test
-    draws it), and a program that includes it converts it (a 3088-byte block, about 3 KB of resources).
-- [ ] D5.3's formats service, its one listed use: the scene target's multisampled velocity attachment
-  (`scene3d/target.py`; RGBA16F would add 127.5 MiB per 4K display at 4x). Built with the substrate when the scene
-  target ports (N3), or reconsidered if N1.8's resolve-first rule removes the multisampled velocity. Lead's ruling
-  (RG16F does not exist in QRhi: two R16F attachments, a nearest per-sample velocity resolve on both backends): moved to
-  `Docs/Future_Work/Native_Core_QRhi_Research_N3.md`, "Lead rulings moved from `Current_Plan.md`".
-- [ ] D5.6 row 13's control was not run: fill the widened targets' unused channels with non-zero values in a test, so
-  a consumer that reads them fails (the scan and source checks show only `.rg`/`.xy`/`.rgb` reads today).
-- [ ] N1.8 Per-sample multisample reads (`sampler2DMS`, `gl_SampleID`): each use resolves first and reads the
-  resolve, with stills before and after; a use that cannot is listed for D5.3's per-sample service with the
-  reason. The uses (D5.6 rows 7 and 15), one step each:
-  - [ ] The composites' shader average over samples (`scene3d/target.py`, `_RESOLVE_GLSL`).
-  - [ ] The per-sample OIT composite (`_OIT_RESOLVE_SAMPLES_FRAGMENT`, `gl_SampleID`).
-  - [ ] The shaft source (`scene3d/shafts.py`, `_DOWNSAMPLE_SAMPLES_FRAGMENT`).
-  - [ ] The background capture's nearest depth over samples (`_BACKGROUND_SAMPLES_FRAGMENT`; Extruded Bubble's
-    refraction: the A/B of D5.6 answer 3).
-- [ ] The Oscilloscope hard-codes 1 sample: route it through the scene's sampling owner, as Waveform Ribbon is
-  (`scene_samples(None, fixed=2)`).
 
 #### N2. The substrate's 2D half and Spectrum (C++; `native/spike_p1` stays evidence, never a shipped renderer)
 

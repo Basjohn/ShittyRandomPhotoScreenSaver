@@ -346,7 +346,7 @@ start | now):**
 - Mock 6: the smooth backdrop dust glow was the muddy band smear; the bands are now glittering ember streams.
 - Near giants: the defocus layer's fixed taps turned highlights into striped blocks; highlights now become round bokeh
   discs (shared `DefocusLayer`, regression bar in `test_scene3d_defocus.py`).
-- Codex audit: requested by the operator; the bridge is pinned to a Codex executable an app update removed
+- Second provider's audit: requested by the operator; the bridge is pinned to an executable an app update removed
   (`bridge.json` `codex_executable`), so the audit was done here.
 - Still unsolved: mock 3's near giants read as bright crescents, not full soft discs with bead bokeh; the mocks' crisp
   thin white rim outline (ours a softer band); mocks 1–4 carry denser uniform micro-bead "rain" than the mocks; mock 4's

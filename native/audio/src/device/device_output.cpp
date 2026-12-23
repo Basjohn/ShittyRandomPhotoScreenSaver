@@ -45,9 +45,9 @@ Reason refusal(const Consent &consent)
     return {};
 }
 
-DeviceOutput::DeviceOutput(std::unique_ptr<Devices> devices, std::optional<Consent> consent)
+DeviceOutput::DeviceOutput(std::unique_ptr<Devices> devices, std::optional<Consent> consent, double first)
     : devices_(std::move(devices)), consent_(std::move(consent)), loudest_(consent_ ? std::pow(10.0, consent_->most / 20.0) : 1.0),
-      left_(consent_ ? int64_t(consent_->seconds) * 1000000000 : 0)
+      first_(first), left_(consent_ ? int64_t(consent_->seconds) * 1000000000 : 0)
 {
 }
 
@@ -56,7 +56,7 @@ DeviceOutput::~DeviceOutput() = default;
 // Why nothing may be opened. Asked before a device is touched in any way.
 Reason DeviceOutput::barred() const
 {
-    if (!devices_->real())
+    if (!devices_->needsConsent())
         return {};
     if (!consent_)
         return { Fault::Device, "No device is opened without somebody's consent to this run." };

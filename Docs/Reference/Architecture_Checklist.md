@@ -105,15 +105,8 @@ None open (AC-11 landed 7 Nov: `Docs/Reference/Visualizer_Reference.md` → Live
     nothing; canonical `visualizer_bucket_states` keys equal the buckets a live builder constructs, derived from the
     registry.
 
-- [ ] **AC-16 Needs measurement: the flat-ribbon packet copy per frame** (unrelated defect 3). **No longer in the
-  product (checked 22 Dec):** the native core draws Waveform, and `WaveformScene`, which holds this pass, is imported
-  only by `tools/labs/waveform_ribbon_lab.py` and tests. Close it unless the lab's own cost matters.
-  `rendering/quick/scene3d/waveform.py` `_flat_ribbons` copies the whole packet (`np.frombuffer(...).copy()`) and
-  rebuilds a packet object each call; it runs inside the `flat` pass at `:393` on every frame that pass draws.
-  **Measurement:** on the offscreen Waveform harness at the live card size, time `_flat_ribbons` (perf_counter around
-  the call) and count allocations for P2 (four ribbons, strands on) over 300 frames; act only if the median exceeds 0.1
-  ms or it shows in `tracemalloc` as render-thread churn. If it does, keep one preallocated flat buffer per packet shape
-  and rewrite colours in place.
+- [x] **AC-16 The flat-ribbon packet copy per frame** (unrelated defect 3): closed 23 Dec without a change. The native
+  core draws Waveform; the pass that copied is reached only by `tools/labs/waveform_ribbon_lab.py` and tests.
 
 ---
 

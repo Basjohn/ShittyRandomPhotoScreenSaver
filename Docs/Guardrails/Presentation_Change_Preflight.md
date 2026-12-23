@@ -78,15 +78,15 @@ one is found.
   load that stalls where it used to take seconds). Name the property for what it holds (`leftText`, `leftValue`); do
   not reuse a built-in Item property name for your own state.
 
-## Future SMP compatibility only (operator, 11/23 Nov 2026; binds current designs, not implementation)
+## What the music player will need from presentation code (operator, 11 and 23 Nov 2026)
 
-**SMP implementation is deferred until after Concrete Rain and substantial QoL, with renewed operator
-approval (Future_Work §2.5).** These are limited existing-code interface invariants, not a mandate to add SMP
-services, library/skin systems, multiple hosts or runtime profile switching while doing today's work.
+**SMP is step 15 of the live plan since 23 Dec 2026:** its audio core is built now, its panels and windows after the
+other steps. Until then these bind every change to presentation code as interfaces only; none asks for a player
+service, a library, a skin system, a second host or a profile switch today.
 
-ShittyMusicPlayer is a long-term goal (`Docs/Future_Work/ShittyMusicPlayer/04_Full_Player_Mock_2026-11-11.md` sections 7
-and 8). It will run in two hosts: inside the compositor on the screensaver and Dashboard builds, and in desktop windows
-on an SMP profile build that has no compositor. A change to presentation code must not close that off:
+The player ([plan 02](../Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md)) will run in two
+hosts: inside the compositor on the screensaver and Dashboard builds, and in desktop windows on an SMP profile build
+that has no compositor. A change to presentation code must not close that off:
 
 1. The Media widget, Now Playing and the seek bar stay host-agnostic: no reach into the display compositor, the
    image presenter or transition state from inside those components.
@@ -94,7 +94,8 @@ on an SMP profile build that has no compositor. A change to presentation code mu
    rebuild, and renders correctly at any aspect, thin wide strips included, never outside its border.
 3. Edit's handles, guides, snapping, lock glyph and commit / cancel transaction stay reusable components and
    helpers, not code welded to the widget layout owner; a new edit mode is a new owner over its own record that
-   uses them, never a flag inside an existing Edit owner.
+   uses them, never a flag inside an existing Edit owner ([the hand and the
+   record](../Future_Work/ShittyMusicPlayer/Hosts.md#qt-quick-and-the-native-core-only-and-a-drag-that-feels-live)).
 4. Custom drawing (the native core included) renders into whatever surface its host provides, with no dependency
    on the image compositor being present.
 
