@@ -615,13 +615,15 @@ def add_switch_row(parent_layout: QVBoxLayout, check: QCheckBox) -> QHBoxLayout:
 
 
 def add_colour_strength_row(parent_layout: QVBoxLayout, name: str, swatch: QWidget, strength: QWidget, value: QWidget,
-                            *, strength_name: str = "Opacity") -> None:
-    """A colour and how much of it on one row. The label names the thing once; a screen reader hears which is which."""
-    row, _label = add_aligned_row(parent_layout, f"{name}:")
+                            *, strength_name: str = "Opacity") -> QWidget:
+    """A colour and how much of it on one row, which is returned. The label names the thing once; a screen reader
+    hears which is which."""
+    row_widget, row, _label = add_aligned_row_widget(parent_layout, f"{name}:")
     swatch.setAccessibleName(f"{name} Colour")
     strength.setAccessibleName(f"{name} {strength_name}")
     for widget in (swatch, strength, value):
         row.addWidget(widget)
+    return row_widget
 
 
 def add_font_row(parent_layout: QVBoxLayout, size: QWidget, family: QWidget) -> None:
@@ -1999,7 +2001,7 @@ ACCESSIBILITY_TITLE_STYLE = _build_accessibility_title_style()
 def _build_accessibility_desc_style() -> str:
     return (
         f"color: {_theme_qss_color('text.secondary')};"
-        " font-size: 11px; margin-bottom: 10px;"
+        " font-size: 11px; margin-bottom: 10px; qproperty-indent: 0;"
     )
 
 
@@ -2009,7 +2011,7 @@ ACCESSIBILITY_DESC_STYLE = _build_accessibility_desc_style()
 def _build_accessibility_section_desc_style() -> str:
     return (
         f"color: {_theme_qss_color('text.tertiary')};"
-        " font-size: 10px; margin-top: 5px;"
+        " font-size: 10px; margin-top: 5px; qproperty-indent: 0;"
     )
 
 

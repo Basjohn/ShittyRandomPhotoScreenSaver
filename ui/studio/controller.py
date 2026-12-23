@@ -381,7 +381,12 @@ class StudioBridge(EditorBridge):
                     read_path(self._c.session.values, prop.path)
                 except (KeyError, IndexError, TypeError):
                     continue            # e.g. a gradient node slot this palette does not have
-                rows.append(self._row(prop))
+                # A colour's own opacity (its stored alpha, ``<colour>.3``) stands in the colour's row.
+                colour = next((row for row in rows if row["instrument"] == COLOUR and prop.id == f"{row['id']}.3"), None)
+                if colour is not None:
+                    colour["alpha"] = self._row(prop)
+                else:
+                    rows.append(self._row(prop))
             if rows:
                 title = group
                 if "{object}" in group:          # per-object groups are titled by the selected scene object

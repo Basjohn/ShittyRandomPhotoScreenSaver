@@ -7,7 +7,7 @@ from functools import lru_cache
 
 from PySide6.QtCore import QRectF, QSignalBlocker, QSize, QSizeF, Signal, Qt
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPixmap
-from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QSizePolicy, QVBoxLayout, QWidget
 
 from ui.widgets.continuous_border import OutlinedListWidget
 from core.settings.capability_activation import (
@@ -88,14 +88,38 @@ class ThemePage(Page):
         self.status.setText(f"Using {theme.name}.")
 
 
+#: The words beside a list start here, and so does the picture among them; its soft shadow reaches into the gap.
+PREVIEW_GAP = 28
+
+
+def _preview_grid(owner: QWidget) -> QGridLayout:
+    grid = QGridLayout(owner)
+    grid.setContentsMargins(0, 0, 0, 0)
+    grid.setHorizontalSpacing(0)
+    grid.setColumnMinimumWidth(0, PREVIEW_GAP)
+    grid.setColumnStretch(1, 1)
+    return grid
+
+
+def _fill_preview_grid(grid: QGridLayout, above, picture: ImagePanel | None, below) -> None:
+    for row in range(grid.rowCount()):
+        grid.setRowStretch(row, 0)
+    for row, widget in enumerate((*above, None, *below)):
+        if widget is not None:
+            grid.addWidget(widget, row, 1)
+    if picture is not None:
+        grid.addWidget(picture, len(above), 0, 1, 2)
+    grid.setRowStretch(len(above) + 1 + len(below), 1)
+
+
 class WidgetsPage(Page):
     def __init__(self, settings, parent=None):
         super().__init__(settings, parent)
         self.body.addWidget(text_label("Widgets are what make the experience special, and messy.\nPick the ones you might actually give a shit about.", heading=True))
-        row = QHBoxLayout(); row.setSpacing(20)
+        row = QHBoxLayout(); row.setSpacing(0)
         self.rows = CheckList(); self.rows.setMinimumWidth(180); self.rows.setMaximumWidth(260)
         row.addWidget(self.rows, 1)
-        self.panel = QWidget(); self.panel_layout = QVBoxLayout(self.panel); self.panel_layout.setContentsMargins(0,0,0,0)
+        self.panel = QWidget(); self.panel_layout = _preview_grid(self.panel)
         row.addWidget(self.panel, 3); self.body.addLayout(row, 1)
         self.rows.currentItemChanged.connect(self._show)
         self.rows.itemChanged.connect(self._toggle)
@@ -127,11 +151,8 @@ class WidgetsPage(Page):
             if child is not None:
                 child.hide(); child.deleteLater()
         family = item.data(Qt.ItemDataRole.UserRole+1)
-        self.panel_layout.addWidget(text_label(family.label, heading=True))
-        self.panel_layout.addWidget(text_label(family.description))
-        preview = ImagePanel(asset_path(f"onboarding/widget_{family.family_id}.png"), upscale=False)
+        preview = ImagePanel(asset_path(f"onboarding/widget_{family.family_id}.png"), upscale=False, frame_at=PREVIEW_GAP)
         preview.setMinimumHeight(170); preview.setMaximumHeight(260)
-        self.panel_layout.addWidget(preview, 1)
         widgets = self.settings.get("widgets")
         requirement = "READY"
         if family.required_family_ids and not is_widget_family_effective(widgets, family.family_id):
@@ -146,15 +167,16 @@ class WidgetsPage(Page):
             requirement = "NEEDS LOCATION"
         elif family.family_id == "feeds" and not any(widgets.get(member, {}).get("enabled") for member in family.member_widget_ids):
             requirement = "NEEDS NEWS CATEGORY OR CUSTOM FEED SETUP"
-        self.panel_layout.addWidget(text_label(requirement))
+        below = [text_label(requirement)]
         for member in family.member_widget_ids:
             section, key = _member_setting(member)
             checked = bool(widgets.get(section, {}).get(key))
             control = _check(_member_label(member, family), checked, lambda value, wid=member: self._member(wid, value))
-            self.panel_layout.addWidget(control)
+            below.append(control)
         if family.family_id == "feeds":
-            self.panel_layout.addWidget(text_label("Choose News or Custom cards here, then select publishers, enter custom addresses and choose a layout in Widget Setup."))
-        self.panel_layout.addStretch()
+            below.append(text_label("Choose News or Custom cards here, then select publishers, enter custom addresses and choose a layout in Widget Setup."))
+        _fill_preview_grid(self.panel_layout, (text_label(family.label, heading=True), text_label(family.description)),
+                           preview, below)
 
     def _toggle(self, item):
         family_id = item.data(Qt.ItemDataRole.UserRole)
@@ -190,22 +212,19 @@ class VisualizerPage(Page):
         self.body.addWidget(text_label("Choose which Visualizer modes are available. Select a mode to see it. Detailed tuning and presets remain in full Settings."))
         self.enabled = _check("Enable Visualizer", False, self._enable)
         self.body.addWidget(self.enabled)
-        row = QHBoxLayout(); row.setSpacing(20)
+        row = QHBoxLayout(); row.setSpacing(0)
         self.rows = CheckList(); self.rows.setMinimumHeight(290)
         row.addWidget(self.rows, 0, Qt.AlignmentFlag.AlignTop)
-        preview_column = QVBoxLayout(); preview_column.setContentsMargins(0, 0, 0, 0)
+        panel = QWidget()
+        self._preview_holder = _preview_grid(panel)
         self.preview_title = text_label("", heading=True)
-        preview_column.addWidget(self.preview_title)
         self.preview_note = text_label("Resource intensive, but high fidelity.", emphasis=True)
         self.preview_note.setVisible(False)
-        preview_column.addWidget(self.preview_note)
-        # The previewed mode's claim on the starting mode; the preview image is inserted above it.
+        # The previewed mode's claim on the starting mode; the preview image is put above it.
         self.make_default = _check("Make Default", False, self._make_default)
-        preview_column.addWidget(self.make_default)
         self.preview = None
-        self._preview_holder = preview_column
-        preview_column.addStretch()
-        row.addLayout(preview_column, 1)
+        _fill_preview_grid(self._preview_holder, (self.preview_title, self.preview_note), None, (self.make_default,))
+        row.addWidget(panel, 1)
         self.body.addLayout(row, 1)
         self.status = text_label(""); self.body.addWidget(self.status)
         self.rows.itemChanged.connect(self._toggle)
@@ -313,9 +332,9 @@ class VisualizerPage(Page):
         self.preview_note.setVisible(mode_id == "extruded_bubble")
         path = asset_path(f"onboarding/visualizer_{mode_id}.png")
         if self.preview is None:
-            self.preview = ImagePanel(path, upscale=False)
+            self.preview = ImagePanel(path, upscale=False, frame_at=PREVIEW_GAP)
             self.preview.setMinimumHeight(220); self.preview.setMaximumHeight(300)
-            self._preview_holder.insertWidget(2, self.preview)
+            self._preview_holder.addWidget(self.preview, 2, 0, 1, 2)
         else:
             self.preview.set_source(path)
         self._mark_default()
@@ -505,33 +524,39 @@ def bind_prominent_scrollbar(bar: QWidget) -> None:
 class TransitionsPage(Page):
     def __init__(self, settings, parent=None):
         super().__init__(settings, parent)
-        self.body.addWidget(text_label("How should your wallpapers change?", heading=True))
-        # Image time: Settings' own "Change Image Every" control (range, step and unit from its owner).
-        from ui.widgets.image_interval_spin import IMAGE_INTERVAL_UNIT, make_image_interval_spin
+        # Everything stays in view with the pictures whole: a line of its own costs a row of the list.
+        from ui.widgets.image_interval_spin import make_image_interval_spin
+        self.body.setSpacing(8)
         interval_row = QHBoxLayout(); interval_row.setSpacing(12)
+        interval_row.addWidget(text_label("How should your wallpapers change?", heading=True), 1)
+        # Image time: Settings' own "Change Image Every" control (range, step and unit from its owner).
         interval_label = text_label("Change Every"); interval_label.setWordWrap(False)
         interval_row.addWidget(interval_label)
         self.interval = make_image_interval_spin()
-        self.interval.setFixedWidth(140)
         self.interval.valueChanged.connect(self._set_interval)
         interval_row.addWidget(self.interval)
-        unit = text_label(IMAGE_INTERVAL_UNIT); unit.setWordWrap(False)
-        interval_row.addWidget(unit)
-        interval_row.addStretch()
         self.body.addLayout(interval_row)
-        self.body.addWidget(text_label("Select transitions to include in the available effects and random pool. Each preview shows three moments of the change."))
-        self.rows = CheckList(); self.rows.setMinimumHeight(190); self.rows.setMaximumHeight(270)
+        self.more = text_label("")
+        self._add_line(text_label("Select transitions to include in the available effects and random pool. Each preview shows three moments of the change."), self.more)
+        self.rows = CheckList(columns=3, row_height=self.ROW_HEIGHT)
+        self.rows.setMinimumHeight(4 * self.ROW_HEIGHT + 2 * self.rows.frameWidth() + 4)
         self.rows.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
         bind_prominent_scrollbar(self.rows.verticalScrollBar())
-        self.body.addWidget(self.rows)
-        self.more = text_label("")
-        self.body.addWidget(self.more)
+        self.body.addWidget(self.rows, 1)
         self.preview = TransitionStrip()
         self.body.addWidget(self.preview)
-        self.description = text_label(""); self.body.addWidget(self.description)
-        self.status = text_label(""); self.body.addWidget(self.status)
+        self.description, self.status = text_label(""), text_label("")
+        self._add_line(self.description, self.status)
         self.rows.itemChanged.connect(self._toggle)
         self.rows.currentItemChanged.connect(self._show)
+
+    ROW_HEIGHT = 42
+
+    def _add_line(self, words, aside):
+        aside.setWordWrap(False)
+        line = QHBoxLayout(); line.setSpacing(24)
+        line.addWidget(words, 1); line.addWidget(aside, 0, Qt.AlignmentFlag.AlignTop)
+        self.body.addLayout(line)
 
     def _set_interval(self, value):
         # A bound method, never a lambda over the page: the connection must not keep the page alive.

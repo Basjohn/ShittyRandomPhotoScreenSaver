@@ -1421,8 +1421,8 @@ EditorShell {
         id: group
         objectName: "inspectorGroup"
         property var groupData: ({})
-        // The only group of a panel with the same name: the panel's title bar names it, so it has no header of its own
-        // and is always open.
+        // A panel's first group with the panel's own name: the title bar names it, so it has no header of its own and
+        // is always open.
         property bool bare: false
         property bool open: bare || groupData.open === true
         // A feature that is off shows its switch alone: no card and no life bar of what is not there.
@@ -1724,6 +1724,12 @@ EditorShell {
         id: colourRow
         property var row
         property bool picking: false
+        // Its own opacity stands behind it where that slider keeps 80 px (four panels in a small window leave less: then
+        // on a row of its own), and the hex entry between them where it still keeps them; the picker always has one.
+        readonly property var alpha: row.alpha && studio.conditionHidden[row.alpha.id] !== true ? row.alpha : null
+        readonly property real room: width - 118 - 72 - 16 - 48 - shell.rowActionSlots * 30
+        readonly property bool alphaBeside: alpha !== null && room >= 80
+        readonly property bool hexShown: !alphaBeside || room - 92 >= 80
         spacing: 4
         Row {
             spacing: 8
@@ -1742,8 +1748,36 @@ EditorShell {
                             onClicked: colourRow.picking = !colourRow.picking }
                 Keys.onSpacePressed: colourRow.picking = !colourRow.picking
             }
-            NumberField { implicitWidth: 84; propId: row.id; anchors.verticalCenter: parent.verticalCenter
-                          display: studio.values[row.id] || "" }
+            NumberField { objectName: "colourHexField"; visible: colourRow.hexShown; implicitWidth: 84; propId: row.id
+                          anchors.verticalCenter: parent.verticalCenter; display: studio.values[row.id] || "" }
+            Loader {
+                active: colourRow.alphaBeside
+                visible: active
+                anchors.verticalCenter: parent.verticalCenter
+                sourceComponent: Row {
+                    readonly property var alpha: colourRow.alpha
+                    spacing: 8
+                    ValueSlider {
+                        id: alphaSlider
+                        width: colourRow.room - (colourRow.hexShown ? 92 : 0)
+                        anchors.verticalCenter: parent.verticalCenter
+                        propId: alpha.id; label: alpha.label; from: alpha.min; to: alpha.max; integer: alpha.integer
+                        counts: false; releaseOnly: alpha.releaseOnly === true
+                        value: studio.values[alpha.id] !== undefined ? studio.values[alpha.id] : alpha.min
+                    }
+                    NumberField { objectName: "sliderValueField"; propId: alpha.id
+                                  anchors.verticalCenter: parent.verticalCenter
+                                  display: shell.fmt((alphaSlider.dragging ? alphaSlider.dragValue
+                                                                           : studio.values[alpha.id])
+                                                     * alpha.shownScale, alpha.decimals, shell.unitFor(alpha, 9)) }
+                }
+            }
+        }
+        Loader {
+            active: colourRow.alpha !== null && !colourRow.alphaBeside
+            visible: active
+            width: colourRow.width
+            sourceComponent: ScalarRow { row: colourRow.alpha }
         }
         ColourPicker {
             width: colourRow.width
@@ -2883,7 +2917,7 @@ EditorShell {
                     anchors.fill: parent; anchors.margins: 12; anchors.topMargin: dockTitle.height + 8
                     anchors.bottomMargin: contentWidth > width ? 18 : 12
                     clip: true
-                    contentWidth: Math.max(width, 820)
+                    contentWidth: Math.max(width, 800)          // the smallest Settings-sized window gives it 808
                     contentHeight: Math.max(height, mixColumn.implicitHeight, curveColumn.implicitHeight)
                     flickableDirection: Flickable.AutoFlickIfNeeded
                     boundsBehavior: Flickable.StopAtBounds
@@ -3215,7 +3249,7 @@ EditorShell {
                                 Repeater {
                                     model: panel.column.groups
                                     delegate: InspectorGroup { width: parent.width; groupData: modelData
-                                                               bare: panel.column.groups.length === 1
+                                                               bare: index === 0
                                                                      && modelData.title === panel.column.title
                                                                      && modelData.objectScoped !== true }
                                 }

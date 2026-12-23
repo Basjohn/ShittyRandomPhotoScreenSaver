@@ -61,6 +61,7 @@ from ui.tabs.shared_styles import (
     add_check_columns,
     add_font_row,
     add_pair_row,
+    add_row_note,
     build_bucket_toggle,
     finalize_bucket_body as _finalize_bucket_body,
     fit_group_layout,
@@ -994,6 +995,7 @@ def _build_card_group(
     enabled.setToolTip(f"Show the {label} card.")
     enabled.setChecked(tab._default_bool(key, "enabled"))
     enabled.stateChanged.connect(tab._save_settings)
+    enabled.stateChanged.connect(tab._update_stack_status)
     setattr(tab, enabled_attr, enabled)
     card_layout.addWidget(enabled)
 
@@ -1010,6 +1012,7 @@ def _build_card_group(
     position = StyledComboBox()
     position.addItems(list(get_widget_position_option_labels(key)))
     position.currentTextChanged.connect(tab._save_settings)
+    position.currentTextChanged.connect(tab._update_stack_status)
     tab._set_combo_text(position, tab._default_str(key, "position"))
     setattr(tab, position_attr, position)
     position_row.addWidget(position)
@@ -1019,10 +1022,16 @@ def _build_card_group(
     monitor = StyledComboBox(size_variant="compact")
     monitor.addItems(["ALL", "1", "2", "3"])
     monitor.currentTextChanged.connect(tab._save_settings)
+    monitor.currentTextChanged.connect(tab._update_stack_status)
     tab._set_combo_text(monitor, str(tab._widget_default(key, "monitor")))
     setattr(tab, monitor_attr, monitor)
     display_row.addWidget(monitor)
     display_row.addStretch()
+
+    status = QLabel("")
+    status.setStyleSheet(STATUS_LABEL_STYLE)
+    setattr(tab, status_attr, status)
+    add_row_note(layout, status)
 
     if key == "friend_pulse":
         view_half, capacity_half = add_pair_row(layout)
@@ -1692,12 +1701,6 @@ def _build_card_group(
         _finalize_bucket_body(content_toggle, content_body)
 
     _finalize_bucket_body(appearance_toggle, appearance_body)
-
-    status = QLabel("")
-    status.setStyleSheet(STATUS_LABEL_STYLE)
-    status.setWordWrap(True)
-    setattr(tab, status_attr, status)
-    card_layout.addWidget(status)
 
     _finalize_bucket_body(toggle, body)
     if not visible:

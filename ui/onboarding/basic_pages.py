@@ -490,7 +490,7 @@ class InteractionPage(Page):
             choice = self._border_choice(value, title, tip)
             still.clicked.connect(choice.click)
             self.stills[value] = still
-            column.addWidget(still, 0, Qt.AlignmentFlag.AlignHCenter)
+            column.addWidget(still, 0, Qt.AlignmentFlag.AlignLeft)          # its choice starts where it does
             column.addWidget(choice)
             row.addLayout(column, 1)
         self.body.addLayout(row)

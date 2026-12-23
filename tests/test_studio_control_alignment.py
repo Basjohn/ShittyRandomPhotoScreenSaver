@@ -297,3 +297,79 @@ def test_a_colours_opacity_reads_in_percent(studio_root, mode):
         assert session.values[key][channel] == pytest.approx(127.5, abs=0.5) and not notices
         bridge.commitText(prop.id, 0, "300")
         assert session.values[key][channel] == 255 and "limited to 0..100%" in notices[-1]
+
+
+def _open_everything(bridge):
+    import dataclasses
+    bridge._schema = dataclasses.replace(bridge._schema, workspaces=tuple(
+        dataclasses.replace(w, open_groups=tuple(w.groups)) for w in bridge._schema.workspaces))
+
+
+def _rows(root, instrument):
+    return [row for row in _items(root, "inspectorRow")
+            if _shown(row) and row.height() > 0 and (row.property("rowData") or {}).get("instrument") == instrument]
+
+
+@pytest.mark.parametrize("width", [1280, 1920])
+@pytest.mark.parametrize("mode", [entry.mode_id for entry in studio_modes()])
+def test_a_colour_and_its_opacity_share_a_row_that_leaves_room_to_drag(studio_root, mode, width):
+    """The colour's own opacity stands in the colour's row, or right under it where a narrow panel leaves its slider too
+    little; it is there exactly once either way, and the hex entry gives way before the slider does."""
+    root = studio_root(mode)
+    root.setWidth(width)
+    bridge = studio_root.bridge
+    _open_everything(bridge)
+    schema = bridge._schema
+    ids = {p.id for p in schema.properties}
+    opacities = {p.id for p in schema.properties if p.id.endswith(".3") and p.id[:-2] in ids}
+    beside = 0
+    for workspace in schema.workspaces:
+        bridge.setWorkspace(workspace.id)
+        bridge._rebuild_inspector()
+        _settle(root)
+        for row in _rows(root, "colour"):
+            own = f"{row.property('rowData')['id']}.3"
+            sliders = [i for i in _walk(row) if i.property("propId") == own and i.property("from") is not None and _shown(i)]
+            fields = [i for i in _items(row, "sliderValueField") if i.property("propId") == own and _shown(i)]
+            assert len(sliders) == len(fields) == (own in opacities), own
+            (hex_field,) = _items(row, "colourHexField")
+            if not sliders:
+                assert _shown(hex_field)
+                continue
+            (slider,), (field,) = sliders, fields
+            assert _centre_y(slider) == pytest.approx(_centre_y(field), abs=1.5)
+            on_the_colours_line = abs(_centre_y(slider) - _centre_y(hex_field)) < 2
+            beside += on_the_colours_line
+            assert slider.width() >= 80 or not on_the_colours_line, (own, slider.width())
+            assert _shown(hex_field) or on_the_colours_line, own       # what hides the hex entry is only the slider
+            if _shown(hex_field) and on_the_colours_line:
+                assert _right_edge(hex_field) <= slider.mapToScene(QPointF(0., 0.)).x()
+        assert not [r for r in _items(root, "inspectorRow") if (r.property("rowData") or {}).get("id") in opacities]
+    if width == 1920:
+        assert beside or not opacities, "in a wide window the opacity stands beside its colour"
+
+
+@pytest.mark.parametrize("mode", [entry.mode_id for entry in studio_modes()])
+def test_choices_stand_beside_their_label_where_they_fit_and_picking_never_wraps_them(studio_root, mode):
+    root = studio_root(mode)
+    bridge = studio_root.bridge
+    _open_everything(bridge)
+    for workspace in bridge._schema.workspaces:
+        bridge.setWorkspace(workspace.id)
+        bridge._rebuild_inspector()
+        _settle(root)
+        for row in _rows(root, "choice"):
+            data = row.property("rowData")
+            chips = [i for i in _walk(row) if i.property("selected") is not None and i.property("text") in data["choices"]]
+            (label,) = [i for i in _walk(row) if i.objectName() == "rowLabel"]
+            assert len(chips) == len(data["choices"])
+            lines = {round(_centre_y(chip)) for chip in chips}
+            on_label_line = abs(_centre_y(label) - _centre_y(chips[0])) < 2
+            if on_label_line:
+                assert len(lines) == 1, data["label"]
+                assert chips[0].mapToScene(QPointF(0., 0.)).x() >= _right_edge(label)
+            assert all(_right_edge(chip) <= _right_edge(row) + 0.5 for chip in chips), data["label"]
+            for choice in data["choices"] if on_label_line else ():            # each in turn the chosen, bold one
+                bridge.values.setProperty(data["id"], choice)
+                _settle(root)
+                assert {round(_centre_y(chip)) for chip in chips} == lines, (data["label"], choice)

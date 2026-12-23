@@ -34,7 +34,7 @@ def test_jedi_mode_defaults_follow_canonical_authority_and_ui_is_glow_scoped() -
     display_tab = _text("ui/tabs/display_tab.py")
     assert 'QCheckBox(\n            "Jedi Mode - Please Don\'t Do This"' in display_tab
     assert 'setProperty("circleIndicator", True)' in display_tab
-    assert "widget_glow_jedi_widget" in display_tab
+    assert "self.widget_glow_jedi_mode_check,\n" in display_tab          # one of the rows the two triggers show
     assert "_widget_glow_detail_rows" in display_tab
 
 
