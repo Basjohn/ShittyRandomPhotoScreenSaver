@@ -114,7 +114,7 @@ if(NOT SRPSS_AUDIO_MEMORY_CHECKED)
         target_link_options(_srpss_audio_core PRIVATE -Wl,--exclude-libs,ALL)
         target_link_libraries(_srpss_audio_core PRIVATE ${CMAKE_DL_LIBS})
     else()
-        target_link_libraries(_srpss_audio_core PRIVATE avrt ole32)
+        target_link_libraries(_srpss_audio_core PRIVATE advapi32 avrt ole32)
     endif()
 endif()
 
