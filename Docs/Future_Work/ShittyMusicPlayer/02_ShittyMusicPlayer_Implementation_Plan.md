@@ -96,7 +96,9 @@ its table says what each step stands on and when it is done. The older milestone
 | 9. Kernel and window | What outlives the displays gets an owner of its own; the desktop window as second host of Full and Small mode | M7, [hosts](Hosts.md) |
 | 10. Mode switching | As in the audit | new |
 | 11. The SMP product | Profile, installer, file types, one instance, power, tray; the gate opens on the operator's word | M9, [release](Verification.md#release) |
-| Later | Skins, tag writing, online lookup, lyrics, audiobooks, Pop Out | M10, [skins](05_Theme_Skin_Studio.md) |
+| Later | Tag writing, online lookup, lyrics, audiobooks, Pop Out | M10 |
+| Second last | Radio and podcasts (operator, 23 Dec: "last in that plan, or second last if we count skins") | new, [library](Library.md) |
+| Last | Skins | M10, [skins](05_Theme_Skin_Studio.md) |
 
 Each step ships its own settings rows and tests (once M8, [settings](Settings.md)). The lead reviews every step; what is
 seen goes past the Visual Auditor before the operator.

@@ -100,13 +100,18 @@ TagLib is the writer, linked into the same core.
       similar names; background hashes/fingerprints bounded, no automatic delete, never conflate live/remaster versions.
       User can retain, ignore or explicitly remove after confirmation.
 - [ ] Optional local embedded unsynchronised lyrics and `.lrc` sidecars can be added after core library acceptance.
-      Online lyrics require legal/provider validation, and remain non-blocking. **No podcasts.**
-- **Radio and podcasts, some day (idea, not promoted; operator, 23 Dec: "could we still potentially only list radio and
-  podcasts that are supported eventually?").** "No podcasts" stands until the operator promotes this. If promoted: a
-  station directory names each stream's codec, so only what the core plays is listed; podcasts are MP3 or ordinary AAC
-  nearly always. It needs a network reader in the audio core (buffering, reconnecting, station titles, segmented
-  streams), HE-AAC (the audio core's design page has its order), nothing recorded to disk by default, and a check of the
-  directory's terms and of each station's own.
+      Online lyrics require legal/provider validation, and remain non-blocking. Podcasts and radio come second last,
+      below.
+- [ ] **Radio and podcasts, second last in the plan, before skins only** (operator, 23 Dec: "no podcasts is mostly
+  because of maintanence burden but I would like to eventually support radio/podcasts ... If musicbee can do it, we want
+  to be able to do it better"). Upkeep is therefore the first design question: no station list and no podcast list of
+  our own to keep right, only open directories and feeds that others maintain, and a stream that fails says why.
+  - Only what the core plays is listed: a station directory names each stream's codec; podcasts are MP3 or ordinary AAC
+    nearly always. HE-AAC comes before radio (the audio core's design page has its order).
+  - The core needs a network reader: buffering, reconnecting, a station's titles, segmented streams. Nothing is recorded
+    to disk by default; a podcast is saved only when the user asks for it, on the drive they choose.
+  - Podcast feeds go through the reader the news feeds already have, not a second one. Terms of the directory and of the
+    stations are checked first.
 - [ ] **Library track menu (full-player mock R9):** a row's three-dot menu is the library track menu: Properties,
   Metadata Edit, Quick Tagging, Delete and Add To Group. Each entry is a front for the explicit transactions already
   described here and in §5.1 (tag writes as user transactions with backup, delete only after confirmation and
