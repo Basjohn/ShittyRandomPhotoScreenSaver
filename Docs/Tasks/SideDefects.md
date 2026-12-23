@@ -135,9 +135,10 @@ stall pair) are in the [Watchlist](Watchlist.md).
       container, button and input colours, two popup icons, the context submenu and the colour dialog's own palette. In
       the widgets: `gmail.action.hover`, `media.mute.border`, `media.mute.inner_border`, `media.transport.separator`,
       `steam.panel.alt_surface`, `steam.artwork.surface`, `steam.artwork.stripe`, `system_audio_osd.icon`,
-      `context.menu.disabled_text`. Each control takes another role today (the mute button the transport bar's border,
-      the Volume display's speaker the accent). They stay in the format because shipped themes author them. Owner: the
-      format's next version drops them, with the themes rewritten by the converter.
+      `context.menu.disabled_text`, `context.submenu.checked_surface` (since 23 Dec the lit bar is the pointer's alone,
+      and a ring marks the chosen row). Each control takes another role today (the mute button the transport bar's
+      border, the Volume display's speaker the accent). They stay in the format because shipped themes author them.
+      Owner: the format's next version drops them, with the themes rewritten by the converter.
 - [x] **A profile's default preset was named by its slot (found and closed 22 Dec).** Every mode's default names its
       preset now, so presets can be added or moved without touching the defaults ([Persisted Input
       Compatibility](../Architecture/Persisted_Input_Compatibility.md), "Visualizer preset references"). Waveform's is

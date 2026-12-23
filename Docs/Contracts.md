@@ -1109,13 +1109,16 @@ light-theme modifier filters only that shadow glyph through the shared `SoftShad
 colour/alpha stay authored, the soft shadow sits at **half** the authored offset (its blur still sized from the authored
 offset), and card surfaces are unchanged. Text, separators and header logos apply the same half offset; the hard path
 keeps the full offset. Header logos reuse their existing effect layer with the same soft profile. Dark palettes and an
-unchecked modifier retain the hard path without new text layers/effects. Light admission derives from the shared
-semantic foreground/surface classifier, never a theme name or separate palette. Shadow-only captures use half native
-resolution; the source layer updates on paint/geometry changes. This has a measured resource cost accepted by the
-operator (+7.88 MiB dedicated GPU memory and +0.057 ms mean render CPU in the bounded half-resolution shadow-only scene,
-60 Hz cadence unchanged; full-resolution capture cost more and was not retained), not a claim of free blur or universal
-performance neutrality. Clock analogue geometry remains the explicit family exception. The bounded native verification
-record (26 Oct) was deleted on 11 Dec and is in git history.
+unchecked modifier retain the hard path without new text layers/effects. **Light text that stands on the wallpaper
+itself, with no card under it, keeps the full shadow on every theme (23 Dec):** the soft one is made for dark text on a
+pale card, and `resolve_soft_text_shadow(..., bare_ink=...)` is the one place that decides it, for the clocks, Media and
+every other card that can lose its background. Light admission derives from the shared semantic foreground/surface
+classifier, never a theme name or separate palette. Shadow-only captures use half native resolution; the source layer
+updates on paint/geometry changes. This has a measured resource cost accepted by the operator (+7.88 MiB dedicated GPU
+memory and +0.057 ms mean render CPU in the bounded half-resolution shadow-only scene, 60 Hz cadence unchanged;
+full-resolution capture cost more and was not retained), not a claim of free blur or universal performance neutrality.
+Clock analogue geometry remains the explicit family exception. The bounded native verification record (26 Oct) was
+deleted on 11 Dec and is in git history.
 
 ## Transition / visualizer
 

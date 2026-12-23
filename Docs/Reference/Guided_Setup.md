@@ -41,6 +41,8 @@ prepositions lowercase, short tags in ALL CAPS, user data (paths, URLs, addresse
   line on what it does, so a trigger added there needs its line in `DETAILS`. A choice is hidden while the switch above
   it is off. Turning Auto-Pause on with no trigger chosen also turns on Pause When Idle. How PAUSED looks stays in
   Accessibility. The Ready page says what was chosen (`state.py:auto_pause_choice`, gated as the runtime's is).
+- Ready: its Right-Click Menu list is the menu's own rows with what each does (`CONTEXT_MENU_SECTIONS`, `label` and
+  `does`), so a row added to the menu is in it; `tests/test_onboarding_selection.py` holds it to the menu that is built.
 - Widget Setup (large buckets) includes Clocks: the shared analogue/digital face and a timezone per enabled clock.
   Choosing a face clears per-display face overrides so the choice shows everywhere.
 - Large buckets are `build_bucket_toggle(..., large=True)`: the theme QSS keys a quarter-larger geometry on the

@@ -121,3 +121,5 @@ Added by the lead on 22 Dec from the Visual Auditor's findings, low priority, af
   belong to the Theme Studio's agent. *Built 23 Dec by the Theme Studio's agent:* Feeds dimmed its sign to 45 % outside
   Interaction Mode and drew it thin; the sign now has its strength in one place. The wind icon was a frozen frame of a
   moving one and is drawn whole.
+- [ ] **12. The digital clock's distance from its frame** (Visual Auditor, 23 Dec): on a card as large as a feed its
+      text stands 8-11 px from the frame, far closer than any other card's.

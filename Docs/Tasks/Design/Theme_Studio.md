@@ -163,3 +163,10 @@ save is a new file and a new selection, which the outer Undo, Revert Changes and
       theme beside itself: `.artifacts/evidence/settings/theme_studio/20261222_auditor_fixes/`. Tests:
       `tests/test_theme_studio_questions.py`, `tests/test_theme_studio_locate.py`,
       `tests/test_theme_studio_lifecycle.py`.
+- [~] **The auditor's second list (23 Dec).** The auditor chose the new version in all 21 pairs; these were left. In the
+      Studio: every piece of the edited part has its own line in the Studio's own blue, pieces of two cards never join,
+      and the part list starts and ends with the search box. In the product: a submenu's lit bar is the pointer's and
+      evenly inset, the row whose submenu is open stays lit, disabled menu rows read at 3:1 in all shipped themes, light
+      text on the wallpaper keeps its full shadow, popups mark their main button, the colour dialog and Guided Setup's
+      last page. Pictures: `.artifacts/evidence/settings/theme_studio/20261223_last_list/`. What was left for later is
+      in [QoL](../QoL.md) and [Visual Improvements](../VisualImprovements.md), box 12.
