@@ -1003,9 +1003,47 @@ def test_a_fragment_turns_back_before_any_corner_of_it_leaves_the_picture():
                               np.maximum(seen[..., 1] - room[1], -room[3] - seen[..., 1])).max(-1)
         start = toward * body
         travel = flight_travel(4.0, start, way, corner, SEEDS, room, 1.0)
-        inside = outside(start) < 0.0
-        assert inside.mean() > 0.9 and outside(start + way * travel[..., None])[inside].max() < 0.0
+        inside = outside(start) < -0.12
+        assert inside.mean() > 0.8 and outside(start + way * travel[..., None])[inside].max() < -0.1     # nor comes near
         assert np.median(travel) > 0.3                                       # and still flies
+        # Each turns back at a distance of its own: from one place and one way they do not gather as if under glass.
+        up = np.broadcast_to((0.0, 1.0, 0.0), (len(SEEDS), 3))
+        rise = flight_travel(4.0, up * body, up, corner, SEEDS, room, 1.0)
+        assert np.ptp(np.percentile(rise, (10, 90))) > 0.5 * rise.max()
+
+
+def _flown(cohorts=(), **parameters):
+    """The ball with these cohorts under way, drawn by the native core, black round it: rows of red, green, blue."""
+    from dataclasses import replace
+
+    from tests.test_qtquick_extruded_spectrum import H, W, _snapshot
+    from tools._native_snapshot_capture import draw, open_capture
+
+    shot = _snapshot("sphere", **{**dict(sphere_fade_incoming_blocks=True, sphere_taste_the_rainbow_surfaces=True,
+                                          sphere_gloss=0.05, sphere_specular=0.1), **parameters})
+    shot = replace(shot, logical=replace(shot.logical, mode_state=replace(shot.logical.mode_state, particle_cohorts=tuple(cohorts))))
+    capture = open_capture(W, H)
+    try:
+        return draw(capture, shot, (W, H), mode="sphere")[..., :3].astype(float)
+    finally:
+        capture.close()
+
+
+TOP = max(SHELL, key=lambda zone: zones.ZONE_DIRECTIONS[zone][1])
+
+
+@pytest.mark.qt
+def test_a_flying_fragment_is_as_bright_as_its_cube_and_leaves_a_gap_that_closes_as_it_lands(qt_app):
+    """23 Dec 2026: pieces flew olive beside yellow cubes, over a ball that was missing nothing."""
+    ball = _flown().max(-1)
+    away = _flown([_cohort(section=TOP, progress=0.45)]).max(-1)
+    on_ball = ball > 12.0
+    pieces, cubes = away[~on_ball & (away > 12.0)], ball[on_ball & (np.abs(away - ball) > 12.0)]
+    assert pieces.size > 2000 and cubes.size > 1000
+    assert np.median(pieces) > 0.95 * np.median(cubes) and np.percentile(pieces, 10) > 0.85 * np.percentile(cubes, 10)
+    assert (on_ball & (away < 6.0)).sum() > 200                              # seen against the dark, the gap is a gap
+    landed = _flown([_cohort(section=TOP, progress=0.9999)]).max(-1)
+    assert np.abs(landed - ball).max() < 12.0                                # and nothing of it is left
 
 
 def test_what_leaves_breaks_off_where_the_sound_struck_and_the_voices_where_it_sings():
@@ -1055,7 +1093,7 @@ def test_the_shader_draws_the_zone_map_the_runtime_uses():
                  f"mix({zones.FLOW_OWN[0]:.9f}, {zones.FLOW_OWN[1]:.9f}, ownShare(73.9))",
                  f"{1.0 + zones.FLOW_LATE:.9f} - {zones.FLOW_LATE:.9f} * ownShare(131.7)",
                  f"max(progress - {zones.FLOW_SHRINKS:.9f}, 0.0)", f"max(progress - {zones.FLOW_OUT:.9f}, 0.0)",
-                 f"{zones.FLOW_HOMEWARD:.9f} * smoothstep(0.0, {zones.FLOW_OUT:.9f}, progress)", f"step({zones.FLOW_CRUMB:.9f}, whole)"):
+                 f"{zones.FLOW_HOMEWARD:.9f} * smoothstep(0.0, {zones.FLOW_OUT:.9f}, progress)", f"step({zones.FLOW_CRUMB:.9f}, whole)", f"ahead)) - {zones.FLOW_CLEAR:.9f}, vec2(1.0e-3))"):
         assert text in _VERTEX_SOURCE, text
 
 

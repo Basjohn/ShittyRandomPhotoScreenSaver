@@ -133,9 +133,14 @@ FLOW_SHRINKS = 0.50
 FLOW_CRUMB = 0.5
 #: How far a tumbling block's corner is from its middle, in its own half widths.
 FLOW_CORNER = 1.7321
-#: The smallest share of its way to the picture's edge a flying block turns back after (its own, by its seed): a burst
-#: against the edge stays a cloud and never lines up along it.
-FLOW_TURNS = 0.45
+#: The smallest share of its way to the picture's edge a flying block turns back after (its own, by its seed), and how far
+#: from that edge the farthest one stays, in shell radii: a burst stays a cloud and never gathers as if under glass.
+FLOW_TURNS = 0.30
+FLOW_CLEAR = 0.14
+#: While its block is away the one under it sinks this far (shell radii) into the gap, and stands again as it lands.
+FLOW_HOLE = 0.17
+#: How much of its light the darkest side of a flying block keeps of what the block's face had on the ball.
+FLOW_SHADE = 0.62
 #: The ball's light on a block on its way home, on the sides turned to the ball and on the others: a share of the block's
 #: own hue at its brightest.
 FLOW_LIT = (0.95, 0.42)
@@ -334,8 +339,8 @@ def zone_table_glsl() -> str:
             f"const float zoneGlint[{SHELL_ZONES}] = float[{SHELL_ZONES}]({glint});")
 
 
-__all__ = ["AIR", "BLOCK_GROWTH", "FILL_BLOCKS", "FILL_STANDS", "FLOW_CORNER", "FLOW_TURNS", "FLOW_CRUMB", "FLOW_HOMEWARD", "FLOW_LATE", "FLOW_LIT", "FLOW_OUT", "FLOW_OWN", "FLOW_REACH",
-           "FLOW_SHARE", "FLOW_SHRINKS", "FLOW_STRAY", "FLOW_TUMBLE", "LANES", "LANE_ZONES", "LOW", "MID",
+__all__ = ["AIR", "BLOCK_GROWTH", "FILL_BLOCKS", "FILL_STANDS", "FLOW_CLEAR", "FLOW_CORNER", "FLOW_CRUMB", "FLOW_HOLE", "FLOW_HOMEWARD", "FLOW_LATE", "FLOW_LIT", "FLOW_OUT", "FLOW_OWN", "FLOW_REACH",
+           "FLOW_SHADE", "FLOW_SHARE", "FLOW_SHRINKS", "FLOW_STRAY", "FLOW_TUMBLE", "FLOW_TURNS", "LANES", "LANE_ZONES", "LOW", "MID",
            "MOUND_FOLLOW", "PATCH_HEIGHT", "PATCH_REACH", "PATCH_RISE", "PATCH_TOP", "SHELL_ZONES", "SNAP",
            "SUNG_LANES", "TRACER_COURSE", "VOICE_PLACES", "VOICE_ZONES", "VOWEL", "ZONE_COUNT", "ZONE_DIRECTIONS",
            "ZONE_LANES", "alignment", "alignment_row", "lane_bands", "open_voice_place", "seen_on_shell",

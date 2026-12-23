@@ -315,11 +315,12 @@ def flight_travel(travel, start, way, corner, seeds, room, perspective):
     """The shader's ``flightTravel``: how far a block that wants ``travel`` flies from ``start`` along ``way`` (camera
     space), its corners ``corner`` from its middle, in a picture that ends at ``room`` (as for ``eased_travel``)."""
     from rendering.gl_programs.scene3d import SCENE3D_SPHERE_CAMERA_DISTANCE
-    from widgets.spotify_visualizer.sphere_zones import FLOW_TURNS, ROOM_FACING, ROOM_NEAR
+    from widgets.spotify_visualizer.sphere_zones import FLOW_CLEAR, FLOW_TURNS, ROOM_FACING, ROOM_NEAR
 
     near, left, top, right, bottom = perspective / SCENE3D_SPHERE_CAMERA_DISTANCE, *room
     ahead = start[..., :2] + way[..., :2]
     side = np.array((left, bottom)) + (np.array((right, top)) - np.array((left, bottom))) * smoothstep(-0.3, 0.3, ahead)
+    side = np.maximum(side - FLOW_CLEAR, 1.0e-3)
     length = np.maximum(np.linalg.norm(ahead, axis=-1, keepdims=True), 1.0e-3)
     opened = 1.0 - start[..., 2] * near - corner * np.sqrt(((ahead / (length * side)) ** 2).sum(-1) + near * near)
     at, goes, closes = start[..., :2] / side, way[..., :2] / side, way[..., 2] * near
