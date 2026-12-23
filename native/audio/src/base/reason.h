@@ -1,0 +1,38 @@
+#pragma once
+
+#include <cstdint>
+#include <string>
+#include <utility>
+
+namespace srpss_audio {
+
+// Why a track cannot be opened or ended early. One plain sentence for the user; no library's error leaves its folder.
+enum class Fault : uint8_t { None, NotThisFormat, Unsupported, Damaged, CutShort, CannotRead };
+
+struct Reason {
+    Fault fault = Fault::None;
+    std::string text;
+
+    bool failed() const { return fault != Fault::None; }
+};
+
+inline Reason unknownFormat() { return { Fault::NotThisFormat, "This is not a sound file the player knows." }; }
+inline Reason unsupported(std::string text) { return { Fault::Unsupported, std::move(text) }; }
+inline Reason damaged(std::string text) { return { Fault::Damaged, std::move(text) }; }
+inline Reason cutShort() { return { Fault::CutShort, "The file ends before the sound does." }; }
+inline Reason cannotRead() { return { Fault::CannotRead, "The file cannot be read." }; }
+
+constexpr const char *faultName(Fault fault)
+{
+    switch (fault) {
+    case Fault::NotThisFormat: return "not_this_format";
+    case Fault::Unsupported: return "unsupported";
+    case Fault::Damaged: return "damaged";
+    case Fault::CutShort: return "cut_short";
+    case Fault::CannotRead: return "cannot_read";
+    case Fault::None: break;
+    }
+    return "";
+}
+
+} // namespace srpss_audio

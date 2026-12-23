@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import sys
 from pathlib import Path
 
 import pytest
@@ -20,6 +21,12 @@ TOKEN = "20261223_120000_000001"
 COMMIT = "a" * 40
 LINUX = remote.AUDIO_TARGETS["audio_module_linux"]
 WORKFLOW = ROOT / ".github" / "workflows" / remote.AUDIO_WORKFLOW_FILE
+
+
+#: The runner's other reports, all well.
+PROOFS = {"tests": {"ok": True, "tests": {"plays": {"ok": True}, "ends": {"ok": True}}},
+          "tests_checked": {"ok": True, "tests": {"plays": {"ok": True}}},
+          "controls": {"ok": True, "controls": {"without the code": {"caught": True}}}}
 
 
 def _elf(monkeypatch, needed: tuple[str, ...], **kwargs) -> bytes:
@@ -45,7 +52,8 @@ def built(tmp_path, monkeypatch):
     logs = root / "logs"
     logs.mkdir()
     (logs / f"{LINUX.key}_build_{TOKEN}.log").write_text("compiled", encoding="utf-8")
-    (logs / f"{LINUX.key}_check_{TOKEN}.json").write_text(json.dumps(check), encoding="utf-8")
+    for kind, report in {**PROOFS, "check": check}.items():
+        (logs / f"{LINUX.key}_{kind}_{TOKEN}.json").write_text(json.dumps(report), encoding="utf-8")
     monkeypatch.setattr(remote, "audio_contract_at_commit", lambda *_args: contract)
     monkeypatch.setattr(remote, "_git", lambda *_args: COMMIT)
     (root / "versioning.py").write_text('APP_VERSION = "1.2.3"\n', encoding="utf-8")
@@ -61,13 +69,14 @@ def built(tmp_path, monkeypatch):
     return validate
 
 
-def _rewrite(built, *, module: bytes | None = None, check: dict | None = None, **fields) -> None:
+def _rewrite(built, *, module: bytes | None = None, check: dict | None = None, reports: dict | None = None,
+             **fields) -> None:
     """Alter the finished build consistently: files, their hashes and the manifest agree, only the fact differs."""
     manifest = json.loads((built.root / remote.MANIFEST_NAME).read_text(encoding="utf-8"))
     if module is not None:
         built.module.write_bytes(module)
-    if check is not None:
-        (built.root / "logs" / f"{LINUX.key}_check_{TOKEN}.json").write_text(json.dumps(check), encoding="utf-8")
+    for kind, report in {**(reports or {}), **({"check": check} if check is not None else {})}.items():
+        (built.root / "logs" / f"{LINUX.key}_{kind}_{TOKEN}.json").write_text(json.dumps(report), encoding="utf-8")
     for name in manifest["files"]:
         data = (built.root / name).read_bytes()
         manifest["files"][name] = {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
@@ -98,6 +107,31 @@ def test_a_failed_check_or_a_check_of_another_file_is_refused(built):
             built()
     _rewrite(built, check=built.check)
     built()                                                                 # the control: put back, it passes again
+
+
+def test_a_build_whose_tests_or_controls_did_not_all_pass_is_refused(built):
+    for kind, part, field in (("tests", "tests", "ok"), ("tests_checked", "tests", "ok"), ("controls", "controls", "caught")):
+        good = PROOFS[kind]
+        for bad in ({**good, "ok": False}, {**good, part: {}}, {**good, part: {**good[part], "one more": {field: False}}},
+                    {"ok": True}):
+            _rewrite(built, reports={kind: bad})
+            with pytest.raises(remote.RemoteBuildError):
+                built()
+        _rewrite(built, reports={kind: good})
+    built()                                                                 # the control: all put back, it passes again
+
+
+def test_every_control_names_code_that_is_there_and_a_test_that_exists():
+    """Read from the sources, nothing is compiled. The runner takes each piece out and lets the test fail."""
+    sys.path.insert(0, str(ROOT / "native" / "audio"))
+    try:
+        import controls
+    finally:
+        sys.path.pop(0)
+    table = json.loads(controls.TABLE.read_text(encoding="utf-8"))
+    assert table and controls.problems(table) == []
+    broken = [{**table[0], "code": "code that is nowhere"}, {**table[0], "test": "no_such_test"}]
+    assert len(controls.problems(broken)) == 3                              # both, and the name used twice
 
 
 def test_a_module_that_needs_more_than_the_system_has_is_refused(built, monkeypatch):

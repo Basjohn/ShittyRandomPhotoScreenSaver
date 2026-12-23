@@ -1,0 +1,281 @@
+#include "engine.h"
+
+#include <algorithm>
+
+namespace srpss_audio {
+
+namespace {
+constexpr size_t kResults = 64;
+} // namespace
+
+Segment State::where(int64_t sound) const
+{
+    Segment found { sound, track, 0, false };
+    for (const Segment &segment : segments) {
+        if (segment.sound > sound)
+            break;
+        found = segment;
+        found.sound = sound;
+        if (segment.moving)
+            found.frame += sound - segment.sound;
+    }
+    return found;
+}
+
+Engine::Engine(Output &output)
+    : output_(output), render_(output, mixerBell_, bell_), mixer_(render_, mixerBell_, bell_), thread_([this] { run(); })
+{
+}
+
+Engine::~Engine()
+{
+    quit_.store(true);
+    bell_.ring();
+    thread_.join();
+    render_.end(); // before the mixer, whose takes it reads
+    if (open_) {
+        output_.stop();
+        output_.close();
+    }
+}
+
+void Engine::command(Command command)
+{
+    {
+        std::lock_guard lock(mutex_);
+        commands_.push_back(std::move(command));
+    }
+    bell_.ring();
+}
+
+State Engine::state()
+{
+    State state;
+    {
+        std::lock_guard lock(mutex_);
+        state = state_;
+    }
+    state.clock = render_.clock();
+    state.segments = mixer_.segments();
+    state.stalls = mixer_.stalls();
+    state.stalled = mixer_.stalled();
+    state.late = render_.late();
+    state.refused = mixer_.refused();
+    state.breaches = watch::breaches.load();
+    state.wakes = bell_.wakes() + mixerBell_.wakes() + render_.wakes();
+    std::lock_guard lock(decksMutex_);
+    for (const auto &deck : decks_)
+        state.wakes += deck->wakes();
+    return state;
+}
+
+bool Engine::settled(bool decoders)
+{
+    std::lock_guard lock(decksMutex_);
+    const auto rings = [this] {
+        uint32_t sum = bell_.now() + mixerBell_.now() + render_.rings();
+        for (const auto &deck : decks_)
+            sum += deck->rings();
+        return sum;
+    };
+    // A sleeping thread only starts again when it is rung. If all sleep and nobody rang meanwhile, nothing is under way.
+    const uint32_t before = rings();
+    if (!bell_.quiet() || !mixerBell_.quiet() || !render_.quiet())
+        return false;
+    if (decoders)
+        for (const auto &deck : decks_)
+            if (!deck->quiet())
+                return false;
+    return rings() == before;
+}
+
+void Engine::settle(bool decoders)
+{
+    while (!settled(decoders))
+        std::this_thread::yield();
+}
+
+void Engine::run()
+{
+    for (uint32_t heard = bell_.now();; heard = bell_.wait(heard)) {
+        if (quit_.load())
+            return;
+        std::vector<Command> commands;
+        {
+            std::lock_guard lock(mutex_);
+            commands.swap(commands_);
+        }
+        for (Command &command : commands)
+            carryOut(command);
+        reconcile();
+        reap();
+        publish();
+    }
+}
+
+void Engine::carryOut(Command &command)
+{
+    using Kind = Command::Kind;
+    if (command.number <= last_) {
+        report(Result::Kind::Refused, command.number, unsupported("This command is older than one already carried out."));
+        return;
+    }
+    last_ = command.number;
+    if (command.kind == Kind::Track && command.opener) {
+        deck_ = std::make_shared<Deck>(std::move(command.opener), command.track, mixerBell_, bell_);
+        from_ = command.frame;
+        planDue_ = true;
+        begun_ = atEnd_ = false;
+        std::lock_guard lock(decksMutex_);
+        decks_.push_back(deck_);
+    } else if (!deck_ || command.kind == Kind::Track) {
+        report(Result::Kind::Refused, command.number, unsupported("There is no track."));
+        return;
+    } else if (command.kind == Kind::Seek) {
+        from_ = command.frame;
+        planDue_ = true;
+    } else if (command.kind == Kind::Stop) {
+        deck_.reset();
+        playing_ = planDue_ = false;
+    } else {
+        playing_ = command.kind == Kind::Play;
+    }
+    report(Result::Kind::Done, command.number);
+}
+
+// Lets the output go once the sound has faded. False: not yet, the render thread will ring.
+bool Engine::hush()
+{
+    if (open_ && !render_.parked()) {
+        hushing_ = true;
+        render_.want(Want::Halt);
+        return false;
+    }
+    if (open_) {
+        output_.stop();
+        output_.close();
+    }
+    open_ = hushing_ = false;
+    return true;
+}
+
+void Engine::openOutput()
+{
+    Reason reason = output_.open(format_, given_);
+    if (!reason.failed() && (given_.rate != format_.rate || given_.channels != format_.channels)) {
+        output_.close();
+        reason = unsupported("The output does not take this track's rate or number of channels.");
+    }
+    if (reason.failed()) {
+        playing_ = false;
+        report(Result::Kind::OutputFailed, deck_->id(), std::move(reason));
+        return;
+    }
+    open_ = true;
+    render_.want(Want::Play);
+    render_.start(given_, ++stream_);
+    output_.start();
+}
+
+// Compares what is wanted with what is, and takes the next step. Whatever it must wait for rings the bell again.
+void Engine::reconcile()
+{
+    if (hushing_ && !hush())
+        return;
+    Reason reason;
+    if (deck_) {
+        const Deck::Stage stage = deck_->stage(reason);
+        if (stage == Deck::Stage::Opening) {
+            render_.want(playing_ ? Want::Play : Want::Stand); // what is heard goes on until the new track is there
+            return;
+        }
+        if (stage == Deck::Stage::Failed) {
+            report(Result::Kind::TrackFailed, deck_->id(), std::move(reason));
+            deck_.reset();
+            planDue_ = false;
+        }
+    }
+    if (!deck_) {
+        if (sounding_ && hush()) {
+            render_.clear();
+            mixer_.plan({ nullptr, 0, false, true });
+            sounding_ = false;
+        }
+        return;
+    }
+    if (planDue_) {
+        const bool renew = !sounding_ || deck_->format() != format_;
+        if (renew) {
+            if (!hush())
+                return;
+            render_.clear();
+            format_ = deck_->format();
+        }
+        const int64_t frames = deck_->frames();
+        const int64_t from = std::clamp<int64_t>(from_, 0, frames < 0 ? kNever : frames);
+        plan_ = mixer_.plan({ deck_, from, begun_ || from != 0, renew });
+        sounding_ = begun_ = true;
+        planDue_ = atEnd_ = false;
+    }
+    if (!atEnd_ && render_.over() == plan_) {
+        atEnd_ = true;
+        report(Result::Kind::TrackEnded, deck_->id(), deck_->ending());
+    }
+    if (!open_) {
+        if (playing_ && !atEnd_ && mixer_.ready() == plan_)
+            openOutput();
+    } else if ((!playing_ || atEnd_) && render_.idle()) {
+        hush();
+    } else {
+        render_.want(playing_ ? Want::Play : Want::Stand);
+    }
+}
+
+// Tracks nobody uses any more end their threads, then go.
+void Engine::reap()
+{
+    std::vector<std::shared_ptr<Deck>> gone;
+    std::lock_guard lock(decksMutex_);
+    for (std::shared_ptr<Deck> &deck : decks_) {
+        if (deck.use_count() > 1)
+            continue;
+        deck->retire();
+        if (deck->gone())
+            gone.push_back(std::move(deck));
+    }
+    std::erase(decks_, nullptr);
+}
+
+void Engine::report(Result::Kind kind, uint64_t of, Reason reason)
+{
+    std::lock_guard lock(mutex_);
+    state_.results.push_back({ ++serial_, kind, of, std::move(reason) });
+    if (state_.results.size() > kResults)
+        state_.results.pop_front();
+}
+
+void Engine::publish()
+{
+    State::Phase phase = State::Phase::Empty;
+    Format format;
+    int64_t frames = -1;
+    Reason reason;
+    if (deck_) {
+        if (deck_->stage(reason) != Deck::Stage::Open) {
+            phase = State::Phase::Opening;
+        } else {
+            phase = atEnd_ ? State::Phase::Ended : playing_ ? State::Phase::Playing : State::Phase::Paused;
+            format = deck_->format();
+            frames = deck_->frames();
+        }
+    }
+    std::lock_guard lock(mutex_);
+    state_.phase = phase;
+    state_.track = deck_ ? deck_->id() : 0;
+    state_.format = format;
+    state_.frames = frames;
+    state_.open = open_;
+    state_.given = given_;
+}
+
+} // namespace srpss_audio

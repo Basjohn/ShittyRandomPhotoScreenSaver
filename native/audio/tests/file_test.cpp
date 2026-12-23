@@ -1,0 +1,159 @@
+// The reader of real files, and the count of what the render thread must not do.
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+
+#include "../src/base/watch.h"
+#include "support.h"
+
+using namespace srpss_audio;
+using namespace test;
+
+namespace {
+
+std::string utf8(const std::filesystem::path &path)
+{
+    const std::u8string text = path.u8string();
+    return std::string(text.begin(), text.end());
+}
+
+// A file that is there as long as the test.
+struct RealFile {
+    std::filesystem::path path;
+
+    RealFile(const std::filesystem::path &name, const Bytes &data) : path(std::filesystem::path(scratch()) / name)
+    {
+        std::ofstream(path, std::ios::binary).write(reinterpret_cast<const char *>(data.data()), std::streamsize(data.size()));
+        CHECK(std::filesystem::file_size(path) == data.size());
+    }
+    ~RealFile()
+    {
+        std::error_code ignored;
+        std::filesystem::remove(path, ignored);
+    }
+};
+
+Bytes noise(size_t n)
+{
+    Random random(n);
+    Bytes data(n);
+    for (uint8_t &byte : data)
+        byte = uint8_t(random.next());
+    return data;
+}
+
+} // namespace
+
+TEST(a_real_file_is_read_exactly_from_anywhere)
+{
+    const Bytes data = noise(3 * 1024 * 1024 + 77);
+    const RealFile file(std::filesystem::path(u8"Bj\u00F6rk \u2013 \u97F3\u697D.bin"), data);
+    Reason reason;
+    const auto reader = openFile(utf8(file.path), reason);
+    CHECK(reader != nullptr);
+    CHECK_SAME(reader->size(), uint64_t(data.size()));
+    Random random(1);
+    Bytes part;
+    for (int i = 0; i < 400; ++i) {
+        const int64_t at = random.below(int64_t(data.size()) + 100), n = random.below(i % 10 ? 5000 : 700000);
+        part.assign(size_t(n), 0);
+        const size_t got = reader->read(uint64_t(at), part.data(), size_t(n));
+        CHECK_SAME(int64_t(got), std::clamp<int64_t>(int64_t(data.size()) - at, 0, n));
+        CHECK(std::equal(part.begin(), part.begin() + ptrdiff_t(got), data.begin() + std::min<int64_t>(at, int64_t(data.size()))));
+    }
+    CHECK(!reader->failed());
+}
+
+TEST(a_file_once_read_ahead_needs_no_disk_and_may_be_deleted)
+{
+    const Bytes data = noise(5 * 1024 * 1024 + 1);
+    const RealFile file("ahead.bin", data);
+    Reason reason;
+    const auto reader = openFile(utf8(file.path), reason);
+    CHECK(reader != nullptr);
+    int pieces = 0;
+    while (reader->readAhead())
+        ++pieces;
+    CHECK_SAME(pieces, 21); // of 256 KB
+    CHECK(!reader->readAhead());
+    CHECK(std::filesystem::remove(file.path)); // nobody is kept from it while it plays
+    Bytes all(data.size());
+    CHECK_SAME(reader->read(0, all.data(), all.size()), all.size());
+    CHECK(all == data);
+}
+
+TEST(what_is_no_file_is_refused_with_a_reason)
+{
+    const std::filesystem::path folder = std::filesystem::path(scratch()) / "a folder.flac";
+    std::filesystem::create_directories(folder);
+    for (const std::string &path : { utf8(folder), utf8(folder / "nothing here.flac"), std::string(), std::string("a\0b", 3) }) {
+        Reason reason;
+        CHECK(openFile(path, reason) == nullptr);
+        CHECK(reason.fault == Fault::CannotRead && !reason.text.empty());
+    }
+    std::filesystem::remove(folder);
+}
+
+TEST(a_song_behind_a_very_long_path_plays)
+{
+    // The test itself goes by Windows' long form. The core gets the plain path, as a playlist has it.
+    const auto real = [](std::filesystem::path path) {
+#ifdef _WIN32
+        return std::filesystem::path(L"\\\\?\\" + path.make_preferred().native());
+#else
+        return path;
+#endif
+    };
+    const std::filesystem::path top = std::filesystem::absolute(scratch()) / "long";
+    std::filesystem::path folder = top;
+    std::filesystem::create_directory(real(folder));
+    while (utf8(folder).size() < 330)
+        std::filesystem::create_directory(real(folder /= "a folder with quite a long name to it"));
+    const Sound sound = makeSound(44100, 2, 16, 9000);
+    const Bytes data = makeWav(sound);
+    std::ofstream(real(folder / "song.wav"), std::ios::binary)
+        .write(reinterpret_cast<const char *>(data.data()), std::streamsize(data.size()));
+    {
+        Reason reason;
+        auto reader = openFile(utf8(folder / "song.wav"), reason);
+        CHECK(reader != nullptr);
+        const auto track = Track::open(std::move(reader), reason);
+        CHECK(track != nullptr);
+        checkBytes(readOn(*track), sound.stored(), sound.format().frameBytes(), "the song");
+    }
+    std::filesystem::remove_all(real(top));
+}
+
+TEST(the_render_thread_cannot_break_its_rule_unseen)
+{
+    // Stand in for the render thread and do each of the three things once.
+    const Bytes data = noise(1000);
+    const RealFile file("watched.bin", data);
+    Reason reason;
+    const auto reader = openFile(utf8(file.path), reason);
+    CHECK(reader != nullptr);
+    Mutex mutex;
+    uint8_t byte = 0;
+    const auto count = [] { return watch::breaches.load(); };
+
+    const uint64_t before = count();
+    mutex.lock();
+    mutex.unlock();
+    CHECK_SAME(count(), before); // any other thread may
+    watch::onRenderThread = true;
+    mutex.lock();
+    mutex.unlock();
+    const uint64_t locked = count();
+    reader->read(0, &byte, 1);
+    const uint64_t read = count();
+    void *memory = ::operator new(16);
+    const uint64_t taken = count();
+    ::operator delete(memory);
+    const uint64_t given = count();
+    watch::onRenderThread = false;
+    CHECK(locked > before);
+    CHECK(read > locked);
+    if (effort() <= 100) // the memory-checked build has its own memory functions
+        CHECK(taken > read && given > taken);
+    watch::breaches.store(before);
+}

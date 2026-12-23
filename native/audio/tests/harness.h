@@ -1,0 +1,48 @@
+#pragma once
+
+#include <sstream>
+#include <string>
+
+// The audio core's tests, a program of its own: it computes its sounds, makes its files, plays into memory and opens no
+// device. Every check is one of behaviour; controls.json names the code each of the important ones guards.
+namespace test {
+
+struct Registration {
+    Registration(const char *name, void (*run)());
+};
+
+// What a loop is at just now, named in a failure.
+struct Case {
+    explicit Case(const std::string &text);
+    ~Case();
+    Case(const Case &) = delete;
+    Case &operator=(const Case &) = delete;
+};
+
+[[noreturn]] void fail(const char *file, int line, const std::string &text);
+
+template <typename A, typename B>
+void same(const A &a, const B &b, const char *file, int line, const char *text)
+{
+    if (a == b)
+        return;
+    std::ostringstream out;
+    out << text << ": " << a << " is not " << b;
+    fail(file, line, out.str());
+}
+
+std::string scratch(); // a folder for tests that need a real file
+int effort();          // how many rounds of random damage: more in the memory-checked build
+
+} // namespace test
+
+#define TEST(name)                                                                                                       \
+    static void name();                                                                                                  \
+    static const test::Registration name##_registration(#name, name);                                                    \
+    static void name()
+#define CHECK(condition)                                                                                                 \
+    do {                                                                                                                 \
+        if (!(condition))                                                                                                \
+            test::fail(__FILE__, __LINE__, #condition);                                                                  \
+    } while (false)
+#define CHECK_SAME(a, b) test::same(a, b, __FILE__, __LINE__, #a " and " #b)
