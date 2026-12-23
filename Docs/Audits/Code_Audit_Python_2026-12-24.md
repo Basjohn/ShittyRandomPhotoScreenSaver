@@ -24,6 +24,11 @@ Checked against the source before deciding: the modules of C3 by name, every PyO
 | Player's builders | A8 with step 4, A9 | Audio modules |
 | Later, each on its own | C5 (stored settings, through the retired-keys way and the presets' repair tool), C2 steps 3 and 4 with the ice's builder and the native reader, D3, B5, B7 | Touches stored values, other builders or little gain |
 
+### Batch 1, built
+
+- [x] **The tab click (section 5):** a page changes before the click returns; the fade Qt never drew, its .15 s and its
+      late write to a closed dialog are gone (24 Dec).
+
 ## Index
 
 - [1. What the player needs of the app first](#1-what-the-player-needs-of-the-app-first)

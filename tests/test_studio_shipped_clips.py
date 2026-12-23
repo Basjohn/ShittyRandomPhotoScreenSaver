@@ -246,7 +246,7 @@ def test_opening_settings_never_reads_the_studio_clips(qt_app, tmp_path, monkeyp
     try:
         QCoreApplication.processEvents()
         index = dialog._tab_index_for_key("visualizers")
-        dialog._switch_tab(index, animate=False)                # the page that hosts the Studio launchers
+        dialog._switch_tab(index)                # the page that hosts the Studio launchers
         QCoreApplication.processEvents()
         assert seen, "the spy saw no file opens at all; it is not observing Settings"
         assert not [path for path in seen if path.startswith(clips_root)]

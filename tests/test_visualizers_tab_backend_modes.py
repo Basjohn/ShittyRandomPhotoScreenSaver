@@ -64,7 +64,7 @@ def _visualizers_tab(manager):
 
     dialog = SettingsDialog(manager, AnimationManager())
     QCoreApplication.processEvents()
-    dialog._switch_tab(dialog._tab_index_for_key("visualizers"), animate=False)
+    dialog._switch_tab(dialog._tab_index_for_key("visualizers"))
     return dialog, dialog.visualizers_tab
 
 

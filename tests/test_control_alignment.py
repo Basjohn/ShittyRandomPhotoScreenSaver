@@ -321,7 +321,7 @@ def _build_every_page(dialog, app, on_mode_body=None) -> None:
     (``_select_mode_page``, the pill's own route). A mode body can be retired when another is selected, so
     ``on_mode_body(dialog)`` is called while each one is built."""
     for key in dialog._tab_keys:
-        dialog._switch_tab(dialog._tab_index_for_key(key), animate=False)
+        dialog._switch_tab(dialog._tab_index_for_key(key))
         _pump(app, 6)
     widgets = dialog._get_tab_instance("widgets")
     if widgets is not None:
@@ -533,7 +533,7 @@ def test_the_whole_dialog_guard_reaches_a_lazily_built_page(tmp_path):
     dialog = SettingsDialog(manager, AnimationManager())
     try:
         for key in dialog._tab_keys:
-            dialog._switch_tab(dialog._tab_index_for_key(key), animate=False)
+            dialog._switch_tab(dialog._tab_index_for_key(key))
             _pump(app, 6)
         before = {id(c) for c in dialog.findChildren(QComboBox)}
         _build_every_page(dialog, app)

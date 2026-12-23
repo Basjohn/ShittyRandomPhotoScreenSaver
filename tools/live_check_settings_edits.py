@@ -352,7 +352,7 @@ def make_pill_edit(dialog, manager, prefer: str = "") -> dict:
     try:
         old = _read(manager, key, None)
         index = dialog._tab_index_for_key("visualizers")
-        dialog._switch_tab(index, animate=False)                 # a visit: the tab's entry rule chooses its page
+        dialog._switch_tab(index)                                # a visit: the tab's entry rule chooses its page
         tab = dialog.visualizers_tab
         view = tab.get_view_state()
         shown = str(view.get("mode_id") or "")

@@ -891,7 +891,7 @@ def real_dialog(qt_app, tmp_path, monkeypatch, no_gl_checks):
     monkeypatch.setattr(settings_link, "open_mode_studio", launch)
     dialog = SettingsDialog(manager, AnimationManager())
     QCoreApplication.processEvents()
-    dialog._switch_tab(dialog._tab_index_for_key("visualizers"), animate=False)
+    dialog._switch_tab(dialog._tab_index_for_key("visualizers"))
     tab = dialog.visualizers_tab
     tab._select_mode_page(MODE)
     yield dialog, tab, opened

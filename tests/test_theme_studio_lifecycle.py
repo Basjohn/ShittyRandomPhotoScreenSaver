@@ -98,7 +98,7 @@ def themes(qt_app, tmp_path, monkeypatch):
     dialog.isVisible = lambda: True
     for name in ("raise_", "activateWindow", "repaint"):
         setattr(dialog, name, lambda *_a: None)
-    dialog._switch_tab(dialog._tab_index_for_key("themes"), animate=False)
+    dialog._switch_tab(dialog._tab_index_for_key("themes"))
     _turn()
     page = dialog.content_stack.currentWidget()
     page = page if isinstance(page, ThemesTab) else page.findChild(ThemesTab)

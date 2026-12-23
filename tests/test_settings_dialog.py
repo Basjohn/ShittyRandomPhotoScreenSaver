@@ -270,6 +270,26 @@ def test_settings_dialog_tab_switching(qapp, settings_manager, animation_manager
         assert dialog.tab_buttons[presets_idx].isChecked() is False
 
 
+def test_a_click_on_a_tab_changes_the_page_at_once(qapp, settings_manager, animation_manager):
+    """The page stands when the click returns: nothing waits for a fade, and nothing is left to write to a dialog that
+    closed meanwhile. The page's own state is restored and the tab remembered by then."""
+    dialog = SettingsDialog(settings_manager, animation_manager)
+    index = dialog._tab_index_for_key("transitions")
+    assert dialog.content_stack.currentIndex() != index
+    restored = []
+    restore = dialog._restore_tab_view_state
+    dialog._restore_tab_view_state = lambda i, *args, **kwargs: (
+        restored.append((i, dialog.content_stack.currentIndex())), restore(i, *args, **kwargs))
+
+    dialog.transitions_tab_btn.click()                  # no event loop runs between the click and the checks
+
+    assert dialog.content_stack.currentIndex() == index
+    assert dialog.content_stack.currentWidget() is dialog.content_stack.widget(index)
+    assert restored == [(index, index)]
+    assert settings_manager.get("ui.last_tab_key") == "transitions"
+    assert animation_manager.get_active_count() == 0
+
+
 def test_settings_dialog_has_size_grip(qapp, settings_manager, animation_manager):
     """Test dialog has size grip for resizing."""
     dialog = SettingsDialog(settings_manager, animation_manager)
@@ -903,16 +923,16 @@ def test_tab_switch_opens_scrolled_tab_at_top_without_a_timer(
     qapp.processEvents()
     widgets_index = dialog._tab_index_for_key("widgets")
     sources_index = dialog._tab_index_for_key("sources")
-    dialog._switch_tab(widgets_index, animate=False)
+    dialog._switch_tab(widgets_index)
     for _ in range(5):
         qapp.processEvents()
     scrollbar = dialog.widgets_tab._scroll_area.verticalScrollBar()
     assert scrollbar.maximum() > 0
-    dialog._switch_tab(sources_index, animate=False)
+    dialog._switch_tab(sources_index)
     scrollbar.setValue(scrollbar.maximum())
     deferred = []
     monkeypatch.setattr(ThreadManager, "single_shot", staticmethod(lambda *args, **kwargs: deferred.append(args)))
-    dialog._switch_tab(widgets_index, animate=False)
+    dialog._switch_tab(widgets_index)
     assert scrollbar.value() == 0
     for _ in range(5):
         qapp.processEvents()
@@ -925,7 +945,7 @@ def test_widgets_subtab_switch_opens_at_top_without_a_timer(qapp, settings_manag
     dialog = SettingsDialog(settings_manager, animation_manager)
     dialog.resize(900, 520)
     try:
-        dialog._switch_tab(dialog._tab_index_for_key("widgets"), animate=False)
+        dialog._switch_tab(dialog._tab_index_for_key("widgets"))
         for _ in range(5):
             qapp.processEvents()
         tab = dialog.widgets_tab
@@ -969,7 +989,7 @@ def test_widgets_tab_save_batching_keeps_one_timer_and_flushes_on_close(qapp, se
     """Rapid edits leave one live coalescing timer; closing Settings writes the pending edit."""
     dialog = SettingsDialog(settings_manager, animation_manager)
     try:
-        dialog._switch_tab(dialog._tab_index_for_key("widgets"), animate=False)
+        dialog._switch_tab(dialog._tab_index_for_key("widgets"))
         for _ in range(3):
             qapp.processEvents()
         tab = dialog.widgets_tab

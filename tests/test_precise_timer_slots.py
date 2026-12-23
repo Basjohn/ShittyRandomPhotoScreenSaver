@@ -83,5 +83,5 @@ def test_qts_own_width_following_is_refused_here(qt_app, dialog, monkeypatch) ->
 
     monkeypatch.setattr(FollowsEntries, "_follow_entries", as_it_was)
     with Refusals() as asked:
-        dialog._switch_tab(dialog._tab_index_for_key("display"), animate=False)
+        dialog._switch_tab(dialog._tab_index_for_key("display"))
         assert dialog.findChildren(QComboBox) and any("20 ms" in text for text in asked)

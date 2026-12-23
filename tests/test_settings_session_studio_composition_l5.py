@@ -31,7 +31,7 @@ def test_studio_restores_same_open_session_after_first_frame_and_close(
     rig.manager.set("widgets.spotify_visualizer.mode_activation", build_visualizer_mode_activation([MODE, second]))
     rig.open()
     active, dialog, manager = rig.engine._settings_session, rig.dialog, rig.engine.display_manager
-    dialog._switch_tab(dialog._tab_index_for_key("visualizers"), animate=False)
+    dialog._switch_tab(dialog._tab_index_for_key("visualizers"))
     record, state = recorded
     _record_settings(dialog, record)
     made = []

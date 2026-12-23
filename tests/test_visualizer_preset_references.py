@@ -265,7 +265,7 @@ def test_settings_and_studio_open_on_the_followed_preset_with_no_error(qt_app, t
     dialog = SettingsDialog(profile, AnimationManager())
     try:
         QCoreApplication.processEvents()
-        dialog._switch_tab(dialog._tab_index_for_key("visualizers"), animate=False)
+        dialog._switch_tab(dialog._tab_index_for_key("visualizers"))
         tab = dialog.visualizers_tab
         tab._select_mode_page(mode)
         # The page's folder check runs on the catalogue's disk owner (proposal 8); the page follows what it finds.

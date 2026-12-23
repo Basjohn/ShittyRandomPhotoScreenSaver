@@ -55,7 +55,7 @@ def _close(dialog):
 
 def _page(dialog, key):
     index = dialog._tab_index_for_key(key)
-    dialog._switch_tab(index, animate=False)
+    dialog._switch_tab(index)
     return dialog.content_stack.widget(index)
 
 

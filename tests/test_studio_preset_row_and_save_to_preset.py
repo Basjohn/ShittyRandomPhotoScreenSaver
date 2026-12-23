@@ -59,7 +59,7 @@ def real_dialog(qt_app, tmp_path):
         manager = _manager(tmp_path, mode, modes)
         dialog = SettingsDialog(manager, AnimationManager())
         QCoreApplication.processEvents()
-        dialog._switch_tab(dialog._tab_index_for_key("visualizers"), animate=False)
+        dialog._switch_tab(dialog._tab_index_for_key("visualizers"))
         built.append((dialog, manager))
         tab = dialog.visualizers_tab
         tab._select_mode_page(mode)                # mode bodies are lazy: build the one the test starts on

@@ -235,7 +235,7 @@ def dialog(tmp_path, monkeypatch, two_displays):
 
 def _clock_page(dialog):
     index = dialog._tab_index_for_key("widgets")
-    dialog._switch_tab(index, animate=False)
+    dialog._switch_tab(index)
     tab = dialog.widgets_tab
     clock = tab._widget_section_index("clock")
     tab._subtab_group.button(clock).setChecked(True)
@@ -249,7 +249,7 @@ def test_every_way_out_of_the_page_asks_and_stays_when_the_popup_is_closed(dialo
     asked = []
     _answer(monkeypatch, [None, None, None, None], asked)
 
-    dialog._switch_tab(0, animate=False)
+    dialog._switch_tab(0)
     assert len(asked) == 1 and dialog.content_stack.currentIndex() == index
     assert dialog.tab_buttons[index].isChecked()
 
@@ -270,7 +270,7 @@ def test_switch_for_me_moves_the_widget_and_the_page_follows(dialog, monkeypatch
     index, tab, _clock = _clock_page(dialog)
     asked = []
     _answer(monkeypatch, ["switch"], asked)
-    dialog._switch_tab(0, animate=False)
+    dialog._switch_tab(0)
     assert len(asked) == 1 and dialog.content_stack.currentIndex() == 0
     assert dialog._settings.get("widgets.clock.monitor") == "1"
     assert tab.clock_monitor_combo.currentText() == "1"      # the page reloaded: no stale save back
@@ -296,14 +296,14 @@ def test_leaving_visualizers_asks_about_a_visualizer_on_a_disabled_display(dialo
     widgets["clock"]["monitor"] = "1"
     dialog._settings.set("widgets", widgets)
     index = dialog._tab_index_for_key("visualizers")
-    dialog._switch_tab(index, animate=False)
+    dialog._switch_tab(index)
     if dialog.content_stack.currentIndex() != index:
         pytest.skip("Visualizers is not admitted with the default family activation")
     asked = []
     _answer(monkeypatch, [None, "trust"], asked)
-    dialog._switch_tab(0, animate=False)
+    dialog._switch_tab(0)
     assert len(asked) == 1 and dialog.content_stack.currentIndex() == index
-    dialog._switch_tab(0, animate=False)
+    dialog._switch_tab(0)
     assert len(asked) == 2 and dialog.content_stack.currentIndex() == 0
 
 

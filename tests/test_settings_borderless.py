@@ -199,7 +199,7 @@ def _open_dialog(tmp_path, *, stored=None):
         manager.set(SETTINGS_BORDERS_KEY, stored)
     dialog = SettingsDialog(manager, AnimationManager())
     keep_off_screen(dialog)
-    dialog._switch_tab(dialog._tab_index_for_key("themes"), animate=False)
+    dialog._switch_tab(dialog._tab_index_for_key("themes"))
     for _ in range(6):
         QCoreApplication.processEvents()
     return manager, dialog

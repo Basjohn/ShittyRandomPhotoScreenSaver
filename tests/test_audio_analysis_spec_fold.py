@@ -99,7 +99,7 @@ def _settings_cache(manager, mode, wild):
     dialog = SettingsDialog(manager, AnimationManager())
     QCoreApplication.processEvents()
     try:
-        dialog._switch_tab(dialog._tab_index_for_key("visualizers"), animate=False)
+        dialog._switch_tab(dialog._tab_index_for_key("visualizers"))
         tab = dialog.visualizers_tab
         tab._select_mode_page(mode)
         QCoreApplication.processEvents()

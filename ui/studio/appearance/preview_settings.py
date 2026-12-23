@@ -172,7 +172,7 @@ class SettingsPreview:
             page = self._parked.pop(index)
             bring_page_back(page)
             self._swap(index, page).deleteLater()
-        dialog._switch_tab(index, animate=False, remember=False)
+        dialog._switch_tab(index, remember=False)
         self._parked[shown] = self._swap(shown, QWidget())
         set_page_apart(self._parked[shown])
 

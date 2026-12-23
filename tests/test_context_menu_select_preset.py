@@ -325,7 +325,7 @@ def test_settings_preset_slider_switches_through_the_shared_owner(mode, tmp_path
     store = _store(tmp_path, mode, custom, (key, value))
     dialog = SettingsDialog(store, AnimationManager())                   # never shown
     try:
-        dialog._switch_tab(dialog._tab_index_for_key("visualizers"), animate=False)
+        dialog._switch_tab(dialog._tab_index_for_key("visualizers"))
         tab = dialog.__dict__["visualizers_tab"]
         tab._select_mode_page(mode)
         slider = tab._get_visualizer_preset_slider(mode)

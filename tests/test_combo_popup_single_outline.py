@@ -79,7 +79,7 @@ dialog = SettingsDialog(settings, AnimationManager()); dialog.resize(1280, 900);
 # moves combos between tabs and sections; the 3D Quality page of 19 Dec has none, which stranded a fixed lookup).
 def first_visible_combo():
     for index in range(dialog.content_stack.count()):
-        dialog._switch_tab(index, animate=False); pump()
+        dialog._switch_tab(index); pump()
         tab = dialog.content_stack.widget(index)
         for pill in (getattr(tab, "_section_buttons", None) or [None]):
             if pill is not None:

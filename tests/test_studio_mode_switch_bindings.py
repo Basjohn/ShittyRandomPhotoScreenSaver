@@ -64,7 +64,7 @@ def settings_tab(qt_app, tmp_path, monkeypatch):
     manager.set("widgets", widgets)
     dialog = SettingsDialog(manager, AnimationManager())
     QCoreApplication.processEvents()
-    dialog._switch_tab(dialog._tab_index_for_key("visualizers"), animate=False)
+    dialog._switch_tab(dialog._tab_index_for_key("visualizers"))
     tab = dialog.visualizers_tab
     tab._select_mode_page(FIRST)
     dialog.isVisible = lambda: True                 # the presence's view of a shown Settings; never really shown

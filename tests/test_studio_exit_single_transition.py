@@ -117,7 +117,7 @@ def settings_dialog(qt_app, tmp_path, popups):
     manager.set("widgets", widgets)
     dialog = SettingsDialog(manager, AnimationManager())
     QCoreApplication.processEvents()
-    dialog._switch_tab(dialog._tab_index_for_key("visualizers"), animate=False)
+    dialog._switch_tab(dialog._tab_index_for_key("visualizers"))
     tab = dialog.visualizers_tab
     tab._select_mode_page(MODE)
     yield dialog, tab

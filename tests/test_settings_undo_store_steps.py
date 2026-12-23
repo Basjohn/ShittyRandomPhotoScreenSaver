@@ -63,7 +63,7 @@ def _saved(manager):
 
 def _open_tab(dialog, key):
     index = dialog._tab_index_for_key(key)
-    dialog._switch_tab(index, animate=False)
+    dialog._switch_tab(index)
     QCoreApplication.processEvents()
     return dialog.content_stack.widget(index)
 

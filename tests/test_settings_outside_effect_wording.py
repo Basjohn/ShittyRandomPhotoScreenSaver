@@ -58,7 +58,7 @@ def _find_everywhere(dialog, names):
     """Build each page in turn (as a user opening it) and collect the named controls found on the dialog or a page."""
     found = {}
     for index in range(dialog.content_stack.count()):
-        dialog._switch_tab(index, animate=False)
+        dialog._switch_tab(index)
         QCoreApplication.processEvents()
         page = dialog.content_stack.widget(index)
         for section in range(len(getattr(page, "_subtab_containers", ()))):

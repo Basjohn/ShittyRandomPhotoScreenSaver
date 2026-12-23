@@ -167,7 +167,7 @@ def test_an_unavailable_tab_is_absent_and_never_shifts_the_remembered_tab(manage
     assert _current_key(dialog) == dialog._tab_keys[0]
     assert manager.get("ui.last_tab_key") == hidden.key
     # An explicit switch is a new memory.
-    dialog._switch_tab(dialog._tab_index_for_key(remembered), animate=False)
+    dialog._switch_tab(dialog._tab_index_for_key(remembered))
     assert manager.get("ui.last_tab_key") == remembered
     _destroy(dialog)
 
