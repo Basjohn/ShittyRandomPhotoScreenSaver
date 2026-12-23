@@ -221,10 +221,10 @@ class RibbonValues:
                 raise ValueError('Finite mist frame required')
             shaded['uMistOrigin'] = tuple(frame.tolist())
             shaded['uFloorContact'] = _floor_contact(floor, frame)
-            # Edge-on widening works in pixels: the bound target's viewport.
-            shaded['uViewport'] = tuple(float(v) for v in viewport)
         values = {}
         values['uMvp'] = tuple(matrix.flatten(order='F'))
+        # The bow's outline and edge-on widening work in pixels, whatever is shaded: the bound target's viewport.
+        values['uViewport'] = tuple(float(v) for v in viewport)
         values['uSurface'] = (material.cross_curve, float(cross_divisions), material.strand_body)
         values['uSweepAxis'] = axis
         _floor_give_values(values, floor_give, origin+np.asarray(mist_frame, float))

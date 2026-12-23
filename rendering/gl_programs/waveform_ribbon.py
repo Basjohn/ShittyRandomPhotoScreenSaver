@@ -260,6 +260,32 @@ void main() {
     // OpenGL keeps it as a helper, so a derivative after it is undefined (R-210). The map reads below take them.
     vec2 dScreenUvdx=dFdx(screenUv), dScreenUvdy=dFdy(screenUv);
     mat2 dWorldXz=mat2(dFdx(vWorldPos.xz),dFdy(vWorldPos.xz));
+#ifndef SRPSS_FLOOR_CACHE
+    // Water in the ground's hollows: the hollows stand still, whatever the music does. Only its ripples move.
+    // Read before the miss leaves: how far the ripples throw the pixels beside this one is a derivative too.
+    bool puddled=uPuddles.x>0.0 && uSpecMode!=1;
+    WetGround wet=WetGround(0.0,0.0,0.0,1.0);
+    vec2 rippled=vec2(0.0);
+    if(puddled && hit) {
+        vec2 spot=vWorldPos.xz*uPuddles.y;
+        float across=length(dWorldXz[0])*uPuddles.y, along=length(dWorldXz[1])*uPuddles.y;
+        float height=pooledHeight(spot,uPuddles.z,sqrt(across*along));
+        wet=wetGround(uPuddles.x-height,0.6*max(across,along));
+        if(uPuddles.w>0.0 && wet.water>0.0) {
+            mat2 turn=mat2(0.6,-0.8,0.8,0.6);
+            vec2 one=vWorldPos.xz/RIPPLE_TILE, two=turn*vWorldPos.xz/(0.61*RIPPLE_TILE);
+            mat2 dOne=mat2(dWorldXz[0]/RIPPLE_TILE,dWorldXz[1]/RIPPLE_TILE), dTwo=mat2(turn*dOne[0]/0.61,turn*dOne[1]/0.61);
+            vec2 tilt=mapRead(uSlope,one+uRippleDrift.xy,dOne[0],dOne[1],RIPPLE_SMOOTH).rg
+                     +transpose(turn)*mapRead(uSlope,two+uRippleDrift.zw,dTwo[0],dTwo[1],RIPPLE_SMOOTH).rg;
+            tilt*=uPuddles.w*wet.water/RIPPLE_TILE;
+            rippled=bentReflection(vWorldPos,normalize(vec3(-tilt.x,1.0,-tilt.y)),screenUv,RIPPLE_REACH);
+        }
+    }
+    vec4 ripplePixel=vec4(dFdx(rippled),dFdy(rippled));
+#else
+    const bool puddled=false; const WetGround wet=WetGround(0.0,0.0,0.0,1.0);   // the cache's pass returns before the water
+    const vec2 rippled=vec2(0.0); const vec4 ripplePixel=vec4(0.0);
+#endif
     if(!hit)discard;
 #ifndef SRPSS_NO_DEPTH
     gl_FragDepth=groundDepth;  // the pre-pass's target has no depth: its program is compiled without this write
@@ -298,26 +324,6 @@ void main() {
     CacheRise=vec4(rise,0.0,0.0,1.0); Emission=vec4(0.0);
     return;
 #endif
-    // Water in the ground's hollows: the hollows stand still, whatever the music does. Only its ripples move.
-    bool puddled=uPuddles.x>0.0 && uSpecMode!=1;
-    WetGround wet=WetGround(0.0,0.0,0.0,1.0);
-    vec2 rippled=vec2(0.0);
-    if(puddled) {
-        vec2 spot=vWorldPos.xz*uPuddles.y;
-        float across=length(dWorldXz[0])*uPuddles.y, along=length(dWorldXz[1])*uPuddles.y;
-        float height=pooledHeight(spot,uPuddles.z,sqrt(across*along));
-        wet=wetGround(uPuddles.x-height,0.6*max(across,along));
-        if(uPuddles.w>0.0 && wet.water>0.0) {
-            mat2 turn=mat2(0.6,-0.8,0.8,0.6);
-            vec2 one=vWorldPos.xz/RIPPLE_TILE, two=turn*vWorldPos.xz/(0.61*RIPPLE_TILE);
-            mat2 dOne=mat2(dWorldXz[0]/RIPPLE_TILE,dWorldXz[1]/RIPPLE_TILE), dTwo=mat2(turn*dOne[0]/0.61,turn*dOne[1]/0.61);
-            vec2 tilt=mapRead(uSlope,one+uRippleDrift.xy,dOne[0],dOne[1],RIPPLE_SMOOTH).rg
-                     +transpose(turn)*mapRead(uSlope,two+uRippleDrift.zw,dTwo[0],dTwo[1],RIPPLE_SMOOTH).rg;
-            tilt*=uPuddles.w*wet.water/RIPPLE_TILE;
-            rippled=bentReflection(vWorldPos,normalize(vec3(-tilt.x,1.0,-tilt.y)),screenUv,RIPPLE_REACH);
-        }
-    }
-    vec4 ripplePixel=vec4(dFdx(rippled),dFdy(rippled));       // taken where every pixel passes
     vec3 specular=vec3(0.0);        // a floor of Reflectivity 0 reflects nothing: its mirrored view is not drawn at all
     if(uFloor.z<=0.0 || uSpecMode==3) {
     } else if(uSpecMode==2) {
