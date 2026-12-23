@@ -125,22 +125,20 @@ state](Hosts.md#80-what-sleeps-what-goes-and-what-a-profile-decides-lead-23-dec-
 [budgets](Verification.md#0a7-performance-budgets) and the [non-goals](Verification.md#explicit-non-goals). Added:
 
 - [ ] **A daily player at step 7.** Then the operator can play their own music on the Dashboard, from source, with
-  library and queue. Steps 8 to 11 wait until it has served as their everyday player for about two weeks without a fault
-  that stops them. What they miss in that time decides what comes next, not this page.
+  library and queue. Nothing waits for that. But what they miss while they use it goes before what this page guessed.
 - [ ] **A step is closed whole:** both systems, its settings rows, its tests, its failures (a pulled device, a full
   drive, a missing file). At most one step is open beside the audio core. What is left over gets a row under "Later",
   never a half-built switch.
 - [ ] **New ideas go to "Later",** unless they change something that would be dear to change afterwards: a stored
   format, an identity, a process, a clock.
 - [ ] **Nothing of the player goes into the largest owners** (`engine/display_manager.py`, 7832 lines on 23 December;
-  the Visualizer's owner, 3300). They only learn to offer a host. The audit (plan 14b) cuts them first, and a test then
-  holds their size.
+  the Visualizer's owner, 3300). They only learn to offer a host. The audit (plan 14b) cuts them first.
 - [ ] **The wall in the other direction:** a short list names what `smp/` may import of the app; a test refuses the
   rest. It comes with step 5's first code.
 - [ ] **The listener's files are read only** until tag writing has its own step with undo and backups. Before that no
   code path of the player can write into a music folder, and a test proves it.
-- [ ] **What may be dropped without hurting the player,** in this order: skins, Pop Out, radio and podcasts, online
-  lookup. Naming it now means that nobody has to rescue it later.
+- [ ] **What could be dropped without hurting the player,** should it ever have to be: skins, Pop Out, online lookup,
+      radio and podcasts. Only the operator drops one.
 
 ### FFmpeg leaves SRPSS
 
