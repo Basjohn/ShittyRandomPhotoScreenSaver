@@ -1,7 +1,6 @@
 #include "staging.h"
 
 #include <bit>
-#include <cstring>
 
 #include "speakers.h"
 
@@ -57,7 +56,7 @@ Reason refusal(const Room &room)
             return unsupported("A speaker is made at most 24 dB louder or quieter.");
         if (!within(place.distance, 0.0, kMostDistance))
             return unsupported("A speaker stands at most 10 metres away.");
-        if (!place.there && (kFront >> i & 1))
+        if (!place.there && ((kFront >> i) & 1))
             return unsupported("The two speakers in front are always there.");
     }
     if (room.crossover != 0.0 && !within(room.crossover, kLeastCrossover, kMostCrossover))
@@ -125,7 +124,8 @@ void Staging::place(uint32_t there)
             centre_ = outlets_.size();
         if (speaker == LowFrequency)
             bass_ = outlets_.size();
-        around_ += outlet.around && outlet.side == Side::Left;
+        if (outlet.around && outlet.side == Side::Left)
+            ++around_;
         outlets_.push_back(outlet);
     }
     everywhere_ = room.upmix == Room::Upmix::Everywhere && around_ > 0;
@@ -139,13 +139,13 @@ void Staging::place(uint32_t there)
 
     toBass_ = room.boosted ? 1.0 / kBoost : 1.0;
     for (Outlet &outlet : outlets_) {
-        outlet.small = room.crossover > 0.0 && outlet.side != Side::Bass && (bass_ || !outlet.front);
-        if (outlet.small && !lows_)
+        outlet.relieved = room.crossover > 0.0 && outlet.side != Side::Bass && (bass_ || !outlet.front);
+        if (outlet.relieved && !lows_)
             lows_.emplace(room.crossover, stream.rate);
     }
     // What is spread to small speakers has no lows, also where the front keeps its own.
     for (Outlet &outlet : outlets_)
-        outlet.parted = outlet.small || (lows_ && outlet.front && (everywhere_ || surround_));
+        outlet.parted = outlet.relieved || (lows_ && outlet.front && (everywhere_ || surround_));
 }
 
 // The nearer speakers wait for the farthest one. A part of a frame counts: at 44.1 kHz half of one is 4 millimetres, and
@@ -188,7 +188,7 @@ void Staging::measure()
         double reach = 1.0; // a song that only has a channel for this speaker goes as far
         if (outlet.side == Side::Bass && lows_)
             reach = std::max(reach, 2.0 * kReachLows * toBass_);
-        else if (outlet.small && (outlet.front || (everywhere_ && outlet.around)))
+        else if (outlet.relieved && (outlet.front || (everywhere_ && outlet.around)))
             reach = kReachHighs;
         if (outlet.front && surround_)
             reach = kReachFront;
@@ -250,10 +250,10 @@ void Stage::pass(double *remembered, double *frames, const uint8_t *own, int64_t
             sounds_[i][size_t(k)] = frames[size_t(k) * channels + is.outlets_[i].channel];
     if (is.everywhere_ || is.surround_) {
         const double step = 1.0 / (kGateSeconds * is.stream.rate);
-        double &open = remembered[1]; // 1: closed, 2: open. 0: nothing has come yet
+        double &gate = remembered[1]; // 1: closed, 2: open. 0: nothing has come yet
         for (int64_t k = 0; k < count; ++k) {
-            open = open == 0.0 ? (own[k] ? 1.0 : 2.0) : own[k] ? std::max(open - step, 1.0) : std::min(open + step, 2.0);
-            gate_[size_t(k)] = open - 1.0;
+            gate = gate == 0.0 ? (own[k] ? 1.0 : 2.0) : own[k] ? std::max(gate - step, 1.0) : std::min(gate + step, 2.0);
+            gate_[size_t(k)] = gate - 1.0;
         }
     }
     sides(remembered, count);
@@ -309,7 +309,7 @@ void Stage::part(int64_t count, int64_t place)
         if (outlet.front)
             for (size_t k = 0; k < n; ++k)
                 highs[k] = sound[k] - lows_[k];
-        if (!outlet.small)
+        if (!outlet.relieved)
             continue;
         for (size_t k = 0; k < n; ++k)
             sound[k] -= lows_[k];

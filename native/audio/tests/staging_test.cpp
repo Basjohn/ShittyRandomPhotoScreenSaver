@@ -343,7 +343,7 @@ TEST(the_shared_part_goes_to_the_centre_and_the_room_to_the_back)
          + "; the guitar on the left: front left " + shown(guitarIn[FL]) + ", centre " + shown(guitarIn[C]) + ", front right " + shown(guitarIn[FR])
          + ", back left " + shown(guitarIn[BL]) + ", back right " + shown(guitarIn[BR]) + "; a room without anything in it: centre " + shown(around[C])
          + ", front " + shown(around[FL]) + ", back " + shown(around[BL]) + " of all");
-    CHECK(voiceIn[C] > 1.0 && voiceIn[FL] < -9.0 && voiceIn[BL] < -20.0);
+    CHECK(voiceIn[C] > 1.0 && voiceIn[FL] < -9.0 && voiceIn[BL] < -30.0);
     CHECK(guitarIn[FL] > -2.0 && guitarIn[C] < -8.0 && guitarIn[FR] < -14.0 && guitarIn[BR] < -20.0);
 }
 
@@ -562,6 +562,43 @@ double apart(const Numbers &one, const Numbers &two, int64_t first, int64_t last
     return most;
 }
 
+// Songs behind one another for eight speakers at 48 kHz, as the mixer has them, but without its fades.
+struct Row {
+    Bell mixer, control;
+    std::vector<Cue> cues;
+
+    explicit Row(const std::vector<Bytes> &songs)
+    {
+        const Format format = of(48000, 8, kSeven);
+        std::shared_ptr<const RateFilter> filter;
+        for (const Bytes &song : songs) {
+            const auto deck = std::make_shared<Deck>(std::make_shared<Song>(cues.size() + 1, Player::reading(song)), 0, mixer, control);
+            while (!deck->ready())
+                std::this_thread::yield();
+            if (const uint32_t rate = deck->format().rate; rate != format.rate && !filter)
+                filter = std::make_shared<const RateFilter>(rate, format.rate);
+            cues.push_back({ deck, filter, SpeakerMap(deck->format(), format), 1.0, {} });
+        }
+    }
+};
+
+// The next frames for eight speakers, taken in pieces of any size.
+Numbers mixOn(Finish &finish, Random &random, int64_t most)
+{
+    Numbers all;
+    while (int64_t(all.size() / 8) < most && !finish.over()) {
+        const int64_t wanted = std::min<int64_t>(most - int64_t(all.size() / 8), 1 + random.below(4000));
+        const size_t had = all.size();
+        all.resize(had + size_t(wanted) * 8);
+        std::vector<uint8_t> depths(size_t(wanted), 0);
+        const Finish::Piece piece = finish.mix(all.data() + had, depths.data(), wanted);
+        all.resize(had + size_t(piece.frames) * 8);
+        if (piece.frames == 0)
+            std::this_thread::yield();
+    }
+    return all;
+}
+
 // A song in 5.1: another tone on every speaker.
 Bytes surrounded(uint32_t rate, double seconds)
 {
@@ -707,6 +744,9 @@ TEST(a_room_does_not_begin_anew_at_a_join_or_behind_a_jump)
     const Band_ band = playing(48000, 6.0);
     const Bytes song = stereo(band, 48000);
     double worst = 0, elsewhere = 0, together = 0;
+    const Row row({ song });
+    Finish finish(of(48000, 8, kSeven), kSecond / 2);
+    Random random(5);
     for (const auto &[name, room] : rooms()) {
         const Case at_(name);
         const Numbers wanted = played(song, wishing(room), 4 * kSecond);
@@ -722,35 +762,28 @@ TEST(a_room_does_not_begin_anew_at_a_join_or_behind_a_jump)
         joined_.send(Kind::Play);
         CHECK(heard(joined_, 4 * kSecond) == wanted);
         joined_.clean();
+        const auto staging = std::make_shared<const Staging>(room, of(48000, 8, kSeven));
+        finish.begin(row.cues, 0, { nullptr, staging });
+        const Numbers all = mixOn(finish, random, 3 * kSecond);
         for (const int64_t place : { 160, 3000, 60007 }) {
             const Case jump("to " + std::to_string(place));
-            Player player(of(48000, 8, kSeven));
-            player.sound(wishing(room));
-            player.track(song, 1);
-            player.send(Kind::Play);
-            heard(player, kSecond);
-            player.send(Kind::Seek, place);
-            const Numbers got = heard(player, kSecond);
-            const int64_t begins = player.begins(1, place).sound - kSecond;
-            CHECK(begins >= 0 && begins < kSecond / 10);
-            Numbers is(got.begin() + begins * 8, got.end()), was(wanted.begin() + place * 8, wanted.end());
-            const double off = apart(is, was, kFade, kSecond - begins);
+            finish.begin(row.cues, place, { nullptr, staging });
+            Numbers is = mixOn(finish, random, kSecond), was(all.begin() + place * 8, all.begin() + (place + kSecond) * 8);
+            const double off = apart(is, was, 0, kSecond);
             if (room.upmix != Upmix::Surround) {
                 worst = std::max(worst, off);
-            } else {
-                // The blocks lie elsewhere behind a jump, so the speakers share the sound a little differently.
-                elsewhere = std::max(elsewhere, off);
-                if (name == "surround") {
-                    for (Numbers *sound : { &is, &was })
-                        for (size_t i = 0; i + 8 <= sound->size(); i += 8)
-                            for (size_t side = 0; side < 2; ++side)
-                                (*sound)[i + side] += std::sqrt(0.5) * ((*sound)[i + C] + (*sound)[i + BL + side] + (*sound)[i + SL + side]);
-                    for (int64_t i = kFade; i < kSecond - begins; ++i)
-                        for (size_t side = 0; side < 2; ++side)
-                            together = std::max(together, std::abs(is[size_t(i) * 8 + side] - was[size_t(i) * 8 + side]));
-                }
+                continue;
             }
-            player.clean();
+            // The blocks lie elsewhere behind a jump, so the speakers share the sound a little differently.
+            elsewhere = std::max(elsewhere, off);
+            if (name != "surround")
+                continue;
+            for (Numbers *sound : { &is, &was })
+                for (size_t i = 0; i < sound->size(); i += 8)
+                    for (size_t side = 0; side < 2; ++side)
+                        (*sound)[i + side] += std::sqrt(0.5) * ((*sound)[i + C] + (*sound)[i + BL + side] + (*sound)[i + SL + side]);
+            for (size_t i = 0; i < is.size(); i += 8)
+                together = std::max({ together, std::abs(is[i] - was[i]), std::abs(is[i + 1] - was[i + 1]) });
         }
     }
     note("behind a jump the sound of a room is at most " + shown(decibels(worst)) + " dB away from the uninterrupted one; surround "
@@ -777,57 +810,58 @@ TEST(a_song_in_stereo_goes_over_into_one_with_its_own_speakers_and_back)
             CHECK(got[later + SR] == double(float(band.right[size_t(i)])));
         // In the first 30 ms of the other song its front pair is still a little behind the listener, from its first frame on.
         const size_t own = size_t(2 * kSecond + i) * 8;
-        const double open = std::max(1.0 - double(i + 1) / double(kFade), 0.0);
+        const double still = std::max(1.0 - double(i + 1) / double(kFade), 0.0);
         const double turn = kTurn * double(i) / double(kSecond), front = 0.1 * std::sin(300.0 * turn);
-        CHECK(std::abs(got[own + BL] - 0.1 * std::sin(1100.0 * turn) - open * front) < 1e-6);
-        CHECK(std::abs(got[own + SL] - open * front) < 1e-6);
+        CHECK(std::abs(got[own + BL] - 0.1 * std::sin(1100.0 * turn) - still * front) < 1e-6);
+        CHECK(std::abs(got[own + SL] - still * front) < 1e-6);
     }
     CHECK_SAME(player.output.opened(), 1u);
     player.clean();
 }
 
+TEST(a_song_with_speakers_of_its_own_begins_at_the_same_frame_however_it_is_cut)
+{
+    // At another rate both songs are in the same filter at once, so the reel's pieces reach over the join.
+    const Band_ band = playing(44100, 2.0);
+    const std::vector<Bytes> songs { stereo(band, 44100), surrounded(44100, 2.0) };
+    const Format format = of(48000, 8, kSeven);
+    const auto staging = std::make_shared<const Staging>(with(Upmix::Everywhere), format);
+    const auto cutBy = [&](uint64_t seed) {
+        const Row row(songs);
+        Finish finish(format, kSecond / 2);
+        finish.begin(row.cues, 0, { nullptr, staging });
+        Random random(seed);
+        return mixOn(finish, random, 3 * kSecond);
+    };
+    const Numbers once = cutBy(1);
+    for (const uint64_t seed : { 2, 3, 4 })
+        CHECK(cutBy(seed) == once);
+}
+
 TEST(a_step_back_in_a_room_gives_the_same_numbers_again)
 {
     const Bytes song = stereo(playing(48000, 5.0, 4.0), 48000); // so loud that the limiter works, too
-    Bell mixer, control;
-    const auto deck = std::make_shared<Deck>(std::make_shared<Song>(1, Player::reading(song)), 0, mixer, control);
-    while (!deck->ready())
-        std::this_thread::yield();
+    const Row row({ song });
     const Format format = of(48000, 8, kSeven);
-    const std::vector<Cue> row { Cue { deck, nullptr, SpeakerMap(deck->format(), format), 1.0, {} } };
     Curve curve;
     CHECK(!curve.draw({ std::vector<double>(10, 3.0), {}, 0.0 }).failed());
     const auto equalizer = std::make_shared<const Equalizer>(curve, 48000);
     constexpr int64_t kAhead = kSecond / 2;
     Finish finish(format, kAhead);
     Random random(3);
-    const auto mixOn = [&](int64_t most) {
-        Numbers all;
-        while (int64_t(all.size() / 8) < most && !finish.over()) {
-            const int64_t wanted = std::min<int64_t>(most - int64_t(all.size() / 8), 1 + random.below(4000));
-            const size_t had = all.size();
-            all.resize(had + size_t(wanted) * 8);
-            std::vector<uint8_t> depths(size_t(wanted), 0);
-            const Finish::Piece piece = finish.mix(all.data() + had, depths.data(), wanted);
-            all.resize(had + size_t(piece.frames) * 8);
-            if (piece.frames == 0)
-                std::this_thread::yield();
-        }
-        return all;
-    };
     const auto everything = rooms();
     for (const auto &[name, room] : everything) {
         const auto staging = std::make_shared<const Staging>(room, format);
         const Treatment treatment { name == "everything" ? equalizer : nullptr, staging };
-        finish.begin(row, 0, treatment);
-        const Numbers whole = mixOn(3 * kSecond);
+        finish.begin(row.cues, 0, treatment);
+        const Numbers whole = mixOn(finish, random, 3 * kSecond);
         for (int i = 0; i < 6; ++i) {
             const int64_t reached = 1 + random.below(2 * kSecond), place = std::max<int64_t>(reached - random.below(kAhead), 0);
             const Case at_(name + ", from " + std::to_string(reached) + " back to " + std::to_string(place));
-            finish.begin(row, 0, treatment);
-            mixOn(reached);
+            finish.begin(row.cues, 0, treatment);
+            mixOn(finish, random, reached);
             finish.back(place);
-            const Numbers got = mixOn(kSecond / 4);
+            const Numbers got = mixOn(finish, random, kSecond / 4);
             CHECK(std::equal(got.begin(), got.end(), whole.begin() + place * 8));
         }
     }
@@ -912,6 +946,7 @@ TEST(silent_channels_cost_an_equalizer_nothing_and_change_no_number)
     CHECK(channel(got, 8, 0) == channel(wanted, 2, 0) && channel(got, 8, 1) == channel(wanted, 2, 1));
     Numbers alone = channel(eight, 8, 5);
     CHECK(channel(got, 8, 5) == all(alone, 1));
+    CHECK(power(channel(got, 8, 5), 31300, 32000) > 1e-6); // behind its sound it rings on
     const bool counts = effort() < 100; // a checked build is no measure
     const double seconds = double(40 * 4096) / 192000.0;
     Numbers stereoOnEight = eight;

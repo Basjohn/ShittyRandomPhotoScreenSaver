@@ -75,7 +75,7 @@ private:
         bool front = false;   // of the front pair
         bool around = false;  // beside the listener or behind
         bool parted = false;  // its lows are taken out
-        bool small = false;   // and are heard elsewhere
+        bool relieved = false; // and are heard elsewhere
         double level = 1.0;
         int64_t late = 0;     // frames
         std::vector<double> between {}; // the filter for a part of a frame. Empty: whole frames

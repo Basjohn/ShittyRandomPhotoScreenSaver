@@ -2198,11 +2198,11 @@
     "test": "a_room_that_is_changed_on_the_way_sounds_as_if_it_had_always_been_so"
   },
   {
-    "name": "speakers: a new room is warmed up for as long as it remembers",
+    "name": "speakers: behind a jump the stage has heard what lies before",
     "file": "src/engine/finish.cpp",
     "code": "(treatment_.staging ? treatment_.staging->memory() : 0);",
     "without": "0;",
-    "test": "a_room_that_is_changed_on_the_way_sounds_as_if_it_had_always_been_so"
+    "test": "a_room_does_not_begin_anew_at_a_join_or_behind_a_jump"
   },
   {
     "name": "speakers: a step back begins the stage again",
@@ -2321,6 +2321,6 @@
     "file": "src/engine/reel.cpp",
     "code": "count = std::min(count, strand.parts[next].named - place_);",
     "without": "count = std::min(count, strand.parts[next].named);",
-    "test": "a_song_in_stereo_goes_over_into_one_with_its_own_speakers_and_back"
+    "test": "a_song_with_speakers_of_its_own_begins_at_the_same_frame_however_it_is_cut"
   }
 ]

@@ -1,7 +1,5 @@
 #include "surround.h"
 
-#include <cstring>
-
 namespace srpss_audio {
 
 namespace {
