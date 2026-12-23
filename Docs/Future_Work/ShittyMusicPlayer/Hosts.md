@@ -15,7 +15,8 @@ behind the --smp gate.
   screensaver](#8-standalone-smp-product-native-host-not-a-renamed-screensaver)
   - [8.0 What sleeps, what goes, and what a profile decides (lead, 23 Dec
     2026)](#80-what-sleeps-what-goes-and-what-a-profile-decides-lead-23-dec-2026)
-  - [Two programs, one music (lead, 23 Dec 2026)](#two-programs-one-music-lead-23-dec-2026)
+  - [One program on the screen, one for the music (lead, 23 Dec
+    2026)](#one-program-on-the-screen-one-for-the-music-lead-23-dec-2026)
   - [8.1 Profile + settings/storage + packaging](#81-profile--settingsstorage--packaging)
   - [8.2 Real desktop UI and pane geometry](#82-real-desktop-ui-and-pane-geometry)
   - [8.3 Visualizer Pop Out: SMP-only product feature](#83-visualizer-pop-out-smp-only-product-feature)
@@ -78,10 +79,11 @@ player's panel alive. The answers, and the rule for every later step:
 | Way | Display windows | Widgets and transitions | Visualizer |
 | --- | --- | --- | --- |
 | Small to Full mode on one display of the Dashboard, and back | stay; the player is a presentation in that window | asleep on that display, by the route the full-display Visualizer uses (`set_ordinary_widgets_covered`); other displays go on | the same item in the same window: a move and a new size |
-| Dashboard to SMP Mode, and back | gone: the Dashboard's program ends, the [player's own](#two-programs-one-music-lead-23-dec-2026) stands on the desktop | gone with it, started as at any start | starts in the player's program and is filled from the sound's own ring before it is seen |
+| Dashboard to SMP Mode, and back | retired; the player has a window of its own ([the same program](#one-program-on-the-screen-one-for-the-music-lead-23-dec-2026)) | retired with them, built again behind the fade | engine, analysis and mode go on; its picture is built in the new window and takes its history along, as between two displays today (`move_display`) |
 
 - [ ] **No sleeping displays behind SMP Mode.** They would hold their pictures, 3D scenes and card memory, and would
   have to be kept right through every changed setting, unplugged monitor and locked session without anyone seeing them.
+  The way back needs no such reserve: a layout load already builds a display's content anew behind a fade.
 - [ ] **On the covered display** a full player that hides the photo also stops its transitions: today's Crossfade under
   the full-display Visualizer is there because its card may be see-through. The panels' backdrop is one still picture of
   the photo, renewed when the photo changes.
@@ -100,40 +102,63 @@ changes with a mode. A *capability* says what is built in and may run: displays,
   profile exists; a test refuses a new comparison with a product's name outside the profile's own module.
 - [ ] **What outlives the displays needs an owner that is not the screensaver engine** (audit F3), before SMP Mode.
 
-### Two programs, one music (lead, 23 Dec 2026)
+### One program on the screen, one for the music (lead, 23 Dec 2026)
 
-The operator asked whether SMP should be a part of the Dashboard or a process of its own that starts with SMP Mode. Both
-have their place, by what is on the screen:
+The operator asked whether SMP should be a part of the Dashboard or a process of its own, and what the code says. If it
+is a process, it "would need to feel integrated in Dashboard (no unique taskbar entry spawnings, process under this
+process name in task manager etc) and fluid to use".
 
 | Program | What it is | When it runs |
 | --- | --- | --- |
+| **The app** | everything with a window: displays, widgets, Visualizers, SMP Mini, SMP Full and SMP Mode. Started as Dashboard or as SMP; it is the same code, and the profile says what it opens with | as today |
 | **The music** (media host) | queue, library, sound device. No window, no graphics | from the first song until the last window closes |
-| **The Dashboard** | displays, widgets, Visualizers; the Library and Playlist widget and Full mode on one display are more of its panels. It only asks the music for things | as today |
-| **The player** (SMP Mode) | the window on the desktop, in the SMP profile. The same panels and the same Visualizer code | instead of the Dashboard |
 
-This replaces the audit's switch *inside* the running Dashboard. That advice came before the operator's decision that
-the player's settings live in the SMP profile only, and before the media host was settled:
+**SMP Mode is a switch inside the running app:** the displays retire, the player's window is built, and the reverse on
+the way back. This is the audit's advice. For one evening the lead had replaced it by a second program that takes the
+Dashboard's place; withdrawn the same day, because its reasons do not hold:
 
-- **A profile is fixed when a program starts.** A Dashboard that turned into the player would have to hold two profiles
-  at once, the one leak the operator has ruled out.
-- **The player has to start by itself anyway,** for the SMP product. A switch inside the Dashboard would be a second way
-  to the same window, to be built and kept right as well.
-- **Everything of the old side is really gone:** memory, card memory, timers. A fault in one cannot take the other
-  along, and the music notices neither.
-- **What it costs:** a start. The Dashboard with all its widgets takes about 5 s from source to its first picture (the
-  operator's run of 23 December, 20:50); the player loads no feeds, pictures or displays, its own time is not measured
-  yet. For those seconds both programs hold graphics memory.
+- **"Profiles would mix."** A profile is a settings folder, a set of defaults and what Settings shows
+  (`json_store.determine_storage_path`, `default_contract`, `ui/settings_tabs.py`). A settings manager takes its
+  profile as an argument, so a program can open a second folder without touching the first. See the settings box below.
+- **"The player must start by itself anyway."** So it must, and that needs the owner of what outlives the displays
+  (step 9). With that owner the switch is little more: the same builder of the same window, called later.
+- **What the recorded runs say:** 180 starts from source took 5 s to the first picture (median; half of them 4 to 6).
+  Taking all displays down and building them again inside the running app took 1 to 2 s in ten of eleven runs, first
+  picture included (the eleventh waited for a cold compile, cured by ABI 88). The app does this today after a layout
+  edit or a monitor change, keeps the Visualizer's worker meanwhile (`hold_engine_worker_for_reload`), and runs on when
+  no display is there at all.
+- **Two programs with pictures** would also be two graphics devices, two tray icons and two owners of one Visualizer to
+  keep in step, for no gain that is seen.
+
+**Why the music alone is a process:** a crash or a stall of the window never stops a song, no sound shares its Python
+with the pictures, and it is cheap: with Qt's core and our audio core loaded it holds 16 MB of its own and is up after
+0.3 s (measured on 23 December, before it plays anything).
 
 How the switch goes:
 
 - [ ] The song starts at once, in the music's process. Nothing of the switch can be heard.
-- [ ] The player starts unseen while the Dashboard stays as it is. With its first complete picture it says so, the
-  Dashboard fades out and ends. If it cannot start, the Dashboard stays and says why. The way back is the same.
-- [ ] The Visualizer's drawn history is filled from the ring, which holds the last seconds of the music. When another
-  program plays, there is none, as at any start.
-- [ ] The Dashboard's package brings the player's program along (little: most of both is the Visualizers and the core).
-  Which of the two starts is settled before the first setting is read.
-- [ ] One icon in the tray and one owner of the media keys at any moment; which of the two was open last is remembered.
+- [ ] The player's window is built unseen while the displays still stand. With its first complete picture they fade out
+  and retire. If it cannot be built, they stay, and the app says why. The way back is the same.
+- [ ] The Visualizer goes along as it is: same mode, same preset, same history, no new start (`move_display`).
+- [ ] **The player's settings are one set, and the player opens it wherever it runs.** They lie in the SMP profile's
+  folder. In the Dashboard they are a second store beside its own, and only the player's pages write to it. Everything
+  else on the screen stays the Dashboard's. Settings shows what the running mode has, so no page appears twice.
+- [ ] Measured when it is built: after the switch the app holds no more memory, card memory or wake-ups than the same
+  player started by itself, but for what the kernel keeps. What the displays leave behind is a defect to find.
+
+**One app for the user, whatever runs behind it:**
+
+- [ ] **Task Manager.** The music's process is the app's own program file, started by the app, as today's helpers are.
+  So it carries the app's name and icon, and Windows lists it under the app, because it has no visible window of its own
+  (Task Manager groups helpers by the program that started them since 2017). Looked at on the first built product.
+- [ ] **Taskbar.** The music has no window that shows, so it has no button. The displays have none today and keep none.
+  SMP Mode's window gets one button, with the app's name and icon: a window that can be minimised needs a way back.
+- [ ] **Volume mixer and media keys.** Windows gives a sound the icon of the window it belongs to, and this process has
+  none. It sets name, icon and grouping itself (`IAudioSessionControl`), and one application ID is shared by all our
+  processes, so mixer and media overlay say SRPSS and nothing else.
+- [ ] **Tray:** one icon, the app's.
+- [ ] **Its end.** The music ends with the app's last window. Only after a crash does it play on alone; the next start
+  finds it and takes it over, and if none comes it fades out and ends by itself.
 
 ### 8.1 Profile + settings/storage + packaging
 

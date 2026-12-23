@@ -106,7 +106,7 @@ its table says what each step stands on and when it is done. The older milestone
 | 7. Panels on the Dashboard | The Library and Playlist widget: two panes, groups, favourites, artwork | M1, M4 |
 | 8. Full mode | First [the hand](Hosts.md#qt-quick-and-the-native-core-only-and-a-drag-that-feels-live): panels that move and resize live, to the bar. Then Expanded Media, first inside the compositor: artwork, track, transport and Visualizer, then library and queue | M6, M7, [mock](04_Full_Player_Mock_2026-11-11.md) |
 | 9. Kernel and window | What outlives the displays gets an owner of its own; the desktop window as second host of Full and Small mode | M7, [hosts](Hosts.md) |
-| 10. Mode switching | The Dashboard starts the player's program and ends, and the way back ([two programs, one music](Hosts.md#two-programs-one-music-lead-23-dec-2026)) | new |
+| 10. Mode switching | Inside the running app: the displays retire and the player's window is built, and the way back ([one program on the screen, one for the music](Hosts.md#one-program-on-the-screen-one-for-the-music-lead-23-dec-2026)) | new |
 | 11. The SMP product | Profile, installer, file types, one instance, power, tray; the gate opens on the operator's word | M9, [release](Verification.md#release) |
 | Later | Tag writing, online lookup, lyrics, audiobooks, Pop Out | M10 |
 | Second last | Radio and podcasts (operator, 23 Dec: "last in that plan, or second last if we count skins") | new, [library](Library.md) |

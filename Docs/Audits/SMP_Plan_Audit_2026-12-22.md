@@ -353,8 +353,8 @@ because it carries no compositor (`04:192-196`). The Dashboard has both. Full mo
 display while the others keep their pictures (`04:210-211`), is not a mode switch; it is a presentation, like the
 full-display Visualizer.
 
-*(Replaced on 23 December, after the operator's decisions: [two programs, one
-music](../Future_Work/ShittyMusicPlayer/Hosts.md#two-programs-one-music-lead-23-dec-2026).)*
+*(Adopted on 23 December, with what the music's process must look like: [one program on the screen, one for the
+music](../Future_Work/ShittyMusicPlayer/Hosts.md#one-program-on-the-screen-one-for-the-music-lead-23-dec-2026).)*
 
 **Recommended: a switch inside the running Dashboard.** It keeps the same process and the same profile. The display host
 set is retired and the player's window host set is built, or the reverse. The alternative, ending one program and

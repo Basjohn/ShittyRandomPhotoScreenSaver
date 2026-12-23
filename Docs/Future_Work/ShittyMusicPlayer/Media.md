@@ -114,8 +114,9 @@ is **not the SMP desktop host** and does **not require the later visualizer Pop 
 
 - [ ] **Two glyphs on the Media card switch to the player** (operator, 23 Dec: "a nice styled glyph on media when it
   exists to switch to SMP and to switch to SMP Full"):
-  - **SMP** starts [the player's program](Hosts.md#two-programs-one-music-lead-23-dec-2026) in the mode it was last in,
-    and the Dashboard ends once its window stands. It needs a shape of its own that no arrow of ours has.
+  - **SMP** switches the app to [SMP Mode](Hosts.md#one-program-on-the-screen-one-for-the-music-lead-23-dec-2026), as
+    the player was last seen: its window opens and the displays fade out. It needs a shape of its own that no arrow of
+    ours has.
   - **SMP Full** opens Full mode on this display, inside the Dashboard. It is the arrow of the next box.
   - Both are drawn in the card's own glyph style, with tooltip, hover fade and keyboard, and follow theme and card size.
     They are there only while the player is available (the gate is open, and its Library and Playlist widget is on).
