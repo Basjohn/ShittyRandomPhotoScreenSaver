@@ -10,9 +10,11 @@ remaining gap kept explicit.
 ## Index
 
 - [Scope and status](#scope-and-status)
+- [Handover](#handover)
 - [How the mock is built](#how-the-mock-is-built)
 - [Research and isolated proofs](#research-and-isolated-proofs)
 - [Shell frost as built](#shell-frost-as-built)
+- [For the builder of the crystals](#for-the-builder-of-the-crystals)
 - [Demonstration 7 · Faceted chunks and fracture](#demonstration-7--faceted-chunks-and-fracture)
 - [Integration and judgement](#integration-and-judgement)
 - [Ice Passage composition](#ice-passage-composition)
@@ -26,14 +28,79 @@ target](../../Reference/Extruded_Bubble/Target.md) and the [art
 direction](../../Reference/Primitives.md#n68-frost-and-ice-and-n67-dense-procedural-geometry-design-and-operator-wording).
 Keep ordinary Bubble's simulation, shaders, controls and presets untouched by this feature.
 
-**Under way since 23 Dec** (operator: "I just realised we never did the ice primitive and preset for EB! That is a very
-valuable goal"), by one builder, after [Canopy Cut's ninth round](N4_h_Shadows.md#canopy-cut-ninth-round). Order: the
-mock marked up part by part, then shell frost, then the sheet, then chunks and their break-up, then the preset. What the
-live runs of 23 Dec taught holds here too: every part is judged in motion; light has its minimum and is never dimmed to
-be brightened again; the ice carries the music (frost creeps and recedes with the passage, a hit cracks a chunk, high
-notes sparkle in the rime), with calm between; idle is slow.
+**Paused since 23 Dec 2026, wanted** (operator: two heavy visualizer jobs at once are too much, so it waits for Concrete
+Rain; a fresh builder resumes it from the [handover](#handover)). Begun the same day (operator: "I just realised we
+never did the ice primitive and preset for EB! That is a very valuable goal"), by one builder, after [Canopy Cut's ninth
+round](N4_h_Shadows.md#canopy-cut-ninth-round). Order: the mock marked up part by part, then shell frost, then the
+sheet, then chunks and their break-up, then the preset. What the live runs of 23 Dec taught holds here too: every part
+is judged in motion; light has its minimum and is never dimmed to be brightened again; the ice carries the music (frost
+creeps and recedes with the passage, a hit cracks a chunk, high notes sparkle in the rime), with calm between; idle is
+slow.
 
 [Ice Passage proof preset](ProofPresets.md) · [Visual brief](Mockups.md#frost-and-ice)
+
+## Handover
+
+For a builder who has never seen this work. The first part, frost on the bubbles, is built and sits behind the Ice
+switch, off in every preset; nothing else of the ice exists. How it works: [as built](#shell-frost-as-built).
+
+**Accepted by the lead** (the operator has not seen it yet), so leave it alone: each shell keeps its own rime through a
+fusing; the join freezes from the contact on and reaches the cap; the frozen side is the one turned from the light;
+relief and fronds; the threads of light; the size of the bubbles; how growth moves.
+
+**Open against the mock.** A first form of all three is in the code (938d7a10c). It is nearer than the state before it
+(`1b` beside `1` in the evidence), and not there:
+
+- *The closed pale film between the veins.* It closes at the rim and where the rime is old. Farther in one still sees a
+  net with dark holes, where the mock has a milky sheet and the veins are only a little lighter than it.
+- *One large light over the cap.* The mock falls from white at the top to deep blue at the front. Ours is nearly even.
+- *The thin, broken, bright front.* The mock's edge is a crisp white line with twigs leaving it. Ours barely shows.
+
+**Tried, and what came of it.**
+
+| Tried | Outcome |
+| --- | --- |
+| Rime cut out of noise | Looks like moss and slides instead of growing. Replaced by the tree of twigs |
+| One sheet of rime over a fused pair | Each bubble's own rime had to go first and grow back: the operator refused it |
+| Frozen from a chosen side, frozen all round in plates | Went with the light rule; the plates are a faint pattern in one bubble of ten |
+| Relief with strong contrast | Two tones and one-pixel grain. The slope now reaches over 1.4 pixels and the noise is quiet |
+| The same relief everywhere | An even texture like cloth, small caps lost, loose scraps. Rime now lies in areas, fronds lead |
+| Darker hollows and rim | Too blue, darkest where the mock is lightest. The rim is now the lightest |
+| A body with veins, one light, a front line | Kept. Better at the rim; the film is held back by the map's own holes (`mat_` comes late in them), and the light by the glow every place gets in the shade |
+| Leaving out parts to save time | Each saves at most .14 ms on the 24 pairs and would be seen: none left out |
+
+**At 3840 x 2160** (operator's card, each frame's least of several runs; compare only within a row, the days differ).
+The last two changes, relief and body, have **not been timed**: do that first, with `cost6.py`.
+
+| Whole frame, ms | With ice | Without |
+| --- | --- | --- |
+| The song's scene, before relief and body | 2.76 | 2.65 |
+| The song's scene, third round | 2.66 | 3.04 |
+| 24 fused pairs at once, which no song makes, before relief and body | 4.49 | 4.07 |
+
+The bar is the song's scene at 3.04; the ice may cost 2.5 in all.
+
+**To see it.** `tools/labs/extruded_bubble_ice_stage.py sheet group small levels sun views --out DIR` and
+`fuse:both fuse:one fuse:far fuse:third --out DIR [--film]` draw everything but the song's own scene. That one, the pair
+beside the mock, the comparison of the other presets with main, the timings and the guards' controls are small scripts
+in the evidence folder's `tools/`; each says at its head what it takes, and they expect to lie in the scratch folder
+named there (`S`). `rig.py OUT --preset-file ice_proof.json --clip 1985_loud1 --at 9.5 --size 3840x2160
+--label scene --set frost=[0.05,0.75]`, then `pair.py OUT NAME 2580,550 3440,1720 330,570 760,1590 1720,1360 2950,1435`
+with the lab's `sheet.png` beside it.
+
+**Evidence** (local, `.artifacts/evidence/visualizers/extruded_bubble/ice/20261223_shell_frost_fourth/`): `1` beside the
+mock, `1b` the state before, `2` the song's scene, `3` to `6` the four ways of fusing, `7` the film's page and
+`fuse_one.webp`, `8` the light from three sides, `9` five views, `10` sixty bubbles, `proof_run.txt`. The third round's
+folder shows the look it replaced. There is no patch: the state before the body is commit d250b5ed8.
+
+**What comes next, in order.**
+
+1. The three open points above, in one bounded round.
+2. [Standing crystals](N6_8_Crystals.md): its four proofs before anything else, and [what they need to
+   know](#for-the-builder-of-the-crystals) of the twigs.
+3. The broken [sheet](#research-and-isolated-proofs) with the shafts through its gaps.
+4. [Chunks](#demonstration-7--faceted-chunks-and-fracture), then their break-up and dust.
+5. The [preset](#ice-passage-composition).
 
 ## How the mock is built
 
@@ -43,7 +110,7 @@ of its own, as Abyssal Lanterns are: with the ice off a scene runs the program, 
 | In the mock | EB has | New |
 | --- | --- | --- |
 | Deep blue-green water, dark corners, the diagonal stream | Depth Colour, Haze, Stream Source to End, bubble sizes | Nothing: the preset |
-| Rime from one side, feathered edges, clear glass beyond; bubbles from all but clear to frozen all round in cells (1346,793) | Clear glass (Atmosphere) | **Frost map**: once, when the ice settles, a compute entry grows six-armed crystals and a fibrous mat over half a sphere (its other half the same, opposite; 2048 square, with smaller copies) and stores for each place how far the nearest branch is and *when* it gets there. A shell reads it through a turn of its own, with an amount round the music's level and an edge of its own *(lead)*, about the world's freeze direction, so more frost is crystals growing along their arms, never a mask sliding, and no two neighbours show the same crystals. The far wall's frost shows through the clear side |
+| Rime from one side, feathered edges, clear glass beyond; bubbles from all but clear to frozen all round in cells (1346,793) | Clear glass (Atmosphere) | **Frost map**: once, when the ice settles, a compute entry grows six-armed crystals and a fibrous mat over half a sphere (its other half the same, opposite; 2048 square, with smaller copies) and stores for each place how far the nearest branch is and *when* it gets there. A shell reads it through a turn of its own, with an amount round the music's level and an edge of its own *(lead)*, about the side turned from the light (operator, below), so more frost is crystals growing along their arms, never a mask sliding, and no two neighbours show the same crystals. The far wall's frost shows through the clear side |
 | Threads of light in the glass, with coloured edges | The shelf's traced net of light | The same net read on the far wall, three times for its colours |
 | Thick broken sheet, scalloped, full of trapped light, open water and the sun in a gap | Sunlit Surface, its waves, glare and sun | **Sheet map** (once): floes, gaps, the underside's scallops, cracks. One pass follows each ray through that layer in the world, so it has a real underside, thick edges and depth; the light in it is the net at two depths under its skin |
 | Rays through the gap, light on the water below it | World shafts | The shafts' march asks the sheet's map what the ice lets through, so every ray starts at a gap |
@@ -71,8 +138,21 @@ and nothing pushes bubbles toward the camera. What that bubble shows (its frost,
 the ordinary mid-sized bubbles, and the look is judged there. The map's 2048 texels over half a sphere are plenty for
 them.
 
-**Light on the frost** *(lead)*. As on everything else: the sunlit side bright, hollows in the water's own dark blue,
-light through thin rime at the rim. A white film is the likely failure.
+**The side that freezes** *(operator, 23 Dec 2026)*. "Freezing should always happen away from the light source in
+direction. So if it rising to the surface and the surface is the light source only the bottom section gains freeze. I'm
+hoping these conditions don't kill performance." This stands above the mock, whose rime faces the light: the frozen side
+is the one turned from the scene's own light, in the world; the half that faces it stays clear at any Frost value;
+moving the light moves the frost; nothing slides over a bubble while it travels. There is no Freeze Direction.
+
+**When bubbles fuse** *(operator, 23 Dec 2026)*. "For that one at least we need to keep the ice not regrow it. When they
+fuse the fuse point should freeze a little bit too and connect to an already frozen part." So each shell keeps its own
+rime for life, also when a third joins. The join freezes from the contact on as a narrow, uneven collar, a tenth to a
+sixth of the smaller shell across, in 1.5 to 2.5 s at Freeze Speed 1, helped by hits, and reaches the nearest frozen
+part. Two born joined come with it grown; with Frost at 0 there is none. This ring alone may lie in the lit half.
+
+**Light on the frost** *(lead)*. Frost in the shade glows: the light reaches it through the clear glass, so it is
+lightest at the rim and toward the light, its hollows a middling blue of the water's, never black. A white film is the
+likely failure.
 
 **Music.** Always from fixed scales, nothing learned from the song. The passage moves the frost's edge (seconds out,
 slower back). A drum hit past a fixed strength cracks one chunk, a harder one a larger; at most one in about a second
@@ -80,7 +160,7 @@ and a half, so it stays an event, and the first strong hit is never delayed. Hit
 cracks of a few chunks for a moment, so the beat stays readable *(lead)*. High notes light single grains of the rime.
 The voice moves the light in the sheet, up from its rest and never under it. The bubbles keep their own reactions.
 
-**Settings**, in one Ice group under its own switch: Frost (quiet to loud), Freeze Direction, Freeze Speed, Rime
+**Settings**, in one Ice group under its own switch: Frost (quiet to loud), Freeze Speed, Rime
 Sparkle, Rime Colour *(lead)*; Ice Sheet, Sheet Openings, Sheet Thickness, Trapped Light (quiet to loud, *lead*); Ice
 Chunks (quiet to loud), Chunk Size, Chunk Speed (quiet to loud), Chunk Break-up, Chill Glow, Ice Dust; Ice Colour. At 0
 (Frost, Ice Sheet, Ice Chunks) a part is not in the program. Each joins the settings with its part.
@@ -103,68 +183,93 @@ Chunks (quiet to loud), Chunk Size, Chunk Speed (quiet to loud), Chunk Break-up,
 
 ## Shell frost as built
 
-A candidate since 23 Dec, off in every preset. Settings, in the Ice group: Ice, Frost (quiet to loud), Freeze Direction
-(two rows in the Studio), Freeze Speed, Rime Sparkle, Rime Colour. `core/extruded_ice.py` holds how the music moves it,
-`rendering/gl_programs/extruded_bubble_frost.py` the map and the look, `tests/test_extruded_bubble_ice.py` its guards.
+A candidate since 23 Dec, off in every preset. What is accepted and what is open is in the [handover](#handover).
+Settings, in the Ice group: Ice, Frost (quiet to loud), Freeze Speed, Rime Sparkle, Rime Colour. `core/extruded_ice.py`
+holds how the music moves it, `rendering/gl_programs/extruded_bubble_frost.py` the map and the look,
+`tests/test_extruded_bubble_ice.py` its guards.
 
-- **Growth.** The first round cut its rime out of noise, and no tuning of that grows. Now a branching tree of twigs is
-  worked out once, when the ice goes on, from coarse to fine in five steps (`FROST_GROW`): each twig springs from the
-  nearest one a step coarser and carries the time it froze, so no iteration is needed. The map (2048 square over the
-  frozen side, laid flat with equal areas, with five smaller copies) keeps for each place when it freezes, how high its
-  fibres stand, when the mat reaches it and how dense that is. The music's level is only a threshold on those times:
-  every edge at every moment is made of branch tips.
+- **Growth.** Rime cut out of noise does not grow, however it is tuned. A branching tree of twigs is worked out once,
+  when the ice goes on, from coarse to fine in five steps (`FROST_GROW`): each twig springs from the nearest one a step
+  coarser and carries the time it froze, so nothing is iterated. The map (2048 square over the frozen side, laid flat
+  with equal areas, with five smaller copies) keeps for each place when a twig freezes it, how high the rime stands,
+  when the mat closes over it (late in the hollows) and how thick that is. The music's level is only a threshold on
+  those times: every edge at every moment is made of branch tips.
 - **Made a part a frame.** All of it at once was one late frame of about 16 ms. `FROST_WORK` shares it out over 42 steps
   (0.7 s), which `IceClock` counts and the record carries as `frost_step`; the frost then comes into sight over 1.2 s. A
   step that no frame drew is made up for by the next. Switched off and on, it is made anew.
-- **The rime's look** is measured on the mock's corner bubble: a smooth ground of ice in the water's blue, cloudy and
-  thinner in places, and on it few needles with white crests, brightest at its young edge, with six-armed crystals among
-  them. A small bubble shows no needle, so its ground is paler.
-- **Each bubble** has its own turn of the map, side, amount and edge, with bays and tongues: a cap of a quarter to two
-  fifths of the ball, at most about half when it is loudest. One in ten is clear ice in plates, all round: cloudy, its
-  seams showing only here and there.
-- **Fused bubbles** wear one sheet of rime that runs over all their shells from the side. While two draw together each
-  keeps its own rime, which draws back; then the sheet grows over both (`_FUSED`, from how near they are). For this a
-  bubble's seed is one of 256 and the formation's row carries its members' seeds in a number that was unused. In the
-  groove between two shells the surface turns many times faster than a ball's: nothing finer is drawn there.
+- **The rime's look.** The operator: "The ice is also a bit low fidelity on the bubbles?" It is a body with veins in it:
+  a pale film, thickest where it is oldest and at the rim, thin toward the front, where the water shows and the ridges
+  stand out; ridges lit on the side the light comes from, hollows in the water's blue; and where it ends a thin bright
+  line, broken, from which the twigs leave. One light lies over the whole cap.
+- **Each bubble** has its own turn of the map, amount, bays and tongues, and its middle leans up to fifteen degrees from
+  the way straight away from the light. When it is loudest the cap fills its half (`frostReach`); single tongues
+  reach up to a fifth of the radius past the middle, none a quarter. One in ten shows faint plates in its rime.
+- **Its side for life.** `IceClock.shells` keeps where each bubble's way passes the middle of the water, and
+  `away_from_light` takes the side from there. A bubble that passes the light does not drag its frost round itself.
+- **Fused bubbles** keep each its own rime (`frostOf`, `_FUSED`). `IceClock.shells` counts how far each join has frozen
+  since the contact, 2.4 s at Freeze Speed 1 and sooner with hits; `frostJoin` turns that into the collar and, where the
+  cap is near, a tongue to it. The rows carry both; one field of a stream then holds whole rows of the glass with ice
+  and without (`_rows_of_either`). In the groove the surface turns many times faster than a ball's: nothing finer than a
+  pixel is drawn there.
 - **Threads of light** are light thrown by a rippled sheet: 4096 x 4096 rays, bent a little differently for three
   colours, are counted where they land (`FROST_PHOTONS`). They are fine blue lines with an orange edge and white knots,
-  low on the side away from the light and in a small patch under the glare. A small bubble shows only the glow.
-- **The glass** under the ice is as light as the water straight behind it and of its colour (`iceBehind`). Far-side rime
-  is always paler than that water. In place of the smooth glass's and Lit Glass's own lights it has a thin outline, many
-  short streaks in a prism's colours along its wall, a blaze low on the far side, a long white glare close to the
-  outline, and up to nine small glints round the rim, a small bubble only the strongest. They run on over the rime.
+  in the clear glass just before the cap and in a small patch under the glare. A small bubble shows only the glow.
+- **The glass** under the ice is as light as the water straight behind it and of its colour (`iceBehind`). In place of
+  the smooth glass's and Lit Glass's own lights it has a thin outline, many short streaks in a prism's colours along its
+  wall, a blaze low on the far side, a long white glare close to the outline, and up to nine small glints round the rim,
+  a small bubble only the strongest. They run on over the rime.
 - **DLSS and FSR** need no word of it: the glass is drawn after them, at the card's own size.
 - **The other presets draw with the glass they had** (operator, 23 Dec: "Don't mess with the other presets"). The ice's
   glass is that same text with its changes put in by `frosted_glass`, in packs of its own; there is no second copy. A
   mend for bright specks, which print as a lattice of dots behind clear glass, is among those changes and stays there.
 
-**Measured** (recorded song, offscreen). Over 40 frames at 60 a second the scene's mean light moves at most 0.11 of 255
-a frame while music plays, also on one bubble while its rime grows, and 0.01 when idle. Over 28 s of song and pause the
-scene runs from 54.5 to 71.4, without ice from 54.7 to 77.0, and swings less from beat to beat (biggest change in a
-quarter of a second 4.9 against 7.8). Two bubbles that fuse do so without a flash. The clear glass is 91 to 112 % as
-light as the water beside it. The rime's colour on mid-sized bubbles is 83, 131, 159 (the mock's corner bubble 72, 124,
-158; its others 83 to 100, 136 to 146, 161 to 176). All 18 guards fail when what they guard is broken; that a rebuilt
-store receives only the steps it is due has no test that could see it.
+**Measured** (recorded song, offscreen). In a nine-second film of a pair that fuses the whole picture's mean light stays
+between 71.5 and 72.2 of 255: no flash. How the scene's light moves with music and at idle was last measured on the
+third round's look (at most 0.11 of 255 a frame, 0.01 idle) and not since. All 31 controls fail their guard when what it
+guards is broken; that a rebuilt store receives only the steps it is due has no test that could see it.
 
-**The other presets.** Presets 1 to 12 at 4, 9 and 14 s of one song, 1280 x 720, the same record on main (b4df0f279) and
+**The other presets.** Presets 1 to 12 at 4, 9 and 14 s of one song, 1280 x 720, the same record on main (027f2af8f) and
 on this branch: 36 of 36 pictures the same to the bit, as main is with itself. All 155 packs without frost are main's to
-the byte. Their files gained the six ice keys with Ice off; no stored value changed.
+the byte. Their files gain the five ice keys with Ice off; no stored value changed.
 
-**Cost** at 3840 x 2160, with ice and without in turn, frames of the same clock against each other. The ice costs
-nothing, it saves: its glass leaves out the smooth glass's own lights. Each frame's least of six to eight runs, since
-other work held the card at up to 100 % for much of the time: the whole frame of the song's scene 2.66 ms with ice and
-3.04 without, of nine mid-sized bubbles 2.77 and 3.58; the glass alone in the scene 0.56 and 0.85. Making the frost
-costs under 0.8 ms in most of its frames, 1.4 in the dearest.
+**Cost** at 3840 x 2160: see the [handover](#handover). Making the frost costs under 0.8 ms in most of its frames, 1.4
+in the dearest.
 
 **Short of the mock**, worst first:
 
-1. The mock's threads of light are brighter and gather to a broad, dazzling net near the wall; ours are thin and of even
+1. Nothing stands up out of the glass: no crystal hides another or passes the outline. That is the
+   [crystals'](N6_8_Crystals.md) work.
+2. The mock's threads of light are brighter and gather to a broad, dazzling net near the wall; ours are thin and of even
    strength.
-2. Its rim is thick glass: two lines with light between them that spills a little over the outline. Ours is one hairline
+3. Its rim is thick glass: two lines with light between them that spills a little over the outline. Ours is one hairline
    with streaks inside it, and low on a small fused pair these break into short pieces.
-3. Its rime is whitest at the top, where the light meets it, and shows relief there. Ours is evenly lit and flatter, and
-   pale against the bright surface high in the picture.
-4. The sheet over a fused pair is drawn in at the join; when a third shell joins, the sheet changes at once (rare).
+4. Its rime is lighter: across a cut of the cap a tenth of it lies under 120 of 255, half under 188, and its brightest
+   hundredth reaches 252; ours 72, 141 and 211. The mock lights its rime from the front, ours hangs in the shade.
+
+## For the builder of the crystals
+
+In `rendering/gl_programs/extruded_bubble_frost.py` unless another file is named.
+
+- **A twig's row** in the buffer `frost_twigs` is two `vec4`, at `2 * (FIRST[level] + y * CELLS[level] + x)`; 16, 32,
+  64, 128 and 256 cells a side. The first: where it starts and where it ends, in the map's flat plane. The second: the
+  angle it leaves at, the angle it arrives at, when its start freezes, when its end does; `NEVER` (90) there means no
+  twig. Its bend is `bendAt(a, b, wayOf(leaves) * len, wayOf(arrives) * len, t)`, `len` from a to b, and the place at
+  `t` freezes at `mix(starts, ends, t)`. All rows are whole once `frost_step` is 42.
+- **From the plane to the bubble:** `world = capWay(p) * own.turn`, with `own = frostSettle(who, away)`. The rows of
+  `turn` hold the bubble's turn, mirror and side (it takes the world to the map). `who` and `away`, the way from the
+  light, come in the shell's own row (`aAway`; for a formation `aAway0` to `2`).
+- **When it is there:** `frostReach(own, world) + acos(dot(world, own.side))` is the bubble's level at that place, in
+  radians as the times are. It is frozen when its time is less; the difference is how far the front has gone on since,
+  so a splinter's height grows from that. A join lays the same twigs round the way to the other shell, with a level of
+  its own (`frostJoin`, and how `frostRime` calls `frostLay`).
+- **Onto a fused pair:** the joined skin is only a distance, `sceneClusterDistance` (`scene3d_spheres.py`), and
+  `clusterNormal` says which way is up (`extruded_bubble_glass_glsl.py`). Start on the shell's own ball and step along
+  the normal by that distance three or four times; in the groove the skin stands outside both balls. Drop a foot whose
+  nearest shell is another: the union has swallowed it. This way is worked out, not yet tried.
+- **Two traps.** The map's fourth channel is how thick the mat is, no longer the distance to the nearest stem, which the
+  crystals' page counts on for the dark at their feet. And the film is read with a wobble of up to .004 radians, so its
+  line lies that much beside its twig.
+- **The rig** is `tools/labs/extruded_bubble_ice_stage.py`: bubbles where one wants them in a real song's water.
 
 ## Demonstration 7 · Faceted chunks and fracture
 
@@ -187,10 +292,10 @@ costs under 0.8 ms in most of its frames, 1.4 in the dearest.
 
 ## Integration and judgement
 
-- [ ] Assemble through `rendering/native/extruded_bubble_program.py`, its shader/value owners and the EB
-  simulation and drift path. Expose every effect through typed EB Studio controls, including freeze direction,
-  speed and amount, chunk count, size, independent reactivity and Stream Speed-style speed. Verify existing
-  bodies respond and timing survives changing presentation. Use `eb_core_check.py` and `eb_stream_check.py`.
+- [ ] Assemble through `rendering/native/extruded_bubble_program.py`, its shader/value owners and the EB simulation and
+  drift path. Expose every effect through typed EB Studio controls, including freeze speed and amount (the side is the
+  light's to say), chunk count, size, independent reactivity and Stream Speed-style speed. Verify existing bodies
+  respond and timing survives changing presentation. Use `eb_core_check.py` and `eb_stream_check.py`.
 - [ ] Compare incremental costs per contribution and combined peaks. Use [shared
   proof](README.md#shared-proof-for-primitive-sheets) and author a new whole-scene ice preset. Judge 4K stills beside
   the mock, including crops of crystals, refracting facets, wakes, broken sheet, caustics and shafts. Compare four
