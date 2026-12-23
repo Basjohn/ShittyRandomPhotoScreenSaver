@@ -815,8 +815,10 @@ limit is refused in a plain sentence, and what was set before stays.
   mixer lets it hear up to a second of the kept sound, unheard, and only then chooses the place where the new take
   begins, so the long part never makes it late. While a slider is dragged each take is heard before the next one is
   made: the sound follows the hand and never waits for it to rest. That holds for every change of the future.
-- **Behind a jump** the song is read from up to a second before the place asked for. That costs a few milliseconds, with
-  the slowest kinds of Monkey's Audio a few tenths of a second.
+- **Behind a jump** the song is read from up to a second before the place asked for. That costs a few milliseconds.
+  Where it reaches into the packet before, it costs that packet too, and the ones of [Monkey's
+  Audio](#monkeys-audio-how-it-is-built) are long: by that table up to 0.45 s for a CD song packed as "Insane", 1.4 s at
+  32 bit.
 - **Flat runs no stage at all.** The sound is the file's own again, bit for bit, also after the equalizer was on.
 - **What rings on behind the last song of all** fades to nothing in that song's last 5 ms. Between songs nothing stops.
 
@@ -827,8 +829,8 @@ limit is refused in a plain sentence, and what was set before stays.
 | After a change, against the same music with that curve from the start, a boost of 12 dB at 30 Hz | -160 dB. It begins 30 ms after the wish |
 | Behind a jump, against the uninterrupted song | -168 dB with ten sliders, -156 dB with 31 |
 | A slider dragged over a tone, a hundred steps in a second | heard at most 63 ms later, without a gap; what it adds to the tone lies 84 dB below it |
-| How often the limiter works on loud music | never: ten recordings of real music, brought to full scale, 40 s of each, with nine curves that raise up to 12 dB. Without the gain before the curve it works on up to 12 % of the sound |
-| Its cost with 31 sliders, of one core | stereo 0.3 % at 44.1 kHz and 1.1 % at 192 kHz; eight channels at 192 kHz 4.3 % |
+| How often the limiter works on loud music | never, on Windows: 40 s each of ten recordings of real music in mono, their loudest sample brought to full scale, with nine curves that raise up to 12 dB. A bell of 12 dB at 60 Hz without the gain before it: up to 12 % of the sound |
+| Its cost with 31 sliders, of one core | stereo 0.4 % at 44.1 kHz and 1.3 % at 192 kHz; eight channels at 192 kHz 5.4 %, more than the 2 % that are the limit in stereo |
 
 - **Double precision:** it is what the mixer has anyway, and at 30 Hz and 192 kHz a filter's numbers lie so close to one
   that 32 bit floats would move a low band by several percent. Numbers below 1e-308, which make a processor a hundred

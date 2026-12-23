@@ -394,8 +394,9 @@ playback. Native implementation is incremental, but every increment is the final
   (measured by sweeps against SoXR-class quality, never FFmpeg's) only when the device cannot follow the source.
   **Evidence:** at neutral settings with matching formats the output is bit-identical to the decoder output; each
   stage's cost is ≤ 2% of a core at 192 kHz. **Built `[~]`:** ReplayGain, resampler, volume and dither, and the
-  [equalizer](06_Audio_Core_Design.md#the-equalizer), graphic and parametric in one, within that cost. **Open:** the
-  curves the user can choose from and keep, which are the host's, and the slot for effects of the user's own.
+  [equalizer](06_Audio_Core_Design.md#the-equalizer), graphic and parametric in one; within that cost in stereo, eight
+  channels take 5.4 %. **Open:** the curves the user can choose from and keep, which are the host's, and the slot for
+  effects of the user's own.
 - [ ] **Upmixing and downmixing (operator, 11 Nov 2026: "everything from upmixing, downmixing to replay gain,
   device select and so on, audio crossfade too"):** explicit channel-layout handling as a stage of the DSP chain:
   stereo to multichannel and multichannel to stereo with stated coefficients, selectable per output device, and
