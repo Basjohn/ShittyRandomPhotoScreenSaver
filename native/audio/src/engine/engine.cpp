@@ -156,6 +156,11 @@ void Engine::carryOut(Command &command)
             report(Result::Kind::Refused, command.number, std::move(reason));
             return;
         }
+    } else if (command.kind == Kind::Ring) {
+        if (Reason reason = share(command.on); reason.failed()) {
+            report(Result::Kind::Refused, command.number, std::move(reason));
+            return;
+        }
     } else if (command.kind == Kind::Sound) {
         const Wishes &wishes = command.wishes;
         if (!(std::abs(wishes.more) <= kMostMore && wishes.seconds >= 0.0 && wishes.seconds <= kMostSeconds)) {
@@ -390,6 +395,18 @@ bool Engine::follow()
     return true;
 }
 
+// The Visualizers' memory: made when it is wanted, and made anew, with another name, for a stream it is too small for.
+Reason Engine::share(bool on)
+{
+    Reason why;
+    if (!on)
+        ring_.reset();
+    else if (!ring_ || !ring_->holds(format_))
+        ring_ = Ring::make(format_, why);
+    mixer_.ring(ring_);
+    return why;
+}
+
 SpeakerMap Engine::mapOf(const Deck &deck) const { return { deck.format(), format_, speakersOf(wishes_.room, format_) }; }
 
 // A track in the stream's rate, for its speakers and at the wished level.
@@ -543,6 +560,8 @@ void Engine::reconcile()
                 return;
             render_.clear();
             format_ = stream;
+            if (ring_)
+                share(true);
         }
         const int64_t frames = deck_->frames();
         const int64_t from = std::clamp<int64_t>(deck_->song()->toPart(deck_->part(), from_), 0, frames < 0 ? kNever : frames);
@@ -646,6 +665,7 @@ void Engine::publish()
     if (isOpen || phase == State::Phase::Empty || phase == State::Phase::Opening) // else the part that is heard is only on its way
         state_.gain = gain;
     state_.next = next == following_.end() ? 0 : next->song->id();
+    state_.ring = ring_ ? ring_->name() : std::string();
 }
 
 } // namespace srpss_audio

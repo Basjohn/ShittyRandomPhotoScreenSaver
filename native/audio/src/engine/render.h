@@ -79,6 +79,7 @@ public:
     bool still() const { return still_.load(); }
 
     Clock clock() const { return clock_.read(); }
+    int64_t now() const { return output_.now(); } // the clock's time
     uint64_t late() const { return late_.load(); } // frames of silence because the mixer was too late
     bool pure() const { return pure_.load(); } // every number of the last sound was the file's own
 

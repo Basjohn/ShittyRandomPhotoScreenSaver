@@ -3,7 +3,7 @@
 # with its tests, which run the very same object files.
 # Design: Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md.
 cmake_minimum_required(VERSION 3.26)
-project(srpss_audio_core VERSION 0.7.0 LANGUAGES C CXX)
+project(srpss_audio_core VERSION 0.8.0 LANGUAGES C CXX)
 
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
     message(FATAL_ERROR "The audio core is built for x86-64 only")
@@ -89,8 +89,10 @@ add_library(srpss_audio OBJECT
     src/engine/mixer.cpp
     src/engine/reel.cpp
     src/engine/render.cpp
+    src/engine/ring.cpp
     src/engine/song.cpp
     src/io/file_reader.cpp
+    src/io/shared_memory.cpp
     src/sound/curve.cpp
     src/sound/equalizer.cpp
     src/sound/limiter.cpp
@@ -108,6 +110,8 @@ endif()
 if(NOT MSVC)
     find_package(Threads REQUIRED)
     target_link_libraries(srpss_audio PUBLIC Threads::Threads)
+else()
+    target_link_libraries(srpss_audio PUBLIC advapi32) # who may read the shared memory
 endif()
 
 if(NOT SRPSS_AUDIO_MEMORY_CHECKED)
@@ -128,7 +132,7 @@ if(NOT SRPSS_AUDIO_MEMORY_CHECKED)
             target_link_options(${name} PRIVATE -Wl,--exclude-libs,ALL)
             target_link_libraries(${name} PRIVATE ${CMAKE_DL_LIBS})
         else()
-            target_link_libraries(${name} PRIVATE advapi32 avrt ole32)
+            target_link_libraries(${name} PRIVATE avrt ole32)
         endif()
     endfunction()
     srpss_module(_srpss_audio_core)
@@ -211,6 +215,7 @@ add_executable(srpss_audio_tests
     tests/opus_test.cpp
     tests/pcm_test.cpp
     tests/pretended.cpp
+    tests/ring_test.cpp
     tests/sound_test.cpp
     tests/staging_test.cpp
     tests/unpack.cpp
@@ -249,7 +254,7 @@ if(SRPSS_AUDIO_LISTING)
         tests/listing/main.cpp
         tests/unpack.cpp)
     target_compile_options(srpss_audio_listing PRIVATE ${_options})
-    target_link_libraries(srpss_audio_listing PRIVATE srpss_audio advapi32 avrt ole32)
+    target_link_libraries(srpss_audio_listing PRIVATE srpss_audio avrt ole32)
 endif()
 
 # Opus' own conformance tool, for the second judge (judge.py).

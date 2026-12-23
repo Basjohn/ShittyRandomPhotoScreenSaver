@@ -2,6 +2,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <limits>
 #include <vector>
 
 namespace srpss_audio {
@@ -18,6 +19,8 @@ struct Segment {
     uint32_t rate = 0; // the track's frames for each second. 0: it waits there, its frames came too late
     int64_t place = 0; // the mixer's own count of the same frame, in which it does not wait
     uint64_t deck = 0; // Deck::serial() of the one it comes from: a track may have several, one behind the other
+    float level = 1.0f; // what the track's numbers are multiplied by, without the equalizer
+    float loudness = std::numeric_limits<float>::quiet_NaN(); // of the track itself, in LUFS, if anybody knows it
 
     // The track's frame at frame `now` of a sound with `stream` frames for each second.
     int64_t at(int64_t now, uint32_t stream) const

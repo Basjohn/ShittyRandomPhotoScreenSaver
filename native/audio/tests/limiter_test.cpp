@@ -221,7 +221,8 @@ TEST(a_step_back_gives_the_same_numbers_again)
             const size_t had = all.size();
             all.resize(had + size_t(wanted) * 2);
             std::vector<uint8_t> depths(size_t(wanted), 0);
-            const Finish::Piece piece = finish.mix(all.data() + had, depths.data(), wanted);
+            std::vector<float> seen(size_t(wanted) * 2);
+            const Finish::Piece piece = finish.mix(all.data() + had, depths.data(), seen.data(), wanted);
             all.resize(had + size_t(piece.frames) * 2);
             if (piece.frames == 0)
                 std::this_thread::yield();

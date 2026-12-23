@@ -30,7 +30,7 @@ struct Wishes {
 
 // One wish of the user. The number only rises: a late or repeated command is recognised and refused.
 struct Command {
-    enum class Kind : uint8_t { Track, Play, Pause, Seek, Stop, Volume, Mute, Output, Next, Sound };
+    enum class Kind : uint8_t { Track, Play, Pause, Seek, Stop, Volume, Mute, Output, Next, Sound, Ring };
 
     uint64_t number = 0;
     Kind kind = Kind::Play;
@@ -38,7 +38,7 @@ struct Command {
     int64_t frame = 0;  // Track, Seek: where in it, as State counts
     Opener opener;      // Track; none: one that was named by Next. Next; none: nothing follows
     double level = 1.0; // Volume: what every number is multiplied by, 0 to 1
-    bool on = false;    // Mute. Next: the music goes on from the one before, so they are joined without a gap
+    bool on = false;    // Mute, Ring. Next: the music goes on from the one before, so they are joined without a gap
     Route route;        // Output: where the sound goes from now on
     uint64_t after = 0; // Next: the track it follows. Whatever followed that before is forgotten
     Wishes wishes {};   // Sound
@@ -76,6 +76,7 @@ struct State {
     bool staged = false;    // something is done to the sound for them
     double quieter = 0.0;   // dB: so much of the level that takes, and the volume gives back as far as it has room
     uint64_t next = 0;   // the track that follows, 0: none
+    std::string ring;    // the name of the memory in which the sound can be seen (ring_layout.h). Empty: it is not there
     bool pure = false;   // every number of the last sound was the file's own: nothing was added, changed or left out
     Clock clock;
     std::vector<Segment> segments;
@@ -127,6 +128,7 @@ private:
     bool fits(const Format &stream) const;
     int64_t place();
     void openOutput();
+    Reason share(bool on);
     std::shared_ptr<Deck> load(const std::shared_ptr<Song> &song, uint64_t part);
     void goOn();
     bool turn();
@@ -155,6 +157,7 @@ private:
     std::shared_ptr<const Staging> staging_;     // and so for the room
     Curve curve_;
     std::vector<std::shared_ptr<const RateFilter>> filters_; // the last ones that were needed
+    std::shared_ptr<Ring> ring_; // null: nobody wants to see the sound
     Wishes wishes_;
     Format format_, given_; // the stream the sound is mixed for, and what the output said when it was opened
     int64_t from_ = 0;

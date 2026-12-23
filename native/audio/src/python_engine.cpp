@@ -275,7 +275,7 @@ PyObject *command(PyObject *self, PyObject *args, PyObject *names)
                                      &frame, &path, &level, &on, &device, &alone, &after, &gain, &wishes.more, &join,
                                      &wishes.seconds, &press, &equalizer, &speakers))
         return nullptr;
-    static constexpr const char *kKinds[] = { "track", "play", "pause", "seek", "stop", "volume", "mute", "output", "next", "sound" };
+    static constexpr const char *kKinds[] = { "track", "play", "pause", "seek", "stop", "volume", "mute", "output", "next", "sound", "ring" };
     Command::Kind which {};
     if (!meant(kind, kKinds, "command", which) || !meant(gain, kLevelings, "gain", wishes.leveling)
         || !meant(join, kJoins, "join", wishes.join) || (equalizer != Py_None && !equalizingOf(equalizer, wishes.equalizer))
@@ -320,7 +320,7 @@ PyObject *state(PyObject *self, PyObject *)
         const State now = player.engine.state();
         const Segment here = now.where(now.clock.at(player.output->now()));
         return Py_BuildValue(
-            "{s:s,s:K,s:N,s:L,s:N,s:N,s:N,s:d,s:N,s:N,s:N,s:K,s:N,s:N,s:N,s:N,s:N,s:K,s:K,s:K,s:K,s:K,s:K,s:K,s:s,s:(KL),s:{s:N,s:d,s:d},s:{s:N,s:N,s:d}}", "phase",
+            "{s:s,s:K,s:N,s:L,s:N,s:N,s:N,s:d,s:N,s:N,s:N,s:K,s:N,s:N,s:N,s:N,s:N,s:K,s:K,s:K,s:K,s:K,s:K,s:K,s:s,s:(KL),s:{s:N,s:d,s:d},s:{s:N,s:N,s:d},s:s}", "phase",
             kPhases[size_t(now.phase)], "track", static_cast<unsigned long long>(now.track), "format", formatOf(now.format),
             "frames", static_cast<long long>(now.frames), "open", flag(now.open), "output", formatOf(now.given),
             "device", deviceOf(now.output), "volume",
@@ -333,7 +333,8 @@ PyObject *state(PyObject *self, PyObject *)
             static_cast<unsigned long long>(now.breaches), "wakes", static_cast<unsigned long long>(now.wakes), "codec",
             now.format.rate ? kCodecs[size_t(now.codec)] : "", "at", static_cast<unsigned long long>(here.track),
             static_cast<long long>(here.frame), "equalizer", "on", flag(now.equalized), "highest", now.highest, "pregain",
-            now.pregain, "speakers", "on", flag(now.staged), "there", speakersIn(now.there), "quieter", now.quieter);
+            now.pregain, "speakers", "on", flag(now.staged), "there", speakersIn(now.there), "quieter", now.quieter,
+            "ring", now.ring.c_str());
     });
 }
 
@@ -467,9 +468,12 @@ PyMethodDef methods[] = {
       "  '' for what the device says. places: by a speaker's name (as state() names them) dict(level=0, distance=0,\n"
       "  there=True), in dB and in metres, 0 for one that nobody has measured. What lies below the crossover, in Hz, goes to\n"
       "  the bass speaker, or to the front pair if there is none. boosted: the amplifier makes that channel 10 dB louder.\n"
-      "  upmix: off, everywhere or surround. balance: -1, all to the left, to 1. crossfeed: 0 to 1, with two speakers only).\n"
+      "  upmix: off, everywhere or surround. balance: -1, all to the left, to 1. crossfeed: 0 to 1, with two speakers only.\n"
+      "  What that takes of the loudness comes back as far as the volume has room for it).\n"
       "  All of it holds for this and every later song, and what is left out is as here;\n"
-      "- output (device, '' for wherever the system plays, and whether it is ours alone).\n"
+      "- output (device, '' for wherever the system plays, and whether it is ours alone);\n"
+      "- ring (on): the sound for the Visualizers, in memory that every program of this user can read. state()['ring'] has\n"
+      "  its name, '' for none, and smp.audio.ring reads it. A stream that needs more of it gets one with another name.\n"
       "The number only rises; the answer comes with the state's results. press: this play is the listener's own press on Play,\n"
       "which opens a listener's engine's way to a device. To every other engine it means nothing." },
     { "state", state, METH_NOARGS, "state() -> dict: everything about the engine at this moment." },

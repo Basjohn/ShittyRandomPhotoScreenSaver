@@ -591,7 +591,8 @@ Numbers mixOn(Finish &finish, Random &random, int64_t most)
         const size_t had = all.size();
         all.resize(had + size_t(wanted) * 8);
         std::vector<uint8_t> depths(size_t(wanted), 0);
-        const Finish::Piece piece = finish.mix(all.data() + had, depths.data(), wanted);
+        std::vector<float> seen(size_t(wanted) * 8);
+        const Finish::Piece piece = finish.mix(all.data() + had, depths.data(), seen.data(), wanted);
         all.resize(had + size_t(piece.frames) * 8);
         if (piece.frames == 0)
             std::this_thread::yield();

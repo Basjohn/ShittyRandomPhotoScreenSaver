@@ -50,6 +50,7 @@ struct PlayerOf {
     }
     void next(const Bytes &file, uint64_t id, uint64_t after, bool together = false) { next(reading(file), id, after, together); }
     void sound(const srpss_audio::Wishes &wishes) { engine.command({ ++number, Kind::Sound, 0, 0, nullptr, 1.0, false, {}, 0, wishes }); }
+    void ring(bool on) { engine.command({ ++number, Kind::Ring, 0, 0, nullptr, 1.0, on, {} }); }
     void jump(uint64_t id) { engine.command({ ++number, Kind::Track, id, 0, nullptr, 1.0, false, {} }); }
     // One that waits for a disk; gate->release() lets it go on.
     srpss_audio::Opener waiting(const Bytes &file, uint64_t open = 0)
