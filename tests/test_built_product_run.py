@@ -7,6 +7,7 @@ from __future__ import annotations
 import argparse
 import ast
 import json
+import logging
 import os
 import subprocess
 import sys
@@ -15,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from core.logging.logger import MainLogFormatter
 from tools import artifact_paths, evidence_media
 from tools import built_product_run as run
 
@@ -142,6 +144,15 @@ def test_the_log_reader_tells_a_fault_from_the_tools_own_noise(tmp_path):
     said = run.read_logs([tmp_path], 0)
     assert said["facts"]["icon"] and len(said["warnings"]) == 1 and "Something is wrong" in said["warnings"][0]
     assert len(said["automation_noise"]) == 1 and len(said["faults"]) == 1 and "access violation" in said["faults"][0]
+
+
+@pytest.mark.parametrize("level", [logging.WARNING, logging.ERROR, logging.CRITICAL])
+def test_a_record_is_read_at_every_level_as_the_products_own_logger_draws_it(tmp_path, level):
+    record = logging.LogRecord("engine.x", level, __file__, 1, "Something is wrong", None, None)
+    drawn = MainLogFormatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s").format(record)
+    (tmp_path / "screensaver.log").write_text(drawn + "\n", encoding="utf-8")
+    [said] = run.read_logs([tmp_path], 0)["warnings"]
+    assert said.startswith(logging.getLevelName(level)) and "Something is wrong" in said
 
 
 @pytest.mark.parametrize("line, started", [

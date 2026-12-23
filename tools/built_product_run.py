@@ -73,6 +73,8 @@ WM_LBUTTONDOWN, WM_LBUTTONUP, WM_RBUTTONDOWN, WM_RBUTTONUP = 0x0201, 0x0202, 0x0
 READY = re.compile(r"first frame presented|\[STARTUP_REVEAL\] Display ready")
 DRAWS = re.compile(r"viz_mode=(?!none)\S+ viz_draw_fps=(?!0+(?:\.0+)?(?![\d.]))\d")
 PICTURE_UNREADABLE = re.compile(r"Error decoding|Unsupported image format|Cannot open: file")
+# The first line of a boxed record; the logger draws ERROR and CRITICAL with other lines than WARNING.
+BOXED = re.compile(r"^[╔╭┏┌]\W*(WARNING|ERROR|CRITICAL)\b")
 FAULT = re.compile(r"Windows fatal exception|access violation|BufferError|Traceback \(most recent call last\)", re.I)
 FACTS = {
     "startup": r"\[STARTUP\] (entrypoint=.*)", "icon": r"\[ICON\] (.*)", "quick": r"Qt Quick bootstrap configured \((.*?), gl=",
@@ -710,10 +712,9 @@ def read_logs(folders: list[Path], since: float) -> dict:
                 match = re.search(pattern, line)
                 if match and match.group(1) not in facts[name]:
                     facts[name].append(match.group(1))
-            if re.search(r"─── .*(WARNING|ERROR|CRITICAL)", line):
-                level = re.search(r"WARNING|ERROR|CRITICAL", line).group(0)
+            if boxed := BOXED.match(line):
                 body = [text.lstrip("│ ").strip() for text in lines[index + 1:index + 6] if text.startswith("│")]
-                warnings.append(f"{level} " + " / ".join(body[:2]))
+                warnings.append(f"{boxed.group(1)} " + " / ".join(body[:2]))
     rates = [text.split("viz_draw_fps=") for text in facts["drawing"]]
     facts["drawing"] = [f"{name.strip()} up to {max(int(rate) for other, rate in rates if other == name)} draws/s"
                         for name in dict.fromkeys(name for name, _rate in rates)]
@@ -848,6 +849,7 @@ def main(argv: list[str] | None = None) -> int:
     ended = any(e["what"] == "ended" and e["exit_code"] == 0 for e in result["events"])
     clean = any(e["what"] == "nothing left running" for e in result["events"])
     broken = (result["violations"] or result["faults"] or result["helper_task_started"]
+              or any(said.startswith("CRITICAL") for said in result["warnings"])
               or result.get("contents", {}).get("missing") or result.get("contents", {}).get("unwanted"))
     if args.scene in SAVER_SCENES:
         broken = broken or not any(fact.startswith(f"viz_mode={args.mode} ") and " up to 0 " not in fact
