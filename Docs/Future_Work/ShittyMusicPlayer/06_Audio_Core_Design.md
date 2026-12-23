@@ -35,13 +35,14 @@ do.
 - [11. Both systems](#11-both-systems)
 - [12. Proof and licences](#12-proof-and-licences)
 - [13. The resampler and the filters' memory](#13-the-resampler-and-the-filters-memory)
+  - [The equalizer](#the-equalizer)
 - [14. For the next builder](#14-for-the-next-builder)
   - [A decoder, from the file to its tests](#a-decoder-from-the-file-to-its-tests)
   - [Sound and devices](#sound-and-devices)
   - [A deck is not a song](#a-deck-is-not-a-song)
   - [Traps](#traps)
   - [Monkey's Audio: how it is built](#monkeys-audio-how-it-is-built)
-  - [The equalizer's beginnings](#the-equalizers-beginnings)
+  - [What stands behind the reel](#what-stands-behind-the-reel)
 - [Where a wall could still stand](#where-a-wall-could-still-stand)
 - [Owed on a real device](#owed-on-a-real-device)
 
@@ -58,10 +59,10 @@ that are worked in; `[~]` until it is built.
 Built so far `[~]`: the engine on the memory output (tracks, play, pause, seek, stop, change of format, volume, mute),
 the containers and codecs of the table below, HE-AAC excepted, what a running stream needs (our own resampler, speaker
 maps and dither), [ReplayGain](#loudness), [gapless joins and fades](#from-one-track-to-the-next), the
-[limiter](#the-limiter), and the outputs of Windows and Linux: everything they decide is proven on devices that are only
-pretended, and [no real one has been opened](#owed-on-a-real-device). To listen to it there is a
-[small test player](#11-both-systems), `tools/smp_player.py`. Still to come: the equalizer, the ring and
-the event that wakes Python. Whoever builds one of them begins at [For the next builder](#14-for-the-next-builder).
+[equalizer](#the-equalizer), the [limiter](#the-limiter), and the outputs of Windows and Linux: everything they decide
+is proven on devices that are only pretended, and [no real one has been opened](#owed-on-a-real-device). To listen to it
+there is a [small test player](#11-both-systems), `tools/smp_player.py`. Still to come: speakers and upmixing, the ring
+and the event that wakes Python. Whoever builds one of them begins at [For the next builder](#14-for-the-next-builder).
 
 ## The path of a sample
 
@@ -69,7 +70,8 @@ the event that wakes Python. Whoever builds one of them begins at [For the next 
 file -> reader -> container -> codec -> deck -------> mixer ---------> take -> render thread -> output
         256 KB    packets,     the       4 s in the   resample,        0.5 s   play/pause fade,  WASAPI, Pulse
         pieces    delay,       file's    file's own   ReplayGain,      ahead   volume, dither    or memory
-                  seek points  samples   format       join, limiter
+                  seek points  samples   format       join, equalizer,
+                                                      limiter
                                                          |
                                                          +-> ring (shared memory) -> any number of Visualizer readers
 ```
@@ -781,8 +783,8 @@ begins empty at a join gives a thump. So a new take is warmed up before it is he
 
 - **After a change of the equalizer:** the new filter first runs, unheard, over the sound just before the change, until
   its memory is as if it had always been on: as long as its slowest band needs to fall below -150 dB, at most 1 s. Then
-  old and new are faded into each other over 30 ms. A deck therefore also keeps the last second behind the play
-  position.
+  old and new are faded into each other over 30 ms. For that the last second of the joined songs is kept as it
+  is before the equalizer.
 - **After a seek:** the filters and the resampler start that much before the place asked for.
 - **From one track to the next:** nothing is reset. The filters hear one continuous signal.
 - **A test** compares the sound after a change with the same music played with the new setting from the start, on a
@@ -790,24 +792,58 @@ begins empty at a join gives a thump. So a new take is warmed up before it is he
 
 *Keeps open:* playing speed, crossfeed, convolution and other effects with a memory: each states its warm-up.
 
-**The equalizer is designed and put aside `[ ]`** (operator, 23 Dec: the test player and Monkey's Audio first). What is
-decided, so nobody starts over:
+### The equalizer
 
-- One curve of three parts: the plain sliders (10, 15 or 31), any number of bands of one's own (bell, low shelf, high
-  shelf; free frequency, gain and width in octaves), and a pre-gain that sets itself to minus the curve's highest point,
-  so the limiter seldom works. A number of the user's own for it is possible.
-- The bands are digital filters matched to the analog curve at 0 Hz, at the centre and at half the rate, so a band at 16
-  kHz has its true shape at 44.1 kHz too, where the usual formulas squeeze it. The sliders' gains are solved so that the
-  curve goes through the values shown, though neighbours overlap.
-- The control thread computes the curve, the mixer takes it with the row, and a change is a new take: warmed up over the
-  kept sound, then faded over. While a slider is dragged the next take waits until the last one has begun, otherwise a
-  drag would starve the sound. Flat runs no stage at all.
-- `native/audio/equalizer_trial.py` compares the arithmetic with the analog curves; it has not been run yet.
+Built `[~]` (`native/audio/src/sound/curve.cpp` and `equalizer.cpp`), one stage behind the joined songs and before the
+limiter. The host sends the whole wish as one record in the `sound` command, `equalizer`; what is no number or beyond a
+limit is refused in a plain sentence, and what was set before stays.
+
+- **One curve of three parts:** the plain sliders (10, 15 or 31, up to 15 dB), up to 64 bands of one's own (bell, low
+  shelf, high shelf; 10 Hz to 24 kHz, 0.1 to 6 octaves wide, up to 24 dB), and a gain before it. That sets itself to
+  minus the curve's highest point, so the limiter seldom works; a number of the user's own is possible. The state says
+  whether the equalizer does anything, how high its curve goes and which gain stands before it.
+- **The curve goes through the values the sliders show.** They overlap, so their gains are solved together. Between two
+  of them it goes at most 1.3 dB beyond both. A slider reaches 1.3 times as far as the next one lies: narrower
+  leaves deeper dents, wider makes neighbours work against each other.
+- **It is the analog curve at every rate, 16 kHz at 44.1 kHz included.** Here the design was wrong. It wanted each band
+  matched at 0 Hz, at its centre and at half the rate, and the trial showed what is left of that at 44.1 kHz: a bell is
+  up to 2 dB off, a shelf up to 28 dB; the usual formulas are up to 9 dB off. Now every band has its poles and zeros
+  where the analog one has them, and one short filter behind all bands adds what the whole curve still lacks near half
+  the rate. It is as long as the curve needs: about 40 numbers for 31 sliders at 44.1 kHz, at most 8 at 192 kHz, and
+  never more than 128.
+- **A new curve is heard as if it had always been there.** The control thread computes it in about a millisecond. The
+  mixer lets it hear up to a second of the kept sound, unheard, and only then chooses the place where the new take
+  begins, so the long part never makes it late. While a slider is dragged each take is heard before the next one is
+  made: the sound follows the hand and never waits for it to rest. That holds for every change of the future.
+- **Behind a jump** the song is read from up to a second before the place asked for. That costs a few milliseconds, with
+  the slowest kinds of Monkey's Audio a few tenths of a second.
+- **Flat runs no stage at all.** The sound is the file's own again, bit for bit, also after the equalizer was on.
+- **What rings on behind the last song of all** fades to nothing in that song's last 5 ms. Between songs nothing stops.
+
+| What | Measured, the worst on both systems |
+| --- | --- |
+| From the analog curve, 15 Hz to 20 kHz, 10 to 31 sliders and free bands, by an impulse | 0.005 dB at 44.1 kHz, 0.0015 dB at 48, 96 and 192 kHz |
+| The same by a sweep through the whole player | 0.005 dB at 44.1 kHz, 0.0011 dB at the others |
+| After a change, against the same music with that curve from the start, a boost of 12 dB at 30 Hz | -160 dB. It begins 30 ms after the wish |
+| Behind a jump, against the uninterrupted song | -168 dB with ten sliders, -156 dB with 31 |
+| A slider dragged over a tone, a hundred steps in a second | heard at most 63 ms later, without a gap; what it adds to the tone lies 84 dB below it |
+| How often the limiter works on loud music | never: ten recordings of real music, brought to full scale, 40 s of each, with nine curves that raise up to 12 dB. Without the gain before the curve it works on up to 12 % of the sound |
+| Its cost with 31 sliders, of one core | stereo 0.3 % at 44.1 kHz and 1.1 % at 192 kHz; eight channels at 192 kHz 4.3 % |
+
+- **Double precision:** it is what the mixer has anyway, and at 30 Hz and 192 kHz a filter's numbers lie so close to one
+  that 32 bit floats would move a low band by several percent. Numbers below 1e-308, which make a processor a hundred
+  times slower, become nothing.
+- **Known limits.** A shelf narrower than 1.9 octaves overshoots, as the analog one does. With 31 sliders far up and
+  down in turn, or a narrow band below 40 Hz, one second is not quite enough to forget what was before; what is left
+  fades on unheard. When the equalizer is switched on within the first second behind a jump, less sound is there to warm
+  up on. The kept sound takes 1.4 MB in stereo at 44.1 kHz and 22 MB with eight channels at 192 kHz.
+- *Keeps open:* a curve for each output device and presets, both the host's; a curve per channel, which needs one more
+  field in the record.
 
 ## 14. For the next builder
 
-Written at the change of builders on 23 December 2026. The equalizer, the ring and Python's wake-up are tasks of their
-own, each with a builder of its own.
+Written at the changes of builders on 23 December 2026. The speakers, the ring and Python's wake-up are tasks of their
+own, each with a builder of its own. The equalizer is built; the speakers come next.
 
 ### A decoder, from the file to its tests
 
@@ -826,8 +862,8 @@ own, each with a builder of its own.
 **The build runs on GitHub only,** from a pushed commit
 ([how](../../Guides/GitHub_Remote_Build.md#the-players-audio-core)): about 7 minutes for Windows, 35 to 40 for Linux
 with all controls, where 60 are allowed. No module lands unless the whole run is green. Before a push
-`tests/test_audio_module_build.py` finds a control whose code is not there. The engine, the joins and the FLAC container
-can be tried in WSL within a minute, without any library and under a thread checker, too:
+`tests/test_audio_module_build.py` finds a control whose code is not there. The engine, the joins, the equalizer and the
+FLAC container can be tried in WSL within a minute, without any library and under a thread checker, too:
 `.artifacts/handover/engine_trial/` (not in Git, the lead has it). What Python calls or reads decides
 `SRPSS_AUDIO_CORE_ABI` (`src/abi.h` and `smp/audio/loader.py`).
 
@@ -846,13 +882,14 @@ can be tried in WSL within a minute, without any library and under a thread chec
 
 ### A deck is not a song
 
-For whoever puts something into the reel, the equalizer first. A song may have [several
+For whoever puts something into the reel. A song may have [several
 parts](#a-song-of-several-parts), each with a deck, so inside one song the rate, the channels, the speaker map and even
 the stored loudness may change (chained Ogg has comments in every recording).
 
 - What belongs to the **song** (its number, length, position, state) is asked of `deck->song()`; what belongs to the
   **sound** (format, filter, map, level) of the deck. `Segment::deck` names the deck, `Segment::track` the song.
-- A filter that must not begin anew inside a song belongs behind the reel, at the stream's rate, as the limiter does.
+- A filter that must not begin anew inside a song belongs [behind the reel](#what-stands-behind-the-reel), at the
+  stream's rate, as the equalizer and the limiter do.
   One that is kept per deck begins anew at every part.
 - A setting per song has to hold for all its parts: `Engine::cue` is where every deck gets its own.
 - `Contents::next` is all a container has to say about it. A new format that cannot change on the way leaves it alone.
@@ -953,12 +990,31 @@ three older predictors, two older long filters, a table of bits beside the table
 checksum: about 400 lines. No encoder can prove them, only FFmpeg on the ten outside files of versions 3800 to 3920,
 which stand in the judge's table already (`"old_ape"`).
 
-### The equalizer's beginnings
+### What stands behind the reel
 
-What is decided stands in [13](#13-the-resampler-and-the-filters-memory). Drafts of `finish.*` and `reel.*`, in which a
-new curve is warmed up over the kept sound, lie in `.artifacts/handover/equalizer/` (not in Git, the lead has them).
-They were begun before the limiter had its last form and have never been compiled. `sound/equalizer.*` itself is not
-written.
+For whoever builds the speakers and the upmixing. `Finish` (`src/engine/finish.cpp`) is the joined songs' way to the
+take: reel, equalizer, limiter. `Finish::feed` is the one place where frames go through them.
+
+- **The channels are the stream's already.** Every deck has its own speaker map before the reel, because the parts of
+  one song may have unlike channels. A stereo song on eight speakers arrives with six silent channels, and the equalizer
+  works on all eight.
+- **A fixed mix of channels** (the same everywhere, a level per speaker) and an equalizer that is the same on every
+  channel can change places without a difference. So that kind of upmixing belongs into the speaker map, where it costs
+  nothing new and stays `pure` as long as it only copies.
+- **What remembers or listens** (surround steered by the music, a crossover for the bass, a delay per speaker,
+  headphones) belongs into `Finish::feed`, behind the equalizer and before the limiter, never into a deck: it would
+  begin anew at every part of a song.
+- **Do it as the equalizer does.** The filters never change and the control thread makes them; all that is remembered
+  lies in one row of numbers outside of them. Then a step back works by itself: `Finish` notes that row every 4096
+  frames and goes on from there with the same numbers to the last bit. A second stage puts its numbers behind the
+  equalizer's in the same row. It says how long it needs until it has forgotten what was before (`warmth`), at most the
+  second of sound that is kept, and `warm` and `begin` do the rest.
+- **`Finish::change` and the mixer's `Plan` carry one pointer** for the equalizer. When a second thing comes, both
+  belong into one record of settings.
+- **Speakers that get the sum of several channels** need their own headroom, as the map's `quieter()` gives it. The
+  limiter behind is the net, not the plan.
+- **The tests to copy** stand in `tests/equalizer_test.cpp`: from the start against changed on the way, cut against
+  uncut, behind a jump, a step back.
 
 ## Where a wall could still stand
 

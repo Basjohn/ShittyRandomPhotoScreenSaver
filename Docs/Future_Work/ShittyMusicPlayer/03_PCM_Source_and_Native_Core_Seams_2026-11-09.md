@@ -388,12 +388,14 @@ playback. Native implementation is incremental, but every increment is the final
   (optional), DSD (optional, PCM conversion). Each format's load, seek accuracy (≤ 1 frame), duration, sample rate,
   bit depth and gapless behaviour recorded in a matrix from legally available fixtures; unverified ones are shown as
   unsupported in the UI.
-- [ ] **DSP chain, in this order, each bypassable and bit-transparent at neutral:** ReplayGain (track/album, pre-amp,
+- [~] **DSP chain, in this order, each bypassable and bit-transparent at neutral:** ReplayGain (track/album, pre-amp,
   clip prevention; tags read, never written on play), a parametric / 10- or 31-band graphic EQ with presets, a
   user-ordered insert slot, volume with a dither stage at the output bit depth, our own choice of high-quality resampler
   (measured by sweeps against SoXR-class quality, never FFmpeg's) only when the device cannot follow the source.
   **Evidence:** at neutral settings with matching formats the output is bit-identical to the decoder output; each
-  stage's cost is ≤ 2% of a core at 192 kHz.
+  stage's cost is ≤ 2% of a core at 192 kHz. **Built `[~]`:** ReplayGain, resampler, volume and dither, and the
+  [equalizer](06_Audio_Core_Design.md#the-equalizer), graphic and parametric in one, within that cost. **Open:** the
+  curves the user can choose from and keep, which are the host's, and the slot for effects of the user's own.
 - [ ] **Upmixing and downmixing (operator, 11 Nov 2026: "everything from upmixing, downmixing to replay gain,
   device select and so on, audio crossfade too"):** explicit channel-layout handling as a stage of the DSP chain:
   stereo to multichannel and multichannel to stereo with stated coefficients, selectable per output device, and
