@@ -1,8 +1,11 @@
 """Pure helpers for saving and applying widget layout slots."""
 from __future__ import annotations
 
+from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import dataclass
+import hashlib
+import json
 from typing import Any, Mapping
 
 from core.settings.capability_activation import is_widget_family_effective
@@ -264,14 +267,20 @@ def apply_layout_slot(
     Its argument is never changed (a stored value is read-only, settings proposal 3): the result is a new top level,
     each section the slot writes a new one, every other section shared."""
 
-    payload = get_layout_slot_payload(widgets_config, slot_id)
+    payload = stored_layout_slot(widgets_config, slot_id)
     if payload is None:
         return None
+    return _with_layout(widgets_config, payload, deepcopy)
+
+
+def _with_layout(widgets_config: Mapping[str, Any], payload: Mapping[str, Any],
+                 owned: Callable[[Any], Any]) -> dict[str, Any]:
+    """``widgets_config`` with ``payload``'s layout applied; ``owned`` makes each value it takes the result's own."""
     widgets_config = dict(widgets_config)
 
     for root_key in _ROOT_LAYOUT_KEYS:
         value = payload.get(root_key, {})
-        widgets_config[root_key] = deepcopy(dict(value)) if isinstance(value, Mapping) else {}
+        widgets_config[root_key] = owned(dict(value)) if isinstance(value, Mapping) else {}
 
     payload_sections = payload.get("widgets", {})
     if not isinstance(payload_sections, Mapping):
@@ -328,7 +337,7 @@ def apply_layout_slot(
                 # A layout slot may restore ordinary ON, but it is not authority
                 # to activate a family/capability or satisfy its dependencies.
                 continue
-            current_section[key_text] = deepcopy(value)
+            current_section[key_text] = owned(value)
 
     # A slot is the whole layout. Every widget section is captured (``enabled``
     # is a layout field), so a widget missing from the slot did not exist when
@@ -362,6 +371,57 @@ def get_layout_slot_payload(
     if not isinstance(payload, Mapping):
         return None
     return deepcopy(dict(payload))
+
+
+def stored_layout_slot(widgets_config: Mapping[str, Any] | None, slot_id: object) -> Mapping[str, Any] | None:
+    """Slot ``slot_id``'s stored layout itself (read-only, nothing copied), or None for an empty or invalid slot."""
+    normalized_slot_id = normalize_layout_slot_id(slot_id)
+    stored = widgets_config.get(LAYOUT_SLOTS_SETTINGS_KEY) if isinstance(widgets_config, Mapping) else None
+    slots = stored.get("slots") if isinstance(stored, Mapping) else None
+    if normalized_slot_id is None or not isinstance(slots, Mapping):
+        return None
+    payload = next((slot for raw_id, slot in slots.items() if normalize_layout_slot_id(raw_id) == normalized_slot_id),
+                   None)
+    return payload if isinstance(payload, Mapping) else None
+
+
+def layout_slot_fingerprint(payload: Mapping[str, Any]) -> str:
+    """A short name for exactly this stored layout: the slot's picture carries it, so a layout changed by any other
+    route (Settings, an import, a reset) has no picture until it is saved or loaded again."""
+    text = json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str)
+    return hashlib.sha1(text.encode("utf-8"), usedforsecurity=False).hexdigest()[:12]
+
+
+def _same_layout(first: Mapping[str, Any], second: Mapping[str, Any]) -> bool:
+    """Two widgets maps alike in everything but their saved slots."""
+    return all(first.get(key) == second.get(key) for key in first.keys() | second.keys()
+               if key != LAYOUT_SLOTS_SETTINGS_KEY)
+
+
+def layout_slot_is_current(widgets_config: Mapping[str, Any], slot_id: object) -> bool:
+    """Whether loading slot ``slot_id`` would change nothing. Copies and changes nothing."""
+    payload = stored_layout_slot(widgets_config, slot_id)
+    return payload is not None and _same_layout(_with_layout(widgets_config, payload, _as_it_is), widgets_config)
+
+
+def layout_slots_like(widgets_config: Mapping[str, Any], slot_id: object) -> tuple[str, ...]:
+    """The other slots a load of which gives what a load of ``slot_id`` gives, in the number keys' order. Copies and
+    changes nothing."""
+    payload = stored_layout_slot(widgets_config, slot_id)
+    if payload is None:
+        return ()
+    loaded = _with_layout(widgets_config, payload, _as_it_is)
+    same = []
+    for other in VALID_LAYOUT_SLOT_IDS:
+        candidate = stored_layout_slot(widgets_config, other)
+        if other != normalize_layout_slot_id(slot_id) and candidate is not None \
+                and _same_layout(_with_layout(widgets_config, candidate, _as_it_is), loaded):
+            same.append(other)
+    return tuple(same)
+
+
+def _as_it_is(value: Any) -> Any:
+    return value
 
 
 @dataclass(frozen=True, slots=True)

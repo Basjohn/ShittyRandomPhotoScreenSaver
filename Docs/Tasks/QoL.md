@@ -149,7 +149,7 @@ Guided Setup follow-ups and a theme catalogue release question.
     every preset that is new since the last release's tag.
   - Upload: `gh` 2.99 attaches a picture to an issue or pull request, not to a release; whether that address works in
     release notes needs one test. Nothing is uploaded without the operator's yes.
-- [ ] **A layout slot shows itself before it loads (operator, 23 Dec):** "duplicates occur by accident because I haven't
+- [~] **A layout slot shows itself before it loads (operator, 23 Dec):** "duplicates occur by accident because I haven't
       figured out a good preview layout load solution yet and lose track. ... could we take a screenshot (just one per
       slot!) when a slot is saved and loading is now a double tap. Pushing 1 slides in a nice styled preview with that
       screen shot at a modest size from the top. Pressing it again (it will have text saying this) loads?" Starts when
@@ -162,12 +162,23 @@ Guided Setup follow-ups and a theme catalogue release question.
     (operator: "Yes, both"): the first Shift+digit shows what would be replaced ("Press Shift+3 again to replace"), the
     second saves; an empty slot saves at the first. A press of the other kind (digit after Shift+digit) starts its own
     preview and never completes this one. The context menu's Select Layout Slot, which already names each slot's
-    widgets, still loads directly. Refusals (Fullscreen Edit) stay as they are.
-  - **Picture:** one a slot, about 640 px wide, a small file beside the settings, never inside them and never exported;
-    replaced when the slot is saved, removed with it. It is the scene's own frame, never the screen (other windows and
-    private content would be in it, and `QScreen.grabWindow` reads the real screen even from a hidden desktop).
-    `QQuickWindow.grabWindow` deadlocks against the render nodes: read back on the render thread as `tools/d1_run.py`
-    does, scaled and written off the GUI thread, once a key press, with no late frame at the save.
+    widgets, still loads directly. Refusals (Fullscreen Edit) stay as they are. A held digit repeats: only its first
+    press counts, or holding 3 would load it. Each display has its own preview and its own digits; Esc closes every
+    preview showing and does nothing else, and the next Esc is Esc again.
+  - **Picture:** one a slot, a quarter of its display wide (640 px at 1440p, 960 at 4K; never under 640) and shown one
+    to one, a small JPEG beside the settings (`layout_slots/`), never inside them and never exported; replaced when the
+    slot is saved, removed with it. Its name carries a fingerprint of the slot's stored layout, so a slot changed any
+    other way (Settings' Arrange, Quick Start, an import, a reset) never shows an old picture: it shows the sketch. It
+    is the scene's own frame, never the screen (other windows and private content would be in it, and
+    `QScreen.grabWindow` reads the real screen even from a hidden desktop). `QQuickWindow.grabWindow` deadlocks against
+    the render nodes: read back on the render thread as `tools/d1_run.py` does, scaled and written off the GUI thread,
+    once a key press, with no late frame at the save. A whole 4K frame costs the render thread 5 to 18 ms when Qt hands
+    it over (measured 23 Dec), so it is read 272 rows a frame, 0.6 ms each, from the top down: the rows a preview slides
+    over are read before it reaches them, and it never waits for them. The display read is the one that shows the most
+    of the layout's cards, whichever display had the key: a slot of twelve cards on the TV must not show the other
+    display's bare wallpaper. A scene that does not show the layout as it loads (the display-wide Visualizer, Edit's
+    frames, an open menu, PAUSED) is not read: the slot keeps its sketch until its preview has gone or it is loaded
+    once.
   - **Slots saved before this:** a sketch from their saved rectangles, with the cards' names, until they are saved again
     or loaded once; a load without a picture takes one when the new layout has settled.
   - **Duplicates:** the note after a save, and the preview, say when another slot holds the same layout ("Same as slot
