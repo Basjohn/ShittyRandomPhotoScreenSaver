@@ -9,7 +9,7 @@ import pytest
 
 from rendering.gl_programs.extruded_spectrum_program import (
     EXTRUDED_CEILING, EXTRUDED_MAX_TILT, EXTRUDED_MAX_TURN, EXTRUDED_SHADOW_LENGTHS, extruded_fit, extruded_footprint,
-    extruded_height, extruded_project, extruded_reach, extruded_shadow_corners)
+    extruded_height, extruded_project, extruded_reach, extruded_shadow_corners, extruded_shadow_kept)
 from tests.test_qtquick_extruded_spectrum import H, W, _snapshot, _with_bar_alpha
 
 _VIEWS = [(tilt * EXTRUDED_MAX_TILT, turn * EXTRUDED_MAX_TURN)
@@ -35,26 +35,29 @@ def test_it_lies_on_the_floor_from_the_foot_back_and_grows_with_the_bar():
 @pytest.mark.parametrize("length", sorted(EXTRUDED_SHADOW_LENGTHS.values()))
 def test_the_target_the_edit_frame_and_the_fitted_scene_hold_it_from_every_side(length):
     field, centre, half_span, depth = (0.0, 0.0, 640.0, 220.0), 320.0, 1.3, 0.12
-    levels, first, step, half_width = (0.25, 0.8, 0.48, 0.3), -1.2, 0.8, 0.055
+    levels, peaks, first, step, half_width = (0.25, 0.7, 0.48, 0.3), (0.6, 0.8, 0.48, 0.9), -1.2, 0.8, 0.055
     outgrown = 0
     for tilt, turn in _VIEWS:
         fit = extruded_fit(half_span, depth, tilt, 0.0, field[2] / field[3], turn, True)
         args = (field, centre, half_span, depth, tilt, turn, fit, 0.0)
         reach, without = extruded_reach(*args, length), extruded_reach(*args)
-        edit = extruded_footprint(field, centre, first, step, half_width, depth, tilt, turn, fit, levels, levels, 1.0,
-                                  body_visible=False, ghost_alpha=0.0, reflection=0.0, shadow=length)
-        for index, level in enumerate(levels):
+        edit = extruded_footprint(field, centre, first, step, half_width, depth, tilt, turn, fit, levels, peaks, 1.0,
+                                  body_visible=False, ghost_alpha=0.5, reflection=0.0, shadow=length)
+        for index, peak in enumerate(peaks):                     # a ghost casts too, so its peak is the shadow's end
             middle = first + index * step
-            for point in extruded_shadow_corners(middle - half_width, middle + half_width, extruded_height(level, 1.0),
+            for point in extruded_shadow_corners(middle - half_width, middle + half_width, extruded_height(peak, 1.0),
                                                  depth, length):
                 x, y, _ = extruded_project(point, tilt, turn)
                 x, y = centre + x * fit[0] * field[3], field[1] + field[3] - (fit[1] + y * fit[0]) * field[3]
                 for left, top, right, bottom in (reach, edit):
                     assert left - 1e-7 <= x <= right + 1e-7 and top - 1e-7 <= y <= bottom + 1e-7
                 outgrown += not (without[0] <= x <= without[2] and without[1] <= y <= without[3])
-        # Kept to the card, the fitted scene makes room for it.
-        scale, floor = extruded_fit(half_span, depth, tilt, 0.0, 3.0, turn, False, length)
-        for point in extruded_shadow_corners(-half_span, half_span, EXTRUDED_CEILING, depth, length):
+        # Kept to the card, the scene makes room for as much of it as the row can spare, and all that is drawn is inside.
+        view = (half_span, depth, tilt, 0.0, 3.0, turn, False)
+        kept = extruded_shadow_kept(*view, length)
+        scale, floor = extruded_fit(*view, kept)
+        assert 0.0 <= kept <= length and scale > 0.8 * extruded_fit(*view)[0]
+        for point in extruded_shadow_corners(-half_span, half_span, EXTRUDED_CEILING, depth, kept):
             x, y, _ = extruded_project(point, tilt, turn)
             assert abs(x * scale) <= 1.5 + 1e-9 and -1e-9 <= floor + y * scale <= 1.0 + 1e-9
     assert outgrown > 20                                         # the bounds without it would have cut it
@@ -64,14 +67,15 @@ def test_only_its_option_draws_it_and_nothing_casts_one_that_does_not_show():
     from rendering.native.extruded_spectrum_program import pass_names, variant_of
 
     on = dict(extruded_spectrum_shadow_enabled=True, extruded_spectrum_shadow_strength=_STRENGTH)
-    assert pass_names(variant_of(_snapshot(**on)))[0] == "shadow"                    # under everything on the floor
+    names = pass_names(variant_of(_snapshot(**on, extruded_spectrum_reflection=0.6)))
+    assert names[:2] == ["reflection", "shadow"]        # over what is seen in the floor, under everything on it
     assert "shadow" not in pass_names(variant_of(_snapshot(**{**on, "extruded_spectrum_shadow_enabled": False})))
     assert "shadow" not in pass_names(variant_of(_snapshot(**{**on, "extruded_spectrum_shadow_strength": 0.0})))
     unseen = _with_bar_alpha(_snapshot(**on, extruded_spectrum_colouring="Bar Colours"), fill_alpha=0, border_alpha=0)
     assert "shadow" not in pass_names(variant_of(unseen))
 
 
-def _shade(**parameters):
+def _shade(shot_of=_snapshot, **parameters):
     """How much of a white floor the shadow alone takes, a pixel (0..1): the frame with it against the one without."""
     from tools._native_snapshot_capture import draw, open_capture
 
@@ -79,7 +83,7 @@ def _shade(**parameters):
     for enabled in (False, True):
         capture = open_capture(W, H, background=(255, 255, 255))
         try:
-            shot = _snapshot(extruded_spectrum_shadow_enabled=enabled, **{**_BARE, **parameters})
+            shot = shot_of(extruded_spectrum_shadow_enabled=enabled, **{**_BARE, **parameters})
             frames.append(draw(capture, shot, (W, H), mode="extruded_spectrum")[..., :3].astype(np.float32).mean(-1))
         finally:
             capture.close()
@@ -115,3 +119,35 @@ def test_its_edge_is_sharp_at_the_foot_and_soft_far_from_it(qt_app):
     assert tip < foot - 60                                           # straight up the picture, away from the bars
     steep = [float(np.abs(np.diff(shade[row])).max() / shade[row].max()) for row in (foot - 6, (foot + tip) // 2)]
     assert steep[0] > 0.4 and steep[1] < 0.5 * steep[0], steep
+
+
+@pytest.mark.qt
+def test_a_ghost_casts_a_lighter_shadow_past_its_bars(qt_app):
+    """The ghost column on a bar is see-through: past the bar's own shadow lies a fainter one, and none without ghosts."""
+    from dataclasses import replace
+
+    def with_peaks(**parameters):
+        shot = _snapshot(**parameters)
+        logical, state = shot.logical, shot.logical.mode_state
+        return replace(shot, logical=replace(
+            logical, common=replace(logical.common, bars=tuple(0.2 for _ in logical.common.bars)),
+            mode_state=replace(state, peaks=tuple(0.45 for _ in state.peaks))))
+
+    view = dict(extruded_spectrum_tilt=1.0, extruded_spectrum_turn=0.0, extruded_spectrum_shadow_strength=1.0,
+                extruded_spectrum_shadow_reach="Nearby", spectrum_ghost_alpha=0.5)
+    with_ghost = _shade(with_peaks, **{**view, "spectrum_ghosting_enabled": True})
+    without = _shade(with_peaks, **view)
+    past = (without < 0.02) & (with_ghost > 0.05)
+    assert past.sum() > 500
+    assert with_ghost[past].max() < 0.6 * without.max()
+
+
+@pytest.mark.qt
+def test_from_behind_it_shows_on_a_glossy_floor(qt_app):
+    """There the bars' mirror image lies where their shadow does, and the shadow is not hidden by it. (The mirror image
+    makes itself room below the bars, so the two pictures are compared by how much lies in deep shade.)"""
+    view = dict(extruded_spectrum_tilt=0.35, extruded_spectrum_turn=1.0, extruded_spectrum_shadow_strength=_STRENGTH,
+                extruded_spectrum_shadow_reach="Distant")
+    plain, glossy = _shade(**view), _shade(**{**view, "extruded_spectrum_reflection": 1.0})
+    deep = [int((shade > 0.5).sum()) for shade in (plain, glossy)]
+    assert deep[0] > 500 and deep[1] > 0.8 * deep[0], deep

@@ -61,11 +61,14 @@ def test_each_scene_draws_the_renderers_passes(scene):
 
 
 #: The renderer's order of a frame's draws (``QuickExtrudedSpectrumRenderer.render``) and the composite.
-_ORDER = ("shadow", "bars_opaque", "bars_translucent", "reflection", "ghost", "composite")
+_ORDER = ("bars_opaque", "bars_translucent", "reflection", "ghost", "composite")
+#: With a shadow on the floor: what is seen in the floor, what lies on it, what stands on it.
+_SHADOW_ORDER = ("reflection", "shadow", "bars_opaque", "bars_translucent", "ghost", "composite")
 
 
 def _check_order(names) -> None:
-    positions = [_ORDER.index(name) for name in names]
+    order = _SHADOW_ORDER if "shadow" in names else _ORDER
+    positions = [order.index(name) for name in names]
     assert positions == sorted(positions), f"the passes are out of the renderer's order: {names}"
 
 
@@ -83,11 +86,12 @@ def test_the_passes_are_the_renderers_in_its_order_with_its_depth_state(variant)
     opaque = variant[1] == "opaque"
     for drawn in passes[:-1]:
         # An opaque body is depth tested and written; a translucent one neither; the reflection and the ghost are
-        # tested against an opaque body's depth (Python's GL_LESS left enabled) and never write it.
+        # tested against an opaque body's depth (Python's GL_LESS left enabled) and never write it. Drawn before the
+        # bars, the floor's shadow and its mirror image have no depth to meet.
         expected = {"bars_opaque": ("less", True), "bars_translucent": (None, False), "shadow": (None, False)}.get(
-            drawn.name, ("less" if opaque else None, False))
+            drawn.name, ("less" if opaque and names.index(drawn.name) > names.index("bars_opaque") else None, False))
         assert (drawn.depth_test, drawn.depth_write) == expected, drawn.name
-        assert drawn.blend == ("additive" if drawn.name == "shadow" else "alpha") and drawn.when == "drawn" and drawn.target == es.SCENE
+        assert drawn.blend == "alpha" and drawn.when == "drawn" and drawn.target == es.SCENE
         assert drawn.geometry.mesh == es.BOX_MESH and drawn.geometry.instances == "bar_instances"
         assert tuple(drawn.geometry.storage) == es.BARS and drawn.geometry.cull in (None, "none")
         assert {s.name: s.texture for s in drawn.samplers} == es.TEXTURES

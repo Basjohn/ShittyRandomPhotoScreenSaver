@@ -70,6 +70,10 @@ EXTRUDED_SHADOW_LENGTHS = {"Nearby": 2.0, "Distant": 5.0}
 EXTRUDED_SHADOW_SPREAD = 0.02
 #: How much of its strength it loses by its far end.
 EXTRUDED_SHADOW_FADE = 0.5
+#: A ghost lets most light through: its column, on top of its bar, takes this share of what it hides of the picture.
+EXTRUDED_SHADOW_GHOST = 0.6
+#: Kept to the card, the row gives up this much of its size at most for its shadow's room; a longer shadow is shortened.
+EXTRUDED_SHADOW_ROOM = 0.15
 # The view tilts about the bars' mid-height, so orbiting circles the middle of the scene (level
 # views are unchanged; looking straight down keeps the tops where the bars' middle was).
 EXTRUDED_PIVOT = 0.5 * EXTRUDED_CEILING
@@ -156,6 +160,24 @@ def extruded_fit(half_span: float, depth: float, tilt: float, reflection: float,
     return scale, lift - bottom * scale
 
 
+def extruded_shadow_kept(half_span: float, depth: float, tilt: float, reflection: float, aspect: float,
+                         turn: float, overflow: bool, shadow: float) -> float:
+    """The shadow's length in heights as it is drawn: ``shadow``, or, kept to the card, the most of it the card holds
+    while the row keeps its size (``EXTRUDED_SHADOW_ROOM``). From behind it runs toward the viewer, and room for all of
+    it left the row a thin strip at the card's top."""
+    if overflow or shadow <= 0.0:
+        return shadow
+    view = (half_span, depth, tilt, reflection, aspect, turn, False)
+    least = (1.0 - EXTRUDED_SHADOW_ROOM) * extruded_fit(*view)[0]
+    if extruded_fit(*view, shadow)[0] >= least:
+        return shadow
+    low, high = 0.0, shadow
+    for _ in range(12):
+        middle = 0.5 * (low + high)
+        low, high = (middle, high) if extruded_fit(*view, middle)[0] >= least else (low, middle)
+    return low
+
+
 def extruded_reach(field, centre: float, half_span: float, depth: float, tilt: float, turn: float,
                    fit: tuple[float, float], reflection: float,
                    shadow: float = 0.0) -> tuple[float, float, float, float]:
@@ -207,7 +229,8 @@ def extruded_footprint(field, centre: float, first: float, step: float, half_wid
                     if reflection > 0.0:
                         include(x, 0.0, z)
                         include(x, -bar_height, z)
-            for point in extruded_shadow_corners(*xs, bar_height, depth, shadow):
+            casts = max(bar_height, peak_height) if ghost_alpha > 0.0 else bar_height
+            for point in extruded_shadow_corners(*xs, casts, depth, shadow):
                 include(*point)
         if ghost_alpha > 0.0 and peak_height * height > bar_height * height + 1.0:
             for x in xs:
@@ -266,6 +289,7 @@ EXTRUDED_VERTEX_SOURCE = (
     + _COMMON_UNIFORMS
     + "uniform int uPass;       // 0 opaque bars, 1 ghost columns, 2 reflection, 3 translucent bars, 4 shadow\nuniform int uBarCount;\n"
     + "uniform vec2 uShadow;     // the cast shadow: its length in bar heights, its strength\n"
+    + "uniform float uGhostAlpha;\n"
     + "uniform float uHueShift;\n"
     + "flat out vec3 vHue;\nout vec3 vWorld;\nout vec3 vNormal;\nout vec3 vLocal;\nout vec3 vSize;\nout float vItemY;\n"
     + SCENE3D_GLSL + EXTRUDED_BARS.glsl(3) + _PROJECTION_GLSL
@@ -293,15 +317,16 @@ void main() {
         normal.y = -normal.y;
     }
     if (uPass == 4) {
-        // The cast shadow: this bar's strip of the floor, from its foot straight back, as long as the bar stands high
-        // now. One face of the box is the strip.
+        // The cast shadow: this bar's strip of the floor, from its foot straight back, as long as the bar and the ghost
+        // on it stand high now. One face of the box is the strip.
         if (aNormal.y < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-        float reach = height * uShadow.x, soft = EXTRUDED_SHADOW_SPREAD * reach;
+        float solid = height * uShadow.x, reach = uGhostAlpha > 0.0 ? max(peak * uShadow.x, solid) : solid;
+        float soft = EXTRUDED_SHADOW_SPREAD * reach;
         float aside = (local.x - 0.5) * 2.0 * (uBarGeometry.z + soft + 2.0 / (uField.w * uFit.x));
         world = vec3(uBarGeometry.x + float(index) * uBarGeometry.y + aside, 0.0,
                      (local.z - 1.0) * (uBarGeometry.w + reach + soft));
         vWorld = vec3(aside, -world.z - uBarGeometry.w, reach);     // beside the bar's middle, behind its back foot
-        vSize = vec3(uBarGeometry.z, 0.0, 0.0);
+        vSize = vec3(uBarGeometry.z, solid, 0.0);
         vNormal = vec3(0.0, 1.0, 0.0);
         vLocal = local;
         vHue = vec3(0.0);
@@ -343,18 +368,21 @@ EXTRUDED_FRAGMENT_SOURCE = (
     "uniform float uBackdropBlend;\n"
     "uniform vec2 uShadow;      // the cast shadow: its length in bar heights, its strength\n"
     f"const float EXTRUDED_SHADOW_SPREAD = {EXTRUDED_SHADOW_SPREAD:.6f};\n"
-    f"const float EXTRUDED_SHADOW_FADE = {EXTRUDED_SHADOW_FADE:.6f};\n"
+    f"const float EXTRUDED_SHADOW_FADE = {EXTRUDED_SHADOW_FADE:.6f}, EXTRUDED_SHADOW_GHOST = {EXTRUDED_SHADOW_GHOST:.6f};\n"
     + SCENE3D_GLSL + SCENE3D_ORBIT_GLSL + SRPSS_CONVENTIONS_FRAGMENT_GLSL
     + """
 void main() {
     if (uPass == 4) {
         // How much of the light the bar takes from this point of the floor: sharp at the foot, softer with the way from
-        // it. The strips are summed (``additive``) and the bars stand side by side, so nothing darkens twice.
+        // it. The bars stand side by side, so nothing darkens twice but the hair where two soft edges meet.
         float behind = max(vWorld.y, 0.0), reach = max(vWorld.z, 1e-5);
         float soft = max(EXTRUDED_SHADOW_SPREAD * min(behind, reach), 0.5 * fwidth(vWorld.x));
         float beside = smoothstep(-soft, soft, vWorld.x + vSize.x) - smoothstep(-soft, soft, vWorld.x - vSize.x);
         float tip = max(EXTRUDED_SHADOW_SPREAD * reach, 0.5 * fwidth(vWorld.y));
         float along = 1.0 - smoothstep(reach - tip, reach + tip, behind);
+        // Past the bar's own height only its ghost stands in the light, and that is see-through.
+        float past = max(EXTRUDED_SHADOW_SPREAD * vSize.y, 0.5 * fwidth(vWorld.y));
+        if (reach > vSize.y) along *= mix(1.0, EXTRUDED_SHADOW_GHOST * uGhostAlpha, smoothstep(vSize.y - past, vSize.y + past, behind));
         float shade = beside * along * (1.0 - EXTRUDED_SHADOW_FADE * min(behind / reach, 1.0));
         FragColor = vec4(0.0, 0.0, 0.0, clamp(uShadow.y * shade, 0.0, 1.0));
         return;

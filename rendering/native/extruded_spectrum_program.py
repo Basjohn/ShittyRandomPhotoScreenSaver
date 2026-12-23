@@ -8,7 +8,9 @@ box mesh drawn instanced once per bar (the record's ``bar_instances``, each read
 ``bars`` stream by its draw-order index), every pass skipped where the record's ``drawn`` is 0 (Python's early returns
 and a frame where nothing of a bar shows), in the renderer's order and with its state:
 
-1. **The cast shadow** (its option on, a strength above 0), each bar's strip of the floor behind it: no depth, summed.
+1. **The cast shadow** (its option on, a strength above 0), each bar's strip of the floor behind it, and before it the
+   reflection: the eye never goes under the floor, so what lies in it, on it and stands on it is drawn in that order and
+   needs no depth. (Without a shadow the reflection keeps its place after the bars.)
 2. **The bars**, one of two passes by the bar colours: ``bars_opaque`` (an opaque fill: depth tested and written) or
    ``bars_translucent`` (a translucent fill, or a transparent one with visible edges: no depth, the records'
    far-to-near order resolving overlaps); where nothing of a bar shows, a stand-in ``bars_translucent`` the record
@@ -18,7 +20,7 @@ and a frame where nothing of a bar shows), in the renderer's order and with its 
    function, so OpenGL's default holds) and untested otherwise (nothing wrote depth: every test would pass).
 4. **The composite** (the overlay, the content fade applied), in the content's orientation.
 
-Every pass but the shadow's blends straight alpha over (SRC_ALPHA, ONE_MINUS_SRC_ALPHA; alpha ONE, ONE_MINUS_SRC_ALPHA: the Python
+Every pass blends straight alpha over (SRC_ALPHA, ONE_MINUS_SRC_ALPHA; alpha ONE, ONE_MINUS_SRC_ALPHA: the Python
 render host's state, the core's ``alpha``), unculled (the host's).
 
 Mirror Faces reads the wallpaper from two item textures (``backdrop``, ``backdrop_previous``: ``BackdropEnvironment``'s
@@ -98,8 +100,10 @@ def _named(variant: tuple) -> dict[str, Any]:
 def pass_names(variant: tuple) -> list[str]:
     """The variant's passes in the renderer's order (``extruded_spectrum_shaders.PASSES``' names)."""
     v = _named(variant)
-    names = (["shadow"] if v["shadow"] else []) + ([f"bars_{v['bars']}"] if v["bars"] else [])
-    if v["reflection"]:
+    names = [f"bars_{v['bars']}"] if v["bars"] else []
+    if v["shadow"]:
+        names = (["reflection"] if v["reflection"] else []) + ["shadow"] + names
+    elif v["reflection"]:
         names.append("reflection")
     if v["ghost"]:
         names.append("ghost")
@@ -145,13 +149,13 @@ def program(variant: tuple) -> dict:
     def drawn(name: str) -> ModePass:
         if name == "bars_opaque":
             depth, write = "less", True
-        elif name in ("bars_translucent", "shadow"):          # the floor lies under everything that stands on it
-            depth, write = None, False
+        elif name in ("bars_translucent", "shadow") or name == "reflection" and "shadow" in names:
+            depth, write = None, False           # the floor, and what is seen in it, lie under all that stands on it
         else:                                    # after the bars: tested against an opaque pass's depth, never written
             depth, write = ("less" if opaque else None), False
         geometry = PassGeometry(pack(vertex_pack_name(name)), mesh=BOX_MESH, vertices="mesh",
                                 instances="bar_instances", storage=BARS)
-        return ModePass(name, pack(fragment_pack_name(name)), "additive" if name == "shadow" else "alpha",
+        return ModePass(name, pack(fragment_pack_name(name)), "alpha",
                         samplers=samplers, target=SCENE,
                         depth_test=depth, depth_write=write, geometry=geometry, when="drawn")
 

@@ -144,6 +144,7 @@ def _extruded_envelope(
         extruded_fit,
         extruded_project,
         extruded_footprint,
+        extruded_shadow_kept,
     )
     from rendering.quick.visualizer.implementations.extruded_spectrum import extruded_shadow
     from rendering.quick.visualizer.implementations.spectrum import (
@@ -180,11 +181,9 @@ def _extruded_envelope(
     turn = EXTRUDED_MAX_TURN * float(parameters["extruded_spectrum_turn"])
     reflection = float(parameters["extruded_spectrum_reflection"])
     overflow = bool(parameters["extruded_spectrum_allow_overflow"])
-    shadow = extruded_shadow(parameters)[0]
-    fit = extruded_fit(
-        0.5 * layout.bar_span / field[3], depth, tilt, reflection,
-        content_width / field[3], turn, overflow, shadow,
-    )
+    view = (0.5 * layout.bar_span / field[3], depth, tilt, reflection, content_width / field[3], turn, overflow)
+    shadow = extruded_shadow_kept(*view, extruded_shadow(parameters)[0])
+    fit = extruded_fit(*view, shadow)
     scale, floor = fit
     projected_pivot = extruded_project((0.0, EXTRUDED_PIVOT, 0.0), tilt, turn)
     pivot = (
