@@ -221,13 +221,13 @@ def test_the_workflow_is_started_by_hand_only_and_builds_exactly_the_targets():
     assert re.findall(r"^  (\w+):", _block(text, "on:"), re.MULTILINE) == ["workflow_dispatch"]
     assert _block(text, "permissions:").strip() == "contents: read"
     options = re.search(r"options: \[(.+)\]", text)[1]
-    assert {name.strip() for name in options.split(",")} == set(remote.AUDIO_TARGETS)
+    assert {name.strip() for name in options.split(",")} == {*remote.AUDIO_TARGETS, "apple_files"}
     title = re.search(r"^run-name: (.+)$", text, re.MULTILINE)[1]
     for target in remote.AUDIO_TARGETS.values():
         assert (title.replace("${{ inputs.target }}", target.key).replace("${{ inputs.token }}", TOKEN)
                 == f"SRPSS native {target.source} ({target.key}-{TOKEN})")
     # A workflow input reaches a script only through the environment, never as text inside it; every action is pinned.
-    steps = re.split(r"^      - ", _block(text, "    steps:"), flags=re.MULTILINE)[1:]
+    steps = re.split(r"^      - ", _block(text, "jobs:"), flags=re.MULTILINE)[1:]
     scripts = [step[step.index("run:"):] for step in steps if "run:" in step]
     assert len(scripts) > 4 and not any("${{" in script for script in scripts)
     uses = re.findall(r"uses: (\S+)", text)

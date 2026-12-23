@@ -7,11 +7,16 @@ Lossless files must be the same sample by sample, as FFmpeg's and as the origina
 agree within a tolerance; the table below says how far and why. Length, start, level, speakers and rate must agree in every
 format. For the first file of each kind the judge also spoils the core's sound in several ways and must notice every one.
 
+Opus is judged twice. FFmpeg's libopus decoder has to agree in all of the format's modes. FFmpeg's own decoder shares no
+line with it, but turns speech into 48 kHz with another filter than the format's reference. So it is asked for music only,
+and what it says goes through the format's own conformance tool (RFC 6716, 6.1).
+
     python native/audio/judge.py --program FILE --opus-compare FILE --work DIR --json FILE [--only WORD]
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import shutil
@@ -26,10 +31,15 @@ import judge_files
 
 TYPES = {"s16": np.int16, "s32": np.int32, "f32": np.float32, "f64": np.float64}
 SPEAKERS = {"FL": 0x1, "FR": 0x2, "FC": 0x4, "LFE": 0x8, "BL": 0x10, "BR": 0x20, "FLC": 0x40, "FRC": 0x80, "BC": 0x100,
-            "SL": 0x200, "SR": 0x400}
+            "SL": 0x200, "SR": 0x400, "NONE": 0}  # FFmpeg says NONE where a file names no speakers
+#: Files of encoders these runners do not have (apple_files.py).
+KEPT = Path(__file__).resolve().parent / "tests" / "apple"
+#: What the core does not play yet. It must say so in plain words, and not play half of what is there.
+REFUSED = {"aac", "he_aac"}
 #: The largest mean error and the largest single one, full scale being 1. MP3: ISO 11172-4 and 13818-4, for a decoder of
-#: full accuracy. Vorbis has no such figure in its specification and is held to the same.
-TOLERANCES = {"mp3": (2 ** -15 / math.sqrt(12), 2 ** -14), "vorbis": (2 ** -15 / math.sqrt(12), 2 ** -14)}
+#: full accuracy. Nobody publishes a figure for Vorbis, and the one for Opus is made for the ear. But decoders that all
+#: compute in 32 bit floats differ by their rounding only: one step of 24 bit sound in the mean, eight at the furthest.
+TOLERANCES = {"mp3": (2 ** -15 / math.sqrt(12), 2 ** -14), "vorbis": (2 ** -23, 2 ** -20), "opus": (2 ** -23, 2 ** -20)}
 
 
 @dataclass
@@ -39,14 +49,20 @@ class Unpacked:
     data: np.ndarray    # frames by channels
     told: int = -1      # frames, before anything was unpacked
     said: str = ""
+    speech: bool = False  # Opus: some of it is packed as speech
 
 
-def ours(program: Path, file: Path, scratch: Path, jumps: int) -> Unpacked:
+def asked(program: Path, file: Path, scratch: Path, jumps: int = 0) -> dict:
+    """What the core says about a file; the sound goes into ``scratch``."""
     done = subprocess.run([str(program), "--unpack", str(file), "--to", str(scratch), "--jumps", str(jumps)],
                           capture_output=True, text=True, errors="replace")
     if done.returncode:
         raise ValueError(f"the core's program ends with {done.returncode}: {(done.stdout + done.stderr).strip()[:500]}")
-    told = json.loads(done.stdout)
+    return json.loads(done.stdout)
+
+
+def ours(program: Path, file: Path, scratch: Path, jumps: int) -> Unpacked:
+    told = asked(program, file, scratch, jumps)
     if "rate" not in told:
         raise ValueError(f"the core refuses it: {told['fault']}: {told['reason']}")
     data = np.fromfile(scratch, TYPES[told["type"]]).reshape(-1, told["channels"])
@@ -56,21 +72,29 @@ def ours(program: Path, file: Path, scratch: Path, jumps: int) -> Unpacked:
     return Unpacked(told["rate"], told["layout"], data, told["told"], f"{told['type']}, {told['bits']} bit")
 
 
-def theirs(file: Path) -> Unpacked:
-    parts = []
+def theirs(file: Path, decoder: str = "") -> Unpacked:
+    """By FFmpeg's usual decoder for the format, or by the one named."""
+    parts, speech = [], False
     with av.open(str(file)) as opened:
         stream = opened.streams.audio[0]
-        for frame in opened.decode(stream):
-            part = frame.to_ndarray()
-            parts.append(part.T if frame.format.is_planar else part.reshape(-1, frame.layout.nb_channels))
-            rate, layout = frame.sample_rate, sum(SPEAKERS[one.name] for one in frame.layout.channels)
-        said = stream.codec_context.codec.name
+        codec = stream.codec_context
+        if decoder:
+            codec = av.CodecContext.create(decoder, "r")
+            codec.extradata = stream.codec_context.extradata
+            codec.options = {"request_sample_fmt": "flt"}
+        for packet in opened.demux(stream):
+            speech = speech or (packet.size > 0 and stream.codec_context.name == "opus" and bytes(packet)[0] >> 3 < 16)
+            for frame in codec.decode(packet):
+                part = frame.to_ndarray()
+                parts.append(part.T if frame.format.is_planar else part.reshape(-1, frame.layout.nb_channels))
+                rate, layout = frame.sample_rate, sum(SPEAKERS[one.name] for one in frame.layout.channels)
+        said = codec.codec.name
     if not parts:
         raise ValueError("FFmpeg finds no sound in it")
     data = np.concatenate(parts)
     if data.dtype == np.uint8:
         data = (data.astype(np.int16) - 128) << 8
-    return Unpacked(rate, layout, data, said=said)
+    return Unpacked(rate, layout, data, said=said, speech=speech)
 
 
 def shift(one: np.ndarray, other: np.ndarray) -> int:
@@ -83,35 +107,36 @@ def shift(one: np.ndarray, other: np.ndarray) -> int:
 
 
 def opus_quality(compare: Path, mine: np.ndarray, other: np.ndarray, scratch: Path) -> str | None:
-    """The verdict of Opus' own conformance tool (RFC 6716, 6.1) for each pair of channels; None: it passes."""
+    """The verdict of Opus' own conformance tool for each pair of channels; None: it passes."""
+    n = min(len(mine), len(other))
     for first in range(0, mine.shape[1], 2):
         names = []
         for name, data in (("other", other), ("mine", mine)):
-            pair = data[:, [first, min(first + 1, data.shape[1] - 1)]]
+            pair = data[:n, [first, min(first + 1, data.shape[1] - 1)]]
             names.append(scratch.with_name(f"{name}.sw"))
             np.clip(np.rint(pair * 32768), -32768, 32767).astype("<i2").tofile(names[-1])
         done = subprocess.run([str(compare), "-s", *map(str, names)], capture_output=True, text=True, errors="replace")
         for name in names:
             name.unlink()
         if done.returncode:
-            return f"Opus' own tool: {done.stderr.strip()[-200:]} ({done.returncode})"
+            return f"Opus' own tool on FFmpeg's own decoder: {done.stderr.strip()[-200:]} ({done.returncode})"
     return None
 
 
-def compared(file: judge_files.File, mine: Unpacked, other: Unpacked, compare: Path, scratch: Path) -> dict:
+def compared(file: judge_files.File, mine: Unpacked, other: Unpacked) -> dict:
     """The figures, and under "wrong" everything that is."""
     wrong: list[str] = []
     figures: dict = {"encoder": file.encoder, "ours": mine.said, "decoder": other.said, "rate": mine.rate,
                      "channels": mine.data.shape[1], "frames": len(mine.data), "wrong": wrong}
     if mine.rate != other.rate:
         wrong.append(f"rate {mine.rate}, FFmpeg {other.rate}")
-    if mine.layout != other.layout:
+    if other.layout and mine.layout != other.layout:
         wrong.append(f"speakers {mine.layout:#x}, FFmpeg {other.layout:#x}")
     if mine.told not in (-1, len(mine.data)):
         wrong.append(f"{mine.told} frames were promised")
     if len(mine.data) != len(other.data):
         wrong.append(f"{len(mine.data)} frames, FFmpeg {len(other.data)}")
-    if file.original is not None and not np.array_equal(mine.data, file.original):
+    if file.sha256 and hashlib.sha256(mine.data.tobytes()).hexdigest() != file.sha256:
         wrong.append("not the original")
     n = min(len(mine.data), len(other.data))
     if mine.data.shape[1] != other.data.shape[1] or not n:
@@ -132,17 +157,13 @@ def compared(file: judge_files.File, mine: Unpacked, other: Unpacked, compare: P
         wrong.append(f"begins {figures['shift']} frames later than FFmpeg's")
     if abs(figures["level"] - 1) > 0.001:
         wrong.append(f"its level is {figures['level']:.5f} of FFmpeg's")
-    if file.judge == "opus":
-        if verdict := opus_quality(compare, one, two, scratch):
-            wrong.append(verdict)
-    else:
-        mean, furthest = TOLERANCES[file.judge]
-        if figures["mean"] > mean or figures["furthest"] > furthest:
-            wrong.append(f"mean error {figures['mean'] * 32768:.4f}, furthest {figures['furthest'] * 32768:.4f} of 16 bit steps")
+    mean, furthest = TOLERANCES[file.judge]
+    if figures["mean"] > mean or figures["furthest"] > furthest:
+        wrong.append(f"mean error {figures['mean'] * 32768:.4f}, furthest {figures['furthest'] * 32768:.4f} of 16 bit steps")
     return figures
 
 
-def unnoticed(file: judge_files.File, mine: Unpacked, other: Unpacked, compare: Path, scratch: Path) -> list[str]:
+def unnoticed(file: judge_files.File, mine: Unpacked, other: Unpacked) -> list[str]:
     """What the judge would let pass, were the core's sound spoiled so. Must be nothing."""
     data = mine.data
     one = data.copy()
@@ -152,12 +173,10 @@ def unnoticed(file: judge_files.File, mine: Unpacked, other: Unpacked, compare: 
                "a frame short": replace(mine, data=data[:-1], told=-1),
                "one percent quieter": replace(mine, data=(data * 0.99).astype(data.dtype)),
                "another speaker": replace(mine, layout=mine.layout ^ 0x600),
-               "another rate": replace(mine, rate=mine.rate + 1)}
-    if file.judge != "opus":  # its tolerance is for the ear, not for one sample
-        spoiled["one sample wrong"] = replace(mine, data=one)
-    if data.shape[1] > 1:
-        spoiled["left and right changed"] = replace(mine, data=data[:, [1, 0, *range(2, data.shape[1])]])
-    return [name for name, bad in spoiled.items() if not compared(file, bad, other, compare, scratch)["wrong"]]
+               "another rate": replace(mine, rate=mine.rate + 1),
+               "one sample wrong": replace(mine, data=one),
+               "left and right changed": replace(mine, data=data[:, [1, 0, *range(2, data.shape[1])]])}
+    return [name for name, bad in spoiled.items() if not compared(file, bad, other)["wrong"]]
 
 
 def main() -> int:
@@ -170,16 +189,31 @@ def main() -> int:
     args = parser.parse_args()
     program, compare = (Path(shutil.which(str(path.absolute())) or path) for path in (args.program, args.opus_compare))
     maker = judge_files.make(args.work, args.only)
+    if (KEPT / "apple.json").is_file():
+        kept = json.loads((KEPT / "apple.json").read_text(encoding="utf-8"))
+        maker.versions["Apple"] = kept["system"]
+        maker.files += [judge_files.File(name, KEPT / name, about["encoder"], about["judge"], about.get("sha256", ""))
+                        for name, about in kept["files"].items() if args.only in name]
     results: dict[str, dict] = {}
     spoiled: dict[str, list[str]] = {}
     scratch = args.work / "unpacked.raw"
     for file in maker.files:
         try:
+            if file.judge in REFUSED:
+                told = asked(program, file.path, scratch)
+                refused = "rate" not in told and bool(told["reason"])
+                results[file.name] = {"encoder": file.encoder, "says": told["reason"],
+                                      "wrong": [] if refused else [f"must be refused in plain words, but: {told}"]}
+                print(f"{'refused' if refused else 'WRONG  '} {file.name}  [{file.encoder}]  {told['reason']}", flush=True)
+                continue
             # Opus carries its past in every packet, so only the C++ tests look at its jumps.
-            mine, other = ours(program, file.path, scratch, 0 if file.judge == "opus" else 8), theirs(file.path)
-            figures = compared(file, mine, other, compare, scratch)
-            if not figures["wrong"] and mine.data.shape[1] > 1 and file.judge not in spoiled:
-                spoiled[file.judge] = unnoticed(file, mine, other, compare, scratch)
+            opus = file.judge == "opus"
+            mine, other = ours(program, file.path, scratch, 0 if opus else 8), theirs(file.path, "libopus" if opus else "")
+            figures = compared(file, mine, other)
+            if opus and not other.speech and (verdict := opus_quality(compare, mine.data, theirs(file.path).data, scratch)):
+                figures["wrong"].append(verdict)
+            if not figures["wrong"] and other.layout and mine.data.shape[1] > 1 and file.judge not in spoiled:
+                spoiled[file.judge] = unnoticed(file, mine, other)
                 figures["wrong"] += [f"the judge would not notice: {name}" for name in spoiled[file.judge]]
         except (OSError, ValueError, KeyError, av.error.FFmpegError) as exc:
             figures = {"encoder": file.encoder, "wrong": [f"{type(exc).__name__}: {exc}"]}

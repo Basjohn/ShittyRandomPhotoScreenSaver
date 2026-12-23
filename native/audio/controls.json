@@ -457,9 +457,16 @@
   {
     "name": "wavpack: a packet with one broken block does not describe the sound",
     "file": "src/codecs/wavpack/wavpack_codec.cpp",
-    "code": "        if (intact(packet))\n",
-    "without": "        if (intact(packet) || !file_)\n",
+    "code": "if (WavpackUnpackSamples(file_, samples_.data(), frames) != frames || WavpackGetNumErrors(file_) != 0)",
+    "without": "if (WavpackUnpackSamples(file_, samples_.data(), frames) > frames)",
     "test": "wavpack_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on"
+  },
+  {
+    "name": "mp3: notes that count something else are not believed",
+    "file": "src/containers/mp3_file.cpp",
+    "code": "        if (!isTrue(notes)) {\n",
+    "without": "        if (!isTrue(notes) && (!notes.frames || notes.bytes != end_ - first_)) {\n",
+    "test": "mp3_notes_that_miscount_are_not_believed"
   },
   {
     "name": "wavpack: behind damage the library begins anew",

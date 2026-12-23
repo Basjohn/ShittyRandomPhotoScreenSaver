@@ -280,6 +280,31 @@ TEST(mp3_a_file_with_notes_opens_without_being_read_through)
     CHECK(count < file.size() / 3);
 }
 
+TEST(mp3_notes_that_miscount_are_not_believed)
+{
+    const Sound sound = makeSound(44100, 2, 16, 60000);
+    for (const bool variable : { false, true }) {
+        const Bytes file = encode(sound, { .kbps = 128, .variable = variable }), all = whole(file);
+        const char *const name = variable ? "Xing" : "Info";
+        const auto notes = std::search(file.begin(), file.end(), name, name + 4) - file.begin();
+        const uint32_t frames = be32(file.data() + notes + 8);
+        for (const uint32_t said : { frames / 8, frames * 50 }) { // eight frames to a packet is what Microsoft's encoder gives
+            const Case at(std::string(name) + " says " + std::to_string(said) + " frames, not " + std::to_string(frames));
+            Bytes wrong = file;
+            for (int i = 0; i < 4; ++i)
+                wrong[size_t(notes) + 8 + size_t(i)] = uint8_t(said >> (24 - 8 * i));
+            Reason reason;
+            const auto track = openTrack(wrong, reason);
+            CHECK(track != nullptr);
+            CHECK_SAME(track->frames(), int64_t(frames) * 1152 - 1105); // what the encoder put behind the sound is not known either
+            const Bytes got = readOn(*track);
+            CHECK(!track->ending().failed());
+            CHECK_SAME(int64_t(got.size() / 8), track->frames());
+            checkBytes(slice(got, 8, 0, sound.frames()), all, 8, "the song");
+        }
+    }
+}
+
 TEST(mp3_joined_files_and_junk_between_frames_play_on_and_are_counted)
 {
     const Sound first = makeSound(44100, 2, 16, 30000), second = makeSound(44100, 1, 16, 30000, 5);

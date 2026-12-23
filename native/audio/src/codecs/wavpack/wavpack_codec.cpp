@@ -74,27 +74,15 @@ public:
     }
 
 private:
-    // The library opens on the first good block it meets, which may be two of six channels. So the whole packet is looked
-    // at before. The container has checked that it is made of whole blocks.
-    static bool intact(const std::vector<uint8_t> &packet)
-    {
-        for (size_t at = 0; at < packet.size(); at += size_t(le32(packet.data() + at + 4)) + 8)
-            if (!WavpackVerifySingleBlock(const_cast<uint8_t *>(packet.data() + at), 1)) // it only reads
-                return false;
-        return packet.size() >= 32;
-    }
-
-    // Opens the library on this packet. False: it is damaged, or not of this sound.
+    // Opens the library on this packet. False: its beginning is damaged, or it is not of this sound.
     bool begin(const std::vector<uint8_t> &packet)
     {
         static WavpackStreamReader64 reader = { onRead, nullptr, onPlace, onSeek, onStep, onPutBack, onLength, onCanSeek, nullptr, nullptr };
         char problem[81] = {};
         if (file_)
             WavpackCloseFile(file_);
-        file_ = nullptr;
         feed(packet);
-        if (intact(packet))
-            file_ = WavpackOpenFileInputEx64(&reader, this, nullptr, problem, OPEN_STREAMING | OPEN_NORMALIZE, 0);
+        file_ = WavpackOpenFileInputEx64(&reader, this, nullptr, problem, OPEN_STREAMING | OPEN_NORMALIZE, 0);
         return file_ && (!channels_ || uint32_t(WavpackGetNumChannels(file_)) == channels_);
     }
 

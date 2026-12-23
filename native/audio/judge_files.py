@@ -5,6 +5,7 @@ Microsoft's own, and on Linux the usual programs in the versions Ubuntu 22.04 ca
 """
 from __future__ import annotations
 
+import hashlib
 import shutil
 import subprocess
 import sys
@@ -23,8 +24,8 @@ class File:
     name: str
     path: Path
     encoder: str
-    judge: str                    # "same": as FFmpeg and as the original; "like": as FFmpeg; or "mp3", "vorbis", "opus"
-    original: np.ndarray | None   # what a lossless file must give, as the core holds it
+    judge: str        # "same": as FFmpeg and as the original; "like": as FFmpeg; or the format: "mp3", "vorbis", "opus", "aac"
+    sha256: str = ""  # of what a lossless file must give, as the core holds it
 
 
 @dataclass
@@ -164,7 +165,8 @@ class Maker:
             said = exc.stderr[-300:] if isinstance(exc, subprocess.CalledProcessError) and exc.stderr else ""
             self.problems.append(f"{name}: {encoder} could not make it: {type(exc).__name__}: {exc} {said}")
             return
-        self.files.append(File(name, path, encoder, judge, sound.stored() if judge == "same" else None))
+        original = hashlib.sha256(sound.stored().tobytes()).hexdigest() if judge == "same" else ""
+        self.files.append(File(name, path, encoder, judge, original))
 
     def ffmpeg(self, name: str, codec: str, judge: str, sound: Music, **settings) -> None:
         self.add(name, f"FFmpeg, {codec}", judge, sound, lambda path: with_ffmpeg(path, codec, sound, **settings))
@@ -200,7 +202,6 @@ def make_everywhere(maker: Maker) -> None:
     maker.ffmpeg("ffmpeg_mono.flac", "flac", "same", mono)
     maker.ffmpeg("ffmpeg_deep.flac", "flac", "same", deep)
     maker.ffmpeg("ffmpeg_round.flac", "flac", "same", deep_round)
-    maker.ffmpeg("ffmpeg_in_ogg.oga", "flac", "same", cd, container="ogg")
 
     for name, sound in (("cd", cd), ("mono", mono), ("round", round_), ("8k", small)):
         maker.ffmpeg(f"ffmpeg_{name}.m4a", "alac", "same", sound, container="ipod")
@@ -257,6 +258,16 @@ def make_everywhere(maker: Maker) -> None:
     maker.ffmpeg("ffmpeg_libopus_small_pages.opus", "libopus", "opus", whole, bit_rate=128000,
                  container_options={"page_duration": "20000"})
 
+    for name, sound, settings in (
+            ("cd.m4a", cd, {"bit_rate": 128000}), ("high.m4a", cd, {"bit_rate": 256000}), ("low.m4a", cd, {"bit_rate": 48000}),
+            ("mono.m4a", mono, {"bit_rate": 48000}), ("round.m4a", round_, {"bit_rate": 384000}), ("8k.m4a", small, {"bit_rate": 16000}),
+            ("fast.m4a", cd, {"bit_rate": 128000, "options": {"aac_coder": "fast"}}), ("adts.aac", cd, {"bit_rate": 160000})):
+        maker.ffmpeg(f"ffmpeg_aac_{name}", "aac", "aac", sound, **settings)
+    if sys.platform == "win32":
+        for rate in (96000, 192000):
+            maker.ffmpeg(f"microsoft_aac_{rate // 1000}.m4a", "aac_mf", "aac", cd, bit_rate=rate)
+        maker.ffmpeg("microsoft_aac_mono.m4a", "aac_mf", "aac", music(48000, 1, 16), bit_rate=96000)
+
 
 def make_with_programs(maker: Maker) -> None:
     """The formats' usual programs, from Ubuntu's packages; the workflow installs them on Linux."""
@@ -275,11 +286,12 @@ def make_with_programs(maker: Maker) -> None:
         maker.program(f"flac_{name}.flac", "same", sound, "flac", "-s", *options, "-o", "OUT", "IN")
     maker.program("flac_in_ogg.oga", "same", cd, "flac", "-s", "--ogg", "-o", "OUT", "IN")
 
+    # Not free format: FFmpeg cannot read it. mpg123 judges it in mp3_test.cpp.
     for name, sound, options in (
             ("cbr128", cd, ["-b", "128"]), ("cbr320_stereo", cd, ["-b", "320", "-m", "s"]), ("v0", cd, ["-V", "0"]),
             ("v2", cd, ["-V", "2"]), ("v9", cd, ["-V", "9"]), ("old_vbr", cd, ["--vbr-old", "-V", "4"]), ("abr", cd, ["--abr", "150"]),
             ("mono", mono, ["-b", "56"]), ("downmix", cd, ["-m", "m", "-b", "96"]), ("mpeg25", cd, ["--resample", "11.025", "-b", "32"]),
-            ("checksums", cd, ["-p", "-b", "160"]), ("no_notes", cd, ["-t", "-b", "192"]), ("free", cd, ["--freeformat", "-b", "450"]),
+            ("checksums", cd, ["-p", "-b", "160"]), ("no_notes", cd, ["-t", "-b", "192"]),
             ("tags", cd, ["--add-id3v2", "--pad-id3v2", "--tt", "a title", "--ta", "somebody"])):
         maker.program(f"lame_{name}.mp3", "mp3", sound, "lame", "--quiet", *options, "IN", "OUT")
 
@@ -291,7 +303,7 @@ def make_with_programs(maker: Maker) -> None:
     for name, sound, options in (
             ("24", cd, ["--bitrate", "24"]), ("64", cd, ["--bitrate", "64"]), ("128", cd, ["--bitrate", "128"]),
             ("256_hard", cd, ["--bitrate", "256", "--hard-cbr"]), ("mono", mono, []), ("round", round_, ["--bitrate", "256"]),
-            ("short", cd, ["--framesize", "2.5"]), ("long", cd, ["--framesize", "60"]), ("speech", mono, ["--speech", "--bitrate", "12"]),
+            ("short", cd, ["--framesize", "2.5"]), ("long", cd, ["--framesize", "60"]), ("speech", mono, ["--bitrate", "12"]),
             ("deep", deep, [])):
         maker.program(f"opusenc_{name}.opus", "opus", sound, "opusenc", "--quiet", *options, "IN", "OUT")
 
@@ -305,7 +317,8 @@ def make_with_programs(maker: Maker) -> None:
 
     old = ("ffmpeg", "-v", "error", "-y", "-i", "IN")
     for name, judge, sound, options in (
-            ("cd.flac", "same", cd, []), ("deep.flac", "same", deep, []), ("round.flac", "same", round_, ["-compression_level", "12"]),
+            ("cd.flac", "same", cd, []), ("in_ogg.oga", "same", cd, ["-c:a", "flac"]), ("deep.flac", "same", deep, []),
+            ("round.flac", "same", round_, ["-compression_level", "12"]),
             ("cd.m4a", "same", cd, ["-c:a", "alac"]), ("deep.m4a", "same", deep, ["-c:a", "alac"]), ("cd.wv", "same", cd, []),
             ("lame.mp3", "mp3", cd, ["-b:a", "192k"]), ("shine128.mp3", "mp3", cd, ["-c:a", "libshine", "-b:a", "128k"]),
             ("shine_mono.mp3", "mp3", music(32000, 1, 16), ["-c:a", "libshine", "-b:a", "64k"]),

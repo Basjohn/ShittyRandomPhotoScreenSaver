@@ -407,6 +407,13 @@ python tools/github_remote_build.py run --target audio_module --target audio_mod
   (`judge_files.py`), unpacks each with the core and with FFmpeg, and compares them. FFmpeg comes as a Python package
   with its hash in `requirements_judge.txt`; on Linux the formats' usual programs come from Ubuntu's packages. Nothing
   of either is linked, shipped or fetched to this machine. Report: `<target>_judge_<token>.json`.
+- **Apple's own files** come from a job of their own, started by hand and only when they must change: target
+  `apple_files` of `audio-module.yml`, on a macOS runner (free for a public repository). Its artifact is kept in
+  `native/audio/tests/apple`, and the judge takes the files from there on both systems.
+
+  ```text
+  gh workflow run audio-module.yml --ref BRANCH -f commit=FULL_SHA -f token=yyyyMMdd_HHmmss_ffffff -f target=apple_files
+  ```
 - **Before it is placed,** `tools/audio_module_build.py` compares ABI and Python API with the built commit's sources,
   the run's identity with GitHub, the checked file with the published one, and refuses a file that needs anything beyond
   Windows' own kernel and `python3.dll`, or beyond glibc 2.35, libstdc++ and libgcc.

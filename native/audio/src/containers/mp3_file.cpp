@@ -29,14 +29,14 @@ public:
         if (!findFirst())
             return unknownFormat();
         const Notes notes = readNotes();
-        // The notes are believed when they know the file's exact length. Otherwise every frame is counted once.
+        // Without notes to believe, every frame is counted once.
         int64_t frames = notes.frames;
-        if (!frames || notes.bytes != end_ - first_) {
+        if (!isTrue(notes)) {
             settle();
             if (reader_.failed())
                 return cannotRead();
             const auto found = int64_t(frames_.size());
-            cut_ = cut_ || found < frames;
+            cut_ = cut_ || (found < frames && notes.bytes != end_ - first_);
             behind_ = found == frames ? notes.behind : 0;
             frames = found;
         } else {
@@ -116,6 +116,7 @@ private:
     struct Notes {
         int64_t frames = 0, delay = 0, behind = 0;
         uint64_t bytes = 0;
+        bool constant = false; // all frames are as long as each other
     };
 
     // The header at `at` if it belongs to this stream, with the frame's length filled in.
@@ -211,6 +212,7 @@ private:
         uint32_t at = 4 + frame.mainAt - frame.sideAt; // where the side information would end: a checksum is not counted
         if (at + 8 <= size && (isTag(p + at, "Xing") || isTag(p + at, "Info"))) {
             const uint32_t has = be32(p + at + 4);
+            notes.constant = isTag(p + at, "Info");
             at += 8;
             if ((has & 1) && at + 4 <= size)
                 notes.frames = be32(p + at), at += 4;
@@ -229,6 +231,20 @@ private:
         }
         next_ = first_ + size;
         return notes;
+    }
+
+    // Notes are believed when they know the file's exact length and it can hold just that many frames: some programs count
+    // packets of several frames as one.
+    bool isTrue(const Notes &notes)
+    {
+        if (!notes.frames || notes.bytes != end_ - first_)
+            return false;
+        const uint64_t bytes = end_ - next_, count = uint64_t(notes.frames);
+        uint64_t least = kLeast, most = std::max<uint64_t>(uint64_t(shape_.samples) * 40000 / shape_.rate, freeBytes_) + 1;
+        Mp3Frame frame;
+        if (notes.constant && headAt(next_, frame))
+            least = frame.bytes - frame.padding, most = least + 1;
+        return count * least <= bytes && bytes <= count * most;
     }
 
     // Whether there is a frame of this number, found or lost. The first hole in a file that has not been read through is the

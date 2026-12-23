@@ -107,8 +107,8 @@ Reading a file's structure and unpacking its sound are two jobs with two small C
 
 - **ALAC is unpacked by us** because Apple's reference decoder believes every length in its input. Apple's encoder makes
   the test files, so ours is held to the original samples over the encoder's whole range.
-- **WavPack's library counts damaged blocks itself,** and we take its count for damage. Only when a file is opened do we
-  look at the whole packet first: the library starts with the first good block it meets, which may be two of six
+- **WavPack's library counts damaged blocks itself,** and we take its count for damage. The first packet is unpacked
+  once while the file is opened: the library starts with the first good block it meets, which may be two of six
   channels.
 - **Files are read by one reader of ours:** pieces of 256 KB, up to 32 MB of the packed file ahead. Most songs are read
   once, in one go, and then play from memory, so a disk can sleep. The next track is opened 30 s before it is due.
@@ -124,7 +124,7 @@ Reading a file's structure and unpacking its sound are two jobs with two small C
 
 | Format | Good to know |
 | --- | --- |
-| MP3 | Its table of frames is our own. A file with a correct LAME or VBRI note opens at once; one without is read through once, because nothing else tells its exact length |
+| MP3 | Its table of frames is our own. A file with a correct LAME or VBRI note opens at once; one without is read through once, because nothing else tells its exact length. So is one whose note cannot be true for the file's size: some programs count packets of eight frames as one |
 | Opus | A jump unpacks half a second in front of the wanted frame. The 80 ms the format's text asks for leave a difference that can be measured |
 | Ogg | Several recordings behind each other in one file: the first is played, and its end says that there is more |
 | MP4 | The length of the last packet comes from the packet itself. A beginning left out by an edit list is honoured |
@@ -404,11 +404,13 @@ The user has one of two wishes: "follow the system" or "this device".
 - **FFmpeg is the second judge of every format** (operator, 23 Dec: "a matching bar for known formats"), in the tests
   only, never linked and never shipped. In lossless formats its samples must be the same as ours, which also covers
   files whose original we do not have: odd encoders, old versions, damaged headers. For MP3, Vorbis and Opus each
-  format's tolerance is written down with its source, and gain, delay, padding and length are compared as well.
+  format's tolerance is written down with its source (table below), and gain, delay, padding and length are compared as
+  well. The judge itself is judged: it must notice a file of each kind that was spoiled in seven small ways.
 - **"We should have each format"** (operator, 23 Dec): on top of the computed signals, every format gets a varied set
   from several independent encoders and their old versions, made by us from music-like sound that we compute or that is
   clearly CC0. AAC comes from FFmpeg's encoder, from Windows' own and from Apple's, which a GitHub macOS runner has
-  (`afconvert`; first find out whether that runner is free for this repository). Published conformance and torture sets
+  (`afconvert`; standard runners are free for a public repository). Those files are kept in
+  `native/audio/tests/apple`, because the build's own runners cannot make them. Published conformance and torture sets
   are not downloaded before the operator has said yes to one list of them. The operator's own songs are used on this
   machine only, never pushed and never on a runner.
 - **Each check has a control** that fails when the code it guards is taken out: `native/audio/controls.json` names a
@@ -417,6 +419,20 @@ The user has one of two wishes: "follow the system" or "this device".
 - **Scratch** goes to `D:/Temp/Scratch/SRPSS/audio_core/`; what fits is compared in memory.
 - **Outside code** is a pinned release with its hash, fetched by the build, its licence text read there and carried into
   the notices. Loudness is measured by our own code; libebur128 is a reference in the tests only.
+
+How far two correct decoders may be apart, full scale being 1 (one step of 16 bit sound is 0.00003):
+
+| Format | Mean, furthest | Where the figure is from | Measured |
+| --- | --- | --- | --- |
+| WAV, AIFF, FLAC, ALAC, WavPack | nothing | lossless | nothing |
+| MP3 | 0.0000088, 0.000061 | ISO 11172-4, a decoder of full accuracy | 0.00000013, 0.0000029 |
+| Vorbis | 0.00000012, 0.00000095 | nobody publishes one; rounding of 32 bit floats, one and eight steps of 24 bit sound | 0.000000035, 0.00000039 |
+| Opus | as Vorbis | the same reasoning, against FFmpeg's libopus decoder, another version than ours | first run owed |
+
+- **Opus has a third opinion.** FFmpeg's own Opus decoder shares no line with libopus. RFC 6716 (4.2.9) lets each
+  decoder choose how speech is turned into 48 kHz, and FFmpeg chose another filter, so its samples differ there and both
+  are right. It is asked for files without speech packets, by the format's own conformance tool (6.1).
+- **FFmpeg cannot read MP3 of free format,** so mpg123 judges that alone.
 
 ## 13. The resampler and the filters' memory
 
