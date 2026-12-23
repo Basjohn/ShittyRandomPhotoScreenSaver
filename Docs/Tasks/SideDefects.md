@@ -202,3 +202,9 @@ stall pair) are in the [Watchlist](Watchlist.md).
       themes built and thrown away each time. Cure to look at: one shared dialog and one prepared profile per file where
       a test changes nothing, no test dropped. Owner: the full code audit (plan step 14b), measured alone on a quiet
       machine first.
+- [ ] **Loading a layout slot shows no new frame for about 0.6 to 0.75 s (measured 23 Dec; the same before the slots'
+      previews).** A load replaces the whole display generation (the fenced rebuild), so the old windows end and the new
+      ones are built and revealed. Four loads each on one 4K display with recorded music: 662, 663, 760 and 555 ms on
+      main (`6c777f769`), 595, 735, 729 and 612 ms with the previews. It is black in between. Cure to look at: keep the
+      last frame on screen until the new generation is revealed, or change only what differs between the two layouts.
+      Owner: the lead; nothing owed now.

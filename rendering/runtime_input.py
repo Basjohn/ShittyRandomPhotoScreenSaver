@@ -158,6 +158,7 @@ class RuntimeInputOwner(QObject):
     context_menu_requested = Signal(QPoint)
     layout_slot_load_requested = Signal(str)
     layout_slot_save_requested = Signal(str)
+    layout_slot_preview_dismiss_requested = Signal()    # Esc while a layout slot's preview shows, on any display
     # V: toggle the Expanded (fullscreen) Visualizer, one physical press. The product owner
     # routes it to the expand/collapse glyph's own press, with every admission rule it has.
     visualizer_expand_toggle_requested = Signal()
@@ -216,6 +217,8 @@ class RuntimeInputOwner(QObject):
         self._exit_gesture_active = False
         self._exiting = False
         self._context_menu_active = False
+        self._layout_slot_preview_shown = False
+        self._escape_taken = False           # the last Esc press closed a preview: its repeats do nothing
         self._view_orbit_enabled = False
         self._view_orbit_held: set[Qt.Key] = set()
         self._framed_flight_enabled = False
@@ -275,6 +278,21 @@ class RuntimeInputOwner(QObject):
 
     def set_context_menu_active(self, active: bool) -> None:
         self._context_menu_active = bool(active)
+
+    def set_layout_slot_preview_shown(self, shown: bool) -> None:
+        """Event-published fact: a layout slot's preview shows on some display, and the next Esc only closes it."""
+        self._layout_slot_preview_shown = bool(shown)
+
+    def _escape_closes_preview(self, event: QKeyEvent) -> bool:
+        return self._layout_slot_preview_shown or (event.isAutoRepeat() and self._escape_taken)
+
+    def _takes_escape(self, event: QKeyEvent) -> bool:
+        """Esc closes the layout slots' previews and does nothing else; held, it stays that one press."""
+        taken = self._escape_closes_preview(event)
+        if taken and not event.isAutoRepeat():
+            self.layout_slot_preview_dismiss_requested.emit()
+        self._escape_taken = taken
+        return taken
 
     def set_view_orbit_enabled(self, enabled: bool) -> None:
         """Event-published fact: a 3D mode owns camera keys; routing is mode-scoped."""
@@ -449,7 +467,7 @@ class RuntimeInputOwner(QObject):
         that is no shortcut (``tests/test_waking_input.py`` holds the two to the same answer for every key)."""
         key = event.key()
         if key == Qt.Key.Key_Escape:
-            return True
+            return not self._escape_closes_preview(event)
         if self.clicks_reach_scene():
             return False
         text, native = (event.text() or "").lower(), int(event.nativeVirtualKey() or 0)
@@ -521,6 +539,8 @@ class RuntimeInputOwner(QObject):
 
         slot_id = self._layout_slot_id_for_key_event(event)
         if slot_id is not None:
+            if event.isAutoRepeat():
+                return True             # a held digit is one press: its repeats would load what it only showed
             if bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier):
                 self.layout_slot_save_requested.emit(slot_id)
             else:
@@ -602,7 +622,8 @@ class RuntimeInputOwner(QObject):
             self.global_mute_toggle_requested.emit()
             return True
         if key == Qt.Key.Key_Escape:
-            self._request_exit()
+            if not self._takes_escape(event):
+                self._request_exit()
             return True
         # Q is no longer an exit binding, including in non-flight modes.
         if key == Qt.Key.Key_Q:

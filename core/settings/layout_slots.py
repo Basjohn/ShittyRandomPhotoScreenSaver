@@ -1,8 +1,11 @@
 """Pure helpers for saving and applying widget layout slots."""
 from __future__ import annotations
 
+from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import dataclass
+import hashlib
+import json
 from typing import Any, Mapping
 
 from core.settings.capability_activation import is_widget_family_effective
@@ -264,14 +267,20 @@ def apply_layout_slot(
     Its argument is never changed (a stored value is read-only, settings proposal 3): the result is a new top level,
     each section the slot writes a new one, every other section shared."""
 
-    payload = get_layout_slot_payload(widgets_config, slot_id)
+    payload = stored_layout_slot(widgets_config, slot_id)
     if payload is None:
         return None
+    return _with_layout(widgets_config, payload, deepcopy)
+
+
+def _with_layout(widgets_config: Mapping[str, Any], payload: Mapping[str, Any],
+                 owned: Callable[[Any], Any]) -> dict[str, Any]:
+    """``widgets_config`` with ``payload``'s layout applied; ``owned`` makes each value it takes the result's own."""
     widgets_config = dict(widgets_config)
 
     for root_key in _ROOT_LAYOUT_KEYS:
         value = payload.get(root_key, {})
-        widgets_config[root_key] = deepcopy(dict(value)) if isinstance(value, Mapping) else {}
+        widgets_config[root_key] = owned(dict(value)) if isinstance(value, Mapping) else {}
 
     payload_sections = payload.get("widgets", {})
     if not isinstance(payload_sections, Mapping):
@@ -328,7 +337,7 @@ def apply_layout_slot(
                 # A layout slot may restore ordinary ON, but it is not authority
                 # to activate a family/capability or satisfy its dependencies.
                 continue
-            current_section[key_text] = deepcopy(value)
+            current_section[key_text] = owned(value)
 
     # A slot is the whole layout. Every widget section is captured (``enabled``
     # is a layout field), so a widget missing from the slot did not exist when
@@ -364,13 +373,77 @@ def get_layout_slot_payload(
     return deepcopy(dict(payload))
 
 
+def stored_layout_slot(widgets_config: Mapping[str, Any] | None, slot_id: object) -> Mapping[str, Any] | None:
+    """Slot ``slot_id``'s stored layout itself (read-only, nothing copied), or None for an empty or invalid slot."""
+    normalized_slot_id = normalize_layout_slot_id(slot_id)
+    stored = widgets_config.get(LAYOUT_SLOTS_SETTINGS_KEY) if isinstance(widgets_config, Mapping) else None
+    slots = stored.get("slots") if isinstance(stored, Mapping) else None
+    if normalized_slot_id is None or not isinstance(slots, Mapping):
+        return None
+    payload = next((slot for raw_id, slot in slots.items() if normalize_layout_slot_id(raw_id) == normalized_slot_id),
+                   None)
+    return payload if isinstance(payload, Mapping) else None
+
+
+def layout_slot_fingerprint(payload: Mapping[str, Any]) -> str:
+    """A short name for exactly this stored layout: the slot's picture carries it, so a layout changed by any other
+    route (Settings, an import, a reset) has no picture until it is saved or loaded again."""
+    text = json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str)
+    return hashlib.sha1(text.encode("utf-8"), usedforsecurity=False).hexdigest()[:12]
+
+
+def _same_layout(first: Mapping[str, Any], second: Mapping[str, Any]) -> bool:
+    """Two widgets maps alike in everything but their saved slots."""
+    return all(first.get(key) == second.get(key) for key in first.keys() | second.keys()
+               if key != LAYOUT_SLOTS_SETTINGS_KEY)
+
+
+def layout_slots_like(widgets_config: Mapping[str, Any], slot_id: object) -> tuple[str, ...]:
+    """The other slots a load of which gives what a load of ``slot_id`` gives, in the number keys' order. Copies and
+    changes nothing."""
+    payload = stored_layout_slot(widgets_config, slot_id)
+    if payload is None:
+        return ()
+    loaded = _with_layout(widgets_config, payload, _as_it_is)
+    same = []
+    for other in VALID_LAYOUT_SLOT_IDS:
+        candidate = stored_layout_slot(widgets_config, other)
+        if other != normalize_layout_slot_id(slot_id) and candidate is not None \
+                and _same_layout(_with_layout(widgets_config, candidate, _as_it_is), loaded):
+            same.append(other)
+    return tuple(same)
+
+
+# Laid out like the others, but no card of the layout: it shows for a moment when the volume changes.
+_PASSING_WIDGETS = frozenset({"system_audio_osd"})
+
+
+def layout_slot_cards(payload: Mapping[str, Any]) -> tuple[tuple[str, Mapping[str, Any]], ...]:
+    """The cards a stored slot shows: ``(widget id, its stored section)``, in the family catalogue's order."""
+    sections = payload.get("widgets")
+    sections = sections if isinstance(sections, Mapping) else {}
+    return tuple((widget_id, sections[widget_id]) for widget_id in _catalog_widget_ids()
+                 if widget_id not in _PASSING_WIDGETS and isinstance(sections.get(widget_id), Mapping)
+                 and sections[widget_id].get("enabled"))
+
+
+def _as_it_is(value: Any) -> Any:
+    return value
+
+
 @dataclass(frozen=True, slots=True)
 class LayoutSlotContents:
-    """What a saved slot shows: the widgets it turns on, by their Settings names, and the displays they are on."""
+    """What a saved slot shows: its cards by name, and the displays they are on."""
 
     slot_id: str
     widgets: tuple[str, ...]
     displays: tuple[str, ...]
+
+    def size(self) -> str:
+        """"13 widgets on 2 displays"."""
+        text = f"{len(self.widgets)} widget{'' if len(self.widgets) == 1 else 's'}" if self.widgets else "Saved layout"
+        displays = sum(display.upper() != "ALL" for display in self.displays)
+        return f"{text} on {displays} displays" if displays > 1 else text
 
     def summary(self, *, widgets: int = 3) -> str:
         """The first ``widgets`` names and how many more there are."""
@@ -380,9 +453,11 @@ class LayoutSlotContents:
         return ", ".join(self.widgets[:widgets]) + (f" +{more}" if more > 0 else "")
 
 
-def describe_layout_slots(stored_slots: Any) -> tuple[LayoutSlotContents, ...]:
+def describe_layout_slots(stored_slots: Any, names: Mapping[str, str] | None = None) -> tuple[LayoutSlotContents, ...]:
     """Every slot in ``stored_slots`` (the value under ``widgets.layout_slots``) that holds a layout, in the slots' own
-    order. Reads the stored value in place: nothing is copied."""
+    order. ``names`` are the cards' given names (``given_widget_names``: a slot stores no source, so a load keeps the
+    subreddits and feeds of now). Reads the stored value in place: nothing is copied."""
+    names = names or {}
     slots = stored_slots.get("slots") if isinstance(stored_slots, Mapping) else None
     if not isinstance(slots, Mapping):
         return ()
@@ -393,13 +468,10 @@ def describe_layout_slots(stored_slots: Any) -> tuple[LayoutSlotContents, ...]:
         payload = by_id.get(slot_id)
         if payload is None:
             continue
-        sections = payload.get("widgets")
-        sections = sections if isinstance(sections, Mapping) else {}
-        shown = [(widget_id, sections[widget_id]) for widget_id in _catalog_widget_ids()
-                 if isinstance(sections.get(widget_id), Mapping) and sections[widget_id].get("enabled")]
+        shown = layout_slot_cards(payload)
         described.append(LayoutSlotContents(
             slot_id=slot_id,
-            widgets=tuple(get_widget_member_label(widget_id) for widget_id, _section in shown),
+            widgets=tuple(names.get(widget_id) or get_widget_member_label(widget_id) for widget_id, _section in shown),
             displays=tuple(sorted({str(section["monitor"]) for _widget_id, section in shown if "monitor" in section})),
         ))
     return tuple(described)

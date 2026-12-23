@@ -892,6 +892,11 @@ or full paint/geometry parity.
 Clock face state is independent from its digital/analogue geometry variants. `test_layout_slots.py`, the real
 DisplayManager slot path, and Clock Settings preservation coverage must keep those authorities separate.
 
+The number keys' previews: `test_layout_slot_previews.py` holds that a first press shows and changes nothing, the second
+loads or replaces, what cancels it, whose picture a slot shows and when one is taken, that a picture never leaves its
+folder, and what the sketch draws. Its scene reads and threads are doubles: that a read costs no frame, and how the card
+looks, is shown by hidden saver runs (`tools/d1_run.py --private-desktop`, `--step key:3`).
+
 ### 6.3 Settings, defaults and themes
 
 Protect:

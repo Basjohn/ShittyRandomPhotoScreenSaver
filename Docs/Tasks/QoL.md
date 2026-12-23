@@ -149,7 +149,7 @@ Guided Setup follow-ups and a theme catalogue release question.
     every preset that is new since the last release's tag.
   - Upload: `gh` 2.99 attaches a picture to an issue or pull request, not to a release; whether that address works in
     release notes needs one test. Nothing is uploaded without the operator's yes.
-- [ ] **A layout slot shows itself before it loads (operator, 23 Dec):** "duplicates occur by accident because I haven't
+- [~] **A layout slot shows itself before it loads (operator, 23 Dec):** "duplicates occur by accident because I haven't
       figured out a good preview layout load solution yet and lose track. ... could we take a screenshot (just one per
       slot!) when a slot is saved and loading is now a double tap. Pushing 1 slides in a nice styled preview with that
       screen shot at a modest size from the top. Pressing it again (it will have text saying this) loads?" Starts when
@@ -159,21 +159,41 @@ Guided Setup follow-ups and a theme catalogue release question.
     another digit changes the preview; it slides back out after 4 seconds (operator: "say a 4s grace period before
     sliding back away"; counted anew when another slot is shown) or on Esc, and the digit after that shows it again
     instead of loading. An empty slot says so and how to fill it. **Saving over a used slot takes two presses as well**
-    (operator: "Yes, both"): the first Shift+digit shows what would be replaced ("Press Shift+3 again to replace"), the
-    second saves; an empty slot saves at the first. A press of the other kind (digit after Shift+digit) starts its own
-    preview and never completes this one. The context menu's Select Layout Slot, which already names each slot's
-    widgets, still loads directly. Refusals (Fullscreen Edit) stay as they are.
-  - **Picture:** one a slot, about 640 px wide, a small file beside the settings, never inside them and never exported;
-    replaced when the slot is saved, removed with it. It is the scene's own frame, never the screen (other windows and
-    private content would be in it, and `QScreen.grabWindow` reads the real screen even from a hidden desktop).
-    `QQuickWindow.grabWindow` deadlocks against the render nodes: read back on the render thread as `tools/d1_run.py`
-    does, scaled and written off the GUI thread, once a key press, with no late frame at the save.
-  - **Slots saved before this:** a sketch from their saved rectangles, with the cards' names, until they are saved again
-    or loaded once; a load without a picture takes one when the new layout has settled.
+    (operator: "Yes, both"): the first Shift+digit shows what would be replaced ("Press Shift+3 again to replace") and
+    that it will be lost, all of it in the theme's warning colour so that it cannot be taken for a load; the second
+    saves; an empty slot saves at the first. A press of the other kind (digit after Shift+digit) starts its own preview
+    and never completes this one. The context menu's Select Layout Slot, which already names each slot's widgets, still
+    loads directly. Refusals (Fullscreen Edit) stay as they are. A held digit repeats: only its first press counts, or
+    holding 3 would load it. Each display has its own preview and its own digits; Esc closes every preview showing and
+    does nothing else, and the next Esc is Esc again.
+  - **Picture:** one a slot, a quarter of its display wide (640 px at 1440p, 960 at 4K; never under 640) and shown one
+    to one, a small JPEG beside the settings (`layout_slots/`), never inside them and never exported; replaced when the
+    slot is saved, removed with it. Its name carries a fingerprint of the slot's stored layout, so a slot changed any
+    other way (Settings' Arrange, Quick Start, an import, a reset) never shows an old picture: it shows the sketch. It
+    is the scene's own frame, never the screen (other windows and private content would be in it, and
+    `QScreen.grabWindow` reads the real screen even from a hidden desktop). `QQuickWindow.grabWindow` deadlocks against
+    the render nodes: read back on the render thread as `tools/d1_run.py` does, scaled and written off the GUI thread,
+    once a key press, with no late frame at the save. A whole 4K frame costs the render thread 5 to 18 ms when Qt hands
+    it over (measured 23 Dec), so it is read 272 rows a frame, 0.6 ms each, from the top down: the rows a preview slides
+    over are read before it reaches them, and it never waits for them. The display read is the one that shows the most
+    of the layout's cards, whichever display had the key: a slot of twelve cards on the TV must not show the other
+    display's bare wallpaper. A scene that does not show the layout as it loads (the display-wide Visualizer, Edit's
+    frames, an open menu, PAUSED) is not read: the slot keeps its sketch until its preview has gone or it is loaded
+    once.
+  - **Slots saved before this:** a sketch, until they are saved again or loaded once: their cards in miniature at their
+    saved places, in the theme's own card on a quiet ground, each with the logo and title of its header ("R/ALL",
+    "SPOTIFY"), the Clock, the Weather and the Visualizer drawn, and the words "No picture yet, positions only". Built a
+    few milliseconds a frame, so a press costs no frame; a load without a picture takes one when the new layout has
+    settled. A layout nobody edited has no rectangles: its cards' places follow from their live sizes, so the preview
+    names them and draws nothing (a guess from their corners put Gmail and Reddit in the wrong ones, 23 Dec). Such a low
+    card, and the empty slot's, dims the scene behind it (once that has been read for the picture), or it reads as the
+    header of the widget it covers.
   - **Duplicates:** the note after a save, and the preview, say when another slot holds the same layout ("Same as slot
     5"), compared by what a load would apply. (Slots 1 and 5 of the operator's are alike.)
-  - **Look:** the theme's own card material, border and type; slide and fade as the other overlays do; reads on a dark
-    and a bright wallpaper.
+  - **Look:** the theme's own card material and border, the context menu's face (Jost); slide and fade as the other
+    overlays do; reads on a dark and a bright wallpaper. Top to bottom: the slot's number as a key, how many widgets and
+    which (named as their headers are; the volume display is no card of the layout), the picture with an edge in the
+    theme's accent, and what the next press does, always in the same large line with its keys drawn as keys.
   - **Proof:** the first press changes no setting and rebuilds nothing; the second loads through the existing owner; a
     hidden run with a picture of the preview on two themes; frame times across a save; the README's key table and the
     Spec's slot section.
