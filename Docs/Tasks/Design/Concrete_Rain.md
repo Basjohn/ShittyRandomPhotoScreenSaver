@@ -183,7 +183,7 @@ offscreen tests beside it):**
   | Corner | 1.95 / 2.37 ms | 1.90 / 2.37 ms |
   | Alley | 1.92 / 2.32 ms | 1.84 / 2.28 ms |
 
-  Once more after the last corrections to the water's text, two passes each, two other runs on the card (2760 MHz):
+  Once more after the last corrections to the water's text, two passes each, one other run beside it (2760 MHz):
   the corner 1.91 and 2.30 at rest, 2.62 and 2.37 in the loudest passage; the alley 1.85 and 1.86, 2.29 and 2.40.
   The lower pass of each is the table's figure; the corner's other pass is .25 to .4 dearer, in the water or the
   falling rain by turns, most likely the shared card. Not repeated on an idle one.
