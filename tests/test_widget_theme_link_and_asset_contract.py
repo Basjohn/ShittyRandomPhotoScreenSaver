@@ -35,9 +35,14 @@ def test_immutable_widget_assets_use_the_canonical_qrc_lane() -> None:
     # Runtime presenters use QRC URLs and never reintroduce image-root probing.
     achievement = _text(ROOT / "rendering" / "quick" / "widgets" / "achievement_pulse.py")
     abandonment = _text(ROOT / "rendering" / "quick" / "widgets" / "abandonment_issues.py")
-    assert 'resource_url("branding/logos/Steam_Logo_Cropped.png")' in achievement
-    assert 'resource_url("branding/logos/Steam_Logo_Cropped.png")' in abandonment
-    assert ".resolve().as_uri()" not in achievement
+    from rendering.quick.widgets.logos import STEAM_LOGO        # one owner for the cards' headers and the layout slots
+    from ui.resources.assets import resource_url
+
+    assert STEAM_LOGO == resource_url("branding/logos/Steam_Logo_Cropped.png")
+    assert STEAM_LOGO.startswith("qrc:/srpss/")
+    for source in (achievement, abandonment):
+        assert "return STEAM_LOGO" in source
+        assert ".resolve().as_uri()" not in source
 
 
 def test_generated_widget_themes_only_serialize_admitted_semantic_roles() -> None:
