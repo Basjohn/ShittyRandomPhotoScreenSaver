@@ -773,6 +773,7 @@ class ExtrudedBubbleFrame:
     particle_travel: float = 0.0
     microbubble_travel: float = 0.0
     lanterns: tuple[float, ...] = ()  # Abyssal Lanterns' clock (``core.abyssal_lanterns``); empty while they are off
+    surface: tuple[float, ...] = ()   # over the sunlit shelf: the surface's own travel, its swells' height, its glints; else empty
 
     def __post_init__(self) -> None:
         import numpy as np
@@ -811,6 +812,10 @@ class ExtrudedBubbleFrame:
             object.__setattr__(self, "lanterns", _float_tuple(self.lanterns, name="abyssal lanterns"))
             if len(self.lanterns) != NUMBERS:
                 raise ValueError(f"Abyssal Lanterns' clock is {NUMBERS} numbers")
+        if self.surface:
+            object.__setattr__(self, "surface", _float_tuple(self.surface, name="extruded bubble surface"))
+            if len(self.surface) != 3:
+                raise ValueError("Extruded Bubble's surface is its travel, its swells and its glints")
         stream = _float_tuple(self.stream, name="extruded bubble stream")
         if len(stream) != 3:
             raise ValueError("Extruded Bubble stream must be a 3D direction")

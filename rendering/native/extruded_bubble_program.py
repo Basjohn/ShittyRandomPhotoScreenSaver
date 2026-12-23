@@ -338,7 +338,8 @@ def program(variant: tuple) -> dict:
     # The glow's light alone is added: its alpha is the share the glass lets through (``_glow_files``), 1 until then.
     passes += [*kelp_draws,
                ModePass("backdrop", qsb(f"eb_{water}backdrop.frag"), "replace", target=SCENE,
-                        outputs=(PassOutput(True, replace), PassOutput(True, light)), geometry=full("backdrop"),
+                        outputs=(PassOutput(True, replace), PassOutput(True, light)),
+                        geometry=full("backdrop" if shelf is None else "shelf_backdrop"),
                         samplers=(shafts,), depth_test="less" if habitat else None, shading_rate=rate("backdrop")),
                *(_upscale_passes(qsb, replace, linear, "fsr" if "fsr" in flags else "dlss",
                                  None if not habitat else "kelp" if shelf is None else "shelf") if upscale else ()),
@@ -421,6 +422,8 @@ def program(variant: tuple) -> dict:
         targets += [ModeTarget(MOTION, (TargetAttachment("colour", "rgba16f"),), scale=SCALE),
                     ModeTarget(UPSCALED, (TargetAttachment("colour", "rgba16f"),
                                           TargetAttachment("emission", "rgba16f")), depth=True)]
+    from rendering.native.extruded_bubble_shelf import SURFACE_FIELD
+
     if shelf is not None:
         from rendering.native.extruded_bubble_shelf import map_targets
 
@@ -437,7 +440,7 @@ def program(variant: tuple) -> dict:
     # The window's first serial travels for the route's own checks (``DriftRecordProjector``); no pass reads it.
     return {"passes": passes, "targets": targets, "streams": streams, "buffers": buffers, "images": images,
             "unread": ["drift_first_step"] + ([] if habitat else habitat_fields()) + ([] if lit else lantern_fields())
-            + (["near_layer"] if clear else [])}
+            + (["near_layer"] if clear else []) + ([] if shelf is not None else [SURFACE_FIELD])}
 
 
 def variant_of(snapshot: Any) -> tuple:

@@ -389,7 +389,7 @@ _BLADE_LOOK = (
     ("float strand = 1.0 - abs(2.0 * skyNoise2(k.drawn + vec2(0.10, -0.07) * uSurfaceTravel, 761u) - 1.0), cross_ = 1.0 - abs(2.0 * skyNoise2(k.drawn * 1.7 - 0.09 * uSurfaceTravel + 13.0, 769u) - 1.0);\n    float net = pow(strand, 7.0) + 0.6 * pow(cross_, 9.0);",
      "vec2 net_at = shelfLean(p) * shelf_look.z;\n    float net = netRead(net_at * 0.7, dFdx(net_at), dFdy(net_at), 0.6, 2.4);"),
     ("light *= 0.36 + 2.1 * net * (1.0 - smoothstep(0.02, 0.10, look.net) * 0.8);",
-     "light *= mix(0.52, 1.12, smoothstep(0.34, 0.64, skyNoise2(vec2(t * 11.0 + 37.0 * seed, 1.5 * v + 0.12 * uSurfaceTravel), 889u))) + 0.32 * shelf_look.y * (net - 0.75);"),
+     "light *= mix(0.52, 1.12, smoothstep(0.34, 0.64, skyNoise2(vec2(t * 11.0 + 37.0 * seed, 1.5 * v + 0.12 * uKelpCurrent.x), 889u))) + 0.32 * shelf_look.y * (net - 0.75);"),
     ("float thin = clamp(mix(0.42, k.blade.z, 0.70) * (0.60 + 0.8 * broad) * (0.75 + 0.5 * t), 0.0, 1.4);",
      "float rib = exp(-v * v * 260.0) * (1.0 - t), thin = clamp(mix(0.66, k.blade.z, 0.30) * (0.62 + 0.75 * broad) * (0.85 + 0.4 * t), 0.0, 1.4) * (1.0 - 0.55 * rib);"),
     ("+ outward * up * k.blade.y) * 1.25);", "+ outward * up * k.blade.y) * 0.45);"),
@@ -420,7 +420,7 @@ def _sunlit(text: str, shadow: str) -> str:
     for old, new in _BLADE_LOOK if "vec3 leafLight(" in text else _STALK_LOOK if "vec3 stemLight(" in text else ():
         text = _swapped(text, old, new)
     if "vec3 leafLight(" in text:
-        text = _swapped(text, _LEAF_HEAD, NET_READ_GLSL + _LEAF_HEAD)
+        text = _swapped(text, _LEAF_HEAD, NET_READ_GLSL + "uniform vec4 uKelpCurrent;\n" + _LEAF_HEAD)
     return text
 
 
@@ -567,6 +567,17 @@ def draw_family():
     return portable_family(texts, programs, block="EbShelf", samplers=SHELF_SAMPLERS)
 
 
+#: What the music does to the surface over the ledge: one member more in its water's block (``SURFACE_FIELD``).
+_SURFACE_MEMBER = "    vec4 shelf_surface;       // how high its swells stand and how much it glints, 0 at rest\n"
+
+
+def with_surface(text: str) -> str:
+    """A converted fullscreen text whose block carries it."""
+    start = text.index("uniform EbFullscreen {")
+    end = text.index("\n};", start) + 1
+    return text[:end] + _SURFACE_MEMBER + text[end:]
+
+
 # The water behind: the sun stands in it as a glare that whitens the corner it is in, and the surface over it is bright,
 # broken by its waves, down to a last line of light far out.
 _SHELF_WATER_GLSL = """
@@ -575,12 +586,14 @@ vec3 shelfSwell(vec2 p, float t, float footprint, out vec3 calm) {
     vec2 rise = vec2(0.0), swell = vec2(0.0);
     float amplitude = 0.56, wave = 3.0, turn = 1.35;
     for (int i = 0; i < 7; ++i) {
+        // The music lifts the swells, and less the chop on them.
+        float high = amplitude * (1.0 + shelf_surface.x * (i < 3 ? 0.80 : 0.30));
         float keep = 1.0 - smoothstep(0.35, 0.8, footprint / wave);
         if (keep <= 0.0) break;
         mat2 m = mat2(cos(turn), sin(turn), -sin(turn), cos(turn));
         vec2 stretch = vec2(1.0, 0.62) / wave;
         vec3 w = placedWave((m * (p + SURFACE_WAY * t * (0.6 + 0.25 * float(i)))) * stretch + 5.7 * float(i), 947u + uint(i));
-        vec2 slope = amplitude * keep * ((w.yz * stretch) * m);
+        vec2 slope = high * keep * ((w.yz * stretch) * m);
         rise += slope;
         swell += slope * (i < 2 ? 1.0 : 0.42);
         amplitude *= 0.51; wave *= 0.52; turn += i % 2 == 0 ? 0.55 : -0.8;
@@ -594,12 +607,12 @@ vec3 shelfWater(vec3 ray, vec3 rayOrigin, float shafts) {
     vec3 white = mix(uLightColour, vec3(1.0), 0.5);
     // Beams stand out all round it, each its own length and breadth, slowly passing; Light Rays sets how strongly.
     vec3 side = normalize(cross(uSunBelow, vec3(0.0, 1.0, 0.0))), up = cross(side, uSunBelow);
-    float round_ = atan(dot(ray, side), dot(ray, up)), beams = 0.0;
+    float round_ = atan(dot(ray, side), dot(ray, up)), beams = 0.0, passing = 0.6 * uTime;
     for (int i = 0; i < 2; ++i) {                            // read twice, a turn apart, so it closes without a seam
         float at = round_ + 6.2831853 * float(i), share = i == 0 ? smoothstep(-3.1415927, -2.2, round_) : 1.0 - smoothstep(-3.1415927, -2.2, round_);
         if (share <= 0.0) continue;
-        float broad = skyNoise2(vec2(at * 4.3 + 0.05 * uSurfaceTravel, 0.05 * uSurfaceTravel), 881u), fine = skyNoise2(vec2(at * 13.0 - 0.09 * uSurfaceTravel, 4.0), 883u);
-        beams += share * smoothstep(0.42, 0.80, 0.62 * broad + 0.38 * fine) * (0.5 + skyNoise2(vec2(at * 31.0, 0.12 * uSurfaceTravel), 887u));
+        float broad = skyNoise2(vec2(at * 4.3 + 0.05 * passing, 0.05 * passing), 881u), fine = skyNoise2(vec2(at * 13.0 - 0.09 * passing, 4.0), 883u);
+        beams += share * smoothstep(0.42, 0.80, 0.62 * broad + 0.38 * fine) * (0.5 + skyNoise2(vec2(at * 31.0, 0.12 * passing), 887u));
     }
     float near_ = exp(-away * 24.0);
     vec3 pale = mix(uShaftColour, uWater * 2.0, 0.45);
@@ -626,8 +639,8 @@ vec3 shelfWater(vec3 ray, vec3 rayOrigin, float shafts) {
         vec3 below = uWater * (0.50 + 0.60 * smoothstep(-0.85, 0.1, mirrored.y)) + uShaftColour * 0.05 * smoothstep(0.1, 0.6, turned);
         // At a window's edge the sky is squeezed and dim, and the chop bends what is in it: never one flat white.
         float met = mix(turned, dot(ray, n), 0.42), open_ = smoothstep(window - 0.01, window + 0.07, met), within = smoothstep(window, window + 0.30, met);
-        sum += below * mix(0.62, 0.74, exp(-away * 3.0)) + mix(uSkyTint, vec3(1.0), 0.15 + 0.55 * within) * uSurfaceGain * open_ * (0.12 + 0.88 * within * within + 0.16 * exp(-away * 2.6))
-             + white * uSurfaceGain * (3.2 * pow(beam, 150.0) + 0.55 * pow(beam, 40.0) + 0.07 * pow(beam, 12.0)) * smoothstep(-0.05, 0.25, tip + 0.1);
+        sum += below * mix(0.62, 0.74, exp(-away * 3.0)) + mix(uSkyTint, vec3(1.0), 0.15 + 0.55 * within) * uSurfaceGain * open_ * (1.0 + 0.28 * shelf_surface.x + 0.14 * shelf_surface.y) * (0.12 + 0.88 * within * within + 0.16 * exp(-away * 2.6))
+             + white * uSurfaceGain * (1.0 + 1.2 * shelf_surface.y) * (3.2 * pow(beam, 150.0) + 0.55 * pow(beam, 40.0) + 0.07 * pow(beam, 12.0)) * smoothstep(-0.05, 0.25, tip + 0.1);
     }
     float seen = exp(-distance_ * mix(0.055, 0.022, exp(-away * 2.2))) * smoothstep(0.015, 0.10, ray.y);
     return mix(medium, sum * 0.25, seen) + glare;
@@ -637,7 +650,7 @@ vec3 shelfWater(vec3 ray, vec3 rayOrigin, float shafts) {
 
 def shelf_backdrop(text: str) -> str:
     """The backdrop's converted text with the shelf's water in it."""
-    text = current_surface(text)
+    text = with_surface(current_surface(text))
     text = _swapped(text, "vec3 colour = basinWater(ray, rayOrigin, 1.0, shafts);", "vec3 colour = shelfWater(ray, rayOrigin, shafts);")
     return _swapped(text, "void main() {", _SHELF_WATER_GLSL + "void main() {")
 
@@ -650,4 +663,4 @@ def cast_family():
 
 __all__ = ["BLADE_LONGEST", "SHADOWS", "SHELF_COMPUTE", "SHELF_HEIGHT", "SHELF_HIGH", "SHELF_LEAVES", "SHELF_LOW", "SHELF_MAP",
            "SHELF_STEMS", "STALK_TALLEST", "STAND_PLACE", "STAND_REACH", "cast_family", "draw_family", "shelf_backdrop",
-           "shelf_vertices", "standing"]
+           "shelf_vertices", "standing", "with_surface"]

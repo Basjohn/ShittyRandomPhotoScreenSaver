@@ -49,7 +49,7 @@ from widgets.spotify_visualizer.large_body_breathing import (
 )
 from widgets.spotify_visualizer.extruded_bubble_wake import WakeField, trails as wake_trails
 from widgets.spotify_visualizer.extruded_bubble_geometry import (
-    WORLD_CENTER, WORLD_HALF, WORLD_MARGIN, WORLD_UNIT, WATER_SURFACE_Y, stream_basis,
+    WORLD_CENTER, WORLD_HALF, WORLD_MARGIN, WORLD_UNIT, WATER_SURFACE_Y, OpenWater, stream_basis,
     upstream_source, box_entry, scene_track_length, scene_source_face_weights, scene_mean_passage,
 )
 
@@ -109,6 +109,7 @@ class ExtrudedBubbleControls:
     emission_geometry: str = "BEAM"           # BEAM authored patch / SCENE all physical upstream faces
     surface_scene: bool = False              # authored Sunlit Surface light mode; only governs real water-plane retirement
     floor: tuple[float, float, float] | None = None      # the ground bubbles rise from: height, rise along x and z (None: the deep)
+    open_water: OpenWater | None = None      # with a floor, BEAM: they rise from all of it, in loose groups (None: round the Source)
     stream_direction: tuple[float, float] = (0.0, 0.0)   # legacy angle for standalone callers
     stream_path: tuple[float, ...] | None = None       # normalized source/end xyz, authoritative when supplied
     stream_speed: tuple[float, float] = (0.05, 0.16)     # authored normalized length/s, converted once to physical world units
@@ -176,6 +177,7 @@ class ExtrudedBubbleSnapshot:
     particle_travel: float = 0.0           # the particles' own travel (Particle Reactivity x the stream), world units
     microbubble_travel: float = 0.0        # the microbubbles' own travel (Microbubble Reactivity x the stream)
     lanterns: tuple[float, ...] = ()       # Abyssal Lanterns' clock, put here by the frame runtime; empty while off
+    surface: tuple[float, ...] = ()        # over a floor: the surface's own travel, its swells' height, its glints (0..1)
 
     @property
     def count(self) -> int:
@@ -227,6 +229,18 @@ DISPLAY_CALM_CAP = 0.5
 
 _LANE_GATHER = 0.6   # Stream Lanes 1: births keep 40% of their distance from the stream's axis
 
+# Over a floor the surface has a clock of its own: slow at rest and a little quicker at the loudest, both of the resting
+# rate (``idle_rate``). The music moves how high its swells stand (from and to which level, and how fast they rise and
+# settle: a swell, never a beat) and how much it glints (that quicker, a few points of light).
+_SURFACE_PACE = (1.1, 1.5)
+_SURFACE_SWELLS = (0.38, 0.74)
+_SURFACE_RISES, _SURFACE_SETTLES = 0.35, 1.2
+_SURFACE_GLINTS, _SURFACE_DIMS = 0.10, 0.55
+# Its bubbles rise in loose groups: how many to one, how far they stand apart (world units, near the view), and the share
+# that rises alone. A new group, as each large bubble, takes the roomiest of a few places, as they are seen.
+_GROUP, _GROUP_WIDE, _ALONE, _PLACES = (3, 6), (1.2, 2.3), 0.24, 9
+_CLEAR = {True: 2.5, False: 4.0}          # neither stands right before the eye: how far off its nearest place
+
 
 def under_floor(point, radius: float, floor) -> float:
     """How far a bubble's foot lies under the ground (``ExtrudedBubbleControls.floor``); at most 0 clear of it."""
@@ -243,6 +257,12 @@ def clear_of_floor(point, direction, radius: float, floor):
     if climb < 0.3:
         return point[0], point[1] + deep, point[2]
     return tuple(p + d * deep / climb for p, d in zip(point, direction))
+
+
+def _rises_from_all_of_it(controls, direction) -> bool:
+    """Whether bubbles rise from all of the floor (``open_water``): BEAM, with a stream that climbs."""
+    return (controls.open_water is not None and controls.floor is not None and controls.stream_path is not None
+            and controls.emission_geometry != "SCENE" and direction[1] > 0.3)
 
 
 def gather_toward_stream_axis(point, direction, stream_path, amount: float):
@@ -413,6 +433,8 @@ class ExtrudedBubbleSimulation:
         self._motion_phase = 0.0
         self._motion_rate: float | None = None
         self._body_small_envelope = 0.0
+        self._surface = (0.0, 0.0, 0.0)   # over a floor: the surface's travel, swells and glints (_advance_surface)
+        self._group: tuple | None = None  # over a floor: the loose group being born: its place, width, how far up, how many more
         self._flow_body = 0.0
         self._population_drive = 0.0  # separate audio-owned occupancy eligibility; no display Smoothing
         self._passage = 0.0           # the passage drive every quiet-to-loud Range ramps on (see advance)
@@ -446,6 +468,55 @@ class ExtrudedBubbleSimulation:
         draw = self._rng.random() ** 1.6
         return max(low * 0.6, mid + (low + (high - low) * draw - mid) * (0.25 + 0.75 * variety) * 1.4)
 
+    def _somewhere(self, water: OpenWater, large: bool, lean: float, *, clear: float = 0.0) -> tuple[float, float]:
+        """A place (x, z) on the floor under the open water, ``clear`` of the view's nearest: as many to a patch of it
+        anywhere, so most stand far off; the large ones no farther than its middle. ``lean``: how far the stream carries a
+        bubble across on its way up, which begins that much sooner."""
+        rng = self._rng
+        far = 0.5 * (water.near + water.far) + 2.0 if large else water.far
+        for _ in range(16):
+            away = rng.uniform(water.near + clear, far)
+            side = min(water.broad * away, water.most)
+            x = max(-water.most, min(water.most, rng.uniform(-side, side) - 0.5 * lean))
+            # Few pass before the stand, and none of them large.
+            crowds = x < water.stand[0] and away < water.stand[1] and (large or rng.random() < 0.8)
+            if rng.random() * water.most <= side and not crowds:
+                break
+        return x, water.eye - away
+
+    def _over_floor(self, large: bool, controls: ExtrudedBubbleControls, direction) -> tuple[float, float, float]:
+        """Where the next bubble rises over a floor with open water: its place (x, z) and how much of the way up a mature
+        population would have it (used at activation alone). Bubble Spread draws the places in to the Source below 1 and
+        loosens the groups above it."""
+        rng, water = self._rng, controls.open_water
+        lean = direction[0] / direction[1] * (WATER_SURFACE_Y - controls.floor[0])
+
+        def seen(x, z):                                     # which way it lies from the view, and how far off
+            away = max(water.eye - z, 1.0)
+            return x / away, away / 11.0
+
+        def roomiest():
+            taken = [seen(b.x, b.z) for b in self._bubbles if b.large is large]
+            places = [self._somewhere(water, large, lean, clear=_CLEAR[large]) for _ in range(_PLACES)]
+            return max(places, key=lambda p: min((math.dist(seen(p[0] + 0.5 * lean, p[1]), q) for q in taken), default=1.0))
+
+        if large:
+            x, z = roomiest()
+            up = rng.uniform(0.0, 0.9)
+        elif self._group is None and rng.random() < _ALONE:
+            x, z = self._somewhere(water, False, lean)
+            up = rng.uniform(0.0, 0.94)
+        else:
+            if self._group is None:
+                place = roomiest()
+                wide = rng.uniform(*_GROUP_WIDE) * max(1.0, controls.bubble_spread) * (0.7 + 0.02 * (water.eye - place[1]))
+                self._group = (place, wide, rng.uniform(0.0, 0.9), rng.randint(*_GROUP))
+            (x, z), wide, up, _more = self._group
+            x, z, up = x + rng.gauss(0.0, wide), z + 0.8 * rng.gauss(0.0, wide), up + 0.05 * rng.uniform(-1.0, 1.0)
+        share = max(0.0, min(1.0, controls.bubble_spread))
+        source = world_point(controls.stream_path[:3], WORLD_HALF)
+        return source[0] + (x - source[0]) * share, source[2] + (z - source[2]) * share, max(0.0, min(0.95, up))
+
     def _spawn(self, large: bool, controls: ExtrudedBubbleControls, direction, *, anywhere: bool) -> None:
         rng = self._rng
         # Columns are localized BEAM authoring; SCENE has whole-face physical
@@ -468,8 +539,12 @@ class ExtrudedBubbleSimulation:
         # against the camera and never clamp a rejected birth to a wall.
         # Resample in the world domain. A crowded inlet MUST defer admission,
         # never force a mid-volume birth or manufacture a hidden backlog.
+        ledge = _rises_from_all_of_it(controls, direction)
         for _ in range(32):
-            if scene:
+            if ledge:
+                x, z, up = self._over_floor(large, controls, direction)
+                point = (x, controls.floor[0] + controls.floor[1] * x + controls.floor[2] * z, z)
+            elif scene:
                 point = upstream_source(rng, direction, face_weights)
                 if anywhere:
                     # At activation only: a mature tank, not an instant column
@@ -504,11 +579,14 @@ class ExtrudedBubbleSimulation:
                 point = tuple(p - d * .08 * WORLD_UNIT for p, d in zip(point, direction))
             if controls.floor is not None:
                 point = clear_of_floor(point, direction, prospective, controls.floor)
+            if ledge and anywhere:                          # at activation: a mature water, some of them well up already
+                rise = up * (WATER_SURFACE_Y - point[1]) / direction[1]
+                point = tuple(p + d * rise for p, d in zip(point, direction))
             # Entry spacing is independent of musical count changes and camera.
             # A new bubble cannot materialize already overlapping a recent birth.
             # If every bounded candidate is crowded, defer admission to a later
             # logical capture instead of forcing an intersecting spawn or burst.
-            if not anywhere or scene:
+            if not anywhere or scene or ledge:
                 # Never clip newly admitted bubbles through already visible ones.
                 # Also keep mature SCENE startup shells from intersecting.
                 # Existing BEAM legacy startup distribution is unchanged.
@@ -520,7 +598,11 @@ class ExtrudedBubbleSimulation:
                     continue
             break
         else:
+            self._group = None
             return False  # crowded inlet: no queued burst and no fake mid-volume birth
+        if ledge and not large and self._group is not None:
+            place, wide, up, more = self._group
+            self._group = (place, wide, up, more - 1) if more > 1 else None
         bubble = _Bubble(self._next_ident, large, *point,
                          radius, rng.uniform(0.0, math.tau),
                          current_radius=prospective, visual_radius=prospective,
@@ -662,6 +744,8 @@ class ExtrudedBubbleSimulation:
             self._motion_rate = motion_target
         self._motion_rate = _follow(self._motion_rate, motion_target, dt, 0.24 * soft, 1.1 * soft)
         self._motion_phase += dt * self._motion_rate
+        if controls.floor is not None:
+            self._advance_surface(dt, idle_rate)
         # Absolute held energy supports the rays throughout a passage. A positive
         # difference against a learning reference used to fade away even while
         # the body stayed loud, only rebuilding on a dip/recovery.
@@ -785,7 +869,8 @@ class ExtrudedBubbleSimulation:
                 # A physical Source node does not imply a mature population has
                 # magically appeared halfway through its journey on startup.
                 # Admit it using the same bounded inflow as later music changes.
-                if controls.stream_path is None or controls.emission_geometry == "SCENE":
+                if (controls.stream_path is None or controls.emission_geometry == "SCENE"
+                        or _rises_from_all_of_it(controls, direction)):
                     for _ in range(targets[large]):
                         # Finite attempts; never weaken spacing just to reach
                         # authored occupancy or allocate beyond MAX_BUBBLES.
@@ -808,6 +893,8 @@ class ExtrudedBubbleSimulation:
                     faces = (scene_source_face_weights(controls.stream_path[:3], direction)
                              if controls.stream_path is not None else None)
                     passage = max(WORLD_UNIT, scene_mean_passage(direction, faces))
+                elif _rises_from_all_of_it(controls, direction):
+                    passage = max(WORLD_UNIT, (WATER_SURFACE_Y - controls.floor[0]) / direction[1])
                 elif controls.stream_path is not None:
                     source = world_point(controls.stream_path[:3], WORLD_HALF)
                     end = world_point(controls.stream_path[3:], WORLD_HALF)
@@ -1025,6 +1112,17 @@ class ExtrudedBubbleSimulation:
         self._bubbles = kept
         self._prune_clusters()
         return self._snapshot(direction, speed, controls, dt)
+
+    def _advance_surface(self, dt: float, idle_rate: float) -> None:
+        """The surface over a floor: its travel by its own slow clock, its swells' height after the level, its glints after
+        the hits. They have a least of their own (0: the surface at rest) and only rise from it."""
+        travel, swells, glints = self._surface
+        low, high = _SURFACE_SWELLS
+        t = max(0.0, min(1.0, (self._level - low) / (high - low)))
+        high_water = t * t * (3.0 - 2.0 * t)
+        self._surface = (travel + dt * idle_rate * _lerp(_SURFACE_PACE, self._passage),
+                         _follow(swells, high_water, dt, _SURFACE_RISES, _SURFACE_SETTLES),
+                         _follow(glints, min(1.0, self._flash) * (0.4 + 0.6 * self._passage), dt, _SURFACE_GLINTS, _SURFACE_DIMS))
 
     def _advance_clusters(self, steering, meander, group_drift, t, direction, across, depth_axis, axis_origin,
                           speed, dt) -> None:
@@ -1434,7 +1532,8 @@ class ExtrudedBubbleSimulation:
                                       self._drift_log.families, self._drift_log.steps,
                                       chain_drive=self._chain_drive, drift_knots=self._drift_log.knots,
                                       particle_travel=self._particle_travel,
-                                      microbubble_travel=self._microbubble_travel)
+                                      microbubble_travel=self._microbubble_travel,
+                                      surface=self._surface if controls.floor is not None else ())
 
 
 __all__ = ["BUBBLE_STRIDE", "CLUSTER_MAX", "CLUSTER_STRIDE", "ExtrudedBubbleControls", "ExtrudedBubbleSimulation",

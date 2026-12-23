@@ -585,6 +585,10 @@ def _shelf_files() -> dict[str, str]:
     for name in ("stem", "leaf", "slab"):
         files[f"eb_shelf_cast_{name}.vert"] = _instanced(_renamed(cast[f"{name}_vertex"], HABITAT), HABITAT)
     files["eb_shelf_cast.frag"] = shelf.CAST_FRAGMENT
+    # The surface's own numbers are one member more, so this water has a vertex stage with the same block.
+    vertex, picture = (_texts()["backdrop"][0], shelf.shelf_backdrop(_texts()["backdrop"][1]))
+    vertex, _own = _located(_unread_removed(placed_vertex(shelf.with_surface(vertex)), placed_fragment(picture)), placed_fragment(picture))
+    files["eb_shelf_backdrop.vert"] = _instanced(_renamed(vertex, "backdrop"), "backdrop")
     return files | _current_water("shelf", shelf.shelf_backdrop)
 
 

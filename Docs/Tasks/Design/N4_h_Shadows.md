@@ -533,15 +533,24 @@ Two gains asked for after the audit of the seventh (7 against the plate, 7.5 on 
 
 From the operator's live run of 23 Dec. Judged in motion, over songs, a pause and idle, never on stills alone.
 
-- [ ] **The surface is still too fast** ("the surface also still moves too fast regardless of music power"). The 0.6 of
+- [~] **The surface is still too fast** ("the surface also still moves too fast regardless of music power"). The 0.6 of
   22 Dec scales a clock that itself runs with the music (`_motion_rate`: about .5 at rest, over 2 when loud), so loud
   music takes it far past what was slowed. Here the surface gets a clock of its own, summed as the other is: slow at
   rest, and only a little quicker at the loudest; what the music moves is the height of its swells, its glints and the
   light through it. The net of light on the ledge keeps going with it. Kelp and the other scenes keep their pace.
-- [ ] **Bubbles through the whole water** ("the bubbles are sparse and all concentrated near the camera"; "bubble
+  *Built 23 Dec:* `_advance_surface` (the simulation) and one record field (`shelf_surface`). Seen overhead, in a
+  picture 1672 wide: 360 pixels a second in loud music before, 29 now; 8 at rest before, 14 now. The swells rise in a
+  third of a second and settle in over one, so they follow the passage and no beat shakes them; the light in the
+  surface's window goes from 154 to 181 of 255 in loud music and never below what it is at rest.
+- [~] **Bubbles through the whole water** ("the bubbles are sparse and all concentrated near the camera"; "bubble
   placement and fill rework"). They are born in one narrow patch near the eye. They should fill the picture from the
   near water to the haze: large ones few and well apart, many middling and small ones farther off, paler and slower with
   distance, in loose groups with open water between, right side and behind the kelp included, and never a wall before
   the stand. How many are seen follows the music as in the other scenes. The bead columns stay.
-- [ ] **A little more push to the right** ("bubbles need more force to the right as well, just a bit"): they rise more
-  slantwise, with the kelp's lean and the surface's way. A bit: still rising far more than drifting.
+  *Built 23 Dec:* they rise from all of the ledge (`open_water`, `_over_floor`), a new group where the home view has the
+  most room. Seen a frame in music: 34 to 36 (6 before), about 10 at the left, 14 in the middle, 10 to 12 at the right
+  (0, 5 and 0.5 before), over half of them more than 20 units off (a quarter before). At rest 23 to 28 (4 to 5 before).
+  About 0.8 ms more at 3840 x 2160 in music, all of it in the bubbles' own pass.
+- [~] **A little more push to the right** ("bubbles need more force to the right as well, just a bit"): they rise more
+  slantwise, with the kelp's lean and the surface's way. A bit: still rising far more than drifting. *23 Dec:* 19
+  degrees from upright, where it was 11.5 (the preset's stream).
