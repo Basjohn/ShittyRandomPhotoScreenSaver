@@ -259,17 +259,19 @@ def _pause_row(entries) -> QuickContextMenuEntry:
 
 
 def test_the_pause_row_does_nothing_under_the_screensaver_but_take_back_ones_own_pause(paused_manager):
+    """Nor does the Pause glyph stand there doing nothing: the glyphs are held back, as under Settings."""
     from engine.pause_owner import PAUSE_SAVER
 
-    owner = paused_manager.owner
+    owner, held = paused_manager.owner, paused_manager.manager._overlay_controls_refused
+    assert not held()
     owner.set_reason(PAUSE_SAVER, True)
-    assert _pause_row(paused_manager.menu()).enabled is False
+    assert _pause_row(paused_manager.menu()).enabled is False and held()
     owner.set_reason(PAUSE_USER, True)
     row = _pause_row(paused_manager.menu())
     assert row.enabled is True and "Resume" in row.label
     owner.manual_resume()
     owner.set_reason(PAUSE_SAVER, False)
-    assert _pause_row(paused_manager.menu()).enabled is True
+    assert _pause_row(paused_manager.menu()).enabled is True and not held()
 
 
 def test_the_pause_row_pauses_then_reads_resume_and_resumes(paused_manager):

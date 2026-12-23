@@ -16,7 +16,7 @@ from PySide6.QtCore import Qt
 
 from engine.auto_pause import ACTIVITY_RESUME_DELAY_S, DISPLAY_LOSS_GRACE_S
 from engine.pause_owner import (
-    AUTO_PAUSE_REASONS, PAUSE_AUTO_DISPLAY, PAUSE_AUTO_IDLE, PAUSE_AUTO_TIME, PAUSE_MINIMIZED, PAUSE_REASONS,
+    AUTO_PAUSE_REASONS, PAUSE_AUTO_DISPLAY, PAUSE_AUTO_IDLE, PAUSE_AUTO_TIME, PAUSE_MINIMIZED, PAUSE_REASONS, PAUSE_SAVER,
     PAUSE_SETTINGS_SESSION, PAUSE_USER,
 )
 from tests._display_manager_doubles import step_fade
@@ -153,7 +153,7 @@ def test_without_a_pc_wide_notice_movement_over_the_saver_is_the_activity():
 # ---------------------------------------------------------------------------------------------------- what it never ends
 
 
-@pytest.mark.parametrize("other", [PAUSE_USER, PAUSE_MINIMIZED])
+@pytest.mark.parametrize("other", [PAUSE_USER, PAUSE_MINIMIZED, PAUSE_SAVER])
 @pytest.mark.parametrize("first", [True, False])
 def test_it_never_ends_a_manual_or_a_minimize_pause(other, first):
     watch = _Watch()
@@ -260,7 +260,8 @@ def test_in_any_order_of_events_it_only_ever_ends_what_auto_pause_holds_alone():
 
 
 def test_every_pause_reason_is_either_auto_pauses_or_out_of_its_reach():
-    assert set(PAUSE_REASONS) - AUTO_PAUSE_REASONS == {PAUSE_USER, PAUSE_SETTINGS_SESSION, PAUSE_MINIMIZED}
+    assert set(PAUSE_REASONS) - AUTO_PAUSE_REASONS == {PAUSE_USER, PAUSE_SETTINGS_SESSION, PAUSE_MINIMIZED,
+                                                        PAUSE_SAVER}
 
 
 # ---------------------------------------------------------------------------------------------------- on display wake

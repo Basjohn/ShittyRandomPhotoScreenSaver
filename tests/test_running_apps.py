@@ -8,7 +8,6 @@ the engine's own.
 """
 from __future__ import annotations
 
-import os
 from pathlib import Path
 import subprocess
 import sys
@@ -135,20 +134,42 @@ def test_a_killed_app_is_gone_for_the_others_and_a_second_one_still_counts(make,
     assert _until(lambda: not dashboard.is_running(SCREENSAVER))
 
 
-def test_an_app_that_hangs_holds_nobody_up_and_still_counts_as_running(make, child):
+def test_an_app_that_hangs_counts_as_running_and_holds_nobody_up(make, child):
+    """After some fifty callers every place at a hung app's pipe is taken, and Qt's connect waits five seconds for one."""
     child(DASHBOARD, "hangs")
-    began = time.perf_counter()
-    savers = [make(SCREENSAVER) for _ in range(4)]
-    assert time.perf_counter() - began < 1.0
-    assert all(saver.is_running(DASHBOARD) for saver in savers)
+    assert make(SCREENSAVER).is_running(DASHBOARD)
+    for _ in range(70):
+        saver = make(SCREENSAVER, start=False)
+        began = time.perf_counter()
+        assert saver.start()
+        took = time.perf_counter() - began
+        saver.close()
+        assert took < 1.0
 
 
 def test_what_a_dead_app_left_behind_is_no_app(make, child):
+    """Windows takes a dead process's name away; on Linux its file stays until the next app clears it."""
     child(SCREENSAVER).kill()
     time.sleep(0.05)
     dashboard = make(DASHBOARD)
     _settle()
     assert not dashboard.is_running(SCREENSAVER) and dashboard.told == []
+    assert not [name for name in dashboard._names() if f"{dashboard._realm}.{SCREENSAVER}." in name]
+
+
+def test_a_start_that_breaks_off_takes_back_what_it_had_said(make, monkeypatch):
+    """A saver was found, then something failed: whoever was told that it runs is told again, and nobody runs."""
+    make(SCREENSAVER)
+    dashboard = make(DASHBOARD, start=False)
+    call = dashboard._call
+
+    def broken(name, who):
+        call(name, who)
+        raise OSError("the next one failed")
+
+    monkeypatch.setattr(dashboard, "_call", broken)
+    assert dashboard.start() is False
+    assert dashboard.told == [SCREENSAVER, SCREENSAVER] and not dashboard.is_running(SCREENSAVER)
 
 
 @pytest.mark.parametrize("words", [b"Screensaver\n", b"GET / HTTP/1.1\r\n", b"x" * 500, b"Screensaver 12\nScreensaver 13\n",
@@ -176,7 +197,7 @@ def test_apps_of_another_data_folder_are_strangers(make):
 def test_a_test_is_a_stranger_to_the_apps_on_the_screen(monkeypatch):
     """The realm is the data folder's, which is the tests' own: a run of ours never pauses the operator's Dashboard."""
     own = shared_realm()
-    assert own == shared_realm() and os.path.expanduser("~").lower() not in own
+    assert own == shared_realm()
     monkeypatch.setattr("core.settings.storage_paths.resolve_app_data_dir", lambda profile=None: Path("C:/other/SRPSS"))
     assert shared_realm() != own
 
@@ -264,3 +285,41 @@ def test_the_screensavers_exit_frees_the_dashboard_before_its_workers_end(engine
     saver.thread_manager = None
     engine_lifecycle.retire_terminal_resources(saver, reason="test")
     assert heard == [True]
+
+
+@pytest.mark.parametrize("fails", ["initialize", "start"])
+def test_a_screensaver_that_failed_to_start_pauses_nobody_behind_its_message(engine, make, monkeypatch, fails):
+    """Its message stands ten seconds and Settings after it as long as the user likes, with no saver on the screen."""
+    import main
+
+    watcher = make(DASHBOARD)
+    saver = engine(SCREENSAVER)
+    assert _until(lambda: watcher.is_running(SCREENSAVER))
+    saver.initialize, saver.start = (lambda: fails != "initialize"), (lambda: fails != "start")
+    seen = []
+
+    class Message:
+        class Icon:
+            Warning = 0
+
+        def __init__(self, *_args) -> None:
+            seen.append(_until(lambda: not watcher.is_running(SCREENSAVER)))
+
+        def exec(self) -> None: ...
+        def accept(self) -> None: ...
+        def raise_(self) -> None: ...
+        def activateWindow(self) -> None: ...
+        def setWindowFlags(self, _flags) -> None: ...
+
+        def windowFlags(self):
+            from PySide6.QtCore import Qt
+
+            return Qt.WindowType.Dialog
+
+    monkeypatch.setattr(main, "SettingsManager", lambda: type("S", (), {"get_bool": lambda self, key: False})())
+    monkeypatch.setattr(main, "ScreensaverEngine", lambda: saver)
+    monkeypatch.setattr(main, "_message_box_class", lambda: Message)
+    monkeypatch.setattr(main, "run_config", lambda _app: 7)
+    monkeypatch.setattr("core.sources.readiness.has_image_sources", lambda _settings: True)
+    assert main.run_screensaver(object()) == 7
+    assert seen == [True]

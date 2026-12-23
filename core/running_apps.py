@@ -94,7 +94,10 @@ class RunningApps(QObject):
                     self._call(name, name[len(start):])
         except Exception:
             logger.exception("[RUNNING_APPS] could not start; the other apps stay unknown")
+            counted = {who[0] for who in self._connections.values() if who}
             self.close()
+            for role in sorted(counted):                    # told as here a moment ago: a pause of theirs ends
+                self.changed.emit(role)
             return False
         logger.info("[RUNNING_APPS] %s runs; already here: %s", self.role,
                     ", ".join(sorted({who[0] for who in self._connections.values() if who})) or "none")
@@ -123,6 +126,8 @@ class RunningApps(QObject):
         role, _, rest = who.partition(".")
         pid = rest.partition(".")[0]
         if not _ROLE.fullmatch(role) or not pid.isdecimal():
+            return
+        if self._folder is None and not _pipe_answers(name):
             return
         socket = QLocalSocket(self)
         socket.connectToServer(self._address(name))
@@ -181,6 +186,14 @@ class RunningApps(QObject):
         if sum(other == who for other in self._connections.values()) == (1 if came else 0):
             logger.info("[RUNNING_APPS] %s %s (pid %d)", who[0], "is here" if came else "is gone", who[1])
             self.changed.emit(who[0])
+
+
+def _pipe_answers(name: str) -> bool:
+    """Windows: whether a caller would be let in at once. Of an app that hung through some fifty starts every place at
+    its pipe is taken, and Qt then waits five seconds for one, on the GUI thread."""
+    import ctypes
+
+    return bool(ctypes.windll.kernel32.WaitNamedPipeW(ctypes.c_wchar_p(f"\\\\.\\pipe\\{name}"), 1))      # milliseconds
 
 
 def _socket_folder() -> Path:

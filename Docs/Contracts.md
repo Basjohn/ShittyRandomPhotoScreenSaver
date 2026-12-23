@@ -849,8 +849,9 @@ process ends or is killed. No timer, no polling, no commands, the same user only
 strangers, so a test or a tool on a copied profile never meets the ones on the screen. **The Dashboard is paused exactly
 while a Screensaver runs** (`PAUSE_SAVER`; one Visualizer and one listener at a time, operator 23 Dec): only the saver's
 end clears it, it is heard in every engine state, a rebuild included, and it holds pictures, never music. Settings alone
-(`/c`) and Windows' small preview (`/p`) do not count: they start no engine. If the link cannot be made, each app does
-what it did without it. Bars: `tests/test_running_apps.py`.
+(`/c`) and Windows' small preview (`/p`) do not count: they start no engine; nor does a saver that failed to start
+(`main.run_screensaver`). A hung app holds nobody up: on Windows a name that would make the caller wait is passed over.
+If the link cannot be made, each app does what it did without it. Bars: `tests/test_running_apps.py`.
 
 **Application services** (state that must outlive display generations: SMP library, playback, queue) are owned by the
 engine's one `core.application_services.ApplicationServices` registry: created in `initialize`, untouched by every
