@@ -443,7 +443,7 @@ How far two correct decoders may be apart, full scale being 1 (one step of 16 bi
 | MP3 | 0.0000088, 0.000061 | ISO 11172-4, a decoder of full accuracy | 0.00000013, 0.0000029 |
 | Vorbis | 0.00000012, 0.00000095 | nobody publishes one; rounding of 32 bit floats, one and eight steps of 24 bit sound | 0.000000035, 0.00000039 |
 | Opus | as Vorbis | the same reasoning, against FFmpeg's libopus decoder, another version than ours | 0.000000019, 0.0000003 |
-| AAC | as Vorbis | the same reasoning | 0.000000021, 0.00000043 |
+| AAC | as Vorbis | the same reasoning | 0.000000024, 0.00000043 |
 | AAC where it is noise | in any band of 1 kHz and any half second at most 20 dB further from us than we are from ourselves with other noise; all noise together within 0.5 dB | computed noise in our own trial came to 7 dB and 0.1 dB: some bands hold noise for one packet only, a handful of random numbers | 17.2 dB, 0.19 dB |
 
 - **Opus has a third opinion.** FFmpeg's own Opus decoder shares no line with libopus. RFC 6716 (4.2.9) lets each
