@@ -58,8 +58,12 @@ from ui.tabs.shared_styles import (
     STATUS_LABEL_STYLE,
     STATUS_READY_COLOR,
     add_aligned_row,
+    add_check_columns,
+    add_font_row,
+    add_pair_row,
     build_bucket_toggle,
     finalize_bucket_body as _finalize_bucket_body,
+    fit_group_layout,
     style_group_box,
 )
 from rendering.quick.widgets.surface_material import (
@@ -69,6 +73,7 @@ from rendering.quick.widgets.surface_material import (
 )
 from ui.widgets import StyledComboBox, StyledFontComboBox
 from ui.widgets.outlined_button import OutlinedButton
+from ui.tabs.widget_card_rows import page_around
 from ui.tabs.widget_surface_material_row import add_surface_material_row
 from rendering.quick.widgets.achievement_pulse_layout import (
     ACHIEVEMENT_CAPSULE_BORDER_RGBA,
@@ -957,7 +962,6 @@ def _build_card_subbucket(
         ),
         defer_initial_visibility=True,
     )
-    layout.setSpacing(12)
     return toggle, body, layout
 
 
@@ -977,7 +981,6 @@ def _build_card_group(
         on_toggle=lambda checked, bucket=key: tab.set_widget_bucket_state("steam", bucket, checked),
         defer_initial_visibility=True,
     )
-    card_layout.setSpacing(12)
 
     enabled_attr = f"{key}_enabled"
     position_attr = f"{key}_position"
@@ -1002,7 +1005,8 @@ def _build_card_group(
         "Layout",
     )
 
-    position_row = _aligned_row(layout, "Position:")
+    position_half, display_half = add_pair_row(layout)
+    position_row = _aligned_row(position_half, "Position:")
     position = StyledComboBox()
     position.addItems(list(get_widget_position_option_labels(key)))
     position.currentTextChanged.connect(tab._save_settings)
@@ -1011,7 +1015,7 @@ def _build_card_group(
     position_row.addWidget(position)
     position_row.addStretch()
 
-    display_row = _aligned_row(layout, "Display:")
+    display_row = _aligned_row(display_half, "Display:")
     monitor = StyledComboBox(size_variant="compact")
     monitor.addItems(["ALL", "1", "2", "3"])
     monitor.currentTextChanged.connect(tab._save_settings)
@@ -1021,7 +1025,8 @@ def _build_card_group(
     display_row.addStretch()
 
     if key == "friend_pulse":
-        view_row = _aligned_row(layout, "View:")
+        view_half, capacity_half = add_pair_row(layout)
+        view_row = _aligned_row(view_half, "View:")
         view_mode = StyledComboBox()
         for view_label, view_value in _FRIEND_PULSE_VIEW_OPTIONS:
             view_mode.addItem(view_label, view_value)
@@ -1034,7 +1039,7 @@ def _build_card_group(
         view_row.addWidget(view_mode)
         view_row.addStretch()
 
-        capacity_row = _aligned_row(layout, "Visible Friends:")
+        capacity_row = _aligned_row(capacity_half, "Visible Friends:")
         visible_capacity = QSpinBox()
         visible_capacity.setRange(1, 24)
         visible_capacity.setValue(tab._default_int(key, "visible_row_capacity"))
@@ -1076,23 +1081,17 @@ def _build_card_group(
             "Content",
         )
 
-    font_family_row = _aligned_row(appearance_layout, "Font:")
+    font_size = QSpinBox()
+    font_size.setRange(8, 40)
+    font_size.setSuffix(" px")
+    font_size.setValue(tab._default_int(key, "font_size"))
+    font_size.valueChanged.connect(tab._save_settings)
+    setattr(tab, font_attr, font_size)
     font_family = StyledFontComboBox(size_variant="hero")
     font_family.setCurrentFont(QFont(tab._default_str(key, "font_family")))
     font_family.currentFontChanged.connect(tab._save_settings)
     setattr(tab, font_family_attr, font_family)
-    font_family_row.addWidget(font_family)
-    font_family_row.addStretch()
-
-    font_row = _aligned_row(appearance_layout, "Font Size:")
-    font_size = QSpinBox()
-    font_size.setRange(8, 40)
-    font_size.setValue(tab._default_int(key, "font_size"))
-    font_size.valueChanged.connect(tab._save_settings)
-    setattr(tab, font_attr, font_size)
-    font_row.addWidget(font_size)
-    font_row.addWidget(QLabel("px"))
-    font_row.addStretch()
+    add_font_row(appearance_layout, font_size, font_family)
 
     if key == "steam_progress":
         art = QCheckBox("Show Game Artwork")
@@ -1100,13 +1099,14 @@ def _build_card_group(
         art.setChecked(tab._default_bool(key, "show_artwork"))
         art.stateChanged.connect(tab._save_settings)
         tab.steam_progress_show_artwork = art
-        appearance_layout.addWidget(art)
+        shown_parts = add_check_columns(appearance_layout)
+        shown_parts.addWidget(art)
         refresh_frame = QCheckBox("Frame Around Refresh Control")
         refresh_frame.setProperty("circleIndicator", True)
         refresh_frame.setChecked(tab._default_bool(key, "show_refresh_frame"))
         refresh_frame.stateChanged.connect(tab._save_settings)
         tab.steam_progress_show_refresh_frame = refresh_frame
-        appearance_layout.addWidget(refresh_frame)
+        shown_parts.addWidget(refresh_frame)
         shape_row = _aligned_row(appearance_layout, "Artwork Shape:")
         shape = StyledComboBox()
         for name, value in (("Wide", "wide"), ("Square", "square"), ("Portrait", "portrait")):
@@ -1116,7 +1116,8 @@ def _build_card_group(
         tab.steam_progress_artwork_shape = shape
         shape_row.addWidget(shape)
         shape_row.addStretch()
-        headline_row = _aligned_row(appearance_layout, "Headline Alignment:")
+        align_half, limit_half = add_pair_row(appearance_layout)
+        headline_row = _aligned_row(align_half, "Headline Alignment:")
         align = StyledComboBox()
         for name, value in (("Left", "left"), ("Center", "center"), ("Right", "right")):
             align.addItem(name, value)
@@ -1125,9 +1126,10 @@ def _build_card_group(
         tab.steam_progress_headline_alignment = align
         headline_row.addWidget(align)
         headline_row.addStretch()
-        trunc_row = _aligned_row(appearance_layout, "Headline Limit:")
+        trunc_row = _aligned_row(limit_half, "Headline Limit:")
         trunc = QSpinBox()
         trunc.setRange(48, 300)
+        trunc.setSuffix(" letters")
         trunc.setValue(tab._default_int(key, "headline_truncation_chars"))
         trunc.valueChanged.connect(tab._save_settings)
         tab.steam_progress_headline_truncation_chars = trunc
@@ -1144,7 +1146,19 @@ def _build_card_group(
         )
         show_names.stateChanged.connect(tab._save_settings)
         tab.friend_pulse_show_names = show_names
-        appearance_layout.addWidget(show_names)
+        names_half, name_size_half = add_pair_row(appearance_layout)
+        names_half.addWidget(show_names)
+
+        name_font_row = _aligned_row(name_size_half, "Name Font Size:")
+        name_font_size = QSpinBox()
+        name_font_size.setRange(8, 18)
+        name_font_size.setSuffix(" px")
+        name_font_size.setValue(tab._default_int(key, "name_font_size"))
+        name_font_size.setToolTip("Friend-name size in Avatar Grid view.")
+        name_font_size.valueChanged.connect(tab._save_settings)
+        tab.friend_pulse_name_font_size = name_font_size
+        name_font_row.addWidget(name_font_size)
+        name_font_row.addStretch()
 
         show_online_count = QCheckBox("Show Friends Online Count")
         show_online_count.setProperty("circleIndicator", True)
@@ -1155,17 +1169,6 @@ def _build_card_group(
         show_online_count.stateChanged.connect(tab._save_settings)
         tab.friend_pulse_show_online_count = show_online_count
         appearance_layout.addWidget(show_online_count)
-
-        name_font_row = _aligned_row(appearance_layout, "Name Font Size:")
-        name_font_size = QSpinBox()
-        name_font_size.setRange(8, 18)
-        name_font_size.setValue(tab._default_int(key, "name_font_size"))
-        name_font_size.setToolTip("Friend-name size in Avatar Grid view.")
-        name_font_size.valueChanged.connect(tab._save_settings)
-        tab.friend_pulse_name_font_size = name_font_size
-        name_font_row.addWidget(name_font_size)
-        name_font_row.addWidget(QLabel("px"))
-        name_font_row.addStretch()
 
     if key in {"achievement_pulse", "abandonment_issues"}:
         # Keep legacy persisted values load/save-compatible until the explicit
@@ -1234,7 +1237,8 @@ def _build_card_group(
         artwork_row.addWidget(show_artwork)
         artwork_row.addStretch()
 
-        artwork_shape_row = _aligned_row(appearance_layout, "Artwork Shape:")
+        shape_half, artwork_width_half = add_pair_row(appearance_layout)
+        artwork_shape_row = _aligned_row(shape_half, "Artwork Shape:")
         artwork_shape = StyledComboBox()
         for shape_label, shape_value in _ACHIEVEMENT_ARTWORK_SHAPES:
             artwork_shape.addItem(shape_label, shape_value)
@@ -1245,12 +1249,13 @@ def _build_card_group(
         artwork_shape_row.addWidget(artwork_shape)
         artwork_shape_row.addStretch()
 
-        artwork_size_row = _aligned_row(appearance_layout, "Artwork Width:")
+        artwork_size_row = _aligned_row(artwork_width_half, "Artwork Width:")
         square_artwork_size = QSpinBox()
         square_artwork_size.setRange(
             ACHIEVEMENT_SQUARE_ARTWORK_MIN,
             ACHIEVEMENT_SQUARE_ARTWORK_MAX,
         )
+        square_artwork_size.setSuffix(" px")
         square_artwork_size.setValue(
             tab._default_int(key, "square_artwork_size")
         )
@@ -1258,7 +1263,6 @@ def _build_card_group(
         square_artwork_size.valueChanged.connect(tab._save_settings)
         tab.achievement_pulse_square_artwork_size = square_artwork_size
         artwork_size_row.addWidget(square_artwork_size)
-        artwork_size_row.addWidget(QLabel("px"))
         artwork_size_row.addStretch()
         _update_achievement_artwork_controls(tab)
 
@@ -1275,7 +1279,8 @@ def _build_card_group(
             lambda _state: _update_achievement_capsule_style_controls(tab)
         )
         tab.achievement_pulse_progress_pulse = progress_pulse
-        appearance_layout.addWidget(progress_pulse)
+        pulse_and_circle = add_check_columns(appearance_layout)
+        pulse_and_circle.addWidget(progress_pulse)
 
         ring_material = QCheckBox("Material Progress Circle")
         ring_material.setProperty("circleIndicator", True)
@@ -1291,12 +1296,13 @@ def _build_card_group(
             lambda _state: _update_achievement_capsule_style_controls(tab)
         )
         tab.achievement_pulse_progress_circle_material = ring_material
-        appearance_layout.addWidget(ring_material)
+        pulse_and_circle.addWidget(ring_material)
 
         # The ring and, separately, its inside are their own surfaces; the card's
         # material stays with the shared Surface Material row above.
-        for label_text, attr_name, payload_key, tooltip in _ACHIEVEMENT_PULSE_SURFACE_ROWS:
-            surface_row = _aligned_row(appearance_layout, label_text)
+        for half, (label_text, attr_name, payload_key, tooltip) in zip(
+                add_pair_row(appearance_layout), _ACHIEVEMENT_PULSE_SURFACE_ROWS, strict=True):
+            surface_row = _aligned_row(half, label_text)
             surface_combo = StyledComboBox()
             surface_combo.addItem("Inherit", "inherit")
             for material in SURFACE_MATERIALS:
@@ -1322,7 +1328,8 @@ def _build_card_group(
         tab.achievement_pulse_shelf_style = shelf_style
         appearance_layout.addWidget(shelf_style)
 
-        capsule_fill_row = _aligned_row(appearance_layout, "Capsule Fill:")
+        fill_half, border_half = add_pair_row(appearance_layout)
+        capsule_fill_row = _aligned_row(fill_half, "Capsule Fill:")
         tab._achievement_capsule_fill_color = _coerce_rgba_color(
             tab._widget_default(key, "capsule_fill_color"),
             ACHIEVEMENT_CAPSULE_FILL_RGBA,
@@ -1338,7 +1345,7 @@ def _build_card_group(
         capsule_fill_row.addWidget(tab.achievement_pulse_capsule_fill_color_btn)
         capsule_fill_row.addStretch()
 
-        capsule_border_row = _aligned_row(appearance_layout, "Capsule Border:")
+        capsule_border_row = _aligned_row(border_half, "Capsule Border:")
         tab._achievement_capsule_border_color = _coerce_rgba_color(
             tab._widget_default(key, "capsule_border_color"),
             ACHIEVEMENT_CAPSULE_BORDER_RGBA,
@@ -1370,6 +1377,7 @@ def _build_card_group(
             ACHIEVEMENT_CAPSULE_FONT_SIZE_MIN,
             ACHIEVEMENT_CAPSULE_FONT_SIZE_MAX,
         )
+        capsule_font_size.setSuffix(" px")
         capsule_font_size.setValue(
             tab._default_int(
                 key,
@@ -1381,7 +1389,6 @@ def _build_card_group(
         capsule_font_size.valueChanged.connect(tab._save_settings)
         tab.achievement_pulse_capsule_font_size = capsule_font_size
         capsule_font_row.addWidget(capsule_font_size)
-        capsule_font_row.addWidget(QLabel("px"))
         capsule_font_row.addStretch()
         _update_achievement_capsule_style_controls(tab)
 
@@ -1419,13 +1426,14 @@ def _build_card_group(
         fields_label = QLabel("Displayed Fields:")
         shared_styles.apply_shared_label_style(fields_label, "INFO_LABEL_STYLE")
         content_layout.addWidget(fields_label)
+        fields = add_check_columns(content_layout, 3)
         for field_id, label_text in _ACHIEVEMENT_FIELD_OPTIONS:
             field_toggle = QCheckBox(label_text)
             field_toggle.setProperty("circleIndicator", True)
             field_toggle.setChecked(tab._default_bool(key, f"show_{field_id}"))
             field_toggle.stateChanged.connect(tab._save_settings)
             setattr(tab, f"achievement_pulse_show_{field_id}", field_toggle)
-            content_layout.addWidget(field_toggle)
+            fields.addWidget(field_toggle)
 
         _finalize_bucket_body(content_toggle, content_body)
 
@@ -1496,10 +1504,9 @@ def _build_card_group(
         preferred_playtime_row.addWidget(preferred_playtime)
         preferred_playtime_row.addStretch()
 
-        preferred_unlocks_row = _aligned_row(content_layout, "Prefer at Most:")
+        preferred_unlocks_row = _aligned_row(content_layout, "Prefer Unlocks Up To:")
         preferred_unlocks = QSpinBox()
         preferred_unlocks.setRange(0, 100)
-        preferred_unlocks.setSuffix(" cached unlocks")
         preferred_unlocks.setValue(
             tab._default_int(key, "preferred_max_unlocked_achievements")
         )
@@ -1511,10 +1518,11 @@ def _build_card_group(
         preferred_unlocks_row.addWidget(preferred_unlocks)
         preferred_unlocks_row.addStretch()
 
-        inactivity_row = _aligned_row(content_layout, "Minimum Inactivity:")
+        least_half, preferred_half = add_pair_row(content_layout)
+        inactivity_row = _aligned_row(least_half, "Minimum Inactivity:")
         minimum_inactivity = QSpinBox()
         minimum_inactivity.setRange(1, 1_000)
-        minimum_inactivity.setSuffix(" weeks")
+        minimum_inactivity.setSuffix(" wk")
         minimum_inactivity.setValue(tab._default_int(key, "minimum_inactivity_weeks"))
         minimum_inactivity.setToolTip(
             "Only source-verified last-played timestamps older than this threshold qualify."
@@ -1524,10 +1532,10 @@ def _build_card_group(
         inactivity_row.addWidget(minimum_inactivity)
         inactivity_row.addStretch()
 
-        preferred_inactivity_row = _aligned_row(content_layout, "Prefer Inactive For:")
+        preferred_inactivity_row = _aligned_row(preferred_half, "Prefer Inactive For:")
         preferred_inactivity = QSpinBox()
         preferred_inactivity.setRange(1, 1_000)
-        preferred_inactivity.setSuffix(" weeks")
+        preferred_inactivity.setSuffix(" wk")
         preferred_inactivity.setValue(
             tab._default_int(key, "preferred_minimum_inactivity_weeks")
         )
@@ -1587,6 +1595,7 @@ def _build_card_group(
         fields_label = QLabel("Displayed Ledger Fields:")
         shared_styles.apply_shared_label_style(fields_label, "INFO_LABEL_STYLE")
         content_layout.addWidget(fields_label)
+        fields = add_check_columns(content_layout, 3)
         for field_id, label_text, tooltip in _ABANDONMENT_FIELD_OPTIONS:
             field_toggle = QCheckBox(label_text)
             field_toggle.setProperty("circleIndicator", True)
@@ -1594,7 +1603,7 @@ def _build_card_group(
             field_toggle.setChecked(tab._default_bool(key, f"show_{field_id}"))
             field_toggle.stateChanged.connect(tab._save_settings)
             setattr(tab, f"abandonment_issues_show_{field_id}", field_toggle)
-            content_layout.addWidget(field_toggle)
+            fields.addWidget(field_toggle)
 
         artwork_row = _aligned_row(appearance_layout, "Artwork:")
         show_artwork = QCheckBox("Show Game Artwork")
@@ -1606,7 +1615,8 @@ def _build_card_group(
         artwork_row.addWidget(show_artwork)
         artwork_row.addStretch()
 
-        shape_row = _aligned_row(appearance_layout, "Artwork Shape:")
+        shape_half, artwork_size_half = add_pair_row(appearance_layout)
+        shape_row = _aligned_row(shape_half, "Artwork Shape:")
         artwork_shape = StyledComboBox()
         for shape_label, shape_value in _ABANDONMENT_ARTWORK_SHAPES:
             artwork_shape.addItem(shape_label, shape_value)
@@ -1621,7 +1631,7 @@ def _build_card_group(
         shape_row.addWidget(artwork_shape)
         shape_row.addStretch()
 
-        artwork_size_row = _aligned_row(appearance_layout, "Artwork Size:")
+        artwork_size_row = _aligned_row(artwork_size_half, "Artwork Size:")
         artwork_size = QSpinBox()
         artwork_size.setRange(
             ABANDONMENT_ARTWORK_SIZE_MIN,
@@ -1656,8 +1666,8 @@ def _build_card_group(
         accent_row.addWidget(accent_button)
         accent_row.addStretch()
 
-        guilt_row = _aligned_row(appearance_layout, "Guilt Desaturater:")
-        guilt = QCheckBox("Desaturate Older Artwork")
+        guilt_half, most_half = add_pair_row(appearance_layout)
+        guilt = QCheckBox("Guilt Desaturater (Older Artwork)")
         guilt.setProperty("circleIndicator", True)
         guilt.setChecked(tab._default_bool(key, "guilt_desaturater"))
         guilt.setToolTip(
@@ -1666,10 +1676,9 @@ def _build_card_group(
         guilt.stateChanged.connect(tab._save_settings)
         guilt.stateChanged.connect(lambda _state: _update_abandonment_controls(tab))
         tab.abandonment_issues_guilt_desaturater = guilt
-        guilt_row.addWidget(guilt)
-        guilt_row.addStretch()
+        guilt_half.addWidget(guilt)
 
-        guilt_strength_row = _aligned_row(appearance_layout, "Maximum Desaturation:")
+        guilt_strength_row = _aligned_row(most_half, "Maximum Desaturation:")
         guilt_strength = QSpinBox()
         guilt_strength.setRange(0, 100)
         guilt_strength.setSuffix(" %")
@@ -1700,9 +1709,7 @@ def build_steam_ui(tab: "WidgetsTab", layout: QVBoxLayout) -> QWidget:
     """Build the lazy Steam Settings section."""
     steam_group = QGroupBox("Steam Widget")
     style_group_box(steam_group)
-    root = QVBoxLayout(steam_group)
-    root.setContentsMargins(16, 18, 16, 16)
-    root.setSpacing(16)
+    root = fit_group_layout(QVBoxLayout(steam_group))
 
     tab.steam_enabled = QCheckBox("Enable Steam Widget")
     tab.steam_enabled.setProperty("circleIndicator", True)
@@ -1725,7 +1732,6 @@ def build_steam_ui(tab: "WidgetsTab", layout: QVBoxLayout) -> QWidget:
         on_toggle=lambda checked: tab.set_widget_bucket_state("steam", "connection", checked),
         defer_initial_visibility=True,
     )
-    connection_layout.setSpacing(12)
 
     info = QLabel(
         "Games You Follow uses your existing linked Steam identity to show public news "
@@ -1823,8 +1829,9 @@ def build_steam_ui(tab: "WidgetsTab", layout: QVBoxLayout) -> QWidget:
     tab.steam_enabled.stateChanged.connect(lambda _state: _update_steam_enabled_visibility(tab))
     _update_steam_enabled_visibility(tab)
 
-    layout.addWidget(steam_group)
-    return steam_group
+    page = page_around(steam_group)
+    layout.addWidget(page)
+    return page
 
 
 def load_steam_settings(tab: "WidgetsTab", widgets_config: Mapping[str, Any]) -> None:

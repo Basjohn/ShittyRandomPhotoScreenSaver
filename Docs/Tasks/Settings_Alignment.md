@@ -8,8 +8,9 @@ start at the root.
 The operator, 23 Dec: "should also check for alignment issues and wasted space (where two related settings could sit
 side by side instead of making the boxes even longer)". Every Settings page with every bucket opened (189 pictures), the
 twelve steps of Guided Setup and every page of the ten modes' Studios (98 pictures) were gone through. This is the list;
-nothing is built. The lead picks the pairs. Most of it has few causes: one tree rail, one combo margin, one check box
-padding, and rows each page builds by hand. Drawn on 47 long pages, the proposals take 9446 of 54985 px away (17 %).
+the lead's decisions (23 Dec) are in section 9, and it is being built in the order of section 7. Most of it has few
+causes: one tree rail, one combo margin, one check box padding, and rows each page builds by hand. Drawn on 47 long
+pages, the proposals take 9446 of 54985 px away (17 %).
 
 ## Index
 
@@ -35,6 +36,8 @@ padding, and rows each page builds by hand. Drawn on 47 long pages, the proposal
 - [6. How much shorter each long page gets](#6-how-much-shorter-each-long-page-gets)
 - [7. How it would be built](#7-how-it-would-be-built)
 - [8. What was looked at](#8-what-was-looked-at)
+- [9. What the lead decided (23 Dec)](#9-what-the-lead-decided-23-dec)
+- [10. How far it is built (23 Dec)](#10-how-far-it-is-built-23-dec)
 
 ## 1. The ten best, by what the operator would notice first
 
@@ -121,12 +124,12 @@ against
 
 ## 3. Rows that belong side by side
 
-A pair is two settings one sets together. The second half of a row starts at the same place on every page (left edge +
-half the inner width + 6); its label is 170 px like the first. Checked for each: a longer language or font name, a
+A pair is two settings one sets together. The second half of a row starts at the same place on every page (403 px
+from the first, `shared_styles.add_pair_row`); its label is 170 px like the first, and both boxes are as wide as each
+other. In a wide window the two stay together. Checked for each: a longer language or font name, a
 hidden or greyed partner, keyboard order. A page is 988 px wide at the smallest window and never narrower, also at 150
-%, so a pair that fits there fits always. Four need something first: Feeds' Display Type (3.6), Font (its box is as wide
-as the font's name, so it gets a bounded width, `StyledComboBox.use_bounded_width`), Steam's spin boxes (281 px wide
-because of "2 cached unlocks"; a shorter unit brings them to 234 or less) and Position (2.2). Tab order follows the
+%, so a pair that fits there fits always. Three need something first: Font (3.3), Steam's spin boxes (281 px wide
+because of "2 cached unlocks"; a shorter unit brings them to 209 or less) and Position (2.2). Tab order follows the
 order of making and stays left to right. Settings has no search box over its pages, so nothing is found less well.
 
 ### 3.1 Lists of check boxes
@@ -150,17 +153,18 @@ Show Background Frame + Surface Material goes with it.
 
 ### 3.3 Layout
 
-Position + Display, Font + Font Size, Width + Height. Margin stays alone. Clocks, Weather, Media, Reddit, Feeds (10
-pages), Gmail, Steam (4), System Stats, Volume OSD.
+Position + Display, Width + Height, and Font: its size and its family on one row, the size first. (Not as a pair: a
+font's box is as wide as its name and never cuts it, so nothing may stand behind it.) Margin stays alone. Clocks,
+Weather, Media, Reddit, Feeds (10 pages), Gmail, Steam (4), System Stats, Volume OSD.
 
 ### 3.4 Transitions
 
 - Timing and Direction become one box "Timing and Direction": about 98 px on each directional transition.
 - Motion Blur + Motion Trails in every Advanced bucket; Bloom + Bloom Strength.
 - Glass: Thickness + Transparency, Refraction + Colour Dispersion, Collide + Break Again. Tiles: Columns + Thickness,
-  Depth
-  + Explosion Force. Particle: Mode + Direction, Gloss Size + Light Direction, Swirl Turns + Build Order. Beam: Scorch +
-  Cure Time. Crumble: Piece Count + Crack Complexity. Page Curl: Curl Size + Gloss (the weakest of these).
+  Depth + Explosion Force. Particle: Mode + Direction, Gloss Size + Light Direction. Beam: Scorch + Cure Time. Crumble:
+  Piece Count + Crack Complexity. Edge Bloom: Colour Source + Colour. Liquid Lens: Refraction + Dispersion. Alone (see
+  9): Page Curl's Curl Size and Gloss, Particle's Swirl Turns and Build Order.
 
 ### 3.5 On, and how much or which
 
@@ -176,7 +180,7 @@ Media Track + Fill (Seek Bar and Volume); Artwork Size + Rounded Border; Weather
 Shape + Size, Capsule Fill + Border, Pulse + Material Circle, the two ring materials, Headline Alignment + Limit, View +
 Visible Friends, Minimum Inactivity + Prefer Inactive For; General Shadow Darkness + Blur, Text Shadow Darkness +
 Offset; Gmail Max Emails + Refresh; Reddit Subreddit + Items (the name field gets shorter: 234 px); Feeds Display Type +
-Max Items (tight: 6 px between the box and the next label, so the box gets a bounded width too); Display Glow on Hover +
+Max Items; Display Glow on Hover +
 on Click.
 
 ### 3.7 The Studio
@@ -302,3 +306,43 @@ shown; a pair's halves start at the same place on every page; a hidden partner m
   reads as switched off. Proposed: the dot stays white and the ring gets stronger instead; one picture, every check box.
 - **A column is not measured again** when a spin box's range or unit changes without a style pass: no page does that
   today after it is built; it stays a note for whoever adds one.
+
+## 9. What the lead decided (23 Dec)
+
+- **All ten, in the order of section 7,** and all pairs of section 3 that two people would set together. Page Curl's
+  Curl Size and Gloss stay alone. Checked against the same rule and also left alone: Particle's Swirl Turns and Build
+  Order (how often it turns, and from which end it is built: one is not chosen by the other). Kept: Particle's Gloss
+  Size and Light Direction (both shape the one highlight on a ball).
+- **Hex field in the Studio:** shown where the slider keeps 80 px, always in the colour picker.
+- **Transitions → Setup:** one list with two dots, "Available" and "In random", each column with its heading and its own
+  all and none. The second dot of a name that is not available is off and grey; what was chosen there comes back with
+  it. Nothing stored changes shape.
+- **Studio panels of a feature that is off:** a drawing first, for Extruded Spectrum and one other mode; no building. No
+  panel changes its place when a switch is flipped; it may only get lower or higher where it stands.
+- **Dots:** white stays white under the pointer, the ring gets stronger.
+- **Check box texts** were in another typeface than the labels beside them. The base sheet asked for it:
+  `_build_base_structural_styles` in `ui/settings_theme.py` had
+  `QCheckBox { font-family: 'Segoe UI'; font-size: 13px }`, carried over unchanged when `themes/dark.qss` was retired
+  (bb672397d, 14 Sep 2026) from the first dark sheet (3f31cc322, 5 Nov 2025), whose comment said the circle check box
+  "handles its own styling". The circle style never named a font, so the old rule came through. No document asks for it:
+  a leftover. One typeface now, named at the shared circle style, and the old rule is gone.
+- **"Authored Width" and "Authored Height"** get words a user would use, and true ones; stored names stay.
+- Units inside the spin box everywhere; Gmail's Position before Display; System Stats' Surface Material under
+  Appearance; Feeds' card opacity as a slider with exactly the stored value it had.
+- **Conditions:** no page opens slower (the five longest timed before and after in one quiet turn); each control stays
+  the same object with the same signal; keyboard order and screen reader names hold; no stored value, default or guard
+  changes. Looked at as well: a light theme, a borderless theme, a wide window (1900) and the open lists.
+
+## 10. How far it is built (23 Dec)
+
+- [~] Causes 2.1 to 2.7 at their shared owners (`ui/tabs/shared_styles.py`, `ui/widgets/bucket_tree.py`,
+  `ui/settings_control_columns.py`, `ui/settings_theme.py`, `ui/styled_popup.py`), with `add_pair_row`,
+  `add_check_columns`, `add_switch_row`, `add_font_row`, `add_row_note` and `fit_group_layout` as the only ways a page
+  puts two settings on one row.
+- [~] Gmail, Feeds and Transitions. "Authored Width" and "Authored Height" are "Card Width" and "Card Height": the
+  number is how wide or tall the card is until one of its sides is dragged in Edit Widget Layout; the square corners
+  scale the whole card and leave the number alone (`rendering/quick/custom_layout_owner.py`). The tooltip says so.
+- [ ] Clocks, Weather, Media, Reddit, Steam, System Stats, Volume OSD, General; Visualizers, Display, Accessibility, 3D
+  Quality, Guided Setup.
+- [ ] The Studio, and the drawing for panels of a feature that is off.
+- [ ] Opening times, keyboard order, a light and a borderless theme, a 1900 window, the open lists.

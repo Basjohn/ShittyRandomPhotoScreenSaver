@@ -449,6 +449,9 @@ class InteractionPage(Page):
         self.dashboard = is_dashboard_profile(settings)
         self.group = QButtonGroup(self)
         self.group.setExclusive(True)
+        ways = QHBoxLayout()          # in the two columns of the border choices below
+        ways.setSpacing(20)
+        self.body.addLayout(ways)
         for enabled, title, detail in (
             (False, "Typical Screensaver", "Hold Ctrl when you want to interact."),
             (True, "Keep interaction on", "Use widgets without holding Ctrl."),
@@ -457,7 +460,7 @@ class InteractionPage(Page):
             choice.setMinimumHeight(64)
             choice.toggled.connect(lambda checked, value=enabled: checked and self.settings.set("input.interaction_mode", value))
             self.group.addButton(choice, int(enabled))
-            self.body.addWidget(choice)
+            ways.addWidget(choice, 1)
         if self.dashboard:
             # Dashboard builds keep Interaction Mode always on (engine and Display tab agree).
             screensaver = self.group.button(0)

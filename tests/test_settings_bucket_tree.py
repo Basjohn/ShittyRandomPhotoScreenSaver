@@ -5,7 +5,7 @@ from PySide6.QtCore import QPoint, QCoreApplication, QEvent, Qt
 from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QSlider, QVBoxLayout, QWidget
 
 from ui.tabs.shared_styles import (
-    add_aligned_row_widget, apply_shared_label_style, build_bucket_toggle,
+    add_aligned_row_widget, add_check_columns, add_pair_row, apply_shared_label_style, build_bucket_toggle,
 )
 from tests._invisible_windows import keep_off_screen
 from ui.widgets.bucket_tree import BUCKET_CHILD_INDENT, BucketTreeBody
@@ -76,6 +76,39 @@ def test_nested_bucket_rails_stop_at_headers_and_visible_rows(qt_app):
         last.show()
         _settle(qt_app)
         assert _points(body)[-1] == _anchor(last, body)
+    finally:
+        host.close()
+        host.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
+def test_every_row_of_columns_gets_one_tick_and_no_tick_crosses_words(qt_app):
+    """Check boxes in columns are rows of their own; a pair is one row; a row that begins with explanatory words begins
+    there (the rail once ran through them to the control)."""
+    host = QWidget()
+    _parent, body, children = build_bucket_toggle(QVBoxLayout(host), "Parent", expanded=True)
+    grid = add_check_columns(children, 2)
+    boxes = [QCheckBox(name) for name in "abcde"]
+    for box in boxes:
+        grid.addWidget(box)
+    first, second = add_pair_row(children)
+    first_row, _content, first_label = add_aligned_row_widget(first, "One:")
+    _second_row, _content, _label = add_aligned_row_widget(second, "Other:")
+    words = QLabel("In words")
+    apply_shared_label_style(words, "ADV_HELPER_LABEL_STYLE")
+    row = QHBoxLayout()
+    row.addWidget(words)
+    row.addWidget(QCheckBox())
+    children.addLayout(row)
+    host.resize(900, 420)
+    keep_off_screen(host).show()
+    try:
+        _settle(qt_app)
+        starts = (*boxes[::2], first_label, words)
+        assert _points(body) == tuple(_anchor(widget, body) for widget in starts)
+        first_row.hide()                                   # its partner stays where it is, without a tick of its own
+        _settle(qt_app)
+        assert _points(body) == tuple(_anchor(widget, body) for widget in (*boxes[::2], words))
     finally:
         host.close()
         host.deleteLater()

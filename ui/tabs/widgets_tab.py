@@ -1776,6 +1776,8 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
                 else:
                     status_label.setText("")
                     status_label.setStyleSheet("")
+                # A line of its own under the row (``add_row_note``): no words, no line.
+                status_label.setVisible(bool(message))
         except Exception as e:
             logger.debug("Stack status update failed: %s", e, exc_info=True)
     

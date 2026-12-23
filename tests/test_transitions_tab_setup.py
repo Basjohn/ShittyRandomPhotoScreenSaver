@@ -3,7 +3,7 @@ from tests._invisible_windows import keep_off_screen  # real but never on screen
 import uuid
 
 import pytest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QPushButton
 
 from core.settings.capability_activation import is_transition_activated
 from core.settings.default_contract import require_canonical_default
@@ -79,12 +79,13 @@ def test_no_visible_dropdown_or_old_pool_checkbox(qapp, settings_manager, qtbot)
     assert not hasattr(tab, "pool_checkbox")
 
 
-def test_deactivate_transition_hides_pill_and_pool_row_and_persists(qapp, settings_manager, qtbot):
+def test_an_unavailable_transition_loses_its_pill_and_keeps_its_place_in_the_list(qapp, settings_manager, qtbot):
     tab = _make(qapp, settings_manager, qtbot)
     tab._activation_checkboxes["Burn"].setChecked(False)
 
     assert tab._nav_buttons["Burn"].isHidden() is True
-    assert tab._pool_checkboxes["Burn"].isHidden() is True
+    pooled = tab._pool_checkboxes["Burn"]
+    assert not pooled.isHidden() and not pooled.isEnabled() and not pooled.isChecked()
     cfg = settings_manager.get("transitions", {})
     assert is_transition_activated(cfg, "Burn") is False
     # Other transitions unaffected.
@@ -126,16 +127,54 @@ def test_use_random_toggles_random_always(qapp, settings_manager, qtbot):
     assert settings_manager.get("transitions", {}).get("random_always") is True
 
 
-def test_pool_membership_toggle_persists_and_only_activated_rows_shown(qapp, settings_manager, qtbot):
+@pytest.mark.parametrize("chosen", [True, False])
+def test_the_second_dot_is_off_while_unavailable_and_comes_back_as_chosen(qapp, settings_manager, qtbot, chosen):
+    tab = _make(qapp, settings_manager, qtbot)
+    pooled, available = tab._pool_checkboxes["Wipe"], tab._activation_checkboxes["Wipe"]
+    pooled.setChecked(chosen)
+    available.setChecked(False)
+    assert not pooled.isEnabled() and not pooled.isChecked()
+    assert settings_manager.get("transitions", {})["pool"]["Wipe"] is chosen, "the choice is stored as it was"
+    tab._load_settings()
+    assert not pooled.isChecked()
+    available.setChecked(True)
+    assert pooled.isEnabled() and pooled.isChecked() is chosen
+
+
+def test_all_and_none_of_a_column_change_what_can_be_chosen_in_it_only(qapp, settings_manager, qtbot):
+    tab = _make(qapp, settings_manager, qtbot)
+    tab._set_all_transition_activation(True)
+    tab._pool_checkboxes["Wipe"].setChecked(True)
+    tab._pool_checkboxes["Burn"].setChecked(False)
+    tab._activation_checkboxes["Wipe"].setChecked(False)
+    tab._activation_checkboxes["Burn"].setChecked(False)
+
+    def press(name):
+        next(b for b in tab._setup_page.findChildren(QPushButton) if b.accessibleName() == name).click()
+
+    def pool():
+        return dict(settings_manager.get("transitions", {})["pool"])
+
+    press("Put in Random: None")
+    assert {name for name, member in pool().items() if member} == {"Wipe"}, "an unavailable one keeps its choice"
+    press("Put in Random: All")
+    assert {name for name, member in pool().items() if not member} == {"Burn"}
+    before = pool()
+    press("Make Available: None")
+    press("Make Available: All")
+    assert pool() == before and all(box.isChecked() for box in tab._activation_checkboxes.values())
+
+
+def test_pool_membership_toggle_persists_and_only_activated_rows_can_be_chosen(qapp, settings_manager, qtbot):
     tab = _make(qapp, settings_manager, qtbot)
     tab._pool_checkboxes["Wipe"].setChecked(True)
     assert settings_manager.get("transitions", {}).get("pool", {}).get("Wipe") is True
     tab._pool_checkboxes["Wipe"].setChecked(False)
     assert settings_manager.get("transitions", {}).get("pool", {}).get("Wipe") is False
 
-    # Deactivating a transition hides it from the pool list.
+    # A transition that is not available cannot be chosen for the pool.
     tab._activation_checkboxes["Crossfade"].setChecked(False)
-    assert tab._pool_checkboxes["Crossfade"].isHidden() is True
+    assert tab._pool_checkboxes["Crossfade"].isEnabled() is False
 
 
 def test_selecting_transition_pill_sets_manual_type(qapp, settings_manager, qtbot):

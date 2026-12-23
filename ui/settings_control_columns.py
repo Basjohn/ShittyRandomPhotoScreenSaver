@@ -3,8 +3,10 @@
 One owner, run by the shared Settings style pass (``ui.widgets.control_shadow._style_scope``, which the typography
 adapter already shares): no tab names a spin box width. A spin box's *column* is read from the real layout it sits
 in: the nearest vertical box layout above it is the form column, each item of that layout is a row, and the Nth
-spin box of a row belongs to column N. Every spin box of a column gets the widest hint among them as its minimum
-width, so a column ends at one right edge and no box is ever squeezed below its own hint (value and suffix intact).
+spin box of a row belongs to column N. Both halves of a pair (``shared_styles.add_pair_row``) count from the first
+place, so the boxes of a pair are as wide as each other and as the boxes above and below. Every spin box of a column
+gets the widest hint among them as its minimum width, so a column ends at one right edge and no box is ever squeezed
+below its own hint (value and suffix intact).
 
 It runs when a scope is first styled and again for scopes that are built or shown later (the pass's existing
 one-shot lazy hook); it holds no state, timer, poll or per-frame filter.
@@ -17,23 +19,30 @@ _QWIDGETSIZE_MAX = 16777215
 _APPLIED = "settingsSpinColumnMinimum"
 
 
-def _spins_in_item(item: QLayoutItem) -> list[QAbstractSpinBox]:
-    """The spin boxes of one row item, in layout order (a row widget's own layout, or a nested layout)."""
+def _is_half(layout: QLayout | None) -> bool:
+    """Whether ``layout`` is one half of a pair: part of a row, never a form column of its own."""
+    return layout is not None and bool(layout.property("settingsPairHalf"))
+
+
+def _by_place(item: QLayoutItem) -> list[list[QAbstractSpinBox]]:
+    """The spin boxes of one row item by their place in the row, in layout order (a row widget's layout, or a nested
+    one). Either half of a pair counts from the first place, so its two boxes share one."""
     widget = item.widget()
-    if widget is not None:
-        if isinstance(widget, QAbstractSpinBox):
-            return [widget]
-        inner = widget.layout()
-        return _spins_in_layout(inner) if inner is not None else []
-    inner = item.layout()
-    return _spins_in_layout(inner) if inner is not None else []
-
-
-def _spins_in_layout(layout: QLayout) -> list[QAbstractSpinBox]:
-    found: list[QAbstractSpinBox] = []
-    for index in range(layout.count()):
-        found.extend(_spins_in_item(layout.itemAt(index)))
-    return found
+    if isinstance(widget, QAbstractSpinBox):
+        return [[widget]]
+    inner = widget.layout() if widget is not None else item.layout()
+    places: list[list[QAbstractSpinBox]] = []
+    for index in range(inner.count() if inner is not None else 0):
+        below = _by_place(inner.itemAt(index))
+        if not _is_half(inner.itemAt(index).layout()):
+            places.extend(below)
+            continue
+        for place, boxes in enumerate(below):
+            if place < len(places):
+                places[place].extend(boxes)
+            else:
+                places.append(boxes)
+    return places
 
 
 def _chain_to(layout: QLayout, target: QWidget) -> list[tuple[QLayout, int]] | None:
@@ -63,20 +72,17 @@ def spin_column(spin: QAbstractSpinBox) -> list[QAbstractSpinBox]:
         top = parent.layout()
         chain = _chain_to(top, held) if top is not None else None
         if chain is not None:
-            # The nearest vertical box layout above the spin is the form column; the item below it is its row.
+            # The nearest vertical box layout above the spin (a pair's half is part of a row, not a column) is the form
+            # column; the item below it is its row.
             for layout, row_index in reversed(chain):
-                if isinstance(layout, QBoxLayout) and layout.direction() in (
+                if isinstance(layout, QBoxLayout) and not _is_half(layout) and layout.direction() in (
                         QBoxLayout.Direction.TopToBottom, QBoxLayout.Direction.BottomToTop):
-                    row_spins = _spins_in_item(layout.itemAt(row_index))
-                    if spin not in row_spins:
+                    column = next((place for place, boxes in enumerate(_by_place(layout.itemAt(row_index)))
+                                   if spin in boxes), None)
+                    if column is None:
                         return [spin]
-                    column = row_spins.index(spin)
-                    members = []
-                    for other in range(layout.count()):
-                        spins = _spins_in_item(layout.itemAt(other))
-                        if column < len(spins):
-                            members.append(spins[column])
-                    return members or [spin]
+                    rows = [_by_place(layout.itemAt(other)) for other in range(layout.count())]
+                    return [box for row in rows if column < len(row) for box in row[column]]
         if parent.isWindow():
             return [spin]
         held = parent                                # no vertical layout at this level: climb to the row's host

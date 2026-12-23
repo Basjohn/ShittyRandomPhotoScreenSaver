@@ -8,10 +8,11 @@ default value.
 from __future__ import annotations
 
 import pytest
-from PySide6.QtCore import QCoreApplication, QEvent, Qt
+from PySide6.QtCore import QCoreApplication, QEvent, QPoint, Qt
 from PySide6.QtGui import QFont, QIcon, QPixmap
 from PySide6.QtWidgets import (
-    QAbstractSpinBox, QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel, QSizePolicy, QSpinBox, QWidget,
+    QAbstractSpinBox, QCheckBox, QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel, QSizePolicy, QSpinBox, QVBoxLayout,
+    QWidget,
 )
 
 from tests._invisible_windows import keep_off_screen
@@ -389,6 +390,15 @@ def _alignment_offenders(dialog) -> list[str]:
         spin.ensurePolished()
         if spin.alignment() & Qt.AlignmentFlag.AlignHCenter:
             offenders.append(f"{type(spin).__name__} centred (page {_page_of(spin)})")
+    # What stands in the first half of a pair fits there: a wider one pushes its partner out of the page's column.
+    halves = [half for half in dialog.findChildren(QVBoxLayout) if half.property("settingsPairHalf")]
+    assert halves
+    for half in halves:
+        pair = half.parent()
+        most = shared_styles.PAIR_FIRST_WIDTH + shared_styles.PAIR_SPACING
+        if pair.itemAtPosition(0, 0).layout() is half and half.minimumSize().width() > most:
+            page = _page_of(half.parentWidget())
+            offenders.append(f"first half of a pair takes {half.minimumSize().width()} px (page {page})")
     # A colour row's label is the form row label every other row has: another style is another size and start.
     labels = [label for label in map(_row_label, dialog.findChildren(ColorSwatchButton)) if label is not None]
     assert labels
@@ -466,3 +476,122 @@ def test_the_whole_dialog_guard_reaches_a_lazily_built_page(tmp_path):
         QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
         QCoreApplication.processEvents()
         assert manager.flush(timeout=5.0)
+
+
+def _left(widget, host) -> int:
+    return widget.mapTo(host, QPoint(0, 0)).x()
+
+
+def _pairs_host(qt_app, width=1100):
+    host = QWidget()
+    shared_styles.bind_shared_styles(host, "SPINBOX_STYLE", "COMBOBOX_STYLE", "CIRCLE_CHECKBOX_STYLE")
+    rows = QVBoxLayout(host)
+    host.resize(width, 420)
+    keep_off_screen(host)
+    return host, rows
+
+
+def _row(half, text, control):
+    row, label = shared_styles.add_aligned_row(half, text)
+    row.addWidget(control)
+    row.addStretch()
+    return label
+
+
+def test_the_second_halves_of_pairs_start_at_one_place_whatever_stands_before_them(qt_app):
+    """Boxes of any kind, a bare check box and a hidden partner in the first half: the second never moves, and in a
+    wider window the two do not drift apart."""
+    host, rows = _pairs_host(qt_app)
+    seconds, firsts = [], []
+    for control in (QSpinBox(), StyledComboBox(size_variant="hero"), QCheckBox("On")):
+        control.setProperty("circleIndicator", isinstance(control, QCheckBox))
+        first, second = shared_styles.add_pair_row(rows)
+        if isinstance(control, QCheckBox):
+            first.addWidget(control)
+            firsts.append(control)
+        else:
+            firsts.append(_row(first, "One:", control))
+        seconds.append(_row(second, "Other:", QSpinBox()))
+    checks = shared_styles.add_check_columns(rows, 2)
+    boxes = [QCheckBox(name) for name in "abc"]
+    for box in boxes:
+        box.setProperty("circleIndicator", True)
+        checks.addWidget(box)
+    host.show()
+    try:
+        _pump(qt_app)
+        starts = {_left(widget, host) for widget in (*seconds, boxes[1])}
+        assert len(starts) == 1 and len({_left(widget, host) for widget in (*firsts, boxes[0], boxes[2])}) == 1
+        firsts[0].parentWidget().hide()
+        _pump(qt_app)
+        assert {_left(widget, host) for widget in seconds} == starts
+        host.resize(1700, 420)
+        _pump(qt_app)
+        assert {_left(widget, host) for widget in (*seconds, boxes[1])} == starts
+    finally:
+        _close(host)
+
+
+def test_a_pair_with_both_halves_hidden_takes_no_height(qt_app):
+    host, rows = _pairs_host(qt_app)
+    first, second = shared_styles.add_pair_row(rows)
+    labels = [_row(first, "One:", QSpinBox()), _row(second, "Other:", QSpinBox())]
+    host.show()
+    try:
+        _pump(qt_app)
+        assert rows.itemAt(0).sizeHint().height() > 0
+        for label in labels:
+            label.parentWidget().hide()
+        _pump(qt_app)
+        assert rows.itemAt(0).sizeHint().height() == 0
+    finally:
+        _close(host)
+
+
+def test_a_rows_note_never_widens_the_page_and_takes_no_room_while_hidden(qt_app):
+    """"Conflicts with ..." grows with the number of widgets on one corner: beside its box it pushed the page wider than
+    its window."""
+    host, rows = _pairs_host(qt_app, width=600)
+    _row(rows, "Position:", StyledComboBox())
+    note = QLabel()
+    shared_styles.add_row_note(rows, note)
+    rows.addStretch()
+    host.show()
+    try:
+        _pump(qt_app)
+        bare = host.minimumSizeHint()
+        note.setText("Conflicts with " + ", ".join(["Another Widget"] * 20))
+        _pump(qt_app)
+        assert host.minimumSizeHint() == bare                   # hidden: neither wider nor higher
+        note.show()
+        _pump(qt_app)
+        assert host.minimumSizeHint().width() == bare.width()
+        assert note.height() > 2 * note.fontMetrics().height()  # it wrapped instead
+        assert _left(note, host) + note.width() <= host.width()
+    finally:
+        _close(host)
+
+
+def test_check_box_words_are_set_like_the_labels_beside_them(qt_app):
+    """One typeface on a page: the base sheet once gave check boxes Windows' own."""
+    from ui.settings_theme_runtime import get_active_settings_theme
+    from ui.settings_theme import _build_settings_root_stylesheet
+
+    host, rows = _pairs_host(qt_app)
+    label = _row(rows, "Font:", QSpinBox())
+    check = QCheckBox("Show Sender Name")
+    check.setProperty("circleIndicator", True)
+    rows.addWidget(check)
+    outer = QWidget()
+    outer.setStyleSheet(_build_settings_root_stylesheet(get_active_settings_theme()))
+    QVBoxLayout(outer).addWidget(host)
+    keep_off_screen(outer)
+    outer.show()
+    try:
+        _pump(qt_app)
+        words, beside = check.font(), label.font()
+        assert words.families()[:1] == beside.families()[:1]
+        assert (words.pixelSize(), words.weight()) == (beside.pixelSize(), beside.weight())
+        assert _left(check, host) == _left(label, host)
+    finally:
+        _close(outer)

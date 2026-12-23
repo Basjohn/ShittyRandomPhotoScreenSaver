@@ -11,7 +11,7 @@ from collections.abc import Mapping
 from typing import Optional
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel,
-    QCheckBox, QGroupBox, QScrollArea, QPushButton, QButtonGroup,
+    QCheckBox, QGridLayout, QGroupBox, QScrollArea, QButtonGroup,
     QSpinBox, QDoubleSpinBox,
 )
 from PySide6.QtCore import Signal, Qt
@@ -52,9 +52,14 @@ from ui.styled_popup import ColorSwatchButton, StyledColorPicker
 from ui.widgets import StyledComboBox
 from ui.flow_layout import FlowContainer
 from ui.widgets.nav_pill import NavPill
+from ui.widgets.outlined_button import OutlinedButton
 from ui.widgets.visual_controls import DirectionChoiceMapper
 
-_MODULE_ROW_MIN_WIDTH = 220
+#: The setup list's two columns: the name with its dot, and the dot under "In random", close to its name and well away
+#: from the next block. With the space between them they are a pair's first half, so the second block stands under the
+#: second pair of buttons.
+_MODULE_NAME_WIDTH = 236
+_MODULE_POOL_WIDTH = shared_styles.PAIR_FIRST_WIDTH - shared_styles.PAIR_SPACING - _MODULE_NAME_WIDTH
 
 logger = get_logger(__name__)
 
@@ -215,16 +220,12 @@ class TransitionsTab(QWidget):
             pool = cfg.get("pool", canonical_pool)
             if not isinstance(pool, dict):
                 pool = canonical_pool
-            for name, cb in getattr(self, "_pool_checkboxes", {}).items():
+            for name in getattr(self, "_pool_checkboxes", {}):
                 default_enabled = bool(canonical_pool[name])
                 desired = bool(SettingsManager.to_bool(
                     pool.get(name, default_enabled), default_enabled
                 ))
-                if cb.isChecked() != desired:
-                    cb.blockSignals(True)
-                    cb.setChecked(desired)
-                    cb.blockSignals(False)
-                self._pool_by_type[name] = desired
+                self._pool_by_type[name] = desired     # shown by _apply_transition_pill_visibility below
             default_random = bool(_transition_default("random_always"))
             use_random = SettingsManager.to_bool(
                 cfg.get("random_always", default_random), default_random
@@ -312,7 +313,7 @@ class TransitionsTab(QWidget):
         self._load_settings()
         logger.debug("[TRANSITIONS_TAB] Reloaded from settings")
     
-    _VALUE_LABEL_WIDTH = 72
+    _VALUE_LABEL_WIDTH = 86   # "15000 ms": every slider of the page ends at one place
 
     def _aligned_row_widget(self, parent_layout, label_text, *, wrap: bool = True):
         row_widget, content, _ = shared_add_aligned_row_widget(
@@ -400,12 +401,11 @@ class TransitionsTab(QWidget):
             _add_nav_pill(name, name)
         layout.addWidget(nav_container)
 
-        # Duration group (slider: short → long)
-        duration_group = QGroupBox("Timing")
+        # How long it takes and, for a directional transition, which way it goes: one box (slider: short → long)
+        self._timing_group = duration_group = QGroupBox("Timing")
         _style_group_box(duration_group)
-        duration_layout = QVBoxLayout(duration_group)
-        duration_layout.setContentsMargins(0, 12, 0, 0)
-        duration_layout.setSpacing(12)
+        duration_layout = shared_styles.fit_group_layout(
+            QVBoxLayout(duration_group), spacing=shared_styles.BUCKET_ROW_SPACING)
         duration_row = _aligned_row(duration_layout, "Duration (Short → Long):")
         self.duration_slider = _TransitionDurationSlider(self)
         self.duration_slider.setRange(100, 15000)  # store milliseconds directly (15s max)
@@ -417,19 +417,10 @@ class TransitionsTab(QWidget):
         self.duration_slider.valueCommitted.connect(self._save_settings)
         duration_row.addWidget(self.duration_slider, 1)
         self.duration_value_label = _add_value_label(
-            duration_row, f"{initial_duration} ms", width=86
+            duration_row, f"{initial_duration} ms"
         )
-        duration_row.addStretch()
-        layout.addWidget(duration_group)
-        
-        # Direction group (for directional transitions)
-        self.direction_group = QGroupBox("Direction")
-        _style_group_box(self.direction_group)
-        direction_layout = QVBoxLayout(self.direction_group)
-        direction_layout.setContentsMargins(0, 12, 0, 0)
-        direction_layout.setSpacing(12)
-        
-        direction_row = _aligned_row(direction_layout, "Direction:")
+
+        self.direction_row, direction_row = _aligned_row_widget(duration_layout, "Direction:")
         self.direction_combo = StyledComboBox()
         # Items are populated dynamically per transition in _update_specific_settings()
         self.direction_combo.currentTextChanged.connect(self._save_settings)
@@ -438,28 +429,24 @@ class TransitionsTab(QWidget):
         self.direction_mapper.setToolTip("Choose a compass direction. Random and centre choices stay in the list.")
         direction_row.addWidget(self.direction_mapper)
         direction_row.addStretch()
-        
-        layout.addWidget(self.direction_group)
 
-        # Host for lazily-built per-transition specific settings groups. The
+        # Host for the Timing box and the lazily-built per-transition specific
+        # settings groups (one host, so their edges are one line). The
         # groups themselves are built on demand (see _ensure_transition_page),
         # not eagerly here, so a deactivated transition is never constructed.
         self._specific_group_host = QWidget()
         self._specific_group_host_layout = QVBoxLayout(self._specific_group_host)
         self._specific_group_host_layout.setContentsMargins(0, 0, 0, 0)
         self._specific_group_host_layout.setSpacing(20)
+        self._specific_group_host_layout.addWidget(duration_group)
         layout.addWidget(self._specific_group_host)
         self._built_transition_pages: set[str] = set()
         self._transition_page_attr_names: dict[str, set[str]] = {}
 
-        # Shared groups toggled as a set against the SETUP page. Per-transition
-        # specific groups live inside self._specific_group_host and are shown
-        # individually by _update_specific_settings once built.
-        self._transition_setting_groups = [
-            duration_group,
-            self.direction_group,
-            self._specific_group_host,
-        ]
+        # Toggled as a set against the SETUP page. Per-transition specific groups
+        # live inside self._specific_group_host and are shown individually by
+        # _update_specific_settings once built.
+        self._transition_setting_groups = [self._specific_group_host]
 
         # SETUP page (activation + Use Random + effective random pool).
         self._setup_page = self._build_setup_page()
@@ -500,74 +487,64 @@ class TransitionsTab(QWidget):
         page_layout.setContentsMargins(0, 0, 0, 0)
         page_layout.setSpacing(16)
 
-        # Activation module list — a responsive grid that gains columns with width.
-        activation_group = QGroupBox("Transition Modules")
-        style_group_box(activation_group)
-        activation_layout = QVBoxLayout(activation_group)
-        activation_layout.setContentsMargins(0, 12, 0, 0)
-        activation_layout.setSpacing(8)
+        group = QGroupBox("Transition Modules")
+        style_group_box(group)
+        rows = shared_styles.fit_group_layout(QVBoxLayout(group), spacing=shared_styles.BUCKET_ROW_SPACING)
 
-        activation_grid_host = FlowContainer(h_spacing=18, v_spacing=8, uniform_cells=True)
+        self._use_random_checkbox = QCheckBox("Use Random Transitions")
+        self._use_random_checkbox.setProperty("circleIndicator", True)
+        self._use_random_checkbox.toggled.connect(self._on_use_random_toggled)
+        rows.addWidget(self._use_random_checkbox)
+
+        # One list for both questions, and what sets a whole column: which transitions there are, and which of those
+        # Random picks from.
+        available_half, random_half = shared_styles.add_pair_row(rows)
+        for half, words, setter in ((available_half, "Make Available", self._set_all_transition_activation),
+                                    (random_half, "Put in Random", self._set_all_pool_membership)):
+            row = self._aligned_row(half, f"{words}:")
+            for label, wanted in (("All", True), ("None", False)):
+                button = OutlinedButton(label, role="secondary")
+                button.setAccessibleName(f"{words}: {label}")
+                button.clicked.connect(lambda _checked=False, apply=setter, value=wanted: apply(value))
+                row.addWidget(button)
+            row.addStretch()
+
+        # Two blocks side by side, each read downwards; the second starts where a pair's second half starts.
+        table = QGridLayout()
+        table.setContentsMargins(0, 0, 0, 0)
+        table.setHorizontalSpacing(shared_styles.PAIR_SPACING)
+        table.setVerticalSpacing(0)
+        per_block = (len(_TRANSITION_SETTING_NAMES) + 1) // 2
         self._activation_checkboxes = {}
-        for name in _TRANSITION_SETTING_NAMES:
+        self._pool_checkboxes = {}
+        for index, name in enumerate(_TRANSITION_SETTING_NAMES):
+            block, line = divmod(index, per_block)
+            if line == 0:
+                for column, words in enumerate(("Available", "In Random")):
+                    heading = QLabel(words)
+                    shared_styles.apply_shared_label_style(heading, "LIST_HEADING_STYLE")
+                    table.addWidget(heading, 0, block * 2 + column)
+                table.setColumnMinimumWidth(block * 2, _MODULE_NAME_WIDTH)
+                table.setColumnMinimumWidth(block * 2 + 1, _MODULE_POOL_WIDTH)
             row = QCheckBox(name)
             row.setProperty("circleIndicator", True)
-            row.setMinimumWidth(_MODULE_ROW_MIN_WIDTH)
             row.setChecked(True)
             row.toggled.connect(
                 lambda checked, n=name: self._on_transition_activation_toggled(n, checked)
             )
             self._activation_checkboxes[name] = row
-            activation_grid_host.addWidget(row)
-        activation_layout.addWidget(activation_grid_host)
-
-        # Enable/Disable All in a wrapping flow so they stay reachable at any width.
-        action_host = FlowContainer(h_spacing=10, v_spacing=8)
-        enable_all = QPushButton("Enable All")
-        disable_all = QPushButton("Disable All")
-        shared_styles.bind_shared_styles(
-            enable_all, "TRANSITION_SETUP_ACTION_STYLE", base_style=""
-        )
-        shared_styles.bind_shared_styles(
-            disable_all, "TRANSITION_SETUP_ACTION_STYLE", base_style=""
-        )
-        enable_all.clicked.connect(lambda: self._set_all_transition_activation(True))
-        disable_all.clicked.connect(lambda: self._set_all_transition_activation(False))
-        action_host.addWidget(enable_all)
-        action_host.addWidget(disable_all)
-        activation_layout.addWidget(action_host)
-        page_layout.addWidget(activation_group)
-
-        # Random mode + effective pool.
-        random_group = QGroupBox("Random Transitions")
-        style_group_box(random_group)
-        random_layout = QVBoxLayout(random_group)
-        random_layout.setContentsMargins(0, 12, 0, 0)
-        random_layout.setSpacing(8)
-
-        self._use_random_checkbox = QCheckBox("Use Random Transitions")
-        self._use_random_checkbox.setProperty("circleIndicator", True)
-        self._use_random_checkbox.toggled.connect(self._on_use_random_toggled)
-        random_layout.addWidget(self._use_random_checkbox)
-
-        pool_label = QLabel("Random Pool")
-        shared_styles.apply_shared_label_style(pool_label, "PAGE_TITLE_STYLE")
-        random_layout.addWidget(pool_label)
-
-        pool_grid_host = FlowContainer(h_spacing=18, v_spacing=8, uniform_cells=True)
-        self._pool_checkboxes = {}
-        for name in _TRANSITION_SETTING_NAMES:
-            row = QCheckBox(name)
-            row.setProperty("circleIndicator", True)
-            row.setMinimumWidth(_MODULE_ROW_MIN_WIDTH)
-            row.toggled.connect(
+            table.addWidget(row, line + 1, block * 2)
+            pooled = QCheckBox()
+            pooled.setProperty("circleIndicator", True)
+            pooled.setAccessibleName(f"{name}: in random")
+            pooled.toggled.connect(
                 lambda checked, n=name: self._on_pool_membership_toggled(n, checked)
             )
-            self._pool_checkboxes[name] = row
-            pool_grid_host.addWidget(row)
-        random_layout.addWidget(pool_grid_host)
-
-        page_layout.addWidget(random_group)
+            self._pool_checkboxes[name] = pooled
+            table.addWidget(pooled, line + 1, block * 2 + 1)
+        table.setColumnStretch(4, 1)
+        rows.addLayout(table)
+        page_layout.addWidget(group)
         return page
 
     # ---- Lazy per-transition settings pages -------------------------------
@@ -760,10 +737,8 @@ class TransitionsTab(QWidget):
         group = QGroupBox(spec.page_title)
         self._style_group_box(group)
         setattr(self, f"{spec.section}_group", group)
-        layout = QVBoxLayout(group)
-        layout.setContentsMargins(0, 12, 0, 0)
-        for control in spec.controls:
-            self._build_control(layout, spec, control)
+        layout = shared_styles.fit_group_layout(QVBoxLayout(group), spacing=shared_styles.BUCKET_ROW_SPACING)
+        self._build_rows(layout, spec, spec.controls)
         self._build_advanced(layout, spec)
         self._sync_enabled_controls(spec)
         self._specific_group_host_layout.addWidget(group)
@@ -783,8 +758,14 @@ class TransitionsTab(QWidget):
         toggle.setToolTip("Quality and optional effects for this transition.")
         setattr(self, f"{spec.section}_advanced_toggle", toggle)
         setattr(self, f"{spec.section}_advanced_body", body)
-        for control in spec.advanced:
-            self._build_control(advanced, spec, control)
+        self._build_rows(advanced, spec, spec.advanced)
+
+    def _build_rows(self, layout, spec: TransitionSettings, controls) -> None:
+        """The declared controls in their rows: a pair stands side by side, any other control alone."""
+        for row in spec.rows(controls):
+            hosts = shared_styles.add_pair_row(layout) if len(row) == 2 else (layout,)
+            for host, control in zip(hosts, row):
+                self._build_control(host, spec, control)
 
     def _build_control(self, layout, spec: TransitionSettings, control) -> QWidget:
         """Build one declared control in its own row, showing the canonical default until hydrated."""
@@ -803,7 +784,7 @@ class TransitionsTab(QWidget):
             widget.setValue(control.admit(default, default))
             widget.valueChanged.connect(self._save_settings)
         elif isinstance(control, Toggle):
-            row = self._aligned_row(layout, "", wrap=False)
+            row = layout     # its words are its label: it begins where the labels begin, on every page
             widget = QCheckBox(control.label)
             widget.setProperty("circleIndicator", True)
             widget.setChecked(control.admit(default, default))
@@ -821,12 +802,12 @@ class TransitionsTab(QWidget):
             row = self._aligned_row(layout, control.label)
             widget = ColorSwatchButton(title=control.title, show_alpha=False, auto_picker=False)
             widget.set_color(QColor(*control.admit(default, default)))
-            widget.setFixedSize(60, 24)
             widget.clicked.connect(lambda _checked=False, s=spec, c=control: self._pick_control_colour(s, c))
         if control.tooltip:
             widget.setToolTip(control.tooltip)
         row.addWidget(widget)
-        row.addStretch()
+        if row is not layout:
+            row.addStretch()
         setattr(self, widget_attr(spec.section, control), widget)
         return widget
 
@@ -990,15 +971,14 @@ class TransitionsTab(QWidget):
         spec = transition_settings("blinds")
         self.blinds_group = QGroupBox(spec.page_title)
         self._style_group_box(self.blinds_group)
-        blinds_layout = QVBoxLayout(self.blinds_group)
-        blinds_layout.setContentsMargins(0, 12, 0, 0)
+        blinds_layout = shared_styles.fit_group_layout(
+            QVBoxLayout(self.blinds_group), spacing=shared_styles.BUCKET_ROW_SPACING)
         self._build_control(blinds_layout, spec, spec.control("style"))
         self.blinds_style_combo.currentTextChanged.connect(self._sync_blinds_style)
         self._build_control(blinds_layout, spec, spec.control("direction"))
 
         self.blinds_flat_box = QWidget()
-        flat_layout = QVBoxLayout(self.blinds_flat_box)
-        flat_layout.setContentsMargins(0, 0, 0, 0)
+        flat_layout = shared_styles.fit_nested_rows(QVBoxLayout(self.blinds_flat_box))
         blinds_layout.addWidget(self.blinds_flat_box)
         blinds_feather_row = self._aligned_row(flat_layout, "Edge Softness:")
         self.blinds_feather_slider = NoWheelSlider(Qt.Orientation.Horizontal)
@@ -1009,11 +989,9 @@ class TransitionsTab(QWidget):
         self.blinds_feather_slider.valueCommitted.connect(self._save_settings)
         blinds_feather_row.addWidget(self.blinds_feather_slider, 1)
         self.blinds_feather_label = self._add_value_label(blinds_feather_row, "2")
-        blinds_feather_row.addStretch()
 
         self.blinds_slats_box = QWidget()
-        slats_layout = QVBoxLayout(self.blinds_slats_box)
-        slats_layout.setContentsMargins(0, 0, 0, 0)
+        slats_layout = shared_styles.fit_nested_rows(QVBoxLayout(self.blinds_slats_box))
         blinds_layout.addWidget(self.blinds_slats_box)
         self._build_control(slats_layout, spec, spec.control("slats"))
         self._build_control(slats_layout, spec, spec.control("gloss"))
@@ -1026,10 +1004,11 @@ class TransitionsTab(QWidget):
         _aligned_row = self._aligned_row
         self.particle_group = QGroupBox("Particle Settings")
         self._style_group_box(self.particle_group)
-        particle_layout = QVBoxLayout(self.particle_group)
-        particle_layout.setContentsMargins(0, 12, 0, 0)
+        particle_layout = shared_styles.fit_group_layout(
+            QVBoxLayout(self.particle_group), spacing=shared_styles.BUCKET_ROW_SPACING)
 
-        particle_mode_row = _aligned_row(particle_layout, "Mode:")
+        mode_half, direction_half = shared_styles.add_pair_row(particle_layout)
+        particle_mode_row = _aligned_row(mode_half, "Mode:")
         self.particle_mode_combo = StyledComboBox(size_variant="compact")
         self.particle_mode_combo.addItems(["Directional", "Swirl", "Converge", "Random"])
         self.particle_mode_combo.currentIndexChanged.connect(self._on_particle_mode_changed)
@@ -1037,7 +1016,7 @@ class TransitionsTab(QWidget):
         particle_mode_row.addWidget(self.particle_mode_combo)
         particle_mode_row.addStretch()
 
-        particle_direction_row = _aligned_row(particle_layout, "Direction:")
+        particle_direction_row = _aligned_row(direction_half, "Direction:")
         self.particle_direction_combo = StyledComboBox(size_variant="compact")
         self.particle_direction_combo.addItems([
             "Left to Right",
@@ -1059,39 +1038,33 @@ class TransitionsTab(QWidget):
         particle_radius_row.addWidget(self.particle_radius_spin)
         particle_radius_row.addStretch()
 
-        particle_trail_row = _aligned_row(particle_layout, "", wrap=False)
+        looks = shared_styles.add_check_columns(particle_layout)
         self.particle_trail_check = QCheckBox("Motion Trail")
         self.particle_trail_check.setProperty("circleIndicator", True)
         self.particle_trail_check.setChecked(float(_transition_default("particle.trail_strength")) > 0.01)
         self.particle_trail_check.stateChanged.connect(self._save_settings)
-        particle_trail_row.addWidget(self.particle_trail_check)
-        particle_trail_row.addStretch()
+        looks.addWidget(self.particle_trail_check)
 
-        particle_3d_row = _aligned_row(particle_layout, "", wrap=False)
         self.particle_3d_check = QCheckBox("3D Ball Shading")
         self.particle_3d_check.setProperty("circleIndicator", True)
         self.particle_3d_check.setChecked(bool(_transition_default("particle.use_3d_shading")))
         self.particle_3d_check.stateChanged.connect(self._save_settings)
-        particle_3d_row.addWidget(self.particle_3d_check)
-        particle_3d_row.addStretch()
+        looks.addWidget(self.particle_3d_check)
 
-        particle_texture_row = _aligned_row(particle_layout, "", wrap=False)
         self.particle_texture_check = QCheckBox("Map Image to Particles")
         self.particle_texture_check.setProperty("circleIndicator", True)
         self.particle_texture_check.setChecked(bool(_transition_default("particle.texture_mapping")))
         self.particle_texture_check.stateChanged.connect(self._save_settings)
-        particle_texture_row.addWidget(self.particle_texture_check)
-        particle_texture_row.addStretch()
+        looks.addWidget(self.particle_texture_check)
 
-        particle_wobble_row = _aligned_row(particle_layout, "", wrap=False)
         self.particle_wobble_check = QCheckBox("Wobble on Arrival")
         self.particle_wobble_check.setProperty("circleIndicator", True)
         self.particle_wobble_check.setChecked(bool(_transition_default("particle.wobble")))
         self.particle_wobble_check.stateChanged.connect(self._save_settings)
-        particle_wobble_row.addWidget(self.particle_wobble_check)
-        particle_wobble_row.addStretch()
+        looks.addWidget(self.particle_wobble_check)
 
-        particle_gloss_row = _aligned_row(particle_layout, "Gloss Size:")
+        gloss_half, light_half = shared_styles.add_pair_row(particle_layout)     # both shape the one highlight on a ball
+        particle_gloss_row = _aligned_row(gloss_half, "Gloss Size:")
         self.particle_gloss_spin = QSpinBox()
         self.particle_gloss_spin.setRange(*_spin_range(_particle.control("gloss_size")))
         self.particle_gloss_spin.setValue(int(round(float(_transition_default("particle.gloss_size")))))
@@ -1099,7 +1072,7 @@ class TransitionsTab(QWidget):
         particle_gloss_row.addWidget(self.particle_gloss_spin)
         particle_gloss_row.addStretch()
 
-        particle_light_row = _aligned_row(particle_layout, "Light Direction:")
+        particle_light_row = _aligned_row(light_half, "Light Direction:")
         self.particle_light_combo = StyledComboBox(size_variant="compact")
         self.particle_light_combo.addItems([
             "NW",
@@ -1141,8 +1114,8 @@ class TransitionsTab(QWidget):
         _aligned_row = self._aligned_row
         self.burn_group = QGroupBox("Burn Settings")
         self._style_group_box(self.burn_group)
-        burn_layout = QVBoxLayout(self.burn_group)
-        burn_layout.setContentsMargins(0, 12, 0, 0)
+        burn_layout = shared_styles.fit_group_layout(
+            QVBoxLayout(self.burn_group), spacing=shared_styles.BUCKET_ROW_SPACING)
 
         burn_dir_row = _aligned_row(burn_layout, "Direction:")
         self.burn_direction_combo = StyledComboBox(size_variant="compact")
@@ -1174,7 +1147,15 @@ class TransitionsTab(QWidget):
             lambda v: self.burn_jaggedness_label.setText(f"{v}%")
         )
 
-        burn_glow_row = _aligned_row(burn_layout, "Glow Intensity:")
+        burn_glow_row = _aligned_row(burn_layout, "Glow:")
+        self.burn_glow_color_btn = ColorSwatchButton(
+            title="Choose Burn Glow Colour", show_alpha=True, auto_picker=False
+        )
+        self._burn_glow_color = QColor(*_transition_default("burn.glow_color"))
+        self._apply_burn_glow_color_btn()
+        self.burn_glow_color_btn.setToolTip("Primary glow colour on the burning edge")
+        self.burn_glow_color_btn.clicked.connect(self._pick_burn_glow_color)
+        burn_glow_row.addWidget(self.burn_glow_color_btn)
         self.burn_glow_intensity_slider = NoWheelSlider(Qt.Orientation.Horizontal)
         self.burn_glow_intensity_slider.setRange(*_percent_range(transition_settings("burn").control("glow_intensity")))
         burn_glow_default = int(round(float(_transition_default("burn.glow_intensity")) * 100.0))
@@ -1204,25 +1185,12 @@ class TransitionsTab(QWidget):
             lambda v: self.burn_char_width_label.setText(f"{v}%")
         )
 
-        burn_color_row = _aligned_row(burn_layout, "Glow Colour:")
-        self.burn_glow_color_btn = ColorSwatchButton(
-            title="Choose Burn Glow Colour", show_alpha=True, auto_picker=False
-        )
-        self._burn_glow_color = QColor(*_transition_default("burn.glow_color"))
-        self._apply_burn_glow_color_btn()
-        self.burn_glow_color_btn.setFixedSize(60, 24)
-        self.burn_glow_color_btn.setToolTip("Primary glow colour on the burning edge")
-        self.burn_glow_color_btn.clicked.connect(self._pick_burn_glow_color)
-        burn_color_row.addWidget(self.burn_glow_color_btn)
-        burn_color_row.addStretch()
-
         burn_ember_color_row = _aligned_row(burn_layout, "Ember Colour:")
         self.burn_ember_color_btn = ColorSwatchButton(
             title="Choose Burn Ember Colour", show_alpha=True, auto_picker=False
         )
         self._burn_ember_color = QColor(*_transition_default("burn.ember_color"))
         self._apply_burn_ember_color_btn()
-        self.burn_ember_color_btn.setFixedSize(60, 24)
         self.burn_ember_color_btn.setToolTip(
             "Secondary ember/char colour behind the burn front"
         )
@@ -1230,69 +1198,58 @@ class TransitionsTab(QWidget):
         burn_ember_color_row.addWidget(self.burn_ember_color_btn)
         burn_ember_color_row.addStretch()
 
-        burn_smoke_row = _aligned_row(burn_layout, "", wrap=False)
         self.burn_smoke_check = QCheckBox("Sparks")
         self.burn_smoke_check.setProperty("circleIndicator", True)
         self.burn_smoke_check.setChecked(bool(_transition_default("burn.smoke_enabled")))
         self.burn_smoke_check.setToolTip("Enable bright sparks flying off the burn front")
         self.burn_smoke_check.stateChanged.connect(self._save_settings)
-        burn_smoke_row.addWidget(self.burn_smoke_check)
-        burn_smoke_row.addStretch()
-
-        burn_smoke_density_row = _aligned_row(burn_layout, "Spark Intensity:")
+        burn_smoke_row = shared_styles.add_switch_row(burn_layout, self.burn_smoke_check)
         self.burn_smoke_density_slider = NoWheelSlider(Qt.Orientation.Horizontal)
         self.burn_smoke_density_slider.setRange(*_percent_range(transition_settings("burn").control("smoke_density")))
         burn_smoke_density_default = int(round(float(_transition_default("burn.smoke_density")) * 100.0))
         self.burn_smoke_density_slider.setValue(burn_smoke_density_default)
         self.burn_smoke_density_slider.valueCommitted.connect(self._save_settings)
-        burn_smoke_density_row.addWidget(self.burn_smoke_density_slider, 1)
+        burn_smoke_row.addWidget(self.burn_smoke_density_slider, 1)
         self.burn_smoke_density_label = self._add_value_label(
-            burn_smoke_density_row, f"{burn_smoke_density_default}%"
+            burn_smoke_row, f"{burn_smoke_density_default}%"
         )
         self.burn_smoke_density_slider.valueChanged.connect(
             lambda v: self.burn_smoke_density_label.setText(f"{v}%")
         )
 
-        burn_ash_row = _aligned_row(burn_layout, "", wrap=False)
         self.burn_ash_check = QCheckBox("Ash Particles")
         self.burn_ash_check.setProperty("circleIndicator", True)
         self.burn_ash_check.setChecked(bool(_transition_default("burn.ash_enabled")))
         self.burn_ash_check.setToolTip("Enable falling ash specks below the burn front")
         self.burn_ash_check.stateChanged.connect(self._save_settings)
-        burn_ash_row.addWidget(self.burn_ash_check)
-        burn_ash_row.addStretch()
-
-        burn_flames_row = _aligned_row(burn_layout, "", wrap=False)
-        self.burn_flames_check = QCheckBox("Flames")
-        self.burn_flames_check.setProperty("circleIndicator", True)
-        self.burn_flames_check.setChecked(bool(_transition_default("burn.flames")))
-        self.burn_flames_check.setToolTip("Flames licking up from the burning edge, in the glow and ember colours.")
-        self.burn_flames_check.stateChanged.connect(self._save_settings)
-        burn_flames_row.addWidget(self.burn_flames_check)
-        burn_flames_row.addStretch()
-
-        burn_veins_row = _aligned_row(burn_layout, "", wrap=False)
-        self.burn_veins_check = QCheckBox("Ember Veins")
-        self.burn_veins_check.setProperty("circleIndicator", True)
-        self.burn_veins_check.setChecked(bool(_transition_default("burn.ember_veins")))
-        self.burn_veins_check.setToolTip("Thin glowing cracks crawling through the fresh char.")
-        self.burn_veins_check.stateChanged.connect(self._save_settings)
-        burn_veins_row.addWidget(self.burn_veins_check)
-        burn_veins_row.addStretch()
-
-        burn_ash_density_row = _aligned_row(burn_layout, "Ash Density:")
+        burn_ash_row = shared_styles.add_switch_row(burn_layout, self.burn_ash_check)
         self.burn_ash_density_slider = NoWheelSlider(Qt.Orientation.Horizontal)
         self.burn_ash_density_slider.setRange(*_percent_range(transition_settings("burn").control("ash_density")))
         burn_ash_density_default = int(round(float(_transition_default("burn.ash_density")) * 100.0))
         self.burn_ash_density_slider.setValue(burn_ash_density_default)
         self.burn_ash_density_slider.valueCommitted.connect(self._save_settings)
-        burn_ash_density_row.addWidget(self.burn_ash_density_slider, 1)
+        burn_ash_row.addWidget(self.burn_ash_density_slider, 1)
         self.burn_ash_density_label = self._add_value_label(
-            burn_ash_density_row, f"{burn_ash_density_default}%"
+            burn_ash_row, f"{burn_ash_density_default}%"
         )
         self.burn_ash_density_slider.valueChanged.connect(
             lambda v: self.burn_ash_density_label.setText(f"{v}%")
         )
+
+        fire = shared_styles.add_check_columns(burn_layout)
+        self.burn_flames_check = QCheckBox("Flames")
+        self.burn_flames_check.setProperty("circleIndicator", True)
+        self.burn_flames_check.setChecked(bool(_transition_default("burn.flames")))
+        self.burn_flames_check.setToolTip("Flames licking up from the burning edge, in the glow and ember colours.")
+        self.burn_flames_check.stateChanged.connect(self._save_settings)
+        fire.addWidget(self.burn_flames_check)
+
+        self.burn_veins_check = QCheckBox("Ember Veins")
+        self.burn_veins_check.setProperty("circleIndicator", True)
+        self.burn_veins_check.setChecked(bool(_transition_default("burn.ember_veins")))
+        self.burn_veins_check.setToolTip("Thin glowing cracks crawling through the fresh char.")
+        self.burn_veins_check.stateChanged.connect(self._save_settings)
+        fire.addWidget(self.burn_veins_check)
 
         self._specific_group_host_layout.addWidget(self.burn_group)
 
@@ -1418,9 +1375,15 @@ class TransitionsTab(QWidget):
             button.setToolTip(reason)
             pool_row = getattr(self, "_pool_checkboxes", {}).get(name)
             if pool_row is not None:
-                pool_row.setVisible(available and activated)
-                pool_row.setEnabled(drawn and activated)
-                pool_row.setToolTip(reason)
+                # Off and greyed while the transition is not available; what was chosen here is kept
+                # (``_pool_by_type``) and shows again with it.
+                usable = drawn and activated
+                pool_row.blockSignals(True)
+                pool_row.setChecked(usable and bool(self._pool_by_type.get(name)))
+                pool_row.blockSignals(False)
+                pool_row.setEnabled(usable)
+                pool_row.setToolTip(
+                    reason or (f"Random may pick {name}." if activated else f"{name} is not available."))
             activation_row = getattr(self, "_activation_checkboxes", {}).get(name)
             if activation_row is not None:
                 activation_row.setEnabled(drawn)
@@ -1464,6 +1427,17 @@ class TransitionsTab(QWidget):
                 self._activation_by_type[name] = bool(activated)
                 if not activated:
                     self._retire_transition_page(name)
+                changed = True
+        self._apply_transition_pill_visibility()
+        if changed and not getattr(self, "_loading", False):
+            self._save_settings()
+
+    def _set_all_pool_membership(self, member: bool) -> None:
+        """All or none of the available transitions in the random pool; the others keep what was chosen for them."""
+        changed = False
+        for name, checkbox in getattr(self, "_pool_checkboxes", {}).items():
+            if checkbox.isEnabled() and self._pool_by_type.get(name) != member:
+                self._pool_by_type[name] = bool(member)
                 changed = True
         self._apply_transition_pill_visibility()
         if changed and not getattr(self, "_loading", False):
@@ -1616,20 +1590,12 @@ class TransitionsTab(QWidget):
             self.duration_slider.setValue(duration)
             self.duration_value_label.setText(f"{duration} ms")
 
-            # Apply SETUP page state: activation, Use Random, and pool membership.
+            # Apply SETUP page state: activation and Use Random (pool membership shows with the pills).
             for name, checkbox in getattr(self, '_activation_checkboxes', {}).items():
                 checkbox.setChecked(
                     bool(
                         self._activation_by_type.get(
                             name, bool(canonical_transitions['activation'][name])
-                        )
-                    )
-                )
-            for name, checkbox in getattr(self, '_pool_checkboxes', {}).items():
-                checkbox.setChecked(
-                    bool(
-                        self._pool_by_type.get(
-                            name, bool(canonical_transitions['pool'][name])
                         )
                     )
                 )
@@ -1700,7 +1666,8 @@ class TransitionsTab(QWidget):
         # The shared Direction box shows for transitions whose spec offers directions.
         spec = transition_settings(transition)
         directions = spec.directions if spec is not None else None
-        self.direction_group.setVisible(directions is not None)
+        self.direction_row.setVisible(directions is not None)
+        self._timing_group.setTitle("Timing" if directions is None else "Timing and Direction")
         if directions is not None:
             self.direction_combo.blockSignals(True)
             try:

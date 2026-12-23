@@ -126,7 +126,7 @@ def test_the_tab_builds_saves_and_reloads_every_declared_control(qapp, qtbot, tm
         wanted["direction"] = next(label for label in spec.directions.choices if label != tab.direction_combo.currentText())
         tab.direction_combo.setCurrentText(wanted["direction"])
     else:
-        assert tab.direction_group.isHidden()
+        assert tab.direction_row.isHidden()
     tab._save_settings()
 
     persisted = manager.get("transitions", {})[spec.section]

@@ -10,7 +10,7 @@ from collections.abc import Iterator
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
-from PySide6.QtWidgets import QLabel, QLayout, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QGridLayout, QLabel, QLayout, QLayoutItem, QVBoxLayout, QWidget
 
 from ui.settings_theme_runtime import get_active_settings_theme
 
@@ -18,30 +18,55 @@ from ui.settings_theme_runtime import get_active_settings_theme
 BUCKET_CHILD_INDENT = 18  # logical pixels; one shared gutter per hierarchy level
 
 
-def _first_visible_widget(layout: QLayout, owner: QWidget) -> QWidget | None:
-    """Find the leading visible label/control, without entering a child bucket."""
-    for index in range(layout.count()):
-        item = layout.itemAt(index)
+def _items(layout: QLayout) -> list[QLayoutItem]:
+    return [layout.itemAt(index) for index in range(layout.count())]
+
+
+def _first_visible_widget(items: list[QLayoutItem], owner: QWidget, *, words: bool = False) -> QWidget | None:
+    """Find the leading visible label/control, without entering a child bucket (``words``: explanatory text counts)."""
+    for item in items:
         widget = item.widget()
         if widget is not None:
             if (isinstance(widget, BucketTreeBody) or not widget.isVisibleTo(owner)
-                    or widget.property("settingsAnnotation")):
+                    or (widget.property("settingsAnnotation") and not words)):
                 continue
             if isinstance(widget, QLabel) and not widget.text() and widget.pixmap().isNull():
                 continue  # empty alignment placeholders are not visible controls
             inner = widget.layout()
             if inner is not None:
-                leading = _first_visible_widget(inner, owner)
+                leading = _first_visible_widget(_items(inner), owner, words=words)
                 if leading is not None:
                     return leading
                 continue
             return widget
         inner = item.layout()
         if inner is not None:
-            leading = _first_visible_widget(inner, owner)
+            leading = _first_visible_widget(_items(inner), owner, words=words)
             if leading is not None:
                 return leading
     return None
+
+
+def _row_start(items: list[QLayoutItem], owner: QWidget) -> QWidget | None:
+    """Where one horizontal row begins, or None for a row that holds no control.
+
+    A row's own label can carry a description style (Guided Setup's form rows, a status line before its button). It is
+    still where the row begins: a rail that went on to the control ran straight through its words."""
+    if _first_visible_widget(items, owner) is None:
+        return None
+    return _first_visible_widget(items, owner, words=True)
+
+
+def _rows_of(layout: QLayout) -> Iterator[list[QLayoutItem]]:
+    """The rows a layout shows: each row of a grid (check boxes in columns, a table), or the whole of any other. A grid
+    row whose first place is empty has no start of its own at the rail."""
+    if not isinstance(layout, QGridLayout):
+        yield _items(layout)
+        return
+    for row in range(layout.rowCount()):
+        first = layout.itemAtPosition(row, 0)
+        if first is not None:
+            yield [first]
 
 
 def _row_widgets(layout: QLayout, owner: QWidget) -> Iterator[QWidget]:
@@ -63,9 +88,7 @@ def _row_widgets(layout: QLayout, owner: QWidget) -> Iterator[QWidget]:
             if isinstance(inner, QVBoxLayout):
                 yield from _row_widgets(inner, owner)
             elif inner is not None:
-                leading = _first_visible_widget(inner, owner)
-                if leading is not None:
-                    yield leading
+                yield from filter(None, (_row_start(row, owner) for row in _rows_of(inner)))
             else:
                 yield widget
         else:
@@ -73,9 +96,7 @@ def _row_widgets(layout: QLayout, owner: QWidget) -> Iterator[QWidget]:
             if isinstance(inner, QVBoxLayout):
                 yield from _row_widgets(inner, owner)
             elif inner is not None:
-                leading = _first_visible_widget(inner, owner)
-                if leading is not None:
-                    yield leading
+                yield from filter(None, (_row_start(row, owner) for row in _rows_of(inner)))
 
 
 class BucketTreeBody(QWidget):

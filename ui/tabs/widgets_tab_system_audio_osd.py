@@ -12,7 +12,10 @@ from PySide6.QtWidgets import QCheckBox, QGroupBox, QHBoxLayout, QSpinBox, QVBox
 from PySide6.QtGui import QFont
 
 from rendering.widget_descriptors import get_widget_position_option_labels
-from ui.tabs.shared_styles import add_aligned_row, style_group_box
+from ui.tabs.shared_styles import (
+    add_aligned_row, add_font_row, add_pair_row, fit_group_layout, fit_nested_rows, style_group_box,
+)
+from ui.tabs.widget_card_rows import page_around
 from ui.widgets import StyledComboBox, StyledFontComboBox
 
 if TYPE_CHECKING:
@@ -47,9 +50,7 @@ def _set_controls_visible(tab: "WidgetsTab") -> None:
 def build_system_audio_osd_ui(tab: "WidgetsTab", layout: QVBoxLayout) -> QWidget:
     group = QGroupBox("System Volume / Mute OSD")
     style_group_box(group)
-    root = QVBoxLayout(group)
-    root.setContentsMargins(16, 18, 16, 16)
-    root.setSpacing(12)
+    root = fit_group_layout(QVBoxLayout(group))
 
     tab.system_audio_osd_enabled = QCheckBox("Enable System Volume OSD")
     tab.system_audio_osd_enabled.setProperty("circleIndicator", True)
@@ -62,15 +63,14 @@ def build_system_audio_osd_ui(tab: "WidgetsTab", layout: QVBoxLayout) -> QWidget
     root.addWidget(tab.system_audio_osd_enabled)
 
     tab._system_audio_osd_controls = QWidget()
-    controls = QVBoxLayout(tab._system_audio_osd_controls)
-    controls.setContentsMargins(0, 0, 0, 6)
-    controls.setSpacing(10)
+    controls = fit_nested_rows(QVBoxLayout(tab._system_audio_osd_controls))
 
     def row(label: str) -> QHBoxLayout:
         line, _ = add_aligned_row(controls, label)
         return line
 
-    position_row = row("Position:")
+    position_half, display_half = add_pair_row(controls)
+    position_row, _ = add_aligned_row(position_half, "Position:")
     tab.system_audio_osd_position = StyledComboBox()
     tab.system_audio_osd_position.addItems(
         list(get_widget_position_option_labels("system_audio_osd"))
@@ -82,7 +82,7 @@ def build_system_audio_osd_ui(tab: "WidgetsTab", layout: QVBoxLayout) -> QWidget
     position_row.addWidget(tab.system_audio_osd_position)
     position_row.addStretch()
 
-    monitor_row = row("Display:")
+    monitor_row, _ = add_aligned_row(display_half, "Display:")
     tab.system_audio_osd_monitor_combo = StyledComboBox(size_variant="compact")
     tab.system_audio_osd_monitor_combo.addItems(["ALL", "1", "2", "3"])
     tab._set_combo_text(
@@ -115,40 +115,39 @@ def build_system_audio_osd_ui(tab: "WidgetsTab", layout: QVBoxLayout) -> QWidget
     text_row.addWidget(tab.system_audio_osd_text_position)
     text_row.addStretch()
 
-    font_row = row("Font:")
+    def amount(key_name: str, minimum: int, maximum: int, step: int) -> QSpinBox:
+        spin = QSpinBox()
+        spin.setRange(minimum, maximum)
+        spin.setSingleStep(step)
+        spin.setSuffix(" px")
+        spin.setValue(tab._default_int("system_audio_osd", key_name))
+        spin.valueChanged.connect(tab._save_settings)
+        setattr(tab, f"system_audio_osd_{key_name}", spin)
+        return spin
+
+    font_size = amount("font_size", 11, 56, 1)
     tab.system_audio_osd_font_family = StyledFontComboBox(size_variant="hero")
     tab.system_audio_osd_font_family.setCurrentFont(
         QFont(tab._default_str("system_audio_osd", "font_family"))
     )
     tab.system_audio_osd_font_family.currentFontChanged.connect(tab._save_settings)
-    font_row.addWidget(tab.system_audio_osd_font_family)
-    font_row.addStretch()
+    add_font_row(controls, font_size, tab.system_audio_osd_font_family)
 
-    for key_name, label, minimum, maximum, step in (
-        ("font_size", "Text Size:", 11, 56, 1),
-        ("bar_thickness", "Bar Height:", 3, 32, 1),
-        ("preferred_width", "Width:", 180, 900, 10),
-        ("preferred_height", "Height:", 48, 220, 4),
+    width_half, height_half = add_pair_row(controls)
+    for place, label, setting in (
+        (controls, "Bar Height:", ("bar_thickness", 3, 32, 1)),
+        (width_half, "Width:", ("preferred_width", 180, 900, 10)),
+        (height_half, "Height:", ("preferred_height", 48, 220, 4)),
     ):
-        line = row(label)
-        spin = QSpinBox()
-        spin.setRange(minimum, maximum)
-        spin.setSingleStep(step)
-        spin.setValue(tab._default_int("system_audio_osd", key_name))
-        spin.valueChanged.connect(tab._save_settings)
-        setattr(tab, f"system_audio_osd_{key_name}", spin)
-        line.addWidget(spin)
+        line, _ = add_aligned_row(place, label)
+        line.addWidget(amount(*setting))
         line.addStretch()
 
     root.addWidget(tab._system_audio_osd_controls)
     tab.system_audio_osd_enabled.stateChanged.connect(lambda *_: _set_controls_visible(tab))
     _set_controls_visible(tab)
 
-    container = QWidget()
-    outer = QVBoxLayout(container)
-    outer.setContentsMargins(0, 20, 0, 0)
-    outer.addWidget(group)
-    return container
+    return page_around(group)
 
 
 def load_system_audio_osd_settings(tab: "WidgetsTab", widgets: Mapping[str, Any]) -> None:

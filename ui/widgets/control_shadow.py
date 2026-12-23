@@ -180,7 +180,7 @@ def fill_band(widget: QWidget) -> float:
 def visible_body(widget: QWidget) -> QRectF:
     """The rectangle the widget's visible fill occupies: its rect less the style sheet's own margins.
 
-    A combo's style sheet keeps a margin (1 to 2 px above, 10 to 12 px below) round its frame, so the widget is taller
+    A combo's style sheet may keep a margin round its frame (Settings' own did until 23 Dec), so the widget is taller
     than the pill that is drawn. A cast taken from the widget's rect then fell from a pill that is not there: it began
     that margin below the visible body, a bare gap and a second box. The cast falls from what is visible."""
     rect = QRectF(widget.rect())

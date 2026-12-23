@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 from PySide6.QtWidgets import (
     QVBoxLayout, QHBoxLayout, QLabel,
     QSpinBox, QDoubleSpinBox, QGroupBox, QCheckBox,
-    QSlider, QWidget,
+    QWidget,
 )
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont
@@ -36,8 +36,13 @@ from ui.tabs.shared_styles import (
     STATUS_LABEL_STYLE,
     style_group_box,
     add_aligned_row,
-    create_inline_label,
+    add_check_columns,
+    add_font_row,
+    add_pair_row,
+    add_row_note,
     build_bucket_toggle,
+    fit_group_layout,
+    fit_nested_rows,
     finalize_bucket_body as _finalize_bucket_body,
 )
 from ui.widgets import StyledComboBox, StyledFontComboBox
@@ -47,7 +52,7 @@ from ui.tabs.media.bubble_settings_binding import (
     load_bubble_mode_settings,
 )
 from ui.tabs.media.spec_mode_builder import collect_spec_mode_settings, load_spec_mode_settings
-from ui.tabs.widget_surface_material_row import add_surface_material_row
+from ui.tabs.widget_card_rows import add_card_colour_rows, add_frame_row, page_around
 from ui.tabs.media.visualizer_mode_binding import (
     collect_visualizer_family_values,
     collect_visualizer_mode_selection,
@@ -202,8 +207,6 @@ def build_media_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
 
     Returns the media container widget.
     """
-    from ui.tabs.shared_styles import NoWheelSlider
-
     def _aligned_row(
         parent: QVBoxLayout,
         label_text: str,
@@ -217,14 +220,10 @@ def build_media_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
         )
         return row
 
-    def _inline_label(text: str) -> QLabel:
-        return create_inline_label(text)
-
     # --- Media Widget Group ---
     media_group = QGroupBox("Media Widget")
     style_group_box(media_group)
-    media_layout = QVBoxLayout(media_group)
-    media_layout.setSpacing(16)
+    media_layout = fit_group_layout(QVBoxLayout(media_group))
 
     tab.media_enabled = QCheckBox("Enable Media Widget")
     tab.media_enabled.setProperty("circleIndicator", True)
@@ -340,7 +339,8 @@ def build_media_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab._unsupported_media_provider_note.setVisible(False)
     provider_layout.addWidget(tab._unsupported_media_provider_note)
 
-    media_pos_row = _aligned_row(provider_layout, "Position:")
+    position_half, display_half = add_pair_row(provider_layout)
+    media_pos_row = _aligned_row(position_half, "Position:")
     tab.media_position = StyledComboBox()
     tab.media_position.addItems(list(get_widget_position_option_labels("media")))
     tab.media_position.currentTextChanged.connect(tab._save_settings)
@@ -348,12 +348,11 @@ def build_media_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     media_pos_row.addWidget(tab.media_position)
     tab._set_combo_text(tab.media_position, tab._default_str('media', 'position'))
     tab.media_stack_status = QLabel("")
-    tab.media_stack_status.setMinimumWidth(100)
     tab.media_stack_status.setStyleSheet(STATUS_LABEL_STYLE)
-    media_pos_row.addWidget(tab.media_stack_status)
+    add_row_note(provider_layout, tab.media_stack_status)
     media_pos_row.addStretch()
 
-    media_disp_row = _aligned_row(provider_layout, "Display:")
+    media_disp_row = _aligned_row(display_half, "Display:")
     tab.media_monitor_combo = StyledComboBox(size_variant="compact")
     tab.media_monitor_combo.addItems(["ALL", "1", "2", "3"])
     tab.media_monitor_combo.currentTextChanged.connect(tab._save_settings)
@@ -363,37 +362,27 @@ def build_media_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab._set_combo_text(tab.media_monitor_combo, str(media_monitor_default))
     media_disp_row.addStretch()
 
-    media_font_family_row = _aligned_row(provider_layout, "Font:")
-    tab.media_font_combo = StyledFontComboBox(size_variant="hero")
-    default_media_font = tab._default_str('media', 'font_family')
-    tab.media_font_combo.setCurrentFont(QFont(default_media_font))
-    tab.media_font_combo.currentFontChanged.connect(tab._save_settings)
-    media_font_family_row.addWidget(tab.media_font_combo)
-    media_font_family_row.addStretch()
-
-    media_font_row = _aligned_row(provider_layout, "Font Size:")
     tab.media_font_size = QSpinBox()
     tab.media_font_size.setRange(10, 72)
+    tab.media_font_size.setSuffix(" px")
     tab.media_font_size.setValue(tab._default_int('media', 'font_size'))
     tab.media_font_size.setAccelerated(True)
     tab.media_font_size.valueChanged.connect(tab._save_settings)
     tab.media_font_size.valueChanged.connect(tab._update_stack_status)
-    media_font_row.addWidget(tab.media_font_size)
-    font_px = _inline_label("px")
-    font_px.setMinimumWidth(24)
-    media_font_row.addWidget(font_px)
-    media_font_row.addStretch()
+    tab.media_font_combo = StyledFontComboBox(size_variant="hero")
+    default_media_font = tab._default_str('media', 'font_family')
+    tab.media_font_combo.setCurrentFont(QFont(default_media_font))
+    tab.media_font_combo.currentFontChanged.connect(tab._save_settings)
+    add_font_row(provider_layout, tab.media_font_size, tab.media_font_combo)
 
     media_margin_row = _aligned_row(provider_layout, "Margin:")
     tab.media_margin = QSpinBox()
     tab.media_margin.setRange(0, 100)
+    tab.media_margin.setSuffix(" px")
     tab.media_margin.setValue(tab._default_int('media', 'margin'))
     tab.media_margin.setAccelerated(True)
     tab.media_margin.valueChanged.connect(tab._save_settings)
     media_margin_row.addWidget(tab.media_margin)
-    margin_px = _inline_label("px")
-    margin_px.setMinimumWidth(24)
-    media_margin_row.addWidget(margin_px)
     media_margin_row.addStretch()
 
     media_color_row = _aligned_row(appearance_layout, "Text Colour:")
@@ -413,7 +402,8 @@ def build_media_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.media_show_album.setProperty("circleIndicator", True)
     tab.media_show_album.setChecked(tab._default_bool('media', 'show_album'))
     tab.media_show_album.stateChanged.connect(tab._save_settings)
-    appearance_layout.addWidget(tab.media_show_album)
+    shown_lines = add_check_columns(appearance_layout)
+    shown_lines.addWidget(tab.media_show_album)
 
     tab.media_show_playback_state = QCheckBox("Show Playback State Line")
     tab.media_show_playback_state.setProperty("circleIndicator", True)
@@ -424,78 +414,48 @@ def build_media_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
         tab._default_bool('media', 'show_playback_state')
     )
     tab.media_show_playback_state.stateChanged.connect(tab._save_settings)
-    appearance_layout.addWidget(tab.media_show_playback_state)
+    shown_lines.addWidget(tab.media_show_playback_state)
+
+    tab.media_show_header_frame = QCheckBox("Show Header Pill (Logo + Title)")
+    tab.media_show_header_frame.setProperty("circleIndicator", True)
+    tab.media_show_header_frame.setChecked(
+        tab._default_bool('media', 'show_header_frame')
+    )
+    tab.media_show_header_frame.stateChanged.connect(tab._save_settings)
+    shown_lines.addWidget(tab.media_show_header_frame)
 
     tab.media_show_background = QCheckBox("Show Background Frame")
     tab.media_show_background.setProperty("circleIndicator", True)
     tab.media_show_background.setChecked(tab._default_bool('media', 'show_background'))
     tab.media_show_background.stateChanged.connect(tab._save_settings)
-    appearance_layout.addWidget(tab.media_show_background)
-    add_surface_material_row(tab, _aligned_row(appearance_layout, "Surface Material:"), "media")
+    add_frame_row(tab, appearance_layout, tab.media_show_background, "media")
 
     # Background sub-controls container (shown only when show_background is checked)
     tab._media_bg_container = QWidget()
-    _mbg_layout = QVBoxLayout(tab._media_bg_container)
-    _mbg_layout.setContentsMargins(0, 0, 0, 12)
-    _mbg_layout.setSpacing(12)
+    _mbg_layout = fit_nested_rows(QVBoxLayout(tab._media_bg_container))
 
-    media_opacity_row = _aligned_row(_mbg_layout, "Background Opacity:")
-    tab.media_bg_opacity = NoWheelSlider(Qt.Orientation.Horizontal)
-    tab.media_bg_opacity.setMinimum(0)
-    tab.media_bg_opacity.setMaximum(100)
-    media_bg_opacity_pct = int(round(tab._default_float('media', 'bg_opacity') * 100))
-    tab.media_bg_opacity.setValue(media_bg_opacity_pct)
-    tab.media_bg_opacity.setTickPosition(QSlider.TickPosition.TicksBelow)
-    tab.media_bg_opacity.setTickInterval(10)
-    tab.media_bg_opacity.valueChanged.connect(tab._save_settings)
-    media_opacity_row.addWidget(tab.media_bg_opacity)
-    tab.media_bg_opacity_label = QLabel(f"{media_bg_opacity_pct}%")
-    tab.media_bg_opacity.valueChanged.connect(
-        lambda v: tab.media_bg_opacity_label.setText(f"{v}%")
-    )
-    tab.media_bg_opacity_label.setMinimumWidth(50)
-    media_opacity_row.addWidget(tab.media_bg_opacity_label)
-
-    media_bg_color_row = _aligned_row(_mbg_layout, "Background Colour:")
-    tab.media_bg_color_btn = ColorSwatchButton(title="Choose Spotify Background Colour")
-    tab.media_bg_color_btn.set_color(tab._media_bg_color)
-    tab.media_bg_color_btn.color_changed.connect(
-        lambda c: (setattr(tab, '_media_bg_color', c), tab._save_settings())
-    )
-    media_bg_color_row.addWidget(tab.media_bg_color_btn)
-    media_bg_color_row.addStretch()
-
-    media_border_color_row = _aligned_row(_mbg_layout, "Border Colour:")
-    tab.media_border_color_btn = ColorSwatchButton(title="Choose Spotify Border Colour")
-    tab.media_border_color_btn.set_color(tab._media_border_color)
-    tab.media_border_color_btn.color_changed.connect(
-        lambda c: (setattr(tab, '_media_border_color', c), tab._save_settings())
-    )
-    media_border_color_row.addWidget(tab.media_border_color_btn)
-    media_border_color_row.addStretch()
-
-    media_border_opacity_row = _aligned_row(_mbg_layout, "Border Opacity:")
-    tab.media_border_opacity = NoWheelSlider(Qt.Orientation.Horizontal)
-    tab.media_border_opacity.setMinimum(0)
-    tab.media_border_opacity.setMaximum(100)
-    media_border_opacity_pct = int(round(tab._default_float('media', 'border_opacity') * 100))
-    tab.media_border_opacity.setValue(media_border_opacity_pct)
-    tab.media_border_opacity.setTickPosition(QSlider.TickPosition.TicksBelow)
-    tab.media_border_opacity.setTickInterval(10)
-    tab.media_border_opacity.valueChanged.connect(tab._save_settings)
-    media_border_opacity_row.addWidget(tab.media_border_opacity)
-    tab.media_border_opacity_label = QLabel(f"{media_border_opacity_pct}%")
-    tab.media_border_opacity.valueChanged.connect(
-        lambda v: tab.media_border_opacity_label.setText(f"{v}%")
-    )
-    tab.media_border_opacity_label.setMinimumWidth(50)
-    media_border_opacity_row.addWidget(tab.media_border_opacity_label)
+    add_card_colour_rows(tab, _mbg_layout, "media", title="Spotify")
 
     appearance_layout.addWidget(tab._media_bg_container)
     tab.media_show_background.stateChanged.connect(lambda: _update_media_bg_visibility(tab))
     _update_media_bg_visibility(tab)
 
-    media_volume_track_row = _aligned_row(volume_layout, "Track Colour:")
+    tab.media_spotify_volume_enabled = QCheckBox("Enable App Volume Slider")
+    tab.media_spotify_volume_enabled.setProperty("circleIndicator", True)
+    tab.media_spotify_volume_enabled.setToolTip(
+        ("Show a slim vertical volume slider when PulseAudio or PipeWire control is available. "
+         "It affects the selected application's audio session and is gated by Interaction Mode / Ctrl-held interaction modes.") if platform_paths.IS_LINUX else
+        "Show a slim vertical volume slider next to the media card when Core Audio/pycaw is available. "
+        "It affects only the selected desktop application's audio session and is gated by Interaction Mode / Ctrl-held interaction modes."
+    )
+    tab.media_spotify_volume_enabled.setChecked(
+        tab._default_bool('media', 'spotify_volume_enabled')
+    )
+    tab.media_spotify_volume_enabled.stateChanged.connect(tab._save_settings)
+    volume_layout.addWidget(tab.media_spotify_volume_enabled)
+
+    volume_track_half, volume_fill_half = add_pair_row(volume_layout)
+    media_volume_track_row = _aligned_row(volume_track_half, "Track Colour:")
     tab.media_volume_track_color_btn = ColorSwatchButton(
         title="Choose App Volume Track Colour", show_alpha=True
     )
@@ -508,7 +468,7 @@ def build_media_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     media_volume_track_row.addWidget(tab.media_volume_track_color_btn)
     media_volume_track_row.addStretch()
 
-    media_volume_fill_row = _aligned_row(volume_layout, "Fill Colour:")
+    media_volume_fill_row = _aligned_row(volume_fill_half, "Fill Colour:")
     tab.media_volume_fill_color_btn = ColorSwatchButton(
         title="Choose Spotify Volume Fill Colour", show_alpha=True
     )
@@ -519,7 +479,8 @@ def build_media_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     media_volume_fill_row.addWidget(tab.media_volume_fill_color_btn)
     media_volume_fill_row.addStretch()
 
-    media_volume_border_row = _aligned_row(volume_layout, "Outline Colour:")
+    outline_colour_half, outline_width_half = add_pair_row(volume_layout)
+    media_volume_border_row = _aligned_row(outline_colour_half, "Outline Colour:")
     tab.media_volume_border_color_btn = ColorSwatchButton(
         title="Choose Spotify Volume Outline Colour", show_alpha=True
     )
@@ -530,7 +491,7 @@ def build_media_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     media_volume_border_row.addWidget(tab.media_volume_border_color_btn)
     media_volume_border_row.addStretch()
 
-    volume_outline_width_row = _aligned_row(volume_layout, "Outline Width:")
+    volume_outline_width_row = _aligned_row(outline_width_half, "Outline Width:")
     tab.media_volume_outline_width = QDoubleSpinBox()
     tab.media_volume_outline_width.setRange(0.0, 8.0)
     tab.media_volume_outline_width.setDecimals(1)
@@ -543,17 +504,16 @@ def build_media_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     volume_outline_width_row.addWidget(tab.media_volume_outline_width)
     volume_outline_width_row.addStretch()
 
-    media_artwork_row = _aligned_row(artwork_layout, "Artwork Size:")
+    artwork_half, rounded_half = add_pair_row(artwork_layout)
+    media_artwork_row = _aligned_row(artwork_half, "Artwork Size:")
     tab.media_artwork_size = QSpinBox()
     tab.media_artwork_size.setRange(100, 300)
+    tab.media_artwork_size.setSuffix(" px")
     tab.media_artwork_size.setValue(tab._default_int('media', 'artwork_size'))
     tab.media_artwork_size.setAccelerated(True)
     tab.media_artwork_size.valueChanged.connect(tab._save_settings)
     tab.media_artwork_size.valueChanged.connect(tab._update_stack_status)
     media_artwork_row.addWidget(tab.media_artwork_size)
-    art_px = _inline_label("px")
-    art_px.setMinimumWidth(24)
-    media_artwork_row.addWidget(art_px)
     media_artwork_row.addStretch()
 
     tab.media_rounded_artwork = QCheckBox("Rounded Artwork Border")
@@ -562,15 +522,7 @@ def build_media_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
         tab._default_bool('media', 'rounded_artwork_border')
     )
     tab.media_rounded_artwork.stateChanged.connect(tab._save_settings)
-    artwork_layout.addWidget(tab.media_rounded_artwork)
-
-    tab.media_show_header_frame = QCheckBox("Show Header Pill (Logo + Title)")
-    tab.media_show_header_frame.setProperty("circleIndicator", True)
-    tab.media_show_header_frame.setChecked(
-        tab._default_bool('media', 'show_header_frame')
-    )
-    tab.media_show_header_frame.stateChanged.connect(tab._save_settings)
-    appearance_layout.addWidget(tab.media_show_header_frame)
+    rounded_half.addWidget(tab.media_rounded_artwork)
 
     tab.media_show_controls = QCheckBox("Show Transport Controls")
     tab.media_show_controls.setProperty("circleIndicator", True)
@@ -596,22 +548,21 @@ def build_media_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     seek_layout.addWidget(tab.media_playback_progress_enabled)
 
     tab._media_progress_options_container = QWidget()
-    progress_options_layout = QVBoxLayout(tab._media_progress_options_container)
-    progress_options_layout.setContentsMargins(18, 0, 0, 4)
-    progress_options_layout.setSpacing(6)
+    progress_options_layout = fit_nested_rows(QVBoxLayout(tab._media_progress_options_container))
 
     progress_height_row = _aligned_row(progress_options_layout, "Bar Height:")
     tab.media_playback_progress_height = QSpinBox()
     tab.media_playback_progress_height.setRange(3, 18)
+    tab.media_playback_progress_height.setSuffix(" px")
     tab.media_playback_progress_height.setValue(
         tab._default_int('media', 'playback_progress_height')
     )
     tab.media_playback_progress_height.valueChanged.connect(tab._save_settings)
     progress_height_row.addWidget(tab.media_playback_progress_height)
-    progress_height_row.addWidget(_inline_label("px"))
     progress_height_row.addStretch()
 
-    progress_track_row = _aligned_row(progress_options_layout, "Track Colour:")
+    progress_track_half, progress_fill_half = add_pair_row(progress_options_layout)
+    progress_track_row = _aligned_row(progress_track_half, "Track Colour:")
     tab.media_playback_progress_track_color_btn = ColorSwatchButton(
         title="Choose Media Seek Track Colour", show_alpha=True
     )
@@ -627,7 +578,7 @@ def build_media_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     progress_track_row.addWidget(tab.media_playback_progress_track_color_btn)
     progress_track_row.addStretch()
 
-    progress_fill_row = _aligned_row(progress_options_layout, "Fill Colour:")
+    progress_fill_row = _aligned_row(progress_fill_half, "Fill Colour:")
     tab.media_playback_progress_fill_color_btn = ColorSwatchButton(
         title="Choose Media Playback Progress Fill Colour", show_alpha=True
     )
@@ -650,9 +601,10 @@ def build_media_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.media_playback_progress_shadow_enabled.stateChanged.connect(
         lambda: _update_media_progress_controls(tab)
     )
-    progress_options_layout.addWidget(tab.media_playback_progress_shadow_enabled)
+    shadow_half, shadow_colour_half = add_pair_row(progress_options_layout)
+    shadow_half.addWidget(tab.media_playback_progress_shadow_enabled)
 
-    progress_shadow_row = _aligned_row(progress_options_layout, "Shadow Colour:")
+    progress_shadow_row = _aligned_row(shadow_colour_half, "Shadow Colour:")
     tab.media_playback_progress_shadow_color_btn = ColorSwatchButton(
         title="Choose Media Seek Shadow Colour", show_alpha=True
     )
@@ -677,9 +629,10 @@ def build_media_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.media_playback_progress_glow_enabled.stateChanged.connect(
         lambda: _update_media_progress_controls(tab)
     )
-    progress_options_layout.addWidget(tab.media_playback_progress_glow_enabled)
+    glow_half, glow_colour_half = add_pair_row(progress_options_layout)
+    glow_half.addWidget(tab.media_playback_progress_glow_enabled)
 
-    progress_glow_row = _aligned_row(progress_options_layout, "Glow Colour:")
+    progress_glow_row = _aligned_row(glow_colour_half, "Glow Colour:")
     tab.media_playback_progress_glow_color_btn = ColorSwatchButton(
         title="Choose Media Playback Progress Glow Colour", show_alpha=True
     )
@@ -694,20 +647,6 @@ def build_media_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     progress_glow_row.addStretch()
     seek_layout.addWidget(tab._media_progress_options_container)
     _update_media_progress_controls(tab)
-
-    tab.media_spotify_volume_enabled = QCheckBox("Enable App Volume Slider")
-    tab.media_spotify_volume_enabled.setProperty("circleIndicator", True)
-    tab.media_spotify_volume_enabled.setToolTip(
-        ("Show a slim vertical volume slider when PulseAudio or PipeWire control is available. "
-         "It affects the selected application's audio session and is gated by Interaction Mode / Ctrl-held interaction modes.") if platform_paths.IS_LINUX else
-        "Show a slim vertical volume slider next to the media card when Core Audio/pycaw is available. "
-        "It affects only the selected desktop application's audio session and is gated by Interaction Mode / Ctrl-held interaction modes."
-    )
-    tab.media_spotify_volume_enabled.setChecked(
-        tab._default_bool('media', 'spotify_volume_enabled')
-    )
-    tab.media_spotify_volume_enabled.stateChanged.connect(tab._save_settings)
-    volume_layout.addWidget(tab.media_spotify_volume_enabled)
 
     tab.media_mute_button_enabled = QCheckBox("Enable System Mute Button")
     tab.media_mute_button_enabled.setProperty("circleIndicator", True)
@@ -737,11 +676,7 @@ def build_media_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.media_enabled.stateChanged.connect(lambda: _update_media_enabled_visibility(tab))
     _update_media_enabled_visibility(tab)
 
-    container = QWidget()
-    container_layout = QVBoxLayout(container)
-    container_layout.setContentsMargins(0, 20, 0, 0)
-    container_layout.addWidget(media_group)
-    return container
+    return page_around(media_group)
 
 
 # ---------------------------------------------------------------------------
