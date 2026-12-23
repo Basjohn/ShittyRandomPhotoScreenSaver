@@ -749,13 +749,14 @@ void main() {
     vec2 along=(ca.xy/ca.w-cb.xy/cb.w)*half_;
     if(dot(along,along)<1e-10) return;
     vec2 perp=normalize(vec2(-along.y,along.x));
-    // Quad twice the line's width: the droplet beads fill it, the line's core stays narrow.
-    float width=admission*uStrayLook.x*(1.0-0.6*s);
-    vec2 offset=perp*(outer?1.0:-1.0)*width;
+    // The droplet beads fill its width, the line's core stays narrow; the quad reaches to where its halo and the light it
+    // shares with the pixels beside it are gone (cut off at the width, it lit whichever pixels it caught, in dots).
+    float width=max(admission*uStrayLook.x*(1.0-0.6*s),1e-3), reach=1.8*width+0.7;
+    vec2 offset=perp*(outer?1.0:-1.0)*reach;
     gl_Position=srpssTargetClip(vec4((c.xy/c.w*half_+offset)/half_*c.w,c.z,c.w),uViewport,u_target_px);
     vWorld=here;
     vAlong=s;
-    vAcross=outer?1.0:-1.0;
+    vAcross=(outer?1.0:-1.0)*reach/width;
     vSeed=r4;
     float tip=1.0-smoothstep(0.75,1.0,s);
     // From nothing on the rim to full as it peels away: no visible start.
@@ -820,14 +821,20 @@ RIBBON_STRAY_FRAGMENT = ("#version 460 core\n" + SRPSS_TARGET_CLIP_FRAGMENT_GLSL
                          "uniform vec2 uStrayGlow;  // soft halo around the filament, share sent to the bloom\n"
                          "uniform vec2 uViewport;\nuniform vec2 u_target_px;\n"
                          + MIST_GLSL + RIBBON_GRADE_GLSL + """
+// A round light exp(-k a), a the square of how far across it is in widths, shared out over pixels `pixel` widths wide: as
+// the ribbons' threads are (LINE_PIXELS), and as much light in all.
+float strayRound(float a, float k, float pixel) {
+    float own=0.5/k, spread=own+0.1764*pixel*pixel;
+    return sqrt(own/spread)*exp(-0.5*a/spread);
+}
 void main() {
     srpssItemOnly(uViewport,u_target_px);
-    float a=vAcross*vAcross;
-    float line=exp(-a*9.0);                                   // the filament: narrow core in a quad twice its width
+    float a=vAcross*vAcross, pixel=length(vec2(dFdx(vAcross),dFdy(vAcross)));
+    float line=strayRound(a,9.0,pixel);                       // the filament: a core a third of its width
     float along=fract(vAlong*uStrayLook.z+vSeed)-0.5;         // droplets strung along it, round over the full quad
     // Droplets gather toward the free tip, where the liquid breaks up.
-    float bead=exp(-(along*along*uStrayLook.z*uStrayLook.z*0.35+a)*3.5)*smoothstep(0.3,0.9,vAlong);
-    float halo=uStrayGlow.x*exp(-a*1.2)*(1.0-0.5*vAlong);  // a fuzzy splash around the clean line
+    float bead=exp(-along*along*uStrayLook.z*uStrayLook.z*1.225)*strayRound(a,3.5,pixel)*smoothstep(0.3,0.9,vAlong);
+    float halo=uStrayGlow.x*strayRound(a,1.2,pixel)*(1.0-0.5*vAlong);  // a fuzzy splash around the clean line
     float light=(line+halo+1.6*bead)*vBright;
     if(light<=1e-4) discard;
     vec3 colour=graded(vColour,vWorld.x+uMistOrigin.x)*light*mistTransmittance(vWorld+uMistOrigin);
@@ -1067,14 +1074,15 @@ float weaveLightOutline(float across) {
 // their glow, z how much more light a fold gathers here than the sheet does; `seen` the rims' light as it is seen (`rimLight`).
 // All from pixels that are counted along the bow itself (bowOutline), not from how fast the numbers change from pixel to
 // pixel: near a fold that is no measure of how far the edge is. A flat one drawn wider than it is (edge-on) keeps its edges.
-vec3 ribbonEdges(float across, float wa, vec3 light, out vec3 seen) {
+vec3 ribbonEdges(vec3 light, out vec3 seen) {
     vec2 slope=vec2(dFdx(vAcross),dFdy(vAcross));
     float h=uRim.x, steep=(abs(slope.x)+abs(slope.y))/max(length(slope),1e-9), least=RIM_LEAST*steep;
     seen=vec3(0.0);
     if(uSurface.x<=1e-3) {
-        vec2 inside=vec2(across,1.0-across)/wa;
-        float whole=clamp(vExpanded,0.0,1.0), wide=max(h/wa,least);
-        inside+=0.5*LIGHT_OUTSIDE;
+        // A pixel its mesh only just touches may have its middle outside: counted there too, or it kept the edge's own light.
+        float pixel=max(length(slope),1e-6);
+        vec2 inside=vec2(vAcross,1.0-vAcross)/pixel+0.5*LIGHT_OUTSIDE;
+        float whole=clamp(vExpanded,0.0,1.0), wide=max(h/pixel,least);
         float glow=rimLight(inside.x,wide,light,1.0,seen)+rimLight(inside.y,wide,light,1.0,seen);
         return vec3(mix(min(inside.x,inside.y),4.0,whole),glow,1.0);
     }
@@ -1230,7 +1238,7 @@ vec3 ribbonLightWhole(out vec3 net) {
     vec3 sheet=colour*fill+mix(colour,vec3(1.0),hot)*strands*uStrands.z
                +mix(colour,vec3(1.0),0.6)*glints*uGlint.z;
     vec3 boundary=colour*rimGlow+rimColour*rims*uRim.y, rim=rimColour*uRim.y*scale, seen=vec3(0.0), edges=vec3(1.0);
-""" + PULSE_RIM_LINE + PULSE_RIM_LINE.replace("boundary", "rim") + """    if(!cloth) edges=ribbonEdges(across,wa,rim,seen);
+""" + PULSE_RIM_LINE + PULSE_RIM_LINE.replace("boundary", "rim") + """    if(!cloth) edges=ribbonEdges(rim,seen);
     float sheetScale=min(pathLength()*edges.z,max(uRim.z,1.0))*clamp(vCoverage,0.0,1.0);
     net=colour*lattice*sheetScale*scale;
     vec3 light=(sheet*sheetScale+boundary)*scale+net;

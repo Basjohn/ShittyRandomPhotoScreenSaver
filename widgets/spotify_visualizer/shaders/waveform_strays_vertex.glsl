@@ -460,13 +460,14 @@ void main() {
     vec2 along=(ca.xy/ca.w-cb.xy/cb.w)*half_;
     if(dot(along,along)<1e-10) return;
     vec2 perp=normalize(vec2(-along.y,along.x));
-    // Quad twice the line's width: the droplet beads fill it, the line's core stays narrow.
-    float width=admission*cohortLook.x*(1.0-0.6*s);
-    vec2 offset=perp*(outer?1.0:-1.0)*width;
+    // The droplet beads fill its width, the line's core stays narrow; the quad reaches to where its halo and the light it
+    // shares with the pixels beside it are gone (cut off at the width, it lit whichever pixels it caught, in dots).
+    float width=max(admission*cohortLook.x*(1.0-0.6*s),1e-3), reach=1.8*width+0.7;
+    vec2 offset=perp*(outer?1.0:-1.0)*reach;
     gl_Position=srpssTargetClip(vec4((c.xy/c.w*half_+offset)/half_*c.w,c.z,c.w),uViewport,u_target_px);
     vWorld=here;
     vAlong=s;
-    vAcross=outer?1.0:-1.0;
+    vAcross=(outer?1.0:-1.0)*reach/width;
     vSeed=r4;
     float tip=1.0-smoothstep(0.75,1.0,s);
     // From nothing on the rim to full as it peels away: no visible start.

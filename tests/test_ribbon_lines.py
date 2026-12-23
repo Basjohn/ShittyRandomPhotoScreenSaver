@@ -10,7 +10,7 @@ from rendering.gl_programs.light_view_glsl import LIGHT_VIEW_GLSL
 from rendering.gl_programs.portable import pack_block
 from rendering.gl_programs.ribbon import RIBBON_BLOCK, RIBBON_LIGHT_FRAGMENT
 from rendering.gl_programs.waveform_cloth_mirror import RIBBON_MIRROR_GLSL
-from rendering.quick.scene3d.ribbon import RibbonMaterial
+from rendering.quick.scene3d.ribbon import RibbonMaterial, RibbonStrays
 from tests.test_ribbon_lattice import H, SURFACE_VERTEX, W, scene  # noqa: F401  (the fixture)
 
 pytestmark = pytest.mark.qt
@@ -68,29 +68,31 @@ def _view(eye, at):
 
 @pytest.mark.parametrize("turn", (0., 25., 40.))
 def test_a_bowed_sheet_of_light_has_no_dark_lane_from_any_side(scene, turn):  # noqa: F811
-    """23 Dec: where a camera from the side saw the bow fold was guessed by height, a sixth of the width off."""
+    """23 Dec: where a camera from the side saw the bow fold was guessed by height, a sixth of the width off.
+    (Twisted this far it does fold, in each of these views.)"""
     ring = RibbonRing(1, colours=[(1., 1., 1., 1.)])
     for i in range(9):
-        ring.append(i, [((i-4)*1.1, .45*(i-4), -10.)], 1.1, .9, 1.)
+        ring.append(i, [((i-4)*1.1, .45*(i-4), -10.)], 1.1, 1.25, 1.)
     around = np.radians(turn)
-    mvp, view = _view((9.*np.sin(around), .6, -10.+9.*np.cos(around)), (0., 0., -10.))
+    mvp, view = _view((5.*np.sin(around), .6, -10.+5.*np.cos(around)), (0., 0., -10.))
     material = RibbonMaterial(**{**DARK, "fill_light": .06}, fill_centre=1., cross_curve=.35)
     parts = scene
     parts.target.bind(clear=(0., 0., 0., 0.))
     gl.glDisable(gl.GL_DEPTH_TEST)
-    parts.primitive.draw(ring.packet(), mvp, shading="light", view=view, material=material)
+    gl.glEnable(gl.GL_BLEND)                                # the part folded back adds its light, as in the scene
+    gl.glBlendFunc(gl.GL_ONE, gl.GL_ONE)
+    parts.primitive.draw(ring.packet(), mvp, shading="light", view=view, viewport=(W, H), material=material)
+    gl.glDisable(gl.GL_BLEND)
     picture = parts.target.read_rgba()[:, :, :3].astype(float).max(axis=2)
-    assert 20. < picture.max() < 250.                       # lit, and nothing clipped away
     lanes = []
     for column in range(W//2-30, W//2+31, 10):
         lit = np.flatnonzero(picture[:, column] > 4.)
         assert lit.size > 12
-        inside = picture[lit[0]+3:lit[-1]-2, column]
+        inside = picture[lit[0]:lit[-1]+1, column]           # to its very edges: the lane lay right beside the outline
         # The deepest dip between two brighter places, as a share of the lower of them.
         sides = np.minimum(np.maximum.accumulate(inside), np.maximum.accumulate(inside[::-1])[::-1])
         lanes.append(float((1.-inside/sides).max()))
-    assert max(lanes) < .3, lanes
-
+    assert max(lanes) < .1, lanes
 
 
 @pytest.mark.parametrize("turn", (0., 15., 30.))
@@ -113,6 +115,28 @@ def test_a_bowed_ribbon_keeps_its_rim_on_both_outlines_where_its_edge_folds_away
         assert lit.size, column
         ends = picture[lit[0]:lit[0]+5, column].max(), picture[lit[-1]-4:lit[-1]+1, column].max()
         assert min(ends) > 150. and lit[-1]-lit[0] > 6, (turn, column, ends)
+
+
+def test_a_free_strand_is_one_line_and_not_a_row_of_dots(scene):  # noqa: F811
+    """23 Dec: its quad ended where its halo still shone, so along a ribbon's edge it lit whichever pixels it caught."""
+    ring = RibbonRing(1, colours=[(1., 1., 1., 1.)])
+    for i in range(24):                              # one strand, lying along the edge of a sheet that rises a little
+        ring.append(i*.25, [((i-12)*.25, .03*(i-12), -10.)], .5, 0., 1., 1. if i == 2 else 0.)
+    mvp, view = _view((0., 0., -1.), (0., 0., -10.))
+    strand = RibbonStrays(per_knot=1, length=20., reach=0., chance=1., width=1.2, light=1.5, beads=0., halo=.5)
+    scene.target.bind(clear=(0., 0., 0., 0.))
+    gl.glDisable(gl.GL_DEPTH_TEST)
+    gl.glEnable(gl.GL_BLEND)
+    gl.glBlendFunc(gl.GL_ONE, gl.GL_ONE)
+    scene.primitive.draw(ring.packet(), mvp, shading="strays", strays=strand, now=12., view=view, viewport=(W, H))
+    gl.glDisable(gl.GL_BLEND)
+    shown = scene.target.read_rgba()[:, :, 0].astype(float)
+    lit = np.flatnonzero(shown.max(axis=0) > 8.)
+    assert lit.size > 60
+    columns = lit[lit.size//4:-lit.size//3]          # past its root, before its tip
+    light = shown[:, columns].sum(axis=0)
+    even = light - np.polyval(np.polyfit(columns, light, 2), columns)
+    assert even.std() < .06*light.mean(), (even.std(), light.mean())
 
 
 _WATER_VERTEX = """#version 460 core

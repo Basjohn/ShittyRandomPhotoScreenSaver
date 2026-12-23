@@ -333,14 +333,15 @@ float weaveLightOutline(float across) {
 // their glow, z how much more light a fold gathers here than the sheet does; `seen` the rims' light as it is seen (`rimLight`).
 // All from pixels that are counted along the bow itself (bowOutline), not from how fast the numbers change from pixel to
 // pixel: near a fold that is no measure of how far the edge is. A flat one drawn wider than it is (edge-on) keeps its edges.
-vec3 ribbonEdges(float across, float wa, vec3 light, out vec3 seen) {
+vec3 ribbonEdges(vec3 light, out vec3 seen) {
     vec2 slope=vec2(dFdx(vAcross),dFdy(vAcross));
     float h=uRim.x, steep=(abs(slope.x)+abs(slope.y))/max(length(slope),1e-9), least=RIM_LEAST*steep;
     seen=vec3(0.0);
     if(uSurface.x<=1e-3) {
-        vec2 inside=vec2(across,1.0-across)/wa;
-        float whole=clamp(vExpanded,0.0,1.0), wide=max(h/wa,least);
-        inside+=0.5*LIGHT_OUTSIDE;
+        // A pixel its mesh only just touches may have its middle outside: counted there too, or it kept the edge's own light.
+        float pixel=max(length(slope),1e-6);
+        vec2 inside=vec2(vAcross,1.0-vAcross)/pixel+0.5*LIGHT_OUTSIDE;
+        float whole=clamp(vExpanded,0.0,1.0), wide=max(h/pixel,least);
         float glow=rimLight(inside.x,wide,light,1.0,seen)+rimLight(inside.y,wide,light,1.0,seen);
         return vec3(mix(min(inside.x,inside.y),4.0,whole),glow,1.0);
     }
