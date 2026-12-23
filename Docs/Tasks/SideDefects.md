@@ -6,10 +6,11 @@
 
 The temporary checklist of side defects: a lab check owed at reuse, the onboarding media mismatch and stepped edges on
 Waveform's ribbons and dashes on Extruded Bubble's single shells are open, and so are four layout defects of Settings
-and the Studio (23 Dec) and five tests that fail on main (22 Dec); two of the native core (hosting a window held the GUI
-thread, a process ending with the core's objects open hung) are closed with their build; its spikes on fused shells and
-glow that shone through its glass are closed. The watches with no work owed (a Studio tooltip failure, a rehearsal probe
-failure, an Extruded Bubble P repeat frame, an 18 Dec stall pair) are in the [Watchlist](Watchlist.md).
+and the Studio (23 Dec) and six tests that fail on main (five from 22 Dec, one from 23 Dec); two of the native core
+(hosting a window held the GUI thread, a process ending with the core's objects open hung) are closed with their build;
+its spikes on fused shells and glow that shone through its glass are closed. The watches with no work owed (a Studio
+tooltip failure, a rehearsal probe failure, an Extruded Bubble P repeat frame, an 18 Dec stall pair) are in the
+[Watchlist](Watchlist.md).
 
 ## Index
 
@@ -84,6 +85,12 @@ failure, an Extruded Bubble P repeat frame, an 18 Dec stall pair) are in the [Wa
       not bake as Vulkan GLSL and `neon_rain.py:47` calls `step_text` with an argument the checker cannot resolve
       (`test_vulkan_shader_readiness.py`, two tests). (`native_lab.py`'s output past `artifact_paths`, two tests more:
       closed 22 Dec.)
+- [ ] **Concrete Rain loads Neon Lake's and Spectrum's frame runtimes with its own (23 Dec).**
+      `tests/test_visualizer_mode_dormancy.py::test_real_sole_enabled_tick_imports_only_active_frame_runtime[concrete_rain]`
+      fails: `concrete_rain_capture.py` line 10 takes `music_drive_target` from `shockwave_frame_runtime`, which imports
+      `spectrum_frame_runtime`. No picture is affected; a mode that is off costs its import. Cure: `music_drive_target`
+      with its `VOICE_BAND`, scale and exponent into a small module both read (`raw_audio_scale.py` holds the scales it
+      uses already), Neon Lake's runtime taking it from there. Owner: Concrete Rain's builder.
 - [x] **Waveform Ribbon with smoke failed in the engine worker (found and closed 22 Dec).** `SmokeLook`, `SmokeFrame`
       and `SmokeAir` were not in the frame codec, so every such frame was refused at the worker's publish.
 - [x] **`run_chunked.py --chunks 1` left files out and reported a pass (found and closed 22 Dec).** With files of both

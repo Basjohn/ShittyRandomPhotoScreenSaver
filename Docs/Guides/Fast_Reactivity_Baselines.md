@@ -556,6 +556,15 @@ Compute blocks are now digested by member (`_neon_layouts`), and the old L then 
 Evidence `.artifacts/evidence/visualizers/shockwave_grid/reactivity_rebaseline/20261222_capture_crescent_gap/`,
 `20261222_compare_crescent_gap/`.
 
+**Extruded Spectrum waits for the next batch the operator orders (23 Dec 2026).** Its cast shadow (22 Dec) gave the
+option a picture. The frozen fixture has had it on since 1 Dec, when nothing drew it, so the canonical window (and the
+three L windows' own records) now holds a shadow its stored proof does not: a compare there differs by that. Three
+branch runs carry it by name and have no stored proof (`es_smooth0_opaque_reflection0_ghost1_shadow1`,
+`es_smooth0_translucent_reflection1_ghost1_shadow1`, `es_smooth1_opaque_reflection1_ghost0_shadow1`), nor has
+`es_smooth0_opaque_reflection0_ghost0`; the stored `es_smooth0_opaque_reflection0_ghost1`,
+`es_smooth0_translucent_reflection1_ghost1` and `es_smooth1_opaque_reflection1_ghost0` are asked for no more. The other
+three keep their key and draw no shadow.
+
 **Extruded Bubble re-captured (22 Dec 2026, the same order).** Its L and P stores, all thirteen runs, are of
 `b084707ab` with the module at ABI 87, captured once and compared once, both passing. What had moved: L only by the
 retired Specks setting, whose names left the values and the blocks (with them put back at zero the old L passed in all

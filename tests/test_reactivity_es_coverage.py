@@ -38,10 +38,13 @@ def test_named_settings_reach_every_high_tuple_through_actual_capture_and_builde
     built = program.program(actual)
     assert built['targets'][0].samples == actual[0]
     assert [p.name for p in built['passes'][:-1]] == program.declared_passes(actual)
+    drawn = [p.name for p in built['passes'][:-1]]
+    floor = [name for name in ('reflection', 'shadow') if name in drawn] if actual[4] else []
+    assert drawn[:len(floor)] == floor      # with a cast shadow, what lies in and on the floor is drawn first ...
     for draw in built['passes'][:-1]:
         opaque = actual[1] == 'opaque'
         assert draw.depth_write == (draw.name == 'bars_opaque')
-        assert draw.depth_test == ('less' if opaque else None)
+        assert draw.depth_test == ('less' if opaque and draw.name not in floor else None)      # ... and needs no depth
 
 
 def _pairs(variants):
@@ -159,11 +162,12 @@ def test_spectral_edges_override_transparent_border_and_effects_have_independent
                        extruded_spectrum_bar_border_color=[43, 97, 173, 0],
                        extruded_spectrum_bar_border_opacity=0.0,
                        extruded_spectrum_colouring='Bar Colours', extruded_spectrum_reflection=0.0,
-                       extruded_spectrum_ghosting_enabled=False, extruded_spectrum_ghost_alpha=1.0)
+                       extruded_spectrum_ghosting_enabled=False, extruded_spectrum_ghost_alpha=1.0,
+                       extruded_spectrum_shadow_enabled=False)
     empty = store._es_variant_of_configuration(_configuration(**transparent))
     assert empty[1:] == (None, False, False, False)
     shadowed = {'extruded_spectrum_shadow_enabled': True, 'extruded_spectrum_shadow_strength': 1.0}
-    assert store._es_variant_of_configuration(_configuration(**transparent, **shadowed)) == empty   # nothing shows, none cast
+    assert store._es_variant_of_configuration(_configuration(**{**transparent, **shadowed})) == empty   # nothing shows, none cast
     edges = store._es_variant_of_configuration(_configuration(**{**transparent,
         'extruded_spectrum_colouring': 'Spectral Edges'}))
     assert edges[1:] == ('translucent', False, False, False)
@@ -185,7 +189,8 @@ def test_lost_presentation_or_logical_projection_refuses_instead_of_selecting_de
     from widgets.spotify_visualizer import config_applier
 
     configuration = _configuration(extruded_spectrum_smooth_edges=False,
-        extruded_spectrum_ghosting_enabled=True, extruded_spectrum_ghost_alpha=.43)
+        extruded_spectrum_ghosting_enabled=True, extruded_spectrum_ghost_alpha=.43,
+        extruded_spectrum_shadow_enabled=True, extruded_spectrum_shadow_strength=.37)
     original = settings.projected_capture_host
 
     def changed(config):
@@ -198,7 +203,7 @@ def test_lost_presentation_or_logical_projection_refuses_instead_of_selecting_de
         elif damage == 'quality':
             state._scene3d_detail = 'Performance'
         elif damage == 'shadow':
-            state._extruded_spectrum_shadow_enabled = True
+            state._extruded_spectrum_shadow_enabled = False
         else:
             host._spectrum_ghosting_enabled = False
         return host

@@ -57,7 +57,7 @@ def test_impossible_combinations_are_never_chosen_and_their_pairs_are_only_the_d
 def test_the_declared_branch_sets_have_their_sizes_and_cover_every_switch_pair():
     neon = settings._neon_edges()
     es = settings._es_edges()
-    assert len(neon) <= 12 and len(es) <= 9
+    assert (len(neon), len(es)) == (9, 7)
     assert len(settings._neon_edges(True)) == 384 and len(settings._es_edges(True)) == 40
     assert set(neon) <= set(settings._neon_edges(True)) and set(es) <= set(settings._es_edges(True))
     assert not settings.uncovered_pairs(settings.pairwise_rows(settings._NEON_LEVELS), list(product(*settings._NEON_LEVELS)))
