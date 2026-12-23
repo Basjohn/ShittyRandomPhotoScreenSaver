@@ -317,16 +317,23 @@ def test_a_voice_bends_the_road_and_each_syllable_the_other_way():
     assert set(bends(lambda t: 0.7, playing=False)) == {0.0} == set(bends(lambda t: 0.0))
 
 
-def test_a_voice_turns_the_windows_up_at_once_and_they_sink_slowly_and_never_stand_at_their_top():
+def test_the_windows_sing_with_a_voice_and_no_drum_moves_them_and_they_never_stand_at_their_top():
     def windows(voice, seconds=4.0, **silent):
         runtime = _runtime()
         return [_step(runtime, frame / 90.0, voice=voice(frame / 90.0), **silent).window for frame in range(int(seconds * 90))]
 
+    # A drum is in the voice's range for a moment, over what goes on there, and is not sung.
+    assert max(windows(lambda t: 0.9 if 0.2 <= t % 0.4 < 0.24 else 0.2)[90:]) < 0.05
     sung = windows(lambda t: 0.8 if 1.0 <= t < 2.0 else 0.0)
-    assert set(sung[:90]) == {0.0} and sung[90 + 9] > 0.7 * max(sung) > 0.4                 # nobody sings: their own light; a tenth of a second in: there
-    assert sung[180 + 9] > 0.6 * max(sung) and sung[-1] < 0.02                              # a gap between two syllables is no blink, and it does end
-    held = [windows(lambda t: level)[-1] for level in (0.2, 0.35, 0.5, 0.65, 0.8, 0.9, 1.0)]
+    assert set(sung[:90]) == {0.0} and sung[90 + 13] > 0.7 * max(sung) > 0.4                # nobody sings: their own light; a syllable's first half: there
+    assert sung[180 + 9] > 0.6 * max(sung) and sung[-1] < 0.02                              # the breath between two syllables is no blink, and it does end
+    held = [windows(lambda t: level)[-1] for level in (0.3, 0.4, 0.5, 0.65, 0.8, 0.9, 1.0)]
     assert all(b - a > 0.015 for a, b in zip(held, held[1:])) and held[-1] < 0.98, held     # louder is lighter up to the loudest there is
+    # A song's voice, phrase by phrase, never silent between them: up most of the way each time and most of the way back.
+    phrases = windows(lambda t: 0.7 if t % 1.2 < 0.6 else 0.3, 7.0)[180:]
+    assert max(phrases) > 0.6 and min(phrases) < 0.35 * max(phrases)
+    loud = windows(lambda t: 0.75 + 0.15 * math.sin(6.0 * t), 6.0)[270:]                    # a held loud note that swells and sinks
+    assert max(loud) - min(loud) > 0.15
     assert set(windows(lambda t: 0.8, playing=False)) == {0.0}
 
 

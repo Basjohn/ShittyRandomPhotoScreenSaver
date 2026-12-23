@@ -53,7 +53,8 @@ it.
     band, `HIT_PASSAGE` by how loud its passage is; where it lands comes from the street's lanes and rows.
   - `flares`: a spark for each of 8 lamps from six bands between 4 and 20 kHz, at most three a second (`FLARE_RISES`,
     `FLARE_RESTS`, `FLARE_JOINS`).
-  - `window`: how far the voice turns the lit windows up (`window_level`), 0 to nearly 1.
+  - `window`: how far the voice turns the lit windows up (`_light`, `window_level`), 0 to nearly 1. It hears the middle
+    of the last .12 s of the voice, or drums and the analysis' own unrest hold it up.
   - `heard` (does anything play), `passage`, `stir`, `voice`, `runoff`, `surge`, `glitter`, and three clocks: `time` is
     real, `weather` and `fall` run slower while nothing plays (`WEATHER_RESTS`, `FALL_RESTS`) and are summed here, so
     none jumps when its pace changes.
