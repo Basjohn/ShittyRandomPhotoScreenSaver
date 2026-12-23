@@ -200,6 +200,22 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
 - [ ] **12 — New mode.** [Finish Concrete Rain](Docs/Tasks/NewModes.md): the last or second-last Visualizer mode,
       "depending on our results" (operator, 22 Dec). Melt Pool is deferred: Concrete Rain already passed the fidelity it
       aimed for ("No reason to go backwards").
+- [ ] **14b — A full audit of the code, once the helpers have wound down** (operator, 23 Dec: "a full architectural,
+      structural, duplication and dead code audit with extra emphasis on items that would make SMP
+      smoother/easier/fit in better without breaking any existing functionality or fidelity and feel free to act on them
+      if we have free slots with the appropriate level of reasoning"). Starts when at most two or three helpers run and
+      the operator's builds are out; before SMP's steps 5 to 11.
+  - Two readers on extra reasoning, apart: the Python side (owners, layers, duplicates, settings, widgets) and the
+    native cores with their shaders and tools. They start from what is known: the [SMP
+    audit](Docs/Audits/SMP_Plan_Audit_2026-12-22.md), the unused code the [doc
+    sweep](Docs/Audits/Docs_Sweep_2026-12-22.md) lists, the open [side defects](Docs/Tasks/SideDefects.md).
+  - SMP first: what must outlive the displays and has no owner of its own; one seam for who plays the music and one for
+    where the Visualizers hear it; profiles and the switch between Dashboard and SMP; panels that move and swap; what a
+    second product would copy instead of share.
+  - Every finding names its proof (who calls it, who reads it, what a removal changes), its gain and its risk; the lead
+    decides the order. Then built one area at a time in a worktree, in small commits: no change to behaviour, reaction,
+    cadence or stored settings, pictures identical to the pixel where drawing is touched, no guard or cost contract
+    loosened, dead code deleted and not parked.
 - [ ] **15 — The music player (SMP), after the steps above; its audio core now** (operator, 23 Dec: "an extra reasoning
   agent can build that, test it, build more while other agents handle earlier tasks"). [Decisions and
   order](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md#decided-by-the-operator-23-december-2026).
