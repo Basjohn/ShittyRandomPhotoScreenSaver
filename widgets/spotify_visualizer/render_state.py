@@ -18,6 +18,7 @@ from dataclasses import dataclass, fields, is_dataclass
 from enum import Enum
 from typing import Protocol, TypeAlias
 
+from core.settings.concrete_rain_streets import FLARE_BANDS, HEARD_SAMPLES
 from core.settings.visualizer_mode_registry import (
     VisualizerClipPolicy,
     VisualizerShellPolicy,
@@ -925,19 +926,21 @@ class WaveformRibbonFrame:
 
 #: The most hits whose rings Concrete Rain shows at once (its record's and its water's list).
 CONCRETE_RAIN_STRIKES = 32
-#: The most waves of the voice it shows at once.
-CONCRETE_RAIN_WAVES = 8
 
 
 @dataclass(frozen=True, slots=True)
 class ConcreteRainFrame:
-    """Concrete Rain's authored state (``concrete_rain_frame_runtime``): its own clock in seconds; whether anything
-    plays (eased), how loud the passage is (over seconds), the water's stir, the voice, what of the passage still runs
-    off, the last kick's fading surge, the hats, and the last kick's and snare's fading light, each 0..1; the hits on
-    the near road, newest first, four numbers each (x, z, size with a snare's below 0, age); the voice's waves, newest first, four each
-    (age, strength, number, 0); and the renderer parameters."""
+    """Concrete Rain's authored state (``concrete_rain_frame_runtime``): its clocks in seconds, the real one, the weather's
+    and the falling rain's, both slower while nothing plays; whether anything plays (eased), how loud the passage is (over
+    seconds), the water's stir, the voice, what of the passage still runs off, the last kick's fading surge and the hats,
+    each 0..1; what each of the highest bands gives its lamp, 0..1; the hits on the near road, newest first, four numbers
+    each (x, z, size with a snare's below 0, age); the last seconds of the music, newest first, three numbers a sample (how
+    high the road stands 0..1, how far the voice bends it -1..1, its stir), with the newest one's age; and the renderer
+    parameters."""
 
     time: float = 0.0
+    weather: float = 0.0
+    fall: float = 0.0
     heard: float = 0.0
     passage: float = 0.0
     stir: float = 0.0
@@ -945,19 +948,19 @@ class ConcreteRainFrame:
     runoff: float = 0.0
     surge: float = 0.0
     glitter: float = 0.0
-    kick: float = 0.0
-    snare: float = 0.0
+    flares: tuple[float, ...] = ()
     strikes: tuple[float, ...] = ()
-    waves: tuple[float, ...] = ()
+    past: tuple[float, ...] = ()
+    past_age: float = 0.0
     parameters: FrozenFields = FrozenFields()
 
     def __post_init__(self) -> None:
-        for name in ("time", "heard", "passage", "stir", "voice", "runoff", "surge", "glitter", "kick", "snare"):
+        for name in ("time", "weather", "fall", "heard", "passage", "stir", "voice", "runoff", "surge", "glitter", "past_age"):
             object.__setattr__(self, name, _finite(getattr(self, name), name=f"concrete rain {name}"))
-        for name, most in (("strikes", CONCRETE_RAIN_STRIKES), ("waves", CONCRETE_RAIN_WAVES)):
+        for name, of, most in (("flares", 1, len(FLARE_BANDS) - 1), ("strikes", 4, CONCRETE_RAIN_STRIKES), ("past", 3, HEARD_SAMPLES)):
             rows = _float_tuple(getattr(self, name), name=f"concrete rain {name}")
-            if len(rows) % 4 or len(rows) > 4 * most:
-                raise ValueError(f"Concrete Rain's {name} must be whole (4 floats each) and at most {most}")
+            if len(rows) % of or len(rows) > of * most:
+                raise ValueError(f"Concrete Rain's {name} must be whole ({of} floats each) and at most {most}")
             object.__setattr__(self, name, rows)
         object.__setattr__(self, "parameters",
                            _coerce_frozen_fields(self.parameters, name="concrete rain parameters"))
@@ -1263,7 +1266,6 @@ __all__ = [
     "CANONICAL_VISUALIZER_BASELINE_ASPECT_RATIO",
     "CANONICAL_VISUALIZER_BASELINE_VIEWPORT_SIZE",
     "CONCRETE_RAIN_STRIKES",
-    "CONCRETE_RAIN_WAVES",
     "ConcreteRainFrame",
     "DevCurveFrame",
     "FrozenFields",

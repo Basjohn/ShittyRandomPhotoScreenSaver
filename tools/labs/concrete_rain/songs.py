@@ -95,7 +95,7 @@ def play(song: Heard | None, street: str, *, start: float = 0.0, seconds: float 
          idle: float = 0.0, pauses: tuple[tuple[float, float], ...] = (), runtime: Any = None) -> Iterator[tuple[float, Any]]:
     """(seconds from the song's start, snapshot) a frame at ``rate``: ``idle`` seconds of nothing playing, then ``song``
     from ``start``. In each (from, for) of ``pauses`` nothing plays and the song stands still. No song: idle alone."""
-    from widgets.spotify_visualizer.concrete_rain_frame_runtime import ConcreteRainFrameRuntime
+    from widgets.spotify_visualizer.concrete_rain_frame_runtime import ConcreteRainFrameRuntime, flare_levels
     from widgets.spotify_visualizer.shockwave_frame_runtime import music_drive_target
 
     run = runtime or ConcreteRainFrameRuntime()
@@ -108,7 +108,7 @@ def play(song: Heard | None, street: str, *, start: float = 0.0, seconds: float 
             intensity=float(song.intensity[tick]) if live else 0.0,
             body_bands=tuple(float(v) for v in song.bands[tick]) if live else (0.0, 0.0, 0.0),
             voice=music_drive_target(tuple(song.spectrum[tick]), int(song.bins[tick]), float(song.level[tick])) if live else 0.0,
-            street=street)
+            tops=flare_levels(tuple(song.spectrum[tick]), int(song.bins[tick])) if live else (0.0,) * 6, street=street)
 
     for n in range(int(round(idle * rate))):
         yield (n - round(idle * rate)) * step, advance(None)

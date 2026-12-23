@@ -69,6 +69,14 @@ float box(vec3 p, vec3 b, float r) { vec3 q = abs(p) - b + r; return length(max(
 float capsule(vec3 p, vec3 a, vec3 b, float r) { vec3 q = p - a, d = b - a; return length(q - d * clamp(dot(q, d) / dot(d, d), 0.0, 1.0)) - r; }
 float tube(vec3 p, float r, float h) { vec2 d = vec2(length(p.xz) - r, abs(p.y) - h); return min(max(d.x, d.y), 0.0) + length(max(d, 0.0)); }
 """
+#: Where the stone stands in the road's water: the water's own question, so it is no part of ``STREET_GLSL``, whose packs take
+#: a driver half a minute to compile. Another street has its own (``concrete_alley``).
+SHORE_GLSL = """
+vec3 shoreAt(vec2 p) {      // how far the stone stands from this water, and which way it looks
+    vec2 d = TURN * p - vec2(0.45, 5.1) + CORNER, o = max(d, 0.0); float far = length(o);
+    return vec3(far + min(max(d.x, d.y), 0.0) - CORNER, (far > 1e-4 ? o / far : d.x > d.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0)) * TURN);
+}
+"""
 CORNER_GLSL = """
 // ---- the place. x right, y up, z away; metres.
 const float ROOF = 16.0;      // nothing stands higher
