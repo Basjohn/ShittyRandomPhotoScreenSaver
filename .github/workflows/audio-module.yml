@@ -168,7 +168,7 @@ jobs:
   # kept in native/audio/tests/apple. A standard runner, free for a public repository.
   apple_files:
     if: inputs.target == 'apple_files'
-    runs-on: macos-15
+    runs-on: macos-15-intel # of the newer kind none was free, twice
     timeout-minutes: 15
     defaults:
       run:
