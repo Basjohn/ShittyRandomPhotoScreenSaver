@@ -16,7 +16,6 @@ import shutil
 import subprocess
 import tarfile
 import urllib.request
-import zipfile
 from pathlib import Path
 from typing import Callable
 
@@ -53,28 +52,15 @@ def _fetch(name: str, pin: dict, folder: Path) -> Path:
     with urllib.request.urlopen(request, timeout=120) as response:
         data = response.read()
     got = hashlib.sha256(data).hexdigest()
-    archive = folder / pin["url"].rsplit("/", 1)[1]
-    archive.write_bytes(data)
-    if name == "ape":                              # ON TRIAL: what does it hold?
-        with zipfile.ZipFile(archive) as bundle:
-            for one in bundle.infolist():
-                print(f"[LOOK] {one.file_size:9d} {one.filename}")
-            for one in bundle.namelist():
-                if one.rsplit("/", 1)[-1].lower() in ("cmakelists.txt", "license.txt", "license", "version.h", "interim.h"):
-                    print(f"[LOOK] ---- {one}")
-                    for line in bundle.read(one).decode("utf-8", "replace").splitlines():
-                        print(f"[LOOK] {line}")
     if got != pin["sha256"]:
         raise ValueError(f"sha256 {got} of {len(data)} bytes, pinned {pin['sha256']}")
+    archive = folder / pin["url"].rsplit("/", 1)[1]
+    archive.write_bytes(data)
     unpacked = folder / f"{name}_unpacked"
-    if archive.suffix == ".zip":
-        with zipfile.ZipFile(archive) as bundle:
-            bundle.extractall(unpacked)
-    else:
-        with tarfile.open(archive) as bundle:
-            bundle.extractall(unpacked, filter="data")
-    inside = list(unpacked.iterdir())
-    (inside[0] if len(inside) == 1 else unpacked).rename(target)
+    with tarfile.open(archive) as bundle:
+        bundle.extractall(unpacked, filter="data")
+    top, = unpacked.iterdir()
+    top.rename(target)
     return target
 
 
@@ -119,7 +105,7 @@ def prepare(prefix: Path, work: Path, run: Run, generator: list[str], *, memory_
                 run(["cmake", "--build", str(build), "--target", "install"])
             shutil.copytree(source, prefix / "src" / name, ignore=shutil.ignore_patterns(".git", "*.wav", "*.mp3"))
             print(f"[LIBRARIES] {name} {pin['version']} is ready", flush=True)
-        except (OSError, ValueError, subprocess.CalledProcessError, tarfile.TarError, zipfile.BadZipFile) as exc:
+        except (OSError, ValueError, subprocess.CalledProcessError, tarfile.TarError) as exc:
             problems.append(f"{name}: {exc}")
             print(f"[LIBRARIES] {name} FAILED: {exc}", flush=True)
     if not problems:

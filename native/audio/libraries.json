@@ -1,11 +1,4 @@
 {
-  "ape": {
-    "version": "13.72",
-    "ships": false,
-    "url": "https://monkeysaudio.com/files/MAC_1372_SDK.zip",
-    "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-    "licence": "License.txt"
-  },
   "flac": {
     "version": "1.5.0",
     "ships": true,
