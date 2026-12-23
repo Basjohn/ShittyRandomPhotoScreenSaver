@@ -146,7 +146,8 @@ Item {
         readonly property real wordsX: keyCap.width + 12.0
         visible: opacity > 0.0
         implicitWidth: pictured ? preview.pictureWidth
-            : wordsX + Math.max(heading.implicitWidth, names.implicitWidth) + 6.0
+            : Math.max(wordsX + heading.implicitWidth + (sameAs.visible ? sameAs.width + 24.0 : 0.0),
+                       wordsX + names.implicitWidth, footed ? action.implicitWidth : 0.0) + 6.0
         implicitHeight: keyCap.height + (pictured ? 12.0 + preview.pictureHeight : 0.0)
             + (footed ? 12.0 + action.height : 0.0)
         width: implicitWidth

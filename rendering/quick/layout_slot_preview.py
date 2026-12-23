@@ -240,11 +240,6 @@ def resolve_layout_slot_look(widgets: Mapping[str, Any], shadow_values: Mapping[
 
 _VISUALIZER = "spotify_visualizer"
 _CLOCKS = ("clock", "clock2", "clock3")
-# Where a card that was never moved stands, and about how large: its nine places, as fractions of the display.
-_AUTHORED_SIZE = (0.21, 0.17)
-_AUTHORED_EDGE = 0.02
-_ACROSS = {"left": 0.0, "center": 0.5, "right": 1.0}
-_DOWN = {"top": 0.0, "middle": 0.5, "bottom": 1.0}
 
 
 def _entry_rect(entry: object) -> tuple[float, float, float, float] | None:
@@ -256,21 +251,10 @@ def _entry_rect(entry: object) -> tuple[float, float, float, float] | None:
     return (x, y, width, height) if width > 0.0 and height > 0.0 else None
 
 
-def _authored_rect(position: object, stacked: int) -> tuple[float, float, float, float]:
-    words = str(position or "").strip().lower().split()
-    across = next((_ACROSS[word] for word in reversed(words) if word in _ACROSS), 0.5)
-    down = next((_DOWN[word] for word in words if word in _DOWN), 0.5)
-    width, height = _AUTHORED_SIZE
-    x = _AUTHORED_EDGE + across * (1.0 - width - 2.0 * _AUTHORED_EDGE)
-    y = _AUTHORED_EDGE + down * (1.0 - height - 2.0 * _AUTHORED_EDGE)
-    y += stacked * (height + _AUTHORED_EDGE) * (-1.0 if down > 0.5 else 1.0)
-    return x, min(1.0 - height, max(0.0, y)), width, height
-
-
 def sketch_layout(payload: Mapping[str, Any]) -> tuple[dict[str, Any], ...]:
     """The cards a stored slot turns on, on the display that shows the most of them: ``{name, x, y, width, height}``,
-    fractions of that display. A card that was never moved stands at its place in the ordinary layout, about as large as
-    a card is."""
+    fractions of that display. Only cards with a saved rectangle: where the ordinary layout puts the others follows from
+    their live sizes (``rendering/widget_stacking.py``), and a guess names the wrong corner."""
     from core.settings.widget_family_catalog import get_widget_family_catalog, get_widget_member_label
     from rendering.custom_layout_contract import normalize_screen_signature
 
@@ -301,31 +285,19 @@ def sketch_layout(payload: Mapping[str, Any]) -> tuple[dict[str, Any], ...]:
         own = overrides.get(display) if isinstance(overrides, Mapping) else None
         return str(own or section.get("display_mode") or "digital")
 
-    best: tuple[int, list[dict[str, Any]], set[str]] = (0, [], set())
+    best: list[dict[str, Any]] = []
     for display, cards in displays.items():
-        rows, placed = [], set()
+        rows = []
         for widget, section in shown:
             entries = cards.get(widget) if isinstance(cards, Mapping) else None
             rect = _entry_rect(entries.get(variant(widget, section, str(display)))) if isinstance(entries, Mapping) \
                 and bound_to(widget, section, str(display)) else None
             if rect is not None:
-                rows.append(_sketch_row(get_widget_member_label(widget), rect))
-                placed.add(widget)
-        if len(rows) > best[0]:
-            best = (len(rows), rows, placed)
-    _count, rows, _placed = best
-    moved = {widget for cards in displays.values() if isinstance(cards, Mapping) for widget in cards}
-    stacks: dict[str, int] = {}
-    for widget, section in shown:
-        if widget not in moved and "position" in section:
-            place = str(section.get("position"))
-            rows.append(_sketch_row(get_widget_member_label(widget), _authored_rect(place, stacks.get(place, 0))))
-            stacks[place] = stacks.get(place, 0) + 1
-    return tuple(rows)
-
-
-def _sketch_row(name: str, rect: tuple[float, float, float, float]) -> dict[str, Any]:
-    return {"name": name, "x": rect[0], "y": rect[1], "width": rect[2], "height": rect[3]}
+                rows.append({"name": get_widget_member_label(widget), "x": rect[0], "y": rect[1], "width": rect[2],
+                             "height": rect[3]})
+        if len(rows) > len(best):
+            best = rows
+    return tuple(best)
 
 
 __all__ = ["GRACE_MS", "LOAD", "NOTE", "REPLACE", "LayoutSlotCard", "LayoutSlotPreviewModel", "picture_width_px",

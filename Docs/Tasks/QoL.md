@@ -180,7 +180,9 @@ Guided Setup follow-ups and a theme catalogue release question.
     frames, an open menu, PAUSED) is not read: the slot keeps its sketch until its preview has gone or it is loaded
     once.
   - **Slots saved before this:** a sketch from their saved rectangles, with the cards' names, until they are saved again
-    or loaded once; a load without a picture takes one when the new layout has settled.
+    or loaded once; a load without a picture takes one when the new layout has settled. A layout nobody edited has no
+    rectangles: its cards' places follow from their live sizes, so the preview names them and draws nothing (a guess
+    from their corners put Gmail and Reddit in the wrong ones, 23 Dec).
   - **Duplicates:** the note after a save, and the preview, say when another slot holds the same layout ("Same as slot
     5"), compared by what a load would apply. (Slots 1 and 5 of the operator's are alike.)
   - **Look:** the theme's own card material, border and type; slide and fade as the other overlays do; reads on a dark

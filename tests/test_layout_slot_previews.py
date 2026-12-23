@@ -22,7 +22,9 @@ WIDGETS = {
     "clock": {"enabled": True, "monitor": "ALL", "position": "Top Right", "display_mode": "digital"},
     "weather": {"enabled": True, "monitor": "1", "position": "Bottom Left", "location": "Oslo"},
     "gmail": {"enabled": False, "monitor": "ALL", "position": "Top Left"},
-    "custom_layout": {}, "custom_layout_restore": {}, "monitor_bindings": {},
+    "custom_layout": {"displays": {"serial:a": {
+        "weather": {"default": {"rect": {"x": 0.1, "y": 0.7, "width": 0.2, "height": 0.2}}}}}},
+    "custom_layout_restore": {}, "monitor_bindings": {},
 }
 
 
@@ -410,9 +412,12 @@ def test_the_sketch_names_the_cards_where_the_slot_puts_them(qapp):
         "clock": {"digital": {"rect": {"x": 0.5, "y": 0.25, "width": 0.2, "height": 0.1}},
                   "analog": {"rect": {"x": 0.0, "y": 0.0, "width": 0.1, "height": 0.1}}}}}}}
     rows = {row["name"]: row for row in sketch_layout(stored_layout_slot(save_layout_slot(freeze(widgets), "1"), "1"))}
-    assert set(rows) == {"Clock", "Weather"}, "switched-off widgets are not drawn"
+    assert set(rows) == {"Clock"}, "a card that is off, or was never moved, is not drawn: nothing says where it goes"
     assert (rows["Clock"]["x"], rows["Clock"]["y"], rows["Clock"]["width"]) == (0.5, 0.25, 0.2)
-    weather = rows["Weather"]               # never moved: at its ordinary place
-    assert weather["x"] < 0.2 and weather["y"] > 0.6
-    assert all(0.0 <= row["x"] and row["x"] + row["width"] <= 1.0 and 0.0 <= row["y"]
-               and row["y"] + row["height"] <= 1.0 for row in rows.values())
+
+
+def test_a_layout_nobody_moved_is_named_and_not_drawn(manager):
+    manager.widgets = save_layout_slot(freeze({**manager.widgets, "custom_layout": {"displays": {}}}), "6")
+    manager.press("6")
+    card = manager.card()
+    assert card.names and card.action and not card.sketch and not card.pictured
