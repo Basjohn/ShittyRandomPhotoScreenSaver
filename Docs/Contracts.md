@@ -16,10 +16,10 @@ behind the start-up reveal gate it closes first; after the unpark the start-up's
 gate (one scalar) behind the held PAUSED dim, and only then lifts PAUSED and the dim (`engine/renewal_fades.py`,
 `SETTINGS_EXIT`, operator 7 Dec). A layout load is the same renewal (`engine/presentation_renewal.py`) with its own
 shorter fades, no PAUSED and no session (`engine/layout_load.py`, `LAYOUT_LOAD`, operator 23 Dec). The Visualizer never
-resumes warm. While a session is open every display shows the
-PAUSED overlay (a full dim behind a bold centred PAUSED), faded in by the same coordinator first, the dialog built and
-shown once it is up (operator, 6 Dec: "The pause fade can be first"; display input held meanwhile), never animated in
-QML. The one pause owner every trigger shares is `engine/pause_owner.py` (Settings' session is its first reason). A
+resumes warm. While a session is open every display shows the PAUSED overlay (a full dim behind a bold centred PAUSED),
+faded in by the same coordinator first, the dialog built and shown once it is up (operator, 6 Dec: "The pause fade can
+be first"; display input held meanwhile), never animated in QML. The one pause owner every trigger shares is
+`engine/pause_owner.py` (Settings' session is its first reason; our Screensaver over the Dashboard is another, below). A
 session is interactive (R-279, operator 7 Dec): display windows kept on top (the saver's, a Dashboard kept on top) leave
 the topmost band when it opens and return when it ends, on every end path (`_hold_session_windows` /
 `_release_session_windows`, natively through `core/windows/window_band.py`; the Qt hint stays). A window is kept on top
@@ -841,6 +841,16 @@ coalesced, generation-numbered edges reach rotation, `DisplayManager.set_display
 never hides, rebinds or rebuilds anything. A generation built while off starts paused, its Visualizer without a session
 or a helper until the displays return; under a pause a Visualizer with nothing on screen shows one frame before it parks
 (`Docs/Architecture/Compositor_Architecture.md` → Display power). Bars: `tests/test_display_power.py`.
+
+**Which of our apps run** is owned by one process-scoped `core.running_apps.RunningApps` on the engine (`initialize` →
+the exit's terminal retirement, before the workers are waited for). Each app listens under a name of its own and holds
+one open local connection to each of the others; an open connection means "is running", and the system closes it when a
+process ends or is killed. No timer, no polling, no commands, the same user only. Apps with another data folder are
+strangers, so a test or a tool on a copied profile never meets the ones on the screen. **The Dashboard is paused exactly
+while a Screensaver runs** (`PAUSE_SAVER`; one Visualizer and one listener at a time, operator 23 Dec): only the saver's
+end clears it, it is heard in every engine state, a rebuild included, and it holds pictures, never music. Settings alone
+(`/c`) and Windows' small preview (`/p`) do not count: they start no engine. If the link cannot be made, each app does
+what it did without it. Bars: `tests/test_running_apps.py`.
 
 **Application services** (state that must outlive display generations: SMP library, playback, queue) are owned by the
 engine's one `core.application_services.ApplicationServices` registry: created in `initialize`, untouched by every

@@ -18,6 +18,7 @@ from engine.pause_owner import (
     PAUSE_AUTO_TIME,
     PAUSE_MINIMIZED,
     PAUSE_REASONS,
+    PAUSE_SAVER,
     PAUSE_SETTINGS_SESSION,
     PAUSE_USER,
     PauseOwner,
@@ -41,7 +42,8 @@ def _owner() -> tuple[PauseOwner, _Sink]:
 
 def test_manual_reasons_are_exactly_user_and_every_auto_reason():
     assert set(MANUAL_RESUME_REASONS) == {PAUSE_USER, PAUSE_AUTO_TIME, PAUSE_AUTO_IDLE, PAUSE_AUTO_DISPLAY}
-    assert set(PAUSE_REASONS) - set(MANUAL_RESUME_REASONS) == {PAUSE_SETTINGS_SESSION, PAUSE_MINIMIZED}
+    assert set(PAUSE_REASONS) - set(MANUAL_RESUME_REASONS) == {PAUSE_SETTINGS_SESSION, PAUSE_MINIMIZED,
+                                                              PAUSE_SAVER}
 
 
 def test_one_call_clears_user_and_every_auto_reason_as_one_edge():
@@ -70,7 +72,7 @@ def test_settings_minimized_and_display_power_survive_a_manual_resume():
     assert owner.state.display_power_on is False and owner.state.display_power_generation == 3
 
 
-@pytest.mark.parametrize("kept", [PAUSE_SETTINGS_SESSION, PAUSE_MINIMIZED])
+@pytest.mark.parametrize("kept", [PAUSE_SETTINGS_SESSION, PAUSE_MINIMIZED, PAUSE_SAVER])
 def test_a_manual_resume_never_starts_nor_clears_a_non_manual_pause(kept):
     owner, sink = _owner()
     bound = len(sink.states)
@@ -138,3 +140,22 @@ def test_space_without_a_bound_owner_is_media():
     stand_in = SimpleNamespace(_pause_owner=None, _route_quick_media_transport=lambda d, key: media.append(key))
     DisplayManager._route_space(stand_in, object())
     assert media == ["play"]
+
+
+@pytest.mark.parametrize("held, after", [
+    ((), {PAUSE_USER}),                                                    # P pauses
+    ((PAUSE_USER,), set()),                                                # and resumes
+    ((PAUSE_SAVER,), {PAUSE_SAVER}),                                       # under the Screensaver it does neither
+    ((PAUSE_SAVER, PAUSE_USER), {PAUSE_SAVER}),                            # an earlier pause of the user's it takes back
+])
+def test_p_under_the_screensaver_leaves_no_pause_behind(held, after):
+    """The Dashboard stands paused under a Screensaver on another display: a P there would otherwise be a user pause
+    nobody saw, still there when the saver has gone."""
+    owner, _sink = _owner()
+    for reason in held:
+        owner.set_reason(reason, True)
+    manager = SimpleNamespace(_retired=False, _pause_owner=owner, _pause_state=owner.state)
+    manager._paused_click_resumes = lambda: DisplayManager._paused_click_resumes(manager)
+    manager._toggle_user_pause = lambda source: DisplayManager._toggle_user_pause(manager, source)
+    DisplayManager._route_pause_key(manager, object())
+    assert owner.reasons == after

@@ -19,7 +19,7 @@ from engine import renewal_fades
 from engine.renewal_fades import RenewalFades
 from tests._display_manager_doubles import settings_exit_lengths, start_exit_lift
 from engine import display_manager as dm
-from engine.pause_owner import MANUAL_RESUME_REASONS, PAUSE_MINIMIZED, PAUSE_SETTINGS_SESSION, PAUSE_USER
+from engine.pause_owner import MANUAL_RESUME_REASONS, PAUSE_MINIMIZED, PAUSE_SAVER, PAUSE_SETTINGS_SESSION, PAUSE_USER
 from tests.test_settings_live_edit_l2c import real_rig  # noqa: F401  (fixture)
 from tests.test_settings_live_family_presence_l3a import REBUILD, frig, two_displays  # noqa: F401  (fixtures)
 from tests.test_settings_live_pixels_l2 import (  # noqa: F401  (fixtures)
@@ -458,19 +458,21 @@ def test_settings_opened_over_a_pause_resumes_at_its_close(frig, reason):
     assert pause.reasons == frozenset() and _overlay(m) == {0.0}
 
 
-def test_the_exit_reveal_does_not_lift_paused_while_another_reason_holds(frig):
+@pytest.mark.parametrize("held", [PAUSE_MINIMIZED, PAUSE_SAVER])
+def test_the_exit_reveal_does_not_lift_paused_while_another_reason_holds(frig, held):
     """The session's exit reveal lifts PAUSED only when nothing else pauses the saver (plan 13.6, the pause audit of 12
-    Dec): Minimize, which no session takes over. The negative control is the same close with no other reason (above)."""
+    Dec): Minimize or the Screensaver over the Dashboard, which no session takes over. The negative control is the same
+    close with no other reason (above)."""
     m = frig
     pause = m.rig.engine.pause_owner
-    pause.set_reason(PAUSE_MINIMIZED, True)
+    pause.set_reason(held, True)
     assert _overlay(m) == {1.0}
     m.rig.open()
     assert _overlay(m) == {1.0}
     _close(m.rig)
-    assert pause.reasons == frozenset({PAUSE_MINIMIZED})
+    assert pause.reasons == frozenset({held})
     assert _overlay(m) == {1.0}
-    pause.set_reason(PAUSE_MINIMIZED, False)
+    pause.set_reason(held, False)
     assert _overlay(m) == {0.0}                                         # and lifts when that clears
 
 

@@ -273,5 +273,5 @@ the music's process, which does not know of it. So the saver has nothing to fetc
   timer, quiet evenings, play counts and Windows' media session all belong to the music's process. Tested with the app
   paused, and with it hung.
 
-**How our apps know of each other,** and the Dashboard's pause under the saver, are needed without SMP too. Both have
-their boxes in the [quality of life round](../../Tasks/QoL.md). SMP adds no second way of its own.
+**How our apps know of each other,** and the Dashboard's pause under the saver, are needed without SMP too. Both are
+built and have their box in the [quality of life round](../../Tasks/QoL.md). SMP adds no second way of its own.

@@ -265,12 +265,14 @@ def _fullscreen_edit_open(manager: Any) -> bool:
 
 
 def _pause_menu_row(manager: Any) -> tuple[bool, bool]:
-    """The menu's Pause row: whether it does anything (P's own refusals: not while the Settings session holds the pause,
-    nor in Edit, whose draft a pause would discard), and whether it resumes (PAUSED's own answer) instead of pausing."""
+    """The menu's Pause row: whether it does anything (P's own refusals: not while the Settings session or the
+    Screensaver over the Dashboard holds the pause, nor in Edit, whose draft a pause would discard), and whether it
+    resumes (PAUSED's own answer) instead of pausing."""
     available = (getattr(manager, "_pause_owner", None) is not None and not manager._retired
                  and PAUSE_SETTINGS_SESSION not in manager._pause_state.reasons
                  and not getattr(getattr(manager, "_quick_custom_layout_owner", None), "is_editing", False))
-    return available, available and manager._paused_click_resumes()
+    resumes = available and manager._paused_click_resumes()
+    return resumes or available and not manager._pause_state.paused, resumes
 
 
 def _edit_open_on(manager: Any, unit: Any) -> bool:
@@ -4135,14 +4137,15 @@ class DisplayManager(QObject):
         self._toggle_user_pause("P pressed")
 
     def _toggle_user_pause(self, source: str) -> None:
-        """The one user pause toggle: the manual resume while a user or AUTO-PAUSE reason holds, otherwise ``user``."""
+        """The one user pause toggle: the manual resume while a user or AUTO-PAUSE reason holds, otherwise ``user``;
+        nothing while a pause holds that no hand ends (the Screensaver over the Dashboard)."""
         owner = getattr(self, "_pause_owner", None)
         if owner is None:
             return
         if self._paused_click_resumes() and owner.manually_resumable:
             logger.info("[PAUSE] %s: manual resume", source)
             owner.manual_resume()
-        else:
+        elif not self._pause_state.paused:
             logger.info("[PAUSE] %s: user pause", source)
             owner.set_reason(PAUSE_USER, True)
 
