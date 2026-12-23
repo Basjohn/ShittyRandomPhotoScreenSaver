@@ -41,7 +41,7 @@ STIR_FOLLOW = (0.08, 0.5)
 VOICE_FOLLOW = (0.03, 0.10)
 HEARD_FOLLOW = (0.6, 1.5)
 #: How fast the weather and the falling streaks go while nothing plays, of their pace in music.
-WEATHER_RESTS, FALL_RESTS = 0.35, 0.55
+WEATHER_RESTS, FALL_RESTS = 0.35, 0.36
 #: How high the road stands: what of the bass is none of it and what is all of it, seconds it rises and sinks in, and its
 #: share. Then what a hit adds: seconds it rises and falls in, how much more a strong one is than a soft one, a snare's share.
 SWELL_SCALE, SWELL_FOLLOW, SWELL_SHARE = (0.30, 0.85), (0.04, 0.16), 0.45

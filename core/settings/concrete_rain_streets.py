@@ -63,10 +63,10 @@ STREETS: Mapping[str, Street] = MappingProxyType({
         eye=(1.1, 1.04, 0.0), yaw=0.0, pitch=0.128,
         kick_near=2.2, kick_far=4.8, kick_lanes=((0.24, 0.305), (0.385, 0.45)),      # further right a crown is cut by the picture's edge
         snare_rows=((1.55, 5.10, 3.08, 3.70, 0.25), (1.45, 4.30, 3.55, 4.80, -0.35), (1.95, 3.35, 3.90, 5.50, 0.20)),
-        lamps=(Lamp("street_lamp", _WARM, (0,)), Lamp("far_lamp", _FAR, (2,)), Lamp("side_lamp", _WARM, (1,)), Lamp("signal_light", _COLD, (3,)),
-               Lamp("far_lamp", _FAR, (4,)), Lamp("side_lamp", _WARM), Lamp("signal_light", _COLD, (5,)), Lamp("street_lamp", _WARM)),
+        lamps=(Lamp("street_lamp", _WARM, (0,)), Lamp("far_lamp", _FAR, (2, 4)), Lamp("side_lamp", _WARM, (1,)), Lamp("signal_light", _COLD, (3,)),
+               Lamp("far_lamp", _FAR), Lamp("side_lamp", _WARM), Lamp("signal_light", _COLD, (5,)), Lamp("street_lamp", _WARM)),
         marched=MappingProxyType({"street_lamp": _AMBER, "far_lamp": _AMBER, "side_lamp": _AMBER, "signal_light": (0.07, 0.46, 1.0)}),
-        together=(1, 3, 4, 6)),
+        together=(1, 3, 6)),
     # The skip's front stands along (-2.52, 4.35) to (-2.03, 5.77); all the ground is one water.
     "Alley": Street(
         eye=(0.0, 0.9, 0.0), yaw=-0.114, pitch=-0.136,
