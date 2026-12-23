@@ -634,7 +634,7 @@ def mark_last_moved_control(widget) -> None:
     it."""
     global _last_moved_slider
     prev = _last_moved_slider() if _last_moved_slider is not None else None
-    if prev is not None and prev is widget:
+    if prev is not None and prev is widget and _is_live_qobject(widget):
         return
     _last_moved_slider = None
     NoWheelSlider._set_last_moved_state(prev, False)
