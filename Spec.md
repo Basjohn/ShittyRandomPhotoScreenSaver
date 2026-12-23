@@ -952,8 +952,18 @@ slot captures its shared `display_mode` baseline **and** the complete per-displa
 `custom_layout` continues to own the independent digital/analogue geometry variants. Slot replay applies that mode state
 before the fenced runtime rebuild so the presentation selects the geometry belonging to the saved face. Empty override
 maps are meaningful state; legacy payloads that predate override capture fall back deterministically to their saved
-shared baseline rather than inheriting a newer runtime override. Number-key slot **load** then performs the existing
-fenced runtime rebuild so restored visible state becomes runtime truth. Ordinary live Edit Save, including a
+shared baseline rather than inheriting a newer runtime override. **The number keys show before they act**
+(`engine/layout_slot_previews.py`; one preview a display, `rendering/quick/layout_slot_preview.py`). A digit slides the
+slot's preview in from the top of its display and changes nothing; the same digit again loads it, also in the middle of
+the slide. Shift+digit saves to an empty slot at once; over a used one it first shows what would be lost, in the theme's
+warning colour, and the same press again saves. A preview goes after 4 seconds or on Esc, which then does nothing else.
+The context menu's Select Layout Slot loads directly. A preview shows the slot's picture: the scene's own frame, a
+quarter of the display wide, one JPEG a slot in `layout_slots/` beside the settings file, taken at a save (or after the
+first load of a slot without one) and named by the fingerprint of the stored layout, so a slot changed any other way
+never shows an old one. **Pictures never leave that folder**: no export, backup or snapshot takes them, they can show
+mail and feeds. A slot without a picture shows its cards in miniature where it saved them; one nobody arranged only
+names them. Another slot with the same layout is named ("Same as slot 5"). Number-key slot **load** performs the
+existing fenced runtime rebuild so restored visible state becomes runtime truth. Ordinary live Edit Save, including a
 successfully transferred cross-display Visualizer, is not a slot-load boundary and must not gain teardown/reinit from
 this rule.
 

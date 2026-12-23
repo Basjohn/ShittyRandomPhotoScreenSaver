@@ -16,7 +16,10 @@ Item {
     readonly property var look: previewModel ? previewModel.look : ({})
     readonly property bool shown: previewModel ? previewModel.shown : false
     readonly property color ink: look.text || "white"
-    readonly property color quietInk: Qt.rgba(ink.r, ink.g, ink.b, ink.a * 0.78)
+    readonly property color quietInk: Qt.rgba(ink.r, ink.g, ink.b, ink.a * 0.82)
+    readonly property color warning: look.warning || ink
+    readonly property color accent: look.accent || ink
+    readonly property bool lightInk: ink.hslLightness > 0.5
     readonly property real pixel: 1.0 / Screen.devicePixelRatio
 
     // The picture's place, a quarter of the display (one picture pixel to one of the display's).
@@ -34,7 +37,10 @@ Item {
     onPresenceChanged: {
         if (presence === 0.0 && !shown) {
             faceA.card = faceB.card = ({})
-            faceA.picture = faceB.picture = ""
+            for (const each of [faceA, faceB]) {
+                each.picture = ""
+                each.card = ({})
+            }
             previewModel.slidOut()
         }
     }
@@ -57,17 +63,36 @@ Item {
         function onCardChanged() {
             if (preview.presence > 0.0)
                 preview.secondFace = !preview.secondFace
-            preview.face.card = preview.previewModel.content
             preview.face.picture = ""
+            preview.face.card = ({})           // its last sketch goes: a new one is built, not the old one changed
+            preview.face.card = preview.previewModel.content
             preview.change = preview.secondFace ? 1.0 : 0.0
         }
         function onPictureChanged() { preview.face.picture = preview.previewModel.picture }
     }
 
+    // Behind a card without a picture the scene steps back, so that it does not read as the header of the widget
+    // it covers.
+    RectangularShadow {
+        objectName: "layoutSlotPreviewHush"
+        property real dimming: preview.face.pictured ? 0.0 : 1.0
+        Behavior on dimming {
+            enabled: preview.presence > 0.0
+            NumberAnimation { duration: 170; easing.type: Easing.InOutSine }
+        }
+        visible: shell.visible && opacity > 0.0
+        anchors.fill: shell
+        radius: shell.cornerRadius
+        blur: 120.0
+        spread: 22.0
+        color: Qt.rgba(0.0, 0.0, 0.0, preview.lightInk ? 0.62 : 0.4)
+        opacity: preview.presence * preview.presence * dimming
+    }
+
     OverlayCard {
         id: shell
         objectName: "layoutSlotPreviewCard"
-        readonly property real restingY: 24.0
+        readonly property real restingY: 30.0          // the widgets' own margin
         visible: preview.presence > 0.0
         opacity: preview.presence
         width: preview.snapped(preview.face.implicitWidth + 2.0 * padding)
@@ -130,64 +155,103 @@ Item {
         inkOpacity: 1.0
     }
 
+    // A key as it is on the keyboard: the slot's number, and the keys the next press is.
+    component KeyCap: Rectangle {
+        id: cap
+        property string key: ""
+        property real size: 17.0
+        property bool warns: false
+        readonly property color warnInk: preview.warning.hslLightness > 0.5 ? "#ff141414" : "#ffffffff"
+        width: Math.max(height, letter.implicitWidth + size)
+        radius: Math.min(height * 0.2, Math.max(0.0, shell.cornerRadius))
+        color: warns ? preview.warning : preview.look.keyFill || "transparent"
+        border.color: warns ? preview.warning : preview.look.keyBorder || "transparent"
+        border.width: height > 40.0 ? 1.5 : 1.25
+        Words {
+            id: letter
+            anchors.centerIn: parent
+            text: cap.key
+            size: cap.size
+            weight: Font.DemiBold
+            color: cap.warns ? cap.warnInk : preview.look.keyText || "white"
+        }
+    }
+
     component Face: Item {
         id: view
         property var card: ({})
         property string picture: ""
         readonly property bool pictured: card.pictured === true
-        readonly property bool footed: (card.action || "") !== ""
-        readonly property real wordsX: keyCap.width + 12.0
+        readonly property bool loses: card.loses === true
+        readonly property bool footed: (card.keys || []).length > 0
+        readonly property real wordsX: badge.width + 12.0
+        // The words beside the badge end before the "Same as" note.
+        readonly property real wordsWidth: width - wordsX - (sameAs.visible ? sameAs.width + 18.0 : 0.0)
         visible: opacity > 0.0
-        implicitWidth: pictured ? preview.pictureWidth
-            : Math.max(wordsX + heading.implicitWidth + (sameAs.visible ? sameAs.width + 24.0 : 0.0),
-                       wordsX + names.implicitWidth, footed ? action.implicitWidth : 0.0) + 6.0
-        implicitHeight: keyCap.height + (pictured ? 12.0 + preview.pictureHeight : 0.0)
-            + (footed ? 12.0 + action.height : 0.0)
+        implicitWidth: preview.pictureWidth
+        implicitHeight: badge.height + (pictured ? 13.0 + preview.pictureHeight : 0.0)
+            + (footed ? 13.0 + action.height : 0.0)
         width: implicitWidth
         height: implicitHeight
 
-        Rectangle {
-            id: keyCap
+        KeyCap {
+            id: badge
             objectName: "layoutSlotPreviewKey"
-            width: 44.0
             height: 44.0
-            radius: Math.min(9.0, Math.max(0.0, shell.cornerRadius))
-            color: preview.look.keyFill || "transparent"
-            border.color: preview.look.keyBorder || "transparent"
-            border.width: 1.5
-            Words {
-                anchors.centerIn: parent
-                text: view.card.slot || ""
-                size: 24.0
-                weight: Font.DemiBold
-                color: preview.look.keyText || "white"
-            }
+            key: view.card.slot || ""
+            size: 24.0
+            warns: view.loses
         }
+        // Capitals of the first line and feet of the second as far from the badge's edges: 4 px.
+        FontMetrics { id: headingMetrics; font: heading.font }
+        FontMetrics { id: namesMetrics; font: names.font }
         Words {
             id: heading
             objectName: "layoutSlotPreviewHeading"
             x: view.wordsX
-            y: -1.0
-            width: view.width - x - (sameAs.visible ? sameAs.width + 12.0 : 0.0)
+            y: 4.0 - (headingMetrics.ascent - 0.7 * size)
+            width: view.wordsWidth
             text: view.card.heading || ""
             size: 20.0
-            weight: Font.DemiBold
+            weight: Font.Bold
             color: preview.ink
         }
         Words {
             id: names
             objectName: "layoutSlotPreviewNames"
             x: view.wordsX
-            y: 26.0
-            width: view.width - x
+            y: 40.0 - namesMetrics.ascent
+            width: view.wordsWidth
             text: view.card.names || ""
-            size: 14.0
+            size: 16.5
+            weight: Font.DemiBold
             color: preview.quietInk
+        }
+        // Another slot holds the same layout: said beside, and quieter than the slot's own number.
+        Rectangle {
+            id: sameAs
+            objectName: "layoutSlotPreviewSameAs"
+            x: view.width - width
+            width: sameAsWords.implicitWidth + 20.0
+            height: 26.0
+            radius: badge.radius * 0.7
+            visible: (view.card.sameAs || "") !== ""
+            color: "transparent"
+            border.color: Qt.rgba(preview.ink.r, preview.ink.g, preview.ink.b, 0.38)
+            border.width: 1.0
+            Words {
+                id: sameAsWords
+                anchors.centerIn: parent
+                text: view.card.sameAs || ""
+                size: 15.0
+                weight: Font.Medium
+                color: preview.quietInk
+            }
         }
 
         Item {
             id: place
-            y: keyCap.height + 12.0
+            y: badge.height + 13.0
             width: preview.pictureWidth
             height: preview.pictureHeight
             visible: view.pictured
@@ -200,35 +264,25 @@ Item {
                 layer.effect: MultiEffect {
                     maskEnabled: true
                     maskSource: pictureMask
+                    maskThresholdMin: 0.5
+                    maskSpreadAtMin: 1.0
                 }
 
-                // The slot's saved places, while it has no picture.
                 Rectangle {
                     anchors.fill: parent
-                    color: Qt.rgba(preview.ink.r, preview.ink.g, preview.ink.b, 0.07)
-                    visible: photograph.status !== Image.Ready || photograph.opacity < 1.0
-                    Repeater {
-                        model: view.card.sketch || []
-                        delegate: Rectangle {
-                            required property var modelData
-                            x: modelData.x * place.width
-                            y: modelData.y * place.height
-                            width: modelData.width * place.width
-                            height: modelData.height * place.height
-                            radius: 3.0
-                            color: Qt.rgba(preview.ink.r, preview.ink.g, preview.ink.b, 0.12)
-                            border.color: Qt.rgba(preview.ink.r, preview.ink.g, preview.ink.b, 0.5)
-                            border.width: 1.0
-                            Words {
-                                anchors.fill: parent
-                                anchors.margins: 3.0
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
-                                text: parent.modelData.name
-                                size: 12.0
-                                weight: Font.Medium
-                                color: preview.ink
-                            }
+                    color: preview.look.sketchGround || "black"
+                    visible: photograph.opacity < 1.0
+                    // Built over the next frames, not in the key press's own.
+                    Loader {
+                        anchors.fill: parent
+                        active: (view.card.sketch || []).length > 0
+                        asynchronous: true
+                        opacity: status === Loader.Ready ? 1.0 : 0.0
+                        Behavior on opacity { NumberAnimation { duration: 90; easing.type: Easing.InOutSine } }
+                        sourceComponent: LayoutSlotSketch {
+                            objectName: "layoutSlotPreviewSketch"
+                            cards: view.card.sketch || []
+                            look: preview.look
                         }
                     }
                 }
@@ -243,6 +297,11 @@ Item {
                     opacity: status === Image.Ready ? 1.0 : 0.0
                     Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.InOutSine } }
                 }
+                // Set into the card: the edges fall into shade, so a dark scene ends somewhere on a dark card.
+                Shade { width: parent.width; height: reach; to: Qt.point(0, 1) }
+                Shade { width: parent.width; height: reach; y: parent.height - height; to: Qt.point(0, -1) }
+                Shade { width: reach; height: parent.height; to: Qt.point(1, 0) }
+                Shade { width: reach; height: parent.height; x: parent.width - width; to: Qt.point(-1, 0) }
             }
             Rectangle {
                 id: pictureMask
@@ -252,47 +311,84 @@ Item {
                 layer.enabled: shownPicture.layer.enabled
             }
             Rectangle {
+                objectName: "layoutSlotPreviewEdge"
                 anchors.fill: parent
                 radius: place.radius
                 color: "transparent"
-                border.color: Qt.rgba(preview.ink.r, preview.ink.g, preview.ink.b, 0.28)
-                border.width: 1.0
+                readonly property color edge: view.loses ? preview.warning : preview.accent
+                border.color: Qt.rgba(edge.r, edge.g, edge.b, view.loses ? 0.9 : 0.7)
+                border.width: 1.5
             }
         }
 
-        Words {
+        Row {
             id: action
             objectName: "layoutSlotPreviewAction"
+            readonly property color colour: view.loses ? preview.warning : preview.ink
             y: view.height - height
-            width: Math.min(implicitWidth, view.width)
-            height: view.footed ? implicitHeight : 0.0
+            height: view.footed ? 30.0 : 0.0
             visible: view.footed
-            text: view.card.action || " "
-            size: 17.0
-            weight: Font.DemiBold
-            color: preview.ink
-        }
-        // Another slot holds the same layout: a key cap of its own, so it is seen before the words are read.
-        Rectangle {
-            id: sameAs
-            objectName: "layoutSlotPreviewSameAs"
-            x: view.width - width
-            y: -3.0
-            width: sameAsWords.implicitWidth + 20.0
-            height: 27.0
-            radius: keyCap.radius
-            visible: (view.card.sameAs || "") !== ""
-            color: keyCap.color
-            border.color: keyCap.border.color
-            border.width: keyCap.border.width
+            spacing: 7.0
             Words {
-                id: sameAsWords
-                anchors.centerIn: parent
-                text: view.card.sameAs || ""
-                size: 15.0
+                anchors.verticalCenter: parent.verticalCenter
+                text: "Press"
+                size: 20.0
                 weight: Font.DemiBold
-                color: preview.look.keyText || "white"
+                color: action.colour
             }
+            Repeater {
+                model: view.card.keys || []
+                delegate: Row {
+                    id: press
+                    required property string modelData
+                    required property int index
+                    spacing: action.spacing
+                    Words {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: press.index > 0
+                        text: "+"
+                        size: 20.0
+                        weight: Font.DemiBold
+                        color: action.colour
+                    }
+                    KeyCap {
+                        height: 30.0
+                        key: press.modelData
+                        warns: view.loses
+                    }
+                }
+            }
+            Words {
+                anchors.verticalCenter: parent.verticalCenter
+                text: view.card.then || ""
+                size: 20.0
+                weight: Font.DemiBold
+                color: action.colour
+            }
+        }
+        Words {
+            objectName: "layoutSlotPreviewAside"
+            anchors.verticalCenter: action.verticalCenter
+            x: action.width + 20.0
+            width: view.width - x
+            horizontalAlignment: Text.AlignRight
+            visible: view.footed
+            text: view.card.aside || ""
+            size: 16.5
+            weight: view.loses ? Font.DemiBold : Font.Medium
+            color: view.loses ? preview.warning : preview.quietInk
+        }
+    }
+
+    component Shade: Rectangle {
+        id: shade
+        property point to
+        readonly property real reach: 14.0
+        readonly property color dark: Qt.rgba(0.0, 0.0, 0.0, preview.lightInk ? 0.5 : 0.2)
+        gradient: Gradient {
+            orientation: shade.to.x !== 0 ? Gradient.Horizontal : Gradient.Vertical
+            GradientStop { position: 0.0; color: shade.to.x + shade.to.y > 0 ? shade.dark : "transparent" }
+            GradientStop { position: 1.0; color: shade.to.x + shade.to.y > 0 ? "transparent" : shade.dark }
         }
     }
 }

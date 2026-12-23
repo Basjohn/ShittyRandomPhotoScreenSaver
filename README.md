@@ -317,8 +317,8 @@ Use it for EVERYTHING. EMBRACE IT. HOLD IT. DO NOT LET OTHERS KNOW YOU HAVE IT. 
 | `Z` / `X` | Previous / next image |
 | `C` | Cycle transition type |
 | `V` | Toggle the fullscreen (Expanded) Visualizer, where its mode offers it |
-| `Shift+0`–`Shift+9` | Save a layout slot |
-| `0`–`9` | Recall a layout slot |
+| `0`–`9` | Show a layout slot; the same number again loads it. Wait 4 seconds (or press `Esc`) and it slides away, nothing touched |
+| `Shift+0`–`Shift+9` | Save the layout on screen to a slot. A used slot shows what you would lose first; the same press again replaces it |
 | `W` / `A` / `S` / `D` | Orbit a free-form 3D visualizer (Extruded Spectrum, Voxel Sphere); in the framed ones (Neon Lake, Extruded Bubble, Waveform Ribbon, Concrete Rain) these keys fly/strafe instead |
 | `Shift+W` / `Shift+S`; `Shift+A` / `Shift+D` | Framed 3D camera pitch up/down; yaw left/right | [Just use the mouse]
 | `Q` / `E` | Framed 3D camera yaw left/right (alternative to Shift+A/D) | 
@@ -329,7 +329,7 @@ Use it for EVERYTHING. EMBRACE IT. HOLD IT. DO NOT LET OTHERS KNOW YOU HAVE IT. 
 | `Space` | Play/pause (while paused: resume) |
 | `Home` | Global media play/pause |
 | `End` | Global system mute toggle |
-| `Esc` | Exit the screensaver
+| `Esc` | Exit the screensaver (a slot on show goes first) |
 
 </details>
 

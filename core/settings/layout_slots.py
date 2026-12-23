@@ -414,17 +414,36 @@ def layout_slots_like(widgets_config: Mapping[str, Any], slot_id: object) -> tup
     return tuple(same)
 
 
+# Laid out like the others, but no card of the layout: it shows for a moment when the volume changes.
+_PASSING_WIDGETS = frozenset({"system_audio_osd"})
+
+
+def layout_slot_cards(payload: Mapping[str, Any]) -> tuple[tuple[str, Mapping[str, Any]], ...]:
+    """The cards a stored slot shows: ``(widget id, its stored section)``, in the family catalogue's order."""
+    sections = payload.get("widgets")
+    sections = sections if isinstance(sections, Mapping) else {}
+    return tuple((widget_id, sections[widget_id]) for widget_id in _catalog_widget_ids()
+                 if widget_id not in _PASSING_WIDGETS and isinstance(sections.get(widget_id), Mapping)
+                 and sections[widget_id].get("enabled"))
+
+
 def _as_it_is(value: Any) -> Any:
     return value
 
 
 @dataclass(frozen=True, slots=True)
 class LayoutSlotContents:
-    """What a saved slot shows: the widgets it turns on, by their Settings names, and the displays they are on."""
+    """What a saved slot shows: its cards by name, and the displays they are on."""
 
     slot_id: str
     widgets: tuple[str, ...]
     displays: tuple[str, ...]
+
+    def size(self) -> str:
+        """"13 widgets on 2 displays"."""
+        text = f"{len(self.widgets)} widget{'' if len(self.widgets) == 1 else 's'}" if self.widgets else "Saved layout"
+        displays = sum(display.upper() != "ALL" for display in self.displays)
+        return f"{text} on {displays} displays" if displays > 1 else text
 
     def summary(self, *, widgets: int = 3) -> str:
         """The first ``widgets`` names and how many more there are."""
@@ -434,9 +453,11 @@ class LayoutSlotContents:
         return ", ".join(self.widgets[:widgets]) + (f" +{more}" if more > 0 else "")
 
 
-def describe_layout_slots(stored_slots: Any) -> tuple[LayoutSlotContents, ...]:
+def describe_layout_slots(stored_slots: Any, names: Mapping[str, str] | None = None) -> tuple[LayoutSlotContents, ...]:
     """Every slot in ``stored_slots`` (the value under ``widgets.layout_slots``) that holds a layout, in the slots' own
-    order. Reads the stored value in place: nothing is copied."""
+    order. ``names`` are the cards' given names (``given_widget_names``: a slot stores no source, so a load keeps the
+    subreddits and feeds of now). Reads the stored value in place: nothing is copied."""
+    names = names or {}
     slots = stored_slots.get("slots") if isinstance(stored_slots, Mapping) else None
     if not isinstance(slots, Mapping):
         return ()
@@ -447,13 +468,10 @@ def describe_layout_slots(stored_slots: Any) -> tuple[LayoutSlotContents, ...]:
         payload = by_id.get(slot_id)
         if payload is None:
             continue
-        sections = payload.get("widgets")
-        sections = sections if isinstance(sections, Mapping) else {}
-        shown = [(widget_id, sections[widget_id]) for widget_id in _catalog_widget_ids()
-                 if isinstance(sections.get(widget_id), Mapping) and sections[widget_id].get("enabled")]
+        shown = layout_slot_cards(payload)
         described.append(LayoutSlotContents(
             slot_id=slot_id,
-            widgets=tuple(get_widget_member_label(widget_id) for widget_id, _section in shown),
+            widgets=tuple(names.get(widget_id) or get_widget_member_label(widget_id) for widget_id, _section in shown),
             displays=tuple(sorted({str(section["monitor"]) for _widget_id, section in shown if "monitor" in section})),
         ))
     return tuple(described)

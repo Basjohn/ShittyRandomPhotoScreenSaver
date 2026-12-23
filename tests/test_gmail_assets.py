@@ -9,7 +9,7 @@ from PySide6.QtGui import QImage
 
 from rendering.quick.widgets.gmail import (
     _GMAIL_ACTION_ICONS,
-    _GMAIL_LOGO,
+    GMAIL_LOGO,
     _GMAIL_READ_ENVELOPE,
     _GMAIL_UNREAD_ENVELOPE,
 )
@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def _presentation_assets() -> set[str]:
     return {
-        _GMAIL_LOGO,
+        GMAIL_LOGO,
         _GMAIL_READ_ENVELOPE,
         _GMAIL_UNREAD_ENVELOPE,
         *_GMAIL_ACTION_ICONS.values(),
@@ -47,7 +47,7 @@ def test_gmail_required_image_assets_exist():
 def test_gmail_asset_resolver_finds_logo_without_repo_cwd(monkeypatch, tmp_path):
     """The retained presenter resolves its logo independently of process cwd."""
     monkeypatch.chdir(tmp_path)
-    source = QFile(_qrc_path(_GMAIL_LOGO))
+    source = QFile(_qrc_path(GMAIL_LOGO))
     assert source.open(QIODevice.OpenModeFlag.ReadOnly)
     source.close()
 

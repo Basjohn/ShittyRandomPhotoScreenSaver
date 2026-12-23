@@ -27,6 +27,7 @@ from core.settings.layout_slots import (
     LAYOUT_SLOTS_SETTINGS_KEY, VALID_LAYOUT_SLOT_IDS, capture_layout_slot, describe_layout_slots,
     layout_slot_fingerprint, layout_slots_like, stored_layout_slot,
 )
+from core.settings.widget_family_catalog import given_widget_names
 from rendering.quick.layout_slot_preview import LOAD, NOTE, REPLACE, LayoutSlotCard, picture_width_px, sketch_layout
 
 logger = get_logger(__name__)
@@ -34,7 +35,7 @@ logger = get_logger(__name__)
 PICTURES_FOLDER = "layout_slots"
 _PICTURE_NAME = re.compile(r"slot_([0-9])_([0-9a-f]{12})\.jpg")
 _JPEG_QUALITY = 90
-NAMES_LENGTH = 84           # characters of widget names: the line under the heading
+NAMES_LENGTH, NAMES_LENGTH_BESIDE = 76, 56      # characters of the line of names, alone and beside "Same as"
 # After a load's reveal: the cards have their content (art, feeds and weather from their caches) before the picture.
 SETTLE_MS = 2500
 
@@ -64,8 +65,7 @@ class LayoutSlotPictures(QObject):
         self._wanted: dict[str, str] = {}   # slot -> the newest name asked for (read under the lock on the worker)
         self._files = threading.Lock()      # one worker at a time in the folder
         self._checked: object = None        # the stored slots the folder was last compared with
-        # A slot whose picture is still to be taken: (slot, fingerprint). A load without one owes it to the next
-        # generation.
+        # A slot whose picture is still to be taken: a load without one owes it to the next generation.
         self.owed: OwedPicture | None = None
 
     def url(self, slot_id: str, fingerprint: str) -> str:
@@ -226,12 +226,11 @@ class LayoutSlotPreviews:
         widgets = self._widgets(manager)
         payload = stored_layout_slot(widgets, slot_id)
         if payload is None:
-            self._show(unit, LayoutSlotCard(NOTE, slot_id, f"Slot {slot_id} is empty",
-                                            names=f"Press Shift+{slot_id} to save the layout on screen here"))
+            self._show(unit, LayoutSlotCard(NOTE, slot_id, "Empty slot", names="Nothing is saved here yet",
+                                            keys=("Shift", slot_id), then="to save this layout here"))
             return
         if not model.completes(LOAD, slot_id):
-            self._show(unit, self._slot_card(LOAD, widgets, slot_id, payload, heading=f"Slot {slot_id}",
-                                             action=f"Press {slot_id} again to load"))
+            self._show(unit, self._slot_card(LOAD, widgets, slot_id, payload, keys=(slot_id,), then="again to load"))
             return
         model.dismiss()
         if not manager._load_layout_slot(slot_id):
@@ -248,21 +247,21 @@ class LayoutSlotPreviews:
         widgets = self._widgets(manager)
         payload = stored_layout_slot(widgets, slot_id)
         if payload is not None and not model.completes(REPLACE, slot_id):
-            self._show(unit, self._slot_card(REPLACE, widgets, slot_id, payload, heading=f"Replace slot {slot_id}?",
-                                             action=f"Press Shift+{slot_id} again to replace"))
+            self._show(unit, self._slot_card(REPLACE, widgets, slot_id, payload, heading="Replace this layout?",
+                                             keys=("Shift", slot_id), then="again to replace",
+                                             aside="This layout will be lost"))
             return
         self._read_scene(unit, widgets)                 # an empty slot saves at once: its picture is this frame
         shown = self._frame_of is widgets
         if not manager._save_layout_slot(slot_id):
-            self._show(unit, LayoutSlotCard(NOTE, slot_id, f"Slot {slot_id} was not saved"))
+            self._show(unit, LayoutSlotCard(NOTE, slot_id, "Not saved", names="The layout could not be saved here"))
             return
         widgets = self._widgets(manager)
         payload = stored_layout_slot(widgets, slot_id)
         if payload is None:
             return
         coming = self._want_picture(manager, slot_id, layout_slot_fingerprint(payload), shown=shown)
-        self._show(unit, self._slot_card(NOTE, widgets, slot_id, payload, heading=f"Saved to slot {slot_id}",
-                                         awaited=coming))
+        self._show(unit, self._slot_card(NOTE, widgets, slot_id, payload, heading="Saved here", awaited=coming))
 
     def dismiss(self) -> None:
         """Esc: every preview slides out."""
@@ -277,18 +276,22 @@ class LayoutSlotPreviews:
         return widgets if isinstance(widgets, Mapping) else {}
 
     def _slot_card(self, kind: str, widgets: Mapping[str, Any], slot_id: str, payload: Mapping[str, Any], *,
-                   heading: str, action: str = "", awaited: bool = False) -> LayoutSlotCard:
-        contents = next((slot for slot in describe_layout_slots(widgets.get(LAYOUT_SLOTS_SETTINGS_KEY))
-                         if slot.slot_id == slot_id), None)
-        named = len(contents.widgets) if contents is not None else 0
-        while named > 1 and len(contents.summary(widgets=named)) > NAMES_LENGTH:
+                   heading: str = "", keys: tuple[str, ...] = (), then: str = "", aside: str = "",
+                   awaited: bool = False) -> LayoutSlotCard:
+        contents = next(slot for slot in describe_layout_slots(widgets.get(LAYOUT_SLOTS_SETTINGS_KEY),
+                                                               given_widget_names(widgets)) if slot.slot_id == slot_id)
+        same_as = same_as_text(layout_slots_like(widgets, slot_id))
+        named, room = len(contents.widgets), NAMES_LENGTH_BESIDE if same_as else NAMES_LENGTH
+        while named > 1 and len(contents.summary(widgets=named)) > room:
             named -= 1
         pictures = self._pictures
         picture = pictures.url(slot_id, layout_slot_fingerprint(payload)) if pictures is not None and not awaited else ""
-        return LayoutSlotCard(
-            kind, slot_id, heading, names=contents.summary(widgets=named) if contents is not None else "", action=action,
-            same_as=same_as_text(layout_slots_like(widgets, slot_id)),
-            picture=picture, awaited=awaited, sketch=() if picture or awaited else sketch_layout(payload))
+        sketch = () if picture or awaited else sketch_layout(payload, widgets)
+        if keys and not aside and not picture:
+            aside = "No picture yet, positions only" if sketch else "No picture yet"
+        return LayoutSlotCard(kind, slot_id, heading or contents.size(), names=contents.summary(widgets=named),
+                              keys=keys, then=then, aside=aside, same_as=same_as, picture=picture, awaited=awaited,
+                              sketch=sketch)
 
     def _show(self, unit: Any, card: LayoutSlotCard) -> None:
         manager = self._manager()

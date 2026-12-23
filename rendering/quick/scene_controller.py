@@ -291,6 +291,13 @@ class QuickSceneFactory(QObject):
     def media_artwork_provider(self) -> MediaArtworkImageProvider:
         return self._media_artwork_provider
 
+    def build_over_frames_with(self, window: QuickDisplayWindow) -> None:
+        """Let QML that asks for it (``Loader.asynchronous``) be built a few milliseconds a frame: without a window's
+        incubation controller Qt builds it all at once, on the GUI thread. The first live window's serves every
+        display; Qt clears it when that window goes, so nothing is retained here."""
+        if self._engine.incubationController() is None:
+            self._engine.setIncubationController(window.incubationController())
+
     def create_display_root(
         self,
         *,
@@ -609,6 +616,7 @@ class QuickSceneController(QObject):
             screen_index=window.screen_index,
             runtime_generation=window.runtime_generation,
         )
+        self._factory.build_over_frames_with(window)
         content = window.contentItem()
         root.setParent(content)
         root.setParentItem(content)

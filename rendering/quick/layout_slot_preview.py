@@ -45,11 +45,18 @@ class LayoutSlotCard:
     slot_id: str
     heading: str
     names: str = ""
-    action: str = ""
+    keys: tuple[str, ...] = ()              # the next press ("Shift", "3"), drawn as keys; none: there is none
+    then: str = ""                          # what it does ("again to load")
+    aside: str = ""                         # beside that
     same_as: str = ""
     picture: str = ""                       # a file URL, or ""
     sketch: tuple[Mapping[str, Any], ...] = field(default=())
     awaited: bool = False                   # its picture is on its way (``set_picture``)
+
+    @property
+    def action(self) -> str:
+        """The line that says what the next press does."""
+        return f"Press {'+'.join(self.keys)} {self.then}" if self.keys else ""
 
     @property
     def pictured(self) -> bool:
@@ -179,8 +186,9 @@ class LayoutSlotPreviewModel(QObject):
         card = self._card
         if card is None:
             return {}
-        return {"slot": card.slot_id, "heading": card.heading, "names": card.names, "action": card.action,
-                "sameAs": card.same_as, "pictured": card.pictured, "sketch": [dict(row) for row in card.sketch]}
+        return {"slot": card.slot_id, "heading": card.heading, "names": card.names, "keys": list(card.keys),
+                "then": card.then, "aside": card.aside, "loses": card.kind == REPLACE, "sameAs": card.same_as,
+                "pictured": card.pictured, "sketch": [dict(row) for row in card.sketch]}
 
     content = Property("QVariantMap", _card_map, notify=cardChanged)
     picture = Property(str, lambda self: self._picture, notify=pictureChanged)
@@ -194,6 +202,7 @@ def resolve_layout_slot_look(widgets: Mapping[str, Any], shadow_values: Mapping[
     """The widget cards' own card for the preview: the active theme's surface, border, corners, material and inks with
     the user's shared Style Overrides, and the shadow every card casts."""
     from core.settings.surface_opacity import adjusted_surface_density
+    from ui.settings_theme_runtime import get_active_settings_theme
     from ui.widget_theme_active import get_active_widget_theme
 
     from .context_menu import project_quick_context_menu_palette, project_quick_context_menu_shadow
@@ -216,11 +225,20 @@ def resolve_layout_slot_look(widgets: Mapping[str, Any], shadow_values: Mapping[
         border.setAlpha(0)
     corners = drawn_card_corners("")
     text = QColor(*theme.color("card.text").as_tuple())
-    key = {name: QColor(*resolve_rgba_role(f"header.{name}", local_roles=None, fallback=fallback))
+
+    def role(name: str, fallback: tuple[int, int, int, int]) -> QColor:
+        return QColor(*resolve_rgba_role(name, local_roles=None, fallback=fallback))
+
+    key = {name: role(f"header.{name}", fallback)
            for name, fallback in (("fill", (0, 0, 0, 60)), ("border", border.getRgb()), ("text", text.getRgb()))}
     if borderless:
         key["border"].setAlpha(0)
     shadow = project_quick_context_menu_shadow(shadow_values)
+    # The sketch's ground and cards: the theme's own two surfaces, opaque, the ground the darker one.
+    ground, face = role("widget.gradient.start", tuple(menu.menu_surface)), QColor(background)
+    ground = ground.darker(150 if text.lightnessF() > 0.5 else 106)
+    ground.setAlpha(255)
+    face.setAlpha(255)
     return {
         "background": background, "border": border, "borderWidth": float(drawn_card_border_width_px(widgets)),
         "cornerRadius": float(corners["corner_radius"]), "cornerRadii": [float(value) for value in corners["corner_radii"]],
@@ -228,7 +246,9 @@ def resolve_layout_slot_look(widgets: Mapping[str, Any], shadow_values: Mapping[
         "borderMode": theme_surface_mode(resolve_border_surface_mode(widgets), "card.border.material"),
         "borderOpacityAdjust": float(drawn_opacity_adjust(widgets, "border_surface")),
         "text": text, "surfaceText": surface_text_color(), "keyFill": key["fill"], "keyBorder": key["border"],
-        "keyText": key["text"],
+        "keyText": key["text"], "accent": role("widget.accent", border.getRgb()[:3] + (255,)),
+        "warning": QColor(*get_active_settings_theme().color("popup.icon.warning").as_tuple()),
+        "sketchGround": ground, "sketchCard": face,
         "shadowEnabled": bool(shadow.enabled), "shadowColor": QColor(*shadow.color), "shadowBlur": float(shadow.blur),
         "shadowOffsetX": float(shadow.offset_x), "shadowOffsetY": float(shadow.offset_y),
         "shadowExtend": [float(shadow.extend_left), float(shadow.extend_top), float(shadow.extend_right),
@@ -238,8 +258,9 @@ def resolve_layout_slot_look(widgets: Mapping[str, Any], shadow_values: Mapping[
 
 # The sketch ------------------------------------------------------------------------------------------------------------
 
-_VISUALIZER = "spotify_visualizer"
 _CLOCKS = ("clock", "clock2", "clock3")
+# How a card without a header of its own is told apart, and what a headed card holds.
+_DRAWINGS = {"spotify_visualizer": "bars", "weather": "weather", "media": "player"}
 
 
 def _entry_rect(entry: object) -> tuple[float, float, float, float] | None:
@@ -251,25 +272,26 @@ def _entry_rect(entry: object) -> tuple[float, float, float, float] | None:
     return (x, y, width, height) if width > 0.0 and height > 0.0 else None
 
 
-def sketch_layout(payload: Mapping[str, Any]) -> tuple[dict[str, Any], ...]:
-    """The cards a stored slot turns on, on the display that shows the most of them: ``{name, x, y, width, height}``,
-    fractions of that display. Only cards with a saved rectangle: where the ordinary layout puts the others follows from
-    their live sizes (``rendering/widget_stacking.py``), and a guess names the wrong corner."""
-    from core.settings.widget_family_catalog import get_widget_family_catalog, get_widget_member_label
+def sketch_layout(payload: Mapping[str, Any], widgets: Mapping[str, Any]) -> tuple[dict[str, Any], ...]:
+    """The cards a stored slot shows, in miniature, on the display that shows the most of them: each one's place as
+    fractions of that display, the title and logo of its header with the ``widgets`` settings of now, and what is drawn
+    in it. Only cards with a saved rectangle: where the ordinary layout puts the others follows from their live sizes
+    (``rendering/widget_stacking.py``), and a guess names the wrong corner."""
+    from core.settings.layout_slots import layout_slot_cards
+    from core.settings.widget_family_catalog import get_widget_member_label, given_widget_names
     from rendering.custom_layout_contract import normalize_screen_signature
+    from rendering.widget_descriptors import is_custom_position_selected_for_widget
 
-    sections = payload.get("widgets")
+    from .custom_layout_hydration import clock_geometry_variant, geometry_variant_for_presentation
+    from .widgets.logos import widget_logo
+    from .widgets.theme_projection import resolve_rgba_role
+
     layout = payload.get("custom_layout")
     bindings = payload.get("monitor_bindings")
-    sections = sections if isinstance(sections, Mapping) else {}
     bindings = bindings if isinstance(bindings, Mapping) else {}
     displays = layout.get("displays") if isinstance(layout, Mapping) else None
     displays = displays if isinstance(displays, Mapping) else {}
-    ids = [member for family in get_widget_family_catalog() for member in family.member_widget_ids]
-    if _VISUALIZER not in ids:
-        ids.append(_VISUALIZER)
-    shown = [(widget, sections[widget]) for widget in ids
-             if isinstance(sections.get(widget), Mapping) and sections[widget].get("enabled")]
+    shown = layout_slot_cards(payload)
 
     def bound_to(widget: str, section: Mapping[str, Any], display: str) -> bool:
         if str(section.get("monitor", "ALL")).strip().upper() == "ALL":
@@ -278,26 +300,36 @@ def sketch_layout(payload: Mapping[str, Any]) -> tuple[dict[str, Any], ...]:
         screen = binding.get("screen") if isinstance(binding, Mapping) else None
         return not screen or normalize_screen_signature(str(screen)) == normalize_screen_signature(display)
 
-    def variant(widget: str, section: Mapping[str, Any], display: str) -> str:
-        if widget not in _CLOCKS:
-            return "default"
-        overrides = section.get("display_mode_overrides")
-        own = overrides.get(display) if isinstance(overrides, Mapping) else None
-        return str(own or section.get("display_mode") or "digital")
+    sections = dict(shown)
 
-    best: list[dict[str, Any]] = []
+    def variant(widget: str, display: str) -> str:
+        if widget in _CLOCKS:
+            return clock_geometry_variant(sections, widget, display)
+        return geometry_variant_for_presentation(widget, None, sections)
+
+    best: list[tuple[str, Mapping[str, Any], str, tuple[float, float, float, float]]] = []
     for display, cards in displays.items():
-        rows = []
+        placed = []
         for widget, section in shown:
             entries = cards.get(widget) if isinstance(cards, Mapping) else None
-            rect = _entry_rect(entries.get(variant(widget, section, str(display)))) if isinstance(entries, Mapping) \
+            face = variant(widget, str(display))
+            rect = _entry_rect(entries.get(face)) if isinstance(entries, Mapping) \
+                and is_custom_position_selected_for_widget(widget, sections) \
                 and bound_to(widget, section, str(display)) else None
             if rect is not None:
-                rows.append({"name": get_widget_member_label(widget), "x": rect[0], "y": rect[1], "width": rect[2],
-                             "height": rect[3]})
-        if len(rows) > len(best):
-            best = rows
-    return tuple(best)
+                placed.append((widget, section, face, rect))
+        if len(placed) > len(best):
+            best = placed
+    best.sort(key=lambda card: -card[3][2] * card[3][3])      # where two cards overlap, the smaller stays in sight
+    names = given_widget_names(widgets)
+    ink = resolve_rgba_role("header.text", local_roles=None, fallback=(255, 255, 255, 255))
+    return tuple({
+        "name": names.get(widget) or get_widget_member_label(widget), "logo": widget_logo(widget, widgets, ink),
+        "drawing": face if widget in _CLOCKS else _DRAWINGS.get(widget, "lines"),
+        # A 3D visual that stands free has no card either.
+        "bare": section.get("show_background") is False or face.startswith("3d:"),
+        "x": rect[0], "y": rect[1], "width": rect[2], "height": rect[3],
+    } for widget, section, face, rect in best)
 
 
 __all__ = ["GRACE_MS", "LOAD", "NOTE", "REPLACE", "LayoutSlotCard", "LayoutSlotPreviewModel", "picture_width_px",

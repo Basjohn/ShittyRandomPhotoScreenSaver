@@ -9,10 +9,11 @@ from PySide6.QtCore import QEvent, QObject, QRect, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QImage, QKeyEvent
 
 from core.settings.layout_slots import (
-    apply_layout_slot, capture_layout_slot, layout_slot_fingerprint, layout_slots_like, save_layout_slot,
-    stored_layout_slot,
+    apply_layout_slot, capture_layout_slot, describe_layout_slots, layout_slot_fingerprint, layout_slots_like,
+    save_layout_slot, stored_layout_slot,
 )
 from core.settings.stored_values import freeze
+from core.settings.widget_family_catalog import given_widget_names
 from engine import layout_slot_previews as previews
 from engine.layout_slot_previews import LayoutSlotPictures, LayoutSlotPreviews, same_as_text
 from rendering.quick.layout_slot_preview import GRACE_MS, LayoutSlotPreviewModel, sketch_layout
@@ -20,7 +21,7 @@ from rendering.runtime_input import RuntimeInputOwner
 
 WIDGETS = {
     "clock": {"enabled": True, "monitor": "ALL", "position": "Top Right", "display_mode": "digital"},
-    "weather": {"enabled": True, "monitor": "1", "position": "Bottom Left", "location": "Oslo"},
+    "weather": {"enabled": True, "monitor": "1", "position": "Custom", "location": "Oslo"},
     "gmail": {"enabled": False, "monitor": "ALL", "position": "Top Left"},
     "custom_layout": {"displays": {"serial:a": {
         "weather": {"default": {"rect": {"x": 0.1, "y": 0.7, "width": 0.2, "height": 0.2}}}}}},
@@ -250,7 +251,7 @@ def test_escape_only_closes_the_preview_and_the_next_one_is_escape_again(manager
 def test_an_empty_slot_says_how_to_fill_it_and_never_loads(manager):
     for _press in range(3):
         manager.press("4")
-        assert "empty" in manager.card().heading and "Shift+4" in manager.card().names
+        assert "Empty" in manager.card().heading and "Shift+4" in manager.card().action
     assert manager.loads == []
 
 
@@ -261,6 +262,7 @@ def test_an_empty_slot_saves_at_the_first_press_and_a_used_one_at_the_second(man
     kept = manager.widgets
     manager.press("3", shift=True)
     assert manager.saves == ["4"] and manager.widgets is kept, "asking first changes nothing"
+    assert "lost" in manager.card().aside
     assert "Replace" in manager.card().heading and "Shift+3 again" in manager.card().action
     manager.press("3", shift=True)
     assert manager.saves == ["4", "3"]
@@ -421,15 +423,88 @@ def test_a_covered_scene_is_not_pictured(manager, pictures, scene_reads):
     assert scene_reads == [] and pictures.owed is not None and manager.card().sketch
 
 
+def test_a_picture_never_leaves_its_folder_with_the_settings(tmp_path, qapp):
+    """It can show mail and feeds: an exported settings file and every backup the store makes go without it."""
+    from core.settings.persistence import flush_and_close_settings_persistence
+    from core.settings.settings_manager import SettingsManager
+
+    def open_settings():
+        return SettingsManager(organization="TestOrg", application="Pictures", storage_base_dir=tmp_path / "home")
+
+    settings = open_settings()
+    settings.set("widgets", save_layout_slot(freeze({**WIDGETS, "gmail": {"enabled": True}}), "3"))
+    folder = settings.get_settings_dir() / previews.PICTURES_FOLDER
+    folder.mkdir()
+    fingerprint = layout_slot_fingerprint(stored_layout_slot(settings.get("widgets"), "3"))
+    picture = folder / previews._picture_name("3", fingerprint)
+    picture.write_bytes(b"a mail's subject")
+    assert settings.export_to_sst(str(tmp_path / "exported.sst"))
+    settings._write_migration_backup({"widgets": dict(settings.get("widgets"))})
+    flush_and_close_settings_persistence(timeout=5.0)
+    settings.get_storage_path().write_bytes(b"{ refused")
+    open_settings().set("ui.last_tab_index", 1)
+    flush_and_close_settings_persistence(timeout=5.0)
+
+    left = [path for path in tmp_path.rglob("*") if path.is_file() and path != picture]
+    assert any("backups" in path.parts for path in left) and any(path.name == "exported.sst" for path in left)
+    for path in left:
+        content = path.read_bytes()
+        assert path.suffix not in {".jpg", ".png"} and b"a mail's subject" not in content, path
+        assert picture.name.encode() not in content, path
+    assert picture.exists()
+
+
 # The sketch ------------------------------------------------------------------------------------------------------------
 
-def test_the_sketch_names_the_cards_where_the_slot_puts_them(qapp):
-    widgets = {**WIDGETS, "custom_layout": {"displays": {"serial:a": {
-        "clock": {"digital": {"rect": {"x": 0.5, "y": 0.25, "width": 0.2, "height": 0.1}},
-                  "analog": {"rect": {"x": 0.0, "y": 0.0, "width": 0.1, "height": 0.1}}}}}}}
-    rows = {row["name"]: row for row in sketch_layout(stored_layout_slot(save_layout_slot(freeze(widgets), "1"), "1"))}
+def _sketch(displays, **sections):
+    """What slot 1 shows of these cards, by name."""
+    widgets = freeze({**WIDGETS, **{name: {"enabled": True, "monitor": "ALL", "position": "Custom", **section}
+                                    for name, section in sections.items()},
+                      "custom_layout": {"displays": displays}})
+    saved = save_layout_slot(widgets, "1")
+    return {row["name"]: row for row in sketch_layout(stored_layout_slot(saved, "1"), saved)}
+
+
+def _at(x, y, width=0.2, height=0.1):
+    return {"rect": {"x": x, "y": y, "width": width, "height": height}}
+
+
+def test_the_sketch_shows_the_cards_where_the_slot_puts_them(qapp):
+    rows = _sketch({"serial:a": {"clock": {"digital": _at(0.5, 0.25), "analog": _at(0.0, 0.0)}}},
+                   clock={"display_mode": "digital"})
     assert set(rows) == {"Clock"}, "a card that is off, or was never moved, is not drawn: nothing says where it goes"
     assert (rows["Clock"]["x"], rows["Clock"]["y"], rows["Clock"]["width"]) == (0.5, 0.25, 0.2)
+    assert rows["Clock"]["drawing"] == "digital"
+
+
+def test_a_place_the_layout_does_not_use_is_not_drawn(qapp):
+    rows = _sketch({"serial:a": {"clock": {"digital": _at(0.5, 0.25)}, "gmail": {"default": _at(0.1, 0.1)}}},
+                   clock={"display_mode": "digital", "position": "Top Right"}, gmail={})
+    assert set(rows) == {"Gmail"}, "the Clock was moved once, and stands at a named position now"
+
+
+@pytest.mark.parametrize("mode", ("spectrum", "sphere"))
+def test_the_visualizer_is_drawn_where_this_mode_has_it(qapp, mode):
+    from core.settings.visualizer_mode_registry import get_visualizer_layout_profile
+
+    rows = _sketch({"serial:a": {"spotify_visualizer": {
+        profile: _at(0.1 if profile == get_visualizer_layout_profile(mode) else 0.6, 0.5)
+        for profile in ("planar", "3d:sphere")}}}, spotify_visualizer={"mode": mode})
+    row = rows["Visualizer"]
+    assert row["x"] == 0.1 and row["drawing"] == "bars" and row["bare"] is (mode == "sphere")
+
+
+def test_cards_are_called_what_their_headers_say_everywhere(qapp):
+    rows = _sketch({"serial:a": {"reddit": {"default": _at(0.1, 0.1)}, "media": {"default": _at(0.4, 0.1)},
+                                 "system_audio_osd": {"default": _at(0.7, 0.1)}}},
+                   reddit={"subreddit": "https://www.reddit.com/r/all"}, media={"provider": "musicbee"},
+                   system_audio_osd={})
+    assert set(rows) == {"r/all", "MusicBee"}, "the volume display is no card of the layout"
+    assert all(row["logo"] for row in rows.values())
+    widgets = save_layout_slot(freeze({**WIDGETS, "reddit": {"enabled": True, "subreddit": "all"},
+                                       "system_audio_osd": {"enabled": True}}), "1")
+    slot = describe_layout_slots(widgets["layout_slots"], given_widget_names(widgets))[0]
+    assert "r/all" in slot.widgets and len(slot.widgets) == 3
 
 
 def test_a_layout_nobody_moved_is_named_and_not_drawn(manager):

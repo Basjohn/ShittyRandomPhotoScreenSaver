@@ -2660,10 +2660,14 @@ class DisplayManager(QObject):
                                               get_active_preset_index(settings, current_visualizer))
         fullscreen_edit = _fullscreen_edit_open(self)
         # Select Layout Slot: a load rebuilds the runtime, so Fullscreen Edit refuses it (``_load_layout_slot``).
+        from core.settings.widget_family_catalog import given_widget_names
+
         slot_rows = vars(self).setdefault("_quick_layout_slot_menu_rows", QuickLayoutSlotMenuRows())
         layout_slot_entries = slot_rows.rows(
             settings.get("widgets.layout_slots") if settings is not None
-            else require_canonical_default("widgets.layout_slots"), enabled=not fullscreen_edit)
+            else require_canonical_default("widgets.layout_slots"),
+            names=given_widget_names(settings.get("widgets")) if settings is not None else None,
+            enabled=not fullscreen_edit)
         pause_available, pause_resumes = _pause_menu_row(self)
         entries = build_quick_context_menu_entries(
             **stored_menu_facts(settings),
