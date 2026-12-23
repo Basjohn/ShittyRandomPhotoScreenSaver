@@ -98,6 +98,17 @@ for music you cannot analyse ahead of [time]."
   depending on what came before: a loud passage starts big and shrinks, the same step draws a different rise, a song
   reads "better later" or flatlines in a hot chorus. Smoothing the current level (attack/release followers, cascaded
   stages) is allowed and needed; comparing it against a level learned from the track is not.
+- **What it looks like when this is broken (operator, 23 Dec 2026):** "Someone whispers, the dynamic adjusts to show
+  those whispers which is great but then a beat comes in and everything blows out until the dynamics adjust, meanwhile
+  you're not seeing the vocals at all from the blowout, then it adjusts, you see vocals and beats but the chorus hits
+  and the loudness changes again." The picture shows the adjusting, late, and worst at the changes that matter most.
+- **The trap that leads there.** Published beat and visualizer code uses automatic gain and recent averages, and a
+  measure such as "how far does it move within a song" always favours them: a moving reference moves more. Such a
+  measure may tune a fixed scale; it never justifies a reference. Widen a flat reaction with the scale's two ends, its
+  curve and a shorter release, measured over all ten recordings (Concrete Rain's rain, 23 Dec: the passage's intensity,
+  followed twice, moved .03 to .09 within five seconds; the bus's absolute level on a fixed scale moves .22 to .62). A
+  quiet recording stays lower than a loud one: that is the rule working. Give the voice a scale of its own, so that no
+  beat hides it. Half a second is a reference too: a light that counts how far a syllable rises lets a held note fade.
 - **What counts as adaptive (each was in production; never re-add one under another name):**
   - **phrase-mean widening:** swings widened about a learned ~3 s mean of the drive itself (Waveform `PHRASE_DIP` /
     `PHRASE_RISE`): the widened swell sank back over 3 s as the mean caught up, so a loud passage started big and

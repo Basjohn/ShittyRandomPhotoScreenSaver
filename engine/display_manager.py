@@ -31,6 +31,7 @@ from core.settings.stored_values import freeze
 from core.constants.timing import TRANSITION_STAGGER_MS
 from engine.layout_slot_previews import LayoutSlotPictures, LayoutSlotPreviews
 from engine.pause_owner import MANUAL_RESUME_REASONS, PAUSE_SETTINGS_SESSION, PAUSE_USER, PauseState
+from engine.renewal_fades import RenewalFade, RenewalFades
 from rendering.display_modes import DisplayMode
 from rendering.quick.context_menu import (
     PAUSE_ACTION,
@@ -58,7 +59,6 @@ from rendering.quick.startup_desktop_capture import capture_startup_desktop_pixm
 from rendering.quick.scene_controller import QuickSceneFactory
 from rendering.quick.startup_reveal import (
     QUICK_STARTUP_DESKTOP_CROSSFADE_DURATION_MS,
-    QUICK_STARTUP_REVEAL_DELAY_MS,
     QUICK_STARTUP_REVEAL_DURATION_MS,
     QuickStartupRevealCoordinator,
 )
@@ -338,20 +338,6 @@ WAKE_SETTLE_MS = 5000
 PAUSED_MOVE_INTERVAL_MS = 600_000
 PAUSED_MOVE_MS = 2400
 PAUSED_SPOT_COUNT = 5
-#: The Settings exit's reveal is the start-up's (operator, 6 Dec: "co-ordinated like our co-ordinator does our start ups,
-#: nice and very gentle"): one shared scalar opens every renewed widget and the Visualizer behind the held PAUSED dim,
-#: held after the unpark, then the start-up's easing over its length.
-SETTINGS_EXIT_REVEAL_DELAY_MS = QUICK_STARTUP_REVEAL_DELAY_MS
-SETTINGS_EXIT_REVEAL_DURATION_MS = QUICK_STARTUP_REVEAL_DURATION_MS
-#: Only then do PAUSED and the dim lift (operator, 7 Dec: "the PAUSED+DIM should ideally last until the refade in is
-#: complete behind it"), on the same coordinator. Lifting the dim brightens the whole screen (the one-phase reveal took
-#: 2.5 s over it), so it is gentler than the open's fade in.
-SETTINGS_EXIT_PAUSED_LIFT_MS = 1500
-#: Before that, once the dialog is gone (operator, 6 Dec: "can't the old widgets ... fade out at settings close before
-#: the new ones fade in? Fade out before the dim fades out? Gently."): the old widgets and the parked Visualizer fade out
-#: behind the held PAUSED dim on the same coordinator, nothing else running, and only then does the renewal replace them
-#: behind the closed gates. 800 ms (operator, 7 Dec: 200 ms gentler than the first 600).
-SETTINGS_EXIT_FADE_OUT_MS = 800
 
 #: The input an application-modal dialog keeps from every other window (``settings_session``: ``dialog.setModal(True)``).
 # Presented frames after a Visualizer activation before the next click's settings are prepared: the preparation is
@@ -558,14 +544,10 @@ class DisplayManager(QObject):
     # The stored Visualizer section's shared slice the overlays were last published from (``_publish_expanded_overlays``;
     # settings proposal 2 step 3): every input they publish lives there.
     _published_overlay_inputs: Any = None
-    # The displays whose ordinary widgets a Settings-exit renewal hid (weak references), revealed after the unpark.
-    # The Settings exit's coordinated reveal (``_start_settings_exit_reveal``): pending from the renewal's gate close until
-    # it starts after the unpark; callbacks run once it ends or is cancelled (the session's re-freeze).
-    _settings_exit_reveal = None
-    _settings_exit_reveal_pending = False
-    _settings_exit_reveal_callbacks: tuple = ()
-    _settings_exit_reveal_completes_startup = False
-    _settings_exit_reveal_opens_gates = True
+    _renewal_fades: RenewalFades | None = None      # the fades around a renewal (``renewal_fades``)
+    # The stored widgets (frozen) the displays still show while a layout load's write waits to reach them; None: they
+    # show the store (``engine.layout_load``).
+    layout_shown: Mapping[str, Any] | None = None
     # The PAUSED overlay: the value last projected on every display, and the open's (or a plain unpark's) fade.
     _settings_paused_opacity = 0.0
     _settings_paused_fade = None
@@ -582,8 +564,6 @@ class DisplayManager(QObject):
     _paused_lift_wait = 0
     _paused_lift_deadline = None
     _settings_input_hold = None     # _SettingsInputHold while a PAUSED fade or the exit's fade-out runs (no modal dialog)
-    _settings_exit_fade_out = None  # the close's fade-out of the old layer (QuickStartupRevealCoordinator)
-    _settings_exit_faded_out = None
 
     settings_target_requested = Signal(str)  # runtime widget -> semantic Settings target
     # The exact DisplayManager identity is a pointer-width Python integer.
@@ -1767,19 +1747,20 @@ class DisplayManager(QObject):
         owner = self._quick_custom_layout_owner
         if owner.is_direct:
             return True
-        if owner.is_active or _takeover_blocks_layout(self) or self._layout_edit_refused():
+        if (owner.is_active or _takeover_blocks_layout(self) or self._layout_edit_refused()
+                or self.renewal_fades.is_fading_out):       # this layer is about to be replaced
             # Paused or dark: the Visualizer's session is ended (6B-1), so a gesture's Save would refuse until the
             # pause's end; the pause closes any open one (``_close_edit_for_pause``).
             return False
-        self._set_quick_authored_layout_enabled(False, restore_base=False)
+        self._set_quick_authored_layout_enabled(False)
         try:
             began = owner.begin_direct_visualizer_gesture()
         except Exception:
             if self._authored_layout_allowed_by_settings():
-                self._set_quick_authored_layout_enabled(True, restore_base=False)
+                self._set_quick_authored_layout_enabled(True)
             raise
         if not began and self._authored_layout_allowed_by_settings():
-            self._set_quick_authored_layout_enabled(True, restore_base=False)
+            self._set_quick_authored_layout_enabled(True)
         return began
 
     def _quick_scene_view_context(self):
@@ -1911,7 +1892,7 @@ class DisplayManager(QObject):
             return
         owner.finish_direct_visualizer_gesture()
         if self._authored_layout_allowed_by_settings():
-            self._set_quick_authored_layout_enabled(True, restore_base=False)
+            self._set_quick_authored_layout_enabled(True)
 
     def _rotate_quick_visualizer_outside_edit(self, source: QuickDisplayUnit, widget_id: str) -> bool:
         """The card's hover Rotate outside Edit (plan 1D.7; operator 13-14 Nov: Rotate never drops the user into Edit).
@@ -2162,7 +2143,7 @@ class DisplayManager(QObject):
         return owner is not None and not owner.is_retired
 
     def _reconcile_live_families(self) -> None:
-        """The Settings exit's family renewal (``renew_live_presentation``): on every live display, every bound instance
+        """A renewal's families (``renew_live_presentation``): on every live display, every bound instance
         is retired through the presenter's Edit-disable route and every instance the snapshot admits there
         (``admitted_widget_ids``, a fresh bind's set) is admitted anew through its per-display two-phase batch
         (``admit_live_family_widgets``), then its committed payloads are hydrated as a fresh bind does. Nothing of the
@@ -2193,13 +2174,13 @@ class DisplayManager(QObject):
                 unit.presenter.admit_live_family_widgets(admitted, snapshot, shadows)
                 apply_quick_committed_payloads(unit, snapshot, widget_ids=admitted)
                 changed = True
-            logger.info("[SETTINGS_SESSION] Presentation renewal screen=%s retired=%s admitted=%s",
+            logger.info("[RENEWAL] Presentation renewal screen=%s retired=%s admitted=%s",
                         unit.screen_index, bound, admitted)
         if changed:
             self._refresh_all_quick_context_menus()
 
     def apply_live_geometry(self) -> None:
-        """The Settings exit's geometry stage, after the renewal: the stored committed payloads and layout through the
+        """The geometry stage after a renewal: the stored committed payloads and layout through the
         retained payload and layout owners on every display, and the Visualizer's stored layout.
 
         The renewal has just admitted every instance and the Visualizer from this snapshot, on the displays a fresh
@@ -2208,283 +2189,59 @@ class DisplayManager(QObject):
         the close; every close renews, so nothing reached those branches.)"""
 
         snapshot = self._widgets_config_snapshot
-        self._set_quick_authored_layout_enabled(False, restore_base=False)
+        self._set_quick_authored_layout_enabled(False)
         for unit in self._live_quick_units():
             apply_quick_committed_payloads(unit, snapshot, reset_missing=unit.presenter.custom_widget_ids)
             unit.presenter.refresh_live_geometry(snapshot)
         owner = self._quick_visualizer_owner
         if owner is not None:
             owner.refresh_stored_layout()
-        self._set_quick_authored_layout_enabled(self._authored_layout_allowed_by_settings(), restore_base=False)
+        self._set_quick_authored_layout_enabled(self._authored_layout_allowed_by_settings())
 
     def finish_live_presence(self, admitted: tuple[str, ...]) -> None:
         """What a fresh start does for an admitted owner once it runs: the Visualizer's expanded-display intent is
         evaluated after the unpark (a restore issued while parked would wait on a clock that is not running). After a
-        renewal (``renew_live_presentation``) the exit's coordinated reveal then starts: a restored takeover has covered
+        renewal (``renew_live_presentation``) its coordinated reveal then starts: a restored takeover has covered
         its display again behind the closed gate, so its widgets never show."""
 
         from engine.settings_live_apply import VISUALIZER_PRESENCE
 
         if VISUALIZER_PRESENCE in admitted:
             self._expanded_display_ready()
-        self._start_settings_exit_reveal()
+        self.renewal_fades.start_reveal()
 
-    def renew_live_presentation(self) -> tuple[str, ...]:
-        """The Settings exit's gentle partial rebuild (operator, 6 Dec: "reinits everything but the compositor with a
-        gentle fade in"): from the current snapshot, while the Visualizer is still parked, every family instance on
+    @property
+    def renewal_fades(self) -> RenewalFades:
+        """This generation's fades around a renewal (``engine.renewal_fades``)."""
+
+        if self._renewal_fades is None:
+            self._renewal_fades = RenewalFades(self)
+        return self._renewal_fades
+
+    def renew_live_presentation(self, fade: RenewalFade) -> tuple[str, ...]:
+        """The gentle partial rebuild (operator, 6 Dec: "reinits everything but the compositor with a gentle fade in") of
+        the Settings exit and of a layout load, whose ``fade`` it is: from the current snapshot every family instance on
         every live display is retired and admitted anew (``_reconcile_live_families``) and the Visualizer
         is retired and admitted fresh, out first and in last (L3-a's order: never bound to a retired Media model). The
         display windows, wallpaper, photo transitions, image sources and runtime data services stay.
 
-        The start-up reveal gate closes first on every display (``_close_gates_for_renewal``), so the renewed widgets and
+        The start-up reveal gate closes first on every display (``RenewalFades.close_gates``), so the renewed widgets and
         Visualizer are admitted behind it and an Expanded Visualizer takeover's uncover at the retirement never shows;
-        ``finish_live_presence`` opens it with the PAUSED overlay after the unpark. Returns what was admitted, for
+        ``finish_live_presence`` starts its reveal (and what lifts PAUSED, at the Settings exit). Returns what was admitted, for
         ``finish_live_presence``. Raises when an owner refuses (the caller takes the full rebuild, which replaces
-        whatever was renewed). The close calls it only on the session's own live generation
-        (``settings_session._manager_is_the_sessions``; a retired manager is no longer the engine's)."""
+        whatever was renewed). Each caller has checked that this is its own live generation."""
 
         from engine.settings_live_apply import VISUALIZER_PRESENCE
 
         units = list(self._live_quick_units())
-        self._close_gates_for_renewal()
+        self.renewal_fades.close_gates(fade)
         if self._quick_visualizer_owner is not None and not self._commit_quick_visualizer_presence(False):
             raise RuntimeError("the Visualizer owner refused its retirement")
         self._reconcile_live_families()
         admitted = (VISUALIZER_PRESENCE,) if self._admit_live_visualizer(units) else ()
-        logger.info("[SETTINGS_SESSION] Presentation renewed displays=%d visualizer=%s", len(units),
+        logger.info("[RENEWAL] Presentation renewed displays=%d visualizer=%s", len(units),
                     "admitted" if admitted else self._quick_visualizer_construct_reject_reason)
         return admitted
-
-    def _close_gates_for_renewal(self) -> None:
-        """Close the start-up reveal gate on every display before the renewal's retirements: each display's host and
-        Visualizer controller store it for roots created later, so everything the renewal admits starts closed. A
-        session opened during the start-up reveal ends it here; the exit's reveal publishes its completion. A start-up
-        reveal still waiting for its displays (no first wallpaper yet) keeps the gates: it opens them when they are
-        ready, and the exit's reveal lifts only the overlay."""
-
-        self._cancel_settings_exit_reveal(open_gates=False)
-        startup = self._quick_startup_reveal
-        self._settings_exit_reveal_opens_gates = startup is None or startup.is_started
-        if (startup is not None and startup.is_started and not startup.is_completed) or self._late_startup_reveals:
-            self._settings_exit_reveal_completes_startup = not self._startup_reveal_emitted
-            self._cancel_quick_startup_reveal()
-        self._apply_quick_startup_reveal_opacity(0.0)
-        self._settings_exit_reveal_pending = True
-
-    def _start_settings_exit_reveal(self) -> None:
-        """The Settings exit's coordinated reveal, the start-up's (``QuickStartupRevealCoordinator``), in two phases on
-        the same coordinator: once the renewal is admitted and the Visualizer unparked, a hold, then one shared scalar
-        opens every display's reveal gate behind the held PAUSED dim, so the renewed widgets, the Visualizer and the
-        photo come back together and nothing fades while the exit's work still runs; only once the gates are open do
-        PAUSED and the dim lift (``_start_settings_exit_paused_lift``, operator 7 Dec). A start-up reveal still waiting
-        for its displays owns the gates: then the hold leads straight to the lift. No-op unless a renewal closed the
-        gates."""
-
-        if not self._settings_exit_reveal_pending or self._retired:
-            return
-        self._settings_exit_reveal_pending = False
-        self._cancel_settings_paused_fade()
-        generation = int(self._runtime_generation or 0)
-        if not self._settings_exit_reveal_opens_gates:
-            logger.info("[SETTINGS_SESSION] Exit reveal started generation=%s hold_ms=%d gates=start-up's", generation,
-                        SETTINGS_EXIT_REVEAL_DELAY_MS)
-            self._start_settings_exit_paused_lift(delay_ms=SETTINGS_EXIT_REVEAL_DELAY_MS)
-            return
-        manager_ref = weakref.ref(self)
-
-        def _opacity_sink(opacity: float) -> int:
-            manager = manager_ref()
-            if manager is None or manager._retired or int(manager._runtime_generation or 0) != generation:
-                return 0
-            return manager._apply_quick_startup_reveal_opacity(opacity)
-
-        coordinator = QuickStartupRevealCoordinator(
-            runtime_generation=generation,
-            opacity_sink=_opacity_sink,
-            duration_ms=SETTINGS_EXIT_REVEAL_DURATION_MS,
-            delay_ms=SETTINGS_EXIT_REVEAL_DELAY_MS,
-            parent=self,
-        )
-        coordinator.completed.connect(self._on_settings_exit_gates_opened)
-        self._settings_exit_reveal = coordinator
-        logger.info("[SETTINGS_SESSION] Exit reveal started generation=%s hold_ms=%d fade_ms=%d lift_ms=%d",
-                    generation, SETTINGS_EXIT_REVEAL_DELAY_MS, SETTINGS_EXIT_REVEAL_DURATION_MS,
-                    SETTINGS_EXIT_PAUSED_LIFT_MS)
-        coordinator.start()
-
-    def _on_settings_exit_gates_opened(self, generation: int) -> None:
-        coordinator, self._settings_exit_reveal = self._settings_exit_reveal, None
-        if coordinator is not None:
-            coordinator.deleteLater()
-        if self._retired or int(self._runtime_generation or 0) != int(generation):
-            self._run_settings_exit_reveal_callbacks()          # the reveal ends here: nothing waits on a lift that never runs
-            return
-        logger.info("[SETTINGS_SESSION] Exit reveal: gates open, PAUSED lifting generation=%s", generation)
-        self._start_settings_exit_paused_lift(delay_ms=0)
-
-    def _start_settings_exit_paused_lift(self, *, delay_ms: int) -> None:
-        """The exit reveal's second phase: PAUSED and the dim lift from where they stand (1 unless the session closed
-        before its fade in ended), ``SETTINGS_EXIT_PAUSED_LIFT_MS`` eased; its completion ends the exit reveal (the
-        re-freeze and the start-up's completion follow it). It is the exit reveal while it runs, so a session reopened
-        during it cancels it and fades PAUSED back from where it stands."""
-
-        generation = int(self._runtime_generation or 0)
-        manager_ref = weakref.ref(self)
-        # The lift lifts PAUSED only while nothing else pauses the saver (plan 13.6, the pause audit of 12 Dec): another
-        # reason holding at Settings close (a user or AUTO-PAUSE pause) keeps it at full, and the end follows the state
-        # as it changes during the lift (rebased from where the overlay stands, never a jump).
-        base = {"opacity": self._settings_paused_opacity, "value": 0.0, "end": None}
-
-        def _opacity_sink(value: float) -> int:
-            manager = manager_ref()
-            if manager is None or manager._retired or int(manager._runtime_generation or 0) != generation:
-                return 0
-            end = 1.0 if manager._pause_state.paused else 0.0
-            if base["end"] is not None and end != base["end"]:
-                base["opacity"], base["value"] = manager._settings_paused_opacity, previous_value[0]
-            base["end"] = end
-            previous_value[0] = value
-            span = max(1e-6, 1.0 - base["value"])
-            progress = min(1.0, max(0.0, (value - base["value"]) / span))
-            manager._project_settings_paused_opacity(base["opacity"] + (end - base["opacity"]) * progress)
-            return 1
-
-        previous_value = [0.0]
-        # Resuming from a full PAUSED: the glow's pulse plays where the lift would start and the lift holds for it
-        # (decision 13). A reason still holding keeps PAUSED at full: no resume, no pulse.
-        if not self._pause_state.paused and self._settings_paused_opacity >= 1.0:
-            delay_ms = max(int(delay_ms), self._start_paused_glow_pulse(delay_ms=delay_ms))
-
-        coordinator = QuickStartupRevealCoordinator(
-            runtime_generation=generation,
-            opacity_sink=_opacity_sink,
-            duration_ms=SETTINGS_EXIT_PAUSED_LIFT_MS,
-            delay_ms=max(0, int(delay_ms)),
-            parent=self,
-        )
-        coordinator.completed.connect(self._on_settings_exit_reveal_finished)
-        self._settings_exit_reveal = coordinator
-        coordinator.start()
-
-    def _settings_gates_open(self) -> bool:
-        """Every reveal gate is open and owned by nobody: the start-up reveal has completed (none primed, running or late)
-        and no exit reveal is pending or running."""
-
-        startup = self._quick_startup_reveal
-        return bool(self._startup_reveal_emitted and (startup is None or startup.is_completed)
-                    and not self._late_startup_reveals and self._settings_exit_reveal is None
-                    and not self._settings_exit_reveal_pending)
-
-    def fade_out_for_settings_exit(self, on_faded) -> bool:
-        """Settings has closed (its dialog is gone): fade the old widgets and the parked Visualizer out behind the held
-        PAUSED dim (``SETTINGS_EXIT_FADE_OUT_MS``, the start-up's coordinator, the reveal gates 1 -> 0), holding the
-        displays' input, and run ``on_faded`` once they are gone: the session's close then renews behind the closed
-        gates and the exit's reveal brings the new layer in behind the held dim, then lifts it. False when there is nothing to fade (a
-        retired manager, no live display, a fade-out already running, or gates a start-up or exit reveal still owns):
-        the caller goes on at once, as before. A cancelled fade-out never calls ``on_faded``."""
-
-        if (self._retired or self._settings_exit_fade_out is not None or not self._live_quick_units()
-                or not self._settings_gates_open()):
-            return False
-        generation = int(self._runtime_generation or 0)
-        manager_ref = weakref.ref(self)
-
-        def _opacity_sink(value: float) -> int:
-            manager = manager_ref()
-            if manager is None or manager._retired or int(manager._runtime_generation or 0) != generation:
-                return 0
-            return manager._apply_quick_startup_reveal_opacity(1.0 - value)
-
-        coordinator = QuickStartupRevealCoordinator(
-            runtime_generation=generation,
-            opacity_sink=_opacity_sink,
-            duration_ms=SETTINGS_EXIT_FADE_OUT_MS,
-            delay_ms=0,
-            parent=self,
-        )
-        coordinator.completed.connect(self._on_settings_exit_fade_out_finished)
-        self._settings_exit_fade_out = coordinator
-        self._settings_exit_faded_out = on_faded
-        self._hold_settings_input()
-        logger.info("[SETTINGS_SESSION] Exit fade-out started generation=%s fade_ms=%d", generation,
-                    SETTINGS_EXIT_FADE_OUT_MS)
-        coordinator.start()
-        return True
-
-    def _on_settings_exit_fade_out_finished(self, generation: int) -> None:
-        coordinator, self._settings_exit_fade_out = self._settings_exit_fade_out, None
-        on_faded, self._settings_exit_faded_out = self._settings_exit_faded_out, None
-        if coordinator is not None:
-            coordinator.deleteLater()
-        logger.info("[SETTINGS_SESSION] Exit fade-out complete generation=%s", generation)
-        try:
-            if on_faded is not None:
-                on_faded()          # the renewal, behind the closed gates, and the exit's reveal
-        finally:
-            self._release_settings_input_hold()
-
-    def _cancel_settings_exit_fade_out(self, *, restore: bool) -> None:
-        """End a running fade-out without its continuation; ``restore`` reopens the gates it was closing."""
-
-        coordinator, self._settings_exit_fade_out = self._settings_exit_fade_out, None
-        self._settings_exit_faded_out = None
-        if coordinator is None:
-            return
-        self._release_settings_input_hold()
-        coordinator.cancel()
-        coordinator.deleteLater()
-        if restore and not self._retired:
-            self._apply_quick_startup_reveal_opacity(1.0)
-        logger.info("[SETTINGS_SESSION] Exit fade-out cancelled restore=%s", restore)
-
-    def _on_settings_exit_reveal_finished(self, generation: int) -> None:
-        coordinator, self._settings_exit_reveal = self._settings_exit_reveal, None
-        if coordinator is not None:
-            coordinator.deleteLater()
-        logger.info("[SETTINGS_SESSION] Exit reveal complete generation=%s", generation)
-        self._publish_startup_completion_after_exit_reveal()
-        self._run_settings_exit_reveal_callbacks()
-
-    def _cancel_settings_exit_reveal(self, *, open_gates: bool) -> None:
-        """End a pending or running exit reveal (a session reopened during it, or a renewal again): ``open_gates`` snaps
-        every gate open, so no widget stays part-faded behind the session's overlay."""
-
-        was_pending, self._settings_exit_reveal_pending = self._settings_exit_reveal_pending, False
-        coordinator, self._settings_exit_reveal = self._settings_exit_reveal, None
-        if coordinator is None and not was_pending:
-            return
-        if coordinator is not None:
-            coordinator.cancel()
-            coordinator.deleteLater()
-            # Only a reveal that had started opens the gates: one still pending (a refusal re-parking for the fallback
-            # rebuild) keeps the renewal's half-built layer hidden until the rebuild replaces it.
-            if open_gates and self._settings_exit_reveal_opens_gates and not self._retired:
-                self._apply_quick_startup_reveal_opacity(1.0)
-                self._publish_startup_completion_after_exit_reveal()
-        logger.info("[SETTINGS_SESSION] Exit reveal cancelled started=%s open_gates=%s", coordinator is not None, open_gates)
-        self._run_settings_exit_reveal_callbacks()
-
-    def _publish_startup_completion_after_exit_reveal(self) -> None:
-        if self._settings_exit_reveal_completes_startup and not self._retired:
-            self._settings_exit_reveal_completes_startup = False
-            self._on_quick_startup_reveal_finished(int(self._runtime_generation or 0))
-
-    def call_after_settings_exit_reveal(self, callback) -> bool:
-        """Run ``callback`` once the exit's coordinated reveal has ended (or was cancelled); False when none is pending
-        or running (the caller runs it itself)."""
-
-        if self._settings_exit_reveal is None and not self._settings_exit_reveal_pending:
-            return False
-        self._settings_exit_reveal_callbacks = (*self._settings_exit_reveal_callbacks, callback)
-        return True
-
-    def _run_settings_exit_reveal_callbacks(self) -> None:
-        callbacks, self._settings_exit_reveal_callbacks = self._settings_exit_reveal_callbacks, ()
-        for callback in callbacks:
-            try:
-                callback()
-            except Exception:
-                logger.debug("[SETTINGS_SESSION] Exit reveal callback failed", exc_info=True)
 
     def _admit_live_visualizer(self, units: list[QuickDisplayUnit]) -> bool:
         """The start-up admission itself (``_admit_quick_visualizer``: gates, unit choice, ``construct``, the outcome
@@ -3559,9 +3316,13 @@ class DisplayManager(QObject):
             return False
         return self._quick_visualizer_owner is None
 
-    def _request_custom_layout_runtime_reload(self, request_kind: str) -> None:
-        """Publish one manager-identity-fenced runtime layout reload request."""
+    def _request_custom_layout_runtime_reload(self, request_kind: str, *, shown: Any = None) -> None:
+        """Publish one manager-identity-fenced runtime layout reload request. ``shown``: the stored widgets before the
+        write that asks for it, which the displays still show (Edit's Save and Reset keep their own); of several
+        requests before the displays follow, the first one's (``engine.layout_load``)."""
 
+        if self.layout_shown is None:
+            self.layout_shown = shown if shown is not None else self._quick_custom_layout_owner.take_stored_before_write()
         generation = self._runtime_generation
         self.custom_layout_reload_requested.emit(
             str(request_kind),
@@ -3569,18 +3330,14 @@ class DisplayManager(QObject):
             int(id(self)),
         )
 
-    def _set_quick_authored_layout_enabled(
-        self,
-        enabled: bool,
-        *,
-        restore_base: bool = True,
-    ) -> None:
+    def _set_quick_authored_layout_enabled(self, enabled: bool) -> None:
         """Switch the authored stacking/adjacency subsystem at an event edge.
 
         CUSTOM is global. This is the single manager-level switch used by the
-        live edit transaction and layout-slot reload path; persisted/effective
+        live edit transaction and a renewal's geometry stage; persisted/effective
         CUSTOM is also enforced independently by each presenter's construction
-        snapshot. There is no timer, polling loop or render-cadence owner here.
+        snapshot. Off, every card stays where it is. There is no timer, polling
+        loop or render-cadence owner here.
         """
 
         target = bool(enabled)
@@ -3602,17 +3359,11 @@ class DisplayManager(QObject):
             # its stronger Media+Visualizer obstacle snapshot is restored.
             unit.presenter.set_authored_layout_enabled(
                 target,
-                restore_base=restore_base,
                 reflow=target and unit is not visualizer_unit,
             )
 
         if not target:
-            # Slot transactions may explicitly restore authored geometry. Live
-            # Edit instead freezes the currently visible placement before the
-            # session captures it; detaching adjacency must not move the card.
-            if restore_base:
-                _visualizer_host_binding(self).project_base_authored_origin()
-            return
+            return      # Edit captures the visible placement: detaching adjacency moves no card
 
         if owner is None or visualizer_unit is None or visualizer_unit.is_retired:
             return
@@ -3623,11 +3374,7 @@ class DisplayManager(QObject):
         ):
             # No ordinary adjacency applies (for example persisted CUSTOM). If
             # the presenter is otherwise eligible, allow its generic pack once.
-            visualizer_unit.presenter.set_authored_layout_enabled(
-                True,
-                restore_base=False,
-                reflow=True,
-            )
+            visualizer_unit.presenter.set_authored_layout_enabled(True, reflow=True)
 
     def _authored_layout_allowed_by_settings(self) -> bool:
         """Return whether the persisted/effective widgets map is non-CUSTOM."""
@@ -3887,6 +3634,9 @@ class DisplayManager(QObject):
             # decision 2): the pause closes Edit (``_close_edit_for_pause``), and the menus offer no Edit row.
             logger.info("[CUSTOM_LAYOUT] Edit refused: %s", "paused" if self._pause_state.paused else "displays off")
             return False
+        if self.renewal_fades.is_fading_out:
+            logger.info("[CUSTOM_LAYOUT] Edit refused: the layer is fading out to be renewed")
+            return False
         layout = self._quick_custom_layout_owner
         if layout.is_direct:
             self._finish_quick_visualizer_gesture()
@@ -3914,18 +3664,18 @@ class DisplayManager(QObject):
                 excluded = (self._quick_visualizer_unit,)
         # Quiesce placement callbacks before capture, preserving the visible
         # stacked/Media-relative rectangles as the initial edit geometry.
-        self._set_quick_authored_layout_enabled(False, restore_base=False)
+        self._set_quick_authored_layout_enabled(False)
         try:
             started = (self._quick_custom_layout_owner.start(excluded_units=excluded) if excluded
                        else self._quick_custom_layout_owner.start())
         except Exception:
             if self._authored_layout_allowed_by_settings():
-                self._set_quick_authored_layout_enabled(True, restore_base=False)
+                self._set_quick_authored_layout_enabled(True)
             _takeover_edit_exited(self, saved=False)
             raise
         if not started:
             if self._authored_layout_allowed_by_settings():
-                self._set_quick_authored_layout_enabled(True, restore_base=False)
+                self._set_quick_authored_layout_enabled(True)
             _takeover_edit_exited(self, saved=False)
             return False
         self._refresh_quick_visualizer_edit_content_envelope()
@@ -3994,7 +3744,7 @@ class DisplayManager(QObject):
         if cancelled:
             # Fullscreen Edit never quiesced the authored layout, so there is nothing to restore there.
             if not fullscreen and self._authored_layout_allowed_by_settings():
-                self._set_quick_authored_layout_enabled(True, restore_base=False)
+                self._set_quick_authored_layout_enabled(True)
             self._refresh_all_quick_context_menus()
             self._refresh_quick_visualizer_edit_content_envelope()
             _takeover_edit_exited(self, saved=False)
@@ -4036,9 +3786,11 @@ class DisplayManager(QObject):
             unit is pressed))
 
     def _shows_plain_layout(self, unit: QuickDisplayUnit) -> bool:
-        """Whether ``unit``'s scene shows the layout as a load gives it: revealed, with no Edit, menu or PAUSED over it,
-        and not covered by the display-wide Visualizer."""
-        return bool(self._startup_reveal_emitted and not self._widget_work_held() and self._settings_paused_opacity <= 0.0
+        """Whether ``unit``'s scene shows the layout as a load gives it: revealed and not fading, with no Edit, menu or
+        PAUSED over it, and not covered by the display-wide Visualizer."""
+        fades = self.renewal_fades
+        return bool(self._startup_reveal_emitted and not fades.is_fading_out and not fades.is_revealing
+                    and not self._widget_work_held() and self._settings_paused_opacity <= 0.0
                     and not self._quick_custom_layout_owner.is_active and not _takeover_blocks_layout(self)
                     and not unit.runtime.scene_controller.ordinary_widgets_covered
                     and not unit.runtime.context_menu_model.menuVisible)
@@ -4064,7 +3816,7 @@ class DisplayManager(QObject):
                 custom_save_completed = True
             from core.settings.layout_slots import save_layout_slot
 
-            widgets_map = save_layout_slot(settings.get_widgets_map(), slot_id)
+            widgets_map = save_layout_slot(settings.peek_store_key("widgets"), slot_id)     # which changes none of it
             if widgets_map is None:
                 logger.info(
                     "[LAYOUT_SLOT] Ignored invalid Quick layout slot save: %s",
@@ -4095,19 +3847,20 @@ class DisplayManager(QObject):
                     self._request_custom_layout_runtime_reload("save_continue")
 
     def _load_layout_slot(self, slot_id: str) -> bool:
-        """Apply one saved layout slot and request a fenced runtime rebuild."""
+        """Apply one saved layout slot to the store and ask for it on the displays (``engine.layout_load``)."""
 
         settings = self.settings_manager
         if settings is None:
             return False
         if _fullscreen_edit_open(self):
-            # A slot load rebuilds the runtime and would discard Fullscreen Edit's draft implicitly.
+            # A slot load renews the widgets and would discard Fullscreen Edit's draft implicitly.
             logger.info("[LAYOUT_SLOT] Slot load refused during Fullscreen Edit: %s", slot_id)
             return False
         try:
             from core.settings.layout_slots import apply_layout_slot
 
-            widgets_map = apply_layout_slot(settings.get_widgets_map(), slot_id)
+            shown = settings.peek_store_key("widgets")      # the stored value itself: ``apply_layout_slot`` changes none
+            widgets_map = apply_layout_slot(shown, slot_id)
             if widgets_map is None:
                 logger.info(
                     "[LAYOUT_SLOT] Empty or invalid Quick layout slot load: %s",
@@ -4115,19 +3868,15 @@ class DisplayManager(QObject):
                 )
                 return False
 
-            # Number-key slot loading is a third CUSTOM entry path. Quiesce the
-            # authored subsystem before ending any live edit transaction and
-            # before the fenced runtime rebuild, regardless of whether this
-            # particular slot resolves to authored or CUSTOM. The replacement
-            # generation derives the exact target mode from the applied map.
-            self._set_quick_authored_layout_enabled(False, restore_base=True)
+            # An open Edit ends as its own Cancel ends it: this generation stays. The cards keep their places until
+            # they have faded out; the renewal's geometry stage derives the mode (authored or CUSTOM) from the slot.
             if self._quick_custom_layout_owner.is_active:
-                self._quick_custom_layout_owner.cancel()
+                self.cancel_custom_layout_session()
             settings.set_widgets_map(widgets_map, emit_change=False)
             settings.save()
             logger.info("[LAYOUT_SLOT] Loaded Quick layout slot %s", slot_id)
             self._layout_slot_previews.loaded(slot_id, widgets_map)
-            self._request_custom_layout_runtime_reload("slot_load")
+            self._request_custom_layout_runtime_reload("slot_load", shown=shown)
             return True
         except Exception:
             logger.error(
@@ -4475,12 +4224,11 @@ class DisplayManager(QObject):
             self._project_paused_shield()
             if paused:
                 self._close_edit_for_pause("paused")             # before the park
-                self._cancel_settings_exit_fade_out(restore=True)
-                self._cancel_settings_exit_reveal(open_gates=True)        # reopened during the exit's reveal
+                self.renewal_fades.displays_paused()            # reopened during the exit's fade-out or reveal
                 opening = previous is not None and PAUSE_SETTINGS_SESSION in state.reasons - previous.reasons
                 self._fade_settings_paused(1.0, start=not opening)
             else:       # not the Settings exit's, whose reveal lifts the overlay later
-                lift = not self._settings_exit_reveal_pending and self._settings_exit_reveal is None
+                lift = not self.renewal_fades.lifts_paused
             self._project_widget_work_held()
             try:
                 self._refresh_all_quick_context_menus()     # no Edit while paused; the Pause row reads Resume
@@ -4509,6 +4257,12 @@ class DisplayManager(QObject):
             logger.exception("[PAUSE] Visualizer park edge failed paused=%s settings_session=%s", paused,
                              settings_session)
             return False
+
+    def settle_paused_overlay(self) -> None:
+        """Bring PAUSED to where the pause state says, from where it stands: a further renewal took over the reveal that
+        was to lift it (``RenewalFades.start_fade_out``)."""
+
+        self._fade_settings_paused(1.0 if self._pause_state.paused else 0.0, start=True)
 
     def _fade_settings_paused(self, target: float, *, start: bool) -> None:
         """Bring the session's PAUSED overlay (operator, 6 Dec) to ``target`` on every live display, from where it stands,
@@ -7890,8 +7644,8 @@ class DisplayManager(QObject):
         self._paused_spot = 0
         self._paused_resumable = False
         self._overlay_controls_held = False
-        self._cancel_settings_exit_fade_out(restore=False)
-        self._cancel_settings_exit_reveal(open_gates=False)
+        if self._renewal_fades is not None:
+            self._renewal_fades.end()
         self._display_startup_generation += 1
         self._display_startup_ready_expected = set()
         self._display_startup_ready_seen = set()

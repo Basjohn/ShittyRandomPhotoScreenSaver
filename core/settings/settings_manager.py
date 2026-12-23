@@ -2669,12 +2669,13 @@ class SettingsManager(QObject):
         if not screens:
             return
         with self._lock:
-            widgets = self.get_widgets_map()
+            widgets = self._peek_locked('widgets', {})      # read only: a layout load asks this at every slot key
+            if not isinstance(widgets, Mapping):
+                return
             bindings = reconcile_monitor_bindings(widgets, widgets, screens)
             if widgets.get(BINDINGS_KEY, {}) == bindings:
                 return
-            widgets[BINDINGS_KEY] = bindings
-            self._settings.setValue('widgets', widgets)
+            self._settings.setValue('widgets', {**widgets, BINDINGS_KEY: bindings})
             self._invalidate_cache_for_key_locked('widgets')
             self._settings.sync()
         logger.info('[MONITOR_ROUTES] Bound %d numbered widget assignments to physical displays', len(bindings))

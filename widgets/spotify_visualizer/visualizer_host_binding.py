@@ -269,22 +269,6 @@ class VisualizerHostBinding:
             return chosen
         return next((unit for unit in services.live_units() if unit.runtime is runtime), None)
 
-    def project_base_authored_origin(self) -> bool:
-        """Project the plain (undocked) authored Visualizer origin once, if admitted.
-
-        Used when live Edit or a slot load holds authored layout off: the
-        Visualizer stays on Media's plain slot, never at the owner's (0, 0).
-        """
-
-        owner = self._services.admitted_owner()
-        chosen = self._ordinary_unit(owner)
-        if owner is None or chosen is None or chosen.is_retired:
-            return False
-        placement = self.resolve_placement(chosen, owner, authored_layout_enabled=False)
-        if placement is None:
-            return False
-        return bool(owner.set_authored_outer_origin(placement.x, placement.y))
-
     def install_authored_layout(
         self,
         chosen: Any,

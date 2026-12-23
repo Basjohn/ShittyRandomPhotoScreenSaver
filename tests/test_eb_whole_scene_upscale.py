@@ -101,6 +101,25 @@ def test_the_jitter_moves_raster_and_rays_together():
     assert {"habitat_u_projection", "backdrop_u_lens_shift", "specks_u_projection"} <= {n for n, *_ in entries}
 
 
+def test_the_jitter_names_what_the_texts_read_and_makes_no_text_for_it(monkeypatch):
+    """Every projection and lens shift any native text reads, the probe's and last frame's aside. The names come from the
+    blocks: making the texts takes over a second, and the route asks on the GUI thread at the mode's first picture."""
+    import re
+
+    from rendering.native import extruded_bubble_shaders as shaders
+    from rendering.native.extruded_bubble_upscale import jitter_members
+
+    read = {name for text in shaders.shader_files().values()
+            for name in re.findall(r"\b(\w+_u_projection|\w+_u_lens_shift)\b", text)}
+
+    def refused():
+        raise AssertionError("the shader texts were made to name the jitter's members")
+
+    monkeypatch.setattr(shaders, "shader_files", refused)
+    jitter_members.cache_clear()
+    assert {name for name, *_ in jitter_members()} == {n for n in read if not n.startswith(("probe_", "prev_"))}
+
+
 @pytest.mark.parametrize("method", [(), ("fsr",)])
 def test_last_frames_camera_is_never_jittered(method):
     """The motion pass draws into a scaled target, so the step's jitter reaches every member it names there: last frame's

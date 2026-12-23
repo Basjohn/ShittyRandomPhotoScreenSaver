@@ -6,9 +6,9 @@
 
 The temporary checklist of side defects: what was found in passing and is not mended yet, each with its cause, its cure
 and its owner. Grouped by nobody's plan but their own: Extruded Bubble's glass and its stored check, Waveform's edges
-and water, Settings by keyboard and screen reader, the audio core's odd files, two slow test files, and seven tests that
-fail on main (five from 22 Dec, two from 23 Dec). What is closed leaves this page; watches with no work owed are in the
-[Watchlist](Watchlist.md).
+and water, Settings by keyboard and screen reader, the audio core's odd files, two slow test files, and twelve tests
+that fail on main (five from 22 Dec, seven from 23 Dec). What is closed leaves this page; watches with no work owed are
+in the [Watchlist](Watchlist.md).
 
 ## Index
 
@@ -67,6 +67,13 @@ fail on main (five from 22 Dec, two from 23 Dec). What is closed leaves this pag
       not bake as Vulkan GLSL and `neon_rain.py:47` calls `step_text` with an argument the checker cannot resolve
       (`test_vulkan_shader_readiness.py`, two tests). (`native_lab.py`'s output past `artifact_paths`, two tests more:
       closed 22 Dec.)
+- [ ] **Five tests of Arrange beside the saver read a card before Qt has laid it out (23 Dec, the same on main).**
+      `tests/test_arrange_saver_geometry_parity.py`: Weather's card is 185 high there and 119 in Arrange. A `Column`
+      takes its size when its window draws, and these windows are never shown, so Weather keeps the height of its first,
+      narrow layout. The same file's `test_meter_matches_a_polished_shown_card…` compares with a card that was shown and
+      passes: the product agrees with itself. Cure: lay the saver's cards out in the test (`QQuickItem.ensurePolished`)
+      before they are read. Since when is not known. Owner: the full code audit's test part (step 14b), or whoever
+      touches the file.
 - [~] **Eight product faults the Theme Studio's coverage found are mended (22 Dec), each with its test:** roles a theme
   sets and a surface did not show, and things unreadable in some themes (the list: this file at `491ebdec6`). Close with
   the Studio's acceptance.
@@ -99,7 +106,10 @@ fail on main (five from 22 Dec, two from 23 Dec). What is closed leaves this pag
       layers I and II are called "not a sound file the player knows", which is not the whole truth (owner: whoever adds
       the layers, or a sentence of its own); an MP3 with a correct note that begins with one channel and has two later
       plays those mixed down, because nobody reads it through; FLAC without any description of its sound (`faulty/06`)
-      is refused although its frames could say all of it (the lead's decision, 23 Dec).
+      is refused although its frames could say all of it (the lead's decision, 23 Dec). A change of rate inside one song
+      leaves a small tick (22 dB below the music from 44.1 to 48 kHz, louder where the rate halves or triples). Read in
+      the code, not met in a file: a FLAC cut off exactly behind a whole frame ends without a word; two FLACs without
+      lengths put together, the longer one first, end too early; an odd FLAC is read through once when it is opened.
 - [ ] **The bars hear other frequencies on a device that does not run at 48 kHz (23 Dec, SMP audio core, read in the
       code, not measured).** The capture opens at the device's own rate (`utils/audio_capture.py`), but
       `widgets/spotify_visualizer/bar_computation.py` spreads the bars over the transform's bins by number, so for one

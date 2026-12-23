@@ -158,8 +158,8 @@ When changing mode registry, mode enablement, mode cycling or the current Visual
       number or visual acceptance. Never use an actual preset as **any** test input/oracle, even just
       schema/round-trip/preservation, never freeze or re-create its contents, and never silently overwrite one during
       feature admission. Use invented test-owned ephemeral fixtures for **all** test assertions.
-- [ ] The global CUSTOM three-entry contract remains untouched: persisted/effective Custom, live Edit Layout start, and
-      number-key saved-layout load all keep authored stacking/Media↔Visualizer adjacency dormant.
+- [ ] The global CUSTOM contract remains untouched: persisted/effective Custom (also when a layout slot brings it) and
+      live Edit Layout both keep authored stacking/Media↔Visualizer adjacency dormant.
 - [ ] Media dependency remains one-way admission. If Media is disabled, the Visualizers tab greys out with
       `Enable Media In Widgets`; it must not auto-enable or own Media.
 - [ ] Before/after evidence covers canonical + wide + tall geometry for every affected mode. Registry/UI refactoring is

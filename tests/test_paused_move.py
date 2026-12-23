@@ -11,6 +11,7 @@ import pytest
 from engine import display_manager as dm
 from engine.pause_owner import PAUSE_USER
 from core.settings.default_contract import require_canonical_default
+from tests._display_manager_doubles import step_fade
 from tests.test_paused_float import QML, tab  # noqa: F401  (fixture)
 from tests.test_paused_resume_glow import PULSE_MS, _pause_in, _real_timings, _step
 from tests.test_settings_live_edit_l2c import real_rig  # noqa: F401  (fixture)
@@ -197,7 +198,7 @@ def test_the_deadline_arms_only_once_paused_is_fully_in_and_the_resume_disarms_i
     _real_timings(m)
     m.rig.engine.pause_owner.set_reason(PAUSE_USER, True)
     assert m.manager._paused_move_deadline is None                # still fading in: nothing armed
-    m.manager._settings_paused_fade._timeline.setCurrentTime(PAUSED_FADE_MS)
+    step_fade(m.manager._settings_paused_fade, PAUSED_FADE_MS)
     deadline = m.manager._paused_move_deadline
     assert deadline is not None and deadline.active
     m.rig.engine.pause_owner.set_reason(PAUSE_USER, False)

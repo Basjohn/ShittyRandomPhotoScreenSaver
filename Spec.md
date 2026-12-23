@@ -950,9 +950,9 @@ provider/account/source settings. The Visualizer's active `mode` is part of visi
 captured with its geometry; per-mode tuning/preset fields are not. Clock is the other explicit stateful case: each Clock
 slot captures its shared `display_mode` baseline **and** the complete per-display `display_mode_overrides` map, while
 `custom_layout` continues to own the independent digital/analogue geometry variants. Slot replay applies that mode state
-before the fenced runtime rebuild so the presentation selects the geometry belonging to the saved face. Empty override
-maps are meaningful state; legacy payloads that predate override capture fall back deterministically to their saved
-shared baseline rather than inheriting a newer runtime override. **The number keys show before they act**
+before the widgets are built from it so the presentation selects the geometry belonging to the saved face. Empty
+override maps are meaningful state; legacy payloads that predate override capture fall back deterministically to their
+saved shared baseline rather than inheriting a newer runtime override. **The number keys show before they act**
 (`engine/layout_slot_previews.py`; one preview a display, `rendering/quick/layout_slot_preview.py`). A digit slides the
 slot's preview in from the top of its display and changes nothing; the same digit again loads it, also in the middle of
 the slide. Shift+digit saves to an empty slot at once; over a used one it first shows what would be replaced, in the
@@ -963,9 +963,13 @@ preview shows the slot's picture: the scene's own frame, a quarter of the displa
 the fingerprint of the stored layout, so a slot changed any other way never shows an old one. **Pictures never leave
 that folder**: no export, backup or snapshot takes them, they can show mail and feeds. A slot without a picture shows
 its cards in miniature where the app would draw them (`sketch_layout`); one nobody arranged only names them. Another
-slot with the same layout is named ("Same as slot 5"). Number-key slot **load** performs the existing fenced runtime
-rebuild so restored visible state becomes runtime truth. Ordinary live Edit Save, including a successfully transferred
-cross-display Visualizer, is not a slot-load boundary and must not gain teardown/reinit from this rule.
+slot with the same layout is named ("Same as slot 5"). **A slot load keeps the windows** (operator, 23 Dec;
+`engine/layout_load.py`): the wallpaper, a running image change and the data services go on, the widgets and the
+Visualizer fade out, are admitted anew from the store at their new places and fade in (about a second, no PAUSED). A
+layout already on screen changes nothing; a further load during the fades goes on to the newest one. Only what the
+classifier does not name, or a renewal that fails, takes the fenced runtime rebuild, logged with its reason. Edit's
+Reset to authored and a Save that Edit cannot hand over live take the same way. Ordinary live Edit Save, including a
+successfully transferred cross-display Visualizer, renews nothing and must not gain teardown/reinit from this rule.
 
 Media docking is a declared placement policy in the layout descriptor vocabulary:
 `WidgetRuntimeDescriptor.docked_to` is `media` (the Visualizer) or `none` (every other widget). While authored placement
@@ -977,11 +981,12 @@ Visualizer exactly where the saver puts it.
 
 CUSTOM is a **global layout mode**. If any effective widget route is `Custom`, ordinary authored stacking and the
 non-CUSTOM Media/Visualizer adjacency projection are disabled for the entire retained layout, not selectively per
-widget. The same subsystem switch is asserted before live Edit Layout captures geometry and before number-key layout
-slot loads rebuild the runtime. Live Edit preserves the currently visible stacked/adjacent rectangles when capturing
-its initial session: disabling Follow Media or stacking changes authority without moving or resizing the cards.
-A newly constructed uncommitted Visualizer in global CUSTOM uses Media's plain authored slot. Cancel restores
-authored packing only when no effective route remains `Custom`. This boundary is event-driven and owns no cadence.
+widget. The same subsystem switch is asserted before live Edit Layout captures geometry; a layout load derives it from
+the slot, with every place, once the old cards have faded out. Live Edit preserves the currently visible
+stacked/adjacent rectangles when capturing its initial session: disabling Follow Media or stacking changes authority
+without moving or resizing the cards. A newly constructed uncommitted Visualizer in global CUSTOM uses Media's plain
+authored slot. Cancel restores authored packing only when no effective route remains `Custom`. This boundary is
+event-driven and owns no cadence.
 
 **Edit edits the display it was entered on** (operator, 11 Nov 2026). Every entry (context menu, double-right shortcut,
 hover glyph) names its display. With no Expanded Visualizer the one Edit session binds every display, from whichever

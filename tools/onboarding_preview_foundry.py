@@ -743,7 +743,7 @@ _PREVIEW_ONSETS: Final = {"shockwave_grid": ((0.2, "kick", 3.0, 1.5), (0.55, "sn
 # Modes that prepare a retained history before their first ready frame (Waveform Ribbon fills its
 # path ring, then travels): seconds of fixture passage captured at 30 Hz before the settled captures.
 # Bubble steps its simulation on that clock too (as production's tick does), so its field has filled, and Concrete
-# Rain's rain follows the passage over seconds.
+# Rain's pipe and air follow the music over seconds.
 _PREVIEW_PRIMING_SECONDS: Final = {"waveform_ribbon": 6.0, "bubble": 6.0, "concrete_rain": 8.0}
 
 

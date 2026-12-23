@@ -166,11 +166,11 @@ class _Rig:
             set_settings_session_lowered=lambda on: rig.calls.append(("band", bool(on))) or 1,
             # The kept close is the gentle partial rebuild: a snapshot, the renewal, the unpark, then finish.
             replace_widgets_snapshots=lambda: rig.stages.append("snapshot"),
-            renew_live_presentation=lambda: rig.stages.append("renew") or (),
+            renew_live_presentation=lambda fade: rig.stages.append("renew") or (),
             finish_live_presence=lambda admitted: rig.stages.append("finish"))
         policy = SimpleNamespace(
             thaw_for_runtime_retirement=lambda: rig.stages.append("thaw") or True,
-            collect_closed_settings_session=lambda: rig.stages.append("collect") or setattr(
+            collect_renewed_generation=lambda: rig.stages.append("collect") or setattr(
                 rig, "collected", rig.collected + 1),
             freeze_stable_generation=lambda: rig.stages.append("freeze") or setattr(rig, "freezes", rig.freezes + 1) or True)
         self.engine = SimpleNamespace(

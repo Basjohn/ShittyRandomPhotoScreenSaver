@@ -177,8 +177,8 @@ def test_negative_control_an_overlays_publish_before_the_unpark_styles_a_parked_
     m = rrig
     real_renew = type(m.manager).renew_live_presentation
 
-    def early(manager_):
-        admitted = real_renew(manager_)
+    def early(manager_, fade):
+        admitted = real_renew(manager_, fade)
         manager_._publish_expanded_overlays()                                # before the close's unpark
         return admitted
 

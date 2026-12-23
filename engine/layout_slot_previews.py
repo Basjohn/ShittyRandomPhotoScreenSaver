@@ -219,6 +219,9 @@ class LayoutSlotPreviews:
     def loaded(self, slot_id: str, widgets: Mapping[str, Any]) -> None:
         """The next generation shows this slot of ``widgets`` (a key's load or the menu's)."""
         pictures = self._pictures
+        settle, self._settle = self._settle, None
+        if settle is not None:                          # the load before this one: its cards go before they settle
+            settle.cancel()
         payload = stored_layout_slot(widgets, slot_id)
         if pictures is not None and payload is not None:
             fingerprint = layout_slot_fingerprint(payload)
@@ -411,6 +414,8 @@ class LayoutSlotPreviews:
         if manager is None or pictures is None or pictures.owed is None or self._read is not None:
             return
         owed = pictures.owed
+        if owed.layout is None:                         # just loaded: its cards are not in yet, ``revealed`` waits for them
+            return
         payload = stored_layout_slot(self._widgets(manager), owed.slot_id)
         if payload is None or layout_slot_fingerprint(payload) != owed.fingerprint \
                 or self._layout_now(manager) != owed.layout:

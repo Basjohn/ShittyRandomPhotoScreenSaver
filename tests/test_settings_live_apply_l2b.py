@@ -170,7 +170,7 @@ def live_rig(rig):  # noqa: F811
     manager.apply_live_theme_typography = lambda: order.append("typography")
     # The kept close is the gentle partial rebuild: the renewal replaces every family instance and the Visualizer from
     # the store, so no restyle, activation or mode request is issued for them; `finish` follows the unpark.
-    manager.renew_live_presentation = lambda: order.append("renew") or ()
+    manager.renew_live_presentation = lambda fade: order.append("renew") or ()
     manager.finish_live_presence = lambda admitted: order.append("finish")
     manager.apply_live_expanded_overlays = lambda: order.append("overlays")
     manager.apply_live_hud_presentation = lambda refresh_menus=False: order.append(("hud", refresh_menus))

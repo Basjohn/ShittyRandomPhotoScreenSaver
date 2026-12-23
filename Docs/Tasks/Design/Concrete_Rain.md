@@ -116,7 +116,7 @@ No anticipation, and nothing waits for a drop to fall: a hit is water that lands
 
 | Heard | Seen | Speed |
 |---|---|---|
-| Loudness of the passage | How hard it rains, how long and fast its drops fall, how full the pipe runs, how stirred the water is | Up within a second, down over several |
+| Loudness now | How hard it rains, how long and fast its drops fall; then how full the pipe runs and how much light the air holds | The rain within .1 s up and .3 s down, the pipe and the air some three times slower |
 | **Bass and the beat** | The road is a record of the last two seconds, running from the lamps to the eye: how high the water stood is what the bass and the beat did that long ago, how steep a front is how suddenly it came. A held bass is a long swell, a pause flat water | A front starts 14 m away in the frame it is heard, is 4 m away 1.3 s later and at the feet after some 2 s |
 | Kick | Also one heavy drop on dark water between two lamps' streaks, larger than any snare's as strong and a tall crown once the kick is a real one, with its own rings. The pipe surges just after | On the frame, .3 s tail |
 | **Voice** | Bends the lamps' columns to the side, as far as it is loud, each syllable the other way: a column is a trace of what was sung, and straight again after a phrase | On the same way down the road |
@@ -141,8 +141,15 @@ operator's bar for it (22 Dec):
   hit shows as it did in the approved version. **And it weighs what its passage is loud** (`HIT_PASSAGE`, the fixed
   `PassageIntensity`): a soft bass note is as loud for a moment as a drum, so before that a soft intro threw as much
   water as the beat after it. Measured (22 Dec), one passage cold and right after a loud song, from 1.5 s in: voice,
-  kicks and snares differ by 0, stir by .02 and hats by .08 at most; the amount of rain still differs for some seconds,
-  because it eases from what fell before.
+  kicks and snares differ by 0, stir by .02 and hats by .08 at most.
+- **The rain has its whole range** `[~]` (operator, 23 Dec, live: "rainlevel/water level is feeling pinned. It feels
+  like idle->100. Not granular ... we should be 0.1-1.0"). Measured over the ten songs: .05 at rest, then a level of its
+  own for each song (.37 to .76) that moved by .03 to .09 within five seconds and never passed .79. The passage's
+  intensity hardly moves inside a song, it was followed twice over seconds, and a quarter of the rain came with any
+  music at all. Now the bus's absolute level is read on one fixed scale (`rain_level`, 3.4 to 8.9): the same sound is
+  the same rain whatever came before it. The same songs: .13 to .87 from the 5th to the 95th percentile, .2 to .6 within
+  five seconds, up to .93 in the loudest and never a stop at the top. A quietly recorded song rains less than a loud
+  one. The pipe moves three times as far as before. Waves, drops, stir and hits hear what they heard.
 
 - **A lamp gives its whole light, always** (operator, 23 Dec, first live run: "both presets are constantly flickering
   and dimming the whole scene lighting ... This gives the impression you are physically blinking"; "don't degrade our
@@ -159,9 +166,11 @@ operator's bar for it (22 Dec):
 - **The windows sing, they are not just brighter while a song plays** (operator, the same day, of the first answer:
   "very small swings from music which would be low reactivity no?"). The first one had a wide scale and a slow fall over
   a voice's drive that jumps from tick to tick, so it held the peaks. Now the middle of the last .12 s counts, which a
-  drum (one tick in that range) does not move; a fixed scale from .25 to .75; four tenths of it by how far the voice
-  stands above what it rose from; the last quarter ever slower; .04 s up, .25 s down (`WINDOW_HEARS`, `WINDOW_SCALE`,
-  `WINDOW_RISES`, `WINDOW_FOLLOW`). Measured over a minute each of ten songs, before and now:
+  drum (one tick in that range) does not move; a fixed scale from .25 to .80, by a power; the last quarter
+  ever slower; .04 s up, .25 s down (`WINDOW_HEARS`, `WINDOW_SCALE`, `WINDOW_POWER`, `WINDOW_FOLLOW`). For some hours
+  four tenths of it came from how far the voice stood above what it rose from half a second before: a held note faded,
+  so it broke the rule above and went; the light still moves .60 of its way within two seconds instead of .65. Measured
+  with it over a minute each of ten songs, before and now:
 
   | The main window's light | Before | Now |
   |---|---|---|

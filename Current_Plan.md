@@ -121,27 +121,29 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
 ## 1. Order of work (strict)
 
 - **Where it stands (23 Dec, evening):** [Concrete Rain](Docs/Tasks/Design/Concrete_Rain.md) is in main `[~]`; the
-  operator tried it live and its corrections are under way. Extruded Bubble's ice is paused until Concrete Rain is
-  finished (operator, 23 Dec). In main and
-  waiting for the operator `[~]`: Neon Lake's [Crescent Gap](Docs/Tasks/Design/N4_k_Shafts.md#two-light-sources), the
-  [Theme Studio](Docs/Tasks/Design/Theme_Studio.md), the layout slots' previews, the Settings pages' alignment, Extruded
-  Spectrum's shadow and Sphere's fragments. **Products of 23 Dec**, from `b4df0f279`, are in the release gate `[~]`;
-  what main gained after that commit is not in them. **The next product build waits for the operator's own word** (23
-  Dec: "when I am genuinely satisfied with current code"): nobody schedules or starts one before. Native core and audio
-  module builds go on as the work needs them.
+  operator tried it live; the rain has its whole range since, the lit windows' depth is the last correction, then its
+  frame cost (6e, a successor). Extruded Bubble's ice is paused until Concrete Rain is finished (operator, 23 Dec). In
+  main and waiting for the operator `[~]`: Neon Lake's [Crescent
+  Gap](Docs/Tasks/Design/N4_k_Shafts.md#two-light-sources), the [Theme Studio](Docs/Tasks/Design/Theme_Studio.md), the
+  layout slots' previews, layout loads that keep the windows ([QoL](Docs/Tasks/QoL.md)), the Settings pages' alignment,
+  Extruded Spectrum's shadow and Sphere's fragments. **Products of 23 Dec**, from `b4df0f279`, are in the release gate
+  `[~]`; what main gained after that commit is not in them. **The next product build waits for the operator's own word**
+  (23 Dec: "when I am genuinely satisfied with current code"): nobody schedules or starts one before. Native core and
+  audio module builds go on as the work needs them.
 - **Finished work goes to main the same hour** (operator, 23 Dec: "we've been holding too much back from merging
   lately"), after the lead's look and its narrow tests. Only a change to an approved look is shown to the operator
   first.
-- **The lead's own work now:** the native core's freezes (ABI 88,
-  [R-312](Docs/Historical_Bugs/R-312_A_Layout_Load_During_A_Heavy_Compile_Froze_Or_Ended_The_Saver.md)), then [layout
-  loads that keep the windows](Docs/Tasks/QoL.md) (operator, 23 Dec).
+- **The lead's own work now:** [layout loads that keep the windows](Docs/Tasks/QoL.md) (operator, 23 Dec). The native
+  core's freezes before them are in main (ABI 88,
+  [R-312](Docs/Historical_Bugs/R-312_A_Layout_Load_During_A_Heavy_Compile_Froze_Or_Ended_The_Saver.md)); a real AMD or
+  Intel card is still unseen.
 - Open defects are in [SideDefects](Docs/Tasks/SideDefects.md). The operator leaves the order to the lead (19 Dec).
   [Settings architecture](Docs/Architecture/Settings_Architecture.md), its guards and cost contracts, gates every step
   that touches settings, new primitives' controls included; the [primitive
   rules](Docs/Reference/Primitives.md#what-keeps-a-primitive-cheap-and-rich) gate every new shape.
 - **Who works on what (operator, 23 Dec): two builders**, one for SMP and one for visual and general work; auditors and
   runs do not count, and each new task in a slot goes to a fresh successor with the last one's handover page.
-  - *SMP:* now the [odd files](Docs/Tasks/SideDefects.md) of two test sets, the equalizer, [speakers and
+  - *SMP:* now the equalizer (the [odd files](Docs/Tasks/SideDefects.md) are in main), then [speakers and
     upmixing](Docs/Future_Work/ShittyMusicPlayer/03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#speakers-upmixing-and-headphones),
     the Visualizers' ring and Python's wake-up, each with a fresh builder. [FFmpeg leaves all
     products](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md#ffmpeg-leaves-srpss) after
@@ -216,7 +218,8 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
       structural, duplication and dead code audit with extra emphasis on items that would make SMP smoother/easier/fit
       in better without breaking any existing functionality or fidelity and feel free to act on them if we have free
       slots with the appropriate level of reasoning"). Starts when at most two or three helpers run; before SMP's steps
-      5 to 11.
+      5 to 11. What the player needs of the app first is in
+      [Hosts 8.0](Docs/Future_Work/ShittyMusicPlayer/Hosts.md).
   - Two readers on extra reasoning, apart: the Python side (owners, layers, duplicates, settings, widgets) and the
     native cores with their shaders and tools. They start from what is known: the [SMP
     audit](Docs/Audits/SMP_Plan_Audit_2026-12-22.md), the unused code the [doc

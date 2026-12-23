@@ -578,6 +578,10 @@ def stop(
     # invalidated.  The admitted CUSTOM path clears its own intent before it
     # calls stop(); all other stop owners reject that queued request here.
     engine._pending_custom_layout_reload_intent = None
+    # So does a Settings request kept for the end of a layout load's fade: this generation never gets there.
+    from engine.settings_session import drop_deferred_settings_request
+
+    drop_deferred_settings_request(engine, "the display generation ends")
 
     if exit_app:
         pending_barrier = getattr(

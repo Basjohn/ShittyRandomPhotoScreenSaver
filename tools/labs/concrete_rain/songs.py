@@ -108,7 +108,7 @@ def play(song: Heard | None, street: str, *, start: float = 0.0, seconds: float 
         live = tick is not None
         return run.advance(
             onsets=onsets, now_ts=now - ago, playing=live, identity=(1, 1, 1), source_identity=(1, 1),
-            intensity=float(song.intensity[tick]) if live else 0.0,
+            intensity=float(song.intensity[tick]) if live else 0.0, level=float(song.level[tick]) if live else 0.0,
             body_bands=tuple(float(v) for v in song.bands[tick]) if live else (0.0, 0.0, 0.0),
             voice=music_drive_target(tuple(song.spectrum[tick]), int(song.bins[tick]), float(song.level[tick])) if live else 0.0,
             tops=flare_levels(tuple(song.spectrum[tick]), int(song.bins[tick])) if live else (0.0,) * 6, street=street)

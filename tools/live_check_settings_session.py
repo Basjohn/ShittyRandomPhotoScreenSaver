@@ -618,31 +618,31 @@ class SettingsSessionDriver:
             return result
 
         patches = [(manager_class, "apply_pause_state", recorded_pause)]
-        fade_out = getattr(manager_class, "fade_out_for_settings_exit", None)
-        fade_out_done = getattr(manager_class, "_on_settings_exit_fade_out_finished", None)
-        if callable(fade_out) and callable(fade_out_done):
-            # The close fades the old layer (the parked Visualizer's last frame with it) out before the renewal: the
-            # resume gate allows that frame until the fade-out's end.
-            def recorded_fade_out(manager, *args, **kwargs):
-                result = fade_out(manager, *args, **kwargs)
-                driver._note("exit_fade_out", {"edge": "start", "result": bool(result)})
-                return result
+        from engine.renewal_fades import RenewalFades
 
-            def recorded_fade_out_done(manager, *args, **kwargs):
-                driver._note("exit_fade_out", {"edge": "finished"})
-                return fade_out_done(manager, *args, **kwargs)
+        # The close fades the old layer (the parked Visualizer's last frame with it) out before the renewal: the resume gate
+        # allows that frame until the fade-out's end. The close collection runs between that end and the reveal's start,
+        # behind the closed gates (A9).
+        fade_out, fade_out_done = RenewalFades.start_fade_out, RenewalFades._fade_out_finished
+        reveal_start = RenewalFades.start_reveal
 
-            patches += [(manager_class, "fade_out_for_settings_exit", recorded_fade_out),
-                        (manager_class, "_on_settings_exit_fade_out_finished", recorded_fade_out_done)]
-        reveal_start = getattr(manager_class, "_start_settings_exit_reveal", None)
-        if callable(reveal_start):
-            # The close collection runs between the fade-out's end and this edge, behind the closed gates (A9).
-            def recorded_reveal_start(manager, *args, **kwargs):
-                if getattr(manager, "_settings_exit_reveal_pending", False):
-                    driver._note("exit_reveal", {"edge": "start"})
-                return reveal_start(manager, *args, **kwargs)
+        def recorded_fade_out(fades, *args, **kwargs):
+            result = fade_out(fades, *args, **kwargs)
+            driver._note("exit_fade_out", {"edge": "start", "result": bool(result)})
+            return result
 
-            patches.append((manager_class, "_start_settings_exit_reveal", recorded_reveal_start))
+        def recorded_fade_out_done(fades, *args, **kwargs):
+            driver._note("exit_fade_out", {"edge": "finished"})
+            return fade_out_done(fades, *args, **kwargs)
+
+        def recorded_reveal_start(fades, *args, **kwargs):
+            if fades._pending:
+                driver._note("exit_reveal", {"edge": "start"})
+            return reveal_start(fades, *args, **kwargs)
+
+        patches += [(RenewalFades, "start_fade_out", recorded_fade_out),
+                    (RenewalFades, "_fade_out_finished", recorded_fade_out_done),
+                    (RenewalFades, "start_reveal", recorded_reveal_start)]
         if owner_class is not None:
             preset_change = owner_class.request_preset_change
 
@@ -673,7 +673,7 @@ class SettingsSessionDriver:
                    (engine_class, "_freeze_revealed_generation", recorded_reveal),
                    (policy_class, "freeze_stable_generation", recorded_freeze),
                    (policy_class, "thaw_for_runtime_retirement", recorded_thaw)]
-        for name in ("collect_retired_generations", "collect_closed_settings_session"):
+        for name in ("collect_retired_generations", "collect_renewed_generation"):
             original = getattr(policy_class, name, None)
             if original is not None:
                 patches.append((policy_class, name, self._recorded_collect(name, original)))
@@ -1639,7 +1639,7 @@ def _analyse_cycles(state: dict | None, *, spec: dict, returncode: int | None,
             "gc": {"slow_collections": slow, "by_phase": state.get("gc_collections_by_phase"),
                    "events": [e for e in state.get("events", []) if e["event"] in
                               ("freeze", "thaw", "reveal_freeze_edge", "collect_retired_generations",
-                               "collect_closed_settings_session")]}}
+                               "collect_renewed_generation")]}}
 
 
 def _mixed_resources(cycle: dict) -> dict:
@@ -2094,7 +2094,7 @@ def _gate_resume_and_pacing(completed, events, rows, gates, fail) -> None:
             fail(f"cycle {cycle['index']}: no Visualizer frame was consumed after the close (it never resumed)")
             resumes.append({"index": cycle["index"], "first_consumed": None})
             continue
-        # The close's fade-out (``fade_out_for_settings_exit``) draws the parked Visualizer's last frame while the old
+        # The close's fade-out (``RenewalFades.start_fade_out``) draws the parked Visualizer's last frame while the old
         # layer fades behind the held dim: that frame is stale by design until the fade-out ends; the renewed layer's
         # first frame must be a current one.
         fade_end = next((note["perf_ns"] for note in cycle.get("exit_fade_out", []) if note.get("edge") == "finished"),
@@ -2412,9 +2412,9 @@ def _gate_preserved(completed, rows, spec, state, a1, a9, memory_gate, trace_eve
     # The ONE collection a close makes (while the park holds, after the dialog's barrier) is the design's, judged by
     # its own per-close gate below; any other collection of 10 ms or more while a session is open fails.
     slow_open = [c for i, c in enumerate(state.get("gc_slow_collections", []))
-                 if c.get("session_open") and c.get("phase") != "collect_closed_settings_session"
+                 if c.get("session_open") and c.get("phase") != "collect_renewed_generation"
                  and i not in recovery["slow_indices"]]
-    close_events = [e for e in state.get("events", []) if e["event"] == "collect_closed_settings_session"]
+    close_events = [e for e in state.get("events", []) if e["event"] == "collect_renewed_generation"]
     close_ms = [e["ms"] for e in close_events]
     behind = [_collection_behind_closed_gates(e, completed) for e in close_events]
     gates["A9"]["close_collections_behind_closed_gates"] = behind
@@ -2463,7 +2463,7 @@ def _gate_preserved(completed, rows, spec, state, a1, a9, memory_gate, trace_eve
     gates["A9"].update({"tracked_after_minus_before": returns, "slow_collections": len(state.get("gc_slow_collections", [])),
                         "slow_collections_while_open": len(slow_open),
                         "close_collections_ms": [e["ms"] for e in state.get("events", [])
-                                                 if e["event"] == "collect_closed_settings_session"]})
+                                                 if e["event"] == "collect_renewed_generation"]})
 
 
 def print_settings_session(summary: dict) -> None:

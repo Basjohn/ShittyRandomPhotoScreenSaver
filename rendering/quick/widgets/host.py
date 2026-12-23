@@ -1066,6 +1066,12 @@ class OrdinaryWidgetPresentationHost:
         self._unexpected_qt_deaths = []
         return deaths
 
+    @property
+    def startup_reveal_opacity(self) -> float:
+        """The generation startup gate as last stored."""
+
+        return self._startup_reveal_opacity
+
     def set_startup_reveal_opacity(self, opacity: float) -> tuple[str, ...]:
         """Store/project the generation startup gate for current and future roots."""
 

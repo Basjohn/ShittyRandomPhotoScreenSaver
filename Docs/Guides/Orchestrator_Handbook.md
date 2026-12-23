@@ -478,7 +478,10 @@ defaults, the installer script) are committed and pushed at once, silently.
 
 - **The machine is shared, so every run takes a turn** (operator, 22 and 23 Dec): the lead's and the agents' tests,
   captures, bakes and measuring runs all start through `tools/run_turn.py`, which holds the count, the memory and the
-  processor's room ([the rule](../Guardrails/Agent_Worktree_Rules.md)). A hung process is a finding: dump it
+  processor's room ([the rule](../Guardrails/Agent_Worktree_Rules.md)) and puts what it starts last on the graphics
+  card: Windows serves the window in front first and all others alike, so a helper's pictures took the card from the
+  operator's own app whenever another window was in front (23 Dec, 90 frames a second fell to between 5 and 56). A
+  render started without it does that again. A hung process is a finding: dump it
   (`run_chunked._write_windows_timeout_dump`), say who follows it up, then stop it.
 - **Critical path only.** Before every dispatch, name the critical-path item it serves: the next port, a core feature
   a port needs, an open blocker, an acceptance, or the flip. If it serves none, it is a backlog box, however

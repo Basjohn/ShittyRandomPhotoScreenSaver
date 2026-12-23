@@ -19,6 +19,7 @@ from engine.pause_owner import (
     AUTO_PAUSE_REASONS, PAUSE_AUTO_DISPLAY, PAUSE_AUTO_IDLE, PAUSE_AUTO_TIME, PAUSE_MINIMIZED, PAUSE_REASONS,
     PAUSE_SETTINGS_SESSION, PAUSE_USER,
 )
+from tests._display_manager_doubles import step_fade
 from tests.test_auto_pause import SETTLE_S, _Rig
 from tests.test_settings_live_edit_l2c import real_rig  # noqa: F401  (fixture)
 from tests.test_settings_live_family_presence_l3a import frig, two_displays  # noqa: F401  (fixtures)
@@ -603,7 +604,7 @@ def test_the_engine_wires_the_pcs_notice_and_the_guard_to_its_auto_pause():
 
 
 def _ended(coordinator) -> None:
-    coordinator._timeline.setCurrentTime(coordinator._timeline.totalDuration())
+    step_fade(coordinator, coordinator._timeline.totalDuration())
 
 
 def test_the_real_displays_wake_to_paused_and_lift_it_once_they_have_settled(frig):
