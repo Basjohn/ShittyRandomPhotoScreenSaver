@@ -154,7 +154,7 @@ class VisualizerPresetSlider(QWidget):
         row.setContentsMargins(0, 0, 0, 0)
         row.setAlignment(Qt.AlignmentFlag.AlignVCenter)
 
-        add_section_label(row, "Preset:", 48)
+        add_section_label(row, "Preset:", 54)
 
         self._value_label = QLabel(self._preset_names[0])
         self._value_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)

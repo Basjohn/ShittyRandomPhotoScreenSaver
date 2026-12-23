@@ -152,3 +152,21 @@ save is a new file and a new selection, which the outer Undo, Revert Changes and
   closes: the theme the profile chose is the one the saver draws, and every card behind has the new colour
   (`20261222_stage5_over_saver/frames/before.png` and `after.png`). `tools/live_check_settings_session.py` itself still
   refuses a Studio. Usability and parity wait for the lead's audit.
+- [~] **The Visual Auditor's findings on the Studio itself (22 Dec).** The saved notice goes with the next edit; Save is
+      the filled button while there are changes; questions stand in the Studio's own dimmed window with Discard apart;
+      what is edited is outlined, or the stage offers the page that has it; the Studio keeps fixed colours. "Open
+      Studio" on the Themes page did not change with Buttons, Surface because it is drawn from the Mode Buttons' colours
+      like the two choices beside it: no missing role, no stale preview. On the themes themselves: light cards are as
+      solid as their text needs ([why](../../Architecture/Card_Surface_Materials.md#33-legibility)), a submenu casts its
+      menu's shadow, an open list is its own colour with a visible chosen row, the selected page and pill stand out in
+      every dark theme, and the colour dialog has every popup's body and no black bar. Before and after, each view and
+      theme beside itself: `.artifacts/evidence/settings/theme_studio/20261222_auditor_fixes/`. Tests:
+      `tests/test_theme_studio_questions.py`, `tests/test_theme_studio_locate.py`,
+      `tests/test_theme_studio_lifecycle.py`.
+- [~] **The auditor's second list (23 Dec).** The auditor chose the new version in all 21 pairs; these were left. In the
+      Studio: every piece of the edited part has its own line in the Studio's own blue, pieces of two cards never join,
+      and the part list starts and ends with the search box. In the product: a submenu's lit bar is the pointer's and
+      evenly inset, the row whose submenu is open stays lit, disabled menu rows read at 3:1 in all shipped themes, light
+      text on the wallpaper keeps its full shadow, popups mark their main button, the colour dialog and Guided Setup's
+      last page. Pictures: `.artifacts/evidence/settings/theme_studio/20261223_last_list/`. What was left for later is
+      in [QoL](../QoL.md) and [Visual Improvements](../VisualImprovements.md), box 12.

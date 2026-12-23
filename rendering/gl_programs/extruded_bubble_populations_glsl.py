@@ -269,6 +269,7 @@ float beadRandom(int index, uint salt) {
 // (as many as Lane Count says, up to these).
 const int COLUMNS = 6;
 const float COLUMN[COLUMNS] = float[COLUMNS](0.13, -0.60, 0.92, -1.10, 0.56, -0.36);
+const float LEDGE_SEEN = 29.0;    // how far off the water has taken the ledge
 const int IN_COLUMN[12] = int[12](0, 1, 0, 2, 1, 3, 0, 4, 1, 2, 5, 0);
 void beadInstance() {
     vec3 path = uStreamEnd - uStreamSource;
@@ -399,12 +400,23 @@ void beadInstance() {
         }
         if (uBirthFloor.w > 0.0) {               // nothing under the ground or half through it: they come in over it
             float over = p.y - px - uBirthFloor.x - dot(uBirthFloor.yz, p.xz), eyeOver = uEye.y - uBirthFloor.x - dot(uBirthFloor.yz, uEye.xz);
-            vOpacity *= gap;
-            vOpacity *= smoothstep(0.0, uBirthFloor.w, over - 3.6 * uBirthFloor.w * beadRandom(chain, 48u) * beadRandom(chain * 977 + k, 49u));   // no line they all start from
+            float foot = 0.0;                    // a column breaks off on its way up, never at its foot: it stands on the ground
+            // Past the far edge the ground falls away, and a column there comes up from behind the rock.
+            float past = max(-(p.z + uBirthEdge.x + uBirthEdge.y * max(p.x, 0.0) + uBirthEdge.z * min(p.x, 0.0)), 0.0);
+            vOpacity *= smoothstep(0.0, uBirthFloor.w, over + 0.35 * past - 3.6 * uBirthFloor.w * beadRandom(chain, 48u) * beadRandom(chain * 977 + k, 49u));   // no line they all start from
             if (over < eyeOver) {                // nor against it: a speck of light before the rock looks printed on it
-                vec2 meets = uEye.xz + (p.xz - uEye.xz) * (eyeOver / (eyeOver - over));
-                vOpacity *= 1.0 - smoothstep(-1.5, 1.0, min(meets.y + uBirthEdge.x + uBirthEdge.y * max(meets.x, 0.0) + uBirthEdge.z * min(meets.x, 0.0), uBirthEdge.w - meets.y));
+                // How far over the rock's outline it is seen, as a slope: the outline is the far edge (worn round a little
+                // before it), or where the water takes the rock, whichever is nearer.
+                vec2 way = p.xz - uEye.xz;
+                float away = max(length(way), 0.1), runs = p.x > 0.0 ? uBirthEdge.y : uBirthEdge.z;
+                way /= away;
+                float ends = max(uEye.z + uBirthEdge.x + runs * uEye.x, 1.0) / max(-(way.y + runs * way.x), 1e-3);
+                float seen = eyeOver / clamp(ends - 2.0, 1.0, LEDGE_SEEN) - (eyeOver - over) / away;
+                float meets = uEye.z + way.y * away * eyeOver / (eyeOver - over);
+                vOpacity *= 1.0 - (1.0 - smoothstep(-0.034, -0.008, seen)) * smoothstep(-0.6, 0.6, uBirthEdge.w - meets);
+                foot = 1.0 - smoothstep(0.0, 0.045, seen);
             }
+            vOpacity *= mix(gap, 1.0, foot);
         }
         aSphere = vec4(p, px);
         aExtra = vec2(beadRandom(chain * 977 + k, 12u), 3.0); // stable environment-lit micro-glass

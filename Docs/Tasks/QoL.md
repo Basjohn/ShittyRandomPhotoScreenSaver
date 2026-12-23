@@ -78,11 +78,15 @@ Guided Setup follow-ups and a theme catalogue release question.
 - [~] The General page's shadow amounts are ordinary form rows (22 Dec): no fixed 220 px, the column gets its width from
   the shared rule (`ui/settings_control_columns.py`), and `tests/test_spin_columns.py` now refuses a spin box whose
   width a tab fixes.
-- [ ] (Operator, 23 Dec: "should also check for alignment issues and wasted space (where two related settings could sit
-  side by side instead of making the boxes even longer)"; with the Theme Studio's builder, after its merge, together
-  with the Studio leftovers below.) Left over: a column is not re-measured when a spin box's range or suffix changes
-  without a style pass; popup list widths and the onboarding pages were not judged; the Font combo follows the rule as
-  written (as wide as its longest family name).
+- [ ] **Alignment and wasted space in Settings** (operator, 23 Dec: "should also check for alignment issues and wasted
+  space (where two related settings could sit side by side instead of making the boxes even longer)"; together with the
+  Studio leftovers below). First a list with a crop each and the proposed pairs, then the building. Left over: a column
+  is not re-measured when a spin box's range or suffix changes without a style pass; popup list widths and the
+  onboarding pages were not judged; the Font combo follows the rule as written (as wide as its longest family name).
+  From the Visual Auditor (23 Dec):
+  - [ ] Widgets → Setup: the dots of Widget Modules are white, grey or empty and nothing says what grey means.
+  - [ ] The same page: Enable All starts 4 px left of the dots above it.
+  - [ ] The theme list ends in a sliver of a cut-off row at its bottom edge.
 
 - [ ] Studio leftovers, unfixed or unchecked: in the light-theme capture the "Preparing the production scene" chip is
   dark text on a dark chip (seen offscreen only); the colour hex input (76 px), brush panel and some chips keep fixed
@@ -141,7 +145,28 @@ Guided Setup follow-ups and a theme catalogue release question.
     Showcase and Close-ups pages over `tools/showcase_core.py` and `showcase_closeups.py`. One saver run for all slides,
     the operator's real data from copies ("use real data for all the others since feeds and reddit benefit a LOT from
     them"), mail made up, no network; the operator's saved layout slots, straight or mirrored; wallpaper, theme and
-    preset matched by colour. The first four slides wait for the lead's and the auditor's look.
+    preset matched by colour. First four slides audited 23 Dec: 7, 8, 5.5 and 8.5 (the operator's own 8, 7, 8, 8);
+    colours and arrangements stay as they are.
+  - [ ] **The operator chooses the Visualizer's moment** (operator, 23 Dec: "Perhaps the tool should allow me to select
+    which visualizer and preset a frame is from for the fullscreen shots and then take a snapshot from 20 seconds in to
+    our recorded sample?"), on card slides too: a visualizer list and a preset picker with pictures ("Other preset"
+    stays the quick way); each slide its own recording and "Seconds in" (20 by default), kept in its recipe so a show
+    can be made again; the song starts some seconds earlier, so water, bubbles and ribbons have their run-in, and
+    restarts for every slide; "Try another moment" shows about six pictures from round that second and one click takes
+    one, the liveliest marked but never chosen over the operator. Proposals: 20 s in, no plain Spectrum bars where
+    another mode matches. Close-ups: the same recording and second.
+  - [ ] **Text fit for a public page, by default:** no torrent feed, no r/SubredditDrama, no politics, no headline that
+    is only an address or a site's name; gaming, anime and tech news and r/games instead, a tick brings a left-out card
+    back. No headline on two slides of a show. "Fetch fresh headlines" reads the chosen public feeds once, through the
+    app's own feed reader, into the tool's folder on D: (never the app's caches, never by itself).
+  - [ ] **Friends stay real** (operator: "And real friend names are fine, and their avatars."). The Friend Pulse name
+    that breaks with one letter on its own line is the card's fault.
+  - [ ] **System Stats shows a calm example** (processor 6 to 20 %, memory 35 to 50 %, uptime 1 to 6 h), not the load of
+    the machine that makes the show.
+  - [ ] **The subject stays free:** a box per wallpaper round face and figure, drawn with the mouse on the page, kept
+    beside the tool's data (local, never committed). No card or clock over a face, no clock over a figure, no stray head
+    or feet between cards. The best-matching 150 or so are marked beforehand.
+  - [ ] The display-wide slide's toast gets a thin edge in the theme's accent, as the operator's has.
   - The slideshow and its size: Border Studio's own `process_slideshow`. Close-ups: the Visualizer Capture Studio, for
     every preset that is new since the last release's tag.
   - Upload: `gh` 2.99 attaches a picture to an issue or pull request, not to a release; whether that address works in
@@ -177,6 +202,31 @@ Guided Setup follow-ups and a theme catalogue release question.
 - [~] **An orbit option in the Visualizer Capture Studio (operator, 18 Dec: "very nice ... when appropriate"; lower
   priority):** built 23 Dec: "Let the camera circle", offered where a mode has Auto Rotate, starts it at the capture's
   first frame as the O key does, at the mode's own speed or a chosen one (`release_media.py --orbit`).
+- [ ] **Shaders prepare themselves ahead (operator, 23 Dec):** "That could be accomplished in the background or a
+      visible small themed Shader Compilation step which is increasingly common nowadays. Could even compile in the
+      settings menu but would need interupption and resume resilience." Before the next public release; does not hold
+      the operator's own builds. After Concrete Rain's 6e ([page](Design/Concrete_Rain.md)), which splits its two
+      compiles of 16 s: one shader is the smallest piece that can be stopped or resumed.
+  - **Today:** a mode's shaders compile when it is first shown, on the core's own thread, while the old picture plays on
+    ([as built, ABI 59](../Future_Work/Native_Core_P3_Decisions.md)). Nothing is prepared ahead, nothing says why a mode
+    is late, the result is saved only at a clean close, and a close waits for the compile in flight.
+  - **At the saver's start:** only the chosen mode and preset, and it never holds the saver or the wallpaper. If it
+    takes longer than about a second, the visualizer's card shows a small line in the theme's own look ("Preparing
+    Concrete Rain") with a thin bar. No other mode is prepared while the saver plays.
+  - **With Settings open:** everything else, quietly: the chosen mode's other presets, then the modes in the cycle, then
+    the rest. A small themed strip at the window's foot shows it, with Pause; it goes when all is ready and never covers
+    or blocks a control. Guided Setup's last page shows the same strip. Paused on battery.
+  - **Interruption:** in a process of its own at below-normal priority, which can be stopped at any moment, in the
+    middle of a compile too, so closing Settings or starting the saver never waits, and a driver that crashes on a
+    shader takes nothing with it. **To prove first:** that what one process compiled is ready for the next, from the
+    driver's store or ours (proven so far for two devices' owners inside one process only).
+  - **Resume:** a small list beside the shader file says what is ready, for this driver, card, core version and shader
+    contents; written after each shader. The large file is written at the end, at a stop and at most every few minutes
+    between (SSD). A changed driver or an update prepares again only what no longer fits.
+  - **Progress** counts expected time, not shaders, so the bar does not stand still at the heavy ones.
+  - **Proof:** killed in mid-compile and started again, it continues and repeats at most that one; the saver starts
+    while it runs without a late frame; a cold first start of every mode before and after; pictures of the strip on a
+    light and a dark theme.
 
 - [~] A shipped preset more moves a stored Custom choice (side defect, 17 Dec). The choice is stored by the preset's
   name since 12 Nov (R-190), so on 5.1.4 and later Custom and every preset already survive presets added, moved or

@@ -413,14 +413,15 @@ class DriftStream:
 # decide everything else (the route's settings: ``extruded_bubble_values.settings``).
 #
 # Version 2: the camera's pose moved here from the settings. Version 3 (N6.2): the Kelp Habitat's members and its layout
-# key. Version 4 (N4.m): Abyssal Lanterns' clock. A change to the fields or the layout is a new version.
+# key. Version 4 (N4.m): Abyssal Lanterns' clock. Version 5 (N4.h): what the music does to the sunlit shelf's surface.
+# A change to the fields or the layout is a new version.
 
 from core.visualizer_engine.native_schema import (  # noqa: E402
     NativeLayout, NativeSchema, native_schema_id, validate_record_head)
 from core.visualizer_engine.packet_abi import MODE_CODES  # noqa: E402
 
 MODE_ID = "extruded_bubble"
-VERSION = 4
+VERSION = 5
 SCHEMA_ID = native_schema_id(MODE_CODES[MODE_ID], VERSION)
 #: The most an int member's u32 field holds (the core fills an int only under a range rule within int32).
 INT_LIMIT = 2147483647
@@ -462,10 +463,12 @@ def _member_entries() -> tuple[tuple[str, str, int], ...]:
     return tuple(entries)
 
 
-def _lantern_fields() -> tuple[str, ...]:
+def _scene_fields() -> tuple[str, ...]:
+    """The vec4 fields one kind of scene alone reads."""
+    from rendering.native.extruded_bubble_shelf import SURFACE_FIELD
     from rendering.native.extruded_bubble_values import LANTERN_FIELDS
 
-    return LANTERN_FIELDS
+    return (*LANTERN_FIELDS, SURFACE_FIELD)
 
 
 MEMBER_ENTRIES = _member_entries()
@@ -474,7 +477,7 @@ STREAM_ENTRIES: tuple[tuple[str, str, int], ...] = tuple(
 COUNT_ENTRIES: tuple[tuple[str, str, int], ...] = (
     *((f"{name}_floats", "u32", 1) for name in INSTANCE_STREAM_NAMES),
     ("speck_count", "u32", 1), ("bead_instances", "u32", 1), ("trail_instances", "u32", 1), ("near_layer", "u32", 1),
-    ("kelp_layout", "u32", 1), *((name, "f64x4", 1) for name in _lantern_fields()),
+    ("kelp_layout", "u32", 1), *((name, "f64x4", 1) for name in _scene_fields()),
     *((f"{family}_{member}", kind, 1) for family in FAMILIES
       for member, kind in (("capacity", "u32"), ("out_offset", "u32"), ("carry", "f64"), ("groups", "u32"))),
 )

@@ -6,6 +6,8 @@ Rectangle {
     property string text: ""
     property string tip: ""
     property bool primary: false
+    property bool filled: false         // the one thing to do here: the accent itself, its words on it
+    property bool plain: false          // words alone, for what is not to be pressed by mistake
     property bool checked: false
     property bool enabledState: true
     property int textSize: shell.fontBase
@@ -16,9 +18,13 @@ Rectangle {
     implicitHeight: 30
     radius: 5
     opacity: enabledState ? 1.0 : 0.45
-    color: checked ? shell.cAccentSoft : (mouse.containsMouse && enabledState ? shell.cRaised : shell.cPanel)
-    border.width: 1
-    border.color: checked || primary ? shell.cAccent : shell.cOutlineSoft
+    readonly property bool lit: mouse.containsMouse && enabledState
+    readonly property color ink: filled ? shell.cAccentText : checked ? shell.cText : primary ? shell.cAccent
+                                 : plain && !lit ? shell.cDim : shell.cText
+    color: filled ? (lit ? Qt.lighter(shell.cAccent, 1.1) : shell.cAccent) : checked ? shell.cAccentSoft
+           : lit ? shell.cRaised : plain ? "transparent" : shell.cPanel
+    border.width: plain ? 0 : 1
+    border.color: checked || primary || filled ? shell.cAccent : shell.cOutlineSoft
     activeFocusOnTab: true
     Accessible.role: Accessible.Button
     Accessible.name: text || tip
@@ -27,15 +33,15 @@ Rectangle {
         spacing: 8
         StudioIcon { visible: btn.icon !== ""; name: btn.icon; width: btn.iconSize; height: btn.iconSize
                      anchors.verticalCenter: parent.verticalCenter
-                     color: btn.primary ? shell.cAccent : shell.cText; filled: btn.icon === "play" }
+                     color: btn.primary || btn.filled ? btn.ink : shell.cText; filled: btn.icon === "play" }
         Text {
             id: label
             visible: text !== ""
             anchors.verticalCenter: parent.verticalCenter
             text: btn.text
-            color: btn.checked ? shell.cText : (btn.primary ? shell.cAccent : shell.cText)
+            color: btn.ink
             font.pixelSize: btn.textSize
-            font.bold: btn.checked
+            font.bold: btn.checked || btn.filled
         }
     }
     MouseArea {
@@ -47,7 +53,7 @@ Rectangle {
     }
     Keys.onReturnPressed: if (enabledState) clicked()
     Keys.onSpacePressed: if (enabledState) clicked()
-    SelectionGlow { visible: btn.checked || (btn.primary && mouse.containsMouse && btn.enabledState); spread: 2 }
+    SelectionGlow { visible: btn.checked || ((btn.primary || btn.filled) && btn.lit); spread: 2 }
     FocusRing { visible: btn.activeFocus }
     C.ToolTip.visible: mouse.containsMouse && btn.tip !== ""
     C.ToolTip.text: btn.tip

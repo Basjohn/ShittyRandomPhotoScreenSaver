@@ -247,6 +247,16 @@ uniform float uSpeckGlow;        // light a pixel-sized bubble mirrors
 #define GLASS_LIT * glassLight
 uniform float uAtmosphere;
 uniform float uOpenSun;         // 1 over the sunlit shelf, whose bubbles stand near in the open sun
+#ifdef EB_LEDGE
+// A wide lens draws a ball at the picture's edge as an oval, true but wrong beside round ones: over the shelf each is seen as
+// though the lens were turned to its middle. The place beside the middle, in the picture, taken as a place beside it at right
+// angles to the way there: a circle as large as the oval is narrow, inside its quad.
+vec3 glassRoundRay(vec3 rayView, vec3 centre) {
+    vec2 off = rayView.xy * (centre.z / rayView.z) - centre.xy;
+    vec3 way = normalize(centre), side = normalize(vec3(1.0, 0.0, 0.0) - way * way.x);
+    return normalize(centre + side * off.x + cross(side, way) * off.y);
+}
+#endif
 float glassLight = 1.0;          // the share of the scene's light that reaches this bubble
 float glassSeed = 0.5;
 float glassSoft = 0.0;           // how far the lens spreads its lines, in pixels

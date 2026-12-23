@@ -38,7 +38,6 @@ class AccessibilityTab(SectionPills, QWidget):
     # Signals
     accessibility_changed = Signal()
     
-    _LABEL_WIDTH = 160
     _VALUE_LABEL_WIDTH = 72
     
     def __init__(self, settings: SettingsManager, parent: Optional[QWidget] = None):
@@ -549,7 +548,6 @@ class AccessibilityTab(SectionPills, QWidget):
         row_widget, content_layout, _ = shared_add_aligned_row_widget(
             parent_layout,
             label_text,
-            label_width=self._LABEL_WIDTH,
             wrap=wrap,
         )
         return row_widget, content_layout
@@ -564,7 +562,6 @@ class AccessibilityTab(SectionPills, QWidget):
         content_layout, _ = shared_add_aligned_row(
             parent_layout,
             label_text,
-            label_width=self._LABEL_WIDTH,
             wrap=wrap,
         )
         return content_layout

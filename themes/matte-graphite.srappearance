@@ -60,7 +60,7 @@
       "control.stepper.disabled_surface": [195, 201, 205, 255],
       "combo.popup.surface": [21, 23, 25, 248],
       "combo.popup.border": [172, 189, 200, 255],
-      "combo.popup.selection_surface": [143, 167, 181, 62],
+      "combo.popup.selection_surface": [90, 104, 112, 224],
       "combo.popup.text": [245, 247, 248, 255],
       "combo.popup.selection_text": [245, 247, 248, 255],
       "tooltip.surface": [21, 23, 25, 208],
@@ -411,7 +411,7 @@
       "widget.separator": [91, 101, 108, 165],
       "widget.icon": [245, 247, 248, 255],
       "widget.muted": [209, 214, 217, 255],
-      "widget.accent": [143, 167, 181, 215],
+      "widget.accent": [147, 172, 186, 215],
       "widget.gradient.start": [17, 18, 20, 242],
       "widget.gradient.middle": [31, 34, 37, 217],
       "widget.gradient.end": [41, 45, 49, 179],
@@ -425,13 +425,13 @@
       "media.mute.icon": [245, 247, 248, 255],
       "media.mute.muted_icon": [209, 214, 217, 255],
       "media.volume.track": [21, 23, 25, 255],
-      "media.volume.fill": [143, 167, 181, 215],
+      "media.volume.fill": [147, 172, 186, 215],
       "media.volume.outline": [15, 17, 18, 235],
       "media.progress.track": [41, 45, 49, 234],
-      "media.progress.fill": [143, 167, 181, 215],
-      "media.progress.glow": [143, 167, 181, 155],
+      "media.progress.fill": [147, 172, 186, 215],
+      "media.progress.glow": [147, 172, 186, 155],
       "media.progress.shadow": [209, 214, 217, 143],
-      "abandonment_issues.accent": [143, 167, 181, 215],
+      "abandonment_issues.accent": [147, 172, 186, 215],
       "gmail.sender": [209, 214, 217, 255],
       "gmail.read_sender": [209, 214, 217, 219],
       "gmail.read_subject": [245, 247, 248, 230],
@@ -439,9 +439,9 @@
       "reddit.age": [209, 214, 217, 219],
       "reddit2.age": [209, 214, 217, 219],
       "context.menu.indicator.border": [245, 247, 248, 255],
-      "context.menu.indicator.fill": [143, 167, 181, 215],
+      "context.menu.indicator.fill": [147, 172, 186, 215],
       "context.submenu.indicator.border": [245, 247, 248, 255],
-      "context.submenu.indicator.fill": [143, 167, 181, 215]
+      "context.submenu.indicator.fill": [147, 172, 186, 215]
     }
   }
 }

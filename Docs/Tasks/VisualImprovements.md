@@ -109,10 +109,17 @@ order:
 
 Added by the lead on 22 Dec from the Visual Auditor's findings, low priority, after the boxes above:
 
-- [ ] **10. Context menu: one icon column, one label edge.** Labels started at five different places and the Images,
+- [~] **10. Context menu: one icon column, one label edge.** Labels started at five different places and the Images,
   Dimming and Interaction icons were specks beside the gear. The audited pictures are older than box 4's change: check
-  it first.
-- [ ] **11. Card icons.** The refresh icon on feed and news cards is far fainter than on Gmail and Reddit (contrast
+  it first. *Built 23 Dec by the Theme Studio's agent:* the icons are drawings of one set
+  (`rendering/quick/menu_icons.py`), one size and one weight, Resume as high as Pause, a flat gear, a pointer for
+  Interaction Mode (it had Ban Image's sign). The rings of the two rows with a state stand at the row's end. Settings'
+  preview draws the same.
+- [~] **11. Card icons.** The refresh icon on feed and news cards is far fainter than on Gmail and Reddit (contrast
   1.6:1 light, 2.4 dark, 2.7 glass): one strength on every card. Weather's wind icon is a dot and broken strokes: a
   whole icon as heavy as the drop and the umbrella. Glyphs and their roles only; the themes' colours and the dialogs
-  belong to the Theme Studio's agent.
+  belong to the Theme Studio's agent. *Built 23 Dec by the Theme Studio's agent:* Feeds dimmed its sign to 45 % outside
+  Interaction Mode and drew it thin; the sign now has its strength in one place. The wind icon was a frozen frame of a
+  moving one and is drawn whole.
+- [ ] **12. The digital clock's distance from its frame** (Visual Auditor, 23 Dec): on a card as large as a feed its
+      text stands 8-11 px from the frame, far closer than any other card's.

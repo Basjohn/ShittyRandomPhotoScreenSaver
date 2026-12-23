@@ -129,6 +129,29 @@ def test_disabled_action_text_holds_its_floor_and_keeps_its_polarity(mode):
     assert theme.color(DISABLED_ACTION_TEXT_ROLE) == ink
 
 
+def test_a_disabled_menu_row_is_faint_and_reads_in_every_menu():
+    """Settings' menu, the tray's and the saver's by one rule: the theme's own ink where it holds the floor, else the
+    faintest of its colour that does, whatever the window's material is."""
+    from dataclasses import replace
+
+    from ui.settings_menu_style import build_settings_menu_stylesheet, build_tray_menu_stylesheet
+    from ui.settings_surface_composition import DISABLED_TEXT_FLOOR, readable_disabled_ink
+    from ui.settings_theme_qss import render_qss_rgba255
+    from ui.settings_theme_spec import DEFAULT_DARK_SETTINGS_THEME
+
+    for ink, surface in ((Rgba(120, 120, 130, 90), Rgba(250, 250, 240, 235)), (Rgba(110, 120, 130, 150), Rgba(20, 22, 30, 120)),
+                         (Rgba(255, 255, 255, 40), Rgba(10, 60, 40))):
+        solid = Rgba(surface.r, surface.g, surface.b)
+        drawn = readable_disabled_ink(ink, surface)
+        assert contrast_ratio(composite_over(ink, solid), solid) < DISABLED_TEXT_FLOOR
+        assert DISABLED_TEXT_FLOOR <= contrast_ratio(composite_over(drawn, solid), solid) < DISABLED_TEXT_FLOOR + 0.4
+        assert readable_disabled_ink(drawn, surface) == drawn
+        theme = replace(DEFAULT_DARK_SETTINGS_THEME, colors={
+            **DEFAULT_DARK_SETTINGS_THEME.colors, "context.menu.disabled_text": ink, "context.menu.surface": surface})
+        for build in (build_settings_menu_stylesheet, build_tray_menu_stylesheet):
+            assert render_qss_rgba255(readable_disabled_ink(ink, theme.color("context.menu.surface"))) in build(theme)
+
+
 def test_control_a_disabled_ink_that_already_reads_is_untouched():
     from ui.settings_surface_composition import DISABLED_ACTION_TEXT_ROLE
 

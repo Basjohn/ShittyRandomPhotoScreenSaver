@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 
 import pytest
-from PySide6.QtWidgets import QFileDialog, QLineEdit
+from PySide6.QtWidgets import QFileDialog
 
 from core.settings.settings_manager import SettingsManager
 from tests.test_settings_session_l2d_revert import _click, popups, rig                                                       # noqa: F401
@@ -37,7 +37,7 @@ GREEN, BLUE = [10, 90, 40, 200], [20, 40, 120, 200]
 def answers(monkeypatch):
     """Answers for the questions to come, first to last: a button's value, ``(value, typed name)``, or something to call.
     ``answers.asked``: (title, text, the name it offered) of each question."""
-    from ui.styled_popup import StyledPopup
+    from ui.studio.editor_bridge import EditorBridge
 
     class Answers(list):
         asked: list = []
@@ -45,19 +45,15 @@ def answers(monkeypatch):
     given = Answers()
     given.asked = []
 
-    def answer(popup) -> int:
-        field = popup.findChild(QLineEdit)
-        given.asked.append((popup._title, popup._message, field.text() if field is not None else None))
+    def ask(bridge, title, text, *, entry=None, **_details) -> tuple[str, str]:
+        assert bridge.property("waiting"), "the Studio is dimmed while it asks"
+        given.asked.append((title, text, entry))
         said = given.pop(0) if given else "ok"
         if callable(said):
             said = said()
-        if isinstance(said, tuple):
-            said, name = said
-            field.setText(name)
-        popup._result_value = said
-        return 0
+        return said if isinstance(said, tuple) else (said or "", entry or "")
 
-    monkeypatch.setattr(StyledPopup, "exec", answer)
+    monkeypatch.setattr(EditorBridge, "ask", ask)
     return given
 
 

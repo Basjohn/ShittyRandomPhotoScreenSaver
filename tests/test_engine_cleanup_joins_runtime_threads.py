@@ -1,7 +1,7 @@
 """No non-daemon thread outlives a test that reaches the display-window guard (the ``test_s_hotkey_workflow.py`` hang).
 
 ``test_display_initialized_flag_lifecycle`` builds a real display runtime and reaches the display window's show,
-which ``tests/conftest.py`` refuses (no real window on the operator's monitors). The refusal used to be a
+which ``tests/conftest.py`` refuses (no full display window in a routine run). The refusal used to be a
 ``pytest.skip``: a BaseException, so it escaped production's ``except Exception`` show-failure path, the started
 Visualizer's non-daemon logical runtime (``srpss-visualizer-logical``) was never retired, and the pytest process never
 exited (900 s gate timeout). The refusal is now an ordinary error inside production, which retires what it started;

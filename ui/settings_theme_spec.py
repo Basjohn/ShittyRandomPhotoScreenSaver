@@ -418,14 +418,14 @@ _DEFAULT_DARK_COLORS: dict[str, Rgba] = {
     "navigation.tab.text": Rgba(204, 204, 204, 255),
     "navigation.tab.hover_surface": Rgba(62, 62, 62, 120),
     "navigation.tab.hover_text": WHITE,
-    "navigation.tab.selected_surface": Rgba(62, 62, 62, 140),
+    "navigation.tab.selected_surface": Rgba(104, 104, 104, 225),
     "navigation.tab.selected_text": WHITE,
     # Internal Settings sub-navigation pills (Widgets / Transitions).
     "navigation.subtab.surface": Rgba(42, 42, 42, 215),
     "navigation.subtab.text": WHITE,
     "navigation.subtab.border": WHITE,
     "navigation.subtab.hover_surface": Rgba(52, 52, 52, 220),
-    "navigation.subtab.selected_surface": Rgba(58, 58, 58, 220),
+    "navigation.subtab.selected_surface": Rgba(104, 104, 104, 235),
 
     # Collapsible Settings bucket/tool-button chrome. Values preserve the
     # historical legacy base stylesheet visuals while moving palette authority into ThemeSpec.

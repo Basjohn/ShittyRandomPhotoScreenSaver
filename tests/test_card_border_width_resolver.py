@@ -121,21 +121,15 @@ def test_every_card_consumer_draws_the_same_border_width(qt_app, monkeypatch, la
 
 @pytest.mark.qt
 @pytest.mark.parametrize("label, value, expected", _CASES, ids=[case[0] for case in _CASES])
-def test_the_general_page_shows_and_saves_the_cards_width_in_whole_pixels(
-    qt_app, settings_manager, label, value, expected,
-) -> None:
-    from ui.tabs.widgets_tab import WidgetsTab
-    from ui.tabs.widgets_tab_defaults import load_defaults_settings, save_defaults_settings
+def test_style_overrides_shows_the_cards_width_in_whole_pixels(qt_app, label, value, expected) -> None:
+    from types import SimpleNamespace
+    from ui.tabs.style_overrides import StyleOverrides
 
-    tab = WidgetsTab(settings_manager)
+    page = StyleOverrides(SimpleNamespace(get=lambda _key, _default=None: _widgets(value)))
     try:
-        load_defaults_settings(tab, _widgets(value))
-        assert tab.card_border_width_spin.value() == int(expected), label
-        _shadows, global_config = save_defaults_settings(tab)
-        assert global_config["card_border_width_px"] == int(expected), label
-        assert isinstance(global_config["card_border_width_px"], int)
+        assert page.border_width_spin.value() == int(expected), label
     finally:
-        tab.deleteLater()
+        page.deleteLater()
         qt_app.processEvents()
 
 

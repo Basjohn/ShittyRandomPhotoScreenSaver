@@ -558,21 +558,39 @@ no-warning evidence; source-only validation cannot establish drag latency or for
 
 ## 3. Standard commands
 
+### 3.0 Where a test process runs
+
+**On Windows, never on the user's desktop (operator, 23 Dec 2026).** `python -m pytest ...` and `tests/run_chunked.py`
+started there start their own command again on the shared desktop `SRPSS_Tests` and pass on its output, its exit status,
+Ctrl+C and a kill (`tests/conftest.py`, `tools/private_desktop.py`). The report header says `desktop: SRPSS_Tests`.
+Everything a run opens is there with it: windows a test shows, and those nobody can list, such as a combo's list and the
+window its unrolling is drawn in, tooltips, menus, message boxes and a child process's windows. No test needs a helper
+to stay unseen, there is no switch to turn this off, and no test needs the user's desktop today. On Linux the same idea
+is the private X display (§3.5.1).
+
+`tests/test_no_visible_test_windows.py` proves it by asking Windows about both desktops.
+`tools/window_watch.py <command>` does that for any run: which windows it shows, how large and how opaque, and on which
+desktop.
+
+What differs there, for a test that asks: Windows does not compose the desktop (no Mica, no cloaking; frame pacing is no
+evidence), nothing on it gets the real pointer, keyboard or foreground, `is_interactive_user_desktop()` is False as it
+is for a secure saver, and Windows' own `UAC Input Indicator` windows (0x0) may belong to the test's process. The
+clipboard is the session's: Python code of a test gets one of its own from `tests/conftest.py`, never the operator's.
+
 **Real display windows are opt-in (operator, 7 Nov 2026).** A test that reaches `QuickDisplayWindow.show_on_screen`
-(directly, or through production code) would put a real display window on the operator's monitors; the operator saw
+(directly, or through production code) opens a full display window; on the user's desktop, before §3.0, the operator saw
 blue and black screens that "disrupt my entire display ecosystem". `tests/conftest.py` skips such a test, before the
 window shows, unless the run passes `--display-disruptive`. The refusal is an ordinary error inside production
 (`DisplayWindowBlocked`, a `RuntimeError`), so production's own show-failure path retires what it already started, and
 the test is then reported as skipped; never refuse with `pytest.skip` there (a BaseException escapes every
 `except Exception`, abandons the running Visualizer logical thread, and the pytest process never exits:
-`tests/test_engine_cleanup_joins_runtime_threads.py`). Pass it only when the change is directly about on-screen
-display presentation, and never in routine or milestone runs. Known on-screen tests:
-`tests/test_qtquick_runtime_reality.py` (two). Any other test that must show a window keeps it off screen
-(`tests/_invisible_windows.keep_off_screen`).
+`tests/test_engine_cleanup_joins_runtime_threads.py`). Pass it only when the change is directly about on-screen display
+presentation, and never in routine or milestone runs. A Qt Quick window a test makes itself is hosted on the native core
+by `tests/_invisible_windows.keep_off_screen`, which also keeps it out of the way of tests running beside it.
 
 **Modal popups never show in tests (7 Nov 2026).** If a test reaches a `StyledPopup.exec()` it hasn't patched, the
 popup is not shown. It is answered as dismissed, and the test fails at teardown with the popup's title and message.
-Unguarded, it would put a modal dialog on the operator's screen and block the run: a Studio that failed to open
+Unguarded, it would wait for an answer that never comes and block the run: a Studio that failed to open
 under the GL-less `offscreen` platform hung its test in the error popup. A test that expects a popup patches
 `StyledPopup.exec` and answers it. Both guards install when their module is first imported, including a lazy import
 inside production code (`tests/test_conftest_guards.py`). Studio tests need GL: never run them with
@@ -808,9 +826,10 @@ terminalization and forbids live `clear_all()` / `unit.clear()` from the full de
 retirement; `tests/test_audio_event_mailbox.py` guards bounded callback delivery and callback-cycle severing at
 retirement; and `tests/test_settings_dialog.py` guards semantic tab/section/builder restoration with top-of-section
 scroll anchoring. `tests/test_settings_no_transient_windows.py` builds the real dialog with every tab (never shown) and
-fails on any widget shown as a window of its own, a taskbar flash (R-18, R-310). These are current lifecycle contracts.
-Qt/Windows execution is required for replacement-generation, retained-scene and native COM acceptance; pure
-source/default/mailbox gates alone do not close those physical checks.
+fails on any widget shown as a window of its own, a taskbar flash (R-18, R-310). `tests/test_precise_timer_slots.py`
+takes all 16 precise timers of the process, builds every Settings page and Guided Setup and lets none of them ask for
+another (R-311). These are current lifecycle contracts. Qt/Windows execution is required for replacement-generation,
+retained-scene and native COM acceptance; pure source/default/mailbox gates alone do not close those physical checks.
 
 **Replacement first image, hang window, reveal ownership and quit (R-96):**
 - `test_monitor_replay_admission.py`: one first-image admission per replacement.
@@ -2428,10 +2447,9 @@ Rerun a physical gate only when the changed seam can affect what that gate obser
 native focus/input, DWM/taskbar behavior, real driver/context behavior, multi-monitor ownership, or installed lifecycle.
 Do not rerun unrelated families merely to refresh a suite count or checkpoint label.
 
-When a native Qt/GL test needs a genuinely shown/exposed window for scene-graph/context creation, keep it invisible to
-the operator with `tests._invisible_windows.keep_off_screen()` (or the established equivalent) unless visibility/focus
-itself is the contract. Offscreen-QPA/software rendering is appropriate only when it preserves the evidence level being
-claimed.
+A native Qt/GL test that needs a genuinely shown/exposed window for scene-graph/context creation shows one: its process
+is not on the operator's desktop (§3.0). Offscreen-QPA/software rendering is appropriate only when it preserves the
+evidence level being claimed.
 
 ## 10. Maintenance and completion rule
 
@@ -2447,11 +2465,9 @@ When changing tests or this guide:
 8. update this file in the same slice whenever test authority, maintained routing, evidence level, durability policy or
    operator-containment policy changes materially; do not append per-run diary entries;
 9. put failure archaeology in Historical Bugs, not numbered checkpoint sections here;
-10. keep routine tests non-intrusive without changing selection: pure/model tests create no top-level window; compatible
-    Qt tests use offscreen QPA; a real native/GL window that must be shown/exposed uses
-    `tests._invisible_windows.keep_off_screen` or `WA_DontShowOnScreen`; only an explicitly physical focus/input/DWM
-    contract may intentionally become visible or steal focus, and such a test still runs rather than being skipped
-    merely for operator convenience;
+10. keep tests off the operator's desktop by where their process runs (§3.0), never by a rule each test has to follow;
+    pure/model tests create no top-level window. A physical focus/input/DWM contract is proved in a saver run or by the
+    operator, not in a test;
 11. never pin what the operator or user can edit (defaults, presets, copy): derive it from its owner or assert
     structure, and mark a genuinely fixed literal `EXACT-VALUE INVARIANT:` (`Docs/Guardrails.md`).
 

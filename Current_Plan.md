@@ -119,17 +119,16 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
 
 ## 1. Order of work (strict)
 
-- **Where it stands (22 Dec):** Concrete Rain, the first new mode, is built with both streets and hears music ([how it
+- **Where it stands (23 Dec):** Concrete Rain, the first new mode, is built with both streets and hears music ([how it
   is built](Docs/Tasks/Design/Concrete_Rain.md)); left are its last audit, more presets and the orbit. The wet ground,
-  mesh stones and Waveform's floors landed before it. The [Theme Studio](Docs/Tasks/Design/Theme_Studio.md) works over
-  the running saver; its light theme and its own window are being finished. The operator's [visual
+  mesh stones and Waveform's floors landed before it. The [Theme Studio](Docs/Tasks/Design/Theme_Studio.md) is in main
+  `[~]` (23 Dec, 5,090 tests), and so is Canopy Cut's ninth round (8 of 10 from the auditor). The operator's [visual
   improvements](Docs/Tasks/VisualImprovements.md) are shared out (23 Dec): Smoke Signals with their own builder,
-  Crescent Gap with the lead's builder, the menu and card icons with the Theme Studio's. Melt Pool is deferred. SMP's
-  audio core starts (23 Dec) with a builder of its own. **Next builds (operator, 23 Dec):** fresh Screensaver and
-  Dashboard, once the Theme Studio, Crescent Gap and [Concrete Rain's live
-  faults](Docs/Tasks/Design/Concrete_Rain.md#order-of-work) are merged (operator, 23 Dec: "We don't build until concrete
-  rain is fixed at minimum"); both then go through the release gate above. Open defects are in
-  [SideDefects](Docs/Tasks/SideDefects.md). The operator leaves the order to the lead (19 Dec). [Settings
+  Crescent Gap with the lead's builder; the menu and card icons are done. Melt Pool is deferred. SMP's audio core starts
+  (23 Dec) with a builder of its own. **Next builds (operator, 23 Dec):** fresh Screensaver and Dashboard, once Crescent
+  Gap and [Concrete Rain's live faults](Docs/Tasks/Design/Concrete_Rain.md#order-of-work) are merged (operator, 23 Dec:
+  "We don't build until concrete rain is fixed at minimum"); both then go through the release gate above. Open defects
+  are in [SideDefects](Docs/Tasks/SideDefects.md). The operator leaves the order to the lead (19 Dec). [Settings
   architecture](Docs/Architecture/Settings_Architecture.md), its guards and cost contracts, gates every step that
   touches settings, new primitives' controls included; the [primitive
   rules](Docs/Reference/Primitives.md#what-keeps-a-primitive-cheap-and-rich) gate every new shape.
@@ -192,14 +191,31 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
   Do not gate controls, Vulkan work or isolated primitive proofs on these measurements.
 - [ ] **11 — Product fixes and QoL.** [Deliver the quality of life round](Docs/Tasks/QoL.md).
   Include overlay glyphs and theme roles. Keep 8.19 Decay wobble operator-gated after QoL and before new modes.
-- [ ] **14 — Appearance.** The window corners are done (22 Dec, [1.9](Docs/Tasks/Materials.md)). One agent may take this
-  step alongside step 10 (lead, 22 Dec): it barely touches the Visualizers. [Verify material density and
-  borders](Docs/Tasks/Materials.md), then [Complete material work, M4 and Theme Studio](Docs/Tasks/Appearance.md). Move
-  Style Overrides, include Guided Setup and integrate overlay roles. Launch [Theme
+- [~] **14 — Appearance.** The window corners are done (22 Dec, [1.9](Docs/Tasks/Materials.md)); the Theme Studio, Style
+  Overrides on the Themes page and Guided Setup's theme choices are in main (23 Dec), waiting for the operator. One
+  agent may take this step alongside step 10 (lead, 22 Dec): it barely touches the Visualizers. [Verify material density
+  and borders](Docs/Tasks/Materials.md), then [Complete material work, M4 and Theme Studio](Docs/Tasks/Appearance.md).
+  Move Style Overrides, include Guided Setup and integrate overlay roles. Launch [Theme
   Studio](Docs/Tasks/Design/Theme_Studio.md) from the theme section with **OPEN STUDIO**.
 - [ ] **12 — New mode.** [Finish Concrete Rain](Docs/Tasks/NewModes.md): the last or second-last Visualizer mode,
       "depending on our results" (operator, 22 Dec). Melt Pool is deferred: Concrete Rain already passed the fidelity it
       aimed for ("No reason to go backwards").
+- [ ] **14b — A full audit of the code, once the helpers have wound down** (operator, 23 Dec: "a full architectural,
+      structural, duplication and dead code audit with extra emphasis on items that would make SMP
+      smoother/easier/fit in better without breaking any existing functionality or fidelity and feel free to act on them
+      if we have free slots with the appropriate level of reasoning"). Starts when at most two or three helpers run and
+      the operator's builds are out; before SMP's steps 5 to 11.
+  - Two readers on extra reasoning, apart: the Python side (owners, layers, duplicates, settings, widgets) and the
+    native cores with their shaders and tools. They start from what is known: the [SMP
+    audit](Docs/Audits/SMP_Plan_Audit_2026-12-22.md), the unused code the [doc
+    sweep](Docs/Audits/Docs_Sweep_2026-12-22.md) lists, the open [side defects](Docs/Tasks/SideDefects.md).
+  - SMP first: what must outlive the displays and has no owner of its own; one seam for who plays the music and one for
+    where the Visualizers hear it; profiles and the switch between Dashboard and SMP; panels that move and swap; what a
+    second product would copy instead of share.
+  - Every finding names its proof (who calls it, who reads it, what a removal changes), its gain and its risk; the lead
+    decides the order. Then built one area at a time in a worktree, in small commits: no change to behaviour, reaction,
+    cadence or stored settings, pictures identical to the pixel where drawing is touched, no guard or cost contract
+    loosened, dead code deleted and not parked.
 - [ ] **15 — The music player (SMP), after the steps above; its audio core now** (operator, 23 Dec: "an extra reasoning
   agent can build that, test it, build more while other agents handle earlier tasks"). [Decisions and
   order](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md#decided-by-the-operator-23-december-2026).

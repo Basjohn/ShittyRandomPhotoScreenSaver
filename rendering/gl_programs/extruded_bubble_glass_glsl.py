@@ -93,6 +93,9 @@ void main() {
     vec2 ndc = uvToNdc(fragUv(uFrameSize)) - uLensShift;
     vec3 ray = framedRayDirection(ndc, uTan);
     vec3 rayOrigin = framedRayOrigin(ndc, uTan);
+#ifdef EB_LEDGE
+    if (uOpenSun > 0.0) ray = glassRoundRay(ray, vSphere.xyz);
+#endif
     vec3 relative = vSphere.xyz;
     float coverage = sceneSphereCoverage(ray, relative, vSphere.w, vBlur, uPixelSize);
     if (coverage <= 0.0) discard;
@@ -373,6 +376,9 @@ void main() {
     vec2 ndc = uvToNdc(fragUv(uFrameSize)) - uLensShift;
     vec3 ray = framedRayDirection(ndc, uTan);
     vec3 rayOrigin = framedRayOrigin(ndc, uTan);
+#ifdef EB_LEDGE
+    if (uOpenSun > 0.0) ray = glassRoundRay(ray, vBound.xyz);
+#endif
     vec4 bound = vec4(vBound.xyz - rayOrigin, vBound.w);
     float tNear, tFar, t, closest;
     vec3 normal;

@@ -87,26 +87,21 @@ def test_the_baseline_follows_the_active_theme_and_explicit_values_beat_it() -> 
         reset_active_widget_theme()
 
 
-def test_style_overrides_offers_theme_first_and_saves_it(qt_app, settings_manager) -> None:
-    from ui.tabs.widgets_tab import WidgetsTab
+def test_style_overrides_offers_theme_first_and_shows_what_is_stored(qt_app, settings_manager) -> None:
+    from core.settings.default_contract import require_canonical_default
+    from ui.tabs.style_overrides import StyleOverrides
 
-    tab = WidgetsTab(settings_manager, lazy_sections=True, initial_view_state={"subtab_id": "defaults"})
+    page = StyleOverrides(settings_manager)
     try:
-        combo = getattr(tab, "surface_material_combo", None)
-        if combo is None:
-            pytest.skip("the General page was not built by this view state")
-        assert combo.itemData(0) == "theme"  # stable ordering of explicit choices
-        # The selected default is an authored input, not a frozen "theme" recipe.
-        from core.settings.default_contract import require_canonical_default
-        assert combo.currentData() == require_canonical_default("widgets.global.surface_material")
-        combo.setCurrentIndex(combo.findData("glass"))
-        tab.flush_pending_changes()
-        assert settings_manager.get("widgets")["global"]["surface_material"] == "glass"
-        combo.setCurrentIndex(combo.findData("theme"))
-        tab.flush_pending_changes()
-        assert settings_manager.get("widgets")["global"]["surface_material"] == "theme"
+        assert page.materials["surface_material"].currentData() == require_canonical_default("widgets.global.surface_material")
+        for key, combo in page.materials.items():
+            assert combo.itemText(0) == "Theme", key
+        combo = page.materials["surface_material"]
+        for material in ("glass", "theme"):
+            combo.setCurrentIndex(combo.findData(material))
+            assert settings_manager.get("widgets")["global"]["surface_material"] == material
     finally:
-        tab.deleteLater()
+        page.deleteLater()
         qt_app.processEvents()
 
 

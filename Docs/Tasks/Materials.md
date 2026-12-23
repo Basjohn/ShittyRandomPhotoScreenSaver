@@ -52,7 +52,7 @@ candidate code ships.
 
 - Built (checked in the code 16 Dec): the shared `OverlayCard`/`MaterialSurface` path carries one separate material
   ring, a global Border Surface choice (Normal / Theme / Acrylic / Glass / Frosted / Mica / Smoked) and an independent
-  Border Opacity slider (neutral 0), both in Widgets -> General -> Style Overrides, the shader packs current and the
+  Border Opacity slider (neutral 0), both in Themes -> Style Overrides, the shader packs current and the
   Visualizer card included. Contract: `Docs/Architecture/Card_Surface_Materials.md` §3.2.1. The boxes below are the
   proof still owed, not missing controls.
 
