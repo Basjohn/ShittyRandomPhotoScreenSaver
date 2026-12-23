@@ -17,6 +17,8 @@ from core.settings.json_store import JsonSettingsStore
 from core.settings.owner_files import owner_paths, record_path
 from core.settings.persistence import flush_and_close_settings_persistence
 
+pytestmark = pytest.mark.real_fsync
+
 CUSTOM = "visualizer_custom_presets"
 
 

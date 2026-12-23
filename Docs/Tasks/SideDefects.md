@@ -6,7 +6,7 @@
 
 The temporary checklist of side defects: what was found in passing and is not mended yet, each with its cause, its cure
 and its owner. Grouped by nobody's plan but their own: Extruded Bubble's glass and its stored check, Waveform's edges
-and water, Settings by keyboard and screen reader, the audio core's odd files, two slow test files, and twelve tests
+and water, Settings by keyboard and screen reader, the audio core's odd files, and twelve tests
 that fail on main (five from 22 Dec, seven from 23 Dec). What is closed leaves this page; watches with no work owed are
 in the [Watchlist](Watchlist.md).
 
@@ -124,12 +124,6 @@ in the [Watchlist](Watchlist.md).
 - [ ] **Qt Quick's own shader file is still written whole at each close (23 Dec).** `qqpc_vulkan`, capped at 64 MB since
       ABI 88; the core's own files are written only when something new was compiled. Owner: with [shaders that prepare
       themselves](QoL.md).
-- [ ] **Two test files take minutes (found 23 Dec).** `test_appearance_conversion.py` 416 s and
-      `test_settings_dialog.py` 176 to 205 s (32 s when the runner's times were recorded), on either desktop and with
-      other runs beside them. Much of it is setup and teardown, 4 to 7 s for one test: a whole Settings dialog or set of
-      themes built and thrown away each time. Cure to look at: one shared dialog and one prepared profile per file where
-      a test changes nothing, no test dropped. Owner: the full code audit (plan step 14b), measured alone on a quiet
-      machine first.
 - [ ] **Concrete Rain's clocks grow coarse after a day (23 Dec, read in the code, not seen).** The record holds the
       weather's and the drops' clocks as 32-bit floats of seconds since the start: after 24 hours a step is .008 s,
       after 48 hours .016, so slow water would move in small jumps. Cure: let the runtime take them round at a whole

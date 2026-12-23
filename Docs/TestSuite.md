@@ -598,6 +598,11 @@ inside production code (`tests/test_conftest_guards.py`). Studio tests need GL: 
 hidden host and leaves closed Quick runtimes in their retiring phase, which reads as leaked windows and false reds
 (found 5 Dec; `tests/test_engine_lifecycle.py`, the Studio scene tests).
 
+Two more things `tests/conftest.py` does for every test (24 Dec, measured: eight files that build a Settings dialog, 471
+s before and 124 s after). `os.fsync` only checks that the file is open, because each flush waits 10 to 40 ms for the
+disk; a test about the flush itself is marked `@pytest.mark.real_fsync` or patches it. And the Settings dialogs a test
+built are deleted before the theme is reset, which used to restyle every one left alive. A module's own dialog stays.
+
 ### 3.1 Maintained product gate
 
 ```powershell

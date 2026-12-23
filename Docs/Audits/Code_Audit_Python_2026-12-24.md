@@ -28,6 +28,10 @@ Checked against the source before deciding: the modules of C3 by name, every PyO
 
 - [x] **The tab click (section 5):** a page changes before the click returns; the fade Qt never drew, its .15 s and its
       late write to a closed dialog are gone (24 Dec).
+- [x] **D2, the slow tests:** `tests/conftest.py` ends a test's Settings dialogs before it resets the theme, and
+      `os.fsync` only checks the descriptor unless a test is marked `real_fsync` (24 Dec). `test_settings_dialog.py` 166
+      to 16 s, `test_appearance_conversion.py` 210 to 35 s; eight files 471 to 124 s. With the settings file's flush
+      taken out, `test_settings_slice4_audit.py` turns red.
 
 ## Index
 
