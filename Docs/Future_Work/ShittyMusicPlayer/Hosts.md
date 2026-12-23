@@ -118,8 +118,8 @@ the way back. This is the audit's advice. For one evening the lead had replaced 
 Dashboard's place; withdrawn the same day, because its reasons do not hold:
 
 - **"Profiles would mix."** A profile is a settings folder, a set of defaults and what Settings shows
-  (`json_store.determine_storage_path`, `default_contract`, `ui/settings_tabs.py`). A settings manager takes its
-  profile as an argument, so a program can open a second folder without touching the first. See the settings box below.
+  (`json_store.determine_storage_path`, `default_contract`, `ui/settings_tabs.py`). The player's own settings have one
+  owner, the music's process, so no program needs to hold two profiles. See the settings box below.
 - **"The player must start by itself anyway."** So it must, and that needs the owner of what outlives the displays
   (step 9). With that owner the switch is little more: the same builder of the same window, called later.
 - **What the recorded runs say:** 180 starts from source took 5 s to the first picture (median; half of them 4 to 6).
@@ -141,8 +141,9 @@ How the switch goes:
   and retire. If it cannot be built, they stay, and the app says why. The way back is the same.
 - [ ] The Visualizer goes along as it is: same mode, same preset, same history, no new start (`move_display`).
 - [ ] **The player's settings are one set, and the player opens it wherever it runs.** They lie in the SMP profile's
-  folder. In the Dashboard they are a second store beside its own, and only the player's pages write to it. Everything
-  else on the screen stays the Dashboard's. Settings shows what the running mode has, so no page appears twice.
+      folder, and the music's process alone reads and writes them; every window asks it ([one Settings window, one owner
+      of the values](Settings.md#140-one-settings-window-the-same-pages-one-owner-of-the-values-lead-23-dec-2026)).
+      Everything else on the screen stays the Dashboard's.
 - [ ] Measured when it is built: after the switch the app holds no more memory, card memory or wake-ups than the same
   player started by itself, but for what the kernel keeps. What the displays leave behind is a defect to find.
 
@@ -482,7 +483,8 @@ remembered", and the Visualizer's own Expanded state is never decided by a prese
 - **Built-in starts:** 3–4 layouts, e.g. Visualizer Stage (Visualizer large, Transport bottom, Queue right),
   Library, Now Playing (Artwork + Track Information + Visualizer), Minimal (Visualizer + Transport).
 - **Slots:** ten, with the same store, keys, preview and second press as the saver's Layout Slots.
-- **Persisted in the SMP profile** (the player's root in the one settings store, never a sidecar): whether SMP is
+- **Persisted in the SMP profile** (the player's one store, [kept by the music's
+  process](Settings.md#140-one-settings-window-the-same-pages-one-owner-of-the-values-lead-23-dec-2026)): whether SMP is
   fullscreen (restored at start), the active layout tree, and the slots. Per-aspect-class variants (16:9, 21:9,
   portrait) are optional later; normalised ratios cover most cases.
 
