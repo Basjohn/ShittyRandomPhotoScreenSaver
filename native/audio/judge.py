@@ -287,7 +287,6 @@ def main() -> int:
                 figures["wrong"] += [f"the judge would not notice: {name}" for name in spoiled[kind]]
         except (OSError, ValueError, KeyError, av.error.FFmpegError) as exc:
             figures = {"encoder": file.encoder, "wrong": [f"{type(exc).__name__}: {exc}"]}
-        figures["agrees"] = not figures["wrong"]
         results[file.name] = figures
         told = "".join(f"  {name} {figures[name]:.3g}" for name in ("mean", "furthest", "further", "louder") if name in figures)
         print(f"{'WRONG ' if figures['wrong'] else 'agrees'}  {file.name}  [{file.encoder}]{told}", flush=True)
@@ -295,6 +294,8 @@ def main() -> int:
             print(f"        {problem}", flush=True)
     for problem in maker.problems:
         print(f"NOT MADE  {problem}", flush=True)
+    for figures in results.values():
+        figures["agrees"] = not figures["wrong"]
     good = sum(figures["agrees"] for figures in results.values())
     unproven = set() if args.only else ({kind_of(file) for file in maker.files} | {"aac with noise"}) - REFUSED - set(spoiled)
     if unproven:
