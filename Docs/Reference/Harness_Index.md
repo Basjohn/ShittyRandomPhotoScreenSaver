@@ -604,6 +604,48 @@ above.
   the panel shows through DWM, nor posted pointer delivery (Qt drops a posted pointer whose position lies over another
   window, and the hidden window has an empty region). Tests: `tests/test_d1_run.py`, `tests/test_only_display_cli.py`.
 
+### Built product run (`tools/built_product_run.py`)
+
+`d1_run.py` patches the engine inside a source process; a compiled product cannot be driven so. This tool runs the
+product a build made and drives it from outside: posted window messages, the control names Settings and the Studios tell
+UI Automation, and the product's own logs. It serves `Docs/Tasks/Watchlist.md` "Frozen release gate".
+
+```powershell
+.venv\Scripts\python.exe tools\built_product_run.py release\diagnostic --scene probe
+.venv\Scripts\python.exe tools\built_product_run.py release\diagnostic --scene all
+```
+
+- **What each scene proves.** `probe`: the native core loads from inside the build, its ABI, and what the unpacked
+  product lacks of what the source needs. `saver`: first frame, a wallpaper change, the Context Menu (proved by its
+  Settings row opening Settings), the self-exit. `mode`: one frozen mode is admitted and draws. `settings`: every page.
+  `guided`: Guided Setup. `visualizer_studio`, `theme_studio`: OPEN STUDIO, its first frame, its control names, its
+  close. Every scene: exit code, warnings, errors and native faults in the logs, the `[ICON]` line, the backend, and
+  that no process is left.
+- **The sandbox.** `USERPROFILE`, `APPDATA`, `LOCALAPPDATA`, `PROGRAMDATA`, `TEMP` and `TMP` move to
+  `D:/Temp/Scratch/SRPSS/built_product_run/<product>/`. `USERPROFILE` must be among them: the onefile extraction and
+  Qt's caches follow the profile folder, not `LOCALAPPDATA`. The frozen profile is copied in, and themes, presets and
+  sounds are laid out as an installer lays them out, from the product's own packed copy.
+- **Never read the screen.** On a private desktop `BitBlt`, `PrintWindow(0)` and `QScreen.grabWindow(0)` return the
+  user's REAL screen (23 Dec: the prototype saved pictures of the operator's browser; they were deleted). The tool reads
+  with `PrintWindow(PW_RENDERFULLCONTENT)` alone, checks that read on a window of its own before each run, and keeps a
+  picture of a display only when it shows the sandbox's own wallpaper. The product's `\` capture uses
+  `QScreen.grabWindow(0)`, so it is never pressed.
+- **No picture of GPU windows.** The saver's window and the Studios' read back blank on Vulkan and on OpenGL; their
+  proof is the log. A capture of the window's own frame (`QQuickWindow.grabWindow()`) behind the Diagnostic's `\` key
+  would give one.
+- **The installed Reddit helper.** An ordinary Screensaver runs the installed scheduled task at its start. A healthy
+  heartbeat in the sandbox makes it reuse "the running helper"; without one the tool refuses, and it reads the helper
+  log afterwards.
+- **`0x8001010d` in a crash log** is this tool's UI Automation question reaching Qt inside a sent message, reported as
+  `automation_noise`. It does not occur in a scene that asks nothing (`guided`, `mode`).
+- **Time a mode needs.** `first_draw_s` in the report is the time from the mode's first second on screen to its first
+  draw. On empty caches the old Dashboard's Shockwave Grid needed 12 s (23 Dec, GPU shared), so `all` gives every mode
+  30 s; a shorter `--seconds` can call a sound mode a failure.
+- **A failed run keeps its logs** in `pictures/failed_<product>_<scene>_<mode>_<time>/`; the next run deletes the
+  others.
+- **It cannot prove** an installer, the taskbar, a real lock or unlock, sound, or cadence. Tests:
+  `tests/test_built_product_run.py`.
+
 
 `tests/run_chunked.py` is the maintained test-runner entrypoint. Do not add a secondary test-runner facade or bypass the
 runner's profile-isolation policy.
