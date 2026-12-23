@@ -1067,8 +1067,8 @@ GLSL and CPU mirrors in `rendering/gl_programs/extruded_spectrum_program.py`).
   fit. There the row gives up 15 % of its size at most for the shadow's room and a longer shadow is shortened to it
   (`extruded_shadow_kept`), so the card's edge never cuts one. Long Shadows (Preset 5) shows it off, seen from behind
   with the shadow running toward the viewer; the other presets keep the option off. Cost beside the same frame without
-  it: 0.01 ms at 1080p and 0.05 ms at 4K (RTX 4090 idling at 400-500 MHz). The swept screen-space casts before it were
-  rejected (R-125 to R-128).
+  it: 0.01 ms at 1080p and 0.05 ms at 4K (RTX 4090 idling at 400-500 MHz; taken 22 Dec, before its length followed the
+  view, and not taken again). The swept screen-space casts before it were rejected (R-125 to R-128).
 - **Mirror Faces** (0 by default) gives the faces, never the edge lines, a polished mirror surface reflecting the
   wallpaper; procedural brushed/hash grain is intentionally absent because it produced visible vertical ribbing across
   bright reflected faces. An invented studio environment reads as washout/sheen and is not the product contract. The
