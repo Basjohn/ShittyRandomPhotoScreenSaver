@@ -22,7 +22,7 @@ from types import SimpleNamespace
 from typing import Any, Iterable, Mapping
 
 from core.settings.visualizer_mode_settings import (
-    SceneCameraPosition, ScenePath, Toggle, Triangle, require_mode_settings,
+    Direction, SceneCameraPosition, ScenePath, Toggle, Triangle, require_mode_settings,
 )
 from ui.studio import clip_loop, framed
 from ui.studio.exact_replay import ExactReplay
@@ -197,6 +197,15 @@ def _camera_position_rows(control, _label: str, common: dict) -> list[StudioProp
             for index, low, high in framed.camera_position_axes(MODE)]
 
 
+def _direction_rows(control, label: str, common: dict) -> list[StudioProperty]:
+    """A direction as its two angles: round the picture (0 is up, clockwise), and how far it turns to what its centre names."""
+    row = dict(instrument=SCALAR, decimals=0, units="°")
+    return [StudioProperty(id=f"{control.key}.0", path=(control.key, 0), label=label, minimum=-180.0, maximum=179.0,
+                           **{**common, **row, "tooltip": common["tooltip"] + " 0° is from above, 90° from the right."}),
+            StudioProperty(id=f"{control.key}.1", path=(control.key, 1), label=f"{label} · {control.centre_text}",
+                           minimum=control.height_low, maximum=control.height_high, **{**common, **row, "icon": ""})]
+
+
 def _triangle_rows(control, label: str, common: dict) -> list[StudioProperty]:
     """A three-way blend as one share per corner (``hold_share`` keeps the edited one)."""
     tooltip = common["tooltip"] + " Editing one share keeps it; the other two share the rest."
@@ -221,7 +230,7 @@ def build_schema() -> StudioSchema:
     view = framed.view_rows(framed.camera_navigation(MODE, PREFIX), "camera", VIEW_GROUP)
     props = LAYOUT.rows(spec, icons=_ROW_ICONS, own={row.id for row in view}, conditions=_extra_conditions(),
                         expand={ScenePath: _path_rows, SceneCameraPosition: _camera_position_rows,
-                                Triangle: _triangle_rows})
+                                Triangle: _triangle_rows, Direction: _direction_rows})      # a path is a Direction too: the narrower first
     props.extend(view)
     # Settings' per-mode Technical group (the live audio analysis feeding EB's body bands and onsets).
     technical = technical_properties(MODE, workspace=LAYOUT.workspace_of(TECHNICAL_GROUP))

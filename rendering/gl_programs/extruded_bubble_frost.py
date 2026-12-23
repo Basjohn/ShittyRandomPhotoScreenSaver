@@ -185,8 +185,10 @@ void main() {
     ivec2 texel = ivec2(gl_GlobalInvocationID.xy), size = imageSize(uFrostCrystalsOut);
     vec3 n = frostWay((vec2(texel) + 0.5) / vec2(size));
     // Nothing that grew is quite straight.
-    vec3 sway = vec3(rimeNoise(n, 23.0, 211u), rimeNoise(n, 23.0, 213u), rimeNoise(n, 23.0, 217u)) - 0.5;
-    vec3 fine = vec3(rimeNoise(n, 90.0, 219u), rimeNoise(n, 90.0, 221u), rimeNoise(n, 90.0, 223u)) - 0.5;
+    // Nothing sways where the half sphere meets itself: what lies opposite there is the same place, and would sway the other way.
+    float free_ = smoothstep(0.0, 0.25, n.z);
+    vec3 sway = free_ * (vec3(rimeNoise(n, 23.0, 211u), rimeNoise(n, 23.0, 213u), rimeNoise(n, 23.0, 217u)) - 0.5);
+    vec3 fine = free_ * (vec3(rimeNoise(n, 90.0, 219u), rimeNoise(n, 90.0, 221u), rimeNoise(n, 90.0, 223u)) - 0.5);
     vec3 grown = normalize(n + 0.012 * sway + 0.0022 * fine);
     vec2 best = vec2(1.0, 1.0);
     vec3 middle = n;
@@ -209,7 +211,7 @@ void main() {
     float veil = 0.46 * rimeNoise(n + 0.12 * sway, vec3(2.6, 5.2, 3.8), 251u) + 0.32 * rimeNoise(n + 0.07 * sway, vec3(6.0, 12.5, 9.0), 253u)
                + 0.22 * rimeNoise(n + 0.03 * sway, vec3(15.0, 36.0, 25.0), 255u);
     float hair = min(min(hairs(normalize(n + 0.006 * sway), 0.044, 70u), hairs(normalize(n - 0.006 * sway), 0.031, 90u)), hairs(normalize(n + 0.004 * sway), 0.021, 110u));
-    vec3 slow = vec3(rimeNoise(n, 2.9, 261u), rimeNoise(n, 2.9, 263u), rimeNoise(n, 2.9, 265u)) - 0.5;
+    vec3 slow = free_ * (vec3(rimeNoise(n, 2.9, 261u), rimeNoise(n, 2.9, 263u), rimeNoise(n, 2.9, 265u)) - 0.5);
     float seam = seams(normalize(n + 0.24 * slow), 0.36, 0.011, 120u);
     imageStore(uFrostRimeOut, texel, vec4(clamp(height, 0.0, 1.0), clamp((veil - 0.5) * 1.7 + 0.5, 0.0, 1.0), (hair + HAIR_FROM) / HAIR_RANGE, sqrt(clamp((seam + SEAM_FROM) / SEAM_RANGE, 0.0, 1.0))));
 }

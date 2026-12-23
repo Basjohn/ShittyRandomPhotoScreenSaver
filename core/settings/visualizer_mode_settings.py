@@ -2246,7 +2246,7 @@ _EXTRUDED_BUBBLE = ModeSettings(
         Range("extruded_bubble_frost", "Frost:", 0.0, 1.0, bucket="ice", when=_EB_ICE,
               tooltip='Set how much of the bubbles is frozen: the lower handle in quiet passages, the upper one in loud ones. No two bubbles freeze alike. Both at 0 leave the glass bare.'),
         Direction("extruded_bubble_freeze_direction", "Freeze Direction:", 0.0, 90.0, "Facing You", bucket="ice", when=_EB_ICE,
-                  tooltip='Set the side of the bubbles the frost grows from. The middle of the dial is the side that faces the home view.'),
+                  tooltip='Set the side of the bubbles the frost grows from: its angle round the picture, and how far it turns toward the home view.'),
         Slider("extruded_bubble_freeze_speed", "Freeze Speed:", 0.2, 4.0, bucket="ice", suffix="x", when=_EB_ICE,
                tooltip='Set how fast the frost creeps over the glass and draws back. Every drum hit gives it a small push.'),
         Slider("extruded_bubble_rime_sparkle", "Rime Sparkle:", 0.0, 2.0, bucket="ice", suffix="x", when=_EB_ICE,
