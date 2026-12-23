@@ -138,8 +138,12 @@ operator's bar for it (22 Dec):
   flickering and dimming the whole scene lighting ... This gives the impression you are physically blinking"). Until
   then playing brought every lamp down so that music could sing it up again: over the ten songs the voice's lamps stood
   below their idle light for 5 to 69 % of the time and each of the three groups fell by a fifth or more about once a
-  second. Music now only adds, at most a third on a small far lamp and an eighth on those that light the scene
-  (`test_music_only_ever_adds_to_a_lamps_light_and_only_a_little`). What it should be is in [6g](#order-of-work).
+  second. Music now only adds. **And the light stays as rich as it was** (operator, the same hour: "don't degrade our
+  lights from what we achieved, just rework the dimming aspect"): the least a lamp gives is what it gave in ordinary
+  music when the look was approved (`Lamp.least`: 1.20, 1.50 and 1.45 of what it was marched with), at idle too. The
+  whole picture's light at four moments, before and now: Preset 1 .094 to .170 and .146 to .171, Preset 2 .051 to .111
+  and .080 to .103 (`test_music_only_ever_adds_to_a_lamps_light_and_only_a_little`;
+  `live_faults/20261223_lamps_minimum`). What it should be is in [6g](#order-of-work).
 
 ## Budget
 
@@ -333,12 +337,13 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
     keeps .25 to .4 of its full strength at zero (`0.35 + 0.65 * u_water.y` and its like, some 20 places), so Rain at
     .12 looks like a third, and all of it moves on one clock at full pace. Playing: most songs then bring the rain only
     to .3 to .55, eased in over 2 s and more.
-  - **Light.** The approved still is the floor: idle and playing alike, in every part of the picture, whatever else
-    changes (haze, steam, rain and wet air may not darken it either). On top of it the highest octaves and notes flare:
-    a spark at a lamp's core and halo, in the drops lit about it and in the glints of its column. Small in area, quick
-    up, eased down to the floor within the note, so it never stands at its top; different high notes at different lamps,
-    so it is a pattern and no blink. The kept light of walls and ground takes no part. Kicks and snares keep their
-    water. Voice, Kick and Snare Light give way to what the flares need, by the settings' own rules.
+  - **Light.** The light the approved pictures had in music is the floor, and no lamp may lose any of it: idle and
+    playing alike, in every part of the picture, whatever else changes (haze, steam, rain and wet air may not darken it
+    either). On top of it the highest octaves and notes flare: a spark at a lamp's core and halo, in the drops lit about
+    it and in the glints of its column. Small in area, quick up, eased down to the floor within the note, so it never
+    stands at its top; different high notes at different lamps, so it is a pattern and no blink. The kept light of walls
+    and ground takes no part. Kicks and snares keep their water. Voice, Kick and Snare Light give way to what the flares
+    need, by the settings' own rules.
   - **Waves carry the music as a record of it.** The road is what was heard in the last seconds, running from the lamps
     to the eye: the water's height at a distance is what the music did that long ago. A beat's force is its height, its
     attack the steepness of its front, a held bass a long swell, a pause flat water; the distance between crests is the
