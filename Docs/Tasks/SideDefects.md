@@ -119,6 +119,14 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       (`raw_audio_scale.ANALYSIS_SAMPLE_RATE`). A cure changes reactivity, so nothing is touched without the operator.
       Owner: the lead, with SMP step 4, which measures it ([what was
       found](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#5-the-ring-for-the-visualizers)).
+- [ ] **A first start of Concrete Rain freezes the whole saver twice, 4 to 11 s each (23 Dec, the built Dashboard and
+      Diagnostic of `b4df0f279`, both streets, four first starts of four, on a shared machine).** The render thread
+      waits 15 s for a shader the job thread compiles, then makes it itself (`native/core/src/mode_content.cpp`
+      `primeHolds`, `kPrimeWaitNs`, set when the heaviest took 3.8 s), and the GUI thread waits with it: no wallpaper,
+      no clock, no key. Concrete Rain's two take 16 s each on a quiet machine, so any slower one always meets it. Cure:
+      the bound only for a shader the job thread has not begun; one it is compiling is waited for, as its end always
+      wakes the mode. Evidence: `.artifacts/evidence/build/built_product_run/20261223_dashboard_all_165726`
+      (`logs_mode_concrete_rain`, 17:02:27 and 17:02:46). Owner: Concrete Rain's builder with 6e.
 - [ ] **The saved shader file only grows, and is written whole at every close (found 23 Dec).** The core's
       `srpss_core_vulkan` and Qt Quick's `qqpc_vulkan` load the old contents, add the new and write everything back,
       changed or not (`native/core/src/job_service.cpp` `tearDown`, `pipeline_cache.cpp`). Nothing drops a shader that

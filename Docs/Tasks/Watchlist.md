@@ -408,6 +408,12 @@ it; the Extruded Bubble load box in Performance owns the 45-64 ms stalls.
 - **Mended 23 Dec:** a bound that ends more than a second late was not spent waiting, so the event loop gets it anew
   (`engine/runtime_destruction.py::_bound_was_held`; `tests/test_runtime_destruction.py`). Read from the logs, not seen
   again with the same cold start: watch for `the GUI thread was held` in the log.
+- **On a warm start too, in three runs of four (23 Dec, the built Diagnostic of `b4df0f279`).** Preset 1 had been
+  drawing for seconds when a layout was loaded: at 17:32 and 17:48 the old window's destruction held the GUI thread
+  about 16 and 10 s and the app ended with code 1; at 17:50 the load took 7.7 s and leaving the app 12 s, a timeout with
+  code 0. The mended bound covers all three (2 to 8 s past its 8 s), but a hold that ends less than a second past it
+  still ends the app. What was waited for is not in the log; another helper's work filled the graphics card in all but
+  the first (`.artifacts/evidence/build/built_product_run/20261223_diagnostic_mode_*_failed`).
 - **Still open:** the hold itself, on a first start of a heavy mode. Concrete Rain's 6e splits its two long compiles,
   and shaders that prepare themselves (`QoL.md`) keep them out of the saver.
 
