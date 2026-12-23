@@ -14,6 +14,8 @@ helper, late imports and module names in strings included.
 ## Index
 
 - [1. What the player needs of the app first](#1-what-the-player-needs-of-the-app-first)
+- [2. Duplicates and layers](#2-duplicates-and-layers)
+- [3. Dead code](#3-dead-code)
 
 ## 1. What the player needs of the app first
 
@@ -165,3 +167,251 @@ Settings window's opening (`run_config_session` in `main.py`, `settings_session.
 was found: threads, timers, network, credentials, caches, themes and the settings store have one owner each and take no
 display. `engine/settings_session.py` needs a running display generation (`engine.display_manager` in 8 places); the
 player's window needs a session without one, which is SMP's own step and not a clean-up.
+
+## 2. Duplicates and layers
+
+### B1. Six widget services copy the same lease, about 150 lines each
+
+- **Where.** `GmailRuntimeService` (`widgets/gmail_runtime.py` 1261), `MediaRuntimeService` (`media_runtime.py` 1688),
+  `MediaVolumeRuntimeService` (`media_volume_runtime.py` 692), `SystemMuteRuntimeService` (`system_mute_runtime.py`
+  304), `FriendPulseRuntimeService` (`friend_pulse_runtime.py` 695), `SystemStatsRuntimeService`
+  (`system_stats_runtime.py` 397).
+- **Proof.** Each is one display's lease on an owner shared by all displays, and each writes the same members again:
+  `attach_consumer` (the owner looked up or made by a key that holds the generation), `detach_consumer`, `_consumer`,
+  `is_running`, `start`, `stop`, `retire`, `set_thread_manager`; on the owner's side attach, detach, the key and the
+  drop when the last one leaves. Volume and mute differ in about 100 lines of diff. Two more pairs share pieces: the
+  two Steam runtimes and the two feed runtimes.
+- **What changes.** One generic lease and one shared-owner registry; a service keeps its own commands and values.
+- **Gain.** SMP first: its Library and Playlist cards are two more of these. About 700 lines (an estimate), and one
+  place for the generation rule.
+- **Risk.** Medium: each copy has its own small differences in the order of stop and retire. One service per commit,
+  its own tests beside it, the smallest (mute) first. **Size** M.
+
+### B2. The same card scaffolding in every card's Python
+
+- **Where.** `rendering/quick/widgets/`: `clock`, `gmail`, `media`, `reddit`, `weather`, `feeds`, `system_stats`,
+  `games_you_follow`, `abandonment_issues`, `achievement_pulse`.
+- **Proof.** Equal bodies: `set_custom_child_geometry` (24 lines) and `customChildGeometry` in six files (clock 698,
+  gmail 814, media 821, reddit 772, system_stats 467, weather 582), nearly so in two more; `apply_input_state` in five
+  (abandonment 1279, achievement 1487, feeds 1196, gmail 1207, reddit 1057). `_bounded_int`, `_bounded_float`,
+  `_as_bool`, `_rgba` and `_with_alpha` stand in six files although `steam_common.py` (27 to 84) has public versions.
+  Reddit's `from_widgets_mapping` (241) and Gmail's and the feeds' twins run the same three colour resolvers in the same
+  order.
+- **What changes.** A mixin for the child geometry and one for the input state; the coercers move from `steam_common`
+  to a neutral file and the copies go. A `Property` with its signal cannot come from a plain Python mixin without care:
+  the class that declares it must be a `QObject` base, so the geometry goes into a small base class, not a mixin.
+- **Gain.** About 400 lines and the scaffold SMP's two cards need. **Risk** low to medium (QML reads the names).
+  **Size** M. **Collides** with whoever changes a card at that time.
+
+### B3. Twelve family adapters of one shape
+
+- **Where.** `rendering/quick/widgets/family_binder.py` 705 to 1832.
+- **Proof.** Twelve classes of about 100 lines. `family_id`, `INSTANCE_IDS`, `enabled_instance_ids`,
+  `presentation_component`, `presentation_card_style` and a 22-line `presentation_model` repeat; what differs is the
+  names, the classes made in `build`, and a few extra ports (Gmail, Media, Reddit).
+- **What changes.** One adapter that takes a descriptor; the three with extra ports subclass it.
+- **Gain.** About 400 lines (an estimate); a new card is one entry instead of a class. **Risk** medium. **Size** M.
+  Best after B1 and B2, before SMP's cards.
+
+### B4. Opening a link is written four times in the display manager
+
+- **Where.** `engine/display_manager.py` `_open_quick_reddit_url` (5858), `_open_quick_feed_url` (5915),
+  `_open_quick_steam_target` (5964, 146 lines), Gmail's route, `flush_deferred_reddit_urls` (7778),
+  `take_deferred_reddit_urls` (7773), `_links_open_in_place` (104), and seven closures in
+  `_quick_ordinary_family_adapters` (5564) that each ask "is the manager alive and of this generation".
+- **Proof.** The Reddit and the feed opener are the same function with other names. `_links_open_in_place` is the same
+  expression as `core/windows/secure_url_launcher._runs_on_user_desktop` (48) but for its Linux branch. The queue called
+  "reddit" holds links of every card.
+- **What changes.** `engine/link_routes.py` owns the queue, the choice (open now, open after the exit) and one helper
+  for the generation check; the display manager keeps one line per card.
+- **Gain.** About 250 lines out of the largest file, and SMP's cards need no fifth copy. **Risk** low to medium: exit
+  on click, the secure desktop and the Reddit helper all meet here, but `test_reddit_exit_logic.py` and its neighbours
+  hold the behaviour. **Size** S to M.
+
+### B5. The display manager has eleven owners in one class
+
+- **Where.** `engine/display_manager.py`, 7,840 lines.
+- **Proof.** Methods by subject: the Visualizer 57 (1,320 lines), Custom Layout and Edit 27 (807), the pause look 47
+  (594), monitors 26 (482), transitions and warm-up 22 (470), start-up reveal 14 (408), links 5 (317, B4), the context
+  menu 5 (235), live settings 18 (227), Expanded 17 (226), the rest 53 (1,842).
+- **What changes.** The pattern exists: `engine/renewal_fades.py`, `pause_owner.py` and `settings_session.py` are owners
+  the manager holds. Next, in this order: links (B4); the pause look (its fade, pulse, dim and lift touch the rest only
+  through live units, the generation and the input hold); the start-up reveal. The Visualizer's part follows A4.
+- **Gain** clarity; no speed. **Risk** medium: timers and generation checks. **Size** L in all, M for the pause look.
+  Not urgent. SMP needs only B4.
+
+### B6. A mode's name stands in ten lists
+
+- **Where.** `core/settings/visualizer_mode_registry.py` is the registry, yet a mode is also listed by hand in
+  `mode_capabilities.py` (six sets), `feature_frame.py` 36, `render_state.py` 582, `logical_frame_capture.py` 99,
+  `packet_abi.py` 91, `native_schema.py` 56, `native_route.py` (the `GENERIC_MODE_*` tables), `ui/studio/registry.py`,
+  `edit_content_envelope.py` 344 and 375, `config_applier.py` 173, `display_manager.py` 1565.
+- **Proof.** `_IDLE_REVEAL` lists every mode, so `allows_idle_reveal` always answers yes; its one caller
+  (`tick_pipeline.py` 1125) tests nothing. The docstring there argues with `startup_staging` and `media_bridge`, two
+  files that no longer exist. Ten files `ui/tabs/media/*_builder.py` of 11 lines each hold only a mode's id and its
+  introduction.
+- **What changes.** The capability sets become fields of the registry's descriptor, `mode_capabilities.py` keeps its
+  functions and reads them; `allows_idle_reveal` goes; the ten builders become one function that reads the introduction
+  from the registry. The packet and native tables stay where they are: they are the wire format.
+- **Gain.** A new mode is one entry instead of ten; about 150 lines. **Risk** low (answers compared for every mode
+  before and after). **Size** S. **Collides** with Concrete Rain only by one word per list.
+
+### B7. Small copies
+
+One or two hours each; together S. No behaviour changes.
+
+- `core/logging/logger.py`: four filters with one body (2220, 2278, 2306, 2331) and two with another (2154, 2182).
+- `_is_frozen_build` (`visualizer_presets.py` 447) and `_is_frozen_runtime` (`settings_theme_paths.py` 22).
+- `_qobject_is_alive` twice, `_freeze_snapshot_value` twice, `_cache_lock` in the three preparation modules.
+- `ui/widgets/control_shadow.py` 588 and 765, 599 and 776; the read and write halves of `ui/settings_theme_io.py` and
+  `ui/widget_theme_io.py`.
+- The Studio adapters' `steps`, `remember` and `_beats`, three to five times.
+- `rendering/native/`: `_plain` in four `*_values.py`, `_numbers` in three schemas, `decode` in three. One of each pair
+  is Concrete Rain's, so not now.
+
+### Looked at, and nothing to build
+
+- **Fades.** Reveal, renewal, Settings' PAUSED and the Visualizer's gate all run through one coordinator
+  (`QuickStartupRevealCoordinator`); `test_qtquick_visualizer_fade_authority.py` holds it. Settings' own window motion
+  and the Studio's are other windows, not copies.
+- **Quality and upscaler.** One owner each: `core/settings/scene3d_quality.py` (tiers), `scene3d_quality_features.py`
+  (features), `graphics_abilities.py` (what the card can do). A mode's own table (`MAP_SIDES`, `_PROBE_SIZE`, `DETAIL`)
+  says what a tier means there. No second decision was found.
+- **Colours and roles.** One resolver module; what repeats is only its call (B2).
+- **Per-mode frame runtimes.** What they share already stands in `frame_runtime_lifecycle.py`. The scan for equal
+  bodies found one 6-line helper in two of the eleven files. A larger base would tie one mode's reaction to another's.
+- **The in-process Visualizer path** beside the worker is the fallback and a tested switch. Not dead.
+- **Settings reads.** 26 dotted reads in the engine, 15 in Sources, all of the one manager; the only read that decides
+  something twice is A6's, and the Media bar's surface choice (`resolve_media_controls_surface_mode`), already in
+  [Side defects](../Tasks/SideDefects.md).
+
+## 3. Dead code
+
+### C1. The product still loads and ships PyOpenGL and never calls it
+
+- **Where.** `main.py` 39 to 41 and `rendering/gl_error_policy.py`; `tools/build_layout.ps1` 1050
+  (`--include-package=OpenGL`) and 1228 (the start check's list); `requirements.txt` 19.
+- **Proof.** Every import of PyOpenGL in the product packages: `gl_error_policy.py` (switches off a check per call),
+  `gl_programs/mip_chain.py` 129 (one function, called only by `PhotoEnvironment`), and `scene3d/`. No product file
+  makes any of the classes there that draw (`MeshResources`, `PhotoEnvironment`, `EdgeField`, `PropagationField`,
+  `CompactedPopulation`, `MotionTrails`, `UniformBlock`): searched by name in `rendering`, `engine`, `widgets`, `ui`,
+  `core`. The OpenGL fallback is the native core's and uses Qt's own binding. Measured: `import OpenGL` takes 60 ms and
+  58 modules, at each start of the app.
+- **What changes.** `gl_error_policy.py` moves to the tools' side and the two lines in `main.py` go; the build no longer
+  names the package. PyOpenGL stays in the development environment for tools.
+- **Gain.** 60 ms at each start; 14 MB of package source less to compile and ship.
+- **Risk.** Low, but a build shows it: a frozen run on OpenGL and one on Vulkan join the next build worth making.
+  **Size** S for the start line alone; the build line needs C2's first step (a value module may not pull it in).
+
+### C2. The old Python OpenGL stage
+
+Drawn by no product path. In `rendering/quick/scene3d/`: fifteen files nothing in the product reaches (4,050 lines) and
+the drawing half of thirteen others (about 1,600 lines), beside them `quick/gl_query.py`, `lazy_gl.py`,
+`quick/render/gl_resources.py`, `gl_program_cache.py`, `offscreen_target.py` (885 lines). The product reads constants,
+shader texts and sizes from the thirteen.
+
+| File | Who still needs it, outside the stage and its tests | Can go |
+| --- | --- | --- |
+| `grid`, `shadows`, `pulse_rim` | nobody (`pulse_rim` through `waveform`) | now |
+| `floor_give`, `fog_volume`, `waveform_field` | `compute_pass_identity`, `vulkan_shader_readiness` | with the first tool |
+| `reflection`, `ribbon_bursts` | nobody but `waveform` | with `waveform` |
+| `waveform` | `waveform_ribbon_lab`, `compute_pass_identity`, one patch in `owner_render_parity` 216 | with the lab |
+| `ribbon` | `ribbon_material_probe`, `ribbon_strip_probe`, `compute_pass_identity` | with the two probes |
+| `defocus` | `extruded_bubble_lab`, `native/core/python/post_stage_check` | with that lab and the check's reference half |
+| `probe` | `extruded_bubble_lab`, `native/core/python/eb_core_check` | the same |
+| `heightfield` | `neon_lake_music_response` 318, `float_texture_check` | after that tool reads the core |
+| `shafts` | one constant in `native_record_identity` 219, `shafts_composite_check` | constant moved, then with `target` |
+| `target` | both labs, `ribbon_material_probe`, three native checks, a patch in `owner_render_parity` | last |
+
+- **What the tools are for.** `compute_pass_identity` compares a compute pass before and after a change of its Python
+  owner: with the owners gone it has no subject. The two ribbon probes were last changed on 7 November and their gates
+  are closed. `waveform_ribbon_lab` and `extruded_bubble_lab` draw a composition the native core draws by itself now;
+  Concrete Rain already has the follower's shape (`tools/labs/concrete_rain/native_lab.py`). The native checks compare
+  the core with the old stage; they did their work at the port, and their reference half is the native reader's to judge
+  (`native/core` is not mine).
+- **Tests.** 41 files (12,700 lines, 400 tests) name a stage file; about 13 of them only for a constant or to forbid
+  the import, and those stay. The rest fall into two groups. *The owners' own behaviour* (state given back, context
+  affinity, release, buffers): goes with the owner. *Shader text the core draws too, run on an OpenGL context*
+  (`test_ribbon_gpu`, `test_ribbon_material`, `test_scene3d_fog_volume` and the like): each needs one look, whether a
+  native test proves the same; where none does, the shader text is tested through the small rig below. Another 33 files
+  use only the compile helper and a context (Extruded Bubble's GPU tests); they stay.
+- **Order, each a commit of its own.** (1) Split: values stay in the thirteen files, their drawing halves go to
+  `tools/gl_reference/` with `gl_resources`, `gl_query`, `offscreen_target`; `lazy_gl` and the program cache go; the
+  idle warm-up's list (`implementation_registry.py` 178) shrinks to what is left. This ends the product's part and lets
+  C1 finish. (2) Delete the "now" and "first tool" rows, the probes and their tests. (3) The two labs, when their
+  builders agree. (4) `target` and the native checks' reference halves, with the native reader.
+- **Gain.** About 6,500 lines out of the product packages in step 1, and most of them for good in 2 to 4 with some
+  5,000 lines of tests; fewer units in the idle warm-up; no more work to keep two renderers' texts alike. No speed.
+- **Risk.** Step 1 low (moves; `test_native_path_gl_free.py` and `test_transition_gl_free_imports.py` hold it, and
+  the shader hashes must stay the same). Later steps lose a reference picture for good, so they wait for a word from the
+  lead. **Size** M for steps 1 and 2. **Collides** with Extruded Bubble's builder in step 3.
+
+### C3. Whole modules nobody loads
+
+- **Proof.** The reachability script, then each by hand (names in strings, `python -m`, `getattr`). It confirms the
+  list of [AC-14](../Reference/Architecture_Checklist.md) and adds `render_failure_log.py` and `streams.py`.
+
+| Module | Lines | Goes with |
+| --- | --- | --- |
+| `core/lifecycle.py`, `core/threading/thread_stall_detector.py`, `utils/image_loader.py`, `utils/profiler.py`, `ui/widgets/edit_history.py` | 344 | nothing |
+| `core/process/tuning.py`, `core/utils/decorators.py`, `core/presentation_image_coherence.py`, `startup_contract.py`, `rendering/dwm_timing.py`, `core/steam/events.py`, `ui/settings_dialog_cache.py`; `rendering/quick/render_failure_log.py`, `gl_programs/photo_surface.py`, `gl_programs/vortex_flow.py` | 1,119 | their own tests (about 750 lines), a branch of `tools/flicker_test.py`, two lines in `Transitions.md` |
+| `core/steam/mock_backend.py`, `rendering/native/streams.py`, `ui/tabs/settings_binding.py` | 311 | nothing: they are helpers of tests, so they move to `tests/` |
+
+- **Stay:** `spectrum_display_bar_count.py` (the core's rule in Python, held equal by a test), the three
+  `ui/studio/*_recorded_inputs.py` (run as `python -m`), the build and defaults tools, `core/smoke_flow.py` with
+  `gl_programs/smoke_flow.py` (parked work for Extruded Bubble's builder) and all of `smp/`.
+- **Gain** 1,800 lines, and the frozen build stops shipping them (it takes whole packages). **Risk** very low.
+  **Size** S. AC-14's guard (a test that runs the scan) belongs to it, or the list grows again.
+
+### C4. Dead members of living modules
+
+In the product 370 names are used by nothing at all (3,080 lines with the modules above and constants) and 408 only by
+tests (4,020). Counted by the script; the ones below were read by hand and are safe. Mirrors of shader arithmetic in
+`gl_programs/` are not in this list: a test uses them to hold the shader to the arithmetic, which is worth something.
+
+| Where | What | Lines |
+| --- | --- | --- |
+| `core/resources/manager.py` 454 to 640, 962 to 1031 | GL handles, temporary files, a picture pool | 185 |
+| `ui/widgets/visual_controls.py` 309, 431 | `TriangleMapper`, `GradientMapper` (the Studio has its own) | 303 |
+| `ui/tabs/shared_styles.py` 829; `ui/tabs/widgets_tab.py` 119 | `RecommendedMarkSlider`, `_RainbowGlowLabel` | 135 |
+| `core/process/` | `IMAGE_DECODE` and its handler (`image_worker.py` 107), `poll_responses`, `log_all_health_diagnostics` | 110 |
+| `core/animation/` | `animate_custom`, pause and resume, tick listeners, `set_target_fps`, `resolve_easing` | 150 |
+| `core/performance/frame_budget.py` | most of `FrameBudget` | 100 |
+| `weather/open_meteo_provider.py` 204, 452 | two entry points nobody calls | 85 |
+| `rendering/quick/custom_layout_owner.py` 1647, 3792 | `move_visualizer_to_display`, an old commit check | 97 |
+| `rendering/custom_layout_contract.py` 512, 523, 726, 891, 1259 | five helpers | 90 |
+| `engine/` | `_cleanup_excess_displays` 6288, `set_same_image_mode` 7328, `_get_primary_display_size` 2297, `_get_distinct_display_sizes` 2315, `image_pipeline.py` 368, 402, 622 | 150 |
+| `core/windows/reddit_helper_bridge.py` 193; `utils/text_utils.py` 5; `ui/widget_visual_roles.py` 336 | one function each | 108 |
+| `utils/monitors.py` | most of it; `log_screen_configuration` | 120 |
+| `rendering/gl_programs/` | `PLANAR_REFLECTION_GLSL` (`reflection.py` 45), `SOFT_LIGHT_GLSL` (`lighting.py` 10), `SHEET_FOLD_GLSL` (`sheet_fold.py` 31) | 102 |
+
+- **One warning.** `move_visualizer_to_display` has nine tests: they prove a route the product no longer takes. Before
+  it goes, the same nine cases must be shown on the route it does take.
+- **Unsure, left out:** `SteamCardViewModel.content_fingerprint`, `request_session_helper_shutdown` (an installer or an
+  older helper may call it), `core/settings/settings_manager.py` 388, 1860 and 2361.
+- **Gain** 1,700 lines. **Risk** low, in commits of one area each. **Size** S to M. Do not touch `core/animation` and
+  `core/process` while a player step works there.
+
+### C5. Stored settings that steer nothing
+
+- **79 of the 83 `ui.visualizer_bucket_states`.** Each mode's page in Settings is a button to the Studio
+  (`spec_mode_builder.build_studio_owned_mode_ui` 80), so there is nothing to fold. Line 86 reads each state only to
+  see that the key exists. The four `fullscreen:*` are used.
+- **Bubble's and Spline Curve's bar colours** (`bubble_bar_fill_color`, `_border_color`, `_border_opacity`, the same
+  three for `devcurve`). They come from `shared_bar_appearance`, which is on unless a mode says no
+  (`visualizer_mode_registry.py` 113). Only Spectrum and Extruded Spectrum read the two colours
+  (`spectrum.py` 275, `extruded_spectrum_values.py` 327), and no Studio page shows them for the other two. They are in
+  the defaults and in 20 presets.
+- **`devcurve_active_layer`**, known in [Hygiene](../Tasks/Hygiene.md).
+- **Theme roles nothing draws**: two, known in Side defects; the format's next version drops them.
+- The other keys are read, or declared by a control or a mode's specification.
+- **What changes.** The keys join `visualizer_retired_modes.py`, the way every earlier key left; presets through their
+  repair tool; the registry's flag turns off for the two modes. **Gain** clarity. **Risk** medium for its size: stored
+  profiles and the operator's own presets are touched, so this is the lead's decision and not part of a clean-up that
+  promises to leave stored settings alone. **Size** S.
+
+### Checked, and alive
+
+`transitions_tab.py` and `setup_page.py` (`_build_*`, `_save_*` called by composed names),
+`core/feeds/mc_snapshot_bridge` (a migration still needed), the Visualizer's switch experiment (an opt-in driver),
+Minimize (parked on purpose), `core/build_qml_contract.py` and the defaults tools.
