@@ -28,11 +28,13 @@ if str(ROOT) not in sys.path:
 from PySide6.QtCore import QStandardPaths, Qt, QTimer
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
-    QApplication, QComboBox, QFileDialog, QHBoxLayout, QLabel, QPushButton, QSlider, QVBoxLayout, QWidget,
+    QApplication, QFileDialog, QHBoxLayout, QLabel, QPushButton, QSlider, QVBoxLayout, QWidget,
 )
 
 from tools.admin_drops import let_files_in
 from ui.settings_theme_runtime import get_active_settings_theme
+from ui.tabs.shared_styles import bind_shared_styles
+from ui.widgets.styled_combo_box import StyledComboBox
 
 FIRST_DB, LEAST_DB = -40, -60          # every start is soft; below the least there is silence
 RISE_DB = 20.0                         # for each second: however fast the hand, it grows louder no faster than this
@@ -198,7 +200,7 @@ class PlayerWindow(QWidget):
         self._level = float(FIRST_DB)              # where the volume is on its way to the slider
         self._time = time.monotonic()
         self.setWindowTitle("SRPSS · Audio core test player" + (" · no sound" if memory else ""))
-        self.setMinimumWidth(560)
+        self.setMinimumWidth(760)
         self.setAcceptDrops(True)
         self._apply_style()
         layout = QVBoxLayout(self)
@@ -229,7 +231,8 @@ class PlayerWindow(QWidget):
         self.volume_text.setObjectName("secondary")
         self.volume_text.setMinimumWidth(52)
         self.volume_text.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        self.curve = QComboBox()
+        self.curve = StyledComboBox(size_variant="compact")
+        bind_shared_styles(self.curve, "COMBOBOX_STYLE")
         self.curve.addItems(list(CURVES))
         self.curve.setAccessibleName("Curve of the equalizer")
         for widget in (self.open_button, self.play_button, QLabel("Volume")):
@@ -257,9 +260,9 @@ class PlayerWindow(QWidget):
             QWidget {{ background: {css('bucket.open.surface')}; color: {css('text.primary')}; }}
             QLabel#name {{ font-size: 13pt; font-weight: 600; }}
             QLabel#secondary {{ color: {css('text.secondary')}; }}
-            QPushButton, QComboBox {{ background: {css('bucket.closed.surface')}; border: 1px solid {css('bucket.closed.border')};
+            QPushButton {{ background: {css('bucket.closed.surface')}; border: 1px solid {css('bucket.closed.border')};
                 border-radius: 8px; padding: 8px 16px; }}
-            QPushButton:hover, QComboBox:hover {{ background: {css('bucket.closed.hover_surface')}; }}
+            QPushButton:hover {{ background: {css('bucket.closed.hover_surface')}; }}
             QPushButton#primary {{ background: {css('text.primary')}; color: {css('bucket.open.surface')}; font-weight: 600; }}
             QPushButton#primary:disabled {{ background: {css('bucket.closed.surface')}; color: {css('text.disabled')}; }}
             QSlider::groove:horizontal {{ height: 6px; border-radius: 3px; background: {css('control.input.surface')}; }}
