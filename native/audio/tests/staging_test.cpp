@@ -972,7 +972,7 @@ TEST(a_room_takes_a_small_part_of_one_core)
             Stage stage(staging);
             double remembered[Staging::kRemembered] = {};
             const Numbers song = onFront(band.left, band.right, 8);
-            const std::vector<uint8_t> own(size_t(Stage::kMostFed));
+            const std::vector<uint8_t> own(size_t(Stage::kMostFed), 0);
             Numbers piece;
             int64_t place = 0;
             const double part = share(seconds, [&] {
