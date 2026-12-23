@@ -689,7 +689,8 @@ float basinThreadedCloud(vec3 ray, float horizonDip, bool mirrored) {
     // The banks climb and sink on their way, and thin out to both ends.
     float height = up + 0.085 * (skyFbm2(vec2(along * 2.3, 3.1), 2, 61u) - 0.5);
     float cover = mix(0.88, 0.36, uClouds.x), bank = skyNoise2(vec2(along * 1.5 + 5.3, height * 13.0), 62u);
-    bank = smoothstep(cover, cover + mix(0.12, 0.45, uClouds.y), bank);
+    // They lie low over the land; the sky above them is clear.
+    bank = smoothstep(cover, cover + mix(0.12, 0.45, uClouds.y), bank) * (1.0 - smoothstep(0.125, 0.185, up));
     if (bank <= 0.0) return 0.0;
     // Thick here and there along a bank, where its threads crowd and catch the light.
     float knot = 0.45 + 0.95 * smoothstep(0.35, 0.85, skyNoise2(vec2(along * 7.0 + 1.3, height * 8.0), 75u));
