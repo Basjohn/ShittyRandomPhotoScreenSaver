@@ -32,7 +32,7 @@ struct Command {
     uint64_t number = 0;
     Kind kind = Kind::Play;
     uint64_t track = 0; // Track, Next: the number the host gave this playing of the file. Seek: the track that is meant, 0: any
-    int64_t frame = 0;  // Track, Seek: where in it
+    int64_t frame = 0;  // Track, Seek: where in it, as State counts
     Opener opener;      // Track; none: one that was named by Next. Next; none: nothing follows
     double level = 1.0; // Volume: what every number is multiplied by, 0 to 1
     bool on = false;    // Mute. Next: the music goes on from the one before, so they are joined without a gap
@@ -58,7 +58,7 @@ struct State {
     Phase phase = Phase::Empty;
     uint64_t track = 0;
     CodecId codec = CodecId::Pcm; // of the track, as long as its format is known
-    Format format;       // of the track
+    Format format;       // of the track as it begins. Its frames are counted at this rate, whatever it may change to
     int64_t frames = -1; // its length, -1: unknown until its end
     bool open = false;   // the output is in use
     Format given;        // the output's format, or the last one it had. Where it is not the track's, the sound is converted
@@ -101,10 +101,10 @@ public:
     void settle(bool decoders = true);
 
 private:
-    // A track that follows. Its deck is there from half a minute before it is due.
+    // A track that follows, or a further part of the one before it. Its deck is there from half a minute before it is due.
     struct Following {
-        uint64_t id = 0;
-        Opener opener {};
+        std::shared_ptr<Song> song {};
+        uint64_t part = 0;
         bool together = false;
         std::shared_ptr<Deck> deck {};
     };
@@ -119,9 +119,12 @@ private:
     bool fits(const Format &stream) const;
     int64_t place();
     void openOutput();
-    std::shared_ptr<Deck> load(uint64_t id, Opener opener);
+    std::shared_ptr<Deck> load(const std::shared_ptr<Song> &song, uint64_t part);
     void goOn();
+    bool turn();
     void arrive(uint64_t heard);
+    void end();
+    void extend(size_t at, const Deck &before);
     std::vector<Cue> row();
     Cue cue(const std::shared_ptr<Deck> &deck, bool together);
     void reap();

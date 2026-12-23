@@ -78,8 +78,8 @@ State Engine::state()
     std::lock_guard lock(decksMutex_);
     for (const auto &deck : decks_) {
         state.wakes += deck->wakes();
-        if (deck->id() == state.track)
-            state.gaps = deck->gaps();
+        if (deck->song()->id() == state.track)
+            state.gaps = deck->song()->gaps();
     }
     return state;
 }
@@ -166,10 +166,11 @@ void Engine::carryOut(Command &command)
     } else if (command.kind == Kind::Track) {
         if (command.opener) {
             following_.clear();
-            following_.push_back({ command.track, std::move(command.opener), false });
+            following_.push_back({ std::make_shared<Song>(command.track, std::move(command.opener)) });
         }
-        const auto wanted = std::find_if(following_.begin(), following_.end(),
-                                         [&command](const Following &next) { return next.id == command.track; });
+        const auto wanted = std::find_if(following_.begin(), following_.end(), [&command](const Following &next) {
+            return next.song->id() == command.track && next.part == 0;
+        });
         if (wanted == following_.end()) {
             report(Result::Kind::Refused, command.number, unsupported("There is no such track."));
             return;
@@ -186,7 +187,7 @@ void Engine::carryOut(Command &command)
             return;
         }
     } else if (command.kind == Kind::Seek) {
-        if (command.track && command.track != deck_->id()) {
+        if (command.track && command.track != deck_->song()->id()) {
             report(Result::Kind::Refused, command.number, unsupported("That track is not the one that is heard."));
             return;
         }
@@ -206,36 +207,36 @@ void Engine::carryOut(Command &command)
 Reason Engine::follows(Command &command)
 {
     size_t kept = 0; // of those that follow now
-    if (command.after != deck_->id()) {
-        while (kept < following_.size() && following_[kept].id != command.after)
-            ++kept;
-        if (kept++ == following_.size())
-            return unsupported("The track it follows is not there any more.");
-    } else if (atEnd_) {
+    bool isThere = command.after == deck_->song()->id();
+    if (isThere && atEnd_)
         return unsupported("The track it follows is over.");
-    }
+    for (size_t i = 0; i < following_.size(); ++i)
+        if (following_[i].song->id() == command.after) // its further parts, too
+            isThere = true, kept = i + 1;
+    if (!isThere)
+        return unsupported("The track it follows is not there any more.");
     if (command.opener) {
-        bool taken = command.track == 0 || command.track == deck_->id();
+        bool taken = command.track == 0 || command.track == deck_->song()->id();
         for (size_t i = 0; i < kept; ++i)
-            taken = taken || following_[i].id == command.track;
+            taken = taken || following_[i].song->id() == command.track;
         if (taken)
             return unsupported("A track that follows needs a number of its own.");
     }
     following_.resize(kept);
     if (command.opener)
-        following_.push_back({ command.track, std::move(command.opener), command.on });
+        following_.push_back({ std::make_shared<Song>(command.track, std::move(command.opener)), 0, command.on });
     return {};
 }
 
-std::shared_ptr<Deck> Engine::load(uint64_t id, Opener opener)
+std::shared_ptr<Deck> Engine::load(const std::shared_ptr<Song> &song, uint64_t part)
 {
-    auto deck = std::make_shared<Deck>(std::move(opener), id, mixerBell_, bell_);
+    auto deck = std::make_shared<Deck>(song, part, mixerBell_, bell_);
     std::lock_guard lock(decksMutex_);
     decks_.push_back(deck);
     return deck;
 }
 
-// Turns to the track that follows, if there is one, and begins it anew.
+// Turns to the track or the part that follows, if there is one, and begins it anew.
 void Engine::goOn()
 {
     deck_.reset();
@@ -245,21 +246,63 @@ void Engine::goOn()
         return;
     Following next = std::move(following_.front());
     following_.pop_front();
-    deck_ = next.deck ? std::move(next.deck) : load(next.id, std::move(next.opener));
+    from_ = next.song->toSong(next.part, 0);
+    deck_ = next.deck ? std::move(next.deck) : load(next.song, next.part);
     planDue_ = true;
 }
 
-// The mixer has gone on by itself: from here on this track is the one that is heard.
+// The wanted place may lie in another part of the song than the deck's. True: so it is, and the deck is that one's now.
+bool Engine::turn()
+{
+    const std::shared_ptr<Song> song = deck_->song();
+    const uint64_t part = song->partAt(from_);
+    if (part == deck_->part())
+        return false;
+    while (!following_.empty() && following_.front().song == song && following_.front().part < part)
+        following_.pop_front();
+    std::shared_ptr<Deck> there;
+    if (!following_.empty() && following_.front().song == song && following_.front().part == part) {
+        there = std::move(following_.front().deck);
+        following_.pop_front();
+    }
+    deck_ = there ? std::move(there) : load(song, part);
+    return true;
+}
+
+// Puts the song's next part behind the deck that stands before place `at` of what follows, once it is known that there is
+// one. Those that are no parts any more go.
+void Engine::extend(size_t at, const Deck &before)
+{
+    const uint64_t part = before.song()->after(before.part());
+    const auto here = [&] { return at < following_.size() && following_[at].song == before.song() ? following_[at].part : 0; };
+    while (here() && (!part || here() < part))
+        following_.erase(following_.begin() + ptrdiff_t(at));
+    if (part && here() != part)
+        following_.insert(following_.begin() + ptrdiff_t(at), Following { before.song(), part, true });
+}
+
+// The deck is over. That is the song's end unless a further part of it follows.
+void Engine::end()
+{
+    if (!following_.empty() && following_.front().song == deck_->song()) {
+        deck_->song()->note(deck_->ending());
+        return;
+    }
+    Reason reason = deck_->song()->trouble();
+    report(Result::Kind::TrackEnded, deck_->song()->id(), reason.failed() ? std::move(reason) : deck_->ending());
+}
+
+// The mixer has gone on by itself: from here on this deck is the one that is heard.
 void Engine::arrive(uint64_t heard)
 {
-    const auto isIt = [heard](const Following &next) { return next.id == heard && next.deck; };
+    const auto isIt = [heard](const Following &next) { return next.deck && next.deck->serial() == heard; };
     if (!deck_ || planDue_ || std::none_of(following_.begin(), following_.end(), isIt))
         return;
     for (bool there = false; !there; following_.pop_front()) {
         there = isIt(following_.front());
         if (!following_.front().deck)
             continue;
-        report(Result::Kind::TrackEnded, deck_->id(), deck_->ending());
+        end();
         deck_ = std::move(following_.front().deck);
     }
 }
@@ -291,7 +334,7 @@ bool Engine::fits(const Format &stream) const
     return stream.rate == format_.rate && stream.channels == format_.channels && stream.layout == format_.layout;
 }
 
-// The track's frame that is heard next. What the output had been given and never played counts as not heard.
+// The song's frame that is heard next. What the output had been given and never played counts as not heard.
 int64_t Engine::place()
 {
     const Clock clock = render_.clock();
@@ -301,10 +344,10 @@ int64_t Engine::place()
     now.clock = clock;
     now.segments = mixer_.segments();
     const Segment heard = now.where(clock.until);
-    arrive(heard.track);
-    if (heard.track != deck_->id())
+    arrive(heard.deck);
+    if (heard.track != deck_->song()->id())
         return 0; // the last moment of the track before it. That one is told to be over
-    const int64_t frames = deck_->frames();
+    const int64_t frames = deck_->song()->frames();
     return frames < 0 ? heard.frame : std::min(heard.frame, frames);
 }
 
@@ -329,7 +372,7 @@ bool Engine::follow()
     // Asked once more: that a device is gone may have become known only while the sound faded.
     if (output_.next(why) == Output::Step::Pause) {
         playing_ = false;
-        report(Result::Kind::OutputFailed, deck_ ? deck_->id() : 0, std::move(why));
+        report(Result::Kind::OutputFailed, deck_ ? deck_->song()->id() : 0, std::move(why));
     }
     return true;
 }
@@ -356,25 +399,31 @@ Cue Engine::cue(const std::shared_ptr<Deck> &deck, bool together)
 }
 
 // The track that is heard and those behind it that are there and can use the same stream. The next one is opened when it
-// is time.
+// is time. A song stays in the stream it has begun with, whatever its parts are.
 std::vector<Cue> Engine::row()
 {
     std::vector<Cue> cues { cue(deck_, false) };
-    for (size_t i = 0; i < following_.size();) {
+    for (size_t i = 0;;) {
+        extend(i, *cues.back().deck);
+        if (i == following_.size())
+            break;
         Following &next = following_[i];
         if (!next.deck) {
             if (!mixer_.low() || cues != row_) // what is low is the row it knows
                 break;
-            next.deck = load(next.id, std::move(next.opener));
+            next.deck = load(next.song, next.part);
         }
         Reason reason;
         const Deck::Stage stage = next.deck->stage(reason);
         if (stage == Deck::Stage::Failed) {
-            report(Result::Kind::TrackFailed, next.id, std::move(reason));
+            if (next.part)
+                next.song->lose(next.part, std::move(reason));
+            else
+                report(Result::Kind::TrackFailed, next.song->id(), std::move(reason));
             following_.erase(following_.begin() + ptrdiff_t(i));
             continue;
         }
-        if (!next.deck->ready() || output_.likely(next.deck->format()) != format_)
+        if (!next.deck->ready() || (next.part == 0 && output_.likely(next.deck->format()) != format_))
             break;
         cues.push_back(cue(next.deck, next.together));
         ++i;
@@ -399,7 +448,7 @@ void Engine::openOutput()
     surprises_ = 0;
     if (reason.failed()) {
         playing_ = false;
-        report(Result::Kind::OutputFailed, deck_->id(), std::move(reason));
+        report(Result::Kind::OutputFailed, deck_->song()->id(), std::move(reason));
         return;
     }
     open_ = true;
@@ -427,14 +476,20 @@ void Engine::reconcile()
     while (deck_) {
         Reason reason;
         const Deck::Stage stage = deck_->stage(reason);
-        if (stage == Deck::Stage::Open)
-            break;
-        if (stage == Deck::Stage::Opening) {
+        if (stage == Deck::Stage::Open) {
+            if (!planDue_ || !turn())
+                break;
+        } else if (stage == Deck::Stage::Opening) {
             render_.want(wish());
             return;
+        } else if (const std::shared_ptr<Song> song = deck_->song(); deck_->part()) { // so it ends before that
+            song->lose(deck_->part(), std::move(reason));
+            deck_ = load(song, song->partAt(from_));
+            planDue_ = true;
+        } else {
+            report(Result::Kind::TrackFailed, song->id(), std::move(reason));
+            goOn();
         }
-        report(Result::Kind::TrackFailed, deck_->id(), std::move(reason));
-        goOn();
     }
     if (!deck_) {
         if (sounding_ && hush()) {
@@ -448,6 +503,10 @@ void Engine::reconcile()
     if (!planDue_ && !open_ && playing_ && !atEnd_ && !fits(output_.likely(deck_->format()))) {
         from_ = place(); // while it was let go, the output has become another one
         planDue_ = true;
+        if (turn()) {
+            bell_.ring();
+            return;
+        }
     }
     if (planDue_) {
         const Format stream = output_.likely(deck_->format());
@@ -459,14 +518,15 @@ void Engine::reconcile()
             format_ = stream;
         }
         const int64_t frames = deck_->frames();
-        const int64_t from = std::clamp<int64_t>(from_, 0, frames < 0 ? kNever : frames);
+        const int64_t from = std::clamp<int64_t>(deck_->song()->toPart(deck_->part(), from_), 0, frames < 0 ? kNever : frames);
         row_ = row();
         plan_ = mixer_.plan({ row_, from, renew, format_ });
         sounding_ = true;
         planDue_ = atEnd_ = false;
     } else if (!atEnd_ && render_.over() == plan_) {
         arrive(render_.last());
-        report(Result::Kind::TrackEnded, deck_->id(), deck_->ending());
+        extend(0, *deck_);
+        end();
         if (!following_.empty()) { // it could not be joined: it was too late, or needs another stream
             goOn();
             bell_.ring();
@@ -520,21 +580,24 @@ void Engine::publish()
     Gain gain;
     int64_t frames = -1;
     Reason reason;
+    const bool isOpen = deck_ && deck_->stage(reason) == Deck::Stage::Open;
     if (deck_) {
-        if (deck_->stage(reason) != Deck::Stage::Open) {
+        format = deck_->song()->format();
+        if (format.rate == 0) {
             phase = State::Phase::Opening;
         } else {
             phase = atEnd_ ? State::Phase::Ended : playing_ ? State::Phase::Playing : State::Phase::Paused;
-            codec = deck_->codec();
-            format = deck_->format();
-            frames = deck_->frames();
-            gain = gainOf(deck_->loudness(), wishes_.leveling, wishes_.more,
-                          format_.rate ? SpeakerMap(format, format_).quieter() : 1.0);
+            codec = deck_->song()->codec();
+            frames = deck_->song()->frames();
         }
+        if (isOpen)
+            gain = gainOf(deck_->loudness(), wishes_.leveling, wishes_.more,
+                          format_.rate ? SpeakerMap(deck_->format(), format_).quieter() : 1.0);
     }
+    const auto next = std::find_if(following_.begin(), following_.end(), [](const Following &one) { return one.part == 0; });
     std::lock_guard lock(mutex_);
     state_.phase = phase;
-    state_.track = deck_ ? deck_->id() : 0;
+    state_.track = deck_ ? deck_->song()->id() : 0;
     state_.codec = codec;
     state_.format = format;
     state_.frames = frames;
@@ -543,8 +606,9 @@ void Engine::publish()
     state_.volume = volume_;
     state_.muted = muted_;
     state_.wishes = wishes_;
-    state_.gain = gain;
-    state_.next = following_.empty() ? 0 : following_.front().id;
+    if (isOpen || phase == State::Phase::Empty || phase == State::Phase::Opening) // else the part that is heard is only on its way
+        state_.gain = gain;
+    state_.next = next == following_.end() ? 0 : next->song->id();
 }
 
 } // namespace srpss_audio

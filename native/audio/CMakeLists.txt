@@ -89,6 +89,7 @@ add_library(srpss_audio OBJECT
     src/engine/mixer.cpp
     src/engine/reel.cpp
     src/engine/render.cpp
+    src/engine/song.cpp
     src/io/file_reader.cpp
     src/sound/limiter.cpp
     src/sound/resampler.cpp

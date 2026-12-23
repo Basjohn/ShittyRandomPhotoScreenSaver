@@ -1,6 +1,5 @@
 #pragma once
 
-#include <functional>
 #include <memory>
 #include <thread>
 #include <vector>
@@ -8,13 +7,11 @@
 #include "../base/watch.h"
 #include "../track.h"
 #include "bell.h"
+#include "song.h"
 
 namespace srpss_audio {
 
-// Opens the bytes of a track. Called on the deck's own thread, so a sleeping disk keeps nobody else waiting.
-using Opener = std::function<std::unique_ptr<Reader>(Reason &)>;
-
-// One track and about four seconds of it, unpacked ahead by a thread of its own in the file's own numbers. The mixer
+// One track, which is a song or a part of one, and about four seconds of it, unpacked ahead by a thread of its own in the file's own numbers. The mixer
 // takes from it; a slow disk or decoder is felt here first and nowhere else. Two more seconds that were taken already
 // stay, so that the mixer can mix them once more.
 class Deck {
@@ -23,18 +20,20 @@ public:
 
     // `control` is rung when the track is open, ready(), has failed or the thread is gone; `mixer` when frames have arrived
     // or the track has ended.
-    Deck(Opener opener, uint64_t id, Bell &mixer, Bell &control);
+    // `control` is rung as well when more has become known about the song.
+    Deck(std::shared_ptr<Song> song, uint64_t part, Bell &mixer, Bell &control);
     ~Deck();
 
-    uint64_t id() const { return id_; }
+    const std::shared_ptr<Song> &song() const { return song_; }
+    uint64_t part() const { return part_; }
+    uint64_t serial() const { return serial_; } // no two decks have the same
     Stage stage(Reason &reason);
     CodecId codec() const { return codec_; } // these three once it is open
     const Format &format() const { return format_; }
     const Loudness &loudness() const { return loudness_; }
-    int64_t frames();                                // -1: unknown until the end
+    int64_t frames();                                // of this part, -1: unknown until its end
     bool ready();                                    // its first tenth of a second is unpacked, so it can be joined to another
     Reason ending();                                 // how the track ended, once all of it is unpacked
-    std::vector<Gap> gaps();                         // Track::gaps(), as far as it is unpacked
 
     // The mixer's side. seek() throws away what is unpacked, unless the frame is there. place() is the frame that comes
     // next. waiting() says how many frames are there and whether that is all that will come. mix() turns up to n of them
@@ -53,10 +52,11 @@ public:
     uint32_t rings() const { return bell_.now(); }
 
 private:
-    void run(const Opener &opener);
+    void run();
     void unpack();
 
-    const uint64_t id_;
+    const std::shared_ptr<Song> song_;
+    const uint64_t part_, serial_;
     Bell &mixer_;
     Bell &control_;
     Bell bell_;
@@ -69,7 +69,6 @@ private:
     Mutex mutex_; // guards what follows
     Stage stage_ = Stage::Opening;
     int64_t frames_ = -1;
-    std::vector<Gap> gaps_;
     std::vector<uint8_t> ring_; // the bytes between read_ and write_ belong to the mixer, the others to the decoder
     size_t read_ = 0, held_ = 0, behind_ = 0; // behind_: frames before read_ that are still there
     int64_t next_ = 0; // the track's frame at read_

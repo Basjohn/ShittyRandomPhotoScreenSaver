@@ -371,6 +371,7 @@ Reel::Piece Reel::mix(double *to, int64_t wanted)
 Reel::Name Reel::nameOf(int64_t place) const
 {
     Name name;
+    const Deck *deck = nullptr;
     for (const Strand &strand : strands_)
         for (const Part &part : strand.parts) {
             if (part.named > place) {
@@ -378,10 +379,15 @@ Reel::Name Reel::nameOf(int64_t place) const
                 continue;
             }
             const int64_t steps = std::max<int64_t>(place - strand.begins, 0) * strand.down();
-            name.track = part.cue.deck->id();
-            name.rate = part.cue.deck->format().rate;
+            deck = part.cue.deck.get();
             name.frame = std::max<int64_t>(steps / strand.up() - part.first + part.from, 0);
         }
+    if (deck) {
+        name.track = deck->song()->id();
+        name.deck = deck->serial();
+        name.rate = deck->song()->format().rate;
+        name.frame = deck->song()->toSong(deck->part(), name.frame);
+    }
     return name;
 }
 

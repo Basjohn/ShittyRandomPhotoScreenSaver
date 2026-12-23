@@ -223,7 +223,7 @@ void Mixer::build()
         now = render_.position();
     }
     const int64_t begins = !jump_ ? target_ : now + (alone ? 0 : lead_), fade = alone ? 0 : frames(kFadeMs);
-    const bool fresh = start_ == 0 && (jump_ || (alone && place_ == 0));
+    const bool fresh = start_ == 0 && cues_.front().deck->part() == 0 && (jump_ || (alone && place_ == 0));
     auto lane = std::make_unique<Lane>(format_.channels, capacity_, begins, alone ? nullptr : &live_->take, taken_, fresh);
 
     for (int64_t i = 0; i < fade; ++i) {
@@ -248,7 +248,8 @@ void Mixer::build()
     lane->first = jump_ ? lane->mixed : std::min(live_->first, lane->mixed);
     if (jump_) {
         const Deck &deck = *cues_.front().deck;
-        mark(*lane, deck.id(), start_, deck.format().rate, 0);
+        Song &song = *deck.song();
+        mark(*lane, { song.id(), song.toSong(deck.part(), start_), song.format().rate, kNever, deck.serial() }, 0);
         begins_.store(lane->mixed);
     } else {
         publish(*lane);
@@ -283,15 +284,15 @@ void Mixer::fill(Lane &lane, int64_t until)
         if (piece.frames == 0)
             break;
         const Segment &last = lane.segments.back();
-        if (piece.name.track != last.track || last.rate == 0 || last.sound < lane.first)
-            mark(lane, piece.name.track, piece.name.frame, piece.name.rate, piece.place);
+        if (piece.name.deck != last.deck || last.rate == 0 || last.sound < lane.first)
+            mark(lane, piece.name, piece.place);
         write(lane, piece.frames);
         limited_.fetch_add(uint64_t(piece.limited));
     }
     if (fed && finish_->over()) {
         lane.done = true;
         lane.mixed = std::max(lane.mixed, lane.blendUntil); // the old sound still fades to its end
-        lane.take.last.store(lane.segments.back().track);
+        lane.take.last.store(lane.segments.back().deck);
         lane.take.ends.store(lane.mixed);
         lane.take.released.store(lane.mixed);
         return;
@@ -303,7 +304,7 @@ void Mixer::fill(Lane &lane, int64_t until)
         lane.stalled = true;
         stalls_.fetch_add(1);
         const Segment last = lane.segments.back();
-        mark(lane, last.track, last.at(lane.mixed, format_.rate), 0, last.place + lane.mixed - last.sound);
+        mark(lane, { last.track, last.at(lane.mixed, format_.rate), 0, kNever, last.deck }, last.place + lane.mixed - last.sound);
     }
     if (lane.stalled && lane.mixed < due)
         silence(lane, due);
@@ -352,9 +353,9 @@ void Mixer::fadeOut(Lane &lane)
 }
 
 // What is heard from the lane's next frame on.
-void Mixer::mark(Lane &lane, uint64_t track, int64_t frame, uint32_t rate, int64_t place)
+void Mixer::mark(Lane &lane, const Reel::Name &name, int64_t place)
 {
-    lane.segments.push_back({ lane.mixed, track, frame, rate, place });
+    lane.segments.push_back({ lane.mixed, name.track, name.frame, name.rate, place, name.deck });
     // Segments nobody can hear any more are dropped, two seconds late for outputs that are slow.
     const int64_t past = render_.position() - 2 * int64_t(format_.rate);
     while (lane.segments.size() > 1 && lane.segments[1].sound < past)
@@ -377,7 +378,7 @@ void Mixer::tell()
     if (isHeard())
         for (const Segment &segment : live_->segments)
             if (segment.sound >= live_->first && segment.sound < render_.position())
-                heard = segment.track;
+                heard = segment.deck;
     const int64_t left = finish_ ? finish_->left() : -1;
     const size_t holds = finish_ ? finish_->holds() : 0;
     const bool isLow = left >= 0 && left < frames(kLowMs);

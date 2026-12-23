@@ -34,6 +34,11 @@ void readComments(const Look &look, uint64_t at, uint64_t end, LoudnessNotes &no
 // An APE tag that ends at `end`. Gives its size, 0: there is none.
 uint64_t readApeTag(Window &file, uint64_t end, LoudnessNotes &notes);
 
+// The size of the tag that ends at `end`, of whatever kind, in a file whose sound begins behind `begin`. 0: there is none.
+// How long it is stands at its end. That is only believed if a tag begins there: a damaged number would take some of the
+// sound with it.
+uint64_t lastTag(Window &file, uint64_t begin, uint64_t end);
+
 // The size of the ID3 tag that begins with these ten bytes, and what is in it.
 uint64_t id3Size(const uint8_t *head);
 void readId3Tag(Window &file, uint64_t at, LoudnessNotes &notes);

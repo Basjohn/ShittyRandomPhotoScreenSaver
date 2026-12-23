@@ -71,7 +71,7 @@ public:
     void volume(double level) { volume_.store(level); } // 1 is full. The next period begins to follow it
     bool idle() const { return idle_.load(); } // it has stood for three seconds
     uint32_t over() const { return over_.load(); } // the plan whose take was heard to its end
-    uint64_t last() const { return last_.load(); } // and the track it ended with
+    uint64_t last() const { return last_.load(); } // and the deck it ended with
 
     // The mixer's side. A take that was offered before and not yet seen comes back.
     Take *offer(Take *take) { return offered_.exchange(take); }
