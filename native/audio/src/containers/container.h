@@ -9,7 +9,8 @@ namespace srpss_audio {
 
 enum class Step : uint8_t { Packet, End, Failed };
 
-// Behind a damaged place a song goes on if good sound comes again within this many seconds of its own time.
+// Behind a damaged place a song goes on if good sound comes again within this many seconds of its own time. Where a single
+// packet is longer than that, the track allows one packet and a second.
 constexpr int64_t kMostLost = 5;
 
 // Reads the structure of a file and hands out its packets. All containers are ours: a stranger's file meets this code
@@ -52,6 +53,7 @@ std::unique_ptr<Container> makeFlacFile(Reader &reader, uint64_t start);
 std::unique_ptr<Container> makeOggFile(Reader &reader, uint64_t start);
 std::unique_ptr<Container> makeMp4File(Reader &reader, uint64_t start);
 std::unique_ptr<Container> makeWavPackFile(Reader &reader, uint64_t start);
+std::unique_ptr<Container> makeApeFile(Reader &reader, uint64_t start);
 std::unique_ptr<Container> makeFrameFile(Reader &reader, uint64_t start);
 
 } // namespace srpss_audio

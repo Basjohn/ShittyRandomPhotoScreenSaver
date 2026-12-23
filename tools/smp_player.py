@@ -36,9 +36,9 @@ FIRST_DB, LEAST_DB = -40, -60          # every start is soft; below the least th
 RISE_DB = 20.0                         # for each second: however fast the hand, it grows louder no faster than this
 TICK_MS = 50
 MEMORY_RATE = 48000
-FILTER = "Music (*.wav *.aif *.aiff *.aifc *.flac *.oga *.ogg *.opus *.mp3 *.m4a *.m4b *.mp4 *.aac *.wv);;All files (*)"
+FILTER = "Music (*.wav *.aif *.aiff *.aifc *.flac *.oga *.ogg *.opus *.mp3 *.m4a *.m4b *.mp4 *.aac *.wv *.ape);;All files (*)"
 CODECS = {"pcm": "PCM", "flac": "FLAC", "mp3": "MP3", "opus": "Opus", "vorbis": "Vorbis", "alac": "ALAC", "wavpack": "WavPack",
-          "aac": "AAC"}
+          "aac": "AAC", "ape": "APE"}
 LOSSY = {"mp3", "opus", "vorbis", "aac"}
 GAINS = {"lame": "LAME", "sound_check": "Sound Check", "loudness_box": "MP4 loudness", "broadcast": "broadcast loudness",
          "volume_frame": "ID3 volume", "replaygain": "ReplayGain", "r128": "R128"}

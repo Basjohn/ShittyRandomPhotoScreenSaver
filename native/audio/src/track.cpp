@@ -16,6 +16,7 @@ std::unique_ptr<Codec> makeVorbisCodec();
 std::unique_ptr<Codec> makeAlacCodec();
 std::unique_ptr<Codec> makeWavPackCodec();
 std::unique_ptr<Codec> makeAacCodec();
+std::unique_ptr<Codec> makeApeCodec();
 
 std::unique_ptr<Codec> makeCodec(CodecId id)
 {
@@ -28,6 +29,7 @@ std::unique_ptr<Codec> makeCodec(CodecId id)
     case CodecId::Alac: return makeAlacCodec();
     case CodecId::WavPack: return makeWavPackCodec();
     case CodecId::Aac: return makeAacCodec();
+    case CodecId::Ape: return makeApeCodec();
     }
     return nullptr;
 }
@@ -109,22 +111,60 @@ size_t Track::read(void *to, size_t wanted)
 
 void Track::seek(int64_t frame)
 {
+    const int64_t before = position_;
     position_ = std::max<int64_t>(frame, 0);
     if (contents_.frames >= 0)
         position_ = std::min(position_, contents_.frames);
-    at_ = ready_ = rising_ = 0;
+    // A long packet that was unpacked last is still there: a jump inside it costs nothing, and what comes behind it goes on.
+    const int64_t place = int64_t(at_) + position_ - before;
+    if (contents_.longest && (over_ || !closed_) && place >= 0 && size_t(place) >= clean_ && size_t(place) <= at_ + ready_) {
+        ready_ = at_ + ready_ - size_t(place);
+        at_ = size_t(place);
+        return;
+    }
+    at_ = ready_ = rising_ = clean_ = 0;
     silence_ = 0;
     closed_ = over_ = missed_ = guessed_ = false;
     ending_ = trouble_ = {};
     spent_ = 0;
+    const int64_t wanted = contents_.delay + position_;
+    if (taken_ && step_ == Step::Packet && wanted >= packet_.frame && wanted < packet_.frame + packet_.frames)
+        return; // into the one that is begun
+    taken_ = false;
     codec_->reset();
-    if (Reason reason = container_->seek(contents_.delay + position_); reason.failed())
+    if (Reason reason = container_->seek(wanted); reason.failed())
         finish(std::move(reason));
+}
+
+bool Track::prepare(size_t wanted)
+{
+    if (!contents_.longest || closed_ || over_ || ready_ - std::min(ready_, edge_) >= wanted)
+        return false; // or the block is still needed
+    take();
+    return step_ == Step::Packet && codec_->prepare(packet_, block_);
 }
 
 bool Track::readAhead()
 {
-    return reader_->readAhead();
+    return reader_->readAhead() || prepare(std::numeric_limits<size_t>::max());
+}
+
+// Behind a damaged place a song goes on if good sound comes again within this many frames. A single lost packet never ends
+// it, however long it is.
+int64_t Track::mostLost() const
+{
+    return std::max(kMostLost * int64_t(contents_.format.rate), contents_.longest ? contents_.longest + contents_.format.rate : 0);
+}
+
+// The next packet, unless it is already there.
+void Track::take()
+{
+    if (taken_)
+        return;
+    taken_ = true;
+    failure_ = {};
+    step_ = container_->next(packet_, failure_);
+    packet_.fresh = packet_.fresh || missed_;
 }
 
 // Unpacks packets until it is known what follows the sound that is ready.
@@ -139,13 +179,14 @@ void Track::advance()
     const int64_t wanted = contents_.delay + position_ + int64_t(ready_);
     const int64_t end = contents_.frames < 0 ? std::numeric_limits<int64_t>::max() : contents_.delay + contents_.frames;
     // No packing makes sound larger than this, so whoever has searched as far has searched far enough.
-    const uint64_t reach = uint64_t(kMostLost) * contents_.format.rate * contents_.format.frameBytes() + 65536;
+    const uint64_t reach = uint64_t(mostLost()) * contents_.format.frameBytes() + 65536;
     if (wanted >= end)
         return finish(contents_.missing);
     for (;;) {
-        Reason reason;
-        const Step step = container_->next(packet_, reason);
-        if (step == Step::End) {
+        take();
+        taken_ = false;
+        Reason reason = std::move(failure_);
+        if (step_ == Step::End) {
             if (contents_.frames < 0 && reached_ >= 0) {
                 contents_.frames = reached_;
                 position_ = std::min(position_, reached_);
@@ -153,12 +194,13 @@ void Track::advance()
             const bool all = position_ + int64_t(ready_) >= contents_.frames;
             return finish(trouble_.failed() ? trouble_ : all ? contents_.missing : cutShort());
         }
-        if (step == Step::Packet) {
-            packet_.fresh = packet_.fresh || missed_;
+        if (step_ == Step::Packet) {
             guessed_ = guessed_ || packet_.guessed;
             reason = codec_->decode(packet_, block_);
             if (!reason.failed() && !block_.hollow && packet_.frames && block_.frames != packet_.frames)
                 reason = damagedHere();
+            if (reason.failed() && packet_.cut)
+                reason = cutShort();
         }
         missed_ = reason.failed();
         if (missed_ || block_.hollow) {
@@ -176,7 +218,7 @@ void Track::advance()
             continue;
         if (after > wanted) {
             const int64_t lost = std::max<int64_t>(first - wanted, 0);
-            if (lost > kMostLost * int64_t(contents_.format.rate) || after <= first)
+            if (lost > mostLost() || after <= first)
                 return finish(trouble_.failed() ? trouble_ : damaged("A piece of the sound is missing here."));
             blockAt_ = uint32_t(std::max<int64_t>(wanted - first, 0));
             blockEnd_ = uint32_t(after - first);
@@ -202,15 +244,19 @@ void Track::advance()
 void Track::append()
 {
     const size_t frameBytes = contents_.format.frameBytes(), count = blockEnd_ - blockAt_;
-    const uint8_t *from = block_.bytes.data() + blockAt_ * frameBytes;
+    // Of a long packet what lies before the wanted part is kept too, for the next jump.
+    const size_t before = contents_.longest && ready_ == 0 ? blockAt_ : 0;
+    const uint8_t *from = block_.bytes.data() + (blockAt_ - before) * frameBytes;
     sound_.erase(sound_.begin(), sound_.begin() + ptrdiff_t(at_ * frameBytes));
     sound_.resize(ready_ * frameBytes); // a jump has left something
-    sound_.insert(sound_.end(), from, from + count * frameBytes);
+    sound_.insert(sound_.end(), from, from + (before + count) * frameBytes);
+    clean_ -= std::min(clean_, at_);
+    at_ = before;
     if (const size_t part = std::min(rising_, count); part > 0) {
-        scale(contents_.format, sound_.data() + ready_ * frameBytes, part, double(edge_ - rising_ + 1), 1, edge_);
+        clean_ = at_ + ready_ + part;
+        scale(contents_.format, sound_.data() + (at_ + ready_) * frameBytes, part, double(edge_ - rising_ + 1), 1, edge_);
         rising_ -= part;
     }
-    at_ = 0;
     ready_ += count;
 }
 
@@ -218,6 +264,7 @@ void Track::append()
 void Track::fadeOut()
 {
     const size_t part = std::min(ready_, edge_);
+    clean_ = at_ + ready_ + 1; // nobody goes back to before a gap or a sudden end without finding it again
     if (part > 0)
         scale(contents_.format, sound_.data() + (at_ + ready_ - part) * contents_.format.frameBytes(), part, double(part), -1, part);
 }

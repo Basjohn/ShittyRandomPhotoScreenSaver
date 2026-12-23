@@ -43,11 +43,18 @@ public:
     const Reason &ending() const { return ending_; } // once it has ended. Not failed(): it was played to its end
     const std::vector<Gap> &gaps() const { return gaps_; } // in the order of the track, as far as it has been read; the first 1000
 
-    // Reads one more piece of the file into memory. False: enough is there.
+    // Some formats have packets of up to half a minute, and none of it can be heard before all of it is unpacked. This does
+    // a small part of it, for whoever wants to be able to stop in between. False: read() has nothing to wait for before it
+    // has given `wanted` frames.
+    bool prepare(size_t wanted);
+    // Work for a quiet moment: reads one more piece of the file into memory, or begins with the next long packet. False:
+    // enough is there.
     bool readAhead();
 
 private:
     explicit Track(std::unique_ptr<Reader> reader) : reader_(std::move(reader)) { }
+    int64_t mostLost() const;
+    void take();
     void advance();
     void append();
     void fadeOut();
@@ -59,6 +66,9 @@ private:
     std::unique_ptr<Codec> codec_;
     Contents contents_;
     Packet packet_;
+    bool taken_ = false; // the packet was taken from the container early, with this step and this reason
+    Step step_ = Step::End;
+    Reason failure_;
     Block block_;
     uint32_t blockAt_ = 0, blockEnd_ = 0; // the part of the block that is wanted
     int64_t position_ = 0;
@@ -66,6 +76,7 @@ private:
 
     std::vector<uint8_t> sound_;     // what comes next: `ready_` frames, from frame `at_` of it on
     size_t at_ = 0, ready_ = 0;
+    size_t clean_ = 0;               // from this frame of it on nothing is faded, so a jump may go back to there
     bool closed_ = false;            // what follows them is `silence_` and then the block, or, when it is over_, nothing
     int64_t silence_ = 0;
     size_t edge_ = 0;                // the length of a fade

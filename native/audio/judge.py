@@ -5,7 +5,8 @@ the pinned FFmpeg package. FFmpeg is a judge here and nothing else: it is never 
 
 Lossless files must be the same sample by sample, as FFmpeg's and as the original. Two correct decoders of a lossy format
 agree within a tolerance; the table below says how far and why. Length, start, level, speakers and rate must agree in every
-format. For the first file of each kind the judge also spoils the core's sound in several ways and must notice every one.
+format. For the first file of each kind the judge also spoils the core's sound in several ways and must notice every one. Of a
+file that breaks off the core must play every whole packet, not one frame more, and say that it is cut short.
 
 Opus is judged twice. FFmpeg's libopus decoder has to agree in all of the format's modes. FFmpeg's own decoder shares no
 line with it, but turns speech into 48 kHz with another filter than the format's reference. So it is asked for music only,
@@ -38,8 +39,8 @@ SPEAKERS = {"FL": 0x1, "FR": 0x2, "FC": 0x4, "LFE": 0x8, "BL": 0x10, "BR": 0x20,
             "SL": 0x200, "SR": 0x400, "NONE": 0}  # FFmpeg says NONE where a file names no speakers
 #: Files of encoders these runners do not have (apple_files.py).
 KEPT = Path(__file__).resolve().parent / "tests" / "apple"
-#: What the core does not play yet. It must say so in plain words, and not play half of what is there.
-REFUSED = {"he_aac"}
+#: What the core does not play. It must say so in plain words, and not play half of what is there.
+REFUSED = {"he_aac", "old_ape"}
 #: The largest mean error and the largest single one, full scale being 1. MP3: ISO 11172-4 and 13818-4, for a decoder of
 #: full accuracy. Nobody publishes one for Vorbis, and the one for Opus is made for the ear. But decoders that all compute
 #: in 32 bit floats or finer, AAC's too, differ by their rounding only: one step of 24 bit sound in the mean, eight at the
@@ -72,25 +73,26 @@ def asked(program: Path, file: Path, scratch: Path, jumps: int = 0, again: Path 
     return json.loads(done.stdout)
 
 
-def ours(program: Path, file: Path, scratch: Path, jumps: int, is_aac: bool) -> Unpacked:
+def ours(program: Path, file: Path, scratch: Path, jumps: int, is_aac: bool, is_cut: bool = False) -> Unpacked:
     again = scratch.with_name("again.raw") if is_aac else None
     told = asked(program, file, scratch, jumps, again)
     if "rate" not in told:
         raise ValueError(f"the core refuses it: {told['fault']}: {told['reason']}")
     data = np.fromfile(scratch, TYPES[told["type"]]).reshape(-1, told["channels"])
     scratch.unlink()
-    if told["fault"] or told["gaps"]:
+    if told["fault"] != ("cut_short" if is_cut else "") or told["gaps"]:
         raise ValueError(f"the core finds something wrong: {told['fault']} {told['reason']} {told['gaps']} gaps")
     noise = None
     if again:
         other = np.fromfile(again, TYPES[told["type"]]).reshape(-1, told["channels"])
         again.unlink()
         noise = None if np.array_equal(data, other) else data.astype(np.float64) - other
-    return Unpacked(told["rate"], told["layout"], data, told["told"], f"{told['type']}, {told['bits']} bit", noise=noise)
+    return Unpacked(told["rate"], told["layout"], data, -1 if is_cut else told["told"], f"{told['type']}, {told['bits']} bit",
+                    noise=noise)
 
 
-def theirs(file: Path, decoder: str = "") -> Unpacked:
-    """By FFmpeg's usual decoder for the format, or by the one named."""
+def theirs(file: Path, decoder: str = "", is_cut: bool = False) -> Unpacked:
+    """By FFmpeg's usual decoder for the format, or by the one named. Of a cut file what it has until it gives up."""
     parts, speech = [], False
     with av.open(str(file)) as opened:
         stream = opened.streams.audio[0]
@@ -101,7 +103,13 @@ def theirs(file: Path, decoder: str = "") -> Unpacked:
             codec.options = {"request_sample_fmt": "flt"}
         for packet in opened.demux(stream):
             speech = speech or (packet.size > 0 and stream.codec_context.name == "opus" and bytes(packet)[0] >> 3 < 16)
-            for frame in codec.decode(packet):
+            try:
+                frames = codec.decode(packet)
+            except av.error.InvalidDataError:
+                if not is_cut:
+                    raise
+                break
+            for frame in frames:
                 part = frame.to_ndarray()
                 parts.append(part.T if frame.format.is_planar else part.reshape(-1, frame.layout.nb_channels))
                 rate, layout = frame.sample_rate, sum(SPEAKERS[one.name] for one in frame.layout.channels)
@@ -174,14 +182,14 @@ def compared(file: judge_files.File, mine: Unpacked, other: Unpacked) -> dict:
     original = round(file.frames * mine.rate / (file.rate or mine.rate))
     if file.frames >= 0 and len(mine.data) != original:
         wrong.append(f"{len(mine.data)} frames, the original {original}")
-    if len(mine.data) > len(other.data) or (file.frames < 0 and len(mine.data) != len(other.data)):
+    if len(mine.data) > len(other.data) or ((file.frames < 0 or file.judge == "like") and len(mine.data) != len(other.data)):
         wrong.append(f"{len(mine.data)} frames, FFmpeg {len(other.data)}")
     if file.sha256 and hashlib.sha256(mine.data.tobytes()).hexdigest() != file.sha256:
         wrong.append("not the original")
     n = min(len(mine.data), len(other.data))
     if mine.data.shape[1] != other.data.shape[1] or not n:
         return figures
-    if file.judge in ("same", "like"):
+    if file.judge in ("same", "like", "cut"):
         if mine.data.dtype != other.data.dtype:
             wrong.append(f"FFmpeg gives {other.data.dtype}")
         elif not np.array_equal(mine.data[:n], other.data[:n]):
@@ -214,7 +222,7 @@ def compared(file: judge_files.File, mine: Unpacked, other: Unpacked) -> dict:
 
 def kind_of(file: judge_files.File) -> str:
     """What is compared with FFmpeg in the same way is one kind."""
-    return "same" if file.judge == "like" else file.judge
+    return "same" if file.judge in ("like", "cut") else file.judge
 
 
 def unnoticed(file: judge_files.File, mine: Unpacked, other: Unpacked) -> list[str]:
@@ -252,7 +260,7 @@ def main() -> int:
     program, compare = (Path(shutil.which(str(path.absolute())) or path) for path in (args.program, args.opus_compare))
     av.logging.set_libav_level(av.logging.ERROR)  # what FFmpeg has to say about a failure belongs into the log
     av.logging.restore_default_callback()
-    maker = judge_files.make(args.work, args.only)
+    maker = judge_files.make(args.work, args.only, program)
     if (KEPT / "apple.json").is_file():
         kept = json.loads((KEPT / "apple.json").read_text(encoding="utf-8"))
         maker.versions["Apple"] = kept["system"]
@@ -272,10 +280,16 @@ def main() -> int:
                                       "wrong": [] if refused else [f"must be refused in plain words, but: {told}"]}
                 print(f"{'refused' if refused else 'WRONG  '} {file.name}  [{file.encoder}]  {told['reason']}", flush=True)
                 continue
-            # Opus carries its past in every packet, so only the C++ tests look at its jumps.
+            # Opus carries its past in every packet, so only the C++ tests look at its jumps, and at those in cut files.
             opus = file.judge == "opus"
-            mine = ours(program, file.path, scratch, 0 if opus else 8, file.judge == "aac")
-            other = theirs(file.path, "libopus" if opus else "")
+            cut = file.judge == "cut"
+            mine = ours(program, file.path, scratch, 0 if opus or cut else 8, file.judge == "aac", cut)
+            if cut and not file.frames:  # not one whole packet: nothing to compare
+                wrong = [f"{len(mine.data)} frames of a packet that is not all there"] if len(mine.data) else []
+                results[file.name] = {"encoder": file.encoder, "ours": mine.said, "wrong": wrong}
+                print(f"{'WRONG ' if wrong else 'agrees'}  {file.name}  [{file.encoder}]  cut short before its first packet ends", flush=True)
+                continue
+            other = theirs(file.path, "libopus" if opus else "", cut)
             figures = compared(file, mine, other)
             if opus and not other.speech and (verdict := opus_quality(compare, mine.data, theirs(file.path).data, scratch)):
                 figures["wrong"].append(verdict)

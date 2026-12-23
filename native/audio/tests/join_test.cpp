@@ -141,7 +141,7 @@ TEST(two_halves_of_a_song_follow_each_other_without_a_missing_or_an_extra_frame_
         player.clean();
         names += (names.empty() ? "" : ", ") + kind.name;
     }
-    CHECK_SAME(fileKinds().size(), size_t(9));
+    CHECK_SAME(fileKinds().size(), size_t(10));
     note("without a gap: " + names);
 }
 
