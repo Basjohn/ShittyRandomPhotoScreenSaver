@@ -63,13 +63,23 @@ EXTRUDED_MAX_DEPTH = 0.6          # a bar's depth never exceeds this many bar-fi
 EXTRUDED_CEILING = 0.95           # Spectrum's tallest bar, in bar-field heights
 EXTRUDED_REFLECTION_SPACE = 0.22  # floor lift (bar-field heights) a full reflection reserves
 #: The cast shadow lies on the floor the bars stand on, square to them: a strip as wide as its bar, from the bar's foot
-#: straight back, this many of the bar's own live heights long by Shadow Reach (R-125 to R-128: the swept screen-space
-#: casts before it read as slabs stuck to the bars).
-EXTRUDED_SHADOW_LENGTHS = {"Nearby": 2.0, "Distant": 5.0}
-#: Its edge is sharp at the foot and softens on the way: this share of the way from the foot, either side of the edge.
-EXTRUDED_SHADOW_SPREAD = 0.02
+#: straight back (R-125 to R-128: the swept screen-space casts before it read as slabs stuck to the bars). By Shadow Reach,
+#: how long it looks, in heights of what throws it: seen from the front, where it has to come out above the bar that hides
+#: its foot, and from behind, where it runs toward the viewer and its end belongs in the picture. So the light stands as low
+#: as the view asks (``extruded_shadow_length``): at one height for all of them a shadow from the front hid behind its bar,
+#: and the same one from behind ran out of the window.
+EXTRUDED_SHADOW_LOOKS = {"Nearby": (1.6, 0.6), "Distant": (2.2, 0.95)}
+#: Its length on the floor, in heights: at most this, at least this share of how long it looks from the front (from
+#: straight above, floor and picture are one), and never nearer the camera than this share of the way to it.
+EXTRUDED_SHADOW_LONGEST, EXTRUDED_SHADOW_ABOVE, EXTRUDED_SHADOW_NEAR = 12.0, 0.55, 0.55
+#: Its edges are sharp at the foot and soften on the way: either side of its sides by this share of the height that throws
+#: them there, and round its end by this share of its length.
+EXTRUDED_SHADOW_SPREAD, EXTRUDED_SHADOW_TIP = 0.06, 0.12
 #: How much of its strength it loses by its far end.
-EXTRUDED_SHADOW_FADE = 0.5
+EXTRUDED_SHADOW_FADE = 0.2
+#: From behind, a row that may leave its field stands higher in it, so the shadow of an ordinary bar (its height) ends
+#: inside: by that shadow's way down the picture, at most this much of the field.
+EXTRUDED_SHADOW_ORDINARY, EXTRUDED_SHADOW_LIFT = 0.4, 0.3
 #: A ghost lets most light through: its column, on top of its bar, takes this share of what it hides of the picture.
 EXTRUDED_SHADOW_GHOST = 0.6
 #: Kept to the card, the row gives up this much of its size at most for its shadow's room; a longer shadow is shortened.
@@ -90,14 +100,28 @@ def extruded_project(point: tuple[float, float, float], tilt: float,
     return scene3d_orbit_project(point, tilt, turn, camera=EXTRUDED_CAMERA, pivot=pivot, anchor=pivot)
 
 
+def extruded_shadow_length(looks: tuple[float, float], tilt: float, turn: float) -> float:
+    """The cast shadow's length on the floor, in heights of what throws it, for a view (radians): an ordinary bar's
+    ``looks`` as long in the picture as Shadow Reach says from the front and from behind (``EXTRUDED_SHADOW_LOOKS``), and
+    between them by the turn. The camera's own perspective is in it: toward the viewer a floor grows, away it shrinks."""
+    front, behind = looks
+    toward = -math.cos(turn) * math.cos(tilt)                    # of its length, how much comes toward the camera
+    seen = (behind + (front - behind) * (0.5 + 0.5 * math.cos(turn))) * math.cos(tilt)
+    # From ``seen * h == sin(tilt) * d * camera / (camera - d * toward)``, d the length on the floor of a height h.
+    flat = math.sin(tilt) * EXTRUDED_CAMERA + seen * EXTRUDED_SHADOW_ORDINARY * toward
+    longest = min(EXTRUDED_SHADOW_LONGEST, EXTRUDED_SHADOW_NEAR * EXTRUDED_CAMERA / max(toward, 1e-6))
+    length = seen * EXTRUDED_CAMERA / flat if flat * longest > seen * EXTRUDED_CAMERA else longest
+    return min(max(length, EXTRUDED_SHADOW_ABOVE * front), longest)
+
+
 def extruded_shadow_corners(left: float, right: float, height: float, depth: float,
                             length: float) -> list[tuple[float, float, float]]:
     """The floor points round the cast shadow of what stands ``height`` high between ``left`` and ``right``, soft edges
-    included; ``length``: its length in heights (``EXTRUDED_SHADOW_LENGTHS``; 0: no shadow, no points)."""
+    included; ``length``: its length in heights (``extruded_shadow_length``; 0: no shadow, no points)."""
     if length <= 0.0:
         return []
-    soft = EXTRUDED_SHADOW_SPREAD * length * height
-    far = -(depth + length * height + soft)
+    soft = EXTRUDED_SHADOW_SPREAD * height
+    far = -(depth + length * height * (1.0 + EXTRUDED_SHADOW_TIP))
     return [(x, 0.0, z) for x in (left - soft, right + soft) for z in (far, 0.0)]
 
 
@@ -145,10 +169,14 @@ def extruded_fit(half_span: float, depth: float, tilt: float, reflection: float,
     settings allow (every bar at the ceiling, its full depth, its reflection, its cast shadow ``shadow``
     heights long) fits inside a field ``aspect`` times wider than tall, centred; ``floor`` is the floor line's height in
     the field (0 at its bottom, 1 at its top). Fixed per settings and shape, never per frame
-    of music. With ``overflow`` the bars keep Spectrum's size and the 3D may leave the field."""
+    of music. With ``overflow`` the bars keep Spectrum's size and the 3D may leave the field; seen from behind they stand
+    higher in it by what an ordinary bar's shadow takes (``EXTRUDED_SHADOW_LIFT``)."""
     lift = EXTRUDED_REFLECTION_SPACE * max(0.0, min(1.0, reflection))
     if overflow:
-        return 1.0, lift
+        if shadow <= 0.0:
+            return 1.0, lift
+        end = extruded_project((0.0, 0.0, -(depth + shadow * EXTRUDED_SHADOW_ORDINARY)), tilt, turn)[1]
+        return 1.0, max(lift, min(extruded_project((0.0, 0.0, 0.0), tilt, turn)[1] - end, EXTRUDED_SHADOW_LIFT))
     corners = [extruded_project((x, y, z), tilt, turn) for x in (-half_span, half_span)
                for y in (0.0, EXTRUDED_CEILING) for z in (-depth, 0.0)]
     corners += [extruded_project(point, tilt, turn)
@@ -256,7 +284,7 @@ uniform float uHeightScale;
 _PROJECTION_GLSL = SCENE3D_ORBIT_GLSL + f"""
 const float EXTRUDED_CEILING = {EXTRUDED_CEILING:.6f};
 const float EXTRUDED_CAMERA = {EXTRUDED_CAMERA:.6f};
-const float EXTRUDED_SHADOW_SPREAD = {EXTRUDED_SHADOW_SPREAD:.6f};
+const float EXTRUDED_SHADOW_SPREAD = {EXTRUDED_SHADOW_SPREAD:.6f}, EXTRUDED_SHADOW_TIP = {EXTRUDED_SHADOW_TIP:.6f};
 const float EXTRUDED_PIVOT = {EXTRUDED_PIVOT:.6f};
 // The shared orbit (scene3d.py), the tilt pivoting about the bars' mid-height, which stays put.
 vec3 extrudedView(vec3 p, vec2 view) {{ return sceneOrbitView(p, view); }}
@@ -321,10 +349,10 @@ void main() {
         // on it stand high now. One face of the box is the strip.
         if (aNormal.y < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
         float solid = height * uShadow.x, reach = uGhostAlpha > 0.0 ? max(peak * uShadow.x, solid) : solid;
-        float soft = EXTRUDED_SHADOW_SPREAD * reach;
+        float soft = EXTRUDED_SHADOW_SPREAD * reach / uShadow.x;
         float aside = (local.x - 0.5) * 2.0 * (uBarGeometry.z + soft + 2.0 / (uField.w * uFit.x));
         world = vec3(uBarGeometry.x + float(index) * uBarGeometry.y + aside, 0.0,
-                     (local.z - 1.0) * (uBarGeometry.w + reach + soft));
+                     (local.z - 1.0) * (uBarGeometry.w + reach * (1.0 + EXTRUDED_SHADOW_TIP)));
         vWorld = vec3(aside, -world.z - uBarGeometry.w, reach);     // beside the bar's middle, behind its back foot
         vSize = vec3(uBarGeometry.z, solid, 0.0);
         vNormal = vec3(0.0, 1.0, 0.0);
@@ -367,7 +395,7 @@ EXTRUDED_FRAGMENT_SOURCE = (
     "uniform sampler2D uBackdropPrevious; // the wallpaper before a change, faded out by uBackdropBlend\n"
     "uniform float uBackdropBlend;\n"
     "uniform vec2 uShadow;      // the cast shadow: its length in bar heights, its strength\n"
-    f"const float EXTRUDED_SHADOW_SPREAD = {EXTRUDED_SHADOW_SPREAD:.6f};\n"
+    f"const float EXTRUDED_SHADOW_SPREAD = {EXTRUDED_SHADOW_SPREAD:.6f}, EXTRUDED_SHADOW_TIP = {EXTRUDED_SHADOW_TIP:.6f};\n"
     f"const float EXTRUDED_SHADOW_FADE = {EXTRUDED_SHADOW_FADE:.6f}, EXTRUDED_SHADOW_GHOST = {EXTRUDED_SHADOW_GHOST:.6f};\n"
     + SCENE3D_GLSL + SCENE3D_ORBIT_GLSL + SRPSS_CONVENTIONS_FRAGMENT_GLSL
     + """
@@ -376,12 +404,12 @@ void main() {
         // How much of the light the bar takes from this point of the floor: sharp at the foot, softer with the way from
         // it. The bars stand side by side, so nothing darkens twice but the hair where two soft edges meet.
         float behind = max(vWorld.y, 0.0), reach = max(vWorld.z, 1e-5);
-        float soft = max(EXTRUDED_SHADOW_SPREAD * min(behind, reach), 0.5 * fwidth(vWorld.x));
+        float soft = max(EXTRUDED_SHADOW_SPREAD * min(behind, reach) / uShadow.x, 0.5 * fwidth(vWorld.x));
         float beside = smoothstep(-soft, soft, vWorld.x + vSize.x) - smoothstep(-soft, soft, vWorld.x - vSize.x);
-        float tip = max(EXTRUDED_SHADOW_SPREAD * reach, 0.5 * fwidth(vWorld.y));
+        float tip = max(EXTRUDED_SHADOW_TIP * reach, 0.5 * fwidth(vWorld.y));
         float along = 1.0 - smoothstep(reach - tip, reach + tip, behind);
         // Past the bar's own height only its ghost stands in the light, and that is see-through.
-        float past = max(EXTRUDED_SHADOW_SPREAD * vSize.y, 0.5 * fwidth(vWorld.y));
+        float past = max(EXTRUDED_SHADOW_TIP * vSize.y, 0.5 * fwidth(vWorld.y));
         if (reach > vSize.y) along *= mix(1.0, EXTRUDED_SHADOW_GHOST * uGhostAlpha, smoothstep(vSize.y - past, vSize.y + past, behind));
         float shade = beside * along * (1.0 - EXTRUDED_SHADOW_FADE * min(behind / reach, 1.0));
         FragColor = vec4(0.0, 0.0, 0.0, clamp(uShadow.y * shade, 0.0, 1.0));

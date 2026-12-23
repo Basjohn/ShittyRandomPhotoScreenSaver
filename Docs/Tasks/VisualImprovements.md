@@ -93,7 +93,15 @@ calm version softened comes halfway back (box A). Boxes 8 and 9 are judged by ho
     should be restored but the smoothness of these ribbons maintained." So: rims as bright and strong as before, no
     stairs; reflections no weaker than before (measured the same in 1 to 8, 10 and 11; Rain Slick's light on the water
     came out weaker and is to come back). Night Drive is shown again before the merge.
-- [ ] **8. Waveform's Smoke Signals: a new design**, written down first, then built.
+- [ ] **8. Waveform's Smoke Signals: a new design**, written down first, then built. *Another builder has it since
+  23 Dec ([where it stands and what to try first](Design/N6_3_Smoke.md#for-the-next-builder)); the version below was
+  refused beside its plate and is not in main.* Each hit leaves a
+  line of smoke in the shape the wave had, a real flow carries it up, and it widens, frays and goes out before the top
+  ([the concept](Design/N6_3_Smoke.md)). In motion (two songs, a pause, idle at 60 frames a second) the picture's light
+  never falls below idle (13.4 L*; playing 14.0 to 41.4, median 25.8), and it moves nine times as much as idle does. A
+  strong hit raises its place by 41.0 L*, nine tenths of it after 311 ms (first design 47.7, 333 ms); of that the smoke
+  alone gives 23.3 L* over 31 % of the picture after 437 ms (32.1 over 19 %, 489 ms). It costs .34 ms at 4K (2595 MHz).
+  Pictures: `waveform/smoke_signals/20261223_motion/`.
 - [ ] **9. Neon Lake's Crescent Gap**: a natural crescent, rays in the moon's colour and mostly from its lit side,
   opaque water that answers the music. *Another builder has it since 23 Dec.*
 
@@ -105,13 +113,23 @@ order:
   16.0 L* in the median (old 21.5, calm 5.2), a strong one by 19.9 (old 26.0), nine tenths of it after 44 ms (22, 176),
   and more on top where it still glows; the voice's colour is whole after 33 ms (11, 130) and shows from its first
   breath; the tracer's light comes in 0.08 s (0.045, 0.16). Pictures: `sphere/light_flicker/20261223_lively_pictures/`.
-- [ ] **B. Sphere fragments: the inward burst is weaker.** Its cubes come from a little further out and carry more of
-  the ball's light; the smallest crumbs go or grow.
+- [~] **B. Sphere fragments: the inward burst is weaker.** Its cubes come from a little further out and carry more of
+  the ball's light; the smallest crumbs go or grow. *Built 23 Dec:* they start 1.6 times as far out, are lit in their
+  own hue and brightest toward the ball, and nothing smaller than half a block is drawn. *Accepted by the lead from the
+  pictures, 23 Dec;* one trip in steps of a tenth of a second (`sphere/fragments/20261223_trip/`) shows the pieces grow
+  in, turn, come down and fall into place without a leap: place, turn and size all end at the block's own.
 - [ ] **C. Menu glyphs: one optical size and weight** (with box 10, *whose builder has it since 23 Dec*): Resume as high
   as Pause, a flat white gear, Images and the two switches' icons larger, the circular arrows heavier.
-- [ ] **D. Extruded Spectrum's shadow shows itself:** see-through tops cast a lighter shadow than the solid bars, or
+- [~] **D. Extruded Spectrum's shadow shows itself:** see-through tops cast a lighter shadow than the solid bars, or
   none; from behind it shows on the glossy floor where the mirror image hides its foot; a preset of its own with a
-  turned view and Distant. Check whether it is cut at the card's edge or only at the test picture's.
+  turned view and Distant. Check whether it is cut at the card's edge or only at the test picture's. *Built 23 Dec:* a
+  ghost's shadow has 0.6 of a bar's strength; the shadow lies over the mirror image; preset 5, Long Shadows, is seen
+  from behind with the shadow running toward the viewer. Only the test picture cut it: with Allow Overflow its target
+  holds all of it up to the window's edge. Kept to the card it is shortened to what fits, and the row gives up 15 % of
+  its size at most (from behind it had shrunk to a strip). *Second look, 23 Dec* (the lead: its tip must be seen, its
+  edges soften with distance, an ordinary front view shows it plainly): its length now follows the view, so from behind
+  an ordinary bar's shadow ends inside the picture and from the front it comes out well above the bars; crisp at the
+  foot, blurred at the tip. Pictures: `extruded_spectrum/cast_shadow/20261223_second_look/`.
 
 Added by the lead on 22 Dec from the Visual Auditor's findings, low priority, after the boxes above:
 

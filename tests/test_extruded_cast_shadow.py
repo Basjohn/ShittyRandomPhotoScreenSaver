@@ -8,8 +8,9 @@ import numpy as np
 import pytest
 
 from rendering.gl_programs.extruded_spectrum_program import (
-    EXTRUDED_CEILING, EXTRUDED_MAX_TILT, EXTRUDED_MAX_TURN, EXTRUDED_SHADOW_LENGTHS, extruded_fit, extruded_footprint,
-    extruded_height, extruded_project, extruded_reach, extruded_shadow_corners, extruded_shadow_kept)
+    EXTRUDED_CEILING, EXTRUDED_MAX_TILT, EXTRUDED_MAX_TURN, EXTRUDED_SHADOW_LOOKS,
+    extruded_fit, extruded_footprint, extruded_height, extruded_project, extruded_reach, extruded_shadow_corners,
+    extruded_shadow_kept, extruded_shadow_length)
 from tests.test_qtquick_extruded_spectrum import H, W, _snapshot, _with_bar_alpha
 
 _VIEWS = [(tilt * EXTRUDED_MAX_TILT, turn * EXTRUDED_MAX_TURN)
@@ -29,16 +30,42 @@ def test_it_lies_on_the_floor_from_the_foot_back_and_grows_with_the_bar():
         assert behind > max(before, 1.9 * height)
         before = behind
     assert extruded_shadow_corners(-0.05, 0.05, 0.9, depth, 0.0) == []
-    assert EXTRUDED_SHADOW_LENGTHS["Nearby"] < EXTRUDED_SHADOW_LENGTHS["Distant"]
+    for view in _VIEWS:                                          # (level, both are as long as a shadow gets)
+        near, distant = (extruded_shadow_length(EXTRUDED_SHADOW_LOOKS[reach], *view) for reach in ("Nearby", "Distant"))
+        assert near < distant or (view[0] < 0.1 and near == distant)
 
 
-@pytest.mark.parametrize("length", sorted(EXTRUDED_SHADOW_LENGTHS.values()))
-def test_the_target_the_edit_frame_and_the_fitted_scene_hold_it_from_every_side(length):
+def _ends(height, tilt, turn, reach="Distant", depth=0.1):
+    """Where in the field (0 its foot, 1 its top) the shadow of a bar ``height`` high ends, and the bar's own top."""
+    tilt, turn = tilt * EXTRUDED_MAX_TILT, turn * EXTRUDED_MAX_TURN
+    length = extruded_shadow_length(EXTRUDED_SHADOW_LOOKS[reach], tilt, turn)
+    scale, floor = extruded_fit(1.6, depth, tilt, 0.25, 3.3, turn, True, length)
+    end, front, back = (floor + scale * extruded_project(point, tilt, turn)[1] for point in (
+        (0.0, 0.0, -(depth + length * height)), (0.0, height, 0.0), (0.0, height, -depth)))
+    return end, max(front, back)
+
+
+@pytest.mark.parametrize("tilt", (0.18, 0.2222, 0.35, 0.5))
+def test_an_ordinary_bars_shadow_ends_in_sight_from_the_front_and_from_behind(tilt):
+    """23 Dec 2026: at one length for every view it hid behind its bar from the front and ran out of the window from
+    behind, so nothing in it moved with the music."""
+    for turn in (0.0, -0.1, 0.1):
+        end, top = _ends(0.4, tilt, turn)
+        assert top + 0.15 < end < 1.0                            # it comes out above its bar, inside the field
+    for turn in (1.0, -0.9, 0.9):
+        assert _ends(0.4, tilt, turn)[0] > -0.15                 # it ends at the field's foot or just past it
+        assert _ends(0.95, tilt, turn)[0] < -0.2                 # and only a loud one runs on
+        assert _ends(0.2, tilt, turn)[0] > _ends(0.4, tilt, turn)[0] + 0.1
+
+
+@pytest.mark.parametrize("looks", sorted(EXTRUDED_SHADOW_LOOKS.values()))
+def test_the_target_the_edit_frame_and_the_fitted_scene_hold_it_from_every_side(looks):
     field, centre, half_span, depth = (0.0, 0.0, 640.0, 220.0), 320.0, 1.3, 0.12
     levels, peaks, first, step, half_width = (0.25, 0.7, 0.48, 0.3), (0.6, 0.8, 0.48, 0.9), -1.2, 0.8, 0.055
     outgrown = 0
     for tilt, turn in _VIEWS:
-        fit = extruded_fit(half_span, depth, tilt, 0.0, field[2] / field[3], turn, True)
+        length = extruded_shadow_length(looks, tilt, turn)
+        fit = extruded_fit(half_span, depth, tilt, 0.0, field[2] / field[3], turn, True, length)
         args = (field, centre, half_span, depth, tilt, turn, fit, 0.0)
         reach, without = extruded_reach(*args, length), extruded_reach(*args)
         edit = extruded_footprint(field, centre, first, step, half_width, depth, tilt, turn, fit, levels, peaks, 1.0,

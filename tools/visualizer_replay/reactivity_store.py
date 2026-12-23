@@ -383,11 +383,12 @@ def _es_variants() -> dict[tuple, str]:
     detail = scene3d_detail(CANONICAL_DETAIL)
     tier = scene_samples(detail)
     samples = sorted({tier, min(1, tier)})                  # Smooth Edges on and off (8 Dec: no factor)
-    return {(sample, bars, reflection, ghost):
+    return {(sample, bars, reflection, ghost, shadow):
             ('transparent negative: no material draw' if bars is None and not reflection and not ghost else
-             f'{bars or "no base bars"}; reflection {reflection}; ghost {ghost}')
-            for sample, bars, reflection, ghost in product(samples, ('opaque', 'translucent', None),
-                                                           (False, True), (False, True))}
+             f'{bars or "no base bars"}; reflection {reflection}; ghost {ghost}; cast shadow {shadow}')
+            for sample, bars, reflection, ghost, shadow in product(samples, ('opaque', 'translucent', None),
+                                                                   (False, True), (False, True), (False, True))
+            if bars is not None or not shadow}                  # bars that do not show cast none
 
 
 def _es_variant_of_configuration(configuration) -> tuple:
@@ -409,7 +410,8 @@ def _es_variant_of_configuration(configuration) -> tuple:
         source = configuration.visualizer
         if parameters['scene3d_detail'] != configuration.presentation.scene3d_detail:
             raise ValueError('quality changed')
-        for key in ('extruded_spectrum_smooth_edges', 'extruded_spectrum_colouring', 'extruded_spectrum_reflection'):
+        for key in ('extruded_spectrum_smooth_edges', 'extruded_spectrum_colouring', 'extruded_spectrum_reflection',
+                    'extruded_spectrum_shadow_enabled', 'extruded_spectrum_shadow_strength'):
             if parameters[key] != source[key]:
                 raise ValueError(f'{key} changed')
         for suffix in ('ghosting_enabled', 'ghost_alpha'):
@@ -540,7 +542,8 @@ def _neon_switches(variant: tuple) -> tuple:
 
 
 def _es_switches(variant: tuple) -> tuple:
-    """Extruded Spectrum's program tuple as its four switches (samples carry Smooth Edges), bar fill, reflection, ghost."""
+    """Extruded Spectrum's program tuple as its five switches: the samples (Smooth Edges), bar fill, reflection, ghost,
+    cast shadow."""
     return tuple(variant)
 
 
@@ -586,7 +589,7 @@ def uncovered_variants(mode: str) -> list[str]:
 
 def _switch_names(mode: str) -> tuple[str, ...]:
     return {"shockwave_grid": ("glow", "sky", "celestial", "marks", "lines", "reflection", "terrain delta", "rain"),
-            "extruded_spectrum": ("smooth edges (samples)", "bar fill", "reflection", "ghost")}[mode]
+            "extruded_spectrum": ("smooth edges (samples)", "bar fill", "reflection", "ghost", "cast shadow")}[mode]
 
 
 #: The acceptance P backend; routine OpenGL proof is retired for the new material.

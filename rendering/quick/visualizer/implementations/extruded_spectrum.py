@@ -19,11 +19,12 @@ from rendering.gl_programs.extruded_spectrum_program import (
     EXTRUDED_MAX_DEPTH,
     EXTRUDED_MAX_TILT,
     EXTRUDED_MAX_TURN,
-    EXTRUDED_SHADOW_LENGTHS,
+    EXTRUDED_SHADOW_LOOKS,
     extruded_fit,
     extruded_fullscreen_fit,
     extruded_reach,
     extruded_shadow_kept,
+    extruded_shadow_length,
 )
 from rendering.gl_programs.scene3d import scene3d_detail, scene_samples
 from rendering.quick.scene3d.frame import reach_item_frame
@@ -48,12 +49,14 @@ def extruded_quality(parameters) -> tuple[int, float]:
 
 
 def extruded_shadow(parameters) -> tuple[float, float]:
-    """The cast shadow's (length in bar heights, strength): (0, 0) where none is drawn."""
+    """The cast shadow's (length in bar heights as the view asks, strength): (0, 0) where none is drawn."""
     strength = max(0.0, min(1.0, float(parameter(parameters, "extruded_spectrum_shadow_strength"))))
     if not EXTRUDED_CAST_SHADOW_AVAILABLE or strength <= 0.0 or not bool(
             parameter(parameters, "extruded_spectrum_shadow_enabled")):
         return 0.0, 0.0
-    return EXTRUDED_SHADOW_LENGTHS[str(parameter(parameters, "extruded_spectrum_shadow_reach"))], strength
+    return extruded_shadow_length(EXTRUDED_SHADOW_LOOKS[str(parameter(parameters, "extruded_spectrum_shadow_reach"))],
+                                  EXTRUDED_MAX_TILT * float(parameter(parameters, "extruded_spectrum_tilt")),
+                                  EXTRUDED_MAX_TURN * float(parameter(parameters, "extruded_spectrum_turn"))), strength
 
 
 def extruded_bar_records(levels, peaks, count: int, order=None) -> bytes:

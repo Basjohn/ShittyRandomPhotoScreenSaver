@@ -31,7 +31,8 @@ def test_named_settings_reach_every_high_tuple_through_actual_capture_and_builde
     tier = scene_samples(scene3d_detail(configuration.presentation.scene3d_detail))
     expected = (tier if edge['extruded_spectrum_smooth_edges'] else min(1, tier),
                 {255: 'opaque', 128: 'translucent', 0: None}[alpha],
-                edge['extruded_spectrum_reflection'] > 0, edge['extruded_spectrum_ghosting_enabled'])
+                edge['extruded_spectrum_reflection'] > 0, edge['extruded_spectrum_ghosting_enabled'],
+                edge['extruded_spectrum_shadow_enabled'])
     actual = store._es_variant_of_configuration(configuration)
     assert actual == expected and actual in store._es_variants()
     built = program.program(actual)
@@ -45,23 +46,23 @@ def test_named_settings_reach_every_high_tuple_through_actual_capture_and_builde
 
 def _pairs(variants):
     from itertools import combinations
-    return {(i, v[i], j, v[j]) for v in variants for i, j in combinations(range(4), 2)}
+    return {(i, v[i], j, v[j]) for v in variants for i, j in combinations(range(len(v)), 2)}
 
 
-def test_all_twenty_four_classes_stay_reachable_and_the_branch_set_is_pairwise(monkeypatch):
+def test_all_forty_classes_stay_reachable_and_the_branch_set_is_pairwise(monkeypatch):
     from rendering.native import extruded_spectrum_program as program
 
     every = store._es_variants()
     full = settings._es_edges(True)
-    assert len(every) == len(full) == 24 and len(RUNS) == 6
+    assert len(every) == len(full) == 40 and len(RUNS) < 12
     monkeypatch.setitem(settings.SETTING_EDGES, MODE, full)    # reachability is proved over the whole product
     assert {store._es_variant_of_configuration(settings.resolved_configuration(MODE, run)) for run in full} == set(every)
     monkeypatch.undo()
     negatives = {variant for variant in every if not program.pass_names(variant)}
     assert len(negatives) == 2
-    assert all(variant[1:] == (None, False, False) for variant in negatives)
+    assert all(not any(variant[1:]) for variant in negatives)
     assert all('negative' in every[variant] for variant in negatives)
-    assert len(set(every) - negatives) == 22
+    assert len(set(every) - negatives) == 38
     material = store._es_material_variants()
     assert set(store._es_skipped_variants()) == negatives
     assert set(material).isdisjoint(negatives) and set(material) | negatives == set(every)
@@ -160,20 +161,26 @@ def test_spectral_edges_override_transparent_border_and_effects_have_independent
                        extruded_spectrum_colouring='Bar Colours', extruded_spectrum_reflection=0.0,
                        extruded_spectrum_ghosting_enabled=False, extruded_spectrum_ghost_alpha=1.0)
     empty = store._es_variant_of_configuration(_configuration(**transparent))
-    assert empty[1:] == (None, False, False)
+    assert empty[1:] == (None, False, False, False)
+    shadowed = {'extruded_spectrum_shadow_enabled': True, 'extruded_spectrum_shadow_strength': 1.0}
+    assert store._es_variant_of_configuration(_configuration(**transparent, **shadowed)) == empty   # nothing shows, none cast
     edges = store._es_variant_of_configuration(_configuration(**{**transparent,
         'extruded_spectrum_colouring': 'Spectral Edges'}))
-    assert edges[1:] == ('translucent', False, False)
+    assert edges[1:] == ('translucent', False, False, False)
+    cast = {**transparent, **shadowed, 'extruded_spectrum_colouring': 'Spectral Edges'}
+    assert store._es_variant_of_configuration(_configuration(**cast))[1:] == ('translucent', False, False, True)
+    assert store._es_variant_of_configuration(_configuration(**{**cast,
+        'extruded_spectrum_shadow_strength': 0.0})) == edges
     reflection = store._es_variant_of_configuration(_configuration(**{**transparent,
         'extruded_spectrum_reflection': .25}))
-    assert reflection[1:] == (None, True, False)
+    assert reflection[1:] == (None, True, False, False)
     enabled = {**transparent, 'extruded_spectrum_ghosting_enabled': True}
-    assert store._es_variant_of_configuration(_configuration(**enabled))[1:] == (None, False, True)
+    assert store._es_variant_of_configuration(_configuration(**enabled))[1:] == (None, False, True, False)
     assert store._es_variant_of_configuration(_configuration(**{**enabled,
-        'extruded_spectrum_ghost_alpha': 0.0}))[1:] == (None, False, False)
+        'extruded_spectrum_ghost_alpha': 0.0}))[1:] == (None, False, False, False)
 
 
-@pytest.mark.parametrize('damage', ['style', 'setting', 'quality', 'ghost'])
+@pytest.mark.parametrize('damage', ['style', 'setting', 'quality', 'ghost', 'shadow'])
 def test_lost_presentation_or_logical_projection_refuses_instead_of_selecting_defaults(monkeypatch, damage):
     from widgets.spotify_visualizer import config_applier
 
@@ -190,6 +197,8 @@ def test_lost_presentation_or_logical_projection_refuses_instead_of_selecting_de
             state._extruded_spectrum_smooth_edges = True
         elif damage == 'quality':
             state._scene3d_detail = 'Performance'
+        elif damage == 'shadow':
+            state._extruded_spectrum_shadow_enabled = True
         else:
             host._spectrum_ghosting_enabled = False
         return host
