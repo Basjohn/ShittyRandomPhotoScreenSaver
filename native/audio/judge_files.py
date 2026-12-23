@@ -28,6 +28,7 @@ class File:
     judge: str        # "same": as FFmpeg and as the original; "like": as FFmpeg; or the lossy format, see TOLERANCES there
     sha256: str = ""  # of what a lossless file must give, as the core holds it
     frames: int = -1  # the original's length, where a lossy file tells it
+    rate: int = 0     # of the original, where the encoder may have chosen another one
 
 
 @dataclass

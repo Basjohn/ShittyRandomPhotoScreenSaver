@@ -843,7 +843,7 @@
     "name": "aac: damage that looks like another kind",
     "file": "src/codecs/aac/aac_codec.cpp",
     "code": "        if (opened_ && reason.fault == Fault::Unsupported) //",
-    "without": "return otherKind();",
+    "without": "        if (false) //",
     "test": "aac_other_kinds_of_it_are_refused_in_words"
   },
   {
@@ -857,7 +857,7 @@
     "name": "aac: something left over is damage",
     "file": "src/codecs/aac/aac_codec.cpp",
     "code": "return whole || !exact_ ? Reason {} : damagedHere();",
-    "without": "return {};",
+    "without": "return whole || true ? Reason {} : damagedHere();",
     "test": "aac_a_packet_that_does_not_end_where_its_sound_ends_is_damaged"
   },
   {

@@ -171,8 +171,9 @@ def compared(file: judge_files.File, mine: Unpacked, other: Unpacked) -> dict:
     if mine.told not in (-1, len(mine.data)):
         wrong.append(f"{mine.told} frames were promised")
     # FFmpeg takes off what an encoder put in front, but not always what it put behind.
-    if file.frames >= 0 and len(mine.data) != file.frames:
-        wrong.append(f"{len(mine.data)} frames, the original {file.frames}")
+    original = round(file.frames * mine.rate / (file.rate or mine.rate))
+    if file.frames >= 0 and len(mine.data) != original:
+        wrong.append(f"{len(mine.data)} frames, the original {original}")
     if len(mine.data) > len(other.data) or (file.frames < 0 and len(mine.data) != len(other.data)):
         wrong.append(f"{len(mine.data)} frames, FFmpeg {len(other.data)}")
     if file.sha256 and hashlib.sha256(mine.data.tobytes()).hexdigest() != file.sha256:
@@ -211,6 +212,11 @@ def compared(file: judge_files.File, mine: Unpacked, other: Unpacked) -> dict:
     return figures
 
 
+def kind_of(file: judge_files.File) -> str:
+    """What is compared with FFmpeg in the same way is one kind."""
+    return "same" if file.judge == "like" else file.judge
+
+
 def unnoticed(file: judge_files.File, mine: Unpacked, other: Unpacked) -> list[str]:
     """What the judge would let pass, were the core's sound spoiled so. Must be nothing."""
     data = mine.data
@@ -222,11 +228,17 @@ def unnoticed(file: judge_files.File, mine: Unpacked, other: Unpacked) -> list[s
                "one percent quieter": replace(mine, data=(data * 0.99).astype(data.dtype)),
                "another speaker": replace(mine, layout=mine.layout ^ 0x600),
                "another rate": replace(mine, rate=mine.rate + 1),
-               "one sample wrong": replace(mine, data=one),
-               "left and right changed": replace(mine, data=data[:, [1, 0, *range(2, data.shape[1])]])}
+               "one sample wrong": replace(mine, data=one)}
+    if data.shape[1] > 1:
+        spoiled["left and right changed"] = replace(mine, data=data[:, [1, 0, *range(2, data.shape[1])]])
     if mine.noise is not None:  # the mean of two noises is 3 dB quieter than each, and all the rest is as it was
         spoiled["its noise too quiet"] = replace(mine, data=(data - mine.noise / 2).astype(data.dtype))
-    return [name for name, bad in spoiled.items() if not compared(file, bad, other)["wrong"]]
+    # By FFmpeg alone, as where the original is not known; and by the original alone, where FFmpeg errs in the same way.
+    alone = replace(file, sha256="")
+    missed = [name for name, bad in spoiled.items() if not compared(alone, bad, other)["wrong"]]
+    if file.sha256 and not compared(file, replace(mine, data=one), replace(other, data=one))["wrong"]:
+        missed.append("one sample wrong in both")
+    return missed
 
 
 def main() -> int:
@@ -245,7 +257,8 @@ def main() -> int:
         kept = json.loads((KEPT / "apple.json").read_text(encoding="utf-8"))
         maker.versions["Apple"] = kept["system"]
         maker.files += [judge_files.File(name, KEPT / name, about["encoder"], about["judge"], about.get("sha256", ""),
-                                         about["frames"] if about["judge"] == "aac" and name.endswith(".m4a") else -1)
+                                         about["frames"] if about["judge"] == "aac" and name.endswith(".m4a") else -1,
+                                         about["rate"])
                         for name, about in kept["files"].items() if args.only in name]
     results: dict[str, dict] = {}
     spoiled: dict[str, list[str]] = {}
@@ -266,8 +279,10 @@ def main() -> int:
             figures = compared(file, mine, other)
             if opus and not other.speech and (verdict := opus_quality(compare, mine.data, theirs(file.path).data, scratch)):
                 figures["wrong"].append(verdict)
-            kind = file.judge + (" with noise" if mine.noise is not None else "")
-            if not figures["wrong"] and other.layout and mine.data.shape[1] > 1 and kind not in spoiled:
+            kind = "aac with noise" if mine.noise is not None else kind_of(file)
+            fit = mine.data.shape[1] > 1 if mine.noise is None else "louder" in figures
+            fit = fit and (kind != "same" or bool(file.sha256))
+            if not figures["wrong"] and other.layout and fit and kind not in spoiled:
                 spoiled[kind] = unnoticed(file, mine, other)
                 figures["wrong"] += [f"the judge would not notice: {name}" for name in spoiled[kind]]
         except (OSError, ValueError, KeyError, av.error.FFmpegError) as exc:
@@ -280,7 +295,7 @@ def main() -> int:
     for problem in maker.problems:
         print(f"NOT MADE  {problem}", flush=True)
     good = sum(not figures["wrong"] for figures in results.values())
-    unproven = set() if args.only else ({file.judge for file in maker.files} | {"aac with noise"}) - REFUSED - set(spoiled)
+    unproven = set() if args.only else ({kind_of(file) for file in maker.files} | {"aac with noise"}) - REFUSED - set(spoiled)
     if unproven:
         print(f"NOT SHOWN  that the judge notices faults in {sorted(unproven)}")
     ok = bool(results) and good == len(results) and not maker.problems and not unproven

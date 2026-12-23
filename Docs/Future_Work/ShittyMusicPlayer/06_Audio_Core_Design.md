@@ -420,7 +420,7 @@ The user has one of two wishes: "follow the system" or "this device".
   files whose original we do not have: odd encoders, old versions, damaged headers. For MP3, Vorbis and Opus each
   format's tolerance is written down with its source (table below), and gain, delay, padding and length are compared as
   well. AAC is judged in the same way. The judge itself is judged: it must notice a file of each kind that was spoiled
-  in seven small ways.
+  in small ways, one sample among them, by FFmpeg alone. Where the original is known, that alone must do as well.
 - **"We should have each format"** (operator, 23 Dec): on top of the computed signals, every format gets a varied set
   from several independent encoders and their old versions, made by us from music-like sound that we compute or that is
   clearly CC0. AAC and ALAC also come from Apple's encoder, which a GitHub macOS runner has
@@ -444,7 +444,7 @@ How far two correct decoders may be apart, full scale being 1 (one step of 16 bi
 | Vorbis | 0.00000012, 0.00000095 | nobody publishes one; rounding of 32 bit floats, one and eight steps of 24 bit sound | 0.000000035, 0.00000039 |
 | Opus | as Vorbis | the same reasoning, against FFmpeg's libopus decoder, another version than ours | 0.000000019, 0.0000003 |
 | AAC | as Vorbis | the same reasoning | 0.000000021, 0.00000043 |
-| AAC where it is noise | in any band of 1 kHz and any half second at most 20 dB further from us than we are from ourselves with other noise; all noise together within 0.5 dB | computed noise in our own trial came to 7 dB and 0.1 dB: some bands hold noise for one packet only, a handful of random numbers | first run owed |
+| AAC where it is noise | in any band of 1 kHz and any half second at most 20 dB further from us than we are from ourselves with other noise; all noise together within 0.5 dB | computed noise in our own trial came to 7 dB and 0.1 dB: some bands hold noise for one packet only, a handful of random numbers | 17.2 dB, 0.19 dB |
 
 - **Opus has a third opinion.** FFmpeg's own Opus decoder shares no line with libopus. RFC 6716 (4.2.9) lets each
   decoder choose how speech is turned into 48 kHz, and FFmpeg chose another filter, so its samples differ there and both
