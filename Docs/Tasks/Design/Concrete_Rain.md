@@ -150,6 +150,32 @@ operator's bar for it (22 Dec):
   music could sing it up again. `Lamp.gives` is what each gave in ordinary music when the look was approved, and nothing
   that is heard reaches it (`test_a_lamp_gives_its_whole_light_whatever_plays_and_sparks_only_come_on_top`). Sparks come
   on top of it, in few pixels, never on the walls or the ground.
+- **A voice turns up the lit windows** (operator, 23 Dec: "increase Window brightness by up to 40% based on vocal ...
+  Fast attack, moderately slow decay"; the "distant ones ... up to 20%"). They never give less than the approved light.
+  What a window throws goes with it: the wall round it, its column in the water, the alley's glow. At the top the
+  picture shows 1.42 times the light at the corner and 1.44 in the alley, 1.17 to 1.21 in the other windows (the one
+  beside the alley's door, nearly white already, 1.07), and 1.00 on lamps, road and water. Who stands in a window stays
+  as dark.
+- **The windows sing, they are not just brighter while a song plays** (operator, the same day, of the first answer:
+  "very small swings from music which would be low reactivity no?"). The first one had a wide scale and a slow fall over
+  a voice's drive that jumps from tick to tick, so it held the peaks. Now the middle of the last .12 s counts, which a
+  drum (one tick in that range) does not move; a fixed scale from .25 to .75; four tenths of it by how far the voice
+  stands above what it rose from; the last quarter ever slower; .04 s up, .25 s down (`WINDOW_HEARS`, `WINDOW_SCALE`,
+  `WINDOW_RISES`, `WINDOW_FOLLOW`). Measured over a minute each of ten songs, before and now:
+
+  | The main window's light | Before | Now |
+  |---|---|---|
+  | Moves within two seconds, median of each song | 10 to 19 % | 17 to 28 % |
+  | The same, a tenth of the time over | 15 to 28 % | 24 to 35 % |
+  | Median level over its light at rest | 1.20 to 1.33 | 1.13 to 1.29 |
+  | A bare drum, twice a second | 1.11 to 1.28 | 1.00 |
+  | Above .95 of its top | never | .7 % of the time, 5 % in the densest song |
+
+  It comes and goes by a tenth at most three times a second; a fall of .20 s made that four. Dense songs move it least,
+  most likely because guitars lie in the voice's range too. **The two fifths are light, not what the eye counts:** at
+  its top the corner's window has 1.39 times the light, 1.24 times the screen's values and 1.15 times the lightness, so
+  a move of 26 % in light is one of 17 % on the screen. Whoever wants more raises `Street.window`, the depth, not the
+  rule.
 - **Nothing stands at its top.** In the alley's loudest passage the middle of the picture is 1.7 times as light as at
   rest. Of what is added there, 76 % is falling rain lit by the lamp, 20 % the haze that comes with it, 5 % sparks; the
   lamp itself adds nothing and no pixel of it is at the display's top, so a spark still doubles its core.
@@ -188,6 +214,11 @@ offscreen tests beside it):**
   the corner 1.91 and 2.30 at rest, 2.62 and 2.37 in the loudest passage; the alley 1.85 and 1.86, 2.29 and 2.40.
   The lower pass of each is the table's figure; the corner's other pass is .25 to .4 dearer, in the water or the
   falling rain by turns, most likely the shared card. Not repeated on an idle one.
+
+  With the operator's four corrections (sparks, windows, waves, leaves; 23 Dec, same tool, back to back with main's
+  code, other work holding the card at 40 to 85 %, so every figure is dearer than the table's and only the difference
+  counts): the corner 4.4 and 4.6 ms at rest against main's 5.0, 5.6 and 5.7 in the loudest passage against 5.7; the
+  alley 2.4 against 2.4, 3.0 and 2.7 against 2.7 and 2.9. No added cost is seen; under .3 ms would not be.
 
 - **A step of the street on top of that frame** (32 rows at 4K, median, one in twenty, most): the corner 4.2, 7.0 and
   8.5 ms, the alley 2.3, 4.5 and 5.8. In the alley half the rows cost .64 of a step; in the corner .84: most likely a
@@ -330,8 +361,8 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
      picture is the approved one.
   2. **The first compile takes a driver 32 s** (22 Dec, cold cache), 16 s each for `street.comp` and `mirror.comp`:
      marching and materials in passes of their own. Preparing shaders ahead, with a visible step, is
-     [planned](../QoL.md) on top of it; the shader file that only grows ([side defect](../SideDefects.md)) is cured with
-     it.
+     [planned](../QoL.md) on top of it. It delays the first picture and freezes nothing since ABI 88
+     ([R-312](../../Historical_Bugs/R-312_A_Layout_Load_During_A_Heavy_Compile_Froze_Or_Ended_The_Saver.md)).
 - [ ] 6c. **The alley** (Preset 2), same bar, `[~]`. **The operator, 22 Dec:** first "quite a bit of oversharpening ...
       aggressive lights where slightly softer ones would do. Remember it's a dark oppressive scene not a disco"; then
       "some of our areas are genuinely better than the mock now but continue until you are satisfied that our overall
@@ -374,13 +405,18 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
   [above](#what-the-music-does); this is what binds a later change:
   - **Light.** Every part of the picture is at least as light as at rest, whatever plays (the least any ninth of it
     falls to is .97, over three songs and a pause); the kept light of walls and ground takes no part in the music.
-    Sparks are three thin rays in the lamp and its own facets in the column (`STAR`, `GLINTS`), never the whole column:
-    that beat with a third of the picture. No lamp, and no lamps that stand together (`Street.together`), spark more
-    than three times a second. A far lamp is seen a little beside its place through falling water, and its spark goes
-    with it (`swims`).
+    Sparks are a soft glow over the lamp and soft facets in its own column (`HEART`, `GLOW`, `GLINTS`), never the whole
+    column: that beat with a third of the picture. They were thin rays until the operator saw them live ("should be
+    softened, pulses kept"; 23 Dec), and go out a fifth slower since. No lamp, and no lamps that stand together
+    (`Street.together`), spark more than three times a second. A far lamp is seen a little beside its place through
+    falling water, and its spark goes with it (`swims`).
   - **Waves.** One history in the record (`u_heard`: 64 samples of height, bend and stir, 36 ms apart) and one function
     of place that reads it (`heardAge`, `heardSlope`), in place of numbered waves. A front's way is uneven across it
-    (`SLANT`), so a column snakes and stays whole and never breaks into stacked bars; a wave leaves nearly half of what
+    (`SLANT`), so a column snakes and stays whole and never breaks into stacked bars. At the corner no two fronts share
+    a line since the live test ("always following a uniform shape? They feel a little forced"; `heardWave`): what was
+    heard together runs in a line of its own, bowed, slanting or broken in two, sooner or later; a weak hit takes a part
+    of the street, a strong one all of it. How much the road moves is as before, and along stone all run as the kerb
+    takes them; a wave leaves nearly half of what
     a column shows without it (`WAVE_KEEPS`) and shows at most about twice of it (`WAVE_LIFTS`); its sides carry the
     water's small ripples (`RIDES`), or they are flat grey sheets. Before a broad, low and far light, the alley's
     door, a wave leans only so far as that light reaches (`gentle`): it had turned past it and cut its column into
@@ -404,6 +440,11 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
     without a jump. One curve says what Rain means, and zero is dry air until music brings rain (`rain_hard`). The
     grate's steam is a few thin wisps out of its slots, soft at both sides and thinner towards their ends, and a plume
     only while music plays. Foam stands at the kerb only where water comes over it, so none at rest.
+  - **Leaves.** At the corner every third leaf in the air crosses the whole view and never lands, high or low, two to
+    eight metres off, tumbling, and the others fly a third farther before they come down (operator, 23 Dec: they
+    "should sometimes float across the view without landing, current landing behaviour is good"; `PASSES`). Most of them
+    were too small and dark to be seen without being told, so they came nearer and are as large as those that land. At
+    rest fewer than half of those pass, and slower.
   - **Playing is seen within the first second or two**: denser, longer, faster rain, the pipe, the first waves.
   - **Proof.** Over recorded songs, a pause, idle and the change to playing, both presets. The runtime hears every tick
     of a recording, 90 a second as in the app, whatever the film's rate (`tools/labs/concrete_rain/songs.py`): fed 60 a
@@ -418,7 +459,11 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
     save only .7 ms of that and take twice the time, so the step is as it was. Most of a step does not depend on its
     rows, likely a few rays that march very long; that is for [6e](#order-of-work), which changes that text anyway. Not
     checked: the frame rate live.
-  - Left: the operator's own eyes on a build, the live check, and [what the audit left
+  - **The operator's live test** (23 Dec): "Waves and splashes are very good", and six corrections, all built `[~]`: the
+    view that turned dark (6d), softer sparks, waves with a line of their own and leaves that pass (each above), and the
+    [windows that follow the voice](#what-the-music-does). Evidence: `live_faults/20261223_turned_camera`,
+    `music/20261223_samesea_b`.
+  - Left: the operator's own eyes on those, the live check, and [what the audit left
     open](Concrete_Rain_Handover.md#left-open).
 - [ ] 7. **All round and above**, then more presets (neon side street, blue hour), the live check. Registration,
   Settings, Studio and two presets (Amber Night, Back Alley) are in.

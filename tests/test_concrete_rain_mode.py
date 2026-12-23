@@ -67,7 +67,7 @@ def test_the_weather_does_not_depend_on_the_frame_rate():
         return last
 
     slow, fast = after(30, 2.0), after(90, 2.0)
-    for name in ("time", "weather", "fall", "heard", "passage", "stir", "voice", "runoff", "surge", "glitter"):
+    for name in ("time", "weather", "fall", "heard", "passage", "stir", "voice", "window", "runoff", "surge", "glitter"):
         assert getattr(slow, name) == pytest.approx(getattr(fast, name), abs=0.02), name
     assert slow.past_age == pytest.approx(fast.past_age) and slow.past == pytest.approx(fast.past, abs=0.12)
     assert slow.strikes == pytest.approx(fast.strikes)
@@ -88,7 +88,7 @@ def test_a_lamp_gives_its_whole_light_whatever_plays_and_sparks_only_come_on_top
 
         steady, dark = light(heard=0.0)
         assert min(steady) > 0.0 and set(dark) == {0.0}
-        for heard in (dict(passage=0.0), dict(passage=0.4, voice=1.0, surge=1.0, stir=1.0), dict(passage=1.0, glitter=1.0, flares=(0.5,) * LAMPS)):
+        for heard in (dict(passage=0.0), dict(passage=0.4, voice=1.0, window=1.0, surge=1.0, stir=1.0), dict(passage=1.0, glitter=1.0, flares=(0.5,) * LAMPS)):
             now, sparks = light(heard=1.0, **heard)
             assert now == steady and min(sparks) >= 0.0, (name, heard)
         assert set(light(heard=1.0, flares=(0.5,) * LAMPS)[1]) == {0.5}                    # control: a spark does get there
@@ -286,6 +286,22 @@ def test_the_road_holds_what_was_heard_in_its_order_and_only_moves_it_on():
     assert max(seen[-1].past[0::3]) < 0.01                                                 # silence is flat water
 
 
+def test_a_wave_keeps_how_strong_its_hit_was_all_the_way_down_the_road():
+    runtime, seen = _runtime(), []
+    for frame in range(90 * 3):
+        now = frame / 90.0
+        onsets, bands = ((_hit(1, 1.0),), None) if frame == 90 else ((_hit(2, 2.0),), (0.42, 0.3, 0.2)) if frame == 180 else ((), None)
+        seen.append(_step(runtime, now, onsets=onsets, bands=bands or ((0.3, 0.2, 0.1) if not onsets else None)))
+
+    def strong(snapshot, heard_at):
+        return snapshot.waves[round((snapshot.time - heard_at - snapshot.past_age) / HEARD_STEP)]
+
+    start = seen[90].time
+    first, second = strong(seen[225], start), strong(seen[225], start + 1.0)
+    assert first > second + 0.1 > strong(seen[225], start + 0.9) + 0.1                      # the hard hit's, the soft one's, and what lies between
+    assert (strong(seen[260], start), strong(seen[260], start + 1.0)) == pytest.approx((first, second))
+
+
 def test_a_voice_bends_the_road_and_each_syllable_the_other_way():
     def bends(voice, seconds=2.0, **silent):
         runtime = _runtime()
@@ -299,6 +315,26 @@ def test_a_voice_bends_the_road_and_each_syllable_the_other_way():
     assert min(spoken) < -0.2 and max(spoken) > 0.2
     assert max(map(abs, bends(lambda t: 0.3 if t >= 0.4 else 0.0))) < max(map(abs, held))   # softer, less
     assert set(bends(lambda t: 0.7, playing=False)) == {0.0} == set(bends(lambda t: 0.0))
+
+
+def test_the_windows_sing_with_a_voice_and_no_drum_moves_them_and_they_never_stand_at_their_top():
+    def windows(voice, seconds=4.0, **silent):
+        runtime = _runtime()
+        return [_step(runtime, frame / 90.0, voice=voice(frame / 90.0), **silent).window for frame in range(int(seconds * 90))]
+
+    # A drum is in the voice's range for a moment, over what goes on there, and is not sung.
+    assert max(windows(lambda t: 0.9 if 0.2 <= t % 0.4 < 0.24 else 0.2)[90:]) < 0.05
+    sung = windows(lambda t: 0.8 if 1.0 <= t < 2.0 else 0.0)
+    assert set(sung[:90]) == {0.0} and sung[90 + 13] > 0.7 * max(sung) > 0.4                # nobody sings: their own light; a syllable's first half: there
+    assert sung[180 + 9] > 0.6 * max(sung) and sung[-1] < 0.02                              # the breath between two syllables is no blink, and it does end
+    held = [windows(lambda t: level)[-1] for level in (0.3, 0.4, 0.5, 0.65, 0.8, 0.9, 1.0)]
+    assert all(b - a > 0.015 for a, b in zip(held, held[1:])) and held[-1] < 0.98, held     # louder is lighter up to the loudest there is
+    # A song's voice, phrase by phrase, never silent between them: up most of the way each time and most of the way back.
+    phrases = windows(lambda t: 0.7 if t % 1.2 < 0.6 else 0.3, 7.0)[180:]
+    assert max(phrases) > 0.6 and min(phrases) < 0.35 * max(phrases)
+    loud = windows(lambda t: 0.75 + 0.15 * math.sin(6.0 * t), 6.0)[270:]                    # a held loud note that swells and sinks
+    assert max(loud) - min(loud) > 0.15
+    assert set(windows(lambda t: 0.8, playing=False)) == {0.0}
 
 
 @pytest.mark.parametrize("street", NAMES)
@@ -323,8 +359,14 @@ def test_the_highest_notes_spark_each_in_lamps_of_their_own_and_never_fast(stree
 
         def rises(which):
             firsts = []
-            for n in which:
-                firsts += [frame / 90.0 for frame in range(1, len(seen)) if seen[frame][n] > 0.3 >= seen[frame - 1][n]]
+            for n in which:                                                                 # a spark is a climb by a fifth, from whatever is left of the last one
+                least = seen[0][n]
+                for frame in range(1, len(seen)):
+                    before, now = seen[frame - 1][n], seen[frame][n]
+                    if now < before:
+                        least = now
+                    elif now > least + 0.2 >= before:
+                        firsts.append(frame / 90.0)
             kept = []
             for one in sorted(firsts):                                                    # lamps that spark at once are one light
                 if not kept or one - kept[-1] > 0.12:
@@ -569,8 +611,8 @@ def test_each_setting_moves_its_own_part_of_the_water(street):
 
     street_lamps, pours = STREETS[street].lamps, STREETS[street].pours
 
-    playing = dict(time=5.0, heard=1.0, passage=0.5, stir=0.5, voice=0.9, runoff=0.4, surge=0.5, flares=(0.6,) * LAMPS,
-                   strikes=(1.0, 3.0, 0.5, 0.2, 2.0, 4.0, -0.4, 0.1), past=(0.8, -0.5, 0.4) * 5, past_age=0.01, glitter=0.7)
+    playing = dict(time=5.0, heard=1.0, passage=0.5, stir=0.5, voice=0.9, window=0.8, runoff=0.4, surge=0.5, flares=(0.6,) * LAMPS,
+                   strikes=(1.0, 3.0, 0.5, 0.2, 2.0, 4.0, -0.4, 0.1), past=(0.8, -0.5, 0.4) * 5, waves=(0.6,) * 5, past_age=0.01, glitter=0.7)
 
     def values(**changed):
         return water_values(_state(_parameters(**{f"{MODE}_street": street, **{f"{MODE}_{k}": v for k, v in changed.items()}}), **playing))
@@ -588,9 +630,12 @@ def test_each_setting_moves_its_own_part_of_the_water(street):
     assert values(kick_size=2.0, snare_size=0.5)["u_lamp_light"][3:8:4] == (2.0, 0.5)       # what tells a large hit from an enlarged one
     road = {(waves, voice, stirred): values(waves=waves, voice_ripples=voice, stir=stirred)["u_heard"][16:20] for waves in (0.0, 1.0) for voice in (0.0, 1.0) for stirred in (0.0, 1.0)}
     for (waves, voice, stirred), row in road.items():
-        assert row[:2] == (0.8 * waves, -0.5 * voice) and (row[2] > 0.0) == (stirred > 0.0) and row[3] == 0.0
+        assert row[:2] == (0.8 * waves, -0.5 * voice) and (row[2] > 0.0) == (stirred > 0.0) and row[3] == 0.6
     assert set(values()["u_heard"][20:]) == {0.0}                                             # nothing heard yet, nothing on the road
     assert values(flares=0.0)["u_flare"] == (0.0,) * LAMPS and values(flares=1.0)["u_flare"] == (0.6,) * LAMPS
+    own, others = values(window_voice=1.0)["u_windows"][:2]
+    assert own > others > 0.0 and values(window_voice=0.5)["u_windows"][:2] == pytest.approx((0.5 * own, 0.5 * others))
+    assert values(window_voice=0.0)["u_windows"] == (0.0,) * 4
     assert values(glitter=0.0)["u_pour"][2] == 0.0 < values(glitter=1.0)["u_pour"][2]
     assert (values(surge=0.0)["u_pour"][0] < values(surge=1.0)["u_pour"][0]) == pours
 
@@ -695,7 +740,7 @@ def test_the_studio_edits_every_setting_and_shows_every_trace_it_names():
         evaluator._last = SimpleNamespace(mode_state=_state(**values))
         return evaluator.measurements()["signals"]
 
-    heard = traces(heard=1.0, passage=0.5, stir=0.5, voice=0.5, runoff=0.5, surge=0.5, glitter=0.5, flares=(0.0, 0.5),
+    heard = traces(heard=1.0, passage=0.5, stir=0.5, voice=0.5, window=0.5, runoff=0.5, surge=0.5, glitter=0.5, flares=(0.0, 0.5),
                    strikes=(1.0, 3.0, 0.5, 0.2), past=(0.5, 0.5, 0.5))
     silent = traces()
     for name in (name for _group, names in schema.group_traces for name in names):
@@ -870,6 +915,36 @@ def test_music_never_darkens_the_street_and_its_waves_end_at_the_stone(native_co
     assert changed(stone, 0.16) < 0.1 * changed(road, 0.0)
 
 
+@pytest.mark.parametrize("street", NAMES)
+def test_at_the_corner_no_two_waves_run_in_the_same_line(native_core, street):
+    """One music heard at three moments ("always following a uniform shape? They feel a little forced", 23 Dec): at the corner
+    its fronts lie in other lines each time and move the road as much; the alley's narrow deep water keeps the one line."""
+    import numpy as np
+
+    from rendering.quick.visualizer.native_capture import CaptureIdentity, NativeFrameCapture
+
+    size, capture = (960, 540), NativeFrameCapture()
+    beats = tuple(v for n in range(HEARD_SAMPLES) for v in (max(0.0, math.sin(0.7 * n)) ** 2, 0.0, 0.4))
+
+    def light(at, past):
+        snapshot = _snapshot(_parameters(scene3d_detail="Performance", concrete_rain_street=street), tuple(map(float, size)), time=at, weather=5.0, fall=5.0,
+                             heard=1.0, passage=0.4, stir=0.5, past=past, waves=(0.9,) * HEARD_SAMPLES)
+        rows = np.asarray(capture.capture(snapshot, CaptureIdentity(MODE), size, dpr=1.0)[..., :3], np.float32) / 255.0
+        return np.where(rows <= 0.04045, rows / 12.92, ((rows + 0.055) / 1.055) ** 2.4).mean(2)
+
+    try:
+        moved = [(light(at, beats) - light(at, (0.0,) * len(beats)))[280:428, 520:].reshape(37, 4, 55, 8).mean(axis=(1, 3)) for at in (5.0, 6.3, 17.0)]
+    finally:
+        capture.close()
+    much = [float(np.abs(one).mean()) for one in moved]
+    alike = [float(np.corrcoef(moved[a].ravel(), moved[b].ravel())[0, 1]) for a, b in ((0, 1), (0, 2), (1, 2))]
+    assert min(much) > 0.0001 and max(much) < 1.4 * min(much), much
+    if STREETS[street].pours:
+        assert max(alike) < 0.75, alike
+    else:
+        assert min(alike) > 0.95, alike                                                     # control: the same line is told as the same
+
+
 #: What a real song had put into the road at two moments at which its waves cut the alley's door into black slabs: the height
 #: and the bend of each sample, newest first, in hundredths.
 _CUT_THE_DOOR = (
@@ -938,14 +1013,15 @@ def test_a_hits_water_in_the_alley_is_grey_however_dim_the_lamps(native_core):
 
 
 @pytest.mark.parametrize("street", NAMES)
-def test_a_spark_is_small_bright_and_at_its_lamp_and_takes_no_light_away(native_core, street):
-    """The highest notes light a star in a lamp ("flare/spark a little"), never the street: real frames with it and without."""
+def test_a_spark_is_small_bright_soft_and_at_its_lamp_and_takes_no_light_away(native_core, street):
+    """The highest notes light a glow in a lamp ("flare/spark a little"), never the street, and never a star ("the glints
+    [are] very sharp"): real frames with it and without."""
     import numpy as np
 
     from rendering.gl_programs.concrete_sparks import REACH
     from rendering.quick.visualizer.native_capture import CaptureIdentity, NativeFrameCapture
 
-    size, capture = (480, 270), NativeFrameCapture()
+    size, capture = (960, 540), NativeFrameCapture()
     lamp = next(n for n, one in enumerate(STREETS[street].lamps) if one.sparks)
 
     def shown(spark):
@@ -963,9 +1039,41 @@ def test_a_spark_is_small_bright_and_at_its_lamp_and_takes_no_light_away(native_
     y, x = np.unravel_index(np.argmax(more), more.shape)
     rows, columns = np.indices(more.shape)
     near = np.hypot(rows - y, columns - x) < REACH * size[0]
+    assert (more > 0.5 * more.max()).sum() > 32                                             # soft: its light is wide; the star it was held half its strength in 23 places at most
     assert more.max() > 60.0                                                                # it is seen
     assert more[near].sum() > 0.9 * more.clip(0.0).sum() and (more > 0.3 * more.max()).sum() < 0.002 * size[0] * size[1]      # at the lamp, and small
     assert dark.mean() <= lit.mean() < 1.05 * dark.mean()
+
+
+@pytest.mark.parametrize("street", NAMES)
+def test_a_voice_lights_the_windows_and_not_the_street_and_who_stands_in_one_stays_dark(native_core, street):
+    """Real frames at rest and at the voice's top, with nobody and with a person in the street's own window."""
+    import numpy as np
+
+    from rendering.quick.visualizer.native_capture import CaptureIdentity, NativeFrameCapture
+
+    size, capture = (960, 540), NativeFrameCapture()
+
+    def shown(window, who="None"):
+        parameters = _parameters(scene3d_detail="Performance", concrete_rain_street=street, concrete_rain_silhouette=who, concrete_rain_silhouette_rock=0.0,
+                                 concrete_rain_camera_fov=55.0)                             # wide enough for the whole of the alley's window
+        snapshot = _snapshot(parameters, tuple(map(float, size)), time=5.0, weather=5.0, fall=5.0, heard=1.0, passage=0.3, window=window)
+        rows = np.asarray(capture.capture(snapshot, CaptureIdentity(MODE), size, dpr=1.0)[..., :3], np.float32) / 255.0
+        return np.where(rows <= 0.04045, rows / 12.92, ((rows + 0.055) / 1.055) ** 2.4).mean(2)
+
+    def pieces(picture):
+        return picture.reshape(size[1] // 6, 6, size[0] // 6, 6).mean(axis=(1, 3))
+
+    try:
+        rests, sings, stands, stands_lit = shown(0.0), shown(1.0), shown(0.0, "Human"), shown(1.0, "Human")
+    finally:
+        capture.close()
+    gains = np.where(pieces(rests) > 0.01, pieces(sings) / np.maximum(pieces(rests), 1e-3), 1.0)
+    lit = gains > 1.03
+    assert gains.min() > 0.98 and 0.001 < lit.mean() < 0.12                                 # the windows and what they throw, never the street; nothing pays for it
+    assert 1.15 < pieces(sings)[lit].sum() / pieces(rests)[lit].sum() < 1.6                 # by about as much as the setting says
+    person = (rests > 0.05) & (stands < 0.4 * rests)
+    assert person.sum() > 30 and stands_lit[person].mean() < 0.4 * sings[person].mean()     # a shadow still
 
 
 def test_each_upscaler_draws_the_same_street(native_core):

@@ -10,7 +10,7 @@ logical frame records:
   engine signals  passage intensity and loudness, the fixed-scale body bands (``get_waveform_ribbon_body_bands``: mid,
                   bass, high), the analysis spectrum's five lanes (``neon_terrain_reaction.reaction_band_energies``:
                   bass, low-mid, vocal, hi-mid, treble; a lane is a share of the bands, so its frequencies move with the
-                  block) and its voice band (``shockwave_frame_runtime.VOICE_BAND``, by frequency) as the engine serves
+                  block) and its voice band (``heard_music.VOICE_BAND``, by frequency) as the engine serves
                   them;
   mode drives     the mode's own drives (``DRIVES``; a mode without an entry reports the engine signals alone).
 
@@ -66,7 +66,7 @@ def _recording_engine(rows: list):
     """A ``ProductionLaneEngine`` that appends (playing, vocal, *ENGINE_SIGNALS) for every frame it accepts."""
     from rendering.gl_programs.neon_terrain_reaction import reaction_band_energies
     from widgets.spotify_visualizer.feature_replay import ProductionLaneEngine
-    from widgets.spotify_visualizer.shockwave_frame_runtime import _voice_bands
+    from widgets.spotify_visualizer.heard_music import voice_bands
 
     class RecordingEngine(ProductionLaneEngine):
         def accept_feature_frame(self, frame) -> bool:
@@ -75,7 +75,7 @@ def _recording_engine(rows: list):
             spectrum = self.get_pre_agc_analysis_spectrum()
             lanes = reaction_band_energies(spectrum) if spectrum else (0.0,) * 5
             bins = self.get_analysis_fft_bins()
-            voice = _voice_bands(len(spectrum), bins) if spectrum and bins > 0 else ()
+            voice = voice_bands(len(spectrum), bins) if spectrum and bins > 0 else ()
             loudness = self.get_musical_level()[0]
             rows.append((float(frame.playing), vocal_band(frame.capture_history), self.get_musical_intensity(),
                          loudness, body.mid, body.bass, body.high, *lanes,

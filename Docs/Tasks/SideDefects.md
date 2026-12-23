@@ -74,14 +74,6 @@ in the [Watchlist](Watchlist.md).
       passes: the product agrees with itself. Cure: lay the saver's cards out in the test (`QQuickItem.ensurePolished`)
       before they are read. Since when is not known. Owner: the full code audit's test part (step 14b), or whoever
       touches the file.
-- [ ] **Neon Lake and Concrete Rain load each other's frame runtime (23 Dec).** In
-      `tests/test_visualizer_mode_dormancy.py` `test_real_sole_enabled_tick_imports_only_active_frame_runtime` fails for
-      `[concrete_rain]` (since 22 Dec) and `[shockwave_grid]` (since Crescent Gap came in). `concrete_rain_capture.py`
-      line 11 takes `music_drive_target` from `shockwave_frame_runtime`, which brings Spectrum's too;
-      `neon_swell_runtime.py` line 25 takes `HIT_SCALE`, `HIT_SPAN`, `follow`, `hit_strength` and `unit` from
-      `concrete_rain_frame_runtime`. No picture is affected; a mode that is off costs its import. Cure: what both read
-      goes into one small module of its own (the hit's strength, the voice's drive), and the four files import from
-      there. Owner: Concrete Rain's next builder.
 - [~] **Eight product faults the Theme Studio's coverage found are mended (22 Dec), each with its test:** roles a theme
   sets and a surface did not show, and things unreadable in some themes (the list: this file at `491ebdec6`). Close with
   the Studio's acceptance.

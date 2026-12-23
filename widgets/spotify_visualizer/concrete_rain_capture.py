@@ -5,10 +5,10 @@ from typing import Any
 
 from widgets.spotify_visualizer import config_applier
 from widgets.spotify_visualizer.concrete_rain_frame_runtime import flare_levels
+from widgets.spotify_visualizer.heard_music import music_drive_target
 from widgets.spotify_visualizer.logical_frame_capture import (
     _base_extras, _mode_frame_runtime_type, _resolve_current_mode_runtime)
 from widgets.spotify_visualizer.render_state import ConcreteRainFrame
-from widgets.spotify_visualizer.shockwave_frame_runtime import music_drive_target
 
 MODE = "concrete_rain"
 

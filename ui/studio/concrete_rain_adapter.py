@@ -39,7 +39,8 @@ LAYOUT = Layout(PREFIX, (
               ("street_lamp_color", "side_lamp_color", "far_lamp_color", "signal_light_color")),
         Panel("Sparks", "sun", "What the highest notes add to them", ("flares",)),
         Panel("Street", "floor", "Which street, its ground and its air", ("street", "wetness", "haze", "leaves", "leaf_drift")),
-        Panel("Window", "view", "Whose shadow stands in the lit window", ("silhouette", "silhouette_rock")))),
+        Panel("Window", "view", "How a voice turns up the lit windows, and whose shadow stands in one",
+              ("window_voice", "silhouette", "silhouette_rock")))),
     Page("camera", "Camera", "camera",
          "The camera's lens and place, and the view that dragging the preview sets.", (
         Panel("Camera", "camera", "Lens and position", ("camera_fov", "camera_position")),
@@ -47,7 +48,7 @@ LAYOUT = Layout(PREFIX, (
 ), fallback="street")
 _ROW_ICONS = {"rain": "flow", "rain_reactivity": "bolt", "stir": "wave", "kick_size": "bolt", "snare_size": "bolt",
               "waves": "wave", "voice_ripples": "wave", "glitter": "bolt", "surge": "flow", "flares": "sun", "street": "view", "wetness": "floor", "haze": "gradient", "leaves": "flow", "leaf_drift": "flow",
-              "silhouette": "view", "silhouette_rock": "wave", "camera_fov": "camera"}
+              "window_voice": "sun", "silhouette": "view", "silhouette_rock": "wave", "camera_fov": "camera"}
 
 
 @cache
@@ -84,7 +85,7 @@ def build_schema() -> StudioSchema:
 
     return StudioSchema(MODE, studio_title(MODE), LAYOUT.workspaces(props), tuple(props), admit,
                         group_traces=(("Rain", ("Passage", "Pour", "Glitter")), ("Water", ("Waves", "Voice", "Strikes")),
-                                      ("Sparks", ("Sparks",))),
+                                      ("Sparks", ("Sparks",)), ("Window", ("Windows",))),
                         group_icons=tuple(LAYOUT.group_icons.items()), object_noun="Street")
 
 
@@ -99,7 +100,7 @@ class ConcreteRainStudioEvaluator(EngineAnswerEvaluator):
 
     def measurements(self) -> dict[str, dict[str, float]]:
         """Studio-only reads of the frame on screen: what the street hears, the newest of the road's waves, the freshest
-        strike's fading rings and the brightest lamp's spark."""
+        strike's fading rings, the brightest lamp's spark and how far the voice turns the windows up."""
         frame = self._last
         if frame is None:
             return {"sources": {}, "targets": {}, "signals": {}}
@@ -107,7 +108,7 @@ class ConcreteRainStudioEvaluator(EngineAnswerEvaluator):
         rings = [size * max(0.0, 1.0 - age / strike_life(size))
                  for size, age in zip(map(abs, state.strikes[2::4]), state.strikes[3::4])]
         return {"sources": {}, "targets": {}, "signals": {
-            "Passage": float(state.passage), "Stir": float(state.stir), "Voice": float(state.voice),
+            "Passage": float(state.passage), "Stir": float(state.stir), "Voice": float(state.voice), "Windows": float(state.window),
             "Glitter": float(state.glitter), "Waves": float(next(iter(state.past), 0.0)), "Sparks": max(state.flares, default=0.0),
             "Pour": min(1.0, float(state.runoff) + float(state.surge)), "Strikes": min(1.0, max(rings, default=0.0))}}
 

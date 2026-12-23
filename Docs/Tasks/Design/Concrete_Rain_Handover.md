@@ -17,15 +17,16 @@ measured.
   - [Before the first change](#before-the-first-change)
   - [1. The 73 seconds of building](#1-the-73-seconds-of-building)
   - [2. The first compile](#2-the-first-compile)
-  - [3. The shader file that only grows](#3-the-shader-file-that-only-grows)
 - [The lab](#the-lab)
 - [Traps](#traps)
 - [Left open](#left-open)
 
 ## Where it stands
 
-- 6g (the first live run's faults) is in main since `93c97ef78`. The lead and the Visual Auditor passed it on films; the
-  operator had not seen it live when this was written. Corrections he asks for go to 6g's builder, 6e to a new one.
+- 6g (the first live run's faults) is in main since `93c97ef78`. The operator tried it live the same day: "Waves and
+  splashes are very good", with six corrections. Two are the view that turned dark ([a moving view](#a-moving-view));
+  the other four came after it, each a commit of its own: softer sparks, windows that follow the voice, waves with a
+  line of their own at the corner, leaves that pass. He has not seen those yet.
 - **Approved, and not to be touched by 6e:** the finished still picture of both streets (`references/Concrete Rain
   Approved`, `READ ME.txt` first), the splashes as a whole, the lamps' steady light, the drizzle at rest, the crossing's
   wear, both windows.
@@ -42,24 +43,31 @@ One frame goes this way: the runtime hears, the values weigh it by the Settings,
 it.
 
 - **Hearing**, `widgets/spotify_visualizer/concrete_rain_frame_runtime.py`, `ConcreteRainFrameRuntime.advance`: called
-  at every engine tick, 90 a second. Every number stands at the top of the file with its reason. Everything is on fixed
+  at every engine tick, 90 a second. Every number stands at the top of the file with its reason (a hit's strength and
+  the voice's drive, which Neon Lake reads as well, in `heard_music.py`). Everything is on fixed
   scales; nothing adapts to the song. It gives a snapshot:
   - `past`: 64 samples, 36 ms apart, each how high the bass and the beat stood, how far the voice bent, and the stir;
-    `past_age` is the age of the newest. This is the whole of what the road shows.
+    `past_age` is the age of the newest. This is the whole of what the road shows. `waves` says beside it how strong the
+    hit was that each sample is of (`WAVE_STAYS`), which makes its front wide or narrow.
   - `strikes`: up to 32 hits as x, z, size (a snare's below 0), age. `hit_strength` weighs a hit by the jump in its own
     band, `HIT_PASSAGE` by how loud its passage is; where it lands comes from the street's lanes and rows.
   - `flares`: a spark for each of 8 lamps from six bands between 4 and 20 kHz, at most three a second (`FLARE_RISES`,
     `FLARE_RESTS`, `FLARE_JOINS`).
+  - `window`: how far the voice turns the lit windows up (`_light`, `window_level`), 0 to nearly 1. It hears the middle
+    of the last .12 s of the voice, or drums and the analysis' own unrest hold it up.
   - `heard` (does anything play), `passage`, `stir`, `voice`, `runoff`, `surge`, `glitter`, and three clocks: `time` is
     real, `weather` and `fall` run slower while nothing plays (`WEATHER_RESTS`, `FALL_RESTS`) and are summed here, so
     none jumps when its pace changes.
 - **Weighing**, `rendering/native/concrete_rain_values.py`, `water_values`: each member of the record from the snapshot
-  and the Settings. `u_heard` is `past` times Beat Waves, Voice Bends and Stir; `u_water` holds the weather's clock, the
-  rain, the stir at rest and the haze; `u_clock` the real clock, the drops' clock, `past_age` and how hard it rains;
-  `u_pour` the pipe, the steam, the glitter; `u_flare` the sparks. `u_lamp_light[n]` is lamp n's colour times
-  `Lamp.gives`, a constant: **nothing heard may reach it**. Its spare fourth numbers carry the kick's and the snare's
-  size settings and `heard` (`PLAYS` in the shaders). The members are declared once, in
-  `core/visualizer_engine/concrete_rain_native_schema.py`.
+  and the Settings. `u_heard` is `past` times Beat Waves, Voice Bends and Stir, with `waves` as its fourth number;
+  `u_waves` counts the lines a front may take (`WAVE_LINES`); `u_water` holds the weather's clock, the rain, the stir at
+  rest and the haze; `u_clock` the real clock, the drops' clock, `past_age` and how hard it rains; `u_pour` the pipe,
+  the steam, the glitter; `u_flare` the sparks; `u_windows` what the voice adds to the street's own lit window
+  (`Street.window`) and to every other one. `windowShare` (`concrete_window.py`) says how much of what a place shows is
+  the first one's light; the others are marked in the kept street, by a number below 0 where the ground has its film
+  (`gPane`). `u_lamp_light[n]` is lamp n's colour times `Lamp.gives`, a constant: **nothing heard may reach it**. Its
+  spare fourth numbers carry the kick's and the snare's size settings and `heard` (`PLAYS` in the shaders). The members
+  are declared once, in `core/visualizer_engine/concrete_rain_native_schema.py`.
 - **Streets**, `core/settings/concrete_rain_streets.py`: all that differs between them outside their drawing. Constants
   of their drawing stand at the top of `CORNER_GLSL` in `concrete_street.py` and in `concrete_alley.py`. `STANDING` (0
   corner, 1 alley) is the one the water's text asks most: the alley's ground is one deep water without a kerb.
@@ -67,6 +75,9 @@ it.
   - `heardAge(p)` says how long ago the music was heard that this place shows, `heardSlope(p)` turns the samples there
     into the water's slope. A front starts 14 m away, is at 4 m after 1.3 s and at the feet after 2. `SLANT` makes its
     way uneven, so columns snake and do not break into bars.
+  - `heardWave` is that for the corner's open road: every front in a line, a pace and a width of its own (`ownLine`),
+    drawn from the moment it was heard, which each place works out for itself. Within 1.5 m of stone it goes over into
+    the common way, so kerb, pole and grate are as they were. The alley has only the common one.
   - What a wave may do to a lamp's column is held at both ends: `WAVE_KEEPS` (at least so much stays) and `WAVE_LIFTS`
     (at most so many times more). `RIDES` ripples a wave's sides, or they are grey sheets. `gentle` limits the lean
     before the alley's door.
@@ -75,9 +86,10 @@ it.
   - `swims` moves what is past `BENDS` metres a little sideways behind falling water. Whoever draws on a far lamp must
     use it as well, or lands beside it.
 - **Over the water**, each a pass of its own (the order is in `concrete_rain_program.program`): sparks
-  (`concrete_sparks.py`), leaves, the pipe's thick water and the kerb's foam (`concrete_liquid.py`), thrown drops
-  (`concrete_thrown.py`), splashes (`_SPLASHES` in `concrete_rain.py`, shaded by `concrete_splash.py`; clear water that
-  bends the street behind it), falling streaks, glow, tone.
+  (`concrete_sparks.py`), leaves (`concrete_leaves.py`; at the corner every third in the air never lands, `PASSES`), the
+  pipe's thick water and the kerb's foam (`concrete_liquid.py`), thrown drops (`concrete_thrown.py`), splashes
+  (`_SPLASHES` in `concrete_rain.py`, shaded by `concrete_splash.py`; clear water that bends the street behind it),
+  falling streaks, glow, tone.
 - **The kept street**, `core/kept_street.py` and `street_values`: each record asks for one more step until the view has
   all of them, the small pictures of a new view first ([a moving view](#a-moving-view)). The entries `progress`,
   `street` and `mirror` run only when `street_step` changes. The GPU counts the bands itself (`due` in
@@ -168,6 +180,9 @@ It comes first (lead, 23 Dec): most likely what the operator saw as 61 to 78 fra
 
 ### 2. The first compile
 
+It comes second (lead, 23 Dec): the two big compiles freeze nothing any more, they only delay the first picture, by some
+40 s ([R-312](../../Historical_Bugs/R-312_A_Layout_Load_During_A_Heavy_Compile_Froze_Or_Ended_The_Saver.md)).
+
 On a cold cache a driver takes 16 s each for `street.comp` and `mirror.comp`, the water 2.9 s (22 Dec, the corner:
 `native_lab.py --cold street.comp`). It runs in the background and the old picture plays on; a still waits for it
 (`native_capture.py`, `CAPTURE_FRAMES`).
@@ -183,15 +198,6 @@ On a cold cache a driver takes 16 s each for `street.comp` and `mirror.comp`, th
 - Time each cut with `--cold` before you build the whole. Limits: 128 passes, 12 targets, 16 storage images, 8 storage
   bindings in one compute entry (the street uses 5).
 - [Shaders that prepare themselves](../QoL.md) come after this: one shader is the smallest piece that can be stopped.
-
-### 3. The shader file that only grows
-
-[The side defect](../SideDefects.md) has the figures. The core's `srpss_core_vulkan` and Qt Quick's `qqpc_vulkan` load
-all they held, add to it and are written whole at every close (`native/core/src/job_service.cpp` `tearDown`,
-`pipeline_cache.cpp`). Cure: a new file when the core or the shader packs change, the old one deleted, and no write when
-nothing new was compiled. Only SRPSS's own files; the driver's store holds other apps' shaders and is never touched
-("Don't mess with my other app shaders", operator, 23 Dec). Tests: `tests/test_native_core_pipeline_cache.py`; what went
-wrong there before: [R-268](../../Historical_Bugs/R-268_Qt_Quick_Vulkan_Pipeline_Cache_Never_Written.md).
 
 ## The lab
 
@@ -211,7 +217,7 @@ native_lab.py --place alley --size 3840x2160 --cold street.comp --parts --out <e
   each one when its question is answered.
 - **Main beside your branch:** start the same lab by its path in the main checkout; it takes the code of the tree it
   lies in.
-- **Packs:** `tools/concrete_rain_native_shaders.py --write`, then `--check` (37 packs, some 8 s). Pictures come from
+- **Packs:** `tools/concrete_rain_native_shaders.py --write`, then `--check` (41 packs, some 8 s). Pictures come from
   the packs, never from the texts: no bake, no change.
 - **Tests:** `tests/test_concrete_rain_mode.py`, and `test_shader_packs.py` after a bake.
 - **Counting the rain's crowns** (6g's figures): draw each moment twice, with and without the rain's own splashes, and
@@ -251,6 +257,9 @@ From the auditor's last list and my own eyes, places at 1920x1080. None blocks 6
       three, `gentle` is the idea to carry over: a limit on how far a wave leans before a light that stands low.
 - [ ] The crossing at (620 to 1090, 440 to 600) dissolves into ripples in loud music. It did before 6g too.
 - [ ] Hard orange specks beside the smeared far lamps ([side defect](../SideDefects.md), with the place in the code).
+- [ ] Small sharp lights that are no spark and stayed as they were when the sparks were softened: the threads and beads
+      of water on the alley's post and the beads on its wires (all still, in the kept street), and the grains of water
+      at the corner's pole (`falls`).
 - [ ] Alley: its ground shows music only after some .6 s; the start's rain is seen at once.
 - [ ] Alley: the white column beside the door still dims to about .42 of what is round it, the street lamp's to .32 to
       .41 (as before 6g). In ragdoll at 19.0 s that column bends hard at its foot, x 1290 to 1340, y 1030.

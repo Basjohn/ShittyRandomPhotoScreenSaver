@@ -93,6 +93,11 @@ it, and the frozen release gate is the only box.
 - `test_bubble_reactivity.py::TestBubblePlateauGuardrails::test_sustained_hot_section_does_not_pin_big_bubbles_near_ceiling`:
   28 big bubbles near the ceiling against 24 in batch 30 of the 7 Dec chunked run (log 20261207_151121); it passes alone
   and in that batch's order.
+- `test_concrete_rain_mode.py`, 23 Dec, native core ABI 87, the first run after a new bake (every shader cold): eight
+  picture tests failed, then the process ended with an access violation (0xC0000005). The same run again passed 46 of
+  46, Windows' event log had nothing, and it did not come back in the runs since, on ABI 87 and 88. The cause is not
+  known; a device destroyed while the driver compiled
+  ([R-312](../Historical_Bugs/R-312_A_Layout_Load_During_A_Heavy_Compile_Froze_Or_Ended_The_Saver.md)) is a guess.
 - `test_qtquick_visualizer_roundtrip_lifetime.py::test_visualizer_custom_transfer_retargets_same_owner_publication`:
   "deferred deletion" in batch 24 of the 13 Dec chunked run (log 20261213_232101_a7c059ac); it passes alone.
 - `test_studio_tooltip.py::test_a_long_row_tip_wraps_inside_the_window_in_each_studios_theme`: "the long row tooltip
