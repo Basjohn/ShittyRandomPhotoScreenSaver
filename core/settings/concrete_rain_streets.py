@@ -68,8 +68,8 @@ STREETS: Mapping[str, Street] = MappingProxyType({
         eye=(0.0, 0.9, 0.0), yaw=-0.114, pitch=-0.136,
         kick_near=4.0, kick_far=5.8, kick_lanes=((-0.33, -0.17), (0.075, 0.165), (0.265, 0.315)),
         snare_rows=((-1.70, 5.30, 1.50, 4.60, 0.40), (-1.45, 4.50, 1.80, 5.60, -0.30), (-1.20, 6.10, 1.60, 4.70, 0.30)),
-        lamps=(Lamp("street_lamp", _WARM, (0, 4)), Lamp("far_lamp", _FAR, (1,)), Lamp("side_lamp", _WARM), Lamp("signal_light", _COLD, (2, 5)),
-               Lamp("far_lamp", _FAR), Lamp("street_lamp", _WARM), Lamp("signal_light", _COLD, (3,)), Lamp("street_lamp", _WARM)),
+        lamps=(Lamp("street_lamp", _WARM, (0, 4)), Lamp("far_lamp", _FAR, (1, 3)), Lamp("side_lamp", _WARM), Lamp("signal_light", _COLD, (2, 5)),
+               Lamp("far_lamp", _FAR), Lamp("street_lamp", _WARM), Lamp("signal_light", _COLD), Lamp("street_lamp", _WARM)),      # the seventh only fills: a spark there hung in the empty air
         marched=MappingProxyType({"street_lamp": (1.0, 0.95, 0.86), "far_lamp": (0.80, 0.94, 1.0), "side_lamp": (1.0, 0.56, 0.21),
                                   "signal_light": (0.62, 0.84, 1.0)}),
         pours=False),
