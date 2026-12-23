@@ -124,20 +124,29 @@ outside of rare cases)", smooth and never pinned, with vocals always first. `sph
   `particleFlow`; `FLOW_*` in `sphere_zones.py`). With Particle Outtake they leave from the patch the hit just struck,
   or from the place that sings, and shrink away over the second half of their way, fastest at the end, so none ends as a
   speck. Without it they break off their own places on a patch that rests, fly further out (`FLOW_HOMEWARD`) in the
-  first part of their time (`FLOW_OUT`), and come home to them, whole all the way, lit in their own hue and brightest
-  toward the ball (`FLOW_LIT`). (Until 23 Dec they began far out at half their size and stood clear of the ball from
-  their first frame.) A block two flights want goes with the one that has it farther out, so it never leaps. A leaving
-  block smaller than half its size (`FLOW_CRUMB`) is not drawn: it read as dust. The ball stays whole: what leaves is a
-  copy, and the blocks under one that comes home stand in for it. They were gone because every curated preset had the
-  option off since the eighth round, and turned on it moved one rare closed slab. Rainbow Intake and Rainbow Exhaust now
-  show the two directions; the others keep it off. Nothing in the drawing fades any more, so the hero pass has no
-  `discard`.
+  first part of their time (`FLOW_OUT`), and come home to them, whole all the way. A flying block is as bright as its
+  face was on the ball: its sides differ (`FLOW_SHADE`), none goes dull, no neighbour darkens it, its edges are as light
+  as a block's can be, and its light is strongest toward the ball (`FLOW_LIT`). (Until 23 Dec they began far out at half
+  their size and stood clear of the ball from their first frame.) A block two flights want goes with the one that has it
+  farther out, so it never leaps. A leaving block smaller than half its size (`FLOW_CRUMB`) is not drawn: it read as
+  dust. **The gap** (23 Dec): under a homeward block the lowest fill block takes its place (`standsIn`), sinks into the
+  gap and darkens as that flies off (`FLOW_HOLE`, `flies`) and stands again as it lands, so the ball misses what is in
+  the air, is never open to see through, and nothing pops; no pass and no instance more. What leaves for good (Outtake)
+  is a copy over a ball that stays whole, on purpose: it leaves from the patch the hit just raised, which is the
+  reaction itself and must not sink, and it never lands to close a gap. A gap there would need its own way to close.
+  They were gone because every curated preset had the option off since the eighth round, and turned on it moved one rare
+  closed slab. Rainbow Intake and Rainbow Exhaust now show the two directions; the others keep it off. Nothing in the
+  drawing fades any more, so the hero pass has no `discard`.
 - **Inside the picture:** the vertex stage eases outward travel off before the picture ends (`easedTravel`; `uRoom`, the
   way to the card's edge, or with Scene Overflow to the end of the scene target or the window, whichever is nearer) and
   lets a block coming straight at the camera travel only 0.6 radii more, so none is cut and none fills the view. Every
   block has its own share of that way, so they never line up at it. A flying block has its room on its own slanting way,
   with its corner as large as it looks that near the camera (`flightTravel`), and turns back after its own share of it
-  (`FLOW_TURNS`): measured as for a block that rises straight from the ball's middle, a near one was cut at the top.
+  (`FLOW_TURNS`, 0.30 to 1), the farthest one `FLOW_CLEAR` radii before the edge: with shares from 0.45 and no clearance
+  the highest gathered as if under glass. Measured as for a block that rises straight from the ball's middle, a near one
+  was cut at the top. `flight_travel` in `tools/visualizer_replay/sphere_zones.py` is this function's mirror on the CPU
+  and changes with it; after a change to the `FLOW_*` figures or the texts bake with
+  `tools/sphere_native_shaders.py --write`. Pieces may cut into each other (accepted).
 - **Three lights, off by default** (operator 2026-12-22: "help show reactivity in multiple ways"), each its own part of
   the music (`musicLight`), the core from the places' lights, the glints from the drives themselves (a sparkle on single
   blocks), the rim from the body's growth:

@@ -1074,7 +1074,12 @@ GLSL and CPU mirrors in `rendering/gl_programs/extruded_spectrum_program.py`).
   it: 0.020 ms at 4K (0.119 against 0.099 ms, a loud frame of Preset 5 on a card 3600 x 1320, RTX 4090 at 2475 MHz, 23
   Dec); expanded it costs nothing more, for the bars are drawn smaller there. The swept screen-space casts before it
   were rejected (R-125 to R-128); so were a shadow running toward the viewer and one stretched to stand out over the
-  bars from the front (both 23 Dec).
+  bars from the front (both 23 Dec). *To change it:* every figure is an `EXTRUDED_SHADOW_*` constant in
+  `extruded_spectrum_program.py`; those the shader reads are baked into the packs
+  (`tools/es_native_shaders.py --write`). The `extruded_*` functions there take radians, not the settings' -1 to 1.
+  `extruded_scene` keeps the fit in a memo keyed on the view and the length, not on the constants: judge a changed one
+  in a fresh process. A test's small picture from straight above cannot hold the long shadow of high bars;
+  `tests/test_extruded_cast_shadow.py` uses low ones there.
 - **Mirror Faces** (0 by default) gives the faces, never the edge lines, a polished mirror surface reflecting the
   wallpaper; procedural brushed/hash grain is intentionally absent because it produced visible vertical ribbing across
   bright reflected faces. An invented studio environment reads as washout/sheen and is not the product contract. The

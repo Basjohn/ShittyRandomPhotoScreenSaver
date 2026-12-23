@@ -116,7 +116,11 @@ order:
   in, turn, come down and fall into place without a leap: place, turn and size all end at the block's own. *Last look,
   23 Dec:* frame by frame they stood clear of the ball at half size from their first picture on, and a near one was cut
   at the picture's top. Now each breaks off its own place whole, flies out and comes home, and turns back before its
-  corners meet the edge. Pictures: `sphere/fragments/20261223_leaving/`.
+  corners meet the edge. Pictures: `sphere/fragments/20261223_leaving/`. *The last piece of it, 23 Dec:* the highest no
+  longer gather under the edge, they are as bright as the cubes they came from, and the ball shows a dark gap where a
+  block is away, which closes as it lands. Left as it is: with Outtake the pieces are copies over a whole ball; a gap
+  there would sink the very patch the hit raised and needs its own way to close. Pictures:
+  `sphere/fragments/20261223_home/`.
 - [ ] **C. Menu glyphs: one optical size and weight** (with box 10, *whose builder has it since 23 Dec*): Resume as high
   as Pause, a flat white gear, Images and the two switches' icons larger, the circular arrows heavier.
 - [~] **D. Extruded Spectrum's shadow shows itself:** see-through tops cast a lighter shadow than the solid bars, or
