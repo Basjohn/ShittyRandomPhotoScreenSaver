@@ -948,12 +948,17 @@ TEST(silent_channels_cost_an_equalizer_nothing_and_change_no_number)
     CHECK(channel(got, 8, 5) == all(alone, 1));
     CHECK(power(channel(got, 8, 5), 31300, 32000) > 1e-6); // behind its sound it rings on
     const bool counts = effort() < 100; // a checked build is no measure
-    const double seconds = double(40 * 4096) / 192000.0;
-    Numbers stereoOnEight = eight;
-    for (size_t i = 5; i < stereoOnEight.size(); i += 8)
-        stereoOnEight[i] = 0.0;
-    const double ofTwo = share(seconds, [&] { CHECK(std::isfinite(all(two, 2)[0])); });
-    const double ofEight = share(seconds, [&] { CHECK(std::isfinite(all(stereoOnEight, 8)[0])); });
+    const double seconds = counts ? 1.0 : 0.05;
+    const auto cost = [&](const Numbers &sound, size_t channels) { // its first piece over and over
+        Numbers memory(equalizer.remembers(uint32_t(channels)), 0.0), piece(4096 * channels);
+        return share(seconds, [&] {
+            for (int64_t done = 0; done < int64_t(seconds * 192000); done += 4096) {
+                std::copy_n(sound.begin(), piece.size(), piece.begin());
+                equalizer.pass(memory.data(), piece.data(), 4096, uint32_t(channels));
+            }
+        });
+    };
+    const double ofTwo = cost(two, 2), ofEight = cost(eight, 8);
     note("31 sliders at 192 kHz, of one core: " + shown(ofTwo, 2) + " % for a song in stereo, " + shown(ofEight, 2) + " % on eight speakers");
     CHECK(!counts || ofEight < 1.6 * ofTwo);
 }
