@@ -113,11 +113,6 @@ Bytes aiff(const Sound &sound, const PcmLayout &layout, const std::string &packi
 
 } // namespace
 
-Bytes test::makeWav(const Sound &sound)
-{
-    return wav(sound, { sound.bits == 8 ? PcmKind::Unsigned : PcmKind::Signed, uint8_t((sound.bits + 7) / 8), false });
-}
-
 TEST(wav_every_storage_gives_every_sample_and_every_jump)
 {
     struct Row {

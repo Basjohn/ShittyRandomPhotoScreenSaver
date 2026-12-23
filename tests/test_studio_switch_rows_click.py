@@ -106,6 +106,21 @@ def test_every_live_switch_row_toggles_on_a_real_click_and_saves(qt_app, dialog_
     controller.close()
 
 
+def test_the_only_row_of_a_panel_takes_a_click_down_to_its_last_pixels(qt_app, dialog_tab, no_gl_checks):
+    """The scroll view's horizontal bar has nothing to scroll and is never seen; it lay over the panel's lowest 10 px
+    and took their clicks: half of the one switch that a panel of a feature that is off shows (23 Dec)."""
+    controller, surface = _open(dialog_tab()[1])
+    prop = next(p for p in _switches(controller) if p.id == "waveform_ribbon_strands_enabled")
+    controller.bridge.commitValue(prop.id, 0, False)
+    row = _show(controller, surface, prop)
+    hit = _hit(row)
+    for inset in (1.5, hit.height() - 1.5):
+        before = controller.session.get(prop.path)
+        _press(surface, hit.mapToScene(QPointF(hit.width() / 2.0, hit.height() - inset)))
+        assert controller.session.get(prop.path) is (not before), inset
+    controller.close()
+
+
 def test_hit_area_lies_inside_its_row_for_every_switch(qt_app, dialog_tab, no_gl_checks):
     """The defect itself: the click area sat past the row's right edge, outside anything the operator could click."""
     controller, surface = _open(dialog_tab()[1])

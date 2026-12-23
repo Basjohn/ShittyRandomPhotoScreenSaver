@@ -6,7 +6,7 @@ it under the second. Edits go to the wizard's draft.
 """
 from __future__ import annotations
 
-from PySide6.QtCore import QPointF, QRectF, QSignalBlocker, Qt
+from PySide6.QtCore import QEvent, QPointF, QRectF, QSignalBlocker, Qt
 from PySide6.QtGui import QColor, QFontMetricsF, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
@@ -36,13 +36,25 @@ FIRST_TRIGGER = "auto_idle_enabled"
 class PauseStory(QWidget):
     """Playing, PAUSED, Playing: the chosen triggers written on the way from one to the next."""
 
-    HEIGHT = 124
+    #: The most lines written over an arrow. Their room is always kept: a switch never moves the page.
+    LINES = 3
+    BOX, OVER_LINE, UNDER_BOX = 52.0, 8.0, 4.0
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._pauses: tuple[str, ...] = ()
         self._resumes: tuple[str, ...] = ()
-        self.setFixedHeight(self.HEIGHT)
+        self._fit()
+
+    def _fit(self) -> None:
+        words = QFontMetricsF(font_with_point_delta(self, 0)).height()
+        over = max(self.BOX / 2, self.OVER_LINE + self.LINES * words)
+        self.setFixedHeight(round(over + self.BOX / 2 + self.UNDER_BOX + 0.5))
+
+    def event(self, event):
+        if event.type() in (QEvent.Type.Polish, QEvent.Type.FontChange, QEvent.Type.StyleChange):
+            self._fit()
+        return super().event(event)
 
     def set_story(self, pauses, resumes) -> None:
         self._pauses, self._resumes = tuple(pauses), tuple(resumes)
@@ -70,8 +82,8 @@ class PauseStory(QWidget):
         name_font = font_with_point_delta(self, 2)
         name_font.setBold(True)
         step_font = font_with_point_delta(self, 0)
-        width, box = float(self.width()), QRectF(0, 0, min(168.0, self.width() * 0.2), 52.0)
-        middle = self.height() - box.height() / 2 - 4
+        width, box = float(self.width()), QRectF(0, 0, min(168.0, self.width() * 0.2), self.BOX)
+        middle = self.height() - box.height() / 2 - self.UNDER_BOX
         accent, text = color("control.list.selected_accent"), color("panel.group.text")
         centres = (box.width() / 2 + 2, width / 2, width - box.width() / 2 - 2)
         for index, (centre, name) in enumerate(zip(centres, ("Playing", "PAUSED", "Playing"))):
@@ -108,7 +120,7 @@ class PauseStory(QWidget):
             painter.drawPolygon(QPolygonF([QPointF(end - 10, middle - 6), QPointF(end, middle),
                                            QPointF(end - 10, middle + 6)]))
             painter.setPen(text)
-            top = middle - 8 - metrics.height() * len(lines)
+            top = middle - self.OVER_LINE - metrics.height() * len(lines)
             for row, line in enumerate(lines):
                 painter.drawText(QRectF(start, top + metrics.height() * row, end - start, metrics.height()),
                                  Qt.AlignmentFlag.AlignCenter,

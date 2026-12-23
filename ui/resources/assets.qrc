@@ -1,8 +1,10 @@
 <RCC>
   <qresource prefix="/srpss">
     <file alias="widgets/visualizer/control_hint.png" compression-algorithm="none">../assets/widgets/visualizer/control_hint.png</file>
+    <file alias="ui/icons/circle_checkbox_checked_disabled.svg">../assets/ui/icons/circle_checkbox_checked_disabled.svg</file>
     <file alias="ui/icons/circle_checkbox_checked_hover.svg">../assets/ui/icons/circle_checkbox_checked_hover.svg</file>
     <file alias="ui/icons/circle_checkbox_checked.svg">../assets/ui/icons/circle_checkbox_checked.svg</file>
+    <file alias="ui/icons/circle_checkbox_unchecked_disabled.svg">../assets/ui/icons/circle_checkbox_unchecked_disabled.svg</file>
     <file alias="ui/icons/circle_checkbox_unchecked_hover.svg">../assets/ui/icons/circle_checkbox_unchecked_hover.svg</file>
     <file alias="ui/icons/circle_checkbox_unchecked.svg">../assets/ui/icons/circle_checkbox_unchecked.svg</file>
     <file alias="ui/icons/combobox_closed_hover.svg">../assets/ui/icons/combobox_closed_hover.svg</file>

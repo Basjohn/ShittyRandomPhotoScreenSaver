@@ -171,7 +171,7 @@ def test_the_vrs_switch_shows_its_own_value_and_never_touches_the_tier(qt_app, t
             assert manager.get("scene3d.extruded_bubble_detail") == stored_before == "Balanced"
             assert tab._cards[2].tier_choice.value() == family_before
             assert not [t for t in _texts(tab) if "Custom" in t or "Now:" in t]
-        assert "Balanced" in _texts(card) and "Variable Rate Shading" in _texts(card)
+        assert "Balanced" in _texts(card) and "Variable Rate Shading:" in _texts(card)
         # A reload from the store moves the switch without a write.
         manager.set(f"scene3d.{key}", "Off")
         assert switch.is_on() is False

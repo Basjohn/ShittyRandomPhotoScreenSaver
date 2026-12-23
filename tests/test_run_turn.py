@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -58,6 +59,46 @@ def test_a_run_waits_for_a_turn_and_a_killed_run_gives_its_own_back(tmp_path):
     finally:
         for process in held:
             _end(process)
+
+
+def test_the_first_who_waits_gets_the_next_turn(tmp_path):
+    held = [_hold(tmp_path) for _ in range(run_turn.TURNS)]
+    came, got = [], []
+
+    def wait(name):
+        turn = _turns(tmp_path).wait(name, 1.0, pause=0.02 if name == "late" else 0.3)     # the late one asks far oftener
+        got.append(name)
+        turn.drop()
+
+    waiters = []
+    try:
+        for name in ("early", "middle", "late"):
+            waiters.append(threading.Thread(target=wait, args=(name,), daemon=True))
+            waiters[-1].start()
+            came.append(name)
+            until = time.monotonic() + 10
+            while len(_turns(tmp_path).waiting()) < len(came) and time.monotonic() < until:
+                time.sleep(0.01)
+        assert [run_turn._note_of(path) for path in _turns(tmp_path).waiting()] == came
+        _end(held.pop())
+        for waiter in waiters:
+            waiter.join(20)
+        assert got == came
+        assert _turns(tmp_path).waiting() == []
+    finally:
+        for process in held:
+            _end(process)
+
+
+def test_the_ticket_of_a_killed_run_holds_nobody_back(tmp_path, monkeypatch):
+    turns = _turns(tmp_path)
+    left = tmp_path / "turns" / "wait_00000000000000000001_1.txt"
+    left.write_text("killed")
+    assert turns.wait("mine", 0.0) is None                     # new enough to be one that is just being locked
+    monkeypatch.setattr(run_turn, "_YOUNG_SECONDS", 0.0)
+    turn = turns.wait("mine", 0.0)
+    assert turn is not None and not left.exists()
+    turn.drop()
 
 
 def test_little_free_memory_holds_a_run_back_and_a_second_run_needs_more(tmp_path):

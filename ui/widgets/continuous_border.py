@@ -156,6 +156,18 @@ class OutlinedListWidget(QListWidget):
     def RADIUS(self) -> float:  # noqa: N802 - the historical public name; now live with Borderless Settings
         return settings_corner_radius(self.BASE_RADIUS)
 
+    def whole_rows(self, natural: int) -> int:
+        """How high rows of at least ``natural`` are when whole ones fill the list, which then never ends in a sliver of
+        the next. The few pixels that cannot be shared out stay free below the last."""
+        margins = self.viewportMargins()
+        room = self.viewport().height() + margins.bottom()
+        rows = room // max(1, natural)
+        height, rest = divmod(room, rows) if rows else (natural, 0)
+        if margins.bottom() != rest:
+            margins.setBottom(rest)
+            self.setViewportMargins(margins)
+        return height
+
     def event(self, event) -> bool:  # type: ignore[override]
         # QAbstractScrollArea paints its own frame from event(), not paintEvent()
         # (paintEvent is the viewport's); stroke after the stylesheet frame pass.

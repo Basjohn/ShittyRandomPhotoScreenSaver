@@ -343,6 +343,13 @@ def feed_monogram_initial(name: str) -> str:
     return "F"
 
 
+def feed_mark(widgets: Mapping[str, object], widget_id: str, rgba: tuple[int, int, int, int]) -> str:
+    """The mark in ``widget_id``'s header with these settings."""
+    raw = widgets.get(widget_id)
+    name = feed_widget_config(widget_id, raw if isinstance(raw, Mapping) else {}).name
+    return _vector_monogram_data_uri(feed_monogram_initial(name), rgba, _monogram_ordinal(widgets, widget_id))
+
+
 def _monogram_ordinal(widgets: Mapping[str, object], widget_id: str) -> int:
     """Deterministic collision ordinal across the live Feed cards.
 

@@ -25,8 +25,7 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import QColor
 
-from core.reddit_preparation import RedditPost, candidate_identity
-from ui.resources.assets import resource_url
+from core.reddit_preparation import RedditPost, candidate_identity, subreddit_slug
 from core.settings.default_contract import require_canonical_default
 from core.settings.shadow_direction import (
     resolve_directional_extensions,
@@ -37,6 +36,7 @@ from rendering.custom_child_geometry import CustomChildSize, child_role_map, cla
 from rendering.quick.column_rails import normalize_column_rails
 from rendering.widget_descriptors import get_widget_runtime_descriptor
 
+from .logos import REDDIT_LOGO
 from .theme_projection import (
     ReadsThemeColours,
     drawn_card_corners,
@@ -58,7 +58,6 @@ from .host import (
 )
 
 
-_REDDIT_LOGO = resource_url("branding/logos/Reddit_Logo_C.png")
 _STYLE_KEYS = frozenset(
     {
         "font_family",
@@ -130,16 +129,6 @@ def _with_alpha(rgba: tuple[int, int, int, int], scale: float) -> QColor:
     color = QColor(*rgba)
     color.setAlpha(max(0, min(255, int(round(color.alpha() * float(scale))))))
     return color
-
-
-def _subreddit_slug(value: object) -> str:
-    slug = str(value or "").strip().replace("\\", "/")
-    lowered = slug.lower()
-    if "/r/" in lowered:
-        slug = slug[lowered.index("/r/") + 3 :].split("/", 1)[0]
-    elif lowered.startswith("r/"):
-        slug = slug[2:]
-    return slug.strip("/ ")
 
 
 def _display_title(value: object) -> str:
@@ -225,7 +214,7 @@ class RedditPresentationConfig:
 
         return cls(
             widget_id=normalized_id,
-            subreddit=_subreddit_slug(merged["subreddit"] or canonical["subreddit"]),
+            subreddit=subreddit_slug(merged["subreddit"] or canonical["subreddit"]),
             limit=_bounded_int(merged["limit"], int(canonical["limit"]), 1, 25),
             font_family=str(merged["font_family"] or base["font_family"]),
             font_size=_bounded_int(merged["font_size"], int(base["font_size"]), 8, 96),
@@ -865,7 +854,7 @@ class RedditPresentationModel(ReadsThemeColours, QObject):
 
     @Property(str, constant=True)
     def logoSource(self) -> str:
-        return _REDDIT_LOGO
+        return REDDIT_LOGO
 
     @Property(str, notify=stateChanged)
     def fontFamily(self) -> str:

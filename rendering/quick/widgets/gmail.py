@@ -51,6 +51,7 @@ from widgets.gmail_components import (
 if TYPE_CHECKING:
     from widgets.gmail_runtime import GmailRuntimeSnapshot
 
+from .logos import GMAIL_LOGO
 from .work_suspension import ProviderWorkSuspension
 from .host import (
     ORDINARY_CARD_SHADOW_BASE,
@@ -62,7 +63,6 @@ from .host import (
 )
 
 
-_GMAIL_LOGO = resource_url("branding/logos/google-gmail.png")
 _GMAIL_UNREAD_ENVELOPE = resource_url("branding/logos/gmail-envelope.png")
 _GMAIL_READ_ENVELOPE = resource_url("branding/logos/gmail-read.png")
 _GMAIL_ACTION_ICONS = {
@@ -903,7 +903,7 @@ class GmailPresentationModel(ReadsThemeColours, QObject):
 
     @Property(str, constant=True)
     def logoSource(self) -> str:
-        return _GMAIL_LOGO
+        return GMAIL_LOGO
 
     @Property(str, constant=True)
     def unreadEnvelopeSource(self) -> str:

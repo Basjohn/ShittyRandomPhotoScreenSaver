@@ -10,9 +10,8 @@ from typing import TYPE_CHECKING, Mapping
 from PySide6.QtWidgets import (
     QVBoxLayout, QHBoxLayout, QLabel,
     QSpinBox, QGroupBox, QCheckBox,
-    QSlider, QWidget,
+    QWidget,
 )
-from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont
 
 from core.logging.logger import get_logger
@@ -24,13 +23,19 @@ from ui.tabs.shared_styles import (
     style_group_box,
     add_aligned_row,
     add_aligned_row_widget,
+    add_check_columns,
+    add_font_row,
+    add_pair_row,
+    add_row_note,
+    fit_group_layout,
+    fit_nested_rows,
     create_inline_label,
     build_bucket_toggle,
     finalize_bucket_body as _finalize_bucket_body,
 )
 from ui.widgets import StyledComboBox, StyledFontComboBox
 from ui.widgets.outlined_button import OutlinedButton
-from ui.tabs.widget_surface_material_row import add_surface_material_row
+from ui.tabs.widget_card_rows import add_card_colour_rows, add_frame_row, page_around
 
 if TYPE_CHECKING:
     from ui.tabs.widgets_tab import WidgetsTab
@@ -149,8 +154,6 @@ def build_clock_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
 
     Returns the clocks container widget.
     """
-    from ui.tabs.widgets_tab import NoWheelSlider
-
     def _aligned_row(
         parent: QVBoxLayout,
         label_text: str,
@@ -169,8 +172,8 @@ def build_clock_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
 
     clock_group = QGroupBox("Clock Widget")
     style_group_box(clock_group)
-    clock_layout = QVBoxLayout(clock_group)
-    clock_layout.setSpacing(16)
+    page = page_around(clock_group)
+    clock_layout = fit_group_layout(QVBoxLayout(clock_group))
 
     # Enable clock
     tab.clock_enabled = QCheckBox("Enable Clock")
@@ -215,9 +218,10 @@ def build_clock_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
         defer_initial_visibility=True,
     )
 
-    # Time format
-    format_row = _aligned_row(time_layout, "Format:")
-    tab.clock_format = StyledComboBox(size_variant="compact")
+    # Time format, and whether seconds show
+    format_half, seconds_half = add_pair_row(time_layout)
+    format_row = _aligned_row(format_half, "Format:")
+    tab.clock_format = StyledComboBox()
     tab.clock_format.addItems(["12 Hour", "24 Hour"])
     tab.clock_format.currentTextChanged.connect(tab._save_settings)
     default_format = tab._default_str('clock', 'format')
@@ -225,17 +229,16 @@ def build_clock_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     format_row.addWidget(tab.clock_format)
     format_row.addStretch()
 
-    # Show seconds
     tab.clock_seconds = QCheckBox("Show Seconds")
     tab.clock_seconds.setProperty("circleIndicator", True)
     tab.clock_seconds.setChecked(tab._default_bool('clock', 'show_seconds'))
     tab.clock_seconds.stateChanged.connect(tab._save_settings)
     tab.clock_seconds.stateChanged.connect(tab._update_stack_status)
-    time_layout.addWidget(tab.clock_seconds)
+    seconds_half.addWidget(tab.clock_seconds)
 
     # Timezone
     tz_row = _aligned_row(time_layout, "Timezone:")
-    tab.clock_timezone = StyledComboBox(size_variant="hero")
+    tab.clock_timezone = StyledComboBox()
     tab._populate_timezones()
     default_timezone = tab._default_str('clock', 'timezone')
     tab._set_combo_data(tab.clock_timezone, default_timezone)
@@ -265,7 +268,8 @@ def build_clock_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     )
     tab.clock_show_day_of_week.stateChanged.connect(tab._save_settings)
     tab.clock_show_day_of_week.stateChanged.connect(tab._update_stack_status)
-    time_layout.addWidget(tab.clock_show_day_of_week)
+    day_and_date = add_check_columns(time_layout)
+    day_and_date.addWidget(tab.clock_show_day_of_week)
 
     tab.clock_show_date = QCheckBox("Show Date")
     tab.clock_show_date.setProperty("circleIndicator", True)
@@ -273,12 +277,10 @@ def build_clock_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.clock_show_date.setToolTip("Show the timezone-aware date as DD/MM/YYYY.")
     tab.clock_show_date.stateChanged.connect(tab._save_settings)
     tab.clock_show_date.stateChanged.connect(tab._update_stack_status)
-    time_layout.addWidget(tab.clock_show_date)
+    day_and_date.addWidget(tab.clock_show_date)
 
     tab._clock_calendar_controls_container = QWidget()
-    calendar_controls_layout = QVBoxLayout(tab._clock_calendar_controls_container)
-    calendar_controls_layout.setContentsMargins(0, 0, 0, 8)
-    calendar_controls_layout.setSpacing(8)
+    calendar_controls_layout = fit_nested_rows(QVBoxLayout(tab._clock_calendar_controls_container))
 
     (
         tab._clock_calendar_layout_row,
@@ -288,7 +290,7 @@ def build_clock_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
         calendar_controls_layout,
         "Day / Date Layout:",
     )
-    tab.clock_calendar_layout = StyledComboBox(size_variant="compact")
+    tab.clock_calendar_layout = StyledComboBox()
     tab.clock_calendar_layout.addItem("Shared Line", "shared_line")
     tab.clock_calendar_layout.addItem("Two Lines", "two_lines")
     tab._set_combo_data(
@@ -306,6 +308,7 @@ def build_clock_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     calendar_font_row = _aligned_row(calendar_controls_layout, "Day / Date Font Size:")
     tab.clock_calendar_font_size = QSpinBox()
     tab.clock_calendar_font_size.setRange(8, 96)
+    tab.clock_calendar_font_size.setSuffix(" px")
     tab.clock_calendar_font_size.setValue(
         tab._default_int('clock', 'calendar_font_size')
     )
@@ -313,9 +316,6 @@ def build_clock_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.clock_calendar_font_size.valueChanged.connect(tab._save_settings)
     tab.clock_calendar_font_size.valueChanged.connect(tab._update_stack_status)
     calendar_font_row.addWidget(tab.clock_calendar_font_size)
-    calendar_font_px = _inline_label("px")
-    calendar_font_px.setMinimumWidth(24)
-    calendar_font_row.addWidget(calendar_font_px)
     calendar_font_row.addStretch()
 
     time_layout.addWidget(tab._clock_calendar_controls_container)
@@ -341,9 +341,7 @@ def build_clock_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
 
     # Analogue-only controls container
     tab._clock_analog_container = QWidget()
-    _analog_layout = QVBoxLayout(tab._clock_analog_container)
-    _analog_layout.setContentsMargins(0, 0, 0, 12)
-    _analog_layout.setSpacing(12)
+    _analog_layout = add_check_columns(fit_nested_rows(QVBoxLayout(tab._clock_analog_container)))
 
     tab.clock_analog_shadow = QCheckBox("Analogue Face Shadow")
     tab.clock_analog_shadow.setProperty("circleIndicator", True)
@@ -363,8 +361,8 @@ def build_clock_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     time_layout.addWidget(tab._clock_analog_container)
 
     # Separator is shared by analogue and digital faces.
-    separator_row = _aligned_row(time_layout, "Separator:")
-    tab.clock_show_separator = QCheckBox("Show Above Day / Date")
+    separator_half, thickness_half = add_pair_row(time_layout)
+    tab.clock_show_separator = QCheckBox("Show Separator Above Day / Date")
     tab.clock_show_separator.setProperty("circleIndicator", True)
     tab.clock_show_separator.setChecked(
         tab._default_bool('clock', 'show_separator')
@@ -377,8 +375,9 @@ def build_clock_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.clock_show_separator.stateChanged.connect(
         lambda: _update_clock_calendar_visibility(tab)
     )
-    separator_row.addWidget(tab.clock_show_separator)
+    separator_half.addWidget(tab.clock_show_separator)
 
+    thickness_row = _aligned_row(thickness_half, "Thickness:")
     tab.clock_separator_thickness = QSpinBox()
     tab.clock_separator_thickness.setRange(1, 8)
     tab.clock_separator_thickness.setValue(
@@ -391,67 +390,57 @@ def build_clock_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     )
     tab.clock_separator_thickness.valueChanged.connect(tab._save_settings)
     tab.clock_separator_thickness.valueChanged.connect(tab._update_stack_status)
-    separator_row.addWidget(tab.clock_separator_thickness)
-    separator_row.addStretch()
+    tab.clock_separator_thickness.setAccessibleName("Separator Thickness")
+    thickness_row.addWidget(tab.clock_separator_thickness)
+    thickness_row.addStretch()
 
     # Keep a real digital-only container for future digital-only controls, but
     # do not hide the shared separator controls when analogue mode is active.
     tab._clock_digital_container = QWidget()
-    _digital_layout = QVBoxLayout(tab._clock_digital_container)
-    _digital_layout.setContentsMargins(0, 0, 0, 12)
-    _digital_layout.setSpacing(12)
+    fit_nested_rows(QVBoxLayout(tab._clock_digital_container))
     time_layout.addWidget(tab._clock_digital_container)
 
     tab.clock_analog_mode.stateChanged.connect(lambda: _update_clock_mode_visibility(tab))
     _update_clock_mode_visibility(tab)
 
-    # Position
-    position_row = _aligned_row(layout_layout, "Position:")
+    # Position, and on which display
+    position_half, display_half = add_pair_row(layout_layout)
+    position_row = _aligned_row(position_half, "Position:")
     tab.clock_position = StyledComboBox()
     tab.clock_position.addItems(list(get_widget_position_option_labels("clock")))
+    tab._set_combo_text(tab.clock_position, tab._default_str('clock', 'position'))
     tab.clock_position.currentTextChanged.connect(tab._save_settings)
     tab.clock_position.currentTextChanged.connect(tab._update_stack_status)
     position_row.addWidget(tab.clock_position)
-    tab._set_combo_text(tab.clock_position, tab._default_str('clock', 'position'))
-    tab.clock_stack_status = QLabel("")
-    tab.clock_stack_status.setMinimumWidth(100)
-    tab.clock_stack_status.setStyleSheet(STATUS_LABEL_STYLE)
-    position_row.addWidget(tab.clock_stack_status)
     position_row.addStretch()
 
-    # Display (monitor selection)
-    clock_disp_row = _aligned_row(layout_layout, "Display:")
-    tab.clock_monitor_combo = StyledComboBox(size_variant="compact")
+    clock_disp_row = _aligned_row(display_half, "Display:")
+    tab.clock_monitor_combo = StyledComboBox()
     tab.clock_monitor_combo.addItems(["ALL", "1", "2", "3"])
+    clock_monitor_default = tab._widget_default('clock', 'monitor')
+    tab._set_combo_text(tab.clock_monitor_combo, str(clock_monitor_default))
     tab.clock_monitor_combo.currentTextChanged.connect(tab._save_settings)
     tab.clock_monitor_combo.currentTextChanged.connect(tab._update_stack_status)
     clock_disp_row.addWidget(tab.clock_monitor_combo)
-    clock_monitor_default = tab._widget_default('clock', 'monitor')
-    tab._set_combo_text(tab.clock_monitor_combo, str(clock_monitor_default))
     clock_disp_row.addStretch()
 
-    # Font family
-    font_family_row = _aligned_row(layout_layout, "Font:")
-    tab.clock_font_combo = StyledFontComboBox(size_variant="hero")
-    default_clock_font = tab._default_str('clock', 'font_family')
-    tab.clock_font_combo.setCurrentFont(QFont(default_clock_font))
-    tab.clock_font_combo.currentFontChanged.connect(tab._save_settings)
-    font_family_row.addWidget(tab.clock_font_combo)
-    font_family_row.addStretch()
+    tab.clock_stack_status = QLabel("")
+    tab.clock_stack_status.setStyleSheet(STATUS_LABEL_STYLE)
+    add_row_note(layout_layout, tab.clock_stack_status)
 
-    # Font size
-    font_row = _aligned_row(layout_layout, "Font Size:")
+    # Font: which, and how large
     tab.clock_font_size = QSpinBox()
     tab.clock_font_size.setRange(12, 144)
+    tab.clock_font_size.setSuffix(" px")
     tab.clock_font_size.setValue(tab._default_int('clock', 'font_size'))
     tab.clock_font_size.setAccelerated(True)
     tab.clock_font_size.valueChanged.connect(tab._save_settings)
     tab.clock_font_size.valueChanged.connect(tab._update_stack_status)
-    font_row.addWidget(tab.clock_font_size)
-    font_px = _inline_label("px")
-    font_px.setMinimumWidth(24)
-    font_row.addWidget(font_px)
-    font_row.addStretch()
+    tab.clock_font_combo = StyledFontComboBox()
+    default_clock_font = tab._default_str('clock', 'font_family')
+    tab.clock_font_combo.setCurrentFont(QFont(default_clock_font))
+    tab.clock_font_combo.currentFontChanged.connect(tab._save_settings)
+    add_font_row(layout_layout, tab.clock_font_combo, tab.clock_font_size)
 
     # Text color
     color_row = _aligned_row(appearance_layout, "Text Colour:")
@@ -467,13 +456,11 @@ def build_clock_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     margin_row = _aligned_row(layout_layout, "Margin:")
     tab.clock_margin = QSpinBox()
     tab.clock_margin.setRange(0, 100)
+    tab.clock_margin.setSuffix(" px")
     tab.clock_margin.setValue(tab._default_int('clock', 'margin'))
     tab.clock_margin.setAccelerated(True)
     tab.clock_margin.valueChanged.connect(tab._save_settings)
     margin_row.addWidget(tab.clock_margin)
-    margin_px = _inline_label("px")
-    margin_px.setMinimumWidth(24)
-    margin_row.addWidget(margin_px)
     margin_row.addStretch()
 
     # Background frame
@@ -481,62 +468,9 @@ def build_clock_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.clock_show_background.setProperty("circleIndicator", True)
     tab.clock_show_background.setChecked(tab._default_bool('clock', 'show_background'))
     tab.clock_show_background.stateChanged.connect(tab._save_settings)
-    appearance_layout.addWidget(tab.clock_show_background)
-    add_surface_material_row(tab, _aligned_row(appearance_layout, "Surface Material:"), "clock")
+    add_frame_row(tab, appearance_layout, tab.clock_show_background, "clock")
 
-    # Background opacity
-    opacity_row = _aligned_row(appearance_layout, "Background Opacity:")
-    tab.clock_bg_opacity = NoWheelSlider(Qt.Orientation.Horizontal)
-    tab.clock_bg_opacity.setMinimum(0)
-    tab.clock_bg_opacity.setMaximum(100)
-    clock_bg_opacity_pct = int(round(tab._default_float('clock', 'bg_opacity') * 100))
-    tab.clock_bg_opacity.setValue(clock_bg_opacity_pct)
-    tab.clock_bg_opacity.setTickPosition(QSlider.TickPosition.TicksBelow)
-    tab.clock_bg_opacity.setTickInterval(10)
-    tab.clock_bg_opacity.valueChanged.connect(tab._save_settings)
-    opacity_row.addWidget(tab.clock_bg_opacity)
-    tab.clock_opacity_label = QLabel(f"{clock_bg_opacity_pct}%")
-    tab.clock_bg_opacity.valueChanged.connect(lambda v: tab.clock_opacity_label.setText(f"{v}%"))
-    tab.clock_opacity_label.setMinimumWidth(50)
-    opacity_row.addWidget(tab.clock_opacity_label)
-
-    # Background color
-    clock_bg_color_row = _aligned_row(appearance_layout, "Background Colour:")
-    tab.clock_bg_color_btn = ColorSwatchButton(title="Choose Clock Background Colour")
-    tab.clock_bg_color_btn.set_color(tab._clock_bg_color)
-    tab.clock_bg_color_btn.color_changed.connect(
-        lambda c: (setattr(tab, '_clock_bg_color', c), tab._save_settings())
-    )
-    clock_bg_color_row.addWidget(tab.clock_bg_color_btn)
-    clock_bg_color_row.addStretch()
-
-    # Background border color
-    clock_border_color_row = _aligned_row(appearance_layout, "Border Colour:")
-    tab.clock_border_color_btn = ColorSwatchButton(title="Choose Clock Border Colour")
-    tab.clock_border_color_btn.set_color(tab._clock_border_color)
-    tab.clock_border_color_btn.color_changed.connect(
-        lambda c: (setattr(tab, '_clock_border_color', c), tab._save_settings())
-    )
-    clock_border_color_row.addWidget(tab.clock_border_color_btn)
-    clock_border_color_row.addStretch()
-
-    # Background border opacity
-    clock_border_opacity_row = _aligned_row(appearance_layout, "Border Opacity:")
-    tab.clock_border_opacity = NoWheelSlider(Qt.Orientation.Horizontal)
-    tab.clock_border_opacity.setMinimum(0)
-    tab.clock_border_opacity.setMaximum(100)
-    clock_border_opacity_pct = int(round(tab._default_float('clock', 'border_opacity') * 100))
-    tab.clock_border_opacity.setValue(clock_border_opacity_pct)
-    tab.clock_border_opacity.setTickPosition(QSlider.TickPosition.TicksBelow)
-    tab.clock_border_opacity.setTickInterval(10)
-    tab.clock_border_opacity.valueChanged.connect(tab._save_settings)
-    clock_border_opacity_row.addWidget(tab.clock_border_opacity)
-    tab.clock_border_opacity_label = QLabel(f"{clock_border_opacity_pct}%")
-    tab.clock_border_opacity.valueChanged.connect(
-        lambda v: tab.clock_border_opacity_label.setText(f"{v}%")
-    )
-    tab.clock_border_opacity_label.setMinimumWidth(50)
-    clock_border_opacity_row.addWidget(tab.clock_border_opacity_label)
+    add_card_colour_rows(tab, appearance_layout, "clock", title="Clock")
 
     extra_label = QLabel("Additional Clocks (Optional, Share Style with Main Clock)")
     shared_styles.apply_shared_label_style(extra_label, "INFO_LABEL_STYLE")
@@ -549,12 +483,12 @@ def build_clock_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.clock2_enabled.stateChanged.connect(tab._update_stack_status)
     clock2_row.addWidget(tab.clock2_enabled)
     clock2_row.addWidget(_inline_label("Display:"))
-    tab.clock2_monitor_combo = StyledComboBox(size_variant="compact")
+    tab.clock2_monitor_combo = StyledComboBox()
     tab.clock2_monitor_combo.addItems(["ALL", "1", "2", "3"])
     tab.clock2_monitor_combo.currentTextChanged.connect(tab._save_settings)
     clock2_row.addWidget(tab.clock2_monitor_combo)
     clock2_row.addWidget(_inline_label("Timezone:"))
-    tab.clock2_timezone = StyledComboBox(size_variant="hero")
+    tab.clock2_timezone = StyledComboBox()
     tab._populate_timezones_for_combo(tab.clock2_timezone)
     tab.clock2_timezone.currentTextChanged.connect(tab._save_settings)
     clock2_row.addWidget(tab.clock2_timezone)
@@ -575,12 +509,12 @@ def build_clock_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.clock3_enabled.stateChanged.connect(tab._update_stack_status)
     clock3_row.addWidget(tab.clock3_enabled)
     clock3_row.addWidget(_inline_label("Display:"))
-    tab.clock3_monitor_combo = StyledComboBox(size_variant="compact")
+    tab.clock3_monitor_combo = StyledComboBox()
     tab.clock3_monitor_combo.addItems(["ALL", "1", "2", "3"])
     tab.clock3_monitor_combo.currentTextChanged.connect(tab._save_settings)
     clock3_row.addWidget(tab.clock3_monitor_combo)
     clock3_row.addWidget(_inline_label("Timezone:"))
-    tab.clock3_timezone = StyledComboBox(size_variant="hero")
+    tab.clock3_timezone = StyledComboBox()
     tab._populate_timezones_for_combo(tab.clock3_timezone)
     tab.clock3_timezone.currentTextChanged.connect(tab._save_settings)
     clock3_row.addWidget(tab.clock3_timezone)
@@ -590,11 +524,7 @@ def build_clock_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.clock_enabled.stateChanged.connect(lambda: _update_clock_enabled_visibility(tab))
     _update_clock_enabled_visibility(tab)
 
-    container = QWidget()
-    container_layout = QVBoxLayout(container)
-    container_layout.setContentsMargins(0, 20, 0, 0)
-    container_layout.addWidget(clock_group)
-    return container
+    return page
 
 
 def load_clock_settings(tab: WidgetsTab, widgets: dict) -> None:
@@ -653,7 +583,7 @@ def load_clock_settings(tab: WidgetsTab, widgets: dict) -> None:
     tab.clock_show_background.setChecked(tab._config_bool('clock', clock_config, 'show_background'))
     opacity_pct = int(round(tab._config_float('clock', clock_config, 'bg_opacity') * 100))
     tab.clock_bg_opacity.setValue(opacity_pct)
-    tab.clock_opacity_label.setText(f"{opacity_pct}%")
+    tab.clock_bg_opacity_label.setText(f"{opacity_pct}%")
 
     monitor_sel = clock_config.get('monitor', tab._widget_default('clock', 'monitor'))
     mon_text = tab._monitor_text_from_value('clock', monitor_sel)

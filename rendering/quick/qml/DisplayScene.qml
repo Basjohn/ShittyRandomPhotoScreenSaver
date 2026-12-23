@@ -53,6 +53,7 @@ Item {
     property color contextMenuNormalSurfaceColor: contextMenuSurfaceColor
     property color contextSubmenuNormalSurfaceColor: contextSubmenuSurfaceColor
     property var contextMenuSurfaceBackdrop: null
+    property var layoutSlotPreviewModel: null
     property bool perfHudEnabled: false
     property string perfHudText: ""
 
@@ -616,6 +617,14 @@ Item {
         // context-menu accent palette here: that made Edit controls turn cyan/
         // blue whenever the active Widget Theme used those accents.
         z: 100
+    }
+
+    // A layout slot shows itself here before it loads or is replaced: over the cards, Edit and the corner glyphs.
+    LayoutSlotPreview {
+        anchors.fill: parent
+        previewModel: displayScene.layoutSlotPreviewModel
+        surfaceBackdrop: displayScene.contextMenuSurfaceBackdrop
+        z: 280
     }
 
     ContextMenu {

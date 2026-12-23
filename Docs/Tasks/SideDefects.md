@@ -5,11 +5,11 @@
 ## Summary
 
 The temporary checklist of side defects: a lab check owed at reuse, the onboarding media mismatch and stepped edges on
-Waveform's ribbons and dashes on Extruded Bubble's single shells are open, and so are five tests that fail on main (22
-Dec); two of the native core (hosting a window held the GUI thread, a process ending with the core's objects open hung)
-are closed with their build; its spikes on fused shells and glow that shone through its glass are closed. The watches
-with no work owed (a Studio tooltip failure, a rehearsal probe failure, an Extruded Bubble P repeat frame, an 18 Dec
-stall pair) are in the [Watchlist](Watchlist.md).
+Waveform's ribbons and dashes on Extruded Bubble's single shells are open, and so are four layout defects of Settings
+and the Studio (23 Dec) and five tests that fail on main (22 Dec); two of the native core (hosting a window held the GUI
+thread, a process ending with the core's objects open hung) are closed with their build; its spikes on fused shells and
+glow that shone through its glass are closed. The watches with no work owed (a Studio tooltip failure, a rehearsal probe
+failure, an Extruded Bubble P repeat frame, an 18 Dec stall pair) are in the [Watchlist](Watchlist.md).
 
 ## Index
 
@@ -202,3 +202,33 @@ stall pair) are in the [Watchlist](Watchlist.md).
       themes built and thrown away each time. Cure to look at: one shared dialog and one prepared profile per file where
       a test changes nothing, no test dropped. Owner: the full code audit (plan step 14b), measured alone on a quiet
       machine first.
+- [~] **The settings tree's rail strikes through labels (23 Dec; built with the alignment, to be accepted with it).**
+  Guided Setup's Clocks, Gmail and Steam pages and Cache Maintenance: `ui/widgets/bucket_tree.py` skips a row's own
+  label when it has a description style, so the rail runs through it to the control. Fix and picture:
+  [Settings_Alignment.md](Settings_Alignment.md) 2.1. Owner: its step 1.
+- [~] **"Conflicts with ..." makes a widget's Layout page wider than the window (23 Dec; built with the alignment).**
+  The line never wraps and its end is cut (24 to 97 px): `ui/tabs/widgets_tab.py::_update_stack_status`.
+  [Settings_Alignment.md](Settings_Alignment.md) 2.2. Owner: its step 1.
+- [ ] **Settings by keyboard and screen reader (23 Dec, found on the alignment's Tab walk; older than it).** (1) One
+  control in nine has no name a screen reader can say: a box or slider behind a label (Position, Margin, Monitor, a
+  transition's duration) is announced as its kind alone. Cure to look at: the one place that already visits every field
+  of a page with its column (`ui/settings_control_columns.py`) gives a nameless one the words of its row's label. (2)
+  Tab passes the headers of all buckets before it enters the open one, because the headers are built first
+  (`build_bucket_toggle`'s callers); it should go from a header into its own body. Owner: the lead; nothing owed now.
+- [ ] **Usage Ratio on the Sources page is hard to read in some themes (23 Dec, seen on the alignment's pictures; older
+  than it).** Its frame takes the theme's accent fill and its two figures keep the page's text colour: 2.6 to 1 in
+  Alpine Observatory, where text needs 4.5. The frame also stays as bright while the control is off. Fix: the figures
+  take a text role checked on the frame's own fill (`ui/tabs/sources_tab.py`, `ratioFrame`). Owner: the lead.
+- [~] **The lowest 10 px of a Studio panel took no clicks (23 Dec, found and mended with the alignment).** The scroll
+  view's horizontal bar, unseen and with nothing to scroll, lay over them; a row scrolled to the panel's lower edge
+  could be missed. `C.ScrollBar.horizontal.policy` is off in every scroll view of the Studio (`StudioShell.qml`,
+  `ThemeEditor.qml`, `HelpOverlay.qml`).
+- [~] **The Studio's Response Editor scrolls sideways in a 1280 window (23 Dec; built with the alignment).** It asks for
+  820 px and gets 808 (`ui/studio/qml/StudioShell.qml`, `dockFlick`); not at the default 1500. Owner: the same list,
+  step 4.
+- [ ] **Loading a layout slot shows no new frame for about 0.6 to 0.75 s (measured 23 Dec; the same before the slots'
+      previews).** A load replaces the whole display generation (the fenced rebuild), so the old windows end and the new
+      ones are built and revealed. Four loads each on one 4K display with recorded music: 662, 663, 760 and 555 ms on
+      main (`6c777f769`), 595, 735, 729 and 612 ms with the previews. It is black in between. Cure to look at: keep the
+      last frame on screen until the new generation is revealed, or change only what differs between the two layouts.
+      Owner: the lead; nothing owed now.

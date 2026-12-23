@@ -86,12 +86,55 @@ def play(core, folder: Path) -> dict[str, bool]:
     except RuntimeError:
         closed = True
     return {
-        "plays every number": sound == samples.tobytes() + bytes(4410 * 4),
+        "plays every number": sound == samples.tobytes() + bytes(4410 * 4) and state["pure"],
         "tells how it ended": [(r["kind"], r["of"], r["fault"]) for r in state["results"]][-1] == ("track_ended", 7, ""),
         "the render thread keeps its rule": state["breaches"] == 0 and state["late"] == 0,
         "a missing file has its reason": (after["kind"], after["of"], after["fault"]) == ("track_failed", 8, "cannot_read"),
         "a closed engine refuses": closed,
     }
+
+
+def shared(core, folder: Path) -> bool:
+    """A second of one steady value at 44.1 kHz through an output that is always 48 kHz stereo: half as loud, then mute."""
+    file = folder / "audio_check_shared.wav"
+    with wave.open(str(file), "wb") as song:
+        song.setnchannels(1)
+        song.setsampwidth(2)
+        song.setframerate(44100)
+        song.writeframes((16384).to_bytes(2, "little") * 44100)
+    engine = core.module.Engine(rate=48000)
+    try:
+        engine.command(1, "volume", level=0.5)
+        engine.command(2, "track", track=5, path=str(file))
+        engine.command(3, "play")
+        heard = array.array("f", engine.advance(24000))
+        half = engine.state()
+        engine.command(4, "mute", on=True)
+        engine.advance(12000)
+        silent = engine.advance(4800)
+        muted = engine.state()
+    finally:
+        engine.close()
+        file.unlink()
+    place, track, frame, rate = half["segments"][-1]
+    return (len(heard) == 48000 and all(abs(value - 0.25) < 1e-6 for value in heard[2000:])
+            and (half["volume"], half["muted"], half["pure"], half["output"]["rate"]) == (0.5, False, False, 48000)
+            and (place, track, frame, rate) == (0, 5, 0, 44100)
+            and not any(silent) and (muted["volume"], muted["muted"]) == (0.5, True) and muted["breaches"] == 0
+            and half["clock"]["pace"] == 48000.0 and half["clock"]["since"] == 0
+            and half["device"] == dict(id="", name="", alone=False, ready=False, trouble="", gaps=0, delay=0, all=[]))
+
+
+def nowhere_else(core) -> bool:
+    """In memory there is no device to choose."""
+    engine = core.module.Engine()
+    try:
+        engine.command(1, "output", device="any", alone=True)
+        engine.advance(480)
+        answer = engine.state()["results"][-1]
+    finally:
+        engine.close()
+    return (answer["kind"], answer["of"]) == ("refused", 1)
 
 
 def check(module_dir: Path, folder: Path) -> dict:
@@ -124,6 +167,8 @@ def check(module_dir: Path, folder: Path) -> dict:
     checks["no Qt in the process"] = not any(name.split(".")[0] in ("PySide6", "shiboken6") for name in sys.modules)
     checks.update(play(core, folder))
     checks["a damaged place is told"] = gaps(core, folder)
+    checks["another rate, half as loud, then mute"] = shared(core, folder)
+    checks["in memory there is no device to choose"] = nowhere_else(core)
     report["runtime_info"] = dict(core.info)
     report["module_sha256"] = hashlib.sha256(file.read_bytes()).hexdigest()
     report["ok"] = all(checks.values())

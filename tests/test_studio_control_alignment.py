@@ -297,3 +297,211 @@ def test_a_colours_opacity_reads_in_percent(studio_root, mode):
         assert session.values[key][channel] == pytest.approx(127.5, abs=0.5) and not notices
         bridge.commitText(prop.id, 0, "300")
         assert session.values[key][channel] == 255 and "limited to 0..100%" in notices[-1]
+
+
+def _open_everything(bridge):
+    import dataclasses
+    bridge._schema = dataclasses.replace(bridge._schema, workspaces=tuple(
+        dataclasses.replace(w, open_groups=tuple(w.groups)) for w in bridge._schema.workspaces))
+
+
+def _rows(root, instrument):
+    return [row for row in _items(root, "inspectorRow")
+            if _shown(row) and row.height() > 0 and (row.property("rowData") or {}).get("instrument") == instrument]
+
+
+@pytest.mark.parametrize("width", [1280, 1920])
+@pytest.mark.parametrize("mode", [entry.mode_id for entry in studio_modes()])
+def test_a_colour_and_its_opacity_share_a_row_that_leaves_room_to_drag(studio_root, mode, width):
+    """The colour's own opacity stands in the colour's row, or right under it where a narrow panel leaves its slider too
+    little; it is there exactly once either way, and the hex entry gives way before the slider does."""
+    root = studio_root(mode)
+    root.setWidth(width)
+    bridge = studio_root.bridge
+    _open_everything(bridge)
+    schema = bridge._schema
+    ids = {p.id for p in schema.properties}
+    opacities = {p.id for p in schema.properties if p.id.endswith(".3") and p.id[:-2] in ids}
+    beside = 0
+    for workspace in schema.workspaces:
+        bridge.setWorkspace(workspace.id)
+        bridge._rebuild_inspector()
+        _settle(root)
+        for row in _rows(root, "colour"):
+            own = f"{row.property('rowData')['id']}.3"
+            sliders = [i for i in _walk(row) if i.property("propId") == own and i.property("from") is not None and _shown(i)]
+            fields = [i for i in _items(row, "sliderValueField") if i.property("propId") == own and _shown(i)]
+            assert len(sliders) == len(fields) == (own in opacities), own
+            (hex_field,) = _items(row, "colourHexField")
+            if not sliders:
+                assert _shown(hex_field)
+                continue
+            (slider,), (field,) = sliders, fields
+            assert _centre_y(slider) == pytest.approx(_centre_y(field), abs=1.5)
+            on_the_colours_line = abs(_centre_y(slider) - _centre_y(hex_field)) < 2
+            beside += on_the_colours_line
+            assert slider.width() >= 80 or not on_the_colours_line, (own, slider.width())
+            assert _shown(hex_field) or on_the_colours_line, own       # what hides the hex entry is only the slider
+            if _shown(hex_field) and on_the_colours_line:
+                assert _right_edge(hex_field) <= slider.mapToScene(QPointF(0., 0.)).x()
+        assert not [r for r in _items(root, "inspectorRow") if (r.property("rowData") or {}).get("id") in opacities]
+    if width == 1920:
+        assert beside or not opacities, "in a wide window the opacity stands beside its colour"
+
+
+@pytest.mark.parametrize("mode", [entry.mode_id for entry in studio_modes()])
+def test_choices_stand_beside_their_label_where_they_fit_and_picking_never_wraps_them(studio_root, mode):
+    root = studio_root(mode)
+    bridge = studio_root.bridge
+    _open_everything(bridge)
+    for workspace in bridge._schema.workspaces:
+        bridge.setWorkspace(workspace.id)
+        bridge._rebuild_inspector()
+        _settle(root)
+        for row in _rows(root, "choice"):
+            data = row.property("rowData")
+            chips = [i for i in _walk(row) if i.property("selected") is not None and i.property("text") in data["choices"]]
+            (label,) = [i for i in _walk(row) if i.objectName() == "rowLabel"]
+            assert len(chips) == len(data["choices"])
+            lines = {round(_centre_y(chip)) for chip in chips}
+            on_label_line = abs(_centre_y(label) - _centre_y(chips[0])) < 2
+            if on_label_line:
+                assert len(lines) == 1, data["label"]
+                assert chips[0].mapToScene(QPointF(0., 0.)).x() >= _right_edge(label)
+            assert all(_right_edge(chip) <= _right_edge(row) + 0.5 for chip in chips), data["label"]
+            for choice in data["choices"] if on_label_line else ():            # each in turn the chosen, bold one
+                bridge.values.setProperty(data["id"], choice)
+                _settle(root)
+                assert {round(_centre_y(chip)) for chip in chips} == lines, (data["label"], choice)
+
+
+def _panels(root):
+    return {panel.property("column")["title"]: panel for panel in _items(root, "dashboardPanel")
+            if _shown(panel)}
+
+
+def _place(panel):
+    return panel.x(), panel.y(), panel.width()
+
+
+@pytest.mark.parametrize("width", [960, 1280, 1920])
+@pytest.mark.parametrize("mode, page, title, switch", [
+    ("extruded_spectrum", "effects", "Cast Shadow", "extruded_spectrum_shadow_enabled"),
+    ("spectrum", "bars", "Peak Caps", "spectrum_peak_caps"),
+])
+def test_a_panel_of_a_feature_that_is_off_ends_under_its_switch_and_grows_in_place(
+        studio_root, mode, page, title, switch, width):
+    import time
+
+    root = studio_root(mode, values={switch: False})
+    root.setWidth(width)
+    bridge = studio_root.bridge
+    bridge.setWorkspace(page)
+    _settle(root)
+    panels = _panels(root)
+    panel, others = panels[title], [other for name, other in panels.items() if name != title]
+    full = others[0].height()
+    places = [_place(other) for other in panels.values()]
+    (scroll,) = _items(panel, "inspectorScroll")
+    low = panel.height()
+    assert low < full * 0.6
+    assert scroll.property("contentHeight") <= scroll.height() + 0.5        # all of it shows
+    assert scroll.height() - scroll.property("contentHeight") < 2           # and nothing is left over
+    # On: it grows step by step to the others' height; its place, its width and every other panel stay as they are.
+    bridge.commitValue(switch, 0, True)
+    bridge._rebuild_values()                     # what the controller does on an edit (it is not started here)
+    heights = []
+    end = time.monotonic() + 2.0
+    while time.monotonic() < end and (not heights or heights[-1] < full - 0.5):
+        _settle(root)
+        heights.append(panel.height())
+        assert [_place(other) for other in panels.values()] == places
+        assert all(other.height() == full for other in others)
+    assert heights[-1] == pytest.approx(full, abs=0.5)
+    assert heights == sorted(heights) and heights[0] < full * 0.9, heights
+    bridge.commitValue(switch, 0, False)
+    bridge._rebuild_values()
+    end = time.monotonic() + 2.0
+    while time.monotonic() < end and panel.height() > low + 0.5:
+        _settle(root)
+    assert panel.height() == pytest.approx(low, abs=0.5) and [_place(other) for other in panels.values()] == places
+
+
+def _row_places(root):
+    return {row.property("rowData")["id"]: row.mapToScene(QPointF(0., 0.)) for row in _items(root, "inspectorRow")
+            if _shown(row) and row.height() > 0}
+
+
+def _row_heights(root):
+    return {row.property("rowData")["id"]: row.height() for row in _items(root, "inspectorRow") if _shown(row)}
+
+
+def test_a_wide_panel_reads_its_rows_in_two_columns_and_a_switch_moves_none_across(studio_root):
+    smoothing = "spectrum_visual_smoothing_enabled"
+    left = ["spectrum_render_mode", "spectrum_border_radius", "spectrum_bar_gap"]
+    right = [smoothing, "spectrum_visual_smoothing", "spectrum_extra_calm"]
+    root = studio_root("spectrum", values={smoothing: True})
+    bridge = studio_root.bridge
+    bridge.setWorkspace("bars")
+    _settle(root)
+    places, wide = _row_places(root), _row_heights(root)
+    assert len({places[key].x() for key in left}) == len({places[key].x() for key in right}) == 1
+    assert places[left[0]].x() < places[right[0]].x()
+    for one, other in zip(left, right):                                     # line by line
+        assert places[one].y() == pytest.approx(places[other].y(), abs=0.5), (one, other)
+    (scroll,) = _items(_panels(root)["Render"], "inspectorScroll")
+    assert scroll.property("contentHeight") <= scroll.height()
+    bridge.commitValue(smoothing, 0, False)
+    bridge._rebuild_values()
+    _settle(root)
+    now = _row_places(root)
+    assert set(right[1:]).isdisjoint(now) and all(now[key] == places[key] for key in (*left, smoothing))
+    # In a small window the same rows are one list, in the same order.
+    bridge.commitValue(smoothing, 0, True)
+    bridge._rebuild_values()
+    root.setWidth(800)
+    _settle(root)
+    narrow = _row_places(root)
+    assert len({narrow[key].x() for key in (*left, *right)}) == 1
+    heights = [narrow[key].y() for key in (*left, *right)]
+    assert heights == sorted(heights) and len(set(heights)) == len(heights)
+    assert _row_heights(root)["spectrum_bar_gap"] < wide["spectrum_bar_gap"]     # and each as low as it was made
+
+
+@pytest.mark.parametrize("mode", [entry.mode_id for entry in studio_modes()])
+def test_two_columns_keep_a_row_with_the_one_it_works_under_wherever_a_split_can(mode):
+    from ui.studio.pages import second_column
+
+    schema = create_adapter(mode).schema()
+    lists = {}
+    for prop in sorted(schema.properties, key=lambda p: p.priority):
+        if not prop.instrument_only and not prop.object_scope:
+            lists.setdefault((prop.workspace, prop.group), []).append(prop)
+
+    def clean(rows, second):
+        above = {row.id for row in rows[:second]}
+        return all(above.isdisjoint(key for key, _accepted in (*row.when, *row.when_any, *row.enabled_when))
+                   for row in rows[second:])
+    split = 0
+    for place, rows in lists.items():
+        second, least = second_column(rows), max(2, len(rows) // 3)
+        assert second == 0 or least <= second <= len(rows) - least, place
+        split += second > 0
+        if second and any(clean(rows, other) for other in range(least, len(rows) - least + 1)):
+            assert clean(rows, second), (place, rows[second].label)
+    assert split
+
+
+def test_two_columns_keep_a_switch_with_the_row_below_it_and_names_that_go_together():
+    from ui.studio.pages import second_column
+
+    def rows(*labels):
+        return [SimpleNamespace(id=label, label=label.strip("*"), when=(), when_any=(), enabled_when=(),
+                                instrument="switch" if label.startswith("*") else "scalar") for label in labels]
+    assert second_column(rows("Mode", "Gain", "Decay", "Calm")) == 2                         # nothing binds: the middle
+    assert second_column(rows("Mode", "*Auto", "Gain", "Calm", "Decay")) == 3
+    assert second_column(rows("Bands", "Gain", "Clamp Bass", "Clamp Vocal", "Floor", "Mix", "Calm")) == 4
+    assert second_column(rows("Mode", "Gain", "Decay")) == 0
+    curve = rows("Mode", "Gain", "Decay", "Calm")
+    curve[1].instrument = "shape"
+    assert second_column(curve) == 0

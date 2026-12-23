@@ -88,6 +88,33 @@ def test_columns_inside_one_row_are_separate_columns(qt_app):
         _close(host)
 
 
+def test_the_two_boxes_of_a_pair_are_as_wide_as_each_other_and_as_their_neighbours(qt_app):
+    """Minimum beside maximum with boxes of two widths looked like two unrelated settings."""
+    host = QGroupBox("pairs")
+    shared_styles.bind_shared_styles(host, "SPINBOX_STYLE")
+    column = QVBoxLayout(host)
+    above, low, high, lone = (_spin(QSpinBox, 9999, " px"), *(_spin(QSpinBox, most) for most in (9, 99, 9)))
+    row, _label = shared_styles.add_aligned_row(column, "Above:")
+    row.addWidget(above)
+    row.addStretch()
+    for boxes in ((low, high), (None, lone)):
+        for half, spin in zip(shared_styles.add_pair_row(column), boxes):
+            if spin is not None:
+                row, _label = shared_styles.add_aligned_row(half, "Half:")
+                row.addWidget(spin)
+                row.addStretch()
+    host.resize(1100, 300)
+    keep_off_screen(host)
+    host.show()
+    try:
+        apply_shadows_to_inputs(host)
+        _pump(qt_app)
+        assert len({spin.width() for spin in (above, low, high, lone)}) == 1
+        assert _left_edge(low, host) == _left_edge(above, host) and _left_edge(high, host) == _left_edge(lone, host)
+    finally:
+        _close(host)
+
+
 def test_separate_groups_are_not_forced_to_one_width(qt_app):
     wide = _form(qt_app, [("A", [_spin(QSpinBox, 999999999, " frames")])], "one")
     narrow = _form(qt_app, [("A", [_spin(QSpinBox, 9)])], "two")
@@ -121,8 +148,9 @@ def test_no_settings_spin_box_is_pinned_under_its_hint_or_split_from_its_column(
     from PySide6.QtWidgets import QApplication
     from core.animation import AnimationManager
     from core.settings.settings_manager import SettingsManager
-    from ui.settings_control_columns import _QWIDGETSIZE_MAX, spin_column
+    from ui.settings_control_columns import _QWIDGETSIZE_MAX, box_column
     from ui.settings_dialog import SettingsDialog
+    from ui.tabs.shared_styles import PAIR_FIELD_WIDTH
 
     app = QApplication.instance() or QApplication([])
     manager = SettingsManager(application="spin_columns", storage_base_dir=tmp_path)
@@ -142,8 +170,9 @@ def test_no_settings_spin_box_is_pinned_under_its_hint_or_split_from_its_column(
                 offenders.append(f"{name}: pinned under its hint")
             if spin.maximumWidth() < _QWIDGETSIZE_MAX:
                 offenders.append(f"{name}: its tab fixes its width")
-            members = spin_column(spin)
-            if len({m.minimumWidth() for m in members}) != 1:
+            column, paired = box_column(spin)
+            members = [box for box in column if isinstance(box, QAbstractSpinBox)]
+            if len({m.minimumWidth() for m in members if not paired or m.minimumWidth() <= PAIR_FIELD_WIDTH}) > 1:
                 offenders.append(f"{name}: column minimum widths differ")
         assert not offenders, offenders
     finally:

@@ -112,11 +112,8 @@ void fail(const char *file, int line, const std::string &text)
     throw Failure { where + name + ":" + std::to_string(line) + ": " + text };
 }
 
-} // namespace test
-
-int main(int argc, char **argv)
+int program(int argc, char **argv)
 {
-    using namespace test;
     std::string json, from, to, again;
     std::vector<std::string> only;
     int jumps = 0;
@@ -191,3 +188,5 @@ int main(int argc, char **argv)
     }
     return ok ? 0 : 1;
 }
+
+} // namespace test

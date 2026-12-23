@@ -452,6 +452,7 @@ DEFAULT_SETTINGS = {'accessibility': {'dimming': {'enabled': True, 'opacity': 15
                                  'steam:steam_progress': False,
                                  'steam:steam_progress_appearance': False,
                                  'steam:steam_progress_layout': False,
+                                 'system_stats:appearance': False,
                                  'system_stats:layout': False,
                                  'system_stats:metrics': False,
                                  'system_stats:sampling': False,

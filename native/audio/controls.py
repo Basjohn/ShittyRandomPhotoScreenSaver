@@ -28,7 +28,7 @@ PROGRAM = "srpss_audio_tests"
 def problems(table: list[dict], source: Path = SOURCE) -> list[str]:
     """What is wrong with the table itself: a piece that is not in the sources exactly once proves nothing."""
     found = []
-    tests = "".join(path.read_text(encoding="utf-8") for path in (source / "tests").glob("*.cpp"))
+    tests = "".join(path.read_text(encoding="utf-8") for path in (source / "tests").rglob("*.cpp"))
     for entry in table:
         text = (source / entry["file"]).read_text(encoding="utf-8")
         if text.count(entry["code"]) != 1:

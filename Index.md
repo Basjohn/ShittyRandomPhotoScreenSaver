@@ -182,6 +182,7 @@ handbook do.
 | Shared lab context/target, production-host input experiments, bounded capture and retirement | `Docs/Guides/Visualizer_Labs.md`; `tools/labs/render_target.py` |
 | Shared ribbon history/width frames, oriented GPU prototype and open admission gates | `Docs/Reference/Ribbon_Path.md`; `core/ribbon_geometry.py` |
 | Shared planar reflection ownership, mirrored camera and rough receiver filtering | `Docs/Reference/Scene3D_Resources.md` → Planar reflections; `rendering/quick/scene3d/reflection.py` |
+| Settings: what is out of line, which rows belong side by side, wasted space, and how much shorter each page gets (23 Dec list) | [Settings_Alignment.md](Docs/Tasks/Settings_Alignment.md) |
 | The 21 Dec waste audit of the Vulkan path and the native core: work that never reaches the picture, per pass, and what a new primitive must know to stay cheap | [Vulkan_Waste_Audit.md](Docs/Tasks/Vulkan_Waste_Audit.md); tool `tools/visualizer_replay/native_pass_waste.py` |
 | Waveform native performance (closed): accepted savings, cost per part, disproved causes | `Docs/Historical_Work/Waveform_Performance_Investigation.md`; latest figures in `Docs/Tasks/Performance.md` 8.W |
 | Waveform Ribbon lab, current visual gaps (§0B), preferred checkpoint, mock custody and generated floor maps | `Docs/Reference/Waveform_Ribbon_Lab_Plan.md`; `tools/labs/waveform_ribbon_targets.py`; `Docs/Future_Work/Waveform_Ribbon.md` |

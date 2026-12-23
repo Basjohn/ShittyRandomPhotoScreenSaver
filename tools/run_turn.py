@@ -33,6 +33,7 @@ NO_TURN = 75
 INSIDE = "SRPSS_RUN_TURN"
 SCRATCH = Path("D:/Temp/Scratch/SRPSS")
 _LOCKED_BYTE = 4096                     # past the holder's note, which stays readable while the byte is locked
+_YOUNG_SECONDS = 5.0                    # a ticket this new may not be locked yet: it counts as waiting
 
 
 def _free_gb() -> float:
@@ -79,6 +80,10 @@ class _Lock:
         self._file = None
 
 
+def _note_of(path: Path) -> str:
+    return path.read_bytes()[:_LOCKED_BYTE].decode("utf-8", "replace") or "a run"
+
+
 class Turns:
     def __init__(self, folder: Path, *, free_gb: Callable[[], float] = _free_gb) -> None:
         folder.mkdir(parents=True, exist_ok=True)
@@ -96,11 +101,29 @@ class Turns:
             if lock.take():
                 lock.drop()
             else:
-                found.append(self._turn(number).read_bytes()[:_LOCKED_BYTE].decode("utf-8", "replace") or "a run")
+                found.append(_note_of(self._turn(number)))
+        return found
+
+    def waiting(self) -> list[Path]:
+        """The tickets of those who wait, in the order they came. A ticket whose process is gone is taken away."""
+        found = []
+        for path in sorted(self._folder.glob("wait_*.txt")):
+            lock = _Lock(path)
+            try:
+                if not lock.take():
+                    found.append(path)
+                    continue
+                lock.drop()
+                if time.time() - path.stat().st_mtime < _YOUNG_SECONDS:
+                    found.append(path)
+                else:
+                    path.unlink()
+            except OSError:             # its owner took it away in between
+                continue
         return found
 
     def try_take(self, what: str) -> tuple[_Lock | None, str]:
-        """A turn, or why there is none now. Only the head of the queue asks, so two never judge the same memory."""
+        """A turn, or why there is none now. Only the first in the queue asks, so two never judge the same memory."""
         others = self.under_way()
         if len(others) >= TURNS:
             return None, f"{len(others)} runs under way: " + "; ".join(others)
@@ -115,13 +138,19 @@ class Turns:
         return None, "a turn was just taken"
 
     def wait(self, what: str, minutes: float, *, pause: float = 2.0) -> _Lock | None:
+        """The next free turn, first come first served: a numbered ticket each, the lowest one asks."""
         deadline = time.monotonic() + minutes * 60
-        queue, said = _Lock(self._folder / "queue.txt"), None
+        ticket_path = self._folder / f"wait_{time.time_ns():020d}_{os.getpid()}.txt"
+        ticket, queue, said = _Lock(ticket_path), _Lock(self._folder / "queue.txt"), None
+        while not ticket.take():        # another waiter is just looking at it
+            time.sleep(0.01)
+        ticket.note(what)
         queued = False
         try:
             while True:
-                queued = queued or queue.take()
-                turn, why = self.try_take(what) if queued else (None, "others wait before this one")
+                before = [] if queued else [path for path in self.waiting() if path.name < ticket_path.name]
+                queued = queued or (not before and queue.take())
+                turn, why = self.try_take(what) if queued else (None, f"{len(before)} before this one")
                 if turn is not None:
                     return turn
                 if why != said:
@@ -132,6 +161,8 @@ class Turns:
                 time.sleep(pause)
         finally:
             queue.drop()
+            ticket.drop()
+            ticket_path.unlink(missing_ok=True)
 
 
 def _environment() -> dict[str, str]:
@@ -162,12 +193,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--what", help="a few words for those who wait (default: the worktree and the command)")
     parser.add_argument("--wait-minutes", type=float, default=120.0)
-    parser.add_argument("--show", action="store_true", help="who runs now, and the free memory")
+    parser.add_argument("--show", action="store_true", help="who runs now, who waits, and the free memory")
     parser.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args(argv)
     turns = Turns(SCRATCH / "run_turns" if SCRATCH.parent.parent.is_dir() else Path.home() / ".cache/srpss_run_turns")
     if args.show:
         print("\n".join(turns.under_way()) or "nothing runs", f"\n{_free_gb():.1f} GB of memory free", sep="")
+        for place, path in enumerate(turns.waiting(), 1):
+            print(f"waits, {place}: {_note_of(path)}")
         return 0
     command = args.command[1:] if args.command[:1] == ["--"] else args.command
     if not command:

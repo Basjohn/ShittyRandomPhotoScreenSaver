@@ -90,7 +90,7 @@ def test_the_service_note_follows_the_themes_success_role(weather):
     seen = set()
     for path in THEMES:
         theme = load_settings_theme_file(path)
-        success = theme.color("popup.icon.success")
+        success = theme.status_text("success")          # the theme's success colour, readable as words
         if (success.r, success.g, success.b) in seen:
             continue
         set_active_settings_theme(theme)

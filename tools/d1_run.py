@@ -359,6 +359,20 @@ def virtual_key(name: str) -> int:
     raise ValueError(f"unknown key {name!r} (a letter, a digit or one of {', '.join(sorted(_VK))})")
 
 
+def shifted_key(name: str) -> str | None:
+    """The key of ``Shift+NAME``, or None for a plain one."""
+    head, plus, key = name.strip().partition("+")
+    return key if plus and head.strip().lower() == "shift" else None
+
+
+def parse_watch(text: str) -> tuple[str, str]:
+    """``objectName.property``."""
+    item, dot, name = str(text).rpartition(".")
+    if not dot or not item or not name.isidentifier():
+        raise argparse.ArgumentTypeError(f"--watch takes OBJECTNAME.PROPERTY, got {text!r}")
+    return item, name
+
+
 def parse_target(text: str) -> tuple[str, int, int] | tuple[str, str]:
     """``X,Y`` (device-pixel client coordinates) or ``@objectName`` (the centre of that scene item)."""
     if text.startswith("@") and len(text) > 1:
@@ -408,7 +422,7 @@ def parse_step(text: str) -> Step:
         if kind in ("grab", "screen"):
             arg = artifact_paths.slug(arg)
         elif kind == "key":
-            virtual_key(arg)
+            virtual_key(shifted_key(arg) or arg)
         elif kind == SETTING_KIND:
             parse_key_value(arg)
         elif kind == SETTINGS_KIND:
@@ -901,7 +915,7 @@ class D1Driver:
     """Runner side: at the first reveal, schedule the steps on the GUI thread; record everything in ``d1_state.json``."""
 
     def __init__(self, steps, *, display: int, out: Path, crops=(), item: str = DEFAULT_ITEM, crop_size: int = 32,
-                 zoom: int = 4) -> None:
+                 zoom: int = 4, watch: tuple[str, str] | None = None) -> None:
         self.steps = list(steps)
         self.display = int(display)
         self.out = Path(out)
@@ -919,6 +933,7 @@ class D1Driver:
         self._screens = None                    # the screenRemoved/screenAdded source (None: the QGuiApplication)
         self.sleep_settle_s = SLEEP_SETTLE_S
         self.first_reveal_hooks: list = []     # called once, on the GUI thread, at the first reveal
+        self.watch, self.watched, self._watched_window = watch, [], None
 
     def install(self, *, engine_class=None, patch=setattr) -> None:
         if engine_class is None:
@@ -959,6 +974,7 @@ class D1Driver:
         self._scheduled = True
         for hook in self.first_reveal_hooks:
             hook()
+        self._watch_window()
         from PySide6.QtCore import Qt, QTimer
 
         # Precise: Qt's default coarse single-shot may fire 5 % early or late (about 1 s at 22 s), which reordered
@@ -971,6 +987,28 @@ class D1Driver:
             timer.start(int(round(step.at * 1000.0)))
             self._step_timers.append(timer)
         self._event("armed", steps=[step.text() for step in self.steps])
+
+    def _watch_window(self) -> None:
+        """``--watch``: the named item's property at every frame the window animates, each time it changed."""
+        if self.watch is None or self._watched_window is not None:
+            return
+        from PySide6.QtCore import QObject
+
+        window = self._window()
+        item = window.contentItem().findChild(QObject, self.watch[0])
+        if item is None:
+            self._event("watch_failed", error=f"no scene item named {self.watch[0]!r}")
+            return
+        last = [object()]
+
+        def look() -> None:
+            value = item.property(self.watch[1])
+            if value != last[0]:
+                last[0] = value
+                self.watched.append([time.perf_counter_ns(), value])
+
+        window.afterAnimating.connect(look)
+        self._watched_window = window
 
     def _window_census(self, engine) -> list[dict]:
         rows = []
@@ -1039,7 +1077,10 @@ class D1Driver:
                 self._write_frame(screen.grabWindow(0).toImage(), step, record, offset)
                 return
             elif step.kind == "key":
-                record.update(self._post_key(window, virtual_key(step.arg)))
+                shifted = shifted_key(step.arg)
+                record["posted_ns"] = time.perf_counter_ns()       # the frame trace's own clock
+                record.update(self._post_key(window, virtual_key(step.arg)) if shifted is None
+                              else self._send_shifted_key(window, virtual_key(shifted)))
             elif step.kind == "drag":
                 self._post_drag(window, parse_target(step.arg), record)        # completed at the release
                 return
@@ -1293,6 +1334,19 @@ class D1Driver:
         self._post(window, 0x0101, vk, 1 | (scan << 16) | (1 << 30) | (1 << 31))      # WM_KEYUP
         return {"vk": vk}
 
+    def _send_shifted_key(self, window, vk: int) -> dict:
+        """Shift and a letter or digit through Qt's event queue: a posted WM_KEYDOWN carries no modifier (Qt asks the
+        keyboard for it, and nothing here may press a real key)."""
+        from PySide6.QtCore import QCoreApplication, QEvent, Qt
+        from PySide6.QtGui import QKeyEvent
+
+        self._receive(window)
+        scan = ctypes.WinDLL("user32").MapVirtualKeyW(vk, 0)
+        for event_type in (QEvent.Type.KeyPress, QEvent.Type.KeyRelease):
+            QCoreApplication.postEvent(window, QKeyEvent(event_type, Qt.Key(vk), Qt.KeyboardModifier.ShiftModifier,
+                                                         scan, vk, 0))
+        return {"vk": vk, "shift": True, "in_process": True}
+
     def _target_point(self, window, target) -> tuple[float, float]:
         """The target in the window's logical scene coordinates (an item's centre, or device pixels / DPR)."""
         dpr = float(window.devicePixelRatio())
@@ -1396,7 +1450,8 @@ class D1Driver:
 
     def state(self) -> dict:
         return {"display": self.display, "steps": [step.text() for step in self.steps], "events": self.events,
-                "results": self.results, "received": self._receipt.counts if self._receipt else None}
+                "results": self.results, "received": self._receipt.counts if self._receipt else None,
+                "watched": {"what": ".".join(self.watch), "values": self.watched} if self.watch else None}
 
     def finish(self) -> None:
         if self._writer is not None:
@@ -1466,7 +1521,7 @@ def _runner(args) -> int:
     elif hidden_display is not None and not (args.second_display_visible or args.private_desktop):
         live_check.install_invisible_windows({int(hidden_display)})
     driver = D1Driver(args.step, display=args.display, out=out, crops=args.crop, item=args.item,
-                      crop_size=args.crop_size, zoom=args.zoom)
+                      crop_size=args.crop_size, zoom=args.zoom, watch=args.watch)
     driver.install()
     if args.private_desktop:
         listener: list = []
@@ -1523,6 +1578,8 @@ def runner_command(args, out: Path) -> list[str]:
         command += [f"--studio-session={args.studio_session}"]
     if getattr(args, "cpu_attribution", None):
         command += [f"--cpu-attribution={args.cpu_attribution}"]
+    if getattr(args, "watch", None):
+        command += ["--watch=" + ".".join(args.watch)]
     return command
 
 
@@ -1780,7 +1837,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--app-arg", action="append", default=[], type=live_check.parse_app_arg, metavar="=TOKEN",
                         help="an experiment-flag token for the saver's argv, e.g. --app-arg=--viz-in-process")
     parser.add_argument("--step", action="append", default=[], type=parse_step, metavar="AT:KIND:ARG",
-                        help="AT s after the first reveal: grab:LABEL, screen:LABEL, key:NAME, move|click|rclick|"
+                        help="AT s after the first reveal: grab:LABEL, screen:LABEL, key:NAME (or key:Shift+NAME), move|click|rclick|"
                              "dblclick|rdblclick:X,Y (device px) or :@objectName, hover|press|mpress (in process; mpress the "
                              "middle button) at the same targets, settings:open and settings:close (the product's "
                              "Settings), set:DOTTED.KEY=JSON (a setting, or a member "
@@ -1793,6 +1850,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--crop", action="append", default=[], choices=CROP_NAMES,
                         help="crop every grab around this point of --item (repeat)")
     parser.add_argument("--item", default=DEFAULT_ITEM, help="scene item objectName the crops follow")
+    parser.add_argument("--watch", type=parse_watch, metavar="OBJECTNAME.PROPERTY",
+                        help="record that scene item's property at every frame it changed in, on the frame trace's clock "
+                             "(d1_state.json: watched), for the first generation")
     parser.add_argument("--crop-size", type=int, default=32, help="crop side in device pixels (default 32)")
     parser.add_argument("--zoom", type=int, default=4, help="nearest-neighbour zoom of each crop (default 4)")
     parser.add_argument("--hidden", action="store_true",

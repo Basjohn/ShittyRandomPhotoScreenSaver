@@ -133,7 +133,6 @@ class Choice:
     label: str
     choices: tuple[str, ...]
     tooltip: str = ""
-    compact: bool = True
     aliases: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
 
     def admit(self, value: object, default: object) -> str:
@@ -215,6 +214,8 @@ class TransitionSettings:
     custom_fields: tuple[str, ...] = ()
     custom_controls: tuple[Control, ...] = ()
     title: str = ""
+    #: Neighbouring controls one sets together, by field: the page shows the second beside the first.
+    pairs: tuple[tuple[str, str], ...] = ()
 
     @property
     def page_title(self) -> str:
@@ -227,6 +228,16 @@ class TransitionSettings:
     @property
     def all_controls(self) -> tuple[Control, ...]:
         return self.controls + self.advanced
+
+    def rows(self, controls: tuple[Control, ...]) -> tuple[tuple[Control, ...], ...]:
+        """``controls`` as the rows of the page: one control, or the two of a pair."""
+        rows: list[tuple[Control, ...]] = []
+        for item in controls:
+            if rows and len(rows[-1]) == 1 and (rows[-1][0].field, item.field) in self.pairs:
+                rows[-1] = (rows[-1][0], item)
+            else:
+                rows.append((item,))
+        return tuple(rows)
 
     def control(self, name: str) -> Control:
         for item in self.all_controls + self.custom_controls:
@@ -312,6 +323,7 @@ _MOTION_BLUR = Choice("motion_blur", "Motion Blur:", SCENE3D_EFFECT_CHOICES,
 _MOTION_TRAILS = Choice("motion_trails", "Motion Trails:", SCENE3D_TRAIL_CHOICES,
                         "Faint, fading outlines of where fast pieces just were.")
 _MOTION = (_ANTIALIASING, _MOTION_BLUR, _MOTION_TRAILS)
+_MOTION_PAIR = ("motion_blur", "motion_trails")
 
 
 def _unit(name: str, label: str, tooltip: str) -> Number:
@@ -337,13 +349,14 @@ _SPECS: tuple[TransitionSettings, ...] = (
     TransitionSettings(
         "3D Block Spins", "blockspin",
         # Its Direction sits on its own page; BLOCK_SPIN_DIRECTIONS resolves it.
-        controls=(Choice("direction", "Direction:", BLOCK_SPIN_DIRECTIONS.choices, compact=False),),
+        controls=(Choice("direction", "Direction:", BLOCK_SPIN_DIRECTIONS.choices),),
         advanced=(
             Choice("edge_glass", "Edge Glass:", BLOCK_SPIN_EDGE_GLASS_CHOICES,
                    "Polished glass edges on the spinning slab, showing the next image: Reflection, Refraction or "
                    "Both. The sheen and gloss stay."),
             *_MOTION,
         ),
+        pairs=(_MOTION_PAIR,),
     ),
     TransitionSettings(
         "Slide", "slide", title="Slide Motion",
@@ -371,13 +384,15 @@ _SPECS: tuple[TransitionSettings, ...] = (
                   "Reflections, rim glints and bevel highlights. Zero removes the optical highlights."),
         ),
         advanced=_MOTION,
+        pairs=(("shards", "depth"), ("collisions", "reshatter"), ("thickness", "transparency"),
+               ("refraction", "dispersion"), _MOTION_PAIR),
     ),
     TransitionSettings(
         "Exploding Tiles", "exploding_tiles", directions=_FRACTURE,
         controls=(
             Number("columns", "Tile Columns:", 6, 48, integer=True),
-            Number("depth", "Depth:", 0.2, 1.5),
             _unit("thickness", "Tile Thickness:", "Solid tile thickness relative to tile size, with beveled edges."),
+            Number("depth", "Depth:", 0.2, 1.5),
             Number("force", "Explosion Force:", 0.5, 2.0,
                    "Strength of the outward launch and tumble. Tiles travel beyond the screen edge."),
         ),
@@ -390,6 +405,7 @@ _SPECS: tuple[TransitionSettings, ...] = (
             _MOTION_BLUR,
             _MOTION_TRAILS,
         ),
+        pairs=(("columns", "thickness"), ("depth", "force"), ("bloom", "bloom_strength"), _MOTION_PAIR),
     ),
     TransitionSettings(
         "Directional Pixel Accretion", "pixel_accretion", directions=_EIGHT_WAY,
@@ -398,6 +414,7 @@ _SPECS: tuple[TransitionSettings, ...] = (
             Number("travel", "Travel:", 0.1, 1.0),
         ),
         advanced=_MOTION,
+        pairs=(("tile_size", "travel"), _MOTION_PAIR),
     ),
     TransitionSettings(
         "Melt Drip", "melt_drip",
@@ -407,6 +424,7 @@ _SPECS: tuple[TransitionSettings, ...] = (
             _unit("depth", "Liquid Depth:", "Thickness and relief of the liquid sheet and falling drops."),
             _gloss("Reflections on the rounded liquid surfaces.", "Wet Gloss:"),
         ),
+        pairs=(("depth", "gloss"),),
     ),
     TransitionSettings(
         "Beam", "beam", directions=_EIGHT_WAY,
@@ -419,6 +437,7 @@ _SPECS: tuple[TransitionSettings, ...] = (
                                         "sooner, so the run still ends on the clean picture."),
             Toggle("sparks", "Sparks", "Sparks spraying from where the beam cuts the picture."),
         ),
+        pairs=(("color", "glow"), ("scorch", "cure")),
     ),
     TransitionSettings(
         "Volumetric Dissolve", "volumetric_dissolve", directions=_choice_of(VOLUMETRIC_DIRECTIONS),
@@ -430,6 +449,7 @@ _SPECS: tuple[TransitionSettings, ...] = (
             _unit("depth", "Depth:", "How far the particles fly toward you, growing and blurring as they near."),
         ),
         advanced=(_ANTIALIASING,),
+        pairs=(("mist", "depth"),),
     ),
     TransitionSettings(
         "VHS Distortion", "vhs", directions=_choice_of(VHS_DIRECTIONS),
@@ -440,6 +460,7 @@ _SPECS: tuple[TransitionSettings, ...] = (
                                             "as on worn tape."),
             _unit("noise", "Noise:", "Snow, dropout streaks, scanlines and a drifting interference band."),
         ),
+        pairs=(("bleed", "noise"),),
     ),
     TransitionSettings(
         "Edge Bloom Reveal", "edge_bloom",
@@ -453,6 +474,7 @@ _SPECS: tuple[TransitionSettings, ...] = (
             _unit("glow", "Glow:", "How brightly the edges and the growing fill glow."),
             _unit("detail", "Detail:", "How many edges light up: only the strongest outlines at 0, fine detail at 1."),
         ),
+        pairs=(("color_source", "color"), ("glow", "detail")),
     ),
     TransitionSettings(
         "Liquid Lens", "liquid_lens",
@@ -465,6 +487,7 @@ _SPECS: tuple[TransitionSettings, ...] = (
             _unit("dispersion", "Colour Fringes:", "Rainbow fringes where the water's rim bends the light most. "
                                                    "Zero keeps the colours together."),
         ),
+        pairs=(("refraction", "dispersion"),),
     ),
     TransitionSettings(
         "Membrane Turnover", "membrane", directions=_choice_of(MEMBRANE_SWEEPS),
@@ -486,6 +509,7 @@ _SPECS: tuple[TransitionSettings, ...] = (
                    integer=True),
             _unit("spread", "Spread:", "How far the slices shear apart and the colours fan out."),
         ),
+        pairs=(("slices", "spread"),),
     ),
     TransitionSettings(
         "Depth Card Cascade", "depth_cascade", directions=_choice_of(CASCADE_SWEEPS),
@@ -495,6 +519,7 @@ _SPECS: tuple[TransitionSettings, ...] = (
             Toggle("shadows", "Shadows", "Soft shadows the lifting cards cast on the next picture."),
         ),
         advanced=(_ANTIALIASING,),
+        pairs=(("gloss", "shadows"),),
     ),
     TransitionSettings(
         "Capillary Bloom", "capillary_bloom",
@@ -504,6 +529,7 @@ _SPECS: tuple[TransitionSettings, ...] = (
             _unit("fibres", "Fibres:", "How strongly the dye races along the paper's fibres: a smooth, round bloom "
                                        "at 0, branching tendrils at 1."),
         ),
+        pairs=(("sources", "fibres"),),
     ),
     TransitionSettings(
         # The stored "direction" is the order the pieces flip in.
@@ -531,6 +557,7 @@ _SPECS: tuple[TransitionSettings, ...] = (
                    "How hard the wind blows the grains away: their speed and how far they fly."),
         ),
         advanced=(_ANTIALIASING,),
+        pairs=(("grain_size", "wind"),),
     ),
     TransitionSettings(
         # Where the page starts to peel: a corner or an edge.
@@ -577,6 +604,7 @@ _SPECS: tuple[TransitionSettings, ...] = (
                                                  "disables debris geometry and drawing."),
         ),
         advanced=_MOTION,
+        pairs=(("piece_count", "crack_complexity"), ("collisions", "depth"), ("thickness", "debris"), _MOTION_PAIR),
     ),
     TransitionSettings(
         # Mode-dependent controls, a light-direction list stored by index, and trail values the page never shows.

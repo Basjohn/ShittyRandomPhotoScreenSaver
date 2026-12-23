@@ -141,9 +141,10 @@ def test_the_slide_rows_are_offered_on_windows_only_and_keep_their_values(qt_app
     tab = _tab(settings_manager)
     try:
         tab.load_from_settings()
+        box = tab.window_motion_fade_check.parentWidget()
         for control in (tab.window_motion_slide_check, tab.window_motion_edge_combo):
-            assert control.parentWidget().isHidden() is (not windows)
-        assert tab.window_motion_fade_check.parentWidget().isHidden() is False   # the fade is offered everywhere
+            assert control.isVisibleTo(box) is windows
+        assert tab.window_motion_fade_check.isVisibleTo(box)                     # the fade is offered everywhere
         tab.window_motion_fade_check.setChecked(not tab.window_motion_fade_check.isChecked())   # a save runs
         assert settings_manager.get(SLIDE_KEY) == slide and settings_manager.get(SLIDE_FROM_KEY) == edge
     finally:
