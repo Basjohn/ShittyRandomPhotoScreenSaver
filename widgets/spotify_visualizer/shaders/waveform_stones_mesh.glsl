@@ -173,22 +173,22 @@ const int STONE_CUTS=9;
 const vec4 STONE_CUT[90]=vec4[90](vec4(-0.6233,0.7818,0.0163,0.6719),vec4(0.5248,0.7379,-0.4243,0.5344),vec4(0.0492,0.6176,0.7849,0.8565),vec4(-0.4773,0.4953,-0.7258,0.5831),vec4(0.9765,0.1199,-0.1791,0.7888),vec4(-0.6733,0.0059,0.7393,0.5424),vec4(-0.0160,0.0892,-0.9959,0.7717),vec4(0.2801,-0.0738,0.9571,0.7690),vec4(-0.7571,-0.4392,-0.4837,0.7676),vec4(0.4324,0.7548,-0.4933,0.7037),vec4(0.3630,0.5646,0.7413,0.6812),vec4(-0.5166,0.5872,-0.6232,0.7009),vec4(0.9087,0.4114,-0.0711,0.8148),vec4(-0.8896,0.1630,0.4266,0.5722),vec4(0.1074,0.1486,-0.9831,0.5157),vec4(0.8320,-0.2151,0.5114,0.8237),vec4(-0.9744,-0.1625,-0.1556,0.8331),vec4(0.7320,-0.4500,-0.5115,0.8277),vec4(0.4074,0.9127,0.0309,0.5376),vec4(-0.6964,0.5921,0.4056,0.8211),vec4(-0.2478,0.6402,-0.7271,0.5006),vec4(0.4719,0.3954,0.7880,0.5236),vec4(-0.9596,0.2810,-0.0139,0.5684),vec4(0.5920,-0.0633,-0.8035,0.5670),vec4(-0.4783,0.0207,0.8780,0.5030),vec4(-0.3007,-0.1257,-0.9454,0.5494),vec4(0.9080,-0.3344,0.2524,0.7924),vec4(0.1153,0.8467,0.5195,0.5894),vec4(-0.6243,0.6718,-0.3986,0.7813),vec4(0.7158,0.6936,0.0808,0.6651),vec4(-0.8154,0.3259,0.4785,0.5990),vec4(0.1947,0.2881,-0.9376,0.8218),vec4(0.4322,0.0697,0.8991,0.6464),vec4(-0.9839,-0.1477,0.1005,0.7813),vec4(0.7083,-0.3565,-0.6093,0.6548),vec4(0.0599,-0.2472,0.9671,0.8537),vec4(-0.2961,0.7700,-0.5652,0.7968),vec4(0.7669,0.6233,0.1527,0.5778),vec4(-0.5583,0.6966,0.4507,0.8181),vec4(0.4511,0.4866,-0.7482,0.7038),vec4(0.5323,0.2699,0.8024,0.7795),vec4(-0.9605,0.0179,-0.2776,0.5572),vec4(0.9955,0.0039,-0.0950,0.7994),vec4(-0.2552,-0.1544,0.9545,0.5666),vec4(0.0612,-0.3851,-0.9208,0.5679),vec4(-0.6489,0.7458,-0.1505,0.7081),vec4(0.6909,0.7143,0.1117,0.6068),vec4(-0.7020,0.4424,0.5581,0.5564),vec4(0.0946,0.3806,-0.9199,0.7192),vec4(0.5915,0.0930,0.8010,0.6100),vec4(-0.9501,0.1179,0.2887,0.7623),vec4(0.6577,-0.2155,-0.7218,0.8582),vec4(-0.2547,-0.1414,0.9566,0.6752),vec4(-0.7554,-0.2748,-0.5949,0.6767),vec4(0.1989,0.9800,-0.0060,0.8584),vec4(-0.3226,0.7475,0.5807,0.6126),vec4(0.3383,0.5050,-0.7941,0.6658),vec4(0.3981,0.3861,0.8321,0.7882),vec4(-0.9193,0.1425,-0.3670,0.8397),vec4(0.9452,0.0632,-0.3203,0.6729),vec4(-0.1911,0.0568,0.9799,0.7659),vec4(-0.2644,-0.1523,-0.9523,0.7656),vec4(0.8395,-0.3084,0.4474,0.6749),vec4(0.2950,0.9063,-0.3027,0.8498),vec4(0.1066,0.7993,0.5914,0.7578),vec4(-0.4702,0.5148,-0.7169,0.7341),vec4(0.9057,0.4232,0.0227,0.5134),vec4(-0.7100,0.1969,0.6761,0.7198),vec4(-0.0159,0.1856,-0.9825,0.6962),vec4(0.7887,-0.0920,0.6078,0.6299),vec4(-0.7899,-0.3139,-0.5268,0.6920),vec4(0.8314,-0.3540,-0.4283,0.6713),vec4(-0.0356,0.8119,-0.5827,0.7881),vec4(0.2650,0.7573,0.5969,0.7084),vec4(-0.8053,0.5772,-0.1350,0.7641),vec4(0.8101,0.5114,-0.2867,0.7865),vec4(-0.4702,0.2089,0.8575,0.7033),vec4(-0.2180,0.0332,-0.9754,0.5905),vec4(0.8016,-0.0552,0.5954,0.7995),vec4(-0.9149,-0.1896,0.3565,0.7532),vec4(0.1865,-0.3855,-0.9037,0.6238),vec4(0.1717,0.7498,-0.6390,0.5964),vec4(0.4009,0.6410,0.6545,0.5439),vec4(-0.7542,0.6210,0.2134,0.7858),vec4(0.4742,0.5466,-0.6902,0.6972),vec4(-0.1860,0.2102,0.9598,0.7573),vec4(-0.6793,0.1994,-0.7062,0.6715),vec4(0.9944,-0.0946,0.0460,0.7159),vec4(-0.7381,-0.3683,0.5653,0.5758),vec4(0.4425,-0.4106,-0.7973,0.6641));
 
 // The cut ball's own measure of the unit direction `q` (one over how far it reaches there) and, in xyz, which way it
-// faces (only directions: a short vector's powers vanish): the
-// thirty-second powers wear each edge a little round.
+// faces. The higher the power the sharper the edges: at 32 the stones were chips of slate, at 12 water has worn them.
 vec4 stoneFace(vec3 q, int shape) {
-    float r2=dot(q,q), r4=r2*r2, r8=r4*r4, r16=r8*r8, whole=r16*r16;
-    vec3 way=q*(r16*r8*r4*r2);
+    float whole=1.0;
+    vec3 way=q;
     for(int k=0;k<STONE_CUTS;k++) {
         vec4 cut=STONE_CUT[shape*STONE_CUTS+k];
-        float c=max(dot(q,cut.xyz),0.0)/cut.w, c2=c*c, c4=c2*c2, c8=c4*c4, c31=c8*c8*c8*c4*c2*c;
-        whole+=c31*c; way+=cut.xyz*(c31/cut.w);
+        float c=max(dot(q,cut.xyz),0.0)/cut.w, c2=c*c, c4=c2*c2, c11=c4*c4*c2*c;
+        whole+=c11*c; way+=cut.xyz*(c11/cut.w);
     }
-    return vec4(way,sqrt(sqrt(sqrt(sqrt(sqrt(whole))))));
+    return vec4(way,pow(whole,1.0/12.0));
 }
 
 const vec4 STONE_GRADE[3]=vec4[3](vec4(2.6000,0.1000,0.5600,0.8500),vec4(0.7200,0.1600,0.7400,0.9000),vec4(0.1500,0.3400,0.9200,0.0000));
 const int STONE_TILE_CELLS=8;
-const ivec3 STONE_LEVEL[4]=ivec3[4](ivec3(4,2,12),ivec3(6,3,6),ivec3(10,5,2),ivec3(14,8,1));
+const ivec4 STONE_LEVEL[6]=ivec4[6](ivec4(4, 2, 12, 1),ivec4(6, 3, 6, 1),ivec4(10, 5, 2, 1),ivec4(16, 7, 1, 1),ivec4(12, 10, 1, 2),ivec4(10, 12, 1, 4));
+const float STONE_LEVEL_END[5]=float[5](8.0,18.0,44.0,110.0,240.0);
 const int STONE_SHAPES=10;
 
 uvec3 stoneHash(uvec3 v) {
@@ -233,13 +233,19 @@ float stonePixels(vec3 at) {
 }
 // Far off a stone shrinks into the ground it lies on, which is drawn rough there.
 float stoneShown(float widePixels) { return smoothstep(2.0,5.5,widePixels); }
-int stoneLevel(float widePixels) { return widePixels<11.0?0:widePixels<44.0?1:widePixels<150.0?2:3; }
-// Vertex `index` of a stone at a fineness: where it stands in the stone (`local`, on the cut ball) and in the world.
-void stoneVertex(Stone stone, int level, int index, out vec3 world, out vec3 local) {
-    ivec3 form=STONE_LEVEL[level];
-    int ring=index==0?0:1+(index-1)/form.x, side=index==0?0:(index-1)%form.x;
+int stoneLevel(float widePixels) {
+    int level=0;
+    while(level<STONE_LEVEL_END.length() && widePixels>=STONE_LEVEL_END[level]) level++;
+    return level;
+}
+// A round's vertices: a wedge has one more than its sides, a whole stone closes on its first.
+int stoneRound(int level) { return STONE_LEVEL[level].x+(STONE_LEVEL[level].w>1?1:0); }
+// Vertex `index` of a stone's wedge at a fineness: where it stands in the stone (`local`, on the cut ball) and in the world.
+void stoneVertex(Stone stone, int level, int part, int index, out vec3 world, out vec3 local) {
+    ivec4 form=STONE_LEVEL[level];
+    int each=stoneRound(level), ring=index==0?0:1+(index-1)/each, side=(index==0?0:(index-1)%each)+part*form.x;
     float down=1.5707963*float(min(ring,form.y-1))/float(form.y-1);
-    float around=6.2831853*(float(side)+0.5*float(min(ring,form.y-1)&1))/float(form.x);
+    float around=6.2831853*(float(side)+0.5*float(min(ring,form.y-1)&1))/float(form.x*form.w);
     vec3 way=vec3(sin(down)*cos(around),cos(down),sin(down)*sin(around));
     local=way/stoneFace(way,stone.shape).w;
     world=stone.at+stoneTurned(stone,local*stone.reach);
@@ -250,29 +256,36 @@ void stoneVertex(Stone stone, int level, int index, out vec3 world, out vec3 loc
         world.y=foot;
     }
 }
-// The three vertices of a stone's triangle, facing out.
+// The three vertices of a wedge's triangle, facing out.
 ivec3 stoneTriangle(int level, int index) {
-    int n=STONE_LEVEL[level].x;
-    if(index<n) return ivec3(0,1+(index+1)%n,1+index);
+    int n=STONE_LEVEL[level].x, each=stoneRound(level);
+    if(index<n) return ivec3(0,1+(index+1)%each,1+index);
     index-=n;
-    int start=1+(index/(2*n))*n, side=(index%(2*n))>>1, next=(side+1)%n;
-    return (index&1)==0?ivec3(start+side,start+next,start+n+side):ivec3(start+next,start+n+next,start+n+side);
+    int start=1+(index/(2*n))*each, side=(index%(2*n))>>1, next=(side+1)%each;
+    return (index&1)==0?ivec3(start+side,start+next,start+each+side):ivec3(start+next,start+each+next,start+each+side);
 }
-int stoneVertices(int level) { return 1+STONE_LEVEL[level].x*STONE_LEVEL[level].y; }
+int stoneVertices(int level) { return 1+stoneRound(level)*STONE_LEVEL[level].y; }
 int stoneTriangles(int level) { return STONE_LEVEL[level].x*(2*STONE_LEVEL[level].y-1); }
-// Tile `index` of all the grades': its grade and its first cell; grade 3 past the last.
+// Tile `index` of all the grades': its grade and its first cell; grade 3 past the last. The nearest come first (a clip
+// position's w is how deep a point lies in the view), so what they cover is never shaded: a stone's pixel is a dear one.
 ivec3 stoneTile(int index) {
+    vec2 deeper=vec2(uMvp[0][3],uMvp[2][3]);
     for(int grade=0;grade<3;grade++) {
         ivec4 tiles=ivec4(uStoneTiles[grade]);
         int count=tiles.z*tiles.w;
-        if(index<count) return ivec3((tiles.xy+ivec2(index%tiles.z,index/tiles.z))*STONE_TILE_CELLS,grade);
+        if(index<count) {
+            ivec2 at=abs(deeper.x)>abs(deeper.y)?ivec2(index/tiles.w,index%tiles.w):ivec2(index%tiles.z,index/tiles.z);
+            if(deeper.x<0.0) at.x=tiles.z-1-at.x;
+            if(deeper.y<0.0) at.y=tiles.w-1-at.y;
+            return ivec3((tiles.xy+at)*STONE_TILE_CELLS,grade);
+        }
         index-=count;
     }
     return ivec3(0,0,3);
 }
 
 layout(local_size_x=32) in;
-layout(triangles,max_vertices=114,max_primitives=210) out;
+layout(triangles,max_vertices=133,max_primitives=230) out;
 
 struct StoneTile { ivec2 cell; int grade; int level; uint count; uint cells[16]; };
 taskPayloadSharedEXT StoneTile tile;
@@ -284,8 +297,8 @@ layout(location=3) flat out vec4 vReach[];
 shared Stone stones[12];
 
 void main() {
-    int me=int(gl_LocalInvocationIndex), level=tile.level, each=STONE_LEVEL[level].z;
-    int first=int(gl_WorkGroupID.x)*each, count=min(each,int(tile.count)-first);
+    int me=int(gl_LocalInvocationIndex), level=tile.level, each=STONE_LEVEL[level].z, parts=STONE_LEVEL[level].w;
+    int part=int(gl_WorkGroupID.x)%parts, first=(int(gl_WorkGroupID.x)/parts)*each, count=min(each,int(tile.count)-first);
     if(me<count) {
         int which=first+me;
         int cell=int((tile.cells[which>>2]>>(8*(which&3)))&255u);
@@ -301,7 +314,7 @@ void main() {
     for(int v=me;v<vertices*count;v+=32) {
         Stone stone=stones[v/vertices];
         vec3 world,local;
-        stoneVertex(stone,level,v%vertices,world,local);
+        stoneVertex(stone,level,part,v%vertices,world,local);
         gl_MeshVerticesEXT[v].gl_Position=stone.reach.x>0.0?srpssTargetClip(uMvp*vec4(world,1.0),uViewport,u_target_px)
                                                            :vec4(2.0,2.0,2.0,1.0);
         vWorld[v]=world; vLocal[v]=local;
