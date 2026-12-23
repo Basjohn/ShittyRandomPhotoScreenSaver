@@ -433,6 +433,15 @@ def offline_activation_request(mode, preset: int = 0, overrides=None, settings=N
     }
 
 
+def hears_raw_bands(mode: str, logical_kwargs) -> bool:
+    """Whether ``mode`` with these resolved settings (``offline_activation_request``'s ``logical_kwargs``) hears the
+    fixed-scale body bands, which a replay takes from the recording's own sound (``PcmReanalysis``): a raw-musical mode
+    always, another while one of its ``raw_band_settings`` is above 0."""
+    from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
+
+    descriptor = get_visualizer_mode_descriptor(mode)
+    return descriptor.raw_musical_signals or any(float(logical_kwargs[key]) > 0.0 for key in descriptor.raw_band_settings)
+
 
 def offline_canonical_presentation(mode: str):
     """Declare the replay's unscaled, borderless canonical card at DPR 1.

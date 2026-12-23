@@ -20,14 +20,14 @@
           53,
           255
         ],
+        "concrete_rain_flares": 1.0,
         "concrete_rain_glitter": 1.0,
         "concrete_rain_haze": 0.5,
         "concrete_rain_input_gain": 1.0,
-        "concrete_rain_kick_light": 0.8,
         "concrete_rain_kick_size": 1.0,
         "concrete_rain_leaf_drift": 0.4,
         "concrete_rain_leaves": 0.5,
-        "concrete_rain_rain": 0.12,
+        "concrete_rain_rain": 0.15,
         "concrete_rain_rain_reactivity": 0.85,
         "concrete_rain_side_lamp_color": [
           255,
@@ -43,7 +43,6 @@
         ],
         "concrete_rain_silhouette": "None",
         "concrete_rain_silhouette_rock": 0.7,
-        "concrete_rain_snare_light": 0.8,
         "concrete_rain_snare_size": 1.0,
         "concrete_rain_stir": 0.6,
         "concrete_rain_street": "Corner",
@@ -54,8 +53,8 @@
           255
         ],
         "concrete_rain_surge": 1.0,
-        "concrete_rain_voice_light": 0.8,
         "concrete_rain_voice_ripples": 1.0,
+        "concrete_rain_waves": 1.0,
         "concrete_rain_wetness": 1.0,
         "mode": "concrete_rain"
       }

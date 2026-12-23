@@ -26,7 +26,9 @@ from rendering.gl_programs.heightfield_volume_glsl import HEIGHTFIELD_VOLUME_GLS
 from rendering.gl_programs.heightfield_glsl import HEIGHTFIELD_GLSL as _SKY_HEIGHTFIELD_GLSL
 from rendering.gl_programs.neon_celestial import NEON_CELESTIAL_GLSL, NEON_SKY_MAP_GLSL
 from rendering.gl_programs.neon_terrain_reaction import REACTION_GLSL
+from rendering.gl_programs.neon_rays import BEAM_NOISE_GLSL, ECLIPSE_BEAMS_GLSL
 from rendering.gl_programs.neon_struck_water import RAINED_WATER_GLSL
+from rendering.gl_programs.neon_swell import SWELL_GLSL
 from rendering.gl_programs.neon_vertex_trace import TRACE_EDGE_GLSL, TRACE_GLSL, TRACE_LIGHT, TRACE_MARK_GROWTH
 from rendering.gl_programs.neon_lake_basin_options import NEON_LAKE_MAX_BANDS
 from rendering.gl_programs.scene3d import SCENE3D_GLSL, SCENE3D_ORBIT_GLSL, SCENE_OUTPUT_DITHER_GLSL
@@ -389,7 +391,7 @@ float basinDistantDrop(vec2 uv) {
 # The far land alone, for what needs only the horizon it makes (``neon_sky_map``).
 NEON_FAR_GROUND_GLSL = _GRID_GLSL + _FAR_LAND_GLSL + _DISTANT_DROP_GLSL
 
-_TERRAIN = SHORE_HEIGHT_GLSL + REACTION_GLSL + _GROUND_GLSL + """
+_TERRAIN = SHORE_HEIGHT_GLSL + REACTION_GLSL + _GROUND_GLSL + SWELL_GLSL + """
 uniform vec2 uLand; // height, static detail
 uniform float uTime;
 uniform float uWaterDetail;
@@ -481,13 +483,15 @@ vec3 basinSurface(vec2 uv, out float crest, out float energy) {
     // Waves travel on along a stream that leaves the grid as water, easing out toward the horizon.
     vec2 wave = outer<1e-6 || sceneHeightfieldWater(base)
               ? shockwaveHeight(p)*(1.0-smoothstep(0.6,2.4,outer)) : vec2(0.0);
+    // Water Swell is the water's own shape: as far as it is on, the lone rings and the idle ridge give way to it.
+    if (uSwell.w>0.0) wave=wave*(1.0-uSwell.w)+vec2(basinSwellHeight(p,uWaterTime)*(1.0-smoothstep(0.6,2.4,outer)),0.0);
     crest = min(wave.y, 2.5);
     energy = basinEnergy(uv)*(1.0-smoothstep(0.0,0.55,outer));
     float height;
     // The waves run up to the smooth shoreline and settle there, so the water's edge never moves and never shows a cell.
     float shore=basinShore(uv);
     if (basinWet(uv,base,shore)) {
-        float ripple=WATER_PEAK*tanh(wave.x/WATER_PEAK)+0.0025*uWaterDetail*sin(15.0*p.x+18.0*p.y+0.4*uTime);
+        float ripple=WATER_PEAK*tanh(wave.x/WATER_PEAK)+0.0025*uWaterDetail*sin(15.0*p.x+18.0*p.y+0.4*uWaterTime);
         height=smoothstep(0.0,SHORE_WAVE,shore)*ripple-basinDistantDrop(uv);
     } else {
         height=basinLandHeight(uv,base,basinCurve(uv));
@@ -568,10 +572,11 @@ void main() {
     vSpire = uReactionForms.w > 0.0 ? basinSpireGlow() : 0.0;   // of this point, before the normal's neighbours
     vTrace = uTraceCount > 0 ? basinTrace(aUv) : 0.0;
     vSurfaceNormal=vec3(0.0,1.0,0.0);
-    // Glass triangles and the direct land marks (whose brightness follows the relief) take the true normal.
+    // Glass, the ground an eclipse's rays fall on and the direct land marks (whose brightness follows the relief) take the
+    // true normal.
     if (uPass==1 && uDepthOnly==0 && (uMarks==1 || uSmoothGlass==1)) {
         // Central derivatives of the very same displaced surface, evaluated
-        // only for glass. Interpolation removes per-triangle highlight steps;
+        // only for these. Interpolation removes per-triangle highlight steps;
         // water, shore taper, cubic land and growth retain one height owner.
         float step=0.25/(float(uTerrainSize-1)*uTerrainGrid.z);   // a quarter grid cell, in basin uv
         float crest,energy;
@@ -584,7 +589,7 @@ void main() {
     if (uPass == 0) {
         world.y = -world.y;
         world.x += (0.015+0.035*min(abs(world.y),1.0))*uWaterDetail
-                   *sin(world.z*65.0+uTime*0.18);
+                   *sin(world.z*65.0+uWaterTime*0.18);
     }
     vWorld = world;
     vUv = aUv;
@@ -683,6 +688,9 @@ uniform float uWaterGlint;        // the Sun/Moon's glittering path on the water
 uniform float uContourLines;      // level lines over the land's slopes (0 = none)
 uniform vec4 uGlintLight;         // halo intensity, halo reactivity (0, 0 with the halo off), midband, beat pulse
 uniform float uWaterReact;        // Water Reaction times the music drive (shockwave_music_drive; 0 = none)
+uniform vec4 uRayLight;           // an eclipse's light in the picture (right, down, in its heights), the beams' drift, its height in pixels
+uniform vec4 uRayFan;             // the way its lit side lies (right, down), 1 while its rays are drawn, its radius
+uniform vec3 uRayColour;          // the rays' colour times their strength
 // Water Lines: the face lines (wave curves, ripple network, shore rings, sheen) and the edge line (the shoreline),
 // with the glow that belongs to each. 1 draws them as authored, 0 hides them and skips their work.
 uniform vec2 uWaterLines = vec2(1.0);
@@ -738,7 +746,7 @@ float basinRipple(vec2 xz,float perPixel,out vec2 slope) {
     vec2 g=vec2(0.0);
     for (int i=0;i<6;++i) {
         float fade=clamp(2.0-length(K[i].xy)*perPixel*2.2,0.0,1.0);   // gone below ~3 pixels a wave
-        float phase=dot(K[i].xy,w)+0.11*K[i].z*uTime+float(i)*1.7;
+        float phase=dot(K[i].xy,w)+0.11*K[i].z*uWaterTime+float(i)*1.7;
         height+=K[i].w*fade*sin(phase);
         g+=K[i].w*fade*K[i].xy*cos(phase);
         total+=K[i].w;
@@ -766,12 +774,16 @@ vec2 basinAhead() { return normalize(vec2(-uBack.x,-uBack.z)+vec2(1e-5,0.0)); }
 // turned from the last, so the water has no pattern of its own.
 vec3 basinWavelets(vec3 world,vec2 span) {
     vec2 heading=basinAhead(),side=vec2(-heading.y,heading.x);
-    vec2 at=vec2(0.3*dot(world.xz,side),dot(world.xz,heading)),reach=vec2(0.3,1.0)*span,slope=vec2(0.0);
-    float loose=0.0,fine=6.0;
+    float drawn=mix(0.3,0.15,uSwell.w);           // Water Swell's lie longer: thin strokes, never lozenges
+    vec2 at=vec2(drawn*dot(world.xz,side),dot(world.xz,heading)),reach=vec2(drawn,1.0)*span,slope=vec2(0.0);
+    float loose=0.0,fine=6.0,tall=0.0;
+    if (uSwell.w>0.0) tall=abs(uEye.y-world.y)/max(dot(uEye-world,uEye-world)*2.0*uTan.y,1e-4);
     mat2 turned=mat2(0.99,0.14,-0.14,0.99);
     for (int i=0; i<6; ++i) {
-        float seen=1.0-smoothstep(0.3,0.95,fine*max(reach.x,reach.y)),steep=i<2 ? 0.6*GLINT_STEEP : GLINT_STEEP;
-        if (seen>0.0) slope+=seen*steep*basinRippleSlope(at*fine+vec2(17.0*float(i),(i%2==0 ? 0.11 : -0.09)*sqrt(fine)*uTime));
+        float seen=1.0-smoothstep(mix(0.3,0.20,uSwell.w),mix(0.95,0.60,uSwell.w),fine*max(reach.x,reach.y)),steep=i<2 ? 0.6*GLINT_STEEP : GLINT_STEEP;
+        // Under Water Swell a wavelet that would stand taller than a stroke in the picture stays low: no pools of light.
+        if (uSwell.w>0.0) steep*=mix(1.0,mix(1.5,0.10,smoothstep(0.005,0.0175,tall/fine)),uSwell.w);
+        if (seen>0.0) slope+=seen*steep*basinRippleSlope(at*fine+vec2(17.0*float(i),(i%2==0 ? 0.11 : -0.09)*sqrt(fine)*uWaterTime));
         loose+=(1.0-seen*seen)*0.12*steep*steep;
         fine*=2.07; at=turned*at; turned=transpose(turned);
     }
@@ -785,7 +797,7 @@ float basinSparkle(vec3 world,vec2 span) {
     vec2 both=vec2(0.0);
     for (int i=0; i<2; ++i) {
         float fine=exp2(whole+float(i));
-        vec2 p=at*fine+vec2(31.0*(whole+float(i)),0.5*uTime),f=fract(p),u=f*f*(3.0-2.0*f);
+        vec2 p=at*fine+vec2(31.0*(whole+float(i)),0.5*uWaterTime),f=fract(p),u=f*f*(3.0-2.0*f);
         ivec2 cell=ivec2(floor(p));
         both[i]=mix(mix(basinRippleNoise(cell),basinRippleNoise(cell+ivec2(1,0)),u.x),
                     mix(basinRippleNoise(cell+ivec2(0,1)),basinRippleNoise(cell+ivec2(1,1)),u.x),u.y);
@@ -810,6 +822,120 @@ float basinWaterGlint(vec3 world,vec3 wavelets,vec2 span) {
     if (light+sheen<0.01) return 0.0;
     light*=mix(0.8,3.4*basinSparkle(world,span),0.4+0.6*unseen);
     return 1.15*(1.0-exp(-0.9*(light+sheen)));   // eased to full: a near fleck keeps its shape
+}
+// Noise along one line, -1 to 1, straight from one turn to the next.
+float basinRippleLine(float at,int salt) {
+    float cell=floor(at),f=at-cell;
+    return 2.0*mix(basinRippleNoise(ivec2(int(cell),salt)),basinRippleNoise(ivec2(int(cell)+1,salt)),f)-1.0;
+}
+// Level strokes in the picture, a few pixels tall and tapered to both ends, one size easing into the next with distance:
+// at: beside the path in the picture, and up the lake; size: strokes to a scene height, in twos; tilt: how they lie.
+float basinStrokes(vec2 at,float size,float tilt,int salt) {
+    float whole=floor(size),part=size-whole;
+    vec2 both=vec2(0.0);
+    for (int i=0; i<2; ++i) {
+        vec2 p=vec2(11.0*at.x+0.37*(whole+float(i)),at.y*exp2(whole+float(i))+tilt*at.x),f=fract(p),u=f*f*(3.0-2.0*f);
+        ivec2 cell=ivec2(floor(p))+ivec2(salt*(int(whole)+i),salt);
+        both[i]=mix(mix(basinRippleNoise(cell),basinRippleNoise(cell+ivec2(1,0)),u.x),
+                    mix(basinRippleNoise(cell+ivec2(0,1)),basinRippleNoise(cell+ivec2(1,1)),u.x),u.y);
+    }
+    return mix(both.x,both.y,part);
+}
+// Where this water lies: beside the light's path in the picture, and up the lake as it runs.
+vec2 basinBeside(vec3 world) {
+    vec3 middle=normalize(uEye-world)+normalize(uBodyPosition-world);
+    vec2 heading=basinAhead();
+    return vec2(-dot(middle.xz,vec2(-heading.y,heading.x)),dot(world.xz,heading)+0.030*uWaterTime);
+}
+// Smooth noise along one row of strokes.
+float basinAlongRow(int row,float along,int salt) {
+    float cell=floor(along),f=along-cell;
+    f=f*f*(3.0-2.0*f);
+    return mix(basinRippleNoise(ivec2(int(cell)+salt,row)),basinRippleNoise(ivec2(int(cell)+salt+1,row)),f);
+}
+// Rows that stand closer here and wider there: which row a height lies in (x) and how fast they follow each other (y).
+vec2 basinRows(float up,int salt) {
+    float cell=floor(0.31*up),f=0.31*up-cell,from=basinRippleNoise(ivec2(int(cell),salt)),to=basinRippleNoise(ivec2(int(cell)+1,salt));
+    return vec2(up+1.30*mix(from,to,f*f*(3.0-2.0*f)),1.0+1.30*0.31*(to-from)*6.0*f*(1.0-f));
+}
+// The thin lines light draws on near water: two webs that lean against each other and cross (x, y), a finer one that
+// glitters (z), and the two webs again with a broader pen and longer strokes (w), each 0..1. Every row holds one line that
+// wanders up and down in it and comes and goes in points, its width told in heights of `fine`, so none is ever a blob. No
+// two rows are alike: one is long and broad, the next a few short hairs. The nearer the water the more of them.
+vec4 basinGlintLines(vec2 at,float fine) {
+    float size=log2(1.0/(7.5*fine)),whole=floor(size),part=size-whole;
+    vec4 both[2];
+    for (int i=0; i<2; ++i) {
+        float rows=exp2(whole+float(i));
+        both[i]=vec4(0.0);
+        for (int k=0; k<3; ++k) {
+            // Their lean wanders, or two webs of one angle each are a net.
+            vec2 p=k==2 ? vec2(26.0*at.x+0.9*uWaterTime,1.6*at.y*rows+4.0*at.x)
+                        : vec2(8.0*at.x+0.37*(whole+float(i)),at.y*rows+(k==0 ? 11.0 : -9.0)*at.x+1.2*sin(7.0*at.x+0.21*at.y*rows+2.1*float(k)));
+            int salt=(41+18*k)*(int(whole)+i);
+            vec2 stands=k==2 ? vec2(p.y,1.0) : basinRows(p.y,salt+3181);
+            int row=int(floor(stands.x));
+            float kind=k==2 ? 0.0 : basinRippleNoise(ivec2(row,salt+5639)),pen=k==2 ? 1.6 : mix(1.30,0.55,kind);
+            float off=abs(fract(stands.x)-mix(0.28,0.72,basinAlongRow(row,p.x,salt)))/(pen*stands.y*rows*fine);
+            float lasts=basinAlongRow(row,1.7*mix(0.7,2.8,kind*kind)*p.x,salt+7919),on=smoothstep(0.40,0.72,lasts);
+            both[i][k]=on*(1.0-smoothstep(0.7*on,0.7*on+0.9,off));
+            on=smoothstep(0.20,0.58,lasts);
+            if (k<2) both[i].w=max(both[i].w,on*(1.0-smoothstep(on,on+1.0,off)));
+        }
+    }
+    return mix(both[0],both[1],part);
+}
+// The path on Water Swell's lake: a narrow bright core that sways from side to side as it comes near, joined all the way
+// far off, near the viewer a bundle of thin crossing lines; and long level threads that reach far out of it. lean: how the
+// sea and the rings lean here across the view and along it: they bend the core and break it. lines: ``basinGlintLines``.
+// The voice is heard here, along all of it: it widens the core, sends glints far out to both sides and makes them glitter.
+// A ring (ring: how far this is one) mirrors the Moon a second time on its shoulders, in the path's own fine lines: so a hit is
+// seen on calm water, and the glints beside it give way to it (keep: what it leaves). On a running sea its steep front also
+// catches light in fine strokes to both sides, green where it is far from the path (front), and where it crosses the path
+// the strokes are thinner and end raggedly, or they would stand on it like rungs.
+float basinSwellPath(vec3 world,vec3 wavelets,vec2 lean,vec2 span,vec2 at,vec4 lines,float keep,float ring,float front,vec3 lamp) {
+    vec3 sight=uEye-world;
+    float distant=length(sight);
+    vec3 middle=sight/distant+normalize(uBodyPosition-world);
+    vec2 heading=basinAhead();
+    float voice=uSwell.y,aside=at.x,down=log(distant),wide=max((1.0+1.1*voice)*mix(0.55,1.0,keep),1.0);   // never less than at rest
+    float sway=0.030*basinRippleLine(10.0*down+0.16*uWaterTime,11)+0.021*basinRippleLine(27.0*down+0.23*uWaterTime,29);
+    // A ring bends the core where it crosses it; what its shoulder shows of it a second time is drawn by itself (struck).
+    float bend=0.05*tanh(18.0*lean.x*middle.y);
+    float pen=mix(0.014,0.021,smoothstep(1.7,1.0,distant))*wide,off=(aside-sway-bend-0.70*wavelets.x*middle.y)/pen;
+    // As steep as on calm water, however high the sea raises it: steeper, its light would close into loops.
+    float runs=SWELL_RING_CLEAR(uSwell.x),need=aside-sway,leans=0.9*lean.x/(1.0+0.7*runs)*middle.y;
+    // A ring just begun is not as high yet as it is wide: its shoulder shows more than it leans, never more than it need, or
+    // half of it went dark until the hit's second sound came.
+    leans=sign(leans)*max(abs(leans),min((1.0+0.7*lamp.y)*abs(leans),abs(need)));
+    float shoulder=(need-leans-0.15*wavelets.x*middle.y)/pen;
+    float over=wavelets.y+lean.y-0.42*dot(-middle.xz,heading)/max(middle.y,1e-3);
+    float beyond=abs(aside-0.5*sway)/(0.13*(1.0+2.0*voice));
+    if (beyond>2.6 && front<=0.0) return 0.0;
+    // A 1080th of the picture, or a pixel where that is more: what the strokes are measured by.
+    float fine=max(span.y,distant*distant/max(abs(sight.y),1e-3)*uTan.y/540.0),size=log2(1.0/(2.5*fine));
+    float one=basinStrokes(at,size,13.0,7),two=basinStrokes(at,size,-9.0,23),near=smoothstep(1.95,1.25,distant),web=max(lines.x,lines.y);
+    float shows=exp(-0.5*over*over/(0.030+wavelets.z));             // a slope turned from the Moon breaks it
+    // No two strokes end at one line; where rings cross a running sea's path, and between them, they are thin, short and few
+    // on a soft gleam, or they stood there like the rungs of a ladder. They lie further apart there: the light is the same.
+    float crossed=runs*max(ring,smoothstep(0.10,0.55,1.0-keep)),torn=basinStrokes(vec2(2.4*at.x,at.y),size-0.7,4.0,61),ragged=(1.5+2.2*crossed)*(torn-0.5);
+    off=(off+ragged)/(1.0+0.85*crossed); shoulder+=ring*runs*ragged;
+    // Where it leans further than it need, all of it is lit: between its two lines there was a hole.
+    shoulder*=mix(0.52,1.0,smoothstep(-0.4,0.4,shoulder*clamp((aside-sway)/(1.5*pen),-1.0,1.0)));
+    lines.w=mix(lines.w,1.15*web*smoothstep(0.42,0.62,torn),crossed);
+    float core=mix(exp(-0.5*off*off)*(0.16+1.3*smoothstep(0.34,0.74,0.5*(one+two))),exp(-0.27*off*off)*(0.03+0.16*crossed*(0.4+1.2*torn)+1.5*lines.w*(0.18+1.10*smoothstep(0.36,0.64,0.5*(one+two)))),near)*(0.52+0.48*shows);
+    core*=1.0-0.75*ring*runs*(1.0-near);                         // far off its back is turned up to the viewer: strokes on it were slabs
+    // A ring just begun (lamp.y) is a soft gleam, strongest where it is steepest and broken in wide pieces: its band is
+    // still narrow, and whole strokes across it were bars.
+    float struck=ring*exp(-mix(0.9,0.45,lamp.y)*shoulder*shoulder-pow(aside/mix(0.14,0.18,lamp.y),2.0))*(0.52+0.48*shows)
+                *mix(mix(0.20,0.05,runs)+1.45*lines.w,(0.24+0.62*torn)*pow(lamp.z,2.2),lamp.y)*mix(1.0,near,runs);
+    core=max(core,struck);
+    // No stray thread runs across a ring; on a running sea, all of it ringed, as many are left as lie on a calm one.
+    keep=max(keep,0.5*runs)*(1.0-0.75*ring);
+    float threads=exp(-pow(beyond,1.5))*mix(smoothstep(0.66-0.12*voice,0.90,max(one,two)),web*(0.55+0.65*voice),near)*shows*keep;
+    float glitter=voice*voice*lines.z*exp(-1.3*beyond)*(0.4+0.6*shows)*keep;
+    float arc=front*exp(-pow(aside/0.22,2.0))*lines.w*mix(0.25,1.0,near);
+    return 1.0-exp(-1.8*core-1.25*threads-1.5*glitter-0.9*arc);
 }
 #else
 #define GLINT_SHARE uWaterGlint
@@ -839,13 +965,52 @@ float basinWaterGlint(vec3 world,float depthPerPixel,float ripple,float screenPe
     return min(3.0*column*reach*glitter,1.0);
 }
 #endif
+""" + BEAM_NOISE_GLSL + ECLIPSE_BEAMS_GLSL + """
+// An eclipse's rays as this ground shows them: they hang in the mist that lies low over the land and the water, so a far
+// valley is full of light, the crest before it stands dark against it and near water is clear; and they touch what leans to
+// them. slope: how far this is ground with a slope of its own; rough: the wavelets' slope across the view and along it; swell: the sea's and the rings' (world x, z).
+float basinLandsEnd(vec3 world) { return smoothstep(2.0,3.4,length(world-uEye))*(1.0-smoothstep(0.03,0.15,world.y)); }
+vec3 basinMoonlight(vec3 world,vec3 normal,float slope,float wetness,vec2 rough,vec2 swell,float strokes) {
+    vec3 sight=world-uEye,toLight=normalize(uBodyPosition-world);
+    // Held to heights the land reaches: a sliver of a triangle seen edge-on has its place worked out far beyond its own
+    // corners, where the mist's sum is infinity times nothing.
+    float distant=min(length(sight),200.0),high=clamp(world.y,-1.0,2.0),drop=uEye.y-high,thin=0.24;
+    // The mist between the eye and here, thinning upward; the air close by is clear.
+    float flat_=abs(drop)<1e-3 ? 1.0 : (1.0-exp(-drop/thin))*thin/drop;
+    float mist=1.0-exp(-1.9*max(distant-0.98,0.0)*exp(-max(high,0.0)*(1.0-wetness)/thin)*flat_);
+    // A face turned from the light lies in the hill's own shade, and the mist before it with it.
+    float turned=dot(normal,toLight);
+    mist*=mix(mix(0.62,0.38+0.62*smoothstep(-0.75,0.0,turned),slope),1.0,wetness);
+    vec2 way=clamp((basinItem(world)-uField.xy)/uField.w,-4.0,4.0)-uRayLight.xy;
+    // They also cross the clear air before this ground, faint and straight: a beam goes on over the lake, and over what
+    // stands in it.
+    float through=eclipseBeams(way,uRayFan,uRayLight.z,uRayLight.w,0.0);
+    // A wave bends them: its face shows them from beside where they fall, a steep one no further, or they would run in loops.
+    way.x+=wetness*(0.13*rough.x+0.024*tanh(4.2*swell.x));
+    float beams=eclipseBeams(way,uRayFan,uRayLight.z,uRayLight.w*mix(1.0,0.12,wetness),0.005*log2(max(distant,0.05))*(1.0-basinLandsEnd(world)));
+    float touched=mix(0.11*slope*(1.0-mist)*smoothstep(-0.35,0.55,turned),
+                      0.24*smoothstep(-0.05,0.16,-rough.y-0.6*dot(swell,toLight.xz))*smoothstep(0.55,1.1,distant),wetness);
+    float light=1.7*(beams*(mist*mix(1.0,0.55+0.9*smoothstep(-0.10,0.10,-rough.y),wetness)+touched)+mix(0.10,0.24*smoothstep(0.45,1.25,distant),wetness)*(1.0-mist)*through);
+    // Where the flat land ends, far off, it is as light as the sky it meets: brighter, its end was a level bar.
+    light*=1.0-0.72*(1.0-wetness)*basinLandsEnd(world);
+    // A hill stands before the beams that hang behind it: the nearer it is, the less of them lies between it and the eye. On the
+    // side the lit limb turns away from there is little to stand before, and that little stays.
+    light*=mix(mix(mix(0.42,1.0,smoothstep(1.2,2.6,distant)),1.0,0.85-0.85*smoothstep(-0.55,0.15,dot(normalize(way+1e-5),uRayFan.xy))),1.0,wetness);
+    // On the lake they lie in its own strokes, whole only far off, where no stroke is seen.
+    light*=mix(1.0,mix(0.60+1.40*strokes,1.0,smoothstep(1.3,2.6,distant)),wetness);
+    // On the land it stays under what its marks and crests give, or they stand dark in it.
+    light=mix(0.62,0.70,wetness)*(1.0-exp(-1.35*light));
+    // Pale where it is strong, the air's own colour where it fades; dry ground scatters it warmer, water mirrors it as it is.
+    float pale=smoothstep(0.02,0.50,light);
+    return uRayColour*mix(mix(basinAirColour(),vec3(1.0),0.45),mix(vec3(1.14,0.97,1.06),vec3(1.0),wetness),pale)*light;
+}
 void main() {
     float detailFade=basinDetailFade(vUv);
     float distanceFade=basinDistanceFade(vUv);
     // Every derivative the pass takes, taken here: in uniform control flow, before any lane can leave (R-210; Vulkan
     // ends a discarded lane, so a derivative after it reads a lane that is gone). Each is of the very operand the code
-    // below reads where it used to take it, under the same uniform gates; the widths are passed on. The marks and the
-    // depth prepass take none.
+    // below reads where it used to take it, under the same uniform gates; the widths are passed on. The marks take none,
+    // the depth prepass the shoreline's alone.
     float landContour=vWorld.z/LAND_CONTOUR_SPACING;
     float landContourPerPixel=0.0;
     vec2 uvPerPixel=vec2(0.0);
@@ -865,6 +1030,7 @@ void main() {
     float waveContour=0.0, waveContourWidth=0.0, sheenPerPixel=0.0, ringPerPixel=0.0;
     float glassWeight=(uWireDisplay&4)!=0 ? uGlass.x*uGlassTint.a : 0.0;
     float roughness=clamp(uGlass.y,0.045,0.5);
+    if (uDepthOnly==1) shorePerPixel=fwidth(shore);
     if (uDepthOnly==0 && uMarks==0) {
         landContourPerPixel=fwidth(landContour);
         uvPerPixel=fwidth(vUv);
@@ -881,8 +1047,8 @@ void main() {
         if (uWaterLines.x>0.0) {
             // Shining water's ripple network (below).
             vec2 wp=vWorld.xz*0.75;
-            rippleField=sin(wp.x*7.0+wp.y*11.0+uTime*0.12)+sin(-wp.x*9.0+wp.y*13.0-uTime*0.1)
-                        +0.7*sin(wp.x*3.0-wp.y*17.0+uTime*0.08+vWorld.y*8.0);
+            rippleField=sin(wp.x*7.0+wp.y*11.0+uWaterTime*0.12)+sin(-wp.x*9.0+wp.y*13.0-uWaterTime*0.1)
+                        +0.7*sin(wp.x*3.0-wp.y*17.0+uWaterTime*0.08+vWorld.y*8.0);
             rippleChange=fwidth(rippleField);
             // The water's curves, sheen and shore rings (below).
             vec2 curveUv=vUv+vec2(0.0,uScroll/SHOCKWAVE_DEPTH);
@@ -892,25 +1058,31 @@ void main() {
             waveContourWidth=fwidth(waveContour);
             sheenPerPixel=fwidth((vWorld.z+0.25*uScroll)*26.0+0.35*sin(vWorld.x*5.0)+vWorld.y*9.0);
             float bankUv=max(shore,0.0)/(float(uTerrainSize-1)*uTerrainGrid.z);
-            ringPerPixel=fwidth(bankUv*36.0-uTime*0.06);
+            ringPerPixel=fwidth(bankUv*36.0-uWaterTime*0.06);
         }
         if (uWaterReact>0.0 && uWaterLines.x>0.0) {
             // Water Reaction's two crossing ripple families (below).
             vec2 rq=vWorld.xz*2.2;
             // Each family is warped by two slow fields, so the cells are irregular (caustic light), not a ruled grid.
-            reactA=sin(rq.x*4.1+rq.y*6.3+0.16*uTime+1.1*sin(rq.y*2.3-rq.x*1.3+0.07*uTime)
-                       +0.45*sin(rq.x*5.3+rq.y*3.7-0.05*uTime));
-            reactB=sin(-rq.x*4.7+rq.y*5.6-0.13*uTime+1.1*sin(rq.y*2.1+rq.x*1.6-0.05*uTime)
-                       +0.45*sin(-rq.x*4.9+rq.y*4.1+0.06*uTime));
+            reactA=sin(rq.x*4.1+rq.y*6.3+0.16*uWaterTime+1.1*sin(rq.y*2.3-rq.x*1.3+0.07*uWaterTime)
+                       +0.45*sin(rq.x*5.3+rq.y*3.7-0.05*uWaterTime));
+            reactB=sin(-rq.x*4.7+rq.y*5.6-0.13*uWaterTime+1.1*sin(rq.y*2.1+rq.x*1.6-0.05*uWaterTime)
+                       +0.45*sin(-rq.x*4.9+rq.y*4.1+0.06*uWaterTime));
             reactWidthA=fwidth(reactA);
             reactWidthB=fwidth(reactB);
         }
     }
     if (distanceFade<0.001) discard;
     if (uDepthOnly==1) {
-        // The land's depth alone: the program writes no attachment here, and the sky,
-        // drawn after it at the far plane, stands only where no land does.
-        FragColor=vec4(0.0,0.0,0.0,distanceFade);
+        // The land's depth: the sky, drawn after it at the far plane, stands only where no land does.
+        // Under the water it lays the lake's bed, dark and as solid as the Water Colour is: what the water lets through is
+        // that, never the desktop behind the card. It runs on under the wet fringe, two of its pixels up the bank.
+        float fringe=max(shorePerPixel,0.05);
+        float bed=basinOutside(vUv)<1e-6 ? 1.0-smoothstep(fringe,2.0*fringe,-shore) : (basinWet(vUv,basinBase(vUv),shore) ? 1.0 : 0.0);
+        // With the least the water's own surface covers it comes to what the land beside it does: solid at a whole Floor,
+        // as see-through as the land at a lower one.
+        float solid=uFloor*uWaterColor.a,own=max(0.55*solid,0.6*uWaterShine);
+        FragColor=vec4(0.0,0.0,0.0,bed*max(solid-own,0.0)/max(1.0-own,1e-4));
         Emission=vec4(0.0,0.0,0.0,distanceFade);
         return;
     }
@@ -956,6 +1128,7 @@ void main() {
             float facing=0.5+0.5*dot(vSurfaceNormal,normalize(toLight+toEye));
             gain*=0.35+1.05*facing*facing;
         }
+        if (uRayFan.z>0.0) coverage*=1.0-basinLandsEnd(vWorld);          // lost in the light the land ends in
         // Marks belong to the land: a shining water surface replaces them (crests keep their curves).
         // They fade in over the bank's first half cell, so a shining shore never ends in a row of them.
         float wetMark=water ? 1.0 : (basinOutside(vUv)<1e-6 ? 1.0-smoothstep(0.0,0.5,-shore) : 0.0);
@@ -965,7 +1138,7 @@ void main() {
         if (uContourLines>0.0 && !water)
             coverage*=1.0-uContourLines*basinContourRegion(vUv,base);
         if (uPass==0) coverage*=uReflection*0.55*exp(-abs(vWorld.y)*1.5)*(1.0-0.6*uWaterShine)
-                           *smoothstep(-0.5,0.6,sin(reflectionPlane.z*95.0+uTime*0.16));
+                           *smoothstep(-0.5,0.6,sin(reflectionPlane.z*95.0+uWaterTime*0.16));
         float alpha=coverage*pointColour.a*distanceFade*detailFade;
         vec3 markLight=palette*gain;
         // Vertex Trace: the mark takes the trace's colour, with a light at the front's edge.
@@ -1003,7 +1176,7 @@ void main() {
     float crest = clamp(vCrest,0.0,2.5);
     vec3 palette = mix(uLineColor.rgb,uCrestColor.rgb,clamp((water ? crest*0.6 :
                       0.45+0.35*sin(vWorld.x*3.0+vWorld.z*2.0)+base*0.25),0.0,1.0));
-    vec3 n = basinSurfaceNormal(glassWeight>0.0 ? vSurfaceNormal : worldArea);
+    vec3 n = basinSurfaceNormal(glassWeight>0.0 || uRayFan.z>0.0 ? vSurfaceNormal : worldArea);
     float light = 0.3 + 0.7*abs(dot(n,normalize(vec3(-0.4,1.0,0.5))));
     vec3 waterFill=uWaterColor.rgb*(0.60+0.10*light);
     vec3 landFill=uTerrainFillColor.rgb+palette*(0.025+0.055*light);
@@ -1056,7 +1229,7 @@ void main() {
         // Rings lapping out from every shore (concentric round an island), drifting slowly outward and
         // fading over open water; drawn as the network's lines, so they glow with it.
         float bankUv=max(shore,0.0)/(float(uTerrainSize-1)*uTerrainGrid.z);
-        float ringPhase=bankUv*36.0-uTime*0.06;
+        float ringPhase=bankUv*36.0-uWaterTime*0.06;
         float ringPx=abs(fract(ringPhase)-0.5)/max(ringPerPixel,1e-5);
         float rings=(1.0-smoothstep(0.0,1.1*uEdgePx,ringPx))*exp(-bankUv/0.06)
                     *(1.0-smoothstep(0.12,0.22,ringPerPixel))*min(3.0*uWaterDetail,1.4)*(0.8+1.6*uWaterReact)
@@ -1075,8 +1248,8 @@ void main() {
         // Reflection has no land fill. Broken horizontal water bands split
         // the mirrored wires into trails instead of accumulated opaque slabs.
         vec2 p=reflectionPlane.xz;
-        float ripple=sin(p.y*65.0 + p.x*3.0 + uTime*0.18)
-                    + 0.45*sin(p.y*117.0-p.x*11.0-uTime*0.09);
+        float ripple=sin(p.y*65.0 + p.x*3.0 + uWaterTime*0.18)
+                    + 0.45*sin(p.y*117.0-p.x*11.0-uWaterTime*0.09);
         float breakup=mix(0.02,1.0,smoothstep(0.0,0.8,ripple));
         float decay=exp(-abs(vWorld.y)*1.5);
         shoreLight*=uWaterLines.y;
@@ -1148,8 +1321,41 @@ void main() {
     vec3 wavelets=wetness>0.0 && (uWaterGlint>0.0 || uWaterShine*uWaterDetail>0.0) ? basinWavelets(vWorld,vec2(fwidthX,depthPerPixel))
                                                                                   : vec3(0.0);
 #endif
+    // Water Swell here: the sea and the hits' rings, each its height, its slope and its crest. The wavelets ride on it: they
+    // are the voice's, flat while it rests and steep while it sings.
+    vec4 sea=vec4(0.0);
+    vec4 rings=vec4(0.0,0.0,0.0,1.0);
+    vec2 lean=vec2(0.0);                 // how it all leans across the view and along it, for the Moon's path
+    // Of a ring's front what is left before its crest hides it is a sliver as bright as all of it: a hard line, no crest.
+    float softly=1.0;
+    vec3 lamp=vec3(1.0,0.0,1.0);
+    if (wetness>0.0 && uSwell.w>0.0) {
+        float settles=(basinOutside(vUv)<1e-6 ? smoothstep(0.0,SHORE_WAVE,shore) : 1.0)*(1.0-smoothstep(0.6,2.4,basinOutside(vUv)));
+        sea=basinSwell(vWorld.xz,max(fwidthX,0.6*depthPerPixel),uWaterTime,rings,lamp)*settles;
+        rings=vec4(rings.xyz*settles,mix(1.0,rings.w,settles));
+#ifndef NEON_RAIN
+        vec2 ahead=basinAhead(),across=vec2(-ahead.y,ahead.x);
+        vec2 steep=mix(vec2(1.0),vec2(0.35+0.45*uSwell.y,0.55+0.35*uSwell.x+0.6*uSwell.y),uSwell.w);
+        wavelets.xy*=steep*rings.w;
+        wavelets.z=wavelets.z*steep.y*steep.y+(0.010*uSwell.x*uSwell.x+0.004*uSwell.y)*settles*smoothstep(0.012,0.05,depthPerPixel);
+        // The sea breaks the path along its length and leaves its width to the voice; a ring bends it whole.
+        lean=vec2(0.25*dot(across,sea.yz)+dot(across,rings.yz),dot(ahead,0.45*sea.yz+rings.yz));
+        float shown=dot(normalize(vec3(-sea.y-rings.y,1.0,-sea.z-rings.z)),view)/max(view.y,0.02);
+        softly=mix(1.0,0.12+0.88*smoothstep(0.35,1.0,shown),max(smoothstep(0.02,0.10,length(rings.yz)),smoothstep(0.0015,0.005,abs(rings.x))));
+#endif
+    }
+#ifndef NEON_RAIN
+    vec2 beside=vec2(0.0);
+    vec4 glintLines=vec4(0.0);
+    if (wetness>0.0 && uSwell.w>0.0) {
+        beside=basinBeside(vWorld);
+        // A 1080th of the picture, or a pixel where that is more.
+        vec3 down=uEye-vWorld;
+        glintLines=basinGlintLines(beside,max(depthPerPixel,dot(down,down)/max(abs(down.y),1e-3)*uTan.y/540.0));
+    }
+#endif
     if (wetness>0.0 && uWaterShine>0.0) {
-        vec2 rp=vWorld.xz*vec2(9.0,13.0)+vec2(uTime*0.06,-uTime*0.045);
+        vec2 rp=vWorld.xz*vec2(9.0,13.0)+vec2(uWaterTime*0.06,-uWaterTime*0.045);
         vec3 ripple=vec3(sin(rp.x)+0.5*sin(rp.y*1.7),0.0,cos(rp.y)+0.5*cos(rp.x*1.3));
         // Water Detail 0: a still mirror; otherwise the slow swell and the small ripples tilt it.
         // The mirror leans only partly with the mesh's facets: their flat triangles, tilting as waves pass,
@@ -1161,12 +1367,14 @@ void main() {
         vec3 swell=basinRainedSwell(vWorld.xz);
         wn=normalize(vec3(-0.06*swell.y,1.0,-0.06*swell.z)-vec3(rainedTilt.x,0.0,rainedTilt.y));
 #endif
+        if (uSwell.w>0.0) wn=normalize(wn-vec3(sea.y+rings.y,0.0,sea.z+rings.z));
         vec3 mirror=reflect(-view,wn);
 #ifdef NEON_RAIN
         mirror.y=sqrt(mirror.y*mirror.y+0.0036);      // a steep ring turns the mirror past the horizon: no crease there
         mirror=normalize(mirror);
 #else
-        mirror.y=abs(mirror.y);                       // the mirror shows the sky above the water
+        // The mirror shows the sky above the water; a wave that turns it past the horizon draws no crease there.
+        mirror.y=uSwell.w>0.0 ? sqrt(mirror.y*mirror.y+0.0036*uSwell.w) : abs(mirror.y);
 #endif
 #ifdef NEON_RAIN
         vec3 sky=basinVisibleSkyRadiance(vWorld,mirror);
@@ -1187,7 +1395,8 @@ void main() {
             vec3 broken=reflect(-view,normalize(wn-0.6*leaned));
             broken.y=abs(broken.y);
             float land=basinMirrorLand(vWorld,broken,0.10+0.05*uWaterDetail+1.2*sqrt(wavelets.z),rim)*uReflection;
-            rim*=smoothstep(0.0,0.006,wavelets.z);      // near, where each wave is seen, the flecks would be outlines
+            // Near, where each wave is seen, the flecks would be outlines; a swell's waves are seen further off.
+            rim*=smoothstep(0.006*uSwell.w,0.006+0.014*uSwell.w,wavelets.z);
 #endif
             vec3 landColour=uTerrainFillColor.rgb*0.7+sky*0.08;
             vec3 skylineColour=min(uCrestColor.rgb*0.85,vec3(1.0))*uCrestColor.a;
@@ -1226,6 +1435,55 @@ void main() {
         // A stroke is the face of a wavelet leaning to the bright band over the far shore; finer than a pixel they are a sheen.
         float strokes=clamp((wavelets.y-0.07)/0.24,0.0,1.6),spread=wavelets.z/(wavelets.z+0.004);
         float glints=mix(strokes*strokes*strokes,0.10,spread)*(0.5+0.5*fresnel);
+        if (uSwell.w>0.0) {
+            vec2 across=vec2(-basinAhead().y,basinAhead().x),along=basinAhead(),body=normalize(toBody.xz+1e-5);
+            vec3 leaned=reflect(-view,normalize(wn-0.8*vec3(across.x*wavelets.x+along.x*wavelets.y,0.0,across.y*wavelets.x+along.y*wavelets.y)));
+            // A calm lake holds the glow that lies low over the far shore, most under the Moon, in long quiet bands (low).
+            // A running one shows its waves: the side turned to the Moon is lit, the other dark, a crest and a ring's edge bright.
+            vec2 slope=sea.yz+rings.yz;
+            float turned=-dot(body,slope),lively=smoothstep(0.015,0.10,length(slope));
+            float under=pow(max(dot(normalize(vWorld.xz-uEye.xz+1e-5),body),0.0),5.0);        // most under the Moon
+            // A slope that leans the mirror to the dark sky keeps most of that glow: a sea is never darker than the calm.
+            float low=max(exp(-sqrt(leaned.y*leaned.y+0.0016)/0.20)*(0.45+0.55*pow(max(dot(normalize(leaned.xz+1e-5),body),0.0),6.0)),
+                          0.72*exp(-abs(view.y)/0.20)*(0.45+0.55*under));
+            // Broken by the wavelets that ride on it: short pieces of light, never a drawn line.
+            // Steeper than any swell, a hit's front is the brightest of them.
+            float facing=turned-0.55*wavelets.y,faces=(smoothstep(0.02,0.26,facing)+0.6*smoothstep(0.28,0.62,facing))*lively;
+            // On a high sea's far sides the small waves that ride there still catch some.
+            faces=max(faces,0.62*uSwell.x*smoothstep(0.015,0.16,-wavelets.y)*lively);
+            // Near the viewer a lit face is no smooth patch but the thin lines of its ripples, gathered at the crest.
+            float close=smoothstep(1.45,0.85,length(vWorld-uEye)),crested=smoothstep(0.07,0.19,sea.w/clamp(1.1*uSwell.x,0.35,1.0)),ringed=smoothstep(0.02,0.10,length(rings.yz));
+            // A ring's band is seen so from further off, or it is a pale smear.
+            float drawn=max(close,0.85*ringed*smoothstep(2.8,1.5,length(vWorld-uEye)));
+            faces*=mix(1.0,(0.10+1.5*max(glintLines.x,glintLines.y))*(0.55+0.9*max(crested,ringed)),drawn*(1.0-0.8*ringed*(1.0-SWELL_RING_CLEAR(uSwell.x))));
+            surface*=1.0-(0.42-0.20*ringed)*uSwell.w*smoothstep(0.02,0.20,-turned)*lively;     // the far side of a wave lies in its shade
+            // A ring's own share of it goes out evenly all along the ring: its steepest end stood alone for half a second.
+            faces*=softly*mix(1.0,lamp.x,length(rings.yz)/(length(rings.yz)+length(sea.yz)+1e-4));
+            ringed*=lamp.x;
+            // Far from the Moon's way a loud passage's crests and rings catch the light by themselves, on their side of the
+            // Moon, or half the lake would sleep.
+            float raised=smoothstep(0.10,0.95,uSwell.x)*(1.0-under)*max(crested,ringed)*smoothstep(-0.05,0.07,facing)*softly;
+            raised*=mix(1.0,mix(0.35+1.6*max(glintLines.x,glintLines.y),0.62+0.55*glintLines.w,ringed),close);
+            // The side of the lake the lit limb turns away from lies dark at rest. The music's waves show themselves there by what
+            // they mirror: a face that leans over far enough turns the Moon and its glow to the eye, the calm lake does not.
+            vec2 from=(basinItem(vWorld)-uField.xy)/uField.w-uRayLight.xy;
+            float gone=uRayFan.z>0.0 ? 1.0-smoothstep(-0.55,0.15,dot(normalize(from+1e-5),uRayFan.xy)) : 1.0-under;
+            if (gone>0.0) {
+                vec3 face=reflect(-view,normalize(wn-0.5*vec3(slope.x,0.0,slope.y)-0.8*vec3(across.x*wavelets.x+along.x*wavelets.y,0.0,across.y*wavelets.x+along.y*wavelets.y))),
+                     flat_=reflect(-view,vec3(0.0,1.0,0.0));
+                // The glow about the Moon (x), and what of it lies low along the far shore, less with the way from under it (y).
+                vec2 shownGlow=vec2(pow(max(dot(face,toBody),0.0),6.0),exp(-abs(face.y)/0.20)*(0.35+0.65*pow(max(dot(normalize(face.xz+1e-5),body),0.0),2.0))),
+                     calmGlow=vec2(pow(max(dot(flat_,toBody),0.0),6.0),exp(-abs(flat_.y)/0.20)*(0.35+0.65*pow(max(dot(normalize(flat_.xz+1e-5),body),0.0),2.0)));
+                float driven=clamp(1.15*smoothstep(0.08,0.85,uSwell.x)+0.35*uSwell.y,0.0,1.2),drawnNear=smoothstep(2.3,1.1,length(vWorld-uEye));
+                float mirrored=dot(max(shownGlow-calmGlow,vec2(0.0)),vec2(1.3,0.8))*mix(1.0,0.22+1.5*max(glintLines.x,glintLines.y),drawnNear)
+                              +0.60*uSwell.y*glintLines.z*max(shownGlow.x,shownGlow.y)*drawnNear
+                              +0.16*uSwell.x*max(glintLines.x,glintLines.y)*drawnNear;       // a loud sea is nowhere without a line of light
+                mirrored/=1.0+0.55*mirrored;
+                surface+=uSwell.w*gone*driven*mirrored*1.30*softly*mix(basinAirColour(),bodyColour.rgb,0.08+0.40*mirrored*mirrored);
+            }
+            surface+=uSwell.w*(basinAirColour()*0.22*low+mix(basinAirColour(),bodyColour.rgb,0.22)*((0.17+0.14*under)*faces+0.38*raised));
+            glints=mix(glints,min(glints*(0.3+0.5*faces+1.2*raised),0.5),uSwell.w);      // fine sparkle only, and never past its colour
+        }
 #else
         float glints=0.0;                             // the strokes of a calm evening: rain breaks them up
 #endif
@@ -1304,12 +1562,20 @@ void main() {
     if (wetness>0.0 && uWaterGlint>0.0 && uSunEnabled==1) {
         float gain=uGlintLight.x>0.0 ? basinCelestialHaloGain(uGlintLight.xy,uGlintLight.z,uGlintLight.w) : 1.0;
 #ifndef NEON_RAIN
-        float path=basinWaterGlint(vWorld,wavelets,vec2(fwidthX,depthPerPixel))
+        // The higher the sea, the steeper a ring stands on it: only its steepest line is its front.
+        float high=smoothstep(0.45,0.90,uSwell.x),ring=smoothstep(0.02,0.10,length(rings.yz))*lamp.x;
+        float front=uSwell.w>0.0 ? SWELL_RING_CLEAR(uSwell.x)*smoothstep(mix(0.07,0.18,high),mix(0.27,0.46,high),-dot(normalize(uBodyPosition.xz-vWorld.xz),rings.yz))*softly*lamp.x : 0.0;
+        float path=(uSwell.w>0.0 ? basinSwellPath(vWorld,wavelets,lean,vec2(fwidthX,depthPerPixel),beside,glintLines,rings.w,ring,front,lamp) : basinWaterGlint(vWorld,wavelets,vec2(fwidthX,depthPerPixel)))
                    *(basinOutside(vUv)<1e-6 ? smoothstep(0.0,0.8,shore) : 1.0);     // never on a hill's wet foot
 #else
         float path=basinWaterGlint(vWorld,depthPerPixel,rippleHeight,screenPerPixel);
 #endif
         glintLight=GLINT_SHARE*wetness*path*(0.75+0.25*gain+0.6*uWaterReact)*bodyColour.a;
+        if (uSwell.w>0.0) {
+            // Green where it fades and the Moon's own pale light in the middle.
+            glintLight=min(glintLight,0.92);
+            glintColour=mix(glintColour,mix(basinAirColour()*0.75,bodyColour.rgb,smoothstep(0.05,0.55,glintLight)),uSwell.w);
+        }
         float glintAlpha=clamp(glintLight,0.0,1.0);
         premult=premult*(1.0-glintAlpha)+glintColour*glintAlpha;
         alpha=alpha*(1.0-glintAlpha)+glintAlpha;
@@ -1328,12 +1594,33 @@ void main() {
         // The whole lake lifts a little in the net's colours (the mocks' high-react water is lit, not black).
         premult+=mix(uLineColor.rgb,uCrestColor.rgb,0.6)*0.10*reactGain*waterCoverage*(1.0-reactAlpha)*reactLift;
     }
-    FragColor=vec4(min(premult/max(alpha,1e-4),vec3(1.0)),alpha*distanceFade);
+    // An eclipse's rays on this ground, and in the mist before it.
+    if (uRayFan.z>0.0) {
+#ifndef NEON_RAIN
+        vec2 rough=water ? wavelets.xy : vec2(0.0);
+#else
+        vec2 rough=vec2(0.0);
+#endif
+        // The foot of a bank is a row of coarse facets, no slope of its own.
+        float slope=basinOutside(vUv)<1e-6 ? smoothstep(0.5,4.0,-shore) : 1.0;
+        premult+=basinMoonlight(vWorld,n,slope,wetness,rough,sea.yz+rings.yz,
+#ifndef NEON_RAIN
+            uSwell.w>0.0 ? max(glintLines.x,glintLines.y) : 0.285
+#else
+            0.285
+#endif
+            )*alpha;
+    }
+    vec3 shown=premult/max(alpha,1e-4);
+    // Where the path, the lit waves and the rays meet there is more light than fits: it keeps its colour (each channel cut
+    // at full by itself left flat grey on the far water).
+    if (uRayFan.z>0.0) shown/=max(1.0,max(shown.r,max(shown.g,shown.b)));
+    FragColor=vec4(min(shown,vec3(1.0)),alpha*distanceFade);
     // Only water carries lines here; their glow takes its own colour and strength.
     vec3 lineGlow=mix(wire,uWaterLineGlowColor.rgb*(0.65+0.55*crest),uWaterLineGlowColor.a)*uWaterLineGlow;
     Emission=sceneEmission((lineGlow*lineAlpha + palette*ringAlpha*0.45+shoreColour*shoreAlpha
                            +fill*fillAlpha*glassWeight*0.12+shineEmission*fillAlpha
-                           +edgeColour*edgeGlow*1.2+glintColour*glintLight*GLINT_GLOW+landLineGlow+reactLight)
+                           +edgeColour*edgeGlow*1.2+glintColour*glintLight*GLINT_GLOW*(1.0-0.65*uSwell.w)+landLineGlow+reactLight)
                            *uGlow*distanceFade*detailFade);
     if (spire>0.0) Emission+=sceneEmission(uSpireGlowColor.rgb*spireFace*SPIRE_FACE_LIGHT*distanceFade);
 }
@@ -1363,8 +1650,10 @@ out float vRidgeVary;
 out float vRidgeNear;
 out float vRidgeOver;                 // how far the land still climbs above this point on screen, in lifts
 out float vSpire;
+out vec2 vRidgeLit;                  // an eclipse's light on it, and how far it is a crest that hides land
 uniform float uOutlineLiftNdc; // physical-pixel lift, supplied by renderer viewport
 uniform float uHorizonThickness;
+uniform vec4 uRidgeLight;             // an eclipse's light in the picture (right, down, in its heights), 1 while there is one, the picture's width in its heights
 vec3 basinSkylinePoint(vec2 uv) {
     float base=basinBase(uv);
     return vec3((uv.x*2.0-1.0)*uHalfWidth,
@@ -1376,6 +1665,7 @@ void main() {
     if (basinUnseen(aUv,1.0,0.0,clip)) {
         vUv=aUv;
         vContourFade=vTerrainBase=vRidgeVary=vRidgeNear=vRidgeOver=vSpire=0.0;
+        vRidgeLit=vec2(0.0);
         gl_Position = clip;
         return;
     }
@@ -1402,6 +1692,14 @@ void main() {
     width*=mix(1.0,mix(0.45,1.45,vary),inside);
     vRidgeVary=mix(1.0,vary,inside);
     vRidgeNear=inside*nearRidge;
+    vRidgeLit=vec2(1.0);
+    if (uRidgeLight.z>0.0) {
+        // An eclipse draws its crests with a fine pen: bright under the Moon, a hair far from it.
+        vec2 at=vec2(0.5+0.5*clip.x/max(clip.w,1e-4),0.5-0.5*clip.y/max(clip.w,1e-4))*vec2(uRidgeLight.w,1.0);
+        vRidgeLit.x=exp(-length(at-uRidgeLight.xy)/0.62);
+        width*=mix(0.42,0.80,vRidgeLit.x);
+        vRidgeLit.y=smoothstep(0.02,0.14,world.y);          // no pen on flat land: the plain behind a valley ends in the light
+    }
     clip.y+=uOutlineLiftNdc*width*clip.w;
     // Farther than the same real surface, never internal paint: a fixed NDC offset, or 2% of the view
     // distance where that is more (near land, whose NDC depth changes fast, otherwise let the lifted copy
@@ -1438,6 +1736,17 @@ void main() {
         lastRise=rise; lastDepth=next.w; walked*=1.5;
     }
     vRidgeOver=min(highest/max(lift,1e-6),3.0);
+    if (uRidgeLight.z>0.0 && highest<=lift) {
+        // Its line fades to both ends: it is as strong as the land behind the crest dips out of sight.
+        float dip=0.0,walk=1.5;
+        for (int beyond=0; beyond<5; ++beyond) {
+            vec4 next=basinClip(basinSkylinePoint(aUv+toward*walk));
+            float rise=next.y/max(next.w,1e-4)-from;
+            if (rise>0.5*lift) break;
+            dip=max(dip,-rise); walk*=2.0;
+        }
+        vRidgeLit.y*=smoothstep(0.5,7.0,dip/max(lift,1e-6));
+    }
     extra*=smoothstep(1.0,2.0,vRidgeOver);
     float behind=clip.w*((farPlane+BASIN_NEAR)-2.0*farPlane*BASIN_NEAR/max(clip.w+extra,1e-4))/(farPlane-BASIN_NEAR);
     clip.z=max(max(clip.z+0.0012*clip.w,farther),behind);
@@ -1465,10 +1774,12 @@ in float vRidgeVary;
 in float vRidgeNear;
 in float vRidgeOver;
 in float vSpire;
+in vec2 vRidgeLit;
 uniform vec4 uSpireGlowColor;
 uniform sampler2D uTerrain;
 uniform int uTerrainSize;
 uniform vec4 uCrestColor;
+uniform vec4 uRidgeLight;
 uniform float uGlow;
 uniform float uMidband;
 void main() {
@@ -1484,6 +1795,14 @@ void main() {
     // Broad near ridges breathe with the midband half as much: their wide glow pumping read as busy foreground.
     float midband=clamp(uMidband,0.0,1.0)*(1.0-0.5*vRidgeNear);
     vec3 colour=min(uCrestColor.rgb*(0.78+0.16*midband),vec3(1.0));
+    if (uRidgeLight.z>0.0) {
+        // Held to 0..1: at the edge of a sliver seen edge-on the two are carried on far beyond their corners' values, and one
+        // such pixel burnt a white disc into the bloom for a frame (23 Dec, Crescent Gap in motion).
+        vec2 pen=clamp(vRidgeLit,0.0,1.0);
+        alpha*=mix(0.34,1.0,pen.x)*pen.y;
+        colour=mix(colour,mix(uCrestColor.rgb,vec3(1.0),0.62),smoothstep(0.35,0.95,pen.x));
+    }
+    alpha=clamp(alpha,0.0,1.0);
     float spire=vSpire>0.0 ? vSpire*uSpireGlowColor.a : 0.0;
     if (spire>0.0) colour=mix(colour,uSpireGlowColor.rgb,min(spire,1.0));
     FragColor=vec4(colour,alpha);
@@ -1561,7 +1880,7 @@ void main() {
         // Only the shaft source is written here (SceneTarget.shaft_writes); at the far plane, so the
         // terrain and water already drawn leave it out where they stand in front of the light.
         float source=basinShaftSource(eye,ray,bodyRay);
-        if (abs(source)<0.0001) discard;
+        if (abs(source)<0.0001 && !(uBodyKind==1 && uMoonStyle==2)) discard;    // an eclipse's sky is all told from its ground
         ShaftSource=vec4(source,0.0,0.0,1.0);
         return;
     }
@@ -1618,12 +1937,16 @@ void main() {
             // The glow leans to the lit side, the more the less of the Moon is lit; it never leaves the dark side.
             vec3 outward=ray-forward*facing;
             float toward=0.5+0.5*dot(outward/max(length(outward),1e-6),normalize(basinMoonLightDirection(eye)-forward*dot(basinMoonLightDirection(eye),forward)+1e-5));
-            haloAlpha*=mix(mix(0.38,1.0,lit),1.0,smoothstep(0.1,0.85,toward));
-            limbGlow=bodyColour.a*front*(1.0-exp(-3.0*haloGain))*mix(mix(0.10,0.92,lit*lit),1.0,basinMoonRimIllumination(eye,ray));
+            bool eclipse=uMoonStyle==2;       // its glow is its lit limb's alone, and its dark side ends without a line
+            haloAlpha*=mix(eclipse ? 0.05 : mix(0.38,1.0,lit),1.0,eclipse ? smoothstep(0.22,0.95,toward) : smoothstep(0.1,0.85,toward));
+            limbGlow=bodyColour.a*front*(1.0-exp(-3.0*haloGain))*(eclipse ? smoothstep(0.45,0.95,toward)
+                     : mix(mix(0.10,0.92,lit*lit),1.0,basinMoonRimIllumination(eye,ray)));
         }
         vec3 glowColour=bodyColour.rgb;
-        // The further the Moon's light goes the more it is the air's: its glow belongs to the sky it stands in.
-        if (uBodyKind==1) glowColour*=mix(vec3(1.0),basinAirColour(),0.8*(1.0-exp(-out_/0.22)));
+        // The further the Moon's light goes the more it is the air's: its glow belongs to the sky it stands in. An eclipse's
+        // is of its rays' colour from the edge on.
+        if (uBodyKind==1 && uMoonStyle==2) glowColour=mix(basinMoonEdgeColour(),bodyColour.rgb*uMoonRim,1.0-exp(-out_/0.08));
+        else if (uBodyKind==1) glowColour*=mix(vec3(1.0),basinAirColour(),0.8*(1.0-exp(-out_/0.22)));
         float rimMarks=0.0;
         if (uCelestialRimVertices!=0 && uCelestialGlow.x>0.0 && facing>0.0) {
             rimMarks=basinCelestialRimMarks(eye,ray,normalizedAngle,angleGradient)*cameraCoverage;
@@ -1637,13 +1960,15 @@ void main() {
         if (uBodyKind==1 && !crescent && body.a>0.0001) {
             // The lit face needs none: it is as bright to its very edge.
             vec3 at=normalize(bodyPoint-uBodyPosition);
-            rim=limbGlow*smoothstep(0.935,0.962,normalizedAngle)*(1.0-basinMoonIllumination(at,eye));
+            if (uMoonStyle!=2) rim=limbGlow*smoothstep(0.935,0.962,normalizedAngle)*(1.0-basinMoonIllumination(at,eye));
         }
         float alpha=body.a+outer*(1.0-body.a);
         if (alpha<0.0001) discard;
         vec3 premult=(body.rgb+(clamp(bodyColour.rgb,0.0,1.0)-body.rgb)*rim)*body.a
                     +glowColour*outer*(1.0-body.a)+bodyColour.rgb*0.16*haloGain*rimMarks*body.a*bodyColour.a;
         vec3 colour=min(premult/max(alpha,1e-5),vec3(1.0));
+        // The glow on an eclipse's black face goes down over so few steps of the scene's colour that each would be a line.
+        if (uBodyKind==1 && uMoonStyle==2) colour=max(colour+sceneOutputDither(ivec2(gl_FragCoord.xy)),vec3(0.0));
         FragColor=vec4(colour,alpha);
         // The whole lunar surface emits softly, following its lit/shaded
         // albedo. A rim-only emitter read as a detached glowing tube. Keep
@@ -1749,6 +2074,16 @@ def rained_source(source: str) -> str:
     return version + newline + "#define NEON_RAIN\n" + rest
 
 
+def still_source(source: str) -> str:
+    """The ground's build for a lake without Water Swell and a sky without an eclipse's rays: both are nothing in it, so
+    what they would draw compiles away. Only skipped, their code still cost every other lake 3 to 9 % of its picture."""
+    head, block, rest = source.partition("uniform NeonBasin {")
+    members, end, rest = rest.partition("};\n")
+    if not (block and end):
+        raise ValueError("a basin stage declares its NeonBasin block once")
+    return head + block + members + end + "const vec4 STILL = vec4(0.0);\n" + re.sub(r"\b(uSwell|uRayFan)\b", "STILL", rest)
+
+
 def neon_program(name: str, grown: bool) -> tuple[str, str, str]:
     """Program ``name``'s key and its vertex and fragment sources: for a grid the brush never grew, the build in
     which the whole grid is the origin, so the grown-grid branches compile away (1C.10 a: an ungrown grid paid for
@@ -1763,5 +2098,5 @@ __all__ = ["BasinView", "basin_view", "orbit_view", "NEON_VERTEX_SOURCE", "NEON_
            "NEON_SKY_VERTEX_SOURCE", "NEON_SKY_FRAGMENT_SOURCE", "NEON_SKYLINE_VERTEX_SOURCE", "NEON_SKYLINE_FRAGMENT_SOURCE",
            "NEON_BLOCK", "NEON_SKYLINE_BLOCK", "NEON_SKY_BLOCK", "NEON_DEFAULTS", "NEON_HEIGHT_UNIT", "NEON_OVERLAY_UNIT",
            "NEON_FAR_GROUND_GLSL", "NEON_GROUND_GLSL", "NEON_GROWTH_UNIT", "NEON_SAMPLERS", "NEON_SHORE_UNIT", "NEON_SKY_MAP_UNIT",
-           "SHORE_HEIGHT_GLSL", "neon_program", "ungrown_source",
+           "SHORE_HEIGHT_GLSL", "neon_program", "rained_source", "still_source", "ungrown_source",
            "without_initialisers"]

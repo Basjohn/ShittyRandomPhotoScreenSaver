@@ -441,12 +441,13 @@ def _es_material_variants() -> dict[tuple, str]:
 
 
 def _neon_variants() -> dict[tuple, str]:
-    """High Neon tuples with the production sun/rays dependency; terrain presence is a static authored fact."""
+    """High Neon tuples with the production sun/rays dependency; terrain presence is a static authored fact. No run draws an
+    eclipsed Moon's rays or Water Swell (the last two fields): they are the same passes, the land's in their whole build."""
     from itertools import product
     from rendering.gl_programs.scene3d import scene3d_detail, scene_samples
 
     samples = int(scene_samples(scene3d_detail(CANONICAL_DETAIL)))
-    return {(samples, glow, sky, sun, rays, marks, lines, reflection, grown, rain):
+    return {(samples, glow, sky, sun, rays, marks, lines, reflection, grown, rain, False, False):
             f'glow {glow}; sky {sky}; body {sun}; rays {rays}; marks {marks}; lines {lines}; '
             f'reflection {reflection}; terrain delta {grown}; rain {rain}'
             for glow, sky, (sun, rays), marks, lines, reflection, grown, rain in product(
@@ -534,8 +535,8 @@ VARIANT_ENUMERATORS = {
 
 def _neon_switches(variant: tuple) -> tuple:
     """Neon Lake's program tuple as its eight switches: glow, sky, celestial (body, rays), marks, lines, reflection,
-    terrain delta, rain (the samples are the one render tier)."""
-    _samples, glow, sky, sun, rays, marks, lines, reflection, grown, rain = variant
+    terrain delta, rain (the samples are the one render tier, and no run draws an eclipse or Water Swell)."""
+    _samples, glow, sky, sun, rays, marks, lines, reflection, grown, rain, _eclipse, _swell = variant
     return glow, sky, (sun, rays), marks, lines, reflection, grown, rain
 
 

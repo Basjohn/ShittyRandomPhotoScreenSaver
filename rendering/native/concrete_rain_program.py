@@ -3,7 +3,7 @@ a band of rows a step, and its water drawn over them every frame.
 
 The compute entries, in order: the two volumes and the noise's two tables (once), the progress, the band of the street and of the picture under the
 road, all three on the record's ``street_step`` (it stands still once the street is done, and then nothing is marched). Then
-the water into ``wet`` (HDR; brought to the card's size by an upscaler where one is asked for), the leaves on it and in the
+the water into ``wet`` (HDR; brought to the card's size by an upscaler where one is asked for) and the lamps' sparks on it, the leaves on it and in the
 air, the thick water (its pieces into a field, then its body and the falling rain over the street, into ``light``), the fine drops thrown, the splashes and the falling streaks, its glow, the picture into ``scene``, and the composite with the content's fade."""
 from __future__ import annotations
 
@@ -20,9 +20,9 @@ STEP, STREET_GROUPS, MIRROR_GROUPS = "street_step", "street_groups", "mirror_gro
 #: The packs' names, in the order of ``texts``.
 PACKS = ("near.comp", "far.comp", "noise.comp", "noise_deep.comp", "progress.comp", "street.comp", "mirror.comp", "water.frag", "show.frag", "streaks.vert", "splashes.vert", "falling.frag", "splashes.frag",
          "pour.vert", "leaves.vert", "leaves.frag", "liquid.vert", "liquid.frag", "body.frag",
-         "small.frag", "motion.frag", "lift.frag", "open.frag")
+         "small.frag", "motion.frag", "lift.frag", "open.frag", "sparks.vert", "sparks.frag")
 #: The packs that know no street: every street draws with the same ones.
-SHARED = ("noise.comp", "noise_deep.comp", "progress.comp", "show.frag", "falling.frag", "splashes.frag", "motion.frag", "lift.frag", "open.frag")
+SHARED = ("noise.comp", "noise_deep.comp", "progress.comp", "show.frag", "falling.frag", "splashes.frag", "motion.frag", "lift.frag", "open.frag", "sparks.frag")
 #: The packs of thick water, which a street without a pipe has not.
 POURING = ("pour.vert", "liquid.vert", "liquid.frag")
 #: Samples a place gets.
@@ -39,13 +39,14 @@ def pack_names(street: str) -> tuple[str, ...]:
 def texts(street: str = "Corner") -> dict[str, str]:
     """Every pack's source by its name, for one of the mode's streets (``core.settings.concrete_rain_streets``)."""
     from rendering.gl_programs import (
-        concrete_leaves as leaves, concrete_liquid as liquid, concrete_rain as rain, concrete_splash as splash, concrete_street as corner, concrete_thrown as thrown, concrete_water as water)
+        concrete_leaves as leaves, concrete_liquid as liquid, concrete_rain as rain, concrete_sparks as sparks, concrete_splash as splash, concrete_street as corner, concrete_thrown as thrown, concrete_water as water)
 
     made = dict(zip(PACKS, (corner.volume_text(True), corner.volume_text(False), corner.noise_text(False), corner.noise_text(True), corner.progress_text(), corner.street_text(),
                             corner.mirror_text(), water.water_text(), water.show_text(), rain.vertex_text("streaks"),
                             rain.vertex_text("splashes"), rain.light_text(), splash.fragment_text(), thrown.vertex_text("pour"),
                             leaves.vertex_text(), leaves.fragment_text(), liquid.vertex_text(), liquid.piece_text(), liquid.surface_text(),
-                            water.water_text(small=True), water.motion_text(), water.lift_text(), water.open_text())))
+                            water.water_text(small=True), water.motion_text(), water.lift_text(), water.open_text(),
+                            sparks.vertex_text(), sparks.fragment_text())))
     if street == "Corner":
         return made
     from rendering.gl_programs.concrete_alley import of_alley
@@ -92,7 +93,7 @@ def program(packs: dict[str, bytes], size: tuple[int, int], upscaler: str | None
     ``upscaler``: "dlss" or "fsr", what brings the street and its water to the card's size (None: drawn at it). What moves by
     itself, the leaves and all that falls or is thrown, is drawn after it at the card's size either way.
     ``vrs``: the street and its water shaded ``WATER_SHADING_RATE`` at the card's size (an upscaler's picture is small already)."""
-    from rendering.gl_programs import concrete_leaves as leaves, concrete_liquid as liquid, concrete_rain as rain, concrete_thrown as thrown
+    from rendering.gl_programs import concrete_leaves as leaves, concrete_liquid as liquid, concrete_rain as rain, concrete_sparks as sparks, concrete_thrown as thrown
     from rendering.gl_programs import liquid_body
     from rendering.gl_programs.concrete_street import FAR, NEAR, NOISE_DEEP, NOISE_FLAT
     from rendering.gl_programs.concrete_water import SAMPLERS
@@ -132,6 +133,8 @@ def program(packs: dict[str, bytes], size: tuple[int, int], upscaler: str | None
         ModePass("water", packs["small.frag" if upscaler else "water.frag"], "replace", target=WET, **({"depth_test": "always", "depth_write": True} if upscaler else {}),
                  shading_rate=WATER_SHADING_RATE if vrs and not upscaler else None,
                  samplers=tuple(PassSampler(name, image) for name, image in zip(SAMPLERS, ("street", "skin", "reach_a", "reach_b", "mirror", "progress", "noise", "noise_deep")))),
+        ModePass("sparks", packs["sparks.frag"], "additive", target=WET, samplers=tuple(PassSampler(name, image) for name, image in zip(sparks.SAMPLERS, ("skin", "progress"))),
+                 geometry=PassGeometry(packs["sparks.vert"], topology="triangle_strip", vertices=4, instances=sparks.LAMPS)),
         *raised,
         ModePass("leaves", packs["leaves.frag"], "premultiplied", target=lit, samplers=falling, outputs=() if upscaler else (PassOutput(), PassOutput(False)),
                  geometry=PassGeometry(packs["leaves.vert"], vertices=leaves.VERTICES, instances=leaves.LEAVES)),

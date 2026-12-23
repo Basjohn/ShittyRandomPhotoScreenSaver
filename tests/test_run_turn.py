@@ -18,7 +18,7 @@ import sys, time
 sys.path.insert(0, sys.argv[1])
 from pathlib import Path
 from tools.run_turn import Turns
-turn = Turns(Path(sys.argv[2]), free_gb=lambda: 99.0).wait("held", 0.1)
+turn = Turns(Path(sys.argv[2]), free_gb=lambda: 99.0, busy=lambda: 0.0, settle=0.0).wait("held", 0.1)
 print("held" if turn else "none", flush=True)
 time.sleep(60)
 """
@@ -29,8 +29,8 @@ def _outside_any_turn(monkeypatch):
     monkeypatch.delenv(run_turn.INSIDE, raising=False)
 
 
-def _turns(tmp_path, free=99.0):
-    return run_turn.Turns(tmp_path / "turns", free_gb=lambda: free)
+def _turns(tmp_path, free=99.0, settle=0.0, busy=0.0):
+    return run_turn.Turns(tmp_path / "turns", free_gb=lambda: free, busy=lambda: busy, settle=settle)
 
 
 def _hold(tmp_path):
@@ -108,6 +108,40 @@ def test_a_run_ahead_stands_before_all_who_came_earlier_and_behind_one_ahead_bef
             _end(process)
 
 
+def test_a_run_ahead_passes_one_that_already_stands_first(tmp_path):
+    held = [_hold(tmp_path) for _ in range(run_turn.TURNS)]
+    came, waiters = [], []
+
+    def wait(name, ahead):
+        turn = _turns(tmp_path).wait(name, 0.5, ahead=ahead, pause=0.02)
+        came.append(name)
+        if turn is not None:
+            turn.drop()
+
+    def first_in_line():
+        queue = run_turn._Lock(tmp_path / "turns" / "queue.txt")
+        free = queue.take()
+        if free:
+            queue.drop()
+        return not free
+
+    try:
+        for name, ahead in (("first", False), ("ahead", True)):
+            waiters.append(threading.Thread(target=wait, args=(name, ahead), daemon=True))
+            waiters[-1].start()
+            until = time.monotonic() + 10
+            while not (first_in_line() and len(_turns(tmp_path).waiting()) == len(waiters)) and time.monotonic() < until:
+                time.sleep(0.05)
+        time.sleep(0.3)                 # more than a look of each
+        _end(held.pop())
+        for waiter in waiters:
+            waiter.join(20)
+        assert came == ["ahead", "first"]
+    finally:
+        for process in held:
+            _end(process)
+
+
 def test_the_ticket_of_a_killed_run_holds_nobody_back(tmp_path, monkeypatch):
     turns = _turns(tmp_path)
     left = tmp_path / "turns" / "wait_00000000000000000001_1.txt"
@@ -130,6 +164,47 @@ def test_little_free_memory_holds_a_run_back_and_a_second_run_needs_more(tmp_pat
     second.drop()
 
 
+def test_a_run_starts_when_the_one_before_it_has_taken_its_memory(tmp_path):
+    first = _turns(tmp_path, settle=60.0).wait("first", 0.0)
+    assert first is not None                                    # nothing runs, so nothing has to settle
+    turn, why = _turns(tmp_path, settle=60.0).try_take("next")
+    assert turn is None and "just started" in why
+    turn, _ = _turns(tmp_path, settle=0.0).try_take("next")
+    assert turn is not None
+    first.drop()
+    turn.drop()
+
+
+def test_a_busy_processor_holds_a_second_run_back_and_never_the_first(tmp_path):
+    first = _turns(tmp_path, busy=run_turn.BUSY + 1).wait("first", 0.0)
+    assert first is not None
+    assert _turns(tmp_path, busy=run_turn.BUSY + 1).try_take("next")[0] is None
+    turn, _ = _turns(tmp_path, busy=run_turn.BUSY - 1).try_take("next")
+    assert turn is not None
+    first.drop()
+    turn.drop()
+
+
+def test_a_run_alone_has_nobody_beside_it(tmp_path):
+    other = _turns(tmp_path).wait("other", 0.0)
+    assert _turns(tmp_path).try_take("measuring", alone=True)[0] is None
+    other.drop()
+    alone, _ = _turns(tmp_path).try_take("measuring", alone=True)
+    assert alone is not None and _turns(tmp_path).try_take("other")[0] is None
+    alone.drop()
+    other, _ = _turns(tmp_path).try_take("other")
+    assert other is not None
+    other.drop()
+
+
+def test_a_ticket_that_somebody_reads_does_not_end_the_run(tmp_path):
+    ticket = tmp_path / "wait_1.txt"
+    with open(ticket, "a+b"):
+        run_turn._remove(ticket)                                # Windows refuses; the run goes on
+    run_turn._remove(ticket)
+    assert not ticket.exists()
+
+
 def test_the_command_runs_once_with_its_exit_code_and_its_temp_off_the_system_drive(tmp_path, monkeypatch):
     monkeypatch.setattr(run_turn, "SCRATCH", tmp_path / "disk" / "Scratch" / "SRPSS")
     (tmp_path / "disk").mkdir()
@@ -138,6 +213,8 @@ def test_the_command_runs_once_with_its_exit_code_and_its_temp_off_the_system_dr
     assert run_turn.run([sys.executable, "-c", code], turns=_turns(tmp_path), what="mine", minutes=0.1) == 7
     assert note.read_text().splitlines() == [str(tmp_path / "disk" / "Scratch" / "SRPSS" / "run_temp")]
     assert _turns(tmp_path).under_way() == []
+    head, line = (tmp_path / "turns" / "history.csv").read_text(encoding="utf-8").splitlines()
+    assert len(head.split(",")) == len(line.split(",")) and line.endswith(",7,mine")
 
 
 def test_without_a_turn_nothing_runs(tmp_path):

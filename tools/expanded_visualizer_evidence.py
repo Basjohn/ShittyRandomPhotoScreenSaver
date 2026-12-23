@@ -129,16 +129,16 @@ def owner_replay(clip: Any, mode: str, *, preset: int = 0, settings: Any = None,
     from rendering.quick.scene_controller import QuickSceneFactory
     from rendering.quick.state import QuickWindowPolicy
     from tools.visualizer_replay.engine import ReplayBeatEngine
-    from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
     from widgets.spotify_visualizer.feature_replay import (
-        PcmReanalysis, configure_offline_controller, deterministic_clock,
+        PcmReanalysis, configure_offline_controller, deterministic_clock, hears_raw_bands, offline_activation_request,
     )
     from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
     from widgets.spotify_visualizer.tick_pipeline import logical_tick
 
     app = QApplication.instance() or QApplication([])
-    # A raw-musical mode (Waveform Ribbon) reads production DSP recomputed from each frame's native PCM.
-    reanalysis = PcmReanalysis() if get_visualizer_mode_descriptor(mode).raw_musical_signals else None
+    # What hears raw bands (Waveform Ribbon) reads production DSP recomputed from each frame's native PCM.
+    reanalysis = (PcmReanalysis() if hears_raw_bands(mode, offline_activation_request(mode, preset, None, settings)["logical_kwargs"])
+                  else None)
     has_route = hasattr(QuickDisplayVisualizerOwner, "set_expanded_display")
     if not has_route and (expand_at is not None or collapse_at is not None):
         raise RuntimeError("this tree has no display-wide viewport (main): ordinary digests only")
@@ -494,13 +494,10 @@ def render_views(clip: Any, *, logical: tuple[int, int], dpr: float, capture_at:
     """
     from PIL import Image
 
-    from core.settings.visualizer_mode_registry import (
-        get_visualizer_mode_descriptor,
-        get_visualizer_presentation_policy,
-    )
+    from core.settings.visualizer_mode_registry import get_visualizer_presentation_policy
     from tools.visualizer_replay.engine import ReplayBeatEngine
     from widgets.spotify_visualizer.feature_replay import (
-        PcmReanalysis, configure_offline_controller, deterministic_clock,
+        PcmReanalysis, configure_offline_controller, deterministic_clock, hears_raw_bands, offline_activation_request,
     )
     from widgets.spotify_visualizer.presentation_geometry import (
         resolve_expanded_visualizer_presentation,
@@ -560,8 +557,8 @@ def render_views(clip: Any, *, logical: tuple[int, int], dpr: float, capture_at:
                                                          engine_factory=lambda _count, e=engine: e)
                 controller.engine = engine
                 configure_offline_controller(controller, mode, preset, settings=settings)
-                reanalysis = (PcmReanalysis() if get_visualizer_mode_descriptor(mode).raw_musical_signals
-                              else None)
+                heard = offline_activation_request(mode, preset, None, settings)["logical_kwargs"]
+                reanalysis = PcmReanalysis() if hears_raw_bands(mode, heard) else None
                 identity = controller.begin_render_activation(
                     engine_generation=engine.get_generation_id(), activation_id=engine.get_activation_id())
                 scene.set_visualizer_render_source(controller.render_bridge, identity)

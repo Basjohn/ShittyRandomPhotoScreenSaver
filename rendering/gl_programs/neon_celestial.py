@@ -133,6 +133,7 @@ uniform vec4 uSunColor;
 uniform vec4 uMoonColor;
 uniform float uMoonPhase;
 uniform int uMoonStyle;             // 0 Disc: the whole Moon; 1 Crescent: the light alone; 2 Eclipse: a black Moon, its lit side white-hot
+uniform vec3 uMoonRim;              // the colour of its rays, brightest channel 1: an eclipse's lit edge is a pale tint of it
 // Camera-nearbody attenuation affects visible sky only, not reflections/light.
 float basinCameraBodyCoverage(float cameraDistance,float radius) {
     if (radius<=0.0) return 0.0;
@@ -152,6 +153,7 @@ uniform vec4 uCloudColor;
 uniform vec4 uHorizonColor;
 uniform vec4 uClouds;      // volumetric clouds: coverage, softness, scale, opacity (opacity 0 = off)
 uniform vec2 uCloudDrift;  // their drift so far, on the scene's animation clock
+uniform float uCloudThreads; // 0: billows; 1: the clouds drawn out into long fine threads
 uniform vec4 uNebula;      // intensity (0 = off), scale, filaments, dust
 uniform float uNebulaTurn; // its turn about the vertical: Nebula Position
 uniform float uNebulaDrift; // how far its gas has streamed, in radians of sky, on the animation clock
@@ -183,20 +185,49 @@ vec3 basinMoonLightDirection(vec3 eye) {
 // The lit face leaves its bloom room, so it keeps its own colour.
 const float MOON_FACE = 0.95;
 float basinMoonLitShare() { return 0.5-0.5*cos(clamp(uMoonPhase,0.0,1.0)*6.28318530718); }
-float basinMoonIllumination(vec3 normal,vec3 eye) {
-    // Single terminator authority for the Disc's lit face. A drawn Moon's, not a globe's: one clean arc through the two
-    // tips, just inside the rim at its top and foot, bowed by as much of the Moon as is lit (the goal picture's sliver).
-    // Toward New and Full the arc opens past the limb, so the one is all dusk and the other all light.
+// A point of the Moon's face (x toward the light, in body radii), and the arc that parts its light from its shade: how deep
+// into the smaller of the two it bows, its radius, and which way (away: -1 while the shade is the larger, else 1).
+vec2 basinMoonFace(vec3 normal,vec3 eye,out vec2 arc,out float away) {
+    // Single terminator authority for the Disc's and the Eclipse's lit face. A drawn Moon's, not a globe's: one clean arc
+    // through the two tips, bowed by as much of the Moon as is lit. The tips lie on the limb itself, where the arc and the
+    // Moon's own circle meet, so the light (or the shade) thins to nothing there: short of the limb, its end was cut off
+    // square. Toward New and Full the arc opens past the limb, so the one is all dusk and the other all light.
     vec3 forward=normalize(uBodyPosition-eye), right=cross(forward,vec3(0.0,1.0,0.0));
     if (dot(right,right)<1e-5) right=cross(forward,vec3(0.0,0.0,1.0));
     right=normalize(right);
     vec3 lit=basinMoonLitWay(right,cross(right,forward),uMoonPhase<=0.5 ? 1.0 : -1.0);
-    vec2 at=vec2(dot(normal,lit),dot(normal,cross(lit,forward)));   // x toward the light
-    float bow=2.0*basinMoonLitShare()-1.0, away=bow<0.0 ? -1.0 : 1.0, open=smoothstep(0.86,1.0,abs(bow));
-    float tip=mix(0.95,1.03,open), deep=max(abs(bow)*mix(1.0,1.03,open),0.004);
-    float radius=0.5*(deep+tip*tip/deep), inside=max(radius-length(vec2(at.x*away+deep-radius,at.y)),at.x*away);
-    return smoothstep(-0.01,0.01,away*inside);
+    float bow=2.0*basinMoonLitShare()-1.0, open=smoothstep(0.86,1.0,abs(bow));
+    float tip=mix(1.0,1.03,open), deep=max(abs(bow)*mix(1.0,1.03,open),0.004);
+    away=bow<0.0 ? -1.0 : 1.0;
+    arc=vec2(deep,0.5*(deep+tip*tip/deep));
+    return vec2(dot(normal,lit),dot(normal,cross(lit,forward)));
 }
+// How far inside the light a point of the Moon's face lies, in body radii; below 0 in its shade.
+float basinMoonLitDepth(vec3 normal,vec3 eye) {
+    vec2 arc;
+    float away;
+    vec2 at=basinMoonFace(normal,eye,arc,away);
+    return away*max(arc.y-length(vec2(at.x*away+arc.x-arc.y,at.y)),at.x*away);
+}
+// What an eclipse's lit edge sends over its own black face: every point of the arc gives its light all round, as much as the
+// crescent is wide there, so the glow dies out toward both tips by itself and has no edge of its own. About 1 at the arc's
+// middle: x the bright seam along it, y the wide glow.
+vec2 basinMoonSpill(vec3 normal,vec3 eye) {
+    vec2 arc;
+    float away;
+    vec2 at=basinMoonFace(normal,eye,arc,away), from=vec2(at.x-away*(arc.y-arc.x),at.y);
+    float far=max(length(from),1e-4), tall=arc.y*from.y/far;       // the height of the arc's point nearest to here
+    float seam=from.x>0.0 ? max(1.0-tall*tall,0.0)*exp(-abs(arc.y-far)/0.040) : 0.0, wide=0.0;
+    const int POINTS=14;
+    for (int i=0; i<POINTS; ++i) {
+        float turn=(float(i)+0.5)/float(POINTS)*3.14159265-1.57079633, high=sin(turn), wideHere=cos(turn);
+        vec2 off=at-vec2(away*(arc.y-arc.x)+sqrt(max(arc.y*arc.y-high*high,0.0)),high);
+        float near=1.0+dot(off,off)/0.0676;
+        wide+=wideHere/(near*near);
+    }
+    return vec2(seam,wide/1.82);
+}
+float basinMoonIllumination(vec3 normal,vec3 eye) { return smoothstep(-0.01,0.01,basinMoonLitDepth(normal,eye)); }
 
 // The night air's own colour, brightest channel 1: the sky and its horizon, and the nebula's gas while there is one.
 // What the Moon's glow takes on with distance and what its shaded side is seen through, so it belongs to its sky.
@@ -321,10 +352,20 @@ float basinCelestialRimMarks(vec3 eye,vec3 ray,float normalizedAngle,vec2 angleG
     return mark*lit*membership;
 }
 
+// An eclipse's lit edge: the Moon's own light, tinted pale with its rays' colour.
+vec3 basinMoonEdgeColour() { return max(uMoonColor.rgb,vec3(0.0))*mix(uMoonRim,vec3(1.0),0.30)*0.94; }
+
 // The Disc's colour at a point of its sphere, as the goal picture draws it (operator, 17 Dec): one even glowing face with
 // no texture, for craters and seas do not belong among the scene's clean lines, and a crisp sliver of dusk.
 vec3 basinMoonSurface(vec3 normal,vec3 eye) {
-    if(uMoonStyle==2) return max(uMoonColor.rgb,vec3(0.0))*1.6*basinMoonIllumination(normal,eye);
+    if(uMoonStyle==2) {
+        // Its lit edge is of its rays' own colour, pale; white-hot is only a thin core where the crescent is widest.
+        float lit=basinMoonLitDepth(normal,eye), thick=2.0*basinMoonLitShare();
+        vec2 spill=basinMoonSpill(normal,eye);
+        vec3 edge=basinMoonEdgeColour();
+        vec3 hot=mix(edge,mix(max(uMoonColor.rgb,vec3(0.0)),vec3(1.0),0.6),0.92*smoothstep(0.42*thick,0.80*thick,lit));
+        return mix(mix(edge,uMoonRim,0.5)*(0.40*spill.x+0.13*spill.y),hot,smoothstep(-0.014,0.006,lit));
+    }
     return max(uMoonColor.rgb,vec3(0.0))*mix(basinMoonShade(normal,eye),vec3(MOON_FACE),basinMoonIllumination(normal,eye));
 }
 
@@ -576,35 +617,6 @@ float basinHorizonElevation(vec3 eye, vec3 ray) { return -0.5; }
 // The light-shaft source (0..1): the Sun/Moon's disc and a soft glow round it that spread (0..1) widens, dimmed
 // by clouds in front of it. The caller's depth test leaves out whatever stands nearer.
 uniform float uShaftSpread;
-uniform float uShaftBeams;    // how far the rays part into separate beams (0: one even light)
-uniform float uShaftDrift;    // how far those beams have come and gone, each step a new set of them
-// Whole-number noise: the same cell gives the same number whichever way it is reached (a sine's hash does not, where
-// the compiler rounds one path another way, and tore the rings).
-float basinBeamNoise(int cell, int when, int salt) {
-    uint x=uint(cell)*1597334677u^uint(when)*3812015801u^uint(salt)*2654435769u;
-    x=(x^(x>>16))*2246822519u; x=(x^(x>>13))*3266489917u;
-    return float((x^(x>>16))>>8)/16777215.0;
-}
-// One ring of soft gaps round the light, `cells` of them: angle in turns, periodic, each gap changing on its own.
-float basinBeamRing(float turns, int cells, float drift, int salt) {
-    float at=turns*float(cells), along=fract(at), part=smoothstep(0.0,1.0,fract(drift));
-    along=along*along*(3.0-2.0*along);
-    int cell=int(floor(at)), when=int(floor(drift)), one=(cell+cells)%cells, two=(cell+1)%cells;
-    vec2 now=vec2(basinBeamNoise(one,when,salt),basinBeamNoise(two,when,salt));
-    vec2 next=vec2(basinBeamNoise(one,when+1,salt),basinBeamNoise(two,when+1,salt));
-    vec2 both=mix(now,next,part);
-    return mix(both.x,both.y,along);
-}
-// How much light leaves toward this side: the gather draws it out along itself, so a gap here is a gap all the way.
-float basinShaftBeams(vec3 ray, vec3 forward) {
-    if(uShaftBeams<=0.0) return 1.0;
-    vec3 right=normalize(cross(vec3(0.0,1.0,1e-4),forward)), up=cross(forward,right);
-    float turns=atan(dot(ray,up),dot(ray,right))/6.28318530718+0.5;
-    float beams=basinBeamRing(turns,31,uShaftDrift,3)*(0.35+0.65*basinBeamRing(turns,67,uShaftDrift*1.3,71))
-               +0.4*basinBeamRing(turns,149,uShaftDrift*1.7,211)*basinBeamRing(turns,19,uShaftDrift,307);
-    beams=smoothstep(0.14,0.8,beams);
-    return mix(1.0,0.1+2.2*beams,uShaftBeams);
-}
 float basinShaftSource(vec3 eye, vec3 view, vec3 ray) {      // the picture's own ray, and the body's
     if ((uBodyKind != 0 && uBodyKind != 1) || uSunEnabled == 0 || uBodySize <= 0.0) return 0.0;
     vec3 centre = uBodyPosition - eye;
@@ -627,17 +639,19 @@ float basinShaftSource(vec3 eye, vec3 view, vec3 ray) {      // the picture's ow
         float across = min(length(outward) / max(facing * radius, 1e-5), 1.0);
         vec3 normal = normalize(outward) * across - forward * sqrt(max(1.0 - across * across, 0.0));
         disc *= 0.6 * smoothstep(-0.02, 0.35, dot(normal, light));   // the rays fall on the face too: they leave it its shape
-        glow *= mix(uMoonStyle == 2 ? 0.55 : basinMoonLitShare(), 1.0, smoothstep(0.0, 0.8, 0.5 + 0.5 * dot(normalize(outward + 1e-6), light)));
+        glow *= mix(uMoonStyle == 2 ? 0.0 : basinMoonLitShare(), 1.0, smoothstep(0.0, 0.8, 0.5 + 0.5 * dot(normalize(outward + 1e-6), light)));
     }
-    float source = max(disc, glow) * mix(1.0, basinShaftBeams(ray, forward), uMoonStyle == 2 ? 1.0 : smoothstep(0.3, 1.0, angle));   // whole on a bright body's own face
-    // An eclipse's dark face stands before the light: below -1, so the last pass leaves it black, by what the light behind
-    // it gives, which the rays past its edge are gathered from.
-    if (uBodyKind == 1 && uMoonStyle == 2 && angle < 1.0 && disc < 0.05) return -(1.0 + source) * basinCameraBodyCoverage(separation, uBodySize);
+    float source = max(disc, glow);
+    // An eclipse's face stands before its light: below -1, so the last pass lays no rays on it (the dark side stays black,
+    // the lit edge keeps its colour), by what the light behind it gives, which the rays past its edge are gathered from.
+    // Over the outermost hair of the face they fade in, or a dark line would part the lit edge from the rays that leave it.
+    if (uBodyKind == 1 && uMoonStyle == 2 && angle < 1.0)
+        return (angle < 0.955 ? -(1.0 + source) : -smoothstep(1.0, 0.955, angle)) * basinCameraBodyCoverage(separation, uBodySize);
     source *= clamp(uBodyKind == 0 ? uSunColor.a : uMoonColor.a, 0.0, 1.0) * basinCameraBodyCoverage(separation, uBodySize);
-    if (source > 1e-3 && uSkyEnabled != 0 && uClouds.w > 0.0) {
+    if (source > 1e-3 && uSkyEnabled != 0 && uClouds.w > 0.0 && uCloudThreads < 1.0) {      // threads are too thin to stop it
         vec2 at;
         float over;
-        source *= 1.0 - uClouds.w * clamp(uCloudColor.a, 0.0, 1.0) *
+        source *= 1.0 - uClouds.w * (1.0 - uCloudThreads) * clamp(uCloudColor.a, 0.0, 1.0) *
                   skyCloudDensity(view, uClouds, uCloudDrift, 17u, 5, basinHorizonElevation(eye, view), at, over);
     }
     return source;
@@ -692,8 +706,37 @@ vec4 basinSkyGas(vec3 ray, int octaves, out float region) {
     return skyNebula(turned, basinNebulaRim(), basinNebulaCore(), uNebula, vec3(0.0, 0.33, -0.944), uNebulaDrift, 29u, octaves,
                      region);
 }
+// One sheaf of threads: long level strokes, tapered to both ends, that bend together. fine: threads to a radian of height.
+float basinThreadSheaf(vec2 at, float fine, float bend, uint seed) {
+    float bent = at.y + bend * (skyNoise2(vec2(at.x * 9.0, at.y * 14.0), seed) - 0.5)
+                      + 0.42 * bend * (skyNoise2(vec2(at.x * 23.0, at.y * 40.0), seed + 1u) - 0.5);
+    float thread = skyNoise2(vec2(at.x * 7.0 + 0.05 * fine * at.y, bent * fine), seed + 2u);
+    return smoothstep(0.45, 0.95, thread) * (0.35 + 0.65 * skyNoise2(vec2(at.x * 17.0, bent * 1.7 * fine), seed + 3u));
+}
+// Cloud Threads: high cloud the wind has drawn out into a few long banks, each a sheaf of fine threads that part, bend and
+// cross. How much cloud stands along the ray, 0..1. In the lake's mirror (mirrored) a bank is only its soft body: its
+// threads there were hairlines on the waves.
+float basinThreadedCloud(vec3 ray, float horizonDip, bool mirrored) {
+    float up = ray.y - min(horizonDip, 0.0);
+    if (up <= 0.0) return 0.0;
+    float along = atan(ray.x, -ray.z) * mix(0.6, 1.4, uClouds.z) + 0.35 * uCloudDrift.x;
+    // The banks climb and sink on their way, and thin out to both ends.
+    float height = up + 0.085 * (skyFbm2(vec2(along * 2.3, 3.1), 2, 61u) - 0.5);
+    float cover = mix(0.88, 0.36, uClouds.x), bank = skyNoise2(vec2(along * 1.5 + 5.3, height * 13.0), 62u);
+    // They lie low over the land; the sky above them is clear.
+    bank = smoothstep(cover, cover + mix(0.12, 0.45, uClouds.y), bank) * (1.0 - smoothstep(0.125, 0.185, up));
+    if (bank <= 0.0) return 0.0;
+    // Thick here and there along a bank, where its threads crowd and catch the light.
+    float knot = 0.45 + 0.95 * smoothstep(0.35, 0.85, skyNoise2(vec2(along * 7.0 + 1.3, height * 8.0), 75u));
+    float body = bank * knot * smoothstep(0.0, 0.015, up);
+    if (mirrored) return min(0.32 * body, 1.0);
+    vec2 at = vec2(along, height);
+    float broad = basinThreadSheaf(at, 90.0, 0.034, 63u);
+    float slim = basinThreadSheaf(at + vec2(2.7, 0.0), 160.0, 0.046, 67u), hair = basinThreadSheaf(at + vec2(6.1, 0.0), 260.0, 0.040, 71u);
+    return min(body * (0.07 + 0.70 * broad + 1.25 * slim + 1.10 * hair), 1.0);
+}
 // The volumetric clouds, in front of everything else in the sky; premultiplied.
-vec4 basinSkyCloud(vec3 eye, vec3 ray, float horizonDip) {
+vec4 basinSkyCloud(vec3 eye, vec3 ray, float horizonDip, bool mirrored) {
     if (uClouds.w <= 0.0) return vec4(0.0);
     // Lit in the Cloud colour leaning to the body's, more so round the body; their shadows take the sky's own colours
     // and the horizon's dusk, with only a little of the Cloud's. Clouds pass in front of the stars.
@@ -703,8 +746,16 @@ vec4 basinSkyCloud(vec3 eye, vec3 ray, float horizonDip) {
     vec3 lit = mix(uCloudColor.rgb, bodyColour, 0.15 + 0.45 * round) * (1.0 + 0.6 * round);
     vec3 shade = max(uSkyColor.rgb, vec3(0.0)) * 0.9 + uCloudColor.rgb * 0.12
                + max(uHorizonColor.rgb, vec3(0.0)) * clamp(uHorizonColor.a, 0.0, 1.0) * (0.15 + 0.55 * basinDusk(ray, horizonDip));
-    return skyClouds(ray, toBody, vec4(uClouds.xyz, uClouds.w * clamp(uCloudColor.a, 0.0, 1.0)), uCloudDrift,
-                     shade, lit, 17u, 5, horizonDip);
+    float opacity = uClouds.w * clamp(uCloudColor.a, 0.0, 1.0);
+    vec4 cloud = uCloudThreads < 1.0 ? skyClouds(ray, toBody, vec4(uClouds.xyz, opacity * (1.0 - uCloudThreads)), uCloudDrift,
+                                                 shade, lit, 17u, 5, horizonDip) : vec4(0.0);
+    if (uCloudThreads > 0.0) {
+        // Too thin to have a dark side: they are as light as the body stands near.
+        float thread = basinThreadedCloud(ray, horizonDip, mirrored) * opacity * uCloudThreads;
+        float shine = uSunEnabled == 1 ? 0.62 + 0.60 * exp(-2.6 * acos(clamp(dot(ray, toBody), -1.0, 1.0))) : 0.6;
+        cloud = cloud * (1.0 - thread) + vec4(lit * shine * thread, thread);
+    }
+    return cloud;
 }
 // Keep sky alpha continuous across the camera. The old latitude-based opacity transition created a ruler-straight
 // wallpaper seam unrelated to the terrain skyline, especially when the distant skirt faded out. Dusk/horizon atmosphere
@@ -716,7 +767,7 @@ vec3 basinSkyMirrored(vec3 eye, vec3 ray) {
     float region;
     vec4 gas = basinSkyGas(ray, 2, region);
     float horizonDip = basinHorizonElevation(eye, ray);
-    vec4 cloud = basinSkyCloud(eye, ray, horizonDip);
+    vec4 cloud = basinSkyCloud(eye, ray, horizonDip, true);
     return (basinSkyAir(ray, horizonDip) * (1.0 - gas.a) + gas.rgb) * (1.0 - cloud.a) + cloud.rgb;
 }
 // widths: basinStarWidths of this ray made unit (worldRay / length(worldRay)), the caller's.
@@ -727,7 +778,7 @@ vec4 basinSkyBackground(vec3 eye,vec3 worldRay,inout float starVisibility,BasinS
     if (rayLength <= 1e-8) return vec4(0.0);
     vec3 ray = worldRay / rayLength;
     float horizonDip = basinHorizonElevation(eye, ray);
-    vec4 cloud = basinSkyCloud(eye, ray, horizonDip);
+    vec4 cloud = basinSkyCloud(eye, ray, horizonDip, false);
     // A star is brighter than any cloud: one that only dimmed it by its own thickness would be shone through.
     starVisibility *= (1.0 - cloud.a) * (1.0 - cloud.a) * (1.0 - cloud.a);
     vec3 colour = basinSkyAir(ray, horizonDip);
