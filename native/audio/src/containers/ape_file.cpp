@@ -15,7 +15,7 @@ namespace srpss_audio {
 
 namespace {
 
-constexpr uint32_t kOldest = 3930, kNewest = 3990; // every version since 2004 writes 3990
+constexpr uint32_t kOldest = 3930, kNewest = 3990; // every version since 3.99 writes 3990
 constexpr uint32_t kMostFrames = 10'000'000;       // in one packet, for the format's own programs too
 constexpr uint64_t kMostHeader = 8u << 20;         // of the stored WAV file, looked at for its speakers
 constexpr uint64_t kTurn = uint64_t(1) << 32;      // the table's places have 32 bits
@@ -67,7 +67,8 @@ public:
         packet.fresh = packet.guessed = packet.cut = false;
         if (number_ >= count_ || packet.frames <= 0)
             return Step::End;
-        const uint64_t from = placeOf(number_), to = isPacket(from) ? endOf(number_, from, packet.frames) : from;
+        const uint64_t from = placeOf(number_);
+        const uint64_t to = isInOrder(number_, from) && isPacket(from) ? endOf(number_, from, packet.frames) : from;
         ++number_;
         if (from < to && fetch(from, to, packet.data)) {
             packet.cut = isCut_ && to == end_;
@@ -210,6 +211,14 @@ private:
         const auto turns = uint64_t(std::upper_bound(turns_.begin(), turns_.end(), n) - turns_.begin());
         const uint64_t place = start_ + le32(p) + turns * kTurn;
         return place > first_ ? place : kNowhere;
+    }
+
+    // Whether its place stands between its neighbours'. If not, it is another packet's place or none, and would be heard as
+    // that packet's sound. Where the neighbours contradict each other, one of them is wrong and not this one.
+    bool isInOrder(int64_t n, uint64_t place)
+    {
+        const uint64_t before = n > 0 ? placeOf(n - 1) : 0, after = n + 1 < count_ ? placeOf(n + 1) : end_;
+        return before >= after || (before < place && place < after);
     }
 
     // Where it ends: at the next one. If that one's place or its first bytes are wrong, at the one after it, so that a

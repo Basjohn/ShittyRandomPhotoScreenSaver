@@ -167,8 +167,10 @@ TEST(ape_packets_without_numbers_and_with_two_equal_channels)
             int special = 0;
             for (const Bytes &packet : packets)
                 special += packet[0] >> 7;
-            CHECK(special >= (channels == 2 ? 3 : 2)); // the encoder did make use of it
+            CHECK(bits != 16 || special >= (channels == 2 ? 3 : 2)); // the SDK makes use of it at this depth only
             prove(sound, makeApe(sourceOf(sound), shape, packets));
+            if (bits <= 24) // and we at every one
+                prove(sound, makeApe(sourceOf(sound), shape, ownPackets(sourceOf(sound), shape)));
         }
 }
 
@@ -215,11 +217,15 @@ TEST(ape_older_versions_as_the_sdk_reads_them)
                     shape.peak = channels == 2, shape.counted = bits != 16;
                     if (bits == 24)
                         shape.head = wavHead(sourceOf(sound));
-                    const Bytes file = makeApe(sourceOf(sound), shape, ownPackets(sourceOf(sound), shape));
+                    std::vector<Bytes> packets = ownPackets(sourceOf(sound), shape);
+                    const Bytes file = makeApe(sourceOf(sound), shape, packets);
                     Bytes raw;
                     CHECK(sdkUnpack(file, raw));
                     checkBytes(raw, sourceOf(sound).raw, sourceOf(sound).frameBytes(), "the SDK's own decoder");
                     prove(sound, file);
+                    for (Bytes &packet : packets) // the encoders of that time left out the last zeros
+                        packet.resize(packet.size() - 3);
+                    prove(sound, makeApe(sourceOf(sound), shape, packets));
                 }
 }
 
@@ -281,6 +287,20 @@ TEST(ape_a_damaged_packet_is_silent_as_long_as_it_was_and_the_song_goes_on)
         const Bytes file = inPackets(sound, 4000);
         proveGaps(file, sound.stored(), apeMarks(file), { .gone = false }); // cut out it would make the whole table wrong
     }
+    // One wrong bit, which nothing but the checksum tells: in the checksum itself, in the first numbers and in the last.
+    const Sound sound = makeLoud(44100, 2, 16, 50000);
+    const Bytes good = inPackets(sound, 4000);
+    const std::vector<Mark> marks = apeMarks(good);
+    for (const size_t place : { size_t(3), size_t(6), marks[6].at - marks[5].at - 20 }) {
+        const Case at("a bit in byte " + std::to_string(place));
+        Bytes broken = good;
+        broken[marks[0].at + ((marks[5].at - marks[0].at + place) ^ 3)] ^= 1;
+        Reason reason;
+        const auto track = openTrack(broken, reason);
+        const Bytes got = readOn(*track);
+        CHECK(track->gaps() == std::vector<Gap>({ { marks[5].frame, 4000, true } }));
+        checkBridged(*track, got, sound.stored());
+    }
     const Sound longer = makeLoud(8000, 1, 16, 8000 * 13);
     const Bytes file = inPackets(longer, 1000);
     proveLimit(file, longer.stored(), apeMarks(file));
@@ -311,8 +331,8 @@ TEST(ape_a_wrong_place_in_the_table_costs_one_packet)
     const Sound sound = makeLoud(44100, 2, 16, 50000);
     const Bytes file = inPackets(sound, 4000);
     const std::vector<Mark> marks = apeMarks(file);
-    for (const uint64_t place : { uint64_t(0), uint64_t(0xFFFFFFFF), uint64_t(marks[2].at), uint64_t(marks[8].at + 2), uint64_t(marks[5].at + 1),
-                                  uint64_t(marks[4].at + 1001) }) {
+    for (const uint64_t place : { uint64_t(0), uint64_t(0xFFFFFFFF), uint64_t(marks[2].at), uint64_t(marks[8].at),
+                                  uint64_t(marks[8].at + 2), uint64_t(marks[5].at + 1), uint64_t(marks[4].at + 1001) }) {
         const Case at("place " + std::to_string(place) + " instead of " + std::to_string(marks[5].at));
         const Bytes broken = changed(file, 76 + 4 * 5, place, 4);
         Reason reason;
@@ -349,7 +369,8 @@ TEST(ape_cut_and_damaged_files_play_what_is_good_and_say_why_they_end)
             const auto track = openTrack(file, reason);
             CHECK(track != nullptr);
             CHECK_SAME(int64_t(readOn(*track).size() / 2), int64_t(packets.size() - 1) * perPacket);
-            CHECK(track->ending().fault == Fault::CutShort);
+            // Before 3.98 a file does not say how long its sound is, so all that is known is that the last packet is broken.
+            CHECK(track->ending().fault == (version == 3950 && !atThePacket ? Fault::Damaged : Fault::CutShort));
             CHECK_SAME(track->frames(), length);
         }
     }
@@ -385,6 +406,11 @@ TEST(ape_what_cannot_be_played_is_refused_with_a_reason)
     Reason reason;
     CHECK(openTrack(Bytes(file.begin(), file.begin() + 40), reason) == nullptr);
     CHECK(reason.fault == Fault::Damaged);
+    const ApeShape early { .version = 3930 };
+    const Bytes oldest = makeApe(sourceOf(sound), early, ownPackets(sourceOf(sound), early));
+    CHECK(openTrack(oldest, reason) != nullptr);
+    CHECK(openTrack(changed(oldest, 4, 3920, 2), reason) == nullptr);
+    CHECK(reason.fault == Fault::Unsupported);
 }
 
 TEST(ape_a_packet_promises_no_more_than_it_has_room_for)

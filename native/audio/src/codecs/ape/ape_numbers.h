@@ -9,12 +9,13 @@
 namespace srpss_audio {
 
 // A range coder: every number narrows the range it is found in by as much as it was likely. Bytes that are not there read
-// as zeros and are told of.
+// as zeros. It looks up to four bytes ahead, and the encoders before 3.99 left out what of these decides nothing, so only
+// more of them than that are told of.
 class RangeDecoder {
 public:
     void start(const uint8_t *from, const uint8_t *end)
     {
-        at_ = from, end_ = end, starved_ = false;
+        at_ = from, end_ = end, missing_ = 0;
         last_ = byte();
         low_ = last_ >> 1, range_ = 128;
     }
@@ -39,14 +40,14 @@ public:
         range_ /= count;
         return rest();
     }
-    bool starved() const { return starved_; }
+    bool starved() const { return missing_ > 4; }
 
 private:
     uint32_t byte()
     {
         if (at_ < end_)
             return *at_++;
-        starved_ = true;
+        ++missing_;
         return 0;
     }
     // The first byte gives seven bits, so each one after it is split between two steps.
@@ -66,7 +67,7 @@ private:
 
     const uint8_t *at_ = nullptr, *end_ = nullptr;
     uint32_t low_ = 0, range_ = 1, last_ = 0;
-    bool starved_ = false;
+    uint32_t missing_ = 0;
 };
 
 // How likely the first part of a number is: 64 symbols share 65536 places, those at the end have one each.

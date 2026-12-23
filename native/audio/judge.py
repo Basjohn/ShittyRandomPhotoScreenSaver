@@ -6,7 +6,7 @@ the pinned FFmpeg package. FFmpeg is a judge here and nothing else: it is never 
 Lossless files must be the same sample by sample, as FFmpeg's and as the original. Two correct decoders of a lossy format
 agree within a tolerance; the table below says how far and why. Length, start, level, speakers and rate must agree in every
 format. For the first file of each kind the judge also spoils the core's sound in several ways and must notice every one. Of a
-file that breaks off the core must play every whole packet, not one frame more, and say that it is cut short.
+file that breaks off the core must play every whole packet, not one frame more, fade out and say that it is cut short.
 
 Opus is judged twice. FFmpeg's libopus decoder has to agree in all of the format's modes. FFmpeg's own decoder shares no
 line with it, but turns speech into 48 kHz with another filter than the format's reference. So it is asked for music only,
@@ -182,11 +182,20 @@ def compared(file: judge_files.File, mine: Unpacked, other: Unpacked) -> dict:
     original = round(file.frames * mine.rate / (file.rate or mine.rate))
     if file.frames >= 0 and len(mine.data) != original:
         wrong.append(f"{len(mine.data)} frames, the original {original}")
-    if len(mine.data) > len(other.data) or ((file.frames < 0 or file.judge == "like") and len(mine.data) != len(other.data)):
+    whole = file.frames < 0 or file.judge == "published"
+    if len(mine.data) > len(other.data) or (whole and len(mine.data) != len(other.data)):
         wrong.append(f"{len(mine.data)} frames, FFmpeg {len(other.data)}")
     if file.sha256 and hashlib.sha256(mine.data.tobytes()).hexdigest() != file.sha256:
         wrong.append("not the original")
+    if file.judge == "published":  # the pinned FFmpeg is older than what its project knows of these files
+        if hashlib.md5(mine.data.tobytes()).hexdigest() != file.md5:
+            wrong.append("not what FFmpeg's project publishes of it")
+        return figures
     n = min(len(mine.data), len(other.data))
+    if file.judge == "cut" and mine.data.shape == other.data[:n].shape:
+        n = max(n - mine.rate // 100, 0)  # behind that it fades
+        if (np.abs(mine.data[n:].astype(np.int64)) > np.abs(other.data[n:len(mine.data)].astype(np.int64))).any():
+            wrong.append("its end does not fade")
     if mine.data.shape[1] != other.data.shape[1] or not n:
         return figures
     if file.judge in ("same", "like", "cut"):
@@ -222,7 +231,7 @@ def compared(file: judge_files.File, mine: Unpacked, other: Unpacked) -> dict:
 
 def kind_of(file: judge_files.File) -> str:
     """What is compared with FFmpeg in the same way is one kind."""
-    return "same" if file.judge in ("like", "cut") else file.judge
+    return "same" if file.judge in ("like", "cut", "published") else file.judge
 
 
 def unnoticed(file: judge_files.File, mine: Unpacked, other: Unpacked) -> list[str]:

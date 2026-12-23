@@ -1874,5 +1874,19 @@
     "code": "return reader_->readAhead() || prepare(std::numeric_limits<size_t>::max());",
     "without": "return reader_->readAhead();",
     "test": "ape_a_long_packet_is_unpacked_in_small_steps"
+  },
+  {
+    "name": "ape: a place out of its order is not believed",
+    "file": "src/containers/ape_file.cpp",
+    "code": "return before >= after || (before < place && place < after);",
+    "without": "return before >= after || before != place;",
+    "test": "ape_a_wrong_place_in_the_table_costs_one_packet"
+  },
+  {
+    "name": "ape: old packets may lack their last bytes",
+    "file": "src/codecs/ape/ape_numbers.h",
+    "code": "return missing_ > 4;",
+    "without": "return missing_ > 0;",
+    "test": "ape_older_versions_as_the_sdk_reads_them"
   }
 ]

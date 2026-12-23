@@ -1,10 +1,10 @@
 {
-  "about": "FFmpeg's own test files of Monkey's Audio (fate-suite, lossless-audio), for what no program writes any more: 24 bit sound of 2019 to 2022 and the versions before 3.99. Fetched on GitHub's machines for the judge only (judge_files.py), never kept, never published. like: as FFmpeg's; cut: the file breaks off behind so many frames; old_ape: before version 3.93, which the core refuses.",
+  "about": "FFmpeg's own test files of Monkey's Audio (fate-suite, lossless-audio), for what no program writes any more: 24 bit sound of 2019 to 2022 and the versions before 3.99. Fetched on GitHub's machines for the judge only (judge_files.py), never kept, never published. published: the md5 of its samples stands in FFmpeg's own tests (tests/ref/fate); cut: the file breaks off behind so many frames; old_ape: before version 3.93, which the core refuses.",
   "from": "https://fate-suite.ffmpeg.org/lossless-audio/",
   "files": {
-    "24bit-interim-mono-continuation.ape": {"judge": "like", "frames": 4612, "sha256": "e7be00a57976b5932f37f3b4134b00a6fc4ca077e19a9039963e61e7b23cef62"},
-    "24bit-interim-mono-fast.ape": {"judge": "like", "frames": 128, "sha256": "bb2a4c1e7f14d7f9f286304f39bcfc206606e87d78179f561a1b94eb3e2db550"},
-    "24bit-interim-stereo.ape": {"judge": "like", "frames": 2304, "sha256": "70ed46104f583b37ae683405d0c06eb7cd58ad6cdb16d364d5d662b63f87d3b9"},
+    "24bit-interim-mono-continuation.ape": {"judge": "published", "md5": "5f06f5e85397077b633798ad47b3c628", "frames": 4612, "sha256": "e7be00a57976b5932f37f3b4134b00a6fc4ca077e19a9039963e61e7b23cef62"},
+    "24bit-interim-mono-fast.ape": {"judge": "published", "md5": "dd5a7c952ae9514270035fef7ed86ae3", "frames": 128, "sha256": "bb2a4c1e7f14d7f9f286304f39bcfc206606e87d78179f561a1b94eb3e2db550"},
+    "24bit-interim-stereo.ape": {"judge": "published", "md5": "4687a1a57a5349fa13ca7c1bad2d61af", "frames": 2304, "sha256": "70ed46104f583b37ae683405d0c06eb7cd58ad6cdb16d364d5d662b63f87d3b9"},
     "NoLegacy-cut.ape": {"judge": "cut", "frames": 0, "sha256": "7ca0fd5ef79665e1a5679ec7ffdbf6533a80839f1c5d3b177839a4ef31bf85da"},
     "luckynight-mac380-c2000.ape": {"judge": "old_ape", "sha256": "0e7ebad37905f2d52c578acf44ffcff799016640068d552e12a2a810cb16e5b7"},
     "luckynight-mac380-c4000.ape": {"judge": "old_ape", "sha256": "a82adead4ea0473d4691a1fc33e0660068d359077b6cba20005e0d94520c1b61"},
@@ -19,7 +19,7 @@
     "luckynight-mac394b1-c2000.ape": {"judge": "cut", "frames": 147456, "sha256": "c17918e48df298a648bc3efa23e948bcd055af8cc2a631af183b10e6a198c1bc"},
     "luckynight-mac394b1-c4000.ape": {"judge": "cut", "frames": 147456, "sha256": "208fb2b75cdfb7ef9ae7dedda0df8ebbc121ef59a78dcdb2f907b977c0e62eec"},
     "luckynight-partial.ape": {"judge": "cut", "frames": 368640, "sha256": "ce0769473b9302477c224fb1425194788bf6bab2e2dad3964d2c68a3b9711a07"},
-    "sine-24bit-mac1326-c5000.ape": {"judge": "like", "frames": 63945, "sha256": "606cb24d0119018630eb3fd9068410edfddb55e71bec7e38b19ac987278c2d38"},
-    "sine-24bit-mono-mac1326-c5000.ape": {"judge": "like", "frames": 13230, "sha256": "264da3bd2b3fba7c84100aae472a291c9f26fa8b0feec1609e3abc1c39719ecc"}
+    "sine-24bit-mac1326-c5000.ape": {"judge": "published", "md5": "36f420b800102e3f3288188e0f68a556", "frames": 63945, "sha256": "606cb24d0119018630eb3fd9068410edfddb55e71bec7e38b19ac987278c2d38"},
+    "sine-24bit-mono-mac1326-c5000.ape": {"judge": "published", "md5": "3fba746e234697766eba0b61187565dd", "frames": 13230, "sha256": "264da3bd2b3fba7c84100aae472a291c9f26fa8b0feec1609e3abc1c39719ecc"}
   }
 }

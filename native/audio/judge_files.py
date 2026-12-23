@@ -36,10 +36,12 @@ class File:
     path: Path
     encoder: str
     judge: str        # "same": as FFmpeg and as the original; "like": as FFmpeg; "cut": as FFmpeg up to where the file breaks
-                      # off, which is told; or the lossy format, see TOLERANCES there; or what is refused, see REFUSED there
+                      # off, which is told; "published": as FFmpeg's project says of its newest version; or the lossy
+                      # format, see TOLERANCES there; or what is refused, see REFUSED there
     sha256: str = ""  # of what a lossless file must give, as the core holds it
     frames: int = -1  # the original's length, where a lossy file tells it
     rate: int = 0     # of the original, where the encoder may have chosen another one
+    md5: str = ""     # published: of the samples as 32 bit numbers
 
 
 @dataclass
@@ -423,7 +425,8 @@ def fetch_outside(maker: Maker) -> None:
             continue
         path = maker.folder / name
         path.write_bytes(data)
-        maker.files.append(File(name, path, "outside", about["judge"], frames=about.get("frames", -1)))
+        maker.files.append(File(name, path, "outside", about["judge"], frames=about.get("frames", -1),
+                                md5=about.get("md5", "")))
 
 
 def make(folder: Path, only: str, program: Path) -> Maker:
