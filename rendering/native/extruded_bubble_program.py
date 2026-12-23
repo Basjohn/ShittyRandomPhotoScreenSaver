@@ -367,14 +367,15 @@ def program(variant: tuple) -> dict:
     seen = (background, probe, PassSampler("uFrameEdge", f"{FRAME_EDGE}.colour", filter="nearest"))
 
     own = ("_clear" if clear else "") + glow                 # Atmosphere's bubbles, from their own packs
+    ball = own if not clear or shelf is None else "_clear_ledge" + glow      # over the ledge round wherever they stand
 
     def transparent(name, geometry, samplers, look=own):
         return ModePass(name, qsb(f"eb_{name}{look}.frag"), "additive", target=GLASS, outputs=glass, depth_test="less",
                         samplers=samplers, geometry=geometry, sorted_pack=qsb(f"eb_{name}{look}_sorted.frag"),
                         shading_rate=rate(name))
 
-    passes += [transparent("shells", quads(f"shells{own}", instance_from="shells", storage=lit), seen),
-               transparent("clusters", quads(f"clusters{own}", instance_from="clusters", storage=lit), seen),
+    passes += [transparent("shells", quads(f"shells{own}", instance_from="shells", storage=lit), seen, look=ball),
+               transparent("clusters", quads(f"clusters{own}", instance_from="clusters", storage=lit), seen, look=ball),
                transparent("beads", PassGeometry(qsb(f"eb_beads{own}.vert"), topology="triangle_strip", vertices=4,
                                                  instances="bead_instances",
                                                  storage=(("EbMaterialDrift", DRIFT_OUT), ("EbWakes", "wakes"), *lit)),

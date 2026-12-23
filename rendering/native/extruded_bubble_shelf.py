@@ -37,8 +37,8 @@ EASED_FROM, EASED_TO, EASED = 0.50, 0.80, 0.25
 WATER_SEEN = (15.0, 6.5, 32.0, 1.08, 17.0, (-1.5, 12.5))
 #: The haze takes a bubble's glass: from and to how far off, and how much of it.
 PALE_FROM, PALE_TO, PALE = 11.0, 31.0, 0.52
-#: The height over the ledge the bead chains come in over.
-CHAINS_RISE_IN = 0.9
+#: The height over the ledge the bead chains come in over: their feet stand on it.
+CHAINS_RISE_IN = 0.12
 
 
 @dataclass(frozen=True)

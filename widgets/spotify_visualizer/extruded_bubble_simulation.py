@@ -240,6 +240,13 @@ _SURFACE_GLINTS, _SURFACE_DIMS = 0.10, 0.55
 # that rises alone. A new group, as each large bubble, takes the roomiest of a few places, as they are seen.
 _GROUP, _GROUP_WIDE, _ALONE, _PLACES = (3, 6), (1.2, 2.3), 0.24, 9
 _CLEAR = {True: 2.5, False: 4.0}          # neither stands right before the eye: how far off its nearest place
+# None ever looks larger than this share of its distance (its radius at its fullest), so no one bubble takes the view. Two
+# closer in depth than this share of their distance never cross on their way up: born so far apart, and those of one group
+# drift as one (their phases this close). The gap left between any two for their drift, in world units.
+_LARGEST_SEEN, _ONE_DEPTH, _AS_ONE, _DRIFT_GAP = 0.068, 0.40, 0.12, 0.15
+# A hit that stands out sends up a flock of small ones beside those that rise anyway: from what accent on, how many, how
+# long from one to the next, and the least from flock to flock (seconds).
+_FLOCK_FROM, _FLOCK, _FLOCK_STEP, _FLOCK_EVERY = 0.45, (4, 6), (0.03, 0.13), 1.1
 
 
 def under_floor(point, radius: float, floor) -> float:
@@ -257,6 +264,22 @@ def clear_of_floor(point, direction, radius: float, floor):
     if climb < 0.3:
         return point[0], point[1] + deep, point[2]
     return tuple(p + d * deep / climb for p, d in zip(point, direction))
+
+
+def _crosses(point, radius: float, other, other_radius: float, eye, direction) -> bool:
+    """Whether two bubbles carried by one stream cover each other, seen from ``eye``, here or on the way to the surface;
+    never when one of them stands clearly behind the other."""
+    a, b = (tuple(p - e for p, e in zip(at, eye)) for at in (point, other))
+    if abs(math.hypot(*a) - math.hypot(*b)) > _ONE_DEPTH * min(math.hypot(*a), math.hypot(*b)):
+        return False
+    rise = max(0.0, WATER_SURFACE_Y - max(point[1], other[1])) / direction[1]
+    for way in (0.0, 0.5 * rise, rise):
+        u, v = (tuple(p + d * way for p, d in zip(at, direction)) for at in (a, b))
+        far_u, far_v = math.hypot(*u), math.hypot(*v)
+        apart = math.dist(tuple(p / far_u for p in u), tuple(p / far_v for p in v))
+        if apart < (radius + 0.5 * _DRIFT_GAP) / far_u + (other_radius + 0.5 * _DRIFT_GAP) / far_v:
+            return True
+    return False
 
 
 def _rises_from_all_of_it(controls, direction) -> bool:
@@ -434,7 +457,8 @@ class ExtrudedBubbleSimulation:
         self._motion_rate: float | None = None
         self._body_small_envelope = 0.0
         self._surface = (0.0, 0.0, 0.0)   # over a floor: the surface's travel, swells and glints (_advance_surface)
-        self._group: tuple | None = None  # over a floor: the loose group being born: its place, width, how far up, how many more
+        self._flock, self._flock_at, self._flock_next = 0, 0.0, 0.0   # over open water: a hit's own bubbles still to come
+        self._group: tuple | None = None  # over a floor: the loose group being born: its place, width, how far up, phase, how many more
         self._flow_body = 0.0
         self._population_drive = 0.0  # separate audio-owned occupancy eligibility; no display Smoothing
         self._passage = 0.0           # the passage drive every quiet-to-loud Range ramps on (see advance)
@@ -510,8 +534,8 @@ class ExtrudedBubbleSimulation:
             if self._group is None:
                 place = roomiest()
                 wide = rng.uniform(*_GROUP_WIDE) * max(1.0, controls.bubble_spread) * (0.7 + 0.02 * (water.eye - place[1]))
-                self._group = (place, wide, rng.uniform(0.0, 0.9), rng.randint(*_GROUP))
-            (x, z), wide, up, _more = self._group
+                self._group = (place, wide, rng.uniform(0.0, 0.9), rng.uniform(0.0, math.tau), rng.randint(*_GROUP))
+            (x, z), wide, up, _phase, _more = self._group
             x, z, up = x + rng.gauss(0.0, wide), z + 0.8 * rng.gauss(0.0, wide), up + 0.05 * rng.uniform(-1.0, 1.0)
         share = max(0.0, min(1.0, controls.bubble_spread))
         source = world_point(controls.stream_path[:3], WORLD_HALF)
@@ -540,10 +564,18 @@ class ExtrudedBubbleSimulation:
         # Resample in the world domain. A crowded inlet MUST defer admission,
         # never force a mid-volume birth or manufacture a hidden backlog.
         ledge = _rises_from_all_of_it(controls, direction)
+        if ledge:
+            eye = (0.0, 0.0, controls.open_water.eye)
+            fullest = {kind: (_PER_ID_LARGE if kind else _PER_ID_SMALL)[0] * _reaction_scale(
+                controls.breathing if kind else controls.small_pulse, 1.0, *(_LARGE_REACTION if kind else _SMALL_REACTION))
+                for kind in (True, False)}
+            drawn, swell = radius, prospective / radius
         for _ in range(32):
             if ledge:
                 x, z, up = self._over_floor(large, controls, direction)
                 point = (x, controls.floor[0] + controls.floor[1] * x + controls.floor[2] * z, z)
+                radius = min(drawn, _LARGEST_SEEN * math.dist(point, eye) / fullest[large])
+                prospective = radius * swell
             elif scene:
                 point = upstream_source(rng, direction, face_weights)
                 if anywhere:
@@ -596,15 +628,20 @@ class ExtrudedBubbleSimulation:
                        (prospective + max(b.current_radius, b.radius * 0.35) + WORLD_UNIT * .08)**2
                        for b in self._bubbles if b.popping < 0 and not b.leaving):
                     continue
+            if ledge and any(_crosses(point, radius * fullest[large], (b.x, b.y, b.z), b.radius * fullest[b.large], eye, direction)
+                             for b in self._bubbles if b.popping < 0):
+                continue
             break
         else:
             self._group = None
             return False  # crowded inlet: no queued burst and no fake mid-volume birth
+        phase = None
         if ledge and not large and self._group is not None:
-            place, wide, up, more = self._group
-            self._group = (place, wide, up, more - 1) if more > 1 else None
+            place, wide, up, together, more = self._group
+            phase = together + _AS_ONE * rng.uniform(-1.0, 1.0)
+            self._group = (place, wide, up, together, more - 1) if more > 1 else None
         bubble = _Bubble(self._next_ident, large, *point,
-                         radius, rng.uniform(0.0, math.tau),
+                         radius, rng.uniform(0.0, math.tau) if phase is None else phase,
                          current_radius=prospective, visual_radius=prospective,
                          alpha=1.0 if anywhere else 0.0)
         self._next_ident += 1
@@ -786,6 +823,7 @@ class ExtrudedBubbleSimulation:
         # and lets go over about half a second.
         # Only onsets that stand out from the recent ones push (music sends ~10 a second: every one pushing held the
         # surge as a constant offset, not pulses).
+        accent = 0.0
         if onsets and not music.play_ramping:
             weight = min(1.0, max(w for _kind, w in onsets))
             accent = 1.6 * max(0.0, weight - 1.15 * self._onset_mean) / max(0.25, 1.0 - self._onset_mean)
@@ -864,13 +902,17 @@ class ExtrudedBubbleSimulation:
         present = {True: present_large, False: len(self._bubbles) - present_large}
         limits = {True: min(MAX_BUBBLES, round(max(controls.large_count))),
                   False: min(MAX_BUBBLES, round(max(controls.mid_count)))}
+        ledge = _rises_from_all_of_it(controls, direction)
+        if ledge and accent > _FLOCK_FROM and self._flock <= 0 and self._time >= self._flock_next:
+            self._flock, self._flock_next, self._flock_at, self._group = (
+                self._rng.randint(*_FLOCK), self._time + _FLOCK_EVERY, self._time, None)
         for large in (True, False):
             if not self._filled:
                 # A physical Source node does not imply a mature population has
                 # magically appeared halfway through its journey on startup.
                 # Admit it using the same bounded inflow as later music changes.
                 if (controls.stream_path is None or controls.emission_geometry == "SCENE"
-                        or _rises_from_all_of_it(controls, direction)):
+                        or ledge):
                     for _ in range(targets[large]):
                         # Finite attempts; never weaken spacing just to reach
                         # authored occupancy or allocate beyond MAX_BUBBLES.
@@ -879,6 +921,12 @@ class ExtrudedBubbleSimulation:
                             break
                         self._spawn(large, controls, direction, anywhere=True)
                 continue
+            if ledge and not large and self._flock > 0 and self._time >= self._flock_at:
+                if present[large] < min(MAX_BUBBLES - present[True], limits[large] + _FLOCK[1]):
+                    self._flock, self._flock_at = self._flock - 1, self._time + self._rng.uniform(*_FLOCK_STEP)
+                    present[large] += bool(self._spawn(large, controls, direction, anywhere=False))
+                    continue                                # at most one birth a class and step, here too
+                self._flock = 0                             # no room: it goes with its hit, never later
             shortage = targets[large] - len(live[large])
             if shortage > 0 and present[large] < limits[large]:
                 # Population handles are an OCCUPANCY ceiling, not permission to
@@ -893,7 +941,7 @@ class ExtrudedBubbleSimulation:
                     faces = (scene_source_face_weights(controls.stream_path[:3], direction)
                              if controls.stream_path is not None else None)
                     passage = max(WORLD_UNIT, scene_mean_passage(direction, faces))
-                elif _rises_from_all_of_it(controls, direction):
+                elif ledge:
                     passage = max(WORLD_UNIT, (WATER_SURFACE_Y - controls.floor[0]) / direction[1])
                 elif controls.stream_path is not None:
                     source = world_point(controls.stream_path[:3], WORLD_HALF)

@@ -141,6 +141,49 @@ def test_bubbles_rise_from_all_of_the_ledge_s_water():
     assert apart[len(apart) // 2] < 0.65 * any_two[len(any_two) // 2]        # a scatter: about as far as any two
 
 
+def _seen(bubbles, eye):
+    """Each bubble well in view as the home view sees it: (its way from the eye, how far off, its radius as an angle)."""
+    out = []
+    for b in bubbles:
+        way = [p - e for p, e in zip(b.at, (0.0, 0.0, eye))]
+        away = math.hypot(*way)
+        if b.alpha > 0.25:
+            out.append(([w / away for w in way], away, b.radius / away))
+    return out
+
+
+def test_bubbles_at_one_depth_never_cross_like_linked_rings():
+    water = shelf.open_water(_parameters())
+    crossed = frames = pairs = 0
+    for step, bubbles in enumerate(_swum(shelf.ledge(_parameters()), seconds=40.0, water=water)):
+        if step % 20:
+            continue
+        frames += 1
+        seen = _seen(bubbles, water.eye)
+        for i, (way, away, radius) in enumerate(seen):
+            for other, far, wide in seen[i + 1:]:
+                if abs(away - far) < 0.125 * min(away, far):
+                    pairs += 1
+                    crossed += math.dist(way, other) < radius + wide
+    assert pairs > 4 * frames                                                  # there is company at one depth to cross
+    assert crossed < 0.05 * frames
+
+
+def test_no_one_bubble_takes_the_ledge_s_view():
+    """However loud it is, none covers more than a seventh of the picture's height (a view 60 degrees high)."""
+    water = shelf.open_water(_parameters())
+    widest = max(radius for bubbles in _swum(shelf.ledge(_parameters()), seconds=40.0, water=water)
+                 for _way, _away, radius in _seen(bubbles, water.eye))
+    assert 0.05 < widest / math.tan(math.radians(30.0)) < 1 / 7
+
+
+def test_a_hit_that_stands_out_sends_up_more_bubbles():
+    def born(hits):
+        return len({row for frame in _heard(0.5, 20.0, hits=hits) for row in frame.bubbles[6::8]})
+
+    assert born(1.0) > born(0.0) + 20
+
+
 def test_the_ledge_s_water_is_full_from_the_first_frame():
     frame = ExtrudedBubbleSimulation(5).advance(
         MusicInput(1 / 60, False), controls_from_parameters(_parameters(stream_direction=RIGHT, mid_bubbles=[24, 40], large_bubbles=[2, 4])))

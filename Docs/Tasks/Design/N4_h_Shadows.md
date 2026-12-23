@@ -554,3 +554,25 @@ From the operator's live run of 23 Dec. Judged in motion, over songs, a pause an
 - [~] **A little more push to the right** ("bubbles need more force to the right as well, just a bit"): they rise more
   slantwise, with the kelp's lean and the surface's way. A bit: still rising far more than drifting. *23 Dec:* 19
   degrees from upright, where it was 11.5 (the preset's stream).
+- [~] **What the lead and the auditor found in it** (23 Dec, 7 of 10 against 6.5 before), put right the same evening:
+  - *Bubbles crossed like linked rings.* Two at about one depth hardly ever cross now: they are born apart by the sum of
+    their radii and keep that on the rise with the drift they have. Crossing pairs a frame in music: 2.2 to 3.1 before,
+    0.07 at most now; in a pause none. Bubbles at clearly different depths still cover each other.
+  - *One giant took the middle.* The largest is bounded against the view; a hard hit sends up four to six bubbles
+    instead. Largest against the middle one of its frame, by area: 7 to 11 times before, 3.5 now.
+  - *The bright water was a flat white slab with a straight edge.* It keeps its ripples to its brightest place, and its
+    edge breaks up into the pattern below it.
+  - *The glare round the sun grew with the music.* Most of that is gone, not all. Burnt out in the sun's corner (0-480,
+    0-300; every channel 245 and more) in music: 21 to 26 % before the round, 32 to 34 % in it, 27 to 29 % now. At rest
+    it is 27 % too, so the music no longer adds to it.
+  - *The bead columns' feet hung 10 to 50 pixels over the ledge.* They ended at the ledge's far edge as it is worked
+    out, and the water takes the rock before that; they end at the outline that is seen, and past the edge they come up
+    from behind it. Their gaps close toward the foot.
+  - *Bubbles near the right edge were ovals.* Over the ledge each is drawn round wherever it stands in the frame, from
+    packs of its own (`EB_LEDGE`): in the shared text the same line, never taken, changed a few pixels of every other
+    scene with clear glass.
+  - Unchanged by it: the surface's speed (30/19/15 pixels a second overhead, midway and far in loud music, 14/9/7 at
+    rest) and all 22 pictures of the mode's eleven other presets, to the pixel. 5.8 ms at 3840 x 2160 in music, the card
+    shared with another run.
+- **Remaining gains, not in this round:** the kelp's blades pinch at too regular a distance; bubbles cast no shadow on
+  the ledge.

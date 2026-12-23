@@ -586,8 +586,8 @@ vec3 shelfSwell(vec2 p, float t, float footprint, out vec3 calm) {
     vec2 rise = vec2(0.0), swell = vec2(0.0);
     float amplitude = 0.56, wave = 3.0, turn = 1.35;
     for (int i = 0; i < 7; ++i) {
-        // The music lifts the swells, and less the chop on them.
-        float high = amplitude * (1.0 + shelf_surface.x * (i < 3 ? 0.80 : 0.30));
+        // The music lifts the chop, and less the swells under it: those alone would open one wide flat window.
+        float high = amplitude * (1.0 + shelf_surface.x * (i < 2 ? 0.18 : 0.50));
         float keep = 1.0 - smoothstep(0.35, 0.8, footprint / wave);
         if (keep <= 0.0) break;
         mat2 m = mat2(cos(turn), sin(turn), -sin(turn), cos(turn));
@@ -638,9 +638,12 @@ vec3 shelfWater(vec3 ray, vec3 rayOrigin, float shafts) {
         float beam = max(dot(normalize(ray + 0.75 * vec3(-n.x, 0.0, -n.z)), uSunBelow), 0.0);
         vec3 below = uWater * (0.50 + 0.60 * smoothstep(-0.85, 0.1, mirrored.y)) + uShaftColour * 0.05 * smoothstep(0.1, 0.6, turned);
         // At a window's edge the sky is squeezed and dim, and the chop bends what is in it: never one flat white.
-        float met = mix(turned, dot(ray, n), 0.42), open_ = smoothstep(window - 0.01, window + 0.07, met), within = smoothstep(window, window + 0.30, met);
-        sum += below * mix(0.62, 0.74, exp(-away * 3.0)) + mix(uSkyTint, vec3(1.0), 0.15 + 0.55 * within) * uSurfaceGain * open_ * (1.0 + 0.28 * shelf_surface.x + 0.14 * shelf_surface.y) * (0.12 + 0.88 * within * within + 0.16 * exp(-away * 2.6))
-             + white * uSurfaceGain * (1.0 + 1.2 * shelf_surface.y) * (3.2 * pow(beam, 150.0) + 0.55 * pow(beam, 40.0) + 0.07 * pow(beam, 12.0)) * smoothstep(-0.05, 0.25, tip + 0.1);
+        float chop = dot(ray, n) - turned, met = turned + (0.42 + 0.22 * shelf_surface.x) * chop, open_ = smoothstep(window - 0.01, window + 0.07, met), within = smoothstep(window, window + 0.30, met);
+        // The wider it opens to the music the less its middle blinds, so the ripples show in it to its brightest place.
+        // Round the sun, which is as bright as can be, the music adds nothing.
+        float rippled = clamp(1.0 + (0.6 + 4.4 * shelf_surface.x) * chop, 0.22, 1.12) * (1.0 - 0.60 * shelf_surface.x * within * within), far_ = smoothstep(0.015, 0.16, away);
+        sum += below * mix(0.62, 0.74, exp(-away * 3.0)) + mix(uSkyTint, vec3(1.0), 0.15 + 0.55 * within) * uSurfaceGain * open_ * rippled * (1.0 + far_ * (0.10 * shelf_surface.x + 0.14 * shelf_surface.y)) * (0.12 + 0.88 * within * within + 0.16 * exp(-away * 2.6))
+             + white * uSurfaceGain * (1.0 + 1.2 * far_ * shelf_surface.y) * (3.2 * pow(beam, 150.0) + 0.55 * pow(beam, 40.0) + 0.07 * pow(beam, 12.0)) * smoothstep(-0.05, 0.25, tip + 0.1);
     }
     float seen = exp(-distance_ * mix(0.055, 0.022, exp(-away * 2.2))) * smoothstep(0.015, 0.10, ray.y);
     return mix(medium, sum * 0.25, seen) + glare;
