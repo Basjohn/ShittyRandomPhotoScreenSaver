@@ -179,12 +179,10 @@ class LayoutSlotPreviews:
 
     # The generation's parts --------------------------------------------------------------------------------------------
     def set_pictures(self, pictures: LayoutSlotPictures) -> None:
-        """The session's pictures (handed from generation to generation)."""
+        """The session's pictures (handed from generation to generation). Nothing is read here: a display's start neither
+        waits for the pictures' folder nor fails with it."""
         self._pictures = pictures
         pictures.written.connect(self._on_written)
-        manager = self._manager()
-        if manager is not None and manager.settings_manager is not None:
-            pictures.check(self._widgets(manager).get(LAYOUT_SLOTS_SETTINGS_KEY), self._threads(manager))
 
     def attach(self, unit: Any) -> None:
         model = unit.runtime.layout_slot_preview
@@ -203,10 +201,15 @@ class LayoutSlotPreviews:
         self._frame = self._frame_of = self._wanted = None
 
     def revealed(self) -> None:
-        """This generation's cards are on screen: a slot loaded without a picture takes it once they have settled."""
+        """This generation's cards are on screen: the pictures' folder is compared with the slots, and a slot loaded
+        without a picture takes it once the cards have settled."""
         pictures = self._pictures
         manager = self._manager()
-        if manager is not None and pictures is not None and pictures.owed is not None and self._settle is None:
+        if manager is None or pictures is None:
+            return
+        if manager.settings_manager is not None:
+            pictures.check(self._widgets(manager).get(LAYOUT_SLOTS_SETTINGS_KEY), self._threads(manager))
+        if pictures.owed is not None and self._settle is None:
             from core.threading.manager import ThreadManager
 
             if pictures.owed.layout is None:
