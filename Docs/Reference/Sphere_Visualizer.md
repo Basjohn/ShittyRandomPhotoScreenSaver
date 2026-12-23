@@ -59,13 +59,16 @@ outside of rare cases)", smooth and never pinned, with vocals always first. `sph
   that hue goes and never paler (where only the edges are coloured, theirs is the hue), and a soft spill on the blocks
   right beside it, so it shows face-on. It goes by the hit's strength (`LIGHT_BY_STRENGTH`) and gives way to a voice
   that opens on it. A patch lit in full is three times as bright as the ball at rest (`HIT_LIGHT`, `REST_LIGHT`).
-- **No light flickers** (operator 2026-12-22: "flickering will kill me ... Light changes need to be generally gentle but
-  still reactive"). Every place has a light beside its height (`zone_lights`, `_ease_lights`): it swells in two equal
-  stages of 75 ms (`_LIGHT_SWELL_S`), so it is whole about a quarter of a second after the hit, and dims over 0.75 s
-  (`_LIGHT_DIMS_S`), whatever Fragment Interpolation is set to. The shape answers the hit in its first frame, the light
-  carries it on: six hits a second on one patch are one light, not a strobe. The voice's colour (`VOICE_SHOWN`) and the
-  core read these lights; how high the voice's blocks stand (`VOICE_WHOLE`) reads its drive. A change to any light here
-  is measured with `tools/visualizer_replay/light_flicker.py` before it lands.
+- **Every hit lights its own place, and no light strobes** (operator 2026-12-22: "Light changes need to be generally
+  gentle but still reactive", then: "No need to be so paranoid about flashing, one mode was merely too excessive, we do
+  need a degree of reactivity you know", and of the two versions: "Don't revert it all, balance"). Every place has a
+  light beside its height (`zone_lights`, `_ease_lights`), whatever Fragment Interpolation is set to. A hit's swells in
+  two equal stages of 12 ms (`_LIGHT_SWELL_S`), nearly whole after some 45 ms and never there in one frame, and dims
+  over 0.28 s (`_LIGHT_DIMS_S`), so the next hit finds it low. What a hit adds is a share of what the place still lacks
+  (`_light_from`), so one struck again while it glows brightens too. The voice's, white and the brightest, comes a
+  little softer and holds longer (`_VOICE_LIGHT_*`): its colour is whole after some 35 ms and it breathes with the
+  syllables. The voice's colour (`VOICE_SHOWN`) and the core read these lights; how high the voice's blocks stand
+  (`VOICE_WHOLE`) reads its drive.
 - **The tracer travels round the picture** (`_trigger_tracer`, `tracerField`): every event queues a stretch of its way
   and speeds it up; without events it lies still. While it travels it is carried against the ball's own turn, so its
   speed is what the viewer sees: the turn used to cancel it and it stood in one place of the picture. Its course swings
@@ -151,11 +154,11 @@ largest single one takes 13-18 % of the surface in the widest twentieth of the f
 places follow the PCM voice at r 0.54-0.81 ("dontyouseemetrying" 0.31), and at r 0.35-0.62 while the bass is loud (read
 again on 22 Dec with today's DSP; the 0.70-0.90 that stood here was an older reading, and the build before the gentle
 lights gives the same). They take at most 16 % of the blocks the viewer sees. No place stays near its highest for longer
-than 0.06 s, and no block is cut by the picture's edge. A hit's light gains 4-5 % of its whole in its fastest frame (94
-% before 22 Dec). Drawn, and each frame set against itself with the lights out (`light_flicker`, Mirror Ball, five
-songs), no field of the picture flashes more than 0.5 times a second (2.5-5.0 before; the limit is three), no red flash
-and no flash of the whole picture. A single light swings by 6 L* 0.27-0.35 times a second on average (0.90-0.98), the
-liveliest five in a hundred 3.0-3.5 times, and still ranges over 15-23 L* (18-23). Inner Glow follows the voice at r
+than 0.06 s, and no block is cut by the picture's edge. How much a hit brightens its own place
+within 0.4 s, on five loud songs (7,619 hits; in brackets the version before the lights had their own timing, then the
+first, too calm one): 16.0 L* in the median (21.5, 5.2) and 19.9 for the strongest tenth (26.0), nine tenths of it after
+44 ms (22, 176); 2 % of the hits brighten it by less than 4 L* (1, 36). The tracer's light comes in 0.08 s and leaves
+over 0.50 s (0.045 and 0.34, 0.16 and 0.80). Inner Glow follows the voice at r
 0.39-0.92 (0.71-0.91): it now holds between syllables. The tracer passes 75-78 % of the ball (18 %) at 63-95 degrees a
 second in the picture (40-47) and stays within 20 degrees of a place for at most 0.4-1.0 s (0.9-1.9). In the lower third
 of the outline a hit stands more than 0.3 radii past the ball in 1-17 % of the frames (15-55, 14-51). The logical step
@@ -167,8 +170,7 @@ places are out than in the eleventh and less of the surface is visited, the pric
 small push for a place struck again. A strong hit has about a third of its height in its first frame, not half: half of
 any hit there (`_HIT_MOST` 0.45) doubles the jerk (0.30-0.50) and gains nothing in the half-rise. A hit at the lower
 outline still draws a short stub when no other patch of its lane is free, and so can the voice's own place when the ball
-has carried it down. A hit's light is whole about a quarter of a second after its shape, and several struck within a
-second run into one glow: the price of a light that never strobes. A voice that fades passes through a greyish tint of
+has carried it down. A voice that fades passes through a greyish tint of
 the ball's colour. Taking a fixed quarter of the picture instead of the voice's own place, the quarter that follows the
 voice best does so at r 0.28-0.66 under loud bass (0.30-0.60, 0.25-0.63): the voice is a small place that travels, and
 hits land beside it. Between two hits of a sparse passage the ball is calm: at 24 pictures a second three or four in a
@@ -459,6 +461,9 @@ cohort rule changed.
 
 **Re-recorded the same day for the gentle lights and the travelling tracer:** only the tracer's brightness and way
 differ (it comes in 0.16 s and leaves over 0.80 s); heights, body, turn and cohorts are the same to the last digit.
+
+**Re-recorded on 23 Dec for the livelier lights:** only the tracer's brightness (0.08 s and 0.50 s) and the places'
+lights differ; heights, body, turn and cohorts are the same to the last digit.
 
 Presets are authored content and never tested against (operator 2026-10-04). Every case is wholly test-owned:
 its resolved Sphere settings are frozen in the historical reference and replayed unchanged even when using `--write`.

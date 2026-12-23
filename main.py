@@ -330,6 +330,7 @@ def parse_screensaver_args() -> tuple[ScreensaverMode, int | None]:
     - --feeds - Enable FEEDS source/artwork/runtime sidecar diagnostics
     - --studio - Enable the Visualizer Studio lifecycle sidecar (screensaver_studio.log)
     - --noupdates - Disable automatic Gmail/Reddit/Weather retrievals; manual refresh still works
+    - --smp - Source runs only: open the gate of the music player in development (core.smp); nothing visible yet
     - --graphics-backend=<opengl|vulkan> - Run this start on that backend whatever the Graphics Backend setting says
       (core.diagnostics.experiment_flags)
     
@@ -340,7 +341,7 @@ def parse_screensaver_args() -> tuple[ScreensaverMode, int | None]:
     _filtered = {
         "--debug", "-d", "--verbose", "-v", "--perf", "--usage", "--handle-attribution", "--viz", "--geo", "--set", "--life", "--cache", "--steam", "--feeds", "--studio",
         "--noupdates", "--frame-trace", "--gui-stall-stacks",
-        "--fresh",
+        "--fresh", "--smp",
         "--no-overscan",        # owned by the experiment flags below; named here so the Foundry's RUN page offers it
     }
     # Diagnostic experiment admissions (--abc-drive[=|space]<A|B|C>,

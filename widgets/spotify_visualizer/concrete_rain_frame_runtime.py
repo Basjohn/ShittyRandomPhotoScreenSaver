@@ -67,10 +67,8 @@ HIT_PASSAGE = (0.36, 0.46)
 HIT_SOFTEST = 0.2
 #: Seconds in which what a hit gives its lamps, and the pipe, is most of the way spent.
 KICK_SECONDS, SNARE_SECONDS, SURGE_SECONDS = 0.24, 0.22, 0.35
-#: A lamp answers a hit within two frames and ebbs from it in these seconds; the voice moves its lamps through the two
-#: stages of ``VOICE_FOLLOW``. At two hits a second its light swings by half; what comes more than three times a second only
-#: sways it by a quarter and less, so no lamp strobes (some viewers are photosensitive; songs strike four times a second
-#: and more). ``test_a_lamp_answers_every_beat_and_never_strobes`` holds both.
+#: What a hit or the voice gives its lamps comes within two frames and goes in these seconds. It only ever adds, and a little:
+#: a lamp never falls below its own light (``core.settings.concrete_rain_streets.Lamp``).
 LAMP_FOLLOW = (0.020, 0.22)
 #: A snare's row is swept in this many seconds.
 ROW_SECONDS = 0.07

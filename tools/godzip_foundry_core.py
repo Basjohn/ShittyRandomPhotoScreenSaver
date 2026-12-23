@@ -113,8 +113,8 @@ RUN_DEFAULT_FLAGS = (
     "--fresh",
 )
 
-#: Switches that change what is shown rather than what is logged: the All button leaves them as they are.
-RUN_DISPLAY_FLAGS = ("--no-overscan",)
+#: Switches that change what is shown or loaded rather than what is logged: the All button leaves them as they are.
+RUN_DISPLAY_FLAGS = ("--no-overscan", "--smp")
 
 RUN_FLAG_ALIASES = {
     "-d": "--debug",
@@ -138,6 +138,7 @@ RUN_FLAG_DESCRIPTIONS = {
     "--studio": "Visualizer Studio lifecycle (open, commits, close, Settings reveal)",
     "--noupdates": "Disable automatic Gmail/Reddit/Weather retrievals",
     "--fresh": "Clear current logs before starting",
+    "--smp": "Open the gate of the music player in development (nothing visible behind it yet). All never ticks it",
     "--no-overscan": "Test only: display windows cover their monitor exactly, without the overscan that stopped the "
                      "black flashes. Watch for black flashes or old wallpaper on clicks and menus. All never ticks it",
 }

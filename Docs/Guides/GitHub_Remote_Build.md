@@ -383,6 +383,29 @@ configure files remain in the run's `srpss-native_module_linux-failure-logs` art
 Compilation and GPU-free import establish the source/venv linked baseline. They do not establish native drawing,
 Linux desktop behavior, frozen product support or package installation; `Linux_Plan.md` §2 owns those gates.
 
+## The player's audio core
+
+`_srpss_audio_core` (`native/audio`) is the coming player's sound engine
+([design](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md)). It is a module of its own with two targets and one
+workflow, `.github/workflows/audio-module.yml`:
+
+```
+python tools/github_remote_build.py run --target audio_module --target audio_module_linux --branch BRANCH
+```
+
+- **Build Runner does not list it and no product carries it.** The targets live in `AUDIO_TARGETS`, apart from
+  `MODULE_TARGETS`, so the products, the installers and the gitpack never see them.
+- **It has no Qt.** The runner installs only ninja. `native/audio/build.py` compiles it on Windows (`windows-2025`, its
+  own C++ runtime built in) and Linux (Ubuntu 22.04), `native/audio/check.py --smp` loads and checks it there.
+- **Before it is placed,** `tools/audio_module_build.py` compares ABI and Python API with the built commit's sources,
+  the run's identity with GitHub, the checked file with the published one, and refuses a file that needs anything beyond
+  Windows' own kernel and `python3.dll`, or beyond glibc 2.35, libstdc++ and libgcc.
+- **It lands in** `release/audio_module/` and `release/linux/audio_module/`, with its licence texts and its manifest.
+  Reports are `build_evidence/<target>_build_<token>.log` and `<target>_check_<token>.json`.
+- **A Screensaver or Dashboard that contains the player is refused,** twice: from Nuitka's report
+  (`frozen_build_audit.refuse_player`, both Windows products and the Linux Dashboard) and by name on disk
+  (`build_layout.ps1`, both Dashboards).
+
 ## Limitations
 
 - GitHub builds pushed commits only. Uncommitted work needs a commit and push first (the operator's local build covers

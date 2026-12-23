@@ -11,6 +11,7 @@ evidence of a pass.
 
 - [Scope and status](#scope-and-status)
   - [0A.5 Dormancy: nothing costs anything when SMP is off](#0a5-dormancy-nothing-costs-anything-when-smp-is-off)
+  - [0A.5a The operator's sound and drives](#0a5a-the-operators-sound-and-drives)
   - [0A.6 Lifecycle contracts](#0a6-lifecycle-contracts)
   - [0A.7 Performance budgets](#0a7-performance-budgets)
   - [0A.8 Risks](#0a8-risks)
@@ -23,7 +24,8 @@ evidence of a pass.
 
 ## Scope and status
 
-[02 · Admission and milestones](02_ShittyMusicPlayer_Implementation_Plan.md) · Deferred
+[02 · Admission and milestones](02_ShittyMusicPlayer_Implementation_Plan.md) · Admitted 23 Dec 2026, waits for its
+[step](02_ShittyMusicPlayer_Implementation_Plan.md#0a3-phase-ladder-with-entry-and-exit-gates)
 
 Use the affected rows at each checkpoint. [M0](Reentry.md) identifies existing test entry points.
 The SMP-specific names in §11 are proposals. Never infer a pass from a planned harness or a source audit.
@@ -47,6 +49,44 @@ Prove at every milestone (`test_smp_cross_product_dormancy.py`) and record in th
   work](../Pause_Controls_and_Hidden_Work.md)); no toast, no HUD animation while parked.
 - SMP-only build: image-saver workers, wallpaper transitions, screen capture, monitor stagger, Reddit/Gmail/Steam
   families are never imported (payload reachability report at M9).
+
+### 0A.5a The operator's sound and drives
+
+Operator, 23 Dec 2026: "While working and testing my audio is not to be interrupted, hijacked or have anything coming
+out of my system unless I explicitly okay it at once off points and at all those points it must be soft sounds". And:
+"All work must not create I/O churn/waste and any that does should be pushed to D: and not an SSD drive. Library widget
+and features must be very gentle on SSDs but still get the job done."
+
+**Sound, while we work**
+
+- [ ] Every test, tool and measurement plays into **memory**: the core has an output that renders on a test clock. It is
+  the default everywhere outside the finished product.
+- [ ] No real output device is opened on the operator's machine, shared, exclusive or silent, without their yes for that
+  one run. The core refuses unless the caller names the run's consent; no test, script or agent can give it. The yes is
+  asked for with what will play, how loud and how long.
+- [ ] A run with consent is **soft**: a limiter behind everything holds it at -40 dBFS peak or less, it starts from
+  silence with a fade, and the system's and other programs' volume are never changed.
+- [ ] Exclusive output takes the device from everything else, so it needs a yes of its own that says so.
+- [ ] WSL is no way round it: WSLg's sound server plays on the Windows speakers. Linux tests start a server of their own
+  with a null output, or use the memory output.
+
+**Drives, while we work** (C:, F: and X: are SSDs; D: is a hard disk)
+
+- [ ] Test music, reference decodes, render output, databases and logs of the player's work go to
+  `D:/Temp/Scratch/SRPSS/audio_core/` and are removed when done. Core builds run on GitHub.
+- [ ] Reference files are generated or decoded into memory where they fit; nothing is written twice to be compared.
+
+**Drives, in the product**
+
+- [ ] Looking at the library reads folder entries, sizes and dates; a file is opened only when it is new or changed. No
+  watcher and no scan without a reason: the user asks, or a folder's own change notice.
+- [ ] Content hash, loudness and waveform peaks are taken from the samples of a song that is being played anyway. A pass
+  over a whole library for them runs only when the user starts it, one file at a time, and says what it will read.
+- [ ] Writes are gathered into one transaction. Position and play counts are written at pause, stop, track change and
+  exit, never on a timer while playing.
+- [ ] The artwork cache writes an image once, has a byte limit and never rewrites what is unchanged.
+- [ ] A test counts bytes: an hour of playing and an unchanged rescan of 50,000 tracks. Goal: under 1 MB written in the
+  hour, nothing written by the rescan.
 
 ### 0A.6 Lifecycle contracts
 

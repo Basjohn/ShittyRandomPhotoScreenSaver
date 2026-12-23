@@ -33,16 +33,16 @@ PATCH_TOP = 0.12
 #: A patch's height is its drive to this power, and at a full drive this many shell radii (a block is about 0.2 wide).
 PATCH_RISE = 0.80
 PATCH_HEIGHT = 0.60
-#: Every place has a light of its own beside its height (``zone_lights``): it swells and dims gently however fast the
-#: place moves, for light that flickers can harm the one who watches (operator, 22 Dec). A patch's goes by the hit's drive
-#: to this power, and spills this share of itself onto its neighbours, as far as this from its middle.
+#: Every place has a light of its own beside its height (``zone_lights``): each hit brightens it at once, and it lingers a
+#: little after the height has gone home. A patch's goes by the hit's drive to this power, and spills this share of itself
+#: onto its neighbours, as far as this from its middle.
 LIGHT_BY_STRENGTH = 1.5
 HIT_SPILL = 0.26
 HIT_REACH = 0.76
 #: The ball at rest is this bright and a patch lit in full this bright, in its own hue, brighter but never paler: pale is
 #: the voice's alone. Its rims take this much of that hue.
 REST_LIGHT = 0.70
-HIT_LIGHT = 2.10
+HIT_LIGHT = 2.70
 HIT_RIM = 0.85
 #: The voice's: about nine blocks, round, wider and higher as it sings louder.
 VOICE_REACH = (0.44, 0.52)
@@ -52,9 +52,9 @@ VOICE_HEIGHT = 0.60
 STRENGTH_WHOLE = 3.6
 STRENGTH_ROOM = 0.11
 #: A block is the voice's own between these heights of its place's hill, and is seen as such while its light comes from the
-#: first of these to the second.
+#: first of these to the second: a soft voice shows, too.
 VOICE_RIM = (0.30, 0.60)
-VOICE_SHOWN = (0.0, 0.38)
+VOICE_SHOWN = (0.0, 0.22)
 #: Its blocks stand as high as its hill, all of them (``MOUND_FOLLOW``), once the place itself stands this high.
 VOICE_WHOLE = (0.03, 0.14)
 #: A patch raised where the voice opens gives way as the voice's own hill rises to this drive, never at once.

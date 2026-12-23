@@ -37,6 +37,11 @@ _REQUIRED_MODULES = frozenset({
     "core.visualizer_engine.engine_worker",
 })
 
+#: The music player in development (``core/smp.py``): its package and its audio core are in no Screensaver and no
+#: Dashboard until it is released. ``core.smp`` is only the gate and may ship.
+PLAYER_PACKAGE = "smp"
+PLAYER_MODULE = "_srpss_audio_core"
+
 #: The one authority for the native core's bytes is the validated staging copy; the ignored build-tree copy Nuitka
 #: embeds is derived from it (``Get-SRPSSNativeCoreNuitkaArguments``) and must equal it.
 NATIVE_SIBLING = "release/native_module/_srpss_native_core.pyd"
@@ -166,6 +171,38 @@ def included_modules(report: Path) -> set[str]:
     return names
 
 
+def _is_player_path(path: str) -> bool:
+    parts = path.replace("\\", "/").removeprefix("${cwd}/").lower().split("/")
+    return parts[0] == PLAYER_PACKAGE or any(part.startswith(PLAYER_MODULE) for part in parts)
+
+
+def player_contents(report: Path) -> list[str]:
+    """Everything of the music player the report says a product contains: modules, libraries and data files, by name,
+    by where they come from and by where they go."""
+    found: set[str] = set()
+    with report.open("rb") as stream:
+        for _, element in ET.iterparse(stream, events=("start",)):
+            name = element.get("name") or ""
+            if element.tag == "module":
+                parts = name.split(".")
+                if parts[0] == PLAYER_PACKAGE or parts[-1].startswith(PLAYER_MODULE):
+                    found.add(name)
+            elif element.tag not in ("data_file", "included_dll", "included_extension"):
+                continue
+            paths = [element.get(key) or "" for key in ("source_path", "source", "dest_path")]
+            if element.tag == "data_file":
+                paths.append(name)
+            found.update(path for path in paths if path and _is_player_path(path))
+    return sorted(found)
+
+
+def refuse_player(report: Path) -> None:
+    """No Screensaver and no Dashboard is published with any of the music player in it."""
+    found = player_contents(report)
+    if found:
+        raise ValueError("the build contains the music player in development: " + ", ".join(found[:8]))
+
+
 def qt_gui_imports_on_qtcore_import(report: Path) -> tuple[set[str], dict[str, list[str]]]:
     """The QtCore-import triggers the report compiled, and the Qt modules other than QtCore each of them uses."""
     present: set[str] = set()
@@ -200,6 +237,7 @@ def verify_report(root: Path, report: Path, expected: str) -> dict[str, object]:
     fingerprint, file_count = source_fingerprint(root)
     if fingerprint[:20] != expected:
         raise ValueError("The source changed while Nuitka was compiling; refusing publication")
+    refuse_player(report)
     present = included_modules(report)
     absent = sorted(_REQUIRED_MODULES - present)
     if absent:

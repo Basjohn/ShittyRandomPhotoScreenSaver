@@ -133,9 +133,8 @@ _BODY_CURVE = ((3.0, 0.0), (6.0, 0.08), (8.5, 0.335), (11.0, 0.72), (14.0, 0.79)
 # the target architecture.
 _SPHERE_ROTATION_ATTACK_S = 0.040
 _SPHERE_ROTATION_RELEASE_S = 0.34
-# Its light comes and goes gently, as every light does; its travel is what follows the music.
-_TRACER_ATTACK_S = 0.16
-_TRACER_RELEASE_S = 0.80
+_TRACER_ATTACK_S = 0.08
+_TRACER_RELEASE_S = 0.50
 _TRACER_EVENT_DEBOUNCE_S = 0.090
 # The travel one event queues (radians round the ball, as the viewer sees it) and the most that waits: a lap takes four
 # to five seconds of loud music. Every hit speeds it up and it slows between them, down to this share of its speed; it
@@ -207,12 +206,15 @@ _ZONE_STEP = 0.17
 # (0.45 here: half of any hit in the first frame, and twice the jerk).
 _HIT_FIRST = 0.46
 _HIT_MOST = 0.17
-# The lights are the slow half of a reaction (operator, 22 Dec: "Light changes need to be generally gentle but still
-# reactive"; a light that flickers can harm the one who watches, ``tools/visualizer_replay/light_flicker.py``). A place's
-# light swells in two stages of this long each, so it eases in and out of its rise and is whole about a quarter of a second
-# after the hit, and dims over this long. The height answers the hit itself, in its first frame.
-_LIGHT_SWELL_S = 0.075
-_LIGHT_DIMS_S = 0.75
+# A place's light answers its hit with it: it swells in two stages of this long each, so it is nearly whole after some 45 ms
+# and never there in one frame, and dims over this long, so the next hit there finds it low enough to be seen. What a hit
+# adds is a share of what the place still lacks (``_light_from``): one struck again while it glows brightens too. (At six
+# times and three times as long, 22 Dec, the hits no longer lit their blocks.) The voice's, white, the brightest and the
+# inner glow's too, comes a little softer and holds longer: it breathes with the syllables and never blinks.
+_LIGHT_SWELL_S = 0.012
+_LIGHT_DIMS_S = 0.28
+_VOICE_LIGHT_SWELL_S = 0.028
+_VOICE_LIGHT_DIMS_S = 0.45
 # A patch struck again while it still stands out answers with its light and this small push from where it has sunk to: it
 # goes on falling between its hits, and never stands still out there.
 _AGAIN_PUSH = 0.10
@@ -658,6 +660,7 @@ class SphereFrameRuntime(RetirableFrameRuntime):
         self._bands: tuple[int, ...] = ()
         self._patch_struck = [-1.0e9] * SHELL_ZONES
         self._light_targets = [0.0] * ZONE_COUNT
+        self._light_from = [0.0] * SHELL_ZONES
         self._light_swells = [0.0] * ZONE_COUNT
         self._zone_lights = [0.0] * ZONE_COUNT
         many, few = _NARROW
@@ -784,6 +787,7 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             best = max((zone for zone in zones if zone not in taken), key=lambda zone: (worth[zone], -zone))
             taken.append(best)
             self._patch_struck[best] = now
+            self._light_from[best] = self._zone_lights[best]
             for zone, near_it in _NEIGHBOURS[best]:
                 if zone in worth:
                     worth[zone] -= _CROWD_SAY * near_it
@@ -822,9 +826,10 @@ class SphereFrameRuntime(RetirableFrameRuntime):
         so it neither starts nor stops at once."""
         if dt <= 0.0:
             return
-        step = 1.0 - math.exp(-dt / _LIGHT_SWELL_S)
+        hit, sung = 1.0 - math.exp(-dt / _LIGHT_SWELL_S), 1.0 - math.exp(-dt / _VOICE_LIGHT_SWELL_S)
         swells, lights = self._light_swells, self._zone_lights
         for zone, target in enumerate(self._light_targets):
+            step = hit if zone < SHELL_ZONES else sung
             swell = swells[zone] = swells[zone] + step * (target - swells[zone])
             light = lights[zone] + step * (swell - lights[zone])
             lights[zone] = light if light > 1.0e-5 or target > 0.0 else 0.0
@@ -903,10 +908,11 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             self._section_targets[zone] = max(self._section_targets[zone], high)
 
     def _strike(self, zone: int, amplitude: float, most: float) -> None:
-        """A hit on a patch: all of its light, and its height up to ``most``."""
+        """A hit on a patch: its light, more of it than was there, and its height up to ``most``."""
         if amplitude >= _PACKET_MIN_AMPLITUDE:
             high = _soft_top(amplitude)
-            self._light_targets[zone] = max(self._light_targets[zone], high ** LIGHT_BY_STRENGTH)
+            glowed = self._light_from[zone]
+            self._light_targets[zone] = max(self._light_targets[zone], glowed + (1.0 - glowed) * high ** LIGHT_BY_STRENGTH)
             self._section_targets[zone] = max(self._section_targets[zone], min(high, most))
 
     def _move_lanes(self, *, now: float, reward: float, sung: float, vocal_response: float) -> None:
@@ -1232,6 +1238,7 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             self._section_targets = [0.0] * SECTION_COUNT
             self._section_drives = [0.0] * SECTION_COUNT
             self._light_targets = [0.0] * ZONE_COUNT
+            self._light_from = [0.0] * SHELL_ZONES
             self._light_swells = [0.0] * ZONE_COUNT
             self._zone_lights = [0.0] * ZONE_COUNT
             self._section_velocities = [0.0] * SECTION_COUNT
@@ -1366,8 +1373,9 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             self._section_targets = [
                 0.0 if target < 1.0e-5 else target * (leaves if lane == VOWEL and zone != singing else kept[lane])
                 for zone, (target, lane) in enumerate(zip(self._section_targets, ZONE_LANES))]
-            dims = math.exp(-dt / _LIGHT_DIMS_S)
-            self._light_targets = [0.0 if target < 1.0e-5 else target * dims for target in self._light_targets]
+            dims, sung_dims = math.exp(-dt / _LIGHT_DIMS_S), math.exp(-dt / _VOICE_LIGHT_DIMS_S)
+            self._light_targets = [0.0 if target < 1.0e-5 else target * (dims if zone < SHELL_ZONES else sung_dims)
+                                   for zone, target in enumerate(self._light_targets)]
 
         if not active:
             self._bass_fast = self._bass_slow = 0.0
@@ -1751,7 +1759,7 @@ class SphereFrameRuntime(RetirableFrameRuntime):
         else:
             self._section_drives = list(targets)
             self._section_velocities = [0.0] * SECTION_COUNT
-        self._ease_lights(dt)                   # whatever the setting: no light may flicker
+        self._ease_lights(dt)
 
         authored_time = max(0.0, now - self._started_at)
         section_tuple = self._eased_at_the_outline()

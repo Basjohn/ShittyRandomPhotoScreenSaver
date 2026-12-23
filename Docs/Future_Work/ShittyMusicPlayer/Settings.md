@@ -16,7 +16,8 @@ keeps the Appearance Theme and skins from owning player state. All boxes are fut
 ## Scope and status
 
 [02 · Admission and milestones](02_ShittyMusicPlayer_Implementation_Plan.md) · [Proof and budgets](Verification.md) ·
-Deferred
+Admitted 23 Dec 2026, waits for its
+[step](02_ShittyMusicPlayer_Implementation_Plan.md#0a3-phase-ladder-with-entry-and-exit-gates)
 
 [Recheck shared Settings](Reentry.md) first. [Workspace](Workspace.md) introduces a single Library pill at M1. Extend
 only the admitted controls at each phase. The Appearance Theme and [skin](05_Theme_Skin_Studio.md) never own player

@@ -216,7 +216,7 @@ layout(std140, binding = 18) uniform Sheets {
     vec4 u_sun;         // the way the light travels
     vec4 u_sheet[3];    // centre x, height, centre z, half side
     vec4 u_stops;       // how much of a sheet each is; w: the light one stops
-    vec4 u_read;        // texels an edge widens a unit of height, the widest, taps, the floor's half side
+    vec4 u_read;        // texels an edge widens a unit of height, the widest, free, the floor's half side
 };
 """
 SHEETS_VERT = """#version 440
@@ -247,7 +247,7 @@ void main()
     vec3 world = vec3((vUv.x * 2.0 - 1.0) * u_read.w, 0.0, (vUv.y * 2.0 - 1.0) * u_read.w);
     float blur;
     float left = lightSheetsLeft(u_map, lightPlace(u_light, world).xy, u_read.x, u_read.y, u_stops.w, u_sun.w,
-                                 int(u_read.z), blur);
+                                 blur);
     colour = vec4(left, blur, 0.0, 1.0);
 }
 """
@@ -708,7 +708,7 @@ def round_through(bench: Bench) -> dict:
             place[0, 3] += 0.31 * breathe
         facts.setdefault("texel", fit.texel)
         return {"u_light": _flat(place), "u_sun": [*sun.tolist(), layers], "u_sheet": sheets, "u_stops": stops,
-                "u_read": [spread, softest, 16.0, half]}
+                "u_read": [spread, softest, 0.0, half]}
 
     def line(array, z: float):
         # vUv is y up; the readback's rows come top first.
