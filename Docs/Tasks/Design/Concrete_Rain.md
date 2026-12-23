@@ -156,7 +156,10 @@ operator's bar for it (22 Dec):
   songs the windows stand above .90 of their top for 0 to 11 % of the time and never above .95. What a window throws
   goes with it: the wall round it, its column in the water, the alley's glow. At the top the picture shows 1.42 times
   the light at the corner and 1.44 in the alley, 1.17 to 1.21 in the other windows (the one beside the alley's door,
-  nearly white already, 1.07), and 1.00 on lamps, road and water. Who stands in a window stays as dark.
+  nearly white already, 1.07), and 1.00 on lamps, road and water. Who stands in a window stays as dark. While a song
+  plays the main window moves by 10 to 19 % within two seconds (the median of each song; a tenth of the time by 15 to
+  28 %): the rest of the two fifths lies between silence and a voice. More of it at once would need a faster fall
+  (`WINDOW_FOLLOW`, .40 s).
 - **Nothing stands at its top.** In the alley's loudest passage the middle of the picture is 1.7 times as light as at
   rest. Of what is added there, 76 % is falling rain lit by the lamp, 20 % the haze that comes with it, 5 % sparks; the
   lamp itself adds nothing and no pixel of it is at the display's top, so a spark still doubles its core.
@@ -195,6 +198,11 @@ offscreen tests beside it):**
   the corner 1.91 and 2.30 at rest, 2.62 and 2.37 in the loudest passage; the alley 1.85 and 1.86, 2.29 and 2.40.
   The lower pass of each is the table's figure; the corner's other pass is .25 to .4 dearer, in the water or the
   falling rain by turns, most likely the shared card. Not repeated on an idle one.
+
+  With the operator's four corrections (sparks, windows, waves, leaves; 23 Dec, same tool, back to back with main's
+  code, other work holding the card at 40 to 85 %, so every figure is dearer than the table's and only the difference
+  counts): the corner 4.4 and 4.6 ms at rest against main's 5.0, 5.6 and 5.7 in the loudest passage against 5.7; the
+  alley 2.4 against 2.4, 3.0 and 2.7 against 2.7 and 2.9. No added cost is seen; under .3 ms would not be.
 
 - **A step of the street on top of that frame** (32 rows at 4K, median, one in twenty, most): the corner 4.2, 7.0 and
   8.5 ms, the alley 2.3, 4.5 and 5.8. In the alley half the rows cost .64 of a step; in the corner .84: most likely a
@@ -337,8 +345,8 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
      picture is the approved one.
   2. **The first compile takes a driver 32 s** (22 Dec, cold cache), 16 s each for `street.comp` and `mirror.comp`:
      marching and materials in passes of their own. Preparing shaders ahead, with a visible step, is
-     [planned](../QoL.md) on top of it; the shader file that only grows ([side defect](../SideDefects.md)) is cured with
-     it.
+     [planned](../QoL.md) on top of it. It delays the first picture and freezes nothing since ABI 88
+     ([R-312](../../Historical_Bugs/R-312_A_Layout_Load_During_A_Heavy_Compile_Froze_Or_Ended_The_Saver.md)).
 - [ ] 6c. **The alley** (Preset 2), same bar, `[~]`. **The operator, 22 Dec:** first "quite a bit of oversharpening ...
       aggressive lights where slightly softer ones would do. Remember it's a dark oppressive scene not a disco"; then
       "some of our areas are genuinely better than the mock now but continue until you are satisfied that our overall
@@ -434,7 +442,11 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
     save only .7 ms of that and take twice the time, so the step is as it was. Most of a step does not depend on its
     rows, likely a few rays that march very long; that is for [6e](#order-of-work), which changes that text anyway. Not
     checked: the frame rate live.
-  - Left: the operator's own eyes on a build, the live check, and [what the audit left
+  - **The operator's live test** (23 Dec): "Waves and splashes are very good", and six corrections, all built `[~]`: the
+    view that turned dark (6d), softer sparks, waves with a line of their own and leaves that pass (each above), and the
+    [windows that follow the voice](#what-the-music-does). Evidence: `live_faults/20261223_turned_camera`,
+    `music/20261223_samesea_b`.
+  - Left: the operator's own eyes on those, the live check, and [what the audit left
     open](Concrete_Rain_Handover.md#left-open).
 - [ ] 7. **All round and above**, then more presets (neon side street, blue hour), the live check. Registration,
   Settings, Studio and two presets (Amber Night, Back Alley) are in.

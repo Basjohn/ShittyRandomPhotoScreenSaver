@@ -17,15 +17,16 @@ measured.
   - [Before the first change](#before-the-first-change)
   - [1. The 73 seconds of building](#1-the-73-seconds-of-building)
   - [2. The first compile](#2-the-first-compile)
-  - [3. The shader file that only grows](#3-the-shader-file-that-only-grows)
 - [The lab](#the-lab)
 - [Traps](#traps)
 - [Left open](#left-open)
 
 ## Where it stands
 
-- 6g (the first live run's faults) is in main since `93c97ef78`. The lead and the Visual Auditor passed it on films; the
-  operator had not seen it live when this was written. Corrections he asks for go to 6g's builder, 6e to a new one.
+- 6g (the first live run's faults) is in main since `93c97ef78`. The operator tried it live the same day: "Waves and
+  splashes are very good", with six corrections. Two are the view that turned dark ([a moving view](#a-moving-view));
+  the other four came after it, each a commit of its own: softer sparks, windows that follow the voice, waves with a
+  line of their own at the corner, leaves that pass. He has not seen those yet.
 - **Approved, and not to be touched by 6e:** the finished still picture of both streets (`references/Concrete Rain
   Approved`, `READ ME.txt` first), the splashes as a whole, the lamps' steady light, the drizzle at rest, the crossing's
   wear, both windows.
@@ -178,14 +179,13 @@ It comes first (lead, 23 Dec): most likely what the operator saw as 61 to 78 fra
 
 ### 2. The first compile
 
+It comes second (lead, 23 Dec): the two big compiles freeze nothing any more, they only delay the first picture, by some
+40 s ([R-312](../../Historical_Bugs/R-312_A_Layout_Load_During_A_Heavy_Compile_Froze_Or_Ended_The_Saver.md)).
+
 On a cold cache a driver takes 16 s each for `street.comp` and `mirror.comp`, the water 2.9 s (22 Dec, the corner:
 `native_lab.py --cold street.comp`). It runs in the background and the old picture plays on; a still waits for it
 (`native_capture.py`, `CAPTURE_FRAMES`).
 
-- **A second reason to split them** (lead, 23 Dec): once the card is busy the driver compiles a heavy shader again, on a
-  thread of its own, and `vkDestroyDevice` waits for it. A layout loaded over the corner on a busy card held the saver
-  for 8 to 16 s that way. The native core now keeps the device for the next window; shorter shaders make that wait
-  short.
 - **Known:** without the materials (`stuffAt`) it is 8 s, not 18. Without the near or the far shapes, the air, the noise
   or two of the three bounces it stays at 15 to 19 s. Loops kept from being laid out flat change nothing or make it
   worse, but for the one in `normalAt`, which has to stay as it is.
@@ -197,15 +197,6 @@ On a cold cache a driver takes 16 s each for `street.comp` and `mirror.comp`, th
 - Time each cut with `--cold` before you build the whole. Limits: 128 passes, 12 targets, 16 storage images, 8 storage
   bindings in one compute entry (the street uses 5).
 - [Shaders that prepare themselves](../QoL.md) come after this: one shader is the smallest piece that can be stopped.
-
-### 3. The shader file that only grows
-
-[The side defect](../SideDefects.md) has the figures. The core's `srpss_core_vulkan` and Qt Quick's `qqpc_vulkan` load
-all they held, add to it and are written whole at every close (`native/core/src/job_service.cpp` `tearDown`,
-`pipeline_cache.cpp`). Cure: a new file when the core or the shader packs change, the old one deleted, and no write when
-nothing new was compiled. Only SRPSS's own files; the driver's store holds other apps' shaders and is never touched
-("Don't mess with my other app shaders", operator, 23 Dec). Tests: `tests/test_native_core_pipeline_cache.py`; what went
-wrong there before: [R-268](../../Historical_Bugs/R-268_Qt_Quick_Vulkan_Pipeline_Cache_Never_Written.md).
 
 ## The lab
 
