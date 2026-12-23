@@ -40,6 +40,8 @@ class EditorController(QObject):
     # lost window, a failure, a programmatic close) never asks.
     INTERACTIVE_CLOSES: ClassVar[frozenset[str]] = frozenset(
         {"close button", "escape", "title bar close", "window close (X / Alt+F4)"})
+    #: Whether its chrome wears the Settings theme in use, and changes with it.
+    FOLLOWS_SETTINGS_THEME: ClassVar[bool] = True
 
     @classmethod
     def active(cls) -> "EditorController | None":

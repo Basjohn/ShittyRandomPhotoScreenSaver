@@ -54,22 +54,3 @@ def test_no_back_to_back_duplicate_qml_property_assignments() -> None:
             current = (match.group(1), match.group(2))
             assert current != previous, f"{path.name}:{line_no}: repeated QML property {current[0]}"
             previous = current
-
-
-def test_general_material_selectors_precede_contiguous_slider_group() -> None:
-    page = (ROOT / "ui" / "tabs" / "widgets_tab_defaults.py").read_text("utf-8")
-    header = page.index('style_overrides_layout, "Header Surface:"')
-    media = page.index('style_overrides_layout, "Media Bar Surface:"')
-    slider_names = ("header_surface", "media_controls", "settings", "widget")
-    positions = [page.index(f'add_material_opacity_slider("{name}",', media) for name in slider_names]
-    assert header < media < positions[0] < positions[1] < positions[2] < positions[3]
-    # No other row or unrelated control gets inserted between these sliders.
-    block = page[positions[0]: positions[-1] + len('add_material_opacity_slider("widget", "Widget Opacity:")')]
-    assert block.count("add_material_opacity_slider(") == 4
-    assert "add_aligned_row(" not in block
-    assert "style_overrides_layout.add" not in block
-    # Identical alignment and ranges for all four are owned by the helper.
-    helper = page[page.index("    def add_material_opacity_slider("):page.index("    media_material_row", page.index("    def add_material_opacity_slider("))]
-    assert "label_width=label_width" in helper
-    assert "slider.setRange(-100, 100)" in helper
-    assert 'slider.valueChanged.connect(lambda _value, owner=tab: owner._save_settings())' in helper

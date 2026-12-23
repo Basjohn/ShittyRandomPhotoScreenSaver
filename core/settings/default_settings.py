@@ -375,7 +375,6 @@ DEFAULT_SETTINGS = {'accessibility': {'dimming': {'enabled': True, 'opacity': 15
                                  'defaults:appearance': False,
                                  'defaults:cache': False,
                                  'defaults:layout': False,
-                                 'defaults:style_overrides': False,
                                  'feeds:custom': False,
                                  'feeds:custom_1': False,
                                  'feeds:custom_1_appearance': False,

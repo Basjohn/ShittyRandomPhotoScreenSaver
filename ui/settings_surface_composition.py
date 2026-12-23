@@ -92,6 +92,13 @@ DISABLED_ACTION_TEXT_STACKS = tuple((*parent, "control.button.surface") for pare
 DISABLED_TEXT_FLOOR = 3.0
 
 
+def readable_disabled_ink(ink: Rgba, surface: Rgba) -> Rgba:
+    """What a disabled menu row's text is drawn in, in Settings' menus, the tray's and the saver's: ``ink`` where it holds
+    the floor above on the menu's ``surface``, else the faintest of its colour that does. The surface counts as solid:
+    against a picture shining through, the floor would ask for the ink of a row that can be used."""
+    return _correct_ink(ink, [(Rgba(surface.r, surface.g, surface.b), DISABLED_TEXT_FLOOR)])
+
+
 def _state_inks(raw, colors, native):
     locations = defaultdict(list)
     for state, stack in CONTROL_STATE_TEXT_STACKS:

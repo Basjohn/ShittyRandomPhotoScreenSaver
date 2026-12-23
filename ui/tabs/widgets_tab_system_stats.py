@@ -71,9 +71,7 @@ def build_system_stats_ui(tab: "WidgetsTab", layout: QVBoxLayout) -> QWidget:
         ),
         defer_initial_visibility=True,
     )
-    sampling_row, _sampling_label = add_aligned_row(
-        sampling_controls, "Update Interval:", label_width=140
-    )
+    sampling_row, _sampling_label = add_aligned_row(sampling_controls, "Update Interval:")
     tab.system_stats_sample_interval_seconds = QSpinBox()
     tab.system_stats_sample_interval_seconds.setRange(10, 3600)
     tab.system_stats_sample_interval_seconds.setSuffix(" sec")
@@ -126,7 +124,7 @@ def build_system_stats_ui(tab: "WidgetsTab", layout: QVBoxLayout) -> QWidget:
     )
 
     def aligned_row(label: str) -> QHBoxLayout:
-        row, _label = add_aligned_row(layout_controls, label, label_width=140)
+        row, _label = add_aligned_row(layout_controls, label)
         return row
 
     position_row = aligned_row("Position:")

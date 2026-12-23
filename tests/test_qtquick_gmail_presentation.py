@@ -9,10 +9,11 @@ from types import SimpleNamespace
 
 import pytest
 from core.settings.default_contract import require_canonical_default
-from PySide6.QtCore import QObject, QUrl
+from tests._invisible_windows import keep_off_screen  # real but never on screen
+from PySide6.QtCore import QObject, QSize, QUrl
 from PySide6.QtGui import QColor
 from PySide6.QtQml import QQmlComponent, QQmlEngine
-from PySide6.QtQuick import QQuickItem
+from PySide6.QtQuick import QQuickItem, QQuickWindow
 
 from core.gmail.gmail_client import EmailMetadata
 from core.gmail.gmail_backend import GmailBackendMode
@@ -795,6 +796,42 @@ def test_real_gmail_runtime_drives_registered_scene_host_actions_and_state_in_pl
 
     assert presentation is not None
     assert service.is_retired() is True
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("ink", [(24, 30, 12, 255), (240, 236, 250, 255)])
+def test_the_archive_sign_is_drawn_in_the_menus_ink(qt_app, qtbot, ink) -> None:
+    config = replace(_config(), action_popup_text_color=ink)
+    model = GmailPresentationModel(config, _style(config))
+    model.activate()
+    model.on_gmail_runtime_snapshot(_snapshot(1, (_email("one"),), unread=1))
+    engine, component, item = _create_qml_item(model)
+    window = QQuickWindow()
+    try:
+        window.resize(640, 380)
+        item.setParentItem(window.contentItem())
+        for name, value in (("Identity", "one"), ("MessageId", "one"), ("Unread", True), ("ArchiveSupported", True)):
+            item.setProperty(f"activeAction{name}", value)
+        keep_off_screen(window)
+        window.show()
+        qtbot.waitUntil(window.isExposed)
+        icon = _find_visual_item(item, "gmailActionIcon_archive")
+        assert model.actionPopupTextColor.getRgb() == ink and icon.isVisible()
+        row = icon.parentItem()                             # an item grabbed itself comes without its own effect
+        shot = row.grabToImage(QSize(round(row.width() * 4), round(row.height() * 4)))
+        with qtbot.waitSignal(shot.ready):
+            pass
+        picture = shot.image()
+        across, down = range(round(icon.x() * 4), round((icon.x() + icon.width()) * 4)), range(picture.height())
+        drawn = [colour for x in across for y in down if (colour := picture.pixelColor(x, y)).alpha() > 200]
+        assert len(drawn) > 10
+        assert all(abs(part - wanted) < 20 for colour in drawn for part, wanted in zip(colour.getRgb()[:3], ink))
+    finally:
+        window.hide()
+        item.setParentItem(None)
+        item.deleteLater()
+        window.deleteLater()
+        qt_app.processEvents()
 
 
 @pytest.mark.qt

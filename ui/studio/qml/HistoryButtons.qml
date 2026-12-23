@@ -14,10 +14,10 @@ Row {
         Accessible.ignored: !studio.dirty
         Accessible.name: studio.modifiedText
     }
-    StudioButton { icon: "undo"; iconSize: 18; width: 36; enabledState: studio.canUndo
+    StudioButton { objectName: "undoButton"; icon: "undo"; iconSize: 18; width: 36; enabledState: studio.canUndo
                    tip: studio.canUndo ? "Undo " + studio.undoText + " (Ctrl+Z)" : "Nothing to undo"
                    onClicked: studio.undo() }
-    StudioButton { icon: "redo"; iconSize: 18; width: 36; enabledState: studio.canRedo
+    StudioButton { objectName: "redoButton"; icon: "redo"; iconSize: 18; width: 36; enabledState: studio.canRedo
                    tip: studio.canRedo ? "Redo " + studio.redoText + " (Ctrl+Y)" : "Nothing to redo"
                    onClicked: studio.redo() }
     StudioButton { icon: "reset"; iconSize: 18; width: 36; enabledState: studio.dirty

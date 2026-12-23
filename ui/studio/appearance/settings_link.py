@@ -27,7 +27,7 @@ def open_theme_studio(page, *, surface_factory=None, presence=None, make_link=No
     from ui.studio.appearance.own_styles import own_styles
     from ui.studio.appearance.theme_files import ThemeFiles
     from ui.studio.settings_entry import open_from_settings, settings_anchor, settings_motion, settings_presence
-    from ui.studio.theme import studio_theme
+    from ui.studio.theme import fixed_settings_theme, fixed_studio_theme
 
     active = AppearanceController.active()
     if active is not None:
@@ -38,12 +38,13 @@ def open_theme_studio(page, *, surface_factory=None, presence=None, make_link=No
         from ui.studio.appearance.surface import AppearanceWindowSurface
 
         anchor = settings_anchor(page)
-        surface_factory = lambda controller: AppearanceWindowSurface(controller, anchor=anchor)  # noqa: E731
+        surface_factory = lambda controller: AppearanceWindowSurface(                      # noqa: E731
+            controller, anchor=anchor, theme=fixed_settings_theme())
     theme = resolve_stored_appearance(settings).theme
     controller = AppearanceController(
         theme, presence or settings_presence(page, refresh=page.follow_catalogue), surface_factory, files=ThemeFiles(page),
         styles=own_styles(settings.get("widgets"), settings.get("ui")),
-        make_link=make_link or (lambda: preview_link_for(settings)), theme_provider=studio_theme,
+        make_link=make_link or (lambda: preview_link_for(settings)), theme_provider=fixed_studio_theme,
         motion=settings_motion(settings))
     return open_from_settings(page, controller)
 

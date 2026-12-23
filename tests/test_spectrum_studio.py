@@ -868,7 +868,8 @@ def test_a_failed_reanalysis_shows_a_notice_keeps_the_preview_and_retry_lands(qt
     assert "worker exited" in bridge.message
     from PySide6.QtCore import QObject
     button = surface.host.root.findChild(QObject, "noticeAction")
-    assert button is not None and button.property("visible") and button.property("text") == "Retry"
+    assert button is not None and _pump_until(surface, lambda: button.property("visible"))       # it fades in
+    assert button.property("text") == "Retry"
     assert frame_digest(controller.last_frame) == before            # the previous answers stay on screen
     calls = len(adapter.loader.calls)
     surface.pump(5)

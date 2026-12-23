@@ -4,8 +4,8 @@ The first Studio open in a process imported the Studio's modules and its mode's 
 derived its chrome theme, while the user waited (1.0-1.4 s of the open inside the saver's Settings session). The
 Settings dialog runs ``studio_warm_up_steps`` from its idle queue after it is shown (``ui/settings_dialog.py``), one
 short step per idle slice; nothing runs in a saver run without Settings. Each step does what the open would have done
-first, the same way: it imports one module (a module already imported costs nothing) or derives the chrome theme once
-(``ui/studio/theme.py`` keeps its last derivation). Nothing user-visible changes; the open only stops waiting.
+first, the same way: it imports one module (a module already imported costs nothing) or derives a chrome theme once
+(``ui/studio/theme.py`` keeps its last two derivations). Nothing user-visible changes; the open only stops waiting.
 
 The modules are the Studio's shared ones, leaves first so each step imports little more than one module's own body
 (the native viewport's route and capture modules are steps of their own), and every mode's open path (each adapter
@@ -83,6 +83,13 @@ def _derive_theme() -> bool:
     return False
 
 
+def _derive_fixed_theme() -> bool:
+    """The Theme Studio's own."""
+    from ui.studio.theme import fixed_studio_theme
+    fixed_studio_theme()
+    return False
+
+
 def studio_warm_up_steps(mode_id: object) -> list[Callable[[], bool]]:
     """The idle steps that prepare the first Studio open of ``mode_id`` (the stored Visualizer mode).
 
@@ -92,7 +99,7 @@ def studio_warm_up_steps(mode_id: object) -> list[Callable[[], bool]]:
 
     steps = [_import_step(name) for name in STUDIO_OPEN_MODULES]
     steps.append(_adapter_step(str(mode_id)))
-    steps.append(_derive_theme)
+    steps += [_derive_theme, _derive_fixed_theme]
     return steps
 
 

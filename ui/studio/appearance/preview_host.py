@@ -386,10 +386,14 @@ def main(argv: list[str]) -> int:
     from rendering.quick import bootstrap
 
     bootstrap.configure_quick_graphics(reason="theme-preview", backend=str(start["backend"]))
+    from PySide6.QtCore import Qt
     from PySide6.QtWidgets import QApplication
 
     app = QApplication([sys.argv[0]])
     app.setQuitOnLastWindowClosed(False)
+    # Windows' unrolling effect draws a popup in a second window, which shows although the popup itself is kept off screen.
+    for effect in (Qt.UIEffect.UI_AnimateTooltip, Qt.UIEffect.UI_FadeTooltip, Qt.UIEffect.UI_AnimateCombo):
+        app.setEffectEnabled(effect, False)
     bootstrap.start_quick_backend()
     core = bootstrap.native_core()
     if core is not None:

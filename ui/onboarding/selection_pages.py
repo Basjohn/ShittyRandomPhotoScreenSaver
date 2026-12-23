@@ -7,7 +7,7 @@ from functools import lru_cache
 
 from PySide6.QtCore import QRectF, QSignalBlocker, QSize, QSizeF, Signal, Qt
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPixmap
-from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QListWidget, QListWidgetItem, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QSizePolicy, QVBoxLayout, QWidget
 
 from ui.widgets.continuous_border import OutlinedListWidget
 from core.settings.capability_activation import (
@@ -15,6 +15,7 @@ from core.settings.capability_activation import (
     normalize_transition_capability_state, normalize_widget_capability_state,
     set_transition_activated, set_widget_family_activated,
 )
+from core.settings.context_menu_rows import CONTEXT_MENU_SECTIONS
 from core.settings.visualizer_mode_registry import (iter_visualizer_mode_descriptors,
     iter_all_visualizer_mode_descriptors, is_mode_active, mode_unmet_reason, resolve_admissible_enabled_modes,
     resolve_effective_mode)
@@ -579,15 +580,8 @@ class TransitionsPage(Page):
 
 # The saver's right-click menu (rendering/quick/context_menu.py) and its keys
 # (rendering/runtime_input.py), in the order people reach for them.
-CONTEXT_MENU_SUMMARY = (
-    ("Images", "Previous or next image, or save the one on screen to your collection."),
-    ("Change Transition", "Pick one effect or Random."),
-    ("Change Visualizer", "Switch the music Visualizer mode."),
-    ("Edit Widget Layout", "Drag widgets anywhere, then Save Widget Layout."),
-    ("Background Dimming", "Darken the picture behind your widgets."),
-    ("Interaction Mode", "Keep widgets clickable without holding Ctrl."),
-    ("Settings / Exit Screensaver", "Everything else, or leave."),
-)
+#: The menu's own rows, each with what it does: a list of its own here had lost Pause.
+CONTEXT_MENU_SUMMARY = tuple((row.label, row.does) for section in CONTEXT_MENU_SECTIONS for row in section)
 KEY_SUMMARY = (
     ("Z / X", "Previous / next image"),
     ("C", "Cycle transition"),
@@ -600,26 +594,37 @@ KEY_SUMMARY = (
 )
 
 
+class _ThemeLine(QWidget):
+    """A rule in the page's border colour, read at each paint: the theme can change on an earlier step."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.setFixedHeight(2)
+
+    def paintEvent(self, _event) -> None:
+        from ui.settings_theme_runtime import get_active_settings_theme
+
+        QPainter(self).fillRect(self.rect(), QColor(*get_active_settings_theme().color("panel.border").as_tuple()))
+
+
 def _controls_summary() -> QWidget:
-    from PySide6.QtWidgets import QFrame, QGridLayout
+    from PySide6.QtWidgets import QGridLayout
     box = QWidget()
-    layout = QVBoxLayout(box); layout.setContentsMargins(0, 8, 0, 0); layout.setSpacing(10)
-    line = QFrame(); line.setObjectName("controlsSeparator"); line.setFixedHeight(2)
-    from ui.settings_theme_runtime import get_active_settings_theme
-    red, green, blue, alpha = get_active_settings_theme().color("panel.border").as_tuple()
-    line.setStyleSheet(f"QFrame#controlsSeparator {{ background: rgba({red}, {green}, {blue}, {alpha}); border: none; }}")
+    layout = QVBoxLayout(box); layout.setContentsMargins(0, 2, 0, 0); layout.setSpacing(6)
+    line = _ThemeLine()
     layout.addWidget(line)
     layout.addWidget(text_label("Controls", heading=True))
     layout.addWidget(text_label("Right-click the screensaver for its menu (hold Ctrl first when Interaction is off). It is the quickest way to change anything while it runs."))
     columns = QHBoxLayout(); columns.setSpacing(28)
     for title, rows in (("RIGHT-CLICK MENU", CONTEXT_MENU_SUMMARY), ("KEYS", KEY_SUMMARY)):
         column = QVBoxLayout(); column.setSpacing(6)
-        column.addWidget(text_label(title))
-        grid = QGridLayout(); grid.setHorizontalSpacing(14); grid.setVerticalSpacing(4)
+        heading = QLabel(title)
+        shared_styles.apply_shared_label_style(heading, "LIST_HEADING_STYLE")
+        column.addWidget(heading)
+        grid = QGridLayout(); grid.setHorizontalSpacing(14); grid.setVerticalSpacing(0)
         for row, (name, detail) in enumerate(rows):
             name_label = text_label(name)
             name_label.setWordWrap(False)  # shortcut names stay on one line
-            font = name_label.font(); font.setBold(True); name_label.setFont(font)
             grid.addWidget(name_label, row, 0, Qt.AlignmentFlag.AlignTop)
             grid.addWidget(text_label(detail), row, 1, Qt.AlignmentFlag.AlignTop)
         grid.setColumnStretch(1, 1)
@@ -629,23 +634,25 @@ def _controls_summary() -> QWidget:
     return box
 
 
-# A capture of the saver's own right-click menu from the immutable onboarding QRC, shown at its
-# true logical size: 2x source pixels, so it stays sharp at any display scale.
-_EDIT_MENU_CAPTURE = "onboarding/context_menu_edit.png"
-_EDIT_MENU_SIZE = QSize(344, 108)
-
-
 def _edit_layout_hint() -> QWidget:
-    """The menu rows around Edit Widget Layout, highlighted as hovering shows it."""
+    """The right-click menu's own rows about the layout, in the theme in use, with Edit Widget Layout lit."""
+    from rendering.quick.context_menu import build_quick_context_menu_entries
+    from ui.widgets.context_menu_preview import ContextMenuPreview
+
     box = QWidget()
     layout = QVBoxLayout(box); layout.setContentsMargins(0, 0, 0, 0); layout.setSpacing(4)
-    menu = ImagePanel(asset_path(_EDIT_MENU_CAPTURE))
-    menu.setFixedSize(_EDIT_MENU_SIZE)
-    menu.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    menu = ContextMenuPreview(lit="edit_layout")
+    menu.set_entries(build_quick_context_menu_entries(
+        transition_names=(), current_transition="", random_enabled=False, random_selectable=False, visualizer_modes=(),
+        current_visualizer="", visualizer_available=False, dimming_enabled=False, interaction_mode_enabled=False,
+        interaction_mode_locked=False, edit_mode_active=False,
+        hidden_rows=[row.row_id for section in CONTEXT_MENU_SECTIONS for row in section
+                     if row.row_id not in ("settings", "layout")]))
+    menu.setFixedSize(menu.sizeHint())
     menu.setToolTip("Right-click the screensaver, then Edit Widget Layout.")
     layout.addWidget(menu)
     caption = text_label("Move and resize widgets right on the screensaver.")
-    caption.setFixedWidth(_EDIT_MENU_SIZE.width())
+    caption.setFixedWidth(menu.width())
     caption.setAlignment(Qt.AlignmentFlag.AlignHCenter)
     layout.addWidget(caption)
     return box
@@ -654,6 +661,7 @@ def _edit_layout_hint() -> QWidget:
 class ReadyPage(Page):
     def __init__(self, settings, parent=None):
         super().__init__(settings, parent)
+        self.body.setSpacing(10)                # the menu's every row and the keys fit the window's first size
         self.body.addWidget(text_label("You're almost done", heading=True))
         self.body.addWidget(text_label("Nothing is saved yet. Finish saves your settings; Finish & Run also starts the screensaver with them. Optional accounts can be connected later in Settings."))
         self.summary = text_label("")
@@ -684,9 +692,8 @@ class ReadyPage(Page):
                  "Widget borders: " + {"bordered": "Shown", "borderless": "Hidden"}.get(state["borders"], "The theme decides"),
                  "Auto-Pause: " + (" · ".join(pauses) or "Off"),
                  *(["Auto-Resume: " + (" · ".join(resumes) or "Off")] if pauses else []),
-                 f"Widget families selected: {state['families']}",
+                 f"Widget families: {state['families']} · Transitions: {state['transitions']}",
                  "Steam: " + ("Saved connection" if accounts['steam'] else "Needs setup"),
                  "Gmail: " + ("Saved connection" if accounts['gmail'] else "Needs setup"),
-                 "Visualizer: " + (modes or "Off"),
-                 f"Transitions: {state['transitions']}"]
+                 "Visualizer: " + (modes or "Off")]
         self.summary.setText("\n".join(lines))

@@ -313,6 +313,27 @@ def test_a_named_tone_beats_the_colours(payload):
     assert (settings_theme_is_light(window), widget_theme_is_light(widgets)) == (not judged[0], not judged[1])
 
 
+@pytest.mark.parametrize("tone", [None, "light", "dark"])
+def test_a_light_theme_that_names_no_density_has_the_denser_cards_and_writes_none(payload, tone):
+    """A pale card as thin as a dark one turns grey over a dark wallpaper. The theme's polarity decides, never its name."""
+    pale = copy.deepcopy(payload)
+    pale["widgets"]["colors"].update({"card.background": [250, 250, 240, 230], "card.text": [20, 20, 25, 255]})
+    pale["widgets"]["roles"] = {} if tone is None else {"text.tone": tone}
+    dark = copy.deepcopy(payload)
+    dark["widgets"]["colors"].update({"card.background": [20, 20, 25, 230], "card.text": [250, 250, 240, 255]})
+    dark["widgets"]["roles"] = {}
+    window, drawn = project_appearance(document(pale))
+    thin = project_appearance(document(dark))[1].values["card.opacity"]
+    assert (drawn.values["card.opacity"] > thin) if tone != "dark" else (drawn.values["card.opacity"] == thin)
+    assert "card.opacity" not in appearance_from_projections(window, drawn).widgets.roles
+    # A density the theme names is its word, on either ground; so is the dark one on pale cards.
+    for named in (thin, 0.0):
+        pale["widgets"]["roles"]["card.opacity"] = named
+        window, drawn = project_appearance(document(pale))
+        assert drawn.values["card.opacity"] == named
+        assert project_appearance(appearance_from_projections(window, drawn))[1].values == drawn.values
+
+
 # Activation ----------------------------------------------------------------------------------------------------------------
 
 @pytest.fixture

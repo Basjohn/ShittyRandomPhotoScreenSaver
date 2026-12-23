@@ -366,7 +366,8 @@ class RedditPresentationStyle:
                 shadow_extend_bottom=card_extensions[3],
             ),
             text_shadow_enabled=shadow.text_enabled,
-            text_shadow_soft=resolve_soft_text_shadow(shadow),
+            text_shadow_soft=resolve_soft_text_shadow(
+                shadow, bare_ink=None if config.show_background else config.text_color),
             text_shadow_color=_with_alpha(
                 shadow_rgba,
                 shadow.text_opacity,

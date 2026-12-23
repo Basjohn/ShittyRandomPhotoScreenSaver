@@ -41,7 +41,6 @@ def test_installers_replace_themes_and_presets_only_when_respective_default_chec
 
 def test_single_media_owned_material_override_is_persisted_not_fullscreen_specific() -> None:
     from core.settings.default_contract import require_canonical_default
-    ui = source("ui/tabs/widgets_tab_defaults.py")
     media_page = source("ui/tabs/widgets_tab_media.py")
     model = source("rendering/quick/widgets/media.py")
     fullscreen_default = source("core/settings/fullscreen_overlays.py")
@@ -52,13 +51,8 @@ def test_single_media_owned_material_override_is_persisted_not_fullscreen_specif
     assert '"controls_surface_material"' in model
     assert "controlsSurfaceMaterial" in model
     assert '"materialMode": self.controlsSurfaceMaterial' in model
-    assert 'for material in ("normal", "inherit", "acrylic", "glass", "frosted", "mica", "smoked"):' in ui
-    assert 'label = "Theme" if material == "inherit"' in ui
-    assert 'addItem("Flat (No Material)", "flat")' not in ui
     assert 'if transport_material == "flat":' in model  # Backward-compatible stored preference.
     assert 'transport_material = "normal"' in model
-    assert '"media_controls_surface_mode"' in ui
-    assert 'resolve_media_controls_surface_mode(widgets_config)' in ui
     assert 'resolve_media_controls_surface_mode(widgets)' in model
     assert '"Control Bar Surface:"' not in media_page
     assert "tab.media_controls_surface_material" not in media_page

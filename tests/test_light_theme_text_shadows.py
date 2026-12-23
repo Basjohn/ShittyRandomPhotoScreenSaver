@@ -37,7 +37,7 @@ def _style(family, shadows):
     name = {"feeds": "Feed", "system_stats": "SystemStats"}.get(family, family.title())
     config_type = getattr(module, name + "PresentationConfig")
     if family == "clock":
-        config = config_type.from_widgets_mapping("clock", {})
+        config = config_type.from_widgets_mapping("clock", {"clock": {"show_background": True}})
     elif family == "feeds":
         config = config_type.from_widgets_mapping({}, widget_id="feeds_news_anime")
     else:
@@ -67,6 +67,20 @@ def test_dark_projection_is_identical_with_either_light_modifier(family, monkeyp
     import rendering.quick.widgets.theme_projection as projection
     monkeypatch.setattr(projection, "get_active_widget_theme", lambda: _theme(False))
     assert _style(family, _shadows()) == _style(family, _shadows(soft_text_on_light_themes=True))
+
+
+def test_light_text_on_the_picture_itself_keeps_the_full_shadow(monkeypatch):
+    """The soft one is for text on a pale card: under a clock without a card its white day was hardly to be read."""
+    import rendering.quick.widgets.theme_projection as projection
+    from rendering.quick.widgets.clock import ClockPresentationConfig, ClockPresentationStyle
+
+    monkeypatch.setattr(projection, "get_active_widget_theme", lambda: _theme(True))
+    config = replace(ClockPresentationConfig.from_widgets_mapping("clock", {}), text_color=(250, 250, 250, 230))
+    for card, ink, soft in ((True, (250, 250, 250, 230), True), (False, (250, 250, 250, 230), False),
+                            (False, (30, 25, 35, 255), True)):
+        style = ClockPresentationStyle.project(replace(config, show_background=card, text_color=ink),
+                                               _shadows(soft_text_on_light_themes=True))
+        assert style.text_shadow_soft is soft, (card, ink)
 
 
 def test_classification_uses_shared_palette_polarity_not_name_or_alpha():

@@ -171,9 +171,9 @@ def _theme_qss(template: str, *, theme: SettingsThemeSpec | None = None) -> str:
             return render_qss_rgba255(theme.color(token)) if theme is not None else _theme_rgba255(token)
         if mode == "fieldradius":     # ``@@fieldradius:combo.regular@@``: the one source, FIELD_RADIUS_PX
             return f"{FIELD_RADIUS_PX[token]}px"
-        if mode == "solid":           # the colour as it reads over black, fully opaque
+        if mode == "solid":           # the colour itself, fully opaque
             value = theme.color(token) if theme is not None else _SETTINGS_THEME.color(token)
-            return f"rgb({value.r * value.a // 255}, {value.g * value.a // 255}, {value.b * value.a // 255})"
+            return f"rgb({value.r}, {value.g}, {value.b})"
         if mode == "gradient":
             return _theme_gradient(token, theme)
         if mode == "radius":          # ``@@radius:14@@`` or ``@@radius:8:14@@`` (radius, then its cap)
@@ -190,7 +190,9 @@ def _theme_qss(template: str, *, theme: SettingsThemeSpec | None = None) -> str:
 
 
 FORM_LABEL_HEIGHT = 34
-LABEL_WIDTH = 140
+#: The label column of every form row. The longest label, "Text Shadow Extra Offset:", takes 168 px in the wider
+#: letters of the light themes; a label that does not fit wraps and makes its row taller than its neighbours.
+LABEL_WIDTH = 170
 
 _last_moved_slider: weakref.ref | None = None
 
@@ -295,6 +297,7 @@ _SHARED_LABEL_STYLE_ROLES = (
     "SECTION_HEADING_STYLE_DISABLED",
     "INFO_LABEL_STYLE",
     "INFO_LABEL_EMPHASIS_STYLE",
+    "LIST_HEADING_STYLE",
     "ADV_HELPER_LABEL_STYLE",
     "INFO_LABEL_STYLE_DISABLED",
     "ACCESSIBILITY_TITLE_STYLE",
@@ -488,7 +491,6 @@ def add_aligned_row_widget(
     parent_layout: QVBoxLayout,
     label_text: str,
     *,
-    label_width: int | None = LABEL_WIDTH,
     wrap: bool = True,
     margins: tuple[int, int, int, int] = (0, 8, 0, 8),
     spacing: int = 12,
@@ -501,7 +503,7 @@ def add_aligned_row_widget(
     row_layout = QHBoxLayout(row_widget)
     row_layout.setContentsMargins(*margins)
     row_layout.setSpacing(spacing)
-    label = add_section_label(row_layout, label_text, label_width, wrap=wrap)
+    label = add_section_label(row_layout, label_text, LABEL_WIDTH, wrap=wrap)
     content_layout = QHBoxLayout()
     content_layout.setContentsMargins(*content_margins)
     content_layout.setSpacing(content_spacing)
@@ -514,7 +516,6 @@ def add_aligned_row(
     parent_layout: QVBoxLayout,
     label_text: str,
     *,
-    label_width: int | None = LABEL_WIDTH,
     wrap: bool = True,
     margins: tuple[int, int, int, int] = (0, 8, 0, 8),
     spacing: int = 12,
@@ -526,7 +527,6 @@ def add_aligned_row(
     _, content_layout, label = add_aligned_row_widget(
         parent_layout,
         label_text,
-        label_width=label_width,
         wrap=wrap,
         margins=margins,
         spacing=spacing,
@@ -634,7 +634,7 @@ def mark_last_moved_control(widget) -> None:
     it."""
     global _last_moved_slider
     prev = _last_moved_slider() if _last_moved_slider is not None else None
-    if prev is not None and prev is widget:
+    if prev is not None and prev is widget and _is_live_qobject(widget):
         return
     _last_moved_slider = None
     NoWheelSlider._set_last_moved_state(prev, False)
@@ -1106,8 +1106,8 @@ def _build_combobox_popup_view_style(theme: SettingsThemeSpec | None = None) -> 
     return _settings_scrollbar_qss("QListView[customComboPopup='true']", theme, end_inset=10) + _theme_qss("""
     QListView[customComboPopup='true'],
     QListWidget[customComboPopup='true'] {
-        /* Solid: the list window is see-through outside its rounded shape, so nothing backs a translucent
-           surface any more. This is the colour it had over the window's old black backing. */
+        /* Solid: the list window is see-through outside its rounded shape, so nothing backs a translucent surface.
+           The colour itself, not as it would read over black: that made a cream list grey. */
         background-color: @@solid:combo.popup.surface@@;
         border: 2px solid transparent;
         border-radius: @@radius:14@@;
@@ -1710,6 +1710,20 @@ def _build_info_label_emphasis_style() -> str:
 
 INFO_LABEL_EMPHASIS_STYLE = _build_info_label_emphasis_style()
 
+
+def _build_list_heading_style() -> str:
+    """The small heading over a list of explanatory rows: the page heading's ink and face, a step over the rows."""
+    return (
+        f"color: {_theme_qss_color('text.primary')};"
+        "font-family: 'Jost', 'Segoe UI', 'Arial', 'Sans Serif';"
+        "font-weight: 700;"
+        "font-size: 13px;"
+        "letter-spacing: 0.8px;"
+    )
+
+
+LIST_HEADING_STYLE = _build_list_heading_style()
+
 def _build_adv_helper_label_style() -> str:
     return (
         f"color: {_theme_rgba('text.helper')};"
@@ -1893,6 +1907,7 @@ _THEME_STYLE_BUILDERS = {
     "SUBSECTION_DIVIDER_STYLE": _build_subsection_divider_style,
     "INFO_LABEL_STYLE": _build_info_label_style,
     "INFO_LABEL_EMPHASIS_STYLE": _build_info_label_emphasis_style,
+    "LIST_HEADING_STYLE": _build_list_heading_style,
     "ADV_HELPER_LABEL_STYLE": _build_adv_helper_label_style,
     "INFO_LABEL_STYLE_DISABLED": _build_info_label_style_disabled,
     "NAV_PILL_STYLE": _build_nav_pill_style,

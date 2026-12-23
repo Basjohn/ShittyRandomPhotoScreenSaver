@@ -285,7 +285,7 @@ def test_a_chosen_part_is_shown_on_the_page_that_has_it(staged):
     staged.rest()
     button, = staged.items("showPart")
     staged.click(button)
-    assert staged.link.searches == [(SURFACE,)]
+    assert staged.link.searches[-1] == (SURFACE,)
     before = staged.bridge.page_id
     elsewhere = next(page.page_id for page in preview_view(staged.bridge.workspace_id).pages if page.page_id != before)
     found = a_map(staged, SURFACE)
@@ -355,6 +355,139 @@ def test_a_colour_shows_every_place_an_edit_changes_on_the_half_that_is_drawn(st
     staged.bridge.showPlaces()
     asked = staged.link.searches[-1]
     assert set(asked) == {use.part.key for use in uses if use.part.scope == "settings"}
+
+
+# what is edited is outlined -------------------------------------------------------------------------------------------------------
+
+BORDER = "settings.colors.panel.border"
+WINDOW_WIDTH = "settings.roles.window.opacity"
+
+
+def outlines(staged) -> list:
+    """The boxes the stage draws now, in the frame's logical pixels."""
+    staged.rest(0.4)
+    return [(round(item.width()), round(item.height())) for item in staged.items("stageOutline")
+            if item.parentItem().parentItem().opacity() > 0.3]
+
+
+def test_a_chosen_part_is_outlined_and_a_colour_does_not_ask_again(staged):
+    bridge, link = staged.bridge, staged.link
+    bridge.selectPart(SURFACE)
+    assert link.searches == [()] and not bridge._searching and outlines(staged) == []
+    link.found.emit(a_map(staged, SURFACE, BORDER))
+    dpr = staged.controller.stage[2]
+    (x, y, width, height), = bridge._outline
+    assert (x, y) == (0, 0) and height == pytest.approx(80 / dpr, abs=2) and len(outlines(staged)) == 1
+    bridge.selectPart(BORDER)
+    (_x, y, _width, _height), = bridge._outline
+    assert y == pytest.approx(100 / dpr, abs=2) and link.searches == [()], "one map answers for every part of the page"
+    staged.session.set((BORDER,), [9, 200, 9, 255], "a colour")
+    link.draw()
+    assert len(outlines(staged)) == 1 and link.searches == [()]
+    bridge.setPicking(True)
+    assert outlines(staged) == [], "what is under the pointer is lit instead"
+    bridge.setPicking(False)
+    assert len(outlines(staged)) == 1
+    bridge.pickRow(BORDER)
+    bridge.setPanel("colours")
+    assert bridge._outline == (), "no colour is chosen yet"
+
+
+def test_a_part_another_page_shows_is_offered_there(staged):
+    bridge, link = staged.bridge, staged.link
+    before = bridge.page_id
+    bridge.selectPart(SURFACE)
+    link.found.emit(a_map(staged, BORDER))
+    assert link.searches == [(), (SURFACE,)], "not on this page: the others are looked at"
+    elsewhere = next(page for page in preview_view(bridge.workspace_id).pages if page.page_id != before)
+    link.found.emit(replace(a_map(staged, SURFACE), page=elsewhere.page_id))
+    assert bridge.page_id == before and bridge._outline == ()
+    staged.rest(0.4)
+    offer, = staged.items("offerButton")
+    assert elsewhere.title in offer.property("text") and PARTS[SURFACE].full_title in bridge.property("offerText")
+    staged.click(offer)
+    assert bridge.page_id == elsewhere.page_id
+    link.draw()
+    assert len(outlines(staged)) == 1 and staged.items("stageOffer") == []
+    assert link.searches == [(), (SURFACE,)], "where it is there was in the answer"
+
+
+def test_a_part_nothing_shows_is_said_without_an_offer_and_can_be_put_away(staged):
+    bridge, link = staged.bridge, staged.link
+    bridge.selectPart(SURFACE)
+    link.found.emit(a_map(staged, BORDER))
+    link.found.emit(PreviewFinding("", "", REST, None, (SURFACE,)))
+    staged.rest(0.4)
+    assert PARTS[SURFACE].full_title in bridge.property("offerText") and staged.items("offerButton") == []
+    close, = staged.items("offerClose")
+    staged.click(close)
+    staged.rest(0.4)
+    assert staged.items("stageOffer") == [] and len(link.searches) == 2
+
+
+def test_a_failed_look_is_not_repeated_until_something_changes_and_says_nothing(staged):
+    bridge, link = staged.bridge, staged.link
+    bridge.selectPart(SURFACE)
+    link.found.emit(PreviewFinding("", "", REST, None, ()))
+    staged.session.set((SURFACE,), [9, 9, 9, 255], "a colour")
+    assert link.searches == [()] and bridge._message == "" and bridge.property("offerText") == ""
+    staged.session.set((SURFACE,), [9, 9, 9, 0], "clear")
+    assert len(link.searches) == 2
+
+
+def test_the_outline_stays_while_a_drag_changes_the_shape_and_is_looked_for_again_after(staged):
+    bridge, link, session = staged.bridge, staged.link, staged.session
+    bridge.selectPart(WINDOW_WIDTH)
+    assert link.searches == [(WINDOW_WIDTH,)], "a part without a colour is in no map"
+    link.found.emit(a_map(staged, WINDOW_WIDTH))
+    before = bridge._outline
+    session.begin_gesture("a drag")
+    for value in (0.1, 0.2, 0.3):
+        session.preview_many({(WINDOW_WIDTH,): value})
+    assert bridge._outline == before and len(link.searches) == 1
+    session.end_gesture()
+    assert len(link.searches) == 2 and bridge._outline == before, "until the answer is there"
+
+
+def test_boxes_join_a_line_of_words_and_keep_two_buttons_apart():
+    from ui.studio.appearance.outline import part_boxes
+
+    mask = np.zeros((400, 600), bool)
+    mask[20:320, 20:24] = mask[20:320, 400:404] = mask[20:24, 20:404] = mask[316:320, 20:404] = True          # a rim
+    mask[100:140, 60:160] = True                                                                          # in it: left out
+    mask[340:370, 40:140] = mask[340:370, 150:250] = True                                                 # two buttons
+    mask[340:380, 408:448] = True                                                       # a card right beside the next one
+    mask[340:380, 452:492] = True
+    for word in range(6):
+        mask[384:396, 300 + word * 30:326 + word * 30:3] = True                                           # words
+    boxes = part_boxes([mask], 1.0)
+    assert sorted(boxes) == [(20, 20, 384, 300), (40, 340, 100, 30), (150, 340, 100, 30), (300, 384, 175, 12),
+                             (408, 340, 40, 40), (452, 340, 40, 40)]
+    assert part_boxes([mask.repeat(2, axis=0).repeat(2, axis=1)], 2.0) == boxes, "the same on a display of twice the density"
+    assert part_boxes([np.zeros((40, 40), bool)], 1.5) == () == part_boxes([], 1.5)
+
+
+def test_parts_that_touch_have_a_line_each():
+    """A menu over a card, both with a white border, had one frame around the two."""
+    from ui.studio.appearance.outline import part_boxes
+    from ui.studio.appearance.spotlight import PartsMap
+
+    labels = np.zeros((300, 400), np.uint8)
+    labels[150:270, 150:154] = labels[150:270, 366:370] = labels[150:154, 150:370] = labels[266:270, 150:370] = 2     # a card
+    labels[20:200, 20:200] = 0
+    labels[20:200, 20:24] = labels[20:200, 196:200] = labels[20:24, 20:200] = labels[196:200, 20:200] = 1      # over it
+    found = PartsMap(labels, ("menu", "card", "nowhere"))
+    assert set(part_boxes(found.masks(["card", "menu", "nowhere", "unknown"]), 1.0)) == {
+        (20, 20, 180, 180), (150, 150, 220, 120)}
+
+
+def test_stray_pixels_are_nobodys_box():
+    from ui.studio.appearance.outline import part_boxes
+
+    stray = np.random.default_rng(3).random((400, 600)) < 0.0005
+    stray[100:140, 100:300] = True
+    (x, y, width, height), = part_boxes([stray], 1.0)
+    assert x <= 100 and y <= 100 and 200 <= width < 212 and 40 <= height < 50
 
 
 def test_a_preview_that_stops_ends_picking(staged):

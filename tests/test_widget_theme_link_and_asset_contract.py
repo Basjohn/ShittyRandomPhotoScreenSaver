@@ -53,13 +53,7 @@ def test_generated_widget_themes_only_serialize_admitted_semantic_roles() -> Non
 
 
 def test_lazy_theme_pages_refresh_without_polling_or_cross_tab_theme_owner() -> None:
-    widgets = _text(ROOT / "ui" / "tabs" / "widgets_tab_defaults.py")
     themes = _text(ROOT / "ui" / "tabs" / "themes_tab.py")
-
-    # Already-built General swatches follow the process-local publication event.
-    assert "subscribe_widget_theme" in widgets
-    assert "_widget_theme_controls_unsubscribe" in widgets
-    assert "tab.destroyed.connect(_unsubscribe)" in widgets
 
     # The Themes page follows the store's own change signal, never a recurring watcher.
     assert "settings.settings_changed.connect(self._on_store_changed)" in themes

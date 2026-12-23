@@ -260,21 +260,6 @@ def test_runtime_projection_rolls_back_when_a_renderer_rejects_the_change(qt_app
         unsubscribe()
 
 
-def test_both_style_override_sliders_round_trip_through_the_existing_coalesced_save(qt_app, settings_manager):
-    from ui.tabs.widgets_tab import WidgetsTab
-    tab = WidgetsTab(settings_manager, lazy_sections=True, initial_view_state={"subtab_id": "defaults"})
-    try:
-        for target, value in (("settings", -27), ("widget", 42)):
-            slider = getattr(tab, f"{target}_opacity_adjust_slider")
-            slider.setValue(value)
-        tab.flush_pending_changes()
-        stored = settings_manager.get("widgets")["global"]
-        assert stored["settings_opacity_adjust"] == -.27
-        assert stored["widget_opacity_adjust"] == .42
-    finally:
-        tab.deleteLater()
-
-
 def test_authoring_payload_and_widget_projection_ignore_runtime_opacity():
     from ui.settings_theme_spec import DEFAULT_DARK_SETTINGS_THEME, NativeBackdropStyle, Rgba
     from ui.settings_theme_io import settings_theme_to_payload

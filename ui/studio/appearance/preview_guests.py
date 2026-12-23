@@ -26,8 +26,9 @@ class Guest:
 
 
 def _centred(window: QWidget, across: float, down: float, on: QWidget) -> Guest:
-    """``window`` with its middle at these shares of ``on``."""
-    return Guest(window, QPoint(round(on.width() * across - window.width() / 2), round(on.height() * down - window.height() / 2)))
+    """``window`` with its middle at these shares of ``on``, and inside it."""
+    left, top = round(on.width() * across - window.width() / 2), round(on.height() * down - window.height() / 2)
+    return Guest(window, QPoint(max(0, min(left, on.width() - window.width())), max(0, min(top, on.height() - window.height()))))
 
 
 def popups(dialog: Any) -> list[Guest]:

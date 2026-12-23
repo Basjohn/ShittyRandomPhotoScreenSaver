@@ -49,6 +49,11 @@ def command(tests: list[str], *, cdb: str | None, watch: bool, script: str = "")
 
 
 def run(args: argparse.Namespace) -> int:
+    sys.path.insert(0, str(ROOT))
+    from tools.private_desktop import on_the_users_desktop, rerun_on_the_test_desktop
+
+    if on_the_users_desktop():          # where the suite runs (tests/conftest.py); a debugger must hold the tests there
+        return rerun_on_the_test_desktop()
     if args.lose_at and subprocess.run([sys.executable, "tools/display_control.py", "check"], cwd=ROOT,
                                        creationflags=NO_WINDOW).returncode:
         print("the TV cannot be taken out now (tools/display_control.py check)")

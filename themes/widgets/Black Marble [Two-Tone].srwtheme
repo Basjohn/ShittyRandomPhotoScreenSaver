@@ -127,9 +127,9 @@
       102
     ],
     "widget.outline": [
-      174,
-      174,
-      170,
+      179,
+      179,
+      175,
       255
     ],
     "widget.separator": [
@@ -151,9 +151,9 @@
       255
     ],
     "widget.accent": [
-      174,
-      174,
-      170,
+      179,
+      179,
+      175,
       190
     ],
     "widget.gradient.start": [
@@ -235,9 +235,9 @@
       255
     ],
     "media.volume.fill": [
-      174,
-      174,
-      170,
+      179,
+      179,
+      175,
       190
     ],
     "media.volume.outline": [
@@ -253,15 +253,15 @@
       102
     ],
     "media.progress.fill": [
-      174,
-      174,
-      170,
+      179,
+      179,
+      175,
       190
     ],
     "media.progress.glow": [
-      174,
-      174,
-      170,
+      179,
+      179,
+      175,
       137
     ],
     "media.progress.shadow": [
@@ -271,9 +271,9 @@
       143
     ],
     "abandonment_issues.accent": [
-      174,
-      174,
-      170,
+      179,
+      179,
+      175,
       190
     ],
     "gmail.sender": [
@@ -319,9 +319,9 @@
       255
     ],
     "context.menu.indicator.fill": [
-      174,
-      174,
-      170,
+      179,
+      179,
+      175,
       190
     ],
     "context.submenu.indicator.border": [
@@ -331,9 +331,9 @@
       255
     ],
     "context.submenu.indicator.fill": [
-      174,
-      174,
-      170,
+      179,
+      179,
+      175,
       190
     ]
   }

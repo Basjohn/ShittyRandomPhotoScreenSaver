@@ -335,6 +335,8 @@ def test_visualizer_page_is_a_narrow_list_with_the_selected_modes_preview(qapp, 
 
 
 def test_ready_page_summarises_the_real_context_menu(qapp, settings, monkeypatch) -> None:
+    from PySide6.QtWidgets import QLabel
+
     from rendering.quick.context_menu import build_quick_context_menu_entries
     from ui.onboarding.selection_pages import CONTEXT_MENU_SUMMARY
     monkeypatch.setattr(state, "saved_account_states", lambda _settings: {"steam": False, "gmail": False})
@@ -343,14 +345,16 @@ def test_ready_page_summarises_the_real_context_menu(qapp, settings, monkeypatch
         random_selectable=True, visualizer_modes=(("bubble", "Bubble"),), current_visualizer="bubble",
         visualizer_available=True, dimming_enabled=False, interaction_mode_enabled=False,
         interaction_mode_locked=False, edit_mode_active=False)
-    menu = " ".join(child.label for entry in entries for child in (entry, *entry.children))
-    for name, _detail in CONTEXT_MENU_SUMMARY:
-        for part in name.split(" / "):
-            assert part.split()[0] in menu, part  # every summarised entry exists in the menu
+    # Every row of the menu is in the list, in the menu's order (Pause was missing from a list of the page's own).
+    rows = [entry.label for entry in entries if entry.kind != "separator"]
+    listed = [next((at for at, (name, _does) in enumerate(CONTEXT_MENU_SUMMARY) if row in name.split(" / ")), None) for row in rows]
+    assert None not in listed and listed == sorted(set(listed)), dict(zip(rows, listed))
     page = ReadyPage(settings)
     try:
         page.refresh()
         assert page.summary.text()  # the Ready summary is filled from the draft
+        shown = {label.text().casefold() for label in page.controls.findChildren(QLabel)}
+        assert {text.casefold() for row in CONTEXT_MENU_SUMMARY for text in row} <= shown
     finally:
         page.deleteLater()
 

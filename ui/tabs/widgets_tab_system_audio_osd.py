@@ -67,7 +67,7 @@ def build_system_audio_osd_ui(tab: "WidgetsTab", layout: QVBoxLayout) -> QWidget
     controls.setSpacing(10)
 
     def row(label: str) -> QHBoxLayout:
-        line, _ = add_aligned_row(controls, label, label_width=150)
+        line, _ = add_aligned_row(controls, label)
         return line
 
     position_row = row("Position:")
