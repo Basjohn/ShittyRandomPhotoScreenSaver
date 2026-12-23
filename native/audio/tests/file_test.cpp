@@ -92,6 +92,12 @@ TEST(what_is_no_file_is_refused_with_a_reason)
         CHECK(reason.fault == Fault::CannotRead && !reason.text.empty());
     }
     std::filesystem::remove(folder);
+
+    Bytes wma { 0x30, 0x26, 0xB2, 0x75, 0x8E, 0x66, 0xCF, 0x11, 0xA6, 0xD9, 0x00, 0xAA, 0x00, 0x62, 0xCE, 0x6C };
+    wma.resize(9000);
+    Reason reason;
+    CHECK(openTrack(wma, reason) == nullptr);
+    CHECK(reason.fault == Fault::Unsupported && reason.text.find("WMA") != std::string::npos);
 }
 
 TEST(a_song_behind_a_very_long_path_plays)

@@ -16,6 +16,7 @@ do.
 - [1. The core and the media host](#1-the-core-and-the-media-host)
 - [2. The decoder interface](#2-the-decoder-interface)
   - [What each format does at its edges](#what-each-format-does-at-its-edges)
+  - [AAC: a decoder of our own](#aac-a-decoder-of-our-own)
   - [Gains: the format's and the host's](#gains-the-formats-and-the-hosts)
 - [3. Sample formats](#3-sample-formats)
 - [4. Three clocks](#4-three-clocks)
@@ -99,7 +100,7 @@ Reading a file's structure and unpacking its sound are two jobs with two small C
 | Ogg | libopus | nothing. opusfile and libogg are not needed |
 | Ogg | libvorbis | it needs libogg's bit reader and packet type. Only those are taken, not libogg's page reader and not vorbisfile |
 | MP3 frames, with the index of all frames | minimp3's frame decoder | nothing. Its file and seek layer is not taken |
-| MP4 | our own ALAC decoder; later AAC through FFmpeg | `avcodec` and `avutil` see single AAC packets. **`avformat` is never built** |
+| MP4 | our own ALAC decoder; later [our own AAC decoder](#aac-a-decoder-of-our-own) | nothing |
 | WavPack blocks | WavPack's library | it insists on the block's own header and on reading a file. It gets a file that never ends, in which the wanted packet comes next, made of whole blocks we found and checked |
 
 - **ALAC is unpacked by us** because Apple's reference decoder believes every length in its input. Apple's encoder makes
@@ -130,7 +131,33 @@ Reading a file's structure and unpacking its sound are two jobs with two small C
 exact. A bit that only makes a number wrong cannot be noticed in MP3 and ALAC: neither format has a checksum for it.
 
 **Refused for now, each with a plain sentence:** MPEG layers I and II, Opus for ambisonics, MP4 made of pieces for
-streaming, ALAC in CAF files, WavPack with one bit sound (DSD), songs locked by their shop, AAC until FFmpeg is in.
+streaming, ALAC in CAF files, WavPack with one bit sound (DSD), songs locked by their shop, AAC until our decoder is in,
+HE-AAC until the last step. **WMA is dropped** (operator, 23 Dec): it is refused by its name.
+
+### AAC: a decoder of our own
+
+The operator asked on 23 Dec 2026: "could we not use FFMpeg as a matching bar for known formats and cover parity that
+way if it should be byte identical? Would this still not let us work around AAC?" The lead settled it so: FFmpeg judges
+in the tests, and AAC is unpacked by us. It follows the open formats and the damaged places.
+
+- **AAC-LC first,** in MP4 by the reader ALAC has proven, and in plain ADTS files. Written from the published format and
+  our own tests, not from FFmpeg's or FDK's source. Another decoder's source is opened only where its licence allows it
+  beside our MIT; it is named in the notices, and the lead hears which one before.
+- **Its judge is FFmpeg,** on files of several encoders, rates and channel counts from mono to 5.1, with short blocks,
+  temporal noise shaping, intensity and M/S stereo, and with iTunes' delay data, LAME-like data and none. Noise
+  substitution is random by design, so there the energy of each band is compared, not the samples.
+- **The same proofs as every other format:** jumps to the sample, gapless joins, broken files, the memory checker,
+  controls.
+- **HE-AAC (v1 and v2) is wanted, but last:** after AAC-LC and the outputs (operator, 23 Dec: "could we still
+  potentially only list radio and podcasts that are supported eventually?"). It is common there and rare in a library.
+  That step begins with a short report: the patents from primary sources, and the terms of what could be worked from.
+  3GPP publishes the same codec as "Enhanced aacPlus" (TS 26.401 and 26.403 to 26.406 with conformance, reference code
+  in 26.410 and 26.411): perhaps a specification, and a second judge beside FFmpeg. The terms are read before that code
+  is opened. To check there: the noise of its upper half comes from a fixed table, so samples could be compared
+  directly.
+- **Until then such a file is refused with its reason** (decided 23 Dec). Its AAC-LC part alone is the same song at half
+  the rate, without the upper half of its sound. Playing that would sound like a fault of the player. Many of these
+  files do not announce themselves, so the packets are asked, not only the header.
 
 ### Gains: the format's and the host's
 
@@ -346,6 +373,16 @@ The user has one of two wishes: "follow the system" or "this device".
   count at zero. The report comes back with the module.
 - **Test files are made on the runner** from signals we compute. Lossless formats must match every sample. Lossy ones
   are held to a stated bound against a second decoder that exists only in the tests.
+- **FFmpeg is the second judge of every format** (operator, 23 Dec: "a matching bar for known formats"), in the tests
+  only, never linked and never shipped. In lossless formats its samples must be the same as ours, which also covers
+  files whose original we do not have: odd encoders, old versions, damaged headers. For MP3, Vorbis and Opus each
+  format's tolerance is written down with its source, and gain, delay, padding and length are compared as well.
+- **"We should have each format"** (operator, 23 Dec): on top of the computed signals, every format gets a varied set
+  from several independent encoders and their old versions, made by us from music-like sound that we compute or that is
+  clearly CC0. AAC comes from FFmpeg's encoder, from Windows' own and from Apple's, which a GitHub macOS runner has
+  (`afconvert`; first find out whether that runner is free for this repository). Published conformance and torture sets
+  are not downloaded before the operator has said yes to one list of them. The operator's own songs are used on this
+  machine only, never pushed and never on a runner.
 - **Each check has a control** that fails when the code it guards is taken out: `native/audio/controls.json` names a
   piece of code and a test. The Linux build takes each piece out of a copy of the sources, compiles it again, and the
   named test must fail.
@@ -391,8 +428,9 @@ begins empty at a join gives a thump. So a new take is warmed up before it is he
 | **Two songs of different rates in exclusive mode** need the device opened again | a short gap | convert the second one, the user's choice |
 | **DSD without conversion** needs DoP or a driver of its own | the format carries it; drivers decide | the first DSD step finds out |
 | **ASIO** has its own licence terms | not read yet | an output of its own if exclusive WASAPI is not enough |
-| **AAC** is unpacked by FFmpeg | low: it sees packets only. A file without delay data has to join by the usual delay of its encoder | our own MP4 reader and count around it |
-| **Rare formats** (WMA, TAK, TTA and the like) cannot lean on FFmpeg's file parsing | each needs a container reader of ours first | written one by one, when a format is wanted |
+| **AAC** without delay data | such a file has to join by the usual delay of its encoder | our own decoder, MP4 reader and count around it |
+| **HE-AAC** needs two large tools on top of AAC-LC, and its patents are not settled for us | known with the report at its step | our own decoder, or the refusal stays |
+| **Rare formats** (TAK, TTA and the like; WMA is dropped) | each needs a container reader and a codec | our own or a plain refusal, one by one, when a format is wanted |
 | **The media host is Python** | a stopped Python delays commands, never sound | the engine plays on, also through the next track it already has |
 | **A seek or equalizer change takes the lead back** | a Visualizer that looked ahead must let go of about 0.5 s | the revision number |
 | **Linux timing** depends on the sound server | PulseAudio itself allows no exact bits | PipeWire directly |

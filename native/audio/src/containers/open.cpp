@@ -28,7 +28,9 @@ std::unique_ptr<Container> openContainer(Reader &reader, Contents &contents, Rea
         start += 10 + uint64_t(size) + ((tag[5] & 0x10) ? 10 : 0);
     }
 
+    static constexpr uint8_t kWma[8] = { 0x30, 0x26, 0xB2, 0x75, 0x8E, 0x66, 0xCF, 0x11 };
     std::unique_ptr<Container> container;
+    reason = unknownFormat();
     if (const uint8_t *head = window.at(start, 12)) {
         if ((isTag(head, "RIFF") || isTag(head, "RF64") || isTag(head, "BW64")) && isTag(head + 8, "WAVE") && start == 0)
             container = makeWavFile(reader);
@@ -42,13 +44,13 @@ std::unique_ptr<Container> openContainer(Reader &reader, Contents &contents, Rea
             container = makeWavPackFile(reader, start);
         else if (isBox(head))
             container = makeMp4File(reader, start);
+        else if (std::memcmp(head, kWma, sizeof kWma) == 0)
+            reason = unsupported("WMA files are not supported.");
         else
             container = makeMp3File(reader, start); // MP3 has no mark of its own: it looks for its frames
     }
     if (container)
         reason = container->open(contents);
-    else
-        reason = unknownFormat();
     if (reader.failed())
         reason = cannotRead();
     if (reason.failed())

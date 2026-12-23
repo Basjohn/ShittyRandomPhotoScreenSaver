@@ -9,6 +9,12 @@
 using namespace srpss_audio;
 using namespace test;
 
+#ifdef __SANITIZE_ADDRESS__
+// libvorbis's encoder loses one description of itself when it is set up for six channels (vorbisenc.c writes a second one
+// over it). It is only in the tests, so the memory checker is told to let this one function pass.
+extern "C" const char *__lsan_default_suppressions() { return "leak:vorbis_encode_setup_init\n"; }
+#endif
+
 namespace {
 
 struct VorbisOptions {

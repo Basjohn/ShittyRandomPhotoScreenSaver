@@ -31,8 +31,9 @@ SOURCE = "native/audio"
 LICENCES_DIR = "licences"
 
 #: Everything the module may ask of the system it is loaded on. Anything else (a C++ runtime of its own version, Qt, a
-#: codec library someone would have to install) is refused, so the lists grow only with a reason.
-WINDOWS_DLLS = frozenset({"python3.dll", "kernel32.dll"})
+#: codec library someone would have to install) is refused, so the lists grow only with a reason. The "api-ms" name is
+#: Windows itself, from version 8 on: the call a thread sleeps in until another one rings (std::atomic's wait).
+WINDOWS_DLLS = frozenset({"python3.dll", "kernel32.dll", "api-ms-win-core-synch-l1-2-0.dll"})
 LINUX_LIBRARIES = frozenset({"libstdc++.so.6", "libgcc_s.so.1", "libm.so.6", "libc.so.6", "ld-linux-x86-64.so.2"})
 GLIBC_FLOOR = (2, 35)
 

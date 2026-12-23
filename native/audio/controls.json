@@ -495,5 +495,12 @@
     "code": "        if (nextElement(in) == End)\n",
     "without": "        if (in.read(3) == End)\n",
     "test": "alac_every_tool_of_the_format"
+  },
+  {
+    "name": "open: a WMA file is refused by its name",
+    "file": "src/containers/open.cpp",
+    "code": "        else if (std::memcmp(head, kWma, sizeof kWma) == 0)\n",
+    "without": "        else if (std::memcmp(head, kWma, sizeof kWma) == 0 && false)\n",
+    "test": "what_is_no_file_is_refused_with_a_reason"
   }
 ]
