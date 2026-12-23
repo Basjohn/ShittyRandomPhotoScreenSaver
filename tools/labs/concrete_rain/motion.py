@@ -4,9 +4,13 @@ offscreen. This is what the mode is judged on (``Docs/Tasks/Design/Concrete_Rain
   python tools/labs/concrete_rain/motion.py film --preset 1 verse=human_heavy1:30:3 comes_in=thisisstan:0:3:2 rests=idle:8:3
   python tools/labs/concrete_rain/motion.py sheet --name verse --crop 300,600,480,270 --every 2 --count 18 --out <evidence>.png
   python tools/labs/concrete_rain/motion.py light --preset 1 --songs human_heavy1 thisisstan --out <evidence folder>
+  python tools/labs/concrete_rain/motion.py film --rate 90 --moves '{"turn": [[0.2, 0], [0.7, 1.2]]}' --finished 40 80 turned=idle:9:3
 
 ``film`` keeps every frame in this lab's scratch on the scratch drive (6 MB a frame at 1080p) with what the runtime said at
-each; ``sheet`` cuts runs of neighbouring frames out of a film, and how each differs from the one before; ``light`` keeps no
+each. With ``--moves`` the view (or ``card``, the share of the picture's width and height the card fills) follows
+those points in time, each [seconds from the film's first frame, value], and every frame is one record, as in the app: the
+street is waited for before the first frame only (``--fresh``: not even then). ``--finished`` draws those frames once more
+with their street whole and says how light each frame was against that. ``sheet`` cuts runs of neighbouring frames out of a film, and how each differs from the one before; ``light`` keeps no
 frame, only how bright each ninth of the picture is over whole songs, idle and pause, and draws that over idle's own.
 """
 from __future__ import annotations
@@ -15,8 +19,10 @@ import argparse
 import json
 import sys
 import time
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
 import numpy as np
 
@@ -52,15 +58,27 @@ class Camera:
         self._extent = (card[1] * size[0] / size[1], card[1]) if fills else None      # a card of the frame's shape, or the baseline card in it
         self._capture = native.open_capture(*size)
 
-    def take(self, snapshot: Any) -> np.ndarray:
+    def take(self, snapshot: Any, moved: dict[str, float] | None = None, whole: bool = True) -> np.ndarray:
+        """The picture of ``snapshot``, with the street whole or as far as this one record brings it. ``moved``: settings that
+        are other than the camera's own now, and ``card``."""
         from ui.studio.native_viewport import studio_presentation, studio_snapshot
-        from widgets.spotify_visualizer.render_state import ConcreteRainFrame
+        from widgets.spotify_visualizer.render_state import ConcreteRainFrame, freeze_render_fields
 
         self._serial += 1
-        width, height = self.size
-        frame = ConcreteRainFrame(parameters=self._fields, **{name: getattr(snapshot, name) for name in snapshot.__slots__})
-        shown = studio_snapshot(frame, studio_presentation(MODE, (float(width), float(height)), self._extent, (), dpr=1.0), self._serial)
-        return np.asarray(self._native.draw(self._capture, shown, self.size))[..., :3]
+        moved = dict(moved or {})
+        share = moved.pop("card", 1.0)
+        size = tuple(int(round(v * share)) for v in self.size)
+        extent = None if self._extent is None else (self._extent[1] * size[0] / size[1], self._extent[1])
+        fields = freeze_render_fields({**self._fields, **{f"{MODE}_{key}": value for key, value in moved.items()}}) if moved else self._fields
+        frame = ConcreteRainFrame(parameters=fields, **{name: getattr(snapshot, name) for name in snapshot.__slots__})
+        shown = studio_snapshot(frame, studio_presentation(MODE, tuple(map(float, size)), extent, (), dpr=1.0), self._serial)
+        with nullcontext() if whole else patch.object(type(self._capture.route), "records_short", 0):
+            got = np.asarray(self._native.draw(self._capture, shown, size))[..., :3]
+        if size == self.size:
+            return got
+        picture = np.zeros((self.size[1], self.size[0], 3), np.uint8)
+        picture[:size[1], :size[0]] = got
+        return picture
 
     def close(self) -> None:
         self._capture.close()
@@ -85,6 +103,11 @@ def told(snapshot: Any) -> dict[str, Any]:
     return {name: getattr(snapshot, name) for name in snapshot.__slots__}
 
 
+def moved_at(moves: dict[str, list], seconds: float) -> dict[str, float]:
+    """Each moved setting's value ``seconds`` after the first frame, straight from point to point."""
+    return {key: float(np.interp(seconds, [at for at, _v in points], [v for _at, v in points])) for key, points in moves.items()}
+
+
 def size_of(text: str) -> tuple[int, int]:
     width, height = text.split("x")
     return int(width), int(height)
@@ -94,7 +117,7 @@ def film(args: argparse.Namespace) -> int:
     """Each take is name=song:start:seconds[:idle[:begins]]; idle seconds stand before a song that starts at 0, or with
     ``begins`` before the second it starts at."""
     parameters, size = parameters_of(args.preset, json.loads(args.set)), size_of(args.size)
-    camera = Camera(parameters, size)
+    camera, moves = Camera(parameters, size), json.loads(args.moves)
     try:
         for take in args.takes:
             name, _is, what = take.partition("=")
@@ -108,10 +131,18 @@ def film(args: argparse.Namespace) -> int:
             folder.mkdir(parents=True, exist_ok=True)
             kept = np.lib.format.open_memmap(folder / "frames.npy", "w+", np.uint8, (len(shot), size[1], size[0], 3))
             for n, (_at, snapshot) in enumerate(shot):
-                kept[n] = camera.take(snapshot)
+                kept[n] = camera.take(snapshot, moved_at(moves, n / args.rate), not moves or (n == 0 and not args.fresh))
             kept.flush()
+            if moves:
+                lights = [ninths(one) for one in kept]
+                np.save(folder / "light.npy", np.array(lights))
+                for n in args.finished:
+                    whole = camera.take(shot[n][1], moved_at(moves, n / args.rate))
+                    np.save(folder / f"finished_{n}.npy", whole)
+                    ratio = lights[n] / np.maximum(ninths(whole), 1e-5)
+                    print(f"{name}: frame {n}, {n / args.rate:.2f} s: {ratio[9]:.2f} of the finished picture's light, its darkest ninth {ratio[:9].min():.2f}", flush=True)
             del kept
-            (folder / "told.json").write_text(json.dumps({"preset": args.preset, "song": which, "rate": args.rate, "size": size,
+            (folder / "told.json").write_text(json.dumps({"preset": args.preset, "moves": moves, "song": which, "rate": args.rate, "size": size,
                                                           "at": [at for at, _one in shot], "told": [told(one) for _at, one in shot]}), encoding="utf-8")
             print(f"{name}: {len(shot)} frames in {time.monotonic() - began:.0f} s", flush=True)
     finally:
@@ -212,6 +243,9 @@ def main() -> int:
     three.add_argument("--idle", type=float, default=20.0)
     three.add_argument("--pause", type=float, default=0.0, help="a pause of so many seconds at three fifths of each song")
     three.add_argument("--out", required=True)
+    one.add_argument("--moves", default="{}", help='the view over time, as JSON without the mode\'s prefix: {"turn": [[0, 0], [1, 1.2]], "card": [[0, 1], [1, 0.6]]}')
+    one.add_argument("--finished", type=int, nargs="*", default=[], help="with --moves: frames drawn once more with their street whole")
+    one.add_argument("--fresh", action="store_true", help="with --moves: the first frame's street is not waited for either")
     for some in (one, three):
         some.add_argument("--preset", type=int, default=1)
         some.add_argument("--size", default="1920x1080")

@@ -49,7 +49,7 @@ layout(location = 1) out vec4 rain;
 void main() {
     float r = length(vFrom), near_ = vOf.z, star = 0.0; if (r > REACH || texelFetch(uSkin, clamp(ivec2(vPixel), ivec2(0), ivec2(u_street_size.xy) - 1), 0).w < vOf.y - 1.0) discard;      // something stands before the lamp
     for (int k = 0; k < 3; ++k) { float turn_ = 1.45 + 1.13 * float(k) + 0.55 * sin(3.7 * vOf.x + 2.0 * float(k)), len = (k == 0 ? mix(0.0048, 0.0078, smoothstep(0.65, 0.95, near_)) : k == 1 ? 0.0056 : 0.0042) * near_ * vOf.w; vec2 way = vec2(cos(turn_), sin(turn_)); float along = abs(dot(vFrom, way)), aside = dot(vFrom, vec2(-way.y, way.x)), thin = max(0.00042, 0.6 / u_street_size.x) * (1.0 + 1.2 * exp(-along / (0.35 * len))); star += exp(-aside * aside / (thin * thin)) * exp(-along / len); }      // three thin lines through the lamp, none as long as another
-    int rows = int(u_street_plan.y), bands = (int(u_street_size.y) + rows - 1) / rows; float now = vHue.w * smoothstep(1.0, 3.0, texelFetch(uProgress, ivec2(0), 0).y / float(bands));      // it fades in with the street
+    float now = vHue.w * smoothstep(0.0, 1.0, texelFetch(uProgress, ivec2(0), 0).w);      // it fades in with the street
     colour = vec4(now * (mix(vHue.rgb, vec3(1.0), 0.35) * 2.7 * exp(-pow(r / (0.0046 * near_), 2.0)) + vHue.rgb * 0.40 * exp(-r / (0.0085 * near_)) + mix(vHue.rgb, vec3(1.0), 0.45) * STAR * star), 0.0);
     rain = vec4(now * vHue.rgb * 0.20 * exp(-pow(r / (0.034 * near_), 2.0)), 0.0);
 }

@@ -753,6 +753,46 @@ def test_a_still_waits_for_a_drivers_first_compile_but_not_for_a_record_that_nev
     assert steps(60) == 65
 
 
+def test_the_record_asks_for_every_picture_a_view_is_made_of():
+    from rendering.gl_programs.concrete_past import FIRST, SETTLES
+    from rendering.native.concrete_rain_program import SAMPLES, band_rows, steps_wanted
+
+    for size in ((320, 180), (1920, 1080), (3840, 2160)):
+        rows = band_rows(size, 0.125)
+        assert steps_wanted(size, rows) >= max(FIRST, SETTLES) + math.ceil(size[1] / rows) * SAMPLES
+
+
+def test_a_view_that_moves_keeps_its_light_from_its_first_record_on(native_core, monkeypatch):
+    """What the operator saw and may never see again: the scene black while the camera turns, and slowly lit after it. The
+    very first draw of a turned, a zoomed and a resized view, against the same view finished; control: a street nobody has
+    drawn yet has no light to keep."""
+    import numpy as np
+
+    from rendering.quick.visualizer.native_capture import CaptureIdentity, NativeFrameCapture
+
+    def light(capture, size, early, **changed):
+        with monkeypatch.context() as hasty:
+            if early:
+                hasty.setattr(type(capture.route), "records_short", 0)
+            snapshot = _snapshot(_parameters(scene3d_detail="Performance", **changed), tuple(map(float, size)), time=5.0)
+            rows = np.asarray(capture.capture(snapshot, CaptureIdentity(MODE), size, dpr=1.0)[..., :3], np.float32) / 255.0
+        rows = np.where(rows <= 0.04045, rows / 12.92, ((rows + 0.055) / 1.055) ** 2.4).mean(2)
+        return rows[:size[1] // 3 * 3, :size[0] // 3 * 3].reshape(3, size[1] // 3, 3, size[0] // 3).mean(axis=(1, 3))
+
+    capture, new, size = NativeFrameCapture(), NativeFrameCapture(), (480, 270)
+    try:
+        for name in NAMES:
+            home = {f"{MODE}_street": name}
+            for moved, to in ((dict(concrete_rain_turn=0.8), size), (dict(scene_scale=1.2), size), ({}, (432, 243))):
+                light(capture, size, False, **home)
+                first, whole = light(capture, to, True, **home, **moved), light(capture, to, False, **home, **moved)
+                assert first.mean() > 0.85 * whole.mean() and (first / whole).min() > 0.5, (name, moved, to, first / whole)
+        assert light(new, size, True).mean() < 0.3 * light(new, size, False).mean()          # control
+    finally:
+        capture.close()
+        new.close()
+
+
 def test_a_still_shows_a_whole_street_and_the_same_one_again(native_core, monkeypatch):
     import numpy as np
 
@@ -778,7 +818,7 @@ def test_a_still_shows_a_whole_street_and_the_same_one_again(native_core, monkey
         with monkeypatch.context() as hasty:                              # control: taken at its first draw
             hasty.setattr(type(capture.route), "records_short", 0)
             early = still(concrete_rain_turn=-0.8)
-        assert apart(early, still(concrete_rain_turn=-0.8)) > 2.0
+        assert apart(early, still(concrete_rain_turn=-0.8)) > 5.0 * apart(home, still())      # lit, but not yet it
     finally:
         capture.close()
 

@@ -1263,8 +1263,12 @@ and storage images); on OpenGL it is skipped and greyed with that reason.
 - **The kept street.** Each record asks for one more step until the view has all its samples (and 900 more, for records
   taken while the core still builds its programs); then the step stands still and nothing is marched. The view, the
   drawn size, the street, Wetness and 3D Detail are what the images show: a change of any gives the view another number
-  and the street starts over. Nothing else does. The images belong to the item that drew them, so a display move and a
-  rebuilt program start over too.
+  and the street is filled anew. Nothing else does. The images belong to the item that drew them, so a display move and
+  a rebuilt program start over too.
+- **A view that moves is never dark.** A copy of the finished street (`rendering/gl_programs/concrete_past.py`, 91 MB
+  whatever the card's size) is looked up from the new eye; what it never saw gets a small picture of its own at once,
+  and the steps refine from there. The street fades in once, when the first picture of all is made
+  (`test_a_view_that_moves_keeps_its_light_from_its_first_record_on`).
 - **One still frame.** `NativeVisualizerRoute.records_short` says how many more drawn records the bound picture wants.
   A capture (snapshots, preset tiles, the previews) offers its frame again that often before it reads it, and a paused
   Studio does the same in its window's own frames. Every other mode answers 0.

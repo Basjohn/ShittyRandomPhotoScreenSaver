@@ -31,8 +31,9 @@ measured.
 - 6g's pictures, before and after, are in `.artifacts/evidence/visualizers/concrete_rain/live_faults/`
   (`20261223_second_report`, `20261223_last_corrections`); the last folder's stills are the newest state of both
   streets.
-- 6g left `STREET_GLSL` (`concrete_street.py`) and the alley's text byte for byte as they were, because every change of
-  them costs each driver the long first compile. 6e opens them: put all changes to them into one merge.
+- Every change of `STREET_GLSL` (`concrete_street.py`) or the alley's text costs each driver the long first compile: put
+  all changes to them into one merge.
+- "Keep what is built", once a part of 6e, is in since 23 Dec: [a moving view](#a-moving-view).
 
 ## How it is wired
 
@@ -77,8 +78,40 @@ it.
   (`concrete_thrown.py`), splashes (`_SPLASHES` in `concrete_rain.py`, shaded by `concrete_splash.py`; clear water that
   bends the street behind it), falling streaks, glow, tone.
 - **The kept street**, `core/kept_street.py` and `street_values`: each record asks for one more step until the view has
-  all of them. The entries `progress`, `street` and `mirror` run only when `street_step` changes. The GPU counts the
-  bands itself (`due` in `concrete_street.py`), so a record never drawn loses nothing.
+  all of them, the small pictures of a new view first ([a moving view](#a-moving-view)). The entries `progress`,
+  `street` and `mirror` run only when `street_step` changes. The GPU counts the bands itself (`due` in
+  `concrete_street.py`), so a record never drawn loses nothing.
+
+### A moving view
+
+Until 23 Dec a new view began with an empty street, so the scene was black for as long as the view moved. Now
+(`rendering/gl_programs/concrete_past.py`; who does what is decided on the GPU, in `progress_text`):
+
+- **A copy** of the finished street (light, skin, both reaches; 1920x1080, the picture under the road 960x540) is made
+  at rounds 1, 2, 4 and so on to 96 (`keep_text`), with the eye it was seen by. Its size is its own, so neither a turn
+  nor a drag of the card's edge drops it.
+- **A new view first gets small pictures**, one a record, six after a change (sixteen after a start): the whole view
+  with one step's groups. A place the copy knows takes the copy's light and needs none of its own; every other place
+  gets one sample a record, gathered over the small pictures before it.
+- **`carry_text` and `carry_mirror_text`** lay that out at full size. Then the steps go on as ever. The kept light's
+  alpha says how many samples a place is worth (`LIVE_GLSL` in `concrete_view.py`), so a round mixes into a carried
+  place and never replaces it by one raw sample, and only places nobody has seen are smoothed.
+- **What hangs in the air** before a place (a lamp's glow, the far lights) is taken out as the copy's eye had it and put
+  in as this eye has it (`aired`).
+
+It takes 91 MB on the card, whatever the card's size. Look at stills of a turn beside the same frames finished
+(`motion.py film --moves ... --finished
+...`): the light of the whole picture stays at 1.0 even when the road is missing.
+
+**Its cost is open.** At 4K, medians: a turning frame takes 16.0 ms in the corner and 9.8 in the alley, against 4.2 and
+4.1 standing and 6.7 and 7.5 while a step is marched. The corner's small picture is 8.4 of that (its first rays march
+the exact street from the eye on), the one from under the road 2.4. The bar is 1.5 ms over a standing frame. Tried and
+put aside: first rays that go by the distance volumes, and no light of its own where the copy shows the picture under
+the road. That brought the corner to some 7.4 ms, but **the volumes know no road** (`mapGround` leaves it out for the
+coarse street, `seek` knows it as a plane): rays fell through it. With the ground as a plane, as every later ray has it,
+the road was back but for a black hole round the grate, where the ray is to go exactly: there it must stop going by the
+volumes before it reaches the ground. Part of the 7.4 ms was the road that was not drawn, so measure again. The patch:
+`live_faults/20261223_turned_camera/moving_frame_cheaper_unfinished.patch`.
 
 ## 6e, step by step
 
@@ -127,14 +160,7 @@ It comes first (lead, 23 Dec): most likely what the operator saw as 61 to 78 fra
   **Mind the stills:** snapshots, preset tiles and a paused Studio offer their frame again as often as
   `KeptStreet.records_short` says. They must go on taking a step a record, or every snapshot takes several times as
   long.
-- **Keep what is built.** A new size makes the core drop the images (`NativeVisualizerRoute._send_sizes`, then
-  `ModeSource::setImageSize` in `native/core/src/mode_content.cpp`; the images are `compute_passes.cpp`'s), and a new
-  key in `street_values` starts the count over. Instead one pass carries the old images into the new view, each place
-  with its light and with how many rounds that is worth (few, so new light soon outweighs it), and only what nothing
-  covered starts empty. An orbit needs the same pass (6d), so it is built once for both. The old images must live one
-  record longer. A second set all the time would fit the limit of 16 storage images (10 are used, 5 more) but costs some
-  280 MB at 4K, and the mode is over its memory already: so the core holds the old ones until the pass has run. That
-  part goes into the core for Windows and Linux alike; tell the lead before you touch it.
+- **Keep what is built:** done ([a moving view](#a-moving-view)). Open of it: what a moving frame costs.
 - **Done when**, in both streets at 4K: no frame while building costs more than 1.5 ms over a standing one, one in
   twenty included; a drag of the card's edge never shows a dark or grainy street; the finished picture is the approved
   one. The live frame rate is the lead's to look at.

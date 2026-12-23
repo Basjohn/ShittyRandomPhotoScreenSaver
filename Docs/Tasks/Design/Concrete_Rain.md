@@ -314,17 +314,20 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
     made once (`noise`, `noise_deep`). Standing at 4K: 6.8 ms before, now Native 3.5, DLSS 3.2, FSR 2.8. At 1440p 1.6,
     1.5 and 1.3. No part of the water costs more than .4 now, so this is where it stops: **2.5 ms is a direction, not
     a gate**, and the picture is never thinned for it.
-  - **The same motion carries the kept light to the new view while the camera turns,** so an orbit keeps what it knows
-    and only fills what it uncovers. Now a turning view starts the street anew every frame. This is the larger gain.
+  - **A moving view keeps its light** `[~]` (23 Dec, after the operator's live test: "the entire scene goes dark/black
+    before slowly lighting up"). A copy of the finished street is looked up from the new eye, and what the copy never
+    saw gets light of its own from the first record on, so no moment of a turn, a zoom or a new size is dark. How: [a
+    moving view](Concrete_Rain_Handover.md#a-moving-view). 91 MB more on the card. A turning frame at 4K is still dear
+    (16.0 ms in the corner, 9.8 in the alley); that is 6e's. Evidence `live_faults/20261223_turned_camera`.
 - [ ] 6e. **The street built lightly, and its text compiled quickly.** Next after 6g, for a new builder: every step with
   what is known, and how the mode is wired, is in [the handover](Concrete_Rain_Handover.md). Both parts need the
   street's own text open, which 6g left byte for byte as it was, so they go into one merge.
   1. **The 73 seconds of building come first** (lead, 23 Dec): 4.2 ms on top of every frame of the corner for over a
      minute after each change of size or view, most likely what the operator saw as 61 to 78 frames a second. Find the
-     few long rays and end them, spread the rounds that only refine, keep what is built when the size or the view
-     changes. **Done when**, in both streets at 4K: no frame while building costs more than 1.5 ms over a standing one,
-     one in twenty included; a drag of the card's edge never shows a dark or grainy street; the finished picture is the
-     approved one.
+     few long rays and end them, spread the rounds that only refine, and make a frame of a moving view cheap (what is
+     built is kept already). **Done when**, in both streets at 4K: no frame while building costs more than 1.5 ms over a
+     standing one, one in twenty included; a drag of the card's edge never shows a dark or grainy street; the finished
+     picture is the approved one.
   2. **The first compile takes a driver 32 s** (22 Dec, cold cache), 16 s each for `street.comp` and `mirror.comp`:
      marching and materials in passes of their own. Preparing shaders ahead, with a visible step, is
      [planned](../QoL.md) on top of it; the shader file that only grows ([side defect](../SideDefects.md)) is cured with
