@@ -216,9 +216,8 @@ Guided Setup follow-ups and a theme catalogue release question.
     release notes needs one test. Nothing is uploaded without the operator's yes.
 - [ ] **A layout load keeps the windows (operator, 23 Dec):** "do our layout loads require full rebuilds or are partial
       rebuilds vaible like we do for many other things (the fade out and fade in)?" and "Go for it if it seems viable
-      but after your current more important work". Owner: the lead, after ABI 88 is in main.
-  - **Today:** `DisplayManager._load_layout_slot` writes the slot into the store and asks for the full rebuild
-    (`request_kind="slot_load"`): every window, the wallpaper and every widget go and come again.
+      but after your current more important work". Owner: the lead.
+  - **Before:** a load was the full rebuild: every window, the wallpaper and every widget went and came again.
   - **Viable, measured on the operator's own nine slots (a backup of 23 Dec, read only):** the rules that judge a
     Settings close (`engine/settings_live_apply.py::classify_changes`) accept every change in 70 of the 72 switches from
     one slot to another, in both profiles; the other two change nothing. Widgets that turn on or off are named there
@@ -227,7 +226,7 @@ Guided Setup follow-ups and a theme catalogue release question.
     its order: widgets fade out, are renewed from the store, fade in. No PAUSED dim, no Settings session: what both
     share becomes one owner, never a copy. The windows, the wallpaper, a running transition and the data services stay.
     What the classifier refuses, or a renewal that fails, takes today's full rebuild, logged with its reason.
-  - **Step 1's shape (lead, 23 Dec; being built on the lead's branch):**
+  - **Step 1's shape (lead, 23 Dec):**
     - `engine/renewal_fades.py`, `RenewalFades`: the one owner of the fades around a renewal, moved out of
       `DisplayManager` (`_settings_exit_*`, `fade_out_for_settings_exit`, `_close_gates_for_renewal`,
       `call_after_settings_exit_reveal`). `SETTINGS_EXIT` keeps its lengths; `LAYOUT_LOAD` is 350 ms out, 60 ms hold,
@@ -235,21 +234,20 @@ Guided Setup follow-ups and a theme catalogue release question.
       the gates stand. A pause ends only the renewal PAUSED covers.
     - `engine/presentation_renewal.py`: collector thaw, `apply_live_appearance(renew=<fade>)`, the one collection, the
       freeze after the reveal: moved out of `settings_session.py`, used by both.
-    - `engine/layout_load.py`, called from `engine_handlers._admit_custom_layout_reload` for `slot_load` and
-      `save_continue` only. What changed is what the load's own write changed: the stored `widgets` root is remembered
-      before the write, and a section the write kept is the same object after it (no copy, no value-by-value compare).
-      `classify_changes`; fade out; judge again at its end (the newest slot wins); renew; the slot's picture and a kept
-      Settings request after it. A slot already on screen fades nothing. A refusal or a failure is the full rebuild,
-      logged.
-    - `_load_layout_slot` no longer moves cards back to authored places before the fade (`restore_base=True` belongs to
-      the full rebuild); `ensure_widget_monitor_bindings` runs before the snapshot, as at a start; a Settings request
-      during the fade-out is kept and replayed; Edit cannot start in it; `engine.stop` clears it.
+    - `engine/layout_load.py`, called from `engine_handlers._admit_custom_layout_reload` for `slot_load`,
+      `save_continue` and `reset_authored` only. What changed is what the load's own write changed: the stored `widgets`
+      root is remembered before the write, and a section the write kept is the same object after it (no copy, no
+      value-by-value compare). `classify_changes`; fade out; judge again at its end (the newest slot wins); renew; the
+      slot's picture and a kept Settings request after it. A slot already on screen fades nothing. A refusal or a
+      failure is the full rebuild, logged.
+    - `_load_layout_slot` no longer moves cards back to authored places before the fade (that path is gone);
+      `ensure_widget_monitor_bindings` runs before the snapshot, as at a start; a Settings request during the fade-out
+      is kept and replayed; Edit cannot start in it; `engine.stop` clears it.
     - A line in `CONTRACTS` (`test_settings_visualizer_route_write_cost.py`) for the load, and an audit by someone who
       did not build it (`Settings_Architecture.md`, "Proving a change").
   - **Step 2:** a widget shown before and after is not renewed: it stays with its data and moves to its new place. Of
     about ten widgets on in both slots, six to seven have an unchanged section. The Visualizer stays when its mode,
     preset and display do.
-  - **Same way for Edit's Save** when it asks for a reload (`save_continue`), if the same rules accept it.
   - **To prove:** every slot pair from test-made slots ends equal to a fresh start's result (owners, places, z-order),
     with a control; loads in quick succession, during a transition, with an Expanded Visualizer, in Edit, with Settings
     open; no wallpaper change and no black frame; the time from the key to the last fade before and after.

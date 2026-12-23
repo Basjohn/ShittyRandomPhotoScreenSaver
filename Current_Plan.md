@@ -132,16 +132,17 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
 - **Finished work goes to main the same hour** (operator, 23 Dec: "we've been holding too much back from merging
   lately"), after the lead's look and its narrow tests. Only a change to an approved look is shown to the operator
   first.
-- **The lead's own work now:** the native core's freezes (ABI 88,
-  [R-312](Docs/Historical_Bugs/R-312_A_Layout_Load_During_A_Heavy_Compile_Froze_Or_Ended_The_Saver.md)), then [layout
-  loads that keep the windows](Docs/Tasks/QoL.md) (operator, 23 Dec).
+- **The lead's own work now:** [layout loads that keep the windows](Docs/Tasks/QoL.md) (operator, 23 Dec). The native
+  core's freezes before them are in main (ABI 88,
+  [R-312](Docs/Historical_Bugs/R-312_A_Layout_Load_During_A_Heavy_Compile_Froze_Or_Ended_The_Saver.md)); a real AMD or
+  Intel card is still unseen.
 - Open defects are in [SideDefects](Docs/Tasks/SideDefects.md). The operator leaves the order to the lead (19 Dec).
   [Settings architecture](Docs/Architecture/Settings_Architecture.md), its guards and cost contracts, gates every step
   that touches settings, new primitives' controls included; the [primitive
   rules](Docs/Reference/Primitives.md#what-keeps-a-primitive-cheap-and-rich) gate every new shape.
 - **Who works on what (operator, 23 Dec): two builders**, one for SMP and one for visual and general work; auditors and
   runs do not count, and each new task in a slot goes to a fresh successor with the last one's handover page.
-  - *SMP:* now the [odd files](Docs/Tasks/SideDefects.md) of two test sets, the equalizer, [speakers and
+  - *SMP:* now the equalizer (the [odd files](Docs/Tasks/SideDefects.md) are in main), then [speakers and
     upmixing](Docs/Future_Work/ShittyMusicPlayer/03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#speakers-upmixing-and-headphones),
     the Visualizers' ring and Python's wake-up, each with a fresh builder. [FFmpeg leaves all
     products](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md#ffmpeg-leaves-srpss) after

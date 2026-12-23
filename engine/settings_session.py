@@ -324,9 +324,7 @@ def refocus_session(engine: ScreensaverEngine, *, target: str = "") -> bool:
     press in it was dropped."""
     session = getattr(engine, "_settings_session", None)
     if session is not None and session.state == CLOSING:
-        engine._settings_request_after_close = str(target or "")
-        logger.info("[SETTINGS_SESSION] Request during the close serial=%s target=%s: Settings opens once the close "
-                    "completes", session.serial, target or "-")
+        keep_settings_request(engine, target, f"the close serial={session.serial}")
         return True
     dialog = getattr(session, "dialog", None)
     if session is None or session.state != OPEN or dialog is None:
@@ -665,22 +663,28 @@ def _abandon_open(engine: ScreensaverEngine, session: SettingsSession) -> None:
     replay_deferred_monitor_change(engine)
 
 
+def keep_settings_request(engine: ScreensaverEngine, target: str, during: str) -> None:
+    """Keep a Settings request (the latest wins) until ``during`` is over (``replay_deferred_settings_request``)."""
+    engine._settings_request_after_close = str(target or "")
+    logger.info("[SETTINGS_SESSION] Request during %s target=%s: Settings opens once it completes", during, target or "-")
+
+
 def replay_deferred_settings_request(engine: ScreensaverEngine) -> None:
-    """A Settings request kept during the close (``refocus_session``) goes through the ordinary request path once, now
-    that the kept close is complete."""
+    """A Settings request kept during a close (``refocus_session``) or a layout load goes through the ordinary request
+    path once, now that the display generation it waited for is complete."""
     target = getattr(engine, "_settings_request_after_close", None)
     engine._settings_request_after_close = None
     if target is None or getattr(engine, "_settings_session", None) is not None:
         return
     from engine import engine_handlers as h
 
-    logger.info("[SETTINGS_SESSION] Opening the Settings request kept during the close target=%s", target or "-")
+    logger.info("[SETTINGS_SESSION] Opening the kept Settings request target=%s", target or "-")
     h.request_settings_requested(engine, target=target)
 
 
 def drop_deferred_settings_request(engine: ScreensaverEngine, reason: str) -> None:
     if getattr(engine, "_settings_request_after_close", None) is not None:
-        logger.info("[SETTINGS_SESSION] Settings request kept during the close dropped: %s", reason)
+        logger.info("[SETTINGS_SESSION] The kept Settings request is dropped: %s", reason)
     engine._settings_request_after_close = None
 
 

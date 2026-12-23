@@ -341,7 +341,8 @@ class RenewalFades:
 
         if not self.is_revealing:
             return False
-        self._after_reveal = (*self._after_reveal, callback)
+        if callback not in self._after_reveal:
+            self._after_reveal = (*self._after_reveal, callback)
         return True
 
     def _publish_startup_completion(self, manager: Any) -> None:

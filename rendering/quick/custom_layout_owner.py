@@ -271,6 +271,7 @@ class QuickCustomLayoutOwner:
         self._reload_sink = reload_request
         #: The runtime reload the latest Save (or Cancel) asked for, if any: a move that ends in one is not a move.
         self._requested_reload: str | None = None
+        self._stored_before_write: Any = None   # the stored widgets before a Save's or Reset's write (frozen)
         self._visualizer_unit_transfer = visualizer_unit_transfer
         self._live_config_commit = live_config_commit
         self._visualizer_presence_commit = visualizer_presence_commit
@@ -330,6 +331,16 @@ class QuickCustomLayoutOwner:
         """Ask the caller for one runtime reload, and remember that this transaction ended in one."""
         self._requested_reload = str(kind)
         self._reload_sink(kind)
+
+    def _note_stored_before_write(self) -> None:
+        peek = getattr(self._settings_manager, "peek_store_key", None)
+        self._stored_before_write = peek("widgets") if callable(peek) else None
+
+    def take_stored_before_write(self) -> Any:
+        """What the displays showed before the Save or Reset that asks for a reload: the stored widgets before its write
+        (frozen, read only), once; None when nothing says."""
+        stored, self._stored_before_write = self._stored_before_write, None
+        return stored
 
     @property
     def is_editing(self) -> bool:
@@ -991,6 +1002,7 @@ class QuickCustomLayoutOwner:
         commit_custom_session(
             widgets, self._session, self._descriptors, self._bindings, held=self._held,
         )
+        self._note_stored_before_write()
         self._settings_manager.set_widgets_map(widgets, emit_change=False)
         self._settings_manager.save()
         topology_reason = self._live_commit_topology_reason()
@@ -1278,6 +1290,7 @@ class QuickCustomLayoutOwner:
             changed = restore_widget_family_to_authored_layout(widgets, widget_id) or changed
         if not changed:
             return False
+        self._note_stored_before_write()
         self._settings_manager.set_widgets_map(widgets, emit_change=False)
         self._settings_manager.save()
         cleanup_corruption = self._finish()

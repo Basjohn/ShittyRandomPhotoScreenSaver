@@ -254,7 +254,7 @@ def test_theme_font_geometry_matches_fresh_bind_and_preserves_custom(qt_app, res
 
     def hydrate_custom(target):
         from rendering.quick.widgets.host import OverlayWidgetGeometry
-        target.presenter.set_authored_layout_enabled(False, restore_base=False)
+        target.presenter.set_authored_layout_enabled(False)
         binding = next(binding for wid, binding in target.presenter._geometry_bindings if wid == "clock")
         rectangle = OverlayWidgetGeometry(80., 90., 320., 180.)
         binding.set_committed_rect(rectangle)

@@ -14,7 +14,9 @@ compositor (windows, wallpaper, transitions, sources, services) stays, and every
 retired and admitted fresh from the store while the Visualizer is parked (`DisplayManager.renew_live_presentation`),
 behind the start-up reveal gate it closes first; after the unpark the start-up's coordinator holds, then opens every
 gate (one scalar) behind the held PAUSED dim, and only then lifts PAUSED and the dim (`engine/renewal_fades.py`,
-`SETTINGS_EXIT`, operator 7 Dec). The Visualizer never resumes warm. While a session is open every display shows the
+`SETTINGS_EXIT`, operator 7 Dec). A layout load is the same renewal (`engine/presentation_renewal.py`) with its own
+shorter fades, no PAUSED and no session (`engine/layout_load.py`, `LAYOUT_LOAD`, operator 23 Dec). The Visualizer never
+resumes warm. While a session is open every display shows the
 PAUSED overlay (a full dim behind a bold centred PAUSED), faded in by the same coordinator first, the dialog built and
 shown once it is up (operator, 6 Dec: "The pause fade can be first"; display input held meanwhile), never animated in
 QML. The one pause owner every trigger shares is `engine/pause_owner.py` (Settings' session is its first reason). A
@@ -1367,11 +1369,11 @@ clearance): `Spec.md` -> Geometry / CUSTOM, the one owner.
 variant. Save/Cancel and layout slots preserve ordinary ON/OFF semantics without crossing capability activation. Clock
 keeps behavior and geometry separate: `display_mode` plus per-display `display_mode_overrides` are visible Clock state,
 while digital/analogue rects remain variant geometry. A numbered slot must round-trip both layers and restore mode state
-before the fenced rebuild; an empty saved override map clears later overrides rather than inheriting them. Legacy slots
-that never recorded overrides replay their saved shared baseline. A slot's stored map is values only: its picture is a
-file beside the settings (`layout_slots/`), found by the fingerprint of the stored layout, and no route that carries
-settings away (export, backup, snapshot) may carry it. A number key's first press shows and never writes a setting.
-Cross-display transfer has one live retained pixel owner and preserves logical runtime/model identity.
+before the widgets are built from it; an empty saved override map clears later overrides rather than inheriting them.
+Legacy slots that never recorded overrides replay their saved shared baseline. A slot's stored map is values only: its
+picture is a file beside the settings (`layout_slots/`), found by the fingerprint of the stored layout, and no route
+that carries settings away (export, backup, snapshot) may carry it. A number key's first press shows and never writes a
+setting. Cross-display transfer has one live retained pixel owner and preserves logical runtime/model identity.
 
 Visualizer geometry separation reuses this same variant-key architecture, but **mechanics and persisted pose identity
 are separate descriptor facts**. `geometry_kind` selects interaction/renderer mechanics (`planar` or `freeform_3d`);
@@ -1450,16 +1452,16 @@ closed/deselected Edit add no continuing projection work. Gesture hit regions re
 follows the projection; persisted stage handle paint stays secondary until hovered or dragged. Healthy Edit Save
 transfers ordinary family/binding/service retirement records to that target without reconstruction, reinjection or
 provider restart. Clock variant/action context follows the receiving display owner. A geometry display crossing alone
-never requires generation replacement; slot-load and proven-corruption repair boundaries remain explicit.
+never requires generation replacement; the proven-corruption repair boundary remains explicit.
 
 CUSTOM layout admission is global. As soon as any effective family route is `Custom`, or the live Edit Layout
-transaction starts, generic authored stacking and the stronger ordinary Media/Visualizer adjacency owner are dormant
-for the whole retained layout. Number-key layout-slot loads quiesce the same subsystem before their fenced runtime
-rebuild. No CUSTOM family participates as a movable card *or* obstacle because the planner is not invoked at all in
-that mode. Live Edit captures existing visible rectangles without resetting their stacked/adjacent positions.
-A newly constructed uncommitted Visualizer uses Media's plain authored anchor; adjacency is restored
-only after returning to a globally non-CUSTOM generation/session. This switch is event-bound and must never gain a
-recurring timer, polling loop, render callback, or worker.
+transaction starts, generic authored stacking and the stronger ordinary Media/Visualizer adjacency owner are dormant for
+the whole retained layout. A layout slot's load derives the mode from the slot while the old cards are faded out
+(`engine/layout_load.py`). No CUSTOM family participates as a movable card *or* obstacle because the planner is not
+invoked at all in that mode. Live Edit captures existing visible rectangles without resetting their stacked/adjacent
+positions. A newly constructed uncommitted Visualizer uses Media's plain authored anchor; adjacency is restored only
+after returning to a globally non-CUSTOM generation/session. This switch is event-bound and must never gain a recurring
+timer, polling loop, render callback, or worker.
 
 CUSTOM wheel resize remains free uniform scaling: it may publish the same nearby peer-alignment guides as drag resize,
 but it must never apply the guide resolver's suggested snap scale. Authored peer/centre/safe-gutter guide strokes are

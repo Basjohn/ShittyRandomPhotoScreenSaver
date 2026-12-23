@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from functools import partial
 from collections.abc import Mapping
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 import time
 
 from PySide6.QtCore import QCoreApplication, QObject, Qt
@@ -326,6 +326,9 @@ def on_settings_requested(
 
     if getattr(engine, "_settings_session", None) is not None:
         settings_session.refocus_session(engine, target=target)
+        return
+    if getattr(engine, "_pending_custom_layout_reload_intent", None) is not None:
+        settings_session.keep_settings_request(engine, target, "a layout load")
         return
     if (
         not bool(getattr(engine, "_settings_dialog_active", False))
@@ -880,14 +883,19 @@ def on_custom_layout_reload_requested(
         runtime_generation=source_generation,
         display_manager_identity=source_manager_identity,
     )
+    from engine.layout_load import RENEWED_KINDS
+
     pending = getattr(engine, "_pending_custom_layout_reload_intent", None)
-    if pending is not None:
+    if pending is not None and (intent.request_kind in RENEWED_KINDS or pending.request_kind not in RENEWED_KINDS):
         logger.info(
             "[LIFECYCLE] Duplicate CUSTOM reload admission ignored pending=%s requested=%s",
             pending,
             intent,
         )
         return
+    if pending is not None:     # a layout load is fading out; this generation is at fault, so it is replaced instead
+        manager.renewal_fades.cancel_fade_out(restore=False)
+        logger.info("[LIFECYCLE] CUSTOM reload supersedes pending=%s requested=%s", pending, intent)
 
     engine._pending_custom_layout_reload_intent = intent
     logger.info(
@@ -905,8 +913,12 @@ def on_custom_layout_reload_requested(
 def _admit_custom_layout_reload(
     engine: ScreensaverEngine,
     intent: CustomLayoutReloadIntent,
+    *,
+    faded: bool = False,
 ) -> None:
-    """Validate and admit one immutable CUSTOM intent after Edit returns."""
+    """Validate and admit one immutable CUSTOM intent after Edit returns, and again once a layout load's old layer has
+    faded out (``faded``). A layout load keeps the windows (``engine.layout_load``); what that refuses, and every other
+    request, replaces the display generation."""
 
     if getattr(engine, "_pending_custom_layout_reload_intent", None) != intent:
         logger.info("[LIFECYCLE] Superseded CUSTOM reload admission rejected")
@@ -930,14 +942,22 @@ def _admit_custom_layout_reload(
             intent.runtime_generation,
             intent.display_manager_identity,
         )
+        if faded and manager is not None:
+            manager.renewal_fades.reopen()      # nothing renews behind the closed gates after all
         return
 
     logger.info(
-        "CUSTOM layout reload admitted kind=%s generation=%s manager=%s",
+        "CUSTOM layout reload admitted kind=%s generation=%s manager=%s faded=%s",
         intent.request_kind,
         intent.runtime_generation,
         intent.display_manager_identity,
+        faded,
     )
+    if _layout_load_keeps_the_windows(engine, manager, intent, faded):
+        return
+    from engine.settings_session import drop_deferred_settings_request
+
+    drop_deferred_settings_request(engine, "the display generation is rebuilt")
 
     try:
         log_lifecycle_resource_snapshot(
@@ -973,6 +993,33 @@ def _admit_custom_layout_reload(
         from engine.runtime_destruction import exit_application_after_quick_release
 
         exit_application_after_quick_release(1, "custom_reload_failed", engine=engine)
+
+
+def _layout_load_keeps_the_windows(
+    engine: ScreensaverEngine, manager: Any, intent: CustomLayoutReloadIntent, faded: bool,
+) -> bool:
+    """Whether ``engine.layout_load`` answers the request on the kept windows. The intent stays pending while the old
+    layer fades out, so a further load joins it and a source change or a Settings request waits for its end."""
+
+    from engine import layout_load
+
+    if intent.request_kind not in layout_load.RENEWED_KINDS:
+        return False
+    engine._pending_custom_layout_reload_intent = intent
+    fading = kept = False
+    try:
+        kept = layout_load.show_stored_layout(
+            engine, manager, intent.request_kind, faded=faded,
+            again=partial(_admit_custom_layout_reload, engine, intent, faded=True))
+        fading = kept and manager.renewal_fades.is_fading_out
+    except Exception:
+        logger.exception("[LAYOUT_LOAD] %s takes the full rebuild", intent.request_kind)
+    finally:
+        if not fading:
+            engine._pending_custom_layout_reload_intent = None
+    if kept and not fading:
+        layout_load.after_the_load(engine, manager)
+    return kept
 
 
 def _restart_after_custom_runtime_destroyed(engine: ScreensaverEngine) -> None:

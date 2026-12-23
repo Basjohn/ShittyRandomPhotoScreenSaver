@@ -545,6 +545,9 @@ class DisplayManager(QObject):
     # settings proposal 2 step 3): every input they publish lives there.
     _published_overlay_inputs: Any = None
     _renewal_fades: RenewalFades | None = None      # the fades around a renewal (``renewal_fades``)
+    # The stored widgets (frozen) the displays still show while a layout load's write waits to reach them; None: they
+    # show the store (``engine.layout_load``).
+    layout_shown: Mapping[str, Any] | None = None
     # The PAUSED overlay: the value last projected on every display, and the open's (or a plain unpark's) fade.
     _settings_paused_opacity = 0.0
     _settings_paused_fade = None
@@ -1744,19 +1747,20 @@ class DisplayManager(QObject):
         owner = self._quick_custom_layout_owner
         if owner.is_direct:
             return True
-        if owner.is_active or _takeover_blocks_layout(self) or self._layout_edit_refused():
+        if (owner.is_active or _takeover_blocks_layout(self) or self._layout_edit_refused()
+                or self.renewal_fades.is_fading_out):       # this layer is about to be replaced
             # Paused or dark: the Visualizer's session is ended (6B-1), so a gesture's Save would refuse until the
             # pause's end; the pause closes any open one (``_close_edit_for_pause``).
             return False
-        self._set_quick_authored_layout_enabled(False, restore_base=False)
+        self._set_quick_authored_layout_enabled(False)
         try:
             began = owner.begin_direct_visualizer_gesture()
         except Exception:
             if self._authored_layout_allowed_by_settings():
-                self._set_quick_authored_layout_enabled(True, restore_base=False)
+                self._set_quick_authored_layout_enabled(True)
             raise
         if not began and self._authored_layout_allowed_by_settings():
-            self._set_quick_authored_layout_enabled(True, restore_base=False)
+            self._set_quick_authored_layout_enabled(True)
         return began
 
     def _quick_scene_view_context(self):
@@ -1888,7 +1892,7 @@ class DisplayManager(QObject):
             return
         owner.finish_direct_visualizer_gesture()
         if self._authored_layout_allowed_by_settings():
-            self._set_quick_authored_layout_enabled(True, restore_base=False)
+            self._set_quick_authored_layout_enabled(True)
 
     def _rotate_quick_visualizer_outside_edit(self, source: QuickDisplayUnit, widget_id: str) -> bool:
         """The card's hover Rotate outside Edit (plan 1D.7; operator 13-14 Nov: Rotate never drops the user into Edit).
@@ -2185,14 +2189,14 @@ class DisplayManager(QObject):
         the close; every close renews, so nothing reached those branches.)"""
 
         snapshot = self._widgets_config_snapshot
-        self._set_quick_authored_layout_enabled(False, restore_base=False)
+        self._set_quick_authored_layout_enabled(False)
         for unit in self._live_quick_units():
             apply_quick_committed_payloads(unit, snapshot, reset_missing=unit.presenter.custom_widget_ids)
             unit.presenter.refresh_live_geometry(snapshot)
         owner = self._quick_visualizer_owner
         if owner is not None:
             owner.refresh_stored_layout()
-        self._set_quick_authored_layout_enabled(self._authored_layout_allowed_by_settings(), restore_base=False)
+        self._set_quick_authored_layout_enabled(self._authored_layout_allowed_by_settings())
 
     def finish_live_presence(self, admitted: tuple[str, ...]) -> None:
         """What a fresh start does for an admitted owner once it runs: the Visualizer's expanded-display intent is
@@ -3312,9 +3316,13 @@ class DisplayManager(QObject):
             return False
         return self._quick_visualizer_owner is None
 
-    def _request_custom_layout_runtime_reload(self, request_kind: str) -> None:
-        """Publish one manager-identity-fenced runtime layout reload request."""
+    def _request_custom_layout_runtime_reload(self, request_kind: str, *, shown: Any = None) -> None:
+        """Publish one manager-identity-fenced runtime layout reload request. ``shown``: the stored widgets before the
+        write that asks for it, which the displays still show (Edit's Save and Reset keep their own); of several
+        requests before the displays follow, the first one's (``engine.layout_load``)."""
 
+        if self.layout_shown is None:
+            self.layout_shown = shown if shown is not None else self._quick_custom_layout_owner.take_stored_before_write()
         generation = self._runtime_generation
         self.custom_layout_reload_requested.emit(
             str(request_kind),
@@ -3322,18 +3330,14 @@ class DisplayManager(QObject):
             int(id(self)),
         )
 
-    def _set_quick_authored_layout_enabled(
-        self,
-        enabled: bool,
-        *,
-        restore_base: bool = True,
-    ) -> None:
+    def _set_quick_authored_layout_enabled(self, enabled: bool) -> None:
         """Switch the authored stacking/adjacency subsystem at an event edge.
 
         CUSTOM is global. This is the single manager-level switch used by the
-        live edit transaction and layout-slot reload path; persisted/effective
+        live edit transaction and a renewal's geometry stage; persisted/effective
         CUSTOM is also enforced independently by each presenter's construction
-        snapshot. There is no timer, polling loop or render-cadence owner here.
+        snapshot. Off, every card stays where it is. There is no timer, polling
+        loop or render-cadence owner here.
         """
 
         target = bool(enabled)
@@ -3355,17 +3359,11 @@ class DisplayManager(QObject):
             # its stronger Media+Visualizer obstacle snapshot is restored.
             unit.presenter.set_authored_layout_enabled(
                 target,
-                restore_base=restore_base,
                 reflow=target and unit is not visualizer_unit,
             )
 
         if not target:
-            # Slot transactions may explicitly restore authored geometry. Live
-            # Edit instead freezes the currently visible placement before the
-            # session captures it; detaching adjacency must not move the card.
-            if restore_base:
-                _visualizer_host_binding(self).project_base_authored_origin()
-            return
+            return      # Edit captures the visible placement: detaching adjacency moves no card
 
         if owner is None or visualizer_unit is None or visualizer_unit.is_retired:
             return
@@ -3376,11 +3374,7 @@ class DisplayManager(QObject):
         ):
             # No ordinary adjacency applies (for example persisted CUSTOM). If
             # the presenter is otherwise eligible, allow its generic pack once.
-            visualizer_unit.presenter.set_authored_layout_enabled(
-                True,
-                restore_base=False,
-                reflow=True,
-            )
+            visualizer_unit.presenter.set_authored_layout_enabled(True, reflow=True)
 
     def _authored_layout_allowed_by_settings(self) -> bool:
         """Return whether the persisted/effective widgets map is non-CUSTOM."""
@@ -3640,6 +3634,9 @@ class DisplayManager(QObject):
             # decision 2): the pause closes Edit (``_close_edit_for_pause``), and the menus offer no Edit row.
             logger.info("[CUSTOM_LAYOUT] Edit refused: %s", "paused" if self._pause_state.paused else "displays off")
             return False
+        if self.renewal_fades.is_fading_out:
+            logger.info("[CUSTOM_LAYOUT] Edit refused: the layer is fading out to be renewed")
+            return False
         layout = self._quick_custom_layout_owner
         if layout.is_direct:
             self._finish_quick_visualizer_gesture()
@@ -3667,18 +3664,18 @@ class DisplayManager(QObject):
                 excluded = (self._quick_visualizer_unit,)
         # Quiesce placement callbacks before capture, preserving the visible
         # stacked/Media-relative rectangles as the initial edit geometry.
-        self._set_quick_authored_layout_enabled(False, restore_base=False)
+        self._set_quick_authored_layout_enabled(False)
         try:
             started = (self._quick_custom_layout_owner.start(excluded_units=excluded) if excluded
                        else self._quick_custom_layout_owner.start())
         except Exception:
             if self._authored_layout_allowed_by_settings():
-                self._set_quick_authored_layout_enabled(True, restore_base=False)
+                self._set_quick_authored_layout_enabled(True)
             _takeover_edit_exited(self, saved=False)
             raise
         if not started:
             if self._authored_layout_allowed_by_settings():
-                self._set_quick_authored_layout_enabled(True, restore_base=False)
+                self._set_quick_authored_layout_enabled(True)
             _takeover_edit_exited(self, saved=False)
             return False
         self._refresh_quick_visualizer_edit_content_envelope()
@@ -3747,7 +3744,7 @@ class DisplayManager(QObject):
         if cancelled:
             # Fullscreen Edit never quiesced the authored layout, so there is nothing to restore there.
             if not fullscreen and self._authored_layout_allowed_by_settings():
-                self._set_quick_authored_layout_enabled(True, restore_base=False)
+                self._set_quick_authored_layout_enabled(True)
             self._refresh_all_quick_context_menus()
             self._refresh_quick_visualizer_edit_content_envelope()
             _takeover_edit_exited(self, saved=False)
@@ -3789,9 +3786,11 @@ class DisplayManager(QObject):
             unit is pressed))
 
     def _shows_plain_layout(self, unit: QuickDisplayUnit) -> bool:
-        """Whether ``unit``'s scene shows the layout as a load gives it: revealed, with no Edit, menu or PAUSED over it,
-        and not covered by the display-wide Visualizer."""
-        return bool(self._startup_reveal_emitted and not self._widget_work_held() and self._settings_paused_opacity <= 0.0
+        """Whether ``unit``'s scene shows the layout as a load gives it: revealed and not fading, with no Edit, menu or
+        PAUSED over it, and not covered by the display-wide Visualizer."""
+        fades = self.renewal_fades
+        return bool(self._startup_reveal_emitted and not fades.is_fading_out and not fades.is_revealing
+                    and not self._widget_work_held() and self._settings_paused_opacity <= 0.0
                     and not self._quick_custom_layout_owner.is_active and not _takeover_blocks_layout(self)
                     and not unit.runtime.scene_controller.ordinary_widgets_covered
                     and not unit.runtime.context_menu_model.menuVisible)
@@ -3817,7 +3816,7 @@ class DisplayManager(QObject):
                 custom_save_completed = True
             from core.settings.layout_slots import save_layout_slot
 
-            widgets_map = save_layout_slot(settings.get_widgets_map(), slot_id)
+            widgets_map = save_layout_slot(settings.peek_store_key("widgets"), slot_id)     # which changes none of it
             if widgets_map is None:
                 logger.info(
                     "[LAYOUT_SLOT] Ignored invalid Quick layout slot save: %s",
@@ -3848,19 +3847,20 @@ class DisplayManager(QObject):
                     self._request_custom_layout_runtime_reload("save_continue")
 
     def _load_layout_slot(self, slot_id: str) -> bool:
-        """Apply one saved layout slot and request a fenced runtime rebuild."""
+        """Apply one saved layout slot to the store and ask for it on the displays (``engine.layout_load``)."""
 
         settings = self.settings_manager
         if settings is None:
             return False
         if _fullscreen_edit_open(self):
-            # A slot load rebuilds the runtime and would discard Fullscreen Edit's draft implicitly.
+            # A slot load renews the widgets and would discard Fullscreen Edit's draft implicitly.
             logger.info("[LAYOUT_SLOT] Slot load refused during Fullscreen Edit: %s", slot_id)
             return False
         try:
             from core.settings.layout_slots import apply_layout_slot
 
-            widgets_map = apply_layout_slot(settings.get_widgets_map(), slot_id)
+            shown = settings.peek_store_key("widgets")      # the stored value itself: ``apply_layout_slot`` changes none
+            widgets_map = apply_layout_slot(shown, slot_id)
             if widgets_map is None:
                 logger.info(
                     "[LAYOUT_SLOT] Empty or invalid Quick layout slot load: %s",
@@ -3868,19 +3868,15 @@ class DisplayManager(QObject):
                 )
                 return False
 
-            # Number-key slot loading is a third CUSTOM entry path. Quiesce the
-            # authored subsystem before ending any live edit transaction and
-            # before the fenced runtime rebuild, regardless of whether this
-            # particular slot resolves to authored or CUSTOM. The replacement
-            # generation derives the exact target mode from the applied map.
-            self._set_quick_authored_layout_enabled(False, restore_base=True)
+            # An open Edit ends as its own Cancel ends it: this generation stays. The cards keep their places until
+            # they have faded out; the renewal's geometry stage derives the mode (authored or CUSTOM) from the slot.
             if self._quick_custom_layout_owner.is_active:
-                self._quick_custom_layout_owner.cancel()
+                self.cancel_custom_layout_session()
             settings.set_widgets_map(widgets_map, emit_change=False)
             settings.save()
             logger.info("[LAYOUT_SLOT] Loaded Quick layout slot %s", slot_id)
             self._layout_slot_previews.loaded(slot_id, widgets_map)
-            self._request_custom_layout_runtime_reload("slot_load")
+            self._request_custom_layout_runtime_reload("slot_load", shown=shown)
             return True
         except Exception:
             logger.error(

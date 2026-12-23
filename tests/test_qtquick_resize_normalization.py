@@ -233,7 +233,7 @@ def test_auto_shrink_restores_authored_size_and_transfers_visible_footprint_to_e
                           lambda *_: pytest.fail("unchanged geometry replayed"))
             presenter.set_display_bounds(narrow)
             presenter.set_external_stack_obstacles(())
-        presenter.set_authored_layout_enabled(False, restore_base=False)
+        presenter.set_authored_layout_enabled(False)
         visible_width = round(baseline.width * card.item.property("presentationScale"))
         assert owner.start()
         session_item = owner.session.items()[0]
