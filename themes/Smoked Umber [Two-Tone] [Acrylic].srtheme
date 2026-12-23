@@ -85,10 +85,10 @@
       255
     ],
     "navigation.tab.selected_surface": [
-      73,
-      54,
-      43,
-      140
+      90,
+      66,
+      52,
+      230
     ],
     "navigation.tab.selected_text": [
       237,
@@ -121,10 +121,10 @@
       220
     ],
     "navigation.subtab.selected_surface": [
-      73,
-      54,
-      43,
-      220
+      88,
+      65,
+      51,
+      230
     ],
     "bucket.closed.surface": [
       41,
@@ -319,10 +319,10 @@
       255
     ],
     "combo.popup.selection_surface": [
-      166,
-      126,
-      94,
-      56
+      73,
+      54,
+      43,
+      220
     ],
     "combo.popup.text": [
       237,

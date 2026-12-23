@@ -312,18 +312,17 @@ class TransitionsTab(QWidget):
         self._load_settings()
         logger.debug("[TRANSITIONS_TAB] Reloaded from settings")
     
-    _LABEL_WIDTH = 160
     _VALUE_LABEL_WIDTH = 72
 
     def _aligned_row_widget(self, parent_layout, label_text, *, wrap: bool = True):
         row_widget, content, _ = shared_add_aligned_row_widget(
-            parent_layout, label_text, label_width=self._LABEL_WIDTH, wrap=wrap,
+            parent_layout, label_text, wrap=wrap,
         )
         return row_widget, content
 
     def _aligned_row(self, parent_layout, label_text, *, wrap: bool = True):
         content, _ = shared_add_aligned_row(
-            parent_layout, label_text, label_width=self._LABEL_WIDTH, wrap=wrap,
+            parent_layout, label_text, wrap=wrap,
         )
         return content
 

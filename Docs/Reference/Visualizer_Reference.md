@@ -1271,10 +1271,11 @@ and storage images); on OpenGL it is skipped and greyed with that reason.
 - **The lit window.** `rendering/gl_programs/concrete_window.py` holds the shapes that may stand in it (`SILHOUETTES`),
   drawn every frame in the window's own plane over the kept street, so a change of In the Window or Slow Rock never
   marches anything anew. Each street says where a shape stands and how far it may lean (`FIGURE`, `ROCKS`).
-- **Lamps ease, water does not.** Lamps follow the voice and the hits through `VOICE_FOLLOW` and `LAMP_FOLLOW`, quick
-  enough to answer each beat, slow enough never to strobe (`test_a_lamp_answers_every_beat_and_never_strobes`); rain,
-  splashes, rings and waves answer on the frame. A strike is its place, its size (a snare's below 0) and its age; the
-  size before the Settings' own factor says how it breaks and how long its rings are seen (`STRIKE_LIFE`).
+- **A lamp's own light is the least it gives; water answers on the frame.** Music only adds to a lamp, and little
+  (`test_music_only_ever_adds_to_a_lamps_light_and_only_a_little`): dimming one to sing it up again looked like blinking
+  eyes in the first live run. Rain, splashes, rings and waves answer on the frame. A strike is its place, its size (a
+  snare's below 0) and its age; the size before the Settings' own factor says how it breaks and how long its rings are
+  seen (`STRIKE_LIFE`).
 - **Raw signals.** It reads the fixed-scale body bands, the passage's intensity and the bus's onsets, so its Audio
   Analysis offers only the bands' count, the block size and the input gain.
 

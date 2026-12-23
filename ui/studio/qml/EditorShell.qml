@@ -1,6 +1,6 @@
 // What every Studio window is made of, whatever it edits: the palette of the stored Settings theme (`studio.theme`),
-// the title bar, the window surface and edges, the shared tooltip and the helpers its controls read. The controls of
-// this folder (StudioButton, ColourPicker, NumberField ...) reach this root by its id, `shell`, and the edited
+// the title bar, the window surface and edges, the shared tooltip, its questions and the helpers its controls read. The
+// controls of this folder (StudioButton, ColourPicker, NumberField ...) reach this root by its id, `shell`, and the edited
 // session through `studio`, the bridge. A Studio's own file declares its content inside this item.
 import QtQuick
 import QtQuick.Controls.Basic as C
@@ -263,7 +263,14 @@ Rectangle {
         }
     }
 
-    Item { id: body; anchors.fill: parent }
+    Item { id: body; anchors.fill: parent; enabled: !studio.waiting }
+
+    StudioQuestion { anchors.fill: parent; z: 900 }
+    // A tip that is up, or due, says something about a control the question now covers.
+    Connections {
+        target: studio
+        function onQuestionChanged() { if (studio.waiting && C.ToolTip.toolTip) C.ToolTip.toolTip.close() }
+    }
 
     // The rounded window edge, painted by Settings' own painter over everything: the rounded border is the
     // silhouette and the corners outside it stay see-through (the window's full-window fills are rounded to

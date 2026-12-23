@@ -20,7 +20,8 @@ work.
 ## Scope and status
 
 [02 · Admission and milestones](02_ShittyMusicPlayer_Implementation_Plan.md) · [Proof and budgets](Verification.md) ·
-Deferred
+Admitted 23 Dec 2026, waits for its
+[step](02_ShittyMusicPlayer_Implementation_Plan.md#0a3-phase-ladder-with-entry-and-exit-gates)
 
 **M5 | Internal SMP Media adapter and outbound Windows SMTC**
 
@@ -97,6 +98,13 @@ boundary, leaving all existing external IDs/behaviour intact.
   too.
 
 ## 7. Dashboard Expanded Media: **complete before SMP profile separation**
+
+**Changed by the operator, 23 Dec 2026: Expanded Media is an environment of its own, the layout of SMP's Full mode.** It
+is built once, as step 8 of the
+[order](02_ShittyMusicPlayer_Implementation_Plan.md#0a3-phase-ladder-with-entry-and-exit-gates), first inside the
+compositor and then in the desktop window. It comes with SMP and its gate, not before them as a separate Dashboard view,
+and "Now Playing" is not a layout of it: Now Playing is always a [toast](Hosts.md#84-smp-only-toasts). The takeover,
+lifecycle and geometry rules below still hold for it on a display.
 
 This is a **new hard milestone** added by the operator. It reuses Plan 01's display-local takeover, background
 admission, widget lease and OSD contracts, but renders media-first content rather than a display-wide EB simulation. It

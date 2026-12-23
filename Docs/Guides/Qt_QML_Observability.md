@@ -15,13 +15,19 @@ a desktop capture of a covered window may contain another application.
 
 ## Frozen frame-trace admission and evidence
 
-When a diagnostic run explicitly requests `--frame-trace`, a trace file/header and activation receipt should be observable. Check the admitted arguments, writer-open result, bin rotation and output directory from evidence before speculating about user launch flags. The Python argv and Windows native process command line can differ in frozen launchers. Failed open/priority/writer paths must log a classified failure; absence of records is a diagnostic problem, not proof the operator disabled tracing.
+When a diagnostic run explicitly requests `--frame-trace`, a trace file/header and activation receipt should be
+observable. Check the admitted arguments, writer-open result, bin rotation and output directory from evidence before
+speculating about user launch flags. The Python argv and Windows native process command line can differ in frozen
+launchers. Failed open/priority/writer paths must log a classified failure; absence of records is a diagnostic problem,
+not proof the operator disabled tracing.
 
 ## Purpose
 
 SRPSS has more than one diagnostic plane. Python logging alone is not sufficient evidence for a Qt Quick application.
 
-Qt/QML binding failures, component warnings, signal/slot complaints, scene-graph diagnostics and other Qt messages travel through Qt's own message-handler path. This blind spot previously hid a real Clock retirement failure even while the Python logs looked clean.
+Qt/QML binding failures, component warnings, signal/slot complaints, scene-graph diagnostics and other Qt messages
+travel through Qt's own message-handler path. This blind spot previously hid a real Clock retirement failure even while
+the Python logs looked clean.
 
 The capture is now **permanent always-on product infrastructure**.
 
@@ -54,7 +60,8 @@ ordinary logging path resolved
 -> atexit closes Qt capture
 ```
 
-The handler must be installed **before `QApplication` and any `QQmlEngine` are created** and remain active through final Qt destruction.
+The handler must be installed **before `QApplication` and any `QQmlEngine` are created** and remain active through final
+Qt destruction.
 
 ## Sidecar existence is itself evidence
 
@@ -83,7 +90,9 @@ file exists + messages
 => inspect and classify every runtime-relevant warning/error
 ```
 
-The 2026-08-30 17:37–17:40 physical source-mode sidecar is a concrete clean example: `session_start` and `session_end` are present, with `messages=0`, empty category/level maps and `write_errors=0`. An almost-empty file is therefore a successful clean capture, not missing evidence.
+The 2026-08-30 17:37–17:40 physical source-mode sidecar is a concrete clean example: `session_start` and `session_end`
+are present, with `messages=0`, empty category/level maps and `write_errors=0`. An almost-empty file is therefore a
+successful clean capture, not missing evidence.
 
 ## Record schema
 
@@ -104,6 +113,12 @@ The sidecar also writes session markers and final counts by severity/category.
 
 The exact human format may evolve. Do not remove those fields without replacing their diagnostic value.
 
+**A refused precise timer is written once and then counted (R-311).** Windows gives a process 16 precise timers; Qt
+makes every timer of 20 ms or less one of them and warns when the seventeenth is refused. The first warning of a burst
+names the Python callers (`asked_by=`), the rest are counted, and `event=precise_timers_refused more=... intervals=...`
+closes the burst (its end, a flush or the session's end). 80 equal lines once said nothing about who asked. Other
+messages are written as ever.
+
 ## Persistence / failure behavior
 
 The Qt/QML sidecar is deliberately direct and synchronous rather than routed through the ordinary queued logger.
@@ -122,7 +137,8 @@ A Qt message callback may **never raise into Qt**.
 
 Installing SRPSS capture must not silently steal another Qt handler.
 
-If a pre-existing Qt message handler exists, capture first and then delegate to it. If Qt had no custom handler, preserve useful script/debug console behavior by echoing a compact equivalent to the original stderr route.
+If a pre-existing Qt message handler exists, capture first and then delegate to it. If Qt had no custom handler,
+preserve useful script/debug console behavior by echoing a compact equivalent to the original stderr route.
 
 Uninstall must restore the prior handler rather than blindly installing `None`.
 
@@ -135,7 +151,8 @@ For any source-mode or installed physical claim involving Quick/QML:
 3. follow owning family sidecars when needed;
 4. do not call the gate GREEN while unexplained runtime-relevant Qt/QML warnings/errors remain.
 
-This does **not** mean every third-party informational Qt line is automatically a product failure. It means the diagnostic plane must be intentionally classified rather than ignored.
+This does **not** mean every third-party informational Qt line is automatically a product failure. It means the
+diagnostic plane must be intentionally classified rather than ignored.
 
 ## Examples of first-class Qt/QML evidence
 
@@ -152,9 +169,12 @@ These messages may identify a functional/lifecycle seam even when Python owners 
 
 Use timestamp + source/category + main-log runtime generation/activity to correlate Qt/QML records.
 
-Do not add per-frame generation queries inside the Qt message handler merely to decorate logs. The capture path must remain passive and cheap.
+Do not add per-frame generation queries inside the Qt message handler merely to decorate logs. The capture path must
+remain passive and cheap.
 
-If future investigations repeatedly need exact runtime-generation identity inside Qt/QML messages, add one process-owned, read-only correlation provider with a focused performance/lifetime review rather than coupling the handler to display owners.
+If future investigations repeatedly need exact runtime-generation identity inside Qt/QML messages, add one
+process-owned, read-only correlation provider with a focused performance/lifetime review rather than coupling the
+handler to display owners.
 
 ## Raw stderr / `os.dup2` decision
 
@@ -165,7 +185,8 @@ That boundary is intentional. A true fd-2 tee is materially different from `qIns
 - native/C libraries can write to fd 2 without Qt;
 - redirecting fd 2 changes subprocess/standard-handle inheritance;
 - a background pipe-based tee can lose the final bytes if the process dies before the reader drains;
-- direct fd-to-file redirection is more crash-resilient but sacrifices normal console parity unless another route mirrors it;
+- direct fd-to-file redirection is more crash-resilient but sacrifices normal console parity unless another route
+  mirrors it;
 - frozen Windows behavior must be tested separately from script mode.
 
 Therefore add permanent fd-2 capture only after a demonstrated non-Qt stderr gap and with an explicit design answering:
@@ -193,9 +214,12 @@ Permanent coverage should prove:
 - sidecar metrics count messages/severities/categories;
 - callback exceptions never escape into Qt;
 - capture remains independent of ordinary logger queue state;
-- a real `QQmlEngine` warning reaches the sidecar through Qt's actual message-handler path (`tests/test_qt_message_capture_qml_runtime.py`).
+- a real `QQmlEngine` warning reaches the sidecar through Qt's actual message-handler path
+  (`tests/test_qt_message_capture_qml_runtime.py`).
 
-The fake-handler tests exercise callback ownership without requiring a live QML engine. The real-QML probe requires PySide6 and must be run in a compatible Windows/runtime environment whenever this capture path changes. Physical/frozen acceptance remains separate because even a local `QQmlEngine` probe cannot prove every scene-graph/driver path.
+The fake-handler tests exercise callback ownership without requiring a live QML engine. The real-QML probe requires
+PySide6 and must be run in a compatible Windows/runtime environment whenever this capture path changes. Physical/frozen
+acceptance remains separate because even a local `QQmlEngine` probe cannot prove every scene-graph/driver path.
 
 ## Native presentation-mode diagnosis (PresentMon / ETW) — ephemeral only
 

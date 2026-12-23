@@ -140,9 +140,9 @@ EditorShell {
             HistoryButtons {}
             StudioButton { objectName: "helpButton"; icon: "help"; iconSize: 18; width: 34; checked: help.open
                            tip: "How the Theme Studio works (F1)"; onClicked: help.open = !help.open }
-            StudioButton { objectName: "saveButton"; text: "Save"; icon: "save"; enabledState: studio.canSave
+            StudioButton { objectName: "saveButton"; text: "Save"; icon: "save"; enabledState: studio.canSave; filled: studio.canSave
                            tip: studio.saveText; onClicked: shell.save(false) }
-            StudioButton { objectName: "closeButton"; text: "Close"; primary: true
+            StudioButton { objectName: "closeButton"; text: "Close"
                            tip: "Close the Studio and return to Settings"
                            onClicked: Qt.callLater(studio.requestCloseFrom, "close button") }
         }
@@ -201,6 +201,37 @@ EditorShell {
             StudioFrame { z: 1; anchors.fill: parent; radius: 8; strokeWidth: shell.cardBorder
                           strokeColor: shell.cOutlineSoft; strokeOnly: true }
             BusyChip { busy: studio.previewBusy !== "" ? studio.previewBusy : studio.searching; patience: stage.live ? 250 : 0; anchors.centerIn: parent; z: 2 }
+            Rectangle {                 // what is edited is not on this page
+                id: offer
+                objectName: "stageOffer"
+                readonly property bool on: studio.offerText !== "" && studio.previewStopped === ""
+                property string words: ""
+                property string action: ""
+                function take() { if (studio.offerText !== "") { words = studio.offerText; action = studio.offerAction } }
+                Connections { target: studio; function onOutlineChanged() { offer.take() } }
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom; anchors.bottomMargin: 14; z: 2
+                opacity: on ? 1 : 0
+                visible: opacity > 0
+                Behavior on opacity { NumberAnimation { duration: 180 } }
+                width: offerRow.width + 26; height: 42
+                radius: 8; color: shell.opaque(shell.cRaised)
+                border.width: shell.cardBorder; border.color: shell.cAccent
+                Row {
+                    id: offerRow
+                    x: 14; anchors.verticalCenter: parent.verticalCenter
+                    spacing: 12
+                    Text { objectName: "offerText"; text: offer.words; color: shell.cText; font.pixelSize: shell.fontBase
+                           anchors.verticalCenter: parent.verticalCenter
+                           width: Math.min(implicitWidth, well.width - 90 - (offerButton.visible ? offerButton.width + 12 : 0))
+                           elide: Text.ElideRight }
+                    StudioButton { id: offerButton; objectName: "offerButton"; visible: offer.action !== ""; text: offer.action
+                                   height: 28; filled: true; onClicked: studio.takeOffer() }
+                    StudioButton { objectName: "offerClose"; icon: "close"; iconSize: 13; width: 26; height: 26; plain: true
+                                   anchors.verticalCenter: parent.verticalCenter
+                                   tip: "Put this away"; onClicked: studio.dismissOffer() }
+                }
+            }
             Rectangle {
                 objectName: "previewStopped"
                 anchors.centerIn: parent; z: 3

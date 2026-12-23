@@ -8,10 +8,10 @@ writes the index.
 ## Summary
 
 This plan orders all live SRPSS work: the screensaver, the Dashboard, their widgets and the music visualizers. Work runs
-in this order: primitives for the existing modes (10), product fixes and quality of
-life (11), appearance and themes (14), then new modes (12). Vulkan performance (8), switch gaps (6) and Studio latency
-(13) run alongside. Loose defects and checks are listed by scope below the order. The music player (SMP) is deferred,
-and accepted reactivity stays closed.
+in this order: primitives for the existing modes (10), product fixes and quality of life (11), appearance and themes
+(14), then new modes (12). Vulkan performance (8), switch gaps (6) and Studio latency (13) run alongside. Loose defects
+and checks are listed by scope below the order. The music player's (SMP) audio core is built beside them, the player
+itself after them (15), and accepted reactivity stays closed.
 
 ## Index
 
@@ -47,9 +47,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
 - An open question a test can answer is a box naming that test; one no test can answer is a
   [Watchlist](Docs/Tasks/Watchlist.md) entry, never a box. Only Winlogon is out of agent reach (operator, 7 Dec).
 
-- [SMP admission](Future_Work.md#25-smp-deferred-long-term-work-not-an-active-milestone-operator-23-nov-2026)
-  remains deferred. [Plan 02](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md)
-  owns its future sequence and links the architecture checks.
+- The music player (SMP) is admitted since 23 Dec, step 15 below. [Plan
+  02](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md) owns its decisions and order.
 
 ## 0. Scope and rules
 
@@ -96,8 +95,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   (`Docs/Guardrails/Linux_Compatibility.md` §1, §5, §9).
 - New platform-facing work (power, display, input) still ships a basic Linux path or an explicit inert one alongside the
   Windows path, so it never needs its own Linux audit later (operator, 5 Nov).
-- Debian WSL2 runs are the lead's call, no question needed (operator, 18 Dec; owner:
-  `Docs/Guardrails/Linux_Compatibility.md` section 7).
+- Debian WSL2 runs are the lead's call, no question needed, and few: they are very slow and heavy (operator, 18 and 23
+  Dec; owner: `Docs/Guardrails/Linux_Compatibility.md` section 7).
 
 ### Accepted baseline (not live work)
 
@@ -120,12 +119,16 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
 
 ## 1. Order of work (strict)
 
-- **Where it stands (22 Dec):** Concrete Rain, the first new mode, is built with both streets and hears music ([how it
+- **Where it stands (23 Dec):** Concrete Rain, the first new mode, is built with both streets and hears music ([how it
   is built](Docs/Tasks/Design/Concrete_Rain.md)); left are its last audit, more presets and the orbit. The wet ground,
-  mesh stones and Waveform's floors landed before it. The [Theme Studio](Docs/Tasks/Design/Theme_Studio.md) works over
-  the running saver; its light theme and its own window are being finished. The operator's [visual
-  improvements](Docs/Tasks/VisualImprovements.md) are under way, the flicker first. Melt Pool and SMP are deferred. Open
-  defects are in [SideDefects](Docs/Tasks/SideDefects.md). The operator leaves the order to the lead (19 Dec). [Settings
+  mesh stones and Waveform's floors landed before it. The [Theme Studio](Docs/Tasks/Design/Theme_Studio.md) is in main
+  `[~]` (23 Dec, 5,090 tests), and so is Canopy Cut's ninth round (8 of 10 from the auditor). The operator's [visual
+  improvements](Docs/Tasks/VisualImprovements.md) are shared out (23 Dec): Smoke Signals with their own builder,
+  Crescent Gap with the lead's builder; the menu and card icons are done. Melt Pool is deferred. SMP's audio core starts
+  (23 Dec) with a builder of its own. **Next builds (operator, 23 Dec):** fresh Screensaver and Dashboard, once Crescent
+  Gap and [Concrete Rain's live faults](Docs/Tasks/Design/Concrete_Rain.md#order-of-work) are merged (operator, 23 Dec:
+  "We don't build until concrete rain is fixed at minimum"); both then go through the release gate above. Open defects
+  are in [SideDefects](Docs/Tasks/SideDefects.md). The operator leaves the order to the lead (19 Dec). [Settings
   architecture](Docs/Architecture/Settings_Architecture.md), its guards and cost contracts, gates every step that
   touches settings, new primitives' controls included; the [primitive
   rules](Docs/Reference/Primitives.md#what-keeps-a-primitive-cheap-and-rich) gate every new shape.
@@ -165,12 +168,14 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
   Then the rest. [Follow the dependency map and per-primitive checklists](Docs/Tasks/Design/README.md). Use the [visual
   targets](Docs/Tasks/Design/Mockups.md) and [dedicated proof presets](Docs/Tasks/Design/ProofPresets.md). N6.2's
   retained-mesh validation and cost wait for a consumer that sends a mesh. Require host parity and Studio acceptance
-  before artistic integration. Include N6.1 and meet the N6.8 ice mock goal before closing. **Every primitive's gains
-  are offered to the older presets as uplift** (operator, 17 Dec: "many of your changes could provide visual uplift for
-  older presets, this will be true for all primitives going forward"). A primitive closes with a box naming what each
-  older preset could take from it. **Parity+** (operator, 22 Dec: "If it is an objective improvement it is always
-  welcome"): older presets take such a gain once the Visual Auditor passes it, and the operator sees before and after
-  WebPs. How it is done without tangling the spec: [one control for each
+  before artistic integration. Include N6.1 and meet the N6.8 ice mock goal before closing; **the ice is under way since
+  23 Dec** (operator: "a very valuable goal"), after Canopy Cut's [ninth
+  round](Docs/Tasks/Design/N4_h_Shadows.md#canopy-cut-ninth-round). **Every primitive's gains are offered to the older
+  presets as uplift** (operator, 17 Dec: "many of your changes could provide visual uplift for older presets, this will
+  be true for all primitives going forward"). A primitive closes with a box naming what each older preset could take
+  from it. **Parity+** (operator, 22 Dec: "If it is an objective improvement it is always welcome"): older presets take
+  such a gain once the Visual Auditor passes it, and the operator sees before and after WebPs. How it is done without
+  tangling the spec: [one control for each
   gain](Docs/Tasks/Design/README.md#how-a-primitives-gains-reach-the-other-presets).
 - [ ] **8 — General Vulkan performance watch.** Track shared presentation and per-frame cost in [8.V and
   8.0](Docs/Tasks/Performance.md). Investigate repeatable stalls or regressions alongside affected work. Controls and
@@ -186,14 +191,43 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
   Do not gate controls, Vulkan work or isolated primitive proofs on these measurements.
 - [ ] **11 — Product fixes and QoL.** [Deliver the quality of life round](Docs/Tasks/QoL.md).
   Include overlay glyphs and theme roles. Keep 8.19 Decay wobble operator-gated after QoL and before new modes.
-- [ ] **14 — Appearance.** The window corners are done (22 Dec, [1.9](Docs/Tasks/Materials.md)). One agent may take this
-  step alongside step 10 (lead, 22 Dec): it barely touches the Visualizers. [Verify material density and
-  borders](Docs/Tasks/Materials.md), then [Complete material work, M4 and Theme Studio](Docs/Tasks/Appearance.md). Move
-  Style Overrides, include Guided Setup and integrate overlay roles. Launch [Theme
+- [~] **14 — Appearance.** The window corners are done (22 Dec, [1.9](Docs/Tasks/Materials.md)); the Theme Studio, Style
+  Overrides on the Themes page and Guided Setup's theme choices are in main (23 Dec), waiting for the operator. One
+  agent may take this step alongside step 10 (lead, 22 Dec): it barely touches the Visualizers. [Verify material density
+  and borders](Docs/Tasks/Materials.md), then [Complete material work, M4 and Theme Studio](Docs/Tasks/Appearance.md).
+  Move Style Overrides, include Guided Setup and integrate overlay roles. Launch [Theme
   Studio](Docs/Tasks/Design/Theme_Studio.md) from the theme section with **OPEN STUDIO**.
 - [ ] **12 — New mode.** [Finish Concrete Rain](Docs/Tasks/NewModes.md): the last or second-last Visualizer mode,
       "depending on our results" (operator, 22 Dec). Melt Pool is deferred: Concrete Rain already passed the fidelity it
       aimed for ("No reason to go backwards").
+- [ ] **14b — A full audit of the code, once the helpers have wound down** (operator, 23 Dec: "a full architectural,
+      structural, duplication and dead code audit with extra emphasis on items that would make SMP
+      smoother/easier/fit in better without breaking any existing functionality or fidelity and feel free to act on them
+      if we have free slots with the appropriate level of reasoning"). Starts when at most two or three helpers run and
+      the operator's builds are out; before SMP's steps 5 to 11.
+  - Two readers on extra reasoning, apart: the Python side (owners, layers, duplicates, settings, widgets) and the
+    native cores with their shaders and tools. They start from what is known: the [SMP
+    audit](Docs/Audits/SMP_Plan_Audit_2026-12-22.md), the unused code the [doc
+    sweep](Docs/Audits/Docs_Sweep_2026-12-22.md) lists, the open [side defects](Docs/Tasks/SideDefects.md).
+  - SMP first: what must outlive the displays and has no owner of its own; one seam for who plays the music and one for
+    where the Visualizers hear it; profiles and the switch between Dashboard and SMP; panels that move and swap; what a
+    second product would copy instead of share.
+  - Every finding names its proof (who calls it, who reads it, what a removal changes), its gain and its risk; the lead
+    decides the order. Then built one area at a time in a worktree, in small commits: no change to behaviour, reaction,
+    cadence or stored settings, pictures identical to the pixel where drawing is touched, no guard or cost contract
+    loosened, dead code deleted and not parked.
+- [ ] **15 — The music player (SMP), after the steps above; its audio core now** (operator, 23 Dec: "an extra reasoning
+  agent can build that, test it, build more while other agents handle earlier tasks"). [Decisions and
+  order](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md#decided-by-the-operator-23-december-2026).
+  Nothing of it is in a Screensaver or Dashboard build until the operator calls it production ready. No sound leaves the
+  operator's machine and no output device is opened without a yes for that one run
+  ([rules](Docs/Future_Work/ShittyMusicPlayer/Verification.md#0a5a-the-operators-sound-and-drives)).
+  - [ ] Steps 0 and 1: the core's design page; the empty core built on GitHub for both systems; proof that ordinary
+    builds do not contain it.
+  - [ ] Step 2: the open decoders and the memory output, then the shared output, then AAC through FFmpeg.
+  - [ ] Step 3: gapless, exclusive, equalizer, ReplayGain, resampler, fades.
+  - [ ] Step 4: the Visualizers hear it, with today's reaction.
+  - [ ] Steps 5 to 11: after the steps above.
 
 ### Step 13
 

@@ -393,6 +393,11 @@ CONTRACTS: dict[str, dict[str, int]] = {
     # A Settings edit: the Visualizers tab's save of one changed control; the edited mode's slice once.
     "settings_edit": dict(normalisations=2, shared_passes=0, own_passes=1, other_passes=0, model_builds=0,
                           model_kwargs=0, section_copies=0),
+    # A Style Override on the Themes page (a surface, an opacity, the border width: one leaf of ``widgets.global``), and
+    # its Reset All Colours to Theme (one write of the map, however many widgets had colours of their own). The
+    # Visualizer section beside them is the stored one, which the memo knows by identity.
+    "style_override_edit": dict(normalisations=1, shared_passes=0, own_passes=0, other_passes=0, model_builds=0,
+                                model_kwargs=0, section_copies=0),
     # Every load's Visualizer migration (proposal 5), saver launches included, on a profile already current: it reads
     # the stored section and Custom cache without copying them, migrates nothing and writes nothing (the Custom
     # entry's own copy is under the floor). Measured on the frozen profiles: about 1 ms of a 12 ms load (evidence
@@ -901,6 +906,51 @@ def test_a_studio_view_edit_pays_what_its_contract_allows(visualizers_tab, monke
             assert _breaks("studio_view_edit", spent, kinds), spent
         else:
             _assert_contract("studio_view_edit", spent, fraction)
+
+
+@pytest.mark.parametrize("control", (None, "shared_pass", "other_pass", "section_copy"))
+def test_a_style_override_pays_what_its_contract_allows(tmp_path, monkeypatch, qt_app, one_more_pass,
+                                                        one_more_section_copy, memo_off, control):
+    from ui.tabs.style_overrides import StyleOverrides, reset_widget_colours
+    manager = _manager(tmp_path)
+    page = StyleOverrides(manager)
+
+    def surface():
+        combo = page.materials["header_surface_mode"]
+        combo.setCurrentIndex((combo.currentIndex() + 1) % combo.count())
+
+    def opacity():
+        slider = page.opacities["widget"]
+        slider.setValue(slider.value() + (5 if slider.value() < 50 else -5))
+
+    def width():
+        spin = page.border_width_spin
+        spin.setValue(spin.value() + (1 if spin.value() < spin.maximum() else -1))
+
+    def own_colours():
+        manager.set_many({f"widgets.{name}.color": [1, 2, 3, 255] for name in ("clock", "weather", "media")})
+
+    def reset():
+        assert len(reset_widget_colours(manager)) == 3
+
+    edits = (surface, opacity, width, reset)
+    try:
+        own_colours()
+        for edit in edits:
+            edit()
+        own_colours()
+        costs = cost_counters.install(monkeypatch, _floor(manager))
+        kinds = _control(control, one_more_pass, one_more_section_copy, memo_off) if control else ()
+        for edit in edits:
+            before = costs.snapshot()
+            edit()
+            spent = costs.since(before)
+            if control:
+                assert _breaks("style_override_edit", spent, kinds), (edit.__name__, spent)
+            else:
+                _assert_contract("style_override_edit", spent, edit.__name__)
+    finally:
+        page.deleteLater()
 
 
 _FROZEN = Path(__file__).resolve().parent / "fixtures" / "visualizer_frozen_settings"

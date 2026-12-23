@@ -72,33 +72,22 @@ def test_the_weather_does_not_depend_on_the_frame_rate():
     assert abs(after(90, 1.0).passage - fast.passage) > 0.05                    # control: another song is another rain
 
 
-def test_a_lamp_answers_every_beat_and_never_strobes():
-    """At the Settings' highest a lamp plainly answers each beat of ordinary music; what comes more than three times a second
-    sways it and never switches it on and off, for some viewers are photosensitive."""
+def test_music_only_ever_adds_to_a_lamps_light_and_only_a_little():
+    """A lamp never gives less than on a street nobody plays to: one that dims and comes back reads as blinking eyes, and
+    half the lamps light the whole scene (operator, 23 Dec)."""
     from rendering.native.concrete_rain_values import water_values
 
-    most = {name: _parameters(**{f"{MODE}_voice_light": 1.0, f"{MODE}_kick_light": 1.0, f"{MODE}_snare_light": 1.0, f"{MODE}_street": name}) for name in NAMES}
-    lamps = {mover: [(name, 4 * n) for name in NAMES for n, one in enumerate(STREETS[name].lamps) if one.mover == mover]
-             for mover in ("voice", "kick", "snare")}
+    for name in NAMES:
+        most = _parameters(**{f"{MODE}_voice_light": 1.0, f"{MODE}_kick_light": 1.0, f"{MODE}_snare_light": 1.0, f"{MODE}_street": name})
 
-    def swing(mover, rate):
-        runtime, light, serial = _runtime(), [], 0
-        for frame in range(9 * 90):
-            now, onsets = frame / 90.0, ()
-            if mover != "voice" and int(now * rate) != int((now - 1 / 90.0) * rate):
-                serial += 1
-                onsets = (_hit(serial, now, mover),)
-            sung = 0.45 - 0.35 * math.cos(2.0 * math.pi * rate * now) if mover == "voice" else 0.0
-            state = _step(runtime, now, onsets=onsets, voice=sung, bands=(0.95, 0.95, 0.9) if onsets else None)
-            if now > 5.0:
-                heard = {name: getattr(state, name) for name in state.__slots__}
-                shown = {name: water_values(_state(parameters, **heard))["u_lamp_light"] for name, parameters in most.items()}
-                light.append([shown[name][at] for name, at in lamps[mover]])
-        return [(max(one) - min(one)) / max(one) for one in zip(*light)]
+        def light(**heard):
+            shown = water_values(_state(most, **heard))["u_lamp_light"]
+            return [v for n, v in enumerate(shown) if n % 4 != 3]
 
-    for mover in lamps:
-        assert max(max(swing(mover, rate)) for rate in (3.5, 4.0, 5.0, 6.0, 8.0)) < 0.35, mover
-        assert min(swing(mover, 2.0)) > 0.30, f"{mover} answers a beat"
+        idle = light(heard=0.0)
+        for voice, kick, snare in ((0.0, 0.0, 0.0), (0.2, 0.0, 0.0), (0.5, 0.3, 0.0), (1.0, 1.0, 1.0)):
+            ratio = [now / own for now, own in zip(light(heard=1.0, voice=voice, kick=kick, snare=snare), idle)]
+            assert min(ratio) >= 1.0 and max(ratio) <= 1.35, (name, voice, kick, snare)
 
 
 def test_what_was_heard_before_does_not_change_how_a_hit_shows():
@@ -263,6 +252,11 @@ def test_every_hit_lands_where_the_home_view_shows_it(name):
     for x, z, _strength, _after in [*kicks, *(drop for row in rows for drop in row)]:
         across, down = _seen_from_home(street, x, z)
         assert abs(across) < 1.0 and 0.0 < down < 1.0, (x, z)
+    narrow = (16.0 / 9.0) / 1.5                                                          # a card of 3:2 shows less at its sides
+    for x, z, _strength, _after in kicks:                                                # and the whole crown stands in it, .2 m to each side
+        assert max(abs(_seen_from_home(street, x + side, z)[0]) for side in (-0.2, 0.2)) * narrow < 1.0, (x, z)
+    for x, z, _strength, _after in (drop for row in rows for drop in row):
+        assert abs(_seen_from_home(street, x, z)[0]) * narrow < 1.0, (x, z)
     assert max(k[0] for k in kicks) - min(k[0] for k in kicks) > 1.0                    # spread, not one spot
     from rendering.gl_programs.concrete_rain import KICK_LEAST
 

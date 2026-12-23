@@ -637,7 +637,7 @@ def test_run_page_offers_the_no_overscan_test_and_all_leaves_it_alone() -> None:
     page = SimpleNamespace(flag_checks={flag: Check() for flag in flags}, _update_preview=lambda: None)
     pages = [cls for cls in vars(godzip_foundry).values() if isinstance(cls, type) and hasattr(cls, "refresh_flags")]
     pages[0].select_all(page)
-    assert [flag for flag, check in page.flag_checks.items() if not check.on] == ["--no-overscan"]
+    assert {flag for flag, check in page.flag_checks.items() if not check.on} == {"--no-overscan", "--smp"}
 
 
 def test_run_command_defaults_to_repo_venv_and_rejects_unknown_flags(tmp_path: Path) -> None:

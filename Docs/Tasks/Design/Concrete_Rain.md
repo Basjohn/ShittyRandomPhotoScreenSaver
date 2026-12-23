@@ -85,7 +85,18 @@ Both plates are the operator's and both must be reachable in Studio with setting
 - **Rain** is the [falling population](N6_1_Surface.md#rainfall-echo) of Rainfall Echo, seen where a lamp stands behind
   it and almost nowhere else.
 - **Impacts** are rings in the field and splashes that differ in height, lean, number of beads and softness; many are
-  only a puff of spray. No crown twice, none crisp (operator, 22 Dec).
+  only a puff of spray. No crown twice, none crisp (operator, 22 Dec). A hit's crown stands in a whole ring, uneven, a
+  finer lap inside it: torn into pieces it was read as a ruled line through the foot. At the corner it takes the
+  colour of the lamps beside it, held under its brightest without paling: an orange, never a yellow (operator, 23 Dec).
+- **A splash is clear water, small, and judged at full size first** (operator, 23 Dec: "thin milk", then "large
+  translucent hands"). It has its own fragment (`splashes.frag`, `concrete_splash.py`), drawn over the street and not
+  added to it: it works out how thick the water is, bends the lit street behind it through that slope, and takes light
+  only where it turns away or glints. Light added to the picture can only ever look like milk. A kick's crown is a
+  hand's width across at the foot, a low ragged cup with short tips and loose drops; a harder hit throws **more**
+  splashes round it (`STRIKE_SPLASHES`), a wider ring and more spray, never one bigger splash.
+- **Far things in the water** follow one level of the lamps (`far` in `concrete_water.py`), as the end wall itself does:
+  between a near wall and the far end the picture's distance passes through places beside a lamp, and that sliver stood
+  in the alley's water as an upright strip at every strong moment.
 - **Running water** from the pipe and over the kerb is the [smoke's sheets](N6_3_Smoke.md) with weight instead of lift:
   lines let go from a lip, falling, torn into threads, bright where they turn their edge. The gutter's current is the
   field pushed toward the grate. **Steam** from the grate is the smoke itself.
@@ -123,13 +134,16 @@ operator's bar for it (22 Dec):
   kicks and snares differ by 0, stir by .02 and hats by .08 at most; the amount of rain still differs for some seconds,
   because it eases from what fell before.
 
-- **Lamps answer, and never strobe** (operator, 22 Dec: "light changes need to be generally gentle but still reactive",
-  "rain is not a general trigger", and after the first version had eased them far below any limit: "no need to be so
-  paranoid about flashing ... we do need a degree of reactivity"). A hit lights its lamp within two frames, the voice
-  moves its own some 50 ms behind (`LAMP_FOLLOW`, `VOICE_FOLLOW`). At two hits a second the light swings by half;
-  beats faster than three a second sway it by a quarter and less. Over the ten songs a lamp goes past three swings a
-  second in one second of a thousand. `test_a_lamp_answers_every_beat_and_never_strobes` holds both ends. Rain,
-  splashes, rings and the voice's waves stay on the frame.
+- **A lamp's own light is the least it gives** (operator, 23 Dec, first live run: "both presets are constantly
+  flickering and dimming the whole scene lighting ... This gives the impression you are physically blinking"). Until
+  then playing brought every lamp down so that music could sing it up again: over the ten songs the voice's lamps stood
+  below their idle light for 5 to 69 % of the time and each of the three groups fell by a fifth or more about once a
+  second. Music now only adds. **And the light stays as rich as it was** (operator, the same hour: "don't degrade our
+  lights from what we achieved, just rework the dimming aspect"): the least a lamp gives is what it gave in ordinary
+  music when the look was approved (`Lamp.least`: 1.20, 1.50 and 1.45 of what it was marched with), at idle too. The
+  whole picture's light at four moments, before and now: Preset 1 .094 to .170 and .146 to .171, Preset 2 .051 to .111
+  and .080 to .103 (`test_music_only_ever_adds_to_a_lamps_light_and_only_a_little`;
+  `live_faults/20261223_lamps_minimum`). What it should be is in [6g](#order-of-work).
 
 ## Budget
 
@@ -153,8 +167,14 @@ offscreen tests beside it):**
   (`.artifacts/evidence/visualizers/concrete_rain/vrs/20261222_4k/`). DLSS costs more and is softer, so the native
   size with VRS is the default, and VRS stays off under an upscaler.
 - **Measure with real strikes.** Without them the water looked a millisecond cheaper than it is.
-- **The first seconds after a change of view** march the street: about 7 to 8.5 ms a frame, the slowest 5 % over the 90
-  Hz frame's 11.1 ms. Open, below 6e.
+- **The first seconds after a change of view** march the street, now in steps half as high (`DETAIL`, .125 Mpx at High):
+  timed in turn with the old size on a busy card, the slowest 5 % of frames fell from 14 to 16 ms to about 11 ms in the
+  corner and from 13 to 7 ms in the alley (a 90 Hz frame is 11.1 ms). The picture fades in over two seconds, and the
+  filter that hides early grain is gone after 16 passes, so it is sharp after 12 s (18 s before); 16 passes show no
+  grain.
+- **What the parts of the water cost** (4K, VRS on; each switched off in turn): the alley's own air .33 ms, the strikes
+  .1 to .2, the far smear about .1, all else under .1. A cheaper form of the air's integral gave the same picture and no
+  gain; keeping the smear in memory is not worth 66 MB.
 - **Images** take 325 MB kept and 285 MB drawn into at 4K in the corner (the alley 63 MB less), some 150 MB more under
   an upscaler: over the direction above. Cadence comes before memory here (operator, 22 Dec); what costs no look may go.
 
@@ -195,17 +215,19 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
   them, lying about, floating to the grate and coming down through the rain. Settings: Leaves, Drifting Leaves (0:
   none).
 - [~] 6. **The music**, over seven recorded songs, voices first, in both streets (22 Dec). Pictures, both presets at the
-  same moments: `.artifacts/evidence/visualizers/concrete_rain/music/20261222_third/`.
+  same moments: `.artifacts/evidence/visualizers/concrete_rain/music/20261222_ten_songs/` (a calm and a strong moment of
+  each of ten songs).
   - **Voice.** The lamps follow it at r .67 to .83 over all ten songs, some 50 ms behind. Its curve is steep in the
     middle (`VOICE_STEEP`): a quiet song and a held passage stay well under a loud voice (the middle of a song .4 to .7
     of the way up), and within four seconds the light moves by .38 to .65 of its range (.21 to .44 before the lamps were
     made quicker). No song reaches the top; the longest any song holds a light within .08 is 2.1 s.
-  - **Hits** throw the heavy drop's crown (`great` in `concrete_rain.py`); the old mesh crown and its ring of dots are
-    gone, 13 thousand pieces a frame less. A kick throws .40 to 1.75, a snare's drop .24 to .60, and an equally strong
-    kick always more; only a kick over `KICK_LEAST` stands up as a tall crown, so a soft one stays a small drop. What
-    lies between two strong hits is kept small (`THROW_CURVE`), so the beat stands out. A strike's rings last by its
-    size (.55 to 2.2 s) and fade out: before, all 32 places were always taken and old rings were cut off while still
-    seen. `test_every_hit_lands_where_the_home_view_shows_it` keeps every place inside the picture.
+  - **Hits** throw the heavy drop's crown (`great` in `concrete_splash.py`) and up to seven small ones about it; the old
+    mesh crown and its ring of dots are gone, 13 thousand pieces a frame less. A kick throws .40 to 1.75, a snare's drop
+    .24 to .60, and an equally strong kick always more; only a kick over `KICK_LEAST` stands up as a tall crown, so a
+    soft one stays a small drop. What lies between two strong hits is kept small (`THROW_CURVE`), so the beat stands
+    out. A strike's rings last by its size (.55 to 2.2 s) and fade out: before, all 32 places were always taken and old
+    rings were cut off while still seen. `test_every_hit_lands_where_the_home_view_shows_it` keeps every place inside
+    the picture.
   - **Lamps and air.** What is far keeps the night's own glow: a lamp there lights the air close by, never a whole roof
     or the horizon (`breath`, `far_`). In the alley the air breathes with the lamps that light the air (`airOf`,
     `AIR_OWN`): the kept light of a wall and of the mist before it were dimmed as one, so the wall's shadows cut
@@ -269,7 +291,8 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
       it now (`native_capture.py`, `CAPTURE_FRAMES`). With the materials out (`stuffAt`) it is 8 s, not 18; without the
       near or far shapes, the air, the noise or two of the three bounces it stays 15 to 19 s; loops kept from being laid
       out flat change nothing or make it worse. The way: marching and materials in passes of their own, which the orbit
-      wants as well (6d).
+      wants as well (6d). Preparing shaders ahead, with a visible step, is [planned](../QoL.md) on top of it; the shader
+      file that only grows ([side defect](../SideDefects.md)) is cured with it.
 - [ ] 6c. **The alley** (Preset 2), same bar, `[~]`. **The operator, 22 Dec:** first "quite a bit of oversharpening ...
       aggressive lights where slightly softer ones would do. Remember it's a dark oppressive scene not a disco"; then
       "some of our areas are genuinely better than the mock now but continue until you are satisfied that our overall
@@ -301,6 +324,56 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
   - **Found on the way:** on dark figures the rain drew yellow-green ticks. It read its light from the street some ten
     pixels off, because the kept image is larger than the picture; it now reads the very pixel it hangs in front of.
     The approved corner changes in its falling rain only (2 to 3 % of its pixels by more than 2 of 255).
+- [ ] 6g. **The first live run's faults** (operator, 23 Dec, run of 01:50, both presets; blocks the next builds). In the
+  operator's words: "Idle state much too fast and active"; "Going into playing doesn't noticably improve rain or water
+  flow"; "Light should have a fairly bright minimum and flare/spark a little from the highest octaves/notes, never
+  pinning and never dimming"; "the waves are constant and don't feel like they carry any musical pattern to them or
+  their force or shaping"; in Preset 1 "the waves seem to think the kerb is flat and draw over it making the geometry
+  seem fake ... much worse in motion". All of it had passed here on stills and song charts: **this box is judged in
+  motion only.**
+  - **Causes, found in the code and over the ten songs.** Light: see [above](#what-the-music-does), stopped at once.
+    Waves: a wave a syllable, 151 to 212 a minute, each 1.7 s long and across the whole road, so 4.3 to 6 lie on it at
+    any moment and never none; `1 - exp` makes them all alike; every strong kick sends one more. Kerb: `voiceSlope` is
+    laid on the pavement as on the road (line of `drops_` in `concrete_water.py`). Idle: nearly every part of the rain
+    keeps .25 to .4 of its full strength at zero (`0.35 + 0.65 * u_water.y` and its like, some 20 places), so Rain at
+    .12 looks like a third, and all of it moves on one clock at full pace. Playing: most songs then bring the rain only
+    to .3 to .55, eased in over 2 s and more.
+  - **Light.** The light the approved pictures had in music is the floor, and no lamp may lose any of it: idle and
+    playing alike, in every part of the picture, whatever else changes (haze, steam, rain and wet air may not darken it
+    either). On top of it the highest octaves and notes flare: a spark at a lamp's core and halo, in the drops lit about
+    it and in the glints of its column. Small in area, quick up, eased down to the floor within the note, so it never
+    stands at its top; different high notes at different lamps, so it is a pattern and no blink. The kept light of walls
+    and ground takes no part. Kicks and snares keep their water. Voice, Kick and Snare Light give way to what the flares
+    need, by the settings' own rules.
+  - **Waves carry the music as a record of it.** The road is what was heard in the last seconds, running from the lamps
+    to the eye: the water's height at a distance is what the music did that long ago. A beat's force is its height, its
+    attack the steepness of its front, a held bass a long swell, a pause flat water; the distance between crests is the
+    rhythm. The voice bends the lamps' columns the same way, finer and side to side, so a column is a trace of what was
+    sung: its level the width of the bend, a phrase's end a straight column again. One history in the record in place of
+    numbered waves. Calm water must be seen between things in ordinary music, and a kick's rings stay where it fell.
+    Shapes are water's: rounded backs, sharper fronts, broken by drops; never a drawn line.
+  - **The splashes stay** (operator, 23 Dec: "our hard achieved splashes were/are good, lets not damage those but still
+    deal with all the problems"): shape, size, number, clear water, orange light, breaking and speed of every hit's
+    splash, and its rings where it fell. Only the number of small rain drops follows the rain, and only the wave a
+    strong kick sent over the whole road goes. Idle's slow pace never reaches a hit. Close-ups of the same hits before
+    and after prove it.
+  - **The kerb is stone.** Road water ends at it: a wave runs up its face a little, wets it, and goes back as a small
+    crest; the same at the pole's foot, the grate, the building and in the alley at walls, skip and bags. Nothing of the
+    road is drawn on the pavement, which has its own thin film and its run-off to the kerb.
+  - **Idle is a street after rain.** A few slow drops, a thin string from the pipe, slow single rings, straight still
+    columns, leaves that hardly move. Its weather has a pace of its own (a clock summed in the runtime, so it never
+    jumps), slow at rest and full when playing. Each hidden floor goes: one curve says what Rain means, and zero is dry
+    air.
+  - **Playing is seen within the first second or two**, then follows the passage: a soft song is plainly more than idle,
+    an ordinary one a real rain with a full pipe, a loud one a downpour. Still no trigger by the beat.
+  - **Cost.** Expanded on the 4K screen Preset 1 drew 61 to 78 frames a second in that run and Preset 2, ten seconds
+    later on the same card, 86 to 89; Spectrum 90. The corner's own cost at 4K is to be found (GPU times with clocks,
+    then the live app) and brought down without losing fidelity. The cadence itself is not touched.
+  - **Proof.** Over the ten songs, a pause, idle and the change from idle to playing, both presets, at 60 frames a
+    second and more: the light of the whole picture and of each ninth of it never under idle's, and no swing of it
+    anyone reads as a blink; the waves on the road against what was heard that long before; the share of time with calm
+    water; idle against playing in drops, pipe and pace. Then the app itself, on the private desktop. Then the Visual
+    Auditor, on runs of consecutive frames and close-ups of the kerb, cold.
 - [ ] 7. **All round and above**, then more presets (neon side street, blue hour), the live check. Registration,
   Settings, Studio and two presets (Amber Night, Back Alley) are in.
 

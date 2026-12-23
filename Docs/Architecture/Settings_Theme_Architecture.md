@@ -91,6 +91,11 @@ composition still requires its own evidence; QWidget captures cannot certify Stu
 named-area crops at 3× or greater in both bordered/borderless modes over both dark and bright wallpapers before claiming
 the change accepted. Preserve the existing capture/display holds.
 
+**What is chosen stands out by its fill.** The sidebar's page and the pill of the open page differ from their neighbours
+by about 0.1 (light themes) to 0.14 and more in Oklab, in the theme's own hue, and the chosen row of an open list is the
+row its menus use; text on them keeps 4.5:1. The shipped pairs were lifted to this on 22 Dec; a theme's own choice is
+not checked.
+
 Shared combo/spin controls own row alignment. User-data combos use `StyledComboBox.use_bounded_width` and `widen_popup`
 for a bounded resting control and a screen-capped list that can show longer entries; models filled later must follow
 their existing change signals, without a timer. `ui/widgets/two_line_button.py::ThemeChoiceButton` owns the two-line
@@ -174,10 +179,10 @@ exists. `local.*` roles are never file/persistence data. This is the approved me
 gradients, branded headers, Media controls and similar visual-only detail; do not encode those fallbacks independently
 in each widget and do not make every optional role mandatory in every `.srwtheme`. The resolver vocabulary is
 intentionally larger than the Settings GUI. **Branded Header Fill/Text/Border are no longer per-family Settings
-palettes:** shared `header.*` semantics own them, with `Header Fill` exposed once in
-`Widgets -> General -> Style Overrides`. Durable specialized family overrides such as Media Seek/Volume may remain where
-they represent a genuinely useful family contract. Retired family header fields are compatibility inputs only until
-their deletion horizon; they are not permission to recreate hidden header authority.
+palettes:** shared `header.*` semantics own them, with the header fill exposed once in `Themes -> Style Overrides`.
+Durable specialized family overrides such as Media Seek/Volume may remain where they represent a genuinely useful family
+contract. Retired family header fields are compatibility inputs only until their deletion horizon; they are not
+permission to recreate hidden header authority.
 
 IDs are portable and never hold a path.
 
@@ -189,19 +194,23 @@ halves before it publishes either, puts the first back when the second one's lis
 when what it draws changed (a name or an ID alone redraws nothing). A choice is one settings write, so it is one Undo
 step.
 
-Editing Card Surface, Card Border or Header Fill makes the working copy, `custom`: the selected document whole, with
-that one colour changed and its optional colours pinned, stored in `appearance.custom` and listed as `<name> (edited)`.
-The Settings half stays as it was. Choosing another theme keeps the working copy in the list.
+Editing the colour of Cards, Card Borders or Headers under Style Overrides makes the working copy, `custom`: the
+selected document whole, with that one colour changed and its optional colours pinned, stored in `appearance.custom` and
+listed as `<name> (edited)`. The Settings half stays as it was. Choosing another theme keeps the working copy in the
+list.
 
 A stored theme that is missing or broken is never replaced in the store: Default Dark is drawn, the Themes page says why
 and selects no row, and the theme is back as soon as its file is.
 
-`Widgets -> General -> Style Overrides` is the single ordinary-widget shared styling surface: Card Surface, Card Border
-and Header Fill are theme-authoring edits that make the working copy; **Reset All Colours to Theme** explicitly
-normalizes ordinary family colour/card-alpha compatibility overrides back to canonical Inherit values; Card Border Width
-and Surface Material (`Docs/Architecture/Card_Surface_Materials.md`) are global style values the user's own, on top of
-the theme's. The reset is operator-invoked, never a startup migration, and excludes Visualizer-authored colours.
-Settings-window Glass/Acrylic remains a separate native-window concern.
+The Themes page's second section, **Style Overrides** (`ui/tabs/style_overrides.py`), is the single place for what every
+card shares, one row a surface: Cards, Card Borders, Headers, Media Bar, Settings Window. **Colour** is the theme's, so
+an edit makes the working copy. **Surface**, **Opacity** and **Card Border Width** are the user's own (`widgets.global`,
+[materials](Card_Surface_Materials.md)) and stand over every theme; Theme and 0 leave a surface to it. Each control
+writes its own key when it is changed, is one Undo step and holds nothing itself: Undo, Import and Reset are read back
+from the store. The Widgets page's save keeps those keys as they are stored. A new surface or width ends a Borderless;
+the Media Bar's does not, for it has no border. **Reset All Colours to Theme** asks, then gives every widget the theme's
+colours again in one write that Undo takes back, and the Widgets page reads them. It is never a startup migration and
+leaves Visualizer colours alone. Settings-window Glass/Acrylic remains a separate native-window concern.
 
 Hydrated Feeds, Steam-card and System Stats savers project their base payload from current stored values restricted to
 canonical default keys, then replace the controls the page actually owns. Supported unexposed local styling therefore
@@ -253,8 +262,7 @@ mirror draws the media progress track in the border colour. Evidence:
 (`ui/appearance_theme.py`, `.srappearance`), one catalogue (`ui/appearance_catalog.py`) and one stored choice
 (`appearance.selected_id`), with independently authored `settings.*` and `widgets.*` scopes. The native Windows Settings
 window and the retained Qt Quick widgets stay separate renderers; neither invents backdrop pixels to imitate glass.
-Still to come: the colour corrections, Style Overrides on the Themes page and the [Theme Studio](#theme-studio)'s
-editing.
+
 
 **Opening the catalogue** (`open_appearance_catalog`) reads the selected theme's file only, found by its name, before
 the first widget. The rest is read at Settings' idle in short slices, or by the first reader that needs the whole list.
@@ -346,10 +354,22 @@ show where a chosen part is, whatever its kind, it is drawn unmistakably differe
 page or the next that shows it. Searches run in short turns, only while the stage stands still, and any request comes
 first. A page that comes in slowly (the cards fade in) is looked at once it stands still, and a page has the roles it is
 for, so the likeliest is searched first (`preview_views.py::PreviewPage.roles`). A map stays true while colours change,
-so it is made once a page and size until a part appears, goes or changes its shape (`locator.py`). `spotlight.py` lights
-what was found and dims the rest. A part no page shows is answered with where it is (`parts.py`: `ELSEWHERE`,
-`ONLY_WHEN`), one that nothing SRPSS draws takes is not listed (`WITHOUT_EFFECT`; the draft and the file keep its
-value).
+so it is made once a page and size until a part appears, goes or changes its shape (`locator.py`). **What is being
+edited is outlined where it is** (`outline.py`: one rectangle for what belongs together), in full for a moment and then
+fainter; when the page has none of it the stage says so and offers the page that has it. Only the eye button dims the
+rest (`spotlight.py`): a stage that dimmed at every click would flash. A part no page shows is answered with where it is
+(`parts.py`: `ELSEWHERE`, `ONLY_WHEN`), one that nothing SRPSS draws takes is not listed (`WITHOUT_EFFECT`; the draft
+and the file keep its value).
+
+**The Studio wears the built-in Default Dark look, whatever theme is in use or edited**
+(`ui/studio/theme.py::fixed_studio_theme`). A theme with a bad colour, saved and in use, could otherwise hide the
+control that mends it, and a coloured frame shifts how a colour beside it is seen. The Visualizer Studio follows the
+Settings theme as before (`FOLLOWS_SETTINGS_THEME`).
+
+**Its questions stand in its own window** (`StudioQuestion.qml`, `EditorBridge.ask`): the whole Studio is dimmed and
+takes nothing meanwhile, tips are closed, and only file dialogs are the system's. The one thing to do is the filled
+button, what loses work is plain and stands apart, Escape keeps everything as it is. While there are changes Save is the
+one filled button of the header. A notice about the edits ("Saved ...") goes with the next edit.
 
 **A page can be looked at as it is used.** Settings' controls are put under the pointer, pressed or disabled the way a
 mouse does it (`preview_states.py`), all of a page at once, and are as they were afterwards. Popups, menus and tooltips
@@ -651,15 +671,17 @@ A disabled button's label takes the disabled action text in every role, beside i
 compact and Sources roles through their own rule, the standard role, plain buttons and popup buttons through the root
 sheet's `QPushButton:disabled` (a widget's own colour rule, such as the mode toggles', still wins).
 
-Popups are separate top-level windows and inherit nothing. `ui/styled_popup.py` applies the Settings root stylesheet
-and paints `PopupSurface`, so every popup, including the colour picker and account dialogs, takes the active theme's
-text, controls and border. A new dialog builds on `StyledPopup` (or those two pieces), never on a bare `QDialog` or
-`QMessageBox`. File and folder pickers stay native OS dialogs. Every Settings action button (tabs, popups, Guided
-Setup / Quick Start) uses the ordinary Settings button semantics (`control.button.surface` at rest, `hover_surface` on
-hover); there is no emphasis-pill style. A default button answers Enter but is never painted as a permanently filled
-pill, which reads as a stuck hover in themes that fill it. Navigation pills, mode toggles and the setup
-Enable/Disable All actions keep their own theme roles. Only
-warning, error and success popups show a glyph beside the title; a plain question or notice shows its title alone.
+Popups are separate top-level windows and inherit nothing. `ui/styled_popup.py` applies the Settings root stylesheet and
+paints `PopupSurface`, so every popup, including the colour picker and account dialogs, takes the active theme's text,
+controls and border. `_popup_body` makes that body with the room for its shadow, and the colour dialog stands in it too,
+in its own `color_picker.window` colour; the parts Qt draws itself (the strip beside the brightness slider, the
+swatches' frames) take the theme's colours from the dialog's style sheet. A new dialog builds on `StyledPopup` (or those
+two pieces), never on a bare `QDialog` or `QMessageBox`. File and folder pickers stay native OS dialogs. Every Settings
+action button (tabs, popups, Guided Setup / Quick Start) uses the ordinary Settings button semantics
+(`control.button.surface` at rest, `hover_surface` on hover); there is no emphasis-pill style. A default button answers
+Enter but is never painted as a permanently filled pill, which reads as a stuck hover in themes that fill it. Navigation
+pills, mode toggles and the setup Enable/Disable All actions keep their own theme roles. Only warning, error and success
+popups show a glyph beside the title; a plain question or notice shows its title alone.
 
 Bucket headers (`BucketToggle`, every collapsible bucket in Settings and the wizard) lay out their label exactly as Qt's
 tool-button label does (arrow box `iconSize.width + 4` by the content height, title after it) except that the title sits
@@ -810,9 +832,10 @@ across the row's free space.
 - **Autocomplete.** A `QCompleter` completes the last word and keeps the words before it. Its model is the tones,
   materials and colour families that occur in the loaded list, then the theme names
   (`ThemeListWidget.filter_vocabulary`), rebuilt when the list's themes change. The popup reuses
-  `COMBOBOX_POPUP_VIEW_STYLE`; as a translucent top-level it fills its rounded body itself with
-  `combo.popup.surface` at full density (opaque: a suggestion list over the theme list must not let rows bleed
-  through) and strokes `combo.popup.border` as one continuous path. Its corners stay see-through.
+  `COMBOBOX_POPUP_VIEW_STYLE`; as a translucent top-level it fills its rounded body itself with `combo.popup.surface` at
+  full density, as an open combo list does (never blended with black, which made cream grey; opaque: a suggestion list
+  over the theme list must not let rows bleed through) and strokes `combo.popup.border` as one continuous path. Its
+  corners stay see-through.
 - **Look.** `THEME_FILTER_INPUT_STYLE` (shared_styles) uses the `control.input.*` roles at the border buttons' height
   and radius, with a transparent stylesheet border; the field strokes `control.input.border` as one continuous path (no
   seams). The clear (x) is painted in the input ink and shows only while there is text.
@@ -866,12 +889,13 @@ planned.)
   have theirs restored by accident. Do not apply a global switch that disables guards on unrelated cards or
   sacrifices necessary contrast; prove light/dark/bright-scene ink accessibility and independently configurable
   card/child guards.
-- The curated themes, the user's own and Custom are converted without any change of look (22 Dec). Still to author, as a
-  look change of its own (theme authoring, no solver change): the accents whose corrected text ink collapses toward the
-  card text (Royal Orchard most, #3e4f2c to #97a08d with 48 % of its colour kept, and Smoke Quartz; Slate Lavender,
-  Tungsten Brass, Lantern Grove and Riviera Dusk keep 61-70 %;
-  `.artifacts/evidence/materials/20261111_m2b/ink_rule/accent_collapse_candidates_3x.png`), the accent as a graphic
-  under 3:1 on eight dark themes (Royal Orchard 1.44, Tungsten Brass 2.27, Lantern Grove 2.32, Slate Lavender 2.35,
-  Smoke Quartz 2.59, Riviera Dusk 2.67, Forest Rose 2.89, Nordic Signal 2.89), and the raw linked Widget Theme roles
-  that fail `tools/theme_legibility.py` (especially widget.accent on widget.panel and header surfaces; its report keeps
-  the failing roles, because runtime ink correction does not make a raw mirror export pass).
+- The curated themes, the user's own and Custom are converted without any change of look (22 Dec). **The colours were
+  corrected after that, on their own [~]:** in 40 of the 117 shipped widget pairs the accent stayed under 4.5:1 on the
+  card or its panel (Royal Orchard 1.56, Tungsten Brass 2.08, Lantern Grove 2.39), and three headers' labels just under
+  it on their fill. Each accent became lighter in a perceptual space (Oklab) until it read, as strongly coloured for its
+  new lightness as before; the roles that carry the same colour as an ink or a graphic went with it (progress, volume
+  fill, menu marks), borders and surfaces of that colour stayed. The accent is now a graphic well over 3:1 everywhere,
+  and the ink correction has little left to do, so an accent no longer collapses toward the card text.
+  `tools/theme_legibility.py` finds no failing card role in any shipped theme. Its Settings part still names the text
+  over see-through windows (Glass and Acrylic over a white desktop): that is the material, not a colour. Pictures:
+  `.artifacts/evidence/settings/theme_studio/20261222_colour_corrections/`.

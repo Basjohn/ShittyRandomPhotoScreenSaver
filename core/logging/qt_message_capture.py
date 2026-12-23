@@ -60,6 +60,15 @@ _counts_by_category: Counter[str] = Counter()
 _write_errors = 0
 _last_metrics: dict[str, Any] = {}
 
+# Windows gives a process 16 precise timers, and Qt says so once for each it is refused: a page of combo boxes wrote 80
+# equal lines, none of which named the asker (R-311). The first of a burst is written with our own call stack, the rest
+# are counted, and the count is written when the burst is over: at the next message of another kind, at the next refusal
+# after a pause, or when the capture is flushed or ends. Nothing waits for it.
+_TIMER_REFUSED = "Failed to create a precise timer"
+_BURST_PAUSE_S = 1.0
+_CALLERS_NAMED = 8
+_burst: dict[str, Any] | None = None
+
 
 class _CaptureRotatingFileHandler(RotatingFileHandler):
     """Rotating handler that exposes sidecar write failures as telemetry."""
@@ -148,6 +157,50 @@ def _format_payload(
     )
 
 
+def _python_callers() -> str:
+    """Who in Python is under this Qt message, nearest first; the event loop's own callers when nobody else is."""
+
+    frame, named = sys._getframe(1), []
+    while frame is not None and len(named) < _CALLERS_NAMED:
+        code = frame.f_code
+        if code.co_filename != __file__:
+            named.append(f"{Path(code.co_filename).name}:{frame.f_lineno}:{code.co_name}")
+        frame = frame.f_back
+    return " < ".join(named) or "-"
+
+
+def _refusal_is_counted(message: str) -> bool:
+    """Whether ``message`` belongs to the burst that is on: it is counted and not written. Another one ends it."""
+
+    global _burst
+    refused = _TIMER_REFUSED in message
+    if _burst is None and not refused:
+        return False
+    now = time.monotonic()
+    with _state_lock:
+        on = _burst
+        if refused and on is not None and now - on["last"] < _BURST_PAUSE_S:
+            on["last"] = now
+            on["more"][message.partition("interval ")[2].partition(",")[0] or "-"] += 1
+            return True
+        _burst = {"began": now, "last": now, "more": Counter()} if refused else None
+    _write_burst(on)
+    return False
+
+
+def _write_burst(burst: dict[str, Any] | None) -> None:
+    if burst is not None and burst["more"]:
+        _record_marker("precise_timers_refused", more=sum(burst["more"].values()), intervals=dict(burst["more"]),
+                       over_ms=round((burst["last"] - burst["began"]) * 1000.0), limit="16 in a Windows process")
+
+
+def _end_burst() -> None:
+    global _burst
+    with _state_lock:
+        burst, _burst = _burst, None
+    _write_burst(burst)
+
+
 def _record_marker(event: str, **fields: object) -> None:
     """Write one direct capture-lifecycle marker to the Qt/QML sidecar."""
 
@@ -222,6 +275,8 @@ def _log_qt_message(
         sequence = _message_count
         _counts_by_level[_level_name(level)] += 1
         _counts_by_category[normalized_category] += 1
+    if _refusal_is_counted(str(message)):
+        return
 
     payload = _format_payload(
         sequence=sequence,
@@ -231,6 +286,8 @@ def _log_qt_message(
         function=function,
         message=message,
     )
+    if _TIMER_REFUSED in payload:
+        payload += f" asked_by={_python_callers()}"
 
     # RotatingFileHandler / StreamHandler flushes every emitted record. That is
     # intentional: this channel exists specifically for errors that may precede
@@ -398,6 +455,7 @@ def install_qt_message_capture(log_dir: Path) -> Optional[Path]:
 def flush_qt_message_capture() -> bool:
     """Flush the direct Qt/QML sidecar without uninstalling capture."""
 
+    _end_burst()
     with _state_lock:
         handler = _handler
     if handler is None:
@@ -442,6 +500,7 @@ def uninstall_qt_message_capture() -> None:
         if not _installed and _handler is None:
             return
 
+        _end_burst()
         metrics = get_qt_message_capture_metrics()
         _last_metrics = dict(metrics)
         _record_marker(

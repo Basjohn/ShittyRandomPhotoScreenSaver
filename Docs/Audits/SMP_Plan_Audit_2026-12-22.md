@@ -514,6 +514,11 @@ is later.
 
 ## Questions for the operator
 
+**Answered, 23 Dec 2026:** yes to the recommendations, except 7: Expanded Media is an environment of its own, the layout
+of SMP's Full mode, and Now Playing is always a toast. The core uses open decoders of its own and FFmpeg only for AAC
+and rare formats, which replaces F5. [All
+decisions](../Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md#decided-by-the-operator-23-december-2026).
+
 1. **What is "SMP Mode" on the Dashboard?** *Recommended:* a switch of the whole app. The displays close and the player
    stands on the desktop as a window. Full mode on one display, inside the Dashboard, stays as a separate choice. The
    app remembers which mode it was in.

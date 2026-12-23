@@ -18,7 +18,8 @@ database. M1 is the first SMP feature after the native media core. All boxes are
 ## Scope and status
 
 [02 · Admission and milestones](02_ShittyMusicPlayer_Implementation_Plan.md) · [Proof and budgets](Verification.md) ·
-Deferred
+Admitted 23 Dec 2026, waits for its
+[step](02_ShittyMusicPlayer_Implementation_Plan.md#0a3-phase-ladder-with-entry-and-exit-gates)
 
 Read [M0 and the launch gate](Reentry.md), [Settings §14](Settings.md) and [style at first
 paint](05_Theme_Skin_Studio.md). [Mock R7–R10](04_Full_Player_Mock_2026-11-11.md) distinguishes Library, Playlist and

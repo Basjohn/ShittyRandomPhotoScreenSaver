@@ -324,20 +324,20 @@ ownership details: `Docs/Reference/Guided_Setup.md`.
 ## Runtime Widget Themes / semantic visuals
 
 The runtime Widget Theme is the widget half of the selected Appearance Theme (`WidgetThemeSpec`); its renderers never
-read the Settings half. `Widgets -> General -> Style Overrides` contains Card Surface, Card Border, Header Fill and Card
-Border Width: the three colour edits make a working copy of the theme in settings (`appearance.custom`), while Border
-Width is the user's own value on top of the theme's. One resolver admits the stored width for every card (ordinary
+read the Settings half. The Themes page's second section, Style Overrides, has a row for each shared surface (Cards,
+Card Borders, Headers, Media Bar, Settings Window) with its colour, surface and opacity, and Card Border Width: a colour
+edit makes a working copy of the theme in settings (`appearance.custom`), everything else is the user's own value on top
+of the theme's, one key and one Undo step a control. One resolver admits the stored width for every card (ordinary
 families, the Visualizer card, the Studio's live card chrome):
 `core/settings/default_contract.py::resolve_card_border_width_px` clamps a finite number to 0-12 px and draws a fraction
-as stored; anything else (missing, non-numeric, NaN, infinite) is the canonical default. The General page's integer spin
-shows and saves whole pixels through the same module (`resolve_card_border_width_setting_px`, the drawn width
-truncated); no consumer restates the clamp. Branded-header family colour swatches are retired; header Fill/Text/Border
-resolve through Widget Theme semantics instead of a Media/Gmail/Reddit/Steam Settings bucket. Existing non-header
-per-family colour swatches remain higher-precedence only when intentionally authored. `Reset All Colours to Theme` is an
-explicit operator normalization/cleanup action that normalizes ordinary Clock/Weather/Reddit/Gmail/Media/Steam family
-colour fields (and card alpha fields that make a colour explicit) back to canonical implicit-Inherit values; it never
-runs at startup and never changes the selected theme or its working copy. Specialized optional visual roles are sparse
-and inherit through one resolver
+as stored; anything else (missing, non-numeric, NaN, infinite) is the canonical default. The page's integer spin shows
+and saves whole pixels through the same module (`resolve_card_border_width_setting_px`, the drawn width truncated); no
+consumer restates the clamp. Branded-header family colour swatches are retired; header Fill/Text/Border resolve through
+Widget Theme semantics instead of a Media/Gmail/Reddit/Steam Settings bucket. Existing non-header per-family colour
+swatches remain higher-precedence only when intentionally authored. `Reset All Colours to Theme` asks, then puts every
+ordinary widget's colour fields (and card alpha fields that make a colour explicit) back to canonical implicit-Inherit
+values, in one write that Undo takes back; it never runs at startup and never changes the selected theme or its working
+copy. Specialized optional visual roles are sparse and inherit through one resolver
 (`intentional family override -> exact role -> semantic parent -> local/current semantic value -> preserved fallback`);
 `local.*` roles are presentation context and never persistence. Visualizer-authored colours remain outside this generic
 reset/theme authority. The retained Context Menu has no family override and consumes the generation-scoped Widget Theme
@@ -357,18 +357,18 @@ Runtime card surfaces: **superseded decision (6 Nov 2026).** The Sep 2026 Glass/
 cadence callback; its record is `a36fd32d:Docs/QtQuick_Migration/Rejected_Card_Material_Experiments_2026-09-02.md`), and
 the wallpaper and its transitions (the native core's background layer) stay directly composited under the display scene.
 Card surface materials returned through a different design, `Docs/Architecture/Card_Surface_Materials.md`:
-`Widgets -> General -> Style Overrides -> Surface Material` (Theme default, then Normal, Acrylic, Glass, Frosted, Mica,
+the surface of Cards under `Themes -> Style Overrides` (Theme default, then Normal, Acrylic, Glass, Frosted, Mica,
 Smoked) is inherited by ordinary cards and the Context Menu, with an explicit `widgets.<id>.surface_material` winning.
 Theme follows the active theme's `card.material` (Card_Surface_Materials.md section 4). Non-Normal surfaces sample one
 per-display backdrop that reads the already-drawn frame. Settings-window Glass/Acrylic is drawn by the native
 QWidget/HWND backdrop; a theme names the same material for its cards (AC-17, 7 Nov 2026), so the runtime reads only the
 widget half.
 
-Settings Opacity Adjust and Widget Opacity Adjust live in General Style Overrides under `widgets.global`, each
-bounded to -1..1 with neutral zero. They adjust surface density through `core/settings/surface_opacity.py`, leaving
-text, borders, shadows and authored theme files independent. Settings solves combined layers before deriving readable
-semantic ink; widget materials retain their actual-ink contrast guard. One shared backdrop per display remains the
-only runtime card capture owner. Contract: `Docs/Guides/Custom_Style_Implementation.md`.
+The opacities under Style Overrides are stored in `widgets.global`, each bounded to -1..1 with neutral zero. They adjust
+surface density through `core/settings/surface_opacity.py`, leaving text, borders, shadows and authored theme files
+independent. Settings solves combined layers before deriving readable semantic ink; widget materials retain their
+actual-ink contrast guard. One shared backdrop per display remains the only runtime card capture owner. Contract:
+`Docs/Guides/Custom_Style_Implementation.md`.
 
 The shipped themes are generated documents: `tools/generate_appearance_themes.py` makes them from the `.srtheme` files
 and `.srwtheme` mirrors the Foundries author, including deliberately light/white-adjacent and silver/metal palettes. The

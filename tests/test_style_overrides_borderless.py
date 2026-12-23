@@ -1,7 +1,7 @@
 """Themes -> the Widgets border choice on the real SettingsDialog.
 
-The control lives on the Themes tab and writes ``widgets.global.borders``; the Widgets tab (General -> Style
-Overrides) only ends a Borderless.
+The control stands beside the themes and writes ``widgets.global.borders``; the page's other section, Style Overrides,
+only ends a Borderless.
 
 Borderless, every path that ends it (Reset Colours, the border width, each surface choice), persistence across a reload,
 and what the latch does to the resolvers every card reads. No preset or default value is pinned: widths and
@@ -36,19 +36,10 @@ def manager(tmp_path, monkeypatch):
 def _open(manager):
     dialog = SettingsDialog(manager, AnimationManager())
     QCoreApplication.processEvents()
-    dialog._switch_tab(dialog._tab_index_for_key("widgets"), animate=False)
-    for _ in range(5):
-        QCoreApplication.processEvents()
-    tab = dialog.widgets_tab
-    if getattr(tab, "card_border_width_spin", None) is None:
-        tab._btn_defaults.click()
-        for _ in range(5):
-            QCoreApplication.processEvents()
-    assert tab.card_border_width_spin is not None
     dialog._switch_tab(dialog._tab_index_for_key("themes"), animate=False)
     for _ in range(5):
         QCoreApplication.processEvents()
-    return dialog, tab
+    return dialog, dialog.themes_tab.style_overrides
 
 
 def _close(dialog):
@@ -59,32 +50,26 @@ def _close(dialog):
     QCoreApplication.processEvents()
 
 
-def _btn(tab):
-    return tab.window().themes_tab.widget_borders_btn
+def _btn(page):
+    return page.window().themes_tab.widget_borders_btn
 
 
 def _stored(manager) -> bool:
     return widgets_border_choice(manager.get("widgets", {})) == BORDERLESS
 
 
-def _latch(tab):
-    _btn(tab).click()
-    tab._save_settings_now()
-    assert _btn(tab).isChecked()
-    assert _stored_from(tab)
+def _latch(page):
+    _btn(page).click()
+    assert _btn(page).isChecked()
+    assert _stored(page._settings)
 
 
-def _stored_from(tab):
-    return widgets_border_choice(tab._settings.get("widgets", {})) == BORDERLESS
-
-
-def test_the_control_lives_on_themes_and_not_on_widgets(manager):
-    dialog, tab = _open(manager)
+def test_the_control_stands_beside_the_themes_and_not_among_the_overrides(manager):
+    dialog, page = _open(manager)
     try:
         themes = dialog.themes_tab
         assert themes.widget_borders_btn.isCheckable()
-        assert getattr(tab, "widget_borders_btn", None) is None
-        assert not [b for b in tab.findChildren(type(themes.widget_borders_btn)) if b.text() == "Borderless"]
+        assert not [b for b in page.findChildren(type(themes.widget_borders_btn)) if b.text() == "Borderless"]
         # Placed in the filter row: the two switches, the filter, then the Theme Studio; the switches are a matched pair.
         group_layout = themes.theme_list.parentWidget().layout()
         link_row = next(group_layout.itemAt(i).layout() for i in range(group_layout.count())
@@ -101,7 +86,7 @@ def test_the_control_lives_on_themes_and_not_on_widgets(manager):
 
 
 def test_toggling_saves_the_key_without_the_widgets_tab(manager):
-    dialog, tab = _open(manager)
+    dialog, page = _open(manager)
     try:
         seen = []
         for _ in range(3):
@@ -113,71 +98,67 @@ def test_toggling_saves_the_key_without_the_widgets_tab(manager):
 
 
 def test_latch_persists_and_resolvers_draw_no_border(manager):
-    dialog, tab = _open(manager)
+    dialog, page = _open(manager)
     try:
-        assert not _btn(tab).isChecked()
-        assert _btn(tab).isCheckable()
-        _latch(tab)
+        assert not _btn(page).isChecked()
+        assert _btn(page).isCheckable()
+        _latch(page)
         widgets = manager.get("widgets", {})
         from rendering.quick.widgets.theme_projection import drawn_card_border_width_px
         assert drawn_card_border_width_px(widgets) == 0.0
         # The stored width stays what the spin shows, so un-latching restores it.
-        assert resolve_card_border_width_setting_px(widgets) == tab.card_border_width_spin.value()
+        assert resolve_card_border_width_setting_px(widgets) == page.border_width_spin.value()
     finally:
         _close(dialog)
 
 
 def test_latch_survives_a_reload(manager):
-    dialog, tab = _open(manager)
+    dialog, page = _open(manager)
     try:
-        _latch(tab)
+        _latch(page)
     finally:
         _close(dialog)
-    dialog, tab = _open(manager)
+    dialog, page = _open(manager)
     try:
-        assert _btn(tab).isChecked()
+        assert _btn(page).isChecked()
         assert _stored(manager)
     finally:
         _close(dialog)
 
 
 def test_reset_colours_unlatches(manager):
-    from ui.tabs.widgets_tab_defaults import _on_reset_family_colors_to_theme
-    dialog, tab = _open(manager)
+    dialog, page = _open(manager)
     try:
-        _latch(tab)
-        _on_reset_family_colors_to_theme(tab)
+        _latch(page)
+        page.reset_colours_btn.click()
         for _ in range(3):
             QCoreApplication.processEvents()
-        assert not _btn(tab).isChecked()
+        assert not _btn(page).isChecked()
         assert not _stored(manager)
     finally:
         _close(dialog)
 
 
 def test_editing_the_border_width_unlatches(manager):
-    dialog, tab = _open(manager)
+    dialog, page = _open(manager)
     try:
-        _latch(tab)
-        spin = tab.card_border_width_spin
+        _latch(page)
+        spin = page.border_width_spin
         spin.setValue(spin.value() + 1 if spin.value() < spin.maximum() else spin.value() - 1)
-        tab._save_settings_now()
-        assert not _btn(tab).isChecked()
+        assert not _btn(page).isChecked()
         assert not _stored(manager)
     finally:
         _close(dialog)
 
 
-@pytest.mark.parametrize("combo_attr", ["surface_material_combo", "border_surface_mode_combo",
-                                        "header_surface_mode_combo"])
-def test_each_surface_choice_unlatches(manager, combo_attr):
-    dialog, tab = _open(manager)
+@pytest.mark.parametrize("key", ["surface_material", "border_surface_mode", "header_surface_mode"])
+def test_each_surface_choice_unlatches(manager, key):
+    dialog, page = _open(manager)
     try:
-        _latch(tab)
-        combo = getattr(tab, combo_attr)
+        _latch(page)
+        combo = page.materials[key]
         combo.setCurrentIndex((combo.currentIndex() + 1) % combo.count())
-        tab._save_settings_now()
-        assert not _btn(tab).isChecked()
+        assert not _btn(page).isChecked()
         assert not _stored(manager)
     finally:
         _close(dialog)
@@ -185,13 +166,13 @@ def test_each_surface_choice_unlatches(manager, combo_attr):
 
 def test_a_reload_does_not_unlatch_through_the_controls_it_refills(manager):
     """Loading refills the width and surface controls programmatically; that is not an edit."""
-    dialog, tab = _open(manager)
+    dialog, page = _open(manager)
     try:
-        _latch(tab)
-        tab.load_from_settings()
+        _latch(page)
+        dialog.themes_tab.load_from_settings()
         for _ in range(3):
             QCoreApplication.processEvents()
-        assert _btn(tab).isChecked()
+        assert _btn(page).isChecked()
         assert _stored(manager)
     finally:
         _close(dialog)

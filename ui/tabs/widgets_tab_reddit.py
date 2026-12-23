@@ -56,8 +56,6 @@ def build_reddit_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     """
     from ui.tabs.widgets_tab import NoWheelSlider
 
-    LABEL_WIDTH = 140
-
     def _aligned_row(
         parent: QVBoxLayout,
         label_text: str,
@@ -67,7 +65,6 @@ def build_reddit_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
         row, _ = add_aligned_row(
             parent,
             label_text,
-            label_width=LABEL_WIDTH,
             wrap=wrap,
         )
         return row
@@ -279,7 +276,7 @@ def build_reddit_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     # Header colours are shared Widget Theme semantics.  Family-specific header
     # swatches were retired so one widget cannot silently drift away from the
     # selected theme; legacy persisted values remain loadable until the explicit
-    # General -> Style Overrides reset action normalizes them.
+    # Themes -> Style Overrides reset action normalizes them.
 
     tab.reddit_show_background = QCheckBox("Show Background Frame")
     tab.reddit_show_background.setProperty("circleIndicator", True)

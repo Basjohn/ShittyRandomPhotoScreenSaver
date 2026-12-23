@@ -12,6 +12,7 @@ from typing import Any
 from ui.appearance_roles import SETTINGS_ROLES, WIDGET_ROLES, AppearanceRole, least_authored, resolve_roles
 from ui.appearance_theme import AppearanceTheme, SettingsScope, WidgetScope
 from ui.settings_theme_spec import SettingsThemeSpec
+from ui.theme_semantics import is_light, widget_theme_is_light
 from ui.widget_theme_spec import WidgetThemeSpec
 
 
@@ -21,10 +22,11 @@ def project_settings_scope(scope: SettingsScope, *, name: str) -> SettingsThemeS
 
 
 def project_widget_scope(scope: WidgetScope, *, theme_id: str, name: str, link: str | None = None) -> WidgetThemeSpec:
+    light = is_light(scope.roles.get("text.tone"), scope.colors["card.text"], scope.colors["card.background"])
     # ``surface_material`` is ``card.material`` as the theme names it; None keeps "names none" apart from Normal.
     return WidgetThemeSpec(theme_id=theme_id, name=name, linked_settings_theme_id=link, colors=scope.colors,
                            surface_material=scope.roles.get("card.material"),
-                           values=resolve_roles(WIDGET_ROLES, scope.roles))
+                           values=resolve_roles(WIDGET_ROLES, scope.roles, light=light))
 
 
 def project_appearance(theme: AppearanceTheme) -> tuple[SettingsThemeSpec, WidgetThemeSpec]:
@@ -33,11 +35,11 @@ def project_appearance(theme: AppearanceTheme) -> tuple[SettingsThemeSpec, Widge
             project_widget_scope(theme.widgets, theme_id=theme.theme_id, name=theme.name))
 
 
-def _authored(table: Mapping[str, AppearanceRole], values: Mapping[str, Any]) -> dict[str, Any]:
+def _authored(table: Mapping[str, AppearanceRole], values: Mapping[str, Any], *, light: bool = False) -> dict[str, Any]:
     """The fewest authored roles that resolve to ``values``."""
-    if values == resolve_roles(table, {}):
+    if values == resolve_roles(table, {}, light=light):
         return {}
-    return least_authored(table, values)
+    return least_authored(table, values, light=light)
 
 
 def settings_scope_of(theme: SettingsThemeSpec) -> SettingsScope:
@@ -46,7 +48,7 @@ def settings_scope_of(theme: SettingsThemeSpec) -> SettingsScope:
 
 
 def widget_scope_of(theme: WidgetThemeSpec) -> WidgetScope:
-    roles = _authored(WIDGET_ROLES, theme.values)
+    roles = _authored(WIDGET_ROLES, theme.values, light=widget_theme_is_light(theme))
     if theme.surface_material is not None:
         roles["card.material"] = theme.surface_material
     return WidgetScope(colors=theme.colors, roles=roles)

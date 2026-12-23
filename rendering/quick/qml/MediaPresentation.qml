@@ -584,7 +584,7 @@ OverlayWidget {
                         horizontalAlignment: mediaRoot.orientedChildAlignment("playback_state", "left")
                             === "right" ? Text.AlignRight : Text.AlignLeft
                         color: mediaRoot.mediaModel.textColor
-                        opacity: metadata.stateFits ? 0.62 : 0.0
+                        opacity: metadata.stateFits ? 0.72 : 0.0
                         Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.InOutQuad } }
                         font.family: mediaRoot.mediaModel.fontFamily
                         font.pointSize: mediaRoot.mediaModel.fontSize * 0.65

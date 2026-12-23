@@ -21,11 +21,13 @@ Lane = tuple[float, float]
 @dataclass(frozen=True, slots=True)
 class Lamp:
     """One lamp of a street, in the order of its text's ``LAMP``: the setting that colours it, what moves it ("voice",
-    "kick", "snare"), and how far below and above its own light that takes it with Voice Light or Hit Light at its most."""
+    "kick", "snare"), the least it ever gives, as a multiple of the light it was marched with, and how far above that Voice,
+    Kick or Snare Light at its most takes it. ``least`` is what the lamp gave on average in ordinary music when the look was
+    approved. Nothing goes below it: a street that dims while music plays reads as blinking eyes (operator, 23 Dec)."""
 
     colour: str
     mover: str
-    below: float
+    least: float
     above: float
 
 
@@ -49,17 +51,17 @@ class Street:
 
 
 _AMBER = (1.0, 0.27, 0.036)
-_VOICE = ("voice", 0.58, 1.25)
-_KICK = ("kick", 0.45, 3.2)
-_SNARE = ("snare", 0.45, 2.8)
+_VOICE = ("voice", 1.20, 0.15)
+_KICK = ("kick", 1.50, 0.45)
+_SNARE = ("snare", 1.45, 0.45)
 
 STREETS: Mapping[str, Street] = MappingProxyType({
     # The kerb runs (0.457, 0.176), and the grate lies between 2.5 and 3.4 metres, left of (1.13, 0.176): nothing splashes
     # there. A snare's rows cross the near road from the kerb out.
     "Corner": Street(
         eye=(1.1, 1.04, 0.0), yaw=0.0, pitch=0.128,
-        kick_near=2.2, kick_far=4.8, kick_lanes=((0.24, 0.29), (0.385, 0.445), (0.54, 0.58)),
-        snare_rows=((1.55, 5.10, 3.30, 3.70, 0.25), (1.45, 4.30, 3.55, 4.80, -0.35), (1.95, 3.35, 3.90, 5.50, 0.20)),
+        kick_near=2.2, kick_far=4.8, kick_lanes=((0.24, 0.305), (0.385, 0.45)),      # further right a crown is cut by the picture's edge
+        snare_rows=((1.55, 5.10, 3.08, 3.70, 0.25), (1.45, 4.30, 3.55, 4.80, -0.35), (1.95, 3.35, 3.90, 5.50, 0.20)),
         lamps=(Lamp("street_lamp", *_VOICE), Lamp("far_lamp", *_KICK), Lamp("side_lamp", *_VOICE), Lamp("signal_light", *_SNARE),
                Lamp("far_lamp", *_KICK), Lamp("side_lamp", *_VOICE), Lamp("signal_light", *_SNARE), Lamp("street_lamp", *_VOICE)),
         marched=MappingProxyType({"street_lamp": _AMBER, "far_lamp": _AMBER, "side_lamp": _AMBER, "signal_light": (0.07, 0.46, 1.0)})),

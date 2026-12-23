@@ -1244,14 +1244,12 @@ class TestWidgetsTab:
             assert tab.widget_header_shadows_enabled.isChecked() is True
             assert tab.widget_stacking_enabled.isChecked() is False
             assert tab.widget_child_collision_enabled.isChecked() is True
-            assert tab.card_border_width_spin.value() == 6
 
             tab.widget_shadows_enabled.setChecked(True)
             tab.widget_text_shadows_enabled.setChecked(True)
             tab.widget_header_shadows_enabled.setChecked(False)
             tab.widget_stacking_enabled.setChecked(True)
             tab.widget_child_collision_enabled.setChecked(False)
-            tab.card_border_width_spin.setValue(4)
             tab._save_settings_now()
 
             widgets_cfg = settings_manager.get("widgets", {})
@@ -1277,7 +1275,8 @@ class TestWidgetsTab:
                 else:
                     assert saved_shadows[key] == expected
             assert "offset" not in saved_shadows
-            for key in ("card_border_width_px", "child_collision_enabled", "stacking_enabled"):
+            assert widgets_cfg["global"]["card_border_width_px"] == 6      # Style Overrides' key: this page leaves it
+            for key in ("child_collision_enabled", "stacking_enabled"):
                 assert widgets_cfg["global"][key] == require_canonical_default(
                     f"widgets.global.{key}"
                 )
@@ -1354,7 +1353,6 @@ class TestWidgetsTab:
     def test_widgets_tab_initializes_standard_default_attrs_from_descriptor_metadata(self, qt_app, settings_manager):
         tab = WidgetsTab(settings_manager)
         try:
-            assert isinstance(tab._global_card_border_width, int)
             assert isinstance(tab._clock_color, QColor)
             assert isinstance(tab._weather_color, QColor)
             assert isinstance(tab._media_color, QColor)

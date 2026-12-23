@@ -293,7 +293,7 @@ def _prefix_hazards(descriptors) -> list[str]:
 
 def _visualizers(lines: list[str]) -> None:
     from core.settings.visualizer_mode_registry import iter_all_visualizer_mode_descriptors
-    from ui.studio.registry import has_studio, studio_modes, studio_title
+    from ui.studio.registry import studio_modes, studio_title
 
     descriptors = iter_all_visualizer_mode_descriptors()
     _require_keys("MODE_SPELLINGS", MODE_SPELLINGS, [d.mode_id for d in descriptors])
@@ -321,7 +321,7 @@ def _visualizers(lines: list[str]) -> None:
     for d in descriptors:
         runtime = f"`{_module_path(d.frame_runtime_module)}` `{d.frame_runtime_class}`"
         builder = _code(_module_path(d.settings_builder_module)) if d.settings_builder_module else "none"
-        if has_studio(d.mode_id):
+        if d.mode_id in factories:       # registered; has_studio() asks the running backend, and a page may not
             module, _, cls = factories[d.mode_id].partition(":")
             studio = f"`{_module_path(module)}` `{cls}` (\"{studio_title(d.mode_id)}\")"
         else:

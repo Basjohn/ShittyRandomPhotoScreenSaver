@@ -8,10 +8,24 @@ not at every depth. Authored counts remain global population limits.
 from __future__ import annotations
 
 import math
+from typing import NamedTuple
 
 from core.constants.extruded_bubble_world import (
     WORLD_UNIT, WORLD_CENTER, WORLD_HALF, WORLD_MARGIN, WATER_SURFACE_Y,
 )
+
+
+class OpenWater(NamedTuple):
+    """The water over a ground that bubbles rise from anywhere in (``ExtrudedBubbleControls.open_water``), as the scene's
+    home view sees it: where that view stands (z), how near to it and how far from it they rise, how far to either side for
+    each unit off and at the most; and the stand of plants few pass in front of: to the left of this x, nearer than this."""
+
+    eye: float
+    near: float
+    far: float
+    broad: float
+    most: float
+    stand: tuple[float, float]
 
 
 def stream_basis(direction):

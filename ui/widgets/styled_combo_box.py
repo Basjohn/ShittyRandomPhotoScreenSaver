@@ -7,10 +7,11 @@ re-styled when Qt recreates its internal view.
 """
 from __future__ import annotations
 
+import math
 from typing import Literal, Optional
 
 from PySide6.QtCore import QEvent, QSize, Qt
-from PySide6.QtGui import QColor, QFont
+from PySide6.QtGui import QColor, QFont, QFontMetricsF
 from PySide6.QtWidgets import QComboBox, QSizePolicy, QStyle, QStyleOptionComboBox, QWidget
 
 from ui.tabs import shared_styles
@@ -23,19 +24,84 @@ from ui.widget_screen import widget_screen
 SizeVariant = Literal["regular", "compact", "mini", "hero"]
 
 
-def follow_model_width(combo: QComboBox) -> None:
-    """The one width rule of every styled combo: as wide as its longest item plus the style's padding.
+class FollowsEntries:
+    """The one width rule of every styled combo (mixed in before its Qt class): as wide as its longest entry plus the
+    style's padding.
 
-    Qt's ``AdjustToContents`` re-measures the model whenever rows are inserted, removed or changed and when the
-    font or style changes (fonts, monitors and presets that arrive after construction included), so nothing here
-    caches a width, polls or schedules. The Fixed horizontal policy keeps a layout from stretching the box past
-    that hint, which also leaves it at the row's left edge like every other control. The stylesheet carries no
-    min-width or max-width for the same reason.
+    The width is measured from the entries when a layout asks, kept, and dropped when rows come, go or change and when
+    the font or the style changes (fonts, monitors and presets that arrive after construction included). Qt's own
+    ``AdjustToContents`` gives the same width and is not used: at every row inserted, and when it is set, it starts a
+    20 ms timer on the list, and Windows has 16 such timers for the whole process. A page of combos, built without the
+    event loop between them, took them all; Qt's window update and SRPSS's animations then ran on coarse ones (R-311).
+
+    The Fixed horizontal policy keeps a layout from stretching the box past that hint, which also leaves it at the row's
+    left edge like every other control. The stylesheet carries no min-width or max-width for the same reason.
     """
-    combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
-    policy = combo.sizePolicy()
-    policy.setHorizontalPolicy(QSizePolicy.Policy.Fixed)
-    combo.setSizePolicy(policy)
+
+    _entries_hint: QSize | None = None
+    _entries_model = None
+
+    def _follow_entries(self) -> None:
+        """Once, at the end of the box's construction."""
+        policy = self.sizePolicy()
+        policy.setHorizontalPolicy(QSizePolicy.Policy.Fixed)
+        self.setSizePolicy(policy)
+        self._watch_entries()
+
+    def _watch_entries(self) -> None:
+        model = self.model()
+        if model is self._entries_model:
+            return
+        for each, wire in ((self._entries_model, "disconnect"), (model, "connect")):
+            if each is not None:
+                for signal in (each.rowsInserted, each.rowsRemoved, each.dataChanged, each.modelReset):
+                    getattr(signal, wire)(self._entries_changed)
+        self._entries_model = model
+
+    def _entries_changed(self, *_what) -> None:
+        if self._entries_hint is not None:              # else no layout has asked since the last change
+            self._entries_hint = None
+            self.updateGeometry()
+
+    def setModel(self, model) -> None:  # type: ignore[override]
+        super().setModel(model)
+        self._watch_entries()
+        self._entries_changed()
+
+    def changeEvent(self, event) -> None:  # type: ignore[override]
+        if event.type() in (QEvent.Type.FontChange, QEvent.Type.StyleChange):
+            self._entries_hint = None                   # before Qt tells the layout
+        super().changeEvent(event)
+
+    def entries_size(self) -> QSize:
+        """What the box needs for its longest entry."""
+        if self._entries_hint is None:
+            self._entries_hint = self._measured()
+        return QSize(self._entries_hint)
+
+    def _measured(self) -> QSize:
+        metrics, icon = self.fontMetrics(), self.iconSize()
+        rows, width, icons = self.count(), 0, False
+        for row in range(rows):
+            wide = metrics.boundingRect(self.itemText(row)).width()
+            if not self.itemIcon(row).isNull():
+                wide, icons = wide + icon.width() + 4, True
+            width = max(width, wide)
+        return self._with_padding(width if rows else 7 * metrics.horizontalAdvanceChar("x"), icons)
+
+    def _with_padding(self, width: int, icons: bool = False) -> QSize:
+        height = max(math.ceil(QFontMetricsF(self.fontMetrics()).height()), 14) + 2
+        if icons:
+            height = max(height, self.iconSize().height() + 2)
+        option = QStyleOptionComboBox()
+        self.initStyleOption(option)
+        return self.style().sizeFromContents(QStyle.ContentsType.CT_ComboBox, option, QSize(width, height), self)
+
+    def sizeHint(self) -> QSize:  # type: ignore[override]
+        return self.entries_size()
+
+    def minimumSizeHint(self) -> QSize:  # type: ignore[override]
+        return self.sizeHint()
 
 
 def widen_popup(combo: QComboBox, wanted: int) -> None:
@@ -65,8 +131,10 @@ def widen_popup(combo: QComboBox, wanted: int) -> None:
         container.move(max(left, available.left()), container.y())
 
 
-class StyledComboBox(QComboBox):
+class StyledComboBox(FollowsEntries, QComboBox):
     """ComboBox that preloads the Jost font and styles its popup view."""
+
+    _bounded_chars = 0
 
     def __init__(
         self,
@@ -80,7 +148,7 @@ class StyledComboBox(QComboBox):
         self._size_variant: SizeVariant = size_variant
         self._popup_stylesheet = popup_stylesheet
         self._apply_base_properties()
-        follow_model_width(self)
+        self._follow_entries()
         # Dedicated overlay renders the right-hand knob at runtime so it never blurs when scaled.
         self._knob_overlay = ComboKnobController(self)
         attach_control_shadow(self)
@@ -96,21 +164,22 @@ class StyledComboBox(QComboBox):
     # ------------------------------------------------------------------
     # Qt overrides
     # ------------------------------------------------------------------
-    def minimumSizeHint(self) -> QSize:  # type: ignore[override]
-        # Qt caches the minimum hint and does not invalidate it when rows change, so a combo filled after
-        # construction would keep a stale floor above (or below) the model-driven hint.
-        return self.sizeHint()
-
     def use_bounded_width(self, chars: int) -> None:
-        """The width rule for a box fed with user data (game titles): ``chars`` characters wide whatever it holds,
-        by Qt's own idiom, so one very long entry cannot widen the row past its page. The list still opens wide
-        enough for the longest entry (capped at the screen)."""
-        self.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
-        self.setMinimumContentsLength(int(chars))
+        """The width rule for a box fed with user data (game titles): ``chars`` characters and an icon wide whatever it
+        holds, so one very long entry cannot widen the row past its page. The list still opens wide enough for the
+        longest entry (capped at the screen)."""
+        self._bounded_chars = max(1, int(chars))
+        self._entries_hint = None
         self.updateGeometry()
 
     def has_bounded_width(self) -> bool:
-        return self.sizeAdjustPolicy() == QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        return self._bounded_chars > 0
+
+    def _measured(self) -> QSize:
+        if not self._bounded_chars:
+            return super()._measured()
+        return self._with_padding(self._bounded_chars * self.fontMetrics().horizontalAdvanceChar("X")
+                                  + self.iconSize().width() + 4, icons=True)
 
     def showPopup(self) -> None:  # type: ignore[override]
         """Ensure the popup picks up our stylesheet every time it opens."""
@@ -121,11 +190,7 @@ class StyledComboBox(QComboBox):
 
     def _widen_popup_to_longest_entry(self) -> None:
         longest = max((self.fontMetrics().horizontalAdvance(self.itemText(i)) for i in range(self.count())), default=0)
-        option = QStyleOptionComboBox()
-        self.initStyleOption(option)
-        fitted = self.style().sizeFromContents(
-            QStyle.ContentsType.CT_ComboBox, option, QSize(longest, self.fontMetrics().height()), self)
-        widen_popup(self, fitted.width())
+        widen_popup(self, self._with_padding(longest).width())
 
     # ------------------------------------------------------------------
     # Internal helpers

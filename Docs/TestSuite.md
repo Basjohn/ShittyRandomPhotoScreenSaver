@@ -808,9 +808,10 @@ terminalization and forbids live `clear_all()` / `unit.clear()` from the full de
 retirement; `tests/test_audio_event_mailbox.py` guards bounded callback delivery and callback-cycle severing at
 retirement; and `tests/test_settings_dialog.py` guards semantic tab/section/builder restoration with top-of-section
 scroll anchoring. `tests/test_settings_no_transient_windows.py` builds the real dialog with every tab (never shown) and
-fails on any widget shown as a window of its own, a taskbar flash (R-18, R-310). These are current lifecycle contracts.
-Qt/Windows execution is required for replacement-generation, retained-scene and native COM acceptance; pure
-source/default/mailbox gates alone do not close those physical checks.
+fails on any widget shown as a window of its own, a taskbar flash (R-18, R-310). `tests/test_precise_timer_slots.py`
+takes all 16 precise timers of the process, builds every Settings page and Guided Setup and lets none of them ask for
+another (R-311). These are current lifecycle contracts. Qt/Windows execution is required for replacement-generation,
+retained-scene and native COM acceptance; pure source/default/mailbox gates alone do not close those physical checks.
 
 **Replacement first image, hang window, reveal ownership and quit (R-96):**
 - `test_monitor_replay_admission.py`: one first-image admission per replacement.
@@ -1953,6 +1954,9 @@ High-value permanent guards include:
   user plugin refuses a build without the PySide6 plugin; both Windows build workers pass it with the icon (the pre-fix
   scripts fail). `tests/test_frozen_build_audit.py` refuses a report whose PySide6/QtCore load trigger imports a Qt
   module other than QtCore (the 8 Nov build's `PySide6-postLoad` shape) or that has no such trigger.
+  `tests/test_smp_gate.py` and `tests/test_audio_module_build.py` hold the music player's gate shut: only a source run
+  with `--smp` opens it, no product source imports the player, the loader refuses a missing, foreign or other-ABI audio
+  core, and a product report or Dashboard folder with any planted part of the player is refused (the clean one passes).
   `tests/test_visualizer_engine_frame_codec.py::test_encoding_and_decoding_leave_nothing_for_the_cyclic_collector`
   (R-179): with the collector off and `DEBUG_SAVEALL`, round trips and both refusal paths leave no codec closure for the
   collector (before the fix: 30 for 10 round trips). `tests/test_extruded_bubble_frame_drift_boundary.py` keeps

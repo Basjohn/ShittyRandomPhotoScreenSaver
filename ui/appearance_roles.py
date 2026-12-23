@@ -2,7 +2,8 @@
 
 The Appearance Theme (``ui/appearance_theme.py``) may author any role here; whatever it leaves out resolves to the
 nearest authored parent, then to the asked role's own default. A default is what the product draws without a theme
-saying otherwise, so an element that differs from its role (the Media card's rounder corners) carries its own.
+saying otherwise, so an element that differs from its role (the Media card's rounder corners) carries its own, and a role
+that a light theme needs otherwise (``card.opacity``) has a second one for it.
 
 A role exists only if a renderer draws it (``Docs/Tasks/Design/M4_Appearance.md``). Colour roles are declared by
 ``ui/widget_visual_roles.py`` and the two compiled Default Dark maps. Qt-free.
@@ -17,7 +18,7 @@ from typing import Any
 from core.settings.default_contract import (
     CARD_BORDER_WIDTH_KEY, CARD_BORDER_WIDTH_MAX_PX, CARD_BORDER_WIDTH_MIN_PX, require_canonical_default,
 )
-from core.settings.surface_opacity import WIDGET_OPACITY_BASE
+from core.settings.surface_opacity import WIDGET_OPACITY_BASE, WIDGET_OPACITY_BASE_LIGHT
 
 MATERIAL, BIAS, LENGTH, CORNERS = "material", "bias", "length", "corners"
 FRACTION, FLAG, TONE = "fraction", "flag", "tone"
@@ -42,6 +43,10 @@ class AppearanceRole:
     parent: str | None = None
     low: float = 0.0
     high: float = 0.0
+    light_default: Any = None       # in a light theme (``ui.theme_semantics.is_light``), where it is another
+
+    def default_in(self, light: bool) -> Any:
+        return self.default if self.light_default is None or not light else self.light_default
 
 
 def card_family(widget_id: str) -> str:
@@ -71,7 +76,8 @@ def _widget_roles() -> dict[str, AppearanceRole]:
         AppearanceRole("card.border.material", MATERIAL, INHERIT_MATERIAL),
         AppearanceRole("header.material", MATERIAL, INHERIT_MATERIAL),
         AppearanceRole("media.transport.material", MATERIAL, INHERIT_MATERIAL),
-        AppearanceRole("card.opacity", BIAS, WIDGET_OPACITY_BASE, low=-1.0, high=1.0),
+        AppearanceRole("card.opacity", BIAS, WIDGET_OPACITY_BASE, low=-1.0, high=1.0,
+                       light_default=WIDGET_OPACITY_BASE_LIGHT),
         AppearanceRole("card.border.opacity", BIAS, 0.0, low=-1.0, high=1.0),
         AppearanceRole("header.opacity", BIAS, 0.0, low=-1.0, high=1.0),
         AppearanceRole("media.transport.opacity", BIAS, 0.0, low=-1.0, high=1.0),
@@ -160,34 +166,37 @@ def admit_roles(table: Mapping[str, AppearanceRole], authored: Mapping[str, Any]
     return admitted
 
 
-def resolve_roles(table: Mapping[str, AppearanceRole], authored: Mapping[str, Any]) -> dict[str, Any]:
+def resolve_roles(table: Mapping[str, AppearanceRole], authored: Mapping[str, Any], *,
+                  light: bool = False) -> dict[str, Any]:
     """Every role of ``table`` as one flat value: the nearest authored of itself and its parents, else its default."""
     flat = {}
     for name, role in table.items():
         source: AppearanceRole | None = role
         while source is not None and source.name not in authored:
             source = table[source.parent] if source.parent else None
-        flat[name] = role.default if source is None else authored[source.name]
+        flat[name] = role.default_in(light) if source is None else authored[source.name]
     return flat
 
 
-def least_authored(table: Mapping[str, AppearanceRole], authored: Mapping[str, Any]) -> dict[str, Any]:
+def least_authored(table: Mapping[str, AppearanceRole], authored: Mapping[str, Any], *,
+                   light: bool = False) -> dict[str, Any]:
     """``authored`` without the values whose removal changes nothing any role resolves to."""
-    wanted = resolve_roles(table, authored)
+    wanted = resolve_roles(table, authored, light=light)
     kept = dict(authored)
     for name in tuple(kept):
         trial = {key: value for key, value in kept.items() if key != name}
-        if resolve_roles(table, trial) == wanted:
+        if resolve_roles(table, trial, light=light) == wanted:
             kept = trial
     return kept
 
 
 DEFAULT_WIDGET_VALUES: Mapping[str, Any] = MappingProxyType(resolve_roles(WIDGET_ROLES, {}))
+LIGHT_WIDGET_VALUES: Mapping[str, Any] = MappingProxyType(resolve_roles(WIDGET_ROLES, {}, light=True))
 DEFAULT_SETTINGS_VALUES: Mapping[str, Any] = MappingProxyType(resolve_roles(SETTINGS_ROLES, {}))
 
 
 __all__ = [
     "AppearanceRole", "BIAS", "CARD_FAMILIES", "CORNERS", "CORNER_MAX_PX", "DEFAULT_SETTINGS_VALUES",
-    "DEFAULT_WIDGET_VALUES", "FLAG", "FRACTION", "INHERIT_MATERIAL", "LENGTH", "MATERIAL", "SETTINGS_ROLES", "TONE",
-    "TONES", "WIDGET_ROLES", "admit_role_value", "admit_roles", "card_family", "card_role", "least_authored", "resolve_roles",
+    "DEFAULT_WIDGET_VALUES", "FLAG", "FRACTION", "INHERIT_MATERIAL", "LENGTH", "LIGHT_WIDGET_VALUES", "MATERIAL",
+    "SETTINGS_ROLES", "TONE", "TONES", "WIDGET_ROLES", "admit_role_value", "admit_roles", "card_family", "card_role", "least_authored", "resolve_roles",
 ]

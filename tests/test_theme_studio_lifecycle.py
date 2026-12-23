@@ -338,6 +338,30 @@ def test_a_closed_studio_takes_nothing_more_from_its_preview(themes):
     assert bridge.property("backdrop") == "dark"
 
 
+def test_the_studios_own_controls_keep_their_colours_whatever_theme_settings_wears(themes):
+    """A theme with a bad colour, saved and in use, can hide no control of the Studio it is mended in."""
+    from dataclasses import replace
+
+    from ui.appearance_active import activate_appearance
+
+    before = _active_theme()
+    controller = _opened(themes)
+    worn, told = dict(controller.bridge.property("theme")), []
+    controller.bridge.themeChanged.connect(lambda: told.append(True))
+    colours = before.settings.colors                     # every one of them the same
+    unreadable = replace(before, name="Unreadable", settings=replace(before.settings, colors={
+        role: next(iter(colours.values())) for role in colours}))
+    try:
+        activate_appearance(unreadable)
+        _turn()
+        assert _active_theme().name == "Unreadable"
+        assert controller.bridge.property("theme") == worn and not told
+        controller.close()
+        assert _opened(themes).bridge.property("theme") == worn, "nor does the next one take them from it"
+    finally:
+        activate_appearance(before)
+
+
 def test_settings_going_away_ends_the_studio(themes):
     controller = _opened(themes)
     themes.dialog.destroyed.emit()

@@ -2,15 +2,15 @@
 
 ## Summary
 
-The deferred, Dashboard-first plan for ShittyMusicPlayer (SMP). Admission needs Concrete Rain,
-substantial current-product QoL and explicit renewed operator instruction; the native flip is done. It owns the
-milestone order from M0 re-entry through the native media core, workspace, library, playback, media sessions, hosts,
-settings, release and skin authoring, and routes each topic to its linked chapter. Nothing here authorises current
-player code.
+The plan for ShittyMusicPlayer (SMP), readmitted by the operator on 23 December 2026. The native audio core is built
+now, beside the other work; the rest follows the quality of life round and the plan's other open steps. Everything stays
+behind the SMP gate until the operator calls it production ready, so ordinary builds go on unchanged. This page holds
+the operator's decisions and the build order and routes each topic to its linked chapter.
 
 ## Index
 
 - [Scope and status](#scope-and-status)
+- [Decided by the operator, 23 December 2026](#decided-by-the-operator-23-december-2026)
 - [0A. Prerequisites, the `--smp` gate, phase ladder, owners and budgets (7 Nov
   review)](#0a-prerequisites-the---smp-gate-phase-ladder-owners-and-budgets-7-nov-review)
   - [0A.3 Phase ladder with entry and exit gates](#0a3-phase-ladder-with-entry-and-exit-gates)
@@ -19,49 +19,96 @@ player code.
 
 ## Scope and status
 
-**Deferred.** [Future Work §2.5](../../../Future_Work.md) owns admission. Concrete Rain (Melt Pool, once named with it,
-is deferred: operator, 22 Dec), substantial current-product QoL and **explicit renewed operator instruction** precede
-M0. The native flip, once the first condition, is done. The November instruction to start immediately after the flip was
-superseded on 23 November 2026. No current player, Library, PCM selector, skin loader or speculative foundation is
-authorised by this plan.
+**Admitted (operator, 23 Dec 2026).** Step 15 of the [live plan](../../../Current_Plan.md) owns when each part starts:
+the audio core now, by a builder of its own; the player after the quality of life round and the other open steps. This
+file owns the order inside SMP. Linked chapters own technical detail and retain the original section numbers.
 
-**How to resume.** Start with [current owners and M0](Reentry.md), then open only the scheduled phase and its
-[verification gates](Verification.md). This file owns milestone order. Linked chapters own technical detail and retain
-the original section numbers. Read the [audit of 22 Dec 2026](../../Audits/SMP_Plan_Audit_2026-12-22.md) before M0: it
-checks this plan against the code and holds the proposals (build order, the music's own process, mode switching) that
-await the operator. The tracked brief supersedes the old untracked proposal ZIP. All checklists describe future work.
-Recheck live callers, tests and platform support before implementation.
+**How to work.** Read the decisions below, then only the chapter of the step in hand and its [verification
+gates](Verification.md). The [audit of 22 Dec 2026](../../Audits/SMP_Plan_Audit_2026-12-22.md) checked the plan against
+the code: its findings stand, its questions are answered below, and where a chapter still says otherwise the decisions
+below win. Recheck live callers, tests and platform support before implementation.
+
+## Decided by the operator, 23 December 2026
+
+**The bar.** "We want MusicBee level audio control/output/quality, it is the application bar we aim to far surpass and
+our visualizers make us especially unique."
+
+**How it is built and released**
+
+- **Behind the SMP gate until production ready**, "so that builds can continue to be produced". The Screensaver and
+  Dashboard builds do not contain the audio core, show nothing of the player and run none of it, the Library and
+  Playlist widget included ([the
+  gate](Reentry.md#0a2-the---smp-gate-operator-gate-smplibraryplaylist-behind---smp-until-production-ready-and-feature-rich)).
+- **The thin client stays.** Showing and controlling Spotify and other players, with the Visualizers on the system's
+  sound, works as today and loads nothing of the player. Choosing SMP is what goes thick.
+- **The three products keep apart.** Screensaver, Dashboard and SMP each keep their own settings and defaults, and none
+  can leak into another. The player's own settings live in the SMP profile only, so it looks and sounds the same however
+  it was entered.
+- **The operator's sound is never touched while we work**
+  ([rules](Verification.md#0a5a-the-operators-sound-and-drives)).
+- **No needless reading or writing**, in the product and while working ([same
+  rules](Verification.md#0a5a-the-operators-sound-and-drives)).
+
+**What the player is**
+
+- **SMP Mode is a switch of the whole app.** The displays close and the player stands on the desktop. Full mode on one
+  display inside the Dashboard stays a separate choice. The app remembers which it was in.
+- **The Library and Playlist widget is the door.** It has to be on for SMP to be available on the Dashboard. A double
+  click on a song in it plays that song and switches to SMP, in the mode SMP was last in.
+- **Expanded Media is an environment of its own: it is the layout of SMP's Full mode.** There is no second full-display
+  media view beside it.
+- **Now Playing is always a toast.** Outside SMP it is the toast on the full-display Visualizer. With SMP on it is a
+  toast, optional, on the active display.
+- **The music runs in a small process of its own.** Closing the last window still fades out and saves.
+- **Starting the SMP app while the Dashboard runs** switches the Dashboard over; nothing exists twice.
+- **One sound setup** (device, equalizer, volume) for all products. Layouts stay per product.
+- **The player's volume does not calm the Visualizers**; ReplayGain and equalizer do count.
+- **Unplugged headphones pause** and keep the place, also on "system default". A default the user changes is followed
+  without a pause.
+- **Linux plays through the PulseAudio interface first**, which PipeWire serves too.
+- **Skins come after the player's release.**
+
+**The audio core is ours, FFmpeg is a guest.** The operator will not hear at 90 % that FFmpeg is the wall. What is ours
+and how each format is unpacked: [03, who does
+what](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#who-does-what-ours-and-the-guest).
 
 ## 0A. Prerequisites, the `--smp` gate, phase ladder, owners and budgets (7 Nov review)
 
 The November prerequisites are evidence questions at re-entry. Keep the current-product Appearance Theme
-and Theme Studio independent of SMP. SMP M4 means library UX. SMP M10 extends that same Studio only after M9.
+and Theme Studio independent of SMP. SMP M4 means library UX. SMP M10 extends that same Studio only after the release.
 
 ### 0A.3 Phase ladder with entry and exit gates
 
-| Order | Open this chapter | Evidence to leave the phase | Review |
-| --- | --- | --- | --- |
-| M0 | [Re-entry and constraints](Reentry.md) | Rechecked owner map, two-member family test, isolated DB plan, dormant baselines. No feature code. | Lead |
-| MC | [Native media core](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#mc-native-media-core) | Headless `_srpss_audio_core`: shared WASAPI output, FFmpeg decode, media probe, packet hash, R128, peaks, thumbnails, analysis ring, PipeWire. Harness-proven, no consumer yet. | Lead |
-| M1 | [Workspace](Workspace.md) and [appearance](05_Theme_Skin_Studio.md) | Launch gate, one family and Settings entry, two independently restorable panes on different displays, styled from first paint. | Agent |
-| M2 | [Offline library and playlists](Workspace.md#33-persistence-layout-and-initial-db) | SQLite/FTS5, durable edits, migration and concurrency, 5k/50k/250k evidence. Tags, art and identity through MC's probe. No audio file changes. | Lead |
-| M3 | [Playback, queue and analysis](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md) | MC integrated as the player: codecs, gapless, exclusive, DSP, calibrated output and one Visualizer analysis lane. | Lead |
-| M4 | [Library maturity](Library.md) | Groups, favourites, metadata, artwork, bounded caches and file recovery. | Agent |
-| M5 | [Media and Windows sessions](Media.md) | Independent provider selection, one command recipient, no self-discovery. | Agent |
-| M6 | [Dashboard Expanded Media](Media.md#dashboard) | Installed, reversible two-display takeover. Standalone separation waits for acceptance. | Operator |
-| M7 | [Profiles, hosts and Edit](Hosts.md) and [mock](04_Full_Player_Mock_2026-11-11.md) | Three product contexts, one Visualizer, real window and layout proof. Pop Out is a separate optional gate. | Operator |
-| M8 | [Player Settings transactions](Settings.md) | Playback and Media persist while the Visualizer parks and resumes. Reversible changes and bounded lifetimes. | Agent |
-| M9 | [Release](Verification.md#release) | Four soaks, device matrix, multi-process DB, installed payload and dormancy evidence before lifting the gate. | Operator |
-| M10 | [Skin authoring](05_Theme_Skin_Studio.md) | One Studio, real Full/Compact previews and validated export/reimport. | Lead and operator |
+The order of the [audit](../../Audits/SMP_Plan_Audit_2026-12-22.md#recommended-build-order), adopted on 23 December;
+its table says what each step stands on and when it is done. The older milestone names stay in the chapters.
+
+| Step | What | Older name and chapter |
+| --- | --- | --- |
+| 0. Settle `[~]` | One [design page](06_Audio_Core_Design.md) for the audio core without an open point: process, decoders, formats, clocks, tap, threads, messages, devices, failures. No code | M0, [re-entry](Reentry.md) |
+| 1. The road `[~]` | `_srpss_audio_core`, empty but real, [built on GitHub](../../Guides/GitHub_Remote_Build.md#the-players-audio-core) for Windows and Linux; proof that no Screensaver or Dashboard build contains it | MC, [audio core](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#mc-native-media-core) |
+| 2. Sound | Decoders, buffers, clocks, shared output, device changes, failures, proven into memory | MC |
+| 3. The whole engine | Gapless, exclusive output, ReplayGain, equalizer, volume, fades, crossfade, own resampler | M3, [playback](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md) |
+| 4. Visualizers hear it | The ring with its lead over the sound, and the switch between it and the system's sound | M3 |
+| 5. The player without a new face | The music's process, queue, saved state, media keys, today's Media card as its face | M3, M5, [media](Media.md) |
+| 6. Library | Database, scanner, tags, identity, playlists, search | M2, [workspace](Workspace.md) and [library](Library.md) |
+| 7. Panels on the Dashboard | The Library and Playlist widget: two panes, groups, favourites, artwork | M1, M4 |
+| 8. Full mode | Expanded Media, first inside the compositor: artwork, track, transport and Visualizer, then library and queue | M6, M7, [mock](04_Full_Player_Mock_2026-11-11.md) |
+| 9. Kernel and window | What outlives the displays gets an owner of its own; the desktop window as second host of Full and Small mode | M7, [hosts](Hosts.md) |
+| 10. Mode switching | As in the audit | new |
+| 11. The SMP product | Profile, installer, file types, one instance, power, tray; the gate opens on the operator's word | M9, [release](Verification.md#release) |
+| Later | Tag writing, online lookup, lyrics, audiobooks, Pop Out | M10 |
+| Second last | Radio and podcasts (operator, 23 Dec: "last in that plan, or second last if we count skins") | new, [library](Library.md) |
+| Last | Skins | M10, [skins](05_Theme_Skin_Studio.md) |
+
+Each step ships its own settings rows and tests (once M8, [settings](Settings.md)). The lead reviews every step; what is
+seen goes past the Visual Auditor before the operator.
 
 ## 10. Strict milestone ladder and completion criteria
 
 Each phase follows its predecessor. Apply [P1–P5 at their consumer](Reentry.md#prerequisites) and the [handoff
 requirements](Verification.md#handoff) at each exit. One repository, one canonical Visualizer, one player per user
 session ([Reentry §2A](Reentry.md#2a-one-player-per-user-session)). MC builds the native media core first, headless, so
-no later milestone ports to it. The first useful release slice is an offline library and editable playlists. Playback
-follows. Dashboard
-Expanded Media precedes the standalone player. The approved mock's [R1–R16 and P1–P8](04_Full_Player_Mock_2026-11-11.md)
+no later milestone ports to it. The approved mock's [R1–R16 and P1–P8](04_Full_Player_Mock_2026-11-11.md)
 govern product shape. Proposals and unresolved questions remain separate.
 
 ## Original section routes

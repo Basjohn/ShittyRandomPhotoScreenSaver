@@ -123,7 +123,7 @@ def test_smoke_requires_real_native_presentation_and_transition(tmp_path, defect
             _native_draw_proof(path)
 
 
-@pytest.mark.parametrize('refusal', ['frozen', 'payload'])
+@pytest.mark.parametrize('refusal', ['frozen', 'payload', 'music player'])
 def test_failed_frozen_probe_prevents_product_archive(tmp_path, monkeypatch, refusal):
     from tools import github_remote_build, linux_build, linux_product_proof
 
@@ -150,10 +150,12 @@ def test_failed_frozen_probe_prevents_product_archive(tmp_path, monkeypatch, ref
         dist = output / "build/dashboard/main_dashboard.dist"
         dist.mkdir(parents=True, exist_ok=True)
         (dist / "srpss-dashboard").touch()
+        planted = '<module name="smp.audio.loader"/>' if refusal == 'music player' else ''
+        (output / "build/dashboard/nuitka-report.xml").write_text(f"<report>{planted}</report>", encoding="utf-8")
 
     monkeypatch.setattr(linux_build.subprocess, "run", compile_stub)
     monkeypatch.setattr(linux_product_proof, "run_probe",
                         lambda *args, **kwargs: (_ for _ in ()).throw(ValueError("frozen refusal")))
-    with pytest.raises(ValueError, match=f"{refusal} refusal"):
+    with pytest.raises(ValueError, match=refusal if refusal == 'music player' else f"{refusal} refusal"):
         linux_build.build(output, 1, False, native_artifact=artifact, native_run_receipt=tmp_path / "run.json")
     assert not list(output.glob("*.tar.gz"))

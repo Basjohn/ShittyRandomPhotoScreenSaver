@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import "ColumnRailGeometry.js" as ColumnGeometry
 
 OverlayWidget {
@@ -380,7 +381,6 @@ OverlayWidget {
                     glyphColor: gmailRoot.gmailModel.textColor
                     hoverColor: gmailRoot.hoverColor
                     fontFamily: gmailRoot.gmailModel.fontFamily
-                    bold: true
                     shadowEnabled: gmailRoot.gmailModel.textShadowEnabled
                     shadowSoft: gmailRoot.gmailModel.textShadowSoft
                     shadowColor: gmailRoot.gmailModel.textShadowColor
@@ -805,6 +805,13 @@ OverlayWidget {
                             sourceSize.height: 32
                             fillMode: Image.PreserveAspectFit
                             cache: true
+                            // A drawing in one pale ink: it takes the menu's own, or a light theme's menu hides it. The
+                            // other pictures have colours, or light and dark, of their own.
+                            layer.enabled: popupAction.modelData === "archive"
+                            layer.effect: MultiEffect {
+                                colorization: 1.0
+                                colorizationColor: gmailRoot.gmailModel.actionPopupTextColor
+                            }
                         }
 
                         ThemedText {

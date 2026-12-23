@@ -88,9 +88,10 @@ Item {
         property bool following: false      // keeping the selected row in view while the editor below takes its room
         onMovementStarted: following = false
         onHeightChanged: if (following && studio.selectedRow >= 0) positionViewAtIndex(studio.selectedRow, ListView.Contain)
-        x: 8
+        // The rows have the edges of the search above them; the scroll bar stands beside them in the panel's margin.
+        x: searchBox.x
         y: filters.y + filters.height + 8
-        width: panel.width - 16
+        width: panel.width - x - 3
         height: editorArea.y - y - 8
         clip: true
         boundsBehavior: Flickable.StopAtBounds
@@ -101,7 +102,7 @@ Item {
         Behavior on opacity { NumberAnimation { duration: 160 } }
         delegate: ThemeRow {
             id: line
-            width: view.width - 10
+            width: searchBox.width
             // Its own fade, not the view's: a view that is scrolled while its rows come leaves them half there.
             NumberAnimation { id: arrival; target: line; property: "opacity"; from: 0; to: 1; duration: 180 }
             ListView.onAdd: arrival.start()
