@@ -1984,11 +1984,12 @@ High-value permanent guards include:
   no outside library's header is included outside the folder of its codec. `tests/test_smp_player.py` drives the window
   of `tools/smp_player.py` on the real core, in memory: nothing plays before Play, files follow each other, a file
   opened in silence waits, the volume begins at -40 dB and rises slowly, broken files are named.
-  `tests/test_smp_no_sound_here.py` reads the sources: no script consents to a device, and one button presses. The audio
-  core's own tests are a C++ program (`native/audio/tests`) that the GitHub build compiles and runs on both systems,
-  never this machine: it computes its sounds, makes its files, plays into memory and opens no device.
-  `native/audio/controls.json` names the code each important test guards; the Linux build takes it out piece by piece,
-  and the test must fail ([guide](Guides/GitHub_Remote_Build.md#the-players-audio-core)). `native/audio/judge.py`
+  `tests/test_admin_drops.py` posts the message Windows sends an administrator's program for a drop and expects it as
+  Qt's own drop at its place. `tests/test_smp_no_sound_here.py` reads the sources: no script consents to a device, and
+  one button presses. The audio core's own tests are a C++ program (`native/audio/tests`) that the GitHub build compiles
+  and runs on both systems, never this machine: it computes its sounds, makes its files, plays into memory and opens no
+  device. `native/audio/controls.json` names the code each important test guards; the Linux build takes it out piece by
+  piece, and the test must fail ([guide](Guides/GitHub_Remote_Build.md#the-players-audio-core)). `native/audio/judge.py`
   compares the core with FFmpeg on files of many encoders, on the runner only, and spoils one file of each kind in
   several ways: it must notice every one.
   `tests/test_visualizer_engine_frame_codec.py::test_encoding_and_decoding_leave_nothing_for_the_cyclic_collector`

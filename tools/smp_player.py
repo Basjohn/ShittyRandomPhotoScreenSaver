@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
     QApplication, QFileDialog, QHBoxLayout, QLabel, QPushButton, QSlider, QVBoxLayout, QWidget,
 )
 
+from tools.admin_drops import let_files_in
 from ui.settings_theme_runtime import get_active_settings_theme
 
 FIRST_DB, LEAST_DB = -40, -60          # every start is soft; below the least there is silence
@@ -37,6 +38,7 @@ RISE_DB = 20.0                         # for each second: however fast the hand,
 TICK_MS = 50
 MEMORY_RATE = 48000
 FILTER = "Music (*.wav *.aif *.aiff *.aifc *.flac *.oga *.ogg *.opus *.mp3 *.m4a *.m4b *.mp4 *.aac *.wv);;All files (*)"
+MUSIC = {word[1:] for word in FILTER.split(";;")[0].strip("Music ()").split()}
 CODECS = {"pcm": "PCM", "flac": "FLAC", "mp3": "MP3", "opus": "Opus", "vorbis": "Vorbis", "alac": "ALAC", "wavpack": "WavPack",
           "aac": "AAC"}
 LOSSY = {"mp3", "opus", "vorbis", "aac"}
@@ -249,16 +251,24 @@ class PlayerWindow(QWidget):
 
     def dragEnterEvent(self, event) -> None:
         if any(url.isLocalFile() for url in event.mimeData().urls()):
-            event.acceptProposedAction()
+            event.setDropAction(Qt.DropAction.CopyAction)   # a drop that says "moved" tells Explorer to delete the file
+            event.accept()
 
     def dropEvent(self, event) -> None:
-        event.acceptProposedAction()
+        event.setDropAction(Qt.DropAction.CopyAction)
+        event.accept()
         self.open(Path(url.toLocalFile()) for url in event.mimeData().urls() if url.isLocalFile())
 
     def open(self, files: Iterable[Path]) -> None:
-        if chosen := list(files):
+        """Files as they are, whatever their names, and of a folder all its music in the order of its names."""
+        chosen, given = [], list(files)
+        for path in given:
+            chosen += sorted(file for file in path.rglob("*") if file.suffix.lower() in MUSIC) if path.is_dir() else [path]
+        if chosen:
             self.songs.open(chosen)
-            self._show()
+        elif given:
+            self.songs.trouble = f"{given[0].name}: there is no music in this folder."
+        self._show()
 
     def _pressed(self) -> None:
         """The listener's own press on Play, and the only place in the repository that tells the core of one."""
@@ -296,7 +306,7 @@ class PlayerWindow(QWidget):
         name = songs.names.get(state["track"], "")
         behind = sum(track > state["track"] for track in songs.names) if name else 0
         self.name.setText((name + (f"   (and {behind} more)" if behind else "")) if name else
-                          "Open files, or drop them here" if not songs.files else "Nothing more to play" if songs.finished else "Opening…")
+                          "Open files, or drop files or a folder here" if not songs.files else "Nothing more to play" if songs.finished else "Opening…")
         self.facts.setText(facts(state) if name else "")
         self.notes.setText("\n".join(songs.troubles()[-6:]))
 
@@ -341,6 +351,7 @@ def main() -> int:
     window = PlayerWindow(engine, memory=args.memory)
     window.open(args.files)
     window.show()
+    let_files_in(window)
     return app.exec()
 
 

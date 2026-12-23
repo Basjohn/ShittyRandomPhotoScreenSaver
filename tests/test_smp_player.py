@@ -115,11 +115,26 @@ def test_a_file_dropped_while_another_plays_is_heard_in_its_place(player, tmp_pa
     player.wait(0.5)
     data = QMimeData()
     data.setUrls([QUrl.fromLocalFile(str(_wav(tmp_path / "dropped.wav", 30)))])
-    window.dropEvent(QDropEvent(QPointF(5, 5), Qt.DropAction.CopyAction, data, Qt.MouseButton.LeftButton,
-                                Qt.KeyboardModifier.NoModifier))
+    drop = QDropEvent(QPointF(5, 5), Qt.DropAction.MoveAction | Qt.DropAction.CopyAction, data, Qt.MouseButton.LeftButton,
+                      Qt.KeyboardModifier.ShiftModifier)
+    window.dropEvent(drop)
+    assert drop.isAccepted() and drop.dropAction() == Qt.DropAction.CopyAction              # "moved" would delete the file
     state = player.wait(0.5)
     assert state["phase"] == "playing" and state["at"][1] > 0 and "dropped.wav" in window.name.text()
     assert state["next"] == 0
+
+
+@needs_module
+def test_a_folder_is_all_its_music_in_order_and_one_without_music_says_so(player, tmp_path):
+    album, empty = tmp_path / "album", tmp_path / "empty"
+    (album / "cd2").mkdir(parents=True)
+    empty.mkdir()
+    (album / "cover.jpg").write_bytes(b"")
+    songs = [_wav(album / name, 0.1) for name in ("01.wav", "02.WAV", "cd2/01.wav")]
+    player.window.open([album])
+    assert player.window.songs.files == songs
+    player.window.open([empty])
+    assert player.window.songs.files == songs and "empty" in player.window.notes.text()
 
 
 @needs_module
