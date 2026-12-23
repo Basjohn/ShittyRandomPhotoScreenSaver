@@ -38,6 +38,8 @@ FOV_Y_DEGREES = 45.0  # narrower photographic comparison; operator visual accept
 NEAR, FAR = 0.05, 200.0
 SURFACE_Y = WATER_SURFACE_Y
 SHELL_FLOATS, CLUSTER_FLOATS, PROXY_FLOATS = 8, 19, 8
+#: What a row has beside that where frost is drawn (N6.8): the way each shell is turned from the light, and the joins' growth.
+SHELL_ICE, CLUSTER_ICE = 3, 12
 # What a Light Type implies (the lab's "surface" and "deep" modes) and what every scene shares.
 ENGINE = dict(shell=0.03, iors=(1.15, 2.0, 1.0), lens=1.0)
 MODES = {
@@ -281,20 +283,23 @@ def parameter_camera(parameters: Mapping[str, object], aspect: float, aperture_s
 
 
 
-def bubble_instances(records) -> np.ndarray:
+def bubble_instances(records, beside=None) -> np.ndarray:
     """Pack physical xyz/radius, stable seed, kind, material opacity and the steady lens radius.
 
     The lens (near-camera defocus) reads the bubble's nominal radius, not its breathing one: a close bubble's front
-    surface swinging with every beat made the blur and the near-layer routing jump in time with the music."""
+    surface swinging with every beat made the blur and the near-layer routing jump in time with the music.
+
+    ``beside``: a row for each bubble of ``records`` that goes at the end of its own (the ice's)."""
     rows = np.asarray(records, dtype=np.float64).reshape(-1, 8)
-    rows = rows[(rows[:, 7] < 0.0) & (rows[:, 4] > 0.0)]
+    alone = (rows[:, 7] < 0.0) & (rows[:, 4] > 0.0)
+    rows = rows[alone]
     out = np.empty((len(rows), SHELL_FLOATS), dtype=np.float32)
     out[:, :4] = rows[:, :4]
     out[:, 4] = np.mod(rows[:, 6] * 0.6180339887, 1.0)
     out[:, 5] = 0.0
     out[:, 6] = rows[:, 4]
     out[:, 7] = rows[:, 3] / np.maximum(1.0 + rows[:, 5], 0.05)      # displayed / (1 + swell) = nominal radius
-    return out
+    return out if beside is None else np.hstack((out, np.asarray(beside, dtype=np.float32)[alone]))
 
 
 def wake_instances(records) -> np.ndarray:
@@ -307,9 +312,12 @@ def wake_instances(records) -> np.ndarray:
     return np.asarray(records, dtype=np.float32).reshape(-1, WAKE_STRIDE)
 
 
-def cluster_instances(records, clusters) -> np.ndarray:
-    """Physical union members, blend/seed, who the members are and each member's lifetime opacity."""
-    out = []
+def cluster_instances(records, clusters, beside=None, joins=()) -> np.ndarray:
+    """Physical union members, blend/seed, who the members are and each member's lifetime opacity.
+
+    ``beside``: a row for each bubble, its members' at the end of a formation's own; then ``joins``, three numbers a formation
+    (both the ice's)."""
+    out, more = [], []
     for i in range(0, len(clusters), 4):
         count = int(clusters[i])
         slots = [int(slot) * 8 for slot in clusters[i + 1:i + 1 + count]]
@@ -324,7 +332,12 @@ def cluster_instances(records, clusters) -> np.ndarray:
         who = sum(int(float(np.float32(row[6] * 0.6180339887 % 1.0)) * 256.0) % 256 << 8 * i for i, row in enumerate(rows))
         out.append(tuple(float(v) for m in padded for v in m) + (float(len(members)), blend,
                    (rows[0][6] * .618) % 1.0, float(who)) + tuple(alphas))
-    return np.asarray(out, dtype=np.float32).reshape(-1, CLUSTER_FLOATS)
+        if beside is not None:
+            own = [tuple(beside[j // 8]) for j in slots]
+            more.append([float(v) for row in own + own[:1] * (3 - len(own)) for v in row]
+                        + [float(v) for v in joins[3 * (i // 4):3 * (i // 4) + 3] or (0.0, 0.0, 0.0)])
+    rows = np.asarray(out, dtype=np.float32).reshape(-1, CLUSTER_FLOATS)
+    return rows if beside is None else np.hstack((rows, np.asarray(more, dtype=np.float32).reshape(-1, CLUSTER_ICE)))
 
 
 def glint_proxies(shells: np.ndarray, sun_below, power: float, size: float = 0.6, *, light_source=None) -> np.ndarray:
@@ -360,7 +373,7 @@ def light_on_screen(sun_below, world_to_view, projection, size) -> tuple[float, 
             ((projection[5] * view[1] / -view[2] - projection[9]) * 0.5 + 0.5) * height, 1.0)
 
 
-__all__ = ["CLUSTER_FLOATS", "ENGINE", "FAR", "FOV_Y_DEGREES", "MODES", "NEAR",
-           "ORBIT_DISTANCE", "ORBIT_PIVOT", "PROXY_FLOATS", "SHELL_FLOATS", "SURFACE_Y", "bubble_instances", "camera", "physical_camera",
+__all__ = ["CLUSTER_FLOATS", "CLUSTER_ICE", "ENGINE", "FAR", "FOV_Y_DEGREES", "MODES", "NEAR",
+           "ORBIT_DISTANCE", "ORBIT_PIVOT", "PROXY_FLOATS", "SHELL_FLOATS", "SHELL_ICE", "SURFACE_Y", "bubble_instances", "camera", "physical_camera",
            "cluster_instances", "direction_vector", "glint_proxies", "light_on_screen", "ray_strength",
            "ray_motion", "scene_knobs", "screen_streak", "speck_amount", "SPECKS_FULL"]

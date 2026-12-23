@@ -271,10 +271,6 @@
           0.1,
           0.6
         ],
-        "extruded_bubble_freeze_direction": [
-          -40.0,
-          25.0
-        ],
         "extruded_bubble_freeze_speed": 1.0,
         "extruded_bubble_rime_sparkle": 1.0,
         "extruded_bubble_rime_colour": [

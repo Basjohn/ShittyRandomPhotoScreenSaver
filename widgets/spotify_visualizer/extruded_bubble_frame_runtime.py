@@ -229,8 +229,10 @@ class ExtrudedBubbleFrameRuntime(RetirableFrameRuntime):
             self._latest = replace(self._latest, lanterns=self._lanterns.advance(
                 dt, controls.lanterns, live, music.body_bands, music.onsets))
         if controls.ice is not None:
-            self._latest = replace(self._latest, ice=self._ice.advance(
-                dt, controls.ice, live, self._latest.passage, music.body_bands, music.onsets))
+            latest = self._latest
+            numbers = self._ice.advance(dt, controls.ice, live, latest.passage, music.body_bands, music.onsets)
+            ways, joins = self._ice.shells(latest.bubbles, latest.clusters, latest.stream)
+            self._latest = replace(latest, ice=numbers, ice_ways=ways, ice_joins=joins)
         else:
             self._ice.off()
         return self._latest

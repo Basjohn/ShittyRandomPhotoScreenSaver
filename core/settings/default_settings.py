@@ -1535,7 +1535,6 @@ DEFAULT_SETTINGS = {'accessibility': {'dimming': {'enabled': True, 'opacity': 15
                                     'extruded_bubble_exposure': 1.0,
                                     'extruded_bubble_floor': 0.0,
                                     'extruded_bubble_focus': 0.5,
-                                    'extruded_bubble_freeze_direction': [-40.0, 25.0],
                                     'extruded_bubble_freeze_speed': 1.0,
                                     'extruded_bubble_frost': [0.1, 0.6],
                                     'extruded_bubble_haze': 0.2,

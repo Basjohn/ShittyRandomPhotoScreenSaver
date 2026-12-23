@@ -82,6 +82,54 @@ def test_the_frost_is_made_a_step_at_a_time_and_shown_only_when_it_is_whole():
     assert step()[3:] == (0.0, 1.0)
 
 
+def _shells(made, rows, *formations, stream=(0.0, 1.0, 0.0)):
+    """``rows``: (x, y, z, radius, who); ``formations``: the rows that are one body."""
+    joined = {slot: float(k + 1) for k, slots in enumerate(formations) for slot in slots}
+    bubbles = tuple(float(v) for k, (x, y, z, r, who) in enumerate(rows) for v in (x, y, z, r, 1.0, 0.0, who, joined.get(k, -1.0)))
+    clusters = tuple(float(v) for slots in formations for v in (len(slots), *slots, *(-1,) * (3 - len(slots))))
+    return made.shells(bubbles, clusters, stream)
+
+
+def _joined(rate: int, seconds: float, *, hits=(), speed=1.0):
+    """How far the join of two that meet has frozen at each step after they met."""
+    made, controls, waiting, said = clock.IceClock(), clock.IceControls(speed), sorted(hits), []
+    apart, met = [(0, 0, 0, 1.0, 7), (2.2, 0, 0, 1.0, 9)], [(0, 0, 0, 1.0, 7), (1.9, 0, 0, 1.0, 9)]
+    for rows, formations in ((apart, ()), (met, ((0, 1),))):
+        for n in range(1, (1 if rows is apart else round(seconds * rate)) + 1):
+            due = []
+            while rows is met and waiting and waiting[0][0] <= n / rate + 1e-9:
+                due.append(("kick", waiting.pop(0)[1]))
+            made.advance(1.0 / rate, controls, True, 0.8, (0.5, 0.5, 0.5), tuple(due))
+            said.append(_shells(made, rows, *formations)[1])
+    assert said[0] == ()
+    return [joins[0] for joins in said[1:]]
+
+
+def test_a_join_freezes_from_the_contact_on_in_about_two_seconds_and_hits_help_it():
+    calm, struck = (_joined(60, 4.0, hits=hits) for hits in ((), ((0.5, 1.0), (1.0, 1.0), (1.5, 1.0))))
+    assert calm[0] == 0.0 and all(0.0 <= b - a < 0.05 for a, b in zip(struck, struck[1:]))      # it grows, it does not appear
+    whole = [next(n for n, far in enumerate(said) if far >= 1.0) / 60 for said in (calm, struck)]
+    assert 1.5 <= whole[1] < whole[0] <= 2.5
+    assert next(n for n, far in enumerate(_joined(60, 4.0, speed=2.0)) if far >= 1.0) / 60 == pytest.approx(0.5 * whole[0], abs=0.05)
+    assert _joined(30, 1.2, hits=((0.4, 1.0),))[-1] == pytest.approx(_joined(240, 1.2, hits=((0.4, 1.0),))[-1], abs=0.04)
+
+
+def test_a_join_keeps_what_has_frozen_when_a_third_comes_and_one_born_joined_has_it():
+    made, controls = clock.IceClock(), clock.IceControls()
+    step = lambda: made.advance(1.0 / 60.0, controls, True, 0.8, (0.5, 0.5, 0.5))
+    pair, third = [(0, 0, 0, 1.0, 7), (1.6, 0, 0, 1.0, 9)], (1.6, 2.2, 0, 1.0, 11)
+    step()
+    assert _shells(made, pair, (0, 1))[1] == (1.0, 0.0, 0.0)                    # the two came as one body
+    step()
+    assert _shells(made, [*pair, third], (0, 1))[1] == (1.0, 0.0, 0.0)
+    # The third touches the second, whatever the rows' order: the old join is whole still, the new one begins.
+    for n in range(30):
+        step()
+        joins = _shells(made, [(1.6, 1.9, 0, 1.0, 11), pair[1], pair[0]], (0, 1, 2))[1]
+        assert joins[clock.PAIRS.index((1, 2))] == 1.0 and joins[clock.PAIRS.index((0, 2))] == 0.0
+    assert 0.1 < joins[clock.PAIRS.index((0, 1))] < 0.5
+
+
 @pytest.mark.parametrize("dt, passage, high", [(-0.1, 0.0, 0.0), (math.nan, 0.0, 0.0), (0.1, math.nan, 0.0), (0.1, 0.0, math.inf)])
 def test_the_clock_refuses_time_that_goes_back_and_sound_that_is_no_number(dt, passage, high):
     with pytest.raises(ValueError):
@@ -121,6 +169,37 @@ def _parameters(**changes) -> dict:
     held = DEFAULT_SETTINGS["widgets"]["spotify_visualizer"]
     keys = {control.key for control in mode_settings("extruded_bubble").controls}
     return {**{key: held[key] for key in keys if key in held}, **{_P + key: value for key, value in changes.items()}}
+
+
+def test_a_bubble_keeps_the_side_it_froze_on_while_it_passes_the_light_and_moving_the_light_moves_it():
+    from types import SimpleNamespace
+
+    from rendering.native.extruded_bubble_values import _scene, away_from_light
+
+    stream, made = (0.0, 1.0, 0.0), clock.IceClock()
+
+    def side(y, **changes):
+        rows = [(1.5, y, 0.5, 0.6, 7)]
+        ways, _joins = _shells(made, rows, stream=stream)
+        state = SimpleNamespace(bubbles=(1.5, y, 0.5, 0.6, 1.0, 0.0, 7.0, -1.0), stream=stream, ice_ways=ways)
+        return away_from_light(state, _scene(_parameters(ice=True, light_fixed=True, **changes))["knobs"])[0]
+
+    right, left = [0.9, 1.0, 0.0, -0.9, -1.0, 0.0], [-0.9, 1.0, 0.0, 0.9, -1.0, 0.0]
+    first = side(-6.0, light_direction=right)
+    assert np.linalg.norm(first) == pytest.approx(1.0, abs=1e-5) and first[1] < -0.3                  # under a lit surface it is the bottom
+    assert all(np.allclose(side(y, light_direction=right), first, atol=1e-6) for y in (-2.0, 0.5, 4.0, 7.5))
+    other = side(0.5, light_direction=left)
+    assert first[0] < -0.1 and other[0] > first[0] + 0.3
+
+
+def test_the_record_holds_whole_rows_of_every_program_with_the_ice_and_without():
+    """A program takes a field only when it is whole rows of its own: with the ice's columns or without them."""
+    from core.visualizer_engine.extruded_bubble_native_schema import _capacities
+    from rendering.native.extruded_bubble_program import program
+
+    for variant in ((4, False, True), (4, False, True, "frost")):
+        streams = [stream for stream in program(variant)["streams"] if stream.layout is not None]
+        assert streams and all(4 * _capacities()[stream.field] % stream.layout.stride == 0 for stream in streams)
 
 
 def test_a_part_at_nothing_is_not_in_the_program():
@@ -192,13 +271,18 @@ def _drawing():
     fixture = evaluator.fixtures()[0].id
     base = {**dict(require_canonical_default("widgets.spotify_visualizer")), _P + "ice": True, _P + "bead_chains": (0, 0), _P + "wake_trails": 0.0}
 
-    def draw(music: float, identity: int | None = 3, steps: int = clock.FROST_STEPS, sphere=(0.0, 0.0, 6.0, 1.3), **changes):
+    def draw(music: float, identity: int | None = 3, steps: int = clock.FROST_STEPS, sphere=(0.0, 0.0, 6.0, 1.3), shells=None, joined=None, **changes):
+        """``shells``: (x, y, z, radius, identity) of several instead of the one; ``joined``: they are one body, and so far have
+        its joins frozen."""
         revision = next(counter)
         evaluator.select(fixture)
         frame = evaluator.evaluate(4.0, {**base, **{_P + key: value for key, value in changes.items()}}, revision=revision)
         shown = studio_snapshot(frame, presentation, revision)
-        row = () if identity is None else (*sphere, 1.0, 0.0, float(identity), -1.0)
-        state = replace(shown.logical.mode_state, bubbles=row, clusters=(), wakes=b"", ice=(music, 0.0, 0.0, 1.0, float(steps)))
+        held = shells if shells is not None else () if identity is None else ((*sphere, identity),)
+        rows = tuple(float(v) for x, y, z, r, who in held for v in (x, y, z, r, 1.0, 0.0, who, -1.0 if joined is None else 1.0))
+        clusters = () if joined is None else (float(len(held)), *(float(k) if k < len(held) else -1.0 for k in range(3)))
+        state = replace(shown.logical.mode_state, bubbles=rows, clusters=clusters, wakes=b"", ice=(music, 0.0, 0.0, 1.0, float(steps)),
+                        ice_ways=(), ice_joins=() if joined is None else (float(joined),) * 3)
         shown = replace(shown, logical=replace(shown.logical, mode_state=state))
         return np.asarray(capture.capture(shown, CaptureIdentity("extruded_bubble"), _SIZE, dpr=1.0))[..., :3].astype(int)
 
@@ -216,22 +300,23 @@ def _disc(with_, without):
 
 @pytest.mark.qt
 @pytest.mark.skipif(not (os.name == "nt" and _MODULE.is_dir()), reason="the native core module is not built here")
-def test_drawn_the_rime_comes_from_the_side_it_is_told_and_only_with_the_music(drawn):
-    left, right = (-90.0, 0.0), (90.0, 0.0)
-    bare, none = drawn(0.0, frost=(0.0, 1.0), freeze_direction=left), drawn(0.0, None, frost=(0.0, 1.0))
-    x, y, radius = _disc(bare, none)
+def test_drawn_the_rime_grows_on_the_side_turned_from_the_light_and_never_past_it(drawn):
+    """The half that faces the light stays clear however much there is; moving the light moves the frost."""
+    lights = {"right": [1.0, 0.6, 0.0, -1.0, -0.6, 0.0], "left": [-1.0, 0.6, 0.0, 1.0, -0.6, 0.0]}
+    shown = lambda music, light: drawn(music, frost=(0.0, 1.0), light_type="Sunlit Surface", light_fixed=True, light_direction=lights[light])
+    none = drawn(0.0, None, frost=(0.0, 1.0), light_type="Sunlit Surface", light_fixed=True, light_direction=lights["right"])
+    bare = {light: shown(0.0, light) for light in lights}
+    x, y, radius = _disc(bare["right"], none)
     assert radius > 40
-    # Before the music has brought any, there is none: the side it would come from makes no difference.
-    assert np.array_equal(bare, drawn(0.0, frost=(0.0, 1.0), freeze_direction=right))
-    inside, some = np.hypot(x, y) < 0.9, []
-    for music in (0.3, 0.5, 0.7):
-        off = np.abs(drawn(music, frost=(0.0, 1.0), freeze_direction=left) - bare).sum(-1) > 18
-        some.append(off[inside].mean())
-    assert some[0] < some[1] < some[2] and some[2] > 0.4
-    grown = {side: np.abs(drawn(0.45, frost=(0.0, 1.0), freeze_direction=way) - bare).sum(-1) for side, way in (("left", left), ("right", right))}
-    halves = {"left": inside & (x < -0.35), "right": inside & (x > 0.35)}
-    assert grown["left"][halves["left"]].mean() > 2.0 * grown["right"][halves["left"]].mean()
-    assert grown["right"][halves["right"]].mean() > 2.0 * grown["left"][halves["right"]].mean()
+    inside = np.hypot(x, y) < 0.9
+    for light, way in (("right", 1.0), ("left", -1.0)):
+        toward = (way * x - 0.6 * y) / math.hypot(1.0, 0.6)                    # up the picture is less y
+        some = []
+        for music in (0.3, 0.5, 0.7, 1.0):
+            rime = shown(music, light).sum(-1) - bare[light].sum(-1) > 60
+            some.append(rime[inside & (toward < -0.2)].mean())
+            assert rime[inside & (toward > 0.35)].mean() < 0.03
+        assert some[0] < some[1] < some[2] and some[3] > 0.6
 
 
 @pytest.mark.qt
@@ -247,6 +332,54 @@ def test_drawn_the_rime_keeps_to_the_glass_and_no_two_bubbles_show_the_same(draw
     # Two that differ in the thickness of their rime alone, its crystals and its edge the same, differ on less than a third.
     other = drawn(1.0, 4, frost=(0.0, 1.0))
     assert (np.abs(frozen - other).sum(-1)[away < 0.8] > 24).mean() > 0.45
+
+
+def _reached(mask, start):
+    """The places of ``mask`` that hang together with ``start``."""
+    seen, edge = np.zeros_like(mask), [tuple(start)]
+    while edge:
+        row, column = edge.pop()
+        if not (0 <= row < mask.shape[0] and 0 <= column < mask.shape[1]) or seen[row, column] or not mask[row, column]:
+            continue
+        seen[row, column] = True
+        edge += [(row + a, column + b) for a in (-1, 0, 1) for b in (-1, 0, 1) if a or b]
+    return seen
+
+
+_LIT = {"frost": (0.0, 1.0), "light_type": "Sunlit Surface", "light_fixed": True, "light_direction": [0.6, 1.0, 0.0, -0.6, -1.0, 0.0]}
+
+
+@pytest.mark.qt
+@pytest.mark.skipif(not (os.name == "nt" and _MODULE.is_dir()), reason="the native core module is not built here")
+def test_drawn_nothing_that_was_frozen_is_lost_when_bubbles_meet(drawn):
+    """Each shell keeps its own rime for life: just before the contact, just after it and with the join frozen."""
+    first, second = (-0.75, 0.2, 6.0, 1.0, 5), (0.95, 0.2, 6.0, 0.72, 6)
+    nearer = (0.62, *second[1:])
+    frozen = lambda music, shells, joined: (drawn(music, shells=shells, joined=joined, **_LIT).sum(-1) - drawn(0.0, shells=shells, joined=joined, **_LIT).sum(-1)) > 60
+    before = frozen(0.85, (first, second), None)
+    alone = np.abs(drawn(0.0, shells=(first,), **_LIT) - drawn(0.0, None, **_LIT)).sum(-1) > 12
+    columns = np.nonzero(alone.any(0))[0]
+    kept = np.zeros_like(alone)
+    kept[:, columns.min():round(columns.min() + 0.72 * (columns.max() - columns.min()))] = True        # the first shell, short of the groove
+    assert before[kept].sum() > 1500
+    for joined in (0.0, 0.5, 1.0):
+        after = frozen(0.85, (first, nearer), joined)
+        assert after[kept & before].mean() > 0.985
+
+
+@pytest.mark.qt
+@pytest.mark.skipif(not (os.name == "nt" and _MODULE.is_dir()), reason="the native core module is not built here")
+def test_drawn_a_join_freezes_and_reaches_the_frozen_part_and_without_frost_there_is_none(drawn):
+    shells = ((-0.75, 0.2, 6.0, 1.0, 5), (0.55, 0.45, 6.0, 0.72, 6))
+    bare = drawn(0.0, shells=shells, joined=1.0, **_LIT)
+    assert np.array_equal(bare, drawn(0.0, shells=shells, joined=0.0, **_LIT))                          # no frost, no collar
+    frozen = {joined: drawn(0.6, shells=shells, joined=joined, **_LIT).sum(-1) - bare.sum(-1) > 45 for joined in (0.0, 0.3, 1.0)}
+    grown = {joined: (frozen[joined] & ~frozen[0.0]).sum() for joined in (0.3, 1.0)}
+    assert 40 < grown[0.3] < grown[1.0]
+    # One piece of ice: from the middle of the collar every step to the cap goes over ice.
+    collar, cap = np.argwhere(frozen[1.0] & ~frozen[0.0]), np.argwhere(frozen[0.0])
+    whole = _reached(frozen[1.0], collar[len(collar) // 2])
+    assert whole[tuple(collar.T)].mean() > 0.8 and whole[tuple(cap.T)].mean() > 0.8
 
 
 @pytest.mark.qt

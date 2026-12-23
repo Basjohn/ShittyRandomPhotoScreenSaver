@@ -179,7 +179,9 @@ class ExtrudedBubbleSnapshot:
     particle_travel: float = 0.0           # the particles' own travel (Particle Reactivity x the stream), world units
     microbubble_travel: float = 0.0        # the microbubbles' own travel (Microbubble Reactivity x the stream)
     lanterns: tuple[float, ...] = ()       # Abyssal Lanterns' clock, put here by the frame runtime; empty while off
-    ice: tuple[float, ...] = ()            # the ice's, the same way
+    ice: tuple[float, ...] = ()            # the ice's, the same way,
+    ice_ways: tuple[float, ...] = ()       # with each bubble's place on its way
+    ice_joins: tuple[float, ...] = ()      # and how far a formation's joins have frozen
     surface: tuple[float, ...] = ()        # over a floor: the surface's own travel, its swells' height, its glints (0..1)
 
     @property

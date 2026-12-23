@@ -451,12 +451,27 @@ FROST_UNLIKE = 1.0
 
 def ice_look(parameters) -> dict[str, Any]:
     """What the Settings decide of the ice (its programs' members, by name)."""
-    around, height = (math.radians(float(v)) for v in _own(parameters, "freeze_direction"))
     colour = tuple((max(0.0, min(255.0, float(c))) / 255.0) ** 1.6 for c in list(_own(parameters, "rime_colour"))[:3])
-    return {"frost_share": (*(float(v) for v in _own(parameters, "frost")), FROST_UNLIKE, 0.0),
-            "frost_side": (math.sin(around) * math.cos(height), math.cos(around) * math.cos(height), math.sin(height),
-                           float(_own(parameters, "rime_sparkle"))),
+    return {"frost_share": (*(float(v) for v in _own(parameters, "frost")), FROST_UNLIKE, float(_own(parameters, "rime_sparkle"))),
             "frost_colour": (*colour, 0.0)}
+
+
+def away_from_light(state: Any, knobs: dict):
+    """The way each bubble of the frame is turned from the scene's light, the one its glass is lit by (``eb._glass``: a
+    direction, or a place): the side that freezes. From where the bubble passes the middle of the water, which it keeps for
+    life (``IceClock.shells``), so it never turns while the bubble travels; it turns when the light is moved."""
+    import numpy as np
+
+    records = np.asarray(state.bubbles, dtype=np.float64).reshape(-1, 8)
+    if not _positional(knobs):
+        away = np.broadcast_to(-np.asarray(knobs["spec_dir"], dtype=np.float64), (len(records), 3))
+    else:
+        ways = np.asarray(state.ice_ways, dtype=np.float64).reshape(-1, 3) if state.ice_ways else records[:, :3]
+        away = ways - np.asarray(knobs["light_source"], dtype=np.float64)
+        # One whose way leads past the light is frozen behind, as it was when it came toward it.
+        far = np.linalg.norm(away, axis=1, keepdims=True)
+        away = away - np.asarray(state.stream, dtype=np.float64) * np.maximum(1.5 - far, 0.0)
+    return (away / np.maximum(np.linalg.norm(away, axis=1, keepdims=True), 1e-6)).astype(np.float32)
 
 
 def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]], dict[str, Any], dict[str, bytes]]:
@@ -480,8 +495,10 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
     scene = _scene(parameters)
     knobs = scene["knobs"]
     floats = eb._floats
-    shells = bubble_instances(state.bubbles)
-    clusters = cluster_instances(state.bubbles, state.clusters)
+    # Where frost is drawn a row says which way its shells are turned from the light, and how far their joins have frozen.
+    away = away_from_light(state, knobs) if ice_parts(parameters) else None
+    shells = bubble_instances(state.bubbles, away)
+    clusters = cluster_instances(state.bubbles, state.clusters, away, state.ice_joins)
     pose, view_pose, speck_pose = _pose_values(parameters, scene, geometry)
     if on_shelf(parameters):
         shells, clusters = _held_small(parameters, geometry, pose, shells, clusters)

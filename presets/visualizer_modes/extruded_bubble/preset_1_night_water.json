@@ -88,10 +88,6 @@
         "extruded_bubble_extra_calm": 1.0,
         "extruded_bubble_floor": 0.0,
         "extruded_bubble_focus": 0.5,
-        "extruded_bubble_freeze_direction": [
-          -40.0,
-          25.0
-        ],
         "extruded_bubble_freeze_speed": 1.0,
         "extruded_bubble_frost": [
           0.1,

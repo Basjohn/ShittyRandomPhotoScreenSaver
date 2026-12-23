@@ -38,6 +38,8 @@ INSTANCE_STREAMS = {
     "clusters": (("aS0", 4), ("aS1", 4), ("aS2", 4), ("aInfo", 4), ("aAlphas", 3)),
     "proxies": (("aPoint", 4), ("aLook", 4)),
 }
+#: What their rows have at the end where frost is drawn (``extruded_bubble_scene.SHELL_ICE``, ``CLUSTER_ICE``).
+ICE_COLUMNS = {"shells": (("aAway", 3),), "clusters": (("aAway0", 3), ("aAway1", 3), ("aAway2", 3), ("aJoins", 3))}
 #: The record's storage streams (bound by block name).
 STORAGE_STREAMS = ("wakes", "drift_steps")
 #: Each drift family's geometry family id in the D3 key (``DriftRecordProjector``: ``FAMILIES``' order).
@@ -49,11 +51,11 @@ def used_field(stream: str) -> str:
     return f"{stream}_floats"
 
 
-def _layout(stream: str):
+def _layout(stream: str, frosted: bool = False):
     from rendering.native.mode import MeshAttribute, RecordLayout
 
     attributes, offset = [], 0
-    for name, components in INSTANCE_STREAMS[stream]:
+    for name, components in INSTANCE_STREAMS[stream] + (ICE_COLUMNS.get(stream, ()) if frosted else ()):
         attributes.append(MeshAttribute(name, components, offset))
         offset += 4 * components
     return RecordLayout(offset, tuple(attributes))
@@ -476,7 +478,7 @@ def program(variant: tuple) -> dict:
     if not clear:
         targets.append(ModeTarget(NEAR, (TargetAttachment("colour", "rgba16f"), TargetAttachment("circle", "rgba16f")),
                                   mips=True))
-    streams = [ModeStream(name, name, "instance", _layout(name), used=used_field(name)) for name in INSTANCE_STREAMS]
+    streams = [ModeStream(name, name, "instance", _layout(name, bool(frosted)), used=used_field(name)) for name in INSTANCE_STREAMS]
     streams += [ModeStream("wakes", "wakes", "storage", used=used_field("wakes")),
                 # The drift window (``pack_drift_stream``), the record's ``drift_stream`` field.
                 ModeStream("drift_steps", "drift_stream", "storage", used="drift_stream_used")]
