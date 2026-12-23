@@ -112,9 +112,9 @@ player too, and they live in today's window. A second one would mean two designs
 also could not turn SMP on, because it would only exist once SMP is.
 
 **2. One window with two sides, each with its own tabs (operator, 23 Dec).** The Dashboard's Settings has a second side
-for the player: a triangle beside SRPSS SETTINGS, SHITTYMUSICPLAYER slides out to the right of it, and a click on that
-swaps the tabs. The player's side has the tabs the standalone player has, so there is one arrangement to build, test and
-learn. This replaces the one SMP tab with a pill per page; the pills listed under **Pills** below are tabs now.
+for the player: beside SRPSS SETTINGS stands SHITTYMUSICPLAYER, faint, and a click on it swaps the title and the tabs.
+The player's side has the tabs the standalone player has, so there is one arrangement to build, test and learn. This
+replaces the one SMP tab with a pill per page; the pills listed under **Pills** below are tabs now.
 
 | Tab | Dashboard, SRPSS side | Dashboard, player's side | Standalone player |
 | --- | --- | --- | --- |
@@ -124,19 +124,28 @@ learn. This replaces the one SMP tab with a pill per page; the pills listed unde
 | Accessibility, Themes, About | yes | - (they belong to the window) | yes |
 
 - [ ] A tab is declared once, in `SETTINGS_TAB_DESCRIPTORS`, with the sides it stands on beside `available(profile)`. A
-  tab on both sides is one page with one state, never two.
+      tab on both sides is one page with one state, never two. The window keeps its one list of keys and its one stack;
+      a side only chooses which buttons the column shows. The player's tabs are in the Dashboard's list from the start
+      as empty places, so turning the Library on adds nothing to an open window.
 - [ ] **The switch.** It exists only in the Dashboard and only while Library & Playlists is on. At that moment the
   player's name slides out from behind the title, which shows where its settings are. The Screensaver and the standalone
   player have a plain title.
-  - [ ] Open, for the operator: the name stays out, dimmed, and one click on it swaps (lead's proposal), or it hides
-    behind the triangle and takes two clicks (operator's first form).
+  - [ ] It stays there, faint, and one click swaps (operator, 23 Dec: "always faintly visible if the widget is
+        enabled"). The title in front reads SRPSS SETTINGS or SHITTYMUSICPLAYER SETTINGS; the faint one is the name
+        alone behind a small triangle, so the word SETTINGS marks the side one is on. Measured in the title's font: 168
+        and 316 px for the full titles, in a window at least 1280 wide.
+  - [ ] Faint is a colour role of the theme with a contrast that can be read in every theme, light ones included, and
+        never an opacity. It brightens under the pointer.
+  - [ ] A title bar is not where one looks for settings, so there is a second door: the Widgets tab's Library &
+        Playlists page has a button that goes to the player's side.
 - [ ] **The swap,** about a quarter of a second: the clicked name slides to the front and brightens, the other goes
   behind it and dims, and the column of tabs changes with it. The page itself changes at once: a fade over a whole
   QWidget page repaints it in every step.
 - [ ] The title bar still moves the window: a press that moves drags, one that does not switches. The switch can be
   reached and used with the keyboard.
-- [ ] Each side remembers its last tab and pill. "More" in the player and Settings in SMP Mode open the player's side;
-  Settings from the Dashboard opens the side last used. Changing sides changes no mode of the app.
+- [ ] Each side remembers its last tab and pill (`ui.last_tab_key` is one for the whole window today). "More" in the
+  player and Settings in SMP Mode open the player's side; Settings from the Dashboard opens the side last used. Changing
+  sides changes no mode of the app.
 - [ ] If Library & Playlists goes off (Undo, Reset, an import), the window goes back to the SRPSS side.
 - [ ] Nothing of the player's side is built or imported before its first visit.
 
