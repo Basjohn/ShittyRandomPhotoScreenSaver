@@ -896,14 +896,16 @@ float basinWaterGlint(vec3 world,float depthPerPixel,float ripple,float screenPe
 // them. slope: how far this is ground with a slope of its own; rough: the wavelets' slope across the view and along it; swell: the sea's and the rings' (world x, z).
 vec3 basinMoonlight(vec3 world,vec3 normal,float slope,float wetness,vec2 rough,vec2 swell) {
     vec3 sight=world-uEye,toLight=normalize(uBodyPosition-world);
-    float distant=length(sight),drop=uEye.y-world.y,thin=0.24;
+    // Held to heights the land reaches: a sliver of a triangle seen edge-on has its place worked out far beyond its own
+    // corners, where the mist's sum is infinity times nothing.
+    float distant=min(length(sight),200.0),high=clamp(world.y,-1.0,2.0),drop=uEye.y-high,thin=0.24;
     // The mist between the eye and here, thinning upward; the air close by is clear.
     float flat_=abs(drop)<1e-3 ? 1.0 : (1.0-exp(-drop/thin))*thin/drop;
-    float mist=1.0-exp(-1.9*max(distant-0.98,0.0)*exp(-max(world.y,0.0)*(1.0-wetness)/thin)*flat_);
+    float mist=1.0-exp(-1.9*max(distant-0.98,0.0)*exp(-max(high,0.0)*(1.0-wetness)/thin)*flat_);
     // A face turned from the light lies in the hill's own shade, and the mist before it with it.
     float turned=dot(normal,toLight);
     mist*=mix(mix(0.62,0.30+0.70*smoothstep(-0.75,0.0,turned),slope),1.0,wetness);
-    vec2 way=(basinItem(world)-uField.xy)/uField.w-uRayLight.xy;
+    vec2 way=clamp((basinItem(world)-uField.xy)/uField.w,-4.0,4.0)-uRayLight.xy;
     // A wave bends them: its face shows them from beside where they fall.
     way.x+=wetness*(0.13*rough.x+0.10*swell.x);
     float beams=eclipseBeams(way,vec4(uRayFan.xy,0.45,uRayFan.w),uRayLight.z,uRayLight.w*mix(1.0,0.12,wetness),0.012*log2(max(distant,0.05)));
@@ -1648,9 +1650,13 @@ void main() {
     float midband=clamp(uMidband,0.0,1.0)*(1.0-0.5*vRidgeNear);
     vec3 colour=min(uCrestColor.rgb*(0.78+0.16*midband),vec3(1.0));
     if (uRidgeLight.z>0.0) {
-        alpha*=mix(0.34,1.0,vRidgeLit.x)*vRidgeLit.y;
-        colour=mix(colour,mix(uCrestColor.rgb,vec3(1.0),0.62),smoothstep(0.35,0.95,vRidgeLit.x));
+        // Held to 0..1: at the edge of a sliver seen edge-on the two are carried on far beyond their corners' values, and one
+        // such pixel burnt a white disc into the bloom for a frame (23 Dec, Crescent Gap in motion).
+        vec2 pen=clamp(vRidgeLit,0.0,1.0);
+        alpha*=mix(0.34,1.0,pen.x)*pen.y;
+        colour=mix(colour,mix(uCrestColor.rgb,vec3(1.0),0.62),smoothstep(0.35,0.95,pen.x));
     }
+    alpha=clamp(alpha,0.0,1.0);
     float spire=vSpire>0.0 ? vSpire*uSpireGlowColor.a : 0.0;
     if (spire>0.0) colour=mix(colour,uSpireGlowColor.rgb,min(spire,1.0));
     FragColor=vec4(colour,alpha);
