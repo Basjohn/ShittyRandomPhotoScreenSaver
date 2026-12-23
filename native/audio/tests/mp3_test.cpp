@@ -289,7 +289,7 @@ TEST(mp3_broken_files_harm_nobody)
 {
     const Sound sound = makeSound(44100, 2, 16, 20000);
     survive(encode(sound, { .kbps = 64 }), 25000);
-    survive(encode(sound, { .kbps = 128, .checksums = true, .notes = false }), 25000);
+    survive(encode(sound, { .kbps = 128, .notes = false, .checksums = true }), 25000);
     survive(encode(sound, { .kbps = 400, .free = true }), 25000);
     // Noise is no MP3 file, whatever stands in it by chance.
     Random random(8);

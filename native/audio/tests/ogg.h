@@ -65,22 +65,6 @@ inline std::vector<size_t> pagesOf(const Bytes &file)
 
 inline int64_t granuleOf(const Bytes &file, size_t page) { return int64_t(srpss_audio::le64(file.data() + page + 6)); }
 
-// The file without its pages [from, to), the numbers of the later ones moved down so that nothing seems to be missing.
-inline Bytes withoutPages(const Bytes &file, size_t from, size_t to)
-{
-    const std::vector<size_t> pages = pagesOf(file);
-    Bytes out(file.begin(), file.begin() + ptrdiff_t(pages[from]));
-    for (size_t i = to; i + 1 < pages.size(); ++i) {
-        Bytes page(file.begin() + ptrdiff_t(pages[i]), file.begin() + ptrdiff_t(pages[i + 1]));
-        const auto number = uint32_t(srpss_audio::le32(page.data() + 18) - (to - from));
-        for (int k = 0; k < 4; ++k)
-            page[size_t(18 + k)] = uint8_t(number >> (8 * k));
-        append(out, page);
-    }
-    mendPages(out);
-    return out;
-}
-
 // Every page that is still one gets the right checksum.
 inline void mendPages(Bytes &file)
 {
@@ -96,6 +80,22 @@ inline void mendPages(Bytes &file)
         ogg_page page { head, long(27 + head[26]), head + 27 + head[26], long(body) };
         ogg_page_checksum_set(&page);
     }
+}
+
+// The file without its pages [from, to), the numbers of the later ones moved down so that nothing seems to be missing.
+inline Bytes withoutPages(const Bytes &file, size_t from, size_t to)
+{
+    const std::vector<size_t> pages = pagesOf(file);
+    Bytes out(file.begin(), file.begin() + ptrdiff_t(pages[from]));
+    for (size_t i = to; i + 1 < pages.size(); ++i) {
+        Bytes page(file.begin() + ptrdiff_t(pages[i]), file.begin() + ptrdiff_t(pages[i + 1]));
+        const auto number = uint32_t(srpss_audio::le32(page.data() + 18) - (to - from));
+        for (int k = 0; k < 4; ++k)
+            page[size_t(18 + k)] = uint8_t(number >> (8 * k));
+        append(out, page);
+    }
+    mendPages(out);
+    return out;
 }
 
 inline std::vector<float> floatsOf(const Bytes &bytes)
