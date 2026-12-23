@@ -202,14 +202,13 @@ def test_drawn_the_rime_comes_from_the_side_it_is_told_and_only_with_the_music(d
 
 @pytest.mark.qt
 @pytest.mark.skipif(not (os.name == "nt" and _MODULE.is_dir()), reason="the native core module is not built here")
-def test_drawn_crystals_stand_past_the_outline_and_no_two_bubbles_show_the_same(drawn):
+def test_drawn_the_rime_keeps_to_the_glass_and_no_two_bubbles_show_the_same(drawn):
     none = drawn(0.0, None, frost=(0.0, 1.0))
     bare = drawn(0.0, frost=(0.0, 1.0))
     x, y, _radius = _disc(bare, none)
     away = np.hypot(x, y)
     frozen = drawn(1.0, frost=(0.0, 1.0))
-    past, beyond = (away > 1.015) & (away < 1.05), (away > 1.25)
-    assert (np.abs(frozen - bare).sum(-1)[past] > 24).sum() >= 8             # a few, in clumps, just outside it
-    assert np.abs(frozen - bare).sum(-1)[beyond].max() < 24                  # and nothing of it farther out
+    changed = np.abs(frozen - bare).sum(-1)
+    assert (changed[away < 0.9] > 24).mean() > 0.3 and changed[away > 1.04].max() < 24          # no thorns on its outline, no glow round it
     other = drawn(1.0, 4, frost=(0.0, 1.0))
     assert (np.abs(frozen - other).sum(-1)[away < 0.8] > 24).mean() > 0.15

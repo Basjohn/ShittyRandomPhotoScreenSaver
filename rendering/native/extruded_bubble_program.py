@@ -137,22 +137,28 @@ def ice_fields() -> list[str]:
     return list(ICE_FIELDS)
 
 
-def _frost(pack) -> tuple[list, list, tuple]:
-    """Shell frost (``rendering.gl_programs.extruded_bubble_frost``): its map and the map's smaller copies, worked out once,
-    and what the frosted glass reads them by."""
+def _frost(pack) -> tuple[list, list, list, tuple]:
+    """Shell frost (``rendering.gl_programs.extruded_bubble_frost``): the entries that grow it and lay out its maps, each once
+    and in this order, their buffers and images, and what the frosted glass reads the maps by."""
     from rendering.gl_programs import extruded_bubble_frost as frost
-    from rendering.native.mode import ComputeBinding, ComputePass, PassSampler, StorageImage
+    from rendering.native.mode import ComputeBinding, ComputePass, PassSampler, StorageBuffer, StorageImage
 
-    finest, middle, far = frost.FROST_COPIES
-    entries = [ComputePass("frost_map", pack("eb_frost.comp"), over=finest[0], trigger="once",
-                           bindings=(ComputeBinding("uFrostCrystalsOut", finest[0], "image", "write"),
-                                     ComputeBinding("uFrostRimeOut", finest[1], "image", "write"))),
-               ComputePass("frost_copies", pack("eb_frost_copies.comp"), over=middle[0], trigger="once",
-                           bindings=tuple(ComputeBinding(name, image, "image", access) for name, image, access in (
-                               ("uCrystals", finest[0], "read"), ("uRime", finest[1], "read"), ("uCrystalsMid", middle[0], "write"),
-                               ("uRimeMid", middle[1], "write"), ("uCrystalsFar", far[0], "write"), ("uRimeFar", far[1], "write"))))]
-    return (entries, [StorageImage(name, size, frost.FROST_FORMAT) for name, size in frost.FROST_IMAGES.items()],
-            tuple(PassSampler(sampler, name, filter="linear", wrap="clamp") for name, (sampler, _at) in frost.FROST_SAMPLERS.items()))
+    def entry(name, *bindings, over=None, groups=None):
+        return ComputePass(name, pack(f"eb_{name}.comp"), over=over, groups=groups, trigger="once",
+                           bindings=tuple(ComputeBinding(*binding) for binding in bindings))
+
+    twigs, landed, rays = ("FrostTwigs", "frost_twigs", "buffer"), ("FrostPhotons", "frost_photons", "buffer"), frost.PHOTONS // 8
+    entries = [entry(f"frost_grow_{level}", (*twigs, "read_write"), groups=(cells // 8, cells // 8, 1)) for level, cells in enumerate(frost.LEVELS)]
+    entries += [entry("frost_map", (*twigs, "read"), ("uFrostMapOut", "frost_map", "image", "write"), over="frost_map"),
+                entry("frost_copies", ("uFrostMapIn", "frost_map", "image", "read"), ("uFrostSmallOut", "frost_small", "image", "write"), over="frost_small"),
+                entry("frost_plates", ("uFrostPlatesOut", "frost_plates", "image", "write"), over="frost_plates"),
+                entry("frost_photons", (*landed, "read_write"), groups=(rays, rays, 1)),
+                entry("frost_light", (*landed, "read"), ("uFrostLightOut", "frost_light", "image", "write"), over="frost_light"),
+                entry("frost_light_copy", ("uFrostLightIn", "frost_light", "image", "read"), ("uFrostLightMidOut", "frost_light_mid", "image", "write"), over="frost_light_mid")]
+    return (entries, [StorageBuffer(name, size) for name, size in frost.FROST_BUFFERS.items()],
+            [StorageImage(name, size, texels) for name, (size, texels) in frost.FROST_IMAGES.items()],
+            tuple(PassSampler(sampler, name, filter="linear", wrap="repeat" if name in frost.FROST_REPEATS else "clamp")
+                  for name, (sampler, _at) in frost.FROST_SAMPLERS.items()))
 
 
 def _lanterns(pack, light, card: str, habitat: bool) -> tuple:
@@ -344,8 +350,8 @@ def program(variant: tuple) -> dict:
         passes = passes + [entry]                            # after the ground it swims over
     frosted: tuple = ()
     if "frost" in flags:
-        entries, own_images, frosted = _frost(qsb)
-        passes, images = passes + entries, images + own_images
+        entries, own_buffers, own_images, frosted = _frost(qsb)
+        passes, buffers, images = passes + entries, buffers + own_buffers, images + own_images
     for face in range(6):
         passes += [ModePass(f"probe_backdrop_f{face}", qsb(f"eb_{water}probe_backdrop.frag"),
                             "replace", target=PROBE,

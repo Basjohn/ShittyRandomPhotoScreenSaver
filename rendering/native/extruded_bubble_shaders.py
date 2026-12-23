@@ -480,10 +480,12 @@ def _frosted(vertex: str, fragment: str) -> tuple[str, str]:
 
 
 def _ice_files() -> dict[str, str]:
-    """The ice's own packs (N6.8): the frost's map and its smaller copies."""
-    from rendering.gl_programs.extruded_bubble_frost import FROST_COMPUTE, FROST_COPY_COMPUTE
+    """The ice's own packs (N6.8): the frost's growth, its maps and their smaller copies, the light the ice throws."""
+    from rendering.gl_programs import extruded_bubble_frost as frost
 
-    return {"eb_frost.comp": FROST_COMPUTE, "eb_frost_copies.comp": FROST_COPY_COMPUTE}
+    return {**{f"eb_frost_grow_{level}.comp": text for level, text in enumerate(frost.FROST_GROW)}, "eb_frost_map.comp": frost.FROST_COMPUTE,
+            "eb_frost_copies.comp": frost.FROST_COPY_COMPUTE, "eb_frost_plates.comp": frost.FROST_PLATES_COMPUTE, "eb_frost_photons.comp": frost.FROST_PHOTONS,
+            "eb_frost_light.comp": frost.FROST_LIGHT_COMPUTE, "eb_frost_light_copy.comp": frost.FROST_LIGHT_COPY_COMPUTE}
 
 
 def _lantern_files() -> dict[str, str]:

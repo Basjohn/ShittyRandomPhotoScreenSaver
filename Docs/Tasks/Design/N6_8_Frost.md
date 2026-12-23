@@ -104,32 +104,49 @@ A candidate since 23 Dec, off in every preset. Settings, in the Ice group: Ice, 
 (two rows in the Studio), Freeze Speed, Rime Sparkle, Rime Colour. `core/extruded_ice.py` holds how the music moves it,
 `rendering/gl_programs/extruded_bubble_frost.py` the map and the look, `tests/test_extruded_bubble_ice.py` its guards.
 
-- **The map** (2048 square, two smaller copies) is drawn once when the ice goes on: stars with six arms, needles that
-  fork, a mat of fibres, veils, and the seams of a net. Lines are stored as distances, so they stay sharp on a bubble
-  1800 pixels across.
-- **Each bubble** has its own turn of the map, side, amount and edge. About one in four is clear ice in plates.
-- **Threads of light** gather in the clear glass across from the sun: the net's seams on the far wall, read three times
-  for their coloured edges. The smooth glass's own glints and smudges give way to them and to the rime, Lit Glass's too.
+- **Growth.** The first round cut its rime out of noise, and no tuning of that grows. Now a branching tree of twigs is
+  worked out once, when the ice goes on, from coarse to fine in five steps (`FROST_GROW`): each twig springs from the
+  nearest one a step coarser and carries the time it froze, so no iteration is needed. The map (2048 square over the
+  frozen side, laid flat with equal areas, with five smaller copies) keeps for each place when it freezes, how high its
+  fibres stand, when the mat reaches it and how dense that is. The music's level is only a threshold on those times:
+  every edge at every moment is made of branch tips.
+- **Each bubble** has its own turn of the map, side, amount and edge: a cap of a quarter to two fifths of the ball, at
+  most about half when it is loudest. One in ten is clear ice in plates, all round.
+- **Fused bubbles.** In the groove between two shells the surface turns many times faster than a ball's. How fast is
+  measured there, and only there (`_FUSED`), and nothing finer is drawn. Their caps stay a little higher.
+- **Threads of light** are light thrown by a rippled sheet: 4096 x 4096 rays, bent a little differently for three
+  colours, are counted where they land, once (`FROST_PHOTONS`). They lie low on the side away from the light, with a
+  small patch under the glint.
+- **The glass** under the ice is darker than bare glass and has its own outline, broken streaks, one blaze low on the
+  far side and one small glint, in place of the smooth glass's and Lit Glass's. The outline runs on over the rime.
+  Nothing lies outside the silhouette.
 - **Near the eye** the lens rule of 14 Nov fades out a bubble over about 40 % of the picture's height. The mock's near
-  bubble covers about 60 %, so `frosted_vertex` lifts the rule for iced glass, and only there.
+  bubble covers about 60 %, so `frosted_vertex` lifts the rule for iced glass, and only there. The operator is asked;
+  until then the near bubble is only the close-up test.
 - **DLSS and FSR** need no word of it: the glass is drawn after them, at the card's own size.
 
-**Measured** (recorded songs, offscreen). Growth on a loud song: 0 to 0.56 in 8 s, 0.62 at most, back to 0.06 within 16
-s of its end. Over 40 frames at 60 a second the near bubble's mean light moves at most 1.1 of 255 a frame while it grows
-fastest, the whole scene's 0.18, idle's 0.01. The least light over 28 s into a pause is the same with and without ice.
-Presets 1 to 10 and 12 draw the same pixels as before (22 of 22 pictures).
+**Measured** (recorded song, offscreen). Over 40 frames at 60 a second the near bubble's mean light moves at most 0.08
+of 255 a frame while its rime grows, the whole scene's 0.04, idle's 0.00. Over 28 s of song and pause the scene's light
+runs from 53.9 to 67.7, without ice from 54.7 to 76.8. Every guard of the ice fails when what it guards is broken (12 of
+12).
 
 **Cost** at 3840 x 2160, the card shared and its clock moving, so read against the shafts' pass, which the ice does not
-touch: about 0.2 ms more in a song's own scene, 0.3 with nine mid-sized bubbles, 1.2 to 1.5 for one near bubble that is
-not drawn at all without ice. The map takes 13 to 22 ms, once: one late frame when the ice is switched on.
+touch (0.92 ms at the full clock): about 0.1 ms more in a song's own scene and with nine mid-sized bubbles. A near
+bubble costs about 1.1 ms with its glass. The once-only passes take about 16 ms: one late frame when the ice is switched
+on.
+
+**The shared glass** had two faults the ice only made plain, mended for every preset: Lit Glass's points stood in an
+even row round the rim, and the blur behind clear glass drew bright specks as a lattice of dots. Eighteen of 22 pictures
+of presets 1 to 10 and 12 change at those points; the scene's mean light by less than 1 of 255.
 
 **Short of the mock**, worst first:
 
-1. Mid-sized rime is a porous crust with a crumbled edge. The mock's is of long fibres, and its edge runs out in roots.
-2. The near mat lies in separate pale patches with many small stars. The mock's is closed and streams one way, with a
-   few large feathers at its edge.
-3. The net of threads is wide-meshed and even. The mock's is finer, with bright knots, and lights the glass round it.
-4. Small bubbles frozen all round still look a little like planets, and young rime comes in blotches, not needles.
+1. The rime's edge is still one ragged line against the dark on many mid-sized bubbles. The mock's runs out in single
+   branches and thins as it goes.
+2. The mock's rime streams one way in long fibres; ours is a felt with a weaker direction.
+3. The clear glass is darker than the mock's over deep water, and a glow round the threads is missing there.
+4. A bubble in plates is drawn three times the size of the mock's one here, so its plates look large. Close to the eye a
+   few flakes at the edge lie loose.
 
 ## Demonstration 7 · Faceted chunks and fracture
 
