@@ -220,25 +220,66 @@ bool equalizingOf(PyObject *record, Equalizing &wish)
            });
 }
 
+// The speakers' names, in the order of their bits.
+constexpr const char *kSpeakers[Room::kPlaces] = { "front_left", "front_right", "center", "bass", "back_left", "back_right",
+                                                   "left_of_center", "right_of_center", "back_center", "side_left", "side_right" };
+
+bool roomOf(PyObject *record, Room &room)
+{
+    static const char *const known[] = { "kind", "places", "crossover", "boosted", "upmix", "balance", "crossfeed", "mono", "swapped",
+                                         nullptr };
+    static const char *const ofPlace[] = { "level", "distance", "there", nullptr };
+    static constexpr const char *kKinds[] = { "", "headphones", "stereo", "2.1", "4.0", "5.1", "7.1" };
+    static constexpr const char *kUpmixes[] = { "off", "everywhere", "surround" };
+    const char *kind = kKinds[0], *upmix = kUpmixes[0];
+    PyObject *places = nullptr;
+    int boosted = 0, mono = 0, swapped = 0;
+    if (!entriesOf(record, "a record of speakers", "|sOdpsddpp:speakers", known, &kind, &places, &room.crossover, &boosted, &upmix,
+                   &room.balance, &room.crossfeed, &mono, &swapped)
+        || !meant(kind, kKinds, "arrangement of speakers", room.kind) || !meant(upmix, kUpmixes, "upmix", room.upmix))
+        return false;
+    room.boosted = boosted != 0, room.mono = mono != 0, room.swapped = swapped != 0;
+    if (places && !PyDict_Check(places)) {
+        PyErr_SetString(PyExc_TypeError, "the places of speakers are a dict");
+        return false;
+    }
+    PyObject *name = nullptr, *value = nullptr;
+    for (Py_ssize_t at = 0; places && PyDict_Next(places, &at, &name, &value);) {
+        PyObject *bytes = PyUnicode_AsUTF8String(name);
+        size_t which = 0;
+        const bool good = bytes && meant(PyBytes_AsString(bytes), kSpeakers, "speaker", which);
+        Py_XDECREF(bytes);
+        if (!good)
+            return false;
+        Room::Place &place = room.places[which];
+        int there = 1;
+        if (!entriesOf(value, "a speaker", "|ddp:speaker", ofPlace, &place.level, &place.distance, &there))
+            return false;
+        place.there = there != 0;
+    }
+    return true;
+}
+
 PyObject *command(PyObject *self, PyObject *args, PyObject *names)
 {
     static const char *known[] = { "number", "kind", "track", "frame", "path", "level", "on", "device", "alone", "after", "gain",
-                                   "preamp", "join", "seconds", "press", "equalizer", nullptr };
+                                   "preamp", "join", "seconds", "press", "equalizer", "speakers", nullptr };
     unsigned long long number = 0, track = 0, after = 0;
     long long frame = 0;
     const char *kind = nullptr, *device = "", *gain = kLevelings[0], *join = kJoins[0];
-    PyObject *path = Py_None, *equalizer = Py_None;
+    PyObject *path = Py_None, *equalizer = Py_None, *speakers = Py_None;
     double level = -1.0; // refused, so that it cannot be forgotten
     int on = 0, alone = 0, press = 0;
     Wishes wishes;
-    if (!PyArg_ParseTupleAndKeywords(args, names, "Ks|KLOdpspKsdsdpO:command", const_cast<char **>(known), &number, &kind, &track,
+    if (!PyArg_ParseTupleAndKeywords(args, names, "Ks|KLOdpspKsdsdpOO:command", const_cast<char **>(known), &number, &kind, &track,
                                      &frame, &path, &level, &on, &device, &alone, &after, &gain, &wishes.more, &join,
-                                     &wishes.seconds, &press, &equalizer))
+                                     &wishes.seconds, &press, &equalizer, &speakers))
         return nullptr;
     static constexpr const char *kKinds[] = { "track", "play", "pause", "seek", "stop", "volume", "mute", "output", "next", "sound" };
     Command::Kind which {};
     if (!meant(kind, kKinds, "command", which) || !meant(gain, kLevelings, "gain", wishes.leveling)
-        || !meant(join, kJoins, "join", wishes.join) || (equalizer != Py_None && !equalizingOf(equalizer, wishes.equalizer)))
+        || !meant(join, kJoins, "join", wishes.join) || (equalizer != Py_None && !equalizingOf(equalizer, wishes.equalizer))
+        || (speakers != Py_None && !roomOf(speakers, wishes.room)))
         return nullptr;
     if (press && which != Command::Kind::Play) {
         PyErr_SetString(PyExc_ValueError, "a press is one on Play");
@@ -261,6 +302,15 @@ PyObject *command(PyObject *self, PyObject *args, PyObject *names)
     });
 }
 
+PyObject *speakersIn(uint32_t there)
+{
+    std::vector<const char *> names;
+    for (size_t i = 0; i < Room::kPlaces; ++i)
+        if (there >> i & 1)
+            names.push_back(kSpeakers[i]);
+    return listOf(names, [](const char *name) { return PyUnicode_FromString(name); });
+}
+
 PyObject *state(PyObject *self, PyObject *)
 {
     return with(self, [](Player &player) {
@@ -270,7 +320,7 @@ PyObject *state(PyObject *self, PyObject *)
         const State now = player.engine.state();
         const Segment here = now.where(now.clock.at(player.output->now()));
         return Py_BuildValue(
-            "{s:s,s:K,s:N,s:L,s:N,s:N,s:N,s:d,s:N,s:N,s:N,s:K,s:N,s:N,s:N,s:N,s:N,s:K,s:K,s:K,s:K,s:K,s:K,s:K,s:s,s:(KL),s:{s:N,s:d,s:d}}", "phase",
+            "{s:s,s:K,s:N,s:L,s:N,s:N,s:N,s:d,s:N,s:N,s:N,s:K,s:N,s:N,s:N,s:N,s:N,s:K,s:K,s:K,s:K,s:K,s:K,s:K,s:s,s:(KL),s:{s:N,s:d,s:d},s:{s:N,s:N,s:d}}", "phase",
             kPhases[size_t(now.phase)], "track", static_cast<unsigned long long>(now.track), "format", formatOf(now.format),
             "frames", static_cast<long long>(now.frames), "open", flag(now.open), "output", formatOf(now.given),
             "device", deviceOf(now.output), "volume",
@@ -283,7 +333,7 @@ PyObject *state(PyObject *self, PyObject *)
             static_cast<unsigned long long>(now.breaches), "wakes", static_cast<unsigned long long>(now.wakes), "codec",
             now.format.rate ? kCodecs[size_t(now.codec)] : "", "at", static_cast<unsigned long long>(here.track),
             static_cast<long long>(here.frame), "equalizer", "on", flag(now.equalized), "highest", now.highest, "pregain",
-            now.pregain);
+            now.pregain, "speakers", "on", flag(now.staged), "there", speakersIn(now.there), "quieter", now.quieter);
     });
 }
 
@@ -402,7 +452,7 @@ void destroy(PyObject *self)
 PyMethodDef methods[] = {
     { "command", reinterpret_cast<PyCFunction>(reinterpret_cast<void (*)()>(command)), METH_VARARGS | METH_KEYWORDS,
       "command(number, kind, track=0, frame=0, path=None, level=-1, on=False, device='', alone=False, after=0, gain='off',\n"
-      "preamp=0, join='gapless', seconds=0, press=False, equalizer=None): play, pause, stop, or\n"
+      "preamp=0, join='gapless', seconds=0, press=False, equalizer=None, speakers=None): play, pause, stop, or\n"
       "- track (track, path, frame). Without a path: the one with this number that follows already;\n"
       "- next (track, path, after, on): it follows the track after, in place of all that followed that before. on: the music\n"
       "  goes on from one to the other, so nothing but a gapless join will do. Without a path nothing follows;\n"
@@ -411,8 +461,14 @@ PyMethodDef methods[] = {
       "- sound (gain: off, track or album; preamp: dB on top of it; join: gapless, fade or crossfade; seconds of a fade;\n"
       "  equalizer: None or dict(sliders=[], bands=[], pregain=None), all of it in dB. 10, 15 or 31 sliders, from low to high.\n"
       "  A band is dict(kind=, frequency=, gain=, width=), a bell, low_shelf or high_shelf, its width in octaves. The gain\n"
-      "  before it all is, if it is None, as much less as the curve's highest point is more). All of it holds for this and\n"
-      "  every later song, and what is left out is as here;\n"
+      "  before it all is, if it is None, as much less as the curve's highest point is more.\n"
+      "  speakers: None or dict(kind='', places={}, crossover=0, boosted=False, upmix='off', balance=0, crossfeed=0,\n"
+      "  mono=False, swapped=False), those of the device that is open. The kind is headphones, stereo, 2.1, 4.0, 5.1, 7.1, or\n"
+      "  '' for what the device says. places: by a speaker's name (as state() names them) dict(level=0, distance=0,\n"
+      "  there=True), in dB and in metres, 0 for one that nobody has measured. What lies below the crossover, in Hz, goes to\n"
+      "  the bass speaker, or to the front pair if there is none. boosted: the amplifier makes that channel 10 dB louder.\n"
+      "  upmix: off, everywhere or surround. balance: -1, all to the left, to 1. crossfeed: 0 to 1, with two speakers only).\n"
+      "  All of it holds for this and every later song, and what is left out is as here;\n"
       "- output (device, '' for wherever the system plays, and whether it is ours alone).\n"
       "The number only rises; the answer comes with the state's results. press: this play is the listener's own press on Play,\n"
       "which opens a listener's engine's way to a device. To every other engine it means nothing." },

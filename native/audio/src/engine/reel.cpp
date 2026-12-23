@@ -38,6 +38,14 @@ double Reel::Strand::level(int64_t place) const
     return is;
 }
 
+size_t Reel::Strand::heard(int64_t place) const
+{
+    size_t i = 0;
+    while (i + 1 < parts.size() && parts[i + 1].named <= place)
+        ++i;
+    return i;
+}
+
 Reel::Reel(std::vector<Cue> row, int64_t frame, const Format &stream, int64_t before)
     : channels_(stream.channels), rate_(stream.rate), row_(std::move(row)), next_(row_.begin() + 1, row_.end()),
       fed_(size_t(kMost) * channels_), other_(size_t(kMost) * channels_)
@@ -327,6 +335,8 @@ Reel::Piece Reel::mix(double *to, int64_t wanted)
                 break; // what follows it may be due now
             }
             count = there;
+            if (const size_t next = strand.heard(place_) + 1; next < strand.parts.size())
+                count = std::min(count, strand.parts[next].named - place_); // it may be for other speakers
             ++sounding;
         }
         if (closed)
@@ -355,6 +365,7 @@ Reel::Piece Reel::mix(double *to, int64_t wanted)
                 if (cue.map.moves() && !(all && held <= ramp(strand)))
                     piece.depth = depthOf(cue.deck->format());
             }
+            piece.own = piece.own || strand.parts[strand.heard(place_)].cue.map.own();
             double *const into = first ? to : other_.data();
             give(strand, into, count);
             for (int64_t i = 0; (fades || !first) && i < count; ++i) {
@@ -466,7 +477,7 @@ bool Reel::change(std::vector<Cue> row)
         for (const Part &part : strand.parts)
             if (const size_t i = rowOf(part); i < row_.size()) {
                 // How the first one of a row has come in is over.
-                if (i == 0 ? row_[i].level != part.cue.level : row_[i] != part.cue)
+                if (i == 0 ? row_[i].level != part.cue.level || row_[i].map != part.cue.map : row_[i] != part.cue)
                     return true;
             }
     std::vector<Cue> then(row_.begin() + ptrdiff_t(last) + 1, row_.end());
@@ -502,6 +513,7 @@ void Reel::back(int64_t place)
     for (Strand &strand : strands_)
         for (Part &part : strand.parts)
             if (const size_t i = rowOf(part); i < row_.size()) {
+                part.cue.map = row_[i].map;
                 part.cue.level = row_[i].level;
                 part.cue.join = row_[i].join;
             }

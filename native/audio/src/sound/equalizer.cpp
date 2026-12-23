@@ -5,13 +5,12 @@
 #include <cstring>
 #include <utility>
 
-#include <emmintrin.h> // SSE2, which every x86-64 has: the same numbers on every machine
+#include "filters.h"
 
 namespace srpss_audio {
 
 namespace {
 
-constexpr double kPi = 3.14159265358979323846;
 constexpr double kForgotten = 17.269388197455342; // the natural logarithm of 150 dB
 constexpr double kHighest = 0.95;  // of half the rate: poles and zeros above it are left to the short filter
 constexpr double kTrue = 0.908;    // of half the rate, 20 kHz of 44.1 kHz: up to here the curve is the analog one
@@ -19,19 +18,6 @@ constexpr double kMissing = 0.001; // of the level: the short filter may lack so
 constexpr size_t kLongest = 128;   // of it
 constexpr size_t kPlaces = 512;    // at which the curve is looked at, evenly up to half the rate
 constexpr int64_t kBlock = 256;    // frames at once: they stay in the fastest memory
-
-// A filter that is given silence rings on ever more quietly, and the processor needs a hundred times as long for numbers
-// below 1e-308. While this lives, those are nothing.
-class NoneTooSmall {
-public:
-    NoneTooSmall() : before_(_mm_getcsr()) { _mm_setcsr(before_ | 0x8040u); }
-    ~NoneTooSmall() { _mm_setcsr(before_); }
-    NoneTooSmall(const NoneTooSmall &) = delete;
-    NoneTooSmall &operator=(const NoneTooSmall &) = delete;
-
-private:
-    const unsigned int before_;
-};
 
 // One half of an analog band taken over: 1 + c1 / z + c2 / z^2.
 struct Turned {
@@ -189,6 +175,15 @@ void Equalizer::pass(double *memory, double *frames, int64_t count, uint32_t cha
         for (int64_t done = 0; done < count; done += kBlock) {
             const auto n = size_t(std::min(kBlock, count - done));
             double *const own = frames + size_t(done) * channels + c, *const fresh = pairs + kept;
+            // Where nothing comes in and nothing is remembered, nothing comes out: most channels of a song in stereo.
+            bool silent = true;
+            for (size_t i = 0; silent && i < n; ++i)
+                silent = own[i * channels] == 0.0 && (!both || own[i * channels + 1] == 0.0);
+            if (silent && std::all_of(memory, memory + ofSections + kept, [](double value) { return value == 0.0; })) {
+                for (size_t i = 0; i < n; ++i)
+                    own[i * channels] = 0.0, own[i * channels + size_t(both)] = 0.0;
+                continue;
+            }
             std::memcpy(pairs, memory + ofSections, kept * sizeof(double));
             for (size_t i = 0; i < n; ++i) {
                 fresh[2 * i] = own[i * channels];

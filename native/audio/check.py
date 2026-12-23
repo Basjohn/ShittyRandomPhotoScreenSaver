@@ -234,6 +234,51 @@ def equalized(core, folder: Path) -> bool:
             and (answer["kind"], answer["of"]) == ("refused", 5) and answer["reason"].startswith("A band lies between"))
 
 
+def for_speakers(core, folder: Path) -> bool:
+    """A sound on the left is heard from both right speakers of 5.1 where it is wished everywhere and the sides are changed
+    over. Without a wish it is where it was, and what no room can be is refused with a sentence."""
+    rate, file = 48000, folder / "audio_check_speakers.wav"
+    left = [round(8000 * math.sin(i * math.tau / 48)) for i in range(4 * rate)]
+    with wave.open(str(file), "wb") as song:
+        song.setnchannels(2)
+        song.setsampwidth(2)
+        song.setframerate(rate)
+        song.writeframes(array.array("h", (value for one in left for value in (one, 0))).tobytes())
+    engine = core.module.Engine(rate=rate, channels=6)
+
+    def heard() -> list[bool]:
+        """Which of the six channels have the sound to the bit. The others must be silent."""
+        engine.advance(rate // 2)
+        first = heard.first = heard.first + rate // 2
+        sound = array.array("f", engine.advance(rate // 2))
+        heard.first += rate // 2
+        own, silence = [value / 32768 for value in left[first:first + rate // 2]], [0.0] * (rate // 2)
+        channels = [sound[i::6].tolist() for i in range(6)]
+        return [channel == own for channel in channels if channel in (own, silence)]
+
+    heard.first = 0
+    try:
+        engine.command(1, "sound", speakers={"upmix": "everywhere", "swapped": True})
+        engine.command(2, "track", track=4, path=str(file))
+        engine.command(3, "play")
+        everywhere, is_ = heard(), engine.state()
+        engine.command(4, "sound")
+        own, off = heard(), engine.state()
+        engine.command(5, "sound", speakers={"kind": "2.1", "crossover": 80, "boosted": True, "balance": 0.5, "crossfeed": 0.5,
+                                             "mono": True, "places": {"bass": {"level": -3, "distance": 2.5, "there": True}}})
+        engine.command(6, "sound", speakers={"places": {"center": {"distance": math.nan}}})
+        engine.advance(rate // 2)
+        last = engine.state()
+    finally:
+        engine.close()
+        file.unlink()
+    names, answer = ["front_left", "front_right", "center", "bass", "back_left", "back_right"], last["results"][-1]
+    return (everywhere == [False, True, False, False, False, True] and is_["speakers"] == dict(on=True, there=names, quieter=0.0)
+            and own == [True, False, False, False, False, False] and off["speakers"] == dict(on=False, there=names, quieter=0.0)
+            and last["speakers"]["there"] == ["front_left", "front_right", "bass"] and last["speakers"]["quieter"] > 0
+            and (answer["kind"], answer["of"]) == ("refused", 6) and answer["reason"].startswith("A speaker stands at most"))
+
+
 def nowhere_else(core) -> bool:
     """In memory there is no device to choose."""
     engine = core.module.Engine()
@@ -318,6 +363,7 @@ def check(module_dir: Path, folder: Path, name: str) -> dict:
     checks.update(followed(core, folder))
     checks["nothing passes full scale"] = too_loud(core, folder)
     checks["the sound follows the equalizer's curve"] = equalized(core, folder)
+    checks["the sound is on the speakers that are wished for"] = for_speakers(core, folder)
     checks["in memory there is no device to choose"] = nowhere_else(core)
     if name == loader.MODULE_NAME:
         checks["nobody's press opens a device"] = no_listener(core)

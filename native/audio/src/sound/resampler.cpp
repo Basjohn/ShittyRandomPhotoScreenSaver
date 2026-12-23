@@ -5,13 +5,12 @@
 #include <cstring>
 #include <numeric>
 
-#include <emmintrin.h> // SSE2, which every x86-64 has: the same numbers on every machine
+#include "filters.h"
 
 namespace srpss_audio {
 
 namespace {
 
-constexpr double kPi = 3.14159265358979323846;
 constexpr double kDown = 180.0;             // dB; 24 bit ends at 144
 constexpr double kFlat = 20000.0 / 22050.0; // of half the lower rate
 constexpr uint32_t kFine = 256;             // rows of a table that several places share
@@ -19,57 +18,21 @@ constexpr uint64_t kMostNumbers = 1 << 20;  // of a table with a row for every p
 
 uint32_t shared(uint32_t a, uint32_t b) { return std::max(std::gcd(a, b), 1u); }
 
-// Kaiser's rule for the length of a filter that falls by kDown between the two edges.
-uint32_t tapsFor(uint32_t from, uint32_t to)
-{
-    const double fall = std::min(from, to) / 2.0 * (1.0 - kFlat) / from;
-    return (uint32_t(std::ceil((kDown - 7.95) / (14.36 * fall))) + 3) / 4 * 4;
-}
-
-// The modified Bessel function of the first kind, of order 0.
-double bessel(double x)
-{
-    double sum = 1.0, term = 1.0;
-    for (int k = 1; term > sum * 1e-17; ++k) {
-        term *= x * x / 4.0 / (double(k) * k);
-        sum += term;
-    }
-    return sum;
-}
-
-double dot(const double *a, const double *b, uint32_t count)
-{
-    __m128d even = _mm_setzero_pd(), odd = _mm_setzero_pd();
-    for (uint32_t i = 0; i < count; i += 4) {
-        even = _mm_add_pd(even, _mm_mul_pd(_mm_loadu_pd(a + i), _mm_loadu_pd(b + i)));
-        odd = _mm_add_pd(odd, _mm_mul_pd(_mm_loadu_pd(a + i + 2), _mm_loadu_pd(b + i + 2)));
-    }
-    even = _mm_add_pd(even, odd);
-    return _mm_cvtsd_f64(_mm_add_sd(even, _mm_unpackhi_pd(even, even)));
-}
+double fall(uint32_t from, uint32_t to) { return std::min(from, to) / 2.0 * (1.0 - kFlat) / from; }
 
 } // namespace
 
 RateFilter::RateFilter(uint32_t fromRate, uint32_t toRate)
     : from(fromRate), to(toRate), up(toRate / shared(fromRate, toRate)), down(fromRate / shared(fromRate, toRate)),
-      taps(tapsFor(fromRate, toRate)), exact_(uint64_t(up) * taps <= kMostNumbers)
+      taps(tapsFor(kDown, fall(fromRate, toRate))), exact_(uint64_t(up) * taps <= kMostNumbers)
 {
-    const double half = taps / 2.0, beta = 0.1102 * (kDown - 8.7), whole = bessel(beta);
     const double middle = std::min(from, to) * (1.0 + kFlat) / 2.0 / from; // of the fall; 1 is half the old rate
     // Rows that are shared have one more before the first and two behind the last to be computed from.
     const uint32_t rows = exact_ ? up : kFine + 3;
     rows_.resize(size_t(rows) * taps);
     for (uint32_t r = 0; r < rows; ++r) {
         const double behind = exact_ ? double(r) / up : (double(r) - 1.0) / kFine;
-        double *weights = rows_.data() + size_t(r) * taps, sum = 0.0;
-        for (uint32_t i = 0; i < taps; ++i) {
-            const double t = double(i) - half + 1.0 - behind, x = kPi * middle * t, edge = 1.0 - (t / half) * (t / half);
-            const double sinc = std::abs(x) < 1e-9 ? 1.0 : std::sin(x) / x;
-            weights[i] = edge > 0.0 ? middle * sinc * bessel(beta * std::sqrt(edge)) / whole : 0.0;
-            sum += weights[i];
-        }
-        for (uint32_t i = 0; i < taps; ++i)
-            weights[i] /= sum; // a sound that does not move stays exactly where it is
+        lowPass(rows_.data() + size_t(r) * taps, taps, middle, behind, kDown);
     }
 }
 
