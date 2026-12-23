@@ -1120,9 +1120,13 @@ std::unique_ptr<HiddenHost> HiddenHost::create(int width, int height, bool threa
             host->close();
             return {};
         }
-        s.device = VulkanDevice::create(s.admission, error);
+        s.device = takeKeptDevice(s.admission); // ABI 88, as a window's
+        if (!s.device)
+            s.device = VulkanDevice::create(s.admission, error);
 #else
-        s.device = VulkanDevice::create(error);
+        s.device = takeKeptDevice();
+        if (!s.device)
+            s.device = VulkanDevice::create(error);
 #endif
         if (!s.device) {
             host->close();
@@ -1542,10 +1546,16 @@ QJsonObject HiddenHost::close()
         steps.append(QStringLiteral("lost device destroyed"));
     }
     if (s.device) {
-        for (const QString &step : s.device->destroy())
+        // ABI 88, the product: a Studio preview's device rests as a window's does (keepWindowDevice).
+        QStringList ended;
+        const bool kept = keepWindowDevice(&s.device, &ended);
+        if (!kept) {
+            ended += s.device->destroy();
+            s.device.reset();
+        }
+        for (const QString &step : std::as_const(ended))
             deviceSteps.append(step);
-        s.device.reset();
-        steps.append(QStringLiteral("device destroyed"));
+        steps.append(kept ? QStringLiteral("device kept") : QStringLiteral("device destroyed"));
     }
     s.closeRecord.insert(QStringLiteral("steps"), steps);
     s.closeRecord.insert(QStringLiteral("device_teardown"), deviceSteps);

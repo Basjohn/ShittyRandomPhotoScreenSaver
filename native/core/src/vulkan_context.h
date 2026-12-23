@@ -223,7 +223,7 @@ private:
     std::shared_ptr<JobService> m_jobs;
 };
 
-// ABI 88: a window's device kept for the next window instead of destroyed. NVIDIA's driver goes on compiling heavy
+// ABI 88: a window's device (a hidden host's too: the Studios' previews) kept for the next one instead of destroyed. NVIDIA's driver goes on compiling heavy
 // shaders on threads of its own after their pipelines exist, and vkDestroyDevice waits for them: loading a layout during
 // Concrete Rain held the GUI thread for 10 to 16 seconds and could end the program (23 Dec; stacks in nvoglv64 below
 // VulkanDevice::destroy, a driver thread in nvgpucomp64). A thread of its own would not help: the loader holds its lock

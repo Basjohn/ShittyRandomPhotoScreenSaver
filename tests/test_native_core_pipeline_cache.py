@@ -106,7 +106,8 @@ def _body(source: str, signature: str) -> str:
 
 def job_qrhi_cache_problems(source: str) -> list[str]:
     """The job QRhi keeps its cache's data (the flag), loads the core's file right after its creation and before any
-    pipeline, and saves it in its orderly teardown before the QRhi goes, never after a device loss."""
+    pipeline, and saves it in its orderly teardown before the QRhi goes (``save``, also a gone window's), never after
+    a device loss, nor when nothing was compiled (ABI 88)."""
     problems = []
     set_up = _body(source, "bool setUp(QString *error) override")
     tear_down = _body(source, "void tearDown() override")
@@ -115,13 +116,17 @@ def job_qrhi_cache_problems(source: str) -> list[str]:
     create, load = set_up.find("QRhi::create("), set_up.find("setPipelineCacheData(")
     if load < 0 or load < create:
         problems.append("the file is not loaded into the job QRhi after its creation")
-    lost, data, reset = (tear_down.find("deviceLost()"), tear_down.find("pipelineCacheData()"),
-                         tear_down.find("m_rhi.reset();"))
-    if data < 0 or reset < 0 or data > reset:
+    save = _body(source, "void save() override")
+    saved, reset = tear_down.find("save();"), tear_down.find("m_rhi.reset();")
+    if saved < 0 or reset < 0 or saved > reset:
         problems.append("the job QRhi's data is not saved before it goes")
+    lost, data = save.find("if (deviceLost())"), save.find("pipelineCacheData()")
+    same, written = save.find("if (blob.size() == m_fileBlobBytes)"), save.find("savePipelineCache(")
     if lost < 0 or lost > data:
         problems.append("a lost device's cache would be saved")
-    if "savePipelineCache(" not in tear_down:
+    if not 0 <= same < written:
+        problems.append("the file is written when nothing was compiled")
+    if written < 0:
         problems.append("the teardown writes no file")
     return problems
 
@@ -129,13 +134,13 @@ def job_qrhi_cache_problems(source: str) -> list[str]:
 def test_the_job_qrhi_loads_at_creation_and_saves_at_its_orderly_teardown():
     source = (CORE / "src" / "job_service.cpp").read_text(encoding="utf-8")
     assert job_qrhi_cache_problems(source) == []
-    # Negative controls: the save after the QRhi went, and no loss guard.
-    tear_down = _body(source, "void tearDown() override")
-    late = tear_down.replace("m_rhi.reset(); // QRhiVulkan::destroy", "// moved", 1).replace(
-        "QJsonObject cache;\n        if (m_rhi) {", "QJsonObject cache;\n        m_rhi.reset();\n        if (m_rhi) {", 1)
-    assert late != tear_down and job_qrhi_cache_problems(source.replace(tear_down, late))
-    unguarded = tear_down.replace("if (deviceLost())", "if (false)", 1)
-    assert unguarded != tear_down and job_qrhi_cache_problems(source.replace(tear_down, unguarded))
+    # Negative controls: the save after the QRhi went, no loss guard, and a write at every close.
+    tear_down, save = _body(source, "void tearDown() override"), _body(source, "void save() override")
+    late = tear_down.replace("            save();\n", "", 1) + "\n            save();\n"
+    unguarded = save.replace("if (deviceLost())", "if (false)", 1)
+    always = save.replace("blob.size() == m_fileBlobBytes", "false", 1)
+    for body, broken in ((tear_down, late[:-2] + "}"), (save, unguarded), (save, always)):
+        assert broken != body and job_qrhi_cache_problems(source.replace(body, broken)), broken
 
 
 def qt_quick_cache_wiring_problems(vulkan_context: str, pipeline_cache: str, host_adapter: str) -> list[str]:

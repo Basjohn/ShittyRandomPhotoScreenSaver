@@ -136,18 +136,19 @@ def test_a_waiting_units_clock_stands_while_one_compiles(core):
     """``ModeContent::primeHolds`` gives up on a unit only after a time in which nothing compiled: a slow compile was
     begun again on the render thread before (Concrete Rain's 16 s, 23 Dec)."""
     result = _run(core, [
-        {"op": "idle_prime", "since_ms": 60000},                             # the control: nothing ever compiled
+        {"op": "rest", "ms": 1500},                                          # the clock may start with the process
+        {"op": "idle_prime", "since_ms": 1000},                              # the control: nothing ever compiled
         {"op": "hold"},
         {"op": "submit_primes", "name": "scene", "units": 1},
         {"op": "wait_entered", "count": 1},
-        {"op": "idle_prime", "since_ms": 60000},
+        {"op": "idle_prime", "since_ms": 1000},
         {"op": "go"},
         {"op": "wait_idle"},
-        {"op": "idle_prime", "since_ms": 60000},
+        {"op": "idle_prime", "since_ms": 1000},
     ])
-    assert _step(result, 0)["idle_ms"] == 60000
-    assert _step(result, 4)["idle_ms"] == 0
-    assert _final(result)["idle_ms"] < 30000                                 # from the compile's end, not the wait's
+    assert _step(result, 1)["idle_ms"] == 1000
+    assert _step(result, 5)["idle_ms"] == 0
+    assert _final(result)["idle_ms"] < 900                                   # from the compile's end, not the wait's
 
 
 @needs_module
