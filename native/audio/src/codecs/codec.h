@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "../base/format.h"
+#include "../base/loudness.h"
 #include "../base/reason.h"
 
 namespace srpss_audio {
@@ -43,6 +44,7 @@ struct Contents {
     int64_t delay = 0;   // frames at the start of the coded sound that are not part of it
     int64_t frames = -1; // the finished sound's length, -1: unknown until its end
     Reason missing;      // what the file does not have or what of it is not played, told once all of the above was
+    Loudness loudness {}; // by its tags
 };
 
 // For a codec that must look at packets before it can say what they are: puts one behind the setup, its length in front.

@@ -23,6 +23,7 @@ enum class Answer : uint8_t {
     Changed, // the stream is over because something about its device was changed. Another one may be opened
     Gone,    // there is no such device, or not any more
     Over,    // what was agreed for this run has been played (Consent)
+    Off,     // the system's sound service is not running
     Failed   // anything else
 };
 
@@ -63,7 +64,9 @@ class Devices {
 public:
     virtual ~Devices() = default;
     virtual bool real() const = 0; // somebody may hear it
-    virtual std::vector<Endpoint> list() = 0; // those that are there now
+    // Those that are there now. Reads what the system has written down about them and touches none. Not Done: it could not
+    // be read, and `all` is empty.
+    virtual Answer list(std::vector<Endpoint> &all) = 0;
     virtual std::string standard() = 0;       // the one the system plays on; empty: none
     virtual bool present(const std::string &device) = 0;
     virtual Answer mix(const std::string &device, Format &format) = 0; // what the system mixes for it

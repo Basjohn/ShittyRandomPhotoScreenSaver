@@ -67,6 +67,14 @@ Reason DeviceOutput::barred() const
 
 std::string DeviceOutput::wanted() { return route_.device.empty() ? devices_->standard() : route_.device; }
 
+// Why there is nothing to play on.
+Reason DeviceOutput::nowhere()
+{
+    std::vector<Endpoint> all;
+    const Answer answer = devices_->list(all);
+    return answer == Answer::Off ? told(answer, false) : Reason { Fault::Device, "There is no device to play on." };
+}
+
 // How a track goes to a device. What the device says about sound it would take alone is kept, because it says it reliably
 // only while nothing plays on it. `certain`: that is now.
 Answer DeviceOutput::choose(const std::string &device, const Format &track, bool certain, Setup &setup)
@@ -132,7 +140,7 @@ Reason DeviceOutput::open(const Format &track, Format &given)
     }
     const std::string device = wanted();
     if (device.empty())
-        return failed({ Fault::Device, "There is no device to play on." });
+        return failed(nowhere());
     if (!devices_->present(device))
         return failed(told(Answer::Gone, route_.alone));
 
@@ -303,7 +311,7 @@ Output::Step DeviceOutput::next(Reason &why)
         seen_ = changes;
     if (step == Step::Pause) {
         why = now.bared ? Reason { Fault::Device, "The headphones were unplugged." }
-                        : told(now.present ? trouble : Answer::Gone, setup_.alone);
+                        : told(now.present || trouble == Answer::Off ? trouble : Answer::Gone, setup_.alone);
         std::lock_guard lock(mutex_);
         state_.trouble = why;
     }
@@ -330,17 +338,19 @@ void DeviceOutput::look()
     looked_ = changes;
     OutputState found;
     found.device = stream_ ? used_ : wanted();
-    found.devices = devices_->list();
+    devices_->list(found.devices);
     for (const Endpoint &one : found.devices)
         if (one.id == found.device) {
             found.name = one.name;
             found.ready = true;
         }
     found.alone = stream_ ? setup_.alone : route_.alone;
+    const bool before = std::exchange(none_, found.devices.empty());
+    const Reason why = none_ ? nowhere() : Reason {};
     std::lock_guard lock(mutex_);
     if (found.name.empty() && found.device == state_.device)
         found.name = state_.name; // one that is gone still has its name
-    found.trouble = state_.trouble;
+    found.trouble = none_ || before ? why : state_.trouble;
     state_ = found;
 }
 

@@ -390,22 +390,29 @@ TEST(what_was_paused_does_not_start_again_while_another_place_is_on_its_way)
             player.settle();
         else
             player.run(kSecond / 2);
-        // The disk gives enough for the first take, but not for a second one; or nothing at all.
+        // The disk gives nothing of the new place, or enough for one take. The one that is made in its stead when the player
+        // has come to stand has to come out of memory.
         player.gate->release(uint64_t(place + (under ? kSecond / 2 : 0)) * kFrame);
         player.send(Kind::Seek, place);
         if (under)
             player.run(kSecond / 2);
         player.send(Kind::Play);
-        checkSilence(player.run(kSecond / 2), "before it");
+        Bytes got = player.run(kSecond / 4);
+        if (!under) {
+            checkSilence(got, "before it");
+            got.clear();
+        }
         player.gate->release(UINT64_MAX);
-        const Bytes got = player.run(kSecond);
+        got = joined(std::move(got), player.run(kSecond));
+        const int64_t frames = int64_t(got.size() / kFrame);
         int64_t begins = 0;
         while (begins <= kSecond * 60 / 1000 && (sampleAt(got, begins + kFade, 2, 0) != sampleAt(whole, place + kFade, 2, 0)
                                                  || sampleAt(got, begins + kFade, 2, 1) != sampleAt(whole, place + kFade, 2, 1)))
             ++begins;
         CHECK(begins <= kSecond * 60 / 1000);
-        checkBytes(slice(got, kFrame, begins + kFade, kSecond), slice(whole, kFrame, place + kFade, kSecond - begins - kFade), kFrame,
+        checkBytes(slice(got, kFrame, begins + kFade, frames), slice(whole, kFrame, place + kFade, frames - begins - kFade), kFrame,
                    "from there");
+        CHECK_SAME(player.state().stalls, uint64_t(0));
         player.clean();
     }
 }
@@ -491,6 +498,18 @@ TEST(late_and_repeated_commands_are_refused_and_every_answer_is_numbered)
     for (size_t i = 0; i < 3; ++i)
         CHECK_SAME(state.results[i].serial, uint64_t(i + 1));
     CHECK_SAME(player.output.opened(), 0u); // a track that waits needs no output
+}
+
+TEST(a_stream_counts_from_its_start_and_not_from_its_opening)
+{
+    // The test's clock runs on while an engine opens it. What passes until it starts is no part of the sound.
+    MemoryOutput output;
+    Format given;
+    output.advance(500);
+    CHECK(!output.open(song(1).format(), given).failed());
+    output.advance(7000);
+    output.start();
+    CHECK_SAME(output.heard(0).time, output.now());
 }
 
 TEST(two_engines_do_not_know_each_other)

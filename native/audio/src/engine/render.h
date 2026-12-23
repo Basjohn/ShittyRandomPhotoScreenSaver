@@ -71,6 +71,7 @@ public:
     void volume(double level) { volume_.store(level); } // 1 is full. The next period begins to follow it
     bool idle() const { return idle_.load(); } // it has stood for three seconds
     uint32_t over() const { return over_.load(); } // the plan whose take was heard to its end
+    uint64_t last() const { return last_.load(); } // and the track it ended with
 
     // The mixer's side. A take that was offered before and not yet seen comes back.
     Take *offer(Take *take) { return offered_.exchange(take); }
@@ -132,7 +133,7 @@ private:
     std::atomic<Want> want_ { Want::Stand };
     std::atomic<double> volume_ { 1.0 };
     std::atomic<uint32_t> asked_ { 0 }, answered_ { 0 }, over_ { 0 };
-    std::atomic<uint64_t> late_ { 0 }, periods_ { 0 };
+    std::atomic<uint64_t> late_ { 0 }, periods_ { 0 }, last_ { 0 };
     std::atomic<bool> streaming_ { false }, still_ { true }, drained_ { true }, idle_ { false }, pure_ { false }, quit_ { false };
     Latest<Clock> clock_;
 

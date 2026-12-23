@@ -4,8 +4,10 @@
 
 #include <bit>
 #include <cstdlib>
+#include <string>
 
 #include "flac_header.h"
+#include "tags.h"
 
 namespace srpss_audio {
 
@@ -24,6 +26,7 @@ public:
         uint64_t at = start_ + 4;
         std::vector<uint8_t> setup;
         uint32_t layout = 0;
+        LoudnessNotes notes;
         for (bool last = false; !last;) {
             const uint8_t *head = window_.at(at, 4);
             if (!head)
@@ -40,7 +43,7 @@ public:
             } else if (kind == 3) {
                 readSeekTable(at, size);
             } else if (kind == 4) {
-                layout = readLayout(at, size);
+                layout = readNotes(at, size, notes);
             }
             at += size;
         }
@@ -56,6 +59,7 @@ public:
         contents = { CodecId::Flac, std::move(setup), flacFormat(info_), 0, info_.frames ? info_.frames : -1, {} };
         if (layout && uint32_t(std::popcount(layout)) == info_.channels)
             contents.format.layout = layout;
+        contents.loudness = notes.found();
         return {};
     }
 
@@ -227,31 +231,18 @@ private:
         }
     }
 
-    // The speakers of an unusual channel set stand in a comment.
-    uint32_t readLayout(uint64_t at, uint32_t size)
+    // The comments: how loud the song is, and the speakers of an unusual channel set.
+    uint32_t readNotes(uint64_t at, uint32_t size, LoudnessNotes &notes)
     {
-        static constexpr char kName[] = "WAVEFORMATEXTENSIBLE_CHANNEL_MASK=";
-        const uint64_t end = at + size;
-        const uint8_t *p = window_.at(at, 4);
-        if (!p)
-            return 0;
-        at += 4 + uint64_t(le32(p)); // the writing program's name
-        if (at + 4 > end || !(p = window_.at(at, 4)))
-            return 0;
-        uint32_t count = le32(p);
-        for (at += 4; count && at + 4 <= end && (p = window_.at(at, 4)); --count) {
-            const uint32_t length = le32(p);
-            at += 4;
-            if (length > end - at)
-                break;
-            if (length > sizeof kName && length < sizeof kName + 12 && (p = window_.at(at, length))
-                && std::memcmp(p, kName, sizeof kName - 1) == 0)
-                return uint32_t(std::strtoul(
-                    std::string(reinterpret_cast<const char *>(p) + sizeof kName - 1, length - sizeof kName + 1).c_str(),
-                    nullptr, 0));
-            at += length;
-        }
-        return 0;
+        static constexpr std::string_view kName = "WAVEFORMATEXTENSIBLE_CHANNEL_MASK=";
+        const Look look = [this](uint64_t where, size_t n) { return window_.at(where, n); };
+        uint32_t layout = 0;
+        eachComment(look, at, at + size, [&layout](std::string_view comment) {
+            if (!layout && comment.size() > kName.size() && comment.substr(0, kName.size()) == kName)
+                layout = uint32_t(std::strtoul(std::string(comment.substr(kName.size())).c_str(), nullptr, 0));
+        });
+        readComments(look, at, at + size, notes);
+        return layout;
     }
 
     Reader &reader_;

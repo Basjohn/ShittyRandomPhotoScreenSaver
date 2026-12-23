@@ -166,7 +166,7 @@ TEST(what_happens_to_the_devices_decides_what_the_sound_does)
         CHECK(decide(now) == row.wanted);
     }
     for (const Answer answer : { Answer::Late, Answer::Busy, Answer::Barred, Answer::Unfit, Answer::Changed, Answer::Gone,
-                                 Answer::Over, Answer::Failed })
+                                 Answer::Over, Answer::Off, Answer::Failed })
         CHECK(told(answer, false).failed() && !told(answer, false).text.empty());
 }
 
@@ -519,6 +519,63 @@ TEST(an_unplugged_device_pauses_the_song_where_it_was_heard_last)
         CHECK(!player.state().output.trouble.failed());
         player.clean();
     }
+}
+
+TEST(a_computer_without_a_device_says_why_and_takes_the_first_that_comes)
+{
+    const Sound song = makeLoud(48000, 2, 16, 3 * kSecond);
+    std::string said[2];
+    for (const bool off : { false, true }) {
+        const Case at(off ? "its sound service is stopped" : "it has no device");
+        DevicePlayer player(computer());
+        const auto change = [&](bool there) {
+            if (off) {
+                player.world->serve(there);
+            } else {
+                for (const char *id : { "a", "b" })
+                    player.world->plug(id, there);
+                player.world->prefer(there ? "a" : "");
+            }
+            player.run(5);
+        };
+        change(false);
+        State state = player.state();
+        CHECK(state.output.devices.empty() && !state.output.ready && state.output.trouble.failed()); // told before anybody plays
+        said[off] = state.output.trouble.text;
+        player.track(makeWav(song), 1);
+        player.send(Kind::Play);
+        player.run(20);
+        state = player.state();
+        CHECK(state.phase == Phase::Paused && failedWithReason(state));
+        CHECK_SAME(state.results.back().reason.text, said[off]);
+        CHECK_SAME(state.output.trouble.text, said[off]);
+        change(true);
+        state = player.state();
+        CHECK(state.output.devices.size() == 2 && state.output.ready && !state.output.trouble.failed());
+        player.send(Kind::Play);
+        player.run(400);
+        CHECK(player.state().phase == Phase::Ended);
+        player.clean();
+    }
+    CHECK(said[0] != said[1]); // the user has to do something else
+
+    // It stops while a song is playing.
+    DevicePlayer player(computer());
+    player.track(makeWav(song), 1);
+    player.send(Kind::Play);
+    player.run(50);
+    player.world->serve(false);
+    player.run(20);
+    const State state = player.state();
+    CHECK(state.phase == Phase::Paused && failedWithReason(state));
+    CHECK_SAME(state.results.back().reason.text, said[1]);
+    const int64_t place = player.place();
+    player.world->serve(true);
+    player.run(5);
+    player.send(Kind::Play);
+    player.run(50);
+    checkSong(heardFrom(player.unit("a")), kFade, numbersOf(song), place + kFade, kSecond / 4, "when it runs again");
+    player.clean();
 }
 
 TEST(headphones_pulled_out_of_a_device_that_stays_pause_the_song)

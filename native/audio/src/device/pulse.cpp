@@ -370,12 +370,12 @@ public:
 
     bool real() const override { return true; }
 
-    std::vector<Endpoint> list() override
+    Answer list(std::vector<Endpoint> &all) override
     {
-        std::vector<Endpoint> all;
+        all.clear();
         for (const Sink &sink : sinks(nullptr))
             all.push_back({ sink.id, sink.name });
-        return all;
+        return link_ ? Answer::Done : Answer::Off; // no server has answered
     }
     std::string standard() override
     {
