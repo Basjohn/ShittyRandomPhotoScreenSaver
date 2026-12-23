@@ -44,7 +44,7 @@ for sound and drives. Nothing here is a setting or a screen. Accepted by the lea
 that are worked in; `[~]` until it is built.
 
 Built so far `[~]`: the engine on the memory output (tracks, play, pause, seek, stop, change of format) and the
-containers and codecs of the table below. Still to come: volume, dither, the resampler, ReplayGain, the
+containers and codecs of the table below, HE-AAC excepted. Still to come: volume, dither, the resampler, ReplayGain, the
 equalizer, joins to a next track, the ring, the event that wakes Python, and every real output.
 
 ## The path of a sample
