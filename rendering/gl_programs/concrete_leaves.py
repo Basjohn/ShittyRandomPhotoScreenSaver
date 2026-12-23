@@ -65,9 +65,9 @@ void main() {
         at = vec3(p.x + blown.x, ground_ + left * falls + 0.05 * (1.0 - cos(2.0 * (w * age + ph))) * in_, p.y + blown.y); vShown = smoothstep(every, every - 2.0, age); wet = 1.0 - in_;
         lie = turned(6.2832 * e.z + (0.9 + 1.6 * e.x) * age * in_ + 0.9 * (1.0 - in_), (0.25 + 1.05 * sin(w * age + ph)) * in_ + 0.12 * (r.x - 0.5), 0.8 * cos(0.8 * w * age + ph) * in_);
         if (STANDING <= 0.0 && f.x < PASSES) {      // the wind keeps this one: in at one side, over and over, up and down with every gust, out at the other
-            float deep = mix(2.5, 9.5, pow(f.y, 0.85)), wide = 1.75 * deep + 1.6, quick = max(mix(1.15, 2.3, e.x), wide / (every - 2.5)), ran = quick * age + 0.35 * sin(0.9 * age + ph) + 0.12 * sin(2.3 * age + 2.0 * ph); vec2 wind = normalize(vec2(-0.95, mix(-0.20, 0.42, r.x)));
+            float deep = mix(2.3, 8.0, pow(f.y, 1.15)), wide = 1.75 * deep + 1.6, quick = max(mix(1.15, 2.3, e.x), wide / (every - 2.5)), ran = quick * age + 0.35 * sin(0.9 * age + ph) + 0.12 * sin(2.3 * age + 2.0 * ph); vec2 wind = normalize(vec2(-0.95, mix(-0.20, 0.42, r.x)));
             vec2 mid = u_street_eye.xz + vec2(sin(u_street_aim.x), cos(u_street_aim.x)) * deep, way_ = mid + wind * (ran - 0.5 * wide); float up = u_street_eye.y + deep * mix(-0.17, 0.27, f.z) + 0.22 * sin(1.05 * age + 2.0 * ph) + 0.09 * sin(2.9 * age + ph) - 0.10 * (age - 0.5 * wide / quick);
-            at = vec3(way_.x, max(up, 0.45 + 0.05 * sin(2.1 * age)), way_.y); wet = 0.0; size = mix(0.030, 0.056, own.x); vShown = smoothstep(0.0, 0.5, ran) * smoothstep(wide, wide - 0.5, ran) * mix(step(e.z, PASSES_RESTS), 1.0, u_lamp_light[2].w);
+            at = vec3(way_.x, max(up, 0.45 + 0.05 * sin(2.1 * age)), way_.y); wet = 0.0; size = mix(0.040, 0.068, own.x); vShown = smoothstep(0.0, 0.5, ran) * smoothstep(wide, wide - 0.5, ran) * mix(step(e.z, PASSES_RESTS), 1.0, u_lamp_light[2].w);
             lie = turned(6.2832 * e.z + (0.7 + 1.5 * e.y) * age, 6.2832 * r.y + (1.6 + 2.0 * f.z) * age + 0.8 * sin(1.3 * age + ph), 0.9 * sin((1.2 + e.x) * age + ph));
         }
     }

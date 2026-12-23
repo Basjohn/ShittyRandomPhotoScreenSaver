@@ -424,10 +424,11 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
     without a jump. One curve says what Rain means, and zero is dry air until music brings rain (`rain_hard`). The
     grate's steam is a few thin wisps out of its slots, soft at both sides and thinner towards their ends, and a plume
     only while music plays. Foam stands at the kerb only where water comes over it, so none at rest.
-  - **Leaves.** At the corner every third leaf in the air crosses the whole view and never lands, high or low, two and a
-    half to nine metres off, tumbling, and the others fly a third farther before they come down (operator, 23 Dec: they
-    "should sometimes float across the view without landing, current landing behaviour is good"; `PASSES`). At rest
-    fewer than half of those pass, and slower.
+  - **Leaves.** At the corner every third leaf in the air crosses the whole view and never lands, high or low, two to
+    eight metres off, tumbling, and the others fly a third farther before they come down (operator, 23 Dec: they
+    "should sometimes float across the view without landing, current landing behaviour is good"; `PASSES`). Most of them
+    were too small and dark to be seen without being told, so they came nearer and are as large as those that land. At
+    rest fewer than half of those pass, and slower.
   - **Playing is seen within the first second or two**: denser, longer, faster rain, the pipe, the first waves.
   - **Proof.** Over recorded songs, a pause, idle and the change to playing, both presets. The runtime hears every tick
     of a recording, 90 a second as in the app, whatever the film's rate (`tools/labs/concrete_rain/songs.py`): fed 60 a
