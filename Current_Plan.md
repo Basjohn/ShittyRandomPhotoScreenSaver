@@ -123,11 +123,12 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   Lake's [Crescent Gap](Docs/Tasks/Design/N4_k_Shafts.md#two-light-sources) are mended and in main `[~]`: the operator
   tried Concrete Rain live and its corrections are under way. **Fresh Screensaver, Diagnostic and Dashboard builds**
   (operator: "Build them") are finished, from `b4df0f279`, with their installers in `release/gitpack`, and are in the
-  release gate above `[~]`; what main gained after that commit is not in them. The [Theme
-  Studio](Docs/Tasks/Design/Theme_Studio.md) and Canopy Cut's ninth round are in main `[~]`. Open defects are in
-  [SideDefects](Docs/Tasks/SideDefects.md). The operator leaves the order to the lead (19 Dec). [Settings
-  architecture](Docs/Architecture/Settings_Architecture.md), its guards and cost contracts, gates every step that
-  touches settings, new primitives' controls included; the [primitive
+  release gate above `[~]`; what main gained after that commit is not in them. **The next build waits for the operator's
+  own word** (23 Dec: "when I am genuinely satisfied with current code", probably after Concrete Rain and the ice):
+  nobody schedules or starts one before. The [Theme Studio](Docs/Tasks/Design/Theme_Studio.md) and Canopy Cut's ninth
+  round are in main `[~]`. Open defects are in [SideDefects](Docs/Tasks/SideDefects.md). The operator leaves the order
+  to the lead (19 Dec). [Settings architecture](Docs/Architecture/Settings_Architecture.md), its guards and cost
+  contracts, gates every step that touches settings, new primitives' controls included; the [primitive
   rules](Docs/Reference/Primitives.md#what-keeps-a-primitive-cheap-and-rich) gate every new shape.
 - **Who works on what (operator, 23 Dec): two builders**, one for SMP and one for visual and general work; auditors and
   runs do not count, and each new task in a slot goes to a fresh successor with the last one's handover page.
