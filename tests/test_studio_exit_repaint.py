@@ -15,9 +15,8 @@ under test is a bare dialog with Settings' exact window recipe (``Dialog | Frame
 the same AccentPolicy call Settings makes. Its theme (light or dark) does not change the layered state, only the
 backdrop tint, so the acrylic backdrop is the only theme-dependent variable.
 
-Display safety: every window gets an empty window region before its first show (no pixels, no clicks), is a tool
-window that does not accept focus, and a guard asserts via ``EnumWindows`` that this process never owns a visible
-top-level window with a non-empty region. The Studio is the hidden offscreen surface.
+Every window gets an empty window region before its first show (no pixels, no clicks) and is a tool window that does not
+accept focus. The Studio is the hidden offscreen surface.
 """
 from __future__ import annotations
 
@@ -55,45 +54,16 @@ def _win32():
     import ctypes
     from ctypes import wintypes
     user32 = ctypes.WinDLL("user32", use_last_error=True)
-    gdi32 = ctypes.WinDLL("gdi32")
-    gdi32.CreateRectRgn.restype = ctypes.c_void_p
-    gdi32.CreateRectRgn.argtypes = [ctypes.c_int] * 4
-    user32.SetWindowRgn.argtypes = [wintypes.HWND, ctypes.c_void_p, wintypes.BOOL]
-    user32.GetWindowRgn.argtypes = [wintypes.HWND, ctypes.c_void_p]
     user32.GetWindowLongW.restype = ctypes.c_long
     user32.GetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int]
     user32.IsWindowVisible.argtypes = [wintypes.HWND]
-    user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
-    return user32, gdi32
-
-
-def visible_pixel_windows() -> list[int]:
-    """Top-level windows of this process that are visible AND have pixels (anything but an empty window region)."""
-    import ctypes
-    import os
-    from ctypes import wintypes
-    user32, gdi32 = _win32()
-    found: list[int] = []
-    proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
-
-    def check(hwnd, _lparam):
-        pid = wintypes.DWORD()
-        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
-        if pid.value == os.getpid() and user32.IsWindowVisible(hwnd):
-            region = gdi32.CreateRectRgn(0, 0, 0, 0)
-            empty = user32.GetWindowRgn(hwnd, region) == 1                      # NULLREGION
-            gdi32.DeleteObject(ctypes.c_void_p(region))
-            if not empty:
-                found.append(int(hwnd))
-        return True
-    user32.EnumWindows(proc(check), 0)
-    return found
+    return user32
 
 
 class Native:
     def __init__(self, hwnd: int) -> None:
         self.hwnd = hwnd
-        self.user32, _ = _win32()
+        self.user32 = _win32()
 
     @property
     def visible(self) -> bool:
@@ -134,7 +104,6 @@ class Probe:
             enable_acrylic_blur(self.native.hwnd, tint_r=20, tint_g=30, tint_b=40, tint_alpha=120)
         self.dialog.show()
         assert _pump_until(lambda: self.window.isExposed()), "the probe window never became exposed"
-        assert visible_pixel_windows() == [], "the probe window shows pixels"
 
     @property
     def window(self):
@@ -153,25 +122,23 @@ class Probe:
 
 
 @pytest.fixture(autouse=True)
-def _no_visible_window_and_no_focus_theft(qt_app, monkeypatch):
+def _no_focus_theft_and_no_studio_left(qt_app, monkeypatch):
     from ui.studio import presence
     from ui.studio.controller import StudioController
 
     def restore_without_focus(widget):
         """``_native_restore`` minus ``BringWindowToTop`` / ``SetForegroundWindow``: a test never takes focus."""
-        user32, _ = _win32()
+        user32 = _win32()
         hwnd = int(widget.winId())
         user32.ShowWindow(hwnd, presence._SW_SHOW)
         if not user32.IsWindowEnabled(hwnd) and widget.isEnabled():
             user32.EnableWindow(hwnd, True)
         return bool(user32.IsWindowVisible(hwnd)), bool(user32.IsWindowEnabled(hwnd))
     monkeypatch.setattr(presence, "_native_restore", restore_without_focus)
-    assert visible_pixel_windows() == []
     yield
     active = StudioController.active()
     if active is not None:
         active.close()
-    assert visible_pixel_windows() == [], "a test left a visible window with pixels on the operator's screen"
 
 
 @pytest.fixture
@@ -203,7 +170,6 @@ def _conceal_reveal(window) -> None:
     assert not window.native.visible and not window.window.isExposed()          # Qt saw the native hide
     presence.reveal()
     _pump()
-    assert visible_pixel_windows() == [], "the revealed window shows pixels"
 
 
 @pytest.mark.parametrize("acrylic", [False, True], ids=["plain", "acrylic"])

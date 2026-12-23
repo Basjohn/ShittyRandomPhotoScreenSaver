@@ -195,6 +195,13 @@ pytest path\to\test_file.py -q --tb=short
 
 Use `Docs/TestSuite.md` to identify current/permanent, environment-gated, obsolete and rehome test ownership.
 
+A test run opens nothing on the user's desktop: it moves itself to the shared desktop `SRPSS_Tests` (`Docs/TestSuite.md`
+§3.0). `tools/window_watch.py <command>` names the windows any run shows, and where:
+
+```powershell
+python tools/window_watch.py python -m pytest tests/test_control_alignment.py -q
+```
+
 For current destination-authority work, use the maintained profile owned by `Docs/TestSuite.md`:
 
 ```powershell
