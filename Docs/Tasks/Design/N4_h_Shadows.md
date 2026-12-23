@@ -2,11 +2,12 @@
 
 ## Summary
 
-Shared directional shadows, built harness first and independent of any mode (landed 21 Dec). Shadow Theatre and
-Canopy Cut are built and candidates.
-Solid things cast through a depth map (a depth-only target, a compare sampler, a pass's depth bias: ABI 83); see-through
-things through a light map that keeps how much light gets past them and how high they stand. Both share one fit of the
-light. Shadow Theatre (Waveform's strands, see-through) and Canopy Cut (kelp on a shelf, solid) are the first consumers.
+Shared directional shadows, built harness first and independent of any mode (landed 21 Dec). Shadow Theatre and Canopy
+Cut are built and candidates. Solid things cast through a depth map (a depth-only target, a compare sampler, a pass's
+depth bias: ABI 83); see-through things through a light map that keeps how much light gets past them and how high they
+stand. Both share one fit of the light. Shadow Theatre (Waveform's strands, see-through) and Canopy Cut (kelp on a
+shelf, solid) are the first consumers. How every Waveform preset's ribbons are drawn smooth and as bright as before is
+here too ([lines of light](#lines-of-light), 23 Dec).
 
 ## Index
 
@@ -16,6 +17,7 @@ light. Shadow Theatre (Waveform's strands, see-through) and Canopy Cut (kelp on 
 - [Limits and ceiling](#limits-and-ceiling)
 - [What is built](#what-is-built)
 - [Shadow Theatre](#shadow-theatre)
+- [Lines of light](#lines-of-light)
 - [Two directional studies](#two-directional-studies)
   - [Canopy Cut, fourth stage](#canopy-cut-fourth-stage)
   - [Canopy Cut, fifth round](#canopy-cut-fifth-round)
@@ -223,7 +225,8 @@ What the plate turned out to need (built, not accepted yet: `[~]`):
   - Threads under three pixels apart were drawn sharp until under two; they even out earlier.
   - Light and body fade at an edge at different rates: a rim is far brighter than what it borders and still looks whole
     at half, while the body fading much slower than its light leaves a black fringe over a sheet behind
-    (`EDGE_BODY`, `EDGE_LIGHT`). A rim of one pixel vanishes in that fade, so thin rims stand three wide.
+    (`EDGE_BODY`, `EDGE_LIGHT`). A rim of one pixel vanishes in that fade, so thin rims stand three wide. (Cloth only:
+    ribbons of light end as [lines of light](#lines-of-light) do.)
   - A sliver of a fold seen edge-on is shaded at a pixel's middle, outside its own triangle: red specks (it took in both
     rims) and black ones (its slant ran on past 0). `vFacing` is read inside the triangle.
   - The fade at a fold took its distance from how fast the slant changes from pixel to pixel: a different guess in every
@@ -246,8 +249,9 @@ What the plate turned out to need (built, not accepted yet: `[~]`):
 - [~] **Curves, never spikes, dents or blocks** (operator, 21 Dec: "We can still react heavily while being smoothly
   curved"). What broke a curve, and what mends it:
   - Too few strips across a curled sheet: its outline hops from strip to strip where it rolls over. In 8 it was all
-    corners, in 24 it had bumps of 2 to 4 px every 90 at 4K. Cloth now takes 64 across and 2 along each knot (8 was four
-    times what it needs), a third fewer points than 24 by 8. Ribbons of light keep 8 by 8.
+    corners, in 24 it had bumps of 2 to 4 px every 90 at 4K. Cloth now takes 48 across and 3 along each knot (a tight
+    crest is a pixel off with 2), a quarter fewer points than 24 by 8. Ribbons of light bend mostly across: 16 by 4
+    instead of 8 by 8, the same number, and a third of a pixel off the curve where it was nearly four.
   - Dark cloth on a floor far above white: half a pixel covered still shows white, so the scene's samples smooth
     nothing. Cloth fades itself out over its last pixels, at its cut edges and where it folds away from the eye
     (`weaveOutline`).
@@ -270,6 +274,12 @@ What the plate turned out to need (built, not accepted yet: `[~]`):
 - [~] **The shadow**: threads are solid, so at a slant only the spaces between them close (letting the threads stop more
   light at a slant made every sheet opaque under a low light). The gauze's thread lines go in the light map's spare
   channel and are read sharper than the shadow's own edge, so soft edges keep them.
+- [~] **Smooth shadow edges** (operator, 22 Dec: "blocky/smudgy extra around edges"): the light map is read as a smooth
+  curve between its cells instead of straight from one to the next. The auditor prefers the new edges (23 Dec).
+- [ ] **At the narrow neck the shadow's outline is slightly lumpy** (auditor, 23 Dec; 4K, 20.50 s at 3150, 1010 and
+  22.00 s at 3665, 890 of `1985_loud1`).
+- [ ] **Several threaded ribbons cast one brown slab** (auditor, 23 Dec). Lighter and darker bands where they lie over
+  one another would make it the ribbons' own shadow.
 - [ ] A branch sentinel for the program that casts (`reactivity_store.SENTINELS`, `waveform_ribbon`), captured once the
   preset's look is settled: until then `uncovered_variants` names that program.
 - [~] Presets 1 to 8 draw as before: 30 of 32 frames the same, the other two one pixel by one level.
@@ -315,6 +325,34 @@ What the plate turned out to need (built, not accepted yet: `[~]`):
 - [ ] Expose participation, direction, reach, colour, opacity, bounded bias, falloff and independent
   emphasis/softness mappings. Verify quiet and accent motion, close overlap and near-flat tilt through
   [Studio, visual and cost review](README.md#shared-proof-for-primitive-sheets).
+
+## Lines of light
+
+- [~] **Lines of light without stairs, as strong as before** (operator, 23 Dec: "The rim light should be restored but
+  the smoothness of these ribbons maintained"). Every Waveform preset; threads, rims, folds and free strands. A line
+  many times brighter than white is white at half its light too, so a soft edge of the usual kind still comes out as a
+  hard step. What it took:
+  - **A thread is round in section** (`threadLight`): a Gaussian as wide as the thread and the pixel together, with the
+    light a thread of its width has.
+  - **An edge is counted in pixels along the bow itself** (`bowOutline`, `ribbonEdges`), not from how fast the numbers
+    change from pixel to pixel, which says nothing near a fold. The sheet is drawn a pixel wider on each side for the
+    soft foot.
+  - **Each colour channel fades by its own brightness** (`lightLeft`). Under white over exactly one pixel; above it from
+    further out, the excess first. Faded by the brightest channel alone, a hot orange rim came out thin and deep red.
+  - **A rim is as wide on a slope as on the flat** (`RIM_LEAST` along the rows and the columns), a little stronger where
+    its edge lies a few pixels behind a fold, and a fold is outlined however far away its edge has gone: those three
+    were the light the first smooth version had lost. The light of every preset lies within 2 % of before; rims' peaks
+    too, spread evenly along the line instead of in bright and dark pixels.
+  - **Free strands** (`strayRound`) ended at a quad's edge where their halo still had a third of its strength: along a
+    rim they were a row of dots (Violet Ice).
+  - *Judged in motion:* 40 neighbouring frames at 60 a second of Night Drive, Violet Ice and Rain Slick, old over new
+    (`.artifacts/evidence/visualizers/waveform/ribbon_rims/strips/`). The old rims' dots hop along the line from frame
+    to frame; the new lines neither shimmer nor crawl.
+  - *Tests:* `tests/test_ribbon_lines.py`, each seen failing with its cause put back. *Cost at 4K:* 1985_loud1 from 22.0
+    s, on the same machine back to back: preset 5 2.06 ms before and 2.11 after (2595 MHz); preset 1 the same work (4.36
+    ms at 2595 MHz, 4.86 at 2310); Rain Slick 15.9 ms before and about 8.5 after, at 1785 MHz against 2775 (its
+    [stones](N6_7_Mesh.md#stones-its-first-use) no longer shade what hides them). Without stones it is 4.03 before and
+    4.07 after: threads, rims and water cost nothing measurable.
 
 ## Two directional studies
 

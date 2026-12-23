@@ -51,6 +51,16 @@ def test_a_stones_outline_stays_within_about_a_pixel_of_round_at_every_size():
     assert max(MAX_VERTICES, MAX_TRIANGLES) <= 256               # what every mesh shader device draws in one workgroup
 
 
+def test_a_stone_hidden_by_another_is_never_shaded():
+    """23 Dec: the clip to the item may throw a pixel away, so the driver tested depth after shading: 9 of 17 ms at 4K went to
+    stones nobody saw. Depth comes first only while the fragment neither writes its own nor cuts a shape out by throwing away."""
+    from rendering.gl_programs.waveform_stones import FRAGMENT
+
+    assert "layout(early_fragment_tests) in;" in FRAGMENT
+    main = FRAGMENT.split("void main() {")[1]
+    assert "gl_FragDepth" not in FRAGMENT and "discard" not in main and main.count("srpssItemOnly(") == 1
+
+
 def test_the_stone_settings_reach_the_floor_and_a_floor_has_none_by_itself():
     from core.settings.visualizer_mode_settings import require_mode_settings
     from widgets.spotify_visualizer.waveform_ribbon_parameters import CompiledWaveformSettings

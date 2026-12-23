@@ -75,13 +75,13 @@ it.
   `wet_ground.py`): banks stand above the plane, stones poke through shallow water, and the shore is where they meet. No
   mask draws it.
 - **Three sizes, packed:** grit everywhere, pebbles, a few big stones. Each is a fixed cell of the ground, so nothing
-  slides or pops. A stone is a ball cut by a few random planes, worn at the edges: crushed rock, as asphalt's is. The
+  slides or pops. A stone is a ball cut by a few random planes, its edges worn round by water. The
   mesh gives the outline; the fragment works out the same cuts, so faces stay crisp on few triangles.
-- **The task stage** starts one group per tile of cells. It drops tiles out of view or under water, and picks one of
-  four finenesses for its stones by their size on screen (`LEVELS`). A stone's sides fall away to the ground as the bank
-  it lies in: straight down, a far one alone stood as a post. The vertex form draws the two larger grades at one
-  fineness: the fallback, and the A/B. Stones shrink to nothing toward the distance, where today's textured ground takes
-  over.
+- **The task stage** starts one group per tile of cells. It drops tiles out of view or under water, and picks one of six
+  finenesses for its stones by their size on screen (`LEVELS`), the largest in wedges, so that every outline stays
+  within about a pixel of round. A stone's sides fall away to the ground as the bank it lies in: straight down, a far
+  one alone stood as a post. The vertex form draws the two larger grades at one fineness: the fallback, and the A/B.
+  Stones shrink to nothing toward the distance, where today's textured ground takes over.
 - **Light:** black rock with a wet coat. A face shows the ribbons' picture from where its own mirrored ray points; the
   ribbons' light falls on it from their side; the gaps between stones are dark.
 - **As built, 22 Dec, `[~]`:** Rain Slick. One the water all but covers is left out (its flat top lay there like a
@@ -89,6 +89,13 @@ it.
   shine softly.
 - **Judged** by the plate beside it, whole shape first. **Cost** at 4K against the same preset without stones: 0.6 ms
   hoped for, 1 ms the most, measured on a quiet GPU.
+- **Measured 23 Dec: about 12 ms of Rain Slick's 15.9.** The clip to the item may throw a pixel away, so the driver
+  tested depth after shading, and every stone and every wide foot under another was shaded in full. The stones' fragment
+  now tests depth first (`early_fragment_tests`) and the nearest tiles are drawn first: the whole preset takes about 8.5
+  ms at 1785 MHz, where it took 15.9 at 2775, with the same picture.
+- [ ] **Still over the ceiling of 1 ms.** What is left is the fragment itself: twelve noise reads and five looks into
+  the mirror for each pixel. Next to try: the noise from the floor's own maps, and one mirror read for the three soft
+  ones.
 
 ## Proofs owed with a mode
 

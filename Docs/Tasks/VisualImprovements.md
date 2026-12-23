@@ -80,8 +80,14 @@ calm version softened comes halfway back (box A). Boxes 8 and 9 are judged by ho
   with the bars; an option in the Studio. *Built 22 Dec:* on the floor behind the bars, sharp at the foot and soft at
   the tips, twice or five times as long as each bar is high; off in every preset (Silver Shine had it stored as on from
   before; turned off, since from the front it only darkened the ghosts). It needs a tilted or turned view to be seen.
-- [ ] **6. Waveform's Shadow Theatre: clean shadow edges** at no more GPU cost.
-- [ ] **7. Waveform's Rain Slick: finer geometry**, clearly smoother and rounder ribbons.
+- [~] **6. Waveform's Shadow Theatre: clean shadow edges** at no more GPU cost. *Built 22 Dec:* the shadow is read as a
+  smooth curve between the light map's cells. The auditor prefers the new edges; two finer points stay open on the
+  shadow's own page ([N4.h](Design/N4_h_Shadows.md)).
+- [~] **7. Waveform's Rain Slick: finer geometry**, clearly smoother and rounder ribbons. *Built 23 Dec, for every
+  preset:* twice the pieces across a bowed ribbon for the same number of points; threads, rims and free strands without
+  stairs or dots, as strong as before; rounder stones; Rain Slick's light on the water larger, brighter and more
+  colourful than before, with soft edges. How it works: [lines of light](Design/N4_h_Shadows.md#lines-of-light).
+  Pictures and strips of neighbouring frames: `waveform/ribbon_rims/`.
   - **Decided 23 Dec:** the smooth ribbons go to every Waveform preset, not Rain Slick alone (they come from the ribbon
     text all presets share). The operator, after seeing old and new: "I don't see a loss so far", then "The rim light
     should be restored but the smoothness of these ribbons maintained." So: rims as bright and strong as before, no
@@ -89,7 +95,7 @@ calm version softened comes halfway back (box A). Boxes 8 and 9 are judged by ho
     came out weaker and is to come back). Night Drive is shown again before the merge.
 - [ ] **8. Waveform's Smoke Signals: a new design**, written down first, then built.
 - [ ] **9. Neon Lake's Crescent Gap**: a natural crescent, rays in the moon's colour and mostly from its lit side,
-  opaque water that answers the music.
+  opaque water that answers the music. *Another builder has it since 23 Dec.*
 
 The Visual Auditor's follow-ups to boxes 1 to 5 (22 Dec; c2434deeb is merged as it is), after boxes 6 to 8, in this
 order:
@@ -101,8 +107,8 @@ order:
   breath; the tracer's light comes in 0.08 s (0.045, 0.16). Pictures: `sphere/light_flicker/20261223_lively_pictures/`.
 - [ ] **B. Sphere fragments: the inward burst is weaker.** Its cubes come from a little further out and carry more of
   the ball's light; the smallest crumbs go or grow.
-- [ ] **C. Menu glyphs: one optical size and weight** (with box 10): Resume as high as Pause, a flat white gear, Images
-  and the two switches' icons larger, the circular arrows heavier.
+- [ ] **C. Menu glyphs: one optical size and weight** (with box 10, *whose builder has it since 23 Dec*): Resume as high
+  as Pause, a flat white gear, Images and the two switches' icons larger, the circular arrows heavier.
 - [ ] **D. Extruded Spectrum's shadow shows itself:** see-through tops cast a lighter shadow than the solid bars, or
   none; from behind it shows on the glossy floor where the mirror image hides its foot; a preset of its own with a
   turned view and Distant. Check whether it is cut at the card's edge or only at the test picture's.

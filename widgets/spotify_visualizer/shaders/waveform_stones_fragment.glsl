@@ -33,6 +33,9 @@ layout(location = 1) in vec3 vLocal;
 layout(location = 2) flat in vec4 vStone;
 layout(location = 3) flat in vec4 vReach;
 
+// Depth before shading. The clip to the item may throw a pixel away, so a driver would test depth last and shade every stone
+// another hides, and their feet spread wide under each other: 9 of 17 ms at 4K. Outside the item no depth is ever read.
+layout(early_fragment_tests) in;
 layout(location=0) out vec4 FragColor;
 
 

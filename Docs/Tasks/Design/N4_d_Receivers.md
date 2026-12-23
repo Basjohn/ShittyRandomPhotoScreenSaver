@@ -77,6 +77,12 @@ Rain-Slick Floor, Probe Room and Shoreline proof-preset compositions.
     ribbon's bright edges and lets the cloth between them sink, so light lies on black water; silk ribbons without the
     diagonal net; pools 4 wide at 52% water, which leaves a near bank and spits across; stones of very uneven size on a
     shallow shore; a lower peak light, so crossings keep both colours.
+  - **Light on the water, 23 Dec** (the operator: "I'd say its not a loss change if our reflections are still up to
+    scratch"): larger, brighter and more colourful than before, with soft edges, and no speckle. A ripple's flank throws
+    neighbouring pixels up to twenty of the picture's apart, so a pixel gathers what lies between them (`mirrorDrawn`),
+    by more places read, not from a blurred picture: that holds a rim's light as little more than white and lost it. The
+    waves lean further, so lights lie long and soft (`WATER_LEAN`), and the curve that lets dim light sink is gentle:
+    the steep one cut every soft light out with a hard edge.
   - Left: a thin broken rim of colour along the waterline, rain rings on the pools (N6.1's field), form on the near
     right bank, the lone boulder on its edge.
   - Owed: the cost at 4K, still and turning, on a quiet GPU. The field is worked out per pixel each frame; drawing it
