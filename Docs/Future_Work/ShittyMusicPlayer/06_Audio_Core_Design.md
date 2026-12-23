@@ -260,16 +260,17 @@ the container passes it on, and only the host decides whether the mixer uses it.
 - **The render thread writes one clock record** with every period: this stream position is heard at this time, at this
   measured pace, up to this position, where the sound will stand as far as is known; since which position the pace has
   been true, so nobody looks further back with it; and the play or pause fade: where it begins, how long it lasts, from
-  which level to which. Everyone computes from it. Nobody asks for the position on a
-  timer. A clock that has reached the position where it stands means silence.
+  which level to which. Everyone computes from it. Nobody asks for the position on a timer. A clock that has reached
+  the position where it stands means silence.
 - **The time is the computer's own steady clock** (QPC; `CLOCK_MONOTONIC` on Linux). Python's `perf_counter` is the same
   clock, and the Visualizers' authored clock is `perf_counter`, so nothing has to be converted.
 - **A short list of segments ties track to stream:** from this stream frame on, this track from this frame, at this many
   of its frames a second; none while it waits for a slow disk. A seek or a join adds a segment.
 - **The device's reports are smoothed** by a small control loop, never by an average that lags, and never run backwards.
   The loop turns the clock's pace by at most 1 %, which no eye sees, learns how much faster or slower than the
-  computer the device is (up to 0.2 %), and jumps forward only over more than 30 ms. A device that says nothing about
-  its place for half a second is believed to play what has left its buffer.
+  computer the device is (up to 0.2 %), and jumps forward only over more than 30 ms. Measured on pretended devices
+  whose reports jitter by 3 ms and that run up to 0.1 % too fast: the clock stays within 0.3 ms of the ear. A device
+  that says nothing about its place for half a second is believed to play what has left its buffer.
 - *Why:* crossfades and seeks move the track and not the sound; with two numbers for one thing they would disagree.
 - *Keeps open:* playing faster or slower at the same pitch (the ratio), lyrics to the word, a correction per device.
 
@@ -393,7 +394,8 @@ The user has one of two wishes: "follow the system" or "this device".
 - Unplugging also changes the default, and Windows reports the two in any order. So the old device's own condition is
   asked before a changed default is followed.
 - **The place that is kept is the one at the ear.** What a lost device still held was not heard, so it is played again
-  on the next one. Going along with a new default fades out on the old device first and misses no frame.
+  on the next one: from the last moment at which the device still took sound, because a sound server says only ten times
+  a second what it plays. Going along with a new default fades out on the old device first and misses no frame.
 - **All of it is one pure function** (`device/choose.cpp::decide`): what is known now goes in, stay, open again or pause
   comes out, and a test holds it to a table of all cases.
 - A new device means a new stream number. Queue, track and place are untouched.
@@ -461,7 +463,8 @@ The user has one of two wishes: "follow the system" or "this device".
 - **On GitHub's own Linux machines the whole player also plays on a real sound server that leads nowhere** (the lead, 23
   Dec): a program of its own (`native/audio/tests/null_sink`) that only the workflow builds. It starts a PulseAudio
   server in a folder of its own whose only sink is a null sink, speaks to that one, asks before every stream whether it
-  is still the only one, and compares what arrives number by number. It refuses every place that is not a GitHub
+  is still the only one, and compares what arrives number by number: a whole song, a pause in which the server is let
+  go, and a server that dies and comes back. It refuses every place that is not a GitHub
   machine, and WSL by three signs. The same policy test holds each of these rules, with a control for each.
 - *Keeps open:* PipeWire directly, ASIO, network speakers: each is one more output with a clock of its own.
 
@@ -537,20 +540,20 @@ The one compromise is the fall between 20 and 22.05 kHz, which nobody hears. The
 hold, so no other player can sound better at this point. The same sound gives the same numbers however it is cut into
 pieces.
 
-**What it costs** in share of one processor core, measured on GitHub's Windows machine, in stereo; more channels take as
-much more. A song at the output's own rate costs nothing here, because the resampler does not run.
+**What it costs** in share of one processor core, in stereo, the worst of three runs on GitHub's Windows and Linux
+machines; more channels take as much more. A song at the output's own rate costs nothing here, because the resampler does not run.
 
 | From, to | Share |
 | --- | --- |
-| 44.1 to 48 kHz, and back | 0.5 % |
-| 96 to 48 kHz | 1.0 % |
-| 192 to 48 or 44.1 kHz | 2.1 % |
-| 44,099 to 48,000 Hz, the kind that computes between rows | 1.6 % |
-| 44.1 to 768 kHz, the heaviest | 9.8 % |
-| On top for the Visualizers: the finished sound once more, as 32 bit floats | 0.005 %. Should step 4 find that they need 48 kHz of their own, one more line of this table |
-| The whole player: a FLAC file at 44.1 kHz on a device at 48 kHz, with volume | 0.9 % |
+| 44.1 to 48 kHz, and back | 0.6 % |
+| 96 to 48 kHz | 1.3 % |
+| 192 to 48 or 44.1 kHz | 2.6 % |
+| 44,099 to 48,000 Hz, the kind that computes between rows | 2.1 % |
+| 44.1 to 768 kHz, the heaviest | 11.6 % |
+| On top for the Visualizers: the finished sound once more, as 32 bit floats | 0.006 %. Should step 4 find that they need 48 kHz of their own, one more line of this table |
+| The whole player: a FLAC file at 44.1 kHz on a device at 48 kHz, with volume | 1.2 % |
 
-A processor four times slower than that machine would play the usual song with less than 4 % of one core.
+A processor four times slower than that machine would play the usual song with 5 % of one core.
 
 **Filters never start from zero in the middle of the music.** An equalizer remembers the sound before, and one that
 begins empty at a join gives a thump. So a new take is warmed up before it is heard:
@@ -585,7 +588,7 @@ begins empty at a join gives a thump. So a new take is warmed up before it is he
 ## Owed on a real device
 
 None of it is claimed before the operator has said yes to that run. Each is one run of its own, at -40 dB or less, with
-a consent that names it; a mute test tone would prove most of them too, but it opens the device all the same.
+a consent that names it.
 
 | Run | About | What it shows |
 | --- | --- | --- |
