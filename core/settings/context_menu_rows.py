@@ -19,42 +19,48 @@ HIDDEN_ROWS_KEY = "input.context_menu_hidden_rows"
 
 @dataclass(frozen=True, slots=True)
 class ContextMenuRow:
-    """One row that can be turned off: its stored id, its name in Settings and what it does. ``needs``: what the menu
-    leaves the row out without."""
+    """One row that can be turned off: its stored id, its name in Settings, what it does (Guided Setup's last page lists
+    that) and what else there is to know. ``needs``: what the menu leaves the row out without."""
 
     row_id: str
     label: str
-    tip: str
+    does: str
+    more: str = ""
     needs: str = ""
+
+    @property
+    def tip(self) -> str:
+        return f"{self.does} {self.more}".rstrip()
 
 
 CONTEXT_MENU_SECTIONS: tuple[tuple[ContextMenuRow, ...], ...] = (
     (
         ContextMenuRow("images", "Images",
-                       "Previous and next image, save the one on screen, or ban it. Z and X still change the image."),
+                       "Previous and next image, save the one on screen, or ban it.",
+                       "Z and X still change the image."),
     ),
     (
         ContextMenuRow("transition", "Change Transition",
-                       "Pick one transition or Random. C still goes through them."),
+                       "Pick one transition or Random.", "C still goes through them."),
         ContextMenuRow("visualizer", "Change Visualizer",
                        "Switch the Visualizer's mode.", needs="a Visualizer"),
         ContextMenuRow("preset", "Select Preset",
                        "Switch the running Visualizer's preset.", needs="a Visualizer mode with presets"),
         ContextMenuRow("layout_slot", "Select Layout Slot",
-                       "Load a saved widget layout. The number keys still load slots.", needs="a saved slot"),
+                       "Load a saved widget layout.", "The number keys still load slots.", needs="a saved slot"),
     ),
     (
         ContextMenuRow("settings", "Settings", "Open Settings over the saver."),
         ContextMenuRow("layout", "Edit Widget Layout",
-                       "Move and resize widgets on the saver. While editing, this is Save, Cancel and Reset instead."),
-        ContextMenuRow("pause", "Pause / Resume", "Pause the saver, or resume a paused one. P does the same."),
+                       "Move and resize widgets on the saver.", "While editing, this is Save, Cancel and Reset instead."),
+        ContextMenuRow("pause", "Pause / Resume", "Pause the saver, or resume a paused one.", "P does the same."),
     ),
     (
         ContextMenuRow("dimming", "Background Dimming", "Darken the picture behind your widgets."),
         ContextMenuRow("interaction", "Interaction Mode", "Keep widgets clickable without holding Ctrl."),
     ),
     (
-        ContextMenuRow("exit", "Exit Screensaver", "Close the saver. Esc still does."),
+        ContextMenuRow("exit", "Exit Screensaver", "Close the saver.", "Esc still does."),
     ),
 )
 

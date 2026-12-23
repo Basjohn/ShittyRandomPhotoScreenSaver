@@ -297,6 +297,7 @@ _SHARED_LABEL_STYLE_ROLES = (
     "SECTION_HEADING_STYLE_DISABLED",
     "INFO_LABEL_STYLE",
     "INFO_LABEL_EMPHASIS_STYLE",
+    "LIST_HEADING_STYLE",
     "ADV_HELPER_LABEL_STYLE",
     "INFO_LABEL_STYLE_DISABLED",
     "ACCESSIBILITY_TITLE_STYLE",
@@ -1709,6 +1710,20 @@ def _build_info_label_emphasis_style() -> str:
 
 INFO_LABEL_EMPHASIS_STYLE = _build_info_label_emphasis_style()
 
+
+def _build_list_heading_style() -> str:
+    """The small heading over a list of explanatory rows: the page heading's ink and face, a step over the rows."""
+    return (
+        f"color: {_theme_qss_color('text.primary')};"
+        "font-family: 'Jost', 'Segoe UI', 'Arial', 'Sans Serif';"
+        "font-weight: 700;"
+        "font-size: 13px;"
+        "letter-spacing: 0.8px;"
+    )
+
+
+LIST_HEADING_STYLE = _build_list_heading_style()
+
 def _build_adv_helper_label_style() -> str:
     return (
         f"color: {_theme_rgba('text.helper')};"
@@ -1892,6 +1907,7 @@ _THEME_STYLE_BUILDERS = {
     "SUBSECTION_DIVIDER_STYLE": _build_subsection_divider_style,
     "INFO_LABEL_STYLE": _build_info_label_style,
     "INFO_LABEL_EMPHASIS_STYLE": _build_info_label_emphasis_style,
+    "LIST_HEADING_STYLE": _build_list_heading_style,
     "ADV_HELPER_LABEL_STYLE": _build_adv_helper_label_style,
     "INFO_LABEL_STYLE_DISABLED": _build_info_label_style_disabled,
     "NAV_PILL_STYLE": _build_nav_pill_style,
