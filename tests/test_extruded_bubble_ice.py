@@ -171,18 +171,22 @@ def _parameters(**changes) -> dict:
     return {**{key: held[key] for key in keys if key in held}, **{_P + key: value for key, value in changes.items()}}
 
 
-def test_a_bubble_keeps_the_side_it_froze_on_while_it_passes_the_light_and_moving_the_light_moves_it():
+def _turned(sphere, ways=(), stream=(0.0, 1.0, 0.0), **changes):
+    """The way a bubble is turned from the light, as the renderer hands it to its frost."""
     from types import SimpleNamespace
 
     from rendering.native.extruded_bubble_values import _scene, away_from_light
 
+    read = {**_parameters(ice=True, light_fixed=True, **changes), "scene3d_detail": "High"}
+    return np.asarray(away_from_light(SimpleNamespace(bubbles=(*sphere, 1.0, 0.0, 7.0, -1.0), stream=stream, ice_ways=ways), _scene(read)["knobs"])[0], float)
+
+
+def test_a_bubble_keeps_the_side_it_froze_on_while_it_passes_the_light_and_moving_the_light_moves_it():
     stream, made = (0.0, 1.0, 0.0), clock.IceClock()
 
     def side(y, **changes):
-        rows = [(1.5, y, 0.5, 0.6, 7)]
-        ways, _joins = _shells(made, rows, stream=stream)
-        state = SimpleNamespace(bubbles=(1.5, y, 0.5, 0.6, 1.0, 0.0, 7.0, -1.0), stream=stream, ice_ways=ways)
-        return away_from_light(state, _scene(_parameters(ice=True, light_fixed=True, **changes))["knobs"])[0]
+        ways, _joins = _shells(made, [(1.5, y, 0.5, 0.6, 7)], stream=stream)
+        return _turned((1.5, y, 0.5, 0.6), ways, stream, **changes)
 
     right, left = [0.9, 1.0, 0.0, -0.9, -1.0, 0.0], [-0.9, 1.0, 0.0, 0.9, -1.0, 0.0]
     first = side(-6.0, light_direction=right)
@@ -303,19 +307,21 @@ def _disc(with_, without):
 def test_drawn_the_rime_grows_on_the_side_turned_from_the_light_and_never_past_it(drawn):
     """The half that faces the light stays clear however much there is; moving the light moves the frost."""
     lights = {"right": [1.0, 0.6, 0.0, -1.0, -0.6, 0.0], "left": [-1.0, 0.6, 0.0, 1.0, -0.6, 0.0]}
-    shown = lambda music, light: drawn(music, frost=(0.0, 1.0), light_type="Sunlit Surface", light_fixed=True, light_direction=lights[light])
-    none = drawn(0.0, None, frost=(0.0, 1.0), light_type="Sunlit Surface", light_fixed=True, light_direction=lights["right"])
+    sphere, scene = (0.0, 0.0, 6.0, 1.3), {"frost": (0.0, 1.0), "light_type": "Sunlit Surface", "light_fixed": True}
+    shown = lambda music, light: drawn(music, sphere=sphere, light_direction=lights[light], **scene)
     bare = {light: shown(0.0, light) for light in lights}
-    x, y, radius = _disc(bare["right"], none)
+    x, y, radius = _disc(bare["right"], drawn(0.0, None, light_direction=lights["right"], **scene))
     assert radius > 40
     inside = np.hypot(x, y) < 0.9
-    for light, way in (("right", 1.0), ("left", -1.0)):
-        toward = (way * x - 0.6 * y) / math.hypot(1.0, 0.6)                    # up the picture is less y
-        some = []
+    ball = np.stack([x, -y, np.sqrt(np.maximum(1.0 - x * x - y * y, 0.0))], -1)
+    sides = {light: _turned(sphere, light_direction=lights[light]) for light in lights}
+    assert sides["right"][0] < -0.2 < 0.2 < sides["left"][0]
+    for light, side in sides.items():
+        shade, some = ball @ side, []                                        # 1 where it is turned from the light, -1 where it faces it
         for music in (0.3, 0.5, 0.7, 1.0):
-            rime = shown(music, light).sum(-1) - bare[light].sum(-1) > 60
-            some.append(rime[inside & (toward < -0.2)].mean())
-            assert rime[inside & (toward > 0.35)].mean() < 0.03
+            rime = shown(music, light)[..., 0] - bare[light][..., 0] > 30       # what is white is rime, the threads of light are blue
+            some.append(rime[inside & (shade > 0.25)].mean())
+            assert rime[inside & (shade < -0.25)].mean() < 0.03
         assert some[0] < some[1] < some[2] and some[3] > 0.6
 
 
@@ -370,10 +376,10 @@ def test_drawn_nothing_that_was_frozen_is_lost_when_bubbles_meet(drawn):
 @pytest.mark.qt
 @pytest.mark.skipif(not (os.name == "nt" and _MODULE.is_dir()), reason="the native core module is not built here")
 def test_drawn_a_join_freezes_and_reaches_the_frozen_part_and_without_frost_there_is_none(drawn):
-    shells = ((-0.75, 0.2, 6.0, 1.0, 5), (0.55, 0.45, 6.0, 0.72, 6))
+    shells = ((-0.7, 0.0, 6.0, 1.0, 45), (0.65, 0.2, 6.0, 0.72, 68))                                      # they meet away from the first one's cap
     bare = drawn(0.0, shells=shells, joined=1.0, **_LIT)
     assert np.array_equal(bare, drawn(0.0, shells=shells, joined=0.0, **_LIT))                          # no frost, no collar
-    frozen = {joined: drawn(0.6, shells=shells, joined=joined, **_LIT).sum(-1) - bare.sum(-1) > 45 for joined in (0.0, 0.3, 1.0)}
+    frozen = {joined: drawn(0.5, shells=shells, joined=joined, **_LIT).sum(-1) - bare.sum(-1) > 45 for joined in (0.0, 0.3, 1.0)}
     grown = {joined: (frozen[joined] & ~frozen[0.0]).sum() for joined in (0.3, 1.0)}
     assert 40 < grown[0.3] < grown[1.0]
     # One piece of ice: from the middle of the collar every step to the cap goes over ice.

@@ -531,7 +531,7 @@ vec2 frostSwells(vec3 world, float salt) {
 // How far inside its cap a place lies (radians, under 0 outside it): bays and tongues, every bubble's its own, and never past
 // the middle, so that the half that faces the light stays clear.
 float frostReach(FrostOwn own, vec3 world) {
-    float inside = own.front - acos(clamp(dot(world, own.side), -1.0, 1.0)), half_ = asin(clamp(dot(world, own.away), -1.0, 1.0)) - 0.06, least = min(inside + 0.62, half_);
+    float inside = own.front - acos(clamp(dot(world, own.side), -1.0, 1.0)), half_ = asin(clamp(dot(world, own.away), -1.0, 1.0)) - 0.20, least = min(inside + 0.62, half_);
     if (least < -0.40) return least;
     vec2 swells = frostSwells(world, own.salt) - 0.5;
     inside += 0.86 * swells.x + 0.36 * swells.y;
