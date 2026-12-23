@@ -399,8 +399,8 @@ themes are the same before and after these three.
 - [~] Looked at in a dark, a light and two borderless themes, in a 1900 window, with every list open once, by Tab and by
   the names a screen reader says. What that found is in section 9 or, where it is older, in
   [SideDefects.md](SideDefects.md).
-- [~] Opening times, every page and pill opened for the first time, before and now in turns: all of them together
-  5114 ms before and 5066 ms now. The five longest (nine turns, medians): Feeds 709 and 702 ms, Steam 337 and 342 (best
-  turn 322 and 312), Gmail 282 and 225, Layout 264 and 262, Clocks 154 and 133. Media lies between 100 and 280 ms in
-  both states, because Settings builds another tab in the background meanwhile. The Studio's 98 pages: 3628 and 3795 ms,
-  no page above 85 (they now lay out the short panels and the two columns).
+- [~] Opening times, every page and pill opened for the first time, before and now in turns: all of them together 5114
+  ms before and 5066 ms now. The five longest (nine turns, medians): Feeds 709 and 702 ms, Steam 337 and 342 (best turn
+  322 and 312), Gmail 282 and 225, Layout 264 and 262, Clocks 154 and 133. Media lies between 100 and 280 ms in both
+  states, because Settings builds another tab in the background meanwhile. The Studio's 98 pages: 3628 and 3795 ms, so
+  about 2 ms more a page (the same share in two series; its cause was not looked for), and none above 85.
