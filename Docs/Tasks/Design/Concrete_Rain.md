@@ -218,6 +218,15 @@ offscreen tests beside it):**
   rate only at slanted edges. Two pixels tall or two by two visibly step the water
   (`.artifacts/evidence/visualizers/concrete_rain/vrs/20261222_4k/`). DLSS costs more and is softer, so the native
   size with VRS is the default, and VRS stays off under an upscaler.
+- **What is near and dry keeps its own pixels under VRS (24 Dec).** The pass two pixels wide reads the left pixel of
+  each pair of the kept street; thin bright lines on the alley's dumpster and bags became staircases (operator: "very
+  aliased"). It now says in its alpha how much of a dry place's own light ends in the picture, and the full-width pass
+  after it (`concrete_liquid.py`) gives each second pixel its own light for its neighbour's. Against the picture without
+  VRS: clearly different pixels 12 934 to 2 048 in the alley at 1080p, 30 131 to 25 022 at the corner (its wet ground).
+  Without VRS the corner is the same to the pixel. In the alley as well: the wet edges (`rimNear`) are gathered from the
+  pixels round them and held near white (`EDGE_MOST`), lid and bags gather past a pixel's own edges (`softAt`), and the
+  water on bag, lid and rim stands in longer, softer beads. 4K at rest: alley 1.81 to 1.93 ms, corner 2.06 to 2.09.
+  Test: `test_vrs_leaves_what_is_dry_and_near_its_own_light_pixel_by_pixel`.
 - **Measured again on 23 Dec** with the water's record of the music (`tools/labs/concrete_rain/cost.py`, 4K, VRS on, 90
   frames of rest and of the loudest passage, card held at 2745 to 2760 MHz, one or two other runs beside; main's
   figures by the same tool, back to back):

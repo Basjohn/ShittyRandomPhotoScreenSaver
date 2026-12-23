@@ -413,8 +413,23 @@ void kept(ivec2 at, vec4 skin, out vec4 street, out vec4 ra, out vec4 rb) {
     }
     street /= all; ra /= all; rb /= all;
 }
+const float EDGE_MOST = 0.5;      // the most light a wet edge gives
+// How much of a wet edge a pixel takes, and the edge's own pixel. An edge is the line of pixels that have something farther off
+// or turned away right above them: yes or no. Gathered from the eight round it as well, so that a slanting one climbs without steps
+// (shaded two pixels wide: from those two, those above and those below).
+float rimNear(ivec2 at, int one_, bool pair_, out ivec2 where) {
+    float all = 0.0, most = 0.0; ivec2 end = ivec2(u_street_size.xy) - 1; where = at;
+    for (int y = -1; y <= 1; ++y) for (int x = pair_ ? 0 : -1; x <= 1; ++x) {
+        ivec2 to = clamp(at + ivec2(x, y), ivec2(0), end); vec4 here = texelFetch(uSkin, to, 0), over = texelFetch(uSkin, max(to - ivec2(0, one_), ivec2(0)), 0); if (here.w > 30.0) continue;
+        float top_ = smoothstep(0.03, 0.10, over.w / here.w - 1.0), fold = smoothstep(0.10, 0.45, length(over.xy - here.xy)) * smoothstep(0.25, 0.70, sqrt(max(1.0 - dot(here.xy, here.xy), 0.0))); if (max(top_, fold) <= 0.0) continue;
+        vec2 takes = edgesAt(u_street_eye.xyz + viewRay((vec2(to) + 0.5 - 0.5 * u_street_size.xy) / u_street_size.x) * here.w);
+        float rim = max(takes.x * top_, takes.y * fold) * (pair_ || x == 0 ? 0.5 : 0.25) * (y == 0 ? 0.5 : 0.25); all += rim; if (rim > most) { most = rim; where = to; }
+    }
+    return 1.6 * all;
+}
 void main() {
-    vec2 size = u_street_size.xy, uv = shownAt(v_uv); ivec2 at = ivec2(uv * size); vec2 px = (uv * size - 0.5 * size) / size.x, shape = vec2(1.0, size.x / size.y);
+    vec2 size = u_street_size.xy, uv = shownAt(v_uv); bool pair_ = dFdx(v_uv.x) * size.x > 1.5;      // shaded two pixels wide: the left one's place is read, and the pass after it gives the right one its own light (concrete_liquid)
+    ivec2 at = ivec2(uv * size - vec2(pair_ ? 0.25 : 0.0, 0.0)); vec2 px = (uv * size - 0.5 * size) / size.x, shape = vec2(1.0, size.x / size.y);
     vec4 skin = texelFetch(uSkin, at, 0), street, reachA, reachB; ivec2 from = at; float between = 0.0;
     if (skin.w > 10.0) {      // so much falling water between: what is far bends and swims behind it
         vec2 bend = swims(vec2(at), skin);
@@ -422,6 +437,7 @@ void main() {
         if (min(other.w, beside) > 10.0) { from = clamp(to, ivec2(0), most - 1); skin = other; } else between = 0.0;
     }
     vec4 done = texelFetch(uProgress, ivec2(0), 0); kept(from, skin, street, reachA, reachB); street.rgb *= panes(skin);
+    float whole_own = pair_ && street.a <= 0.0 && skin.w < 16.0 ? panes(skin) * smoothstep(4.0, FULL, worthOf(texelFetch(uStreet, at, 0).a)) : 0.0;      // how much of a dry place's own light ends in the picture
     if (skin.w > 16.0) {      // wet air smears what is far, the more the farther, drawn down as the rain falls; only a lamp's own core comes through
         float sc = size.x / 2560.0, wide = sc * SMEAR * (3.9 * smoothstep(15.0, 23.0, skin.w) + 3.0 * smoothstep(30.0, 50.0, skin.w) + 8.0 * smoothstep(42.0, 90.0, skin.w)); float all = 1.0, few = 1.0, still_ = skin.w > 58.0 ? 57.0 : 0.93 * skin.w; ivec2 most = ivec2(size) - 1;
         #define NEAR(to) min(least(textureGather(uSkin, vec2(to) / whole_, 3)), least(textureGather(uSkin, (vec2(to) + 1.0) / whole_, 3)))
@@ -438,7 +454,7 @@ void main() {
     vec3 aired = vec3(0.0), airs = vec3(0.0); { vec3 v_ = viewRay(px); float held_ = airHeld(v_, skin.w); for (int i = 0; i < 5; ++i) { vec3 one = LAMP[i].light * airOf(i, u_street_eye.xyz, v_, skin.w) * held_ * AIR_TINT; aired += one; airs += one * LEVEL(i); } }
     vec3 share = min(aired, c) / max(aired, vec3(1e-9)); c -= share * aired;
 #endif
-    if (skin.w < 119.0) c *= breath(u_street_eye.xyz + viewRay(px) * skin.w, vec3(skin.x, sqrt(max(1.0 - dot(skin.xy, skin.xy), 0.0)), skin.y), reachA, reachB);
+    if (skin.w < 119.0) { vec3 breath_ = breath(u_street_eye.xyz + viewRay(px) * skin.w, vec3(skin.x, sqrt(max(1.0 - dot(skin.xy, skin.xy), 0.0)), skin.y), reachA, reachB); c *= breath_; whole_own *= dot(breath_, vec3(1.0 / 3.0)) * (1.0 - own_glass_); }
 #ifdef AIR_OWN
     c += share * airs;
 #endif
@@ -500,13 +516,14 @@ void main() {
             float bead = smoothstep(0.35, 0.75, vnoise(p.xz * 31.0 + 0.4 * u_water.x)); c += (lit * 0.45 + vec3(0.010, 0.012, 0.013)) * exp(-pow((p.y - line_) / max(0.0035, soft), 2.0)) * (0.06 + 0.94 * bead) * smoothstep(0.002, 0.012, up.x) * (STANDING > 0.0 ? 0.25 : 1.0) * smoothstep(0.0, 1.5 * soft, up.x); }
     }
     if (RIMS > 0.0 && skin.w < 30.0) {      // wet edges: only an upper one, only where it looks to a lamp, and in beads; and the bright line of rain breaking where a thing stands in the water
-        int one_ = max(1, int(round(size.y / 1080.0))); vec4 over = texelFetch(uSkin, max(at - ivec2(0, one_), ivec2(0)), 0); vec3 v = viewRay(px), p = u_street_eye.xyz + v * skin.w;
+        int one_ = max(1, int(round(size.y / 1080.0))); vec3 v = viewRay(px), p = u_street_eye.xyz + v * skin.w;
         if (street.a <= 0.0) {
-            float ny = sqrt(max(1.0 - dot(skin.xy, skin.xy), 0.0)), top_ = smoothstep(0.03, 0.10, over.w / skin.w - 1.0), fold = smoothstep(0.10, 0.45, length(over.xy - skin.xy)) * smoothstep(0.25, 0.70, ny); vec2 takes = edgesAt(p); float rim = max(takes.x * top_, takes.y * fold);
-            if (rim > 0.0) { vec3 n = normalize(vec3(skin.x, max(ny, 0.0) + 0.7, skin.y)), sum = vec3(0.024, 0.033, 0.039);
+            float ny = sqrt(max(1.0 - dot(skin.xy, skin.xy), 0.0)); vec2 takes = edgesAt(p); ivec2 where; float rim = rimNear(at, one_, pair_, where);
+            if (rim > 0.0) { vec4 edge_ = texelFetch(uSkin, where, 0), reachA = texelFetch(uReachA, where, 0); vec3 v = viewRay(px + vec2(where - at) / size.x), p = u_street_eye.xyz + v * edge_.w;
+                vec3 n = normalize(vec3(edge_.x, sqrt(max(1.0 - dot(edge_.xy, edge_.xy), 0.0)) + 0.7, edge_.y)), sum = vec3(0.024, 0.033, 0.039);
                 for (int i = 0; i < 4; ++i) { vec3 to = LAMP[i].at - p; float d = length(to); to /= d; sum += LIT(i) * PI * pow(LAMP[i].size / d, 2.0) * pow(max(dot(n, normalize(to - v)), 0.0), 3.0) * max(dot(n, to), 0.0) * max(reachA[i], 0.10); }
                 vec3 q = beadsAlong(p) * mix(46.0, 20.0, smoothstep(5.0, 20.0, skin.w)); float many = smoothstep(0.42, 0.66, vnoise3(p * 2.9 + 7.0)), bead = pow(vnoise3(q + vec3(0.0, 0.3 * u_water.x, 0.0)), 5.0) * 9.0 * many + 1.15 * pow(vnoise3(q * 1.5 + vec3(0.0, 2.6 * u_clock.x, 0.0)), 5.0) * u_water.y;
-                c += RIMS * rim * bead * min(sum, vec3(0.40)) * smoothstep(26.0, 10.0, skin.w); }
+                vec3 shines = RIMS * bead * min(sum, vec3(0.40)); shines *= min(1.0, EDGE_MOST / max(max(shines.r, max(shines.g, shines.b)), 1e-4)); c += rim * shines * smoothstep(26.0, 10.0, edge_.w); }      // held near white: past it a slanting line has no greys left to climb by
             if (STANDING > 0.0 && ny < 0.5 && skin.w < 24.0 && p.x > -4.12 && length(p.xz - vec2(2.79, 7.42)) > 0.30) c += (min(lampsAt(p, v, reachA, reachB), vec3(0.22)) + vec3(0.010, 0.016, 0.019)) * (abs(p.x + 4.1) < 0.12 && skin.w < 12.0 && abs(v.x) > 0.02 ? 0.18 : 0.0) * trickles(u_street_eye.xyz + v * ((-4.1 - u_street_eye.x) / min(v.x, -0.02)), vec3(skin.x, ny, skin.y), skin.w / size.x / u_street_eye.w) * (0.35 + 0.65 * u_clock.w) * smoothstep(24.0, 9.0, skin.w);
             if (ny > 0.75 && skin.w < 16.0 && p.y > 0.3 && takes.x > 0.05) c += min(lampsAt(p, v, reachA, reachB), vec3(0.5)) * sparks(vec2(at), skin.w, u_water.y, 1.0) * 1.1;      // rain bursting on every flat top
         } else {
@@ -525,7 +542,7 @@ void main() {
     }
     float away = min(skin.w, 60.0), haze = u_water.w; vec3 hangs = air(u_street_eye.xyz, viewRay(px), away);      // rain in the air: what is far pales, and every lamp has its glow in it
     if (haze > 0.0) {
-        c = c * exp(-0.010 * u_pour.w * away) + hangs * 0.75 * haze * vec3(1.0, 1.0, 0.9);
+        float thins = exp(-0.010 * u_pour.w * away); whole_own *= thins; c = c * thins + hangs * 0.75 * haze * vec3(1.0, 1.0, 0.9);
     }
     { vec3 v = viewRay(px), o = u_street_eye.xyz, cones = shafts(o, v, skin.w) * 1.9, lit = hangs * 0.26 * VEIL + cones; float grey = dot(lit, vec3(0.33)), cone_ = smoothstep(0.30, 0.72, dot(cones, vec3(1.0)) / max(dot(lit, vec3(1.0)), 1e-5)) * smoothstep(0.012, 0.060, grey);
         rain = vec4(1.05 * mix(lit * vec3(1.0, 1.12, 1.5), grey * vec3(0.93, 1.0, 1.07), mix(0.97, 0.22, cone_)) + VEIL * (vec3(0.0006, 0.0007, 0.0008) + vec3(0.0024, 0.0025, 0.0025) * smoothstep(9.0, 3.0, skin.w)) + min(c, vec3(0.6)) * 0.30 + (STANDING > 0.0 ? vec3(0.0070, 0.0093, 0.0108) * smoothstep(34.0, 60.0, skin.w) : vec3(0.0)), 1.0);      // what a falling streak shows here (FALL_GLSL)
@@ -534,7 +551,7 @@ void main() {
         float t = min(skin.w, 9.0); vec3 p = o + v * t; vec2 q = p.xz * 0.55 + vec2(0.10, 0.03) * u_water.x; float bank = smoothstep(0.30, 0.75, 0.6 * vnoise3(vec3(q, 0.10 * u_water.x + p.y * 0.8)) + 0.4 * vnoise3(vec3(q * 2.6 + 7.0, 0.17 * u_water.x + p.y * 1.9)));
         c += GREY * mix(vec3(0.0110, 0.0108, 0.0100), vec3(0.0085, 0.0135, 0.0170), smoothstep(-0.25, 0.35, px.x)) * (0.12 + 0.95 * bank) * exp(-1.1 * max(p.y, 0.0)) * (1.0 - exp(-0.22 * t)) * (0.35 + 0.65 * u_clock.w) * smoothstep(0.0, 0.3, haze + 0.15) * smoothstep(60.0, 9.0, skin.w); }
     c += steam(u_street_eye.xyz, viewRay(px), min(skin.w, 60.0), vec2(at));
-    float in_ = smoothstep(0.0, 1.0, done.w); colour = vec4(c * in_, 1.0); rain *= in_;      // the first picture of all fades in; no other ever goes
+    float in_ = smoothstep(0.0, 1.0, done.w); colour = vec4(c * in_, 1.0 - whole_own * in_); rain *= in_;      // the first picture of all fades in; no other ever goes
 DEPTH}
 """).replace("DEPTH}", "    colour.rgb = max(colour.rgb, vec3(0.0)); { float top = max(colour.r, max(colour.g, colour.b)); colour.rgb *= min(1.0, 60.0 / max(top, 60.0)); }      // a glint past what the image holds is no number to an upscaler: a black speck\n    gl_FragDepth = depthOf(skin.w * dot(viewRay(px), viewRay(vec2(0.0))));\n}" if small else "}")
 

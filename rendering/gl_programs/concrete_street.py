@@ -573,6 +573,7 @@ float wetHere(int id, vec3 p, vec3 n) {      // a kerbstone's worn edge shines i
     return id == KERB ? 1.0 - smoothstep(0.35, 0.60, n.y) * smoothstep(0.97, 0.88, n.y) * (0.97 - 0.75 * smoothstep(0.52, 0.78, vnoise3(p * vec3(46.0, 70.0, 46.0)))) : 1.0;
 }
 float glossOf(int id) { return id == HOUSE ? 0.22 : 1.0; }      // plaster drinks its water: no lacquer on the wall under the lamp
+float softAt(vec3 p) { return 0.0; }      // how far past its own edges a pixel gathers there (concrete_alley)
 float throwsAt(int i, int id, vec3 w) { return i == 5 || i == 7 ? 1.0 : i == 0 && id == HOUSE ? 0.16 * smoothstep(-0.30, 0.24, w.y) * mix(1.0, 0.30, smoothstep(0.35, 0.80, w.y)) : shade(w.y); }
 float startsPast(int id, vec3 p) { return id == WALL && p.z > 3.5 ? 1.2 : 0.0; }      // the near post draws no ruled line on the pier
 vec3 lampOn(int i, int id, vec3 p, float far, vec3 add) {
@@ -728,6 +729,9 @@ void main() {
     } else if (at.y >= first + int(u_street_plan.y) || any(greaterThanEqual(at, size))) return;
     gSeed = mixed(uvec3(at, nth)).x; gTurn = (nth + int(mixed(uvec3(at, 5)).x & 3u)) & 3;
     vec2 in_ = vec2(rnd(), rnd()); if (turn == 0) in_ = vec2(0.5);      // the first sample is the pixel's middle: what the water lies on
+    else if (!gSmall) {      // a bright line as thin as a pixel climbs in steps while each pixel gathers inside its own edges only
+        float soft = softAt(u_street_eye.xyz + viewRay((vec2(at) + 0.5 - 0.5 * vec2(size)) / float(size.x)) * imageLoad(uSkin, at).w); if (soft > 0.0) in_ = 0.5 + soft * (in_ + vec2(rnd(), rnd()) - 1.0);
+    }
     vec2 px = gSmall ? ((vec2(at) + 0.5) / low - 0.5) * vec2(1.0, float(size.y) / float(size.x)) : (vec2(at) + in_ - 0.5 * vec2(size)) / float(size.x);
     vec3 v = viewRay(px), side = normalize(cross(vec3(0, 1, 0), v)), over = cross(v, side);
     vec3 own = h3(ivec3(at, 17)); float r = turn == 0 ? 0.0 : sqrt(fract(own.x + float(turn) * 0.7548777)) * 0.0035, q = fract(own.y + float(turn) * 0.5698403) * 2.0 * PI; vec3 off = side * r * cos(q) + over * r * sin(q);      // the lens, sharp at the kerb
