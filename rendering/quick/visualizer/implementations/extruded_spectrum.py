@@ -114,7 +114,7 @@ def extruded_scene(frame, memo: SimpleNamespace):
     if key != memo.fit_key:
         if expanded:
             scale, floor, memo.xoffset = extruded_fullscreen_fit(
-                0.5 * layout.bar_span / height, depth, tilt, reflection, content_width / height, turn)
+                0.5 * layout.bar_span / height, depth, tilt, reflection, content_width / height, turn, shadow)
             memo.fit, memo.shadow = (scale, floor), shadow
         else:
             view = (0.5 * layout.bar_span / height, depth, tilt, reflection, content_width / height, turn, overflow)

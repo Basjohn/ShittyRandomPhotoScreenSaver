@@ -126,10 +126,14 @@ order:
   from behind with the shadow running toward the viewer. Only the test picture cut it: with Allow Overflow its target
   holds all of it up to the window's edge. Kept to the card it is shortened to what fits, and the row gives up 15 % of
   its size at most (from behind it had shrunk to a strip). *Turned round, 23 Dec* (operator: "the Extruded shadow should
-  be behind the bars not facing us/users"): it lies on the far side of the row from every view, in plain perspective and
-  shorter than the bars are high; going round, it draws in to nothing where the view looks along the row and grows out
-  on the other side. Preset 5 is seen from high up and a little from the side, with fewer bars and no mirror image. On a
-  nearly black wallpaper it hardly shows. Pictures: `extruded_spectrum/cast_shadow/20261223_far_side/`.
+  be behind the bars not facing us/users"): it lies on the far side of the row from every view, in plain perspective;
+  going round, it draws in to nothing where the view looks along the row and grows out on the other side. Preset 5 is
+  seen from high up and a little from the side, with fewer bars and no mirror image. On a nearly black wallpaper it
+  hardly shows. Pictures: `extruded_spectrum/cast_shadow/20261223_far_side/`. *The bars' own shape, 23 Dec* (the lead:
+  it read as soot; the operator: "half the length they should be"): twice as long (Nearby 1.0, Distant 1.9 bar heights),
+  its end firm enough to read each bar's height in it, the gaps between neighbours closed soon behind the foot. The
+  expanded view steps back until it holds the whole shadow. Pictures:
+  `extruded_spectrum/cast_shadow/20261223_bars_shape/`.
 
 Added by the lead on 22 Dec from the Visual Auditor's findings, low priority, after the boxes above:
 

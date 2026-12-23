@@ -1471,7 +1471,7 @@ _EXTRUDED_SPECTRUM = ModeSettings(
         Toggle('extruded_spectrum_shadow_enabled', 'Cast Shadow:', 'The bars throw a shadow on the floor behind them',
                "A flat shadow on the far side of the bars, from the foot of each straight away from you, longer the higher the bar stands at that moment. Tilt the view to see more of it.", bucket="effects", availability=("core.settings.visualizer_mode_registry:EXTRUDED_CAST_SHADOW_AVAILABLE", "Cast shadows are not available.")),
         Choice("extruded_spectrum_shadow_reach", "Shadow Reach:", ("Nearby", "Distant"),
-               "How long it lies: Nearby keeps it close to the bars, Distant makes it nearly as long as the bars are high.",
+               "How long it lies: Nearby makes it as long as the bars are high, Distant nearly twice as long.",
                bucket="effects", compact=False, when=("extruded_spectrum_shadow_enabled", True), availability=("core.settings.visualizer_mode_registry:EXTRUDED_CAST_SHADOW_AVAILABLE", "Cast shadows are not available.")),
         Slider('extruded_spectrum_shadow_strength', 'Shadow Strength:', 0.0, 1.0,
                'How dark the cast shadow is.', bucket='effects', when=("extruded_spectrum_shadow_enabled", True), availability=("core.settings.visualizer_mode_registry:EXTRUDED_CAST_SHADOW_AVAILABLE", "Cast shadows are not available.")),

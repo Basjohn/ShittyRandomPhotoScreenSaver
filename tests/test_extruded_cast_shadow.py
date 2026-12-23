@@ -9,8 +9,8 @@ import pytest
 
 from rendering.gl_programs.extruded_spectrum_program import (
     EXTRUDED_CEILING, EXTRUDED_MAX_TILT, EXTRUDED_MAX_TURN, EXTRUDED_SHADOW_LENGTHS,
-    extruded_fit, extruded_footprint, extruded_height, extruded_project, extruded_reach, extruded_shadow_corners,
-    extruded_shadow_kept, extruded_shadow_length)
+    extruded_fit, extruded_footprint, extruded_fullscreen_fit, extruded_height, extruded_project, extruded_reach,
+    extruded_shadow_corners, extruded_shadow_kept, extruded_shadow_length)
 from tests.test_qtquick_extruded_spectrum import H, W, _snapshot, _with_bar_alpha
 
 _VIEWS = [(tilt * EXTRUDED_MAX_TILT, turn * EXTRUDED_MAX_TURN)
@@ -57,14 +57,14 @@ def test_it_lies_on_the_far_side_of_the_row_from_every_view(tilt, reach):
 def test_it_changes_sides_without_a_jump_and_lies_longest_square_on():
     turns = np.linspace(-1.0, 1.0, 1441)                             # a quarter of a degree a step
     lengths = np.array([_length(turn) for turn in turns])
-    assert np.abs(np.diff(lengths)).max() < 0.01
+    assert np.abs(np.diff(lengths)).max() < 0.01 * np.abs(lengths).max()
     assert lengths.max() == _length(0.0) and lengths.min() == _length(1.0) == -_length(0.0)
     assert np.sum(np.diff(np.sign(lengths[np.abs(lengths) > 1e-9])) != 0) == 2          # once a side, along the row
     assert all(abs(_length(turn, "Nearby")) < abs(_length(turn)) for turn in (0.0, 0.2, 0.7, 1.0))
 
 
-@pytest.mark.parametrize("tilt", (0.0, 0.2222, 0.35, 0.45))
-def test_up_to_a_middling_tilt_it_stays_below_its_bars_top_in_the_picture(tilt):
+@pytest.mark.parametrize("tilt", (0.0, 0.1, 0.2222, 0.3))
+def test_from_a_low_view_it_stays_below_its_bars_top_in_the_picture(tilt):
     """Longer, it stood over the picture above the bars as dark beams (23 Dec 2026)."""
     depth = 0.1
     for turn, height in itertools.product((0.0, 0.1, -0.1, 0.9, 1.0), (0.2, 0.5, 0.95)):
@@ -152,17 +152,79 @@ def test_its_pixels_lie_behind_the_bars_no_darker_than_asked_and_longer_when_dis
     assert (along > 0.1).sum() < 0.1 * min((front > 0.1).sum(), (back > 0.1).sum())
 
 
+def _from_above(levels):
+    """The shade seen from straight above, bars at ``levels`` (repeated along the row): (rows from the foot outward,
+    columns), with the columns of every bar's middle and of every gap's. Low bars: the picture has to hold it all."""
+    from dataclasses import replace
+
+    def shot_of(**parameters):
+        shot = _snapshot(**parameters)
+        logical, state = shot.logical, shot.logical.mode_state
+        bars = tuple(levels[index % len(levels)] for index in range(len(logical.common.bars)))
+        return replace(shot, logical=replace(logical, common=replace(logical.common, bars=bars),
+                                             mode_state=replace(state, peaks=bars)))
+
+    shade = _shade(shot_of, extruded_spectrum_tilt=1.0, extruded_spectrum_turn=0.0, extruded_spectrum_shadow_strength=1.0,
+                   extruded_spectrum_shadow_reach="Nearby", extruded_spectrum_depth=0.25)
+    rows, columns = (np.flatnonzero((shade > 0.3).any(axis=axis)) for axis in (1, 0))
+    count = len(_snapshot().logical.common.bars)
+    step = (columns.max() + 1 - columns.min()) / count
+    middles = (columns.min() + step * (np.arange(count) + 0.5)).astype(int)
+    gaps = np.round(columns.min() + step * np.arange(1, count)).astype(int)
+    return shade[rows.max()::-1], len(rows), middles, gaps
+
+
+def test_the_expanded_view_steps_back_to_hold_all_of_it_and_only_where_it_stands_out():
+    """23 Dec 2026: enlarged as without it, a loud frame's shadow ran out of the top of the picture."""
+    aspect = 16 / 9
+    row = (0.49 * aspect, 0.03)
+
+    def fit(tilt, turn, shadow, reflection=0.0):
+        angles = tilt * EXTRUDED_MAX_TILT, turn * EXTRUDED_MAX_TURN
+        scale, floor, across = extruded_fullscreen_fit(*row, angles[0], reflection, aspect, angles[1], shadow)
+        reach = extruded_reach((0.0, 0.0, aspect, 1.0), 0.5 * aspect + across, *row, *angles, (scale, floor), 0.0, shadow)
+        return (scale, floor, across), reach
+
+    for tilt, turn in ((0.55, 0.07), (0.7, -0.3), (0.6, 0.9), (1.0, 0.0)):
+        for reflection in (0.0, 0.8):
+            _fit, (left, top, right, bottom) = fit(tilt, turn, _length(turn), reflection)
+            assert top > -0.02 and left > -0.02 and right < aspect + 0.02 and (reflection or bottom < 1.02)
+    for tilt in (0.0, 0.2222):
+        assert fit(tilt, 0.0, _length(0.0))[0] == fit(tilt, 0.0, 0.0)[0]      # hidden behind the bars: as ever
+    for views in ([(tilt / 1000, 0.07) for tilt in range(1001)], [(0.5, turn / 1000) for turn in range(-1000, 1001)]):
+        scales = np.array([fit(tilt, turn, _length(turn))[0][0] for tilt, turn in views])
+        assert np.abs(np.diff(scales)).max() < 0.03                  # and a turning hand sees no jump
+
+
 @pytest.mark.qt
-def test_its_edge_is_sharp_at_the_foot_and_soft_far_from_it(qt_app):
-    """Seen from straight above: how steeply the shade falls off across the side of a strip, a pixel, near the foot and
-    half way out."""
-    shade = _shade(extruded_spectrum_tilt=1.0, extruded_spectrum_turn=0.0, extruded_spectrum_shadow_strength=1.0,
-                   extruded_spectrum_shadow_reach="Distant", extruded_spectrum_depth=0.25)
-    rows = np.flatnonzero((shade > 0.3).any(axis=1))
-    foot, tip = rows.max(), rows.min()
-    assert tip < foot - 60                                           # straight up the picture, away from the bars
-    steep = [float(np.abs(np.diff(shade[row])).max() / shade[row].max()) for row in (foot - 6, (foot + tip) // 2)]
-    assert steep[0] > 0.4 and steep[1] < 0.5 * steep[0], steep
+def test_the_gaps_between_its_bars_close_soon_behind_the_foot(qt_app):
+    """23 Dec 2026: they ran on through the whole shadow as pale streaks, like rays of light."""
+    shade, length, middles, gaps = _from_above((0.3,))
+    inside = shade[:, middles[0]:middles[-1]]
+    foot = np.array([row.min() for row in inside[2:6]])
+    assert foot.min() < 0.7 * inside[2:6].max()                      # at the foot every bar's own strip is seen
+    for row in inside[int(0.25 * length):int(0.9 * length)]:
+        assert row.min() > 0.96 * row.max()                          # past a fifth of the way it is even dark
+
+
+@pytest.mark.qt
+def test_a_missing_bar_leaves_its_hole_and_each_bars_own_height_is_read_in_its_end(qt_app):
+    shade, length, middles, _gaps = _from_above((0.3, 0.3, 0.0, 0.3, 0.22))
+    middle = shade[length // 2]
+    assert middle[middles[2]] < 0.05 and middle[middles[1]] > 0.8
+    ends = [int(np.flatnonzero(shade[:, column] > 0.4).max()) for column in middles[:5] if column != middles[2]]
+    assert abs(ends[0] - ends[1]) <= 1 and ends[3] < 0.9 * ends[2]   # a lower bar's ends clearly sooner
+    # Its end is firm: from nine tenths of its darkness to one tenth within a twentieth of its length.
+    along = shade[:, middles[0]] / shade[int(0.9 * ends[0]), middles[0]]
+    fall = np.flatnonzero((along < 0.9) & (along > 0.1) & (np.arange(len(along)) > 0.8 * ends[0]))
+    assert 1 <= len(fall) <= 0.05 * ends[0] + 1
+
+
+@pytest.mark.qt
+def test_its_edge_is_sharp_at_the_foot_and_softens_on_the_way(qt_app):
+    shade, length, middles, _gaps = _from_above((0.3, 0.0))
+    steep = [float(np.abs(np.diff(shade[row])).max() / shade[row].max()) for row in (4, int(0.45 * length), int(0.9 * length))]
+    assert steep[0] > steep[1] > steep[2] and steep[0] > 0.4 and steep[2] < 0.6 * steep[0], steep
 
 
 @pytest.mark.qt
@@ -191,7 +253,7 @@ def test_a_ghost_casts_a_lighter_shadow_past_its_bars(qt_app):
 def test_it_and_the_mirror_image_do_not_cross(qt_app, turn):
     """The mirror image comes toward the viewer and the shadow goes away: a glossy floor takes nothing from it."""
     view = dict(extruded_spectrum_tilt=0.75, extruded_spectrum_turn=turn, extruded_spectrum_shadow_strength=_STRENGTH,
-                extruded_spectrum_shadow_reach="Distant")
+                extruded_spectrum_shadow_reach="Nearby")
     plain, glossy = _shade(**view), _shade(**{**view, "extruded_spectrum_reflection": 1.0})
     deep = [int((shade > 0.5).sum()) for shade in (plain, glossy)]
     assert deep[0] > 500 and deep[1] > 0.8 * deep[0], deep
