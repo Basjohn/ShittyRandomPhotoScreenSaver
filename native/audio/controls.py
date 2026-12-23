@@ -3,7 +3,11 @@
 ``controls.json`` names pieces of code and, for each, a test that must notice when it is gone. Each is taken out of a copy
 of the sources, the copy is compiled, and the test has to fail; then the piece goes back in.
 
-    python native/audio/controls.py --work DIR --libraries DIR --json FILE [--only WORD]
+    python native/audio/controls.py --work DIR --libraries DIR --json FILE [--only WORD] [--part 2/4]
+    python native/audio/controls.py --merge FILE... --json FILE
+
+That takes seconds for each, so several machines share the table: part 2/4 is every fourth one from the second on. Their
+reports become one list again, which is only good if every control of the table is in exactly one of them and was caught.
 """
 from __future__ import annotations
 
@@ -19,6 +23,7 @@ SOURCE = Path(__file__).resolve().parent
 if str(SOURCE) not in sys.path:
     sys.path.insert(0, str(SOURCE))
 
+import libraries  # noqa: E402
 from build import Tools  # noqa: E402
 
 TABLE = SOURCE / "controls.json"
@@ -39,6 +44,39 @@ def problems(table: list[dict], source: Path = SOURCE) -> list[str]:
     return found + [f"{name}: named twice" for name in sorted(set(names)) if names.count(name) > 1]
 
 
+def share(table: list[dict], which: int, of: int) -> list[dict]:
+    """Neighbours cost much the same, so every machine gets some of each."""
+    return table[which - 1::of]
+
+
+def merged(table: list[dict], reports: list[dict]) -> tuple[dict, list[str]]:
+    """One list out of the parts' reports, in the table's order, and what is wrong with it."""
+    said = [(name, result) for report in reports for name, result in report["controls"].items()]
+    names, wrong = [name for name, _result in said], []
+    wanted = [entry["name"] for entry in table]
+    wrong += [f"{name}: nobody has tried it" for name in wanted if name not in names]
+    wrong += [f"{name}: tried {names.count(name)} times" for name in sorted(set(names)) if names.count(name) > 1]
+    wrong += [f"{name}: it is not in the table" for name in sorted(set(names) - set(wanted))]
+    wrong += [f"{name}: not caught" for name, result in said if result["caught"] is not True]
+    results = dict(said)
+    return {"ok": not wrong, "parts": len(reports), "controls": {name: results[name] for name in wanted if name in results}}, wrong
+
+
+def merge(files: list[Path], out: Path) -> int:
+    report, wrong = merged(json.loads(TABLE.read_text(encoding="utf-8")),
+                           [json.loads(file.read_text(encoding="utf-8")) for file in files])
+    out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    print("\n".join(wrong) or f"all {len(report['controls'])} caught, in {len(files)} parts")
+    return 1 if wrong else 0
+
+
+def part_of(text: str) -> tuple[int, int]:
+    which, _slash, of = text.partition("/")
+    if not (which.isdecimal() and of.isdecimal() and 1 <= int(which) <= int(of)):
+        raise argparse.ArgumentTypeError(f"{text} is no part like 2/4")
+    return int(which), int(of)
+
+
 def run_test(program: Path, test: str, scratch: Path) -> tuple[int, str]:
     done = subprocess.run([str(program), "--only", test, "--scratch", str(scratch)], capture_output=True, text=True,
                           errors="replace")
@@ -47,13 +85,19 @@ def run_test(program: Path, test: str, scratch: Path) -> tuple[int, str]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--work", type=Path, required=True)
-    parser.add_argument("--libraries", type=Path, required=True)
+    parser.add_argument("--work", type=Path)
+    parser.add_argument("--libraries", type=Path, help="where the built libraries are or go")
     parser.add_argument("--json", type=Path, required=True)
     parser.add_argument("--only", default="", help="controls whose name or test contains this")
+    parser.add_argument("--part", type=part_of, default=(1, 1), metavar="2/4")
+    parser.add_argument("--merge", type=Path, nargs="+", metavar="FILE", help="the reports of all parts")
     args = parser.parse_args()
-    table = [entry for entry in json.loads(TABLE.read_text(encoding="utf-8"))
-             if args.only in entry["name"] or args.only in entry["test"]]
+    if args.merge:
+        return merge(args.merge, args.json)
+    if not args.work or not args.libraries:
+        parser.error("--work and --libraries are needed")
+    table = share([entry for entry in json.loads(TABLE.read_text(encoding="utf-8"))
+                   if args.only in entry["name"] or args.only in entry["test"]], *args.part)
     wrong = problems(table)
     if wrong or not table:
         print("\n".join(wrong) or "no control is asked for", file=sys.stderr)
@@ -62,9 +106,11 @@ def main() -> int:
     copy, build = args.work.resolve() / "source", args.work.resolve() / "build"
     shutil.rmtree(args.work, ignore_errors=True)
     shutil.copytree(SOURCE, copy)
-    tools = Tools()
+    tools, prefix = Tools(), args.libraries.resolve()
+    if libraries.prepare(prefix, prefix.with_name(prefix.name + "_work"), tools.run, tools.generator):
+        return 1
     compile_it = ["cmake", "--build", str(build), "--target", PROGRAM]
-    tools.configure(copy, build, args.libraries.resolve())
+    tools.configure(copy, build, prefix)
     tools.run(compile_it)
     program = build / (PROGRAM + (".exe" if os.name == "nt" else ""))
 

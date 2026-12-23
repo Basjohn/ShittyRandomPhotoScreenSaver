@@ -1052,8 +1052,8 @@
   {
     "name": "volume: it moves without steps",
     "file": "src/engine/render.cpp",
-    "code": "fade_.level(position + i) * level_.next(volume);",
-    "without": "fade_.level(position + i) * volume;",
+    "code": "fade_.level(position + i) * std::min(level_.next(volume)",
+    "without": "fade_.level(position + i) * std::min(volume",
     "test": "moving_the_volume_adds_nothing_to_the_sound"
   },
   {

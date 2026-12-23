@@ -403,8 +403,12 @@ python tools/github_remote_build.py run --target audio_module --target audio_mod
 - **The outside libraries** are listed with address and hash in `native/audio/libraries.json`; `libraries.py` fetches,
   checks and compiles them on the runner, and a cache keeps the result.
 - **Every build runs the core's own tests** (`native/audio/tests`), on both systems. Linux then runs them again under a
-  memory checker with many more broken files, and takes the code of every control out in turn
-  (`native/audio/controls.json`): the named test must fail. No output device is opened anywhere.
+  memory checker with many more broken files. No output device is opened anywhere.
+- **Four more Linux machines prove beside it that the tests can fail:** the code of every control
+  (`native/audio/controls.json`) is taken out in turn, and the named test must fail. Each machine takes every fourth
+  one; more of them are more numbers in the workflow's `matrix`. The last job, `finish`, makes one list of their
+  reports (`controls.py --merge`), refuses it unless every control was tried on exactly one machine and caught, and puts
+  the artifact and its manifest together.
 - **Beside it the test player's module is built,** `_srpss_audio_listener` for `tools/smp_player.py`, from the same
   object files with a CMake switch only this workflow sets. In it alone a listener's press on Play opens a device. The
   check loads it too, lets it play into memory, and sees that without a press it opens nothing. A build without it, or
