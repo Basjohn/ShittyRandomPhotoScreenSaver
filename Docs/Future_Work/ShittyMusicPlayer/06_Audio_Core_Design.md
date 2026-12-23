@@ -200,9 +200,9 @@ refused by its name.
 
 ### A song of several parts
 
-Some files go on at another rate, with other channels or with another recording: FLAC from a radio stream, MP3 files put
-together, chained Ogg. That is no damage. Built `[~]`, on [the road that joins two songs](#from-one-track-to-the-next)
-and with no other.
+Some files go on at another rate, with other channels or with another recording: FLAC from a radio stream, FLAC or MP3
+files put together, chained Ogg. That is no damage. Built `[~]`, on [the road that joins two
+songs](#from-one-track-to-the-next) and with no other.
 
 - **A part is a track of its own,** opened at its place in the same file (`Track::open(reader, reason, part)`), with a
   deck, a codec and a filter of its own. The reel joins it as it joins two songs that belong together: gapless whatever
@@ -210,17 +210,23 @@ and with no other.
 - **`Song` holds them together** (`src/engine/song.*`): one number for the host, one length, one position, one end. Its
   frames are counted at the rate it begins with. The state's format is the first part's.
 - **The parts are found** when the file is opened, if its last frame is of another kind than its first or its length
-  does not fit. A FLAC or MP3 that changes and changes back shows that only on the way; until then the length is the
-  first part's or not known. Parts that are known are looked at in a quiet moment, so the length is whole soon after the
-  beginning.
+  does not fit. A FLAC that changes and changes back shows that only on the way; until then its length is counted as if
+  it did not. Parts that are known are looked at in a quiet moment, so the length is whole soon after the beginning.
 - **What is heard at a change of rate:** no pause. Over 130 frames of the lower rate on each side of the cut (3 ms at
-  44.1 kHz) the old filter dies away while the new one comes in. It is the join of two tracks of unlike rates with its
-  [short trace](#from-one-track-to-the-next). A part of the stream's own rate needs no filter, and a change of channels
-  alone is joined from one sample to the next.
+  44.1 kHz) the old filter dies away while the new one comes in. It is the join of two tracks of unlike rates, so where
+  the music goes on over the cut its [short trace](#from-one-track-to-the-next) stays: a tick, the louder the further
+  the rates are apart. Computed for the worst moment of a steady tone at 48 kHz it is 22 dB below the tone from 44.1 to
+  48 kHz, about 80 samples long, and only 3 dB below it from 16 to 48 kHz, about 220 samples. A part of the stream's own
+  rate needs no filter, and a change of channels alone is joined from one sample to the next.
+- *Keeps open:* that tick. Both filters together weigh a little more or less than one at the cut; the reel could divide
+  by what they weigh there.
 - **A part that cannot be played** ends the song before it, with its reason, and the next song follows. More than 1000
   parts are refused.
-- **What a file costs that is not odd:** one look at its last 64 KB while it is opened, as in Ogg. Only an odd one is
-  read through.
+- **Not seen:** two FLAC files put together that both do not say how long they are, the longer one first. It ends where
+  the shorter one would.
+- **What an odd file costs:** it is read through once while it is opened, and each further part once more in a quiet
+  moment. A deck has four seconds in hand for that, enough for some hundred megabytes on a slow disk.
+- **What a file costs that is not odd:** one look at its last 64 KB while it is opened, as in Ogg.
 
 ### Damage inside a song
 
@@ -714,7 +720,7 @@ How far two correct decoders may be apart, full scale being 1 (one step of 16 bi
 | --- | --- | --- | --- |
 | WAV, AIFF, FLAC, ALAC, WavPack, Monkey's Audio | nothing | lossless | nothing |
 | MP3 | 0.0000088, 0.000061 | ISO 11172-4, a decoder of full accuracy | 0.00000013, 0.0000029 |
-| MP3, the MPEG vectors | the same, beyond the reference's own rounding | the same | VECTORS |
+| MP3, the MPEG vectors | the same, beyond the reference's own rounding | the same | 0.00000055, 0.00003 |
 | Vorbis | 0.00000012, 0.00000095 | nobody publishes one; rounding of 32 bit floats, one and eight steps of 24 bit sound | 0.000000035, 0.00000039 |
 | Opus | as Vorbis | the same reasoning, against FFmpeg's libopus decoder, another version than ours | 0.00000002, 0.00000036 |
 | AAC | as Vorbis | the same reasoning | 0.000000024, 0.00000043 |
@@ -820,7 +826,9 @@ own, each with a builder of its own.
 **The build runs on GitHub only,** from a pushed commit
 ([how](../../Guides/GitHub_Remote_Build.md#the-players-audio-core)): about 7 minutes for Windows, 35 to 40 for Linux
 with all controls, where 60 are allowed. No module lands unless the whole run is green. Before a push
-`tests/test_audio_module_build.py` finds a control whose code is not there. What Python calls or reads decides
+`tests/test_audio_module_build.py` finds a control whose code is not there. The engine, the joins and the FLAC container
+can be tried in WSL within a minute, without any library and under a thread checker, too:
+`.artifacts/handover/engine_trial/` (not in Git, the lead has it). What Python calls or reads decides
 `SRPSS_AUDIO_CORE_ABI` (`src/abi.h` and `smp/audio/loader.py`).
 
 ### Sound and devices

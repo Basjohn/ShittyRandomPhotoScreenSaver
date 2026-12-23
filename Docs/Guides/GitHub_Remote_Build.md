@@ -420,8 +420,8 @@ python tools/github_remote_build.py run --target audio_module --target audio_mod
 - **Monkey's Audio has no other encoder than its own SDK.** It is compiled into the test program and nowhere else
   (`libraries.json`, `"ships": false`) and makes the judge's files too (`--pack`). What the SDK no longer writes comes
   from FFmpeg's own test files: `native/audio/tests/outside.json` pins them by hash, the runner fetches them for the
-  judge, and only the verdicts stay. Some are songs, so none of them, nor their sound, may go into an artifact, a
-  cache or Git.
+  judge, and only the verdicts stay. The FLAC decoder testbench and the MPEG vectors stand there, too, each from a
+  pinned commit. Some are songs, so none of them, nor their sound, may go into an artifact, a cache or Git.
 - **Apple's own files** come from a job of their own, started by hand and only when they must change: target
   `apple_files` of `audio-module.yml`, on a macOS runner (free for a public repository). Its artifact is kept in
   `native/audio/tests/apple`, and the judge takes the files from there on both systems.
