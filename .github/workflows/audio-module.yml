@@ -22,9 +22,9 @@ on:
         type: string
         required: true
       target:
-        description: The system to build for
+        description: The system to build for, or the test files that only macOS can make
         type: choice
-        options: [audio_module, audio_module_linux]
+        options: [audio_module, audio_module_linux, apple_files]
         required: true
 
 permissions:
@@ -36,6 +36,7 @@ concurrency:
 
 jobs:
   build:
+    if: inputs.target != 'apple_files'
     # Ubuntu 22.04: its glibc 2.35 is the oldest the module supports.
     runs-on: ${{ inputs.target == 'audio_module_linux' && 'ubuntu-22.04' || 'windows-2025' }}
     timeout-minutes: 45
@@ -70,14 +71,73 @@ jobs:
       - name: Install the build tools
         run: python -m pip install --disable-pip-version-check -r native/audio/requirements.txt
 
+      # The libraries compiled in, built once and kept until their table or their builder changes.
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        id: libraries
+        with:
+          path: |
+            build/libraries
+            build/libraries_checked
+          key: audio-libraries-${{ inputs.target }}-${{ hashFiles('native/audio/libraries.json', 'native/audio/libraries.py') }}
+
       - name: Compile
+        id: compile
         run: |
           mkdir -p logs
-          python native/audio/build.py --build-dir "build/$TARGET" 2>&1 | tee "logs/${TARGET}_build_${RUN_TOKEN}.log"
+          python native/audio/build.py --build-dir "build/$TARGET" --libraries build/libraries 2>&1 \
+            | tee "logs/${TARGET}_build_${RUN_TOKEN}.log"
 
+      # The steps up to the manifest all run once it has compiled: one build tells everything that is wrong.
       - name: Check the module
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
         run: |
           python native/audio/check.py --smp --module-dir "build/$TARGET" --json "logs/${TARGET}_check_${RUN_TOKEN}.json"
+
+      - name: Test the core
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
+        run: |
+          "build/$TARGET/srpss_audio_tests" --scratch build --json "logs/${TARGET}_tests_${RUN_TOKEN}.json"
+
+      # FFmpeg judges in the tests only: nothing of it is linked or shipped. The other encoders are the formats' usual
+      # programs in the versions of Ubuntu 22.04.
+      - name: Get the second judge and more encoders
+        id: judge
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
+        run: |
+          python -m pip install --disable-pip-version-check --require-hashes --only-binary :all: -r native/audio/requirements_judge.txt
+          if [[ "$TARGET" == audio_module_linux ]]; then
+            sudo apt-get update -q
+            sudo apt-get install -y -q --no-install-recommends flac lame vorbis-tools opus-tools wavpack ffmpeg fdkaac faac
+          fi
+
+      - name: Let FFmpeg judge files of many encoders
+        if: ${{ !cancelled() && steps.judge.outcome == 'success' }}
+        run: |
+          python native/audio/judge.py --program "build/$TARGET/srpss_audio_tests" --opus-compare "build/$TARGET/opus_compare" \
+            --work build/judge --json "logs/${TARGET}_judge_${RUN_TOKEN}.json"
+
+      - name: Test it once more under a memory checker, with many more broken files
+        id: checked
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && inputs.target == 'audio_module_linux' }}
+        run: |
+          python native/audio/build.py --build-dir build/checked --libraries build/libraries_checked --memory-checked
+          build/checked/srpss_audio_tests --scratch build --effort 1500 --json "logs/${TARGET}_tests_checked_${RUN_TOKEN}.json"
+
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        if: >-
+          ${{ !cancelled() && steps.compile.outcome == 'success' && steps.checked.outcome != 'failure'
+          && steps.libraries.outputs.cache-hit != 'true' }}
+        with:
+          path: |
+            build/libraries
+            build/libraries_checked
+          key: ${{ steps.libraries.outputs.cache-primary-key }}
+
+      - name: Prove that the tests can fail
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && inputs.target == 'audio_module_linux' }}
+        run: |
+          python native/audio/controls.py --work build/controls --libraries build/libraries \
+            --json "logs/${TARGET}_controls_${RUN_TOKEN}.json"
 
       - name: Stage and record the build manifest
         run: |
@@ -103,3 +163,35 @@ jobs:
           path: logs/
           if-no-files-found: ignore
           retention-days: 7
+
+  # Files from Apple's own encoders for the second judge, of sounds we compute. Wanted once in a while: what comes out is
+  # kept in native/audio/tests/apple. A standard runner, free for a public repository.
+  apple_files:
+    if: inputs.target == 'apple_files'
+    runs-on: macos-15-intel # of the newer kind none was free, twice
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.14"
+
+      - name: Make the files
+        run: |
+          python -m pip install --disable-pip-version-check --require-hashes --only-binary :all: -r native/audio/requirements_judge.txt
+          python native/audio/apple_files.py --out build/apple
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ !cancelled() }}
+        with:
+          name: apple_files
+          path: build/apple/
+          if-no-files-found: error
+          retention-days: 3

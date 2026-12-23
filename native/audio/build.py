@@ -1,17 +1,24 @@
-"""Compile the audio core on GitHub's runner, Windows or Linux: the one CMake call, made by
-``.github/workflows/audio-module.yml``. It downloads nothing; ninja is the Python package ``requirements.txt`` pins.
+"""Compile the audio core and its tests on GitHub's runner, Windows or Linux (``.github/workflows/audio-module.yml``):
+first the libraries of ``libraries.json``, then ours. ninja is the Python package ``requirements.txt`` pins.
 
-    python native/audio/build.py --build-dir DIR
+    python native/audio/build.py --build-dir DIR --libraries DIR
+    python native/audio/build.py --build-dir DIR --libraries DIR --memory-checked      (Linux: tests only, stopping at the
+                                                                                        first bad memory access)
 """
 from __future__ import annotations
 
 import argparse
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 SOURCE = Path(__file__).resolve().parent
+if str(SOURCE) not in sys.path:
+    sys.path.insert(0, str(SOURCE))
+
+import libraries  # noqa: E402
 
 
 def msvc_environment() -> dict[str, str]:
@@ -31,36 +38,51 @@ def msvc_environment() -> dict[str, str]:
     return environment
 
 
+class Tools:
+    """The compiler's environment, and CMake with ninja in it."""
+
+    def __init__(self) -> None:
+        import ninja
+
+        program = Path(ninja.BIN_DIR) / ("ninja.exe" if os.name == "nt" else "ninja")
+        self.environment = msvc_environment() if os.name == "nt" else dict(os.environ)
+        self.generator = ["-G", "Ninja", f"-DCMAKE_MAKE_PROGRAM={program}"]
+
+    def run(self, command: list[str]) -> None:
+        print(subprocess.list2cmdline(command), flush=True)
+        # The program is found on the new environment's PATH, which is not this process's: ask for it by full name.
+        path = next((value for key, value in self.environment.items() if key.upper() == "PATH"), "")
+        found = shutil.which(command[0], path=path)
+        if not found:
+            raise SystemExit(f"{command[0]} is not on the runner's PATH")
+        subprocess.run([found, *command[1:]], env=self.environment, check=True)
+
+    def configure(self, source: Path, build: Path, prefix: Path, *, memory_checked: bool = False) -> None:
+        self.run(["cmake", "-S", str(source), "-B", str(build), *self.generator, "-DCMAKE_BUILD_TYPE=Release",
+                  f"-DPython_EXECUTABLE={sys.executable}", f"-DSRPSS_AUDIO_LIBRARIES={prefix}",
+                  f"-DSRPSS_AUDIO_MEMORY_CHECKED={'ON' if memory_checked else 'OFF'}"])
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--build-dir", type=Path, required=True)
+    parser.add_argument("--libraries", type=Path, required=True, help="where the built libraries are or go")
+    parser.add_argument("--memory-checked", action="store_true")
     args = parser.parse_args()
-    import ninja
-
-    program = Path(ninja.BIN_DIR) / ("ninja.exe" if os.name == "nt" else "ninja")
-    environment = msvc_environment() if os.name == "nt" else dict(os.environ)
-    build = args.build_dir.resolve()
-    for command in (
-        ["cmake", "-S", str(SOURCE), "-B", str(build), "-G", "Ninja", f"-DCMAKE_MAKE_PROGRAM={program}",
-         "-DCMAKE_BUILD_TYPE=Release", f"-DPython_EXECUTABLE={sys.executable}"],
-        ["cmake", "--build", str(build)],
-    ):
-        print(subprocess.list2cmdline(command), flush=True)
-        # The compiler is found on the new environment's PATH, which is not this process's: ask for it by full name.
-        found = _which(command[0], environment)
-        if subprocess.run([found, *command[1:]], env=environment).returncode:
-            return 1
-    return 0
-
-
-def _which(name: str, environment: dict[str, str]) -> str:
-    import shutil
-
-    path = next((value for key, value in environment.items() if key.upper() == "PATH"), "")
-    found = shutil.which(name, path=path)
-    if not found:
-        raise SystemExit(f"{name} is not on the runner's PATH")
-    return found
+    build, prefix = args.build_dir.resolve(), args.libraries.resolve()
+    tools = Tools()
+    problems = libraries.prepare(prefix, prefix.with_name(prefix.name + "_work"), tools.run, tools.generator,
+                                 memory_checked=args.memory_checked)
+    try:
+        tools.configure(SOURCE, build, prefix, memory_checked=args.memory_checked)
+        tools.run(["cmake", "--build", str(build), "--", "-k", "0"])    # -k 0: one build shows every error
+    except subprocess.CalledProcessError as exc:
+        problems.append(f"ours: {exc}")
+    if (prefix / "licences").is_dir():
+        shutil.copytree(prefix / "licences", build / "licences", dirs_exist_ok=True)
+    for problem in problems:
+        print(f"[AUDIO-BUILD] {problem}", file=sys.stderr)
+    return 1 if problems else 0
 
 
 if __name__ == "__main__":

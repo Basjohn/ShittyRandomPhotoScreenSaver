@@ -14,6 +14,7 @@ the operator's decisions and the build order and routes each topic to its linked
 - [0A. Prerequisites, the `--smp` gate, phase ladder, owners and budgets (7 Nov
   review)](#0a-prerequisites-the---smp-gate-phase-ladder-owners-and-budgets-7-nov-review)
   - [0A.3 Phase ladder with entry and exit gates](#0a3-phase-ladder-with-entry-and-exit-gates)
+  - [FFmpeg leaves SRPSS](#ffmpeg-leaves-srpss)
 - [10. Strict milestone ladder and completion criteria](#10-strict-milestone-ladder-and-completion-criteria)
 - [Original section routes](#original-section-routes)
 
@@ -68,9 +69,12 @@ our visualizers make us especially unique."
 - **Linux plays through the PulseAudio interface first**, which PipeWire serves too.
 - **Skins come after the player's release.**
 
-**The audio core is ours, FFmpeg is a guest.** The operator will not hear at 90 % that FFmpeg is the wall. What is ours
-and how each format is unpacked: [03, who does
-what](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#who-does-what-ours-and-the-guest).
+**The audio core is ours, and FFmpeg is its judge.** The operator will not hear at 90 % that FFmpeg is the wall, and
+asked: "could we not use FFMpeg as a matching bar for known formats and cover parity that way if it should be byte
+identical? Would this still not let us work around AAC?" So FFmpeg compares in the tests, AAC gets a decoder of our own,
+and no FFmpeg is built into the player. HE-AAC (v1 and v2) is wanted, but last; until then such a file is refused with a
+plain reason. WMA is dropped. For the test files: "we should have each format". What is ours and how each format is
+unpacked: [03, who does what](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#who-does-what-ours-and-the-guest).
 
 ## 0A. Prerequisites, the `--smp` gate, phase ladder, owners and budgets (7 Nov review)
 
@@ -86,7 +90,8 @@ its table says what each step stands on and when it is done. The older milestone
 | --- | --- | --- |
 | 0. Settle `[~]` | One [design page](06_Audio_Core_Design.md) for the audio core without an open point: process, decoders, formats, clocks, tap, threads, messages, devices, failures. No code | M0, [re-entry](Reentry.md) |
 | 1. The road `[~]` | `_srpss_audio_core`, empty but real, [built on GitHub](../../Guides/GitHub_Remote_Build.md#the-players-audio-core) for Windows and Linux; proof that no Screensaver or Dashboard build contains it | MC, [audio core](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#mc-native-media-core) |
-| 2. Sound | Decoders, buffers, clocks, shared output, device changes, failures, proven into memory | MC |
+| 2. Sound `[~]` | Decoders, buffers, clocks, shared output, device changes, failures, proven into memory. [Built so far](06_Audio_Core_Design.md#scope-and-status): the engine on the memory output, every open decoder and our own for ALAC and AAC-LC, songs that play on over a damaged place, and FFmpeg as second judge on files of many encoders. Then the real outputs, and last HE-AAC with its report | MC |
+| 2b. FFmpeg leaves SRPSS | Once the shared output works: the app's own sounds play through the audio core, and Qt Multimedia and FFmpeg leave all products ([what is to settle](#ffmpeg-leaves-srpss)) | new, 23 Dec |
 | 3. The whole engine | Gapless, exclusive output, ReplayGain, equalizer, volume, fades, crossfade, own resampler | M3, [playback](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md) |
 | 4. Visualizers hear it | The ring with its lead over the sound, and the switch between it and the system's sound | M3 |
 | 5. The player without a new face | The music's process, queue, saved state, media keys, today's Media card as its face | M3, M5, [media](Media.md) |
@@ -102,6 +107,23 @@ its table says what each step stands on and when it is done. The older milestone
 
 Each step ships its own settings rows and tests (once M8, [settings](Settings.md)). The lead reviews every step; what is
 seen goes past the Visual Auditor before the operator.
+
+### FFmpeg leaves SRPSS
+
+Step 2b, from the operator's question on 23 December. Measured in the Dashboard build: FFmpeg's five libraries and Qt's
+plug-in for them are about 20 MB, with Qt Multimedia about 22 MB. Two small players are all that uses them:
+`core/audio/notification_sound.py` (the new-mail sound, a file the user picks) and `core/audio/jedi_mode_sound.py` (a
+bundled MP3). Once the shared output works, both play through the audio core. Then Qt Multimedia and FFmpeg leave the
+Screensaver, the Dashboard and the Linux product, and their notices and build checks go with them.
+
+To settle in that step:
+
+- The audio core then ships in every product while the player stays behind its gate. So the gate (`core/smp.py`) and
+  `refuse_player` (`tools/frozen_build_audit.py`) must tell the core from the player.
+- A WMA file that was picked as the mail sound: SRPSS says that it cannot be played and plays the default sound (decided
+  23 December). Any other format of today that the core lacks is treated the same way.
+- Changes of the device and the volume work as they do today.
+- Nothing is played on a device while testing without the operator's yes for that run.
 
 ## 10. Strict milestone ladder and completion criteria
 
