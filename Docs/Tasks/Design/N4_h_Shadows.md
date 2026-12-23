@@ -574,5 +574,7 @@ From the operator's live run of 23 Dec. Judged in motion, over songs, a pause an
   - Unchanged by it: the surface's speed (30/19/15 pixels a second overhead, midway and far in loud music, 14/9/7 at
     rest) and all 22 pictures of the mode's eleven other presets, to the pixel. 5.8 ms at 3840 x 2160 in music, the card
     shared with another run.
-- **Remaining gains, not in this round:** the kelp's blades pinch at too regular a distance; bubbles cast no shadow on
-  the ledge.
+- **In main since 23 Dec; the auditor: 8 of 10, fit for the product.** Remaining gains, not in this round, the first
+  before the others: the larger bubbles are too alike in size (40 to 65 px), a few clearly nearer ones would give depth;
+  the brightest water keeps an abrupt lower edge (1985_loud1 at 34 s, 480-780, 0-40); the bead columns rise from plain
+  stone without a crack; the kelp's blades pinch at too regular a distance; bubbles cast no shadow on the ledge.
