@@ -157,10 +157,12 @@ def _with_drift_history(snapshot, history):
 
 def swing_auto_rotate(host, seconds: float) -> None:
     """The Auto Rotate under way as one swing: from where the view stands to one side and back in ``seconds``, by the
-    mode's own easing (``AutoRotate.sweep``), never further than the mode itself would turn."""
+    mode's own easing (``AutoRotate.sweep``), never further than the mode itself would turn. ``seconds`` below zero: to
+    the other side."""
     from widgets.spotify_visualizer import view_orbit
 
     record = getattr(host, view_orbit._AUTO)
+    record, seconds = replace(record, rate=math.copysign(record.rate, record.rate * seconds)), abs(seconds)
     span = abs(record.rate) * seconds / math.pi                 # fastest in the middle: at the mode's own rate
     if record.sweep is not None:
         low, high = record.sweep
@@ -183,7 +185,7 @@ def replay_clip(clip: FeatureClip, mode: str, *, present_every: int = 1, preset:
     clip's PCM, as ``vocal_tracking`` does). ``on_snapshot``: called with (index, snapshot) for each of
     ``snapshots_at`` as it is published, instead of keeping them all (a whole song drawn frame by frame).
     ``orbit_from_us``: at that clip time the mode's own Auto Rotate starts, as the O key starts it.
-    ``orbit_swing_s``: it then swings out and back once in so many seconds, instead of circling on."""
+    ``orbit_swing_s``: it then swings out and back once in so many seconds, instead of circling on; below zero, to the other side."""
     if mode not in (*(descriptor.mode_id for descriptor in iter_all_visualizer_mode_descriptors()), "control") or present_every < 1:
         raise ValueError("invalid replay mode or presentation interval")
     if mode in REAL_SCALE_MODES and any(frame.real is None for frame in clip.frames):

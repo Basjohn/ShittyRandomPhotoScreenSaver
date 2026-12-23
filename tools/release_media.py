@@ -472,17 +472,20 @@ def orbit_options(case: MediaCase, clip, start_seconds: float, degrees_per_secon
                   swing_seconds: float | None = None) -> dict:
     """What the replay is asked for so that the camera circles from the capture's first frame on: the mode's own Auto
     Rotate, at its own speed (0) or ``degrees_per_second``; None leaves the camera where the preset put it.
-    ``swing_seconds``: out and back once in that time, for a film that is played round and round."""
+    ``swing_seconds``: out and back once in that time, for a film that is played round and round; to the other side
+    with ``degrees_per_second`` below zero."""
     if degrees_per_second is None:
         return {}
     if not orbits(case):
         raise ValueError(f"{case.identity} has no camera that circles")
+    if degrees_per_second < 0 and not swing_seconds:
+        raise ValueError("only a camera that swings (--loop-ms) can turn to the other side")
     from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
 
     speed = get_visualizer_mode_descriptor(case.identity).view_auto_rotate_settings[-1]
     return {"orbit_from_us": clip.frames[0].timestamp_us + round(start_seconds * 1e6),
-            **({"orbit_swing_s": swing_seconds} if swing_seconds else {}),
-            **({"overrides": {speed: degrees_per_second}} if degrees_per_second else {})}
+            **({"orbit_swing_s": math.copysign(swing_seconds, degrees_per_second)} if swing_seconds else {}),
+            **({"overrides": {speed: abs(degrees_per_second)}} if degrees_per_second else {})}
 
 
 def capture_frames(case: MediaCase, directory: Path, *, size: tuple[int, int], fps: int,

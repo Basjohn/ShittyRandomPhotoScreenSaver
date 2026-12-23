@@ -129,7 +129,8 @@ class CaptureOptions:
     accept_reduced_fps: bool = False
     wallpaper: Path | None = DEFAULT_WALLPAPER        # None: the release showcases' plain dark grey
     orbit: float | None = None      # degrees a second the camera circles at; 0 the mode's own speed; None: it stands
-    loop_ms: int = 0                # so much more is drawn and faded into the beginning; an orbit swings out and back
+    loop_ms: int = 0                # so much more is drawn and faded into the beginning; an orbit swings out and back,
+                                    # to the other side below zero degrees
     edge_to_edge: bool = False      # the mode is the whole picture, no frame round it
     close_in: float | None = None   # how much of the picture's width or height the mode takes, in the picture's shape
 

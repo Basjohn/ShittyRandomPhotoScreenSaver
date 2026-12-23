@@ -78,6 +78,13 @@ def test_for_a_loop_the_camera_swings_out_and_back_to_where_it_stood():
     steps = [abs(after - before) for before, after in zip(turns, turns[1:])]
     assert max(steps) <= 1.1 * step                            # never faster than it was asked to circle
 
+    options = release_media.orbit_options(_case(), clip, START_S, -12.0, film)
+    frames = replay_clip(clip, MODE, settings=frozen_visualizer_settings(MODE), **options)["logical_series"]
+    other = [float(frame.mode_state.parameters[TURN]) for frame in frames]
+    assert [turn - other[0] for turn in other] == pytest.approx([turns[0] - turn for turn in turns], abs=0.02 * reach)
+    with pytest.raises(ValueError, match="other side"):
+        release_media.orbit_options(_case(), clip, START_S, -12.0)
+
 
 @pytest.mark.parametrize("orbit", [None, 0.0, 12.0], ids=["standing", "own-speed", "chosen"])
 def test_the_renderer_is_told_how_the_camera_circles(tmp_path, monkeypatch, orbit):
