@@ -179,7 +179,7 @@ class RibbonPrimitive:
                                      material or RibbonMaterial(), _sweep_axis(sweep_axis), floor,
                                      (strays or RibbonStrays()) if shading == 'strays' else None,
                                      strand_births,strand_origin,continuation,floor_give,viewport,restore)
-        if shading != 'diagnostic' and viewport is None and packet.instances:
+        if viewport is None and packet.instances:
             self._check_context(admit=True)
             viewport = tuple(float(v) for v in gl_query.get_ints(gl.GL_VIEWPORT, 4)[2:4])
         found = self.values.ribbon(packet, mvp, shading=shading, viewport=viewport, diagnostic=diagnostic, view=view,

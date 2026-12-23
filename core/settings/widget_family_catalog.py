@@ -19,8 +19,10 @@ NOT become an ordinary widget presentation family or move under
 """
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import lru_cache
+from typing import Any
 
 
 
@@ -171,6 +173,28 @@ def get_widget_member_label(widget_id: str) -> str:
         if family.member_widget_ids == (widget_id,):
             return family.label
     return widget_id.replace("_", " ").title()
+
+
+def given_widget_names(widgets: Mapping[str, Any] | None) -> dict[str, str]:
+    """The cards whose content the user chose, by what that is, as their own headers say it: a subreddit ("r/all"), a
+    custom feed's name, the player. ``widgets`` is the settings map; every other card has its
+    ``get_widget_member_label``."""
+
+    from core.media.provider_registry import get_media_provider
+    from core.reddit_preparation import subreddit_slug
+
+    def chosen(widget_id: str, key: str) -> str:
+        section = widgets.get(widget_id) if isinstance(widgets, Mapping) else None
+        return str(section.get(key) or "").strip() if isinstance(section, Mapping) else ""
+
+    feeds = get_widget_family_descriptor("feeds").member_widget_ids
+    names = {widget_id: chosen(widget_id, "name") for widget_id in feeds}
+    for widget_id in get_widget_family_descriptor("reddit").member_widget_ids:
+        slug = subreddit_slug(chosen(widget_id, "subreddit"))
+        names[widget_id] = f"r/{slug}" if slug else ""
+    player = get_media_provider(chosen("media", "provider"))
+    names["media"] = player.display_name.partition(" (")[0] if player is not None else ""
+    return {widget_id: name for widget_id, name in names.items() if name}
 
 
 def get_widget_family_catalog() -> tuple[WidgetFamilyDescriptor, ...]:

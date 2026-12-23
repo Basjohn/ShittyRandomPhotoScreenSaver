@@ -177,16 +177,38 @@ def test_the_floor_cache_key_is_a_pure_function_of_its_inputs():
     assert schema.project(_logical(unread))["floor_cache_key"] == key
 
 
-def test_the_floor_cache_key_covers_every_value_its_pass_reads():
-    """8.W (audit): every uniform the floor cache's code path reads (the floor fragment's main up to the cache's write
-    and every helper it calls, followed transitively) is in its key (``FLOOR_CACHE_INPUTS``) or named here with why it
-    needs none, so a shader edit that reads a new value cannot leave a kept cache stale."""
+def _switched(text, on):
+    """``text`` as its compiler sees it with the names ``on`` defined: each ``#ifdef`` and ``#ifndef`` of ours resolved, any
+    other condition kept with both its sides."""
     import re
 
-    from core.visualizer_engine import waveform_native_schema as schema
-    from rendering.gl_programs.waveform_ribbon import FLOOR_FRAGMENT
+    kept, open_ = [], []                       # each open condition: its line is kept, which side of it is compiled
+    for line in text.splitlines(keepends=True):
+        word = line.split()[:2] if line.lstrip().startswith("#") else []
+        if word and word[0] in ("#ifdef", "#ifndef") and re.match(r"SRPSS_", word[1]):
+            open_.append([False, (word[1] in on) == (word[0] == "#ifdef")])
+            continue
+        if word and word[0].startswith("#if"):
+            open_.append([True, True])
+        elif word and word[0] == "#else" and not open_[-1][0]:
+            open_[-1][1] = not open_[-1][1]
+            continue
+        elif word and word[0] == "#endif" and not open_.pop()[0]:
+            continue
+        if all(compiled for _whole, compiled in open_):
+            kept.append(line)
+    assert not open_
+    return "".join(kept)
 
-    text = FLOOR_FRAGMENT
+
+def _floor_cache_reads(fragment):
+    """Every uniform the floor cache's program reads on its way to its write, in the floor's main and in every helper it
+    calls, followed transitively."""
+    import re
+
+    from rendering.gl_programs.waveform_shader_files import FILE_DEFINES
+
+    text = _switched(fragment, FILE_DEFINES["waveform_floor_cache.frag"])
 
     def body(name):
         match = re.search(r"\n\s*\w+\s+" + name + r"\s*\([^)]*\)\s*\{", text)
@@ -201,8 +223,7 @@ def test_the_floor_cache_key_covers_every_value_its_pass_reads():
 
     # The pass's own code: the floor's main from its start through the cache's write (its `return`).
     start = text.index("void main() {") + len("void main() {")
-    write = text.index("#ifdef SRPSS_FLOOR_CACHE\n    vec3 cache", start)
-    path = text[start:text.index("return;", write)]
+    path = text[start:text.index("return;", text.index("vec3 cache=", start))]
     # Gated: the cache is off (never read) while the yielding floor is on (uFloorGive.y > 0), so its helpers' values
     # need no key.
     gated = {"floorGiveGradient", "floorGiveDepth"}
@@ -214,14 +235,34 @@ def test_the_floor_cache_key_covers_every_value_its_pass_reads():
             found = body(name)
             if found is not None:
                 pending.append(found)
-    read = set(re.findall(r"\bu[A-Z]\w*\b|\bu_target_px\b", path + "".join(body(n) or "" for n in seen - {"main"})))
+    return set(re.findall(r"\bu[A-Z]\w*\b|\bu_target_px\b", path + "".join(body(n) or "" for n in seen - {"main"})))
+
+
+#: What the cache's pass reads that needs no key, and why.
+_FLOOR_CACHE_NEEDS_NONE = {
+    "uViewport", "u_target_px",        # a content size or allocation change redraws the target in the core
+    "uSpecMode",                       # the gate itself (the cache variant's `cached` is constant false)
+    "uAlbedo", "uSlope",               # the maps: keyed by their paths (fixed assets; see floor_cache_key)
+    "uCacheRise",                      # the cache's own output: FLOOR_CACHE_READ is 0.0 in the program that writes it
+}
+
+
+def test_the_floor_cache_key_covers_every_value_its_pass_reads():
+    """8.W (audit): every uniform the floor cache's program reads is in its key (``FLOOR_CACHE_INPUTS``) or named above
+    with why it needs none, so a shader edit that reads a new value cannot leave a kept cache stale. What the program
+    leaves out by its own switches (the water, which moves) is not read."""
+    from core.visualizer_engine import waveform_native_schema as schema
+    from rendering.gl_programs.waveform_ribbon import FLOOR_FRAGMENT
+
+    read = _floor_cache_reads(FLOOR_FRAGMENT)
     keyed = {member for member, _components in schema.FLOOR_CACHE_INPUTS}
-    needs_none = {
-        "uViewport", "u_target_px",        # a content size or allocation change redraws the target in the core
-        "uSpecMode", "uFloorCache",        # the gate itself (the cache variant's `cached` is constant false)
-        "uAlbedo", "uSlope",               # the maps: keyed by their paths (fixed assets; see floor_cache_key)
-        "uFloorGiveLook",                  # read only under the yielding floor (the cache off)
-        "uCacheGrainR", "uCacheGrainG", "uCacheGrainB", "uCacheRise",  # the floor's reads, 0.0 in the cache variant
-    }
-    assert read - keyed - needs_none == set(), read - keyed - needs_none
+    assert read - keyed - _FLOOR_CACHE_NEEDS_NONE == set(), read - keyed - _FLOOR_CACHE_NEEDS_NONE
     assert keyed <= read | {"uMvp"}        # uMvp: the hit's depth only; keyed, never stale
+    # Negative controls: the water's reads let into the cache's program, and one on the side it alone compiles.
+    guard, other = "#ifndef SRPSS_FLOOR_CACHE\n", "#else\n    const bool puddled=false;"
+    main = FLOOR_FRAGMENT.index("void main() {")
+    assert FLOOR_FRAGMENT.count(guard, main) == 1 == FLOOR_FRAGMENT.count(other, main)
+    unguarded = FLOOR_FRAGMENT[:main] + FLOOR_FRAGMENT[main:].replace(guard, "#ifndef SRPSS_NEVER_DEFINED\n")
+    assert _floor_cache_reads(unguarded) - keyed - _FLOOR_CACHE_NEEDS_NONE == {"uPuddles", "uRippleDrift"}
+    beside = FLOOR_FRAGMENT.replace(other, other + " float now=uRippleDrift.x;")
+    assert _floor_cache_reads(beside) - keyed - _FLOOR_CACHE_NEEDS_NONE == {"uRippleDrift"}

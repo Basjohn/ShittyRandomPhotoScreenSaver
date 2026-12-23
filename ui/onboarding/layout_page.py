@@ -11,7 +11,8 @@ from core.settings.layout_slots import (
     get_layout_slot_payload,
     save_layout_slot,
 )
-from ui.onboarding.common import Page, action, text_label
+from core.settings.widget_family_catalog import given_widget_names
+from ui.onboarding.common import SLOT_KEYS_HELP, Page, action, text_label
 from ui.onboarding.context_menu_section import ContextMenuSection
 from ui.styled_popup import StyledPopup
 from ui.tabs.section_pills import SectionPills
@@ -52,7 +53,7 @@ class LayoutPage(SectionPills, Page):
         self.save_slot_button = action("Save to slot", self.save_slot)
         row.addWidget(self.save_slot_button); row.addStretch(); slots.addLayout(row)
         self.slot_status = text_label(""); slots.addWidget(self.slot_status)
-        slots.addWidget(text_label("On the saver, 1–9 and 0 load a slot; Shift with the same key saves to it."))
+        slots.addWidget(text_label(SLOT_KEYS_HELP))
         self.reset_toggle, _, reset = build_bucket_toggle(layout, "Reset Widget Layouts")
         self.reset_toggle.setToolTip("Restore authored positions and monitor routes; content settings and slots are kept.")
         reset.addWidget(text_label("Restore authored parent positions and monitor routes and clear CUSTOM placements. Widget content settings, accounts and saved layout slots are kept."))
@@ -88,7 +89,8 @@ class LayoutPage(SectionPills, Page):
     def refresh(self):
         selected = self.slots.currentData()
         self.slots.clear()
-        saved = {slot.slot_id: slot for slot in describe_layout_slots(self.settings.get("widgets.layout_slots"))}
+        saved = {slot.slot_id: slot for slot in describe_layout_slots(
+            self.settings.get("widgets.layout_slots"), given_widget_names(self.settings.get("widgets")))}
         for slot_id in VALID_LAYOUT_SLOT_IDS:
             slot = saved.get(slot_id)
             description = "empty" if slot is None else slot.summary()

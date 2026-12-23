@@ -23,7 +23,6 @@ from PySide6.QtCore import (
 from PySide6.QtGui import QColor
 
 from core.settings.default_contract import require_canonical_default
-from ui.resources.assets import resource_url
 from core.steam.achievement_pulse import AchievementPulseSelection
 from rendering.custom_child_geometry import (
     CustomChildSize,
@@ -63,6 +62,7 @@ from .theme_projection import (
     resolve_rgba_role,
 )
 from .surface_material import normalize_pulse_child_surface_mode
+from .logos import STEAM_LOGO
 from .steam_common import (
     SteamCardFieldListModel,
     SteamSemanticPalette,
@@ -77,7 +77,6 @@ from .steam_common import (
 )
 
 
-_STEAM_LOGO = resource_url("branding/logos/Steam_Logo_Cropped.png")
 _STEAM_DEFAULTS = require_canonical_default("widgets.steam")
 _ACHIEVEMENT_DEFAULTS = require_canonical_default("widgets.achievement_pulse")
 if not isinstance(_STEAM_DEFAULTS, Mapping) or not isinstance(_ACHIEVEMENT_DEFAULTS, Mapping):
@@ -1045,7 +1044,7 @@ class AchievementPulsePresentationModel(QObject):
 
     @Property(str, constant=True)
     def logoSource(self) -> str:
-        return _STEAM_LOGO
+        return STEAM_LOGO
 
     @Property(str, notify=stateChanged)
     def artworkSource(self) -> str:

@@ -1367,8 +1367,10 @@ variant. Save/Cancel and layout slots preserve ordinary ON/OFF semantics without
 keeps behavior and geometry separate: `display_mode` plus per-display `display_mode_overrides` are visible Clock state,
 while digital/analogue rects remain variant geometry. A numbered slot must round-trip both layers and restore mode state
 before the fenced rebuild; an empty saved override map clears later overrides rather than inheriting them. Legacy slots
-that never recorded overrides replay their saved shared baseline. Cross-display transfer has one live retained pixel
-owner and preserves logical runtime/model identity.
+that never recorded overrides replay their saved shared baseline. A slot's stored map is values only: its picture is a
+file beside the settings (`layout_slots/`), found by the fingerprint of the stored layout, and no route that carries
+settings away (export, backup, snapshot) may carry it. A number key's first press shows and never writes a setting.
+Cross-display transfer has one live retained pixel owner and preserves logical runtime/model identity.
 
 Visualizer geometry separation reuses this same variant-key architecture, but **mechanics and persisted pose identity
 are separate descriptor facts**. `geometry_kind` selects interaction/renderer mechanics (`planar` or `freeform_3d`);
