@@ -2,9 +2,9 @@
 // The figures the design page promises are measured here, against tones that are computed and not against another library.
 #include <bit>
 #include <chrono>
-#include <complex>
 #include <limits>
 
+#include "numbers.h"
 #include "player.h"
 
 using namespace srpss_audio;
@@ -12,23 +12,8 @@ using namespace test;
 
 namespace {
 
-constexpr double kTurn = 6.283185307179586;
 constexpr double kInaudible = 3.1622776601683795e-8; // -150 dB of full scale
 constexpr int64_t kSecond = 48000;
-
-using Numbers = std::vector<double>;
-using Filter = std::shared_ptr<const RateFilter>;
-
-double decibels(double value) { return 20.0 * std::log10(std::max(value, 1e-30)); }
-
-std::string shown(double value, int digits = 1)
-{
-    std::ostringstream out;
-    out.setf(std::ios::fixed);
-    out.precision(digits);
-    out << value;
-    return out.str();
-}
 
 std::string named(uint32_t from, uint32_t to) { return std::to_string(from) + " to " + std::to_string(to) + " Hz"; }
 
@@ -38,43 +23,6 @@ constexpr std::pair<uint32_t, uint32_t> kRates[] = {
     { 192000, 44100 }, { 44100, 96000 }, { 44100, 192000 }, { 48000, 192000 }, { 22050, 48000 }, { 8000, 48000 },
     { 47952, 44100 }, { 44056, 48000 }, { 44099, 48000 }, { 48000, 44101 },
 };
-
-Numbers tone(double frequency, uint32_t rate, int64_t frames)
-{
-    Numbers out(static_cast<size_t>(frames));
-    for (int64_t i = 0; i < frames; ++i)
-        out[size_t(i)] = std::sin(kTurn * frequency * double(i) / double(rate));
-    return out;
-}
-
-// All of a sound at the other rate, fed and taken in pieces of changing size.
-Numbers resampled(const Filter &filter, const Numbers &sound, uint32_t channels = 1, int64_t before = 0, uint64_t seed = 1)
-{
-    Random random(seed);
-    Resampler resampler(filter, channels);
-    resampler.begin(before);
-    const auto frames = int64_t(sound.size() / channels);
-    Numbers out;
-    for (int64_t fed = 0;;) {
-        const int64_t wanted = 1 + random.below(700);
-        const size_t had = out.size();
-        out.resize(had + size_t(wanted) * channels);
-        const int64_t made = resampler.make(out.data() + had, wanted);
-        out.resize(had + size_t(made) * channels);
-        if (made == wanted)
-            continue;
-        if (resampler.finished())
-            return out;
-        const int64_t piece = std::min(1 + random.below(Resampler::kMostFed), frames - fed);
-        const int64_t promised = resampler.ready(piece, piece == 0);
-        if (piece > 0)
-            resampler.feed(sound.data() + size_t(fed) * channels, piece);
-        else
-            resampler.finish();
-        fed += piece;
-        CHECK_SAME(resampler.ready(), promised); // the mixer relies on it
-    }
-}
 
 // The loudest that is left of sound[first, last) when its tone of this frequency is taken out.
 double besidesTone(const Numbers &sound, size_t first, size_t last, double frequency, uint32_t rate)
@@ -91,50 +39,9 @@ double besidesTone(const Numbers &sound, size_t first, size_t last, double frequ
     return most;
 }
 
-void transform(std::vector<std::complex<double>> &values)
-{
-    const size_t n = values.size();
-    if (n < 2)
-        return;
-    std::vector<std::complex<double>> even(n / 2), odd(n / 2);
-    for (size_t i = 0; i < n / 2; ++i)
-        even[i] = values[2 * i], odd[i] = values[2 * i + 1];
-    transform(even);
-    transform(odd);
-    for (size_t i = 0; i < n / 2; ++i) {
-        const std::complex<double> turned = std::polar(1.0, -kTurn * double(i) / double(n)) * odd[i];
-        values[i] = even[i] + turned;
-        values[i + n / 2] = even[i] - turned;
-    }
-}
-
-Bytes floatWav(uint32_t rate, uint32_t channels, const std::vector<float> &samples)
-{
-    Writer out;
-    const size_t bytes = samples.size() * 4;
-    out.text("RIFF").le(36 + bytes, 4).text("WAVEfmt ").le(16, 4).le(3, 2).le(channels, 2).le(rate, 4);
-    out.le(uint64_t(rate) * channels * 4, 4).le(channels * 4, 2).le(32, 2).text("data").le(bytes, 4);
-    for (const float sample : samples)
-        out.le(std::bit_cast<uint32_t>(sample), 4);
-    return out.data;
-}
-
 Sound steady(uint32_t channels, uint32_t bits, int32_t value, int64_t frames)
 {
     return { 48000, channels, bits, std::vector<int32_t>(size_t(frames) * channels, value) };
-}
-
-Numbers numbers(const Bytes &data, SampleType type)
-{
-    Numbers out(data.size() / sampleBytes(type));
-    for (size_t i = 0; i < out.size(); ++i)
-        out[i] = valueAt(data, type, i);
-    return out;
-}
-
-Format stream(SampleType type, uint32_t channels = 2, uint32_t bits = 0)
-{
-    return { 48000, channels, usualLayout(channels), type, bits ? bits : sampleBytes(type) * 8, false };
 }
 
 } // namespace

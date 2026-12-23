@@ -13,6 +13,7 @@ import array
 import hashlib
 import json
 import math
+import struct
 import sys
 import wave
 from pathlib import Path
@@ -125,6 +126,53 @@ def shared(core, folder: Path) -> bool:
             and half["device"] == dict(id="", name="", alone=False, ready=False, trouble="", gaps=0, delay=0, all=[]))
 
 
+def followed(core, folder: Path) -> dict[str, bool]:
+    """Two halves of a song one behind the other are the song. Its second half says that it is to be 20 dB quieter."""
+    rate = 44100
+    samples = [round(12000 * math.sin(i * 0.03)) for i in range(rate)]
+    whole = array.array("h", samples).tobytes()
+    text = b"\0REPLAYGAIN_TRACK_GAIN\0-20.00 dB"
+    note = b"TXXX" + len(text).to_bytes(4, "big") + bytes(2) + text
+    note = b"ID3\3\0\0" + bytes((0, 0, 0, len(note))) + note
+    note = b"id3 " + len(note).to_bytes(4, "little") + note
+    files = [folder / "audio_check_first.wav", folder / "audio_check_second.wav"]
+    for file, part, behind in zip(files, (samples[:20001], samples[20001:]), (b"", note)):
+        data = array.array("h", part).tobytes()
+        inside = (b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, rate, rate * 2, 2, 16) + b"data"
+                  + len(data).to_bytes(4, "little") + data + behind)
+        file.write_bytes(b"RIFF" + len(inside).to_bytes(4, "little") + inside)
+
+    def play_both(**wish) -> tuple[bytes, dict, dict]:
+        engine = core.module.Engine()
+        try:
+            engine.command(1, "sound", **wish)
+            engine.command(2, "track", track=1, path=str(files[0]))
+            engine.command(3, "next", track=2, path=str(files[1]), after=1)
+            engine.advance(480)
+            before = engine.state()
+            engine.command(4, "play")
+            return engine.advance(rate), before, engine.state()
+        finally:
+            engine.close()
+
+    try:
+        sound, before, after = play_both()
+        quieter, _, gained = play_both(gain="track", preamp=6.0)
+    finally:
+        for file in files:
+            file.unlink()
+    second = array.array("h", quieter)[20001:]
+    return {
+        "two halves are the song": sound == whole and after["pure"] and (before["next"], after["next"]) == (2, 0)
+        and [r["of"] for r in after["results"] if r["kind"] == "track_ended"] == [1, 2],
+        "a song at the wished loudness": quieter[:30000] == whole[:30000]
+        and all(abs(is_ - was * 10 ** (-14 / 20)) < 2 for is_, was in zip(second, samples[20001:]))
+        and gained["sound"] == dict(gain="track", preamp=6.0, join="gapless", seconds=0.0)
+        and (gained["gain"]["source"], gained["gain"]["limit"]) == ("replaygain", "")
+        and abs(gained["gain"]["given"] + 14) < 1e-9,
+    }
+
+
 def nowhere_else(core) -> bool:
     """In memory there is no device to choose."""
     engine = core.module.Engine()
@@ -168,6 +216,7 @@ def check(module_dir: Path, folder: Path) -> dict:
     checks.update(play(core, folder))
     checks["a damaged place is told"] = gaps(core, folder)
     checks["another rate, half as loud, then mute"] = shared(core, folder)
+    checks.update(followed(core, folder))
     checks["in memory there is no device to choose"] = nowhere_else(core)
     report["runtime_info"] = dict(core.info)
     report["module_sha256"] = hashlib.sha256(file.read_bytes()).hexdigest()

@@ -9,8 +9,8 @@
   {
     "name": "wav: chunks of odd size have one byte more",
     "file": "src/containers/pcm_file.cpp",
-    "code": "                found = true, dataAt = body, dataBytes = size;\n            }\n            if (size > reader_.size() - body)\n                break;\n            at = body + size + (size & 1);",
-    "without": "                found = true, dataAt = body, dataBytes = size;\n            }\n            if (size > reader_.size() - body)\n                break;\n            at = body + size;",
+    "code": "                readBroadcast(body, size);\n            }\n            if (size > reader_.size() - body)\n                break;\n            at = body + size + (size & 1);",
+    "without": "                readBroadcast(body, size);\n            }\n            if (size > reader_.size() - body)\n                break;\n            at = body + size;",
     "test": "wav_headers_of_every_kind_are_read"
   },
   {
@@ -177,8 +177,8 @@
   {
     "name": "mixer: a stalled track is noticed before the sound runs out",
     "file": "src/engine/mixer.cpp",
-    "code": "if (!lane.stalled && waiting == 0 && lane.mixed < due && !render_.still()) {",
-    "without": "if (lane.stalled && waiting == 0 && lane.mixed < due && !render_.still()) {",
+    "code": "if (!lane.stalled && lane.mixed < due && !render_.still()) {",
+    "without": "if (lane.stalled && lane.mixed < due && !render_.still()) {",
     "test": "a_disk_that_is_too_slow_is_counted_and_nothing_is_skipped"
   },
   {
@@ -191,14 +191,14 @@
   {
     "name": "mixer: a refused take is made again",
     "file": "src/engine/mixer.cpp",
-    "code": "        if (!building_ && voice_) {",
-    "without": "        if (building_ && voice_) {",
+    "code": "        if (!building_ && reel_) {",
+    "without": "        if (building_ && reel_) {",
     "test": "a_pause_right_behind_a_seek_still_starts_there"
   },
   {
     "name": "deck: what was unpacked for an older place is thrown away",
     "file": "src/engine/deck.cpp",
-    "code": "        read_ = held_ = 0;\n",
+    "code": "            read_ = held_ = behind_ = 0;\n",
     "without": "",
     "test": "a_seek_is_heard_at_once_fades_over_and_lands_on_the_very_frame"
   },
@@ -226,8 +226,8 @@
   {
     "name": "engine: a track that broke says why",
     "file": "src/engine/engine.cpp",
-    "code": "report(Result::Kind::TrackEnded, deck_->id(), deck_->ending());",
-    "without": "report(Result::Kind::TrackEnded, deck_->id());",
+    "code": "report(Result::Kind::TrackEnded, deck_->id(), deck_->ending());\n        if (!following_.empty())",
+    "without": "report(Result::Kind::TrackEnded, deck_->id());\n        if (!following_.empty())",
     "test": "a_track_that_breaks_ends_with_its_reason_and_the_next_one_plays"
   },
   {
@@ -653,8 +653,8 @@
   {
     "name": "ogg: damage in the comments is passed over",
     "file": "src/containers/ogg_file.cpp",
-    "code": "if (!whole && !passDamage())",
-    "without": "if (!whole && (!passDamage() || !whole))",
+    "code": "else if (!passDamage())",
+    "without": "else if (!passDamage() || !whole)",
     "test": "vorbis_damage_in_the_comments_costs_nothing"
   },
   {
@@ -917,10 +917,10 @@
     "test": "another_rate_keeps_the_length_and_what_does_not_move"
   },
   {
-    "name": "voice: the filter hears what lies before a jump",
-    "file": "src/engine/voice.cpp",
-    "code": "const int64_t before = resampler_ ? std::min(resampler_->reach(), frame) : 0;",
-    "without": "const int64_t before = 0 * frame;",
+    "name": "reel: the filter hears what lies before a jump",
+    "file": "src/engine/reel.cpp",
+    "code": "before = std::clamp<int64_t>(at - strand.lowest(), 0, strand.resampler->reach());",
+    "without": "before = 0;",
     "test": "a_jump_in_a_song_of_another_rate_is_as_exact"
   },
   {
@@ -996,8 +996,8 @@
   {
     "name": "dither: behind a fade nothing is computed any more",
     "file": "src/engine/mixer.cpp",
-    "code": "std::fill_n(depth + altered, count - altered, voice_->depth());",
-    "without": "std::fill_n(depth + altered, count - altered, kAltered);",
+    "code": "std::fill_n(depth + altered, count - altered, is);",
+    "without": "std::fill_n(depth + altered, count - altered, uint8_t(is | kAltered));",
     "test": "only_what_does_not_fit_is_dithered"
   },
   {
@@ -1213,8 +1213,8 @@
   {
     "name": "engine: it goes on from the frame heard last",
     "file": "src/engine/engine.cpp",
-    "code": "return now.where(clock.until).frame;",
-    "without": "return now.where(render_.position()).frame;",
+    "code": "const Segment heard = now.where(clock.until);",
+    "without": "const Segment heard = now.where(render_.position());",
     "test": "an_unplugged_device_pauses_the_song_where_it_was_heard_last"
   },
   {
@@ -1328,5 +1328,250 @@
     "code": "moment.frame += int64_t(double(fed_ - moment.time) * 1e-9 * moment.pace);",
     "without": "",
     "test": "an_unplugged_device_pauses_the_song_where_it_was_heard_last"
+  },
+  {
+    "name": "loudness: a file's own reference counts",
+    "file": "src/containers/tags.cpp",
+    "code": "level->gain += reference_;",
+    "without": "level->gain += 0.0 * reference_;",
+    "test": "a_loudness_that_counts_from_elsewhere_is_brought_to_the_same_scale"
+  },
+  {
+    "name": "loudness: opus counts from another level",
+    "file": "src/containers/tags.cpp",
+    "code": "said.track.note(Source::R128, number / 256.0 + kUsualUnits - kOpusUnits);",
+    "without": "said.track.note(Source::R128, number / 256.0);",
+    "test": "a_loudness_that_counts_from_elsewhere_is_brought_to_the_same_scale"
+  },
+  {
+    "name": "loudness: a broadcast header's first version says nothing",
+    "file": "src/containers/pcm_file.cpp",
+    "code": "if (!p || le16(p + 346) < 2)",
+    "without": "if (!p)",
+    "test": "a_loudness_that_counts_from_elsewhere_is_brought_to_the_same_scale"
+  },
+  {
+    "name": "loudness: a decimal comma is one",
+    "file": "src/containers/tags.cpp",
+    "code": "    std::replace(plain.begin(), plain.end(), ',', '.');\n",
+    "without": "",
+    "test": "every_format_says_how_loud_it_is_and_sounds_the_same_with_and_without"
+  },
+  {
+    "name": "loudness: more than 64 dB is none",
+    "file": "src/base/loudness.h",
+    "code": "if (who > source && std::abs(decibels) <= 64.0)",
+    "without": "if (who > source)",
+    "test": "every_format_says_how_loud_it_is_and_sounds_the_same_with_and_without"
+  },
+  {
+    "name": "id3: guards of the whole tag",
+    "file": "src/containers/tags.cpp",
+    "code": "whole = withoutGuards(p, size_t(size));",
+    "without": "whole.assign(p, p + size_t(size));",
+    "test": "id3_tags_of_every_kind_are_understood"
+  },
+  {
+    "name": "id3: guards of one frame",
+    "file": "src/containers/tags.cpp",
+    "code": "if (version == 4 && ((copy[9] & 2) || (flags & 0x80)))",
+    "without": "if (version == 4 && (copy[9] & 2) && (flags & 0x80))",
+    "test": "id3_tags_of_every_kind_are_understood"
+  },
+  {
+    "name": "id3: sizes of the version before",
+    "file": "src/containers/tags.cpp",
+    "code": "            length = be32(copy + 4);\n",
+    "without": "            length = safe32(copy + 4);\n",
+    "test": "id3_tags_of_every_kind_are_understood"
+  },
+  {
+    "name": "id3: a second head is stepped over",
+    "file": "src/containers/tags.cpp",
+    "code": "at += version == 4 ? safe32(p) : 4 + uint64_t(be32(p));",
+    "without": "at += version == 4 ? safe32(p) : uint64_t(4);",
+    "test": "id3_tags_of_every_kind_are_understood"
+  },
+  {
+    "name": "loudness: an APE tag counts before an ID3 tag",
+    "file": "src/containers/open.cpp",
+    "code": "        contents.loudness.add(last.found());\n        contents.loudness.add(notes.found());\n",
+    "without": "        contents.loudness.add(notes.found());\n        contents.loudness.add(last.found());\n",
+    "test": "the_mp3_header_of_lame_counts_when_nothing_better_is_there"
+  },
+  {
+    "name": "loudness: an old LAME counted from another level",
+    "file": "src/containers/frame_file.cpp",
+    "code": "(version < 3095 ? 6.0 : 0.0)",
+    "without": "(version < 0 ? 6.0 : 0.0)",
+    "test": "the_mp3_header_of_lame_counts_when_nothing_better_is_there"
+  },
+  {
+    "name": "mp4: the loudness box' later version",
+    "file": "src/containers/mp4_file.cpp",
+    "code": "const size_t from = p[0] ? 6 : 4;",
+    "without": "const size_t from = p[0] > 9 ? 6 : 4;",
+    "test": "mp4_says_in_a_box_how_loud_it_is"
+  },
+  {
+    "name": "mp4: the whole sound's loudness counts before its speech's",
+    "file": "src/containers/mp4_file.cpp",
+    "code": "if (p[at] == 1 || (p[at] == 2 && loudness == 0.0))",
+    "without": "if (p[at] == 1 || p[at] == 2)",
+    "test": "mp4_says_in_a_box_how_loud_it_is"
+  },
+  {
+    "name": "gain: the highest sample is the limit",
+    "file": "src/sound/gain.h",
+    "code": "gain.level = std::min(wanted, room);",
+    "without": "gain.level = room > 0.0 ? wanted : room;",
+    "test": "a_gain_never_lets_a_song_pass_full_scale_and_says_what_it_did"
+  },
+  {
+    "name": "gain: a song whose highest sample nobody knows is not made louder",
+    "file": "src/sound/gain.h",
+    "code": "peak <= 0.0 ? 1.0 : peak > 1.0",
+    "without": "peak <= 0.0 ? 8.0 : peak > 1.0",
+    "test": "a_gain_never_lets_a_song_pass_full_scale_and_says_what_it_did"
+  },
+  {
+    "name": "gain: what the speakers cost is taken first",
+    "file": "src/sound/gain.h",
+    "code": "std::pow(10.0, gain.asked / 20.0) * quieter;",
+    "without": "std::pow(10.0, gain.asked / 20.0);",
+    "test": "a_song_in_six_channels_gets_its_level_back_on_two_speakers"
+  },
+  {
+    "name": "engine: another gain is mixed",
+    "file": "src/engine/reel.h",
+    "code": "deck == other.deck && level == other.level && join == other.join",
+    "without": "deck == other.deck && join == other.join",
+    "test": "a_song_is_played_at_the_loudness_that_is_wished_for"
+  },
+  {
+    "name": "reel: one level goes over into the next",
+    "file": "src/engine/reel.cpp",
+    "code": "    const int64_t moves = all ? ramp(strand) : 0;\n    int64_t got = 0;\n",
+    "without": "    const int64_t moves = 0 * (all ? ramp(strand) : 0);\n    int64_t got = 0;\n",
+    "test": "the_level_of_one_song_goes_over_into_the_next_ones"
+  },
+  {
+    "name": "reel: tracks of one rate go through one filter",
+    "file": "src/engine/reel.cpp",
+    "code": "return !next_.empty() && next_.front().join.kind == Join::Kind::Gapless\n",
+    "without": "return !next_.empty() && next_.front().join.kind == Join::Kind::Gapless && rate_ == 0\n",
+    "test": "a_tone_cut_in_pieces_is_the_uncut_tone_at_another_rate"
+  },
+  {
+    "name": "reel: a filter rings on behind the cut",
+    "file": "src/engine/reel.cpp",
+    "code": "strand.rings = strand.filter && (&strand != &strands_.back() || !next_.empty()) ? strand.filter->taps / 2 : 0;",
+    "without": "strand.rings = 0;",
+    "test": "songs_of_unlike_rates_follow_each_other_and_both_filters_ring_over_the_cut"
+  },
+  {
+    "name": "reel: a filter rings before the cut",
+    "file": "src/engine/reel.cpp",
+    "code": "            coming.begins -= steps * coming.up();\n            silent = steps * coming.down();\n",
+    "without": "            silent = 0 * steps;\n",
+    "test": "songs_of_unlike_rates_follow_each_other_and_both_filters_ring_over_the_cut"
+  },
+  {
+    "name": "reel: a fade has equal power",
+    "file": "src/engine/reel.cpp",
+    "code": "std::cos(kQuarterTurn * double(place - fallAt) / double(fall))",
+    "without": "1.0 - double(place - fallAt) / double(fall)",
+    "test": "songs_laid_over_each_other_have_equal_power_and_never_lose_more_than_half"
+  },
+  {
+    "name": "reel: no more than half of a song is faded",
+    "file": "src/engine/reel.cpp",
+    "code": "double(frames) / deck->format().rate / 2.0",
+    "without": "double(frames) / deck->format().rate",
+    "test": "songs_laid_over_each_other_have_equal_power_and_never_lose_more_than_half"
+  },
+  {
+    "name": "reel: from the middle of a fade on the next song is the one",
+    "file": "src/engine/reel.cpp",
+    "code": "named = place_ + fade / 2;",
+    "without": "named = place_;",
+    "test": "songs_laid_over_each_other_have_equal_power_and_never_lose_more_than_half"
+  },
+  {
+    "name": "reel: a fade nobody has heard is taken back",
+    "file": "src/engine/reel.cpp",
+    "code": "while (strands_.size() > 1 && isComing())",
+    "without": "while (strands_.size() > 9 && isComing())",
+    "test": "the_next_track_can_be_chosen_until_the_last_moment_and_nothing_is_heard_of_it"
+  },
+  {
+    "name": "reel: a track that is not wanted any more is taken back",
+    "file": "src/engine/reel.cpp",
+    "code": "if (last.parts.size() > 1 && (unknown || last.parts.back().first > at))",
+    "without": "if (last.parts.size() > 1 && !unknown && last.parts.back().first > at)",
+    "test": "the_next_track_can_be_chosen_until_the_last_moment_and_nothing_is_heard_of_it"
+  },
+  {
+    "name": "mixer: another future is mixed again",
+    "file": "src/engine/mixer.cpp",
+    "code": "else if (reel_->change(cues_))",
+    "without": "else if (reel_->change(cues_) && !live_)",
+    "test": "the_next_track_can_be_chosen_until_the_last_moment_and_nothing_is_heard_of_it"
+  },
+  {
+    "name": "mixer: a far future is not",
+    "file": "src/engine/mixer.cpp",
+    "code": "    else if (reel_->change(cues_))\n        again();",
+    "without": "    else if (reel_->change(cues_) || live_)\n        again();",
+    "test": "naming_the_next_track_changes_no_number_of_this_one"
+  },
+  {
+    "name": "deck: what was given away can be had again",
+    "file": "src/engine/deck.cpp",
+    "code": "if (step >= -int64_t(behind_) && step <= int64_t(held_)) {",
+    "without": "if (step >= 0 && step <= int64_t(held_)) {",
+    "test": "a_song_is_mixed_again_out_of_memory_and_not_from_the_disk"
+  },
+  {
+    "name": "mixer: half a minute before its time is early enough",
+    "file": "src/engine/mixer.cpp",
+    "code": "left < frames(kLowMs);",
+    "without": "left < 9 * frames(kLowMs);",
+    "test": "the_next_file_is_opened_when_it_is_due_soon_and_not_before"
+  },
+  {
+    "name": "engine: a track that went over into the next has ended",
+    "file": "src/engine/engine.cpp",
+    "code": "        report(Result::Kind::TrackEnded, deck_->id(), deck_->ending());\n        deck_ = std::move(following_.front().deck);",
+    "without": "        deck_ = std::move(following_.front().deck);",
+    "test": "two_halves_of_a_song_follow_each_other_without_a_missing_or_an_extra_frame_in_every_format"
+  },
+  {
+    "name": "engine: a number is given once",
+    "file": "src/engine/engine.cpp",
+    "code": "        if (taken)\n",
+    "without": "        if (taken && command.track == 0)\n",
+    "test": "what_follows_is_named_by_what_it_follows"
+  },
+  {
+    "name": "engine: what belongs together is not faded",
+    "file": "src/engine/engine.cpp",
+    "code": "together ? Join {} :",
+    "without": "together && wishes_.seconds < 0.0 ? Join {} :",
+    "test": "songs_that_belong_together_are_never_faded"
+  },
+  {
+    "name": "reel: a track that is over is let go",
+    "file": "src/engine/reel.cpp",
+    "code": "while (strand.part > 0 && strand.parts[1].named <= kept) {",
+    "without": "while (strand.part > 9 && strand.parts[1].named <= kept) {",
+    "test": "a_track_that_was_played_is_let_go_while_the_next_one_plays"
+  },
+  {
+    "name": "mixer: the engine hears of a track that is let go",
+    "file": "src/engine/mixer.cpp",
+    "code": "bool news = holds < holds_;",
+    "without": "bool news = holds < holds_ && !reel_;",
+    "test": "a_track_that_was_played_is_let_go_while_the_next_one_plays"
   }
 ]

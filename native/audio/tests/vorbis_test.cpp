@@ -5,6 +5,7 @@
 
 #include "../src/base/bytes.h"
 #include "ogg.h"
+#include "tags.h"
 
 using namespace srpss_audio;
 using namespace test;
@@ -23,6 +24,7 @@ namespace {
 struct VorbisOptions {
     float quality = 0.4f;
     int64_t moved = 0; // added to every page's count: below 0, the beginning is to be dropped
+    std::vector<std::string> notes = {};
 };
 
 Bytes encode(const Sound &sound, const VorbisOptions &options = {})
@@ -35,6 +37,8 @@ Bytes encode(const Sound &sound, const VorbisOptions &options = {})
     CHECK_SAME(vorbis_encode_init_vbr(&info, long(sound.channels), long(sound.rate), options.quality), 0);
     vorbis_comment_init(&comment);
     vorbis_comment_add_tag(&comment, "TITLE", std::string(70000, 't').c_str()); // longer than a page
+    for (const std::string &note : options.notes)
+        vorbis_comment_add(&comment, note.c_str());
     CHECK_SAME(vorbis_analysis_init(&dsp, &info), 0);
     vorbis_block_init(&dsp, &block);
 
@@ -79,6 +83,10 @@ Bytes encode(const Sound &sound, const VorbisOptions &options = {})
     vorbis_info_clear(&info);
     return file;
 }
+
+const AddFileKind vorbisFiles({ "Vorbis", [](const Sound &sound, const std::vector<std::string> &notes) {
+    return encode(sound, { .notes = notes });
+}, false });
 
 struct Source {
     const Bytes &file;

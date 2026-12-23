@@ -228,6 +228,16 @@ inline Bytes readOn(srpss_audio::Track &track, uint64_t seed = 7, int64_t most =
     return out;
 }
 
+// All of a file's sound.
+inline Bytes unpacked(const Bytes &file)
+{
+    srpss_audio::Reason reason;
+    const auto track = openTrack(file, reason);
+    if (!track)
+        fail("open", 0, reason.text);
+    return readOn(*track);
+}
+
 inline void checkBytes(const Bytes &got, const Bytes &wanted, size_t frame, const char *what)
 {
     const size_t n = std::min(got.size(), wanted.size());
@@ -620,5 +630,20 @@ inline Bytes makeWav(const Sound &sound)
 
 // A FLAC file and where its frames are.
 Bytes makeFlac(const Sound &sound, std::vector<Mark> &marks);
+
+// Every kind of file the tests can write, for what has to hold for all of them: each format's own tests add theirs.
+struct FileKind {
+    std::string name;
+    Bytes (*make)(const Sound &sound, const std::vector<std::string> &notes); // the notes (tags.h) as this format keeps them
+    bool exact = true; // every number comes back
+};
+inline std::vector<FileKind> &fileKinds()
+{
+    static std::vector<FileKind> kinds;
+    return kinds;
+}
+struct AddFileKind {
+    explicit AddFileKind(const FileKind &kind) { fileKinds().push_back(kind); }
+};
 
 } // namespace test

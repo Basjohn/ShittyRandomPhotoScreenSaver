@@ -97,11 +97,11 @@ Resampler::Resampler(std::shared_ptr<const RateFilter> filter, uint32_t channels
     begin(0);
 }
 
-void Resampler::begin(int64_t before)
+void Resampler::begin(int64_t before, uint32_t phase)
 {
     held_ = at_ = 0;
     end_ = -1;
-    phase_ = 0;
+    phase_ = phase;
     append(nullptr, reach() - std::min(before, reach()));
 }
 

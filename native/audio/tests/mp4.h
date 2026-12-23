@@ -35,6 +35,8 @@ struct Shape {
     bool inPieces = false; // another edit follows
     std::string kind = {}; // instead of the packed sound's own
     std::string note = {}; // iTunes' note about the encoder's delay
+    std::vector<std::string> notes = {}; // others of that kind, NAME=text
+    Bytes loudness = {};   // the loudness box
 };
 
 // The file's list of its packets. They begin `base` bytes into the file.
@@ -94,16 +96,21 @@ inline Bytes makeMovie(const Packed &packed, const Sound &sound, const Shape &sh
         track = box("trak", joined({ box("edts", box("elst", edits.data)), media }));
     }
     const Bytes other = shape.otherTrack ? box("trak", box("mdia", handler("text"))) : Bytes();
-    Bytes notes;
-    if (!shape.note.empty()) {
-        const auto tag = [](const char *name, const std::string &value) {
-            return box("----", joined({ box("mean", Writer().be(0, 4).text("com.apple.iTunes").data), box("name", Writer().be(0, 4).text(name).data),
-                                        box("data", Writer().be(1, 4).be(0, 4).text(value).data) }));
-        };
-        notes = box("udta", box("meta", joined({ Bytes(4, 0), handler("mdir"), box("ilst", joined({ tag("iTunNORM", " 00000000 00000001"),
-                                                                                                    tag("iTunSMPB", shape.note) })) })));
-    }
-    return box("moov", joined({ box("mvhd", Writer().be(0, 12).be(shape.clock, 4).be(0, 84).data), other, track, notes }));
+    const auto tag = [](const std::string &name, const std::string &value) {
+        return box("----", joined({ box("mean", Writer().be(0, 4).text("com.apple.iTunes").data), box("name", Writer().be(0, 4).text(name).data),
+                                    box("data", Writer().be(1, 4).be(0, 4).text(value).data) }));
+    };
+    Writer list;
+    if (!shape.note.empty())
+        list.bytes(tag("iTunNORM", " 00000000 00000001")).bytes(tag("iTunSMPB", shape.note));
+    for (const std::string &one : shape.notes)
+        list.bytes(tag(one.substr(0, one.find('=')), one.substr(one.find('=') + 1)));
+    Bytes user = shape.loudness;
+    if (!list.data.empty())
+        user = joined({ user, box("meta", joined({ Bytes(4, 0), handler("mdir"), box("ilst", list.data) })) });
+    if (!user.empty())
+        user = box("udta", user);
+    return box("moov", joined({ box("mvhd", Writer().be(0, 12).be(shape.clock, 4).be(0, 84).data), other, track, user }));
 }
 
 inline Bytes makeMp4(const Packed &packed, const Sound &sound, const Shape &shape = {})

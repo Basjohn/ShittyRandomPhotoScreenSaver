@@ -47,9 +47,9 @@ that are worked in; `[~]` until it is built.
 
 Built so far `[~]`: the engine on the memory output (tracks, play, pause, seek, stop, change of format, volume, mute),
 the containers and codecs of the table below, HE-AAC excepted, what a running stream needs (our own resampler, speaker
-maps and dither), and the outputs of Windows and Linux: everything they decide is proven on devices that are only
-pretended, and [no real one has been opened](#owed-on-a-real-device). Still to come: ReplayGain, the equalizer, joins to
-a next track, the ring and the event that wakes Python.
+maps and dither), [ReplayGain](#loudness), [gapless joins and fades](#from-one-track-to-the-next), and the outputs of
+Windows and Linux: everything they decide is proven on devices that are only pretended, and [no real one has been
+opened](#owed-on-a-real-device). Still to come: the equalizer, the ring and the event that wakes Python.
 
 ## The path of a sample
 
@@ -395,7 +395,7 @@ the reel joins it. Built `[~]`.
 | --- | --- |
 | **Gapless**, the default | the first frame of the next track follows the last one of this track. At the stream's own rate the numbers of both files come out untouched |
 | **Gapless at another rate** | one track ends between two frames of the stream, and the next begins there and not at the next whole frame. The filters of both ring over the cut and are added, so two halves of a song are the uncut song |
-| **Two tracks of unlike rates** | each goes through its own filter, both ring over the cut and are added. Up to 20 kHz that is the uncut song, above it a trace of the cut stays. The next track begins on the stream's nearest frame, so a track of the stream's own rate keeps its numbers; when the two belong together it begins exactly between two frames |
+| **Two tracks of unlike rates** | each goes through its own filter, both ring over the cut and are added. The next track begins on the stream's nearest frame, so a track of the stream's own rate keeps its numbers. There is no pause; where the music goes on over such a cut a short trace of it stays, 12 dB (96 to 44.1 kHz) to 38 dB (44.1 to 48 kHz) below the sound, because the last frame of one rate and the first of another do not weigh the same |
 | **Crossfade**, up to 12 s | the last seconds of one and the first of the next together, at equal power. Never more than half of either. From its middle on the next track is the one the state names |
 | **Fade** | the track fades out in its last seconds, the next begins as it was made |
 | **Two tracks that belong together** (the host says so, for an album in its order) | gapless, whatever is set |
@@ -407,6 +407,8 @@ the reel joins it. Built `[~]`.
 - **Anything may change at any time.** The sound is mixed half a second ahead, a join included. When the user picks
   another next track or another gain, the reel goes back to the present and is mixed again; old and new fade over each
   other in 30 ms at the same place of the song. So each deck keeps the last two seconds it has given away.
+- **Known gap `[ ]`:** two songs that are both at full scale can pass it by up to 3 dB in the middle of a crossfade, and
+  an output of whole numbers then cuts that off. The equalizer needs a limiter anyway, and it goes behind both.
 - *Keeps open:* a fade when the user skips by hand, leaving out the silence at songs' ends, a cue sheet's tracks as
   ranges of one file.
 
@@ -415,8 +417,10 @@ the reel joins it. Built `[~]`.
 - **One queue of commands,** each a flat record of named plain values with a number that only rises. Inside the process
   it is a Python dict, over the pipe the host sends the same dict as JSON. There is no second way in.
 - **First commands:** track, next, play, pause, stop, seek, volume, mute, sound (the whole equalizer, ReplayGain and
-  fade setup as one record), output, ring on or off, close. `next` names the track it follows, so one that comes too
-  late changes nothing, and `track` with the number of a next one jumps to it with what is unpacked already.
+  fade setup as one record), output, ring on or off, close. `next` names the track it follows, and what followed that
+  one before is forgotten; it is refused once that track is over. So one that comes too late changes nothing, and
+  `track` with the number of a next one jumps to it with what is unpacked already. `seek` may name the track it means,
+  too.
 - **One state record, whole and numbered; the newest wins.** It holds the current and next track, the clock record, the
   segments, volume and mute, whether the sound is the file's own, the output with asked and given format, the gaps of a
   [damaged file](#damage-inside-a-song), and the counters.

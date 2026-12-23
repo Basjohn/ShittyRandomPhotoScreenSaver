@@ -4,7 +4,7 @@
 
 #include "../src/containers/flac_header.h"
 #include "ogg.h"
-#include "support.h"
+#include "tags.h"
 
 using namespace srpss_audio;
 using namespace test;
@@ -173,6 +173,13 @@ std::vector<Mark> frameMarks(const Bytes &file)
     CHECK_SAME(marks.back().at, file.size());
     return marks;
 }
+
+const AddFileKind flacFiles({ "FLAC", [](const Sound &sound, const std::vector<std::string> &notes) {
+    Bytes file = encode(sound);
+    const Bytes text = vorbisComments(notes), block = Writer().be(4, 1).be(text.size(), 3).bytes(text).data;
+    file.insert(file.begin() + 42, block.begin(), block.end()); // behind the first one, which every file has
+    return file;
+} });
 
 } // namespace
 

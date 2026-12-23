@@ -3,7 +3,7 @@
 #include <mpg123.h>
 
 #include "../src/containers/frame_header.h"
-#include "support.h"
+#include "tags.h"
 
 using namespace srpss_audio;
 using namespace test;
@@ -57,6 +57,10 @@ Bytes encode(const Sound &sound, const Mp3Options &options = {})
     }
     return file;
 }
+
+const AddFileKind mp3Files({ "MP3", [](const Sound &sound, const std::vector<std::string> &notes) {
+    return Writer().bytes(encode(sound)).bytes(apeTag(notes)).data;
+}, false });
 
 struct Source {
     const Bytes &file;

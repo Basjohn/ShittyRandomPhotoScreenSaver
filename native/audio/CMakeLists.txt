@@ -3,7 +3,7 @@
 # with its tests, which run the very same object files.
 # Design: Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md.
 cmake_minimum_required(VERSION 3.26)
-project(srpss_audio_core VERSION 0.4.0 LANGUAGES C CXX)
+project(srpss_audio_core VERSION 0.5.0 LANGUAGES C CXX)
 
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
     message(FATAL_ERROR "The audio core is built for x86-64 only")
@@ -74,6 +74,7 @@ add_library(srpss_audio OBJECT
     src/containers/ogg_file.cpp
     src/containers/open.cpp
     src/containers/pcm_file.cpp
+    src/containers/tags.cpp
     src/containers/wavpack_file.cpp
     src/device/choose.cpp
     src/device/device_output.cpp
@@ -81,8 +82,8 @@ add_library(srpss_audio OBJECT
     src/engine/engine.cpp
     src/engine/memory_output.cpp
     src/engine/mixer.cpp
+    src/engine/reel.cpp
     src/engine/render.cpp
-    src/engine/voice.cpp
     src/io/file_reader.cpp
     src/sound/resampler.cpp
     src/sound/speakers.cpp
@@ -145,7 +146,9 @@ add_executable(srpss_audio_tests
     tests/file_test.cpp
     tests/flac_test.cpp
     tests/harness.cpp
+    tests/join_test.cpp
     tests/listing/guard_test.cpp
+    tests/loudness_test.cpp
     tests/main.cpp
     tests/mp3_test.cpp
     tests/null_sink/guard_test.cpp
@@ -158,6 +161,9 @@ add_executable(srpss_audio_tests
     tests/wavpack_test.cpp)
 target_compile_options(srpss_audio_tests PRIVATE ${_options})
 target_link_libraries(srpss_audio_tests PRIVATE srpss_audio alac lame mpg123 vorbisenc vorbisfile vorbis)
+# A recorded sound of the program's own, next to all the computed ones.
+target_compile_definitions(srpss_audio_tests PRIVATE
+    SRPSS_AUDIO_RECORDED="${CMAKE_CURRENT_SOURCE_DIR}/../../resources/jedimodeyall.mp3")
 
 # The whole player on a sound server that leads nowhere. It refuses to run anywhere but on GitHub's own Linux machines
 # (tests/null_sink/guard.h), and here it is not even built anywhere else.

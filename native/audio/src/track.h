@@ -32,6 +32,7 @@ public:
     const Format &format() const { return contents_.format; }
     CodecId codec() const { return contents_.codec; }
     int64_t frames() const { return contents_.frames; } // -1: unknown until the end
+    const Loudness &loudness() const { return contents_.loudness; }
     int64_t position() const { return position_; }
 
     // Up to `wanted` frames in format(). Fewer: the track has ended, ending() says how.
