@@ -1,12 +1,16 @@
 #include "engine.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace srpss_audio {
 
 namespace {
 constexpr size_t kResults = 64;
 constexpr uint32_t kMostSurprises = 4; // openings in a row that gave another format than was said
+constexpr size_t kFilters = 4;         // that are kept although nobody uses them now
+constexpr double kMostMore = 24.0;     // dB
+constexpr double kMostSeconds = 12.0;  // of a fade
 } // namespace
 
 Segment State::where(int64_t sound) const
@@ -113,6 +117,7 @@ void Engine::run()
             std::lock_guard lock(mutex_);
             commands.swap(commands_);
         }
+        arrive(mixer_.heard()); // first, because the user speaks of the track that is heard
         for (Command &command : commands)
             carryOut(command);
         output_.look();
@@ -147,26 +152,112 @@ void Engine::carryOut(Command &command)
             report(Result::Kind::Refused, command.number, std::move(reason));
             return;
         }
-    } else if (command.kind == Kind::Track && command.opener) {
-        deck_ = std::make_shared<Deck>(std::move(command.opener), command.track, mixerBell_, bell_);
+    } else if (command.kind == Kind::Sound) {
+        const Wishes &wishes = command.wishes;
+        if (!(std::abs(wishes.more) <= kMostMore && wishes.seconds >= 0.0 && wishes.seconds <= kMostSeconds)) {
+            report(Result::Kind::Refused, command.number, unsupported("A gain is at most 24 dB, and a fade 12 seconds."));
+            return;
+        }
+        wishes_ = wishes;
+    } else if (command.kind == Kind::Track) {
+        if (command.opener) {
+            following_.clear();
+            following_.push_back({ command.track, std::move(command.opener), false });
+        }
+        const auto wanted = std::find_if(following_.begin(), following_.end(),
+                                         [&command](const Following &next) { return next.id == command.track; });
+        if (wanted == following_.end()) {
+            report(Result::Kind::Refused, command.number, unsupported("There is no such track."));
+            return;
+        }
+        following_.erase(following_.begin(), wanted);
+        goOn();
         from_ = command.frame;
-        planDue_ = true;
-        begun_ = atEnd_ = false;
-        std::lock_guard lock(decksMutex_);
-        decks_.push_back(deck_);
-    } else if (!deck_ || command.kind == Kind::Track) {
+    } else if (!deck_) {
         report(Result::Kind::Refused, command.number, unsupported("There is no track."));
         return;
+    } else if (command.kind == Kind::Next) {
+        if (Reason reason = follows(command); reason.failed()) {
+            report(Result::Kind::Refused, command.number, std::move(reason));
+            return;
+        }
     } else if (command.kind == Kind::Seek) {
+        if (command.track && command.track != deck_->id()) {
+            report(Result::Kind::Refused, command.number, unsupported("That track is not the one that is heard."));
+            return;
+        }
         from_ = command.frame;
         planDue_ = true;
     } else if (command.kind == Kind::Stop) {
         deck_.reset();
+        following_.clear();
         playing_ = planDue_ = false;
     } else {
         playing_ = command.kind == Kind::Play;
     }
     report(Result::Kind::Done, command.number);
+}
+
+// Another track behind the one the command names, or none.
+Reason Engine::follows(Command &command)
+{
+    size_t kept = 0; // of those that follow now
+    if (command.after != deck_->id()) {
+        while (kept < following_.size() && following_[kept].id != command.after)
+            ++kept;
+        if (kept++ == following_.size())
+            return unsupported("The track it follows is not there any more.");
+    } else if (atEnd_) {
+        return unsupported("The track it follows is over.");
+    }
+    if (command.opener) {
+        bool taken = command.track == 0 || command.track == deck_->id();
+        for (size_t i = 0; i < kept; ++i)
+            taken = taken || following_[i].id == command.track;
+        if (taken)
+            return unsupported("A track that follows needs a number of its own.");
+    }
+    following_.resize(kept);
+    if (command.opener)
+        following_.push_back({ command.track, std::move(command.opener), command.on });
+    return {};
+}
+
+std::shared_ptr<Deck> Engine::load(uint64_t id, Opener opener)
+{
+    auto deck = std::make_shared<Deck>(std::move(opener), id, mixerBell_, bell_);
+    std::lock_guard lock(decksMutex_);
+    decks_.push_back(deck);
+    return deck;
+}
+
+// Turns to the track that follows, if there is one, and begins it anew.
+void Engine::goOn()
+{
+    deck_.reset();
+    planDue_ = atEnd_ = false;
+    from_ = 0;
+    if (following_.empty())
+        return;
+    Following next = std::move(following_.front());
+    following_.pop_front();
+    deck_ = next.deck ? std::move(next.deck) : load(next.id, std::move(next.opener));
+    planDue_ = true;
+}
+
+// The mixer has gone on by itself: from here on this track is the one that is heard.
+void Engine::arrive(uint64_t heard)
+{
+    const auto isIt = [heard](const Following &next) { return next.id == heard && next.deck; };
+    if (!deck_ || planDue_ || std::none_of(following_.begin(), following_.end(), isIt))
+        return;
+    for (bool there = false; !there; following_.pop_front()) {
+        there = isIt(following_.front());
+        if (!following_.front().deck)
+            continue;
+        report(Result::Kind::TrackEnded, deck_->id(), deck_->ending());
+        deck_ = std::move(following_.front().deck);
+    }
 }
 
 // Lets the output go once the sound has faded. False: not yet, the render thread will ring.
@@ -203,11 +294,14 @@ int64_t Engine::place()
     if (mixer_.ready() != plan_ || clock.until < mixer_.begins())
         return from_; // nothing of the newest plan has been heard yet
     State now;
-    now.track = deck_->id();
-    now.frames = deck_->frames();
     now.clock = clock;
     now.segments = mixer_.segments();
-    return now.where(clock.until).frame;
+    const Segment heard = now.where(clock.until);
+    arrive(heard.track);
+    if (heard.track != deck_->id())
+        return 0; // the last moment of the track before it. That one is told to be over
+    const int64_t frames = deck_->frames();
+    return frames < 0 ? heard.frame : std::min(heard.frame, frames);
 }
 
 // Goes along when the stream is over or the sound belongs to another device. False: what is heard has to fade first.
@@ -236,13 +330,52 @@ bool Engine::follow()
     return true;
 }
 
-// The track in the stream's rate and for its speakers.
-std::unique_ptr<Voice> Engine::voice()
+// A track in the stream's rate, for its speakers and at the wished level.
+Cue Engine::cue(const std::shared_ptr<Deck> &deck, bool together)
 {
-    const uint32_t rate = deck_->format().rate;
-    if (rate != format_.rate && !(filter_ && filter_->from == rate && filter_->to == format_.rate))
-        filter_ = std::make_shared<const RateFilter>(rate, format_.rate);
-    return std::make_unique<Voice>(deck_, format_, rate != format_.rate ? filter_ : nullptr);
+    const uint32_t rate = deck->format().rate;
+    std::shared_ptr<const RateFilter> filter;
+    if (rate != format_.rate) {
+        for (const auto &known : filters_)
+            if (known->from == rate && known->to == format_.rate)
+                filter = known;
+        if (!filter) {
+            if (filters_.size() >= kFilters)
+                std::erase_if(filters_, [](const auto &known) { return known.use_count() == 1; });
+            filter = filters_.emplace_back(std::make_shared<const RateFilter>(rate, format_.rate));
+        }
+    }
+    const SpeakerMap map(deck->format(), format_);
+    const Gain gain = gainOf(deck->loudness(), wishes_.leveling, wishes_.more, map.quieter());
+    return { deck, std::move(filter), map, gain.level,
+             together ? Join {} : Join { wishes_.join, wishes_.seconds } };
+}
+
+// The track that is heard and those behind it that are there and can use the same stream. The next one is opened when it
+// is time.
+std::vector<Cue> Engine::row()
+{
+    std::vector<Cue> cues { cue(deck_, false) };
+    for (size_t i = 0; i < following_.size();) {
+        Following &next = following_[i];
+        if (!next.deck) {
+            if (!mixer_.low() || cues != row_) // what is low is the row it knows
+                break;
+            next.deck = load(next.id, std::move(next.opener));
+        }
+        Reason reason;
+        const Deck::Stage stage = next.deck->stage(reason);
+        if (stage == Deck::Stage::Failed) {
+            report(Result::Kind::TrackFailed, next.id, std::move(reason));
+            following_.erase(following_.begin() + ptrdiff_t(i));
+            continue;
+        }
+        if (!next.deck->ready() || output_.likely(next.deck->format()) != format_)
+            break;
+        cues.push_back(cue(next.deck, next.together));
+        ++i;
+    }
+    return cues;
 }
 
 void Engine::openOutput()
@@ -287,23 +420,23 @@ void Engine::reconcile()
         return;
     if (!follow())
         return;
-    Reason reason;
-    if (deck_) {
+    while (deck_) {
+        Reason reason;
         const Deck::Stage stage = deck_->stage(reason);
+        if (stage == Deck::Stage::Open)
+            break;
         if (stage == Deck::Stage::Opening) {
             render_.want(wish());
             return;
         }
-        if (stage == Deck::Stage::Failed) {
-            report(Result::Kind::TrackFailed, deck_->id(), std::move(reason));
-            deck_.reset();
-            planDue_ = false;
-        }
+        report(Result::Kind::TrackFailed, deck_->id(), std::move(reason));
+        goOn();
     }
     if (!deck_) {
         if (sounding_ && hush()) {
             render_.clear();
-            mixer_.plan({ nullptr, 0, false, true, {} });
+            row_.clear();
+            mixer_.plan({ {}, 0, true, {} });
             sounding_ = false;
         }
         return;
@@ -323,13 +456,24 @@ void Engine::reconcile()
         }
         const int64_t frames = deck_->frames();
         const int64_t from = std::clamp<int64_t>(from_, 0, frames < 0 ? kNever : frames);
-        plan_ = mixer_.plan({ voice(), from, begun_ || from != 0, renew, format_ });
-        sounding_ = begun_ = true;
+        row_ = row();
+        plan_ = mixer_.plan({ row_, from, renew, format_ });
+        sounding_ = true;
         planDue_ = atEnd_ = false;
-    }
-    if (!atEnd_ && render_.over() == plan_) {
-        atEnd_ = true;
+    } else if (!atEnd_ && render_.over() == plan_) {
+        arrive(render_.last());
         report(Result::Kind::TrackEnded, deck_->id(), deck_->ending());
+        if (!following_.empty()) { // it could not be joined: it was too late, or needs another stream
+            goOn();
+            bell_.ring();
+            return;
+        }
+        atEnd_ = true;
+    } else if (!atEnd_) {
+        if (std::vector<Cue> now = row(); now != row_) {
+            row_ = std::move(now);
+            mixer_.change(row_);
+        }
     }
     if (!open_) {
         if (playing_ && !atEnd_ && mixer_.ready() == plan_)
@@ -368,6 +512,7 @@ void Engine::publish()
 {
     State::Phase phase = State::Phase::Empty;
     Format format;
+    Gain gain;
     int64_t frames = -1;
     Reason reason;
     if (deck_) {
@@ -377,6 +522,8 @@ void Engine::publish()
             phase = atEnd_ ? State::Phase::Ended : playing_ ? State::Phase::Playing : State::Phase::Paused;
             format = deck_->format();
             frames = deck_->frames();
+            gain = gainOf(deck_->loudness(), wishes_.leveling, wishes_.more,
+                          format_.rate ? SpeakerMap(format, format_).quieter() : 1.0);
         }
     }
     std::lock_guard lock(mutex_);
@@ -388,6 +535,9 @@ void Engine::publish()
     state_.given = given_;
     state_.volume = volume_;
     state_.muted = muted_;
+    state_.wishes = wishes_;
+    state_.gain = gain;
+    state_.next = following_.empty() ? 0 : following_.front().id;
 }
 
 } // namespace srpss_audio

@@ -1,6 +1,6 @@
 // WAV and AIFF in every storage they know.
 #include "../src/codecs/pcm/pcm.h"
-#include "support.h"
+#include "tags.h"
 
 using namespace srpss_audio;
 using namespace test;
@@ -110,6 +110,23 @@ Bytes aiff(const Sound &sound, const PcmLayout &layout, const std::string &packi
     out.text("FORM").be(body.data.size(), 4).bytes(body.data);
     return out.data;
 }
+
+Bytes id3Of(const std::vector<std::string> &notes)
+{
+    std::vector<Id3Frame> frames;
+    for (const std::string &note : notes)
+        frames.push_back(textFrame(note));
+    return id3Tag(3, frames);
+}
+
+const AddFileKind wavFiles({ "WAV", [](const Sound &sound, const std::vector<std::string> &notes) {
+    const Bytes tag = id3Of(notes);
+    return Writer().bytes(makeWav(sound)).text("id3 ").le(tag.size(), 4).bytes(tag).data;
+} });
+const AddFileKind aiffFiles({ "AIFF", [](const Sound &sound, const std::vector<std::string> &notes) {
+    const Bytes tag = id3Of(notes);
+    return Writer().bytes(aiff(sound, { PcmKind::Signed, 2, true })).text("ID3 ").be(tag.size(), 4).bytes(tag).data;
+} });
 
 } // namespace
 

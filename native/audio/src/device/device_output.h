@@ -55,6 +55,7 @@ public:
 private:
     Reason barred() const;
     std::string wanted();
+    Reason nowhere();
     Answer choose(const std::string &device, const Format &track, bool certain, Setup &setup);
     void listenIn(uint32_t room);
     void quiet(uint8_t *bytes, uint32_t count) const;
@@ -70,6 +71,7 @@ private:
     uint32_t seen_ = 0;    // Devices::changes() when everything was last as it should be
     uint32_t looked_ = 0;  // and when state() was last brought up to date
     bool looks_ = true;
+    bool none_ = false;    // there was no device at all then
     uint32_t breaks_ = 0;  // streams in a row that ended by themselves soon after they began
     int64_t opened_ = 0;
     std::vector<std::pair<Format, Setup>> known_; // what the device in question has said, as long as nothing changes

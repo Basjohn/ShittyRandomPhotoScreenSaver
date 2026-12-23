@@ -9,8 +9,8 @@ namespace srpss_audio {
 namespace {
 
 constexpr size_t kStep = 4096; // frames unpacked at once
-constexpr size_t kSeconds = 4;
-constexpr size_t kMostBytes = 64 * 1024 * 1024; // so that a file with 32 channels at 768 kHz is only held for less long
+constexpr size_t kSeconds = 6; // of room: four ahead of the mixer and two behind it
+constexpr size_t kMostBytes = 96 * 1024 * 1024; // so that a file with 32 channels at 768 kHz is only held for less long
 
 constexpr double kMostLevel = 1e6; // full scale is 1. What is beyond this, or no number at all, is no sound
 
@@ -71,6 +71,12 @@ int64_t Deck::frames()
     return frames_;
 }
 
+bool Deck::ready()
+{
+    std::lock_guard lock(mutex_);
+    return ready_;
+}
+
 std::vector<Gap> Deck::gaps()
 {
     std::lock_guard lock(mutex_);
@@ -87,13 +93,27 @@ void Deck::seek(int64_t frame)
 {
     {
         std::lock_guard lock(mutex_);
-        read_ = held_ = 0;
-        place_ = frame;
-        ++turn_;
-        ended_ = false;
-        ending_ = {};
+        const int64_t step = frame - next_;
+        next_ = frame;
+        if (step >= -int64_t(behind_) && step <= int64_t(held_)) {
+            read_ = size_t(int64_t(read_ + capacity_) + step) % capacity_;
+            held_ = size_t(int64_t(held_) - step);
+            behind_ = size_t(int64_t(behind_) + step);
+        } else {
+            read_ = held_ = behind_ = 0;
+            place_ = frame;
+            ++turn_;
+            ended_ = false;
+            ending_ = {};
+        }
     }
     bell_.ring();
+}
+
+int64_t Deck::place()
+{
+    std::lock_guard lock(mutex_);
+    return next_;
 }
 
 int64_t Deck::waiting(bool &all)
@@ -125,6 +145,8 @@ int64_t Deck::mix(double *to, int64_t wanted)
         std::lock_guard lock(mutex_);
         read_ = (read_ + n) % capacity_;
         held_ -= n;
+        behind_ += n;
+        next_ += int64_t(n);
     }
     bell_.ring();
     return int64_t(n);
@@ -139,8 +161,10 @@ void Deck::run(const Opener &opener)
             track_ = Track::open(std::move(reader), reason);
         if (track_) {
             format_ = track_->format();
+            loudness_ = track_->loudness();
             const size_t frame = format_.frameBytes();
-            capacity_ = std::max<size_t>(std::min(kSeconds * format_.rate, kMostBytes / frame) / kStep, 2) * kStep;
+            capacity_ = std::max<size_t>(std::min(kSeconds * format_.rate, kMostBytes / frame) / kStep, 3) * kStep;
+            ahead_ = capacity_ - capacity_ / kStep / 3 * kStep;
             ring_.resize(capacity_ * frame);
         }
     } catch (const std::exception &) {
@@ -175,7 +199,9 @@ void Deck::unpack()
                 std::swap(place, place_);
                 turn = turn_;
                 to = (read_ + held_) % capacity_;
-                room = !ended_ && capacity_ - held_ >= kStep;
+                room = !ended_ && ahead_ - std::min(held_, ahead_) >= kStep;
+                if (room) // what is unpacked now takes the place of the oldest
+                    behind_ = std::min(behind_, capacity_ - held_ - kStep);
             }
             size_t got = 0;
             bool ended = false;
@@ -198,6 +224,7 @@ void Deck::unpack()
                 ended = true;
                 ending = noMemory();
             }
+            bool isReady = false;
             {
                 std::lock_guard lock(mutex_);
                 if (turn == turn_) {
@@ -207,8 +234,12 @@ void Deck::unpack()
                 }
                 frames_ = track_->frames();
                 gaps_.swap(gaps);
+                isReady = !ready_ && (ended_ || held_ >= format_.rate / 10);
+                ready_ = ready_ || isReady;
             }
             mixer_.ring();
+            if (isReady)
+                control_.ring();
         }
     }
 }

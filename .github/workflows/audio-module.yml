@@ -1,7 +1,8 @@
 # The audio core of the music player (native/audio, _srpss_audio_core), compiled for Windows or Linux and checked on the
 # runner. A module of its own: no product workflow calls this one, and no Screensaver or Dashboard contains its output
 # (Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md). Nothing here opens a sound device or makes a sound; on Linux
-# the player also plays on a sound server of its own that leads nowhere (native/audio/tests/null_sink).
+# the player also plays on a sound server of its own that leads nowhere (native/audio/tests/null_sink), and on Windows the
+# system is asked which sound devices it has (native/audio/tests/listing).
 #
 # It builds exactly inputs.commit. tools/github_remote_build.py (targets audio_module and audio_module_linux) dispatches
 # it, checks the download against the manifest (tools/audio_module_build.py) and places it under release/.
@@ -132,6 +133,15 @@ jobs:
             -DSRPSS_AUDIO_LIBRARIES="$PWD/build/libraries" -DPython_EXECUTABLE="$(command -v python)"
           cmake --build build/null_sink --target srpss_audio_null_sink --parallel 4
           build/null_sink/srpss_audio_null_sink --scratch build --json "logs/${TARGET}_null_sink_${RUN_TOKEN}.json"
+
+      # A program of its own that asks Windows which sound devices there are and opens none. It refuses to run anywhere but
+      # here.
+      - name: Ask Windows for its sound devices
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && inputs.target == 'audio_module' }}
+        run: |
+          python native/audio/build.py --build-dir build/listing --libraries build/libraries \
+            --define SRPSS_AUDIO_LISTING=ON --only srpss_audio_listing
+          build/listing/srpss_audio_listing --scratch build --json "logs/${TARGET}_listing_${RUN_TOKEN}.json"
 
       - name: Test it once more under a memory checker, with many more broken files
         id: checked

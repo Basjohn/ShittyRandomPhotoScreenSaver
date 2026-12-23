@@ -255,6 +255,7 @@ void Render::period()
         control_.ring();
     }
     if (playing_ && position == playing_->ends.load() && over_.load() != playing_->number) {
+        last_.store(playing_->last.load());
         over_.store(playing_->number);
         control_.ring();
     }

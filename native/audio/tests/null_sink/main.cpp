@@ -125,7 +125,7 @@ public:
     explicit Nowhere(const std::string &server) : devices_(pulseDevices(server)) { CHECK(devices_ != nullptr); }
 
     bool real() const override { return false; }
-    std::vector<Endpoint> list() override { return devices_->list(); }
+    Answer list(std::vector<Endpoint> &all) override { return devices_->list(all); }
     std::string standard() override { return devices_->standard(); }
     bool present(const std::string &device) override { return devices_->present(device); }
     Answer mix(const std::string &device, Format &format) override { return devices_->mix(device, format); }
@@ -133,7 +133,9 @@ public:
     Answer takes(const Setup &setup) override { return devices_->takes(setup); }
     Answer open(const Setup &setup, std::unique_ptr<Stream> &stream) override
     {
-        if (const std::string why = refusedSinks(devices_->list()); !why.empty())
+        std::vector<Endpoint> sinks;
+        devices_->list(sinks);
+        if (const std::string why = refusedSinks(sinks); !why.empty())
             refuse(why);
         return devices_->open(setup, stream);
     }

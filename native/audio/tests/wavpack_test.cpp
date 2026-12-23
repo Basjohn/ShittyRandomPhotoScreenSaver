@@ -5,7 +5,7 @@
 #include <cstdio>
 
 #include "../src/base/bytes.h"
-#include "support.h"
+#include "tags.h"
 
 using namespace srpss_audio;
 using namespace test;
@@ -108,6 +108,10 @@ std::vector<int32_t> reference(const Bytes &file, uint32_t channels)
 }
 
 void prove(const Sound &sound, const Bytes &file) { proveExact(file, sound.format(), sound.stored()); }
+
+const AddFileKind wavPackFiles({ "WavPack", [](const Sound &sound, const std::vector<std::string> &notes) {
+    return Writer().bytes(encode(sound)).bytes(apeTag(notes)).data;
+} });
 
 // Where the packets are. With more than two channels each is made of several blocks.
 std::vector<Mark> marksOf(const Bytes &file)

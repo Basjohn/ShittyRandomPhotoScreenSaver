@@ -4,6 +4,8 @@ first the libraries of ``libraries.json``, then ours. ninja is the Python packag
     python native/audio/build.py --build-dir DIR --libraries DIR
     python native/audio/build.py --build-dir DIR --libraries DIR --memory-checked      (Linux: tests only, stopping at the
                                                                                         first bad memory access)
+    python native/audio/build.py --build-dir DIR --libraries DIR --define SWITCH=ON --only PROGRAM   (one program that is
+                                                                                        not part of the usual build)
 """
 from __future__ import annotations
 
@@ -57,10 +59,12 @@ class Tools:
             raise SystemExit(f"{command[0]} is not on the runner's PATH")
         subprocess.run([found, *command[1:]], env=self.environment, check=True)
 
-    def configure(self, source: Path, build: Path, prefix: Path, *, memory_checked: bool = False) -> None:
+    def configure(self, source: Path, build: Path, prefix: Path, *, memory_checked: bool = False,
+                  define: tuple[str, ...] = ()) -> None:
         self.run(["cmake", "-S", str(source), "-B", str(build), *self.generator, "-DCMAKE_BUILD_TYPE=Release",
                   f"-DPython_EXECUTABLE={sys.executable}", f"-DSRPSS_AUDIO_LIBRARIES={prefix}",
-                  f"-DSRPSS_AUDIO_MEMORY_CHECKED={'ON' if memory_checked else 'OFF'}"])
+                  f"-DSRPSS_AUDIO_MEMORY_CHECKED={'ON' if memory_checked else 'OFF'}",
+                  *(f"-D{one}" for one in define)])
 
 
 def main() -> int:
@@ -68,14 +72,17 @@ def main() -> int:
     parser.add_argument("--build-dir", type=Path, required=True)
     parser.add_argument("--libraries", type=Path, required=True, help="where the built libraries are or go")
     parser.add_argument("--memory-checked", action="store_true")
+    parser.add_argument("--define", action="append", default=[], metavar="SWITCH=ON")
+    parser.add_argument("--only", default="all", metavar="PROGRAM")
     args = parser.parse_args()
     build, prefix = args.build_dir.resolve(), args.libraries.resolve()
     tools = Tools()
     problems = libraries.prepare(prefix, prefix.with_name(prefix.name + "_work"), tools.run, tools.generator,
                                  memory_checked=args.memory_checked)
     try:
-        tools.configure(SOURCE, build, prefix, memory_checked=args.memory_checked)
-        tools.run(["cmake", "--build", str(build), "--", "-k", "0"])    # -k 0: one build shows every error
+        tools.configure(SOURCE, build, prefix, memory_checked=args.memory_checked, define=tuple(args.define))
+        # -k 0: one build shows every error
+        tools.run(["cmake", "--build", str(build), "--target", args.only, "--", "-k", "0"])
     except subprocess.CalledProcessError as exc:
         problems.append(f"ours: {exc}")
     if (prefix / "licences").is_dir():
