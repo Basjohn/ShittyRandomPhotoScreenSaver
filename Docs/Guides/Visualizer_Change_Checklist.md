@@ -14,6 +14,13 @@ Use this before changing visualizer runtime, geometry, rendering, CUSTOM behavio
 - [ ] A changed shader text is baked (`tools/regen_qrc.py --shaders`) and its packs committed with it: without that the
       picture stays the old one, in every check and in the build.
 
+- [ ] **A mode is judged in motion and while it is handled.** Before a new or reworked look is accepted, film
+      neighbouring frames of a loud passage, a quiet one and the start and stop of the music, and of what a user does
+      with it: turn the camera slowly, fast and to both ends, zoom, drag the card's edge, change the preset. Look at
+      each film's page from `tools/motion_look.py` ([Tooling](../Reference/Tooling.md)); an agent sees only the first
+      frame of a WebP. Concrete Rain went black at every turn and passed all its films, because every one of them stood
+      still (operator, 23 Dec).
+
 ## Preset and settings schema coherence (historical regression consolidation)
 
 - [ ] Per-mode curated slot label, editable filename, embedded slot metadata, persisted CUSTOM snapshot and runtime

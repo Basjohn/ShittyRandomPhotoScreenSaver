@@ -55,6 +55,7 @@ The Orchestrator Handbook's "where everything is" table points here. A tool nobo
 | 11 | `tools/release_media.py` | showcase WebPs for transitions and Visualizer modes into `assets/webp/` (judge a new effect by looking) | ANY |
 | 12 | `tools/overhead_baseline.py` | cost of every transition before/after a shared change (`--compare`); a Visualizer mode: `tools/visualizer_replay/native_stream_cost.py` | ANY |
 | 13 | `tools/transition_contact_sheet.py` | deterministic transition frames drawn by the native core (`--effect`, `--animate`) | ANY |
+| `tools/motion_look.py` | Motion as one still page, for a judge who sees only stills: overview, neighbouring frames round the largest jumps, a row and a column of pixels through time, brightness and change as lines. `FILM --out PAGE.png [--crop X,Y,W,H] [--row Y] [--column X] [--fps 60] [--jumps 3]`; a film is an animated WebP or GIF, a folder of numbered pictures or a `frames.npy`. Judges nothing by itself. | `--out` | `test_motion_look.py` |
 | 14 | `tools/visualizer_replay/record.py` | record real music as a replay clip (`record NAME --seconds 60`; GUI: `tools/music_recorder.py`) | OP (needs music playing) |
 | 15 | `tools/visualizer_replay/owner_worker_gate.py`, `live_engine_gate.py`, `owner_render_parity.py` | native core identity gates: the engine worker against in process (frames, session, drawn pixels) | ANY |
 | 16 | `tools/compute_pass_identity.py` | bit-for-bit before/after of the scene3d compute passes (`record`, `compare`, `paired`) | ANY |
