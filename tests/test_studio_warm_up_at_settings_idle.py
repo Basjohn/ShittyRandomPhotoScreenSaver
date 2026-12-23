@@ -96,9 +96,9 @@ def test_settings_idle_derives_the_studio_theme_the_open_reads(manager, monkeypa
     monkeypatch.setattr(studio_theme_module, "_derive_studio_theme",
                         lambda theme: derivations.append(theme) or original(theme))
     # The open's theme provider (ui/studio/settings_link.py open_mode_studio) is studio_theme on the active theme.
-    # The Theme Studio's is the fixed one.
+    # The Theme Studio's is the fixed one, with a colour of its own for what it marks on its stage.
     tokens, fixed = studio_theme_module.studio_theme(), studio_theme_module.fixed_studio_theme()
     assert derivations == [], "the open's theme is the one derived at idle"
-    assert fixed == original(studio_theme_module.fixed_settings_theme())
+    assert fixed == {**original(studio_theme_module.fixed_settings_theme()), "stageMark": studio_theme_module.STAGE_MARK}
     assert tokens == original(get_active_settings_theme()), "the kept tokens are the derivation's own"
     _destroy(dialog)

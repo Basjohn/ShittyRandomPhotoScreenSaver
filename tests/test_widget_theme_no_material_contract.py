@@ -115,6 +115,9 @@ def test_only_preexisting_local_image_multieffects_remain() -> None:
         # artwork-frame contract (static layers, enabled only while visible).
         "FeedPresentation.qml",
         "GamesYouFollowPresentation.qml",
+        # 76aca932a: the open action menu's Archive picture (one pale ink) takes the menu's text colour, or a light
+        # theme's menu hides it; no backdrop, card or captured frame.
+        "GmailPresentation.qml",
         # Expanded Visualizer M3b: Now Playing's artwork takes the same local
         # rounded-mask artwork-frame contract (Contracts: rounded artwork frames).
         "ExpandedVisualizerOverlays.qml",
