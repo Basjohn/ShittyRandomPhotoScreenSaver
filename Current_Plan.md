@@ -143,9 +143,9 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   rules](Docs/Reference/Primitives.md#what-keeps-a-primitive-cheap-and-rich) gate every new shape.
 - **Who works on what (operator, 23 Dec): two builders**, one for SMP and one for visual and general work; auditors and
   runs do not count, and each new task in a slot goes to a fresh successor with the last one's handover page.
-  - *SMP:* now the equalizer (the [odd files](Docs/Tasks/SideDefects.md) are in main), then [speakers and
+  - *SMP:* the equalizer is in main; now [speakers and
     upmixing](Docs/Future_Work/ShittyMusicPlayer/03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#speakers-upmixing-and-headphones),
-    the Visualizers' ring and Python's wake-up, each with a fresh builder. [FFmpeg leaves all
+    then the Visualizers' ring and Python's wake-up, each with a fresh builder. [FFmpeg leaves all
     products](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md#ffmpeg-leaves-srpss) after
     that.
   - *Visual and general:* what the operator's live test of Concrete Rain asks for, alone: one heavy visualizer job at
@@ -241,12 +241,13 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
     builds do not contain it.
   - [~] Step 2: sound, in main and proven in memory (23 Dec): the decoders with FFmpeg as judge, volume, dither, our own
     resampler, both systems' outputs on pretended devices, the limiter, and the small test player the operator uses
-    (`python tools/smp_player.py`). APE is in too. Under way: the odd files of two test sets. HE-AAC comes last, WMA is
+    (`python tools/smp_player.py`). APE and the odd files of two test sets are in too. HE-AAC comes last, WMA is
     out. Owed: [the first runs on a real
     device](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#owed-on-a-real-device), each with the operator's
     yes.
-  - [ ] Step 3: gapless joins, exclusive mode on a real device, equalizer, ReplayGain, fades; then speakers and
-    upmixing.
+  - [ ] Step 3: gapless joins, ReplayGain, fades and the
+    [equalizer](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-equalizer) are in main `[~]`; under way:
+    speakers and upmixing. Open: exclusive mode on a real device, loudness for songs without tags.
   - [ ] Step 4: the Visualizers hear it, with today's reaction.
   - [ ] Steps 5 to 11: after the steps above.
 

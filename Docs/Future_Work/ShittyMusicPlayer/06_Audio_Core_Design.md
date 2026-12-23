@@ -839,6 +839,9 @@ limit is refused in a plain sentence, and what was set before stays.
   down in turn, or a narrow band below 40 Hz, one second is not quite enough to forget what was before; what is left
   fades on unheard. When the equalizer is switched on within the first second behind a jump, less sound is there to warm
   up on. The kept sound takes 1.4 MB in stereo at 44.1 kHz and 22 MB with eight channels at 192 kHz.
+- **Checked a second time by the lead,** with formulas written anew and 48 random curves at four rates, through the
+  built module in memory: at most 0.006 dB off from 15 Hz to 20 kHz, no worse with 31 sliders and five free bands
+  together. 1500 wild changes, one every 10 ms, with jumps between them: no gap, no stall, no number that is none.
 - *Keeps open:* a curve for each output device and presets, both the host's; a curve per channel, which needs one more
   field in the record.
 
