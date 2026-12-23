@@ -152,6 +152,7 @@ uniform vec4 uCloudColor;
 uniform vec4 uHorizonColor;
 uniform vec4 uClouds;      // volumetric clouds: coverage, softness, scale, opacity (opacity 0 = off)
 uniform vec2 uCloudDrift;  // their drift so far, on the scene's animation clock
+uniform float uCloudThreads; // 0: billows; 1: the clouds drawn out into long fine threads
 uniform vec4 uNebula;      // intensity (0 = off), scale, filaments, dust
 uniform float uNebulaTurn; // its turn about the vertical: Nebula Position
 uniform float uNebulaDrift; // how far its gas has streamed, in radians of sky, on the animation clock
@@ -613,10 +614,10 @@ float basinShaftSource(vec3 eye, vec3 view, vec3 ray) {      // the picture's ow
     // it gives, which the rays past its edge are gathered from.
     if (uBodyKind == 1 && uMoonStyle == 2 && angle < 1.0 && disc < 0.05) return -(1.0 + source) * basinCameraBodyCoverage(separation, uBodySize);
     source *= clamp(uBodyKind == 0 ? uSunColor.a : uMoonColor.a, 0.0, 1.0) * basinCameraBodyCoverage(separation, uBodySize);
-    if (source > 1e-3 && uSkyEnabled != 0 && uClouds.w > 0.0) {
+    if (source > 1e-3 && uSkyEnabled != 0 && uClouds.w > 0.0 && uCloudThreads < 1.0) {      // threads are too thin to stop it
         vec2 at;
         float over;
-        source *= 1.0 - uClouds.w * clamp(uCloudColor.a, 0.0, 1.0) *
+        source *= 1.0 - uClouds.w * (1.0 - uCloudThreads) * clamp(uCloudColor.a, 0.0, 1.0) *
                   skyCloudDensity(view, uClouds, uCloudDrift, 17u, 5, basinHorizonElevation(eye, view), at, over);
     }
     return source;
@@ -671,8 +672,36 @@ vec4 basinSkyGas(vec3 ray, int octaves, out float region) {
     return skyNebula(turned, basinNebulaRim(), basinNebulaCore(), uNebula, vec3(0.0, 0.33, -0.944), uNebulaDrift, 29u, octaves,
                      region);
 }
+// One sheaf of threads: long level strokes, tapered to both ends, that bend together. fine: threads to a radian of height.
+float basinThreadSheaf(vec2 at, float fine, float bend, uint seed) {
+    float bent = at.y + bend * (skyNoise2(vec2(at.x * 9.0, at.y * 14.0), seed) - 0.5)
+                      + 0.42 * bend * (skyNoise2(vec2(at.x * 23.0, at.y * 40.0), seed + 1u) - 0.5);
+    float thread = skyNoise2(vec2(at.x * 7.0 + 0.05 * fine * at.y, bent * fine), seed + 2u);
+    return smoothstep(0.45, 0.95, thread) * (0.35 + 0.65 * skyNoise2(vec2(at.x * 17.0, bent * 1.7 * fine), seed + 3u));
+}
+// Cloud Threads: high cloud the wind has drawn out into a few long banks, each a sheaf of fine threads that part, bend and
+// cross. How much cloud stands along the ray, 0..1. In the lake's mirror (mirrored) a bank is only its soft body: its
+// threads there were hairlines on the waves.
+float basinThreadedCloud(vec3 ray, float horizonDip, bool mirrored) {
+    float up = ray.y - min(horizonDip, 0.0);
+    if (up <= 0.0) return 0.0;
+    float along = atan(ray.x, -ray.z) * mix(0.6, 1.4, uClouds.z) + 0.35 * uCloudDrift.x;
+    // The banks climb and sink on their way, and thin out to both ends.
+    float height = up + 0.085 * (skyFbm2(vec2(along * 2.3, 3.1), 2, 61u) - 0.5);
+    float cover = mix(0.88, 0.36, uClouds.x), bank = skyNoise2(vec2(along * 1.5 + 5.3, height * 13.0), 62u);
+    bank = smoothstep(cover, cover + mix(0.12, 0.45, uClouds.y), bank);
+    if (bank <= 0.0) return 0.0;
+    // Thick here and there along a bank, where its threads crowd and catch the light.
+    float knot = 0.45 + 0.95 * smoothstep(0.35, 0.85, skyNoise2(vec2(along * 7.0 + 1.3, height * 8.0), 75u));
+    float body = bank * knot * smoothstep(0.0, 0.015, up);
+    if (mirrored) return min(0.32 * body, 1.0);
+    vec2 at = vec2(along, height);
+    float broad = basinThreadSheaf(at, 90.0, 0.034, 63u);
+    float slim = basinThreadSheaf(at + vec2(2.7, 0.0), 160.0, 0.046, 67u), hair = basinThreadSheaf(at + vec2(6.1, 0.0), 260.0, 0.040, 71u);
+    return min(body * (0.07 + 0.70 * broad + 1.25 * slim + 1.10 * hair), 1.0);
+}
 // The volumetric clouds, in front of everything else in the sky; premultiplied.
-vec4 basinSkyCloud(vec3 eye, vec3 ray, float horizonDip) {
+vec4 basinSkyCloud(vec3 eye, vec3 ray, float horizonDip, bool mirrored) {
     if (uClouds.w <= 0.0) return vec4(0.0);
     // Lit in the Cloud colour leaning to the body's, more so round the body; their shadows take the sky's own colours
     // and the horizon's dusk, with only a little of the Cloud's. Clouds pass in front of the stars.
@@ -682,8 +711,16 @@ vec4 basinSkyCloud(vec3 eye, vec3 ray, float horizonDip) {
     vec3 lit = mix(uCloudColor.rgb, bodyColour, 0.15 + 0.45 * round) * (1.0 + 0.6 * round);
     vec3 shade = max(uSkyColor.rgb, vec3(0.0)) * 0.9 + uCloudColor.rgb * 0.12
                + max(uHorizonColor.rgb, vec3(0.0)) * clamp(uHorizonColor.a, 0.0, 1.0) * (0.15 + 0.55 * basinDusk(ray, horizonDip));
-    return skyClouds(ray, toBody, vec4(uClouds.xyz, uClouds.w * clamp(uCloudColor.a, 0.0, 1.0)), uCloudDrift,
-                     shade, lit, 17u, 5, horizonDip);
+    float opacity = uClouds.w * clamp(uCloudColor.a, 0.0, 1.0);
+    vec4 cloud = uCloudThreads < 1.0 ? skyClouds(ray, toBody, vec4(uClouds.xyz, opacity * (1.0 - uCloudThreads)), uCloudDrift,
+                                                 shade, lit, 17u, 5, horizonDip) : vec4(0.0);
+    if (uCloudThreads > 0.0) {
+        // Too thin to have a dark side: they are as light as the body stands near.
+        float thread = basinThreadedCloud(ray, horizonDip, mirrored) * opacity * uCloudThreads;
+        float shine = uSunEnabled == 1 ? 0.62 + 0.60 * exp(-2.6 * acos(clamp(dot(ray, toBody), -1.0, 1.0))) : 0.6;
+        cloud = cloud * (1.0 - thread) + vec4(lit * shine * thread, thread);
+    }
+    return cloud;
 }
 // Keep sky alpha continuous across the camera. The old latitude-based opacity transition created a ruler-straight
 // wallpaper seam unrelated to the terrain skyline, especially when the distant skirt faded out. Dusk/horizon atmosphere
@@ -695,7 +732,7 @@ vec3 basinSkyMirrored(vec3 eye, vec3 ray) {
     float region;
     vec4 gas = basinSkyGas(ray, 2, region);
     float horizonDip = basinHorizonElevation(eye, ray);
-    vec4 cloud = basinSkyCloud(eye, ray, horizonDip);
+    vec4 cloud = basinSkyCloud(eye, ray, horizonDip, true);
     return (basinSkyAir(ray, horizonDip) * (1.0 - gas.a) + gas.rgb) * (1.0 - cloud.a) + cloud.rgb;
 }
 // widths: basinStarWidths of this ray made unit (worldRay / length(worldRay)), the caller's.
@@ -706,7 +743,7 @@ vec4 basinSkyBackground(vec3 eye,vec3 worldRay,inout float starVisibility,BasinS
     if (rayLength <= 1e-8) return vec4(0.0);
     vec3 ray = worldRay / rayLength;
     float horizonDip = basinHorizonElevation(eye, ray);
-    vec4 cloud = basinSkyCloud(eye, ray, horizonDip);
+    vec4 cloud = basinSkyCloud(eye, ray, horizonDip, false);
     // A star is brighter than any cloud: one that only dimmed it by its own thickness would be shone through.
     starVisibility *= (1.0 - cloud.a) * (1.0 - cloud.a) * (1.0 - cloud.a);
     vec3 colour = basinSkyAir(ray, horizonDip);

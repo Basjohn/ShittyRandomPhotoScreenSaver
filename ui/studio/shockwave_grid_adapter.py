@@ -92,8 +92,8 @@ LAYOUT = Layout(PREFIX, (
         Panel("Sky", "gradient", "Colour, strength and horizon", (
             "sky_enabled", "sky_color", "sky_strength", "horizon_color")),
         Panel("Clouds", "cloud", "Colour, cover and drift", (
-            "cloud_color", "volumetric_clouds", "cloud_coverage", "cloud_opacity", "cloud_softness", "cloud_scale",
-            "cloud_drift")),
+            "cloud_color", "volumetric_clouds", "cloud_coverage", "cloud_opacity", "cloud_softness", "cloud_threads",
+            "cloud_scale", "cloud_drift")),
         Panel("Stars", "sparkle", "Colour, size and beat", (
             "star_color", "starscape_beat", "star_glow_strength", "star_glow_reactivity", "star_glow_color",
             "star_size")),

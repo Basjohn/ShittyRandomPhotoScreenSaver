@@ -79,8 +79,8 @@ _LAKE = SHOCKWAVE_EVENTS.glsl(3) + SHOCKWAVE_WAVE_GLSL + SWELL_GLSL + f"""
 uniform float uWaterDetail;
 float lakeAt(vec2 p) {{
     float wave = shockwaveHeight(p).x;
-    if (uSwell.w > 0.0) wave = wave * (1.0 - uSwell.w) + basinSwellHeight(p, uTime);
-    return {WATER_PEAK:.6f} * tanh(wave / {WATER_PEAK:.6f}) + 0.0025 * uWaterDetail * sin(15.0 * p.x + 18.0 * p.y + 0.4 * uTime);
+    if (uSwell.w > 0.0) wave = wave * (1.0 - uSwell.w) + basinSwellHeight(p, uWaterTime);
+    return {WATER_PEAK:.6f} * tanh(wave / {WATER_PEAK:.6f}) + 0.0025 * uWaterDetail * sin(15.0 * p.x + 18.0 * p.y + 0.4 * uWaterTime);
 }}
 """
 #: One standing strike and the shape it was dealt: its kind, its tallest, its life, its lean, its own numbers.

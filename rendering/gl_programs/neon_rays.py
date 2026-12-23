@@ -62,7 +62,7 @@ float eclipseBeams(vec2 way, vec4 fan, float drift, float heights, float turned)
     float fine = mix(0.5, rayRing(turns, 521, 1.7 * drift, 211), smoothstep(1.0, 4.0, across / 521.0));
     float beam = pow(smoothstep(0.22, 0.84, 0.36 * broad + 0.64 * slim), 1.35), near = exp(-max(far - fan.w, 0.0) / 0.16);
     // Beside the light the air is bright between the beams too; farther out they part.
-    float lit = (0.15 + 0.50 * near + 2.2 * beam) * (0.36 + 0.76 * thin + 0.50 * fine);
+    float lit = (0.15 + 0.46 * near + 2.2 * beam * (1.0 - 0.72 * near)) * (0.36 + 0.76 * thin + 0.50 * fine);
     // The longest lie low over the land; what falls steeply on the water ends in it.
     float low = smoothstep(0.35, 0.90, abs(along.x));
     float reach = mix({ECLIPSE_REACH[0]!r}, {ECLIPSE_REACH[1]!r} * mix(0.72, 1.25, low), over * over) * (0.55 + 0.9 * broad);

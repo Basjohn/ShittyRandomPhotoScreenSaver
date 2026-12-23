@@ -109,7 +109,8 @@ def bind_swell(values, parameters, mode_state, half_width) -> None:
     idle = SWELL_IDLE * max(0.0, min(1.0, float(parameter(parameters, "shockwave_grid_idle"))))
     values["uSwell"] = (amount * (swell.sea + idle * (1.0 - swell.sea)), amount * swell.chop, float(len(rings)),
                         min(1.0, amount / SWELL_WHOLE))
-    values["uSwellRings"] = tuple((x * half_width, z, age, amount * strength) for x, z, age, strength in rings)
+    values["uSwellRings"] = tuple((x * half_width, z, age, amount * strength) for x, z, age, strength, _attack in rings)
+    values["uSwellFronts"] = tuple(attack for *_ring, attack in rings)
 
 
 def bind_reaction(values, parameters, mode_state, terrain) -> None:
@@ -169,6 +170,7 @@ def bind_celestial(values,parameters,half_width,animation_time,view,drift_time):
     values["uClouds"]=(*(float(parameter(parameters,"shockwave_grid_cloud_"+part))
                          for part in ("coverage","softness","scale")),
                        float(parameter(parameters,"shockwave_grid_cloud_opacity")) if clouds else 0.0)
+    values["uCloudThreads"]=max(0.0,min(1.0,float(parameter(parameters,"shockwave_grid_cloud_threads"))))
     # The clouds and the nebula drift on their own clock, the animation clock sped up by the music (``drift_time``).
     drift=0.03*float(parameter(parameters,"shockwave_grid_cloud_drift"))*float(drift_time)
     values["uCloudDrift"]=(drift,0.37*drift)

@@ -1789,6 +1789,7 @@ DEFAULT_SETTINGS = {'accessibility': {'dimming': {'enabled': True, 'opacity': 15
                                     'shockwave_grid_cloud_opacity': 0.85,
                                     'shockwave_grid_cloud_scale': 0.5,
                                     'shockwave_grid_cloud_softness': 0.5,
+                                    'shockwave_grid_cloud_threads': 0.0,
                                     'shockwave_grid_crest_color': [255, 70, 210, 255],
                                     'shockwave_grid_density': 0.45,
                                     'shockwave_grid_depth_scale': 0.0,

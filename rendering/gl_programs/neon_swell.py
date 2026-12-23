@@ -35,8 +35,10 @@ _GROUPS = ", ".join(f"vec3({2.0 * math.pi / group:.5f}, {2.0 * math.pi / math.sq
                     f"{1.2 - 0.5 * index / (SWELL_LONG - 1):.5f})" for index, (length, _way, group) in enumerate(SWELL_TRAINS))
 
 SWELL_GLSL = f"""
+uniform float uWaterTime;                   // the lake's own clock: slow while nothing plays under Water Swell, else the scene's
 uniform vec4 uSwell;                        // the sea; the voice's chop on it; how many rings; how far the swell is the lake's water (0: off)
 uniform vec4 uSwellRings[{SWELL_RINGS}];                // x, z, seconds since the hit, strength
+uniform float uSwellFronts[{SWELL_RINGS}];             // how sudden each was: how steep its front
 const vec4 SWELL_TRAIN[{len(SWELL_TRAINS)}] = vec4[{len(SWELL_TRAINS)}]({_TRAINS});   // waves in 2 pi, height, way
 const vec3 SWELL_GROUP[{len(SWELL_TRAINS)}] = vec3[{len(SWELL_TRAINS)}]({_GROUPS});
 // What stands at p: xyz the running waves' height and how it rises along x and z, w how much of a crest is here (0 to
@@ -68,8 +70,8 @@ vec4 basinSwell(vec2 p, float finest, float time, out vec3 ring) {{
         float far = length(from), run = {SWELL_RING[2]} * hit.z + 0.02;
         float off = (far - run) / {SWELL_RING[3]};
         if (abs(off) > 2.4) continue;
-        // Its first crest leads, the steeper the harder the hit; the rest trail.
-        float sharp = off > 0.0 ? mix(2.6, 8.0, hit.w) : 1.0;
+        // Its first crest leads, the steeper the more sudden the hit; the rest trail.
+        float sharp = off > 0.0 ? mix(1.8, 8.0, uSwellFronts[i]) : 1.0;
         float k = {2.0 * math.pi / SWELL_RING[0]:.5f}, seen = 1.0 - smoothstep(0.9, 2.2, k * finest);
         float left = clamp(1.0 - hit.z / {SWELL_RING_LIFE}, 0.0, 1.0);
         // A soft hit is a ripple, a hard one a wall; and no ring stands equally high all round.

@@ -405,12 +405,14 @@ class ExtrudedSpectrumFrame(SpectrumFrame):
 @dataclass(frozen=True, slots=True)
 class WaterSwell:
     """Neon Lake's Water Swell this frame (``neon_swell_runtime``): the sea and the chop (0..1), each ring as (x as a
-    share of the half width, z, seconds since its hit, strength), the newest first, and whether the water still moves."""
+    share of the half width, z, seconds since its hit, strength, how sudden it was), the newest first; whether the
+    water moves, and its own clock."""
 
     sea: float = 0.0
     chop: float = 0.0
-    rings: tuple[tuple[float, float, float, float], ...] = ()
+    rings: tuple[tuple[float, float, float, float, float], ...] = ()
     moving: bool = False
+    clock: float = 0.0
 
 
 WATER_STILL = WaterSwell()
@@ -441,7 +443,7 @@ class ShockwaveGridFrame(SpectrumFrame):
     def __post_init__(self) -> None:
         SpectrumFrame.__post_init__(self)
         swell = self.water_swell
-        if not (0.0 <= swell.sea <= 1.0 and 0.0 <= swell.chop <= 1.0
+        if not (0.0 <= swell.sea <= 1.0 and 0.0 <= swell.chop <= 1.0 and 0.0 <= swell.clock < math.inf
                 and all(math.isfinite(v) for ring in swell.rings for v in ring)):
             raise ValueError("Water Swell carries a sea and a chop within 0..1 and finite rings")
         sky = _finite(self.sky_drift_time, name="sky drift time")
