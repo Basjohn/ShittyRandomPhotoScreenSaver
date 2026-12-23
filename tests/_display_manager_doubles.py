@@ -132,6 +132,19 @@ def start_exit_lift(manager: Any) -> None:
     manager.renewal_fades.start_paused_lift(delay_ms=0)
 
 
+def step_fade(coordinator: Any, ms: int) -> None:
+    """Set a fade to ``ms``. Running, it goes by the clock (``startup_reveal._RealTimeline``), so it stands for that moment."""
+    from PySide6.QtCore import QAbstractAnimation
+
+    timeline = coordinator._timeline
+    running = timeline.state() == QAbstractAnimation.State.Running
+    if running:
+        timeline.pause()
+    timeline.setCurrentTime(ms)
+    if running and timeline.state() == QAbstractAnimation.State.Paused:
+        timeline.resume()
+
+
 def _setter_double(cls: type, overrides: dict[str, Any]) -> SimpleNamespace:
     setters = {name for name in dir(cls) if name.startswith("set_") and callable(getattr(cls, name, None))}
     unknown = sorted(name for name in overrides if not hasattr(cls, name))

@@ -7,6 +7,7 @@ from __future__ import annotations
 import pytest
 
 from engine.pause_owner import PAUSE_AUTO_TIME, PAUSE_SETTINGS_SESSION, PAUSE_USER
+from tests._display_manager_doubles import step_fade
 from tests.test_paused_float import QML
 from tests.test_settings_live_edit_l2c import real_rig  # noqa: F401  (fixture)
 from tests.test_settings_live_family_presence_l3a import frig, two_displays  # noqa: F401  (fixtures)
@@ -31,7 +32,7 @@ def _shown(m, *reasons):
         _owner(m).set_reason(reason, True)
     fade = m.manager._settings_paused_fade
     if fade is not None:
-        fade._timeline.setCurrentTime(PAUSED_FADE_MS)
+        step_fade(fade, PAUSED_FADE_MS)
     assert _overlay(m) == {1.0}
 
 

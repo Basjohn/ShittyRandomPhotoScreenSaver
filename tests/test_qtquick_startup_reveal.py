@@ -192,10 +192,10 @@ def test_a_fade_takes_its_time_however_few_frames_are_drawn(monkeypatch) -> None
 
 
 def test_a_fade_goes_on_from_where_a_pause_found_it(monkeypatch) -> None:
-    """Nothing drawn for 800 ms in the middle of the fade: the next step is one of 50 ms, not the end."""
+    """Nothing drawn for 800 ms in the middle of the fade: the next step is a twelfth of it, not the end."""
     ended, by_frame = _stepped(monkeypatch, 16.7, 6, pause_at=35)
     steps = [b - a for a, b in zip(by_frame, by_frame[1:])]
-    assert 0.0 < by_frame[34] < 1.0 and by_frame[35] < 1.0 and max(steps) <= 0.25     # its steepest 50 ms
+    assert 0.0 < by_frame[34] < 1.0 and by_frame[35] < 1.0 and max(steps) <= 0.38     # its steepest twelfth
     assert 1650 <= ended[0] <= 1750
 
 
@@ -209,7 +209,7 @@ def test_a_driver_that_counts_the_pause_does_not_end_the_fade_in_one_step(monkey
         return max(b - a for a, b in zip(by_frame, by_frame[1:]))
 
     ended, by_frame = _stepped(monkeypatch, 16.7, 17, pause_at=35, counts_the_pause=True)
-    assert by_frame[35] < 1.0 and steepest(by_frame) <= 0.25 and 1650 <= ended[0] <= 1750
+    assert by_frame[35] < 1.0 and steepest(by_frame) <= 0.38 and 1650 <= ended[0] <= 1750
     monkeypatch.setattr(startup_reveal, "_RealTimeline", QSequentialAnimationGroup)     # the driver's own count
     _ended, by_frame = _stepped(monkeypatch, 16.7, 17, pause_at=35, counts_the_pause=True)
     assert steepest(by_frame) > 0.4

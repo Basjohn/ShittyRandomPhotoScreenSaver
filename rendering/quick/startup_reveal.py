@@ -37,8 +37,9 @@ QUICK_STARTUP_REVEAL_DURATION_MS = 2500
 # startup-staging timing, then release the coordinated widget reveal. This is a
 # presentation constant, not the persisted Transitions duration default.
 QUICK_STARTUP_DESKTOP_CROSSFADE_DURATION_MS = 1300
-#: The most of a fade that passes between two of its steps: after a pause or a stall it goes on from where it stood.
-LONGEST_STEP_MS = 50.0
+#: The most of a fade that passes between two of its steps, as a share of it and at least these milliseconds: after a pause or
+#: a stall it goes on from about where it stood, and a busy machine's slow frames do not make it longer.
+LONGEST_STEP, LONGEST_STEP_MS = 1.0 / 12.0, 50.0
 
 
 def _now_ms() -> float:
@@ -49,7 +50,7 @@ class _RealTimeline(QSequentialAnimationGroup):
     """The timeline in real time. Qt Quick's animation driver steps it once a frame, and with more than one window counts
     each step as one refresh of the first display (R-87): a window meant for 165 frames a second and drawing 60 made a
     2.8 s reveal last 7 s (23 Dec). The driver still says when; how far is the time that passed, at most
-    ``LONGEST_STEP_MS`` a step, whether the driver is behind that or ahead of it."""
+    ``LONGEST_STEP`` of it a step, whether the driver is behind that or ahead of it."""
 
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -70,8 +71,9 @@ class _RealTimeline(QSequentialAnimationGroup):
             return
         now, before = _now_ms(), self._stepped_at
         self._stepped_at = now
-        self._real_ms += 0.0 if before is None else min(LONGEST_STEP_MS, max(0.0, now - before))
-        real = int(min(self._real_ms, self.totalDuration()))
+        whole = self.totalDuration()
+        self._real_ms += 0.0 if before is None else min(max(LONGEST_STEP_MS, LONGEST_STEP * whole), max(0.0, now - before))
+        real = int(min(self._real_ms, whole))
         if real == current:
             super().updateCurrentTime(current)
             return
