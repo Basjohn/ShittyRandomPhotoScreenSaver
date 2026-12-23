@@ -21,9 +21,9 @@ SHOW = (0.6, 0.085)
 #: Of the water's stir, what stands when nothing plays and what the music adds.
 STIR_RESTS, STIR_PLAYS = 0.55, 1.85
 #: How hard it rains: the Settings' Rain at rest, and of what is left to a downpour this much as soon as anything plays and all
-#: of it in a passage as loud as the third. The rain that is seen is the square of it, so a street at rest has a few drops
-#: and not none, soft music plainly more, and nothing stays below that: 0 is dry air.
-RAIN_PLAYS, RAIN_BENDS, RAIN_FULL, RAIN_CURVE = 0.25, 0.85, 0.85, 2.0
+#: of it in a passage as loud as the third. The rain that is seen is close to the square of it (the fourth: how much of it is
+#: straight), so a street at rest has a light drizzle, soft music plainly more, and nothing stays below that: 0 is dry air.
+RAIN_PLAYS, RAIN_BENDS, RAIN_FULL, RAIN_STRAIGHT = 0.25, 0.85, 0.85, 0.25
 #: The pipe thins out less than the rain does: a string of water at rest.
 POUR_CURVE = 1.2
 #: How far a kick at its most lifts what the pipe gives.
@@ -137,7 +137,7 @@ def water_values(state: Any) -> dict[str, Any]:
     read = state.parameters
     rests, reacts = float(read["concrete_rain_rain"]), float(read["concrete_rain_rain_reactivity"])
     hard = rain_hard(rests, reacts, state.heard, state.passage)
-    rain, haze, stir = hard ** RAIN_CURVE, float(read["concrete_rain_haze"]), float(read["concrete_rain_stir"])
+    rain, haze, stir = hard * (RAIN_STRAIGHT + (1.0 - RAIN_STRAIGHT) * hard), float(read["concrete_rain_haze"]), float(read["concrete_rain_stir"])
     pour = rain_hard(rests, reacts, state.heard, state.runoff) ** POUR_CURVE + SURGE * float(read["concrete_rain_surge"]) * state.surge
     kick, snare = float(read["concrete_rain_kick_size"]), float(read["concrete_rain_snare_size"])
     strikes = [v * (snare if v < 0.0 else kick) if n % 4 == 2 else v for n, v in enumerate(state.strikes)]

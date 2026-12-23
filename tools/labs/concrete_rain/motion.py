@@ -91,7 +91,8 @@ def size_of(text: str) -> tuple[int, int]:
 
 
 def film(args: argparse.Namespace) -> int:
-    """Each take is name=song:start:seconds[:idle]; idle seconds stand before a song that starts at 0."""
+    """Each take is name=song:start:seconds[:idle[:begins]]; idle seconds stand before a song that starts at 0, or with
+    ``begins`` before the second it starts at."""
     parameters, size = parameters_of(args.preset, json.loads(args.set)), size_of(args.size)
     camera = Camera(parameters, size)
     try:
@@ -101,7 +102,8 @@ def film(args: argparse.Namespace) -> int:
             start, seconds, idle = float(start), float(seconds), float(before[0]) if before else 0.0
             song = None if which == "idle" else heard(which)
             shot = [(at, one) for at, one in (play(None, parameters["concrete_rain_street"], rate=args.rate, idle=start + seconds) if song is None else
-                                              play(song, parameters["concrete_rain_street"], seconds=start + seconds, rate=args.rate, idle=idle))]
+                                              play(song, parameters["concrete_rain_street"], start=start if before[1:] else 0.0,
+                                                   seconds=seconds if before[1:] else start + seconds, rate=args.rate, idle=idle))]
             shot, began, folder = shot[-int(round((seconds + idle) * args.rate)):], time.monotonic(), films() / name
             folder.mkdir(parents=True, exist_ok=True)
             kept = np.lib.format.open_memmap(folder / "frames.npy", "w+", np.uint8, (len(shot), size[1], size[0], 3))
@@ -190,7 +192,7 @@ def main() -> int:
     ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     doing = ask.add_subparsers(dest="doing", required=True)
     one = doing.add_parser("film")
-    one.add_argument("takes", nargs="+", help=f"name=song:start:seconds[:idle before it]; songs: idle, {', '.join(SONGS)}")
+    one.add_argument("takes", nargs="+", help=f"name=song:start:seconds[:idle before it[:begins]]; songs: idle, {', '.join(SONGS)}")
     two = doing.add_parser("sheet")
     two.add_argument("--name", required=True)
     two.add_argument("--crop", default="", help="x,y,w,h")

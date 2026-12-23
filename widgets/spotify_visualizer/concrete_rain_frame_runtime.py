@@ -56,9 +56,10 @@ BEND_SCALE, BEND_FOLLOW = (0.22, 0.85), 0.07
 FLARE_MEAN_SECONDS, FLARE_FOLLOW, FLARE_APART = 0.25, (0.015, 0.16), 6.0
 FLARE_WHOLE = (0.80, 0.55, 0.42, 0.34, 0.26, 0.24)
 FLARE_LEAST = 0.18
-#: A lamp's spark may rise for the first of these seconds, and its next one begins no sooner than the second after: under three
-#: a second at every lamp, however fast the hats go. A light that blinks faster is a danger to some eyes.
-FLARE_RISES, FLARE_RESTS = 0.07, 0.36
+#: A lamp's spark may rise for the first of these seconds, and its next one begins no sooner than the second after: at most three
+#: a second at every lamp, however fast the hats go. A light that blinks faster is a danger to some eyes. Lamps that stand
+#: together (``Street.together``) are one light: notes within the third of these seconds spark in them at once, later ones wait.
+FLARE_RISES, FLARE_RESTS, FLARE_JOINS = 0.07, 0.36, 0.03
 #: What of the bass and the middle stirs the water.
 STIR_SHARES = (0.75, 0.35)
 #: The hats: seconds over which the top has its own mean, how much of what stands above it and of the top itself
@@ -225,6 +226,7 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
         self._syllable, self._side = -SYLLABLE_APART, 1.0                      # when the last one began, which way it bends
         self._means = (0.0,) * (len(FLARE_BANDS) - 1)
         self._flares, self._sparks = (0.0,) * LAMPS, ((-FLARE_RESTS, 0.0),) * LAMPS      # each lamp's spark; when it began and how far it rises
+        self._lit = -FLARE_RESTS                                                # when the last spark in the lamps that stand together began
         self._row = 1                                                           # the newest sample's place on the clock's own grid
         self._filling = [[0.0] * 4, [0.0] * 4]                                  # it and the one before, still being heard
         self._settled = (0.0,) * (3 * (HEARD_SAMPLES - 2))
@@ -333,8 +335,11 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
         flares, sparks = list(self._flares), list(self._sparks)
         for n, lamp in enumerate(street.lamps):
             wants, (began, aim) = max((strong[band] for band in lamp.sparks), default=0.0), sparks[n]
-            if wants > flares[n] + 0.1 and self._time - began >= FLARE_RESTS:
+            since = self._time - self._lit if n in street.together else FLARE_RESTS
+            if wants > flares[n] + 0.1 and self._time - began >= FLARE_RESTS and (since >= FLARE_RESTS or since <= FLARE_JOINS):
                 began, aim = self._time, 0.0
+                if n in street.together and since > FLARE_JOINS:
+                    self._lit = self._time
             rises = self._time - began <= FLARE_RISES
             sparks[n] = (began, max(aim, wants) if rises else 0.0)
             flares[n] = follow(flares[n], sparks[n][1] if rises else min(wants, flares[n]), FLARE_FOLLOW, dt)

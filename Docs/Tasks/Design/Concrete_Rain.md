@@ -359,10 +359,14 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
   - **The kerb is stone.** Road water ends at it: a wave runs up its face a little, wets it, and goes back as a small
     crest; the same at the pole's foot, the grate, the building and in the alley at walls, skip and bags. Nothing of the
     road is drawn on the pavement, which has its own thin film and its run-off to the kerb.
-  - **Idle is a street after rain.** A few slow drops, a thin string from the pipe, slow single rings, straight still
-    columns, leaves that hardly move. Its weather has a pace of its own (a clock summed in the runtime, so it never
-    jumps), slow at rest and full when playing. Each hidden floor goes: one curve says what Rain means, and zero is dry
-    air.
+  - **Idle is a light, steady drizzle** (operator, 23 Dec, on the corner's idle and loud pictures: "Light drizzle is
+    important"; it replaces "a street after rain"). Fine, thin, sparse streaks, plainly seen without searching against
+    the lamps' glow, the dark sky and the building. Calm: slow to change, no gusts, no bursts, clearly slower and
+    thinner than soft music, and never again "much too fast and active". Small slow rings and specks on the road and the
+    grate, no big splash; a thin string from the pipe, columns nearly straight, leaves that hardly move. It takes no
+    light and adds none. Its weather has a pace of its own (a clock summed in the runtime, so it never jumps), slow at
+    rest and full when playing. Each hidden floor goes: one curve says what Rain means, and zero is dry air. If the
+    drizzle eats the step to playing, soft music rains a little harder; the drizzle is not thinned.
   - **Playing is seen within the first second or two**, then follows the passage: a soft song is plainly more than idle,
     an ordinary one a real rain with a full pipe, a loud one a downpour. Still no trigger by the beat.
   - **Cost.** Expanded on the 4K screen Preset 1 drew 61 to 78 frames a second in that run and Preset 2, ten seconds
