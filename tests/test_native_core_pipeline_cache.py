@@ -105,23 +105,30 @@ def _body(source: str, signature: str) -> str:
 
 
 def job_qrhi_cache_problems(source: str) -> list[str]:
-    """The job QRhi keeps its cache's data (the flag), loads the core's file right after its creation and before any
-    pipeline, and saves it in its orderly teardown before the QRhi goes (``save``, also a gone window's), never after
-    a device loss, nor when nothing was compiled (ABI 88)."""
+    """Each QRhi of the service's (the job thread's, the prime threads': one maker) keeps its cache's data (the flag) and
+    loads its file right after its creation and before any pipeline; the job thread's saves it in its orderly teardown
+    before the QRhi goes, the prime threads' before theirs (``save``, also a gone window's), never after a device loss,
+    nor when nothing was compiled (ABI 88)."""
     problems = []
-    set_up = _body(source, "bool setUp(QString *error) override")
-    tear_down = _body(source, "void tearDown() override")
+    backend = source[source.index("class RhiUploadBackend final"):]
+    set_up = _body(source, "std::unique_ptr<QRhi> createServiceRhi(")
+    tear_down = _body(backend, "void tearDown() override")
     if "QRhi::EnablePipelineCacheDataSave" not in set_up:
         problems.append("the job QRhi keeps no pipeline cache data")
     create, load = set_up.find("QRhi::create("), set_up.find("setPipelineCacheData(")
     if load < 0 or load < create:
         problems.append("the file is not loaded into the job QRhi after its creation")
-    save = _body(source, "void save() override")
+    save = _body(backend, "void save() override")
+    write = _body(source, "QJsonObject saveServiceRhiCache(")
+    thread = _body(source, "void JobService::primeThreadMain(Primer *primer)")
+    if thread.count("!m_backend->deviceLost()") != thread.count("primer->backend->save();") or not (
+            0 <= thread.rfind("primer->backend->save();") < thread.find("primer->backend->tearDown();")):
+        problems.append("a prime thread's data is not saved before it goes, or after a loss")
     saved, reset = tear_down.find("save();"), tear_down.find("m_rhi.reset();")
     if saved < 0 or reset < 0 or saved > reset:
         problems.append("the job QRhi's data is not saved before it goes")
-    lost, data = save.find("if (deviceLost())"), save.find("pipelineCacheData()")
-    same, written = save.find("if (blob.size() == m_fileBlobBytes)"), save.find("savePipelineCache(")
+    lost, data = save.find("if (deviceLost())"), save.find("saveServiceRhiCache(")
+    same, written = write.find("if (blob.size() == *fileBytes)"), write.find("savePipelineCache(")
     if lost < 0 or lost > data:
         problems.append("a lost device's cache would be saved")
     if not 0 <= same < written:
@@ -135,11 +142,13 @@ def test_the_job_qrhi_loads_at_creation_and_saves_at_its_orderly_teardown():
     source = (CORE / "src" / "job_service.cpp").read_text(encoding="utf-8")
     assert job_qrhi_cache_problems(source) == []
     # Negative controls: the save after the QRhi went, no loss guard, and a write at every close.
-    tear_down, save = _body(source, "void tearDown() override"), _body(source, "void save() override")
+    backend = source[source.index("class RhiUploadBackend final"):]
+    tear_down, save = _body(backend, "void tearDown() override"), _body(backend, "void save() override")
+    write = _body(source, "QJsonObject saveServiceRhiCache(")
     late = tear_down.replace("            save();\n", "", 1) + "\n            save();\n"
     unguarded = save.replace("if (deviceLost())", "if (false)", 1)
-    always = save.replace("blob.size() == m_fileBlobBytes", "false", 1)
-    for body, broken in ((tear_down, late[:-2] + "}"), (save, unguarded), (save, always)):
+    always = write.replace("blob.size() == *fileBytes", "false", 1)
+    for body, broken in ((tear_down, late[:-2] + "}"), (save, unguarded), (write, always)):
         assert broken != body and job_qrhi_cache_problems(source.replace(body, broken)), broken
 
 

@@ -56,10 +56,12 @@ QByteArray pipelinePrimeProbeJson(const QByteArray &vertexQsb, const QByteArray 
 //   number, stages, type, array size and dynamic offset, and the render pass's serializedFormat(). It holds no pointer
 //   to a render-thread object. A recipe the twin cannot express (multiview, a shading-rate map, a depth resolve, a
 //   binding type the stand-ins lack) is unusable: its unit is Skipped and created in-frame as before.
-// - The batch (PrimeBatch) is one build's recipes, shared by the content (render thread) and the job service (job
-//   thread). Each unit has an atomic state: Pending, Running (the job thread took it), then Primed, Skipped (no twin
-//   alike, nothing compiled), Failed (the twin's create failed) or Abandoned (released, the service stopped, or the
-//   render thread claimed it). The job thread takes the units in order. The render thread's warm step creates a unit
+// - The batch (PrimeBatch) is one build's recipes, shared by the content (render thread) and the job service (its prime
+//   threads, ABI 88; the job thread where the device has no queue for them: "job thread" below is either). Each unit has
+//   an atomic state: Pending, Running (a prime thread took it), then Primed, Skipped (no twin alike, nothing compiled),
+//   Failed (the twin's create failed) or Abandoned (released, the service stopped, or the render thread claimed it). The
+//   units are taken in order, except that one whose shaders compile elsewhere now (its recipe's `key`: a gone window's
+//   compile, another display's) waits for that compile, so nothing is ever compiled twice at once. The render thread's warm step creates a unit
 //   only once its state is terminal, or in-frame after kPrimeWaitNs of waiting on it with no unit of any batch
 //   compiling (ABI 88: a slow compile is waited for, never begun again on the render thread), seen at its records (a
 //   still or paused content asks for none while it waits: it waits for the prime's end; the claim leaves a Pending unit
@@ -120,6 +122,8 @@ struct PrimeRecipe
     QRhiShaderStage computeStage;
     // Both: the binding set's layout, in the set's order.
     QList<PrimeBinding> bindings;
+    // ABI 88: its shaders' hash (0: unknown, never alike). Two recipes of one key are never compiled at the same time.
+    size_t key = 0;
 };
 
 // Render thread, at the build's end (the pipeline configured, not created).
@@ -158,8 +162,9 @@ public:
     qint64 primeNs(qsizetype unit) const { return m_ns[unit]; } // after a terminal state() (written before it)
     bool released() const { return m_released.loadAcquire() != 0; }
 
-    // Job thread (under the service's lock): the next Pending unit, now Running (-1: none left).
-    qsizetype takeNext();
+    // A prime thread (under the service's lock): the first Pending unit whose key is not one of `compiling`, now Running
+    // (-1: none left, or every one left waits for a compile under way: hasPending() tells).
+    qsizetype takeNext(const QList<size_t> &compiling = {});
     bool hasPending() const;
     // Job thread: the unit's end (Primed, Skipped, Failed or Abandoned) and the compile's time; the waiting content's
     // notifier when the render thread awaits this unit.
@@ -177,7 +182,7 @@ private:
     qsizetype m_usable = 0;
     std::unique_ptr<QAtomicInteger<int>[]> m_states; // mutable through stateAfterAwait's ordered read
     std::unique_ptr<qint64[]> m_ns;
-    qsizetype m_next = 0;        // job thread (under the service's lock)
+    qsizetype m_next = 0;        // under the service's lock: every unit before it was taken or is over
     QAtomicInteger<int> m_awaited { -1 };
     QAtomicInteger<int> m_released { 0 };
     const std::shared_ptr<JobNotifier> m_notifier;

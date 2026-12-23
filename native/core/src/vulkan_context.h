@@ -204,7 +204,7 @@ public:
     quint64 device() const { return m_device; }
     quint64 physicalDevice() const { return m_physicalDevice; }
     quint32 family() const { return m_family; }
-    quint32 queues() const { return m_queues; } // of Qt's family: 2 when the job queue exists (N3.8)
+    quint32 queues() const { return m_queues; } // of Qt's family: 2 or more when the job queue exists
     QString deviceName() const { return m_name; }
     // The device's job service (N3.8, D9; null without a second queue). Contents find it by the VkDevice
     // (JobService::forDevice); destroy() stops it first.

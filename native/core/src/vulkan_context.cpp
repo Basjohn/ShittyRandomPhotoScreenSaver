@@ -1228,8 +1228,9 @@ std::unique_ptr<VulkanDevice> VulkanDevice::create(QString *error)
 
     // N3.8 (D9 as built point 1): Qt's queue (index 0, priority 1.0) and, when the family has a second queue, the job
     // service's (index 1, priority 0.5: N0.6's layout, proved by N0.7). One queue: no service, every job in-frame.
-    const float priorities[2] = { 1.0f, 0.5f };
-    const uint32_t queueCount = families[family].queueCount >= 2 ? 2u : 1u;
+    // ABI 88: then one for each prime thread, as far as the family goes: their QRhis wait on them and submit nothing.
+    const float priorities[8] = { 1.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
+    const uint32_t queueCount = qMin(families[family].queueCount, qMin(8u, 2u + uint32_t(primeThreadsWanted())));
     VkDeviceQueueCreateInfo queueInfo = {};
     queueInfo.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
     queueInfo.queueFamilyIndex = family;
@@ -1288,7 +1289,7 @@ std::unique_ptr<VulkanDevice> VulkanDevice::create(QString *error)
         facts.insert(QStringLiteral("physical_device_handle"),
                      QString::number(quint64(reinterpret_cast<quintptr>(physDev))));
         facts.insert(QStringLiteral("queue_family"), double(family));
-        facts.insert(QStringLiteral("queue_count"), double(queueCount)); // index 1: the job queue (N3.8)
+        facts.insert(QStringLiteral("queue_count"), double(queueCount)); // 1: the job queue (N3.8), then the prime threads'
         facts.insert(QStringLiteral("enabled_device_extensions"), QJsonArray::fromStringList(
                          [&extensions] { QStringList names; for (const QByteArray &e : extensions) names.append(QString::fromLatin1(e)); return names; }()));
         facts.insert(QStringLiteral("driver_version"), double(props.driverVersion));
@@ -1429,6 +1430,7 @@ std::unique_ptr<VulkanDevice> VulkanDevice::create(QString *error)
         jobDevice.device = out->m_device;
         jobDevice.family = family;
         jobDevice.queueIndex = 1;
+        jobDevice.primeQueues = int(queueCount) - 2;
         jobDevice.debugMarkers = inst->validationLoaded;
         // N3.6 (pipeline_cache.h): the core's file beside Qt Quick's, checked against this device as Qt checks its own.
         jobDevice.cacheIdentity.backend = QStringLiteral("vulkan");

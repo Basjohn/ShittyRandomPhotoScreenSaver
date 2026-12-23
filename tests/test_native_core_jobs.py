@@ -127,7 +127,7 @@ def test_a_window_leaves_while_a_unit_compiles_without_waiting_for_it(core):
     gone, rested = _step(result, 3), _final(result)
     assert gone["kept"] is True and gone["waited_ms"] < 5000
     assert gone["primes"]["scene"] == [RUNNING, ABANDONED, ABANDONED]
-    assert gone["free_for_a_window"] is False                                # the next window gets another device
+    assert gone["free_for_a_window"] is False                                # without prime threads: another device
     assert rested["primes"]["scene"] == [PRIMED, ABANDONED, ABANDONED] and rested["free_for_a_window"] is True
 
 
@@ -149,6 +149,71 @@ def test_a_waiting_units_clock_stands_while_one_compiles(core):
     assert _step(result, 1)["idle_ms"] == 1000
     assert _step(result, 5)["idle_ms"] == 0
     assert _final(result)["idle_ms"] < 900                                   # from the compile's end, not the wait's
+
+
+@needs_module
+def test_units_compile_several_at_once_and_no_upload_waits_for_them(core):
+    """The prime threads (23 Dec: Concrete Rain's two shaders of 32 and 30 s ran one after the other, every picture's
+    upload behind them)."""
+    steps = [
+        {"op": "prime_threads", "count": 3},
+        {"op": "hold_primes"},
+        {"op": "submit_primes", "name": "scene", "units": 5},
+        {"op": "wait_entered", "count": 3},
+        {"op": "submit", "name": "photo"},
+        {"op": "wait_entered", "count": 4},
+        {"op": "rest", "ms": 100},
+        {"op": "go_primes"},
+        {"op": "wait_idle"},
+        {"op": "stop"},
+    ]
+    result = _run(core, steps)
+    during, rested, ended = _step(result, 6), _step(result, 8), _final(result)
+    assert during["primes"]["scene"] == [RUNNING, RUNNING, RUNNING, PENDING, PENDING]
+    assert during["service"]["primes"]["compiling"] == 3
+    assert during["jobs"]["photo"]["state"] == "done"                        # published while three units compile
+    assert rested["primes"]["scene"] == [PRIMED] * 5 and rested["service"]["backend"]["most_at_once"] == 3
+    assert ended["service"]["backend"]["prime_tear_downs"] == 3 and ended["counts"]["job_threads"] == 0
+    # The control: without prime threads the job thread compiles one, and the picture waits for it.
+    alone = _run(core, [{"op": "hold_primes"}, steps[2], {"op": "wait_entered", "count": 1}, steps[4], steps[6]])
+    assert _final(alone)["primes"]["scene"] == [RUNNING] + [PENDING] * 4
+    assert _final(alone)["jobs"]["photo"]["state"] == "queued"
+
+
+@needs_module
+def test_the_next_window_takes_over_a_compile_under_way(core):
+    """A layout loaded while the scene compiles: the device is the next window's at once, and the shaders the last
+    window's unit still compiles are waited for, never compiled a second time beside it."""
+    result = _run(core, [
+        {"op": "prime_threads", "count": 3},
+        {"op": "hold_primes"},
+        {"op": "submit_primes", "name": "gone", "keys": [11, 12]},
+        {"op": "wait_entered", "count": 2},
+        {"op": "window_gone", "wait_ms": 20000},
+        {"op": "submit_primes", "name": "next", "keys": [11, 12, 13]},
+        {"op": "wait_entered", "count": 3},
+        {"op": "rest", "ms": 100},
+        {"op": "go_primes"},
+        {"op": "wait_idle"},
+    ])
+    gone, during, rested = _step(result, 4), _step(result, 7), _final(result)
+    assert gone["kept"] is True and gone["free_for_a_window"] is True and gone["waited_ms"] < 5000
+    assert during["primes"]["next"] == [PENDING, PENDING, RUNNING]           # 13 alone: the others compile already
+    assert rested["primes"] == {"gone": [PRIMED, PRIMED], "next": [PRIMED] * 3}
+    assert rested["service"]["backend"]["compiled_twice_at_once"] == 0
+    assert rested["service"]["backend"]["prime_saves"] == 3                  # each once its compile ended
+
+
+@needs_module
+def test_the_job_thread_compiles_when_no_prime_thread_can_be_set_up(core):
+    result = _run(core, [
+        {"op": "prime_threads", "count": 2, "fail": True},
+        {"op": "submit_primes", "name": "scene", "units": 4},
+        {"op": "wait_idle"},
+    ])
+    end = _final(result)
+    assert end["idle"] is True and end["primes"]["scene"] == [PRIMED] * 4
+    assert [thread["ended"] for thread in end["service"]["primes"]["threads"]] == [True, True]
 
 
 @needs_module
