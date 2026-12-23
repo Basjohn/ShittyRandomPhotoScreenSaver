@@ -707,7 +707,8 @@ class SettingsDialog(QDialog):
         # (ui/studio/warm_up.py; only where the Visualizers tab is offered), then the rest of the theme
         # catalogue (ui/appearance_catalog.py, "Reading"). A close drops what is left.
         self._idle_steps: list = []
-        self._idle_step_delay_ms = 16
+        # Over 20 ms: Qt makes every shorter wait a precise timer, and Windows has 16 of those for the whole process.
+        self._idle_step_delay_ms = 24
         self._closing = False
         self._no_sources_decision_pending = True
         self._guided_setup_panel = None
