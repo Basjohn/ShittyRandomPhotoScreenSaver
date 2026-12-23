@@ -43,9 +43,10 @@ This page owns the core's shape. Chapter 03 owns what it must be able to do, `Ve
 for sound and drives. Nothing here is a setting or a screen. Accepted by the lead on 23 December 2026, with seven points
 that are worked in; `[~]` until it is built.
 
-Built so far `[~]`: the engine on the memory output (tracks, play, pause, seek, stop, change of format) and the
-containers and codecs of the table below, HE-AAC excepted. Still to come: volume, dither, the resampler, ReplayGain, the
-equalizer, joins to a next track, the ring, the event that wakes Python, and every real output.
+Built so far `[~]`: the engine on the memory output (tracks, play, pause, seek, stop, change of format, volume, mute),
+the containers and codecs of the table below, HE-AAC excepted, and what a running stream needs: our own resampler,
+speaker maps and dither. Still to come: the real outputs (next), ReplayGain, the equalizer, joins to a next track, the
+ring and the event that wakes Python.
 
 ## The path of a sample
 
@@ -223,13 +224,27 @@ the container passes it on, and only the host decides whether the mixer uses it.
   went in, and a test compares them bit for bit.
 - **A stage that is neutral is not run.** Dither is added only when something was changed or bits are lost, and only at
   the very end, at the output's depth. The processor's "treat tiny numbers as zero" mode stays off: it changes bits.
+- **Whether a number needs dither is known, not guessed.** Beside every frame of a take stands how many bits hold it:
+  the track's own depth, or "computed". So a fade is dithered and the frame behind it is not, 16 bit sound on a 24 bit
+  output never is, and 24 bit sound on a 16 bit output always is. The state says whether every number that went out last
+  was the file's own (`pure`): the player can show "bit-perfect" and mean it.
+- **The dither is plain:** two random numbers added up, one step to either side, new for every sample and channel. The
+  error then has nothing to do with the music. Measured: its mean within 0.001 of a step, its strength the same to 1 %
+  wherever the number lies. An output of 32 bit floats gets none, because its rounding lies 150 dB below the sound
+  itself.
+- **Other speakers:** where the output has other speakers than the track, each channel goes to the same speaker, or to
+  the ones beside it with the weights of ITU-R BS.775 (each 3 dB down). The bass channel is left out when there is none
+  for it. If the sum could pass full scale, all of it is made quieter alike: 5.1 on two speakers by 7.7 dB, so nothing
+  is ever cut off. One channel plays from both sides, and nothing is made up for speakers the track knows nothing of.
+- **A float that is no number** (not a number, endless, or a million times full scale) becomes silence where the mixer
+  takes it. One of them would otherwise silence every filter behind it for good.
 - **The format description** is one record, used for files, engine, outputs and ring: rate (up to 768 kHz), channels (up
   to 32), layout (the Windows speaker mask, or "no layout"), kind of number, bits that count, bits it is stored in, and
   one mark: *must not be altered*.
 - **Channel order is always the Windows order.** Each codec's folder turns its format's own order into it.
 - *Why:* one path is simpler than two and cannot drift apart. Float32 would fail on 32 bit files (audit F11).
-- *Keeps open:* upmixing and downmixing (a stage between two layouts), DSD and digital passthrough to a receiver (the
-  "must not be altered" mark switches every stage off).
+- *Keeps open:* other weights and upmixing (the same stage), noise shaping, DSD and digital passthrough to a receiver
+  (the "must not be altered" mark switches every stage off).
 
 ## 4. Three clocks
 
@@ -245,8 +260,8 @@ the container passes it on, and only the host decides whether the mixer uses it.
   timer. A clock that has reached the position where it stands means silence.
 - **The time is the computer's own steady clock** (QPC; `CLOCK_MONOTONIC` on Linux). Python's `perf_counter` is the same
   clock, and the Visualizers' authored clock is `perf_counter`, so nothing has to be converted.
-- **A short list of segments ties track to stream:** from this stream frame on, this track from this frame, at this
-  ratio. A seek or a join adds a segment.
+- **A short list of segments ties track to stream:** from this stream frame on, this track from this frame, at this many
+  of its frames a second; none while it waits for a slow disk. A seek or a join adds a segment.
 - **The device's reports are smoothed** by a small control loop, never by an average that lags, and never run backwards.
 - *Why:* crossfades and seeks move the track and not the sound; with two numbers for one thing they would disagree.
 - *Keeps open:* playing faster or slower at the same pitch (the ratio), lyrics to the word, a correction per device.
@@ -318,6 +333,11 @@ zero, with a control that breaks the rule on purpose.
   refuses, and the mixer tries again further ahead. The join is already faded inside the new take.
 - **Changes of equalizer, ReplayGain, seek, skip and next track** all go this way and are heard after about 30 ms plus
   the device's own delay. **Pause, volume and mute** are the render thread's own and act within one period.
+- **The volume follows the hand frame by frame,** through three gentle delays of 5 ms: after 50 ms it is there, it never
+  goes beyond, and it ends on exactly the number that was asked for. A slider dragged across its whole length in a
+  second adds -135 dB to a tone; set at once it would add -55 dB, the known crackle. A muted output gives plain zeros.
+  What stands takes a new volume at once. The number is what each sample is multiplied by; the slider's curve is the
+  player's.
 - **Paused costs nothing.** For 3 s after a pause the output keeps running on silence, so a quick "go on" is instant.
   Then it is stopped and released, also a device in exclusive use, and no thread of the core wakes until a command
   comes or the system reports a change of devices: every wait is without a time limit. A disk, a USB device and the
@@ -336,8 +356,8 @@ zero, with a control that breaks the rule on purpose.
 - **First commands:** track, next, play, pause, stop, seek, volume, mute, sound (the whole equalizer, ReplayGain and
   fade setup as one record), output, ring on or off, close.
 - **One state record, whole and numbered; the newest wins.** It holds the current and next track, the clock record, the
-  segments, the output with asked and given format, the gaps of a [damaged file](#damage-inside-a-song), and the
-  counters.
+  segments, volume and mute, whether the sound is the file's own, the output with asked and given format, the gaps of a
+  [damaged file](#damage-inside-a-song), and the counters.
 - **What must not be lost is numbered inside it:** the last 64 results (a command done or refused, a track ended or
   failed), each with a reason. The host reads on from the number it saw last and notices if one is missing.
 - **Python is woken by a system event,** a Windows event or a Linux `eventfd`, and only when something changed. Nothing
@@ -395,14 +415,17 @@ The user has one of two wishes: "follow the system" or "this device".
 
 ## 11. Both systems
 
-- **An output is one small interface:** open with a wish and learn what was given, start, stop, wait until frames are
-  wanted, hand them over, tell what is heard when, close.
+- **An output is one small interface:** say what a stream for this track would be, without opening one; open with a wish
+  and learn what was given, start, stop, wait until frames are wanted, hand them over, tell what is heard when, close.
+  The mixer works in the stream's rate from the start, so a stream that is the same for every track is never opened
+  anew.
 - **Windows:** WASAPI, driven by the device's event, shared and later exclusive. In shared mode we always hand over the
   mixer's own format, so the rate is converted by us and never by Windows.
 - **Linux:** the PulseAudio client library, which PipeWire serves too, opened when first needed, so the module loads
   without it. Shared only; exclusive is shown as unavailable.
-- **Memory:** the default everywhere outside the finished product. Its clock is moved on by the test, frame by frame, or
-  runs in real time. The render thread is the same code for all three.
+- **Memory:** the default everywhere outside the finished product. It takes every track as it is, or, given a format, is
+  like a shared device. Its clock is moved on by the test, frame by frame, or runs in real time. The render thread is
+  the same code for all three.
 - **A real device needs a consent record** for that run: what plays, how loud at most, how long. Without it the core
   refuses. With it a limiter behind everything holds -40 dBFS or less, and the sound starts from silence. No test, tool
   or script of ours contains one. Only the finished player's own process will open a device without it.
@@ -446,6 +469,13 @@ How far two correct decoders may be apart, full scale being 1 (one step of 16 bi
 | AAC | as Vorbis | the same reasoning | 0.000000024, 0.00000043 |
 | AAC where it is noise | in any band of 1 kHz and any half second at most 20 dB further from us than we are from ourselves with other noise; all noise together within 0.5 dB | computed noise in our own trial came to 7 dB and 0.1 dB: some bands hold noise for one packet only, a handful of random numbers | 17.2 dB, 0.19 dB |
 
+- **Why AAC's noise comes so near its limit, and that it is the format and not us.** Where an encoder says "noise here",
+  the file holds only its loudness; every decoder makes noise of its own. A quiet encoder says so in one packet, for one
+  band: a handful of random numbers. Two honest decoders then differ by whatever two such handfuls happen to differ, and
+  the figure is the worst of thousands of pieces. It grows with how thinly an encoder strews its noise: 4.5 to 8.7 dB
+  for most files, 16.1 dB for Fraunhofer's at 64 kbit/s, 17.2 dB for one file of FFmpeg 4's encoder. What can be
+  compared is equal: the loudness of all noise together within 0.19 dB of the 0.5 allowed, and the same encoder told to
+  use no noise agrees with FFmpeg in every sample.
 - **Opus has a third opinion.** FFmpeg's own Opus decoder shares no line with libopus. RFC 6716 (4.2.9) lets each
   decoder choose how speech is turned into 48 kHz, and FFmpeg chose another filter, so its samples differ there and both
   are right. It is asked for files without speech packets, by the format's own conformance tool (6.1).
@@ -453,18 +483,25 @@ How far two correct decoders may be apart, full scale being 1 (one step of 16 bi
 
 ## 13. The resampler and the filters' memory
 
-**The resampler is ours,** one for every open track, in float64, and it runs only when the track's rate is not the
-output's. It is a linear-phase filter with an exact table for the two rates, so nothing is estimated between table rows.
-Rare rates whose table would be too large share a finer one and are held to the same figures.
+**The resampler is ours,** one for every track that is heard, in float64, and it runs only when the track's rate is not
+the output's. It is a windowed sinc with a linear phase and an exact table for the two rates, so nothing is estimated
+between table rows. Rates that would need a table over 8 MB share 256 finer rows and compute between them; they are held
+to the same figures. The runner measures sixteen pairs, from 8 to 192 kHz and odd ones such as 44,099 to 48,000, against
+tones that are computed, not against another library:
 
-| It must reach | Figure, measured by the runner |
-| --- | --- |
-| Flat | within 0.001 dB from 0 to 20 kHz, from 44.1 kHz and every higher rate |
-| Images, folding and noise | below -150 dB of full scale. 24 bit ends at -144 dB |
-| Delay | known exactly and taken out: the first sample out belongs to the moment of the first sample in |
-| Joins | two tracks of one rate run through it as one signal, so a gapless album stays gapless |
+| What | It must reach | Measured, the worst of all pairs |
+| --- | --- | --- |
+| Pass band | flat within 0.001 dB, 0 to 20 kHz from 44.1 kHz, as much of every other rate | everything together (level, moment, images, noise) stays within -173 dB of the true tone, so the level within 0.00000002 dB |
+| Stop band | begins where the lower rate can hold nothing more: 22.05 kHz for 44.1 kHz | the same edge, with no allowance for folding |
+| Folding, images and noise | below -150 dB of full scale. 24 bit ends at -144 dB | -179 dB |
+| Delay | known exactly and taken out: the first sample out belongs to the moment of the first sample in | part of the first figure: a billionth of a frame would show |
+| Length | the filter hears 130 frames ahead at 44.1 kHz, 3 ms. The mixer is half a second ahead, so nobody waits for it | 260 frames long |
+| After a jump | as if it had always played | within -152 dB of the true tone, which is the rounding of the 32 bit float test file |
+| Joins | two tracks of one rate run through it as one signal, so a gapless album stays gapless | with the joins |
 
-These lie below what 24 bit can hold, so no other player can sound better at this point.
+The one compromise is the fall between 20 and 22.05 kHz, which nobody hears. These figures lie below what 24 bit can
+hold, so no other player can sound better at this point. The same sound gives the same numbers however it is cut into
+pieces.
 
 **Filters never start from zero in the middle of the music.** An equalizer remembers the sound before, and one that
 begins empty at a join gives a thump. So a new take is warmed up before it is heard:
