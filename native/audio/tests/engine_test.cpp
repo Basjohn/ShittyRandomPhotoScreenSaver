@@ -500,6 +500,18 @@ TEST(late_and_repeated_commands_are_refused_and_every_answer_is_numbered)
     CHECK_SAME(player.output.opened(), 0u); // a track that waits needs no output
 }
 
+TEST(a_stream_counts_from_its_start_and_not_from_its_opening)
+{
+    // The test's clock runs on while an engine opens it. What passes until it starts is no part of the sound.
+    MemoryOutput output;
+    Format given;
+    output.advance(500);
+    CHECK(!output.open(song(1).format(), given).failed());
+    output.advance(7000);
+    output.start();
+    CHECK_SAME(output.heard(0).time, output.now());
+}
+
 TEST(two_engines_do_not_know_each_other)
 {
     const Sound first = song(2), second = makeSound(44100, 1, 24, 88200);

@@ -17,6 +17,8 @@ Reason MemoryOutput::open(const Format &wish, Format &given)
 void MemoryOutput::start()
 {
     std::lock_guard lock(mutex_);
+    begun_ = time(); // nothing was asked for between the opening and now
+    passed_ = 0;
     running_ = true;
 }
 

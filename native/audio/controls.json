@@ -189,6 +189,13 @@
     "test": "a_disk_that_is_too_slow_is_counted_and_nothing_is_skipped"
   },
   {
+    "name": "memory output: what passes before a stream starts is no part of it",
+    "file": "src/engine/memory_output.cpp",
+    "code": "    begun_ = time(); // nothing was asked for between the opening and now\n    passed_ = 0;\n",
+    "without": "",
+    "test": "a_stream_counts_from_its_start_and_not_from_its_opening"
+  },
+  {
     "name": "mixer: a refused take is made again",
     "file": "src/engine/mixer.cpp",
     "code": "        if (!building_ && reel_) {",

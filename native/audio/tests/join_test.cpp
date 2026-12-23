@@ -665,7 +665,7 @@ TEST(hurried_changes_end_as_the_last_one_said)
     const std::vector<Bytes> files { makeWav(loud(0.4)), makeWav(loud(0.9, 3, 44100)), makeWav(loud(0.7, 4, 96000)),
                                      makeWav(loud(1.3, 5)), makeWav(loud(0.02, 6)) };
     const Sound last = loud(1, 21), behind = loud(1, 22);
-    for (uint64_t seed = 1; seed <= 6; ++seed) {
+    for (uint64_t seed = 1; seed <= uint64_t(std::max(6, effort() / 5)); ++seed) {
         const Case at("round " + std::to_string(seed));
         Random random(seed);
         Player player(stream(SampleType::F32));
@@ -698,18 +698,23 @@ TEST(hurried_changes_end_as_the_last_one_said)
         player.track(makeWav(last), 1000);
         player.next(makeWav(behind), 1001, 1000);
         player.send(Kind::Play);
-        player.run(1);
+        player.settle();
         player.output.taken();
-        const Segment now = player.state().where(player.state().clock.at(player.output.now()));
         const Numbers got = heard(player, 3 * kSecond / 2);
         Numbers wanted = mixed(last);
         const Numbers more = mixed(behind);
         wanted.insert(wanted.end(), more.begin(), more.end());
-        const Segment begins = player.begins(1000, 0);
-        const int64_t first = begins.sound - (now.sound);
-        CHECK(first <= kSecond / 2);
-        for (size_t i = size_t(std::max<int64_t>(first, 0)) * 2; i < got.size(); ++i)
-            CHECK_SAME(got[i], wanted[size_t(int64_t(i) - first * 2)]);
+        size_t first = 0; // the sound before them fades out, or ends by itself and leaves a moment of silence
+        while (first < size_t(kSecond / 2) && !std::equal(wanted.begin(), wanted.begin() + 16, got.begin() + ptrdiff_t(first * 2)))
+            ++first;
+        for (size_t i = first * 2; i < got.size(); ++i)
+            if (const double due = wanted[i - first * 2]; got[i] != due) {
+                const State state = player.state();
+                fail("the last tracks", 0, "frame " + std::to_string(i / 2) + " is " + std::to_string(got[i]) + " instead of "
+                         + std::to_string(due) + "; they begin at " + std::to_string(first) + ", " + std::to_string(state.stalls)
+                         + " stalls, " + std::to_string(state.refused) + " takes refused, " + std::to_string(player.output.opened())
+                         + " streams");
+            }
         CHECK_SAME(player.state().breaches, uint64_t(0));
     }
 }
