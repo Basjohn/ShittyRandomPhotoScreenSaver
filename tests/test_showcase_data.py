@@ -224,7 +224,7 @@ def test_every_slide_has_a_box_of_mail_and_followed_games_of_its_own(appdata, tm
     from core.steam.assets import steam_app_artwork_url
 
     steam = next((appdata / "SRPSS/steam/cache").glob("profile_*"))
-    story = {"title": "A patch is out", "published_at": NOW - 40 * DAY}
+    story = {"title": "A patch is out", "published_at": NOW - 40 * DAY, "preview": '[img src=" "] Hello [miners], [B]dig[/B]!'}
     named, bare, unnamed = range(10, 16), 30, 40
     games = {str(app): {"name": f"Game {app}"} for app in (*named, bare)}
     for app in (*named, unnamed):
@@ -242,6 +242,7 @@ def test_every_slide_has_a_box_of_mail_and_followed_games_of_its_own(appdata, tm
     slides = [[row["appid"] for row in record["payload"]["stories"]] for _path, record in dealt]
     assert sorted(app for slide in slides for app in slide) == list(named)
     rows = [row for _path, record in dealt for row in record["payload"]["stories"]]
+    assert {row["preview"] for row in rows} == {"Hello [miners], dig !"}
     assert all(row["title"] != "OFFER" and 3600 < NOW - row["published_at"] < 10 * DAY for row in rows)
     assert (target / "SRPSS" / dealt[0][0]).is_file()
 

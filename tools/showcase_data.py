@@ -193,6 +193,10 @@ def invented_mail(now: float, part: int = 0) -> list[dict]:
     return rows
 
 
+# What the followed-games card's own clean-up leaves of a picture's tag with attributes: [img src=" "].
+_LEFT_TAG = re.compile(r"\[/?(?:img|url|video|h[1-6]|b|i|u|p|list|quote|table|tr|td|\*)(?=[\s=\]])[^\]]*\]", re.IGNORECASE)
+
+
 def followed_news(data_root: Path, parts: int, now: float, fit=lambda _title: True) -> list[tuple[str, dict]]:
     """The news of followed games dealt to ``parts`` slides, other games on each: (path under the shared folder, record).
 
@@ -221,7 +225,8 @@ def followed_news(data_root: Path, parts: int, now: float, fit=lambda _title: Tr
         dealt = []
         for part in range(parts):
             own = [stories[(part * share + number) % len(stories)] for number in range(min(share, len(stories)))]
-            own = [{**row, "published_at": int(now - age)} for row, age in zip(
+            own = [{**row, "preview": " ".join(_LEFT_TAG.sub(" ", str(row.get("preview") or "")).split()),
+                    "published_at": int(now - age)} for row, age in zip(
                 own, spaced_ages((now - row["published_at"] for row in own), 2.5 * 3600, 9 * DAY_S))]
             dealt.append(((folder / FOLLOWED_NEWS).relative_to(shared).as_posix(),
                           {**record, "payload": {**record["payload"], "stories": own}}))

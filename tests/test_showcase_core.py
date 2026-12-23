@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import io
 import json
+import sys
 import time
 import weakref
 from dataclasses import dataclass, replace
@@ -531,6 +532,38 @@ def test_the_finished_picture_keeps_under_its_limit(stills):
     picture = core.make_webp(folder, files, hold_ms=400, fade_ms=200, limit=limit, notify=lambda _text: None)
     assert 0 < picture.stat().st_size <= limit
     assert picture.name in core.image_line(picture)
+
+
+def test_every_slide_fades_into_the_next_and_the_last_into_the_first_with_few_pictures(stills):
+    folder, files = stills
+    files = files + [folder / "third.png"]
+    Image.open(files[0]).rotate(180).save(files[2])
+    shown, held = [], []
+    with Image.open(core.make_webp(folder, files, hold_ms=1000, notify=lambda _text: None)) as film:
+        for number in range(film.n_frames):
+            film.seek(number)
+            film.load()
+            shown.append(np.asarray(film.convert("RGB"), dtype=np.float32))
+            held.append(film.info["duration"])
+    slides = [number for number, duration in enumerate(held) if duration == 1000]
+    fades = [slides[1] - slides[0] - 1, slides[2] - slides[1] - 1, len(shown) - slides[2] - 1]
+    assert len(slides) == 3 and fades == [fades[0]] * 3 and 1 <= fades[0] <= 4
+
+    def apart(one, other):
+        return float(np.abs(shown[one] - shown[other]).mean())
+    assert max(apart(-1, 0), apart(-1, slides[2])) < apart(slides[2], 0)
+
+
+def test_a_show_is_finished_while_its_lines_go_to_a_file_that_knows_no_arrows(stills, monkeypatch):
+    folder, files = stills
+    (folder / "slides").mkdir()
+    for path in files:
+        path.replace(folder / "slides" / path.name)
+    written = io.BytesIO()
+    monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(written, encoding="cp1252"))
+    assert core.main(["webp", "--show", str(folder), "--hold-ms", "1000"]) == 0
+    sys.stdout.flush()
+    assert "<img " in written.getvalue().decode("utf-8") and list(folder.glob("*.webp"))
 
 
 def test_a_picture_that_cannot_fit_is_told_and_leaves_nothing(stills):

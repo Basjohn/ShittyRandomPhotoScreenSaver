@@ -908,7 +908,12 @@ def _collect(library: Library, slides: Sequence[Slide], run: Path, show: Path, c
 
 # -- the finished picture ----------------------------------------------------------------------------------------------
 
-def make_webp(show: Path, stills: Sequence[Path], *, hold_ms: int = 3000, fade_ms: int = 400,
+# As the published pictures have it: every picture of a fade costs nearly as much as a slide, and ten full slides with
+# smooth fades would leave 10 MB no room for text that can be read.
+FADE_MS, FADE_PICTURES_PER_SECOND = 200, 10
+
+
+def make_webp(show: Path, stills: Sequence[Path], *, hold_ms: int = 3000, fade_ms: int = FADE_MS,
               limit: int = WEBP_LIMIT, notify: Callable[[str], None] = print,
               cancelled: Callable[[], bool] | None = None) -> Path:
     """The slides in this order as one bordered, cross-faded WebP under ``limit`` bytes, in the show's folder."""
@@ -918,7 +923,7 @@ def make_webp(show: Path, stills: Sequence[Path], *, hold_ms: int = 3000, fade_m
     if missing:
         raise ShowcaseError(f"stills that are not there any more: {', '.join(missing)}")
     settings = border.Settings(min_scale_percent=25, max_bytes=limit, make_zip=False)
-    timing = border.SlideshowSettings(enabled=True, hold_ms=hold_ms, fade_ms=fade_ms, fps=24)
+    timing = border.SlideshowSettings(enabled=True, hold_ms=hold_ms, fade_ms=fade_ms, fps=FADE_PICTURES_PER_SECOND)
     try:
         report = border.process_slideshow(list(stills), show, settings, timing, notify=notify, cancelled=cancelled)
     except border.AssetError as exc:
@@ -1028,7 +1033,15 @@ def _finish(show: Path, hold_ms: int) -> int:
     return 0
 
 
+def speak_plainly() -> None:
+    """Every character can be printed, also into a file or a pipe: Windows gives those a code page that lacks arrows."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+
 def main(argv=None) -> int:
+    speak_plainly()
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("action", choices=("propose", "make", "webp"))
     parser.add_argument("--layouts", nargs="*", metavar="SLOT", help="saved layout slots, or 'wide' (display-wide)")
