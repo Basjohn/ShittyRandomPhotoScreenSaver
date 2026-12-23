@@ -496,7 +496,7 @@ def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
         suffix=" px",
         tooltip=(
             "Additional text-shadow glyph displacement in the selected global "
-            "direction. 0 keeps the authored distance."
+            "direction. 0 keeps the usual distance."
         ),
     )
 
@@ -506,11 +506,11 @@ def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
         resolve_shadow_direction(tab._default_str("shadows", "direction")),
     )
 
-    tab.widget_stacking_enabled = QCheckBox("Enable Authored Widget Stacking")
+    tab.widget_stacking_enabled = QCheckBox("Stack Widgets in the Same Position")
     tab.widget_stacking_enabled.setProperty("circleIndicator", True)
     tab.widget_stacking_enabled.setToolTip(
-        "Opt-in only. When enabled, non-Custom authored widgets may be packed to reduce overlap, "
-        "but this can shift them away from their exact authored spacing."
+        "Widgets that share a position are stacked so that they overlap less; this can shift them from their "
+        "usual spacing. Widgets you placed yourself in Edit Widget Layout stay where you put them."
     )
     tab.widget_stacking_enabled.setChecked(tab._default_bool("global", "stacking_enabled"))
     tab.widget_stacking_enabled.stateChanged.connect(tab._save_settings)
