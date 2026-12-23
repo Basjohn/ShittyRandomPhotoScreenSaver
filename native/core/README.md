@@ -120,7 +120,8 @@ build selection; current host and composite proof lives here.
     88: in the product (`vulkan_keep_window_devices`, called by `rendering/quick/bootstrap.py`) a closed window's device
     rests for the next window with its job thread, shader cache and NGX: the driver compiles on in the background and
     `vkDestroyDevice` waits for it, seconds on the GUI thread. A lost device, or one whose service failed, is destroyed
-    as before; one still compiling is passed over (the window gets a new one); harnesses keep none unless they ask.
+    as before; one still uploading is passed over (the window gets a new one), one whose prime threads compile is taken
+    with its compiles; harnesses keep none unless they ask.
     Proof: `python/host_check.py --rounds kept`. N3.6, the device loss: Qt's recovery re-adopts the device it was given,
     so the host's `sceneGraphInvalidated` slot (the render thread, the lost QRhi still alive) logs the lost device's
     `VK_EXT_device_fault` detail once, makes a new device and gives it to the window (`giveDeviceTo`,
@@ -133,18 +134,21 @@ build selection; current host and composite proof lives here.
     the job queue made at the first job, parked on a wait condition at rest; upload jobs that own their pixels; the
     ticket latch (published by compare-and-set, then a queued frame request to the item); cancellation; outputs released
     by the job thread once Qt's frames that sampled them completed (`surfaces.*`' window retire list, stamped with frame
-    edges); teardown abandoning the job in flight. A scripted backend runs it GPU-free (`job_service_self_test`).
+    edges); teardown abandoning the job in flight. ABI 88: pipelines compile on up to three prime threads beside it,
+    each with a QRhi and queue of its own on which nothing is submitted (D9, "point 2 (b)", its order). A scripted
+    backend runs all of it GPU-free (`job_service_self_test`).
   - `pipeline_cache.*` (N3.6): the core's own pipeline cache file,
     `<CacheLocation>/qtpipelinecache-<abi>/srpss_core_<backend>` beside Qt Quick's `qqpc_<backend>` (pipelines built on
     Qt Quick's QRhi are in Qt's file and need nothing here; Qt skips its automatic file for SRPSS windows' SplashScreen
     and Tool flags, so `useQtQuickPipelineCacheFile` names it as the save and load file on every hosted window's
-    configuration, R-268): the job thread's QRhi (created with `EnablePipelineCacheDataSave`) loads it at its creation
-    and saves it at its orderly teardown, never after a loss; Qt's header checks (the core's ABI, the backend, driver
-    version, vendor, device, pipeline cache UUID) plus the payload's size and MD5, a mismatch a silent recompile;
-    written through `QSaveFile` (a temporary file renamed over the old), some writer winning (a rename that loses to
-    another window's reader keeps the earlier whole file and is a reported skip, not an error). Today the job QRhi
-    builds no pipeline, so nothing is written; a raw `VkPipelineCache` gets its own section when the first raw pipeline
-    exists. `pipeline_cache_self_test` is its GPU-free proof (`tests/test_native_core_pipeline_cache.py`).
+    configuration, R-268): each QRhi of the job service (created with `EnablePipelineCacheDataSave`) has a file of its
+    own, loads it at its creation and saves it when its window closes and at its orderly teardown, only when it compiled
+    something new and never after a loss (ABI 88; 32 MB each at most, a larger one is dropped); Qt's header checks (the
+    core's ABI, the backend, driver version, vendor, device, pipeline cache UUID) plus the payload's size and MD5, a
+    mismatch a silent recompile; written through `QSaveFile` (a temporary file renamed over the old), some writer
+    winning (a rename that loses to another window's reader keeps the earlier whole file and is a reported skip, not an
+    error). A raw `VkPipelineCache` gets its own section when the first raw pipeline exists. `pipeline_cache_self_test`
+    is its GPU-free proof (`tests/test_native_core_pipeline_cache.py`).
   - `item_notifier.*` (N3.8): how the render and job threads reach an item on the GUI thread (a queued `update()`, the
     owner's lost-texture edge) without ever touching a deleted item.
   - `backdrop.*` (N5.7b, D7 points 2 to 6 "As built (N5.7b)"): the card-material backdrop pyramid, level for level the

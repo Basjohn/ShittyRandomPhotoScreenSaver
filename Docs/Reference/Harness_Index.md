@@ -982,10 +982,11 @@ freshness, the source rules, the table on the Python reference with its naive co
 # conventions with its negative controls, detach/re-attach/close), the window host on a real window kept off screen
 # (probe on Qt's render thread, detach, re-attach, destroyed mid-frame) and lifecycle cycles, each kind of ours right
 # after its per-API control doing the same with Qt alone (what drivers and Qt keep per cycle themselves:
-# Native_Core_N06_N07_Qt_Facts.md section J); Vulkan on the module's own instance and devices, every validation message
+# Native_Core_N06_N07_Qt_Facts.md section J); `kept`: two windows and a hidden host one after
+# another on the device the first left, ABI 88; Vulkan on the module's own instance and devices, every validation message
 # attributed (only Qt 6.12.0's recorded defects excused)
 python native/core/python/host_check.py --module-dir release/native_module --require-validation --layer-path <layer dir>
-    [--apis opengl vulkan d3d11 d3d12] [--rounds hidden window lifecycle] [--cycles 16] [--label n22_hosts]
+    [--apis opengl vulkan d3d11 d3d12] [--rounds hidden window kept lifecycle] [--cycles 16] [--label n22_hosts]
 ```
 
 **A build's first frames (ABI 59, step 6 rung 2):** on Vulkan a mode content's pipelines are primed on the job thread

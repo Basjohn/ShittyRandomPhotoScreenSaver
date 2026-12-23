@@ -6,9 +6,9 @@
 
 The temporary checklist of side defects: what was found in passing and is not mended yet, each with its cause, its cure
 and its owner. Grouped by nobody's plan but their own: Extruded Bubble's glass and its stored check, Waveform's edges
-and water, Settings by keyboard and screen reader, the audio core's odd files, the shader file that only grows, two slow
-test files, and seven tests that fail on main (five from 22 Dec, two from 23 Dec). What is closed leaves this page;
-watches with no work owed are in the [Watchlist](Watchlist.md).
+and water, Settings by keyboard and screen reader, the audio core's odd files, two slow test files, and seven tests that
+fail on main (five from 22 Dec, two from 23 Dec). What is closed leaves this page; watches with no work owed are in the
+[Watchlist](Watchlist.md).
 
 ## Index
 
@@ -119,24 +119,15 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       (`raw_audio_scale.ANALYSIS_SAMPLE_RATE`). A cure changes reactivity, so nothing is touched without the operator.
       Owner: the lead, with SMP step 4, which measures it ([what was
       found](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#5-the-ring-for-the-visualizers)).
-- [ ] **A first start of Concrete Rain freezes the whole saver twice, 4 to 11 s each (23 Dec, the built Dashboard and
-      Diagnostic of `b4df0f279`, both streets, four first starts of four, on a shared machine).** The render thread
-      waits 15 s for a shader the job thread compiles, then makes it itself (`native/core/src/mode_content.cpp`
-      `primeHolds`, `kPrimeWaitNs`, set when the heaviest took 3.8 s), and the GUI thread waits with it: no wallpaper,
-      no clock, no key. Concrete Rain's two take 16 s each on a quiet machine, so any slower one always meets it. Cure:
-      the bound only for a shader the job thread has not begun; one it is compiling is waited for, as its end always
-      wakes the mode. Evidence: `.artifacts/evidence/build/built_product_run/20261223_dashboard_all_165726`
-      (`logs_mode_concrete_rain`, 17:02:27 and 17:02:46). Owner: Concrete Rain's builder with 6e.
-- [ ] **The saved shader file only grows, and is written whole at every close (found 23 Dec).** The core's
-      `srpss_core_vulkan` and Qt Quick's `qqpc_vulkan` load the old contents, add the new and write everything back,
-      changed or not (`native/core/src/job_service.cpp` `tearDown`, `pipeline_cache.cpp`). Nothing drops a shader that
-      no longer exists. In source runs the core's file reached 166 MB in under 20 hours of changing shaders (1,177
-      entries; the installed copy's 13 MB, 276), and Qt's is as large. Users see the slow form: Qt's file grows with
-      every update until the driver changes. The operator (23 Dec): shaders on the SSD are "not a problem if they do not
-      accumulate". Cure: a new file when the core or the shader packs change, the old one deleted; no write when nothing
-      new was compiled. Only SRPSS's own files: the driver's store (`NVIDIA/DXCache`) holds other apps' shaders and is
-      never touched (operator, 23 Dec: "Don't mess with my other app shaders"). Owner: Concrete Rain's builder with 6e,
-      before [shaders prepare themselves](QoL.md).
+- [ ] **Cards with one graphics queue compile every shader in the frame (found 23 Dec, reading; not seen on such a
+      card).** The core's job service needs a second queue of Qt's graphics family. NVIDIA offers 16; AMD's and Intel's
+      drivers usually offer one, so there a first start of a heavy mode freezes the window for each compile. Compiling
+      needs no queue of its own (nothing is submitted), only the uploads do. Cure: the prime threads without the upload
+      thread on such a card, with a harness switch that shows this PC's card as one. Owner: the lead, right after ABI 88
+      ([R-312](../Historical_Bugs/R-312_A_Layout_Load_During_A_Heavy_Compile_Froze_Or_Ended_The_Saver.md)).
+- [ ] **Qt Quick's own shader file is still written whole at each close (23 Dec).** `qqpc_vulkan`, capped at 64 MB since
+      ABI 88; the core's own files are written only when something new was compiled. Owner: with [shaders that prepare
+      themselves](QoL.md).
 - [ ] **Two test files take minutes (found 23 Dec).** `test_appearance_conversion.py` 416 s and
       `test_settings_dialog.py` 176 to 205 s (32 s when the runner's times were recorded), on either desktop and with
       other runs beside them. Much of it is setup and teardown, 4 to 7 s for one test: a whole Settings dialog or set of

@@ -274,9 +274,11 @@ Guided Setup follow-ups and a theme catalogue release question.
       settings menu but would need interupption and resume resilience." Before the next public release; does not hold
       the operator's own builds. After Concrete Rain's 6e ([page](Design/Concrete_Rain.md)), which splits its two
       compiles of 16 s: one shader is the smallest piece that can be stopped or resumed.
-  - **Today:** a mode's shaders compile when it is first shown, on the core's own thread, while the old picture plays on
-    ([as built, ABI 59](../Future_Work/Native_Core_P3_Decisions.md)). Nothing is prepared ahead, nothing says why a mode
-    is late, the result is saved only at a clean close, and a close waits for the compile in flight.
+  - **Today:** a mode's shaders compile when it is first shown, up to three at once on the core's own threads, while the
+    old picture plays on ([as built, ABI 59](../Future_Work/Native_Core_P3_Decisions.md)). Nothing is prepared ahead,
+    nothing says why a mode is late, the result is saved only when a window closes, and leaving the app waits for the
+    compiles in flight. Concrete Rain's first start still takes about 40 s on this PC with other work beside it (two
+    shaders of about 30 s side by side).
   - **At the saver's start:** only the chosen mode and preset, and it never holds the saver or the wallpaper. If it
     takes longer than about a second, the visualizer's card shows a small line in the theme's own look ("Preparing
     Concrete Rain") with a thin bar. No other mode is prepared while the saver plays.
