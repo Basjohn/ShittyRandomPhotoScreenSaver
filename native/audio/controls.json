@@ -232,42 +232,42 @@
   },
   {
     "name": "mp3: the encoder's delay is taken off",
-    "file": "src/containers/mp3_file.cpp",
+    "file": "src/containers/frame_file.cpp",
     "code": "contents.delay = notes.delay;",
     "without": "contents.delay = 0 * notes.delay;",
     "test": "mp3_every_rate_matches_mpg123_with_the_length_that_was_packed"
   },
   {
     "name": "mp3: the encoder's padding is taken off",
-    "file": "src/containers/mp3_file.cpp",
+    "file": "src/containers/frame_file.cpp",
     "code": "            behind_ = notes.behind;\n",
     "without": "            behind_ = 0;\n",
     "test": "mp3_every_rate_matches_mpg123_with_the_length_that_was_packed"
   },
   {
     "name": "mp3: a jump starts where the packed sound of its run-up is",
-    "file": "src/containers/mp3_file.cpp",
+    "file": "src/containers/frame_file.cpp",
     "code": "index_ = std::min(index_, from);",
     "without": "index_ = std::min(index_, i);",
     "test": "mp3_every_way_to_pack_a_frame"
   },
   {
     "name": "mp3: a free format frame's length is measured",
-    "file": "src/containers/mp3_file.cpp",
+    "file": "src/containers/frame_file.cpp",
     "code": "if (third == end_ || headAt(third, frame))",
     "without": "if (third == end_)",
     "test": "mp3_every_way_to_pack_a_frame"
   },
   {
     "name": "mp3: tags behind the sound",
-    "file": "src/containers/mp3_file.cpp",
+    "file": "src/containers/frame_file.cpp",
     "code": "        while (dropLastTag(begin)) { }\n",
     "without": "        dropLastTag(begin);\n",
     "test": "mp3_a_file_with_notes_opens_without_being_read_through"
   },
   {
     "name": "mp3: junk between frames is counted",
-    "file": "src/containers/mp3_file.cpp",
+    "file": "src/containers/frame_file.cpp",
     "code": "                    holes_.push_back({ frames_.size(), at - begins });\n",
     "without": "                    (void)holes_;\n",
     "test": "mp3_joined_files_and_junk_between_frames_play_on_and_are_counted"
@@ -281,7 +281,7 @@
   },
   {
     "name": "mp3: a cut-off file says so",
-    "file": "src/containers/mp3_file.cpp",
+    "file": "src/containers/frame_file.cpp",
     "code": "        else if (cut_)\n",
     "without": "        else if (cut_ && false)\n",
     "test": "mp3_cut_files_play_what_is_there_and_say_so"
@@ -422,9 +422,9 @@
   {
     "name": "mp4: the last packet says how long it is",
     "file": "src/containers/mp4_file.cpp",
-    "code": "(last < 0 ? usual : last)",
-    "without": "(last < 0 ? last : usual)",
-    "test": "alac_every_frame_size_and_both_ways_to_encode"
+    "code": "int64_t last = spanOf(codec, there - 1);",
+    "without": "int64_t last = usual;",
+    "test": "mp4_tables_of_every_shape"
   },
   {
     "name": "mp4: units too coarse for a frame",
@@ -436,8 +436,8 @@
   {
     "name": "mp4: an edit leaves out the beginning",
     "file": "src/containers/mp4_file.cpp",
-    "code": "        contents.delay = std::min(skipped_, end);\n",
-    "without": "        contents.delay = std::min<int64_t>(0, end);\n",
+    "code": "std::min(noted_ ? delay_ : skipped_, end);",
+    "without": "std::min(noted_ ? delay_ : 0, end);",
     "test": "mp4_tables_of_every_shape"
   },
   {
@@ -463,7 +463,7 @@
   },
   {
     "name": "mp3: notes that count something else are not believed",
-    "file": "src/containers/mp3_file.cpp",
+    "file": "src/containers/frame_file.cpp",
     "code": "        if (!isTrue(notes)) {\n",
     "without": "        if (!isTrue(notes) && (!notes.frames || notes.bytes != end_ - first_)) {\n",
     "test": "mp3_notes_that_miscount_are_not_believed"
@@ -631,35 +631,35 @@
   },
   {
     "name": "mp3: at a constant rate a hole's size tells its frames",
-    "file": "src/containers/mp3_file.cpp",
+    "file": "src/containers/frame_file.cpp",
     "code": "hole.frames = hole.known ? frames : 0;",
     "without": "hole.frames = 0;",
     "test": "mp3_a_damaged_frame_is_silent_as_long_as_it_was_and_the_song_goes_on"
   },
   {
     "name": "mp3: the encoder's notes tell how many frames are missing",
-    "file": "src/containers/mp3_file.cpp",
+    "file": "src/containers/frame_file.cpp",
     "code": "if (expected_ && missing >= 0 && ",
     "without": "if (expected_ && missing < 0 && ",
     "test": "mp3_a_damaged_frame_is_silent_as_long_as_it_was_and_the_song_goes_on"
   },
   {
     "name": "mp3: a header that has become another one",
-    "file": "src/containers/mp3_file.cpp",
+    "file": "src/containers/frame_file.cpp",
     "code": "return !usual && behind < end_ && ",
     "without": "return !usual && behind > end_ && ",
     "test": "mp3_a_damaged_frame_is_silent_as_long_as_it_was_and_the_song_goes_on"
   },
   {
     "name": "mp3: the encoder's notes are a sign of their own",
-    "file": "src/containers/mp3_file.cpp",
+    "file": "src/containers/frame_file.cpp",
     "code": " || hasNotes(at))) {",
     "without": " || (hasNotes(at) && false))) {",
     "test": "mp3_a_damaged_frame_is_silent_as_long_as_it_was_and_the_song_goes_on"
   },
   {
     "name": "mp3: a length that nobody knows is told as that",
-    "file": "src/containers/mp3_file.cpp",
+    "file": "src/containers/frame_file.cpp",
     "code": "packet.guessed = isBehindHole(index_);",
     "without": "packet.guessed = isBehindHole(index_) && false;",
     "test": "mp3_where_nobody_knows_how_much_is_missing_the_song_closes_up_and_says_so"
@@ -677,5 +677,166 @@
     "code": "            state.gaps = deck->gaps();\n",
     "without": "            state.gaps.clear();\n",
     "test": "a_damaged_place_in_a_song_is_told_while_it_plays_and_the_song_goes_on"
+  },
+  {
+    "name": "aac: middle and side",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "r[at] = l[at] - side;",
+    "without": "r[at] = l[at];",
+    "test": "aac_every_tool_gives_what_the_formulas_give"
+  },
+  {
+    "name": "aac: one sound between two speakers",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "== (mix && mode == 1) ? -1 : 1;",
+    "without": "== (mix && mode == 3) ? -1 : 1;",
+    "test": "aac_every_tool_gives_what_the_formulas_give"
+  },
+  {
+    "name": "aac: pulses",
+    "file": "src/codecs/aac/aac_channel.cpp",
+    "code": "number += number > 0 ? pulses_[i].height : -int32_t(pulses_[i].height);",
+    "without": "number += 0 * pulses_[i].height;",
+    "test": "aac_every_tool_gives_what_the_formulas_give"
+  },
+  {
+    "name": "aac: TNS in both directions",
+    "file": "src/codecs/aac/aac_channel.cpp",
+    "code": "filter.down = in.read(1) != 0;",
+    "without": "filter.down = in.read(1) > 1;",
+    "test": "aac_every_tool_gives_what_the_formulas_give"
+  },
+  {
+    "name": "aac: the bands TNS may shape",
+    "file": "src/codecs/aac/aac_channel.cpp",
+    "code": "std::min<uint32_t>(windows.bands, all.shaped[isShort]);",
+    "without": "windows.bands;",
+    "test": "aac_every_tool_gives_what_the_formulas_give"
+  },
+  {
+    "name": "aac: the shape of the last packet's slopes",
+    "file": "src/codecs/aac/filterbank.cpp",
+    "code": "    kbd_ = kbd;\n",
+    "without": "    kbd_ = kbd && false;\n",
+    "test": "aac_every_tool_gives_what_the_formulas_give"
+  },
+  {
+    "name": "aac: the way back from short blocks to long ones",
+    "file": "src/codecs/aac/filterbank.cpp",
+    "code": "t.slopes[blocks == AacBlocks::Stop][kbd_]",
+    "without": "t.slopes[0][kbd_]",
+    "test": "aac_every_tool_gives_what_the_formulas_give"
+  },
+  {
+    "name": "aac: a jump begins one packet earlier",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "int64_t runUp() const override { return kAacFrames; }",
+    "without": "int64_t runUp() const override { return 0; }",
+    "test": "aac_a_jump_gives_what_a_straight_reading_gives_noise_included"
+  },
+  {
+    "name": "aac: the same noise after a jump",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "            if (Reason reason = readElements(in, (uint64_t(packet.frame) + part + 1) << 8); reason.failed())\n",
+    "without": "            static uint64_t count = 0;\n            if (Reason reason = readElements(in, ++count << 8); reason.failed())\n",
+    "test": "aac_a_jump_gives_what_a_straight_reading_gives_noise_included"
+  },
+  {
+    "name": "aac: noise is as loud as it was told",
+    "file": "src/codecs/aac/aac_channel.cpp",
+    "code": "/ std::sqrt(energy) : 0;",
+    "without": "/ std::sqrt(energy * 2) : 0;",
+    "test": "aac_noise_has_the_loudness_it_was_told"
+  },
+  {
+    "name": "aac: the same noise in both channels",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "} else if (mix && book == AacChannel::Noise && ",
+    "without": "} else if (mix && false && book == AacChannel::Noise && ",
+    "test": "aac_the_same_noise_in_both_channels_where_the_file_says_so"
+  },
+  {
+    "name": "aac: several packets in one frame",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "(checked ? 2 * parts : 0)",
+    "without": "(checked ? 2 : 0)",
+    "test": "aac_in_a_file_of_its_own"
+  },
+  {
+    "name": "aac: elements are found by their number",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "(!byTag_ || one.tag == tag);",
+    "without": "(!byTag_ || one.tag == tag || true);",
+    "test": "aac_speakers_that_are_told_one_by_one"
+  },
+  {
+    "name": "aac: iTunes' note",
+    "file": "src/containers/mp4_file.cpp",
+    "code": "noted_ = numbers[3] > 0 && ",
+    "without": "noted_ = numbers[3] > 0 && false && ",
+    "test": "aac_the_encoders_delay_and_the_end_come_from_every_place_that_tells_them"
+  },
+  {
+    "name": "aac: the end of the last packet",
+    "file": "src/containers/mp4_file.cpp",
+    "code": "last = std::min(last, last_);",
+    "without": "last = std::max(last, last_);",
+    "test": "aac_the_encoders_delay_and_the_end_come_from_every_place_that_tells_them"
+  },
+  {
+    "name": "aac: HE-AAC that the description tells of",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "in.read(5) == 5 && in.read(1))",
+    "without": "in.read(5) == 5 && in.read(1) && false)",
+    "test": "aac_other_kinds_of_it_are_refused_in_words"
+  },
+  {
+    "name": "aac: HE-AAC that only the packets tell of",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "isHigh ? highEfficiency() : Reason {};",
+    "without": "isHigh && false ? highEfficiency() : Reason {};",
+    "test": "aac_other_kinds_of_it_are_refused_in_words"
+  },
+  {
+    "name": "aac: damage that looks like another kind",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "return opened_ ? damagedHere() : otherKind();",
+    "without": "return otherKind();",
+    "test": "aac_other_kinds_of_it_are_refused_in_words"
+  },
+  {
+    "name": "aac: a packet leans on the one before it",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "block.hollow = alone_ && packet.frame > 0;",
+    "without": "block.hollow = false;",
+    "test": "aac_a_damaged_packet_is_silent_as_long_as_it_was_and_the_song_goes_on"
+  },
+  {
+    "name": "aac: something left over is damage",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "return whole || !exact_ ? Reason {} : damagedHere();",
+    "without": "return {};",
+    "test": "aac_a_packet_that_does_not_end_where_its_sound_ends_is_damaged"
+  },
+  {
+    "name": "aac: but not where it is always there",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "exact_ = whole;",
+    "without": "exact_ = exact_ || whole;",
+    "test": "aac_a_packet_that_does_not_end_where_its_sound_ends_is_damaged"
+  },
+  {
+    "name": "aac: far too loud is damage",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "return loudest <= kLoudest;",
+    "without": "return loudest >= 0;",
+    "test": "aac_what_would_be_far_too_loud_is_damaged"
+  },
+  {
+    "name": "aac: a file that ends in a frame's header",
+    "file": "src/containers/frame_file.cpp",
+    "code": "if (!lost && endsInHeader(at)) {",
+    "without": "if (!lost && false && endsInHeader(at)) {",
+    "test": "aac_cut_and_broken_files_harm_nobody"
   }
 ]

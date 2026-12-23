@@ -107,7 +107,7 @@ jobs:
           python -m pip install --disable-pip-version-check --require-hashes --only-binary :all: -r native/audio/requirements_judge.txt
           if [[ "$TARGET" == audio_module_linux ]]; then
             sudo apt-get update -q
-            sudo apt-get install -y -q --no-install-recommends flac lame vorbis-tools opus-tools wavpack ffmpeg
+            sudo apt-get install -y -q --no-install-recommends flac lame vorbis-tools opus-tools wavpack ffmpeg fdkaac faac
           fi
 
       - name: Let FFmpeg judge files of many encoders

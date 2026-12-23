@@ -11,6 +11,9 @@ Opus is judged twice. FFmpeg's libopus decoder has to agree in all of the format
 line with it, but turns speech into 48 kHz with another filter than the format's reference. So it is asked for music only,
 and what it says goes through the format's own conformance tool (RFC 6716, 6.1).
 
+AAC may tell of a band that it is noise, and how loud. Which noise is free, so two decoders never agree there. Such files are
+"aac_noise": loudness is compared in every band of 1 kHz and every half second. All other files of AAC must not need that.
+
     python native/audio/judge.py --program FILE --opus-compare FILE --work DIR --json FILE [--only WORD]
 """
 from __future__ import annotations
@@ -35,11 +38,16 @@ SPEAKERS = {"FL": 0x1, "FR": 0x2, "FC": 0x4, "LFE": 0x8, "BL": 0x10, "BR": 0x20,
 #: Files of encoders these runners do not have (apple_files.py).
 KEPT = Path(__file__).resolve().parent / "tests" / "apple"
 #: What the core does not play yet. It must say so in plain words, and not play half of what is there.
-REFUSED = {"aac", "he_aac"}
+REFUSED = {"he_aac"}
 #: The largest mean error and the largest single one, full scale being 1. MP3: ISO 11172-4 and 13818-4, for a decoder of
-#: full accuracy. Nobody publishes a figure for Vorbis, and the one for Opus is made for the ear. But decoders that all
-#: compute in 32 bit floats differ by their rounding only: one step of 24 bit sound in the mean, eight at the furthest.
-TOLERANCES = {"mp3": (2 ** -15 / math.sqrt(12), 2 ** -14), "vorbis": (2 ** -23, 2 ** -20), "opus": (2 ** -23, 2 ** -20)}
+#: full accuracy. Nobody publishes one for Vorbis, and the one for Opus is made for the ear. But decoders that all compute
+#: in 32 bit floats or finer, AAC's too, differ by their rounding only: one step of 24 bit sound in the mean, eight at the
+#: furthest.
+TOLERANCES = {"mp3": (2 ** -15 / math.sqrt(12), 2 ** -14), "vorbis": (2 ** -23, 2 ** -20), "opus": (2 ** -23, 2 ** -20),
+              "aac": (2 ** -23, 2 ** -20)}
+#: Noise: how far a band's loudness may be off, in decibels. 1 kHz for half a second are a thousand random numbers, whose
+#: energy varies by a quarter of a decibel.
+LOUDNESS = 1.5
 
 
 @dataclass
@@ -106,6 +114,20 @@ def shift(one: np.ndarray, other: np.ndarray) -> int:
     return best if best < n else best - size
 
 
+def loudness_apart(one: np.ndarray, other: np.ndarray, rate: int) -> float:
+    """The largest difference in decibels between two sounds, over bands of 1 kHz and pieces of half a second. What lies
+    70 dB below the loudest piece does not count."""
+    size, pieces = 2048, []
+    window, step = np.hanning(size)[:, None], max(rate // 2048, 1)
+    edges = np.arange(0, size // 2 + 1, max(round(size * 1000 / rate), 1))
+    for data in (one, other):
+        blocks = [np.abs(np.fft.rfft(data[at:at + size] * window, axis=0)) ** 2 for at in range(0, len(data) - size, size // 2)]
+        whole = np.add.reduceat(np.stack(blocks), np.arange(0, len(blocks), step), axis=0)
+        pieces.append(np.add.reduceat(whole, edges, axis=1))
+    least = pieces[1].max() * 1e-7
+    return float(np.abs(10 * np.log10((pieces[0] + least) / (pieces[1] + least))).max())
+
+
 def opus_quality(compare: Path, mine: np.ndarray, other: np.ndarray, scratch: Path) -> str | None:
     """The verdict of Opus' own conformance tool for each pair of channels; None: it passes."""
     n = min(len(mine), len(other))
@@ -134,7 +156,10 @@ def compared(file: judge_files.File, mine: Unpacked, other: Unpacked) -> dict:
         wrong.append(f"speakers {mine.layout:#x}, FFmpeg {other.layout:#x}")
     if mine.told not in (-1, len(mine.data)):
         wrong.append(f"{mine.told} frames were promised")
-    if len(mine.data) != len(other.data):
+    # FFmpeg takes off what an encoder put in front, but not always what it put behind.
+    if file.frames >= 0 and len(mine.data) != file.frames:
+        wrong.append(f"{len(mine.data)} frames, the original {file.frames}")
+    if len(mine.data) > len(other.data) or (file.frames < 0 and len(mine.data) != len(other.data)):
         wrong.append(f"{len(mine.data)} frames, FFmpeg {len(other.data)}")
     if file.sha256 and hashlib.sha256(mine.data.tobytes()).hexdigest() != file.sha256:
         wrong.append("not the original")
@@ -155,6 +180,11 @@ def compared(file: judge_files.File, mine: Unpacked, other: Unpacked) -> dict:
     figures["shift"] = shift(one, two)
     if figures["shift"]:
         wrong.append(f"begins {figures['shift']} frames later than FFmpeg's")
+    if file.judge == "aac_noise":
+        figures["apart"] = loudness_apart(one, two, mine.rate)
+        if figures["apart"] > LOUDNESS:
+            wrong.append(f"a band is {figures['apart']:.2f} dB louder or quieter than FFmpeg's")
+        return figures
     if abs(figures["level"] - 1) > 0.001:
         wrong.append(f"its level is {figures['level']:.5f} of FFmpeg's")
     mean, furthest = TOLERANCES[file.judge]
@@ -176,6 +206,9 @@ def unnoticed(file: judge_files.File, mine: Unpacked, other: Unpacked) -> list[s
                "another rate": replace(mine, rate=mine.rate + 1),
                "one sample wrong": replace(mine, data=one),
                "left and right changed": replace(mine, data=data[:, [1, 0, *range(2, data.shape[1])]])}
+    if file.judge == "aac_noise":
+        del spoiled["one sample wrong"]
+        spoiled["one percent quieter"] = replace(mine, data=data * np.float32(0.8))
     return [name for name, bad in spoiled.items() if not compared(file, bad, other)["wrong"]]
 
 
@@ -188,11 +221,14 @@ def main() -> int:
     parser.add_argument("--only", default="", help="files whose name contains this")
     args = parser.parse_args()
     program, compare = (Path(shutil.which(str(path.absolute())) or path) for path in (args.program, args.opus_compare))
+    av.logging.set_libav_level(av.logging.ERROR)  # what FFmpeg has to say about a failure belongs into the log
+    av.logging.restore_default_callback()
     maker = judge_files.make(args.work, args.only)
     if (KEPT / "apple.json").is_file():
         kept = json.loads((KEPT / "apple.json").read_text(encoding="utf-8"))
         maker.versions["Apple"] = kept["system"]
-        maker.files += [judge_files.File(name, KEPT / name, about["encoder"], about["judge"], about.get("sha256", ""))
+        maker.files += [judge_files.File(name, KEPT / name, about["encoder"], about["judge"], about.get("sha256", ""),
+                                         about["frames"] if about["judge"] == "aac" and name.endswith(".m4a") else -1)
                         for name, about in kept["files"].items() if args.only in name]
     results: dict[str, dict] = {}
     spoiled: dict[str, list[str]] = {}
@@ -218,7 +254,7 @@ def main() -> int:
         except (OSError, ValueError, KeyError, av.error.FFmpegError) as exc:
             figures = {"encoder": file.encoder, "wrong": [f"{type(exc).__name__}: {exc}"]}
         results[file.name] = figures
-        told = "".join(f"  {name} {figures[name]:.3g}" for name in ("mean", "furthest") if name in figures)
+        told = "".join(f"  {name} {figures[name]:.3g}" for name in ("mean", "furthest", "apart") if name in figures)
         print(f"{'WRONG ' if figures['wrong'] else 'agrees'}  {file.name}  [{file.encoder}]{told}", flush=True)
         for problem in figures["wrong"]:
             print(f"        {problem}", flush=True)

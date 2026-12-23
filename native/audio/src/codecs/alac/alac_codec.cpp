@@ -1,6 +1,7 @@
 // Apple Lossless, unpacked by our own code. Apple's reference decoder believes every length in its input; this one checks
 // them all, and a packet that does not come out exactly at its end is damaged. The format has no checksum: damage that
-// leaves every length intact cannot be noticed by anybody.
+// leaves every length intact cannot be noticed by anybody. Zeros never read as a packet's end mark, which is three ones, so
+// a packet that is cut off is always found out.
 //
 // A packet is a row of elements, each one channel or a pair. An element is either plain numbers or, in this order: how the
 // pair was mixed, a linear predictor for each channel, the lowest bytes of every sample as they are, and the predictor's
@@ -8,7 +9,7 @@
 #include <algorithm>
 #include <bit>
 
-#include "../../base/bytes.h"
+#include "../../base/bits.h"
 #include "../codec.h"
 
 namespace srpss_audio {
@@ -17,45 +18,6 @@ namespace {
 
 constexpr size_t kConfigBytes = 24;
 constexpr uint32_t kMostFrames = 1u << 20; // of one packet; everybody uses 4096
-
-// Reads a packet bit by bit, highest first. Behind its end there are zeros: they never read as a packet's end mark, which
-// is three ones, so a packet that is cut off is always found out.
-class Bits {
-public:
-    Bits(const uint8_t *bytes, size_t n) : bytes_(bytes), size_(n) { }
-
-    uint32_t peek(uint32_t n) const // 1 to 32
-    {
-        const uint64_t first = at_ >> 3;
-        uint64_t word = 0;
-        if (first + 8 <= size_)
-            word = be64(bytes_ + first);
-        else
-            for (uint64_t i = first; i < first + 8; ++i)
-                word = (word << 8) | (i < size_ ? bytes_[i] : 0u);
-        return uint32_t((word << (at_ & 7)) >> (64 - n));
-    }
-    uint32_t read(uint32_t n)
-    {
-        const uint32_t value = peek(n);
-        at_ += n;
-        return value;
-    }
-    void skip(uint64_t n) { at_ += n; }
-    void align() { at_ = (at_ + 7) & ~uint64_t(7); }
-    // Nothing is left but zeros.
-    bool done()
-    {
-        for (; at_ < size_ * 8; ++at_)
-            if (peek(1))
-                return false;
-        return true;
-    }
-
-private:
-    const uint8_t *bytes_;
-    uint64_t size_, at_ = 0;
-};
 
 // The lowest n bits as a number with a sign.
 int32_t wrapped(uint32_t value, uint32_t n) { return int32_t(value << (32 - n)) >> (32 - n); }

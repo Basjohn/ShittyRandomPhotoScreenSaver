@@ -54,6 +54,15 @@
     "licence": "LICENSE",
     "licence_sha256": "6a1ee543e5282cd9061881edf462e6fdab181f328da71fc2c9a6950a80e94d01"
   },
+  "libxaac": {
+    "version": "0.1.14, of which only the tables in src/codecs/aac/aac_tables.h are used, no code",
+    "ships": true,
+    "only_licence": true,
+    "git": "https://github.com/ittiam-systems/libxaac",
+    "commit": "2fbadd57bca46693b7a077bcf1513131106d960c",
+    "licence": ["LICENSE", "NOTICE"],
+    "licence_sha256": "947d04dedee256c8afe73f202b338ee149ba170e9fef527f807c7b104b3f16c1"
+  },
   "alac": {
     "version": "the last commit; the project makes no releases",
     "ships": false,

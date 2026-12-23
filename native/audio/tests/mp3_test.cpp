@@ -2,7 +2,7 @@
 #include <lame.h>
 #include <mpg123.h>
 
-#include "../src/containers/mp3_header.h"
+#include "../src/containers/frame_header.h"
 #include "support.h"
 
 using namespace srpss_audio;
@@ -160,8 +160,8 @@ void prove(const Sound &sound, const Bytes &file, bool notes = true)
 std::vector<size_t> framesOf(const Bytes &file, size_t at = 0)
 {
     std::vector<size_t> frames;
-    Mp3Frame frame;
-    while (at + kMp3HeadBytes <= file.size() && readMp3Frame(file.data() + at, frame) && frame.bytes) {
+    MpegFrame frame;
+    while (at + kMpegHeadBytes <= file.size() && readMpegFrame(file.data() + at, frame) && frame.bytes) {
         frames.push_back(at);
         at += frame.bytes;
     }
@@ -176,8 +176,8 @@ std::vector<Mark> marksOf(const Bytes &file, bool notes)
     int64_t place = notes ? -(576 + 529) : 0;
     const std::vector<size_t> frames = framesOf(file);
     for (size_t i = notes ? 1 : 0; i < frames.size(); ++i) {
-        Mp3Frame frame;
-        CHECK(readMp3Frame(file.data() + frames[i], frame));
+        MpegFrame frame;
+        CHECK(readMpegFrame(file.data() + frames[i], frame));
         marks.push_back({ frames[i], place });
         place += frame.samples;
     }
@@ -187,8 +187,8 @@ std::vector<Mark> marksOf(const Bytes &file, bool notes)
         uint64_t there = 0;
         for (size_t n = i + 1; n + 1 < marks.size(); ++n) {
             const uint8_t *const head = file.data() + marks[n].at;
-            Mp3Frame frame;
-            CHECK(readMp3Frame(head, frame));
+            MpegFrame frame;
+            CHECK(readMpegFrame(head, frame));
             if (frame.reachesBack(head) <= there)
                 break;
             marks[i].lean += frame.samples;
@@ -349,8 +349,8 @@ TEST(mp3_a_file_that_begins_in_the_middle_of_a_stream_plays)
     const Bytes all = encode(sound, { .kbps = 64, .notes = false });
     const std::vector<size_t> frames = framesOf(all);
     size_t start = 8; // at a frame that leans on the ones before it
-    Mp3Frame shape;
-    while (readMp3Frame(all.data() + frames[start], shape) && shape.reachesBack(all.data() + frames[start]) == 0)
+    MpegFrame shape;
+    while (readMpegFrame(all.data() + frames[start], shape) && shape.reachesBack(all.data() + frames[start]) == 0)
         ++start;
     const Bytes file(all.begin() + ptrdiff_t(frames[start]), all.end());
     Reason reason;

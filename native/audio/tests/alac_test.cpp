@@ -1,11 +1,11 @@
-// Apple Lossless from Apple's own encoder, in MP4 files written here.
+// Apple Lossless from Apple's own encoder, in MP4 files (mp4.h).
 #include <ALACBitUtilities.h>
 #include <ALACEncoder.h>
 #include <aglib.h>
 #include <dplib.h>
 
 #include "../src/base/bytes.h"
-#include "support.h"
+#include "mp4.h"
 
 using namespace srpss_audio;
 using namespace test;
@@ -28,14 +28,8 @@ Format formatOf(const Sound &sound)
     return format;
 }
 
-struct Packed {
-    Bytes config;
-    std::vector<Bytes> packets;
-    std::vector<uint32_t> frames; // of each packet
-
-    // The bits in front of a packet's first element: 1 plain numbers, 6 whole bytes split off, 8 it says its length.
-    static uint32_t flags(const Bytes &packet) { return (be32(packet.data()) >> 9) & 15; }
-};
+// The bits in front of a packet's first element: 1 plain numbers, 6 whole bytes split off, 8 it says its length.
+uint32_t flagsOf(const Bytes &packet) { return (be32(packet.data()) >> 9) & 15; }
 
 Packed encode(const Sound &sound, uint32_t frameSize = 4096, bool fast = false)
 {
@@ -76,107 +70,7 @@ Packed encode(const Sound &sound, uint32_t frameSize = 4096, bool fast = false)
     return packed;
 }
 
-Bytes box(const std::string &kind, const Bytes &inside)
-{
-    return Writer().be(inside.size() + 8, 4).text(kind).bytes(inside).data;
-}
-
-Bytes joined(std::initializer_list<Bytes> parts)
-{
-    Writer all;
-    for (const Bytes &part : parts)
-        all.bytes(part);
-    return all.data;
-}
-
-struct Shape {
-    bool tablesFirst = false, longPlaces = false, quickTime = false, otherTrack = false;
-    uint32_t perChunk = 5;
-    uint32_t units = 0;  // of the track's time in a second, 0: one for each frame
-    int64_t skipped = 0; // frames an edit leaves out at the beginning
-    std::string kind = "alac";
-};
-
-// The file's list of its packets. They begin `base` bytes into the file.
-Bytes makeMovie(const Packed &packed, const Sound &sound, const Shape &shape, uint64_t base)
-{
-    const uint32_t units = shape.units ? shape.units : sound.rate;
-    const Bytes head(4, 0);
-    // Durations as runs, chunks of `perChunk` packets and of one in turn.
-    Writer times, runs, sizes, places;
-    uint32_t timeRuns = 0, chunks = 0;
-    for (size_t i = 0; i < packed.frames.size();) {
-        size_t same = 1;
-        while (i + same < packed.frames.size() && packed.frames[i + same] == packed.frames[i])
-            ++same;
-        times.be(same, 4).be(uint64_t(packed.frames[i]) * units / sound.rate, 4);
-        ++timeRuns, i += same;
-    }
-    uint64_t place = base;
-    for (size_t i = 0; i < packed.packets.size(); ++chunks) {
-        const size_t many = chunks % 2 ? 1 : shape.perChunk;
-        runs.be(chunks + 1, 4).be(many, 4).be(1, 4);
-        places.be(place, shape.longPlaces ? 8 : 4);
-        for (size_t k = 0; k < many && i < packed.packets.size(); ++k, ++i) {
-            sizes.be(packed.packets[i].size(), 4);
-            place += packed.packets[i].size();
-        }
-    }
-
-    Writer entry;
-    entry.be(0, 6).be(1, 2).be(shape.quickTime ? 1 : 0, 2).be(0, 6).be(sound.channels, 2).be(16, 2).be(0, 4).be(uint64_t(sound.rate) << 16, 4);
-    const Bytes setup = box("alac", joined({ head, packed.config }));
-    if (shape.quickTime)
-        entry.be(4096, 4).be(0, 12).bytes(box("wave", joined({ box("frma", Writer().text("alac").data), setup, Bytes(8, 0) })));
-    else
-        entry.bytes(setup);
-    const Bytes tables = box("stbl", joined({
-        box("stsd", Writer().be(0, 4).be(1, 4).bytes(box(shape.kind, entry.data)).data),
-        box("stts", Writer().be(0, 4).be(timeRuns, 4).bytes(times.data).data),
-        box("stsc", Writer().be(0, 4).be(chunks, 4).bytes(runs.data).data),
-        box("stsz", Writer().be(0, 8).be(packed.packets.size(), 4).bytes(sizes.data).data),
-        box(shape.longPlaces ? "co64" : "stco", Writer().be(0, 4).be(chunks, 4).bytes(places.data).data) }));
-    const auto handler = [](const char *kind) { return box("hdlr", Writer().be(0, 8).text(kind).be(0, 13).data); };
-    const Bytes media = box("mdia", joined({ box("mdhd", Writer().be(0, 12).be(units, 4).be(0, 8).data), handler("soun"),
-                                             box("minf", joined({ box("smhd", Bytes(8, 0)), tables })) }));
-    Bytes track = box("trak", media);
-    if (shape.skipped) {
-        // First a pause, which is not part of the sound, then the sound from its later beginning on.
-        const Bytes edits = Writer().be(0, 4).be(2, 4).be(100, 4).be(0xFFFFFFFFu, 4).be(0x10000, 4)
-                                .be(1000, 4).be(uint64_t(shape.skipped), 4).be(0x10000, 4).data;
-        track = box("trak", joined({ box("edts", box("elst", edits)), media }));
-    }
-    const Bytes other = shape.otherTrack ? box("trak", box("mdia", handler("text"))) : Bytes();
-    return box("moov", joined({ box("mvhd", Bytes(100, 0)), other, track }));
-}
-
-Bytes makeMp4(const Packed &packed, const Sound &sound, const Shape &shape = {})
-{
-    const Bytes type = box("ftyp", Writer().text("M4A ").be(0, 4).data);
-    Writer inside;
-    for (const Bytes &packet : packed.packets)
-        inside.bytes(packet);
-    if (shape.tablesFirst) {
-        const size_t before = type.size() + makeMovie(packed, sound, shape, 0).size();
-        return joined({ type, makeMovie(packed, sound, shape, before + 8), box("mdat", inside.data) });
-    }
-    // The other way round, and with the long way to write a box's size.
-    const Bytes media = Writer().be(1, 4).text("mdat").be(inside.data.size() + 16, 8).bytes(inside.data).data;
-    return joined({ type, box("free", Bytes(33, 7)), media, makeMovie(packed, sound, shape, type.size() + 41 + 16) });
-}
-
 void prove(const Sound &sound, const Bytes &file) { proveExact(file, formatOf(sound), sound.stored()); }
-
-// Where the packets are in a file that ends with them.
-std::vector<Mark> marksOf(const Packed &packed, const Bytes &file)
-{
-    std::vector<Mark> marks { { file.size(), 0 } };
-    for (const Bytes &packet : packed.packets)
-        marks[0].at -= packet.size();
-    for (size_t i = 0; i < packed.packets.size(); ++i)
-        marks.push_back({ marks.back().at + packed.packets[i].size(), marks.back().frame + packed.frames[i] });
-    return marks;
-}
 
 // The codec alone, on one packet.
 bool isDamaged(Codec &codec, const Bytes &packet)
@@ -207,7 +101,7 @@ TEST(alac_every_depth_and_channel_count_gives_every_sample_and_every_jump)
             const Sound sound = makeSound(bits == 16 ? 44100 : 192000, channels, bits, 90000);
             const Packed packed = encode(sound);
             for (const Bytes &packet : packed.packets)
-                ++(Packed::flags(packet) & 1 ? plain : coded);
+                ++(flagsOf(packet) & 1 ? plain : coded);
             prove(sound, makeMp4(packed, sound));
         }
         CHECK(plain > 0 && coded > 0); // both kinds of packet were there
@@ -357,7 +251,7 @@ TEST(alac_damaged_packets_are_damaged_and_never_silent)
             CHECK(!isDamaged(*codec, longer));
             longer.back() = 1;
             CHECK(isDamaged(*codec, longer));
-            if (Packed::flags(packet) & 7)
+            if (flagsOf(packet) & 7)
                 continue; // numbers that stand there as they are: nobody can tell that one is wrong
             for (int i = 0; i < 60; ++i, ++tried) {
                 Bytes broken = packet;
@@ -429,7 +323,7 @@ TEST(mp4_what_cannot_be_played_is_refused_with_a_reason)
         CHECK_SAME(faultName(reason.fault), std::string(faultName(fault)));
         CHECK(!reason.text.empty());
     };
-    refused(makeMp4(packed, sound, { .kind = "mp4a" }), Fault::Unsupported);
+    refused(makeMp4(packed, sound, { .kind = "ac-3" }), Fault::Unsupported);
     refused(makeMp4(packed, sound, { .kind = "drms" }), Fault::Unsupported);
     const Bytes type = box("ftyp", Writer().text("M4A ").be(0, 4).data);
     refused(joined({ type, box("moov", box("mvhd", Bytes(100, 0))) }), Fault::Unsupported);

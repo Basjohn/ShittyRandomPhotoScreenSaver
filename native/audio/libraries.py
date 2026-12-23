@@ -3,6 +3,7 @@
 ``libraries.json`` is its one list: each library is a pinned release with its sha256, or a commit where a project makes no
 releases. ``ships`` says whether it goes into the module or only into the tests. Every download is checked before
 anything is unpacked, and a shipping library whose licence text is not the one that was read and pinned is refused.
+``only_licence``: nothing of it is compiled, but something in our own code comes from it.
 
 The result is one folder with ``include/``, ``lib/`` (static libraries), ``src/<name>/`` (the sources) and
 ``licences/<name>.txt`` for what ships.
@@ -64,7 +65,8 @@ def _fetch(name: str, pin: dict, folder: Path) -> Path:
 
 
 def _licence(name: str, pin: dict, source: Path, prefix: Path) -> None:
-    text = (source / pin["licence"]).read_bytes().replace(b"\r\n", b"\n")
+    names = pin["licence"] if isinstance(pin["licence"], list) else [pin["licence"]]
+    text = b"".join((source / one).read_bytes() for one in names).replace(b"\r\n", b"\n")
     if not pin["ships"]:
         return
     got = hashlib.sha256(text).hexdigest()
@@ -93,6 +95,8 @@ def prepare(prefix: Path, work: Path, run: Run, generator: list[str], *, memory_
         try:
             source = _fetch(name, pin, work)
             _licence(name, pin, source, prefix)
+            if pin.get("only_licence"):
+                continue
             if "cmake" in pin:
                 build = work / f"{name}_build"
                 run(["cmake", "-S", str(source / pin.get("folder", ".")), "-B", str(build), *generator, *options,

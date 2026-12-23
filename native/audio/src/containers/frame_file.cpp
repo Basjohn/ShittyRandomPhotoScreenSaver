@@ -1,25 +1,25 @@
-// MP3 files: a chain of frames with no beginning, no end and no table. Tags may stand around the chain and, in files that
-// were joined, inside it. The first frame often holds no sound but the encoder's notes: how many frames there are and how
-// many samples it put in front and behind.
+// MP3 files, and AAC in a file of its own: a chain of frames with no beginning, no end and no table. Tags may stand around
+// the chain and, in files that were joined, inside it. In MP3 the first frame often holds no sound but the encoder's notes:
+// how many frames there are and how many samples it put in front and behind.
 #include "container.h"
 
 #include <algorithm>
 #include <cmath>
 
-#include "mp3_header.h"
+#include "frame_header.h"
 
 namespace srpss_audio {
 
 namespace {
 
 constexpr uint64_t kSearch = 64 * 1024;  // bytes that may stand before the first frame
-constexpr int kChain = 4;                // frames in a row that make a file an MP3 file
+constexpr int kChain = 4;                // frames in a row that make a file one of these
 constexpr int kShortChain = 2;           // and where one is expected: right behind a tag or behind damage
 constexpr int64_t kDecoderDelay = 529;   // samples every layer III decoder is late
 
-class Mp3File final : public Container {
+class FrameFile final : public Container {
 public:
-    Mp3File(Reader &reader, uint64_t start) : reader_(reader), window_(reader), next_(start) { }
+    FrameFile(Reader &reader, uint64_t start) : reader_(reader), window_(reader), next_(start) { }
 
     Reason open(Contents &contents) override
     {
@@ -45,10 +45,14 @@ public:
         }
         if (frames == 0)
             return damaged("The file has no sound in it.");
-        contents.codec = CodecId::Mp3;
-        contents.setup.assign(like_, like_ + 4);
-        contents.setup.push_back(uint8_t(freeBytes_ >> 8));
-        contents.setup.push_back(uint8_t(freeBytes_));
+        if (shape_.aac) {
+            describeAac(contents);
+        } else {
+            contents.codec = CodecId::Mp3;
+            contents.setup.assign(like_, like_ + 4);
+            contents.setup.push_back(uint8_t(freeBytes_ >> 8));
+            contents.setup.push_back(uint8_t(freeBytes_));
+        }
         contents.format = { shape_.rate, shape_.channels, usualLayout(shape_.channels), SampleType::F32, 32, false };
         contents.delay = notes.delay;
         contents.frames = std::max<int64_t>(frames * shape_.samples - contents.delay - behind_, 0);
@@ -64,7 +68,7 @@ public:
         const size_t wanted = index_;
         while (reaches(index_) && frames_[index_] == kLost)
             ++index_;
-        Mp3Frame frame;
+        MpegFrame frame;
         const uint8_t *head = index_ < frames_.size() ? headAt(frames_[index_], frame) : nullptr;
         if (!head || !take(frames_[index_], frame.bytes, packet)) {
             if (!reader_.failed() && index_ == wanted)
@@ -91,7 +95,7 @@ public:
         index_ = target = std::min(target, frames_.size());
         for (size_t i = target > 2 ? target - 2 : 0; i <= target && i < frames_.size(); ++i) {
             size_t from = i;
-            Mp3Frame shape;
+            MpegFrame shape;
             const uint8_t *head = headAt(frames_[i], shape);
             for (int64_t missing = head ? shape.reachesBack(head) : 0; missing > 0 && from > 0;)
                 if (headAt(frames_[--from], shape))
@@ -104,7 +108,6 @@ public:
 private:
     static constexpr uint64_t kLost = ~uint64_t(0); // the place of a frame that is not there any more
     static constexpr uint64_t kMuch = 16384;        // bytes behind the last frame that are more than somebody's note
-    static constexpr uint64_t kLeast = 24;          // bytes of the smallest frame there is
 
     // A place that holds no frames where some may have been.
     struct Hole {
@@ -119,11 +122,28 @@ private:
         bool constant = false; // all frames are as long as each other
     };
 
-    // The header at `at` if it belongs to this stream, with the frame's length filled in.
-    const uint8_t *headAt(uint64_t at, Mp3Frame &frame)
+    // The bytes of the smallest frame there is.
+    uint64_t least() const { return shape_.aac ? 9 : 24; }
+
+    // What the codec needs: the packets have ADTS headers, then the description a file with a list of its packets would
+    // have, then the first packet, because the description does not say everything.
+    void describeAac(Contents &contents)
     {
-        const uint8_t *p = at < end_ ? window_.at(at, kMp3HeadBytes) : nullptr;
-        if (!p || !readMp3Frame(p, frame) || !sameMp3Stream(p, like_))
+        const uint32_t profile = like_[2] >> 6, rateCode = (like_[2] >> 2) & 15, channels = ((like_[2] & 1u) << 2) | (like_[3] >> 6);
+        const uint32_t described = ((profile + 1) << 11) | (rateCode << 7) | (channels << 3);
+        contents.codec = CodecId::Aac;
+        contents.setup = { 1, 0, 2, uint8_t(described >> 8), uint8_t(described) };
+        MpegFrame frame;
+        Packet first;
+        if (headAt(first_, frame) && take(first_, frame.bytes, first))
+            contents.setup.insert(contents.setup.end(), first.data.begin(), first.data.end());
+    }
+
+    // The header at `at` if it belongs to this stream, with the frame's length filled in.
+    const uint8_t *headAt(uint64_t at, MpegFrame &frame)
+    {
+        const uint8_t *p = at < end_ ? window_.at(at, kMpegHeadBytes) : nullptr;
+        if (!p || !readMpegFrame(p, frame) || !sameMpegStream(p, like_))
             return nullptr;
         if (frame.free)
             frame.bytes = freeBytes_ + frame.padding;
@@ -139,7 +159,7 @@ private:
     // Whether several frames in a row stand at `at`, or as many as there are up to the file's end.
     bool chainAt(uint64_t at, int frames)
     {
-        Mp3Frame frame;
+        MpegFrame frame;
         for (int i = 0; i < frames; ++i, at += frame.bytes) {
             if (at == end_ && i > 0)
                 return true;
@@ -155,18 +175,18 @@ private:
     {
         const uint64_t limit = std::min(end_, next_ + kSearch);
         uint64_t expected = next_;
-        for (uint64_t at = next_; at + kMp3HeadBytes <= limit;) {
-            const uint8_t *p = window_.at(at, kMp3HeadBytes);
+        for (uint64_t at = next_; at + kMpegHeadBytes <= limit;) {
+            const uint8_t *p = window_.at(at, kMpegHeadBytes);
             if (!p)
                 return false;
-            if (!readMp3Frame(p, shape_)) {
+            if (!readMpegFrame(p, shape_)) {
                 if (skipTag(at))
                     expected = at;
                 else
                     ++at;
                 continue;
             }
-            std::copy(p, p + 4, like_);
+            std::copy_n(p, kMpegHeadBytes, like_);
             if ((!shape_.free || measureFree(at)) && (chainAt(at, at == expected ? kShortChain : kChain) || hasNotes(at))) {
                 first_ = next_ = at;
                 return true;
@@ -188,7 +208,7 @@ private:
     {
         for (uint32_t n = shape_.mainAt + 1; n <= kMostFreeBytes; ++n) {
             freeBytes_ = n;
-            Mp3Frame frame;
+            MpegFrame frame;
             const uint64_t second = at + n + shape_.padding;
             if (!headAt(second, frame))
                 continue;
@@ -203,10 +223,10 @@ private:
     Notes readNotes()
     {
         Notes notes;
-        Mp3Frame frame;
+        MpegFrame frame;
         const uint8_t *p = headAt(first_, frame);
         const uint32_t size = frame.bytes;
-        p = p && first_ + size <= end_ ? window_.at(first_, size) : nullptr;
+        p = p && !frame.aac && first_ + size <= end_ ? window_.at(first_, size) : nullptr;
         if (!p)
             return notes;
         uint32_t at = 4 + frame.mainAt - frame.sideAt; // where the side information would end: a checksum is not counted
@@ -240,11 +260,11 @@ private:
         if (!notes.frames || notes.bytes != end_ - first_)
             return false;
         const uint64_t bytes = end_ - next_, count = uint64_t(notes.frames);
-        uint64_t least = kLeast, most = std::max<uint64_t>(uint64_t(shape_.samples) * 40000 / shape_.rate, freeBytes_) + 1;
-        Mp3Frame frame;
+        uint64_t fewest = least(), most = std::max<uint64_t>(uint64_t(shape_.samples) * 40000 / shape_.rate, freeBytes_) + 1;
+        MpegFrame frame;
         if (notes.constant && headAt(next_, frame))
-            least = frame.bytes - frame.padding, most = least + 1;
-        return count * least <= bytes && bytes <= count * most;
+            fewest = frame.bytes - frame.padding, most = fewest + 1;
+        return count * fewest <= bytes && bytes <= count * most;
     }
 
     // Whether there is a frame of this number, found or lost. The first hole in a file that has not been read through is the
@@ -263,13 +283,13 @@ private:
         bool lost = false;
         uint64_t begins = 0;
         for (uint64_t at = next_; at < end_;) {
-            Mp3Frame frame;
+            MpegFrame frame;
             if (headAt(at, frame) && (lost ? chainAt(at, kShortChain) : !isOdd(at, frame))) {
                 if (at + frame.bytes > end_) {
                     cut_ = true;
                     return false;
                 }
-                if (lost && at - begins >= kLeast)
+                if (lost && at - begins >= least())
                     holes_.push_back({ frames_.size(), at - begins });
                 shortest_ = std::min(shortest_, frame.bytes), longest_ = std::max(longest_, frame.bytes);
                 bytes_ += frame.bytes, ++count_;
@@ -280,6 +300,10 @@ private:
             }
             if (skipTag(at))
                 continue;
+            if (!lost && endsInHeader(at)) {
+                cut_ = true;
+                return false;
+            }
             if (!lost)
                 lost = true, begins = at;
             const uint8_t *p = window_.at(at++, 1);
@@ -289,13 +313,21 @@ private:
         return false;
     }
 
+    // Whether the file is over before the next frame's header is.
+    bool endsInHeader(uint64_t at)
+    {
+        const auto left = size_t(std::min<uint64_t>(end_ - at, kMpegHeadBytes));
+        const uint8_t *p = left < kMpegHeadBytes ? window_.at(at, left) : nullptr;
+        return p && std::equal(p, p + std::min<size_t>(left, 2), like_);
+    }
+
     // A constant rate makes all frames as long as each other, give or take one byte.
     bool isConstant() const { return count_ > 8 && longest_ - shortest_ <= 1; }
 
     // A header that has become another one: its frame would be of another length, and nothing follows where it would end.
-    bool isOdd(uint64_t at, const Mp3Frame &frame)
+    bool isOdd(uint64_t at, const MpegFrame &frame)
     {
-        Mp3Frame next;
+        MpegFrame next;
         const bool usual = !isConstant() || (frame.bytes + 1 >= longest_ && frame.bytes <= shortest_ + 1);
         uint64_t behind = at + frame.bytes;
         return !usual && behind < end_ && !headAt(behind, next) && !skipTag(behind);
@@ -326,7 +358,7 @@ private:
         }
         // The encoder's notes say how many are missing together. Where each of them was is certain only if there is one hole
         // or one frame for every hole; otherwise larger holes get more.
-        if (expected_ && missing >= 0 && uint64_t(missing) * kLeast <= bytes + kMuch && !(all && found == missing))
+        if (expected_ && missing >= 0 && uint64_t(missing) * least() <= bytes + kMuch && !(all && found == missing))
             for (Hole &hole : holes_) {
                 const int64_t each = missing >= many ? 1 : 0;
                 passed += hole.bytes;
@@ -398,8 +430,8 @@ private:
 
     Reader &reader_;
     Window window_;
-    uint8_t like_[4] = {}; // the first frame's header
-    Mp3Frame shape_;
+    uint8_t like_[kMpegHeadBytes] = {}; // the first frame's header
+    MpegFrame shape_;
     uint32_t freeBytes_ = 0;
     uint64_t first_ = 0, next_, end_ = 0;
     int64_t behind_ = 0;
@@ -416,6 +448,6 @@ private:
 
 } // namespace
 
-std::unique_ptr<Container> makeMp3File(Reader &reader, uint64_t start) { return std::make_unique<Mp3File>(reader, start); }
+std::unique_ptr<Container> makeFrameFile(Reader &reader, uint64_t start) { return std::make_unique<FrameFile>(reader, start); }
 
 } // namespace srpss_audio

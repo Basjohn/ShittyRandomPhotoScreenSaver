@@ -30,7 +30,7 @@ def wishes() -> list[tuple[str, str, Music, list[str]]]:
         ("aac_mono.m4a", "aac", mono, [*aac, "-b", "48000"]),
         ("aac_8k.m4a", "aac", small, [*aac, "-b", "16000"]),
         ("aac_96k.m4a", "aac", high, [*aac, "-b", "256000"]),
-        ("aac_round.m4a", "aac", round_, [*aac, "-b", "320000"]),
+        ("aac_round.m4a", "aac", round_, [*aac, "-b", "320000", "-l", "MPEG_5_1_A", "-l", "AAC_5_1"]),
         ("aac_adts.aac", "aac", cd, ["-f", "adts", "-d", "aac", "-b", "160000"]),
         ("he_aac.m4a", "he_aac", cd, ["-f", "m4af", "-d", "aach", "-b", "64000"]),
         ("he_aac_mono.m4a", "he_aac", music(44100, 1, 16, 2.5), ["-f", "m4af", "-d", "aach", "-b", "32000"]),

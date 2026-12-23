@@ -1,0 +1,126 @@
+#pragma once
+
+#include "support.h"
+
+namespace test {
+
+// Sound that was packed for an MP4 file.
+struct Packed {
+    Bytes config; // what the codec needs to know
+    std::vector<Bytes> packets;
+    std::vector<uint32_t> frames; // of each packet
+    std::string kind = "alac", setup = "alac"; // the names of the box that says how it is packed and of the one with `config`
+};
+
+inline Bytes box(const std::string &kind, const Bytes &inside)
+{
+    return Writer().be(inside.size() + 8, 4).text(kind).bytes(inside).data;
+}
+
+inline Bytes joined(std::initializer_list<Bytes> parts)
+{
+    Writer all;
+    for (const Bytes &part : parts)
+        all.bytes(part);
+    return all.data;
+}
+
+struct Shape {
+    bool tablesFirst = false, longPlaces = false, quickTime = false, otherTrack = false;
+    uint32_t perChunk = 5;
+    uint32_t units = 0;  // of the track's time in a second, 0: one for each frame
+    int64_t skipped = 0; // frames an edit leaves out at the beginning
+    std::string kind = {}; // instead of the packed sound's own
+    std::string note = {}; // iTunes' note about the encoder's delay
+};
+
+// The file's list of its packets. They begin `base` bytes into the file.
+inline Bytes makeMovie(const Packed &packed, const Sound &sound, const Shape &shape, uint64_t base)
+{
+    const uint32_t units = shape.units ? shape.units : sound.rate;
+    const Bytes head(4, 0);
+    // Durations as runs, chunks of `perChunk` packets and of one in turn.
+    Writer times, runs, sizes, places;
+    uint32_t timeRuns = 0, chunks = 0;
+    for (size_t i = 0; i < packed.frames.size();) {
+        size_t same = 1;
+        while (i + same < packed.frames.size() && packed.frames[i + same] == packed.frames[i])
+            ++same;
+        times.be(same, 4).be(uint64_t(packed.frames[i]) * units / sound.rate, 4);
+        ++timeRuns, i += same;
+    }
+    uint64_t place = base;
+    for (size_t i = 0; i < packed.packets.size(); ++chunks) {
+        const size_t many = chunks % 2 ? 1 : shape.perChunk;
+        runs.be(chunks + 1, 4).be(many, 4).be(1, 4);
+        places.be(place, shape.longPlaces ? 8 : 4);
+        for (size_t k = 0; k < many && i < packed.packets.size(); ++k, ++i) {
+            sizes.be(packed.packets[i].size(), 4);
+            place += packed.packets[i].size();
+        }
+    }
+
+    Writer entry;
+    entry.be(0, 6).be(1, 2).be(shape.quickTime ? 1 : 0, 2).be(0, 6).be(sound.channels, 2).be(16, 2).be(0, 4).be(uint64_t(sound.rate) << 16, 4);
+    const Bytes setup = box(packed.setup, joined({ head, packed.config }));
+    const std::string &kind = shape.kind.empty() ? packed.kind : shape.kind;
+    if (shape.quickTime)
+        entry.be(4096, 4).be(0, 12).bytes(box("wave", joined({ box("frma", Writer().text(kind).data), setup, Bytes(8, 0) })));
+    else
+        entry.bytes(setup);
+    const Bytes tables = box("stbl", joined({
+        box("stsd", Writer().be(0, 4).be(1, 4).bytes(box(kind, entry.data)).data),
+        box("stts", Writer().be(0, 4).be(timeRuns, 4).bytes(times.data).data),
+        box("stsc", Writer().be(0, 4).be(chunks, 4).bytes(runs.data).data),
+        box("stsz", Writer().be(0, 8).be(packed.packets.size(), 4).bytes(sizes.data).data),
+        box(shape.longPlaces ? "co64" : "stco", Writer().be(0, 4).be(chunks, 4).bytes(places.data).data) }));
+    const auto handler = [](const char *what) { return box("hdlr", Writer().be(0, 8).text(what).be(0, 13).data); };
+    const Bytes media = box("mdia", joined({ box("mdhd", Writer().be(0, 12).be(units, 4).be(0, 8).data), handler("soun"),
+                                             box("minf", joined({ box("smhd", Bytes(8, 0)), tables })) }));
+    Bytes track = box("trak", media);
+    if (shape.skipped) {
+        // First a pause, which is not part of the sound, then the sound from its later beginning on.
+        const Bytes edits = Writer().be(0, 4).be(2, 4).be(100, 4).be(0xFFFFFFFFu, 4).be(0x10000, 4)
+                                .be(1000, 4).be(uint64_t(shape.skipped), 4).be(0x10000, 4).data;
+        track = box("trak", joined({ box("edts", box("elst", edits)), media }));
+    }
+    const Bytes other = shape.otherTrack ? box("trak", box("mdia", handler("text"))) : Bytes();
+    Bytes notes;
+    if (!shape.note.empty()) {
+        const auto tag = [](const char *name, const std::string &value) {
+            return box("----", joined({ box("mean", Writer().be(0, 4).text("com.apple.iTunes").data), box("name", Writer().be(0, 4).text(name).data),
+                                        box("data", Writer().be(1, 4).be(0, 4).text(value).data) }));
+        };
+        notes = box("udta", box("meta", joined({ Bytes(4, 0), handler("mdir"), box("ilst", joined({ tag("iTunNORM", " 00000000 00000001"),
+                                                                                                    tag("iTunSMPB", shape.note) })) })));
+    }
+    return box("moov", joined({ box("mvhd", Bytes(100, 0)), other, track, notes }));
+}
+
+inline Bytes makeMp4(const Packed &packed, const Sound &sound, const Shape &shape = {})
+{
+    const Bytes type = box("ftyp", Writer().text("M4A ").be(0, 4).data);
+    Writer inside;
+    for (const Bytes &packet : packed.packets)
+        inside.bytes(packet);
+    if (shape.tablesFirst) {
+        const size_t before = type.size() + makeMovie(packed, sound, shape, 0).size();
+        return joined({ type, makeMovie(packed, sound, shape, before + 8), box("mdat", inside.data) });
+    }
+    // The other way round, and with the long way to write a box's size.
+    const Bytes media = Writer().be(1, 4).text("mdat").be(inside.data.size() + 16, 8).bytes(inside.data).data;
+    return joined({ type, box("free", Bytes(33, 7)), media, makeMovie(packed, sound, shape, type.size() + 41 + 16) });
+}
+
+// Where the packets are in a file that ends with them.
+inline std::vector<Mark> marksOf(const Packed &packed, const Bytes &file)
+{
+    std::vector<Mark> marks { { file.size(), 0 } };
+    for (const Bytes &packet : packed.packets)
+        marks[0].at -= packet.size();
+    for (size_t i = 0; i < packed.packets.size(); ++i)
+        marks.push_back({ marks.back().at + packed.packets[i].size(), marks.back().frame + packed.frames[i] });
+    return marks;
+}
+
+} // namespace test

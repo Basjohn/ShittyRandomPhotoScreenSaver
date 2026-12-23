@@ -47,7 +47,7 @@ std::unique_ptr<Container> openContainer(Reader &reader, Contents &contents, Rea
         else if (std::memcmp(head, kWma, sizeof kWma) == 0)
             reason = unsupported("WMA files are not supported.");
         else
-            container = makeMp3File(reader, start); // MP3 has no mark of its own: it looks for its frames
+            container = makeFrameFile(reader, start); // MP3 and AAC have no mark of their own: it looks for frames
     }
     if (container)
         reason = container->open(contents);

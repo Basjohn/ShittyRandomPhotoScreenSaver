@@ -9,7 +9,7 @@
 
 namespace srpss_audio {
 
-enum class CodecId : uint8_t { Pcm, Flac, Mp3, Opus, Vorbis, Alac, WavPack };
+enum class CodecId : uint8_t { Pcm, Flac, Mp3, Opus, Vorbis, Alac, WavPack, Aac };
 
 // One packet of packed sound, as a container hands it out.
 struct Packet {

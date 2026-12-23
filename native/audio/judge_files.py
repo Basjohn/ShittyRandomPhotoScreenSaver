@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 from dataclasses import dataclass
+from fractions import Fraction
 from pathlib import Path
 
 import av
@@ -24,8 +25,9 @@ class File:
     name: str
     path: Path
     encoder: str
-    judge: str        # "same": as FFmpeg and as the original; "like": as FFmpeg; or the format: "mp3", "vorbis", "opus", "aac"
+    judge: str        # "same": as FFmpeg and as the original; "like": as FFmpeg; or the lossy format, see TOLERANCES there
     sha256: str = ""  # of what a lossless file must give, as the core holds it
+    frames: int = -1  # the original's length, where a lossy file tells it
 
 
 @dataclass
@@ -125,10 +127,10 @@ def write_wav(path: Path, sound: Music) -> Path:
 
 
 def with_ffmpeg(path: Path, codec: str, sound: Music, *, container: str | None = None, container_options: dict | None = None,
-                options: dict | None = None, **settings) -> Path:
+                options: dict | None = None, speakers: str = "", **settings) -> Path:
     """Through the pinned FFmpeg package. ``settings`` are set on the encoder. The lossless ones are told the sound's depth:
     left alone, an encoder takes the first one it knows."""
-    layout, stored = LAYOUTS[sound.channels], sound.stored()
+    layout, stored = speakers or LAYOUTS[sound.channels], sound.stored()
     form = {"int16": "s16", "int32": "s32", "float32": "flt", "float64": "dbl"}[stored.dtype.name]
     if codec in ("flac", "alac", "wavpack"):
         settings["format"] = form if codec == "flac" else form + "p"
@@ -136,10 +138,10 @@ def with_ffmpeg(path: Path, codec: str, sound: Music, *, container: str | None =
             settings["bits_per_raw_sample"] = sound.bits
     with av.open(str(path), "w", format=container, options=container_options or {}) as out:
         stream = out.add_stream(codec, rate=sound.rate, options=options or {}, layout=layout, **settings)
-        for first in range(0, len(stored), 10007):
-            frame = av.AudioFrame.from_ndarray(np.ascontiguousarray(stored[first:first + 10007]).reshape(1, -1), format=form,
+        for first in range(0, len(stored), 1024):
+            frame = av.AudioFrame.from_ndarray(np.ascontiguousarray(stored[first:first + 1024]).reshape(1, -1), format=form,
                                                layout=layout)
-            frame.sample_rate = sound.rate
+            frame.sample_rate, frame.pts, frame.time_base = sound.rate, first, Fraction(1, sound.rate)
             out.mux(stream.encode(frame))
         out.mux(stream.encode(None))
     return path
@@ -166,7 +168,8 @@ class Maker:
             self.problems.append(f"{name}: {encoder} could not make it: {type(exc).__name__}: {exc} {said}")
             return
         original = hashlib.sha256(sound.stored().tobytes()).hexdigest() if judge == "same" else ""
-        self.files.append(File(name, path, encoder, judge, original))
+        told = path.suffix == ".m4a" and judge.startswith("aac") and name.startswith(("ffmpeg", "fdk"))
+        self.files.append(File(name, path, encoder, judge, original, len(sound.data) if told else -1))
 
     def ffmpeg(self, name: str, codec: str, judge: str, sound: Music, **settings) -> None:
         self.add(name, f"FFmpeg, {codec}", judge, sound, lambda path: with_ffmpeg(path, codec, sound, **settings))
@@ -258,11 +261,23 @@ def make_everywhere(maker: Maker) -> None:
     maker.ffmpeg("ffmpeg_libopus_small_pages.opus", "libopus", "opus", whole, bit_rate=128000,
                  container_options={"page_duration": "20000"})
 
-    for name, sound, settings in (
-            ("cd.m4a", cd, {"bit_rate": 128000}), ("high.m4a", cd, {"bit_rate": 256000}), ("low.m4a", cd, {"bit_rate": 48000}),
-            ("mono.m4a", mono, {"bit_rate": 48000}), ("round.m4a", round_, {"bit_rate": 384000}), ("8k.m4a", small, {"bit_rate": 16000}),
-            ("fast.m4a", cd, {"bit_rate": 128000, "options": {"aac_coder": "fast"}}), ("adts.aac", cd, {"bit_rate": 160000})):
-        maker.ffmpeg(f"ffmpeg_aac_{name}", "aac", "aac", sound, **settings)
+    # Left alone, this encoder turns what sounds like noise into noise.
+    exact = {"aac_pns": "0"}
+    for name, sound, bits, options in (
+            ("cd.m4a", cd, 128000, {}), ("high.m4a", cd, 256000, {}), ("low.m4a", cd, 48000, {}), ("mono.m4a", mono, 48000, {}),
+            ("fast.m4a", cd, 128000, {"aac_coder": "fast"}), ("plain.m4a", cd, 160000, {"aac_tns": "0", "aac_is": "0", "aac_ms": "0"}),
+            ("adts.aac", cd, 160000, {}), ("adts_mono.aac", mono, 48000, {}), ("8k.m4a", small, 16000, {}),
+            *((f"{rate}.m4a", music(rate, 2, 16, 2.0), min(rate * 3, 256000), {})
+              for rate in (96000, 88200, 64000, 32000, 24000, 16000, 12000, 11025))):
+        maker.ffmpeg(f"ffmpeg_aac_{name}", "aac", "aac", sound, bit_rate=bits, options=exact | options)
+    # The first five arrangements have a number in the format, the others are described element by element.
+    for speakers in ("3.0", "4.0", "5.0(back)", "5.1(back)", "7.1(wide-back)", "quad", "5.1", "6.1", "7.1"):
+        channels = av.AudioLayout(speakers).nb_channels
+        for ending in ("m4a", "aac"):
+            maker.ffmpeg(f"ffmpeg_aac_{speakers.replace('(', '_').rstrip(')')}.{ending}", "aac", "aac", music(48000, channels, 16, 1.5),
+                         speakers=speakers, bit_rate=64000 * channels, options=exact)
+    for name, sound, bits in (("noise.m4a", cd, 64000), ("noise_mono.m4a", mono, 32000), ("noise.aac", cd, 96000)):
+        maker.ffmpeg(f"ffmpeg_aac_{name}", "aac", "aac_noise", sound, bit_rate=bits)
     if sys.platform == "win32":
         for rate in (96000, 192000):
             maker.ffmpeg(f"microsoft_aac_{rate // 1000}.m4a", "aac_mf", "aac", cd, bit_rate=rate)
@@ -272,7 +287,7 @@ def make_everywhere(maker: Maker) -> None:
 def make_with_programs(maker: Maker) -> None:
     """The formats' usual programs, from Ubuntu's packages; the workflow installs them on Linux."""
     for program, *command in (("flac", "--version"), ("lame", "--version"), ("oggenc", "--version"), ("opusenc", "--version"),
-                              ("wavpack", "--version"), ("ffmpeg", "-version")):
+                              ("wavpack", "--version"), ("ffmpeg", "-version"), ("fdkaac", "-h"), ("faac", "-h")):
         maker.version(program, *command)
     cd, mono, deep = music(44100, 2, 16), music(22050, 1, 16), music(96000, 2, 24, 2.0)
     round_, deep_round, high = music(48000, 6, 16, 3.0), music(48000, 6, 24, 2.0), music(192000, 2, 24, 1.0)
@@ -315,6 +330,21 @@ def make_with_programs(maker: Maker) -> None:
     for name, options in (("lossy256", ["-b256"]), ("lossy384x", ["-b384", "-x3"]), ("lossy4bit", ["-b4", "-h"])):
         maker.program(f"wavpack_{name}.wv", "like", cd, "wavpack", "-q", "-y", *options, "IN", "-o", "OUT")
 
+    for name, sound, options in (
+            ("64.m4a", cd, ["-b", "64"]), ("128.m4a", cd, ["-b", "128"]), ("320.m4a", cd, ["-b", "320"]), ("vbr3.m4a", cd, ["-m", "3"]),
+            ("vbr5.m4a", cd, ["-m", "5"]), ("mono.m4a", mono, ["-b", "40"]), ("round.m4a", round_, ["-b", "384"]),
+            ("edits.m4a", cd, ["-b", "160", "-G", "1"]), ("both.m4a", cd, ["-b", "160", "-G", "2", "--moov-before-mdat"]),
+            ("adts.aac", cd, ["-b", "160", "-f", "2"])):
+        maker.program(f"fdk_{name}", "aac", sound, "fdkaac", "-S", *options, "-o", "OUT", "IN")
+    for name, kind in (("he", "5"), ("he2", "29")):
+        maker.program(f"fdk_{name}.m4a", "he_aac", cd, "fdkaac", "-S", "-p", kind, "-b", "48", "-o", "OUT", "IN")
+        maker.program(f"fdk_{name}.aac", "he_aac", cd, "fdkaac", "-S", "-p", kind, "-b", "48", "-f", "2", "-o", "OUT", "IN")
+    for name, sound, options in (
+            ("usual.m4a", cd, []), ("low.m4a", cd, ["-q", "30"]), ("high.m4a", cd, ["-q", "400"]), ("tns.m4a", cd, ["--tns"]),
+            ("long.m4a", cd, ["--shortctl", "1"]), ("short.m4a", cd, ["--shortctl", "2"]), ("two_sides.m4a", cd, ["--no-midside"]),
+            ("mono.m4a", mono, []), ("round.m4a", round_, []), ("mpeg2.aac", cd, ["--mpeg-vers", "2"]), ("mpeg4.aac", cd, ["--mpeg-vers", "4"])):
+        maker.program(f"faac_{name}", "aac", sound, "faac", "-v0", *options, "-o", "OUT", "IN")
+
     old = ("ffmpeg", "-v", "error", "-y", "-i", "IN")
     for name, judge, sound, options in (
             ("cd.flac", "same", cd, []), ("in_ogg.oga", "same", cd, ["-c:a", "flac"]), ("deep.flac", "same", deep, []),
@@ -326,6 +356,9 @@ def make_with_programs(maker: Maker) -> None:
             ("own_vorbis.ogg", "vorbis", cd, ["-c:a", "vorbis", "-strict", "-2", "-b:a", "128k"]),
             ("libopus.opus", "opus", music(48000, 2, 16), ["-c:a", "libopus", "-b:a", "96k"]),
             ("own_opus.opus", "opus", music(48000, 2, 16), ["-c:a", "opus", "-strict", "-2", "-b:a", "128k"]),
+            ("aac.m4a", "aac", cd, ["-c:a", "aac", "-aac_pns", "0", "-b:a", "128k"]),
+            ("aac.aac", "aac", cd, ["-c:a", "aac", "-aac_pns", "0", "-b:a", "192k"]),
+            ("aac_noise.m4a", "aac_noise", cd, ["-c:a", "aac", "-b:a", "64k"]),
             ("own_opus_mono.opus", "opus", music(48000, 1, 16), ["-c:a", "opus", "-strict", "-2", "-b:a", "64k"])):
         maker.program(f"ffmpeg4_{name}", judge, sound, *old, *options, "OUT")
 

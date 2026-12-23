@@ -56,6 +56,9 @@ add_library(minimp3 INTERFACE) # one header
 target_include_directories(minimp3 SYSTEM INTERFACE "${SRPSS_AUDIO_LIBRARIES}/src/minimp3")
 
 add_library(srpss_audio OBJECT
+    src/codecs/aac/aac_channel.cpp
+    src/codecs/aac/aac_codec.cpp
+    src/codecs/aac/filterbank.cpp
     src/codecs/alac/alac_codec.cpp
     src/codecs/flac/flac_codec.cpp
     src/codecs/mp3/mp3_codec.cpp
@@ -64,7 +67,7 @@ add_library(srpss_audio OBJECT
     src/codecs/vorbis/vorbis_codec.cpp
     src/codecs/wavpack/wavpack_codec.cpp
     src/containers/flac_file.cpp
-    src/containers/mp3_file.cpp
+    src/containers/frame_file.cpp
     src/containers/mp4_file.cpp
     src/containers/ogg_file.cpp
     src/containers/open.cpp
@@ -121,6 +124,7 @@ srpss_library(vorbisenc vorbisenc)
 srpss_library(vorbisfile vorbisfile)
 
 add_executable(srpss_audio_tests
+    tests/aac_test.cpp
     tests/alac_test.cpp
     tests/engine_test.cpp
     tests/file_test.cpp

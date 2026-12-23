@@ -52,6 +52,6 @@ std::unique_ptr<Container> makeFlacFile(Reader &reader, uint64_t start);
 std::unique_ptr<Container> makeOggFile(Reader &reader, uint64_t start);
 std::unique_ptr<Container> makeMp4File(Reader &reader, uint64_t start);
 std::unique_ptr<Container> makeWavPackFile(Reader &reader, uint64_t start);
-std::unique_ptr<Container> makeMp3File(Reader &reader, uint64_t start);
+std::unique_ptr<Container> makeFrameFile(Reader &reader, uint64_t start);
 
 } // namespace srpss_audio

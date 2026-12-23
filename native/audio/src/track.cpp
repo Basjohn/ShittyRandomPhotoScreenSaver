@@ -15,6 +15,7 @@ std::unique_ptr<Codec> makeOpusCodec();
 std::unique_ptr<Codec> makeVorbisCodec();
 std::unique_ptr<Codec> makeAlacCodec();
 std::unique_ptr<Codec> makeWavPackCodec();
+std::unique_ptr<Codec> makeAacCodec();
 
 std::unique_ptr<Codec> makeCodec(CodecId id)
 {
@@ -26,6 +27,7 @@ std::unique_ptr<Codec> makeCodec(CodecId id)
     case CodecId::Vorbis: return makeVorbisCodec();
     case CodecId::Alac: return makeAlacCodec();
     case CodecId::WavPack: return makeWavPackCodec();
+    case CodecId::Aac: return makeAacCodec();
     }
     return nullptr;
 }

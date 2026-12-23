@@ -3,6 +3,7 @@
 #include "container.h"
 
 #include <algorithm>
+#include <charconv>
 
 #include "../base/bytes.h"
 
@@ -30,8 +31,14 @@ public:
             Reason now = readTrack(track, contents, isSound);
             if (!isSound)
                 continue;
-            if (!now.failed() && !packets_.empty())
+            if (!now.failed() && !packets_.empty()) {
+                readNotes(movie);
+                // AAC's description does not say everything: the codec looks at the first packet, too.
+                std::vector<uint8_t> first;
+                if (contents.codec == CodecId::Aac && load(packets_[0], first))
+                    contents.setup.insert(contents.setup.end(), first.begin(), first.end());
                 return {};
+            }
             reason = std::move(now);
             if (reason.fault == Fault::Damaged)
                 break;
@@ -46,7 +53,7 @@ public:
     }
 
     // The tables count in units of their own. Where one unit is one frame, they are believed; elsewhere every packet is as
-    // long as the first one. The last packet says itself how long it is.
+    // long as the first one. The last packet says itself how long it is, and the table that not all of it is sound.
     Reason measure(const Codec &codec, Contents &contents) override
     {
         runUp_ = codec.runUp();
@@ -69,10 +76,16 @@ public:
             for (size_t i = 0; i < there; ++i)
                 packets_[i].frame = int64_t(i) * usual;
         }
-        const int64_t last = spanOf(codec, there - 1); // below 0: it is damaged, and says so when its turn comes
-        const int64_t end = packets_.back().frame + (last < 0 ? usual : last);
-        contents.delay = std::min(skipped_, end);
+        int64_t last = spanOf(codec, there - 1);
+        if (last < 0)
+            last = usual; // it is damaged, and says so when its turn comes
+        if (units_ == rate && !contents.missing.failed() && last_ > 0)
+            last = std::min(last, last_);
+        const int64_t end = packets_.back().frame + last;
+        contents.delay = std::min(noted_ ? delay_ : skipped_, end);
         contents.frames = end - contents.delay;
+        if (noted_)
+            contents.frames = std::min(contents.frames, frames_);
         return {};
     }
 
@@ -191,15 +204,16 @@ private:
         if (!p)
             return damaged("The description of the sound is damaged.");
         const uint32_t version = be16(p + 8); // QuickTime's later ones have more in front of the boxes
-        if (isTag(entry.kind, "mp4a"))
-            return unsupported("AAC is not supported yet.");
         if (isTag(entry.kind, "drms") || isTag(entry.kind, "enca"))
             return unsupported("The file is locked by its shop and cannot be played.");
-        if (!isTag(entry.kind, "alac"))
+        const bool isAac = isTag(entry.kind, "mp4a");
+        if (!isAac && !isTag(entry.kind, "alac"))
             return unsupported("This kind of sound is not supported.");
         entry.begin += std::min<uint64_t>(entry.size(), version == 1 ? 44 : version == 2 ? 64 : 28);
         if (Box wave; find(entry, "wave", wave))
             entry = wave;
+        if (isAac)
+            return readAac(entry, contents);
         // Four bytes of version and flags, then 24 of description.
         if (!find(entry, "alac", setup) || setup.size() < 28 || setup.size() > kMostSetup)
             return damaged("The description of the sound is damaged.");
@@ -208,6 +222,85 @@ private:
         if (reader_.read(setup.begin + 4, contents.setup.data(), contents.setup.size()) != contents.setup.size())
             return damaged("The description of the sound is damaged.");
         return {};
+    }
+
+    // AAC's description lies in descriptors, one inside the other: a kind, a length of up to four bytes, what is in it.
+    Reason readAac(const Box &entry, Contents &contents)
+    {
+        const Reason broken = damaged("The description of the sound is damaged.");
+        Box box;
+        if (!find(entry, "esds", box) || box.size() < 4 || box.size() > kMostSetup)
+            return broken;
+        std::vector<uint8_t> all(size_t(box.size()) - 4);
+        if (reader_.read(box.begin + 4, all.data(), all.size()) != all.size())
+            return broken;
+        size_t at = 0, end = all.size();
+        const auto enter = [&](uint8_t kind) {
+            while (at + 2 <= end) {
+                const uint8_t is = all[at++];
+                size_t size = 0;
+                for (int i = 0; i < 4 && at < end; ++i) {
+                    size = (size << 7) | (all[at] & 0x7F);
+                    if (!(all[at++] & 0x80))
+                        break;
+                }
+                size = std::min(size, end - at);
+                if (is == kind) {
+                    end = at + size;
+                    return true;
+                }
+                at += size;
+            }
+            return false;
+        };
+        if (!enter(3) || at + 3 > end)
+            return broken;
+        const uint8_t flags = all[at + 2];
+        at += 3 + ((flags & 0x80) ? 2 : 0) + ((flags & 0x20) ? 2 : 0);
+        if ((flags & 0x40) && at < end)
+            at += 1 + all[at];
+        if (!enter(4) || at + 13 > end)
+            return broken;
+        const uint8_t kind = all[at];
+        if (kind != 0x40 && (kind < 0x66 || kind > 0x68)) // AAC as MPEG-4 and as MPEG-2 has it
+            return unsupported("This kind of sound is not supported.");
+        at += 13;
+        if (!enter(5))
+            return broken;
+        contents.codec = CodecId::Aac;
+        contents.setup = { 0, uint8_t((end - at) >> 8), uint8_t(end - at) };
+        contents.setup.insert(contents.setup.end(), all.begin() + ptrdiff_t(at), all.begin() + ptrdiff_t(end));
+        return {};
+    }
+
+    // iTunes and what learned from it tell the encoder's delay and the sound's length in frames, in a note among the tags:
+    // hexadecimal numbers, of which the second is the delay and the fourth the length.
+    void readNotes(const Box &movie)
+    {
+        Box user, tags, list, note, name, data;
+        if (!find(movie, "udta", user) || !find(user, "meta", tags))
+            return;
+        const uint8_t *p = window_.at(tags.begin, 8);
+        if (p && !isTag(p + 4, "hdlr"))
+            tags.begin += 4; // a version stands in front
+        if (!find(tags, "ilst", list))
+            return;
+        for (; find(list, "----", note); list.begin = note.end) {
+            if (!find(note, "name", name) || name.size() != 12 || !(p = window_.at(name.begin, 12))
+                || std::memcmp(p + 4, "iTunSMPB", 8) != 0 || !find(note, "data", data) || data.size() < 8 + 44 || !(p = window_.at(data.begin + 8, 44)))
+                continue;
+            const auto *text = reinterpret_cast<const char *>(p);
+            uint64_t numbers[4] = {};
+            const char *at = text;
+            for (uint64_t &number : numbers) {
+                while (at < text + 44 && *at == ' ')
+                    ++at;
+                at = std::from_chars(at, text + 44, number, 16).ptr;
+            }
+            noted_ = numbers[3] > 0 && numbers[3] < (uint64_t(1) << 40) && numbers[1] < 65536;
+            delay_ = int64_t(numbers[1]), frames_ = int64_t(numbers[3]);
+            return;
+        }
     }
 
     // A list of edits may leave out the track's beginning. Its lengths count in units too coarse to end on a frame, so only
@@ -267,7 +360,8 @@ private:
                 const uint32_t size = oneSize ? oneSize : be32(sizes.data() + packets_.size() * 4);
                 packets_.push_back({ at, frame, size });
                 at += size;
-                frame += be32(times.data() + (time - 1) * 8 + 4);
+                last_ = be32(times.data() + (time - 1) * 8 + 4);
+                frame += last_;
             }
         }
         return packets_.size() == count;
@@ -297,6 +391,9 @@ private:
     bool endsEarly_ = false; // a box is larger than what the file has of it
     uint32_t units_ = 0;     // of the track's time, in a second
     int64_t skipped_ = 0;    // of the track's beginning
+    int64_t last_ = 0;       // how long the last packet is, in the same units
+    bool noted_ = false;     // iTunes' note is there:
+    int64_t delay_ = 0, frames_ = 0;
     int64_t runUp_ = 0;
     std::vector<Entry> packets_;
     size_t next_ = 0;
