@@ -410,7 +410,8 @@ playback. Native implementation is incremental, but every increment is the final
   and crossfade, with tooltips carrying the explanations; every value a canonical default.
 - [ ] **Beyond MusicBee where cheap:** per-device remembered settings; an audio-path readout ("FLAC 96 kHz 24-bit ->
   exclusive 96 kHz 24-bit, bit-perfect") in the Media card and the SMP transport; loudness-aware crossfade; a
-  visualizer analysis tap after the DSP chain so the picture reacts to what is heard.
+  visualizer analysis tap behind ReplayGain and equalizer, so the picture reacts to what is heard, and before the
+  [speakers](06_Audio_Core_Design.md#the-speakers-one-stage-behind-the-ring), so no speaker setting changes it.
 - [ ] **Loudness for songs without tags ("normalize"):** the song's loudness and true peak are measured by our own code
   (EBU R128) while it is unpacked, kept in the library and used from then on as a ReplayGain tag would be. The queue
   knows the next song, so it is unpacked and measured ahead of its turn; a song played cold plays at its own level the
@@ -424,8 +425,9 @@ playback. Native implementation is incremental, but every increment is the final
 Operator, 11 Nov: "everything from upmixing, downmixing"; 23 Dec: "different speaker arrangements, upmix to higher
 speaker amounts and so on". What exists `[~]`: each channel goes to its own speaker or to the nearest ones, 5.1 on two
 speakers is 7.7 dB quieter so that nothing is cut off, one channel plays from both sides, and nothing is made up for the
-other speakers. To build, after the equalizer and before the Visualizers' ring, because the ring carries what this stage
-leaves:
+other speakers. To build now, after the equalizer. The Visualizers' ring takes the sound before this stage, so that
+no setting here changes a picture ([one stage, behind the
+ring](06_Audio_Core_Design.md#the-speakers-one-stage-behind-the-ring)):
 
 - [ ] **Which speakers there are:** read from the device, and set by hand where the device says it wrongly: headphones,
   stereo, 2.1, four, 5.1, 7.1. Remembered per device.

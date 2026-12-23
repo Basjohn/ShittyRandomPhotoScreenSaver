@@ -42,6 +42,7 @@ do.
   - [A deck is not a song](#a-deck-is-not-a-song)
   - [Traps](#traps)
   - [Monkey's Audio: how it is built](#monkeys-audio-how-it-is-built)
+  - [The speakers: one stage, behind the ring](#the-speakers-one-stage-behind-the-ring)
   - [What stands behind the reel](#what-stands-behind-the-reel)
 - [Where a wall could still stand](#where-a-wall-could-still-stand)
 - [Owed on a real device](#owed-on-a-real-device)
@@ -424,8 +425,10 @@ many MP3 files hold above full scale.
 Shared memory, one writer (the mixer), any number of readers. The layout is plain bytes with a version of its own, in
 `native/audio/src/ring_layout.h` and `smp/audio/ring_layout.py`; a test holds the two equal.
 
-- **What is in it:** the finished sound as float32, every channel, at the stream's rate, after ReplayGain, equalizer and
-  crossfade and **before the player's volume**, mute and the play and pause fade. Each block also says which track,
+- **What is in it:** the sound as float32, every channel, at the stream's rate, after ReplayGain, equalizer and
+  crossfade and **before the [speakers](#the-speakers-one-stage-behind-the-ring)**, quiet evenings, the limiter, the
+  player's volume, mute and the play and pause fade. So a song gives the same picture on every device and with every
+  setting of the speakers. Each block also says which track,
   where in the track, the gain in force, the song's loudness when it is known, and whether a seek, a new track or a gap
   begins here.
 - **Blocks of 4096 bytes** (512 stereo frames), 2048 of them, about 8.5 MB. That is 21 s of stereo at 48 kHz, 5 s at
@@ -995,6 +998,23 @@ three older predictors, two older long filters, a table of bits beside the table
 checksum: about 400 lines. No encoder can prove them, only FFmpeg on the ten outside files of versions 3800 to 3920,
 which stand in the judge's table already (`"old_ape"`).
 
+### The speakers: one stage, behind the ring
+
+Decided on 23 December by the lead, before it is built. The order is: joined songs, equalizer, **ring**, speakers, quiet
+evenings, limiter, take.
+
+- **Why behind the ring.** The same song has to give the same picture. Were the ring behind this stage, four speakers
+  that repeat the front pair, a balance to the left or a quieter centre would each change every Visualizer.
+- **Why not in the speaker map,** where a plain copy to the back would cost nothing: it would stand before the ring, and
+  there would be two places for one thing. A stage that only copies whole numbers leaves the sound `pure` just as well.
+- **What the map still does:** a song's channels go to the speakers that exist. "No centre here" is a fact it must know,
+  so that a voice in 5.1 goes to the front pair.
+- **The equalizer passes over silent channels** (nothing comes in and nothing is remembered: the same numbers without
+  the work). A stereo song on eight speakers then costs what stereo costs, not four times as much.
+- **Nothing here follows the loudness of the music.** The same second of a song gives the same sound whatever came
+  before it, as soon as the stage's memory (at most the second that is kept) has passed; twice as loud in is twice as
+  loud out. Only quiet evenings may weigh loudness. It is a stage of its own, off by default.
+
 ### What stands behind the reel
 
 For whoever builds the speakers and the upmixing. `Finish` (`src/engine/finish.cpp`) is the joined songs' way to the
@@ -1003,12 +1023,9 @@ take: reel, equalizer, limiter. `Finish::feed` is the one place where frames go 
 - **The channels are the stream's already.** Every deck has its own speaker map before the reel, because the parts of
   one song may have unlike channels. A stereo song on eight speakers arrives with six silent channels, and the equalizer
   works on all eight.
-- **A fixed mix of channels** (the same everywhere, a level per speaker) and an equalizer that is the same on every
-  channel can change places without a difference. So that kind of upmixing belongs into the speaker map, where it costs
-  nothing new and stays `pure` as long as it only copies.
-- **What remembers or listens** (surround steered by the music, a crossover for the bass, a delay per speaker,
-  headphones) belongs into `Finish::feed`, behind the equalizer and before the limiter, never into a deck: it would
-  begin anew at every part of a song.
+- **Everything of the speakers** is [one stage](#the-speakers-one-stage-behind-the-ring) in `Finish::feed`, behind the
+  equalizer and before the limiter, never in a deck: there it would begin anew at every part of a song. Only which
+  speakers exist is the speaker map's business, because it decides where a song's own channels go.
 - **Do it as the equalizer does.** The filters never change and the control thread makes them; all that is remembered
   lies in one row of numbers outside of them. Then a step back works by itself: `Finish` notes that row every 4096
   frames and goes on from there with the same numbers to the last bit. A second stage puts its numbers behind the
