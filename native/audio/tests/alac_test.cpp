@@ -230,7 +230,7 @@ TEST(alac_every_tool_of_the_format)
             packed.packets.push_back(bytes);
             packed.frames.push_back(frames);
         }
-        prove(sound, makeMp4(packed, sound));
+        prove(sound, makeMp4(packed, sound, { .units = round % 2 ? 600u : 0u })); // 600: only the last packet knows its length
     }
 }
 

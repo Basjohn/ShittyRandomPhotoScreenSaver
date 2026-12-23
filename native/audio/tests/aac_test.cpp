@@ -540,6 +540,10 @@ Song makeSong(uint32_t rate, const Arrangement &arrangement, uint32_t packets, u
         out.put(7, 3), out.align();
         song.packets.push_back(out.bytes);
     }
+    if (tools.level < 1e6)
+        for (const double value : song.sound)
+            if (std::abs(value) > 15) // that would count as damage
+                fail("a song of this test", 0, "is too loud: " + std::to_string(value));
     return song;
 }
 
@@ -580,7 +584,8 @@ Bytes whole(const Bytes &file, const Song &song)
     CHECK(track->format().type == SampleType::F32);
     const Bytes got = readOn(*track);
     CHECK(!track->ending().failed());
-    CHECK(track->gaps().empty());
+    if (!track->gaps().empty())
+        fail("a whole song", 0, "has a gap at " + std::to_string(track->gaps()[0].frame));
     CHECK_SAME(int64_t(got.size() / track->format().frameBytes()), track->frames());
     return got;
 }
@@ -819,7 +824,8 @@ TEST(aac_other_kinds_of_it_are_refused_in_words)
 
 TEST(aac_a_damaged_packet_is_silent_as_long_as_it_was_and_the_song_goes_on)
 {
-    const Song song = makeSong(44100, kArrangements[1], 40, 12), longer = makeSong(8000, kArrangements[0], 110, 4);
+    const Song song = makeSong(44100, kArrangements[1], 40, 12, { .level = 5e3 });
+    const Song longer = makeSong(8000, kArrangements[0], 110, 4, { .level = 5e3 });
     const Bytes file = song.mp4(), second = longer.mp4();
     const auto leaning = [](std::vector<Mark> marks) { // every packet needs the one before it
         for (size_t i = 0; i + 2 < marks.size(); ++i)

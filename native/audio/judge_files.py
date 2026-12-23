@@ -271,7 +271,7 @@ def make_everywhere(maker: Maker) -> None:
               for rate in (96000, 88200, 64000, 32000, 24000, 16000, 12000, 11025))):
         maker.ffmpeg(f"ffmpeg_aac_{name}", "aac", "aac", sound, bit_rate=bits, options=exact | options)
     # The first five arrangements have a number in the format, the others are described element by element.
-    for speakers in ("3.0", "4.0", "5.0(back)", "5.1(back)", "7.1(wide-back)", "quad", "5.1", "6.1", "7.1"):
+    for speakers in ("3.0", "4.0", "5.0", "5.1", "7.1(wide)", "quad", "5.1(side)", "6.1", "7.1"):
         channels = av.AudioLayout(speakers).nb_channels
         for ending in ("m4a", "aac"):
             maker.ffmpeg(f"ffmpeg_aac_{speakers.replace('(', '_').rstrip(')')}.{ending}", "aac", "aac", music(48000, channels, 16, 1.5),
