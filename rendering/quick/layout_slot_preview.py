@@ -71,6 +71,7 @@ class LayoutSlotPreviewModel(QObject):
     shownChanged = Signal(bool)
     hidden = Signal()                       # it has slid out: the scene shows nothing of it
     lookChanged = Signal()
+    sceneReadChanged = Signal()
     pictureSizeChanged = Signal()
 
     def __init__(self, *, screen_index: int, runtime_generation: int | None,
@@ -86,6 +87,7 @@ class LayoutSlotPreviewModel(QObject):
         self._closed = False
         self._deadline: Any | None = None
         self._look: dict[str, Any] = {}
+        self._scene_read = True
         self._picture_size = (0.0, 0.0)
 
     # The owner's side --------------------------------------------------------------------------------------------------
@@ -158,6 +160,12 @@ class LayoutSlotPreviewModel(QObject):
             self._shown = False
             self.shownChanged.emit(False)
 
+    def set_scene_read(self, read: bool) -> None:
+        """Whether the scene may change under the preview: not while its frame is being read for a slot's picture."""
+        if bool(read) != self._scene_read:
+            self._scene_read = bool(read)
+            self.sceneReadChanged.emit()
+
     def set_look(self, look: Mapping[str, Any]) -> None:
         """The theme's card as this preview draws it (``resolve_layout_slot_look``)."""
         look = dict(look)
@@ -193,6 +201,7 @@ class LayoutSlotPreviewModel(QObject):
     content = Property("QVariantMap", _card_map, notify=cardChanged)
     picture = Property(str, lambda self: self._picture, notify=pictureChanged)
     shown = Property(bool, lambda self: self._shown, notify=shownChanged)
+    sceneRead = Property(bool, lambda self: self._scene_read, notify=sceneReadChanged)
     look = Property("QVariantMap", lambda self: self._look, notify=lookChanged)
     pictureWidth = Property(float, lambda self: self._picture_size[0], notify=pictureSizeChanged)
     pictureHeight = Property(float, lambda self: self._picture_size[1], notify=pictureSizeChanged)

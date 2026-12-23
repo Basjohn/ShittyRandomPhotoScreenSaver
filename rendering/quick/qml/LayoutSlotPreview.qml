@@ -71,22 +71,17 @@ Item {
         function onPictureChanged() { preview.face.picture = preview.previewModel.picture }
     }
 
-    // Behind a card without a picture the scene steps back, so that it does not read as the header of the widget
-    // it covers.
-    RectangularShadow {
-        objectName: "layoutSlotPreviewHush"
-        property real dimming: preview.face.pictured ? 0.0 : 1.0
-        Behavior on dimming {
-            enabled: preview.presence > 0.0
-            NumberAnimation { duration: 170; easing.type: Easing.InOutSine }
-        }
-        visible: shell.visible && opacity > 0.0
-        anchors.fill: shell
-        radius: shell.cornerRadius
-        blur: 120.0
-        spread: 22.0
-        color: Qt.rgba(0.0, 0.0, 0.0, preview.lightInk ? 0.62 : 0.4)
-        opacity: preview.presence * preview.presence * dimming
+    // Behind a low card the scene steps back: it stood on a widget's card like that widget's own header. Not before the
+    // scene has been read for a slot's picture, and slowly, whatever is pressed.
+    Rectangle {
+        objectName: "layoutSlotPreviewDim"
+        property real dimming: preview.presence > 0.0 && !preview.face.pictured
+            && preview.previewModel && preview.previewModel.sceneRead ? 1.0 : 0.0
+        Behavior on dimming { NumberAnimation { duration: 280; easing.type: Easing.InOutSine } }
+        anchors.fill: parent
+        visible: opacity > 0.0
+        color: "black"
+        opacity: dimming * preview.presence * (preview.lightInk ? 0.5 : 0.38)
     }
 
     OverlayCard {
@@ -167,6 +162,18 @@ Item {
         color: warns ? preview.warning : preview.look.keyFill || "transparent"
         border.color: warns ? preview.warning : preview.look.keyBorder || "transparent"
         border.width: height > 40.0 ? 1.5 : 1.25
+        // Its letter is judged on its own fill, not on the card's (rendering/quick/qml/LegibilityRow.qml).
+        readonly property Item textLegibilityRow: fill
+        LegibilityRow {
+            id: fill
+            anchors.fill: parent
+            anchors.margins: cap.border.width + 1.0
+            z: 0
+            radius: Math.max(0.0, cap.radius - cap.border.width - 1.0)
+            underlayColor: cap.color
+            primaryColor: letter.color
+            pixelSize: cap.size
+        }
         Words {
             id: letter
             anchors.centerIn: parent

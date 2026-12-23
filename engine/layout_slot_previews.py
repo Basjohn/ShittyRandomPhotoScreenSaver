@@ -299,6 +299,7 @@ class LayoutSlotPreviews:
         model, window = unit.runtime.layout_slot_preview, unit.runtime.window
         pixels = window.scene_pixels()
         model.set_display(pixels.width(), pixels.height(), float(window.devicePixelRatio()))
+        model.set_scene_read(self._read is None)
         model.show(card)
 
     def _on_shown_changed(self, _shown: bool) -> None:
@@ -358,6 +359,8 @@ class LayoutSlotPreviews:
         if read is not None:
             read.deleteLater()
         manager = self._manager()
+        for unit in manager._live_quick_units() if manager is not None else ():
+            unit.runtime.layout_slot_preview.set_scene_read(True)
         wanted, self._wanted = self._wanted, None
         if manager is None or self._pictures is None:
             return

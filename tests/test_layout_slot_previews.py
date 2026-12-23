@@ -349,6 +349,17 @@ def test_a_save_keeps_the_frame_from_before_its_note_and_only_that_writes(manage
     assert manager.units[0].runtime.layout_slot_preview.picture == pictures.url("4", fingerprint) != ""
 
 
+def test_nothing_changes_under_a_preview_while_the_scene_is_read(manager, pictures, scene_reads):
+    """A low card dims what is behind it: not in the frame that becomes the slot's picture a press later."""
+    preview = manager.units[0].runtime.layout_slot_preview
+    manager.press("4")
+    assert preview.sceneRead is False
+    scene_reads[0].deliver(_frame())
+    assert preview.sceneRead is True
+    manager.press("4", shift=True)
+    assert len(scene_reads) == 1 and preview.sceneRead is True, "the save takes the frame from before the preview"
+
+
 def test_showing_slots_writes_nothing(manager, pictures, scene_reads):
     for digit in "3434":
         manager.press(digit)
