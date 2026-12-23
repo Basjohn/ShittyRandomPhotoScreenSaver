@@ -2014,5 +2014,131 @@
     "code": "        const auto unknown = std::find_if(parts_.begin(), parts_.end(), [](const Part &one) { return one.format.rate == 0; });",
     "without": "        const auto unknown = parts_.end();",
     "test": "a_song_ends_with_a_reason_before_a_part_that_cannot_be_played"
+  },
+  {
+    "name": "equalizer: the sliders' gains are solved together",
+    "file": "src/sound/curve.cpp",
+    "code": "bells[i].gain += std::clamp(steps[i], -12.0, 12.0);",
+    "without": "bells[i].gain = shown[i] + 0.0 * steps[i];",
+    "test": "the_sliders_show_what_the_curve_does"
+  },
+  {
+    "name": "equalizer: the short filter adds what the bands lack",
+    "file": "src/sound/equalizer.cpp",
+    "code": "levels[place] = std::log(wanted / is) / 2.0;",
+    "without": "levels[place] = 0.0 * std::log(wanted / is);",
+    "test": "the_curve_that_is_heard_is_the_analog_one_up_to_20_khz"
+  },
+  {
+    "name": "equalizer: the gain before it is in the sound",
+    "file": "src/sound/equalizer.cpp",
+    "code": "std::pow(10.0, curve.pregain() / 20.0)",
+    "without": "std::pow(10.0, 0.0 * curve.pregain())",
+    "test": "a_sweep_through_the_whole_player_measures_the_analog_curve"
+  },
+  {
+    "name": "equalizer: the short filter remembers from piece to piece",
+    "file": "src/sound/equalizer.cpp",
+    "code": "std::memcpy(memory + ofSections, pairs + 2 * n, kept * sizeof(double));",
+    "without": "memory[ofSections] = 0.0;",
+    "test": "the_same_numbers_come_out_however_they_are_cut_and_every_channel_is_its_own"
+  },
+  {
+    "name": "equalizer: a new one is warmed up over the kept sound",
+    "file": "src/engine/finish.cpp",
+    "code": "std::max<int64_t>(until - needed, 0)",
+    "without": "std::max<int64_t>(until - 0 * needed, 0)",
+    "test": "a_new_curve_sounds_as_if_it_had_always_been_there"
+  },
+  {
+    "name": "equalizer: a new curve gets new filters",
+    "file": "src/engine/engine.cpp",
+    "code": "            equalizer_.reset();\n",
+    "without": "",
+    "test": "a_new_curve_sounds_as_if_it_had_always_been_there"
+  },
+  {
+    "name": "equalizer: each take is heard before the next one is made",
+    "file": "src/engine/mixer.cpp",
+    "code": "if (next_ && !render_.still())",
+    "without": "if (next_ && quit_.load())",
+    "test": "a_slider_that_is_dragged_is_heard_all_the_way_and_never_roughly"
+  },
+  {
+    "name": "equalizer: in a pause nothing waits to be heard",
+    "file": "src/engine/mixer.cpp",
+    "code": "if (next_ && !render_.still())",
+    "without": "if (next_)",
+    "test": "a_curve_that_is_changed_in_a_pause_is_there_when_it_goes_on"
+  },
+  {
+    "name": "equalizer: behind a jump it has heard what lies before",
+    "file": "src/engine/finish.cpp",
+    "code": "frame, stream_, equalizer_ ? equalizer_->warmth() : 0)",
+    "without": "frame, stream_, 0)",
+    "test": "nothing_begins_anew_at_a_join_or_in_the_middle_of_a_song"
+  },
+  {
+    "name": "equalizer: what lies before a jump is on the same grid",
+    "file": "src/engine/reel.cpp",
+    "code": "first.shift = (steps - begins_ * first.down()) % first.up();",
+    "without": "first.shift = 0;",
+    "test": "nothing_begins_anew_at_a_join_or_in_the_middle_of_a_song"
+  },
+  {
+    "name": "equalizer: what rings on behind the last song fades",
+    "file": "src/engine/finish.cpp",
+    "code": "std::min(double(held_ - place_ - (i - early)) / double(ahead), 1.0)",
+    "without": "1.0",
+    "test": "what_rings_on_behind_the_last_song_goes_to_nothing"
+  },
+  {
+    "name": "equalizer: another rate gets filters of its own",
+    "file": "src/engine/engine.cpp",
+    "code": "if (!equalizer_ || equalizer_->rate != format_.rate)",
+    "without": "if (!equalizer_)",
+    "test": "another_rate_of_the_output_gets_filters_of_its_own"
+  },
+  {
+    "name": "equalizer: a flat one is none",
+    "file": "src/engine/engine.cpp",
+    "code": "if (curve_.flat())",
+    "without": "if (curve_.flat() && quit_.load())",
+    "test": "a_flat_equalizer_is_none"
+  },
+  {
+    "name": "equalizer: the sound is as much quieter before it as it is raised",
+    "file": "src/sound/curve.cpp",
+    "code": "wish.pregain.value_or(0.0 - drawn.highest_)",
+    "without": "wish.pregain.value_or(0.0)",
+    "test": "a_boost_of_loud_music_leaves_the_limiter_little_to_do"
+  },
+  {
+    "name": "equalizer: what is no number is refused",
+    "file": "src/sound/curve.cpp",
+    "code": "return std::abs(value) <= most;",
+    "without": "return !(std::abs(value) > most);",
+    "test": "what_no_equalizer_can_be_is_refused_in_a_sentence"
+  },
+  {
+    "name": "equalizer: it is not warmed up for longer than sound is kept",
+    "file": "src/sound/equalizer.cpp",
+    "code": "std::min(most, needed + double(length()))",
+    "without": "std::max(0.0 * most, needed + double(length()))",
+    "test": "whatever_is_allowed_gives_a_sound_within_full_scale"
+  },
+  {
+    "name": "equalizer: numbers too small for the processor are nothing",
+    "file": "src/sound/equalizer.cpp",
+    "code": "_mm_setcsr(before_ | 0x8040u);",
+    "without": "_mm_setcsr(before_);",
+    "test": "silence_behind_a_sound_becomes_nothing_and_costs_nothing"
+  },
+  {
+    "name": "equalizer: a step back finds what it remembered there",
+    "file": "src/engine/finish.cpp",
+    "code": "std::copy_n(noted(fed_), memory_.size(), memory_.begin());",
+    "without": "std::fill(memory_.begin(), memory_.end(), 0.0);",
+    "test": "a_step_back_gives_the_same_equalized_numbers_again"
   }
 ]

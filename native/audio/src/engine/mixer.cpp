@@ -48,14 +48,16 @@ uint32_t Mixer::plan(Plan newest)
     return number;
 }
 
-void Mixer::change(std::vector<Cue> row)
+void Mixer::change(std::vector<Cue> row, std::shared_ptr<const Equalizer> equalizer)
 {
     {
         std::lock_guard lock(mutex_);
         if (planned_ != taken_) {
             plan_.row = std::move(row);
+            plan_.equalizer = std::move(equalizer);
         } else {
             row_ = std::move(row);
+            filters_ = std::move(equalizer);
             changed_ = true;
         }
         low_.store(false);
@@ -114,6 +116,7 @@ void Mixer::takePlan()
         segments_.clear();
     }
     cues_ = std::move(newest.row);
+    equalizer_ = std::move(newest.equalizer);
     lead_ = frames(kLeadMs);
     start_ = newest.frame;
     if (!cues_.empty()) {
@@ -128,19 +131,22 @@ void Mixer::takePlan()
 
 void Mixer::takeRow()
 {
+    if (next_ && !render_.still())
+        return; // it will be heard in a moment, or refused: either rings
     {
         std::lock_guard lock(mutex_);
         if (!changed_)
             return;
         cues_.swap(row_);
         row_.clear();
+        equalizer_ = std::move(filters_);
         changed_ = false;
     }
     if (!finish_)
         return;
     if (building_ && jump_)
         go(); // nothing of it is mixed yet
-    else if (finish_->change(cues_))
+    else if (finish_->change(cues_, equalizer_))
         again();
     control_.ring();
 }
@@ -151,7 +157,7 @@ void Mixer::go()
     ++turn_;
     if (!finish_)
         finish_ = std::make_unique<Finish>(format_, capacity_);
-    finish_->begin(cues_, start_);
+    finish_->begin(cues_, start_, equalizer_);
     building_ = jump_ = true;
 }
 
@@ -160,6 +166,7 @@ void Mixer::again()
 {
     if (!isHeard())
         return go();
+    finish_->warm(placeAt(*live_, render_.position())); // before the place is chosen: it may take longer than the lead
     const int64_t target = render_.position() + (render_.still() ? 0 : lead_);
     if (live_->done && target >= live_->take.ends.load()) {
         building_ = false; // it is over before that. The control thread goes on behind it
@@ -249,7 +256,7 @@ void Mixer::build()
     if (jump_) {
         const Deck &deck = *cues_.front().deck;
         Song &song = *deck.song();
-        mark(*lane, { song.id(), song.toSong(deck.part(), start_), song.format().rate, kNever, deck.serial() }, 0);
+        mark(*lane, { song.id(), song.toSong(deck.part(), start_), song.format().rate, kNever, deck.serial() }, finish_->begins());
         begins_.store(lane->mixed);
     } else {
         publish(*lane);

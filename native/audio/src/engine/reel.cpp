@@ -38,13 +38,16 @@ double Reel::Strand::level(int64_t place) const
     return is;
 }
 
-Reel::Reel(std::vector<Cue> row, int64_t frame, const Format &stream)
+Reel::Reel(std::vector<Cue> row, int64_t frame, const Format &stream, int64_t before)
     : channels_(stream.channels), rate_(stream.rate), row_(std::move(row)), next_(row_.begin() + 1, row_.end()),
       fed_(size_t(kMost) * channels_), other_(size_t(kMost) * channels_)
 {
     Strand first;
     first.filter = row_.front().filter;
-    first.parts.push_back({ row_.front(), 0, frame, 0 });
+    const int64_t steps = frame * first.up();
+    begins_ = std::min(before, steps / first.down());
+    first.shift = (steps - begins_ * first.down()) % first.up();
+    first.parts.push_back({ row_.front(), 0, (steps - begins_ * first.down()) / first.up(), 0 });
     strands_.push_back(std::move(first));
     settle(strands_.back());
 }
@@ -75,7 +78,7 @@ int64_t Reel::endOf(const Strand &strand) const
 // The reel's first frame at or behind the strand's frame `frame`.
 int64_t Reel::placeOf(const Strand &strand, int64_t frame) const
 {
-    return strand.begins - floorOf(-frame * strand.up(), strand.down());
+    return strand.begins - floorOf(strand.shift - frame * strand.up(), strand.down());
 }
 
 Reel::Meeting Reel::meeting()
@@ -88,7 +91,7 @@ Reel::Meeting Reel::meeting()
     const Cue &next = next_.front();
     const int64_t up = last.up(), down = last.down();
     found.end = placeOf(last, end);
-    found.nearest = last.begins + floorOf(2 * end * up + down, 2 * down);
+    found.nearest = last.begins + floorOf(2 * (end * up - last.shift) + down, 2 * down);
     // A filter is fed ahead of what has come out of it.
     const int64_t fed = last.resampler ? (kMost + last.resampler->reach()) * up / down + 1 : 0;
     if (chains()) {
@@ -157,7 +160,7 @@ void Reel::start(const Meeting &now)
 // Brings a strand to where the reel is, as if it had always played.
 void Reel::settle(Strand &strand)
 {
-    const int64_t steps = std::max<int64_t>(place_ - strand.begins, 0) * strand.down(), at = steps / strand.up();
+    const int64_t steps = strand.steps(place_), at = steps / strand.up();
     int64_t before = 0;
     if (strand.filter) {
         if (!strand.resampler)
@@ -378,9 +381,8 @@ Reel::Name Reel::nameOf(int64_t place) const
                 name.until = std::min(name.until, part.named);
                 continue;
             }
-            const int64_t steps = std::max<int64_t>(place - strand.begins, 0) * strand.down();
             deck = part.cue.deck.get();
-            name.frame = std::max<int64_t>(steps / strand.up() - part.first + part.from, 0);
+            name.frame = std::max<int64_t>(strand.steps(place) / strand.up() - part.first + part.from, 0);
         }
     if (deck) {
         name.track = deck->song()->id();
@@ -486,7 +488,7 @@ void Reel::back(int64_t place)
         strands_.pop_back();
     for (;;) {
         Strand &last = strands_.back();
-        const int64_t at = std::max<int64_t>(place - last.begins, 0) * last.down() / last.up();
+        const int64_t at = last.steps(place) / last.up();
         const bool unknown = rowOf(last.parts.back()) == row_.size();
         if (last.parts.size() > 1 && (unknown || last.parts.back().first > at))
             last.parts.pop_back();

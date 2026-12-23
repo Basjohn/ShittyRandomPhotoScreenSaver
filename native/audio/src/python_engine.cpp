@@ -163,25 +163,82 @@ PyObject *gainOf(const Gain &gain)
                          gain.asked, "given", gain.given, "limit", kLimits[size_t(gain.limit)]);
 }
 
+// The entries of a dict as the arguments of a call. False: Python has the error, which names `what` it should be.
+template <typename... Into>
+bool entriesOf(PyObject *record, const char *what, const char *kinds, const char *const *known, Into *...into)
+{
+    if (!PyDict_Check(record)) {
+        PyErr_Format(PyExc_TypeError, "%s is a dict", what);
+        return false;
+    }
+    PyObject *nothing = PyTuple_New(0);
+    const bool read = nothing && PyArg_ParseTupleAndKeywords(nothing, record, kinds, const_cast<char **>(known), into...);
+    Py_XDECREF(nothing);
+    return read;
+}
+
+// Hands `each` every item of a list, as long as it says true. False: Python has the error.
+template <typename Each>
+bool everyOf(PyObject *list, Each each)
+{
+    if (!list)
+        return true;
+    const Py_ssize_t count = PySequence_Size(list);
+    for (Py_ssize_t i = 0; i < count; ++i) {
+        PyObject *item = PySequence_GetItem(list, i);
+        const bool good = item && each(item);
+        Py_XDECREF(item);
+        if (!good)
+            return false;
+    }
+    return count >= 0;
+}
+
+bool equalizingOf(PyObject *record, Equalizing &wish)
+{
+    static const char *const known[] = { "sliders", "bands", "pregain", nullptr };
+    static const char *const ofBand[] = { "kind", "frequency", "gain", "width", nullptr };
+    static constexpr const char *kKinds[] = { "bell", "low_shelf", "high_shelf" };
+    PyObject *sliders = nullptr, *bands = nullptr, *pregain = Py_None;
+    if (!entriesOf(record, "an equalizer", "|OOO:equalizer", known, &sliders, &bands, &pregain))
+        return false;
+    const auto number = [](PyObject *value, double &is) {
+        is = PyFloat_AsDouble(value);
+        return is != -1.0 || !PyErr_Occurred();
+    };
+    if (double is = 0.0; pregain != Py_None) {
+        if (!number(pregain, is))
+            return false;
+        wish.pregain = is;
+    }
+    return everyOf(sliders, [&](PyObject *value) { return number(value, wish.sliders.emplace_back()); })
+        && everyOf(bands, [&](PyObject *value) {
+               Band &band = wish.bands.emplace_back();
+               const char *kind = nullptr;
+               return entriesOf(value, "a band", "sddd:band", ofBand, &kind, &band.frequency, &band.gain, &band.width)
+                   && meant(kind, kKinds, "band", band.kind);
+           });
+}
+
 PyObject *command(PyObject *self, PyObject *args, PyObject *names)
 {
     static const char *known[] = { "number", "kind", "track", "frame", "path", "level", "on", "device", "alone", "after", "gain",
-                                   "preamp", "join", "seconds", "press", nullptr };
+                                   "preamp", "join", "seconds", "press", "equalizer", nullptr };
     unsigned long long number = 0, track = 0, after = 0;
     long long frame = 0;
     const char *kind = nullptr, *device = "", *gain = kLevelings[0], *join = kJoins[0];
-    PyObject *path = Py_None;
+    PyObject *path = Py_None, *equalizer = Py_None;
     double level = -1.0; // refused, so that it cannot be forgotten
     int on = 0, alone = 0, press = 0;
     Wishes wishes;
-    if (!PyArg_ParseTupleAndKeywords(args, names, "Ks|KLOdpspKsdsdp:command", const_cast<char **>(known), &number, &kind, &track,
+    if (!PyArg_ParseTupleAndKeywords(args, names, "Ks|KLOdpspKsdsdpO:command", const_cast<char **>(known), &number, &kind, &track,
                                      &frame, &path, &level, &on, &device, &alone, &after, &gain, &wishes.more, &join,
-                                     &wishes.seconds, &press))
+                                     &wishes.seconds, &press, &equalizer))
         return nullptr;
     static constexpr const char *kKinds[] = { "track", "play", "pause", "seek", "stop", "volume", "mute", "output", "next", "sound" };
     Command::Kind which {};
     if (!meant(kind, kKinds, "command", which) || !meant(gain, kLevelings, "gain", wishes.leveling)
-        || !meant(join, kJoins, "join", wishes.join))
+        || !meant(join, kJoins, "join", wishes.join) || (equalizer != Py_None && !equalizingOf(equalizer, wishes.equalizer)))
         return nullptr;
     if (press && which != Command::Kind::Play) {
         PyErr_SetString(PyExc_ValueError, "a press is one on Play");
@@ -213,7 +270,7 @@ PyObject *state(PyObject *self, PyObject *)
         const State now = player.engine.state();
         const Segment here = now.where(now.clock.at(player.output->now()));
         return Py_BuildValue(
-            "{s:s,s:K,s:N,s:L,s:N,s:N,s:N,s:d,s:N,s:N,s:N,s:K,s:N,s:N,s:N,s:N,s:N,s:K,s:K,s:K,s:K,s:K,s:K,s:K,s:s,s:(KL)}", "phase",
+            "{s:s,s:K,s:N,s:L,s:N,s:N,s:N,s:d,s:N,s:N,s:N,s:K,s:N,s:N,s:N,s:N,s:N,s:K,s:K,s:K,s:K,s:K,s:K,s:K,s:s,s:(KL),s:{s:N,s:d,s:d}}", "phase",
             kPhases[size_t(now.phase)], "track", static_cast<unsigned long long>(now.track), "format", formatOf(now.format),
             "frames", static_cast<long long>(now.frames), "open", flag(now.open), "output", formatOf(now.given),
             "device", deviceOf(now.output), "volume",
@@ -225,7 +282,8 @@ PyObject *state(PyObject *self, PyObject *)
             static_cast<unsigned long long>(now.limited), "breaches",
             static_cast<unsigned long long>(now.breaches), "wakes", static_cast<unsigned long long>(now.wakes), "codec",
             now.format.rate ? kCodecs[size_t(now.codec)] : "", "at", static_cast<unsigned long long>(here.track),
-            static_cast<long long>(here.frame));
+            static_cast<long long>(here.frame), "equalizer", "on", flag(now.equalized), "highest", now.highest, "pregain",
+            now.pregain);
     });
 }
 
@@ -270,20 +328,11 @@ PyObject *close(PyObject *self, PyObject *)
 // False: Python has the error.
 bool consentOf(PyObject *record, Consent &consent)
 {
-    static const char *known[] = { "what", "most", "seconds", "alone", nullptr };
+    static const char *const known[] = { "what", "most", "seconds", "alone", nullptr };
     const char *what = nullptr;
     unsigned int seconds = 0;
     int alone = 0;
-    PyObject *nothing = PyDict_Check(record) ? PyTuple_New(0) : nullptr;
-    if (!nothing) {
-        if (!PyErr_Occurred())
-            PyErr_SetString(PyExc_TypeError, "a consent is a dict");
-        return false;
-    }
-    const int read = PyArg_ParseTupleAndKeywords(nothing, record, "sdI|p:consent", const_cast<char **>(known), &what,
-                                                 &consent.most, &seconds, &alone);
-    Py_DECREF(nothing);
-    if (!read)
+    if (!entriesOf(record, "a consent", "sdI|p:consent", known, &what, &consent.most, &seconds, &alone))
         return false;
     consent.what = what;
     consent.seconds = seconds;
@@ -353,13 +402,17 @@ void destroy(PyObject *self)
 PyMethodDef methods[] = {
     { "command", reinterpret_cast<PyCFunction>(reinterpret_cast<void (*)()>(command)), METH_VARARGS | METH_KEYWORDS,
       "command(number, kind, track=0, frame=0, path=None, level=-1, on=False, device='', alone=False, after=0, gain='off',\n"
-      "preamp=0, join='gapless', seconds=0, press=False): play, pause, stop, or\n"
+      "preamp=0, join='gapless', seconds=0, press=False, equalizer=None): play, pause, stop, or\n"
       "- track (track, path, frame). Without a path: the one with this number that follows already;\n"
       "- next (track, path, after, on): it follows the track after, in place of all that followed that before. on: the music\n"
       "  goes on from one to the other, so nothing but a gapless join will do. Without a path nothing follows;\n"
       "- seek (frame, and track if no other one is meant);\n"
       "- volume (level, 0 to 1, what every number is multiplied by), mute (on);\n"
-      "- sound (gain: off, track or album; preamp: dB on top of it; join: gapless, fade or crossfade; seconds of a fade);\n"
+      "- sound (gain: off, track or album; preamp: dB on top of it; join: gapless, fade or crossfade; seconds of a fade;\n"
+      "  equalizer: None or dict(sliders=[], bands=[], pregain=None), all of it in dB. 10, 15 or 31 sliders, from low to high.\n"
+      "  A band is dict(kind=, frequency=, gain=, width=), a bell, low_shelf or high_shelf, its width in octaves. The gain\n"
+      "  before it all is, if it is None, as much less as the curve's highest point is more). All of it holds for this and\n"
+      "  every later song, and what is left out is as here;\n"
       "- output (device, '' for wherever the system plays, and whether it is ours alone).\n"
       "The number only rises; the answer comes with the state's results. press: this play is the listener's own press on Play,\n"
       "which opens a listener's engine's way to a device. To every other engine it means nothing." },

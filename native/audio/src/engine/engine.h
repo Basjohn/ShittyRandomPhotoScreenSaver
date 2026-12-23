@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "../base/watch.h"
+#include "../sound/equalizer.h"
 #include "../sound/gain.h"
 #include "deck.h"
 #include "mixer.h"
@@ -15,12 +16,13 @@
 
 namespace srpss_audio {
 
-// How the user wants songs to be treated.
+// How the user wants the sound to be treated.
 struct Wishes {
     Leveling leveling = Leveling::Off; // whose loudness brings them to one level
     double more = 0.0;                 // dB on top of that
     Join::Kind join = Join::Kind::Gapless;
     double seconds = 0.0;              // of a fade
+    Equalizing equalizer {};
 
     bool operator==(const Wishes &) const = default;
 };
@@ -67,6 +69,8 @@ struct State {
     bool muted = false;
     Wishes wishes;
     Gain gain;           // what is done to the track's level, and why
+    bool equalized = false; // the equalizer's curve is not flat: the sound goes through it
+    double highest = 0.0, pregain = 0.0; // dB: the highest point of that curve, and the gain before it
     uint64_t next = 0;   // the track that follows, 0: none
     bool pure = false;   // every number of the last sound was the file's own: nothing was added, changed or left out
     Clock clock;
@@ -127,6 +131,7 @@ private:
     void extend(size_t at, const Deck &before);
     std::vector<Cue> row();
     Cue cue(const std::shared_ptr<Deck> &deck, bool together);
+    std::shared_ptr<const Equalizer> equalizer();
     void reap();
     void report(Result::Kind kind, uint64_t of, Reason reason = {});
     void publish();
@@ -139,7 +144,10 @@ private:
     // The control thread's own.
     std::shared_ptr<Deck> deck_;
     std::deque<Following> following_;
-    std::vector<Cue> row_; // what the mixer was given last
+    std::vector<Cue> row_; // what the mixer was given last, and through which equalizer that goes
+    std::shared_ptr<const Equalizer> through_;
+    std::shared_ptr<const Equalizer> equalizer_; // the newest curve's, for the stream it was last asked for
+    Curve curve_;
     std::vector<std::shared_ptr<const RateFilter>> filters_; // the last ones that were needed
     Wishes wishes_;
     Format format_, given_; // the stream the sound is mixed for, and what the output said when it was opened

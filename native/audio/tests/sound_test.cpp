@@ -1,7 +1,6 @@
 // What happens to the numbers between the file and the output: another rate, other speakers, the volume, the last rounding.
 // The figures the design page promises are measured here, against tones that are computed and not against another library.
 #include <bit>
-#include <chrono>
 #include <limits>
 
 #include "../src/sound/limiter.h"
@@ -387,19 +386,6 @@ TEST(muted_whole_numbers_are_digital_silence)
         CHECK(std::all_of(got.begin(), got.end(), [](uint8_t byte) { return byte == 0; }));
         player.clean();
     }
-}
-
-// The share of one core that something takes which makes so many seconds of sound, in percent, the best of three.
-template <typename Work>
-double share(double seconds, Work work)
-{
-    double best = 1e9;
-    for (int i = 0; i < 3; ++i) {
-        const auto began = std::chrono::steady_clock::now();
-        work();
-        best = std::min(best, std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count());
-    }
-    return 100.0 * best / seconds;
 }
 
 TEST(playing_takes_a_small_part_of_one_core)

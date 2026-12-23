@@ -162,6 +162,15 @@ void Engine::carryOut(Command &command)
             report(Result::Kind::Refused, command.number, unsupported("A gain is at most 24 dB, and a fade 12 seconds."));
             return;
         }
+        if (wishes.equalizer != wishes_.equalizer) {
+            Curve drawn;
+            if (Reason reason = drawn.draw(wishes.equalizer); reason.failed()) {
+                report(Result::Kind::Refused, command.number, std::move(reason));
+                return;
+            }
+            curve_ = std::move(drawn);
+            equalizer_.reset();
+        }
         wishes_ = wishes;
     } else if (command.kind == Kind::Track) {
         if (command.opener) {
@@ -398,6 +407,16 @@ Cue Engine::cue(const std::shared_ptr<Deck> &deck, bool together)
              together ? Join {} : Join { wishes_.join, wishes_.seconds } };
 }
 
+// The curve's filters for the stream. None: it is flat, and the sound does not go through anything.
+std::shared_ptr<const Equalizer> Engine::equalizer()
+{
+    if (curve_.flat())
+        return nullptr;
+    if (!equalizer_ || equalizer_->rate != format_.rate)
+        equalizer_ = std::make_shared<const Equalizer>(curve_, format_.rate);
+    return equalizer_;
+}
+
 // The track that is heard and those behind it that are there and can use the same stream. The next one is opened when it
 // is time. A song stays in the stream it has begun with, whatever its parts are.
 std::vector<Cue> Engine::row()
@@ -495,7 +514,7 @@ void Engine::reconcile()
         if (sounding_ && hush()) {
             render_.clear();
             row_.clear();
-            mixer_.plan({ {}, 0, true, {} });
+            mixer_.plan({ {}, nullptr, 0, true, {} });
             sounding_ = false;
         }
         return;
@@ -520,7 +539,8 @@ void Engine::reconcile()
         const int64_t frames = deck_->frames();
         const int64_t from = std::clamp<int64_t>(deck_->song()->toPart(deck_->part(), from_), 0, frames < 0 ? kNever : frames);
         row_ = row();
-        plan_ = mixer_.plan({ row_, from, renew, format_ });
+        through_ = equalizer();
+        plan_ = mixer_.plan({ row_, through_, from, renew, format_ });
         sounding_ = true;
         planDue_ = atEnd_ = false;
     } else if (!atEnd_ && render_.over() == plan_) {
@@ -534,9 +554,12 @@ void Engine::reconcile()
         }
         atEnd_ = true;
     } else if (!atEnd_) {
-        if (std::vector<Cue> now = row(); now != row_) {
+        std::vector<Cue> now = row();
+        std::shared_ptr<const Equalizer> through = equalizer();
+        if (now != row_ || through != through_) {
             row_ = std::move(now);
-            mixer_.change(row_);
+            through_ = std::move(through);
+            mixer_.change(row_, through_);
         }
     }
     if (!open_) {
@@ -606,6 +629,9 @@ void Engine::publish()
     state_.volume = volume_;
     state_.muted = muted_;
     state_.wishes = wishes_;
+    state_.equalized = !curve_.flat();
+    state_.highest = curve_.highest();
+    state_.pregain = curve_.pregain();
     if (isOpen || phase == State::Phase::Empty || phase == State::Phase::Opening) // else the part that is heard is only on its way
         state_.gain = gain;
     state_.next = next == following_.end() ? 0 : next->song->id();

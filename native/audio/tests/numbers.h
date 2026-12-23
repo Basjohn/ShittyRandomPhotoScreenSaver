@@ -1,6 +1,7 @@
 #pragma once
 
 #include <bit>
+#include <chrono>
 #include <cmath>
 #include <complex>
 #include <sstream>
@@ -94,6 +95,19 @@ inline double addedToTone(const Numbers &sound, size_t first, double frequency, 
     for (size_t i = 1; i < n / 2; ++i)
         (std::abs(double(i) * rate / double(n) - frequency) > apart ? far_ : near_) += std::norm(values[i]);
     return 10.0 * std::log10(std::max(far_, 1e-30) / near_);
+}
+
+// The share of one core that something takes which makes so many seconds of sound, in percent, the best of three.
+template <typename Work>
+double share(double seconds, Work work)
+{
+    double best = 1e9;
+    for (int i = 0; i < 3; ++i) {
+        const auto began = std::chrono::steady_clock::now();
+        work();
+        best = std::min(best, std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count());
+    }
+    return 100.0 * best / seconds;
 }
 
 inline Bytes floatWav(uint32_t rate, uint32_t channels, const std::vector<float> &samples)

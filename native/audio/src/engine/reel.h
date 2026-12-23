@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <memory>
 #include <vector>
 
@@ -42,8 +43,10 @@ struct Cue {
 // count from 0. Used by the mixer's thread alone.
 class Reel {
 public:
-    // The first track of the row from its frame `frame` on, then the others.
-    Reel(std::vector<Cue> row, int64_t frame, const Format &stream);
+    // The first track of the row from its frame `frame` on, then the others. In front of that frame come `before` more of the
+    // reel's own, or as many as the track has there.
+    Reel(std::vector<Cue> row, int64_t frame, const Format &stream, int64_t before = 0);
+    int64_t begins() const { return begins_; } // where that frame lies
 
     // What came out: frames with one Take::depth(). No frames: nothing has come yet, or it is over.
     struct Piece {
@@ -83,6 +86,7 @@ private:
         std::unique_ptr<Resampler> resampler; // null: its numbers pass as they are
         std::vector<Part> parts;
         int64_t begins = 0;       // the reel's frame that its frame 0 falls on
+        int64_t shift = 0;        // or this many up()ths of a frame before it
         size_t part = 0;          // which is read
         int64_t read = 0;         // the next frame that is read
         int64_t ends = -1;        // where the last part has ended
@@ -92,6 +96,8 @@ private:
 
         int64_t up() const { return filter ? filter->up : 1; }
         int64_t down() const { return filter ? filter->down : 1; }
+        // Where in it the reel's frame `place` lies, in up()ths of a frame.
+        int64_t steps(int64_t place) const { return std::max<int64_t>(place - begins, 0) * down() + shift; }
         int64_t lowest() const { return parts.front().first - parts.front().from; } // before it there is only silence
         bool empty() const { return ends >= 0 && (!resampler || (resampler->finished() && resampler->ready() == 0)); }
         double level(int64_t place) const;
@@ -123,6 +129,7 @@ private:
     std::vector<Cue> row_;           // the newest
     std::vector<Cue> next_;          // those of it that have not begun
     std::vector<Strand> strands_;    // in the order of their beginning. What is over stays for a second
+    int64_t begins_ = 0;
     int64_t place_ = 0;              // the next frame
     int64_t until_ = kNever;         // the next one at which something begins
     std::vector<double> taken_, fed_, other_;

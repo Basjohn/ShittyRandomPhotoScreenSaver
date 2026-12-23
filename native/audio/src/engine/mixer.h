@@ -14,6 +14,7 @@ namespace srpss_audio {
 // What is to be heard from now on.
 struct Plan {
     std::vector<Cue> row;  // the tracks one behind the other. None: nothing
+    std::shared_ptr<const Equalizer> equalizer; // they go through this one. Null: nothing is changed
     int64_t frame = 0;     // of the first one
     bool renew = false;    // another stream: the render thread is parked and has let go of every take
     Format stream;         // the one they are for
@@ -33,9 +34,10 @@ public:
     uint32_t ready() const { return ready_.load(); } // the plan whose take is there, 0: it has to be made again
     int64_t begins() const { return begins_.load(); } // the frame of the sound at which that plan is first heard
 
-    // What follows the track that is heard, how it is joined to it, or how loud they are has changed. The row begins with
-    // that track.
-    void change(std::vector<Cue> row);
+    // What follows the track that is heard, how it is joined to it, how loud they are, or the equalizer has changed. The row
+    // begins with that track. However many changes come one after the other, each take is heard before the next one is
+    // made: the sound follows a hand that moves, and never waits for it to rest.
+    void change(std::vector<Cue> row, std::shared_ptr<const Equalizer> equalizer);
     uint64_t heard() const { return heard_.load(); } // the deck of the newest plan that is given out now, 0: none yet
     bool low() const { return low_.load(); }         // less than half a minute of the newest row is left
 
@@ -89,6 +91,7 @@ private:
     Format format_;
     int64_t capacity_ = 0;
     std::vector<Cue> cues_; // the newest row
+    std::shared_ptr<const Equalizer> equalizer_;
     std::unique_ptr<Finish> finish_; // for one stream
     std::vector<std::unique_ptr<Lane>> lanes_;
     Lane *live_ = nullptr, *next_ = nullptr; // what is heard, and what is offered
@@ -105,7 +108,8 @@ private:
     Mutex mutex_; // guards what follows
     Plan plan_;
     uint32_t planned_ = 0;
-    std::vector<Cue> row_; // a change nobody has taken yet
+    std::vector<Cue> row_; // a change nobody has taken yet, and its equalizer
+    std::shared_ptr<const Equalizer> filters_;
     bool changed_ = false;
     std::vector<Segment> segments_;
 

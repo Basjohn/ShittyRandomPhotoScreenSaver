@@ -198,6 +198,42 @@ def too_loud(core, folder: Path) -> bool:
             and rate // 2 <= state["limited"] <= rate // 2 + 480)
 
 
+def equalized(core, folder: Path) -> bool:
+    """A tone at 1 kHz comes out as the curve and the gain before it say. Without a curve it is the file's own again, and
+    what is no curve is refused with a sentence."""
+    rate, file = 48000, folder / "audio_check_equalized.wav"
+    tone = array.array("h", (round(8000 * math.sin(i * math.tau / 48)) for i in range(4 * rate)))
+    with wave.open(str(file), "wb") as song:
+        song.setnchannels(1)
+        song.setsampwidth(2)
+        song.setframerate(rate)
+        song.writeframes(tone.tobytes())
+    curve = {"sliders": [0, 0, 0, 0, 0, 6, 0, 0, 0, 0], "bands": [{"kind": "low_shelf", "frequency": 40, "gain": 12, "width": 2}],
+             "pregain": -9}
+    engine = core.module.Engine()
+    try:
+        engine.command(1, "sound", equalizer=curve)
+        engine.command(2, "track", track=4, path=str(file))
+        engine.command(3, "play")
+        engine.advance(rate // 2)
+        raised, is_ = array.array("h", engine.advance(rate // 2)), engine.state()
+        engine.command(4, "sound")
+        engine.advance(rate // 2)
+        own, flat = engine.advance(rate // 2), engine.state()
+        engine.command(5, "sound", equalizer={"bands": [{"kind": "bell", "frequency": 100, "gain": math.nan, "width": 1}]})
+        engine.advance(480)
+        answer = engine.state()["results"][-1]
+    finally:
+        engine.close()
+        file.unlink()
+    level = 20 * math.log10(max(raised) / 8000)
+    return (abs(level + 3) < 0.01 and is_["equalizer"]["on"] and is_["equalizer"]["pregain"] == -9
+            and abs(is_["equalizer"]["highest"] - 12) < 0.5 and not is_["pure"]
+            and own == tone[3 * rate // 2:2 * rate].tobytes() and flat["pure"]
+            and flat["equalizer"] == dict(on=False, highest=0.0, pregain=0.0)
+            and (answer["kind"], answer["of"]) == ("refused", 5) and answer["reason"].startswith("A band lies between"))
+
+
 def nowhere_else(core) -> bool:
     """In memory there is no device to choose."""
     engine = core.module.Engine()
@@ -281,6 +317,7 @@ def check(module_dir: Path, folder: Path, name: str) -> dict:
     checks["another rate, half as loud, then mute"] = shared(core, folder)
     checks.update(followed(core, folder))
     checks["nothing passes full scale"] = too_loud(core, folder)
+    checks["the sound follows the equalizer's curve"] = equalized(core, folder)
     checks["in memory there is no device to choose"] = nowhere_else(core)
     if name == loader.MODULE_NAME:
         checks["nobody's press opens a device"] = no_listener(core)
