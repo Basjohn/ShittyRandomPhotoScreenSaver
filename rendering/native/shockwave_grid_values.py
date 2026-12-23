@@ -40,7 +40,7 @@ _REACTION_STATE = frozenset({"uReaction", "uReactionBands", "uReactionPhase", "u
 STATE_MEMBERS: dict[str, frozenset] = {
     "basin": _POSE | _CELESTIAL_TIME | _REACTION_STATE | {
         "uIdle", "uBarCount", "uBars", "uScroll", "uGlintLight", "uWaterReact", "uTime",
-        "uTraceCount", "uTraceHeads", "uTraceDepths", "uSwell", "uSwellRings"},
+        "uTraceCount", "uTraceHeads", "uTraceDepths", "uSwell", "uSwellRings", "uRayLight", "uRayFan", "uRayColour"},
     "skyline": _POSE | _REACTION_STATE | {"uMidband"},
     "sky": _POSE | _CELESTIAL_TIME | {"uMidband", "uBeatPulse", "uBeatStarCount", "uBeatStarCells"},
 }
@@ -331,6 +331,7 @@ def _all_values(logical: Any, geometry: dict, terms: dict | None = None) -> dict
             if name not in members:
                 del values[name]
     terms["body"] = (tuple(body_position), float(body_size))
+    basin.update(moonlight(parameters, terms, geometry, float(state.animation_time)))
     return out
 
 
@@ -375,15 +376,43 @@ def _shaft(parameters, terms: dict, geometry: dict, animation_time: float) -> di
     across = max(math.hypot(toward[0] - px, toward[1] - py), 1e-6)
     lit = ((toward[0] - px) / across, (py - toward[1]) / across)
     if lean > 0.0:
-        # An eclipse's rays come from its lit limb, not from the middle of its dark face.
-        off, radius = math.hypot(lit[0], 1.0), _body_radius(terms) * vh
-        px += radius * (ECLIPSE_LIGHT[0] * lit[0] - ECLIPSE_LIGHT[1] * lit[0] / off)
-        py -= radius * (ECLIPSE_LIGHT[0] * lit[1] + ECLIPSE_LIGHT[1] / off)
+        aside, below = _eclipse_light(lit, _body_radius(terms) * vh)
+        px, py = px + aside, py - below
     beams = float(parameter(parameters, "shockwave_grid_sun_rays_beams"))
     return {"shaft_on": 1, "rays_u_light": (float(px / width), float(1.0 - py / height)),
             "u_shaft_colour": tuple(float(v) for v in light.colour),
             "rays_u_fan": (*lit, lean, _body_radius(terms)),
             "rays_u_beams": (beams, SHAFT_DRIFT * float(animation_time) if beams > 0.0 else 0.0, float(height / vh))}
+
+
+def _eclipse_light(lit: tuple[float, float], radius: float) -> tuple[float, float]:
+    """Where an eclipse's rays run out from, from its middle (right, down): its lit limb, not its dark face."""
+    off = math.hypot(lit[0], 1.0)
+    return (radius * (ECLIPSE_LIGHT[0] * lit[0] - ECLIPSE_LIGHT[1] * lit[0] / off),
+            radius * (ECLIPSE_LIGHT[0] * lit[1] + ECLIPSE_LIGHT[1] / off))
+
+
+def moonlight(parameters, terms: dict, geometry: dict, animation_time: float) -> dict[str, tuple[float, ...]]:
+    """An eclipse's rays for the ground that catches them (``basinMoonlight``): the light's place in the picture (right and
+    down from its upper left corner, in its heights), how far its beams have come and gone and the picture's height in
+    pixels; the fan (``rays_u_fan``'s); the rays' colour. All zero while there are none, and for any other body."""
+    from rendering.quick.visualizer.implementations import shockwave_grid as ng
+
+    lean, way = _lit_way(parameters)
+    light = ng._shaft_light(parameters, terms["view"], terms["body"][0]) if lean > 0.0 and ng._rays_admitted(parameters) else None
+    if light is None:
+        return {"uRayLight": (0.0,) * 4, "uRayFan": (0.0,) * 4, "uRayColour": (0.0,) * 3}
+    x, y, _width, height = geometry["field"]
+    radius = _body_radius(terms)
+    aside, below = _eclipse_light(way, radius)
+    return {"uRayLight": ((light.item_point[0] - x) / height + aside, (light.item_point[1] - y) / height + below,
+                          SHAFT_DRIFT * animation_time, float(geometry["size"][1])),
+            "uRayFan": (*way, lean, radius), "uRayColour": tuple(float(v) for v in light.colour)}
+
+
+def eclipsed(parameters) -> bool:
+    """Whether the body is an eclipsed Moon."""
+    return _lit_way(parameters)[0] > 0.0
 
 
 def _lit_way(parameters) -> tuple[float, tuple[float, float]]:

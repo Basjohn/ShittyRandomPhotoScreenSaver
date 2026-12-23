@@ -26,7 +26,7 @@ SWELL_STEEP = (0.066, 0.042)
 #: How fast a wave of length 1 runs (scene heights a second); a longer one by the root of its length.
 SWELL_PACE = 0.42
 #: A ring: its crest's length, how high it stands for the strongest hit, how fast it runs, how far its group trails.
-SWELL_RING = (0.10, 0.0085, 0.50, 0.12)
+SWELL_RING = (0.12, 0.0150, 0.50, 0.12)
 
 _TRAINS = ", ".join(f"vec4({2.0 * math.pi / length:.5f}, {SWELL_STEEP[index >= SWELL_LONG] * length:.5f}, {math.sin(way):.5f}, "
                     f"{math.cos(way):.5f})" for index, (length, way, _group) in enumerate(SWELL_TRAINS))
@@ -40,9 +40,10 @@ uniform vec4 uSwellRings[{SWELL_RINGS}];                // x, z, seconds since t
 const vec4 SWELL_TRAIN[{len(SWELL_TRAINS)}] = vec4[{len(SWELL_TRAINS)}]({_TRAINS});   // waves in 2 pi, height, way
 const vec3 SWELL_GROUP[{len(SWELL_TRAINS)}] = vec3[{len(SWELL_TRAINS)}]({_GROUPS});
 // What stands at p: xyz the running waves' height and how it rises along x and z, w how much of a crest is here (0 to
-// about 1); ring: the same of the hits' rings. finest: what a pixel spans here; waves near that size lie flat.
-vec4 basinSwell(vec2 p, float finest, float time, out vec4 ring) {{
-    vec4 sum = ring = vec4(0.0);
+// about 1); ring: the height and rise of the hits' rings. finest: what a pixel spans here; waves near that size lie flat.
+vec4 basinSwell(vec2 p, float finest, float time, out vec3 ring) {{
+    vec4 sum = vec4(0.0);
+    ring = vec3(0.0);
     if (uSwell.w <= 0.0) return sum;
     for (int i = 0; i < {len(SWELL_TRAINS)}; ++i) {{
         vec4 train = SWELL_TRAIN[i];
@@ -67,19 +68,21 @@ vec4 basinSwell(vec2 p, float finest, float time, out vec4 ring) {{
         float far = length(from), run = {SWELL_RING[2]} * hit.z + 0.02;
         float off = (far - run) / {SWELL_RING[3]};
         if (abs(off) > 2.4) continue;
-        float sharp = off > 0.0 ? 5.0 : 1.0;                                       // its first crest leads; the rest trail
+        // Its first crest leads, the steeper the harder the hit; the rest trail.
+        float sharp = off > 0.0 ? mix(2.6, 8.0, hit.w) : 1.0;
         float k = {2.0 * math.pi / SWELL_RING[0]:.5f}, seen = 1.0 - smoothstep(0.9, 2.2, k * finest);
         float left = clamp(1.0 - hit.z / {SWELL_RING_LIFE}, 0.0, 1.0);
-        float high = {SWELL_RING[1]} * hit.w * seen * smoothstep(0.0, 0.10, hit.z) * left / sqrt(1.0 + 1.4 * run);
+        // A soft hit is a ripple, a hard one a wall; and no ring stands equally high all round.
+        vec2 out_ = from / max(far, 1e-4);
+        float uneven = 0.74 + 0.30 * sin(4.3 * out_.x + 2.9 * out_.y + 37.0 * hit.x) + 0.20 * sin(7.1 * out_.y - 6.3 * out_.x + 53.0 * hit.y);
+        float high = {SWELL_RING[1]} * hit.w * sqrt(hit.w) * uneven * seen * smoothstep(0.0, 0.10, hit.z) * left / sqrt(1.0 + 1.4 * run);
         float hull = exp(-sharp * off * off), turn = k * (far - run);
         ring.x += high * hull * cos(turn);
-        ring.yz += high * hull * (-k * sin(turn) - 2.0 * sharp * off / {SWELL_RING[3]} * cos(turn)) * from / max(far, 1e-4);
-        float edge = high / {SWELL_RING[1]}, ridge = max(cos(turn), 0.0);
-        ring.w += edge * sqrt(edge) * hull * pow(ridge, 5.0);       // its light: a line on the crest
+        ring.yz += high * hull * (-k * sin(turn) - 2.0 * sharp * off / {SWELL_RING[3]} * cos(turn)) * out_;
     }}
     return sum;
 }}
-float basinSwellHeight(vec2 p, float time) {{ vec4 ring, sea = basinSwell(p, 0.0, time, ring); return sea.x + ring.x; }}
+float basinSwellHeight(vec2 p, float time) {{ vec3 ring; vec4 sea = basinSwell(p, 0.0, time, ring); return sea.x + ring.x; }}
 """
 
 __all__ = ["SWELL_GLSL", "SWELL_RINGS", "SWELL_RING_APART", "SWELL_RING_LIFE", "SWELL_TRAINS"]

@@ -305,7 +305,7 @@ def _rays_files() -> dict[str, str]:
             # A dark body before the light is below -1 there, by the light behind it (``basinShaftSource``): its rays
             # start behind it, and none falls on its face.
             rays_pack_name("rays_down"): _replaced(_DOWNSAMPLE_FRAGMENT, "texture(uSource, vUv).r",
-                                                   "max(texture(uSource, vUv).r, -1.0 - texture(uSource, vUv).r)"),
+                                                   "max(max(texture(uSource, vUv).r, -1.0 - texture(uSource, vUv).r), 0.0)"),
             rays_pack_name("rays_wide"): _instanced(_renamed(_GATHER_FRAGMENT, RAYS_PROGRAM, "the shafts' gather"),
                                                     RAYS_PROGRAM),
             rays_pack_name("rays_fine"): _instanced(_renamed(NEON_RAYS_FRAGMENT, RAYS_PROGRAM, "the shafts' fine gather "

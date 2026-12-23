@@ -55,7 +55,7 @@ EVENTS = (("ShockwaveEvents", "events"),)
 #: What the struck water and the rain over it read (``neon_rain``): of the record, and of the settings.
 FIELD_FIELDS = ("field_steps", *(f"field_slot_{slot}" for slot in range(SLOTS)), "u_field_rain", "u_field_hits")
 FIELD_SETTINGS = ("u_field_grid", "u_field_wave", "u_field_seed", "rain_look")
-_VARIANT_FIELDS = ("samples", "glow", "sky", "sun", "rays", "marks", "lines", "reflection", "grown", "rain")
+_VARIANT_FIELDS = ("samples", "glow", "sky", "sun", "rays", "marks", "lines", "reflection", "grown", "rain", "eclipse")
 #: The scene's samples whatever the tier asks for, while ``single_sampled`` holds (None: the tier's).
 _SAMPLES_HELD: int | None = None
 
@@ -77,7 +77,9 @@ def single_sampled():
 
 def variant_of_parameters(parameters) -> tuple:
     """The program variant of the Settings: (samples, Glow above 0, Sky on, Sun on, the rays admitted, a marks style,
-    Water Lines above 0, Reflection above 0, a grown grid, Rain above 0). The samples are one while ``single_sampled`` holds."""
+    Water Lines above 0, Reflection above 0, a grown grid, Rain above 0, an eclipsed Moon). The samples are one while
+    ``single_sampled`` holds."""
+    from rendering.native.shockwave_grid_values import eclipsed
     from rendering.quick.visualizer.implementation_values import parameter
     from rendering.quick.visualizer.implementations import shockwave_grid as ng
 
@@ -89,7 +91,7 @@ def variant_of_parameters(parameters) -> tuple:
             bool(ng._wire_display(parameters) & 2), bool(ng.water_lines_amount(parameters) > 0.0),
             bool(float(parameter(parameters, "shockwave_grid_water_reflection")) > 0.0),
             parameter(parameters, "shockwave_grid_terrain").get("delta") is not None,
-            bool(float(parameter(parameters, "shockwave_grid_rain")) > 0.0))
+            bool(float(parameter(parameters, "shockwave_grid_rain")) > 0.0), eclipsed(parameters))
 
 
 def variant_of(snapshot: Any) -> tuple:
@@ -281,7 +283,8 @@ def program(variant: tuple) -> dict:
     if glow:
         colour += (TargetAttachment("emission", "rgba16f"),)
     if rays:
-        colour += (TargetAttachment("shafts", "r16f"),)
+        # An eclipse's ground draws what falls on it itself (``basinMoonlight``): under it the last gather gives nothing.
+        colour += (TargetAttachment("shafts", "r16f", clear=(-1.0 if v["eclipse"] else 0.0, 0.0, 0.0, 0.0)),)
     targets = [ModeTarget(SCENE, colour, depth=True, samples=int(v["samples"]))]
     if rays:
         targets += [ModeTarget(name, (TargetAttachment("colour", "r16f"),), size=(1, 1), allocation="exact")
