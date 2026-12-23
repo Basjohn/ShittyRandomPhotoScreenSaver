@@ -249,9 +249,11 @@ FROST_MEMBERS = ("vec4 ice_now;", "vec4 frost_share;", "vec4 frost_side;", "vec4
 
 FROST_GLSL = _PLACE_GLSL + "".join(f"layout(binding = {binding}) uniform sampler2D {sampler};\n" for sampler, binding in FROST_SAMPLERS.values()) + f"const float FROST_TEXELS = {MAP_SIDE / 2.52:.1f};      // the finest map's texels in a radian of glass\n" + """
 // How strongly the rime takes the sun and the water's light, how bright its crystals and how thick its mat are, and the threads of light.
-const float RIME_SUN = 2.1, RIME_SKY = 1.15, RIME_LINE = 1.3, RIME_THICK = 1.0, RIME_THREADS = 2.6;
+const float RIME_SUN = 2.1, RIME_SKY = 1.15, RIME_LINE = 1.3, RIME_THICK = 1.0, RIME_THREADS = 2.8;
 // What thin rime is where no light gathers in it: the blue of the water it lets through.
 const vec3 RIME_HOLLOW = vec3(0.34, 0.56, 0.74);
+// The blue ice scatters, whatever the water's own colour is.
+const vec3 RIME_BLUE = vec3(0.43, 1.03, 1.64), RIME_PALE = vec3(0.72, 1.03, 1.24);
 float frostChance(float seed, float n) { return skyLattice2(ivec2(int(seed * 8192.0 + 0.5), int(n)), 347u); }
 float seamOf(float held) { return held * held * SEAM_RANGE - SEAM_FROM; }
 // A bubble's own turn of the map.
@@ -273,7 +275,8 @@ FrostOwn frostSettle(float seed) {
     own.side = normalize(frost_side.xyz + 0.8 * lean);
     // From all but clear to frozen all round, whatever the music's level is; none at 0, all of it at 1.
     float level = clamp(mix(frost_share.x, frost_share.y, ice_now.x), 0.0, 1.0), unlike = frost_share.z * (frostChance(seed, 7.0) - 0.5) * 3.2 * level * (1.0 - level);
-    own.cut = 1.35 - 2.80 * clamp(level + unlike, 0.0, 1.0);
+    float frozen = clamp(level + unlike, 0.0, 1.0), bare = 1.0 - frozen;
+    own.cut = 1.35 - 2.80 * frozen + 0.50 * pow(bare, 8.0);       // at 0 even the farthest the uneven edge reaches is short of the glass
     own.plates = step(0.76, frostChance(seed, 8.0));
     return own;
 }
@@ -290,10 +293,12 @@ void frostTexels(vec3 m, float level, out vec4 crystals, out vec4 rime) {
         if (level <= 0.0) return;
         crystals = mix(crystals, textureLod(uFrostCrystalsMid, at, 0.0), level);
         rime = mix(rime, textureLod(uFrostRimeMid, at, 0.0), level);
+        rime.r = clamp(0.5 + (rime.r - 0.5) * (1.0 + 0.7 * level), 0.0, 1.0);        // what a smaller copy has evened out
         return;
     }
     crystals = mix(textureLod(uFrostCrystalsMid, at, 0.0), textureLod(uFrostCrystalsFar, at, 0.0), min(level - 1.0, 1.0));
     rime = mix(textureLod(uFrostRimeMid, at, 0.0), textureLod(uFrostRimeFar, at, 0.0), min(level - 1.0, 1.0));
+    rime.r = clamp(0.5 + (rime.r - 0.5) * (0.7 + level), 0.0, 1.0);
 }
 // The rime at a place: (how much it hides, how high it stands, the lines in it, how white it is). ``reach``: how frozen the glass is
 // at it and at its star's middle, and whether that star still stands where the mat has closed round it.
@@ -313,17 +318,18 @@ vec4 frostShape(FrostOwn own, vec4 crystals, vec4 rime, vec4 reach, float foot) 
     float grown = here + 0.40 * (rime.g - 0.5) + mix(0.20, 0.60, far_) * (rime.r - 0.5), mat_ = smoothstep(-0.02, mix(0.52, 0.26, far_), grown);
     float brow = smoothstep(0.02, 0.16, grown) * (1.0 - smoothstep(0.16, 0.50, grown));
     star *= 0.30 + 0.70 * smoothstep(0.0, 0.45, mat_);                    // none lies loose on clear glass
+    star *= 1.0 - 0.80 * far_ * smoothstep(0.20, 0.55, there);            // far off a star within the mat is a speck: the mat's fibres are what is seen
     veil = mix(veil, 0.70 + 0.30 * veil, 0.60 * far_ * smoothstep(0.10, 0.60, here));     // farther off it closes over its hollows
     float dense = clamp(0.03 + 0.12 * smoothstep(0.0, 1.0, here) + 0.26 * smoothstep(1.0, 2.2, here) + 0.80 * veil + 0.38 * brow, 0.0, 0.97) * (0.62 + 0.66 * rime.r) * RIME_THICK;
     float lines = 1.0 - (1.0 - star) * (1.0 - curl), height = max(mat_ * (0.10 + 0.45 * rime.r + 0.30 * veil + 0.20 * brow), 0.40 * mat_ * rime.r + 0.75 * lines);
-    return vec4(1.0 - (1.0 - mat_ * min(dense, 1.0)) * (1.0 - lines), height, lines, clamp(0.12 + 0.80 * veil * (0.40 + 0.95 * rime.r) + 0.50 * brow, 0.0, 1.0));
+    return vec4(1.0 - (1.0 - mat_ * min(dense, 1.0)) * (1.0 - lines), height, lines, clamp(0.08 + 0.80 * veil * (0.25 + 1.20 * rime.r) + mix(0.50, 0.85, far_) * brow, 0.0, 1.0));
 }
 // Clear ice in plates: a thin haze, the seams between them white, each plate folded a little toward its seams.
 vec4 platesShape(vec4 rime, float here, float foot) {
-    float seam = max(seamOf(rime.a), 0.0), soft = max(foot, 0.0012), grown = smoothstep(0.0, 0.5, here + 0.4 * (rime.g - 0.5));
-    float line = exp(-seam * seam / (0.0022 * 0.0022 + 0.6 * soft * soft)) * smoothstep(0.58, 0.94, rime.g + 0.34 * rime.r);
+    float held = seamOf(rime.a), seam = max(held, -0.35 * held), soft = max(foot, 0.0012), grown = smoothstep(0.0, 0.5, here + 0.4 * (rime.g - 0.5));
+    float line = exp(-seam * seam / (0.0014 * 0.0014 + 0.35 * soft * soft)) * smoothstep(0.74, 1.12, rime.g + 0.48 * rime.r);
     float haze = 0.14 + 0.62 * smoothstep(0.32, 0.72, rime.g) * (0.5 + 0.6 * rime.r) + 0.14 * exp(-seam / 0.034);
-    return vec4(grown * (1.0 - (1.0 - haze) * (1.0 - 0.62 * line)), 0.9 * min(seam / 0.05, 1.0) + 0.15 * rime.r + 0.4 * line, line * grown, clamp(0.15 + haze + line, 0.0, 1.0));
+    return vec4(grown * (1.0 - (1.0 - haze) * (1.0 - 0.50 * line)), 0.45 * min(seam / 0.05, 1.0) + 0.25 * rime.r + 0.3 * line, line * grown, clamp(0.15 + haze + line, 0.0, 1.0));
 }
 vec4 frostAt(FrostOwn own, vec3 m, float level, vec4 reach, float foot) {
     vec4 crystals, rime;
@@ -352,26 +358,33 @@ float frostThread(vec3 m, float level) {
     return seamOf(level < 1.0 ? mix(textureLod(uFrostRime, at, 0.0).a, textureLod(uFrostRimeMid, at, 0.0).a, level)
                               : mix(textureLod(uFrostRimeMid, at, 0.0).a, textureLod(uFrostRimeFar, at, 0.0).a, min(level - 1.0, 1.0)));
 }
-// The light the glass and its ice gather on the far wall, across from where it comes in: threads that meet in bright knots, their
-// edges parted into colours. They wander slowly and never go out.
+// The light the glass and its ice gather on the far wall, across from where it comes in: a crescent of fine threads that meet in
+// bright knots, their edges parted into colours; a few faint ones reach out of it. They wander slowly and never go out.
 vec3 iceThreads(FrostOwn own, vec3 world, vec3 farNormal, vec3 toLight, vec3 sun, vec3 water, float level, float foot, float pixels) {
-    float falls = smoothstep(-0.45, 0.70, -dot(farNormal, toLight)) * smoothstep(24.0, 70.0, pixels);
+    float across = -dot(farNormal, toLight), falls = smoothstep(-0.30, 0.75, across) * smoothstep(24.0, 70.0, pixels);
     if (falls <= 0.0) return vec3(0.0);
     float slow = 0.06 * ice_now.z;
-    vec3 m = own.turn * world, wander = vec3(sin(slow * 2.1 + own.salt), sin(slow * 1.7 + 1.3 * own.salt), cos(slow * 1.9 + own.salt));
-    m = normalize(m + 0.35 * wander);
-    vec3 part = normalize(cross(m, vec3(0.62, 0.35, 0.70))) * max(0.0036, 1.1 * foot);
-    vec3 away = vec3(frostThread(normalize(m - part), level), frostThread(m, level), frostThread(normalize(m + part), level));
-    // Fine where a thread is bright, wide and faint about it; here and there one all but fails.
-    float thin = max(0.0032, foot), some = skyNoise3(m * 3.3 + 0.5 * wander + own.salt, 341u), knot = smoothstep(0.0008, -0.0070, away.g);
-    float strong = 0.10 + 1.10 * smoothstep(0.34, 0.70, some), bright = max(sun.r, max(sun.g, sun.b));
-    vec3 over = max(away, vec3(0.0)), core = exp(-over * over / (thin * thin)) * min(0.0046 / thin, 1.0), halo = exp(-over / 0.020);
-    // In the water's colour along a thread, white where threads meet.
+    vec3 wander = vec3(sin(slow * 2.1 + own.salt), sin(slow * 1.7 + 1.3 * own.salt), cos(slow * 1.9 + own.salt));
+    // A lens draws its threads together where it gathers the light: the net is finer there, and pulled long toward its rim.
+    vec3 axis = -(uViewToWorld * toLight), m = world - axis * dot(world, axis);
+    m = own.turn * normalize(world + 1.15 * m);
+    m = normalize(m + 0.35 * wander + 0.055 * sin(m.yzx * 7.0 + 2.0 * wander.zxy + own.salt) + 0.020 * sin(m.zxy * 19.0 - 3.0 * wander + own.salt));
+    float wide = 1.05 * foot, coarse = min(level + 0.4, 2.0);
+    vec3 part = normalize(cross(m, vec3(0.62, 0.35, 0.70))) * max(0.0042, 1.1 * wide);
+    vec3 away = vec3(frostThread(normalize(m - part), coarse), frostThread(m, coarse), frostThread(normalize(m + part), coarse));
+    float thin = max(0.0030, wide), some = skyNoise3(m * 3.3 + 0.5 * wander + own.salt, 341u), beads = skyNoise3(m * 15.0 + own.salt, 343u);
+    float knot = smoothstep(-0.0010, -0.0085, away.g), gathers = smoothstep(0.26, 0.78, across) * smoothstep(0.24, 0.60, some + 0.16 * across);
+    float strong = (0.05 + 0.40 * smoothstep(0.40, 0.75, some) + 1.05 * gathers) * (0.45 + 1.10 * beads * beads), bright = max(sun.r, max(sun.g, sun.b));
+    vec3 over = max(away, vec3(0.0)), core = exp(-over * over / (thin * thin)) * min(0.0062 / thin, 1.0);
+    float halo = exp(-over.g / 0.016);
+    // In the water's colour along a thread, white where threads meet and where the crescent is brightest.
     vec3 cyan = water / max(max(water.r, max(water.g, water.b)), 1e-3);
     // A fainter net crosses it, moving against it.
-    float second = frostThread(normalize(m.yzx + vec3(0.2, -0.3, 0.1) - 0.5 * wander.zxy), level), faint = (exp(-second * second / (thin * thin)) + 0.10 * exp(-max(second, 0.0) / 0.018)) * smoothstep(-0.0065, 0.0, second);
-    return RIME_THREADS * falls * (strong * ((mix(cyan, vec3(1.0), 0.14) * bright * 0.66 + sun * (0.06 + 1.6 * knot)) * core + cyan * bright * halo.g * (0.09 + 0.24 * knot) + water * 0.07)
-                                   + cyan * bright * 0.20 * faint * (0.25 + smoothstep(0.66, 0.36, some)) * min(0.0046 / thin, 1.0));
+    vec3 other = normalize(m.yzx + vec3(0.2, -0.3, 0.1) - 0.5 * wander.zxy);
+    float second = 0.5 * (frostThread(normalize(other - 0.45 * part), coarse) + frostThread(normalize(other + 0.45 * part), coarse));     // twice: the map's texels would bead it
+    float faint = (exp(-second * second / (thin * thin)) + 0.10 * exp(-max(second, 0.0) / 0.016)) * smoothstep(-0.0065, 0.0, second) * min(0.0062 / thin, 1.0);
+    return RIME_THREADS * falls * (strong * ((mix(cyan, vec3(1.0), 0.10 + 0.35 * gathers) * bright * 0.50 + sun * 1.9 * knot * (0.3 + 0.7 * gathers)) * core + cyan * bright * halo * (0.035 + 0.13 * gathers + 0.20 * knot))
+                                   + cyan * bright * ((0.10 + 0.34 * gathers) * faint * (0.25 + smoothstep(0.66, 0.36, some)) + 0.075 * gathers * (0.4 + 1.2 * beads)));
 }
 // Crystals that stand out from the glass where its outline is frozen: how much of a pixel just past it they cover.
 float frostStands(vec3 ray, vec3 centre, float radius, vec3 extra) {
@@ -399,6 +412,14 @@ float frostStands(vec3 ray, vec3 centre, float radius, vec3 extra) {
     }
     return covers;
 }
+// The light round a place, as rough ice takes it: broad. The picture of the surroundings holds each bubble's own glint as a hot
+// point (``glint_proxies``), which printed on the rime as a soft disc.
+vec3 frostSky(vec3 world, vec3 water) {
+    vec3 c = textureLod(uProbe, world, max(uProbeLevels - 2.4, 0.0)).rgb;
+    float most = max(c.r, max(c.g, c.b)), held = 1.25 * max(water.r, max(water.g, water.b)) + 0.02;
+    return c * (min(most, held) / max(most, 1e-4));
+}
+float frostDulls = 0.0;          // how much of the smooth glass's own glints the rime takes: ``frostOver`` says it, Lit Glass heeds it
 // The frost over the glass: over what shows through it, under the light its rim takes. The near wall's in the light, the far wall's
 // through the glass. ``glow``: the rim's own light, which thick rime dims.
 void frostOver(inout vec3 colour, inout float alpha, inout vec3 glow, inout vec3 spark, vec3 rayView, vec3 normalView, vec3 pointView, vec3 toLight,
@@ -409,16 +430,16 @@ void frostOver(inout vec3 colour, inout float alpha, inout vec3 glow, inout vec3
     float reaches = mix(0.45, 1.0, glassLight);              // white takes what little light there is deep down
     vec3 sun = mix(uLightColour, vec3(1.0), 0.45 * glassPale(uLightColour)) * uLightStrength * reaches;
     vec3 water = mix(uSkyTint, uShaftColour, 0.75) * reaches, white = frost_colour.rgb;
-    float deep = max(uProbeLevels - 3.0, 0.0);
     // The far wall's, lit from outside and seen from within it: dim, in the water's colour.
     vec3 farNormal = normalize(normalView + 2.0 * facing * rayView), world = uViewToWorld * farNormal, m = own.turn * world;
     float farLevel = min(level + 0.35, 2.0);
     vec4 reach = frostReaches(own, world, m, farLevel);
     if (max(reach.x, reach.y) > -0.4) {
         vec4 far_ = frostAt(own, m, farLevel, reach, 1.6 * foot);
-        vec3 around = textureLod(uProbe, world, deep).rgb;
+        vec3 around = frostSky(world, water);
         vec3 lit = white * mix(RIME_HOLLOW, vec3(1.0), far_.w) * (around * 0.85 + water * 0.10 + sun * (0.30 * smoothstep(-0.2, 1.0, dot(farNormal, toLight)) + 0.05)) * (0.6 + 0.5 * far_.y);
-        colour = mix(colour, glassHaze(lit, pointView), far_.x * 0.34 * smoothstep(0.10, 0.45, facing));
+        lit = mix(lit, dot(lit, vec3(0.30, 0.50, 0.20)) * RIME_BLUE, 0.85);
+        colour = mix(colour, glassHaze(lit, pointView), far_.x * 0.26 * smoothstep(0.10, 0.45, facing));
     }
     colour += glassHaze(iceThreads(own, world, farNormal, toLight, sun, water, farLevel, 1.3 * foot, pixels), pointView) - glassHaze(vec3(0.0), pointView);
     world = uViewToWorld * normalView; m = own.turn * world;
@@ -433,20 +454,23 @@ void frostOver(inout vec3 colour, inout float alpha, inout vec3 glow, inout vec3
     if (dot(rough, -rayView) < 0.05) rough = normalize(rough - rayView * (0.05 + dot(rough, rayView)));
     // The sunlit side bright, the hollows in the water's own blue; thin ice lets the sun through, most of it toward the light.
     // Seen at a slant there is more of it, so it covers the outline.
-    float cover = 1.0 - pow(1.0 - min(here.x, 0.995), 1.0 / max(facing, 0.30));
+    float cover = 1.0 - pow(1.0 - min(here.x, 0.995), mix(1.0, 0.55, own.plates) / max(facing, mix(0.30, 0.16, own.plates)));
     float day = 0.5 + 0.5 * dot(rough, toLight), round_ = dot(normalView, toLight), open_ = mix(0.34, 1.0, clamp(here.y * 1.15, 0.0, 1.0));
-    float direct = day * day * day * smoothstep(-0.65, 0.60, round_);
+    float direct = day * day * day * smoothstep(-0.50, 0.80, round_), sky_ = 0.70 + 0.30 * smoothstep(-0.70, 0.45, round_);      // turned away from the light it falls into the water's dark
     float through = pow(clamp(dot(rayView, toLight) * 0.5 + 0.5, 0.0, 1.0), 3.0) * (0.30 + 0.70 * (1.0 - facing));
-    vec3 around = textureLod(uProbe, uViewToWorld * rough, deep).rgb;
-    vec3 body = white * mix(RIME_HOLLOW, vec3(1.0), here.w) * (sun * RIME_SUN * ((0.05 + 0.95 * direct) * open_ + 0.55 * through * (0.4 + 0.6 * here.y)) + (around * 0.85 + water * 0.22) * open_ * RIME_SKY);
+    vec3 around = frostSky(uViewToWorld * rough, water);
+    vec3 body = white * mix(RIME_HOLLOW, vec3(1.0), here.w) * (sun * RIME_SUN * ((0.05 + 0.95 * direct) * open_ + 0.55 * through * (0.4 + 0.6 * here.y)) + (around * 0.85 + water * 0.22) * open_ * sky_ * RIME_SKY);
     // A crystal stands clear of the mat and takes light from every side: it is always the brighter.
     vec3 clear_ = white * (sun * (0.26 + 1.15 * smoothstep(-0.70, 0.80, round_)) + around * 0.80 + water * 0.40) * (0.70 + 0.55 * here.w) * RIME_LINE;
     body = mix(body, max(clear_, body * 1.15), here.z);
     // Ice scatters blue, whatever the water's own colour is; at the rim toward the light it burns white.
-    body = mix(body, dot(body, vec3(0.30, 0.50, 0.20)) * mix(vec3(0.46, 0.98, 1.72), vec3(0.76, 1.0, 1.28), max(0.75 * here.w, here.z)), 0.85);
-    body += sun * 1.1 * here.y * pow(1.0 - facing, 2.0) * smoothstep(0.25, 0.95, round_);
-    float gloss = pow(max(dot(rough, normalize(toLight - rayView)), 0.0), 22.0);
-    body += sun * gloss * (0.35 + 0.65 * here.y) * 0.9;
+    body = mix(body, dot(body, vec3(0.30, 0.50, 0.20)) * mix(RIME_BLUE, RIME_PALE, max(0.75 * here.w, here.z)), 0.85);
+    float slant = (1.0 - facing) * (1.0 - facing);
+    body *= 1.0 + 0.42 * smoothstep(0.0012, 0.0032, foot) * (1.0 - own.plates);      // its hollows close with the distance, and it is whiter
+    body += sun * slant * (1.1 * here.y * smoothstep(0.25, 0.95, round_) + 3.4 * (0.35 + 0.65 * here.y) * pow(max(round_, 0.0), 9.0));
+    // The sun's own glint breaks up in the crystals: the smooth glass's is under them.
+    float gloss = pow(max(dot(rough, normalize(toLight - rayView)), 0.0), 40.0);
+    body += dot(sun, vec3(0.30, 0.50, 0.20)) * vec3(0.90, 1.0, 1.08) * gloss * (0.05 + 0.35 * here.y * here.y + 1.9 * here.z * here.y + 1.6 * own.plates);
     // Grains that catch the light, a few at a time; the highs wake more of them.
     vec2 cell = frostPlace(m.z < 0.0 ? -m : m) * FROST_TEXELS * 0.62;
     float grain = skyLattice2(ivec2(cell), 331u), own_ = skyLattice2(ivec2(cell), 337u);
@@ -458,8 +482,11 @@ void frostOver(inout vec3 colour, inout float alpha, inout vec3 glow, inout vec3
     float kept = (1.0 - cover) * alpha, all_ = kept + cover;
     colour = (colour * kept + body * cover) / max(all_, 1e-3);
     alpha = all_;
-    glow *= 1.0 - cover * mix(0.30, 0.90, smoothstep(0.03, 0.16, facing));   // its rim's line stays, what lies inside it is under the rime
-    spark *= 1.0 - 0.85 * cover;
+    float under = 1.0 - cover;
+    glow *= mix(1.0 - 0.30 * cover, under * under * under, smoothstep(0.03, 0.16, facing));   // its rim's line stays, what lies inside it is under the rime
+    // No smooth glint on rough ice, however thin: the crystals have their own. Clear plates keep most of theirs.
+    frostDulls = mix(max(smoothstep(-0.34, 0.06, reach.x), smoothstep(0.02, 0.45, cover)), 0.5 * cover, own.plates);
+    spark *= 1.0 - frostDulls;
 }
 """
 
@@ -486,6 +513,12 @@ def frosted_glass(fragment: str) -> str:
     covers = "    float coverage = sceneSphereCoverage(ray, relative, vSphere.w, vBlur, uPixelSize);\n"
     if covers in fragment:
         fragment = _put(fragment, covers, covers + "    coverage = max(coverage, frostStands(ray, relative, vSphere.w, vExtra));\n")
+    # Lit Glass lays its rim and glints on after the shading; on beads and specks, which take no frost, it stays as it is.
+    for lit in ("pixels, vExtra.x, litBlur) * coverage * vOpacity\n", "localPixels, vInfo.z, litBlur) * coverage * opacity;\n"):
+        if lit in fragment:
+            fragment = _put(fragment, lit, lit.replace("litBlur) * ", "litBlur) * (1.0 - frostDulls) * "))
+    if "(1.0 - frostDulls) * coverage" not in fragment:
+        raise ValueError("Lit Glass is held back where the glass is rimed")
     line = "    glow = glow * mix(0.6, 1.0, sqrt(glassLight)) + spark * (0.30 + 0.70 * glassLight);\n"
     return _put(fragment, line, "    frostOver(colour, alpha, glow, spark, rayView, normalView, pointView, toLight, pixels, seed);\n" + line)
 
