@@ -1,0 +1,97 @@
+"""Heavy runs take turns across every agent's worktree (``tools/run_turn.py``)."""
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+from tools import run_turn
+
+ROOT = Path(__file__).resolve().parents[1]
+HOLD = """
+import sys, time
+sys.path.insert(0, sys.argv[1])
+from pathlib import Path
+from tools.run_turn import Turns
+turn = Turns(Path(sys.argv[2]), free_gb=lambda: 99.0).wait("held", 0.1)
+print("held" if turn else "none", flush=True)
+time.sleep(60)
+"""
+
+
+@pytest.fixture(autouse=True)
+def _outside_any_turn(monkeypatch):
+    monkeypatch.delenv(run_turn.INSIDE, raising=False)
+
+
+def _turns(tmp_path, free=99.0):
+    return run_turn.Turns(tmp_path / "turns", free_gb=lambda: free)
+
+
+def _hold(tmp_path):
+    process = subprocess.Popen([sys.executable, "-c", HOLD, str(ROOT), str(tmp_path / "turns")],
+                               stdout=subprocess.PIPE, text=True)
+    assert process.stdout.readline().strip() == "held"
+    return process
+
+
+def _end(process):
+    process.kill()
+    process.wait(10)
+    process.stdout.close()
+
+
+def test_a_run_waits_for_a_turn_and_a_killed_run_gives_its_own_back(tmp_path):
+    held = [_hold(tmp_path) for _ in range(run_turn.TURNS)]
+    try:
+        turns = _turns(tmp_path)
+        assert turns.under_way() == ["held"] * run_turn.TURNS
+        assert turns.wait("mine", 0.0) is None
+        _end(held.pop())
+        turn = turns.wait("mine", 0.2, pause=0.05)
+        assert turn is not None
+        turn.drop()
+    finally:
+        for process in held:
+            _end(process)
+
+
+def test_little_free_memory_holds_a_run_back_and_a_second_run_needs_more(tmp_path):
+    assert _turns(tmp_path, run_turn.FIRST_NEEDS_GB - 0.1).wait("mine", 0.0) is None
+    first = _turns(tmp_path, run_turn.FIRST_NEEDS_GB + 0.1).wait("mine", 0.0)
+    assert first is not None
+    assert _turns(tmp_path, run_turn.FIRST_NEEDS_GB + 0.1).wait("other", 0.0) is None
+    second = _turns(tmp_path, run_turn.NEXT_NEEDS_GB + 0.1).wait("other", 0.0)
+    assert second is not None
+    first.drop()
+    second.drop()
+
+
+def test_the_command_runs_once_with_its_exit_code_and_its_temp_off_the_system_drive(tmp_path, monkeypatch):
+    monkeypatch.setattr(run_turn, "SCRATCH", tmp_path / "disk" / "Scratch" / "SRPSS")
+    (tmp_path / "disk").mkdir()
+    note = tmp_path / "note.txt"
+    code = f"import os,sys; open({str(note)!r},'a').write(os.environ['TEMP']+'\\n'); sys.exit(7)"
+    assert run_turn.run([sys.executable, "-c", code], turns=_turns(tmp_path), what="mine", minutes=0.1) == 7
+    assert note.read_text().splitlines() == [str(tmp_path / "disk" / "Scratch" / "SRPSS" / "run_temp")]
+    assert _turns(tmp_path).under_way() == []
+
+
+def test_without_a_turn_nothing_runs(tmp_path):
+    note = tmp_path / "note.txt"
+    code = f"open({str(note)!r},'w')"
+    assert run_turn.run([sys.executable, "-c", code], turns=_turns(tmp_path, 0.0), what="mine",
+                        minutes=0.0) == run_turn.NO_TURN
+    assert not note.exists()
+
+
+def test_a_run_inside_a_run_takes_no_second_turn(tmp_path, monkeypatch):
+    monkeypatch.setitem(os.environ, run_turn.INSIDE, "1")
+    started = time.monotonic()
+    assert run_turn.run([sys.executable, "-c", "raise SystemExit(3)"], turns=_turns(tmp_path, 0.0), what="mine",
+                        minutes=5.0) == 3
+    assert time.monotonic() - started < 60
