@@ -41,7 +41,6 @@ from ui.settings_tabs import (
     settings_tab_descriptors,
     settings_tab_pill,
 )
-from ui.tabs.themes_tab import ThemesTab
 from ui.styled_popup import StyledPopup
 from ui.tabs import shared_styles
 from ui.widgets.control_shadow import (
@@ -1263,6 +1262,7 @@ class SettingsDialog(QDialog):
         return page
 
     def _create_themes_tab(self) -> QWidget:
+        from ui.tabs.themes_tab import ThemesTab
         page = ThemesTab(self._settings, parent=self.content_stack)
         page.style_overrides.widgetsWritten.connect(self._reload_widgets_tab_after_write)
         return page

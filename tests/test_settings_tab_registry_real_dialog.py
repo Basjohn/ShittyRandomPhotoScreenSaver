@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 from dataclasses import replace
-
+from pathlib import Path
 import pytest
 from PySide6.QtCore import QCoreApplication, QEvent
 from PySide6.QtWidgets import QApplication, QLineEdit
@@ -96,6 +96,19 @@ def test_the_dialog_derives_tabs_builders_warm_list_and_labels_from_the_registry
     # Tab bodies stay lazy: only the initial page is built synchronously.
     assert [k for k in keys if dialog.__dict__.get(f"{k}_tab") is not None] == [_current_key(dialog)]
     _destroy(dialog)
+
+
+def test_opening_the_registry_loads_no_tab():
+    """A tab's module is loaded by its own builder: a hidden or unvisited tab costs nothing."""
+    import subprocess
+    import sys
+    code = ("import sys, ui.settings_tabs as r\n"
+            "assert len(r.SETTINGS_TAB_DESCRIPTORS) > 5\n"
+            "print(sorted(m for m in sys.modules if m.startswith('ui.tabs')))\n")
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60,
+                          cwd=Path(__file__).resolve().parents[1])
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.strip() == "[]"
 
 
 @pytest.mark.parametrize("key, view", _pill_samples())
