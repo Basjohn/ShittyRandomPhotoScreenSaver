@@ -71,6 +71,16 @@ def test_the_renderer_refuses_a_wallpaper_it_cannot_use(arguments, capsys):
     assert stopped.value.code and "wallpaper" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize("drawn", [(700, 300, 1200, 820), (0, 900, 200, 1080), (100, 500, 1800, 700), (2, 2, 1918, 1078)],
+                         ids=["a figure", "in a corner", "a strip", "the whole frame"])
+def test_the_picture_closes_in_on_the_mode_and_keeps_its_shape(drawn):
+    left, top, right, bottom = release_media.round_the_mode(drawn, (1920, 1080))
+    assert 0 <= left <= drawn[0] and 0 <= top <= drawn[1] and drawn[2] <= right <= 1920 and drawn[3] <= bottom <= 1080
+    assert (right - left) / (bottom - top) == pytest.approx(16 / 9, abs=0.02)
+    fill = max((drawn[2] - drawn[0]) / (right - left), (drawn[3] - drawn[1]) / (bottom - top))
+    assert fill == pytest.approx(release_media.WALLPAPER_FILL, abs=0.02) or (right - left, bottom - top) == (1920, 1080)
+
+
 def test_a_wallpaper_covers_the_frame_as_the_product_fills_a_display(tmp_path):
     source = _gradient(tmp_path / "tall.png", (300, 400))
     fitted = np.asarray(release_media.fit_wallpaper(source, (320, 180)), dtype=np.int16)

@@ -156,12 +156,12 @@ def _with_drift_history(snapshot, history):
 
 def replay_clip(clip: FeatureClip, mode: str, *, present_every: int = 1, preset: int = 0, overrides=None,
                 snapshots_at=(), settings=None, viewport_extent=None, framed_presentation=None,
-                engine_class=None, on_snapshot=None, orbit_from_us=None):
+                engine_class=None, on_snapshot=None, orbit_from_us=None, quarter_turns=0):
     """Replay ``clip`` through ``mode`` (curated ``preset``, or ``settings``: frozen complete settings, a mapping
     or ``mode -> mapping``; with optional Settings-model ``overrides``). ``snapshots_at``: frame indices whose published Quick snapshot is returned
     (``result["snapshots"]``, index -> snapshot) for renderer captures. ``viewport_extent``: a committed CUSTOM
     world (width, height) hydrated exactly as a persisted card is, presented at uniform scale 1; ``None`` keeps
-    the canonical baseline. ``framed_presentation`` supplies the eventual drawn card's authoritative camera before
+    the canonical baseline. ``quarter_turns``: how that saved card turns its mode. ``framed_presentation`` supplies the eventual drawn card's authoritative camera before
     simulation when a capture will present the replay at a different physical size. ``engine_class``: the replay
     engine (``ReplayBeatEngine`` by default; ``feature_replay.ProductionLaneEngine`` runs production DSP on the
     clip's PCM, as ``vocal_tracking`` does). ``on_snapshot``: called with (index, snapshot) for each of
@@ -185,7 +185,7 @@ def replay_clip(clip: FeatureClip, mode: str, *, present_every: int = 1, preset:
         _configure(controller, controller.mode_id, preset, overrides, settings)
         extent = None if viewport_extent is None else (float(viewport_extent[0]), float(viewport_extent[1]))
         if extent is not None:
-            controller.hydrate_committed_layout_metrics(extent, 0)
+            controller.hydrate_committed_layout_metrics(extent, {controller.mode_id: quarter_turns})
         # A display at least as large as the world keeps the uniform scale at 1, so replayed pixels are world units.
         display = (1920.0, 1080.0) if extent is None else (max(1920.0, extent[0]), max(1080.0, extent[1]))
         snapshots = {}
@@ -196,6 +196,7 @@ def replay_clip(clip: FeatureClip, mode: str, *, present_every: int = 1, preset:
             return resolve_visualizer_presentation(
                 policy=get_visualizer_presentation_policy(controller.mode_id),
                 display_size=display, outer_origin=(0.0, 0.0), viewport_extent=extent,
+                content_rotation_quarters=quarter_turns,
                 border_width=0.0, corner_radius=0.0, content_inset=0.0,
                 background_color=(0, 0, 0, 0), border_color=(0, 0, 0, 0),
                 shadow_enabled=False, shadow_color=(0, 0, 0, 0), shadow_blur=0.0,

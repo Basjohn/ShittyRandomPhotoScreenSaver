@@ -402,6 +402,15 @@ def test_showcase_frames_every_framed_preset_with_the_view_the_product_activates
                             _product_camera(mode, preset))
 
 
+def test_a_saved_cards_world_is_shown_whole_and_edge_to_edge() -> None:
+    from tools.release_media import showcase_presentation
+
+    usual = showcase_presentation("oscilloscope", (300, 600))
+    saved = showcase_presentation("oscilloscope", (300, 600), world=(500.0, 1000.0), quarter_turns=1)
+    assert saved.outer_rect == (0.0, 0.0, 300.0, 600.0) and usual.outer_rect[3] < 600.0
+    assert saved.viewport_extent == (500.0, 1000.0) and saved.logical_viewport_extent == (1000.0, 500.0)
+
+
 def test_showcase_camera_check_fails_without_the_starting_view_or_on_a_stretched_card() -> None:
     from core.settings.default_contract import require_canonical_default
     from core.settings.visualizer_mode_registry import get_visualizer_presentation_policy

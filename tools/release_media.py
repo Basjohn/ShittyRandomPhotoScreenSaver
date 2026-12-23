@@ -290,6 +290,8 @@ def transition_timeline_ms(duration_ms: int) -> int:
 # cropped to what the mode actually draws over the whole run, with a slim margin.
 VISUALIZER_BACKGROUND = (28, 28, 30)
 VISUALIZER_CROP_MARGIN = 0.01
+#: Over a wallpaper: how much of the kept frame's width or height the mode takes, whichever it fills more of.
+WALLPAPER_FILL = 0.8
 # The card the showcase draws fills this fraction of the capture frame; the rest is room for 3D overflow.
 VISUALIZER_STAGE_FRACTION = 0.7
 
@@ -313,7 +315,8 @@ def wallpaper_backdrop(picture, name: str):
         pixel_size=(width, height), row_stride=width * 4, rgba8=picture.convert("RGBA").tobytes()))
 
 
-def showcase_presentation(mode_id: str, size: tuple[int, int], *, stage_fraction: float = VISUALIZER_STAGE_FRACTION):
+def showcase_presentation(mode_id: str, size: tuple[int, int], *, stage_fraction: float = VISUALIZER_STAGE_FRACTION,
+                          world: tuple[float, float] | None = None, quarter_turns: int = 0):
     """The presentation a Visualizer showcase is drawn through: the product's canonical card, uniformly scaled.
 
     A framed 3D mode's lens is authored against the canonical card height (``framed_aperture_scale``: the
@@ -322,6 +325,8 @@ def showcase_presentation(mode_id: str, size: tuple[int, int], *, stage_fraction
     So the capture's aspect is kept by widening the extent at the canonical height, and the card grows by the
     uniform visual scale (which changes display size only), exactly as a resized product card does.
     ``stage_fraction``: how much of the frame the card fills (1: all of it, as an expanded card).
+    ``world``: the extent of one saved card instead (its ``viewport_extent``), turned as that card turns its mode: the
+    card then fills the frame, whose aspect must be the world's.
     """
     from core.settings.visualizer_mode_registry import get_visualizer_presentation_policy
     from widgets.spotify_visualizer.presentation_geometry import resolve_visualizer_presentation
@@ -329,10 +334,11 @@ def showcase_presentation(mode_id: str, size: tuple[int, int], *, stage_fraction
 
     width, height = size
     baseline_height = CANONICAL_VISUALIZER_BASELINE_VIEWPORT_SIZE[1]
+    extent = (baseline_height * width / height, baseline_height) if world is None else world
     return resolve_visualizer_presentation(
-        policy=get_visualizer_presentation_policy(mode_id), display_size=(width, height),
-        viewport_extent=(baseline_height * width / height, baseline_height),
-        uniform_visual_scale=height * stage_fraction / baseline_height,
+        policy=get_visualizer_presentation_policy(mode_id), display_size=(width, height), viewport_extent=extent,
+        uniform_visual_scale=height * (stage_fraction if world is None else 1.0) / extent[1],
+        committed_outer_size=None if world is None else size, content_rotation_quarters=quarter_turns,
         border_width=0, corner_radius=0, content_inset=0,
         background_color=(0, 0, 0, 0), border_color=(0, 0, 0, 0), shadow_enabled=False,
         shadow_color=(0, 0, 0, 0), shadow_blur=0, shadow_offset=(0, 0), shadow_spread=0,
@@ -392,6 +398,16 @@ def content_box(frames: list[Path], background, margin: float) -> tuple[int, int
     return left, top, right, bottom
 
 
+def round_the_mode(box: tuple[int, int, int, int], size: tuple[int, int]) -> tuple[int, int, int, int]:
+    """The part of a capture over a wallpaper that is kept: the frame's own shape, ``WALLPAPER_FILL`` of it taken by what
+    the mode drew (``box``). Cropped to the mode, the wallpaper would only be a restless rim."""
+    width, height = size
+    part = min(1.0, max((box[2] - box[0]) / width, (box[3] - box[1]) / height) / WALLPAPER_FILL)
+    kept = tuple(min(side, round(side * part / 2) * 2) for side in size)
+    left, top = (min(max(0, (box[axis] + box[axis + 2] - kept[axis]) // 2), size[axis] - kept[axis]) for axis in (0, 1))
+    return left, top, left + kept[0], top + kept[1]
+
+
 def orbits(case: MediaCase) -> bool:
     """Whether the mode's camera can circle by itself (its own Auto Rotate)."""
     from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
@@ -415,8 +431,11 @@ def orbit_options(case: MediaCase, clip, start_seconds: float, degrees_per_secon
 
 def capture_frames(case: MediaCase, directory: Path, *, size: tuple[int, int], fps: int,
                    duration_ms: int, clip=None, start_seconds: float = 0,
-                   wallpaper: Path | None = None, orbit: float | None = None) -> list[Path]:
-    """Capture with the selected mode's workerless arena and raw-PCM replay contexts."""
+                   wallpaper: Path | None = None, orbit: float | None = None,
+                   world: tuple[float, float] | None = None, quarter_turns: int = 0) -> list[Path]:
+    """Capture with the selected mode's workerless arena and raw-PCM replay contexts.
+
+    ``world`` and ``quarter_turns`` (``showcase_presentation``): draw one saved card, edge to edge and uncropped."""
     with ExitStack() as scope:
         if case.kind == "visualizer":
             from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
@@ -431,12 +450,14 @@ def capture_frames(case: MediaCase, directory: Path, *, size: tuple[int, int], f
 
                 scope.enter_context(in_process_drift_arena())
         return _capture_frames(case, directory, size=size, fps=fps, duration_ms=duration_ms,
-                               clip=clip, start_seconds=start_seconds, wallpaper=wallpaper, orbit=orbit)
+                               clip=clip, start_seconds=start_seconds, wallpaper=wallpaper, orbit=orbit,
+                               world=world, quarter_turns=quarter_turns)
 
 
 def _capture_frames(case: MediaCase, directory: Path, *, size: tuple[int, int], fps: int,
                     duration_ms: int, clip=None, start_seconds: float = 0,
-                    wallpaper: Path | None = None, orbit: float | None = None) -> list[Path]:
+                    wallpaper: Path | None = None, orbit: float | None = None,
+                    world: tuple[float, float] | None = None, quarter_turns: int = 0) -> list[Path]:
     from tools.native_transition_capture import NativeTransitionCapture, _close_host_at_exit, ensure_application
     from tools.transition_contact_sheet import fixture_images
     from PIL import Image
@@ -482,9 +503,11 @@ def _capture_frames(case: MediaCase, directory: Path, *, size: tuple[int, int], 
             if clip is None:
                 raise ValueError("recorded clip required for Visualizer capture")
             indices = sample_indices(clip, start_seconds, duration_ms / 1000, fps)
-            presentation = showcase_presentation(case.identity, size)
+            presentation = showcase_presentation(case.identity, size, world=world, quarter_turns=quarter_turns)
             options = ({"viewport_extent": presentation.viewport_extent, "framed_presentation": presentation}
-                       if case.identity == "waveform_ribbon" else {})
+                       if case.identity == "waveform_ribbon" or world is not None else {})
+            if quarter_turns:
+                options["quarter_turns"] = quarter_turns
             options.update(orbit_options(case, clip, start_seconds, orbit))
             result = replay_clip(clip, case.identity, preset=case.preset, snapshots_at=indices, **options)
             descriptor = get_visualizer_mode_descriptor(case.identity)
@@ -496,7 +519,7 @@ def _capture_frames(case: MediaCase, directory: Path, *, size: tuple[int, int], 
             # The card's item lies at the stage's top-left inset (the old GL matrix's offset), at the capture's size, on
             # whole pixels: the native route maps the item's target to the window's pixels exactly and refuses a half
             # pixel (20 Dec: 480 wide, 270 high, put the item at y 40.5 and Extruded Bubble's capture failed).
-            inset = (1.0 - VISUALIZER_STAGE_FRACTION) / 2.0
+            inset = 0.0 if world is not None else (1.0 - VISUALIZER_STAGE_FRACTION) / 2.0
             item_rect = (float(round(inset * width)), float(round(inset * height)), item_width, item_height)
             for ordinal, index in enumerate(indices):
                 snapshot = result["snapshots"].get(index)
@@ -513,7 +536,9 @@ def _capture_frames(case: MediaCase, directory: Path, *, size: tuple[int, int], 
                 path = directory / f"{ordinal:06d}.png"
                 image.save(path)
                 frames.append(path)
-            box = content_box(frames, stage, VISUALIZER_CROP_MARGIN)
+            box = content_box(frames, stage, VISUALIZER_CROP_MARGIN) if world is None else None
+            if box is not None and wallpaper is not None:
+                box = round_the_mode(box, size)
             if box is not None:
                 for path in frames:
                     with Image.open(path) as image:
