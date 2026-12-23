@@ -470,7 +470,7 @@ OverlayWidget {
                 width: contentColumn.width
                 function columnSwapProjection(order) {
                     const projected = openArea.projectColumns(order)
-                    return order.map(function(role) { return {roleId: role, target: openArea,
+                    return openArea.openColumns(order).map(function(role) { return {roleId: role, target: openArea,
                         rect: Qt.rect(projected[role].x, 0.0, projected[role].width, openArea.height)} })
                 }
 
@@ -522,21 +522,34 @@ OverlayWidget {
                         // Both orientations reserve exactly the same space.
                         readonly property real semanticGap: 8.0
                         readonly property real stampWidth: Math.max(52.0, dateMetrics.width + 6.0)
-                        readonly property real senderWidth: Math.max(1.0,
-                            (width - stampWidth - semanticGap * 2.0)
-                                * gmailRoot.gmailModel.senderSubjectRatio)
-                        readonly property real subjectWidth: Math.max(1.0,
-                            width - stampWidth - senderWidth - semanticGap * 2.0)
+                        // The sender column also carries a conversation's count, so it goes only where the subject
+                        // can carry it instead.
+                        function openColumns(order) {
+                            return ColumnGeometry.openColumns(order,
+                                {timestamp: gmailRoot.gmailModel.showTimestamp,
+                                 sender: gmailRoot.gmailModel.showSender || !gmailRoot.gmailModel.showSubject,
+                                 subject: gmailRoot.gmailModel.showSubject},
+                                gmailRoot.childGeometry)
+                        }
                         function projectColumns(order) {
-                            return ColumnGeometry.project(order,
-                                {timestamp: stampWidth, sender: senderWidth, subject: subjectWidth},
+                            const open = openColumns(order)
+                            const has = function(role) { return open.indexOf(role) >= 0 }
+                            // Sender and subject share what the date and the gaps leave; one alone takes it all.
+                            const free = width - (has("timestamp") ? stampWidth : 0.0)
+                                - semanticGap * Math.max(0, open.length - 1)
+                            const sender = Math.max(1.0, has("subject")
+                                ? free * gmailRoot.gmailModel.senderSubjectRatio : free)
+                            return ColumnGeometry.project(open,
+                                {timestamp: stampWidth, sender: sender,
+                                 subject: Math.max(1.0, has("sender") ? free - sender : free)},
                                 {defaultGap: semanticGap}, gmailRoot.childGeometry,
                                 gmailRoot.childNormalizationWidth, width)
                         }
                         readonly property real envelopeGap: envelope.visible ? 6.0 : 0.0
                         readonly property var projectedColumns: projectColumns(gmailRoot.visualColumnOrder)
-                        function columnWidth(role) { return projectedColumns[role].width }
-                        function columnX(role) { return projectedColumns[role].x }
+                        function columnOpen(role) { return projectedColumns[role] !== undefined }
+                        function columnWidth(role) { return columnOpen(role) ? projectedColumns[role].width : 0.0 }
+                        function columnX(role) { return columnOpen(role) ? projectedColumns[role].x : 0.0 }
                         x: gmailRoot.headerFlipped
                             ? menuButton.width + 6.0 : envelope.width + envelopeGap
                         width: Math.max(1.0, parent.width - menuButton.width
@@ -571,6 +584,7 @@ OverlayWidget {
                         ShadowedText {
                             id: timestampText
                             objectName: "gmailTimestamp_" + messageRow.index
+                            visible: openArea.columnOpen("timestamp")
                             x: openArea.columnX("timestamp")
                             readonly property var customEditContainmentTarget: openArea
                             anchors.verticalCenter: parent.verticalCenter
@@ -606,6 +620,7 @@ OverlayWidget {
                             ShadowedText {
                                 id: senderText
                                 objectName: "gmailSender_" + messageRow.index
+                                visible: openArea.columnOpen("sender")
                                 x: openArea.columnX("sender")
                                 readonly property var customEditContainmentTarget: openArea
                                 anchors.verticalCenter: parent.verticalCenter
@@ -632,12 +647,15 @@ OverlayWidget {
                             ShadowedText {
                                 id: subjectText
                                 objectName: "gmailSubject_" + messageRow.index
+                                visible: openArea.columnOpen("subject")
                                 x: openArea.columnX("subject")
                                 readonly property var customEditContainmentTarget: openArea
                                 width: openArea.columnWidth("subject")
                                 anchors.verticalCenter: parent.verticalCenter
                                 height: parent.height
                                 text: messageRow.messageSubject
+                                    + (messageRow.messageCount > 1 && !openArea.columnOpen("sender")
+                                        ? " (" + messageRow.messageCount + ")" : "")
                                 color: messageHover.hovered && openArea.canActivate
                                     ? gmailRoot.hoverColor
                                     : messageRow.messageUnread

@@ -383,3 +383,88 @@ def test_column_start_resize_keeps_middle_column_opposite_edge_without_parent_cl
     after = live.rects()[0][role]
     assert after[0] > before[0]
     assert sum(after[:2]) == pytest.approx(sum(before[:2]), abs=1.1)
+
+
+def _gmail_scene(scene, payload=None, **config):
+    """The Gmail scene with some of its columns switched off in Settings."""
+    from dataclasses import replace
+
+    live = scene("gmail", payload=payload)
+    assert live.model.apply_config(replace(live.model.config, **config))
+    live.publish(7); live.settle()
+    return live
+
+
+def _open_columns(live):
+    rows = []
+    for i in range(3):
+        row = one(live.presentation.item, f"gmailMessageRow_{i}")
+        area = one(live.presentation.item, NAMES["subject"] + str(i)).parentItem()
+        cells = {}
+        for role in ROLES["gmail"]:
+            text = one(live.presentation.item, NAMES[role] + str(i))
+            if text.isVisible():
+                x = text.mapToItem(row, QPointF(0, 0)).x()
+                cells[role] = (x, x + text.width())
+        start = area.mapToItem(row, QPointF(0, 0)).x()
+        rows.append((cells, start, start + area.width()))
+    return rows
+
+
+@pytest.mark.parametrize("off", (("timestamp",), ("sender",), ("subject",), ("timestamp", "subject")))
+@pytest.mark.parametrize("flipped", (False, True))
+def test_a_column_switched_off_gives_its_room_to_the_others(scene, off, flipped):
+    """An empty column as wide as a date stood between the envelope and the sender. What is on fills the row from one
+    end to the other, in the same order, on every row."""
+    header = {"child_geometry": {"header": {"alignment": "right"}}} if flipped else None
+    everything = _open_columns(scene("gmail", payload=header))
+    live = _gmail_scene(scene, payload=header, **{f"show_{role}": False for role in off})
+    for (cells, start, end), (full, _start, _end) in zip(_open_columns(live), everything):
+        assert set(cells) == set(ROLES["gmail"]) - set(off)
+        order = sorted(cells, key=lambda role: cells[role][0])
+        assert order == [role for role in sorted(full, key=lambda role: full[role][0]) if role not in off]
+        assert cells[order[0]][0] == pytest.approx(start, abs=.02)
+        if order != ["timestamp"]:
+            assert cells[order[-1]][1] == pytest.approx(end, abs=.02)
+        gaps = [cells[right][0] - cells[left][1] for left, right in zip(order, order[1:])]
+        assert all(0.0 < gap < 12.0 for gap in gaps), gaps
+
+
+def test_a_row_arranged_around_a_switched_off_column_stays_as_it_was_arranged(scene):
+    """The switched-off column has a saved record: the others were placed against the row with its room in it."""
+    arranged = {"child_geometry": {"timestamp": {"width_scale": 0.3}, "sender": {"width_scale": 1.3, "x_offset": -0.08}}}
+    before = scene("gmail", payload=arranged).rects()
+    live = _gmail_scene(scene, payload=arranged, show_timestamp=False)
+    for row, was in zip(live.rects(), before):
+        for role in ("sender", "subject"):
+            assert row[role][:2] == pytest.approx(was[role][:2], abs=.02)
+
+
+def test_edit_shows_no_handle_for_a_closed_column_and_moves_the_others_from_where_they_are(scene):
+    live = _gmail_scene(scene, show_timestamp=False)
+    before = live.rects()
+    live.enter()
+    assert live.rects() == before
+    assert not one(live.edit, "customLayoutChildRole-gmail-timestamp").isVisible()
+    assert not one(live.edit, "customLayoutColumnRail-gmail-timestamp").isVisible()
+    width = before[0]["sender"][1]
+    live.resize("sender", "right", -width * .2)
+    for row, was in zip(live.rects(), before):
+        assert row["sender"][0] == pytest.approx(was["sender"][0], abs=.02)
+        assert row["sender"][1] == pytest.approx(width * .8, abs=1.1)
+        assert row["subject"][:2] == pytest.approx(was["subject"][:2], abs=.02)
+    layer = one(live.edit, "customLayoutChildRoleLayer-gmail")
+    assert layer is not None
+    assert live.call("admitColumnSwap('sender', 'subject')") is True
+
+
+def test_a_conversations_count_moves_to_the_subject_when_the_sender_is_off(scene):
+    from dataclasses import replace
+
+    live = scene("gmail")
+    assert live.model.apply_config(replace(live.model.config, show_sender=False, group_threads=True))
+    live.model.on_gmail_runtime_snapshot(_snapshot(9, tuple(
+        _email(str(i), sender="Same Sender", subject="Same thread", minute=i, thread_id="one") for i in range(3))))
+    live.settle()
+    subject = one(live.presentation.item, NAMES["subject"] + "0")
+    assert subject.isVisible() and subject.property("text").endswith("(3)")
