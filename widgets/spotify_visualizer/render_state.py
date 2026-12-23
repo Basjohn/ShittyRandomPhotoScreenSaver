@@ -18,7 +18,7 @@ from dataclasses import dataclass, fields, is_dataclass
 from enum import Enum
 from typing import Protocol, TypeAlias
 
-from core.settings.concrete_rain_streets import FLARE_BANDS, HEARD_SAMPLES
+from core.settings.concrete_rain_streets import HEARD_SAMPLES, LAMPS
 from core.settings.visualizer_mode_registry import (
     VisualizerClipPolicy,
     VisualizerShellPolicy,
@@ -957,7 +957,7 @@ class ConcreteRainFrame:
     def __post_init__(self) -> None:
         for name in ("time", "weather", "fall", "heard", "passage", "stir", "voice", "runoff", "surge", "glitter", "past_age"):
             object.__setattr__(self, name, _finite(getattr(self, name), name=f"concrete rain {name}"))
-        for name, of, most in (("flares", 1, len(FLARE_BANDS) - 1), ("strikes", 4, CONCRETE_RAIN_STRIKES), ("past", 3, HEARD_SAMPLES)):
+        for name, of, most in (("flares", 1, LAMPS), ("strikes", 4, CONCRETE_RAIN_STRIKES), ("past", 3, HEARD_SAMPLES)):
             rows = _float_tuple(getattr(self, name), name=f"concrete rain {name}")
             if len(rows) % of or len(rows) > of * most:
                 raise ValueError(f"Concrete Rain's {name} must be whole ({of} floats each) and at most {most}")

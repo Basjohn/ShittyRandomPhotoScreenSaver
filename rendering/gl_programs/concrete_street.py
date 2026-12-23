@@ -8,10 +8,11 @@ much of each lamp reaches a place and, at the first sample, the ground's normal,
 place from under the road, half size, without the lamps' discs. All stop when their counter does."""
 from __future__ import annotations
 
+from core.settings.concrete_rain_streets import LAMPS
+
 #: The volumes: a corner, their size in metres and their cells (5 cm near, 32 cm for the rest).
 NEAR = ((-5.0, -0.5, -6.0), (14.0, 6.0, 16.0), (280, 120, 320))
 FAR = ((-45.0, -1.0, -8.0), (115.0, 28.0, 124.0), (360, 90, 384))
-LAMPS = 8
 #: How much wider than the view the picture from under the road is.
 MIRROR_WIDER = 1.15
 

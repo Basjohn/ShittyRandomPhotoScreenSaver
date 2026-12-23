@@ -12,7 +12,7 @@ import math
 from functools import lru_cache
 from typing import Any
 
-from core.settings.concrete_rain_streets import FLARE_BANDS, HEARD_SAMPLES, STREETS, Street
+from core.settings.concrete_rain_streets import HEARD_SAMPLES, LAMPS, STREETS, Street
 
 #: 3D Detail: how much of the view one step marches (Mpx: low enough that no frame of the music is late for it) and how many samples a place gets.
 DETAIL = {"High": (0.125, 96), "Balanced": (0.09, 80), "Performance": (0.06, 64), "KAK": (0.03, 48)}
@@ -115,12 +115,6 @@ def lamp_light(state: Any) -> tuple[float, ...]:
     return tuple(out)
 
 
-def flare_values(state: Any) -> tuple[float, ...]:
-    """How strong each lamp sparks now: the loudest of the high bands that are its own."""
-    levels = state.flares or (0.0,) * (len(FLARE_BANDS) - 1)
-    return tuple(max((levels[band] for band in lamp.sparks), default=0.0) for lamp in street_of(state.parameters).lamps)
-
-
 def rain_hard(rests: float, reactivity: float, heard: float, passage: float) -> float:
     """How hard it rains, 0..1: ``rests`` while nothing plays, and what the music adds."""
     loud = max(0.0, min(1.0, passage / RAIN_FULL)) ** RAIN_BENDS
@@ -154,7 +148,7 @@ def water_values(state: Any) -> dict[str, Any]:
             "u_pour": (*((pour, STEAM * (1.0 - STEAM_LOSES * rain)) if street_of(read).pours else (0.0, 0.0)),
                        float(read["concrete_rain_glitter"]) * state.glitter, haze * (HAZE_RESTS + HAZE_RAINS * rests)),
             "u_clock": (state.time, state.fall, state.past_age, hard),
-            "u_lamp_light": lamp_light(state), "u_flare": flare_values(state),
+            "u_lamp_light": lamp_light(state), "u_flare": state.flares or (0.0,) * LAMPS,
             "u_strikes": (*strikes, *(0.0,) * (4 * CONCRETE_RAIN_STRIKES - len(strikes))),
             "u_heard": (*heard, *(0.0,) * (4 * HEARD_SAMPLES - len(heard))),
             "u_leaves": (float(read["concrete_rain_leaves"]), float(read["concrete_rain_leaf_drift"]), *window_values(state)),

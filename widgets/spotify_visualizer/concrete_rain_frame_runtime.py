@@ -6,7 +6,7 @@ Each part of the music has a place of its own in the picture (``Docs/Tasks/Desig
   and the beat did, how it bends the lamps' columns to the side is what the voice sang (``_remember``). Silence is flat;
 * a kick is also a heavy drop on the near road and a surge in the pipe, a snare a row of drops along one of the street's
   lines (its kerb, its stripes);
-* the highest notes, each what of its band stands above its own mean, spark in a lamp of their own, and the hats glitter
+* the highest notes, each what of its band stands above its own mean, spark in lamps of their own, and the hats glitter
   in the falling rain;
 * how loud the passage is over seconds is how hard it rains, which the pipe runs off a little later.
 
@@ -23,7 +23,7 @@ import zlib
 from dataclasses import dataclass
 from functools import lru_cache
 
-from core.settings.concrete_rain_streets import FLARE_BANDS, HEARD_SAMPLES, HEARD_STEP, STREETS, STRIKE_LIFE, Street
+from core.settings.concrete_rain_streets import FLARE_BANDS, HEARD_SAMPLES, HEARD_STEP, LAMPS, STREETS, STRIKE_LIFE, Street
 from widgets.spotify_visualizer.frame_runtime_lifecycle import RetirableFrameRuntime, retirement_fenced
 from widgets.spotify_visualizer.render_state import CONCRETE_RAIN_STRIKES, FrozenFieldsMemo
 from widgets.spotify_visualizer.transient_bus import audible
@@ -53,9 +53,12 @@ BEND_SCALE, BEND_FOLLOW = (0.22, 0.85), 0.07
 #: The highest notes: seconds over which each band has its own mean, what of a band above that is a whole spark (the bands
 #: grow quieter upwards), and the seconds a spark comes and goes in. One band's note leaves the others dark: each counts for
 #: how it stands against the strongest of the moment.
-FLARE_MEAN_SECONDS, FLARE_FOLLOW, FLARE_APART = 0.25, (0.015, 0.16), 4.0
+FLARE_MEAN_SECONDS, FLARE_FOLLOW, FLARE_APART = 0.25, (0.015, 0.16), 6.0
 FLARE_WHOLE = (0.80, 0.55, 0.42, 0.34, 0.26, 0.24)
 FLARE_LEAST = 0.18
+#: A lamp's spark may rise for the first of these seconds, and its next one begins no sooner than the second after: under three
+#: a second at every lamp, however fast the hats go. A light that blinks faster is a danger to some eyes.
+FLARE_RISES, FLARE_RESTS = 0.07, 0.36
 #: What of the bass and the middle stirs the water.
 STIR_SHARES = (0.75, 0.35)
 #: The hats: seconds over which the top has its own mean, how much of what stands above it and of the top itself
@@ -220,7 +223,8 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
         self._struck = self._beat = 0.0                                         # what the last hits left, and the water that follows it
         self._voice = self._sung = self._trough = self._bend = 0.0
         self._syllable, self._side = -SYLLABLE_APART, 1.0                      # when the last one began, which way it bends
-        self._means = self._flares = (0.0,) * (len(FLARE_BANDS) - 1)
+        self._means = (0.0,) * (len(FLARE_BANDS) - 1)
+        self._flares, self._sparks = (0.0,) * LAMPS, ((-FLARE_RESTS, 0.0),) * LAMPS      # each lamp's spark; when it began and how far it rises
         self._row = 1                                                           # the newest sample's place on the clock's own grid
         self._filling = [[0.0] * 4, [0.0] * 4]                                  # it and the one before, still being heard
         self._settled = (0.0,) * (3 * (HEARD_SAMPLES - 2))
@@ -268,7 +272,7 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
         above = unit(GLITTER_SHARES[0] * (high - self._top) + GLITTER_SHARES[1] * high)
         self._glitter = follow(self._glitter, above, GLITTER_FOLLOW, dt)
         self._sing(voice, dt, live)
-        self._spark(tuple(float(v) for v in tops) if live else (0.0,) * len(self._means), dt)
+        self._spark(tuple(float(v) for v in tops) if live else (0.0,) * len(self._means), STREETS[street], dt)
         self._beat = follow(self._beat, self._struck, BEAT_FOLLOW, dt)
         self._struck *= math.exp(-dt / BEAT_FOLLOW[1])
         self._surge *= math.exp(-dt / SURGE_SECONDS)
@@ -320,13 +324,21 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
             self._trough, self._syllable, self._side = self._sung, self._time, -self._side
         self._bend = follow(self._bend, self._side * eased(self._voice, BEND_SCALE), (BEND_FOLLOW, BEND_FOLLOW), dt)
 
-    def _spark(self, tops: tuple[float, ...], dt: float) -> None:
-        """What the highest notes give the lamps after ``dt``: each band's own, up at once and gone within the note."""
+    def _spark(self, tops: tuple[float, ...], street: Street, dt: float) -> None:
+        """What the highest notes give the lamps after ``dt``: to each its own bands', up at once and gone within the note."""
         self._means = tuple(follow(mean, top, (FLARE_MEAN_SECONDS, FLARE_MEAN_SECONDS), dt) for mean, top in zip(self._means, tops))
         above = tuple(max(0.0, top - mean) / whole for top, mean, whole in zip(tops, self._means, FLARE_WHOLE))
         most = max(above)
-        self._flares = tuple(follow(shown, unit((one - FLARE_LEAST) / (1.0 - FLARE_LEAST)) * (one / most) ** FLARE_APART if one > FLARE_LEAST else 0.0,
-                                    FLARE_FOLLOW, dt) for shown, one in zip(self._flares, above))
+        strong = tuple(unit((one - FLARE_LEAST) / (1.0 - FLARE_LEAST)) * (one / most) ** FLARE_APART if one > FLARE_LEAST else 0.0 for one in above)
+        flares, sparks = list(self._flares), list(self._sparks)
+        for n, lamp in enumerate(street.lamps):
+            wants, (began, aim) = max((strong[band] for band in lamp.sparks), default=0.0), sparks[n]
+            if wants > flares[n] + 0.1 and self._time - began >= FLARE_RESTS:
+                began, aim = self._time, 0.0
+            rises = self._time - began <= FLARE_RISES
+            sparks[n] = (began, max(aim, wants) if rises else 0.0)
+            flares[n] = follow(flares[n], sparks[n][1] if rises else min(wants, flares[n]), FLARE_FOLLOW, dt)
+        self._flares, self._sparks = tuple(flares), tuple(sparks)
 
     def _remember(self, now: tuple[float, float, float], dt: float) -> tuple[float, ...]:
         """The road's record after ``dt`` of ``now`` (how high, how far bent, how stirred), newest first, three numbers a sample.

@@ -68,8 +68,8 @@ STREETS: Mapping[str, Street] = MappingProxyType({
         eye=(0.0, 0.9, 0.0), yaw=-0.114, pitch=-0.136,
         kick_near=4.0, kick_far=5.8, kick_lanes=((-0.33, -0.17), (0.075, 0.165), (0.265, 0.315)),
         snare_rows=((-1.70, 5.30, 1.50, 4.60, 0.40), (-1.45, 4.50, 1.80, 5.60, -0.30), (-1.20, 6.10, 1.60, 4.70, 0.30)),
-        lamps=(Lamp("street_lamp", _WARM, (0, 1)), Lamp("far_lamp", _FAR, (2,)), Lamp("side_lamp", _WARM), Lamp("signal_light", _COLD, (3,)),
-               Lamp("far_lamp", _FAR), Lamp("street_lamp", _WARM), Lamp("signal_light", _COLD, (4, 5)), Lamp("street_lamp", _WARM)),
+        lamps=(Lamp("street_lamp", _WARM, (0, 4)), Lamp("far_lamp", _FAR, (1,)), Lamp("side_lamp", _WARM), Lamp("signal_light", _COLD, (2, 5)),
+               Lamp("far_lamp", _FAR), Lamp("street_lamp", _WARM), Lamp("signal_light", _COLD, (3,)), Lamp("street_lamp", _WARM)),
         marched=MappingProxyType({"street_lamp": (1.0, 0.95, 0.86), "far_lamp": (0.80, 0.94, 1.0), "side_lamp": (1.0, 0.56, 0.21),
                                   "signal_light": (0.62, 0.84, 1.0)}),
         pours=False),
@@ -78,6 +78,8 @@ STREETS: Mapping[str, Street] = MappingProxyType({
 #: The runtime forgets a strike then, and the water fades it by the same rule: a busy song's drops all fit the record, and
 #: none is cut off while it is seen.
 STRIKE_LIFE = (0.55, 1.10, 1.5)
+#: How many lamps each street has: the length of its text's ``LAMP`` and of what the record says of them.
+LAMPS = 8
 #: The road's record of the music: how many samples of what was heard it holds, and the seconds between two.
 HEARD_SAMPLES, HEARD_STEP = 64, 0.036
 #: The music's highest bands, each from one to the next (Hz): what lies above every voice.
@@ -86,4 +88,4 @@ FLARE_BANDS = (4000.0, 5200.0, 6800.0, 8900.0, 11600.0, 15000.0, 20000.0)
 NAMES = tuple(STREETS)
 
 
-__all__ = ["FLARE_BANDS", "HEARD_SAMPLES", "HEARD_STEP", "Lamp", "NAMES", "Row", "STREETS", "STRIKE_LIFE", "Street"]
+__all__ = ["FLARE_BANDS", "HEARD_SAMPLES", "HEARD_STEP", "LAMPS", "Lamp", "NAMES", "Row", "STREETS", "STRIKE_LIFE", "Street"]

@@ -268,6 +268,18 @@ vec3 shafts(vec3 o, vec3 v, float far) {
     return sum * 0.00260;
 }
 // Steam from the grate: a leaning plume marched where the eye crosses it, seen by the lamps behind it.
+// The highest notes spark in the lamps: over the lamp a small uneven star, and round it the falling drops catch it (`about_`).
+vec3 flares(vec2 px, float far, out vec3 about_) {
+    vec3 sum = vec3(0.0); about_ = vec3(0.0);
+    for (int i = 0; i < LAMPS; ++i) {
+        float now = u_flare[i / 4][i % 4]; if (now < 0.004) continue; vec3 to = LAMP[i].at - u_street_eye.xyz; float d = length(to); if (far < d - 1.0) continue;
+        vec2 q = px - viewPlace(to); float r = length(q); if (r > 0.09) continue;
+        vec3 hue = LIT(i); hue /= max(max(hue.r, max(hue.g, hue.b)), 1e-4); now *= clamp(0.12 + 0.5 * LAMP[i].size * LAMP[i].size * max(LAMP[i].light.r, LAMP[i].light.b), 0.0, 1.0); float near_ = clamp(24.0 / d, 0.65, 0.95), rays = pow(vnoise(q / max(r, 1e-5) * 1.9 + 40.0 + 9.0 * float(i)), 2.0);
+        sum += now * (mix(hue, vec3(1.0), 0.35) * 3.0 * exp(-pow(r / (0.0046 * near_), 2.0)) + hue * (0.20 + 2.2 * rays) * exp(-r / (0.0085 * near_)));
+        about_ += now * hue * 0.30 * exp(-pow(r / (0.034 * near_), 2.0));
+    }
+    return sum;
+}
 const float MIST = 0.46, SHEEN = 0.24;      // what a streak's place in the air holds on average; how much of a wet street's mirror many rings tilt
 vec3 steam(vec3 o, vec3 v, float far, vec2 pixel) {
     if (u_pour.y <= 0.0) return vec3(0.0);
@@ -327,8 +339,8 @@ def lens(focal: float, aspect: float) -> tuple[float, ...]:
 
 def water_text(small: bool = False) -> str:
     """The fragment of the one full pass: the scene's light in linear HDR. ``small``: drawn for an upscaler, its depth with it."""
-    return ("#version 440\n#define STREET_VOLUME\n#define SPRAY_CLOCK u_water.x\n#define LIT(i) (LAMP[i].light * u_lamp_light[i].xyz)\nlayout(location = 0) in vec2 v_uv;\nlayout(location = 0) out vec4 colour;\nlayout(location = 1) out vec4 rain;\n"
-            "layout(std140, binding = 0) uniform ConcreteWater { " + VIEW_MEMBERS + " " + WATER_MEMBERS + " vec2 u_upscale_jitter; };\n" + SHOWN_GLSL
+    return ("#version 440\n#define STREET_VOLUME\n#define SPRAY_CLOCK u_water.x\n#define LIT(i) (LAMP[i].light * u_lamp_light[i].xyz)\n#define FLARED(i) (1.0 + gGlint * u_flare[(i) / 4][(i) % 4])\nlayout(location = 0) in vec2 v_uv;\nlayout(location = 0) out vec4 colour;\nlayout(location = 1) out vec4 rain;\n"
+            "layout(std140, binding = 0) uniform ConcreteWater { " + VIEW_MEMBERS + " " + WATER_MEMBERS + " vec2 u_upscale_jitter; };\nfloat gGlint = 0.0;\n" + SHOWN_GLSL
             + "".join(f"layout(binding = {n + 1}) uniform sampler{3 if name == NOISE_SAMPLERS[1] else 2}D {name};\n" for n, name in enumerate(SAMPLERS)) + NOISE_GLSL
             + f"const int STRIKES = {STRIKES};\nconst float WIDER = {MIRROR_WIDER!r};\n" + STRIKE_GLSL + VIEW_GLSL + STREET_GLSL + BREATH_GLSL + RINGS_GLSL + WINDOW_GLSL + """
 // The kept light of a place; while it has few samples, shared with neighbours on the same thing.
@@ -390,12 +402,13 @@ void main() {
         if (dot(n, v) > -0.02) n = normalize(n - v * (dot(n, v) + 0.02));
         // The lamps are seen in the glints (a), everything else in what the glints add up to (b).
         float a = mix(0.15, 0.085, film) * (STANDING > 0.0 ? 0.45 : 1.0); if (paved) a = mix(0.55 + 0.25 * vnoise(p.xz * 70.0), a, smoothstep(0.80, 0.965, n0.y)); float b = sqrt(max(a * a * a * a, 0.000036) + 2.0 * mix(whole_, water.z, FACETS)); a = sqrt(max(a * a * a * a, 0.000036) + 2.0 * water.z); float nv = max(dot(n, -v), 0.02);
+        gGlint = 2.6 * smoothstep(0.70, 0.95, h3(ivec3(at / 2, 1700)).x);      // a lamp's spark is in some of its glints, never in the whole column
         vec3 got = vec3(0.0); float sheen_ = SHEEN * max(0.25 + 0.75 * min(u_clock.w, 0.30) - u_water.y, 0.0) * (STANDING > 0.0 ? 0.35 : 1.0);      // what the rings of many drops would throw wide lies still round each lamp's own column
         for (int i = 0; i < LAMPS; ++i) {
             float reach = i < 4 ? ra[i] : rb[i - 4]; vec4 seen_ = glintAt(i); vec3 to = seen_.xyz - p; float far = length(to); to /= far;
             float nl = dot(n, to); if (nl <= 0.0 || reach <= 0.0) continue;
             float wide = min(a + 0.5 * LAMP[i].size / far, 1.0); vec3 h = normalize(to - v); if (!paved) { vec3 s_ = vec3(across_.x, 0.0, across_.y); h = normalize(h + s_ * dot(h - n, s_) * (STANDING > 0.0 ? 0.86 : 0.95)); }
-            got += LIT(i) * PI * pow(LAMP[i].size / far, 2.0) * clear(far) * (ggx(max(dot(n, h), 0.0), wide) * smith(nv, nl, a) + sheen_ * ggx(max(dot(n, h), 0.0), 0.24) * smith(nv, nl, 0.24))
+            got += LIT(i) * PI * pow(LAMP[i].size / far, 2.0) * clear(far) * (ggx(max(dot(n, h), 0.0), wide) * smith(nv, nl, a) * FLARED(i) + sheen_ * ggx(max(dot(n, h), 0.0), 0.24) * smith(nv, nl, 0.24))
                  * fresnel(0.04, max(dot(h, to), 0.0)) * nl * reach * seen_.w * mix(0.40, 1.0, film) * (paved ? smoothstep(0.76, 0.95, n0.y) : 1.0);
         }
         n = normalize(mix(n0, vec3(0, 1, 0), 0.86 * film) - vec3(calm.x, 0.0, calm.y)); if (dot(n, v) > -0.02) n = normalize(n - v * (dot(n, v) + 0.02)); nv = max(dot(n, -v), 0.02);
@@ -453,6 +466,7 @@ void main() {
         // spray off the stones drifts through the near street too: low, in slow banks
         float t = min(skin.w, 9.0); vec3 p = o + v * t; vec2 q = p.xz * 0.55 + vec2(0.10, 0.03) * u_water.x; float bank = smoothstep(0.30, 0.75, 0.6 * vnoise3(vec3(q, 0.10 * u_water.x + p.y * 0.8)) + 0.4 * vnoise3(vec3(q * 2.6 + 7.0, 0.17 * u_water.x + p.y * 1.9)));
         c += GREY * mix(vec3(0.0110, 0.0108, 0.0100), vec3(0.0085, 0.0135, 0.0170), smoothstep(-0.25, 0.35, px.x)) * (0.12 + 0.95 * bank) * exp(-1.1 * max(p.y, 0.0)) * (1.0 - exp(-0.22 * t)) * (0.35 + 0.65 * u_clock.w) * smoothstep(0.0, 0.3, haze + 0.15) * smoothstep(60.0, 9.0, skin.w); }
+    { vec3 about_; c += flares(px, skin.w, about_); rain.rgb += about_; }
     c += steam(u_street_eye.xyz, viewRay(px), min(skin.w, 60.0), vec2(at));
     colour = vec4(c * smoothstep(1.0, 3.0, turns), 1.0); rain *= smoothstep(1.0, 3.0, turns);
 DEPTH}
