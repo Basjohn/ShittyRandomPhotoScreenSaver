@@ -1,45 +1,20 @@
 """The street of Concrete Rain (step 3b, ``Docs/Tasks/Design/Concrete_Rain.md``): one text that says how far the nearest thing
 is and what it is made of, and the compute entries that march it into kept images.
 
-``volume_text``: the distance held once in a volume, for every ray but the eye's. ``progress_text``: which band of rows and
-which sample come next, kept beside the images, so a record that was never drawn loses nothing. ``street_text``: that band of
-the view, one more sample mixed into the street's light (its alpha the share of ground whose mirror part the frame draws), into how
+``volume_text``: the distance held once in a volume, for every ray but the eye's. Which band of rows and which sample come
+next is kept beside the images (``concrete_past.progress_text``), so a record that was never drawn loses nothing.
+``street_text``: that band of the view, one more sample mixed into the street's light (its alpha the share of ground whose mirror part the frame draws), into how
 much of each lamp reaches a place and, at the first sample, the ground's normal, film and depth. ``mirror_text``: the same
 place from under the road, half size, without the lamps' discs. All stop when their counter does."""
 from __future__ import annotations
 
 from core.settings.concrete_rain_streets import LAMPS
+from rendering.gl_programs.concrete_past import PAST_GLSL, SEEN_GLSL, SHINES_GLSL, STATE_GLSL, WORTH
+from rendering.gl_programs.concrete_view import BLOCK, HASH_GLSL, LIVE_GLSL, LOCAL, MIRROR_WIDER, VERSION, VIEW_GLSL, VIEW_MEMBERS
 
 #: The volumes: a corner, their size in metres and their cells (5 cm near, 32 cm for the rest).
 NEAR = ((-5.0, -0.5, -6.0), (14.0, 6.0, 16.0), (280, 120, 320))
 FAR = ((-45.0, -1.0, -8.0), (115.0, 28.0, 124.0), (360, 90, 384))
-#: How much wider than the view the picture from under the road is.
-MIRROR_WIDER = 1.15
-
-_VERSION = "#version 440\n"
-_LOCAL = "layout(local_size_x = 8, local_size_y = 8) in;\n"
-#: Size: the view's pixels. Plan: which view (a new number starts over), rows a band, how many samples. Eye: where, and the focal length in widths. Aim: yaw,
-#: pitch (down). Ground: wetness.
-VIEW_MEMBERS = "vec4 u_street_size; vec4 u_street_plan; vec4 u_street_eye; vec4 u_street_aim; vec4 u_street_ground;"
-_BLOCK = "layout(std140, binding = 0) uniform ConcreteStreet { uvec4 u_srpss_compute; " + VIEW_MEMBERS + " };\n"
-VIEW_GLSL = """
-// Walls stay upright: the lens is shifted down, as an architect's is, and tips only once the eye looks well down.
-float viewTip() { float p = u_street_aim.y; return p * smoothstep(0.22, 0.55, abs(p)); }
-vec3 viewRay(vec2 px) {
-    float tip = viewTip(); vec3 v = normalize(vec3(px.x, -px.y - tan(u_street_aim.y - tip) * u_street_eye.w, u_street_eye.w)); float c = cos(tip), s = sin(tip);
-    v.yz = vec2(v.y * c - v.z * s, v.z * c + v.y * s); c = cos(u_street_aim.x); s = sin(u_street_aim.x);
-    return vec3(v.x * c + v.z * s, v.y, v.z * c - v.x * s);
-}
-vec2 viewPlace(vec3 v) {      // where on the view a direction lies, in widths from its middle
-    float c = cos(u_street_aim.x), s = sin(u_street_aim.x); v = vec3(v.x * c - v.z * s, v.y, v.z * c + v.x * s);
-    float tip = viewTip(); c = cos(tip); s = sin(tip); v.yz = vec2(v.y * c + v.z * s, v.z * c - v.y * s);
-    return (vec2(v.x, -v.y) / max(v.z, 1e-3) - vec2(0.0, tan(u_street_aim.y - tip))) * u_street_eye.w;
-}
-"""
-HASH_GLSL = """
-uvec3 mixed(uvec3 v) { v = v * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; v ^= v >> 16u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; return v; }
-vec3 h3(ivec3 c) { return vec3(mixed(uvec3(c)) >> 8u) / 16777215.0; }
-"""
 #: What every place is told in: numbers and noise, shapes; how a ray finds it; how light falls. A place itself (what stands where, of
 #: what, its lamps and its air) is ``CORNER_*`` here and ``concrete_alley``.
 NUMBERS_GLSL = """
@@ -78,14 +53,9 @@ vec3 shoreAt(vec2 p) {      // how far the stone stands from this water, and whi
     return vec3(far + min(max(d.x, d.y), 0.0) - CORNER, (far > 1e-4 ? o / far : d.x > d.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0)) * TURN);
 }
 """
-CORNER_GLSL = """
-// ---- the place. x right, y up, z away; metres.
-const float ROOF = 16.0;      // nothing stands higher
-const float SMEAR = 1.0, RIMS = 0.0, GREY = 1.0, CRESTS = 1.0, RIPPLES = 1.0, BROKEN = 1.0, FACETS = 0.0, STANDING = 0.0, SHOWS = 1.0, VEIL = 1.0, HELD = 1.0, LENS = 1.0, BENDS = 36.0; const vec4 RAIN = vec4(1.0, 1.0, 1.0, 1.1); const vec3 BOLD = vec3(6.0, 1.30, 1.0); const vec4 SPLASH = vec4(1.0, 1.0, 0.0, 1.0);      // how far wet air smears what is far; what light wet edges take; the night's grey in the water and in a ring's crest; how high the rain's rings stand; how finely the water breaks a light, and the picture in it; how much shows on water standing deep; how clearly the street stands in it; the rain's light where no lamp gives any; the rain's splashes: their light, how far out they go, how many are jets still joined to the water, how heavy
-const float KERB_H = 0.16, KERB_W = 0.30, CORNER = 1.7;
-const mat2 TURN = mat2(0.9848, 0.1736, -0.1736, 0.9848);
-const int ROAD = 1, SLAB = 2, KERB = 3, IRON = 4, ZINC = 5, WALL = 6, HOUSE = 7, GLOW = 8, POST = 9, FRAME = 11, PAVE = 12, GRASS = 13;
-const mat2 HOUSE_TURN = mat2(0.8387, 0.5446, -0.5446, 0.8387);
+#: A place's lamps and the glow that hangs round them, pieces of its text that ``concrete_past`` also reads alone. Another
+#: street has its own.
+LAMPS_GLSL = """
 struct Lamp { vec3 at; float size; vec3 light; };   // light: power over the ball's own disc
 const int LAMPS = 8;
 const vec3 AMBER = vec3(1.0, 0.27, 0.036), COOL = vec3(0.07, 0.46, 1.0);
@@ -104,7 +74,42 @@ const Lamp LAMP[LAMPS] = Lamp[LAMPS](      // the street lamp, two down the road
     Lamp(vec3(3.6, 4.4, -2.4), 0.16, vec3(1.0, 0.50, 0.21) * 1500.0),
     Lamp(vec3(27.6, 5.0, 66.0), 0.16, COOL * 260.0),
     Lamp(vec3(-0.35, 4.3, 0.9), 0.13, vec3(1.0, 0.50, 0.21) * 620.0));
-// the pavement from above: how far outside its edge; and how far along it
+"""
+HUNG_GLSL = """
+bool seen(int i) { return true; }      // whether an eye may meet the lamp itself
+vec3 hung(vec3 o, vec3 v, float t) {      // the glow of the lamps in the air from o to t along v, in closed form
+    vec3 sum = vec3(0.0);
+    for (int i = 0; i < LAMPS; ++i) {
+        vec3 q = LAMP[i].at - o; float b = dot(q, v), h = sqrt(max(dot(q, q) - b * b, 0.02));
+        sum += (i == 3 || i == 6 ? 5.5 : 1.0) * (i == 1 || i == 4 || i == 6 ? 1.15 : i == 0 ? 0.62 : 0.85) * LIT(i) * LAMP[i].size * LAMP[i].size * PI * (atan((t - b) / h) + atan(b / h)) / h * (0.45 + 3.2 * exp(-2.6 * h * h)) / (1.0 + 0.30 * h * h);
+    }
+    return sum * 0.000045;
+}
+vec3 clear(float t) { return vec3(exp(-0.005 * t - 0.012 * max(t - 25.0, 0.0))); }
+// Lamps, signals, signs and the lights of a car or two, too far to be anything but discs in the mist: where, how large, what colour.
+const int FAR_LIGHTS = 11;
+const vec4 FAR_LIGHT[FAR_LIGHTS] = vec4[FAR_LIGHTS](vec4(33.6, 5.0, 66.0, 0.13), vec4(33.0, 5.0, 98.0, 0.10), vec4(27.0, 5.0, 112.0, 0.08), vec4(20.5, 4.9, 84.0, 0.11), vec4(-19.0, 5.1, 68.0, 0.13), vec4(-1.0, 5.0, 78.0, 0.12),
+    vec4(35.9, 0.75, 96.0, 0.07), vec4(37.1, 0.75, 96.0, 0.07), vec4(29.6, 0.70, 104.0, 0.09), vec4(30.9, 0.70, 104.0, 0.09), vec4(35.8, 3.4, 65.0, 0.10));
+const vec3 FAR_GLOW[FAR_LIGHTS] = vec3[FAR_LIGHTS](AMBER * 22.0, AMBER * 24.0, AMBER * 20.0, AMBER * 16.0, AMBER * 18.0, AMBER * 16.0,
+    vec3(1.0, 0.045, 0.012) * 7.0, vec3(1.0, 0.045, 0.012) * 7.0, vec3(1.0, 0.60, 0.26) * 9.0, vec3(1.0, 0.60, 0.26) * 9.0, COOL * 9.0);
+vec3 farLights(vec3 o, vec3 v, float t) {
+    vec3 sum = vec3(0.0); for (int i = 0; i < FAR_LIGHTS; ++i) { vec4 l = FAR_LIGHT[i]; vec3 q = l.xyz - o; float b = dot(q, v); if (b < 0.0 || b > t + 1.0) continue; float d2 = dot(q, q) - b * b; if (d2 < l.w * l.w) sum += FAR_GLOW[i] * clear(b); sum += FAR_GLOW[i] * l.w * l.w * 0.200 / (d2 + 0.30) / (1.0 + 0.25 * d2) * clear(b); }
+    return sum;
+}
+bool farDisc(vec3 o, vec3 v, float t) {      // whether one of the far lights itself is seen there
+    for (int i = 0; i < FAR_LIGHTS; ++i) { vec3 q = FAR_LIGHT[i].xyz - o; float b = dot(q, v), wide = FAR_LIGHT[i].w + 0.010 * b; if (b > 0.0 && b < t && dot(q, q) - b * b < wide * wide) return true; }
+    return false;
+}
+"""
+CORNER_GLSL = """
+// ---- the place. x right, y up, z away; metres.
+const float ROOF = 16.0;      // nothing stands higher
+const float SMEAR = 1.0, RIMS = 0.0, GREY = 1.0, CRESTS = 1.0, RIPPLES = 1.0, BROKEN = 1.0, FACETS = 0.0, STANDING = 0.0, SHOWS = 1.0, VEIL = 1.0, HELD = 1.0, LENS = 1.0, BENDS = 36.0; const vec4 RAIN = vec4(1.0, 1.0, 1.0, 1.1); const vec3 BOLD = vec3(6.0, 1.30, 1.0); const vec4 SPLASH = vec4(1.0, 1.0, 0.0, 1.0);      // how far wet air smears what is far; what light wet edges take; the night's grey in the water and in a ring's crest; how high the rain's rings stand; how finely the water breaks a light, and the picture in it; how much shows on water standing deep; how clearly the street stands in it; the rain's light where no lamp gives any; the rain's splashes: their light, how far out they go, how many are jets still joined to the water, how heavy
+const float KERB_H = 0.16, KERB_W = 0.30, CORNER = 1.7;
+const mat2 TURN = mat2(0.9848, 0.1736, -0.1736, 0.9848);
+const int ROAD = 1, SLAB = 2, KERB = 3, IRON = 4, ZINC = 5, WALL = 6, HOUSE = 7, GLOW = 8, POST = 9, FRAME = 11, PAVE = 12, GRASS = 13;
+const mat2 HOUSE_TURN = mat2(0.8387, 0.5446, -0.5446, 0.8387);
+""" + LAMPS_GLSL + """// the pavement from above: how far outside its edge; and how far along it
 vec2 pavement(vec2 p) {
     vec2 q = TURN * p - vec2(-19.55, -14.9), b = vec2(20.0, 20.0);         // its corner at (0, 5.4) of the turned street
     vec2 d = q - b + CORNER;
@@ -550,29 +555,12 @@ vec3 banks(vec3 o, vec3 v, float t) {
         vec3 light = mix(vec3(0.0058, 0.0064, 0.0072), vec3(0.0030, 0.0078, 0.0112), cool(o, v)); for (int k = 0; k < 7; ++k) { if (k == 5) continue; vec3 to = LAMP[k].at - p; float d2 = dot(to, to); light += LIT(k) * LAMP[k].size * LAMP[k].size * (k == 3 || k == 6 ? 0.020 : 0.0032) / (d2 + 9.0); } sum += light * thick; }
     return sum;
 }
-vec3 air(vec3 o, vec3 v, float t) {
-    vec3 sum = vec3(0.0);
-    for (int i = 0; i < LAMPS; ++i) {
-        vec3 q = LAMP[i].at - o; float b = dot(q, v), h = sqrt(max(dot(q, q) - b * b, 0.02));
-        sum += (i == 3 || i == 6 ? 5.5 : 1.0) * (i == 1 || i == 4 || i == 6 ? 1.15 : i == 0 ? 0.62 : 0.85) * LIT(i) * LAMP[i].size * LAMP[i].size * PI * (atan((t - b) / h) + atan(b / h)) / h * (0.45 + 3.2 * exp(-2.6 * h * h)) / (1.0 + 0.30 * h * h);
-    }
-    float c_ = cool(o, v); return sum * 0.000045 + (mist(o, v, t) + ground(o, v, t) + 0.74 * spray(o, v, t) + (gCoarse ? vec3(0.0) : banks(o, v, t))) * mix(vec3(0.88, 0.96, 1.08), vec3(0.56, 0.51, 0.49), c_);
-}
-vec3 clear(float t) { return vec3(exp(-0.005 * t - 0.012 * max(t - 25.0, 0.0))); }
-// Lamps, signals, signs and the lights of a car or two, too far to be anything but discs in the mist: where, how large, what colour.
-const int FAR_LIGHTS = 11;
-const vec4 FAR_LIGHT[FAR_LIGHTS] = vec4[FAR_LIGHTS](vec4(33.6, 5.0, 66.0, 0.13), vec4(33.0, 5.0, 98.0, 0.10), vec4(27.0, 5.0, 112.0, 0.08), vec4(20.5, 4.9, 84.0, 0.11), vec4(-19.0, 5.1, 68.0, 0.13), vec4(-1.0, 5.0, 78.0, 0.12),
-    vec4(35.9, 0.75, 96.0, 0.07), vec4(37.1, 0.75, 96.0, 0.07), vec4(29.6, 0.70, 104.0, 0.09), vec4(30.9, 0.70, 104.0, 0.09), vec4(35.8, 3.4, 65.0, 0.10));
-const vec3 FAR_GLOW[FAR_LIGHTS] = vec3[FAR_LIGHTS](AMBER * 22.0, AMBER * 24.0, AMBER * 20.0, AMBER * 16.0, AMBER * 18.0, AMBER * 16.0,
-    vec3(1.0, 0.045, 0.012) * 7.0, vec3(1.0, 0.045, 0.012) * 7.0, vec3(1.0, 0.60, 0.26) * 9.0, vec3(1.0, 0.60, 0.26) * 9.0, COOL * 9.0);
-vec3 farLights(vec3 o, vec3 v, float t) {
-    vec3 sum = vec3(0.0); for (int i = 0; i < FAR_LIGHTS; ++i) { vec4 l = FAR_LIGHT[i]; vec3 q = l.xyz - o; float b = dot(q, v); if (b < 0.0 || b > t + 1.0) continue; float d2 = dot(q, q) - b * b; if (d2 < l.w * l.w) sum += FAR_GLOW[i] * clear(b); sum += FAR_GLOW[i] * l.w * l.w * 0.200 / (d2 + 0.30) / (1.0 + 0.25 * d2) * clear(b); }
-    return sum;
+""" + HUNG_GLSL + """vec3 air(vec3 o, vec3 v, float t) {
+    float c_ = cool(o, v); return hung(o, v, t) + (mist(o, v, t) + ground(o, v, t) + 0.74 * spray(o, v, t) + (gCoarse ? vec3(0.0) : banks(o, v, t))) * mix(vec3(0.88, 0.96, 1.08), vec3(0.56, 0.51, 0.49), c_);
 }
 // ---- how each lamp serves each thing here
 float shade(float up);
 bool hooded(int i) { return i != 3 && i != 6; }
-bool seen(int i) { return true; }      // whether an eye may meet the lamp itself
 vec2 edgesAt(vec3 p) { return vec2(1.0); }      // how much of the wet edges' light a thing's ends and its folds take here
 vec4 perch(vec3 r) { return vec4(0.0); }
 float gWide = 1.0;      // how much wider than a mirror's a column is looked at: what glitters beside it
@@ -625,6 +613,9 @@ vec3 trace(vec3 o, vec3 v) {
     gSkin = vec4(0.0, 0.0, 0.0, 120.0); vec3 sum = vec3(0.0), through = vec3(1.0); float from = 0.0;     // the pdf of the way here (0: the eye's own ray)
     for (int hop = 0; hop < HOPS; ++hop) {
         float t; int id; bool met; if (hop == 0) { gCoarse = false; met = march(o, v, 120.0, t, id); gFar = met ? t : 120.0; } else { int gid; float tg = groundOn(o, v, gid); met = seek(o, v, min(120.0, tg), t); if (met) id = -1; else if (tg < 120.0) { met = true; t = tg; id = gid; } } if (!met) t = 120.0;
+#ifdef STREET_PAST      // the small picture of a view that moves: what the copy shows there needs no light of its own. The sky has it at once, and the copy's has a lamp's edge in it.
+        if (hop == 0 && gSmall && met) { gKnown = remembered(o + v * t, gOld[0], gOld[1], gOld[2], gOld[3]); gOld[1].w = t; if (gKnown) return sum; }
+#endif
         vec3 got = air(o, v, t) * (hop == 0 ? 1.0 : 0.8);
         int k = seenLamp(o, v, t + 0.3);
         if (k >= 0 && !(gNoLamps && hop == 0)) { float pl = 1.0 / (2.0 * PI * coneOf(k, o)); got += LAMP[k].light * clear(length(LAMP[k].at - o)) * (hop == 0 ? min(1.0, 26.0 / max(LAMP[k].light.x, LAMP[k].light.z)) : from / (from + pl)); }
@@ -684,25 +675,22 @@ layout(rgba16f, binding = %d) uniform image2D %s;
 """
 _PLAN = """
 layout(rgba32f, binding = %d) readonly uniform image2D uProgress;
-// The band to march now: its first row, which sample it is; false once every row has them all.
+""" + STATE_GLSL + """
+// The band to march now: its first row, which sample it is; false while the view is drawn small, and once every row has them all.
 bool due(out int first, out int turn) {
-    int count = int(imageLoad(uProgress, ivec2(0)).y), rows = int(u_street_plan.y), bands = (int(u_street_size.y) + rows - 1) / rows;
-    first = (count - bands * (count / bands)) * rows; turn = count / bands; return turn < int(u_street_plan.z);
+    vec4 is = state(0); int count = int(is.y - is.z), rows = int(u_street_plan.y), bands = (int(u_street_size.y) + rows - 1) / rows;
+    first = (count - bands * (count / bands)) * rows; turn = count / bands; return count >= 0 && turn < int(u_street_plan.z);
 }
-"""
-
-
-def progress_text() -> str:
-    """One texel: the view being marched (0 none) and the bands made of it so far."""
-    return (_VERSION + "layout(local_size_x = 1) in;\n" + _BLOCK + "layout(rgba32f, binding = 1) uniform image2D uProgress;\nvoid main() {\n"
-            "    vec4 was = imageLoad(uProgress, ivec2(0)); float view = u_street_plan.x + 1.0;\n"
-            "    imageStore(uProgress, ivec2(0), vec4(view, was.x == view ? was.y + 1.0 : 0.0, 0.0, 0.0));\n}\n")
+const float WORTH = @WORTH@;
+// What a new sample weighs in what is there, itself worth so many: no view starts from one raw sample (concrete_past).
+float shareOf(int turn, float worth) { return 1.0 / max(min(worth + 1.0, WORTH), float(turn + 1)); }
+""".replace("@WORTH@", f"{WORTH}.0")
 
 
 def volume_text(near: bool) -> str:
     """The distance to the coarse street in every cell of one volume, made once."""
     at, size, _cells = NEAR if near else FAR
-    return (_VERSION + "#define STREET_VOLUME\nlayout(local_size_x = 4, local_size_y = 4, local_size_z = 4) in;\nconst vec4 u_street_ground = vec4(1.0);\n" + STREET_GLSL
+    return (VERSION + "#define STREET_VOLUME\nlayout(local_size_x = 4, local_size_y = 4, local_size_z = 4) in;\nconst vec4 u_street_ground = vec4(1.0);\n" + STREET_GLSL
             + "layout(r16f, binding = 1) writeonly uniform image3D uVolume;\nvoid main() {\n"
               "    ivec3 at = ivec3(gl_GlobalInvocationID), n = imageSize(uVolume); if (any(greaterThanEqual(at, n))) return;\n"
               f"    imageStore(uVolume, at, vec4(mapWhole(vec3{at} + (vec3(at) + 0.5) / vec3(n) * vec3{size})));\n}}\n")
@@ -719,7 +707,7 @@ def noise_text(deep: bool) -> str:
     both, so that a place reads its four at once. The numbers are ``vnoise``'s own (``h3``), so the water looks the same."""
     cells = NOISE_DEEP if deep else NOISE_FLAT
     at = "ivec3(((c + ivec3(x, y, 0)) & (N - 1)) - N / 2)" if deep else "ivec3(((c.xy + ivec2(x, y)) & (N - 1)) - N / 2, 7)"
-    return (_VERSION + ("layout(local_size_x = 4, local_size_y = 4, local_size_z = 4) in;\n" if deep else "layout(local_size_x = 8, local_size_y = 8) in;\n")
+    return (VERSION + ("layout(local_size_x = 4, local_size_y = 4, local_size_z = 4) in;\n" if deep else "layout(local_size_x = 8, local_size_y = 8) in;\n")
             + f"layout(rgba8, binding = 1) writeonly uniform image{'3D' if deep else '2D'} uVolume;\nconst int N = {cells};\n" + HASH_GLSL
             + f"float corner(ivec3 c, int x, int y) {{ return h3({at}).x; }}\n"
               "void main() { ivec3 c = ivec3(gl_GlobalInvocationID); "
@@ -727,16 +715,20 @@ def noise_text(deep: bool) -> str:
 
 
 def street_text() -> str:
-    """A band of the view, one more sample."""
-    return _VERSION + _LOCAL + _BLOCK + VIEW_GLSL + STREET_GLSL + "".join(
-        _MIX % pair for pair in ((1, "uStreet"), (2, "uSkin"), (3, "uReachA"), (4, "uReachB"))) + _PLAN % 5 + """
+    """A band of the view, one more sample; or, while the view moves, all of it small (``concrete_past``)."""
+    return VERSION + "#define STREET_PAST\n" + LOCAL + BLOCK + VIEW_GLSL + _PLAN % 5 + SEEN_GLSL + "layout(binding = 9) uniform sampler3D uPast;\n" + PAST_GLSL + "bool gSmall = false, gKnown = false; vec4 gOld[4];\n" + STREET_GLSL + SHINES_GLSL + "".join(
+        _MIX % pair for pair in ((1, "uStreet"), (2, "uSkin"), (3, "uReachA"), (4, "uReachB"))) + """
+layout(rgba16f, binding = 8) uniform image3D uSmall;
 void main() {
-    int first, turn; if (!due(first, turn)) return;
-    ivec2 size = ivec2(u_street_size.xy), at = ivec2(gl_GlobalInvocationID.xy) + ivec2(0, first);
-    if (at.y >= first + int(u_street_plan.y) || any(greaterThanEqual(at, size))) return;
-    gSeed = mixed(uvec3(at, turn)).x; gTurn = (turn + int(mixed(uvec3(at, 5)).x & 3u)) & 3;
+    int first = 0, turn = 0, layer = 0, nth; vec4 did = state(9); gSmall = did.x > 0.5; if (!gSmall && !due(first, turn)) return;
+    ivec2 size = ivec2(u_street_size.xy), at = ivec2(gl_GlobalInvocationID.xy) + ivec2(0, first); vec2 low = vec2(1.0); nth = turn;
+    if (gSmall) {      // a band's groups, laid out as the small picture
+        low = state(5).xy; ivec2 grid = ivec2(low) / 8; int group = int(gl_WorkGroupID.y) * ((size.x + 7) / 8) + int(gl_WorkGroupID.x); if (group >= grid.x * grid.y) return;
+        at = ivec2(group % grid.x, group / grid.x) * 8 + ivec2(gl_LocalInvocationID.xy); layer = 4 * int(state(4).w + 0.5); nth = 4096 + int(did.z);
+    } else if (at.y >= first + int(u_street_plan.y) || any(greaterThanEqual(at, size))) return;
+    gSeed = mixed(uvec3(at, nth)).x; gTurn = (nth + int(mixed(uvec3(at, 5)).x & 3u)) & 3;
     vec2 in_ = vec2(rnd(), rnd()); if (turn == 0) in_ = vec2(0.5);      // the first sample is the pixel's middle: what the water lies on
-    vec2 px = (vec2(at) + in_ - 0.5 * vec2(size)) / float(size.x);
+    vec2 px = gSmall ? ((vec2(at) + 0.5) / low - 0.5) * vec2(1.0, float(size.y) / float(size.x)) : (vec2(at) + in_ - 0.5 * vec2(size)) / float(size.x);
     vec3 v = viewRay(px), side = normalize(cross(vec3(0, 1, 0), v)), over = cross(v, side);
     vec3 own = h3(ivec3(at, 17)); float r = turn == 0 ? 0.0 : sqrt(fract(own.x + float(turn) * 0.7548777)) * 0.0035, q = fract(own.y + float(turn) * 0.5698403) * 2.0 * PI; vec3 off = side * r * cos(q) + over * r * sin(q);      // the lens, sharp at the kerb
     float deep = turn == 0 ? 1.0 : imageLoad(uSkin, at).w; off *= 1.0 + 2.3 * smoothstep(11.0, 22.0, deep) + 3.8 * smoothstep(26.0, 48.0, deep) + 8.5 * smoothstep(52.0, 92.0, deep); off *= deep > 20.0 && LENS == 1.0 ? pow(length(off) / max(0.0035 * (1.0 + 2.3 * smoothstep(11.0, 22.0, deep) + 3.8 * smoothstep(26.0, 48.0, deep) + 8.5 * smoothstep(52.0, 92.0, deep)), 1e-6), 0.6) : 1.0;
@@ -747,10 +739,29 @@ void main() {
         gFrom = max(0.001, near * 0.985 - 0.03);
     }
     vec3 c = trace(eye, v); if (any(isnan(c)) || any(isinf(c))) c = vec3(0.0);
-    if (turn == 0) imageStore(uSkin, at, gSkin);
-    float share = 1.0 / float(turn + 1);
-    vec4 light = vec4(c, gLive), a = vec4(gReach[0], gReach[1], gReach[2], gReach[3]), b = vec4(gReach[4], gReach[5], gReach[6], gReach[7]);
-    if (turn > 0) { light = mix(imageLoad(uStreet, at), light, share); a = mix(imageLoad(uReachA, at), a, share); b = mix(imageLoad(uReachB, at), b, share); }
+    vec4 light = vec4(c, gLive), a = vec4(gReach[0], gReach[1], gReach[2], gReach[3]), b = vec4(gReach[4], gReach[5], gReach[6], gReach[7]), was, wasSkin, wasA, wasB;
+    vec3 there = eye + v * (gSkin.w < 100.0 ? gSkin.w : 1000.0);
+    if (gSmall) {
+        float many = 8.0; if (gKnown) { light = gOld[0]; light.a = liveOf(light.a); gSkin = gOld[1]; a = gOld[2]; b = gOld[3]; }
+        else {      // with what the small pictures before this one gathered here; not the sky: it needs no gathering
+            many = 1.0; gEye = state(6); gAim = state(7); vec2 uv, old = state(8).xy; float far;
+            if (gSkin.w < 100.0 && gEye.w > 0.0 && placeOf(there, gAim.z, 1.0, uv, far)) {
+                ivec2 to = min(ivec2(uv * old), ivec2(old) - 1); int from = 4 * int(gAim.w + 0.5);
+                if (sameAs(imageLoad(uSmall, ivec3(to, from + 1)), rayOf(to, old, gAim.z), there, far) > 0.3) {
+                    was = imageLoad(uSmall, ivec3(to, from)); many = min(worthOf(was.a) + 1.0, FULL); was.a = liveOf(was.a); if (!aired(there, was.rgb)) many = 1.0;
+                    light = mix(was, light, 1.0 / many); a = mix(imageLoad(uSmall, ivec3(to, from + 2)), a, 1.0 / many); b = mix(imageLoad(uSmall, ivec3(to, from + 3)), b, 1.0 / many);
+                }
+            }
+        }
+        light.a = valued(light.a, many); imageStore(uSmall, ivec3(at, layer), light); imageStore(uSmall, ivec3(at, layer + 1), gSkin); imageStore(uSmall, ivec3(at, layer + 2), a); imageStore(uSmall, ivec3(at, layer + 3), b); return;
+    }
+    was = imageLoad(uStreet, at); wasA = imageLoad(uReachA, at); wasB = imageLoad(uReachB, at); float share = shareOf(turn, worthOf(was.a)), lights = share;
+    if (turn == 0) {      // what the copy shows of this very place; else what was carried here from the small picture, if it is of this place at all: soon left behind
+        float carried = imageLoad(uSkin, at).w; vec4 light_, a_, b_; imageStore(uSkin, at, gSkin);
+        if (remembered(there, light_, wasSkin, a_, b_)) { was = light_; wasA = a_; wasB = b_; share = lights = shareOf(0, worthOf(was.a)); } else if (abs(carried - gSkin.w) < 0.03 * gSkin.w) { was.a = liveOf(was.a); share = 1.0 / WORTH; lights = 0.6; } else { was.a = 0.0; share = lights = 1.0; }
+    }
+    float worth = worthOf(was.a); if (turn == 0) worth = min(worth, 2.0 * WORTH - 1.0); was.a = liveOf(was.a);
+    light = mix(was, light, lights); light.a = valued(light.a, worth + 1.0); a = mix(wasA, a, share); b = mix(wasB, b, share);
     imageStore(uStreet, at, light); imageStore(uReachA, at, a); imageStore(uReachB, at, b);
 }
 """
@@ -758,13 +769,19 @@ void main() {
 
 def mirror_text() -> str:
     """What flat water would show, a little wider than the view; alpha how far away it is."""
-    return _VERSION + "#define STREET_MIRROR\n" + _LOCAL + _BLOCK + VIEW_GLSL + STREET_GLSL + _MIX % (1, "uMirror") + _PLAN % 2 + f"""
+    return VERSION + "#define STREET_MIRROR\n" + LOCAL + BLOCK + VIEW_GLSL + _PLAN % 2 + SEEN_GLSL + STREET_GLSL + _MIX % (1, "uMirror") + f"""
+layout(rgba16f, binding = 3) uniform image3D uSmall;
+layout(binding = 8) uniform sampler2D uPastMirror;
 void main() {{
-    int first, turn; if (!due(first, turn)) return;
-    ivec2 size = imageSize(uMirror), at = ivec2(gl_GlobalInvocationID.xy) + ivec2(0, first / 2);
-    if (at.y >= (first + int(u_street_plan.y)) / 2 || any(greaterThanEqual(at, size))) return;
-    gSeed = mixed(uvec3(at, turn + 4096)).x; gTurn = (turn + int(mixed(uvec3(at, 6)).x & 3u)) & 3; gNoLamps = true;
-    vec3 v = viewRay((vec2(at) + vec2(rnd(), rnd()) - 0.5 * vec2(size)) / float(size.x) * {MIRROR_WIDER!r}); v.y = -v.y;
+    int first = 0, turn = 0, nth; vec4 did = state(9); bool small = did.x > 0.5; if (!small && !due(first, turn)) return;
+    ivec2 size = imageSize(uMirror), at = ivec2(gl_GlobalInvocationID.xy) + ivec2(0, first / 2); vec2 low = vec2(size); nth = turn + 4096;
+    if (small) {{      // as the street's: a band's groups, laid out as the whole of it
+        low = lowOf(state(5).xy); ivec2 grid = ivec2(low) / 8; int group = int(gl_WorkGroupID.y) * ((int(u_street_size.x) + 15) / 16) + int(gl_WorkGroupID.x); if (group >= grid.x * grid.y) return;
+        at = ivec2(group % grid.x, group / grid.x) * 8 + ivec2(gl_LocalInvocationID.xy); nth = 8192 + int(did.z);
+    }} else if (at.y >= (first + int(u_street_plan.y)) / 2 || any(greaterThanEqual(at, size))) return;
+    gSeed = mixed(uvec3(at, nth)).x; gTurn = (nth + int(mixed(uvec3(at, 6)).x & 3u)) & 3; gNoLamps = true;
+    vec2 in_ = vec2(rnd(), rnd()); if (small) in_ = vec2(0.5);
+    vec3 v = viewRay(((vec2(at) + in_) / low - 0.5) * vec2(1.0, float(size.y) / float(size.x)) * {MIRROR_WIDER!r}); v.y = -v.y;
     vec3 eye = u_street_eye.xyz * vec3(1.0, -1.0, 1.0), c = vec3(0.0); float away = 120.0;
     if (v.y > -0.02) {{
         float t0 = v.y > 1e-3 ? (u_street_eye.y + 0.02) / v.y : 60.0; vec3 o = eye + v * max(t0, 0.0);
@@ -773,10 +790,19 @@ void main() {{
     if (any(isnan(c)) || any(isinf(c))) c = vec3(0.0);
     // Held down: a lamp's own hood would lie on the road as one smooth blob.
     vec4 light = vec4(tame(c, 1.1), away);
-    if (turn > 0) light = mix(imageLoad(uMirror, at), light, 1.0 / float(turn + 1));
-    imageStore(uMirror, at, light);
+    if (small) {{      // with what the one before it showed there, or the copy if its eye stood nearer: where the road shows itself, that is another thing to each eye
+        gEye = state(6); gAim = state(7); bool copy = state(1).w > 0.0 && distance(state(1).xyz, u_street_eye.xyz) <= distance(gEye.xyz, u_street_eye.xyz); if (copy) {{ gEye = state(1); gAim = state(2); }}
+        vec2 uv; float far, run = fromOf(v, u_street_eye.y) + min(away, 100.0); bool road = eye.y + v.y * run < 0.3;      // the far road shows what stands behind it, about so far off: that is what stays in its place
+        vec3 p = (eye + v * (road ? max(run, 26.0) : run)) * vec3(1.0, -1.0, 1.0);
+        if (gEye.w > 0.0 && placeOf(p, gAim.z, {MIRROR_WIDER!r}, uv, far)) {{
+            vec4 was = copy ? textureLod(uPastMirror, uv, 0.0) : imageLoad(uSmall, ivec3(ivec2(uv * lowOf(state(8).xy)), 8 + int(gAim.w + 0.5))); vec3 to = normalize(p - gEye.xyz);
+            if (road ? abs(was.a - away) < 0.3 * run : abs(fromOf(-to, gEye.y) + min(was.a, 100.0) - far) < 0.15 * far) light.rgb = mix(was.rgb, light.rgb, 0.12);
+        }}
+        imageStore(uSmall, ivec3(at, 8 + int(state(4).w + 0.5)), light); return;
+    }}
+    imageStore(uMirror, at, mix(imageLoad(uMirror, at), light, shareOf(turn, 3.0)));
 }}
 """
 
 
-__all__ = ["FAR", "HASH_GLSL", "LAMPS", "LIGHT_GLSL", "MARCH_GLSL", "MIRROR_WIDER", "NEAR", "NOISE_DEEP", "NOISE_FLAT", "NOISE_GLSL", "NOISE_SAMPLERS", "NUMBERS_GLSL", "STREET_GLSL", "VIEW_GLSL", "VIEW_MEMBERS", "mirror_text", "noise_text", "progress_text", "street_text", "volume_text"]
+__all__ = ["FAR", "HASH_GLSL", "HUNG_GLSL", "LAMPS", "LAMPS_GLSL", "LIGHT_GLSL", "LIVE_GLSL", "MARCH_GLSL", "MIRROR_WIDER", "NEAR", "NOISE_DEEP", "NOISE_FLAT", "NOISE_GLSL", "NOISE_SAMPLERS", "NUMBERS_GLSL", "STREET_GLSL", "VIEW_GLSL", "VIEW_MEMBERS", "mirror_text", "noise_text", "street_text", "volume_text"]

@@ -1,9 +1,9 @@
 """How far a kept picture has been asked for (Concrete Rain's street: ``Docs/Tasks/Design/Concrete_Rain.md``).
 
 The street stands still, so its expensive picture is made once: band after band is mixed into images that stay between
-frames, and then nothing is marched any more. The GPU keeps which band is next (``concrete_street.progress_text``), so all
+frames, and then nothing is marched any more. The GPU keeps which band is next (``concrete_past.progress_text``), so all
 the record has to say is *one more step* until there were enough of them, and which *view* the steps belong to: another
-number, and the images start over.
+number, and the images are filled anew, from what they held (``concrete_past``).
 
 Pure and Qt-free: a step follows from the one before it, the view's key and how many steps the view wants.
 ``KeptStreet`` is the little state a drawn item keeps between its records.

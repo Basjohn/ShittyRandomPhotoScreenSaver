@@ -6,14 +6,9 @@ ones, 5 and 7 fill from where no eye looks.
 There is no pavement: ``pavement`` says so, and the whole ground is one road under water."""
 from __future__ import annotations
 
-from rendering.gl_programs.concrete_street import LIGHT_GLSL, MARCH_GLSL, NUMBERS_GLSL, SHORE_GLSL, STREET_GLSL
+from rendering.gl_programs.concrete_street import HUNG_GLSL, LAMPS_GLSL, LIGHT_GLSL, MARCH_GLSL, NUMBERS_GLSL, SHORE_GLSL, STREET_GLSL
 
-_PLACE = """
-// ---- the place. x right, y up, z away; metres.
-const float ROOF = 27.0, KERB_H = 0.0, KERB_W = 0.0, SMEAR = 0.05, RIMS = 1.5, GREY = 0.22, CRESTS = 5.0, RIPPLES = 2.6, BROKEN = 0.7, FACETS = 1.0, STANDING = 1.0, SHOWS = 4.4, VEIL = 1.15, HELD = 0.10, LENS = 0.22, BENDS = 32.0; const vec4 SPLASH = vec4(3.4, 0.80, 1.0, 1.3), RAIN = vec4(0.52, 4.2, 1.45, 0.80); const vec3 BOLD = vec3(5.0, 1.05, 0.62);
-const mat2 TURN = mat2(1.0, 0.0, 0.0, 1.0);
-const vec2 TAG[14] = vec2[14](vec2(1.397, 0.876), vec2(1.362, 1.344), vec2(1.296, 1.343), vec2(1.276, 0.889), vec2(1.218, 1.243), vec2(1.133, 0.968), vec2(1.067, 1.268), vec2(1.053, 0.863), vec2(0.954, 1.189), vec2(0.973, 1.006), vec2(1.024, 0.915), vec2(0.776, 0.993), vec2(0.996, 0.915), vec2(0.877, 0.674));
-const int ROAD = 1, SLAB = 2, KERB = 3, IRON = 4, STEEL = 5, BRICK = 6, HOUSE = 7, GLASS = 8, SKIP = 9, BAG = 10, DOOR = 11, STONE = 12;
+_LAMPS = """
 struct Lamp { vec3 at; float size; vec3 light; };   // light: power over the ball's own disc
 const int LAMPS = 8;
 const vec3 WHITE = vec3(0.80, 0.94, 1.0), WARM = vec3(1.0, 0.56, 0.21), COOL = vec3(0.62, 0.84, 1.0);
@@ -32,7 +27,27 @@ const Lamp LAMP[LAMPS] = Lamp[LAMPS](      // the lamp on the post, the one at t
     Lamp(vec3(0.8, 6.0, -3.0), 0.30, WHITE * 44.0),
     Lamp(vec3(3.72, 5.75, 15.3), 0.05, COOL * 60.0),
     Lamp(vec3(-0.6, 7.5, 1.0), 0.30, WHITE * 40.0));
-vec2 pavement(vec2 p) { return vec2(9.0, 0.0); }      // nothing but road
+"""
+#: As ``concrete_street.HUNG_GLSL``.
+_HUNG = """bool seen(int i) { return i == 3; }
+// How much of lamp i the air holds on the way to t; ``airHeld``: what the walls let of all of them through. A frame's own
+// passes ask both again at the lamps' light of the moment (AIR_OWN), for the kept picture has them at their full.
+#define AIR_OWN
+const vec3 AIR_TINT = 0.00020 * vec3(0.93, 0.99, 1.03);
+float airOf(int i, vec3 o, vec3 v, float t) { vec3 q = LAMP[i].at - o; float b = dot(q, v), h = sqrt(max(dot(q, q) - b * b, 0.02) + (i == 4 ? 7.0 : 0.0)), low = smoothstep(-0.10, 0.45, LAMP[i].at.y - (o.y + v.y * b)); return LAMP[i].size * LAMP[i].size * PI * atan(t * h, h * h + b * (b - t)) / h * (0.35 + 1.8 * exp(-2.0 * h * h) + (i == 0 ? 4.0 : 3.2) * exp(-(i == 0 ? 26.0 : 15.0) * h * h)) / (1.0 + (i == 0 ? 0.09 : 0.22) * h * h) * (i == 4 ? 0.25 : i == 1 ? 1.5 : 1.0) * (i == 1 || i == 3 ? mix(0.35, 1.0, smoothstep(20.0, 25.0, t)) : 1.0) * (i == 0 ? mix(0.15, 0.6, low) : i == 1 ? mix(0.30, 1.0, low) : 0.8); }
+float airHeld(vec3 v, float t) { float flat_ = max(length(v.xz), 1e-3); return mix(1.0, mix(0.40, 1.0, smoothstep(-0.128, -0.088, v.x / flat_)) * mix(1.0, 0.62, smoothstep(0.08, 0.16, v.x / flat_)), smoothstep(-0.050, -0.012, v.y) * smoothstep(0.38, 0.28, v.y / flat_) * smoothstep(9.0, 13.0, t)); }      // the walls keep the light at the end from the air before them
+vec3 hung(vec3 o, vec3 v, float t) { vec3 sum = vec3(0.0); for (int i = 0; i < 5; ++i) sum += LIT(i) * airOf(i, o, v, t); return airHeld(v, t) * sum * AIR_TINT; }
+vec3 clear(float t) { return vec3(exp(-0.012 * t - 0.014 * max(t - 20.0, 0.0))); }
+vec3 farLights(vec3 o, vec3 v, float t) { return vec3(0.0); }
+bool farDisc(vec3 o, vec3 v, float t) { return false; }
+"""
+_PLACE = """
+// ---- the place. x right, y up, z away; metres.
+const float ROOF = 27.0, KERB_H = 0.0, KERB_W = 0.0, SMEAR = 0.05, RIMS = 1.5, GREY = 0.22, CRESTS = 5.0, RIPPLES = 2.6, BROKEN = 0.7, FACETS = 1.0, STANDING = 1.0, SHOWS = 4.4, VEIL = 1.15, HELD = 0.10, LENS = 0.22, BENDS = 32.0; const vec4 SPLASH = vec4(3.4, 0.80, 1.0, 1.3), RAIN = vec4(0.52, 4.2, 1.45, 0.80); const vec3 BOLD = vec3(5.0, 1.05, 0.62);
+const mat2 TURN = mat2(1.0, 0.0, 0.0, 1.0);
+const vec2 TAG[14] = vec2[14](vec2(1.397, 0.876), vec2(1.362, 1.344), vec2(1.296, 1.343), vec2(1.276, 0.889), vec2(1.218, 1.243), vec2(1.133, 0.968), vec2(1.067, 1.268), vec2(1.053, 0.863), vec2(0.954, 1.189), vec2(0.973, 1.006), vec2(1.024, 0.915), vec2(0.776, 0.993), vec2(0.996, 0.915), vec2(0.877, 0.674));
+const int ROAD = 1, SLAB = 2, KERB = 3, IRON = 4, STEEL = 5, BRICK = 6, HOUSE = 7, GLASS = 8, SKIP = 9, BAG = 10, DOOR = 11, STONE = 12;
+""" + _LAMPS + """vec2 pavement(vec2 p) { return vec2(9.0, 0.0); }      // nothing but road
 const vec2 SETT = vec2(0.62, 0.88);
 vec2 settAt(vec2 p) { return p / SETT; }
 float roadHeight(vec2 p, float edge) { return 0.0; }
@@ -274,21 +289,13 @@ vec3 spray(vec3 o, vec3 v, float t) {      // the far half of the alley stands i
     return sum;
 }
 vec3 banks(vec3 o, vec3 v, float t) { return vec3(0.0); }
-// How much of lamp i the air holds on the way to t; ``airHeld``: what the walls let of all of them through. A frame's own
-// passes ask both again at the lamps' light of the moment (AIR_OWN), for the kept picture has them at their full.
-#define AIR_OWN
-const vec3 AIR_TINT = 0.00020 * vec3(0.93, 0.99, 1.03);
-float airOf(int i, vec3 o, vec3 v, float t) { vec3 q = LAMP[i].at - o; float b = dot(q, v), h = sqrt(max(dot(q, q) - b * b, 0.02) + (i == 4 ? 7.0 : 0.0)), low = smoothstep(-0.10, 0.45, LAMP[i].at.y - (o.y + v.y * b)); return LAMP[i].size * LAMP[i].size * PI * atan(t * h, h * h + b * (b - t)) / h * (0.35 + 1.8 * exp(-2.0 * h * h) + (i == 0 ? 4.0 : 3.2) * exp(-(i == 0 ? 26.0 : 15.0) * h * h)) / (1.0 + (i == 0 ? 0.09 : 0.22) * h * h) * (i == 4 ? 0.25 : i == 1 ? 1.5 : 1.0) * (i == 1 || i == 3 ? mix(0.35, 1.0, smoothstep(20.0, 25.0, t)) : 1.0) * (i == 0 ? mix(0.15, 0.6, low) : i == 1 ? mix(0.30, 1.0, low) : 0.8); }
-float airHeld(vec3 v, float t) { float flat_ = max(length(v.xz), 1e-3); return mix(1.0, mix(0.40, 1.0, smoothstep(-0.128, -0.088, v.x / flat_)) * mix(1.0, 0.62, smoothstep(0.08, 0.16, v.x / flat_)), smoothstep(-0.050, -0.012, v.y) * smoothstep(0.38, 0.28, v.y / flat_) * smoothstep(9.0, 13.0, t)); }      // the walls keep the light at the end from the air before them
-vec3 air(vec3 o, vec3 v, float t) {
-    vec3 sum = vec3(0.0); for (int i = 0; i < 5; ++i) sum += LIT(i) * airOf(i, o, v, t);
+""" + _HUNG + """vec3 air(vec3 o, vec3 v, float t) {
+    vec3 sum = vec3(0.0);
     { vec3 p = o + v * t; float lay = 0.11 / max(abs(v.y), 0.022) * exp(-max(p.y, 0.0) / 0.11) * smoothstep(6.0, 12.0, t); vec3 light = vec3(0.0); if (lay > 0.001) { for (int k = 0; k < 4; ++k) { if (k == 2) continue; vec3 to = LAMP[k].at - p; light += LIT(k) * LAMP[k].size * LAMP[k].size / (dot(to, to) + 3.0); }
         sum += light * lay * 55.0 * (0.25 + 1.5 * smoothstep(0.35, 0.75, 0.6 * vnoise(p.xz * vec2(1.6, 0.9) + vec2(0.3, 0.1) * SPRAY_CLOCK) + 0.4 * vnoise(p.xz * vec2(5.0, 2.0) - 0.5 * SPRAY_CLOCK))); } }
     float held = airHeld(v, t);
-    return vec3(0.00390, 0.00565, 0.00660) * (1.0 - exp(-0.17 * max(t - 12.0, 0.0))) * (1.0 - 0.85 * smoothstep(20.0, 30.0, t)) + 0.50 * roofs(o, v, t) * night(v) + held * sum * AIR_TINT + held * (0.95 * mist(o, v, t) + 0.36 * mix(0.55, 1.0, smoothstep(19.0, 26.0, t)) * spray(o, v, t)) * vec3(0.78, 0.97, 1.06);
+    return vec3(0.00390, 0.00565, 0.00660) * (1.0 - exp(-0.17 * max(t - 12.0, 0.0))) * (1.0 - 0.85 * smoothstep(20.0, 30.0, t)) + 0.50 * roofs(o, v, t) * night(v) + hung(o, v, t) + held * sum * AIR_TINT + held * (0.95 * mist(o, v, t) + 0.36 * mix(0.55, 1.0, smoothstep(19.0, 26.0, t)) * spray(o, v, t)) * vec3(0.78, 0.97, 1.06);
 }
-vec3 clear(float t) { return vec3(exp(-0.012 * t - 0.014 * max(t - 20.0, 0.0))); }
-vec3 farLights(vec3 o, vec3 v, float t) { return vec3(0.0); }
 // ---- how each lamp serves each thing here
 float shade(float up);
 bool hooded(int i) { return i == 0 || i == 1; }
@@ -327,7 +334,6 @@ vec3 litRain(vec3 p, vec3 w) {      // low, at the alley's end; and under each l
     return sum;
 }
 vec3 beadsAlong(vec3 p) { if (p.x < -1.7 && p.z > 3.8 && p.z < 6.4 && p.y > 1.02 && p.x > LEFT + 0.05) { vec3 q = skipSpace(p); return vec3(0.42 * q.x, 0.0, 0.16 * q.z); } return p; }      // down the lid's ribs
-bool seen(int i) { return i == 3; }
 vec4 glintAt(int i) { return i == 0 ? vec4(1.64, 0.7, 7.5, 0.0) : i == 1 ? vec4(-0.95, 2.4, 21.6, 0.012) : i == 3 ? vec4(0.05, 2.4, 26.0, 0.25) : vec4(LAMP[i].at, 1.0); }      // under the hoods the rain itself is alight, down to the ground
 bool isGround(int id) { return id == ROAD; }
 float liveWater(int id, vec3 n) { return smoothstep(0.78, 0.93, n.y); }
@@ -356,7 +362,7 @@ ALLEY_GLSL = NUMBERS_GLSL + _PLACE + MARCH_GLSL + _STUFF + LIGHT_GLSL
 
 def of_alley(text: str) -> str:
     """One of the program's texts, told of the alley instead of the corner; one that knows no place stays as it is."""
-    return text.replace(STREET_GLSL, ALLEY_GLSL).replace(SHORE_GLSL, _SHORE)
+    return text.replace(STREET_GLSL, ALLEY_GLSL).replace(SHORE_GLSL, _SHORE).replace(LAMPS_GLSL, _LAMPS).replace(HUNG_GLSL, _HUNG)
 
 
 __all__ = ["ALLEY_GLSL", "of_alley"]
