@@ -16,6 +16,7 @@ from core.settings.shadow_direction import (
 )
 from rendering.quick.menu_icons import menu_icon_payload
 from rendering.quick.shadow_snapshot import QuickShadowSnapshot
+from ui.settings_surface_composition import readable_disabled_ink
 from ui.settings_theme_spec import Rgba
 from ui.widget_theme_active import get_active_widget_theme
 from ui.widget_visual_roles import resolve_widget_visual_color
@@ -130,9 +131,21 @@ class QuickContextMenuPaletteStyle:
     submenu_text: tuple[int, int, int, int]
     submenu_selected_surface: tuple[int, int, int, int]
     submenu_checked_text: tuple[int, int, int, int]
-    submenu_checked_surface: tuple[int, int, int, int]
     submenu_indicator_border: tuple[int, int, int, int]
     submenu_indicator_fill: tuple[int, int, int, int]
+    # What a row that cannot be used keeps of its ink. (A chosen row has no surface of its own: beside the pointer's bar
+    # it read as a second pointer. The theme's ``context.submenu.checked_surface`` draws nothing.)
+    menu_disabled_opacity: float
+    submenu_disabled_opacity: float
+
+
+#: What a disabled row keeps of its ink, where that reads (``readable_disabled_ink``); more where it does not.
+_DISABLED_SHARE = 0.45
+
+
+def _disabled_opacity(ink: tuple[int, int, int, int], surface: tuple[int, int, int, int]) -> float:
+    faint = readable_disabled_ink(Rgba(*ink[:3], round(ink[3] * _DISABLED_SHARE)), Rgba(*surface))
+    return min(1.0, faint.a / ink[3]) if ink[3] else 1.0
 
 
 def project_quick_context_menu_palette() -> QuickContextMenuPaletteStyle:
@@ -153,10 +166,13 @@ def project_quick_context_menu_palette() -> QuickContextMenuPaletteStyle:
             fallback=Rgba(*fallback),
         ).color.as_tuple()
 
+    menu_surface, menu_text = resolved("context.menu.surface", (27, 29, 36, 242)), resolved("context.menu.text", (246, 248, 255, 255))
+    submenu_surface = resolved("context.submenu.surface", (27, 29, 36, 242))
+    submenu_text = resolved("context.submenu.text", (246, 248, 255, 255))
     return QuickContextMenuPaletteStyle(
-        menu_surface=resolved("context.menu.surface", (27, 29, 36, 242)),
+        menu_surface=menu_surface,
         menu_border=resolved("context.menu.border", (216, 243, 255, 255)),
-        menu_text=resolved("context.menu.text", (246, 248, 255, 255)),
+        menu_text=menu_text,
         menu_selected_surface=resolved(
             "context.menu.selected_surface", (119, 185, 232, 79)
         ),
@@ -167,17 +183,14 @@ def project_quick_context_menu_palette() -> QuickContextMenuPaletteStyle:
         menu_indicator_fill=resolved(
             "context.menu.indicator.fill", (130, 205, 255, 255)
         ),
-        submenu_surface=resolved("context.submenu.surface", (27, 29, 36, 242)),
+        submenu_surface=submenu_surface,
         submenu_border=resolved("context.submenu.border", (216, 243, 255, 255)),
-        submenu_text=resolved("context.submenu.text", (246, 248, 255, 255)),
+        submenu_text=submenu_text,
         submenu_selected_surface=resolved(
             "context.submenu.selected_surface", (119, 185, 232, 79)
         ),
         submenu_checked_text=resolved(
             "context.submenu.checked_text", (185, 234, 255, 255)
-        ),
-        submenu_checked_surface=resolved(
-            "context.submenu.checked_surface", (78, 113, 139, 51)
         ),
         submenu_indicator_border=resolved(
             "context.submenu.indicator.border", (185, 234, 255, 255)
@@ -185,6 +198,8 @@ def project_quick_context_menu_palette() -> QuickContextMenuPaletteStyle:
         submenu_indicator_fill=resolved(
             "context.submenu.indicator.fill", (130, 205, 255, 255)
         ),
+        menu_disabled_opacity=_disabled_opacity(menu_text, menu_surface),
+        submenu_disabled_opacity=_disabled_opacity(submenu_text, submenu_surface),
     )
 
 

@@ -1,6 +1,8 @@
 """Phase G7 gates for the retained Quick context menu."""
 
 from __future__ import annotations
+
+from dataclasses import replace
 from tests._invisible_windows import keep_off_screen  # real but never on screen
 
 from pathlib import Path
@@ -605,6 +607,86 @@ def test_every_glyph_stands_in_one_column_and_every_label_starts_at_one_place(qt
         window.deleteLater()
         owner.deleteLater()
         qt_app.processEvents()
+
+
+def test_the_bar_is_the_pointers_and_the_open_row_keeps_it(qt_app) -> None:
+    """The chosen row had the bar of the row pointed at, the row whose submenu is open lost its own, and the submenu's bar
+    ran into the frame on one side."""
+    from PySide6.QtGui import QColor
+    from PySide6.QtTest import QTest
+
+    owner = QObject()
+    window = QQuickWindow()
+    window.resize(900, 700)
+    context, root = QuickSceneFactory(owner).create_display_root(owner=owner, screen_index=0, runtime_generation=1)
+    root.setParent(window.contentItem())
+    root.setParentItem(window.contentItem())
+    root.setWidth(900.0)
+    root.setHeight(700.0)
+    model = QuickContextMenuModel(screen_index=0, runtime_generation=1, parent=owner)
+    entries = _entries()
+    model.replace_entries(entries)
+    root.setProperty("contextMenuModel", model)
+    root.setProperty("contextMenuSelectedSurfaceColor", QColor(10, 200, 30))
+    opened = next(at for at, entry in enumerate(entries) if any(child.checked for child in entry.children))
+    try:
+        keep_off_screen(window)
+        window.show()
+        assert model.open_at(20.0, 20.0)
+        menu = root.findChild(QQuickItem, "retainedContextMenu")
+
+        def shown(name) -> list:
+            waiting, found = [root], []
+            while waiting:
+                item = waiting.pop()
+                waiting.extend(item.childItems())
+                if item.objectName() == name and item.isVisible():
+                    found.append(item)
+            return found
+
+        def lit() -> list:
+            return [row.property("index") for row in shown("retainedContextMenuRow")
+                    if any(item.property("color") == QColor(10, 200, 30) for item in row.childItems())]
+
+        assert lit() == []
+        menu.setProperty("activeSubmenuIndex", opened)
+        qt_app.processEvents()
+        assert lit() == [opened] and shown("retainedContextSubmenuBar") == [], "what is chosen has no bar"
+        submenu, = shown("retainedContextSubmenu")
+        last = len(entries[opened].children) - 1
+        QTest.mouseMove(window, submenu.mapToScene(QPointF(submenu.width() / 2, submenu.height() - 20.0)).toPoint())
+        for _ in range(20):
+            qt_app.processEvents()
+        bar, = shown("retainedContextSubmenuBar")
+        left = bar.mapToItem(submenu, QPointF(0.0, 0.0)).x()
+        assert left == submenu.width() - left - bar.width() > 3.0, "clear of its border"
+        assert lit() == [opened] and last > 0, "the pointer is in its submenu"
+    finally:
+        window.hide()
+        root.setParentItem(None)
+        root.setParent(None)
+        root.deleteLater()
+        context.deleteLater()
+        window.deleteLater()
+        owner.deleteLater()
+        qt_app.processEvents()
+
+
+def test_a_row_that_cannot_be_used_is_faint_and_reads(monkeypatch) -> None:
+    import rendering.quick.context_menu as menus
+    from ui.settings_theme_spec import Rgba
+    from ui.theme_semantics import composite_over, contrast_ratio
+    from ui.widget_theme_spec import DEFAULT_DARK_WIDGET_THEME
+
+    for ink, surface in ((Rgba(70, 60, 50), Rgba(235, 230, 220, 200)), (Rgba(240, 240, 250), Rgba(20, 20, 30, 240))):
+        theme = replace(DEFAULT_DARK_WIDGET_THEME, colors={
+            **DEFAULT_DARK_WIDGET_THEME.colors, **{f"context.{level}.{role}": color for level in ("menu", "submenu")
+                                                   for role, color in (("text", ink), ("surface", surface))}})
+        monkeypatch.setattr(menus, "get_active_widget_theme", lambda theme=theme: theme)
+        style, solid = menus.project_quick_context_menu_palette(), Rgba(surface.r, surface.g, surface.b)
+        assert style.menu_disabled_opacity == style.submenu_disabled_opacity < 0.9
+        faint = Rgba(ink.r, ink.g, ink.b, round(255 * style.menu_disabled_opacity))
+        assert contrast_ratio(composite_over(faint, solid), solid) >= 3.0
 
 
 def test_submenu_arrows_take_their_labels_ink(qt_app) -> None:

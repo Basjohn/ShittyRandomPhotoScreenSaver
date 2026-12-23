@@ -218,7 +218,7 @@ class ContextMenuPreview(QWidget):
                 painter.drawLine(QPointF(rect.left() + 12.0, middle), QPointF(rect.right() - 12.0, middle))
                 continue
             row = rect.adjusted(5.0, 3.0, -5.0, -3.0)
-            painter.setOpacity(1.0 if entry.enabled else 0.45)
+            painter.setOpacity(1.0 if entry.enabled else style.menu_disabled_opacity)
             if index == self._hovered or index == self._open:
                 painter.setPen(Qt.PenStyle.NoPen)
                 painter.setBrush(color(style.menu_selected_surface))
@@ -247,14 +247,12 @@ class ContextMenuPreview(QWidget):
         children, more = self._shown_children()
         left_middle = Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft
         for index, child in enumerate(children):
-            row = QRectF(rect.left() + 4.0, rect.top() + 6.0 + index * _SUB_ROW, rect.width() - 8.0, _SUB_ROW)
-            painter.setOpacity(1.0 if child.enabled else 0.45)
-            fill = (style.submenu_selected_surface if index == self._hovered_child
-                    else style.submenu_checked_surface if child.checked else None)
-            if fill is not None:
+            row = QRectF(rect.left() + 11.0, rect.top() + 6.0 + index * _SUB_ROW, rect.width() - 22.0, _SUB_ROW)
+            painter.setOpacity(1.0 if child.enabled else style.submenu_disabled_opacity)
+            if index == self._hovered_child:
                 painter.setPen(Qt.PenStyle.NoPen)
-                painter.setBrush(color(fill))
-                painter.drawRoundedRect(row, 4.0, 4.0)
+                painter.setBrush(color(style.submenu_selected_surface))
+                painter.drawRoundedRect(row.adjusted(0.0, 2.0, 0.0, -2.0), 6.0, 6.0)
             if child.kind != "action":
                 self._circle(painter, QPointF(row.left() + 15.0, row.center().y()), 9.0,
                              color(style.submenu_indicator_border),
@@ -264,12 +262,12 @@ class ContextMenuPreview(QWidget):
             painter.setPen(color(style.submenu_checked_text if child.checked else style.submenu_text))
             if child.glyph:
                 self._glyph(painter, QPointF(row.left() + 15.0, row.center().y()), child.glyph, color(style.submenu_text))
-            text = QRectF(row.left() + 33.0, row.top(), row.width() - 41.0, row.height())
+            text = QRectF(row.left() + 33.0, row.top(), row.width() - 37.0, row.height())
             painter.drawText(text, left_middle,
                              QFontMetricsF(font).elidedText(child.label, Qt.TextElideMode.ElideRight, text.width()))
         painter.setOpacity(1.0)
         if more:
-            row = QRectF(rect.left() + 37.0, rect.top() + 6.0 + len(children) * _SUB_ROW, rect.width() - 45.0, _SUB_ROW)
+            row = QRectF(rect.left() + 44.0, rect.top() + 6.0 + len(children) * _SUB_ROW, rect.width() - 59.0, _SUB_ROW)
             painter.setFont(self._font(13, QFont.Weight.DemiBold))
             painter.setPen(color(style.submenu_text))
             painter.drawText(row, left_middle, f"and {more} more")

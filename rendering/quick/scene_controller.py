@@ -1121,13 +1121,16 @@ class QuickSceneController(QObject):
             "contextSubmenuTextColor": style.submenu_text,
             "contextSubmenuSelectedSurfaceColor": style.submenu_selected_surface,
             "contextSubmenuCheckedTextColor": style.submenu_checked_text,
-            "contextSubmenuCheckedSurfaceColor": style.submenu_checked_surface,
             "contextSubmenuIndicatorBorderColor": style.submenu_indicator_border,
             "contextSubmenuIndicatorFillColor": style.submenu_indicator_fill,
         }
         for name, rgba in properties.items():
             color = QColor(*rgba)
             if root.property(name) != color and not root.setProperty(name, color):
+                raise RuntimeError(f"DisplayScene.qml rejected context-menu property {name}")
+        for name, opacity in (("contextMenuDisabledOpacity", style.menu_disabled_opacity),
+                              ("contextSubmenuDisabledOpacity", style.submenu_disabled_opacity)):
+            if root.property(name) != opacity and not root.setProperty(name, opacity):
                 raise RuntimeError(f"DisplayScene.qml rejected context-menu property {name}")
         return True
 

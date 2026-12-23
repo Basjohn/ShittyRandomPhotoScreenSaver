@@ -27,9 +27,12 @@ Item {
     property color submenuTextColor: "#f6f8ff"
     property color submenuSelectedSurfaceColor: "#4f77b9e8"
     property color submenuCheckedTextColor: "#b9eaff"
-    property color submenuCheckedSurfaceColor: "#334e718b"
     property color submenuIndicatorBorderColor: "#b9eaff"
     property color submenuIndicatorFillColor: "#82cdff"
+    // What a row that cannot be used keeps of its ink: the least that reads on the theme's surface
+    // (rendering/quick/context_menu.py).
+    property real disabledOpacity: 0.45
+    property real submenuDisabledOpacity: 0.45
     // Surface material (Docs/Architecture/Card_Surface_Materials.md): the Widget Theme
     // baseline; Normal keeps both Loaders below inactive.
     property string surfaceMaterial: "normal"
@@ -88,6 +91,9 @@ Item {
         }
         onIconChanged: glyphCanvas.requestPaint()
         onInkChanged: glyphCanvas.requestPaint()
+        // A canvas does not draw while its menu is closed, and loses its picture when the scene changes its window or
+        // the display its scale: every opening draws anew.
+        onVisibleChanged: if (visible) glyphCanvas.requestPaint()
     }
 
     anchors.fill: parent
@@ -248,8 +254,10 @@ Item {
                         anchors.topMargin: 3.0
                         anchors.bottomMargin: 3.0
                         radius: 6.0
-                        color: rowHover.hovered ? menuRoot.selectedSurfaceColor : "transparent"
-                        opacity: menuRow.modelData.enabled ? 1.0 : 0.45
+                        // The row whose submenu is open stays lit while the pointer is in that submenu.
+                        color: rowHover.hovered || menuRoot.activeSubmenuIndex === menuRow.index
+                            ? menuRoot.selectedSurfaceColor : "transparent"
+                        opacity: menuRow.modelData.enabled ? 1.0 : menuRoot.disabledOpacity
                         visible: menuRow.modelData.kind !== "separator"
 
                         // A row's state stands at its end, over the submenu arrows, so that the icons keep one column.
@@ -445,30 +453,40 @@ Item {
 
                         Column {
                             id: submenuColumn
-                            x: 4.0
+                            x: 6.0
                             y: 6.0
-                            width: parent.width - 8.0
+                            width: parent.width - 12.0
 
                             Repeater {
                                 model: menuRow.modelData.children
 
-                                delegate: Rectangle {
+                                delegate: Item {
                                     id: submenuRow
                                     required property var modelData
                                     width: submenuColumn.width
                                     height: 34.0
-                                    radius: 4.0
-                                    color: submenuHover.hovered
-                                        ? menuRoot.submenuSelectedSurfaceColor
-                                        : (modelData.checked ? menuRoot.submenuCheckedSurfaceColor : "transparent")
-                                    opacity: modelData.enabled ? 1.0 : 0.45
+                                    opacity: modelData.enabled ? 1.0 : menuRoot.submenuDisabledOpacity
+
+                                    // The bar is the pointer's, as far from the frame on both sides as in the menu. What
+                                    // is chosen has its ring filled and its name in bold.
+                                    Rectangle {
+                                        objectName: "retainedContextSubmenuBar"
+                                        anchors.fill: parent
+                                        anchors.leftMargin: 5.0
+                                        anchors.rightMargin: 5.0
+                                        anchors.topMargin: 2.0
+                                        anchors.bottomMargin: 2.0
+                                        radius: 6.0
+                                        color: menuRoot.submenuSelectedSurfaceColor
+                                        visible: submenuHover.hovered
+                                    }
 
                                     Rectangle {
                                         id: submenuIndicator
                                         width: 18.0
                                         height: 18.0
                                         radius: 9.0
-                                        x: 6.0
+                                        x: 11.0
                                         anchors.verticalCenter: parent.verticalCenter
                                         // Plain actions (Images) have no state to show.
                                         visible: submenuRow.modelData.kind !== "action"
@@ -497,7 +515,7 @@ Item {
                                         anchors.left: submenuIndicator.right
                                         anchors.leftMargin: 9.0
                                         anchors.right: parent.right
-                                        anchors.rightMargin: 8.0
+                                        anchors.rightMargin: 9.0
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: submenuRow.modelData.label
                                         color: submenuRow.modelData.checked

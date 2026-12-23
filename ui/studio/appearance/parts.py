@@ -151,7 +151,8 @@ _WIDGETS_COLOURS: Final = "widgets.colors."
 #: is asked for it. (Every control has another role by now; ``Docs/Tasks/SideDefects.md`` has each one's story.)
 WITHOUT_EFFECT: Final = frozenset({"settings.shadows.scrollbar", *(_WIDGETS_COLOURS + role for role in (
     "gmail.action.hover", "media.mute.border", "media.mute.inner_border", "media.transport.separator",
-    "steam.panel.alt_surface", "steam.artwork.surface", "steam.artwork.stripe", "system_audio_osd.icon", "context.menu.disabled_text")), *(_SETTINGS_COLOURS + role for role in (
+    "steam.panel.alt_surface", "steam.artwork.surface", "steam.artwork.stripe", "system_audio_osd.icon", "context.menu.disabled_text",
+    "context.submenu.checked_surface")), *(_SETTINGS_COLOURS + role for role in (
     "chrome.size_grip", "text.helper_disabled", "panel.group.title_text", "slider.recommended_mark",
     "control.ghost_action.surface", "control.ghost_action.hover_surface", "control.ghost_action.pressed_surface",
     "control.ghost_action.disabled_surface", "control.ghost_action.border", "control.ghost_action.hover_border",
