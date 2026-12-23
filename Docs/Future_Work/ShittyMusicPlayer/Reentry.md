@@ -23,6 +23,8 @@ leaves no feature code.
   presentations)](#2-target-ownership-map-one-application-many-presentations)
   - [2A. One player per user session (operator-approved, 13 Dec
     2026)](#2a-one-player-per-user-session-operator-approved-13-dec-2026)
+  - [2B. The Screensaver: a remote control, never a player (lead, 23 Dec
+    2026)](#2b-the-screensaver-a-remote-control-never-a-player-lead-23-dec-2026)
 
 ## Scope and status
 
@@ -237,9 +239,39 @@ that survive shutdown are forbidden.
 - [ ] The owner is a small process of its own, the media host (operator, 23 Dec 2026; [audit
   F1](../../Audits/SMP_Plan_Audit_2026-12-22.md)), started by the first program that activates SMP. It holds the one
   `PlaybackService`, the queue and the library DB's single writer ([§0A.6](Verification.md#0a6-lifecycle-contracts)).
-- [ ] Every other process is a client. It sends commands over a versioned local pipe, and its own Visualizer worker
-  reads the owner's PCM from shared memory. A client never decodes, outputs or writes the DB.
-- [ ] The screensaver build is never the owner, because it exits on any input. It can show and control a playing
-  owner as a client.
+- [ ] Every other process with the player in it is a client. It sends commands over a versioned local pipe, and its own
+  Visualizer worker reads the owner's PCM from shared memory. A client never decodes, outputs or writes the DB.
+- [ ] The screensaver build is never the owner and never starts one; it is a remote control
+      ([2B](#2b-the-screensaver-a-remote-control-never-a-player-lead-23-dec-2026)).
 - [ ] When the last SRPSS window closes, playback fades out, the queue and position are saved and the media host ends.
   The next activation starts it again and restores them without auto-play.
+
+### 2B. The Screensaver: a remote control, never a player (lead, 23 Dec 2026)
+
+Operator: in the Screensaver profile "SMP and its widgets are dormant there and all it does is be a thin control client
+like we already are for spotify", and "we only ever want one visualizer and one audio core going at once. If the
+screensaver overlaps with the dashboard, the dashboard enters our pause mode."
+
+**It never starts the music's process.** Two reasons: any input ends the saver, and a saver with a password runs in a
+job of Windows' own, which ends everything the saver started when the PC is unlocked (Raymond Chen, The Old New Thing,
+25 August 2006). A song begun there would be cut off at the unlock.
+
+- [ ] No SMP tab, no Library & Playlists family, no queue, and no module of the player in its import list. A test
+  refuses them.
+- [ ] Its Media card shows and controls SMP the way it does Spotify: through Windows' media session and the app's
+  volume. That is one more entry in `core/media/provider_registry.py`, no pipe for commands and no second way.
+- [ ] Its Visualizer hears SMP with the same worker the Dashboard uses. The worker reads the music process's shared
+  memory when SMP is what plays, and listens to Windows' output otherwise. Reading opens no device and starts nothing.
+  It is also the only way while SMP has the device to itself, because then Windows' output has nothing to listen to.
+- [ ] Settings of the player are neither read nor changed there.
+
+**Pausing the Dashboard never touches the music.** The pause holds pictures (decision 14 of the [pause
+owner](../Pause_Controls_and_Hidden_Work.md#3-decisions-lead-11-dec)); the song, the queue and the sound device live in
+the music's process, which does not know of it. So the saver has nothing to fetch from the paused Dashboard.
+
+- [ ] For that to hold, nothing a song needs may hang on the app's clock or window: the next track, crossfade, sleep
+  timer, quiet evenings, play counts and Windows' media session all belong to the music's process. Tested with the app
+  paused, and with it hung.
+
+**How our apps know of each other,** and the Dashboard's pause under the saver, are needed without SMP too. Both have
+their boxes in the [quality of life round](../../Tasks/QoL.md). SMP adds no second way of its own.

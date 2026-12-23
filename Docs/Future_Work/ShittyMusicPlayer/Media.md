@@ -26,7 +26,11 @@ Admitted 23 Dec 2026, waits for its
 **M5 | Internal SMP Media adapter and outbound Windows SMTC**
 
 - [ ] Add explicit in-process `smp` Media provider, external providers remain available, source selector chooses one
-      analysis owner. Outbound SMTC on real HWND; own session filtered from external GSMTC reading.
+      analysis owner. Outbound SMTC belongs to the music's process, so it lives through every window that comes and goes
+      and the Screensaver can steer it
+      ([2B](Reentry.md#2b-the-screensaver-a-remote-control-never-a-player-lead-23-dec-2026)); proved first, because that
+      process has no visible window. Own session filtered from external GSMTC reading, except in the Screensaver, where
+      it is the source.
 - [ ] **Gate M5:** SMP plays while Media displays Spotify, library commands target SMP, Windows key handler has exactly
       one recipient, no feedback loops/stale sessions.
 

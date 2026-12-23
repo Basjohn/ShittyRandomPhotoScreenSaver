@@ -318,6 +318,27 @@ Guided Setup follow-ups and a theme catalogue release question.
 - [~] **An orbit option in the Visualizer Capture Studio (operator, 18 Dec: "very nice ... when appropriate"; lower
   priority):** built 23 Dec: "Let the camera circle", offered where a mode has Auto Rotate, starts it at the capture's
   first frame as the O key does, at the mode's own speed or a chosen one (`release_media.py --orbit`).
+- [ ] **Our apps know of each other, without a timer (operator, 23 Dec):** "for each app to know if the other is
+  launched cheaply without timers and polling.....would perhaps a small api be the method?" One owner, the same for
+  Screensaver, Dashboard and SMP, on Windows and Linux.
+  - Each app listens under a name of its own (`QLocalServer`), connects once at its start to the names of the others,
+    and keeps the connections open. An open connection means "is running". It says name and version, nothing else, and
+    takes no commands. The system closes it when an app ends, crashes or is killed.
+  - Tried on 23 December with three small programs: found within 2 ms, also from another desktop and when two start at
+    the same moment; a killed one was reported to both others in all of four tries, after 2 ms; no processor time while
+    waiting.
+  - **First, before anything is built on it:** one app started as administrator and the other not (not tried yet), and
+    the real saver with a password. Then: the names hold the user and the session, only the same user may connect, a
+    socket file left by a crash on Linux is cleared at the start, and the packed Screensaver holds `QtNetwork`.
+  - Never refused, only unknown: if the link fails, each app behaves as today.
+- [ ] **The Dashboard pauses while our screensaver is on the screen (operator, 23 Dec):** "we only ever want one
+  visualizer and one audio core going at once. If the screensaver overlaps with the dashboard, the dashboard enters our
+  pause mode." Nothing in the code notices the saver today, so both draw and both listen. Needs the box above.
+  - One more reason in `engine/pause_owner.py`, set by the link and ended only with it, never by hand. What pausing
+    means stays as it is; music is not touched.
+  - Only a real saver run counts, never its small preview in Windows' own settings (`/p`) or its Settings (`/c`).
+  - Proof: start, normal end and a killed saver; Settings open and minimised at the same time; the Dashboard's
+    Visualizer and its listening really stop, and both come back.
 - [ ] **The first visualizer of a run loads only its own mode (lead, 23 Dec):** `native_schema.schema_for_mode` imports
       every mode's record schema and, through them, its modules: 275 ms on the GUI thread at the first admission of a
       start, and once more in the engine's process. Load the asked mode's alone; a later mode's then load on the pool
