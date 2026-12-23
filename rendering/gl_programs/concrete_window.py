@@ -44,7 +44,9 @@ def _outline(name: str, points: list[tuple[float, float]]) -> str:
             "    return side * sqrt(d); }\n")
 
 
-WINDOW_GLSL = _outline("human", _rounded(HUMAN, 1)) + _outline("gap", _rounded(HUMAN_GAP, 2)) + """
+#: The most light a pane shows while somebody sings, in the scene's own measure: more and the picture's curve makes it white.
+PANE_MOST = 5.5
+WINDOW_GLSL = _outline("human", _rounded(HUMAN, 1)) + _outline("gap", _rounded(HUMAN_GAP, 2)) + f"const float PANE_MOST = {PANE_MOST!r};" + """
 vec2 leant(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x + s * p.y, c * p.y - s * p.x); }
 float plate(vec2 p, vec2 half_, float r) { vec2 q = abs(p) - half_ + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
 float limb(vec2 p, vec2 a, vec2 b, float r) { vec2 q = p - a, w = b - a; return length(q - w * clamp(dot(q, w) / dot(w, w), 0.0, 1.0)) - r; }
@@ -72,7 +74,22 @@ bool throughWindow(vec3 eye, vec3 v, float t) {      // seen through the hole in
 vec3 windowShare(vec3 eye, vec3 v, float t, float soft, float near_, out float glass) {
     glass = 0.0; vec3 pane = atWindow(eye, v, 0.0); if (!(pane.z > 0.0) || abs(t - pane.z) > near_ * t + 0.2) return vec3(0.0);
     vec2 wall = abs(atWindow(eye, v, -REVEAL).xy) - WINDOW_HALF, in_ = max(abs(pane.xy) - WINDOW_HALF, wall); glass = smoothstep(soft, -soft, max(in_.x, in_.y));
-    float off = length(max(wall, 0.0)); return max(vec3(glass), WALL_TAKES * (0.77 * exp(-3.4 * off) + 0.23 * exp(-1.1 * off)));
+    float off = length(max(wall, 0.0)); return max(vec3(glass), 0.45 * WALL_TAKES * (0.77 * exp(-3.4 * off) + 0.23 * exp(-1.1 * off)));
+}
+// What is seen in the window, ``c``, with a voice's light in it (``more``: how much of its own): warm however strong, and a pane near
+// what the picture can show without turning white rises little, a dim one the most. Bars, frame and drops are lit from outside and
+// stay: they are grey where a pane is amber.
+vec3 sung(vec3 c, float more) {
+    bool near_ = STANDING > 0.0; float warm = c.r / max(c.b, 1e-5); more *= near_ ? smoothstep(0.9, 1.5, warm) : smoothstep(1.5, 7.0, warm);
+    vec3 lit = c * (1.0 + more * (near_ ? vec3(1.0, 0.90, 0.62) : vec3(1.0, 0.97, 0.75))); float was = max(c.r, max(c.g, c.b)), top = max(lit.r, max(lit.g, lit.b)), room = max(PANE_MOST - was, 0.12 * was);
+    return top > was + 1e-5 ? lit * (was + room * (1.0 - exp(-(top - was) / room))) / top : lit;
+}
+// And what of it hangs in the wet air round the window, along a look that goes t far: soft, at its most by the glass, and hardly any before
+// the glass itself, whose bars and figure stay dark. What stands nearer than ``near_`` of the way there has none before it.
+vec3 windowGlow(vec3 eye, vec3 v, float t, float near_) {
+    vec3 pane = atWindow(eye, v, -REVEAL); if (!(pane.z > 0.0)) return vec3(0.0);
+    const float ROUND = 0.9 * min(WINDOW_HALF.x, WINDOW_HALF.y); vec2 out_ = abs(pane.xy) - WINDOW_HALF; float off = max(length(max(out_ + ROUND, 0.0)) - ROUND, 0.0), far_ = t / pane.z;
+    return (STANDING > 0.0 ? vec3(0.019, 0.0135, 0.0076) : vec3(0.027, 0.0112, 0.0026)) * (0.60 * exp(-4.0 * off) + 0.40 * exp(-1.2 * off)) * smoothstep(near_, 1.0, far_) * mix(1.0, 0.25, smoothstep(0.02, -0.06, max(out_.x, out_.y)) * smoothstep(0.93, 0.97, far_));
 }
 // Light through the pane, less what stands before the lamp in the room; glints on bars and drops are lit from outside and stay.
 vec3 behindGlass(vec3 c, vec3 eye, vec3 v, float t) {
@@ -83,4 +100,4 @@ vec3 behindGlass(vec3 c, vec3 eye, vec3 v, float t) {
 }
 """
 
-__all__ = ["HUMAN", "HUMAN_GAP", "SILHOUETTES", "WINDOW_GLSL"]
+__all__ = ["HUMAN", "HUMAN_GAP", "PANE_MOST", "SILHOUETTES", "WINDOW_GLSL"]

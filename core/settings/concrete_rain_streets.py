@@ -69,7 +69,7 @@ STREETS: Mapping[str, Street] = MappingProxyType({
         lamps=(Lamp("street_lamp", _WARM, (0,)), Lamp("far_lamp", _FAR, (2, 4)), Lamp("side_lamp", _WARM, (1,)), Lamp("signal_light", _COLD, (3,)),
                Lamp("far_lamp", _FAR), Lamp("side_lamp", _WARM), Lamp("signal_light", _COLD, (5,)), Lamp("street_lamp", _WARM)),
         marched=MappingProxyType({"street_lamp": _AMBER, "far_lamp": _AMBER, "side_lamp": _AMBER, "signal_light": (0.07, 0.46, 1.0)}),
-        together=(1, 3, 6), window=1.20),
+        together=(1, 3, 6), window=4.20),
     # The skip's front stands along (-2.52, 4.35) to (-2.03, 5.77); all the ground is one water.
     "Alley": Street(
         eye=(0.0, 0.9, 0.0), yaw=-0.114, pitch=-0.136,
@@ -79,7 +79,7 @@ STREETS: Mapping[str, Street] = MappingProxyType({
                Lamp("far_lamp", _FAR), Lamp("street_lamp", _WARM), Lamp("signal_light", _COLD), Lamp("street_lamp", _WARM)),      # the seventh only fills: a spark there hung in the empty air
         marched=MappingProxyType({"street_lamp": (1.0, 0.95, 0.86), "far_lamp": (0.80, 0.94, 1.0), "side_lamp": (1.0, 0.56, 0.21),
                                   "signal_light": (0.62, 0.84, 1.0)}),
-        together=(1, 3), window=0.40, pours=False),
+        together=(1, 3), window=1.85, pours=False),
 })
 #: A strike's rings have faded away after the first of these seconds, and the second for each of its size up to the third.
 #: The runtime forgets a strike then, and the water fades it by the same rule: a busy song's drops all fit the record, and

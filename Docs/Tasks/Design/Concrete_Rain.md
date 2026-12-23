@@ -159,10 +159,9 @@ operator's bar for it (22 Dec):
   on top of it, in few pixels, never on the walls or the ground.
 - **A voice turns up the lit windows** (operator, 23 Dec: "increase Window brightness by up to 40% based on vocal ...
   Fast attack, moderately slow decay"; the "distant ones ... up to 20%"). They never give less than the approved light.
-  What a window throws goes with it: the wall round it, its column in the water, the alley's glow. At the top the
-  picture shows 1.42 times the light at the corner and 1.44 in the alley, 1.17 to 1.21 in the other windows (the one
-  beside the alley's door, nearly white already, 1.07), and 1.00 on lamps, road and water. Who stands in a window stays
-  as dark.
+  What a window throws goes with it: the wall round it, its column in the water, the alley's glow. At the top the glass
+  has 1.4 times the picture's own values without a voice in both streets, the other windows 1.20 to 1.24 (the one beside
+  the alley's door, nearly white already, 1.06), the lamps 1.00. Who stands in a window stays as dark.
 - **The windows sing, they are not just brighter while a song plays** (operator, the same day, of the first answer:
   "very small swings from music which would be low reactivity no?"). The first one had a wide scale and a slow fall over
   a voice's drive that jumps from tick to tick, so it held the peaks. Now the middle of the last .12 s counts, which a
@@ -172,7 +171,7 @@ operator's bar for it (22 Dec):
   so it broke the rule above and went; the light still moves .60 of its way within two seconds instead of .65. Measured
   with it over a minute each of ten songs, before and now:
 
-  | The main window's light | Before | Now |
+  | The main window's light, at the depth it had then | Before | Now |
   |---|---|---|
   | Moves within two seconds, median of each song | 10 to 19 % | 17 to 28 % |
   | The same, a tenth of the time over | 15 to 28 % | 24 to 35 % |
@@ -181,10 +180,19 @@ operator's bar for it (22 Dec):
   | Above .95 of its top | never | .7 % of the time, 5 % in the densest song |
 
   It comes and goes by a tenth at most three times a second; a fall of .20 s made that four. Dense songs move it least,
-  most likely because guitars lie in the voice's range too. **The two fifths are light, not what the eye counts:** at
-  its top the corner's window has 1.39 times the light, 1.24 times the screen's values and 1.15 times the lightness, so
-  a move of 26 % in light is one of 17 % on the screen. Whoever wants more raises `Street.window`, the depth, not the
-  rule.
+  most likely because guitars lie in the voice's range too.
+- **The two fifths are what the picture shows, not the light** `[~]` (lead, 23 Dec: at 960x540 the corner's window at
+  the top of a phrase could not be told from the same window between two). The picture's curve takes most of what is
+  added to a bright pane: 1.39 times the light showed as 1.24 times the values. So the light goes far higher
+  (`Street.window`, `OTHER_WINDOWS`), but a pane takes it only up to `PANE_MOST`: none turns white, the amber stays, and
+  bars, frame and figure take none (`sung`). What the glass cannot show goes into what it lights, all of it soft: the
+  wet air round it (`windowGlow`), the wall, and at the corner the whole column in the road, 1.3 to 1.4 times at the
+  top. In the alley skip and bag stand before that column, so the skip's lid and the water before the bag take the warm
+  light. Filmed over 20 s of one song, the glass moves by 29 % (corner) and 28 % (alley) within two seconds, where it
+  moved by 17 and 11 (with the listening of before), and nothing rises by a tenth more than three times in any second.
+  Without a voice the picture is the approved one. The glass is near its most now: more depth would only make the street
+  round it brighter. Not looked at again: the other nine songs at this depth, the live picture. Evidence:
+  `music/20261223_windows_depth`.
 - **Nothing stands at its top.** In the alley's loudest passage the middle of the picture is 1.7 times as light as at
   rest. Of what is added there, 76 % is falling rain lit by the lamp, 20 % the haze that comes with it, 5 % sparks; the
   lamp itself adds nothing and no pixel of it is at the display's top, so a spark still doubles its core.
@@ -450,10 +458,12 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
     grate's steam is a few thin wisps out of its slots, soft at both sides and thinner towards their ends, and a plume
     only while music plays. Foam stands at the kerb only where water comes over it, so none at rest.
   - **Leaves.** At the corner every third leaf in the air crosses the whole view and never lands, high or low, two to
-    eight metres off, tumbling, and the others fly a third farther before they come down (operator, 23 Dec: they
-    "should sometimes float across the view without landing, current landing behaviour is good"; `PASSES`). Most of them
-    were too small and dark to be seen without being told, so they came nearer and are as large as those that land. At
-    rest fewer than half of those pass, and slower.
+    eight metres off, tumbling, and the others fly a third farther before they come down (operator, 23 Dec: they "should
+    sometimes float across the view without landing, current landing behaviour is good"; `PASSES`). Most of them were
+    too small and dark to be seen without being told, so they came nearer and are as large as those that land. At rest
+    fewer than half of those pass, and slower. One in twenty of those that land had so far to fall that it faded away in
+    the air, in the middle of the picture; it comes quicker now and lies for a while like the rest. Guarded:
+    `test_a_leaf_the_wind_keeps_crosses_the_picture_and_never_lands_and_about_every_third_is_one`.
   - **Playing is seen within the first second or two**: denser, longer, faster rain, the pipe, the first waves.
   - **Proof.** Over recorded songs, a pause, idle and the change to playing, both presets. The runtime hears every tick
     of a recording, 90 a second as in the app, whatever the film's rate (`tools/labs/concrete_rain/songs.py`): fed 60 a
@@ -471,7 +481,7 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
   - **The operator's live test** (23 Dec): "Waves and splashes are very good", and six corrections, all built `[~]`: the
     view that turned dark (6d), softer sparks, waves with a line of their own and leaves that pass (each above), and the
     [windows that follow the voice](#what-the-music-does). Evidence: `live_faults/20261223_turned_camera`,
-    `music/20261223_samesea_b`.
+    `music/20261223_samesea_b`, `music/20261223_windows_depth`.
   - Left: the operator's own eyes on those, the live check, and [what the audit left
     open](Concrete_Rain_Handover.md#left-open).
 - [ ] 7. **All round and above**, then more presets (neon side street, blue hour), the live check. Registration,
