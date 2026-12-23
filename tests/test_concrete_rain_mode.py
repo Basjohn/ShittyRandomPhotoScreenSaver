@@ -769,11 +769,12 @@ def test_a_view_that_moves_keeps_its_light_from_its_first_record_on(native_core,
     import numpy as np
 
     from rendering.quick.visualizer.native_capture import CaptureIdentity, NativeFrameCapture
+    from rendering.quick.visualizer.native_route import NativeVisualizerRoute
 
     def light(capture, size, early, **changed):
         with monkeypatch.context() as hasty:
             if early:
-                hasty.setattr(type(capture.route), "records_short", 0)
+                hasty.setattr(NativeVisualizerRoute, "records_short", 0)
             snapshot = _snapshot(_parameters(scene3d_detail="Performance", **changed), tuple(map(float, size)), time=5.0)
             rows = np.asarray(capture.capture(snapshot, CaptureIdentity(MODE), size, dpr=1.0)[..., :3], np.float32) / 255.0
         rows = np.where(rows <= 0.04045, rows / 12.92, ((rows + 0.055) / 1.055) ** 2.4).mean(2)

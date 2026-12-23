@@ -12,6 +12,7 @@ measured.
 
 - [Where it stands](#where-it-stands)
 - [How it is wired](#how-it-is-wired)
+  - [A moving view](#a-moving-view)
 - [6e, step by step](#6e-step-by-step)
   - [Before the first change](#before-the-first-change)
   - [1. The 73 seconds of building](#1-the-73-seconds-of-building)
