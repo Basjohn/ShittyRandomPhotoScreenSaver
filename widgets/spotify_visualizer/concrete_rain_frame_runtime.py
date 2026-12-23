@@ -25,6 +25,7 @@ from functools import lru_cache
 
 from core.settings.concrete_rain_streets import FLARE_BANDS, HEARD_SAMPLES, HEARD_STEP, LAMPS, STREETS, STRIKE_LIFE, Street
 from widgets.spotify_visualizer.frame_runtime_lifecycle import RetirableFrameRuntime, retirement_fenced
+from widgets.spotify_visualizer.heard_music import HIT_SCALE, HIT_SPAN, follow, hit_strength, unit
 from widgets.spotify_visualizer.render_state import CONCRETE_RAIN_STRIKES, FrozenFieldsMemo
 from widgets.spotify_visualizer.transient_bus import audible
 from widgets.spotify_visualizer.view_orbit import CameraAdmissionMemo
@@ -72,18 +73,6 @@ SYLLABLE_FOLLOW = (0.015, 0.05)
 TROUGH_FOLLOW = (0.45, 0.02)
 #: A syllable begins when the voice stands this far above what it rose from, this many seconds after the last at the least.
 SYLLABLE_RISES, SYLLABLE_APART = 0.16, 0.16
-#: A hit is as strong as its own part of the music jumps in it: how far the bass (kick), or the middle or the top (snare),
-#: stands above the lowest it was within ``HIT_SPAN`` seconds, on the fixed scale. ``1 - exp(-(jump / whole) ** steep)``;
-#: weaker ones than ``HIT_LEAST`` are not shown. Never the onset's own ``magnitude``, ``strength`` or ``presence``: those
-#: weigh it against what was heard before (``Docs/Guides/Visualizer_Reactivity_Authoring.md`` 2B), so one kick would
-#: differ from the next. The bus only says that something was struck.
-#: In a passage no louder than the first of ``HIT_PASSAGE`` a hit counts for ``HIT_SOFTEST`` of itself, from the second on for
-#: all of it (``transient_bus.PassageIntensity``: a fixed scale too, up within .4 s), so a soft intro stays soft and the
-#: beat's coming is seen. A single soft note is as loud as a drum for a moment, so its own loudness tells nothing.
-HIT_SPAN, HIT_LEAST = 0.05, 0.12
-HIT_SCALE = {"kick": (0.27, 2.9), "snare": (0.31, 2.5)}
-HIT_PASSAGE = (0.36, 0.46)
-HIT_SOFTEST = 0.2
 #: Seconds in which what a hit gives the pipe is most of the way spent.
 SURGE_SECONDS = 0.35
 #: A snare's row is swept in this many seconds.
@@ -120,15 +109,6 @@ class ConcreteRainSnapshot:
     past_age: float = 0.0
 
 
-def follow(value: float, target: float, seconds: tuple[float, float], dt: float) -> float:
-    """``value`` after ``dt`` on its way to ``target``: the same however the time is cut into frames."""
-    return target + (value - target) * math.exp(-dt / (seconds[0] if target > value else seconds[1]))
-
-
-def unit(value: float) -> float:
-    return max(0.0, min(1.0, float(value)))
-
-
 def eased(value: float, scale: tuple[float, float]) -> float:
     """How far ``value`` is from the first of ``scale`` to the second, flat at both ends."""
     t = unit((value - scale[0]) / (scale[1] - scale[0]))
@@ -159,15 +139,6 @@ def strike_life(size: float) -> float:
     """Seconds until a drop of ``size`` has left the water."""
     least, more, most = STRIKE_LIFE
     return least + more * min(size, most)
-
-
-def hit_strength(kind: str, jump: float, intensity: float) -> float:
-    """How strong a hit of ``kind`` is whose part of the music jumps by ``jump`` in a passage of ``intensity``, 0 for one too
-    weak to show."""
-    (whole, steep), (soft, loud) = HIT_SCALE[kind], HIT_PASSAGE
-    strength = 1.0 - math.exp(-((max(0.0, jump) / whole) ** steep))
-    strength *= HIT_SOFTEST + (1.0 - HIT_SOFTEST) * unit((intensity - soft) / (loud - soft))
-    return strength if strength >= HIT_LEAST else 0.0
 
 
 def _thrown(water: tuple[float, float], strength: float) -> float:
@@ -363,5 +334,4 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
         return (*(v for weight, *sums in self._filling for v in (now if weight <= 0.0 else (s / weight for s in sums))), *self._settled)
 
 
-__all__ = ["ConcreteRainFrameRuntime", "ConcreteRainSnapshot", "MAX_STEP_SECONDS", "flare_levels", "follow",
-           "hit_strength", "kick_drops", "snare_drops", "strike_life"]
+__all__ = ["ConcreteRainFrameRuntime", "ConcreteRainSnapshot", "MAX_STEP_SECONDS", "flare_levels", "kick_drops", "snare_drops", "strike_life"]

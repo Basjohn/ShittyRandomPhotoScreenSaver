@@ -17,9 +17,9 @@ from core.settings.visualizer_mode_settings import Choice, Colour, Slider, requi
 from rendering.gl_programs.neon_lake_basin_options import BASIN_TRACE_STARTS
 from rendering.gl_programs.neon_vertex_trace import TRACE_FRONTS, trace_horizon
 from rendering.native import loader
+from widgets.spotify_visualizer.heard_music import VOICE_BAND, music_drive_target
 from widgets.spotify_visualizer.raw_audio_scale import analysis_band_centres
-from widgets.spotify_visualizer.shockwave_frame_runtime import (
-    VOICE_BAND, ShockwaveGridFrameRuntime, music_drive_target, trace_crossing, trace_depth)
+from widgets.spotify_visualizer.shockwave_frame_runtime import ShockwaveGridFrameRuntime, trace_crossing, trace_depth
 from widgets.spotify_visualizer.transient_bus import MUSICAL_USUAL_LOUDNESS
 
 _P = "shockwave_grid_vertex_trace"

@@ -42,7 +42,8 @@ One frame goes this way: the runtime hears, the values weigh it by the Settings,
 it.
 
 - **Hearing**, `widgets/spotify_visualizer/concrete_rain_frame_runtime.py`, `ConcreteRainFrameRuntime.advance`: called
-  at every engine tick, 90 a second. Every number stands at the top of the file with its reason. Everything is on fixed
+  at every engine tick, 90 a second. Every number stands at the top of the file with its reason (a hit's strength and
+  the voice's drive, which Neon Lake reads as well, in `heard_music.py`). Everything is on fixed
   scales; nothing adapts to the song. It gives a snapshot:
   - `past`: 64 samples, 36 ms apart, each how high the bass and the beat stood, how far the voice bent, and the stir;
     `past_age` is the age of the newest. This is the whole of what the road shows.
@@ -172,6 +173,10 @@ On a cold cache a driver takes 16 s each for `street.comp` and `mirror.comp`, th
 `native_lab.py --cold street.comp`). It runs in the background and the old picture plays on; a still waits for it
 (`native_capture.py`, `CAPTURE_FRAMES`).
 
+- **A second reason to split them** (lead, 23 Dec): once the card is busy the driver compiles a heavy shader again, on a
+  thread of its own, and `vkDestroyDevice` waits for it. A layout loaded over the corner on a busy card held the saver
+  for 8 to 16 s that way. The native core now keeps the device for the next window; shorter shaders make that wait
+  short.
 - **Known:** without the materials (`stuffAt`) it is 8 s, not 18. Without the near or the far shapes, the air, the noise
   or two of the three bounces it stays at 15 to 19 s. Loops kept from being laid out flat change nothing or make it
   worse, but for the one in `normalAt`, which has to stay as it is.

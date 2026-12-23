@@ -1268,7 +1268,7 @@ and storage images); on OpenGL it is skipped and greyed with that reason.
 
 | Part | Owner |
 | --- | --- |
-| What the music does | `widgets/spotify_visualizer/concrete_rain_frame_runtime.py` (every number of it at the top), captured by `concrete_rain_capture.py` as `render_state.ConcreteRainFrame` |
+| What the music does | `widgets/spotify_visualizer/concrete_rain_frame_runtime.py` (every number of it at the top; how strong a hit is and how loud the voice sings, which Neon Lake hears too: `heard_music.py`), captured by `concrete_rain_capture.py` as `render_state.ConcreteRainFrame` |
 | All that differs between its streets outside their drawing | `core/settings/concrete_rain_streets.py` (one entry a street) |
 | What the Settings make of it, and the view of the drawn card | `rendering/native/concrete_rain_values.py` |
 | The record | `core/visualizer_engine/concrete_rain_native_schema.py` (`MEMBERS`: one line a member) |

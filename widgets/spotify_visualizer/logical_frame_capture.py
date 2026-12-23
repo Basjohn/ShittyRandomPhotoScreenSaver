@@ -355,7 +355,7 @@ def _capture_shockwave_grid(
     heard = {}
     if swell_on:
         from widgets.spotify_visualizer.neon_swell_runtime import light_path
-        from widgets.spotify_visualizer.shockwave_frame_runtime import music_drive_target
+        from widgets.spotify_visualizer.heard_music import music_drive_target
 
         loudness, voice, bands = 0.0, 0.0, (0.0, 0.0, 0.0)
         if context.playing:
@@ -412,7 +412,7 @@ def _capture_shockwave_grid(
     # The music drive (the voice: Vertex Trace's pace, the sky's drift) is read only while one of them runs.
     music_drive = 0.0
     if trace_enabled or sky_drifting:
-        from widgets.spotify_visualizer.shockwave_frame_runtime import music_drive_target
+        from widgets.spotify_visualizer.heard_music import music_drive_target
 
         target = 0.0
         if context.playing:

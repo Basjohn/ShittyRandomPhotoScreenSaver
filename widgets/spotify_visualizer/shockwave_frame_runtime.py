@@ -21,7 +21,6 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from functools import lru_cache
 
 from rendering.gl_programs.shockwave_grid_program import (
     SHOCKWAVE_EVENT_MEMORY,
@@ -89,14 +88,7 @@ TRACE_CROSSING = (18.0, 0.6)  # seconds to run through the whole order: at no dr
 TRACE_GAP = 0.3               # how far the newest front has run (a share of the order) before a hit sends another
 TRACE_DEPTH = (0.2, 0.95)     # how deep the colour goes: the faintest front, and the hardest hit's limit
 
-# The music drive (Vertex Trace's pace, the clouds' and the nebula's drift): the analysis spectrum's bands in the voice's
-# range, by frequency (a lane by index moves with the block: at 512 samples the Low-Mid lane sat at 280-860 Hz and lost
-# a vocal song), read on a fixed scale, never a level learned from the track. Measured with
-# ``tools/visualizer_replay/vocal_tracking.py`` on nine recordings (18 Dec): it follows the recordings' own vocal band
-# (median r +0.93 at a 256-sample block, +0.97 at 512; the least +0.82, +0.68) and spreads the same at both.
-VOICE_BAND = (300.0, 3400.0)       # Hz: the bands whose centres lie here make the voice
-MUSIC_DRIVE_SCALE = (1.1, 2.9)     # the voice at the reference block where the drive is 0 and where it would reach 1
-MUSIC_DRIVE_BLOCK_EXPONENT = 0.15  # a 512-sample block reads the voice 7 % higher; this brings it to the reference
+# The music drive (``heard_music.music_drive_target``: Vertex Trace's pace, the clouds' and the nebula's drift).
 MUSIC_DRIVE_EASE = (0.25, 0.4)     # seconds to rise toward a louder voice and to settle from it
 SKY_MUSIC_DRIFT = 0.3              # the clouds and the nebula drift up to this much faster at full drive
 
@@ -111,36 +103,6 @@ def trace_crossing(drive: float) -> float:
     equal ratios, so every step of the drive changes the pace by the same share."""
     slow, fast = TRACE_CROSSING
     return slow * (fast / slow) ** max(0.0, min(1.0, float(drive)))
-
-
-@lru_cache(maxsize=16)
-def _voice_bands(count: int, fft_bins: int) -> tuple[int, ...]:
-    from widgets.spotify_visualizer.raw_audio_scale import analysis_band_centres
-
-    low, high = VOICE_BAND
-    return tuple(band for band, centre in enumerate(analysis_band_centres(count, fft_bins)) if low <= centre <= high)
-
-
-def music_drive_target(spectrum, fft_bins: int, loudness: float) -> float:
-    """The music drive's target, 0..1, from the analysis spectrum (``get_pre_agc_analysis_spectrum``) analysed over
-    ``fft_bins`` (``get_analysis_fft_bins``; 0: unknown, read as the reference block: only a replay of recorded lanes
-    without their PCM, which judges nothing by this drive) at ``loudness`` (the bus's
-    absolute level): the mean of its ``VOICE_BAND`` bands, linear on ``MUSIC_DRIVE_SCALE`` up to 0.8, then easing
-    toward 1 without reaching it, so a loud voice never pins; near-silence (``audible``) drives nothing."""
-    from widgets.spotify_visualizer.raw_audio_scale import WAVEFORM_REFERENCE_FFT, raw_at_reference_fft
-
-    reference = WAVEFORM_REFERENCE_FFT // 2
-    bins = int(fft_bins) if fft_bins > 0 else reference
-    bands = _voice_bands(len(spectrum), bins) if spectrum else ()
-    if not bands:
-        return 0.0
-    voice = sum(float(spectrum[band]) for band in bands) / len(bands)
-    voice = raw_at_reference_fft(max(0.0, voice), reference / bins, MUSIC_DRIVE_BLOCK_EXPONENT)
-    low, high = MUSIC_DRIVE_SCALE
-    level = max(0.0, (voice - low) / (high - low))
-    if level > 0.8:
-        level = 0.8 + 0.2 * (1.0 - math.exp(-(level - 0.8) / 0.2))
-    return min(1.0, level) * audible(float(loudness))
 
 
 def trace_depth(hit: float) -> float:

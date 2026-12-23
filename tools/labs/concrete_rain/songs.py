@@ -99,7 +99,7 @@ def play(song: Heard | None, street: str, *, start: float = 0.0, seconds: float 
     The runtime hears every tick of the recording at its own time, as in the app (90 a second), however few frames are asked
     for: fed only at 60 a second it lost a third of the kicks, and what the road does with them."""
     from widgets.spotify_visualizer.concrete_rain_frame_runtime import ConcreteRainFrameRuntime, flare_levels
-    from widgets.spotify_visualizer.shockwave_frame_runtime import music_drive_target
+    from widgets.spotify_visualizer.heard_music import music_drive_target
 
     run = runtime or ConcreteRainFrameRuntime()
     now, step = 1.0, 1.0 / rate
