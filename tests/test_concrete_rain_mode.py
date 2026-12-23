@@ -1012,6 +1012,49 @@ def test_a_hits_water_in_the_alley_is_grey_however_dim_the_lamps(native_core):
         capture.close()
 
 
+def test_a_leaf_the_wind_keeps_crosses_the_picture_and_never_lands_and_about_every_third_is_one(qt_app):
+    """The leaves' own vertex text while a song plays: every leaf in the air, eight times a second for four minutes."""
+    import numpy as np
+
+    from core.kept_street import KeptStreet
+    from core.visualizer_engine import concrete_rain_native_schema as schema
+    from rendering.gl_programs import concrete_leaves as leaves
+    from tests.test_scene3d_glsl_mirrors import _GlslProbe
+
+    snapshot = _snapshot(_parameters(concrete_rain_leaf_drift=1.0), time=5.0, weather=5.0, heard=1.0, passage=0.5)
+    record = schema.decode(schema.encode_held(snapshot, KeptStreet()))
+
+    def told(member):                                                                       # the record's numbers in the block's place
+        name, values = member[1], record[member[1]]
+        rows = ", ".join("vec4(%.9e, %.9e, %.9e, %.9e)" % tuple(values[n:n + 4]) for n in range(0, len(values), 4))
+        return f"vec4 {name}[{len(values) // 4}] = vec4[]({rows});" if member[2] else f"vec4 {name} = {rows};"
+
+    text = re.sub(r"layout\(std140, binding = 0\) uniform \w+ \{(.*?)\};", lambda block: re.sub(r"vec4 (u_\w+)(\[\w+\])?;", told, block[1]),
+                  leaves.vertex_text().partition("\n")[2], count=1, flags=re.S)
+    text = re.sub(r"layout\(location = \d+\) (?:flat )?out ", "", text).replace("void main()", "void leaf()")
+    for own, here in (("gl_InstanceIndex", "which_"), ("gl_VertexIndex", "0"), ("gl_Position", "place_")):
+        text = text.replace(own, here)
+    probe, first, lands, passes = _GlslProbe(), leaves.LYING + leaves.FLOATING, 0, 0
+    try:
+        for n in range(first, first + leaves.FLYING):
+            seen = probe.run("which_ = int(arg(0).x); u_water.x = arg(0).y; leaf(); FragColor = vec4(vAt.y, vOwn.w, vShown, vPixel.x / u_street_size.x);",
+                             [[(n, at)] for at in np.arange(0.0, 240.0, 0.125)], "int which_; vec4 place_;\n" + text)
+            begins = np.flatnonzero((seen[1:, 0] - seen[:-1, 0] > 1.0) | (seen[1:, 2] < 0.05) & (seen[:-1, 2] >= 0.05)) + 1
+            for flight in np.split(seen, begins)[1:-1]:                                     # whole ones: neither the first nor the last
+                height, lies, _shown, across = flight[flight[:, 2] > 0.05].T if (flight[:, 2] > 0.05).sum() > 12 else np.zeros((4, 0))
+                if not len(height):
+                    continue
+                if lies.max() > 0.0:
+                    lands += 1
+                    assert height[-1] < 0.25 and lies[-1] == 1.0                            # it came down, and lies there before it goes
+                else:
+                    passes += 1
+                    assert height.min() > 0.25 and not 0.02 < across[-1] < 0.98             # out at the side, never near the ground
+    finally:
+        probe.close()
+    assert lands + passes > 1000 and 0.27 < passes / (lands + passes) < 0.43, (lands, passes)
+
+
 @pytest.mark.parametrize("street", NAMES)
 def test_a_spark_is_small_bright_soft_and_at_its_lamp_and_takes_no_light_away(native_core, street):
     """The highest notes light a glow in a lamp ("flare/spark a little"), never the street, and never a star ("the glints
@@ -1058,22 +1101,26 @@ def test_a_voice_lights_the_windows_and_not_the_street_and_who_stands_in_one_sta
         parameters = _parameters(scene3d_detail="Performance", concrete_rain_street=street, concrete_rain_silhouette=who, concrete_rain_silhouette_rock=0.0,
                                  concrete_rain_camera_fov=55.0)                             # wide enough for the whole of the alley's window
         snapshot = _snapshot(parameters, tuple(map(float, size)), time=5.0, weather=5.0, fall=5.0, heard=1.0, passage=0.3, window=window)
-        rows = np.asarray(capture.capture(snapshot, CaptureIdentity(MODE), size, dpr=1.0)[..., :3], np.float32) / 255.0
+        return np.asarray(capture.capture(snapshot, CaptureIdentity(MODE), size, dpr=1.0)[..., :3], np.float32) / 255.0
+
+    def light(rows):
         return np.where(rows <= 0.04045, rows / 12.92, ((rows + 0.055) / 1.055) ** 2.4).mean(2)
 
     def pieces(picture):
         return picture.reshape(size[1] // 6, 6, size[0] // 6, 6).mean(axis=(1, 3))
 
     try:
-        rests, sings, stands, stands_lit = shown(0.0), shown(1.0), shown(0.0, "Human"), shown(1.0, "Human")
+        pictures = shown(0.0), shown(1.0), shown(0.0, "Human"), shown(1.0, "Human")
     finally:
         capture.close()
+    rests, sings, stands, stands_lit = map(light, pictures)
     gains = np.where(pieces(rests) > 0.01, pieces(sings) / np.maximum(pieces(rests), 1e-3), 1.0)
     lit = gains > 1.03
     assert gains.min() > 0.98 and 0.001 < lit.mean() < 0.12                                 # the windows and what they throw, never the street; nothing pays for it
-    assert 1.15 < pieces(sings)[lit].sum() / pieces(rests)[lit].sum() < 1.6                 # by about as much as the setting says
-    person = (rests > 0.05) & (stands < 0.4 * rests)
+    person = (rests > 0.05) & (stands < 0.4 * rests)                                        # where somebody stands is glass
     assert person.sum() > 30 and stands_lit[person].mean() < 0.4 * sings[person].mean()     # a shadow still
+    assert 1.25 < pictures[1][person].mean() / pictures[0][person].mean() < 1.60            # the glass by two fifths, as the eye has it: in the picture's own values
+    assert (pictures[1].min(2) > 0.9).sum() <= (pictures[0].min(2) > 0.9).sum() + 10        # and no pane turns white
 
 
 def test_each_upscaler_draws_the_same_street(native_core):

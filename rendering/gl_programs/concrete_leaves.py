@@ -60,7 +60,8 @@ void main() {
         float k = float(n - LYING - FLOATING); if (k >= u_leaves.y * float(FLYING)) { hide(); return; }
         float every = mix(11.0, 17.0, own.y), now = u_water.x / every + own.z * 31.0, age = fract(now) * every; vec3 r = roll(n, int(mod(floor(now), 65536.0)), 122), e = roll(n, int(mod(floor(now), 65536.0)), 123); vec2 p = landing(r, e);
         vec3 f = roll(n, int(mod(floor(now), 65536.0)), 124); float farther = STANDING > 0.0 ? 1.0 : 1.35;      // the corner's fly a good way before they come down
-        float falls = mix(0.32, 0.58, r.z), high = 2.6 + 0.35 * p.y, down = high / falls, left = max(down - age, 0.0), in_ = smoothstep(0.0, 0.5, left), w = 1.7 + 1.5 * e.x, ph = 6.2832 * e.y; float ground_ = groundAt(p) + 0.003;
+        float high = 2.6 + 0.35 * p.y, falls = max(mix(0.32, 0.58, r.z), high / (every - 3.0)), down = high / falls, left = max(down - age, 0.0), in_ = smoothstep(0.0, 0.5, left), w = 1.7 + 1.5 * e.x, ph = 6.2832 * e.y;      // (one with far to fall comes quicker: it lies a while before it goes)
+        float ground_ = groundAt(p) + 0.003;
         vec2 blown = vec2(-0.62, 0.16) * farther * left * (0.8 + 0.5 * e.x) + vec2(cos(ph), sin(ph)) * 0.16 * sin(w * age + ph) * in_ + vec2(0.05, 0.02) * sin(0.5 * age + ph) * left;
         at = vec3(p.x + blown.x, ground_ + left * falls + 0.05 * (1.0 - cos(2.0 * (w * age + ph))) * in_, p.y + blown.y); vShown = smoothstep(every, every - 2.0, age); wet = 1.0 - in_;
         lie = turned(6.2832 * e.z + (0.9 + 1.6 * e.x) * age * in_ + 0.9 * (1.0 - in_), (0.25 + 1.05 * sin(w * age + ph)) * in_ + 0.12 * (r.x - 0.5), 0.8 * cos(0.8 * w * age + ph) * in_);
