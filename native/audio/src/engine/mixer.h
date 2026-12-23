@@ -29,7 +29,7 @@ public:
 
     // The newest plan wins. Gives its number. `control` is rung when its take is there.
     uint32_t plan(Plan newest);
-    uint32_t ready() const { return ready_.load(); }
+    uint32_t ready() const { return ready_.load(); } // the plan whose take is there, 0: it has to be made again
 
     std::vector<Segment> segments(); // which track is heard where, in the order of the sound
     uint64_t stalled() const { return stalled_.load(); }  // frames of silence because a track's frames were too late

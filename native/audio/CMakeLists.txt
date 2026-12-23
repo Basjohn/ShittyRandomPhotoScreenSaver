@@ -49,22 +49,27 @@ target_compile_definitions(flac INTERFACE FLAC__NO_DLL)
 srpss_library(ogg ogg)
 srpss_library(vorbis vorbis)
 target_link_libraries(vorbis INTERFACE ogg)
+srpss_library(wavpack wavpack libwavpack wavpackdll)
 srpss_library(opus opus)
 target_include_directories(opus SYSTEM INTERFACE "${SRPSS_AUDIO_LIBRARIES}/include/opus")
 add_library(minimp3 INTERFACE) # one header
 target_include_directories(minimp3 SYSTEM INTERFACE "${SRPSS_AUDIO_LIBRARIES}/src/minimp3")
 
 add_library(srpss_audio OBJECT
+    src/codecs/alac/alac_codec.cpp
     src/codecs/flac/flac_codec.cpp
     src/codecs/mp3/mp3_codec.cpp
     src/codecs/opus/opus_codec.cpp
     src/codecs/pcm/pcm_codec.cpp
     src/codecs/vorbis/vorbis_codec.cpp
+    src/codecs/wavpack/wavpack_codec.cpp
     src/containers/flac_file.cpp
     src/containers/mp3_file.cpp
+    src/containers/mp4_file.cpp
     src/containers/ogg_file.cpp
     src/containers/open.cpp
     src/containers/pcm_file.cpp
+    src/containers/wavpack_file.cpp
     src/engine/deck.cpp
     src/engine/engine.cpp
     src/engine/memory_output.cpp
@@ -73,7 +78,7 @@ add_library(srpss_audio OBJECT
     src/io/file_reader.cpp
     src/track.cpp)
 target_compile_options(srpss_audio PRIVATE ${_options})
-target_link_libraries(srpss_audio PUBLIC flac minimp3 opus vorbis)
+target_link_libraries(srpss_audio PUBLIC flac minimp3 opus vorbis wavpack)
 if(NOT SRPSS_AUDIO_MEMORY_CHECKED)
     target_sources(srpss_audio PRIVATE src/base/memory_watch.cpp)
 endif()
@@ -102,6 +107,12 @@ target_include_directories(lame PRIVATE tests/lame "${SRPSS_AUDIO_LIBRARIES}/src
 target_include_directories(lame SYSTEM PUBLIC "${SRPSS_AUDIO_LIBRARIES}/src/lame/include")
 target_compile_definitions(lame PRIVATE HAVE_CONFIG_H)
 target_compile_options(lame PRIVATE $<IF:$<C_COMPILER_ID:MSVC>,/w,-w>)
+set(_alac "${SRPSS_AUDIO_LIBRARIES}/src/alac/codec")
+add_library(alac STATIC ${_alac}/ALACBitUtilities.c ${_alac}/ALACEncoder.cpp ${_alac}/EndianPortable.c
+    ${_alac}/ag_dec.c ${_alac}/ag_enc.c ${_alac}/dp_dec.c ${_alac}/dp_enc.c ${_alac}/matrix_dec.c ${_alac}/matrix_enc.c)
+target_include_directories(alac SYSTEM PUBLIC "${_alac}")
+target_compile_definitions(alac PUBLIC TARGET_RT_LITTLE_ENDIAN=1)
+target_compile_options(alac PRIVATE $<IF:$<C_COMPILER_ID:MSVC>,/w,-w>)
 srpss_library(mpg123 mpg123 libmpg123)
 if(WIN32)
     target_link_libraries(mpg123 INTERFACE shlwapi)
@@ -110,6 +121,7 @@ srpss_library(vorbisenc vorbisenc)
 srpss_library(vorbisfile vorbisfile)
 
 add_executable(srpss_audio_tests
+    tests/alac_test.cpp
     tests/engine_test.cpp
     tests/file_test.cpp
     tests/flac_test.cpp
@@ -117,6 +129,7 @@ add_executable(srpss_audio_tests
     tests/mp3_test.cpp
     tests/opus_test.cpp
     tests/pcm_test.cpp
-    tests/vorbis_test.cpp)
+    tests/vorbis_test.cpp
+    tests/wavpack_test.cpp)
 target_compile_options(srpss_audio_tests PRIVATE ${_options})
-target_link_libraries(srpss_audio_tests PRIVATE srpss_audio lame mpg123 vorbisenc vorbisfile vorbis)
+target_link_libraries(srpss_audio_tests PRIVATE srpss_audio alac lame mpg123 vorbisenc vorbisfile vorbis)

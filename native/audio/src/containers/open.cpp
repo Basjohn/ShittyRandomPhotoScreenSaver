@@ -4,6 +4,19 @@
 
 namespace srpss_audio {
 
+namespace {
+
+// An MP4 or QuickTime file begins with a box: its length, then one of a few names.
+bool isBox(const uint8_t *head)
+{
+    for (const auto &kind : { "ftyp", "moov", "mdat", "free", "skip", "wide", "pnot" })
+        if (std::memcmp(head + 4, kind, 4) == 0)
+            return true;
+    return false;
+}
+
+} // namespace
+
 std::unique_ptr<Container> openContainer(Reader &reader, Contents &contents, Reason &reason)
 {
     Window window(reader);
@@ -25,6 +38,10 @@ std::unique_ptr<Container> openContainer(Reader &reader, Contents &contents, Rea
             container = makeFlacFile(reader, start);
         else if (isTag(head, "OggS"))
             container = makeOggFile(reader, start);
+        else if (isTag(head, "wvpk"))
+            container = makeWavPackFile(reader, start);
+        else if (isBox(head))
+            container = makeMp4File(reader, start);
         else
             container = makeMp3File(reader, start); // MP3 has no mark of its own: it looks for its frames
     }

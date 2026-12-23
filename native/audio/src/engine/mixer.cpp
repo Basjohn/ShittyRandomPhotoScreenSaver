@@ -121,6 +121,7 @@ void Mixer::settleFates()
         // Too late, or the player has come to stand since. The same plan once more, from the present.
         next_ = nullptr;
         refused_.fetch_add(1);
+        ready_.store(0);
         if (!building_ && deck_) {
             lead_ = std::min(lead_ * 2, frames(kMostLeadMs));
             go(start_, true);

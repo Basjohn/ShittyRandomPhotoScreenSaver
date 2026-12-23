@@ -80,6 +80,7 @@ private:
     void carryOut(Command &command);
     void reconcile();
     bool hush();
+    Want wish() const;
     void openOutput();
     void reap();
     void report(Result::Kind kind, uint64_t of, Reason reason = {});

@@ -144,7 +144,7 @@ TEST(vorbis_every_rate_channel_count_and_quality_is_vorbisfile_s_own_sound)
 
 TEST(vorbis_a_beginning_to_be_dropped_and_a_recording_cut_out_of_a_stream)
 {
-    const Sound sound = makeSound(44100, 2, 16, 60000);
+    const Sound sound = makeSound(44100, 2, 16, 250000);
     const Format format { 44100, 2, usualLayout(2), SampleType::F32, 32, false };
     const Bytes file = encode(sound), whole = reference(file, 2);
     // The format's rule: when the first page counts less than it holds, the beginning is not part of the sound. (vorbisfile

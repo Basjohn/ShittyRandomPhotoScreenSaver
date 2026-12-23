@@ -169,6 +169,36 @@ std::vector<size_t> framesOf(const Bytes &file, size_t at = 0)
     return frames;
 }
 
+// Everything that may stand around the frames.
+Bytes betweenTags(const Bytes &plain)
+{
+    Writer file;
+    file.text("ID3").be(0x0400, 2).be(0, 1).be(0x0204, 4).bytes(Bytes(260, 0xFF)); // seven bits a byte: 256 + 4
+    file.bytes(plain);
+    file.text("APETAGEX").le(2000, 4).le(32 + 40, 4).le(1, 4).le(0xA0000000u, 4).le(0, 8).bytes(Bytes(40, 0xFF)); // header
+    file.text("APETAGEX").le(2000, 4).le(32 + 40, 4).le(1, 4).le(0x80000000u, 4).le(0, 8);
+    file.text("LYRICSBEGIN").bytes(Bytes(20, 0xFF)).text("000031LYRICS200");
+    file.text("TAG").bytes(Bytes(125, 0xFF));
+    return file.data;
+}
+
+// A file that counts what is read of it.
+class CountedReader final : public Reader {
+public:
+    CountedReader(Bytes data, size_t &count) : inner_(std::move(data)), count_(count) { }
+    uint64_t size() const override { return inner_.size(); }
+    size_t read(uint64_t at, void *to, size_t n) override
+    {
+        const size_t got = inner_.read(at, to, n);
+        count_ += got;
+        return got;
+    }
+
+private:
+    MemoryReader inner_;
+    size_t &count_;
+};
+
 } // namespace
 
 TEST(mp3_every_rate_matches_mpg123_with_the_length_that_was_packed)
@@ -185,7 +215,8 @@ TEST(mp3_every_rate_matches_mpg123_with_the_length_that_was_packed)
 TEST(mp3_every_way_to_pack_a_frame)
 {
     const Sound sound = makeSound(44100, 2, 16, 60000);
-    prove(sound, encode(sound, { .kbps = 32 }));   // long reach back into earlier frames
+    // Long reach back into earlier frames; these are too small for LAME's notes.
+    prove(sound, encode(sound, { .kbps = 32, .notes = false }), false);
     prove(sound, encode(sound, { .kbps = 320 }));
     prove(sound, encode(sound, { .kbps = 128, .checksums = true }));
     prove(sound, encode(sound, { .kbps = 128, .mode = STEREO }));
@@ -199,19 +230,25 @@ TEST(mp3_between_tags_of_every_kind)
 {
     const Sound sound = makeSound(44100, 2, 16, 30000);
     const Bytes plain = encode(sound), wanted = whole(plain);
-    Writer file;
-    file.text("ID3").be(0x0400, 2).be(0, 1).be(0x0204, 4).bytes(Bytes(260, 0xFF)); // seven bits a byte: 256 + 4
-    file.bytes(plain);
-    file.text("APETAGEX").le(2000, 4).le(32 + 40, 4).le(1, 4).le(0xA0000000u, 4).le(0, 8).bytes(Bytes(40, 0xFF)); // header
-    file.text("APETAGEX").le(2000, 4).le(32 + 40, 4).le(1, 4).le(0x80000000u, 4).le(0, 8);
-    file.text("LYRICSBEGIN").bytes(Bytes(20, 0xFF)).text("000031LYRICS200");
-    file.text("TAG").bytes(Bytes(125, 0xFF));
-    checkBytes(whole(file.data), wanted, 8, "between tags");
+    checkBytes(whole(betweenTags(plain)), wanted, 8, "between tags");
     Writer padded; // zeros in front, as after a tag that was made shorter
     padded.bytes(Bytes(3000, 0)).bytes(plain).bytes(Bytes(777, 0));
     const std::vector<float> got = floats(whole(padded.data)), all = floats(wanted);
     CHECK(got.size() >= all.size());
     CHECK(std::equal(all.begin(), all.end(), got.begin()));
+}
+
+TEST(mp3_a_file_with_notes_opens_without_being_read_through)
+{
+    const Sound sound = makeSound(44100, 2, 16, 900000);
+    const Bytes file = betweenTags(encode(sound, { .kbps = 320 }));
+    size_t count = 0;
+    Reason reason;
+    const auto track = Track::open(std::make_unique<CountedReader>(file, count), reason);
+    CHECK(track != nullptr);
+    CHECK_SAME(track->frames(), sound.frames());
+    const Case at(std::to_string(count) + " of " + std::to_string(file.size()) + " bytes");
+    CHECK(count < file.size() / 3);
 }
 
 TEST(mp3_joined_files_and_junk_between_frames_play_on_and_are_counted)

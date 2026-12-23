@@ -180,6 +180,14 @@ void Engine::openOutput()
     output_.start();
 }
 
+// What the render thread is to do. While a new track or place is on its way, what is heard goes on; what stands does not
+// start again for that while.
+Want Engine::wish() const
+{
+    const bool coming = planDue_ || mixer_.ready() != plan_;
+    return playing_ && !(coming && render_.still()) ? Want::Play : Want::Stand;
+}
+
 // Compares what is wanted with what is, and takes the next step. Whatever it must wait for rings the bell again.
 void Engine::reconcile()
 {
@@ -189,7 +197,7 @@ void Engine::reconcile()
     if (deck_) {
         const Deck::Stage stage = deck_->stage(reason);
         if (stage == Deck::Stage::Opening) {
-            render_.want(playing_ ? Want::Play : Want::Stand); // what is heard goes on until the new track is there
+            render_.want(wish());
             return;
         }
         if (stage == Deck::Stage::Failed) {
@@ -230,7 +238,7 @@ void Engine::reconcile()
     } else if ((!playing_ || atEnd_) && render_.idle()) {
         hush();
     } else {
-        render_.want(playing_ ? Want::Play : Want::Stand);
+        render_.want(wish());
     }
 }
 

@@ -11,6 +11,8 @@ std::unique_ptr<Codec> makeFlacCodec();
 std::unique_ptr<Codec> makeMp3Codec();
 std::unique_ptr<Codec> makeOpusCodec();
 std::unique_ptr<Codec> makeVorbisCodec();
+std::unique_ptr<Codec> makeAlacCodec();
+std::unique_ptr<Codec> makeWavPackCodec();
 
 std::unique_ptr<Codec> makeCodec(CodecId id)
 {
@@ -20,8 +22,10 @@ std::unique_ptr<Codec> makeCodec(CodecId id)
     case CodecId::Mp3: return makeMp3Codec();
     case CodecId::Opus: return makeOpusCodec();
     case CodecId::Vorbis: return makeVorbisCodec();
-    default: return nullptr;
+    case CodecId::Alac: return makeAlacCodec();
+    case CodecId::WavPack: return makeWavPackCodec();
     }
+    return nullptr;
 }
 
 std::unique_ptr<Track> Track::open(std::unique_ptr<Reader> reader, Reason &reason)

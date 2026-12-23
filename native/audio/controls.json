@@ -119,11 +119,11 @@
     "test": "played_untouched_every_number_comes_out_as_it_went_in"
   },
   {
-    "name": "render: a track's first frame is not faded in",
+    "name": "render: a track that stood at its beginning is not faded in",
     "file": "src/engine/render.cpp",
     "code": "const bool untouched = next && next->fresh && next->begins == position;",
     "without": "const bool untouched = next && next->fresh && next->begins == position - 1;",
-    "test": "played_untouched_every_number_comes_out_as_it_went_in"
+    "test": "a_track_chosen_while_nothing_is_heard_begins_untouched"
   },
   {
     "name": "render: a pause in the middle of a fade turns round where it is",
@@ -263,7 +263,7 @@
     "file": "src/containers/mp3_file.cpp",
     "code": "        while (dropLastTag(begin)) { }\n",
     "without": "        dropLastTag(begin);\n",
-    "test": "mp3_between_tags_of_every_kind"
+    "test": "mp3_a_file_with_notes_opens_without_being_read_through"
   },
   {
     "name": "mp3: junk between frames is counted",
@@ -362,5 +362,131 @@
     "code": "const int64_t frames = memory ? (memory + size) / 4 : 0;",
     "without": "const int64_t frames = memory ? size / 2 : 0;",
     "test": "vorbis_every_rate_channel_count_and_quality_is_vorbisfile_s_own_sound"
+  },
+  {
+    "name": "render: a track that comes late is not faded in",
+    "file": "src/engine/render.cpp",
+    "code": "    if (take->fresh && standing_)\n",
+    "without": "    if (take->fresh && standing_ && take->begins < 0)\n",
+    "test": "a_track_chosen_while_nothing_is_heard_begins_untouched"
+  },
+  {
+    "name": "alac: a run of zeros has its own code",
+    "file": "src/codecs/alac/alac_codec.cpp",
+    "code": "((mean + 16) >> 6)",
+    "without": "((mean + 4) >> 6)",
+    "test": "alac_every_depth_and_channel_count_gives_every_sample_and_every_jump"
+  },
+  {
+    "name": "alac: the weights learn",
+    "file": "src/codecs/alac/alac_codec.cpp",
+    "code": "p.weights[k] = int16_t(p.weights[k] - sign);",
+    "without": "p.weights[k] = int16_t(p.weights[k] - 0 * sign);",
+    "test": "alac_every_depth_and_channel_count_gives_every_sample_and_every_jump"
+  },
+  {
+    "name": "alac: errors summed up twice",
+    "file": "src/codecs/alac/alac_codec.cpp",
+    "code": "            if (p.mode)\n",
+    "without": "            if (p.mode > 15)\n",
+    "test": "alac_every_tool_of_the_format"
+  },
+  {
+    "name": "alac: a mixed pair is taken apart",
+    "file": "src/codecs/alac/alac_codec.cpp",
+    "code": "            if (mix) {\n",
+    "without": "            if (mix > 200) {\n",
+    "test": "alac_every_depth_and_channel_count_gives_every_sample_and_every_jump"
+  },
+  {
+    "name": "alac: a packet that ends too early is damaged",
+    "file": "src/codecs/alac/alac_codec.cpp",
+    "code": "bool over() const { return at_ > size_ * 8; }",
+    "without": "bool over() const { return at_ > size_ * 8 + 100000; }",
+    "test": "alac_damaged_packets_are_damaged_and_never_silent"
+  },
+  {
+    "name": "alac: nothing may be left in a packet",
+    "file": "src/codecs/alac/alac_codec.cpp",
+    "code": "channel == channels_ && in.done();",
+    "without": "channel == channels_;",
+    "test": "alac_damaged_packets_are_damaged_and_never_silent"
+  },
+  {
+    "name": "alac: every channel must be there",
+    "file": "src/codecs/alac/alac_codec.cpp",
+    "code": "kind == End && channel == channels_ && ",
+    "without": "kind == End && ",
+    "test": "alac_damaged_packets_are_damaged_and_never_silent"
+  },
+  {
+    "name": "mp4: the last packet says how long it is",
+    "file": "src/containers/mp4_file.cpp",
+    "code": "(last < 0 ? usual : last)",
+    "without": "(last < 0 ? last : usual)",
+    "test": "alac_every_frame_size_and_both_ways_to_encode"
+  },
+  {
+    "name": "mp4: units too coarse for a frame",
+    "file": "src/containers/mp4_file.cpp",
+    "code": "        if (units_ != rate) {\n",
+    "without": "        if (units_ > rate) {\n",
+    "test": "mp4_tables_of_every_shape"
+  },
+  {
+    "name": "mp4: an edit leaves out the beginning",
+    "file": "src/containers/mp4_file.cpp",
+    "code": "        contents.delay = std::min(skipped_, end);\n",
+    "without": "        contents.delay = std::min<int64_t>(0, end);\n",
+    "test": "mp4_tables_of_every_shape"
+  },
+  {
+    "name": "mp4: packets the file does not have",
+    "file": "src/containers/mp4_file.cpp",
+    "code": "        if (there < packets_.size())\n",
+    "without": "        if (there > packets_.size())\n",
+    "test": "alac_and_mp4_cut_and_broken_files_harm_nobody"
+  },
+  {
+    "name": "wavpack: a broken block is damage, not silence",
+    "file": "src/codecs/wavpack/wavpack_codec.cpp",
+    "code": "if (!intact(packet.data) || WavpackUnpackSamples(file_, samples_.data(), frames) != frames || WavpackGetNumErrors(file_) != errors)",
+    "without": "if (WavpackUnpackSamples(file_, samples_.data(), frames) != frames && errors < 0)",
+    "test": "wavpack_cut_and_damaged_files_play_what_is_good_and_say_why_they_end"
+  },
+  {
+    "name": "wavpack: channels in several blocks",
+    "file": "src/containers/wavpack_file.cpp",
+    "code": "            if (head.flags & kFinal) {\n",
+    "without": "            if (blocks) {\n",
+    "test": "wavpack_every_depth_and_channel_count_gives_every_sample_and_every_jump"
+  },
+  {
+    "name": "wavpack: a length the first block does not know",
+    "file": "src/containers/wavpack_file.cpp",
+    "code": ": countFrames();",
+    "without": ": -1;",
+    "test": "wavpack_a_length_not_known_and_tags_and_notes_behind_the_sound"
+  },
+  {
+    "name": "wavpack: numbers in the place of their depth",
+    "file": "src/codecs/wavpack/wavpack_codec.cpp",
+    "code": "(32 - width_)",
+    "without": "(31 - width_ + width_ / 32)",
+    "test": "wavpack_every_depth_and_channel_count_gives_every_sample_and_every_jump"
+  },
+  {
+    "name": "engine: what stands does not start again for a place that is not there yet",
+    "file": "src/engine/engine.cpp",
+    "code": "coming && render_.still()",
+    "without": "coming && !playing_",
+    "test": "what_was_paused_does_not_start_again_while_another_place_is_on_its_way"
+  },
+  {
+    "name": "mixer: a refused take is not ready any more",
+    "file": "src/engine/mixer.cpp",
+    "code": "        ready_.store(0);\n",
+    "without": "",
+    "test": "what_was_paused_does_not_start_again_while_another_place_is_on_its_way"
   }
 ]

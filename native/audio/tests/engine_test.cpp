@@ -388,6 +388,78 @@ TEST(another_track_starts_with_its_first_frame_at_full_level)
     player.clean();
 }
 
+TEST(a_track_chosen_while_nothing_is_heard_begins_untouched)
+{
+    const Sound first = song(1.25), second = song(3, 9);
+    const Bytes file = makeWav(second);
+    const char *const ways[] = { "play comes later", "play comes before the disk has it", "the song before was over" };
+    for (int way = 0; way < 3; ++way) {
+        const Case at(ways[way]);
+        Player player;
+        player.track(makeWav(first), 1);
+        player.send(Kind::Play);
+        player.run(way == 2 ? 3 * kSecond / 2 : kSecond);
+        player.send(Kind::Pause);
+        player.run(kSecond / 2);
+        if (way == 2) {
+            player.send(Kind::Play);
+            player.run(kSecond / 10);
+        }
+        player.gatedTrack(file, 2, way == 1 ? 0 : file.size());
+        if (way == 1)
+            player.send(Kind::Play);
+        if (way != 2)
+            checkSilence(player.run(kSecond / 2), "before it");
+        if (way == 1)
+            player.gate->release(file.size());
+        if (way == 0)
+            player.send(Kind::Play);
+        const Bytes got = player.run(kSecond);
+        int64_t begins = 0;
+        while (begins < kSecond && sampleAt(got, begins, 2, 0) == 0 && sampleAt(got, begins, 2, 1) == 0)
+            ++begins;
+        CHECK(begins <= kSecond * 60 / 1000);
+        checkBytes(slice(got, kFrame, begins, kSecond), slice(second.stored(), kFrame, 0, kSecond - begins), kFrame, "the new track");
+        player.clean();
+    }
+}
+
+TEST(what_was_paused_does_not_start_again_while_another_place_is_on_its_way)
+{
+    const Sound sound = song(8);
+    const Bytes whole = sound.stored(), file = makeWav(sound);
+    constexpr int64_t place = 6 * kSecond;
+    for (const bool under : { false, true }) {
+        const Case at(under ? "the new take was under way when it came to stand" : "it stood already");
+        Player player;
+        player.gatedTrack(file, 1, UINT64_MAX);
+        player.send(Kind::Play);
+        player.run(kSecond);
+        player.send(Kind::Pause);
+        if (under)
+            player.settle();
+        else
+            player.run(kSecond / 2);
+        // The disk gives enough for the first take, but not for a second one; or nothing at all.
+        player.gate->release(uint64_t(place + (under ? kSecond / 2 : 0)) * kFrame);
+        player.send(Kind::Seek, place);
+        if (under)
+            player.run(kSecond / 2);
+        player.send(Kind::Play);
+        checkSilence(player.run(kSecond / 2), "before it");
+        player.gate->release(UINT64_MAX);
+        const Bytes got = player.run(kSecond);
+        int64_t begins = 0;
+        while (begins <= kSecond * 60 / 1000 && (sampleAt(got, begins + kFade, 2, 0) != sampleAt(whole, place + kFade, 2, 0)
+                                                 || sampleAt(got, begins + kFade, 2, 1) != sampleAt(whole, place + kFade, 2, 1)))
+            ++begins;
+        CHECK(begins <= kSecond * 60 / 1000);
+        checkBytes(slice(got, kFrame, begins + kFade, kSecond), slice(whole, kFrame, place + kFade, kSecond - begins - kFade), kFrame,
+                   "from there");
+        player.clean();
+    }
+}
+
 TEST(a_track_of_another_format_gets_a_new_stream_and_is_exact)
 {
     const Sound first = song(4), second = makeSound(96000, 6, 24, 96000);

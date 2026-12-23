@@ -110,13 +110,13 @@ public:
     Writer &le(uint64_t value, int n)
     {
         for (int i = 0; i < n; ++i)
-            data.push_back(uint8_t(value >> (8 * i)));
+            data.push_back(i < 8 ? uint8_t(value >> (8 * i)) : uint8_t(0));
         return *this;
     }
     Writer &be(uint64_t value, int n)
     {
         for (int i = n - 1; i >= 0; --i)
-            data.push_back(uint8_t(value >> (8 * i)));
+            data.push_back(i < 8 ? uint8_t(value >> (8 * i)) : uint8_t(0));
         return *this;
     }
     Writer &text(const std::string &value)
@@ -137,7 +137,7 @@ public:
     uint64_t size() const override { return data_.size(); }
     size_t read(uint64_t at, void *to, size_t n) override
     {
-        if (at >= data_.size())
+        if (at >= data_.size() || n == 0)
             return 0;
         n = std::min(n, data_.size() - size_t(at));
         std::memcpy(to, data_.data() + at, n);
