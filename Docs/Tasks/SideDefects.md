@@ -202,6 +202,20 @@ failure, an Extruded Bubble P repeat frame, an 18 Dec stall pair) are in the [Wa
       themes built and thrown away each time. Cure to look at: one shared dialog and one prepared profile per file where
       a test changes nothing, no test dropped. Owner: the full code audit (plan step 14b), measured alone on a quiet
       machine first.
+- [x] **Concrete Rain's pour jumped to another place in its fall (found and closed 23 Dec, with 6g).** Each piece of it
+      was timed by its own way down, which every kick changes, so after some minutes one kick threw all pieces elsewhere
+      at once. All take the same time now (`concrete_liquid.py`, `POUR_EVERY`).
+- [x] **Concrete Rain's lab lost a third of the kicks (found and closed 23 Dec).** It gave the runtime the newest tick
+      of a recording once a drawn frame, at 60 frames a second against the app's 90 ticks. Every tick is heard now
+      (`tools/labs/concrete_rain/songs.py`); pictures and counts of music made with it before that day show too few
+      hits.
+- [ ] **Concrete Rain's clocks grow coarse after a day (23 Dec, read in the code, not seen).** The record holds the
+      weather's and the drops' clocks as 32-bit floats of seconds since the start: after 24 hours a step is .008 s,
+      after 48 hours .016, so slow water would move in small jumps. Cure: let the runtime take them round at a whole
+      number of turns of whatever reads them, or carry a fraction beside the count. Owner: Concrete Rain, with 6e.
+- [ ] **A few hard orange specks beside the corner's smeared far lamps (23 Dec, in main too).** At 1920x1080 about x
+      1480 to 1720, y 150 to 330: the smear of what is far (`SMEAR`, `concrete_water.py`) picks up single bright pixels
+      of the lamps' cores. Owner: Concrete Rain, with its next picture pass.
 - [~] **The settings tree's rail strikes through labels (23 Dec; built with the alignment, to be accepted with it).**
   Guided Setup's Clocks, Gmail and Steam pages and Cache Maintenance: `ui/widgets/bucket_tree.py` skips a row's own
   label when it has a description style, so the rail runs through it to the control. Fix and picture:

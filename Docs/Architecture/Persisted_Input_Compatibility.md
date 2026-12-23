@@ -206,8 +206,12 @@ without the safe path below.
   bridge disappear. `Reset All Colours to Theme` stays a user-invoked action,
   never startup normalization.
 
-- **Concrete Rain's split rows** (`concrete_rain_strike_size`, `concrete_rain_hit_light`, 22 Dec 2026): each became a
-  kick's and a snare's own row and hands its value to both (`SPLIT_VISUALIZER_KEYS`, `visualizer_migrations`).
+- **Concrete Rain's split row** (`concrete_rain_strike_size`, 22 Dec 2026): it became a kick's and a snare's own
+  row and hands its value to both (`SPLIT_VISUALIZER_KEYS`, `visualizer_migrations`).
+- **Concrete Rain's moving lamps** (`concrete_rain_hit_light`, `concrete_rain_voice_light`,
+  `concrete_rain_kick_light`, `concrete_rain_snare_light`, 23 Dec 2026): dropped at load. Lamp Sparks
+  (`concrete_rain_flares`) is another thing and starts from its own default.
+  *Blocked:* carrying a value over, which would bring back lamps that dim while music plays.
 - **Melt retired edge directions** (`transitions.melt_drip.direction` values
   such as `Top to Bottom` from before the origin-driven Melt contract;
   Melt's spec in `rendering/transition_settings.py`, which both

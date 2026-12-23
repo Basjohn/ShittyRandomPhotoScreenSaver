@@ -11,10 +11,12 @@ RETIRED_VISUALIZER_MODE_IDS = frozenset({"blob", "sine_wave"})
 #: (``visualizer_migrations``), then it goes like every retired key.
 SPLIT_VISUALIZER_KEYS = {
     "concrete_rain_strike_size": ("concrete_rain_kick_size", "concrete_rain_snare_size"),
-    "concrete_rain_hit_light": ("concrete_rain_kick_light", "concrete_rain_snare_light"),
 }
 RETIRED_VISUALIZER_KEYS = frozenset({
     *SPLIT_VISUALIZER_KEYS,
+    # What moved Concrete Rain's lamps up and down, retired 23 Dec 2026: a lamp that dims while music plays reads as
+    # blinking eyes. A lamp gives its whole light always; Lamp Sparks come on top of it.
+    "concrete_rain_hit_light", "concrete_rain_voice_light", "concrete_rain_kick_light", "concrete_rain_snare_light",
     # Waveform's Adaptive Response (a remembered-peak gain), retired 7 Nov 2026: the response is memoryless (operator:
     # "Adaptivity is the enemy"); saved profiles, custom presets and exports drop it.
     'waveform_ribbon_adaptive_response',
