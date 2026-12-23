@@ -947,8 +947,9 @@ from each.
   surface for the sheet) and which need new primitives (the frost growth on a shell, the faceted chunk), more than one
   if needed.
 - **Every effect customizable (operator, 8 Dec)**, spec-declared in `visualizer_mode_settings.py` like EB's other
-  controls: freeze direction (the side the frost grows from), freeze speed, freeze amount; chunk count, chunk size,
-  chunk reactivity and chunk speed in the form of EB's Stream Speed (chunks ride the stream).
+  controls: freeze speed, freeze amount (it froze from a chosen side at first; since 23 Dec always on the side turned
+  from the light, operator); chunk count, chunk size, chunk reactivity and chunk speed in the form of EB's Stream Speed
+  (chunks ride the stream).
 
 **N6.7 Dense procedural geometry route** (operator, 13 and 23 Nov: `VK_EXT_mesh_shader` for fidelity, not
 merely speed). **Two distinct consumers, with different compatibility contracts:**
