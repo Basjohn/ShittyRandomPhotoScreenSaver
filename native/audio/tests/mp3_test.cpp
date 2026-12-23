@@ -372,6 +372,45 @@ TEST(mp3_joined_files_and_junk_between_frames_play_on_and_are_counted)
     }
 }
 
+TEST(mp3_a_song_that_begins_with_one_channel_is_stereo_from_its_first_frame)
+{
+    const Bytes a = encode(makeSound(44100, 1, 16, 30000, 5), { .kbps = 96, .notes = false });
+    const Bytes b = encode(makeSound(44100, 2, 16, 30000), { .notes = false }), file = Writer().bytes(a).bytes(b).data;
+    const std::vector<float> got = floats(whole(file)), one = floats(whole(a)), two = floats(whole(b));
+    Reason reason;
+    CHECK_SAME(openTrack(file, reason)->format().channels, 2u);
+    CHECK_SAME(got.size(), one.size() * 2 + two.size());
+    for (size_t i = 0; i < one.size(); ++i)
+        CHECK(got[2 * i] == one[i] && got[2 * i + 1] == one[i]); // on both sides, as loud as a file with one channel
+    CHECK(std::equal(two.begin() + 4 * 1152, two.end(), got.begin() + ptrdiff_t(one.size() * 2 + 4 * 1152)));
+}
+
+TEST(mp3_a_change_of_rate_begins_a_further_part)
+{
+    const Bytes a = encode(makeSound(44100, 2, 16, 30000), { .notes = false });
+    for (const bool tagged : { false, true })
+        for (const bool notes : { false, true }) {
+            const Case at(std::string(tagged ? "a tag" : "nothing") + " between, " + (notes ? "with" : "without") + " notes");
+            const Bytes b = encode(makeSound(48000, 1, 16, 40000, 5), { .kbps = 96, .notes = notes });
+            Writer file;
+            file.bytes(a);
+            if (tagged)
+                file.text("ID3").be(0x0300, 2).be(0, 1).be(30, 4).bytes(Bytes(30, 1));
+            const size_t place = file.data.size();
+            file.bytes(b);
+            Reason reason;
+            const auto first = openTrack(file.data, reason);
+            CHECK(first != nullptr);
+            CHECK_SAME(first->next(), uint64_t(place));
+            checkBytes(readOn(*first), whole(a), 8, "the first part");
+            CHECK(!first->ending().failed() && first->gaps().empty());
+            const auto second = openTrack(file.data, reason, first->next());
+            CHECK(second != nullptr);
+            CHECK(second->next() == 0 && second->format().rate == 48000 && second->format().channels == 1);
+            checkBytes(readOn(*second), whole(b), 4, "the second part");
+        }
+}
+
 TEST(mp3_a_file_that_begins_in_the_middle_of_a_stream_plays)
 {
     const Sound sound = makeSound(44100, 2, 16, 60000);

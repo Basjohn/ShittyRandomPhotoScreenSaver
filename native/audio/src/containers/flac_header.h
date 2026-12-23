@@ -2,20 +2,21 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 
 #include "../base/bytes.h"
 #include "../base/format.h"
 
 namespace srpss_audio {
 
-constexpr size_t kFlacInfoBytes = 34;   // STREAMINFO, the one block every FLAC stream begins with
+constexpr size_t kFlacInfoBytes = 34;   // STREAMINFO, the one block every FLAC stream has
 constexpr size_t kFlacHeaderBytes = 16; // the longest frame header
 
 struct FlacInfo {
     uint32_t minBlock = 0, maxBlock = 0, rate = 0, channels = 0, bits = 0;
     int64_t frames = 0; // 0: not known
 
-    bool usable() const { return minBlock >= 16 && maxBlock >= minBlock && rate > 0 && bits >= 4; }
+    bool usable() const { return rate > 0 && bits >= 4; }
 };
 
 inline FlacInfo readFlacInfo(const uint8_t *p)
@@ -33,12 +34,29 @@ inline Format flacFormat(const FlacInfo &info)
 
 struct FlacFrame {
     uint32_t bytes = 0; // of the header
-    uint32_t samples = 0;
+    uint32_t samples = 0, rate = 0, channels = 0, bits = 0;
     bool variable = false; // `number` counts samples, not frames
     uint64_t number = 0;
+
+    // The most bytes all of it can have: packing makes no sound larger than this.
+    size_t most() const { return size_t(samples) * channels * ((bits + 7) / 8 + 1) + 1024; }
 };
 
-// Whether a whole frame header of this very stream stands at p: its checksum and its format are both right.
+// A description for sound that has none.
+inline std::vector<uint8_t> describeFlac(const FlacFrame &frame)
+{
+    std::vector<uint8_t> info(kFlacInfoBytes);
+    const uint64_t packed
+        = (uint64_t(frame.rate) << 44) | (uint64_t(frame.channels - 1) << 41) | (uint64_t(frame.bits - 1) << 36);
+    info[0] = info[2] = uint8_t(frame.samples >> 8);
+    info[1] = info[3] = uint8_t(frame.samples);
+    for (size_t i = 0; i < 8; ++i)
+        info[10 + i] = uint8_t(packed >> (56 - 8 * i));
+    return info;
+}
+
+// Whether a whole frame header stands at p: its checksum is right. Every frame says itself what it is, and that counts;
+// `info` only fills in what it leaves to the stream's description.
 inline bool readFlacFrame(const uint8_t *p, size_t n, const FlacInfo &info, FlacFrame &frame)
 {
     if (n < 6 || p[0] != 0xFF || (p[1] & 0xFE) != 0xF8 || (p[3] & 1))
@@ -47,8 +65,7 @@ inline bool readFlacFrame(const uint8_t *p, size_t n, const FlacInfo &info, Flac
     static constexpr uint8_t kBits[] = { 0, 8, 12, 0, 16, 20, 24, 32 };
     if (blockCode == 0 || rateCode == 15 || channelCode > 10 || bitsCode == 3)
         return false;
-    if ((channelCode < 8 ? channelCode + 1 : 2) != info.channels || (bitsCode && kBits[bitsCode] != info.bits))
-        return false;
+    const uint32_t channels = channelCode < 8 ? channelCode + 1 : 2, bits = bitsCode ? kBits[bitsCode] : info.bits;
     // The frame's number, written like a UTF-8 character of up to seven bytes.
     size_t at = 4;
     int more = 0;
@@ -80,14 +97,14 @@ inline bool readFlacFrame(const uint8_t *p, size_t n, const FlacInfo &info, Flac
         samples = 256u << (blockCode - 8);
     static constexpr uint32_t kRates[]
         = { 0, 88200, 176400, 192000, 8000, 16000, 22050, 24000, 32000, 44100, 48000, 96000 };
-    uint32_t rate = rateCode < 12 ? kRates[rateCode] : 0;
+    uint32_t rate = rateCode == 0 ? info.rate : rateCode < 12 ? kRates[rateCode] : 0;
     if (rateCode == 12)
         rate = uint32_t(p[at++]) * 1000;
     else if (rateCode > 12)
         rate = uint32_t(be16(p + at)) * (rateCode == 14 ? 10 : 1), at += 2;
-    if ((rate && rate != info.rate) || samples > info.maxBlock || crc8(0, p, at) != p[at])
+    if (rate == 0 || bits < 4 || crc8(0, p, at) != p[at])
         return false;
-    frame = { uint32_t(at + 1), samples, (p[1] & 1) != 0, number };
+    frame = { uint32_t(at + 1), samples, rate, channels, bits, (p[1] & 1) != 0, number };
     return true;
 }
 

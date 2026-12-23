@@ -219,6 +219,36 @@ uint64_t readApeTag(Window &file, uint64_t end, LoudnessNotes &notes)
     return whole;
 }
 
+uint64_t lastTag(Window &file, uint64_t begin, uint64_t end)
+{
+    const uint64_t left = end - std::min(end, begin);
+    // Whether the last `size` bytes begin like this.
+    const auto beginLike = [&](uint64_t size, std::string_view with) {
+        const uint8_t *p = size <= left ? file.at(end - size, with.size()) : nullptr;
+        return p && std::memcmp(p, with.data(), with.size()) == 0;
+    };
+    // Whether they begin with an entry of an APE tag: the length of its text, its kind, its name.
+    const auto beginWithEntry = [&](uint64_t size) {
+        const uint8_t *p = size <= left ? file.at(end - size, 10) : nullptr;
+        return p && le32(p) < size && p[8] >= ' ' && p[8] <= '~' && p[9] >= ' ' && p[9] <= '~';
+    };
+    const uint8_t *p = left >= 32 ? file.at(end - 32, 32) : nullptr;
+    if (p && std::memcmp(p, "APETAGEX", 8) == 0) {
+        const uint64_t entries = le32(p + 12); // and these 32 bytes. A head in front of them is not counted
+        if (beginLike(entries + 32, "APETAGEX"))
+            return entries + 32;
+        return entries == 32 || beginWithEntry(entries) ? entries : 0;
+    }
+    if (p && std::memcmp(p + 23, "LYRICS200", 9) == 0) {
+        uint64_t size = 0;
+        for (int i = 17; i < 23; ++i)
+            size = size * 10 + uint64_t(std::clamp(p[i] - '0', 0, 9));
+        size += 15;
+        return beginLike(size, "LYRICSBEGIN") ? size : 0;
+    }
+    return beginLike(128, "TAG") ? 128 : 0;
+}
+
 uint64_t id3Size(const uint8_t *head) { return 10 + uint64_t(safe32(head + 6)) + ((head[5] & 0x10) ? 10 : 0); }
 
 void readId3Tag(Window &file, uint64_t at, LoudnessNotes &notes)

@@ -71,7 +71,7 @@ public:
         if (reader_.failed())
             return cannotRead();
         Page page;
-        if (!findLast(page, contents.missing))
+        if (!findLast(page, contents))
             return damaged("The file has no sound in it.");
         // A page may only add to the front of what the codec's own delay takes away.
         contents.delay += std::max<int64_t>(-origin_, 0);
@@ -392,8 +392,8 @@ private:
         return false;
     }
 
-    // The stream's last page on which a packet ends. `missing`: what the file does not have, or what is not played.
-    bool findLast(Page &last, Reason &missing)
+    // The stream's last page on which a packet ends, and what the file does not have or how it goes on.
+    bool findLast(Page &last, Contents &contents)
     {
         const uint64_t tail = end_ - firstPage_ > 2 * kMostPage ? end_ - 2 * kMostPage : firstPage_;
         bool found = follow(tail, last);
@@ -411,9 +411,9 @@ private:
             found = follow(low > 2 * kMostPage + firstPage_ ? low - 2 * kMostPage : firstPage_, last);
         }
         if (found && readPage(last.at + last.size(), page) && (page.flags & kFirst))
-            missing = unsupported("The file holds several recordings in a row. Only the first one is played.");
+            contents.next = page.at; // another recording in a row
         else if (found && !(last.flags & kLast))
-            missing = isBroken(last.at + last.size()) ? damaged("The end of the file is damaged.") : cutShort();
+            contents.missing = isBroken(last.at + last.size()) ? damaged("The end of the file is damaged.") : cutShort();
         if (found)
             end_ = last.at + last.size(); // what follows is not this recording
         return found;

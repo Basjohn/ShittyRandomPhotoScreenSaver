@@ -65,10 +65,10 @@ void scale(const Format &format, uint8_t *bytes, size_t frames, double first, do
 
 } // namespace
 
-std::unique_ptr<Track> Track::open(std::unique_ptr<Reader> reader, Reason &reason)
+std::unique_ptr<Track> Track::open(std::unique_ptr<Reader> reader, Reason &reason, uint64_t part)
 {
     auto track = std::unique_ptr<Track>(new Track(std::move(reader)));
-    track->container_ = openContainer(*track->reader_, track->contents_, reason);
+    track->container_ = openContainer(*track->reader_, part, track->contents_, reason);
     if (!track->container_)
         return nullptr;
     do {
@@ -180,13 +180,16 @@ void Track::advance()
     const int64_t end = contents_.frames < 0 ? std::numeric_limits<int64_t>::max() : contents_.delay + contents_.frames;
     // No packing makes sound larger than this, so whoever has searched as far has searched far enough.
     const uint64_t reach = uint64_t(mostLost()) * contents_.format.frameBytes() + 65536;
-    if (wanted >= end)
+    if (wanted >= end) {
+        container_->correct(contents_);
         return finish(contents_.missing);
+    }
     for (;;) {
         take();
         taken_ = false;
         Reason reason = std::move(failure_);
         if (step_ == Step::End) {
+            container_->correct(contents_);
             if (contents_.frames < 0 && reached_ >= 0) {
                 contents_.frames = reached_;
                 position_ = std::min(position_, reached_);

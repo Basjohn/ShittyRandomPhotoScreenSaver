@@ -101,16 +101,13 @@ fail on main (five from 22 Dec, two from 23 Dec). What is closed leaves this pag
   14b of the live plan, with the core's own count of passes, draws, dispatches and uploads per frame, which replaces the
   lost call counts as the proof that an addition costs other modes nothing. The sweep also lists unused code and
   comments that describe the old path.
-- [ ] **The audio core gives up on odd files other players play (23 Dec, the lead, FLAC testbench and MPEG conformance
-      streams through the core in memory).** Every whole FLAC is right by its own checksum, and every MPEG layer III
-      stream is within half a step of 16 bit, once a stored gain keeps the loud ones away from the limiter. Left: a FLAC
-      whose header names too few samples stops there without a word (`faulty/05`); one whose header names too small a
-      block ends after two blocks (`faulty/01`); one whose first block is not the description is refused (`faulty/07`);
-      a FLAC that changes its rate, channels or width on the way is called damaged (`uncommon/01` to `04`), which it is
-      not: say so, or play on; an MP3 that changes from mono to stereo plays on as mono without a word (`l3-he_mode`).
-      The files lie in `D:/SRPSS_Keep/Audio Test Sets` with their hashes and origin (operator's yes, 23 Dec: tests on D:
-      and on GitHub's machines, never in Git); both sets belong into `native/audio/judge.py`, the MPEG one with its own
-      `.pcm` files as the judge. Owner: the SMP slot, a short task after APE and before the equalizer.
+- [ ] **What is left of the odd files other players play (23 Dec, SMP slot).** The FLAC testbench and the MPEG vectors
+      play and stand in `native/audio/judge.py`
+      ([how](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#a-song-of-several-parts)). Left, all small: MPEG
+      layers I and II are called "not a sound file the player knows", which is not the whole truth (owner: whoever adds
+      the layers, or a sentence of its own); an MP3 with a correct note that begins with one channel and has two later
+      plays those mixed down, because nobody reads it through; FLAC without any description of its sound (`faulty/06`)
+      is refused although its frames could say all of it (the lead's decision, 23 Dec).
 - [ ] **The bars hear other frequencies on a device that does not run at 48 kHz (23 Dec, SMP audio core, read in the
       code, not measured).** The capture opens at the device's own rate (`utils/audio_capture.py`), but
       `widgets/spotify_visualizer/bar_computation.py` spreads the bars over the transform's bins by number, so for one

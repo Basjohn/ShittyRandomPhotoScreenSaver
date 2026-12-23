@@ -204,9 +204,9 @@ private:
     std::shared_ptr<Gate> gate_;
 };
 
-inline std::unique_ptr<srpss_audio::Track> openTrack(Bytes file, srpss_audio::Reason &reason)
+inline std::unique_ptr<srpss_audio::Track> openTrack(Bytes file, srpss_audio::Reason &reason, uint64_t part = 0)
 {
-    return srpss_audio::Track::open(std::make_unique<MemoryReader>(std::move(file)), reason);
+    return srpss_audio::Track::open(std::make_unique<MemoryReader>(std::move(file)), reason, part);
 }
 
 // Everything from the track's place to its end, asked for in pieces of changing size.
@@ -280,8 +280,8 @@ inline void proveJumps(const Bytes &file, const Bytes &whole, int jumps = 40)
     }
 }
 
-// A lossless file: every sample, the length, the format and every jump.
-inline void proveExact(const Bytes &file, const srpss_audio::Format &format, const Bytes &wanted, bool lengthKnown = true)
+// A lossless file: every sample, the length from the beginning on, the format and every jump.
+inline void proveExact(const Bytes &file, const srpss_audio::Format &format, const Bytes &wanted)
 {
     srpss_audio::Reason reason;
     const auto track = openTrack(file, reason);
@@ -294,7 +294,7 @@ inline void proveExact(const Bytes &file, const srpss_audio::Format &format, con
     CHECK_SAME(int(got.type), int(format.type));
     CHECK_SAME(got.bits, format.bits);
     const size_t frame = format.frameBytes();
-    CHECK_SAME(track->frames(), lengthKnown ? int64_t(wanted.size() / frame) : int64_t(-1));
+    CHECK_SAME(track->frames(), int64_t(wanted.size() / frame));
     checkBytes(readOn(*track), wanted, frame, "the whole track");
     CHECK(!track->ending().failed());
     CHECK_SAME(track->frames(), int64_t(wanted.size() / frame));
@@ -630,6 +630,9 @@ inline Bytes makeWav(const Sound &sound)
 
 // A FLAC file and where its frames are.
 Bytes makeFlac(const Sound &sound, std::vector<Mark> &marks);
+// Sounds of any rates, channels and widths as one stream whose frames are counted through. All but the last are as long as a
+// number of whole frames, of 4096.
+Bytes makeChangingFlac(const std::vector<Sound> &sounds);
 
 // Every kind of file the tests can write, for what has to hold for all of them: each format's own tests add theirs.
 struct FileKind {
