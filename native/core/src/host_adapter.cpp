@@ -1421,13 +1421,17 @@ bool HiddenHost::renderFrames(int count, QuickReadback *readLast, QString *error
                 if (QOpenGLContext *context = QOpenGLContext::currentContext())
                     context->functions()->glFinish();
             }
-            // R-282 (plan 13.1): that synchronous frame sampled the last of what its nodes retired (a capture's items
-            // deleted at its sync), so those job outputs go now, outside the frame. A hidden host renders only when
+            // R-282 (plan 13.1): this frame or an earlier one sampled the last of what its nodes retired (a capture's
+            // items deleted at its sync), so those job outputs go now, outside the frame and after QRhi::finish: the end
+            // of an offscreen frame leaves the frames before it to complete on their own (23 Dec, the validation layer:
+            // a picture was destroyed while the frame before was still the GPU's). A hidden host renders only when
             // asked: requestFrame's update() never reaches it, and its retire list would wait for frames that never
             // came, holding a destruction barrier (the Studio's preset tiles at the Studio's close).
             if (const std::shared_ptr<WindowSurfaces> registry = WindowSurfaces::existing(s.window)) {
-                if (registry->retiring())
+                if (registry->retiring()) {
+                    rhi->finish();
                     registry->releaseAllRetired();
+                }
             }
             if (read) {
                 frame->read.rgba = result.data;

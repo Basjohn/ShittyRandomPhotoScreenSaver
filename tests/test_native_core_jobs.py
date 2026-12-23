@@ -201,7 +201,7 @@ def test_the_next_window_takes_over_a_compile_under_way(core):
     assert during["primes"]["next"] == [PENDING, PENDING, RUNNING]           # 13 alone: the others compile already
     assert rested["primes"] == {"gone": [PRIMED, PRIMED], "next": [PRIMED] * 3}
     assert rested["service"]["backend"]["compiled_twice_at_once"] == 0
-    assert rested["service"]["backend"]["prime_saves"] == 3                  # each once its compile ended
+    assert rested["service"]["backend"]["prime_saves"] == 2                  # the last window's two, each once its compile ended
 
 
 @needs_module
