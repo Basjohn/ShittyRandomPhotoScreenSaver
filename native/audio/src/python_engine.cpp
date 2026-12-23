@@ -141,10 +141,10 @@ PyObject *state(PyObject *self, PyObject *)
         static constexpr const char *kPhases[] = { "empty", "opening", "playing", "paused", "ended" };
         const State now = player.engine.state();
         return Py_BuildValue(
-            "{s:s,s:K,s:N,s:L,s:N,s:N,s:N,s:N,s:N,s:K,s:K,s:K,s:K,s:K,s:K}", "phase", kPhases[size_t(now.phase)], "track",
+            "{s:s,s:K,s:N,s:L,s:N,s:N,s:N,s:N,s:N,s:I,s:K,s:K,s:K,s:K,s:K,s:K}", "phase", kPhases[size_t(now.phase)], "track",
             static_cast<unsigned long long>(now.track), "format", formatOf(now.format), "frames",
             static_cast<long long>(now.frames), "open", flag(now.open), "output", formatOf(now.given), "clock",
-            clockOf(now.clock), "segments", listOf(now.segments, segmentOf), "results", listOf(now.results, resultOf), "stalls",
+            clockOf(now.clock), "segments", listOf(now.segments, segmentOf), "results", listOf(now.results, resultOf), "gaps", now.gaps, "stalls",
             static_cast<unsigned long long>(now.stalls), "stalled", static_cast<unsigned long long>(now.stalled), "late",
             static_cast<unsigned long long>(now.late), "refused", static_cast<unsigned long long>(now.refused), "breaches",
             static_cast<unsigned long long>(now.breaches), "wakes", static_cast<unsigned long long>(now.wakes));

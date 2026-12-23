@@ -59,6 +59,12 @@ int64_t Deck::frames()
     return frames_;
 }
 
+uint32_t Deck::gaps()
+{
+    std::lock_guard lock(mutex_);
+    return gaps_;
+}
+
 Reason Deck::ending()
 {
     std::lock_guard lock(mutex_);
@@ -186,6 +192,7 @@ void Deck::unpack()
                     ending_ = ending;
                 }
                 frames_ = track_->frames();
+                gaps_ = track_->gaps();
             }
             mixer_.ring();
         }

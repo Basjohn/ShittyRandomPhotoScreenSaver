@@ -1,0 +1,60 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+
+#include "../base/bytes.h"
+
+namespace srpss_audio {
+
+constexpr uint32_t kMostFreeBytes = 2304; // the longest frame the decoder takes; no usual one comes near it
+
+// The four bytes in front of every MPEG frame, layer III only.
+struct Mp3Frame {
+    uint32_t bytes = 0;    // the whole frame's length. 0: free format, the header does not say it
+    uint32_t samples = 0;  // of every channel
+    uint32_t rate = 0;
+    uint32_t channels = 0;
+    uint32_t padding = 0;  // already in bytes
+    uint32_t sideAt = 4;   // where the side information begins
+    uint32_t mainAt = 0;   // where the packed sound begins
+    bool free = false;
+    bool mpeg1 = false;
+
+    // How many bytes before this frame its packed sound begins: the reservoir earlier frames have filled.
+    uint32_t reachesBack(const uint8_t *frame) const
+    {
+        return mpeg1 ? uint32_t(be16(frame + sideAt)) >> 7 : frame[sideAt];
+    }
+};
+
+constexpr size_t kMp3HeadBytes = 8; // enough for reachesBack()
+
+inline bool readMp3Frame(const uint8_t *p, Mp3Frame &frame)
+{
+    const uint32_t version = (p[1] >> 3) & 3, layer = (p[1] >> 1) & 3, rateCode = (p[2] >> 2) & 3, code = p[2] >> 4;
+    if (p[0] != 0xFF || (p[1] & 0xE0) != 0xE0 || version == 1 || layer != 1 || rateCode == 3 || code == 15)
+        return false;
+    static constexpr uint32_t kRates[] = { 44100, 48000, 32000 };
+    static constexpr uint16_t kFirst[] = { 0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320 };
+    static constexpr uint16_t kSecond[] = { 0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160 };
+    frame.mpeg1 = version == 3;
+    frame.samples = frame.mpeg1 ? 1152 : 576;
+    frame.rate = kRates[rateCode] >> (version == 3 ? 0 : version == 2 ? 1 : 2);
+    frame.channels = (p[3] >> 6) == 3 ? 1 : 2;
+    frame.padding = (p[2] >> 1) & 1;
+    frame.free = code == 0;
+    frame.bytes = frame.free ? 0
+                             : frame.samples * (frame.mpeg1 ? kFirst : kSecond)[code] * 125 / frame.rate + frame.padding;
+    frame.sideAt = (p[1] & 1) ? 4 : 6; // a checksum may stand between
+    frame.mainAt = frame.sideAt + (frame.mpeg1 ? (frame.channels == 1 ? 17 : 32) : (frame.channels == 1 ? 9 : 17));
+    return frame.free || frame.bytes > frame.mainAt;
+}
+
+// Whether two headers belong to the same stream.
+inline bool sameMp3Stream(const uint8_t *a, const uint8_t *b)
+{
+    return ((a[1] ^ b[1]) & 0xFE) == 0 && ((a[2] ^ b[2]) & 0x0C) == 0 && ((a[2] >> 4) == 0) == ((b[2] >> 4) == 0);
+}
+
+} // namespace srpss_audio

@@ -30,6 +30,7 @@ public:
     const Format &format() const { return format_; } // once it is open
     int64_t frames();                                // -1: unknown until the end
     Reason ending();                                 // how the track ended, once all of it is unpacked
+    uint32_t gaps();                                 // Track::gaps(), as far as it is unpacked
 
     // The mixer's side. seek() throws away what is unpacked. waiting() says how many frames are there and whether that is
     // all that will come. mix() turns up to n of them into the mixer's numbers (full scale is 1.0).
@@ -60,6 +61,7 @@ private:
     Mutex mutex_; // guards what follows
     Stage stage_ = Stage::Opening;
     int64_t frames_ = -1;
+    uint32_t gaps_ = 0;
     std::vector<uint8_t> ring_; // the bytes between read_ and write_ belong to the mixer, the others to the decoder
     size_t read_ = 0, held_ = 0;
     int64_t place_ = -1; // a seek not yet carried out

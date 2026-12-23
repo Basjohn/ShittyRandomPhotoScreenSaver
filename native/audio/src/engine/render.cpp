@@ -67,8 +67,9 @@ void Render::run()
         while (streaming_.load() && !quit_.load())
             period();
         if (quit_.load())
-            return;
+            break;
     }
+    watch::onRenderThread = false; // what the system still frees when a thread ends is none of ours
 }
 
 void Render::refuse(Take *take)

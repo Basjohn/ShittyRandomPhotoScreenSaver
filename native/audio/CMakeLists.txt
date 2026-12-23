@@ -31,7 +31,7 @@ if(MSVC)
 else()
     set(_options -Wall -Wextra -Werror -ffp-contract=off)
     if(SRPSS_AUDIO_MEMORY_CHECKED)
-        add_compile_options(-fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer)
+        list(APPEND _options -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer)
         add_link_options(-fsanitize=address,undefined)
     endif()
 endif()
@@ -46,11 +46,23 @@ endfunction()
 
 srpss_library(flac FLAC)
 target_compile_definitions(flac INTERFACE FLAC__NO_DLL)
+srpss_library(ogg ogg)
+srpss_library(vorbis vorbis)
+target_link_libraries(vorbis INTERFACE ogg)
+srpss_library(opus opus)
+target_include_directories(opus SYSTEM INTERFACE "${SRPSS_AUDIO_LIBRARIES}/include/opus")
+add_library(minimp3 INTERFACE) # one header
+target_include_directories(minimp3 SYSTEM INTERFACE "${SRPSS_AUDIO_LIBRARIES}/src/minimp3")
 
 add_library(srpss_audio OBJECT
     src/codecs/flac/flac_codec.cpp
+    src/codecs/mp3/mp3_codec.cpp
+    src/codecs/opus/opus_codec.cpp
     src/codecs/pcm/pcm_codec.cpp
+    src/codecs/vorbis/vorbis_codec.cpp
     src/containers/flac_file.cpp
+    src/containers/mp3_file.cpp
+    src/containers/ogg_file.cpp
     src/containers/open.cpp
     src/containers/pcm_file.cpp
     src/engine/deck.cpp
@@ -61,7 +73,7 @@ add_library(srpss_audio OBJECT
     src/io/file_reader.cpp
     src/track.cpp)
 target_compile_options(srpss_audio PRIVATE ${_options})
-target_link_libraries(srpss_audio PUBLIC flac)
+target_link_libraries(srpss_audio PUBLIC flac minimp3 opus vorbis)
 if(NOT SRPSS_AUDIO_MEMORY_CHECKED)
     target_sources(srpss_audio PRIVATE src/base/memory_watch.cpp)
 endif()
@@ -83,12 +95,28 @@ if(NOT SRPSS_AUDIO_MEMORY_CHECKED)
     endif()
 endif()
 
-# The tests: they make their own files, play into memory and never ship.
+# The tests: they make their own files, play into memory and never ship. Nor do the encoders and the second decoders.
+file(GLOB _lame_sources CONFIGURE_DEPENDS "${SRPSS_AUDIO_LIBRARIES}/src/lame/libmp3lame/*.c")
+add_library(lame STATIC ${_lame_sources})
+target_include_directories(lame PRIVATE tests/lame "${SRPSS_AUDIO_LIBRARIES}/src/lame/libmp3lame")
+target_include_directories(lame SYSTEM PUBLIC "${SRPSS_AUDIO_LIBRARIES}/src/lame/include")
+target_compile_definitions(lame PRIVATE HAVE_CONFIG_H)
+target_compile_options(lame PRIVATE $<IF:$<C_COMPILER_ID:MSVC>,/w,-w>)
+srpss_library(mpg123 mpg123 libmpg123)
+if(WIN32)
+    target_link_libraries(mpg123 INTERFACE shlwapi)
+endif()
+srpss_library(vorbisenc vorbisenc)
+srpss_library(vorbisfile vorbisfile)
+
 add_executable(srpss_audio_tests
     tests/engine_test.cpp
     tests/file_test.cpp
     tests/flac_test.cpp
     tests/harness.cpp
-    tests/pcm_test.cpp)
+    tests/mp3_test.cpp
+    tests/opus_test.cpp
+    tests/pcm_test.cpp
+    tests/vorbis_test.cpp)
 target_compile_options(srpss_audio_tests PRIVATE ${_options})
-target_link_libraries(srpss_audio_tests PRIVATE srpss_audio)
+target_link_libraries(srpss_audio_tests PRIVATE srpss_audio lame mpg123 vorbisenc vorbisfile vorbis)

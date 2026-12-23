@@ -53,7 +53,7 @@ public:
         const uint8_t *p = window_.at(at, n);
         blockSamples_ = info_.minBlock != info_.maxBlock && p && readFlacFrame(p, n, info_, first) ? first.samples
                                                                                                    : info_.maxBlock;
-        contents = { CodecId::Flac, std::move(setup), flacFormat(info_), 0, info_.frames ? info_.frames : -1, false };
+        contents = { CodecId::Flac, std::move(setup), flacFormat(info_), 0, info_.frames ? info_.frames : -1, {} };
         if (layout && uint32_t(std::popcount(layout)) == info_.channels)
             contents.format.layout = layout;
         return {};

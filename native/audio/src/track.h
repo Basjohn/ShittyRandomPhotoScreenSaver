@@ -26,6 +26,7 @@ public:
 
     bool ended() const { return ended_; }
     const Reason &ending() const { return ending_; } // not failed(): it was played to its end
+    uint32_t gaps() const { return gaps_; } // how often a format that carries on had to carry on over something missing
 
     // Reads one more piece of the file into memory. False: enough is there.
     bool readAhead();
@@ -44,6 +45,7 @@ private:
     uint32_t blockAt_ = 0, blockEnd_ = 0;
     int64_t position_ = 0;
     int64_t reached_ = -1; // where the sound unpacked last ends
+    uint32_t gaps_ = 0;
     bool ended_ = false;
     Reason ending_;
 };

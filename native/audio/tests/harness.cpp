@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
+#include <fstream>
 #include <mutex>
 #include <thread>
 #include <vector>
@@ -37,7 +38,7 @@ std::vector<std::string> &cases()
 std::string scratchFolder = ".";
 int rounds = 20;
 
-std::string quoted(const std::string &text)
+std::string inQuotes(const std::string &text)
 {
     std::string out = "\"";
     for (const char c : text) {
@@ -128,7 +129,7 @@ int main(int argc, char **argv)
             only.push_back(value);
     }
 
-    Watchdog watchdog(rounds > 100 ? 900 : 180);
+    Watchdog watchdog(rounds > 100 ? 900 : 60);
     std::string results;
     int run = 0, failed = 0;
     for (const Entry &entry : entries()) {
@@ -156,19 +157,17 @@ int main(int argc, char **argv)
         std::fflush(stdout);
         char number[32];
         std::snprintf(number, sizeof number, "%.3f", seconds);
-        results += (results.empty() ? "\n    " : ",\n    ") + quoted(entry.name) + ": {\"ok\": "
-            + (failure.empty() ? "true" : "false") + ", \"seconds\": " + number + ", \"failure\": " + quoted(failure) + "}";
+        results += (results.empty() ? "\n    " : ",\n    ") + inQuotes(entry.name) + ": {\"ok\": "
+            + (failure.empty() ? "true" : "false") + ", \"seconds\": " + number + ", \"failure\": " + inQuotes(failure) + "}";
     }
     // A name nobody knows must not pass as "nothing failed".
     const bool ok = failed == 0 && run > 0 && (only.empty() || run >= int(only.size()));
     std::printf("%d tests, %d failed\n", run, failed);
     if (!json.empty()) {
-        if (std::FILE *file = std::fopen(json.c_str(), "wb")) {
-            std::fprintf(file, "{\n  \"ok\": %s,\n  \"tests\": {%s\n  }\n}\n", ok ? "true" : "false", results.c_str());
-            std::fclose(file);
-        } else {
+        std::ofstream file(json, std::ios::binary);
+        file << "{\n  \"ok\": " << (ok ? "true" : "false") << ",\n  \"tests\": {" << results << "\n  }\n}\n";
+        if (!file.flush())
             return 2;
-        }
     }
     return ok ? 0 : 1;
 }

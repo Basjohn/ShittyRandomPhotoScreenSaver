@@ -37,7 +37,7 @@
   {
     "name": "track: a cut-off file says so",
     "file": "src/track.cpp",
-    "code": "return end(position_ < contents_.frames || contents_.cut ? cutShort() : Reason {});",
+    "code": "return end(position_ < contents_.frames ? cutShort() : contents_.missing);",
     "without": "return end(Reason {});",
     "test": "wav_every_storage_gives_every_sample_and_every_jump"
   },
@@ -52,7 +52,7 @@
     "name": "flac: a frame's end is believed only with its checksum",
     "file": "src/containers/flac_file.cpp",
     "code": "                if (sum == 0) {\n",
-    "without": "                if (sum == sum) {\n",
+    "without": "                if (sum == 0 || i) {\n",
     "test": "flac_a_frame_header_inside_the_sound_is_not_believed"
   },
   {
@@ -212,8 +212,8 @@
   {
     "name": "engine: the output is let go after a long pause",
     "file": "src/engine/engine.cpp",
-    "code": "        output_.stop();\n        output_.close();\n    }\n    open_ = hushing_ = false;",
-    "without": "    }\n    open_ = hushing_ = false;",
+    "code": "render_.idle()) {\n        hush();\n",
+    "without": "render_.idle()) {\n",
     "test": "a_long_pause_lets_the_output_go_and_nothing_wakes"
   },
   {
@@ -229,5 +229,138 @@
     "code": "report(Result::Kind::TrackEnded, deck_->id(), deck_->ending());",
     "without": "report(Result::Kind::TrackEnded, deck_->id());",
     "test": "a_track_that_breaks_ends_with_its_reason_and_the_next_one_plays"
+  },
+  {
+    "name": "mp3: the encoder's delay is taken off",
+    "file": "src/containers/mp3_file.cpp",
+    "code": "contents.delay = notes.delay;",
+    "without": "contents.delay = 0 * notes.delay;",
+    "test": "mp3_every_rate_matches_mpg123_with_the_length_that_was_packed"
+  },
+  {
+    "name": "mp3: the encoder's padding is taken off",
+    "file": "src/containers/mp3_file.cpp",
+    "code": "            behind_ = notes.behind;\n",
+    "without": "            behind_ = 0;\n",
+    "test": "mp3_every_rate_matches_mpg123_with_the_length_that_was_packed"
+  },
+  {
+    "name": "mp3: a jump starts where the packed sound of its run-up is",
+    "file": "src/containers/mp3_file.cpp",
+    "code": "index_ = std::min(index_, from);",
+    "without": "index_ = std::min(index_, i);",
+    "test": "mp3_every_way_to_pack_a_frame"
+  },
+  {
+    "name": "mp3: a free format frame's length is measured",
+    "file": "src/containers/mp3_file.cpp",
+    "code": "if (third == end_ || headAt(third, frame))",
+    "without": "if (third == end_)",
+    "test": "mp3_every_way_to_pack_a_frame"
+  },
+  {
+    "name": "mp3: tags behind the sound",
+    "file": "src/containers/mp3_file.cpp",
+    "code": "        while (dropLastTag(begin)) { }\n",
+    "without": "        dropLastTag(begin);\n",
+    "test": "mp3_between_tags_of_every_kind"
+  },
+  {
+    "name": "mp3: junk between frames is counted",
+    "file": "src/containers/mp3_file.cpp",
+    "code": "                    gaps_.push_back(frames_.size());\n",
+    "without": "                    (void)gaps_;\n",
+    "test": "mp3_joined_files_and_junk_between_frames_play_on_and_are_counted"
+  },
+  {
+    "name": "mp3: a silent stand-in for a frame is counted",
+    "file": "src/track.cpp",
+    "code": "if (packet_.gap || (block_.hollow && !packet_.runUp))",
+    "without": "if (packet_.gap)",
+    "test": "mp3_a_file_that_begins_in_the_middle_of_a_stream_plays"
+  },
+  {
+    "name": "mp3: a cut-off file says so",
+    "file": "src/containers/mp3_file.cpp",
+    "code": "        if (cut_)\n",
+    "without": "        if (cut_ && false)\n",
+    "test": "mp3_cut_files_play_what_is_there_and_say_so"
+  },
+  {
+    "name": "ogg: a page's checksum",
+    "file": "src/containers/ogg_file.cpp",
+    "code": "if (crc32(0, page.bytes.data(), size) != sum)",
+    "without": "if (size == sum)",
+    "test": "opus_cut_and_damaged_files_play_what_is_good_and_say_why_they_end"
+  },
+  {
+    "name": "ogg: a missing page is noticed",
+    "file": "src/containers/ogg_file.cpp",
+    "code": "page.sequence != page_.sequence + 1 || ",
+    "without": "",
+    "test": "opus_cut_and_damaged_files_play_what_is_good_and_say_why_they_end"
+  },
+  {
+    "name": "ogg: the last page says where the sound ends",
+    "file": "src/containers/ogg_file.cpp",
+    "code": "contents.frames = std::max<int64_t>(page.granule - origin_ - contents.delay, 0);",
+    "without": "contents.frames = -1;",
+    "test": "vorbis_every_rate_channel_count_and_quality_is_vorbisfile_s_own_sound"
+  },
+  {
+    "name": "ogg: a count that does not begin at nought",
+    "file": "src/containers/ogg_file.cpp",
+    "code": "                    origin_ = page_.granule - length;\n",
+    "without": "                    origin_ = 0 * length;\n",
+    "test": "vorbis_a_beginning_to_be_dropped_and_a_recording_cut_out_of_a_stream"
+  },
+  {
+    "name": "ogg: streams of another kind are passed over",
+    "file": "src/containers/ogg_file.cpp",
+    "code": "            if (page.serial != serial_)\n                continue;\n",
+    "without": "",
+    "test": "opus_beside_a_stream_of_another_kind_and_before_another_recording"
+  },
+  {
+    "name": "ogg: a second recording is not passed over in silence",
+    "file": "src/containers/ogg_file.cpp",
+    "code": "missing = unsupported(\"The file holds several recordings in a row. Only the first one is played.\");",
+    "without": "missing = {};",
+    "test": "opus_beside_a_stream_of_another_kind_and_before_another_recording"
+  },
+  {
+    "name": "opus: the pre-skip is taken off",
+    "file": "src/codecs/opus/opus_codec.cpp",
+    "code": "contents.delay = le16(head.data() + 10);",
+    "without": "contents.delay = 0;",
+    "test": "opus_every_packet_length_and_channel_count_is_libopus_s_own_sound"
+  },
+  {
+    "name": "opus: the file's gain",
+    "file": "src/codecs/opus/opus_codec.cpp",
+    "code": "OPUS_SET_GAIN(int16_t(le16(head.data() + 16)))",
+    "without": "OPUS_SET_GAIN(0)",
+    "test": "opus_the_gain_of_the_file_is_applied"
+  },
+  {
+    "name": "opus: a jump unpacks half a second first, not the usual 80 ms",
+    "file": "src/codecs/opus/opus_codec.cpp",
+    "code": "int64_t runUp() const override { return 24000; }",
+    "without": "int64_t runUp() const override { return 3840; }",
+    "test": "opus_every_packet_length_and_channel_count_is_libopus_s_own_sound"
+  },
+  {
+    "name": "vorbis and opus: channels in our order",
+    "file": "src/codecs/vorbis_order.h",
+    "code": "return channels < 9 ? kOrder[channels][ours] : ours;",
+    "without": "return channels < 9 && ours == 77 ? kOrder[channels][0] : ours;",
+    "test": "vorbis_every_rate_channel_count_and_quality_is_vorbisfile_s_own_sound"
+  },
+  {
+    "name": "vorbis: a packet's length leans on the one before it",
+    "file": "src/codecs/vorbis/vorbis_codec.cpp",
+    "code": "const int64_t frames = memory ? (memory + size) / 4 : 0;",
+    "without": "const int64_t frames = memory ? size / 2 : 0;",
+    "test": "vorbis_every_rate_channel_count_and_quality_is_vorbisfile_s_own_sound"
   }
 ]

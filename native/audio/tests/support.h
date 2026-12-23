@@ -331,8 +331,9 @@ inline void proveDamage(const Bytes &file, const Bytes &whole, size_t from, int 
 }
 
 // Files damaged in every way at once. Nothing is expected of the sound; the track must come to an end, and the
-// memory-checked build stops at the first access outside its memory.
-inline void survive(const Bytes &file, int64_t mostFrames)
+// memory-checked build stops at the first access outside its memory. `mend` makes a container's checksums right again in
+// every second file, so that the damage gets through to what lies behind them.
+inline void survive(const Bytes &file, int64_t mostFrames, void (*mend)(Bytes &) = nullptr)
 {
     Random random(file.size() + 2);
     for (int i = 0; i < effort(); ++i) {
@@ -354,6 +355,8 @@ inline void survive(const Bytes &file, int64_t mostFrames)
                 broken.insert(broken.begin() + random.below(int64_t(broken.size())), piece.begin(), piece.end());
             }
         }
+        if (mend && i % 2)
+            mend(broken);
         const Case round("round " + std::to_string(i));
         srpss_audio::Reason reason;
         const auto track = openTrack(std::move(broken), reason);

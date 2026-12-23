@@ -102,7 +102,7 @@ jobs:
         if: ${{ !cancelled() && steps.compile.outcome == 'success' && inputs.target == 'audio_module_linux' }}
         run: |
           python native/audio/build.py --build-dir build/checked --libraries build/libraries_checked --memory-checked
-          build/checked/srpss_audio_tests --scratch build --effort 400 --json "logs/${TARGET}_tests_checked_${RUN_TOKEN}.json"
+          build/checked/srpss_audio_tests --scratch build --effort 1500 --json "logs/${TARGET}_tests_checked_${RUN_TOKEN}.json"
 
       - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         if: >-

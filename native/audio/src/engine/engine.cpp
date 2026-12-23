@@ -64,8 +64,11 @@ State Engine::state()
     state.breaches = watch::breaches.load();
     state.wakes = bell_.wakes() + mixerBell_.wakes() + render_.wakes();
     std::lock_guard lock(decksMutex_);
-    for (const auto &deck : decks_)
+    for (const auto &deck : decks_) {
         state.wakes += deck->wakes();
+        if (deck->id() == state.track)
+            state.gaps = deck->gaps();
+    }
     return state;
 }
 

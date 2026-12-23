@@ -17,13 +17,14 @@ struct Packet {
     int64_t frame = 0;   // where its first frame lies in the coded sound; before 0: not part of the sound
     int64_t frames = 0;  // how many it must give, 0: only the codec knows
     bool runUp = false;  // needed only to bring the codec into its state: it may come out without sound
+    bool gap = false;    // something was missing or in the way before it: the codec starts afresh, and it is counted
 };
 
 // What a packet became: frames of the track's format, channels in Windows' order.
 struct Block {
     std::vector<uint8_t> bytes;
     uint32_t frames = 0;
-    bool hollow = false; // the packet leaned on earlier ones that were not there; silence stands in for it
+    bool hollow = false; // the packet leaned on earlier ones that were not there, or is broken inside: it is silence
 
     template <typename T>
     T *room(uint32_t count, uint32_t channels)
@@ -41,7 +42,7 @@ struct Contents {
     Format format;
     int64_t delay = 0;   // frames at the start of the coded sound that are not part of it
     int64_t frames = -1; // the finished sound's length, -1: unknown until its end
-    bool cut = false;    // the file visibly ends too early, though every frame counted above is there
+    Reason missing;      // what the file does not have or what of it is not played, told once all of the above was
 };
 
 // Turns packets into samples. It never sees a file, counts nothing and names no library in this header.

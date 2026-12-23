@@ -8,12 +8,18 @@ namespace srpss_audio {
 
 std::unique_ptr<Codec> makePcmCodec();
 std::unique_ptr<Codec> makeFlacCodec();
+std::unique_ptr<Codec> makeMp3Codec();
+std::unique_ptr<Codec> makeOpusCodec();
+std::unique_ptr<Codec> makeVorbisCodec();
 
 std::unique_ptr<Codec> makeCodec(CodecId id)
 {
     switch (id) {
     case CodecId::Pcm: return makePcmCodec();
     case CodecId::Flac: return makeFlacCodec();
+    case CodecId::Mp3: return makeMp3Codec();
+    case CodecId::Opus: return makeOpusCodec();
+    case CodecId::Vorbis: return makeVorbisCodec();
     default: return nullptr;
     }
 }
@@ -79,7 +85,7 @@ bool Track::advance()
     const int64_t wanted = contents_.delay + position_;
     while (!ended_) {
         if (contents_.frames >= 0 && position_ >= contents_.frames)
-            return end(contents_.cut ? cutShort() : Reason {});
+            return end(contents_.missing);
         Reason reason;
         const Step step = container_->next(packet_, reason);
         if (step == Step::Failed)
@@ -89,7 +95,7 @@ bool Track::advance()
                 contents_.frames = reached_;
                 position_ = std::min(position_, reached_);
             }
-            return end(position_ < contents_.frames || contents_.cut ? cutShort() : Reason {});
+            return end(position_ < contents_.frames ? cutShort() : contents_.missing);
         }
         reason = codec_->decode(packet_, block_);
         if (!reason.failed() && packet_.frames && block_.frames != packet_.frames)
@@ -106,8 +112,8 @@ bool Track::advance()
             continue;
         if (first > wanted)
             return end(damaged("A piece of the sound is missing here."));
-        if (block_.hollow && !packet_.runUp)
-            return end(damaged("The file is damaged here."));
+        if (packet_.gap || (block_.hollow && !packet_.runUp))
+            ++gaps_;
         blockAt_ = uint32_t(wanted - first);
         blockEnd_ = uint32_t(after - first);
         return true;

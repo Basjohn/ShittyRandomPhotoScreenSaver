@@ -23,6 +23,10 @@ std::unique_ptr<Container> openContainer(Reader &reader, Contents &contents, Rea
             container = makeAiffFile(reader);
         else if (isTag(head, "fLaC"))
             container = makeFlacFile(reader, start);
+        else if (isTag(head, "OggS"))
+            container = makeOggFile(reader, start);
+        else
+            container = makeMp3File(reader, start); // MP3 has no mark of its own: it looks for its frames
     }
     if (container)
         reason = container->open(contents);

@@ -134,6 +134,7 @@ TEST(the_render_thread_cannot_break_its_rule_unseen)
     CHECK(reader != nullptr);
     Mutex mutex;
     uint8_t byte = 0;
+    reader->read(0, &byte, 1); // from here on it is in memory: reading it again takes none
     const auto count = [] { return watch::breaches.load(); };
 
     const uint64_t before = count();

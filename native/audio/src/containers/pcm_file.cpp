@@ -50,7 +50,7 @@ protected:
         frameBytes_ = uint32_t(layout.bytes) * format.channels;
         dataAt_ = dataAt;
         frames_ = int64_t(std::min(dataBytes / frameBytes_, kMostFrames));
-        contents = { CodecId::Pcm, layout.setup(), format, 0, frames_, false };
+        contents = { CodecId::Pcm, layout.setup(), format, 0, frames_, {} };
         return {};
     }
 

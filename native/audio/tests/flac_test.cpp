@@ -3,6 +3,7 @@
 #include <FLAC/stream_encoder.h>
 
 #include "../src/containers/flac_header.h"
+#include "ogg.h"
 #include "support.h"
 
 using namespace srpss_audio;
@@ -286,6 +287,42 @@ TEST(flac_cut_and_damaged_files_play_what_is_good_and_say_why_they_end)
         proveDamage(file, sound.stored(), firstFrame(file));
         const Bytes open = encode(sound, { .lengthUnknown = true });
         proveDamage(open, sound.stored(), firstFrame(open), 20);
+        // The very last frame cannot be found any more, and the file does not say how long it should be.
+        const size_t last = framesOf(open).back().data.size();
+        Bytes broken = open;
+        broken[open.size() - last] ^= 0xFF;
+        Reason reason;
+        const auto track = openTrack(broken, reason);
+        CHECK(track != nullptr);
+        const Bytes got = readOn(*track);
+        CHECK(got.size() < sound.stored().size() && track->ending().failed());
+    }
+}
+
+TEST(flac_inside_ogg)
+{
+    for (const uint32_t bits : { 16u, 24u }) {
+        const Case at(std::to_string(bits) + " bit");
+        const Sound sound = makeSound(bits == 16 ? 44100 : 192000, bits == 16 ? 2 : 6, bits, 70000);
+        const Bytes plain = encode(sound);
+        Writer head;
+        head.le(0x7F, 1).text("FLAC").le(1, 1).le(0, 1).be(1, 2).text("fLaC").be(0x00000022, 4);
+        head.bytes(Bytes(plain.begin() + 8, plain.begin() + 8 + ptrdiff_t(kFlacInfoBytes)));
+        OggWriter ogg(3);
+        ogg.packet(head.data);
+        Bytes file = ogg.pages(true);
+        ogg.packet({ 0x84, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0 }); // empty comments, the last block
+        append(file, ogg.pages(true));
+        const std::vector<Piece> pieces = framesOf(plain);
+        int64_t place = 0;
+        for (size_t i = 0; i < pieces.size(); ++i) {
+            place += pieces[i].head.samples;
+            ogg.packet(pieces[i].data, place, i + 1 == pieces.size());
+            append(file, ogg.pages(i + 1 == pieces.size()));
+        }
+        proveExact(file, sound.format(), sound.stored());
+        proveCuts(file, sound.stored(), 20);
+        proveDamage(file, sound.stored(), 0, 30);
     }
 }
 

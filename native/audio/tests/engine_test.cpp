@@ -158,7 +158,7 @@ TEST(a_song_longer_than_every_buffer_stays_exact)
 
 TEST(a_track_can_begin_in_its_middle)
 {
-    const Sound sound = song(3);
+    const Sound sound = song(4);
     Player player;
     player.track(makeWav(sound), 1, 100001);
     player.send(Kind::Play);
@@ -325,6 +325,7 @@ TEST(a_disk_that_is_too_slow_is_counted_and_nothing_is_skipped)
     CHECK(stalled.frame > kSecond && stalled.frame <= 300000 / int64_t(kFrame));
     CHECK_SAME(stalled.sound, stalled.frame);
     checkBytes(slice(got, kFrame, 0, stalled.sound - kEdge), slice(whole, kFrame, 0, stalled.sound - kEdge), kFrame, "until then");
+    checkFade(slice(got, kFrame, stalled.sound - kEdge, kEdge), whole, stalled.sound - kEdge, kEdge, 1 - 1.0 / kEdge, -1.0 / kEdge);
     checkSilence(slice(got, kFrame, stalled.sound, 3 * kSecond), "the wait");
     CHECK_SAME(state.where(3 * kSecond).frame, stalled.frame);
 
