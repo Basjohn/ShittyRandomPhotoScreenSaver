@@ -880,12 +880,18 @@ the lake waves of its own that the music drives. Shape: `rendering/gl_programs/n
   changes slowly along a crest is left out of the slope (a train's groups, a ring higher here than there).
 
 **Cost of an eclipse with Water Swell** (23 Dec, Preset 8 at 3840 x 2112 on an RTX 4090, as fast as it goes, two rounds
-in turn): 2.56 ms at rest and 2.88 ms in the loudest passage at 2.67 GHz; before the rebuild 1.52 and 1.59 ms. The clock
-of the runs before the rebuild is not known for the timed span (the sampler averaged 1.9 to 2.0 GHz over a watch that
-was half idle), and another builder's run may have shared the card. Nearly all of the cost is the ground's own surface.
-The lake moves at rest, as every preset of this mode does, so idle is drawn at the full rate. Power of the whole card at
-rest: 122 W at 90 pictures a second, 71 W at 45, 55 W at 30, about 30 W with nothing drawn. Before the rebuild it was 80
-W at 90, but that run began on a card at 29 W and the new one at 63 W, so the difference is no clean figure.
+in turn with the state before the rebuild): 2.71 ms at rest and 3.04 ms in the loudest passage, before 1.52 and 1.59.
+All but 0.02 ms of the difference is the ground's own surface. Left out one at a time, in the loudest passage: the rays
+on the ground 0.44 ms, the swell's shape 0.32, the fine lines near the viewer 0.28, the path 0.20, the dark side's
+mirrored light 0.05. No work was found that nobody sees: the land's depth goes first, and the rays reach all of the
+ground. The lake moves at rest, as every preset of this mode does, so idle is drawn at the full rate. Power of the whole
+card at rest, measured one round earlier (2.56 ms): 122 W at 90 pictures a second, 71 W at 45, 55 W at 30, about 30 W
+with nothing drawn.
+
+**A still lake has builds of its own** (`still_source`). Without Water Swell and without an eclipse's rays the land's
+stages are drawn from builds that hold neither. Only skipped, their code still cost Presets 1 to 7 between 0.04 and
+0.14 ms (3 to 9 %) at that size, the vertex stage 0.02 of it. Now they are 0.02 to 0.04 ms above the state before, and
+that is the lake's bed (below).
 
 **The lake is as solid as its colour (23 Dec, every preset).** The depth prepass lays a dark bed under the water, as
 solid as Water Colour's alpha and never more than the land beside it covers (Floor). Before, Water Shine let four

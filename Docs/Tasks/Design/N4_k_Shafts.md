@@ -67,6 +67,11 @@ needs no factoring into one owner, only EB's shaft stage cost recorded before it
   - A light that dies out by its own distance needs no mask. Every wedge or half plane laid over the disc's glow showed
     as a cut once the picture was eight times brighter, which is how a dark room shows it.
   - Two lines close together read as a made thing (a pipe, a ladder, a blind). Water has one crest, and uneven strokes.
+  - A shader branch that is never taken is not free: the other presets paid up to 9 % for this one until they got builds
+    without its code. Measure the neighbours too, not only the preset at work.
+  - What varies a wave by its place comes back at that place. Tie it to the crest instead.
+  - The dark side needed no light of its own: its waves mirror the Moon, and only what they show beyond flat water
+    counts.
 - [ ] **[Crescent Gap](Plates/Crescent_Gap.png), its authoring notes.** Set Body to Moon, choose a slim Moon Phase and
   position the disc near (0.24, 0.25) in the 16:9 view, measured from the top left. Place the lit edge on the left and
   the lower arc just above the ridge notch. Keep the central disc black. Use Ray Spread for the short fan to the left
