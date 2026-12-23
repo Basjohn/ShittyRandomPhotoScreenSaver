@@ -318,6 +318,18 @@ Guided Setup follow-ups and a theme catalogue release question.
 - [~] **An orbit option in the Visualizer Capture Studio (operator, 18 Dec: "very nice ... when appropriate"; lower
   priority):** built 23 Dec: "Let the camera circle", offered where a mode has Auto Rotate, starts it at the capture's
   first frame as the O key does, at the mode's own speed or a chosen one (`release_media.py --orbit`).
+- [~] **Our apps know of each other, without a timer, and the Dashboard pauses while our screensaver is on the screen
+  (operator, 23 Dec):** "for each app to know if the other is launched cheaply without timers and polling.....would
+  perhaps a small api be the method?" and "we only ever want one visualizer and one audio core going at once. If the
+  screensaver overlaps with the dashboard, the dashboard enters our pause mode."
+  - Built 23 December: `core/running_apps.py`, `PAUSE_SAVER` in `engine/pause_owner.py`, the rules in [the
+    contract](../Contracts.md), "Which of our apps run", and [decision
+    21](../Future_Work/Pause_Controls_and_Hidden_Work.md#3-decisions-lead-11-dec). The player takes part with one role
+    more when it exists.
+  - [ ] The real saver with a password: it reaches the Dashboard on the other desktop, and an unlock sets it going.
+  - [ ] One of the two started as administrator, the other not.
+  - [ ] The next built products: the packed Screensaver holds `QtNetwork`. Linux: a socket file left by a crash is
+    cleared at the next start.
 - [ ] **The first visualizer of a run loads only its own mode (lead, 23 Dec):** `native_schema.schema_for_mode` imports
       every mode's record schema and, through them, its modules: 275 ms on the GUI thread at the first admission of a
       start, and once more in the engine's process. Load the asked mode's alone; a later mode's then load on the pool

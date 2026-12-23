@@ -142,9 +142,9 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   rules](Docs/Reference/Primitives.md#what-keeps-a-primitive-cheap-and-rich) gate every new shape.
 - **Who works on what (operator, 23 Dec): two builders**, one for SMP and one for visual and general work; auditors and
   runs do not count, and each new task in a slot goes to a fresh successor with the last one's handover page.
-  - *SMP:* the equalizer is in main; now [speakers and
-    upmixing](Docs/Future_Work/ShittyMusicPlayer/03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#speakers-upmixing-and-headphones),
-    then the Visualizers' ring and Python's wake-up, each with a fresh builder. [FFmpeg leaves all
+  - *SMP:* the equalizer, [speakers and
+    upmixing](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-speakers-one-stage-behind-the-ring) are in
+    main; now the Visualizers' ring and Python's wake-up, by a fresh builder. [FFmpeg leaves all
     products](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md#ffmpeg-leaves-srpss) after
     that.
   - *Visual and general:* what the operator's live test of Concrete Rain asks for, alone: one heavy visualizer job at
@@ -213,12 +213,16 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
 - [ ] **12 — New mode.** [Finish Concrete Rain](Docs/Tasks/NewModes.md): the last or second-last Visualizer mode,
       "depending on our results" (operator, 22 Dec). Melt Pool is deferred: Concrete Rain already passed the fidelity it
       aimed for ("No reason to go backwards").
-- [ ] **14b — A full audit of the code, once the helpers have wound down** (operator, 23 Dec: "a full architectural,
+- [~] **14b — A full audit of the code, once the helpers have wound down** (operator, 23 Dec: "a full architectural,
       structural, duplication and dead code audit with extra emphasis on items that would make SMP smoother/easier/fit
       in better without breaking any existing functionality or fidelity and feel free to act on them if we have free
       slots with the appropriate level of reasoning"). Starts when at most two or three helpers run; before SMP's steps
       5 to 11. What the player needs of the app first is in
       [Hosts 8.0](Docs/Future_Work/ShittyMusicPlayer/Hosts.md).
+  - Begun 24 Dec: the Python side, in an extra slot the operator opened for the night ("we'll safely checkpoint/handoff
+    shrink back to 2 Extras + Auditor/Runner when I next respond"). The
+    [report](Docs/Audits/Code_Audit_Python_2026-12-24.md) is in main with the lead's order of building; batch 1 (slow
+    tests, dead modules, start costs) is under way. The native side waits until Concrete Rain's frame cost is in main.
   - Two readers on extra reasoning, apart: the Python side (owners, layers, duplicates, settings, widgets) and the
     native cores with their shaders and tools. They start from what is known: the [SMP
     audit](Docs/Audits/SMP_Plan_Audit_2026-12-22.md), the unused code the [doc
@@ -245,8 +249,11 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
     device](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#owed-on-a-real-device), each with the operator's
     yes.
   - [ ] Step 3: gapless joins, ReplayGain, fades and the
-    [equalizer](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-equalizer) are in main `[~]`; under way:
-    speakers and upmixing. Open: exclusive mode on a real device, loudness for songs without tags.
+    [equalizer](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-equalizer) are in main `[~]`, and so are
+    the [speakers and
+    upmixing](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-speakers-one-stage-behind-the-ring) (24
+    Dec, ABI 9; nobody has heard them yet). Open: a wish that changes the room and not the loudness, quiet evenings,
+    exclusive mode on a real device, loudness for songs without tags.
   - [ ] Step 4: the Visualizers hear it, with today's reaction.
   - [ ] Steps 5 to 11: after the steps above.
 

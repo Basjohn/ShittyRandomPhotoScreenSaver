@@ -162,6 +162,10 @@ void Engine::carryOut(Command &command)
             report(Result::Kind::Refused, command.number, unsupported("A gain is at most 24 dB, and a fade 12 seconds."));
             return;
         }
+        if (Reason reason = refusal(wishes.room); reason.failed()) {
+            report(Result::Kind::Refused, command.number, std::move(reason));
+            return;
+        }
         if (wishes.equalizer != wishes_.equalizer) {
             Curve drawn;
             if (Reason reason = drawn.draw(wishes.equalizer); reason.failed()) {
@@ -386,6 +390,8 @@ bool Engine::follow()
     return true;
 }
 
+SpeakerMap Engine::mapOf(const Deck &deck) const { return { deck.format(), format_, speakersOf(wishes_.room, format_) }; }
+
 // A track in the stream's rate, for its speakers and at the wished level.
 Cue Engine::cue(const std::shared_ptr<Deck> &deck, bool together)
 {
@@ -401,20 +407,22 @@ Cue Engine::cue(const std::shared_ptr<Deck> &deck, bool together)
             filter = filters_.emplace_back(std::make_shared<const RateFilter>(rate, format_.rate));
         }
     }
-    const SpeakerMap map(deck->format(), format_);
+    const SpeakerMap map = mapOf(*deck);
     const Gain gain = gainOf(deck->loudness(), wishes_.leveling, wishes_.more, map.quieter());
     return { deck, std::move(filter), map, gain.level,
              together ? Join {} : Join { wishes_.join, wishes_.seconds } };
 }
 
-// The curve's filters for the stream. None: it is flat, and the sound does not go through anything.
-std::shared_ptr<const Equalizer> Engine::equalizer()
+// The curve's and the room's filters for the stream. None: the sound does not go through anything there.
+Treatment Engine::treatment()
 {
     if (curve_.flat())
-        return nullptr;
-    if (!equalizer_ || equalizer_->rate != format_.rate)
+        equalizer_.reset();
+    else if (!equalizer_ || equalizer_->rate != format_.rate)
         equalizer_ = std::make_shared<const Equalizer>(curve_, format_.rate);
-    return equalizer_;
+    if (!staging_ || staging_->room != wishes_.room || !fits(staging_->stream))
+        staging_ = std::make_shared<const Staging>(wishes_.room, format_);
+    return { equalizer_, staging_->nothing() ? nullptr : staging_ };
 }
 
 // The track that is heard and those behind it that are there and can use the same stream. The next one is opened when it
@@ -514,7 +522,7 @@ void Engine::reconcile()
         if (sounding_ && hush()) {
             render_.clear();
             row_.clear();
-            mixer_.plan({ {}, nullptr, 0, true, {} });
+            mixer_.plan({ {}, {}, 0, true, {} });
             sounding_ = false;
         }
         return;
@@ -539,7 +547,7 @@ void Engine::reconcile()
         const int64_t frames = deck_->frames();
         const int64_t from = std::clamp<int64_t>(deck_->song()->toPart(deck_->part(), from_), 0, frames < 0 ? kNever : frames);
         row_ = row();
-        through_ = equalizer();
+        through_ = treatment();
         plan_ = mixer_.plan({ row_, through_, from, renew, format_ });
         sounding_ = true;
         planDue_ = atEnd_ = false;
@@ -555,7 +563,7 @@ void Engine::reconcile()
         atEnd_ = true;
     } else if (!atEnd_) {
         std::vector<Cue> now = row();
-        std::shared_ptr<const Equalizer> through = equalizer();
+        Treatment through = treatment();
         if (now != row_ || through != through_) {
             row_ = std::move(now);
             through_ = std::move(through);
@@ -615,7 +623,7 @@ void Engine::publish()
         }
         if (isOpen)
             gain = gainOf(deck_->loudness(), wishes_.leveling, wishes_.more,
-                          format_.rate ? SpeakerMap(deck_->format(), format_).quieter() : 1.0);
+                          format_.rate ? mapOf(*deck_).quieter() : 1.0);
     }
     const auto next = std::find_if(following_.begin(), following_.end(), [](const Following &one) { return one.part == 0; });
     std::lock_guard lock(mutex_);
@@ -632,6 +640,9 @@ void Engine::publish()
     state_.equalized = !curve_.flat();
     state_.highest = curve_.highest();
     state_.pregain = curve_.pregain();
+    state_.there = format_.rate ? speakersOf(wishes_.room, format_) : 0;
+    state_.staged = through_.staging != nullptr;
+    state_.quieter = through_.staging ? 20.0 * std::log10(through_.staging->quieter()) : 0.0;
     if (isOpen || phase == State::Phase::Empty || phase == State::Phase::Opening) // else the part that is heard is only on its way
         state_.gain = gain;
     state_.next = next == following_.end() ? 0 : next->song->id();

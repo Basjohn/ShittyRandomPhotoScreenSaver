@@ -189,6 +189,34 @@ def test_a_curve_is_heard_at_once_and_flat_is_the_song_itself(player, tmp_path):
 
 
 @needs_module
+def test_the_speakers_list_changes_what_is_heard_and_keeps_the_curve(player, tmp_path):
+    window, sound = player.window, player.engine.sound
+    assert [window.speakers.itemText(i) for i in range(window.speakers.count())] == list(smp_player.SPEAKERS)
+    assert window.speakers.currentText() == "As recorded" and not player.wait(0.1)["speakers"]["on"]
+    file = tmp_path / "left.wav"
+    with wave.open(str(file), "wb") as song:                    # one steady value on the left, and nothing on the right
+        song.setnchannels(2)
+        song.setsampwidth(2)
+        song.setframerate(smp_player.MEMORY_RATE)
+        song.writeframes((16384).to_bytes(4, "little") * (30 * smp_player.MEMORY_RATE))
+    window.open([file])
+    window.play_button.click()
+    window.curve.setCurrentText("Deep bass")
+    player.wait(1.5)
+    left, refused = sound[-2], 0
+    assert left > 0 and sound[-1] == 0
+    for name in list(smp_player.SPEAKERS)[1:]:
+        window.speakers.setCurrentText(name)
+        state = player.wait(1.0)
+        refused += sum(result["kind"] == "refused" for result in state["results"])
+        assert state["equalizer"]["on"], name
+    assert state["speakers"]["on"] and state["speakers"]["there"] == ["front_left", "front_right"]
+    assert 0.1 * left < sound[-1] < sound[-2] < left            # the other ear hears a part of it
+    window.speakers.setCurrentText("As recorded")
+    assert not player.wait(1.0)["speakers"]["on"] and abs(sound[-2] - left) < 1e-6 and sound[-1] == 0 and not refused
+
+
+@needs_module
 def test_it_says_what_the_core_read_and_what_is_wrong_with_a_file(player, tmp_path):
     spec = importlib.util.spec_from_file_location("audio_core_check", ROOT / "native/audio/check.py")
     check = importlib.util.module_from_spec(spec)

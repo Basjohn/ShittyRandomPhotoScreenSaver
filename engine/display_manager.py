@@ -30,7 +30,7 @@ from core.settings.default_contract import require_canonical_default
 from core.settings.stored_values import freeze
 from core.constants.timing import TRANSITION_STAGGER_MS
 from engine.layout_slot_previews import LayoutSlotPictures, LayoutSlotPreviews
-from engine.pause_owner import MANUAL_RESUME_REASONS, PAUSE_SETTINGS_SESSION, PAUSE_USER, PauseState
+from engine.pause_owner import MANUAL_RESUME_REASONS, PAUSE_SAVER, PAUSE_SETTINGS_SESSION, PAUSE_USER, PauseState
 from engine.renewal_fades import RenewalFade, RenewalFades
 from rendering.display_modes import DisplayMode
 from rendering.quick.context_menu import (
@@ -265,12 +265,14 @@ def _fullscreen_edit_open(manager: Any) -> bool:
 
 
 def _pause_menu_row(manager: Any) -> tuple[bool, bool]:
-    """The menu's Pause row: whether it does anything (P's own refusals: not while the Settings session holds the pause,
-    nor in Edit, whose draft a pause would discard), and whether it resumes (PAUSED's own answer) instead of pausing."""
+    """The menu's Pause row: whether it does anything (P's own refusals: not while the Settings session or the
+    Screensaver over the Dashboard holds the pause, nor in Edit, whose draft a pause would discard), and whether it
+    resumes (PAUSED's own answer) instead of pausing."""
     available = (getattr(manager, "_pause_owner", None) is not None and not manager._retired
                  and PAUSE_SETTINGS_SESSION not in manager._pause_state.reasons
                  and not getattr(getattr(manager, "_quick_custom_layout_owner", None), "is_editing", False))
-    return available, available and manager._paused_click_resumes()
+    resumes = available and manager._paused_click_resumes()
+    return resumes or available and not manager._pause_state.paused, resumes
 
 
 def _edit_open_on(manager: Any, unit: Any) -> bool:
@@ -558,7 +560,7 @@ class DisplayManager(QObject):
     _paused_spot = 0                # PAUSED's spot: 0 the centre, 1-4 the quadrant centres
     _paused_indicator_opacity = 1.0  # PAUSED's own opacity: below 1 only inside a move's dip
     _paused_resumable = False       # what the live displays were last told about a click on PAUSED
-    _overlay_controls_held = False  # what they were last told about the overlay glyphs (the Settings session's pause)
+    _overlay_controls_held = False  # what they were last told about the overlay glyphs (``_overlay_controls_refused``)
     _settings_paused_faded = None
     # The resume's wait for the Visualizer's renewed session: its serial (moved on when it ends or is dropped), its bound.
     _paused_lift_wait = 0
@@ -1966,12 +1968,12 @@ class DisplayManager(QObject):
     def _apply_quick_overlay_controls(self, unit: QuickDisplayUnit) -> list[bool]:
         """The overlay control glyphs on one display (Pause_Controls_and_Hidden_Work decisions 6 and 7): the product's
         set (the display window policy's role), their tooltips and the active Widget Theme's ``overlay.control.glyph``
-        colour, and whether they are held back (the Settings session's pause). Re-callable."""
+        colour, and whether they are held back (``_overlay_controls_refused``). Re-callable."""
         from rendering.quick.display_look import apply_overlay_controls
 
         controller = unit.runtime.scene_controller
         applied = [apply_overlay_controls(controller, self._quick_window_policy().role)]
-        controller.set_overlay_controls_held(PAUSE_SETTINGS_SESSION in self._pause_state.reasons)
+        controller.set_overlay_controls_held(self._overlay_controls_refused())
         controller.set_hover_edit_held(self._layout_edit_refused())
         return applied
 
@@ -4135,21 +4137,27 @@ class DisplayManager(QObject):
         self._toggle_user_pause("P pressed")
 
     def _toggle_user_pause(self, source: str) -> None:
-        """The one user pause toggle: the manual resume while a user or AUTO-PAUSE reason holds, otherwise ``user``."""
+        """The one user pause toggle: the manual resume while a user or AUTO-PAUSE reason holds, otherwise ``user``;
+        nothing while a pause holds that no hand ends (the Screensaver over the Dashboard)."""
         owner = getattr(self, "_pause_owner", None)
         if owner is None:
             return
         if self._paused_click_resumes() and owner.manually_resumable:
             logger.info("[PAUSE] %s: manual resume", source)
             owner.manual_resume()
-        else:
+        elif not self._pause_state.paused:
             logger.info("[PAUSE] %s: user pause", source)
             owner.set_reason(PAUSE_USER, True)
 
+    def _overlay_controls_refused(self) -> bool:
+        """The overlay glyphs are held back while a pause holds that Pause can neither end nor add to: the Settings
+        session's (its window owns the session, the cog would mean nothing either) and the Screensaver's over the
+        Dashboard (the context menu still opens Settings and exits)."""
+        return bool(self._pause_state.reasons & {PAUSE_SETTINGS_SESSION, PAUSE_SAVER})
+
     def _project_overlay_controls_held(self) -> None:
-        """Holds the overlay glyphs back while the Settings session's pause holds (its window owns the session: the cog
-        and Pause would mean nothing, and Pause could never show Resume); an unchanged answer writes nothing."""
-        held = PAUSE_SETTINGS_SESSION in self._pause_state.reasons
+        """Tells the live displays when that changes; an unchanged answer writes nothing."""
+        held = self._overlay_controls_refused()
         if held == self._overlay_controls_held:
             return
         self._overlay_controls_held = held

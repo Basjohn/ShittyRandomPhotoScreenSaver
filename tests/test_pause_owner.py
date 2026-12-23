@@ -13,6 +13,7 @@ from engine.pause_owner import (
     PAUSE_AUTO_IDLE,
     PAUSE_MINIMIZED,
     PAUSE_REASONS,
+    PAUSE_SAVER,
     PAUSE_SETTINGS_SESSION,
     PAUSE_USER,
     PauseOwner,
@@ -53,7 +54,8 @@ def _bound():
 
 
 @pytest.mark.parametrize("first,second", [(PAUSE_USER, PAUSE_AUTO_IDLE), (PAUSE_SETTINGS_SESSION, PAUSE_MINIMIZED),
-                                          (PAUSE_MINIMIZED, PAUSE_SETTINGS_SESSION), (PAUSE_AUTO_IDLE, PAUSE_MINIMIZED)])
+                                          (PAUSE_MINIMIZED, PAUSE_SETTINGS_SESSION), (PAUSE_AUTO_IDLE, PAUSE_MINIMIZED),
+                                          (PAUSE_SAVER, PAUSE_USER), (PAUSE_SETTINGS_SESSION, PAUSE_SAVER)])
 def test_one_reason_clearing_never_unpauses_another(first, second):
     owner, sink = _bound()
     assert owner.set_reason(first, True) is True
@@ -114,7 +116,8 @@ def test_an_unknown_reason_is_refused_and_changes_nothing():
     with pytest.raises(ValueError):
         owner.set_reason("because", True)
     assert owner.reasons == frozenset() and sink.paused == []
-    assert set(PAUSE_REASONS) == {"settings_session", "user", "auto_time", "auto_idle", "auto_display", "minimized"}
+    assert set(PAUSE_REASONS) == {"settings_session", "user", "auto_time", "auto_idle", "auto_display", "minimized",
+                                  "screensaver"}
 
 
 def test_display_power_composes_with_the_pause_and_survives_its_end():

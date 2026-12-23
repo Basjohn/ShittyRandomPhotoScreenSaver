@@ -46,20 +46,20 @@ constexpr Instead kInstead[] = {
     { BackCenter, FrontCenter, 0.5 },
 };
 
-// The arrangement, or the usual one where it does not fit the number of channels. 0: nobody knows.
+} // namespace
+
 uint32_t arrangement(const Format &format)
 {
     return uint32_t(std::popcount(format.layout)) == format.channels ? format.layout : usualLayout(format.channels);
 }
 
-} // namespace
-
-SpeakerMap::SpeakerMap(const Format &from, const Format &to)
+SpeakerMap::SpeakerMap(const Format &from, const Format &to, uint32_t there)
     : from_(from.channels), to_(to.channels), weights_(size_t(from.channels) * to.channels)
 {
-    const uint32_t theirs = arrangement(from), ours = arrangement(to);
-    nothing_ = from_ == to_ && (theirs == ours || !theirs || !ours);
-    if (nothing_ || !theirs || !ours) {
+    const uint32_t theirs = arrangement(from), all = arrangement(to), ours = all & there;
+    nothing_ = from_ == to_ && ((theirs == all && ours == all) || !theirs || !all);
+    own_ = theirs ? theirs != FrontCenter && (theirs & ~(kFront | LowFrequency)) : from_ > 2;
+    if (nothing_ || !theirs || !all) {
         for (uint32_t c = 0; c < std::min(from_, to_); ++c)
             weight(c, c) = 1.0;
         moves_ = from_ <= to_;
@@ -71,7 +71,7 @@ SpeakerMap::SpeakerMap(const Format &from, const Format &to)
     }
     uint32_t channel = 0;
     for (uint32_t left = theirs; left; left &= left - 1)
-        place(channel++, left & (~left + 1), theirs, ours);
+        place(channel++, left & (~left + 1), theirs, all, ours);
 
     double most = 1.0;
     for (uint32_t t = 0; t < to_; ++t) {
@@ -95,11 +95,11 @@ SpeakerMap::SpeakerMap(const Format &from, const Format &to)
 }
 
 // The sound of `channel`, made for `speaker`, onto our speakers.
-void SpeakerMap::place(uint32_t channel, uint32_t speaker, uint32_t theirs, uint32_t ours)
+void SpeakerMap::place(uint32_t channel, uint32_t speaker, uint32_t theirs, uint32_t all, uint32_t ours)
 {
-    const auto put = [this, channel, ours](uint32_t speakers, double share) {
+    const auto put = [this, channel, all](uint32_t speakers, double share) {
         for (uint32_t left = speakers; left; left &= left - 1)
-            weight(uint32_t(std::popcount(ours & ((left & (~left + 1)) - 1))), channel) += share;
+            weight(uint32_t(std::popcount(all & ((left & (~left + 1)) - 1))), channel) += share;
     };
     if (ours & speaker)
         return put(speaker, 1.0);

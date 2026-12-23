@@ -23,6 +23,7 @@ struct Wishes {
     Join::Kind join = Join::Kind::Gapless;
     double seconds = 0.0;              // of a fade
     Equalizing equalizer {};
+    Room room {};
 
     bool operator==(const Wishes &) const = default;
 };
@@ -71,6 +72,9 @@ struct State {
     Gain gain;           // what is done to the track's level, and why
     bool equalized = false; // the equalizer's curve is not flat: the sound goes through it
     double highest = 0.0, pregain = 0.0; // dB: the highest point of that curve, and the gain before it
+    uint32_t there = 0;     // the output's speakers that are used, as bits. 0: nobody knows where any of them stands
+    bool staged = false;    // something is done to the sound for them
+    double quieter = 0.0;   // dB: so much of the level that takes
     uint64_t next = 0;   // the track that follows, 0: none
     bool pure = false;   // every number of the last sound was the file's own: nothing was added, changed or left out
     Clock clock;
@@ -131,7 +135,8 @@ private:
     void extend(size_t at, const Deck &before);
     std::vector<Cue> row();
     Cue cue(const std::shared_ptr<Deck> &deck, bool together);
-    std::shared_ptr<const Equalizer> equalizer();
+    SpeakerMap mapOf(const Deck &deck) const;
+    Treatment treatment();
     void reap();
     void report(Result::Kind kind, uint64_t of, Reason reason = {});
     void publish();
@@ -144,9 +149,10 @@ private:
     // The control thread's own.
     std::shared_ptr<Deck> deck_;
     std::deque<Following> following_;
-    std::vector<Cue> row_; // what the mixer was given last, and through which equalizer that goes
-    std::shared_ptr<const Equalizer> through_;
+    std::vector<Cue> row_; // what the mixer was given last, and how that is treated
+    Treatment through_;
     std::shared_ptr<const Equalizer> equalizer_; // the newest curve's, for the stream it was last asked for
+    std::shared_ptr<const Staging> staging_;     // and so for the room
     Curve curve_;
     std::vector<std::shared_ptr<const RateFilter>> filters_; // the last ones that were needed
     Wishes wishes_;

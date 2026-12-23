@@ -40,8 +40,8 @@ Prove at every milestone (`test_smp_cross_product_dormancy.py`) and record in th
   a transition's and a Visualizer mode's frame cost unchanged (`Docs/Reference/Benchmarks.md` names the tool for each);
   the family absent from the catalog's available set.
 - gate on but family OFF: the catalog row exists; no `LibraryRepository`, no DB open, no scan thread, no
-  `PlaybackService` until a real consumer leases it; the SMP tab is absent when the family is inactive.
-  Once activated, the tab builds lazily and opening it alone never leases a backend.
+  `PlaybackService` until a real consumer leases it; the player's side of Settings is absent when the family is
+  inactive. Once activated, its tabs build lazily and opening it alone never leases a backend.
 - panes hidden, no playback: per-display views released; the repository idles and closes connections; no polling,
   no filesystem watcher (scans are user actions or one opt-in change worker).
 - displays off: playback continues (audio is not presentation); SMP presentation parks like any display content, and the
@@ -146,7 +146,7 @@ parity.
 | Native codec/DLL, license or packaging drift | medium | high | pin the decoders' sources with their hashes and read each licence on the build machine; decode fixture corpus; deterministic frozen-build dependency/payload checks; narrow replaceable decoder seam |
 | two writers on the shared DB (Dashboard + SMP) | medium | high | one write policy, WAL, lock tests before M7 |
 | playback dies with Settings teardown | certain without P2 | high | P2 before M2 |
-| SMP tab bloats Settings or copies the hidden-owner pattern | medium | medium | P1 registry; §14 pills; no hidden QWidgets |
+| The player's settings bloat Settings or copy the hidden-owner pattern | medium | medium | P1 registry; §14 pills; no hidden QWidgets |
 | artwork writes into the user's music folders | medium | high (user data) | §15: opt-in, default off, never overwrite, provenance sidecar |
 | third pane identity creeps in (queue, now-playing) | medium | medium | §3.2: queue is a view inside the playlists pane; a third top-level identity needs the operator |
 | SMTC WinRT availability in the frozen build | medium | medium | probe before promising; playback never depends on it |

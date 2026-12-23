@@ -1094,6 +1094,33 @@ def test_a_leaf_the_wind_keeps_crosses_the_picture_and_never_lands_and_about_eve
     assert lands + passes > 1000 and 0.27 < passes / (lands + passes) < 0.43, (lands, passes)
 
 
+@pytest.mark.parametrize("street, walls", (("Alley", (0.02, 0.44, 0.45, 0.88)), ("Corner", (0.0, 0.05, 0.14, 0.75))))
+def test_vrs_leaves_what_is_dry_and_near_its_own_light_pixel_by_pixel(native_core, street, walls):
+    """The street and its water are shaded two pixels wide, and a thin bright line on a bag or a lid became a staircase. The
+    pass after it gives each second pixel its own light back: beside its neighbour it is as at full width."""
+    import numpy as np
+
+    from rendering.quick.visualizer.native_capture import CaptureIdentity, NativeFrameCapture
+
+    size, capture = (480, 270), NativeFrameCapture()
+    left, top, right, foot = (int(v * n) for v, n in zip(walls, (*size, *size)))
+
+    def steps(vrs):
+        """From the left to the right pixel of every pair, near and dry."""
+        snapshot = _snapshot(_parameters(scene3d_detail="Performance", concrete_rain_street=street, scene3d_vrs=vrs), tuple(map(float, size)), time=5.0)
+        rows = np.asarray(capture.capture(snapshot, CaptureIdentity(MODE), size, dpr=1.0)[..., :3], np.float32).mean(2)[top:foot]
+        return (rows[:, 1::2] - rows[:, ::2])[:, left // 2:right // 2]
+
+    try:
+        full, coarse = steps(False), steps(True)
+    finally:
+        capture.close()
+    lines = np.abs(full) > 6.0
+    assert lines.sum() > 60, lines.sum()                                                    # there are lines to lose
+    lost = float(np.abs(coarse - full)[lines].mean() / np.abs(full)[lines].mean())
+    assert lost < 0.35, lost                                                                # without it: near 1
+
+
 @pytest.mark.parametrize("street", NAMES)
 def test_a_spark_is_small_bright_soft_and_at_its_lamp_and_takes_no_light_away(native_core, street):
     """The highest notes light a glow in a lamp ("flare/spark a little"), never the street, and never a star ("the glints

@@ -288,6 +288,8 @@ class ScreensaverEngine(QObject):
         # created in initialize(), retired in cleanup(), outliving every display
         # runtime generation and Settings round trip.
         self._display_power = None
+        # Which of our other apps run (core.running_apps): created in initialize(), retired in cleanup().
+        self._running_apps = None
         # The one pause owner (engine.pause_owner, step 13.3): every pause reason and the display power edge compose
         # here, outliving display generations; the live DisplayManager is its sink (bound at construction).
         from engine.pause_owner import PauseOwner
@@ -582,6 +584,7 @@ class ScreensaverEngine(QObject):
                 return False
 
             self._initialize_display_power()
+            self._initialize_running_apps()
             self._initialize_application_services()
 
             # Load settings
@@ -1037,6 +1040,30 @@ class ScreensaverEngine(QObject):
         self._display_power = authority
         # The pause owner starts from the authority's truth (a generation built while off starts paused).
         self.pause_owner.set_display_power(bool(authority.is_on), generation=int(authority.generation))
+
+    def _initialize_running_apps(self) -> None:
+        """Say to our other apps that this one runs, and hear of theirs (idempotent). The Dashboard pauses while a
+        Screensaver runs: one Visualizer and one listener at a time (operator, 23 Dec)."""
+        if self._running_apps is not None:
+            return
+        from core.running_apps import RunningApps
+        from core.settings.storage_paths import detect_current_profile
+
+        apps = RunningApps(detect_current_profile(), parent=self)
+        apps.changed.connect(self._on_running_apps_changed)
+        self._running_apps = apps
+        apps.start()
+
+    def _on_running_apps_changed(self, _role: str) -> None:
+        """Heard in every state of the engine, a rebuild included: the pause owner keeps the reason for the displays that
+        come, and a saver's end missed here would leave them paused for good."""
+        from core.dashboard import is_dashboard_build
+        from core.running_apps import SCREENSAVER
+        from engine.pause_owner import PAUSE_SAVER
+
+        apps = self._running_apps
+        if apps is not None and is_dashboard_build():
+            self.pause_owner.set_reason(PAUSE_SAVER, apps.is_running(SCREENSAVER))
 
     def _initialize_application_services(self) -> None:
         """Create the one application-service registry for this process (idempotent).

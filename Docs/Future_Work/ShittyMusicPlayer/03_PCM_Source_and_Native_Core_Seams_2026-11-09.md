@@ -395,9 +395,9 @@ playback. Native implementation is incremental, but every increment is the final
   **Evidence:** at neutral settings with matching formats the output is bit-identical to the decoder output; each
   stage's cost is ≤ 2% of a core at 192 kHz. **Built `[~]`:** ReplayGain, resampler, volume and dither, and the
   [equalizer](06_Audio_Core_Design.md#the-equalizer), graphic and parametric in one; within that cost in stereo, eight
-  channels take 5.4 %. **Open:** the curves the user can choose from and keep, which are the host's, and the slot for
-  effects of the user's own.
-- [ ] **Upmixing and downmixing (operator, 11 Nov 2026: "everything from upmixing, downmixing to replay gain,
+  channels that all have sound take 5.4 %. **Open:** the curves the user can choose from and keep, which are the host's,
+  and the slot for effects of the user's own.
+- [~] **Upmixing and downmixing (operator, 11 Nov 2026: "everything from upmixing, downmixing to replay gain,
   device select and so on, audio crossfade too"):** explicit channel-layout handling as a stage of the DSP chain:
   stereo to multichannel and multichannel to stereo with stated coefficients, selectable per output device, and
   bit-transparent when the source and device layouts match. The equalizer above is a first-class feature with
@@ -423,23 +423,24 @@ playback. Native implementation is incremental, but every increment is the final
 ### Speakers, upmixing and headphones
 
 Operator, 11 Nov: "everything from upmixing, downmixing"; 23 Dec: "different speaker arrangements, upmix to higher
-speaker amounts and so on". What exists `[~]`: each channel goes to its own speaker or to the nearest ones, 5.1 on two
-speakers is 7.7 dB quieter so that nothing is cut off, one channel plays from both sides, and nothing is made up for the
-other speakers. To build now, after the equalizer. The Visualizers' ring takes the sound before this stage, so that
-no setting here changes a picture ([one stage, behind the
-ring](06_Audio_Core_Design.md#the-speakers-one-stage-behind-the-ring)):
+speaker amounts and so on". Built in the core `[~]`: [one stage, behind the
+ring](06_Audio_Core_Design.md#the-speakers-one-stage-behind-the-ring), with its figures, so no setting here changes a
+picture. What each channel of a song in 5.1 becomes on other speakers was there before: its own speaker or the nearest
+ones, 7.7 dB quieter on two so that nothing is cut off. What is remembered per device, and the page in Settings, are the
+host's and still open.
 
-- [ ] **Which speakers there are:** read from the device, and set by hand where the device says it wrongly: headphones,
-  stereo, 2.1, four, 5.1, 7.1. Remembered per device.
-- [ ] **Upmixing, off by default.** Two ways to choose from: *the same everywhere* (front pair repeated at the back and
+- [~] **Which speakers there are:** read from the device, and set by hand where the device says it wrongly: headphones,
+  stereo, 2.1, four, 5.1, 7.1, and any single one can be missing.
+- [~] **Upmixing, off by default.** Two ways to choose from: *the same everywhere* (front pair repeated at the back and
   sides), and *surround* (the voice to the centre, the room to the back, from what both channels share and do not
   share). Taken down to stereo again, either gives the song it was made from. Nothing in it follows the loudness of
-  the music.
-- [ ] **Per speaker:** level, distance (a delay) and whether it is there at all; below a chosen frequency the bass goes
-  to the subwoofer. Without one it goes to the front pair.
-- [ ] **Small ones:** left and right balance, swapped sides, everything in mono (for one ear), and for headphones a
+  the music. A song with speakers of its own is left alone.
+- [~] **Per speaker:** level, distance (a delay, to parts of a frame) and whether it is there at all; below a chosen
+  frequency the bass goes to the subwoofer, without one to the front pair. The Settings page must ask one thing in plain
+  words: whether an amplifier makes the subwoofer's channel 10 dB louder, as those for films do.
+- [~] **Small ones:** left and right balance, swapped sides, everything in mono (for one ear), and for headphones a
   little of each side on the other one (crossfeed), all off by default.
 - [ ] **Quiet evenings** (loud places down, quiet ones up), off by default and behind the Visualizers' tap: the picture
   keeps the music's own dynamics.
-- [ ] Each is neutral to the last bit when it is off, warms up as the page on [the filters'
+- [~] Each is neutral to the last bit when it is off, warms up as the page on [the filters'
   memory](06_Audio_Core_Design.md#13-the-resampler-and-the-filters-memory) says, and has one row in Settings.

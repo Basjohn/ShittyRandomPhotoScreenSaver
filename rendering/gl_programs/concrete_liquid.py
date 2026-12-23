@@ -80,8 +80,10 @@ layout(location = 0) out vec4 colour;
 // Clear water over what is already lit: the picture behind it bent by its own shape, the lamps in its skin and through its
 // thick places, and white where air is beaten into it.
 void main() {
-    ivec2 px = ivec2(gl_FragCoord.xy), seen = clamp(ivec2(v_uv * u_street_size.xy), ivec2(0), ivec2(u_street_size.xy) - 1), least = px - seen, most = least + ivec2(u_street_size.xy) - 1; vec4 under = texelFetch(uUnder, px, 0);      // a target may be larger than what it shows
-    vec2 ray = (vec2(seen) + 0.5 - 0.5 * u_street_size.xy) / u_street_size.x; vec3 clear_ = under.rgb + falls(seen, ray, texelFetch(uSkin, seen, 0).w, textureSize(uRain, 0).x < textureSize(uUnder, 0).x ? textureLod(uRain, v_uv, 0.0) : texelFetch(uRain, px, 0));      // the rain's picture may be the smaller one; one as large lies as this one does
+    ivec2 px = ivec2(gl_FragCoord.xy), seen = clamp(ivec2(v_uv * u_street_size.xy), ivec2(0), ivec2(u_street_size.xy) - 1), least = px - seen, most = least + ivec2(u_street_size.xy) - 1; vec4 under = texelFetch(uUnder, px, 0); bool small_ = textureSize(uRain, 0).x < textureSize(uUnder, 0).x;      // a target may be larger than what it shows
+    if (!small_ && under.a < 1.0 && (px.x & 1) == 1 && seen.x > 0) {      // the street was shaded two pixels wide and this is the right one: its own light for the left one's, so that a thin bright line keeps its slant
+        ivec2 left = seen - ivec2(1, 0); vec4 own = texelFetch(uStreet, seen, 0); if (liveOf(own.a) <= 0.0 && texelFetch(uSkin, seen, 0).w < 16.0) under.rgb = max(under.rgb + (1.0 - under.a) * (own.rgb - texelFetch(uStreet, left, 0).rgb), vec3(0.0)); }
+    vec2 ray = (vec2(seen) + 0.5 - 0.5 * u_street_size.xy) / u_street_size.x; vec3 clear_ = under.rgb + falls(seen, ray, texelFetch(uSkin, seen, 0).w, small_ ? textureLod(uRain, v_uv, 0.0) : texelFetch(uRain, px, 0));      // the rain's picture may be the smaller one; one as large lies as this one does
     colour = vec4(clear_, 1.0); if (texelFetch(uLiquid, px, 0).x < 0.02) return;
     vec3 v = viewRay(ray), across = normalize(cross(vec3(0, 1, 0), v)), up = cross(v, across); if (dot(across, viewRay(vec2(0.1, 0.0)) - viewRay(vec2(0.0))) < 0.0) across = -across; if (up.y < 0.0) up = -up; float focal = u_street_eye.w * u_street_size.x;
     Liquid it = liquidAt(uLiquid, px, v, across, up, focal, REF); if (it.cover <= 0.0) return;
@@ -98,8 +100,8 @@ void main() {
 _CONSTANTS = (f"const float REF = {REF!r}, POUR_EVERY = {POUR_EVERY!r};\nconst int POUR = {POUR}, MOUND = {MOUND}, KERB_ = {KERB}, BOIL = {BOIL};\n")
 #: Where the surface turns from the rain to the thick water.
 _THICK = " if (texelFetch(uLiquid, px, 0).x < 0.02) return;"
-#: What the surface reads: the lit street, the field, what falling rain shows, and how far the street is.
-SURFACE_SAMPLERS = ("uUnder", "uLiquid", "uRain", "uSkin")
+#: What the surface reads: the lit street, the field, what falling rain shows, how far the street is, and its kept light.
+SURFACE_SAMPLERS = ("uUnder", "uLiquid", "uRain", "uSkin", "uStreet")
 #: The same where nothing pours: no field is made there.
 DRY_SAMPLERS = tuple(name for name in SURFACE_SAMPLERS if name != "uLiquid")
 

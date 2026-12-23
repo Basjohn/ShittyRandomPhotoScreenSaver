@@ -742,17 +742,17 @@ TEST(a_step_back_gives_the_same_equalized_numbers_again)
         }
         return all;
     };
-    finish.begin(row, 0, sliders);
+    finish.begin(row, 0, { sliders, nullptr });
     const Numbers whole = mixOn(3 * kSecond);
-    finish.begin(row, 0, boost);
+    finish.begin(row, 0, { boost, nullptr });
     const Numbers other = mixOn(3 * kSecond);
     for (int i = 0; i < 40; ++i) {
         const int64_t reached = 1 + random.below(2 * kSecond), place = std::max<int64_t>(reached - random.below(kAhead), 0);
         const Case at("round " + std::to_string(i) + ", from " + std::to_string(reached) + " back to " + std::to_string(place));
-        finish.begin(row, 0, i % 2 ? boost : sliders);
+        finish.begin(row, 0, { i % 2 ? boost : sliders, nullptr });
         mixOn(reached);
         if (i % 2)
-            CHECK(finish.change(row, sliders));
+            CHECK(finish.change(row, { sliders, nullptr }));
         finish.back(place);
         const int64_t again = std::min<int64_t>(random.below(kAhead / 2), 2 * kSecond);
         mixOn(again); // and once more from there

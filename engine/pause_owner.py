@@ -43,14 +43,17 @@ PAUSE_AUTO_TIME = "auto_time"
 PAUSE_AUTO_IDLE = "auto_idle"
 PAUSE_AUTO_DISPLAY = "auto_display"
 PAUSE_MINIMIZED = "minimized"
+#: The Dashboard's: our Screensaver is on the screen (``core.running_apps``). One Visualizer and one listener at a time
+#: (operator, 23 Dec); only the saver's end clears it.
+PAUSE_SAVER = "screensaver"
 #: The reasons a manual resume (Space, P or the overlay Pause glyph) clears (design decision 11):
-#: the user's own pause and every AUTO-PAUSE reason. Never ``settings_session`` (only the session's close), ``minimized``
-#: or the console display power.
+#: the user's own pause and every AUTO-PAUSE reason. Never ``settings_session`` (only the session's close), ``minimized``,
+#: ``screensaver`` or the console display power.
 MANUAL_RESUME_REASONS = ("user", "auto_time", "auto_idle", "auto_display")
 #: The reasons AUTO-PAUSE alone adds: a pause held by nothing else is what Auto-Resume may end (decision 20).
 AUTO_PAUSE_REASONS = frozenset((PAUSE_AUTO_TIME, PAUSE_AUTO_IDLE, PAUSE_AUTO_DISPLAY))
 PAUSE_REASONS = (PAUSE_SETTINGS_SESSION, PAUSE_USER, PAUSE_AUTO_TIME, PAUSE_AUTO_IDLE, PAUSE_AUTO_DISPLAY,
-                 PAUSE_MINIMIZED)
+                 PAUSE_MINIMIZED, PAUSE_SAVER)
 
 
 @dataclass(frozen=True)
@@ -176,7 +179,7 @@ class PauseOwner:
 
     def manual_resume(self) -> bool:
         """The one manual unpausing call (design decision 11): clear ``user`` and every ``auto_*`` reason in one edge.
-        ``settings_session``, ``minimized`` and the display power stay (a resume while Settings holds leaves the
+        ``settings_session``, ``minimized``, ``screensaver`` and the display power stay (a resume while Settings holds leaves the
         display paused for the session). Returns whether a reason was cleared. It never starts a pause."""
         held = self._state.reasons & frozenset(MANUAL_RESUME_REASONS)
         if not held:
@@ -219,6 +222,7 @@ __all__ = [
     "PAUSE_AUTO_TIME",
     "PAUSE_MINIMIZED",
     "PAUSE_REASONS",
+    "PAUSE_SAVER",
     "PAUSE_SETTINGS_SESSION",
     "PAUSE_USER",
     "PauseOwner",
