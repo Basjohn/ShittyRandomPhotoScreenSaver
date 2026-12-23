@@ -124,7 +124,7 @@ against
 
 ## 3. Rows that belong side by side
 
-A pair is two settings one sets together. The second half of a row starts at the same place on every page (403 px
+A pair is two settings one sets together. The second half of a row starts at the same place on every page (412 px
 from the first, `shared_styles.add_pair_row`); its label is 170 px like the first, and both boxes are as wide as each
 other. In a wide window the two stay together. Checked for each: a longer language or font name, a
 hidden or greyed partner, keyboard order. A page is 988 px wide at the smallest window and never narrower, also at 150
@@ -163,8 +163,8 @@ Weather, Media, Reddit, Feeds (10 pages), Gmail, Steam (4), System Stats, Volume
 - Motion Blur + Motion Trails in every Advanced bucket; Bloom + Bloom Strength.
 - Glass: Thickness + Transparency, Refraction + Colour Dispersion, Collide + Break Again. Tiles: Columns + Thickness,
   Depth + Explosion Force. Particle: Mode + Direction, Gloss Size + Light Direction. Beam: Scorch + Cure Time. Crumble:
-  Piece Count + Crack Complexity. Edge Bloom: Colour Source + Colour. Liquid Lens: Refraction + Dispersion. Alone (see
-  9): Page Curl's Curl Size and Gloss, Particle's Swirl Turns and Build Order.
+  Piece Count + Crack Complexity. Edge Bloom: Colour Source + Colour. Liquid Lens: Refraction + Dispersion. Particle:
+  Swirl Turns + Build Order. Alone (see 9): Page Curl's Curl Size and Gloss.
 
 ### 3.5 On, and how much or which
 
@@ -217,7 +217,8 @@ The panels already stand side by side, so a pair must fit 383 px (at 1280; about
 - Direction, beside its compass. Margin: nothing is set together with it.
 - Rows that come and go by themselves (Day / Date Layout, Border Thickness, Float Speed, Auto-Pause's times, Ripple
   Count): a neighbour would move. They pair only with the switch that shows them.
-- Pairs that would only be short: Shard Count + Depth, Wall Thickness + Debris, Privacy Mode + Refresh.
+- Pairs that would only be short: Privacy Mode + Refresh. (Shard Count + Depth and Wall Thickness + Debris stood here
+  too; the lead wants them side by side, section 9.)
 - Sliders beside sliders in Settings: half a slider is too coarse.
 - Good already: Additional Clocks, Gmail's Text Limits, General's pairs of switches, Latest Unlocks, the Style Overrides
   table, Guided Setup's last page, the Theme Studio's list of parts.
@@ -310,9 +311,8 @@ shown; a pair's halves start at the same place on every page; a hidden partner m
 ## 9. What the lead decided (23 Dec)
 
 - **All ten, in the order of section 7,** and all pairs of section 3 that two people would set together. Page Curl's
-  Curl Size and Gloss stay alone. Checked against the same rule and also left alone: Particle's Swirl Turns and Build
-  Order (how often it turns, and from which end it is built: one is not chosen by the other). Kept: Particle's Gloss
-  Size and Light Direction (both shape the one highlight on a ball).
+  Curl Size and Gloss stay alone. Particle's Swirl Turns and Build Order were left alone at first and are a pair since
+  the second round. Kept: Particle's Gloss Size and Light Direction (both shape the one highlight on a ball).
 - **Hex field in the Studio:** shown where the slider keeps 80 px, always in the colour picker.
 - **Transitions → Setup:** one list with two dots, "Available" and "In random", each column with its heading and its own
   all and none. The second dot of a name that is not available is off and grey; what was chosen there comes back with
@@ -333,6 +333,27 @@ shown; a pair's halves start at the same place on every page; a hidden partner m
   the same object with the same signal; keyboard order and screen reader names hold; no stored value, default or guard
   changes. Looked at as well: a light theme, a borderless theme, a wide window (1900) and the open lists.
 
+**Second round (23 Dec), after the first six pages were audited:**
+
+- **Transitions → Setup:** the box is "Transitions and Random". All and None of both columns stand on one line above
+  the whole list, in the words of the headings. The second dot stands right behind the longest name of its block, a
+  thin line leads to it from a shorter name, and an upright line in the theme's rail colour parts the two blocks. (The
+  leading lines are an addition: without them a short name and its dot still had to be paired by eye.)
+- **More pairs, on every page:** Swirl Turns with Build Order; Shard Count with Depth; Tile Size with Travel; Melt
+  Drip's Depth with Gloss; Mist with Depth; Bleed with Noise; Glow with Detail; Slices with Spread; Depth Cascade's
+  Gloss with Shadows; Sources with Fibres; Grain Size with Wind; Crumble's Collisions with Depth and Wall Thickness
+  with Debris; Show Header Border with Desaturate Logo; Label Filter with Account Slot; Game Selection with Custom
+  App ID.
+- **Branches** end 7 px before the words they lead to (10 px on a 150 % screen; `BRANCH_CLEARANCE`).
+- **A font is a pair:** which, then how large, on the page's two columns. A family longer than its half is shortened
+  and named whole in the tooltip; its list opens as wide as it needs.
+- **One height for drop-downs, number and text fields,** their text starts at one place, and the boxes of a column end
+  at one edge (`equalise_columns`). A box shorter than 70 % of the edge is short on purpose and stays; one wider than
+  the column's pairs have room for stands by itself and widens nothing.
+- **A note stands right under its own row** (`add_row_note`), and status words reach 4.5 to 1 in every theme.
+- **Switched off:** quiet frame, readable text, derived per theme (`Settings_Theme_Architecture.md`).
+- **Margin** is under Layout on every page that has a Layout bucket; no key or stored value moved.
+
 ## 10. How far it is built (23 Dec)
 
 - [~] Causes 2.1 to 2.7 at their shared owners (`ui/tabs/shared_styles.py`, `ui/widgets/bucket_tree.py`,
@@ -342,7 +363,9 @@ shown; a pair's halves start at the same place on every page; a hidden partner m
 - [~] Gmail, Feeds and Transitions. "Authored Width" and "Authored Height" are "Card Width" and "Card Height": the
   number is how wide or tall the card is until one of its sides is dragged in Edit Widget Layout; the square corners
   scale the whole card and leave the number alone (`rendering/quick/custom_layout_owner.py`). The tooltip says so.
-- [ ] Clocks, Weather, Media, Reddit, Steam, System Stats, Volume OSD, General; Visualizers, Display, Accessibility, 3D
+- [~] Clocks, Weather, Media, Reddit, Steam, System Stats, Volume OSD, General; Visualizers, Display, Accessibility, 3D
   Quality, Guided Setup.
-- [ ] The Studio, and the drawing for panels of a feature that is off.
+- [~] The second round's ten points (section 9).
+- [~] The Studio's colour rows.
+- [ ] The drawing for panels of a feature that is off, and the Studio leftovers.
 - [ ] Opening times, keyboard order, a light and a borderless theme, a 1900 window, the open lists.
