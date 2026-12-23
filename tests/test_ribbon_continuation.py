@@ -102,7 +102,7 @@ def test_native_continuation_vertices_and_atmosphere_share_one_world_field(qt_ap
     from rendering.quick.scene3d.ribbon import RibbonPrimitive
     from rendering.quick.scene3d.waveform_field import WaveformField
     from rendering.quick.scene3d.waveform import colour_grade
-    from rendering.gl_programs.ribbon import RIBBON_CONTINUOUS_VERTEX,RIBBON_FRAGMENT
+    from rendering.gl_programs.ribbon import BOW_STRIPS,RIBBON_CONTINUOUS_VERTEX,RIBBON_FRAGMENT
     from core.ribbon_style import RibbonMaterial
     packet,knots=packet_and_knots();target=OffscreenRenderTarget(80,60);primitive=RibbonPrimitive();gpu=WaveformField()
     # Capture the real extension draw's world positions without replacing surface calculations.
@@ -112,7 +112,7 @@ void main(){ribbonMain();if(drawnContinuation.w>0.0)captured[drawnVertex]=vec4(v
 '''
     # One draw holds the body and both extensions (N5.4); the +x extension's vertices are captured by their index in
     # the extension's strip.
-    segments=256;vertices=segments*6*8;buffer=0;distance_buffer=0
+    segments=256;vertices=segments*6*BOW_STRIPS;buffer=0;distance_buffer=0
     try:
         primitive.resources.program('diagnostic_continuous',source,RIBBON_FRAGMENT)
         buffer=int(np.asarray(gl.glGenBuffers(1)).reshape(-1)[0]);gl.glBindBuffer(gl.GL_SHADER_STORAGE_BUFFER,buffer)
@@ -173,7 +173,11 @@ void main(){int i=int(gl_GlobalInvocationID.x);if(i<int(uCount))distances[i]=bod
         gl.glMemoryBarrier(gl.GL_BUFFER_UPDATE_BARRIER_BIT)
         distances=np.frombuffer(gl.glGetBufferSubData(gl.GL_SHADER_STORAGE_BUFFER,0,vertices*4),np.float32)
         assert distances.max()<.04  # interpolation/polyline error stays inside the .3-unit physical clearance
-        assert distances[points[:,0]>81.].max()<1e-4  # exact continuation beyond the fixed texture, no side-wall fade
+        # Exact continuation beyond the fixed texture, no side-wall fade: at the corners the drawn sheet shares with the
+        # mist's eight pieces across it (the sheet's others lie on the curve between them).
+        drawn=np.arange(vertices);across=drawn//6%BOW_STRIPS+np.isin(drawn%6,(2,3,5))
+        shared=(across*8%BOW_STRIPS==0)&(points[:,0]>81.)
+        assert np.count_nonzero(shared)>1000 and distances[shared].max()<1e-4
         gl.glUseProgram(0)
     finally:
         gl.glDisable(gl.GL_RASTERIZER_DISCARD);gl.glBindBufferBase(gl.GL_SHADER_STORAGE_BUFFER,1,0)

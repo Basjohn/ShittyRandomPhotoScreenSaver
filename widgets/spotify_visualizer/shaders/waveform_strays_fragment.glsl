@@ -242,14 +242,20 @@ vec3 graded(vec3 colour, float worldX) {
     return mix(colour,grade,clamp(uGrade.z,0.0,1.0));
 }
 
+// A round light exp(-k a), a the square of how far across it is in widths, shared out over pixels `pixel` widths wide: as
+// the ribbons' threads are (LINE_PIXELS), and as much light in all.
+float strayRound(float a, float k, float pixel) {
+    float own=0.5/k, spread=own+0.1764*pixel*pixel;
+    return sqrt(own/spread)*exp(-0.5*a/spread);
+}
 void main() {
     srpssItemOnly(uViewport,u_target_px);
-    float a=vAcross*vAcross;
-    float line=exp(-a*9.0);                                   // the filament: narrow core in a quad twice its width
+    float a=vAcross*vAcross, pixel=length(vec2(dFdx(vAcross),dFdy(vAcross)));
+    float line=strayRound(a,9.0,pixel);                       // the filament: a core a third of its width
     float along=fract(vAlong*vCohortLook.z+vSeed)-0.5;         // droplets strung along it, round over the full quad
     // Droplets gather toward the free tip, where the liquid breaks up.
-    float bead=exp(-(along*along*vCohortLook.z*vCohortLook.z*0.35+a)*3.5)*smoothstep(0.3,0.9,vAlong);
-    float halo=vCohortGlow.x*exp(-a*1.2)*(1.0-0.5*vAlong);  // a fuzzy splash around the clean line
+    float bead=exp(-along*along*vCohortLook.z*vCohortLook.z*1.225)*strayRound(a,3.5,pixel)*smoothstep(0.3,0.9,vAlong);
+    float halo=vCohortGlow.x*strayRound(a,1.2,pixel)*(1.0-0.5*vAlong);  // a fuzzy splash around the clean line
     float light=(line+halo+1.6*bead)*vBright*strandLifeCoverage(vCohortRemaining,vAlong);
     if(light<=1e-4) discard;
     vec3 colour=graded(vColour,vWorld.x+uMistOrigin.x)*light*mistTransmittance(vWorld+uMistOrigin);

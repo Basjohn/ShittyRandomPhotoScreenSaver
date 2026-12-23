@@ -7,6 +7,7 @@ from OpenGL import GL as gl
 from core.ribbon_geometry import PathSample
 from core.ribbon_packet import pack_ribbons
 from core.settings.framed_camera import perspective_matrix
+from rendering.gl_programs.ribbon import BOW_STATIONS, BOW_STRIPS
 from rendering.quick import gl_query
 from rendering.quick.scene3d.ribbon import RibbonPrimitive
 from tools.labs.render_target import OffscreenRenderTarget
@@ -337,19 +338,20 @@ def test_swept_normals_and_zero_drift_sparks_follow_the_emitted_cloth(qt_app):
     from core.ribbon_ring import RibbonRing
     from rendering.quick.scene3d.ribbon import RibbonMaterial, RibbonSparks
     ring = RibbonRing(1)
-    for i in range(6):
-        ring.append(i, [(i, 0., -10.)], .8+.1*i, i*.6, 1., 1.)
+    for i in range(11):
+        ring.append(.5*i, [(.5*i, 0., -10.)], .8+.05*i, i*.3, 1., 1.)
     packet = ring.packet()
     target, primitive = OffscreenRenderTarget(64,64), RibbonPrimitive()
     matrix = parallel_mvp((6,6), .1,100)
+    steps, strips = 2*BOW_STATIONS, BOW_STRIPS           # pieces a unit along, and across
     args = dict(material=RibbonMaterial(cross_curve=.35), sweep_axis=(1.,0.,0.))
     try:
         target.bind()
         data = capture_vertices(primitive,packet,matrix,**args)
-        grid = {(round(float(row[0,3])*8), round(float(row[1,3])*8)): row for row in data}
+        grid = {(round(float(row[0,3])*steps), round(float(row[1,3])*strips)): row for row in data}
         errors = []
         for (t,a),row in grid.items():
-            if 2 <= t <= 38 and 1 <= a <= 7:
+            if 2 <= t <= 5*steps-2 and 1 <= a < strips:
                 normal = row[1,:3]
                 along = grid[t+1,a][0,:3]-grid[t-1,a][0,:3]
                 across = grid[t,a+1][0,:3]-grid[t,a-1][0,:3]
@@ -361,7 +363,7 @@ def test_swept_normals_and_zero_drift_sparks_follow_the_emitted_cloth(qt_app):
         assert len(visible) > 15
         errors = []
         for row in visible:
-            t,a = row[1,:2]*8
+            t,a = row[1,0]*steps, row[1,1]*strips
             ti,ai = int(t),int(a)
             along,across = t-ti,a-ai
             expected = sum(grid[ti+dt,ai+da][0,:3]*wt*wa

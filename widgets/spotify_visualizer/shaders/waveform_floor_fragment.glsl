@@ -766,9 +766,10 @@ float pooledHeight(vec2 at, float ragged, float footprint) {
 // The puddles' ripples: a train's width, the levels its finest waves are smoothed by, and how far off what it bends is taken to be (world); the dry ground beside them:
 // how much of the reflection it keeps, its stones' width, how strongly they shade and glint, the shore's own light; and how
 // much of the glow over it and of the night sky water gives back at a glance.
-const float RIPPLE_TILE=9.0, RIPPLE_SMOOTH=2.5, RIPPLE_REACH=6.0, STONE_TILE=1.3, STONE_SHADE=1.1, STONE_EDGE=0.2, STONE_TILT=0.3, STONE_REACH=8.0, STONE_BLUR=3.0,
+const float RIPPLE_TILE=9.0, RIPPLE_SMOOTH=3.0, RIPPLE_REACH=6.0, STONE_TILE=1.3, STONE_SHADE=1.1, STONE_EDGE=0.2, STONE_TILT=0.3, STONE_REACH=8.0, STONE_BLUR=3.0,
             STONE_SOFT=14.0, STONE_GRIT=0.3, STONE_GLINT=1.6, NIGHT_GLINT=0.05,
-            WATER_LEAN=0.06, WATER_SHINE=2.4, WATER_ACROSS=0.22,   // how far its small waves lean, about one spread (radians); the light they gather; how much the larger ones move it aside
+            WATER_LEAN=0.14, WATER_SHINE=3.2,   // how far its small waves lean, about one spread (radians): lights lie soft on it; the light they gather
+            WATER_ACROSS=0.22, WATER_ALONG=0.5,   // how much of the larger waves' bend moves a light aside, and along itself
             SHORE_LIGHT=0.6, WATER_GLOW=0.05, WATER_SKY=1.5;
 const float HEIGHT_SLOPE_RMS=5.0;
 // The maps' and the reflection's anisotropy (N5.4: the shader's taps, rendering/gl_programs/anisotropic.py, in both
@@ -873,14 +874,20 @@ vec4 mirrorSoft(vec2 uv, float sigma) {
 }
 // The picture on open water: its small waves, too fine to see, lean every way at once and draw each light out along the view,
 // from `from` to `to` (about `uv`, two spreads of their lean either way). The bright parts lead, so a light keeps its core.
+// `pixel`: how far apart in the picture two neighbouring pixels look (its two sides). A ripple's flank throws them far apart:
+// the light that lies between them is the pixel's too, or it broke up into single pixels. The same taps gather it, spread
+// over the pixel as well: read out of a blurred picture instead it lost its brightness, since a rim many times brighter
+// than white is stored as little more than white.
 const int WATER_TAPS=16;
-vec4 mirrorDrawn(vec2 uv, vec2 from, vec2 to) {
+vec4 mirrorDrawn(vec2 uv, vec2 from, vec2 to, vec4 pixel) {
     vec2 texels=vec2(textureSize(uClothPicture,0));
-    float level=max(log2(max(1.5*length((to-from)*texels)/float(WATER_TAPS),1.0)),0.0), sum=0.0, cover=0.0, bright=0.0, hot=1e-9;
+    float apart=max(length(pixel.xy*texels),length(pixel.zw*texels));
+    float level=max(log2(max(max(1.5*length((to-from)*texels)/float(WATER_TAPS),0.5*apart),1.0)),0.0), sum=0.0, cover=0.0, bright=0.0, hot=1e-9;
     vec3 colour=vec3(0.0);
     for(int i=0;i<WATER_TAPS;i++) {
         float t=(float(i)+0.5)*2.0/float(WATER_TAPS)-1.0, weight=exp(-2.0*t*t);
-        vec4 tap=textureLod(uClothPicture,uv+(t<0.0?-t*from:t*to),level);
+        vec2 off=1.5*(fract(vec2(0.7549,0.5698)*(float(i)+0.5))-0.5);
+        vec4 tap=textureLod(uClothPicture,uv+(t<0.0?-t*from:t*to)+pixel.xy*off.x+pixel.zw*off.y,level);
         float lum=dot(tap.rgb,vec3(0.2126,0.7152,0.0722));
         sum+=weight; cover+=weight*tap.a; bright+=weight*lum*lum; hot+=weight*lum;
         colour+=weight*lum*tap.rgb;
@@ -969,6 +976,32 @@ void main() {
     // OpenGL keeps it as a helper, so a derivative after it is undefined (R-210). The map reads below take them.
     vec2 dScreenUvdx=dFdx(screenUv), dScreenUvdy=dFdy(screenUv);
     mat2 dWorldXz=mat2(dFdx(vWorldPos.xz),dFdy(vWorldPos.xz));
+#ifndef SRPSS_FLOOR_CACHE
+    // Water in the ground's hollows: the hollows stand still, whatever the music does. Only its ripples move.
+    // Read before the miss leaves: how far the ripples throw the pixels beside this one is a derivative too.
+    bool puddled=uPuddles.x>0.0 && uSpecMode!=1;
+    WetGround wet=WetGround(0.0,0.0,0.0,1.0);
+    vec2 rippled=vec2(0.0);
+    if(puddled && hit) {
+        vec2 spot=vWorldPos.xz*uPuddles.y;
+        float across=length(dWorldXz[0])*uPuddles.y, along=length(dWorldXz[1])*uPuddles.y;
+        float height=pooledHeight(spot,uPuddles.z,sqrt(across*along));
+        wet=wetGround(uPuddles.x-height,0.6*max(across,along));
+        if(uPuddles.w>0.0 && wet.water>0.0) {
+            mat2 turn=mat2(0.6,-0.8,0.8,0.6);
+            vec2 one=vWorldPos.xz/RIPPLE_TILE, two=turn*vWorldPos.xz/(0.61*RIPPLE_TILE);
+            mat2 dOne=mat2(dWorldXz[0]/RIPPLE_TILE,dWorldXz[1]/RIPPLE_TILE), dTwo=mat2(turn*dOne[0]/0.61,turn*dOne[1]/0.61);
+            vec2 tilt=mapRead(uSlope,one+uRippleDrift.xy,dOne[0],dOne[1],RIPPLE_SMOOTH).rg
+                     +transpose(turn)*mapRead(uSlope,two+uRippleDrift.zw,dTwo[0],dTwo[1],RIPPLE_SMOOTH).rg;
+            tilt*=uPuddles.w*wet.water/RIPPLE_TILE;
+            rippled=bentReflection(vWorldPos,normalize(vec3(-tilt.x,1.0,-tilt.y)),screenUv,RIPPLE_REACH);
+        }
+    }
+    vec4 ripplePixel=vec4(dFdx(rippled),dFdy(rippled));
+#else
+    const bool puddled=false; const WetGround wet=WetGround(0.0,0.0,0.0,1.0);   // the cache's pass returns before the water
+    const vec2 rippled=vec2(0.0); const vec4 ripplePixel=vec4(0.0);
+#endif
     if(!hit)discard;
 #ifndef SRPSS_NO_DEPTH
     gl_FragDepth=groundDepth;  // the pre-pass's target has no depth: its program is compiled without this write
@@ -1007,25 +1040,6 @@ void main() {
     CacheRise=vec4(rise,0.0,0.0,1.0); Emission=vec4(0.0);
     return;
 #endif
-    // Water in the ground's hollows: the hollows stand still, whatever the music does. Only its ripples move.
-    bool puddled=uPuddles.x>0.0 && uSpecMode!=1;
-    WetGround wet=WetGround(0.0,0.0,0.0,1.0);
-    vec2 rippled=vec2(0.0);
-    if(puddled) {
-        vec2 spot=vWorldPos.xz*uPuddles.y;
-        float across=length(dWorldXz[0])*uPuddles.y, along=length(dWorldXz[1])*uPuddles.y;
-        float height=pooledHeight(spot,uPuddles.z,sqrt(across*along));
-        wet=wetGround(uPuddles.x-height,0.6*max(across,along));
-        if(uPuddles.w>0.0 && wet.water>0.0) {
-            mat2 turn=mat2(0.6,-0.8,0.8,0.6);
-            vec2 one=vWorldPos.xz/RIPPLE_TILE, two=turn*vWorldPos.xz/(0.61*RIPPLE_TILE);
-            mat2 dOne=mat2(dWorldXz[0]/RIPPLE_TILE,dWorldXz[1]/RIPPLE_TILE), dTwo=mat2(turn*dOne[0]/0.61,turn*dOne[1]/0.61);
-            vec2 tilt=mapRead(uSlope,one+uRippleDrift.xy,dOne[0],dOne[1],RIPPLE_SMOOTH).rg
-                     +transpose(turn)*mapRead(uSlope,two+uRippleDrift.zw,dTwo[0],dTwo[1],RIPPLE_SMOOTH).rg;
-            tilt*=uPuddles.w*wet.water/RIPPLE_TILE;
-            rippled=bentReflection(vWorldPos,normalize(vec3(-tilt.x,1.0,-tilt.y)),screenUv,RIPPLE_REACH);
-        }
-    }
     vec3 specular=vec3(0.0);        // a floor of Reflectivity 0 reflects nothing: its mirrored view is not drawn at all
     if(uFloor.z<=0.0 || uSpecMode==3) {
     } else if(uSpecMode==2) {
@@ -1174,17 +1188,19 @@ void main() {
             if(puddled && wet.water>0.0) {
                 float far=length(seen)*abs(RIBBON_AXIS_Z-vWorldPos.z)/abs(along), lean=2.0*(uMirror.y>=0.0?WATER_LEAN:0.4*WATER_LEAN);
                 // The waves the eye does see slide the light along itself far more than across.
-                there-=rippled*vec2(1.0-WATER_ACROSS,0.35);
+                there-=rippled*vec2(1.0-WATER_ACROSS,1.0-WATER_ALONG);
+                vec4 pixel=vec4(dScreenUvdx,dScreenUvdy)+ripplePixel*vec2(WATER_ACROSS,WATER_ALONG).xyxy;
                 image=mirrorDrawn(there,bentReflection(vWorldPos,normalize(vec3(0.0,1.0,0.0)-lean*groundForward),screenUv,far),
-                                  bentReflection(vWorldPos,normalize(vec3(0.0,1.0,0.0)+lean*groundForward),screenUv,far));
+                                  bentReflection(vWorldPos,normalize(vec3(0.0,1.0,0.0)+lean*groundForward),screenUv,far),pixel);
                 image.rgb*=WATER_SHINE;
             }
             // A dark floor keeps the hot light and lets the dim go: loud ribbons stand out in it, quiet ones sink. A
             // pale one shows the picture as it is, dark cloth too.
             float keeps=mix(uMirror.y>=0.0?0.8:0.55,1.7,smoothstep(0.1,1.1,dot(image.rgb,vec3(0.2126,0.7152,0.0722))));
             image.rgb*=mix(keeps,1.0,smoothstep(0.08,0.3,dot(colour,vec3(0.2126,0.7152,0.0722))));
-            // Black water keeps a ribbon's bright edges and lets the cloth between them sink.
-            if(puddled) image.rgb*=mix(1.0,mix(0.5,2.1,smoothstep(0.04,0.5,max(image.r,max(image.g,image.b)))),wet.water);
+            // Black water keeps a ribbon's bright edges and lets the cloth between them sink, gradually: a steep curve here cut
+            // every soft light on it out with a hard edge.
+            if(puddled) image.rgb*=mix(1.0,mix(0.7,2.1,smoothstep(0.0,0.9,max(image.r,max(image.g,image.b)))),wet.water);
         }
         float grazing=clamp(abs(dot(normalize(seen),giveNormal)),0.0,1.0);
         float film=mix(max(uFloor.w,0.05),1.0,pow(1.0-grazing,5.0));   // seen from above too, a floor shows it
