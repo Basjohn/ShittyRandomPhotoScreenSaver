@@ -1,12 +1,14 @@
 """One heavy run at a time to a turn: every agent's test, capture, bake or measuring run starts through this.
 
     python tools/run_turn.py -- python tests/run_chunked.py --chunks 8 --jobs 1 --log tests/test_x.py
+    python tools/run_turn.py --ahead -- python ...      (only the run the operator waits for; the lead says which)
     python tools/run_turn.py --show
 
 The agents of one session run in their own worktrees and cannot see each other's work. On 23 Dec six of them left
 0.3 GB of the operator's 32 GB beside a game of 16 GB: Windows then pages to C:, an SSD, and everything stutters. So:
 
-- at most ``TURNS`` runs at once on this machine, whoever starts them, first come first served;
+- at most ``TURNS`` runs at once on this machine, whoever starts them, first come first served, but for a run that
+  asks with ``--ahead``: it goes before all that wait without it;
 - a run starts only while memory is free: ``FIRST_NEEDS_GB`` when nothing else runs, ``NEXT_NEEDS_GB`` beside another;
 - it runs below normal priority, and what it puts in ``%TEMP%`` goes to a hard disk instead of C:;
 - a run inside a run (a tool that starts tools through this) goes straight on.
@@ -33,6 +35,7 @@ NO_TURN = 75
 INSIDE = "SRPSS_RUN_TURN"
 SCRATCH = Path("D:/Temp/Scratch/SRPSS")
 _LOCKED_BYTE = 4096                     # past the holder's note, which stays readable while the byte is locked
+_AHEAD_NS = 10 ** 18                    # taken off an --ahead ticket's number: lower than any other, in order among themselves
 _YOUNG_SECONDS = 5.0                    # a ticket this new may not be locked yet: it counts as waiting
 
 
@@ -137,10 +140,10 @@ class Turns:
                 return lock, ""
         return None, "a turn was just taken"
 
-    def wait(self, what: str, minutes: float, *, pause: float = 2.0) -> _Lock | None:
+    def wait(self, what: str, minutes: float, *, ahead: bool = False, pause: float = 2.0) -> _Lock | None:
         """The next free turn, first come first served: a numbered ticket each, the lowest one asks."""
         deadline = time.monotonic() + minutes * 60
-        ticket_path = self._folder / f"wait_{time.time_ns():020d}_{os.getpid()}.txt"
+        ticket_path = self._folder / f"wait_{time.time_ns() - _AHEAD_NS * ahead:020d}_{os.getpid()}.txt"
         ticket, queue, said = _Lock(ticket_path), _Lock(self._folder / "queue.txt"), None
         while not ticket.take():        # another waiter is just looking at it
             time.sleep(0.01)
@@ -174,10 +177,10 @@ def _environment() -> dict[str, str]:
     return env
 
 
-def run(command: Sequence[str], *, turns: Turns, what: str, minutes: float) -> int:
+def run(command: Sequence[str], *, turns: Turns, what: str, minutes: float, ahead: bool = False) -> int:
     if os.environ.get(INSIDE):
         return subprocess.run(list(command)).returncode
-    turn = turns.wait(what, minutes)
+    turn = turns.wait(what, minutes, ahead=ahead)
     if turn is None:
         print(f"[RUN_TURN] no turn in {minutes:g} minutes; nothing was run", flush=True)
         return NO_TURN
@@ -193,6 +196,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--what", help="a few words for those who wait (default: the worktree and the command)")
     parser.add_argument("--wait-minutes", type=float, default=120.0)
+    parser.add_argument("--ahead", action="store_true", help="before all who wait without it; the lead says who may")
     parser.add_argument("--show", action="store_true", help="who runs now, who waits, and the free memory")
     parser.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args(argv)
@@ -206,7 +210,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not command:
         parser.error("no command after --")
     what = args.what or f"{Path.cwd().name}: {' '.join(command)[:120]}"
-    return run(command, turns=turns, what=what, minutes=args.wait_minutes)
+    return run(command, turns=turns, what=what, minutes=args.wait_minutes, ahead=args.ahead)
 
 
 if __name__ == "__main__":
