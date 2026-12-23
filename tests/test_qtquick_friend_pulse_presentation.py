@@ -1286,6 +1286,62 @@ def test_long_game_and_friend_names_shrink_to_fit_instead_of_truncating(qt_app, 
         qt_app.processEvents()
 
 
+@pytest.mark.qt
+@pytest.mark.parametrize("view_mode", ["rows", "grid"])
+def test_a_friends_name_of_several_words_never_breaks_inside_one(qt_app, view_mode) -> None:
+    """A long second word shrinks or takes a line of its own; its last letter does not stand alone below. A tag joined
+    by dots or underscores breaks at a joint."""
+    import re
+
+    from PySide6.QtGui import QFont, QFontMetricsF
+
+    names = ("Thornapple Cloverfields", "Marmalade.Constellation", "Little_Thunderstorms_ltd", "One Extraordinarily")
+    model = _model(_RuntimeService(), view_mode=view_mode)
+    model.activate(object())
+    entries = tuple(FriendPulseEntry(f"opaque-{i}", name, 10 + i, "A Game", persona_state=1) for i, name in enumerate(names))
+    model.on_friend_pulse_runtime_snapshot(
+        FriendPulseSnapshot(status=SteamResultStatus.SUCCESS, authoritative=True, playing_count=len(names),
+                            online_count=len(names), entries=entries),
+        FriendPulseProjection("ready", "online", tuple(
+            FriendPulseRow(primary=entry.display_name, secondary=entry.game_name, presence_text="In game",
+                           online=True, game_appid=entry.game_appid,
+                           identity_fingerprint=entry.identity_fingerprint, friend_action_available=True)
+            for entry in entries)),
+    )
+    engine = QQmlEngine()
+    engine.addImportPath(str(QML_ROOT))
+    component = QQmlComponent(engine, QUrl.fromLocalFile(str(QML_ROOT / "FriendPulsePresentation.qml")))
+    item = component.createWithInitialProperties({"friendPulseModel": model})
+    assert isinstance(item, QQuickItem), [error.toString() for error in component.errors()]
+    window = _show_item(item, model, qt_app)
+    try:
+        qt_app.processEvents()
+        checked = 0
+        for candidate in _visual_items(item):
+            text = str(candidate.property("text"))
+            plain = text.replace("\u200b", "").lower()
+            if candidate.objectName() != "shadowedTextMain" or plain not in map(str.lower, names):
+                continue
+            checked += 1
+            font = QFont(candidate.property("font"))
+            font.setPixelSize(round(candidate.property("fontInfo").property("pixelSize").toNumber()))
+            across = QFontMetricsF(font).horizontalAdvance
+            lines = candidate.property("lineCount")
+            parts = re.split(r"[\s\u200b]+", text)
+            widths = {across(part) for part in parts} if lines > 1 else {across(text)}
+            if lines > 1 and len(parts) > 2:                  # two parts may share a line
+                widths |= {across("".join(parts[:2])), across("".join(parts[-2:]))}
+            whole_words = min(widths, key=lambda width: abs(width - candidate.property("contentWidth")))
+            assert candidate.property("contentWidth") == pytest.approx(whole_words, abs=1.5), text
+        assert checked == len(names)
+    finally:
+        window.close()
+        item.deleteLater()
+        engine.deleteLater()
+        model.retire()
+        qt_app.processEvents()
+
+
 @pytest.mark.parametrize("view_mode,tile_name", (("rows", "friendPulseRow_0"), ("grid", "friendPulseGridTile_0")))
 @pytest.mark.parametrize("borderless", (False, True))
 def test_friend_tiles_are_the_feed_tile_not_an_opaque_slab(qt_app, view_mode, tile_name, borderless) -> None:

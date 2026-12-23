@@ -76,6 +76,10 @@ the shared retained two-buffer `ArtworkFadeImage` primitive, with FEEDS' same 90
 local artwork URI cannot flash into a raw fully opaque `Image`. Geometry-only resize/reflow still performs no source
 work or row publication.
 
+A story's picture fills a low, wide place, so most press pictures lose something above and below. Faces stand in their
+upper third: the crop is held at a quarter of the overhang from the top (`pressPictureHold`, the primitive's `cropHold`)
+instead of in the middle. Covers, albums and icons keep the middle, the primitive's default.
+
 **Terminal outcomes and queued intent:** the family owner publishes a failed cache, refresh, artwork, worker submission
 or GUI dispatch as a terminal outcome, retaining last-good stories/local artwork and provider health. Infrastructure
 failure never becomes a fabricated successful refresh or persisted provider backoff. Cache failure still answers NEWS

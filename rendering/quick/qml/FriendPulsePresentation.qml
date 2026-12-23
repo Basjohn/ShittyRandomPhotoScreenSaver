@@ -9,6 +9,13 @@ OverlayWidget {
     required property var friendPulseModel
     semanticDoubleClickEnabled: friendPulseModel.interactionEnabled
 
+    // A word longer than a realistic tag (21 letters) breaks where it is
+    // joined (Some.Endless_Name), so no letter is left alone on a line: a
+    // zero-width space after a joint is where a line may end.
+    function breakable(name) {
+        return name.split(/\s+/).some(word => word.length > 21)
+            ? name.replace(/([._|\/-])(?=[^\s._|\/-])/g, "$1\u200b") : name
+    }
     // Friend Pulse's family-local chrome was visually too faint at authored size.
     // Add 1 authored px before the shared scale-aware envelope; the shared
     // BrandedHeader deliberately does not use this helper.
@@ -678,7 +685,7 @@ OverlayWidget {
                     width: rowTextBlock.width
                         * friendRoot.friendPulseModel.customUsernameWidthScale
                     height: 23.0 * friendRoot.friendPulseModel.customUsernameHeightScale
-                    text: primaryText
+                    text: friendRoot.breakable(primaryText)
                     color: rowAvatarHover.hovered && rowAvatarHover.enabled
                         ? friendRoot.hoverColor : friendRoot.friendPulseModel.textColor
                     font.family: friendRoot.friendPulseModel.fontFamily
@@ -1013,7 +1020,7 @@ OverlayWidget {
                         ? canonicalHeight
                             * friendRoot.friendPulseModel.customUsernameHeightScale
                         : 0.0
-                    visible: friendRoot.friendPulseModel.showNames; text: primaryText; color: gridAvatarHover.hovered && gridAvatarHover.enabled
+                    visible: friendRoot.friendPulseModel.showNames; text: friendRoot.breakable(primaryText); color: gridAvatarHover.hovered && gridAvatarHover.enabled
                         ? friendRoot.hoverColor : friendRoot.friendPulseModel.textColor
                     font.family: friendRoot.friendPulseModel.fontFamily; font.pointSize: friendRoot.friendPulseModel.nameFontSize * friendRoot.friendPulseModel.customUsernameHeightScale; font.bold: true
                     horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter

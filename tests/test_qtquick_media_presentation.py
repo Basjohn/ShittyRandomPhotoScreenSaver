@@ -2526,3 +2526,91 @@ def test_media_card_surface_comes_only_from_the_shared_owner() -> None:
     media_qml = (QML_ROOT / "MediaPresentation.qml").read_text(encoding="utf-8")
     own = [name for name in shared if re.search(rf"^\s*{name}\s*:", media_qml, re.MULTILINE)]
     assert own == []
+
+
+@pytest.mark.qt
+def test_a_saved_progress_line_never_runs_past_the_cards_margin(qt_app, settings_manager) -> None:
+    """A width saved when the authored line spanned three quarters of the card is a third wider than today's full
+    line. It is drawn as wide as its band and no wider, in either orientation and at any card size; the saved value
+    stays, and Edit's first shrink starts from the drawn width. A line that fits is drawn exactly as saved."""
+
+    from PySide6.QtCore import QPoint, QRect
+    from rendering.custom_child_geometry import CustomChildSize
+    from rendering.custom_layout_session import CustomLayoutKey, CustomLayoutSessionItem
+    from rendering.quick.custom_layout_owner import QuickCustomLayoutOwner
+
+    screen = qt_app.primaryScreen()
+    assert screen is not None
+    window = QuickDisplayWindow(
+        screen_index=0, runtime_generation=95, screen=screen,
+        policy=QuickWindowPolicy(always_on_top=False, blank_cursor=False),
+    )
+    factory = QuickSceneFactory()
+    controller = QuickSceneController(window=window, factory=factory)
+    runtime = _FakeMediaRuntime()
+    model, _, _ = _model(factory.media_artwork_provider, runtime)
+    try:
+        presentation = RetainedMediaPresentation(
+            host=controller.ordinary_widget_host, model=model,
+            geometry=OverlayWidgetGeometry(35.0, 40.0, 650.0, 300.0),
+        )
+        widget = presentation.item
+        presentation.activate(object())
+        runtime.publish(_snapshot(1, image=_image()))
+        qt_app.processEvents()
+        line = widget.findChild(QQuickItem, "mediaProgressTrack")
+        band = widget.findChild(QQuickItem, "mediaProgressBand")
+        assert line is not None and band is not None and band.isVisible()
+
+        def show(**record) -> tuple[float, float]:
+            header = {"header": {"alignment": record.pop("header")}} if "header" in record else {}
+            model.set_custom_child_geometry({**header, "seek_bar": record})
+            qt_app.processEvents()
+            return line.x(), line.x() + line.width()
+
+        for size in ((650, 300), (620, 230), (900, 420)):
+            assert model.set_content_extent(*size) or model.contentExtentActive
+            widget.setWidth(float(size[0])); widget.setHeight(float(size[1]))
+            for header in ("left", "right"):
+                for offset in (-0.4, -0.00333, 0.0, 0.3):
+                    left, right = show(header=header, width_scale=4.0 / 3.0, x_offset=offset)
+                    assert left == pytest.approx(0.0, abs=0.01) and right == pytest.approx(band.width(), abs=0.01)
+                    left, right = show(header=header, width_scale=0.5, x_offset=offset)
+                    assert left >= -0.01 and right <= band.width() + 0.01
+                    assert right - left == pytest.approx(band.width() / 2.0, abs=1.0)
+        inside = float(widget.property("childNormalizationWidth")) * 0.1
+        assert show(width_scale=0.5, x_offset=0.1)[0] == pytest.approx(inside, abs=0.01)
+        assert float(line.property("customEditPlacementCompensationX")) == pytest.approx(0.0, abs=0.01)
+        assert float(line.property("customEditSizeCompensationWidth")) == pytest.approx(1.0)
+
+        descriptor = get_widget_runtime_descriptor("media")
+        owner = QuickCustomLayoutOwner(
+            settings_manager=settings_manager, participants_provider=lambda: (),
+            visualizer_provider=lambda: (None, None), reload_request=lambda _kind: None,
+        )
+        rect = QRect(35, 40, 900, 420)
+        item = CustomLayoutSessionItem(
+            source_key=CustomLayoutKey("media", "display:progress-line"), model_identity="media",
+            baseline_global_rect=rect, current_global_rect=rect, baseline_size_payload={}, current_size_payload={},
+            baseline_enabled=True, current_enabled=True, custom_child_roles=descriptor.custom_child_roles,
+        )
+        saved = CustomChildSize(4.0 / 3.0, 1.0)
+        item.set_child_size("seek_bar", saved)
+        show(**saved.to_mapping())
+        drawn = line.width()
+        for step in (0, 20):
+            assert owner.begin_child_resize(
+                item, "seek_bar", "right", QPoint(500, 500), drawn, line.height(),
+                float(widget.property("childNormalizationWidth")), float(widget.property("childNormalizationHeight")),
+                size_compensation_width=float(line.property("customEditSizeCompensationWidth")),
+            )
+            owner.update_child_resize(item, "seek_bar", "right", QPoint(500 - step, 500), True)
+            if not step:
+                assert item.child_size("seek_bar") == saved, "a click writes nothing"
+        show(**item.child_size("seek_bar").to_mapping())
+        assert line.width() == pytest.approx(drawn - 20, abs=1.0)
+    finally:
+        controller.quiesce_for_retirement()
+        window.deleteLater()
+        factory.deleteLater()
+        qt_app.processEvents()

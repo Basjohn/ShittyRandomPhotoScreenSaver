@@ -990,6 +990,10 @@ class GmailPresentationModel(ReadsThemeColours, QObject):
         return self.config.show_subject
 
     @Property(bool, notify=stateChanged)
+    def showTimestamp(self) -> bool:
+        return self.config.show_timestamp
+
+    @Property(bool, notify=stateChanged)
     def showEnvelopeIcon(self) -> bool:
         return self.config.show_envelope_icon
 

@@ -43,15 +43,18 @@ class CaptureCancelled(CaptureError):
 
 
 def repo_python() -> Path:
-    """Always run against this checkout's existing venv. Never install packages."""
-    candidates = (
-        ROOT / ".venv" / "Scripts" / "python.exe",
-        ROOT / ".venv" / "bin" / "python",
-        ROOT / ".venv-linux" / "bin" / "python",              # Linux's own venv (scripts/linux/setup.sh)
-    )
-    for candidate in candidates:
-        if candidate.is_file():
-            return candidate
+    """Always run against this checkout's existing venv (a linked worktree's: the main checkout's). Never install
+    packages."""
+    from tools.worktree_prepare import is_linked_worktree, main_checkout
+
+    for home in (ROOT, *([main_checkout(ROOT)] if is_linked_worktree(ROOT) else [])):
+        for candidate in (
+            home / ".venv" / "Scripts" / "python.exe",
+            home / ".venv" / "bin" / "python",
+            home / ".venv-linux" / "bin" / "python",              # Linux's own venv (scripts/linux/setup.sh)
+        ):
+            if candidate.is_file():
+                return candidate
     raise CaptureError("SRPSS repository .venv Python is missing. Use the repository's normal environment setup.")
 
 
@@ -84,7 +87,7 @@ def list_visualizer_cases() -> list[dict]:
             raise ValueError("catalogue is not a list")
         cases = [
             {"identity": case["identity"], "variant": case["variant"],
-             "label": case["label"], "preset": case["preset"]}
+             "label": case["label"], "preset": case["preset"], "orbits": bool(case.get("orbits"))}
             for case in data if case.get("kind") == "visualizer"
         ]
         if not cases or any(not _VALID_ID.fullmatch(c["identity"]) or
@@ -125,6 +128,11 @@ class CaptureOptions:
     destination: Path = DEFAULT_OUTPUT
     accept_reduced_fps: bool = False
     wallpaper: Path | None = DEFAULT_WALLPAPER        # None: the release showcases' plain dark grey
+    orbit: float | None = None      # degrees a second the camera circles at; 0 the mode's own speed; None: it stands
+    loop_ms: int = 0                # so much more is drawn and faded into the beginning; an orbit swings out and back,
+                                    # to the other side below zero degrees
+    edge_to_edge: bool = False      # the mode is the whole picture, no frame round it
+    close_in: float | None = None   # how much of the picture's width or height the mode takes, in the picture's shape
 
     def validate(self) -> None:
         if not _VALID_ID.fullmatch(self.identity) or not _VALID_ID.fullmatch(self.variant):
@@ -140,6 +148,8 @@ class CaptureOptions:
             raise CaptureError("Duration must be 0–30 seconds.")
         if not 160 <= self.output_width <= self.capture_width <= 3840:
             raise CaptureError("Output width must be 160–3840 and no larger than the capture width.")
+        if not 0 <= self.loop_ms <= self.duration_seconds * 500:
+            raise CaptureError("The loop can be closed over at most half of the film.")
         if not 10 <= self.fps <= 60:
             raise CaptureError("FPS must be 10–60.")
         if not 100_000 <= self.max_bytes <= 2 * 1024 ** 3 - 1:
@@ -291,6 +301,14 @@ def capture_webp(options: CaptureOptions, *, notify: Callable[[str], None] | Non
         ]
         if options.wallpaper is not None:
             command += ["--wallpaper", str(options.wallpaper.resolve())]
+        if options.orbit is not None:
+            command += [f"--orbit={options.orbit:g}"]
+        if options.loop_ms:
+            command += ["--loop-ms", str(options.loop_ms)]
+        if options.edge_to_edge:
+            command += ["--edge-to-edge"]
+        if options.close_in is not None:
+            command += ["--close-in", str(options.close_in)]
         notify(f"Rendering {options.identity} / {options.variant} from {options.recording.name}")
         notify("Scratch workspace and release manifests are temporary; only the final WebP is published.")
         try:
@@ -354,7 +372,8 @@ def capture_webp(options: CaptureOptions, *, notify: Callable[[str], None] | Non
                 raise CaptureCancelled("Capture cancelled; no finished WebP published.")
             target = _publish_without_overwrite(source, options.destination.expanduser().resolve())
             notify(f"Published {target.name} ({verified['bytes']:,} bytes, {verified['duration_ms']} ms).")
-            return {"output_path": str(target), "visualizer": options.identity,
+            return {**{key: entry[key] for key in ("loop_jump", "largest_step", "usual_step", "quality") if key in entry},
+                    "output_path": str(target), "visualizer": options.identity,
                     "preset": options.variant, "recording": str(options.recording),
                     "wallpaper": str(options.wallpaper or ""), **verified}
         finally:

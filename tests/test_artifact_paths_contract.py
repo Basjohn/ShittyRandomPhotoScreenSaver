@@ -93,6 +93,11 @@ PNG_NOT_EVIDENCE = {
                                   "(artifact_paths.evidence_dir), written in place so a failed run keeps its stills",
     "tools/live_check_settings_session.py": "only names the still file tools/live_check_stills.py writes (an f-string "
                                             "in its stills.json entry); the session driver itself saves no image",
+    "tools/showcase_data.py": "only names the pictures it copies from the operator's caches into the run's own folder",
+    "tools/showcase_previews.py": "one small picture per preset in owner scratch, a cache that is drawn again when it is "
+                                  "gone (artifact_paths.scratch_root)",
+    "tools/showcase_session.py": "the slides' frames, written into the frames folder of the d1_run run it lives in, which "
+                                 "publishes them",
 }
 
 # logs/<name> path parts tools may name: the app's own logs and the operator's recordings (both inputs).

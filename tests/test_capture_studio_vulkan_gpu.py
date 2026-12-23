@@ -30,6 +30,7 @@ def test_the_capture_studio_captures_a_mode_only_vulkan_draws(tmp_path: Path):
     output = Path(result["output_path"])
     assert output.is_file() and output.parent == tmp_path
     with Image.open(output) as image:
+        assert image.size == (320, 180)                                   # the picture keeps its shape round the mode
         frames = []
         for index in range(image.n_frames):
             image.seek(index)

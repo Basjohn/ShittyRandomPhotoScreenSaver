@@ -803,16 +803,22 @@ OverlayWidget {
                 readonly property real flippedAuthoredRailX:
                     mediaRoot.headerFlipped && mediaRoot.seekOnAuthoredRail
                         ? Math.max(0.0, progressBand.width - width) : 0.0
-                property real customEditPlacementCompensationX: flippedAuthoredRailX
-                property real customEditPlacementCompensationY: 0.0
-                x: flippedAuthoredRailX
+                // The line never leaves its band, whatever width or place was saved for it: a width saved against a
+                // shorter line (it once spanned three quarters of the card) ran past the card's margin. Edit starts
+                // from what is drawn, through the two compensations, and nothing is written before a real drag.
+                readonly property real requestedWidth: mediaRoot.authoredProgressTrackWidth
+                    * mediaRoot.mediaModel.customSeekWidthScale
+                readonly property real requestedX: flippedAuthoredRailX
                     + mediaRoot.mediaModel.customSeekXOffset
                         * mediaRoot.childNormalizationWidth
+                property real customEditPlacementCompensationX: flippedAuthoredRailX + x - requestedX
+                property real customEditPlacementCompensationY: 0.0
+                readonly property real customEditSizeCompensationWidth: width / Math.max(1.0, requestedWidth)
+                x: Math.max(0.0, Math.min(requestedX, progressBand.width - width))
                 y: 4.0
                     + mediaRoot.mediaModel.customSeekYOffset
                         * mediaRoot.canonicalPreferredHeight
-                width: mediaRoot.authoredProgressTrackWidth
-                    * mediaRoot.mediaModel.customSeekWidthScale
+                width: Math.max(1.0, Math.min(requestedWidth, progressBand.width))
                 height: mediaRoot.canonicalProgressTrackHeight
                     * mediaRoot.mediaModel.customSeekHeightScale
 

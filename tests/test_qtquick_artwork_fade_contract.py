@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import pytest
+
 
 ROOT = Path(__file__).resolve().parents[1]
 QML = ROOT / "rendering" / "quick" / "qml"
@@ -88,3 +90,55 @@ def test_media_metadata_crossfade_paints_incoming_snapshot_on_top() -> None:
     outgoing = source[source.index("id: outgoingColumn"):source.index("ParallelAnimation {")]
     assert "z: 1" in current
     assert "z: 0" in outgoing
+
+
+@pytest.mark.qt
+def test_a_tall_picture_is_held_where_its_owner_says_and_covers_its_place(qt_app, tmp_path) -> None:
+    """Faces stand in the upper third of a press picture: a feed holds its crop above the middle. The middle, the
+    default of every cover and icon, leaves the picture exactly on its place, for Image's own centred crop."""
+    from PySide6.QtCore import QUrl
+    from PySide6.QtGui import QImage
+    from PySide6.QtQml import QQmlComponent, QQmlEngine
+    from PySide6.QtQuick import QQuickItem
+
+    def picture(width, height):
+        path = tmp_path / f"{width}x{height}.png"
+        image = QImage(width, height, QImage.Format.Format_RGB32)
+        image.fill(0xFF336699)
+        assert image.save(str(path))
+        return QUrl.fromLocalFile(str(path)).toString()
+
+    engine = QQmlEngine()
+    component = QQmlComponent(engine, QUrl.fromLocalFile(str(QML / "ArtworkFadeImage.qml")))
+    assert component.status() == QQmlComponent.Status.Ready, component.errorString()
+
+    def placed(source, **properties):
+        item = component.createWithInitialProperties({
+            "width": 350.0, "height": 100.0, "asynchronous": False, "fadeInDuration": 0, "source": source, **properties})
+        assert isinstance(item, QQuickItem), component.errorString()
+        qt_app.processEvents()
+        shown = [child for child in item.childItems() if child.property("opacity") == 1.0]
+        assert len(shown) == 1 and item.property("clip")
+        result = shown[0].x(), shown[0].y(), shown[0].width(), shown[0].height()
+        item.deleteLater()
+        return result
+
+    try:
+        tall, wide = picture(320, 180), picture(400, 100)
+        assert placed(tall) == (0.0, 0.0, 350.0, 100.0)
+        left, top, width, height = placed(tall, cropHold=0.2)
+        assert (left, width) == (0.0, 350.0) and height == pytest.approx(350.0 * 180.0 / 320.0)
+        above, below = -top, height + top - 100.0
+        assert 0.0 < above < below, "more is cut from the foot than from the head"
+        assert placed(tall, cropHold=0.0)[1] == 0.0
+        assert placed(wide, cropHold=0.2) == (0.0, 0.0, 350.0, 100.0), "a picture wider than its place keeps its middle"
+    finally:
+        component.deleteLater()
+        engine.deleteLater()
+        qt_app.processEvents()
+
+
+def test_both_feed_views_hold_their_press_pictures_above_the_middle() -> None:
+    source = (QML / "FeedPresentation.qml").read_text(encoding="utf-8")
+    assert source.count("ArtworkFadeImage {") == source.count("cropHold: feedRoot.pressPictureHold")
+    assert 0.0 <= float(source.split("readonly property real pressPictureHold:", 1)[1].split()[0]) < 0.5

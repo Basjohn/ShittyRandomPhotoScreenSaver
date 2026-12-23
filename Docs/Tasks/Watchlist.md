@@ -59,6 +59,8 @@ it, and the frozen release gate is the only box.
   - [Frozen release gate (operator scheduled)](#frozen-release-gate-operator-scheduled)
   - [Extruded Bubble's first-draw import stall](#extruded-bubbles-first-draw-import-stall)
   - [Card captures of Waveform under the OpenGL pin](#card-captures-of-waveform-under-the-opengl-pin)
+  - [A layout load a second after Concrete Rain started ended the
+    run](#a-layout-load-a-second-after-concrete-rain-started-ended-the-run)
   - [Conditional evidence only](#conditional-evidence-only)
 
 ## 5. Watchlist (observe during normal use; reopen only on evidence)
@@ -392,6 +394,17 @@ it; the Extruded Bubble load box in Performance owns the 45-64 ms stalls.
 - `tools/card_surface_capture.py` (`render_visualizer_bars`) fails for `waveform_ribbon` with "native content's build
   failed" when the capture pins OpenGL (found 22 Dec by the theme work; the product draws Waveform on OpenGL). Trace it
   when a card capture next needs Waveform.
+
+#### A layout load a second after Concrete Rain started ended the run
+
+- Seen five times of five on 23 Dec between 14:50 and 15:05, with old and new card files alike; two runs with the same
+  start after Concrete Rain's rework was merged (`93c97ef78`) did not show it, so nothing is owed. A hidden Dashboard
+  run began in `concrete_rain` and loaded a layout about a second after `[UPSCALER] DLSS ready`. After
+  `event=scene_graph_invalidated` the GUI thread was held for about 19 s until the old window's destruction was told. By
+  then the replacement barrier's time was over (`replacement_barrier_timeout`), and the app ended with code 1. Up to
+  three other render runs shared the machine. What the thread waited for is not known.
+- On a recurrence dump the process with all native stacks within those seconds, before anything else is changed.
+  `tools/showcase_core.py` starts its runs without the profile's Visualizer since then, so they no longer show it.
 
 #### Conditional evidence only
 

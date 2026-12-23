@@ -933,6 +933,7 @@ class D1Driver:
         self._screens = None                    # the screenRemoved/screenAdded source (None: the QGuiApplication)
         self.sleep_settle_s = SLEEP_SETTLE_S
         self.first_reveal_hooks: list = []     # called once, on the GUI thread, at the first reveal
+        self.reveal_hooks: list = []           # called with the engine at every reveal (a rebuilt scene's too)
         self.watch, self.watched, self._watched_window = watch, [], None
 
     def install(self, *, engine_class=None, patch=setattr) -> None:
@@ -969,6 +970,8 @@ class D1Driver:
     def _on_reveal(self, engine) -> None:
         self._event("reveal", generation=getattr(engine, "_runtime_generation", None),
                     windows=self._window_census(engine))
+        for hook in self.reveal_hooks:
+            hook(engine)
         if self._scheduled:
             return
         self._scheduled = True
@@ -1536,6 +1539,9 @@ def _runner(args) -> int:
         from tools import studio_harness           # the Studio harness's session, inside this saver process
         studio_harness.StudioSessionDriver(json.loads(args.studio_session), out=out, display=args.display,
                                            hidden=args.hidden).install()
+    if getattr(args, "showcase_session", None):
+        from tools import showcase_session         # a showcase's slides, one after the other, inside this saver process
+        showcase_session.install(args.showcase_session, out=out, driver=driver)
     salter = None
     if getattr(args, "salt_packs", None) is not None:
         # Step 6 rung 3: every pack this process hands the native core salted (tools/pack_salt.py), before the app.
@@ -1576,6 +1582,8 @@ def runner_command(args, out: Path) -> list[str]:
         command += [f"--salt-packs={args.salt_packs}"] + (["--salt-floats"] if args.salt_floats else [])
     if getattr(args, "studio_session", None):
         command += [f"--studio-session={args.studio_session}"]
+    if getattr(args, "showcase_session", None):
+        command += [f"--showcase-session={args.showcase_session}"]
     if getattr(args, "cpu_attribution", None):
         command += [f"--cpu-attribution={args.cpu_attribution}"]
     if getattr(args, "watch", None):
@@ -1889,6 +1897,9 @@ def build_parser() -> argparse.ArgumentParser:
                         help="harness: the Studio session tools/studio_harness.py drives inside the saver (Settings "
                              "opened by the run's key step, the Studio button, a mode switch, the exits); set by that "
                              "tool, never by hand")
+    parser.add_argument("--showcase-session", metavar="FILE",
+                        help="harness: the slides tools/showcase_core.py shows one after the other in this one run (each "
+                             "a wallpaper, theme, Visualizer preset and arrangement); set by that tool, never by hand")
     parser.add_argument("--cpu-attribution", metavar="START:END", type=parse_attribution_window,
                         help="per-thread CPU and sampled Python stacks between START and END seconds after the first "
                              "reveal, written as cpu_attribution.json/.txt (tools/cpu_attribution.py; keep the window "

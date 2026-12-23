@@ -18,6 +18,9 @@ Item {
     property bool asynchronous: true
     property bool cache: true
     property int fadeOutDuration: 280
+    // Which part of a picture that is taller than its place stays in view: 0.0 its top, 0.5 its middle (a cover, an
+    // album, an icon), 1.0 its foot. Faces stand in the upper third of a press picture, so feeds hold it higher.
+    property real cropHold: 0.5
     property int fadeInDuration: 520
 
     property string _displayedSource: ""
@@ -41,6 +44,13 @@ Item {
         || _pendingSource.length > 0
         || fadeIn.running
         || fadeOut.running
+
+    // How far the picture stands over its place, top and foot together, once it fills the width. At the middle the
+    // Image's own centred crop does the work, exactly as before.
+    function _overhang(image) {
+        return fillMode === Image.PreserveAspectCrop && cropHold !== 0.5 && image.implicitWidth > 0
+            ? Math.max(0.0, width * image.implicitHeight / image.implicitWidth - height) : 0.0
+    }
 
     function _activeImage() {
         return _activeIndex === 0 ? imageA : imageB
@@ -191,7 +201,10 @@ Item {
 
     Image {
         id: imageA
-        anchors.fill: parent
+        readonly property real overhang: fadeImage._overhang(imageA)
+        y: -overhang * fadeImage.cropHold
+        width: fadeImage.width
+        height: fadeImage.height + overhang
         source: fadeImage._sourceA
         fillMode: fadeImage.fillMode
         asynchronous: fadeImage.asynchronous
@@ -210,7 +223,10 @@ Item {
 
     Image {
         id: imageB
-        anchors.fill: parent
+        readonly property real overhang: fadeImage._overhang(imageB)
+        y: -overhang * fadeImage.cropHold
+        width: fadeImage.width
+        height: fadeImage.height + overhang
         source: fadeImage._sourceB
         fillMode: fadeImage.fillMode
         asynchronous: fadeImage.asynchronous
