@@ -25,7 +25,7 @@ operator-authorized clean cutover.
 
 ### Managed-sandbox path warning
 
-The Codex managed filesystem sandbox can print `Failed to find real location of ...python.exe` on venv startup.
+A coding agent's managed filesystem sandbox can print `Failed to find real location of ...python.exe` on venv startup.
 The same unchanged interpreter resolves correctly outside that sandbox. In the restricted process, opening the base
 and venv executables succeeds but Win32 `GetFinalPathNameByHandleW` with DOS/GUID volume names returns Access Denied;
 NT/volume-free forms succeed. The Python startup diagnostic does not indicate a broken venv or different package root.

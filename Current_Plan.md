@@ -71,7 +71,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
 
 ### Agents
 
-- Follow current operator assignments. The Claude handbook is optional background.
+- Follow current operator assignments. Work is given to roles; [one
+  table](Docs/Guides/Orchestrator_Handbook.md#which-model-takes-which-role) says which model takes which.
 - Before dispatch, check remaining usage and inspect open worktrees and journals. Usage cut-offs, checkpoints and the
   handoff are owned by the
   [Orchestrator_Handbook](Docs/Guides/Orchestrator_Handbook.md#5-usage-limits-cut-offs-and-session-changes); the roster

@@ -115,7 +115,7 @@ combining (no physics engine, no extra animation clock):
   demonstrated; they are not current Settings blockers.
 
 - Give managed worktrees distinct evidence and scratch junction targets (`tools/artifact_paths.py`).
-  Codex worktrees can share the leaf directory name, so the current leaf-based key merges their evidence roots
+  Worktrees of other tools can share the leaf directory name, so the current leaf-based key merges their evidence roots
   and can race first-use junction creation. Preserve existing evidence and update the handover path resolver
   alongside new keys. Until then, use distinct run labels for parallel managed worktrees.
 
@@ -210,7 +210,7 @@ explicit request.
 
 ### EB glass at the surface: the surround approach (parked 19 Dec 2026)
 
-The operator accepted Codex's shader-only fill "for now" (19 Dec). If the glass's fill near the surface is reopened,
+The operator accepted the shader-only fill "for now" (19 Dec). If the glass's fill near the surface is reopened,
 the measured alternative is a surround: a source for the bent views that leave the frame. The measurement worktree's
 findings, kept on the local branch `park/eb-glass-surround` (`51e176a8d`, tools and report only, no product change):
 - On input 1055 the surface bubble's untrusted views leave through the top edge (upper half) and the left edge (left

@@ -128,9 +128,8 @@ Each line gives a recommendation. None of these was changed.
    operator's machine, unless you have been given it.
 6. **The project's rules file** says to use the repository's `.venv` for frozen builds. `Guardrails.md` allows no local
    frozen build. Strike "and frozen builds".
-7. **The compaction size for Opus** is set for `claude-opus-5-5`, while the roster in the Handbook runs 5.6. The setting
-   may no longer apply. The Handbook and the global instructions repeat the old name. I recommend checking whether the
-   setting still takes effect, then naming the current model in all three places.
+7. **The compaction size** has an entry for one model by its version, which a newer release no longer matches, and the
+   Handbook and the global instructions repeat that name. I recommend one size for every model and no name.
 8. **Boxes that look finished:** 8.10a, 8.10b and 8.10d in `Tasks/Performance.md`, the page box in
    `Scene3D_Quality_Architecture.md`, AC-16, and `Tasks/Appearance.md:68` (System Stats' own surface colour is already
    gone). Tick them if you agree. I corrected the text of the first two and left every box as it was.
@@ -155,7 +154,8 @@ index, the handbook, the guardrails, the SMP chapters and everything changed sin
 | 2 | Kept as history, seven documents cite them. The tool now names their cases as not comparable, refuses a mode's name in `--match` and has a test |
 | 3, 4 | WSL2 is the lead's call and few; every run of an agent goes through `tools/run_turn.py` in the background. Hook and rules say the same |
 | 5 | The Build Runner compiles the two installers here, as the last step of a product run the operator asked for |
-| 6, 7 | The operator's own files, reported to them: "and frozen builds" in the project rules; the compaction entry that names Opus 5.5 |
+| 6 | The operator's own file, reported to them: "and frozen builds" in the project rules |
+| 7 | One compaction size for every model; models are named in one table of the Handbook only (operator, 23 Dec) |
 | 8 | 8.10b, 8.10d and AC-16 closed; 8.10a keeps its inventory; the built parts of Appearance carry `[~]` |
 | 9 | Dropped; what the old Python stage still earns is one question for step 14b |
 | 10, 11 | "Where it stands" is of the 23rd; `Codex_Delegation.md` is gone |

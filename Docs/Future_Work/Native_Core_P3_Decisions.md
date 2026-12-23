@@ -104,8 +104,7 @@ plan owns the order of work.
 
 **Status (14 Nov 2026; consolidated).** D4 is decided and built. D5 (the core's shape), D6 (device ownership), D7 (the
 card-material backdrop), D8 (what Parity+ means), D9 (async GPU jobs), D10 (the Vulkan rehearsal path and the flip gate)
-and D11 (the Qt version) were decided by the one-off architectural audit of 12 Nov 2026 (Fable 5.2, at the lead's
-request, answering the operator's direction of 11 and 12 Nov). D12 and D13 (14 Nov) were proposed by the High agent for
+and D11 (the Qt version) were decided by the one-off architectural audit of 12 Nov 2026 (at the lead's request, answering the operator's direction of 11 and 12 Nov). D12 and D13 (14 Nov) were proposed by the High agent for
 N2.9 and N4.a, and D14 (15 Nov, scene targets) for N3.1 with the lead's answers. They bind until the lead or the
 operator supersedes one in writing here. D1 to D3 and the transport rule, the rest of D5 (N0.5), N0.3 and N0.4 (D5.5)
 were drafted as proposals and accepted by the lead on 12 Nov; this file states each as decided, with the lead's answers
