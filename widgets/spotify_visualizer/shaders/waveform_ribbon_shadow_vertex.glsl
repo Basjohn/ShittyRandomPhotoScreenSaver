@@ -312,7 +312,10 @@ float foldPixels(mat4 mvp, vec3 p, float halfWidth, vec2 viewport) {
 // of q (-1..1 across): x times q less y times q squared, in pixels. The two say where it folds and how far any point lies
 // inside its outline (ribbonEdges); z: q itself, read inside its own triangle: past a sliver's edge behind the fold it ran on
 // and left single bright pixels along the outline. (By height alone a ribbon seen from the side had its fold a sixth of its
-// width off, a dark lane along it.)
+// width off, a dark lane along it.) Its light ends in a soft foot of up to two pixels: `outlineShift` (clip units)
+// draws the section LIGHT_OUTSIDE pixels wider on either side, folds too, so what shows of it ends where the sheet does.
+const float LIGHT_OUTSIDE=1.0;
+vec2 outlineShift=vec2(0.0);
 vec3 bowOutline(mat4 mvp, vec3 p, vec3 along, vec3 side, vec3 bow, float halfWidth, float q, vec2 viewport) {
     vec4 clip=mvp*vec4(p,1.0);
     float rest=mvp[0][3]*p.x+mvp[1][3]*AXIAL_REST.x+mvp[2][3]*AXIAL_REST.y+mvp[3][3];
@@ -324,7 +327,12 @@ vec3 bowOutline(mat4 mvp, vec3 p, vec3 along, vec3 side, vec3 bow, float halfWid
     vec2 run=vec2(dot(along,right),dot(along,up));
     run/=max(length(run),1e-9);
     vec3 off=halfWidth*(up*run.x-right*run.y);
-    return vec3(dot(side,off),uSurface.x*dot(bow,off),q);
+    float rise=dot(side,off), bend=uSurface.x*dot(bow,off);
+    float low=-abs(rise)-bend, high=abs(rise)-bend;           // its two cut edges, and the fold if there is one
+    if(abs(rise)<2.0*abs(bend)) { float fold=0.25*rise*rise/bend; low=min(low,fold); high=max(high,fold); }
+    float tall=max(high-low,1e-3), out_=LIGHT_OUTSIDE*(2.0*(q*(rise-bend*q)-low)/tall-1.0);
+    outlineShift=vec2(-run.y,run.x)*out_*2.0*clip.w/viewport;
+    return vec3(vec2(rise,bend)*(1.0+2.0*LIGHT_OUTSIDE/tall),q);
 }
 vec3 surfacePoint(vec3 low, vec3 high, vec3 normal, float across) {
     vec3 side=normalize(high-low);
@@ -518,11 +526,11 @@ void main() {
     vColour=paths[owner].colourA;
     vColourB=vec4(paths[owner].colourB.rgb,float(owner));
     vTint=mix(left.tint,right.tint,u);
-    gl_Position=shadowPosition(vWorld);
     // A curled sheet is never widened: the value then says how far it faces the picture (weaveFade).
     vCoverage=1.0; vExpanded=0.0; vFaceScale=clothCurls()?pictureSlant(uMvp,vWorld,vNormal):1.0;
     vFacing=clothCurls()?vec3(vFaceScale,foldPixels(uMvp,vWorld,halfWidth,uViewport),1.0)
            :(sheetBows()?bowOutline(uMvp,vWorld,along,side,bow,halfWidth,signWidth,uViewport):vec3(1.0));
+    gl_Position=shadowPosition(vWorld);
     // An edge-on sheet projects narrower than a pixel and MSAA catches it in dashes. Keep at least uRim.w pixels
     // across the screen-space tangent. Light per unit length must stay that of the real sheet through the fold:
     // the fragment's path-length gain becomes (face-on width)/(drawn width), which equals 1/|N.V| where widening
