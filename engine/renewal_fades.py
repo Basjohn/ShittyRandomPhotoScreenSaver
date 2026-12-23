@@ -122,10 +122,7 @@ class RenewalFades:
         start = max(gates.values(), default=0.0)
         if start <= 0.0 or not self._take_the_gates(manager):
             return False
-        lift_is_left = self.lifts_paused and fade.paused_lift_ms is None
-        self._stop_reveal()
-        if lift_is_left:        # the Settings exit was still lifting PAUSED: the pause's own fade ends that
-            manager.settle_paused_overlay()
+        self._leave_the_reveal(manager, fade)
         even = len(set(gates.values())) == 1
 
         def sink(owner: Any, value: float) -> int:
@@ -198,12 +195,21 @@ class RenewalFades:
             manager._cancel_quick_startup_reveal()
         return not waiting
 
+    def _leave_the_reveal(self, manager: Any, fade: RenewalFade) -> None:
+        """End the running reveal for ``fade``, which goes on from there. A Settings exit's reveal ends in PAUSED's lift: where
+        ``fade`` has none, the pause's own fade takes PAUSED away, else it would stay over the running saver."""
+
+        lift_is_left = self.lifts_paused and fade.paused_lift_ms is None
+        self._stop_reveal()
+        if lift_is_left:
+            manager.settle_paused_overlay()
+
     def close_gates(self, fade: RenewalFade) -> None:
         """Close the reveal gate on every display before the renewal's retirements: each display's host and Visualizer
         controller store it for roots created later, so everything the renewal admits starts closed."""
 
         manager = self._manager_ref()
-        self._stop_reveal()         # what waits for its end waits for this renewal's
+        self._leave_the_reveal(manager, fade)         # what waits for its end waits for this renewal's
         self._fade = fade
         self._opens_gates = self._take_the_gates(manager)
         manager._apply_quick_startup_reveal_opacity(0.0)

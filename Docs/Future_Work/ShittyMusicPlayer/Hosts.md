@@ -13,6 +13,8 @@ behind the --smp gate.
   - [Implement in dependency order](#implement-in-dependency-order)
 - [8. Standalone SMP product: native host, not a renamed
   screensaver](#8-standalone-smp-product-native-host-not-a-renamed-screensaver)
+  - [8.0 What sleeps, what goes, and what a profile decides (lead, 23 Dec
+    2026)](#80-what-sleeps-what-goes-and-what-a-profile-decides-lead-23-dec-2026)
   - [8.1 Profile + settings/storage + packaging](#81-profile--settingsstorage--packaging)
   - [8.2 Real desktop UI and pane geometry](#82-real-desktop-ui-and-pane-geometry)
   - [8.3 Visualizer Pop Out: SMP-only product feature](#83-visualizer-pop-out-smp-only-product-feature)
@@ -63,6 +65,40 @@ Admitted 23 Dec 2026, waits for its
   original host can be restored without a second acknowledger or interrupted playback.
 
 ## 8. Standalone SMP product: native host, not a renamed screensaver
+
+### 8.0 What sleeps, what goes, and what a profile decides (lead, 23 Dec 2026)
+
+The operator asked whether entering the full player should tear down the compositor and the widgets or put them to
+sleep, whether profiles are enough to keep the products apart, and whether the Visualizer can move into the full
+player's panel alive. The answers, and the rule for every later step:
+
+**If the window stays, its content sleeps. If the window goes, everything in it goes. There is no third state.**
+
+| Way | Display windows | Widgets and transitions | Visualizer |
+| --- | --- | --- | --- |
+| Small to Full mode on one display of the Dashboard, and back | stay; the player is a presentation in that window | asleep on that display, by the route the full-display Visualizer uses (`set_ordinary_widgets_covered`); other displays go on | the same item in the same window: a move and a new size |
+| Dashboard to SMP Mode, and back | retired; the player has a window of its own | retired with them, built again behind the fade | engine, analysis and mode go on; its picture is built in the new window and takes its history along, as between two displays today (`move_display`) |
+
+- [ ] **No sleeping displays behind SMP Mode.** They would hold their pictures, 3D scenes and card memory, and would
+  have to be kept right through every changed setting, unplugged monitor and locked session without anyone seeing them.
+  The way back needs no such reserve: a layout load already builds a display's content anew behind a fade.
+- [ ] **On the covered display** a full player that hides the photo also stops its transitions: today's Crossfade under
+  the full-display Visualizer is there because its card may be see-through. The panels' backdrop is one still picture of
+  the photo, renewed when the photo changes.
+- [ ] **The Visualizer's seam is its owner, not its drawing.** The drawing needs no compositor (the Studio shows it in a
+  window without one). `quick_display_visualizer_owner.py` however speaks to a display's scene in dozens of places. It
+  must speak to a host that offers a rectangle, its changes, focus and leaving, and that host is a display's scene or
+  the player's panel. This is §8.5's item and comes before the panel that uses it, with no visible change of its own.
+
+**Three words, three things.** A *profile* says whose settings, defaults and files; it is fixed at start and never
+changes with a mode. A *capability* says what is built in and may run: displays, player, desktop window, pictures. A
+*mode* says which of them shows now. Profiles keep the products' settings apart well, but alone they are not enough:
+
+- [ ] **Code asks for the product where it means a capability.** About a dozen places ask "is this the Dashboard?"
+  (`core/dashboard.py::is_dashboard_build` and its callers), and whatever is not the Dashboard counts as the
+  screensaver. A third product would silently behave as one. Each becomes a question for what it means before a third
+  profile exists; a test refuses a new comparison with a product's name outside the profile's own module.
+- [ ] **What outlives the displays needs an owner that is not the screensaver engine** (audit F3), before SMP Mode.
 
 ### 8.1 Profile + settings/storage + packaging
 

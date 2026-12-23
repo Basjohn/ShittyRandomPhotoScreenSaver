@@ -214,7 +214,7 @@ Guided Setup follow-ups and a theme catalogue release question.
     every preset that is new since the last release's tag.
   - Upload: `gh` 2.99 attaches a picture to an issue or pull request, not to a release; whether that address works in
     release notes needs one test. Nothing is uploaded without the operator's yes.
-- [ ] **A layout load keeps the windows (operator, 23 Dec):** "do our layout loads require full rebuilds or are partial
+- [~] **A layout load keeps the windows (operator, 23 Dec):** "do our layout loads require full rebuilds or are partial
       rebuilds vaible like we do for many other things (the fade out and fade in)?" and "Go for it if it seems viable
       but after your current more important work". Owner: the lead.
   - **Before:** a load was the full rebuild: every window, the wallpaper and every widget went and came again.
@@ -236,15 +236,19 @@ Guided Setup follow-ups and a theme catalogue release question.
       freeze after the reveal: moved out of `settings_session.py`, used by both.
     - `engine/layout_load.py`, called from `engine_handlers._admit_custom_layout_reload` for `slot_load`,
       `save_continue` and `reset_authored` only. What changed is what the load's own write changed: the stored `widgets`
-      root is remembered before the write, and a section the write kept is the same object after it (no copy, no
-      value-by-value compare). `classify_changes`; fade out; judge again at its end (the newest slot wins); renew; the
-      slot's picture and a kept Settings request after it. A slot already on screen fades nothing. A refusal or a
-      failure is the full rebuild, logged.
+      root is remembered before the write, and a section the write kept is the same object after it: nothing is copied,
+      and only a section that was written is compared. `classify_changes`; fade out; judge again at its end (the newest
+      slot wins); renew; the slot's picture and a kept Settings request after it. A slot already on screen fades
+      nothing. A refusal or a failure is the full rebuild, logged.
     - `_load_layout_slot` no longer moves cards back to authored places before the fade (that path is gone);
       `ensure_widget_monitor_bindings` runs before the snapshot, as at a start; a Settings request during the fade-out
       is kept and replayed; Edit cannot start in it; `engine.stop` clears it.
     - A line in `CONTRACTS` (`test_settings_visualizer_route_write_cost.py`) for the load, and an audit by someone who
-      did not build it (`Settings_Architecture.md`, "Proving a change").
+      did not build it (`Settings_Architecture.md`, "Proving a change"). The audit (23 Dec) found three faults, cured
+      with a test each: a load in the hold after a Settings close left PAUSED standing over the running saver; a kept
+      Settings request outlived the generation and could open Settings by itself later; a second load within 2.5 s of
+      the first, or a frame that arrived just after a load, lost the slot's picture. A stalled fade no longer ends in
+      one step, whichever clock the driver keeps.
   - **Live** (23 Dec, a copy of those nine layouts, Display 1's private desktop): every load renewed in place, about
     1.5 s from the key to the last fade. The renewal is one block on the GUI thread of 340 to 500 ms: nine widgets at 25
     to 40 ms each, the collection 60 ms, the Visualizer 60 ms, no single cause. Nothing shows it (the layer is out)

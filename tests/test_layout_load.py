@@ -18,8 +18,9 @@ from engine import engine_handlers as h
 from engine import layout_load, presentation_renewal
 from engine.pause_owner import PAUSE_USER
 from engine.renewal_fades import LAYOUT_LOAD
+from tests._display_manager_doubles import settings_exit_lengths
 from tests.test_settings_exit_renewal import _first, _gates, _last, _paused, _presentations, _record_order
-from tests.test_settings_exit_renewal import _startup_revealed
+from tests.test_settings_exit_renewal import _startup_revealed, _visit
 from tests.test_settings_live_edit_l2c import _deliver, real_rig  # noqa: F401  (fixtures)
 from tests.test_settings_live_family_presence_l3a import (  # noqa: F401  (fixtures)
     _fresh_start,
@@ -175,6 +176,23 @@ def test_negative_control_without_the_geometry_stage_an_authored_slot_after_cust
         _assert_a_fresh_starts_layout(m)
 
 
+def test_a_load_looks_only_into_the_sections_it_wrote_and_writes_nothing_after_them(lrig, monkeypatch):
+    m = lrig
+    before = m.rig.manager.peek_store_key("widgets")
+    _press(m, "2")
+    stored = m.rig.manager.peek_store_key("widgets")
+    written = {f"widgets.{name}" for name in {*before, *stored} if before.get(name) is not stored.get(name)}
+    assert 0 < len(written) < len(stored)
+    looked: list = []
+    same = layout_load.same_ignoring_inert_leaves
+    monkeypatch.setattr(layout_load, "same_ignoring_inert_leaves",
+                        lambda key, now, then: looked.append(key) or same(key, now, then))
+    m.rig.drain()
+    _deliver()
+    assert m.rig.stops == [] and looked and set(looked) <= written
+    assert m.rig.manager.peek_store_key("widgets") is stored
+
+
 def test_a_slot_already_on_screen_fades_and_builds_nothing(lrig):
     m = lrig
     before = _presentations(m)
@@ -305,18 +323,73 @@ def test_a_source_change_during_the_fade_is_applied_after_it(lrig, monkeypatch):
     assert applied == [{0.0}] and m.rig.engine._sources_changed_during_settings is False
 
 
-def test_edit_and_a_direct_gesture_wait_for_the_new_layer(lrig):
+def test_edit_waits_for_the_new_layer(lrig):
     m = lrig
     _stepped(m)
     _press(m, "2")
     m.rig.drain()
     unit = m.manager.displays[0]
     assert m.manager._start_quick_custom_layout_session(unit) is False
-    assert m.manager._begin_quick_visualizer_gesture() is False
     _fade_out(m)
     _reveal(m)
     assert m.manager._start_quick_custom_layout_session(unit) is True
     assert m.manager.cancel_custom_layout_session() is True
+
+
+def test_a_direct_gesture_waits_for_the_new_layer(lrig, monkeypatch):
+    m = lrig
+    begun: list = []
+    monkeypatch.setattr(type(m.manager._quick_custom_layout_owner), "begin_direct_visualizer_gesture",
+                        lambda self: begun.append(1) or False)
+    m.manager._begin_quick_visualizer_gesture()
+    assert begun == [1]                                  # control: with no load it gets as far as the owner
+    _stepped(m)
+    _press(m, "2")
+    m.rig.drain()
+    assert m.manager._begin_quick_visualizer_gesture() is False and begun == [1]
+
+
+def test_a_load_in_the_hold_after_a_settings_close_takes_paused_away(lrig):
+    """The close renewed and its gates are still shut, PAUSED over them: the load has nothing to fade out, and PAUSED is still its
+    to end (the audit of 23 Dec found it standing over the running saver)."""
+    m = lrig
+    settings_exit_lengths(m.monkeypatch, hold_ms=300, fade_in_ms=2500, paused_lift_ms=1500)
+    _stepped(m)
+    _visit(m)
+    fades = m.manager.renewal_fades
+    assert _gates(m) == {0.0} and _paused(m) == {1.0} and fades.lifts_paused
+    _press(m, "2")
+    m.rig.drain()
+    _reveal(m)
+    _deliver()
+    assert _gates(m) == {1.0} and _paused(m) == {0.0}
+    _assert_a_fresh_starts_layout(m)
+
+
+def test_a_fading_layer_is_not_taken_for_a_layouts_picture(lrig):
+    m = lrig
+    unit = m.manager.displays[0]
+    assert m.manager._shows_plain_layout(unit)
+    _stepped(m)
+    _press(m, "2")
+    m.rig.drain()
+    assert not m.manager._shows_plain_layout(unit)
+    _fade_out(m)
+    assert not m.manager._shows_plain_layout(unit)
+    _reveal(m)
+    assert m.manager._shows_plain_layout(unit)
+
+
+def test_a_layout_without_display_bindings_gets_a_fresh_starts(lrig, monkeypatch):
+    """A fresh start binds each widget to a display before it reads the store; a load does the same, before it looks."""
+    m = lrig
+    order: list = []
+    settings, plan = type(m.rig.manager), layout_load.plan_layout_load
+    bind = settings.ensure_widget_monitor_bindings
+    monkeypatch.setattr(settings, "ensure_widget_monitor_bindings", lambda self: order.append("bind") or bind(self))
+    monkeypatch.setattr(layout_load, "plan_layout_load", lambda manager: order.append("plan") or plan(manager))
+    _load(m, "2")
+    assert order[:2] == ["bind", "plan"]
 
 
 def test_a_load_from_an_open_edit_ends_it_and_leaves_none_of_it(lrig):
@@ -425,9 +498,34 @@ def test_the_generations_end_during_the_fade_renews_nothing(lrig):
     events = _record_order(m)
     _press(m, "2")
     m.rig.drain()
-    m.manager.renewal_fades.end()
+    m.manager.cleanup()
     m.rig.drain()
-    assert not _retired(events) and not m.manager.renewal_fades.is_fading_out
+    assert not m.manager.renewal_fades.is_fading_out and m.manager.renewal_fades._reveal is None
+    assert m.manager.renewal_fades._on_faded is None and m.rig.stops == []
+
+
+def test_a_settings_request_kept_for_a_load_ends_with_the_engines_generation(lrig):
+    """A monitor change or a shutdown ends the generation under the fade: Settings must not open by itself after some later
+    load."""
+    from engine import engine_lifecycle
+
+    m = lrig
+    _stepped(m)
+    _press(m, "2")
+    m.rig.drain()
+    h.on_settings_requested(m.rig.engine)
+    assert m.rig.engine._settings_request_after_close == ""
+
+    class _RequestsAreAnswered(Exception):
+        pass
+
+    def far_enough():
+        raise _RequestsAreAnswered
+
+    m.rig.engine._get_state = far_enough                 # the rig's engine has no more of a real one
+    with pytest.raises(_RequestsAreAnswered):
+        engine_lifecycle.stop(m.rig.engine, exit_app=False)
+    assert m.rig.engine._settings_request_after_close is None
 
 
 # --- Edit's own requests take the same route ---------------------------------------------------------------------------------

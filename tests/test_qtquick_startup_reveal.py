@@ -151,7 +151,8 @@ def test_startup_reveal_rescans_targets_created_during_wallpaper_crossfade() -> 
     assert values[-1] == 1.0
 
 
-def _stepped(monkeypatch, frame_ms: float, counted_ms: int, *, pause_at: int | None = None) -> tuple[list[float], list[float]]:
+def _stepped(monkeypatch, frame_ms: float, counted_ms: int, *, pause_at: int | None = None,
+             counts_the_pause: bool = False) -> tuple[list[float], list[float]]:
     """A 300 ms hold and a 600 ms fade stepped as Qt Quick's driver steps it: a frame every ``frame_ms``, each counted as
     ``counted_ms``; before frame ``pause_at`` nothing is drawn for 800 ms. (when it ended, the opacities by frame)."""
     from rendering.quick import startup_reveal
@@ -166,7 +167,8 @@ def _stepped(monkeypatch, frame_ms: float, counted_ms: int, *, pause_at: int | N
     by_frame = []
     for frame in range(2000):
         clock[0] += frame_ms + (800.0 if frame == pause_at else 0.0)
-        reveal._timeline.setCurrentTime(reveal._timeline.currentTime() + counted_ms)
+        counted = counted_ms + (800 if counts_the_pause and frame == pause_at else 0)
+        reveal._timeline.setCurrentTime(reveal._timeline.currentTime() + counted)
         by_frame.append(values[-1])
         if reveal.is_completed:
             break
@@ -195,6 +197,22 @@ def test_a_fade_goes_on_from_where_a_pause_found_it(monkeypatch) -> None:
     steps = [b - a for a, b in zip(by_frame, by_frame[1:])]
     assert 0.0 < by_frame[34] < 1.0 and by_frame[35] < 1.0 and max(steps) <= 0.25     # its steepest 50 ms
     assert 1650 <= ended[0] <= 1750
+
+
+def test_a_driver_that_counts_the_pause_does_not_end_the_fade_in_one_step(monkeypatch) -> None:
+    """A driver by the clock says after the 800 ms that all of them passed: the fade goes on from where it stood too."""
+    from PySide6.QtCore import QSequentialAnimationGroup
+
+    from rendering.quick import startup_reveal
+
+    def steepest(by_frame):
+        return max(b - a for a, b in zip(by_frame, by_frame[1:]))
+
+    ended, by_frame = _stepped(monkeypatch, 16.7, 17, pause_at=35, counts_the_pause=True)
+    assert by_frame[35] < 1.0 and steepest(by_frame) <= 0.25 and 1650 <= ended[0] <= 1750
+    monkeypatch.setattr(startup_reveal, "_RealTimeline", QSequentialAnimationGroup)     # the driver's own count
+    _ended, by_frame = _stepped(monkeypatch, 16.7, 17, pause_at=35, counts_the_pause=True)
+    assert steepest(by_frame) > 0.4
 
 
 def test_startup_reveal_adds_relative_hold_then_gentler_animation() -> None:

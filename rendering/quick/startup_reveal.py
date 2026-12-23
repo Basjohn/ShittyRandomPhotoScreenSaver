@@ -37,7 +37,7 @@ QUICK_STARTUP_REVEAL_DURATION_MS = 2500
 # startup-staging timing, then release the coordinated widget reveal. This is a
 # presentation constant, not the persisted Transitions duration default.
 QUICK_STARTUP_DESKTOP_CROSSFADE_DURATION_MS = 1300
-#: The most of a fade that passes between two of its steps: after a pause it goes on from where it stood.
+#: The most of a fade that passes between two of its steps: after a pause or a stall it goes on from where it stood.
 LONGEST_STEP_MS = 50.0
 
 
@@ -49,25 +49,37 @@ class _RealTimeline(QSequentialAnimationGroup):
     """The timeline in real time. Qt Quick's animation driver steps it once a frame, and with more than one window counts
     each step as one refresh of the first display (R-87): a window meant for 165 frames a second and drawing 60 made a
     2.8 s reveal last 7 s (23 Dec). The driver still says when; how far is the time that passed, at most
-    ``LONGEST_STEP_MS`` a step."""
+    ``LONGEST_STEP_MS`` a step, whether the driver is behind that or ahead of it."""
 
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
         self._stepped_at: float | None = None
         self._real_ms = 0.0
+        self._setting = False
+
+    def updateState(self, new: QAbstractAnimation.State, old: QAbstractAnimation.State) -> None:      # noqa: N802
+        if old == QAbstractAnimation.State.Stopped:
+            self._stepped_at, self._real_ms = None, 0.0
+        super().updateState(new, old)
 
     def updateCurrentTime(self, current: int) -> None:      # noqa: N802  (Qt's name)
+        if self._setting or self.state() != QAbstractAnimation.State.Running:
+            if not self._setting:                           # set there from outside, or rewound by a start
+                self._real_ms = float(current)
+            super().updateCurrentTime(current)
+            return
         now, before = _now_ms(), self._stepped_at
         self._stepped_at = now
-        if before is not None:
-            self._real_ms += min(LONGEST_STEP_MS, max(0.0, now - before))
-        behind = int(min(self._real_ms, self.totalDuration()))
-        if behind > current and self.state() == QAbstractAnimation.State.Running:
-            self.setCurrentTime(behind)                     # comes back here with that time
+        self._real_ms += 0.0 if before is None else min(LONGEST_STEP_MS, max(0.0, now - before))
+        real = int(min(self._real_ms, self.totalDuration()))
+        if real == current:
+            super().updateCurrentTime(current)
             return
-        if behind != current:                               # it was set there, or the driver is ahead
-            self._real_ms = float(current)
-        super().updateCurrentTime(current)
+        self._setting = True
+        try:
+            self.setCurrentTime(real)                       # comes back here with that time
+        finally:
+            self._setting = False
 
 
 class QuickStartupRevealCoordinator(QObject):

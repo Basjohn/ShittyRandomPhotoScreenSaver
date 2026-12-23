@@ -471,6 +471,22 @@ def test_a_slot_without_a_picture_gets_one_from_the_generation_that_shows_it(man
     assert after.card().picture
 
 
+def test_a_second_load_before_the_first_ones_cards_settle_still_gets_its_picture(manager, pictures, scene_reads, settling):
+    """A load keeps the displays, so the first load's wait is still running when the second one is made."""
+    manager.press("3")
+    manager.press("3")
+    scene_reads.pop().deliver(None)
+    manager.units[0].runtime.layout_slot_preview.slidOut()
+    manager.previews.revealed()
+    assert len(settling.standing()) == 1
+    manager.change("weather", position="Center")
+    manager.widgets = freeze(save_layout_slot(manager.widgets, "4"))
+    manager.previews.loaded("4", manager.widgets)
+    manager.previews.revealed()
+    settling.pass_the_grace()
+    assert scene_reads and pictures.owed is None, "the first load's wait took the second one's turn"
+
+
 def test_a_displays_start_reads_no_pictures_folder(manager, tmp_path, monkeypatch):
     asked = []
     monkeypatch.setattr(manager._thread_manager, "submit_io_task", lambda task, *_args, **_kwargs: asked.append(task))
@@ -486,6 +502,7 @@ def test_a_layout_changed_since_is_not_pictured(manager, pictures, scene_reads, 
     manager.press("3")
     scene_reads.pop().deliver(None)
     manager.previews.revealed()
+    assert pictures.owed is not None, "the frame that came after the load took its turn"
     manager.change("weather", position="Center")
     settling.pass_the_grace()
     assert scene_reads == [] and pictures.owed is None
