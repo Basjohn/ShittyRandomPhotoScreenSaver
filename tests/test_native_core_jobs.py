@@ -40,9 +40,17 @@ def core():
 
 
 def _run(core, steps: list[dict]) -> dict:
+    before = core.job_counts()
     result = core.job_service_self_test(steps)
     assert "error" not in result, result
+    result["before"] = before
     return result
+
+
+def _own(result: dict, counts: dict, key: str) -> int:
+    """How many of ``key`` this run made itself. The counts are the whole process's, and a window or hidden host closed
+    earlier in it leaves its device at rest with its service and its threads (``keepWindowDevice``, ABI 88)."""
+    return counts[key] - result["before"][key]
 
 
 def _step(result: dict, index: int) -> dict:
@@ -173,7 +181,9 @@ def test_units_compile_several_at_once_and_no_upload_waits_for_them(core):
     assert during["service"]["primes"]["compiling"] == 3
     assert during["jobs"]["photo"]["state"] == "done"                        # published while three units compile
     assert rested["primes"]["scene"] == [PRIMED] * 5 and rested["service"]["backend"]["most_at_once"] == 3
-    assert ended["service"]["backend"]["prime_tear_downs"] == 3 and ended["counts"]["job_threads"] == 0
+    assert _own(result, during["counts"], "job_threads") > 0
+    assert ended["service"]["backend"]["prime_tear_downs"] == 3
+    assert _own(result, ended["counts"], "job_threads") == 0
     # The control: without prime threads the job thread compiles one, and the picture waits for it.
     alone = _run(core, [{"op": "hold_primes"}, steps[2], {"op": "wait_entered", "count": 1}, steps[4], steps[6]])
     assert _final(alone)["primes"]["scene"] == [RUNNING] + [PENDING] * 4
@@ -427,8 +437,9 @@ def test_stop_abandons_the_job_in_flight_and_the_queue_and_joins(core):
     assert end["submit_after_stop"] is False
     assert end["service"]["backend"]["torn_down"] is True
     after = result["counts_after"]
-    assert after["job_threads"] == 0 and after["job_images"] == 0 and after["jobs_queued"] == 0
-    assert after["jobs_running"] == 0 and after["job_services"] == 0
+    assert _own(result, _step(result, 2)["counts"], "job_threads") > 0
+    assert _own(result, after, "job_threads") == 0 and _own(result, after, "job_services") == 0
+    assert after["job_images"] == 0 and after["jobs_queued"] == 0 and after["jobs_running"] == 0
 
 
 @needs_module
@@ -449,7 +460,7 @@ def test_the_parked_thread_never_wakes_at_rest(core):
 def test_a_service_with_no_job_starts_no_thread(core):
     result = _run(core, [{"op": "state"}])
     assert _final(result)["service"]["started"] is False
-    assert _final(result)["counts"]["job_threads"] == 0
+    assert _own(result, _final(result)["counts"], "job_threads") == 0
     assert result["final_stop"]["thread_started"] is False
 
 
