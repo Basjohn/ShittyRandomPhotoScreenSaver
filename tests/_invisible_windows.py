@@ -1,42 +1,26 @@
-"""Show real windows in tests without them ever appearing on screen.
+"""Windows of tests that cost their neighbours nothing: transparent, click-through, on the core's device.
 
-pytest runs on the real Windows QPA (Quick tests need GL), so a shown window
-would flash on the operator's desktop.  A window passed through
-:func:`keep_off_screen` is still genuinely shown, exposed and GPU-rendered,
-and still receives synthetic (QTest) input, so a test measures exactly what it
-did before.  It is just fully transparent, click-through, and a tool window
-(no taskbar button).  Pixel reads use ``grabWindow()`` / ``grab()``, which
-render the scene itself rather than reading the screen, so opacity does not
-affect them.  (The same idea as the invisible real-saver measurements.)
-Wait for its exposure with ``qtbot.waitUntil(window.isExposed)``:
-``QTest.qWaitForWindowExposed`` never returned for a zero-opacity window.
+What keeps a test off the operator's screen is the desktop its process runs on (``tests/conftest.py``,
+``tools/private_desktop.py``; ``tests/test_no_visible_test_windows.py``), for every window, whoever opens it. A test needs
+nothing from here for that. These helpers do what the desktop cannot:
 
-This module is the one place that says how a test may show a window;
-``tests/test_no_visible_test_windows.py`` derives what it accepts from it:
+- :func:`keep_off_screen` hosts a Qt Quick window a test made itself on the native core before its show, as the product
+  hosts its own (on Vulkan a window renders only there). It also makes any window transparent, click-through and a tool
+  window, so that windows of tests running at once on the shared desktop never take each other's input or focus. Such a
+  window is still genuinely shown, exposed and GPU-rendered, and gets synthetic (QTest) input. Pixel reads use
+  ``grabWindow()`` / ``grab()``, which render the scene itself, so opacity does not affect them. Wait for its exposure
+  with ``qtbot.waitUntil(window.isExposed)``: ``QTest.qWaitForWindowExposed`` never returned for a zero-opacity window.
+- :func:`keep_on_own_screen` settles which screen a window belongs to.
+- :func:`keep_off_screen_unlayered` is for a test whose subject is the native window state itself.
 
-- its public functions (the helpers below), applied to the window before it is shown;
-- the inline copy of :func:`keep_off_screen` (its zero-opacity call on the window) for subprocess scripts that
-  cannot import this module;
-- ``Qt.WidgetAttribute.WA_DontShowOnScreen`` (:data:`NEVER_ON_SCREEN_ATTRIBUTE`) when the test needs a shown widget
-  but no native window at all;
-- a subprocess script that runs on the offscreen platform (:data:`OFFSCREEN_PLATFORM`);
-- for Tk, whose top-levels are mapped the moment they are constructed: :func:`keep_tk_off_screen` on the new window.
+A tool that is started by hand has the user's desktop and these are its way to stay unseen there.
 """
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QWindow
 
-# Inline copy for subprocess scripts that cannot import this module:
-#   window.setOpacity(0.0); window.setFlag(Qt.WindowType.WindowTransparentForInput, True)
-#   window.setFlag(Qt.WindowType.Tool, True)
-
-#: A widget shown with this attribute is laid out and "visible" to Qt but has no native window.
-NEVER_ON_SCREEN_ATTRIBUTE = "WA_DontShowOnScreen"
-#: ``QT_QPA_PLATFORM`` for a subprocess whose windows never reach a real screen.
-OFFSCREEN_PLATFORM = "offscreen"
-#: The alpha a Tk window keeps under :func:`keep_tk_off_screen` (a name, not a literal: the scanner reads zero-literal
-#: calls in these helpers as Qt opacity routes, and ``attributes`` must not become one).
+#: The alpha a Tk window keeps under :func:`keep_tk_off_screen`.
 _TK_TRANSPARENT = 0.0
 
 
