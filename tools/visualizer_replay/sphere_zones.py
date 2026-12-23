@@ -45,7 +45,7 @@ PARKED = 0.0105         # one size of the body: a fortieth of its former range
 
 def shell():
     """(centres, unit directions, seeds, polarity) of the shell's voxels."""
-    from rendering.quick.visualizer.implementations.sphere_voxel_geometry import (
+    from widgets.spotify_visualizer.sphere_voxel_geometry import (
         VOXEL_INSTANCE_STRIDE_FLOATS, build_voxel_shell_instances)
 
     rows = build_voxel_shell_instances().reshape(-1, VOXEL_INSTANCE_STRIDE_FLOATS).astype(np.float64)
@@ -175,7 +175,7 @@ def heap(lift, body, variation=0.0):
     """(ranks,) twice: how far out each block of one column stands and half its width, the block itself first and the
     ones under it after it (the shader's ``stands`` and ``halfExtent``), lifted ``lift`` radii on a ball grown to
     ``body``."""
-    from rendering.quick.visualizer.implementations.sphere_voxel_geometry import VOXEL_HALF_EXTENT, VOXEL_SHELL_RADIUS
+    from widgets.spotify_visualizer.sphere_voxel_geometry import VOXEL_HALF_EXTENT, VOXEL_SHELL_RADIUS
     from widgets.spotify_visualizer.sphere_zones import BLOCK_GROWTH, FILL_BLOCKS, FILL_STANDS, FILL_WIDTH, MOUND_GROWTH
 
     rank = np.arange(FILL_BLOCKS + 1)

@@ -238,7 +238,7 @@ def _dot(a, b) -> float:
 @lru_cache(maxsize=1)
 def _blocks() -> tuple[tuple[float, float, float], ...]:
     """Every shell block's direction."""
-    from rendering.quick.visualizer.implementations.sphere_voxel_geometry import (
+    from widgets.spotify_visualizer.sphere_voxel_geometry import (
         VOXEL_INSTANCE_STRIDE_FLOATS, build_voxel_shell_instances,
     )
 

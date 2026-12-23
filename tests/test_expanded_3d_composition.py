@@ -52,7 +52,7 @@ def test_sphere_expanded_body_fits_at_peak_and_ordinary_restores():
 
 def test_sphere_peak_voxel_corners_fit_under_camera_orbit():
     from rendering.gl_programs.scene3d import scene3d_sphere_item_position
-    from rendering.quick.visualizer.implementations.sphere_voxel_geometry import (
+    from widgets.spotify_visualizer.sphere_voxel_geometry import (
         VOXEL_HALF_EXTENT, build_voxel_shell_instances,
     )
 

@@ -2,9 +2,9 @@
 
 A street is chosen by the setting ``concrete_rain_street``. What stands in it is its texts' own
 (``rendering.gl_programs.concrete_street``, ``concrete_alley``); this says where the camera's home is, where the music's
-drops land, what each of its lamps is moved by and which setting colours it, and what weather it has. A new street is an
-entry here, its texts, and its name among the setting's choices. Pure numbers: the camera, the runtime and the record's
-values all read it.
+drops land, which notes spark in each of its lamps and which setting colours it, and what weather it has. A new street
+is an entry here, its texts, and its name among the setting's choices. Pure numbers: the camera, the runtime and the
+record's values all read it.
 """
 from __future__ import annotations
 

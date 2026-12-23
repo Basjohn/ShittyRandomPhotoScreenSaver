@@ -16,6 +16,7 @@ from rendering.gl_programs.scene3d import (
     Scene3DBlockLayout, scene3d_detail, scene_samples, scene3d_sphere_projected_radius,
 )
 from rendering.quick.scene3d.frame import reach_item_frame
+from widgets.spotify_visualizer.sphere_voxel_geometry import VOXEL_HALF_EXTENT, VOXEL_SHELL_RADIUS
 from widgets.spotify_visualizer.sphere_zones import (
     BLOCK_GROWTH, FILL_STANDS, FILL_WIDTH, FLOW_CRUMB, FLOW_GROWN, FLOW_HOMEWARD, FLOW_LATE, FLOW_LIT, FLOW_OWN, FLOW_REACH, FLOW_SHARE, FLOW_SHRINKS,
     FLOW_STRAY, FLOW_TUMBLE, GLINT_BLOCKS,
@@ -26,7 +27,6 @@ from widgets.spotify_visualizer.sphere_zones import (
 )
 
 from ..implementation_values import parameter
-from .sphere_voxel_geometry import VOXEL_HALF_EXTENT, VOXEL_SHELL_RADIUS
 
 
 # The block shell is intentionally given headroom for authored whole-body pulse
