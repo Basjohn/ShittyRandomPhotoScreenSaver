@@ -12,6 +12,7 @@ remaining gap kept explicit.
 - [Scope and status](#scope-and-status)
 - [How the mock is built](#how-the-mock-is-built)
 - [Research and isolated proofs](#research-and-isolated-proofs)
+- [Shell frost as built](#shell-frost-as-built)
 - [Demonstration 7 · Faceted chunks and fracture](#demonstration-7--faceted-chunks-and-fracture)
 - [Integration and judgement](#integration-and-judgement)
 - [Ice Passage composition](#ice-passage-composition)
@@ -89,12 +90,47 @@ Chunks (quiet to loud), Chunk Size, Chunk Speed (quiet to loud), Chunk Break-up,
   receiver](N4_d_Receivers.md), [environment](N4_j_Environment.md), [surface field](N6_1_Surface.md), [shell
   optics](N4_g_Optics.md), [shafts](N4_k_Shafts.md) and existing EB stream to it. Record where composition suffices,
   which new primitives remain and their per-tier cost bounds. Test each missing capability in isolation first.
-- [ ] **Shell frost.** Grow directional rime in shell-local coordinates. Couple crystal density, normals,
-  scatter and sparkle to coverage. Compare zero, partial and full freeze in motion across near and small
-  bubbles. Rotate the view to detect screen-locked growth. Keep unfrozen glass transmissive.
+- [~] **Shell frost** ([built, not yet accepted](#shell-frost-as-built)). Grow directional rime in shell-local
+  coordinates. Couple crystal density, normals, scatter and sparkle to coverage. Compare zero, partial and full freeze
+  in motion across near and small bubbles. Rotate the view to detect screen-locked growth. Keep unfrozen glass
+  transmissive.
 - [ ] **Ice sheet.** Build the broken underside and ice-to-water transition in world space. Align caustics,
   light openings and shafts through it. Probe moving light, grazing cuts, edge continuity and the view from
   above. Check camera travel reveals no hard plane boundary or unlit reverse side.
+
+## Shell frost as built
+
+A candidate since 23 Dec, off in every preset. Settings, in the Ice group: Ice, Frost (quiet to loud), Freeze Direction
+(two rows in the Studio), Freeze Speed, Rime Sparkle, Rime Colour. `core/extruded_ice.py` holds how the music moves it,
+`rendering/gl_programs/extruded_bubble_frost.py` the map and the look, `tests/test_extruded_bubble_ice.py` its guards.
+
+- **The map** (2048 square, two smaller copies) is drawn once when the ice goes on: stars with six arms, needles that
+  fork, a mat of fibres, veils, and the seams of a net. Lines are stored as distances, so they stay sharp on a bubble
+  1800 pixels across.
+- **Each bubble** has its own turn of the map, side, amount and edge. About one in four is clear ice in plates.
+- **Threads of light** gather in the clear glass across from the sun: the net's seams on the far wall, read three times
+  for their coloured edges. The smooth glass's own glints and smudges give way to them and to the rime, Lit Glass's too.
+- **Near the eye** the lens rule of 14 Nov fades out a bubble over about 40 % of the picture's height. The mock's near
+  bubble covers about 60 %, so `frosted_vertex` lifts the rule for iced glass, and only there.
+- **DLSS and FSR** need no word of it: the glass is drawn after them, at the card's own size.
+
+**Measured** (recorded songs, offscreen). Growth on a loud song: 0 to 0.56 in 8 s, 0.62 at most, back to 0.06 within 16
+s of its end. Over 40 frames at 60 a second the near bubble's mean light moves at most 1.1 of 255 a frame while it grows
+fastest, the whole scene's 0.18, idle's 0.01. The least light over 28 s into a pause is the same with and without ice.
+Presets 1 to 10 and 12 draw the same pixels as before (22 of 22 pictures).
+
+**Cost** at 3840 x 2160, the card shared and its clock moving, so read against the shafts' pass, which the ice does not
+touch: about 0.2 ms more in a song's own scene, 0.3 with nine mid-sized bubbles, 1.2 to 1.5 for one near bubble that is
+not drawn at all without ice. The map takes 13 to 22 ms, once: one late frame when the ice is switched on.
+
+**Short of the mock**, worst first:
+
+1. Mid-sized rime is a porous crust with a crumbled edge. The mock's is of long fibres, and its edge runs out in roots.
+2. The near mat lies in separate pale patches with many small stars. The mock's is closed and streams one way, with a
+   few large feathers at its edge.
+3. The net of threads is wide-meshed and even. The mock's is finer, with bright knots, and lights the glass round it.
+4. Small bubbles frozen all round still look a little like planets, and young rime comes in blotches, not needles.
+
 ## Demonstration 7 · Faceted chunks and fracture
 
 - [ ] Trace `widgets/spotify_visualizer/extruded_bubble_simulation.py`, `extruded_bubble_frame_runtime.py`,
