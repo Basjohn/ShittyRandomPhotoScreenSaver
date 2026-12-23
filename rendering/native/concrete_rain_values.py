@@ -108,8 +108,7 @@ def lamp_light(state: Any) -> tuple[float, ...]:
     amount = {mover: float(read[f"concrete_rain_{mover}_light"]) for mover in moved}
     out: list[float] = []
     for lamp in street.lamps:
-        # a street nobody plays to stands in its own light: only music brings a lamp down to be sung up again
-        level = 1.0 + amount[lamp.mover] * (lamp.above * moved[lamp.mover] - lamp.below * state.heard)
+        level = 1.0 + amount[lamp.mover] * lamp.above * moved[lamp.mover]      # its own light is the least it gives
         colour = lamp_colour(street.marched[lamp.colour], tuple(read[f"concrete_rain_{lamp.colour}_color"]))
         out += [level * v for v in colour] + [0.0]
     # What a kick's and a snare's size were multiplied by: how a strike breaks and how long it is seen stay the hit's own.

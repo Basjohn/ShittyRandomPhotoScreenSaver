@@ -134,13 +134,12 @@ operator's bar for it (22 Dec):
   kicks and snares differ by 0, stir by .02 and hats by .08 at most; the amount of rain still differs for some seconds,
   because it eases from what fell before.
 
-- **Lamps answer, and never strobe** (operator, 22 Dec: "light changes need to be generally gentle but still reactive",
-  "rain is not a general trigger", and after the first version had eased them far below any limit: "no need to be so
-  paranoid about flashing ... we do need a degree of reactivity"). A hit lights its lamp within two frames, the voice
-  moves its own some 50 ms behind (`LAMP_FOLLOW`, `VOICE_FOLLOW`). At two hits a second the light swings by half;
-  beats faster than three a second sway it by a quarter and less. Over the ten songs a lamp goes past three swings a
-  second in one second of a thousand. `test_a_lamp_answers_every_beat_and_never_strobes` holds both ends. Rain,
-  splashes, rings and the voice's waves stay on the frame.
+- **A lamp's own light is the least it gives** (operator, 23 Dec, first live run: "both presets are constantly
+  flickering and dimming the whole scene lighting ... This gives the impression you are physically blinking"). Until
+  then playing brought every lamp down so that music could sing it up again: over the ten songs the voice's lamps stood
+  below their idle light for 5 to 69 % of the time and each of the three groups fell by a fifth or more about once a
+  second. Music now only adds, at most a third on a small far lamp and an eighth on those that light the scene
+  (`test_music_only_ever_adds_to_a_lamps_light_and_only_a_little`). What it should be is in [6g](#order-of-work).
 
 ## Budget
 
@@ -320,6 +319,50 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
   - **Found on the way:** on dark figures the rain drew yellow-green ticks. It read its light from the street some ten
     pixels off, because the kept image is larger than the picture; it now reads the very pixel it hangs in front of.
     The approved corner changes in its falling rain only (2 to 3 % of its pixels by more than 2 of 255).
+- [ ] 6g. **The first live run's faults** (operator, 23 Dec, run of 01:50, both presets; blocks the next builds). In the
+  operator's words: "Idle state much too fast and active"; "Going into playing doesn't noticably improve rain or water
+  flow"; "Light should have a fairly bright minimum and flare/spark a little from the highest octaves/notes, never
+  pinning and never dimming"; "the waves are constant and don't feel like they carry any musical pattern to them or
+  their force or shaping"; in Preset 1 "the waves seem to think the kerb is flat and draw over it making the geometry
+  seem fake ... much worse in motion". All of it had passed here on stills and song charts: **this box is judged in
+  motion only.**
+  - **Causes, found in the code and over the ten songs.** Light: see [above](#what-the-music-does), stopped at once.
+    Waves: a wave a syllable, 151 to 212 a minute, each 1.7 s long and across the whole road, so 4.3 to 6 lie on it at
+    any moment and never none; `1 - exp` makes them all alike; every strong kick sends one more. Kerb: `voiceSlope` is
+    laid on the pavement as on the road (line of `drops_` in `concrete_water.py`). Idle: nearly every part of the rain
+    keeps .25 to .4 of its full strength at zero (`0.35 + 0.65 * u_water.y` and its like, some 20 places), so Rain at
+    .12 looks like a third, and all of it moves on one clock at full pace. Playing: most songs then bring the rain only
+    to .3 to .55, eased in over 2 s and more.
+  - **Light.** The approved still is the floor: idle and playing alike, in every part of the picture, whatever else
+    changes (haze, steam, rain and wet air may not darken it either). On top of it the highest octaves and notes flare:
+    a spark at a lamp's core and halo, in the drops lit about it and in the glints of its column. Small in area, quick
+    up, eased down to the floor within the note, so it never stands at its top; different high notes at different lamps,
+    so it is a pattern and no blink. The kept light of walls and ground takes no part. Kicks and snares keep their
+    water. Voice, Kick and Snare Light give way to what the flares need, by the settings' own rules.
+  - **Waves carry the music as a record of it.** The road is what was heard in the last seconds, running from the lamps
+    to the eye: the water's height at a distance is what the music did that long ago. A beat's force is its height, its
+    attack the steepness of its front, a held bass a long swell, a pause flat water; the distance between crests is the
+    rhythm. The voice bends the lamps' columns the same way, finer and side to side, so a column is a trace of what was
+    sung: its level the width of the bend, a phrase's end a straight column again. One history in the record in place of
+    numbered waves. Calm water must be seen between things in ordinary music, and a kick's rings stay where it fell.
+    Shapes are water's: rounded backs, sharper fronts, broken by drops; never a drawn line.
+  - **The kerb is stone.** Road water ends at it: a wave runs up its face a little, wets it, and goes back as a small
+    crest; the same at the pole's foot, the grate, the building and in the alley at walls, skip and bags. Nothing of the
+    road is drawn on the pavement, which has its own thin film and its run-off to the kerb.
+  - **Idle is a street after rain.** A few slow drops, a thin string from the pipe, slow single rings, straight still
+    columns, leaves that hardly move. Its weather has a pace of its own (a clock summed in the runtime, so it never
+    jumps), slow at rest and full when playing. Each hidden floor goes: one curve says what Rain means, and zero is dry
+    air.
+  - **Playing is seen within the first second or two**, then follows the passage: a soft song is plainly more than idle,
+    an ordinary one a real rain with a full pipe, a loud one a downpour. Still no trigger by the beat.
+  - **Cost.** Expanded on the 4K screen Preset 1 drew 61 to 78 frames a second in that run and Preset 2, ten seconds
+    later on the same card, 86 to 89; Spectrum 90. The corner's own cost at 4K is to be found (GPU times with clocks,
+    then the live app) and brought down without losing fidelity. The cadence itself is not touched.
+  - **Proof.** Over the ten songs, a pause, idle and the change from idle to playing, both presets, at 60 frames a
+    second and more: the light of the whole picture and of each ninth of it never under idle's, and no swing of it
+    anyone reads as a blink; the waves on the road against what was heard that long before; the share of time with calm
+    water; idle against playing in drops, pipe and pace. Then the app itself, on the private desktop. Then the Visual
+    Auditor, on runs of consecutive frames and close-ups of the kerb, cold.
 - [ ] 7. **All round and above**, then more presets (neon side street, blue hour), the live check. Registration,
   Settings, Studio and two presets (Amber Night, Back Alley) are in.
 

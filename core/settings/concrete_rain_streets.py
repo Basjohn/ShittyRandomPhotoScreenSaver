@@ -21,11 +21,11 @@ Lane = tuple[float, float]
 @dataclass(frozen=True, slots=True)
 class Lamp:
     """One lamp of a street, in the order of its text's ``LAMP``: the setting that colours it, what moves it ("voice",
-    "kick", "snare"), and how far below and above its own light that takes it with Voice Light or Hit Light at its most."""
+    "kick", "snare"), and how far above its own light that takes it with Voice, Kick or Snare Light at its most. Nothing
+    takes a lamp below its own light: a street that dims while music plays reads as blinking eyes (operator, 23 Dec)."""
 
     colour: str
     mover: str
-    below: float
     above: float
 
 
@@ -49,9 +49,9 @@ class Street:
 
 
 _AMBER = (1.0, 0.27, 0.036)
-_VOICE = ("voice", 0.58, 1.25)
-_KICK = ("kick", 0.45, 3.2)
-_SNARE = ("snare", 0.45, 2.8)
+_VOICE = ("voice", 0.12)
+_KICK = ("kick", 0.30)
+_SNARE = ("snare", 0.30)
 
 STREETS: Mapping[str, Street] = MappingProxyType({
     # The kerb runs (0.457, 0.176), and the grate lies between 2.5 and 3.4 metres, left of (1.13, 0.176): nothing splashes
