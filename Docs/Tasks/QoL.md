@@ -126,9 +126,21 @@ Guided Setup follow-ups and a theme catalogue release question.
   ([Release Media](../Reference/Release_Media.md), "A wallpaper behind a capture"). The default is
   `assets/usu/Usu_Underwater_Lab_1440p.png`, fitted through the product's wallpaper Fill crop, with a Wallpaper row to
   choose another picture or the plain grey; release showcases keep their grey (operator, 17 Oct).
-  - [ ] Put the picture there: the repo has no copy (it is only in the operator's `PERSONALSET` folder, and `assets/usu`
-    is private on purpose, so none was committed). Until then the default stops with a message that says so.
+  - [x] The picture is there (23 Dec, `assets/usu/Usu_Underwater_Lab_1440p.png` in the main checkout; private, never
+        committed).
   - [ ] Unproven: a capture drawn over the picture (needs the native core; `tests/test_capture_studio_vulkan_gpu.py`).
+- [ ] **Release showcases that make themselves (operator, 23 Dec; proposed, waits for their word):** the slideshow at
+      the top of a release (9 to 11 stills, held 2 to 3.5 s, cross-faded, under 10 MB) and close-ups of new visualizer
+      presets, without capturing, arranging and cycling by hand. A tool, not a workflow: it costs nothing to run again.
+  - The stills: the saver itself on a private desktop (`tools/d1_run.py`, read from its own window). Trial, 23 Dec: one
+    4K slide in 42 s, no overlay, nothing on screen (`.artifacts/evidence/release/showcase/20261223_trial_slide/`).
+  - To build: a set of made-up content for every card (songs with covers, mail, friends, news, Reddit, Steam), so no
+    real mail or friend's name is published; the match of a wallpaper's colours to themes and presets; arrangements from
+    a copy of the operator's ten layout slots; a page of candidates to keep, swap and order.
+  - The slideshow and its size: Border Studio's own `process_slideshow`. Close-ups: the Visualizer Capture Studio, for
+    every preset that is new since the last release's tag.
+  - Upload: `gh` 2.99 attaches a picture to an issue or pull request, not to a release; whether that address works in
+    release notes needs one test. Nothing is uploaded without the operator's yes.
 - [ ] **An orbit option in the Visualizer Capture Studio (operator, 18 Dec: "very nice ... when appropriate"; lower
   priority):** for the modes that have one, the camera's own orbit settings in the Capture Studio's GUI.
 
