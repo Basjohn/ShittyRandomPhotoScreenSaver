@@ -4,15 +4,18 @@ No product is started here, and nothing about a product's own values is judged.
 """
 from __future__ import annotations
 
+import argparse
 import ast
 import json
 import os
+import subprocess
 import sys
 import time
 from pathlib import Path
 
 import pytest
 
+from tools import artifact_paths, evidence_media
 from tools import built_product_run as run
 
 pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="Windows products and desktops")
@@ -156,3 +159,41 @@ def test_the_first_draw_is_counted_from_the_modes_own_first_second():
                                                   (9, "sphere", "43.73")])
     assert run.first_draw_seconds(log) == 4
     assert run.first_draw_seconds(log.rsplit("\n", 1)[0]) is None
+
+
+def test_an_output_outside_the_evidence_layout_is_refused(tmp_path, capsys):
+    with artifact_paths.use_root(tmp_path / ".artifacts"), pytest.raises(SystemExit) as refused:
+        run.main(["D:/anything", "--out", str(tmp_path / "elsewhere")])
+    assert refused.value.code == 2 and "evidence layout" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("child_code, published", [(0, True), (1, False)])
+def test_a_whole_set_shares_one_folder_that_is_published_only_when_sound(tmp_path, monkeypatch, child_code, published):
+    given = set()
+
+    def child(command, **_options):
+        out = Path(command[command.index("--out") + 1])
+        given.add(out)
+        out.mkdir(parents=True, exist_ok=True)
+        (out / f"{command[command.index('--scene') + 1]}.json").write_text("{}", encoding="utf-8")
+        return subprocess.CompletedProcess(command, child_code, "", "")
+    monkeypatch.setattr(run.subprocess, "run", child)
+    with artifact_paths.use_root(tmp_path / ".artifacts"):
+        destination = artifact_paths.evidence_dir("build", run.OWNER, "a_set")
+        args = argparse.Namespace(folder=tmp_path, mode="bubble", display=1, backend="", sandbox=None, out=destination)
+        code = evidence_media.finish(run.run_all(args))
+        assert code == child_code and len(given) == 1 and artifact_paths.in_scratch(next(iter(given)))
+    assert destination.is_dir() is published and next(iter(given)).is_dir() is not published
+    kept = destination if published else next(iter(given))
+    assert {"probe.json", "saver.json", "mode.json"} <= {path.name for path in kept.iterdir()}
+
+
+def test_every_runs_logs_are_kept_and_two_of_one_name_both_stay(tmp_path):
+    folders = [tmp_path / "logs", tmp_path / "unpacked_logs", tmp_path / "absent"]
+    for folder in folders[:2]:
+        folder.mkdir()
+        (folder / "screensaver.log").write_text(folder.name, encoding="utf-8")
+        (folder / "empty.log").touch()
+    run.keep_logs(folders, tmp_path / "kept")
+    kept = [path for path in (tmp_path / "kept").rglob("*") if path.is_file()]
+    assert sorted(path.read_text(encoding="utf-8") for path in kept) == ["logs", "unpacked_logs"]

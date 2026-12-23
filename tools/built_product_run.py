@@ -8,6 +8,9 @@ messages, UI Automation names, and what the product writes in its own logs.
     python tools/built_product_run.py F:/.../release/diagnostic --scene saver --mode bubble
     python tools/built_product_run.py F:/.../release/diagnostic --scene settings | guided | visualizer_studio | theme_studio
 
+Pictures, reports and logs go through ``tools/artifact_paths.py`` and ``tools/evidence_media.py``: written in owner
+scratch, published to the evidence folder when the run is sound, kept in scratch (the path is printed) when it is not.
+
 One scene is one run. A second process of this file, the hand, runs ON the private desktop: only there can windows be
 listed, clicked and read. The hand starts the product inside a job object, so nothing the product started outlives it.
 
@@ -41,9 +44,12 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from tools import artifact_paths, evidence_media  # noqa: E402
+
 SANDBOX_PARENT = Path("D:/Temp/Scratch/SRPSS/built_product_run")
 PRODUCTS = {"SRPSS_Screensaver.scr": "screensaver", "SRPSS_Screensaver_Diagnostic.scr": "diagnostic",
             "SRPSS_Dashboard.exe": "dashboard"}
+OWNER = "built_product_run"
 SCENES = ("probe", "saver", "mode", "settings", "guided", "visualizer_studio", "theme_studio")
 #: The sandbox's two wallpapers: a picture of a display is kept only when it shows one of them.
 WALLPAPERS = {"a_teal": (18, 92, 104), "b_rust": (140, 66, 38)}
@@ -617,7 +623,7 @@ def run_scene(args, exe: Path, kind: str) -> dict:
     reason = displays_off_reason()
     if reason:
         raise Refusal(reason)
-    pictures = args.out or sandbox / "pictures"
+    pictures = evidence_media.redirect_output(args, "out", OWNER)    # after the last refusal: a refused run leaves nothing
     pictures.mkdir(parents=True, exist_ok=True)
     plan = {"scene": args.scene, "sandbox": str(sandbox), "pictures": str(pictures.resolve()), "seconds": args.seconds,
             "command": product_command(exe, args.scene, sandbox, args.seconds, args.display, args.backend), "environment": environment}
@@ -636,6 +642,7 @@ def run_scene(args, exe: Path, kind: str) -> dict:
                 violations = violations or ["time limit"]
                 break
             time.sleep(0.5)
+    plan_path.unlink()                                  # it holds this process's whole environment
     folders = [sandbox / "logs", *(p / "logs" for p in (sandbox / "home/AppData/Local/SRPSS/onefile").glob("*"))]
     result = {"product": kind, "scene": args.scene, "mode": args.mode, "violations": violations, **read_logs(folders, since)}
     said = sandbox / "hand.json"
@@ -653,7 +660,17 @@ def run_scene(args, exe: Path, kind: str) -> dict:
         result["contents"] = contents(payload, exe) if payload else {"missing": ["the unpacked product"]}
     (pictures / f"{kind}_{args.scene}_{args.mode}.json").write_text(json.dumps(result, indent=1, ensure_ascii=False),
                                                                   encoding="utf-8")
+    keep_logs(folders, pictures / f"logs_{args.scene}_{args.mode}")
     return result
+
+
+def keep_logs(folders: list[Path], kept: Path) -> None:
+    """The product's own logs beside the report, sound run or not: the next run cleans them out of the sandbox."""
+    for index, folder in enumerate(folders):                # the sandbox's, then the unpacked product's own: same names
+        for log in (log for log in folder.glob("*.log") if log.stat().st_size):
+            target = kept / "unpacked" / log.name if index else kept / log.name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(log, target)
 
 
 def frozen_modes() -> list[str]:
@@ -665,13 +682,11 @@ def run_all(args) -> int:
     empty caches Shockwave Grid's first draw came 12 s after the first frame (23 Dec, a machine in use)."""
     runs = [("probe", args.mode, 0), ("saver", args.mode, 45), ("settings", args.mode, 0), ("guided", args.mode, 0),
             ("visualizer_studio", args.mode, 0), ("theme_studio", args.mode, 0)]
-    failed = 0
+    failed, together = 0, evidence_media.redirect_output(args, "out", OWNER)        # one folder for the whole set
     for scene, mode, seconds in [*runs, *(("mode", mode, 30) for mode in frozen_modes())]:
         command = [sys.executable, "-X", "utf8", str(Path(__file__).resolve()), str(args.folder), "--scene", scene, "--mode", mode,
                    "--seconds", str(seconds), "--display", str(args.display), "--backend", args.backend]
-        for option in ("out", "sandbox"):
-            if getattr(args, option):
-                command += [f"--{option}", str(getattr(args, option))]
+        command += ["--out", str(together), *(["--sandbox", str(args.sandbox)] if args.sandbox else [])]
         ended = subprocess.run(command, capture_output=True, text=True, encoding="utf-8")
         failed += ended.returncode != 0
         print(f"{'ok  ' if ended.returncode == 0 else 'FAIL'} {scene} {mode}", flush=True)
@@ -689,7 +704,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--seconds", type=float, default=35.0, help="the saver's own --exit-after")
     parser.add_argument("--display", type=int, default=1, help="never 0, the operator's display")
     parser.add_argument("--sandbox", type=Path, help=f"a folder inside {SANDBOX_PARENT}")
-    parser.add_argument("--out", type=Path, help="where pictures and the report go (default: in the sandbox)")
+    parser.add_argument("--out", type=artifact_paths.evidence_arg,
+                        help="where pictures, reports and logs go, inside the evidence layout (default: "
+                             "evidence/build/built_product_run/<date>_<product>_<scene>_<time>)")
     parser.add_argument("--hand", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     if args.hand:
@@ -700,6 +717,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.display == 0:
             raise Refusal("display 0 is the operator's")
         exe, kind = find_product(args.folder)
+        args.out = artifact_paths.output_dir(args.out, "build", OWNER, artifact_paths.run_label(kind, args.scene), create=False)
         if args.scene == "all":
             return run_all(args)
         result = run_scene(args, exe, kind)
@@ -717,23 +735,8 @@ def main(argv: list[str] | None = None) -> int:
                                    for fact in result["facts"]["drawing"])
     said = " ".join(event["what"] for event in result["events"])
     broken = broken or re.search(r"\bNOT\b|\bNO\b|not found|DISCARDED|REFUSED|LEFT", said)
-    if ended and clean and not broken:
-        return 0
-    keep_failed_run(args, kind)
-    return 1
-
-
-def keep_failed_run(args, kind: str) -> None:
-    """The report and logs of a failed run, beside the pictures: the next run cleans its logs away."""
-    sandbox = args.sandbox or SANDBOX_PARENT / kind
-    pictures = args.out or sandbox / "pictures"
-    kept = pictures / f"failed_{kind}_{args.scene}_{args.mode}_{time.strftime('%H%M%S')}"
-    kept.mkdir(parents=True)
-    shutil.copy2(pictures / f"{kind}_{args.scene}_{args.mode}.json", kept)
-    for index, logs in enumerate([sandbox / "logs", *(sandbox / "home/AppData/Local/SRPSS/onefile").glob("*/logs")]):
-        if logs.is_dir():
-            shutil.copytree(logs, kept / f"logs_{index}")
+    return 0 if ended and clean and not broken else 1
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(evidence_media.finish(main()))
