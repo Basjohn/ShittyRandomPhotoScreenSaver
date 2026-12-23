@@ -13,9 +13,11 @@ from core.settings.layout_slots import (
     save_layout_slot, stored_layout_slot,
 )
 from core.settings.stored_values import freeze
+from core.settings.visualizer_mode_registry import get_visualizer_presentation_policy
 from core.settings.widget_family_catalog import given_widget_names
 from engine import layout_slot_previews as previews
 from engine.layout_slot_previews import LayoutSlotPictures, LayoutSlotPreviews, same_as_text
+from rendering.custom_layout_contract import CUSTOM_LAYOUT_VERSION
 from rendering.quick.layout_slot_preview import GRACE_MS, LayoutSlotPreviewModel, sketch_layout
 from rendering.runtime_input import RuntimeInputOwner
 
@@ -262,7 +264,6 @@ def test_an_empty_slot_saves_at_the_first_press_and_a_used_one_at_the_second(man
     kept = manager.widgets
     manager.press("3", shift=True)
     assert manager.saves == ["4"] and manager.widgets is kept, "asking first changes nothing"
-    assert "lost" in manager.card().aside
     assert "Replace" in manager.card().heading and "Shift+3 again" in manager.card().action
     manager.press("3", shift=True)
     assert manager.saves == ["4", "3"]
@@ -314,6 +315,52 @@ def test_a_duplicate_is_named_in_the_preview_and_after_the_save(manager):
     assert manager.card().same_as == ""
 
 
+def test_a_replace_warns_only_when_it_destroys_the_only_copy(manager):
+    manager.press("5", shift=True)
+    manager.press("3", shift=True)
+    card = manager.card()
+    assert "slot 5" in card.aside and "lost" not in card.aside and not card.loses
+    assert card.same_as == "", "said once"
+    manager.press("6", shift=True)
+    manager.press("3", shift=True)
+    assert "slots 5 and 6" in manager.card().aside
+    manager.change("weather", position="Top Left")
+    manager.press("7", shift=True)
+    manager.press("7", shift=True)
+    assert "lost" in manager.card().aside and manager.card().loses
+
+
+@pytest.mark.parametrize("card", ("#fdfeff", "#f6dde9", "#262e34", "#0c0c10"))
+def test_what_a_replace_says_reads_on_light_and_dark_cards(qapp, card):
+    """One colour for the large line and the small one: it reads as small text without either being corrected."""
+    from rendering.quick.layout_slot_preview import _warning_on
+    from ui.settings_theme_spec import Rgba
+    from ui.theme_semantics import contrast_ratio
+
+    warning = _warning_on(QColor(card))
+    assert contrast_ratio(Rgba(*warning.getRgb()), Rgba(*QColor(card).getRgb())) >= 4.5
+    assert warning.saturationF() > 0.2, "still a warning, not black or white"
+
+
+def test_the_names_never_run_into_the_note_beside_them(manager):
+    """The line of names ends with a whole name and the number of those left out, however long the line is."""
+    from core.settings.widget_family_catalog import get_widget_member_label
+
+    many = ("clock", "clock2", "clock3", "weather", "media", "gmail", "reddit", "reddit2", "system_stats", "steam")
+    manager.widgets = freeze({**manager.widgets, **{name: {"enabled": True} for name in many}})
+    known = {get_widget_member_label(name) for name in many} | set(given_widget_names(manager.widgets).values())
+    lines = []
+    for slot in ("6", "7"):
+        manager.press(slot, shift=True)
+        manager.press("6")
+        assert bool(manager.card().same_as) is (slot == "7")
+        lines.append(manager.card().names)
+        counted, _colon, names = lines[-1].partition(": ")
+        listed, _plus, more = names.rpartition(" +")
+        assert counted.split()[0] == str(len(listed.split(", ")) + int(more)) and set(listed.split(", ")) <= known
+    assert len(lines[1]) < len(lines[0]) <= previews.NAMES_LENGTH
+
+
 def test_layouts_are_compared_by_what_a_load_would_apply(qapp):
     widgets = save_layout_slot(save_layout_slot(freeze(WIDGETS), "1"), "2")
     # A widget the older slot does not know loads switched off, so a slot that says so is the same layout.
@@ -349,15 +396,12 @@ def test_a_save_keeps_the_frame_from_before_its_note_and_only_that_writes(manage
     assert manager.units[0].runtime.layout_slot_preview.picture == pictures.url("4", fingerprint) != ""
 
 
-def test_nothing_changes_under_a_preview_while_the_scene_is_read(manager, pictures, scene_reads):
-    """A low card dims what is behind it: not in the frame that becomes the slot's picture a press later."""
-    preview = manager.units[0].runtime.layout_slot_preview
+def test_a_save_after_a_preview_takes_the_frame_from_before_it(manager, pictures, scene_reads):
     manager.press("4")
-    assert preview.sceneRead is False
     scene_reads[0].deliver(_frame())
-    assert preview.sceneRead is True
     manager.press("4", shift=True)
-    assert len(scene_reads) == 1 and preview.sceneRead is True, "the save takes the frame from before the preview"
+    manager._thread_manager.run()
+    assert len(scene_reads) == 1 and len(_files(pictures)) == 1
 
 
 def test_showing_slots_writes_nothing(manager, pictures, scene_reads):
@@ -479,13 +523,13 @@ def _sketch(displays, **sections):
     """What slot 1 shows of these cards, by name."""
     widgets = freeze({**WIDGETS, **{name: {"enabled": True, "monitor": "ALL", "position": "Custom", **section}
                                     for name, section in sections.items()},
-                      "custom_layout": {"displays": displays}})
+                      "custom_layout": {"version": CUSTOM_LAYOUT_VERSION, "displays": displays}})
     saved = save_layout_slot(widgets, "1")
     return {row["name"]: row for row in sketch_layout(stored_layout_slot(saved, "1"), saved)}
 
 
-def _at(x, y, width=0.2, height=0.1):
-    return {"rect": {"x": x, "y": y, "width": width, "height": height}}
+def _at(x, y, width=0.2, height=0.1, size=None):
+    return {"rect": {"x": x, "y": y, "width": width, "height": height}, "size_payload": size or {}}
 
 
 def test_the_sketch_shows_the_cards_where_the_slot_puts_them(qapp):
@@ -518,6 +562,26 @@ def test_the_visualizer_is_drawn_where_this_mode_has_it(qapp, mode):
         for profile in ("planar", "3d:sphere")}}}, spotify_visualizer={"mode": mode})
     row = rows["Visualizer"]
     assert row["x"] == 0.1 and row["drawing"] == "bars" and row["bare"] is (mode == "sphere")
+
+
+def test_the_visualizer_has_the_shape_it_is_drawn_in(qapp):
+    """A framed one is as wide as it was saved and as high as its world makes it; a free stage is what was saved."""
+    from widgets.spotify_visualizer.presentation_geometry import resolve_visualizer_presentation
+
+    def drawn(mode, profile, **size):
+        place = _at(0.5, 0.1, 0.25, 0.5, {"width": 500, "height": 750, **size})        # of a 2000 x 1500 display
+        row = _sketch({"serial:a": {"spotify_visualizer": {profile: place}}}, spotify_visualizer={"mode": mode})
+        return row["Visualizer"]["width"] * 2000, row["Visualizer"]["height"] * 1500
+
+    for size in ({}, {"viewport_extent": [600, 900]}, {"viewport_extent": [900, 300]}):
+        world = size.get("viewport_extent", (420.0, 280.0))
+        app = resolve_visualizer_presentation(
+            policy=get_visualizer_presentation_policy("spectrum"), display_size=(2000, 1500), viewport_extent=world,
+            uniform_visual_scale=500 / world[0], border_width=0, corner_radius=0, content_inset=0,
+            background_color=(0, 0, 0, 0), border_color=(0, 0, 0, 0), shadow_enabled=False, shadow_color=(0, 0, 0, 0),
+            shadow_blur=0, shadow_offset=(0, 0), shadow_spread=0, shadow_extensions=(0, 0, 0, 0))
+        assert drawn("spectrum", "planar", **size) == pytest.approx(app.outer_rect[2:])
+    assert drawn("sphere", "3d:sphere", viewport_extent=[900, 300]) == pytest.approx((500, 750))
 
 
 def test_cards_are_called_what_their_headers_say_everywhere(qapp):

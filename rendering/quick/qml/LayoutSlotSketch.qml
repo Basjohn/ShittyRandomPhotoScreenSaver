@@ -64,12 +64,17 @@ Item {
                 logo: card.modelData.logo
             }
         }
-        Loader {
-            readonly property var modelData: card.modelData
+        Drawing {
+            modelData: card.modelData
             anchors.fill: parent
             anchors.topMargin: card.headed ? 33.0 : 0.0
             sourceComponent: sketch.drawings[card.modelData.drawing] || null
         }
+    }
+
+    // What a card is told by; the drawing reads its card's row from here.
+    component Drawing: Loader {
+        property var modelData: ({})
     }
 
     // The header's own pill: logo and title, at the card's top left.
@@ -110,7 +115,7 @@ Item {
                 font.pixelSize: 13
                 font.weight: Font.DemiBold
                 fontSizeMode: Text.HorizontalFit
-                minimumPixelSize: 10
+                minimumPixelSize: 9
                 elide: Text.ElideRight
                 textFormat: Text.PlainText
                 color: sketch.look.keyText || "white"
@@ -197,15 +202,28 @@ Item {
         }
     }
 
-    // A clock's face, or its digits.
+    // A clock's face, or its digits. The ring leaves the room that the real one leaves its numerals, and the line of
+    // the day below it (ClockAnalogueFace.qml).
     Component {
         id: dial
         Item {
             id: face
+            readonly property bool dated: (parent as Drawing)?.modelData.dated === true
+            readonly property real side: Math.min(width, height * (dated ? 0.83 : 0.95))
+            Rectangle {
+                visible: face.dated
+                x: (face.width - width) / 2.0
+                y: (face.side + face.height - height) / 2.0
+                width: face.side * 0.42
+                height: 3.0
+                radius: 1.5
+                color: sketch.faded(sketch.ink, 0.6)
+            }
             Rectangle {
                 id: ring
-                anchors.centerIn: parent
-                width: Math.min(face.width, face.height) * 0.84
+                x: (face.width - width) / 2.0
+                y: (face.side - height) / 2.0
+                width: face.side * 0.68
                 height: width
                 radius: width / 2.0
                 color: "transparent"
@@ -246,12 +264,12 @@ Item {
         id: weather
         Item {
             id: sky
-            readonly property var modelData: (parent as Loader)?.modelData ?? ({})
+            readonly property var modelData: (parent as Drawing)?.modelData ?? ({})
             Row {
                 anchors.centerIn: parent
                 spacing: 7.0
                 Image {
-                    readonly property real side: Math.max(12.0, Math.min(sky.height * 0.7, 40.0))
+                    readonly property real side: Math.max(12.0, Math.min(sky.height * 0.9, 44.0))
                     width: side
                     height: side
                     source: sky.modelData.logo || ""

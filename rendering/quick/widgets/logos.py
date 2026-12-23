@@ -11,7 +11,7 @@ STEAM_LOGO = resource_url("branding/logos/Steam_Logo_Cropped.png")
 REDDIT_LOGO = resource_url("branding/logos/Reddit_Logo_C.png")
 GMAIL_LOGO = resource_url("branding/logos/google-gmail.png")
 SYSTEM_STATS_ICON = resource_url("widgets/system/system_stats_tools.svg")
-WEATHER_ICON = resource_url("weather/partly-cloudy-day.png")
+WEATHER_ICON = resource_url("weather/presented/partly-cloudy-day.png")     # as the card draws it: seen on white too
 
 _PROVIDER_LOGOS = {
     "spotify": "Spotify_Primary_Logo_RGB_Black.png",

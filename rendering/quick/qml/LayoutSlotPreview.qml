@@ -71,17 +71,23 @@ Item {
         function onPictureChanged() { preview.face.picture = preview.previewModel.picture }
     }
 
-    // Behind a low card the scene steps back: it stood on a widget's card like that widget's own header. Not before the
-    // scene has been read for a slot's picture, and slowly, whatever is pressed.
-    Rectangle {
-        objectName: "layoutSlotPreviewDim"
-        property real dimming: preview.presence > 0.0 && !preview.face.pictured
-            && preview.previewModel && preview.previewModel.sceneRead ? 1.0 : 0.0
-        Behavior on dimming { NumberAnimation { duration: 280; easing.type: Easing.InOutSine } }
-        anchors.fill: parent
-        visible: opacity > 0.0
-        color: "black"
-        opacity: dimming * preview.presence * (preview.lightInk ? 0.5 : 0.38)
+    // A low card stood on a widget's card like that widget's own header: a wide soft shadow of its own lifts it off. It
+    // slides with the card, above the rows of the scene that are still to be read for the slot's picture.
+    RectangularShadow {
+        objectName: "layoutSlotPreviewLift"
+        property real strength: preview.face.pictured ? 0.0 : 1.0
+        Behavior on strength {
+            enabled: preview.presence > 0.0
+            NumberAnimation { duration: 170; easing.type: Easing.InOutSine }
+        }
+        anchors.fill: shell
+        visible: shell.visible && opacity > 0.0
+        opacity: strength * preview.presence
+        radius: shell.cornerRadius
+        blur: 64.0
+        spread: 8.0
+        offset: Qt.vector2d(0.0, 10.0)
+        color: Qt.rgba(0.0, 0.0, 0.0, preview.lightInk ? 0.7 : 0.38)
     }
 
     OverlayCard {
@@ -190,7 +196,8 @@ Item {
         property var card: ({})
         property string picture: ""
         readonly property bool pictured: card.pictured === true
-        readonly property bool loses: card.loses === true
+        readonly property bool replaces: card.replaces === true
+        readonly property bool loses: card.loses === true          // and no other slot holds what it replaces
         readonly property bool footed: (card.keys || []).length > 0
         readonly property real wordsX: badge.width + 12.0
         // The words beside the badge end before the "Same as" note.
@@ -208,7 +215,7 @@ Item {
             height: 44.0
             key: view.card.slot || ""
             size: 24.0
-            warns: view.loses
+            warns: view.replaces
         }
         // Capitals of the first line and feet of the second as far from the badge's edges: 4 px.
         FontMetrics { id: headingMetrics; font: heading.font }
@@ -323,8 +330,8 @@ Item {
                 anchors.fill: parent
                 radius: place.radius
                 color: "transparent"
-                readonly property color edge: view.loses ? preview.warning : preview.accent
-                border.color: Qt.rgba(edge.r, edge.g, edge.b, view.loses ? 0.9 : 0.7)
+                readonly property color edge: view.replaces ? preview.warning : preview.accent
+                border.color: Qt.rgba(edge.r, edge.g, edge.b, view.replaces ? 0.9 : 0.7)
                 border.width: 1.5
             }
         }
@@ -332,7 +339,7 @@ Item {
         Row {
             id: action
             objectName: "layoutSlotPreviewAction"
-            readonly property color colour: view.loses ? preview.warning : preview.ink
+            readonly property color colour: view.replaces ? preview.warning : preview.ink
             y: view.height - height
             height: view.footed ? 30.0 : 0.0
             visible: view.footed
@@ -362,7 +369,7 @@ Item {
                     KeyCap {
                         height: 30.0
                         key: press.modelData
-                        warns: view.loses
+                        warns: view.replaces
                     }
                 }
             }
