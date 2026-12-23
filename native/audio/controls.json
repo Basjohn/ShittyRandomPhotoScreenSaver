@@ -611,7 +611,7 @@
   {
     "name": "track: more than five seconds are not bridged",
     "file": "src/track.cpp",
-    "code": "if (lost > kMostLost * int64_t(contents_.format.rate) || after <= first)",
+    "code": "if (lost > mostLost() || after <= first)",
     "without": "if (after <= first)",
     "test": "flac_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on"
   },
@@ -1748,5 +1748,145 @@
     "code": "    limiter_.pass(work_.data(), count, changed_.data(), first ? levels_.data() + at : nullptr);\n",
     "without": "    for (int64_t i = 0; i < count * stream_.channels; ++i)\n        work_[size_t(i)] = std::clamp(work_[size_t(i)], -1.0, 1.0);\n    limiter_.pass(work_.data(), count, changed_.data(), first ? levels_.data() + at : nullptr);\n",
     "test": "two_songs_at_full_scale_are_laid_over_each_other_within_it"
+  },
+  {
+    "name": "ape: every packet is checked against its checksum",
+    "file": "src/codecs/ape/ape_codec.cpp",
+    "code": "state_ = (~sum_ >> 1) == wanted_ ? State::Good : State::Bad;",
+    "without": "state_ = State::Good;",
+    "test": "ape_a_damaged_packet_is_silent_as_long_as_it_was_and_the_song_goes_on"
+  },
+  {
+    "name": "ape: a packet may begin inside a word",
+    "file": "src/containers/ape_file.cpp",
+    "code": "out.erase(out.begin(), out.begin() + ptrdiff_t(skipped));",
+    "without": "",
+    "test": "ape_packets_begin_anywhere_inside_a_word"
+  },
+  {
+    "name": "ape: a packet without numbers",
+    "file": "src/codecs/ape/ape_codec.cpp",
+    "code": "(codes & 3) == 3)\n                coded_ = 0;",
+    "without": "(codes & 3) == 3)\n                coded_ = 2;",
+    "test": "ape_packets_without_numbers_and_with_two_equal_channels"
+  },
+  {
+    "name": "ape: pairs of speakers among many channels",
+    "file": "src/codecs/ape/ape_codec.cpp",
+    "code": "if (paired_ && channels_ >= 4 && channels_ != 5)",
+    "without": "if (paired_ && channels_ > 32)",
+    "test": "ape_up_to_32_channels_and_the_speakers_a_file_names"
+  },
+  {
+    "name": "ape: the speakers in the stored head of the WAV file",
+    "file": "src/containers/ape_file.cpp",
+    "code": "return le32(p + 20);",
+    "without": "return usualLayout(channels);",
+    "test": "ape_up_to_32_channels_and_the_speakers_a_file_names"
+  },
+  {
+    "name": "ape: the long filters see no number larger than 16 bits",
+    "file": "src/codecs/ape/ape_filter.cpp",
+    "code": "past_[at_] = Small(std::clamp<T>(result, -32768, 32767));",
+    "without": "past_[at_] = Small(result);",
+    "test": "ape_every_level_and_depth_gives_every_sample_and_every_jump"
+  },
+  {
+    "name": "ape: a number too large even for the last symbol",
+    "file": "src/codecs/ape/ape_numbers.h",
+    "code": "if (times == 1) {",
+    "without": "if (times == 0) {",
+    "test": "ape_the_largest_numbers_of_32_bit_sound"
+  },
+  {
+    "name": "ape: the steps of the versions before 3.98",
+    "file": "src/codecs/ape/ape_filter.cpp",
+    "code": "            step[-4] = Small(step[-4] >> 1);\n",
+    "without": "",
+    "test": "ape_older_versions_as_the_sdk_reads_them"
+  },
+  {
+    "name": "ape: 24 bit sound of 2019 to 2022",
+    "file": "src/codecs/ape/ape_codec.cpp",
+    "code": "if (bits_ == 24 && !tried_)",
+    "without": "if (bits_ == 23 && !tried_)",
+    "test": "ape_24_bit_sound_of_2019_to_2022"
+  },
+  {
+    "name": "ape: a packet promises no more than it has room for",
+    "file": "src/codecs/ape/ape_codec.cpp",
+    "code": "if (n < head_ || uint64_t(packet.frames) * coded_ * 17 / 80 > n)",
+    "without": "if (n < head_)",
+    "test": "ape_a_packet_promises_no_more_than_it_has_room_for"
+  },
+  {
+    "name": "ape: a place in the table is looked at before it is believed",
+    "file": "src/containers/ape_file.cpp",
+    "code": "place <= limit && isPacket(place))",
+    "without": "place <= limit)",
+    "test": "ape_a_wrong_place_in_the_table_costs_one_packet"
+  },
+  {
+    "name": "ape: behind 4 GB the table begins again",
+    "file": "src/containers/ape_file.cpp",
+    "code": "turns_.push_back(int64_t(i));",
+    "without": "turns_.clear();",
+    "test": "ape_files_of_more_than_4_gigabytes"
+  },
+  {
+    "name": "ape: versions before 3.93 are refused",
+    "file": "src/containers/ape_file.cpp",
+    "code": "if (p && version < kOldest)",
+    "without": "if (p && version < 1)",
+    "test": "ape_what_cannot_be_played_is_refused_with_a_reason"
+  },
+  {
+    "name": "track: a packet in which the file ends is cut short and not damaged",
+    "file": "src/track.cpp",
+    "code": "if (reason.failed() && packet_.cut)",
+    "without": "if (reason.failed() && packet_.frame < 0)",
+    "test": "ape_cut_and_damaged_files_play_what_is_good_and_say_why_they_end"
+  },
+  {
+    "name": "track: one lost packet never ends a song",
+    "file": "src/track.cpp",
+    "code": "contents_.longest ? contents_.longest + contents_.format.rate : 0);",
+    "without": "int64_t(0));",
+    "test": "ape_one_lost_packet_never_ends_a_song_however_long_it_is"
+  },
+  {
+    "name": "track: a jump inside a long packet that is there",
+    "file": "src/track.cpp",
+    "code": "if (contents_.longest && (over_ || !closed_) && place >= 0",
+    "without": "if (contents_.longest < 0 && (over_ || !closed_) && place >= 0",
+    "test": "ape_a_jump_inside_the_packet_that_is_there_costs_nothing"
+  },
+  {
+    "name": "track: a packet that is begun is not begun again",
+    "file": "src/track.cpp",
+    "code": "        return; // into the one that is begun",
+    "without": "        taken_ = false;",
+    "test": "ape_a_long_packet_is_unpacked_in_small_steps"
+  },
+  {
+    "name": "track: the next long packet is begun in a quiet moment",
+    "file": "src/track.cpp",
+    "code": "return reader_->readAhead() || prepare(std::numeric_limits<size_t>::max());",
+    "without": "return reader_->readAhead();",
+    "test": "ape_a_long_packet_is_unpacked_in_small_steps"
+  },
+  {
+    "name": "ape: a place out of its order is not believed",
+    "file": "src/containers/ape_file.cpp",
+    "code": "return before >= after || (before < place && place < after);",
+    "without": "return before >= after || before != place;",
+    "test": "ape_a_wrong_place_in_the_table_costs_one_packet"
+  },
+  {
+    "name": "ape: old packets may lack their last bytes",
+    "file": "src/codecs/ape/ape_numbers.h",
+    "code": "return missing_ > 4;",
+    "without": "return missing_ > 0;",
+    "test": "ape_older_versions_as_the_sdk_reads_them"
   }
 ]

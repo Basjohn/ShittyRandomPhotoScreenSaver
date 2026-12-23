@@ -63,12 +63,15 @@ add_library(srpss_audio OBJECT
     src/codecs/aac/aac_codec.cpp
     src/codecs/aac/filterbank.cpp
     src/codecs/alac/alac_codec.cpp
+    src/codecs/ape/ape_codec.cpp
+    src/codecs/ape/ape_filter.cpp
     src/codecs/flac/flac_codec.cpp
     src/codecs/mp3/mp3_codec.cpp
     src/codecs/opus/opus_codec.cpp
     src/codecs/pcm/pcm_codec.cpp
     src/codecs/vorbis/vorbis_codec.cpp
     src/codecs/wavpack/wavpack_codec.cpp
+    src/containers/ape_file.cpp
     src/containers/flac_file.cpp
     src/containers/frame_file.cpp
     src/containers/mp4_file.cpp
@@ -148,6 +151,30 @@ add_library(alac STATIC ${_alac}/ALACBitUtilities.c ${_alac}/ALACEncoder.cpp ${_
 target_include_directories(alac SYSTEM PUBLIC "${_alac}")
 target_compile_definitions(alac PUBLIC TARGET_RT_LITTLE_ENDIAN=1)
 target_compile_options(alac PRIVATE $<IF:$<C_COMPILER_ID:MSVC>,/w,-w>)
+# Monkey's Audio's own SDK: the files that its own build script names for this processor, without its Windows library.
+set(_ape "${SRPSS_AUDIO_LIBRARIES}/src/ape/Source")
+set(_ape_sources)
+foreach(_name BufferIO CharacterHelper CircleBuffer CPUFeatures CRC GlobalFunctions MemoryIO Semaphore Thread WholeFileIO)
+    list(APPEND _ape_sources "${_ape}/Shared/${_name}.cpp")
+endforeach()
+list(APPEND _ape_sources "${_ape}/Shared/$<IF:$<BOOL:${WIN32}>,WinFileIO,StdLibFileIO>.cpp")
+foreach(_name APECompress APECompressCore APECompressCreate APEDecompress APEDecompressCore APEHeader APEInfo APELink APETag
+        BitArray FloatTransform Interim MACLib MACProgressHelper MD5 NewPredictor NNFilter NNFilterAVX2 NNFilterAVX512
+        NNFilterGeneric NNFilterSSE2 NNFilterSSE4.1 Prepare UnBitArray UnBitArrayBase WAVInputSource
+        Old/AntiPredictorExtraHighOld Old/AntiPredictorFastOld Old/AntiPredictorHighOld Old/AntiPredictorNormalOld
+        Old/AntiPredictorOld Old/APEDecompressCoreOld Old/APEDecompressOld Old/NewPredictorOld Old/UnBitArrayOld Old/UnMACOld)
+    list(APPEND _ape_sources "${_ape}/MACLib/${_name}.cpp")
+endforeach()
+add_library(ape STATIC ${_ape_sources})
+target_include_directories(ape SYSTEM PUBLIC "${_ape}/MACLib" "${_ape}/Shared")
+target_compile_definitions(ape PUBLIC $<IF:$<BOOL:${WIN32}>,PLATFORM_WINDOWS,PLATFORM_LINUX>)
+target_compile_options(ape PRIVATE $<IF:$<CXX_COMPILER_ID:MSVC>,/w,-w>)
+if(NOT MSVC)
+    set_source_files_properties("${_ape}/MACLib/NNFilterAVX512.cpp" PROPERTIES COMPILE_OPTIONS "-mavx512dq;-mavx512bw")
+    set_source_files_properties("${_ape}/MACLib/NNFilterAVX2.cpp" PROPERTIES COMPILE_OPTIONS "-mavx2")
+    set_source_files_properties("${_ape}/MACLib/NNFilterSSE4.1.cpp" PROPERTIES COMPILE_OPTIONS "-msse4.1")
+    target_link_libraries(ape PUBLIC Threads::Threads)
+endif()
 srpss_library(mpg123 mpg123 libmpg123)
 if(WIN32)
     target_link_libraries(mpg123 INTERFACE shlwapi)
@@ -159,6 +186,9 @@ add_executable(srpss_audio_tests
     src/device/listener.cpp # with no device behind it but pretended ones
     tests/aac_test.cpp
     tests/alac_test.cpp
+    tests/ape_pack.cpp
+    tests/ape_sdk.cpp
+    tests/ape_test.cpp
     tests/device_test.cpp
     tests/engine_test.cpp
     tests/file_test.cpp
@@ -179,7 +209,7 @@ add_executable(srpss_audio_tests
     tests/vorbis_test.cpp
     tests/wavpack_test.cpp)
 target_compile_options(srpss_audio_tests PRIVATE ${_options})
-target_link_libraries(srpss_audio_tests PRIVATE srpss_audio alac lame mpg123 vorbisenc vorbisfile vorbis)
+target_link_libraries(srpss_audio_tests PRIVATE srpss_audio alac ape lame mpg123 vorbisenc vorbisfile vorbis)
 # A recorded sound of the program's own, next to all the computed ones.
 target_compile_definitions(srpss_audio_tests PRIVATE
     SRPSS_AUDIO_RECORDED="${CMAKE_CURRENT_SOURCE_DIR}/../../resources/jedimodeyall.mp3")

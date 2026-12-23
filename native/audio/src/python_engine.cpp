@@ -208,8 +208,8 @@ PyObject *state(PyObject *self, PyObject *)
 {
     return with(self, [](Player &player) {
         static constexpr const char *kPhases[] = { "empty", "opening", "playing", "paused", "ended" };
-        static constexpr const char *kCodecs[] = { "pcm", "flac", "mp3", "opus", "vorbis", "alac", "wavpack", "aac" };
-        static_assert(std::size(kCodecs) == size_t(CodecId::Aac) + 1);
+        static constexpr const char *kCodecs[] = { "pcm", "flac", "mp3", "opus", "vorbis", "alac", "wavpack", "aac", "ape" };
+        static_assert(std::size(kCodecs) == size_t(CodecId::Ape) + 1);
         const State now = player.engine.state();
         const Segment here = now.where(now.clock.at(player.output->now()));
         return Py_BuildValue(
