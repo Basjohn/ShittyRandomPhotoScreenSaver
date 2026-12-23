@@ -5,8 +5,9 @@ It says what the core read in a file, which gain it uses, where a file is damage
 are played one after the other; files opened later take their place.
 
 It opens the sound device on Play and on nothing else, shares it with every other program and lets go of it three seconds
-after a Pause. The volume begins at -40 dB every time. The module that can do this is the window's own (``_srpss_audio_listener``); it comes
-with every build of the audio core (``python tools/github_remote_build.py run --target audio_module``).
+after a Pause. The volume begins at -40 dB every time. The module that can do this is the window's own
+(``_srpss_audio_listener``); it comes with every build of the audio core (``python tools/github_remote_build.py run
+--target audio_module``).
 
     python tools/smp_player.py --memory       no device and no sound: for tests and pictures
 """
@@ -75,7 +76,7 @@ class Songs:
         """These take the place of all others. They are heard at once only if something is heard now."""
         self.read()
         if not self.playing:
-            self.send("pause")
+            self.send("pause")                     # they wait for the next press on Play
         self.files = list(files)
         for of_the_old in (self._waiting, self.names, self.damage, self.ends):
             of_the_old.clear()
@@ -105,8 +106,9 @@ class Songs:
         for frame, frames, exact in state["gaps"][:1]:
             rate, others = state["format"]["rate"], len(state["gaps"]) - 1
             if state["track"] in self.names and rate:
+                place = f"{clock(frame / rate)}.{frame * 100 // rate % 100:02d}"
                 self.damage[state["track"]] = (
-                    f"damaged at {clock(frame / rate)}: {'' if exact else 'about '}{frames / rate:.2f} s are silent"
+                    f"damaged at {place}, {'' if exact else 'about '}{frames / rate:.2f} s are silent"
                     + (f", and {others} more place{'s' * (others > 1)}" if others else ""))
         if not self._answered:
             return
@@ -116,7 +118,6 @@ class Songs:
                 self._give()
         elif self._given and over and state["phase"] in ("empty", "ended") and not self.finished:
             self.finished, self.playing = True, False
-            self.send("pause")                     # what is opened now waits for the next press on Play
 
     def _take(self, result: dict[str, Any]) -> None:
         kind, of, reason = result["kind"], result["of"], result["reason"]
@@ -191,6 +192,7 @@ class PlayerWindow(QWidget):
             label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
             layout.addWidget(label)
         layout.addStretch(1)
+        layout.addSpacing(8)
         row = QHBoxLayout()
         row.setSpacing(12)
         self.open_button, self.play_button = QPushButton("Open files"), QPushButton("Play")
@@ -201,9 +203,11 @@ class PlayerWindow(QWidget):
         self.volume.setValue(FIRST_DB)
         self.volume.setPageStep(5)
         self.volume.setAccessibleName("Volume")
+        self.volume.setMinimumHeight(24)           # its knob is higher than the style takes it for
         self.volume_text = QLabel()
         self.volume_text.setObjectName("secondary")
-        self.volume_text.setMinimumWidth(56)
+        self.volume_text.setMinimumWidth(52)
+        self.volume_text.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         for widget in (self.open_button, self.play_button, QLabel("Volume")):
             row.addWidget(widget)
         row.addWidget(self.volume, 1)

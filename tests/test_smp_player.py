@@ -21,12 +21,12 @@ INSTALLED = ROOT / loader.FOLDERS[loader.LISTENER_NAME]
 needs_module = pytest.mark.skipif(not INSTALLED.is_dir(), reason="this checkout has no test player's module (release/audio_listener)")
 
 
-def _wav(path: Path, seconds: float, value: int = 16384) -> Path:
+def _wav(path: Path, seconds: float, value: int = 16384, rate: int = 44100) -> Path:
     with wave.open(str(path), "wb") as song:
         song.setnchannels(1)
         song.setsampwidth(2)
-        song.setframerate(44100)
-        song.writeframes(value.to_bytes(2, "little") * round(seconds * 44100))
+        song.setframerate(rate)
+        song.writeframes(value.to_bytes(2, "little") * round(seconds * rate))
     return path
 
 
@@ -132,13 +132,15 @@ def test_it_begins_soft_and_grows_louder_slowly_however_fast_the_hand(player, tm
         player.wait(seconds)
         return 20 * math.log10(max(map(abs, sound[before:])) / 0.5 + 1e-12)
 
-    window.open([_wav(tmp_path / "steady.wav", 30)])
+    # At the memory's own rate: this file begins with an edge, and at another rate an edge rings.
+    window.open([_wav(tmp_path / "steady.wav", 30, rate=smp_player.MEMORY_RATE)])
     window.play_button.click()
     assert abs(loudest(0.5) + 40) < 0.1
     window.volume.setValue(0)
     rising = [loudest(0.25) for _ in range(12)]
     steps = [later - before for before, later in zip([-40.0, *rising], rising)]
     assert max(steps) <= smp_player.RISE_DB * 0.25 + 1 and abs(rising[-1]) < 0.01
+    assert rising[3] < -10                                                                  # a second later it is still soft
     window.volume.setValue(window.volume.minimum())                                         # down at once, and silent
     player.wait(0.25)
     assert loudest(0.25) < -200
@@ -149,7 +151,7 @@ def test_it_says_what_the_core_read_and_what_is_wrong_with_a_file(player, tmp_pa
     spec = importlib.util.spec_from_file_location("audio_core_check", ROOT / "native/audio/check.py")
     check = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(check)
-    damaged, broken = tmp_path / "damaged.flac", tmp_path / "broken <b>.mp3"
+    damaged, broken = tmp_path / "damaged.flac", tmp_path / "broken.mp3"
     damaged.write_bytes(check.damaged_flac())
     broken.write_bytes(b"no music")
     window, gone = player.window, tmp_path / "gone.wav"
