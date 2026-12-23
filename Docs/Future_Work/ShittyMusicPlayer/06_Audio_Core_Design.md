@@ -903,7 +903,9 @@ speakers that are used and says whether anything is done for them and how many d
   mono song keeps its tone to the last bit.
 - **Nothing here follows the loudness of the music:** twice as loud in is exactly twice as loud out.
 - **All of it is made as much quieter as a stereo song may need,** every speaker alike. How much was measured on ten
-  recordings of real music, and on the same pressed until they were nearly square waves:
+  recordings of real music, and on the same pressed until they were nearly square waves. **The recordings are mono:**
+  each was played on both sides alike, and beside another one as two sides that share nothing. Most real mixes lie
+  between the two, but none was among them; if one goes further, the limiter catches it:
 
   | For | It may reach | It takes |
   | --- | --- | --- |
@@ -920,7 +922,7 @@ speakers that are used and says whether anything is done for them and how many d
 | A delay, 44.1 to 192 kHz, up to 20 kHz | within 0.8 ns, and no level is off by more than 0.00043 dB |
 | After a change on the way, against the same room from the start | -186.6 dB. It begins 30 ms after the wish |
 | Behind a jump, against the uninterrupted song | -109.0 dB; surround -37.1 dB in one speaker, because its blocks lie elsewhere there, and -321.6 dB folded down |
-| How often the limiter works on a stereo song because of it | never: ten recordings in ten rooms, as they are and pressed 4 times |
+| How often the limiter works on a stereo song because of it | never: the same ten recordings, made stereo in those two ways, in ten rooms, as they are and pressed 4 times |
 | It remembers at most, at 44.1 kHz | 0.43 s: surround 0.23, bass below 40 Hz 0.16, a speaker that stands 10 m nearer 0.03. Everywhere, crossfeed and the small ones alone need less than 0.01 s |
 | It looks ahead at most | 0.2 s |
 | 31 sliders at 192 kHz, of one core | a stereo song 1.21 % in stereo, 1.40 % on eight speakers |
