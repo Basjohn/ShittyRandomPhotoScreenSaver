@@ -276,7 +276,7 @@ exploratory manual tests.
 
 ### Explicit non-goals
 
-No podcasts, no auto-lyrics scraping, no mandatory online artwork, no built-in account sync, no Spotify/music streaming
-decoder, no global audio player autostart in Standard SRPSS, no duplicate visualizer implementation, no forced
-media-provider takeover when SMP plays, no general-purpose compositor rewrite, no provider-specific UI fork, no
-speculative universal codec support.
+No podcasts or radio before their own step (second last), no auto-lyrics scraping, no mandatory online artwork, no
+built-in account sync, no Spotify/music streaming decoder, no global audio player autostart in Standard SRPSS, no
+duplicate visualizer implementation, no forced media-provider takeover when SMP plays, no general-purpose compositor
+rewrite, no provider-specific UI fork, no speculative universal codec support.

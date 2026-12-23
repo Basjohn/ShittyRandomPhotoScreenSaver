@@ -1,7 +1,8 @@
-"""The Themes page: one list of Appearance Themes, for the Settings window and the widgets together.
+"""The Themes page: one list of Appearance Themes, for the Settings window and the widgets together, and behind its
+second pill the user's own look over every theme (``ui/tabs/style_overrides.py``).
 
 The list shows the catalogue the dialog opened (``ui/appearance_catalog.py``) and the working copy a colour edit under
-Widgets makes. Choosing a row goes through ``ui/appearance_selection.py``, which draws the theme and stores it with one
+Style Overrides makes. Choosing a row goes through ``ui/appearance_selection.py``, which draws the theme and stores it with one
 write, so one click is one Undo step. The page owns the two border choices (Settings, Widgets) and no theme rule of its
 own.
 """
@@ -36,7 +37,9 @@ from ui.settings_menu_style import build_settings_menu_stylesheet
 from ui.settings_theme_runtime import apply_settings_border_choice
 from ui.settings_undo import store_step
 from ui.tabs import shared_styles
+from ui.tabs.section_pills import SectionPills
 from ui.tabs.shared_styles import style_group_box
+from ui.tabs.style_overrides import StyleOverrides
 from ui.widgets.outlined_button import OutlinedButton
 from ui.widgets.theme_filter import ThemeFilterField
 from ui.widgets.theme_list import ThemeListWidget
@@ -53,7 +56,7 @@ def _row_tip(entry: AppearanceEntry) -> str:
     return f"Comes with SRPSS: {entry.source_path.name}"
 
 
-class ThemesTab(QWidget):
+class ThemesTab(SectionPills, QWidget):
     def __init__(self, settings: SettingsManager, parent: Optional[QWidget] = None):
         super().__init__(parent)
         self._settings = settings
@@ -73,21 +76,25 @@ class ThemesTab(QWidget):
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         scroll.setFrameShape(QScrollArea.Shape.NoFrame)
-        shared_styles.apply_scroll_area_style(scroll)
+        shared_styles.apply_scroll_area_style(scroll, "SLIDER_STYLE")
         self._scroll_area = scroll
         content = QWidget()
         layout = QVBoxLayout(content)
-        layout.setContentsMargins(24, 24, 24, 24)
+        layout.setContentsMargins(24, 24, 24, 12)               # both sections fit the smallest window
         layout.setSpacing(16)
         title = QLabel("Themes")
         shared_styles.apply_shared_label_style(title, "PAGE_TITLE_STYLE")
         layout.addWidget(title)
-        layout.addWidget(self._build_group())
-        layout.addStretch()
+        self._build_section_pills(layout, scroll, (
+            ("themes", "Themes", self._build_group),
+            ("overrides", "Style Overrides", self._build_overrides),
+        ))
+        layout.setAlignment(Qt.AlignmentFlag.AlignTop)
         scroll.setWidget(content)
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.addWidget(scroll)
+        shared_styles.bind_shared_styles(self, "COMBOBOX_STYLE", "SPINBOX_STYLE")      # Style Overrides' controls
 
     def _build_group(self) -> QGroupBox:
         group = QGroupBox("Available Themes")
@@ -97,7 +104,7 @@ class ThemesTab(QWidget):
         layout.setSpacing(10)
         layout.addWidget(self._note(
             "A theme sets the look of the Settings window and of every widget. It applies as soon as you choose it. "
-            "Card Surface, Card Border and Header Fill are edited under Widgets → General → Style Overrides."))
+            "Your own surfaces, opacities and card colours are under Style Overrides."))
 
         self.settings_borders_btn = self._borders_button(
             "Settings", "The Settings window's decorative borders: window, panels, sidebar, bucket headers, buttons and "
@@ -106,8 +113,8 @@ class ThemesTab(QWidget):
         self.widget_borders_btn = self._borders_button(
             "Widgets", "Every widget border: card, header, Media and Steam outlines. Theme draws them as the theme was "
             "made. Bordered and Borderless are your own choice over every theme; your Card Border Width and colours are "
-            "kept. Reset All Colours to Theme, editing the border width or changing a surface choice under Widgets > "
-            "General > Style Overrides shows the borders again.")
+            "kept. Under Style Overrides, Reset All Colours to Theme, a new Card Border Width or another surface for cards, "
+            "borders or headers shows the borders again.")
         self._sync_border_buttons()
         self.settings_borders_btn.chosen.connect(self._on_settings_borders_chosen)
         self.widget_borders_btn.chosen.connect(self._on_widget_borders_chosen)
@@ -131,6 +138,10 @@ class ThemesTab(QWidget):
         self.theme_status = self._note("")
         layout.addWidget(self.theme_status)
         return group
+
+    def _build_overrides(self) -> StyleOverrides:
+        self.style_overrides = StyleOverrides(self._settings)
+        return self.style_overrides
 
     def _studio_launcher(self) -> OutlinedButton:
         """The page's entry to the Theme Studio, as every Visualizer has one to its own."""
@@ -315,13 +326,14 @@ class ThemesTab(QWidget):
     def _on_store_changed(self, key, _value) -> None:
         if notice_touches(key, WIDGETS_BORDERS_KEY) or notice_touches(key, SETTINGS_BORDERS_KEY):
             self._sync_border_buttons()
-        if key == APPEARANCE_ROOT:          # a colour edit on the Widgets page wrote the working copy, or the Studio saved
+        if key == APPEARANCE_ROOT:          # a colour edit under Style Overrides wrote the working copy, or the Studio saved
             if not self.follow_catalogue():
                 self._follow_store()
 
     def load_from_settings(self) -> None:
         """The Reset, Import and Undo edge; the dialog has already made the active theme follow the store."""
         self._sync_border_buttons()
+        self.style_overrides.load_from_settings()
         list_chosen_again(self._settings)                 # back to the version before a save in the Theme Studio
         if not self.follow_catalogue():
             self._follow_store()

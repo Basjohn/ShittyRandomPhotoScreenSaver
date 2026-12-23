@@ -57,6 +57,20 @@ that never started.
   - Lean output: long harness, render or test output goes to a file in your evidence or scratch folder; print only
     a short summary (verdict, counts, failing items) and read the file in slices when you need a detail. Tests run
     with `-q`; never print whole frame tables, logs or JSON reports into the conversation.
+- **No window of yours on the operator's screen** (23 Dec: he saw combo lists and the Theme Studio's previews of tests
+  that had made their own windows invisible). A test run is off his desktop by itself, however you start it
+  (`Docs/TestSuite.md` §3.0): no flag, no helper, nothing to add to a test. Your own scripts that open windows are not
+  tests: use the hidden routes of the tools, or run them on a private desktop (`tools/private_desktop.py`). To see what
+  a run shows and where: `tools/window_watch.py <command>`.
+- **Every run takes a turn:** start each test, capture, bake, compile or measuring run with
+  `<python> F:/Programming/Apps/ShittyRandomPhotoScreenSaver/tools/run_turn.py -- <python> <script> ...` (in the
+  background, waiting for its completion notice: it may queue). At most two runs go at once on this machine, whoever
+  starts them, only while memory is free, below normal priority, with `%TEMP%` on D:. Never have two of yours going at
+  once, and keep one run small: `--jobs 1`, one saver or preview process at a time. (23 Dec: five agents' runs held 73 %
+  of the processor while the operator watched the app draw 50 to 77 frames a second; the same night six runs left 0.3 GB
+  of 32 beside a game of 16 GB.)
+- **Scratch is yours to delete:** what a run wrote goes when its question is answered, not at the end of the task, and
+  never lies in a scratchpad on C: (operator, 23 Dec: "fine if it is cleaned when done").
 - **The operator is using this machine** (22 Dec: one agent's 22-worker search held all 24 threads at 100 %). At most 6
   worker processes for a search, a render set or a test batch, below normal priority, one heavy job at a time; a wider
   search is narrowed (fewer candidates, a short excerpt first), not given more workers. `tests/run_chunked.py` lowers

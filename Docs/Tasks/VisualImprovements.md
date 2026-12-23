@@ -82,6 +82,11 @@ calm version softened comes halfway back (box A). Boxes 8 and 9 are judged by ho
   before; turned off, since from the front it only darkened the ghosts). It needs a tilted or turned view to be seen.
 - [ ] **6. Waveform's Shadow Theatre: clean shadow edges** at no more GPU cost.
 - [ ] **7. Waveform's Rain Slick: finer geometry**, clearly smoother and rounder ribbons.
+  - **Decided 23 Dec:** the smooth ribbons go to every Waveform preset, not Rain Slick alone (they come from the ribbon
+    text all presets share). The operator, after seeing old and new: "I don't see a loss so far", then "The rim light
+    should be restored but the smoothness of these ribbons maintained." So: rims as bright and strong as before, no
+    stairs; reflections no weaker than before (measured the same in 1 to 8, 10 and 11; Rain Slick's light on the water
+    came out weaker and is to come back). Night Drive is shown again before the merge.
 - [ ] **8. Waveform's Smoke Signals: a new design**, written down first, then built.
 - [ ] **9. Neon Lake's Crescent Gap**: a natural crescent, rays in the moon's colour and mostly from its lit side,
   opaque water that answers the music.
@@ -104,10 +109,17 @@ order:
 
 Added by the lead on 22 Dec from the Visual Auditor's findings, low priority, after the boxes above:
 
-- [ ] **10. Context menu: one icon column, one label edge.** Labels started at five different places and the Images,
+- [~] **10. Context menu: one icon column, one label edge.** Labels started at five different places and the Images,
   Dimming and Interaction icons were specks beside the gear. The audited pictures are older than box 4's change: check
-  it first.
-- [ ] **11. Card icons.** The refresh icon on feed and news cards is far fainter than on Gmail and Reddit (contrast
+  it first. *Built 23 Dec by the Theme Studio's agent:* the icons are drawings of one set
+  (`rendering/quick/menu_icons.py`), one size and one weight, Resume as high as Pause, a flat gear, a pointer for
+  Interaction Mode (it had Ban Image's sign). The rings of the two rows with a state stand at the row's end. Settings'
+  preview draws the same.
+- [~] **11. Card icons.** The refresh icon on feed and news cards is far fainter than on Gmail and Reddit (contrast
   1.6:1 light, 2.4 dark, 2.7 glass): one strength on every card. Weather's wind icon is a dot and broken strokes: a
   whole icon as heavy as the drop and the umbrella. Glyphs and their roles only; the themes' colours and the dialogs
-  belong to the Theme Studio's agent.
+  belong to the Theme Studio's agent. *Built 23 Dec by the Theme Studio's agent:* Feeds dimmed its sign to 45 % outside
+  Interaction Mode and drew it thin; the sign now has its strength in one place. The wind icon was a frozen frame of a
+  moving one and is drawn whole.
+- [ ] **12. The digital clock's distance from its frame** (Visual Auditor, 23 Dec): on a card as large as a feed its
+      text stands 8-11 px from the frame, far closer than any other card's.

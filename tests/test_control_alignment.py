@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 from PySide6.QtCore import QCoreApplication, QEvent, Qt
-from PySide6.QtGui import QFont
+from PySide6.QtGui import QFont, QIcon, QPixmap
 from PySide6.QtWidgets import (
     QAbstractSpinBox, QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel, QSizePolicy, QSpinBox, QWidget,
 )
@@ -93,6 +93,14 @@ def _advance(combo, text):
     return combo.fontMetrics().horizontalAdvance(text)
 
 
+def _qts_width(combo) -> int:
+    """What Qt's own ``AdjustToContents`` makes of ``combo``: the width the shared rule has to give."""
+    combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+    width = QComboBox.sizeHint(combo).width()
+    combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContentsOnFirstShow)
+    return width
+
+
 def _close(host):
     host.close()
     host.deleteLater()
@@ -137,7 +145,17 @@ def test_combo_is_never_clipped_and_carries_no_pinned_width(qt_app, variant):
         assert combo.width() > longest                                   # text plus the style's padding
         assert combo.minimumWidth() == 0 and combo.maximumWidth() == QWIDGETSIZE_MAX
         assert combo.sizePolicy().horizontalPolicy() == QSizePolicy.Policy.Fixed
-        assert combo.sizeAdjustPolicy() == QComboBox.SizeAdjustPolicy.AdjustToContents
+        # The same as Qt's own rule, with an icon, in another font and with nothing in it too.
+        assert combo.sizeHint().width() == _qts_width(combo)
+        picture = QPixmap(16, 16)
+        picture.fill(Qt.GlobalColor.red)
+        for change in (lambda: combo.setItemIcon(2, QIcon(picture)), lambda: combo.setStyleSheet("font-size: 23px;"),
+                       lambda: combo.addItem("and then one that is longer than the longest entry of the three was"),
+                       lambda: combo.setItemText(3, "W" * 50), combo.clear):
+            before = combo.width()
+            change()
+            _pump(qt_app)
+            assert combo.width() == combo.sizeHint().width() == _qts_width(combo) != before
     finally:
         _close(host)
 
@@ -356,10 +374,11 @@ def _alignment_offenders(dialog) -> list[str]:
         combo.ensurePolished()
         bounded = isinstance(combo, StyledComboBox) and combo.has_bounded_width()
         if bounded:                      # user-fed box: a fixed character count by policy, never pinned, never longest-item
-            broken = combo.minimumContentsLength() <= 0
+            broken = combo.sizeHint().width() <= _advance(combo, "X")
+        elif isinstance(combo, StyledFontComboBox):
+            broken = combo.sizeHint().width() <= longest
         else:
-            broken = (combo.sizeAdjustPolicy() != QComboBox.SizeAdjustPolicy.AdjustToContents
-                      or combo.sizeHint().width() <= longest)
+            broken = combo.sizeHint().width() <= longest or combo.sizeHint().width() != _qts_width(combo)
         if (broken or combo.minimumWidth() != 0 or combo.maximumWidth() != QWIDGETSIZE_MAX
                 or combo.sizePolicy().horizontalPolicy() != QSizePolicy.Policy.Fixed
                 or not _row_keeps_left(combo)):
@@ -376,6 +395,16 @@ def _alignment_offenders(dialog) -> list[str]:
     for label in labels:
         if label.styleSheet() not in (shared_styles.FORM_ROW_LABEL_STYLE, shared_styles.FORM_ROW_LABEL_STYLE_DISABLED):
             offenders.append(f"colour row {label.text()!r} has its own label style (page {_page_of(label)})")
+    # A form row's label stands on one line in the shared column: a wrapped one makes its row taller than the others.
+    column = [label for label in dialog.findChildren(QLabel)
+              if label.minimumWidth() == label.maximumWidth() == shared_styles.LABEL_WIDTH]
+    assert column
+    for label in column:
+        label.ensurePolished()
+        label.setWordWrap(False)
+        needed = label.sizeHint().width()
+        if needed > shared_styles.LABEL_WIDTH:
+            offenders.append(f"label {label.text()!r} takes {needed} px (page {_page_of(label)})")
     return offenders
 
 

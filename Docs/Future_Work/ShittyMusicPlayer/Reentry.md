@@ -190,8 +190,9 @@ Choose the matching [contract](../../Contracts.md) and [guardrail](../../Guardra
 - [ ] Operator mutable presets are immutable only as **ownership boundaries**, not as data snapshots: never pin current
       preset values as test oracle. Tests use synthetic owned fixtures and the stored references and replay performance
       oracles.
-- [ ] No podcasts. Optional lyrics start local embedded/.lrc only. MusicBrainz/Cover Art Archive and optional matching
-      are opt-in and rights-conscious; audio format support is measured and disclosed, not promised as universal.
+- [ ] No podcasts or radio before their own step, [second last](02_ShittyMusicPlayer_Implementation_Plan.md). Optional
+      lyrics start local embedded/.lrc only. MusicBrainz/Cover Art Archive and optional matching are opt-in and
+      rights-conscious; audio format support is measured and disclosed, not promised as universal.
 - [ ] Follow [verification and authorised build rules](Verification.md). Use CLI arguments and sidecars.
 
 ## 2. Target ownership map (one application, many presentations)

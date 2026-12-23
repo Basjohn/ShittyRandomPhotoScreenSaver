@@ -3,12 +3,13 @@ section 3): inside the owner's ``single_sample_scene_targets`` the native progra
 Python scene target then takes."""
 from types import SimpleNamespace
 
+from core.settings.visualizer_preset_file import canonical_mode_defaults
 from rendering.gl_programs.scene3d import SCENE3D_DETAIL_TIERS
 
 
 def _snapshot(tier):
-    # A frame carries every parameter the variant reads: the tier, and Kelp and Atmosphere (off here).
-    parameters = {"scene3d_detail": tier, "extruded_bubble_kelp": False, "extruded_bubble_atmosphere": 0.0}
+    # The mode's own default values, so a setting the variant reads later is here without a word; only the tier is asked.
+    parameters = {**canonical_mode_defaults("extruded_bubble"), "scene3d_detail": tier}
     return SimpleNamespace(logical=SimpleNamespace(mode_state=SimpleNamespace(parameters=parameters)))
 
 

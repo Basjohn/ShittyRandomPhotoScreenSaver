@@ -20,7 +20,7 @@ def settings_manager(qt_app, tmp_path):
     ("system_stats", "system_stats", "system_stats_sample_interval_seconds", 25),
 ])
 def test_page_save_preserves_hidden_style_until_explicit_theme_reset(qt_app, settings_manager, page, section, field, value):
-    from ui.tabs.widgets_tab_defaults import _reset_family_color_overrides_to_theme
+    from ui.tabs.style_overrides import reset_widget_colours
 
     authored = {"color": [23, 45, 67, 210], "bg_color": [67, 45, 23, 170], "border_color": [90, 80, 70, 220]}
     defaults = settings_manager.get_widget_defaults(section)
@@ -37,7 +37,8 @@ def test_page_save_preserves_hidden_style_until_explicit_theme_reset(qt_app, set
         assert "retired_probe_field" not in saved
         # The explicit reset remains authoritative; later saves cannot resurrect
         # the former local colours from cached/unexposed state.
-        _reset_family_color_overrides_to_theme(tab)
+        reset_widget_colours(settings_manager)
+        tab.load_from_settings()                          # as the dialog does for a reset
         tab._save_settings_now()
         saved = settings_manager.get(f"widgets.{section}")
         assert {key: saved[key] for key in authored} == {key: defaults[key] for key in authored}

@@ -40,9 +40,10 @@ Item {
     property color contextSubmenuTextColor: "#f6f8ff"
     property color contextSubmenuSelectedSurfaceColor: "#4f77b9e8"
     property color contextSubmenuCheckedTextColor: "#b9eaff"
-    property color contextSubmenuCheckedSurfaceColor: "#334e718b"
     property color contextSubmenuIndicatorBorderColor: "#b9eaff"
     property color contextSubmenuIndicatorFillColor: "#82cdff"
+    property real contextMenuDisabledOpacity: 0.45
+    property real contextSubmenuDisabledOpacity: 0.45
     // Card surface materials: the Context Menu's material (Widget Theme baseline) and
     // the display's shared backdrop, bound by the scene controller only while some
     // surface is not Normal. The backdrop item itself is parented here by Python at z 2.
@@ -641,9 +642,10 @@ Item {
         submenuTextColor: displayScene.contextSubmenuTextColor
         submenuSelectedSurfaceColor: displayScene.contextSubmenuSelectedSurfaceColor
         submenuCheckedTextColor: displayScene.contextSubmenuCheckedTextColor
-        submenuCheckedSurfaceColor: displayScene.contextSubmenuCheckedSurfaceColor
         submenuIndicatorBorderColor: displayScene.contextSubmenuIndicatorBorderColor
         submenuIndicatorFillColor: displayScene.contextSubmenuIndicatorFillColor
+        disabledOpacity: displayScene.contextMenuDisabledOpacity
+        submenuDisabledOpacity: displayScene.contextSubmenuDisabledOpacity
         surfaceMaterial: displayScene.contextMenuSurfaceMaterial
         surfaceOpacityAdjust: displayScene.contextMenuSurfaceOpacityAdjust
         guard: displayScene.contextMenuGuard

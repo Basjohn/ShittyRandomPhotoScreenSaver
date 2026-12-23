@@ -129,6 +129,15 @@ def test_a_worktree_on_another_native_core_gets_no_module_and_is_told_the_github
     assert not (tree / "release").exists()
 
 
+def test_a_changed_check_script_beside_the_core_does_not_refuse_the_module(built):
+    main, tree = built
+    script = tree / wp.NATIVE_TREE / "python" / "some_check.py"
+    script.parent.mkdir(parents=True)
+    script.write_text("print('checked')", encoding="utf-8")
+    _commit(tree, "a check script")
+    assert "copied from" in wp.link_native_module(tree, main)
+
+
 def test_the_manifests_build_commit_decides_not_the_main_checkouts_head(built):
     main, tree = built
     head = subprocess.run(["git", "-C", str(main), "rev-parse", "HEAD"], check=True, capture_output=True,

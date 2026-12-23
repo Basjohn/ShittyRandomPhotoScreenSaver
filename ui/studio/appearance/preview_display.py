@@ -171,7 +171,8 @@ class DisplayPreview:
             raise RuntimeError(f"the stage ({request.width}x{request.height}) is larger than any screen {self._extent}")
         ratio = min(request.width / LEAST_WIDTH, request.height / LEAST_HEIGHT)
         logical = (request.width / ratio, request.height / ratio)
-        if ratio != self._ratio:
+        another = ratio != self._ratio
+        if another:
             # A real display keeps its ratio for life, so what reads it (stroke widths, drawn signs) reads it once: the
             # scene comes into the window anew.
             self._host.set_content(None)
@@ -184,6 +185,8 @@ class DisplayPreview:
             self._root.setHeight(logical[1])
             if self._page:
                 self._unit.presenter.set_display_bounds(OverlayWidgetGeometry(0.0, 0.0, *logical))
+        if another and self._page:
+            self._over.open(self._page)                     # an open menu too: its icons were drawn for the ratio before
         backdrop = (request.backdrop, request.width, request.height)
         if backdrop != self._backdrop:
             self._backdrop = backdrop

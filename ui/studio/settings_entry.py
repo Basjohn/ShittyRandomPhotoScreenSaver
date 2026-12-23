@@ -2,8 +2,8 @@
 
 The page's own opener (``ui.studio.settings_link.open_mode_studio`` for Visualizers,
 ``ui.studio.appearance.settings_link.open_theme_studio`` for appearance themes) builds the controller; what is the same
-for every one of them is here: which window is concealed and where the Studio opens, Window Motion, the Studio's chrome
-following the Settings theme, the ways a session ends, and what the user is told when it could not start.
+for every one of them is here: which window is concealed and where the Studio opens, Window Motion, a Studio's chrome that
+follows the Settings theme, the ways a session ends, and what the user is told when it could not start.
 """
 from __future__ import annotations
 
@@ -68,7 +68,7 @@ def open_from_settings(page, controller) -> Any:
             if callable(update_surface):
                 from ui.settings_theme_runtime import get_active_settings_theme
                 update_surface(get_active_settings_theme())
-    unsubscribe = subscribe_studio_theme(set_theme)
+    unsubscribe = subscribe_studio_theme(set_theme) if controller.FOLLOWS_SETTINGS_THEME else lambda: None
 
     def finished(*_args) -> None:
         unsubscribe()

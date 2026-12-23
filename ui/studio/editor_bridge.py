@@ -1,8 +1,8 @@
 """What every Studio's QML shell talks to, whatever it edits.
 
 ``EditorBridge`` holds the parts of the QML-facing object that no edited thing changes: the retirement gate of its
-slots, the edit history's header state, the values map, a drag's coalesced previews, the tabs, notices, the theme and
-the window chrome. ``ui.studio.controller.StudioBridge`` (Visualizers) and
+slots, the edit history's header state, the values map, a drag's coalesced previews, the tabs, notices, questions, the
+theme and the window chrome. ``ui.studio.controller.StudioBridge`` (Visualizers) and
 ``ui.studio.appearance.bridge.AppearanceBridge`` (appearance themes) add what they edit.
 
 Slots are plain methods (no ``result=``): QML signal handlers connected to result slots crash PySide during Quick
@@ -14,7 +14,7 @@ from __future__ import annotations
 import functools
 from typing import Any, Callable, Mapping
 
-from PySide6.QtCore import Property, QObject, Signal, Slot
+from PySide6.QtCore import Property, QEventLoop, QObject, Signal, Slot
 from PySide6.QtQml import QQmlPropertyMap
 
 from core.logging.logger import get_logger
@@ -89,6 +89,7 @@ class EditorBridge(QObject):
     headerChanged = Signal()
     workspaceChanged = Signal()
     messageChanged = Signal()
+    questionChanged = Signal()
     themeChanged = Signal()
     closeRequested = Signal()
 
@@ -104,6 +105,11 @@ class EditorBridge(QObject):
         self.previews_applied = 0
         self._message = ""
         self._message_action: tuple[str, Callable[[], Any] | None] = ("", None)
+        self._message_until_edit = False
+        self._waiting = False
+        self._question: dict[str, Any] = {}
+        self._answering: QEventLoop | None = None           # runs while a question waits for its answer
+        self._answer = ("", "")
         self._theme: dict[str, str] = {}
         self.close_source = ""
         tabs = self.workspace_tabs()
@@ -111,8 +117,11 @@ class EditorBridge(QObject):
 
     def detach(self) -> None:
         """The controller retired this bridge's shell. Its slots do nothing from now on; its properties still read
-        (the retiring shell's bindings may re-evaluate until its engine is destroyed, and must never read null)."""
+        (the retiring shell's bindings may re-evaluate until its engine is destroyed, and must never read null). A
+        question nobody can answer any more ends unanswered."""
         self._detached = True
+        if self._answering is not None:
+            self._answering.quit()
 
     @property
     def detached(self) -> bool:
@@ -253,9 +262,12 @@ class EditorBridge(QObject):
     # "" : the notice has no action
     messageAction = Property(str, lambda self: self._message_action[0], notify=messageChanged)
 
-    def notify(self, text: str, action: str = "", callback: Callable[[], Any] | None = None) -> None:
-        """Show a notice; with ``action`` the notice offers one button that runs ``callback`` (e.g. Retry)."""
+    def notify(self, text: str, action: str = "", callback: Callable[[], Any] | None = None, *,
+               until_edit: bool = False) -> None:
+        """Show a notice; with ``action`` the notice offers one button that runs ``callback`` (e.g. Retry).
+        ``until_edit``: it says how the edits stand (Saved), so the next edit takes it away (``edited``)."""
         self._message = str(text)
+        self._message_until_edit = until_edit
         self._message_action = (str(action), callback) if action and callback is not None else ("", None)
         self.messageChanged.emit()
 
@@ -271,6 +283,53 @@ class EditorBridge(QObject):
     @attached
     def dismissMessage(self) -> None:
         self.notify("")
+
+    def edited(self) -> None:
+        """The edits are not what they were: a notice about them is out of date."""
+        if self._message_until_edit:
+            self.notify("")
+
+    # ------------------------------------------------------------ questions (``qml/StudioQuestion.qml``)
+    #: The Studio waits for an answer or a file dialog: it is dimmed and takes nothing else.
+    waiting = Property(bool, lambda self: self._waiting, notify=questionChanged)
+    #: What it asks now, for the shell; {} for nothing.
+    question = Property("QVariantMap", lambda self: self._question, notify=questionChanged)
+
+    def set_waiting(self, on: bool) -> None:
+        self._waiting = on
+        if not on:
+            self._question = {}
+        self.questionChanged.emit()
+
+    def ask(self, title: str, text: str, *, buttons: tuple[tuple[str, ...], ...] = (("OK", "ok", "main"),), kind: str = "",
+            entry: str | None = None, longest: int = 60) -> tuple[str, str]:
+        """Ask over the Studio and wait: the value of the button that was chosen ("" when the question was put away or
+        the Studio ended) and what was typed. While ``waiting``; the question stays up until that ends or the next one.
+
+        ``buttons``: (label, value) each, and how it looks: ``main`` is filled and answers Return, ``apart`` stands on the
+        other side, plain, for what cannot be taken back. ``entry``: the text a field starts with. ``text`` is styled
+        text. An event loop runs until the answer, as in a modal dialog, so anything may have happened when it comes."""
+        if self._detached:
+            return "", ""
+        self._question = {"title": title, "text": text, "kind": kind, "hasEntry": entry is not None, "entry": entry or "",
+                          "longest": longest,
+                          "buttons": [{"label": label, "value": value, "look": look[0] if look else ""}
+                                      for label, value, *look in buttons]}
+        self._answer = ("", entry or "")
+        self._answering = QEventLoop()
+        self.questionChanged.emit()
+        try:
+            self._answering.exec()
+        finally:
+            self._answering = None
+        return self._answer
+
+    @Slot(str, str)
+    @attached
+    def answer(self, value: str, typed: str) -> None:
+        if self._answering is not None:
+            self._answer = (value, typed)
+            self._answering.quit()
 
     theme = Property("QVariantMap", lambda self: self._theme, notify=themeChanged)
 

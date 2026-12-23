@@ -42,8 +42,35 @@ def cache(tmp_path_factory):
     return tmp_path_factory.mktemp("pipelines")
 
 
+def a_dark_theme() -> dict:
+    return a_theme((60, 40, 90), (30, 50, 40))
+
+
+LOOKS = {"dark": (a_dark_theme, 1.0, "bright"), "light": (a_light_theme, 1.5, "dark")}
+
+
+def stage(preview: Preview, look: str, view: str, page: str):
+    _theme, ratio, backdrop = LOOKS[look]
+    return preview.stage(view, page, size=(round(1100 * ratio), round(620 * ratio)), dpr=ratio, backdrop=backdrop).image
+
+
 @pytest.fixture(scope="module")
-def edited(cache):
+def started(cache):
+    """Every page as a process draws it that started with the theme. Each is gone when the next one starts, and all are
+    before ``edited``: a preview needs gigabytes, so there is one at a time."""
+    pictures = {}
+    for look, (theme, _ratio, _backdrop) in LOOKS.items():
+        fresh = Preview(cache)
+        try:
+            fresh.link.set_theme(theme)
+            pictures.update({(look, *where): stage(fresh, look, *where) for where in PAGES})
+        finally:
+            fresh.end()
+    return pictures
+
+
+@pytest.fixture(scope="module")
+def edited(cache, started):
     """A preview that has shown every page in other themes before."""
     made = Preview(cache)
     made.link.set_theme(lambda: a_theme(PINK, GREEN))
@@ -53,28 +80,17 @@ def edited(cache):
     made.end()
 
 
-@pytest.mark.parametrize("theme, ratio, backdrop", [
-    (lambda: a_theme((60, 40, 90), (30, 50, 40)), 1.0, "bright"), (a_light_theme, 1.5, "dark")], ids=["dark", "light"])
-def test_an_edited_stage_is_what_a_start_with_that_theme_draws(edited, cache, theme, ratio, backdrop):
-    size = (round(1100 * ratio), round(620 * ratio))
-    fresh = Preview(cache)
-    try:
-        fresh.link.set_theme(theme)
-        edited.restyle(theme())
-        differ = {}
-        for view, page in PAGES:
-            pictures = [each.stage(view, page, size=size, dpr=ratio, backdrop=backdrop).image for each in (fresh, edited)]
-            differ[view, page] = apart(*pictures)
-        assert not {where: share for where, share in differ.items() if share > 0.0}
-        # And a half that was left behind is seen: each view is drawn with its own.
-        for (view, page), half in product((("settings", "general"), ("cards", "everyday")), ("settings", "widgets")):
-            stale = {**theme(), half: a_theme(PINK, GREEN)[half]}
-            edited.restyle(stale)
-            now = edited.stage(view, page, size=size, dpr=ratio, backdrop=backdrop).image
-            right = fresh.stage(view, page, size=size, dpr=ratio, backdrop=backdrop).image
-            assert (apart(now, right) > 0.02) == (half == ("settings" if view == "settings" else "widgets")), (view, half)
-    finally:
-        fresh.end()
+@pytest.mark.parametrize("look", LOOKS)
+def test_an_edited_stage_is_what_a_start_with_that_theme_draws(edited, started, look):
+    theme = LOOKS[look][0]
+    edited.restyle(theme())
+    differ = {where: apart(started[look, *where], stage(edited, look, *where)) for where in PAGES}
+    assert not {where: share for where, share in differ.items() if share > 0.0}
+    # And a half that was left behind is seen: each view is drawn with its own.
+    for (view, page), half in product((("settings", "general"), ("cards", "everyday")), ("settings", "widgets")):
+        edited.restyle({**theme(), half: a_theme(PINK, GREEN)[half]})
+        share = apart(stage(edited, look, view, page), started[look, view, page])
+        assert (share > 0.02) == (half == ("settings" if view == "settings" else "widgets")), (view, half)
 
 
 def test_the_settings_window_is_what_the_product_opens_with_that_theme_chosen(edited, tmp_path):
