@@ -37,7 +37,7 @@ do.
   - [A decoder, from the file to its tests](#a-decoder-from-the-file-to-its-tests)
   - [Sound and devices](#sound-and-devices)
   - [Traps](#traps)
-  - [Monkey's Audio: judged, not written](#monkeys-audio-judged-not-written)
+  - [Monkey's Audio: how it is built](#monkeys-audio-how-it-is-built)
   - [The equalizer's beginnings](#the-equalizers-beginnings)
 - [Where a wall could still stand](#where-a-wall-could-still-stand)
 - [Owed on a real device](#owed-on-a-real-device)
@@ -57,7 +57,7 @@ the containers and codecs of the table below, HE-AAC excepted, what a running st
 maps and dither), [ReplayGain](#loudness), [gapless joins and fades](#from-one-track-to-the-next), the
 [limiter](#the-limiter), and the outputs of Windows and Linux: everything they decide is proven on devices that are only
 pretended, and [no real one has been opened](#owed-on-a-real-device). To listen to it there is a
-[small test player](#11-both-systems), `tools/smp_player.py`. Still to come: Monkey's Audio, the equalizer, the ring and
+[small test player](#11-both-systems), `tools/smp_player.py`. Still to come: the equalizer, the ring and
 the event that wakes Python. Whoever builds one of them begins at [For the next builder](#14-for-the-next-builder).
 
 ## The path of a sample
@@ -103,7 +103,8 @@ Reading a file's structure and unpacking its sound are two jobs with two small C
 | `skip(reach)` | Behind a damaged place: the next packet that looks whole, and where in the song it belongs |
 
 **Codecs** only turn packets into samples, one folder each in `native/audio/src/codecs/<format>/`: `open(setup)`,
-`decode(packet, block)`, `reset()`, and how much run-up they need. They never see a file.
+`decode(packet, block)`, `reset()`, and how much run-up they need. They never see a file. Where a
+packet takes long, `prepare(packet, block)` does it in small parts ([Monkey's Audio](#monkeys-audio-how-it-is-built)).
 
 **One track class joins the two** and is the only place that counts frames: it drops delay, run-up and padding, so
 `read` always continues exactly and `seek(frame)` gives exactly that frame of the finished sound, never "near it".
@@ -117,6 +118,7 @@ Reading a file's structure and unpacking its sound are two jobs with two small C
 | MP3 frames, with the index of all frames | minimp3's frame decoder | nothing. Its file and seek layer is not taken |
 | AAC frames (ADTS), by the reader of MP3's frames | [our own AAC decoder](#aac-a-decoder-of-our-own) | nothing |
 | MP4 | our own ALAC decoder, our own AAC decoder | nothing |
+| Monkey's Audio (APE), by its table of places | [our own decoder](#monkeys-audio-how-it-is-built) | nothing |
 | WavPack blocks | WavPack's library | it insists on the block's own header and on reading a file. It gets a file that never ends, in which the wanted packet comes next, made of whole blocks we found and checked |
 
 - **ALAC is unpacked by us** because Apple's reference decoder believes every length in its input. Apple's encoder makes
@@ -144,10 +146,11 @@ Reading a file's structure and unpacking its sound are two jobs with two small C
 | MP4 | The length of the last packet comes from the packet itself, or from the file's table where that says less. What an edit list leaves out at the beginning and at the end is left out; new versions of FFmpeg tell the true end only there. Its units are coarse, so an end that differs from the table's by less than one unit is not believed: it would cost a lossless song its last frames. For AAC iTunes' note (`iTunSMPB`) tells the encoder's delay and the exact length, and wins over the edit list |
 | AAC in a file of its own | Nothing tells the encoder's delay, so all that is there is played. FAAC's files are the exception, in MP4 too: that encoder writes its name into the first packet, and its delay is one packet. It is read through once for its length |
 | WavPack | A lossy file with a correction file beside it plays as the lossy one |
+| Monkey's Audio | Its packets last from 1.7 to 27 seconds, and nothing of a packet is heard before its checksum is known to be right. Everything from version 3.93 on plays, up to 32 channels, 32 bit and floats |
 
 **Refused for now, each with a plain sentence:** MPEG layers I and II, Opus for ambisonics, MP4 made of pieces for
-streaming, ALAC in CAF files, WavPack with one bit sound (DSD), Monkey's Audio until [its
-decoder](#monkeys-audio-judged-not-written) is written, songs locked by their shop, AAC of other profiles than LC, with
+streaming, ALAC in CAF files, WavPack with one bit sound (DSD), Monkey's Audio of
+versions before 3.93, songs locked by their shop, AAC of other profiles than LC, with
 packets of 960 frames or with coupled channels, HE-AAC until the last step. **WMA is dropped** (operator, 23 Dec): it is
 refused by its name.
 
@@ -161,7 +164,8 @@ Every format skips the damaged place, counts it and plays on (the lead's rule, 2
 - **No click.** The sound fades out over the 10 ms before a gap and in over the 10 ms behind it. It fades out in the
   same way where a file breaks off. That is why the track holds its last 10 ms back until it knows what follows.
 - **A limit.** If no good sound comes for five seconds of the song's own time, or the rest of the file is damaged, the
-  song ends there with its reason. Noise never "plays" as minutes of silence.
+  song ends there with its reason. Noise never "plays" as minutes of silence. **A single damaged packet never ends
+  a song** (the lead, 23 Dec): where packets are long, the limit is one of them and a second.
 - **Told.** Every gap is in the state with its frame, its length and whether that length is exact, about four seconds
   before it is heard. The player writes one line a song into the log.
 
@@ -170,6 +174,7 @@ Every format skips the damaged place, counts it and plays on (the lead's rule, 2
 | FLAC | every frame carries its number |
 | WavPack | every block carries its place. If the first one is damaged, the next one describes the sound |
 | Ogg (Opus, Vorbis, FLAC) | the next good page says where the sound stands. Not exact only when that is the last page, which may hold more than it counts. Damage in the comments or a cover picture costs nothing |
+| Monkey's Audio | every packet but the last is equally long, and each has a checksum of its finished sound. A wrong place in the table costs that one packet |
 | MP4 | its table says it. A wrong place in the table costs that one packet. In AAC every packet leans on the one before it, so the packet behind a lost one is silent too |
 | AAC in a file of its own | the frame's header says it. Not exact when the header itself is damaged |
 | MP3 | at a constant rate the size of the hole says it, otherwise the encoder's notes. Not exact when several places of a file with a variable rate are damaged and more frames than places are missing, or when it has no notes. Behind a hole the next frames may lean on the lost one and stay silent too, more of them the lower the bit rate |
@@ -227,6 +232,7 @@ the container passes it on, and only the host decides whether the mixer uses it 
 | Vorbis | none beyond the packets | ReplayGain tags |
 | FLAC | none | ReplayGain tags |
 | WavPack | the scale of float samples | ReplayGain in APE tags |
+| Monkey's Audio | none | ReplayGain in APE tags |
 | WAV, AIFF | none. Float samples above full scale stay as they are | ReplayGain in an ID3 chunk, a broadcast header's loudness |
 
 ## 3. Sample formats
@@ -505,7 +511,7 @@ The user has one of two wishes: "follow the system" or "this device".
 | Failure | What happens |
 | --- | --- |
 | A place in a file is damaged | [silence of its length, faded on both sides](#damage-inside-a-song), told in the state, and the song goes on |
-| A file cannot be opened, is cut off, or gives nothing for five seconds | this track ends with its reason, what was good is played, the next one follows. No join is lost |
+| A file cannot be opened, is cut off, or gives nothing for five seconds ([longer where packets are](#damage-inside-a-song)) | this track ends with its reason, what was good is played, the next one follows. No join is lost |
 | A decoder or disk is too slow | counted in frames. The last 10 ms fade out, the track waits and goes on where it stopped, nothing is skipped |
 | The render thread came too late for the device | counted apart, because the cause is another one. Nothing is skipped, and the clock finds back to the ear |
 | No device, or the system's sound service is stopped | paused, place kept. The state says which of the two before anybody presses Play |
@@ -614,11 +620,12 @@ The user has one of two wishes: "follow the system" or "this device".
   in small ways, one sample among them, by FFmpeg alone. Where the original is known, that alone must do as well.
 - **"We should have each format"** (operator, 23 Dec): on top of the computed signals, every format gets a varied set
   from several independent encoders and their old versions, made by us from music-like sound that we compute or that is
-  clearly CC0. AAC and ALAC also come from Apple's encoder, which a GitHub macOS runner has
-  (`afconvert`; standard runners are free for a public repository). Those files are kept in
-  `native/audio/tests/apple`, because the build's own runners cannot make them. Published conformance and torture sets
-  are not downloaded before the operator has said yes to one list of them. The operator's own songs are used on this
-  machine only, never pushed and never on a runner.
+  clearly CC0. AAC and ALAC also come from Apple's encoder, which a GitHub macOS runner has (`afconvert`; standard
+  runners are free for a public repository). Those files are kept in `native/audio/tests/apple`, because the build's own
+  runners cannot make them. Published conformance and torture sets are not downloaded before the operator has said yes
+  to one list of them. FFmpeg's test files of Monkey's Audio have that yes (23 Dec): GitHub's machines fetch them for
+  the judge and keep nothing of them. The operator's own songs are used on this machine only, never pushed and never on
+  a runner.
 - **Each check has a control** that fails when the code it guards is taken out: `native/audio/controls.json` names a
   piece of code and a test. The Linux build takes each piece out of a copy of the sources, compiles it again, and the
   named test must fail.
@@ -630,7 +637,7 @@ How far two correct decoders may be apart, full scale being 1 (one step of 16 bi
 
 | Format | Mean, furthest | Where the figure is from | Measured |
 | --- | --- | --- | --- |
-| WAV, AIFF, FLAC, ALAC, WavPack | nothing | lossless | nothing |
+| WAV, AIFF, FLAC, ALAC, WavPack, Monkey's Audio | nothing | lossless | nothing |
 | MP3 | 0.0000088, 0.000061 | ISO 11172-4, a decoder of full accuracy | 0.00000013, 0.0000029 |
 | Vorbis | 0.00000012, 0.00000095 | nobody publishes one; rounding of 32 bit floats, one and eight steps of 24 bit sound | 0.000000035, 0.00000039 |
 | Opus | as Vorbis | the same reasoning, against FFmpeg's libopus decoder, another version than ours | 0.00000002, 0.00000036 |
@@ -717,8 +724,8 @@ decided, so nobody starts over:
 
 ## 14. For the next builder
 
-Written at the change of builders on 23 December 2026. Monkey's Audio, the equalizer, the ring and Python's wake-up are
-tasks of their own, each with a builder of its own.
+Written at the change of builders on 23 December 2026. The equalizer, the ring and Python's wake-up are tasks of their
+own, each with a builder of its own.
 
 ### A decoder, from the file to its tests
 
@@ -729,8 +736,8 @@ tasks of their own, each with a builder of its own.
 | 3. The codec | a folder in `src/codecs/`, its maker in `makeCodec` of `src/track.cpp`. Delay, run-up, padding, gaps and fades are the track's work, never the codec's |
 | 4. Outside code | pinned in `libraries.json` with its hash and that of its licence; `"ships": false` if only the tests use it. Its headers stay in the codec's folder (`LIBRARY_HEADERS` in `tests/test_audio_module_build.py`) |
 | 5. The build | the new files in `CMakeLists.txt`; libraries of the tests beside `alac` and `lame` there |
-| 6. Its own tests | `tests/<format>_test.cpp`; `alac_test.cpp` and `wavpack_test.cpp` are the pattern. An encoder makes the file from `makeSound`, then `proveExact` (every sample, the length, forty jumps), `proveGaps`, `proveDamage`, `proveCuts`, `proveLimit` and `survive` from `tests/support.h`. `AddFileKind` puts the format into every test that holds for all of them |
-| 7. The second judge | a file per encoder and kind in `judge_files.py`: `"same"` (as FFmpeg and as the original), `"like"` (as FFmpeg, the original is not known) or a lossy format with its figure in `TOLERANCES`. `judge.py` unpacks each with the core and with FFmpeg and first proves that it would notice a spoiled one |
+| 6. Its own tests | `tests/<format>_test.cpp`; `alac_test.cpp` and `wavpack_test.cpp` are the pattern. An encoder makes the file from `makeSound`, then `proveExact` (every sample, the length, forty jumps), `proveGaps`, `proveDamage`, `proveCuts`, `proveLimit` and `survive` from `tests/support.h`. `AddFileKind` puts the format into every test that holds for all of them; how many there are stands in `join_test.cpp` |
+| 7. The second judge | a file per encoder and kind in `judge_files.py`: `"same"` (as FFmpeg and as the original), `"like"` (as FFmpeg, the original is not known), `"cut"` (as FFmpeg up to where the file breaks off) or a lossy format with its figure in `TOLERANCES`. Files of others are pinned in `tests/outside.json`. `judge.py` unpacks each with the core and with FFmpeg and first proves that it would notice a spoiled one |
 | 8. Controls | one in `controls.json` for each piece whose loss should be noticed: the code word for word, once in its file, and the test that must fail |
 | 9. The pages | the tables in [2](#2-the-decoder-interface) and [12](#12-proof-and-licences), the format table on [page 03](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#who-does-what-ours-and-the-guest) |
 
@@ -749,7 +756,8 @@ control whose code is not there. What Python calls or reads decides `SRPSS_AUDIO
 - **The one road to a device** is the listener's own press on Play in `tools/smp_player.py`
   ([11](#11-both-systems)). Its module is the only one that has it. Nobody but the operator starts that tool without
   `--memory`. `tests/test_smp_no_sound_here.py` holds all of it and reads the sources as text.
-- **Published test files** wait for the operator's yes to one list of them. Heavy output goes to D:.
+- **Published test files** wait for the operator's yes to one list of them; Monkey's Audio's have it. Heavy output goes
+  to D:.
 
 ### Traps
 
@@ -767,52 +775,84 @@ control whose code is not there. What Python calls or reads decides `SRPSS_AUDIO
 - **Until the new modules have landed,** `tests/test_smp_gate.py` fails here after a change of the ABI: the installed
   ones are older.
 
-### Monkey's Audio: judged, not written
+### Monkey's Audio: how it is built
 
-**A decoder of our own, the SDK in the tests** as encoder and second opinion. The SDK starts threads of its own even
-when told to use one, reads files through classes of its own, is 200 KB of code, and memory overruns in it were mended
-only lately. Ours needs about 350 lines and a container. Versions below 3950 use other arithmetic: refuse them with a
-plain sentence until there are files to prove them with.
+**A decoder of our own `[~]`; the SDK is encoder and second opinion in the tests.** The SDK starts threads of its own
+even when told to use one, reads files through classes of its own, is 200 KB of code, and memory overruns in it were
+mended only lately. Its arithmetic was read there; no line of it was taken.
 
-- **The SDK:** `https://monkeysaudio.com/files/MAC_1372_SDK.zip`, 1,754,218 bytes, sha256
-  `7a26ff8e54c402a71111373df125bd4cdf0a9aec55bae3dbebe593740d28760c`, BSD-3-Clause (`License.txt`, read on the runner).
-  It is a ZIP without a top folder; commit `bbbe63663` has the few lines of `libraries.py` for that. Its CMake file is
-  for GCC and makes a static library with `BUILD_SHARED=OFF` and `BUILD_UTIL=OFF`; with Visual Studio a list of sources
-  of our own is simpler, as for ALAC.
-- **Files that may be used now:** those the SDK makes on the runner from our computed sound: every level, 8, 16, 24 and
-  32 bit, one to many channels, always version 3990.
-- **Files that need the operator's yes:** FFmpeg's own samples in `fate-suite/lossless-audio`: `luckynight-mac380` to
-  `mac394b1` (versions 3800 to 3940), `luckynight-partial` (3990), `24bit-interim-*` and `sine-24bit-*`. Nobody has read
-  their licence yet, and some are songs, so they never go into Git. Without them the interim files below cannot be
-  proven.
-- **FFmpeg judges** up to two channels at 8, 16 and 24 bit. It has no encoder for the format, so `judge.py` needs the
-  SDK's files. Above that the original and the SDK judge.
-
-| Part | What is known |
+| Part | Where |
 | --- | --- |
-| File | `MAC ` or `MACF`, version (u16). From 3980: a descriptor of 52 bytes (id, version, two spare, then u32: descriptor, header, seek table, WAV header, sound low, sound high, tail; MD5), a header of 24 (u16 level, u16 flags, u32 blocks per frame, blocks of the last frame, frames, u16 bits, u16 channels, u32 rate). Both may be longer than that. Then the seek table and the WAV header (absent with flag 32) |
-| Older header | id, version, level, flags, channels (u16), rate, WAV header, tail, frames, last frame's blocks (u32); flag 4: a u32 more; flag 16: u32 length of the seek table; the WAV header stands before the table. 73,728 x 4 blocks a frame from 3950. Bits: flag 1 is 8, flag 8 is 24, else 16 |
-| Flags | 1: 8 bit, 2: checksums, 4: peak, 8: 24 bit, 16: length of the seek table, 32: no WAV header, 512: big endian, 2048: 8 bit with sign, 4096: float |
-| Seek table | u32 places in the file; one smaller than the one before means 4 GB more |
-| Frame | 73,728 blocks, at level 4000 four times and at 5000 sixteen times as many, but the header says it. Words of 32 bits, low byte first, read from the highest bit. A frame begins at its place, which need not be a word's: the words are counted from the first frame's place. One frame leans on nothing before it, so it is one packet without run-up |
-| Frame's head | u32 checksum; if its top bit is set, a u32 follows: 1 left silent (or mono), 2 right silent, both: nothing follows, 4 both alike. The checksum is the usual CRC-32 of the sound's bytes, shifted right by one. Then to the next byte, one byte skipped, then the range coder |
-| Range coder | begin: buffer = byte, low = buffer >> 1, range = 128. While range <= 2^23: buffer = buffer << 8 or byte, low = low << 8 or (buffer >> 1 and 255), range <<= 8 |
-| Numbers | per channel ksum = 16384. pivot = max(ksum / 32, 1). A symbol of 16 bits from a table of 64; symbol 63: 32 bits in two halves follow instead, and if they are 1, the pivot becomes 32768 and the symbol is read again. Then the rest below the pivot, from 65536 on in two steps (pivot >> n) + 1 and 2^n with n = its bits - 16. value = rest + symbol x pivot; ksum += (value + 1) / 2 - ((ksum + 16) >> 5); odd is (value >> 1) + 1, even is -(value >> 1). Before 3990 it is an adaptive Rice code with another table |
-| Long filters | by level (length, shift): 1000 none; 2000 (16, 11); 3000 (64, 11); 4000 (256, 13), (32, 10); 5000 (1280, 15), (256, 13), (16, 11); undone from last to first. 32 bit files use wider numbers |
-| Short filters | a first order filter 31/32 on either side of a predictor of 4 taps over the channel itself (start 360, 317, -109, 98) and 5 over the other one, sum >> 10. Second channel first |
-| Pairs | first = X - Y / 2, second = first + Y. More than two channels: the pairs are front, side and back, centre and subwoofer stand alone. 32 bit is paired in stereo only |
-| Interim | 24 bit files made between November 2019 and August 2022 may need 64 bit sums in the predictor. Nothing marks them but the checksum: unpack once more that way if it fails, and stay with it |
+| The file, its table and its words | `containers/ape_file.cpp`. The sound is written in words of four bytes, back to front, counted from the first packet on, and a packet may begin inside a word. It is handed on in the order it was made in |
+| The range coder and the numbers | `codecs/ape/ape_numbers.h` |
+| The long filters, by level: none, 16, 64, 32 and 256, 16 and 256 and 1280 taps | `ape_filter.*`, in SSE2, which every 64 bit processor has |
+| The short predictor and the leaking sum | `ape_predictor.h` |
+| Packets in slices of 2048 frames, pairs, checksum, sample formats | `ape_codec.cpp` |
+| The tests: the SDK; an encoder of our own for what the SDK no longer writes; outside files, pinned by hash | `tests/ape_sdk.cpp`; `ape_pack.cpp`; `outside.json`; all of it used by `ape_test.cpp` and the judge |
 
-- **Read the arithmetic in the SDK itself** (`UnBitArray`, `NewPredictor`, `NNFilter`, `Prepare`): the table names the
-  parts, the wraps and widths are decided there. A readable copy of version 12.13 is
-  `github.com/sbooth/CXXMonkeysAudio`.
-- **Plan:** one frame is one packet and one block, unpacked and checked before any of it is heard. So damage becomes
-  silence of exactly a frame's length. A frame is 1.7 seconds long at 44.1 kHz, but 6.7 at level 4000 and 27 at 5000, so
-  the limit of five seconds would end such a song at one damaged frame. **Decided (lead, 23 Dec):** a song never ends
-  because of a single damaged frame, whatever its length; its limit is five seconds or one frame and a second, whichever
-  is longer. Two damaged frames in a row at level 4000 or 5000 end it with its reason. The long filters need SSE2, or
-  such a frame comes too late.
-- **To check in 13.72:** seven channels (older versions lose the last one), and which files begin with `MACF`.
+**What the files do not say, and what else surprises:**
+
+- **24 bit sound of 2019 to 2022** ("interim") was computed with wider sums in both kinds of filters, and nothing marks
+  it. A 24 bit packet whose checksum fails is unpacked once more the other way; the way that was right last is tried
+  first. So a damaged packet of 24 bit sound costs twice the time. The FFmpeg we pin gets such mono files wrong; the
+  values its project has published since then are the judge.
+- **Every version from 3.99 to today writes 3990.** Before 3.99 the numbers are packed in another way and the encoders
+  left out up to four last bytes of a packet that decide nothing. Before 3.98 the long filters learn in other steps and
+  the head of the file is another one, which does not say how long the sound is. Before 3.95 the two channels know
+  nothing of each other.
+- **Pairs among many channels** are front, back and side speakers, in 16 and 24 bit only, and none at all in five
+  channels. Two channels are a pair at every depth.
+- **Floats** are stored as whole numbers of the same order, so they come back bit for bit, "no number" included.
+- **The likeliest number still takes 1.74 bits,** so a packet that promises more frames than it has room for is refused
+  before memory is taken for it.
+- **Behind 4 GB** the places in the table begin again from 0.
+- **A place in the table is believed** when it stands between its neighbours' and a packet can begin there: behind the
+  checksum stands a byte that is always 0. Otherwise the packet before it reaches to the one behind. So a wrong place
+  costs one packet, never its neighbour, and never plays another packet's sound.
+
+**No sound before its checksum is known** (decided at this step). A packet's checksum is that of all its sound, so its
+first sample is only proven by its last one. Playing early and telling a mismatch afterwards was weighed and dropped:
+
+- A damaged packet is loud noise from the damaged place on, not a small fault. It would be in the listener's ears before
+  anything could be told.
+- The worst jump, to the end of a packet, would cost the same: everything before it has to be unpacked anyway.
+
+**What a jump costs** is one packet at the most. On one core of GitHub's machines, the slower of Windows and
+Linux, stereo at 44.1 kHz:
+
+| Level | A packet | 16 bit: times real time, the worst jump | 24 bit | 32 bit |
+| --- | --- | --- | --- | --- |
+| 1000 Fast, 2000 Normal | 1.7 s | 202, 8 ms | 175, 10 ms | 165, 10 ms |
+| 3000 High | 1.7 s | 193, 9 ms | 170, 10 ms | 123, 14 ms |
+| 4000 Extra High | 6.7 s | 130, 51 ms | 116, 58 ms | 70, 96 ms |
+| 5000 Insane | 26.7 s | 62, 0.43 s | 57, 0.47 s | 20, 1.4 s |
+
+- **While it lasts** the old sound goes on for the half second that is mixed already. If that is not enough, it fades,
+  and the state says so: a segment with rate 0, and `stalls`. A player shows the new place at once and, from there on,
+  that it is loading. A processor four times slower than that machine needs about 1.7 seconds for the worst jump in a CD
+  song packed as "Insane"; all lower levels stay within the half second.
+- **A jump inside the packet that is there costs nothing:** the track keeps the last long packet whole (27 s of CD sound
+  are 5 MB). That is most of what a hand at the position bar does in an Insane file.
+- **Playing on never waits:** the next packet is unpacked in a quiet moment while the one before it is heard.
+- **A newer jump or the end does not wait** for the packet that is being unpacked: the decoder's thread looks up after
+  each slice, a few milliseconds.
+- **If it ever bothers anybody,** the best answer is in the deck and not in the decoder: on a jump it could keep its
+  four seconds of old sound until the new place is there, which would hide slow disks too. Behind that: the long filters
+  of the two channels know nothing of each other and could run on two threads, and AVX2, chosen while running, would
+  save perhaps a third.
+
+**In the track** three things came with this format, for every one that sets `Contents::longest`: `prepare`, the kept
+packet, and the limit of one packet and a second. `Packet::cut` says that the file ends inside this packet, so a file
+that breaks off is told as cut short and not as damaged. Nothing that Python calls or reads has changed, so the ABI
+stays at 7; `codec` in the state may now say `"ape"`.
+
+**Without a control:** that the deck looks up between two slices (`Deck::unpack`). A test for it would have to measure
+time. That a packet is unpacked in slices, and that a begun one survives a jump, has its controls in the track.
+
+**Left out:** versions before 3.93. They are refused in plain words. They would need two older ways of packing numbers,
+three older predictors, two older long filters, a table of bits beside the table of places and other rules for the
+checksum: about 400 lines. No encoder can prove them, only FFmpeg on the ten outside files of versions 3800 to 3920,
+which stand in the judge's table already (`"old_ape"`).
 
 ### The equalizer's beginnings
 

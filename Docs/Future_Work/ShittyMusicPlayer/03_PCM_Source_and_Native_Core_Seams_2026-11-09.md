@@ -135,12 +135,12 @@ stands on belongs to FFmpeg, AAC included, and FFmpeg's place is in the tests.
 | Ogg Vorbis | libvorbis with libogg's bit reader, own Ogg reader | BSD-3-Clause | 23 Dec, both texts |
 | ALAC | own, and an own reader for the M4A file around it. Apple's reference believes every length in its input; its encoder makes the test files | ours (Apple's in the tests: Apache-2.0) | 23 Dec |
 | WavPack | its own library | BSD-3-Clause | 23 Dec; take only the library's files |
-| APE | own, not written yet ([what is known](06_Audio_Core_Design.md#monkeys-audio-judged-not-written)). The SDK starts threads and reads files by itself; it makes the test files | ours (SDK 13.72 in the tests: BSD-3-Clause) | 23 Dec |
+| APE | own ([how](06_Audio_Core_Design.md#monkeys-audio-how-it-is-built)), from version 3.93 on. The SDK starts threads and reads files by itself; it makes the test files | ours (SDK 13.72 in the tests: BSD-3-Clause) | 23 Dec |
 | AAC-LC | own, after the open formats ([how](06_Audio_Core_Design.md#aac-a-decoder-of-our-own)) | ours | - |
 | HE-AAC (v1 and v2) | own, as the last format; refused with a reason until then | open: its patents and the terms of 3GPP's reference are read at that step | - |
 | WMA | none: dropped by the operator, refused with a reason | - | 23 Dec |
 
-Built `[~]`: all of them but APE and HE-AAC. What is left of a format's rarer kinds and is refused stands [on page
+Built `[~]`: all of them but HE-AAC. What is left of a format's rarer kinds and is refused stands [on page
 06](06_Audio_Core_Design.md#what-each-format-does-at-its-edges).
 
 - **Everything ships inside the app** (operator, 23 Dec: "I don't want us requiring user dependencies and so on"). The
