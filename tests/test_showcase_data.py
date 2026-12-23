@@ -405,25 +405,29 @@ def test_a_run_reaches_this_machine_only():
     assert guard.attempts == {"93.184.216.34": 1, "8.8.8.8": 1, "example.invalid": 2}
 
 
-def test_an_achievement_card_gets_a_game_whose_name_it_can_show(appdata, tmp_path):
-    """A name that is cut off in the card's title comes last, whatever is known or unlocked of the game."""
+@pytest.mark.parametrize("last, days, named, why", (
+    ("A Tale of Seven Lighthouses: Complete Edition", (9, 30), True, "its name is cut off in the card's title"),
+    ("Tide Clerk", (30, 9), False, "no game was played before it, so the card would say that there is none")))
+def test_a_game_the_achievement_card_cannot_show_whole_comes_last(appdata, tmp_path, last, days, named, why):
+    """Whatever is known or unlocked of it."""
     steam = _steam(appdata)
-    long, short = "A Tale of Seven Lighthouses: Complete Edition", "Moth Season"
+    better = "Moth Season"
     _write(steam / "achievement_pulse_owned_games.json", {"fetched_at": NOW - DAY, "payload": {"response": {"games": [
-        {"appid": app, "name": name, "playtime_forever": 90} for app, name in ((10, long), (11, short))]}}})
+        {"appid": app, "name": name, "playtime_forever": 90} for app, name in ((10, last), (11, better))]}}})
     for name in ("recent_games", "history"):
         _write(steam / f"achievement_pulse_{name}.json", {"fetched_at": NOW - DAY, "payload": {}})
-    for app, unlocked in ((10, 9), (11, 2)):
+    for app, unlocked, ago in ((10, 9, days[0]), (11, 2, days[1])):
         _write(steam / f"achievement_pulse_achievements_{app}.json", {"fetched_at": NOW - DAY, "payload": {"playerstats": {
-            "achievements": [{"apiname": f"a{row}", "achieved": int(row < unlocked), "unlocktime": int(NOW - 9 * DAY)}
+            "achievements": [{"apiname": f"a{row}", "achieved": int(row < unlocked), "unlocktime": int(NOW - ago * DAY)}
                              for row in range(10)]}}})
         _cover(steam, app)
-    _write(steam / "achievement_pulse_schema_10.json", {"fetched_at": NOW, "payload": {}})
+    if named:
+        _write(steam / "achievement_pulse_schema_10.json", {"fetched_at": NOW, "payload": {}})
     target, _report = _built(appdata, tmp_path)
 
     names = [next(record["payload"]["response"]["games"][0]["name"] for path, record in files.items()
                   if path.endswith("recent_games.json")) for files, _own in showcase_data.achievement_games(target, 2)]
-    assert names == [short, long]
+    assert names == [better, last], why
 
 
 def test_the_invented_mail_is_shown_whole_at_the_cards_own_word_limits():

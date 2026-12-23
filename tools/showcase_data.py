@@ -63,8 +63,8 @@ FEED_SPAN_S = 9 * 3600.0
 REDDIT_SPAN_S = 14 * 3600.0
 #: Steam's content descriptors for adults-only and frequent nudity: not for a public picture.
 ADULTS_ONLY = {3, 4}
-#: The longest name of a game the achievement card shows whole beside its cover, also where the cover was moved.
-TITLE_LETTERS = 18
+#: The longest name of a game the achievement card shows whole beside its cover in the operator's narrowest title lane.
+TITLE_LETTERS = 27
 #: How old a box's mails are, and how many of the newest are unread.
 MAIL_AGES_MIN = (6, 23, 48, 95, 160, 230, 340, 505, 720, 1010)
 MAIL_UNREAD = 6
@@ -285,7 +285,7 @@ def achievement_games(data_root: Path, parts: int) -> list[tuple[dict[str, dict]
     Only games with a cover in the copy that are not marked adults only and hold an unlocked achievement: first those
     whose name the card can show whole, of them the ones whose achievements' names are known, so that there is something
     to list, then those most is unlocked of. The game "previously" played is the one before it by date, as the card
-    finds it. Where the names are not known (Steam gives them only while the card shows that game) the card's list of
+    finds it; the oldest has none, so it comes after its equals. Where the names are not known (Steam gives them only while the card shows that game) the card's list of
     them stays away. Empty without any."""
     from core.steam.assets import find_cached_steam_app_artwork
 
@@ -314,7 +314,9 @@ def achievement_games(data_root: Path, parts: int) -> list[tuple[dict[str, dict]
                               "last": max(when), "playtime": int(game.get("playtime_forever") or 0)})
         if not found:
             continue
-        order = sorted(found, key=lambda game: (len(game["name"]) > TITLE_LETTERS, not game["named"], -game["part"]))
+        first = min(game["last"] for game in found)
+        order = sorted(found, key=lambda game: (len(game["name"]) > TITLE_LETTERS, not game["named"],
+                                                game["last"] == first, -game["part"]))
         dealt = []
         for part in range(parts):
             game = order[part % len(order)]

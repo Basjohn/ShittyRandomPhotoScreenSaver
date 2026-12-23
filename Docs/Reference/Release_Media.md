@@ -148,11 +148,12 @@ in the published ones: more of them cost the width at which the cards can be rea
 - **System Stats shows a calm example**, not the load of the machine making the show. The time zone under the day is
   off: it says where the operator lives.
 - **No two slides tell the same.** Achievement Pulse shows another of the operator's games on every slide: one with a
-  cover and an unlocked achievement, first those whose name fits the card's title and whose achievements' names are on
-  disk, so that there is something to list. Steam gives those names only while the card shows that game; where they are
-  missing the list stays away. The
-  forgotten-games card draws again by its own rules, Friend Pulse shows other friends. They are real, with their
-  avatars; those who are online come first, and someone Steam calls away or asleep at the machine counts as online.
+  cover and an unlocked achievement, first those whose name fits the card's title (`TITLE_LETTERS`), of these the ones
+  whose achievements' names are on disk, so that there is something to list, then by how much is unlocked; the oldest,
+  with no game before it to name, comes after its equals. Steam gives those names only while the card shows that game;
+  where they are missing the list stays away. The forgotten-games card draws again by its own rules, Friend Pulse shows
+  other friends. They are real, with their avatars; those who are online come first, and someone Steam calls away or
+  asleep at the machine counts as online.
 - **The data is real, from copies** (`tools/showcase_data.py`). Copied is only what its list names: feeds and their
   pictures, Reddit posts, weather, the Steam cards' records and pictures. Credentials, keys and tokens are refused by
   name and by content, and mail is never opened: the mail card shows invented mail (`tools/showcase_authored.json`). In

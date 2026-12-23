@@ -297,8 +297,7 @@ def test_a_show_gives_no_mode_more_than_two_slides_while_another_has_one_left(li
 
 
 def test_a_show_does_not_start_the_profiles_own_visualizer(tmp_path):
-    """It would run for a second, and the first slide's reload waits for its shaders: Concrete Rain's, cold, outlast the
-    time the app allows a reload, and the whole run ends without a slide."""
+    """It would run for a second only, and five runs that began in Concrete Rain ended at the first slide's reload."""
     arguments = core._run_arguments(tmp_path / "plan.json", tmp_path, tmp_path / "run", 60.0, tmp_path)
     assert "--setting=widgets.spotify_visualizer.enabled=false" in arguments
 

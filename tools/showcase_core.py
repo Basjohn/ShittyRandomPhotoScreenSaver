@@ -1165,9 +1165,9 @@ def _run_arguments(plan_file: Path, data: Path, run: Path, seconds: float, wallp
     settings = {"sources.folders": [str(wallpapers)], "sources.rss_feeds": [], "sources.wallpaper_pools.enabled": False,
                 "accessibility.pause.auto_enabled": False, "accessibility.pause.auto_idle_enabled": False,
                 "accessibility.pause.auto_display_enabled": False,
-                # The first slide brings its own Visualizer. The profile's would only start for a second, and a window
-                # that ends while a heavy mode's shaders are still being made waits for them (Concrete Rain, cold: 19 s,
-                # longer than the app allows its reload, which then ends the run).
+                # The first slide brings its own Visualizer; the profile's would start for one second only. On 23 Dec five
+                # runs of five that began in Concrete Rain ended there: the first window took 19 s to go, longer than
+                # the app allows a reload. Two later ones did not, and the cause is not known (Docs/Tasks/Watchlist.md).
                 "widgets.spotify_visualizer.enabled": False}
     return ["--private-desktop", "--display", str(DISPLAY), "--entry", "dashboard", "--seconds", f"{seconds:g}",
             # Recorded music from the first moment on, so no sound device is ever opened; each slide then brings its own.
