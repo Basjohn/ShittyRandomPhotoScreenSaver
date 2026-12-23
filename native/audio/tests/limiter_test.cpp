@@ -85,9 +85,7 @@ TEST(nothing_passes_full_scale_and_only_what_is_near_it_is_changed)
             const Limited got = limited(sound, channels, rate);
             CHECK(got.sound.size() == sound.size());
             CHECK(highestOf(got.sound) <= 1.0);
-            int64_t first = 0;
-            while (first < part || !got.changed[size_t(first)])
-                CHECK(!got.changed[size_t(first++)]);
+            const int64_t first = std::find(got.changed.begin(), got.changed.end(), uint8_t(1)) - got.changed.begin();
             CHECK(first >= part + 17 - Limiter(rate, channels).ahead() && first <= part + 17);
             for (size_t i = 0; i < got.changed.size(); ++i) {
                 double level = -1.0;

@@ -3,6 +3,7 @@ importer, behind the gate, is refused where it must be, and plays a computed sou
 opens no device and makes no sound.
 
     python native/audio/check.py --smp --module-dir DIR --json FILE
+    python native/audio/check.py --smp --module-dir DIR --json FILE --module _srpss_audio_listener     (the test player's)
 
 Exit 0 when every check passes. The build's manifest is written from the JSON (``tools/audio_module_build.py``).
 """
@@ -13,8 +14,10 @@ import array
 import hashlib
 import json
 import math
+import os
 import struct
 import sys
+import time
 import wave
 from pathlib import Path
 
@@ -55,7 +58,8 @@ def gaps(core, folder: Path) -> bool:
     finally:
         engine.close()
         file.unlink()
-    return state["gaps"] == [(4096, 4096, True)] and state["results"][-1]["fault"] == ""
+    return (state["gaps"] == [(4096, 4096, True)] and state["results"][-1]["fault"] == "" and state["codec"] == "flac"
+            and state["at"] == (9, 3 * 4096))
 
 
 def play(core, folder: Path) -> dict[str, bool]:
@@ -121,6 +125,7 @@ def shared(core, folder: Path) -> bool:
     return (len(heard) == 48000 and all(abs(value - 0.25) < 1e-6 for value in heard[2000:])
             and (half["volume"], half["muted"], half["pure"], half["output"]["rate"]) == (0.5, False, False, 48000)
             and (place, track, frame, rate) == (0, 5, 0, 44100)
+            and (half["at"], half["codec"]) == ((5, 22050), "pcm")
             and not any(silent) and (muted["volume"], muted["muted"]) == (0.5, True) and muted["breaches"] == 0
             and half["clock"]["pace"] == 48000.0 and half["clock"]["since"] == 0
             and half["device"] == dict(id="", name="", alone=False, ready=False, trouble="", gaps=0, delay=0, all=[]))
@@ -205,7 +210,45 @@ def nowhere_else(core) -> bool:
     return (answer["kind"], answer["of"]) == ("refused", 1)
 
 
-def check(module_dir: Path, folder: Path) -> dict:
+def hosted() -> bool:
+    """One of GitHub's own machines, where nobody listens."""
+    return (os.environ.get("GITHUB_ACTIONS"), os.environ.get("RUNNER_ENVIRONMENT")) == ("true", "github-hosted")
+
+
+def shut(core, folder: Path) -> bool:
+    """The listener's engine on this computer's own devices: soft, and as nobody has pressed Play, it opens none."""
+    file = folder / "audio_check_shut.wav"
+    with wave.open(str(file), "wb") as song:
+        song.setnchannels(1)
+        song.setsampwidth(2)
+        song.setframerate(48000)
+        song.writeframes(bytes(2 * 48000))
+    engine = core.module.Engine(listener=True)
+    try:
+        first = engine.state()["volume"]
+        engine.command(1, "track", track=3, path=str(file))
+        engine.command(2, "play")
+        until = time.monotonic() + 10
+        while (state := engine.state())["results"][2:] == [] and time.monotonic() < until:
+            time.sleep(0.01)
+    finally:
+        engine.close()
+        file.unlink()
+    last = state["results"][-1]
+    return (0 < first <= 0.01 and (last["kind"], last["of"], last["fault"]) == ("output_failed", 3, "device")
+            and last["reason"].startswith("No device is opened") and not state["open"] and state["phase"] == "paused")
+
+
+def no_listener(core) -> bool:
+    """The module that tests, tools and scripts load has no such engine."""
+    try:
+        core.module.Engine(listener=True).close()
+    except ValueError:
+        return True
+    return False
+
+
+def check(module_dir: Path, folder: Path, name: str) -> dict:
     from core.smp import SMP_FLAG
     from smp.audio import loader
 
@@ -214,24 +257,24 @@ def check(module_dir: Path, folder: Path) -> dict:
 
     argv, sys.argv = sys.argv, [arg for arg in sys.argv if arg != SMP_FLAG]
     try:
-        loader.load(module_dir)
+        loader.load(module_dir, name)
         checks["closed gate refuses"] = False
     except loader.AudioCoreUnavailable:
-        checks["closed gate refuses"] = loader.MODULE_NAME not in sys.modules
+        checks["closed gate refuses"] = name not in sys.modules
     finally:
         sys.argv = argv
 
     try:
-        core = loader.load(module_dir)
+        core = loader.load(module_dir, name)
     except loader.AudioCoreUnavailable as exc:
         checks["loads"] = False
         report["reason"] = exc.reason
         return report
     checks["loads"] = True
-    checks["loads once"] = loader.load(module_dir).module is core.module
-    file = loader.module_file(module_dir)
-    checks["another ABI is refused"] = (loader.refusal(core.info, file) is None
-                                        and loader.refusal(core.info, file, loader.EXPECTED_ABI + 1) is not None)
+    checks["loads once"] = loader.load(module_dir, name).module is core.module
+    file = loader.module_file(module_dir, name)
+    checks["another ABI is refused"] = (loader.refusal(core.info, file, name=name) is None
+                                        and loader.refusal(core.info, file, loader.EXPECTED_ABI + 1, name) is not None)
     checks["no Qt in the process"] = not any(name.split(".")[0] in ("PySide6", "shiboken6") for name in sys.modules)
     checks.update(play(core, folder))
     checks["a damaged place is told"] = gaps(core, folder)
@@ -239,6 +282,10 @@ def check(module_dir: Path, folder: Path) -> dict:
     checks.update(followed(core, folder))
     checks["nothing passes full scale"] = too_loud(core, folder)
     checks["in memory there is no device to choose"] = nowhere_else(core)
+    if name == loader.MODULE_NAME:
+        checks["nobody's press opens a device"] = no_listener(core)
+    elif hosted():
+        checks["without a press nothing is opened"] = shut(core, folder)
     report["runtime_info"] = dict(core.info)
     report["module_sha256"] = hashlib.sha256(file.read_bytes()).hexdigest()
     report["ok"] = all(checks.values())
@@ -250,9 +297,10 @@ def main() -> int:
     parser.add_argument("--smp", action="store_true", required=True, help="open the player's gate for this process")
     parser.add_argument("--module-dir", type=Path, required=True)
     parser.add_argument("--json", type=Path, required=True)
+    parser.add_argument("--module", default="_srpss_audio_core", choices=("_srpss_audio_core", "_srpss_audio_listener"))
     args = parser.parse_args()
     args.json.parent.mkdir(parents=True, exist_ok=True)
-    report = check(args.module_dir.resolve(), args.json.resolve().parent)
+    report = check(args.module_dir.resolve(), args.json.resolve().parent, args.module)
     text = json.dumps(report, indent=2) + "\n"
     print(text, end="")
     args.json.write_text(text, encoding="utf-8")

@@ -12,7 +12,7 @@ from core import smp as gate
 from smp.audio import loader
 
 ROOT = Path(__file__).resolve().parents[1]
-INSTALLED = ROOT / loader._FOLDER
+INSTALLED = {name: ROOT / folder for name, folder in loader.FOLDERS.items()}
 
 
 @pytest.fixture
@@ -48,7 +48,7 @@ def test_nothing_outside_the_player_imports_it():
 
     def importers(*where: str) -> list[str]:
         found = subprocess.run(["git", "grep", "--untracked", "-l", "-E",
-                                r"^\s*(from|import) smp(\.|\s|$)|_srpss_audio_core", "--", *where],
+                                r"^\s*(from|import) smp(\.|\s|$)|_srpss_audio_(core|listener)", "--", *where],
                                cwd=ROOT, capture_output=True, text=True)
         assert found.returncode in (0, 1), found.stderr
         return found.stdout.split()
@@ -65,18 +65,22 @@ def test_a_closed_gate_loads_nothing(monkeypatch, tmp_path):
         loader.load(tmp_path)
 
 
-def test_a_missing_doubled_or_broken_file_is_one_reason(opened, monkeypatch, tmp_path):
-    monkeypatch.delitem(sys.modules, loader.MODULE_NAME, raising=False)
+@pytest.mark.parametrize("name", loader.FOLDERS)
+def test_a_missing_doubled_or_broken_file_is_one_reason(opened, monkeypatch, tmp_path, name):
+    monkeypatch.delitem(sys.modules, name, raising=False)
+    for other in loader.FOLDERS:                       # the one is never taken for the other
+        if other != name:
+            (tmp_path / f"{other}{loader._SUFFIX}").write_bytes(b"")
     with pytest.raises(loader.AudioCoreUnavailable, match="there is no"):
-        loader.load(tmp_path)
-    file = tmp_path / f"{loader.MODULE_NAME}{loader._SUFFIX}"
+        loader.load(tmp_path, name)
+    file = tmp_path / f"{name}{loader._SUFFIX}"
     file.write_bytes(b"not a library")
     with pytest.raises(loader.AudioCoreUnavailable, match="cannot be loaded"):
-        loader.load(tmp_path)
-    assert loader.MODULE_NAME not in sys.modules
-    (tmp_path / f"{loader.MODULE_NAME}.other{loader._SUFFIX}").write_bytes(b"")
+        loader.load(tmp_path, name)
+    assert name not in sys.modules
+    (tmp_path / f"{name}.other{loader._SUFFIX}").write_bytes(b"")
     with pytest.raises(loader.AudioCoreUnavailable, match="more than one"):
-        loader.load(tmp_path)
+        loader.load(tmp_path, name)
 
 
 def _info(file: Path, **changes) -> dict:
@@ -97,6 +101,7 @@ def test_only_the_asked_for_module_of_this_abi_is_used(opened, monkeypatch, tmp_
     assert core.module is module and core.abi == loader.EXPECTED_ABI and core.path == file
     for changes, reason in (({"abi": loader.EXPECTED_ABI + 1}, "ABI"), ({"abi": None}, "ABI"),
                             ({"module": "_srpss_native_core"}, "not the audio core"),
+                            ({"module": loader.LISTENER_NAME}, "not the audio core"),
                             ({"py_limited_api": 0x7F000000}, "newer Python")):
         module.runtime_info = lambda changes=changes: _info(file, **changes)
         with pytest.raises(loader.AudioCoreUnavailable, match=reason):
@@ -106,10 +111,12 @@ def test_only_the_asked_for_module_of_this_abi_is_used(opened, monkeypatch, tmp_
         loader.load(other)
 
 
-@pytest.mark.skipif(not INSTALLED.is_dir(), reason="this checkout has no audio core (release/audio_module)")
-def test_the_installed_module_passes_its_own_check(tmp_path):
+@pytest.mark.parametrize("name", INSTALLED)
+def test_the_installed_modules_pass_their_own_check(tmp_path, name):
     """In a process of its own: the check looks for a module that is not loaded yet."""
-    done = subprocess.run([sys.executable, str(ROOT / "native/audio/check.py"), "--smp", "--module-dir", str(INSTALLED),
-                           "--json", str(tmp_path / "check.json")], cwd=ROOT, capture_output=True, text=True,
+    if not INSTALLED[name].is_dir():
+        pytest.skip(f"this checkout has no {name} ({loader.FOLDERS[name]})")
+    done = subprocess.run([sys.executable, str(ROOT / "native/audio/check.py"), "--smp", "--module", name, "--module-dir",
+                           str(INSTALLED[name]), "--json", str(tmp_path / "check.json")], cwd=ROOT, capture_output=True, text=True,
                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     assert done.returncode == 0, done.stdout + done.stderr

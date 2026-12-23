@@ -795,6 +795,78 @@ TEST(nobody_hears_anything_without_a_consent)
     player.clean();
 }
 
+TEST(the_listeners_own_press_on_play_opens_a_device_and_nothing_else_does)
+{
+    const Sound song = makeLoud(48000, 2, 16, 4 * kSecond), after = makeLoud(44100, 2, 16, 88200, 2);
+    const auto world = computer();
+    world->real = true;
+    DevicePlayer player(world, listenersRoad(pretended(world)));
+    const Unit &a = player.unit("a"), &b = player.unit("b");
+    player.track(makeWav(song), 1);
+    player.next(makeWav(after), 2, 1);
+    player.run(10);
+    CHECK(player.state().phase == Phase::Paused);
+    player.send(Kind::Play); // by a program, not by a hand
+    player.run(10);
+    CHECK(player.state().phase == Phase::Paused && failedWithReason(player.state()));
+    CHECK_SAME(a.asked + b.asked, 0); // not even a question that touches a device
+
+    player.press();
+    player.send(Kind::Play);
+    player.run(100);
+    State state = player.state();
+    CHECK(state.phase == Phase::Playing && !state.output.alone && !state.output.trouble.failed());
+    CHECK(state.volume > 0.0 && state.volume <= 0.01); // soft, and so it is from the first frame on
+    const Numbers got = heardFrom(a), whole = numbersOf(song);
+    CHECK_SAME(int64_t(got.size()), 2 * kSecond);
+    for (size_t i = 0; i < got.size(); ++i)
+        CHECK(std::abs(got[i] - whole[i] * state.volume) < 1e-8);
+
+    // From then on it is a player like any other: a pause, another song and another device need no new press.
+    player.send(Kind::Pause);
+    player.run(20);
+    CHECK(!player.state().open);
+    player.send(Kind::Play);
+    player.run(20);
+    CHECK(player.state().open);
+    player.jump(2);
+    player.to("b");
+    player.run(50);
+    state = player.state();
+    CHECK(state.phase == Phase::Playing && state.track == 2 && state.output.device == "b" && b.opened == 1);
+    // Only alone it never has one.
+    player.to("b", true);
+    player.run(50);
+    CHECK(player.state().phase == Phase::Paused && failedWithReason(player.state()));
+    CHECK_SAME(b.opened, 1u);
+    player.clean();
+}
+
+TEST(the_door_to_the_devices_lets_nobody_through_before_the_press_and_nobody_alone)
+{
+    const auto world = computer();
+    world->real = true;
+    const Road road = listenersRoad(pretended(world));
+    CHECK(road.volume > 0.0 && road.volume <= 0.01);
+    const Setup shared { "a", Unit().mix, false, false }, alone { "a", Unit().mix, false, true };
+    for (const bool pressed : { false, true }) {
+        const Case at(pressed ? "pressed" : "not yet pressed");
+        if (pressed)
+            road.press();
+        const Answer answer = pressed ? Answer::Done : Answer::Barred;
+        std::vector<Endpoint> all;
+        CHECK(road.devices->list(all) == Answer::Done && all.size() == 2); // that is written down
+        CHECK(road.devices->needsConsent() != pressed);
+        Format mix;
+        CHECK(road.devices->mix("a", mix) == answer);
+        CHECK(road.devices->takes(alone) == Answer::Barred);
+        std::unique_ptr<Stream> stream;
+        CHECK(road.devices->open(alone, stream) == Answer::Barred && !stream);
+        CHECK(road.devices->open(shared, stream) == answer && (stream != nullptr) == pressed);
+    }
+    CHECK_SAME(world->wrong(), std::string());
+}
+
 TEST(the_last_guard_holds_whatever_is_wrong_above_it)
 {
     // The output alone, given full scale and worse, in every way to store a number.

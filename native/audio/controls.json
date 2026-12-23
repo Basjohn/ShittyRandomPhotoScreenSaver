@@ -1169,6 +1169,62 @@
     "test": "nobody_hears_anything_without_a_consent"
   },
   {
+    "name": "listener: without the press the door is shut",
+    "file": "src/device/listener.cpp",
+    "code": "return !pressed_->load();",
+    "without": "return !pressed_->load() && false;",
+    "test": "the_listeners_own_press_on_play_opens_a_device_and_nothing_else_does"
+  },
+  {
+    "name": "listener: the press is the consent",
+    "file": "src/device/listener.cpp",
+    "code": "needsConsent() const override { return shut(); }",
+    "without": "needsConsent() const override { return behind_->needsConsent(); }",
+    "test": "the_listeners_own_press_on_play_opens_a_device_and_nothing_else_does"
+  },
+  {
+    "name": "listener: before the press no device is asked",
+    "file": "src/device/listener.cpp",
+    "code": "return shut() ? Answer::Barred : behind_->mix(device, format);",
+    "without": "return behind_->mix(device, format);",
+    "test": "the_door_to_the_devices_lets_nobody_through_before_the_press_and_nobody_alone"
+  },
+  {
+    "name": "listener: before the press none is opened",
+    "file": "src/device/listener.cpp",
+    "code": "return shut() || setup.alone ? Answer::Barred : behind_->open(setup, stream);",
+    "without": "return setup.alone ? Answer::Barred : behind_->open(setup, stream);",
+    "test": "the_door_to_the_devices_lets_nobody_through_before_the_press_and_nobody_alone"
+  },
+  {
+    "name": "listener: none is opened alone",
+    "file": "src/device/listener.cpp",
+    "code": "return shut() || setup.alone ? Answer::Barred : behind_->open(setup, stream);",
+    "without": "return shut() ? Answer::Barred : behind_->open(setup, stream);",
+    "test": "the_door_to_the_devices_lets_nobody_through_before_the_press_and_nobody_alone"
+  },
+  {
+    "name": "listener: none is asked what it takes alone",
+    "file": "src/device/listener.cpp",
+    "code": "return shut() || setup.alone ? Answer::Barred : behind_->takes(setup);",
+    "without": "return shut() ? Answer::Barred : behind_->takes(setup);",
+    "test": "the_door_to_the_devices_lets_nobody_through_before_the_press_and_nobody_alone"
+  },
+  {
+    "name": "listener: soft at every start",
+    "file": "src/device/listener.cpp",
+    "code": "kFirstVolume = 0.01;",
+    "without": "kFirstVolume = 0.1;",
+    "test": "the_listeners_own_press_on_play_opens_a_device_and_nothing_else_does"
+  },
+  {
+    "name": "listener: the engine begins at the output's volume",
+    "file": "src/engine/engine.cpp",
+    "code": "    volume_ = state_.volume = output.firstVolume();\n",
+    "without": "    volume_ = state_.volume = std::max(output.firstVolume(), 1.0);\n",
+    "test": "the_listeners_own_press_on_play_opens_a_device_and_nothing_else_does"
+  },
+  {
     "name": "outputs: a device that takes no more is noticed",
     "file": "src/device/device_output.cpp",
     "code": "now - fed_ > kStalled",
@@ -1587,6 +1643,13 @@
     "code": "together ? Join {} :",
     "without": "together && wishes_.seconds < 0.0 ? Join {} :",
     "test": "songs_that_belong_together_are_never_faded"
+  },
+  {
+    "name": "engine: a pause without a track",
+    "file": "src/engine/engine.cpp",
+    "code": "} else if (!deck_ && command.kind != Kind::Pause) {",
+    "without": "} else if (!deck_) {",
+    "test": "a_pause_holds_for_the_next_track_when_there_is_none_now"
   },
   {
     "name": "reel: a track that is over is let go",

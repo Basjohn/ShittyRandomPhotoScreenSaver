@@ -57,6 +57,7 @@ struct State {
 
     Phase phase = Phase::Empty;
     uint64_t track = 0;
+    CodecId codec = CodecId::Pcm; // of the track, as long as its format is known
     Format format;       // of the track
     int64_t frames = -1; // its length, -1: unknown until its end
     bool open = false;   // the output is in use

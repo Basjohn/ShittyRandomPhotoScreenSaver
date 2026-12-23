@@ -1980,13 +1980,17 @@ High-value permanent guards include:
   `tests/test_smp_gate.py` and `tests/test_audio_module_build.py` hold the music player's gate shut: only a source run
   with `--smp` opens it, no product source imports the player, the loader refuses a missing, foreign or other-ABI audio
   core, and a product report or Dashboard folder with any planted part of the player is refused (the clean one passes);
-  no outside library's header is included outside the folder of its codec. The audio core's own tests are a C++ program
-  (`native/audio/tests`) that the GitHub build compiles and runs on both systems, never this machine: it computes its
-  sounds, makes its files, plays into memory and opens no device. `native/audio/controls.json` names the code each
-  important test guards; the Linux build takes it out piece by piece, and the test must fail
-  ([guide](Guides/GitHub_Remote_Build.md#the-players-audio-core)). `native/audio/judge.py` compares the core with FFmpeg
-  on files of many encoders, on the runner only, and spoils one file of each kind in several ways: it must notice every
-  one. `tests/test_visualizer_engine_frame_codec.py::test_encoding_and_decoding_leave_nothing_for_the_cyclic_collector`
+  no outside library's header is included outside the folder of its codec. `tests/test_smp_player.py` drives the window
+  of `tools/smp_player.py` on the real core, in memory: nothing plays before Play, files follow each other, a file
+  opened in silence waits, the volume begins at -40 dB and rises slowly, broken files are named.
+  `tests/test_smp_no_sound_here.py` reads the sources: no script consents to a device, and one button presses. The audio
+  core's own tests are a C++ program (`native/audio/tests`) that the GitHub build compiles and runs on both systems,
+  never this machine: it computes its sounds, makes its files, plays into memory and opens no device.
+  `native/audio/controls.json` names the code each important test guards; the Linux build takes it out piece by piece,
+  and the test must fail ([guide](Guides/GitHub_Remote_Build.md#the-players-audio-core)). `native/audio/judge.py`
+  compares the core with FFmpeg on files of many encoders, on the runner only, and spoils one file of each kind in
+  several ways: it must notice every one.
+  `tests/test_visualizer_engine_frame_codec.py::test_encoding_and_decoding_leave_nothing_for_the_cyclic_collector`
   (R-179): with the collector off and `DEBUG_SAVEALL`, round trips and both refusal paths leave no codec closure for the
   collector (before the fix: 30 for 10 round trips). `tests/test_extruded_bubble_frame_drift_boundary.py` keeps
   CPU-reference arrays out of canonical captured frames, preserving renderer bytes/digests and descriptor reuse through

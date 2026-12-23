@@ -50,8 +50,9 @@ Built so far `[~]`: the engine on the memory output (tracks, play, pause, seek, 
 the containers and codecs of the table below, HE-AAC excepted, what a running stream needs (our own resampler, speaker
 maps and dither), [ReplayGain](#loudness), [gapless joins and fades](#from-one-track-to-the-next), the
 [limiter](#the-limiter), and the outputs of Windows and Linux: everything they decide is proven on devices that are only
-pretended, and [no real one has been opened](#owed-on-a-real-device). Still to come: the equalizer, the ring and the
-event that wakes Python.
+pretended, and [no real one has been opened](#owed-on-a-real-device). To listen to it there is a
+[small test player](#11-both-systems), `tools/smp_player.py`. Still to come: Monkey's Audio, the equalizer, the ring and
+the event that wakes Python.
 
 ## The path of a sample
 
@@ -289,9 +290,11 @@ many MP3 files hold above full scale.
 - **It looks ahead 5 ms and turns down in time.** Before a sample that is too high the level goes down over the whole 5
   ms in a smooth curve, so nothing clicks and nothing is cut off. All channels get the same level, so nothing moves in
   the room.
-- **It comes back at two speeds.** Behind a single peak within about 50 ms, so nobody hears a hole; where the sound has
-  been too loud for a while with 0.4 s, so the level does not go up and down with every beat. After that it is out of
-  the way entirely, not almost.
+- **It comes back at two speeds.** Behind a single peak most of the way within 50 ms, so nobody hears a hole; where the
+  sound has been too loud for a while with 0.4 s, so the level does not go up and down with every beat. After that it is
+  out of the way entirely, not almost: a quarter of a second behind a single peak that was 3.5 dB too high.
+- **Measured on a tone 3 dB above full scale:** what it adds lies 54 dB below the tone at 50 Hz and more than 150 dB
+  below from 100 Hz on. Cutting off adds 17 dB below. It costs 0.01 % of one core at rest and 0.17 % at work.
 - **What was too high ends 1/8192 below full scale,** so dither still fits above it.
 - **It delays nothing.** The 5 ms lie inside the half second that the mixer is ahead: a frame is heard at exactly the
   place the state names. It only needs 5 ms more of the track to be read.
@@ -448,9 +451,12 @@ the reel joins it. Built `[~]`.
   one before is forgotten; it is refused once that track is over. So one that comes too late changes nothing, and
   `track` with the number of a next one jumps to it with what is unpacked already. `seek` may name the track it means,
   too.
-- **One state record, whole and numbered; the newest wins.** It holds the current and next track, the clock record, the
-  segments, volume and mute, whether the sound is the file's own, the output with asked and given format, the gaps of a
-  [damaged file](#damage-inside-a-song), and the counters, those of the [limiter](#the-limiter) among them.
+- **A pause also holds when there is no track,** for whatever comes next. So a player can make sure that a file it opens
+  makes no sound by itself.
+- **One state record, whole and numbered; the newest wins.** It holds the current and next track, its codec and format,
+  the place that is heard now, the clock record, the segments, volume and mute, whether the sound is the file's own, the
+  output with asked and given format, the gaps of a [damaged file](#damage-inside-a-song), and the counters, those of
+  the [limiter](#the-limiter) among them.
 - **What must not be lost is numbered inside it:** the last 64 results (a command done or refused, a track ended or
   failed), each with a reason. The host reads on from the number it saw last and notices if one is missing.
 - **Python is woken by a system event,** a Windows event or a Linux `eventfd`, and only when something changed. Nothing
@@ -557,6 +563,20 @@ The user has one of two wishes: "follow the system" or "this device".
   test or tool sends a press. *Not chosen:* a second kind of consent in the same module, because every script could
   write that one too and our guard would be a habit; and a look at who started the process, because that can be
   imitated and fails for honest users.
+- **The test player has that road in its smallest form,** built `[~]` (the operator, 23 Dec: a small window for finding
+  files the core does wrong). `tools/smp_player.py` loads a module of its own, `_srpss_audio_listener`: the same object
+  files and one source file more (`device/listener.cpp`), which the CMake switch `SRPSS_AUDIO_LISTENER` compiles in and
+  only the workflow sets. It lands in a folder of its own, `release/audio_listener`. The module that tests, tools and
+  scripts load refuses such an engine.
+  - *A door before the devices.* Until the press they are not opened and not asked what they play, only their names are
+    read. The press is a mark on the play command, and one place in the repository sends it: the slot of that window's
+    Play button. After it the next song, a pause and another device need no new one.
+  - *Shared use only.* The door never lets a stream through that wants a device alone, pressed or not.
+  - *Soft at every start.* The engine begins at -40 dB, not only the slider. The window lets the volume rise by at most
+    20 dB a second, and the limiter stands behind it.
+  - *In memory for us.* `--memory` gives it the memory output, and without that argument it does not even load its
+    module on a desktop that is not the user's, where every test runs. `tests/test_smp_no_sound_here.py` holds the three
+    rules above, fitted to this tool.
 - **On GitHub's own Linux machines the whole player also plays on a real sound server that leads nowhere** (the lead, 23
   Dec): a program of its own (`native/audio/tests/null_sink`) that only the workflow builds. It starts a PulseAudio
   server in a folder of its own whose only sink is a null sink, speaks to that one, asks before every stream whether it
@@ -707,7 +727,8 @@ decided, so nobody starts over:
 ## Owed on a real device
 
 None of it is claimed before the operator has said yes to that run. Each is one run of its own, at -40 dB or less, with
-a consent that names it.
+a consent that names it. What the operator hears in the [test player](#11-both-systems) is their own use, not one of
+these runs.
 
 | Run | About | What it shows |
 | --- | --- | --- |

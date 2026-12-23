@@ -2,7 +2,8 @@
 # runner. A module of its own: no product workflow calls this one, and no Screensaver or Dashboard contains its output
 # (Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md). Nothing here opens a sound device or makes a sound; on Linux
 # the player also plays on a sound server of its own that leads nowhere (native/audio/tests/null_sink), and on Windows the
-# system is asked which sound devices it has (native/audio/tests/listing).
+# system is asked which sound devices it has (native/audio/tests/listing). The test player's own module
+# (_srpss_audio_listener, tools/smp_player.py) is built beside the audio core, from the same object files.
 #
 # It builds exactly inputs.commit. tools/github_remote_build.py (targets audio_module and audio_module_linux) dispatches
 # it, checks the download against the manifest (tools/audio_module_build.py) and places it under release/.
@@ -101,6 +102,15 @@ jobs:
         if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
         run: |
           python native/audio/check.py --smp --module-dir "build/$TARGET" --json "logs/${TARGET}_check_${RUN_TOKEN}.json"
+
+      # The module of the test player, the only one in which a listener's press on Play opens a device. Nobody presses here.
+      - name: Compile and check the test player's module
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
+        run: |
+          python native/audio/build.py --build-dir "build/$TARGET" --libraries build/libraries \
+            --define SRPSS_AUDIO_LISTENER=ON --only _srpss_audio_listener 2>&1 | tee -a "logs/${TARGET}_build_${RUN_TOKEN}.log"
+          python native/audio/check.py --smp --module _srpss_audio_listener --module-dir "build/$TARGET" \
+            --json "logs/${TARGET}_listener_${RUN_TOKEN}.json"
 
       - name: Test the core
         if: ${{ !cancelled() && steps.compile.outcome == 'success' }}

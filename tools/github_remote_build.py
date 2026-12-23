@@ -29,7 +29,8 @@ native target writes ``release/native_module`` locally, so it can never disagree
 
 The music player's audio core (``native/audio``, ``_srpss_audio_core``) is a module of its own beside it: targets
 ``audio_module`` and ``audio_module_linux``, workflow ``audio-module.yml``. It has no Qt, no product carries it and
-Build Runner does not list it; what its build has to be is ``tools/audio_module_build.py``'s.
+Build Runner does not list it; what its build has to be is ``tools/audio_module_build.py``'s. The same run builds the test
+player's own module and publishes it into a folder of its own.
 
 After a whole batch succeeded, ``collect_gitpack`` moves the items the operator normally publishes into the flat
 ``release/gitpack`` (``GITPACK_KINDS``): its last stage, run by Build Runner once every compile, validation, probe and
@@ -188,10 +189,10 @@ DEFAULT_NATIVE_TARGET = "native_module"
 
 
 def _audio_target(key: str, payload: str, filename: str, platform: str) -> RemoteTarget:
-    from tools.audio_module_build import report_names
+    from tools.audio_module_build import listener_folder, report_names
 
     return RemoteTarget(
-        key, (payload,), f"{payload}/{filename}", workflow=AUDIO_WORKFLOW_FILE, module=True, audio=True,
+        key, (payload, listener_folder(payload)), f"{payload}/{filename}", workflow=AUDIO_WORKFLOW_FILE, module=True, audio=True,
         source="native/audio", platform=platform, import_name="_srpss_audio_core",
         reports=(NATIVE_BUILD_LOG.format(key=key), *report_names(key, platform)),
     )

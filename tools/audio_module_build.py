@@ -3,7 +3,8 @@ download: the part of the remote build contract that differs from the graphics c
 counts is what the file depends on, its ABI and that it passed its own check.
 
 ``tools/github_remote_build.py`` owns everything else (its targets ``audio_module`` and ``audio_module_linux``,
-dispatch, download, hashes, publication into ``release/``) and calls this module for those two.
+dispatch, download, hashes, publication into ``release/``) and calls this module for those two. Each builds two modules:
+the audio core, and beside it the test player's own (``tools/smp_player.py``), in which a press on Play opens a device.
 
     python tools/audio_module_build.py stage --target audio_module --build-dir DIR      (the workflow's own step)
 """
@@ -15,7 +16,7 @@ import json
 import re
 import shutil
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, Callable, Mapping
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -27,6 +28,7 @@ from rendering.native.runtime_check import read_imports  # noqa: E402
 from tools.linux_native_inventory import glibc_problems  # noqa: E402
 
 SOURCE = "native/audio"
+MODULE_NAME, LISTENER_NAME = "_srpss_audio_core", "_srpss_audio_listener"
 #: Licence texts of the code compiled in, copied from the sources by the build and carried beside the module.
 LICENCES_DIR = "licences"
 
@@ -71,29 +73,43 @@ def file_problems(path: Path, platform: str) -> list[str]:
     return problems + glibc_problems(facts, GLIBC_FLOOR)
 
 
+def listener_folder(payload: str) -> str:
+    """Where the test player's module goes: a folder beside the core's."""
+    return str(PurePosixPath(payload).with_name("audio_listener"))
+
+
+def modules(target: Any) -> dict[str, str]:
+    """What a target publishes, below ``release/``: the report of each module's own check, and its file."""
+    listener = Path(target.primary).name.replace(MODULE_NAME, LISTENER_NAME)
+    return {"check": target.primary, "listener": f"{target.payload_dirs[1]}/{listener}"}
+
+
 def stage(root: Path, build_dir: Path, target: Any) -> list[Path]:
-    """(Runner) The compiled module and the licence texts, placed where the target publishes them."""
-    module = build_dir / Path(target.primary).name
-    if not module.is_file():
-        raise AudioModuleError(f"the build produced no {module.name} in {build_dir}")
-    payload = root / "release" / target.payload_dirs[0]
-    shutil.rmtree(payload, ignore_errors=True)
-    payload.mkdir(parents=True)
-    placed = [Path(shutil.copy2(module, payload / module.name))]
-    if (build_dir / LICENCES_DIR).is_dir():
-        shutil.copytree(build_dir / LICENCES_DIR, payload / LICENCES_DIR)
-        placed += [path for path in (payload / LICENCES_DIR).rglob("*") if path.is_file()]
+    """(Runner) The compiled modules, each with the licence texts, placed where the target publishes them."""
+    placed = []
+    for name in modules(target).values():
+        module, payload = build_dir / Path(name).name, (root / "release" / name).parent
+        if not module.is_file():
+            raise AudioModuleError(f"the build produced no {module.name} in {build_dir}")
+        shutil.rmtree(payload, ignore_errors=True)
+        payload.mkdir(parents=True)
+        placed.append(Path(shutil.copy2(module, payload / module.name)))
+        if (build_dir / LICENCES_DIR).is_dir():
+            shutil.copytree(build_dir / LICENCES_DIR, payload / LICENCES_DIR)
+            placed += [path for path in (payload / LICENCES_DIR).rglob("*") if path.is_file()]
     return placed
 
 
 #: What the runner writes besides the compiler's log, and what in each must be true of every entry. The check of the module
-#: itself (``native/audio/check.py``), the core's own tests (``srpss_audio_tests``), FFmpeg's verdict on files of many
-#: encoders (``native/audio/judge.py``), on Windows what the system says about its sound devices
+#: itself (``native/audio/check.py``) and of the test player's, the core's own tests (``srpss_audio_tests``), FFmpeg's
+#: verdict on files of many encoders (``native/audio/judge.py``), on Windows what the system says about its sound devices
 #: (``srpss_audio_listing``), and on Linux the player on a sound server that leads nowhere (``srpss_audio_null_sink``),
 #: the tests once more under a memory checker, and the proof that they can fail (``native/audio/controls.py``).
-REPORTS = {"check": ("checks", None), "tests": ("tests", "ok"), "judge": ("files", "agrees"),
+REPORTS = {"check": ("checks", None), "listener": ("checks", None), "tests": ("tests", "ok"), "judge": ("files", "agrees"),
            "listing": ("tests", "ok"), "null_sink": ("tests", "ok"),
            "tests_checked": ("tests", "ok"), "controls": ("controls", "caught")}
+#: Of each module's own check: what only it can say, and it has to be there.
+SAYS = {"check": "nobody's press opens a device", "listener": "without a press nothing is opened"}
 
 
 def _report(root: Path, target: Any, token: str, kind: str) -> dict[str, Any]:
@@ -114,7 +130,8 @@ def _report(root: Path, target: Any, token: str, kind: str) -> dict[str, Any]:
 
 def report_names(key: str, platform: str) -> tuple[str, ...]:
     """The target's reports for its table entry, ``{token}`` still to be filled."""
-    kinds = [kind for kind in REPORTS if kind != "listing"] if platform.startswith("linux") else ("check", "tests", "judge", "listing")
+    others = {"listing"} if platform.startswith("linux") else {"null_sink", "tests_checked", "controls"}
+    kinds = [kind for kind in REPORTS if kind not in others]
     return tuple(f"{key}_{kind}_{{token}}.json" for kind in kinds)
 
 
@@ -150,12 +167,18 @@ def validate(root: Path, manifest: Mapping[str, Any], target: Any, token: str, e
     for kind in REPORTS:
         if f"{target.key}_{kind}_{{token}}.json" in target.reports:
             _report(root, target, token, kind)
-    module = root / "release" / target.primary
-    if _report(root, target, token, "check").get("module_sha256") != hashlib.sha256(module.read_bytes()).hexdigest():
-        raise AudioModuleError("the runner checked another file than the one it published")
-    problems = file_problems(module, target.platform)
-    if problems:
-        raise AudioModuleError(f"{module.name} asks for more than a system has to have: {'; '.join(problems)}")
+    for (kind, file), name in zip(modules(target).items(), (MODULE_NAME, LISTENER_NAME)):
+        report, module = _report(root, target, token, kind), root / "release" / file
+        info = report.get("runtime_info")
+        if not module.is_file() or report.get("module_sha256") != hashlib.sha256(module.read_bytes()).hexdigest():
+            raise AudioModuleError(f"the runner checked another file than the {module.name} it published")
+        if not isinstance(info, dict) or (info.get("module"), info.get("abi")) != (name, expected["native_abi"]):
+            raise AudioModuleError(f"{module.name} is not the module of this commit")
+        if SAYS[kind] not in report["checks"]:
+            raise AudioModuleError(f"nobody has checked of {module.name}: {SAYS[kind]}")
+        problems = file_problems(module, target.platform)
+        if problems:
+            raise AudioModuleError(f"{module.name} asks for more than a system has to have: {'; '.join(problems)}")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -172,7 +195,7 @@ def main(argv: list[str] | None = None) -> int:
     except AudioModuleError as exc:
         print(f"[AUDIO-BUILD] {exc}", file=sys.stderr)
         return 1
-    print(f"[AUDIO-BUILD] Staged {len(placed)} files into release/{target.payload_dirs[0]}")
+    print(f"[AUDIO-BUILD] Staged {len(placed)} files into release/{' and release/'.join(target.payload_dirs)}")
     return 0
 
 
