@@ -24,6 +24,13 @@ target](../../Reference/Extruded_Bubble/Target.md) and the [art
 direction](../../Reference/Primitives.md#n68-frost-and-ice-and-n67-dense-procedural-geometry-design-and-operator-wording).
 Keep ordinary Bubble's simulation, shaders, controls and presets untouched by this feature.
 
+**Under way since 23 Dec** (operator: "I just realised we never did the ice primitive and preset for EB! That is a very
+valuable goal"), by one builder, after [Canopy Cut's ninth round](N4_h_Shadows.md#canopy-cut-ninth-round). Order: the
+mock marked up part by part, then shell frost, then the sheet, then chunks and their break-up, then the preset. What the
+live runs of 23 Dec taught holds here too: every part is judged in motion; light has its minimum and is never dimmed to
+be brightened again; the ice carries the music (frost creeps and recedes with the passage, a hit cracks a chunk, high
+notes sparkle in the rime), with calm between; idle is slow.
+
 [Ice Passage proof preset](ProofPresets.md) · [Visual brief](Mockups.md#frost-and-ice)
 
 ## Research and isolated proofs

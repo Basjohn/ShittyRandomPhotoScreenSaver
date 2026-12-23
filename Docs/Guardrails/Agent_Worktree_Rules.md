@@ -57,6 +57,10 @@ that never started.
   - Lean output: long harness, render or test output goes to a file in your evidence or scratch folder; print only
     a short summary (verdict, counts, failing items) and read the file in slices when you need a detail. Tests run
     with `-q`; never print whole frame tables, logs or JSON reports into the conversation.
+- **Every run gives way to the operator:** start each test, capture, bake, compile or measuring run with `nice -n 10` in
+  front (Git Bash; Windows then runs it and its children below normal priority), and never have two of yours going at
+  once (23 Dec: five agents' runs held 73 % of the processor while the operator watched the app draw 50 to 77 frames a
+  second).
 - **The operator is using this machine** (22 Dec: one agent's 22-worker search held all 24 threads at 100 %). At most 6
   worker processes for a search, a render set or a test batch, below normal priority, one heavy job at a time; a wider
   search is narrowed (fewer candidates, a short excerpt first), not given more workers. `tests/run_chunked.py` lowers
