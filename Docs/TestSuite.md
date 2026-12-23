@@ -1955,7 +1955,12 @@ High-value permanent guards include:
   module other than QtCore (the 8 Nov build's `PySide6-postLoad` shape) or that has no such trigger.
   `tests/test_smp_gate.py` and `tests/test_audio_module_build.py` hold the music player's gate shut: only a source run
   with `--smp` opens it, no product source imports the player, the loader refuses a missing, foreign or other-ABI audio
-  core, and a product report or Dashboard folder with any planted part of the player is refused (the clean one passes).
+  core, and a product report or Dashboard folder with any planted part of the player is refused (the clean one passes);
+  no outside library's header is included outside the folder of its codec. The audio core's own tests are a C++ program
+  (`native/audio/tests`) that the GitHub build compiles and runs on both systems, never this machine: it computes its
+  sounds, makes its files, plays into memory and opens no device. `native/audio/controls.json` names the code each
+  important test guards; the Linux build takes it out piece by piece, and the test must fail
+  ([guide](Guides/GitHub_Remote_Build.md#the-players-audio-core)).
   `tests/test_visualizer_engine_frame_codec.py::test_encoding_and_decoding_leave_nothing_for_the_cyclic_collector`
   (R-179): with the collector off and `DEBUG_SAVEALL`, round trips and both refusal paths leave no codec closure for the
   collector (before the fix: 30 for 10 round trips). `tests/test_extruded_bubble_frame_drift_boundary.py` keeps

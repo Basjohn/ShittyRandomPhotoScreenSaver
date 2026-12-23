@@ -134,6 +134,36 @@ def test_every_control_names_code_that_is_there_and_a_test_that_exists():
     assert len(controls.problems(broken)) == 3                              # both, and the name used twice
 
 
+#: The systems' own headers. Every other one is a library's and stays in the folder of its codec.
+SYSTEM_HEADERS = {"windows.h", "fcntl.h", "sys/stat.h", "unistd.h", "dlfcn.h", "Python.h"}
+LIBRARY_HEADERS = {"flac": "FLAC/", "mp3": "minimp3", "opus": "opus", "vorbis": "vorbis/", "wavpack": "wavpack"}
+
+
+def _strays(sources: Path) -> list[str]:
+    """Includes of a library outside its own codec's folder, or of one the product does not have at all."""
+    found = []
+    for path in sorted(sources.rglob("*")):
+        if path.suffix not in (".h", ".cpp"):
+            continue
+        parts = path.relative_to(sources).parts
+        own = LIBRARY_HEADERS.get(parts[1]) if parts[0] == "codecs" and len(parts) > 2 else None
+        for name in re.findall(r"^\s*#\s*include\s*<([^>]+\.h)>", path.read_text(encoding="utf-8"), re.MULTILINE):
+            if name not in SYSTEM_HEADERS and not (own and name.startswith(own)):
+                found.append(f"{'/'.join(parts)}: {name}")
+    return found
+
+
+def test_no_library_is_seen_outside_the_folder_of_its_codec(tmp_path):
+    assert _strays(ROOT / "native" / "audio" / "src") == []
+    for place, header in (("engine/deck.cpp", "FLAC/stream_decoder.h"), ("codecs/codec.h", "opus.h"),
+                          ("codecs/mp3/mp3_codec.cpp", "mpg123.h"), ("containers/ogg_file.cpp", "ogg/ogg.h")):
+        source = tmp_path / place
+        source.parent.mkdir(parents=True, exist_ok=True)
+        source.write_text(f"#include <vector>\n#include <{header}>\n", encoding="utf-8")
+        assert _strays(tmp_path) == [f"{place}: {header}"]                  # the control: planted, it is found
+        source.unlink()
+
+
 def test_a_module_that_needs_more_than_the_system_has_is_refused(built, monkeypatch):
     for data, reason in ((_elf(monkeypatch, ("libc.so.6", "libavcodec.so.61")), "libavcodec"),
                          (_elf(monkeypatch, ("libc.so.6",), version="GLIBC_2.38"), "GLIBC_2.38"),

@@ -130,8 +130,8 @@ research done but make our own". So nothing the product stands on belongs to FFm
 | FLAC | libFLAC | BSD-3-Clause (the library; its tools are GPL and stay out) | 23 Dec, xiph.org |
 | MP3 | minimp3's frame decoder; the index, delay and padding are read by us | CC0 | 23 Dec |
 | Opus | libopus, own Ogg reader | BSD-3-Clause | 23 Dec |
-| Ogg Vorbis | libvorbis with libogg's bit reader, own Ogg reader | BSD-3-Clause | 23 Dec; libogg's own text still to read |
-| ALAC | Apple's decoder, own reader for the M4A file around it | Apache-2.0 | 23 Dec |
+| Ogg Vorbis | libvorbis with libogg's bit reader, own Ogg reader | BSD-3-Clause | 23 Dec, both texts |
+| ALAC | own, and an own reader for the M4A file around it. Apple's reference believes every length in its input; its encoder makes the test files | ours (Apple's in the tests: Apache-2.0) | 23 Dec |
 | WavPack | its own library | BSD-3-Clause | 23 Dec; take only the library's files |
 | APE | Monkey's Audio SDK, 10.18 or newer (older ones have another licence) | BSD-3-Clause since August 2023 | 23 Dec; after the others |
 | AAC and rare formats | FFmpeg, the guest | LGPL-2.1 or later, so always a shared library of its own | 23 Dec |
@@ -140,7 +140,7 @@ research done but make our own". So nothing the product stands on belongs to FFm
   decoders are compiled into the core, FFmpeg's small library lies beside it, and no codec pack, runtime or download is
   asked of a user. On Linux the sound client library is the one the app's capture already uses. A format that needs
   something installed is not supported.
-- **MP4 and M4A are containers, and we play their sound:** AAC through the guest, ALAC through Apple's decoder, both
+- **MP4 and M4A are containers, and we play their sound:** AAC through the guest, ALAC through our own decoder, both
   read by our own container reader. Showing an MP4's video is not planned.
 - **The guest is small and replaceable.** AAC has no open decoder as free as the others: FDK-AAC and FAAD2 carry
   conditions of their own. FFmpeg does AAC and the rare formats, nothing else: no resampling, no filters, no loudness,

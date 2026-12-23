@@ -15,6 +15,7 @@ do.
 - [The path of a sample](#the-path-of-a-sample)
 - [1. The core and the media host](#1-the-core-and-the-media-host)
 - [2. The decoder interface](#2-the-decoder-interface)
+  - [What each format does at its edges](#what-each-format-does-at-its-edges)
   - [Gains: the format's and the host's](#gains-the-formats-and-the-hosts)
 - [3. Sample formats](#3-sample-formats)
 - [4. Three clocks](#4-three-clocks)
@@ -39,6 +40,10 @@ budgets](Verification.md)
 This page owns the core's shape. Chapter 03 owns what it must be able to do, `Verification.md` the budgets and the rules
 for sound and drives. Nothing here is a setting or a screen. Accepted by the lead on 23 December 2026, with seven points
 that are worked in; `[~]` until it is built.
+
+Built so far `[~]`: the engine on the memory output (tracks, play, pause, seek, stop, change of format) and the
+containers and codecs of the table below without AAC. Still to come: volume, dither, the resampler, ReplayGain, the
+equalizer, joins to a next track, the ring, the event that wakes Python, and every real output.
 
 ## The path of a sample
 
@@ -78,6 +83,7 @@ Reading a file's structure and unpacking its sound are two jobs with two small C
 | --- | --- |
 | `open(reader)` | Reads the structure only. Gives the codec and its setup bytes, format, length in frames (or "unknown"), delay, padding and the gain that belongs to the format, or a reason |
 | `next(packet)` | The next packet and the frame of the track it starts at |
+| `measure(codec)` | Only where a file does not say its length in frames: the codec counts packets without unpacking them |
 | `seek(frame)` | The place to start unpacking from so that this frame comes out right, run-up included |
 
 **Codecs** only turn packets into samples, one folder each in `native/audio/src/codecs/<format>/`: `open(setup)`,
@@ -93,9 +99,13 @@ Reading a file's structure and unpacking its sound are two jobs with two small C
 | Ogg | libopus | nothing. opusfile and libogg are not needed |
 | Ogg | libvorbis | it needs libogg's bit reader and packet type. Only those are taken, not libogg's page reader and not vorbisfile |
 | MP3 frames, with the index of all frames | minimp3's frame decoder | nothing. Its file and seek layer is not taken |
-| MP4 | Apple's ALAC decoder; later AAC through FFmpeg | `avcodec` and `avutil` see single AAC packets. **`avformat` is never built** |
-| WavPack blocks | WavPack's library | it insists on the block's own header. It gets only whole blocks we found and checked, and a jump opens it afresh at our block |
+| MP4 | our own ALAC decoder; later AAC through FFmpeg | `avcodec` and `avutil` see single AAC packets. **`avformat` is never built** |
+| WavPack blocks | WavPack's library | it insists on the block's own header and on reading a file. It gets a file that never ends, in which the wanted packet comes next, made of whole blocks we found and checked |
 
+- **ALAC is unpacked by us** because Apple's reference decoder believes every length in its input. Apple's encoder makes
+  the test files, so ours is held to the original samples over the encoder's whole range.
+- **WavPack's library is not left alone with damage:** in a file with more than two channels it can turn a broken later
+  block into silence and count nothing. Every block is checked by us before it is unpacked.
 - **Files are read by one reader of ours:** pieces of 256 KB, up to 32 MB of the packed file ahead. Most songs are read
   once, in one go, and then play from memory, so a disk can sleep. The next track is opened 30 s before it is due.
 - **Reasons, not library errors:** not this format, not supported, damaged, cut short, cannot be read. Each with one
@@ -105,6 +115,22 @@ Reading a file's structure and unpacking its sound are two jobs with two small C
   format in the same way, and AAC will share the MP4 reader that ALAC has already proven.
 - *Keeps open:* radio and network files (a reader with no known length), tags, pictures and chapters (they lie in the
   containers we read), more formats, moving a codec we do not trust into a process of its own.
+
+### What each format does at its edges
+
+| Format | Good to know |
+| --- | --- |
+| MP3 | Its table of frames is our own. A file with a correct LAME or VBRI note opens at once; one without is read through once, because nothing else tells its exact length. Junk between frames is stepped over, the song goes on, and the place is counted (`gaps`) |
+| Opus | A jump unpacks half a second in front of the wanted frame. The 80 ms the format's text asks for leave a difference that can be measured |
+| Ogg | Several recordings behind each other in one file: the first is played, and its end says that there is more |
+| MP4 | The length of the last packet comes from the packet itself. A beginning left out by an edit list is honoured |
+| WavPack | A lossy file with a correction file beside it plays as the lossy one |
+
+**Damage inside a song:** MP3 goes on behind it. The others end the song there with a reason, and what came before is
+exact. A bit that only makes a number wrong cannot be noticed in MP3 and ALAC: neither format has a checksum for it.
+
+**Refused for now, each with a plain sentence:** MPEG layers I and II, Opus for ambisonics, MP4 made of pieces for
+streaming, ALAC in CAF files, WavPack with one bit sound (DSD), songs locked by their shop, AAC until FFmpeg is in.
 
 ### Gains: the format's and the host's
 
@@ -143,12 +169,13 @@ the container passes it on, and only the host decides whether the mixer uses it.
 | Clock | Counts | Changed by |
 | --- | --- | --- |
 | **Track position** | frames of one track, at the file's rate | seeks, joins, playing speed |
-| **Stream position** | frames given to the output since it was opened, at the output's rate | nothing. Only a newly opened output starts a new stream, with a new number |
+| **Stream position** | frames of finished sound, at the output's rate. Silence while the player stands is not counted | nothing. It goes on when the output was let go and is opened again, and starts at 0 only for another format. Each opening has a number of its own |
 | **Heard time** | the moment a stream position reaches the ear | the device, measured |
 
 - **The render thread writes one clock record** with every period: this stream position is heard at this time, at this
-  measured rate, running or stopped, and how far the play or pause fade is: where it began, how long it lasts, from
-  which level to which. Everyone computes from it. Nobody asks for the position on a timer.
+  measured rate, up to this position, where the sound will stand as far as is known; and the play or pause fade: where
+  it begins, how long it lasts, from which level to which. Everyone computes from it. Nobody asks for the position on a
+  timer. A clock that has reached the position where it stands means silence.
 - **The time is the computer's own steady clock** (QPC; `CLOCK_MONOTONIC` on Linux). Python's `perf_counter` is the same
   clock, and the Visualizers' authored clock is `perf_counter`, so nothing has to be converted.
 - **A short list of segments ties track to stream:** from this stream frame on, this track from this frame, at this
@@ -229,6 +256,9 @@ zero, with a control that breaks the rule on purpose.
   comes or the system reports a change of devices: every wait is without a time limit. A disk, a USB device and the
   processor can sleep, and other programs get the device. Going on opens the output again as a new stream at the kept
   place. Every thread counts its wake-ups, the counts are in the state, and a test holds them at zero while paused.
+- **What is heard goes on until something new is there; what stands does not start again for it.** Playing, a new track
+  or place is chosen: the old sound goes on until the new one can be faded in. Paused, the same, then play: silence
+  until the new one is there, never a piece of the old song.
 - *Why:* a slow program, disk or decoder has half a second, then four more, before anything could be heard.
 - *Keeps open:* heavy or foreign processing. A plug-in could run in a process of its own and still be in time.
 
@@ -316,7 +346,9 @@ The user has one of two wishes: "follow the system" or "this device".
   count at zero. The report comes back with the module.
 - **Test files are made on the runner** from signals we compute. Lossless formats must match every sample. Lossy ones
   are held to a stated bound against a second decoder that exists only in the tests.
-- **Each check has a control** that fails when the code it guards is taken out.
+- **Each check has a control** that fails when the code it guards is taken out: `native/audio/controls.json` names a
+  piece of code and a test. The Linux build takes each piece out of a copy of the sources, compiles it again, and the
+  named test must fail.
 - **Scratch** goes to `D:/Temp/Scratch/SRPSS/audio_core/`; what fits is compared in memory.
 - **Outside code** is a pinned release with its hash, fetched by the build, its licence text read there and carried into
   the notices. Loudness is measured by our own code; libebur128 is a reference in the tests only.
