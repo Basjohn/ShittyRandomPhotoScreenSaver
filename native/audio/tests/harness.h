@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <sstream>
 #include <string>
 
@@ -39,7 +40,7 @@ int effort();          // how many rounds of random damage: more in the memory-c
 int program(int argc, char **argv); // everything main() does
 
 // For the second judge (unpack.cpp).
-int unpack(const std::string &from, const std::string &to, const std::string &again, int jumps);
+int unpack(const std::string &from, const std::string &to, const std::string &again, int jumps, uint64_t part);
 
 } // namespace test
 

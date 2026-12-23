@@ -125,7 +125,7 @@ std::vector<Piece> framesOf(const Bytes &file)
 {
     MemoryReader reader(file);
     Contents contents;
-    const auto container = makeFlacFile(reader, 0);
+    const auto container = makeFlacFile(reader, 0, 0);
     CHECK(!container->open(contents).failed());
     std::vector<Piece> pieces;
     Packet packet;
@@ -190,6 +190,19 @@ Bytes test::makeFlac(const Sound &sound, std::vector<Mark> &marks)
     return file;
 }
 
+Bytes test::makeChangingFlac(const std::vector<Sound> &sounds)
+{
+    Bytes file = encode(sounds.front(), { .blockSize = 4096, .lengthUnknown = true });
+    file.resize(firstFrame(file));
+    uint64_t number = 0;
+    for (const Sound &sound : sounds)
+        for (const Piece &piece : framesOf(encode(sound, { .blockSize = 4096 }))) {
+            const Bytes frame = renumbered(piece, number++, false);
+            file.insert(file.end(), frame.begin(), frame.end());
+        }
+    return file;
+}
+
 TEST(flac_every_depth_and_channel_count_gives_every_sample_and_every_jump)
 {
     for (const uint32_t bits : { 8u, 12u, 16u, 20u, 24u, 32u })
@@ -240,10 +253,10 @@ TEST(flac_seek_tables_help_and_wrong_ones_do_not_mislead)
     CHECK(track->gaps().empty());
 }
 
-TEST(flac_without_a_length_is_played_to_its_end_and_learns_it)
+TEST(flac_without_a_length_is_played_to_its_end_and_its_last_frame_says_it)
 {
     const Sound sound = makeSound(44100, 2, 24, 60000);
-    proveExact(encode(sound, { .lengthUnknown = true }), sound.format(), sound.stored(), false);
+    proveExact(encode(sound, { .lengthUnknown = true }), sound.format(), sound.stored());
 }
 
 TEST(flac_without_a_length_between_foreign_tags)
@@ -254,7 +267,159 @@ TEST(flac_without_a_length_between_foreign_tags)
         file.text("ID3").be(0x0300, 2).be(0, 1).be(0x0104, 4).bytes(Bytes(132, 0xFF)); // seven bits a byte: 128 + 4
         file.bytes(encode(sound, { .lengthUnknown = unknown }));
         file.text("TAG").bytes(Bytes(125, 0xFF));
-        proveExact(file.data, sound.format(), sound.stored(), !unknown);
+        proveExact(file.data, sound.format(), sound.stored());
+    }
+}
+
+namespace {
+
+// What the description says about the whole sound: 20 bits of rate, 3 of channels, 5 of width, 36 of length.
+Bytes described(Bytes file, uint64_t rate, uint64_t channels, uint64_t bits, uint64_t frames)
+{
+    const Bytes said = Writer().be((rate << 44) | ((channels - 1) << 41) | ((bits - 1) << 36) | frames, 8).data;
+    std::copy(said.begin(), said.end(), file.begin() + 18);
+    return file;
+}
+
+} // namespace
+
+TEST(flac_the_last_frame_knows_the_length_and_not_the_description)
+{
+    const Sound sound = makeSound(44100, 2, 16, 60000);
+    const Bytes file = encode(sound);
+    for (const uint64_t said : { uint64_t(1), uint64_t(20000), uint64_t(59999), uint64_t(60001), uint64_t(5000000), (uint64_t(1) << 36) - 1 }) {
+        const Case at("the description says " + std::to_string(said) + " frames");
+        proveExact(described(file, 44100, 2, 16, said), sound.format(), sound.stored());
+    }
+    // Cut off right behind a whole frame, too, everything there is plays and nothing is damaged.
+    const std::vector<Mark> marks = frameMarks(file);
+    const Mark &end = marks[marks.size() - 2];
+    proveExact(Bytes(file.begin(), file.begin() + ptrdiff_t(end.at)), sound.format(), slice(sound.stored(), 4, 0, end.frame));
+}
+
+TEST(flac_a_frame_may_be_larger_than_the_description_says)
+{
+    // Noise, which cannot be packed: every frame is as large as it can be.
+    Sound sound { 44100, 2, 16, {} };
+    Random random(3);
+    for (int i = 0; i < 2 * 50000; ++i)
+        sound.samples.push_back(int16_t(random.next()));
+    const Bytes file = encode(sound, { .blockSize = 16384 });
+    for (const uint32_t said : { 0u, 1u, 16u, 4096u }) {
+        const Case at("the description says " + std::to_string(said));
+        Bytes wrong = file;
+        wrong[8] = wrong[10] = uint8_t(said >> 8), wrong[9] = wrong[11] = uint8_t(said);
+        proveExact(wrong, sound.format(), sound.stored());
+    }
+}
+
+TEST(flac_the_frames_know_what_the_sound_is_and_not_the_description)
+{
+    const Sound sound = makeSound(24000, 1, 16, 30000);
+    const Bytes file = encode(sound);
+    proveExact(described(file, 24000, 1, 24, 30000), sound.format(), sound.stored());
+    proveExact(described(file, 24000, 5, 16, 30000), sound.format(), sound.stored());
+    proveExact(described(file, 96000, 1, 16, 30000), sound.format(), sound.stored());
+}
+
+TEST(flac_the_description_is_looked_for_among_all_blocks)
+{
+    const Sound sound = makeSound(44100, 2, 16, 30000);
+    const Bytes file = encode(sound), sounds(file.begin() + ptrdiff_t(firstFrame(file)), file.end());
+    const Bytes description(file.begin() + 8, file.begin() + 42), picture(5000, 0xFF);
+    const auto build = [&](int place, uint32_t wrong) {
+        Writer out;
+        out.text("fLaC");
+        for (int i = 0; i < 3; ++i) {
+            if (i == place)
+                out.be(i == 2 ? 0x80 : 0, 1).be(kFlacInfoBytes, 3).bytes(description);
+            else
+                out.be((i == 2 ? 0x80 : 0) | 6, 1).be(picture.size() + wrong, 3).bytes(picture);
+        }
+        return out.bytes(sounds).data;
+    };
+    for (const int place : { 0, 1, 2 }) {
+        const Case at("the description is block " + std::to_string(place));
+        proveExact(build(place, 0), sound.format(), sound.stored());
+    }
+    // Behind it, a block that is wrong about its length costs nothing.
+    for (const uint32_t wrong : { 1u, 100u, 7000u, 10000000u }) {
+        const Case at("wrong by " + std::to_string(wrong));
+        proveExact(build(0, wrong), sound.format(), sound.stored());
+    }
+    Reason reason;
+    CHECK(openTrack(build(3, 0), reason) == nullptr);
+    CHECK(reason.fault == Fault::Damaged && reason.text == "The description of the sound is missing.");
+}
+
+TEST(flac_cut_out_of_a_stream_begins_where_it_was_cut)
+{
+    const Sound sound = makeSound(44100, 2, 16, 40 * 4096 + 1000);
+    const std::vector<Piece> pieces = framesOf(encode(sound, { .blockSize = 4096 }));
+    for (const size_t junk : { size_t(0), size_t(895) }) {
+        const Case at(std::to_string(junk) + " bytes before the first whole frame");
+        Bytes file = destroyed(Bytes(junk), 0, junk);
+        for (size_t i = 3; i < pieces.size(); ++i) {
+            const Bytes frame = renumbered(pieces[i], 10000 + i, false);
+            file.insert(file.end(), frame.begin(), frame.end());
+        }
+        proveExact(file, sound.format(), slice(sound.stored(), 4, 3 * 4096, sound.frames()));
+    }
+}
+
+TEST(flac_a_change_of_width_plays_in_the_widest)
+{
+    const std::vector<uint32_t> widths { 16, 8, 24 };
+    std::vector<Sound> sounds;
+    Sound whole { 44100, 2, 24, {} };
+    for (const uint32_t bits : widths) {
+        sounds.push_back(makeSound(44100, 2, bits, bits == 24 ? 30000 : 6 * 4096, bits));
+        for (const int32_t sample : sounds.back().samples)
+            whole.samples.push_back(int32_t(uint32_t(sample) << (24 - bits)));
+    }
+    proveExact(makeChangingFlac(sounds), whole.format(), whole.stored());
+}
+
+TEST(flac_a_change_of_rate_or_channels_begins_a_further_part)
+{
+    const std::vector<std::vector<Sound>> rows {
+        { makeSound(32000, 2, 16, 8 * 4096), makeSound(24000, 2, 16, 5 * 4096, 2), makeSound(48000, 2, 24, 30000, 3) },
+        { makeSound(44100, 1, 16, 8 * 4096), makeSound(44100, 6, 16, 5 * 4096, 2), makeSound(44100, 2, 16, 30000, 3) },
+        // The end looks like the beginning, so nothing seems odd until the second part is reached.
+        { makeSound(44100, 2, 16, 8 * 4096), makeSound(48000, 2, 16, 5 * 4096, 2), makeSound(44100, 2, 16, 30000, 3) },
+        { makeSound(44100, 2, 16, 8 * 4096), makeSound(44100, 2, 24, 5 * 4096, 2), makeSound(44100, 2, 16, 30000, 3) },
+    };
+    for (size_t row = 0; row < rows.size(); ++row) {
+        const Bytes file = makeChangingFlac(rows[row]);
+        uint64_t place = 0;
+        for (size_t i = 0; i < rows[row].size(); ++i) {
+            const Case at("row " + std::to_string(row) + ", part " + std::to_string(i));
+            const Sound &sound = rows[row][i];
+            Reason reason;
+            const auto track = openTrack(file, reason, place);
+            CHECK(track != nullptr);
+            const int64_t atFirst = track->frames();
+            const Bytes got = readOn(*track), wanted = sound.stored();
+            const size_t frame = track->format().frameBytes();
+            CHECK_SAME(track->format().rate, sound.rate);
+            CHECK_SAME(track->format().channels, sound.channels);
+            CHECK(!track->ending().failed() && track->gaps().empty());
+            if (row == 3 && i == 1) { // what follows is only narrower, so it is no part of its own
+                CHECK_SAME(track->next(), uint64_t(0));
+                CHECK_SAME(int64_t(got.size() / frame), sound.frames() + rows[row][2].frames());
+                checkBytes(slice(got, frame, 0, sound.frames()), wanted, frame, "the wide part");
+                break;
+            }
+            CHECK(row >= 2 || atFirst == sound.frames());
+            CHECK_SAME(track->frames(), sound.frames());
+            checkBytes(got, wanted, frame, "the part");
+            for (const int64_t jump : { int64_t(5000), int64_t(0), sound.frames() - 10, int64_t(4096) }) {
+                track->seek(jump);
+                checkBytes(readOn(*track, 5, 6000), slice(wanted, frame, jump, 6000), frame, "after a jump");
+            }
+            CHECK((track->next() > place) == (i + 1 < rows[row].size()));
+            place = track->next();
+        }
     }
 }
 
@@ -323,7 +488,7 @@ TEST(flac_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on)
         const Sound sound = makeLoud(44100, 2, bits, 50000);
         for (const bool unknown : { false, true }) {
             const Bytes file = encode(sound, { .lengthUnknown = unknown });
-            proveGaps(file, sound.stored(), frameMarks(file), { .goneLast = !unknown });
+            proveGaps(file, sound.stored(), frameMarks(file), { .goneLast = false }); // what ends with a whole frame is whole
         }
     }
     const Sound longer = makeLoud(8000, 1, 16, 8000 * 13);

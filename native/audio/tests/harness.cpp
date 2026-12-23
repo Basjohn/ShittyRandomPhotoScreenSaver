@@ -117,6 +117,7 @@ int program(int argc, char **argv)
     std::string json, from, to, again;
     std::vector<std::string> only;
     int jumps = 0;
+    uint64_t part = 0;
     for (int i = 1; i + 1 < argc; i += 2) {
         const std::string option = argv[i], value = argv[i + 1];
         if (option == "--json")
@@ -135,10 +136,12 @@ int program(int argc, char **argv)
             again = value;
         else if (option == "--jumps")
             jumps = std::atoi(value.c_str());
+        else if (option == "--part")
+            part = std::strtoull(value.c_str(), nullptr, 10);
     }
     if (!from.empty()) {
         try {
-            return unpack(from, to, again, jumps);
+            return unpack(from, to, again, jumps, part);
         } catch (const Failure &caught) {
             std::printf("%s\n", caught.text.c_str());
             return 1;

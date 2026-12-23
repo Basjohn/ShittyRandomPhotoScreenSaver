@@ -725,3 +725,145 @@ TEST(hurried_changes_end_as_the_last_one_said)
         CHECK_SAME(player.state().breaches, uint64_t(0));
     }
 }
+
+namespace {
+
+// Where in the track it is heard now, by the output's clock.
+Segment placeNow(Player &player)
+{
+    const State now = player.state();
+    return now.where(now.clock.until);
+}
+
+} // namespace
+
+TEST(a_song_that_changes_on_the_way_is_what_its_parts_are_when_they_are_joined)
+{
+    const auto make = [](uint32_t rate, uint32_t channels, uint32_t blocks, uint64_t seed) {
+        Sound sound = makeLoud(rate, channels, 16, int64_t(blocks) * 4096, seed);
+        for (int32_t &sample : sound.samples)
+            sample /= 4;
+        return sound;
+    };
+    const std::vector<std::vector<Sound>> rows {
+        { make(32000, 2, 10, 1), make(24000, 2, 7, 2), make(48000, 2, 13, 3), make(44100, 1, 9, 4) },
+        { make(44100, 1, 12, 1), make(44100, 6, 9, 2), make(44100, 2, 5, 3) },
+        // Its end looks like its beginning: that it is odd shows only on the way.
+        { make(48000, 2, 60, 1), make(44100, 2, 10, 2), make(48000, 2, 10, 3) },
+    };
+    const Bytes other = makeWav(make(48000, 2, 6, 9));
+    for (size_t row = 0; row < rows.size(); ++row) {
+        const Case name("row " + std::to_string(row));
+        const std::vector<Sound> &parts = rows[row];
+        const uint32_t rate = parts[0].rate;
+        int64_t length = 0; // of the song, counted at the rate it begins with
+        double seconds = 0;
+        for (const Sound &one : parts) {
+            length += (one.frames() * rate + one.rate / 2) / one.rate;
+            seconds += double(one.frames()) / one.rate;
+        }
+        const auto play = [&](bool odd) {
+            Player player({ kSecond, 2, usualLayout(2), SampleType::F32, 32, false });
+            uint64_t last = 1;
+            if (odd) {
+                player.track(makeChangingFlac(parts), 1);
+            } else {
+                player.track(makeWav(parts[0]), 1);
+                for (size_t i = 1; i < parts.size(); ++i, ++last)
+                    player.next(makeWav(parts[i]), last + 1, last, true);
+            }
+            player.next(other, 100, last, true);
+            player.send(Kind::Play);
+            Bytes got;
+            int64_t before = 0;
+            for (double at = 0; at < seconds - 0.25; at += 0.25) {
+                got = joined(std::move(got), player.run(kSecond / 4));
+                if (!odd)
+                    continue;
+                const State state = player.state();
+                CHECK(state.phase == State::Phase::Playing && state.track == 1 && state.next == 100);
+                CHECK(state.format == parts[0].format());
+                if (row < 2 || at > double(parts[0].frames()) / parts[0].rate - 3.0)
+                    CHECK_SAME(state.frames, length);
+                const int64_t place = placeNow(player).frame;
+                CHECK(at == 0 || std::abs(place - before - rate / 4) <= int64_t(parts.size()) + 1); // evenly through all parts
+                before = place;
+            }
+            got = joined(std::move(got), player.run(kSecond));
+            const State state = player.state();
+            CHECK_SAME(ended(state).size(), odd ? size_t(2) : parts.size() + 1);
+            for (const Result &result : state.results)
+                CHECK(!result.reason.failed());
+            CHECK_SAME(player.output.opened(), 1u);
+            CHECK_SAME(state.stalls, uint64_t(0));
+            player.clean();
+            return got;
+        };
+        checkBytes(play(true), play(false), 8, "the song in one file");
+    }
+}
+
+TEST(a_jump_into_another_part_of_a_song_and_back)
+{
+    const Sound first = makeLoud(44100, 1, 16, 12 * 4096), second = makeLoud(48000, 2, 16, 20 * 4096, 2), third = makeLoud(44100, 2, 16, 40000, 3);
+    const Bytes file = makeChangingFlac({ first, second, third });
+    const int64_t behind = (second.frames() * 44100 + 24000) / 48000, length = first.frames() + behind + third.frames();
+    Player player({ kSecond, 2, usualLayout(2), SampleType::F32, 32, false });
+    player.track(file, 1);
+    player.send(Kind::Play);
+    player.run(kSecond / 10);
+    CHECK_SAME(player.state().frames, length);
+    // Into the second part, whose rate is the stream's: its numbers come through as they are. 147 frames there are 160 here.
+    const int64_t steps = 200;
+    player.send(Kind::Seek, first.frames() + steps * 147);
+    player.settle();
+    CHECK(player.state().phase == State::Phase::Playing && player.state().frames == length && player.state().format == first.format());
+    const Bytes got = player.run(kSecond / 2);
+    const Numbers wanted = mixed(part(second, steps * 160, second.frames() - steps * 160));
+    const Segment lands = player.begins(1, first.frames() + steps * 147);
+    const auto from = size_t(lands.sound - player.state().clock.until + kSecond / 2) * 2; // in what was heard just now
+    const Numbers sound = numbers(got, SampleType::F32);
+    for (size_t i = from + size_t(kFade) * 2; i < sound.size(); ++i)
+        CHECK(std::abs(sound[i] - wanted[i - from]) <= kRounded);
+    // To the third, back to the first, and to the very end.
+    for (const int64_t place : { length - 30000, int64_t(1000), first.frames() - 1, first.frames(), length - 100 }) {
+        const Case at("jump to " + std::to_string(place));
+        player.send(Kind::Seek, place);
+        player.settle();
+        CHECK(player.state().phase == State::Phase::Playing && player.state().track == 1);
+        player.run(kSecond / 20);
+        const int64_t now = placeNow(player).frame;
+        CHECK(now >= place - 1 && now <= std::min(place + 44100 / 20 + 2, length));
+    }
+    player.run(kSecond);
+    CHECK(player.state().phase == State::Phase::Ended && ended(player.state()).size() == 1 && player.state().frames == length);
+    CHECK_SAME(player.output.opened(), 1u);
+    player.clean();
+}
+
+TEST(a_song_ends_with_a_reason_before_a_part_that_cannot_be_played)
+{
+    const Sound first = makeLoud(48000, 2, 16, 10 * 4096), second = makeLoud(44100, 2, 16, 10 * 4096, 2);
+    const Bytes file = makeChangingFlac({ first, second });
+    // The file is gone when its second part is to be opened.
+    auto opened = std::make_shared<std::atomic<int>>(0);
+    const Opener once = [file, opened](Reason &reason) -> std::unique_ptr<Reader> {
+        if ((*opened)++ == 0)
+            return std::make_unique<MemoryReader>(file);
+        reason = cannotRead();
+        return nullptr;
+    };
+    Player player({ kSecond, 2, usualLayout(2), SampleType::F32, 32, false });
+    player.engine.command({ ++player.number, Kind::Track, 1, 0, once, 1.0, false, {} });
+    player.next(makeWav(second), 2, 1, true);
+    player.send(Kind::Play);
+    const Numbers got = heard(player, first.frames());
+    checkNear(got, mixed(first), kRounded, "the part that is there");
+    player.run(kSecond / 2);
+    const State state = player.state();
+    CHECK(state.track == 2 && state.phase == State::Phase::Playing);
+    CHECK(ended(state) == std::vector<uint64_t> { 1 });
+    for (const Result &result : state.results)
+        CHECK(result.reason.fault == (result.kind == Result::Kind::TrackEnded ? Fault::CannotRead : Fault::None));
+    player.clean();
+}

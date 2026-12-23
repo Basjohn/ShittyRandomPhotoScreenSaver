@@ -218,8 +218,8 @@ TEST(opus_beside_a_stream_of_another_kind_and_before_another_recording)
     }
     prove(sound, { mixed, packed.wanted, packed.delay });
 
-    // Two recordings in one file, a short one and a long one behind: the first is played, the second is not passed over in
-    // silence.
+    // Two recordings in one file, a short one and a long one behind: the first ends where it does, and the second is a further
+    // part.
     for (const int64_t length : { int64_t(3000), int64_t(500000) }) {
         const Case at("a second recording of " + std::to_string(length));
         Bytes joined = packed.file;
@@ -234,7 +234,12 @@ TEST(opus_beside_a_stream_of_another_kind_and_before_another_recording)
         CHECK(track != nullptr);
         CHECK_SAME(track->frames(), sound.frames());
         checkBytes(readOn(*track), bytesOf(packed.wanted), 8, "the first recording");
-        CHECK(track->ending().fault == Fault::Unsupported);
+        CHECK(!track->ending().failed());
+        CHECK_SAME(track->next(), uint64_t(packed.file.size()));
+        const auto part = openTrack(joined, reason, track->next()), alone = openTrack(second.file, reason);
+        CHECK(part != nullptr && alone != nullptr);
+        CHECK(part->frames() == alone->frames() && part->next() == 0);
+        checkBytes(readOn(*part), readOn(*alone), 8, "the second recording");
     }
 }
 

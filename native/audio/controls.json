@@ -65,15 +65,15 @@
   {
     "name": "flac: frames that number their samples",
     "file": "src/containers/flac_file.cpp",
-    "code": "return int64_t(frame.variable ? frame.number : frame.number * blockSamples_);",
-    "without": "return int64_t(frame.number * blockSamples_);",
+    "code": "return frame.variable ? number : number * int64_t(first_.samples);",
+    "without": "return number * int64_t(first_.samples);",
     "test": "flac_frames_of_changing_size_count_samples"
   },
   {
     "name": "flac: tags behind the sound",
     "file": "src/containers/flac_file.cpp",
-    "code": "            end_ -= 128;\n",
-    "without": "            end_ -= 0;\n",
+    "code": "        while (const uint64_t size = lastTag(window_, start_ + 4, end_))\n            end_ -= size;\n",
+    "without": "",
     "test": "flac_without_a_length_between_foreign_tags"
   },
   {
@@ -233,8 +233,8 @@
   {
     "name": "engine: a track that broke says why",
     "file": "src/engine/engine.cpp",
-    "code": "report(Result::Kind::TrackEnded, deck_->id(), deck_->ending());\n        if (!following_.empty())",
-    "without": "report(Result::Kind::TrackEnded, deck_->id());\n        if (!following_.empty())",
+    "code": "report(Result::Kind::TrackEnded, deck_->song()->id(), reason.failed() ? std::move(reason) : deck_->ending());",
+    "without": "report(Result::Kind::TrackEnded, deck_->song()->id());",
     "test": "a_track_that_breaks_ends_with_its_reason_and_the_next_one_plays"
   },
   {
@@ -267,30 +267,30 @@
   },
   {
     "name": "mp3: an APE tag's length is believed if its head is there",
-    "file": "src/containers/frame_file.cpp",
-    "code": "if (lastBegin(entries + 32, left, \"APETAGEX\"))",
+    "file": "src/containers/tags.cpp",
+    "code": "if (beginLike(entries + 32, \"APETAGEX\"))",
     "without": "if (entries + 32 <= left)",
     "test": "mp3_a_tag_that_is_wrong_about_its_length_takes_no_sound_with_it"
   },
   {
     "name": "mp3: or one of its entries, where it has no head",
-    "file": "src/containers/frame_file.cpp",
-    "code": "entries == 32 || lastBeginWithEntry(entries, left)",
-    "without": "entries == 32 || lastBeginWithEntry(entries, left) || entries <= left",
+    "file": "src/containers/tags.cpp",
+    "code": "entries == 32 || beginWithEntry(entries)",
+    "without": "entries == 32 || beginWithEntry(entries) || entries <= left",
     "test": "mp3_a_tag_that_is_wrong_about_its_length_takes_no_sound_with_it"
   },
   {
     "name": "mp3: the length of lyrics is believed if they begin there",
-    "file": "src/containers/frame_file.cpp",
-    "code": "if (!lastBegin(size, left, \"LYRICSBEGIN\"))",
-    "without": "if (size > left)",
+    "file": "src/containers/tags.cpp",
+    "code": "beginLike(size, \"LYRICSBEGIN\") ? size : 0",
+    "without": "size <= left ? size : 0",
     "test": "mp3_a_tag_that_is_wrong_about_its_length_takes_no_sound_with_it"
   },
   {
     "name": "mp3: tags behind the sound",
     "file": "src/containers/frame_file.cpp",
-    "code": "        while (dropLastTag(begin)) { }\n",
-    "without": "        dropLastTag(begin);\n",
+    "code": "        while (const uint64_t size = lastTag(window_, begin, end_))\n            end_ -= size;\n",
+    "without": "        end_ -= lastTag(window_, begin, end_);\n",
     "test": "mp3_a_file_with_notes_opens_without_being_read_through"
   },
   {
@@ -352,8 +352,8 @@
   {
     "name": "ogg: a second recording is not passed over in silence",
     "file": "src/containers/ogg_file.cpp",
-    "code": "missing = unsupported(\"The file holds several recordings in a row. Only the first one is played.\");",
-    "without": "missing = {};",
+    "code": "contents.next = page.at; // another recording in a row",
+    "without": "contents.next = 0;",
     "test": "opus_beside_a_stream_of_another_kind_and_before_another_recording"
   },
   {
@@ -639,9 +639,72 @@
   {
     "name": "flac: the next frame behind damage is looked for",
     "file": "src/containers/flac_file.cpp",
-    "code": "return findHead(at_, std::min(end_, at_ + reach), frame);",
-    "without": "return findHead(at_, at_ + 0 * reach, frame);",
+    "code": "findHead(at_, limit, frame); ++at_)",
+    "without": "at_ == limit && findHead(at_, limit, frame); ++at_)",
     "test": "flac_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on"
+  },
+  {
+    "name": "flac: the last frame says how long the sound is, not the description",
+    "file": "src/containers/flac_file.cpp",
+    "code": "const int64_t known = isClean ? ends : told_ >= ends ? told_ : -1;",
+    "without": "const int64_t known = told_ >= 0 ? told_ : ends;",
+    "test": "flac_the_last_frame_knows_the_length_and_not_the_description"
+  },
+  {
+    "name": "flac: a frame's own header says how large it can be",
+    "file": "src/containers/flac_file.cpp",
+    "code": "limit = size_t(std::min<uint64_t>(end_ - at, frame.most()));",
+    "without": "limit = size_t(std::min<uint64_t>(end_ - at, std::min<uint64_t>(frame.most(), uint64_t(info_.maxBlock) * 8)));",
+    "test": "flac_a_frame_may_be_larger_than_the_description_says"
+  },
+  {
+    "name": "flac: the description is looked for among all blocks",
+    "file": "src/containers/flac_file.cpp",
+    "code": "if (kind == 0 && size == kFlacInfoBytes && setup.empty()) {",
+    "without": "if (kind == 0 && at == start_ + 8 && size == kFlacInfoBytes && setup.empty()) {",
+    "test": "flac_the_description_is_looked_for_among_all_blocks"
+  },
+  {
+    "name": "flac: a block that is wrong about its length costs no sound",
+    "file": "src/containers/flac_file.cpp",
+    "code": "            if (findFrame(found, lost ? end_ : std::min(at, end_), frame, bytes))\n",
+    "without": "            if (found == 0 && findFrame(found, lost ? end_ : std::min(at, end_), frame, bytes))\n",
+    "test": "flac_the_description_is_looked_for_among_all_blocks"
+  },
+  {
+    "name": "flac: sound that was cut out of a stream begins with its own first frame",
+    "file": "src/containers/flac_file.cpp",
+    "code": "            origin_ = first_.number;\n",
+    "without": "            origin_ = 0;\n",
+    "test": "flac_cut_out_of_a_stream_begins_where_it_was_cut"
+  },
+  {
+    "name": "flac: the widest frame says how wide the sound is",
+    "file": "src/containers/flac_file.cpp",
+    "code": "            width_ = std::max(width_, frame.bits);\n",
+    "without": "",
+    "test": "flac_a_change_of_width_plays_in_the_widest"
+  },
+  {
+    "name": "flac: a narrower frame is as loud as the others",
+    "file": "src/codecs/flac/flac_codec.cpp",
+    "code": "<< (32 - bits));",
+    "without": "<< (32 - codec->format_.bits));",
+    "test": "flac_a_change_of_width_plays_in_the_widest"
+  },
+  {
+    "name": "flac: another rate or other channels are told when the file is opened",
+    "file": "src/containers/flac_file.cpp",
+    "code": "if (frame.rate != first_.rate || frame.channels != first_.channels || begins < reached) {",
+    "without": "if (begins < reached) {",
+    "test": "flac_a_change_of_rate_or_channels_begins_a_further_part"
+  },
+  {
+    "name": "flac: or on the way, where nothing had looked odd",
+    "file": "src/containers/flac_file.cpp",
+    "code": "if (isWhole(extent) && isOther(frame)) {",
+    "without": "if (isWhole(extent) && at_ == 0 && isOther(frame)) {",
+    "test": "flac_a_change_of_rate_or_channels_begins_a_further_part"
   },
   {
     "name": "wavpack: the next packet behind damage is looked for",
@@ -728,6 +791,20 @@
     "test": "mp3_where_nobody_knows_how_much_is_missing_the_song_closes_up_and_says_so"
   },
   {
+    "name": "mp3: one channel at first and two later are stereo from the first frame on",
+    "file": "src/containers/frame_file.cpp",
+    "code": "if (!shape_.aac && doubles_ > 1)",
+    "without": "if (!shape_.aac && doubles_ > ~uint64_t(0) - 1)",
+    "test": "mp3_a_song_that_begins_with_one_channel_is_stereo_from_its_first_frame"
+  },
+  {
+    "name": "mp3: frames of another rate begin a further part",
+    "file": "src/containers/frame_file.cpp",
+    "code": "            if (isOther(at)) {\n",
+    "without": "            if (at == 0 && isOther(at)) {\n",
+    "test": "mp3_a_change_of_rate_begins_a_further_part"
+  },
+  {
     "name": "mp4: one wrong place in the table costs one packet",
     "file": "src/containers/mp4_file.cpp",
     "code": "reason = reader_.failed() ? cannotRead() : damagedHere();",
@@ -737,7 +814,7 @@
   {
     "name": "engine: damaged places are told while the song plays",
     "file": "src/engine/engine.cpp",
-    "code": "            state.gaps = deck->gaps();\n",
+    "code": "            state.gaps = deck->song()->gaps();\n",
     "without": "            state.gaps.clear();\n",
     "test": "a_damaged_place_in_a_song_is_told_while_it_plays_and_the_song_goes_on"
   },
@@ -1297,8 +1374,8 @@
   {
     "name": "engine: a device that is lost pauses the song",
     "file": "src/engine/engine.cpp",
-    "code": "        playing_ = false;\n        report(Result::Kind::OutputFailed, deck_ ? deck_->id() : 0, std::move(why));",
-    "without": "        report(Result::Kind::OutputFailed, deck_ ? deck_->id() : 0, std::move(why));",
+    "code": "        playing_ = false;\n        report(Result::Kind::OutputFailed, deck_ ? deck_->song()->id() : 0, std::move(why));",
+    "without": "        report(Result::Kind::OutputFailed, deck_ ? deck_->song()->id() : 0, std::move(why));",
     "test": "an_unplugged_device_pauses_the_song_where_it_was_heard_last"
   },
   {
@@ -1626,7 +1703,7 @@
   {
     "name": "engine: a track that went over into the next has ended",
     "file": "src/engine/engine.cpp",
-    "code": "        report(Result::Kind::TrackEnded, deck_->id(), deck_->ending());\n        deck_ = std::move(following_.front().deck);",
+    "code": "        end();\n        deck_ = std::move(following_.front().deck);",
     "without": "        deck_ = std::move(following_.front().deck);",
     "test": "two_halves_of_a_song_follow_each_other_without_a_missing_or_an_extra_frame_in_every_format"
   },
@@ -1650,6 +1727,27 @@
     "code": "} else if (!deck_ && command.kind != Kind::Pause) {",
     "without": "} else if (!deck_) {",
     "test": "a_pause_holds_for_the_next_track_when_there_is_none_now"
+  },
+  {
+    "name": "engine: a further part of a song is played",
+    "file": "src/engine/engine.cpp",
+    "code": "        following_.insert(following_.begin() + ptrdiff_t(at), Following { before.song(), part, true });",
+    "without": "        following_.shrink_to_fit();",
+    "test": "a_song_that_changes_on_the_way_is_what_its_parts_are_when_they_are_joined"
+  },
+  {
+    "name": "engine: a jump finds the part it leads into",
+    "file": "src/engine/engine.cpp",
+    "code": "if (!planDue_ || !turn())",
+    "without": "if (!planDue_ || from_ >= 0 || !turn())",
+    "test": "a_jump_into_another_part_of_a_song_and_back"
+  },
+  {
+    "name": "engine: a part that cannot be played is the end of its song",
+    "file": "src/engine/engine.cpp",
+    "code": "            if (next.part)\n                next.song->lose(next.part, std::move(reason));\n            else\n",
+    "without": "",
+    "test": "a_song_ends_with_a_reason_before_a_part_that_cannot_be_played"
   },
   {
     "name": "reel: a track that is over is let go",
@@ -1888,5 +1986,19 @@
     "code": "return missing_ > 4;",
     "without": "return missing_ > 0;",
     "test": "ape_older_versions_as_the_sdk_reads_them"
+  },
+  {
+    "name": "song: its frames are counted at the rate it begins with",
+    "file": "src/engine/song.cpp",
+    "code": "begins + convert(part.frames, part.format.rate, parts_.front().format.rate)",
+    "without": "begins + part.frames",
+    "test": "a_song_that_changes_on_the_way_is_what_its_parts_are_when_they_are_joined"
+  },
+  {
+    "name": "song: its whole length is known early",
+    "file": "src/engine/song.cpp",
+    "code": "        const auto unknown = std::find_if(parts_.begin(), parts_.end(), [](const Part &one) { return one.format.rate == 0; });",
+    "without": "        const auto unknown = parts_.end();",
+    "test": "a_song_that_changes_on_the_way_is_what_its_parts_are_when_they_are_joined"
   }
 ]
