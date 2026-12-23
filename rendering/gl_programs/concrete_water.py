@@ -239,7 +239,7 @@ vec2 standing(vec2 p, float px) {
         }
     }
     {      // the wind's low chop: whatever the distance the eye finds waves it can just part, so each column of light breaks into thin bars; and here and there a crest that glitters by itself
-        float chop_ = 1.0 + 0.45 * PLAYS * smoothstep(0.65, 0.25, u_water.y), l = log2(max(px, 0.0006) * 2.1 / 0.0125); float k = floor(l), f = l - k; vec2 slope = vec2(0.0); float part_ = 0.0;
+        float chop_ = 1.0 + 0.80 * PLAYS * smoothstep(0.65, 0.25, u_water.y), l = log2(max(px, 0.0006) * 2.1 / 0.0125); float k = floor(l), f = l - k; vec2 slope = vec2(0.0); float part_ = 0.0;
         for (int i = 0; i < 3; ++i) { float len = 0.0125 * exp2(k + float(i)), much = i == 0 ? 1.0 - f : i == 1 ? 1.0 : f; vec2 q = vec2(p.x / (1.25 * len * gFlat) + 0.8 * vnoise(p / (3.0 * len)), p.y / len + 1.3 * vnoise(vec2(p.x / (4.5 * len * gFlat), p.y / (7.0 * len)))) + vec2(0.13, -0.16 / sqrt(len)) * u_water.x + 17.0 * (k + float(i)); float o = vnoise(q);
             vec2 g = vec2(vnoise(q + vec2(0.2, 0.0)) - o, vnoise(q + vec2(0.0, 0.2)) - o) / 0.2; float line_ = abs(o - 0.70) * len / max(length(g) * px, 1e-5), away_ = smoothstep(4.5, 11.0, length(p - u_street_eye.xz));      // a crest is a thread of light, never a patch
             gCrest += much * smoothstep(0.62, 0.15, line_) * smoothstep(0.25, 0.7, abs(g.y)) * (0.02 * smoothstep(0.40, 0.60, vnoise(q * vec2(0.4, 0.3) + 15.0)) + mix(0.35, 1.9, away_) * smoothstep(0.64, 0.80, vnoise(q * vec2(0.55, 0.45) + 5.0)) * smoothstep(0.36, 0.72, vnoise(q * vec2(0.80, 0.5) + 25.0)));
@@ -275,20 +275,6 @@ vec3 shafts(vec3 o, vec3 v, float far) {
     return sum * 0.00260;
 }
 // Steam from the grate: a leaning plume marched where the eye crosses it, seen by the lamps behind it.
-const float STAR = 1.5;      // how bright a spark's rays are
-// The highest notes spark in the lamps: over the lamp a small uneven star, and round it the falling drops catch it (`about_`). Less in the darker street, to be as small there.
-vec3 flares(vec2 px, float far, out vec3 about_) {
-    vec3 sum = vec3(0.0); about_ = vec3(0.0);
-    for (int i = 0; i < LAMPS; ++i) {
-        float now = u_flare[i / 4][i % 4]; if (now < 0.004) continue; vec3 to = LAMP[i].at - u_street_eye.xyz; float d = length(to); if (far < d - 1.0) continue;
-        vec2 q = px - viewPlace(to); float r = length(q); if (r > 0.09) continue;
-        vec3 hue = LIT(i); hue /= max(max(hue.r, max(hue.g, hue.b)), 1e-4); now *= clamp(0.12 + 0.5 * LAMP[i].size * LAMP[i].size * max(LAMP[i].light.r, LAMP[i].light.b), 0.0, 1.0) * (STANDING > 0.0 ? 0.65 : 1.0); float near_ = clamp(24.0 / d, 0.65, 0.95), star = 0.0;
-        for (int k = 0; k < 3; ++k) { float turn_ = 1.45 + 1.13 * float(k) + 0.55 * sin(3.7 * float(i) + 2.0 * float(k)), len = (k == 0 ? 0.0078 : k == 1 ? 0.0056 : 0.0042) * near_ * (STANDING > 0.0 ? 0.75 : 1.0); vec2 way = vec2(cos(turn_), sin(turn_)); float along = abs(dot(q, way)), aside = dot(q, vec2(-way.y, way.x)), thin = max(0.00042, 0.6 / u_street_size.x) * (1.0 + 1.2 * exp(-along / (0.35 * len))); star += exp(-aside * aside / (thin * thin)) * exp(-along / len); }      // three thin lines through the lamp, none as long as another
-        sum += now * (mix(hue, vec3(1.0), 0.35) * 2.7 * exp(-pow(r / (0.0046 * near_), 2.0)) + hue * 0.40 * exp(-r / (0.0085 * near_)) + mix(hue, vec3(1.0), 0.45) * STAR * star);
-        about_ += now * hue * 0.20 * exp(-pow(r / (0.034 * near_), 2.0));
-    }
-    return sum;
-}
 const float GLINTS = 0.20, FACET = 0.30;      // a spark in a lamp's column: as much light as this share of the column, in facets that look this much more straight at the lamp than the rest
 const float MIST = 0.46, SHEEN = 0.24, WAVE_KEEPS = 0.47, WAVE_LIFTS = 2.2;      // what a streak's place in the air holds on average; how much of a wet street's mirror many rings tilt; how much of a lamp's column stays on a wave's sides, and how many times more than flat water a wave may show of it
 const float WISPS = 0.44;      // how thick a wisp of steam is where it leaves its slot
@@ -494,7 +480,6 @@ void main() {
         // spray off the stones drifts through the near street too: low, in slow banks
         float t = min(skin.w, 9.0); vec3 p = o + v * t; vec2 q = p.xz * 0.55 + vec2(0.10, 0.03) * u_water.x; float bank = smoothstep(0.30, 0.75, 0.6 * vnoise3(vec3(q, 0.10 * u_water.x + p.y * 0.8)) + 0.4 * vnoise3(vec3(q * 2.6 + 7.0, 0.17 * u_water.x + p.y * 1.9)));
         c += GREY * mix(vec3(0.0110, 0.0108, 0.0100), vec3(0.0085, 0.0135, 0.0170), smoothstep(-0.25, 0.35, px.x)) * (0.12 + 0.95 * bank) * exp(-1.1 * max(p.y, 0.0)) * (1.0 - exp(-0.22 * t)) * (0.35 + 0.65 * u_clock.w) * smoothstep(0.0, 0.3, haze + 0.15) * smoothstep(60.0, 9.0, skin.w); }
-    { vec3 about_; c += flares(px, skin.w, about_); rain.rgb += about_; }
     c += steam(u_street_eye.xyz, viewRay(px), min(skin.w, 60.0), vec2(at));
     colour = vec4(c * smoothstep(1.0, 3.0, turns), 1.0); rain *= smoothstep(1.0, 3.0, turns);
 DEPTH}

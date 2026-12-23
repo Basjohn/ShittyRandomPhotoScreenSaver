@@ -4,8 +4,9 @@
 
 Each moment is NAME=SONG:SECONDS ("idle" plays nothing): the frames from there on, a sixtieth apart, drawn over the street
 marched whole. The card is held at its working clock by a known load before each frame; its clock, power and use are printed,
-for a card shared with anything else tells little. ``--marching`` also times the frames in which the street is still marched
-(the first minute or so after its view changed), by how far down the picture the band lay. No picture is kept.
+for a card shared with anything else tells little. ``--marching`` also times what a frame pays on top while the street is still
+marched (the first minute or so after its view changed), the street's own band and that of the picture under the road each by
+itself; ``--step`` tries bands of another size, in megapixels. No picture is kept.
 """
 from __future__ import annotations
 
@@ -23,6 +24,8 @@ from motion import Camera, parameters_of  # noqa: E402
 from songs import heard, play  # noqa: E402
 
 FRAMES = 90
+#: Samples a place gets when marching is timed.
+MARCHED = 8
 LOAD = dict(width=2048, height=2048, draws=60, iterations=64)
 
 
@@ -60,6 +63,50 @@ def timed(camera: Camera, host, core, names: list[str], snapshots: list) -> tupl
     return ({names[n] if 0 <= n < len(names) else "-": v for n, v in each.items()}, statistics.median(sum(parts.values()) for parts in whole))
 
 
+def marching(parameters: dict, size: tuple[int, int], snapshot, step: float | None = None) -> None:
+    """Prints what a step of the street costs, whole and by its two compute passes, in bands of ``step`` megapixels."""
+    from rendering.native import concrete_rain_program as program, concrete_rain_values as values
+    from rendering.quick import bootstrap
+
+    kept, values.DETAIL = values.DETAIL, {name: (step or megapixels, MARCHED) for name, (megapixels, _samples) in values.DETAIL.items()}
+    camera, rows, high = Camera(parameters, size), [], program.band_rows(size, values.detail(parameters)[0])
+    try:
+        host, core = bootstrap._owner.hidden_host, bootstrap.native_core()
+        drawn, count = host.frames, 0
+
+        def frames(*args, **named):
+            nonlocal count
+            count += 1
+            if count % 200 == 0:                                                            # the core keeps so many times and no more
+                rows.extend(host.gpu_samples() or ())
+            return drawn(*args, **named)
+
+        host.set_gpu_timer(True)
+        host.set_load(**LOAD)
+        host.frames = frames
+        core.module.stage_control("time_scene_passes", True)
+        camera.take(snapshot)
+        rows.extend(host.gpu_samples() or ())
+        core.module.stage_control("time_scene_passes", False)
+        made = (camera._capture.route._content.item.state().get("program") or {}).get("passes") or []
+        names = [one.get("name") if isinstance(one, dict) else str(one) for one in made]
+        steps: dict[int, dict[str, float]] = {}
+        for row in rows:
+            if row.kind == 5 and 0 <= row.pass_index < len(names) and names[row.pass_index] in ("street", "mirror"):
+                parts = steps.setdefault(row.frame, {})
+                parts[names[row.pass_index]] = parts.get(names[row.pass_index], 0.0) + row.milliseconds
+        spent = [{**parts, "a step": sum(parts.values())} for parts in steps.values() if sum(parts.values()) > 0.05]      # past the last one a step marches nothing
+        for name in ("a step", "street", "mirror"):
+            some = sorted(parts.get(name, 0.0) for parts in spent)
+            print(f"marching, {high} rows, {name:6s}: median {statistics.median(some):.2f} ms, 95 % {some[int(0.95 * (len(some) - 1))]:.2f}, most {some[-1]:.2f}, on top of the frame, {len(some)} steps | card {card()}", flush=True)
+        host.clear_load()
+        host.set_gpu_timer(False)
+    finally:
+        host.__dict__.pop("frames", None)
+        values.DETAIL = kept
+        camera.close()
+
+
 def main(argv: list[str] | None = None) -> int:
     ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ask.add_argument("--preset", type=int, default=1)
@@ -67,34 +114,27 @@ def main(argv: list[str] | None = None) -> int:
     ask.add_argument("--rounds", type=int, default=2, help="how often all moments are timed, one after the other")
     ask.add_argument("--plain", action="store_true", help="every pixel shaded, without VRS (which is on by default in the app)")
     ask.add_argument("--marching", action="store_true", help="also the frames in which the street is still marched")
+    ask.add_argument("--step", type=float, nargs="*", default=[], help="with --marching: bands of this many megapixels instead of the product's")
     ask.add_argument("moments", nargs="+")
     args = ask.parse_args(argv)
     size = tuple(int(v) for v in args.size.split("x"))
     parameters = {**parameters_of(args.preset), "scene3d_vrs": not args.plain}
     takes = moments(args.moments, parameters["concrete_rain_street"])
+    if args.marching:
+        for step in args.step or [None]:
+            marching(parameters, size, next(iter(takes.values()))[0], step)
     camera = Camera(parameters, size)
     try:
         from rendering.quick import bootstrap
 
         host, core = bootstrap._owner.hidden_host, bootstrap.native_core()
         host.set_gpu_timer(True)
-        if args.marching:
-            core.module.stage_control("time_scene_passes", True)
         camera.take(next(iter(takes.values()))[0])                                          # the street, whole
         def passes() -> list[str]:
             made = (camera._capture.route._content.item.state().get("program") or {}).get("passes") or []
             return [one.get("name") if isinstance(one, dict) else str(one) for one in made]
 
         names = passes()
-        if args.marching:
-            core.module.stage_control("time_scene_passes", False)
-            steps: dict[int, float] = {}
-            for row in host.gpu_samples() or ():
-                if row.kind == 5 and 0 <= row.pass_index < len(names) and names[row.pass_index] in ("street", "mirror"):
-                    steps[row.frame] = steps.get(row.frame, 0.0) + row.milliseconds
-            spent = sorted(steps.values())
-            if spent:
-                print(f"marching: {len(spent)} steps, median {statistics.median(spent):.2f} ms, 95 % {spent[int(0.95 * (len(spent) - 1))]:.2f}, most {spent[-1]:.2f}; on top of the frame")
         host.set_load(**LOAD)
         found: dict[str, list] = {}
         for _round in range(args.rounds):

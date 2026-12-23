@@ -829,6 +829,36 @@ def test_music_never_darkens_the_street_and_its_waves_end_at_the_stone(native_co
     assert changed(stone, 0.16) < 0.1 * changed(road, 0.0)
 
 
+@pytest.mark.parametrize("street", NAMES)
+def test_a_spark_is_small_bright_and_at_its_lamp_and_takes_no_light_away(native_core, street):
+    """The highest notes light a star in a lamp ("flare/spark a little"), never the street: real frames with it and without."""
+    import numpy as np
+
+    from rendering.gl_programs.concrete_sparks import REACH
+    from rendering.quick.visualizer.native_capture import CaptureIdentity, NativeFrameCapture
+
+    size, capture = (480, 270), NativeFrameCapture()
+    lamp = next(n for n, one in enumerate(STREETS[street].lamps) if one.sparks)
+
+    def shown(spark):
+        snapshot = _snapshot(_parameters(scene3d_detail="Performance", concrete_rain_street=street), tuple(map(float, size)), time=5.0, weather=5.0, fall=5.0, heard=1.0,
+                             passage=0.4, flares=tuple(spark if n == lamp else 0.0 for n in range(LAMPS)))
+        return capture.capture(snapshot, CaptureIdentity(MODE), size, dpr=1.0)[..., :3].astype(np.int16)
+
+    try:
+        dark, lit = shown(0.0), shown(1.0)
+    finally:
+        capture.close()
+    air = slice(0, int(0.55 * size[1]))                                                     # above the water, where its column glitters too
+    more = (lit - dark)[air].sum(axis=2).astype(float)
+    y, x = np.unravel_index(np.argmax(more), more.shape)
+    rows, columns = np.indices(more.shape)
+    near = np.hypot(rows - y, columns - x) < REACH * size[0]
+    assert more.max() > 60.0                                                                # it is seen
+    assert more[near].sum() > 0.9 * more.clip(0.0).sum() and (more > 0.3 * more.max()).sum() < 0.002 * size[0] * size[1]      # at the lamp, and small
+    assert dark.mean() <= lit.mean() < 1.05 * dark.mean()
+
+
 def test_each_upscaler_draws_the_same_street(native_core):
     """Real frames through the route at a size whose two thirds is no multiple of 64: the step refuses nothing, runs, and
     the card shows what Native shows."""
