@@ -188,3 +188,9 @@ stall pair) are in the [Watchlist](Watchlist.md).
       new was compiled. Only SRPSS's own files: the driver's store (`NVIDIA/DXCache`) holds other apps' shaders and is
       never touched (operator, 23 Dec: "Don't mess with my other app shaders"). Owner: Concrete Rain's builder with 6e,
       before [shaders prepare themselves](QoL.md).
+- [ ] **Two test files take minutes (found 23 Dec).** `test_appearance_conversion.py` 416 s and
+      `test_settings_dialog.py` 176 to 205 s (32 s when the runner's times were recorded), on either desktop and with
+      other runs beside them. Much of it is setup and teardown, 4 to 7 s for one test: a whole Settings dialog or set of
+      themes built and thrown away each time. Cure to look at: one shared dialog and one prepared profile per file where
+      a test changes nothing, no test dropped. Owner: the full code audit (plan step 14b), measured alone on a quiet
+      machine first.
