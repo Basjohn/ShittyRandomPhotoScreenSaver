@@ -123,7 +123,9 @@ outside of rare cases)", smooth and never pinned, with vocals always first. `sph
   single blocks that break off round a place, each in its own time, its own distance and its own tumble (`inCohort`,
   `particleFlow`; `FLOW_*` in `sphere_zones.py`). With Particle Outtake they leave from the patch the hit just struck,
   or from the place that sings, and shrink away over the second half of their way, fastest at the end, so none ends as a
-  speck. Without it they come in from outside and land in their own places on a patch that rests. The ball stays whole:
+  speck. Without it they come in from further outside (`FLOW_HOMEWARD`), lit in their own hue and brightest toward the
+  ball (`FLOW_LIT`), and land in their own places on a patch that rests. A block smaller than half its size
+  (`FLOW_CRUMB`) is not drawn: it read as dust. The ball stays whole:
   what leaves is a copy, and the blocks under one that comes home stand in for it. They were gone because every curated
   preset had the option off since the eighth round, and turned on it moved one rare closed slab. Rainbow Intake and
   Rainbow Exhaust now show the two directions; the others keep it off. Nothing in the drawing fades any more, so the

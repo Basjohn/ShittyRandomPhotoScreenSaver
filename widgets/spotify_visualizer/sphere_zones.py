@@ -123,10 +123,16 @@ FLOW_LATE = 0.30
 FLOW_OWN = (0.65, 1.50)
 FLOW_STRAY = 0.50
 FLOW_TUMBLE = (1.4, 4.4)
-#: A block is whole for most of its way, never a speck: it has grown after this share of the way in, and shrinks from this
-#: share of the way out on.
+#: One that comes home comes from this many times as far, or the ball's own turning hides its way in.
+FLOW_HOMEWARD = 1.6
+#: A block is whole for most of its way: it has grown after this share of the way in, and shrinks from this share of the
+#: way out on. It is there from this much of its size on, and gone below it: smaller ones read as dust.
 FLOW_GROWN = 0.16
 FLOW_SHRINKS = 0.50
+FLOW_CRUMB = 0.5
+#: The ball's light on a block on its way home, on the sides turned to the ball and on the others: a share of the block's
+#: own hue at its brightest.
+FLOW_LIT = (0.95, 0.42)
 
 #: How much a block grows with the body (the ball itself by all of it): a loud ball stays a ball.
 BLOCK_GROWTH = 0.95
@@ -322,7 +328,7 @@ def zone_table_glsl() -> str:
             f"const float zoneGlint[{SHELL_ZONES}] = float[{SHELL_ZONES}]({glint});")
 
 
-__all__ = ["AIR", "BLOCK_GROWTH", "FILL_BLOCKS", "FILL_STANDS", "FLOW_GROWN", "FLOW_LATE", "FLOW_OWN", "FLOW_REACH",
+__all__ = ["AIR", "BLOCK_GROWTH", "FILL_BLOCKS", "FILL_STANDS", "FLOW_CRUMB", "FLOW_GROWN", "FLOW_HOMEWARD", "FLOW_LATE", "FLOW_LIT", "FLOW_OWN", "FLOW_REACH",
            "FLOW_SHARE", "FLOW_SHRINKS", "FLOW_STRAY", "FLOW_TUMBLE", "LANES", "LANE_ZONES", "LOW", "MID",
            "MOUND_FOLLOW", "PATCH_HEIGHT", "PATCH_REACH", "PATCH_RISE", "PATCH_TOP", "SHELL_ZONES", "SNAP",
            "SUNG_LANES", "TRACER_COURSE", "VOICE_PLACES", "VOICE_ZONES", "VOWEL", "ZONE_COUNT", "ZONE_DIRECTIONS",

@@ -17,7 +17,7 @@ from rendering.gl_programs.scene3d import (
 )
 from rendering.quick.scene3d.frame import reach_item_frame
 from widgets.spotify_visualizer.sphere_zones import (
-    BLOCK_GROWTH, FILL_STANDS, FILL_WIDTH, FLOW_GROWN, FLOW_LATE, FLOW_OWN, FLOW_REACH, FLOW_SHARE, FLOW_SHRINKS,
+    BLOCK_GROWTH, FILL_STANDS, FILL_WIDTH, FLOW_CRUMB, FLOW_GROWN, FLOW_HOMEWARD, FLOW_LATE, FLOW_LIT, FLOW_OWN, FLOW_REACH, FLOW_SHARE, FLOW_SHRINKS,
     FLOW_STRAY, FLOW_TUMBLE, GLINT_BLOCKS,
     HIT_LIGHT, HIT_REACH, HIT_RIM, HIT_SPILL, MOUND_FOLLOW, MOUND_GROWTH, PATCH_HEIGHT, PATCH_REACH, PATCH_RISE, PATCH_TOP,
     REST_LIGHT, ROOM_FACING, ROOM_FREE, ROOM_LEAST, ROOM_MARGIN, ROOM_NEAR, ROOM_OWN, SHELL_ZONES, STRENGTH_ROOM, STRENGTH_WHOLE, TRACER_COURSE, VOICE_ACROSS, VOICE_CLEARER, VOICE_COOL, VOICE_HEIGHT, VOICE_PALE_ACROSS, VOICE_STANDS, VOICE_SURE, VOICE_LIGHTER, VOICE_PALE_EDGE,
@@ -228,6 +228,7 @@ flat out float vDepthCoordinate;
 flat out vec4 vMusicLight;      // the voice here, the voice everywhere, the highs' glint, how far this block is out
 flat out vec4 vCrest;           // the voice's own blocks, how loud it sings there, a hit's light, a block under another
 flat out vec3 vOutward;         // away from the ball's middle, in the picture
+flat out float vHomeward;       // 1 on a block on its way home, 0 as soon as it nears its place
 
 mat3 rotation() {{
     vec3 axes = uSpinMode == 1 ? vec3(-0.21, -0.57, -0.29)
@@ -373,6 +374,7 @@ float particleFlow(vec3 direction, out float size) {{
             far *= 1.0 - pow(1.0 - progress, mix(1.7, 2.4, velocity));
             whole = max(progress - {FLOW_SHRINKS:.9f}, 0.0) * {1.0 / (1.0 - FLOW_SHRINKS):.9f};
             whole = smoothstep(0.0, 0.06, progress) * (1.0 - whole * whole * whole);
+            whole *= step({FLOW_CRUMB:.9f}, whole);
             if (far > away) {{
                 away = far;
                 size = whole;
@@ -380,8 +382,9 @@ float particleFlow(vec3 direction, out float size) {{
         }} else {{
             // It comes from outside and settles into its own place; a voice's block gives one small bounce before it does.
             float bounce = (progress - 0.70) / 0.115;
-            far *= clamp(1.0 - cohortTravel(progress, velocity) + 0.15 * clamp(uCohortBounce[i], 0.0, 1.0) * exp(-bounce * bounce), 0.0, 1.0);
+            far *= {FLOW_HOMEWARD:.9f} * clamp(1.0 - cohortTravel(progress, velocity) + 0.15 * clamp(uCohortBounce[i], 0.0, 1.0) * exp(-bounce * bounce), 0.0, 1.0);
             whole = smoothstep(0.0, {FLOW_GROWN:.9f}, progress);
+            whole *= step({FLOW_CRUMB:.9f}, whole);
             // A block two cohorts want goes home with the nearer one: it never leaps from one to the other.
             if (away == 0.0 || far < away) {{
                 away = max(far, 1.0e-5);
@@ -468,6 +471,7 @@ void main() {{
         vMusicLight = vec4(0.0);
         vCrest = vec4(0.0);
         vOutward = vec3(0.0, 0.0, 1.0);
+        vHomeward = 0.0;
         return;
     }}
     // The shell's calmer blocks follow their hill a little lower: a texture on it, never a hole in it. The voice's own
@@ -544,6 +548,7 @@ void main() {{
     // than becoming an accidental second reactivity multiplier.
     vCrest = vec4(mound.y, mound.w, mound.z, fills ? 1.0 : 0.0);
     vOutward = turn * direction;
+    vHomeward = uRenderPass == 1 || fills ? 0.0 : smoothstep(0.04, 0.30, gone);
     vMusicLight = vec4(0.0);
     if (uInnerGlow > 0.0 || uEdgeGlints > 0.0 || uBodyLight > 0.0) {{
         vMusicLight = vec4(mound.y, musicLight(), max(radial, 0.0));
@@ -564,6 +569,7 @@ void main() {{
 _FRAGMENT_SOURCE = "#version 460 core\n" + _SPHERE_FRAME_BLOCK.glsl(SCENE3D_FRAME_BLOCK_BINDING) + f"""
 const float REST_LIGHT = {REST_LIGHT:.9f};
 const float HIT_LIGHT = {HIT_LIGHT:.9f};
+const vec2 FLOW_LIT = vec2({FLOW_LIT[0]:.9f}, {FLOW_LIT[1]:.9f});
 const float HIT_RIM = {HIT_RIM:.9f};
 const vec2 VOICE_LIGHTER = vec2{VOICE_LIGHTER};
 const float VOICE_TURN = {math.radians(VOICE_TURN):.9f};
@@ -590,6 +596,7 @@ flat in float vDepthCoordinate;
 flat in vec4 vMusicLight;
 flat in vec4 vCrest;
 flat in vec3 vOutward;
+flat in float vHomeward;
 out vec4 fragColor;
 
 uniform sampler2D uBackdrop;    // the displayed wallpaper, a small mipmapped copy
@@ -780,6 +787,9 @@ void main() {
     float edgeTint = 1.0 - min(edgeColor.r, min(edgeColor.g, edgeColor.b)) / edgeMost;
     float fillTint = 1.0 - min(hue.r, min(hue.g, hue.b));
     vec3 own = mix(hue, edgeColor / edgeMost, smoothstep(0.0, 0.3, edgeTint - fillTint));
+    // On its way home a block has no neighbours to darken it: it flies in the ball's light, brightest toward the ball.
+    float byBall = mix(FLOW_LIT.y, FLOW_LIT.x, smoothstep(-0.2, 0.9, dot(worldNormal, -outward)));
+    color = mix(color, max(color, own * byBall * mix(0.8, 1.0, edgeDefinition)), vHomeward);
     color *= mix(REST_LIGHT, HIT_LIGHT, hit);
     color = mix(color, own, HIT_RIM * hit * edgeDefinition);
     float over = max(color.r, max(color.g, color.b));

@@ -217,7 +217,8 @@ def in_cohort(directions, seeds, cohort, amount):
 def cohort_flow(cohort, seeds):
     """(how far out each block is, how large it is there) of one cohort (the shader's ``particleFlow``); (0, 1) before a
     block sets off and once it is home, and for a copy that has gone (0, 0)."""
-    from widgets.spotify_visualizer.sphere_zones import FLOW_GROWN, FLOW_LATE, FLOW_OWN, FLOW_SHRINKS
+    from widgets.spotify_visualizer.sphere_zones import (
+        FLOW_CRUMB, FLOW_GROWN, FLOW_HOMEWARD, FLOW_LATE, FLOW_OWN, FLOW_SHRINKS)
 
     velocity = cohort.velocity_accent
     progress = np.clip(cohort.progress * (1.0 + FLOW_LATE) - FLOW_LATE * own_share(seeds, 131.7), 0.0, 1.0)
@@ -226,12 +227,13 @@ def cohort_flow(cohort, seeds):
     if cohort.outtake:
         far = far * (1.0 - (1.0 - progress) ** (1.7 + 0.7 * velocity))
         size = smoothstep(0.0, 0.06, progress) * (1.0 - (np.maximum(progress - FLOW_SHRINKS, 0.0) / (1.0 - FLOW_SHRINKS)) ** 3)
-        return np.where(under_way, far, 0.0), np.where(under_way, size, 0.0)
+        return np.where(under_way, far, 0.0), np.where(under_way & (size >= FLOW_CRUMB), size, 0.0)
     gentle = progress * progress * (3.0 - 2.0 * progress)
     travel = gentle + (1.0 - (1.0 - progress) ** 1.7 - gentle) * 0.18 * velocity
     bounce = 0.15 * cohort.vocal_bounce * np.exp(-((progress - 0.70) / 0.115) ** 2)
-    far = np.maximum(far * np.clip(1.0 - travel + bounce, 0.0, 1.0), 1.0e-5)
-    return np.where(under_way, far, 0.0), np.where(under_way, smoothstep(0.0, FLOW_GROWN, progress), 1.0)
+    far = np.maximum(far * FLOW_HOMEWARD * np.clip(1.0 - travel + bounce, 0.0, 1.0), 1.0e-5)
+    size = smoothstep(0.0, FLOW_GROWN, progress)
+    return np.where(under_way, far, 0.0), np.where(under_way, np.where(size >= FLOW_CRUMB, size, 0.0), 1.0)
 
 
 def turned(phases, directions, parameters):

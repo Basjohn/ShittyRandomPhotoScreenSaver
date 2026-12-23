@@ -954,7 +954,7 @@ def test_a_fragment_leaves_whole_and_goes_without_a_speck_or_a_leap():
     far, size = np.array([cohort_flow(_cohort(progress=min(1.0, at), outtake=True), SEEDS) for at in steps]).transpose(1, 0, 2)
     assert size[0].max() == 0.0 and size[-1].max() == 0.0 and far[0].max() == 0.0
     assert size.max(0).min() > 0.95                                         # every block is seen whole
-    assert ((size > 0.02) & (size < 0.3) & (far > 0.3)).mean(0).max() < 0.08        # and is hardly ever a speck
+    assert not ((size > 0.0) & (size < 0.45)).any()                          # and never a speck
     under_way = size > 0.0
     leap = np.abs(np.diff(far, axis=0))[under_way[1:] & under_way[:-1]]
     assert leap.max() < 0.08 and (np.diff(far, axis=0)[under_way[1:] & under_way[:-1]] >= 0.0).all()        # always outward
@@ -969,7 +969,8 @@ def test_an_arriving_fragment_lands_in_its_own_place():
     far, size = np.array([cohort_flow(_cohort(progress=min(1.0, at)), SEEDS) for at in steps]).transpose(1, 0, 2)
     assert far[-1].max() == 0.0 and size[-1].min() == 1.0
     away = far > 0.0
-    assert far.max(0).min() > 0.4 and size[away & (far < 0.3)].min() > 0.95         # whole before it is near
+    assert far.max(0).min() > 0.8 and size[away & (far < 0.3)].min() > 0.95         # from well outside, whole before it is near
+    assert not ((size > 0.0) & (size < 0.45)).any()                          # never a speck
     landing = np.diff(far, axis=0)[away[:-1] & ~away[1:]]
     assert np.abs(landing).max() < 0.02                                     # it settles, it does not drop
 
@@ -1020,7 +1021,8 @@ def test_the_shader_draws_the_zone_map_the_runtime_uses():
                  f"mix({zones.FLOW_SHARE[0]:.9f}, {zones.FLOW_SHARE[1]:.9f}, fullness)",
                  f"mix({zones.FLOW_OWN[0]:.9f}, {zones.FLOW_OWN[1]:.9f}, ownShare(73.9))",
                  f"{1.0 + zones.FLOW_LATE:.9f} - {zones.FLOW_LATE:.9f} * ownShare(131.7)",
-                 f"max(progress - {zones.FLOW_SHRINKS:.9f}, 0.0)", f"smoothstep(0.0, {zones.FLOW_GROWN:.9f}, progress)"):
+                 f"max(progress - {zones.FLOW_SHRINKS:.9f}, 0.0)", f"smoothstep(0.0, {zones.FLOW_GROWN:.9f}, progress)",
+                 f"{zones.FLOW_HOMEWARD:.9f} * clamp(1.0 - cohortTravel", f"step({zones.FLOW_CRUMB:.9f}, whole)"):
         assert text in _VERTEX_SOURCE, text
 
 
