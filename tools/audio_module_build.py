@@ -80,8 +80,8 @@ def listener_folder(payload: str) -> str:
 
 def modules(target: Any) -> dict[str, str]:
     """What a target publishes, below ``release/``: the report of each module's own check, and its file."""
-    listener = Path(target.primary).name.replace(MODULE_NAME, LISTENER_NAME)
-    return {"check": target.primary, "listener": f"{target.payload_dirs[1]}/{listener}"}
+    beside = Path(target.primary).name.replace(MODULE_NAME, LISTENER_NAME)
+    return {"check": target.primary, "listener": f"{target.payload_dirs[1]}/{beside}"}
 
 
 def stage(root: Path, build_dir: Path, target: Any) -> list[Path]:

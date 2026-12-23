@@ -109,7 +109,7 @@ def null_sink_problems(sources: dict[str, str]) -> list[str]:
         found.append("the recorder speaks to a server that has not been named")
     if 'return "unix:" + folder_ + "/socket"' not in program or "mkdtemp" not in program:
         found.append("the socket is not a private one")
-    if "systemDevices" in program or "Consent" in program:
+    if re.search(r"systemDevices|\bConsent\b", program):
         found.append("it knows a way to this computer's own devices")
     if '"pulseaudio", "pulseaudio", "-n"' not in program:
         found.append("the server loads what the system tells it")
