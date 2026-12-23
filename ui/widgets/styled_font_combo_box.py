@@ -17,6 +17,7 @@ class StyledFontComboBox(FollowsEntries, QFontComboBox):
 
     _most_width = 0
     _shortened = ""          # what the field paints of a name that does not fit in ``_most_width``
+    _authored_tip = ""       # what the page says of the field; a shortened name is said before it
 
     def __init__(
         self,
@@ -50,7 +51,8 @@ class StyledFontComboBox(FollowsEntries, QFontComboBox):
         return min(shown, self._most_width) if self._most_width else shown
 
     def keep_within(self, width: int) -> None:
-        """The most this box takes: a longer family name is shortened in it, and its tooltip says it whole."""
+        """The most this box takes: a longer family name is shortened in it, and its tooltip says it whole, before what
+        the page has to say."""
         self._most_width = int(width)
         self._follow_shown_family()
 
@@ -61,7 +63,15 @@ class StyledFontComboBox(FollowsEntries, QFontComboBox):
         family, metrics, needed = self.currentText(), self.fontMetrics(), self._shown_width()
         self._shortened = "" if needed <= self._most_width else metrics.elidedText(
             family, Qt.TextElideMode.ElideRight, self._most_width - needed + metrics.horizontalAdvance(family))
-        self.setToolTip(family if self._shortened else "")
+        self._say()
+
+    def setToolTip(self, text: str) -> None:  # type: ignore[override]
+        self._authored_tip = text
+        self._say()
+
+    def _say(self) -> None:
+        whole = self.currentText() if self._shortened else ""
+        super().setToolTip("\n".join(part for part in (whole, self._authored_tip) if part))
 
     def changeEvent(self, event) -> None:  # type: ignore[override]
         super().changeEvent(event)

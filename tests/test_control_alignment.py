@@ -782,6 +782,11 @@ def test_a_font_is_a_pair_and_a_long_family_is_shortened_with_its_name_in_the_to
         family.initStyleOption(option)
         shown = option.currentText
         assert shown != name and name.startswith(shown[:-1]) and _advance(family, shown) < family.width()
+        family.setToolTip("What the page says.")                # the page's own words stay, with a long name and a short
+        assert family.toolTip().splitlines() == [name, "What the page says."]
+        family.setCurrentIndex(by_length[0])
+        _pump(qt_app)
+        assert family.toolTip() == "What the page says."
     finally:
         _close(host)
 
