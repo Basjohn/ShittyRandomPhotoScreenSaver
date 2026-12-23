@@ -60,8 +60,9 @@ QByteArray pipelinePrimeProbeJson(const QByteArray &vertexQsb, const QByteArray 
 //   thread). Each unit has an atomic state: Pending, Running (the job thread took it), then Primed, Skipped (no twin
 //   alike, nothing compiled), Failed (the twin's create failed) or Abandoned (released, the service stopped, or the
 //   render thread claimed it). The job thread takes the units in order. The render thread's warm step creates a unit
-//   only once its state is terminal, or in-frame after kPrimeWaitNs of waiting on it, seen at its records (a still or
-//   paused content asks for none while it waits: it waits for the prime's end; the claim leaves a Pending unit
+//   only once its state is terminal, or in-frame after kPrimeWaitNs of waiting on it with no unit of any batch
+//   compiling (ABI 88: a slow compile is waited for, never begun again on the render thread), seen at its records (a
+//   still or paused content asks for none while it waits: it waits for the prime's end; the claim leaves a Pending unit
 //   Abandoned). While it waits it names the unit (await); the job thread's end of that unit calls the content's notifier
 //   (a queued frame request: the item's next sync records), so a waiting content asks for no frames of its own.
 // - Progress (PrimeProgress, the source's, any thread): every take and every end of a unit counts an edge, and the

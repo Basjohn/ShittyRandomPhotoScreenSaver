@@ -83,7 +83,7 @@ struct ContentStatus
     qint64 totalCreateNs = 0;
     // ABI 59 (Current_Plan.md step 6, "First pipeline creates off the render thread"; pipeline_prime.h): the CURRENT
     // build's units primed on the job thread before the render thread's create, the job thread's compile time for them,
-    // the units the render thread waited on, those it created in-frame after kPrimeWaitNs, and those no twin could be
+    // the units the render thread waited on, those it created in-frame after kPrimeWaitNs of no compile, and those no twin could be
     // made for (skipped, failed or abandoned: created in-frame as before). Then the source's lifetime prime edges (each
     // take and each end of a unit) and its units not ended yet (queued or priming): the activation's liveness counts
     // them as preparation in progress.

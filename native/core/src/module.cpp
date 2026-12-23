@@ -304,6 +304,14 @@ PyObject *vulkan_instance_destroy(PyObject *, PyObject *)
     return pyJson(srpss_core::vulkanInstanceDestroyJson());
 }
 
+PyObject *vulkan_keep_window_devices(PyObject *, PyObject *args)
+{
+    int most = 0;
+    if (!PyArg_ParseTuple(args, "i", &most))
+        return nullptr;
+    return pyJson(srpss_core::keepWindowDevicesJson(most));
+}
+
 PyObject *vulkan_set_phase(PyObject *, PyObject *args)
 {
     const char *phase = nullptr;
@@ -3866,6 +3874,9 @@ PyMethodDef methods[] = {
       "(validation=False) -> JSON str: the process's Vulkan instance (D6); validation only in a harness." },
     { "vulkan_instance_destroy", vulkan_instance_destroy, METH_NOARGS,
       "() -> JSON str: destroys it after every device; the steps and the validation messages per phase." },
+    { "vulkan_keep_window_devices", vulkan_keep_window_devices, METH_VARARGS,
+      "(most) -> JSON str: up to `most` devices of closed windows rest for the next windows instead of being destroyed "
+      "(0, the default: none, those resting destroyed); most, resting, kept_total, taken_total. GUI thread." },
     { "vulkan_set_phase", vulkan_set_phase, METH_VARARGS,
       "(phase) -> None: the phase the validation messages that follow are counted under." },
     { "host_attach", host_attach, METH_VARARGS,

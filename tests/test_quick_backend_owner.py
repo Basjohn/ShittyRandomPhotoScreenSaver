@@ -618,6 +618,17 @@ def test_a_module_that_cannot_load_refuses_the_linux_start(tmp_path):
     assert not list(tmp_path.rglob(f"{bootstrap.START_RECORD_PREFIX}*"))                 # no start record kept
 
 
+def test_the_products_start_keeps_closed_windows_devices_for_the_next_ones():
+    """ABI 88: destroying a device waits for the driver's own background compiles (10 to 16 s when a layout loads during
+    Concrete Rain), so the product keeps it. Asked for once the instance exists, before any window."""
+    import inspect
+
+    start = inspect.getsource(bootstrap.start_quick_backend)
+    assert 0 < start.index("created = core.vulkan_instance()") < start.index(
+        "core.keep_window_devices(_KEPT_WINDOW_DEVICES)") < start.index("_owner.core = core\n")
+    assert bootstrap._KEPT_WINDOW_DEVICES >= 4                         # a display each, and one still compiling
+
+
 _FORCED_DEVICE_FAILURE = r'''{"load_core": lambda: NoInstance(__import__("rendering.native", fromlist=["load"]).load(
     bootstrap._native_module_dir()))}
 

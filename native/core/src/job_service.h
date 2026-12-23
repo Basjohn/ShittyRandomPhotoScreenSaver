@@ -23,6 +23,8 @@
 // - Teardown (stop(), from the device's destruction): queued jobs and the job in flight are abandoned (dropped
 //   unpublished after its own GPU wait), every output still held is destroyed, the backend goes (its queue idle), the
 //   thread is joined. The device then waits idle and goes.
+// - ABI 88: a device kept for the next window keeps its service (windowGone): what was the gone window's goes, nothing
+//   is joined.
 //
 // - ABI 59 (Current_Plan.md step 6, "First pipeline creates off the render thread"; D9 point 2, consumer (b)): the
 //   warm-up class. A content's build submits its warm units' recipes as one batch (PrimeBatch, pipeline_prime.h has
@@ -188,6 +190,9 @@ public:
     virtual void destroy(quint64 id) = 0;
     // After destroys: the backend's deferred releases run (the job QRhi's finish()).
     virtual void flush() = 0;
+    // ABI 88: what it compiled since the last save goes to its file (JobService::windowGone, the job thread at rest); a
+    // backend without a file does nothing.
+    virtual void save() {}
     // Every output it holds and itself go (the service stops).
     virtual void tearDown() = 0;
     // The service's stop() was asked (any thread, before the join): the job in flight will be abandoned. The QRhi
@@ -267,6 +272,17 @@ public:
     // The thread that destroys the device (GUI). Abandons, destroys every output, tears the backend down, joins.
     // Idempotent; the service refuses jobs afterwards.
     QJsonObject stop();
+    // ABI 88, the GUI thread: the window whose contents used this service is gone, its QRhi too, and the device is kept
+    // for the next window (keepWindowDevice). What was the window's goes: queued jobs are abandoned, the job in flight is
+    // cancelled, primes not begun are abandoned, every output is destroyed on the job thread, and the file is written if
+    // something was compiled. The thread, its QRhi and its caches stay. Waits for that at most `waitMs`, and not at all
+    // while a unit compiles (seconds; freeForAWindow() is false until it ended). False: the service failed or stopped.
+    bool windowGone(int waitMs);
+    // Nothing of an earlier window is in flight (a compile nobody waits for any more would hold the next one's uploads).
+    bool freeForAWindow() const;
+    // The render thread, a warm unit's wait (ModeContent::primeHolds): how long no unit of any batch has been compiling,
+    // from `sinceNs` (the wait's begin) at the earliest. 0 while one compiles, however long it takes.
+    qint64 idlePrimeNs(qint64 sinceNs, qint64 nowNs) const;
     // N3.6, checkpoint audit 11 L2: the device's destruction, before stop(), for a device its window found lost (the
     // backend's markDeviceLost; the stop record's told_device_lost and device_lost say so).
     void deviceWasLost();
@@ -305,7 +321,7 @@ private:
     bool primeWorkLocked();
     std::shared_ptr<PrimeBatch> takePrimeLocked(qsizetype *unit);
     void runPrime(const std::shared_ptr<PrimeBatch> &batch, qsizetype unit);
-    void runReleases(const QList<quint64> &ids);
+    void runReleases(const QList<quint64> &ids, bool counted = true);
     void logJob(const UploadJob &job);
     bool idleLocked() const;
 
@@ -319,9 +335,13 @@ private:
     QWaitCondition m_idle;                       // the harness's waitIdle
     QList<std::shared_ptr<UploadJob>> m_queue;
     QList<quint64> m_releases;
+    QList<quint64> m_orphans;                    // ABI 88: a gone window's outputs (windowGone), no longer counted
+    bool m_saveAsked = false;                    // ABI 88: windowGone's save, until it is done
     std::shared_ptr<UploadJob> m_running;
     QList<std::shared_ptr<PrimeBatch>> m_primes; // ABI 59: batches with units to prime, taken in turn
     std::shared_ptr<PrimeBatch> m_primeRunning;
+    QAtomicInteger<int> m_priming { 0 };         // ABI 88: a unit compiles now (idlePrimeNs, read without the lock)
+    QAtomicInteger<qint64> m_primeEndedNs { 0 }; // and when the last one ended (written before m_priming clears)
     qint64 m_primed = 0;
     qint64 m_primeSkipped = 0;
     qint64 m_primeFailed = 0;

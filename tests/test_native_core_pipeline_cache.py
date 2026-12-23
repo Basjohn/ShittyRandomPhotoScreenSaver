@@ -49,6 +49,9 @@ def test_the_core_file_round_trips_refuses_every_mismatch_and_is_never_torn(tmp_
     assert result["absent"]["result"] == "absent"
     assert result["save_committed"] and result["loaded"]["result"] == "accepted" and result["round_trip_equal"]
     assert result["other_device"]["result"] == "rejected: device" and result["other_device_sections"] == 0
+    # Over the size limit it is not read, at the limit it is.
+    assert result["over_limit"]["result"] == "rejected: over the size limit" and result["over_limit_sections"] == 0
+    assert result["at_limit_equal"]
     c = result["concurrency"]
     assert c["torn"] == 0, c["torn_results"]
     assert c["reads"] >= 200 and c["read_a"] + c["read_b"] > 0
@@ -78,6 +81,9 @@ def test_qt_quicks_own_file_is_named_on_the_configuration_absent_present_and_unu
     # Present: an earlier save's blob is loaded, never truncated.
     assert q["present"]["result"] == "named" and q["present_save_is_file"] and q["present_load_is_file"]
     assert q["present_blob_kept"]
+    # Over the size limit Qt starts an empty one; at the limit (above) it stayed.
+    assert q["over_limit"]["removed_bytes"] > 0 and q["over_limit_file_bytes"] == 0 and q["over_limit_named"]
+    assert "removed_bytes" not in q["present"]
     assert q["other_settings_kept"]                      # the window's debug markers, a hidden host's timestamps
     # Unusable directory: nothing named, Qt left as it was.
     assert q["unusable"]["result"] != "named" and q["unusable_save"] == "" and q["unusable_load"] == ""

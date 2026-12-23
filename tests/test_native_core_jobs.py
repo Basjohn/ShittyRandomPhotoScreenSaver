@@ -78,6 +78,89 @@ def test_a_job_publishes_once_and_its_output_is_released_on_the_job_thread(core)
     assert released["service"]["thread_calls_on_gui_thread"] == 0
 
 
+
+# PrimeState (pipeline_prime.h), as the self-test reports a batch's units.
+PENDING, RUNNING, PRIMED, ABANDONED = 0, 1, 2, 5
+
+
+@needs_module
+def test_a_gone_windows_work_goes_and_the_service_serves_the_next_window(core):
+    """ABI 88: the device outlives its window (keepWindowDevice), so its service lets go of what was the window's."""
+    steps = [
+        {"op": "submit", "name": "shown"},
+        {"op": "wait_idle"},
+        {"op": "hold"},
+        {"op": "submit", "name": "running"},
+        {"op": "wait_entered", "count": 2},
+        {"op": "submit", "name": "queued"},
+        {"op": "window_gone", "wait_ms": 50},
+        {"op": "go"},
+        {"op": "wait_idle"},
+        {"op": "submit", "name": "next"},
+        {"op": "wait_idle"},
+    ]
+    result = _run(core, steps)
+    gone, rested, after = _step(result, 6), _step(result, 8), _final(result)
+    assert gone["kept"] is True and gone["free_for_a_window"] is False      # its upload still waits for the "GPU"
+    assert gone["counts"]["job_releases_pending"] == 0                       # no destruction barrier waits for it
+    assert {name: rested["jobs"][name]["state"] for name in ("running", "queued")} == {
+        "running": "cancelled", "queued": "abandoned"}
+    assert rested["service"]["images"] == 0 and rested["counts"]["job_images"] == 0
+    assert rested["free_for_a_window"] is True and rested["service"]["backend"]["saves"] == 1
+    assert after["jobs"]["next"]["state"] == "done" and after["service"]["images"] == 1
+    assert after["service"]["backend"]["set_ups"] == 1 and after["service"]["backend"]["torn_down"] is False
+    # The control: no window went, so everything it asked for is published and held.
+    held = _final(_run(core, [step for step in steps[:9] if step["op"] != "window_gone"]))
+    assert held["service"]["images"] == 3 and held["service"]["backend"]["saves"] == 0
+
+
+@needs_module
+def test_a_window_leaves_while_a_unit_compiles_without_waiting_for_it(core):
+    result = _run(core, [
+        {"op": "hold"},
+        {"op": "submit_primes", "name": "scene", "units": 3},
+        {"op": "wait_entered", "count": 1},
+        {"op": "window_gone", "wait_ms": 20000},
+        {"op": "go"},
+        {"op": "wait_idle"},
+    ])
+    gone, rested = _step(result, 3), _final(result)
+    assert gone["kept"] is True and gone["waited_ms"] < 5000
+    assert gone["primes"]["scene"] == [RUNNING, ABANDONED, ABANDONED]
+    assert gone["free_for_a_window"] is False                                # the next window gets another device
+    assert rested["primes"]["scene"] == [PRIMED, ABANDONED, ABANDONED] and rested["free_for_a_window"] is True
+
+
+@needs_module
+def test_a_waiting_units_clock_stands_while_one_compiles(core):
+    """``ModeContent::primeHolds`` gives up on a unit only after a time in which nothing compiled: a slow compile was
+    begun again on the render thread before (Concrete Rain's 16 s, 23 Dec)."""
+    result = _run(core, [
+        {"op": "idle_prime", "since_ms": 60000},                             # the control: nothing ever compiled
+        {"op": "hold"},
+        {"op": "submit_primes", "name": "scene", "units": 1},
+        {"op": "wait_entered", "count": 1},
+        {"op": "idle_prime", "since_ms": 60000},
+        {"op": "go"},
+        {"op": "wait_idle"},
+        {"op": "idle_prime", "since_ms": 60000},
+    ])
+    assert _step(result, 0)["idle_ms"] == 60000
+    assert _step(result, 4)["idle_ms"] == 0
+    assert _final(result)["idle_ms"] < 30000                                 # from the compile's end, not the wait's
+
+
+@needs_module
+def test_a_lost_devices_service_is_not_kept(core):
+    result = _run(core, [
+        {"op": "lose_device"},
+        {"op": "submit", "name": "a"},
+        {"op": "wait_idle"},
+        {"op": "window_gone"},
+    ])
+    assert _final(result)["kept"] is False and _final(result)["free_for_a_window"] is False
+
+
 @needs_module
 def test_a_job_cancelled_while_queued_never_runs(core):
     result = _run(core, [

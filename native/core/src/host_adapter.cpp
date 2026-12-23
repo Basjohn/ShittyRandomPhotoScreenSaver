@@ -391,6 +391,7 @@ QJsonObject deviceFactsJson(const VulkanDevice &device)
     facts.insert(QStringLiteral("job_service"), device.jobService() != nullptr);
     facts.insert(QStringLiteral("device_fault"), device.deviceFaultEnabled());
     facts.insert(QStringLiteral("name"), device.deviceName());
+    facts.insert(QStringLiteral("earlier_windows"), device.earlierWindows()); // ABI 88: > 0: a kept device
     // ABI 50 (D6 / N6.7 readiness): the device's own mesh-shader probe, so a replacement after a loss shows its reprobe.
     facts.insert(QStringLiteral("mesh_shader"), vulkanDeviceFacts(device.device()).value(QStringLiteral("mesh_shader")));
     return facts;
@@ -547,9 +548,13 @@ std::unique_ptr<WindowHost> WindowHost::create(QObject *object, QString *error)
                 record->admission = admitted;
                 record->initialAdmission = false;
             }
-            record->device = VulkanDevice::create(record->admission, error);
+            record->device = takeKeptDevice(record->admission); // ABI 88: an earlier window's, at rest
+            if (!record->device)
+                record->device = VulkanDevice::create(record->admission, error);
 #else
-            record->device = VulkanDevice::create(error);
+            record->device = takeKeptDevice();
+            if (!record->device)
+                record->device = VulkanDevice::create(error);
 #endif
             if (!record->device)
                 return {};
@@ -557,8 +562,9 @@ std::unique_ptr<WindowHost> WindowHost::create(QObject *object, QString *error)
             record->deviceFacts = deviceFactsJson(*record->device);
         }
         // GUI thread, after Qt's render thread released the window's scene graph and QRhi (the window's destructor
-        // waits for that): the device goes now (vkDeviceWaitIdle, vkDestroyDevice, resetDeviceFunctions), and a lost one
-        // whose replacement's QRhi never came.
+        // waits for that): the device rests for the next window (ABI 88, the product: keepWindowDevice) or goes now
+        // (vkDeviceWaitIdle, vkDestroyDevice, resetDeviceFunctions), and a lost one whose replacement's QRhi never came
+        // goes.
         std::weak_ptr<WindowRecord> weak = record;
         QObject::connect(window, &QObject::destroyed, [weak, window](QObject *) {
             const std::shared_ptr<WindowRecord> r = weak.lock(); // before the registry lets go of it
@@ -578,7 +584,7 @@ std::unique_ptr<WindowHost> WindowHost::create(QObject *object, QString *error)
                     r->deviceTeardown = r->lostDevice->destroy();
                     r->lostDevice.reset();
                 }
-                if (r->device) {
+                if (r->device && !keepWindowDevice(&r->device, &r->deviceTeardown)) {
                     r->deviceTeardown += r->device->destroy();
                     r->device.reset();
                 }

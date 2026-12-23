@@ -9984,8 +9984,10 @@ ModeContent::Warm ModeContent::warmStep(QRhi *rhi, const ColorTarget &target, bo
     return Warm::Ran;
 }
 
-// ABI 59: how long the warm step waits on one unit's prime before it creates the unit in-frame (D9's in-frame form):
-// past a cold compile of the heaviest pack seen (3.8 s, rung 1) and a queue of other displays' units ahead of it.
+// ABI 59: how long the warm step waits on one unit's prime before it creates the unit in-frame (D9's in-frame form).
+// ABI 88: only time in which the job thread compiled nothing counts (JobService::idlePrimeNs), so a compile is never
+// begun a second time on the render thread because it, or one queued ahead of it, is slow: Concrete Rain's two heaviest
+// take 16 s each from cold, and the in-frame form then froze the window for as long again (23 Dec).
 constexpr qint64 kPrimeWaitNs = 15000000000;
 
 void ModeContent::queuePrimes(QRhi *rhi)
@@ -10044,8 +10046,8 @@ bool ModeContent::primeHolds(qsizetype unit)
         ++m_warm.primeWaits;
         noteWarm();                           // an edge per waited unit, never per record
     }
-    if (now - m_primeWaitSinceNs >= kPrimeWaitNs) {
-        m_prime->claim(unit);                 // a Pending unit is never primed now; a Running one ends alone
+    if (m_primeService->idlePrimeNs(m_primeWaitSinceNs, now) >= kPrimeWaitNs
+        && m_prime->claim(unit)) {            // it was still Pending and is never primed now
         ++m_warm.primeFallbacks;
         return false;
     }

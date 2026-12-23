@@ -487,4 +487,9 @@
 //    Backward compatible: a program without one draws exactly as before.
 // 87 (Docs/Tasks/Design/N6_1_Surface.md, 22 Dec): a program may leave up to 64 of its record's fields unread (16 before: Neon
 //    Lake without its rain leaves the rain's fields as well). Backward compatible: nothing else changes.
-#define SRPSS_NATIVE_CORE_ABI 87
+// 88 (Docs/Tasks/SideDefects.md, Concrete Rain's freeze, 23 Dec): vulkan_keep_window_devices(most): a closed window's
+//    device rests for the next window (the product) instead of being destroyed, which waited for the driver's own
+//    background compiles; "earlier_windows" in a device's facts. A warm unit's bound counts only time without a compile.
+//    The core's shader file is written only when something was compiled, and both files start again above 64 MB. A
+//    device's slow end names its steps in the log.
+#define SRPSS_NATIVE_CORE_ABI 88
