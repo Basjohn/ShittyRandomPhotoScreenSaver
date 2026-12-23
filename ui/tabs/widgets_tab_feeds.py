@@ -52,6 +52,7 @@ from core.logging.logger import get_logger
 from core.threading.manager import ThreadManager
 from rendering.widget_descriptors import feed_settings_attr_stem, get_widget_position_option_labels
 from ui.tabs.shared_styles import (
+    FIELD_SHADOW_ROOM,
     LABEL_WIDTH,
     STATUS_LABEL_STYLE,
     NoWheelSlider,
@@ -341,6 +342,7 @@ def _build_custom_source(tab: "WidgetsTab", widget_id: str, layout: QVBoxLayout,
     name.setToolTip("The card's header title.")
     name.editingFinished.connect(tab._save_settings)
     row.addWidget(name, 1)
+    row.addSpacing(FIELD_SHADOW_ROOM)
 
     row, _ = add_aligned_row(layout, "Feed URL:")
     url = put("url", QLineEdit())
@@ -354,6 +356,7 @@ def _build_custom_source(tab: "WidgetsTab", widget_id: str, layout: QVBoxLayout,
     url.setText(tab._default_str(widget_id, "feed_url"))
     url.editingFinished.connect(tab._save_settings)
     row.addWidget(url, 1)
+    row.addSpacing(FIELD_SHADOW_ROOM)
 
     _test_row(tab, layout, put, "TEST FEED",
               lambda _checked=False, n=slot: _test_feed(tab, n), indent=LABEL_WIDTH + 12)

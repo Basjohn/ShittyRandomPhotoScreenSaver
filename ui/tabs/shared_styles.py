@@ -205,8 +205,10 @@ ROW_MARGIN = 8
 #: shows up to that place (``add_font_row``).
 PAIR_FIRST_WIDTH = 400
 PAIR_SPACING = 12
-#: What is left for a field, and the shadow it casts to its right, behind a label in the first half.
-PAIR_FIELD_WIDTH = PAIR_FIRST_WIDTH - LABEL_WIDTH - 12 - 6
+#: What a box needs free to its right for the shadow it casts there; the edge of its row cuts the rest.
+FIELD_SHADOW_ROOM = 6
+#: What is left for a field, and its shadow, behind a label in the first half.
+PAIR_FIELD_WIDTH = PAIR_FIRST_WIDTH - LABEL_WIDTH - 12 - FIELD_SHADOW_ROOM
 #: One of three columns of check boxes (``add_check_columns``) in the same space.
 CHECK_COLUMN_WIDTH = 257
 #: Inside a page's box (``fit_group_layout``): left, top, right, bottom.
@@ -588,7 +590,8 @@ def add_pair_row(parent_layout: QVBoxLayout) -> tuple[QVBoxLayout, QVBoxLayout]:
     halves = []
     for column in (0, 1):
         half = QVBoxLayout()
-        half.setContentsMargins(0, 0, 0 if column else PAIR_SPACING, 0)
+        # A field as wide as the half (a light theme's wider letters) casts its shadow into the space between the two.
+        half.setContentsMargins(0, 0, 0 if column else PAIR_SPACING - FIELD_SHADOW_ROOM, 0)
         half.setSpacing(0)
         half.setProperty("settingsPairHalf", True)
         pair.addLayout(half, 0, column)

@@ -414,6 +414,16 @@ def _alignment_offenders(dialog) -> list[str]:
                             field.maximumWidth() <= shared_styles.PAIR_FIELD_WIDTH):
                         offenders.append(f"{type(field).__name__} in a first half is {field.sizeHint().width()} px wide "
                                          f"(page {page})")
+    # A text field that fills its row keeps free what its shadow takes: the row's edge would cut it.
+    for field in dialog.findChildren(QLineEdit):
+        label = None if isinstance(field.parent(), (QAbstractSpinBox, QComboBox)) else _row_label(field)
+        if label is None or field.maximumWidth() < QWIDGETSIZE_MAX:
+            continue
+        row = field.parentWidget()
+        row.resize(700, row.sizeHint().height())
+        row.layout().activate()
+        if row.width() - field.geometry().right() - 1 < shared_styles.FIELD_SHADOW_ROOM:
+            offenders.append(f"text field after {label.text()!r} cuts its shadow (page {_page_of(field)})")
     # A colour row's label is the form row label every other row has: another style is another size and start.
     labels = [label for label in map(_row_label, dialog.findChildren(ColorSwatchButton)) if label is not None]
     assert labels
