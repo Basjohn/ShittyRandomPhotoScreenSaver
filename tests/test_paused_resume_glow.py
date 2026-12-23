@@ -7,6 +7,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
+from tests._display_manager_doubles import settings_exit_lengths, start_exit_lift
 from engine import display_manager as dm
 from engine.pause_owner import PAUSE_AUTO_TIME, PAUSE_USER
 from tests.test_settings_live_edit_l2c import real_rig  # noqa: F401  (fixture)
@@ -178,9 +179,9 @@ def test_the_settings_exit_lift_pulses_first_then_lifts(frig):
     m = frig
     _real_timings(m)
     m.manager._project_settings_paused_opacity(1.0)                  # the session's PAUSED is up
-    m.monkeypatch.setattr(dm, "SETTINGS_EXIT_PAUSED_LIFT_MS", 1000)
-    m.manager._start_settings_exit_paused_lift(delay_ms=0)
-    lift, pulse = m.manager._settings_exit_reveal, m.manager._paused_glow_pulse
+    settings_exit_lengths(m.monkeypatch, paused_lift_ms=1000)
+    start_exit_lift(m.manager)
+    lift, pulse = m.manager.renewal_fades._reveal, m.manager._paused_glow_pulse
     assert pulse is not None
     _step(pulse, PULSE_MS // 2)
     _step(lift, PULSE_MS // 2)

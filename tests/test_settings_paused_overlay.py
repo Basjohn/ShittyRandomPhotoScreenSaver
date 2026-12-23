@@ -15,6 +15,9 @@ import time
 import numpy as np
 import pytest
 
+from engine import renewal_fades
+from engine.renewal_fades import RenewalFades
+from tests._display_manager_doubles import settings_exit_lengths, start_exit_lift
 from engine import display_manager as dm
 from engine.pause_owner import MANUAL_RESUME_REASONS, PAUSE_MINIMIZED, PAUSE_SETTINGS_SESSION, PAUSE_USER
 from tests.test_settings_live_edit_l2c import real_rig  # noqa: F401  (fixture)
@@ -292,11 +295,11 @@ EXIT_STEP_MS = 100
 
 
 def _exit_coordinator(m):
-    return m.manager._settings_exit_fade_out or m.manager._settings_exit_reveal
+    return m.manager.renewal_fades._fade_out or m.manager.renewal_fades._reveal
 
 
 def _exit_running(m):
-    return (_exit_coordinator(m) is not None or m.manager._settings_exit_reveal_pending)
+    return (_exit_coordinator(m) is not None or m.manager.renewal_fades._pending)
 
 
 def _play_exit_in_steps(sc, sample):
@@ -334,7 +337,7 @@ def test_a_lift_that_snaps_has_no_gradual_frames_negative_control(composed_scene
     outside = _outside_label(display, before.shape) & ~display.widgets_mask(before.shape)
     _paused_in(sc)
     paused_level = _luma(display.grab())[outside].mean()
-    monkeypatch.setattr(dm, "SETTINGS_EXIT_PAUSED_LIFT_MS", 1)
+    settings_exit_lengths(monkeypatch, paused_lift_ms=1)
     _close(sc.rig)
     levels = _play_exit_in_steps(sc, lambda: _luma(display.grab())[outside].mean())
     assert len(_gradual_frames(levels, paused_level, _luma(before)[outside].mean())) < 3, levels
@@ -354,7 +357,7 @@ def test_the_exit_reveal_brightens_gradually_and_ends_on_the_frame_before_the_se
     paused_level = _luma(display.grab())[outside].mean()
     _close(sc.rig)
     # The old layer fades out behind the held dim first, then the renewal and the exit's reveal.
-    assert sc.rig.stops == [] and sc.manager._settings_exit_fade_out is not None
+    assert sc.rig.stops == [] and sc.manager.renewal_fades._fade_out is not None
     levels = [_luma(display.grab())[outside].mean()]
     assert levels[0] <= paused_level + 1.0, "the exit did not hold behind PAUSED"
     levels += _play_exit_in_steps(sc, lambda: _luma(display.grab())[outside].mean())
@@ -379,29 +382,29 @@ def test_the_old_widgets_fade_out_gradually_behind_the_held_dim(composed_scene, 
     end the widgets are gone while PAUSED is still up."""
     sc = composed_scene
     display = sc.display
-    real = dm.DisplayManager.fade_out_for_settings_exit
+    real = RenewalFades.start_fade_out
 
-    def start_paused(self, on_faded):
-        started = real(self, on_faded)
-        if started and self._settings_exit_fade_out is not None:
-            self._settings_exit_fade_out._timeline.pause()
+    def start_paused(self, fade, on_faded):
+        started = real(self, fade, on_faded)
+        if started and self._fade_out is not None:
+            self._fade_out._timeline.pause()
         return started
 
-    monkeypatch.setattr(dm.DisplayManager, "fade_out_for_settings_exit", start_paused)
+    monkeypatch.setattr(RenewalFades, "start_fade_out", start_paused)
     _paused_in(sc)
     shown = display.grab()
     widgets = display.widgets_mask(shown.shape) & _outside_label(display, shown.shape)
     outside = _outside_label(display, shown.shape) & ~display.widgets_mask(shown.shape)
     _close(sc.rig)
-    fade = sc.manager._settings_exit_fade_out
-    assert fade is not None and sc.manager._settings_exit_reveal is None
-    fade._timeline.setCurrentTime(dm.SETTINGS_EXIT_FADE_OUT_MS // 2)
+    fade = sc.manager.renewal_fades._fade_out
+    assert fade is not None and sc.manager.renewal_fades._reveal is None
+    fade._timeline.setCurrentTime(renewal_fades.SETTINGS_EXIT.fade_out_ms // 2)
     _settle(sc.app)
     half = display.grab()
-    fade._timeline.setCurrentTime(dm.SETTINGS_EXIT_FADE_OUT_MS - 1)
+    fade._timeline.setCurrentTime(renewal_fades.SETTINGS_EXIT.fade_out_ms - 1)
     _settle(sc.app)
     gone = display.grab()
-    assert sc.manager._settings_exit_fade_out is fade and _overlay_of(sc) == {1.0}     # PAUSED still up, nothing renewed
+    assert sc.manager.renewal_fades._fade_out is fade and _overlay_of(sc) == {1.0}     # PAUSED still up, nothing renewed
     a, b, h = (frame[..., :3].astype(float) for frame in (shown, gone, half))
     moving = widgets & (np.abs(a - b).max(axis=2) > 24)                 # where the widgets differ from the bare wallpaper
     assert moving.sum() > 2000
@@ -409,8 +412,8 @@ def test_the_old_widgets_fade_out_gradually_behind_the_held_dim(composed_scene, 
     assert blend < 0.2 * np.abs(a - b)[moving].mean(), "half way is not the even blend of shown and gone"
     for frame in (half, gone):
         assert abs(_luma(frame)[outside].mean() - _luma(shown)[outside].mean()) < 1.0   # the dim holds
-    fade._timeline.setCurrentTime(dm.SETTINGS_EXIT_FADE_OUT_MS)                         # the renewal and the reveal follow
-    assert sc.manager._settings_exit_fade_out is None and sc.manager._settings_exit_reveal is not None
+    fade._timeline.setCurrentTime(renewal_fades.SETTINGS_EXIT.fade_out_ms)                         # the renewal and the reveal follow
+    assert sc.manager.renewal_fades._fade_out is None and sc.manager.renewal_fades._reveal is not None
 
 
 def _overlay_of(sc):
@@ -478,14 +481,14 @@ def test_a_reason_clearing_during_the_exit_lift_lets_the_lift_carry_it_down_with
     pause = m.rig.engine.pause_owner
     pause.set_reason(PAUSE_USER, True)
     assert _overlay(m) == {1.0}
-    m.monkeypatch.setattr(dm, "SETTINGS_EXIT_PAUSED_LIFT_MS", 1000)
-    m.manager._start_settings_exit_paused_lift(delay_ms=0)
-    lift = m.manager._settings_exit_reveal
+    settings_exit_lengths(m.monkeypatch, paused_lift_ms=1000)
+    start_exit_lift(m.manager)
+    lift = m.manager.renewal_fades._reveal
     lift._timeline.pause()
     lift._timeline.setCurrentTime(400)
     assert _overlay(m) == {1.0}                                          # held by the user's pause while it runs
     pause.set_reason(PAUSE_USER, False)                                  # the user resumes mid-lift
-    assert m.manager._settings_exit_reveal is lift                       # the lift carries it; no fade of its own starts
+    assert m.manager.renewal_fades._reveal is lift                       # the lift carries it; no fade of its own starts
     seen = []
     for time_ms in (550, 700, 850, 1000):
         lift._timeline.setCurrentTime(time_ms)
@@ -497,9 +500,9 @@ def test_a_reason_clearing_during_the_exit_lift_lets_the_lift_carry_it_down_with
 def test_negative_control_a_reason_arriving_during_the_lift_holds_it_at_full(frig):
     m = frig
     m.manager._project_settings_paused_opacity(1.0)
-    m.monkeypatch.setattr(dm, "SETTINGS_EXIT_PAUSED_LIFT_MS", 1000)
-    m.manager._start_settings_exit_paused_lift(delay_ms=0)
-    lift = m.manager._settings_exit_reveal
+    settings_exit_lengths(m.monkeypatch, paused_lift_ms=1000)
+    start_exit_lift(m.manager)
+    lift = m.manager.renewal_fades._reveal
     lift._timeline.pause()
     lift._timeline.setCurrentTime(300)
     assert 0.0 < min(_overlay(m)) < 1.0                                  # lifting, nothing holds

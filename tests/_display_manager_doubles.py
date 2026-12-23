@@ -17,6 +17,8 @@ follow the real surfaces instead of a copied list:
   ``QuickDisplayRuntime`` (its scene and input controllers default to the setter doubles), each name checked against
   the real class.
 * ``quick_display_identity``: a real ``QuickDisplayIdentity`` for a hidden display (no QScreen, no window).
+* ``settings_exit_lengths`` / ``settings_exit_at_once`` / ``start_exit_lift``: the Settings exit's fades at a test's own
+  lengths, all at once, or its PAUSED lift alone.
 * ``paused_edges`` / ``bound_pause_owner``: a stand-in manager's pause sink, and the engine's real ``PauseOwner``
   bound to a manager.
 """
@@ -25,6 +27,7 @@ from __future__ import annotations
 import ast
 import inspect
 import textwrap
+from dataclasses import replace
 from functools import lru_cache
 from types import SimpleNamespace
 from typing import Any
@@ -105,6 +108,28 @@ def bound_pause_owner(manager: Any):
     owner = PauseOwner()
     owner.bind(manager)
     return owner
+
+
+def settings_exit_lengths(monkeypatch, **lengths: int) -> None:
+    """The Settings exit's fades with these ``RenewalFade`` lengths, for one test."""
+    from engine import renewal_fades
+
+    monkeypatch.setattr(renewal_fades, "SETTINGS_EXIT", replace(renewal_fades.SETTINGS_EXIT, **lengths))
+
+
+def settings_exit_at_once(monkeypatch) -> None:
+    """The Settings exit's fade-out, hold, reveal and PAUSED lift complete at once; their lengths are proven, stepped, in
+    ``tests/test_settings_exit_renewal.py`` and ``tests/test_settings_paused_overlay.py``."""
+
+    settings_exit_lengths(monkeypatch, fade_out_ms=0, hold_ms=0, fade_in_ms=0, paused_lift_ms=0)
+
+
+def start_exit_lift(manager: Any) -> None:
+    """The Settings exit's PAUSED lift on its own, as its reveal starts it once the gates are open."""
+    from engine import renewal_fades
+
+    manager.renewal_fades._fade = renewal_fades.SETTINGS_EXIT
+    manager.renewal_fades.start_paused_lift(delay_ms=0)
 
 
 def _setter_double(cls: type, overrides: dict[str, Any]) -> SimpleNamespace:

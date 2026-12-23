@@ -184,6 +184,12 @@ class QuickDisplayPresenter:
             raise LiveApplyUnavailable("the display presenter has no live family binder")
         return binder.apply_live_appearance(widgets_config, shadow_values, widget_ids, theme_changed=theme_changed)
 
+    @property
+    def startup_reveal_opacity(self) -> float:
+        """Where this display's startup gate stands (0 once retired: nothing of it shows)."""
+
+        return 0.0 if self._retired else self._runtime.scene_controller.ordinary_widget_host.startup_reveal_opacity
+
     def set_startup_reveal_opacity(self, opacity: float) -> tuple[str, ...]:
         """Project/store the independent startup gate at the retained host boundary.
 

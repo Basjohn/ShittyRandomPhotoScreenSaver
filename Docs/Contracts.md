@@ -13,51 +13,52 @@ recovery. Every kept exit, a no-change one included, is the gentle partial rebui
 compositor (windows, wallpaper, transitions, sources, services) stays, and every family instance and the Visualizer are
 retired and admitted fresh from the store while the Visualizer is parked (`DisplayManager.renew_live_presentation`),
 behind the start-up reveal gate it closes first; after the unpark the start-up's coordinator holds, then opens every
-gate (one scalar) behind the held PAUSED dim, and only then lifts PAUSED and the dim (`SETTINGS_EXIT_PAUSED_LIFT_MS`,
-operator 7 Dec). The Visualizer never resumes warm. While a session is open every display shows the PAUSED overlay (a
-full dim behind a bold centred PAUSED), faded in by the same coordinator first, the dialog built and shown once it is up
-(operator, 6 Dec: "The pause fade can be first"; display input held meanwhile), never animated in QML. The one pause
-owner every trigger shares is `engine/pause_owner.py` (Settings' session is its first reason). A session is interactive
-(R-279, operator 7 Dec): display windows kept on top (the saver's, a Dashboard kept on top) leave the topmost band when
-it opens and return when it ends, on every end path (`_hold_session_windows` / `_release_session_windows`, natively
-through `core/windows/window_band.py`; the Qt hint stays). A window is kept on top when its own stays-on-top hint says
-so, the home state the return restores; a window without the hint never enters the topmost band at the close (8 Dec: the
-live check's hidden windows were raised there). The open lowers visible windows; the close returns exactly the windows
-the open lowered, hidden since or not (Qt's show never restores the band). The dialog, and a Studio opened from it, is
-owned by the display window on the primary screen and comes over the paused displays; what Settings opens in other
-programs (Gmail's Authorize browser, the About links, Explorer) comes over them too, and so can the taskbar while the
-session lasts. An owned window follows its owner's real band (`ui/settings_owner.own_window`): should the displays stay
-topmost, Settings joins them there. An owned window has no taskbar button, so the owner gives Settings and the Studio
-one back (`WS_EX_APPWINDOW`, set at every show because Qt rewrites the style when a flag changes;
-`core/windows/taskbar_button.py`); the display windows, tool windows, never have one (operator, 7 Dec: the saver never
-has a taskbar presence, Settings and the Studios always do). GC: thaw before the retirements, one collection after them
-and before the unpark, freeze when the exit's reveal ends (`tests/test_settings_exit_renewal.py`), an O(1) boundary on a
-visible frame: the frozen count and the `--frame-trace` census run at the thaw
-(`Docs/Guardrails/Performance_Optimization_Contract.md`, R-289). Geometry edits use existing retarget/reflow/local-owner
-transactions; size, placement or viewport changes alone never justify a full rebuild. The photo rotation's settings
-(interval, scaling, shuffle, same image) and the transition settings (type, Random, pool, durations, each transition's
-own section) apply from the next picture and keep the generation; Interaction Mode, pixel shift and the stacking switch
-are applied to the kept input controllers, auxiliary controllers and presenters; which displays are shown is the
-labelled rebuild (the `*_l7a.py` tests). Each family instance's runtime services retire and are rebuilt with it, and the
-renewal retires on every display before it admits on any, so a family's shared runtime owner (Gmail, System Stats,
-Media, the Feeds and Steam leases) is built from the store too; an instance's own leaves are carried by the renewal, and
-leaves no runtime code reads are no change. The Visualizer's mode activation and stored Expanded request are read by its
-admission, so the renewed owner and the takeover's readiness run them (a disabled running mode starts its substitute, as
-at start-up). A Visualizer preset write while the session is open (a Studio's Save To Preset, Save Preset As, an import)
-changes the process's preset catalogue, which neither the full rebuild nor the renewal reads from disk: the renewed
-Visualizer resolves its activation, and the takeover its preset name, from that catalogue at the admission, as a rebuilt
-one would, so the write's note (`note_runtime_state_changed_outside_store(..., renewal_carries=True)`) keeps the
-generation; a note without `renewal_carries` still takes the logged rebuild (R-288). The photo's resample filter and
-sharpening, the hardware gate and 3D Detail are read at use (the next picture, transition or admission). Keys read only
-at the start (`NEXT_START_KEYS`: graphics backend, surface format, workers, image cache, prefetch depth, queue history)
-keep the generation and apply at the next start; the full rebuild re-read the cache and the queue only when the sources
-changed, as the in-place source rebuild at the close still does (the queue history and the cache's budget and
-concurrency). The dialog says so from the same set (`core/settings/session_changes.py`): the Graphics Backend row's
-note, and Import Settings' result when an import changed one. Exhaust safe local recovery before escalating to
-generation replacement. L1 to L7 are implemented, with the remaining validation owned only by `Docs/Tasks/Validation.md`
-(Live Settings natively) and `Docs/Tasks/Watchlist.md` (L5-j). This is partial implementation, not physical or
-frozen-build acceptance. Every build on every desktop takes this route (R-291); only a saver whose displays are not up
-yet stops and restarts, and CONFIG has no display generation. The common design is in
+gate (one scalar) behind the held PAUSED dim, and only then lifts PAUSED and the dim (`engine/renewal_fades.py`,
+`SETTINGS_EXIT`, operator 7 Dec). The Visualizer never resumes warm. While a session is open every display shows the
+PAUSED overlay (a full dim behind a bold centred PAUSED), faded in by the same coordinator first, the dialog built and
+shown once it is up (operator, 6 Dec: "The pause fade can be first"; display input held meanwhile), never animated in
+QML. The one pause owner every trigger shares is `engine/pause_owner.py` (Settings' session is its first reason). A
+session is interactive (R-279, operator 7 Dec): display windows kept on top (the saver's, a Dashboard kept on top) leave
+the topmost band when it opens and return when it ends, on every end path (`_hold_session_windows` /
+`_release_session_windows`, natively through `core/windows/window_band.py`; the Qt hint stays). A window is kept on top
+when its own stays-on-top hint says so, the home state the return restores; a window without the hint never enters the
+topmost band at the close (8 Dec: the live check's hidden windows were raised there). The open lowers visible windows;
+the close returns exactly the windows the open lowered, hidden since or not (Qt's show never restores the band). The
+dialog, and a Studio opened from it, is owned by the display window on the primary screen and comes over the paused
+displays; what Settings opens in other programs (Gmail's Authorize browser, the About links, Explorer) comes over them
+too, and so can the taskbar while the session lasts. An owned window follows its owner's real band
+(`ui/settings_owner.own_window`): should the displays stay topmost, Settings joins them there. An owned window has no
+taskbar button, so the owner gives Settings and the Studio one back (`WS_EX_APPWINDOW`, set at every show because Qt
+rewrites the style when a flag changes; `core/windows/taskbar_button.py`); the display windows, tool windows, never have
+one (operator, 7 Dec: the saver never has a taskbar presence, Settings and the Studios always do). GC: thaw before the
+retirements, one collection after them and before the unpark, freeze when the exit's reveal ends
+(`tests/test_settings_exit_renewal.py`), an O(1) boundary on a visible frame: the frozen count and the `--frame-trace`
+census run at the thaw (`Docs/Guardrails/Performance_Optimization_Contract.md`, R-289). Geometry edits use existing
+retarget/reflow/local-owner transactions; size, placement or viewport changes alone never justify a full rebuild. The
+photo rotation's settings (interval, scaling, shuffle, same image) and the transition settings (type, Random, pool,
+durations, each transition's own section) apply from the next picture and keep the generation; Interaction Mode, pixel
+shift and the stacking switch are applied to the kept input controllers, auxiliary controllers and presenters; which
+displays are shown is the labelled rebuild (the `*_l7a.py` tests). Each family instance's runtime services retire and
+are rebuilt with it, and the renewal retires on every display before it admits on any, so a family's shared runtime
+owner (Gmail, System Stats, Media, the Feeds and Steam leases) is built from the store too; an instance's own leaves are
+carried by the renewal, and leaves no runtime code reads are no change. The Visualizer's mode activation and stored
+Expanded request are read by its admission, so the renewed owner and the takeover's readiness run them (a disabled
+running mode starts its substitute, as at start-up). A Visualizer preset write while the session is open (a Studio's
+Save To Preset, Save Preset As, an import) changes the process's preset catalogue, which neither the full rebuild nor
+the renewal reads from disk: the renewed Visualizer resolves its activation, and the takeover its preset name, from that
+catalogue at the admission, as a rebuilt one would, so the write's note
+(`note_runtime_state_changed_outside_store(..., renewal_carries=True)`) keeps the generation; a note without
+`renewal_carries` still takes the logged rebuild (R-288). The photo's resample filter and sharpening, the hardware gate
+and 3D Detail are read at use (the next picture, transition or admission). Keys read only at the start
+(`NEXT_START_KEYS`: graphics backend, surface format, workers, image cache, prefetch depth, queue history) keep the
+generation and apply at the next start; the full rebuild re-read the cache and the queue only when the sources changed,
+as the in-place source rebuild at the close still does (the queue history and the cache's budget and concurrency). The
+dialog says so from the same set (`core/settings/session_changes.py`): the Graphics Backend row's note, and Import
+Settings' result when an import changed one. Exhaust safe local recovery before escalating to generation replacement. L1
+to L7 are implemented, with the remaining validation owned only by `Docs/Tasks/Validation.md` (Live Settings natively)
+and `Docs/Tasks/Watchlist.md` (L5-j). This is partial implementation, not physical or frozen-build acceptance. Every
+build on every desktop takes this route (R-291); only a saver whose displays are not up yet stops and restarts, and
+CONFIG has no display generation. The common design is in
 `Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md`. They admit no player, audio-source or library
 work: SMP has a plan and a gate of its own. Resolved Widget theme changes commit at Settings close through the existing
 typography, family and card owners; metadata-only changes do no presentation work. The display generation and the

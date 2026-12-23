@@ -122,7 +122,10 @@ class RenewalFades:
         start = max(gates.values(), default=0.0)
         if start <= 0.0 or not self._take_the_gates(manager):
             return False
+        lift_is_left = self.lifts_paused and fade.paused_lift_ms is None
         self._stop_reveal()
+        if lift_is_left:        # the Settings exit was still lifting PAUSED: the pause's own fade ends that
+            manager.settle_paused_overlay()
         even = len(set(gates.values())) == 1
 
         def sink(owner: Any, value: float) -> int:
@@ -200,7 +203,7 @@ class RenewalFades:
         controller store it for roots created later, so everything the renewal admits starts closed."""
 
         manager = self._manager_ref()
-        self.cancel_reveal(open_gates=False)
+        self._stop_reveal()         # what waits for its end waits for this renewal's
         self._fade = fade
         self._opens_gates = self._take_the_gates(manager)
         manager._apply_quick_startup_reveal_opacity(0.0)
@@ -308,6 +311,12 @@ class RenewalFades:
             return
         self.cancel_fade_out(restore=True)
         self.cancel_reveal(open_gates=True)
+
+    def end(self) -> None:
+        """The generation ends: drop whatever runs, without its continuation."""
+
+        self.cancel_fade_out(restore=False)
+        self.cancel_reveal(open_gates=False)
 
     def _drop_reveal(self) -> None:
         reveal, self._reveal = self._reveal, None

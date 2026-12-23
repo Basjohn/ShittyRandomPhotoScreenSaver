@@ -125,7 +125,7 @@ def test_every_close_time_stage_lands_behind_the_closed_gates_and_the_held_pause
     dims = [dim for *_, dim in seen]
     hud = _STAGES.index("apply_live_hud_presentation")
     assert all(dim == before for dim in dims[:hud]) and dims[hud] == {wanted / 100}     # one step, behind PAUSED
-    assert m.manager._settings_exit_reveal is not None
+    assert m.manager.renewal_fades._reveal is not None
     _finish_the_reveal(m, hold, length)
     assert _gates(m) == {1.0} and _visualizer_gates(m) == {1.0} and _paused(m) == {0.0}
     assert _dimming(m) == {wanted / 100}
@@ -141,7 +141,7 @@ def test_negative_control_a_stage_run_after_the_reveal_is_seen_with_the_lanes_op
     real = m.manager.apply_live_hud_presentation
     monkeypatch.setattr(m.manager, "apply_live_hud_presentation", lambda *a, **k: deferred.append((a, k)))
     _close(m.rig)
-    assert m.rig.stops == [] and deferred and m.manager._settings_exit_reveal is None
+    assert m.rig.stops == [] and deferred and m.manager.renewal_fades._reveal is None
     real(*deferred[0][0], **deferred[0][1])
     stage, lanes, _visualizer, paused, _dim = seen[-1]
     assert stage == "apply_live_hud_presentation" and lanes == {1.0} and paused == {0.0}

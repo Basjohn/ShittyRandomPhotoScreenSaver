@@ -46,6 +46,7 @@ from core.threading.manager import ThreadManager
 from engine.pause_owner import PAUSE_SETTINGS_SESSION
 
 if TYPE_CHECKING:
+    from engine.presentation_renewal import Renewal
     from engine.screensaver_engine import ScreensaverEngine
 
 logger = get_logger(__name__)
@@ -978,7 +979,7 @@ def _plan_appearance(engine, session: SettingsSession, net_keys: list[str], reas
     from engine.settings_live_apply import LiveApplyPlan, THEME, classify_changes
 
     # The trailing outside-store notes the exit's renewal carries need no owner of their own: every kept close renews
-    # (``apply_live_appearance(renew=True)``), and the renewed Visualizer reads the preset catalogue as a rebuilt one
+    # (``apply_live_appearance`` with ``renew``), and the renewed Visualizer reads the preset catalogue as a rebuilt one
     # would.
     considered = reasons[:len(reasons) - renewal_carried]
     theme_changed = "active Widget theme changed" in considered[len(net_keys):]
@@ -1021,49 +1022,18 @@ def _manager_is_the_sessions(manager, session: SettingsSession) -> bool:
         getattr(manager, "_runtime_generation", -1)) == session.runtime_generation
 
 
-def _collect_closed_dialog(engine) -> float | None:
-    """The dialog's one garbage collection of a kept close (milliseconds; None when there is no policy or it failed)."""
-    policy = getattr(engine, "_gc_policy", None)
-    collect = getattr(policy, "collect_closed_settings_session", None)
-    if not callable(collect):
-        return None
-    started = time.perf_counter()
-    try:
-        collect()
-    except Exception:
-        logger.debug("[SETTINGS_SESSION] Close collection failed", exc_info=True)
-        return None
-    return (time.perf_counter() - started) * 1000
-
-
-def _thaw_for_the_renewal(engine) -> bool:
-    """The Settings exit's renewal retires the revealed generation's widgets and Visualizer, so the frozen heap goes back
-    to the collector first (``thaw_for_runtime_retirement``): their cycles are then collected after the retirements,
-    and the freeze after the close takes in the renewed ones (a freeze is a no-op while the generation is still frozen,
-    which would leave every renewed owner in each later gen2 scan). True when it thawed."""
-    policy = getattr(engine, "_gc_policy", None)
-    thaw = getattr(policy, "thaw_for_runtime_retirement", None)
-    if not callable(thaw):
-        return False
-    try:
-        return bool(thaw())
-    except Exception:
-        logger.debug("[SETTINGS_SESSION] Thaw before the renewal failed", exc_info=True)
-        return False
-
-
-def _apply_appearance_in_place(engine, session: SettingsSession):
-    """The kept close (L2-b), the Settings exit's gentle partial rebuild (operator, 6 Dec): ONE apply call on the kept
-    generation (``engine.settings_live_apply.apply_live_appearance`` with ``renew``), which replaces every family
-    instance and the Visualizer from the store while the Visualizer is parked, then unparks at its own point in the
-    order. The frozen heap is thawed first and the close's one collection runs after the retirements (the caller
-    freezes again once the session is gone). ``(collect_ms, resumed, thawed)`` when it all applied; None when anything
-    refused or failed (logged once, with the reason): the caller then takes the full rebuild, which replaces whatever
-    the apply had already presented.
+def _apply_appearance_in_place(engine, session: SettingsSession) -> Renewal | None:
+    """The kept close (L2-b), the Settings exit's gentle partial rebuild (operator, 6 Dec): one renewal of the kept
+    generation (``engine.presentation_renewal.renew_presentation``), which replaces every family instance and the
+    Visualizer from the store while the Visualizer is parked, then ends the session's pause at its own point in the
+    order. None when anything refused or failed (logged once, with the reason): the caller then takes the full rebuild,
+    which replaces whatever the apply had already presented.
 
     L3-c: a plan with ``SOURCES`` rebuilds the engine's image sources first, while the Visualizer is still parked (the
     sources touch no display state; the next rotation draws from the new queue)."""
-    from engine.settings_live_apply import SOURCES, apply_live_appearance
+    from engine.presentation_renewal import renew_presentation
+    from engine.renewal_fades import SETTINGS_EXIT
+    from engine.settings_live_apply import SOURCES
 
     manager = getattr(engine, "display_manager", None)
     plan = session.live_plan
@@ -1071,62 +1041,21 @@ def _apply_appearance_in_place(engine, session: SettingsSession):
         logger.warning("[SETTINGS_SESSION] Appearance not applied in place serial=%s: the display generation is not the "
                        "session's; full rebuild", session.serial)
         return None
-    collect_ms = None
     if SOURCES in plan.groups and not _reinitialize_sources(engine, session):
         return None
-    thawed = _thaw_for_the_renewal(engine)
-    resumed = {"value": False, "ran": False}
-
-    def resume() -> None:
-        nonlocal collect_ms
-        collect_ms = _collect_closed_dialog(engine)         # the close's one collection, after the renewal's retirements
-        resumed["ran"] = True
-        resumed["value"] = _set_session_pause(engine, False)
-
-    reason = apply_live_appearance(manager, plan, resume, renew=True)
-    if reason is not None:
-        logger.warning("[SETTINGS_SESSION] Appearance not applied in place serial=%s keys=%s: %s; full rebuild",
-                       session.serial, list(plan.keys)[:12], reason)
-        if resumed["ran"]:
-            # The ordinary changed close stops with the Visualizer parked: the fallback rebuild starts from that state,
-            # not from an unparked (possibly mid-activation) owner.
-            try:
-                _set_session_pause(engine, True)
-            except Exception:
-                logger.debug("[SETTINGS_SESSION] Re-park before the fallback failed", exc_info=True)
-        return None
-    return collect_ms, resumed["value"], thawed
-
-
-def _freeze_after_the_renewal(engine, manager) -> None:
-    """Freeze the generation again once the renewed layer's reveal ends (``DisplayManager.call_after_settings_exit_reveal``:
-    the exit's coordinated reveal), as a fresh start freezes at its reveal's completion (``_on_startup_reveal_completed``),
-    so the renewed owners' warm-up is in the frozen set and no freeze lands inside the fade. Fenced to this generation (a
-    replacement freezes at its own reveal). An engine that is not RUNNING then does not freeze; it is recorded like the
-    open-session skip, so the next kept close retries it. With no reveal pending, one GUI turn later."""
-    freeze_revealed = getattr(engine, "_freeze_revealed_generation", None)
-    if not callable(freeze_revealed):
-        return
-    generation = getattr(engine, "_runtime_generation", None)
-
-    def freeze() -> None:
-        if getattr(engine, "display_manager", None) is not manager or getattr(engine, "_runtime_generation", None) != generation:
-            return
-        state = getattr(getattr(engine, "_get_state", lambda: None)(), "name", "")
-        if state != "RUNNING":
-            engine._reveal_freeze_skipped_for_session = True
-            logger.info("[SETTINGS_SESSION] Freeze after the renewal deferred: the engine is %s", state or "unknown")
-            return
+    renewal = renew_presentation(engine, manager, plan, SETTINGS_EXIT, lambda: _set_session_pause(engine, False))
+    if renewal.refused is None:
+        return renewal
+    logger.warning("[SETTINGS_SESSION] Appearance not applied in place serial=%s keys=%s: %s; full rebuild",
+                   session.serial, list(plan.keys)[:12], renewal.refused)
+    if renewal.unparked:
+        # The ordinary changed close stops with the Visualizer parked: the fallback rebuild starts from that state,
+        # not from an unparked (possibly mid-activation) owner.
         try:
-            freeze_revealed()
+            _set_session_pause(engine, True)
         except Exception:
-            logger.debug("[SETTINGS_SESSION] Freeze after the renewal failed", exc_info=True)
-
-    freeze._srpss_runtime_generation = generation          # cancelled with the generation's scheduled callbacks
-    after_reveal = getattr(manager, "call_after_settings_exit_reveal", None)
-    if callable(after_reveal) and after_reveal(freeze):
-        return
-    ThreadManager.single_shot(0, freeze)
+            logger.debug("[SETTINGS_SESSION] Re-park before the fallback failed", exc_info=True)
+    return None
 
 
 def _reinitialize_sources(engine, session: SettingsSession) -> bool:
@@ -1153,10 +1082,11 @@ def _reinitialize_sources(engine, session: SettingsSession) -> bool:
 
 
 def _after_dialog_destroyed(engine: ScreensaverEngine, serial: int, exec_ms: float) -> None:
-    """The dialog's tree is gone. The old layer fades out behind the PAUSED dim first (``DisplayManager.
-    fade_out_for_settings_exit``, operator 6 Dec: "Fade out before the dim fades out? Gently."), and this runs again once
-    it has: the close is decided then, at the last moment, and renews (or rebuilds) behind the closed gates."""
+    """The dialog's tree is gone. The old layer fades out behind the PAUSED dim first (``RenewalFades.start_fade_out``,
+    operator 6 Dec: "Fade out before the dim fades out? Gently."), and this runs again once it has: the close is decided
+    then, at the last moment, and renews (or rebuilds) behind the closed gates."""
     from engine import engine_handlers as h
+    from engine.presentation_renewal import collect_retired, freeze_after_the_reveal
     from engine.runtime_destruction import continue_after_runtime_destruction, qt_replacement_may_run
 
     session = getattr(engine, "_settings_session", None)
@@ -1170,8 +1100,10 @@ def _after_dialog_destroyed(engine: ScreensaverEngine, serial: int, exec_ms: flo
     if not session.exit_faded_out:
         session.exit_faded_out = True
         manager = getattr(engine, "display_manager", None)
-        fade_out = getattr(manager, "fade_out_for_settings_exit", None) if _manager_is_the_sessions(manager, session) else None
-        if callable(fade_out) and fade_out(partial(_after_dialog_destroyed, engine, serial, exec_ms)):
+        fades = getattr(manager, "renewal_fades", None) if _manager_is_the_sessions(manager, session) else None
+        from engine.renewal_fades import SETTINGS_EXIT
+        if fades is not None and fades.start_fade_out(
+                SETTINGS_EXIT, partial(_after_dialog_destroyed, engine, serial, exec_ms)):
             return
     rebuild, sources_changed, reasons = decide_close(engine, session)
     if not rebuild and session.live_plan is None and _manager_is_the_sessions(
@@ -1241,9 +1173,9 @@ def _after_dialog_destroyed(engine: ScreensaverEngine, serial: int, exec_ms: flo
     resumed = thawed = False
     try:
         if applied_live is not None:
-            collect_ms, resumed, thawed = applied_live
+            collect_ms, resumed, thawed = applied_live.collect_ms, applied_live.resumed, applied_live.thawed
         else:
-            collect_ms = _collect_closed_dialog(engine)
+            collect_ms = collect_retired(engine)
             if manager is not None:
                 logger.critical("[SETTINGS_SESSION] The display generation changed during the session serial=%s; its "
                                 "pause ends without a renewal", session.serial)
@@ -1254,7 +1186,7 @@ def _after_dialog_destroyed(engine: ScreensaverEngine, serial: int, exec_ms: flo
     # When the renewal thawed the generation, or this session made the reveal's freeze return early (the engine records
     # it at that early return): once, at the renewed layer's reveal end. Never a blanket call at every kept close.
     if thawed or getattr(engine, "_reveal_freeze_skipped_for_session", False):
-        _freeze_after_the_renewal(engine, manager)
+        freeze_after_the_reveal(engine, manager)
     replay_deferred_monitor_change(engine)
     from rendering.runtime_input import suppress_runtime_pointer_input
     suppress_runtime_pointer_input(700, reason="settings_session_close")

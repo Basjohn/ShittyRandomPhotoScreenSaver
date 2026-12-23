@@ -12,6 +12,7 @@ import threading
 import pytest
 from PySide6.QtCore import QCoreApplication
 
+from tests._display_manager_doubles import settings_exit_at_once
 from core.settings.default_contract import require_canonical_default
 from engine import settings_live_apply as live
 from engine import settings_live_edit as live_edit
@@ -447,12 +448,9 @@ def real_rig(rig, two_displays, monkeypatch):  # noqa: F811
     from engine.display_manager import DisplayManager
     # The Settings exit's coordinated reveal and the PAUSED fade complete at once here; their holds and lengths are proven, stepped, in tests/test_settings_exit_renewal.py and
     # tests/test_settings_paused_overlay.py.
-    monkeypatch.setattr(dm, "SETTINGS_EXIT_REVEAL_DELAY_MS", 0)
-    monkeypatch.setattr(dm, "SETTINGS_EXIT_REVEAL_DURATION_MS", 0)
+    settings_exit_at_once(monkeypatch)
     monkeypatch.setattr(dm, "SETTINGS_PAUSED_FADE_MS", 0)
     monkeypatch.setattr(dm, "PAUSED_GLOW_PULSE_MS", 0)
-    monkeypatch.setattr(dm, "SETTINGS_EXIT_FADE_OUT_MS", 0)
-    monkeypatch.setattr(dm, "SETTINGS_EXIT_PAUSED_LIFT_MS", 0)
     manager = two_displays
     assert isinstance(manager, DisplayManager)
     rig.engine.display_manager = manager
