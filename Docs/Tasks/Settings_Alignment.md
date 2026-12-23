@@ -203,8 +203,8 @@ The panels already stand side by side, so a pair must fit 383 px (at 1280; about
 - **4.3 Transitions → Setup (1630 px)** lists the 28 names twice: once to make one available, once for the random pool.
   One list with two dots a row, "Available" and "In random", is half as long. A bigger step: its own decision. The names
   do not fit four columns (the longest, "Directional Pixel Accretion").
-- **4.4 Studio panels of a feature that is off** keep a full column (Peak Caps: half the window). Proposed: only their
-  switch, as wide as its words, at the end. A bigger step, and it moves panels: its own decision.
+- **4.4 Studio panels of a feature that is off** kept a full column (Peak Caps: half the window). Drawn first, then
+  built (section 9): they end under their switch, in their own place and width.
 - **4.5 Guided Setup → Transitions:** one column with 4 of 28 names visible, while the preview pictures are cut by the
   window's lower edge. Two columns. Its Pause step has an 83 px gap.
 - **4.6 Empty strips:** about 90 px in Display → Quality's box, 60 below Steam's last bucket, 40 between pills and box
@@ -356,6 +356,17 @@ shown; a pair's halves start at the same place on every page; a hidden partner m
 - **Switched off:** quiet frame, readable text, derived per theme (`Settings_Theme_Architecture.md`).
 - **Margin** is under Layout on every page that has a Layout bucket; no key or stored value moved.
 
+**Studio panels (23 Dec), after the drawing** (`.artifacts/evidence/settings/alignment/20261223_studio_off/`):
+
+- Built as one shared part for every mode, so a mode declares nothing. A panel of a feature that is off ends under its
+  switch and grows where it stands. In Spectrum's Render panel, Render Mode, Border Radius and Bar Gap stand left,
+  Visual Smoothing with its two values right.
+- All 49 pages were measured before and now, with every switch off and on. What lies hidden below the panels' edges
+  became 12 % less in a 1280 window, 18 % in the default one and 30 % at 1920. Two columns also stand in the wide
+  panels of Bubble, Extruded Bubble, Oscilloscope and Concrete Rain.
+- Left as they are: pages with four panels (their panels are too narrow for two columns), Bubble's Gradient and
+  Spectrum's Ghost (a wider share there made the neighbours scroll, or gained nothing).
+
 ## 10. How far it is built (23 Dec)
 
 - [~] Causes 2.1 to 2.7 at their shared owners (`ui/tabs/shared_styles.py`, `ui/widgets/bucket_tree.py`,
@@ -368,6 +379,6 @@ shown; a pair's halves start at the same place on every page; a hidden partner m
 - [~] Clocks, Weather, Media, Reddit, Steam, System Stats, Volume OSD, General; Visualizers, Display, Accessibility, 3D
   Quality, Guided Setup.
 - [~] The second round's ten points (section 9).
-- [~] The Studio's colour rows.
+- [~] The Studio's colour rows, its panels of a feature that is off, and two columns of rows in a wide panel.
 - [ ] The drawing for panels of a feature that is off, and the Studio leftovers.
 - [ ] Opening times, keyboard order, a light and a borderless theme, a 1900 window, the open lists.

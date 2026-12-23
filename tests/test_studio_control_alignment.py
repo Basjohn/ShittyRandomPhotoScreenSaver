@@ -373,3 +373,135 @@ def test_choices_stand_beside_their_label_where_they_fit_and_picking_never_wraps
                 bridge.values.setProperty(data["id"], choice)
                 _settle(root)
                 assert {round(_centre_y(chip)) for chip in chips} == lines, (data["label"], choice)
+
+
+def _panels(root):
+    return {panel.property("column")["title"]: panel for panel in _items(root, "dashboardPanel")
+            if _shown(panel)}
+
+
+def _place(panel):
+    return panel.x(), panel.y(), panel.width()
+
+
+@pytest.mark.parametrize("width", [960, 1280, 1920])
+@pytest.mark.parametrize("mode, page, title, switch", [
+    ("extruded_spectrum", "effects", "Cast Shadow", "extruded_spectrum_shadow_enabled"),
+    ("spectrum", "bars", "Peak Caps", "spectrum_peak_caps"),
+])
+def test_a_panel_of_a_feature_that_is_off_ends_under_its_switch_and_grows_in_place(
+        studio_root, mode, page, title, switch, width):
+    import time
+
+    root = studio_root(mode, values={switch: False})
+    root.setWidth(width)
+    bridge = studio_root.bridge
+    bridge.setWorkspace(page)
+    _settle(root)
+    panels = _panels(root)
+    panel, others = panels[title], [other for name, other in panels.items() if name != title]
+    full = others[0].height()
+    places = [_place(other) for other in panels.values()]
+    (scroll,) = _items(panel, "inspectorScroll")
+    low = panel.height()
+    assert low < full * 0.6
+    assert scroll.property("contentHeight") <= scroll.height() + 0.5        # all of it shows
+    assert scroll.height() - scroll.property("contentHeight") < 2           # and nothing is left over
+    # On: it grows step by step to the others' height; its place, its width and every other panel stay as they are.
+    bridge.commitValue(switch, 0, True)
+    bridge._rebuild_values()                     # what the controller does on an edit (it is not started here)
+    heights = []
+    end = time.monotonic() + 2.0
+    while time.monotonic() < end and (not heights or heights[-1] < full - 0.5):
+        _settle(root)
+        heights.append(panel.height())
+        assert [_place(other) for other in panels.values()] == places
+        assert all(other.height() == full for other in others)
+    assert heights[-1] == pytest.approx(full, abs=0.5)
+    assert heights == sorted(heights) and heights[0] < full * 0.9, heights
+    bridge.commitValue(switch, 0, False)
+    bridge._rebuild_values()
+    end = time.monotonic() + 2.0
+    while time.monotonic() < end and panel.height() > low + 0.5:
+        _settle(root)
+    assert panel.height() == pytest.approx(low, abs=0.5) and [_place(other) for other in panels.values()] == places
+
+
+def _row_places(root):
+    return {row.property("rowData")["id"]: row.mapToScene(QPointF(0., 0.)) for row in _items(root, "inspectorRow")
+            if _shown(row) and row.height() > 0}
+
+
+def _row_heights(root):
+    return {row.property("rowData")["id"]: row.height() for row in _items(root, "inspectorRow") if _shown(row)}
+
+
+def test_a_wide_panel_reads_its_rows_in_two_columns_and_a_switch_moves_none_across(studio_root):
+    smoothing = "spectrum_visual_smoothing_enabled"
+    left = ["spectrum_render_mode", "spectrum_border_radius", "spectrum_bar_gap"]
+    right = [smoothing, "spectrum_visual_smoothing", "spectrum_extra_calm"]
+    root = studio_root("spectrum", values={smoothing: True})
+    bridge = studio_root.bridge
+    bridge.setWorkspace("bars")
+    _settle(root)
+    places, wide = _row_places(root), _row_heights(root)
+    assert len({places[key].x() for key in left}) == len({places[key].x() for key in right}) == 1
+    assert places[left[0]].x() < places[right[0]].x()
+    for one, other in zip(left, right):                                     # line by line
+        assert places[one].y() == pytest.approx(places[other].y(), abs=0.5), (one, other)
+    (scroll,) = _items(_panels(root)["Render"], "inspectorScroll")
+    assert scroll.property("contentHeight") <= scroll.height()
+    bridge.commitValue(smoothing, 0, False)
+    bridge._rebuild_values()
+    _settle(root)
+    now = _row_places(root)
+    assert set(right[1:]).isdisjoint(now) and all(now[key] == places[key] for key in (*left, smoothing))
+    # In a small window the same rows are one list, in the same order.
+    bridge.commitValue(smoothing, 0, True)
+    bridge._rebuild_values()
+    root.setWidth(800)
+    _settle(root)
+    narrow = _row_places(root)
+    assert len({narrow[key].x() for key in (*left, *right)}) == 1
+    heights = [narrow[key].y() for key in (*left, *right)]
+    assert heights == sorted(heights) and len(set(heights)) == len(heights)
+    assert _row_heights(root)["spectrum_bar_gap"] < wide["spectrum_bar_gap"]     # and each as low as it was made
+
+
+@pytest.mark.parametrize("mode", [entry.mode_id for entry in studio_modes()])
+def test_two_columns_keep_a_row_with_the_one_it_works_under_wherever_a_split_can(mode):
+    from ui.studio.pages import second_column
+
+    schema = create_adapter(mode).schema()
+    lists = {}
+    for prop in sorted(schema.properties, key=lambda p: p.priority):
+        if not prop.instrument_only and not prop.object_scope:
+            lists.setdefault((prop.workspace, prop.group), []).append(prop)
+
+    def clean(rows, second):
+        above = {row.id for row in rows[:second]}
+        return all(above.isdisjoint(key for key, _accepted in (*row.when, *row.when_any, *row.enabled_when))
+                   for row in rows[second:])
+    split = 0
+    for place, rows in lists.items():
+        second, least = second_column(rows), max(2, len(rows) // 3)
+        assert second == 0 or least <= second <= len(rows) - least, place
+        split += second > 0
+        if second and any(clean(rows, other) for other in range(least, len(rows) - least + 1)):
+            assert clean(rows, second), (place, rows[second].label)
+    assert split
+
+
+def test_two_columns_keep_a_switch_with_the_row_below_it_and_names_that_go_together():
+    from ui.studio.pages import second_column
+
+    def rows(*labels):
+        return [SimpleNamespace(id=label, label=label.strip("*"), when=(), when_any=(), enabled_when=(),
+                                instrument="switch" if label.startswith("*") else "scalar") for label in labels]
+    assert second_column(rows("Mode", "Gain", "Decay", "Calm")) == 2                         # nothing binds: the middle
+    assert second_column(rows("Mode", "*Auto", "Gain", "Calm", "Decay")) == 3
+    assert second_column(rows("Bands", "Gain", "Clamp Bass", "Clamp Vocal", "Floor", "Mix", "Calm")) == 4
+    assert second_column(rows("Mode", "Gain", "Decay")) == 0
+    curve = rows("Mode", "Gain", "Decay", "Calm")
+    curve[1].instrument = "shape"
+    assert second_column(curve) == 0

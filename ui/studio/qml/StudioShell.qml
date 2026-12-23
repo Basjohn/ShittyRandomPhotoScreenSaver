@@ -1375,7 +1375,8 @@ EditorShell {
         objectName: "inspectorRow"
         // A row whose Settings condition does not hold is hidden, as in Settings.
         visible: studio.conditionHidden[rowData.id] !== true
-        height: visible && item ? item.implicitHeight || item.height : 0
+        height: visible && item ? Math.max(least, item.naturalHeight || item.implicitHeight || item.height) : 0
+        property real least: 0             // with a second column beside it: one height, so that the lines meet
         property var rowData: ({})
         // Shown but not editable: unavailable in this build, or waiting for another row's value.
         readonly property string waitsFor: studio.conditionWaiting[rowData.id] || ""
@@ -1512,13 +1513,45 @@ EditorShell {
             width: parent.width
             spec: group.groupData.lifecycle || ({})
         }
-        Column {
+        // The rows: one list, or in a wide panel two columns of it, read down the first and then down the second.
+        // Where the second starts comes with the rows (pages.second_column), so a switch never moves a row across.
+        Item {
+            id: rowArea
+            objectName: "groupRows"
             visible: group.open
             width: parent.width
-            spacing: 4
-            Repeater {
-                model: (group.groupData.rows || []).slice(group.leadRow !== null ? 1 : 0)
-                delegate: InspectorRow { width: parent.width; rowData: modelData }
+            implicitHeight: beside ? Math.max(firstRows.height, secondRows.height)
+                                   : secondRows.y + secondRows.height
+            readonly property var rows: group.groupData.rows || []
+            readonly property int second: group.groupData.second || rows.length
+            readonly property int gap: 24
+            // What a row needs: as much as one of four panels gives it in a small window. One with a quiet and a loud
+            // end, or a colour with its opacity, keeps its one line (two short lines are no gain over one long one).
+            readonly property real least: rows.some(function (r) { return r.instrument === "range" }) ? 390
+                                          : rows.some(function (r) { return r.alpha !== undefined }) ? 340 : 280
+            readonly property bool beside: second < rows.length && (width - gap) / 2 >= least
+            readonly property real rowWidth: beside ? (width - gap) / 2 : width
+            readonly property real lineHeight: beside ? 32 : 0          // the highest row of one line: chips
+            Column {
+                id: firstRows
+                width: rowArea.rowWidth
+                spacing: 4
+                Repeater {
+                    model: rowArea.rows.slice(group.leadRow !== null ? 1 : 0, rowArea.second)
+                    delegate: InspectorRow { width: parent.width; least: rowArea.lineHeight; rowData: modelData }
+                }
+            }
+            Column {
+                id: secondRows
+                x: rowArea.beside ? rowArea.rowWidth + rowArea.gap : 0
+                y: rowArea.beside || firstRows.height === 0 ? 0
+                   : firstRows.height + (height > 0 ? firstRows.spacing : 0)
+                width: rowArea.rowWidth
+                spacing: 4
+                Repeater {
+                    model: rowArea.rows.slice(rowArea.second)
+                    delegate: InspectorRow { width: parent.width; least: rowArea.lineHeight; rowData: modelData }
+                }
             }
         }
         Flow {              // structural edits of the group's list values (e.g. Add Node)
@@ -1705,7 +1738,8 @@ EditorShell {
     component CountRow: Row {
         property var row
         spacing: 8
-        height: shell.rowHeight(countLabel, 30)
+        readonly property real naturalHeight: shell.rowHeight(countLabel, 30)
+        height: naturalHeight
         RowLabel { id: countLabel; text: row.label; icon: row.icon || ""; tip: row.tooltip; propId: row.id
                    height: parent.height }
         Row {
@@ -3216,7 +3250,27 @@ EditorShell {
                         objectName: "dashboardPanel"
                         readonly property var column: modelData
                         visible: column.kind === "groups"
-                        x: bottomArea.columnX(index); width: bottomArea.columnWidth(index); height: bottomArea.height
+                        x: bottomArea.columnX(index); width: bottomArea.columnWidth(index)
+                        // A feature that is off shows its switch alone (or what it waits for): the panel ends under
+                        // it, in its own place and width, and grows to its full height when the feature comes on.
+                        readonly property bool idle: {
+                            var shown = 0, hidden = 0
+                            for (var g = 0; g < column.groups.length; ++g) {
+                                var rows = column.groups[g].rows || []
+                                for (var r = 0; r < rows.length; ++r)
+                                    if (studio.conditionHidden[rows[r].id] === true) ++hidden; else ++shown
+                            }
+                            return hidden > 0 && shown <= 1
+                        }
+                        property real grown: idle ? 0 : 1
+                        Behavior on grown { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                        property real idleHeight: 0             // kept while it grows: its rows are there at once
+                        Binding on idleHeight {
+                            when: panel.idle
+                            value: panelHeader.height + 8 + panelRows.height + 12
+                            restoreMode: Binding.RestoreNone
+                        }
+                        height: Math.min(bottomArea.height, idleHeight + (bottomArea.height - idleHeight) * grown)
                         radius: 10; color: "transparent"
                         StudioFrame {         // surface, one-path border and cast, under the panel's content
                             objectName: "panelFrame"
@@ -3244,6 +3298,7 @@ EditorShell {
                                 policy: inspectorScroll.contentHeight > inspectorScroll.height
                                         ? C.ScrollBar.AlwaysOn : C.ScrollBar.AlwaysOff }
                             Column {
+                                id: panelRows
                                 width: inspectorScroll.availableWidth
                                 spacing: 12
                                 Repeater {

@@ -11,9 +11,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from functools import cached_property
-from typing import Iterable, Mapping
+from typing import Iterable, Mapping, Sequence
 
-from ui.studio.schema import RESPONSE_PANEL, StudioProperty, Workspace, WorkspaceColumn, spec_properties
+from ui.studio.schema import RESPONSE_PANEL, SHAPE, SWITCH, StudioProperty, Workspace, WorkspaceColumn, spec_properties
 
 
 @dataclass(frozen=True)
@@ -27,6 +27,32 @@ class Group:
 
 
 CURVE = 1.6      # a node curve is drawn and dragged along its length: it needs more width than rows do
+LONG_LIST = 2.0  # a list that would scroll beside short ones: with this share its rows stand in two columns
+
+
+def second_column(rows: Sequence[StudioProperty]) -> int:
+    """Where the second of two columns starts when a panel is wide enough for its rows in two: the place nearest the
+    middle that parts the fewest rows which belong together. Those are a row and the one it works under, a switch and
+    the row below it, and neighbours named alike ("Transient Pulse", "Transient Clamp").
+
+    It counts hidden rows too, so that flipping a switch never moves a row to the other column. 0: always one column
+    (three rows or fewer, or a node curve, which needs the whole width)."""
+    count = len(rows)
+    if count < 4 or any(row.instrument == SHAPE for row in rows):
+        return 0
+    place = {row.id: index for index, row in enumerate(rows)}
+    drivers = [{place[key] for key, _accepted in (*row.when, *row.when_any, *row.enabled_when) if key in place}
+               for row in rows]
+
+    def parted(start: int) -> int:
+        above, below = rows[start - 1], rows[start]
+        words, others = above.label.split(), below.label.split()
+        return (len({driver for below_it in drivers[start:] for driver in below_it if driver < start})
+                + (above.instrument == SWITCH and start - 1 not in drivers[start])
+                + (words[0] == others[0] or words[-1] == others[-1]))
+
+    least = max(2, count // 3)
+    return min(range(least, count - least + 1), key=lambda start: (parted(start), abs(2 * start - count), -start))
 
 
 @dataclass(frozen=True)
@@ -123,4 +149,4 @@ class Layout:
         return tuple(out)
 
 
-__all__ = ["CURVE", "Group", "Layout", "Page", "Panel"]
+__all__ = ["CURVE", "Group", "LONG_LIST", "Layout", "Page", "Panel", "second_column"]

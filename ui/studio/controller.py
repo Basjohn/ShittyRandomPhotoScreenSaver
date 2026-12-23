@@ -19,6 +19,7 @@ from core.logging.logger import get_logger
 from ui.studio.adapter import PREVIEW_PENDING, RECORDED, StudioFixture, StudioModeAdapter
 from ui.studio.editor_bridge import EditorBridge, StudioValueMap, attached
 from ui.studio.editor_controller import EditorController
+from ui.studio.pages import second_column
 from ui.studio.schema import CHOICE, COLOUR, COUNT, GRADIENT, RANGE, SCALAR, SHAPE, SWITCH, StudioProperty
 from ui.studio.session import CanonicalStore, StudioEditSession, read_path
 from ui.studio.transport import StudioTransport
@@ -369,7 +370,7 @@ class StudioBridge(EditorBridge):
         groups = []
         ordered = sorted(self._schema.properties, key=lambda p: p.priority)   # stable: registry order otherwise
         for position, group in enumerate(workspace.groups):
-            rows = []
+            rows, listed = [], []
             for prop in ordered:
                 if prop.workspace != self._workspace or prop.group != group:
                     continue
@@ -387,6 +388,7 @@ class StudioBridge(EditorBridge):
                     colour["alpha"] = self._row(prop)
                 else:
                     rows.append(self._row(prop))
+                    listed.append(prop)
             if rows:
                 title = group
                 if "{object}" in group:          # per-object groups are titled by the selected scene object
@@ -399,7 +401,8 @@ class StudioBridge(EditorBridge):
                 presets = dict(self._schema.group_presets).get(group, ())
                 lifecycle = next((spec for spec in self._schema.lifecycles if spec.group == group), None)
                 card = next((spec for spec in self._schema.cards if spec.group == group), None)
-                groups.append({"title": title, "rows": rows, "traces": list(traces), "open": is_open,
+                groups.append({"title": title, "rows": rows, "second": second_column(listed),
+                               "traces": list(traces), "open": is_open,
                                "icon": icon,
                                "presets": [{"id": p.id, "label": p.label, "description": p.description,
                                             "swatch": list(p.swatch)} for p in presets],
