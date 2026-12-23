@@ -181,7 +181,7 @@ def voxel_mesh() -> tuple[bytes, Any, bytes, Any]:
     """The voxel cube (``build_voxel_cube_mesh``: 36 vertices of position and normal) with the drawn instances
     (``build_voxel_instances``: centre, seed, radial polarity, rank under the shell), and their layouts."""
     from rendering.native.mode import MeshAttribute, RecordLayout
-    from rendering.quick.visualizer.implementations.sphere_voxel_geometry import (
+    from widgets.spotify_visualizer.sphere_voxel_geometry import (
         build_voxel_cube_mesh, build_voxel_instances)
 
     vertices = RecordLayout(24, (MeshAttribute("aPosition", 3, 0), MeshAttribute("aNormal", 3, 12)))

@@ -1,8 +1,9 @@
 """Pure static geometry for the Voxel Sphere renderer.
 
-The module owns no OpenGL state.  It stays local to Sphere so it
-can disappear with the mode; a later independent 3D consumer may justify
-extracting an identical cube/instance seam.
+The module owns no OpenGL state and loads no Qt: the engine worker reads the shell's blocks through ``sphere_zones``,
+so it stands beside that file and not in the renderer's package, whose ``__init__`` loads QtQuick.  It stays local to
+Sphere so it can disappear with the mode; a later independent 3D consumer may justify extracting an identical
+cube/instance seam.
 """
 from __future__ import annotations
 
