@@ -547,10 +547,10 @@ class TransitionsTab(QWidget):
                 table.addWidget(pooled, line, 1)
             block = QHBoxLayout()
             block.addLayout(table)
-            block.addStretch()
+            block.addStretch(1)                  # all spare width goes here: a wide window moves no dot off its name
             if names is not blocks[-1]:
                 block.addWidget(RailLine(Qt.Orientation.Vertical))
-                block.addStretch()
+                block.addStretch(1)
             half.addLayout(block)
         page_layout.addWidget(group)
         return page

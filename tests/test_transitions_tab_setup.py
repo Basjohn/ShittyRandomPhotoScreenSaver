@@ -3,6 +3,7 @@ from tests._invisible_windows import keep_off_screen  # real but never on screen
 import uuid
 
 import pytest
+from PySide6.QtCore import QPoint
 from PySide6.QtWidgets import QApplication, QPushButton
 
 from core.settings.capability_activation import is_transition_activated
@@ -51,6 +52,28 @@ def test_setup_module_grid_and_pills_are_responsive(qapp, settings_manager, qtbo
     # Pills lay out (wrap) rather than collapsing.
     pills = [b for b in tab._nav_buttons.values() if not b.isHidden()]
     assert all(b.width() > 0 for b in pills)
+    tab.hide()
+
+
+def test_a_names_second_dot_stays_by_its_name_in_a_window_of_any_width(qapp, settings_manager, qtbot):
+    tab = _make(qapp, settings_manager, qtbot)
+    keep_off_screen(tab)
+    places = []
+    for width in (1000, 1700):
+        tab.resize(width, 700)
+        tab.show()
+        qapp.processEvents()
+        gaps = {}                                     # each block's dots, against the longest of its names
+        for name, box in tab._activation_checkboxes.items():
+            dot = tab._pool_checkboxes[name]
+            ends = box.mapTo(tab, QPoint(box.sizeHint().width(), 0)).x()
+            left = dot.mapTo(tab, QPoint(0, 0)).x()
+            gaps.setdefault(left, []).append(left - ends)
+        assert len(gaps) == 2
+        nearest = [min(block) for block in gaps.values()]
+        assert all(0 <= gap < 3 * tab._pool_checkboxes[name].sizeHint().height() for gap in nearest), nearest
+        places.append(nearest)
+    assert places[0] == places[1], places
     tab.hide()
 
 
