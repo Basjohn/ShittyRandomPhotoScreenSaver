@@ -139,6 +139,10 @@ stall pair) are in the [Watchlist](Watchlist.md).
       and a ring marks the chosen row). Each control takes another role today (the mute button the transport bar's
       border, the Volume display's speaker the accent). They stay in the format because shipped themes author them.
       Owner: the format's next version drops them, with the themes rewritten by the converter.
+- [ ] **A Studio whose mode has no response curves writes one Qt warning when it opens (23 Dec).** `StudioShell.qml`
+      reads `studio.response.timingNote`, which such a mode does not have (`ui/studio/controller.py`,
+      `_response_model`), and Qt says "Unable to assign [undefined] to QString". Harmless; `|| ""` ends it. With the
+      Studio leftovers in [QoL](QoL.md).
 - [x] **A profile's default preset was named by its slot (found and closed 22 Dec).** Every mode's default names its
       preset now, so presets can be added or moved without touching the defaults ([Persisted Input
       Compatibility](../Architecture/Persisted_Input_Compatibility.md), "Visualizer preset references"). Waveform's is
