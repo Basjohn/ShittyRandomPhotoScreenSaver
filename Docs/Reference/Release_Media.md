@@ -121,14 +121,30 @@ in the published ones: more of them cost the width at which the cards can be rea
   sound the slide's session heard, and the frame is read when it is reached (`show.json` says how far off it was). **Try
   another moment** draws the seconds round it as the slide's own card shows them (its saved extent, turn and size on the
   display, the music begun at the same place): the still is that picture. The fullest picture is marked, a click takes
-  one. Proposals keep to 20 s and to plain Spectrum bars only where no other mode has the colours.
+  one.
+- **A proposal looks before it proposes** (`showcase_core.Looks`): it draws the slide's Visualizer in the slide's own
+  card at its own seconds (once, 5 to 30 s for each; the pictures are kept) and goes by what stands there. The colours
+  of that second count, not the preset's name or its usual picture. A figure that stands alone (sphere, Lissajous) wants
+  a place of its own shape, and one that fills less than three tenths of its card is refused, as are bars and lines that
+  reach over less than six tenths of theirs; so is a layout whose Visualizer has less than 6 % of the display. A preset
+  whose colours wander with the clock is never proposed, for no picture tells what the show will catch. A proposal stays
+  at 20 s unless that moment is blown out, nearly empty or covered by one thing the other seconds have not; then it
+  takes the nearest good one between 16 and 26 s, and the slide's caption says so and why. A second the operator chose
+  never moves. The saver draws its bubbles anew in every run, so a look can miss what only the show's own run brings
+  before the lens. Plain Spectrum bars are proposed only where no other mode has the colours.
 - **The text is fit for a public page** (`tools/showcase_text.py`): gaming, tech and anime news and gaming subreddits.
   Every other source is left out until its tick on the page (`--also KEY` without a window) brings its card back. Lines
-  that are only an address or a site's name, offers, politics, violence and other languages are dropped. No line stands
-  on two slides of a show; a card that would have fewer than three gives up its place. Give-aways, deals, polls and
-  adverts stand there only where a card would otherwise stay empty. **Fetch fresh headlines**
-  (`tools/showcase_headlines.py`) reads the publishers chosen in the app's settings once, through the app's own feed
-  reader, into the tool's own folder; it runs only when it is pressed, and it is the one part that uses the network.
+  that are only an address or a site's name, offers, politics, violence and other languages are dropped.
+- **A card is full first**, 85 % of the rows that fit or more (23 Dec: nobody reads a repeated line at three seconds a
+  slide, everybody sees an empty card). Lines no slide has yet are used first, then those that stood at least two slides
+  away, the least shown first, then, only up to those 85 %, a neighbour's; never one twice on a slide
+  (`showcase_data.Turns`). The followed games go the same way. A show goes round, so its last slide is its first one's
+  neighbour. A card that would have fewer than three lines gives up its place. Give-aways, sales, deals, free weekends,
+  polls and adverts help out only up to two thirds of a card: one of them is worse than a gap of a line or two, and
+  Reddit's rows grow to fill their card anyway. The run counts what each card shows and what would fit (`filled` in
+  `show.json`) and tells every card that stays under 85 %. **Fetch fresh headlines** (`tools/showcase_headlines.py`)
+  reads the publishers chosen in the app's settings once, through the app's own feed reader, into the tool's own folder;
+  it runs only when it is pressed, and it is the one part that uses the network.
 - **System Stats shows a calm example**, not the load of the machine making the show. The time zone under the day is
   off: it says where the operator lives.
 - **No two slides tell the same.** Achievement Pulse shows another of the operator's games on every slide (one with a
@@ -140,26 +156,37 @@ in the published ones: more of them cost the width at which the cards can be rea
   name and by content, and mail is never opened: the mail card shows invented mail (`tools/showcase_authored.json`). In
   the copies the newest story of every source is minutes old; stories with a picture on disk lead; the forgotten-games
   card draws only games whose cover is there and that are not for adults only. The run has no network. The songs are
-  invented too, each with a cover cut from another wallpaper.
+  invented too, each with a cover cut from another wallpaper, and no show plays one twice.
 - **How the parts are matched** (`tools/showcase_match.py`): plain colour arithmetic in OKLab, no model. A wallpaper, a
   theme and a preset (from a small picture of each preset, `tools/showcase_previews.py`, drawn once) each have a profile
   of their hues weighted by how colourful they are. Two agree by the share of hues they have in common, or, worth less,
   by hues opposite each other; between greys hue hardly counts. A theme whose cards are much lighter or darker than
   those of the operator's starred themes loses points. Display-wide, a preset that draws a whole scene wins over bars or
   a figure, and the theme's card border must go with it: the toast's edge is all one sees of the theme there.
-- **The order:** every fourth slide is display-wide. Arrangements of ten cards or fewer come first, because they still
-  read at a release page's width, and of two saved alike one comes last; a show never opens with its fullest.
+- **The order:** the strongest slide opens, unless it has the fullest arrangement, and a display-wide one ends the show:
+  the last is what one remembers. Every fourth slide is display-wide, and no two of one Visualizer or two display-wide
+  ones stand side by side, nor two of one arrangement where that can be helped (one saved twice, like the operator's 1
+  and 5, counts as one). Arrangements of ten cards or fewer are used first, because they still read at a release page's
+  width, and of two saved alike one comes last. The operator orders as they like.
+- **Cards are left out until the subject breathes** (`showcase_core.leave_out`): while a slide has more than ten, or
+  they cover more than 62 % of the display, or less than 85 % of a boxed figure shows, the card goes whose place frees
+  most, four at the most, never the Visualizer, the player or a clock. The caption names them; **Other cards** offers
+  the same slide with one more or one less.
 - **Where the cards may lie:** a map of what the eye goes to (patches unlike the picture's mean colour, and fine detail)
   says how much of the wallpaper's subject an arrangement hides. The upper end of the subject, a figure's head, counts
   for more than half, and a figure cut off by the top edge costs room. The arrangement is mirrored when that leaves more
   free. The clock counts where the layout's display shows it: each face has a place of its own. Where a wallpaper has
   **boxes** round its faces and figures (`tools/showcase_subjects.py`), they decide instead: no card or clock on a face,
-  no clock on a figure, most of a figure visible and in one piece. A wallpaper that leaves an arrangement no such room
-  is not proposed for it; one nobody has boxed loses points. Wallpapers with black bars are left out. **Mark the
-  subject** opens the wallpaper with the slide's cards over it to draw the boxes with the mouse; they are kept in
-  `subjects.json` beside the shows, never committed. 180 of the operator's wallpapers were boxed beforehand. A signature
-  or a picture unfit for a release stays the operator's to see (**Never this wallpaper**; **Allow one again** beside it
-  brings it back).
+  no clock on a figure, most of a figure visible and in one piece. Somebody small may stand wholly behind a card, but
+  not behind a Visualizer one sees through (bars, lines, a figure without a scene of its own). A third kind of box marks
+  **writing**, an address or a signature: such a wallpaper is never proposed and is no song's cover, but it can be
+  chosen by hand, and the caption says so. A wallpaper that leaves an arrangement no such room is not proposed for it;
+  one nobody has looked at is only taken where every other one is refused, for an address may stand on it, and the
+  caption says so (a glance with **Mark the subject** and no box settles it). Wallpapers with black bars are left out.
+  **Mark the subject** opens the wallpaper with the slide's cards over it to draw the boxes with the mouse; they are
+  kept in `subjects.json` beside the shows, never committed. 180 of the operator's wallpapers were boxed beforehand, 64
+  of them with writing. A picture unfit for a release stays the operator's to see (**Never this wallpaper**; **Allow one
+  again** beside it brings it back).
 - **It remembers:** each show is a folder under `.artifacts/evidence/media/showcase/` with its slides (`show.json`) and
   stills; a proposal avoids the wallpapers, themes and presets of the last three. The page's own state is `page.json`
   beside them.

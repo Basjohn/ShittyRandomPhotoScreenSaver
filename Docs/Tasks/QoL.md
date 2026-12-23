@@ -157,7 +157,7 @@ Guided Setup follow-ups and a theme catalogue release question.
     another mode matches. Close-ups: the same recording and second.
   - [~] **Text fit for a public page, by default:** no torrent feed, no r/SubredditDrama, no politics, no headline that
     is only an address or a site's name; gaming, anime and tech news and r/games instead, a tick brings a left-out card
-    back. No headline on two slides of a show. "Fetch fresh headlines" reads the chosen public feeds once, through the
+    back. "Fetch fresh headlines" reads the chosen public feeds once, through the
     app's own feed reader, into the tool's folder on D: (never the app's caches, never by itself).
   - [~] **Friends stay real** (operator: "And real friend names are fine, and their avatars."). The Friend Pulse name
     that broke with one letter on its own line was the card's fault: a name now breaks inside a word only when that word
@@ -186,6 +186,18 @@ Guided Setup follow-ups and a theme catalogue release question.
   - [~] **The first full show** (23 Dec): ten slides in 4.9 minutes from start to finished file, 9.84 MB, 1544x872 (the
     operator's newest: nine slides, 1352x764), fades of two pictures as in the published ones; the last slide fades into
     the first like any other. `.artifacts/evidence/media/showcase/20261223_ten_slides/`.
+  - [~] **Better choices** (the lead's look at the ten slides, 23 Dec: 1, 3, 4 and 7 are release pictures, the others
+    not): a card is full first, at least 85 % of the rows that fit and without the network: headlines and followed games
+    no slide has yet, then those that stood at least two slides away, never one twice on a slide (this takes the place
+    of "no headline on two slides"). A proposal draws the slide's Visualizer in its own card at its own second and goes
+    by what it sees: its colours, and whether the figure fills its card; a figure wants a square place, and colours that
+    wander with the clock are not proposed. A moment that is covered, blown out or empty moves to another between 16 and
+    26 s, and the page says so; a second the operator chose never moves. A proposed show begins with its strongest
+    slide, ends display-wide and puts no two of one kind side by side. Wallpapers with writing at the edge are not
+    proposed (by hand they can be chosen), and a crowded arrangement leaves cards out until the subject is free; the
+    page brings them back. Sales and free weekends count as adverts, and no advert is taken to reach the 85 %. The ten
+    stills after these rules: `.artifacts/evidence/media/showcase/20261223_round_four/` (stills only; the real show is
+    made with the build).
   - The slideshow and its size: Border Studio's own `process_slideshow`. Close-ups: the Visualizer Capture Studio, for
     every preset that is new since the last release's tag.
   - Upload: `gh` 2.99 attaches a picture to an issue or pull request, not to a release; whether that address works in
