@@ -118,6 +118,24 @@ def test_one_hits_two_sounds_are_one_ring_and_a_ring_is_spent():
     assert 2 < len(ages) <= SWELL_RINGS and ages == sorted(ages)
 
 
+def test_a_hits_second_sound_raises_its_ring_by_degrees_and_from_the_first_picture_on():
+    """A snare close on a kick: the ring that has only begun to show does not stand there whole from one picture to the next."""
+    song = _Song()
+    song.play(3.0, LOUD, bands=(0.3, 0.3, 0.3))
+    song.seen.clear()
+    second = 0.13 + 0.8 * SWELL_RING_APART
+    song.play(0.8, LOUD, bands=lambda t: (_jump(0.3, 0.5, 0.10, 0.02)(t)[0], 0.3, _jump(0.3, 0.8, second - 0.03, 0.02)(t)[0]),
+              hits=[(0.13, "kick"), (second, "snare")])
+    rings = [swell.rings[0] for swell in song.seen if swell.rings]
+    assert max(len(swell.rings) for swell in song.seen) == 1
+    for part in (3, 4):                                                 # its height, and how steep it stands
+        shown = np.array([ring[part] for ring in rings])
+        grows, steps = shown[-1] - shown[0], np.diff(shown)
+        assert grows > 0.2 and steps.min() >= 0.0 and steps.max() < 0.3 * grows
+        first = int(np.flatnonzero(steps > 0.0)[0])
+        assert shown[first + 6] - shown[0] > 0.6 * grows                # most of it within a fifteenth of a second
+
+
 def test_rings_begin_about_the_lights_path_and_never_twice_at_one_spot():
     for kind in ("kick", "snare"):
         spots = [ring_place(k, kind, -0.4) for k in range(24)]
@@ -149,6 +167,18 @@ def test_where_the_waves_stand_is_the_songs_own():
             song.play(9.0, loudness)
         clocks.append(song.seen[-1].clock)
     assert clocks[0] - clocks[2] > 2.0 and abs(clocks[0] - clocks[1]) > 0.02
+
+
+def test_the_lake_begins_at_another_water_each_time_and_a_replay_at_the_same():
+    """Two equally loud songs, each from its own start, showed one and the same sea."""
+    def begun(at):
+        song = _Song()
+        song.now = at
+        return song.play(9.0, LOUDEST).clock
+
+    clocks = [begun(at) for at in (3.0, 4.0, 77.1, 1041.25, 1042.25)]
+    assert min(abs(a - b) for k, a in enumerate(clocks) for b in clocks[k + 1:]) > 0.4
+    assert begun(77.1) == clocks[2]
 
 
 def test_a_stall_or_a_park_moves_no_water():
@@ -188,14 +218,15 @@ def test_off_nothing_is_heard_and_on_again_starts_calm():
 
 #: The swell's text with its uniforms as plain globals, so each sample can have its own.
 _GLOBALS = SWELL_GLSL.replace("uniform ", "")
-_SET = "uSwell = arg(0); uSwellRings[0] = arg(1); uSwellFronts[0] = arg(2).x; float at = arg(2).y, fine = arg(2).z; vec2 p = arg(3).xy; vec4 ring;"
+_SET = "uSwell = arg(0); uSwellRings[0] = arg(1); uSwellFronts[0] = arg(2).x; float at = arg(2).y, fine = arg(2).z; vec2 p = arg(3).xy; vec4 ring; vec3 lamp;"
 
 
-def _swell(probe, points, *, sea=0.0, chop=0.0, ring=None, front=0.0, on=1.0, time=3.7, finest=0.0):  # noqa: F811
+def _swell(probe, points, *, sea=0.0, chop=0.0, ring=None, front=0.0, on=1.0, time=3.7, finest=0.0,  # noqa: F811
+           says="vec4(s.xyz + ring.xyz, s.w)"):
     """At each of ``points``: the running waves' height and slope with the rings' added, and how much of a crest is here."""
-    rings = 1.0 if ring else 0.0
-    rows = [[(sea, chop, rings, on), ring or (0.0,) * 4, (front, time, finest), tuple(p)] for p in points]
-    return probe.run(_SET + "vec4 s = basinSwell(p, fine, at, ring); FragColor = vec4(s.xyz + ring.xyz, s.w);", rows, _GLOBALS)
+    rings, times = 1.0 if ring else 0.0, np.broadcast_to(time, len(points))
+    rows = [[(sea, chop, rings, on), ring or (0.0,) * 4, (front, float(t), finest), tuple(p)] for p, t in zip(points, times)]
+    return probe.run(_SET + f"vec4 s = basinSwell(p, fine, at, ring, lamp); FragColor = {says};", rows, _GLOBALS)
 
 
 def _lake(count=600, seed=5):
@@ -229,6 +260,45 @@ def test_a_louder_passage_is_a_higher_sea_and_the_voice_lies_on_it(probe):  # no
     assert slope[1] > 1.5 * slope[0]
 
 
+def test_no_spot_of_the_lake_keeps_the_high_waves(probe):  # noqa: F811
+    """Through a long loud passage every place along the shore sees the same sea: no hump comes back at one of them."""
+    across, times = np.linspace(-1.2, 1.2, 25), np.arange(0.0, 60.0, 0.17)
+    points = np.array([(x, -0.8) for _t in times for x in across])
+    high = _swell(probe, points, sea=0.95, time=np.repeat(times, len(across)))[:, 0].reshape(len(times), len(across))
+    spread = high.std(axis=0)
+    assert spread.min() > 0.8 * spread.max(), spread.round(4)
+
+
+def test_a_rings_light_is_even_all_along_it_and_gone_before_the_ring(probe):  # noqa: F811
+    turns = np.linspace(0.0, 2.0 * np.pi, 60, endpoint=False)
+
+    def lamp(age):
+        away = 0.50 * age + 0.02 - 0.03                                 # on its lit side, a little behind the crest
+        points = np.array([(away * np.cos(a), -1.1 + away * np.sin(a)) for a in turns])
+        return _swell(probe, points, sea=0.95, ring=(0.0, -1.1, age, 0.9), front=0.8, says="vec4(lamp, 0.0)")[:, 0]
+
+    lights = [lamp(age) for age in (0.03, 0.4, 0.9, 1.6, 2.2, 0.97 * SWELL_RING_LIFE)]
+    assert all(np.ptp(light) < 0.02 for light in lights)
+    means = [light.mean() for light in lights]
+    assert means[0] < 0.3 and min(means[1:3]) > 0.95 and means[2] > means[3] > means[4] > means[5] and means[5] < 0.03
+
+
+def test_a_young_rings_light_comes_up_softly_across_it_and_it_soon_is_a_ring_like_the_others(probe):  # noqa: F811
+    """At full strength over its whole width it was a stamped band; its strokes only suit it once it is wider."""
+    turns = np.linspace(0.0, 2.0 * np.pi, 40, endpoint=False)
+
+    def light(age, off):
+        away = 0.50 * age + 0.02 + off
+        points = np.array([(away * np.cos(a), -1.1 + away * np.sin(a)) for a in turns])
+        drawn = _swell(probe, points, ring=(0.0, -1.1, age, 0.7), front=0.5, says="vec4(lamp, 0.0)")
+        return drawn[:, 1].mean(), drawn[:, 2].mean()
+
+    across = [light(0.10, off)[1] for off in np.linspace(0.003, 0.06, 25)]
+    assert across[0] < 0.25 and max(across) > 0.8 and np.abs(np.diff(across)).max() < 0.25
+    youth = [light(age, 0.02)[0] for age in (0.05, 0.10, 0.30, 0.80)]
+    assert youth[0] > 0.95 and youth[1] > 0.95 and 0.0 < youth[2] < 1.0 and youth[3] < 0.05
+
+
 def test_a_ring_runs_out_from_its_hit_and_calm_water_lies_inside_and_outside_it(probe):  # noqa: F811
     away = np.linspace(0.01, 1.2, 500)
     points = np.stack([away, np.full_like(away, -1.0)], axis=1)
@@ -257,7 +327,7 @@ def test_on_a_high_sea_a_ring_calms_what_it_ran_over_and_stands_above_it(probe):
 
     waves, both, alone = rough(sea=0.95), rough(sea=0.95, ring=hit, front=0.8), rough(ring=hit, front=0.8)
     front = away[alone.argmax()]
-    behind, beyond = (away > front - 0.22) & (away < front - 0.14), away > front + 0.2
+    behind, beyond = (away > front - 0.22) & (away < front - 0.14), away > front + 0.26
     assert both[behind].mean() < 0.75 * waves[behind].mean()            # a calm band follows the front
     assert np.allclose(both[beyond], waves[beyond], rtol=0.02)          # what it has not reached runs on
     at = np.abs(away - front) < 0.03

@@ -431,7 +431,8 @@ Horizon colours with a little of the nebula's gas, brightest channel 1).
   way from the light (`eclipseBeams`, `neon_rays.py`), so sky and ground agree wherever they meet. The sky takes them
   in the last gather, and the black face stands before them. The ground's own surface shader takes them itself
   (`basinMoonlight`): they hang in the mist behind each crest, lie on what is turned toward the Moon, go on faintly
-  through the air over the lake and are bent by its waves.
+  through the air over the lake and are bent by its waves. Near hills on the lit side stand dark before the beams, and
+  on near water a beam lies in the lake's own strokes, no flat sheet over both.
   An eclipse's ground always takes the smooth normal glass uses; on each triangle's own, the beams showed the mesh.
   Where path, waves and rays together are more light than fits, the brightest channel limits all three, so bright
   water stays the Moon's colour. Cut channel by channel it went flat grey.
@@ -855,19 +856,25 @@ the lake waves of its own that the music drives. Shape: `rendering/gl_programs/n
 - **A hit is one ring** near the path. Its height is the hit's strength. Its front is steep for a snare's crack and
   soft for a kick's thump, the steeper the more sudden the jump (`HIT_FRONTS`). It is seen because its shoulders mirror
   the Moon a second time beside the path (`struck` in `basinSwellPath`), and the small waves and glints beside it hush
-  while it passes. On calm water fainter crests trail it.
+  while it passes. On calm water fainter crests trail it. Just struck it is a soft gleam, strongest where it is
+  steepest (`lamp`); strokes in so narrow a band were bars. A hit's second, stronger sound raises the ring by degrees
+  (`RING_GROWS`), and its light goes out evenly all along it, a little before the ring does.
 - **A ring on a running sea** (`SWELL_RING_SEA`) is one swell without troughs, whose far walls caught the light too and
   made it the two edges of a pipe. It stands higher, lays the waves behind its front flat (`SWELL_RING_OVER`), and an
   older ring close before it gives way. A strong one lives long enough to reach both ends of the lake
   (`SWELL_RING_LIFE`). Where it crosses the path the strokes are thin, short and few on a soft gleam, and lie further
   apart so the path keeps its light: whole ones stood there like the rungs of a ladder.
+- **No hump comes back.** How high a crest stands along its length, and how it bows, is the crest's own and moves on
+  from each to the next. Tied to the place, the same hump stood at the same spot all through a loud passage. The lake
+  also begins at another water every time (`LAKE_STARTS`, told by the capture clock, so a replay is the same).
 - **The lake has its own clock.** At rest it runs on slowly (`IDLE_PACE`), and a loud passage runs it faster than a
   quiet one (`PACE`), so where the waves stand is the song's own. A stall or a park moves no water.
 - Waves and rings are seen only by the light on their slopes; nothing about them glows by itself. Near the viewer a
   lit slope is drawn as the thin crossing lines of its ripples (`basinGlintLines`), which the path is made of too. The
   lines' rows are unevenly spaced, long and thick: evenly they were a window blind.
-- Far from the Moon's way the crests and rings of a loud passage catch some light by themselves (`raised`), or that
-  half of the lake would sleep.
+- Behind the dark limb nothing is lit at rest. In music the faces of its waves mirror the Moon and the glow round it,
+  only what they show beyond what flat water would, as much as the passage and the voice drive (`mirrored`), so swell
+  and voice are read there too.
 - No part of the picture is darker in music than at rest: what a ring takes from the path, the voice and the sea give.
 - Height and slope come from the same sums, so the mirror, the path and the faces agree with the mesh. Only what
   changes slowly along a crest is left out of the slope (a train's groups, a ring higher here than there).

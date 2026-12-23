@@ -7,7 +7,8 @@
   crack and soft for a kick's thump, the steeper the more sudden the jump.
 
 While nothing plays the lake lies nearly flat and runs on at ``IDLE_PACE`` of its speed; a loud passage runs faster than a
-quiet one (``PACE``), so where its waves stand is the song's own and no two passages meet the same ones.
+quiet one (``PACE``), so where its waves stand is the song's own and no two passages meet the same ones. It begins at
+another moment of its water each time (``LAKE_STARTS``), told by the capture clock's second, so a replay meets the same one.
 
 Each has its own look, so the three can be told apart at once. All of it on fixed scales
 (``Docs/Guides/Visualizer_Reactivity_Authoring.md`` 2B), nothing compared with what the song did before. The passage's
@@ -35,6 +36,9 @@ HIT_SUDDEN = 0.0235
 #: The loudness at which half the sea stands, and how much louder makes it 73 %, 88 %, 95 % ... Over ten recorded songs a
 #: passage lies at 5.3 (a quiet start), 8.4 (the middle of them all) and 12.7 (the loudest chorus): 6, 45 and 97 % of the sea.
 SEA_LOUDNESS = (8.6, 1.2)
+#: A hit's second sound, a snare close on a kick, makes its ring as high as it asks within these seconds, quickly at first. At
+#: once, the ring that had only begun to show stood there whole from one picture to the next.
+RING_GROWS = 0.08
 #: Where a kick's rings begin and a snare's: so far to either side of the Sun's or Moon's path, so far up the lake. They
 #: run through its light, which bends in them; a kick's begin nearest it and nearest the eye.
 RING_PLACES = {"kick": (0.24, 0.65, 1.15), "snare": (0.45, 0.90, 1.60)}
@@ -43,6 +47,8 @@ RING_PLACES = {"kick": (0.24, 0.65, 1.15), "snare": (0.45, 0.90, 1.60)}
 IDLE_PACE = 0.4
 PACE = (0.8, 1.35)
 PACE_FOLLOW = (0.5, 1.6)
+#: The seconds of its own water the lake may begin at. From 0 on, two equally loud songs showed one and the same sea.
+LAKE_STARTS = 90.0
 #: A step longer than this (a stall, a park) moves no water.
 LONGEST_STEP = 1.0
 
@@ -78,11 +84,13 @@ class WaterSwellState:
 
     def reset(self) -> None:
         self._last_ts: float | None = None
+        self._begun = False
         self._loudness = self._chop = self._clock = 0.0
         self._pace = IDLE_PACE
         self._serial = self._hits = 0
         self._parts: tuple[tuple[float, float, float, float], ...] = ()       # when; bass, mid, high
-        self._rings: list[tuple[float, float, float, float, float]] = []      # when, x, z, strength, attack; newest first
+        # when, x, z; strength and attack; what it had of both before its second sound, and when that came. Newest first.
+        self._rings: list[tuple[float, float, float, tuple[float, float], tuple[float, float], float]] = []
 
     def rebase_clock(self) -> None:
         """Display power resumed after a park: the next step integrates no parked gap."""
@@ -100,6 +108,8 @@ class WaterSwellState:
             self.reset()
         dt = 0.0 if self._last_ts is None else now - self._last_ts
         self._last_ts = now
+        if not self._begun:
+            self._begun, self._clock = True, LAKE_STARTS * (int(max(0.0, now)) * 0.6180339887 % 1.0)
         self._loudness = follow(self._loudness, max(0.0, float(loudness)) if playing else 0.0, SEA_FOLLOW, dt)
         self._chop = follow(self._chop, unit(voice) if playing else 0.0, CHOP_FOLLOW, dt)
         sea = sea_level(self._loudness)
@@ -115,8 +125,15 @@ class WaterSwellState:
                 if playing:
                     self._hit(onset, now, float(intensity), float(path))
         self._rings = [ring for ring in self._rings if now - ring[0] < SWELL_RING_LIFE][:SWELL_RINGS]
-        rings = tuple((x, z, now - when, strength, attack) for when, x, z, strength, attack in self._rings)
+        rings = tuple((x, z, now - when, *self._grown(ring, now)) for ring in self._rings for when, x, z in (ring[:3],))
         return WaterSwell(sea, self._chop, rings, True, self._clock)
+
+    @staticmethod
+    def _grown(ring, now: float) -> tuple[float, float]:
+        """The strength and attack a ring shows now."""
+        *_place, asked, had, since = ring
+        left = 1.0 - unit((now - since) / RING_GROWS)
+        return tuple(to + (of - to) * left * left for to, of in zip(asked, had))
 
     def _hit(self, onset, now: float, intensity: float, path: float) -> None:
         if onset.kind not in HIT_SCALE:
@@ -133,12 +150,13 @@ class WaterSwellState:
         least, more = HIT_FRONTS[onset.kind]
         attack = least + more * unit((most / jumps[part] - HIT_SUDDEN / HIT_SPAN) / (1.0 - HIT_SUDDEN / HIT_SPAN))
         if self._rings and now - self._rings[0][0] < SWELL_RING_APART:        # one hit's two sounds, or a flam: one ring
-            when, x, z, *was = self._rings[0]
-            self._rings[0] = (when, x, z, *max(tuple(was), (strength, attack)))
+            when, x, z, asked, *_grows = self._rings[0]
+            if (strength, attack) > asked:
+                self._rings[0] = (when, x, z, (strength, attack), self._grown(self._rings[0], now), now)
             return
         x, z = ring_place(self._hits, str(onset.kind), path)
         self._hits += 1
-        self._rings.insert(0, (now, x, z, strength, attack))
+        self._rings.insert(0, (now, x, z, (strength, attack), (strength, attack), now))
 
 
 __all__ = ["WaterSwellState", "light_path", "ring_place", "sea_level"]

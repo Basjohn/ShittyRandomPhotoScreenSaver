@@ -194,6 +194,20 @@ def test_sea_voice_and_hit_are_each_seen_in_the_lake_and_none_darkens_it(drawn):
     assert seen["sea"] > 0.15 and seen["voice"] > 0.03 and seen["hit"] > 0.02, seen
 
 
+def test_the_side_the_lit_limb_turns_away_from_answers_the_music_too(drawn):
+    """It may lie dark at rest. A loud passage's waves and the voice on them are seen there as well."""
+    _centre, _radius, way = _moon(drawn)
+    def beside(swell):
+        water = drawn(swell)[round(0.62 * (SIZE[1] - 8)):round(0.97 * (SIZE[1] - 8))]
+        third = water.shape[1] // 3
+        return water[:, -third:] if way[0] < 0.0 else water[:, :third]
+
+    rest, loud, sung = (beside(WaterSwell(sea, voice, (), True, 20.0)) for sea, voice in ((0.0, 0.0), (0.92, 0.2), (0.92, 0.95)))
+    raised = _luma(loud) - _luma(rest)
+    assert raised.mean() > 8.0 and np.percentile(raised, 90) > 25.0, (raised.mean(), np.percentile(raised, 90))
+    assert float((np.abs(sung - loud).max(axis=2) > 12).mean()) > 0.08 and _light(sung) > _light(loud)
+
+
 def test_a_voice_is_seen_inside_a_held_loud_passage(drawn):
     down, up = (_water(drawn(WaterSwell(0.92, voice, (), True, 20.0))) for voice in (0.35, 0.95))
     assert float((np.abs(up - down).max(axis=2) > 16).mean()) > 0.06

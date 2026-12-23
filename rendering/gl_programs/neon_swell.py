@@ -54,30 +54,38 @@ const vec3 SWELL_GROUP[{len(SWELL_TRAINS)}] = vec3[{len(SWELL_TRAINS)}]({_GROUPS
 // sea's reach 0.1 to 0.25: its trains seldom stand on one place together); ring: the height and rise of the hits' rings,
 // and what they leave of the small waves and glints they ran over or are passing (w, 1: all), so a ring lies in quiet water.
 // finest: what a pixel spans here; waves near that size lie flat.
-vec4 basinSwell(vec2 p, float finest, float time, out vec4 ring) {{
+// lamp: how much of its light the ring here shows, the same all along it: it comes up with the ring and goes with it (x);
+// how young it is (y); how steep it is here, as a share of its steepest (z).
+vec4 basinSwell(vec2 p, float finest, float time, out vec4 ring, out vec3 lamp) {{
     vec4 sum = vec4(0.0);
     ring = vec4(0.0, 0.0, 0.0, 1.0);
+    lamp = vec3(1.0, 0.0, 1.0);
     if (uSwell.w <= 0.0) return sum;
     for (int i = 0; i < {len(SWELL_TRAINS)}; ++i) {{
         vec4 train = SWELL_TRAIN[i];
         float drive = i < {SWELL_LONG} ? pow(max(uSwell.x, 0.0), SWELL_GROUP[i].z) : 0.35 * uSwell.x + uSwell.y;
         float seen = 1.0 - smoothstep(0.9, 2.2, train.x * finest);
         if (drive * seen <= 0.001) continue;
-        vec2 way = train.zw;
-        float at = dot(p, way), beside = dot(p, vec2(way.y, -way.x)), group = SWELL_GROUP[i].x, n = float(i);
+        vec2 way = train.zw, side = vec2(way.y, -way.x);
+        float at = dot(p, way), beside = dot(p, side), group = SWELL_GROUP[i].x, n = float(i);
+        float run = train.x * at - SWELL_GROUP[i].y * time + 1.7 * n;
+        // Every crest is its own: where along it the water stands high, and how it bows, moves on from each to the next by a
+        // share of a turn that no whole number of crests makes up. Were it the place's, a hump would come back at one spot.
+        float lump = 1.15 * group * beside + 0.381966 * run + 2.3 * n, bow = 1.31 * group * beside - 0.276393 * run - 0.7 * n;
         // Its groups drift at half its pace.
-        float crowd = (0.58 + 0.42 * sin(group * at - 0.5 * group / train.x * SWELL_GROUP[i].y * time + 1.9 * n))
-                    * (0.60 + 0.40 * sin(0.9 * group * beside + 2.3 * n + 0.13 * time));
-        float phase = train.x * at - SWELL_GROUP[i].y * time + 1.7 * n + 0.5 * sin(1.31 * group * beside - 0.7 * n);
+        float crowd = 0.58 + 0.42 * sin(group * at - 0.5 * group / train.x * SWELL_GROUP[i].y * time + 1.9 * n), stands = 0.58 + 0.42 * sin(lump);
+        float phase = run + 0.5 * sin(bow);
         // exp(sin): sharp crests over long troughs, its mean taken off.
         float crest = exp(sin(phase) - 1.0), high = 1.5 * drive * seen * train.y * crowd;
-        sum.x += high * (crest - 0.4658);
-        sum.yz += high * crest * cos(phase) * train.x * way;
-        sum.w += drive * seen * crowd * crest * train.y / {SWELL_STEEP[0] * sum(train[0] for train in SWELL_TRAINS[:SWELL_LONG]):.5f};
+        sum.x += high * stands * (crest - 0.4658);
+        sum.yz += high * (stands * crest * cos(phase) * ((1.0 - 0.138197 * cos(bow)) * train.x * way + 0.655 * group * cos(bow) * side)
+                          + (crest - 0.4658) * 0.42 * cos(lump) * (1.15 * group * side + 0.381966 * train.x * way));
+        sum.w += drive * seen * crowd * stands * crest * train.y / {SWELL_STEEP[0] * sum(train[0] for train in SWELL_TRAINS[:SWELL_LONG]):.5f};
     }}
     // What the rings leave of the waves they have just run over, and how that changes along x and z.
     float keep = 1.0, hush = 0.0, yields = 1.0, over = SWELL_RING_CLEAR(uSwell.x);
     vec2 fall = vec2(0.0), given = vec2(0.0);
+    vec4 shine = vec4(0.0);
     for (int i = 0; i < int(uSwell.z); ++i) {{                  // the newest first: an older one gives way to it
         vec4 hit = uSwellRings[i];
         vec2 from = p - hit.xy;
@@ -101,6 +109,9 @@ vec4 basinSwell(vec2 p, float finest, float time, out vec4 ring) {{
         ring.x += keep * yields * crest;
         float rise = high * mix(hull * (-k * sin(turn) - 2.0 * sharp * off / {SWELL_RING[3]} * cos(turn)), -2.0 * lone * off / {SWELL_RING[3]} * swell, over);
         ring.yz += yields * (keep * rise * out_ + crest * fall) + keep * crest * given;
+        float weighs = keep * yields * abs(rise);
+        shine += weighs * vec4(smoothstep(0.0, 0.5, left) * smoothstep(0.0, 0.16, hit.z), 1.0 - smoothstep(0.20, 0.50, hit.z),
+                               min(abs(rise) / max(high * k * mix(0.90, 0.42, over), 1e-6), 1.0), 1.0);
         float back = clamp((far - run + {SWELL_RING_OVER[2]}) / {SWELL_RING_OVER[2] - 0.10}, 0.0, 1.0), front = clamp((far - run - 0.02) / 0.20, 0.0, 1.0);
         float calm = {SWELL_RING_OVER[1]} * over * sqrt(hit.w) * smoothstep(0.0, 0.12, hit.z) * smoothstep(0.0, 0.5, left);
         float rises = back * back * (3.0 - 2.0 * back), ends = 1.0 - front * front * (3.0 - 2.0 * front);
@@ -120,9 +131,10 @@ vec4 basinSwell(vec2 p, float finest, float time, out vec4 ring) {{
     sum.yz = sum.yz * keep + sum.x * fall;
     sum.xw *= keep;
     ring.w = keep * (1.0 - hush);
+    if (shine.w > 1e-5) lamp = shine.xyz / shine.w;
     return sum;
 }}
-float basinSwellHeight(vec2 p, float time) {{ vec4 ring; vec4 sea = basinSwell(p, 0.0, time, ring); return sea.x + ring.x; }}
+float basinSwellHeight(vec2 p, float time) {{ vec4 ring; vec3 lamp; vec4 sea = basinSwell(p, 0.0, time, ring, lamp); return sea.x + ring.x; }}
 """
 
 __all__ = ["SWELL_GLSL", "SWELL_RINGS", "SWELL_RING_APART", "SWELL_RING_LIFE", "SWELL_RING_SPENT", "SWELL_TRAINS"]

@@ -55,7 +55,7 @@ EVENTS = (("ShockwaveEvents", "events"),)
 #: What the struck water and the rain over it read (``neon_rain``): of the record, and of the settings.
 FIELD_FIELDS = ("field_steps", *(f"field_slot_{slot}" for slot in range(SLOTS)), "u_field_rain", "u_field_hits")
 FIELD_SETTINGS = ("u_field_grid", "u_field_wave", "u_field_seed", "rain_look")
-_VARIANT_FIELDS = ("samples", "glow", "sky", "sun", "rays", "marks", "lines", "reflection", "grown", "rain", "eclipse")
+_VARIANT_FIELDS = ("samples", "glow", "sky", "sun", "rays", "marks", "lines", "reflection", "grown", "rain", "eclipse", "swell")
 #: The scene's samples whatever the tier asks for, while ``single_sampled`` holds (None: the tier's).
 _SAMPLES_HELD: int | None = None
 
@@ -77,8 +77,8 @@ def single_sampled():
 
 def variant_of_parameters(parameters) -> tuple:
     """The program variant of the Settings: (samples, Glow above 0, Sky on, Sun on, the rays admitted, a marks style,
-    Water Lines above 0, Reflection above 0, a grown grid, Rain above 0, an eclipsed Moon's rays). The samples are one while
-    ``single_sampled`` holds."""
+    Water Lines above 0, Reflection above 0, a grown grid, Rain above 0, an eclipsed Moon's rays, Water Swell above 0). The samples
+    are one while ``single_sampled`` holds."""
     from rendering.native.shockwave_grid_values import eclipsed
     from rendering.quick.visualizer.implementation_values import parameter
     from rendering.quick.visualizer.implementations import shockwave_grid as ng
@@ -92,7 +92,8 @@ def variant_of_parameters(parameters) -> tuple:
             bool(ng._wire_display(parameters) & 2), bool(ng.water_lines_amount(parameters) > 0.0),
             bool(float(parameter(parameters, "shockwave_grid_water_reflection")) > 0.0),
             parameter(parameters, "shockwave_grid_terrain").get("delta") is not None,
-            bool(float(parameter(parameters, "shockwave_grid_rain")) > 0.0), rays and eclipsed(parameters))
+            bool(float(parameter(parameters, "shockwave_grid_rain")) > 0.0), rays and eclipsed(parameters),
+            bool(float(parameter(parameters, "shockwave_grid_water_swell")) > 0.0))
 
 
 def variant_of(snapshot: Any) -> tuple:
@@ -174,14 +175,18 @@ def program(variant: tuple) -> dict:
 
     drawn = outputs(PassOutput(True, "alpha"), PassOutput(True, "additive"))
 
-    def scene(program_key, variant_key, geometry, *, attachments=drawn, depth=None, write=False, when="drawn", rained=False):
+    def scene(program_key, variant_key, geometry, *, attachments=drawn, depth=None, write=False, when="drawn", rained=False,
+              still=False):
         return ModePass(pass_name(program_key, variant_key),
-                        pack(fragment_pack_name(program_key, variant_key, grown=grown, emission=glow, rained=rained)), "alpha",
+                        pack(fragment_pack_name(program_key, variant_key, grown=grown, emission=glow, rained=rained, still=still)), "alpha",
                         samplers=terrain + (mirrored if program_key == "basin" else ()) + (struck if rained else ()), target=SCENE,
                         outputs=attachments, depth_test=depth, depth_write=write, geometry=geometry, when=when)
 
+    # A lake without Water Swell under no eclipse draws the builds that hold neither: only skipped, their code cost it 3 to 9 %.
+    still = not (v["swell"] or v["eclipse"])
+
     def vertex(program_key, variant_key):
-        return pack(vertex_pack_name(program_key, variant_key, grown=grown))
+        return pack(vertex_pack_name(program_key, variant_key, grown=grown, still=still))
 
     def basin(variant_key):
         return PassGeometry(vertex("basin", variant_key), mesh=BASIN_MESH, vertices="mesh", storage=EVENTS)
@@ -241,7 +246,7 @@ def program(variant: tuple) -> dict:
     # depth stands there already but for PREPASS_BEHIND. A write there would be no pixel's, and beside the surface
     # shader's discard it can hold the depth test back past that heavy shader (box 8.3).
     passes.append(scene("basin", "surface", basin("surface"), depth="less_equal" if prepared else "less",
-                        write=not prepared, rained=v["rain"]))
+                        write=not prepared, rained=v["rain"], still=still))
     if v["marks"]:
         passes.append(scene("basin", "marks", marks("marks"), depth="less_equal"))
     passes.append(scene("skyline", "skyline",
