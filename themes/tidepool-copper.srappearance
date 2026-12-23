@@ -60,7 +60,7 @@
       "control.stepper.disabled_surface": [17, 54, 64, 255],
       "combo.popup.surface": [11, 41, 50, 255],
       "combo.popup.border": [189, 165, 121, 255],
-      "combo.popup.selection_surface": [95, 202, 198, 62],
+      "combo.popup.selection_surface": [83, 93, 83, 255],
       "combo.popup.text": [246, 245, 247, 255],
       "combo.popup.selection_text": [246, 245, 247, 255],
       "tooltip.surface": [11, 41, 50, 255],

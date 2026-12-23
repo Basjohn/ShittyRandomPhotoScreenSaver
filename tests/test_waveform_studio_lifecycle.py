@@ -783,13 +783,18 @@ def test_preset_dropdown_lists_presets_and_switches_only_on_an_explicit_pick(
     _click(surface, pill)
     assert len(menu_items()) == len(names)
     assert [p["index"] for p in bridge.presets if p["current"]] == [custom] and saves == []
-    # Escape closes it without a pick: nothing changes.
+    # Escape closes it without a pick: nothing changes. (It fades, and has the keyboard once it is there.)
+    menu, until = pill.property("menu"), time.monotonic() + 5.0
+    while not menu.property("opened") and time.monotonic() < until:
+        surface.pump()
     from PySide6.QtCore import QCoreApplication, QEvent, Qt
     from PySide6.QtGui import QKeyEvent
     for kind in (QEvent.Type.KeyPress, QEvent.Type.KeyRelease):
         QCoreApplication.sendEvent(surface.window, QKeyEvent(kind, Qt.Key.Key_Escape, Qt.KeyboardModifier.NoModifier))
     QCoreApplication.processEvents()
-    surface.pump()
+    faded = time.monotonic() + 5.0
+    while menu_items() and time.monotonic() < faded:
+        surface.pump()
     assert not menu_items() and controller.state == "presented"      # Esc closed the list, not the Studio
     assert saves == [] and controller.store.preset_index() == custom
     # An explicit pick switches through Settings' own preset authority and re-opens the session on it.

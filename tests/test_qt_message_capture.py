@@ -85,3 +85,46 @@ def test_qt_error_is_forwarded_to_main_log(tmp_path, caplog) -> None:
             message="QQmlComponent: Component is not ready",
         )
     assert any("Component is not ready" in rec.message for rec in caplog.records)
+
+
+def _refused(interval: str) -> None:
+    cap._log_qt_message(QtMsgType.QtWarningMsg, category="default", file=None, line=0, echo=False, message=(
+        "QEventDispatcherWin32Private::registerTimer: Failed to create a precise timer with interval "
+        f"{interval}, downgrading to a coarse one..."))
+
+
+def _other() -> None:
+    cap._log_qt_message(QtMsgType.QtWarningMsg, category="qml", file=None, line=0, message="another matter", echo=False)
+
+
+def test_refused_precise_timers_name_the_asker_once_and_are_counted(tmp_path, monkeypatch) -> None:
+    """Eighty equal lines in 0.35 s said nothing about who had taken the 16 there are."""
+    now = [100.0]
+    monkeypatch.setattr(cap.time, "monotonic", lambda: now[0])
+    path = cap.install_qt_message_capture(tmp_path)
+
+    def a_page_of_combos() -> None:
+        for interval in ("20 ms",) * 78 + ("16 ms", "5 ms"):
+            now[0] += 0.004
+            _refused(interval)
+
+    a_page_of_combos()
+    lines = [line for line in _read(path).splitlines() if "precise timer" in line]
+    assert len(lines) == 1 and "test_qt_message_capture.py" in lines[0] and ":a_page_of_combos" in lines[0]
+    assert "precise_timers_refused" not in _read(path)                   # the burst may go on
+
+    _other()                                                              # it is over, and nothing else is changed
+    text = _read(path)
+    assert text.count("event=precise_timers_refused") == 1 and "more=79" in text and "'20 ms': 77" in text
+    assert text.index("precise_timers_refused") < text.index("another matter") and "asked_by" not in text.splitlines()[-1]
+    assert cap.get_qt_message_capture_metrics()["message_count"] == 81
+
+    # A later one, and one after a pause, each start with their own asker; what is on is written at the end.
+    _refused("20 ms")
+    now[0] += 5.0
+    _refused("16 ms")
+    _refused("16 ms")
+    cap.uninstall_qt_message_capture()
+    text = path.read_text(encoding="utf-8")
+    assert text.count("asked_by=") == 3 and text.count("event=precise_timers_refused") == 2
+    assert text.index("more=1 ") < text.index("event=session_end")

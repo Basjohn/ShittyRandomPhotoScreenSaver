@@ -205,33 +205,19 @@ def test_dialog_view_state_alone_does_not_enable_the_control(rig):
     assert rig.dialog.revert_changes_btn.isEnabled()
 
 
-def test_a_widgets_tab_write_that_publishes_no_notice_enables_the_control(rig):
-    """The link follows the store's observer: Reset Widget Colours to Theme writes `set_widgets_map(...,
-    emit_change=False)` (`widgets_tab_defaults.py`) and, as the session's first change, still enables the control."""
-    from ui.tabs import widgets_tab_defaults as defaults
-    from core.settings.surface_borders import THEME_BORDERS, WIDGETS_BORDERS_KEY
-
-    manager = rig.manager
-    manager.set(WIDGETS_BORDERS_KEY, THEME_BORDERS)          # so the reset publishes nothing of its own
-    seeded = None
-    for section in defaults._THEME_COLOR_OVERRIDE_SECTIONS:
-        for key, default_value in manager.get_widget_defaults(section).items():
-            if defaults._is_theme_family_color_override_key(key):
-                synthetic = [1, 2, 3, 255] if default_value != [1, 2, 3, 255] else [4, 5, 6, 255]
-                manager.set(f"widgets.{section}.{key}", synthetic)     # an override, before the session
-                seeded = f"widgets.{section}.{key}"
-                break
-        if seeded:
-            break
-    assert seeded is not None
+def test_a_write_that_publishes_no_notice_enables_the_control(rig):
+    """The link follows the store's observer: a write with ``emit_change=False``, as the session's first change, still
+    enables the control."""
     rig.open()
-    dialog = rig.dialog
-    tab = dialog._get_tab_instance("widgets")
+    dialog, manager = rig.dialog, rig.manager
+    dialog._get_tab_instance("widgets")
     _turn()
     assert not dialog.revert_changes_btn.isEnabled()
     notices = []
     manager.settings_changed.connect(lambda key, _value: notices.append(key))
-    assert seeded in defaults._reset_family_color_overrides_to_theme(tab)
+    widgets = manager.get_widgets_map()
+    widgets["global"] = {**widgets["global"], "stacking_enabled": not widgets["global"]["stacking_enabled"]}
+    manager.set_widgets_map(widgets, emit_change=False)
     assert not [key for key in notices if key.startswith("widgets")]   # no notice for it
     _turn()
     assert dialog.revert_changes_btn.isEnabled()

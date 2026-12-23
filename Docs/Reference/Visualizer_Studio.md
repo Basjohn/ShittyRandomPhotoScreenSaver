@@ -112,7 +112,7 @@ high-potential GPU primitives on the parallel track does not block NF.
 | `ui/studio/pages.py` | The one table a mode writes for its tabs, panels, groups and row order (`Page`, `Panel`, `Group`, read by `Layout`). |
 | `ui/studio/session.py` | `StudioEditSession`: hydrate from the canonical store, preview vs committed values, one commit per gesture, undo/redo/dirty. The store answers each commit with its canonical post-save snapshot. No Qt, no mode knowledge. |
 | `ui/studio/editor_controller.py` | `EditorController`: the life of one Studio window whatever it edits (single active instance, open → present → reveal → retire). Shared with the Theme Studio; a subclass builds the session and bridge and stops its own work. |
-| `ui/studio/editor_bridge.py` | `EditorBridge`: what every shell talks to (history, coalesced previews, tabs, notices, theme, window chrome) and `StudioValueMap` (`QQmlPropertyMap`): each property id notifies on its own, so a changed value re-evaluates only the bindings that read it. A subclass's `Property` never names an inherited signal as its `notify` (PySide crashes when QML connects); it relays into one of its own. |
+| `ui/studio/editor_bridge.py` | `EditorBridge`: what every shell talks to (history, coalesced previews, tabs, notices, a Studio's own questions, theme, window chrome) and `StudioValueMap` (`QQmlPropertyMap`): each property id notifies on its own, so a changed value re-evaluates only the bindings that read it. A subclass's `Property` never names an inherited signal as its `notify` (PySide crashes when QML connects); it relays into one of its own. |
 | `ui/studio/controller.py` | `StudioController(EditorController)` and `StudioBridge(EditorBridge)`: the Visualizer's session, preview, clips and transport; the bridge is the only object QML sees. Bridge slots are plain methods (no `result=`), per the QML signal → result-slot crash rule. |
 | `ui/studio/native_viewport.py` | `NativeStudioViewport`, the Studio's one viewport: each Studio frame is wrapped as the render snapshot the saver's scene hands its route and drawn by the native core through a `StudioVisualizerRoute` (the saver's `NativeVisualizerRoute`; every Studio frame is shown as one instant, a first frame before the framebuffer is shown at once, a reflecting mode's wallpaper is introduced settled). Under the viewport it paints `SCENE_BACKING`, the opaque backing snapshots also use, so nothing the chrome paints under the slot composites into a mode's transparent background or translucent edges. Snapshots (tiles, rendered cards, Copy Frame) are drawn by a second route in the process's hidden native host (`NativeFrameCapture`), at most one per frame and only on request. The viewport needs a window the core hosts; a degraded display opens no Studio. |
 | `ui/studio/transport.py` | Play/pause/scrub/loop on the Studio's own time. No timer: it advances on the surface's `afterAnimating` frame start and requests another frame only while playing. |
@@ -134,11 +134,12 @@ high-potential GPU primitives on the parallel track does not block NF.
 
 ### Chrome and theme
 
-The Studio's chrome follows the Settings theme; the scene never does: the viewport clears the scene's region to one
-fixed backing (`viewport.SCENE_BACKING`) before the mode draws, so a transparent background or a translucent rim
-composites onto it, never onto the themed surface under it (`tests/test_studio_scene_theme_independence.py` renders
-every registered Studio under the darkest and the lightest shipped theme and compares the scene pixels). The chrome
-reuses Settings' owners rather than restating them:
+The Studio's chrome follows the Settings theme (the Theme Studio's is fixed:
+[why](../Architecture/Settings_Theme_Architecture.md#theme-studio)); the scene never does: the viewport clears the
+scene's region to one fixed backing (`viewport.SCENE_BACKING`) before the mode draws, so a transparent background or a
+translucent rim composites onto it, never onto the themed surface under it
+(`tests/test_studio_scene_theme_independence.py` renders every registered Studio under the darkest and the lightest
+shipped theme and compares the scene pixels). The chrome reuses Settings' owners rather than restating them:
 
 - **Window.** `StudioWindowSurface` is a frameless top-level (`Qt.FramelessWindowHint`). The shell draws Settings'
   custom title bar in QML (`studioTitleBar`: "SRPSS STUDIO", minimise, maximise/restore, close, on the theme's

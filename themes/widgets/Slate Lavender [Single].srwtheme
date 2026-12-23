@@ -151,9 +151,9 @@
       255
     ],
     "widget.accent": [
-      115,
-      111,
-      157,
+      167,
+      162,
+      226,
       215
     ],
     "widget.gradient.start": [
@@ -253,9 +253,9 @@
       100
     ],
     "media.progress.fill": [
-      115,
-      111,
-      157,
+      167,
+      162,
+      226,
       215
     ],
     "media.progress.glow": [
@@ -271,9 +271,9 @@
       143
     ],
     "abandonment_issues.accent": [
-      115,
-      111,
-      157,
+      167,
+      162,
+      226,
       215
     ],
     "gmail.sender": [
@@ -319,9 +319,9 @@
       255
     ],
     "context.menu.indicator.fill": [
-      115,
-      111,
-      157,
+      167,
+      162,
+      226,
       215
     ],
     "context.submenu.indicator.border": [
@@ -331,9 +331,9 @@
       255
     ],
     "context.submenu.indicator.fill": [
-      115,
-      111,
-      157,
+      167,
+      162,
+      226,
       215
     ]
   }

@@ -15,13 +15,15 @@ from ui.appearance_roles import card_role
 from ui.settings_theme_spec import Rgba
 from ui.widget_theme_active import get_active_widget_theme
 from ui.widget_visual_roles import resolve_widget_visual_color
-from ui.theme_semantics import widget_theme_is_light
+from ui.theme_semantics import relative_luminance, widget_theme_is_light
 from rendering.quick.shadow_snapshot import QuickShadowSnapshot
 
 
-def resolve_soft_text_shadow(shadow: QuickShadowSnapshot) -> bool:
-    """Resolve the visible light-theme style modifier once per style build."""
+def resolve_soft_text_shadow(shadow: QuickShadowSnapshot, *, bare_ink: tuple[int, int, int, int] | None = None) -> bool:
+    """Resolve the visible light-theme style modifier once per style build. It is for text on a pale card: ``bare_ink``,
+    the colour of text that stands on the picture itself, keeps the full shadow when it is light."""
     return (shadow.text_enabled and shadow.soft_text_on_light_themes
+            and (bare_ink is None or relative_luminance(Rgba(*bare_ink)) < 0.4)
             and widget_theme_is_light(get_active_widget_theme()))
 
 

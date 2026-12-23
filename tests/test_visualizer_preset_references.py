@@ -125,6 +125,8 @@ def _stored(manager: SettingsManager, mode: str) -> tuple[int, dict]:
 @pytest.mark.parametrize("mode", _curated_modes())
 def test_every_mode_follows_its_preset_through_a_catalogue_change(tmp_path, monkeypatch, caplog, mode):
     tree = _Tree(tmp_path, monkeypatch, mode)
+    while vp.get_custom_preset_index(mode) < 3:        # the first, the moved and the removed one are three presets
+        tree.add(f"refs_test_curated_{vp.get_custom_preset_index(mode)}")
     user = tree.add("refs_test_user")                  # a user-authored preset, last before Custom
     before = _identities(mode)
     custom = vp.get_custom_preset_index(mode)

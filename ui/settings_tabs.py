@@ -23,7 +23,6 @@ from ui.tabs.accessibility_tab import AccessibilityTab
 from ui.tabs.display_tab import DisplayTab
 from ui.tabs.scene3d_tab import Scene3DTab
 from ui.tabs.sources_tab import SourcesTab
-from ui.tabs.themes_tab import ThemesTab
 from ui.tabs.transitions_tab import TransitionsTab, transition_bucket_section
 from ui.tabs.visualizers_tab import VisualizersTab
 from ui.tabs.widgets_tab import WidgetsTab
@@ -133,7 +132,7 @@ SETTINGS_TAB_DESCRIPTORS: tuple[SettingsTabDescriptor, ...] = (
     ),
     SettingsTabDescriptor(
         "themes", "Themes",
-        lambda d: ThemesTab(d._settings, parent=d.content_stack),
+        lambda d: d._create_themes_tab(),
         reloads_with_settings=True,
     ),
     SettingsTabDescriptor("about", "About", lambda d: d._create_about_tab()),

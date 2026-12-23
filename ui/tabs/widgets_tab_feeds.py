@@ -52,6 +52,7 @@ from core.logging.logger import get_logger
 from core.threading.manager import ThreadManager
 from rendering.widget_descriptors import feed_settings_attr_stem, get_widget_position_option_labels
 from ui.tabs.shared_styles import (
+    LABEL_WIDTH,
     STATUS_LABEL_STYLE,
     add_aligned_row,
     apply_shared_label_style,
@@ -68,7 +69,6 @@ if TYPE_CHECKING:
     from ui.tabs.widgets_tab import WidgetsTab
 
 logger = get_logger(__name__)
-_LABEL_WIDTH = 150
 _VIEW_TO_LABEL = {"grid": "Grid", "list": "List", "compact": "Compact Headlines"}  # Grid is the default
 _LABEL_TO_VIEW = {label: value for value, label in _VIEW_TO_LABEL.items()}
 FEED_SLOT_NUMBERS: tuple[int, ...] = tuple(range(1, len(CUSTOM_FEED_WIDGET_IDS) + 1))
@@ -323,7 +323,7 @@ def _test_row(tab: "WidgetsTab", layout: QVBoxLayout, put, label: str, on_click,
 
 def _build_custom_source(tab: "WidgetsTab", widget_id: str, layout: QVBoxLayout, put) -> None:
     slot = CUSTOM_FEED_WIDGET_IDS.index(widget_id) + 1
-    row, _ = add_aligned_row(layout, "Name:", label_width=_LABEL_WIDTH)
+    row, _ = add_aligned_row(layout, "Name:")
     name = put("name", QLineEdit())
     name.setMaxLength(80)
     name.setText(tab._default_str(widget_id, "name"))
@@ -331,7 +331,7 @@ def _build_custom_source(tab: "WidgetsTab", widget_id: str, layout: QVBoxLayout,
     name.editingFinished.connect(tab._save_settings)
     row.addWidget(name, 1)
 
-    row, _ = add_aligned_row(layout, "Feed URL:", label_width=_LABEL_WIDTH)
+    row, _ = add_aligned_row(layout, "Feed URL:")
     url = put("url", QLineEdit())
     url.setMaxLength(8192)
     url.setPlaceholderText("Feed or website address")
@@ -345,7 +345,7 @@ def _build_custom_source(tab: "WidgetsTab", widget_id: str, layout: QVBoxLayout,
     row.addWidget(url, 1)
 
     _test_row(tab, layout, put, "TEST FEED",
-              lambda _checked=False, n=slot: _test_feed(tab, n), indent=_LABEL_WIDTH + 12)
+              lambda _checked=False, n=slot: _test_feed(tab, n), indent=LABEL_WIDTH + 12)
     test_button = _control(tab, widget_id, "test_button")
     test_button.setToolTip("Fetch the address once and report what it contains.")
 
@@ -429,7 +429,7 @@ def _build_card(tab: "WidgetsTab", host: QVBoxLayout, widget_id: str, title: str
     finalize_bucket_body(source_toggle, source_body)
 
     content_toggle, content_body, content_layout = _leaf_bucket(tab, controls, widget_id, "content", "Content")
-    row, _ = add_aligned_row(content_layout, "Display Type:", label_width=_LABEL_WIDTH)
+    row, _ = add_aligned_row(content_layout, "Display Type:")
     view_mode = put("view_mode", StyledComboBox())
     view_mode.addItems(list(_VIEW_TO_LABEL.values()))
     _set_view_combo(tab, widget_id, tab._default_str(widget_id, "view_mode"))
@@ -437,7 +437,7 @@ def _build_card(tab: "WidgetsTab", host: QVBoxLayout, widget_id: str, title: str
     row.addWidget(view_mode)
     row.addStretch()
 
-    row, _ = add_aligned_row(content_layout, "Max Items:", label_width=_LABEL_WIDTH)
+    row, _ = add_aligned_row(content_layout, "Max Items:")
     item_limit = put("item_limit", QSpinBox())
     item_limit.setRange(3, 40)
     item_limit.setValue(tab._default_int(widget_id, "item_limit"))
@@ -464,7 +464,7 @@ def _build_card(tab: "WidgetsTab", host: QVBoxLayout, widget_id: str, title: str
 
     layout_toggle, layout_body, layout_controls = _leaf_bucket(tab, controls, widget_id, "layout", "Layout")
 
-    row, _ = add_aligned_row(layout_controls, "Position:", label_width=_LABEL_WIDTH)
+    row, _ = add_aligned_row(layout_controls, "Position:")
     position = put("position", StyledComboBox())
     position.addItems(list(get_widget_position_option_labels(widget_id)))
     tab._set_combo_text(position, tab._default_str(widget_id, "position"))
@@ -476,7 +476,7 @@ def _build_card(tab: "WidgetsTab", host: QVBoxLayout, widget_id: str, title: str
     row.addWidget(stack_status)
     row.addStretch()
 
-    row, _ = add_aligned_row(layout_controls, "Display:", label_width=_LABEL_WIDTH)
+    row, _ = add_aligned_row(layout_controls, "Display:")
     monitor = put("monitor_combo", StyledComboBox(size_variant="compact"))
     monitor.addItems(["ALL", "1", "2", "3"])
     tab._set_combo_text(monitor, str(tab._widget_default(widget_id, "monitor")))
@@ -485,7 +485,7 @@ def _build_card(tab: "WidgetsTab", host: QVBoxLayout, widget_id: str, title: str
     row.addWidget(monitor)
     row.addStretch()
 
-    row, _ = add_aligned_row(layout_controls, "Margin:", label_width=_LABEL_WIDTH)
+    row, _ = add_aligned_row(layout_controls, "Margin:")
     margin = put("margin", QSpinBox())
     margin.setRange(0, 300)
     margin.setSuffix(" px")
@@ -494,14 +494,14 @@ def _build_card(tab: "WidgetsTab", host: QVBoxLayout, widget_id: str, title: str
     row.addWidget(margin)
     row.addStretch()
 
-    row, _ = add_aligned_row(layout_controls, "Font:", label_width=_LABEL_WIDTH)
+    row, _ = add_aligned_row(layout_controls, "Font:")
     font_combo = put("font_combo", StyledFontComboBox(size_variant="hero"))
     font_combo.setCurrentFont(QFont(tab._default_str(widget_id, "font_family")))
     font_combo.currentFontChanged.connect(tab._save_settings)
     row.addWidget(font_combo)
     row.addStretch()
 
-    row, _ = add_aligned_row(layout_controls, "Font Size:", label_width=_LABEL_WIDTH)
+    row, _ = add_aligned_row(layout_controls, "Font Size:")
     font_size = put("font_size", QSpinBox())
     font_size.setRange(8, 48)
     font_size.setValue(tab._default_int(widget_id, "font_size"))
@@ -509,7 +509,7 @@ def _build_card(tab: "WidgetsTab", host: QVBoxLayout, widget_id: str, title: str
     row.addWidget(font_size)
     row.addStretch()
 
-    row, _ = add_aligned_row(layout_controls, "Authored Width:", label_width=_LABEL_WIDTH)
+    row, _ = add_aligned_row(layout_controls, "Authored Width:")
     preferred_width = put("preferred_width", QSpinBox())
     preferred_width.setRange(320, 1600)
     preferred_width.setSuffix(" px")
@@ -518,7 +518,7 @@ def _build_card(tab: "WidgetsTab", host: QVBoxLayout, widget_id: str, title: str
     row.addWidget(preferred_width)
     row.addStretch()
 
-    row, _ = add_aligned_row(layout_controls, "Authored Height:", label_width=_LABEL_WIDTH)
+    row, _ = add_aligned_row(layout_controls, "Authored Height:")
     preferred_height = put("preferred_height", QSpinBox())
     preferred_height.setRange(180, 1800)
     preferred_height.setSuffix(" px")
@@ -535,10 +535,10 @@ def _build_card(tab: "WidgetsTab", host: QVBoxLayout, widget_id: str, title: str
     show_background.setChecked(tab._default_bool(widget_id, "show_background"))
     show_background.stateChanged.connect(tab._save_settings)
     appearance_layout.addWidget(show_background)
-    material_row, _ = add_aligned_row(appearance_layout, "Surface Material:", label_width=_LABEL_WIDTH)
+    material_row, _ = add_aligned_row(appearance_layout, "Surface Material:")
     add_surface_material_row(tab, material_row, widget_id)
 
-    row, _ = add_aligned_row(appearance_layout, "Background Opacity:", label_width=_LABEL_WIDTH)
+    row, _ = add_aligned_row(appearance_layout, "Background Opacity:")
     bg_opacity = put("bg_opacity", QSpinBox())
     bg_opacity.setRange(0, 100)
     bg_opacity.setSuffix(" %")
@@ -547,7 +547,7 @@ def _build_card(tab: "WidgetsTab", host: QVBoxLayout, widget_id: str, title: str
     row.addWidget(bg_opacity)
     row.addStretch()
 
-    row, _ = add_aligned_row(appearance_layout, "Border Opacity:", label_width=_LABEL_WIDTH)
+    row, _ = add_aligned_row(appearance_layout, "Border Opacity:")
     border_opacity = put("border_opacity", QSpinBox())
     border_opacity.setRange(0, 100)
     border_opacity.setSuffix(" %")
@@ -593,7 +593,7 @@ def build_feeds_ui(tab: "WidgetsTab", layout: QVBoxLayout) -> QWidget:
     root.setContentsMargins(16, 18, 16, 16)
     root.setSpacing(14)
 
-    row, _ = add_aligned_row(root, "Refresh:", label_width=_LABEL_WIDTH)
+    row, _ = add_aligned_row(root, "Refresh:")
     refresh = QSpinBox()
     tab.feeds_refresh_minutes = refresh
     refresh.setRange(*FEED_REFRESH_MINUTES_RANGE)

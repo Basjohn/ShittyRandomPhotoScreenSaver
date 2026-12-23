@@ -42,19 +42,22 @@ def uses_dark_text_on_light_surface(foreground: Rgba, surface: Rgba) -> bool:
     return _relative_luminance(foreground) <= 0.18 and _relative_luminance(surface) >= 0.55
 
 
-def _named_tone(theme) -> bool | None:
-    """The tone the theme names (``text.tone``: light or dark), or None when it is judged from its colours."""
-    return {"light": True, "dark": False}.get(getattr(theme, "values", {}).get("text.tone"))
+def is_light(tone: str | None, text: Rgba, surface: Rgba) -> bool:
+    """Whether a theme is a light one: the tone it names (``text.tone``: light or dark), else judged from its colours."""
+    named = {"light": True, "dark": False}.get(tone)
+    return named if named is not None else uses_dark_text_on_light_surface(text, surface)
+
+
+def _tone(theme) -> str | None:
+    return getattr(theme, "values", {}).get("text.tone")
 
 
 def settings_theme_is_light(theme) -> bool:
-    named = _named_tone(theme)
-    return named if named is not None else uses_dark_text_on_light_surface(theme.color("text.primary"), theme.color("panel.group.surface"))
+    return is_light(_tone(theme), theme.color("text.primary"), theme.color("panel.group.surface"))
 
 
 def widget_theme_is_light(theme) -> bool:
-    named = _named_tone(theme)
-    return named if named is not None else uses_dark_text_on_light_surface(theme.color("card.text"), theme.color("card.background"))
+    return is_light(_tone(theme), theme.color("card.text"), theme.color("card.background"))
 
 
 # ---------------------------------------------------------------------------

@@ -61,7 +61,7 @@ that proof.
 | --- | --- | --- |
 | `card.material` | `normal` | the user's per-widget choice |
 | `card.border.material`, `header.material`, `media.transport.material` | `inherit` (the card's drawn material) | |
-| `card.opacity` | -0.35 (`WIDGET_OPACITY_BASE`) | |
+| `card.opacity` | -0.35 (`WIDGET_OPACITY_BASE`); a light theme's +0.5 (`WIDGET_OPACITY_BASE_LIGHT`) | |
 | `card.border.opacity`, `header.opacity`, `media.transport.opacity` | 0 | |
 | `card.border.width` | the Settings default of Card Border Width | `<card>.card.border.width` |
 | `card.corners` | 8 | `<card>.card.corners`: Steam 10; clocks, System Stats, Volume OSD 12; Media 18 |
@@ -320,10 +320,12 @@ them changes looks, so they are a separate change on the finished catalogue.
   **22 Dec:** the shipped documents are generated and drawn alike; the two old catalogues, their selections and the link
   are gone. The mirror generator stays while the Foundries author pairs. The Windows installers were not run; the Linux
   one ran only under Git Bash.
-- [ ] After parity is accepted, correct the documented accent collapse, eight low-contrast dark accents and failing raw
-  Widget roles using `tools/theme_legibility.py`. This changes looks: review the changed pixels on their own.
-  Seen on 22 Dec over a bright wallpaper: near-white control bars and volume pills look weak on the dark cards of
-  Electric Violet Gold, Ultramarine Lime and Grape Citrine, and dark cards lose their hue over white.
+- [~] After parity is accepted, correct the documented accent collapse, eight low-contrast dark accents and failing raw
+  Widget roles using `tools/theme_legibility.py`. This changes looks: review the changed pixels on their own. **22
+  Dec:** done in 40 pairs, no card role fails any more
+  ([how](../../Architecture/Settings_Theme_Architecture.md#m4-unified-appearance-theme-design-detail)). Seen on 22 Dec
+  over a bright wallpaper: near-white control bars and volume pills look weak on the dark cards of Electric Violet Gold,
+  Ultramarine Lime and Grape Citrine, and dark cards lose their hue over white.
 
 ## 4. Finish user controls and proof
 
@@ -333,13 +335,17 @@ them changes looks, so they are a separate change on the finished catalogue.
   true/false during migration. Apply explicit user choice last, including after family resolution in `with_borderless`
   and Settings' `core/settings/surface_borders.py`. **22 Dec:** built. An older stored false maps to Theme, not to
   Bordered: it was the stored default and let the theme decide, so the look is kept.
-- [ ] Move Style Overrides from `ui/tabs/widgets_tab_defaults.py` to the Themes second pill with the same ownership,
-  reset, signals and undo. Remove the old controls. In `ui/onboarding/basic_pages.py` keep both stills and add **Let My
-  Theme Decide** without a preview (built 22 Dec). Exercise all choices through the step label, Ready summary,
-  back/forward and commit. Match Guided Setup's existing target scope.
-- [ ] Extend `tests/test_appearance_selection.py`, `tests/test_settings_live_theme_l4.py`
-  and relevant Guided Setup tests with generated fixtures. Prove rollback when projection two fails,
-  explicit override precedence and no duplicate notification. Repeat the baseline matrix and hot-switch cost
-  checks. Use `tools/settings_native_corners.py` for actual HWND evidence. Update
-  [Spec](../../../Spec.md), [materials](../../Architecture/Card_Surface_Materials.md),
-  [Guided Setup](../../Reference/Guided_Setup.md) and theme architecture at the behavioural change.
+- [~] Move Style Overrides from `ui/tabs/widgets_tab_defaults.py` to the Themes second pill with the same ownership,
+  reset, signals and undo. Remove the old controls. **22 Dec:** built ([how it
+  works](../../Architecture/Settings_Theme_Architecture.md#one-choice-for-the-window-and-the-widgets)): one grid in
+  place of 14 rows, all of it in view at the smallest window. The two border buttons stay beside the list of themes
+  (operator, 4 Dec). The reset became an Undo step; it could not be taken back before. In `ui/onboarding/basic_pages.py`
+  keep both stills and add **Let My Theme Decide** without a preview (built 22 Dec). Exercise all choices through the
+  step label, Ready summary, back/forward and commit. Match Guided Setup's existing target scope.
+- [~] Extend `tests/test_appearance_selection.py`, `tests/test_settings_live_theme_l4.py` and relevant Guided Setup
+  tests with generated fixtures. Prove rollback when projection two fails, explicit override precedence and no duplicate
+  notification. Repeat the baseline matrix and hot-switch cost checks. Use `tools/settings_native_corners.py` for actual
+  HWND evidence. Update [Spec](../../../Spec.md), [materials](../../Architecture/Card_Surface_Materials.md), [Guided
+  Setup](../../Reference/Guided_Setup.md) and theme architecture at the behavioural change. **22 Dec:** the rollback,
+  the precedence, the single notification and the documents are done, the corners are measured on the real windows.
+  Open: what a hot switch costs beside the older linked pair.
