@@ -18,14 +18,14 @@ import threading
 import weakref
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from PySide6.QtCore import QObject, QUrl, Signal
 
 from core.logging.logger import get_logger
 from core.settings.layout_slots import (
-    LAYOUT_SLOTS_SETTINGS_KEY, VALID_LAYOUT_SLOT_IDS, describe_layout_slots, layout_slot_fingerprint,
-    layout_slot_is_current, layout_slots_like, stored_layout_slot,
+    LAYOUT_SLOTS_SETTINGS_KEY, VALID_LAYOUT_SLOT_IDS, capture_layout_slot, describe_layout_slots,
+    layout_slot_fingerprint, layout_slots_like, stored_layout_slot,
 )
 from rendering.quick.layout_slot_preview import LOAD, NOTE, REPLACE, LayoutSlotCard, picture_width_px, sketch_layout
 
@@ -43,6 +43,15 @@ def _picture_name(slot_id: str, fingerprint: str) -> str:
     return f"slot_{slot_id}_{fingerprint}.jpg"
 
 
+class OwedPicture(NamedTuple):
+    """A slot still without its picture. ``layout`` is the fingerprint of the layout that shows it, None until the
+    slot's load is on screen: a start fills in what the slot never had (monitor bindings), so the two may differ."""
+
+    slot_id: str
+    fingerprint: str
+    layout: str | None
+
+
 class LayoutSlotPictures(QObject):
     """The session's slot pictures: which there are, and the one still to be taken."""
 
@@ -57,7 +66,7 @@ class LayoutSlotPictures(QObject):
         self._checked: object = None        # the stored slots the folder was last compared with
         # A slot whose picture is still to be taken: (slot, fingerprint). A load without one owes it to the next
         # generation.
-        self.owed: tuple[str, str] | None = None
+        self.owed: OwedPicture | None = None
 
     def url(self, slot_id: str, fingerprint: str) -> str:
         """The picture of this stored layout, or ""."""
@@ -155,7 +164,7 @@ class LayoutSlotPreviews:
         self._read: Any | None = None       # the scene's frame being read
         self._frame: Any | None = None      # the frame read as the first preview slid in, while any preview is up
         self._frame_of: Any | None = None   # the stored widgets it shows: changed since, the frame shows another
-        self._wanted: tuple[str, str] | None = None     # the save that waits for the frame being read
+        self._wanted: OwedPicture | None = None         # the slot that waits for the frame being read
         self._settle: Any | None = None
 
     # The generation's parts --------------------------------------------------------------------------------------------
@@ -186,9 +195,24 @@ class LayoutSlotPreviews:
     def revealed(self) -> None:
         """This generation's cards are on screen: a slot loaded without a picture takes it once they have settled."""
         pictures = self._pictures
-        if pictures is not None and pictures.owed is not None and self._settle is None:
+        manager = self._manager()
+        if manager is not None and pictures is not None and pictures.owed is not None and self._settle is None:
             from core.threading.manager import ThreadManager
+
+            if pictures.owed.layout is None:
+                pictures.owed = pictures.owed._replace(layout=self._layout_now(manager))
             self._settle = ThreadManager.single_shot(SETTLE_MS, self._take_owed)
+
+    def loaded(self, slot_id: str, widgets: Mapping[str, Any]) -> None:
+        """The next generation shows this slot of ``widgets`` (a key's load or the menu's)."""
+        pictures = self._pictures
+        payload = stored_layout_slot(widgets, slot_id)
+        if pictures is not None and payload is not None:
+            fingerprint = layout_slot_fingerprint(payload)
+            pictures.owed = None if pictures.url(slot_id, fingerprint) else OwedPicture(slot_id, fingerprint, None)
+
+    def _layout_now(self, manager: Any) -> str:
+        return layout_slot_fingerprint(capture_layout_slot(self._widgets(manager)))
 
     # The keys ----------------------------------------------------------------------------------------------------------
     def load_pressed(self, unit: Any, slot_id: str) -> None:
@@ -209,10 +233,6 @@ class LayoutSlotPreviews:
             self._show(unit, self._slot_card(LOAD, widgets, slot_id, payload, heading=f"Slot {slot_id}",
                                              action=f"Press {slot_id} again to load"))
             return
-        pictures = self._pictures
-        if pictures is not None:
-            fingerprint = layout_slot_fingerprint(payload)
-            pictures.owed = None if pictures.url(slot_id, fingerprint) else (slot_id, fingerprint)
         model.dismiss()
         if not manager._load_layout_slot(slot_id):
             logger.warning("[LAYOUT_SLOT] Slot %s was shown but did not load", slot_id)
@@ -342,7 +362,7 @@ class LayoutSlotPreviews:
             if frame is None:
                 self._pictures.owed = wanted
             else:
-                self._pictures.keep(*wanted, frame, self._threads(manager))
+                self._pictures.keep(wanted.slot_id, wanted.fingerprint, frame, self._threads(manager))
         self._frame = frame if self._any_on_screen(manager) else None
         if wanted is None and self._frame is None:
             self._take_owed()       # it came while this was being read
@@ -353,12 +373,13 @@ class LayoutSlotPreviews:
         pictures = self._pictures
         if pictures is None:
             return False
+        owed = OwedPicture(slot_id, fingerprint, layout=fingerprint)
         if shown and self._frame is not None:
             pictures.keep(slot_id, fingerprint, self._frame, self._threads(manager))
         elif shown and self._read is not None:
-            self._wanted = (slot_id, fingerprint)
+            self._wanted = owed
         else:
-            pictures.owed = (slot_id, fingerprint)
+            pictures.owed = owed
             return False
         return True
 
@@ -368,16 +389,15 @@ class LayoutSlotPreviews:
         manager, pictures = self._manager(), self._pictures
         if manager is None or pictures is None or pictures.owed is None or self._read is not None:
             return
-        slot_id, fingerprint = pictures.owed
-        widgets = self._widgets(manager)
-        payload = stored_layout_slot(widgets, slot_id)
-        if payload is None or layout_slot_fingerprint(payload) != fingerprint \
-                or not layout_slot_is_current(widgets, slot_id):
+        owed = pictures.owed
+        payload = stored_layout_slot(self._widgets(manager), owed.slot_id)
+        if payload is None or layout_slot_fingerprint(payload) != owed.fingerprint \
+                or self._layout_now(manager) != owed.layout:
             pictures.owed = None                        # the slot or the layout on screen changed since
-            logger.debug("[LAYOUT_SLOT] Slot %s's picture is no longer owed", slot_id)
+            logger.debug("[LAYOUT_SLOT] Slot %s's picture is no longer owed", owed.slot_id)
             return
         if not self._any_on_screen(manager) and self._start_read(manager, None):
-            pictures.owed, self._wanted = None, (slot_id, fingerprint)
+            pictures.owed, self._wanted = None, owed
 
 
 __all__ = ["LayoutSlotPictures", "LayoutSlotPreviews", "PICTURES_FOLDER", "SETTLE_MS", "VALID_LAYOUT_SLOT_IDS",

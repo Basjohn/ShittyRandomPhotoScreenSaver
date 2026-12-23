@@ -4122,6 +4122,7 @@ class DisplayManager(QObject):
             settings.set_widgets_map(widgets_map, emit_change=False)
             settings.save()
             logger.info("[LAYOUT_SLOT] Loaded Quick layout slot %s", slot_id)
+            self._layout_slot_previews.loaded(slot_id, widgets_map)
             self._request_custom_layout_runtime_reload("slot_load")
             return True
         except Exception:

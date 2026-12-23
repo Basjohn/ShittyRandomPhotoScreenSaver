@@ -9,7 +9,7 @@ from PySide6.QtCore import QEvent, QObject, QRect, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QImage, QKeyEvent
 
 from core.settings.layout_slots import (
-    apply_layout_slot, layout_slot_fingerprint, layout_slot_is_current, layout_slots_like, save_layout_slot,
+    apply_layout_slot, capture_layout_slot, layout_slot_fingerprint, layout_slots_like, save_layout_slot,
     stored_layout_slot,
 )
 from core.settings.stored_values import freeze
@@ -117,6 +117,7 @@ class _Manager:
         if self.refused:
             return False
         self.widgets = freeze(apply_layout_slot(self.widgets, slot_id))
+        self.previews.loaded(slot_id, self.widgets)
         return True
 
     def _save_layout_slot(self, slot_id: str) -> bool:
@@ -162,6 +163,16 @@ def scene_reads(qapp, monkeypatch):
     monkeypatch.setattr("rendering.quick.scene_picture.read_scene_picture", read_scene_picture)
     monkeypatch.setattr(previews, "_on_the_gui_thread", lambda work, *args: work(*args))
     return reads
+
+
+@pytest.fixture(autouse=True)
+def settling(monkeypatch):
+    """The wait between a generation's reveal and the picture it owes."""
+    from core.threading.manager import ThreadManager
+
+    shots = _Shots()
+    monkeypatch.setattr(ThreadManager, "single_shot", staticmethod(shots))
+    return shots
 
 
 @pytest.fixture
@@ -253,7 +264,8 @@ def test_an_empty_slot_saves_at_the_first_press_and_a_used_one_at_the_second(man
     assert "Replace" in manager.card().heading and "Shift+3 again" in manager.card().action
     manager.press("3", shift=True)
     assert manager.saves == ["4", "3"]
-    assert layout_slot_is_current(manager.widgets, "3")
+    assert layout_slot_fingerprint(stored_layout_slot(manager.widgets, "3")) \
+        == layout_slot_fingerprint(capture_layout_slot(manager.widgets))
 
 
 def test_a_press_of_the_other_kind_never_completes_a_preview(manager):
@@ -369,7 +381,8 @@ def test_a_slot_saved_again_has_one_picture_and_a_changed_slot_none(manager, pic
     assert _files(pictures) == []
 
 
-def test_a_slot_without_a_picture_gets_one_from_the_generation_that_shows_it(manager, pictures, scene_reads):
+def test_a_slot_without_a_picture_gets_one_from_the_generation_that_shows_it(manager, pictures, scene_reads,
+                                                                             settling):
     manager.press("3")
     assert manager.card().picture == "" and manager.card().sketch
     manager.press("3")
@@ -379,10 +392,12 @@ def test_a_slot_without_a_picture_gets_one_from_the_generation_that_shows_it(man
     manager.previews.retire()
 
     after = _Manager()
-    after.widgets = manager.widgets
+    # The start binds a widget the slot was saved without: a load of it still shows this slot.
+    after.widgets = freeze({**manager.widgets, "monitor_bindings": {"gmail": {"monitor": "1", "screen": "serial:a"}}})
     after.previews.set_pictures(pictures)
     after._thread_manager.run()
-    after.previews._take_owed()
+    after.previews.revealed()
+    settling.pass_the_grace()
     scene_reads[-1].deliver(_frame())
     after._thread_manager.run()
     assert len(_files(pictures)) == 1 and pictures.owed is None
@@ -390,12 +405,13 @@ def test_a_slot_without_a_picture_gets_one_from_the_generation_that_shows_it(man
     assert after.card().picture
 
 
-def test_a_layout_changed_since_is_not_pictured(manager, pictures, scene_reads):
+def test_a_layout_changed_since_is_not_pictured(manager, pictures, scene_reads, settling):
     manager.press("3")
     manager.press("3")
     scene_reads.pop().deliver(None)
+    manager.previews.revealed()
     manager.change("weather", position="Center")
-    manager.previews._take_owed()
+    settling.pass_the_grace()
     assert scene_reads == [] and pictures.owed is None
 
 

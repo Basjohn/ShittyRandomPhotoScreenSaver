@@ -231,8 +231,6 @@ CASES = {
             value, "1")),
     "layout_slots.capture_layout_slot": (
         lambda s: thaw(s.get("widgets")), lambda value: _fn("layout_slots.capture_layout_slot")(value)),
-    "layout_slots.layout_slot_is_current": (
-        _slot_widgets, lambda value: [_fn("layout_slots.layout_slot_is_current")(value, "1")]),
     "layout_slots.layout_slots_like": (
         _slot_widgets, lambda value: [_fn("layout_slots.layout_slots_like")(value, "1")]),
     "layout_slots.load_layout_slots_map": (
