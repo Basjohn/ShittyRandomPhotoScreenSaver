@@ -270,8 +270,6 @@ From the auditor's last list and my own eyes, places at 1920x1080. None blocks 6
       .41 (as before 6g). In ragdoll at 19.0 s that column bends hard at its foot, x 1290 to 1340, y 1030.
 - Settled, not open: in the alley the rain's own crowns are flat and faint beside the render of 22 Dec. They stay (lead,
   23 Dec; a brighter rim and more heavy drops were tried). Only the operator reopens it.
-- [ ] Alley: at the top of a voice the recess round the window's frame glows as one even brown band; brick or a fall-off
-      in it would look more real.
 - [ ] The mode's clocks grow coarse after a day without a restart ([side defect](../SideDefects.md)).
 - [ ] Not measured: the frame rate live; the frame's cost with the windows' depth (no pass and no sample more, a little
       arithmetic while a voice is heard); that depth under DLSS or FSR in motion; the frame's cost on an idle card (the
