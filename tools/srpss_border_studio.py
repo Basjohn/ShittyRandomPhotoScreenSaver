@@ -1,4 +1,7 @@
-"""SRPSS Border Studio: Windows-friendly, per-monitor-DPI-aware drag/drop GUI."""
+"""SRPSS Border Studio: Windows-friendly, per-monitor-DPI-aware drag/drop GUI.
+
+Three pages: Borders (this module) borders pictures and joins stills into one WebP; Showcase and Close-ups
+(``showcase_page.py``) propose and make a release's top picture and a WebP of each new Visualizer preset."""
 
 from __future__ import annotations
 
@@ -11,7 +14,7 @@ from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QCheckBox, QComboBox, QFileDialog, QGridLayout, QGroupBox,
     QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMainWindow, QMessageBox,
     QPlainTextEdit, QProgressBar, QPushButton, QSizePolicy, QScrollArea, QFrame, QSpinBox, QSplitter,
-    QVBoxLayout, QWidget,
+    QTabWidget, QVBoxLayout, QWidget,
 )
 
 from srpss_border_core import (
@@ -24,6 +27,7 @@ from srpss_border_core import (
     process_slideshow,
     SUPPORTED_SUFFIXES,
 )
+from showcase_page import CloseUpsPage, ShowcasePage
 
 
 def configure_windows_dpi():
@@ -184,15 +188,27 @@ class MainWindow(QMainWindow):
         self._set_style()
 
     def _make_ui(self):
-        root = QWidget()
-        self.setCentralWidget(root)
-        outer = QVBoxLayout(root)
-        outer.setContentsMargins(18, 16, 18, 16)
-        outer.setSpacing(10)
-
+        window = QWidget()
+        self.setCentralWidget(window)
+        page = QVBoxLayout(window)
+        page.setContentsMargins(18, 16, 18, 16)
+        page.setSpacing(10)
         heading = QLabel("SRPSS BORDER STUDIO")
         heading.setObjectName("heading")
-        outer.addWidget(heading)
+        page.addWidget(heading)
+        self.pages = QTabWidget()
+        self.pages.setDocumentMode(True)
+        page.addWidget(self.pages, 1)
+
+        root = QWidget()
+        self.pages.addTab(root, "Borders")
+        self.showcase = ShowcasePage()
+        self.pages.addTab(self.showcase, "Showcase")
+        self.closeups = CloseUpsPage()
+        self.pages.addTab(self.closeups, "Close-ups")
+        outer = QVBoxLayout(root)
+        outer.setContentsMargins(0, 8, 0, 0)
+        outer.setSpacing(10)
         explainer = QLabel(
             "Drop source images or a ZIP containing one image. Animate WebP/GIF without guessing frame timing. "
             "Still-image queues can also be assembled into one bordered crossfade WebP. Outputs are published only after validation."
@@ -425,6 +441,13 @@ class MainWindow(QMainWindow):
             #intro, #muted { color: #a8b4c9; }
             #fieldLabel { color: #c4cee0; }
             QScrollArea { background: transparent; border: none; }
+            QTabWidget::pane { border: none; }
+            QTabBar::tab { background: #202836; color: #a8b4c9; border: 1px solid #3e485b; border-bottom: none;
+                border-top-left-radius: 6px; border-top-right-radius: 6px; padding: 7px 20px; margin-right: 4px;
+                font-weight: 700; }
+            QTabBar::tab:selected { background: #365b82; color: #f2f5ff; border-color: #8ab5e5; }
+            QLineEdit { background: #202836; color: #f0f4fa; border: 1px solid #4a5770; border-radius: 5px;
+                padding: 5px; }
             QGroupBox { font-weight: 700; color: #b8c8e8; border: 1px solid #3e485b;
                 margin-top: 13px; border-radius: 8px; padding: 10px; }
             QGroupBox::title { subcontrol-origin: margin; left: 13px; padding: 0 7px; }
@@ -690,6 +713,9 @@ class MainWindow(QMainWindow):
                 QMessageBox.warning(self, "Still processing", "A WebP encode is still finishing. Cancel again after it stops.")
                 event.ignore()
                 return
+        if not (self.showcase.close_down() and self.closeups.close_down()):
+            event.ignore()
+            return
         event.accept()
 
 

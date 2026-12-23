@@ -88,6 +88,53 @@ showcases pass none and stay on grey. The Visualizer Capture Studio (`tools/visu
 bundled, like the Usu scenes). Its Wallpaper row also offers the Usu scenes, any picture, and Plain dark grey. A
 missing picture stops the capture with its path and what to do. Bar: `tests/test_capture_studio_wallpaper.py`.
 
+## The showcase that makes itself
+
+A release's top picture (stills of the whole saver, cross-faded, bordered, under 10 MB) and the close-ups of its new
+Visualizer presets come from Border Studio's **Showcase** page (operator, 23 Dec: "I still have to do the captures and
+arrangements and cycling"). `PY tools/srpss_border_studio.py`, Showcase: it proposes more slides than the show needs;
+the operator keeps, orders and swaps one part (wallpaper, theme, preset, arrangement), then presses **Make the show**.
+The finished WebP and a ready `<img>` line come out; nothing is uploaded. The same without a window:
+`PY tools/showcase_core.py propose`, `make --webp`, `webp`.
+
+- **The stills are the saver itself.** One run of `tools/d1_run.py --private-desktop --showcase-session` shows every
+  slide in turn (`tools/showcase_session.py`): theme, preset and arrangement go through the product's own owners, the
+  arrangement as a loaded layout slot, and the picture is read from the window's own swap chain once every card has its
+  content. Nothing appears on a display, nothing sounds, and nothing outside the run's own folder is written.
+- **The arrangements are the operator's own**, the saved layout slots of their Dashboard profile, straight or mirrored.
+  A feed card without stories gives its place to one that has some. Every slide's note says so.
+- **The data is real, from copies** (`tools/showcase_data.py`). Copied is only what its list names: feeds and their
+  pictures, Reddit posts, weather, the Steam cards' records and pictures. Credentials, keys and tokens are refused by
+  name and by content, and mail is never opened: the mail card shows invented mail (`tools/showcase_authored.json`). In
+  the copies the newest story of every source is minutes old and the rest keep their spacing; stories with a picture on
+  disk lead; the forgotten-games card draws only games whose cover is there and that are not for adults only. The run
+  has no network. The songs are invented too, each with a cover cut from another wallpaper.
+- **How the parts are matched** (`tools/showcase_match.py`): plain colour arithmetic in OKLab, no model. A wallpaper, a
+  theme and a preset (from a small picture of each preset, `tools/showcase_previews.py`, drawn once) each have a profile
+  of their hues weighted by how colourful they are. Two agree by the share of hues they have in common, or, worth less,
+  by hues opposite each other; between greys hue hardly counts. A theme whose cards are much lighter or darker than
+  those of the operator's starred themes loses points. Display-wide, a preset that draws a whole scene wins over bars or
+  a figure.
+- **Where the cards may lie:** a map of what the eye goes to (patches unlike the picture's mean colour, and fine detail)
+  says how much of the wallpaper's subject an arrangement hides. The upper end of the subject, a figure's head, counts
+  for more than half, and a figure cut off by the top edge costs room. The arrangement is mirrored when that leaves more
+  free. It does not know what a picture shows: lettering, a signature or a picture unfit for a release is the operator's
+  to see on the page (**Never this wallpaper** keeps it away for good).
+- **It remembers:** each show is a folder under `.artifacts/evidence/media/showcase/` with its slides (`show.json`) and
+  stills; a proposal avoids the wallpapers, themes and presets of the last three. The page's own state is `page.json`
+  beside them.
+
+**Close-ups** (Border Studio's third page, or `PY tools/showcase_closeups.py list` / `make`): every curated preset that
+the last version tag does not hold, each ticked; a preset that only got another number is not new. Each goes through the
+Capture Studio's own path (`visualizer_capture_core.capture_webp`): six seconds of recorded music, 960 wide, under 10
+MB, on the wallpaper whose colours agree with it best (or the Underwater Lab, or plain grey), its camera circling where
+asked and where the mode can. They land in `.artifacts/evidence/media/showcase_closeups/`.
+
+Tests: `tests/test_showcase_data.py`, `tests/test_showcase_core.py`, `tests/test_showcase_page.py`,
+`tests/test_showcase_closeups.py`.
+
+## Capture and encoding rules
+
 Capture defaults to lossless 1280×720 PNG frames at 30 fps. WebPs start at 960×540, quality 92, loop forever, and carry
 no EXIF/ICC/XMP metadata. The explicit encoding policy reduces fps and dimensions while retaining quality; each
 attempted combination is recorded. A still image or an asset that exceeds the configured budget fails loudly without

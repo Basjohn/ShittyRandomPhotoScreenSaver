@@ -536,6 +536,13 @@ the card edge).
   `plan.json`; `pack_salt.json` holds the presalt time, the calls, each delivered pack and what was kept unsalted.
   Tests: `tests/test_pack_salt.py`.
 
+- **Many scenes in one run** (`--showcase-session FILE`, `tools/showcase_session.py`; set by `tools/showcase_core.py`
+  only): the runner changes theme, preset, arrangement and wallpaper between slides through the product's own owners and
+  reads each finished scene from the window (`_FrameGrab`, `frame_image`; `_shown_box` crops it to the display). A
+  driver can wait for each coordinated reveal through `D1Driver.reveal_hooks`. Its stand-ins, installed before the app:
+  no network (`NoNetwork` refuses and counts every host but this machine), no media player, no Steam key. What it is
+  for: [Release Media](Release_Media.md), "The showcase that makes itself".
+
 ### Studio harness (`tools/studio_harness.py`; plan step 7)
 
 Settings and a Studio through the product's real path, in one `d1_run.py` run of the saver on one display

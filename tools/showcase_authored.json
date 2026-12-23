@@ -1,0 +1,31 @@
+{
+  "about": "Invented mail and songs for showcase pictures (tools/showcase_data.py). No real person, firm or work.",
+  "mail": [
+    {"sender": "The Moon <moon@example.invalid>", "subject": "Your tides are ready for collection", "minutes": 6},
+    {"sender": "Duck Parliament <clerk@example.invalid>", "subject": "Motion passed: more bread, fewer geese", "minutes": 23},
+    {"sender": "Your Houseplant <fern@example.invalid>", "subject": "Water? Anyone? Hello?", "minutes": 48},
+    {"sender": "Lost Socks Office <socks@example.invalid>", "subject": "We found the left one from 2019", "minutes": 95},
+    {"sender": "Captain Biscuit <captain@example.invalid>", "subject": "Ship's log: the cat is steering again", "minutes": 160},
+    {"sender": "Time Travel Club <club@example.invalid>", "subject": "Minutes of next week's meeting", "minutes": 230},
+    {"sender": "Goblin Accounting <ledger@example.invalid>", "subject": "Shiny things: quarterly report", "minutes": 340, "unread": false},
+    {"sender": "Pigeon Post <coo@example.invalid>", "subject": "Your parcel was delivered to a statue", "minutes": 505, "unread": false},
+    {"sender": "Night Library <desk@example.invalid>", "subject": "The book you borrowed misses you", "minutes": 720, "unread": false},
+    {"sender": "Cloud Naming Desk <clouds@example.invalid>", "subject": "Approved: a cloud shaped like Usu", "minutes": 1010, "unread": false}
+  ],
+  "songs": [
+    {"title": "Paper Lantern Weather", "artist": "Low Tide Arcade", "album": "Soft Machines at Dusk", "seconds": 227, "at": 0.46},
+    {"title": "Glasshouse Heartbeat", "artist": "Mira Voltaire", "album": "Rooms Full of Rain", "seconds": 198, "at": 0.31},
+    {"title": "Seven Colours of Static", "artist": "Neon Orchard", "album": "Channel Zero Gardens", "seconds": 254, "at": 0.62},
+    {"title": "Kingfisher Avenue", "artist": "The Quiet Engines", "album": "Maps for Sleepwalkers", "seconds": 213, "at": 0.54},
+    {"title": "Hold the Horizon Still", "artist": "Aster & Oak", "album": "Hold the Horizon Still", "seconds": 241, "at": 0.38},
+    {"title": "Moth Season", "artist": "Velvet Cartography", "album": "Lamps We Have Loved", "seconds": 186, "at": 0.71},
+    {"title": "Saltwater Telephone", "artist": "Juno Halfmoon", "album": "Calls from the Pier", "seconds": 233, "at": 0.27},
+    {"title": "Everything Hums at Night", "artist": "Copper Choir", "album": "Power Lines", "seconds": 268, "at": 0.58},
+    {"title": "Snowfall in Stereo", "artist": "Winter Arcadia", "album": "First Light, Last Train", "seconds": 205, "at": 0.42},
+    {"title": "Borrowed Wings", "artist": "Halcyon Drift", "album": "The Weight of Air", "seconds": 219, "at": 0.66},
+    {"title": "Ink and Thunder", "artist": "Cinder Parade", "album": "Small Loud Hours", "seconds": 192, "at": 0.35},
+    {"title": "A Map of Your Laughter", "artist": "Tangerine Static", "album": "Postcards to Nobody", "seconds": 247, "at": 0.49},
+    {"title": "Slow Comets", "artist": "Orbit Library", "album": "Overdue Stars", "seconds": 281, "at": 0.53},
+    {"title": "The Lighthouse Waltz", "artist": "Marrow & Pine", "album": "Coastline Rooms", "seconds": 236, "at": 0.44}
+  ]
+}

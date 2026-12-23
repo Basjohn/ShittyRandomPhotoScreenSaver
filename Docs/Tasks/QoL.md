@@ -131,16 +131,17 @@ Guided Setup follow-ups and a theme catalogue release question.
   - [x] The picture is there (23 Dec, `assets/usu/Usu_Underwater_Lab_1440p.png` in the main checkout; private, never
         committed).
   - [ ] Unproven: a capture drawn over the picture (needs the native core; `tests/test_capture_studio_vulkan_gpu.py`).
-- [ ] **Release showcases that make themselves (operator, 23 Dec: "The tool sounds like a good idea"; under way):** the
+- [~] **Release showcases that make themselves (operator, 23 Dec: "The tool sounds like a good idea"; under way):** the
       slideshow at the top of a release (9 to 11 stills, held 2 to 3.5 s, cross-faded, under 10 MB) and close-ups of new
       visualizer presets, without capturing, arranging and cycling by hand. A tool, not a workflow: it costs nothing to
       run again.
   - The stills: the saver itself on a private desktop (`tools/d1_run.py`, read from its own window). Trial, 23 Dec: one
     4K slide in 42 s, no overlay, nothing on screen (`.artifacts/evidence/release/showcase/20261223_trial_slide/`).
-  - To build: the operator's real data on every card, from copies of the app's own caches, no network ("use real data
-    for all the others since feeds and reddit benefit a LOT from them"), with made-up mail only; the match of a
-    wallpaper's colours to themes and presets; arrangements from a copy of the operator's saved layout slots, which are
-    the bar (the trial slide's own arrangement was poor); a page of candidates to keep, swap and order.
+  - [~] Built 23 Dec ([Release Media](../Reference/Release_Media.md), "The showcase that makes itself"): Border Studio's
+    Showcase and Close-ups pages over `tools/showcase_core.py` and `showcase_closeups.py`. One saver run for all slides,
+    the operator's real data from copies ("use real data for all the others since feeds and reddit benefit a LOT from
+    them"), mail made up, no network; the operator's saved layout slots, straight or mirrored; wallpaper, theme and
+    preset matched by colour. The first four slides wait for the lead's and the auditor's look.
   - The slideshow and its size: Border Studio's own `process_slideshow`. Close-ups: the Visualizer Capture Studio, for
     every preset that is new since the last release's tag.
   - Upload: `gh` 2.99 attaches a picture to an issue or pull request, not to a release; whether that address works in
@@ -173,8 +174,9 @@ Guided Setup follow-ups and a theme catalogue release question.
   - **Proof:** the first press changes no setting and rebuilds nothing; the second loads through the existing owner; a
     hidden run with a picture of the preview on two themes; frame times across a save; the README's key table and the
     Spec's slot section.
-- [ ] **An orbit option in the Visualizer Capture Studio (operator, 18 Dec: "very nice ... when appropriate"; lower
-  priority):** for the modes that have one, the camera's own orbit settings in the Capture Studio's GUI.
+- [~] **An orbit option in the Visualizer Capture Studio (operator, 18 Dec: "very nice ... when appropriate"; lower
+  priority):** built 23 Dec: "Let the camera circle", offered where a mode has Auto Rotate, starts it at the capture's
+  first frame as the O key does, at the mode's own speed or a chosen one (`release_media.py --orbit`).
 
 - [~] A shipped preset more moves a stored Custom choice (side defect, 17 Dec). The choice is stored by the preset's
   name since 12 Nov (R-190), so on 5.1.4 and later Custom and every preset already survive presets added, moved or

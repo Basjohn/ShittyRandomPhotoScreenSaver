@@ -1,0 +1,200 @@
+"""A showcase run's data (``tools/showcase_data.py``): what may be copied, how its times move, and that the source stays."""
+from __future__ import annotations
+
+import hashlib
+import json
+import socket
+from pathlib import Path
+
+import pytest
+
+from tools import showcase_data, showcase_session
+
+NOW = 1_800_000_000.0
+DAY = 86_400.0
+STEAM_ID = "76561190000000001"
+
+
+def _write(path: Path, content) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(content if isinstance(content, bytes) else json.dumps(content).encode())
+    return path
+
+
+def _feed(count: int = 6, pictured: tuple[int, ...] = ()) -> dict:
+    return {"schema_version": 1, "artwork_files_by_item": {f"i{n}": f"p{n}.png" for n in pictured},
+            "health": {"last_checked_at": NOW - 4 * DAY, "last_success_at": NOW - 4 * DAY, "backoff_until": NOW + DAY},
+            "snapshot": {"fetched_at": NOW - 4 * DAY, "document": {"items": [
+                {"item_id": f"i{n}", "title": f"Story {n}", "published_at": NOW - 4 * DAY - n * 3600} for n in range(count)]}}}
+
+
+@pytest.fixture
+def appdata(tmp_path) -> Path:
+    from core.steam.credentials import derive_profile_cache_key
+
+    root = tmp_path / "Roaming"
+    shared = root / "SRPSS"
+    steam = shared / "steam/cache" / derive_profile_cache_key(STEAM_ID)
+    _write(root / "SRPSS_Dashboard/settings_v3.json", {"snapshot": {}})
+    _write(shared / "settings_v3.json", {"snapshot": {}})
+    _write(shared / "cache/feeds/news_one.json", _feed(pictured=(3, 5)))
+    _write(shared / "cache/feeds/artwork/p3.png", b"picture")
+    _write(shared / "cache/feeds/artwork/p5.png", b"picture")
+    _write(shared / "cache/reddit/reddit__pics_posts.json",
+           {"posts": [{"title": "a", "created_utc": NOW - 6 * DAY - n * 7200} for n in range(4)]})
+    _write(shared / "cache/gmail_cache.json", [{"sender": "Somebody Real", "subject": "Private"}])
+    _write(steam / "friend_list.json", {"fetched_at": NOW - 3 * DAY, "payload": {"steamID": STEAM_ID}})
+    _write(steam / "assets/a.jpg", b"picture")
+    # What may never leave the profile.
+    _write(shared / "gmail_imap_creds.enc", b"secret")
+    _write(shared / "gmail_backend.json", {"account": "somebody"})
+    _write(shared / "steam/credentials.bin", b"secret")
+    _write(shared / "steam/credential_meta.json", {"profile": "x"})
+    _write(steam / "api_key.json", {"value": "secret"})
+    _write(steam / "session_token.json", {"value": "secret"})
+    _write(shared / "cache/feeds/private.json", {"url": "https://example.invalid/rss?key=0123456789ABCDEF"})
+    return root
+
+
+def _state(folder: Path) -> dict:
+    return {str(path.relative_to(folder)): (path.stat().st_mtime_ns, path.read_bytes())
+            for path in sorted(folder.rglob("*")) if path.is_file()}
+
+
+def _built(appdata: Path, tmp_path: Path):
+    target = tmp_path / "run"
+    return target, showcase_data.build_profile(appdata, target, now=NOW)
+
+
+def test_credentials_keys_and_real_mail_stay_in_the_profile(appdata, tmp_path):
+    target, report = _built(appdata, tmp_path)
+
+    copied = {path.relative_to(target).as_posix(): path.read_bytes() for path in target.rglob("*") if path.is_file()}
+
+    assert any(name.endswith("cache/feeds/news_one.json") for name in copied)
+    assert any(name.endswith("assets/a.jpg") for name in copied)
+    for word in ("cred", "backend", "api_key", "token", "private"):
+        assert not [name for name in copied if word in name]
+    everything = b"\n".join(copied.values())
+    assert b"secret" not in everything and b"Somebody Real" not in everything and b"0123456789ABCDEF" not in everything
+    assert report.refused == ["cache/feeds/private.json"]
+
+
+def test_every_source_is_minutes_old_and_no_card_finds_its_data_due(appdata, tmp_path):
+    target, _report = _built(appdata, tmp_path)
+
+    feed = json.loads((target / "SRPSS/cache/feeds/news_one.json").read_text())
+    posts = json.loads((target / "SRPSS/cache/reddit/reddit__pics_posts.json").read_text())["posts"]
+    for times in ([item["published_at"] for item in feed["snapshot"]["document"]["items"]],
+                  [post["created_utc"] for post in posts]):
+        assert 60 < NOW - max(times) < 3600
+        assert max(NOW - when for when in times) < DAY
+    assert NOW - feed["snapshot"]["fetched_at"] < 300
+    assert feed["health"]["backoff_until"] is None
+
+
+def test_stories_with_a_picture_take_the_newest_places_and_the_rest_keep_their_order(appdata, tmp_path):
+    target, _report = _built(appdata, tmp_path)
+
+    items = json.loads((target / "SRPSS/cache/feeds/news_one.json").read_text())["snapshot"]["document"]["items"]
+    newest_first = [item["item_id"] for item in sorted(items, key=lambda item: -item["published_at"])]
+    assert newest_first == ["i3", "i5", "i0", "i1", "i2", "i4"]
+
+
+def test_the_profile_is_only_read(appdata, tmp_path):
+    before = _state(appdata)
+    _built(appdata, tmp_path)
+    assert _state(appdata) == before
+
+
+def test_the_run_folder_may_not_lie_in_the_profile(appdata):
+    with pytest.raises(showcase_data.ShowcaseDataError):
+        showcase_data.build_profile(appdata, appdata / "SRPSS" / "run", now=NOW)
+
+
+def test_the_steam_profile_is_found_without_a_credential_file(appdata, tmp_path):
+    target, _report = _built(appdata, tmp_path)
+    assert showcase_data.steam_identity(target) == STEAM_ID
+
+
+def test_the_forgotten_games_card_draws_games_with_a_cover_that_anyone_may_see(appdata, tmp_path):
+    from core.steam.abandonment_cache import ABANDONMENT_COOLDOWN_PREFIX, ABANDONMENT_ROTATION_STATE_KEY
+    from core.steam.assets import steam_app_artwork_url
+    from core.steam.profile_state import read_profile_state
+
+    steam = next((appdata / "SRPSS/steam/cache").glob("profile_*"))
+    with_cover, bare, adult = 10, 20, 30
+    games = [{"appid": with_cover}, {"appid": bare}, {"appid": adult, "content_descriptorids": [1, 3]}]
+    _write(steam / "achievement_pulse_owned_games.json",
+           {"fetched_at": NOW - DAY, "payload": {"response": {"games": games}}})
+    _write(steam / "profile_state.json", {"schema_version": 1, "cooldowns": {f"{ABANDONMENT_COOLDOWN_PREFIX}10": NOW},
+                                          "rotations": {ABANDONMENT_ROTATION_STATE_KEY: {"appid": bare}}})
+    for appid in (with_cover, adult):
+        name = hashlib.sha256(steam_app_artwork_url(appid, "portrait").encode()).hexdigest()[:24]
+        _write(steam / f"assets/{name}.jpg", b"picture")
+
+    target, _report = _built(appdata, tmp_path)
+
+    state = read_profile_state(next((target / "SRPSS/steam/cache").glob("profile_*")) / "profile_state.json")
+    assert set(state.cooldowns) == {f"{ABANDONMENT_COOLDOWN_PREFIX}{appid}" for appid in (bare, adult)}
+    assert not state.rotations
+
+
+@pytest.mark.parametrize("text, empty", [
+    ("Loading Reddit...", True), ("Warming network baseline", True), ("Gmail not connected. Tap to authenticate.", True),
+    ("Loading Bay 7 reopens", True),              # one frame more than needed costs nothing; a hole in a card does
+    ("The Game Awards hit a record", False), ("How to stop loading screens", False)])
+def test_a_card_that_waits_for_its_content_is_noticed(text, empty):
+    class Item:
+        def __init__(self, text="", children=(), visible=True):
+            self._text, self._children, self._visible = text, children, visible
+
+        def opacity(self):
+            return 1.0
+
+        def isVisible(self):
+            return self._visible
+
+        def property(self, _name):
+            return self._text
+
+        def childItems(self):
+            return self._children
+
+    hidden = Item("Loading...", visible=False)
+    window = type("Window", (), {"contentItem": lambda _self: Item(children=[hidden, Item(children=[Item(text)])])})()
+    assert showcase_session.empty_cards(window) == ([text] if empty else [])
+
+
+def test_a_run_reaches_this_machine_only():
+    class Sockets:
+        """A stand-in for the ``socket`` module: what reaches ``socket`` here would have left the guard."""
+
+        reached: list = []
+
+        class socket:                                            # noqa: N801 (the module's own name)
+            family = socket.AF_INET
+
+            def connect(self, address):
+                Sockets.reached.append(address)
+
+            connect_ex = connect
+
+            def sendto(self, _data, address):
+                Sockets.reached.append(address)
+
+        getaddrinfo = gethostbyname = gethostbyname_ex = gethostbyaddr = staticmethod(
+            lambda host, *_args: Sockets.reached.append(host))
+
+    guard = showcase_session.NoNetwork()
+    guard.install(Sockets)
+    Sockets.socket().connect(("127.0.0.1", 9))
+    Sockets.getaddrinfo("localhost", 9)
+    for attempt in (lambda: Sockets.socket().connect(("93.184.216.34", 80)),
+                    lambda: Sockets.socket().sendto(b"x", ("8.8.8.8", 53)),
+                    lambda: Sockets.getaddrinfo("example.invalid", 443),
+                    lambda: Sockets.gethostbyname("example.invalid")):
+        with pytest.raises(OSError):
+            attempt()
+    assert Sockets.reached == [("127.0.0.1", 9), "localhost"]
+    assert guard.attempts == {"93.184.216.34": 1, "8.8.8.8": 1, "example.invalid": 2}
