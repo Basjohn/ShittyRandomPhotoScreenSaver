@@ -16,6 +16,8 @@ helper, late imports and module names in strings included.
 - [1. What the player needs of the app first](#1-what-the-player-needs-of-the-app-first)
 - [2. Duplicates and layers](#2-duplicates-and-layers)
 - [3. Dead code](#3-dead-code)
+- [4. Tests that cost or lie](#4-tests-that-cost-or-lie)
+- [5. Found on the way](#5-found-on-the-way)
 
 ## 1. What the player needs of the app first
 
@@ -355,12 +357,13 @@ shader texts and sizes from the thirteen.
 | --- | --- | --- |
 | `core/lifecycle.py`, `core/threading/thread_stall_detector.py`, `utils/image_loader.py`, `utils/profiler.py`, `ui/widgets/edit_history.py` | 344 | nothing |
 | `core/process/tuning.py`, `core/utils/decorators.py`, `core/presentation_image_coherence.py`, `startup_contract.py`, `rendering/dwm_timing.py`, `core/steam/events.py`, `ui/settings_dialog_cache.py`; `rendering/quick/render_failure_log.py`, `gl_programs/photo_surface.py`, `gl_programs/vortex_flow.py` | 1,119 | their own tests (about 750 lines), a branch of `tools/flicker_test.py`, two lines in `Transitions.md` |
+| `core/performance/frame_budget.py`, `core/constants/sizes.py`, `rendering/gl_programs/slide_program.py`, and `core/constants/__init__.py`'s re-exports | 611 | `test_frame_budget.py`; only their package's `__init__` names them, which hid them from the first scan |
 | `core/steam/mock_backend.py`, `rendering/native/streams.py`, `ui/tabs/settings_binding.py` | 311 | nothing: they are helpers of tests, so they move to `tests/` |
 
 - **Stay:** `spectrum_display_bar_count.py` (the core's rule in Python, held equal by a test), the three
   `ui/studio/*_recorded_inputs.py` (run as `python -m`), the build and defaults tools, `core/smoke_flow.py` with
   `gl_programs/smoke_flow.py` (parked work for Extruded Bubble's builder) and all of `smp/`.
-- **Gain** 1,800 lines, and the frozen build stops shipping them (it takes whole packages). **Risk** very low.
+- **Gain** 2,400 lines, and the frozen build stops shipping them (it takes whole packages). **Risk** very low.
   **Size** S. AC-14's guard (a test that runs the scan) belongs to it, or the list grows again.
 
 ### C4. Dead members of living modules
@@ -376,7 +379,6 @@ tests (4,020). Counted by the script; the ones below were read by hand and are s
 | `ui/tabs/shared_styles.py` 829; `ui/tabs/widgets_tab.py` 119 | `RecommendedMarkSlider`, `_RainbowGlowLabel` | 135 |
 | `core/process/` | `IMAGE_DECODE` and its handler (`image_worker.py` 107), `poll_responses`, `log_all_health_diagnostics` | 110 |
 | `core/animation/` | `animate_custom`, pause and resume, tick listeners, `set_target_fps`, `resolve_easing` | 150 |
-| `core/performance/frame_budget.py` | most of `FrameBudget` | 100 |
 | `weather/open_meteo_provider.py` 204, 452 | two entry points nobody calls | 85 |
 | `rendering/quick/custom_layout_owner.py` 1647, 3792 | `move_visualizer_to_display`, an old commit check | 97 |
 | `rendering/custom_layout_contract.py` 512, 523, 726, 891, 1259 | five helpers | 90 |
@@ -389,7 +391,7 @@ tests (4,020). Counted by the script; the ones below were read by hand and are s
   it goes, the same nine cases must be shown on the route it does take.
 - **Unsure, left out:** `SteamCardViewModel.content_fingerprint`, `request_session_helper_shutdown` (an installer or an
   older helper may call it), `core/settings/settings_manager.py` 388, 1860 and 2361.
-- **Gain** 1,700 lines. **Risk** low, in commits of one area each. **Size** S to M. Do not touch `core/animation` and
+- **Gain** 1,600 lines. **Risk** low, in commits of one area each. **Size** S to M. Do not touch `core/animation` and
   `core/process` while a player step works there.
 
 ### C5. Stored settings that steer nothing
@@ -415,3 +417,104 @@ tests (4,020). Counted by the script; the ones below were read by hand and are s
 `transitions_tab.py` and `setup_page.py` (`_build_*`, `_save_*` called by composed names),
 `core/feeds/mc_snapshot_bridge` (a migration still needed), the Visualizer's switch experiment (an opt-in driver),
 Minimize (parked on purpose), `core/build_qml_contract.py` and the defaults tools.
+
+## 4. Tests that cost or lie
+
+### D1. Five Arrange tests compare a card Qt has not laid out
+
+- **Where.** `tests/test_arrange_saver_geometry_parity.py`, `_make_runtime` (56) and the readers of
+  `presenter.geometry_for` (172, 520, 622, 688, 399).
+- **Proof.** Arrange's meter polishes its window (`preferred_size_measurement.py` 236, `polishItems`), the test's saver
+  side has a window that never draws, so its `Column` keeps the first, narrow height: 185 against 119. The file's last
+  test (795) compares with a card in a drawn window and agrees. So the product is right and the test reads too early.
+- **What changes.** After `bind_families` the test polishes every retained card (`QQuickItem.ensurePolished`, present in
+  our PySide6) until the preferred size stands still, as the meter does, then lets the presenter settle.
+- **Gain.** Five true tests instead of five red ones. **Risk** none for the product. **Size** S. Not built, so not
+  proven: the cure is read, not run.
+
+### D2. The two slow files
+
+- **Where.** `tests/test_settings_dialog.py` (52 tests) and `tests/test_appearance_conversion.py` (97), and
+  `tests/conftest.py` `_forget_active_theme` (699).
+- **Proof, measured** (whole files, one at a time, other builders' work beside them): 233 and 218 s. The profiles name
+  two causes, neither of them the building of a dialog or a set of themes.
+  - *Dialogs pile up.* A test closes nothing, so its dialog lives on. The next dialog activates the theme, which
+    restyles every living dialog (`shared_styles._restyle_live_widgets`), and the fixture above does it again at the
+    end: 50,000 `setStyleSheet` calls, about 210 of 258 profiled seconds. The first tests take 1 s, the last 12.
+  - *Waiting for the disk.* `os.fsync` takes 62 ms here. 1,000 of them in the preparing and 1,960 in the tests are
+    192 of 236 profiled seconds of the conversion file. Each `SettingsManager` on an empty folder pays 0.4 s so.
+- **The cure, tried** (a plugin beside the repository, nothing changed in it): `os.fsync` does nothing, and a test's
+  `SettingsDialog`s are deleted before the theme is reset. Both files together: **39 s instead of 451**, 148 pass.
+  The one failure is a find: `ui/settings_dialog.py` 1680, the tab fade's end, writes to a dialog that is gone. The
+  test's animation manager outlives its dialog; in the product the manager is retired with the dialog
+  (`settings_session.py` 613), so I read it as the test's fault, but the slot should ask whether its dialog lives.
+- **What changes.** Both go into `tests/conftest.py` for every test. A test that judges the flushing itself brings its
+  own `os.fsync` already (`test_settings_slice4_audit.py`); a marker keeps the real one for any other that needs it.
+- **Gain.** Seven minutes in these two files. 47 files build a Settings dialog and 179 make a settings manager, so the
+  whole run gains more; not measured. **Risk** none for the product. **Size** S.
+
+### D3. The runner's lane and its times
+
+- **Where.** `tests/run_chunked.py` `_gpu_exclusive` (words in the name), `_load_durations` (511),
+  `tests/chunk_duration_baseline.json`.
+- **Proof.** Hygiene has the lane: 151 of 259 files in the one-at-a-time lane draw nothing, 95 that draw run beside
+  others. Beside it: 470 of 1,589 files have no time in the baseline and count as 4, 12 or 45 seconds by name, 42 listed
+  files no longer exist. Only the isolated runner writes what it learned (554); a balanced run writes `durations.json`
+  into its own folder (837) and nobody reads it, so the usual whole run never learns.
+- **What changes.** `tests/conftest.py` notes per file whether a window was hosted, the hidden host opened or a GL
+  context made; the balanced run merges times and lanes into the learned file, which the next run reads; the name rule
+  is left for a file never run. The tracked baseline is written again once, by a switch.
+- **Gain.** The whole run gets shorter by an amount I did not measure: the one-at-a-time lane loses more than half its
+  files. And 95 drawing files stop disturbing each other. **Risk** low for the product, medium for the first run
+  (hidden contention shows). **Size** M.
+
+### D4. Tests that prove nothing
+
+- **Proof.** Counted over 14,500 tests: 1,197 judge a source file's text. In 53 of them every check is "this text is
+  not there", and 420 single checks in 132 files forbid a name that exists nowhere in the repository any more. Fifteen
+  whole tests consist only of those, for example `test_settings_dialog.py` 293 and 410, `test_weather_runtime.py` 102,
+  `test_tendril_retirement.py` 39, `test_settings_callers_slice4b.py` 161, `test_gmail_settings_roundtrip.py` 233.
+- **Judgement.** They cost almost no time. They mislead in another way: `test_settings_dialog.py` 444, 450 and 464 prove
+  by text that work is cancelled at close, and would stay green if the cancelling broke. A guard over all files
+  (no environment reads, no preset names) is worth its place; a check that a retired method has not come back is not.
+- **What changes.** The fifteen go. The text tests of behaviour in `test_settings_dialog.py` (293 to 299, 444 to 475,
+  538 to 550) become tests that act, or go where one exists (305 and 339 already act). The
+  rest go when their file is touched. **Gain** small. **Risk** very low. **Size** S.
+
+### D5. Tests that only keep dead code alive
+
+Named with their subjects in C2 to C4: ten files with C3 (about 750 lines), the owners' tests with C2, and single tests
+of dead members with C4. `test_worker_latency_tuning.py` (208 lines) and `test_decorators.py` (292) are the largest.
+
+### D6. Three tools and one guard that no longer measure
+
+- `tools/preflip_pack.py` compares "before the flip" with "after"; the flip is done, its Python side is gone, and its
+  control figure is always empty. It goes with its three tests; the stored baselines under `tools/baselines/preflip/`
+  (79 files) stay only where `Docs/Reference/Benchmarks.md` cites them. `live_check_transition_session.py` is used by
+  the live check and stays.
+- `tools/frame_trace_report.py` expects events 19 to 23, 66 and 67. Only `test_preflip_session.py` still makes any of
+  them, so it warns on every trace. The events leave the report and `core/performance/frame_trace.py` 52. Its other
+  figures are in daily use.
+- The replacement the plan asks for, a count of passes, draws, dispatches and uploads per frame from the core itself,
+  is `native/core` work and goes to the native reader.
+- `tests/test_qrhi_texture_formats.py` reads `rendering/` only; `widgets/` with its shaders joins it, with a planted
+  control. One hour.
+
+### Looked at besides
+
+- 19 tests have no assertion of their own. Read one by one: seven are fixtures or fakes whose name starts with `test_`,
+  the others prove that a call does not raise, or that forbidden work is not done. Good.
+- `test_visualizer_presets.py` 1561 compares the operator's presets with a built Dashboard and is skipped wherever none
+  is built. Presets are not tested, so it can go.
+- Many tests of the native core and the Studio skip themselves, or run on the degraded display, in a worktree without
+  `release/native_module/`. They say why, but a green run there proves less than it seems. The runner could print how
+  many it skipped for that reason. One hour.
+- Nothing was found that reads the operator's own profile (`tests/conftest.py` 18 to 25 moves it away for every test).
+
+## 5. Found on the way
+
+- **Each tab click in Settings waits 0.15 s for a fade nobody sees.** `ui/settings_dialog.py` 1683 and 1693 animate
+  `windowOpacity` of the old page, and only at its end change to the new one. Qt applies that property to windows, and a
+  page is a child, so the picture stands still and then jumps. Read in the code, not looked at. Cure: change the page at
+  once, or fade with what the rest of Settings uses. It also removes the late write to a closed dialog (D2). It changes
+  behaviour, so it is the lead's word. **Size** S.
