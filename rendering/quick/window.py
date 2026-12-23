@@ -1040,6 +1040,17 @@ class QuickDisplayWindow(QQuickWindow):
 
         return self._scene_rect
 
+    def scene_pixels(self) -> QRect:
+        """The display's part of a frame of this window, in its device pixels from the top (the window is a few rows
+        larger than its display). Empty before the window has a size."""
+        ratio = float(self.devicePixelRatio())
+        frame = QRect(0, 0, round(self.width() * ratio), round(self.height() * ratio))
+        scene = self._scene_rect
+        if scene is None:
+            return frame
+        return QRect(round(scene.x() * ratio), round(scene.y() * ratio), round(scene.width() * ratio),
+                     round(scene.height() * ratio)).intersected(frame)
+
     def _native_rects(self):
         """``(hwnd, window, monitor, virtual)`` device rects from Win32, or ``None``."""
 

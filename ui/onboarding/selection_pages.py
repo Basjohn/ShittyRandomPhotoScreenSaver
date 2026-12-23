@@ -614,7 +614,8 @@ KEY_SUMMARY = (
     ("P", "Pause / resume the screensaver"),
     ("Space  ·  ← / →", "Play/pause  ·  previous/next track"),
     ("↑ / ↓  ·  PgUp / PgDn", "Media volume  ·  system volume"),
-    ("1–9, 0  ·  Shift + number", "Load / save a layout slot"),
+    ("1–9, 0", "Show a layout slot; again loads it"),
+    ("Shift + number", "Save to a slot; again replaces a used one"),
     ("Esc", "Exit"),
 )
 

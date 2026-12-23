@@ -16,6 +16,12 @@ SILENCE_TEXT = (
     "instead of opening Guided Setup automatically."
 )
 
+# The running saver's number keys, for the pages that save and load slots.
+SLOT_KEYS_HELP = (
+    "On the saver, 1–9 and 0 show a slot; the same number again loads it. "
+    "Shift with a number saves to it; a used slot asks for the same press again first."
+)
+
 
 def font_with_point_delta(widget: QWidget, delta: float, *, minimum_points: float = 1.0) -> QFont:
     """Adjust a painted label without converting a QSS pixel font into -1 pt."""

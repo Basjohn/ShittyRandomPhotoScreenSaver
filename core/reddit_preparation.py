@@ -193,6 +193,18 @@ def normalize_reddit_rows(rows: Iterable[Mapping[str, object]]) -> tuple[RedditP
     return tuple(posts)
 
 
+def subreddit_slug(value: object) -> str:
+    """The bare name in what the user typed: ``all`` of ``r/all`` or of a link."""
+
+    slug = str(value or "").strip().replace("\\", "/")
+    lowered = slug.lower()
+    if "/r/" in lowered:
+        slug = slug[lowered.index("/r/") + 3 :].split("/", 1)[0]
+    elif lowered.startswith("r/"):
+        slug = slug[2:]
+    return slug.strip("/ ")
+
+
 def subreddit_identity(subreddit: object) -> str:
     """Return the case-insensitive identity that owns one reservoir."""
 

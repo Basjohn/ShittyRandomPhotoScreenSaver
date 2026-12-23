@@ -17,7 +17,6 @@ from core.media.provider_registry import (
     preserve_provider_setting,
 )
 from core.settings.default_contract import require_canonical_default
-from ui.resources.assets import resource_url
 from ui.widget_theme_active import get_active_widget_theme
 from core.settings.shadow_direction import (
     resolve_directional_extensions,
@@ -37,6 +36,7 @@ if TYPE_CHECKING:
     from widgets.media_volume_runtime import MediaVolumeRuntimeSnapshot
     from widgets.system_mute_runtime import SystemMuteRuntimeSnapshot
 
+from .logos import provider_logo
 from .theme_projection import (
     drawn_card_corners,
     resolve_soft_text_shadow,
@@ -56,17 +56,6 @@ from .host import (
     OverlayWidgetGeometry,
     RetainedOverlayWidget,
 )
-
-
-_PROVIDER_LOGOS = {
-    "spotify": "Spotify_Primary_Logo_RGB_Black.png",
-    # A generic browser AUMID cannot prove the site. Never show a Spotify logo
-    # for YouTube Music or any other tab selected through the browser fallback.
-    "spotify_browser": "",
-    "musicbee": "icons8-musicbee-96.png",
-    "yt_music": "YouTube_Music_Icon_RGB.png",
-    "apple_music": "Apple_Music_Icon_RGB.png",
-}
 
 
 def _bounded_float(value: object, default: float, low: float, high: float) -> float:
@@ -1271,8 +1260,7 @@ class MediaPresentationModel(QObject):
 
     @Property(str, notify=stateChanged)
     def providerLogoSource(self) -> str:
-        filename = _PROVIDER_LOGOS.get(self._snapshot.provider.lower(), "")
-        return resource_url(f"branding/logos/{filename}") if filename else ""
+        return provider_logo(self._snapshot.provider)
 
     @Property(str, notify=stateChanged)
     def artworkSource(self) -> str:

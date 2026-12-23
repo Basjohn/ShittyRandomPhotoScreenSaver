@@ -47,6 +47,7 @@ from core.process.workers import (
 from engine.display_manager import DisplayManager
 from engine.image_queue import ImageQueue
 from engine.image_change_trace import ImageChangePerfTrace
+from engine.layout_slot_previews import PICTURES_FOLDER, LayoutSlotPictures
 from sources.folder_source import FolderSource
 from sources.rss.coordinator import RSSCoordinator
 from sources.base_provider import ImageMetadata
@@ -266,6 +267,7 @@ class ScreensaverEngine(QObject):
         self._random_transition_history = RandomTransitionHistory()
         # The Visualizer modes whose 3D control hint has played: session memory too, never Settings (plan 1D.12 C).
         self._control_hint_shown_modes: set[str] = set()
+        self._layout_slot_pictures = None      # LayoutSlotPictures: the slots' pictures, across generations
         self.image_queue: Optional[ImageQueue] = None
         
         # Image sources
@@ -1165,6 +1167,10 @@ class ScreensaverEngine(QObject):
                 self._random_transition_history.current
             )
             display_manager.set_control_hint_memory(self._control_hint_shown_modes)
+            if self._layout_slot_pictures is None:
+                self._layout_slot_pictures = LayoutSlotPictures(
+                    self.settings_manager.get_settings_dir() / PICTURES_FOLDER)
+            display_manager.set_layout_slot_pictures(self._layout_slot_pictures)
 
             def _connect_runtime_signal(signal_name: str, callback) -> None:
                 signal = getattr(display_manager, signal_name)
