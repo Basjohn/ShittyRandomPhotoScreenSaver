@@ -345,7 +345,7 @@ TEST(a_track_that_breaks_ends_with_its_reason_and_the_next_one_plays)
     const Bytes got = player.run(kSecond);
     const int64_t there = (int64_t(cut.size()) - 44) / 4;
     checkBytes(slice(got, kFrame, 0, there - kEdge), slice(first.stored(), kFrame, 0, there - kEdge), kFrame, "what was there");
-    checkFade(slice(got, kFrame, there - kEdge, kEdge), first.stored(), there - kEdge, kEdge, 1 - 1.0 / kEdge, -1.0 / kEdge);
+    checkFade(slice(got, kFrame, there - kEdge, kEdge), first.stored(), there - kEdge, kEdge, double(kEdge) / (kEdge + 1), 0);
     checkSilence(slice(got, kFrame, there, kSecond), "behind it");
     CHECK(player.state().results.back().kind == Result::Kind::TrackEnded);
     CHECK(player.state().results.back().reason.fault == Fault::CutShort);

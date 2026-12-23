@@ -64,8 +64,8 @@ public:
         float *to = block.room<float>(uint32_t(kMostFrames), channels_);
         // The decoder is told that something is missing. It then takes the next packet with care: what that one only says as a
         // difference from the lost one could otherwise come out loud.
-        if (packet.fresh)
-            opus_multistream_decode_float(decoder_, nullptr, 0, to, kMissing, 0);
+        if (packet.fresh && opus_multistream_decode_float(decoder_, nullptr, 0, to, kMissing, 0) < 0)
+            return damagedHere();
         const int got = opus_multistream_decode_float(decoder_, packet.data.data(), int(packet.data.size()), to, kMostFrames, 0);
         if (got <= 0)
             return damagedHere();

@@ -338,7 +338,8 @@ TEST(mp3_a_damaged_frame_is_silent_as_long_as_it_was_and_the_song_goes_on)
                 continue; // the next test
             const Case at(std::string(variable ? "variable rate" : "constant rate") + (notes ? "" : ", no notes"));
             const Bytes file = encode(variable ? changing : loud, { .kbps = 128, .variable = variable, .notes = notes });
-            const Ways ways { .body = false, .gone = false, .first = notes, .last = notes }; // nobody checks what is in a frame
+            // Nobody checks what is in a frame. And several behind a lost one may lean on it.
+            const Ways ways { .body = false, .gone = false, .first = notes, .last = notes, .other = 14 };
             proveGaps(file, whole(file), marksOf(file, notes), ways, 4 * 1152, leeway);
         }
 

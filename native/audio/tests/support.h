@@ -311,6 +311,8 @@ struct Leeway {
     int64_t settle = 0;
     double spare = 0;
 };
+// The furthest a lossy format was from the original where it should have found back.
+inline double furthest = 0;
 
 // `got` is all of a track, `whole` the same without damage. Outside the gaps it is the original and inside them silence.
 // For 10 ms beside a gap, and where the sound breaks off, it is quieter than the original, and next to nothing at the gap.
@@ -321,6 +323,9 @@ inline void checkBridged(const srpss_audio::Track &track, const Bytes &got, cons
     const auto edge = int64_t(format.rate / 100), frames = int64_t(got.size() / format.frameBytes());
     const double step = 1.0 / 32768.0 + leeway.spare;
     CHECK(got.size() <= whole.size());
+    double loudest = 0;
+    for (size_t k = 0; leeway.settle && k < whole.size() / srpss_audio::sampleBytes(format.type); ++k)
+        loudest = std::max(loudest, std::abs(valueAt(whole, format.type, k)));
     size_t gap = 0;
     int64_t begins = 0; // of this stretch of sound
     for (int64_t i = 0; i < frames; ++i) {
@@ -340,13 +345,15 @@ inline void checkBridged(const srpss_audio::Track &track, const Bytes &got, cons
             else if (since == 0)
                 good = std::abs(is) <= 1.5 / double(edge) + step;
             else if (since < leeway.settle)
-                good = std::abs(is) < 1.5;
+                good = std::abs(is) <= loudest * 1.25; // it may still be wrong, but nobody is frightened
             else if (left == 1)
                 good = std::abs(is) <= std::abs(was) / double(std::min(edge, ends - begins) + 1) + step;
             else if (left <= edge || since < edge)
                 good = std::abs(is) <= std::abs(was) + step && is * was >= -step;
+            else if (leeway.spare > 0)
+                furthest = std::max(furthest, std::abs(is - was)), good = std::abs(is - was) <= leeway.spare;
             else
-                good = leeway.spare > 0 ? std::abs(is - was) <= leeway.spare : is == was;
+                good = is == was;
             if (!good)
                 fail("a damaged file", 0, "frame " + std::to_string(i) + " of " + std::to_string(frames) + " is " + std::to_string(is)
                          + ", undamaged " + std::to_string(was) + "; " + std::to_string(left) + " before a gap or the end, "
@@ -467,6 +474,7 @@ struct Ways {
     bool goneFirst = true; // false when a file without its first piece looks like one that never had it
     bool last = true;      // the last one too: false when nobody can know that there was one
     bool goneLast = true;
+    size_t other = 6; // the piece that is damaged together with number 2, so far behind it that they make two gaps
 };
 
 // Single pieces of a file are damaged or missing: the gap is where they were and as long as they were, and everything behind
@@ -480,7 +488,7 @@ inline void proveGaps(const Bytes &file, const Bytes &whole, const std::vector<M
     for (int way = 0; way < 3; ++way) {
         if (!(way == 0 ? ways.head : way == 1 ? ways.body : ways.gone))
             continue;
-        for (const std::vector<size_t> &pieces : std::vector<std::vector<size_t>> { { 3 }, { 2, 6 }, { 0 }, { last } }) {
+        for (const std::vector<size_t> &pieces : std::vector<std::vector<size_t>> { { 3 }, { 2, ways.other }, { 0 }, { last } }) {
             const Case at("piece " + std::to_string(pieces[0]) + (pieces.size() > 1 ? " and another" : "") + ", " + names[way]);
             if ((pieces[0] == 0 && (!ways.first || (way == 2 && !ways.goneFirst)))
                 || (pieces[0] == last && (!ways.last || (way == 2 && !ways.goneLast))))

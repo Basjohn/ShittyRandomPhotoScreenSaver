@@ -35,7 +35,7 @@ std::vector<std::string> &cases()
     return open;
 }
 
-std::string scratchFolder = ".";
+std::string scratchFolder = ".", notes;
 int rounds = 20;
 
 std::string inQuotes(const std::string &text)
@@ -97,6 +97,7 @@ private:
 Registration::Registration(const char *name, void (*run)()) { entries().push_back({ name, run }); }
 Case::Case(const std::string &text) { cases().push_back(text); }
 Case::~Case() { cases().pop_back(); }
+void note(const std::string &text) { notes += (notes.empty() ? "" : "; ") + text; }
 std::string scratch() { return scratchFolder; }
 int effort() { return rounds; }
 
@@ -141,6 +142,7 @@ int main(int argc, char **argv)
         watchdog.begin(entry.name);
         const auto began = std::chrono::steady_clock::now();
         std::string failure;
+        notes.clear();
         try {
             entry.run();
         } catch (const Failure &caught) {
@@ -152,13 +154,13 @@ int main(int argc, char **argv)
         const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
         ++run;
         failed += failure.empty() ? 0 : 1;
-        std::printf("%s %6.2f s  %s%s%s\n", failure.empty() ? "passed" : "FAILED", seconds, entry.name,
-                    failure.empty() ? "" : "\n        ", failure.c_str());
+        std::printf("%s %6.2f s  %s%s%s%s%s\n", failure.empty() ? "passed" : "FAILED", seconds, entry.name,
+                    notes.empty() ? "" : "\n        ", notes.c_str(), failure.empty() ? "" : "\n        ", failure.c_str());
         std::fflush(stdout);
         char number[32];
         std::snprintf(number, sizeof number, "%.3f", seconds);
         results += (results.empty() ? "\n    " : ",\n    ") + inQuotes(entry.name) + ": {\"ok\": "
-            + (failure.empty() ? "true" : "false") + ", \"seconds\": " + number + ", \"failure\": " + inQuotes(failure) + "}";
+            + (failure.empty() ? "true" : "false") + ", \"seconds\": " + number + ", \"notes\": " + inQuotes(notes) + ", \"failure\": " + inQuotes(failure) + "}";
     }
     // A name nobody knows must not pass as "nothing failed".
     const bool ok = failed == 0 && run > 0 && (only.empty() || run >= int(only.size()));

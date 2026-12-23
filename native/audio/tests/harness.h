@@ -31,6 +31,8 @@ void same(const A &a, const B &b, const char *file, int line, const char *text)
     fail(file, line, out.str());
 }
 
+void note(const std::string &text); // a figure for the report, also when the test passes
+
 std::string scratch(); // a folder for tests that need a real file
 int effort();          // how many rounds of random damage: more in the memory-checked build
 

@@ -243,6 +243,7 @@ TEST(opus_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on)
     proveGapBeforeTheLast(packed.file, bytesOf(packed.wanted), marksOf(packed.file, packed.delay));
     const Packed longer = encode(makeLoud(48000, 1, 16, 48000 * 13));
     proveLimit(longer.file, bytesOf(longer.wanted), marksOf(longer.file, longer.delay), kLeeway);
+    note("furthest from the original, half a second behind a gap: " + std::to_string(furthest));
 }
 
 TEST(opus_damage_in_the_comments_costs_nothing)
