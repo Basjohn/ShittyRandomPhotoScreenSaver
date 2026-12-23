@@ -139,7 +139,7 @@ void stars(vec3 n, float side, float longest, float wide, float count, bool twig
         if (found.x < best.x) { best = found; middle = at; }
     }
 }
-// Short curled hairs, lying more or less along a stream that bends over the glass.
+// Fine needles, lying more or less along a stream that bends over the glass, a few finer ones forking off each.
 float hairs(vec3 n, float side, uint salt) {
     float best = 1.0;
     ivec3 home = ivec3(floor(n / side));
@@ -148,14 +148,20 @@ float hairs(vec3 n, float side, uint salt) {
         if (!pointOf(home + ivec3(i, j, k), side, salt, at, key, turned)) continue;
         vec3 one, two, pole = at * turned, here = n * turned;
         frostAxes(pole.z < 0.0 ? -pole : pole, one, two);
-        float a = 7.0 * skyNoise3(pole * 1.6 + 11.0, 271u) + 2.8 * (chance(key, salt + 3u) - 0.5), r = chance(key, salt + 4u), half_ = side * mix(0.18, 0.95, r * r);
+        float a = 7.0 * skyNoise3(pole * 1.6 + 11.0, 271u) + 1.7 * (chance(key, salt + 3u) - 0.5), r = chance(key, salt + 4u), half_ = side * mix(0.24, 0.98, r);
         vec2 q = vec2(dot(here, one), dot(here, two));
         q = vec2(cos(a) * q.x + sin(a) * q.y, cos(a) * q.y - sin(a) * q.x);
-        float bend = (chance(key, salt + 5u) - 0.5) * 1.3 / half_, curl = (chance(key, salt + 6u) - 0.5) * 1.6 / (half_ * half_);
+        float bend = (chance(key, salt + 5u) - 0.5) * 0.42 / half_, curl = (chance(key, salt + 6u) - 0.5) * 0.36 / (half_ * half_);
         float x = clamp(q.x, -1.1 * half_, 1.1 * half_), slope = 2.0 * bend * x + 3.0 * curl * x * x;
         q.y -= bend * x * x + curl * x * x * x;
         q.y /= sqrt(1.0 + slope * slope);
-        best = min(best, along(q + vec2(half_, 0.0), 2.0 * half_) - mix(0.0006, 0.0011, r) * (1.0 - 0.4 * abs(x) / half_));
+        best = min(best, along(q + vec2(half_, 0.0), 2.0 * half_) - mix(0.0005, 0.0010, r) * (1.0 - 0.5 * abs(x) / half_));
+        for (int f = 0; f < 4; ++f) {
+            float some = chance(key + ivec3(0, 0, 97 * (f + 1)), salt + 7u), lean = mix(0.55, 1.05, fract(some * 13.7)), beside = (f & 1) == 0 ? 1.0 : -1.0;
+            vec2 t = q - vec2(half_ * (0.42 * float(f) - 0.85 + 0.35 * some), 0.0);
+            t = vec2(cos(lean) * t.x + sin(lean) * t.y * beside, cos(lean) * t.y * beside - sin(lean) * t.x);
+            best = min(best, along(t, half_ * (0.16 + 0.44 * some * some)) - 0.0005 * (0.6 + 0.4 * r));
+        }
     }
     return best;
 }
@@ -212,7 +218,7 @@ void main() {
                + 0.22 * rimeNoise(n + 0.03 * sway, vec3(15.0, 36.0, 25.0), 255u);
     float hair = min(min(hairs(normalize(n + 0.006 * sway), 0.044, 70u), hairs(normalize(n - 0.006 * sway), 0.031, 90u)), hairs(normalize(n + 0.004 * sway), 0.021, 110u));
     vec3 slow = free_ * (vec3(rimeNoise(n, 2.9, 261u), rimeNoise(n, 2.9, 263u), rimeNoise(n, 2.9, 265u)) - 0.5);
-    float seam = seams(normalize(n + 0.24 * slow), 0.36, 0.011, 120u);
+    float seam = seams(normalize(n + 0.24 * slow), 0.36, 0.0055, 120u);
     imageStore(uFrostRimeOut, texel, vec4(clamp(height, 0.0, 1.0), clamp((veil - 0.5) * 1.7 + 0.5, 0.0, 1.0), (hair + HAIR_FROM) / HAIR_RANGE, sqrt(clamp((seam + SEAM_FROM) / SEAM_RANGE, 0.0, 1.0))));
 }
 """)
@@ -254,6 +260,8 @@ const float RIME_SUN = 2.1, RIME_SKY = 1.15, RIME_LINE = 1.3, RIME_THICK = 1.0, 
 const vec3 RIME_HOLLOW = vec3(0.34, 0.56, 0.74);
 // The blue ice scatters, whatever the water's own colour is.
 const vec3 RIME_BLUE = vec3(0.43, 1.03, 1.64), RIME_PALE = vec3(0.72, 1.03, 1.24);
+// The light that gathers in it.
+const vec3 RIME_CYAN = vec3(0.10, 0.74, 1.0);
 float frostChance(float seed, float n) { return skyLattice2(ivec2(int(seed * 8192.0 + 0.5), int(n)), 347u); }
 float seamOf(float held) { return held * held * SEAM_RANGE - SEAM_FROM; }
 // A bubble's own turn of the map.
@@ -317,7 +325,7 @@ vec4 frostShape(FrostOwn own, vec4 crystals, vec4 rime, vec4 reach, float foot) 
     // Near the eye it runs out softly under the crystals that reach on; farther off its torn edge is theirs.
     float grown = here + 0.40 * (rime.g - 0.5) + mix(0.20, 0.60, far_) * (rime.r - 0.5), mat_ = smoothstep(-0.02, mix(0.52, 0.26, far_), grown);
     float brow = smoothstep(0.02, 0.16, grown) * (1.0 - smoothstep(0.16, 0.50, grown));
-    star *= 0.30 + 0.70 * smoothstep(0.0, 0.45, mat_);                    // none lies loose on clear glass
+    star *= 0.10 + 0.90 * smoothstep(0.0, 0.40, mat_);                    // none lies loose on clear glass
     star *= 1.0 - 0.80 * far_ * smoothstep(0.20, 0.55, there);            // far off a star within the mat is a speck: the mat's fibres are what is seen
     veil = mix(veil, 0.70 + 0.30 * veil, 0.60 * far_ * smoothstep(0.10, 0.60, here));     // farther off it closes over its hollows
     float dense = clamp(0.03 + 0.12 * smoothstep(0.0, 1.0, here) + 0.26 * smoothstep(1.0, 2.2, here) + 0.80 * veil + 0.38 * brow, 0.0, 0.97) * (0.62 + 0.66 * rime.r) * RIME_THICK;
@@ -367,24 +375,24 @@ vec3 iceThreads(FrostOwn own, vec3 world, vec3 farNormal, vec3 toLight, vec3 sun
     vec3 wander = vec3(sin(slow * 2.1 + own.salt), sin(slow * 1.7 + 1.3 * own.salt), cos(slow * 1.9 + own.salt));
     // A lens draws its threads together where it gathers the light: the net is finer there, and pulled long toward its rim.
     vec3 axis = -(uViewToWorld * toLight), m = world - axis * dot(world, axis);
-    m = own.turn * normalize(world + 1.15 * m);
+    m = own.turn * normalize(world + 1.75 * m);
     m = normalize(m + 0.35 * wander + 0.055 * sin(m.yzx * 7.0 + 2.0 * wander.zxy + own.salt) + 0.020 * sin(m.zxy * 19.0 - 3.0 * wander + own.salt));
     float wide = 1.05 * foot, coarse = min(level + 0.4, 2.0);
-    vec3 part = normalize(cross(m, vec3(0.62, 0.35, 0.70))) * max(0.0042, 1.1 * wide);
+    vec3 part = normalize(cross(m, vec3(0.62, 0.35, 0.70))) * max(0.0030, 0.9 * wide);
     vec3 away = vec3(frostThread(normalize(m - part), coarse), frostThread(m, coarse), frostThread(normalize(m + part), coarse));
-    float thin = max(0.0030, wide), some = skyNoise3(m * 3.3 + 0.5 * wander + own.salt, 341u), beads = skyNoise3(m * 15.0 + own.salt, 343u);
-    float knot = smoothstep(-0.0010, -0.0085, away.g), gathers = smoothstep(0.26, 0.78, across) * smoothstep(0.24, 0.60, some + 0.16 * across);
+    float thin = max(0.0021, wide), some = skyNoise3(m * 3.3 + 0.5 * wander + own.salt, 341u), beads = skyNoise3(m * 15.0 + own.salt, 343u);
+    float knot = smoothstep(-0.0004, -0.0040, away.g), gathers = smoothstep(0.26, 0.78, across) * smoothstep(0.24, 0.60, some + 0.16 * across);
     float strong = (0.05 + 0.40 * smoothstep(0.40, 0.75, some) + 1.05 * gathers) * (0.45 + 1.10 * beads * beads), bright = max(sun.r, max(sun.g, sun.b));
     vec3 over = max(away, vec3(0.0)), core = exp(-over * over / (thin * thin)) * min(0.0062 / thin, 1.0);
     float halo = exp(-over.g / 0.016);
     // In the water's colour along a thread, white where threads meet and where the crescent is brightest.
-    vec3 cyan = water / max(max(water.r, max(water.g, water.b)), 1e-3);
+    vec3 cyan = mix(water / max(max(water.r, max(water.g, water.b)), 1e-3), RIME_CYAN, 0.75);
     // A fainter net crosses it, moving against it.
     vec3 other = normalize(m.yzx + vec3(0.2, -0.3, 0.1) - 0.5 * wander.zxy);
     float second = 0.5 * (frostThread(normalize(other - 0.45 * part), coarse) + frostThread(normalize(other + 0.45 * part), coarse));     // twice: the map's texels would bead it
-    float faint = (exp(-second * second / (thin * thin)) + 0.10 * exp(-max(second, 0.0) / 0.016)) * smoothstep(-0.0065, 0.0, second) * min(0.0062 / thin, 1.0);
-    return RIME_THREADS * falls * (strong * ((mix(cyan, vec3(1.0), 0.10 + 0.35 * gathers) * bright * 0.50 + sun * 1.9 * knot * (0.3 + 0.7 * gathers)) * core + cyan * bright * halo * (0.035 + 0.13 * gathers + 0.20 * knot))
-                                   + cyan * bright * ((0.10 + 0.34 * gathers) * faint * (0.25 + smoothstep(0.66, 0.36, some)) + 0.075 * gathers * (0.4 + 1.2 * beads)));
+    float faint = (exp(-second * second / (thin * thin)) + 0.10 * exp(-max(second, 0.0) / 0.016)) * smoothstep(-0.0033, 0.0, second) * min(0.0062 / thin, 1.0);
+    return RIME_THREADS * falls * (strong * ((mix(cyan, vec3(1.0), 0.04 + 0.14 * gathers) * bright * 0.62 + sun * 1.9 * knot * (0.3 + 0.7 * gathers)) * core + cyan * bright * halo * (0.035 + 0.13 * gathers + 0.20 * knot))
+                                   + cyan * bright * ((0.10 + 0.34 * gathers) * faint * (0.25 + smoothstep(0.66, 0.36, some)) + 0.034 * gathers * (0.4 + 1.2 * beads)));
 }
 // Crystals that stand out from the glass where its outline is frozen: how much of a pixel just past it they cover.
 float frostStands(vec3 ray, vec3 centre, float radius, vec3 extra) {
@@ -442,6 +450,10 @@ void frostOver(inout vec3 colour, inout float alpha, inout vec3 glow, inout vec3
         colour = mix(colour, glassHaze(lit, pointView), far_.x * 0.26 * smoothstep(0.10, 0.45, facing));
     }
     colour += glassHaze(iceThreads(own, world, farNormal, toLight, sun, water, farLevel, 1.3 * foot, pixels), pointView) - glassHaze(vec3(0.0), pointView);
+    // Across from the light the threads are what gathers it: the smooth glass's round glint and soft smudges there give way to them.
+    frostDulls = 0.88 * smoothstep(0.05, 0.55, -dot(farNormal, toLight)) * smoothstep(24.0, 70.0, pixels);
+    spark *= 1.0 - frostDulls;
+    glow *= 1.0 - frostDulls * smoothstep(0.03, 0.16, facing);
     world = uViewToWorld * normalView; m = own.turn * world;
     reach = frostReaches(own, world, m, level);
     if (max(reach.x, reach.y) <= -0.4) return;
@@ -482,11 +494,12 @@ void frostOver(inout vec3 colour, inout float alpha, inout vec3 glow, inout vec3
     float kept = (1.0 - cover) * alpha, all_ = kept + cover;
     colour = (colour * kept + body * cover) / max(all_, 1e-3);
     alpha = all_;
-    float under = 1.0 - cover;
+    float under = min(1.0 - cover, 1.0 - 0.9 * smoothstep(-0.10, 0.35, reach.x) * (1.0 - own.plates));
     glow *= mix(1.0 - 0.30 * cover, under * under * under, smoothstep(0.03, 0.16, facing));   // its rim's line stays, what lies inside it is under the rime
     // No smooth glint on rough ice, however thin: the crystals have their own. Clear plates keep most of theirs.
-    frostDulls = mix(max(smoothstep(-0.34, 0.06, reach.x), smoothstep(0.02, 0.45, cover)), 0.5 * cover, own.plates);
-    spark *= 1.0 - frostDulls;
+    float dulls = mix(max(smoothstep(-0.34, 0.06, reach.x), smoothstep(0.02, 0.45, cover)), 0.5 * cover, own.plates);
+    spark *= 1.0 - dulls;
+    frostDulls = 1.0 - (1.0 - frostDulls) * (1.0 - dulls);
 }
 """
 
