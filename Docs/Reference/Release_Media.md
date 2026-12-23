@@ -89,6 +89,14 @@ and stay on grey. The Visualizer Capture Studio (`tools/visualizer_capture_studi
 the Usu scenes). Its Wallpaper row also offers the Usu scenes, any picture, and Plain dark grey. A missing picture stops
 the capture with its path and what to do. Bar: `tests/test_capture_studio_wallpaper.py`.
 
+**A film that is played round and round** (23 Dec): `--loop-ms N` draws N ms more than are shown and fades them into the
+beginning (`close_loop`, light mixed as light): the first picture then is the natural next one after the last. With
+`--orbit` the camera swings out and back once in the film's length by the mode's own easing (`swing_auto_rotate`,
+`tools/visualizer_replay/driver.py`). Such a film is encoded by `encode_film`: every picture whole, a little grain, the
+best quality that fits the size; its report carries the measured jump from the last picture to the first beside the
+film's usual and largest step. `--edge-to-edge` makes a mode the whole picture, `--close-in PART` keeps the frame's
+shape and lets the mode take that part of its width or height, above 1 more than the picture holds.
+
 ## The showcase that makes itself
 
 A release's top picture (stills of the whole saver, cross-faded, bordered, under 10 MB) and the close-ups of its new
@@ -114,11 +122,16 @@ come out; nothing is uploaded. The same without a window: `PY tools/showcase_cor
 - **The text is fit for a public page** (`tools/showcase_text.py`): gaming, tech and anime news and gaming subreddits.
   Every other source is left out until its tick on the page (`--also KEY` without a window) brings its card back. Lines
   that are only an address or a site's name, offers, politics, violence and other languages are dropped. No line stands
-  on two slides of a show; a card that would have fewer than three gives up its place. **Fetch fresh headlines**
+  on two slides of a show; a card that would have fewer than three gives up its place. Give-aways, deals, polls and
+  adverts stand there only where a card would otherwise stay empty. **Fetch fresh headlines**
   (`tools/showcase_headlines.py`) reads the publishers chosen in the app's settings once, through the app's own feed
   reader, into the tool's own folder; it runs only when it is pressed, and it is the one part that uses the network.
-- **System Stats shows a calm example**, not the load of the machine making the show. Friends are real, with their
-  avatars.
+- **System Stats shows a calm example**, not the load of the machine making the show. The time zone under the day is
+  off: it says where the operator lives.
+- **No two slides tell the same.** Achievement Pulse shows another of the operator's games on every slide (one with a
+  cover and an unlocked achievement; where Steam's record lacks the achievements' names, their list stays away), the
+  forgotten-games card draws again by its own rules, Friend Pulse shows other friends. They are real, with their
+  avatars; those who are online come first, and someone Steam calls away or asleep at the machine counts as online.
 - **The data is real, from copies** (`tools/showcase_data.py`). Copied is only what its list names: feeds and their
   pictures, Reddit posts, weather, the Steam cards' records and pictures. Credentials, keys and tokens are refused by
   name and by content, and mail is never opened: the mail card shows invented mail (`tools/showcase_authored.json`). In
@@ -130,7 +143,9 @@ come out; nothing is uploaded. The same without a window: `PY tools/showcase_cor
   of their hues weighted by how colourful they are. Two agree by the share of hues they have in common, or, worth less,
   by hues opposite each other; between greys hue hardly counts. A theme whose cards are much lighter or darker than
   those of the operator's starred themes loses points. Display-wide, a preset that draws a whole scene wins over bars or
-  a figure.
+  a figure, and the theme's card border must go with it: the toast's edge is all one sees of the theme there.
+- **The order:** every fourth slide is display-wide. Arrangements of ten cards or fewer come first, because they still
+  read at a release page's width, and of two saved alike one comes last; a show never opens with its fullest.
 - **Where the cards may lie:** a map of what the eye goes to (patches unlike the picture's mean colour, and fine detail)
   says how much of the wallpaper's subject an arrangement hides. The upper end of the subject, a figure's head, counts
   for more than half, and a figure cut off by the top edge costs room. The arrangement is mirrored when that leaves more
@@ -140,18 +155,23 @@ come out; nothing is uploaded. The same without a window: `PY tools/showcase_cor
   is not proposed for it; one nobody has boxed loses points. Wallpapers with black bars are left out. **Mark the
   subject** opens the wallpaper with the slide's cards over it to draw the boxes with the mouse; they are kept in
   `subjects.json` beside the shows, never committed. 180 of the operator's wallpapers were boxed beforehand. A signature
-  or a picture unfit for a release stays the operator's to see (**Never this one**).
+  or a picture unfit for a release stays the operator's to see (**Never this wallpaper**; **Allow one again** beside it
+  brings it back).
 - **It remembers:** each show is a folder under `.artifacts/evidence/media/showcase/` with its slides (`show.json`) and
   stills; a proposal avoids the wallpapers, themes and presets of the last three. The page's own state is `page.json`
   beside them.
 
 **Close-ups** (Border Studio's third page, or `PY tools/showcase_closeups.py list` / `make`): every curated preset that
 the last version tag does not hold, each ticked; a preset that only got another number is not new. Each goes through the
-Capture Studio's own path (`visualizer_capture_core.capture_webp`): six seconds of the chosen recording from the chosen
-second on (20 at first), 960 wide (drawn twice as wide, for smooth edges), under 10 MB. A preset that draws a whole
-scene stands in a slim grey frame, any other on the wallpaper whose colours agree with it best and whose middle holds no
-face or figure; all of them on the Underwater Lab, another picture or plain grey is the other choice. The camera circles
-where asked and where the mode can. They land in `.artifacts/evidence/media/showcase_closeups/`.
+Capture Studio's own path (`visualizer_capture_core.capture_webp`): six seconds of the chosen recording, 960x540 (drawn
+at least twice as wide, for smooth edges), no frame, under 10 MB, closed as a film that is played round and round.
+**Which six seconds** each preset decides by itself unless a second is given: `showcase_previews.liveliness` draws it
+small through the whole recording once and `strong_passage` takes the stretch that is lively throughout and ends as
+strongly as it begins. A preset that draws a whole scene is the whole picture; any other is closed in on until it
+reaches the picture's edge, on the wallpaper whose colours agree with it best and whose middle holds no face or figure;
+all of them on the Underwater Lab, another picture or plain grey is the other choice. The camera circles where asked and
+where the mode can. The log tells each film's jump at its seam beside its own largest step. They land in
+`.artifacts/evidence/media/showcase_closeups/`.
 
 Tests: `tests/test_showcase_data.py`, `tests/test_showcase_text.py`, `tests/test_showcase_core.py`,
 `tests/test_showcase_page.py`, `tests/test_showcase_closeups.py`.
