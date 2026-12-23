@@ -15,7 +15,8 @@ build selection; current host and composite proof lives here.
     destructor runs at the process's end: on Windows inside the module's `DllMain` detach, after the system ended every
     other thread, so one that waits for a thread waits for ever and one that calls the driver crashes; on Linux from
     `exit()`, while those threads still run. Whoever makes an object closes it; an end without that leaves it to the
-    system. Guards: `tests/test_native_core_host.py` (the source), `tests/test_native_core_process_gpu.py` (the process).
+    system. Guards: `tests/test_native_core_host.py` (the source), `tests/test_native_core_process_gpu.py` (the
+    process).
   - `frame_driver.*`: the frame driver (D5.2), connected in C++ to each window's `beforeRendering` with a direct
     connection; it records the core's work for the frame there and releases on the render thread.
   - `conventions.*`: N0.3's decided conventions (F1 to F3): the upload correction of a core-owned target, the matrix
@@ -53,24 +54,24 @@ build selection; current host and composite proof lives here.
     `unfilled()` lists members with no value, including unsupported members such as row-major `mat3`, `mat2`,
     structs and multidimensional arrays. A port therefore writes:
     (A new mode skips the port entirely: "How a new mode is built" below.)
-    1. its fragment shader once, in `widgets/spotify_visualizer/shaders/` (the Python renderer and the core draw the same
-       file), baked by `tools/regen_qrc.py --shaders` into `<file>.qsb` beside it (the conventions splice included; the
-       same staleness check as the Qt Quick packs) and handed to the core as bytes at run time
+    1. its fragment shader once, in `widgets/spotify_visualizer/shaders/` (the Python renderer and the core draw the
+       same file), baked by `tools/regen_qrc.py --shaders` into `<file>.qsb` beside it (the conventions splice included;
+       the same staleness check as the Qt Quick packs) and handed to the core as bytes at run time
        (`rendering/native/program_values.py` `mode_fragment_pack`): **no module build for a shader change**;
     2. one Python function giving every Settings- and card-derived member by name, from the spec and the card, with the
-       Python renderer's own arithmetic (Spectrum: `spectrum_settings_values`), sent when it changes (nothing per frame at
-       rest);
+       Python renderer's own arithmetic (Spectrum: `spectrum_settings_values`), sent when it changes (nothing per frame
+       at rest);
     3. C++ only for the per-frame or simulation arithmetic, setting its members by name through the same `BlockValues`
        (Spectrum: `kSpectrumFrameMembers`).
     A new Settings-only uniform is a shader line, a spec entry, a line in step 2 and a bake: no C++, no build round.
   - `spectrum.*` (N2.5): Spectrum on a composite's surface, the first port under that rule. Its program
     (`SpectrumProgram`) is the product's `spectrum.frag` pack handed over at run time (`composite_spectrum_program`; the
     module's compiled-in copy remains only as the harness's negative control) and its Settings-derived members by name
-    (`composite_spectrum_settings`); the C++ fills the per-frame members from the record (bars, peaks, the bar layout that
-    follows the bar count, the clock's hues, the play state), ported line for line from the Python renderer
-    (`spectrum_block`, GPU-free, for the byte-for-byte test). The stream is bound by its mapping name from the GUI thread,
-    read at the item's sync on the render thread, and a retired stream is released there (the render-thread retire job,
-    also at the node's deletion). Python face: `rendering/native/spectrum.py`; the product route:
+    (`composite_spectrum_settings`); the C++ fills the per-frame members from the record (bars, peaks, the bar layout
+    that follows the bar count, the clock's hues, the play state), ported line for line from the Python renderer
+    (`spectrum_block`, GPU-free, for the byte-for-byte test). The stream is bound by its mapping name from the GUI
+    thread, read at the item's sync on the render thread, and a retired stream is released there (the render-thread
+    retire job, also at the node's deletion). Python face: `rendering/native/spectrum.py`; the product route:
     `rendering/quick/visualizer/native_route.py`. Its settings are packed once when they change and kept across a new
     program (refused when they do not fit it).
   - `mode_schema.*` (N2.9): a mode's frame schema handed over at run time (`RuntimeSchema`): the Python table in the
@@ -105,43 +106,56 @@ build selection; current host and composite proof lives here.
     An unbound stream keeps its last frame for the fade; a new stream clears it (round 2, L3). The status
     (`composite_content_status`: draws, failures, the run of refused frames, failing) is the route's failure edge
     (M4, M5); the reader's state is copied, never built as JSON, on the render thread (L2).
-  - The product modes on it: Spline Curve (`devcurve`, N5.1; its record `core/visualizer_engine/devcurve_native_schema.py`,
-    its settings `devcurve_settings_values`), drawn through the Visualizer's route (`native_route.py`
-    `GENERIC_MODE_SETTINGS`: one generic item per Visualizer item, its program retargeted by mode, made anew when Spectrum takes over from one).
-    Bubble (N5.1, D12 "As built: Bubble") and the Oscilloscope (N5.1, D12 "As built: Oscilloscope") are on it too.
+  - The product modes on it: Spline Curve (`devcurve`, N5.1; its record
+    `core/visualizer_engine/devcurve_native_schema.py`, its settings `devcurve_settings_values`), drawn through the
+    Visualizer's route (`native_route.py` `GENERIC_MODE_SETTINGS`: one generic item per Visualizer item, its program
+    retargeted by mode, made anew when Spectrum takes over from one). Bubble (N5.1, D12 "As built: Bubble") and the
+    Oscilloscope (N5.1, D12 "As built: Oscilloscope") are on it too.
   - Python faces: `rendering/native/mode.py` (`NativeMode`), `rendering/native/spectrum.py`; a composite item hides
     and shows by a fade (`fade_ms`) and reports its window's framebuffer from Qt's own swapchain or redirect target
     (`window_pixels`), as its own synchronisation read it on the render thread: nothing before it, nothing while the
     window has been resized since (round 2, L1 and M3; the route waits on the window's `afterSynchronizing`).
   - `vulkan_context.*`: D6, the process's Vulkan instance and one device per window, given to Qt Quick; since N3.8 the
-    device's second queue of Qt's graphics family and its job service, stopped first by the device's destruction.
-    N3.6, the device loss: Qt's recovery re-adopts the device it was given, so the host's `sceneGraphInvalidated` slot
-    (the render thread, the lost QRhi still alive) logs the lost device's `VK_EXT_device_fault` detail once, makes a new
-    device and gives it to the window (`giveDeviceTo`, `setGraphicsDevice`) before Qt's next QRhi; the lost one is
-    destroyed once Qt's QRhi on it is gone (a window: its next `sceneGraphInitialized`; the hidden host: in its own lost
-    path, `HiddenHost::State::recover`, which also rebuilds Qt's QRhi through `QQuickRenderControlPrivate::resetRhi`).
-    Every core object is made again by its owner (the items' nodes and their streams' last records, textures and
-    meshes through the lost edges). The proof: `python/device_loss_check.py` through the harness-only forced loss.
+    device's second queue of Qt's graphics family and its job service, stopped first by the device's destruction. ABI
+    88: in the product (`vulkan_keep_window_devices`, called by `rendering/quick/bootstrap.py`) a closed window's device
+    rests for the next window with its job thread, shader cache and NGX: the driver compiles on in the background and
+    `vkDestroyDevice` waits for it, seconds on the GUI thread. A lost device, or one whose service failed, is destroyed
+    as before; one still uploading is passed over (the window gets a new one), one whose prime threads compile is taken
+    with its compiles; harnesses keep none unless they ask.
+    Proof: `python/host_check.py --rounds kept`. N3.6, the device loss: Qt's recovery re-adopts the device it was given,
+    so the host's `sceneGraphInvalidated` slot (the render thread, the lost QRhi still alive) logs the lost device's
+    `VK_EXT_device_fault` detail once, makes a new device and gives it to the window (`giveDeviceTo`,
+    `setGraphicsDevice`) before Qt's next QRhi; the lost one is destroyed once Qt's QRhi on it is gone (a window: its
+    next `sceneGraphInitialized`; the hidden host: in its own lost path, `HiddenHost::State::recover`, which also
+    rebuilds Qt's QRhi through `QQuickRenderControlPrivate::resetRhi`). Every core object is made again by its owner
+    (the items' nodes and their streams' last records, textures and meshes through the lost edges). The proof:
+    `python/device_loss_check.py` through the harness-only forced loss.
   - `job_service.*` (N3.8, D9 "As built (N3.8)"): the async job service, one per Vulkan device: a thread and a QRhi on
     the job queue made at the first job, parked on a wait condition at rest; upload jobs that own their pixels; the
     ticket latch (published by compare-and-set, then a queued frame request to the item); cancellation; outputs released
     by the job thread once Qt's frames that sampled them completed (`surfaces.*`' window retire list, stamped with frame
-    edges); teardown abandoning the job in flight. A scripted backend runs it GPU-free (`job_service_self_test`).
-  - `pipeline_cache.*` (N3.6): the core's own pipeline cache file, `<CacheLocation>/qtpipelinecache-<abi>/srpss_core_<backend>`
-    beside Qt Quick's `qqpc_<backend>` (pipelines built on Qt Quick's QRhi are in Qt's file and need nothing here; Qt skips its automatic file for SRPSS windows' SplashScreen and Tool flags, so `useQtQuickPipelineCacheFile` names it as the save and load file on every hosted window's configuration, R-268): the
-    job thread's QRhi (created with `EnablePipelineCacheDataSave`) loads it at its creation and saves it at its orderly
-    teardown, never after a loss; Qt's header checks (the core's ABI, the backend, driver version, vendor, device,
-    pipeline cache UUID) plus the payload's size and MD5, a mismatch a silent recompile; written through `QSaveFile`
-    (a temporary file renamed over the old), some writer winning (a rename that loses to another window's reader keeps
-    the earlier whole file and is a reported skip, not an error). Today the job QRhi builds no pipeline, so nothing
-    is written; a raw `VkPipelineCache` gets its own section when the first raw pipeline exists.
-    `pipeline_cache_self_test` is its GPU-free proof (`tests/test_native_core_pipeline_cache.py`).
+    edges); teardown abandoning the job in flight. ABI 88: pipelines compile on up to three prime threads beside it,
+    each with a QRhi and queue of its own on which nothing is submitted (D9, "point 2 (b)", its order). A card with one
+    graphics queue gets them on another family's queues, without the job thread (uploads stay in the frame). A scripted
+    backend runs all of it GPU-free (`job_service_self_test`).
+  - `pipeline_cache.*` (N3.6): the core's own pipeline cache file,
+    `<CacheLocation>/qtpipelinecache-<abi>/srpss_core_<backend>` beside Qt Quick's `qqpc_<backend>` (pipelines built on
+    Qt Quick's QRhi are in Qt's file and need nothing here; Qt skips its automatic file for SRPSS windows' SplashScreen
+    and Tool flags, so `useQtQuickPipelineCacheFile` names it as the save and load file on every hosted window's
+    configuration, R-268): each QRhi of the job service (created with `EnablePipelineCacheDataSave`) has a file of its
+    own, loads it at its creation and saves it when its window closes and at its orderly teardown, only when it compiled
+    something new and never after a loss (ABI 88; 32 MB each at most, a larger one is dropped); Qt's header checks (the
+    core's ABI, the backend, driver version, vendor, device, pipeline cache UUID) plus the payload's size and MD5, a
+    mismatch a silent recompile; written through `QSaveFile` (a temporary file renamed over the old), some writer
+    winning (a rename that loses to another window's reader keeps the earlier whole file and is a reported skip, not an
+    error). A raw `VkPipelineCache` gets its own section when the first raw pipeline exists. `pipeline_cache_self_test`
+    is its GPU-free proof (`tests/test_native_core_pipeline_cache.py`).
   - `item_notifier.*` (N3.8): how the render and job threads reach an item on the GUI thread (a queued `update()`, the
     owner's lost-texture edge) without ever touching a deleted item.
   - `backdrop.*` (N5.7b, D7 points 2 to 6 "As built (N5.7b)"): the card-material backdrop pyramid, level for level the
-    Python pyramid's (`rendering/quick/render/surface_backdrop.py`), built from the window's background layer by the frame
-    driver right after the layer, only in the frame the layer drew a new frame (the surface's drawn generation) and only
-    while its item is not parked; its item is the texture provider `MaterialSurface` samples unchanged.
+    Python pyramid's (`rendering/quick/render/surface_backdrop.py`), built from the window's background layer by the
+    frame driver right after the layer, only in the frame the layer drew a new frame (the surface's drawn generation)
+    and only while its item is not parked; its item is the texture provider `MaterialSurface` samples unchanged.
   - `scene_targets.*` (N3.1, decision D14): the scene targets a program declares as data, owned by its content: a
     surface-sized or explicit-size target of 1 to 4 colour attachments (RGBA8, RGBA16F, R16F, R32F) and an optional
     D32F depth, allocated in 64 px buckets (grown at once, shrunk only two buckets below, at the size edge), the content
@@ -164,12 +178,13 @@ build selection; current host and composite proof lives here.
     (`ModeStorage`): storage buffers (`Static`, usage storage plus vertex or indirect where a draw reads them so) and
     storage images (2D and 3D, RGBA8, RGBA16F, RGBA32F, R16F, R32F), created zeroed (a buffer by the core's clear kernel
     `shaders/storage_clear.comp`, an image by one upload of zeros), a resized buffer keeping its prefix through the copy
-    kernel `shaders/storage_copy.comp` (QRhi has neither a buffer clear nor a buffer copy), kept across pipeline rebuilds
-    and programs that declare them the same way; each compute entry recorded as its own QRhi compute pass only when its
-    trigger has new work (`frame`, or a record `u32` field: its value changed, or, ABI 64, an item texture one of the
-    field's entries samples did, since an upload lands records after the one that named it), `u_srpss_compute` telling the
-    shader (trigger, last trigger, fresh, dispatches); every barrier QRhi's, from each binding's declared access, checked against the pack's
-    qualifiers. The harness readback and controls (`compute_control`). Counted in `composite_live` (`compute_*`).
+    kernel `shaders/storage_copy.comp` (QRhi has neither a buffer clear nor a buffer copy), kept across pipeline
+    rebuilds and programs that declare them the same way; each compute entry recorded as its own QRhi compute pass only
+    when its trigger has new work (`frame`, or a record `u32` field: its value changed, or, ABI 64, an item texture one
+    of the field's entries samples did, since an upload lands records after the one that named it), `u_srpss_compute`
+    telling the shader (trigger, last trigger, fresh, dispatches); every barrier QRhi's, from each binding's declared
+    access, checked against the pack's qualifiers. The harness readback and controls (`compute_control`). Counted in
+    `composite_live` (`compute_*`).
   - `post_stages.*` (N3.4, decision D17): transparency and post-processing as stages of a program, each absent unless
     declared: the device gate (`transparencyGate`, from the core's own device facts; N3.1's per-attachment check reads
     them too, `perTargetBlendReal`), the bloom chains (four RGBA16F textures, one a level, never `generateMips`), the
@@ -252,10 +267,11 @@ build selection; current host and composite proof lives here.
   the Python owners and rule (b) at dpr 1 and 1.5 within the tie budget; the sprites against `gl_PointSize`; the batched
   forms, sixteen passes and the indirect draw equal; firstInstance's control; nothing at rest; no allocation over a
   steady minute; retirement; validation; cost; `--rounds retarget`: fresh geometry, retained tails, compatible-layout
-  allocation/generation guards, lost/recreated meshes and compute mesh/texture rebinding through the same child
-  and validation owner (`mesh_retarget_check.py`, no separate CLI); `--rounds stream_ring`: QRhi's routes against the pair's floor, D15
-  point 7). Optional `--rounds uniform_vectors` proves exact full-range uvec2/3/4 record uploads, actual last-component
-  mutations and restoration using the existing readback/retirement owners (`uniform_vector_check.py`, no separate CLI).
+  allocation/generation guards, lost/recreated meshes and compute mesh/texture rebinding through the same child and
+  validation owner (`mesh_retarget_check.py`, no separate CLI); `--rounds stream_ring`: QRhi's routes against the pair's
+  floor, D15 point 7). Optional `--rounds uniform_vectors` proves exact full-range uvec2/3/4 record uploads, actual
+  last-component mutations and restoration using the existing readback/retirement owners (`uniform_vector_check.py`, no
+  separate CLI).
 - `python/compute_pass_check.py`: N3.3's proof on the harness scenes `python/compute_passes/` (Waveform's field, floor
   give chain and fog volume shapes, the drift's stateful buffer, the product's compacted population with its indirect
   draw, a write-after-read pair): every storage resource read back, rule (a) against the Python owners' compute calls
@@ -285,29 +301,29 @@ worked example (harness-only); a product mode does the same in the product's pla
    `tools/native_frame_abi_header.py`). A module built before keeps working: it reads the mode by its runtime schema
    and the face tolerates codes appended after it (`schema_table_differences`).
 2. **Its simulation and record.** A Python simulation in the engine worker publishing one fixed-layout record per frame
-   (`native_schema.NativeLayout.build` of `(name, kind, count)`; kinds u32, f64, f64x4, and N3.2's f32 arrays for streams; range rules on u32 fields).
-   Its `NativeSchema` goes in the runtime registry (`native_schema._RUNTIME_SCHEMA_MODULES`): the Python transport
-   knows it and the core receives it at bind (`NativeMode.bind(mapping, schema)`), so it never makes a built module's
-   table differ. `_SCHEMA_MODULES` is for the schemas the module compiles (a hand-written consumer's); a mode is in one
-   registry only.
+   (`native_schema.NativeLayout.build` of `(name, kind, count)`; kinds u32, f64, f64x4, and N3.2's f32 arrays for
+   streams; range rules on u32 fields). Its `NativeSchema` goes in the runtime registry
+   (`native_schema._RUNTIME_SCHEMA_MODULES`): the Python transport knows it and the core receives it at bind
+   (`NativeMode.bind(mapping, schema)`), so it never makes a built module's table differ. `_SCHEMA_MODULES` is for the
+   schemas the module compiles (a hand-written consumer's); a mode is in one registry only.
 3. **Its passes.** One fragment shader per pass in the product fullscreen shaders' shape (GLSL 440; `in vec2 v_uv`, or
    `in vec2 vUv` for the item quad's convention, and/or `#define SRPSS_CONVENTIONS_FRAGMENT` with `//@srpss_conventions`
    and the pixel from `fragPixel`; `sampler2D`s bound by name to the item's textures, step 4b), each declaring one
    std140 block of its own (any name, any binding but 17). Its members are filled by name: the core's conventions
    (`MODE_CORE_MEMBERS`: `uMatrix`, `uItemSize`, `uContentRotationQuarters`, `u_resolution`, `u_dpr`,
    `u_viewport_origin_px`, `u_quick_item_coords`, `u_fade`, `u_border_width`, `u_item_from_frag*`,
-   `u_window_from_target*`, `u_target_px`, `u_scene_item`: the item's cover in the target, where Python's
-   `SceneTarget` starts, read by the composite step, `u_scene_from_target*`: the target's pixel to Python's scene
-   texel, the window's frame under a turned card whose composite declares `"scene_frame": "window"`), every record field named exactly as the field (an f64 a float, an f64x4 a
-   vec4, a u32 an int or float under a range rule that fits it, a uint or a bool, an array the same length), and the
-   settings. Baked by `tools/regen_qrc.py --shaders` beside the source (the harness bakes with the same baker at run
-   time), handed over as bytes with the pass's blend (`ModePass`).
+   `u_window_from_target*`, `u_target_px`, `u_scene_item`: the item's cover in the target, where Python's `SceneTarget`
+   starts, read by the composite step, `u_scene_from_target*`: the target's pixel to Python's scene texel, the window's
+   frame under a turned card whose composite declares `"scene_frame": "window"`), every record field named exactly as
+   the field (an f64 a float, an f64x4 a vec4, a u32 an int or float under a range rule that fits it, a uint or a bool,
+   an array the same length), and the settings. Baked by `tools/regen_qrc.py --shaders` beside the source (the harness
+   bakes with the same baker at run time), handed over as bytes with the pass's blend (`ModePass`).
 4. **Its spec, settings and card.** The controls in its spec (`core/settings/visualizer_mode_settings.py`) and one
    Python function giving every other member by name from the spec, sent with the program
    (`NativeMode.program(passes, settings)`) and again when Settings change (`NativeMode.settings`); the item as shown
    (`NativeMode.card(mode_card(...))`) whenever it changes.
-4b. **Its textures** (N4.a, when a pass samples an image): see "Samplers and textures" below.
-4c. **Its scene targets** (N3.1, when it draws into intermediates: depth, an HDR colour, a second attachment, a capture):
+4b. **Its textures** (N4.a, when a pass samples an image): see "Samplers and textures" below. 4c. **Its scene targets**
+(N3.1, when it draws into intermediates: depth, an HDR colour, a second attachment, a capture):
    `ModeTarget`s given with the program (`NativeMode.program(passes, settings, targets=...)`); a pass names its
    `target`, one `PassOutput` (write mask, blend) per attachment and its depth test and write; a `CapturePass` copies a
    target's colour and nearest window depth for later passes; a sampler reads `"<target>.<attachment>"`,
@@ -354,28 +370,28 @@ worked example (harness-only); a product mode does the same in the product's pla
    `TransparencyTarget(name, of, borrow)` over a surface-sized scene target with depth; its passes write
    `SCENE_OIT_GLSL`'s accumulation and coverage at locations 0 and 1 and a borrowed attachment at 2 on (the core fixes
    the first two blends and depth tests against the owner's depth, never writing it), and each ships its `sorted_pack`
-   (the same bindings, premultiplied colour at location 0 and the borrowed attachments after it, no `gl_FragDepth`): what
-   a device the gate does not admit draws into the owner. A `TransparencyResolve` follows the target's passes, before
-   anything samples the owner. A `BloomStep(name, "<target>.<attachment>")` makes `"<name>.glow"`; a
+   (the same bindings, premultiplied colour at location 0 and the borrowed attachments after it, no `gl_FragDepth`):
+   what a device the gate does not admit draws into the owner. A `TransparencyResolve` follows the target's passes,
+   before anything samples the owner. A `BloomStep(name, "<target>.<attachment>")` makes `"<name>.glow"`; a
    `CompositeStep(name, form, scene, glow)` draws the surface with the core's composite (`overlay`, `overlay_glow` with
    `u_bloom_strength` and `u_hdr_exposure`, `opaque_glow`); a mipped `ModeTarget(..., mips=True)` with a colour and a
    circle (both RGBA16F, drawn premultiplied over and MAX) and a `DefocusStep(name, layer, onto)` with
    `u_defocus_radius`, `u_defocus_highlight` and `u_defocus_level` (Python resolves the level, `defocus.py`
-   `_read_size`; the core refuses one past `defocusReadLevelCap`, the layer's last level less two; the layer holds the core's top-first rows, so
-   the gather steps Python's taps mirrored, ABI 51). Members are settings or record fields by the one
-   rule; a stage is turned on or off by the program, never per record. On a device without `independentBlend` a pass
-   writing its attachments with differing states is refused: the mode is not offered on that backend (logged once by
-   Python).
+   `_read_size`; the core refuses one past `defocusReadLevelCap`, the layer's last level less two; the layer holds the
+   core's top-first rows, so the gather steps Python's taps mirrored, ABI 51). Members are settings or record fields by
+   the one rule; a stage is turned on or off by the program, never per record. On a device without `independentBlend` a
+   pass writing its attachments with differing states is refused: the mode is not offered on that backend (logged once
+   by Python).
 5. **What is refused, with its reason:** a setting or a record field no pass declares (unknown); a member no source
    fills (unfilled); a name with two owners (a setting or a field naming a core member, a setting naming a field); a
    value of the wrong size or without a defined conversion (a refused frame keeps the last drawn one); a sampler the
    shader declares that the program binds to no texture (unbound), one the program binds that the shader does not
    declare (unknown), one bound twice or sharing a binding (doubly bound), one at binding 17 or at its block's binding,
-   one that is not a `sampler2D`, a mip sampler over a texture set without mips; a pass that declares a separate
-   texture or sampler, storage, a push constant, a second block of its own, a block at binding 17 or an input other
-   than `v_uv` or `vUv` (a pass with its own vertex stage, step 4d, may read storage blocks bound to streams and take
-   its vertex stage's outputs); a schema that is not a valid fixed layout or names a compiled mode. A program that does not
-   take the current settings or textures is refused and the drawn one stays.
+   one that is not a `sampler2D`, a mip sampler over a texture set without mips; a pass that declares a separate texture
+   or sampler, storage, a push constant, a second block of its own, a block at binding 17 or an input other than `v_uv`
+   or `vUv` (a pass with its own vertex stage, step 4d, may read storage blocks bound to streams and take its vertex
+   stage's outputs); a schema that is not a valid fixed layout or names a compiled mode. A program that does not take
+   the current settings or textures is refused and the drawn one stays.
 6. **Its route** (a product mode, N5.1): its settings function in `rendering/quick/visualizer/native_route.py`
    `GENERIC_MODE_SETTINGS` (`(snapshot, card) -> members`) and `"vulkan"` in its descriptor's `renderer_backends`; the
    route encodes its record by its runtime schema and admits its frames by the Python node's rule (`_admission_flags`).

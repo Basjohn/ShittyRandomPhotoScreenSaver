@@ -41,6 +41,7 @@ from core.settings.visualizer_paths import direction_of, world_point
 from itertools import chain
 
 from core.abyssal_lanterns import LanternControls
+from core.extruded_ice import IceControls
 from core.constants.extruded_bubble_world import WAKE_POINTS
 from widgets.spotify_visualizer.extruded_bubble_material_paths import CHAIN_FADE_RATE, CHAINS_PER_STEP
 from widgets.spotify_visualizer.large_body_breathing import (
@@ -139,6 +140,7 @@ class ExtrudedBubbleControls:
     collision: tuple[float, float, float] = (0.4, 0.3, 0.3)   # Fuse, Pop, Bounce shares
     collision_scope: str = "all"            # "all", "big", "small" or "off"
     lanterns: LanternControls | None = None  # Abyssal Lanterns' clock (the frame runtime's); None: off
+    ice: IceControls | None = None           # the ice's, the same way
 
 
 @dataclass(frozen=True, slots=True)
@@ -177,6 +179,9 @@ class ExtrudedBubbleSnapshot:
     particle_travel: float = 0.0           # the particles' own travel (Particle Reactivity x the stream), world units
     microbubble_travel: float = 0.0        # the microbubbles' own travel (Microbubble Reactivity x the stream)
     lanterns: tuple[float, ...] = ()       # Abyssal Lanterns' clock, put here by the frame runtime; empty while off
+    ice: tuple[float, ...] = ()            # the ice's, the same way,
+    ice_ways: tuple[float, ...] = ()       # with each bubble's place on its way
+    ice_joins: tuple[float, ...] = ()      # and how far a formation's joins have frozen
     surface: tuple[float, ...] = ()        # over a floor: the surface's own travel, its swells' height, its glints (0..1)
 
     @property

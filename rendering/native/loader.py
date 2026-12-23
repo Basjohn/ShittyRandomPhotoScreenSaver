@@ -49,7 +49,7 @@ from rendering.native.spectrum import NativeSpectrum, spectrum_block
 MODULE_NAME = "_srpss_native_core"
 PACKAGE_MODULE = f"{__package__}.{MODULE_NAME}"
 #: The ABI this package speaks; ``SRPSS_NATIVE_CORE_ABI`` in ``native/core/src/abi.h`` (a test holds them equal).
-EXPECTED_ABI = 87  # a program may leave up to 64 record fields unread (N6.1, 22 Dec).
+EXPECTED_ABI = 88  # a closed window's device rests for the next window (23 Dec).
 HOST_KINDS = ("window", "hidden")
 
 
@@ -260,6 +260,12 @@ class NativeCore:
     def destroy_vulkan_instance(self) -> dict:
         """After every Vulkan host and window: the teardown steps and the validation messages per phase."""
         return json.loads(self.module.vulkan_instance_destroy())
+
+    def keep_window_devices(self, most: int) -> dict:
+        """Up to ``most`` devices of closed windows rest for the next windows instead of being destroyed (ABI 88, the
+        product's start; ``0``, as every process begins, destroys each with its window). NVIDIA's driver compiles heavy
+        shaders on in the background and holds a device's destruction until it is done: seconds on the GUI thread."""
+        return json.loads(self.module.vulkan_keep_window_devices(int(most)))
 
     def set_vulkan_phase(self, phase: str) -> None:
         """The phase the validation messages that follow are counted under."""

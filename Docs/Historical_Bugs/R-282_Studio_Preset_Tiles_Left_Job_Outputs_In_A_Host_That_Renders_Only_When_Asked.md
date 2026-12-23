@@ -13,9 +13,10 @@ reason=settings_dialog_close ... native_work=[native_job_images_retiring: 3]`, t
 
 `tools/studio_harness.py --hidden --mode waveform_ribbon --switch-to none --workspace appearance --commit
 waveform_ribbon_pulse_speed=12 --apply-preset "Sheet & Highlights=satin" --apply-preset "Sheet & Highlights=crystal"
---apply-preset "Sheet & Highlights=satin" --dwell 2.5 --setting widgets.spotify_visualizer.expanded_display_requested=true
---setting widgets.spotify_visualizer.preset_waveform_ribbon=7` times out the barrier on the same count of 3. The
-harness's `native_in_flight` trace shows the 3 appear the instant the Studio window is destroyed and never drain
+--apply-preset "Sheet & Highlights=satin" --dwell 2.5 --setting
+widgets.spotify_visualizer.expanded_display_requested=true --setting
+widgets.spotify_visualizer.preset_waveform_ribbon=7` times out the barrier on the same count of 3. The harness's
+`native_in_flight` trace shows the 3 appear the instant the Studio window is destroyed and never drain
 (`.artifacts/evidence/studio/harness/20261212_s131_trace2/`). The live Visualizer stays parked: not a collision.
 
 ## Cause
@@ -97,7 +98,20 @@ the frame driver. Both were redundant and are removed. The frame driver's own in
 - `3d12af35` (the registry fixes), every job-output mode's Studio (`20261212_s131_final_*`: Waveform twice, Sphere,
   Extruded Spectrum, Neon Lake): each Studio window released its own job images at its invalidation (3, 3, 2, 2, 1),
   nothing stayed retiring, the barrier completed, exit 0, no fault.
-- The readback keeper's build, the same five runs (`20261212_s131_keeper_*`): Waveform b hit R-283's harness defect (an access violation, not this bug). After that fix and with the redundant QRhi note removed (`385d1361`), the five runs `20261212_s131_dedup_*` all pass. Released at invalidation: 3, 3, 2, 2 and 1, the same as before, now through `window->rhi()` alone. Left to services: 0 in every sample.
+- The readback keeper's build, the same five runs (`20261212_s131_keeper_*`): Waveform b hit R-283's harness defect (an
+  access violation, not this bug). After that fix and with the redundant QRhi note removed (`385d1361`), the five runs
+  `20261212_s131_dedup_*` all pass. Released at invalidation: 3, 3, 2, 2 and 1, the same as before, now through
+  `window->rhi()` alone. Left to services: 0 in every sample.
 - From main after the merge, on its own ABI 63 module (`c20fca35`): the same five runs (`20261212_s131_main_*`) complete
   with no failure and a header-only fault log, nothing took the foreground, and Waveform's canonical L and P runs are
   identical to the store (`.artifacts/evidence/native_core/fast_proof/20261212_abi63_main_canonical/`).
+
+## Found later: the frame before was still the GPU's (23 Dec 2026, mended in ABI 88)
+
+The release at the end of a hidden host's frame rested on "its frame is synchronous". That holds for the frame itself
+only: the end of an offscreen frame waits for its own commands, and the frames before it are left to complete on their
+own. A picture retired one frame after its last use was destroyed while that earlier frame still counted as running:
+five of ten job-thread swaps in `job_service_check.py --rounds swap` raised `VUID-vkDestroyImage-image-01000`, always in
+the frame after the handover, on ABI 87 and 88 alike. The runs between 12 and 23 Dec had no validation layer, so nobody
+saw it. `HiddenHost::renderFrames` now calls `QRhi::finish` before it releases, and only when something is retiring.
+Only hidden hosts were affected (Studio previews and captures); a real window releases after its frames in flight.

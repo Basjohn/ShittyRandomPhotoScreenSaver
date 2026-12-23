@@ -8,6 +8,7 @@
 #include <string_view>
 
 #include "frame_header.h"
+#include "tags.h"
 
 namespace srpss_audio {
 
@@ -26,7 +27,8 @@ public:
     {
         const uint64_t begin = next_;
         end_ = reader_.size();
-        while (dropLastTag(begin)) { }
+        while (const uint64_t size = lastTag(window_, begin, end_))
+            end_ -= size;
         if (!findFirst())
             return unknownFormat();
         const Notes notes = readNotes();
@@ -40,6 +42,8 @@ public:
             cut_ = cut_ || (found < frames && notes.bytes != end_ - first_);
             behind_ = found == frames ? notes.behind : 0;
             frames = found;
+            if (!shape_.aac && doubles_ > 1)
+                shape_.channels = 2; // some programs pack both sides as one channel where they are alike
         } else {
             behind_ = notes.behind;
             expected_ = frames;
@@ -62,6 +66,7 @@ public:
             contents.missing = damaged("The end of the file is damaged.");
         else if (cut_)
             contents.missing = cutShort();
+        contents.next = others_;
         return {};
     }
 
@@ -87,6 +92,14 @@ public:
     }
 
     bool skip(uint64_t) override { return reaches(index_); }
+
+    void correct(Contents &contents) override
+    {
+        if (contents.next == others_)
+            return;
+        contents.next = others_;
+        contents.frames = std::max<int64_t>(int64_t(frames_.size()) * shape_.samples - contents.delay, 0);
+    }
 
     // Two frames before the wanted one bring the decoder's filters into their state. Those, too, may lean on packed sound
     // in frames before them, so it starts where all of that is there.
@@ -317,7 +330,7 @@ private:
                 if (lost && at - begins >= least())
                     holes_.push_back({ frames_.size(), at - begins });
                 shortest_ = std::min(shortest_, frame.bytes), longest_ = std::max(longest_, frame.bytes);
-                bytes_ += frame.bytes, ++count_;
+                bytes_ += frame.bytes, ++count_, doubles_ += frame.channels == 2;
                 frames_.push_back(at);
                 next_ = at + frame.bytes;
                 tail_ = 0;
@@ -325,6 +338,10 @@ private:
             }
             if (skipTag(at))
                 continue;
+            if (isOther(at)) {
+                others_ = end_ = at;
+                break;
+            }
             if (!lost && endsInHeader(at)) {
                 cut_ = true;
                 return false;
@@ -336,6 +353,22 @@ private:
         }
         next_ = end_;
         return false;
+    }
+
+    // Whether frames of another kind begin here, of another rate for instance: several in a row, or as many as there are.
+    bool isOther(uint64_t at)
+    {
+        uint8_t like[kMpegHeadBytes];
+        MpegFrame frame;
+        for (int i = 0; i < kChain; ++i, at += frame.bytes) {
+            if (at == end_ && i > 1)
+                return true;
+            const uint8_t *p = at < end_ ? window_.at(at, kMpegHeadBytes) : nullptr;
+            if (!p || !readMpegFrame(p, frame) || frame.free || sameMpegStream(p, i ? like : like_) != (i > 0))
+                return false;
+            std::copy_n(p, kMpegHeadBytes, like);
+        }
+        return true;
     }
 
     // Whether the file is over before the next frame's header is.
@@ -432,46 +465,6 @@ private:
         return true;
     }
 
-    // Whether the last `size` bytes, of so many that are left, begin like this.
-    bool lastBegin(uint64_t size, uint64_t left, std::string_view with)
-    {
-        const uint8_t *p = size <= left ? window_.at(end_ - size, with.size()) : nullptr;
-        return p && std::memcmp(p, with.data(), with.size()) == 0;
-    }
-
-    // Whether they begin with an entry of an APE tag: the length of its text, its kind, its name.
-    bool lastBeginWithEntry(uint64_t size, uint64_t left)
-    {
-        const uint8_t *p = size <= left ? window_.at(end_ - size, 10) : nullptr;
-        return p && le32(p) < size && p[8] >= ' ' && p[8] <= '~' && p[9] >= ' ' && p[9] <= '~';
-    }
-
-    // Takes one tag off the end of the file. How long it is stands at its end. That is only believed if a tag begins there:
-    // a damaged number would take some of the sound with it.
-    bool dropLastTag(uint64_t begin)
-    {
-        const uint64_t left = end_ - std::min(end_, begin);
-        uint64_t size = 0;
-        const uint8_t *p = left >= 32 ? window_.at(end_ - 32, 32) : nullptr;
-        if (p && std::memcmp(p, "APETAGEX", 8) == 0) {
-            const uint64_t entries = le32(p + 12); // and these 32 bytes. A head in front of them is not counted
-            if (lastBegin(entries + 32, left, "APETAGEX"))
-                size = entries + 32;
-            else if (entries == 32 || lastBeginWithEntry(entries, left))
-                size = entries;
-        } else if (p && std::memcmp(p + 23, "LYRICS200", 9) == 0) {
-            for (int i = 17; i < 23; ++i)
-                size = size * 10 + uint64_t(std::clamp(p[i] - '0', 0, 9));
-            size += 15;
-            if (!lastBegin(size, left, "LYRICSBEGIN"))
-                size = 0;
-        } else if (lastBegin(128, left, "TAG")) {
-            size = 128;
-        }
-        end_ -= size;
-        return size > 0;
-    }
-
     Reader &reader_;
     Window window_;
     uint8_t like_[kMpegHeadBytes] = {}; // the first frame's header
@@ -487,6 +480,8 @@ private:
     uint64_t tail_ = 0;            // bytes behind the last frame that are none
     uint64_t bytes_ = 0, count_ = 0; // of the frames found
     uint32_t shortest_ = ~0u, longest_ = 0;
+    uint64_t doubles_ = 0;         // those of them with two channels
+    uint64_t others_ = 0;          // where frames of another kind begin. 0: nowhere, as far as the chain has been followed
     size_t index_ = 0;
 };
 

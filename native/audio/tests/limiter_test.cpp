@@ -201,7 +201,8 @@ TEST(a_step_back_gives_the_same_numbers_again)
     const Bytes song = floatWav(48000, 2, samples);
     Bell mixer, control;
     const auto deckOf = [&](uint64_t id) {
-        auto deck = std::make_shared<Deck>([song](Reason &) { return std::make_unique<MemoryReader>(song); }, id, mixer, control);
+        const auto open = [song](Reason &) { return std::make_unique<MemoryReader>(song); };
+        auto deck = std::make_shared<Deck>(std::make_shared<Song>(id, open), 0, mixer, control);
         while (!deck->ready())
             std::this_thread::yield();
         return deck;

@@ -31,12 +31,12 @@ void widenFloats(const uint8_t *from, double *to, size_t count)
         to[i] = std::abs(double(samples[i])) <= kMostLevel ? double(samples[i]) : 0.0;
 }
 
-Reason noMemory() { return { Fault::CannotRead, "There is not enough memory for this file." }; }
+std::atomic<uint64_t> decks { 0 };
 
 } // namespace
 
-Deck::Deck(Opener opener, uint64_t id, Bell &mixer, Bell &control)
-    : id_(id), mixer_(mixer), control_(control), thread_([this, open = std::move(opener)] { run(open); })
+Deck::Deck(std::shared_ptr<Song> song, uint64_t part, Bell &mixer, Bell &control)
+    : song_(std::move(song)), part_(part), serial_(++decks), mixer_(mixer), control_(control), thread_([this] { run(); })
 {
 }
 
@@ -75,12 +75,6 @@ bool Deck::ready()
 {
     std::lock_guard lock(mutex_);
     return ready_;
-}
-
-std::vector<Gap> Deck::gaps()
-{
-    std::lock_guard lock(mutex_);
-    return gaps_;
 }
 
 Reason Deck::ending()
@@ -152,13 +146,13 @@ int64_t Deck::mix(double *to, int64_t wanted)
     return int64_t(n);
 }
 
-void Deck::run(const Opener &opener)
+void Deck::run()
 {
     Reason reason;
     try {
-        std::unique_ptr<Reader> reader = opener(reason);
+        std::unique_ptr<Reader> reader = song_->opener()(reason);
         if (reader)
-            track_ = Track::open(std::move(reader), reason);
+            track_ = Track::open(std::move(reader), reason, part_);
         if (track_) {
             codec_ = track_->codec();
             format_ = track_->format();
@@ -167,6 +161,7 @@ void Deck::run(const Opener &opener)
             capacity_ = std::max<size_t>(std::min(kSeconds * format_.rate, kMostBytes / frame) / kStep, 3) * kStep;
             ahead_ = capacity_ - capacity_ / kStep / 3 * kStep;
             ring_.resize(capacity_ * frame);
+            song_->learn(part_, *track_);
         }
     } catch (const std::exception &) {
         track_.reset();
@@ -205,15 +200,19 @@ void Deck::unpack()
                     behind_ = std::min(behind_, capacity_ - held_ - kStep);
             }
             size_t got = 0;
-            bool ended = false;
+            bool ended = false, isNews = false;
             Reason ending;
-            std::vector<Gap> gaps;
             try {
                 if (place >= 0)
                     track_->seek(place);
                 if (!room) {
-                    // Everything wanted is unpacked: a quiet moment to bring more of the packed file into memory.
+                    // Everything wanted is unpacked: a quiet moment to bring more of the packed file into memory, or to see
+                    // how long the rest of the song is.
                     busy = track_->readAhead();
+                    if (!busy && song_->explore()) {
+                        busy = true;
+                        control_.ring();
+                    }
                     continue;
                 }
                 if (track_->prepare(kStep))
@@ -222,7 +221,7 @@ void Deck::unpack()
                 got = track_->read(ring_.data() + to * format_.frameBytes(), kStep);
                 ended = track_->ended();
                 ending = track_->ending();
-                gaps = track_->gaps();
+                isNews = song_->learn(part_, *track_); // before the end is told: what follows may be a further part
             } catch (const std::exception &) {
                 ended = true;
                 ending = noMemory();
@@ -236,12 +235,11 @@ void Deck::unpack()
                     ending_ = ending;
                 }
                 frames_ = track_->frames();
-                gaps_.swap(gaps);
                 isReady = !ready_ && (ended_ || held_ >= format_.rate / 10);
                 ready_ = ready_ || isReady;
             }
             mixer_.ring();
-            if (isReady)
+            if (isReady || isNews)
                 control_.ring();
         }
     }

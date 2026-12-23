@@ -14,7 +14,7 @@ import pytest
 
 from core.settings.default_contract import require_canonical_default
 from core.settings.visualizer_mode_settings import (
-    Choice, Colour, Range, SceneCameraPosition, ScenePath, Slider, Toggle, Triangle, require_mode_settings,
+    Choice, Colour, Direction, Range, ScenePath, Slider, Toggle, Triangle, require_mode_settings,
 )
 from ui.studio.extruded_bubble_adapter import (
     PATH_GROUP, ExtrudedBubbleStudioAdapter, ExtrudedBubbleStudioEvaluator, SyntheticInputs, build_frame,
@@ -70,7 +70,7 @@ def test_every_registry_control_is_editable_in_the_studio():
     for control in spec().body_controls:
         props = by_key[control.key]
         assert all(not p.instrument_only for p in props)
-        if isinstance(control, (ScenePath, SceneCameraPosition, Triangle)):
+        if isinstance(control, (Direction, Triangle)):            # a path and the camera's position are Directions too
             # Every element of the stored vector is its own row (no element silently fixed).
             assert sorted(p.path[1] for p in props) == list(range(len(values[control.key]))), control.key
         else:

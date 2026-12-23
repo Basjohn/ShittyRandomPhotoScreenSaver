@@ -18,7 +18,7 @@ bool isBox(const uint8_t *head)
 
 } // namespace
 
-std::unique_ptr<Container> openContainer(Reader &reader, Contents &contents, Reason &reason)
+std::unique_ptr<Container> openContainer(Reader &reader, uint64_t part, Contents &contents, Reason &reason)
 {
     Window window(reader);
     // ID3 tags may stand before any of these, more than one of them.
@@ -40,9 +40,9 @@ std::unique_ptr<Container> openContainer(Reader &reader, Contents &contents, Rea
         else if (isTag(head, "FORM") && (isTag(head + 8, "AIFF") || isTag(head + 8, "AIFC")) && start == 0)
             container = makeAiffFile(reader);
         else if (isTag(head, "fLaC"))
-            container = makeFlacFile(reader, start), behind = true;
+            container = makeFlacFile(reader, start, part), behind = true;
         else if (isTag(head, "OggS"))
-            container = makeOggFile(reader, start);
+            container = makeOggFile(reader, part ? part : start);
         else if (isTag(head, "wvpk"))
             container = makeWavPackFile(reader, start), behind = true;
         else if (isTag(head, "MAC ") || isTag(head, "MACF")) // F: made from floats
@@ -52,10 +52,14 @@ std::unique_ptr<Container> openContainer(Reader &reader, Contents &contents, Rea
         else if (std::memcmp(head, kWma, sizeof kWma) == 0)
             reason = unsupported("WMA files are not supported.");
         else
-            container = makeFrameFile(reader, start), behind = true; // MP3 and AAC have no mark of their own: it looks for frames
+            container = makeFrameFile(reader, part ? part : start), behind = true; // MP3 and AAC have no mark of their own: it looks for frames
     }
     if (container)
         reason = container->open(contents);
+    if (container && behind && reason.fault == Fault::NotThisFormat) { // nor has FLAC that was cut out of a stream
+        container = makeFlacFile(reader, start, part);
+        reason = container->open(contents);
+    }
     if (container && !reason.failed()) {
         // What the file's own kind of note says counts first, then the APE tag: programs that change an MP3's loudness
         // correct that one.

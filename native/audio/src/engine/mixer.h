@@ -36,7 +36,7 @@ public:
     // What follows the track that is heard, how it is joined to it, or how loud they are has changed. The row begins with
     // that track.
     void change(std::vector<Cue> row);
-    uint64_t heard() const { return heard_.load(); } // the track of the newest plan that is given out now, 0: none yet
+    uint64_t heard() const { return heard_.load(); } // the deck of the newest plan that is given out now, 0: none yet
     bool low() const { return low_.load(); }         // less than half a minute of the newest row is left
 
     std::vector<Segment> segments(); // which track is heard where, in the order of the sound
@@ -74,7 +74,7 @@ private:
     void write(Lane &lane, int64_t count);
     void silence(Lane &lane, int64_t until);
     void fadeOut(Lane &lane);
-    void mark(Lane &lane, uint64_t track, int64_t frame, uint32_t rate, int64_t place);
+    void mark(Lane &lane, const Reel::Name &name, int64_t place);
     void publish(const Lane &lane);
     void tell();
     static int64_t placeAt(const Lane &lane, int64_t sound);

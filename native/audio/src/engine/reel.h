@@ -51,12 +51,13 @@ public:
         uint8_t depth = kAltered;
     };
     Piece mix(double *to, int64_t wanted);
-    // What is heard at a place, up to a second behind the next frame: the track, its frame, and its rate, up to another place.
+    // What is heard at a place, up to a second behind the next frame: the song, its frame, and its rate, up to another place.
     struct Name {
         uint64_t track = 0;
         int64_t frame = 0;
         uint32_t rate = 0;
         int64_t until = kNever;
+        uint64_t deck = 0;
     };
     Name nameOf(int64_t place) const;
     bool enough(int64_t wanted); // that many frames are there, or all that will come of the track that is read

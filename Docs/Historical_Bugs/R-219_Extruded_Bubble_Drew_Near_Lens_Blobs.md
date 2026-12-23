@@ -3,6 +3,15 @@
 **Status:** fixed 14 Nov 2026 (plan item 1B.10, found in the lead's review of the "Under The Ice" preset). Operator
 rule (14 Nov): "We never ever want near lens blobs."
 
+**No exception (operator, 23 Dec 2026).** Iced glass was to be let past this rule, because the ice mock shows one bubble
+over half the picture. The operator: "No keep it small, it is merely an example of a potential bubble. Force
+near/near-field bubbles suck". So:
+- the rule holds for iced glass as for any other, and no setting lifts it;
+- no preset and no layout pushes bubbles toward the camera to fill the picture: it is filled by number and by spread in
+  the middle distance;
+- existing presets are left as they are ("Don't mess with the other presets"), Indie Gogo's near bubble too
+  ([side defects](../Tasks/SideDefects.md)).
+
 `ebLens` (`rendering/gl_programs/extruded_bubble_program.py`) is the render-only proximity owner for ordinary shells
 and fused clusters. It now eases a shell out as its lens circle grows past `EB_LENS_FADE`:
 - fully drawn below 0.15 of the near layer's budget;
@@ -19,7 +28,8 @@ assertions replace the old "a near giant draws as full-opacity bokeh" ones:
 - approaching the lens its opacity falls without ever rising, through partial values, to nothing before it fills
   the view;
 - an off-axis shell's energy falls as its surface nears the eye;
-- the eye inside a fused pair's bound draws nothing, while the same pair farther off draws without filling the gap.
+- the eye inside a fused pair's bound draws nothing, while the same pair farther off draws without filling the gap;
+- iced glass fades by the same rule (`tests/test_extruded_bubble_ice.py`, 23 Dec).
 
 Negative control: with the fade disabled (`EB_LENS_FADE` set past the budget), 8 of those cases fail.
 

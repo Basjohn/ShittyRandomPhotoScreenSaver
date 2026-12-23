@@ -27,11 +27,15 @@ struct Gap {
 // what follows.
 class Track {
 public:
-    static std::unique_ptr<Track> open(std::unique_ptr<Reader> reader, Reason &reason);
+    // `part`: where in the file it begins, as next() of the part before it says. 0: the file from its beginning.
+    static std::unique_ptr<Track> open(std::unique_ptr<Reader> reader, Reason &reason, uint64_t part = 0);
 
     const Format &format() const { return contents_.format; }
     CodecId codec() const { return contents_.codec; }
     int64_t frames() const { return contents_.frames; } // -1: unknown until the end
+    // Where in the file the song goes on as a track of its own, because its rate or its channels change there or another
+    // recording begins. 0: nowhere. Most files say it at once, some only when that place is reached.
+    uint64_t next() const { return contents_.next; }
     const Loudness &loudness() const { return contents_.loudness; }
     int64_t position() const { return position_; }
 

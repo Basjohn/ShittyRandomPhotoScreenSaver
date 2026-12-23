@@ -17,6 +17,7 @@ struct Segment {
     int64_t frame = 0;
     uint32_t rate = 0; // the track's frames for each second. 0: it waits there, its frames came too late
     int64_t place = 0; // the mixer's own count of the same frame, in which it does not wait
+    uint64_t deck = 0; // Deck::serial() of the one it comes from: a track may have several, one behind the other
 
     // The track's frame at frame `now` of a sound with `stream` frames for each second.
     int64_t at(int64_t now, uint32_t stream) const
@@ -59,7 +60,7 @@ struct Take {
     const bool fresh;        // it starts with a track's very first frame, which is never faded in
     std::atomic<int64_t> released;       // frames before this one are finished
     std::atomic<int64_t> ends { kNever };
-    std::atomic<uint64_t> last { 0 };    // the track it ends with, once it does
+    std::atomic<uint64_t> last { 0 };    // the deck it ends with, once it does
     std::atomic<Fate> fate { Fate::Open };
 
 private:

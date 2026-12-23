@@ -161,6 +161,15 @@ jobs:
           .venv-linux-native/bin/python tools/github_remote_build.py stage-native --target native_module_linux --build-dir build/native_module_linux
           .venv-linux-native/bin/python tools/github_remote_build.py manifest --target native_module_linux --commit "$COMMIT" \
             --token "$RUN_TOKEN" --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT" --out remote_build_manifest.json
+      # GPU-free: the staged module's own threads (the job service's latch, cancellation, prime threads and teardown) and
+      # its shader cache file, as this system's threads run them. The one test left out draws through the test suite's Qt app.
+      - name: Test the job service and the shader cache
+        run: |
+          set -euo pipefail
+          .venv-linux-native/bin/python -m pytest -q --noconftest -p no:cacheprovider -p no:pytest-qt \
+            tests/test_native_core_jobs.py tests/test_native_core_pipeline_cache.py \
+            -k "not lost_texture_listener" \
+            2>&1 | tee "logs/native_module_linux_tests_${RUN_TOKEN}.log"
       - uses: actions/upload-artifact@v4
         with:
           name: srpss-native_module_linux

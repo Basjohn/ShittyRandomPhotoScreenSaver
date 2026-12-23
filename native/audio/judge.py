@@ -16,6 +16,8 @@ AAC may tell of a band that it is noise, and how loud. Which noise is free, so t
 unpacks each file twice, with other noise the second time, and what differs then is noise. There FFmpeg's sound may be as far
 from the core's as the core's two are from each other, and must be as loud. Everywhere else it is held to the same tolerance.
 
+Files that change on the way or are wrong about themselves are judged in ``judge_outside.py``, part by part.
+
     python native/audio/judge.py --program FILE --opus-compare FILE --work DIR --json FILE [--only WORD]
 """
 from __future__ import annotations
@@ -33,6 +35,7 @@ import av
 import numpy as np
 
 import judge_files
+import judge_outside
 
 TYPES = {"s16": np.int16, "s32": np.int32, "f32": np.float32, "f64": np.float64}
 SPEAKERS = {"FL": 0x1, "FR": 0x2, "FC": 0x4, "LFE": 0x8, "BL": 0x10, "BR": 0x20, "FLC": 0x40, "FRC": 0x80, "BC": 0x100,
@@ -40,7 +43,7 @@ SPEAKERS = {"FL": 0x1, "FR": 0x2, "FC": 0x4, "LFE": 0x8, "BL": 0x10, "BR": 0x20,
 #: Files of encoders these runners do not have (apple_files.py).
 KEPT = Path(__file__).resolve().parent / "tests" / "apple"
 #: What the core does not play. It must say so in plain words, and not play half of what is there.
-REFUSED = {"he_aac", "old_ape"}
+REFUSED = {"he_aac", "old_ape", "refused"}
 #: The largest mean error and the largest single one, full scale being 1. MP3: ISO 11172-4 and 13818-4, for a decoder of
 #: full accuracy. Nobody publishes one for Vorbis, and the one for Opus is made for the ear. But decoders that all compute
 #: in 32 bit floats or finer, AAC's too, differ by their rounding only: one step of 24 bit sound in the mean, eight at the
@@ -63,9 +66,10 @@ class Unpacked:
     noise: np.ndarray | None = None  # AAC: what changes when the core draws other noise, if anything does
 
 
-def asked(program: Path, file: Path, scratch: Path, jumps: int = 0, again: Path | None = None) -> dict:
-    """What the core says about a file; the sound goes into ``scratch``, and with other noise into ``again``."""
-    more = ["--again", str(again)] if again else []
+def asked(program: Path, file: Path, scratch: Path, jumps: int = 0, again: Path | None = None, part: int = 0) -> dict:
+    """What the core says about a file, or about the part of it that begins at the byte ``part``; the sound goes into
+    ``scratch``, and with other noise into ``again``."""
+    more = ["--again", str(again)] if again else ["--part", str(part)]
     done = subprocess.run([str(program), "--unpack", str(file), "--to", str(scratch), "--jumps", str(jumps), *more],
                           capture_output=True, text=True, errors="replace")
     if done.returncode:
@@ -81,7 +85,9 @@ def ours(program: Path, file: Path, scratch: Path, jumps: int, is_aac: bool, is_
     data = np.fromfile(scratch, TYPES[told["type"]]).reshape(-1, told["channels"])
     scratch.unlink()
     if told["fault"] != ("cut_short" if is_cut else "") or told["gaps"]:
-        raise ValueError(f"the core finds something wrong: {told['fault']} {told['reason']} {told['gaps']} gaps")
+        raise ValueError(f"the core finds something wrong: {told['fault']} {told['reason']} gaps {told['gaps']}")
+    if told["next"]:
+        raise ValueError(f"the core finds a further part at the byte {told['next']}")
     noise = None
     if again:
         other = np.fromfile(again, TYPES[told["type"]]).reshape(-1, told["channels"])
@@ -89,6 +95,65 @@ def ours(program: Path, file: Path, scratch: Path, jumps: int, is_aac: bool, is_
         noise = None if np.array_equal(data, other) else data.astype(np.float64) - other
     return Unpacked(told["rate"], told["layout"], data, -1 if is_cut else told["told"], f"{told['type']}, {told['bits']} bit",
                     noise=noise)
+
+
+def in_parts(program: Path, file: judge_files.File, scratch: Path) -> tuple[list[Unpacked], list[int]]:
+    """Every part of a file whose sound changes on the way, and the byte at which each begins."""
+    parts, places, place = [], [], 0
+    while not places or place:
+        told = asked(program, file.path, scratch, 0 if file.gaps or file.says else 8, part=place)
+        if "rate" not in told:
+            raise ValueError(f"the core refuses part {len(parts) + 1}: {told['fault']}: {told['reason']}")
+        data = np.fromfile(scratch, TYPES[told["type"]]).reshape(-1, told["channels"])
+        scratch.unlink()
+        if told["reason"] != file.says or told["gaps"] != file.gaps:
+            raise ValueError(f"part {len(parts) + 1}: it says {told['reason']!r} with gaps {told['gaps']}, "
+                             f"not {file.says!r} with {file.gaps}")
+        parts.append(Unpacked(told["rate"], told["layout"], data, told["told"], f"{told['type']}, {told['bits']} bit"))
+        places.append(place)
+        place = told["next"]
+    return parts, places
+
+
+def odd(program: Path, file: judge_files.File, scratch: Path, spoiled: dict[str, list[str]]) -> dict:
+    """A file that is judged in ``judge_outside.py``: the figures, and under "wrong" everything that is."""
+    parts, places = in_parts(program, file, scratch)
+    whole = file.path.read_bytes()
+    if file.judge == "frames":
+        others = judge_outside.flac_parts(whole)
+
+        def verdict(mine: list[Unpacked]) -> dict:
+            return {"wrong": judge_outside.frames_agree(mine, others)}
+    else:
+        references = [np.fromfile(path, "<i2").astype(np.float64) for path in file.references]
+
+        def verdict(mine: list[Unpacked]) -> dict:
+            if not references:  # there is none of this file: only what the core says of it counts
+                return {"wrong": []}
+            if len(mine) != len(references):
+                return {"wrong": [f"{len(mine)} parts, there are {len(references)}"]}
+            all_ = [judge_outside.vector_agrees(one, whole[place:], reference, file.gaps, bool(file.says))
+                    for one, place, reference in zip(mine, places, references)]
+            return {name: max(one[name] for one in all_) for name in ("mean", "furthest")} \
+                | {"wrong": [text for one in all_ for text in one["wrong"]]}
+    figures = verdict(parts)
+    last = parts[-1]
+    if not figures["wrong"] and file.judge not in spoiled and last.data.shape[1] == 2 and len(parts) > (file.judge == "frames"):
+        def change(**what) -> list[Unpacked]:
+            return [*parts[:-1], replace(last, **what)]
+        data, one = last.data, last.data.copy()
+        one[len(one) // 2, 1] = one[len(one) // 2, 1] / 2 + (100 if data.dtype.kind != "f" else 2 ** -12)
+        bad = {"a frame late": change(data=np.concatenate([data[:1], data[:-1]])),
+               "a frame short": change(data=data[:-1], told=-1),
+               "one percent quieter": change(data=(data * 0.99).astype(data.dtype)),
+               "another rate": change(rate=last.rate + 1),
+               "left and right changed": change(data=data[:, ::-1]),
+               "one sample wrong": change(data=one),
+               "a part too many": [*parts, last]}
+        spoiled[file.judge] = [name for name, mine in bad.items() if not verdict(mine)["wrong"]]
+        figures["wrong"] += [f"the judge would not notice: {name}" for name in spoiled[file.judge]]
+    return {"encoder": file.encoder, "ours": " and ".join(dict.fromkeys(one.said for one in parts)),
+            "parts": [[one.rate, one.data.shape[1], len(one.data)] for one in parts], "says": file.says, **figures}
 
 
 def theirs(file: Path, decoder: str = "", is_cut: bool = False) -> Unpacked:
@@ -284,10 +349,17 @@ def main() -> int:
         try:
             if file.judge in REFUSED:
                 told = asked(program, file.path, scratch)
-                refused = "rate" not in told and bool(told["reason"])
+                refused = "rate" not in told and bool(told["reason"]) and told["reason"] == (file.says or told["reason"])
                 results[file.name] = {"encoder": file.encoder, "says": told["reason"],
-                                      "wrong": [] if refused else [f"must be refused in plain words, but: {told}"]}
+                                      "wrong": [] if refused else [f"must be refused in plain words {file.says!r}, but: {told}"]}
                 print(f"{'refused' if refused else 'WRONG  '} {file.name}  [{file.encoder}]  {told['reason']}", flush=True)
+                continue
+            if file.judge in ("frames", "vectors"):
+                results[file.name] = figures = odd(program, file, scratch, spoiled)
+                told = "".join(f"  {name} {figures[name]:.3g}" for name in ("mean", "furthest") if name in figures)
+                print(f"{'WRONG ' if figures['wrong'] else 'agrees'}  {file.name}  [{file.encoder}]{told}", flush=True)
+                for problem in figures["wrong"]:
+                    print(f"        {problem}", flush=True)
                 continue
             # Opus carries its past in every packet, so only the C++ tests look at its jumps, and at those in cut files.
             opus = file.judge == "opus"

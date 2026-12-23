@@ -46,6 +46,9 @@ struct Contents {
     int64_t frames = -1; // the finished sound's length, -1: unknown until its end
     Reason missing;      // what the file does not have or what of it is not played, told once all of the above was
     Loudness loudness {}; // by its tags
+    // Where in the file the song goes on with sound that needs another codec or another format: another rate, other channels,
+    // another recording. `frames` ends there, and the rest is opened as a part of its own. 0: nowhere, as far as is known.
+    uint64_t next = 0;
     // Frames of the longest packet, where packets stand on their own and are so long that unpacking one takes a while. The
     // track then keeps the last one for jumps, begins with the next one early, and does not end over a single lost one.
     int64_t longest = 0;

@@ -24,7 +24,7 @@ public:
         if (contents.setup.size() != kFlacInfoBytes)
             return damaged("The description of the sound is damaged.");
         info_ = readFlacInfo(contents.setup.data());
-        type_ = contents.format.type;
+        format_ = contents.format;
         std::vector<uint8_t> head { 'f', 'L', 'a', 'C', 0x80, 0, 0, uint8_t(kFlacInfoBytes) };
         head.insert(head.end(), contents.setup.begin(), contents.setup.end());
         feed(head.data(), head.size());
@@ -56,7 +56,8 @@ public:
     int64_t span(const uint8_t *packet, size_t n, int64_t &) const override
     {
         FlacFrame frame;
-        return readFlacFrame(packet, n, info_, frame) ? int64_t(frame.samples) : -1;
+        const bool isOurs = readFlacFrame(packet, n, info_, frame) && frame.rate == format_.rate && frame.channels == format_.channels;
+        return isOurs ? int64_t(frame.samples) : -1;
     }
 
 private:
@@ -79,13 +80,13 @@ private:
                                                   const FLAC__int32 *const channels[], void *self)
     {
         auto *codec = static_cast<FlacCodec *>(self);
-        const uint32_t count = frame->header.blocksize, width = codec->info_.channels, bits = codec->info_.bits;
-        if (!codec->block_ || codec->block_->frames || frame->header.channels != width
-            || frame->header.bits_per_sample != bits) {
+        // A frame may be narrower than the others: its numbers keep their size.
+        const uint32_t count = frame->header.blocksize, width = codec->format_.channels, bits = frame->header.bits_per_sample;
+        if (!codec->block_ || codec->block_->frames || frame->header.channels != width || bits > codec->format_.bits) {
             codec->broken_ = true;
             return FLAC__STREAM_DECODER_WRITE_STATUS_ABORT;
         }
-        if (codec->type_ == SampleType::S16) {
+        if (codec->format_.type == SampleType::S16) {
             int16_t *to = codec->block_->room<int16_t>(count, width);
             for (uint32_t i = 0; i < count; ++i)
                 for (uint32_t c = 0; c < width; ++c)
@@ -106,7 +107,7 @@ private:
 
     FLAC__StreamDecoder *decoder_ = nullptr;
     FlacInfo info_;
-    SampleType type_ = SampleType::S16;
+    Format format_;
     const uint8_t *bytes_ = nullptr;
     size_t left_ = 0;
     Block *block_ = nullptr;

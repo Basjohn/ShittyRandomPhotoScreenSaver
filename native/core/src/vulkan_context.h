@@ -69,7 +69,8 @@ bool admitLinuxVulkanGraphics(LinuxVulkanAdmission *out, QString *error);
 // in the layer), through VK_EXT_layer_settings when the layer offers it; the JSON says whether it did. Returns one JSON
 // object.
 QByteArray vulkanInstanceCreateJson(bool validation, bool shaderAccesses = false);
-// Destroys the process instance; refused while a device lives. Returns the steps and the message counts.
+// Destroys the process instance, the kept devices first; refused while another device lives. Returns the steps and the
+// message counts.
 QByteArray vulkanInstanceDestroyJson();
 bool vulkanInstanceExists();
 // The adopting QVulkanInstance of the process instance (QRhi and Qt Quick see this one); null before it exists.
@@ -102,6 +103,9 @@ bool deviceWithoutIndependentBlend();
 // restores it. Read at each device's creation.
 void setDeviceWithoutMeshShader(bool without);
 bool deviceWithoutMeshShader();
+// ABI 88, harness only: the next devices made as if the graphics family offered one queue, as AMD's and Intel's usually
+// does: no uploads off the frame, the prime threads on another family's queues. False restores it.
+void setDeviceWithOneGraphicsQueue(bool one);
 
 // N3.6, checkpoint audit 11 (harness only; no environment variable is read or set): the device-loss proofs on a real
 // loss Qt's own QRhi reports, with no TDR.
@@ -189,11 +193,22 @@ public:
     bool lost() const { return m_lost; }
     // vkDeviceWaitIdle, vkDestroyDevice, resetDeviceFunctions (idempotent). Only after every QRhi on the device is gone.
     QStringList destroy();
+    // ABI 88 (keepWindowDevice): the window and its QRhi are gone, the device stays for the next window. Qt's queue waited
+    // for, the raw objects destroyed, the job service cleared of the window's work and its file written (windowGone).
+    // False: the device was lost or its service failed, so it is destroyed as before.
+    bool rest(QStringList *steps);
+    // Whether a window may take it: Busy, an upload of an earlier window still runs on its job thread (or, without prime
+    // threads, a compile: a prime thread's goes on for the next window); Lost, it was lost while it rested (an empty
+    // submit on Qt's queue says so).
+    enum class Kept { Ready, Busy, Lost };
+    Kept keptState();
+    int earlierWindows() const { return m_earlierWindows; }
+    void countEarlierWindow() { ++m_earlierWindows; }
 
     quint64 device() const { return m_device; }
     quint64 physicalDevice() const { return m_physicalDevice; }
     quint32 family() const { return m_family; }
-    quint32 queues() const { return m_queues; } // of Qt's family: 2 when the job queue exists (N3.8)
+    quint32 queues() const { return m_queues; } // of Qt's family: 2 or more when the job queue exists
     QString deviceName() const { return m_name; }
     // The device's job service (N3.8, D9; null without a second queue). Contents find it by the VkDevice
     // (JobService::forDevice); destroy() stops it first.
@@ -207,8 +222,28 @@ private:
     quint32 m_queues = 1;
     bool m_deviceFault = false;   // VK_EXT_device_fault and its deviceFault feature enabled
     bool m_lost = false;          // markLost()
+    int m_earlierWindows = 0;     // ABI 88: the windows that had it before this one
     QString m_name;
     std::shared_ptr<JobService> m_jobs;
 };
+
+// ABI 88: a window's device (a hidden host's too: the Studios' previews) kept for the next one instead of destroyed.
+// NVIDIA's driver goes on compiling heavy shaders on threads of its own after their pipelines exist, and vkDestroyDevice
+// waits for them: loading a layout during Concrete Rain held the GUI thread for 10 to 24 seconds and could end the
+// program (23 Dec; stacks in nvoglv64 below VulkanDevice::destroy, a driver thread in nvgpucomp64). A thread of its own
+// would not help: the loader holds its lock during vkDestroyDevice, so the next vkCreateDevice waits too. A kept device
+// also keeps its job and prime threads with whatever they compile now, its shader cache and NGX, which the next window
+// would start again.
+// `most`: how many may rest at once (the product's start sets it, rendering/quick/bootstrap.py); 0, as every process
+// starts, destroys each device with its window and those resting now. GUI thread, all three.
+QByteArray keepWindowDevicesJson(int most);
+// True: `*device` rests (null afterwards). False: the caller destroys it. `steps` as VulkanDevice::destroy's.
+bool keepWindowDevice(std::unique_ptr<VulkanDevice> *device, QStringList *steps);
+// The device the next window gets, or null (create one): the last to rest that is ready; one lost meanwhile is destroyed.
+#ifdef Q_OS_LINUX
+std::unique_ptr<VulkanDevice> takeKeptDevice(const LinuxVulkanAdmission &admission); // its physical device and family
+#else
+std::unique_ptr<VulkanDevice> takeKeptDevice();
+#endif
 
 } // namespace srpss_core

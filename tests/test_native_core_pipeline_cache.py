@@ -49,6 +49,9 @@ def test_the_core_file_round_trips_refuses_every_mismatch_and_is_never_torn(tmp_
     assert result["absent"]["result"] == "absent"
     assert result["save_committed"] and result["loaded"]["result"] == "accepted" and result["round_trip_equal"]
     assert result["other_device"]["result"] == "rejected: device" and result["other_device_sections"] == 0
+    # Over the size limit it is not read, at the limit it is.
+    assert result["over_limit"]["result"] == "rejected: over the size limit" and result["over_limit_sections"] == 0
+    assert result["at_limit_equal"]
     c = result["concurrency"]
     assert c["torn"] == 0, c["torn_results"]
     assert c["reads"] >= 200 and c["read_a"] + c["read_b"] > 0
@@ -78,6 +81,9 @@ def test_qt_quicks_own_file_is_named_on_the_configuration_absent_present_and_unu
     # Present: an earlier save's blob is loaded, never truncated.
     assert q["present"]["result"] == "named" and q["present_save_is_file"] and q["present_load_is_file"]
     assert q["present_blob_kept"]
+    # Over the size limit Qt starts an empty one; at the limit (above) it stayed.
+    assert q["over_limit"]["removed_bytes"] > 0 and q["over_limit_file_bytes"] == 0 and q["over_limit_named"]
+    assert "removed_bytes" not in q["present"]
     assert q["other_settings_kept"]                      # the window's debug markers, a hidden host's timestamps
     # Unusable directory: nothing named, Qt left as it was.
     assert q["unusable"]["result"] != "named" and q["unusable_save"] == "" and q["unusable_load"] == ""
@@ -99,23 +105,35 @@ def _body(source: str, signature: str) -> str:
 
 
 def job_qrhi_cache_problems(source: str) -> list[str]:
-    """The job QRhi keeps its cache's data (the flag), loads the core's file right after its creation and before any
-    pipeline, and saves it in its orderly teardown before the QRhi goes, never after a device loss."""
+    """Each QRhi of the service's (the job thread's, the prime threads': one maker) keeps its cache's data (the flag) and
+    loads its file right after its creation and before any pipeline; the job thread's saves it in its orderly teardown
+    before the QRhi goes, the prime threads' before theirs (``save``, also a gone window's), never after a device loss,
+    nor when nothing was compiled (ABI 88)."""
     problems = []
-    set_up = _body(source, "bool setUp(QString *error) override")
-    tear_down = _body(source, "void tearDown() override")
+    backend = source[source.index("class RhiUploadBackend final"):]
+    set_up = _body(source, "std::unique_ptr<QRhi> createServiceRhi(")
+    tear_down = _body(backend, "void tearDown() override")
     if "QRhi::EnablePipelineCacheDataSave" not in set_up:
         problems.append("the job QRhi keeps no pipeline cache data")
     create, load = set_up.find("QRhi::create("), set_up.find("setPipelineCacheData(")
     if load < 0 or load < create:
         problems.append("the file is not loaded into the job QRhi after its creation")
-    lost, data, reset = (tear_down.find("deviceLost()"), tear_down.find("pipelineCacheData()"),
-                         tear_down.find("m_rhi.reset();"))
-    if data < 0 or reset < 0 or data > reset:
+    save = _body(backend, "void save() override")
+    write = _body(source, "QJsonObject saveServiceRhiCache(")
+    thread = _body(source, "void JobService::primeThreadMain(Primer *primer)")
+    if thread.count("!m_backend->deviceLost()") != thread.count("primer->backend->save();") or not (
+            0 <= thread.rfind("primer->backend->save();") < thread.find("primer->backend->tearDown();")):
+        problems.append("a prime thread's data is not saved before it goes, or after a loss")
+    saved, reset = tear_down.find("save();"), tear_down.find("m_rhi.reset();")
+    if saved < 0 or reset < 0 or saved > reset:
         problems.append("the job QRhi's data is not saved before it goes")
+    lost, data = save.find("if (deviceLost())"), save.find("saveServiceRhiCache(")
+    same, written = write.find("if (blob.size() == *fileBytes)"), write.find("savePipelineCache(")
     if lost < 0 or lost > data:
         problems.append("a lost device's cache would be saved")
-    if "savePipelineCache(" not in tear_down:
+    if not 0 <= same < written:
+        problems.append("the file is written when nothing was compiled")
+    if written < 0:
         problems.append("the teardown writes no file")
     return problems
 
@@ -123,13 +141,15 @@ def job_qrhi_cache_problems(source: str) -> list[str]:
 def test_the_job_qrhi_loads_at_creation_and_saves_at_its_orderly_teardown():
     source = (CORE / "src" / "job_service.cpp").read_text(encoding="utf-8")
     assert job_qrhi_cache_problems(source) == []
-    # Negative controls: the save after the QRhi went, and no loss guard.
-    tear_down = _body(source, "void tearDown() override")
-    late = tear_down.replace("m_rhi.reset(); // QRhiVulkan::destroy", "// moved", 1).replace(
-        "QJsonObject cache;\n        if (m_rhi) {", "QJsonObject cache;\n        m_rhi.reset();\n        if (m_rhi) {", 1)
-    assert late != tear_down and job_qrhi_cache_problems(source.replace(tear_down, late))
-    unguarded = tear_down.replace("if (deviceLost())", "if (false)", 1)
-    assert unguarded != tear_down and job_qrhi_cache_problems(source.replace(tear_down, unguarded))
+    # Negative controls: the save after the QRhi went, no loss guard, and a write at every close.
+    backend = source[source.index("class RhiUploadBackend final"):]
+    tear_down, save = _body(backend, "void tearDown() override"), _body(backend, "void save() override")
+    write = _body(source, "QJsonObject saveServiceRhiCache(")
+    late = tear_down.replace("            save();\n", "", 1) + "\n            save();\n"
+    unguarded = save.replace("if (deviceLost())", "if (false)", 1)
+    always = write.replace("blob.size() == *fileBytes", "false", 1)
+    for body, broken in ((tear_down, late[:-2] + "}"), (save, unguarded), (write, always)):
+        assert broken != body and job_qrhi_cache_problems(source.replace(body, broken)), broken
 
 
 def qt_quick_cache_wiring_problems(vulkan_context: str, pipeline_cache: str, host_adapter: str) -> list[str]:

@@ -22,6 +22,7 @@ inline Reason damaged(std::string text) { return { Fault::Damaged, std::move(tex
 inline Reason damagedHere() { return damaged("The file is damaged here."); }
 inline Reason cutShort() { return { Fault::CutShort, "The file ends before the sound does." }; }
 inline Reason cannotRead() { return { Fault::CannotRead, "The file cannot be read." }; }
+inline Reason noMemory() { return { Fault::CannotRead, "There is not enough memory for this file." }; }
 
 constexpr const char *faultName(Fault fault)
 {

@@ -982,10 +982,11 @@ freshness, the source rules, the table on the Python reference with its naive co
 # conventions with its negative controls, detach/re-attach/close), the window host on a real window kept off screen
 # (probe on Qt's render thread, detach, re-attach, destroyed mid-frame) and lifecycle cycles, each kind of ours right
 # after its per-API control doing the same with Qt alone (what drivers and Qt keep per cycle themselves:
-# Native_Core_N06_N07_Qt_Facts.md section J); Vulkan on the module's own instance and devices, every validation message
+# Native_Core_N06_N07_Qt_Facts.md section J); `kept`: two windows and a hidden host one after
+# another on the device the first left, ABI 88; Vulkan on the module's own instance and devices, every validation message
 # attributed (only Qt 6.12.0's recorded defects excused)
 python native/core/python/host_check.py --module-dir release/native_module --require-validation --layer-path <layer dir>
-    [--apis opengl vulkan d3d11 d3d12] [--rounds hidden window lifecycle] [--cycles 16] [--label n22_hosts]
+    [--apis opengl vulkan d3d11 d3d12] [--rounds hidden window kept lifecycle] [--cycles 16] [--label n22_hosts]
 ```
 
 **A build's first frames (ABI 59, step 6 rung 2):** on Vulkan a mode content's pipelines are primed on the job thread
@@ -1194,9 +1195,10 @@ reads.
 # drawn exactly; job frames equal in-frame frames; the hand-over keeps the previous photo while frames go on; the render
 # thread's record time per image change both ways; a superseded image cancelled; nothing at rest; the lost edge; the job
 # thread's probe and its QRhi on the device's job queue; job latencies), lifetime (host closed with upload jobs in
-# flight: nothing left); Vulkan validated
+# flight: nothing left), one_queue (by name; Vulkan: the card shown as one with a single graphics queue: its pipelines
+# compile on another family's queues, its uploads stay in the frame); Vulkan validated
 python native/core/python/job_service_check.py --module-dir release/native_module --require-validation --layer-path <layer dir>
-    [--apis opengl vulkan] [--rounds swap lifetime] [--photos A.jpg B.jpg ...] [--label n38_job_service]
+    [--apis opengl vulkan] [--rounds swap lifetime | one_queue] [--photos A.jpg B.jpg ...] [--label n38_job_service]
 # Step 6 rung 1 (first pipeline creates off the render thread): whether the driver carries a compile across QRhis of
 # one device (no window, no validation; the probe's own device and two QRhis, the job queue's and queue 0's): Neon
 # Lake's basin surface and marks with glow, RGBA8 and RGBA16F x4, every SPIR-V salted so no cache has seen it; each

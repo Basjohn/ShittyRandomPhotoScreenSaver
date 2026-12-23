@@ -1155,8 +1155,9 @@ private:
     // Visualizer's cadence is untouched. The chain is bounded by the build's unit count.
     // ABI 59 (pipeline_prime.h): a build on a device with a job service first primes its units on the job thread; the
     // warm step creates a unit only once its prime ended (Primed, or no twin: Skipped, Failed, Abandoned), or in-frame
-    // after kPrimeWaitNs of waiting on it. Waiting: the record's first unit is still priming, nothing ran; the prime's
-    // end asks for the next record (the notifier), so a waiting record asks for none.
+    // after kPrimeWaitNs of waiting on it while the job thread compiled nothing (ABI 88). Waiting: the record's first
+    // unit is still priming, nothing ran; the prime's end asks for the next record (the notifier), so a waiting record
+    // asks for none.
     enum class Warm { Idle, Ran, Failed, Stale, Waiting };
     // `all` starts with the target-readback request; queued work folds the source's diagnostic policy into it once.
     // The record uses that same sampled decision to allow drawing after the completed units, without another load.

@@ -6,9 +6,9 @@
 
 The temporary checklist of side defects: what was found in passing and is not mended yet, each with its cause, its cure
 and its owner. Grouped by nobody's plan but their own: Extruded Bubble's glass and its stored check, Waveform's edges
-and water, Settings by keyboard and screen reader, the audio core's odd files, the shader file that only grows, two slow
-test files, and five tests that fail on main (22 Dec). What is closed leaves this page;
-watches with no work owed are in the [Watchlist](Watchlist.md).
+and water, Settings by keyboard and screen reader, the audio core's odd files, two slow test files, and seven tests that
+fail on main (five from 22 Dec, two from 23 Dec). What is closed leaves this page; watches with no work owed are in the
+[Watchlist](Watchlist.md).
 
 ## Index
 
@@ -93,16 +93,13 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
   14b of the live plan, with the core's own count of passes, draws, dispatches and uploads per frame, which replaces the
   lost call counts as the proof that an addition costs other modes nothing. The sweep also lists unused code and
   comments that describe the old path.
-- [ ] **The audio core gives up on odd files other players play (23 Dec, the lead, FLAC testbench and MPEG conformance
-      streams through the core in memory).** Every whole FLAC is right by its own checksum, and every MPEG layer III
-      stream is within half a step of 16 bit, once a stored gain keeps the loud ones away from the limiter. Left: a FLAC
-      whose header names too few samples stops there without a word (`faulty/05`); one whose header names too small a
-      block ends after two blocks (`faulty/01`); one whose first block is not the description is refused (`faulty/07`);
-      a FLAC that changes its rate, channels or width on the way is called damaged (`uncommon/01` to `04`), which it is
-      not: say so, or play on; an MP3 that changes from mono to stereo plays on as mono without a word (`l3-he_mode`).
-      The files lie in `D:/SRPSS_Keep/Audio Test Sets` with their hashes and origin (operator's yes, 23 Dec: tests on D:
-      and on GitHub's machines, never in Git); both sets belong into `native/audio/judge.py`, the MPEG one with its own
-      `.pcm` files as the judge. Owner: the SMP slot, a short task after APE and before the equalizer.
+- [ ] **What is left of the odd files other players play (23 Dec, SMP slot).** The FLAC testbench and the MPEG vectors
+      play and stand in `native/audio/judge.py`
+      ([how](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#a-song-of-several-parts)). Left, all small: MPEG
+      layers I and II are called "not a sound file the player knows", which is not the whole truth (owner: whoever adds
+      the layers, or a sentence of its own); an MP3 with a correct note that begins with one channel and has two later
+      plays those mixed down, because nobody reads it through; FLAC without any description of its sound (`faulty/06`)
+      is refused although its frames could say all of it (the lead's decision, 23 Dec).
 - [ ] **The bars hear other frequencies on a device that does not run at 48 kHz (23 Dec, SMP audio core, read in the
       code, not measured).** The capture opens at the device's own rate (`utils/audio_capture.py`), but
       `widgets/spotify_visualizer/bar_computation.py` spreads the bars over the transform's bins by number, so for one
@@ -111,24 +108,13 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       (`raw_audio_scale.ANALYSIS_SAMPLE_RATE`). A cure changes reactivity, so nothing is touched without the operator.
       Owner: the lead, with SMP step 4, which measures it ([what was
       found](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#5-the-ring-for-the-visualizers)).
-- [ ] **A first start of Concrete Rain freezes the whole saver twice, 4 to 11 s each (23 Dec, the built Dashboard and
-      Diagnostic of `b4df0f279`, both streets, four first starts of four, on a shared machine).** The render thread
-      waits 15 s for a shader the job thread compiles, then makes it itself (`native/core/src/mode_content.cpp`
-      `primeHolds`, `kPrimeWaitNs`, set when the heaviest took 3.8 s), and the GUI thread waits with it: no wallpaper,
-      no clock, no key. Concrete Rain's two take 16 s each on a quiet machine, so any slower one always meets it. Cure:
-      the bound only for a shader the job thread has not begun; one it is compiling is waited for, as its end always
-      wakes the mode. Evidence: `.artifacts/evidence/build/built_product_run/20261223_dashboard_all_165726`
-      (`logs_mode_concrete_rain`, 17:02:27 and 17:02:46). Owner: Concrete Rain's builder with 6e.
-- [ ] **The saved shader file only grows, and is written whole at every close (found 23 Dec).** The core's
-      `srpss_core_vulkan` and Qt Quick's `qqpc_vulkan` load the old contents, add the new and write everything back,
-      changed or not (`native/core/src/job_service.cpp` `tearDown`, `pipeline_cache.cpp`). Nothing drops a shader that
-      no longer exists. In source runs the core's file reached 166 MB in under 20 hours of changing shaders (1,177
-      entries; the installed copy's 13 MB, 276), and Qt's is as large. Users see the slow form: Qt's file grows with
-      every update until the driver changes. The operator (23 Dec): shaders on the SSD are "not a problem if they do not
-      accumulate". Cure: a new file when the core or the shader packs change, the old one deleted; no write when nothing
-      new was compiled. Only SRPSS's own files: the driver's store (`NVIDIA/DXCache`) holds other apps' shaders and is
-      never touched (operator, 23 Dec: "Don't mess with my other app shaders"). Owner: Concrete Rain's builder with 6e,
-      before [shaders prepare themselves](QoL.md).
+- [ ] **No AMD or Intel card has run the background compiles (23 Dec).** ABI 88 compiles there on the card's separate
+      compute or transfer queues, seen only with this PC's card shown as such a one (`job_service_check.py --rounds
+      one_queue`, a live first start). A chip with one queue in all (some old Intel ones) still compiles in the frame.
+      Owner: the lead, with [shaders that prepare themselves](QoL.md), whose separate process covers those chips too.
+- [ ] **Qt Quick's own shader file is still written whole at each close (23 Dec).** `qqpc_vulkan`, capped at 64 MB since
+      ABI 88; the core's own files are written only when something new was compiled. Owner: with [shaders that prepare
+      themselves](QoL.md).
 - [ ] **Two test files take minutes (found 23 Dec).** `test_appearance_conversion.py` 416 s and
       `test_settings_dialog.py` 176 to 205 s (32 s when the runner's times were recorded), on either desktop and with
       other runs beside them. Much of it is setup and teardown, 4 to 7 s for one test: a whole Settings dialog or set of
