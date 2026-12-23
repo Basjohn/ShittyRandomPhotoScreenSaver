@@ -9,7 +9,7 @@ Reason MemoryOutput::open(const Format &wish, Format &given)
     std::lock_guard lock(mutex_);
     begun_ = time();
     passed_ = 0;
-    format_ = given = wish;
+    format_ = given = likely(wish);
     ++opened_;
     return {};
 }
@@ -53,10 +53,10 @@ int64_t MemoryOutput::time() const
     return format_.rate ? begun_ + passed_ * 1000000000 / int64_t(format_.rate) : 0;
 }
 
-int64_t MemoryOutput::heardAt(int64_t stream)
+Moment MemoryOutput::heard(int64_t given)
 {
     std::lock_guard lock(mutex_);
-    return begun_ + stream * 1000000000 / int64_t(format_.rate);
+    return { given, begun_ + given * 1000000000 / int64_t(format_.rate), double(format_.rate) };
 }
 
 void MemoryOutput::wake()

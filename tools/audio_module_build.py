@@ -32,8 +32,10 @@ LICENCES_DIR = "licences"
 
 #: Everything the module may ask of the system it is loaded on. Anything else (a C++ runtime of its own version, Qt, a
 #: codec library someone would have to install) is refused, so the lists grow only with a reason. The "api-ms" name is
-#: Windows itself, from version 8 on: the call a thread sleeps in until another one rings (std::atomic's wait).
-WINDOWS_DLLS = frozenset({"python3.dll", "kernel32.dll", "api-ms-win-core-synch-l1-2-0.dll"})
+#: Windows itself, from version 8 on: the call a thread sleeps in until another one rings (std::atomic's wait). ole32 is
+#: how Windows' sound devices are reached, avrt how it is told that the thread that feeds one must not be late. Linux'
+#: libpulse is not listed: it is opened when it is first needed, and the module loads without it.
+WINDOWS_DLLS = frozenset({"python3.dll", "kernel32.dll", "api-ms-win-core-synch-l1-2-0.dll", "ole32.dll", "avrt.dll"})
 LINUX_LIBRARIES = frozenset({"libstdc++.so.6", "libgcc_s.so.1", "libm.so.6", "libc.so.6", "ld-linux-x86-64.so.2"})
 GLIBC_FLOOR = (2, 35)
 
@@ -84,9 +86,10 @@ def stage(root: Path, build_dir: Path, target: Any) -> list[Path]:
 
 #: What the runner writes besides the compiler's log, and what in each must be true of every entry. The check of the module
 #: itself (``native/audio/check.py``), the core's own tests (``srpss_audio_tests``), FFmpeg's verdict on files of many
-#: encoders (``native/audio/judge.py``), on Linux the tests once more under a memory checker, and the proof that they can
-#: fail (``native/audio/controls.py``).
-REPORTS = {"check": ("checks", None), "tests": ("tests", "ok"), "judge": ("files", "agrees"),
+#: encoders (``native/audio/judge.py``), on Linux the player on a sound server that leads nowhere
+#: (``srpss_audio_null_sink``), the tests once more under a memory checker, and the proof that they can fail
+#: (``native/audio/controls.py``).
+REPORTS = {"check": ("checks", None), "tests": ("tests", "ok"), "judge": ("files", "agrees"), "null_sink": ("tests", "ok"),
            "tests_checked": ("tests", "ok"), "controls": ("controls", "caught")}
 
 

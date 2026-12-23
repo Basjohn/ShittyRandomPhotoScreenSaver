@@ -1,6 +1,7 @@
 # The audio core of the music player (native/audio, _srpss_audio_core), compiled for Windows or Linux and checked on the
 # runner. A module of its own: no product workflow calls this one, and no Screensaver or Dashboard contains its output
-# (Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md). Nothing here opens a sound device or makes a sound.
+# (Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md). Nothing here opens a sound device or makes a sound; on Linux
+# the player also plays on a sound server of its own that leads nowhere (native/audio/tests/null_sink).
 #
 # It builds exactly inputs.commit. tools/github_remote_build.py (targets audio_module and audio_module_linux) dispatches
 # it, checks the download against the manifest (tools/audio_module_build.py) and places it under release/.
@@ -80,6 +81,13 @@ jobs:
             build/libraries_checked
           key: audio-libraries-${{ inputs.target }}-${{ hashFiles('native/audio/libraries.json', 'native/audio/libraries.py') }}
 
+      # Their headers: the library itself is opened when the player first needs it.
+      - name: Get what the sound server's client is compiled against
+        if: ${{ inputs.target == 'audio_module_linux' }}
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends libpulse-dev
+
       - name: Compile
         id: compile
         run: |
@@ -106,7 +114,6 @@ jobs:
         run: |
           python -m pip install --disable-pip-version-check --require-hashes --only-binary :all: -r native/audio/requirements_judge.txt
           if [[ "$TARGET" == audio_module_linux ]]; then
-            sudo apt-get update -q
             sudo apt-get install -y -q --no-install-recommends flac lame vorbis-tools opus-tools wavpack ffmpeg fdkaac faac
           fi
 
@@ -115,6 +122,16 @@ jobs:
         run: |
           python native/audio/judge.py --program "build/$TARGET/srpss_audio_tests" --opus-compare "build/$TARGET/opus_compare" \
             --work build/judge --json "logs/${TARGET}_judge_${RUN_TOKEN}.json"
+
+      # A program of its own that starts a server with a null sink as its only sink. It refuses to run anywhere but here.
+      - name: Play on a sound server that leads nowhere
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && inputs.target == 'audio_module_linux' }}
+        run: |
+          sudo apt-get install -y -q --no-install-recommends pulseaudio
+          cmake -S native/audio -B build/null_sink -DCMAKE_BUILD_TYPE=Release -DSRPSS_AUDIO_NULL_SINK=ON \
+            -DSRPSS_AUDIO_LIBRARIES="$PWD/build/libraries" -DPython_EXECUTABLE="$(command -v python)"
+          cmake --build build/null_sink --target srpss_audio_null_sink --parallel 4
+          build/null_sink/srpss_audio_null_sink --scratch build --json "logs/${TARGET}_null_sink_${RUN_TOKEN}.json"
 
       - name: Test it once more under a memory checker, with many more broken files
         id: checked
