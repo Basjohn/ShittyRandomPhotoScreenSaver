@@ -401,8 +401,8 @@
   {
     "name": "alac: a packet that ends too early is damaged",
     "file": "src/codecs/alac/alac_codec.cpp",
-    "code": "bool over() const { return at_ > size_ * 8; }",
-    "without": "bool over() const { return at_ > size_ * 8 + 100000; }",
+    "code": "            if (channel + width > channels_ || !element(in, block, channel, width))\n                return false;\n",
+    "without": "            if (channel + width > channels_)\n                return true;\n            if (!element(in, block, channel, width))\n                return false;\n",
     "test": "alac_damaged_packets_are_damaged_and_never_silent"
   },
   {
@@ -488,5 +488,12 @@
     "code": "        ready_.store(0);\n",
     "without": "",
     "test": "what_was_paused_does_not_start_again_while_another_place_is_on_its_way"
+  },
+  {
+    "name": "alac: a packet may begin with something that is not sound",
+    "file": "src/codecs/alac/alac_codec.cpp",
+    "code": "        if (nextElement(in) == End)\n",
+    "without": "        if (in.read(3) == End)\n",
+    "test": "alac_every_tool_of_the_format"
   }
 ]

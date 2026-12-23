@@ -18,7 +18,8 @@ namespace {
 constexpr size_t kConfigBytes = 24;
 constexpr uint32_t kMostFrames = 1u << 20; // of one packet; everybody uses 4096
 
-// Reads a packet bit by bit, highest first. Behind its end there are zeros, and over() says so.
+// Reads a packet bit by bit, highest first. Behind its end there are zeros: they never read as a packet's end mark, which
+// is three ones, so a packet that is cut off is always found out.
 class Bits {
 public:
     Bits(const uint8_t *bytes, size_t n) : bytes_(bytes), size_(n) { }
@@ -42,14 +43,13 @@ public:
     }
     void skip(uint64_t n) { at_ += n; }
     void align() { at_ = (at_ + 7) & ~uint64_t(7); }
-    bool over() const { return at_ > size_ * 8; }
     // Nothing is left but zeros.
     bool done()
     {
         for (; at_ < size_ * 8; ++at_)
             if (peek(1))
                 return false;
-        return !over();
+        return true;
     }
 
 private:
@@ -89,13 +89,15 @@ public:
         return {};
     }
 
-    // The first element says how many frames the packet has, if they are not as many as usual.
+    // The first element of sound says how many frames the packet has, if they are not as many as usual.
     int64_t span(const uint8_t *packet, size_t n, int64_t &) const override
     {
         Bits in(packet, n);
-        in.skip(3 + 4 + 12);
+        if (nextElement(in) == End)
+            return -1;
+        in.skip(4 + 12);
         const uint32_t frames = in.read(4) & 8 ? in.read(32) : most_;
-        return in.over() || frames == 0 || frames > most_ ? -1 : int64_t(frames);
+        return frames == 0 || frames > most_ ? -1 : int64_t(frames);
     }
 
 private:
@@ -106,14 +108,23 @@ private:
     {
         Bits in(bytes, n);
         uint32_t channel = 0;
-        while (!in.over()) {
+        for (;;) {
+            const uint32_t kind = nextElement(in);
+            if (kind != Mono && kind != Subwoofer && kind != Pair)
+                return kind == End && channel == channels_ && in.done();
+            const uint32_t width = kind == Pair ? 2 : 1;
+            if (channel + width > channels_ || !element(in, block, channel, width))
+                return false;
+            channel += width;
+        }
+    }
+
+    // The kind of the next element. Those that hold no sound are stepped over. Zeros read as one more channel.
+    static uint32_t nextElement(Bits &in)
+    {
+        for (;;) {
             const uint32_t kind = in.read(3);
-            if (kind == Mono || kind == Subwoofer || kind == Pair) {
-                const uint32_t width = kind == Pair ? 2 : 1;
-                if (channel + width > channels_ || !element(in, block, channel, width))
-                    return false;
-                channel += width;
-            } else if (kind == Data) {
+            if (kind == Data) {
                 in.skip(4);
                 const bool aligned = in.read(1) != 0;
                 uint32_t count = in.read(8);
@@ -126,10 +137,9 @@ private:
                 count += count == 15 ? in.read(8) - 1 : 0;
                 in.skip(count * 8);
             } else {
-                return kind == End && channel == channels_ && in.done();
+                return kind;
             }
         }
-        return false;
     }
 
     struct Predictor {
@@ -144,7 +154,7 @@ private:
             return false;
         const uint32_t flags = in.read(4), lowBits = ((flags >> 1) & 3) * 8;
         const uint32_t frames = flags & 8 ? in.read(32) : most_;
-        if (lowBits == 24 || lowBits >= bits_ || frames == 0 || frames > most_ || (channel && frames != block.frames) || in.over())
+        if (lowBits == 24 || lowBits >= bits_ || frames == 0 || frames > most_ || (channel && frames != block.frames))
             return false;
         if (!channel) {
             if (bits_ > 16)
@@ -157,7 +167,7 @@ private:
             for (uint32_t i = 0; i < frames; ++i)
                 for (uint32_t c = 0; c < width; ++c)
                     put(block, i, channel + c, in.read(bits_));
-            return !in.over();
+            return true;
         }
 
         const uint32_t bits = bits_ - lowBits + (width - 1); // mixing a pair takes one more
@@ -183,8 +193,6 @@ private:
                 sumUp(sound_[c].data(), frames, bits);
             predict(sound_[c].data(), frames, p, bits);
         }
-        if (in.over())
-            return false;
 
         const uint32_t kept = bits_ - lowBits;
         for (uint32_t i = 0; i < frames; ++i) {
@@ -218,7 +226,7 @@ private:
             if (mean < 128 && i < frames) {
                 const uint32_t n = uint32_t(std::countl_zero(mean)) - 24 + ((mean + 16) >> 6);
                 const uint32_t zeros = number(in, n, ((1u << n) - 1) & ((1u << limit_) - 1), 16);
-                if (zeros > frames - i || in.over())
+                if (zeros > frames - i)
                     return false;
                 std::fill_n(to + i, zeros, 0);
                 i += zeros;
