@@ -244,8 +244,9 @@ def test_drawn_the_rime_keeps_to_the_glass_and_no_two_bubbles_show_the_same(draw
     frozen = drawn(1.0, frost=(0.0, 1.0))
     changed = np.abs(frozen - bare).sum(-1)
     assert (changed[away < 0.9] > 24).mean() > 0.3 and changed[away > 1.04].max() < 24          # no thorns on its outline, no glow round it
+    # Two that differ in the thickness of their rime alone, its crystals and its edge the same, differ on less than a third.
     other = drawn(1.0, 4, frost=(0.0, 1.0))
-    assert (np.abs(frozen - other).sum(-1)[away < 0.8] > 24).mean() > 0.15
+    assert (np.abs(frozen - other).sum(-1)[away < 0.8] > 24).mean() > 0.45
 
 
 @pytest.mark.qt

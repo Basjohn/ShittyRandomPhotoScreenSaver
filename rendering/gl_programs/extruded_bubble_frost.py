@@ -626,14 +626,15 @@ vec3 iceGlass(vec2 at, float r, vec2 lead, vec2 sunny, vec3 power, float pixels,
         light += min(uSparkle, 1.5) * smoothstep(5.0, 14.0, pixels) * grain * (1.0 + 0.90 * small) * (vec3(1.0, 0.975, 0.93) * 4.2 * exp(-1.5 * core * core)
                + vec3(1.0, 0.86, 0.66) * 0.62 * exp(-warm * warm) + vec3(0.66, 0.89, 1.0) * 0.20 * exp(-far_ * far_));
     }
-    // Small glints round the rim, most toward the light and across from it; the highs wake them a little.
+    // Small glints round the rim, most toward the light and across from it; the highs wake them a little. A small bubble keeps
+    // only the stronger ones: nine alike would stand round it as a row of beads.
     if (r > 0.80 && pixels > 12.0 && frostShows > 0.0) for (int i = 0; i < 9; ++i) {
         float n = float(i), where_ = 6.2831853 * fract(seed * 31.7 + n * 0.618034 + 0.13 * n * n), size = fract(seed * 83.0 + n * 0.754877), at_ = 0.905 + 0.070 * fract(seed * 47.0 + n * 0.569840);
         vec2 to = vec2(cos(where_), sin(where_)), v = vec2(dot(at, to) - at_, dot(at, vec2(-to.y, to.x)));
         float likes = 0.16 + 0.84 * max(pow(0.5 + 0.5 * dot(to, sunny), 2.0), pow(0.5 + 0.5 * dot(to, lead), 3.0)), wakes = 0.5 + 0.5 * sin(6.2831853 * (size * 5.0 + ice_now.z * (0.4 + size)));
         float dot_ = length(v / vec2(0.0055 + 0.55 / pixels, mix(0.010, 0.034, size * size) + 0.65 / pixels)), ring_ = length(v) / (0.030 + 1.2 / pixels);
         light += mix(RIME_WARM, vec3(0.80, 0.93, 1.0), step(0.6, fract(n * 0.38 + seed * 9.0))) * likes * frostShows * min(uSparkle, 1.5) * (0.35 + 0.65 * size) * (0.72 + 0.45 * wakes * ice_now.y)
-               * (1.0 + 0.6 * small) * (3.2 * exp(-dot_ * dot_) + 0.24 * exp(-ring_ * ring_));
+               * (1.0 + 0.6 * small) * (1.0 - small * (1.0 - smoothstep(0.35, 0.90, size))) * (3.2 * exp(-dot_ * dot_) + 0.24 * exp(-ring_ * ring_));
     }
     return light * power;
 }
@@ -725,8 +726,8 @@ void frostOver(inout vec3 colour, inout float alpha, inout vec3 glow, inout vec3
             // pixel, the same place fades in over as long a way as its branches are uneven.
             float a_pixel = foot / step_, soft = clamp(1.10 * a_pixel * length(vec2(beside.x, above.x) - here.x), 0.010, 0.30) + 0.022 * level * level;
             float young = front - here.x, old = front - here.z, twig = smoothstep(0.0, 2.0 * soft, young), reaches = smoothstep(0.0, 0.30, young);
-            // The mat behind them thins toward its edge, and here and there inside.
-            float mat_ = smoothstep(0.0, 0.46 + 0.03 * level, old), thin_ = smoothstep(0.24, 0.66, skyNoise3(world * mix(1.8, 3.8, frostChance(seed, 11.0)) + own.salt + 7.0, 307u));
+            // The mat closes soon behind them, so that the twigs stand free at the edge alone; here and there it is thin.
+            float mat_ = smoothstep(0.0, 0.15 + 0.03 * level, old), thin_ = smoothstep(0.24, 0.66, skyNoise3(world * mix(1.8, 3.8, frostChance(seed, 11.0)) + own.salt + 7.0, 307u));
             float high = frostHigh(here, front);
             vec3 slope = ((one * (frostHigh(beside, front) - high) + two * (frostHigh(above, front) - high)) * own.turn) * uViewToWorld * (0.0100 / step_);
             vec3 rough = normalize(normalView - slope);
@@ -735,11 +736,11 @@ void frostOver(inout vec3 colour, inout float alpha, inout vec3 glow, inout vec3
             // Ice first: a smooth ground in the water's blue, cloudy and thinner in places. On it stand few needles, white along
             // their crests, brightest where the rime is young: at its edge. Small bubbles show no needle, so their ground is paler.
             float cloud = smoothstep(0.10, 0.90, 0.62 * here.w + 0.38 * thin_), verge = exp(-max(old, 0.0) / 0.17), aged = smoothstep(0.08, 0.60, old);
-            float fibre = smoothstep(0.42 - 0.06 * level, 1.04 - 0.09 * level, here.y), crest = smoothstep(0.86 - 0.09 * level, 1.02 - 0.09 * level, here.y);
-            float mats = 0.13 + 0.36 * cloud + 0.10 * here.y + fibre * (0.58 + 0.50 * cloud + 1.05 * verge) + 2.7 * crest * (0.35 + 0.65 * max(verge, cloud))
-                       + 0.25 * (0.4 + 0.6 * cloud) * (1.0 - smoothstep(60.0, 260.0, pixels));
+            float fibre = smoothstep(0.56 - 0.06 * level, 1.1 - 0.09 * level, here.y), crest = smoothstep(0.86 - 0.09 * level, 1.02 - 0.09 * level, here.y);
+            float mats = 0.14 + 0.52 * cloud + 0.10 * here.y + fibre * (0.34 + 0.50 * cloud + 0.6 * verge) + 3.2 * crest * (0.35 + 0.65 * max(verge, cloud))
+                       + 0.15 * (0.4 + 0.6 * cloud) * (1.0 - smoothstep(60.0, 260.0, pixels));
             float tone = 1.0 - exp(-1.16 * mix(0.30 + 0.62 * here.y, mats, smoothstep(0.0, 0.5, mat_)) * bright);
-            body = (tone < 0.5 ? mix(RIME_DEEP, RIME_MID, tone * 2.0) : mix(RIME_MID, RIME_PALE, tone * 2.0 - 1.0)) * white * lit * (1.24 - 0.24 * smoothstep(60.0, 260.0, pixels));
+            body = (tone < 0.5 ? mix(RIME_DEEP, RIME_MID, tone * 2.0) : mix(RIME_MID, RIME_PALE, tone * 2.0 - 1.0)) * white * lit * (1.12 - 0.12 * smoothstep(60.0, 260.0, pixels));
             float gloss = pow(max(dot(rough, normalize(toLight - rayView)), 0.0), 34.0);
             body += power * gloss * 0.16 * (0.3 + here.y);
             // Grains that catch the light, a few at a time; the highs wake more of them.
@@ -748,8 +749,8 @@ void frostOver(inout vec3 colour, inout float alpha, inout vec3 glow, inout vec3
             vec2 off = fract(cell) - 0.5;
             float wakes = 0.5 + 0.5 * sin(6.2831853 * (own_ * 7.0 + ice_now.z * (0.5 + own_)));
             body += power * step(0.988, speck_) * exp(-dot(off, off) * 14.0) * here.y * (1.0 - smoothstep(0.0, 1.2, level)) * frost_side.w * wakes * wakes * (0.25 + 1.4 * ice_now.y);
-            float dense = clamp((0.46 + 0.14 * aged + 0.20 * cloud + 0.42 * fibre) * mix(0.60, 1.0, thin_), 0.0, 0.95);
-            cover = 1.0 - (1.0 - mix(0.18, 0.86, reaches) * mix(0.62, 1.0, thin_) * twig * smoothstep(0.05, 0.50, here.y)) * (1.0 - mat_ * dense);
+            float dense = clamp((0.6 + 0.14 * aged + 0.20 * cloud + 0.42 * fibre) * mix(0.60, 1.0, thin_), 0.0, 0.95);
+            cover = 1.0 - (1.0 - mix(0.18, 0.86, reaches) * mix(0.62, 1.0, thin_) * twig * smoothstep(0.22, 0.22 + 0.45, here.y)) * (1.0 - mat_ * dense);
             cover = 1.0 - pow(1.0 - min(cover, 0.995), 1.0 / max(facing, 0.55));
             grain = mix(1.0, 0.22 + 1.25 * here.y, cover);
         }
