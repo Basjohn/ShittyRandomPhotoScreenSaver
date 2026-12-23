@@ -728,11 +728,11 @@ TEST(hurried_changes_end_as_the_last_one_said)
 
 namespace {
 
-// Where in the track it is heard now, by the output's clock.
+// What is heard now, by the output's clock.
 Segment placeNow(Player &player)
 {
     const State now = player.state();
-    return now.where(now.clock.until);
+    return now.where(now.clock.at(player.output.now()));
 }
 
 } // namespace
@@ -821,10 +821,11 @@ TEST(a_jump_into_another_part_of_a_song_and_back)
     const Bytes got = player.run(kSecond / 2);
     const Numbers wanted = mixed(part(second, steps * 160, second.frames() - steps * 160));
     const Segment lands = player.begins(1, first.frames() + steps * 147);
-    const auto from = size_t(lands.sound - player.state().clock.until + kSecond / 2) * 2; // in what was heard just now
+    const int64_t from = 2 * (lands.sound - placeNow(player).sound + kSecond / 2); // in what was heard just now
     const Numbers sound = numbers(got, SampleType::F32);
-    for (size_t i = from + size_t(kFade) * 2; i < sound.size(); ++i)
-        CHECK(std::abs(sound[i] - wanted[i - from]) <= kRounded);
+    CHECK(from >= 0 && from < kSecond / 4);
+    for (size_t i = size_t(from + 2 * kFade); i < sound.size(); ++i)
+        CHECK(std::abs(sound[i] - wanted[i - size_t(from)]) <= kRounded);
     // To the third, back to the first, and to the very end.
     for (const int64_t place : { length - 30000, int64_t(1000), first.frames() - 1, first.frames(), length - 100 }) {
         const Case at("jump to " + std::to_string(place));
@@ -843,27 +844,37 @@ TEST(a_jump_into_another_part_of_a_song_and_back)
 
 TEST(a_song_ends_with_a_reason_before_a_part_that_cannot_be_played)
 {
-    const Sound first = makeLoud(48000, 2, 16, 10 * 4096), second = makeLoud(44100, 2, 16, 10 * 4096, 2);
+    // The first part is longer than the half minute before whose end the next one is opened to be played.
+    const Sound first = makeLoud(8000, 1, 16, 61 * 4096), second = makeLoud(48000, 2, 16, 10 * 4096, 2);
     const Bytes file = makeChangingFlac({ first, second });
-    // The file is gone when its second part is to be opened.
-    auto opened = std::make_shared<std::atomic<int>>(0);
-    const Opener once = [file, opened](Reason &reason) -> std::unique_ptr<Reader> {
-        if ((*opened)++ == 0)
-            return std::make_unique<MemoryReader>(file);
-        reason = cannotRead();
-        return nullptr;
-    };
-    Player player({ kSecond, 2, usualLayout(2), SampleType::F32, 32, false });
-    player.engine.command({ ++player.number, Kind::Track, 1, 0, once, 1.0, false, {} });
-    player.next(makeWav(second), 2, 1, true);
-    player.send(Kind::Play);
-    const Numbers got = heard(player, first.frames());
-    checkNear(got, mixed(first), kRounded, "the part that is there");
-    player.run(kSecond / 2);
-    const State state = player.state();
-    CHECK(state.track == 2 && state.phase == State::Phase::Playing);
-    CHECK(ended(state) == std::vector<uint64_t> { 1 });
-    for (const Result &result : state.results)
-        CHECK(result.reason.fault == (result.kind == Result::Kind::TrackEnded ? Fault::CannotRead : Fault::None));
-    player.clean();
+    for (const int times : { 1, 2 }) { // the file is gone when it is to be opened once more
+        const Case at("a file that can be opened " + std::to_string(times) + " times");
+        auto opened = std::make_shared<std::atomic<int>>(0);
+        const Opener some = [file, opened, times](Reason &reason) -> std::unique_ptr<Reader> {
+            if ((*opened)++ < times)
+                return std::make_unique<MemoryReader>(file);
+            reason = cannotRead();
+            return nullptr;
+        };
+        Player player({ kSecond, 2, usualLayout(2), SampleType::F32, 32, false });
+        player.engine.command({ ++player.number, Kind::Track, 1, 0, some, 1.0, false, {} });
+        player.next(makeWav(second), 2, 1, true);
+        player.send(Kind::Play);
+        player.run(kSecond / 10);
+        // Every part is looked at early, so that the whole length is known.
+        CHECK_SAME(player.state().frames, first.frames() + (times == 1 ? 0 : (second.frames() * 8000 + 24000) / 48000));
+        player.run(2 * kSecond);
+        CHECK_SAME(player.state().frames, first.frames());
+        player.send(Kind::Seek, first.frames() - 8000);
+        player.settle();
+        player.run(kSecond * 3 / 2);
+        const State state = player.state();
+        CHECK(state.track == 2 && state.phase == State::Phase::Playing);
+        CHECK(ended(state) == std::vector<uint64_t> { 1 });
+        for (const Result &result : state.results) {
+            CHECK(result.kind == Result::Kind::Done || result.kind == Result::Kind::TrackEnded);
+            CHECK(result.reason.fault == (result.kind == Result::Kind::TrackEnded ? Fault::CannotRead : Fault::None));
+        }
+        player.clean();
+    }
 }

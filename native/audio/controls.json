@@ -1743,10 +1743,10 @@
     "test": "a_jump_into_another_part_of_a_song_and_back"
   },
   {
-    "name": "engine: a part that cannot be played is the end of its song",
+    "name": "engine: a part that cannot be played ends its song with the reason",
     "file": "src/engine/engine.cpp",
-    "code": "            if (next.part)\n                next.song->lose(next.part, std::move(reason));\n            else\n",
-    "without": "",
+    "code": "next.song->lose(next.part, std::move(reason));",
+    "without": "next.song->lose(next.part, {});",
     "test": "a_song_ends_with_a_reason_before_a_part_that_cannot_be_played"
   },
   {
@@ -1999,6 +1999,6 @@
     "file": "src/engine/song.cpp",
     "code": "        const auto unknown = std::find_if(parts_.begin(), parts_.end(), [](const Part &one) { return one.format.rate == 0; });",
     "without": "        const auto unknown = parts_.end();",
-    "test": "a_song_that_changes_on_the_way_is_what_its_parts_are_when_they_are_joined"
+    "test": "a_song_ends_with_a_reason_before_a_part_that_cannot_be_played"
   }
 ]

@@ -4,9 +4,10 @@ The music is computed, so no file belongs to anybody. The encoders are those of 
 Microsoft's own, and on Linux the usual programs in the versions Ubuntu 22.04 carries, among them an FFmpeg of 2021. Monkey's
 Audio comes from its own SDK, through the core's test program.
 
-Of that format there are also versions that no program writes any more. FFmpeg's own test files have them
-(``tests/outside.json``): they are fetched here, checked, listened to and forgotten. Some are songs, so they are kept nowhere, nor
-is their sound.
+Of that format there are also versions that no program writes any more; FFmpeg's own test files have them. Other people's
+test files also have what no encoder here can be told to write: FLAC that changes on the way or has a wrong description, and the
+MPEG vectors. ``tests/outside.json`` names them: they are fetched here, checked, listened to and forgotten. Some are songs, so they
+are kept nowhere, nor is their sound.
 """
 from __future__ import annotations
 
@@ -17,8 +18,9 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from fractions import Fraction
 from pathlib import Path
 
@@ -36,12 +38,16 @@ class File:
     path: Path
     encoder: str
     judge: str        # "same": as FFmpeg and as the original; "like": as FFmpeg; "cut": as FFmpeg up to where the file breaks
-                      # off, which is told; "published": as FFmpeg's project says of its newest version; or the lossy
-                      # format, see TOLERANCES there; or what is refused, see REFUSED there
+                      # off, which is told; "published": as FFmpeg's project says of its newest version; "frames" and
+                      # "vectors": see judge_outside.py; or the lossy format, see TOLERANCES there; or what is refused, see
+                      # REFUSED there
     sha256: str = ""  # of what a lossless file must give, as the core holds it
     frames: int = -1  # the original's length, where a lossy file tells it
     rate: int = 0     # of the original, where the encoder may have chosen another one
     md5: str = ""     # published: of the samples as 32 bit numbers
+    says: str = ""    # what the core must say of it, word by word
+    gaps: list[list[int]] = field(default_factory=list)   # vectors: where the core must be silent because a frame is broken
+    references: list[Path] = field(default_factory=list)  # vectors: the reference's own sound of each part
 
 
 @dataclass
@@ -405,14 +411,12 @@ def make_monkeys(maker: Maker, program: Path) -> None:
 
 def fetch_outside(maker: Maker) -> None:
     """Files of others, each exactly the one that is pinned."""
-    table = json.loads(OUTSIDE.read_text(encoding="utf-8"))
-    for name, about in table["files"].items():
-        if maker.only not in name:
-            continue
+
+    def fetch(source: str, name: str, sha256: str) -> Path | None:
         data = b""
         for turn in range(3):
             try:
-                request = urllib.request.Request(table["from"] + name, headers={"User-Agent": "audio-core-build/1"})
+                request = urllib.request.Request(source + urllib.parse.quote(name), headers={"User-Agent": "audio-core-build/1"})
                 with urllib.request.urlopen(request, timeout=60) as response:
                     data = response.read()
                 break
@@ -420,13 +424,23 @@ def fetch_outside(maker: Maker) -> None:
                 problem = str(exc)
                 time.sleep(5 * turn)
         got = hashlib.sha256(data).hexdigest()
-        if got != about["sha256"]:
+        if got != sha256:
             maker.problems.append(f"{name}: {f'it is another file: {got}' if data else problem}")
-            continue
-        path = maker.folder / name
+            return None
+        path = maker.folder / name.replace("/", " ")
         path.write_bytes(data)
-        maker.files.append(File(name, path, "outside", about["judge"], frames=about.get("frames", -1),
-                                md5=about.get("md5", "")))
+        return path
+
+    for source in json.loads(OUTSIDE.read_text(encoding="utf-8"))["sources"]:
+        for name, about in source["files"].items():
+            if maker.only not in name:
+                continue
+            wanted = {name: about["sha256"], **about.get("references", {})}
+            paths = [fetch(source["from"], one, sha256) for one, sha256 in wanted.items()]
+            if all(paths):
+                maker.files.append(File(name, paths[0], "outside", about["judge"], frames=about.get("frames", -1),
+                                        md5=about.get("md5", ""), says=about.get("says", ""), gaps=about.get("gaps", []),
+                                        references=paths[1:]))
 
 
 def make(folder: Path, only: str, program: Path) -> Maker:

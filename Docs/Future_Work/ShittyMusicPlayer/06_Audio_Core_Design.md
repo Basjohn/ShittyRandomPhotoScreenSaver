@@ -17,6 +17,7 @@ do.
   - [What is C++, and what is Python](#what-is-c-and-what-is-python)
 - [2. The decoder interface](#2-the-decoder-interface)
   - [What each format does at its edges](#what-each-format-does-at-its-edges)
+  - [A song of several parts](#a-song-of-several-parts)
   - [Damage inside a song](#damage-inside-a-song)
   - [AAC: a decoder of our own](#aac-a-decoder-of-our-own)
   - [Gains: the format's and the host's](#gains-the-formats-and-the-hosts)
@@ -37,6 +38,7 @@ do.
 - [14. For the next builder](#14-for-the-next-builder)
   - [A decoder, from the file to its tests](#a-decoder-from-the-file-to-its-tests)
   - [Sound and devices](#sound-and-devices)
+  - [A deck is not a song](#a-deck-is-not-a-song)
   - [Traps](#traps)
   - [Monkey's Audio: how it is built](#monkeys-audio-how-it-is-built)
   - [The equalizer's beginnings](#the-equalizers-beginnings)
@@ -140,6 +142,7 @@ Reading a file's structure and unpacking its sound are two jobs with two small C
 | `measure(codec)` | Only where a file does not say its length in frames: the codec counts packets without unpacking them |
 | `seek(frame)` | The place to start unpacking from so that this frame comes out right, run-up included |
 | `skip(reach)` | Behind a damaged place: the next packet that looks whole, and where in the song it belongs |
+| `correct(contents)` | At the end only: what reading on has shown to be otherwise than it looked at first, the length or [that the song goes on](#a-song-of-several-parts) |
 
 **Codecs** only turn packets into samples, one folder each in `native/audio/src/codecs/<format>/`: `open(setup)`,
 `decode(packet, block)`, `reset()`, and how much run-up they need. They never see a file. Where a
@@ -179,19 +182,45 @@ packet takes long, `prepare(packet, block)` does it in small parts ([Monkey's Au
 
 | Format | Good to know |
 | --- | --- |
-| MP3 | Its table of frames is our own. A file with a correct LAME or VBRI note opens at once; one without is read through once, because nothing else tells its exact length. So is one whose note cannot be true for the file's size: some programs count packets of eight frames as one |
+| MP3 | Its table of frames is our own. A file with a correct LAME or VBRI note opens at once; one without is read through once, because nothing else tells its exact length. So is one whose note cannot be true for the file's size: some programs count packets of eight frames as one. A song that has two channels anywhere is stereo from its first frame, with its single channel on both sides, as loud as in a mono file: some programs pack two equal sides as one. Only in a file with a correct note, which is not read through, such a frame that comes late is still mixed down |
 | Opus | A jump unpacks half a second in front of the wanted frame. The 80 ms the format's text asks for leave a difference that can be measured |
-| Ogg | Several recordings behind each other in one file: the first is played, and its end says that there is more |
+| FLAC | What the frames say counts, never what the description in front of them says. The last whole frame tells the length; every frame tells its rate, channels, width and size, and room is taken by that, within what the format allows. The description may stand behind other blocks, and a block that is wrong about its own length costs no sound. Where the width changes, all is played in the widest. Frames without a file around them, as cut out of a stream, play too. A file cut off exactly behind a whole frame ends without a word: nothing in it is broken |
+| Ogg | Several recordings behind each other in one file are [parts of one song](#a-song-of-several-parts) |
 | MP4 | The length of the last packet comes from the packet itself, or from the file's table where that says less. What an edit list leaves out at the beginning and at the end is left out; new versions of FFmpeg tell the true end only there. Its units are coarse, so an end that differs from the table's by less than one unit is not believed: it would cost a lossless song its last frames. For AAC iTunes' note (`iTunSMPB`) tells the encoder's delay and the exact length, and wins over the edit list |
 | AAC in a file of its own | Nothing tells the encoder's delay, so all that is there is played. FAAC's files are the exception, in MP4 too: that encoder writes its name into the first packet, and its delay is one packet. It is read through once for its length |
 | WavPack | A lossy file with a correction file beside it plays as the lossy one |
 | Monkey's Audio | Its packets last from 1.7 to 27 seconds, and nothing of a packet is heard before its checksum is known to be right. Everything from version 3.93 on plays, up to 32 channels, 32 bit and floats |
 
-**Refused for now, each with a plain sentence:** MPEG layers I and II, Opus for ambisonics, MP4 made of pieces for
-streaming, ALAC in CAF files, WavPack with one bit sound (DSD), Monkey's Audio of
-versions before 3.93, songs locked by their shop, AAC of other profiles than LC, with
+**Refused for now, each with a plain sentence:** FLAC without any description of its sound, and with blocks of 65,536
+samples (one more than the format allows; libFLAC refuses them, too), MPEG layers I and II (so far only "not a sound
+file the player knows"), Opus for ambisonics, MP4 made of pieces for streaming, ALAC in CAF files, WavPack with one bit
+sound (DSD), Monkey's Audio of versions before 3.93, songs locked by their shop, AAC of other profiles than LC, with
 packets of 960 frames or with coupled channels, HE-AAC until the last step. **WMA is dropped** (operator, 23 Dec): it is
 refused by its name.
+
+### A song of several parts
+
+Some files go on at another rate, with other channels or with another recording: FLAC from a radio stream, MP3 files put
+together, chained Ogg. That is no damage. Built `[~]`, on [the road that joins two songs](#from-one-track-to-the-next)
+and with no other.
+
+- **A part is a track of its own,** opened at its place in the same file (`Track::open(reader, reason, part)`), with a
+  deck, a codec and a filter of its own. The reel joins it as it joins two songs that belong together: gapless whatever
+  is set, always in the running stream. So one song sounds as its parts would, each in a file, one behind the other.
+- **`Song` holds them together** (`src/engine/song.*`): one number for the host, one length, one position, one end. Its
+  frames are counted at the rate it begins with. The state's format is the first part's.
+- **The parts are found** when the file is opened, if its last frame is of another kind than its first or its length
+  does not fit. A FLAC or MP3 that changes and changes back shows that only on the way; until then the length is the
+  first part's or not known. Parts that are known are looked at in a quiet moment, so the length is whole soon after the
+  beginning.
+- **What is heard at a change of rate:** no pause. Over 130 frames of the lower rate on each side of the cut (3 ms at
+  44.1 kHz) the old filter dies away while the new one comes in. It is the join of two tracks of unlike rates with its
+  [short trace](#from-one-track-to-the-next). A part of the stream's own rate needs no filter, and a change of channels
+  alone is joined from one sample to the next.
+- **A part that cannot be played** ends the song before it, with its reason, and the next song follows. More than 1000
+  parts are refused.
+- **What a file costs that is not odd:** one look at its last 64 KB while it is opened, as in Ogg. Only an odd one is
+  read through.
 
 ### Damage inside a song
 
@@ -481,6 +510,7 @@ the reel joins it. Built `[~]`.
 | **Crossfade**, up to 12 s | the last seconds of one and the first of the next together, at equal power. Never more than half of either. From its middle on the next track is the one the state names |
 | **Fade** | the track fades out in its last seconds, the next begins as it was made |
 | **Two tracks that belong together** (the host says so, for an album in its order) | gapless, whatever is set |
+| **Two [parts of one song](#a-song-of-several-parts)** | gapless, whatever is set, and never with another stream |
 
 - **A stream that must change** (used alone, another rate) cannot be joined: the track is heard to its end, the output
   opened again, and the next begins with its first frame.
@@ -662,9 +692,15 @@ The user has one of two wishes: "follow the system" or "this device".
   clearly CC0. AAC and ALAC also come from Apple's encoder, which a GitHub macOS runner has (`afconvert`; standard
   runners are free for a public repository). Those files are kept in `native/audio/tests/apple`, because the build's own
   runners cannot make them. Published conformance and torture sets are not downloaded before the operator has said yes
-  to one list of them. FFmpeg's test files of Monkey's Audio have that yes (23 Dec): GitHub's machines fetch them for
-  the judge and keep nothing of them. The operator's own songs are used on this machine only, never pushed and never on
-  a runner.
+  to one list of them. FFmpeg's test files of Monkey's Audio have that yes, and so have the FLAC decoder testbench and
+  the MPEG vectors (all 23 Dec): GitHub's machines fetch them for the judge and keep nothing of them. The operator's own
+  songs are used on this machine only, never pushed and never on a runner.
+- **Files that change on the way or are wrong about themselves** (`judge_outside.py`). FFmpeg stops where FLAC changes.
+  So the judge finds the frames by itself, hands FFmpeg each stretch of one kind with a true description, and the core
+  must have the same parts and samples. The MPEG vectors come with the sound of the format's own reference decoder in 16
+  bits, and that is their judge, not FFmpeg: it is what a decoder's accuracy is defined against. The measure is ISO
+  11172-4's for full accuracy, counted from half a step on, because the reference's own rounding uses up the whole mean.
+  The reference is cut off at full scale, so the core's sound is cut there, too, in every one of these files.
 - **Each check has a control** that fails when the code it guards is taken out: `native/audio/controls.json` names a
   piece of code and a test. The Linux build takes each piece out of a copy of the sources, compiles it again, and the
   named test must fail.
@@ -678,6 +714,7 @@ How far two correct decoders may be apart, full scale being 1 (one step of 16 bi
 | --- | --- | --- | --- |
 | WAV, AIFF, FLAC, ALAC, WavPack, Monkey's Audio | nothing | lossless | nothing |
 | MP3 | 0.0000088, 0.000061 | ISO 11172-4, a decoder of full accuracy | 0.00000013, 0.0000029 |
+| MP3, the MPEG vectors | the same, beyond the reference's own rounding | the same | VECTORS |
 | Vorbis | 0.00000012, 0.00000095 | nobody publishes one; rounding of 32 bit floats, one and eight steps of 24 bit sound | 0.000000035, 0.00000039 |
 | Opus | as Vorbis | the same reasoning, against FFmpeg's libopus decoder, another version than ours | 0.00000002, 0.00000036 |
 | AAC | as Vorbis | the same reasoning | 0.000000024, 0.00000043 |
@@ -776,7 +813,7 @@ own, each with a builder of its own.
 | 4. Outside code | pinned in `libraries.json` with its hash and that of its licence; `"ships": false` if only the tests use it. Its headers stay in the codec's folder (`LIBRARY_HEADERS` in `tests/test_audio_module_build.py`) |
 | 5. The build | the new files in `CMakeLists.txt`; libraries of the tests beside `alac` and `lame` there |
 | 6. Its own tests | `tests/<format>_test.cpp`; `alac_test.cpp` and `wavpack_test.cpp` are the pattern. An encoder makes the file from `makeSound`, then `proveExact` (every sample, the length, forty jumps), `proveGaps`, `proveDamage`, `proveCuts`, `proveLimit` and `survive` from `tests/support.h`. `AddFileKind` puts the format into every test that holds for all of them; how many there are stands in `join_test.cpp`. The end of `makeSound` is silence in 8 bit, so a last packet of it is hardly longer than its head: where a packet must have a body, take `makeLoud` |
-| 7. The second judge | a file per encoder and kind in `judge_files.py`: `"same"` (as FFmpeg and as the original), `"like"` (as FFmpeg, the original is not known), `"cut"` (as FFmpeg up to where the file breaks off), `"published"` (the hash that FFmpeg's project gives, where the pinned FFmpeg is older than what is known) or a lossy format with its figure in `TOLERANCES`. Files of others are pinned in `tests/outside.json`. `judge.py` unpacks each with the core and with FFmpeg and first proves that it would notice a spoiled one |
+| 7. The second judge | a file per encoder and kind in `judge_files.py`: `"same"` (as FFmpeg and as the original), `"like"` (as FFmpeg, the original is not known), `"cut"` (as FFmpeg up to where the file breaks off), `"published"` (the hash that FFmpeg's project gives, where the pinned FFmpeg is older than what is known), `"frames"` and `"vectors"` (`judge_outside.py`), `"refused"` with the sentence word for word, or a lossy format with its figure in `TOLERANCES`. Files of others are pinned in `tests/outside.json`. `judge.py` unpacks each with the core and with FFmpeg and first proves that it would notice a spoiled one |
 | 8. Controls | one in `controls.json` for each piece whose loss should be noticed: the code word for word, once in its file, and the test that must fail |
 | 9. The pages | the tables in [2](#2-the-decoder-interface) and [12](#12-proof-and-licences), the format table on [page 03](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#who-does-what-ours-and-the-guest) |
 
@@ -795,8 +832,22 @@ with all controls, where 60 are allowed. No module lands unless the whole run is
 - **The one road to a device** is the listener's own press on Play in `tools/smp_player.py`
   ([11](#11-both-systems)). Its module is the only one that has it. Nobody but the operator starts that tool without
   `--memory`. `tests/test_smp_no_sound_here.py` holds all of it and reads the sources as text.
-- **Published test files** wait for the operator's yes to one list of them; Monkey's Audio's have it. Heavy output goes
+- **Published test files** wait for the operator's yes to one list of them; Monkey's Audio's, the FLAC testbench and the
+  MPEG vectors have it. The last two lie in `D:/SRPSS_Keep/Audio Test Sets`, too, for trials here. Heavy output goes
   to D:.
+
+### A deck is not a song
+
+For whoever puts something into the reel, the equalizer first. A song may have [several
+parts](#a-song-of-several-parts), each with a deck, so inside one song the rate, the channels, the speaker map and even
+the stored loudness may change (chained Ogg has comments in every recording).
+
+- What belongs to the **song** (its number, length, position, state) is asked of `deck->song()`; what belongs to the
+  **sound** (format, filter, map, level) of the deck. `Segment::deck` names the deck, `Segment::track` the song.
+- A filter that must not begin anew inside a song belongs behind the reel, at the stream's rate, as the limiter does.
+  One that is kept per deck begins anew at every part.
+- A setting per song has to hold for all its parts: `Engine::cue` is where every deck gets its own.
+- `Contents::next` is all a container has to say about it. A new format that cannot change on the way leaves it alone.
 
 ### Traps
 
