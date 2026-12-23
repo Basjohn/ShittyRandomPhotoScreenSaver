@@ -55,7 +55,7 @@ def test_named_edges_and_static_authored_terrain_reach_real_predicate_and_builde
     expected = (scene_samples(scene3d_detail(store.CANONICAL_DETAIL)), edge['shockwave_grid_glow'] > 0, edge['shockwave_grid_sky_enabled'],
         edge['shockwave_grid_sun_enabled'], edge['shockwave_grid_sun_rays_enabled'],
         edge['shockwave_grid_wire_display'] != 'Glass', edge['shockwave_grid_water_lines'] > 0,
-        edge['shockwave_grid_water_reflection'] > 0, grown, edge['shockwave_grid_rain'] > 0, False)
+        edge['shockwave_grid_water_reflection'] > 0, grown, edge['shockwave_grid_rain'] > 0, False, False)
     actual = store._neon_variant_of_configuration(configuration)
     assert actual == expected and actual in store._neon_variants()
     parameters = shockwave_grid_parameters(settings.projected_presentation(configuration))
@@ -66,7 +66,7 @@ def test_named_edges_and_static_authored_terrain_reach_real_predicate_and_builde
     built = program.program(actual)
     assert built['targets'][0].samples == actual[0]
     passes = {draw.name: draw for draw in built['passes']}
-    _samples, glow, sky, sun, rays, marks, lines, reflection, _grown, rain, _eclipse = actual
+    _samples, glow, sky, sun, rays, marks, lines, reflection, _grown, rain, _eclipse, _swell = actual
     prepared = sky or sun
     for key, variant, present in [('sky', 'background', sky), ('basin', 'prepass', prepared),
             ('basin', 'mirror_lines', reflection and lines), ('basin', 'mirror_marks', reflection and marks),
@@ -290,7 +290,8 @@ def test_enumerator_invokes_registered_snapshot_predicate(monkeypatch):
     seen = []
     monkeypatch.setitem(GENERIC_MODE_PROGRAM_VARIANTS, MODE,
                        (lambda snapshot: seen.append(snapshot) or original(snapshot), build))
-    assert store._neon_variant_of_configuration(_configuration()) in store._neon_variants()
+    # Every control moved turns Water Swell on too, which no run draws.
+    assert store._neon_variant_of_configuration(_configuration(shockwave_grid_water_swell=0.0)) in store._neon_variants()
     assert len(seen) == 1 and seen[0].logical.mode_state.parameters['scene3d_detail'] == 'High'
 
 

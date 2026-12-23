@@ -398,10 +398,9 @@ def capture_frames(case: MediaCase, directory: Path, *, size: tuple[int, int], f
     """Capture with the selected mode's workerless arena and raw-PCM replay contexts."""
     with ExitStack() as scope:
         if case.kind == "visualizer":
-            from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
+            from widgets.spotify_visualizer.feature_replay import hears_raw_bands, offline_activation_request
 
-            descriptor = get_visualizer_mode_descriptor(case.identity)
-            if descriptor.raw_musical_signals:
+            if hears_raw_bands(case.identity, offline_activation_request(case.identity, case.preset or 0)["logical_kwargs"]):
                 from tools.visualizer_replay.pcm_reanalysis import reanalyzed_bubble_bands
 
                 scope.enter_context(reanalyzed_bubble_bands())

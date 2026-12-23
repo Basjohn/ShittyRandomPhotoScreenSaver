@@ -25,6 +25,12 @@ failure, an Extruded Bubble P repeat frame, an 18 Dec stall pair) are in the [Wa
       `borderless_on` differs at 0.06 % of its edge pixels between the GL and native hosts. The shipped `manifest.json`
       generation labels name the old host. Owner: the next onboarding media regeneration, proposed to the operator
       first.
+- [ ] **The reactivity store does not know Extruded Spectrum's cast shadow (23 Dec, found while merging main into Neon
+      Lake's branch).** `1f1945355` gave the program tuple a fifth field, `shadow` (`extruded_spectrum_program.py:42`).
+      `_es_variants`, `_es_switches` (`tools/visualizer_replay/reactivity_store.py`) and `pairwise_sets.es_rows` still
+      have four, so eleven tests of `tests/test_reactivity_es_coverage.py` fail on main. Whether the shadow becomes a
+      switch of its own (more branch runs, their baselines) or stays outside like Neon Lake's eclipse is the lead's
+      choice. Owner: Extruded Spectrum's builder.
 - [ ] **Hidden solids may be shaded all the same (23 Dec, found on Waveform's stones, worth 9 of 17 ms there at 4K).** A
       fragment drawn into the scene's shared target ends in `srpssItemOnly`, which may throw the pixel away; with a
       depth write the driver then tests depth after shading, so drawing front to back saves nothing. Extruded Bubble's

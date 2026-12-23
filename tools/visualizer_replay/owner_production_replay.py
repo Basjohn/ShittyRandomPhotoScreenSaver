@@ -163,14 +163,13 @@ def production_owner_replay(clip: Any, mode: str, *, preset: int = 0, generation
 
     import tools.expanded_visualizer_evidence as evidence
     from core.settings.default_contract import require_canonical_default
-    from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
     from rendering.quick.runtime import QuickDisplayRuntime
     from rendering.quick.scene_controller import QuickSceneFactory
     from rendering.quick.state import QuickWindowPolicy
     from widgets.spotify_visualizer import quick_display_visualizer_owner as owner_module
     from widgets.spotify_visualizer import tick_pipeline
     from widgets.spotify_visualizer.feature_replay import (
-        REPLAY_SEED, PcmReanalysis, ReplayBeatEngine, deterministic_clock,
+        REPLAY_SEED, PcmReanalysis, ReplayBeatEngine, deterministic_clock, hears_raw_bands, offline_activation_request,
     )
     from widgets.spotify_visualizer.runtime_controller import VisualizerRuntimeController
     from widgets.spotify_visualizer.visualizer_host_binding import VisualizerHostBinding, VisualizerHostServices
@@ -183,7 +182,7 @@ def production_owner_replay(clip: Any, mode: str, *, preset: int = 0, generation
         app = QApplication([])
         start_tool_backend()
     app = QApplication.instance()
-    reanalysis = PcmReanalysis() if get_visualizer_mode_descriptor(mode).raw_musical_signals else None
+    reanalysis = PcmReanalysis() if hears_raw_bands(mode, offline_activation_request(mode, preset)["logical_kwargs"]) else None
     factory = QuickSceneFactory()
     runtime = QuickDisplayRuntime(
         screen_index=0, runtime_generation=generation, screen=app.primaryScreen(), scene_factory=factory,
