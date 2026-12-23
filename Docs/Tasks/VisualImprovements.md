@@ -82,6 +82,11 @@ calm version softened comes halfway back (box A). Boxes 8 and 9 are judged by ho
   before; turned off, since from the front it only darkened the ghosts). It needs a tilted or turned view to be seen.
 - [ ] **6. Waveform's Shadow Theatre: clean shadow edges** at no more GPU cost.
 - [ ] **7. Waveform's Rain Slick: finer geometry**, clearly smoother and rounder ribbons.
+  - **Decided 23 Dec:** the smooth ribbons go to every Waveform preset, not Rain Slick alone (they come from the ribbon
+    text all presets share). The operator, after seeing old and new: "I don't see a loss so far", then "The rim light
+    should be restored but the smoothness of these ribbons maintained." So: rims as bright and strong as before, no
+    stairs; reflections no weaker than before (measured the same in 1 to 8, 10 and 11; Rain Slick's light on the water
+    came out weaker and is to come back). Night Drive is shown again before the merge.
 - [ ] **8. Waveform's Smoke Signals: a new design**, written down first, then built.
 - [ ] **9. Neon Lake's Crescent Gap**: a natural crescent, rays in the moon's colour and mostly from its lit side,
   opaque water that answers the music.
