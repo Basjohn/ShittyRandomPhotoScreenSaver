@@ -64,6 +64,9 @@ def _cyclic_display_manager_class():
         def set_control_hint_memory(self, _shown_modes) -> None:
             return None
 
+        def set_layout_slot_pictures(self, _pictures) -> None:
+            return None
+
         def apply_pause_state(self, _state, _previous) -> bool:
             return False                               # the pause owner's sink (engine.pause_owner.bind): nothing to pause
 

@@ -22,10 +22,12 @@ def test_media_mute_uses_the_transport_border_and_one_visible_frame():
 
 def test_generic_browser_fallback_cannot_mislabel_other_sites_as_spotify():
     registry = (ROOT / 'core/media/provider_registry.py').read_text(encoding='utf-8')
-    model = (ROOT / 'rendering/quick/widgets/media.py').read_text(encoding='utf-8')
+    from rendering.quick.widgets.logos import provider_logo
+
     browser = registry.split('"spotify_browser": MediaProviderDescriptor(', 1)[1].split(
         '"musicbee": MediaProviderDescriptor(', 1)[0]
     assert 'display_name="Browser Media (GSMTC)"' in browser
     assert 'header_name="BROWSER MEDIA"' in browser
-    assert '"spotify_browser": "",' in model
-    assert '"yt_music": "YouTube_Music_Icon_RGB.png"' in model
+    assert provider_logo("spotify_browser") == ""
+    assert provider_logo("yt_music").endswith("/YouTube_Music_Icon_RGB.png")
+    assert provider_logo("spotify").endswith("/Spotify_Primary_Logo_RGB_Black.png")

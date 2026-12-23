@@ -163,8 +163,8 @@
   {
     "name": "clock: it stands where the sound will stand",
     "file": "src/engine/render.h",
-    "code": "return now < until ? now : until;",
-    "without": "return now;",
+    "code": "std::min(std::max(line(time), since), until)",
+    "without": "std::max(line(time), since)",
     "test": "the_clock_tells_every_frame_and_level_from_one_record"
   },
   {
@@ -191,8 +191,8 @@
   {
     "name": "mixer: a refused take is made again",
     "file": "src/engine/mixer.cpp",
-    "code": "        if (!building_ && deck_) {",
-    "without": "        if (building_ && deck_) {",
+    "code": "        if (!building_ && voice_) {",
+    "without": "        if (building_ && voice_) {",
     "test": "a_pause_right_behind_a_seek_still_starts_there"
   },
   {
@@ -205,7 +205,7 @@
   {
     "name": "engine: another format gets another stream",
     "file": "src/engine/engine.cpp",
-    "code": "const bool renew = !sounding_ || deck_->format() != format_;",
+    "code": "const bool renew = !sounding_ || stream != format_;",
     "without": "const bool renew = !sounding_;",
     "test": "a_track_of_another_format_gets_a_new_stream_and_is_exact"
   },
@@ -880,5 +880,418 @@
     "code": "if (!lost && endsInHeader(at)) {",
     "without": "if (!lost && false && endsInHeader(at)) {",
     "test": "aac_cut_and_broken_files_harm_nobody"
+  },
+  {
+    "name": "resampler: nothing folds back",
+    "file": "src/sound/resampler.cpp",
+    "code": "const double middle = std::min(from, to) * (1.0 + kFlat) / 2.0 / from;",
+    "without": "const double middle = std::min(from, to) * (3.0 - kFlat) / 2.0 / from;",
+    "test": "a_tone_at_another_rate_is_the_same_tone"
+  },
+  {
+    "name": "resampler: the filter's delay is taken out",
+    "file": "src/sound/resampler.cpp",
+    "code": "append(nullptr, reach() - std::min(before, reach()));",
+    "without": "append(nullptr, reach() + 1 - std::min(before, reach()));",
+    "test": "a_tone_at_another_rate_is_the_same_tone"
+  },
+  {
+    "name": "resampler: rows that are shared are computed between",
+    "file": "src/sound/resampler.cpp",
+    "code": "const double x = place - before;",
+    "without": "const double x = 0.0 * (place - before);",
+    "test": "a_tone_at_another_rate_is_the_same_tone"
+  },
+  {
+    "name": "resampler: every row weighs the same",
+    "file": "src/sound/resampler.cpp",
+    "code": "weights[i] /= sum;",
+    "without": "weights[i] /= sum > 0.0 ? 1.0 : sum;",
+    "test": "another_rate_keeps_the_length_and_what_does_not_move"
+  },
+  {
+    "name": "resampler: the end of the sound is counted",
+    "file": "src/sound/resampler.cpp",
+    "code": "finished() ? end_ - behind : last",
+    "without": "finished() ? end_ - behind - 1 : last",
+    "test": "another_rate_keeps_the_length_and_what_does_not_move"
+  },
+  {
+    "name": "voice: the filter hears what lies before a jump",
+    "file": "src/engine/voice.cpp",
+    "code": "const int64_t before = resampler_ ? std::min(resampler_->reach(), frame) : 0;",
+    "without": "const int64_t before = 0 * frame;",
+    "test": "a_jump_in_a_song_of_another_rate_is_as_exact"
+  },
+  {
+    "name": "speakers: a sum never becomes too loud",
+    "file": "src/sound/speakers.cpp",
+    "code": "        value /= most;",
+    "without": "        value /= std::min(most, 1.0);",
+    "test": "every_arrangement_of_speakers_fits_every_other"
+  },
+  {
+    "name": "speakers: a channel that is left out is no copy",
+    "file": "src/sound/speakers.cpp",
+    "code": "moves_ = moves_ && sum > 0.0;",
+    "without": "moves_ = moves_ && sum >= 0.0;",
+    "test": "every_arrangement_of_speakers_fits_every_other"
+  },
+  {
+    "name": "volume: it moves without steps",
+    "file": "src/engine/render.cpp",
+    "code": "fade_.level(position + i) * level_.next(volume);",
+    "without": "fade_.level(position + i) * volume;",
+    "test": "moving_the_volume_adds_nothing_to_the_sound"
+  },
+  {
+    "name": "volume: it comes to rest exactly where it was set",
+    "file": "src/sound/volume.h",
+    "code": "            jump(wanted);",
+    "without": "            jump(third_);",
+    "test": "the_volume_is_followed_at_once_and_ends_exactly_where_it_was_set"
+  },
+  {
+    "name": "volume: what stands begins at the new one",
+    "file": "src/engine/render.cpp",
+    "code": "    if (standing_)\n        level_.jump(",
+    "without": "    if (standing_ && count == 0)\n        level_.jump(",
+    "test": "the_volume_is_followed_at_once_and_ends_exactly_where_it_was_set"
+  },
+  {
+    "name": "volume: what is no volume is refused",
+    "file": "src/engine/engine.cpp",
+    "code": "!(command.level >= 0.0 && command.level <= 1.0)",
+    "without": "command.level > 1e9",
+    "test": "the_volume_is_followed_at_once_and_ends_exactly_where_it_was_set"
+  },
+  {
+    "name": "mute: nothing is heard",
+    "file": "src/engine/engine.cpp",
+    "code": "render_.volume(muted_ ? 0.0 : volume_);",
+    "without": "render_.volume(volume_);",
+    "test": "muted_whole_numbers_are_digital_silence"
+  },
+  {
+    "name": "dither: rounding is dithered",
+    "file": "src/sound/dither.h",
+    "code": "/ 4294967296.0;",
+    "without": "/ 4294967296.0 * 0.0;",
+    "test": "what_is_rounded_is_dithered"
+  },
+  {
+    "name": "dither: what fits is left alone",
+    "file": "src/engine/render.cpp",
+    "code": "dithered_[done + size_t(i)] = !holds(depth[i]);",
+    "without": "dithered_[done + size_t(i)] = depth[i] > 0;",
+    "test": "played_untouched_every_number_comes_out_as_it_went_in"
+  },
+  {
+    "name": "dither: a fade computes",
+    "file": "src/engine/mixer.cpp",
+    "code": "std::fill_n(depth, altered, kAltered);",
+    "without": "std::fill_n(depth, altered, voice_->depth());",
+    "test": "only_what_does_not_fit_is_dithered"
+  },
+  {
+    "name": "dither: behind a fade nothing is computed any more",
+    "file": "src/engine/mixer.cpp",
+    "code": "std::fill_n(depth + altered, count - altered, voice_->depth());",
+    "without": "std::fill_n(depth + altered, count - altered, kAltered);",
+    "test": "only_what_does_not_fit_is_dithered"
+  },
+  {
+    "name": "deck: a float that is no number is silence",
+    "file": "src/engine/deck.cpp",
+    "code": "<= kMostLevel ? double(samples[i]) : 0.0;",
+    "without": "<= kMostLevel ? double(samples[i]) : double(samples[i]);",
+    "test": "floats_that_are_no_numbers_are_silence"
+  },
+  {
+    "name": "engine: the output says what its stream is",
+    "file": "src/engine/engine.cpp",
+    "code": "const Format stream = output_.likely(deck_->format());",
+    "without": "const Format stream = deck_->format();",
+    "test": "a_running_stream_takes_songs_of_every_rate_and_number_of_channels"
+  },
+  {
+    "name": "engine: no place lies behind a song's end",
+    "file": "src/engine/engine.cpp",
+    "code": "found.frame = std::min(found.frame, frames);",
+    "without": "found.frame = std::max(found.frame, int64_t(0));",
+    "test": "a_running_stream_takes_songs_of_every_rate_and_number_of_channels"
+  },
+  {
+    "name": "outputs: the song's own rate comes first",
+    "file": "src/device/choose.cpp",
+    "code": "std::vector<uint32_t> all { own };",
+    "without": "std::vector<uint32_t> all;",
+    "test": "a_device_used_alone_gets_the_best_it_takes"
+  },
+  {
+    "name": "outputs: a song in mono plays on both speakers",
+    "file": "src/device/choose.cpp",
+    "code": "    if (track.channels == 1)\n",
+    "without": "    if (track.channels == 0)\n",
+    "test": "a_device_used_alone_gets_the_best_it_takes"
+  },
+  {
+    "name": "outputs: speakers behind the listener have two names",
+    "file": "src/device/choose.cpp",
+    "code": "add(track.channels, renamed(layout));",
+    "without": "add(track.channels, renamed(renamed(layout)));",
+    "test": "a_device_used_alone_gets_every_number"
+  },
+  {
+    "name": "outputs: a device that is not to be had is asked once",
+    "file": "src/device/choose.cpp",
+    "code": "answer != Answer::Unfit)",
+    "without": "answer == Answer::Done)",
+    "test": "a_device_used_alone_gets_the_best_it_takes"
+  },
+  {
+    "name": "outputs: a device that is gone before a new standard",
+    "file": "src/device/choose.cpp",
+    "code": "if (!now.present || now.trouble == Answer::Gone",
+    "without": "if (now.trouble == Answer::Gone",
+    "test": "an_unplugged_device_pauses_the_song_where_it_was_heard_last"
+  },
+  {
+    "name": "outputs: headphones pulled out pause the song",
+    "file": "src/device/choose.cpp",
+    "code": " || now.bared)",
+    "without": ")",
+    "test": "headphones_pulled_out_of_a_device_that_stays_pause_the_song"
+  },
+  {
+    "name": "outputs: the system's new device is followed",
+    "file": "src/device/choose.cpp",
+    "code": "return elsewhere || now.remixed ?",
+    "without": "return (elsewhere && false) || now.remixed ?",
+    "test": "the_system_plays_elsewhere_and_no_frame_is_missing"
+  },
+  {
+    "name": "outputs: another mix is noticed while the stream goes on",
+    "file": "src/device/choose.cpp",
+    "code": "return elsewhere || now.remixed ?",
+    "without": "return elsewhere ?",
+    "test": "a_system_that_converts_for_us_is_given_its_own_format_all_the_same"
+  },
+  {
+    "name": "outputs: a named device stays",
+    "file": "src/device/choose.cpp",
+    "code": "const bool elsewhere = !named && ",
+    "without": "const bool elsewhere = ",
+    "test": "the_system_plays_elsewhere_and_no_frame_is_missing"
+  },
+  {
+    "name": "clock: it waits for a device that has stood",
+    "file": "src/device/device_clock.h",
+    "code": "follows_ = behind >= 0.0;",
+    "without": "follows_ = true;",
+    "test": "a_devices_reports_become_an_even_clock"
+  },
+  {
+    "name": "clock: the device's own second is learnt",
+    "file": "src/device/device_clock.h",
+    "code": "drift_ + behind * passed * kHabit",
+    "without": "0.0 * passed * kHabit",
+    "test": "a_devices_reports_become_an_even_clock"
+  },
+  {
+    "name": "consent: it is asked for before anything else",
+    "file": "src/device/device_output.cpp",
+    "code": "    if (Reason reason = barred(); reason.failed())\n        return failed(std::move(reason));\n",
+    "without": "",
+    "test": "nobody_hears_anything_without_a_consent"
+  },
+  {
+    "name": "consent: a device alone needs its own",
+    "file": "src/device/device_output.cpp",
+    "code": "if (route_.alone && !consent_->alone)",
+    "without": "if (route_.alone && !consent_->alone && consent_->seconds == 0)",
+    "test": "nobody_hears_anything_without_a_consent"
+  },
+  {
+    "name": "consent: nothing is louder than agreed",
+    "file": "src/device/device_output.h",
+    "code": "double loudest() override { return loudest_; }",
+    "without": "double loudest() override { return 0.5 + loudest_ / 2; }",
+    "test": "nobody_hears_anything_without_a_consent"
+  },
+  {
+    "name": "consent: the last guard",
+    "file": "src/device/device_output.cpp",
+    "code": "        quiet(bytes_.data(), count);\n",
+    "without": "",
+    "test": "the_last_guard_holds_whatever_is_wrong_above_it"
+  },
+  {
+    "name": "consent: what is no number is silent",
+    "file": "src/device/device_output.cpp",
+    "code": "value < least ? least : Sample(0);",
+    "without": "least;",
+    "test": "the_last_guard_holds_whatever_is_wrong_above_it"
+  },
+  {
+    "name": "consent: it ends",
+    "file": "src/device/device_output.cpp",
+    "code": "/ format.rate) <= 0)",
+    "without": "/ format.rate) <= INT64_MIN / 2)",
+    "test": "nobody_hears_anything_without_a_consent"
+  },
+  {
+    "name": "consent: it begins out of silence",
+    "file": "src/engine/render.cpp",
+    "code": "level_.jump(loudest < 1.0 ? 0.0 : volume);",
+    "without": "level_.jump(loudest < 0.0 ? 0.0 : volume);",
+    "test": "nobody_hears_anything_without_a_consent"
+  },
+  {
+    "name": "outputs: a device that takes no more is noticed",
+    "file": "src/device/device_output.cpp",
+    "code": "now - fed_ > kStalled",
+    "without": "now - fed_ > 100 * kStalled",
+    "test": "another_format_or_a_device_that_stops_goes_on_by_itself"
+  },
+  {
+    "name": "outputs: one that stops again and again is given up",
+    "file": "src/device/device_output.cpp",
+    "code": "if (breaks_ >= kMostBreaks) {",
+    "without": "if (breaks_ >= 100 * kMostBreaks) {",
+    "test": "another_format_or_a_device_that_stops_goes_on_by_itself"
+  },
+  {
+    "name": "outputs: a gap is counted",
+    "file": "src/device/device_output.cpp",
+    "code": "gaps_.fetch_add(1);",
+    "without": "gaps_.fetch_add(0);",
+    "test": "a_computer_too_busy_makes_a_counted_gap_and_nothing_is_skipped"
+  },
+  {
+    "name": "outputs: the upper three bytes of four",
+    "file": "src/device/device_output.cpp",
+    "code": "std::memmove(to, from + 1, 3);",
+    "without": "std::memmove(to, from, 3);",
+    "test": "a_device_used_alone_gets_every_number"
+  },
+  {
+    "name": "outputs: what a device has said is kept",
+    "file": "src/device/device_output.cpp",
+    "code": "known_.emplace_back(track, setup);",
+    "without": "known_.clear();",
+    "test": "what_a_device_really_takes_is_asked_once"
+  },
+  {
+    "name": "outputs: a device that says nothing is believed to play",
+    "file": "src/device/device_output.cpp",
+    "code": "else if (!reports_ && now - begun_ > kSilentReports)",
+    "without": "else if (reports_ && now - begun_ > kSilentReports)",
+    "test": "the_place_that_is_told_is_the_one_at_the_ear"
+  },
+  {
+    "name": "outputs: headphones plugged in later count as well",
+    "file": "src/device/device_output.cpp",
+    "code": "worn_ = worn_ || worn;",
+    "without": "worn_ = worn_ && worn;",
+    "test": "headphones_pulled_out_of_a_device_that_stays_pause_the_song"
+  },
+  {
+    "name": "render: the clock stands where the sound broke off",
+    "file": "src/engine/render.cpp",
+    "code": "told_.until = std::clamp(last, std::min(told_.since, most), most);",
+    "without": "told_.until = std::max(last, most);",
+    "test": "an_unplugged_device_pauses_the_song_where_it_was_heard_last"
+  },
+  {
+    "name": "render: the last fade leaves the device before it is let go",
+    "file": "src/engine/render.cpp",
+    "code": "if (want_.load() == Want::Halt && standing_ && owed_ == 0) {",
+    "without": "if (want_.load() == Want::Halt && standing_) {",
+    "test": "a_pause_is_heard_to_its_end_and_later_the_device_is_free"
+  },
+  {
+    "name": "engine: it goes on from the frame heard last",
+    "file": "src/engine/engine.cpp",
+    "code": "return now.where(clock.until).frame;",
+    "without": "return now.where(render_.position()).frame;",
+    "test": "an_unplugged_device_pauses_the_song_where_it_was_heard_last"
+  },
+  {
+    "name": "engine: a device that is lost pauses the song",
+    "file": "src/engine/engine.cpp",
+    "code": "        playing_ = false;\n        report(Result::Kind::OutputFailed, deck_ ? deck_->id() : 0, std::move(why));",
+    "without": "        report(Result::Kind::OutputFailed, deck_ ? deck_->id() : 0, std::move(why));",
+    "test": "an_unplugged_device_pauses_the_song_where_it_was_heard_last"
+  },
+  {
+    "name": "engine: it is mixed again for what the device really takes",
+    "file": "src/engine/engine.cpp",
+    "code": "if (!reason.failed() && !fits(given_)) {",
+    "without": "if (!reason.failed() && !fits(given_) && surprises_ > 0) {",
+    "test": "a_format_that_changes_at_the_last_moment_is_mixed_for_again"
+  },
+  {
+    "name": "null sink: only a workflow starts it",
+    "file": "tests/null_sink/guard.h",
+    "code": "if (place.actions != \"true\")",
+    "without": "if (place.actions == \"never\")",
+    "test": "the_null_sink_program_runs_on_githubs_own_machines_and_nowhere_else"
+  },
+  {
+    "name": "null sink: only on GitHub's own machines",
+    "file": "tests/null_sink/guard.h",
+    "code": "if (place.environment != \"github-hosted\")",
+    "without": "if (place.environment == \"never\")",
+    "test": "the_null_sink_program_runs_on_githubs_own_machines_and_nowhere_else"
+  },
+  {
+    "name": "null sink: not in a Linux inside Windows, by its kernel",
+    "file": "tests/null_sink/guard.h",
+    "code": "if (place.kernel.find(\"icrosoft\") != std::string::npos)",
+    "without": "if (place.kernel == \"never\")",
+    "test": "the_null_sink_program_runs_on_githubs_own_machines_and_nowhere_else"
+  },
+  {
+    "name": "null sink: not in a Linux inside Windows, by its name",
+    "file": "tests/null_sink/guard.h",
+    "code": "if (!place.distribution.empty())",
+    "without": "if (place.distribution == \"never\")",
+    "test": "the_null_sink_program_runs_on_githubs_own_machines_and_nowhere_else"
+  },
+  {
+    "name": "null sink: not where Windows' sound is",
+    "file": "tests/null_sink/guard.h",
+    "code": "if (place.wslg)",
+    "without": "if (place.wslg && place.actions.empty())",
+    "test": "the_null_sink_program_runs_on_githubs_own_machines_and_nowhere_else"
+  },
+  {
+    "name": "null sink: not without a sink",
+    "file": "tests/null_sink/guard.h",
+    "code": "if (sinks.empty())",
+    "without": "if (sinks.empty())\n        return {};\n    if (sinks.size() > 1000)",
+    "test": "the_null_sink_program_plays_on_the_null_sink_alone_or_not_at_all"
+  },
+  {
+    "name": "null sink: not beside another sink",
+    "file": "tests/null_sink/guard.h",
+    "code": "if (sinks.size() > 1)",
+    "without": "if (sinks.size() > 1000)",
+    "test": "the_null_sink_program_plays_on_the_null_sink_alone_or_not_at_all"
+  },
+  {
+    "name": "null sink: not on another sink",
+    "file": "tests/null_sink/guard.h",
+    "code": "if (sinks.front().id != kNullSink)",
+    "without": "if (sinks.front().id.empty())",
+    "test": "the_null_sink_program_plays_on_the_null_sink_alone_or_not_at_all"
+  },
+  {
+    "name": "outputs: what has broken off stands where it was heard, not where it was last told",
+    "file": "src/device/device_output.cpp",
+    "code": "moment.frame += int64_t(double(fed_ - moment.time) * 1e-9 * moment.pace);",
+    "without": "",
+    "test": "an_unplugged_device_pauses_the_song_where_it_was_heard_last"
   }
 ]

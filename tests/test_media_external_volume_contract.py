@@ -109,12 +109,14 @@ def test_media_new_visual_role_defaults_are_persisted() -> None:
 def test_steam_family_headers_use_alpha_cropped_logo_asset() -> None:
     from ui.resources.assets import resource_path
     from PySide6.QtCore import QFile
+    from rendering.quick.widgets.logos import STEAM_LOGO        # one owner for the cards' headers and the layout slots
 
-    assert QFile.exists(resource_path("branding/logos/Steam_Logo_Cropped.png"))
+    cropped = "branding/logos/Steam_Logo_Cropped.png"
+    assert QFile.exists(resource_path(cropped)) and STEAM_LOGO.endswith(cropped)
     for relative in (
         "rendering/quick/widgets/achievement_pulse.py",
         "rendering/quick/widgets/abandonment_issues.py",
     ):
         source = _text(relative)
-        assert 'resource_url("branding/logos/Steam_Logo_Cropped.png")' in source
+        assert "return STEAM_LOGO" in source
         assert ' / "Steam_Logo.png"' not in source

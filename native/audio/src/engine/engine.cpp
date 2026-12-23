@@ -6,19 +6,21 @@ namespace srpss_audio {
 
 namespace {
 constexpr size_t kResults = 64;
+constexpr uint32_t kMostSurprises = 4; // openings in a row that gave another format than was said
 } // namespace
 
 Segment State::where(int64_t sound) const
 {
-    Segment found { sound, track, 0, false };
+    Segment found { sound, track, 0, 0 };
     for (const Segment &segment : segments) {
         if (segment.sound > sound)
             break;
         found = segment;
-        found.sound = sound;
-        if (segment.moving)
-            found.frame += sound - segment.sound;
     }
+    found.frame = found.at(sound, clock.rate);
+    found.sound = sound;
+    if (found.track == track && frames >= 0)
+        found.frame = std::min(found.frame, frames); // at another rate the last frame lasts a little longer
     return found;
 }
 
@@ -60,8 +62,10 @@ State Engine::state()
     state.stalls = mixer_.stalls();
     state.stalled = mixer_.stalled();
     state.late = render_.late();
+    state.pure = render_.pure();
     state.refused = mixer_.refused();
     state.breaches = watch::breaches.load();
+    state.output = output_.state();
     state.wakes = bell_.wakes() + mixerBell_.wakes() + render_.wakes();
     std::lock_guard lock(decksMutex_);
     for (const auto &deck : decks_) {
@@ -100,9 +104,10 @@ void Engine::settle(bool decoders)
 
 void Engine::run()
 {
+    output_.listen(&bell_);
     for (uint32_t heard = bell_.now();; heard = bell_.wait(heard)) {
         if (quit_.load())
-            return;
+            break;
         std::vector<Command> commands;
         {
             std::lock_guard lock(mutex_);
@@ -110,10 +115,13 @@ void Engine::run()
         }
         for (Command &command : commands)
             carryOut(command);
+        output_.look();
         reconcile();
+        output_.look(); // it may have become another one just now
         reap();
         publish();
     }
+    output_.listen(nullptr);
 }
 
 void Engine::carryOut(Command &command)
@@ -124,7 +132,22 @@ void Engine::carryOut(Command &command)
         return;
     }
     last_ = command.number;
-    if (command.kind == Kind::Track && command.opener) {
+    if (command.kind == Kind::Volume || command.kind == Kind::Mute) {
+        if (command.kind == Kind::Volume && !(command.level >= 0.0 && command.level <= 1.0)) {
+            report(Result::Kind::Refused, command.number, unsupported("A volume lies between 0 and 1."));
+            return;
+        }
+        if (command.kind == Kind::Mute)
+            muted_ = command.on;
+        else
+            volume_ = command.level;
+        render_.volume(muted_ ? 0.0 : volume_);
+    } else if (command.kind == Kind::Output) {
+        if (Reason reason = output_.route(command.route); reason.failed()) {
+            report(Result::Kind::Refused, command.number, std::move(reason));
+            return;
+        }
+    } else if (command.kind == Kind::Track && command.opener) {
         deck_ = std::make_shared<Deck>(std::move(command.opener), command.track, mixerBell_, bell_);
         from_ = command.frame;
         planDue_ = true;
@@ -155,6 +178,11 @@ bool Engine::hush()
         return false;
     }
     if (open_) {
+        Reason why;
+        if (!moving_ && output_.next(why) != Output::Step::Stay) {
+            moving_ = true; // it was lost just now. follow() has to see to that before anything opens it again
+            bell_.ring();
+        }
         output_.stop();
         output_.close();
     }
@@ -162,19 +190,83 @@ bool Engine::hush()
     return true;
 }
 
+// Whether the sound can be mixed for this stream as it is mixed now. How the numbers are stored is the render thread's.
+bool Engine::fits(const Format &stream) const
+{
+    return stream.rate == format_.rate && stream.channels == format_.channels && stream.layout == format_.layout;
+}
+
+// The track's frame that is heard next. What the output had been given and never played counts as not heard.
+int64_t Engine::place()
+{
+    const Clock clock = render_.clock();
+    if (mixer_.ready() != plan_ || clock.until < mixer_.begins())
+        return from_; // nothing of the newest plan has been heard yet
+    State now;
+    now.track = deck_->id();
+    now.frames = deck_->frames();
+    now.clock = clock;
+    now.segments = mixer_.segments();
+    return now.where(clock.until).frame;
+}
+
+// Goes along when the stream is over or the sound belongs to another device. False: what is heard has to fade first.
+bool Engine::follow()
+{
+    Reason why;
+    if (open_ && !moving_) {
+        if (output_.next(why) == Output::Step::Stay)
+            return true;
+        moving_ = true;
+    }
+    if (!moving_)
+        return true;
+    if (!hush())
+        return false;
+    moving_ = false;
+    if (deck_ && !planDue_ && !atEnd_) {
+        from_ = place();
+        planDue_ = true;
+    }
+    // Asked once more: that a device is gone may have become known only while the sound faded.
+    if (output_.next(why) == Output::Step::Pause) {
+        playing_ = false;
+        report(Result::Kind::OutputFailed, deck_ ? deck_->id() : 0, std::move(why));
+    }
+    return true;
+}
+
+// The track in the stream's rate and for its speakers.
+std::unique_ptr<Voice> Engine::voice()
+{
+    const uint32_t rate = deck_->format().rate;
+    if (rate != format_.rate && !(filter_ && filter_->from == rate && filter_->to == format_.rate))
+        filter_ = std::make_shared<const RateFilter>(rate, format_.rate);
+    return std::make_unique<Voice>(deck_, format_, rate != format_.rate ? filter_ : nullptr);
+}
+
 void Engine::openOutput()
 {
-    Reason reason = output_.open(format_, given_);
-    if (!reason.failed() && (given_.rate != format_.rate || given_.channels != format_.channels)) {
+    Reason reason = output_.open(deck_->format(), given_);
+    if (!reason.failed() && !fits(given_)) {
+        // It had said something else before. The sound is mixed once more, for what it says now.
         output_.close();
-        reason = unsupported("The output does not take this track's rate or number of channels.");
+        if (++surprises_ < kMostSurprises) {
+            from_ = place();
+            planDue_ = true;
+            bell_.ring();
+            return;
+        }
+        reason = { Fault::Device, "The device says something else each time about the sound it takes." };
     }
+    surprises_ = 0;
     if (reason.failed()) {
         playing_ = false;
         report(Result::Kind::OutputFailed, deck_->id(), std::move(reason));
         return;
     }
     open_ = true;
+    format_ = given_;
     render_.want(Want::Play);
     render_.start(given_, ++stream_);
     output_.start();
@@ -193,6 +285,8 @@ void Engine::reconcile()
 {
     if (hushing_ && !hush())
         return;
+    if (!follow())
+        return;
     Reason reason;
     if (deck_) {
         const Deck::Stage stage = deck_->stage(reason);
@@ -209,22 +303,27 @@ void Engine::reconcile()
     if (!deck_) {
         if (sounding_ && hush()) {
             render_.clear();
-            mixer_.plan({ nullptr, 0, false, true });
+            mixer_.plan({ nullptr, 0, false, true, {} });
             sounding_ = false;
         }
         return;
     }
+    if (!planDue_ && !open_ && playing_ && !atEnd_ && !fits(output_.likely(deck_->format()))) {
+        from_ = place(); // while it was let go, the output has become another one
+        planDue_ = true;
+    }
     if (planDue_) {
-        const bool renew = !sounding_ || deck_->format() != format_;
+        const Format stream = output_.likely(deck_->format());
+        const bool renew = !sounding_ || stream != format_;
         if (renew) {
             if (!hush())
                 return;
             render_.clear();
-            format_ = deck_->format();
+            format_ = stream;
         }
         const int64_t frames = deck_->frames();
         const int64_t from = std::clamp<int64_t>(from_, 0, frames < 0 ? kNever : frames);
-        plan_ = mixer_.plan({ deck_, from, begun_ || from != 0, renew });
+        plan_ = mixer_.plan({ voice(), from, begun_ || from != 0, renew, format_ });
         sounding_ = begun_ = true;
         planDue_ = atEnd_ = false;
     }
@@ -287,6 +386,8 @@ void Engine::publish()
     state_.frames = frames;
     state_.open = open_;
     state_.given = given_;
+    state_.volume = volume_;
+    state_.muted = muted_;
 }
 
 } // namespace srpss_audio

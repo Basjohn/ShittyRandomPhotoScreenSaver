@@ -120,11 +120,13 @@ def test_runtime_is_a_narrow_qobject_owner_with_queued_window_retirement():
     assert direct_release_calls == []
     assert close_calls == [
         "self.context_menu_model.close",
+        "self.layout_slot_preview.close",
         "self.auxiliary_controller.close",
         "self.cursor_controller.close",
         "self.transition_controller.close",
         "self.frame_pacer.close",
         "self.context_menu_model.close",
+        "self.layout_slot_preview.close",
         "self.auxiliary_controller.close",
         "self.cursor_controller.close",
     ]

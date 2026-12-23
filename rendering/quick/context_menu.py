@@ -417,25 +417,26 @@ class QuickPresetMenuRows:
 class QuickLayoutSlotMenuRows:
     """Select Layout Slot's rows: every slot that holds a layout, in the number keys' order, each with the widgets it
     shows. Built again only when the stored slots are another object (the store keeps a value's identity while nothing
-    in it changes) or loading is refused (``enabled``, Fullscreen Edit). No slot is marked as the current one: nothing
-    records which was loaded, and the layout may have been edited since."""
+    in it changes), a card's given name changed or loading is refused (``enabled``, Fullscreen Edit). No slot is marked
+    as the current one: nothing records which was loaded, and the layout may have been edited since."""
 
     __slots__ = ("_key", "_rows")
 
     def __init__(self) -> None:
-        self._key: tuple[object, bool] | None = None
+        self._key: tuple[object, bool, Mapping[str, str]] | None = None
         self._rows: tuple[QuickContextMenuEntry, ...] = ()
 
-    def rows(self, stored_slots: object, *, enabled: bool = True) -> tuple[QuickContextMenuEntry, ...]:
-        key = self._key
-        if key is None or key[0] is not stored_slots or key[1] != bool(enabled):
+    def rows(self, stored_slots: object, *, names: Mapping[str, str] | None = None,
+             enabled: bool = True) -> tuple[QuickContextMenuEntry, ...]:
+        key, names = self._key, names or {}
+        if key is None or key[0] is not stored_slots or key[1:] != (bool(enabled), names):
             from core.settings.layout_slots import describe_layout_slots
 
             self._rows = tuple(
                 QuickContextMenuEntry(SELECT_LAYOUT_SLOT_ACTION, f"{slot.slot_id}  ·  {slot.summary(widgets=2)}",
                                       payload=slot.slot_id, enabled=bool(enabled))
-                for slot in describe_layout_slots(stored_slots))
-            self._key = (stored_slots, bool(enabled))
+                for slot in describe_layout_slots(stored_slots, names))
+            self._key = (stored_slots, bool(enabled), names)
         return self._rows
 
 
