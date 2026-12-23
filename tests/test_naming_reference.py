@@ -23,6 +23,15 @@ def test_naming_reference_matches_a_fresh_generation(qt_app):
     assert current == generate(), "Docs/Reference/Naming.md is stale: run tools/naming_reference.py --write"
 
 
+def test_the_reference_is_the_same_whatever_backend_generates_it(qt_app, monkeypatch):
+    """Concrete Rain draws on Vulkan alone: written on a machine without the native core, its Studio fell out (23 Dec)."""
+    from rendering.quick import bootstrap
+    from tools.naming_reference import generate
+
+    monkeypatch.setattr(bootstrap, "quick_backend_api", lambda: "opengl")
+    assert generate() == NAMING.read_text(encoding="utf-8").replace("\r\n", "\n")
+
+
 def test_a_claim_the_source_no_longer_supports_stops_generation(qt_app, monkeypatch):
     from tools import naming_reference as nr
 
