@@ -8,6 +8,7 @@ Each part of the music has a place of its own in the picture (``Docs/Tasks/Desig
   lines (its kerb, its stripes);
 * the highest notes, each what of its band stands above its own mean, spark in lamps of their own, and the hats glitter
   in the falling rain;
+* a voice also turns up the light in the windows where somebody is still up, at once, and it goes slowly;
 * how loud the passage is over seconds is how hard it rains, which the pipe runs off a little later.
 
 What moves by itself (drizzle, gusts, leaves, the water's skin) runs on the weather's clock, which is slow while nothing
@@ -51,6 +52,9 @@ BEAT_FOLLOW, BEAT_CURVE, BEAT_SNARE = (0.020, 0.10), 1.3, 0.5
 BEAT_LIFTS = 1.25
 #: How far the voice bends a column: from no voice to a full one, and the seconds it takes to swing over.
 BEND_SCALE, BEND_FOLLOW = (0.22, 0.85), 0.07
+#: The lit windows: from no voice to the strongest, straight up to ``WINDOW_BENDS`` of the way and from there ever slower, so that a
+#: held voice still moves them and only the strongest moments come near the top. Up at once, down over a few syllables.
+WINDOW_SCALE, WINDOW_BENDS, WINDOW_FOLLOW = (0.11, 0.86), 0.75, (0.04, 0.40)
 #: The highest notes: seconds over which each band has its own mean, what of a band above that is a whole spark (the bands
 #: grow quieter upwards), and the seconds a spark comes and goes in. One band's note leaves the others dark: each counts for
 #: how it stands against the strongest of the moment.
@@ -100,6 +104,7 @@ class ConcreteRainSnapshot:
     passage: float = 0.0
     stir: float = 0.0
     voice: float = 0.0
+    window: float = 0.0
     runoff: float = 0.0
     surge: float = 0.0
     glitter: float = 0.0
@@ -113,6 +118,13 @@ def eased(value: float, scale: tuple[float, float]) -> float:
     """How far ``value`` is from the first of ``scale`` to the second, flat at both ends."""
     t = unit((value - scale[0]) / (scale[1] - scale[0]))
     return t * t * (3.0 - 2.0 * t)
+
+
+def window_level(voice: float) -> float:
+    """How far a voice as loud as ``voice`` turns the lit windows up, 0..1: ever nearer 1, never there."""
+    way = max(0.0, (voice - WINDOW_SCALE[0]) / (WINDOW_SCALE[1] - WINDOW_SCALE[0]))
+    left = 1.0 - WINDOW_BENDS
+    return way if way <= WINDOW_BENDS else WINDOW_BENDS + left * (1.0 - math.exp(-(way - WINDOW_BENDS) / left))
 
 
 @lru_cache(maxsize=16)
@@ -193,7 +205,7 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
         self._time = self._weather = self._fall = self._heard = self._passage = self._runoff = self._stir = 0.0
         self._glitter = self._top = self._surge = self._swell = 0.0
         self._struck = self._beat = 0.0                                         # what the last hits left, and the water that follows it
-        self._voice = self._sung = self._trough = self._bend = 0.0
+        self._voice = self._window = self._sung = self._trough = self._bend = 0.0
         self._syllable, self._side = -SYLLABLE_APART, 1.0                      # when the last one began, which way it bends
         self._means = (0.0,) * (len(FLARE_BANDS) - 1)
         self._flares, self._sparks = (0.0,) * LAMPS, ((-FLARE_RESTS, 0.0),) * LAMPS      # each lamp's spark; when it began and how far it rises
@@ -240,6 +252,7 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
         self._runoff = follow(self._runoff, self._passage, RUNOFF_FOLLOW, dt)
         self._stir = follow(self._stir, unit(STIR_SHARES[0] * bass + STIR_SHARES[1] * mid), STIR_FOLLOW, dt)
         self._voice = follow(self._voice, voice, VOICE_FOLLOW, dt)
+        self._window = follow(self._window, window_level(voice), WINDOW_FOLLOW, dt)
         self._swell = follow(self._swell, eased(bass, SWELL_SCALE), SWELL_FOLLOW, dt)
         self._top = follow(self._top, high, (TOP_MEAN_SECONDS, TOP_MEAN_SECONDS), dt)
         above = unit(GLITTER_SHARES[0] * (high - self._top) + GLITTER_SHARES[1] * high)
@@ -262,7 +275,7 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
         strikes = tuple(v for x, z, strength, when in self._strikes if when <= self._time
                         for v in (x, z, strength, self._time - when))
         past = self._remember((unit(SWELL_SHARE * self._swell * (1.0 - 0.5 * self._beat) + self._beat), self._bend, self._stir), dt)
-        return ConcreteRainSnapshot(self._time, self._weather, self._fall, self._heard, self._passage, self._stir, self._voice,
+        return ConcreteRainSnapshot(self._time, self._weather, self._fall, self._heard, self._passage, self._stir, self._voice, self._window,
                                     self._runoff, self._surge, self._glitter, self._flares, strikes, past, self._time - self._row * HEARD_STEP)
 
     def _hit(self, onset, street: Street, intensity: float) -> None:

@@ -150,6 +150,13 @@ operator's bar for it (22 Dec):
   music could sing it up again. `Lamp.gives` is what each gave in ordinary music when the look was approved, and nothing
   that is heard reaches it (`test_a_lamp_gives_its_whole_light_whatever_plays_and_sparks_only_come_on_top`). Sparks come
   on top of it, in few pixels, never on the walls or the ground.
+- **A voice turns up the lit windows** (operator, 23 Dec: "increase Window brightness by up to 40% based on vocal ...
+  Fast attack, moderately slow decay"; the "distant ones ... up to 20%"). They never give less than the approved light.
+  The scale is fixed, a voice of .11 to .86, and its last quarter is climbed ever slower: over a minute each of ten
+  songs the windows stand above .90 of their top for 0 to 11 % of the time and never above .95. What a window throws
+  goes with it: the wall round it, its column in the water, the alley's glow. At the top the picture shows 1.42 times
+  the light at the corner and 1.44 in the alley, 1.17 to 1.21 in the other windows (the one beside the alley's door,
+  nearly white already, 1.07), and 1.00 on lamps, road and water. Who stands in a window stays as dark.
 - **Nothing stands at its top.** In the alley's loudest passage the middle of the picture is 1.7 times as light as at
   rest. Of what is added there, 76 % is falling rain lit by the lamp, 20 % the haze that comes with it, 5 % sparks; the
   lamp itself adds nothing and no pixel of it is at the display's top, so a spark still doubles its core.

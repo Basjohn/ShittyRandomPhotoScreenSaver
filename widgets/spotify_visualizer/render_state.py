@@ -959,7 +959,7 @@ CONCRETE_RAIN_STRIKES = 32
 class ConcreteRainFrame:
     """Concrete Rain's authored state (``concrete_rain_frame_runtime``): its clocks in seconds, the real one, the weather's
     and the falling rain's, both slower while nothing plays; whether anything plays (eased), how loud the passage is (over
-    seconds), the water's stir, the voice, what of the passage still runs off, the last kick's fading surge and the hats,
+    seconds), the water's stir, the voice, how far it turns the lit windows up, what of the passage still runs off, the last kick's fading surge and the hats,
     each 0..1; what each of the highest bands gives its lamp, 0..1; the hits on the near road, newest first, four numbers
     each (x, z, size with a snare's below 0, age); the last seconds of the music, newest first, three numbers a sample (how
     high the road stands 0..1, how far the voice bends it -1..1, its stir), with the newest one's age; and the renderer
@@ -972,6 +972,7 @@ class ConcreteRainFrame:
     passage: float = 0.0
     stir: float = 0.0
     voice: float = 0.0
+    window: float = 0.0
     runoff: float = 0.0
     surge: float = 0.0
     glitter: float = 0.0
@@ -982,7 +983,7 @@ class ConcreteRainFrame:
     parameters: FrozenFields = FrozenFields()
 
     def __post_init__(self) -> None:
-        for name in ("time", "weather", "fall", "heard", "passage", "stir", "voice", "runoff", "surge", "glitter", "past_age"):
+        for name in ("time", "weather", "fall", "heard", "passage", "stir", "voice", "window", "runoff", "surge", "glitter", "past_age"):
             object.__setattr__(self, name, _finite(getattr(self, name), name=f"concrete rain {name}"))
         for name, of, most in (("flares", 1, LAMPS), ("strikes", 4, CONCRETE_RAIN_STRIKES), ("past", 3, HEARD_SAMPLES)):
             rows = _float_tuple(getattr(self, name), name=f"concrete rain {name}")

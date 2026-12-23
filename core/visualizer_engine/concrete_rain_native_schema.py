@@ -1,4 +1,4 @@
-"""Concrete Rain's native record, version 3 (``native_schema._RUNTIME_SCHEMA_MODULES``).
+"""Concrete Rain's native record, version 4 (``native_schema._RUNTIME_SCHEMA_MODULES``).
 
 ``MEMBERS`` is the whole of it: each block member of the program's texts and each field a compute entry reads, filled by
 name from ``rendering.native.concrete_rain_values.record_values``. A member the drawing gains is one line here and its
@@ -15,7 +15,7 @@ from core.visualizer_engine.native_schema import (
 from core.visualizer_engine.packet_abi import MODE_CODES
 
 MODE_ID = "concrete_rain"
-VERSION = 3
+VERSION = 4
 SCHEMA_ID = native_schema_id(MODE_CODES[MODE_ID], VERSION)
 #: The most groups an entry of the program dispatches along one side.
 MOST_GROUPS = 1024
@@ -29,6 +29,8 @@ MEMBERS: tuple[tuple[str, str, int], ...] = (
     ("u_leaves", "f64", 4), ("u_show", "f64", 4),
     # the clocks, the lamps' sparks, the last seconds of the music
     ("u_clock", "f64", 4), ("u_flare", "f64", 8), ("u_heard", "f64", 256),
+    # what a voice adds to the lit windows' own light
+    ("u_windows", "f64", 4),
     # what the compute entries run on
     ("street_step", "u32", 1), ("street_groups", "u32", 1), ("street_groups_x", "u32", 1), ("street_groups_whole", "u32", 1),
     ("mirror_groups", "u32", 1), ("mirror_groups_x", "u32", 1), ("mirror_groups_whole", "u32", 1),

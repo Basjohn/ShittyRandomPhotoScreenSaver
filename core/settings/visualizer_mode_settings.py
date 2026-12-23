@@ -2663,7 +2663,7 @@ _CONCRETE_RAIN = ModeSettings(
     mode_id="concrete_rain",
     buckets=(
         Bucket("rain", "Rain", "How hard it rains, and what the music does to the water."),
-        Bucket("light", "Light", "The colour of each lamp, and how much it sparks with the highest notes. A lamp never gives less than its own light."),
+        Bucket("light", "Light", "The colour of each lamp, how much it sparks with the highest notes, and how a voice turns up the lit windows. No light ever gives less than its own."),
         Bucket("street", "Street", "Which street it is, how wet its ground is and how thick the night air."),
         Bucket("camera", "Camera", "The camera's lens and place; fly the view itself with the keyboard and mouse.",
                advanced=True),
@@ -2691,6 +2691,9 @@ _CONCRETE_RAIN = ModeSettings(
         Slider("concrete_rain_flares", "Lamp Sparks:", 0.0, 1.0, bucket="light", percent=True,
                tooltip="How brightly the lamps spark with the highest notes, each lamp with notes of its own. 0% leaves only "
                        "their steady light."),
+        Slider("concrete_rain_window_voice", "Window Voice:", 0.0, 1.0, bucket="light", percent=True,
+               tooltip="How much a voice turns up the light in the windows: up to 40% in the street's own lit window, up to 20% in "
+                       "every other one. They never give less than their own light. 0% keeps them even."),
         Colour("concrete_rain_street_lamp_color", "Street Lamp Colour:", "Choose Street Lamp Colour", bucket="light",
                alpha=False, tooltip="The near street lamp: the broad light on the ground and the walls."),
         Colour("concrete_rain_side_lamp_color", "Side Lamp Colour:", "Choose Side Lamp Colour", bucket="light",

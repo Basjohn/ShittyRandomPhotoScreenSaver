@@ -51,13 +51,17 @@ it.
     band, `HIT_PASSAGE` by how loud its passage is; where it lands comes from the street's lanes and rows.
   - `flares`: a spark for each of 8 lamps from six bands between 4 and 20 kHz, at most three a second (`FLARE_RISES`,
     `FLARE_RESTS`, `FLARE_JOINS`).
+  - `window`: how far the voice turns the lit windows up (`window_level`), 0 to nearly 1.
   - `heard` (does anything play), `passage`, `stir`, `voice`, `runoff`, `surge`, `glitter`, and three clocks: `time` is
     real, `weather` and `fall` run slower while nothing plays (`WEATHER_RESTS`, `FALL_RESTS`) and are summed here, so
     none jumps when its pace changes.
 - **Weighing**, `rendering/native/concrete_rain_values.py`, `water_values`: each member of the record from the snapshot
   and the Settings. `u_heard` is `past` times Beat Waves, Voice Bends and Stir; `u_water` holds the weather's clock, the
   rain, the stir at rest and the haze; `u_clock` the real clock, the drops' clock, `past_age` and how hard it rains;
-  `u_pour` the pipe, the steam, the glitter; `u_flare` the sparks. `u_lamp_light[n]` is lamp n's colour times
+  `u_pour` the pipe, the steam, the glitter; `u_flare` the sparks; `u_windows` what the voice adds to the street's
+  own lit window (`Street.window`) and to every other one. `windowShare` (`concrete_window.py`) says how much of what a
+  place shows is the first one's light; the others are marked in the kept street, by a number below 0 where the ground
+  has its film (`gPane`). `u_lamp_light[n]` is lamp n's colour times
   `Lamp.gives`, a constant: **nothing heard may reach it**. Its spare fourth numbers carry the kick's and the snare's
   size settings and `heard` (`PLAYS` in the shaders). The members are declared once, in
   `core/visualizer_engine/concrete_rain_native_schema.py`.

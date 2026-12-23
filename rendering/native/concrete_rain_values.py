@@ -24,6 +24,8 @@ STIR_RESTS, STIR_PLAYS = 0.55, 1.85
 #: of it in a passage as loud as the third. The rain that is seen is close to the square of it (the fourth: how much of it is
 #: straight), so a street at rest has a light drizzle, soft music plainly more, and nothing stays below that: 0 is dry air.
 RAIN_PLAYS, RAIN_BENDS, RAIN_FULL, RAIN_STRAIGHT = 0.25, 0.85, 0.85, 0.25
+#: What the strongest voice adds to the light of every lit window but the street's own, a fifth as the picture shows it (``Street.window``).
+OTHER_WINDOWS = 0.25
 #: The pipe thins out less than the rain does: a string of water at rest.
 POUR_CURVE = 1.2
 #: How far a kick at its most lifts what the pipe gives.
@@ -143,7 +145,7 @@ def water_values(state: Any) -> dict[str, Any]:
     strikes = [v * (snare if v < 0.0 else kick) if n % 4 == 2 else v for n, v in enumerate(state.strikes)]
     past, waves, bends, stirs = state.past, float(read["concrete_rain_waves"]), float(read["concrete_rain_voice_ripples"]), stir * STIR_PLAYS
     heard = [v for n in range(0, len(past), 3) for v in (waves * past[n], bends * past[n + 1], stirs * past[n + 2], 0.0)]
-    sparks = float(read["concrete_rain_flares"])
+    sparks, sung = float(read["concrete_rain_flares"]), float(read["concrete_rain_window_voice"]) * state.window
     return {"u_water": (state.weather, rain, stir * STIR_RESTS, haze * (HAZE_RESTS + HAZE_RAINS * hard)),
             # the pipe follows the rain's own slow tail, and the grate steams most as the rain falls off
             "u_pour": (*((pour, STEAM * (1.0 - STEAM_LOSES * rain)) if street_of(read).pours else (0.0, 0.0)),
@@ -152,6 +154,7 @@ def water_values(state: Any) -> dict[str, Any]:
             "u_lamp_light": lamp_light(state), "u_flare": tuple(sparks * v for v in state.flares) or (0.0,) * LAMPS,
             "u_strikes": (*strikes, *(0.0,) * (4 * CONCRETE_RAIN_STRIKES - len(strikes))),
             "u_heard": (*heard, *(0.0,) * (4 * HEARD_SAMPLES - len(heard))),
+            "u_windows": (street_of(read).window * sung, OTHER_WINDOWS * sung, 0.0, 0.0),
             "u_leaves": (float(read["concrete_rain_leaves"]), float(read["concrete_rain_leaf_drift"]), *window_values(state)),
             "u_show": (*SHOW, 0.0, 0.0)}
 

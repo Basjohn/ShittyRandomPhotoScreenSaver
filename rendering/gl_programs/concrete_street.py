@@ -22,7 +22,7 @@ const float PI = 3.14159265;
 // ---- numbers
 uint gSeed;
 float rnd() { gSeed = gSeed * 747796405u + 2891336453u; uint v = ((gSeed >> ((gSeed >> 28u) + 4u)) ^ gSeed) * 277803737u; return float((v >> 22u) ^ v) / 4294967296.0; }
-""" + HASH_GLSL + """bool gCoarse = false;      // rays that are not the eye's see the street without its fine grain
+""" + HASH_GLSL + """bool gCoarse = false; float gPane = 0.0;      // rays that are not the eye's see the street without its fine grain; how much of a voice what was just met takes: a lit window, not the street's own (``stuffAt``)
 #ifdef NOISE_KEPT      // what every frame draws reads the noise's corners from tables (``noise_text``), four to a texel
 float vnoise(vec2 p) { if (gCoarse) return 0.5; ivec2 c = ivec2(floor(p)); vec2 f = p - vec2(c); f = f * f * (3.0 - 2.0 * f); vec4 h = texelFetch(uNoise, (c + NOISE_FLAT / 2) & (NOISE_FLAT - 1), 0);
     h.xy = mix(h.xz, h.yw, f.x); return mix(h.x, h.y, f.y); }
@@ -249,7 +249,7 @@ vec3 houseSpace(vec3 p) { vec3 q = vec3((p.x - 1.1) / OFF - 2.25, p.y / OFF, p.z
 // Its windows stand 2.9 apart in two rows; w: from the middle of the nearest one, which: how far along the front, and its row.
 vec3 windowAt(vec3 q, out ivec2 which) { which = ivec2(int(clamp(round(-(q.x + 1.95) / 2.9), 0.0, 6.0)), q.y > 4.12 ? 1 : 0); return q - vec3(-1.95 - 2.9 * float(which.x) + (which == ivec2(1, 0) ? 40.0 : 0.0), which.y == 1 ? 5.55 : 2.72, 0.0); }      // the second stands walled up
 float litAt(ivec2 which) { return which == ivec2(0, 0) ? 1.0 : which == ivec2(2, 0) ? 0.40 : which == ivec2(2, 1) ? 0.34 : which == ivec2(4, 1) ? 0.26 : which == ivec2(4, 0) ? 0.07 : 0.0; }
-const float REVEAL = 0.18, ROCKS = 1.0; const vec2 WINDOW_HALF = vec2(0.60, 0.86); const vec4 FIGURE[2] = vec4[2](vec4(-0.12, -1.06, 0.94, 0.030), vec4(-0.13, 0.02, 1.08, 0.026));      // the lit window's glass; each figure's place in it, its size, how soft its edge
+const float REVEAL = 0.18, ROCKS = 1.0, WINDOW_SIZE = OFF; const vec3 WALL_TAKES = vec3(0.60, 0.37, 0.12); const vec2 WINDOW_HALF = vec2(0.60, 0.86); const vec4 FIGURE[2] = vec4[2](vec4(-0.12, -1.06, 0.94, 0.030), vec4(-0.13, 0.02, 1.08, 0.026));      // the lit window's glass; each figure's place in it, its size, how soft its edge; how large its measure is, how much of the light on the wall round it is its own
 vec3 atWindow(vec3 eye, vec3 v, float behind) { vec3 o = houseSpace(eye), w = houseSpace(eye + v) - o; float t = (0.18 + behind - o.z) / w.z; vec3 q = o + w * t; return vec3(q.xy - vec2(-1.95, 2.72), t); }      // right and up from its middle, and how far
 const vec3 LIT_WINDOW = vec3(-1.95, 2.72, 0.0), DOOR = vec3(0.0, 1.72, 2.95);
 // The blocks round the crossing: middle x and z, half width, height, half depth; their storeys and windows are cut, not painted.
@@ -494,12 +494,12 @@ Stuff stuffAt(vec3 p, inout int id, float t) {
                 vec3 h2 = h3(ivec3(c, which + 60)); s.colour = vec3(0.012); s.rough = 0.15; s.f0 = 0.05; s.glow *= 0.12;
                 float blind = step(0.45, h2.x) * smoothstep(-0.02, 0.02, f.y - half_.y * (1.4 * h2.y - 0.7)), curtain = step(h2.x, 0.45) * smoothstep(0.35, 0.6, abs(f.x) / half_.x + 0.3 * h2.y);
                 float room = mix(1.0, 0.20, max(blind, curtain)) * (0.30 + 0.9 * exp(-dot(f - vec2(h2.z - 0.5, 0.2), f - vec2(h2.z - 0.5, 0.2)) * 3.0)) * (0.6 + 0.8 * vnoise(f * vec2(4.0, 3.0) + 9.0 * h.xy));
-                bool lit = h.x > (c.y == 0 ? 0.985 : 0.94); if (!lit && h.x > 0.80) s.glow = room * mix(vec3(0.92, 0.40, 0.115), COOL * vec3(1.0, 0.9, 0.8), step(0.80, h.y)) * mix(0.05, 0.45, smoothstep(45.0, 85.0, t)); if (lit) s.glow = room * mix(vec3(0.92, 0.40, 0.115), COOL * vec3(1.6, 1.1, 0.8), step(0.80, h.y)) * (0.30 + 1.5 * h.z * h.z) * (h.y > 0.80 ? 0.9 : 0.8) * mix(1.0, 2.6, smoothstep(45.0, 90.0, t)) * (c.y == 0 ? 1.4 : 1.0);
+                bool lit = h.x > (c.y == 0 ? 0.985 : 0.94); gPane = float(h.x > 0.80); if (!lit && h.x > 0.80) s.glow = room * mix(vec3(0.92, 0.40, 0.115), COOL * vec3(1.0, 0.9, 0.8), step(0.80, h.y)) * mix(0.05, 0.45, smoothstep(45.0, 85.0, t)); if (lit) s.glow = room * mix(vec3(0.92, 0.40, 0.115), COOL * vec3(1.6, 1.1, 0.8), step(0.80, h.y)) * (0.30 + 1.5 * h.z * h.z) * (h.y > 0.80 ? 0.9 : 0.8) * mix(1.0, 2.6, smoothstep(45.0, 90.0, t)) * (c.y == 0 ? 1.4 : 1.0);
             }
-            s.glow += panes_;
+            s.glow += panes_; if (panes_.x > 0.0) gPane = p.z < 50.0 ? 0.70 : 1.0;      // (the near one is dim: of its light the picture's curve takes nothing)
         }
     } else if (id == GLOW) {
-        ivec2 which_; vec3 w = windowAt(houseSpace(p), which_); float much_ = litAt(which_); bool dark_ = which_ != ivec2(0, 0);
+        ivec2 which_; vec3 w = windowAt(houseSpace(p), which_); float much_ = litAt(which_); bool dark_ = which_ != ivec2(0, 0); gPane = float(dark_ && much_ > 0.0);
         float fold = 0.5 + 0.5 * sin(w.x * 38.0 + 3.0 * vnoise(w.xy * vec2(2.0, 0.8))), drawn_ = smoothstep(0.30, 0.42, abs(w.x) + 0.10 * (w.y - 0.2));
         float room = mix(0.55 + 0.6 * vnoise(w.xy * vec2(2.6, 1.7) + 5.0), 0.42 + 0.35 * fold, drawn_);
         room *= 0.30 + 0.9 * exp(-dot(w.xy - vec2(0.12, 0.05), w.xy - vec2(0.12, 0.05)) * 2.6);
@@ -628,7 +628,7 @@ vec3 trace(vec3 o, vec3 v) {
         }
         if (v.z > 0.0) got += farLights(o, v, t);
         Stuff s; vec3 p = o + v * t;
-        if (met) { s = stuffAt(p, id, t); got += s.glow * clear(t); if (hop == 0) gSkin = vec4(s.normal.xz, s.film, t); }
+        if (met) { gPane = 0.0; s = stuffAt(p, id, t); got += s.glow * clear(t); if (hop == 0) gSkin = vec4(s.normal.xz, gPane > 0.0 ? -gPane : s.film, t); }
         got *= through; if (hop > 0) got = tame(got, 1.6 * HELD);
         sum += got;
         if (!met || k >= 0 || hop == HOPS - 1) break;
