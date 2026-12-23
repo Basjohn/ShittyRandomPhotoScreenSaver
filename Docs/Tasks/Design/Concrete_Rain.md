@@ -351,6 +351,11 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
     sung: its level the width of the bend, a phrase's end a straight column again. One history in the record in place of
     numbered waves. Calm water must be seen between things in ordinary music, and a kick's rings stay where it fell.
     Shapes are water's: rounded backs, sharper fronts, broken by drops; never a drawn line.
+  - **The splashes stay** (operator, 23 Dec: "our hard achieved splashes were/are good, lets not damage those but still
+    deal with all the problems"): shape, size, number, clear water, orange light, breaking and speed of every hit's
+    splash, and its rings where it fell. Only the number of small rain drops follows the rain, and only the wave a
+    strong kick sent over the whole road goes. Idle's slow pace never reaches a hit. Close-ups of the same hits before
+    and after prove it.
   - **The kerb is stone.** Road water ends at it: a wave runs up its face a little, wets it, and goes back as a small
     crest; the same at the pole's foot, the grate, the building and in the alley at walls, skip and bags. Nothing of the
     road is drawn on the pavement, which has its own thin film and its run-off to the kerb.
