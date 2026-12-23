@@ -14,15 +14,6 @@ from __future__ import annotations
 
 import sys
 from main import main as core_main, parse_screensaver_args
-from core.spawn_child import importing_parents_main
-
-# A worker process of the Dashboard build re-executes this module first (``__parents_main__``): it needs none of the
-# application's imports (checkpoint audit 10, A10-M1; ``main.py`` skips its own the same way).
-if not importing_parents_main(__name__):
-    from core.settings.settings_manager import SettingsManager
-    from core.logging.logger import get_logger
-
-    logger = get_logger(__name__)
 
 
 def _inject_run_mode_arg() -> None:
@@ -45,16 +36,9 @@ def main() -> int:
         return core_main(entrypoint="main_dashboard")
     _inject_run_mode_arg()
     parse_screensaver_args()
-
-    try:
-        mgr = SettingsManager()
-        mgr.set("input.interaction_mode", True)
-    except Exception as e:
-        logger.debug("[MISC] Exception suppressed: %s", e)
-
-    result = 0
-    result = core_main(entrypoint="main_dashboard")
-    return result
+    # Interaction Mode needs nothing stored here: ``core.dashboard.effective_interaction_mode`` keeps it on in this
+    # build whatever Settings holds.
+    return core_main(entrypoint="main_dashboard")
 
 
 if __name__ == "__main__":  # pragma: no cover - thin wrapper

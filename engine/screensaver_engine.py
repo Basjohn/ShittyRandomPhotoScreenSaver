@@ -652,7 +652,7 @@ class ScreensaverEngine(QObject):
             ThreadManager.set_app_shared(self.thread_manager)
             logger.debug("ThreadManager initialized")
 
-            # Settings manager (skip if pre-assigned, e.g. by tests)
+            # Settings manager (skip if pre-assigned: ``main.run_screensaver`` hands over its own)
             if self.settings_manager is None:
                 self.settings_manager = SettingsManager()
             logger.debug("SettingsManager initialized")

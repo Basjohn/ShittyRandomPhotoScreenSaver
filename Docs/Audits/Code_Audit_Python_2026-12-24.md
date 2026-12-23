@@ -52,6 +52,11 @@ Checked against the source before deciding: the modules of C3 by name, every PyO
       `tools/gl_error_policy.py` (24 Dec). The gain is not there: `import main` took 1,459 ms before and 1,462 ms after
       (median of 15 fresh processes each, warm), though PyOpenGL alone takes 74 ms, most of it modules the start loads
       anyway. The build line stays for batch 2.
+- [x] **A6, the Dashboard's write at every start:** gone (24 Dec). The tray asks `effective_interaction_mode`, as every
+      other reader did, and `main.py` hands its settings manager to the engine: one manager a start instead of three.
+- [x] **A7, the tabs' imports:** each tab is imported when it is built (24 Dec). Importing the registry loads one of our
+      modules instead of 271, 52 ms instead of 1,335 (median of 7 fresh processes, warm). The order of the background
+      warm-up is unchanged.
 
 ## Index
 
