@@ -123,7 +123,7 @@ class CheckList(OutlinedListWidget):
 
     def resizeEvent(self, event):
         if self._columns > 1:
-            cell = QSize(self.viewport().width() // self._columns, self._row_height)
+            cell = QSize(self.viewport().width() // self._columns, self.whole_rows(self._row_height))
             if cell != self.gridSize():
                 self.setGridSize(cell)
                 self.scheduleDelayedItemsLayout()

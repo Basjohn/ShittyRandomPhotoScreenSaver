@@ -78,21 +78,23 @@ Guided Setup follow-ups and a theme catalogue release question.
 - [~] The General page's shadow amounts are ordinary form rows (22 Dec): no fixed 220 px, the column gets its width from
   the shared rule (`ui/settings_control_columns.py`), and `tests/test_spin_columns.py` now refuses a spin box whose
   width a tab fixes.
-- [ ] **Alignment and wasted space in Settings** (operator, 23 Dec: "should also check for alignment issues and wasted
+- [~] **Alignment and wasted space in Settings** (operator, 23 Dec: "should also check for alignment issues and wasted
   space (where two related settings could sit side by side instead of making the boxes even longer)"; together with the
-  Studio leftovers below). **The list is written ([Settings_Alignment.md](Settings_Alignment.md), 23 Dec): what is out
-  of line by cause, the proposed pairs, the ten best, what each page saves. Next: the lead picks the pairs, then the
-  building.** Left over: a column is not re-measured when a spin box's range or suffix changes without a style pass; how
-  wide the lists open was not judged (the onboarding pages now were); the Font combo follows the rule as written (as
-  wide as its longest family name). From the Visual Auditor (23 Dec):
-  - [ ] Widgets → Setup: the dots of Widget Modules are white, grey or empty and nothing says what grey means. (Grey is
-    "on, with the pointer over it"; proposal in the list, section 8.)
-  - [ ] The same page: Enable All starts 4 px left of the dots above it.
-  - [ ] The theme list ends in a sliver of a cut-off row at its bottom edge.
+  Studio leftovers below). **Built ([Settings_Alignment.md](Settings_Alignment.md): the list, what the lead decided and
+  how far it is; 23 Dec).** Left over: a column is not re-measured when a number box's range or unit changes without a
+  style pass. No page does that; the box itself always grows with its text, only the shared edge would be off. From the
+  Visual Auditor (23 Dec):
+  - [~] Widgets → Setup: a dot that was on turned grey under the pointer and nothing said what grey means. It stays
+    white now and its ring gets stronger, on every check box.
+  - [~] The same page: Enable All stands under the dots.
+  - [~] The theme list and Guided Setup's lists in columns end at a whole row at every height
+    (`OutlinedListWidget.whole_rows`).
 
-- [ ] Studio leftovers, unfixed or unchecked: in the light-theme capture the "Preparing the production scene" chip is
-  dark text on a dark chip (seen offscreen only); the colour hex input (76 px), brush panel and some chips keep fixed
-  widths; the visible-window path on a real exit was not checked (same shell code as the tested route).
+- [~] Studio leftovers (23 Dec). The "Preparing the production scene" chip takes the panel's colour, so a light theme's
+  dark text can be read. The fixed widths hold their words with room to spare in the widest interface font: the colour
+  picker's hex field 56 of 68 px, the brush panel's longest label 82 of 92, its values 32 of 44; chips take their width
+  from their text. The visible window on a real exit has its test since: `tests/test_studio_exit_vulkan.py` ends the
+  process with the Studio's own window open, with an unwired control.
 
 - [~] **Layout → Context Menu pill (operator, 4 Dec; QoL):** add a
   `Context Menu` pill to the existing Layout tab/pill registry, never a parallel navigation/state owner. It edits a

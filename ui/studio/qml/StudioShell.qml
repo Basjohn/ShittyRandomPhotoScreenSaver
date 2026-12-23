@@ -2750,7 +2750,7 @@ EditorShell {
                             width: Math.min(parent.width - 40, statusText.implicitWidth + 40)
                             height: statusText.implicitHeight + 24
                             radius: 6
-                            color: "#cc0b0d14"
+                            color: shell.opaque(shell.cPanel)      // as BusyChip: a light theme's text is dark
                             border.width: shell.cardBorder
                             border.color: studio.viewportStatus === "error" ? shell.cDanger : shell.cOutline
                             Text {

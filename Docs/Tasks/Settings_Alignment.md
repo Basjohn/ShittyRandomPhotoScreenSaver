@@ -341,8 +341,8 @@ shown; a pair's halves start at the same place on every page; a hidden partner m
   leading lines are an addition: without them a short name and its dot still had to be paired by eye.)
 - **More pairs, on every page:** Swirl Turns with Build Order; Shard Count with Depth; Tile Size with Travel; Melt
   Drip's Depth with Gloss; Mist with Depth; Bleed with Noise; Glow with Detail; Slices with Spread; Depth Cascade's
-  Gloss with Shadows; Sources with Fibres; Grain Size with Wind; Crumble's Collisions with Depth and Wall Thickness
-  with Debris; Show Header Border with Desaturate Logo; Label Filter with Account Slot; Prefer Playtime Under with Prefer
+  Gloss with Shadows; Sources with Fibres; Grain Size with Wind; Crumble's Collisions with Depth and Wall Thickness with
+  Debris; Show Header Border with Desaturate Logo; Label Filter with Account Slot; Prefer Playtime Under with Prefer
   Unlocks Up To; Show Latest Unlocks with how many; Double Capsules with Capsule Font Size; Show Playback Progress Bar
   with Bar Height; the mute button beside the transport controls; both drop shadow switches; Weather's four parts in two
   columns; Preset Name's two switches. (Steam's Custom App ID stays alone: a ten-digit box is wider than half a page.)
