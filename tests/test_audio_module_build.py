@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import sys
 from pathlib import Path
 
 import pytest
@@ -20,6 +21,14 @@ TOKEN = "20261223_120000_000001"
 COMMIT = "a" * 40
 LINUX = remote.AUDIO_TARGETS["audio_module_linux"]
 WORKFLOW = ROOT / ".github" / "workflows" / remote.AUDIO_WORKFLOW_FILE
+
+
+#: The runner's other reports, all well.
+PROOFS = {"tests": {"ok": True, "tests": {"plays": {"ok": True}, "ends": {"ok": True}}},
+          "judge": {"ok": True, "files": {"song.m4a": {"agrees": True}}},
+          "null_sink": {"ok": True, "tests": {"plays": {"ok": True}}},
+          "tests_checked": {"ok": True, "tests": {"plays": {"ok": True}}},
+          "controls": {"ok": True, "controls": {"without the code": {"caught": True}}}}
 
 
 def _elf(monkeypatch, needed: tuple[str, ...], **kwargs) -> bytes:
@@ -45,7 +54,8 @@ def built(tmp_path, monkeypatch):
     logs = root / "logs"
     logs.mkdir()
     (logs / f"{LINUX.key}_build_{TOKEN}.log").write_text("compiled", encoding="utf-8")
-    (logs / f"{LINUX.key}_check_{TOKEN}.json").write_text(json.dumps(check), encoding="utf-8")
+    for kind, report in {**PROOFS, "check": check}.items():
+        (logs / f"{LINUX.key}_{kind}_{TOKEN}.json").write_text(json.dumps(report), encoding="utf-8")
     monkeypatch.setattr(remote, "audio_contract_at_commit", lambda *_args: contract)
     monkeypatch.setattr(remote, "_git", lambda *_args: COMMIT)
     (root / "versioning.py").write_text('APP_VERSION = "1.2.3"\n', encoding="utf-8")
@@ -61,13 +71,14 @@ def built(tmp_path, monkeypatch):
     return validate
 
 
-def _rewrite(built, *, module: bytes | None = None, check: dict | None = None, **fields) -> None:
+def _rewrite(built, *, module: bytes | None = None, check: dict | None = None, reports: dict | None = None,
+             **fields) -> None:
     """Alter the finished build consistently: files, their hashes and the manifest agree, only the fact differs."""
     manifest = json.loads((built.root / remote.MANIFEST_NAME).read_text(encoding="utf-8"))
     if module is not None:
         built.module.write_bytes(module)
-    if check is not None:
-        (built.root / "logs" / f"{LINUX.key}_check_{TOKEN}.json").write_text(json.dumps(check), encoding="utf-8")
+    for kind, report in {**(reports or {}), **({"check": check} if check is not None else {})}.items():
+        (built.root / "logs" / f"{LINUX.key}_{kind}_{TOKEN}.json").write_text(json.dumps(report), encoding="utf-8")
     for name in manifest["files"]:
         data = (built.root / name).read_bytes()
         manifest["files"][name] = {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
@@ -98,6 +109,74 @@ def test_a_failed_check_or_a_check_of_another_file_is_refused(built):
             built()
     _rewrite(built, check=built.check)
     built()                                                                 # the control: put back, it passes again
+
+
+def test_a_build_whose_tests_judge_or_controls_did_not_all_pass_is_refused(built):
+    for kind, part, field in (("tests", "tests", "ok"), ("judge", "files", "agrees"), ("null_sink", "tests", "ok"),
+                              ("tests_checked", "tests", "ok"), ("controls", "controls", "caught")):
+        good = PROOFS[kind]
+        for bad in ({**good, "ok": False}, {**good, part: {}}, {**good, part: {**good[part], "one more": {field: False}}},
+                    {"ok": True}):
+            _rewrite(built, reports={kind: bad})
+            with pytest.raises(remote.RemoteBuildError):
+                built()
+        _rewrite(built, reports={kind: good})
+    built()                                                                 # the control: all put back, it passes again
+
+
+def test_both_systems_bring_the_judges_report():
+    for target in remote.AUDIO_TARGETS.values():
+        assert f"{target.key}_judge_{TOKEN}.json" in target.report_names(TOKEN)
+
+
+def test_every_control_names_code_that_is_there_and_a_test_that_exists():
+    """Read from the sources, nothing is compiled. The runner takes each piece out and lets the test fail."""
+    sys.path.insert(0, str(ROOT / "native" / "audio"))
+    try:
+        import controls
+    finally:
+        sys.path.pop(0)
+    table = json.loads(controls.TABLE.read_text(encoding="utf-8"))
+    assert table and controls.problems(table) == []
+    broken = [{**table[0], "code": "code that is nowhere"}, {**table[0], "test": "no_such_test"}]
+    assert len(controls.problems(broken)) == 3                              # both, and the name used twice
+
+
+#: The systems' and the compilers' own headers. Every other one is a library's and stays in the folder of its codec.
+SYSTEM_HEADERS = {"windows.h", "fcntl.h", "sys/stat.h", "unistd.h", "dlfcn.h", "Python.h", "emmintrin.h"}
+#: What reaches a sound device, each in the one file that may.
+DEVICE_HEADERS = {
+    "device/wasapi.cpp": {"mmreg.h", "objbase.h", "propidl.h", "audioclient.h", "avrt.h", "mmdeviceapi.h", "propsys.h"},
+    "device/pulse.cpp": {"pthread.h", "sched.h", "sys/time.h", "pulse/pulseaudio.h"},
+}
+LIBRARY_HEADERS = {"flac": "FLAC/", "mp3": "minimp3", "opus": "opus", "vorbis": "vorbis/", "wavpack": "wavpack"}
+
+
+def _strays(sources: Path) -> list[str]:
+    """Includes of a library outside its own codec's folder, or of one the product does not have at all."""
+    found = []
+    for path in sorted(sources.rglob("*")):
+        if path.suffix not in (".h", ".cpp"):
+            continue
+        parts = path.relative_to(sources).parts
+        own = LIBRARY_HEADERS.get(parts[1]) if parts[0] == "codecs" and len(parts) > 2 else None
+        known = SYSTEM_HEADERS | DEVICE_HEADERS.get("/".join(parts), set())
+        for name in re.findall(r"^\s*#\s*include\s*<([^>]+\.h)>", path.read_text(encoding="utf-8"), re.MULTILINE):
+            if name not in known and not (own and name.startswith(own)):
+                found.append(f"{'/'.join(parts)}: {name}")
+    return found
+
+
+def test_no_library_is_seen_outside_the_folder_of_its_codec(tmp_path):
+    assert _strays(ROOT / "native" / "audio" / "src") == []
+    for place, header in (("engine/deck.cpp", "FLAC/stream_decoder.h"), ("codecs/codec.h", "opus.h"),
+                          ("codecs/mp3/mp3_codec.cpp", "mpg123.h"), ("containers/ogg_file.cpp", "ogg/ogg.h"),
+                          ("device/device_output.cpp", "audioclient.h"), ("engine/engine.cpp", "pulse/pulseaudio.h")):
+        source = tmp_path / place
+        source.parent.mkdir(parents=True, exist_ok=True)
+        source.write_text(f"#include <vector>\n#include <{header}>\n", encoding="utf-8")
+        assert _strays(tmp_path) == [f"{place}: {header}"]                  # the control: planted, it is found
+        source.unlink()
 
 
 def test_a_module_that_needs_more_than_the_system_has_is_refused(built, monkeypatch):
@@ -157,13 +236,13 @@ def test_the_workflow_is_started_by_hand_only_and_builds_exactly_the_targets():
     assert re.findall(r"^  (\w+):", _block(text, "on:"), re.MULTILINE) == ["workflow_dispatch"]
     assert _block(text, "permissions:").strip() == "contents: read"
     options = re.search(r"options: \[(.+)\]", text)[1]
-    assert {name.strip() for name in options.split(",")} == set(remote.AUDIO_TARGETS)
+    assert {name.strip() for name in options.split(",")} == {*remote.AUDIO_TARGETS, "apple_files"}
     title = re.search(r"^run-name: (.+)$", text, re.MULTILINE)[1]
     for target in remote.AUDIO_TARGETS.values():
         assert (title.replace("${{ inputs.target }}", target.key).replace("${{ inputs.token }}", TOKEN)
                 == f"SRPSS native {target.source} ({target.key}-{TOKEN})")
     # A workflow input reaches a script only through the environment, never as text inside it; every action is pinned.
-    steps = re.split(r"^      - ", _block(text, "    steps:"), flags=re.MULTILINE)[1:]
+    steps = re.split(r"^      - ", _block(text, "jobs:"), flags=re.MULTILINE)[1:]
     scripts = [step[step.index("run:"):] for step in steps if "run:" in step]
     assert len(scripts) > 4 and not any("${{" in script for script in scripts)
     uses = re.findall(r"uses: (\S+)", text)

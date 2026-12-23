@@ -1,0 +1,1297 @@
+[
+  {
+    "name": "wav: the end of the data chunk is respected",
+    "file": "src/containers/pcm_file.cpp",
+    "code": "found = true, dataAt = body, dataBytes = size;",
+    "without": "found = true, dataAt = body, dataBytes = reader_.size() - body;",
+    "test": "wav_headers_of_every_kind_are_read"
+  },
+  {
+    "name": "wav: chunks of odd size have one byte more",
+    "file": "src/containers/pcm_file.cpp",
+    "code": "                found = true, dataAt = body, dataBytes = size;\n            }\n            if (size > reader_.size() - body)\n                break;\n            at = body + size + (size & 1);",
+    "without": "                found = true, dataAt = body, dataBytes = size;\n            }\n            if (size > reader_.size() - body)\n                break;\n            at = body + size;",
+    "test": "wav_headers_of_every_kind_are_read"
+  },
+  {
+    "name": "pcm: 24 bit samples keep their lowest byte",
+    "file": "src/codecs/pcm/pcm_codec.cpp",
+    "code": "return int32_t((uint32_t(p[0]) << 8) | (uint32_t(p[1]) << 16)",
+    "without": "return int32_t((uint32_t(p[1]) << 16)",
+    "test": "wav_every_storage_gives_every_sample_and_every_jump"
+  },
+  {
+    "name": "pcm: A-law's segments",
+    "file": "src/codecs/pcm/pcm_codec.cpp",
+    "code": "value = (value + 0x100) << (step - 1);",
+    "without": "value = value << step;",
+    "test": "the_telephone_laws_are_the_standards_own"
+  },
+  {
+    "name": "aiff: the offset in front of the samples",
+    "file": "src/containers/pcm_file.cpp",
+    "code": "const uint64_t skipped = 8 + uint64_t(be32(p));",
+    "without": "const uint64_t skipped = 8 + 0 * uint64_t(be32(p));",
+    "test": "aiff_every_storage_gives_every_sample_and_every_jump"
+  },
+  {
+    "name": "track: a cut-off file says so",
+    "file": "src/track.cpp",
+    "code": "return finish(trouble_.failed() ? trouble_ : all ? contents_.missing : cutShort());",
+    "without": "return finish(all ? Reason {} : Reason {});",
+    "test": "wav_every_storage_gives_every_sample_and_every_jump"
+  },
+  {
+    "name": "track: a jump drops what lies before its frame",
+    "file": "src/track.cpp",
+    "code": "blockAt_ = uint32_t(std::max<int64_t>(wanted - first, 0));",
+    "without": "blockAt_ = 0;",
+    "test": "flac_every_frame_size_and_level"
+  },
+  {
+    "name": "flac: a frame's end is believed only with its checksum",
+    "file": "src/containers/flac_file.cpp",
+    "code": "                if (sum == 0) {\n",
+    "without": "                if (sum == 0 || i) {\n",
+    "test": "flac_a_frame_header_inside_the_sound_is_not_believed"
+  },
+  {
+    "name": "flac: a seek point is believed only when its frame is there",
+    "file": "src/containers/flac_file.cpp",
+    "code": "&& isWhole(readFrame(at, found, bytes)) && position(found) == best.frame)",
+    "without": ")",
+    "test": "flac_seek_tables_help_and_wrong_ones_do_not_mislead"
+  },
+  {
+    "name": "flac: frames that number their samples",
+    "file": "src/containers/flac_file.cpp",
+    "code": "return int64_t(frame.variable ? frame.number : frame.number * blockSamples_);",
+    "without": "return int64_t(frame.number * blockSamples_);",
+    "test": "flac_frames_of_changing_size_count_samples"
+  },
+  {
+    "name": "flac: tags behind the sound",
+    "file": "src/containers/flac_file.cpp",
+    "code": "            end_ -= 128;\n",
+    "without": "            end_ -= 0;\n",
+    "test": "flac_without_a_length_between_foreign_tags"
+  },
+  {
+    "name": "flac: a lost way is damage, not the end",
+    "file": "src/containers/flac_file.cpp",
+    "code": "lost_ = extent == Extent::Open;",
+    "without": "lost_ = false;",
+    "test": "flac_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on"
+  },
+  {
+    "name": "flac: libFLAC's word on a broken frame counts",
+    "file": "src/codecs/flac/flac_codec.cpp",
+    "code": "static_cast<FlacCodec *>(self)->broken_ = true;",
+    "without": "(void)self;",
+    "test": "flac_cut_and_damaged_files_play_what_is_good_and_say_why_they_end"
+  },
+  {
+    "name": "reader: reading ahead brings a whole file into memory",
+    "file": "src/io/file_reader.cpp",
+    "code": "if (!pieces_.contains(index))",
+    "without": "if (false)",
+    "test": "a_file_once_read_ahead_needs_no_disk_and_may_be_deleted"
+  },
+  {
+    "name": "reader: a file read by the render thread is counted",
+    "file": "src/io/file_reader.cpp",
+    "code": "        watch::note();\n",
+    "without": "",
+    "test": "the_render_thread_cannot_break_its_rule_unseen"
+  },
+  {
+    "name": "watch: memory taken by the render thread is counted",
+    "file": "src/base/memory_watch.cpp",
+    "code": "    srpss_audio::watch::note();\n    if (void *memory",
+    "without": "    if (void *memory",
+    "test": "the_render_thread_cannot_break_its_rule_unseen"
+  },
+  {
+    "name": "render: a whole number goes back to itself",
+    "file": "src/engine/render.cpp",
+    "code": "const double scale = std::ldexp(1.0, int(format_.bits) - 1);",
+    "without": "const double scale = std::ldexp(1.0, int(format_.bits) - 1) - 1.0;",
+    "test": "played_untouched_every_number_comes_out_as_it_went_in"
+  },
+  {
+    "name": "render: a track that stood at its beginning is not faded in",
+    "file": "src/engine/render.cpp",
+    "code": "const bool untouched = next && next->fresh && next->begins == position;",
+    "without": "const bool untouched = next && next->fresh && next->begins == position - 1;",
+    "test": "a_track_chosen_while_nothing_is_heard_begins_untouched"
+  },
+  {
+    "name": "render: a pause in the middle of a fade turns round where it is",
+    "file": "src/engine/render.cpp",
+    "code": "level : fade_.level(position);",
+    "without": "level : 1.0 - level;",
+    "test": "a_pause_fades_stands_and_goes_on_without_a_missing_frame"
+  },
+  {
+    "name": "render: a take that does not follow what is heard is refused",
+    "file": "src/engine/render.cpp",
+    "code": "if (take->begins < position || (take->after && take->after != playing_)) {",
+    "without": "if (take->begins < position) {",
+    "test": "the_render_thread_takes_over_only_what_still_fits"
+  },
+  {
+    "name": "render: silence for want of frames is counted",
+    "file": "src/engine/render.cpp",
+    "code": "            late_.fetch_add(count - done);\n",
+    "without": "",
+    "test": "the_render_thread_takes_over_only_what_still_fits"
+  },
+  {
+    "name": "render: no old sound comes back after a seek and a pause",
+    "file": "src/engine/render.cpp",
+    "code": " && !(coming_->after && position >= silentFrom())) {",
+    "without": ") {",
+    "test": "a_pause_right_behind_a_seek_still_starts_there"
+  },
+  {
+    "name": "render: three seconds of standing are told",
+    "file": "src/engine/render.cpp",
+    "code": "        idle_.store(idle);\n        control_.ring();\n",
+    "without": "        idle_.store(idle);\n",
+    "test": "a_long_pause_lets_the_output_go_and_nothing_wakes"
+  },
+  {
+    "name": "clock: it stands where the sound will stand",
+    "file": "src/engine/render.h",
+    "code": "std::min(std::max(line(time), since), until)",
+    "without": "std::max(line(time), since)",
+    "test": "the_clock_tells_every_frame_and_level_from_one_record"
+  },
+  {
+    "name": "mixer: the old sound under a seek",
+    "file": "src/engine/mixer.cpp",
+    "code": "(frame < lane.blendUntil ? *to : 0.0)",
+    "without": "(frame < lane.blendUntil ? 0.0 * *to : 0.0)",
+    "test": "a_seek_is_heard_at_once_fades_over_and_lands_on_the_very_frame"
+  },
+  {
+    "name": "mixer: a stalled track is noticed before the sound runs out",
+    "file": "src/engine/mixer.cpp",
+    "code": "if (!lane.stalled && waiting == 0 && lane.mixed < due && !render_.still()) {",
+    "without": "if (lane.stalled && waiting == 0 && lane.mixed < due && !render_.still()) {",
+    "test": "a_disk_that_is_too_slow_is_counted_and_nothing_is_skipped"
+  },
+  {
+    "name": "mixer: what was held back fades to silence",
+    "file": "src/engine/mixer.cpp",
+    "code": "        fadeOut(lane);\n",
+    "without": "",
+    "test": "a_disk_that_is_too_slow_is_counted_and_nothing_is_skipped"
+  },
+  {
+    "name": "mixer: a refused take is made again",
+    "file": "src/engine/mixer.cpp",
+    "code": "        if (!building_ && voice_) {",
+    "without": "        if (building_ && voice_) {",
+    "test": "a_pause_right_behind_a_seek_still_starts_there"
+  },
+  {
+    "name": "deck: what was unpacked for an older place is thrown away",
+    "file": "src/engine/deck.cpp",
+    "code": "        read_ = held_ = 0;\n",
+    "without": "",
+    "test": "a_seek_is_heard_at_once_fades_over_and_lands_on_the_very_frame"
+  },
+  {
+    "name": "engine: another format gets another stream",
+    "file": "src/engine/engine.cpp",
+    "code": "const bool renew = !sounding_ || stream != format_;",
+    "without": "const bool renew = !sounding_;",
+    "test": "a_track_of_another_format_gets_a_new_stream_and_is_exact"
+  },
+  {
+    "name": "engine: the output is let go after a long pause",
+    "file": "src/engine/engine.cpp",
+    "code": "render_.idle()) {\n        hush();\n",
+    "without": "render_.idle()) {\n",
+    "test": "a_long_pause_lets_the_output_go_and_nothing_wakes"
+  },
+  {
+    "name": "engine: old command numbers are refused",
+    "file": "src/engine/engine.cpp",
+    "code": "if (command.number <= last_) {",
+    "without": "if (command.number == 0) {",
+    "test": "late_and_repeated_commands_are_refused_and_every_answer_is_numbered"
+  },
+  {
+    "name": "engine: a track that broke says why",
+    "file": "src/engine/engine.cpp",
+    "code": "report(Result::Kind::TrackEnded, deck_->id(), deck_->ending());",
+    "without": "report(Result::Kind::TrackEnded, deck_->id());",
+    "test": "a_track_that_breaks_ends_with_its_reason_and_the_next_one_plays"
+  },
+  {
+    "name": "mp3: the encoder's delay is taken off",
+    "file": "src/containers/frame_file.cpp",
+    "code": "contents.delay = notes.delay;",
+    "without": "contents.delay = 0 * notes.delay;",
+    "test": "mp3_every_rate_matches_mpg123_with_the_length_that_was_packed"
+  },
+  {
+    "name": "mp3: the encoder's padding is taken off",
+    "file": "src/containers/frame_file.cpp",
+    "code": "            behind_ = notes.behind;\n",
+    "without": "            behind_ = 0;\n",
+    "test": "mp3_every_rate_matches_mpg123_with_the_length_that_was_packed"
+  },
+  {
+    "name": "mp3: a jump starts where the packed sound of its run-up is",
+    "file": "src/containers/frame_file.cpp",
+    "code": "index_ = std::min(index_, from);",
+    "without": "index_ = std::min(index_, i);",
+    "test": "mp3_every_way_to_pack_a_frame"
+  },
+  {
+    "name": "mp3: a free format frame's length is measured",
+    "file": "src/containers/frame_file.cpp",
+    "code": "if (third == end_ || headAt(third, frame))",
+    "without": "if (third == end_)",
+    "test": "mp3_every_way_to_pack_a_frame"
+  },
+  {
+    "name": "mp3: tags behind the sound",
+    "file": "src/containers/frame_file.cpp",
+    "code": "        while (dropLastTag(begin)) { }\n",
+    "without": "        dropLastTag(begin);\n",
+    "test": "mp3_a_file_with_notes_opens_without_being_read_through"
+  },
+  {
+    "name": "mp3: junk between frames is counted",
+    "file": "src/containers/frame_file.cpp",
+    "code": "                    holes_.push_back({ frames_.size(), at - begins });\n",
+    "without": "                    (void)holes_;\n",
+    "test": "mp3_joined_files_and_junk_between_frames_play_on_and_are_counted"
+  },
+  {
+    "name": "mp3: a silent stand-in for a frame is counted",
+    "file": "src/codecs/mp3/mp3_codec.cpp",
+    "code": "        if (block.hollow)\n            return {};\n",
+    "without": "        if (block.hollow) {\n            std::fill_n(block.room<float>(frames, channels_), size_t(frames) * channels_, 0.0f);\n            block.hollow = false;\n            return {};\n        }\n",
+    "test": "mp3_a_file_that_begins_in_the_middle_of_a_stream_plays"
+  },
+  {
+    "name": "mp3: a cut-off file says so",
+    "file": "src/containers/frame_file.cpp",
+    "code": "        else if (cut_)\n",
+    "without": "        else if (cut_ && false)\n",
+    "test": "mp3_cut_files_play_what_is_there_and_say_so"
+  },
+  {
+    "name": "ogg: a page's checksum",
+    "file": "src/containers/ogg_file.cpp",
+    "code": "if (crc32(0, page.bytes.data(), size) != sum)",
+    "without": "if (size == sum)",
+    "test": "opus_cut_and_damaged_files_play_what_is_good_and_say_why_they_end"
+  },
+  {
+    "name": "ogg: a missing page is noticed",
+    "file": "src/containers/ogg_file.cpp",
+    "code": "page.sequence != page_.sequence + 1 || ",
+    "without": "",
+    "test": "opus_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on"
+  },
+  {
+    "name": "ogg: the last page says where the sound ends",
+    "file": "src/containers/ogg_file.cpp",
+    "code": "contents.frames = std::max<int64_t>(page.granule - origin_ - contents.delay, 0);",
+    "without": "contents.frames = -1;",
+    "test": "vorbis_every_rate_channel_count_and_quality_is_vorbisfile_s_own_sound"
+  },
+  {
+    "name": "ogg: a count that does not begin at nought",
+    "file": "src/containers/ogg_file.cpp",
+    "code": "                origin_ = begins;\n",
+    "without": "                origin_ = 0 * begins;\n",
+    "test": "vorbis_a_beginning_to_be_dropped_and_a_recording_cut_out_of_a_stream"
+  },
+  {
+    "name": "ogg: streams of another kind are passed over",
+    "file": "src/containers/ogg_file.cpp",
+    "code": "            at_ += page.size();\n            if (page.serial != serial_)\n                continue;\n",
+    "without": "            at_ += page.size();\n",
+    "test": "opus_beside_a_stream_of_another_kind_and_before_another_recording"
+  },
+  {
+    "name": "ogg: a second recording is not passed over in silence",
+    "file": "src/containers/ogg_file.cpp",
+    "code": "missing = unsupported(\"The file holds several recordings in a row. Only the first one is played.\");",
+    "without": "missing = {};",
+    "test": "opus_beside_a_stream_of_another_kind_and_before_another_recording"
+  },
+  {
+    "name": "opus: the pre-skip is taken off",
+    "file": "src/codecs/opus/opus_codec.cpp",
+    "code": "contents.delay = le16(head.data() + 10);",
+    "without": "contents.delay = 0;",
+    "test": "opus_every_packet_length_and_channel_count_is_libopus_s_own_sound"
+  },
+  {
+    "name": "opus: the file's gain",
+    "file": "src/codecs/opus/opus_codec.cpp",
+    "code": "OPUS_SET_GAIN(int16_t(le16(head.data() + 16)))",
+    "without": "OPUS_SET_GAIN(0)",
+    "test": "opus_the_gain_of_the_file_is_applied"
+  },
+  {
+    "name": "opus: a jump unpacks half a second first, not the usual 80 ms",
+    "file": "src/codecs/opus/opus_codec.cpp",
+    "code": "int64_t runUp() const override { return 24000; }",
+    "without": "int64_t runUp() const override { return 3840; }",
+    "test": "opus_every_packet_length_and_channel_count_is_libopus_s_own_sound"
+  },
+  {
+    "name": "vorbis and opus: channels in our order",
+    "file": "src/codecs/vorbis_order.h",
+    "code": "return channels < 9 ? kOrder[channels][ours] : ours;",
+    "without": "return channels < 9 && ours == 77 ? kOrder[channels][0] : ours;",
+    "test": "vorbis_every_rate_channel_count_and_quality_is_vorbisfile_s_own_sound"
+  },
+  {
+    "name": "vorbis: a packet's length leans on the one before it",
+    "file": "src/codecs/vorbis/vorbis_codec.cpp",
+    "code": "const int64_t frames = memory ? (memory + size) / 4 : 0;",
+    "without": "const int64_t frames = memory ? size / 2 : 0;",
+    "test": "vorbis_every_rate_channel_count_and_quality_is_vorbisfile_s_own_sound"
+  },
+  {
+    "name": "render: a track that comes late is not faded in",
+    "file": "src/engine/render.cpp",
+    "code": "    if (take->fresh && standing_)\n",
+    "without": "    if (take->fresh && standing_ && take->begins < 0)\n",
+    "test": "a_track_chosen_while_nothing_is_heard_begins_untouched"
+  },
+  {
+    "name": "alac: a run of zeros has its own code",
+    "file": "src/codecs/alac/alac_codec.cpp",
+    "code": "((mean + 16) >> 6)",
+    "without": "((mean + 4) >> 6)",
+    "test": "alac_every_depth_and_channel_count_gives_every_sample_and_every_jump"
+  },
+  {
+    "name": "alac: the weights learn",
+    "file": "src/codecs/alac/alac_codec.cpp",
+    "code": "p.weights[k] = int16_t(p.weights[k] - sign);",
+    "without": "p.weights[k] = int16_t(p.weights[k] - 0 * sign);",
+    "test": "alac_every_depth_and_channel_count_gives_every_sample_and_every_jump"
+  },
+  {
+    "name": "alac: errors summed up twice",
+    "file": "src/codecs/alac/alac_codec.cpp",
+    "code": "            if (p.mode)\n",
+    "without": "            if (p.mode > 15)\n",
+    "test": "alac_every_tool_of_the_format"
+  },
+  {
+    "name": "alac: a mixed pair is taken apart",
+    "file": "src/codecs/alac/alac_codec.cpp",
+    "code": "            if (mix) {\n",
+    "without": "            if (mix > 200) {\n",
+    "test": "alac_every_depth_and_channel_count_gives_every_sample_and_every_jump"
+  },
+  {
+    "name": "alac: a packet that ends too early is damaged",
+    "file": "src/codecs/alac/alac_codec.cpp",
+    "code": "            if (channel + width > channels_ || !element(in, block, channel, width))\n                return false;\n",
+    "without": "            if (channel + width > channels_)\n                return true;\n            if (!element(in, block, channel, width))\n                return false;\n",
+    "test": "alac_damaged_packets_are_damaged_and_never_silent"
+  },
+  {
+    "name": "alac: nothing may be left in a packet",
+    "file": "src/codecs/alac/alac_codec.cpp",
+    "code": "channel == channels_ && in.done();",
+    "without": "channel == channels_;",
+    "test": "alac_damaged_packets_are_damaged_and_never_silent"
+  },
+  {
+    "name": "alac: every channel must be there",
+    "file": "src/codecs/alac/alac_codec.cpp",
+    "code": "kind == End && channel == channels_ && ",
+    "without": "kind == End && ",
+    "test": "alac_damaged_packets_are_damaged_and_never_silent"
+  },
+  {
+    "name": "mp4: the last packet says how long it is",
+    "file": "src/containers/mp4_file.cpp",
+    "code": "int64_t last = spanOf(codec, there - 1);",
+    "without": "int64_t last = usual;",
+    "test": "mp4_tables_of_every_shape"
+  },
+  {
+    "name": "mp4: units too coarse for a frame",
+    "file": "src/containers/mp4_file.cpp",
+    "code": "        if (units_ != rate) {\n",
+    "without": "        if (units_ > rate) {\n",
+    "test": "mp4_tables_of_every_shape"
+  },
+  {
+    "name": "mp4: an edit leaves out the beginning",
+    "file": "src/containers/mp4_file.cpp",
+    "code": "std::min(noted_ ? delay_ : skipped_ ? skipped_ : contents.delay, end);",
+    "without": "std::min(noted_ ? delay_ : contents.delay, end);",
+    "test": "mp4_tables_of_every_shape"
+  },
+  {
+    "name": "mp4: an edit leaves out the end",
+    "file": "src/containers/mp4_file.cpp",
+    "code": "                end = cut;\n",
+    "without": "                end = end + 0 * cut;\n",
+    "test": "aac_the_encoders_delay_and_the_end_come_from_every_place_that_tells_them"
+  },
+  {
+    "name": "mp4: an edit in coarse units costs no sound",
+    "file": "src/containers/mp4_file.cpp",
+    "code": "if (cut + (rate - 1) / movieUnits_ < end)",
+    "without": "if (cut < end)",
+    "test": "mp4_tables_of_every_shape"
+  },
+  {
+    "name": "mp4: a song in several edits is played to its end",
+    "file": "src/containers/mp4_file.cpp",
+    "code": "        if (pieces > 1) //",
+    "without": "        if (pieces > 9) //",
+    "test": "aac_the_encoders_delay_and_the_end_come_from_every_place_that_tells_them"
+  },
+  {
+    "name": "aac: one packet is not enough to refuse a song",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "if (refusal.failed() && !ends && !leaves)",
+    "without": "if (refusal.failed())",
+    "test": "aac_other_kinds_of_it_are_refused_in_words"
+  },
+  {
+    "name": "aac: one packet is no habit",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "exact_ = ends || !leaves;\n        if",
+    "without": "exact_ = !leaves;\n        if",
+    "test": "aac_a_packet_that_does_not_end_where_its_sound_ends_is_damaged"
+  },
+  {
+    "name": "aac: an encoder that only leaves its name",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "            contents.delay += kAacFrames;\n",
+    "without": "",
+    "test": "aac_the_encoders_delay_and_the_end_come_from_every_place_that_tells_them"
+  },
+  {
+    "name": "mp4: packets the file does not have",
+    "file": "src/containers/mp4_file.cpp",
+    "code": "        if (there < packets_.size())\n",
+    "without": "        if (there > packets_.size())\n",
+    "test": "alac_and_mp4_cut_and_broken_files_harm_nobody"
+  },
+  {
+    "name": "wavpack: a broken block is damage, not silence",
+    "file": "src/codecs/wavpack/wavpack_codec.cpp",
+    "code": " || WavpackGetNumErrors(file_) != errors;",
+    "without": " || WavpackGetNumErrors(file_) < errors;",
+    "test": "wavpack_cut_and_damaged_files_play_what_is_good_and_say_why_they_end"
+  },
+  {
+    "name": "wavpack: a packet with one broken block does not describe the sound",
+    "file": "src/codecs/wavpack/wavpack_codec.cpp",
+    "code": "if (WavpackUnpackSamples(file_, samples_.data(), frames) != frames || WavpackGetNumErrors(file_) != 0)",
+    "without": "if (WavpackUnpackSamples(file_, samples_.data(), frames) > frames)",
+    "test": "wavpack_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on"
+  },
+  {
+    "name": "mp3: notes that count something else are not believed",
+    "file": "src/containers/frame_file.cpp",
+    "code": "        if (!isTrue(notes)) {\n",
+    "without": "        if (!isTrue(notes) && (!notes.frames || notes.bytes != end_ - first_)) {\n",
+    "test": "mp3_notes_that_miscount_are_not_believed"
+  },
+  {
+    "name": "wavpack: behind damage the library begins anew",
+    "file": "src/codecs/wavpack/wavpack_codec.cpp",
+    "code": "if (stale_ && !begin(packet.data))",
+    "without": "if (stale_ && !file_ && !begin(packet.data))",
+    "test": "wavpack_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on"
+  },
+  {
+    "name": "wavpack: channels in several blocks",
+    "file": "src/containers/wavpack_file.cpp",
+    "code": "            if (head.flags & kFinal) {\n",
+    "without": "            if (blocks) {\n",
+    "test": "wavpack_every_depth_and_channel_count_gives_every_sample_and_every_jump"
+  },
+  {
+    "name": "wavpack: a length the first block does not know",
+    "file": "src/containers/wavpack_file.cpp",
+    "code": "std::max<int64_t>(head.total - origin_, 0) : countFrames();",
+    "without": "std::max<int64_t>(head.total - origin_, 0) : -1;",
+    "test": "wavpack_a_length_not_known_and_tags_and_notes_behind_the_sound"
+  },
+  {
+    "name": "wavpack: numbers in the place of their depth",
+    "file": "src/codecs/wavpack/wavpack_codec.cpp",
+    "code": "(32 - width_)",
+    "without": "(31 - width_ + width_ / 32)",
+    "test": "wavpack_every_depth_and_channel_count_gives_every_sample_and_every_jump"
+  },
+  {
+    "name": "engine: what stands does not start again for a place that is not there yet",
+    "file": "src/engine/engine.cpp",
+    "code": "coming && render_.still()",
+    "without": "coming && !playing_",
+    "test": "what_was_paused_does_not_start_again_while_another_place_is_on_its_way"
+  },
+  {
+    "name": "mixer: a refused take is not ready any more",
+    "file": "src/engine/mixer.cpp",
+    "code": "        ready_.store(0);\n",
+    "without": "",
+    "test": "what_was_paused_does_not_start_again_while_another_place_is_on_its_way"
+  },
+  {
+    "name": "alac: a packet may begin with something that is not sound",
+    "file": "src/codecs/alac/alac_codec.cpp",
+    "code": "        if (nextElement(in) == End)\n",
+    "without": "        if (in.read(3) == End)\n",
+    "test": "alac_every_tool_of_the_format"
+  },
+  {
+    "name": "open: a WMA file is refused by its name",
+    "file": "src/containers/open.cpp",
+    "code": "        else if (std::memcmp(head, kWma, sizeof kWma) == 0)\n",
+    "without": "        else if (std::memcmp(head, kWma, sizeof kWma) == 0 && false)\n",
+    "test": "what_is_no_file_is_refused_with_a_reason"
+  },
+  {
+    "name": "track: sound fades out before a gap",
+    "file": "src/track.cpp",
+    "code": "                fadeOut();\n                silence_ = lost;\n",
+    "without": "                silence_ = lost;\n",
+    "test": "flac_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on"
+  },
+  {
+    "name": "track: sound fades in behind a gap",
+    "file": "src/track.cpp",
+    "code": "        rising_ = edge_;\n",
+    "without": "        rising_ = 0;\n",
+    "test": "flac_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on"
+  },
+  {
+    "name": "track: a gap is as long as what is missing",
+    "file": "src/track.cpp",
+    "code": "                silence_ = lost;\n",
+    "without": "                silence_ = 0 * lost;\n",
+    "test": "flac_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on"
+  },
+  {
+    "name": "track: more than five seconds are not bridged",
+    "file": "src/track.cpp",
+    "code": "if (lost > kMostLost * int64_t(contents_.format.rate) || after <= first)",
+    "without": "if (after <= first)",
+    "test": "flac_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on"
+  },
+  {
+    "name": "track: a gap that is met again is told once",
+    "file": "src/track.cpp",
+    "code": "if (known != gaps_.end() && known->frame <= end) {",
+    "without": "if (known != gaps_.end() && known->frame < 0) {",
+    "test": "flac_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on"
+  },
+  {
+    "name": "track: sound that breaks off fades out",
+    "file": "src/track.cpp",
+    "code": "    if (reason.failed() && reason.fault != Fault::Unsupported)\n        fadeOut();\n",
+    "without": "",
+    "test": "flac_cut_and_damaged_files_play_what_is_good_and_say_why_they_end"
+  },
+  {
+    "name": "track: another packet may describe the sound",
+    "file": "src/track.cpp",
+    "code": "while (reason.fault == Fault::Damaged && track->container_->another(track->contents_));",
+    "without": "while (false);",
+    "test": "wavpack_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on"
+  },
+  {
+    "name": "flac: the next frame behind damage is looked for",
+    "file": "src/containers/flac_file.cpp",
+    "code": "return findHead(at_, std::min(end_, at_ + reach), frame);",
+    "without": "return findHead(at_, at_ + 0 * reach, frame);",
+    "test": "flac_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on"
+  },
+  {
+    "name": "wavpack: the next packet behind damage is looked for",
+    "file": "src/containers/wavpack_file.cpp",
+    "code": "return findHead(at_, std::min(end_, at_ + reach), head);",
+    "without": "return findHead(at_, at_ + 0 * reach, head);",
+    "test": "wavpack_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on"
+  },
+  {
+    "name": "wavpack: a damaged end is told though the length was not known",
+    "file": "src/containers/wavpack_file.cpp",
+    "code": "            missing_ = damaged(\"The end of the file is damaged.\");\n",
+    "without": "            missing_ = {};\n",
+    "test": "wavpack_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on"
+  },
+  {
+    "name": "ogg: the page behind damage says where the sound stands",
+    "file": "src/containers/ogg_file.cpp",
+    "code": "            start(page.at, begins - origin_);\n",
+    "without": "            start(page.at, before);\n",
+    "test": "opus_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on"
+  },
+  {
+    "name": "ogg: a place that is only guessed is told as that",
+    "file": "src/containers/ogg_file.cpp",
+    "code": "                guessed_ = true;\n",
+    "without": "                guessed_ = false;\n",
+    "test": "vorbis_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on"
+  },
+  {
+    "name": "ogg: damage in the comments is passed over",
+    "file": "src/containers/ogg_file.cpp",
+    "code": "if (!whole && !passDamage())",
+    "without": "if (!whole && (!passDamage() || !whole))",
+    "test": "vorbis_damage_in_the_comments_costs_nothing"
+  },
+  {
+    "name": "ogg: a file without its end says so",
+    "file": "src/containers/ogg_file.cpp",
+    "code": "missing = isBroken(last.at + last.size()) ? damaged(\"The end of the file is damaged.\") : cutShort();",
+    "without": "missing = {};",
+    "test": "opus_cut_and_damaged_files_play_what_is_good_and_say_why_they_end"
+  },
+  {
+    "name": "vorbis: behind a gap the decoder begins anew",
+    "file": "src/codecs/vorbis/vorbis_codec.cpp",
+    "code": "        if (packet.fresh)\n",
+    "without": "        if (packet.fresh && false)\n",
+    "test": "vorbis_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on"
+  },
+  {
+    "name": "mp3: at a constant rate a hole's size tells its frames",
+    "file": "src/containers/frame_file.cpp",
+    "code": "hole.frames = hole.known ? frames : 0;",
+    "without": "hole.frames = 0;",
+    "test": "mp3_a_damaged_frame_is_silent_as_long_as_it_was_and_the_song_goes_on"
+  },
+  {
+    "name": "mp3: the encoder's notes tell how many frames are missing",
+    "file": "src/containers/frame_file.cpp",
+    "code": "if (expected_ && missing >= 0 && ",
+    "without": "if (expected_ && missing < 0 && ",
+    "test": "mp3_a_damaged_frame_is_silent_as_long_as_it_was_and_the_song_goes_on"
+  },
+  {
+    "name": "mp3: a header that has become another one",
+    "file": "src/containers/frame_file.cpp",
+    "code": "return !usual && behind < end_ && ",
+    "without": "return !usual && behind > end_ && ",
+    "test": "mp3_a_damaged_frame_is_silent_as_long_as_it_was_and_the_song_goes_on"
+  },
+  {
+    "name": "mp3: the encoder's notes are a sign of their own",
+    "file": "src/containers/frame_file.cpp",
+    "code": " || hasNotes(at))) {",
+    "without": " || (hasNotes(at) && false))) {",
+    "test": "mp3_a_damaged_frame_is_silent_as_long_as_it_was_and_the_song_goes_on"
+  },
+  {
+    "name": "mp3: a length that nobody knows is told as that",
+    "file": "src/containers/frame_file.cpp",
+    "code": "packet.guessed = isBehindHole(index_);",
+    "without": "packet.guessed = isBehindHole(index_) && false;",
+    "test": "mp3_where_nobody_knows_how_much_is_missing_the_song_closes_up_and_says_so"
+  },
+  {
+    "name": "mp4: one wrong place in the table costs one packet",
+    "file": "src/containers/mp4_file.cpp",
+    "code": "reason = reader_.failed() ? cannotRead() : damagedHere();",
+    "without": "reason = cannotRead();",
+    "test": "alac_a_damaged_packet_is_silent_as_long_as_it_was_and_the_song_goes_on"
+  },
+  {
+    "name": "engine: damaged places are told while the song plays",
+    "file": "src/engine/engine.cpp",
+    "code": "            state.gaps = deck->gaps();\n",
+    "without": "            state.gaps.clear();\n",
+    "test": "a_damaged_place_in_a_song_is_told_while_it_plays_and_the_song_goes_on"
+  },
+  {
+    "name": "aac: middle and side",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "r[at] = l[at] - side;",
+    "without": "r[at] = l[at];",
+    "test": "aac_every_tool_gives_what_the_formulas_give"
+  },
+  {
+    "name": "aac: one sound between two speakers",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "== (mix && mode == 1) ? -1 : 1;",
+    "without": "== (mix && mode == 3) ? -1 : 1;",
+    "test": "aac_every_tool_gives_what_the_formulas_give"
+  },
+  {
+    "name": "aac: pulses",
+    "file": "src/codecs/aac/aac_channel.cpp",
+    "code": "number += number > 0 ? pulses_[i].height : -int32_t(pulses_[i].height);",
+    "without": "number += 0 * pulses_[i].height;",
+    "test": "aac_every_tool_gives_what_the_formulas_give"
+  },
+  {
+    "name": "aac: TNS in both directions",
+    "file": "src/codecs/aac/aac_channel.cpp",
+    "code": "filter.down = in.read(1) != 0;",
+    "without": "filter.down = in.read(1) > 1;",
+    "test": "aac_every_tool_gives_what_the_formulas_give"
+  },
+  {
+    "name": "aac: the bands TNS may shape",
+    "file": "src/codecs/aac/aac_channel.cpp",
+    "code": "std::min<uint32_t>(windows.bands, all.shaped[isShort]);",
+    "without": "windows.bands;",
+    "test": "aac_every_tool_gives_what_the_formulas_give"
+  },
+  {
+    "name": "aac: the shape of the last packet's slopes",
+    "file": "src/codecs/aac/filterbank.cpp",
+    "code": "    kbd_ = kbd;\n",
+    "without": "    kbd_ = kbd && false;\n",
+    "test": "aac_every_tool_gives_what_the_formulas_give"
+  },
+  {
+    "name": "aac: the way back from short blocks to long ones",
+    "file": "src/codecs/aac/filterbank.cpp",
+    "code": "t.slopes[blocks == AacBlocks::Stop][kbd_]",
+    "without": "t.slopes[0][kbd_]",
+    "test": "aac_every_tool_gives_what_the_formulas_give"
+  },
+  {
+    "name": "aac: a jump begins one packet earlier",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "int64_t runUp() const override { return kAacFrames; }",
+    "without": "int64_t runUp() const override { return 0; }",
+    "test": "aac_a_jump_gives_what_a_straight_reading_gives_noise_included"
+  },
+  {
+    "name": "aac: the same noise after a jump",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "            if (Reason reason = readElements(in, (uint64_t(packet.frame) + part + 1) << 8); reason.failed())\n",
+    "without": "            static uint64_t count = 0;\n            if (Reason reason = readElements(in, ++count << 8); reason.failed())\n",
+    "test": "aac_a_jump_gives_what_a_straight_reading_gives_noise_included"
+  },
+  {
+    "name": "aac: noise is as loud as it was told",
+    "file": "src/codecs/aac/aac_channel.cpp",
+    "code": "/ std::sqrt(energy) : 0;",
+    "without": "/ std::sqrt(energy * 2) : 0;",
+    "test": "aac_noise_has_the_loudness_it_was_told"
+  },
+  {
+    "name": "aac: the same noise in both channels",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "} else if (mix && book == AacChannel::Noise && ",
+    "without": "} else if (mix && false && book == AacChannel::Noise && ",
+    "test": "aac_the_same_noise_in_both_channels_where_the_file_says_so"
+  },
+  {
+    "name": "aac: several packets in one frame",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "(checked ? 2 * parts : 0)",
+    "without": "(checked ? 2 : 0)",
+    "test": "aac_in_a_file_of_its_own"
+  },
+  {
+    "name": "aac: elements are found by their number",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "(!byTag_ || one.tag == tag);",
+    "without": "(!byTag_ || one.tag == tag || true);",
+    "test": "aac_speakers_that_are_told_one_by_one"
+  },
+  {
+    "name": "aac: iTunes' note",
+    "file": "src/containers/mp4_file.cpp",
+    "code": "noted_ = numbers[3] > 0 && ",
+    "without": "noted_ = numbers[3] > 0 && false && ",
+    "test": "aac_the_encoders_delay_and_the_end_come_from_every_place_that_tells_them"
+  },
+  {
+    "name": "aac: the end of the last packet",
+    "file": "src/containers/mp4_file.cpp",
+    "code": "last = std::min(last, last_);",
+    "without": "last = std::max(last, last_);",
+    "test": "aac_the_encoders_delay_and_the_end_come_from_every_place_that_tells_them"
+  },
+  {
+    "name": "aac: HE-AAC that the description tells of",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "in.read(5) == 5 && in.read(1))",
+    "without": "in.read(5) == 5 && in.read(1) && false)",
+    "test": "aac_other_kinds_of_it_are_refused_in_words"
+  },
+  {
+    "name": "aac: HE-AAC that only the packets tell of",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "isHigh ? highEfficiency() : Reason {};",
+    "without": "isHigh && false ? highEfficiency() : Reason {};",
+    "test": "aac_other_kinds_of_it_are_refused_in_words"
+  },
+  {
+    "name": "aac: damage that looks like another kind",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "        if (opened_ && reason.fault == Fault::Unsupported) //",
+    "without": "        if (false) //",
+    "test": "aac_other_kinds_of_it_are_refused_in_words"
+  },
+  {
+    "name": "aac: a packet leans on the one before it",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "block.hollow = alone_ && packet.frame > 0;",
+    "without": "block.hollow = false;",
+    "test": "aac_a_damaged_packet_is_silent_as_long_as_it_was_and_the_song_goes_on"
+  },
+  {
+    "name": "aac: something left over is damage",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "return whole || !exact_ ? Reason {} : damagedHere();",
+    "without": "return whole || true ? Reason {} : damagedHere();",
+    "test": "aac_a_packet_that_does_not_end_where_its_sound_ends_is_damaged"
+  },
+  {
+    "name": "aac: but not where it is always there",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "exact_ = ends || !leaves;",
+    "without": "exact_ = true;",
+    "test": "aac_a_packet_that_does_not_end_where_its_sound_ends_is_damaged"
+  },
+  {
+    "name": "aac: far too loud is damage",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "return loudest <= kLoudest;",
+    "without": "return loudest >= 0;",
+    "test": "aac_what_would_be_far_too_loud_is_damaged"
+  },
+  {
+    "name": "aac: a file that ends in a frame's header",
+    "file": "src/containers/frame_file.cpp",
+    "code": "if (!lost && endsInHeader(at)) {",
+    "without": "if (!lost && false && endsInHeader(at)) {",
+    "test": "aac_cut_and_broken_files_harm_nobody"
+  },
+  {
+    "name": "resampler: nothing folds back",
+    "file": "src/sound/resampler.cpp",
+    "code": "const double middle = std::min(from, to) * (1.0 + kFlat) / 2.0 / from;",
+    "without": "const double middle = std::min(from, to) * (3.0 - kFlat) / 2.0 / from;",
+    "test": "a_tone_at_another_rate_is_the_same_tone"
+  },
+  {
+    "name": "resampler: the filter's delay is taken out",
+    "file": "src/sound/resampler.cpp",
+    "code": "append(nullptr, reach() - std::min(before, reach()));",
+    "without": "append(nullptr, reach() + 1 - std::min(before, reach()));",
+    "test": "a_tone_at_another_rate_is_the_same_tone"
+  },
+  {
+    "name": "resampler: rows that are shared are computed between",
+    "file": "src/sound/resampler.cpp",
+    "code": "const double x = place - before;",
+    "without": "const double x = 0.0 * (place - before);",
+    "test": "a_tone_at_another_rate_is_the_same_tone"
+  },
+  {
+    "name": "resampler: every row weighs the same",
+    "file": "src/sound/resampler.cpp",
+    "code": "weights[i] /= sum;",
+    "without": "weights[i] /= sum > 0.0 ? 1.0 : sum;",
+    "test": "another_rate_keeps_the_length_and_what_does_not_move"
+  },
+  {
+    "name": "resampler: the end of the sound is counted",
+    "file": "src/sound/resampler.cpp",
+    "code": "finished() ? end_ - behind : last",
+    "without": "finished() ? end_ - behind - 1 : last",
+    "test": "another_rate_keeps_the_length_and_what_does_not_move"
+  },
+  {
+    "name": "voice: the filter hears what lies before a jump",
+    "file": "src/engine/voice.cpp",
+    "code": "const int64_t before = resampler_ ? std::min(resampler_->reach(), frame) : 0;",
+    "without": "const int64_t before = 0 * frame;",
+    "test": "a_jump_in_a_song_of_another_rate_is_as_exact"
+  },
+  {
+    "name": "speakers: a sum never becomes too loud",
+    "file": "src/sound/speakers.cpp",
+    "code": "        value /= most;",
+    "without": "        value /= std::min(most, 1.0);",
+    "test": "every_arrangement_of_speakers_fits_every_other"
+  },
+  {
+    "name": "speakers: a channel that is left out is no copy",
+    "file": "src/sound/speakers.cpp",
+    "code": "moves_ = moves_ && sum > 0.0;",
+    "without": "moves_ = moves_ && sum >= 0.0;",
+    "test": "every_arrangement_of_speakers_fits_every_other"
+  },
+  {
+    "name": "volume: it moves without steps",
+    "file": "src/engine/render.cpp",
+    "code": "fade_.level(position + i) * level_.next(volume);",
+    "without": "fade_.level(position + i) * volume;",
+    "test": "moving_the_volume_adds_nothing_to_the_sound"
+  },
+  {
+    "name": "volume: it comes to rest exactly where it was set",
+    "file": "src/sound/volume.h",
+    "code": "            jump(wanted);",
+    "without": "            jump(third_);",
+    "test": "the_volume_is_followed_at_once_and_ends_exactly_where_it_was_set"
+  },
+  {
+    "name": "volume: what stands begins at the new one",
+    "file": "src/engine/render.cpp",
+    "code": "    if (standing_)\n        level_.jump(",
+    "without": "    if (standing_ && count == 0)\n        level_.jump(",
+    "test": "the_volume_is_followed_at_once_and_ends_exactly_where_it_was_set"
+  },
+  {
+    "name": "volume: what is no volume is refused",
+    "file": "src/engine/engine.cpp",
+    "code": "!(command.level >= 0.0 && command.level <= 1.0)",
+    "without": "command.level > 1e9",
+    "test": "the_volume_is_followed_at_once_and_ends_exactly_where_it_was_set"
+  },
+  {
+    "name": "mute: nothing is heard",
+    "file": "src/engine/engine.cpp",
+    "code": "render_.volume(muted_ ? 0.0 : volume_);",
+    "without": "render_.volume(volume_);",
+    "test": "muted_whole_numbers_are_digital_silence"
+  },
+  {
+    "name": "dither: rounding is dithered",
+    "file": "src/sound/dither.h",
+    "code": "/ 4294967296.0;",
+    "without": "/ 4294967296.0 * 0.0;",
+    "test": "what_is_rounded_is_dithered"
+  },
+  {
+    "name": "dither: what fits is left alone",
+    "file": "src/engine/render.cpp",
+    "code": "dithered_[done + size_t(i)] = !holds(depth[i]);",
+    "without": "dithered_[done + size_t(i)] = depth[i] > 0;",
+    "test": "played_untouched_every_number_comes_out_as_it_went_in"
+  },
+  {
+    "name": "dither: a fade computes",
+    "file": "src/engine/mixer.cpp",
+    "code": "std::fill_n(depth, altered, kAltered);",
+    "without": "std::fill_n(depth, altered, voice_->depth());",
+    "test": "only_what_does_not_fit_is_dithered"
+  },
+  {
+    "name": "dither: behind a fade nothing is computed any more",
+    "file": "src/engine/mixer.cpp",
+    "code": "std::fill_n(depth + altered, count - altered, voice_->depth());",
+    "without": "std::fill_n(depth + altered, count - altered, kAltered);",
+    "test": "only_what_does_not_fit_is_dithered"
+  },
+  {
+    "name": "deck: a float that is no number is silence",
+    "file": "src/engine/deck.cpp",
+    "code": "<= kMostLevel ? double(samples[i]) : 0.0;",
+    "without": "<= kMostLevel ? double(samples[i]) : double(samples[i]);",
+    "test": "floats_that_are_no_numbers_are_silence"
+  },
+  {
+    "name": "engine: the output says what its stream is",
+    "file": "src/engine/engine.cpp",
+    "code": "const Format stream = output_.likely(deck_->format());",
+    "without": "const Format stream = deck_->format();",
+    "test": "a_running_stream_takes_songs_of_every_rate_and_number_of_channels"
+  },
+  {
+    "name": "engine: no place lies behind a song's end",
+    "file": "src/engine/engine.cpp",
+    "code": "found.frame = std::min(found.frame, frames);",
+    "without": "found.frame = std::max(found.frame, int64_t(0));",
+    "test": "a_running_stream_takes_songs_of_every_rate_and_number_of_channels"
+  },
+  {
+    "name": "outputs: the song's own rate comes first",
+    "file": "src/device/choose.cpp",
+    "code": "std::vector<uint32_t> all { own };",
+    "without": "std::vector<uint32_t> all;",
+    "test": "a_device_used_alone_gets_the_best_it_takes"
+  },
+  {
+    "name": "outputs: a song in mono plays on both speakers",
+    "file": "src/device/choose.cpp",
+    "code": "    if (track.channels == 1)\n",
+    "without": "    if (track.channels == 0)\n",
+    "test": "a_device_used_alone_gets_the_best_it_takes"
+  },
+  {
+    "name": "outputs: speakers behind the listener have two names",
+    "file": "src/device/choose.cpp",
+    "code": "add(track.channels, renamed(layout));",
+    "without": "add(track.channels, renamed(renamed(layout)));",
+    "test": "a_device_used_alone_gets_every_number"
+  },
+  {
+    "name": "outputs: a device that is not to be had is asked once",
+    "file": "src/device/choose.cpp",
+    "code": "answer != Answer::Unfit)",
+    "without": "answer == Answer::Done)",
+    "test": "a_device_used_alone_gets_the_best_it_takes"
+  },
+  {
+    "name": "outputs: a device that is gone before a new standard",
+    "file": "src/device/choose.cpp",
+    "code": "if (!now.present || now.trouble == Answer::Gone",
+    "without": "if (now.trouble == Answer::Gone",
+    "test": "an_unplugged_device_pauses_the_song_where_it_was_heard_last"
+  },
+  {
+    "name": "outputs: headphones pulled out pause the song",
+    "file": "src/device/choose.cpp",
+    "code": " || now.bared)",
+    "without": ")",
+    "test": "headphones_pulled_out_of_a_device_that_stays_pause_the_song"
+  },
+  {
+    "name": "outputs: the system's new device is followed",
+    "file": "src/device/choose.cpp",
+    "code": "return elsewhere || now.remixed ?",
+    "without": "return (elsewhere && false) || now.remixed ?",
+    "test": "the_system_plays_elsewhere_and_no_frame_is_missing"
+  },
+  {
+    "name": "outputs: another mix is noticed while the stream goes on",
+    "file": "src/device/choose.cpp",
+    "code": "return elsewhere || now.remixed ?",
+    "without": "return elsewhere ?",
+    "test": "a_system_that_converts_for_us_is_given_its_own_format_all_the_same"
+  },
+  {
+    "name": "outputs: a named device stays",
+    "file": "src/device/choose.cpp",
+    "code": "const bool elsewhere = !named && ",
+    "without": "const bool elsewhere = ",
+    "test": "the_system_plays_elsewhere_and_no_frame_is_missing"
+  },
+  {
+    "name": "clock: it waits for a device that has stood",
+    "file": "src/device/device_clock.h",
+    "code": "follows_ = behind >= 0.0;",
+    "without": "follows_ = true;",
+    "test": "a_devices_reports_become_an_even_clock"
+  },
+  {
+    "name": "clock: the device's own second is learnt",
+    "file": "src/device/device_clock.h",
+    "code": "drift_ + behind * passed * kHabit",
+    "without": "0.0 * passed * kHabit",
+    "test": "a_devices_reports_become_an_even_clock"
+  },
+  {
+    "name": "consent: it is asked for before anything else",
+    "file": "src/device/device_output.cpp",
+    "code": "    if (Reason reason = barred(); reason.failed())\n        return failed(std::move(reason));\n",
+    "without": "",
+    "test": "nobody_hears_anything_without_a_consent"
+  },
+  {
+    "name": "consent: a device alone needs its own",
+    "file": "src/device/device_output.cpp",
+    "code": "if (route_.alone && !consent_->alone)",
+    "without": "if (route_.alone && !consent_->alone && consent_->seconds == 0)",
+    "test": "nobody_hears_anything_without_a_consent"
+  },
+  {
+    "name": "consent: nothing is louder than agreed",
+    "file": "src/device/device_output.h",
+    "code": "double loudest() override { return loudest_; }",
+    "without": "double loudest() override { return 0.5 + loudest_ / 2; }",
+    "test": "nobody_hears_anything_without_a_consent"
+  },
+  {
+    "name": "consent: the last guard",
+    "file": "src/device/device_output.cpp",
+    "code": "        quiet(bytes_.data(), count);\n",
+    "without": "",
+    "test": "the_last_guard_holds_whatever_is_wrong_above_it"
+  },
+  {
+    "name": "consent: what is no number is silent",
+    "file": "src/device/device_output.cpp",
+    "code": "value < least ? least : Sample(0);",
+    "without": "least;",
+    "test": "the_last_guard_holds_whatever_is_wrong_above_it"
+  },
+  {
+    "name": "consent: it ends",
+    "file": "src/device/device_output.cpp",
+    "code": "/ format.rate) <= 0)",
+    "without": "/ format.rate) <= INT64_MIN / 2)",
+    "test": "nobody_hears_anything_without_a_consent"
+  },
+  {
+    "name": "consent: it begins out of silence",
+    "file": "src/engine/render.cpp",
+    "code": "level_.jump(loudest < 1.0 ? 0.0 : volume);",
+    "without": "level_.jump(loudest < 0.0 ? 0.0 : volume);",
+    "test": "nobody_hears_anything_without_a_consent"
+  },
+  {
+    "name": "outputs: a device that takes no more is noticed",
+    "file": "src/device/device_output.cpp",
+    "code": "now - fed_ > kStalled",
+    "without": "now - fed_ > 100 * kStalled",
+    "test": "another_format_or_a_device_that_stops_goes_on_by_itself"
+  },
+  {
+    "name": "outputs: one that stops again and again is given up",
+    "file": "src/device/device_output.cpp",
+    "code": "if (breaks_ >= kMostBreaks) {",
+    "without": "if (breaks_ >= 100 * kMostBreaks) {",
+    "test": "another_format_or_a_device_that_stops_goes_on_by_itself"
+  },
+  {
+    "name": "outputs: a gap is counted",
+    "file": "src/device/device_output.cpp",
+    "code": "gaps_.fetch_add(1);",
+    "without": "gaps_.fetch_add(0);",
+    "test": "a_computer_too_busy_makes_a_counted_gap_and_nothing_is_skipped"
+  },
+  {
+    "name": "outputs: the upper three bytes of four",
+    "file": "src/device/device_output.cpp",
+    "code": "std::memmove(to, from + 1, 3);",
+    "without": "std::memmove(to, from, 3);",
+    "test": "a_device_used_alone_gets_every_number"
+  },
+  {
+    "name": "outputs: what a device has said is kept",
+    "file": "src/device/device_output.cpp",
+    "code": "known_.emplace_back(track, setup);",
+    "without": "known_.clear();",
+    "test": "what_a_device_really_takes_is_asked_once"
+  },
+  {
+    "name": "outputs: a device that says nothing is believed to play",
+    "file": "src/device/device_output.cpp",
+    "code": "else if (!reports_ && now - begun_ > kSilentReports)",
+    "without": "else if (reports_ && now - begun_ > kSilentReports)",
+    "test": "the_place_that_is_told_is_the_one_at_the_ear"
+  },
+  {
+    "name": "outputs: headphones plugged in later count as well",
+    "file": "src/device/device_output.cpp",
+    "code": "worn_ = worn_ || worn;",
+    "without": "worn_ = worn_ && worn;",
+    "test": "headphones_pulled_out_of_a_device_that_stays_pause_the_song"
+  },
+  {
+    "name": "render: the clock stands where the sound broke off",
+    "file": "src/engine/render.cpp",
+    "code": "told_.until = std::clamp(last, std::min(told_.since, most), most);",
+    "without": "told_.until = std::max(last, most);",
+    "test": "an_unplugged_device_pauses_the_song_where_it_was_heard_last"
+  },
+  {
+    "name": "render: the last fade leaves the device before it is let go",
+    "file": "src/engine/render.cpp",
+    "code": "if (want_.load() == Want::Halt && standing_ && owed_ == 0) {",
+    "without": "if (want_.load() == Want::Halt && standing_) {",
+    "test": "a_pause_is_heard_to_its_end_and_later_the_device_is_free"
+  },
+  {
+    "name": "engine: it goes on from the frame heard last",
+    "file": "src/engine/engine.cpp",
+    "code": "return now.where(clock.until).frame;",
+    "without": "return now.where(render_.position()).frame;",
+    "test": "an_unplugged_device_pauses_the_song_where_it_was_heard_last"
+  },
+  {
+    "name": "engine: a device that is lost pauses the song",
+    "file": "src/engine/engine.cpp",
+    "code": "        playing_ = false;\n        report(Result::Kind::OutputFailed, deck_ ? deck_->id() : 0, std::move(why));",
+    "without": "        report(Result::Kind::OutputFailed, deck_ ? deck_->id() : 0, std::move(why));",
+    "test": "an_unplugged_device_pauses_the_song_where_it_was_heard_last"
+  },
+  {
+    "name": "engine: it is mixed again for what the device really takes",
+    "file": "src/engine/engine.cpp",
+    "code": "if (!reason.failed() && !fits(given_)) {",
+    "without": "if (!reason.failed() && !fits(given_) && surprises_ > 0) {",
+    "test": "a_format_that_changes_at_the_last_moment_is_mixed_for_again"
+  },
+  {
+    "name": "null sink: only a workflow starts it",
+    "file": "tests/null_sink/guard.h",
+    "code": "if (place.actions != \"true\")",
+    "without": "if (place.actions == \"never\")",
+    "test": "the_null_sink_program_runs_on_githubs_own_machines_and_nowhere_else"
+  },
+  {
+    "name": "null sink: only on GitHub's own machines",
+    "file": "tests/null_sink/guard.h",
+    "code": "if (place.environment != \"github-hosted\")",
+    "without": "if (place.environment == \"never\")",
+    "test": "the_null_sink_program_runs_on_githubs_own_machines_and_nowhere_else"
+  },
+  {
+    "name": "null sink: not in a Linux inside Windows, by its kernel",
+    "file": "tests/null_sink/guard.h",
+    "code": "if (place.kernel.find(\"icrosoft\") != std::string::npos)",
+    "without": "if (place.kernel == \"never\")",
+    "test": "the_null_sink_program_runs_on_githubs_own_machines_and_nowhere_else"
+  },
+  {
+    "name": "null sink: not in a Linux inside Windows, by its name",
+    "file": "tests/null_sink/guard.h",
+    "code": "if (!place.distribution.empty())",
+    "without": "if (place.distribution == \"never\")",
+    "test": "the_null_sink_program_runs_on_githubs_own_machines_and_nowhere_else"
+  },
+  {
+    "name": "null sink: not where Windows' sound is",
+    "file": "tests/null_sink/guard.h",
+    "code": "if (place.wslg)",
+    "without": "if (place.wslg && place.actions.empty())",
+    "test": "the_null_sink_program_runs_on_githubs_own_machines_and_nowhere_else"
+  },
+  {
+    "name": "null sink: not without a sink",
+    "file": "tests/null_sink/guard.h",
+    "code": "if (sinks.empty())",
+    "without": "if (sinks.empty())\n        return {};\n    if (sinks.size() > 1000)",
+    "test": "the_null_sink_program_plays_on_the_null_sink_alone_or_not_at_all"
+  },
+  {
+    "name": "null sink: not beside another sink",
+    "file": "tests/null_sink/guard.h",
+    "code": "if (sinks.size() > 1)",
+    "without": "if (sinks.size() > 1000)",
+    "test": "the_null_sink_program_plays_on_the_null_sink_alone_or_not_at_all"
+  },
+  {
+    "name": "null sink: not on another sink",
+    "file": "tests/null_sink/guard.h",
+    "code": "if (sinks.front().id != kNullSink)",
+    "without": "if (sinks.front().id.empty())",
+    "test": "the_null_sink_program_plays_on_the_null_sink_alone_or_not_at_all"
+  },
+  {
+    "name": "outputs: what has broken off stands where it was heard, not where it was last told",
+    "file": "src/device/device_output.cpp",
+    "code": "moment.frame += int64_t(double(fed_ - moment.time) * 1e-9 * moment.pace);",
+    "without": "",
+    "test": "an_unplugged_device_pauses_the_song_where_it_was_heard_last"
+  }
+]

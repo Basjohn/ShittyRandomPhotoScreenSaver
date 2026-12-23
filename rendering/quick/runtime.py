@@ -17,6 +17,7 @@ from .cursor_controller import QuickCursorController
 from .frame_pacer import QuickFramePacer
 from .image_state import PresentationImage
 from .input_controller import QuickInputController
+from .layout_slot_preview import LayoutSlotPreviewModel
 from .scene_controller import QuickSceneController, QuickSceneFactory
 from .state import (
     QuickDisplayBindingLoss,
@@ -62,6 +63,7 @@ class QuickDisplayRuntime(QObject):
     context_menu_requested = Signal(QPoint)
     layout_slot_load_requested = Signal(str)
     layout_slot_save_requested = Signal(str)
+    layout_slot_preview_dismiss_requested = Signal()
     visualizer_expand_toggle_requested = Signal()
     pause_toggle_requested = Signal()
     # Floats: a drag's steps are fractions (an int signature truncated them all to nothing).
@@ -147,6 +149,9 @@ class QuickDisplayRuntime(QObject):
             parent=self,
         )
         self._scene.bind_context_menu_model(self._context_menu)
+        self._layout_slot_preview: LayoutSlotPreviewModel | None = LayoutSlotPreviewModel(
+            screen_index=self._screen_index, runtime_generation=self._runtime_generation, parent=self)
+        self._scene.bind_layout_slot_preview_model(self._layout_slot_preview)
         self._input.set_view_orbit_hit_test(self._scene.visualizer_contains_scene_position)
         self._pacer: QuickFramePacer | None = QuickFramePacer(
             self._window,
@@ -267,6 +272,7 @@ class QuickDisplayRuntime(QObject):
         self._input.layout_slot_save_requested.connect(
             self.layout_slot_save_requested.emit
         )
+        self._input.layout_slot_preview_dismiss_requested.connect(self.layout_slot_preview_dismiss_requested.emit)
         self._input.visualizer_expand_toggle_requested.connect(
             self.visualizer_expand_toggle_requested.emit
         )
@@ -389,6 +395,13 @@ class QuickDisplayRuntime(QObject):
         return model
 
     @property
+    def layout_slot_preview(self) -> LayoutSlotPreviewModel:
+        model = self._layout_slot_preview
+        if model is None:
+            raise RuntimeError("Quick layout slot preview has retired")
+        return model
+
+    @property
     def transition_controller(self) -> QuickTransitionController:
         controller = self._transition
         if controller is None:
@@ -423,6 +436,7 @@ class QuickDisplayRuntime(QObject):
             return
         was_visible = self.window.isVisible()
         self.context_menu_model.dismiss()
+        self.layout_slot_preview.dismiss()
         self.frame_pacer.pause()
         self.auxiliary_controller.pause()
         self.input_controller.reset_initial_position()
@@ -606,6 +620,7 @@ class QuickDisplayRuntime(QObject):
         self._set_phase(QuickRuntimePhase.RETIRING)
         self.input_controller.close_input()
         self.context_menu_model.close()
+        self.layout_slot_preview.close()
         self.auxiliary_controller.close()
         self.cursor_controller.close()
         self.transition_controller.close()
@@ -712,6 +727,7 @@ class QuickDisplayRuntime(QObject):
         self.transition_controller.cancel_current(reason="topology-loss")
         self.frame_pacer.pause()
         self.context_menu_model.close()
+        self.layout_slot_preview.close()
         self.auxiliary_controller.close()
         self.cursor_controller.close()
         self.input_controller.close_input()

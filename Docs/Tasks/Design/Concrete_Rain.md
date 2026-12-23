@@ -26,6 +26,13 @@ near the eye; a downpipe that pours. The nearest third is texture (grit, seams, 
 far half is dark shapes, haze and out-of-focus lights. "Car lights over wet asphalt is a very very good aesthetic for
 me" (operator, 22 Dec) is the measure of every choice below.
 
+**The approved look is kept** (operator, 23 Dec: "in case there is negative drift"): both full renders of 22 Dec, the
+hits, the splashes and a 4K pair, read-only in `references/Concrete Rain Approved/` of the main checkout (local, not in
+Git) with a second copy in `D:/SRPSS_Keep/Concrete Rain Approved/`; `READ ME.txt` names what each is and the commit it
+came from (`ffc8e83e8` the corner, `6c5229dd1` the alley, `2caf226a5` the splashes). Any change to this mode is judged
+beside them, at the same size and at rest: buildings, lamps, colours, wet ground and splashes stay as they are there or
+get better; only the rain's and the pour's amount follow the music.
+
 ## Two streets, two plates
 
 Both plates are the operator's and both must be reachable in Studio with settings alone, no separate build (operator,

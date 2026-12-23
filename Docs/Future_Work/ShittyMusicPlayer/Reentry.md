@@ -211,7 +211,7 @@ SRPSS Standard / Dashboard / future SMP entry point (profile + host selection)
   |
   +-- Optional PlaybackService [one owner per user session (§2A), independent of panes]
   |     +-- QueueController and PlaybackState publication
-  |     +-- native SMP audio engine (FFmpeg decoder workers, PCM/DSP, WASAPI output)
+  |     +-- native SMP audio engine (decoder workers, PCM/DSP, WASAPI output)
   |     +-- internal PCM -> M3 source transaction at existing Visualizer input
   |     +-- optional Windows SMTC publisher (outbound, not GSMTC reader)
   |     +-- internal Media provider adapter (existing Media widget can opt in)

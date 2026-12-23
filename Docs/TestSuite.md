@@ -892,6 +892,11 @@ or full paint/geometry parity.
 Clock face state is independent from its digital/analogue geometry variants. `test_layout_slots.py`, the real
 DisplayManager slot path, and Clock Settings preservation coverage must keep those authorities separate.
 
+The number keys' previews: `test_layout_slot_previews.py` holds that a first press shows and changes nothing, the second
+loads or replaces, what cancels it, whose picture a slot shows and when one is taken, that a picture never leaves its
+folder, and what the sketch draws. Its scene reads and threads are doubles: that a read costs no frame, and how the card
+looks, is shown by hidden saver runs (`tools/d1_run.py --private-desktop`, `--step key:3`).
+
 ### 6.3 Settings, defaults and themes
 
 Protect:
@@ -1975,8 +1980,14 @@ High-value permanent guards include:
   module other than QtCore (the 8 Nov build's `PySide6-postLoad` shape) or that has no such trigger.
   `tests/test_smp_gate.py` and `tests/test_audio_module_build.py` hold the music player's gate shut: only a source run
   with `--smp` opens it, no product source imports the player, the loader refuses a missing, foreign or other-ABI audio
-  core, and a product report or Dashboard folder with any planted part of the player is refused (the clean one passes).
-  `tests/test_visualizer_engine_frame_codec.py::test_encoding_and_decoding_leave_nothing_for_the_cyclic_collector`
+  core, and a product report or Dashboard folder with any planted part of the player is refused (the clean one passes);
+  no outside library's header is included outside the folder of its codec. The audio core's own tests are a C++ program
+  (`native/audio/tests`) that the GitHub build compiles and runs on both systems, never this machine: it computes its
+  sounds, makes its files, plays into memory and opens no device. `native/audio/controls.json` names the code each
+  important test guards; the Linux build takes it out piece by piece, and the test must fail
+  ([guide](Guides/GitHub_Remote_Build.md#the-players-audio-core)). `native/audio/judge.py` compares the core with FFmpeg
+  on files of many encoders, on the runner only, and spoils one file of each kind in several ways: it must notice every
+  one. `tests/test_visualizer_engine_frame_codec.py::test_encoding_and_decoding_leave_nothing_for_the_cyclic_collector`
   (R-179): with the collector off and `DEBUG_SAVEALL`, round trips and both refusal paths leave no codec closure for the
   collector (before the fix: 30 for 10 round trips). `tests/test_extruded_bubble_frame_drift_boundary.py` keeps
   CPU-reference arrays out of canonical captured frames, preserving renderer bytes/digests and descriptor reuse through

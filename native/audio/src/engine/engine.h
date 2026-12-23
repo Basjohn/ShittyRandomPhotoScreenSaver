@@ -1,0 +1,133 @@
+#pragma once
+
+#include <deque>
+#include <memory>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include "../base/watch.h"
+#include "deck.h"
+#include "mixer.h"
+#include "output.h"
+#include "render.h"
+
+namespace srpss_audio {
+
+// One wish of the user. The number only rises: a late or repeated command is recognised and refused.
+struct Command {
+    enum class Kind : uint8_t { Track, Play, Pause, Seek, Stop, Volume, Mute, Output };
+
+    uint64_t number = 0;
+    Kind kind = Kind::Play;
+    uint64_t track = 0; // Track: the number the host gave this playing of the file
+    int64_t frame = 0;  // Track, Seek: where in it
+    Opener opener;      // Track
+    double level = 1.0; // Volume: what every number is multiplied by, 0 to 1
+    bool on = false;    // Mute
+    Route route;        // Output: where the sound goes from now on
+};
+
+// What must not be lost: every command's answer and every track's end. `serial` rises by one from result to result.
+struct Result {
+    enum class Kind : uint8_t { Done, Refused, TrackEnded, TrackFailed, OutputFailed };
+
+    uint64_t serial = 0;
+    Kind kind = Kind::Done;
+    uint64_t of = 0; // the command's or the track's number
+    Reason reason;   // TrackEnded: failed() if the file ended or broke before the sound was over
+};
+
+// Everything about an engine at one moment. The place in the track is where(clock.at(time)).
+struct State {
+    enum class Phase : uint8_t { Empty, Opening, Playing, Paused, Ended };
+
+    Phase phase = Phase::Empty;
+    uint64_t track = 0;
+    Format format;       // of the track
+    int64_t frames = -1; // its length, -1: unknown until its end
+    bool open = false;   // the output is in use
+    Format given;        // the output's format, or the last one it had. Where it is not the track's, the sound is converted
+    OutputState output;
+    double volume = 1.0; // these two outlive every track
+    bool muted = false;
+    bool pure = false;   // every number of the last sound was the file's own: nothing was added, changed or left out
+    Clock clock;
+    std::vector<Segment> segments;
+    std::deque<Result> results; // the last 64
+
+    uint64_t stalls = 0, stalled = 0; // how often a track came too late, and the frames of silence it cost
+    std::vector<Gap> gaps;            // damaged places in the track that were bridged, about four seconds ahead of the ear
+    uint64_t late = 0;                // frames of silence because the mixer was too late for the output
+    uint64_t refused = 0;             // takes that were made twice
+    uint64_t breaches = 0;            // what the render thread did and must not do
+    uint64_t wakes = 0;               // of all the engine's threads together
+
+    // The track and the frame heard at frame `sound` of the finished sound.
+    Segment where(int64_t sound) const;
+};
+
+// The player's engine: commands in, sound out, one state. Several may live side by side. It knows files, samples and
+// time, no settings, no playlist and no Qt.
+class Engine {
+public:
+    explicit Engine(Output &output); // the output must outlive it
+    ~Engine();
+
+    void command(Command command);
+    State state();
+
+    // For outputs with a clock of their own making: true once every thread has done all it can do for now. Without
+    // `decoders`, those may still be busy or waiting for a disk.
+    bool settled(bool decoders = true);
+    void settle(bool decoders = true);
+
+private:
+    void run();
+    void carryOut(Command &command);
+    void reconcile();
+    bool hush();
+    Want wish() const;
+    bool follow();
+    bool fits(const Format &stream) const;
+    int64_t place();
+    void openOutput();
+    std::unique_ptr<Voice> voice();
+    void reap();
+    void report(Result::Kind kind, uint64_t of, Reason reason = {});
+    void publish();
+
+    Output &output_;
+    Bell bell_, mixerBell_;
+    Render render_;
+    Mixer mixer_;
+
+    // The control thread's own.
+    std::shared_ptr<Deck> deck_;
+    std::shared_ptr<const RateFilter> filter_; // the last one that was needed
+    Format format_, given_; // the stream the sound is mixed for, and what the output said when it was opened
+    int64_t from_ = 0;
+    uint64_t last_ = 0;
+    uint32_t plan_ = 0, stream_ = 0, surprises_ = 0;
+    double volume_ = 1.0;
+    bool muted_ = false;
+    bool playing_ = false;   // the user's wish
+    bool planDue_ = false;   // a new place has to go to the mixer
+    bool begun_ = false;     // the deck has been in a plan before, so it no longer stands at its first frame
+    bool atEnd_ = false;
+    bool open_ = false, hushing_ = false, sounding_ = false;
+    bool moving_ = false; // the stream ends for the output's own reasons, not for the user's
+
+    Mutex decksMutex_;
+    std::vector<std::shared_ptr<Deck>> decks_; // changed only by the control thread
+
+    Mutex mutex_; // guards what follows
+    std::vector<Command> commands_;
+    State state_;
+    uint64_t serial_ = 0;
+
+    std::atomic<bool> quit_ { false };
+    std::thread thread_;
+};
+
+} // namespace srpss_audio

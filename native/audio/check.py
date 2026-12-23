@@ -1,5 +1,6 @@
 """The built audio core's check, on GitHub's runner and on any machine that has the module: it loads through its one
-importer, behind the gate, and is refused where it must be. It opens no device and makes no sound.
+importer, behind the gate, is refused where it must be, and plays a computed sound into memory, number for number. It
+opens no device and makes no sound.
 
     python native/audio/check.py --smp --module-dir DIR --json FILE
 
@@ -8,9 +9,12 @@ Exit 0 when every check passes. The build's manifest is written from the JSON (`
 from __future__ import annotations
 
 import argparse
+import array
 import hashlib
 import json
+import math
 import sys
+import wave
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -18,7 +22,122 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 
-def check(module_dir: Path) -> dict:
+def crc(data: bytes, bits: int, poly: int) -> int:
+    value = 0
+    for byte in data:
+        value ^= byte << (bits - 8)
+        for _ in range(8):
+            value = ((value << 1) ^ (poly if value >> (bits - 1) else 0)) & ((1 << bits) - 1)
+    return value
+
+
+def damaged_flac() -> bytes:
+    """Three frames of 4096 equal numbers each, 44.1 kHz, mono, 16 bit. The second one's checksum is wrong."""
+    packed = (44100 << 44) | (15 << 36) | (3 * 4096)
+    song = b"fLaC" + bytes((0x80, 0, 0, 34)) + bytes((0x10, 0, 0x10, 0)) + bytes(6) + packed.to_bytes(8, "big") + bytes(16)
+    for number in range(3):
+        head = bytes((0xFF, 0xF8, 0xC9, 0x08, number))
+        frame = head + bytes((crc(head, 8, 0x07), 0)) + (1000 * (number + 1)).to_bytes(2, "big")
+        song += frame + (crc(frame, 16, 0x8005) ^ (number == 1)).to_bytes(2, "big")
+    return song
+
+
+def gaps(core, folder: Path) -> bool:
+    file = folder / "audio_check.flac"
+    file.write_bytes(damaged_flac())
+    engine = core.module.Engine()
+    try:
+        engine.command(1, "track", track=9, path=str(file))
+        engine.command(2, "play")
+        engine.advance(3 * 4096 + 4410)
+        state = engine.state()
+    finally:
+        engine.close()
+        file.unlink()
+    return state["gaps"] == [(4096, 4096, True)] and state["results"][-1]["fault"] == ""
+
+
+def play(core, folder: Path) -> dict[str, bool]:
+    """A second of sound from a file of the check's own through the whole engine, and a file that is not there."""
+    rate, file = 44100, folder / "audio_check.wav"
+    samples = array.array("h", (round(12000 * math.sin(i * 0.03 * (1 + i % 2))) for i in range(2 * rate)))
+    if sys.byteorder != "little":
+        samples.byteswap()
+    with wave.open(str(file), "wb") as song:
+        song.setnchannels(2)
+        song.setsampwidth(2)
+        song.setframerate(rate)
+        song.writeframes(samples.tobytes())
+    engine = core.module.Engine()
+    try:
+        engine.command(1, "track", track=7, path=str(file))
+        engine.command(2, "play")
+        sound = engine.advance(rate + 4410)
+        state = engine.state()
+        engine.command(3, "track", track=8, path=str(folder / "there is no such file.wav"))
+        engine.advance(4410)
+        after = engine.state()["results"][-1]
+    finally:
+        engine.close()
+        file.unlink()
+    try:
+        engine.state()
+        closed = False
+    except RuntimeError:
+        closed = True
+    return {
+        "plays every number": sound == samples.tobytes() + bytes(4410 * 4) and state["pure"],
+        "tells how it ended": [(r["kind"], r["of"], r["fault"]) for r in state["results"]][-1] == ("track_ended", 7, ""),
+        "the render thread keeps its rule": state["breaches"] == 0 and state["late"] == 0,
+        "a missing file has its reason": (after["kind"], after["of"], after["fault"]) == ("track_failed", 8, "cannot_read"),
+        "a closed engine refuses": closed,
+    }
+
+
+def shared(core, folder: Path) -> bool:
+    """A second of one steady value at 44.1 kHz through an output that is always 48 kHz stereo: half as loud, then mute."""
+    file = folder / "audio_check_shared.wav"
+    with wave.open(str(file), "wb") as song:
+        song.setnchannels(1)
+        song.setsampwidth(2)
+        song.setframerate(44100)
+        song.writeframes((16384).to_bytes(2, "little") * 44100)
+    engine = core.module.Engine(rate=48000)
+    try:
+        engine.command(1, "volume", level=0.5)
+        engine.command(2, "track", track=5, path=str(file))
+        engine.command(3, "play")
+        heard = array.array("f", engine.advance(24000))
+        half = engine.state()
+        engine.command(4, "mute", on=True)
+        engine.advance(12000)
+        silent = engine.advance(4800)
+        muted = engine.state()
+    finally:
+        engine.close()
+        file.unlink()
+    place, track, frame, rate = half["segments"][-1]
+    return (len(heard) == 48000 and all(abs(value - 0.25) < 1e-6 for value in heard[2000:])
+            and (half["volume"], half["muted"], half["pure"], half["output"]["rate"]) == (0.5, False, False, 48000)
+            and (place, track, frame, rate) == (0, 5, 0, 44100)
+            and not any(silent) and (muted["volume"], muted["muted"]) == (0.5, True) and muted["breaches"] == 0
+            and half["clock"]["pace"] == 48000.0 and half["clock"]["since"] == 0
+            and half["device"] == dict(id="", name="", alone=False, ready=False, trouble="", gaps=0, delay=0, all=[]))
+
+
+def nowhere_else(core) -> bool:
+    """In memory there is no device to choose."""
+    engine = core.module.Engine()
+    try:
+        engine.command(1, "output", device="any", alone=True)
+        engine.advance(480)
+        answer = engine.state()["results"][-1]
+    finally:
+        engine.close()
+    return (answer["kind"], answer["of"]) == ("refused", 1)
+
+
+def check(module_dir: Path, folder: Path) -> dict:
     from core.smp import SMP_FLAG
     from smp.audio import loader
 
@@ -46,6 +165,10 @@ def check(module_dir: Path) -> dict:
     checks["another ABI is refused"] = (loader.refusal(core.info, file) is None
                                         and loader.refusal(core.info, file, loader.EXPECTED_ABI + 1) is not None)
     checks["no Qt in the process"] = not any(name.split(".")[0] in ("PySide6", "shiboken6") for name in sys.modules)
+    checks.update(play(core, folder))
+    checks["a damaged place is told"] = gaps(core, folder)
+    checks["another rate, half as loud, then mute"] = shared(core, folder)
+    checks["in memory there is no device to choose"] = nowhere_else(core)
     report["runtime_info"] = dict(core.info)
     report["module_sha256"] = hashlib.sha256(file.read_bytes()).hexdigest()
     report["ok"] = all(checks.values())
@@ -58,10 +181,10 @@ def main() -> int:
     parser.add_argument("--module-dir", type=Path, required=True)
     parser.add_argument("--json", type=Path, required=True)
     args = parser.parse_args()
-    report = check(args.module_dir.resolve())
+    args.json.parent.mkdir(parents=True, exist_ok=True)
+    report = check(args.module_dir.resolve(), args.json.resolve().parent)
     text = json.dumps(report, indent=2) + "\n"
     print(text, end="")
-    args.json.parent.mkdir(parents=True, exist_ok=True)
     args.json.write_text(text, encoding="utf-8")
     return 0 if report["ok"] else 1
 

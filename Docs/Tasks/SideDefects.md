@@ -25,9 +25,17 @@ stall pair) are in the [Watchlist](Watchlist.md).
       `borderless_on` differs at 0.06 % of its edge pixels between the GL and native hosts. The shipped `manifest.json`
       generation labels name the old host. Owner: the next onboarding media regeneration, proposed to the operator
       first.
+- [ ] **Hidden solids may be shaded all the same (23 Dec, found on Waveform's stones, worth 9 of 17 ms there at 4K).** A
+      fragment drawn into the scene's shared target ends in `srpssItemOnly`, which may throw the pixel away; with a
+      depth write the driver then tests depth after shading, so drawing front to back saves nothing. Extruded Bubble's
+      leaves, stems, rock and shelf solids (`extruded_bubble_program.py`, `extruded_bubble_shelf.py`) are drawn that
+      way. Cure: `layout(early_fragment_tests) in;` in each such fragment that neither writes its own depth nor cuts a
+      shape out by throwing pixels away; measure before and after. Owner: Extruded Bubble's builder.
 - [ ] **Stair-stepped sheet edges on Waveform's ribbons (22 Dec, Visual Auditor, seen on Bead Me Up at 1600x900).** The
       lower edge of a steep sheet shows steps under the rim where a bright strand crosses it. Old and new builds alike.
-      Owner: Waveform's ribbon shader, with the bead's next pass.
+      Checked 23 Dec: the threads and rims beside it are clean now, the body's own cut edge still steps (the same
+      preset, 1920x1080, 22.0 s of `1985_loud1` at 1700, 730 and 940, 560): its Filament Body of 0.7 fades only partly
+      at its end. Owner: Waveform's ribbon shader (`weaveOutline`), with the bead's next pass.
 - [x] **Thin bright spikes on fused Extruded Bubbles near the eye (closed 22 Dec).** They are the lit glass's own small
       points (`litGlassLight`: the rim's embers and the face's glimmer), laid out by the view-space normal's x and y. On
       a large shell far off the axis, and in the neck between two, that place all but stands still from one pixel to the
@@ -208,3 +216,9 @@ stall pair) are in the [Watchlist](Watchlist.md).
 - [ ] **A few hard orange specks beside the corner's smeared far lamps (23 Dec, in main too).** At 1920x1080 about x
       1480 to 1720, y 150 to 330: the smear of what is far (`SMEAR`, `concrete_water.py`) picks up single bright pixels
       of the lamps' cores. Owner: Concrete Rain, with its next picture pass.
+- [ ] **Loading a layout slot shows no new frame for about 0.6 to 0.75 s (measured 23 Dec; the same before the slots'
+      previews).** A load replaces the whole display generation (the fenced rebuild), so the old windows end and the new
+      ones are built and revealed. Four loads each on one 4K display with recorded music: 662, 663, 760 and 555 ms on
+      main (`6c777f769`), 595, 735, 729 and 612 ms with the previews. It is black in between. Cure to look at: keep the
+      last frame on screen until the new generation is revealed, or change only what differs between the two layouts.
+      Owner: the lead; nothing owed now.
