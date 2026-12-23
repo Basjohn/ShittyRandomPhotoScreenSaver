@@ -397,8 +397,10 @@ OverlayWidget {
 
     Rectangle {
         id: divider
+        objectName: "feedDivider"
         x: 0
-        y: feedRoot.bodyTop - feedRoot.bodyGap
+        // As far below the subtitle as the subtitle is below the header, not on its descenders.
+        y: feedRoot.bodyTop - feedRoot.bodyGap + (feedRoot.hasHeaderSubtitle ? feedRoot.subtitleGap : 0.0)
         width: parent.width
         height: Math.max(1.0, feedRoot.scaleAwareHeaderStrokeWidth(1.0))
         color: Qt.rgba(feedRoot.feedModel.textColor.r, feedRoot.feedModel.textColor.g,
