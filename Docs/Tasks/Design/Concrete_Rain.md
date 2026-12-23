@@ -310,17 +310,42 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
     a gate**, and the picture is never thinned for it.
   - **The same motion carries the kept light to the new view while the camera turns,** so an orbit keeps what it knows
     and only fills what it uncovers. Now a turning view starts the street anew every frame. This is the larger gain.
-- [ ] 6e. **The street's first compile takes a driver 32 s** (22 Dec, cold cache; `native_lab.py --cold street.comp`):
-      16 s each for `street.comp` and `mirror.comp`, the water 2.9 s. It runs in the background, and a still waits for
-      it now (`native_capture.py`, `CAPTURE_FRAMES`). With the materials out (`stuffAt`) it is 8 s, not 18; without the
-      near or far shapes, the air, the noise or two of the three bounces it stays 15 to 19 s; loops kept from being laid
-      out flat change nothing or make it worse. The way: marching and materials in passes of their own, which the orbit
-      wants as well (6d). Preparing shaders ahead, with a visible step, is [planned](../QoL.md) on top of it; the shader
-      file that only grows ([side defect](../SideDefects.md)) is cured with it.
-      While that text is open: a step of the corner's street takes some 2.7 ms however few rows it has (reckoned
-      from 16, 32 and 64 rows, 23 Dec, [Budget](#budget)), most likely for a few rays that march very long. Finding and
-      ending them is what would make its first minute as light as the
-      alley's; the picture under the road could then take its turn in frames of its own.
+- [ ] 6e. **The street built lightly, and its text compiled quickly.** Next after 6g; both need the street's own text
+  open, which 6g left byte for byte as it was.
+  1. **The 73 seconds of building come first** (lead, 23 Dec): 4.2 ms on top of every frame of the corner for over a
+     minute after each change of size or view, most likely what the operator saw as 61 to 78 frames a second. What is
+     known: at 4K a step is one band of 32 rows a record, 68 bands make a round and 96 rounds the whole picture. The
+     first round is there after .75 s, and after 16 (12 s) no grain is seen any more; the other 60 s only refine. Some
+     2.7 of the 4.2 ms do not depend on the rows ([Budget](#budget)). An eye's ray takes up to 260 steps, each later ray
+     up to 90, over three bounces, with rays to two lamps on the first. How, in this order, each measured by `cost.py
+     --marching` before the next:
+     - **Find the long rays.** A lab build of the street's text that writes how many steps each kind of ray took in
+       place of light, as one picture a street, and the slowest band of it by time. Expected: rays that run flat along
+       the kerb, the house front and through the grate's bars, and all of the picture under the road.
+     - **End them.** How near counts as arrived grows with the distance (a pixel's own width there), a later ray starts
+       past its own surface, one that leaves the street's box upwards or sideways ends at once, and what is still under
+       way at the cap takes the haze's light and not black. The kept picture is compared with the one before, place by
+       place, and both stand beside the approved renders.
+     - **Spread the rest.** Rounds 1 to 16 at a step a record as now; after that a step every third record, and every
+       sixth from round 48 on (a rate in `KeptStreet`, no shader in it). The picture under the road takes turns with the
+       street, never both in one record. The building then lasts some minutes, and nearly every frame is free of it.
+     - **Keep what is built.** A changed size makes the core drop the images, and the key starts the count over
+       (`KeptStreet.advance`: street, size, eye, aim, wetness, rows, samples). Instead one pass carries the old images
+       into the new view, each place with its light and how many rounds that is worth (few, so new light soon outweighs
+       it), and only what nothing covered starts from empty. It is the pass an orbit needs (6d), so it is built once for
+       both. It needs the old images for one more record: a second set in turn, or the core holding the old one until
+       the pass has run, and that part goes into both cores (Windows and Linux).
+     - **Done when**, in both streets at 4K: no frame while building costs more than 1.5 ms over a standing one, one in
+       twenty included; a drag of the card's edge never shows a dark or grainy street; the finished picture is the
+       approved one. The live frame rate is the lead's to look at.
+  2. **The first compile takes a driver 32 s** (22 Dec, cold cache; `native_lab.py --cold street.comp`): 16 s each for
+     `street.comp` and `mirror.comp`, the water 2.9 s. It runs in the background, and a still waits for it now
+     (`native_capture.py`, `CAPTURE_FRAMES`). With the materials out (`stuffAt`) it is 8 s, not 18; without the near or
+     far shapes, the air, the noise or two of the three bounces it stays 15 to 19 s; loops kept from being laid out flat
+     change nothing or make it worse. The way: marching and materials in passes of their own, which the orbit wants as
+     well (6d) and which lets the first item's rays be sorted: what has arrived waits for no other ray. Preparing
+     shaders ahead, with a visible step, is [planned](../QoL.md) on top of it; the shader file that only grows ([side
+     defect](../SideDefects.md)) is cured with it.
 - [ ] 6c. **The alley** (Preset 2), same bar, `[~]`. **The operator, 22 Dec:** first "quite a bit of oversharpening ...
       aggressive lights where slightly softer ones would do. Remember it's a dark oppressive scene not a disco"; then
       "some of our areas are genuinely better than the mock now but continue until you are satisfied that our overall
@@ -365,15 +390,25 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
     falls to is .97, over three songs and a pause); the kept light of walls and ground takes no part in the music.
     Sparks are three thin rays in the lamp and its own facets in the column (`STAR`, `GLINTS`), never the whole column:
     that beat with a third of the picture. No lamp, and no lamps that stand together (`Street.together`), spark more
-    than three times a second.
+    than three times a second. A far lamp is seen a little beside its place through falling water, and its spark goes
+    with it (`swims`).
   - **Waves.** One history in the record (`u_heard`: 64 samples of height, bend and stir, 36 ms apart) and one function
     of place that reads it (`heardAge`, `heardSlope`), in place of numbered waves. A front's way is uneven across it
     (`SLANT`), so a column snakes and stays whole and never breaks into stacked bars; a wave leaves nearly half of what
     a column shows without it (`WAVE_KEEPS`) and shows at most about twice of it (`WAVE_LIFTS`); its sides carry the
-    water's small ripples (`RIDES`), or they are flat grey sheets.
+    water's small ripples (`RIDES`), or they are flat grey sheets. Before a broad, low and far light, the alley's
+    door, a wave leans only so far as that light reaches (`gentle`): it had turned past it and cut its column into
+    black slabs. The darkest bar across it is now .6 of the column round it (.26 to .34 before), and it bends still
+    (`test_in_the_alley_a_wave_bends_the_doors_light_and_never_cuts_it`).
   - **The splashes stayed** (operator: "our hard achieved splashes were/are good, lets not damage those but still deal
     with all the problems"): shape, size, number, clear water, orange light, breaking and speed of every hit's splash,
-    and its rings where it fell. Idle's slow pace never reaches a hit.
+    and its rings where it fell. Idle's slow pace never reaches a hit. In deep water a hit is grey however dim its
+    lamps are (`test_a_hits_water_in_the_alley_is_grey_however_dim_the_lamps`); it had turned mint green.
+  - **The harder it rains, the more small crowns.** Seen in one picture of the alley, main against now, same songs and
+    seconds: in ordinary music 81 and 83, in loud music 104 and 105, in soft music 52 and 44, at rest 46 and 11 (a
+    drizzle). While it pours they take a little more light than before; at rest and in the corner they are unchanged.
+    They are flat and small beside the upright jets of the render of 22 Dec, which is older than the splashes the
+    operator approved.
   - **The kerb is stone.** Road water ends at it: a wave runs up its face a little, wets it and goes back; the same at
     the pole's foot, the grate, the building and in the alley at walls, skip and bags
     (`test_music_never_darkens_the_street_and_its_waves_end_at_the_stone`).
@@ -381,12 +416,14 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
     in music and draw streaks of .58 of the length, a little brighter and more of them so that they are seen without
     searching (`FALL_RESTS`, `DRIZZLE`). The weather has a clock of its own, summed in the runtime, so its pace changes
     without a jump. One curve says what Rain means, and zero is dry air until music brings rain (`rain_hard`). The
-    grate's steam is a few thin wisps out of its slots, and a plume only while music plays.
+    grate's steam is a few thin wisps out of its slots, soft at both sides and thinner towards their ends, and a plume
+    only while music plays. Foam stands at the kerb only where water comes over it, so none at rest.
   - **Playing is seen within the first second or two**: denser, longer, faster rain, the pipe, the first waves.
   - **Proof.** Over recorded songs, a pause, idle and the change to playing, both presets. The runtime hears every tick
     of a recording, 90 a second as in the app, whatever the film's rate (`tools/labs/concrete_rain/songs.py`): fed 60 a
     second it lost a third of the kicks. At rest, both streets stand beside the approved renders
-    (`references/Concrete Rain Approved`). Evidence: `live_faults/20261223_first_report`, `20261223_second_report`.
+    (`references/Concrete Rain Approved`). Evidence: `live_faults/20261223_first_report`, `20261223_second_report`,
+    `20261223_last_corrections`.
   - **Cost.** The frame costs what it did before, at rest and in the loudest passage (4K, VRS on): the corner 1.90 and
     2.37 ms against 1.95 and 2.37, the alley 1.84 and 2.28 against 1.92 and 2.32 (table and method [below](#budget)).
     The sparks had cost the corner .3 to .37 ms, also while no lamp sparked: they are a small pass of their own now

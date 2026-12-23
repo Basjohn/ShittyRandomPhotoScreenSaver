@@ -829,6 +829,73 @@ def test_music_never_darkens_the_street_and_its_waves_end_at_the_stone(native_co
     assert changed(stone, 0.16) < 0.1 * changed(road, 0.0)
 
 
+#: What a real song had put into the road at two moments at which its waves cut the alley's door into black slabs: the height
+#: and the bend of each sample, newest first, in hundredths.
+_CUT_THE_DOOR = (
+    ("40 44 48 38 25 31 38 46 54 63 69 57 44 54 64 74 85 95 100 100 81 63 65 58 40 40 44 49 51 50 26 14 14 17 21 25 29 34 39 43 41 23 18 23 27 32 38 44 52 62 72 81 84 63 50 55 59 57 56 35 28 31 34 34",
+     "1 1 1 0 0 -1 -1 -2 -3 -5 -9 -12 -7 17 60 82 91 94 93 88 80 69 49 15 -33 -56 -58 -55 -43 -23 5 23 38 56 68 73 75 73 66 50 27 4 -6 -11 -18 -30 -44 -59 -73 -86 -92 -91 -86 -78 -68 -52 -23 15 47 56 62 64 57 39"),
+    ("47 47 38 32 36 42 42 41 48 54 56 47 34 31 27 28 31 35 34 32 39 47 53 61 69 78 87 90 84 51 41 34 38 42 47 44 31 32 38 44 48 38 25 31 38 46 54 63 69 57 44 54 64 74 85 95 100 100 81 63 65 58 40 40",
+     "-89 -87 -81 -73 -58 -32 9 44 55 55 46 31 8 -7 0 3 6 10 17 27 39 44 45 49 53 52 42 20 -7 -37 -53 -64 -65 -57 -39 -13 -1 0 1 1 1 0 0 -1 -1 -2 -3 -5 -9 -12 -7 17 60 82 91 94 93 88 80 69 49 15 -33 -56"),
+)
+
+
+def test_in_the_alley_a_wave_bends_the_doors_light_and_never_cuts_it(native_core):
+    """The lit doorway's reflection broke into black slabs while music played (23 Dec): its light is low, soft and far, and a
+    wave that leaned past it found nothing. Real frames at two moments of a song, with the road's waves and without."""
+    import numpy as np
+
+    from rendering.quick.visualizer.native_capture import CaptureIdentity, NativeFrameCapture
+
+    size, street, capture = (1920, 1080), next(name for name in NAMES if name != "Corner"), NativeFrameCapture()
+
+    def column(at, past):
+        """The door's light down its water in the home view, wherever it leans to: the brightest of each row, some rows together."""
+        snapshot = _snapshot(_parameters(scene3d_detail="Performance", concrete_rain_street=street), tuple(map(float, size)), time=at, weather=at, fall=at,
+                             heard=1.0, passage=0.55, stir=0.55, voice=0.5, runoff=0.5, past=past)
+        rows = np.asarray(capture.capture(snapshot, CaptureIdentity(MODE), size, dpr=1.0)[790:985, 1012:1145, :3], np.float32) / 255.0
+        light = np.where(rows <= 0.04045, rows / 12.92, ((rows + 0.055) / 1.055) ** 2.4).mean(2)
+        return np.convolve(np.sort(light, axis=1)[:, -40:].mean(1), np.ones(7) / 7.0, "valid")
+
+    try:
+        for n, (heights, bends) in enumerate(_CUT_THE_DOOR):
+            past = tuple(v for height, bend in zip(heights.split(), bends.split()) for v in (int(height) / 100.0, int(bend) / 100.0, 0.55))
+            seen = column(5.0 + n, past) / column(5.0 + n, (0.0,) * len(past))
+            of = [seen[k] / np.percentile(seen[max(0, k - 30):k + 31], 75) for k in range(len(seen))]
+            assert min(of) < 0.9, n                                                         # control: the waves are there
+            assert min(of) > 0.32, (n, min(of))
+    finally:
+        capture.close()
+
+
+def test_a_hits_water_in_the_alley_is_grey_however_dim_the_lamps(native_core):
+    """Deep water throws up clear water: its light turned mint green when the lamps stopped reaching the level it was cut at."""
+    import numpy as np
+
+    from rendering.quick.visualizer.native_capture import CaptureIdentity, NativeFrameCapture
+    from widgets.spotify_visualizer.render_state import CONCRETE_RAIN_STRIKES
+
+    size, street, capture = (960, 540), next(name for name in NAMES if name != "Corner"), NativeFrameCapture()
+    x, z = -0.6, STREETS[street].eye[2] + 5.0
+
+    def shown(colour, strike):
+        parameters = _parameters(scene3d_detail="Performance", concrete_rain_street=street, **{f"concrete_rain_{key}_color": colour for key in STREETS[street].marched})
+        snapshot = _snapshot(parameters, tuple(map(float, size)), time=5.0, weather=5.0, fall=5.0, heard=1.0, passage=0.5, strikes=(*strike, *(0.0,) * (4 * (CONCRETE_RAIN_STRIKES - 1))))
+        return capture.capture(snapshot, CaptureIdentity(MODE), size, dpr=1.0)[..., :3].astype(np.float32)
+
+    across, down = _seen_from_home(STREETS[street], x, z)
+    at, foot = int((0.5 + 0.5 * across) * size[0]), int((0.5 + 0.5 * down) * size[1])
+    box = (slice(foot - 50, foot + 8), slice(at - 40, at + 41))
+    try:
+        for level in (255, 180, 130):
+            colour = (level, level, level, 255)
+            more = shown(colour, (x, z, 1.4, 0.10))[box] - shown(colour, (0.0,) * 4)[box]
+            lit = more[more.mean(2) > 0.5 * more.mean(2).max()].mean(0)
+            assert lit.mean() > 8.0, (level, lit)                                          # it is seen
+            assert lit[1] < 1.12 * lit[0] and lit[2] < 1.25 * lit[0], (level, lit)
+    finally:
+        capture.close()
+
+
 @pytest.mark.parametrize("street", NAMES)
 def test_a_spark_is_small_bright_and_at_its_lamp_and_takes_no_light_away(native_core, street):
     """The highest notes light a star in a lamp ("flare/spark a little"), never the street: real frames with it and without."""
