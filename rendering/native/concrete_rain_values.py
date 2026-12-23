@@ -12,7 +12,7 @@ import math
 from functools import lru_cache
 from typing import Any
 
-from core.settings.concrete_rain_streets import HEARD_SAMPLES, LAMPS, STREETS, Street
+from core.settings.concrete_rain_streets import HEARD_SAMPLES, LAMPS, STREETS, WAVE_LINES, WAVE_ROUND, Street
 
 #: 3D Detail: how much of the view one step marches (Mpx: low enough that no frame of the music is late for it) and how many samples a place gets.
 DETAIL = {"High": (0.125, 96), "Balanced": (0.09, 80), "Performance": (0.06, 64), "KAK": (0.03, 48)}
@@ -144,7 +144,8 @@ def water_values(state: Any) -> dict[str, Any]:
     kick, snare = float(read["concrete_rain_kick_size"]), float(read["concrete_rain_snare_size"])
     strikes = [v * (snare if v < 0.0 else kick) if n % 4 == 2 else v for n, v in enumerate(state.strikes)]
     past, waves, bends, stirs = state.past, float(read["concrete_rain_waves"]), float(read["concrete_rain_voice_ripples"]), stir * STIR_PLAYS
-    heard = [v for n in range(0, len(past), 3) for v in (waves * past[n], bends * past[n + 1], stirs * past[n + 2], 0.0)]
+    strong = (*state.waves, *(0.0,) * (len(past) // 3 - len(state.waves)))
+    heard = [v for n in range(0, len(past), 3) for v in (waves * past[n], bends * past[n + 1], stirs * past[n + 2], strong[n // 3])]
     sparks, sung = float(read["concrete_rain_flares"]), float(read["concrete_rain_window_voice"]) * state.window
     return {"u_water": (state.weather, rain, stir * STIR_RESTS, haze * (HAZE_RESTS + HAZE_RAINS * hard)),
             # the pipe follows the rain's own slow tail, and the grate steams most as the rain falls off
@@ -153,7 +154,7 @@ def water_values(state: Any) -> dict[str, Any]:
             "u_clock": (state.time, state.fall, state.past_age, hard),
             "u_lamp_light": lamp_light(state), "u_flare": tuple(sparks * v for v in state.flares) or (0.0,) * LAMPS,
             "u_strikes": (*strikes, *(0.0,) * (4 * CONCRETE_RAIN_STRIKES - len(strikes))),
-            "u_heard": (*heard, *(0.0,) * (4 * HEARD_SAMPLES - len(heard))),
+            "u_heard": (*heard, *(0.0,) * (4 * HEARD_SAMPLES - len(heard))), "u_waves": (math.fmod(state.time * WAVE_LINES, WAVE_ROUND), 0.0, 0.0, 0.0),
             "u_windows": (street_of(read).window * sung, OTHER_WINDOWS * sung, 0.0, 0.0),
             "u_leaves": (float(read["concrete_rain_leaves"]), float(read["concrete_rain_leaf_drift"]), *window_values(state)),
             "u_show": (*SHOW, 0.0, 0.0)}

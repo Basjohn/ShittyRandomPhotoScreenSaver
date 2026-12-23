@@ -388,7 +388,11 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
     falling water, and its spark goes with it (`swims`).
   - **Waves.** One history in the record (`u_heard`: 64 samples of height, bend and stir, 36 ms apart) and one function
     of place that reads it (`heardAge`, `heardSlope`), in place of numbered waves. A front's way is uneven across it
-    (`SLANT`), so a column snakes and stays whole and never breaks into stacked bars; a wave leaves nearly half of what
+    (`SLANT`), so a column snakes and stays whole and never breaks into stacked bars. At the corner no two fronts share
+    a line since the live test ("always following a uniform shape? They feel a little forced"; `heardWave`): what was
+    heard together runs in a line of its own, bowed, slanting or broken in two, sooner or later; a weak hit takes a part
+    of the street, a strong one all of it. How much the road moves is as before, and along stone all run as the kerb
+    takes them; a wave leaves nearly half of what
     a column shows without it (`WAVE_KEEPS`) and shows at most about twice of it (`WAVE_LIFTS`); its sides carry the
     water's small ripples (`RIDES`), or they are flat grey sheets. Before a broad, low and far light, the alley's
     door, a wave leans only so far as that light reaches (`gentle`): it had turned past it and cut its column into

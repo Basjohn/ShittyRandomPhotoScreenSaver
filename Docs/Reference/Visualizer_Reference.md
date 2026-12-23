@@ -1309,7 +1309,8 @@ and storage images); on OpenGL it is skipped and greyed with that reason.
 - **The road is a record of the music.** The runtime keeps the last 64 samples of what was heard, 36 ms apart: how high
   the bass and the beat stood (Beat Waves), how far the voice bent (Voice Bends) and the stir. The water reads it by
   distance (`heardAge` in `concrete_water.py`), so a front runs from the lamps to the eye in some two seconds and keeps
-  the shape it was heard with. Its water ends at stone (`shoreAt`).
+  the shape it was heard with. At the corner each has a line, a pace and a width of its own, by when it was heard and
+  how strong its hit was (`heardWave`, `u_waves`). Its water ends at stone (`shoreAt`).
 - **Three clocks.** Real time for what a hit throws, the weather's and the falling drops' own, both slow while nothing
   plays (`u_clock`, `u_water`); each is summed in the runtime, so none jumps when its pace changes.
 - **Raw signals.** It reads the fixed-scale body bands, the passage's intensity and the bus's onsets, so its Audio

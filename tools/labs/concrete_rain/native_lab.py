@@ -86,7 +86,7 @@ def main() -> int:
     hits = [float(v) for one in args.hits for v in one.split(",")]
     rows = rain.band_rows(size, args.megapixels)
     record = {**rain.plan_values(size, rows, 1, args.samples), **HOME, "u_street_ground": [1.0, 0.0, 0.0, 0.0], "u_water": [0.0] * 4,
-              "u_pour": [0.0] * 4, "u_lamp_light": [1.0] * 32, "u_strikes": hits + [0.0] * (4 * STRIKES - len(hits)), "u_clock": [0.0, 0.0, 0.0, 1.0], "u_flare": [0.0] * 8, "u_windows": [0.0] * 4, "u_heard": [v for row in heard for v in row], "u_leaves": [*args.leaves, args.window[0], math.radians(args.window[1])], "u_show": [0.6, 0.085, 0.0, 0.0], rain.STEP: 0}
+              "u_pour": [0.0] * 4, "u_lamp_light": [1.0] * 32, "u_strikes": hits + [0.0] * (4 * STRIKES - len(hits)), "u_clock": [0.0, 0.0, 0.0, 1.0], "u_flare": [0.0] * 8, "u_windows": [0.0] * 4, "u_heard": [v for row in heard for v in row], "u_waves": [0.0] * 4, "u_leaves": [*args.leaves, args.window[0], math.radians(args.window[1])], "u_show": [0.6, 0.085, 0.0, 0.0], rain.STEP: 0}
     if args.view:
         yaw, pitch, *moved = (float(v) for v in args.view.split(","))
         record["u_street_aim"] = [HOME["u_street_aim"][0] + math.radians(yaw), HOME["u_street_aim"][1] + math.radians(pitch), 0.0, 0.0]

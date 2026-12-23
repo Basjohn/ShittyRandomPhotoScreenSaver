@@ -48,6 +48,9 @@ WEATHER_RESTS, FALL_RESTS = 0.35, 0.36
 #: share. Then what a hit adds: seconds it rises and falls in, how much more a strong one is than a soft one, a snare's share.
 SWELL_SCALE, SWELL_FOLLOW, SWELL_SHARE = (0.30, 0.85), (0.04, 0.16), 0.45
 BEAT_FOLLOW, BEAT_CURVE, BEAT_SNARE = (0.020, 0.10), 1.3, 0.5
+#: How strong what the road just took up is, by which its wave is wide or narrow: the last hits, gone in about this many seconds,
+#: or a held bass.
+WAVE_STAYS = 0.25
 #: The water follows a hit that is already fading: this makes up for what it never reaches.
 BEAT_LIFTS = 1.25
 #: How far the voice bends a column: from no voice to a full one, and the seconds it takes to swing over.
@@ -111,6 +114,7 @@ class ConcreteRainSnapshot:
     flares: tuple[float, ...] = ()
     strikes: tuple[float, ...] = ()
     past: tuple[float, ...] = ()
+    waves: tuple[float, ...] = ()
     past_age: float = 0.0
 
 
@@ -213,6 +217,7 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
         self._row = 1                                                           # the newest sample's place on the clock's own grid
         self._filling = [[0.0] * 4, [0.0] * 4]                                  # it and the one before, still being heard
         self._settled = (0.0,) * (3 * (HEARD_SAMPLES - 2))
+        self._strong, self._waves = 0.0, (0.0,) * HEARD_SAMPLES                 # how strong the last hit was, and the one each sample is of
         self._kicks = self._snares = 0
         self._parts = ()
         self._strikes: tuple[tuple[float, float, float, float], ...] = ()      # x, z, size (a snare's below 0), when it lands
@@ -261,6 +266,7 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
         self._spark(tuple(float(v) for v in tops) if live else (0.0,) * len(self._means), STREETS[street], dt)
         self._beat = follow(self._beat, self._struck, BEAT_FOLLOW, dt)
         self._struck *= math.exp(-dt / BEAT_FOLLOW[1])
+        self._strong = max(self._strong * math.exp(-dt / WAVE_STAYS), self._swell)
         self._surge *= math.exp(-dt / SURGE_SECONDS)
         # The frame before always counts: after one longer than the span a hit would have nothing to stand above.
         recent = tuple(one for one in self._parts if 0.0 <= self._time - one[0] <= HIT_SPAN) or self._parts[-1:]
@@ -276,7 +282,7 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
                         for v in (x, z, strength, self._time - when))
         past = self._remember((unit(SWELL_SHARE * self._swell * (1.0 - 0.5 * self._beat) + self._beat), self._bend, self._stir), dt)
         return ConcreteRainSnapshot(self._time, self._weather, self._fall, self._heard, self._passage, self._stir, self._voice, self._window,
-                                    self._runoff, self._surge, self._glitter, self._flares, strikes, past, self._time - self._row * HEARD_STEP)
+                                    self._runoff, self._surge, self._glitter, self._flares, strikes, past, self._waves, self._time - self._row * HEARD_STEP)
 
     def _hit(self, onset, street: Street, intensity: float) -> None:
         """A kick or a snare just heard: what it does to the road, and its drops newest first."""
@@ -288,7 +294,8 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
                                 * audible(float(onset.loudness)), intensity)
         if strength <= 0.0:
             return
-        self._struck = max(self._struck, BEAT_LIFTS * strength ** BEAT_CURVE * (1.0 if onset.kind == "kick" else BEAT_SNARE))
+        high = BEAT_LIFTS * strength ** BEAT_CURVE * (1.0 if onset.kind == "kick" else BEAT_SNARE)
+        self._struck, self._strong = max(self._struck, high), max(self._strong, unit(high))
         if onset.kind == "kick":
             self._kicks += 1
             self._surge = max(self._surge, strength)
@@ -339,7 +346,10 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
             weight, *sums = self._filling.pop()
             self._settled = (*((v / weight for v in sums) if weight > 0.0 else now), *self._settled[:-3])
             self._filling.insert(0, [0.0] * 4)
+            self._waves = (self._strong, *self._waves[:-1])
             self._row += 1
+        if self._strong > self._waves[0]:      # a wave's foot lies in the two that are still being heard
+            self._waves = (self._strong, max(self._strong, self._waves[1]), *self._waves[2:])
         part = self._time / HEARD_STEP - (row - 1)
         for sample, share in zip(self._filling, (part, 1.0 - part)):
             for n, v in enumerate((1.0, *now)):

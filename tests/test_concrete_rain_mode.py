@@ -286,6 +286,22 @@ def test_the_road_holds_what_was_heard_in_its_order_and_only_moves_it_on():
     assert max(seen[-1].past[0::3]) < 0.01                                                 # silence is flat water
 
 
+def test_a_wave_keeps_how_strong_its_hit_was_all_the_way_down_the_road():
+    runtime, seen = _runtime(), []
+    for frame in range(90 * 3):
+        now = frame / 90.0
+        onsets, bands = ((_hit(1, 1.0),), None) if frame == 90 else ((_hit(2, 2.0),), (0.42, 0.3, 0.2)) if frame == 180 else ((), None)
+        seen.append(_step(runtime, now, onsets=onsets, bands=bands or ((0.3, 0.2, 0.1) if not onsets else None)))
+
+    def strong(snapshot, heard_at):
+        return snapshot.waves[round((snapshot.time - heard_at - snapshot.past_age) / HEARD_STEP)]
+
+    start = seen[90].time
+    first, second = strong(seen[225], start), strong(seen[225], start + 1.0)
+    assert first > second + 0.1 > strong(seen[225], start + 0.9) + 0.1                      # the hard hit's, the soft one's, and what lies between
+    assert (strong(seen[260], start), strong(seen[260], start + 1.0)) == pytest.approx((first, second))
+
+
 def test_a_voice_bends_the_road_and_each_syllable_the_other_way():
     def bends(voice, seconds=2.0, **silent):
         runtime = _runtime()
@@ -589,7 +605,7 @@ def test_each_setting_moves_its_own_part_of_the_water(street):
     street_lamps, pours = STREETS[street].lamps, STREETS[street].pours
 
     playing = dict(time=5.0, heard=1.0, passage=0.5, stir=0.5, voice=0.9, window=0.8, runoff=0.4, surge=0.5, flares=(0.6,) * LAMPS,
-                   strikes=(1.0, 3.0, 0.5, 0.2, 2.0, 4.0, -0.4, 0.1), past=(0.8, -0.5, 0.4) * 5, past_age=0.01, glitter=0.7)
+                   strikes=(1.0, 3.0, 0.5, 0.2, 2.0, 4.0, -0.4, 0.1), past=(0.8, -0.5, 0.4) * 5, waves=(0.6,) * 5, past_age=0.01, glitter=0.7)
 
     def values(**changed):
         return water_values(_state(_parameters(**{f"{MODE}_street": street, **{f"{MODE}_{k}": v for k, v in changed.items()}}), **playing))
@@ -607,7 +623,7 @@ def test_each_setting_moves_its_own_part_of_the_water(street):
     assert values(kick_size=2.0, snare_size=0.5)["u_lamp_light"][3:8:4] == (2.0, 0.5)       # what tells a large hit from an enlarged one
     road = {(waves, voice, stirred): values(waves=waves, voice_ripples=voice, stir=stirred)["u_heard"][16:20] for waves in (0.0, 1.0) for voice in (0.0, 1.0) for stirred in (0.0, 1.0)}
     for (waves, voice, stirred), row in road.items():
-        assert row[:2] == (0.8 * waves, -0.5 * voice) and (row[2] > 0.0) == (stirred > 0.0) and row[3] == 0.0
+        assert row[:2] == (0.8 * waves, -0.5 * voice) and (row[2] > 0.0) == (stirred > 0.0) and row[3] == 0.6
     assert set(values()["u_heard"][20:]) == {0.0}                                             # nothing heard yet, nothing on the road
     assert values(flares=0.0)["u_flare"] == (0.0,) * LAMPS and values(flares=1.0)["u_flare"] == (0.6,) * LAMPS
     own, others = values(window_voice=1.0)["u_windows"][:2]
@@ -890,6 +906,36 @@ def test_music_never_darkens_the_street_and_its_waves_end_at_the_stone(native_co
     road = [(x, z) for z in (3.4, 4.2, 5.5) for x in (1.9, 2.3, 2.8)]
     assert changed(road, 0.0) > 0.004                                                      # control: the waves are there
     assert changed(stone, 0.16) < 0.1 * changed(road, 0.0)
+
+
+@pytest.mark.parametrize("street", NAMES)
+def test_at_the_corner_no_two_waves_run_in_the_same_line(native_core, street):
+    """One music heard at three moments ("always following a uniform shape? They feel a little forced", 23 Dec): at the corner
+    its fronts lie in other lines each time and move the road as much; the alley's narrow deep water keeps the one line."""
+    import numpy as np
+
+    from rendering.quick.visualizer.native_capture import CaptureIdentity, NativeFrameCapture
+
+    size, capture = (960, 540), NativeFrameCapture()
+    beats = tuple(v for n in range(HEARD_SAMPLES) for v in (max(0.0, math.sin(0.7 * n)) ** 2, 0.0, 0.4))
+
+    def light(at, past):
+        snapshot = _snapshot(_parameters(scene3d_detail="Performance", concrete_rain_street=street), tuple(map(float, size)), time=at, weather=5.0, fall=5.0,
+                             heard=1.0, passage=0.4, stir=0.5, past=past, waves=(0.9,) * HEARD_SAMPLES)
+        rows = np.asarray(capture.capture(snapshot, CaptureIdentity(MODE), size, dpr=1.0)[..., :3], np.float32) / 255.0
+        return np.where(rows <= 0.04045, rows / 12.92, ((rows + 0.055) / 1.055) ** 2.4).mean(2)
+
+    try:
+        moved = [(light(at, beats) - light(at, (0.0,) * len(beats)))[280:428, 520:].reshape(37, 4, 55, 8).mean(axis=(1, 3)) for at in (5.0, 6.3, 17.0)]
+    finally:
+        capture.close()
+    much = [float(np.abs(one).mean()) for one in moved]
+    alike = [float(np.corrcoef(moved[a].ravel(), moved[b].ravel())[0, 1]) for a, b in ((0, 1), (0, 2), (1, 2))]
+    assert min(much) > 0.0001 and max(much) < 1.4 * min(much), much
+    if STREETS[street].pours:
+        assert max(alike) < 0.75, alike
+    else:
+        assert min(alike) > 0.95, alike                                                     # control: the same line is told as the same
 
 
 #: What a real song had put into the road at two moments at which its waves cut the alley's door into black slabs: the height

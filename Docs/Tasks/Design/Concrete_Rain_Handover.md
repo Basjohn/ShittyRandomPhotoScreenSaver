@@ -46,7 +46,8 @@ it.
   the voice's drive, which Neon Lake reads as well, in `heard_music.py`). Everything is on fixed
   scales; nothing adapts to the song. It gives a snapshot:
   - `past`: 64 samples, 36 ms apart, each how high the bass and the beat stood, how far the voice bent, and the stir;
-    `past_age` is the age of the newest. This is the whole of what the road shows.
+    `past_age` is the age of the newest. This is the whole of what the road shows. `waves` says beside it how strong the
+    hit was that each sample is of (`WAVE_STAYS`), which makes its front wide or narrow.
   - `strikes`: up to 32 hits as x, z, size (a snare's below 0), age. `hit_strength` weighs a hit by the jump in its own
     band, `HIT_PASSAGE` by how loud its passage is; where it lands comes from the street's lanes and rows.
   - `flares`: a spark for each of 8 lamps from six bands between 4 and 20 kHz, at most three a second (`FLARE_RISES`,
@@ -56,15 +57,15 @@ it.
     real, `weather` and `fall` run slower while nothing plays (`WEATHER_RESTS`, `FALL_RESTS`) and are summed here, so
     none jumps when its pace changes.
 - **Weighing**, `rendering/native/concrete_rain_values.py`, `water_values`: each member of the record from the snapshot
-  and the Settings. `u_heard` is `past` times Beat Waves, Voice Bends and Stir; `u_water` holds the weather's clock, the
-  rain, the stir at rest and the haze; `u_clock` the real clock, the drops' clock, `past_age` and how hard it rains;
-  `u_pour` the pipe, the steam, the glitter; `u_flare` the sparks; `u_windows` what the voice adds to the street's
-  own lit window (`Street.window`) and to every other one. `windowShare` (`concrete_window.py`) says how much of what a
-  place shows is the first one's light; the others are marked in the kept street, by a number below 0 where the ground
-  has its film (`gPane`). `u_lamp_light[n]` is lamp n's colour times
-  `Lamp.gives`, a constant: **nothing heard may reach it**. Its spare fourth numbers carry the kick's and the snare's
-  size settings and `heard` (`PLAYS` in the shaders). The members are declared once, in
-  `core/visualizer_engine/concrete_rain_native_schema.py`.
+  and the Settings. `u_heard` is `past` times Beat Waves, Voice Bends and Stir, with `waves` as its fourth number;
+  `u_waves` counts the lines a front may take (`WAVE_LINES`); `u_water` holds the weather's clock, the rain, the stir at
+  rest and the haze; `u_clock` the real clock, the drops' clock, `past_age` and how hard it rains; `u_pour` the pipe,
+  the steam, the glitter; `u_flare` the sparks; `u_windows` what the voice adds to the street's own lit window
+  (`Street.window`) and to every other one. `windowShare` (`concrete_window.py`) says how much of what a place shows is
+  the first one's light; the others are marked in the kept street, by a number below 0 where the ground has its film
+  (`gPane`). `u_lamp_light[n]` is lamp n's colour times `Lamp.gives`, a constant: **nothing heard may reach it**. Its
+  spare fourth numbers carry the kick's and the snare's size settings and `heard` (`PLAYS` in the shaders). The members
+  are declared once, in `core/visualizer_engine/concrete_rain_native_schema.py`.
 - **Streets**, `core/settings/concrete_rain_streets.py`: all that differs between them outside their drawing. Constants
   of their drawing stand at the top of `CORNER_GLSL` in `concrete_street.py` and in `concrete_alley.py`. `STANDING` (0
   corner, 1 alley) is the one the water's text asks most: the alley's ground is one deep water without a kerb.
@@ -72,6 +73,9 @@ it.
   - `heardAge(p)` says how long ago the music was heard that this place shows, `heardSlope(p)` turns the samples there
     into the water's slope. A front starts 14 m away, is at 4 m after 1.3 s and at the feet after 2. `SLANT` makes its
     way uneven, so columns snake and do not break into bars.
+  - `heardWave` is that for the corner's open road: every front in a line, a pace and a width of its own (`ownLine`),
+    drawn from the moment it was heard, which each place works out for itself. Within 1.5 m of stone it goes over into
+    the common way, so kerb, pole and grate are as they were. The alley has only the common one.
   - What a wave may do to a lamp's column is held at both ends: `WAVE_KEEPS` (at least so much stays) and `WAVE_LIFTS`
     (at most so many times more). `RIDES` ripples a wave's sides, or they are grey sheets. `gentle` limits the lean
     before the alley's door.

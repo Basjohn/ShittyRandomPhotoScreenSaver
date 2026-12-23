@@ -28,7 +28,7 @@ MEMBERS: tuple[tuple[str, str, int], ...] = (
     ("u_water", "f64", 4), ("u_pour", "f64", 4), ("u_lamp_light", "f64", 32), ("u_strikes", "f64", 128),
     ("u_leaves", "f64", 4), ("u_show", "f64", 4),
     # the clocks, the lamps' sparks, the last seconds of the music
-    ("u_clock", "f64", 4), ("u_flare", "f64", 8), ("u_heard", "f64", 256),
+    ("u_clock", "f64", 4), ("u_flare", "f64", 8), ("u_heard", "f64", 256), ("u_waves", "f64", 4),
     # what a voice adds to the lit windows' own light
     ("u_windows", "f64", 4),
     # what the compute entries run on

@@ -89,10 +89,12 @@ STRIKE_LIFE = (0.55, 1.10, 1.5)
 LAMPS = 8
 #: The road's record of the music: how many samples of what was heard it holds, and the seconds between two.
 HEARD_SAMPLES, HEARD_STEP = 64, 0.036
+#: The line the road's waves run in: how many times a second it is another one, and after how many it begins again.
+WAVE_LINES, WAVE_ROUND = 1.7, 8192
 #: The music's highest bands, each from one to the next (Hz): what lies above every voice.
 FLARE_BANDS = (4000.0, 5200.0, 6800.0, 8900.0, 11600.0, 15000.0, 20000.0)
 #: The setting's values, in the order they are offered.
 NAMES = tuple(STREETS)
 
 
-__all__ = ["FLARE_BANDS", "HEARD_SAMPLES", "HEARD_STEP", "LAMPS", "Lamp", "NAMES", "Row", "STREETS", "STRIKE_LIFE", "Street"]
+__all__ = ["FLARE_BANDS", "HEARD_SAMPLES", "HEARD_STEP", "LAMPS", "Lamp", "NAMES", "Row", "STREETS", "STRIKE_LIFE", "Street", "WAVE_LINES", "WAVE_ROUND"]

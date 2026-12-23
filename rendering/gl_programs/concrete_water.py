@@ -4,7 +4,7 @@ itself over the water's slope, everything else read from the picture under the r
 the marched street's own mirror."""
 from __future__ import annotations
 
-from core.settings.concrete_rain_streets import HEARD_SAMPLES, HEARD_STEP, STRIKE_LIFE
+from core.settings.concrete_rain_streets import HEARD_SAMPLES, HEARD_STEP, STRIKE_LIFE, WAVE_LINES
 from rendering.gl_programs.concrete_street import LAMPS, LIVE_GLSL, MIRROR_WIDER, NOISE_FLAT, NOISE_GLSL, NOISE_SAMPLERS, SHORE_GLSL, STREET_GLSL, VIEW_GLSL, VIEW_MEMBERS
 from rendering.gl_programs.concrete_window import WINDOW_GLSL
 
@@ -16,11 +16,11 @@ SAMPLERS = ("uStreet", "uSkin", "uReachA", "uReachB", "uMirror", "uProgress", *N
 #: Clock: real seconds, the falling streaks' clock, the age of the newest sample heard, and how wet the lit air is: never less
 #: than at rest, so rain that stops takes no light with it. Lamp light: each lamp's, and beside the first three how large the
 #: Settings make a kick's and a snare's water and whether anything plays (0..1, ``PLAYS``); flare: its spark of the moment.
-#: Heard: the last seconds of the music, newest first (``heardAt``).
+#: Heard: the last seconds of the music, newest first (``heardAt``). Waves: which line the wave that sets out now runs in (``heardWave``).
 #: Windows: what a voice adds to the light of the street's own lit window, and of every other one, as a share of it (0 at rest).
 #: Leaves: of the most there can be, how many lie or float, and how many are in the air; who stands in the lit window
 #: (``concrete_window``) and how far that one leans now, in radians.
-WATER_MEMBERS = f"vec4 u_water; vec4 u_pour; vec4 u_lamp_light[{LAMPS}]; vec4 u_strikes[{STRIKES}]; vec4 u_leaves; vec4 u_clock; vec4 u_flare[2]; vec4 u_heard[{HEARD_SAMPLES}]; vec4 u_windows;"
+WATER_MEMBERS = f"vec4 u_water; vec4 u_pour; vec4 u_lamp_light[{LAMPS}]; vec4 u_strikes[{STRIKES}]; vec4 u_leaves; vec4 u_clock; vec4 u_flare[2]; vec4 u_heard[{HEARD_SAMPLES}]; vec4 u_waves; vec4 u_windows;"
 #: Whether anything plays: 0 at rest, 1 in music.
 PLAYS_GLSL = "#define PLAYS u_lamp_light[2].w\n"
 #: A strike is where it lands, its size (a snare's below 0) and its age. Its size as the hit made it, before the Settings
@@ -59,7 +59,7 @@ vec3 breath(vec3 p, vec3 n, vec4 ra, vec4 rb) {
     return mix(now / full, vec3(1.0), 0.85 * far_);
 }
 """
-RINGS_GLSL = PLACES_GLSL + SHORE_GLSL + f"const int HEARD = {HEARD_SAMPLES}; const float HEARD_STEP = {HEARD_STEP!r};\n" + """
+RINGS_GLSL = PLACES_GLSL + SHORE_GLSL + f"const int HEARD = {HEARD_SAMPLES}; const float HEARD_STEP = {HEARD_STEP!r}, WAVE_LINES = {WAVE_LINES!r};\n" + """
 // The road is not flat: long low swells and dips under the water, which bend and break a column however far off it lies.
 vec3 uneven(vec2 p, float px) {
     vec3 s = vec3(0.0); float len = 1.7, a = 0.015;
@@ -169,7 +169,7 @@ const float RIDES = 16.0;      // how much a wave's steep side is rippled
 const float HEARD_FROM = 14.0, HEARD_TAKES = 1.05;      // where it begins, metres before the eye; seconds until what is left of the way is a third (1/e) of it
 const float SLANT = 0.42;      // how much earlier or later a front far off comes within a metre to the side, as a share of the way
 const float HEARD_HIGH = 0.070, HEARD_WIDE = 0.055;      // how steep the road stands for how fast it rose; how far a full voice leans it to the side
-const float ASIDE = 0.35;
+const float ASIDE = 0.35, WAVE_FULL = 1.10;      // (a narrow wave leaves a part of the road alone: what every one stands higher for it)
 float heardAge(vec2 p) {      // how long ago what this place shows was heard
     vec2 q = p - u_street_eye.xz, way = vec2(sin(u_street_aim.x), cos(u_street_aim.x)); float ahead = dot(q, way), side = dot(q, vec2(way.y, -way.x));
     float off_ = smoothstep(2.5, 9.0, ahead), far = max(ahead - 0.10 * side * side / (max(ahead, 0.0) + 1.0), 0.3) * (1.0 + mix(0.22, SLANT, off_) * (vnoise(vec2(0.95 * side, 0.12 * ahead) + 3.0) - 0.5) + mix(0.08, 0.13, off_) * (vnoise(vec2(2.7 * side, 0.30 * ahead) + 11.0) - 0.5));      // no front is a ruled line: it slants and bends, the more the farther, where the eye sees it flattest
@@ -182,11 +182,34 @@ void heardAt(float age, out vec3 is, out vec2 turns) {      // how high it stood
     float last = HEARD_STEP * float(HEARD - 3), shown = smoothstep(0.0, 0.20, age) * smoothstep(last, last - 0.3, age); is *= shown; turns *= shown / HEARD_STEP;
 }
 float steepAs(float rose) { float s = rose * HEARD_HIGH * (STANDING > 0.0 ? 2.2 : 1.0); return s / (1.0 + 1.8 * abs(s)) * (STANDING > 0.0 ? 0.72 : 1.0); }      // where one deep water stands a soft wave shows more, a loud one no more
+// No two waves are alike. What was heard together runs together, in a line that follows from when that was and that it keeps on
+// its way: bowed, slanting, some broken in two, some sooner and some later, one gaining on the next. A weak one takes a part of
+// the street, a strong one all of it, thick here and torn there. Along the stone (``own`` 0) every one is what the kerb takes it for.
+float ownLine(float side, float ahead, float off_, float born, vec4 how) {      // how far from straight across, as a share of the way
+    float part = side / max(ahead, 1.0) - 0.9 * (how.w - 0.5), turns_ = how.z - 0.5;
+    return clamp(1.0 + mix(0.20, 0.38, off_) * (vnoise3(vec3(0.80 * side, 0.10 * ahead, born)) - 0.5) + mix(0.08, 0.14, off_) * (vnoise3(vec3(2.7 * side + 7.0, 0.30 * ahead, 0.625 * born)) - 0.5)
+        + 0.34 * (how.x - 0.5) * side / (1.0 + 0.40 * abs(side)) + 0.24 * (how.y - 0.5) * (side * side / (1.5 + side * side) - 0.4) + 0.19 * sign(turns_) * smoothstep(0.10, 0.26, abs(turns_)) * (smoothstep(-0.07, 0.07, part) - 0.5), 0.74, 1.32);
+}
+vec2 heardWave(vec2 p, float age, float lean_, float torn, float own) {      // how fast the road rises here, and that times how far it leans to the side
+    vec2 q = p - u_street_eye.xz, way = vec2(sin(u_street_aim.x), cos(u_street_aim.x)), aside = vec2(way.y, -way.x), out_ = normalize(q + 1e-5), over = vec2(out_.y, -out_.x); float here = age, high = torn, leans = lean_;
+    if (own > 0.0) {
+        float ahead = dot(q, way), side = dot(q, aside), off_ = smoothstep(2.5, 9.0, ahead), straight = max(ahead - 0.10 * side * side / (max(ahead, 0.0) + 1.0), 0.3), came = HEARD_TAKES * log(HEARD_FROM / straight), born = u_waves.x - WAVE_LINES * came;
+        vec4 how = vec4(vnoise(vec2(born, 3.5)), vnoise(vec2(0.625 * born, 9.5)), vnoise(vec2(0.875 * born, 21.5)), vnoise(vec2(0.75 * born, 33.5)));
+        float line_ = ownLine(side, ahead, off_, born, how), next = ownLine(side + 0.06, ahead, off_, born, how);
+        here = mix(age, came - HEARD_TAKES * log(line_) + 0.26 * (vnoise(vec2(0.75 * born, 45.5)) - 0.5) * (came - 0.8), own);
+        leans = mix(lean_, (dot(way, over) + straight * (next - line_) / (0.06 * line_) * dot(aside, over)) / max(dot(way, out_), 0.25), own);
+        float at = max(here - u_clock.z, 0.0) / HEARD_STEP, n = min(floor(at), float(HEARD - 2)), strong = smoothstep(0.14, 0.72, mix(u_heard[int(n)].w, u_heard[int(n) + 1].w, min(at - n, 1.0))), wide = mix(0.17, 1.25, strong), mid = (vnoise(vec2(0.875 * born, 57.5)) - 0.5) * mix(1.40, 0.40, strong);
+        high = mix(torn, smoothstep(wide + 0.17, wide - 0.05, abs(side / max(ahead, 1.0) - mid)) * WAVE_FULL * (0.30 + 1.40 * mix(vnoise3(vec3(1.15 * side + 29.0, 0.30 * ahead, 0.875 * born)), vnoise(p * vec2(2.7, 0.9) + 33.0), 0.40)), own);
+    }
+    vec3 is; vec2 turns; heardAt(here, is, turns); return -turns.x * high * vec2(1.0, leans / (1.0 + abs(leans)));
+}
 vec3 heardSlope(vec2 p) {      // the road's slope from it, and how stirred it is here
     float age = heardAge(p), torn = 0.45 + 1.10 * mix(vnoise(p * vec2(1.1, 1.5) + 21.0), vnoise(p * vec2(2.7, 0.45) + 33.0), 0.65 * smoothstep(3.0, 8.0, distance(p, u_street_eye.xz))), rim = 1.0; vec3 is, was; vec2 turns, then, way = normalize(p - u_street_eye.xz + 1e-5); heardAt(age, is, turns);
     if (STANDING <= 0.0) { vec2 pit = abs(TURN * p - vec2(0.86, 2.95)) - vec2(0.29, 0.40); rim = smoothstep(-0.02, 0.10, max(pit.x, pit.y)); }      // nothing runs over a grate
-    float e_ = 0.05, lean_ = (heardAge(p + vec2(way.y, -way.x) * e_) - age) / min(heardAge(p + way * e_) - age, -0.1 * e_), rose = steepAs(-turns.x * torn);      // a slanting front leans the columns to the side too, never as far
-    vec2 s = way * rose + vec2(way.y, -way.x) * (is.y * HEARD_WIDE + ASIDE * rose * lean_ / (1.0 + abs(lean_))); vec3 shore = shoreAt(p);
+    float e_ = 0.05, lean_ = (heardAge(p + vec2(way.y, -way.x) * e_) - age) / min(heardAge(p + way * e_) - age, -0.1 * e_), rose, aside; vec3 shore = shoreAt(p);      // a slanting front leans the columns to the side too, never as far
+    if (STANDING > 0.0) { rose = steepAs(-turns.x * torn); aside = rose * lean_ / (1.0 + abs(lean_)); }
+    else { vec2 rise = heardWave(p, age, lean_, torn, smoothstep(0.25, 1.5, shore.x)); float most = HEARD_HIGH / (1.0 + 1.8 * HEARD_HIGH * abs(rise.x)); rose = rise.x * most; aside = rise.y * most; }
+    vec2 s = way * rose + vec2(way.y, -way.x) * (is.y * HEARD_WIDE + ASIDE * aside);
     if (shore.x < 1.2) { heardAt(heardAge(p - shore.yz * shore.x) + max(shore.x, 0.0) / 0.9, was, then); s += shore.yz * steepAs(0.60 * then.x * torn) * exp(-max(shore.x, 0.0) / 0.32); }      // stone sends it back, lower
     return vec3(s * rim, is.z);
 }
