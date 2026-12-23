@@ -924,7 +924,7 @@ speakers that are used and says whether anything is done for them and how many d
 | It remembers at most, at 44.1 kHz | 0.43 s: surround 0.23, bass below 40 Hz 0.16, a speaker that stands 10 m nearer 0.03. Everywhere, crossfeed and the small ones alone need less than 0.01 s |
 | It looks ahead at most | 0.2 s |
 | 31 sliders at 192 kHz, of one core | a stereo song 1.21 % in stereo, 1.40 % on eight speakers |
-| A room of eight speakers, of one core at 48 and at 192 kHz | everywhere 0.15 and 0.59 %, bass 0.28 and 1.02 %, surround 0.55 and 1.95 %, all at once with eight unlike distances 0.98 and 2.93 % |
+| A room of eight speakers, of one core at 48 and at 192 kHz | everywhere 0.19 and 0.75 %, bass 0.31 and 1.14 %, surround 0.55 and 1.95 %, all at once with eight unlike distances 0.98 and 2.93 % |
 
 - **Known limits.** Surround with a crossover, on eight speakers at 192 kHz, takes more than the 2 % that a stage may
   take in stereo. When the arrangement is changed while a song in 5.1 plays through the equalizer, the equalizer hears
