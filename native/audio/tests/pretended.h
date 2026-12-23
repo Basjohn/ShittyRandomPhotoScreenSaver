@@ -49,6 +49,7 @@ public:
     std::map<std::string, Unit> units; // by their identity. Between two ticks, once all is settled, the test may read and change them
     std::string standard;
     bool real = false;
+    bool off = false; // the system's sound service is not running: nobody tells of any device
 
     // A hundredth of a second passes.
     void tick();
@@ -57,6 +58,7 @@ public:
     void remix(const std::string &id, const srpss_audio::Format &mix);
     void pull(const std::string &id); // the headphones out of it: it plays on, on its loudspeakers
     void prefer(const std::string &id);
+    void serve(bool on); // the system's sound service stops, or runs again
     // The thread that feeds the stream has done everything it can, or there is no stream.
     bool calm();
     bool streaming();

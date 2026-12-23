@@ -1232,6 +1232,41 @@
     "test": "a_format_that_changes_at_the_last_moment_is_mixed_for_again"
   },
   {
+    "name": "outputs: a stopped sound service is another thing than no device",
+    "file": "src/device/device_output.cpp",
+    "code": "return answer == Answer::Off ? told(answer, false)",
+    "without": "return answer == Answer::Busy ? told(answer, false)",
+    "test": "a_computer_without_a_device_says_why_and_takes_the_first_that_comes"
+  },
+  {
+    "name": "outputs: that there is no device is said before anybody plays",
+    "file": "src/device/device_output.cpp",
+    "code": "found.trouble = none_ || before ? why : state_.trouble;",
+    "without": "found.trouble = before ? why : state_.trouble;",
+    "test": "a_computer_without_a_device_says_why_and_takes_the_first_that_comes"
+  },
+  {
+    "name": "listing: only a workflow starts it",
+    "file": "tests/listing/guard.h",
+    "code": "if (computer.actions != \"true\")",
+    "without": "if (computer.actions == \"never\")",
+    "test": "the_listing_program_runs_on_githubs_own_windows_machines_and_nowhere_else"
+  },
+  {
+    "name": "listing: only on GitHub's own machines",
+    "file": "tests/listing/guard.h",
+    "code": "if (computer.environment != \"github-hosted\")",
+    "without": "if (computer.environment == \"never\")",
+    "test": "the_listing_program_runs_on_githubs_own_windows_machines_and_nowhere_else"
+  },
+  {
+    "name": "listing: not on a real computer",
+    "file": "tests/listing/guard.h",
+    "code": "if (computer.model != \"Virtual Machine\")",
+    "without": "if (computer.model == \"never\")",
+    "test": "the_listing_program_runs_on_githubs_own_windows_machines_and_nowhere_else"
+  },
+  {
     "name": "null sink: only a workflow starts it",
     "file": "tests/null_sink/guard.h",
     "code": "if (place.actions != \"true\")",

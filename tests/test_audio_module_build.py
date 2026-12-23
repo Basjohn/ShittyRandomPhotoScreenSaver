@@ -124,9 +124,11 @@ def test_a_build_whose_tests_judge_or_controls_did_not_all_pass_is_refused(built
     built()                                                                 # the control: all put back, it passes again
 
 
-def test_both_systems_bring_the_judges_report():
+def test_both_systems_bring_the_judges_report_and_each_its_own():
     for target in remote.AUDIO_TARGETS.values():
         assert f"{target.key}_judge_{TOKEN}.json" in target.report_names(TOKEN)
+        for kind, linux in (("null_sink", True), ("controls", True), ("listing", False)):
+            assert (f"{target.key}_{kind}_{TOKEN}.json" in target.report_names(TOKEN)) == (target.key.endswith("linux") == linux)
 
 
 def test_every_control_names_code_that_is_there_and_a_test_that_exists():

@@ -20,9 +20,11 @@ do.
   - [AAC: a decoder of our own](#aac-a-decoder-of-our-own)
   - [Gains: the format's and the host's](#gains-the-formats-and-the-hosts)
 - [3. Sample formats](#3-sample-formats)
+  - [Loudness](#loudness)
 - [4. Three clocks](#4-three-clocks)
 - [5. The ring for the Visualizers](#5-the-ring-for-the-visualizers)
 - [6. Threads](#6-threads)
+- [From one track to the next](#from-one-track-to-the-next)
 - [7. Commands and state](#7-commands-and-state)
 - [8. Device changes](#8-device-changes)
 - [9. Failures](#9-failures)
@@ -204,7 +206,7 @@ in the tests, and AAC is unpacked by us.
 ### Gains: the format's and the host's
 
 A gain that belongs to the format is part of unpacking and is always applied. Every other gain is a wish about loudness:
-the container passes it on, and only the host decides whether the mixer uses it.
+the container passes it on, and only the host decides whether the mixer uses it ([below](#loudness)).
 
 | Format | Always applied | The host's choice |
 | --- | --- | --- |
@@ -248,6 +250,30 @@ the container passes it on, and only the host decides whether the mixer uses it.
 - *Why:* one path is simpler than two and cannot drift apart. Float32 would fail on 32 bit files (audit F11).
 - *Keeps open:* other weights and upmixing (the same stage), noise shaping, DSD and digital passthrough to a receiver
   (the "must not be altered" mark switches every stage off).
+
+### Loudness
+
+Songs are brought to one loudness by what their files say of themselves (ReplayGain), if the user wants that: per
+**track**, per **album**, or **off**. Built as part of the host's `sound` record `[~]`.
+
+- **One level for all tags:** that of ReplayGain, -18 LUFS. Opus' own tags count from -23 LUFS and get 5 dB; a LAME
+  older than 3.95 counted from 83 dB and gets 6 dB; a file that names its own reference is taken at its word.
+- **Which tag counts,** the first that is there: Opus' own (`R128_*`), ReplayGain (APE before ID3, because programs that
+  change an MP3's own gain correct the APE tag), ID3's volume frame, a broadcast header, MP4's loudness box, Apple's
+  Sound Check, the LAME header. Wanted per album and only the track's gain is known: the track's is used, and the other
+  way round.
+- **Nothing is ever cut off.** The gain ends where the song's highest sample would pass full scale. A song is raised
+  only as far as 1 dB below it, because tags seldom count what lies between two samples (EBU R 128 keeps the same 1 dB).
+  A song whose tags name no highest sample is made quieter and never louder.
+- **Nothing is guessed.** A song without tags keeps its level. The state says which gain is used, from which tag, what
+  it asks for, what is done, and whether the highest sample held it back or is not known.
+- **5.1 on two speakers** begins 7.7 dB down, so that no mixture can be cut off (section 3). What a loudness gain takes
+  away is taken from those 7.7 dB first: a song that is to be 8 dB quieter gets exactly those 8 dB, not 15.7. More than
+  that no tag allows, because none says how high the *mixture* of six channels goes, only how high one channel does.
+- **A step between two songs of an album** (per track) would click where the music goes on: the level goes over in the
+  last 30 ms of the song before. Per album there is no step.
+- *Keeps open:* our own measurement of songs without tags and of a mixture's true height, done once by the library and
+  handed in with the track.
 
 ## 4. Three clocks
 
@@ -359,12 +385,38 @@ zero, with a control that breaks the rule on purpose.
 - *Why:* a slow program, disk or decoder has half a second, then four more, before anything could be heard.
 - *Keeps open:* heavy or foreign processing. A plug-in could run in a process of its own and still be in time.
 
+## From one track to the next
+
+The mixer does not play a track but a **reel**: the tracks one behind the other as one signal at the stream's rate. The
+host names what follows (`next`, after which track, as many as it likes), the engine opens it 30 s before it is due, and
+the reel joins it. Built `[~]`.
+
+| Join | What happens |
+| --- | --- |
+| **Gapless**, the default | the first frame of the next track follows the last one of this track. At the stream's own rate the numbers of both files come out untouched |
+| **Gapless at another rate** | one track ends between two frames of the stream, and the next begins there and not at the next whole frame. The filters of both ring over the cut and are added, so two halves of a song are the uncut song |
+| **Two tracks of unlike rates** | each goes through its own filter, both ring over the cut and are added. Up to 20 kHz that is the uncut song, above it a trace of the cut stays. The next track begins on the stream's nearest frame, so a track of the stream's own rate keeps its numbers; when the two belong together it begins exactly between two frames |
+| **Crossfade**, up to 12 s | the last seconds of one and the first of the next together, at equal power. Never more than half of either. From its middle on the next track is the one the state names |
+| **Fade** | the track fades out in its last seconds, the next begins as it was made |
+| **Two tracks that belong together** (the host says so, for an album in its order) | gapless, whatever is set |
+
+- **A stream that must change** (used alone, another rate) cannot be joined: the track is heard to its end, the output
+  opened again, and the next begins with its first frame.
+- **The next track is not there in time, or breaks:** the track plays to its end as if nothing followed, the next one
+  starts as soon as it can. A track that cannot be opened is told and left out.
+- **Anything may change at any time.** The sound is mixed half a second ahead, a join included. When the user picks
+  another next track or another gain, the reel goes back to the present and is mixed again; old and new fade over each
+  other in 30 ms at the same place of the song. So each deck keeps the last two seconds it has given away.
+- *Keeps open:* a fade when the user skips by hand, leaving out the silence at songs' ends, a cue sheet's tracks as
+  ranges of one file.
+
 ## 7. Commands and state
 
 - **One queue of commands,** each a flat record of named plain values with a number that only rises. Inside the process
   it is a Python dict, over the pipe the host sends the same dict as JSON. There is no second way in.
 - **First commands:** track, next, play, pause, stop, seek, volume, mute, sound (the whole equalizer, ReplayGain and
-  fade setup as one record), output, ring on or off, close.
+  fade setup as one record), output, ring on or off, close. `next` names the track it follows, so one that comes too
+  late changes nothing, and `track` with the number of a next one jumps to it with what is unpacked already.
 - **One state record, whole and numbered; the newest wins.** It holds the current and next track, the clock record, the
   segments, volume and mute, whether the sound is the file's own, the output with asked and given format, the gaps of a
   [damaged file](#damage-inside-a-song), and the counters.
@@ -412,7 +464,7 @@ The user has one of two wishes: "follow the system" or "this device".
 | A file cannot be opened, is cut off, or gives nothing for five seconds | this track ends with its reason, what was good is played, the next one follows. No join is lost |
 | A decoder or disk is too slow | counted in frames. The last 10 ms fade out, the track waits and goes on where it stopped, nothing is skipped |
 | The render thread came too late for the device | counted apart, because the cause is another one. Nothing is skipped, and the clock finds back to the ear |
-| No device | paused, place kept, state says which |
+| No device, or the system's sound service is stopped | paused, place kept. The state says which of the two before anybody presses Play |
 | The core refuses its input | a reason in the results. Never an exception on an audio thread |
 | The media host dies | it is started once more, paused, with the saved queue. A second death within a minute stays down and is shown |
 
@@ -458,14 +510,33 @@ The user has one of two wishes: "follow the system" or "this device".
   may be used alone. Without it the core refuses before it asks a device anything. With it the volume is held that far
   down, a guard behind everything cuts off whatever is louder all the same (-40 dBFS at most, also if every number above
   it were wrong), the sound starts from silence, and when the agreed seconds have been played it is over, for this
-  engine for good. No test, tool or script of ours contains one, and `tests/test_smp_no_sound_here.py` looks. Only the
-  finished player's own process will open a device without it.
+  engine for good. No test, tool or script of ours contains one, and `tests/test_smp_no_sound_here.py` looks.
+- **The finished player's road** (designed, not built). There the listener's press on Play is the consent, at their own
+  volume. Our guard is not loosened for it, because the road is not in the module our runs load: it is one source file
+  more, which only the build of the player's package compiles in, with a CMake switch of its own, and the module that
+  has it carries another name and lies in that package alone. Whatever a test, a tool, a script or a checkout can load
+  knows the consent record and nothing else. In the package's module the road opens at one moment: the media host
+  hands on a play command marked as the listener's own press. A start, a restored queue, a restart after a crash and
+  anything that comes from elsewhere carry no mark and come up paused, and until the first press the core reads the
+  names of the devices and opens none. From then on the next track, a pause and another device need no new press. A
+  consent's ceiling is not there, the listener's volume is, and every sound still begins out of silence. When we run
+  the packaged player ourselves, for a smoke test or a picture, its start argument gives it the memory output, and
+  what we want to hear of it goes through a consent as today. The policy test then holds three more rules, each with
+  its control: only the package's build names the switch, only the package contains the module of that name, and no
+  test or tool sends a press. *Not chosen:* a second kind of consent in the same module, because every script could
+  write that one too and our guard would be a habit; and a look at who started the process, because that can be
+  imitated and fails for honest users.
 - **On GitHub's own Linux machines the whole player also plays on a real sound server that leads nowhere** (the lead, 23
   Dec): a program of its own (`native/audio/tests/null_sink`) that only the workflow builds. It starts a PulseAudio
   server in a folder of its own whose only sink is a null sink, speaks to that one, asks before every stream whether it
   is still the only one, and compares what arrives number by number: a whole song, a pause in which the server is let
   go, and a server that dies and comes back. It refuses every place that is not a GitHub
   machine, and WSL by three signs. The same policy test holds each of these rules, with a control for each.
+- **On GitHub's own Windows machines the module is asked for the list of devices** (the lead, 23 Dec), by a program of
+  its own (`native/audio/tests/listing`) under the same conditions: a switch only the workflow sets, and a refusal of
+  every computer that no workflow has started, that is not GitHub's, or that is no virtual machine. It has no consent,
+  so nothing could be opened, and it asks only what Windows has written down. Those machines have no device, and it
+  stops their sound service and starts it again: both are an empty list with its reason, never a failure.
 - *Keeps open:* PipeWire directly, ASIO, network speakers: each is one more output with a clock of its own.
 
 ## 12. Proof and licences
@@ -541,7 +612,8 @@ hold, so no other player can sound better at this point. The same sound gives th
 pieces.
 
 **What it costs** in share of one processor core, in stereo, the worst of three runs on GitHub's Windows and Linux
-machines; more channels take as much more. A song at the output's own rate costs nothing here, because the resampler does not run.
+machines; more channels take as much more. A song at the output's own rate costs nothing here, because the resampler
+does not run.
 
 | From, to | Share |
 | --- | --- |
@@ -592,7 +664,7 @@ a consent that names it.
 
 | Run | About | What it shows |
 | --- | --- | --- |
-| Windows, the list of devices | a second, opens nothing | names, default, format, headphones or not. Windows' file has compiled and has never run |
+| Windows, the list of devices | a second, opens nothing | names, default, headphones or not. The same code runs on GitHub's Windows machine, which has no device to name |
 | Windows, shared | a minute | the first stream; delay and drift that are measured against those that are told |
 | Windows, what happens to a device | three minutes, with the operator's hands | another default, unplugged, pulled out, plugged in again, another format in Windows' settings |
 | Windows, shared, long | 30 minutes | no gap while the machine works, and the clock still at the ear |

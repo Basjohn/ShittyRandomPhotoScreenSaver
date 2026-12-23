@@ -521,6 +521,45 @@ TEST(an_unplugged_device_pauses_the_song_where_it_was_heard_last)
     }
 }
 
+TEST(a_computer_without_a_device_says_why_and_takes_the_first_that_comes)
+{
+    const Sound song = makeLoud(48000, 2, 16, 3 * kSecond);
+    std::string said[2];
+    for (const bool off : { false, true }) {
+        const Case at(off ? "its sound service is stopped" : "it has no device");
+        DevicePlayer player(computer());
+        const auto change = [&](bool there) {
+            if (off) {
+                player.world->serve(there);
+            } else {
+                for (const char *id : { "a", "b" })
+                    player.world->plug(id, there);
+                player.world->prefer(there ? "a" : "");
+            }
+            player.run(5);
+        };
+        change(false);
+        State state = player.state();
+        CHECK(state.output.devices.empty() && !state.output.ready && state.output.trouble.failed()); // told before anybody plays
+        said[off] = state.output.trouble.text;
+        player.track(makeWav(song), 1);
+        player.send(Kind::Play);
+        player.run(20);
+        state = player.state();
+        CHECK(state.phase == Phase::Paused && failedWithReason(state));
+        CHECK_SAME(state.results.back().reason.text, said[off]);
+        CHECK_SAME(state.output.trouble.text, said[off]);
+        change(true);
+        state = player.state();
+        CHECK(state.output.devices.size() == 2 && state.output.ready && !state.output.trouble.failed());
+        player.send(Kind::Play);
+        player.run(400);
+        CHECK(player.state().phase == Phase::Ended);
+        player.clean();
+    }
+    CHECK(said[0] != said[1]); // the user has to do something else
+}
+
 TEST(headphones_pulled_out_of_a_device_that_stays_pause_the_song)
 {
     // Many computers have one device for the headphones and the loudspeakers, and the system changes over by itself.

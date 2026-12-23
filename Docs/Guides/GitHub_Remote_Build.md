@@ -403,6 +403,8 @@ python tools/github_remote_build.py run --target audio_module --target audio_mod
 - **Every build runs the core's own tests** (`native/audio/tests`), on both systems. Linux then runs them again under a
   memory checker with many more broken files, and takes the code of every control out in turn
   (`native/audio/controls.json`): the named test must fail. No output device is opened anywhere.
+- **On Windows the module is also asked for the list of sound devices** (`native/audio/tests/listing`): a program of
+  its own that only this workflow builds, that opens nothing and refuses every computer but GitHub's own machines.
 - **On Linux the player also plays on a sound server that leads nowhere** (`native/audio/tests/null_sink`): a program
   of its own with a CMake switch only the workflow sets. It refuses every machine but GitHub's, and
   `tests/test_smp_no_sound_here.py` holds it to that. PulseAudio comes from Ubuntu's packages, for this step and for
@@ -423,8 +425,8 @@ python tools/github_remote_build.py run --target audio_module --target audio_mod
   Windows' own kernel, COM and `avrt.dll` and `python3.dll`, or beyond glibc 2.35, libstdc++ and libgcc.
 - **It lands in** `release/audio_module/` and `release/linux/audio_module/`, with its licence texts and its manifest.
   Reports are `build_evidence/<target>_build_<token>.log` and `<target>_{check,tests,judge}_<token>.json`, on Linux also
-  `_null_sink_`, `_tests_checked_` and `_controls_`. A failed run places no module and keeps the same reports in its
-  artifact `srpss-<target>-failure-logs`.
+  `_null_sink_`, `_tests_checked_` and `_controls_`, Windows also `_listing_`. A failed run places no module and keeps
+  the same reports in its artifact `srpss-<target>-failure-logs`.
 - **A Screensaver or Dashboard that contains the player is refused,** twice: from Nuitka's report
   (`frozen_build_audit.refuse_player`, both Windows products and the Linux Dashboard) and by name on disk
   (`build_layout.ps1`, both Dashboards).

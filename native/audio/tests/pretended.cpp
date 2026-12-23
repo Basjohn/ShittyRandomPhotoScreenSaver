@@ -144,19 +144,19 @@ public:
     explicit PretendedDevices(std::shared_ptr<World> world) : world_(std::move(world)) { }
 
     bool real() const override { return world_->real; }
-    std::vector<Endpoint> list() override
+    Answer list(std::vector<Endpoint> &all) override
     {
         std::lock_guard lock(world_->mutex_);
-        std::vector<Endpoint> all;
+        all.clear();
         for (const auto &[id, unit] : world_->units)
-            if (unit.there)
+            if (unit.there && !world_->off)
                 all.push_back({ id, unit.name });
-        return all;
+        return world_->off ? Answer::Off : Answer::Done;
     }
     std::string standard() override
     {
         std::lock_guard lock(world_->mutex_);
-        return world_->standard;
+        return world_->off ? std::string() : world_->standard;
     }
     bool present(const std::string &device) override
     {
@@ -240,7 +240,7 @@ private:
     Unit *there(const std::string &device)
     {
         const auto found = world_->units.find(device);
-        return found != world_->units.end() && found->second.there ? &found->second : nullptr;
+        return found != world_->units.end() && found->second.there && !world_->off ? &found->second : nullptr;
     }
 
     const std::shared_ptr<World> world_;
@@ -298,6 +298,15 @@ void World::prefer(const std::string &id)
 {
     std::lock_guard lock(mutex_);
     standard = id;
+    shake();
+}
+
+void World::serve(bool on)
+{
+    std::lock_guard lock(mutex_);
+    off = !on;
+    if (off && stream_)
+        stream_->end();
     shake();
 }
 

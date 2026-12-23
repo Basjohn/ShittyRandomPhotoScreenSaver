@@ -12,6 +12,7 @@ endif()
 set(SRPSS_AUDIO_LIBRARIES "" CACHE PATH "The folder libraries.py has filled")
 option(SRPSS_AUDIO_MEMORY_CHECKED "Tests only, stopping at the first bad memory access (gcc)" OFF)
 option(SRPSS_AUDIO_NULL_SINK "The null-sink program as well. For the workflow on GitHub's own Linux machines only" OFF)
+option(SRPSS_AUDIO_LISTING "The listing program as well. For the workflow on GitHub's own Windows machines only" OFF)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -144,6 +145,7 @@ add_executable(srpss_audio_tests
     tests/file_test.cpp
     tests/flac_test.cpp
     tests/harness.cpp
+    tests/listing/guard_test.cpp
     tests/main.cpp
     tests/mp3_test.cpp
     tests/null_sink/guard_test.cpp
@@ -170,6 +172,21 @@ if(SRPSS_AUDIO_NULL_SINK)
         tests/unpack.cpp)
     target_compile_options(srpss_audio_null_sink PRIVATE ${_options})
     target_link_libraries(srpss_audio_null_sink PRIVATE srpss_audio pulse-simple pulse ${CMAKE_DL_LIBS})
+endif()
+
+# What the module says about Windows' sound devices, none of which it opens. It refuses to run anywhere but on GitHub's own
+# Windows machines (tests/listing/guard.h), and here it is not even built anywhere else.
+if(SRPSS_AUDIO_LISTING)
+    if(NOT "$ENV{GITHUB_ACTIONS}" STREQUAL "true" OR NOT WIN32)
+        message(FATAL_ERROR "The listing program is built by the workflow only")
+    endif()
+    add_executable(srpss_audio_listing
+        src/device/wasapi.cpp
+        tests/harness.cpp
+        tests/listing/main.cpp
+        tests/unpack.cpp)
+    target_compile_options(srpss_audio_listing PRIVATE ${_options})
+    target_link_libraries(srpss_audio_listing PRIVATE srpss_audio advapi32 avrt ole32)
 endif()
 
 # Opus' own conformance tool, for the second judge (judge.py).

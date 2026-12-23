@@ -14,6 +14,7 @@
 #include <mmdeviceapi.h>
 #include <propsys.h>
 
+#include <algorithm>
 #include <atomic>
 #include <bit>
 #include <chrono>
@@ -95,6 +96,13 @@ Answer answerTo(HRESULT result)
     case AUDCLNT_E_SERVICE_NOT_RUNNING: return Answer::Changed;
     default: return SUCCEEDED(result) ? Answer::Done : Answer::Failed;
     }
+}
+
+// Windows' sound service is stopped, or its other half that knows the devices: whoever asks reaches nobody.
+bool isOff(HRESULT result)
+{
+    return result == AUDCLNT_E_SERVICE_NOT_RUNNING || result == HRESULT_FROM_WIN32(ERROR_SERVICE_NOT_ACTIVE)
+        || result == HRESULT_FROM_WIN32(RPC_S_SERVER_UNAVAILABLE) || result == HRESULT_FROM_WIN32(EPT_S_NOT_REGISTERED);
 }
 
 WAVEFORMATEXTENSIBLE described(const Setup &setup)
@@ -314,19 +322,24 @@ public:
 
     bool real() const override { return true; }
 
-    std::vector<Endpoint> list() override
+    Answer list(std::vector<Endpoint> &all) override
     {
-        std::vector<Endpoint> all;
-        const auto found = got<IMMDeviceCollection>([this](IMMDeviceCollection **to) {
-            return ready() ? system_->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, to) : E_FAIL;
-        });
+        all.clear();
+        HRESULT result = S_OK;
+        const auto found = got<IMMDeviceCollection>(
+            [this](IMMDeviceCollection **to) {
+                return ready() ? system_->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, to) : E_FAIL;
+            },
+            &result);
         UINT count = 0;
-        if (!found || FAILED(found->GetCount(&count)))
-            return all;
+        if (found)
+            result = found->GetCount(&count);
+        if (FAILED(result))
+            return isOff(result) ? Answer::Off : Answer::Failed;
         for (UINT i = 0; i < count; ++i)
             if (const auto device = got<IMMDevice>([&](IMMDevice **to) { return found->Item(i, to); }))
                 all.push_back({ idOf(device.get()), nameOf(device.get()) });
-        return all;
+        return Answer::Done;
     }
 
     std::string standard() override
