@@ -1,0 +1,229 @@
+#include "render.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+
+#include "../base/watch.h"
+
+namespace srpss_audio {
+
+namespace {
+
+constexpr int64_t kFadeMs = 30;     // around play and pause
+constexpr int64_t kIdleSeconds = 3; // of standing before the output may be let go
+
+} // namespace
+
+Render::Render(Output &output, Bell &mixer, Bell &control)
+    : output_(output), mixer_(mixer), control_(control), thread_([this] { run(); })
+{
+}
+
+void Render::end()
+{
+    if (!thread_.joinable())
+        return;
+    quit_.store(true);
+    output_.wake();
+    bell_.ring();
+    thread_.join();
+}
+
+void Render::clear()
+{
+    playing_ = coming_ = nullptr;
+    fade_ = {};
+    position_.store(0);
+    clock_.write({ stream_, format_.rate, 0, 0, 0, {} });
+}
+
+void Render::start(const Format &given, uint32_t stream)
+{
+    format_ = given;
+    stream_ = stream;
+    work_.assign(size_t(kMost) * given.channels, 0.0);
+    bytes_.assign(size_t(kMost) * given.frameBytes(), 0);
+    delivered_ = stood_ = 0;
+    standing_ = true;
+    idle_.store(false);
+    asked_.fetch_add(1);
+    streaming_.store(true);
+    bell_.ring();
+}
+
+void Render::want(Want wish)
+{
+    if (want_.exchange(wish) == wish || wish != Want::Halt)
+        return; // the next period sees it
+    asked_.fetch_add(1);
+    output_.wake();
+}
+
+void Render::run()
+{
+    watch::onRenderThread = true;
+    for (uint32_t heard = bell_.now();; heard = bell_.wait(heard)) {
+        while (streaming_.load() && !quit_.load())
+            period();
+        if (quit_.load())
+            break;
+    }
+    watch::onRenderThread = false; // what the system still frees when a thread ends is none of ours
+}
+
+void Render::refuse(Take *take)
+{
+    take->fate.store(Take::Fate::Refused); // from here on the mixer may free it
+    mixer_.ring();
+}
+
+void Render::claim(int64_t position)
+{
+    Take *take = offered_.exchange(nullptr);
+    if (!take)
+        return;
+    if (take->begins < position || (take->after && take->after != playing_)) {
+        refuse(take);
+        return;
+    }
+    if (coming_)
+        refuse(coming_);
+    coming_ = take;
+}
+
+void Render::begin(Take *take, int64_t position)
+{
+    if (playing_)
+        playing_->fate.store(Take::Fate::Over);
+    playing_ = take;
+    take->fate.store(Take::Fate::Playing);
+    if (take->fresh && standing_)
+        fade_ = { fade_.to, fade_.to, position, 0 };
+}
+
+void Render::aim(double level, int64_t position)
+{
+    if (fade_.to == level)
+        return;
+    // Nothing is heard while it stands, so there is nothing to fade out. A track's very first frame is never faded in.
+    const Take *next = coming_ && coming_->begins == position ? coming_ : playing_;
+    const bool untouched = next && next->fresh && next->begins == position;
+    const double from = standing_ && (level == 0.0 || untouched) ? level : fade_.level(position);
+    const double full = double(kFadeMs * format_.rate / 1000);
+    fade_ = { from, level, position, int64_t(std::lround(std::abs(level - from) * full)) };
+}
+
+void Render::period()
+{
+    const uint32_t asked = asked_.load();
+    if (want_.load() == Want::Halt && standing_) {
+        still_.store(true);
+        answered_.store(asked);
+        streaming_.store(false);
+        control_.ring();
+        return;
+    }
+    answered_.store(asked);
+    const uint32_t count = std::min(output_.wait(), kMost);
+    if (count == 0)
+        return;
+    periods_.fetch_add(1, std::memory_order_relaxed);
+
+    const int64_t first = position_.load();
+    int64_t position = first;
+    claim(position);
+    aim(want_.load() == Want::Play ? 1.0 : 0.0, position);
+
+    uint32_t done = 0;
+    bool late = false;
+    while (done < count) {
+        if (coming_ && coming_->begins == position && !(coming_->after && position >= silentFrom())) {
+            begin(coming_, position);
+            coming_ = nullptr;
+        }
+        const int64_t end = stop(playing_);
+        if (position >= end) {
+            // It stands. A take that fades over from the sound before would bring that sound back when it goes on: the
+            // mixer makes another, from silence.
+            if (coming_)
+                refuse(coming_);
+            coming_ = nullptr;
+            break;
+        }
+        const int64_t ready = playing_->released.load() - position;
+        if (ready <= 0) {
+            late = true;
+            late_.fetch_add(count - done);
+            break;
+        }
+        int64_t n = std::min({ int64_t(count - done), end - position, ready, playing_->run(position) });
+        if (coming_)
+            n = std::min(n, coming_->begins - position);
+        const double *from = playing_->at(position);
+        double *to = work_.data() + size_t(done) * format_.channels;
+        if (position >= fade_.begins + fade_.frames && fade_.to == 1.0) {
+            std::memcpy(to, from, size_t(n) * format_.channels * sizeof(double));
+        } else {
+            for (int64_t i = 0; i < n; ++i) {
+                const double level = fade_.level(position + i);
+                for (uint32_t c = 0; c < format_.channels; ++c)
+                    *to++ = *from++ * level;
+            }
+        }
+        position += n;
+        done += uint32_t(n);
+        standing_ = false;
+    }
+    standing_ = done < count && !late;
+    std::fill(work_.begin() + ptrdiff_t(size_t(done) * format_.channels),
+              work_.begin() + ptrdiff_t(size_t(count) * format_.channels), 0.0);
+    convert(count);
+
+    clock_.write({ stream_, format_.rate, first, output_.heardAt(delivered_), stop(coming_ ? coming_ : playing_), fade_ });
+    delivered_ += count;
+    position_.store(position);
+    still_.store(standing_);
+    stood_ = standing_ ? stood_ + count - done : 0;
+    if (const bool idle = stood_ >= kIdleSeconds * format_.rate; idle != idle_.load()) {
+        idle_.store(idle);
+        control_.ring();
+    }
+    if (playing_ && position == playing_->ends.load() && over_.load() != playing_->number) {
+        over_.store(playing_->number);
+        control_.ring();
+    }
+    mixer_.ring();
+    output_.give(bytes_.data(), count); // the last thing: whoever waited for these frames finds everything above done
+}
+
+// From the mixer's numbers to the output's. A number that came from a file of this depth goes back to exactly itself.
+void Render::convert(uint32_t frames)
+{
+    const size_t count = size_t(frames) * format_.channels;
+    const double *from = work_.data();
+    if (format_.type == SampleType::F64) {
+        std::memcpy(bytes_.data(), from, count * sizeof(double));
+    } else if (format_.type == SampleType::F32) {
+        auto *to = reinterpret_cast<float *>(bytes_.data());
+        for (size_t i = 0; i < count; ++i)
+            to[i] = float(from[i]);
+    } else {
+        const uint32_t stored = sampleBytes(format_.type) * 8, unused = stored - format_.bits;
+        const double scale = std::ldexp(1.0, int(format_.bits) - 1);
+        const auto whole = [scale, unused](double sample) {
+            return int32_t(uint32_t(int32_t(std::nearbyint(std::clamp(sample * scale, -scale, scale - 1.0)))) << unused);
+        };
+        if (format_.type == SampleType::S16) {
+            auto *to = reinterpret_cast<int16_t *>(bytes_.data());
+            for (size_t i = 0; i < count; ++i)
+                to[i] = int16_t(whole(from[i]));
+        } else {
+            auto *to = reinterpret_cast<int32_t *>(bytes_.data());
+            for (size_t i = 0; i < count; ++i)
+                to[i] = whole(from[i]);
+        }
+    }
+}
+
+} // namespace srpss_audio

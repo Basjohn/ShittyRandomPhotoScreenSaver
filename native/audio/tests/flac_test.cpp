@@ -1,0 +1,382 @@
+// FLAC against its own encoder: every depth, channel count and frame size, and streams the encoder does not write.
+#include <FLAC/metadata.h>
+#include <FLAC/stream_encoder.h>
+
+#include "../src/containers/flac_header.h"
+#include "ogg.h"
+#include "support.h"
+
+using namespace srpss_audio;
+using namespace test;
+
+namespace {
+
+struct FlacOptions {
+    uint32_t level = 5, blockSize = 0;
+    int64_t seekEvery = 0;       // frames between seek points, 0: no table
+    bool lengthUnknown = false;  // as a program writes that streams into a pipe
+    uint32_t layout = 0;         // named in a comment
+};
+
+struct Sink {
+    Bytes data;
+    size_t at = 0;
+    bool fixed = false; // cannot go back
+};
+
+FLAC__StreamEncoderWriteStatus onWrite(const FLAC__StreamEncoder *, const FLAC__byte bytes[], size_t n, uint32_t, uint32_t,
+                                       void *self)
+{
+    auto *sink = static_cast<Sink *>(self);
+    if (sink->at + n > sink->data.size())
+        sink->data.resize(sink->at + n);
+    std::memcpy(sink->data.data() + sink->at, bytes, n);
+    sink->at += n;
+    return FLAC__STREAM_ENCODER_WRITE_STATUS_OK;
+}
+
+FLAC__StreamEncoderSeekStatus onSeek(const FLAC__StreamEncoder *, FLAC__uint64 at, void *self)
+{
+    auto *sink = static_cast<Sink *>(self);
+    if (sink->fixed)
+        return FLAC__STREAM_ENCODER_SEEK_STATUS_UNSUPPORTED;
+    sink->at = size_t(at);
+    return FLAC__STREAM_ENCODER_SEEK_STATUS_OK;
+}
+
+FLAC__StreamEncoderTellStatus onTell(const FLAC__StreamEncoder *, FLAC__uint64 *at, void *self)
+{
+    auto *sink = static_cast<Sink *>(self);
+    if (sink->fixed)
+        return FLAC__STREAM_ENCODER_TELL_STATUS_UNSUPPORTED;
+    *at = sink->at;
+    return FLAC__STREAM_ENCODER_TELL_STATUS_OK;
+}
+
+Bytes encode(const Sound &sound, const FlacOptions &options = {})
+{
+    const std::unique_ptr<FLAC__StreamEncoder, void (*)(FLAC__StreamEncoder *)> encoder(FLAC__stream_encoder_new(),
+                                                                                        FLAC__stream_encoder_delete);
+    FLAC__stream_encoder_set_streamable_subset(encoder.get(), false);
+    FLAC__stream_encoder_set_channels(encoder.get(), sound.channels);
+    FLAC__stream_encoder_set_bits_per_sample(encoder.get(), sound.bits);
+    FLAC__stream_encoder_set_sample_rate(encoder.get(), sound.rate);
+    FLAC__stream_encoder_set_compression_level(encoder.get(), options.level);
+    if (options.blockSize)
+        FLAC__stream_encoder_set_blocksize(encoder.get(), options.blockSize);
+    if (!options.lengthUnknown)
+        FLAC__stream_encoder_set_total_samples_estimate(encoder.get(), FLAC__uint64(sound.frames()));
+
+    std::vector<FLAC__StreamMetadata *> blocks;
+    if (options.seekEvery) {
+        blocks.push_back(FLAC__metadata_object_new(FLAC__METADATA_TYPE_SEEKTABLE));
+        FLAC__metadata_object_seektable_template_append_spaced_points_by_samples(blocks.back(), uint32_t(options.seekEvery),
+                                                                                 FLAC__uint64(sound.frames()));
+        FLAC__metadata_object_seektable_template_append_placeholders(blocks.back(), 3);
+        FLAC__metadata_object_seektable_template_sort(blocks.back(), true);
+    }
+    if (options.layout) {
+        blocks.push_back(FLAC__metadata_object_new(FLAC__METADATA_TYPE_VORBIS_COMMENT));
+        const std::string mask = "0x" + std::to_string(options.layout); // digits below ten only, so both readings agree
+        const std::pair<std::string, std::string> comments[]
+            = { { "TITLE", "a title" }, { "WAVEFORMATEXTENSIBLE_CHANNEL_MASK", mask } };
+        for (const auto &[name, value] : comments) {
+            FLAC__StreamMetadata_VorbisComment_Entry entry;
+            CHECK(FLAC__metadata_object_vorbiscomment_entry_from_name_value_pair(&entry, name.c_str(), value.c_str()));
+            CHECK(FLAC__metadata_object_vorbiscomment_append_comment(blocks.back(), entry, false));
+        }
+    }
+    if (!blocks.empty())
+        CHECK(FLAC__stream_encoder_set_metadata(encoder.get(), blocks.data(), uint32_t(blocks.size())));
+
+    Sink sink;
+    sink.fixed = options.lengthUnknown;
+    CHECK(FLAC__stream_encoder_init_stream(encoder.get(), onWrite, onSeek, onTell, nullptr, &sink)
+          == FLAC__STREAM_ENCODER_INIT_STATUS_OK);
+    CHECK(FLAC__stream_encoder_process_interleaved(encoder.get(), sound.samples.data(), uint32_t(sound.frames())));
+    CHECK(FLAC__stream_encoder_finish(encoder.get()));
+    for (FLAC__StreamMetadata *block : blocks)
+        FLAC__metadata_object_delete(block);
+    return sink.data;
+}
+
+// Where the metadata block of this kind begins; without one, where the frames begin.
+size_t blockAt(const Bytes &file, int kind)
+{
+    size_t at = 4;
+    for (bool last = false; !last;) {
+        if ((file[at] & 0x7F) == kind)
+            return at + 4;
+        last = (file[at] & 0x80) != 0;
+        at += 4 + be24(file.data() + at + 1);
+    }
+    return at;
+}
+
+size_t firstFrame(const Bytes &file) { return blockAt(file, 0x7F); }
+
+struct Piece {
+    FlacFrame head;
+    Bytes data;
+};
+
+// A file's frames, found by the real container.
+std::vector<Piece> framesOf(const Bytes &file)
+{
+    MemoryReader reader(file);
+    Contents contents;
+    const auto container = makeFlacFile(reader, 0);
+    CHECK(!container->open(contents).failed());
+    std::vector<Piece> pieces;
+    Packet packet;
+    Reason reason;
+    while (container->next(packet, reason) == Step::Packet) {
+        Piece piece { {}, packet.data };
+        CHECK(readFlacFrame(piece.data.data(), piece.data.size(), readFlacInfo(contents.setup.data()), piece.head));
+        pieces.push_back(piece);
+    }
+    CHECK(!reason.failed());
+    return pieces;
+}
+
+// The same frame with its place written another way, checksums made anew.
+Bytes renumbered(const Piece &piece, uint64_t number, bool variable)
+{
+    Writer number8;
+    if (number < 0x80) {
+        number8.le(number, 1);
+    } else {
+        int more = 1;
+        while (more < 6 && number >> (6 * more + 6 - more))
+            ++more;
+        number8.le(((0xFF80u >> more) & 0xFF) | (number >> (6 * more)), 1);
+        for (int i = more - 1; i >= 0; --i)
+            number8.le(0x80 | ((number >> (6 * i)) & 0x3F), 1);
+    }
+    size_t rest = 5; // behind the old number
+    while ((piece.data[rest] & 0xC0) == 0x80 && (piece.data[4] & 0x80))
+        ++rest;
+    Writer out;
+    out.le(0xFF, 1).le(variable ? 0xF9 : 0xF8, 1).le(piece.data[2], 1).le(piece.data[3], 1).bytes(number8.data);
+    out.bytes(Bytes(piece.data.begin() + ptrdiff_t(rest), piece.data.begin() + ptrdiff_t(piece.head.bytes) - 1));
+    out.le(crc8(0, out.data.data(), out.data.size()), 1);
+    out.bytes(Bytes(piece.data.begin() + ptrdiff_t(piece.head.bytes), piece.data.end() - 2));
+    out.be(crc16(0, out.data.data(), out.data.size()), 2);
+    return out.data;
+}
+
+std::vector<Mark> frameMarks(const Bytes &file)
+{
+    std::vector<Mark> marks { { firstFrame(file), 0 } };
+    for (const Piece &piece : framesOf(file))
+        marks.push_back({ marks.back().at + piece.data.size(), marks.back().frame + piece.head.samples });
+    CHECK_SAME(marks.back().at, file.size());
+    return marks;
+}
+
+} // namespace
+
+Bytes test::makeFlac(const Sound &sound, std::vector<Mark> &marks)
+{
+    const Bytes file = encode(sound);
+    marks = frameMarks(file);
+    return file;
+}
+
+TEST(flac_every_depth_and_channel_count_gives_every_sample_and_every_jump)
+{
+    for (const uint32_t bits : { 8u, 12u, 16u, 20u, 24u, 32u })
+        for (const uint32_t channels : { 1u, 2u, 3u, 6u, 8u }) {
+            const Case at(std::to_string(bits) + " bit, " + std::to_string(channels) + " channels");
+            const Sound sound = makeSound(bits == 24 ? 96000 : 44100, channels, bits, 50000);
+            proveExact(encode(sound), sound.format(), sound.stored());
+        }
+}
+
+TEST(flac_every_frame_size_and_level)
+{
+    const Sound sound = makeSound(48000, 2, 16, 70000);
+    for (const uint32_t size : { 16u, 192u, 576u, 1000u, 1152u, 4096u, 4608u, 65535u })
+        for (const uint32_t level : { 0u, 8u }) {
+            const Case at("frames of " + std::to_string(size) + ", level " + std::to_string(level));
+            proveExact(encode(sound, { .level = level, .blockSize = size }), sound.format(), sound.stored());
+        }
+}
+
+TEST(flac_seek_tables_help_and_wrong_ones_do_not_mislead)
+{
+    const Sound sound = makeSound(44100, 2, 16, 400000);
+    Bytes file = encode(sound, { .seekEvery = 20000 });
+    proveExact(file, sound.format(), sound.stored());
+    // The table's offsets moved by a little and by a lot.
+    const size_t table = blockAt(file, 3);
+    CHECK(table < firstFrame(file));
+    std::vector<int64_t> moved;
+    for (const size_t point : { size_t(3), size_t(7), size_t(11), size_t(5), size_t(9) }) {
+        uint8_t *const entry = file.data() + table + point * 18;
+        const uint64_t offset = be64(entry + 8) + (point % 4 == 3 ? 3000 : uint64_t(1) << 62);
+        for (int i = 0; i < 8; ++i)
+            entry[8 + i] = uint8_t(offset >> (56 - 8 * i));
+        moved.push_back(int64_t(be64(entry)));
+    }
+    proveJumps(file, sound.stored());
+    // Right behind such a point its frame is the wanted one, and must not be missed.
+    Reason reason;
+    const auto track = openTrack(file, reason);
+    CHECK(track != nullptr);
+    for (const int64_t frame : moved) {
+        const Case at("jump behind the point of " + std::to_string(frame));
+        track->seek(frame + 5);
+        checkBytes(readOn(*track, 1, 9000), slice(sound.stored(), sound.format().frameBytes(), frame + 5, 9000),
+                   sound.format().frameBytes(), "after a jump");
+    }
+    CHECK(track->gaps().empty());
+}
+
+TEST(flac_without_a_length_is_played_to_its_end_and_learns_it)
+{
+    const Sound sound = makeSound(44100, 2, 24, 60000);
+    proveExact(encode(sound, { .lengthUnknown = true }), sound.format(), sound.stored(), false);
+}
+
+TEST(flac_without_a_length_between_foreign_tags)
+{
+    const Sound sound = makeSound(44100, 2, 16, 30000);
+    for (const bool unknown : { false, true }) {
+        Writer file;
+        file.text("ID3").be(0x0300, 2).be(0, 1).be(0x0104, 4).bytes(Bytes(132, 0xFF)); // seven bits a byte: 128 + 4
+        file.bytes(encode(sound, { .lengthUnknown = unknown }));
+        file.text("TAG").bytes(Bytes(125, 0xFF));
+        proveExact(file.data, sound.format(), sound.stored(), !unknown);
+    }
+}
+
+TEST(flac_speakers_named_in_a_comment)
+{
+    const Sound sound = makeSound(48000, 2, 16, 5000);
+    Format format = sound.format();
+    format.layout = 0x30; // the two at the back
+    proveExact(encode(sound, { .layout = 30 }), format, sound.stored());
+}
+
+TEST(flac_frames_of_changing_size_count_samples)
+{
+    // The first half in frames of 1152, the second in frames of 4096, joined into one stream that numbers its samples.
+    const Sound sound = makeSound(44100, 2, 16, 80 * 1152 + 30000);
+    Sound first = sound, second = sound;
+    first.samples.resize(80 * 1152 * 2);
+    second.samples.erase(second.samples.begin(), second.samples.begin() + 80 * 1152 * 2);
+    Bytes file = encode(second, { .blockSize = 4096 });
+    const std::vector<Piece> last = framesOf(file);
+    file.resize(firstFrame(file));
+    file[8] = 1152 >> 8, file[9] = 1152 & 0xFF; // the smallest frame, the largest stays 4096
+    const auto frames = uint64_t(sound.frames());
+    for (int i = 0; i < 4; ++i)
+        file[size_t(22 + i)] = uint8_t(frames >> (24 - 8 * i));
+    uint64_t place = 0;
+    for (const auto &pieces : { framesOf(encode(first, { .blockSize = 1152 })), last })
+        for (const Piece &piece : pieces) {
+            const Bytes frame = renumbered(piece, place, true);
+            file.insert(file.end(), frame.begin(), frame.end());
+            place += piece.head.samples;
+        }
+    CHECK_SAME(place, frames);
+    proveExact(file, sound.format(), sound.stored());
+}
+
+TEST(flac_a_frame_header_inside_the_sound_is_not_believed)
+{
+    // Loud noise is stored as it is, so the bytes of a perfect next header can stand in the middle of a frame.
+    Sound sound { 44100, 1, 16, {} };
+    Random random(5);
+    for (int i = 0; i < 4096 * 6; ++i)
+        sound.samples.push_back(int16_t(random.next()));
+    const std::vector<Piece> pieces = framesOf(encode(sound, { .blockSize = 4096 }));
+    for (size_t k = 0; k + 1 < pieces.size(); ++k)
+        for (const size_t place : { size_t(100), size_t(3000) }) {
+            const Bytes &next = pieces[k + 1].data;
+            for (size_t i = 0; i < 8; ++i)
+                sound.samples[k * 4096 + place + i] = int16_t(be16(next.data() + 2 * i));
+        }
+    const Bytes file = encode(sound, { .blockSize = 4096 });
+    size_t planted = 0; // the headers do stand there
+    for (size_t k = 0; k + 1 < pieces.size(); ++k) {
+        const Bytes &next = pieces[k + 1].data;
+        for (auto at = file.begin(); (at = std::search(at, file.end(), next.begin(), next.begin() + 6)) != file.end(); ++at)
+            ++planted;
+    }
+    CHECK(planted >= 3 * (pieces.size() - 1));
+    proveExact(file, sound.format(), sound.stored());
+}
+
+TEST(flac_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on)
+{
+    for (const uint32_t bits : { 16u, 24u }) {
+        const Case at(std::to_string(bits) + " bit");
+        const Sound sound = makeLoud(44100, 2, bits, 50000);
+        for (const bool unknown : { false, true }) {
+            const Bytes file = encode(sound, { .lengthUnknown = unknown });
+            proveGaps(file, sound.stored(), frameMarks(file), { .goneLast = !unknown });
+        }
+    }
+    const Sound longer = makeLoud(8000, 1, 16, 8000 * 13);
+    const Bytes file = encode(longer, { .blockSize = 1152 });
+    proveLimit(file, longer.stored(), frameMarks(file));
+}
+
+TEST(flac_cut_and_damaged_files_play_what_is_good_and_say_why_they_end)
+{
+    for (const uint32_t bits : { 16u, 24u }) {
+        const Sound sound = makeSound(44100, 2, bits, 60000);
+        const Bytes file = encode(sound);
+        proveCuts(file, sound.stored());
+        proveDamage(file, sound.stored(), firstFrame(file), 2 * 4096);
+        const Bytes open = encode(sound, { .lengthUnknown = true });
+        proveDamage(open, sound.stored(), firstFrame(open), 2 * 4096, {}, 20);
+        // The very last frame cannot be found any more, and the file does not say how long it should be.
+        const size_t last = framesOf(open).back().data.size();
+        Bytes broken = open;
+        broken[open.size() - last] ^= 0xFF;
+        Reason reason;
+        const auto track = openTrack(broken, reason);
+        CHECK(track != nullptr);
+        const Bytes got = readOn(*track);
+        CHECK(got.size() < sound.stored().size() && track->ending().failed());
+    }
+}
+
+TEST(flac_inside_ogg)
+{
+    for (const uint32_t bits : { 16u, 24u }) {
+        const Case at(std::to_string(bits) + " bit");
+        const Sound sound = makeSound(bits == 16 ? 44100 : 192000, bits == 16 ? 2 : 6, bits, 70000);
+        const Bytes plain = encode(sound);
+        Writer head;
+        head.le(0x7F, 1).text("FLAC").le(1, 1).le(0, 1).be(1, 2).text("fLaC").be(0x00000022, 4);
+        head.bytes(Bytes(plain.begin() + 8, plain.begin() + 8 + ptrdiff_t(kFlacInfoBytes)));
+        OggWriter ogg(3);
+        ogg.packet(head.data);
+        Bytes file = ogg.pages(true);
+        ogg.packet({ 0x84, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0 }); // empty comments, the last block
+        append(file, ogg.pages(true));
+        const std::vector<Piece> pieces = framesOf(plain);
+        int64_t place = 0;
+        for (size_t i = 0; i < pieces.size(); ++i) {
+            place += pieces[i].head.samples;
+            ogg.packet(pieces[i].data, place, i + 1 == pieces.size());
+            append(file, ogg.pages(true));
+        }
+        proveExact(file, sound.format(), sound.stored());
+        proveCuts(file, sound.stored(), 20);
+        const std::vector<Mark> marks = marksOf(file);
+        proveDamage(file, sound.stored(), 0, mostLost(marks), {}, 30);
+        proveGaps(file, sound.stored(), marks, { .goneFirst = false });
+    }
+}
+
+TEST(flac_broken_files_harm_nobody)
+{
+    const Sound sound = makeSound(44100, 2, 16, 12000);
+    survive(encode(sound, { .blockSize = 1152, .seekEvery = 2000 }), 14000);
+    survive(encode(makeSound(48000, 3, 24, 9000)), 10000);
+}

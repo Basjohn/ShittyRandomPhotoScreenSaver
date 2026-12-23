@@ -1,0 +1,120 @@
+#include "output.h"
+
+#include <algorithm>
+
+namespace srpss_audio {
+
+Reason MemoryOutput::open(const Format &wish, Format &given)
+{
+    std::lock_guard lock(mutex_);
+    begun_ = time();
+    passed_ = 0;
+    format_ = given = wish;
+    ++opened_;
+    return {};
+}
+
+void MemoryOutput::start()
+{
+    std::lock_guard lock(mutex_);
+    running_ = true;
+}
+
+void MemoryOutput::stop()
+{
+    std::lock_guard lock(mutex_);
+    running_ = false;
+    due_ = 0;
+    given_.notify_all();
+}
+
+void MemoryOutput::close() { }
+
+uint32_t MemoryOutput::wait()
+{
+    std::unique_lock lock(mutex_);
+    wanted_.wait(lock, [this] { return woken_ || (running_ && due_ > 0); });
+    woken_ = false;
+    return running_ ? std::min(due_, std::max(format_.rate / 100, 1u)) : 0;
+}
+
+void MemoryOutput::give(const void *frames, uint32_t count)
+{
+    std::lock_guard lock(mutex_);
+    const auto *from = static_cast<const uint8_t *>(frames);
+    bytes_.insert(bytes_.end(), from, from + size_t(count) * format_.frameBytes()); // advance() has made room
+    due_ -= std::min(due_, count);
+    if (due_ == 0)
+        given_.notify_all();
+}
+
+int64_t MemoryOutput::time() const
+{
+    return format_.rate ? begun_ + passed_ * 1000000000 / int64_t(format_.rate) : 0;
+}
+
+int64_t MemoryOutput::heardAt(int64_t stream)
+{
+    std::lock_guard lock(mutex_);
+    return begun_ + stream * 1000000000 / int64_t(format_.rate);
+}
+
+void MemoryOutput::wake()
+{
+    std::lock_guard lock(mutex_);
+    woken_ = true;
+    wanted_.notify_all();
+}
+
+void MemoryOutput::advance(uint32_t frames)
+{
+    std::unique_lock lock(mutex_);
+    passed_ += frames;
+    if (!running_)
+        return;
+    due_ += frames;
+    if (const size_t needed = bytes_.size() + size_t(due_) * format_.frameBytes(); needed > bytes_.capacity())
+        bytes_.reserve(std::max(needed, bytes_.capacity() * 2));
+    wanted_.notify_all();
+    given_.wait(lock, [this] { return due_ == 0; });
+}
+
+std::vector<uint8_t> MemoryOutput::taken()
+{
+    std::lock_guard lock(mutex_);
+    std::vector<uint8_t> bytes = bytes_;
+    bytes_.clear();
+    return bytes;
+}
+
+int64_t MemoryOutput::now()
+{
+    std::lock_guard lock(mutex_);
+    return time();
+}
+
+Format MemoryOutput::format()
+{
+    std::lock_guard lock(mutex_);
+    return format_;
+}
+
+uint32_t MemoryOutput::period()
+{
+    std::lock_guard lock(mutex_);
+    return std::max(format_.rate / 100, 1u);
+}
+
+bool MemoryOutput::running()
+{
+    std::lock_guard lock(mutex_);
+    return running_;
+}
+
+uint32_t MemoryOutput::opened()
+{
+    std::lock_guard lock(mutex_);
+    return opened_;
+}
+
+} // namespace srpss_audio

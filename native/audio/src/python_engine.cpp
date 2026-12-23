@@ -1,0 +1,254 @@
+// The engine as Python has it: commands in, one state out. It decides nothing. While the core waits, Python's lock is free,
+// and no thread of the core ever takes it.
+#include "python_engine.h"
+
+#include <exception>
+#include <memory>
+#include <new>
+#include <string>
+
+#include "engine/engine.h"
+#include "io/reader.h"
+
+namespace srpss_audio {
+
+namespace {
+
+// The one output there is so far keeps the sound in memory. One that opens a device will need its caller's consent.
+struct Player {
+    MemoryOutput output;
+    Engine engine { output };
+};
+
+struct EngineObject {
+    PyObject_HEAD
+    std::shared_ptr<Player> player; // null: closed
+};
+
+// Python's lock given back for as long as this lives.
+class Unlocked {
+public:
+    Unlocked() : state_(PyEval_SaveThread()) { }
+    ~Unlocked() { PyEval_RestoreThread(state_); }
+    Unlocked(const Unlocked &) = delete;
+    Unlocked &operator=(const Unlocked &) = delete;
+
+private:
+    PyThreadState *state_;
+};
+
+// Runs a method on the open engine. No C++ exception gets into Python's own code.
+template <typename Work>
+PyObject *with(PyObject *self, Work work)
+{
+    const std::shared_ptr<Player> player = reinterpret_cast<EngineObject *>(self)->player;
+    if (!player) {
+        PyErr_SetString(PyExc_RuntimeError, "this engine is closed");
+        return nullptr;
+    }
+    try {
+        return work(*player);
+    } catch (const std::exception &error) {
+        PyErr_SetString(PyExc_RuntimeError, error.what());
+        return nullptr;
+    }
+}
+
+PyObject *flag(bool value) { return PyBool_FromLong(value); }
+
+PyObject *formatOf(const Format &format)
+{
+    static constexpr const char *kTypes[] = { "s16", "s32", "f32", "f64" };
+    return Py_BuildValue("{s:I,s:I,s:I,s:s,s:I}", "rate", format.rate, "channels", format.channels, "layout", format.layout,
+                         "type", kTypes[size_t(format.type)], "bits", format.bits);
+}
+
+// A list of what `each` makes of every item.
+template <typename Items, typename Each>
+PyObject *listOf(const Items &items, Each each)
+{
+    PyObject *list = PyList_New(0);
+    for (const auto &item : items) {
+        PyObject *value = list ? each(item) : nullptr;
+        if (!value || PyList_Append(list, value) != 0)
+            Py_CLEAR(list);
+        Py_XDECREF(value);
+    }
+    return list;
+}
+
+PyObject *resultOf(const Result &result)
+{
+    static constexpr const char *kKinds[] = { "done", "refused", "track_ended", "track_failed", "output_failed" };
+    return Py_BuildValue("{s:K,s:s,s:K,s:s,s:s}", "serial", static_cast<unsigned long long>(result.serial), "kind",
+                         kKinds[size_t(result.kind)], "of", static_cast<unsigned long long>(result.of), "fault",
+                         faultName(result.reason.fault), "reason", result.reason.text.c_str());
+}
+
+PyObject *gapOf(const Gap &gap)
+{
+    return Py_BuildValue("(LLN)", static_cast<long long>(gap.frame), static_cast<long long>(gap.frames), flag(gap.exact));
+}
+
+PyObject *segmentOf(const Segment &segment)
+{
+    return Py_BuildValue("(LKLN)", static_cast<long long>(segment.sound), static_cast<unsigned long long>(segment.track),
+                         static_cast<long long>(segment.frame), flag(segment.moving));
+}
+
+PyObject *clockOf(const Clock &clock)
+{
+    return Py_BuildValue("{s:I,s:I,s:L,s:L,s:L,s:(ddLL)}", "stream", clock.stream, "rate", clock.rate, "frame",
+                         static_cast<long long>(clock.frame), "heard", static_cast<long long>(clock.heard), "until",
+                         static_cast<long long>(clock.until), "fade", clock.fade.from, clock.fade.to,
+                         static_cast<long long>(clock.fade.begins), static_cast<long long>(clock.fade.frames));
+}
+
+PyObject *command(PyObject *self, PyObject *args, PyObject *names)
+{
+    static const char *known[] = { "number", "kind", "track", "frame", "path", nullptr };
+    unsigned long long number = 0, track = 0;
+    long long frame = 0;
+    const char *kind = nullptr;
+    PyObject *path = nullptr;
+    if (!PyArg_ParseTupleAndKeywords(args, names, "Ks|KLO:command", const_cast<char **>(known), &number, &kind, &track, &frame,
+                                     &path))
+        return nullptr;
+    static constexpr const char *kKinds[] = { "track", "play", "pause", "seek", "stop" };
+    size_t which = 0;
+    while (which < std::size(kKinds) && std::string(kKinds[which]) != kind)
+        ++which;
+    if (which == std::size(kKinds)) {
+        PyErr_Format(PyExc_ValueError, "there is no command %s", kind);
+        return nullptr;
+    }
+    Command order { number, Command::Kind(which), track, frame, nullptr };
+    if (order.kind == Command::Kind::Track) {
+        PyObject *bytes = nullptr; // the name as the system has it, so that every file can be named
+        if (!path || !PyUnicode_FSConverter(path, &bytes)) {
+            if (!PyErr_Occurred())
+                PyErr_SetString(PyExc_ValueError, "a track needs a path");
+            return nullptr;
+        }
+        std::string name(PyBytes_AsString(bytes), size_t(PyBytes_Size(bytes)));
+        Py_DECREF(bytes);
+        order.opener = [file = std::move(name)](Reason &reason) { return openFile(file, reason); };
+    }
+    return with(self, [&order](Player &player) -> PyObject * {
+        player.engine.command(std::move(order));
+        Py_RETURN_NONE;
+    });
+}
+
+PyObject *state(PyObject *self, PyObject *)
+{
+    return with(self, [](Player &player) {
+        static constexpr const char *kPhases[] = { "empty", "opening", "playing", "paused", "ended" };
+        const State now = player.engine.state();
+        return Py_BuildValue(
+            "{s:s,s:K,s:N,s:L,s:N,s:N,s:N,s:N,s:N,s:N,s:K,s:K,s:K,s:K,s:K,s:K}", "phase", kPhases[size_t(now.phase)], "track",
+            static_cast<unsigned long long>(now.track), "format", formatOf(now.format), "frames",
+            static_cast<long long>(now.frames), "open", flag(now.open), "output", formatOf(now.given), "clock",
+            clockOf(now.clock), "segments", listOf(now.segments, segmentOf), "results", listOf(now.results, resultOf), "gaps",
+            listOf(now.gaps, gapOf), "stalls",
+            static_cast<unsigned long long>(now.stalls), "stalled", static_cast<unsigned long long>(now.stalled), "late",
+            static_cast<unsigned long long>(now.late), "refused", static_cast<unsigned long long>(now.refused), "breaches",
+            static_cast<unsigned long long>(now.breaches), "wakes", static_cast<unsigned long long>(now.wakes));
+    });
+}
+
+PyObject *advance(PyObject *self, PyObject *args)
+{
+    long long frames = 0;
+    if (!PyArg_ParseTuple(args, "L:advance", &frames))
+        return nullptr;
+    return with(self, [frames](Player &player) {
+        std::vector<uint8_t> sound;
+        {
+            const Unlocked unlocked;
+            player.engine.settle();
+            for (int64_t left = frames; left > 0;) {
+                const auto step = uint32_t(std::min<int64_t>(left, player.output.running() ? player.output.period() : 1u << 30));
+                player.output.advance(step);
+                player.engine.settle();
+                left -= step;
+            }
+            sound = player.output.taken();
+        }
+        return PyBytes_FromStringAndSize(reinterpret_cast<const char *>(sound.data()), Py_ssize_t(sound.size()));
+    });
+}
+
+PyObject *close(PyObject *self, PyObject *)
+{
+    std::shared_ptr<Player> player;
+    player.swap(reinterpret_cast<EngineObject *>(self)->player);
+    {
+        const Unlocked unlocked;
+        player.reset(); // every thread of it ends here
+    }
+    Py_RETURN_NONE;
+}
+
+PyObject *create(PyTypeObject *type, PyObject *args, PyObject *names)
+{
+    static const char *known[] = { nullptr };
+    if (!PyArg_ParseTupleAndKeywords(args, names, ":Engine", const_cast<char **>(known)))
+        return nullptr;
+    const auto allocate = reinterpret_cast<allocfunc>(PyType_GetSlot(type, Py_tp_alloc));
+    PyObject *self = allocate(type, 0);
+    if (!self)
+        return nullptr;
+    auto *player = new (&reinterpret_cast<EngineObject *>(self)->player) std::shared_ptr<Player>();
+    try {
+        *player = std::make_shared<Player>();
+    } catch (const std::exception &error) {
+        PyErr_SetString(PyExc_RuntimeError, error.what());
+        Py_CLEAR(self);
+    }
+    return self;
+}
+
+void destroy(PyObject *self)
+{
+    PyTypeObject *type = Py_TYPE(self);
+    std::destroy_at(&reinterpret_cast<EngineObject *>(self)->player);
+    const auto release = reinterpret_cast<freefunc>(PyType_GetSlot(type, Py_tp_free));
+    release(self);
+    Py_DECREF(type);
+}
+
+PyMethodDef methods[] = {
+    { "command", reinterpret_cast<PyCFunction>(reinterpret_cast<void (*)()>(command)), METH_VARARGS | METH_KEYWORDS,
+      "command(number, kind, track=0, frame=0, path=None): track, play, pause, seek or stop. The number only rises; the\n"
+      "answer comes with the state's results." },
+    { "state", state, METH_NOARGS, "state() -> dict: everything about the engine at this moment." },
+    { "advance", advance, METH_VARARGS,
+      "advance(frames) -> bytes: lets that much time pass and gives the sound played meanwhile, in the output's format." },
+    { "close", close, METH_NOARGS, "close(): ends every thread of the engine. Its other methods refuse from then on." },
+    { nullptr, nullptr, 0, nullptr }
+};
+
+PyType_Slot slots[] = {
+    { Py_tp_doc, const_cast<char *>("Engine(): the player's engine, playing into memory. It opens no device.") },
+    { Py_tp_new, reinterpret_cast<void *>(create) },
+    { Py_tp_dealloc, reinterpret_cast<void *>(destroy) },
+    { Py_tp_methods, methods },
+    { 0, nullptr }
+};
+
+PyType_Spec spec = { "_srpss_audio_core.Engine", int(sizeof(EngineObject)), 0, Py_TPFLAGS_DEFAULT, slots };
+
+} // namespace
+
+bool addEngine(PyObject *module)
+{
+    PyObject *type = PyType_FromSpec(&spec);
+    if (!type)
+        return false;
+    const int result = PyModule_AddObjectRef(module, "Engine", type);
+    Py_DECREF(type);
+    return result == 0;
+}
+
+} // namespace srpss_audio
