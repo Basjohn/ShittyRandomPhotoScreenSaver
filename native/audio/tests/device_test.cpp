@@ -824,7 +824,7 @@ TEST(the_listeners_own_press_on_play_opens_a_device_and_nothing_else_does)
 
     // From then on it is a player like any other: a pause, another song and another device need no new press.
     player.send(Kind::Pause);
-    player.run(20);
+    player.run(400);
     CHECK(!player.state().open);
     player.send(Kind::Play);
     player.run(20);

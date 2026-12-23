@@ -119,8 +119,11 @@ TEST(a_sound_that_ends_at_full_scale_goes_through_bit_for_bit)
     const Limited played = limited(music, track->format().channels, track->format().rate);
     CHECK(played.sound == music);
     CHECK(std::none_of(played.changed.begin(), played.changed.end(), [](uint8_t is) { return is != 0; }));
+}
 
-    // And also soon after it had to work: one sample too high, then three seconds that touch both ends of the scale.
+TEST(soon_after_a_single_peak_the_sound_is_its_own_again)
+{
+    // One sample too high, then three seconds that touch both ends of the scale.
     Random random(8);
     Numbers noise { 1.5, 1.5 };
     for (int64_t i = 0; i < 3 * kSecond; ++i) {

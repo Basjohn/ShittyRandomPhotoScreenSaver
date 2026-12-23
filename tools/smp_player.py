@@ -4,8 +4,8 @@ no seek bar, nothing saved. Run: python tools/smp_player.py
 It says what the core read in a file, which gain it uses, where a file is damaged and why one is refused. Several files
 are played one after the other; files opened later take their place.
 
-It opens the sound device on Play and on nothing else, shares it with every other program and lets go of it on Pause. The
-volume begins at -40 dB every time. The module that can do this is the window's own (``_srpss_audio_listener``); it comes
+It opens the sound device on Play and on nothing else, shares it with every other program and lets go of it three seconds
+after a Pause. The volume begins at -40 dB every time. The module that can do this is the window's own (``_srpss_audio_listener``); it comes
 with every build of the audio core (``python tools/github_remote_build.py run --target audio_module``).
 
     python tools/smp_player.py --memory       no device and no sound: for tests and pictures
@@ -300,9 +300,7 @@ class PlayerWindow(QWidget):
         self.timer.stop()
         if self.songs.playing and not self.memory:  # it fades out, as with Pause
             self.songs.send("pause")
-            until = time.monotonic() + 0.5
-            while self.engine.state()["open"] and time.monotonic() < until:
-                time.sleep(0.01)
+            time.sleep(0.25)
         self.engine.close()
         event.accept()
 

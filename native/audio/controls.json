@@ -1670,7 +1670,7 @@
     "file": "src/sound/limiter.cpp",
     "code": "least(highest > 1.0 ?",
     "without": "least(highest > kCeiling ?",
-    "test": "a_sound_that_ends_at_full_scale_goes_through_bit_for_bit"
+    "test": "soon_after_a_single_peak_the_sound_is_its_own_again"
   },
   {
     "name": "limiter: the loudest channel counts",
@@ -1710,8 +1710,8 @@
   {
     "name": "limiter: a tone stays a tone",
     "file": "src/sound/limiter.cpp",
-    "code": "constexpr double kQuickSeconds = 0.04;",
-    "without": "constexpr double kQuickSeconds = 0.0001;",
+    "code": "quick = std::min({ most, slow, quick + (slow + kBeyond - quick) * quickShare_ });",
+    "without": "quick = most;",
     "test": "a_tone_that_is_too_loud_stays_a_tone"
   },
   {

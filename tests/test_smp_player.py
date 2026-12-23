@@ -81,10 +81,10 @@ def test_opening_files_plays_nothing_and_play_plays_them_one_after_the_other(pla
     state = player.wait(1)
     assert state["phase"] == "playing" and state["track"] == 3
     window.play_button.click()
-    state = player.wait(1)
+    state = player.wait(4)
     assert (state["phase"], state["open"]) == ("paused", False) and state["track"] == 3       # the device is let go
     window.play_button.click()
-    state = player.wait(2)
+    state = player.wait(5)
     assert _ended(state) == [1, 2, 3, 4] and (state["phase"], state["open"]) == ("ended", False)
     window.play_button.click()                                                              # once more, from the first
     assert player.wait(0.2)["phase"] == "playing"
@@ -100,7 +100,7 @@ def test_what_is_opened_in_silence_waits_for_the_next_press(player, tmp_path):
         window.play_button.click()
         player.wait(1)
         window.open([song])
-        state = player.wait(1)
+        state = player.wait(4)
         assert (state["phase"], state["open"], state["at"][1]) == ("paused", False, 0)
 
 
