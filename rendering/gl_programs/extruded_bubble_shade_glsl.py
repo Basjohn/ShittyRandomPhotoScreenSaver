@@ -198,10 +198,7 @@ vec3 litGlassLight(vec3 normalView, vec3 rayView, vec3 pointView, float pixels, 
     // stepped, every point round its rim jumped (18 Dec audit). Two octaves share the rim (``cells`` and twice as many,
     // each keyed by its own octave, so a point keeps its place on the rim); as the shell grows through the octave each
     // finer point is born, and each coarser one lapses, at a size of its own: points come and go one at a time.
-    // Laid out across the view ray, as the clear glass's glints are: a point stays round wherever the bubble is on screen.
-    vec3 across = normalize(cross(vec3(0.0, 1.0, 0.0), -rayView));
-    vec2 disc = vec2(dot(normalView, across), dot(normalView, cross(-rayView, across)));
-    float around = atan(disc.y, disc.x) * 0.159155 + 0.5;
+    float around = atan(normalView.y, normalView.x) * 0.159155 + 0.5;
     float count = max(min(pixels * 0.7, 12.0 + pixels * 0.3), 3.0);
     float octave = floor(log2(count / 3.0)), cells = 3.0 * exp2(octave), grown = count / cells - 1.0;
     float embers = 0.0;
@@ -212,19 +209,17 @@ vec3 litGlassLight(vec3 normalView, vec3 rayView, vec3 pointView, float pixels, 
         float pick = sceneRandom(key, 211u, 3u), place = sceneRandom(key, 223u, 5u);
         float born = 0.05 + 0.9 * sceneRandom(key, 239u, 5u), held = smoothstep(born - 0.05, born + 0.05, grown);
         float inset = 1.5 + place * min(0.22 * pixels, 6.6 + 0.08 * pixels);
-        // Each somewhere in its own stretch of the rim and as bright as it happens to be: never a row of equal beads.
-        float strays = 0.24 + 0.52 * sceneRandom(key, 251u, 3u), bright = sceneRandom(key, 241u, 7u);
-        float along = (fract(cell) - strays) * 6.2832 * pixels / n;  // px along the rim from the point
+        float along = (fract(cell) - 0.5) * 6.2832 * pixels / n;  // px along the rim from the point
         embers += exp(-(along * along + pow(edge - inset, 2.0)) / 1.4) * step(0.5 - 0.4 * side, pick)
-                * (0.22 + 1.75 * bright * bright) * (o == 0 ? 1.0 - held : held);
+                * (o == 0 ? 1.0 - held : held);
     }
     embers *= (0.4 + side) * glassRound;
     float facePx = max(7.0, 0.25 * pixels), faceSoft = min(facePx / 7.0, 3.0);
-    vec2 face = disc * pixels / facePx;
+    vec2 face = normalView.xy * pixels / facePx;
     uint faceKey = uint(int(floor(face.x)) + 4096) * 0x8da6b343u ^ uint(int(floor(face.y)) + 4096) * 0xd8163841u
                  ^ uint(seed * 16777215.0);
     vec2 at = (floor(face) + 0.2 + 0.6 * vec2(sceneRandom(faceKey, 227u, 7u), sceneRandom(faceKey, 229u, 7u))) * facePx;
-    float glimmer = exp(-dot(disc * pixels - at, disc * pixels - at) / (1.2 * faceSoft))
+    float glimmer = exp(-dot(normalView.xy * pixels - at, normalView.xy * pixels - at) / (1.2 * faceSoft))
                   / sqrt(faceSoft) * step(0.86 - 0.1 * side, sceneRandom(faceKey, 233u, 7u)) * smoothstep(2.0, 5.0, edge) * glassRound;
     float mirrored = max(dot(normalView, normalize(toLight - rayView)), 0.0), spot = pow(mirrored, 40.0 + 0.6 * pixels);
     // The focused light inside the far wall: a thin crescent opposite the light, never a fill.
@@ -492,8 +487,7 @@ vec4 clearGlass(vec3 rayView, vec3 normalView, vec3 pointView, float pixels, flo
                          - glassOnScreen(pointView + bent * 5.0));
     // As soft as the bubble is wide, for the bend squeezes a wide view into it: light and colour come through, never a
     // drawn line (a ray behind it bent into a sharp meridian, and the bubble read as a glass marble): many points, the
-    // bright ones held back, so thin weed never prints as dots, and a speck far brighter than the water hardly counts: the
-    // points stand far apart, and it would print once under each.
+    // bright ones held back, so thin weed never prints as dots.
     float blur = clamp(pixels * (1.1 + 0.9 * r * r), 2.0, 110.0), lens = smoothstep(3.0, 9.0, pixels);
     vec3 toView = pointView + bent * 5.0;
     vec2 px = glassOnScreen(toView), inside = min(px, uFrameSize - px);
@@ -509,8 +503,7 @@ vec4 clearGlass(vec3 rayView, vec3 normalView, vec3 pointView, float pixels, flo
         float r_ = sqrt((float(i) + 0.5) / 48.0) * blur, a = float(i) * 2.39996323;
         vec2 look = px + vec2(cos(a), sin(a)) * r_;
         vec3 c = textureLod(uBackground, clamp(look, vec2(0.5), uFrameSize - 0.5) / uTargetSize, 0.0).rgb;
-        float light_ = dot(c, vec3(0.3333)), over = max(light_ - 0.6, 0.0);
-        vec4 one = vec4(c, 1.0) * (1.0 - 0.8 * r_ * r_ / (blur * blur)) / (1.0 + 2.0 * light_ + 14.0 * over * over);
+        vec4 one = vec4(c, 1.0) * (1.0 - 0.8 * r_ * r_ / (blur * blur)) / (1.0 + 2.0 * dot(c, vec3(0.3333)));
         sum += one;
         if (shared_) {
             vec2 within = min(look, uFrameSize - look);

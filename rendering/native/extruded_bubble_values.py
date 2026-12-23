@@ -434,14 +434,15 @@ def glass_atmosphere(parameters) -> float:
     return max(own, float(EB_CLEAR_WHOLE)) if "frost" in ice_parts(parameters) else own
 
 
-def ice_values(numbers: tuple) -> dict[str, tuple]:
-    """The record's ice fields from the frame's numbers (none while it is off: all zero)."""
+def ice_values(numbers: tuple) -> dict[str, Any]:
+    """The record's ice fields from the frame's numbers (none while it is off: all zero): what the drawing reads, and the
+    steps of making the frost that are due (its entries' trigger)."""
     from core.extruded_ice import NUMBERS
 
     held = tuple(numbers) or (0.0,) * NUMBERS
     if len(held) != NUMBERS:
         raise ValueError(f"the ice's clock gives {NUMBERS} numbers, not {len(held)}")
-    return {"ice_now": (*held, 0.0)}
+    return {"ice_now": held[:4], "frost_step": int(held[4])}
 
 
 #: How unlike one another the bubbles' frost is: at a middling level some are all but clear and some frozen all round.

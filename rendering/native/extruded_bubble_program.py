@@ -134,25 +134,30 @@ def ice_fields() -> list[str]:
     """The record's fields the ice alone reads: the program without it reads none of them."""
     from rendering.native.extruded_bubble_values import ICE_FIELDS
 
-    return list(ICE_FIELDS)
+    return [*ICE_FIELDS, "frost_step"]
 
 
 def _frost(pack) -> tuple[list, list, list, tuple]:
-    """Shell frost (``rendering.gl_programs.extruded_bubble_frost``): the entries that grow it and lay out its maps, each once
-    and in this order, their buffers and images, and what the frosted glass reads the maps by."""
+    """Shell frost (``rendering.gl_programs.extruded_bubble_frost``): the entries that grow it and lay out its maps, in this
+    order, each a part at the record's step (``FROST_WORK``) and none after the last; their buffers and images, and what the
+    frosted glass reads the maps by."""
     from rendering.gl_programs import extruded_bubble_frost as frost
     from rendering.native.mode import ComputeBinding, ComputePass, PassSampler, StorageBuffer, StorageImage
 
     def entry(name, *bindings, over=None, groups=None):
-        return ComputePass(name, pack(f"eb_{name}.comp"), over=over, groups=groups, trigger="once",
+        return ComputePass(name, pack(f"eb_{name}.comp"), over=over, groups=groups, trigger="frost_step",
                            bindings=tuple(ComputeBinding(*binding) for binding in bindings))
 
-    twigs, landed, rays = ("FrostTwigs", "frost_twigs", "buffer"), ("FrostPhotons", "frost_photons", "buffer"), frost.PHOTONS // 8
+    def part(name, side):
+        """The groups of one part of a square: a band of it."""
+        return (side // 8, side // 8 // frost.FROST_WORK[name][1], 1)
+
+    twigs, landed = ("FrostTwigs", "frost_twigs", "buffer"), ("FrostPhotons", "frost_photons", "buffer")
     entries = [entry(f"frost_grow_{level}", (*twigs, "read_write"), groups=(cells // 8, cells // 8, 1)) for level, cells in enumerate(frost.LEVELS)]
-    entries += [entry("frost_map", (*twigs, "read"), ("uFrostMapOut", "frost_map", "image", "write"), over="frost_map"),
+    entries += [entry("frost_map", (*twigs, "read"), ("uFrostMapOut", "frost_map", "image", "write"), groups=part("frost_map", frost.MAP_SIDE)),
                 entry("frost_copies", ("uFrostMapIn", "frost_map", "image", "read"), ("uFrostSmallOut", "frost_small", "image", "write"), over="frost_small"),
-                entry("frost_plates", ("uFrostPlatesOut", "frost_plates", "image", "write"), over="frost_plates"),
-                entry("frost_photons", (*landed, "read_write"), groups=(rays, rays, 1)),
+                entry("frost_plates", ("uFrostPlatesOut", "frost_plates", "image", "write"), groups=part("frost_plates", frost.PLATES_SIDE)),
+                entry("frost_photons", (*landed, "read_write"), groups=part("frost_photons", frost.PHOTONS)),
                 entry("frost_light", (*landed, "read"), ("uFrostLightOut", "frost_light", "image", "write"), over="frost_light"),
                 entry("frost_light_copy", ("uFrostLightIn", "frost_light", "image", "read"), ("uFrostLightMidOut", "frost_light_mid", "image", "write"), over="frost_light_mid")]
     return (entries, [StorageBuffer(name, size) for name, size in frost.FROST_BUFFERS.items()],

@@ -308,7 +308,7 @@ def wake_instances(records) -> np.ndarray:
 
 
 def cluster_instances(records, clusters) -> np.ndarray:
-    """Physical union members, blend/seed and each member's lifetime opacity."""
+    """Physical union members, blend/seed, who the members are and each member's lifetime opacity."""
     out = []
     for i in range(0, len(clusters), 4):
         count = int(clusters[i])
@@ -320,8 +320,10 @@ def cluster_instances(records, clusters) -> np.ndarray:
         blend = .15 * max(m[3] for m in members)
         padded = members + [(0.0, 0.0, 0.0, 0.0)] * (3 - len(members))
         alphas = [row[4] for row in rows] + [0.0] * (3 - len(rows))
+        # A byte a member: a 256th of the seed it has as a bubble of its own (``bubble_instances``), exact in a float.
+        who = sum(int(float(np.float32(row[6] * 0.6180339887 % 1.0)) * 256.0) % 256 << 8 * i for i, row in enumerate(rows))
         out.append(tuple(float(v) for m in padded for v in m) + (float(len(members)), blend,
-                   (rows[0][6] * .618) % 1.0, 0.0) + tuple(alphas))
+                   (rows[0][6] * .618) % 1.0, float(who)) + tuple(alphas))
     return np.asarray(out, dtype=np.float32).reshape(-1, CLUSTER_FLOATS)
 
 

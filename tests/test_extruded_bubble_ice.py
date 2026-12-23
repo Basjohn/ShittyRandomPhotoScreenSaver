@@ -67,6 +67,21 @@ def test_freeze_speed_changes_the_pace_and_not_where_it_ends():
     assert all(_run(30, 90.0, passage=lambda _t: 0.6, speed=speed)[-1][0] == pytest.approx(0.6, abs=0.01) for speed in (0.5, 2.0))
 
 
+def test_the_frost_is_made_a_step_at_a_time_and_shown_only_when_it_is_whole():
+    made, controls = clock.IceClock(), clock.IceControls()
+    step = lambda dt=1.0 / 60.0: made.advance(dt, controls, True, 1.0, (0.5, 0.5, 0.5))
+    said = [step() for _ in range(240)]
+    due, shown = [numbers[4] for numbers in said], [numbers[3] for numbers in said]
+    assert max(b - a for a, b in zip([0.0, *due], due)) <= 1.0 and due[-1] == clock.FROST_STEPS
+    assert all(seen == 0.0 for seen, steps in zip(shown, due) if steps < clock.FROST_STEPS) and shown[-1] == 1.0
+    assert 0.0 < max(b - a for a, b in zip(shown, shown[1:])) < 0.05                # it comes into sight, it does not appear
+    # Another song starts the frost over, not what was made for it; ice that comes on again finds nothing made.
+    made.reset()
+    assert step()[3:] == (1.0, float(clock.FROST_STEPS))
+    made.off()
+    assert step()[3:] == (0.0, 1.0)
+
+
 @pytest.mark.parametrize("dt, passage, high", [(-0.1, 0.0, 0.0), (math.nan, 0.0, 0.0), (0.1, math.nan, 0.0), (0.1, 0.0, math.inf)])
 def test_the_clock_refuses_time_that_goes_back_and_sound_that_is_no_number(dt, passage, high):
     with pytest.raises(ValueError):
@@ -76,7 +91,7 @@ def test_the_clock_refuses_time_that_goes_back_and_sound_that_is_no_number(dt, p
 def test_the_record_refuses_a_clock_of_another_length():
     from rendering.native.extruded_bubble_values import ice_values
 
-    assert not any(any(value) for value in ice_values(()).values())
+    assert not any(np.any(value) for value in ice_values(()).values())
     with pytest.raises(ValueError):
         ice_values((0.0,) * (clock.NUMBERS + 1))
 
@@ -125,7 +140,8 @@ def test_the_program_without_ice_holds_nothing_of_it_and_with_it_only_its_bubble
     assert [name for name in names(iced) if "frost" not in name] == names(plain)
     changed = {a.name for a, b in zip([entry for entry in iced["passes"] if "frost" not in entry.name], plain["passes"]) if a != b}
     assert changed == {"shells", "clusters"}
-    assert all(entry.trigger == "once" for entry in iced["passes"] if "frost" in entry.name)
+    # What is made for it is made as the steps come, and never again after the last.
+    assert all(entry.trigger == "frost_step" for entry in iced["passes"] if "frost" in entry.name) and "frost_step" in plain["unread"]
 
 
 def test_frosted_glass_is_clear_glass_whatever_atmosphere_says():
@@ -143,8 +159,27 @@ _SIZE = (480, 270)
 
 
 @pytest.fixture
-def drawn(native_core):
-    """Draws one bubble that stands before the eye, frozen as far as ``music`` (0 quiet .. 1 loud) has brought it."""
+def drawings(native_core):
+    """Opens a drawing of its own: one bubble that stands before the eye, frozen as far as ``music`` (0 quiet .. 1 loud) has
+    brought it, what is made for its frost made as far as ``steps``."""
+    opened = []
+
+    def opens():
+        draw, close = _drawing()
+        opened.append(close)
+        return draw
+
+    yield opens
+    for close in opened:
+        close()
+
+
+@pytest.fixture
+def drawn(drawings):
+    return drawings()
+
+
+def _drawing():
     from core.settings.default_contract import require_canonical_default
     from rendering.quick.visualizer.native_capture import CaptureIdentity
     from tools._native_snapshot_capture import open_capture
@@ -157,18 +192,17 @@ def drawn(native_core):
     fixture = evaluator.fixtures()[0].id
     base = {**dict(require_canonical_default("widgets.spotify_visualizer")), _P + "ice": True, _P + "bead_chains": (0, 0), _P + "wake_trails": 0.0}
 
-    def draw(music: float, identity: int | None = 3, **changes):
+    def draw(music: float, identity: int | None = 3, steps: int = clock.FROST_STEPS, sphere=(0.0, 0.0, 6.0, 1.3), **changes):
         revision = next(counter)
         evaluator.select(fixture)
         frame = evaluator.evaluate(4.0, {**base, **{_P + key: value for key, value in changes.items()}}, revision=revision)
         shown = studio_snapshot(frame, presentation, revision)
-        row = () if identity is None else (0.0, 0.0, 6.0, 1.6, 1.0, 0.0, float(identity), -1.0)
-        state = replace(shown.logical.mode_state, bubbles=row, clusters=(), wakes=b"", ice=(music, 0.0, 0.0))
+        row = () if identity is None else (*sphere, 1.0, 0.0, float(identity), -1.0)
+        state = replace(shown.logical.mode_state, bubbles=row, clusters=(), wakes=b"", ice=(music, 0.0, 0.0, 1.0, float(steps)))
         shown = replace(shown, logical=replace(shown.logical, mode_state=state))
         return np.asarray(capture.capture(shown, CaptureIdentity("extruded_bubble"), _SIZE, dpr=1.0))[..., :3].astype(int)
 
-    yield draw
-    capture.close()
+    return draw, capture.close
 
 
 def _disc(with_, without):
@@ -212,3 +246,30 @@ def test_drawn_the_rime_keeps_to_the_glass_and_no_two_bubbles_show_the_same(draw
     assert (changed[away < 0.9] > 24).mean() > 0.3 and changed[away > 1.04].max() < 24          # no thorns on its outline, no glow round it
     other = drawn(1.0, 4, frost=(0.0, 1.0))
     assert (np.abs(frozen - other).sum(-1)[away < 0.8] > 24).mean() > 0.15
+
+
+@pytest.mark.qt
+@pytest.mark.skipif(not (os.name == "nt" and _MODULE.is_dir()), reason="the native core module is not built here")
+def test_drawn_the_frost_made_step_by_step_is_the_frost_made_at_once(drawings):
+    """A step that no frame drew is made up for by the next; a scene opened late gets the whole of it."""
+    at_once, by_steps = drawings()(1.0, frost=(0.0, 1.0)), drawings()
+    half = by_steps(1.0, steps=clock.FROST_STEPS // 2, frost=(0.0, 1.0))
+    for steps in (*range(clock.FROST_STEPS // 2 + 1, clock.FROST_STEPS - 6), clock.FROST_STEPS - 3, clock.FROST_STEPS):
+        whole = by_steps(1.0, steps=steps, frost=(0.0, 1.0))
+    assert np.abs(half - at_once).sum(-1).max() > 60 and np.array_equal(whole, at_once)
+    # Switched off and on again it is made once more, from its first step.
+    by_steps(1.0, frost=(0.0, 0.0))
+    for steps in range(1, clock.FROST_STEPS + 1):
+        whole = by_steps(1.0, steps=steps, frost=(0.0, 1.0))
+    assert np.array_equal(whole, at_once)
+
+
+@pytest.mark.qt
+@pytest.mark.skipif(not (os.name == "nt" and _MODULE.is_dir()), reason="the native core module is not built here")
+def test_drawn_an_iced_bubble_at_the_lens_is_gone_like_any_other(drawn):
+    """R-219 has no exception for ice: as large as it may be it fades, and before it fills half the picture it is gone."""
+    none, high = drawn(1.0, None, frost=(0.0, 1.0)), []
+    for radius in (0.8, 1.2, 1.7, 2.0, 2.6):
+        rows = (np.abs(drawn(1.0, frost=(0.0, 1.0), sphere=(0.0, 0.0, 6.0, radius)) - none).sum(-1) > 12).any(1)
+        high.append(float(rows.mean()))
+    assert 0.15 < high[0] < high[1] < 0.45 and high[2:] == [0.0, 0.0, 0.0]

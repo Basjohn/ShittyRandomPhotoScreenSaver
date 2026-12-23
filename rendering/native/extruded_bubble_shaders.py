@@ -473,10 +473,10 @@ def _lantern_lit(program: str, vertex: str, fragment: str) -> tuple[str, str]:
 
 
 def _frosted(vertex: str, fragment: str) -> tuple[str, str]:
-    from rendering.gl_programs.extruded_bubble_frost import FROST_MEMBERS, frosted_glass, frosted_vertex
+    from rendering.gl_programs.extruded_bubble_frost import FROST_MEMBERS, frosted_glass
 
     fragment = frosted_glass(_with_members(fragment, FROST_MEMBERS))
-    return _with_members(frosted_vertex(vertex), FROST_MEMBERS), fragment.replace(_VERSION, _VERSION + "#define EB_LEDGE\n", 1)
+    return _with_members(vertex, FROST_MEMBERS), fragment.replace(_VERSION, _VERSION + "#define EB_LEDGE\n", 1)
 
 
 def _ice_files() -> dict[str, str]:

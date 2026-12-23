@@ -414,14 +414,15 @@ class DriftStream:
 #
 # Version 2: the camera's pose moved here from the settings. Version 3 (N6.2): the Kelp Habitat's members and its layout
 # key. Version 4 (N4.m): Abyssal Lanterns' clock. Version 5 (N4.h): what the music does to the sunlit shelf's surface.
-# Version 6 (N6.8): what the music does to the ice. A change to the fields or the layout is a new version.
+# Version 6 (N6.8): what the music does to the ice. Version 7 (N6.8): the steps of making its frost. A change to the fields
+# or the layout is a new version.
 
 from core.visualizer_engine.native_schema import (  # noqa: E402
     NativeLayout, NativeSchema, native_schema_id, validate_record_head)
 from core.visualizer_engine.packet_abi import MODE_CODES  # noqa: E402
 
 MODE_ID = "extruded_bubble"
-VERSION = 6
+VERSION = 7
 SCHEMA_ID = native_schema_id(MODE_CODES[MODE_ID], VERSION)
 #: The most an int member's u32 field holds (the core fills an int only under a range rule within int32).
 INT_LIMIT = 2147483647
@@ -477,7 +478,7 @@ STREAM_ENTRIES: tuple[tuple[str, str, int], ...] = tuple(
 COUNT_ENTRIES: tuple[tuple[str, str, int], ...] = (
     *((f"{name}_floats", "u32", 1) for name in INSTANCE_STREAM_NAMES),
     ("speck_count", "u32", 1), ("bead_instances", "u32", 1), ("trail_instances", "u32", 1), ("near_layer", "u32", 1),
-    ("kelp_layout", "u32", 1), *((name, "f64x4", 1) for name in _scene_fields()),
+    ("kelp_layout", "u32", 1), ("frost_step", "u32", 1), *((name, "f64x4", 1) for name in _scene_fields()),
     *((f"{family}_{member}", kind, 1) for family in FAMILIES
       for member, kind in (("capacity", "u32"), ("out_offset", "u32"), ("carry", "f64"), ("groups", "u32"))),
 )
@@ -498,7 +499,7 @@ _LIMITS = _drift_limits()
 FIELD_CHECKS: tuple[tuple[str, str, int], ...] = (
     *((name, "at_most", INT_LIMIT) for name, kind, _count in MEMBER_ENTRIES if kind == "u32"),
     *((f"{name}_floats", "at_most", CAPACITIES[name]) for name in INSTANCE_STREAM_NAMES),
-    ("kelp_layout", "at_most", INT_LIMIT),
+    ("kelp_layout", "at_most", INT_LIMIT), ("frost_step", "at_most", INT_LIMIT),
     ("drift_stream_used", "at_most", DRIFT_STREAM_FLOATS),
     ("drift_serial_base", "at_most", DRIFT_STREAM_FLOATS),
     ("drift_step_count", "at_most", STEP_HISTORY),

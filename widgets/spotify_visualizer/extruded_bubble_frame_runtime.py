@@ -104,7 +104,8 @@ def controls_from_parameters(parameters) -> ExtrudedBubbleControls:
         collision_scope=_SCOPES[str(parameters["extruded_bubble_collision_scope"])],
         lanterns=LanternControls(float(parameters["extruded_bubble_lanterns_speed"]), float(parameters["extruded_bubble_idle"]))
         if parameters["extruded_bubble_lanterns"] else None,
-        ice=IceControls(float(parameters["extruded_bubble_freeze_speed"])) if parameters["extruded_bubble_ice"] else None,
+        ice=IceControls(float(parameters["extruded_bubble_freeze_speed"]), max(pair("extruded_bubble_frost")) > 0.0)
+        if parameters["extruded_bubble_ice"] else None,
     )
 
 
@@ -230,6 +231,8 @@ class ExtrudedBubbleFrameRuntime(RetirableFrameRuntime):
         if controls.ice is not None:
             self._latest = replace(self._latest, ice=self._ice.advance(
                 dt, controls.ice, live, self._latest.passage, music.body_bands, music.onsets))
+        else:
+            self._ice.off()
         return self._latest
 
 
