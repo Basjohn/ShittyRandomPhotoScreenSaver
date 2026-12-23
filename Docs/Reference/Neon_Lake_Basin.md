@@ -872,6 +872,13 @@ the lake waves of its own that the music drives. Shape: `rendering/gl_programs/n
 - Height and slope come from the same sums, so the mirror, the path and the faces agree with the mesh. Only what
   changes slowly along a crest is left out of the slope (a train's groups, a ring higher here than there).
 
+**Cost of an eclipse with Water Swell** (23 Dec, Preset 8 at 3840 x 2112, RTX 4090 at 2.67 GHz, nothing else on the
+card, two rounds in turn, `native_stream_cost.py`): 2.56 ms at rest and 2.88 ms in the loudest passage, before the
+rebuild 1.52 and 1.59 ms. Nearly all of it is the ground's own surface. The lake moves at rest, as every preset of this
+mode does, so idle is drawn at the full rate: at 90 pictures a second the whole card takes 122 W (80 W before), at 45 it
+would take 71 W, at 30 55 W, and 30 W with nothing drawn. Without Eclipse and Water Swell nothing of this runs: Presets
+1 to 7 are the same to the pixel.
+
 **The lake is as solid as its colour (23 Dec, every preset).** The depth prepass lays a dark bed under the water, as
 solid as Water Colour's alpha and never more than the land beside it covers (Floor). Before, Water Shine let four
 tenths of the desktop through when looking down.
