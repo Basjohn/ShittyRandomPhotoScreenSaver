@@ -50,6 +50,7 @@ def _set_controls_visible(tab: "WidgetsTab") -> None:
 def build_system_audio_osd_ui(tab: "WidgetsTab", layout: QVBoxLayout) -> QWidget:
     group = QGroupBox("System Volume / Mute OSD")
     style_group_box(group)
+    page = page_around(group)
     root = fit_group_layout(QVBoxLayout(group))
 
     tab.system_audio_osd_enabled = QCheckBox("Enable System Volume OSD")
@@ -147,7 +148,7 @@ def build_system_audio_osd_ui(tab: "WidgetsTab", layout: QVBoxLayout) -> QWidget
     tab.system_audio_osd_enabled.stateChanged.connect(lambda *_: _set_controls_visible(tab))
     _set_controls_visible(tab)
 
-    return page_around(group)
+    return page
 
 
 def load_system_audio_osd_settings(tab: "WidgetsTab", widgets: Mapping[str, Any]) -> None:

@@ -77,6 +77,7 @@ def build_reddit_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
 
     reddit_group = QGroupBox("Reddit")
     style_group_box(reddit_group)
+    page = page_around(reddit_group)
     reddit_layout = fit_group_layout(QVBoxLayout(reddit_group))
 
     tab.reddit_enabled = QCheckBox("Enable Reddit Widget")
@@ -359,7 +360,7 @@ def build_reddit_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.reddit_enabled.stateChanged.connect(lambda: _update_reddit_enabled_visibility(tab))
     _update_reddit_enabled_visibility(tab)
 
-    return page_around(reddit_group)
+    return page
 
 
 def load_reddit_settings(tab: WidgetsTab, widgets: dict) -> None:

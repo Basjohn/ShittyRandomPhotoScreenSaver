@@ -19,7 +19,8 @@ if TYPE_CHECKING:
 
 
 def page_around(group: QGroupBox) -> QWidget:
-    """The page that holds a widget's box: the box starts at the same height on every page."""
+    """The page that holds a widget's box: the box starts at the same height on every page. Call it while the box is still
+    empty: a filled one is styled again, widget by widget, when it is moved (30 ms on the Steam page)."""
     page = QWidget()
     layout = QVBoxLayout(page)
     layout.setContentsMargins(0, 20, 0, 0)

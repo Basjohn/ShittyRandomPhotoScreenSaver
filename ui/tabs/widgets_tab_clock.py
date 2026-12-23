@@ -172,6 +172,7 @@ def build_clock_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
 
     clock_group = QGroupBox("Clock Widget")
     style_group_box(clock_group)
+    page = page_around(clock_group)
     clock_layout = fit_group_layout(QVBoxLayout(clock_group))
 
     # Enable clock
@@ -523,7 +524,7 @@ def build_clock_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.clock_enabled.stateChanged.connect(lambda: _update_clock_enabled_visibility(tab))
     _update_clock_enabled_visibility(tab)
 
-    return page_around(clock_group)
+    return page
 
 
 def load_clock_settings(tab: WidgetsTab, widgets: dict) -> None:

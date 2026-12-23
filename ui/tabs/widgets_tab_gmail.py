@@ -700,6 +700,7 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
 
     gmail_group = QGroupBox("Gmail Widget")
     style_group_box(gmail_group)
+    page = page_around(gmail_group)
     gmail_layout = QVBoxLayout(gmail_group)
     fit_group_layout(gmail_layout)
 
@@ -1229,7 +1230,7 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.gmail_enabled.stateChanged.connect(lambda: _update_gmail_enabled_visibility(tab))
     _update_gmail_enabled_visibility(tab)
 
-    return page_around(gmail_group)
+    return page
 
 
 def load_gmail_settings(tab: WidgetsTab, widgets: dict) -> None:

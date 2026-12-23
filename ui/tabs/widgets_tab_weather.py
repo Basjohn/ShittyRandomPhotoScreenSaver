@@ -96,6 +96,7 @@ def build_weather_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
 
     weather_group = QGroupBox("Weather Widget")
     style_group_box(weather_group)
+    page = page_around(weather_group)
     weather_layout = fit_group_layout(QVBoxLayout(weather_group))
 
     # Enable weather
@@ -307,7 +308,7 @@ def build_weather_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.weather_enabled.stateChanged.connect(lambda: _update_weather_enabled_visibility(tab))
     _update_weather_enabled_visibility(tab)
 
-    return page_around(weather_group)
+    return page
 
 
 def load_weather_settings(tab: WidgetsTab, widgets: dict) -> None:

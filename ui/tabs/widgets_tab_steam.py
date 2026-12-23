@@ -1704,6 +1704,7 @@ def build_steam_ui(tab: "WidgetsTab", layout: QVBoxLayout) -> QWidget:
     """Build the lazy Steam Settings section."""
     steam_group = QGroupBox("Steam Widget")
     style_group_box(steam_group)
+    page = page_around(steam_group)
     root = fit_group_layout(QVBoxLayout(steam_group))
 
     tab.steam_enabled = QCheckBox("Enable Steam Widget")
@@ -1824,8 +1825,6 @@ def build_steam_ui(tab: "WidgetsTab", layout: QVBoxLayout) -> QWidget:
     tab.steam_enabled.stateChanged.connect(lambda _state: _update_steam_enabled_visibility(tab))
     _update_steam_enabled_visibility(tab)
 
-    page = page_around(steam_group)
-    layout.addWidget(page)
     return page
 
 

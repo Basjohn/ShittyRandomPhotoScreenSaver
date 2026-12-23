@@ -49,6 +49,7 @@ def build_system_stats_ui(tab: "WidgetsTab", layout: QVBoxLayout) -> QWidget:
 
     group = QGroupBox("System Stats")
     style_group_box(group)
+    page = page_around(group)
     root = fit_group_layout(QVBoxLayout(group))
 
     tab.system_stats_enabled = QCheckBox("Enable System Stats")
@@ -192,7 +193,7 @@ def build_system_stats_ui(tab: "WidgetsTab", layout: QVBoxLayout) -> QWidget:
     tab.system_stats_enabled.stateChanged.connect(lambda: _set_controls_visible(tab))
     _set_controls_visible(tab)
 
-    return page_around(group)
+    return page
 
 
 def load_system_stats_settings(tab: "WidgetsTab", widgets: Mapping[str, Any]) -> None:

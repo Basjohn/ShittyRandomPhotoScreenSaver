@@ -592,7 +592,6 @@ def _group_bucket(tab: "WidgetsTab", host: QVBoxLayout, key: str, title: str, in
 def build_feeds_ui(tab: "WidgetsTab", layout: QVBoxLayout) -> QWidget:
     group = QGroupBox("Feeds")
     style_group_box(group)
-    # In its container before it is filled: inserted afterwards, all of its ten cards would be styled again.
     container = page_around(group)
     root = QVBoxLayout(group)
     fit_group_layout(root)

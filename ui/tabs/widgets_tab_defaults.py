@@ -359,6 +359,7 @@ def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
 
     group = QGroupBox("General Widget Settings")
     style_group_box(group)
+    page = page_around(group)
     content_layout = fit_group_layout(QVBoxLayout(group))
 
     appearance_toggle, appearance_body, appearance_layout = build_bucket_toggle(
@@ -585,7 +586,7 @@ def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     ):
         _finalize_bucket_body(toggle, body)
 
-    return page_around(group)
+    return page
 
 
 def load_defaults_settings(tab: WidgetsTab, widgets_config: Mapping[str, object]) -> None:

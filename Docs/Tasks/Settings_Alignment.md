@@ -361,6 +361,16 @@ shown; a pair's halves start at the same place on every page; a hidden partner m
 distance on every level now); Tab reached Volume OSD's Bar Height before the row above it. Each has a guard in
 `tests/test_control_alignment.py` or `tests/test_transitions_tab_setup.py`.
 
+**Two faults in opening times (23 Dec), found by timing and mended:** Steam opened 240 ms later than before and Feeds
+150 ms. Each widget of a page that is built into the styled window gets a style pass of its own, and each pass worked
+out the columns around it, for every member again; the passes of one turn of the event loop now hand their columns over
+together (`_SettingsShadowWatcher._defer_columns`). And Steam's Position and Display were filled after they were wired,
+so each made a stacking forecast over every widget's settings: eight before the page was seen. Clocks, Gmail, Media,
+Reddit and Weather had always done so; now each page makes one. A last 30 ms on Steam: the finished box was moved into
+its page, which styles every widget again; every page is wrapped round its empty box now (`page_around`). Guards:
+`tests/test_control_alignment.py` (columns), `tests/test_widgets_tab_current.py` (forecasts). All 191 pictures in both
+themes are the same before and after these three.
+
 **Studio panels (23 Dec), after the drawing** (`.artifacts/evidence/settings/alignment/20261223_studio_off/`):
 
 - Built as one shared part for every mode, so a mode declares nothing. A panel of a feature that is off ends under its
@@ -385,5 +395,12 @@ distance on every level now); Tab reached Volume OSD's Bar Height before the row
   Quality, Guided Setup.
 - [~] The second round's ten points (section 9).
 - [~] The Studio's colour rows, its panels of a feature that is off, and two columns of rows in a wide panel.
-- [ ] The drawing for panels of a feature that is off, and the Studio leftovers.
-- [ ] Opening times, keyboard order, a light and a borderless theme, a 1900 window, the open lists.
+- [~] The Studio leftovers ([QoL.md](QoL.md)).
+- [~] Looked at in a dark, a light and two borderless themes, in a 1900 window, with every list open once, by Tab and by
+  the names a screen reader says. What that found is in section 9 or, where it is older, in
+  [SideDefects.md](SideDefects.md).
+- [~] Opening times, every page and pill opened for the first time, before and now in turns: all of them together
+  5114 ms before and 5066 ms now. The five longest (nine turns, medians): Feeds 709 and 702 ms, Steam 337 and 342 (best
+  turn 322 and 312), Gmail 282 and 225, Layout 264 and 262, Clocks 154 and 133. Media lies between 100 and 280 ms in
+  both states, because Settings builds another tab in the background meanwhile. The Studio's 98 pages: 3628 and 3795 ms,
+  no page above 85 (they now lay out the short panels and the two columns).

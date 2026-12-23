@@ -224,6 +224,7 @@ def build_media_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     # --- Media Widget Group ---
     media_group = QGroupBox("Media Widget")
     style_group_box(media_group)
+    page = page_around(media_group)
     media_layout = fit_group_layout(QVBoxLayout(media_group))
 
     tab.media_enabled = QCheckBox("Enable Media Widget")
@@ -679,7 +680,7 @@ def build_media_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.media_enabled.stateChanged.connect(lambda: _update_media_enabled_visibility(tab))
     _update_media_enabled_visibility(tab)
 
-    return page_around(media_group)
+    return page
 
 
 # ---------------------------------------------------------------------------
