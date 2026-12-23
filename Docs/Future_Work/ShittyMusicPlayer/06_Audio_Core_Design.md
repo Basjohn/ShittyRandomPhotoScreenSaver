@@ -843,8 +843,9 @@ Linux, stereo at 44.1 kHz:
 
 **In the track** three things came with this format, for every one that sets `Contents::longest`: `prepare`, the kept
 packet, and the limit of one packet and a second. `Packet::cut` says that the file ends inside this packet, so a file
-that breaks off is told as cut short and not as damaged. Nothing that Python calls or reads has changed, so the ABI
-stays at 7; `codec` in the state may now say `"ape"`.
+that breaks off is told as cut short and not as damaged. Only a file from before 3.98 that breaks off inside its very
+last packet is told as damaged there, because nothing in it says how long the sound should be. Nothing that Python calls
+or reads has changed, so the ABI stays at 7; `codec` in the state may now say `"ape"`.
 
 **Without a control:** that the deck looks up between two slices (`Deck::unpack`). A test for it would have to measure
 time. That a packet is unpacked in slices, and that a begun one survives a jump, has its controls in the track.

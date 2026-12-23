@@ -74,7 +74,7 @@ public:
             packet.cut = isCut_ && to == end_;
             return Step::Packet;
         }
-        reason = reader_.failed() ? cannotRead() : isCut_ && from >= end_ ? cutShort() : damagedHere();
+        reason = reader_.failed() ? cannotRead() : isCut_ && endsBefore(from) ? cutShort() : damagedHere();
         packet.data.clear();
         return Step::Failed;
     }
@@ -197,7 +197,7 @@ private:
         if (head.soundBytes) // unless even this is damaged
             isCut_ = head.soundBytes > end_ - std::min(first_, end_) && (last == kNowhere || head.soundBytes - (last - first_) <= most);
         else
-            isCut_ = last != kNowhere && last >= end_;
+            isCut_ = last != kNowhere && endsBefore(last);
     }
 
     // Where packet number n begins. kNowhere: the table does not say.
@@ -234,6 +234,10 @@ private:
 
     // No encoder needs even twice as much as the unpacked sound.
     uint64_t mostBytes(int64_t frames) const { return uint64_t(frames) * frameBytes_ * 4 + 1024; }
+
+    // Whether the sound ends before a packet that begins there, or inside the bytes by which one is known. The sound is
+    // filled up to whole words, so a file that breaks off at a packet may still have a few bytes behind its place.
+    bool endsBefore(uint64_t place) const { return place >= end_ || end_ - (place - ((place - first_) & 3)) < 12; }
 
     // Whether a packet can begin here: behind its checksum, and behind the word that may follow, stands a byte that is
     // always 0.
