@@ -64,6 +64,7 @@ from ui.tabs.shared_styles import (
     apply_shared_label_style,
     build_bucket_toggle,
     finalize_bucket_body,
+    BUCKET_HEADER_SPACING,
     fit_group_layout,
     mark_label_annotation,
     show_status,
@@ -429,7 +430,7 @@ def _build_card(tab: "WidgetsTab", host: QVBoxLayout, widget_id: str, title: str
         on_toggle=lambda checked, k=card_key: tab.set_widget_bucket_state("feeds", k, checked),
         defer_initial_visibility=True,
     )
-    card_layout.setSpacing(12)
+    card_layout.setSpacing(BUCKET_HEADER_SPACING)
 
     enabled = put("enabled", QCheckBox(f"Enable {title}"))
     enabled.setProperty("circleIndicator", True)
@@ -580,7 +581,7 @@ def _group_bucket(tab: "WidgetsTab", host: QVBoxLayout, key: str, title: str, in
         on_toggle=lambda checked, k=key: tab.set_widget_bucket_state("feeds", k, checked),
         defer_initial_visibility=True,
     )
-    layout.setSpacing(10)
+    layout.setSpacing(BUCKET_HEADER_SPACING)
     intro = QLabel(intro_text)
     intro.setWordWrap(True)
     apply_shared_label_style(intro, "INFO_LABEL_STYLE")

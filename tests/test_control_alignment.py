@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 from tests._invisible_windows import keep_off_screen
 from ui.styled_popup import ColorSwatchButton
 from ui.tabs import shared_styles
+from ui.widgets.continuous_border import BucketToggle
 from ui.widgets.control_shadow import apply_shadows_to_inputs
 from ui.widgets.styled_combo_box import StyledComboBox
 from ui.widgets.styled_font_combo_box import StyledFontComboBox
@@ -424,6 +425,13 @@ def _alignment_offenders(dialog) -> list[str]:
         row.layout().activate()
         if row.width() - field.geometry().right() - 1 < shared_styles.FIELD_SHADOW_ROOM:
             offenders.append(f"text field after {label.text()!r} cuts its shadow (page {_page_of(field)})")
+    # The headers of one level keep their distance, however deep the level lies.
+    for level in dialog.findChildren(QVBoxLayout):
+        rows = [level.itemAt(index).layout() for index in range(level.count())]
+        headers = [row.itemAt(0).widget().text() for row in rows
+                   if row is not None and row.count() and isinstance(row.itemAt(0).widget(), BucketToggle)]
+        if len(headers) > 1 and level.spacing() < shared_styles.BUCKET_HEADER_SPACING:
+            offenders.append(f"bucket headers {headers} stand {level.spacing()} px apart")
     # A colour row's label is the form row label every other row has: another style is another size and start.
     labels = [label for label in map(_row_label, dialog.findChildren(ColorSwatchButton)) if label is not None]
     assert labels

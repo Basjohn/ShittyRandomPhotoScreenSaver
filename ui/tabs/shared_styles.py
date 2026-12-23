@@ -198,6 +198,8 @@ FORM_LABEL_HEIGHT = 34
 LABEL_WIDTH = 170
 #: Between two rows of a bucket or a box: one value for every page.
 BUCKET_ROW_SPACING = 4
+#: Between the bucket headers of one level, on every level: unlike rows they bring no air of their own.
+BUCKET_HEADER_SPACING = 12
 #: What a row keeps above and below its controls, which cast their shadows there.
 ROW_MARGIN = 8
 #: The first half of a pair (``add_pair_row``): what the deepest bucket of the narrowest window leaves for one of two.
@@ -702,7 +704,7 @@ def add_row_note(parent_layout: QVBoxLayout, note: QLabel) -> None:
     parent_layout.addLayout(noted)
 
 
-def fit_group_layout(layout: QVBoxLayout, *, spacing: int = 12) -> QVBoxLayout:
+def fit_group_layout(layout: QVBoxLayout, *, spacing: int = BUCKET_HEADER_SPACING) -> QVBoxLayout:
     """The one inner margin of a page's box, so that nothing jumps when the pill above changes. ``spacing`` is that of
     a box of buckets; a box of plain rows takes ``BUCKET_ROW_SPACING``."""
     layout.setContentsMargins(*GROUP_MARGINS)

@@ -62,6 +62,7 @@ from ui.tabs.shared_styles import (
     add_row_note,
     build_bucket_toggle,
     finalize_bucket_body as _finalize_bucket_body,
+    BUCKET_HEADER_SPACING,
     fit_group_layout,
     style_group_box,
 )
@@ -975,6 +976,7 @@ def _build_card_group(
         on_toggle=lambda checked, bucket=key: tab.set_widget_bucket_state("steam", bucket, checked),
         defer_initial_visibility=True,
     )
+    card_layout.setSpacing(BUCKET_HEADER_SPACING)
 
     enabled_attr = f"{key}_enabled"
     position_attr = f"{key}_position"
