@@ -32,6 +32,9 @@ Checked against the source before deciding: the modules of C3 by name, every PyO
       `os.fsync` only checks the descriptor unless a test is marked `real_fsync` (24 Dec). `test_settings_dialog.py` 166
       to 16 s, `test_appearance_conversion.py` 210 to 35 s; eight files 471 to 124 s. With the settings file's flush
       taken out, `test_settings_slice4_audit.py` turns red.
+- [x] **D1, the five Arrange tests:** the test lays the saver's cards out before it reads them, as the meter does; 16
+      pass (24 Dec). With Weather 20 px higher in the meter alone, all five are red again, and the shown card's test
+      with them.
 
 ## Index
 

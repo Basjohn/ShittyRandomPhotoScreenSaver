@@ -6,9 +6,8 @@
 
 The temporary checklist of side defects: what was found in passing and is not mended yet, each with its cause, its cure
 and its owner. Grouped by nobody's plan but their own: Extruded Bubble's glass and its stored check, Waveform's edges
-and water, Settings by keyboard and screen reader, the audio core's odd files, and twelve tests
-that fail on main (five from 22 Dec, seven from 23 Dec). What is closed leaves this page; watches with no work owed are
-in the [Watchlist](Watchlist.md).
+and water, Settings by keyboard and screen reader, the audio core's odd files, and the tests that fail on main. What is
+closed leaves this page; watches with no work owed are in the [Watchlist](Watchlist.md).
 
 ## Index
 
@@ -67,13 +66,6 @@ in the [Watchlist](Watchlist.md).
       not bake as Vulkan GLSL and `neon_rain.py:47` calls `step_text` with an argument the checker cannot resolve
       (`test_vulkan_shader_readiness.py`, two tests). (`native_lab.py`'s output past `artifact_paths`, two tests more:
       closed 22 Dec.)
-- [ ] **Five tests of Arrange beside the saver read a card before Qt has laid it out (23 Dec, the same on main).**
-      `tests/test_arrange_saver_geometry_parity.py`: Weather's card is 185 high there and 119 in Arrange. A `Column`
-      takes its size when its window draws, and these windows are never shown, so Weather keeps the height of its first,
-      narrow layout. The same file's `test_meter_matches_a_polished_shown_card…` compares with a card that was shown and
-      passes: the product agrees with itself. Cure: lay the saver's cards out in the test (`QQuickItem.ensurePolished`)
-      before they are read. Since when is not known. Owner: the full code audit's test part (step 14b), or whoever
-      touches the file.
 - [~] **Eight product faults the Theme Studio's coverage found are mended (22 Dec), each with its test:** roles a theme
   sets and a surface did not show, and things unreadable in some themes (the list: this file at `491ebdec6`). Close with
   the Studio's acceptance.
