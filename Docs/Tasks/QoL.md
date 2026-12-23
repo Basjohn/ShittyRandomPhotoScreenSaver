@@ -245,9 +245,17 @@ Guided Setup follow-ups and a theme catalogue release question.
       is kept and replayed; Edit cannot start in it; `engine.stop` clears it.
     - A line in `CONTRACTS` (`test_settings_visualizer_route_write_cost.py`) for the load, and an audit by someone who
       did not build it (`Settings_Architecture.md`, "Proving a change").
-  - **Step 2:** a widget shown before and after is not renewed: it stays with its data and moves to its new place. Of
-    about ten widgets on in both slots, six to seven have an unchanged section. The Visualizer stays when its mode,
-    preset and display do.
+  - **Live** (23 Dec, a copy of those nine layouts, Display 1's private desktop): every load renewed in place, about
+    1.5 s from the key to the last fade. The renewal is one block on the GUI thread of 340 to 500 ms: nine widgets at 25
+    to 40 ms each, the collection 60 ms, the Visualizer 60 ms, no single cause. Nothing shows it (the layer is out)
+    unless a photo change is running, which stands still that long. A second pause of 1.2 to 1.4 s behind one load was
+    Extruded Bubble's first picture, cured for every way into the mode
+    ([R-313](../Historical_Bugs/R-313_Extruded_Bubbles_First_Picture_Made_Every_Shader_Text_On_The_GUI_Thread.md)).
+  - **Step 2:** a widget shown before and after is not renewed: it stays with its data and moves to its new place. Over
+    all pairs of the nine slots 328 of the 728 widgets a load shows stay as they are, or change only their place: the
+    block falls to about 280 ms. The Visualizer stays when its mode, preset and display do (6 of the 72 pairs). If a
+    photo change must not stand still at all: admit the rest a widget a turn of the GUI thread, behind the closed gates
+    (the longest block is then one widget), with the request pending until the last.
   - **To prove:** every slot pair from test-made slots ends equal to a fresh start's result (owners, places, z-order),
     with a control; loads in quick succession, during a transition, with an Expanded Visualizer, in Edit, with Settings
     open; no wallpaper change and no black frame; the time from the key to the last fade before and after.
@@ -306,6 +314,11 @@ Guided Setup follow-ups and a theme catalogue release question.
 - [~] **An orbit option in the Visualizer Capture Studio (operator, 18 Dec: "very nice ... when appropriate"; lower
   priority):** built 23 Dec: "Let the camera circle", offered where a mode has Auto Rotate, starts it at the capture's
   first frame as the O key does, at the mode's own speed or a chosen one (`release_media.py --orbit`).
+- [ ] **The first visualizer of a run loads only its own mode (lead, 23 Dec):** `native_schema.schema_for_mode` imports
+      every mode's record schema and, through them, its modules: 275 ms on the GUI thread at the first admission of a
+      start, and once more in the engine's process. Load the asked mode's alone; a later mode's then load on the pool
+      with its preparation (`native_route.prepare_mode`: 160 ms Extruded Bubble, 85 Neon Lake, 10 to 50 the others; none
+      of them lies on an import cycle). Measure a start before and after.
 - [ ] **Shaders prepare themselves ahead (operator, 23 Dec):** "That could be accomplished in the background or a
       visible small themed Shader Compilation step which is increasingly common nowadays. Could even compile in the
       settings menu but would need interupption and resume resilience." Before the next public release; does not hold
