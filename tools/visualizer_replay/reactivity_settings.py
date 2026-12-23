@@ -29,19 +29,21 @@ from tools.visualizer_replay.pairwise_sets import (ES_LEVELS as _ES_LEVELS, NEON
 
 
 def _es_edges(full: bool = False) -> dict[str, dict]:
-    """The Extruded Spectrum branch runs: a pairwise covering set of its four switches (smooth edges, bar fill,
-    reflection, ghost) over the classes that draw something; ``full`` is the whole product of 24, kept only to prove
-    every class is reachable from settings. Finite predicate representatives, not an arbitrary setting parser."""
+    """The Extruded Spectrum branch runs: a pairwise covering set of its five switches (smooth edges, bar fill,
+    reflection, ghost, cast shadow) over the classes that draw something; ``full`` is all 40 classes, kept only to prove
+    every one is reachable from settings. Finite predicate representatives, not an arbitrary setting parser."""
     from tools.visualizer_replay.pairwise_sets import es_rows
 
     edges = {}
-    for smooth, bars, reflection, ghost in es_rows(full):
-        name = es_name((smooth, bars, reflection, ghost))
+    for smooth, bars, reflection, ghost, shadow in es_rows(full):
+        name = es_name((smooth, bars, reflection, ghost, shadow))
         edge = {'extruded_spectrum_smooth_edges': smooth,
                 'extruded_spectrum_bar_fill_color': ColourAlpha({'opaque': 255, 'translucent': 128, 'none': 0}[bars]),
                 'extruded_spectrum_reflection': 1.0 if reflection else 0.0,
                 'extruded_spectrum_ghosting_enabled': ghost,
-                'extruded_spectrum_ghost_alpha': 1.0 if ghost else 0.0}
+                'extruded_spectrum_ghost_alpha': 1.0 if ghost else 0.0,
+                'extruded_spectrum_shadow_enabled': shadow,
+                'extruded_spectrum_shadow_strength': 1.0 if shadow else 0.0}
         if bars == 'none':
             edge.update(extruded_spectrum_colouring='Bar Colours', extruded_spectrum_bar_border_opacity=0.0)
         edges[name] = edge

@@ -23,6 +23,8 @@ from rendering.gl_programs.extruded_spectrum_program import (
     extruded_fit,
     extruded_fullscreen_fit,
     extruded_reach,
+    extruded_shadow_kept,
+    extruded_shadow_length,
 )
 from rendering.gl_programs.scene3d import scene3d_detail, scene_samples
 from rendering.quick.scene3d.frame import reach_item_frame
@@ -47,12 +49,14 @@ def extruded_quality(parameters) -> tuple[int, float]:
 
 
 def extruded_shadow(parameters) -> tuple[float, float]:
-    """The cast shadow's (length in bar heights, strength): (0, 0) where none is drawn."""
+    """The cast shadow's (length in bar heights, below 0 on the near side of the row in the world, strength): (0, 0) where
+    none is drawn."""
     strength = max(0.0, min(1.0, float(parameter(parameters, "extruded_spectrum_shadow_strength"))))
     if not EXTRUDED_CAST_SHADOW_AVAILABLE or strength <= 0.0 or not bool(
             parameter(parameters, "extruded_spectrum_shadow_enabled")):
         return 0.0, 0.0
-    return EXTRUDED_SHADOW_LENGTHS[str(parameter(parameters, "extruded_spectrum_shadow_reach"))], strength
+    return extruded_shadow_length(EXTRUDED_SHADOW_LENGTHS[str(parameter(parameters, "extruded_spectrum_shadow_reach"))],
+                                  EXTRUDED_MAX_TURN * float(parameter(parameters, "extruded_spectrum_turn"))), strength
 
 
 def extruded_bar_records(levels, peaks, count: int, order=None) -> bytes:
@@ -71,13 +75,13 @@ def extruded_hue_shift(animation_time: float, hue_drift: float) -> float:
 
 def extruded_fit_memo() -> SimpleNamespace:
     """A fresh fit memo for ``extruded_scene``: the fit is recomputed only when the view or the card's shape changes."""
-    return SimpleNamespace(fit_key=None, fit=(1.0, 0.0), xoffset=0.0)
+    return SimpleNamespace(fit_key=None, fit=(1.0, 0.0), xoffset=0.0, shadow=0.0)
 
 
 def extruded_scene(frame, memo: SimpleNamespace):
     """(layout, field, centre, depth, tilt, turn, reflection, overflow, fit) for this frame's view
     and shape, or None when there is nothing to draw; the fit is recomputed only when they change
-    (kept on ``memo``, an ``extruded_fit_memo``)."""
+    (kept on ``memo``, an ``extruded_fit_memo``, with ``memo.shadow``: the cast shadow's drawn length)."""
     snapshot = frame.snapshot
     presentation = snapshot.presentation
     parameters = snapshot.logical.mode_state.parameters
@@ -110,11 +114,12 @@ def extruded_scene(frame, memo: SimpleNamespace):
     if key != memo.fit_key:
         if expanded:
             scale, floor, memo.xoffset = extruded_fullscreen_fit(
-                0.5 * layout.bar_span / height, depth, tilt, reflection, content_width / height, turn)
-            memo.fit = (scale, floor)
+                0.5 * layout.bar_span / height, depth, tilt, reflection, content_width / height, turn, shadow)
+            memo.fit, memo.shadow = (scale, floor), shadow
         else:
-            memo.fit = extruded_fit(0.5 * layout.bar_span / height, depth, tilt, reflection, content_width / height,
-                                    turn, overflow, shadow)
+            view = (0.5 * layout.bar_span / height, depth, tilt, reflection, content_width / height, turn, overflow)
+            memo.shadow = extruded_shadow_kept(*view, shadow)
+            memo.fit = extruded_fit(*view, memo.shadow)
             memo.xoffset = 0.0
         memo.fit_key = key
     if expanded:

@@ -6,11 +6,11 @@
 
 The temporary checklist of side defects: a lab check owed at reuse, the onboarding media mismatch and stepped edges on
 Waveform's ribbons and dashes on Extruded Bubble's single shells are open, so is a swollen bubble that covers half the
-view, and so are four layout defects of Settings and the Studio (23 Dec) and five tests that fail on main (22 Dec); two
-of the native core (hosting a window held the GUI thread, a process ending with the core's objects open hung) are closed
-with their build; its spikes on fused shells and glow that shone through its glass are closed. The watches with no work
-owed (a Studio tooltip failure, a rehearsal probe failure, an Extruded Bubble P repeat frame, an 18 Dec stall pair) are
-in the [Watchlist](Watchlist.md).
+view, and so are four layout defects of Settings and the Studio (23 Dec) and seven tests that fail on main (five from 22
+Dec, two from 23 Dec); two of the native core (hosting a window held the GUI thread, a process ending with the core's
+objects open hung) are closed with their build; its spikes on fused shells and glow that shone through its glass are
+closed. The watches with no work owed (a Studio tooltip failure, a rehearsal probe failure, an Extruded Bubble P repeat
+frame, an 18 Dec stall pair) are in the [Watchlist](Watchlist.md).
 
 ## Index
 
@@ -47,6 +47,10 @@ in the [Watchlist](Watchlist.md).
       leaves, stems, rock and shelf solids (`extruded_bubble_program.py`, `extruded_bubble_shelf.py`) are drawn that
       way. Cure: `layout(early_fragment_tests) in;` in each such fragment that neither writes its own depth nor cuts a
       shape out by throwing pixels away; measure before and after. Owner: Extruded Bubble's builder.
+- [ ] **A dark hole edged in magenta in Rain Slick's water (23 Dec, Visual Auditor).** Left of the ribbon's foot at
+      (1430-1530, 975-990) at 1080p, 22.0 s of `1985_loud1`: a ripple's flank throws those pixels past the end of the
+      ribbon's mirror image, so the hole has the image's own edge. Smaller since `cdf8146e8`, not gone. Owner:
+      Waveform's water (`mirrorDrawn` in `waveform_cloth_mirror.py`), with its next pass.
 - [ ] **Stair-stepped sheet edges on Waveform's ribbons (22 Dec, Visual Auditor, seen on Bead Me Up at 1600x900).** The
       lower edge of a steep sheet shows steps under the rim where a bright strand crosses it. Old and new builds alike.
       Checked 23 Dec: the threads and rims beside it are clean now, the body's own cut edge still steps (the same
@@ -96,6 +100,14 @@ in the [Watchlist](Watchlist.md).
       not bake as Vulkan GLSL and `neon_rain.py:47` calls `step_text` with an argument the checker cannot resolve
       (`test_vulkan_shader_readiness.py`, two tests). (`native_lab.py`'s output past `artifact_paths`, two tests more:
       closed 22 Dec.)
+- [ ] **Neon Lake and Concrete Rain load each other's frame runtime (23 Dec).** In
+      `tests/test_visualizer_mode_dormancy.py` `test_real_sole_enabled_tick_imports_only_active_frame_runtime` fails for
+      `[concrete_rain]` (since 22 Dec) and `[shockwave_grid]` (since Crescent Gap came in). `concrete_rain_capture.py`
+      line 11 takes `music_drive_target` from `shockwave_frame_runtime`, which brings Spectrum's too;
+      `neon_swell_runtime.py` line 25 takes `HIT_SCALE`, `HIT_SPAN`, `follow`, `hit_strength` and `unit` from
+      `concrete_rain_frame_runtime`. No picture is affected; a mode that is off costs its import. Cure: what both read
+      goes into one small module of its own (the hit's strength, the voice's drive), and the four files import from
+      there. Owner: Concrete Rain's next builder.
 - [x] **Waveform Ribbon with smoke failed in the engine worker (found and closed 22 Dec).** `SmokeLook`, `SmokeFrame`
       and `SmokeAir` were not in the frame codec, so every such frame was refused at the worker's publish.
 - [x] **`run_chunked.py --chunks 1` left files out and reported a pass (found and closed 22 Dec).** With files of both

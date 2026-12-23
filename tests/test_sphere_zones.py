@@ -2,10 +2,12 @@
 the end of its travel (``widgets/spotify_visualizer/sphere_zones.py``, ``sphere_frame_runtime.py``)."""
 from __future__ import annotations
 
+import itertools
 from dataclasses import dataclass
 from types import SimpleNamespace
 
 import numpy as np
+import pytest
 
 from tools.visualizer_replay.sphere_zones import (
     fragment_radial, mounds, shell, tracer_measures, turned, voice_hills, zone_weights,
@@ -954,7 +956,7 @@ def test_a_fragment_leaves_whole_and_goes_without_a_speck_or_a_leap():
     far, size = np.array([cohort_flow(_cohort(progress=min(1.0, at), outtake=True), SEEDS) for at in steps]).transpose(1, 0, 2)
     assert size[0].max() == 0.0 and size[-1].max() == 0.0 and far[0].max() == 0.0
     assert size.max(0).min() > 0.95                                         # every block is seen whole
-    assert ((size > 0.02) & (size < 0.3) & (far > 0.3)).mean(0).max() < 0.08        # and is hardly ever a speck
+    assert not ((size > 0.0) & (size < 0.45)).any()                          # and never a speck
     under_way = size > 0.0
     leap = np.abs(np.diff(far, axis=0))[under_way[1:] & under_way[:-1]]
     assert leap.max() < 0.08 and (np.diff(far, axis=0)[under_way[1:] & under_way[:-1]] >= 0.0).all()        # always outward
@@ -962,16 +964,86 @@ def test_a_fragment_leaves_whole_and_goes_without_a_speck_or_a_leap():
     assert first.max() - first.min() > 8                                    # a burst: not all in one frame
 
 
-def test_an_arriving_fragment_lands_in_its_own_place():
+@pytest.mark.parametrize("duration", (0.84, 1.9))
+def test_a_fragment_that_comes_home_is_first_seen_to_leave_its_own_place(duration):
+    """23 Dec 2026: it stood clear of the ball from its first frame, half as large as the rest."""
     from tools.visualizer_replay.sphere_zones import cohort_flow
 
-    steps = [step * FRAME / 0.84 for step in range(int(0.84 / FRAME) + 2)]
-    far, size = np.array([cohort_flow(_cohort(progress=min(1.0, at)), SEEDS) for at in steps]).transpose(1, 0, 2)
-    assert far[-1].max() == 0.0 and size[-1].min() == 1.0
-    away = far > 0.0
-    assert far.max(0).min() > 0.4 and size[away & (far < 0.3)].min() > 0.95         # whole before it is near
-    landing = np.diff(far, axis=0)[away[:-1] & ~away[1:]]
-    assert np.abs(landing).max() < 0.02                                     # it settles, it does not drop
+    steps = [step * FRAME / duration for step in range(int(duration / FRAME) + 2)]
+    for bounce in (0.0, 1.0):
+        far, size = np.array([cohort_flow(_cohort(progress=min(1.0, at), vocal_bounce=bounce), SEEDS)
+                              for at in steps]).transpose(1, 0, 2)
+        assert (size == 1.0).all()                                          # whole all the way
+        assert far[0].max() == far[-1].max() == 0.0 and far.max(0).min() > 0.8      # from its place, well out, and back
+        first = np.argmax(far > 0.0, axis=0)
+        beside = far[first, np.arange(len(first))]
+        assert beside.max() < 0.12 and (far[first + 2, np.arange(len(first))] > beside).all()
+        assert (np.argmax(far, axis=0) - first > 5).all()                   # its way out is several pictures long
+        landing = np.diff(far, axis=0)[(far[:-1] > 0.0) & (far[1:] == 0.0)]
+        assert np.abs(landing).max() < 0.02                                 # it settles, it does not drop
+
+
+def test_a_fragment_turns_back_before_any_corner_of_it_leaves_the_picture():
+    from tools.visualizer_replay.sphere_zones import flight_travel, projected, turned
+
+    corner, draw = 0.23, np.random.default_rng(3)
+    axes = draw.normal(size=(len(DIRECTIONS), 3))
+    ways = DIRECTIONS + zones.FLOW_STRAY * axes / np.linalg.norm(axes, axis=1, keepdims=True)
+    ways /= np.linalg.norm(ways, axis=1, keepdims=True)
+    view = {"sphere_spin_direction": "Default", "sphere_turn": 0.1, "sphere_tilt": 0.2}
+    toward, way = (turned(np.linspace(0.0, 40.0, 60), these, view) for these in (DIRECTIONS, ways))
+    round_it = draw.normal(size=(40, 3))
+    round_it *= corner / np.linalg.norm(round_it, axis=1, keepdims=True)
+    for room, body in itertools.product(((3.6,) * 4, (2.3,) * 4, (2.0, 2.9, 2.9, 2.4)), (1.1, 1.4)):
+        def outside(centre):
+            """How far any corner stands past the picture's edge (above 0: it is cut)."""
+            place = centre[..., None, :] + round_it
+            seen, _w = projected(np.ones(place.shape[:-1]), place, 1.0)
+            return np.maximum(np.maximum(-room[0] - seen[..., 0], seen[..., 0] - room[2]),
+                              np.maximum(seen[..., 1] - room[1], -room[3] - seen[..., 1])).max(-1)
+        start = toward * body
+        travel = flight_travel(4.0, start, way, corner, SEEDS, room, 1.0)
+        inside = outside(start) < -0.12
+        assert inside.mean() > 0.8 and outside(start + way * travel[..., None])[inside].max() < -0.1     # nor comes near
+        assert np.median(travel) > 0.3                                       # and still flies
+        # Each turns back at a distance of its own: from one place and one way they do not gather as if under glass.
+        up = np.broadcast_to((0.0, 1.0, 0.0), (len(SEEDS), 3))
+        rise = flight_travel(4.0, up * body, up, corner, SEEDS, room, 1.0)
+        assert np.ptp(np.percentile(rise, (10, 90))) > 0.5 * rise.max()
+
+
+def _flown(cohorts=(), **parameters):
+    """The ball with these cohorts under way, drawn by the native core, black round it: rows of red, green, blue."""
+    from dataclasses import replace
+
+    from tests.test_qtquick_extruded_spectrum import H, W, _snapshot
+    from tools._native_snapshot_capture import draw, open_capture
+
+    shot = _snapshot("sphere", **{**dict(sphere_fade_incoming_blocks=True, sphere_taste_the_rainbow_surfaces=True,
+                                          sphere_gloss=0.05, sphere_specular=0.1), **parameters})
+    shot = replace(shot, logical=replace(shot.logical, mode_state=replace(shot.logical.mode_state, particle_cohorts=tuple(cohorts))))
+    capture = open_capture(W, H)
+    try:
+        return draw(capture, shot, (W, H), mode="sphere")[..., :3].astype(float)
+    finally:
+        capture.close()
+
+
+TOP = max(SHELL, key=lambda zone: zones.ZONE_DIRECTIONS[zone][1])
+
+
+@pytest.mark.qt
+def test_a_flying_fragment_is_as_bright_as_its_cube_and_leaves_a_gap_that_closes_as_it_lands(qt_app):
+    """23 Dec 2026: pieces flew olive beside yellow cubes, over a ball that was missing nothing."""
+    ball = _flown().max(-1)
+    away = _flown([_cohort(section=TOP, progress=0.45)]).max(-1)
+    on_ball = ball > 12.0
+    pieces, cubes = away[~on_ball & (away > 12.0)], ball[on_ball & (np.abs(away - ball) > 12.0)]
+    assert pieces.size > 2000 and cubes.size > 1000
+    assert np.median(pieces) > 0.95 * np.median(cubes) and np.percentile(pieces, 10) > 0.85 * np.percentile(cubes, 10)
+    assert (on_ball & (away < 6.0)).sum() > 200                              # seen against the dark, the gap is a gap
+    landed = _flown([_cohort(section=TOP, progress=0.9999)]).max(-1)
+    assert np.abs(landed - ball).max() < 12.0                                # and nothing of it is left
 
 
 def test_what_leaves_breaks_off_where_the_sound_struck_and_the_voices_where_it_sings():
@@ -1020,7 +1092,8 @@ def test_the_shader_draws_the_zone_map_the_runtime_uses():
                  f"mix({zones.FLOW_SHARE[0]:.9f}, {zones.FLOW_SHARE[1]:.9f}, fullness)",
                  f"mix({zones.FLOW_OWN[0]:.9f}, {zones.FLOW_OWN[1]:.9f}, ownShare(73.9))",
                  f"{1.0 + zones.FLOW_LATE:.9f} - {zones.FLOW_LATE:.9f} * ownShare(131.7)",
-                 f"max(progress - {zones.FLOW_SHRINKS:.9f}, 0.0)", f"smoothstep(0.0, {zones.FLOW_GROWN:.9f}, progress)"):
+                 f"max(progress - {zones.FLOW_SHRINKS:.9f}, 0.0)", f"max(progress - {zones.FLOW_OUT:.9f}, 0.0)",
+                 f"{zones.FLOW_HOMEWARD:.9f} * smoothstep(0.0, {zones.FLOW_OUT:.9f}, progress)", f"step({zones.FLOW_CRUMB:.9f}, whole)", f"ahead)) - {zones.FLOW_CLEAR:.9f}, vec2(1.0e-3))"):
         assert text in _VERTEX_SOURCE, text
 
 
