@@ -316,10 +316,7 @@ def _build_shadow_direction_picker(
     tab._selected_shadow_direction = current
     tab._shadow_direction_buttons = {}
 
-    label = QLabel("Shadow Direction:")
-    shared_styles.apply_shared_label_style(label, "FORM_ROW_LABEL_STYLE")
-    label.setMinimumWidth(150)
-
+    row, _label = add_aligned_row(layout, "Shadow Direction:")
     grid = QGridLayout()
     grid.setContentsMargins(0, 0, 0, 0)
     grid.setSpacing(2)
@@ -349,13 +346,8 @@ def _build_shadow_direction_picker(
         tab._shadow_direction_buttons[direction] = button
         grid.addWidget(button, grid_row, grid_col)
 
-    row = QHBoxLayout()
-    row.setContentsMargins(0, 8, 0, 8)
-    row.setSpacing(12)
-    row.addWidget(label)
     row.addLayout(grid)
     row.addStretch()
-    layout.addLayout(row)
 
 
 def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:

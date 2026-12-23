@@ -48,11 +48,16 @@ class OutlinedButton(QPushButton):
     """A shared-style Settings button with a seam-free painted border."""
 
     def __init__(self, text: str = "", parent=None, *, role: str = "secondary",
-                 font_px: int | None = None, font_weight: int | None = None) -> None:
+                 font_px: int | None = None, font_weight: int | None = None, main: bool = False) -> None:
         super().__init__(text, parent)
         if role not in _ROLES:
             raise ValueError(f"unknown OutlinedButton role: {role!r}")
         self._role = role
+        # ``main``: the one of a popup's buttons that Enter presses. Bold in a stronger line of its own ink; not filled,
+        # which reads as a stuck hover.
+        self._main = main
+        if main and font_weight is None:
+            font_weight = 700
         style, radius, _stroke, width, _tokens = _ROLES[role]
         # The stylesheet keeps an equally wide *transparent* border in every state
         # so padding, size hints and the surface fill are unchanged; paintEvent
@@ -91,6 +96,8 @@ class OutlinedButton(QPushButton):
 
     def _border_color(self) -> QColor:
         normal, hover, pressed, disabled = _ROLES[self._role][4]
+        if self._main:
+            normal = hover = "control.button.text"
         if not self.isEnabled():
             token = disabled
         elif self.isDown() or self.isChecked():  # a latched button reads as held down
@@ -104,6 +111,7 @@ class OutlinedButton(QPushButton):
     def paintEvent(self, event) -> None:  # type: ignore[override]
         super().paintEvent(event)
         _style, radius, width, _css_width, _tokens = _ROLES[self._role]
+        width += 0.75 if self._main else 0.0
         radius = settings_corner_radius(radius, _ROLE_CORNER_CAPS[self._role])
         inset = width / 2.0
         rect = QRectF(self.rect()).adjusted(inset, inset, -inset, -inset)

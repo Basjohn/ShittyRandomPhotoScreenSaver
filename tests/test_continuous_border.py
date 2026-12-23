@@ -216,6 +216,43 @@ def test_the_colour_dialog_is_drawn_in_its_theme_at_every_scale(qapp) -> None:
         set_active_settings_theme(worn)
 
 
+def test_the_colour_dialog_ends_in_one_line_and_marks_its_main_button(qapp) -> None:
+    from PySide6.QtCore import QPoint
+    from PySide6.QtGui import QColor
+    from PySide6.QtWidgets import QDialogButtonBox, QLabel, QLineEdit, QPushButton, QSpinBox
+
+    from ui.styled_popup import StyledColorPicker
+
+    dialog = StyledColorPicker.make_dialog(QColor(120, 40, 140), None, "Choose")
+    try:
+        dialog.adjustSize()
+        dialog.grab()                                       # lays it out
+        inside = dialog._color_dialog
+        buttons = inside.findChild(QDialogButtonBox)
+        ok, cancel = (buttons.button(getattr(QDialogButtonBox.StandardButton, name)) for name in ("Ok", "Cancel"))
+
+        def right(widget) -> int:
+            return widget.mapTo(dialog, QPoint(widget.width(), 0)).x()
+
+        fields = max(right(field) for field in inside.findChildren(QSpinBox))
+        assert right(ok) == fields
+        body = dialog.body
+        first = min(label.mapTo(dialog, QPoint(0, 0)).x() for label in body.findChildren(QLabel))
+        assert right(body) - fields == first - body.x()
+        # Bold in a stronger line: its row of pixels through the frame's left edge has more of the ink than Cancel's.
+        def ink(button) -> int:
+            picture = button.grab().toImage()
+            ground = QColor(picture.pixel(picture.width() // 2, 6)).lightness()
+            return sum(abs(QColor(picture.pixel(x, picture.height() // 2)).lightness() - ground) for x in range(6))
+        assert ink(ok) > ink(cancel) > 0
+        words = [thing.text() for kind in (QLabel, QPushButton) for thing in inside.findChildren(kind)]
+        assert any("olour" in word for word in words) and not any("olor" in word for word in words)
+        for field in inside.findChildren(QSpinBox):
+            assert field.findChild(QLineEdit).width() > field.fontMetrics().horizontalAdvance("000"), "room for the number"
+    finally:
+        dialog.deleteLater()
+
+
 def test_circle_indicators_contrast_with_the_themes_checkbox_text(qapp, tmp_path, monkeypatch) -> None:
     """Light themes (dark text) get dark rings; light-text themes keep the shipped white SVGs."""
     import core.settings.storage_paths as paths
