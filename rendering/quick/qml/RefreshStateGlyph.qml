@@ -3,6 +3,8 @@ import QtQuick
 // Shared retained refresh presentation. Provider/runtime work owns only BUSY/IDLE;
 // this glyph joins the display's one short transition epoch on each state edge.
 // No animation, timer, or cadence owner lives in this component.
+// The arrow is a hairline in the font it comes from, so it is always bold: a card that left that out had a far
+// fainter sign than the others. Every card gives it its text's colour.
 Item {
     id: refreshStateGlyph
 
@@ -13,7 +15,6 @@ Item {
     property color glyphColor: "white"
     property color hoverColor: "white"
     property string fontFamily: ""
-    property bool bold: false
     property real restOpacity: 0.7
     property bool shadowEnabled: false
     property bool shadowSoft: false
@@ -81,7 +82,7 @@ Item {
             ? refreshStateGlyph.hoverColor : refreshStateGlyph.glyphColor
         font.family: refreshStateGlyph.fontFamily
         font.pixelSize: Math.min(parent.width, parent.height) * 0.72
-        font.bold: refreshStateGlyph.bold
+        font.bold: true
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
         shadowEnabled: refreshStateGlyph.shadowEnabled
@@ -102,7 +103,7 @@ Item {
             ? refreshStateGlyph.hoverColor : refreshStateGlyph.glyphColor
         font.family: refreshStateGlyph.fontFamily
         font.pixelSize: Math.min(parent.width, parent.height) * 0.72
-        font.bold: refreshStateGlyph.bold
+        font.bold: true
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
         shadowEnabled: refreshStateGlyph.shadowEnabled

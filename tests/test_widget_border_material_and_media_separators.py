@@ -19,7 +19,6 @@ def source(name: str) -> str:
 def test_global_border_choice_and_density_ride_existing_persistence_and_style() -> None:
     defaults = source("core/settings/default_settings.py")
     opacities = source("core/settings/surface_opacity.py")
-    ui = source("ui/tabs/widgets_tab_defaults.py")
     resolver = source("rendering/quick/widgets/surface_material.py")
     host = source("rendering/quick/widgets/host.py")
     overlay = source("rendering/quick/qml/OverlayWidget.qml")
@@ -30,10 +29,6 @@ def test_global_border_choice_and_density_ride_existing_persistence_and_style() 
     assert isinstance(border_mode, str) and border_mode.strip()
     assert -1.0 <= float(density_adjust) <= 1.0
     assert '"border_surface"' in opacities
-    assert '"Border Surface:"' in ui and '"Border Opacity:"' in ui
-    assert 'for material in ("normal", "inherit", "acrylic", "glass", "frosted", "mica", "smoked"):' in ui
-    assert 'border_surface_mode_combo.currentData()' in ui
-    assert 'add_material_opacity_slider("border_surface", "Border Opacity:")' in ui
     assert 'resolve_border_surface_mode(widgets_config)' in resolver
     assert 'border_surface_opacity_adjust=border_adjustment' in resolver
     assert 'border_surface_mode: str = "inherit"' in host

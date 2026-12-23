@@ -973,6 +973,12 @@ def main() -> int:
     if args.changed and not args.isolated:
         parser.error("--changed needs --isolated")
 
+    if sys.platform == "win32":     # the whole runner moves, so its batches are its own children there: a dump of a hung
+        sys.path.insert(0, str(TESTS_DIR.parent))       # one shows the tests, not a process that waits for them
+        from tools.private_desktop import on_the_users_desktop, rerun_on_the_test_desktop
+        if on_the_users_desktop():
+            return rerun_on_the_test_desktop()
+
     _yield_the_machine()
     if args.split:
         if len(args.targets) != 1 or not Path(args.targets[0]).is_file():

@@ -22,6 +22,7 @@ light. Shadow Theatre (Waveform's strands, see-through) and Canopy Cut (kelp on 
   - [Canopy Cut, sixth round](#canopy-cut-sixth-round)
   - [Canopy Cut, seventh round](#canopy-cut-seventh-round)
   - [Canopy Cut, eighth round](#canopy-cut-eighth-round)
+  - [Canopy Cut, ninth round](#canopy-cut-ninth-round)
 
 ## Scope and status
 
@@ -527,3 +528,53 @@ Two gains asked for after the audit of the seventh (7 against the plate, 7.5 on 
   edge; the shadows' leaf shapes are less clear than the plate's; the middle ribbons still cross.
 - [ ] **Cost at 4K**: to be timed by the lead. No pass and no tap was added; a shadow's edge is looked for over a wider
   disc (`WIDEST`), and each bead's place takes a few more sums.
+
+### Canopy Cut, ninth round
+
+From the operator's live run of 23 Dec. Judged in motion, over songs, a pause and idle, never on stills alone.
+
+- [~] **The surface is still too fast** ("the surface also still moves too fast regardless of music power"). The 0.6 of
+  22 Dec scales a clock that itself runs with the music (`_motion_rate`: about .5 at rest, over 2 when loud), so loud
+  music takes it far past what was slowed. Here the surface gets a clock of its own, summed as the other is: slow at
+  rest, and only a little quicker at the loudest; what the music moves is the height of its swells, its glints and the
+  light through it. The net of light on the ledge keeps going with it. Kelp and the other scenes keep their pace.
+  *Built 23 Dec:* `_advance_surface` (the simulation) and one record field (`shelf_surface`). Seen overhead, in a
+  picture 1672 wide: 360 pixels a second in loud music before, 29 now; 8 at rest before, 14 now. The swells rise in a
+  third of a second and settle in over one, so they follow the passage and no beat shakes them; the light in the
+  surface's window goes from 154 to 181 of 255 in loud music and never below what it is at rest.
+- [~] **Bubbles through the whole water** ("the bubbles are sparse and all concentrated near the camera"; "bubble
+  placement and fill rework"). They are born in one narrow patch near the eye. They should fill the picture from the
+  near water to the haze: large ones few and well apart, many middling and small ones farther off, paler and slower with
+  distance, in loose groups with open water between, right side and behind the kelp included, and never a wall before
+  the stand. How many are seen follows the music as in the other scenes. The bead columns stay.
+  *Built 23 Dec:* they rise from all of the ledge (`open_water`, `_over_floor`), a new group where the home view has the
+  most room. Seen a frame in music: 34 to 36 (6 before), about 10 at the left, 14 in the middle, 10 to 12 at the right
+  (0, 5 and 0.5 before), over half of them more than 20 units off (a quarter before). At rest 23 to 28 (4 to 5 before).
+  About 0.8 ms more at 3840 x 2160 in music, all of it in the bubbles' own pass.
+- [~] **A little more push to the right** ("bubbles need more force to the right as well, just a bit"): they rise more
+  slantwise, with the kelp's lean and the surface's way. A bit: still rising far more than drifting. *23 Dec:* 19
+  degrees from upright, where it was 11.5 (the preset's stream).
+- [~] **What the lead and the auditor found in it** (23 Dec, 7 of 10 against 6.5 before), put right the same evening:
+  - *Bubbles crossed like linked rings.* Two at about one depth hardly ever cross now: they are born apart by the sum of
+    their radii and keep that on the rise with the drift they have. Crossing pairs a frame in music: 2.2 to 3.1 before,
+    0.07 at most now; in a pause none. Bubbles at clearly different depths still cover each other.
+  - *One giant took the middle.* The largest is bounded against the view; a hard hit sends up four to six bubbles
+    instead. Largest against the middle one of its frame, by area: 7 to 11 times before, 3.5 now.
+  - *The bright water was a flat white slab with a straight edge.* It keeps its ripples to its brightest place, and its
+    edge breaks up into the pattern below it.
+  - *The glare round the sun grew with the music.* Most of that is gone, not all. Burnt out in the sun's corner (0-480,
+    0-300; every channel 245 and more) in music: 21 to 26 % before the round, 32 to 34 % in it, 27 to 29 % now. At rest
+    it is 27 % too, so the music no longer adds to it.
+  - *The bead columns' feet hung 10 to 50 pixels over the ledge.* They ended at the ledge's far edge as it is worked
+    out, and the water takes the rock before that; they end at the outline that is seen, and past the edge they come up
+    from behind it. Their gaps close toward the foot.
+  - *Bubbles near the right edge were ovals.* Over the ledge each is drawn round wherever it stands in the frame, from
+    packs of its own (`EB_LEDGE`): in the shared text the same line, never taken, changed a few pixels of every other
+    scene with clear glass.
+  - Unchanged by it: the surface's speed (30/19/15 pixels a second overhead, midway and far in loud music, 14/9/7 at
+    rest) and all 22 pictures of the mode's eleven other presets, to the pixel. 5.8 ms at 3840 x 2160 in music, the card
+    shared with another run.
+- **In main since 23 Dec; the auditor: 8 of 10, fit for the product.** Remaining gains, not in this round, the first
+  before the others: the larger bubbles are too alike in size (40 to 65 px), a few clearly nearer ones would give depth;
+  the brightest water keeps an abrupt lower edge (1985_loud1 at 34 s, 480-780, 0-40); the bead columns rise from plain
+  stone without a crack; the kelp's blades pinch at too regular a distance; bubbles cast no shadow on the ledge.

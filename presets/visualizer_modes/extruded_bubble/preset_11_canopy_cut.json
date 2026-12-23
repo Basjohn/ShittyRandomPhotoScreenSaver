@@ -27,7 +27,7 @@
                     0.5,
                     0.6
                 ],
-                "extruded_bubble_bubble_spread": 1.8,
+                "extruded_bubble_bubble_spread": 1.0,
                 "extruded_bubble_camera_fov": 60,
                 "extruded_bubble_camera_position": [
                     0.0,
@@ -144,8 +144,8 @@
                     255
                 ],
                 "extruded_bubble_large_bubbles": [
-                    1,
-                    3
+                    2,
+                    4
                 ],
                 "extruded_bubble_large_size": 1.8,
                 "extruded_bubble_light_colour": [
@@ -175,8 +175,8 @@
                     1.0
                 ],
                 "extruded_bubble_mid_bubbles": [
-                    5,
-                    8
+                    34,
+                    50
                 ],
                 "extruded_bubble_murk": 0.3,
                 "extruded_bubble_particle_bands": false,
@@ -231,20 +231,20 @@
                 "extruded_bubble_shelf_sun_height": 42,
                 "extruded_bubble_size_variety": 0.6,
                 "extruded_bubble_small_pulse": [
-                    0.2,
-                    0.8
+                    0.0,
+                    0.45
                 ],
-                "extruded_bubble_small_size": 0.8,
+                "extruded_bubble_small_size": 0.95,
                 "extruded_bubble_smoothing": 0.5,
                 "extruded_bubble_softness": 0.1,
                 "extruded_bubble_sparkle": 1.5,
                 "extruded_bubble_stream_direction": [
-                    0.21,
+                    0.15,
                     -1.0,
-                    -0.0328,
-                    0.39,
+                    -0.0546,
+                    0.45,
                     1.0,
-                    0.0328
+                    0.0546
                 ],
                 "extruded_bubble_stream_lanes": 1.0,
                 "extruded_bubble_stream_speed": [

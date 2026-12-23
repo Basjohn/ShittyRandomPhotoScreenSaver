@@ -151,9 +151,9 @@
       255
     ],
     "widget.accent": [
-      156,
-      111,
-      86,
+      207,
+      149,
+      116,
       215
     ],
     "widget.gradient.start": [
@@ -319,9 +319,9 @@
       255
     ],
     "context.menu.indicator.fill": [
-      156,
-      111,
-      86,
+      207,
+      149,
+      116,
       215
     ],
     "context.submenu.indicator.border": [
@@ -331,9 +331,9 @@
       255
     ],
     "context.submenu.indicator.fill": [
-      156,
-      111,
-      86,
+      207,
+      149,
+      116,
       215
     ]
   }

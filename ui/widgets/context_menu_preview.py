@@ -3,21 +3,23 @@
 It is given the menu's own ``QuickContextMenuEntry`` rows, from the composition the saver uses, and paints them in the
 active Widget Theme's menu palette (``project_quick_context_menu_palette``) with the measures of
 ``rendering/quick/qml/ContextMenu.qml``. Pointing at a row lights it, and pointing at a submenu row opens its list, as
-the saver does. A click does nothing: the widget has no action to call. It holds no timer.
+the saver does. A click does nothing: the widget has no action to call. It holds no timer. Made with ``lit``, an action's
+id, it is a still of its rows with that one lit (Guided Setup's Ready page).
 """
 from __future__ import annotations
 
 from collections.abc import Iterable
+from functools import lru_cache
 
 from PySide6.QtCore import QEvent, QPointF, QRectF, QSize, Qt
-from PySide6.QtGui import QColor, QFont, QFontMetricsF, QLinearGradient, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QColor, QFont, QFontMetricsF, QImage, QLinearGradient, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
 from rendering.quick.context_menu import (
     QuickContextMenuEntry,
-    glyph_ink_middle,
     project_quick_context_menu_palette,
 )
+from rendering.quick.menu_icons import ICON_BOX, menu_icon_svg
 from ui.settings_theme_runtime import get_active_settings_theme
 
 _MENU_WIDTH, _ROW, _SEPARATOR = 292.0, 38.0, 7.0
@@ -29,15 +31,21 @@ def _menu_height(entries: Iterable[QuickContextMenuEntry]) -> float:
     return 16.0 + sum(_SEPARATOR if entry.kind == "separator" else _ROW for entry in entries)
 
 
+@lru_cache(maxsize=64)
+def _icon(name: str, ink: str, pixels: int) -> QImage:
+    return QImage.fromData(menu_icon_svg(name, ink, pixels), "svg")
+
+
 class ContextMenuPreview(QWidget):
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(self, parent: QWidget | None = None, *, lit: str = "") -> None:
         super().__init__(parent)
+        self._lit = lit
         self._entries: tuple[QuickContextMenuEntry, ...] = ()
         self._room = 0.0                 # the tallest menu shown so far: turning rows off never moves the page
         self._hovered: int | None = None
         self._hovered_child: int | None = None
         self._open: int | None = None
-        self.setMouseTracking(True)
+        self.setMouseTracking(not lit)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         self.setAccessibleName("Context menu preview")
 
@@ -54,7 +62,8 @@ class ContextMenuPreview(QWidget):
         entries = tuple(entries)
         if entries != self._entries:
             self._entries = entries
-            self._hovered = self._hovered_child = self._open = None
+            self._hovered_child = self._open = None
+            self._hovered = next((i for i, entry in enumerate(entries) if self._lit and entry.action_id == self._lit), None)
             self._room = max(self._room, _menu_height(entries))
             self.setAccessibleDescription(", ".join(entry.label for entry in entries if entry.label))
             self.updateGeometry()
@@ -62,10 +71,13 @@ class ContextMenuPreview(QWidget):
 
     # ----------------------------------------------------------------------------------------------- geometry
     def sizeHint(self) -> QSize:
-        return QSize(int(_MENU_WIDTH + _SUB_WIDTH + 2 * _MARGIN), int(self._room + 2 * _MARGIN))
+        submenu = 0.0 if self._lit else _SUB_WIDTH
+        return QSize(int(_MENU_WIDTH + submenu + 2 * _MARGIN), int(self._room + 2 * _MARGIN))
 
     def minimumSizeHint(self) -> QSize:
         """Room for an open list to leave the left two thirds of the menu's rows free to point at."""
+        if self._lit:
+            return self.sizeHint()
         return QSize(int(_MARGIN * 1.5 + _MENU_WIDTH * 2 / 3 + _SUB_WIDTH), int(self._room + 2 * _MARGIN))
 
     def _menu_rect(self) -> QRectF:
@@ -100,6 +112,8 @@ class ContextMenuPreview(QWidget):
 
     # ----------------------------------------------------------------------------------------------- pointer
     def mouseMoveEvent(self, event) -> None:
+        if self._lit:
+            return
         position = QPointF(event.position())
         hovered, child, opened = None, None, self._open
         submenu = self._submenu_rect()
@@ -117,6 +131,8 @@ class ContextMenuPreview(QWidget):
 
     def leaveEvent(self, event: QEvent) -> None:
         super().leaveEvent(event)
+        if self._lit:
+            return
         self._hovered = self._hovered_child = self._open = None
         self.update()
 
@@ -143,11 +159,15 @@ class ContextMenuPreview(QWidget):
             painter.setBrush(fill)
             painter.drawEllipse(centre, radius / 2, radius / 2)
 
-    @staticmethod
-    def _glyph(painter: QPainter, centre: QPointF, glyph: str) -> None:
-        """``glyph`` in the painter's font, its ink about ``centre`` (``ContextMenu.qml``'s ``MenuGlyph``)."""
-        spot = centre - QPointF(*glyph_ink_middle(glyph)) * painter.font().pixelSize()
-        painter.drawText(spot.toPoint(), glyph)                      # a widget's text stands on whole pixels
+    def _glyph(self, painter: QPainter, centre: QPointF, glyph: str, ink: QColor) -> None:
+        """The icon ``glyph`` about ``centre``, on the screen's own pixels (``ContextMenu.qml``'s ``MenuGlyph``)."""
+        ratio = self.devicePixelRatioF()
+        left, top = (round((at - ICON_BOX / 2) * ratio) / ratio for at in (centre.x(), centre.y()))
+        picture = _icon(glyph, ink.name(), round(ICON_BOX * ratio))
+        opacity = painter.opacity()
+        painter.setOpacity(opacity * ink.alphaF())
+        painter.drawImage(QRectF(left, top, picture.width() / ratio, picture.height() / ratio), picture)
+        painter.setOpacity(opacity)
 
     @staticmethod
     def _surface(painter: QPainter, rect: QRectF, radius: float, fill: QColor, border: QColor) -> None:
@@ -189,7 +209,7 @@ class ContextMenuPreview(QWidget):
             return QColor(*rgba)
 
         self._surface(painter, self._menu_rect(), 10.0, color(style.menu_surface), color(style.menu_border))
-        font, arrow = self._font(14, QFont.Weight.DemiBold), self._font(16, QFont.Weight.Normal)
+        font, ink = self._font(14, QFont.Weight.DemiBold), color(style.menu_text)
         left_middle = Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft
         for index, (entry, rect) in enumerate(zip(self._entries, self._row_rects())):
             if entry.kind == "separator":
@@ -198,28 +218,22 @@ class ContextMenuPreview(QWidget):
                 painter.drawLine(QPointF(rect.left() + 12.0, middle), QPointF(rect.right() - 12.0, middle))
                 continue
             row = rect.adjusted(5.0, 3.0, -5.0, -3.0)
-            painter.setOpacity(1.0 if entry.enabled else 0.45)
+            painter.setOpacity(1.0 if entry.enabled else style.menu_disabled_opacity)
             if index == self._hovered or index == self._open:
                 painter.setPen(Qt.PenStyle.NoPen)
                 painter.setBrush(color(style.menu_selected_surface))
                 painter.drawRoundedRect(row, 6.0, 6.0)
-            left = row.left() + 10.0
+            end = QPointF(row.right() - 18.0, row.center().y())          # a row's state, or its submenu's arrow
             if entry.kind in ("toggle", "choice"):
-                self._circle(painter, QPointF(row.left() + 18.0, row.center().y()), 10.0,
-                             color(style.menu_indicator_border), color(style.menu_indicator_fill) if entry.checked else None)
-                left = row.left() + 38.0
-            painter.setPen(color(style.menu_text))
-            right = row.right() - 10.0
-            if entry.kind == "submenu":
-                painter.setFont(arrow)
-                painter.drawText(QRectF(right - 16.0, row.top(), 16.0, row.height()),
-                                 Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, "▸")
-                right -= 24.0
-            painter.setFont(font)
+                self._circle(painter, end, 10.0, color(style.menu_indicator_border),
+                             color(style.menu_indicator_fill) if entry.checked else None)
+            elif entry.kind == "submenu":
+                self._glyph(painter, end, "submenu", ink)
             if entry.glyph:
-                left = row.left() + (37.0 if entry.kind in ("toggle", "choice") else 9.0)
-                self._glyph(painter, QPointF(left + 9.0, row.center().y()), entry.glyph)
-                left += 25.0
+                self._glyph(painter, QPointF(row.left() + 19.0, row.center().y()), entry.glyph, ink)
+            painter.setPen(ink)
+            painter.setFont(font)
+            left, right = row.left() + 37.0, row.right() - 34.0
             painter.drawText(QRectF(left, row.top(), right - left, row.height()), left_middle,
                              QFontMetricsF(font).elidedText(entry.label, Qt.TextElideMode.ElideRight, right - left))
         painter.setOpacity(1.0)
@@ -233,14 +247,12 @@ class ContextMenuPreview(QWidget):
         children, more = self._shown_children()
         left_middle = Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft
         for index, child in enumerate(children):
-            row = QRectF(rect.left() + 4.0, rect.top() + 6.0 + index * _SUB_ROW, rect.width() - 8.0, _SUB_ROW)
-            painter.setOpacity(1.0 if child.enabled else 0.45)
-            fill = (style.submenu_selected_surface if index == self._hovered_child
-                    else style.submenu_checked_surface if child.checked else None)
-            if fill is not None:
+            row = QRectF(rect.left() + 11.0, rect.top() + 6.0 + index * _SUB_ROW, rect.width() - 22.0, _SUB_ROW)
+            painter.setOpacity(1.0 if child.enabled else style.submenu_disabled_opacity)
+            if index == self._hovered_child:
                 painter.setPen(Qt.PenStyle.NoPen)
-                painter.setBrush(color(fill))
-                painter.drawRoundedRect(row, 4.0, 4.0)
+                painter.setBrush(color(style.submenu_selected_surface))
+                painter.drawRoundedRect(row.adjusted(0.0, 2.0, 0.0, -2.0), 6.0, 6.0)
             if child.kind != "action":
                 self._circle(painter, QPointF(row.left() + 15.0, row.center().y()), 9.0,
                              color(style.submenu_indicator_border),
@@ -249,13 +261,13 @@ class ContextMenuPreview(QWidget):
             painter.setFont(font)
             painter.setPen(color(style.submenu_checked_text if child.checked else style.submenu_text))
             if child.glyph:
-                self._glyph(painter, QPointF(row.left() + 15.0, row.center().y()), child.glyph)
-            text = QRectF(row.left() + 33.0, row.top(), row.width() - 41.0, row.height())
+                self._glyph(painter, QPointF(row.left() + 15.0, row.center().y()), child.glyph, color(style.submenu_text))
+            text = QRectF(row.left() + 33.0, row.top(), row.width() - 37.0, row.height())
             painter.drawText(text, left_middle,
                              QFontMetricsF(font).elidedText(child.label, Qt.TextElideMode.ElideRight, text.width()))
         painter.setOpacity(1.0)
         if more:
-            row = QRectF(rect.left() + 37.0, rect.top() + 6.0 + len(children) * _SUB_ROW, rect.width() - 45.0, _SUB_ROW)
+            row = QRectF(rect.left() + 44.0, rect.top() + 6.0 + len(children) * _SUB_ROW, rect.width() - 59.0, _SUB_ROW)
             painter.setFont(self._font(13, QFont.Weight.DemiBold))
             painter.setPen(color(style.submenu_text))
             painter.drawText(row, left_middle, f"and {more} more")

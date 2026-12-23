@@ -210,8 +210,6 @@ def _fake_general_tab(existing_shadows: dict) -> SimpleNamespace:
         spin.setRange(0, 100)
         spin.setValue(value)
         setattr(tab, name, spin)
-    tab._global_card_border_width = 3
-    tab._widget_default = lambda *_a, **_k: 3
     tab._selected_shadow_direction = ShadowDirection.SE
     return tab
 

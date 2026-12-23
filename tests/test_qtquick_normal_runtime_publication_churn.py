@@ -213,7 +213,10 @@ def test_ordinary_card_geometry_style_and_visibility_reconcile_only_changed_axes
         RetainedOverlayWidget.set_fade_opacity(retained, 0.65)
         RetainedOverlayWidget.set_startup_reveal_opacity(retained, 0.25)
         RetainedOverlayWidget.set_working_visible(retained, True)
-    assert item.geometry_writes == [] and item.writes == []
+    # The fade alone is always written: a card may be animating it, and what it reads then is on the way. The card ignores
+    # a value it has.
+    assert item.geometry_writes == [] and set(item.writes) == {("fadeOpacity", 0.65)}
+    item.writes.clear()
 
     # Live resize and theme changes must still land independently. A QML-side
     # state correction must not be masked by a cached previous Python style.

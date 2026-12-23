@@ -50,21 +50,13 @@ def test_two_new_opacity_adjustments_use_exact_original_zero():
         assert adjusted_surface_density(density, 0.0) == density
 
 
-def test_general_page_houses_both_controlled_surfaces_and_both_sliders():
-    defaults = read("ui/tabs/widgets_tab_defaults.py")
+def test_the_media_bars_surface_has_no_second_control_on_medias_own_page():
     media_ui = read("ui/tabs/widgets_tab_media.py")
     conf = read("core/settings/default_settings.py")
     for name in ("header_surface", "media_controls"):
-        assert f'add_material_opacity_slider("{name}",' in defaults
-        assert f'("{name}", "settings", "widget")' not in defaults
         assert f'"{name}_opacity_adjust"' in conf.replace("'", '"')
-    assert '"Header Surface:"' in defaults
-    assert '"Media Bar Surface:"' in defaults
-    assert '"media_controls_surface_mode"' in defaults
-    assert 'resolve_media_controls_surface_mode(widgets_config)' in defaults
     assert '"Control Bar Surface:"' not in media_ui
     assert 'tab.media_controls_surface_material' not in media_ui
-    assert 'for target in ("border_surface", "header_surface", "media_controls", "settings", "widget"):' in defaults
     assert '"media_controls_surface_mode" in global_values' in read("rendering/quick/widgets/surface_material.py")
 
 

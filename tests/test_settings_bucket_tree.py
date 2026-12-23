@@ -91,7 +91,7 @@ def test_dynamic_rows_resize_and_sibling_control_columns_share_one_gutter(qt_app
     labels = []
     sliders = []
     for caption in ("First:", "Second:"):
-        row, content, label = add_aligned_row_widget(children, caption, label_width=110)
+        row, content, label = add_aligned_row_widget(children, caption)
         slider = QSlider(Qt.Orientation.Horizontal)
         content.addWidget(slider)
         labels.append(label)

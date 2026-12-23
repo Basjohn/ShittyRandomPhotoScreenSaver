@@ -91,14 +91,13 @@ def test_an_sst_written_before_the_base_keeps_its_look(tmp_path):
 
 
 def test_the_page_save_keeps_the_marker_so_a_reload_does_not_shift_again(qt_app, tmp_path):
-    from ui.tabs.widgets_tab import WidgetsTab
+    from ui.tabs.style_overrides import StyleOverrides
     manager = _manager(tmp_path, "save")
-    tab = WidgetsTab(manager, lazy_sections=True, initial_view_state={"subtab_id": "defaults"})
+    page = StyleOverrides(manager)
     try:
-        tab.widget_opacity_adjust_slider.setValue(30)
-        tab.flush_pending_changes()
+        page.opacities["widget"].setValue(30)
     finally:
-        tab.deleteLater()
+        page.deleteLater()
     stored = manager.get("widgets")["global"]
     assert stored[OPACITY_BASE_VERSION_KEY] >= 1
     reloaded = _reload(manager, tmp_path, "save").get("widgets")

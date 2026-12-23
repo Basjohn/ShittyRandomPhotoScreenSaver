@@ -60,18 +60,21 @@ class Preview:
 
     def __init__(self, cache: Path) -> None:
         self.link = pl.PreviewLink(pipeline_cache=cache, themes=ROOT / "themes", backend="vulkan")
-        self.frames: list = []
+        self.drawn, self.newest = 0, None                       # never all of them: a picture is megabytes
         self.words: list[str] = []
-        self.link.frame.connect(self.frames.append)
+        self.link.frame.connect(self._arrived)
         self.link.refused.connect(lambda reason: self.words.append(f"refused: {reason}"))
         self.link.lost.connect(lambda reason: self.words.append(f"lost: {reason}"))
         self.link.start()
         self.folder = Path(self.link._folder.name)
 
+    def _arrived(self, frame) -> None:
+        self.drawn, self.newest = self.drawn + 1, frame
+
     def until(self, done, seconds: float = 60.0) -> None:
         end = time.monotonic() + seconds
         while not done():
-            assert time.monotonic() < end, f"nothing after {seconds} s; it said {self.words}, {len(self.frames)} frames"
+            assert time.monotonic() < end, f"nothing after {seconds} s; it said {self.words}, {self.drawn} frames"
             QCoreApplication.processEvents(QEventLoop.ProcessEventsFlag.AllEvents, 20)
             time.sleep(0.002)
 
@@ -84,10 +87,10 @@ class Preview:
     def settled(self, wanted=lambda frame: True):
         def there() -> bool:
             assert not self.words, self.words
-            return bool(self.frames) and self.frames[-1].settled and wanted(self.frames[-1])
+            return self.newest is not None and self.newest.settled and wanted(self.newest)
 
         self.until(there)
-        return self.frames[-1]
+        return self.newest
 
     def search_for(self, *parts: str):
         found: list = []
@@ -122,13 +125,166 @@ def cache(tmp_path_factory):
     return tmp_path_factory.mktemp("theme_preview_shaders")
 
 
+@pytest.fixture
+def start(app, cache):
+    """A preview process of the test's own, gone after the test whatever came of it. The tests that take one stand
+    before those that share ``preview``: a preview needs gigabytes, so there is one at a time."""
+    made: list[Preview] = []
+
+    def one() -> Preview:
+        made.append(Preview(cache))
+        return made[-1]
+
+    yield one
+    for each in made:
+        each.end()
+
+
+SEEN_FIRST = (("cards", "news"), ("settings", "widgets"))
+
+
 @pytest.fixture(scope="module")
-def preview(app, cache):
+def seen_first(app, cache):
+    """Those pages as a process draws them that has shown nothing before; it is gone when the shared one starts."""
+    pictures = {}
+    for view, page in SEEN_FIRST:
+        fresh = Preview(cache)
+        try:
+            fresh.link.set_theme(lambda: a_theme(PINK, PINK))
+            pictures[view, page] = fresh.stage(view, page)
+        finally:
+            fresh.end()
+    return pictures
+
+
+@pytest.fixture(scope="module")
+def preview(app, cache, seen_first):
     made = Preview(cache)
     made.link.set_theme(lambda: a_theme(PINK, PINK))
     made.stage("settings", "accessibility")
     yield made
     made.end()
+
+
+def test_nothing_is_left_of_a_closed_preview_and_nothing_of_it_was_written_elsewhere(start, cache):
+    preview = start()
+    preview.link.set_theme(lambda: a_theme(PINK, PINK))
+    preview.stage("settings", "themes")
+    folder, process = preview.folder, preview.link.pid
+    assert process > 0 and any((folder / "profile").rglob("*.json"))      # its settings are in its own folder
+    preview.end()
+    preview.until(lambda: not folder.exists(), 5.0)
+    assert preview.words == [] and preview.link._memory is None
+    QCoreApplication.processEvents()
+    preview.until(lambda: preview.link not in pl._ENDING, 2.0)
+    assert any(cache.iterdir())                                 # its compiled shaders are what the next one starts with
+
+
+def test_a_preview_that_dies_says_so_once(start):
+    preview = start()
+    preview.until(lambda: preview.link._is_ready)
+    preview.link._tree.terminate()
+    preview.until(lambda: bool(preview.words))
+    assert len(preview.words) == 1 and preview.words[0].startswith("lost: ")
+    preview.until(lambda: not preview.folder.exists(), 5.0)
+
+
+def test_a_preview_whose_studio_no_longer_answers_closes_itself(start):
+    """Nobody says quit: with the cards on its stage it closes the core's hidden host itself and leaves properly. (A
+    process that ends with that host alive never does: it waits for it in the core's own teardown.)"""
+    preview = start()
+    preview.link.set_theme(lambda: a_theme(PINK, PINK))
+    preview.stage("cards", "everyday")
+    preview.link._socket.abort()
+    preview.until(lambda: not preview.link.running, 10.0)
+    assert preview.link._process.exitStatus() == QProcess.ExitStatus.NormalExit
+    assert preview.link._process.exitCode() == 0
+    preview.until(lambda: not preview.folder.exists(), 5.0)
+
+
+def test_a_killed_studio_takes_its_preview_with_it_and_the_next_one_clears_its_folder(start, cache, tmp_path):
+    import psutil
+
+    script = tmp_path / "studio.py"
+    script.write_text(f"""
+import sys
+from pathlib import Path
+sys.path.insert(0, {str(ROOT)!r})
+from PySide6.QtWidgets import QApplication
+app = QApplication([])
+from tests.test_theme_studio_preview import PINK, Preview, a_theme
+preview = Preview(Path({str(cache)!r}))
+preview.link.set_theme(lambda: a_theme(PINK, PINK))
+preview.stage("cards", "everyday")
+print(preview.link.pid, preview.folder, flush=True)
+app.exec()
+""", encoding="utf-8")
+    studio = subprocess.Popen([sys.executable, str(script)], stdout=subprocess.PIPE, text=True, cwd=ROOT,
+                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    try:
+        said = studio.stdout.readline().split(maxsplit=1)
+        child, folder = psutil.Process(int(said[0])), Path(said[1].strip())
+        # A virtual environment's ``python`` only starts the interpreter: the Studio is the preview's own parent.
+        its_all = [child.parent(), child, *child.children(recursive=True)]
+        child.parent().kill()
+        assert not psutil.wait_procs(its_all, timeout=10.0)[1]
+    finally:
+        studio.kill()
+        studio.wait(10.0)
+        studio.stdout.close()
+    assert folder.exists(), "nobody was left to remove it"
+    preview = start()
+    assert not folder.exists() and preview.folder.exists()
+
+
+def test_at_quit_a_preview_still_starting_is_gone_at_once(start):
+    preview = start()
+    folder = preview.folder
+    preview.link.close()                                        # it never connected: no one to ask
+    pl.end_all()
+    assert not preview.link.running and not folder.exists() and preview.words == []
+
+
+def test_a_process_that_cannot_start_raises_and_leaves_nothing(app, cache, monkeypatch, tmp_path):
+    monkeypatch.setattr(pl, "host_command", lambda start: (str(tmp_path / "no such program.exe"), []))
+    link = pl.PreviewLink(pipeline_cache=cache, themes=ROOT / "themes", backend="vulkan")
+    said = []
+    link.lost.connect(said.append)
+    with pytest.raises(RuntimeError):
+        link.start()
+    assert said == [] and link._folder is None and not link.running
+
+
+def test_the_executable_is_its_own_preview_process(start, monkeypatch):
+    """A frozen build has no ``python -m``: ``main.py`` answers the flag, and nothing else in it runs."""
+    import re
+
+    text = (ROOT / "main.py").read_text(encoding="utf-8")
+    assert re.search(r'THEME_PREVIEW_HOST_FLAG = "(.+?)"', text).group(1) == pl.PREVIEW_HOST_FLAG
+    monkeypatch.setattr(pl, "host_command", lambda start: (sys.executable, [str(ROOT / "main.py"), pl.PREVIEW_HOST_FLAG,
+                                                                            str(start)]))
+    preview = start()
+    preview.link.set_theme(lambda: a_theme(PINK, PINK))
+    assert share(preview.stage("settings", "accessibility"), PINK) > 0.05
+
+
+def test_the_other_view_is_ready_before_it_is_asked_for(start):
+    """Once the first view stands still the process builds the other one; opening it is then a page change. What the
+    user asks meanwhile comes first."""
+    preview = start()
+    preview.link.set_theme(lambda: a_theme(PINK, PINK))
+    preview.stage("settings", "accessibility")
+    end = time.monotonic() + 6.0
+    preview.until(lambda: time.monotonic() > end, 8.0)
+    preview.restyle(a_theme(GREEN, GREEN))                      # after it was made ready: it must not come up pink
+    drawn = preview.drawn
+    asked = time.monotonic()
+    preview.link.open_view(view="cards", page="everyday", width=STAGE[0], height=STAGE[1], dpr=1.0, backdrop="dark")
+    preview.until(lambda: preview.drawn > drawn)
+    ready = time.monotonic() - asked
+    frame = preview.settled(lambda frame: frame.request.view == "cards")
+    assert share(frame, GREEN) > 0.05 and share(frame, PINK) < 0.005
+    assert ready < 1.0, ready                                   # building it takes longer than that by itself
 
 
 @pytest.mark.parametrize("view", VIEWS, ids=lambda view: view.view_id)
@@ -141,12 +297,12 @@ def test_every_page_fills_the_stage_it_was_asked_for_and_then_rests(preview, vie
         seen.append(bytes(frame.image.constBits()))
         assert np.frombuffer(seen[-1], np.uint8).std() > 5.0, page
     assert len(set(seen)) == len(seen)                          # no page is another's picture
-    drawn = len(preview.frames)
+    drawn = preview.drawn
     end = time.monotonic() + 0.6
     while time.monotonic() < end:
         QCoreApplication.processEvents()
         time.sleep(0.01)
-    assert len(preview.frames) == drawn
+    assert preview.drawn == drawn
 
 
 @pytest.mark.parametrize("view, page", [("settings", "accessibility"), ("cards", "everyday")])
@@ -255,9 +411,9 @@ def test_a_map_names_the_part_that_paints_a_pixel_and_the_theme_is_drawn_again_a
     plain = alike & (np.linalg.norm(pixels, axis=2) > 40.0)
     assert plain.sum() > 1000
     assert (labels[plain] == parts.index(part) + 1).mean() > 0.9
-    drawn = len(preview.frames)
+    drawn = preview.drawn
     after = preview.restyle(a_theme(PINK, PINK))
-    assert len(preview.frames) > drawn and apart(after.image, before.image) == 0.0
+    assert preview.drawn > drawn and apart(after.image, before.image) == 0.0
 
 
 def test_a_part_is_found_where_it_is_and_on_the_page_that_shows_it(preview):
@@ -321,138 +477,10 @@ def test_a_screens_ratio_makes_a_sharper_picture_not_a_larger_window(preview):
     assert 1.3 < share(large, GREEN) / share(small, GREEN) < 1.8          # the same window, 1.25 times as many pixels a side
 
 
-def test_nothing_is_left_of_a_closed_preview_and_nothing_of_it_was_written_elsewhere(app, cache):
-    preview = Preview(cache)
-    preview.link.set_theme(lambda: a_theme(PINK, PINK))
-    preview.stage("settings", "themes")
-    folder, process = preview.folder, preview.link.pid
-    assert process > 0 and any((folder / "profile").rglob("*.json"))      # its settings are in its own folder
-    preview.end()
-    preview.until(lambda: not folder.exists(), 5.0)
-    assert preview.words == [] and preview.link._memory is None
-    QCoreApplication.processEvents()
-    preview.until(lambda: preview.link not in pl._ENDING, 2.0)
-    assert any(cache.iterdir())                                 # its compiled shaders are what the next one starts with
-
-
-def test_a_preview_that_dies_says_so_once(app, cache):
-    preview = Preview(cache)
-    preview.until(lambda: preview.link._is_ready)
-    preview.link._tree.terminate()
-    preview.until(lambda: bool(preview.words))
-    assert len(preview.words) == 1 and preview.words[0].startswith("lost: ")
-    preview.until(lambda: not preview.folder.exists(), 5.0)
-
-
-def test_a_preview_whose_studio_no_longer_answers_closes_itself(app, cache):
-    """Nobody says quit: with the cards on its stage it closes the core's hidden host itself and leaves properly. (A
-    process that ends with that host alive never does: it waits for it in the core's own teardown.)"""
-    preview = Preview(cache)
-    preview.link.set_theme(lambda: a_theme(PINK, PINK))
-    preview.stage("cards", "everyday")
-    preview.link._socket.abort()
-    preview.until(lambda: not preview.link.running, 10.0)
-    assert preview.link._process.exitStatus() == QProcess.ExitStatus.NormalExit
-    assert preview.link._process.exitCode() == 0
-    preview.until(lambda: not preview.folder.exists(), 5.0)
-
-
-def test_a_killed_studio_takes_its_preview_with_it_and_the_next_one_clears_its_folder(app, cache, tmp_path):
-    import psutil
-
-    script = tmp_path / "studio.py"
-    script.write_text(f"""
-import sys
-from pathlib import Path
-sys.path.insert(0, {str(ROOT)!r})
-from PySide6.QtWidgets import QApplication
-app = QApplication([])
-from tests.test_theme_studio_preview import PINK, Preview, a_theme
-preview = Preview(Path({str(cache)!r}))
-preview.link.set_theme(lambda: a_theme(PINK, PINK))
-preview.stage("cards", "everyday")
-print(preview.link.pid, preview.folder, flush=True)
-app.exec()
-""", encoding="utf-8")
-    studio = subprocess.Popen([sys.executable, str(script)], stdout=subprocess.PIPE, text=True, cwd=ROOT,
-                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    try:
-        said = studio.stdout.readline().split(maxsplit=1)
-        child, folder = psutil.Process(int(said[0])), Path(said[1].strip())
-        # A virtual environment's ``python`` only starts the interpreter: the Studio is the preview's own parent.
-        its_all = [child.parent(), child, *child.children(recursive=True)]
-        child.parent().kill()
-        assert not psutil.wait_procs(its_all, timeout=10.0)[1]
-    finally:
-        studio.kill()
-        studio.wait(10.0)
-        studio.stdout.close()
-    assert folder.exists(), "nobody was left to remove it"
-    preview = Preview(cache)
-    assert not folder.exists() and preview.folder.exists()
-    preview.end()
-
-
-def test_at_quit_a_preview_still_starting_is_gone_at_once(app, cache):
-    preview = Preview(cache)
-    folder = preview.folder
-    preview.link.close()                                        # it never connected: no one to ask
-    pl.end_all()
-    assert not preview.link.running and not folder.exists() and preview.words == []
-
-
-def test_a_process_that_cannot_start_raises_and_leaves_nothing(app, cache, monkeypatch, tmp_path):
-    monkeypatch.setattr(pl, "host_command", lambda start: (str(tmp_path / "no such program.exe"), []))
-    link = pl.PreviewLink(pipeline_cache=cache, themes=ROOT / "themes", backend="vulkan")
-    said = []
-    link.lost.connect(said.append)
-    with pytest.raises(RuntimeError):
-        link.start()
-    assert said == [] and link._folder is None and not link.running
-
-
-def test_the_executable_is_its_own_preview_process(app, cache, monkeypatch):
-    """A frozen build has no ``python -m``: ``main.py`` answers the flag, and nothing else in it runs."""
-    import re
-
-    text = (ROOT / "main.py").read_text(encoding="utf-8")
-    assert re.search(r'THEME_PREVIEW_HOST_FLAG = "(.+?)"', text).group(1) == pl.PREVIEW_HOST_FLAG
-    monkeypatch.setattr(pl, "host_command", lambda start: (sys.executable, [str(ROOT / "main.py"), pl.PREVIEW_HOST_FLAG,
-                                                                            str(start)]))
-    preview = Preview(cache)
-    preview.link.set_theme(lambda: a_theme(PINK, PINK))
-    assert share(preview.stage("settings", "accessibility"), PINK) > 0.05
-    preview.end()
-
-
-def test_the_other_view_is_ready_before_it_is_asked_for(app, cache):
-    """Once the first view stands still the process builds the other one; opening it is then a page change. What the
-    user asks meanwhile comes first."""
-    preview = Preview(cache)
-    preview.link.set_theme(lambda: a_theme(PINK, PINK))
-    preview.stage("settings", "accessibility")
-    end = time.monotonic() + 6.0
-    preview.until(lambda: time.monotonic() > end, 8.0)
-    preview.restyle(a_theme(GREEN, GREEN))                      # after it was made ready: it must not come up pink
-    drawn = len(preview.frames)
-    asked = time.monotonic()
-    preview.link.open_view(view="cards", page="everyday", width=STAGE[0], height=STAGE[1], dpr=1.0, backdrop="dark")
-    preview.until(lambda: len(preview.frames) > drawn)
-    ready = time.monotonic() - asked
-    frame = preview.settled(lambda frame: frame.request.view == "cards")
-    preview.end()
-    assert share(frame, GREEN) > 0.05 and share(frame, PINK) < 0.005
-    assert ready < 1.0, ready                                   # building it takes longer than that by itself
-
-
-@pytest.mark.parametrize("view, page", [("cards", "news"), ("settings", "widgets")])
-def test_a_view_looks_the_same_whichever_was_opened_first(app, cache, preview, view, page):
+@pytest.mark.parametrize("view, page", SEEN_FIRST)
+def test_a_view_looks_the_same_whichever_was_opened_first(preview, seen_first, view, page):
     """Fonts, resources and the first fades belong to the process, not to the view that happened to come first."""
     preview.restyle(a_theme(PINK, PINK))
     later = preview.stage(view, page)
-    fresh = Preview(cache)
-    fresh.link.set_theme(lambda: a_theme(PINK, PINK))
-    first = fresh.stage(view, page)
-    fresh.end()
-    one, other = (np.frombuffer(frame.image.constBits(), np.uint8).astype(int) for frame in (first, later))
+    one, other = (np.frombuffer(frame.image.constBits(), np.uint8).astype(int) for frame in (seen_first[view, page], later))
     assert float((np.abs(one - other) > 8).mean()) < 0.001

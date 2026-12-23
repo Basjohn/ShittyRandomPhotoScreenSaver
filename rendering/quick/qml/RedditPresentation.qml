@@ -312,7 +312,6 @@ OverlayWidget {
                     glyphColor: redditRoot.redditModel.textColor
                     hoverColor: redditRoot.hoverColor
                     fontFamily: redditRoot.redditModel.fontFamily
-                    bold: true
                     shadowEnabled: redditRoot.redditModel.textShadowEnabled
                     shadowSoft: redditRoot.redditModel.textShadowSoft
                     shadowColor: redditRoot.redditModel.textShadowColor

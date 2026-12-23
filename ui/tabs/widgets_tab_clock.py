@@ -151,8 +151,6 @@ def build_clock_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     """
     from ui.tabs.widgets_tab import NoWheelSlider
 
-    LABEL_WIDTH = 140
-
     def _aligned_row(
         parent: QVBoxLayout,
         label_text: str,
@@ -162,7 +160,6 @@ def build_clock_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
         row, _ = add_aligned_row(
             parent,
             label_text,
-            label_width=LABEL_WIDTH,
             wrap=wrap,
         )
         return row
@@ -290,7 +287,6 @@ def build_clock_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     ) = add_aligned_row_widget(
         calendar_controls_layout,
         "Day / Date Layout:",
-        label_width=LABEL_WIDTH,
     )
     tab.clock_calendar_layout = StyledComboBox(size_variant="compact")
     tab.clock_calendar_layout.addItem("Shared Line", "shared_line")

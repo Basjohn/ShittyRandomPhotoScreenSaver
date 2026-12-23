@@ -24,8 +24,8 @@ SUN_WIDTHS = (0.002, 0.032)
 #: low as this share of its height. With the one sun of a real scene in the frame, every shadow runs at the eye; the
 #: ledge's picture has the glare in one corner and the shadows across it.
 GLARE_TURN, GLARE_HEIGHT = 36.0, 0.45
-#: The surface's pace here, of the scene's own.
-SURFACE_PACE = 0.6
+#: The record's field of what the music does to the surface (``surface_fields``).
+SURFACE_FIELD = "shelf_surface"
 #: The current's way in the valley, and where the shelf's stream rises straight up (x right, z toward the home view).
 CURRENT_WAY = (0.94, 0.342)
 #: The most of the picture's height a bubble covers, however near it drifts.
@@ -33,8 +33,12 @@ WIDEST_SEEN = 0.21
 #: Toward the picture's edge that comes down: from and to where (a share of the way from its middle to its edge), and to
 #: how much of it, so that a bubble the music swells there is not cut off and does not fill the picture.
 EASED_FROM, EASED_TO, EASED = 0.50, 0.80, 0.25
-#: The height over the ledge the bead chains come in over.
-CHAINS_RISE_IN = 0.9
+#: The water over the ledge that bubbles rise in, as the home view sees it (``OpenWater``'s numbers, in order).
+WATER_SEEN = (15.0, 6.5, 32.0, 1.08, 17.0, (-1.5, 12.5))
+#: The haze takes a bubble's glass: from and to how far off, and how much of it.
+PALE_FROM, PALE_TO, PALE = 11.0, 31.0, 0.52
+#: The height over the ledge the bead chains come in over: their feet stand on it.
+CHAINS_RISE_IN = 0.12
 
 
 @dataclass(frozen=True)
@@ -135,6 +139,25 @@ def ledge(parameters: Mapping[str, Any]) -> tuple[float, float, float] | None:
     return (SHELF_HEIGHT - 5.0 * SHELF_RISE[1] + SHELF_SWELL, *SHELF_RISE) if on_shelf(parameters) else None
 
 
+def open_water(parameters: Mapping[str, Any]):
+    """The water over that ground, which bubbles rise from all of; None off the shelf."""
+    from widgets.spotify_visualizer.extruded_bubble_geometry import OpenWater
+
+    return OpenWater(*WATER_SEEN) if on_shelf(parameters) else None
+
+
+def surface_travel(parameters: Mapping[str, Any], state: Any) -> float:
+    """How far the scene's surface has gone: the ledge's by its own slow clock (the simulation's), every other's by the
+    music's."""
+    return float(state.surface[0]) if state.surface and on_shelf(parameters) else float(state.motion_phase)
+
+
+def surface_fields(parameters: Mapping[str, Any], state: Any) -> dict[str, tuple]:
+    """The record's field the ledge's water alone reads: how high its swells stand and how much it glints, 0 at rest."""
+    swells, glints = state.surface[1:3] if state.surface and on_shelf(parameters) else (0.0, 0.0)
+    return {SURFACE_FIELD: (float(swells), float(glints), 0.0, 0.0)}
+
+
 def ledge_edge(parameters: Mapping[str, Any]) -> tuple[float, float, float, float]:
     """Where that ground ends far off (``extruded_bubble_shelf.SHELF_EDGE``) and toward the home view; nowhere off it."""
     from rendering.gl_programs.extruded_bubble_shelf import SHELF_ENDS, SHELF_NEAR
@@ -226,6 +249,20 @@ def held_small(rows, eye, tangent: float, places: tuple[int, ...] = (0,), radii:
     return rows
 
 
+def paled(rows, eye, opacities: tuple[int, ...]):
+    """Instance rows whose bubbles grow paler with their distance (``opacities``: where a row holds them), as all else in
+    the water does: the farthest are outlines."""
+    import numpy as np
+
+    if not len(rows):
+        return rows
+    rows = np.array(rows, dtype=np.float32)
+    away = np.linalg.norm(rows[:, :3] - np.asarray(eye, dtype=np.float32), axis=1)
+    t = np.clip((away - PALE_FROM) / (PALE_TO - PALE_FROM), 0.0, 1.0)
+    rows[:, list(opacities)] *= (1.0 - PALE * t * t * (3.0 - 2.0 * t))[:, None]
+    return rows
+
+
 def net_passes(pack) -> list:
     """The net of light, traced once a frame before the ledge reads it."""
     from rendering.gl_programs.extruded_bubble_shelf_net import NET, net_instances, net_vertices
@@ -308,5 +345,6 @@ def map_sizes(parameters: Mapping[str, Any]) -> dict:
     return {SHELF_MAP: (side, side)}
 
 
-__all__ = ["ShelfLook", "cast_passes", "current_way", "held_small", "ledge", "ledge_edge", "map_samplers", "map_sizes", "map_targets", "on_shelf", "shelf_counts", "shelf_density",
-           "shelf_fit", "shelf_knobs", "shelf_of", "shelf_shadow", "shelf_values", "surface_way"]
+__all__ = ["ShelfLook", "cast_passes", "current_way", "held_small", "ledge", "ledge_edge", "map_samplers", "map_sizes", "map_targets", "on_shelf", "open_water", "paled", "shelf_counts", "shelf_density",
+           "shelf_fit", "shelf_knobs", "shelf_of", "shelf_shadow", "shelf_values",
+           "surface_fields", "surface_travel", "surface_way"]

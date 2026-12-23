@@ -40,6 +40,9 @@ def resolve_opacity_adjust(widgets: Mapping | None, target: str) -> float:
 # The legibility guard solves from the effective adjustment like any other, it never lifts back.
 # It is the default of the Appearance Theme's ``card.opacity`` role (ui/appearance_roles.py).
 WIDGET_OPACITY_BASE = -0.35
+# The same for a light theme (dark text on pale cards). A dark card stays itself when a dark wallpaper shows through; a
+# pale one that thin turns mid-grey over it, and muddy over a warm one, and takes the contrast of its text with it.
+WIDGET_OPACITY_BASE_LIGHT = 0.5
 
 
 def effective_opacity_adjust(widgets: Mapping | None, target: str, authored: float | None = None) -> float:

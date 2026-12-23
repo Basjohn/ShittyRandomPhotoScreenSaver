@@ -233,27 +233,22 @@ class Session:
         self.controller.session.set((key,), [40, shade, 110, 255], "Button Surface")
 
     def question(self, picture: str = ""):
-        """The question that comes up, once it is there: over the Studio, and its picture with the Studio's behind it."""
-        from PySide6.QtCore import QPoint
-        from PySide6.QtGui import QImage, QPainter
-        from PySide6.QtWidgets import QApplication
-
-        yield lambda: QApplication.activeModalWidget() is not None and QApplication.activeModalWidget().isVisible()
-        popup, window = QApplication.activeModalWidget(), self.controller.surface.window
+        """The question that comes up, once it is there."""
+        bridge = self.controller.bridge
+        yield lambda: "title" in bridge.property("question")
         yield 0.5
-        self.expect(self.over(int(popup.winId()), int(window.winId())), f"{popup._title}: the question is behind the Studio")
         if picture:
             yield from self.grab(picture)
-            path = str(self.output / f"{picture}.png")
-            image, asked = QImage(path), popup.grab().toImage()
-            asked.setDevicePixelRatio(1.0)                  # pixel for pixel over the Studio's own
-            scale = image.width() / window.width()
-            corner = popup.mapToGlobal(QPoint(0, 0)) - window.mapToGlobal(QPoint(0, 0))
-            painter = QPainter(image)
-            painter.drawImage(QPoint(round(corner.x() * scale), round(corner.y() * scale)), asked)
-            painter.end()
-            image.save(path)
-        return popup
+        return bridge.property("question")
+
+    def press(self, *keys, modifiers=None) -> None:
+        """Real keys for the Studio's window, one after the other."""
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+
+        window = self.controller.surface.window
+        for key in keys:
+            self.soon(lambda key=key: QTest.keyClick(window, key, modifiers or Qt.KeyboardModifier.NoModifier))
 
     def settings_picture(self, name: str) -> None:
         """The Settings window, over the plain stand-in for what Windows shows behind its material."""
@@ -272,23 +267,8 @@ class Session:
         image.save(str(self.output / f"{name}.png"))
         self.report["images"].append(f"{name}.png")
 
-    @staticmethod
-    def over(upper: int, lower: int) -> bool:
-        import ctypes
-
-        user32 = ctypes.WinDLL("user32")
-        user32.GetWindow.argtypes, user32.GetWindow.restype = (ctypes.c_void_p, ctypes.c_uint), ctypes.c_void_p
-        above = user32.GetWindow(lower, 3)                  # GW_HWNDPREV: the next one nearer the user
-        while above:
-            if above == upper:
-                return True
-            above = user32.GetWindow(above, 3)
-        return False
-
     def saving(self):
         from PySide6.QtCore import Qt
-        from PySide6.QtTest import QTest
-        from PySide6.QtWidgets import QLineEdit, QPushButton
 
         name, chosen = "saving", lambda: self.settings.get("appearance.selected_id")                     # noqa: E731
         step = yield from self.open_it(name)
@@ -297,22 +277,22 @@ class Session:
         self.click("themePill")
         yield 0.5
         yield from self.grab("live_theme_menu")
-        self.soon(lambda: QTest.keyClick(controller.surface.window, Qt.Key.Key_Escape))
+        self.press(Qt.Key.Key_Escape)
         yield 0.3
         self.expect(controller.state == "presented", f"{name}: Escape in the menu closed the Studio")
         self.edit(140)
         keys = Qt.KeyboardModifier.ControlModifier
         if controller.files.is_own(controller.theme_id):    # the later run starts on what the first one saved: Save As New
             keys |= Qt.KeyboardModifier.ShiftModifier
-        self.soon(lambda: QTest.keyClick(controller.surface.window, Qt.Key.Key_S, keys))
-        popup = yield from self.question("live_save_name")
-        field = popup.findChild(QLineEdit)
-        step["name offered"], step["the name has the focus"] = field.text(), field.hasFocus()
-        field.selectAll()
-        called = "Meadow" if not page.theme_list.findItems("Meadow", Qt.MatchFlag.MatchExactly) else "Second Meadow"
-        QTest.keyClicks(field, called)
+        self.press(Qt.Key.Key_S, modifiers=keys)
+        asked_for = yield from self.question("live_save_name")
+        focus = controller.surface.window.activeFocusItem()
+        step["name offered"], step["the name has the focus"] = asked_for["entry"], focus.objectName() == "questionEntry"
+        called = "meadow" if not page.theme_list.findItems("meadow", Qt.MatchFlag.MatchExactly) else "lake"
+        self.press(*(getattr(Qt.Key, f"Key_{letter}") for letter in called.upper()))       # over the name it offers
+        yield 0.3
         asked = time.perf_counter()
-        QTest.keyClick(field, Qt.Key.Key_Return)
+        self.press(Qt.Key.Key_Return)
         yield lambda: called in controller.bridge.property("message")
         step["saved ms"] = round((time.perf_counter() - asked) * 1000.0)
         first = chosen()
@@ -320,15 +300,18 @@ class Session:
         yield 0.5
         yield from self.grab("live_saved")
         self.edit(90)
+        yield 0.5
+        yield from self.grab("live_edited_after_the_save")
+        self.expect(not controller.bridge.property("message"), f"{name}: {controller.bridge.property('message')} after an edit")
         self.click("closeButton")
-        popup = yield from self.question("live_unsaved_question")
-        QTest.keyClick(popup, Qt.Key.Key_Escape)
+        yield from self.question("live_unsaved_question")
+        self.press(Qt.Key.Key_Escape)
         yield 0.4
         self.expect(controller.state == "presented" and controller.session.dirty, f"{name}: Escape did not keep the edits")
         self.click("closeButton")
-        popup = yield from self.question()
+        yield from self.question()
         began = time.perf_counter()
-        next(button for button in popup.findChildren(QPushButton) if button.text() == "Save").click()
+        self.press(Qt.Key.Key_Return)                       # Save is the main button
         yield lambda: controller.state == "closed" and self.place()["visible"]
         step["saved and settings back ms"] = round((time.perf_counter() - began) * 1000.0)
         yield 0.3
@@ -402,6 +385,10 @@ def inside(profile: Path, output: Path, openings: int) -> int:
     ensure_custom_fonts()
     session = Session(app, profile, output, openings)
     session.run()
+    began = time.perf_counter()                             # the last preview is told to go and closes its own host first
+    while any(psutil.pid_exists(pid) for pid in session.pids) and time.perf_counter() - began < 5.0:
+        time.sleep(0.02)
+    session.report["previews gone after quit ms"] = round((time.perf_counter() - began) * 1000.0)
     left = {"processes": [pid for pid in session.pids if psutil.pid_exists(pid)],
             "folders": [str(folder) for folder in session.folders if folder.exists()]}
     session.report["left at quit"] = left

@@ -74,8 +74,8 @@ D1 session (the lead's: bounded, Display 1, recorded music, the operator's wallp
   (`--setting`), a 4x crop of the volume bar (R-187); the RSS Pools marks with real stored health after a real fetch.
 - [ ] Materials: the supplied widget material screenshots beside current cards on both wallpapers (the good
   Glass/Frosted volume surfaces, Glass inset/distortion, Studio panels/tabs/headers/wells), the inner rim, transport,
-  mute and volume, dark and light palettes and the linked material choice; Settings Opacity Adjust and Widget Opacity
-  Adjust in Style Overrides (-1..1, neutral 0); live Studio material switching, snap and resize.
+  mute and volume, dark and light palettes and the linked material choice; the opacities of the Settings Window and of
+  Cards in Style Overrides (-1..1, neutral 0); live Studio material switching, snap and resize.
 - [ ] Studio, driven by messages: the shared semantic material on panels, workspace tabs, section headers, tools and
   instrument wells; native snap/resize/maximise; light-theme shadows; the drag feel with `tools/studio_drag_profile.py`
   (per move on the 0.07 ms scale of `Docs/Reference/Visualizer_Studio.md` "Drags are batched"); orbit, then drag

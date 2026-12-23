@@ -3,6 +3,7 @@
 The contract is deliberately paint/input-only: no timers, polling, source work,
 or geometry publication may be introduced merely to advertise clickability.
 """
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -155,6 +156,8 @@ def test_refresh_glyphs_share_one_hover_and_one_bounded_state_component():
         assert "RefreshStateGlyph {" in block, family
         assert "refreshTransitionClock" in block, family
         assert ".refreshing" in block, family
+        # One strength on every card, in Interaction Mode or not: Feeds alone dimmed and thinned its sign to 1.6:1.
+        assert not re.search(r"\b(?:opacity|restOpacity|bold)\s*:", block), family
         for forbidden in ("Timer {", "RotationAnimator", "Animation.Infinite", "NumberAnimation"):
             assert forbidden not in block, (family, forbidden)
 

@@ -291,7 +291,8 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
       it now (`native_capture.py`, `CAPTURE_FRAMES`). With the materials out (`stuffAt`) it is 8 s, not 18; without the
       near or far shapes, the air, the noise or two of the three bounces it stays 15 to 19 s; loops kept from being laid
       out flat change nothing or make it worse. The way: marching and materials in passes of their own, which the orbit
-      wants as well (6d).
+      wants as well (6d). Preparing shaders ahead, with a visible step, is [planned](../QoL.md) on top of it; the shader
+      file that only grows ([side defect](../SideDefects.md)) is cured with it.
 - [ ] 6c. **The alley** (Preset 2), same bar, `[~]`. **The operator, 22 Dec:** first "quite a bit of oversharpening ...
       aggressive lights where slightly softer ones would do. Remember it's a dark oppressive scene not a disco"; then
       "some of our areas are genuinely better than the mock now but continue until you are satisfied that our overall
