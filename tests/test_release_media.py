@@ -579,3 +579,74 @@ def test_raw_musical_capture_scopes_pcm_reanalysis(monkeypatch, tmp_path, fail):
     else:
         assert release_media.capture_frames(case, tmp_path, size=(10, 10), fps=1, duration_ms=1000)
     assert events == ["pcm open", "capture and close", "pcm close"]
+
+
+# -- films that are played round and round -----------------------------------------------------------------------------
+
+def _moving_film(folder: Path, count: int) -> list[Path]:
+    """A bright bar that wanders steadily to the right over a dark sky: played round and round it would leap back."""
+    import numpy as np
+
+    folder.mkdir()
+    frames = []
+    for number in range(count):
+        picture = np.full((90, 160, 3), 18, dtype=np.float32) + np.linspace(0, 9, 90, dtype=np.float32)[:, None, None]
+        picture[:, 8 + number * 3:28 + number * 3] = (220, 150, 70)
+        frames.append(folder / f"{number:03d}.png")
+        Image.fromarray(picture.astype(np.uint8), "RGB").save(frames[-1])
+    return frames
+
+
+def test_a_closed_film_begins_again_without_a_jump(tmp_path: Path) -> None:
+    from tools.release_media import close_loop, encode_film, frame_steps
+
+    def held(paths):
+        return [Image.open(path).convert("RGB") for path in paths]
+    steps, jump = frame_steps(held(_moving_film(tmp_path / "open", 40)[:28]))
+    assert jump > max(steps)                                   # what is to be mended
+    closed = close_loop(_moving_film(tmp_path / "film", 40), 12)
+    steps, jump = frame_steps(held(closed))
+    assert len(closed) == 28 and len(list((tmp_path / "film").iterdir())) == 28
+    assert jump <= max(steps)
+    told = encode_film(closed, tmp_path / "film.webp", duration_ms=1167, max_bytes=2_000_000, width=160, fps=24)
+    assert told["loop_jump"] <= told["largest_step"] and told["usual_step"] <= told["largest_step"]
+    with Image.open(tmp_path / "film.webp") as made:
+        shown = []
+        for number in range(made.n_frames):
+            made.seek(number)
+            shown.append(made.convert("RGB"))
+    steps, jump = frame_steps(shown)
+    assert jump <= max(steps) and (round(jump, 2), round(max(steps), 2)) == (told["loop_jump"], told["largest_step"])
+
+
+def test_a_film_takes_the_best_quality_that_fits_and_refuses_what_never_will(tmp_path: Path) -> None:
+    from tools.release_media import FILM_QUALITIES, encode_film
+
+    frames = _moving_film(tmp_path / "film", 12)
+    free = encode_film(frames, tmp_path / "free.webp", duration_ms=500, max_bytes=2_000_000, width=160, fps=24)
+    limit = round(0.6 * free["bytes"])
+    tight = encode_film(frames, tmp_path / "tight.webp", duration_ms=500, max_bytes=limit, width=160, fps=24)
+    assert free["quality"] == FILM_QUALITIES[-1] > tight["quality"]
+    assert (tmp_path / "tight.webp").stat().st_size <= limit
+    better = [attempt for attempt in tight["attempts"] if attempt["quality"] == tight["quality"] + 1]
+    assert better and better[0]["bytes"] > limit
+    with pytest.raises(ValueError, match="does not fit"):
+        encode_film(frames, tmp_path / "never.webp", duration_ms=500, max_bytes=400, width=160, fps=24)
+    assert not (tmp_path / "never.webp").exists()
+
+
+def test_a_mode_is_closed_in_on_until_it_fills_the_picture_and_a_single_leap_does_not_decide(tmp_path: Path) -> None:
+    from tools.release_media import round_the_mode, usual_box
+
+    frames = []
+    for number in range(12):
+        image = Image.new("RGB", (640, 360), (28, 28, 30))
+        image.paste((200, 90, 40), (250, 110, 390, 250) if number != 4 else (40, 20, 600, 350))
+        frames.append(tmp_path / f"{number}.png")
+        image.save(frames[-1])
+    box = usual_box(frames, (28, 28, 30))
+    assert box == (250, 110, 390, 250)
+    for fill in (0.8, 1.05):
+        left, top, right, bottom = round_the_mode(box, (640, 360), fill)
+        assert (right - left) / (bottom - top) == pytest.approx(16 / 9, abs=0.02)
+        assert (box[3] - box[1]) / (bottom - top) == pytest.approx(fill, abs=0.02)

@@ -292,6 +292,9 @@ VISUALIZER_BACKGROUND = (28, 28, 30)
 VISUALIZER_CROP_MARGIN = 0.01
 #: Over a wallpaper: how much of the kept frame's width or height the mode takes, whichever it fills more of.
 WALLPAPER_FILL = 0.8
+#: A film (``encode_film``) is dithered with this much noise, in steps of 1/255: a dark sky keeps its gradient.
+FILM_GRAIN = 0.7
+FILM_QUALITIES = range(60, 99)
 # The card the showcase draws fills this fraction of the capture frame; the rest is room for 3D overflow.
 VISUALIZER_STAGE_FRACTION = 0.7
 
@@ -343,6 +346,14 @@ def showcase_presentation(mode_id: str, size: tuple[int, int], *, stage_fraction
         background_color=(0, 0, 0, 0), border_color=(0, 0, 0, 0), shadow_enabled=False,
         shadow_color=(0, 0, 0, 0), shadow_blur=0, shadow_offset=(0, 0), shadow_spread=0,
         shadow_extensions=(0, 0, 0, 0))
+
+
+def whole_picture(size: tuple[int, int]) -> tuple[float, float]:
+    """The world of a card that is the whole picture: the canonical height, as wide as the picture's shape."""
+    from widgets.spotify_visualizer.render_state import CANONICAL_VISUALIZER_BASELINE_VIEWPORT_SIZE
+
+    height = float(CANONICAL_VISUALIZER_BASELINE_VIEWPORT_SIZE[1])
+    return height * size[0] / size[1], height
 
 
 def showcase_snapshot(snapshot, presentation, *, backdrop=None):
@@ -398,14 +409,56 @@ def content_box(frames: list[Path], background, margin: float) -> tuple[int, int
     return left, top, right, bottom
 
 
-def round_the_mode(box: tuple[int, int, int, int], size: tuple[int, int]) -> tuple[int, int, int, int]:
-    """The part of a capture over a wallpaper that is kept: the frame's own shape, ``WALLPAPER_FILL`` of it taken by what
-    the mode drew (``box``). Cropped to the mode, the wallpaper would only be a restless rim."""
+def round_the_mode(box: tuple[int, int, int, int], size: tuple[int, int],
+                   fill: float = WALLPAPER_FILL) -> tuple[int, int, int, int]:
+    """The part of a capture over a wallpaper that is kept: the frame's own shape, ``fill`` of it taken by what the mode
+    drew (``box``). Cropped to the mode, the wallpaper would only be a restless rim."""
     width, height = size
-    part = min(1.0, max((box[2] - box[0]) / width, (box[3] - box[1]) / height) / WALLPAPER_FILL)
+    part = min(1.0, max((box[2] - box[0]) / width, (box[3] - box[1]) / height) / fill)
     kept = tuple(min(side, round(side * part / 2) * 2) for side in size)
     left, top = (min(max(0, (box[axis] + box[axis + 2] - kept[axis]) // 2), size[axis] - kept[axis]) for axis in (0, 1))
     return left, top, left + kept[0], top + kept[1]
+
+
+def usual_box(frames: list[Path], background) -> tuple[int, int, int, int] | None:
+    """Where the mode stands in most of the frames: a single leap or spark does not decide how near a close-up goes."""
+    import statistics
+
+    boxes = [box for box in (content_box([path], background, 0.0) for path in frames[::4]) if box is not None]
+    return tuple(round(statistics.median(box[side] for box in boxes)) for side in range(4)) if boxes else None
+
+
+def close_loop(frames: list[Path], extra: int) -> list[Path]:
+    """The film without its last ``extra`` frames, which it fades out over its first ones: the first frame then is the
+    natural next one after the last, and playing round and round shows no jump. Light is mixed as light."""
+    import numpy as np
+    from PIL import Image
+
+    if not 0 < extra <= len(frames) // 2:
+        raise ValueError("a loop is closed over at most half of the film")
+    kept, tail = frames[:-extra], frames[-extra:]
+
+    def light(path: Path):
+        with Image.open(path) as image:
+            return (np.asarray(image.convert("RGB"), dtype=np.float32) / 255.0) ** 2.2
+
+    for number, (path, after) in enumerate(zip(kept, tail)):
+        share = number / extra
+        share = share * share * (3.0 - 2.0 * share)                      # 0 at the first frame: only its follower is seen
+        mixed = (1.0 - share) * light(after) + share * light(path)
+        Image.fromarray(np.rint(255.0 * mixed ** (1 / 2.2)).astype(np.uint8), "RGB").save(path)
+    for path in tail:
+        path.unlink()
+    return kept
+
+
+def frame_steps(frames) -> tuple[list[float], float]:
+    """How much each picture of a film differs from the one before it (mean of 0..255), and the first from the last."""
+    import numpy as np
+
+    held = [np.asarray(frame.convert("RGB"), dtype=np.float32) for frame in frames]
+    steps = [float(np.abs(after - before).mean()) for before, after in zip(held, held[1:])]
+    return steps, float(np.abs(held[0] - held[-1]).mean())
 
 
 def orbits(case: MediaCase) -> bool:
@@ -415,9 +468,11 @@ def orbits(case: MediaCase) -> bool:
     return case.kind == "visualizer" and bool(get_visualizer_mode_descriptor(case.identity).view_auto_rotate_settings)
 
 
-def orbit_options(case: MediaCase, clip, start_seconds: float, degrees_per_second: float | None) -> dict:
+def orbit_options(case: MediaCase, clip, start_seconds: float, degrees_per_second: float | None,
+                  swing_seconds: float | None = None) -> dict:
     """What the replay is asked for so that the camera circles from the capture's first frame on: the mode's own Auto
-    Rotate, at its own speed (0) or ``degrees_per_second``; None leaves the camera where the preset put it."""
+    Rotate, at its own speed (0) or ``degrees_per_second``; None leaves the camera where the preset put it.
+    ``swing_seconds``: out and back once in that time, for a film that is played round and round."""
     if degrees_per_second is None:
         return {}
     if not orbits(case):
@@ -426,16 +481,20 @@ def orbit_options(case: MediaCase, clip, start_seconds: float, degrees_per_secon
 
     speed = get_visualizer_mode_descriptor(case.identity).view_auto_rotate_settings[-1]
     return {"orbit_from_us": clip.frames[0].timestamp_us + round(start_seconds * 1e6),
+            **({"orbit_swing_s": swing_seconds} if swing_seconds else {}),
             **({"overrides": {speed: degrees_per_second}} if degrees_per_second else {})}
 
 
 def capture_frames(case: MediaCase, directory: Path, *, size: tuple[int, int], fps: int,
                    duration_ms: int, clip=None, start_seconds: float = 0,
                    wallpaper: Path | None = None, orbit: float | None = None,
-                   world: tuple[float, float] | None = None, quarter_turns: int = 0) -> list[Path]:
+                   world: tuple[float, float] | None = None, quarter_turns: int = 0,
+                   loop_ms: int = 0, close_in: float | None = None) -> list[Path]:
     """Capture with the selected mode's workerless arena and raw-PCM replay contexts.
 
-    ``world`` and ``quarter_turns`` (``showcase_presentation``): draw one saved card, edge to edge and uncropped."""
+    ``world`` and ``quarter_turns`` (``showcase_presentation``): draw one saved card, edge to edge and uncropped.
+    ``loop_ms``: so much more is drawn and faded into the beginning (``close_loop``). ``close_in``: how much of the
+    frame's width or height the mode takes, 1 for all of it (``usual_box``), kept in the frame's own shape."""
     with ExitStack() as scope:
         if case.kind == "visualizer":
             from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
@@ -451,13 +510,14 @@ def capture_frames(case: MediaCase, directory: Path, *, size: tuple[int, int], f
                 scope.enter_context(in_process_drift_arena())
         return _capture_frames(case, directory, size=size, fps=fps, duration_ms=duration_ms,
                                clip=clip, start_seconds=start_seconds, wallpaper=wallpaper, orbit=orbit,
-                               world=world, quarter_turns=quarter_turns)
+                               world=world, quarter_turns=quarter_turns, loop_ms=loop_ms, close_in=close_in)
 
 
 def _capture_frames(case: MediaCase, directory: Path, *, size: tuple[int, int], fps: int,
                     duration_ms: int, clip=None, start_seconds: float = 0,
                     wallpaper: Path | None = None, orbit: float | None = None,
-                    world: tuple[float, float] | None = None, quarter_turns: int = 0) -> list[Path]:
+                    world: tuple[float, float] | None = None, quarter_turns: int = 0,
+                    loop_ms: int = 0, close_in: float | None = None) -> list[Path]:
     from tools.native_transition_capture import NativeTransitionCapture, _close_host_at_exit, ensure_application
     from tools.transition_contact_sheet import fixture_images
     from PIL import Image
@@ -502,13 +562,13 @@ def _capture_frames(case: MediaCase, directory: Path, *, size: tuple[int, int], 
 
             if clip is None:
                 raise ValueError("recorded clip required for Visualizer capture")
-            indices = sample_indices(clip, start_seconds, duration_ms / 1000, fps)
+            indices = sample_indices(clip, start_seconds, (duration_ms + loop_ms) / 1000, fps)
             presentation = showcase_presentation(case.identity, size, world=world, quarter_turns=quarter_turns)
             options = ({"viewport_extent": presentation.viewport_extent, "framed_presentation": presentation}
                        if case.identity == "waveform_ribbon" or world is not None else {})
             if quarter_turns:
                 options["quarter_turns"] = quarter_turns
-            options.update(orbit_options(case, clip, start_seconds, orbit))
+            options.update(orbit_options(case, clip, start_seconds, orbit, duration_ms / 1000 if loop_ms else None))
             result = replay_clip(clip, case.identity, preset=case.preset, snapshots_at=indices, **options)
             descriptor = get_visualizer_mode_descriptor(case.identity)
             backdrop = (wallpaper_backdrop(stage, wallpaper.name) if wallpaper is not None else VisualizerBackdrop(
@@ -537,8 +597,9 @@ def _capture_frames(case: MediaCase, directory: Path, *, size: tuple[int, int], 
                 image.save(path)
                 frames.append(path)
             box = content_box(frames, stage, VISUALIZER_CROP_MARGIN) if world is None else None
-            if box is not None and wallpaper is not None:
-                box = round_the_mode(box, size)
+            if box is not None and (wallpaper is not None or close_in is not None):
+                box = round_the_mode(box if close_in is None else usual_box(frames, stage) or box, size,
+                                     close_in or WALLPAPER_FILL)
             if box is not None:
                 for path in frames:
                     with Image.open(path) as image:
@@ -546,7 +607,7 @@ def _capture_frames(case: MediaCase, directory: Path, *, size: tuple[int, int], 
                     cropped.save(path)
     finally:
         capture.close()
-    return frames
+    return close_loop(frames, round(loop_ms * fps / 1000)) if loop_ms else frames
 
 
 def transition_encoding_plan(width: int, fps: int) -> list[tuple[int, int, float, int]]:
@@ -637,6 +698,62 @@ def encode_webp(frames: list[Path], output: Path, *, duration_ms: int, max_bytes
     raise ValueError(f"media exceeds byte budget at retained quality: {attempts}")
 
 
+def encode_film(frames: list[Path], output: Path, *, duration_ms: int, max_bytes: int, width: int, fps: int,
+                grain: float = FILM_GRAIN) -> dict:
+    """Encode a film with what ``max_bytes`` allows: the best quality of ``FILM_QUALITIES`` that fits.
+
+    Every frame is a picture of its own: a frame that only holds what changed keeps, in a dark sky, what changed little,
+    and leaves streaks. A little noise before rounding (``grain``) keeps the gradients of a dark sky."""
+    import numpy as np
+    from PIL import Image
+
+    chance = np.random.default_rng(713)
+    images = []
+    for path in frames:
+        with Image.open(path) as source:
+            size = (width, max(1, round(source.height * width / source.width)))
+            planes = [np.asarray(plane.convert("F").resize(size, Image.Resampling.LANCZOS), dtype=np.float32)
+                      for plane in source.convert("RGB").split()]
+        pixels = np.stack(planes, axis=2)
+        pixels += chance.normal(0.0, grain, size=(*pixels.shape[:2], 1)).astype(np.float32)
+        images.append(Image.fromarray(np.rint(np.clip(pixels, 0, 255)).astype(np.uint8), "RGB"))
+    count = len(images)
+    durations = [round((i + 1) * duration_ms / count) - round(i * duration_ms / count) for i in range(count)]
+    attempts, best = [], None
+
+    def encoded(quality: int) -> bytes:
+        stream = io.BytesIO()
+        images[0].save(stream, format="WEBP", save_all=True, append_images=images[1:], duration=durations, loop=0,
+                       quality=quality, method=WEBP_METHOD, kmin=0, kmax=1, exif=b"", icc_profile=b"", xmp=b"")
+        attempts.append({"width": width, "fps": fps, "time_scale": 1.0, "quality": quality, "bytes": stream.tell()})
+        return stream.getvalue()
+
+    low, high = FILM_QUALITIES[0], FILM_QUALITIES[-1]
+    while low <= high:
+        quality = (low + high) // 2
+        data = encoded(quality)
+        if len(data) <= max_bytes:
+            best, low = (quality, data), quality + 1
+        else:
+            high = quality - 1
+    if best is None:
+        raise ValueError(f"the film does not fit {max_bytes} bytes at quality {FILM_QUALITIES[0]}: {attempts}")
+    quality, data = best
+    output.write_bytes(data)
+    with Image.open(io.BytesIO(data)) as made:
+        shown = []
+        for number in range(made.n_frames):
+            made.seek(number)
+            shown.append(made.convert("RGB"))
+        steps, jump = frame_steps(shown)
+        if not made.is_animated or made.info.get("loop") != 0:
+            raise ValueError("capture encoded as a still image, not an infinite animation")
+    return {"dimensions": list(images[0].size), "fps": fps, "duration_ms": duration_ms, "motion_duration_ms": duration_ms,
+            "endpoint_hold_ms": 0, "time_scale": 1.0, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(),
+            "quality": quality, "loop": 0, "attempts": attempts,
+            "loop_jump": round(jump, 2), "largest_step": round(max(steps), 2), "usual_step": round(sum(steps) / len(steps), 2)}
+
+
 def fingerprint(case: MediaCase, provenance: dict, options: dict, clip_hash: str | None) -> str:
     payload = {"case": vars(case), "source": provenance.get("source_tree_sha256"),
                "options": options, "clip": clip_hash}
@@ -669,7 +786,21 @@ def main(argv=None) -> int:
     parser.add_argument("--orbit", type=float, nargs="?", const=0.0, metavar="DEGREES_PER_SECOND",
                         help="let the camera circle from the first frame on, by the mode's own Auto Rotate (default "
                              "speed: the mode's); only for modes that have one")
+    parser.add_argument("--edge-to-edge", action="store_true",
+                        help="Visualizers: the mode fills the whole picture, no frame round it")
+    parser.add_argument("--close-in", type=float, metavar="PART",
+                        help="over a wallpaper: how much of the picture's width or height the mode takes (default 0.8)")
+    parser.add_argument("--loop-ms", type=int, default=0,
+                        help="Visualizers: draw so much more and fade it into the beginning, so that no jump shows when "
+                             "the film begins again; an orbit then swings out and back once. Encoded as a film: every "
+                             "frame whole, the best quality --max-bytes allows")
     args = parser.parse_args(argv)
+    if (args.edge_to_edge or args.close_in is not None or args.loop_ms) and args.kind != "visualizer":
+        parser.error("--edge-to-edge, --close-in and --loop-ms are for Visualizers (--kind visualizer)")
+    if args.close_in is not None and not 0.2 <= args.close_in <= 3.0:
+        parser.error("--close-in is a part between 0.2 and 3")
+    if args.loop_ms < 0 or args.loop_ms and args.loop_ms / 1000 > (args.duration_seconds or 4.0) / 2:
+        parser.error("--loop-ms is at most half of the film")
     if args.wallpaper is not None and args.kind != "visualizer":
         parser.error("--wallpaper stands behind Visualizers only (--kind visualizer)")
     if args.wallpaper is not None and not args.wallpaper.is_file():
@@ -738,7 +869,8 @@ def main(argv=None) -> int:
                 if args.clip is None:
                     raise ValueError("--clip canonical schema-2 recorded music is required")
                 clip_bytes = args.clip.read_bytes()
-                clip = load_recording(args.clip, start_seconds=args.start_seconds, duration_seconds=duration_ms / 1000,
+                clip = load_recording(args.clip, start_seconds=args.start_seconds,
+                                      duration_seconds=(duration_ms + args.loop_ms) / 1000,
                                       data=clip_bytes)
                 clip_hash = hashlib.sha256(clip_bytes).hexdigest()
                 if batch_clip_hash is not None and batch_clip_hash != clip_hash:
@@ -762,8 +894,11 @@ def main(argv=None) -> int:
                            "endpoint_hold_ms": hold_ms}
                 if args.wallpaper is not None:
                     options["wallpaper_sha256"] = hashlib.sha256(args.wallpaper.read_bytes()).hexdigest()
-                if args.orbit is not None:
-                    options["orbit"] = args.orbit
+                for name in ("orbit", "close_in"):
+                    if getattr(args, name) is not None:
+                        options[name] = getattr(args, name)
+                if args.edge_to_edge or args.loop_ms:
+                    options.update(edge_to_edge=args.edge_to_edge, loop_ms=args.loop_ms)
             digest = fingerprint(case, current_source, options, clip_hash)
             entry = manifest["entries"].get(case.key, {})
             target = output / case.filename
@@ -788,9 +923,15 @@ def main(argv=None) -> int:
                 else:
                     frames = capture_frames(case, Path(temporary) / "frames", size=capture_size, fps=args.fps,
                                             duration_ms=duration_ms, clip=clip, start_seconds=args.start_seconds,
-                                            wallpaper=args.wallpaper, orbit=args.orbit)
-                    metadata = encode_webp(frames, encoded, duration_ms=duration_ms, max_bytes=max_bytes,
-                                           width=width, fps=args.fps, hold_ms=hold_ms)
+                                            wallpaper=args.wallpaper, orbit=args.orbit, loop_ms=args.loop_ms,
+                                            close_in=args.close_in,
+                                            world=whole_picture(capture_size) if args.edge_to_edge else None)
+                    if args.loop_ms:
+                        metadata = encode_film(frames, encoded, duration_ms=duration_ms, max_bytes=max_bytes,
+                                               width=width, fps=args.fps)
+                    else:
+                        metadata = encode_webp(frames, encoded, duration_ms=duration_ms, max_bytes=max_bytes,
+                                               width=width, fps=args.fps, hold_ms=hold_ms)
                     metadata["wallpaper"] = args.wallpaper.name if args.wallpaper is not None else None
                 after_source = _source_attribution()
                 after_source["captured"] = "after_capture"

@@ -63,6 +63,22 @@ def test_a_mode_whose_camera_cannot_circle_is_refused():
         release_media.orbit_options(still, _clip(), START_S, 0.0)
 
 
+def test_for_a_loop_the_camera_swings_out_and_back_to_where_it_stood():
+    from tools.visualizer_replay.driver import replay_clip
+
+    clip, film = _clip(3.4), 2.0
+    options = release_media.orbit_options(_case(), clip, START_S, 12.0, film)
+    frames = replay_clip(clip, MODE, settings=frozen_visualizer_settings(MODE), **options)["logical_series"]
+    turns = [float(frame.mode_state.parameters[TURN]) for frame in frames]
+    at = {second: turns[round((START_S + second) * 90)] for second in (0.0, 0.5, 1.0, 1.5, 2.0, 2.5)}
+    steady = _turns(12.0)[1]
+    reach, step = max(turns) - min(turns), max(after - before for before, after in zip(steady, steady[1:]))
+    assert at[1.0] - at[0.0] == pytest.approx(reach, rel=0.02) and reach > 20 * step
+    assert at[2.0] == pytest.approx(at[0.0], abs=0.02 * reach) and at[2.5] == pytest.approx(at[0.5], abs=0.06 * reach)
+    steps = [abs(after - before) for before, after in zip(turns, turns[1:])]
+    assert max(steps) <= 1.1 * step                            # never faster than it was asked to circle
+
+
 @pytest.mark.parametrize("orbit", [None, 0.0, 12.0], ids=["standing", "own-speed", "chosen"])
 def test_the_renderer_is_told_how_the_camera_circles(tmp_path, monkeypatch, orbit):
     recording = tmp_path / "music.jsonl"
@@ -80,6 +96,30 @@ def test_the_renderer_is_told_how_the_camera_circles(tmp_path, monkeypatch, orbi
         core.capture_webp(core.CaptureOptions(MODE, "any", recording, destination=tmp_path / "out", wallpaper=None, orbit=orbit))
     told = [part for part in commands[0] if part.startswith("--orbit")]
     assert told == ([] if orbit is None else [f"--orbit={orbit:g}"])
+
+
+def test_the_renderer_is_told_what_a_close_up_is(tmp_path, monkeypatch):
+    recording = tmp_path / "music.jsonl"
+    recording.write_text("{}\n", encoding="utf-8")
+    monkeypatch.setattr(core, "RECORDINGS", tmp_path)
+    monkeypatch.setattr(core, "repo_python", lambda: Path("python"))
+    monkeypatch.setattr(core, "ROOT", tmp_path)
+    commands = []
+
+    def start(command, **_kwargs):
+        commands.append(command)
+        raise OSError("stop here")
+    monkeypatch.setattr(core.subprocess, "Popen", start)
+
+    def asked(**options):
+        commands.clear()
+        with pytest.raises(core.CaptureError):
+            core.capture_webp(core.CaptureOptions(MODE, "any", recording, destination=tmp_path / "out", wallpaper=None, **options))
+        return commands and [part for part in commands[0] if part.startswith(("--loop", "--edge", "--close"))]
+    assert asked() == []
+    assert asked(edge_to_edge=True, loop_ms=700) == ["--loop-ms", "--edge-to-edge"]
+    assert asked(close_in=1.1) == ["--close-in"] and commands[0][commands[0].index("--close-in") + 1] == "1.1"
+    assert asked(loop_ms=3000) == []                           # half of the film at most: refused before anything starts
 
 
 def test_the_window_offers_the_orbit_only_where_there_is_one(qt_app, monkeypatch):

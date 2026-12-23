@@ -10,6 +10,7 @@ from collections import deque
 from contextlib import contextmanager
 from dataclasses import asdict, replace
 import json
+import math
 from pathlib import Path
 import random
 import time
@@ -154,9 +155,24 @@ def _with_drift_history(snapshot, history):
                                                                                     drift_knots=knots)))
 
 
+def swing_auto_rotate(host, seconds: float) -> None:
+    """The Auto Rotate under way as one swing: from where the view stands to one side and back in ``seconds``, by the
+    mode's own easing (``AutoRotate.sweep``), never further than the mode itself would turn."""
+    from widgets.spotify_visualizer import view_orbit
+
+    record = getattr(host, view_orbit._AUTO)
+    span = abs(record.rate) * seconds / math.pi                 # fastest in the middle: at the mode's own rate
+    if record.sweep is not None:
+        low, high = record.sweep
+        span = min(span, high - record.turn if record.rate > 0 else record.turn - low)
+    ends = sorted((record.turn, record.turn + math.copysign(span, record.rate)))
+    setattr(host, view_orbit._AUTO, replace(record, sweep=tuple(ends),
+                                            rate=math.copysign(math.pi * span / seconds, record.rate)))
+
+
 def replay_clip(clip: FeatureClip, mode: str, *, present_every: int = 1, preset: int = 0, overrides=None,
                 snapshots_at=(), settings=None, viewport_extent=None, framed_presentation=None,
-                engine_class=None, on_snapshot=None, orbit_from_us=None, quarter_turns=0):
+                engine_class=None, on_snapshot=None, orbit_from_us=None, orbit_swing_s=None, quarter_turns=0):
     """Replay ``clip`` through ``mode`` (curated ``preset``, or ``settings``: frozen complete settings, a mapping
     or ``mode -> mapping``; with optional Settings-model ``overrides``). ``snapshots_at``: frame indices whose published Quick snapshot is returned
     (``result["snapshots"]``, index -> snapshot) for renderer captures. ``viewport_extent``: a committed CUSTOM
@@ -166,7 +182,8 @@ def replay_clip(clip: FeatureClip, mode: str, *, present_every: int = 1, preset:
     engine (``ReplayBeatEngine`` by default; ``feature_replay.ProductionLaneEngine`` runs production DSP on the
     clip's PCM, as ``vocal_tracking`` does). ``on_snapshot``: called with (index, snapshot) for each of
     ``snapshots_at`` as it is published, instead of keeping them all (a whole song drawn frame by frame).
-    ``orbit_from_us``: at that clip time the mode's own Auto Rotate starts, as the O key starts it."""
+    ``orbit_from_us``: at that clip time the mode's own Auto Rotate starts, as the O key starts it.
+    ``orbit_swing_s``: it then swings out and back once in so many seconds, instead of circling on."""
     if mode not in (*(descriptor.mode_id for descriptor in iter_all_visualizer_mode_descriptors()), "control") or present_every < 1:
         raise ValueError("invalid replay mode or presentation interval")
     if mode in REAL_SCALE_MODES and any(frame.real is None for frame in clip.frames):
@@ -222,6 +239,8 @@ def replay_clip(clip: FeatureClip, mode: str, *, present_every: int = 1, preset:
                     orbit_from_us = None
                     if not toggle_view_auto_rotate(controller.presentation_state, controller.mode_id, clock[0]):
                         raise ValueError(f"{controller.mode_id} has no orbit to start")
+                    if orbit_swing_s:
+                        swing_auto_rotate(controller.presentation_state, orbit_swing_s)
                 controller.playing = feature.playing
                 engine.set_playback_state(feature.playing)
                 if not engine.accept_feature_frame(feature):
