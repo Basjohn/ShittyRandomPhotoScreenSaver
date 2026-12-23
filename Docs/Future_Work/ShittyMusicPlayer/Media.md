@@ -112,6 +112,14 @@ is **not the SMP desktop host** and does **not require the later visualizer Pop 
 
 ### 7.1 UI modes and glyph semantics
 
+- [ ] **Two glyphs on the Media card switch to the player** (operator, 23 Dec: "a nice styled glyph on media when it
+  exists to switch to SMP and to switch to SMP Full"):
+  - **SMP** starts [the player's program](Hosts.md#two-programs-one-music-lead-23-dec-2026) in the mode it was last in,
+    and the Dashboard ends once its window stands. It needs a shape of its own that no arrow of ours has.
+  - **SMP Full** opens Full mode on this display, inside the Dashboard. It is the arrow of the next box.
+  - Both are drawn in the card's own glyph style, with tooltip, hover fade and keyboard, and follow theme and card size.
+    They are there only while the player is available (the gate is open, and its Library and Playlist widget is on).
+    Otherwise there is no gap, no greyed glyph and no cost, so today's card stays as it is.
 - [ ] Mini/ordinary Media card gains **↗** diagonal-outward glyph. Expanded media view replaces it with **↙**
       inward-collapse glyph. Draw vectors in the existing semantic style, not Unicode glyphs with inconsistent
       baselines; separate hitbox, hover fade, tooltip and keyboard accessibility. Visualizer's future desktop **Pop
