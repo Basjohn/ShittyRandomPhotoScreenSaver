@@ -262,6 +262,14 @@ Acceptance for this repair is intentionally narrow and evidence-led:
 
 Known Qt public-API limitation to preserve in future handoffs: under `swapInterval=0`, Qt's fallback animation driver is based on the primary-screen interval. A high-refresh secondary may therefore not receive transition opportunities faster than that global driver. Do not silently add a second timer/clock to compensate. Measure first.
 
+**What it did to the shared fades (23 Dec 2026, cured).** The start-up reveal, a Settings close, a layout load and
+PAUSED's fades run on that driver (`rendering/quick/startup_reveal.py`). With two windows it counts each of its steps as
+one refresh of the primary screen, however long the step took: with the card busy, a window meant for 165 frames a second
+drew about 60, and a Settings close's 2.8 s reveal took 7 s (`.artifacts/evidence/display/d1_run/20261223_layout_loads_two`;
+2 to 3 s in ten earlier runs on a quiet machine). The driver still says when; how far each step goes is now the time that
+passed, 50 ms at most, so a stall never makes it jump (`_RealTimeline`; `tests/test_qtquick_startup_reveal.py`, with the
+driver's own count as control). No timer, no clock and no frame request was added.
+
 
 ## 2026-09-15 CHK11 candidate — native-driver restart/retarget hardening
 

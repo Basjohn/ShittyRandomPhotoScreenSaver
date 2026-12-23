@@ -14,10 +14,11 @@ publish completion only after the animation has finished.
 """
 from __future__ import annotations
 
+import time
 from collections.abc import Callable
 
 from PySide6.QtCore import (
-    QEasingCurve, QObject, QPauseAnimation, QSequentialAnimationGroup,
+    QAbstractAnimation, QEasingCurve, QObject, QPauseAnimation, QSequentialAnimationGroup,
     QVariantAnimation, Signal,
 )
 
@@ -36,6 +37,37 @@ QUICK_STARTUP_REVEAL_DURATION_MS = 2500
 # startup-staging timing, then release the coordinated widget reveal. This is a
 # presentation constant, not the persisted Transitions duration default.
 QUICK_STARTUP_DESKTOP_CROSSFADE_DURATION_MS = 1300
+#: The most of a fade that passes between two of its steps: after a pause it goes on from where it stood.
+LONGEST_STEP_MS = 50.0
+
+
+def _now_ms() -> float:
+    return time.perf_counter() * 1000.0
+
+
+class _RealTimeline(QSequentialAnimationGroup):
+    """The timeline in real time. Qt Quick's animation driver steps it once a frame, and with more than one window counts
+    each step as one refresh of the first display (R-87): a window meant for 165 frames a second and drawing 60 made a
+    2.8 s reveal last 7 s (23 Dec). The driver still says when; how far is the time that passed, at most
+    ``LONGEST_STEP_MS`` a step."""
+
+    def __init__(self, parent: QObject | None = None) -> None:
+        super().__init__(parent)
+        self._stepped_at: float | None = None
+        self._real_ms = 0.0
+
+    def updateCurrentTime(self, current: int) -> None:      # noqa: N802  (Qt's name)
+        now, before = _now_ms(), self._stepped_at
+        self._stepped_at = now
+        if before is not None:
+            self._real_ms += min(LONGEST_STEP_MS, max(0.0, now - before))
+        behind = int(min(self._real_ms, self.totalDuration()))
+        if behind > current and self.state() == QAbstractAnimation.State.Running:
+            self.setCurrentTime(behind)                     # comes back here with that time
+            return
+        if behind != current:                               # it was set there, or the driver is ahead
+            self._real_ms = float(current)
+        super().updateCurrentTime(current)
 
 
 class QuickStartupRevealCoordinator(QObject):
@@ -75,7 +107,7 @@ class QuickStartupRevealCoordinator(QObject):
         # Reuse Qt's single unified animation driver for both the held gate and
         # the original opacity animation. QPauseAnimation does not write opacity
         # or create a timer/poller; the same generation owner controls both.
-        timeline = QSequentialAnimationGroup(self)
+        timeline = _RealTimeline(self)
         if self._delay_ms:
             timeline.addAnimation(QPauseAnimation(self._delay_ms))
         timeline.addAnimation(animation)

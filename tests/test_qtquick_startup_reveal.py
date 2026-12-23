@@ -151,6 +151,52 @@ def test_startup_reveal_rescans_targets_created_during_wallpaper_crossfade() -> 
     assert values[-1] == 1.0
 
 
+def _stepped(monkeypatch, frame_ms: float, counted_ms: int, *, pause_at: int | None = None) -> tuple[list[float], list[float]]:
+    """A 300 ms hold and a 600 ms fade stepped as Qt Quick's driver steps it: a frame every ``frame_ms``, each counted as
+    ``counted_ms``; before frame ``pause_at`` nothing is drawn for 800 ms. (when it ended, the opacities by frame)."""
+    from rendering.quick import startup_reveal
+
+    _app()
+    clock, values, ended = [1000.0], [], []
+    monkeypatch.setattr(startup_reveal, "_now_ms", lambda: clock[0])
+    reveal = QuickStartupRevealCoordinator(runtime_generation=1, opacity_sink=lambda v: values.append(v) or 1,
+                                           duration_ms=600, delay_ms=300)
+    reveal.completed.connect(lambda _generation: ended.append(clock[0] - 1000.0))
+    assert reveal.start()
+    by_frame = []
+    for frame in range(2000):
+        clock[0] += frame_ms + (800.0 if frame == pause_at else 0.0)
+        reveal._timeline.setCurrentTime(reveal._timeline.currentTime() + counted_ms)
+        by_frame.append(values[-1])
+        if reveal.is_completed:
+            break
+    return ended, by_frame
+
+
+def test_a_fade_takes_its_time_however_few_frames_are_drawn(monkeypatch) -> None:
+    """Qt Quick's driver counts a frame as one refresh of the first display (6 ms at 165 Hz) with two windows, so 60
+    frames a second made every fade 2.7 times as long. Its counting stands where the frames keep up."""
+    from PySide6.QtCore import QSequentialAnimationGroup
+
+    from rendering.quick import startup_reveal
+
+    ended, _ = _stepped(monkeypatch, 16.7, 6)
+    assert len(ended) == 1 and 900 <= ended[0] <= 935
+    ended, _ = _stepped(monkeypatch, 6.0, 6)
+    assert len(ended) == 1 and 900 <= ended[0] <= 910
+    monkeypatch.setattr(startup_reveal, "_RealTimeline", QSequentialAnimationGroup)     # the driver's own count
+    ended, _ = _stepped(monkeypatch, 16.7, 6)
+    assert ended[0] > 2400
+
+
+def test_a_fade_goes_on_from_where_a_pause_found_it(monkeypatch) -> None:
+    """Nothing drawn for 800 ms in the middle of the fade: the next step is one of 50 ms, not the end."""
+    ended, by_frame = _stepped(monkeypatch, 16.7, 6, pause_at=35)
+    steps = [b - a for a, b in zip(by_frame, by_frame[1:])]
+    assert 0.0 < by_frame[34] < 1.0 and by_frame[35] < 1.0 and max(steps) <= 0.25     # its steepest 50 ms
+    assert 1650 <= ended[0] <= 1750
+
+
 def test_startup_reveal_adds_relative_hold_then_gentler_animation() -> None:
     """300 ms later and 700 ms longer than previous 1,800 ms baseline."""
     assert QUICK_STARTUP_REVEAL_DELAY_MS == 300
