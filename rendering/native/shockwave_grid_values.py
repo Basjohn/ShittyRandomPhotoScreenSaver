@@ -49,8 +49,8 @@ STATE_MEMBERS: dict[str, frozenset] = {
 SHAFT_DRIFT = 0.045
 #: How the rays fall off with their way from the light at full Separate Beams (``uThrow``; 1: the plain mean of the way).
 BEAM_THROW = 0.55
-#: Where an eclipse's rays run out from: this far from its middle toward its lit side, and along its long rays, in radii.
-ECLIPSE_LIGHT = (0.45, 0.30)
+#: Where an eclipse's rays run out from: this far from its middle toward its lit side, in radii.
+ECLIPSE_LIGHT = 0.42
 #: How much more the rays light at a full sea (Water Swell): what a high hill or a wave's far side takes from them, the music gives.
 RAY_LIFT = 0.36
 _NUMBERS = {"float": 1, "int": 1, "uint": 1, "bool": 1, "vec2": 2, "vec3": 3, "vec4": 4, "mat3": 9, "mat4": 16}
@@ -410,9 +410,7 @@ def _shaft(parameters, terms: dict, geometry: dict, animation_time: float, sea: 
 
 def _eclipse_light(lit: tuple[float, float], radius: float) -> tuple[float, float]:
     """Where an eclipse's rays run out from, from its middle (right, down): its lit limb, not its dark face."""
-    off = math.hypot(lit[0], 1.0)
-    return (radius * (ECLIPSE_LIGHT[0] * lit[0] - ECLIPSE_LIGHT[1] * lit[0] / off),
-            radius * (ECLIPSE_LIGHT[0] * lit[1] + ECLIPSE_LIGHT[1] / off))
+    return radius * ECLIPSE_LIGHT * lit[0], radius * ECLIPSE_LIGHT * lit[1]
 
 
 def _lifted(colour, sea: float) -> tuple[float, ...]:

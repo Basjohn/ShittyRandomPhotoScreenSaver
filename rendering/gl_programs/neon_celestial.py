@@ -133,6 +133,7 @@ uniform vec4 uSunColor;
 uniform vec4 uMoonColor;
 uniform float uMoonPhase;
 uniform int uMoonStyle;             // 0 Disc: the whole Moon; 1 Crescent: the light alone; 2 Eclipse: a black Moon, its lit side white-hot
+uniform vec3 uMoonRim;              // the colour of its rays, brightest channel 1: an eclipse's lit edge is a pale tint of it
 // Camera-nearbody attenuation affects visible sky only, not reflections/light.
 float basinCameraBodyCoverage(float cameraDistance,float radius) {
     if (radius<=0.0) return 0.0;
@@ -184,8 +185,9 @@ vec3 basinMoonLightDirection(vec3 eye) {
 // The lit face leaves its bloom room, so it keeps its own colour.
 const float MOON_FACE = 0.95;
 float basinMoonLitShare() { return 0.5-0.5*cos(clamp(uMoonPhase,0.0,1.0)*6.28318530718); }
-// How far inside the light a point of the Moon's face lies, in body radii; below 0 in its shade.
-float basinMoonLitDepth(vec3 normal,vec3 eye) {
+// A point of the Moon's face (x toward the light, in body radii), and the arc that parts its light from its shade: how deep
+// into the smaller of the two it bows, its radius, and which way (away: -1 while the shade is the larger, else 1).
+vec2 basinMoonFace(vec3 normal,vec3 eye,out vec2 arc,out float away) {
     // Single terminator authority for the Disc's and the Eclipse's lit face. A drawn Moon's, not a globe's: one clean arc
     // through the two tips, bowed by as much of the Moon as is lit. The tips lie on the limb itself, where the arc and the
     // Moon's own circle meet, so the light (or the shade) thins to nothing there: short of the limb, its end was cut off
@@ -194,11 +196,36 @@ float basinMoonLitDepth(vec3 normal,vec3 eye) {
     if (dot(right,right)<1e-5) right=cross(forward,vec3(0.0,0.0,1.0));
     right=normalize(right);
     vec3 lit=basinMoonLitWay(right,cross(right,forward),uMoonPhase<=0.5 ? 1.0 : -1.0);
-    vec2 at=vec2(dot(normal,lit),dot(normal,cross(lit,forward)));   // x toward the light
-    float bow=2.0*basinMoonLitShare()-1.0, away=bow<0.0 ? -1.0 : 1.0, open=smoothstep(0.86,1.0,abs(bow));
+    float bow=2.0*basinMoonLitShare()-1.0, open=smoothstep(0.86,1.0,abs(bow));
     float tip=mix(1.0,1.03,open), deep=max(abs(bow)*mix(1.0,1.03,open),0.004);
-    float radius=0.5*(deep+tip*tip/deep), inside=max(radius-length(vec2(at.x*away+deep-radius,at.y)),at.x*away);
-    return away*inside;
+    away=bow<0.0 ? -1.0 : 1.0;
+    arc=vec2(deep,0.5*(deep+tip*tip/deep));
+    return vec2(dot(normal,lit),dot(normal,cross(lit,forward)));
+}
+// How far inside the light a point of the Moon's face lies, in body radii; below 0 in its shade.
+float basinMoonLitDepth(vec3 normal,vec3 eye) {
+    vec2 arc;
+    float away;
+    vec2 at=basinMoonFace(normal,eye,arc,away);
+    return away*max(arc.y-length(vec2(at.x*away+arc.x-arc.y,at.y)),at.x*away);
+}
+// What an eclipse's lit edge sends over its own black face: every point of the arc gives its light all round, as much as the
+// crescent is wide there, so the glow dies out toward both tips by itself and has no edge of its own. About 1 at the arc's
+// middle: x the bright seam along it, y the wide glow.
+vec2 basinMoonSpill(vec3 normal,vec3 eye) {
+    vec2 arc;
+    float away;
+    vec2 at=basinMoonFace(normal,eye,arc,away), from=vec2(at.x-away*(arc.y-arc.x),at.y);
+    float far=max(length(from),1e-4), tall=arc.y*from.y/far;       // the height of the arc's point nearest to here
+    float seam=from.x>0.0 ? max(1.0-tall*tall,0.0)*exp(-abs(arc.y-far)/0.040) : 0.0, wide=0.0;
+    const int POINTS=14;
+    for (int i=0; i<POINTS; ++i) {
+        float turn=(float(i)+0.5)/float(POINTS)*3.14159265-1.57079633, high=sin(turn), wideHere=cos(turn);
+        vec2 off=at-vec2(away*(arc.y-arc.x)+sqrt(max(arc.y*arc.y-high*high,0.0)),high);
+        float near=1.0+dot(off,off)/0.0676;
+        wide+=wideHere/(near*near);
+    }
+    return vec2(seam,wide/1.82);
 }
 float basinMoonIllumination(vec3 normal,vec3 eye) { return smoothstep(-0.01,0.01,basinMoonLitDepth(normal,eye)); }
 
@@ -325,15 +352,19 @@ float basinCelestialRimMarks(vec3 eye,vec3 ray,float normalizedAngle,vec2 angleG
     return mark*lit*membership;
 }
 
+// An eclipse's lit edge: the Moon's own light, tinted pale with its rays' colour.
+vec3 basinMoonEdgeColour() { return max(uMoonColor.rgb,vec3(0.0))*mix(uMoonRim,vec3(1.0),0.30)*0.94; }
+
 // The Disc's colour at a point of its sphere, as the goal picture draws it (operator, 17 Dec): one even glowing face with
 // no texture, for craters and seas do not belong among the scene's clean lines, and a crisp sliver of dusk.
 vec3 basinMoonSurface(vec3 normal,vec3 eye) {
     if(uMoonStyle==2) {
-        // White-hot along the limb, and its glow spills a little way over the black face in the light's own colour.
-        float lit=basinMoonLitDepth(normal,eye), into=max(-lit,0.0);
-        vec3 light=max(uMoonColor.rgb,vec3(0.0)), glow=light*mix(vec3(1.0),basinAirColour(),0.8*(1.0-exp(-into/0.05)));
-        // Toward its tips it is too thin to be white: there it is the light's own colour, or the end was a grey haze.
-        return mix(glow*(0.46*exp(-into/0.045)+0.17*exp(-into/0.22)),mix(light,vec3(1.0),0.6*smoothstep(0.0,0.035,lit)),smoothstep(-0.014,0.006,lit));
+        // Its lit edge is of its rays' own colour, pale; white-hot is only a thin core where the crescent is widest.
+        float lit=basinMoonLitDepth(normal,eye), thick=2.0*basinMoonLitShare();
+        vec2 spill=basinMoonSpill(normal,eye);
+        vec3 edge=basinMoonEdgeColour();
+        vec3 hot=mix(edge,mix(max(uMoonColor.rgb,vec3(0.0)),vec3(1.0),0.6),0.92*smoothstep(0.42*thick,0.80*thick,lit));
+        return mix(mix(edge,uMoonRim,0.5)*(0.40*spill.x+0.13*spill.y),hot,smoothstep(-0.014,0.006,lit));
     }
     return max(uMoonColor.rgb,vec3(0.0))*mix(basinMoonShade(normal,eye),vec3(MOON_FACE),basinMoonIllumination(normal,eye));
 }
@@ -611,9 +642,11 @@ float basinShaftSource(vec3 eye, vec3 view, vec3 ray) {      // the picture's ow
         glow *= mix(uMoonStyle == 2 ? 0.0 : basinMoonLitShare(), 1.0, smoothstep(0.0, 0.8, 0.5 + 0.5 * dot(normalize(outward + 1e-6), light)));
     }
     float source = max(disc, glow);
-    // An eclipse's dark face stands before the light: below -1, so the last pass leaves it black, by what the light behind
-    // it gives, which the rays past its edge are gathered from.
-    if (uBodyKind == 1 && uMoonStyle == 2 && angle < 1.0 && disc < 0.05) return -(1.0 + source) * basinCameraBodyCoverage(separation, uBodySize);
+    // An eclipse's face stands before its light: below -1, so the last pass lays no rays on it (the dark side stays black,
+    // the lit edge keeps its colour), by what the light behind it gives, which the rays past its edge are gathered from.
+    // Over the outermost hair of the face they fade in, or a dark line would part the lit edge from the rays that leave it.
+    if (uBodyKind == 1 && uMoonStyle == 2 && angle < 1.0)
+        return (angle < 0.955 ? -(1.0 + source) : -smoothstep(1.0, 0.955, angle)) * basinCameraBodyCoverage(separation, uBodySize);
     source *= clamp(uBodyKind == 0 ? uSunColor.a : uMoonColor.a, 0.0, 1.0) * basinCameraBodyCoverage(separation, uBodySize);
     if (source > 1e-3 && uSkyEnabled != 0 && uClouds.w > 0.0 && uCloudThreads < 1.0) {      // threads are too thin to stop it
         vec2 at;

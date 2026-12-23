@@ -18,9 +18,8 @@ from rendering.gl_programs.scene3d_shafts import SHAFT_NEAREST, SHAFT_TAPS
 #: How far beams reach, in heights of the picture: those that leave the light upward, through clear air, and those that
 #: come down over the land and the water, where the mist lies.
 BEAM_REACH = (0.34, 1.25)
-#: An eclipse's: the soft fan round its lit limb, which ends before the water, and the long ones that go down and over to
-#: its dark side.
-ECLIPSE_REACH = (0.25, 1.15)
+#: An eclipse's: past its dark side, and straight out of the middle of its lit edge.
+ECLIPSE_REACH = (0.30, 1.20)
 
 BEAM_NOISE_GLSL = """
 // Whole-number noise: the same cell gives the same number whichever way it is reached.
@@ -42,31 +41,33 @@ float rayRing(float turns, int cells, float drift, int salt) {
 """
 #: An eclipse's light in the picture, for the sky and for the ground alike (after ``BEAM_NOISE_GLSL``).
 ECLIPSE_BEAMS_GLSL = f"""
-// How far a way out of an eclipse's light is one of its long rays': down, and over to the side its light does not lie on.
-float rayLong(vec2 along, vec4 fan) {{
-    vec2 over = normalize(vec2(clamp(-2.2 * fan.x, -1.0, 1.0), 0.86));
-    return smoothstep(0.64, 0.95, dot(along, over)) * smoothstep(-0.02, 0.34, along.y);
+// How much of an eclipse's light goes a way (x), and how far it carries (y, 0..1): most straight out of the middle of its lit
+// edge, less with every step round from there. Past its dark side a faint rest falls on the land, and none goes up.
+vec2 rayShare(vec2 along, vec4 fan) {{
+    float lit = dot(along, fan.xy), out_ = smoothstep(-0.85, 0.85, lit), down = smoothstep(0.02, 0.34, along.y);
+    return vec2(out_ * mix(0.80, 1.0, smoothstep(-0.55, 0.10, along.y)) + 0.19 * down * (1.0 - out_),
+                max(out_ * mix(0.42, 1.0, smoothstep(-0.45, 0.10, along.y)), 0.60 * down));
 }}
-// Its light a way from it (heights of the picture, right and down): the lit limb's soft fan and the long rays, each beam of
-// its own strength, width and reach, thin fibres in all of them. fan: ``uFan``, its third how strong the soft fan is; drift: how far they have come and gone;
+// Its light a way from it (heights of the picture, right and down), each beam of its own strength, width and reach, thin
+// fibres in all of them. fan: ``uFan``; drift: how far they have come and gone;
 // heights: pixels to a height of the picture; turned: how far the beams are turned where the ground lies nearer, in turns.
 float eclipseBeams(vec2 way, vec4 fan, float drift, float heights, float turned) {{
     float far = max(length(way), 1e-5), turns = atan(way.y, way.x) / 6.28318530718 + 0.5 + turned;
     vec2 along = way / far;
-    float over = rayLong(along, fan), side = max(fan.z * smoothstep(-0.30, 0.62, dot(along, fan.xy)), over);
-    if (side <= 0.0) return 0.0;
+    vec2 share = rayShare(along, fan);
+    if (share.x <= 0.0) return 0.0;
     // Close in, the finest are thinner than a pixel and are their mean.
     float across = 6.28318530718 * far * heights;
-    float broad = rayRing(turns, 41, drift, 3), slim = rayRing(turns, 97, 1.2 * drift, 71);
-    float thin = mix(0.5, rayRing(turns, 233, 1.4 * drift, 137), smoothstep(1.0, 4.0, across / 233.0));
-    float fine = mix(0.5, rayRing(turns, 521, 1.7 * drift, 211), smoothstep(1.0, 4.0, across / 521.0));
+    float broad = rayRing(turns, 53, drift, 3), slim = rayRing(turns, 139, 1.2 * drift, 71);
+    float thin = mix(0.5, rayRing(turns, 337, 1.4 * drift, 137), smoothstep(1.0, 4.0, across / 337.0));
+    float fine = mix(0.5, rayRing(turns, 761, 1.7 * drift, 211), smoothstep(1.0, 4.0, across / 761.0));
     float beam = pow(smoothstep(0.22, 0.84, 0.36 * broad + 0.64 * slim), 1.35), near = exp(-max(far - fan.w, 0.0) / 0.16);
     // Beside the light the air is bright between the beams too; farther out they part.
     float lit = (0.15 + 0.46 * near + 2.2 * beam * (1.0 - 0.72 * near)) * (0.36 + 0.76 * thin + 0.50 * fine);
     // The longest lie low over the land; what falls steeply on the water ends in it.
     float low = smoothstep(0.35, 0.90, abs(along.x));
-    float reach = mix({ECLIPSE_REACH[0]!r}, {ECLIPSE_REACH[1]!r} * mix(0.72, 1.25, low), over * over) * (0.55 + 0.9 * broad);
-    return side * lit * exp(-pow(max(far - fan.w, 0.0) / reach, 1.4));
+    float reach = mix({ECLIPSE_REACH[0]!r}, {ECLIPSE_REACH[1]!r} * mix(0.72, 1.10, low), share.y) * (0.55 + 0.9 * broad);
+    return share.x * lit * exp(-pow(max(far - fan.w, 0.0) / reach, 1.4));
 }}
 """
 

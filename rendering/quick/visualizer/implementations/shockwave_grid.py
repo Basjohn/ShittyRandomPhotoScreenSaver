@@ -159,6 +159,8 @@ def bind_celestial(values,parameters,half_width,animation_time,view,drift_time):
     values["uMoonPhase"]=float(parameter(parameters,"shockwave_grid_moon_phase"))
     values["uMoonTilt"]=math.radians(float(parameter(parameters,"shockwave_grid_moon_tilt")))
     values["uMoonStyle"]=int(BASIN_MOON_STYLES[str(parameter(parameters,"shockwave_grid_moon_style"))])
+    rays=rgba(parameter(parameters,"shockwave_grid_sun_rays_color" if _rays_admitted(parameters) else "shockwave_grid_moon_color"))[:3]
+    values["uMoonRim"]=tuple(float(v)/max(*rays,1e-3) for v in rays)
     values["uSkyEnabled"]=int(bool(parameter(parameters,"shockwave_grid_sky_enabled")))
     values["uSkyStrength"]=float(parameter(parameters,"shockwave_grid_sky_strength"))
     for uniform,key in (("uSunColor","sun_color"),("uMoonColor","moon_color"),("uSkyColor","sky_color"),

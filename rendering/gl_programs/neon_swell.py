@@ -13,10 +13,11 @@ from __future__ import annotations
 
 import math
 
-#: The most rings drawn at once: a hit's is spent in ``SWELL_RING_LIFE`` seconds, two hits' stand at least
-#: ``SWELL_RING_APART`` apart.
+#: The most rings drawn at once: a hit's is spent in ``SWELL_RING_SPENT`` seconds, a strong one's on a running sea, which
+#: carries it to both ends of the lake, in ``SWELL_RING_LIFE``; two hits' stand at least ``SWELL_RING_APART`` apart.
 SWELL_RINGS = 12
-SWELL_RING_LIFE = 1.9
+SWELL_RING_LIFE = 2.6
+SWELL_RING_SPENT = 1.9
 SWELL_RING_APART = 0.22
 #: The trains, the longest first: (length, way from straight up the lake in radians, the length of its groups).
 SWELL_TRAINS = ((0.80, 0.28, 2.1), (0.59, -0.46, 1.6), (0.43, 0.14, 1.25), (0.32, -0.70, 0.95), (0.235, 0.58, 0.75),
@@ -31,7 +32,7 @@ SWELL_PACE = 0.42
 SWELL_RING = (0.12, 0.0150, 0.50, 0.12)
 #: While a sea runs: how much higher a ring stands, how much of the waves behind its front it lays flat, how far back; and
 #: the sea at which it begins to and at which it does it all. A hit alone in a softer song comes to a sea below the first.
-SWELL_RING_OVER = (0.9, 0.80, 0.34)
+SWELL_RING_OVER = (1.6, 0.80, 0.34)
 SWELL_RING_SEA = (0.26, 0.56)
 
 _TRAINS = ", ".join(f"vec4({2.0 * math.pi / length:.5f}, {SWELL_STEEP[index >= SWELL_LONG] * length:.5f}, {math.sin(way):.5f}, "
@@ -49,9 +50,9 @@ const vec4 SWELL_TRAIN[{len(SWELL_TRAINS)}] = vec4[{len(SWELL_TRAINS)}]({_TRAINS
 const vec3 SWELL_GROUP[{len(SWELL_TRAINS)}] = vec3[{len(SWELL_TRAINS)}]({_GROUPS});
 // How far the sea is one on which a ring must stand out.
 #define SWELL_RING_CLEAR(sea) smoothstep({SWELL_RING_SEA[0]}, {SWELL_RING_SEA[1]}, sea)
-#define SWELL_RING_RAISED {SWELL_RING_OVER[0]}
-// What stands at p: xyz the running waves' height and how it rises along x and z, w how much of a crest is here (0 to
-// about 1); ring: the height and rise of the hits' rings, and what they leave of the waves they ran over (w, 1: all).
+// What stands at p: xyz the running waves' height and how it rises along x and z, w how much of a crest is here (a full
+// sea's reach 0.1 to 0.25: its trains seldom stand on one place together); ring: the height and rise of the hits' rings,
+// and what they leave of the small waves and glints they ran over or are passing (w, 1: all), so a ring lies in quiet water.
 // finest: what a pixel spans here; waves near that size lie flat.
 vec4 basinSwell(vec2 p, float finest, float time, out vec4 ring) {{
     vec4 sum = vec4(0.0);
@@ -75,8 +76,8 @@ vec4 basinSwell(vec2 p, float finest, float time, out vec4 ring) {{
         sum.w += drive * seen * crowd * crest * train.y / {SWELL_STEEP[0] * sum(train[0] for train in SWELL_TRAINS[:SWELL_LONG]):.5f};
     }}
     // What the rings leave of the waves they have just run over, and how that changes along x and z.
-    float keep = 1.0, over = SWELL_RING_CLEAR(uSwell.x);
-    vec2 fall = vec2(0.0);
+    float keep = 1.0, hush = 0.0, yields = 1.0, over = SWELL_RING_CLEAR(uSwell.x);
+    vec2 fall = vec2(0.0), given = vec2(0.0);
     for (int i = 0; i < int(uSwell.z); ++i) {{                  // the newest first: an older one gives way to it
         vec4 hit = uSwellRings[i];
         vec2 from = p - hit.xy;
@@ -86,30 +87,42 @@ vec4 basinSwell(vec2 p, float finest, float time, out vec4 ring) {{
         // Its first crest leads, the steeper the more sudden the hit; the rest trail.
         float sharp = off > 0.0 ? mix(1.8, 8.0, uSwellFronts[i]) : 1.0;
         float k = {2.0 * math.pi / SWELL_RING[0]:.5f}, seen = 1.0 - smoothstep(0.9, 2.2, k * finest);
-        float left = clamp(1.0 - hit.z / {SWELL_RING_LIFE}, 0.0, 1.0);
+        float left = clamp(1.0 - hit.z / mix({SWELL_RING_SPENT}, {SWELL_RING_LIFE}, over * smoothstep(0.35, 0.75, hit.w)), 0.0, 1.0);
         // A soft hit is a ripple, a hard one a wall (less so on a running sea, which would hide it); and no ring stands
         // equally high all round.
         vec2 out_ = from / max(far, 1e-4);
         float uneven = 0.74 + 0.30 * sin(4.3 * out_.x + 2.9 * out_.y + 37.0 * hit.x) + 0.20 * sin(7.1 * out_.y - 6.3 * out_.x + 53.0 * hit.y);
-        float high = {SWELL_RING[1]} * pow(max(hit.w, 1e-4), mix(1.5, 0.8, over)) * uneven * seen * smoothstep(0.0, 0.10, hit.z) * left / sqrt(1.0 + 1.4 * run)
+        float high = {SWELL_RING[1]} * pow(max(hit.w, 1e-4), mix(1.5, 0.8, over)) * uneven * seen * smoothstep(0.0, 0.10, hit.z) * left / sqrt(1.0 + mix(1.4, 0.7, over) * run)
                    * (1.0 + {SWELL_RING_OVER[0]} * over);
-        float hull = off < -2.4 ? 0.0 : exp(-sharp * off * off), turn = k * (far - run), crest = high * hull * cos(turn);
-        ring.x += keep * crest;
-        ring.yz += keep * high * hull * (-k * sin(turn) - 2.0 * sharp * off / {SWELL_RING[3]} * cos(turn)) * out_ + crest * fall;
-        float back = clamp((far - run + {SWELL_RING_OVER[2]}) / {SWELL_RING_OVER[2] - 0.10}, 0.0, 1.0), front = clamp((far - run + 0.02) / 0.08, 0.0, 1.0);
+        float hull = off < -2.4 ? 0.0 : exp(-sharp * off * off), turn = k * (far - run);
+        // On a running sea it is one swell without troughs: their far walls caught the light too, two edges of a pipe.
+        float lone = off > 0.0 ? mix(9.0, 15.0, uSwellFronts[i]) : 9.0, swell = exp(-lone * off * off);
+        float crest = high * mix(hull * cos(turn), swell, over);
+        ring.x += keep * yields * crest;
+        float rise = high * mix(hull * (-k * sin(turn) - 2.0 * sharp * off / {SWELL_RING[3]} * cos(turn)), -2.0 * lone * off / {SWELL_RING[3]} * swell, over);
+        ring.yz += yields * (keep * rise * out_ + crest * fall) + keep * crest * given;
+        float back = clamp((far - run + {SWELL_RING_OVER[2]}) / {SWELL_RING_OVER[2] - 0.10}, 0.0, 1.0), front = clamp((far - run - 0.02) / 0.20, 0.0, 1.0);
         float calm = {SWELL_RING_OVER[1]} * over * sqrt(hit.w) * smoothstep(0.0, 0.12, hit.z) * smoothstep(0.0, 0.5, left);
         float rises = back * back * (3.0 - 2.0 * back), ends = 1.0 - front * front * (3.0 - 2.0 * front);
-        float steep = 6.0 * back * (1.0 - back) / {SWELL_RING_OVER[2] - 0.10} * ends - rises * 6.0 * front * (1.0 - front) / 0.08;
+        float steep = 6.0 * back * (1.0 - back) / {SWELL_RING_OVER[2] - 0.10} * ends - rises * 6.0 * front * (1.0 - front) / 0.20;
         float left_ = 1.0 - calm * rises * ends;
         fall = fall * left_ - keep * calm * steep * out_;
         keep *= left_;
+        // An older ring that runs close before this one gives way to it.
+        float near = clamp((far - run - 0.11) / 0.16, 0.0, 1.0);
+        float room = 0.88 * over * min(1.7 * sqrt(hit.w), 1.0) * smoothstep(0.0, 0.22, hit.z) * smoothstep(0.0, 0.3, left);
+        float gives = 1.0 - room * (1.0 - near * near * (3.0 - 2.0 * near));
+        given = given * gives + yields * room * 6.0 * near * (1.0 - near) / 0.16 * out_;
+        yields *= gives;
+        float beside = (far - run) / 0.13;
+        hush = max(hush, 0.75 * min(1.4 * sqrt(hit.w), 1.0) * smoothstep(0.0, 0.12, hit.z) * smoothstep(0.0, 0.40, left) * exp(-beside * beside));
     }}
     sum.yz = sum.yz * keep + sum.x * fall;
     sum.xw *= keep;
-    ring.w = keep;
+    ring.w = keep * (1.0 - hush);
     return sum;
 }}
 float basinSwellHeight(vec2 p, float time) {{ vec4 ring; vec4 sea = basinSwell(p, 0.0, time, ring); return sea.x + ring.x; }}
 """
 
-__all__ = ["SWELL_GLSL", "SWELL_RINGS", "SWELL_RING_APART", "SWELL_RING_LIFE", "SWELL_TRAINS"]
+__all__ = ["SWELL_GLSL", "SWELL_RINGS", "SWELL_RING_APART", "SWELL_RING_LIFE", "SWELL_RING_SPENT", "SWELL_TRAINS"]
