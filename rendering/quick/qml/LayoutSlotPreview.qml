@@ -170,6 +170,7 @@ Item {
         Words {
             id: letter
             anchors.centerIn: parent
+            anchors.verticalCenterOffset: 1.0          // capitals and digits in the middle, not the line
             text: cap.key
             size: cap.size
             weight: Font.DemiBold

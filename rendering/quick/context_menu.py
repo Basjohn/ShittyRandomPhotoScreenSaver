@@ -417,8 +417,8 @@ class QuickPresetMenuRows:
 class QuickLayoutSlotMenuRows:
     """Select Layout Slot's rows: every slot that holds a layout, in the number keys' order, each with the widgets it
     shows. Built again only when the stored slots are another object (the store keeps a value's identity while nothing
-    in it changes), a card's given name changed or loading is refused (``enabled``, Fullscreen Edit). No slot is marked as the current one: nothing
-    records which was loaded, and the layout may have been edited since."""
+    in it changes), a card's given name changed or loading is refused (``enabled``, Fullscreen Edit). No slot is marked
+    as the current one: nothing records which was loaded, and the layout may have been edited since."""
 
     __slots__ = ("_key", "_rows")
 

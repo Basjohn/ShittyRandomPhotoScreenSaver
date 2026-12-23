@@ -292,6 +292,7 @@ def sketch_layout(payload: Mapping[str, Any], widgets: Mapping[str, Any]) -> tup
     displays = layout.get("displays") if isinstance(layout, Mapping) else None
     displays = displays if isinstance(displays, Mapping) else {}
     shown = layout_slot_cards(payload)
+    sections = payload.get("widgets") or {}          # also the cards that are off: a second clock has the first one's face
 
     def bound_to(widget: str, section: Mapping[str, Any], display: str) -> bool:
         if str(section.get("monitor", "ALL")).strip().upper() == "ALL":
@@ -299,8 +300,6 @@ def sketch_layout(payload: Mapping[str, Any], widgets: Mapping[str, Any]) -> tup
         binding = bindings.get(widget)
         screen = binding.get("screen") if isinstance(binding, Mapping) else None
         return not screen or normalize_screen_signature(str(screen)) == normalize_screen_signature(display)
-
-    sections = dict(shown)
 
     def variant(widget: str, display: str) -> str:
         if widget in _CLOCKS:

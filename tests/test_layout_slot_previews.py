@@ -483,6 +483,13 @@ def test_a_place_the_layout_does_not_use_is_not_drawn(qapp):
     assert set(rows) == {"Gmail"}, "the Clock was moved once, and stands at a named position now"
 
 
+def test_a_second_clock_has_the_first_ones_face(qapp):
+    places = {"digital": _at(0.5, 0.25), "analog": _at(0.1, 0.1)}
+    (row,) = _sketch({"serial:a": {"clock2": places}}, clock={"display_mode": "analog", "enabled": False},
+                     clock2={}).values()
+    assert row["drawing"] == "analog" and row["x"] == 0.1
+
+
 @pytest.mark.parametrize("mode", ("spectrum", "sphere"))
 def test_the_visualizer_is_drawn_where_this_mode_has_it(qapp, mode):
     from core.settings.visualizer_mode_registry import get_visualizer_layout_profile
