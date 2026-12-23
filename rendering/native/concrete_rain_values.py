@@ -20,10 +20,11 @@ DETAIL = {"High": (0.125, 96), "Balanced": (0.09, 80), "Performance": (0.06, 64)
 SHOW = (0.6, 0.085)
 #: Of the water's stir, what stands when nothing plays and what the music adds.
 STIR_RESTS, STIR_PLAYS = 0.55, 1.85
-#: How hard it rains: the Settings' Rain at rest, and of what is left to a downpour this much as soon as anything plays and all
-#: of it in a passage as loud as the third. The rain that is seen is close to the square of it (the fourth: how much of it is
-#: straight), so a street at rest has a light drizzle, soft music plainly more, and nothing stays below that: 0 is dry air.
-RAIN_PLAYS, RAIN_BENDS, RAIN_FULL, RAIN_STRAIGHT = 0.25, 0.85, 0.85, 0.25
+#: How hard it rains: the Settings' Rain at rest, and of what is left to a downpour this much as soon as anything plays and the
+#: rest with how loud it is now. The third is what a loud song's loud part brings at a Reactivity of 1, so the mode's own
+#: .85 reaches a whole downpour. The rain that is seen is close to the square of it (the fourth: how much of it is straight),
+#: so a street at rest has a light drizzle, soft music a little more, and nothing stays below that: 0 is dry air.
+RAIN_PLAYS, RAIN_MOST, RAIN_STRAIGHT = 0.08, 1.12, 0.25
 #: What the strongest voice adds to the light of every lit window but the street's own, a fifth as the picture shows it (``Street.window``).
 OTHER_WINDOWS = 0.25
 #: The pipe thins out less than the rain does: a string of water at rest.
@@ -117,10 +118,9 @@ def lamp_light(state: Any) -> tuple[float, ...]:
     return tuple(out)
 
 
-def rain_hard(rests: float, reactivity: float, heard: float, passage: float) -> float:
-    """How hard it rains, 0..1: ``rests`` while nothing plays, and what the music adds."""
-    loud = max(0.0, min(1.0, passage / RAIN_FULL)) ** RAIN_BENDS
-    return rests + (1.0 - rests) * reactivity * heard * (RAIN_PLAYS + (1.0 - RAIN_PLAYS) * loud)
+def rain_hard(rests: float, reactivity: float, heard: float, loud: float) -> float:
+    """How hard it rains, 0..1: ``rests`` while nothing plays, and what music as ``loud`` as this adds."""
+    return min(1.0, rests + (1.0 - rests) * RAIN_MOST * reactivity * heard * (RAIN_PLAYS + (1.0 - RAIN_PLAYS) * loud))
 
 
 def window_values(state: Any) -> tuple[float, float]:
@@ -138,17 +138,17 @@ def water_values(state: Any) -> dict[str, Any]:
 
     read = state.parameters
     rests, reacts = float(read["concrete_rain_rain"]), float(read["concrete_rain_rain_reactivity"])
-    hard = rain_hard(rests, reacts, state.heard, state.passage)
+    hard, slow = (rain_hard(rests, reacts, state.heard, loud) for loud in (state.loud, state.runoff))
     rain, haze, stir = hard * (RAIN_STRAIGHT + (1.0 - RAIN_STRAIGHT) * hard), float(read["concrete_rain_haze"]), float(read["concrete_rain_stir"])
-    pour = rain_hard(rests, reacts, state.heard, state.runoff) ** POUR_CURVE + SURGE * float(read["concrete_rain_surge"]) * state.surge
+    pour = slow ** POUR_CURVE + SURGE * float(read["concrete_rain_surge"]) * state.surge
     kick, snare = float(read["concrete_rain_kick_size"]), float(read["concrete_rain_snare_size"])
     strikes = [v * (snare if v < 0.0 else kick) if n % 4 == 2 else v for n, v in enumerate(state.strikes)]
     past, waves, bends, stirs = state.past, float(read["concrete_rain_waves"]), float(read["concrete_rain_voice_ripples"]), stir * STIR_PLAYS
     strong = (*state.waves, *(0.0,) * (len(past) // 3 - len(state.waves)))
     heard = [v for n in range(0, len(past), 3) for v in (waves * past[n], bends * past[n + 1], stirs * past[n + 2], strong[n // 3])]
     sparks, sung = float(read["concrete_rain_flares"]), float(read["concrete_rain_window_voice"]) * state.window
-    return {"u_water": (state.weather, rain, stir * STIR_RESTS, haze * (HAZE_RESTS + HAZE_RAINS * hard)),
-            # the pipe follows the rain's own slow tail, and the grate steams most as the rain falls off
+    return {"u_water": (state.weather, rain, stir * STIR_RESTS, haze * (HAZE_RESTS + HAZE_RAINS * slow)),
+            # the pipe and the air follow the rain's own slow tail, and the grate steams most as the rain falls off
             "u_pour": (*((pour, STEAM * (1.0 - STEAM_LOSES * rain)) if street_of(read).pours else (0.0, 0.0)),
                        float(read["concrete_rain_glitter"]) * state.glitter, haze * (HAZE_RESTS + HAZE_RAINS * rests)),
             "u_clock": (state.time, state.fall, state.past_age, hard),

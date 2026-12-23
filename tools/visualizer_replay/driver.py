@@ -81,7 +81,7 @@ def mode_output(frame):
         return (*(value for _key,value in state.realized),state.rotation_speed)
     if frame.mode_id == "concrete_rain":
         # The weather (the rain, what runs off, the stir), the voice, the windows it lights and the surge, the strikes' strengths, the lamps' sparks and what the road just took up.
-        return (state.passage, state.runoff, state.stir, state.voice, state.window, state.surge, state.glitter, *state.strikes[2::4],
+        return (state.loud, state.runoff, state.stir, state.voice, state.window, state.surge, state.glitter, *state.strikes[2::4],
                 *state.flares, *state.past[:2])
     if frame.mode_id == "oscilloscope":
         # The live trace's vertical swing (its points' y, the drawn audio), then the beam's
