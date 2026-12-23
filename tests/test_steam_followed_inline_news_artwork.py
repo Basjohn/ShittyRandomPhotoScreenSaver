@@ -9,6 +9,7 @@ from dataclasses import replace
 from io import BytesIO
 from pathlib import Path
 
+import pytest
 from PIL import Image
 
 from core.steam.assets import cache_asset_from_bytes, prune_asset_cache
@@ -191,11 +192,16 @@ def test_old_persisted_preview_recovers_inline_images_without_waiting_for_the_ga
     assert [url for url in network if "clan." in url] == [inline_image_url(_REF1), inline_image_url(_REF2), inline_image_url(_REF3)]
 
 
-def test_cache_repair_preserves_known_refs_and_removes_legacy_paths_from_preview(tmp_path):
+@pytest.mark.parametrize("preview, refs, shown", [
+    (f"/{_REF1} /{_REF2} /{_REF3} Extra info", (_REF1, _REF2, _REF3), "Extra info"),
+    ('[img src=" "] Extra info', (_REF1,), "Extra info"),                    # all that an older version left of an image
+    ("Fixes: [*] Extra info", (_REF1,), "Fixes: Extra info"),
+    ("Extra [info]", (_REF1,), "Extra [info]")])
+def test_cache_repair_preserves_known_refs_and_removes_image_leftovers_from_preview(tmp_path, preview, refs, shown):
     source = FollowedNewsSource(profile_key=_PROFILE, cache_root=tmp_path)
     row = {"appid": 101, "gid": "1234567", "title": "Announcement",
            "published_at": 1700000000, "feed_name": "Announcements",
-           "preview": f"/{_REF1} /{_REF2} /{_REF3} Extra info", "game_name": "Known game",
+           "preview": preview, "game_name": "Known game",
            "inline_image_refs": [_REF1], "action_available": True}
     write_cache_record(SteamCacheRecord(
         cache_key="games_you_follow_news", source_id=SteamSourceId.GAMES_FOLLOWED,
@@ -204,8 +210,9 @@ def test_cache_repair_preserves_known_refs_and_removes_legacy_paths_from_preview
                  "stories": [row]}, fetched_at=__import__("time").time(),
     ), source._path)
     story, = source.cached().stories
-    assert story.inline_image_refs == (_REF1, _REF2, _REF3)
-    assert story.preview == "Extra info"
+    assert story.inline_image_refs == refs
+    assert story.preview == shown
+
 
 def test_preview_cleanup_strips_partial_or_extra_image_garbage_beyond_visible_limit():
     from core.steam.games_followed_source import _plain_preview

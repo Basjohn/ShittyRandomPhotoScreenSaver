@@ -5,8 +5,8 @@
 ## Summary
 
 The temporary checklist of side defects: a lab check owed at reuse, the onboarding media mismatch and stepped edges on
-Waveform's ribbons and dashes on Extruded Bubble's single shells are open, so is a picture's leftover tag in Games You
-Follow, and so are five tests that fail on main (22 Dec); two of the native core (hosting a window held the GUI thread,
+Waveform's ribbons and dashes on Extruded Bubble's single shells are open, so is a swollen bubble that covers half the
+view, and so are five tests that fail on main (22 Dec); two of the native core (hosting a window held the GUI thread,
 a process ending with the core's objects open hung) are closed with their build; its spikes on fused shells and glow
 that shone through its glass are closed. The watches with no work owed (a Studio tooltip failure, a rehearsal probe
 failure, an Extruded Bubble P repeat frame, an 18 Dec stall pair) are in the [Watchlist](Watchlist.md).
@@ -25,12 +25,15 @@ failure, an Extruded Bubble P repeat frame, an 18 Dec stall pair) are in the [Wa
       `borderless_on` differs at 0.06 % of its edge pixels between the GL and native hosts. The shipped `manifest.json`
       generation labels name the old host. Owner: the next onboarding media regeneration, proposed to the operator
       first.
-- [ ] **Games You Follow shows a picture's leftover tag (23 Dec, seen on the showcase's slides).** Some previews begin
-      with `[img src=" "]`: `_plain_preview` (`core/steam/games_followed_source.py`) takes away only bare BBCode tags
-      and `[tag=value]`, not a tag with attributes, and the address inside is removed after it. Cure: let that pattern
-      take attributes of known tags (`img`, `url`, `video` ...) as well, without touching titles such as "[DevLog]";
-      rows already in the cache need the same clean-up when they are read (`_cached_preview_and_inline_refs`). The
-      showcase cleans its own copy. Owner: the next Steam card work.
+- [ ] **A bubble before the lens may cover half the view on a loud beat (23 Dec, slide 8 of the first full show).**
+      R-219 lets the solo shell nearest to the lens fade once it takes more than 0.30 of the view (gone at 0.52), but
+      `ebLens` (`rendering/gl_programs/extruded_bubble_shade_glsl.py`) measures the steady radius while the shell is
+      drawn with its breath on it (`bubble_instances`, `rendering/gl_programs/extruded_bubble_scene.py`; on purpose
+      since 24 Oct: a breath must not refocus the lens). With a wide breathing range the drawn radius is up to 3.3 times
+      the steady one (Indie Gogo over 14 seconds of the showcase's recording: median 1.45, one frame in twenty 2.9), so
+      a shell drawn over half of the view counts as a small one and stands there whole. Fused groups already go by the
+      drawn radius. Cure to weigh: judge the fade by the radius at the top of the preset's breath, which is as steady
+      over a beat as today's. Owner: Extruded Bubble's builder.
 - [ ] **Hidden solids may be shaded all the same (23 Dec, found on Waveform's stones, worth 9 of 17 ms there at 4K).** A
       fragment drawn into the scene's shared target ends in `srpssItemOnly`, which may throw the pixel away; with a
       depth write the driver then tests depth after shading, so drawing front to back saves nothing. Extruded Bubble's
