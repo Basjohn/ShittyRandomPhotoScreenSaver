@@ -654,7 +654,7 @@
     "name": "flac: a frame's own header says how large it can be",
     "file": "src/containers/flac_file.cpp",
     "code": "limit = size_t(std::min<uint64_t>(end_ - at, frame.most()));",
-    "without": "limit = size_t(std::min<uint64_t>(end_ - at, std::min<uint64_t>(frame.most(), uint64_t(info_.maxBlock) * 8)));",
+    "without": "limit = size_t(std::min<uint64_t>(end_ - at, std::min<uint64_t>(frame.most(), uint64_t(info_.maxBlock) * 8 + 512)));",
     "test": "flac_a_frame_may_be_larger_than_the_description_says"
   },
   {
@@ -679,10 +679,10 @@
     "test": "flac_cut_out_of_a_stream_begins_where_it_was_cut"
   },
   {
-    "name": "flac: the widest frame says how wide the sound is",
+    "name": "flac: the last frame may be wider than the first",
     "file": "src/containers/flac_file.cpp",
-    "code": "            width_ = std::max(width_, frame.bits);\n",
-    "without": "",
+    "code": "width_ = std::max(width_, last.bits);",
+    "without": "width_ = first_.bits;",
     "test": "flac_a_change_of_width_plays_in_the_widest"
   },
   {
@@ -705,6 +705,20 @@
     "code": "if (isWhole(extent) && isOther(frame)) {",
     "without": "if (isWhole(extent) && at_ == 0 && isOther(frame)) {",
     "test": "flac_a_change_of_rate_or_channels_begins_a_further_part"
+  },
+  {
+    "name": "flac: a file as long as the first one is found behind it",
+    "file": "src/containers/flac_file.cpp",
+    "code": "if (!next_ && at_ < end_ && isMark(at_))",
+    "without": "if (!next_ && at_ > end_ && isMark(at_))",
+    "test": "flac_files_put_together_are_parts_of_one_song"
+  },
+  {
+    "name": "flac: a file behind another one begins with its own description",
+    "file": "src/containers/flac_file.cpp",
+    "code": "const bool isFile = isMark(behind);",
+    "without": "const bool isFile = behind == 0;",
+    "test": "flac_files_put_together_are_parts_of_one_song"
   },
   {
     "name": "wavpack: the next packet behind damage is looked for",

@@ -367,6 +367,34 @@ TEST(flac_cut_out_of_a_stream_begins_where_it_was_cut)
     }
 }
 
+TEST(flac_files_put_together_are_parts_of_one_song)
+{
+    const Sound first = makeSound(44100, 2, 16, 30000), alike = makeSound(44100, 2, 16, 30000, 2);
+    const Sound longer = makeSound(44100, 2, 16, 50000, 3), other = makeSound(48000, 1, 24, 20000, 4);
+    for (const std::vector<Sound> &sounds : { std::vector { first, alike }, std::vector { first, longer, alike }, std::vector { longer, first },
+                                              std::vector { first, other, first } }) {
+        Bytes file;
+        std::vector<uint64_t> places;
+        for (const Sound &sound : sounds) {
+            const Bytes one = encode(sound);
+            places.push_back(file.size());
+            file.insert(file.end(), one.begin(), one.end());
+        }
+        places.push_back(0);
+        for (size_t i = 0; i < sounds.size(); ++i) {
+            const Case at(std::to_string(sounds.size()) + " files, the " + std::to_string(i) + ". of " + std::to_string(sounds[i].frames()) + " frames");
+            Reason reason;
+            const auto track = openTrack(file, reason, places[i]);
+            CHECK(track != nullptr);
+            CHECK(track->format() == sounds[i].format());
+            CHECK_SAME(track->frames(), sounds[i].frames());
+            checkBytes(readOn(*track), sounds[i].stored(), track->format().frameBytes(), "the file");
+            CHECK(!track->ending().failed() && track->gaps().empty());
+            CHECK_SAME(track->next(), places[i + 1]);
+        }
+    }
+}
+
 TEST(flac_a_change_of_width_plays_in_the_widest)
 {
     const std::vector<uint32_t> widths { 16, 8, 24 };

@@ -180,8 +180,10 @@ void Track::advance()
     const int64_t end = contents_.frames < 0 ? std::numeric_limits<int64_t>::max() : contents_.delay + contents_.frames;
     // No packing makes sound larger than this, so whoever has searched as far has searched far enough.
     const uint64_t reach = uint64_t(mostLost()) * contents_.format.frameBytes() + 65536;
-    if (wanted >= end)
+    if (wanted >= end) {
+        container_->correct(contents_);
         return finish(contents_.missing);
+    }
     for (;;) {
         take();
         taken_ = false;

@@ -25,8 +25,10 @@ public:
         std::vector<uint8_t> setup, bytes;
         uint32_t layout = 0;
         LoudnessNotes notes;
-        const uint8_t *mark = window_.at(start_, 4);
-        const bool bare = !mark || std::memcmp(mark, "fLaC", 4) != 0; // cut out of a stream: its frames say what they are
+        if (part_ && isMark(part_))
+            start_ = part_; // a whole file behind the first one, with a description of its own
+        const bool inside = part_ && start_ != part_;
+        const bool bare = !isMark(start_); // cut out of a stream: its frames say what they are
         firstFrame_ = start_;
         if (bare) {
             if (!findFrame(firstFrame_, std::min(end_, start_ + kSearch), first_, bytes))
@@ -36,7 +38,7 @@ public:
         } else if (Reason reason = readBlocks(setup, layout, notes); reason.failed()) {
             return reason;
         }
-        if (part_)
+        if (inside)
             firstFrame_ = part_;
         at_ = firstFrame_;
         // What the frames say counts, not what the description says.
@@ -48,9 +50,9 @@ public:
         if (first_.samples > kMostSamples)
             return unsupported("The file's blocks are longer than FLAC allows.");
         width_ = first_.bits;
-        told_ = info_.frames && !part_ ? info_.frames : -1;
+        told_ = info_.frames && !inside ? info_.frames : -1;
         // Sound that was cut out of a longer stream goes on counting where that was.
-        if (const int64_t begins = position(first_); part_ || bare || begins > kMostLost * int64_t(first_.rate)) {
+        if (const int64_t begins = position(first_); inside || bare || begins > kMostLost * int64_t(first_.rate)) {
             origin_ = first_.number;
             told_ = told_ > begins ? told_ - begins : -1;
         }
@@ -93,6 +95,7 @@ public:
         packet.frame = position(frame);
         packet.frames = frame.samples;
         packet.fresh = packet.guessed = false;
+        reached_ = packet.frame + packet.frames;
         at_ += packet.data.size();
         lost_ = extent == Extent::Open;
         return Step::Packet;
@@ -100,6 +103,8 @@ public:
 
     void correct(Contents &contents) override
     {
+        if (!next_ && at_ < end_ && isMark(at_)) // as long as this one, or it would have been seen before
+            frames_ = reached_, next_ = end_ = at_;
         if (next_)
             contents.frames = frames_, contents.next = next_;
     }
@@ -140,12 +145,15 @@ public:
                 low = at;
         }
         lost_ = false;
-        for (at_ = low; readFrame(at_, found, bytes) == Extent::Whole && position(found) + int64_t(found.samples) <= frame;)
+        for (at_ = low; readFrame(at_, found, bytes) == Extent::Whole && position(found) + int64_t(found.samples) <= frame;) {
             at_ += bytes.size();
+            reached_ = position(found) + int64_t(found.samples);
+        }
         return reader_.failed() ? cannotRead() : Reason {};
     }
 
 private:
+    static constexpr char kMark[] = "fLaC"; // a file begins with it
     static constexpr size_t kStride = 16384;
     static constexpr uint64_t kSearch = 64 * 1024;       // bytes that may stand before the first frame
     static constexpr uint64_t kMostTail = 4 * 1024 * 1024; // and those in which the last one is looked for
@@ -174,6 +182,12 @@ private:
     bool isOther(const FlacFrame &frame) const
     {
         return frame.rate != first_.rate || frame.channels != first_.channels || frame.bits > width_;
+    }
+
+    bool isMark(uint64_t at)
+    {
+        const uint8_t *p = window_.at(at, 4);
+        return p && std::memcmp(p, kMark, 4) == 0;
     }
 
     bool readHead(uint64_t at, FlacFrame &frame)
@@ -208,6 +222,12 @@ private:
             const void *hit = i < bytes.size() ? std::memchr(bytes.data() + i, 0xFF, bytes.size() - i) : nullptr;
             if (!hit) {
                 if (bytes.size() >= limit) {
+                    // Behind the last frame another file may begin.
+                    const auto mark = std::search(bytes.begin() + frame.bytes, bytes.end(), kMark, kMark + 4);
+                    if (const auto n = size_t(mark - bytes.begin()); mark != bytes.end() && crc16(0, bytes.data(), n) == 0) {
+                        bytes.resize(n);
+                        return Extent::Whole;
+                    }
                     const bool isLast = frames_ > 0 && !isOther(frame) && position(frame) + int64_t(frame.samples) >= frames_;
                     return isLast || crc16(sum, bytes.data() + summed, bytes.size() - summed) == 0 ? Extent::ToTheEnd
                                                                                                    : Extent::Open;
@@ -344,12 +364,14 @@ private:
         FlacFrame frame;
         std::vector<uint8_t> bytes;
         int64_t reached = 0;
-        for (uint64_t at = firstFrame_; findFrame(at, end_, frame, bytes); at += bytes.size()) {
+        uint64_t behind = firstFrame_; // the last whole frame
+        for (uint64_t at = firstFrame_; findFrame(at, end_, frame, bytes); at += bytes.size(), behind = at) {
             const int64_t begins = position(frame);
             if (frame.rate != first_.rate || frame.channels != first_.channels || begins < reached) {
                 // Another kind of sound, or a count that starts again: somebody has put two files together.
-                next_ = end_ = at;
-                return begins < reached ? std::max(reached, told_) : begins;
+                const bool isFile = isMark(behind);
+                next_ = end_ = isFile ? behind : at;
+                return isFile ? reached : begins < reached ? std::max(reached, told_) : begins;
             }
             width_ = std::max(width_, frame.bits);
             reached = begins + int64_t(frame.samples);
@@ -386,6 +408,7 @@ private:
     uint64_t start_, part_; // where the file begins, and the part of it that is wanted. 0: the first
     uint64_t end_ = 0, firstFrame_ = 0, at_ = 0;
     uint64_t next_ = 0;  // where the song goes on with sound of another kind. 0: nowhere, as far as that is known
+    int64_t reached_ = 0; // the end of what was handed out last
     uint64_t tried_ = 0; // where the frame handed out last begins
     bool lost_ = false; // the last frame handed out had no visible end
     FlacInfo info_;
