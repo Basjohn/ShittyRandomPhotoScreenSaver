@@ -227,6 +227,24 @@ Guided Setup follow-ups and a theme catalogue release question.
     its order: widgets fade out, are renewed from the store, fade in. No PAUSED dim, no Settings session: what both
     share becomes one owner, never a copy. The windows, the wallpaper, a running transition and the data services stay.
     What the classifier refuses, or a renewal that fails, takes today's full rebuild, logged with its reason.
+  - **Step 1's shape (lead, 23 Dec; being built on the lead's branch):**
+    - `engine/renewal_fades.py`, `RenewalFades`: the one owner of the fades around a renewal, moved out of
+      `DisplayManager` (`_settings_exit_*`, `fade_out_for_settings_exit`, `_close_gates_for_renewal`,
+      `call_after_settings_exit_reveal`). `SETTINGS_EXIT` keeps its lengths; `LAYOUT_LOAD` is 350 ms out, 60 ms hold,
+      600 ms in, no PAUSED and no input hold. A further load, or one during the start-up reveal, fades on from where
+      the gates stand. A pause ends only the renewal PAUSED covers.
+    - `engine/presentation_renewal.py`: collector thaw, `apply_live_appearance(renew=<fade>)`, the one collection, the
+      freeze after the reveal: moved out of `settings_session.py`, used by both.
+    - `engine/layout_load.py`, called from `engine_handlers._admit_custom_layout_reload` for `slot_load` and
+      `save_continue` only: compare the manager's `_widgets_config_snapshot` with the store for each `widgets.<key>`
+      (same object: unchanged), `classify_changes`; fade out; judge again at its end (the newest slot wins); renew; the
+      slot's picture and a kept Settings request after it. A slot already on screen fades nothing. A refusal or a
+      failure is the full rebuild, logged.
+    - `_load_layout_slot` no longer moves cards back to authored places before the fade (`restore_base=True` belongs to
+      the full rebuild); `ensure_widget_monitor_bindings` runs before the snapshot, as at a start; a Settings request
+      during the fade-out is kept and replayed; Edit cannot start in it; `engine.stop` clears it.
+    - A line in `CONTRACTS` (`test_settings_visualizer_route_write_cost.py`) for the load, and an audit by someone who
+      did not build it (`Settings_Architecture.md`, "Proving a change").
   - **Step 2:** a widget shown before and after is not renewed: it stays with its data and moves to its new place. Of
     about ten widgets on in both slots, six to seven have an unchanged section. The Visualizer stays when its mode,
     preset and display do.
