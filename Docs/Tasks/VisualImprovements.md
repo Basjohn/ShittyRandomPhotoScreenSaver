@@ -93,9 +93,13 @@ calm version softened comes halfway back (box A). Boxes 8 and 9 are judged by ho
     should be restored but the smoothness of these ribbons maintained." So: rims as bright and strong as before, no
     stairs; reflections no weaker than before (measured the same in 1 to 8, 10 and 11; Rain Slick's light on the water
     came out weaker and is to come back). Night Drive is shown again before the merge.
-- [ ] **8. Waveform's Smoke Signals: a new design**, written down first, then built.
-- [ ] **9. Neon Lake's Crescent Gap**: a natural crescent, rays in the moon's colour and mostly from its lit side,
-  opaque water that answers the music. *Another builder has it since 23 Dec.*
+- [ ] **8. Waveform's Smoke Signals: a new design.** *Waits (operator, 23 Dec):* it goes to a fresh builder once
+  Extruded Bubble's ice is completely finished. Two tries were turned down; the plate, the direction and what was
+  learnt are in [the design](Design/N6_3_Smoke.md).
+- [~] **9. Neon Lake's Crescent Gap**: a natural crescent, rays in the moon's colour and mostly from its lit side,
+  opaque water that answers the music. *In main 23 Dec after six rounds:* the Visual Auditor found all five wishes met;
+  the operator has not seen it live. Left, small: a lone hit's ring still looks drawn, short barred strips beside it, a
+  smooth patch in the far channel, two upright creases in crests ([list](Design/N4_k_Shafts.md)).
 
 The Visual Auditor's follow-ups to boxes 1 to 5 (22 Dec; c2434deeb is merged as it is), after boxes 6 to 8, in this
 order:

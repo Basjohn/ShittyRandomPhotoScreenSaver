@@ -119,19 +119,24 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
 
 ## 1. Order of work (strict)
 
-- **Where it stands (23 Dec):** Concrete Rain, the first new mode, is built with both streets and hears music ([how it
-  is built](Docs/Tasks/Design/Concrete_Rain.md)); left are its last audit, more presets and the orbit. The wet ground,
-  mesh stones and Waveform's floors landed before it. The [Theme Studio](Docs/Tasks/Design/Theme_Studio.md) is in main
-  `[~]` (23 Dec, 5,090 tests), and so is Canopy Cut's ninth round (8 of 10 from the auditor). The operator's [visual
-  improvements](Docs/Tasks/VisualImprovements.md) are shared out (23 Dec): Smoke Signals with their own builder,
-  Crescent Gap with the lead's builder; the menu and card icons are done. Melt Pool is deferred. SMP's audio core starts
-  (23 Dec) with a builder of its own. **Next builds (operator, 23 Dec):** fresh Screensaver and Dashboard, once Crescent
-  Gap and [Concrete Rain's live faults](Docs/Tasks/Design/Concrete_Rain.md#order-of-work) are merged (operator, 23 Dec:
-  "We don't build until concrete rain is fixed at minimum"); both then go through the release gate above. Open defects
-  are in [SideDefects](Docs/Tasks/SideDefects.md). The operator leaves the order to the lead (19 Dec). [Settings
-  architecture](Docs/Architecture/Settings_Architecture.md), its guards and cost contracts, gates every step that
-  touches settings, new primitives' controls included; the [primitive
+- **Where it stands (23 Dec, afternoon):** [Concrete Rain](Docs/Tasks/Design/Concrete_Rain.md)'s live faults and Neon
+  Lake's [Crescent Gap](Docs/Tasks/Design/N4_k_Shafts.md#two-light-sources) are mended and in main `[~]`: the operator
+  tries both live. **Fresh Screensaver and Dashboard builds** (operator: "Build them") run on GitHub since then and go
+  through the release gate above. The [Theme Studio](Docs/Tasks/Design/Theme_Studio.md) and Canopy Cut's ninth round are
+  in main `[~]`. Open defects are in [SideDefects](Docs/Tasks/SideDefects.md). The operator leaves the order to the lead
+  (19 Dec). [Settings architecture](Docs/Architecture/Settings_Architecture.md), its guards and cost contracts, gates
+  every step that touches settings, new primitives' controls included; the [primitive
   rules](Docs/Reference/Primitives.md#what-keeps-a-primitive-cheap-and-rich) gate every new shape.
+- **Who works on what (operator, 23 Dec): two builders**, one for SMP and one for visual and general work; auditors and
+  runs do not count, and each new task in a slot goes to a fresh successor with the last one's handover page.
+  - *SMP:* the audio core's limiter and a small test player in tools, then APE, the equalizer, the Visualizers' ring and
+    Python's wake-up ([design](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md)).
+  - *Visual and general:* Extruded Bubble's ice ([design](Docs/Tasks/Design/N6_8_Frost.md)); then what the operator's
+    live test of Concrete Rain asks for; Smoke Signals' new design, only once the ice is completely finished; Concrete
+    Rain's [6e](Docs/Tasks/Design/Concrete_Rain_Handover.md#6e-step-by-step); then shaders that prepare themselves
+    ([QoL](Docs/Tasks/QoL.md)).
+  - *Ending with what they hold:* the showcase tool's card faults, and Extruded Spectrum's shadow with Sphere's
+    fragments.
 
 - Live checklist: every open step is its own box; landed boxes are deleted at merge; keep `[~]` validation steps and
   open side defects.
