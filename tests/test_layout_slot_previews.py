@@ -1,0 +1,418 @@
+"""The number keys' layout slots show themselves first (``engine/layout_slot_previews.py``, ``Docs/Tasks/QoL.md``): the
+first press only shows, the same one again loads or replaces, and the slots' pictures live beside the settings."""
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+import pytest
+from PySide6.QtCore import QEvent, QObject, QRect, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QImage, QKeyEvent
+
+from core.settings.layout_slots import (
+    apply_layout_slot, layout_slot_fingerprint, layout_slot_is_current, layout_slots_like, save_layout_slot,
+    stored_layout_slot,
+)
+from core.settings.stored_values import freeze
+from engine import layout_slot_previews as previews
+from engine.layout_slot_previews import LayoutSlotPictures, LayoutSlotPreviews, same_as_text
+from rendering.quick.layout_slot_preview import GRACE_MS, LayoutSlotPreviewModel, sketch_layout
+from rendering.runtime_input import RuntimeInputOwner
+
+WIDGETS = {
+    "clock": {"enabled": True, "monitor": "ALL", "position": "Top Right", "display_mode": "digital"},
+    "weather": {"enabled": True, "monitor": "1", "position": "Bottom Left", "location": "Oslo"},
+    "gmail": {"enabled": False, "monitor": "ALL", "position": "Top Left"},
+    "custom_layout": {}, "custom_layout_restore": {}, "monitor_bindings": {},
+}
+
+
+class _Shots:
+    """``ThreadManager.single_shot`` with a hand on the clock."""
+
+    def __init__(self) -> None:
+        self.armed: list[tuple[int, object, SimpleNamespace]] = []
+
+    def __call__(self, delay_ms, work):
+        handle = SimpleNamespace(active=True)
+        handle.cancel = lambda: setattr(handle, "active", False)
+        self.armed.append((delay_ms, work, handle))
+        return handle
+
+    def standing(self):
+        return [entry for entry in self.armed if entry[2].active]
+
+    def pass_the_grace(self) -> None:
+        for _delay, work, handle in self.standing():
+            handle.active = False
+            work()
+
+
+class _Window:
+    def scene_pixels(self) -> QRect:
+        return QRect(0, 0, 3840, 2160)
+
+    def devicePixelRatio(self) -> float:
+        return 1.5
+
+
+class _Threads:
+    """Work runs when the test says so, as a worker's does after the press returned."""
+
+    def __init__(self) -> None:
+        self.queued: list = []
+
+    def submit_io_task(self, work, *args) -> None:
+        self.queued.append((work, args))
+
+    def run(self) -> None:
+        queued, self.queued = self.queued, []
+        for work, args in queued:
+            work(*args)
+
+
+class _Manager:
+    """What ``LayoutSlotPreviews`` asks of its ``DisplayManager``."""
+
+    def __init__(self, displays: int = 1) -> None:
+        self.widgets = freeze(WIDGETS)
+        self.settings_manager = SimpleNamespace(get=lambda key: self.widgets if key == "widgets" else None)
+        self._thread_manager = _Threads()
+        self.refused = False
+        self.plain = True
+        self.loads: list[str] = []
+        self.saves: list[str] = []
+        self.shots = _Shots()
+        self.units = [self._unit(index) for index in range(displays)]
+        self.previews = LayoutSlotPreviews(self)
+        for unit in self.units:
+            self.previews.attach(unit)
+
+    def _unit(self, index: int) -> SimpleNamespace:
+        keys = RuntimeInputOwner(interaction_mode_provider=lambda: True)
+        model = LayoutSlotPreviewModel(screen_index=index, runtime_generation=None, single_shot=self.shots)
+        unit = SimpleNamespace(runtime=SimpleNamespace(
+            layout_slot_preview=model, input_controller=keys, window=_Window(), exits=[]))
+        keys.layout_slot_load_requested.connect(lambda slot: self.previews.load_pressed(unit, slot))
+        keys.layout_slot_save_requested.connect(lambda slot: self.previews.save_pressed(unit, slot))
+        keys.layout_slot_preview_dismiss_requested.connect(lambda: self.previews.dismiss())
+        keys.exit_requested.connect(lambda *_args: unit.runtime.exits.append(True))
+        return unit
+
+    def _live_quick_units(self):
+        return tuple(self.units)
+
+    def _layout_slots_refused(self) -> bool:
+        return self.refused
+
+    def _layout_picture_unit(self, pressed):
+        return pressed or self.units[0]
+
+    def _shows_plain_layout(self, _unit) -> bool:
+        return self.plain
+
+    def _load_layout_slot(self, slot_id: str) -> bool:
+        self.loads.append(slot_id)
+        if self.refused:
+            return False
+        self.widgets = freeze(apply_layout_slot(self.widgets, slot_id))
+        return True
+
+    def _save_layout_slot(self, slot_id: str) -> bool:
+        self.saves.append(slot_id)
+        if self.refused:
+            return False
+        self.widgets = freeze(save_layout_slot(self.widgets, slot_id))
+        return True
+
+    def change(self, widget: str, **values) -> None:
+        self.widgets = freeze({**self.widgets, widget: {**self.widgets[widget], **values}})
+
+    def press(self, digit: str, *, shift: bool = False, display: int = 0, repeat: bool = False) -> None:
+        self.key(Qt.Key(ord(digit)), display=display, repeat=repeat, vk=ord(digit),
+                 modifiers=Qt.KeyboardModifier.ShiftModifier if shift else Qt.KeyboardModifier.NoModifier)
+
+    def key(self, key, *, display: int = 0, repeat: bool = False, vk: int = 0,
+            modifiers=Qt.KeyboardModifier.NoModifier) -> None:
+        event = QKeyEvent(QEvent.Type.KeyPress, key, modifiers, 0, vk, 0, "", repeat)
+        self.units[display].runtime.input_controller.handle_key_press(event)
+
+    def card(self, display: int = 0):
+        model = self.units[display].runtime.layout_slot_preview
+        return model.card if model.showing else None
+
+
+@pytest.fixture(autouse=True)
+def scene_reads(qapp, monkeypatch):
+    """The scene's read-backs, delivered by the test."""
+    reads: list = []
+
+    class Read(QObject):
+        finished = Signal(object)
+
+        def cancel(self) -> None:
+            self.cancelled = True
+
+    def read_scene_picture(_window, _region, width, on_frame):
+        read = Read()
+        reads.append(SimpleNamespace(width=width, deliver=on_frame))
+        return read
+
+    monkeypatch.setattr("rendering.quick.scene_picture.read_scene_picture", read_scene_picture)
+    monkeypatch.setattr(previews, "_on_the_gui_thread", lambda work, *args: work(*args))
+    return reads
+
+
+@pytest.fixture
+def manager(qapp):
+    made = _Manager()
+    made.widgets = freeze(save_layout_slot(made.widgets, "3"))
+    return made
+
+
+def _frame(colour: str = "red"):
+    def picture() -> QImage:
+        image = QImage(QSize(64, 36), QImage.Format.Format_RGB32)
+        image.fill(QColor(colour))
+        return image
+    return SimpleNamespace(picture=picture)
+
+
+# The keys ------------------------------------------------------------------------------------------------------------
+
+def test_a_digit_shows_its_slot_and_the_same_digit_again_loads_it(manager):
+    before = manager.widgets
+    manager.press("3")
+    assert manager.card().slot_id == "3" and "Press 3 again to load" in manager.card().action
+    assert manager.loads == [] and manager.widgets is before, "the first press only shows"
+    manager.press("3")
+    assert manager.loads == ["3"] and manager.card() is None
+
+
+def test_another_digit_changes_the_preview_and_is_its_first_press(manager):
+    manager.widgets = freeze(save_layout_slot(manager.widgets, "5"))
+    for digit in "353":
+        manager.press(digit)
+        assert manager.card().slot_id == digit
+    assert manager.loads == []
+    manager.press("3")
+    assert manager.loads == ["3"]
+
+
+def test_after_the_grace_period_the_digit_shows_the_slot_again(manager):
+    manager.press("3")
+    manager.shots.pass_the_grace()
+    assert manager.card() is None
+    manager.press("3")
+    assert manager.card().slot_id == "3" and manager.loads == []
+
+
+def test_every_preview_has_the_whole_grace_period(manager):
+    manager.press("3")
+    manager.press("4")
+    assert [delay for delay, _work, _handle in manager.shots.standing()] == [GRACE_MS]
+    manager.press("4")                      # an empty slot: shown again, and its time counts anew
+    assert len(manager.shots.standing()) == 1 and manager.card().slot_id == "4"
+
+
+def test_a_held_digit_is_one_press(manager):
+    manager.press("3")
+    for _repeat in range(5):
+        manager.press("3", repeat=True)
+    assert manager.loads == [] and manager.card().slot_id == "3"
+
+
+def test_escape_only_closes_the_preview_and_the_next_one_is_escape_again(manager):
+    exits = manager.units[0].runtime.exits
+    manager.press("3")
+    manager.key(Qt.Key.Key_Escape)
+    manager.key(Qt.Key.Key_Escape, repeat=True)
+    assert manager.card() is None and exits == [], "a held Escape is still the press that closed it"
+    manager.press("3")
+    assert manager.loads == [], "a closed preview is not completed"
+    manager.key(Qt.Key.Key_Escape)
+    manager.key(Qt.Key.Key_Escape)
+    assert len(exits) == 1
+
+
+def test_an_empty_slot_says_how_to_fill_it_and_never_loads(manager):
+    for _press in range(3):
+        manager.press("4")
+        assert "empty" in manager.card().heading and "Shift+4" in manager.card().names
+    assert manager.loads == []
+
+
+def test_an_empty_slot_saves_at_the_first_press_and_a_used_one_at_the_second(manager):
+    manager.press("4", shift=True)
+    assert manager.saves == ["4"] and "Saved" in manager.card().heading
+    manager.change("weather", position="Top Left")
+    kept = manager.widgets
+    manager.press("3", shift=True)
+    assert manager.saves == ["4"] and manager.widgets is kept, "asking first changes nothing"
+    assert "Replace" in manager.card().heading and "Shift+3 again" in manager.card().action
+    manager.press("3", shift=True)
+    assert manager.saves == ["4", "3"]
+    assert layout_slot_is_current(manager.widgets, "3")
+
+
+def test_a_press_of_the_other_kind_never_completes_a_preview(manager):
+    manager.press("3")
+    manager.press("3", shift=True)
+    assert manager.saves == [] and manager.loads == [] and "Replace" in manager.card().heading
+    manager.press("3")
+    assert manager.saves == [] and manager.loads == [] and "again to load" in manager.card().action
+
+
+def test_a_digit_right_after_a_save_shows_the_slot_first(manager):
+    manager.press("4", shift=True)
+    manager.press("4")
+    assert manager.loads == [] and "again to load" in manager.card().action
+
+
+def test_fullscreen_edit_refuses_as_before_and_shows_nothing(manager):
+    manager.refused = True
+    manager.press("3")
+    manager.press("3", shift=True)
+    assert manager.card() is None and (manager.loads, manager.saves) == (["3"], ["3"])
+
+
+def test_each_display_has_its_own_preview_and_escape_closes_them_all(qapp):
+    manager = _Manager(displays=2)
+    manager.widgets = freeze(save_layout_slot(manager.widgets, "3"))
+    manager.press("3", display=0)
+    manager.press("3", display=1)
+    assert manager.loads == [] and manager.card(0) and manager.card(1), "one display's press never completes the other's"
+    manager.key(Qt.Key.Key_Escape, display=1)
+    assert manager.card(0) is None and manager.card(1) is None
+    assert not manager.units[1].runtime.exits
+
+
+# Duplicates ----------------------------------------------------------------------------------------------------------
+
+def test_a_duplicate_is_named_in_the_preview_and_after_the_save(manager):
+    manager.press("5", shift=True)
+    assert manager.card().same_as == same_as_text(("3",)) == "Same as slot 3"
+    manager.press("3")
+    assert manager.card().same_as == "Same as slot 5"
+    manager.change("weather", position="Top Left")
+    manager.press("6", shift=True)
+    assert manager.card().same_as == ""
+
+
+def test_layouts_are_compared_by_what_a_load_would_apply(qapp):
+    widgets = save_layout_slot(save_layout_slot(freeze(WIDGETS), "1"), "2")
+    # A widget the older slot does not know loads switched off, so a slot that says so is the same layout.
+    first = widgets["layout_slots"]["slots"]["1"]
+    first["widgets"].pop("gmail")
+    assert layout_slots_like(widgets, "1") == ("2",)
+    first["widgets"]["clock"]["position"] = "Center"
+    assert layout_slots_like(widgets, "1") == ()
+
+
+# The pictures ----------------------------------------------------------------------------------------------------------
+
+@pytest.fixture
+def pictures(tmp_path, manager):
+    owner = LayoutSlotPictures(tmp_path / "layout_slots")
+    manager.previews.set_pictures(owner)
+    manager._thread_manager.run()
+    return owner
+
+
+def _files(owner: LayoutSlotPictures) -> list[str]:
+    return sorted(path.name for path in owner._folder.iterdir()) if owner._folder.exists() else []
+
+
+def test_a_save_keeps_the_frame_from_before_its_note_and_only_that_writes(manager, pictures, scene_reads):
+    manager.press("4", shift=True)
+    assert len(scene_reads) == 1 and _files(pictures) == []
+    scene_reads[0].deliver(_frame())
+    assert _files(pictures) == [], "written by a worker, not by the key press"
+    manager._thread_manager.run()
+    fingerprint = layout_slot_fingerprint(stored_layout_slot(manager.widgets, "4"))
+    assert _files(pictures) == [f"slot_4_{fingerprint}.jpg"]
+    assert manager.units[0].runtime.layout_slot_preview.picture == pictures.url("4", fingerprint) != ""
+
+
+def test_showing_slots_writes_nothing(manager, pictures, scene_reads):
+    for digit in "3434":
+        manager.press(digit)
+        manager.key(Qt.Key.Key_Escape)
+    for read in scene_reads:
+        read.deliver(_frame())
+    manager._thread_manager.run()
+    assert _files(pictures) == []
+
+
+def test_a_slot_saved_again_has_one_picture_and_a_changed_slot_none(manager, pictures, scene_reads):
+    def save(digit: str) -> None:
+        manager.press(digit, shift=True)
+        if manager.card().action:
+            manager.press(digit, shift=True)
+        for read in scene_reads:
+            read.deliver(_frame())
+        scene_reads.clear()
+        manager._thread_manager.run()
+        manager.shots.pass_the_grace()
+        manager.units[0].runtime.layout_slot_preview.slidOut()
+
+    save("4")
+    first = _files(pictures)
+    manager.change("weather", position="Top Left")
+    save("4")
+    assert len(_files(pictures)) == 1 and _files(pictures) != first
+    # The slot is emptied somewhere else: the next generation's check removes its picture.
+    manager.widgets = freeze({**manager.widgets, "layout_slots": {"version": 1, "slots": {}}})
+    pictures.check(manager.widgets["layout_slots"], manager._thread_manager)
+    manager._thread_manager.run()
+    assert _files(pictures) == []
+
+
+def test_a_slot_without_a_picture_gets_one_from_the_generation_that_shows_it(manager, pictures, scene_reads):
+    manager.press("3")
+    assert manager.card().picture == "" and manager.card().sketch
+    manager.press("3")
+    scene_reads.clear()
+    owed = pictures.owed
+    assert owed is not None and owed[0] == "3"
+    manager.previews.retire()
+
+    after = _Manager()
+    after.widgets = manager.widgets
+    after.previews.set_pictures(pictures)
+    after._thread_manager.run()
+    after.previews._take_owed()
+    scene_reads[-1].deliver(_frame())
+    after._thread_manager.run()
+    assert len(_files(pictures)) == 1 and pictures.owed is None
+    after.press("3")
+    assert after.card().picture
+
+
+def test_a_layout_changed_since_is_not_pictured(manager, pictures, scene_reads):
+    manager.press("3")
+    manager.press("3")
+    scene_reads.pop().deliver(None)
+    manager.change("weather", position="Center")
+    manager.previews._take_owed()
+    assert scene_reads == [] and pictures.owed is None
+
+
+def test_a_covered_scene_is_not_pictured(manager, pictures, scene_reads):
+    manager.plain = False
+    manager.press("4", shift=True)
+    assert scene_reads == [] and pictures.owed is not None and manager.card().sketch
+
+
+# The sketch ------------------------------------------------------------------------------------------------------------
+
+def test_the_sketch_names_the_cards_where_the_slot_puts_them(qapp):
+    widgets = {**WIDGETS, "custom_layout": {"displays": {"serial:a": {
+        "clock": {"digital": {"rect": {"x": 0.5, "y": 0.25, "width": 0.2, "height": 0.1}},
+                  "analog": {"rect": {"x": 0.0, "y": 0.0, "width": 0.1, "height": 0.1}}}}}}}
+    rows = {row["name"]: row for row in sketch_layout(stored_layout_slot(save_layout_slot(freeze(widgets), "1"), "1"))}
+    assert set(rows) == {"Clock", "Weather"}, "switched-off widgets are not drawn"
+    assert (rows["Clock"]["x"], rows["Clock"]["y"], rows["Clock"]["width"]) == (0.5, 0.25, 0.2)
+    weather = rows["Weather"]               # never moved: at its ordinary place
+    assert weather["x"] < 0.2 and weather["y"] > 0.6
+    assert all(0.0 <= row["x"] and row["x"] + row["width"] <= 1.0 and 0.0 <= row["y"]
+               and row["y"] + row["height"] <= 1.0 for row in rows.values())

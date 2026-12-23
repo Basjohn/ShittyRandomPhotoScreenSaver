@@ -399,9 +399,12 @@ def _same_layout(first: Mapping[str, Any], second: Mapping[str, Any]) -> bool:
 
 
 def layout_slot_is_current(widgets_config: Mapping[str, Any], slot_id: object) -> bool:
-    """Whether loading slot ``slot_id`` would change nothing. Copies and changes nothing."""
+    """Whether slot ``slot_id`` holds the layout ``widgets_config`` has now: a load of it gives what a load of a slot
+    saved now would. Changes nothing."""
     payload = stored_layout_slot(widgets_config, slot_id)
-    return payload is not None and _same_layout(_with_layout(widgets_config, payload, _as_it_is), widgets_config)
+    return payload is not None and _same_layout(
+        _with_layout(widgets_config, payload, _as_it_is),
+        _with_layout(widgets_config, capture_layout_slot(widgets_config), _as_it_is))
 
 
 def layout_slots_like(widgets_config: Mapping[str, Any], slot_id: object) -> tuple[str, ...]:

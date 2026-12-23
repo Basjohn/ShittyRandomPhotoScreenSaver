@@ -70,9 +70,13 @@ class LayoutSlotPictures(QObject):
         if self._checked is stored_slots and stored_slots is not None:
             return
         self._checked = stored_slots
-        threads.submit_io_task(partial(self._compare_folder, stored_slots))
+        threads.submit_io_task(partial(self._compare_folder, stored_slots, dict(self._wanted)))
 
-    def _compare_folder(self, stored_slots: Any) -> None:       # worker (the stored value is frozen)
+    def _saved_since(self, slot_id: str, name: str, known: Mapping[str, str]) -> bool:
+        """A picture asked for after the folder's check began: its slot is newer than the slots the check reads."""
+        return self._wanted.get(slot_id) == name != known.get(slot_id)
+
+    def _compare_folder(self, stored_slots: Any, known: Mapping[str, str]) -> None:     # worker (all frozen)
         slots = stored_slots.get("slots") if isinstance(stored_slots, Mapping) else None
         slots = slots if isinstance(slots, Mapping) else {}
         with self._files:
@@ -84,16 +88,16 @@ class LayoutSlotPictures(QObject):
             for name in found:
                 match = _PICTURE_NAME.fullmatch(name)
                 payload = slots.get(match.group(1)) if match else None
-                if match and (self._wanted.get(match.group(1)) == name or isinstance(payload, Mapping)
+                if match and (self._saved_since(match.group(1), name, known) or isinstance(payload, Mapping)
                               and layout_slot_fingerprint(payload) == match.group(2)):
                     kept[match.group(1)] = name
                 elif match or name.endswith(".tmp"):
                     (self._folder / name).unlink(missing_ok=True)
-        _on_the_gui_thread(self._found, kept)
+        _on_the_gui_thread(self._found, kept, known)
 
-    def _found(self, names: dict[str, str]) -> None:
-        # A picture written since the folder was read stands.
-        self._names = {**names, **{slot: name for slot, name in self._names.items() if self._wanted.get(slot) == name}}
+    def _found(self, names: dict[str, str], known: Mapping[str, str]) -> None:
+        self._names = {**names, **{slot: name for slot, name in self._names.items()
+                                   if self._saved_since(slot, name, known)}}
 
     def keep(self, slot_id: str, fingerprint: str, frame: Any, threads: Any) -> None:
         """Make ``frame`` (a ``SceneFrame``) this slot's picture, in place of any it had."""
@@ -336,6 +340,8 @@ class LayoutSlotPreviews:
             else:
                 self._pictures.keep(*wanted, frame, self._threads(manager))
         self._frame = frame if self._any_on_screen(manager) else None
+        if wanted is None and self._frame is None:
+            self._take_owed()       # it came while this was being read
 
     def _want_picture(self, manager: Any, slot_id: str, fingerprint: str, *, shown: bool) -> None:
         """The layout on screen was saved: its picture is the frame read as the preview arrived (``shown``: of this
