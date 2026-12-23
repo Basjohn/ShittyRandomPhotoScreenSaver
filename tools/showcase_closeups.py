@@ -24,6 +24,9 @@ import sys
 from pathlib import Path
 from typing import Callable, Sequence
 
+import numpy as np
+from PIL import Image
+
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
@@ -38,6 +41,8 @@ SECONDS, FPS, WIDTH, DRAWN, DRAWN_ROUND = 6.0, 24, 960, 1920, 2560
 LOOP_MS = 700
 #: A mode on a wallpaper reaches clearly over the picture's edge in its usual size: near, not cut off by accident.
 CLOSE_IN = 1.12
+#: Degrees a second. A mode's own speed is made for minutes of standing by: in six seconds nobody would see the camera move.
+ORBIT = 15.0
 BEHIND = ("matching", "lab", "grey")
 
 
@@ -85,6 +90,16 @@ def orbiting_modes() -> set[str]:
     return {descriptor.mode_id for descriptor in iter_visualizer_mode_descriptors() if descriptor.view_auto_rotate_settings}
 
 
+def toward_the_light(preset: showcase_core.Preset) -> int:
+    """To which side the camera swings (1 or -1): a sun beside the middle comes into it instead of leaving the picture."""
+    if preset.picture is None:
+        return 1
+    with Image.open(preset.picture) as picture:
+        light = (np.asarray(picture.convert("L"), dtype=np.float64) ** 2).sum(axis=0)
+    middle = (light * np.arange(len(light))).sum() / max(light.sum(), 1.0) / len(light)
+    return -1 if middle < 0.5 else 1
+
+
 def strongest(preset: showcase_core.Preset, recording: Path) -> float:
     """Where in ``recording`` this preset's best six seconds begin."""
     try:
@@ -103,15 +118,18 @@ def make(presets: Sequence[showcase_core.Preset], wallpapers: Sequence[Path | No
     for number, (preset, wallpaper) in enumerate(zip(presets, wallpapers), 1):
         whole = preset.scene
         wallpaper = None if whole else wallpaper
+        turn = orbit if preset.mode in circling else None
         behind = "the whole picture" if whole else f"on {wallpaper.name if wallpaper else 'plain grey'}"
         try:
+            if turn:                                         # 0 is the mode's own speed, to its own side
+                turn *= toward_the_light(preset)
             begin = strongest(preset, recording) if seconds is None else seconds
             notify(f"{number}/{len(presets)} {preset.label} ({preset.mode}), {behind}, from {begin:g} s of {recording.stem}")
             options = capture.CaptureOptions(
                 preset.mode, preset.variant, recording, start_seconds=begin, duration_seconds=SECONDS, fps=FPS,
                 capture_width=DRAWN if whole else DRAWN_ROUND, output_width=WIDTH, max_bytes=showcase_core.WEBP_LIMIT,
                 destination=folder, accept_reduced_fps=True, wallpaper=wallpaper, edge_to_edge=whole, loop_ms=LOOP_MS,
-                close_in=None if whole else CLOSE_IN, orbit=orbit if preset.mode in circling else None)
+                close_in=None if whole else CLOSE_IN, orbit=turn)
             result = capture.capture_webp(options, notify=lambda _line: None)
             picture = Path(result["output_path"])
             if border:
@@ -163,12 +181,14 @@ def _with_pictures(library: showcase_core.Library, presets: list[showcase_core.P
 
 
 def main(argv=None) -> int:
+    showcase_core.speak_plainly()
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("action", choices=("list", "make"))
     parser.add_argument("--tag", help="the release to compare with (default: the newest version tag)")
     parser.add_argument("--only", nargs="*", metavar="MODE/PRESET", help="these presets, new or not")
     parser.add_argument("--behind", default="matching", help=f"{' | '.join(BEHIND)} | a picture's path")
-    parser.add_argument("--orbit", type=float, nargs="?", const=0.0, metavar="DEGREES_PER_SECOND")
+    parser.add_argument("--orbit", type=float, nargs="?", const=ORBIT, metavar="DEGREES_PER_SECOND",
+                        help="the camera swings out and back where a mode can (default speed: %(const)g; 0: the mode's own)")
     parser.add_argument("--border", action="store_true")
     parser.add_argument("--recording", default="", help="a recording's name (default: the showcase's own)")
     parser.add_argument("--seconds", type=float, help="where in it they begin (default: each at its strongest passage)")

@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from PIL import Image
 
 from tools import showcase_closeups, showcase_core, showcase_match, visualizer_capture_core
 from tools.showcase_subjects import Box, Subjects
@@ -89,6 +90,40 @@ def test_only_a_camera_that_can_circle_is_asked_to(captured, tmp_path):
     showcase_closeups.make(presets, [None] * 2, tmp_path / "out", recording=tmp_path / "m.jsonl", orbit=0.0, seconds=9.0,
                            notify=lambda _line: None)
     assert [options.orbit for options in captured] == [0.0, None]
+
+
+def test_the_camera_swings_so_that_the_light_stays_in_the_picture(captured, tmp_path):
+    presets = []
+    for name, column in (("left", 20), ("right", 130)):
+        picture = np.full((90, 160), 40, dtype=np.uint8)
+        picture[10:30, column:column + 15] = 255
+        Image.fromarray(picture).save(tmp_path / f"{name}.png")
+        presets.append(_preset(sorted(showcase_closeups.orbiting_modes())[0], name))
+        presets[-1].picture = tmp_path / f"{name}.png"
+    showcase_closeups.make(presets, [None] * 2, tmp_path / "out", recording=tmp_path / "m.jsonl", orbit=12.0, seconds=9.0,
+                           notify=lambda _line: None)
+    assert [options.orbit for options in captured] == [-12.0, 12.0]
+
+
+def test_the_camera_of_a_film_moves_faster_than_one_that_stands_by(captured, tmp_path, monkeypatch):
+    from core.settings.default_settings import DEFAULT_SETTINGS
+    from core.settings.visualizer_mode_registry import iter_visualizer_mode_descriptors
+
+    def standing_by(node, name):
+        found = [node[name]] if name in node else []
+        return found + [rate for value in node.values() if isinstance(value, dict) for rate in standing_by(value, name)]
+    rates = [rate for row in iter_visualizer_mode_descriptors() if row.view_auto_rotate_settings
+             for rate in standing_by(DEFAULT_SETTINGS, row.view_auto_rotate_settings[-1])]
+    presets = [_preset(sorted(showcase_closeups.orbiting_modes())[0], "one")]
+    monkeypatch.setattr(showcase_core, "Library", lambda **_kwargs: None)
+    monkeypatch.setattr(showcase_core, "new_folder", lambda *_names: tmp_path / "out")
+    monkeypatch.setattr(showcase_closeups, "_choose", lambda *_args: presets)
+    monkeypatch.setattr(showcase_closeups, "_with_pictures", lambda _library, chosen: chosen)
+    monkeypatch.setattr(showcase_closeups, "behind_each", lambda *_args: [None])
+    monkeypatch.setattr(showcase_closeups.showcase_previews, "recording_path", lambda _name: tmp_path / "m.jsonl")
+    monkeypatch.setattr(showcase_closeups.showcase_previews, "recording_seconds", lambda _path: 60.0)
+    assert showcase_closeups.main(["make", "--seconds", "9", "--orbit"]) == 0
+    assert rates and abs(captured[0].orbit) >= 2 * max(rates)
 
 
 def test_a_picture_that_is_not_there_is_told_before_anything_renders(captured, tmp_path):
