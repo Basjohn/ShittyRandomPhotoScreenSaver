@@ -620,11 +620,16 @@ UI Automation, and the product's own logs. It serves `Docs/Tasks/Watchlist.md` "
 ```powershell
 .venv\Scripts\python.exe tools\built_product_run.py release\diagnostic --scene probe
 .venv\Scripts\python.exe tools\built_product_run.py release\diagnostic --scene all
+.venv\Scripts\python.exe tools\built_product_run.py release\diagnostic --scene mode --mode concrete_rain --preset 2
 ```
 
-- **What each scene proves.** `probe`: the native core loads from inside the build, its ABI, and what the unpacked
-  product lacks of what the source needs. `saver`: first frame, a wallpaper change, the Context Menu (proved by its
-  Settings row opening Settings), the self-exit. `mode`: one frozen mode is admitted and draws. `settings`: every page.
+- **What each scene proves.** `probe`: the native core loads from inside the build, its ABI, what the unpacked product
+  lacks of what the source needs, and that it holds none of the music player's parts, codec test files or private files
+  (`UNWANTED`). `saver`: first frame, a wallpaper change, the Context Menu (proved by its Settings row opening
+  Settings), the self-exit. `slots`: the layout slots' preview: the first press loads nothing, the second does, a
+  picture of an earlier session is found, a slot without one gets it, the product can read what it wrote (with a damaged
+  picture as the control), Esc closes the preview and then the saver. `mode`: one frozen mode, or one of its presets
+  (`--preset N`), is admitted and draws, a slot is loaded on it, and it leaves by Esc. `settings`: every page.
   `guided`: Guided Setup. `visualizer_studio`, `theme_studio`: OPEN STUDIO, its first frame, its control names, its
   close. Every scene: exit code, warnings, errors and native faults in the logs, the `[ICON]` line, the backend, and
   that no process is left.
@@ -637,17 +642,21 @@ UI Automation, and the product's own logs. It serves `Docs/Tasks/Watchlist.md` "
   with `PrintWindow(PW_RENDERFULLCONTENT)` alone, checks that read on a window of its own before each run, and keeps a
   picture of a display only when it shows the sandbox's own wallpaper. The product's `\` capture uses
   `QScreen.grabWindow(0)`, so it is never pressed.
-- **No picture of GPU windows.** The saver's window and the Studios' read back blank on Vulkan and on OpenGL; their
-  proof is the log. A capture of the window's own frame (`QQuickWindow.grabWindow()`) behind the Diagnostic's `\` key
-  would give one.
+- **Pictures of the saver come from the product.** Its window and the Studios' read back blank on Vulkan and on OpenGL.
+  But a layout slot's picture is a quarter-size JPEG the product makes of its own window's frame
+  (`rendering/quick/scene_picture.py`, never a screen): `mode` and `slots` load a slot and keep that picture as
+  `<product>_<scene>_<mode>.png`. The media card in it shows what plays on this machine. The Studios' proof is the log.
 - **The installed Reddit helper.** An ordinary Screensaver runs the installed scheduled task at its start. A healthy
   heartbeat in the sandbox makes it reuse "the running helper"; without one the tool refuses, and it reads the helper
   log afterwards.
+- **NVIDIA's updater.** The driver starts four or five `nvngx_update.exe`, each with a console host, inside every start
+  that asks for DLSS, Settings alone too; they end by themselves and can outlive a short run by ten seconds. The tool
+  names what is left and answers only for the product's own processes (`left_behind`).
 - **`0x8001010d` in a crash log** is this tool's UI Automation question reaching Qt inside a sent message, reported as
   `automation_noise`. It does not occur in a scene that asks nothing (`guided`, `mode`).
 - **Time a mode needs.** `first_draw_s` in the report is the time from the mode's first second on screen to its first
-  draw. On empty caches the old Dashboard's Shockwave Grid needed 12 s (23 Dec, GPU shared), so `all` gives every mode
-  30 s; a shorter `--seconds` can call a sound mode a failure.
+  draw. On empty caches the old Dashboard's Shockwave Grid needed 12 s (23 Dec, GPU shared). A mode's run waits up to 90
+  s for that draw and leaves by Esc when it is done; `--seconds` is only the most it may take.
 - **Where the output goes.** Pictures, reports and every run's logs go to
   `evidence/build/built_product_run/<date>_<product>_<scene>_<time>/` (one folder for a whole `all`), published only
   when the run is sound; a failed one stays in `scratch/built_product_run/` and its path is printed. The product's

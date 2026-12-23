@@ -5,7 +5,8 @@ the product from outside only: a private desktop (``tools/private_desktop.py``),
 messages, UI Automation names, and what the product writes in its own logs.
 
     python tools/built_product_run.py F:/.../release/diagnostic --scene probe
-    python tools/built_product_run.py F:/.../release/diagnostic --scene saver --mode bubble
+    python tools/built_product_run.py F:/.../release/diagnostic --scene saver | slots --mode bubble
+    python tools/built_product_run.py F:/.../release/diagnostic --scene mode --mode concrete_rain --preset 2
     python tools/built_product_run.py F:/.../release/diagnostic --scene settings | guided | visualizer_studio | theme_studio
 
 Pictures, reports and logs go through ``tools/artifact_paths.py`` and ``tools/evidence_media.py``: written in owner
@@ -20,6 +21,8 @@ Rules this file keeps (``tests/test_built_product_run.py``):
   known colours exactly.** On a private desktop ``BitBlt`` and ``PrintWindow(0)`` return the user's REAL screen (23 Dec:
   a prototype saved the operator's browser that way), and so does ``QScreen.grabWindow(0)``: the product's own ``\\``
   capture is therefore never pressed. The saver's Vulkan windows read back blank; blank is reported as "no picture".
+* What a mode drew is seen in the picture the product itself makes of a layout slot: read from its own window's frame
+  (``rendering/quick/scene_picture.py``), never from a screen. So a mode's run loads a slot that holds its own layout.
 * The sandbox is on D:, never an installed or shared folder. ``USERPROFILE`` moves with the other folders: the onefile
   extraction and Qt's caches follow it, not ``LOCALAPPDATA``.
 * No sound: a profile with a sound setting on is refused; media and volume keys are refused.
@@ -50,7 +53,7 @@ SANDBOX_PARENT = Path("D:/Temp/Scratch/SRPSS/built_product_run")
 PRODUCTS = {"SRPSS_Screensaver.scr": "screensaver", "SRPSS_Screensaver_Diagnostic.scr": "diagnostic",
             "SRPSS_Dashboard.exe": "dashboard"}
 OWNER = "built_product_run"
-SCENES = ("probe", "saver", "mode", "settings", "guided", "visualizer_studio", "theme_studio")
+SCENES = ("probe", "saver", "slots", "mode", "settings", "guided", "visualizer_studio", "theme_studio")
 #: The sandbox's two wallpapers: a picture of a display is kept only when it shows one of them.
 WALLPAPERS = {"a_teal": (18, 92, 104), "b_rust": (140, 66, 38)}
 SETTINGS_PAGES = ("Sources", "Display", "Transitions", "Widgets", "Layout", "Visualizers", "3D Quality", "Accessibility",
@@ -58,25 +61,36 @@ SETTINGS_PAGES = ("Sources", "Display", "Transitions", "Widgets", "Layout", "Vis
 SOUND_KEYS = ("widget_glow_jedi_mode", "play_sound_on_new_mail", "sound", "sound_enabled")
 #: Every folder variable that moves into the sandbox.
 MOVED_FOLDERS = ("USERPROFILE", "APPDATA", "LOCALAPPDATA", "PROGRAMDATA", "ALLUSERSPROFILE", "TEMP", "TMP")
-#: The keys a scene may post: next image, change transition, leave.
-KEYS = {"next_image": 0x58, "transition": 0x43, "exit": 0x1B}
+#: The scenes that start the saver itself; the others open Settings.
+SAVER_SCENES = ("saver", "slots", "mode")
+#: Both hold the sandbox's own layout: the first has a picture from before the start, the second none yet.
+PICTURED_SLOT, BARE_SLOT = "1", "2"
+#: The keys a scene may post: next image, change transition, leave (or close a slot's preview), the two layout slots.
+KEYS = {"next_image": 0x58, "transition": 0x43, "exit": 0x1B, "slot_1": 0x31, "slot_2": 0x32}
 PW_RENDERFULLCONTENT = 2
 WM_CLOSE, WM_KEYDOWN, WM_KEYUP, WM_MOUSEMOVE = 0x0010, 0x0100, 0x0101, 0x0200
 WM_LBUTTONDOWN, WM_LBUTTONUP, WM_RBUTTONDOWN, WM_RBUTTONUP = 0x0201, 0x0202, 0x0204, 0x0205
 READY = re.compile(r"first frame presented|\[STARTUP_REVEAL\] Display ready")
+DRAWS = re.compile(r"viz_mode=(?!none)\S+ viz_draw_fps=(?!0+(?:\.0+)?(?![\d.]))\d")
+PICTURE_UNREADABLE = re.compile(r"Error decoding|Unsupported image format|Cannot open: file")
 FAULT = re.compile(r"Windows fatal exception|access violation|BufferError|Traceback \(most recent call last\)", re.I)
 FACTS = {
     "startup": r"\[STARTUP\] (entrypoint=.*)", "icon": r"\[ICON\] (.*)", "quick": r"Qt Quick bootstrap configured \((.*?), gl=",
     "backend": r"\[QUICK_BACKEND\] (.*)", "routing": r"\[VIS_ROUTING\] .*?(chosen_screen=.*)",
     "exit": r"Exiting \((code=-?\d+)\)", "qt_messages": r"\[QT_CAPTURE\] pre-exit snapshot .*?(warning=\d+ error=\d+ critical=\d+)",
     "settings_writes": r"\[SETTINGS_PERSIST\] (.*?failed=\d+)", "studio": r"\[STUDIO\] (presented .*|shown in full .*)",
-    "transition": r"\[PERF_HUD\] .*?transition=T_(?!idle)(\w+?)_\d+/", "drawing": r"\[PERF_HUD\] .*?(viz_mode=\S+ viz_draw_fps=\d+)",
+    "slots": r"\[LAYOUT_SLOT\] (.*)", "transition": r"\[PERF_HUD\] .*?transition=T_(?!idle)(\w+?)_\d+/", "drawing": r"\[PERF_HUD\] .*?(viz_mode=\S+ viz_draw_fps=\d+)",
 }
 #: Logged when a UI Automation question reaches Qt inside a sent message: this tool's own doing, not the product's.
 AUTOMATION_NOISE = "0x8001010d"
 QML_MODULES = ("QtQuick", "QtQuick/Effects", "QtQuick/Shapes", "QtQuick/Controls/Basic", "QtQml")
 PLUGINS = ("platforms/qwindows.dll", "imageformats/qsvg.dll", "iconengines/qsvgicon.dll", "imageformats/qjpeg.dll",
            "imageformats/qwebp.dll", "multimedia/ffmpegmediaplugin.dll", "tls/qschannelbackend.dll")
+#: What no product may hold: the music player's modules, codec test files, secrets and somebody's settings.
+UNWANTED = re.compile(r"_srpss_audio|audio_(?:core|listener|module)|client_secrets|settings_v\d"
+                      r"|\.(?:ape|apl|wv|flac|opus|m4a|aac|wav)$", re.I)
+#: What NVIDIA's driver starts inside any program that asks for DLSS, and what ends by itself: not the product's own.
+DRIVERS_OWN = frozenset({"nvngx_update.exe", "conhost.exe"})
 HELPER_STARTED = re.compile(r"task-launched|task-launch-failed|launch attempt|launch accepted|scheduled task", re.I)
 
 
@@ -147,7 +161,22 @@ def _write_wallpapers(folder: Path) -> None:
         Image.new("RGB", (1920, 1080), colour).save(folder / f"{name}.png")
 
 
-def prepare_sandbox(sandbox: Path, kind: str, scene: str, mode: str, display: int) -> dict[str, str]:
+def _save_slots(manager, *, pictured: bool) -> None:
+    """The sandbox's layout in both slots, and the first one's picture as an earlier session left it."""
+    from core.settings.layout_slots import layout_slot_fingerprint, save_layout_slot, stored_layout_slot
+    widgets = manager.get_widgets_map()
+    for slot in (PICTURED_SLOT, BARE_SLOT):
+        widgets = save_layout_slot(widgets, slot)
+    manager.set_widgets_map(widgets, emit_change=False)
+    if pictured:
+        from PIL import Image
+        fingerprint = layout_slot_fingerprint(stored_layout_slot(manager.get("widgets"), PICTURED_SLOT))
+        picture = Path(manager.get_settings_dir()) / "layout_slots" / f"slot_{PICTURED_SLOT}_{fingerprint}.jpg"
+        picture.parent.mkdir(parents=True, exist_ok=True)
+        Image.new("RGB", (640, 360), WALLPAPERS["b_rust"]).save(picture)
+
+
+def prepare_sandbox(sandbox: Path, kind: str, scene: str, mode: str, display: int, preset: int | None = None) -> dict[str, str]:
     """The home the product gets: folders, the frozen profile, the helper heartbeat. The extraction is kept.
 
     This process moves in first: the profile is written by the project's own settings code, which must not see the
@@ -163,7 +192,7 @@ def prepare_sandbox(sandbox: Path, kind: str, scene: str, mode: str, display: in
     for folder in (sandbox / "temp", sandbox / "logs", sandbox / "ProgramData" / "SRPSS" / "helper_signals"):
         folder.mkdir(parents=True, exist_ok=True)
     folder_name = "SRPSS_Dashboard" if kind == "dashboard" else "SRPSS"
-    profile = _prepare_profile(sandbox / "profile_work", mode, None, {}, settings_folder=folder_name)
+    profile = _prepare_profile(sandbox / "profile_work", mode, preset, {}, settings_folder=folder_name)
     from core.settings import SettingsManager
     manager = SettingsManager(application="Dashboard" if kind == "dashboard" else "Screensaver", storage_base_dir=profile)
     _write_wallpapers(sandbox / "wallpapers")
@@ -172,6 +201,8 @@ def prepare_sandbox(sandbox: Path, kind: str, scene: str, mode: str, display: in
                "sources.folders": [] if scene == "guided" else [str(sandbox / "wallpapers")]}
     for key, value in changes.items():
         manager.set(key, value)
+    if scene in ("mode", "slots"):
+        _save_slots(manager, pictured=scene == "slots")
     if not manager.flush(timeout=10.0):
         raise Refusal("the sandbox's settings did not reach disk")
     shutil.move(str(profile), str(roaming))
@@ -206,7 +237,8 @@ def install_shared_tree(payload: Path, sandbox: Path) -> None:
 
 
 def contents(payload: Path, exe: Path) -> dict:
-    """What the unpacked product holds of what the source needs; ``missing`` names the rest."""
+    """What the unpacked product holds of what the source needs; ``missing`` names the rest, ``unwanted`` what it may
+    not hold."""
     from hashlib import sha256
     needed = [*(f"PySide6/qt-plugins/{name}" for name in PLUGINS), *(f"PySide6/qml/{name}/qmldir" for name in QML_MODULES),
               "SRPSS.ico", "ui/resources/assets.rcc", "ui/resources/onboarding_assets.rcc", "rendering/quick/qml",
@@ -215,6 +247,7 @@ def contents(payload: Path, exe: Path) -> dict:
     core = payload / "rendering/native/_srpss_native_core.pyd"
     themes = payload / "themes"
     return {"missing": [name for name in needed if not (payload / name).exists()],
+            "unwanted": sorted(str(path.relative_to(payload)) for path in payload.rglob("*") if UNWANTED.search(path.name)),
             "appearance_themes": len(list(themes.glob("*.srappearance"))), "older_themes": len(list(themes.glob("*.srtheme"))),
             "presets": len(list((payload / "presets/visualizer_modes").rglob("*.json"))),
             "third_party_notices": len(list((exe.parent / "third_party_notices").glob("*"))),
@@ -250,7 +283,7 @@ def product_command(exe: Path, scene: str, sandbox: Path, seconds: float, displa
     common = ["--noupdates", f"--log-dir={sandbox / 'logs'}", "--viz", "--life", "--studio", "--perf"]
     if backend:
         common.append(f"--graphics-backend={backend}")
-    if scene not in ("saver", "mode"):
+    if scene not in SAVER_SCENES:
         return [str(exe), "/c", *common]
     return [str(exe), "/s", "--only-display", str(display), "--exit-after", f"{seconds:g}", *common]
 
@@ -362,6 +395,24 @@ class Job:
         listed = (ctypes.c_size_t * 257)()                              # two DWORD counts, then the pids
         self._kernel32.QueryInformationJobObject(self._handle, 3, listed, ctypes.sizeof(listed), None)
         return [int(pid) for pid in listed[1:] if pid and pid != os.getpid()]
+
+    def names(self) -> dict[int, str]:
+        """The live members that are not this process, by the file name of their program ("?" when Windows won't say)."""
+        kernel32, found = self._kernel32, {}
+        kernel32.OpenProcess.restype = wintypes.HANDLE
+        for pid in self.others():
+            handle = kernel32.OpenProcess(0x1000, False, pid)           # PROCESS_QUERY_LIMITED_INFORMATION
+            name, size = ctypes.create_unicode_buffer(1024), wintypes.DWORD(1024)
+            known = handle and kernel32.QueryFullProcessImageNameW(wintypes.HANDLE(handle), 0, name, ctypes.byref(size))
+            found[pid] = Path(name.value).name if known else "?"
+            if handle:
+                kernel32.CloseHandle(wintypes.HANDLE(handle))
+        return found
+
+
+def left_behind(names: dict[int, str]) -> dict[int, str]:
+    """Of the processes still alive after the product's end, those the product itself must answer for."""
+    return {pid: name for pid, name in names.items() if name.lower() not in DRIVERS_OWN}
 
 
 class Hand:
@@ -477,10 +528,16 @@ def _play_saver(hand: Hand, scene: str) -> None:
     if not (shown and ready):
         return
     display = shown[0][0]
+    if scene != "saver":
+        drawn = hand.wait(lambda: DRAWS.search(hand.log_text()), 90)      # shaders of a first start may take that long
+        hand.say("the Visualizer draws" if drawn else "the Visualizer does NOT draw")
+        time.sleep(3)
+        if drawn:
+            (_play_slots if scene == "slots" else _picture_of_the_mode)(hand)
+        hand.key(hand.windows()[0][0], "exit")
+        return
     time.sleep(6)
     hand.picture(display, "saver", display=True)
-    if scene == "mode":
-        return
     hand.key(display, "next_image")
     time.sleep(5)
     # The Context Menu, proved by its Settings row: the menu itself is drawn by the saver's own window.
@@ -497,6 +554,64 @@ def _play_saver(hand: Hand, scene: str) -> None:
         time.sleep(3)
         hand.picture(opened[0][0], "settings_from_menu")
         hand.close(opened[0][0])
+
+
+def _load_slot(hand: Hand, slot: str) -> bool:
+    """A slot's two presses: the first only shows it, the second loads it, and the saver comes up anew with it."""
+    def said(what) -> int:
+        return len(re.findall(what, hand.log_text()))
+    loaded, ready = rf"\[LAYOUT_SLOT\] Loaded Quick layout slot {slot}\b", r"\[STARTUP_REVEAL\] Display ready"
+    loads, reveals = said(loaded), said(ready)
+    hand.key(hand.windows()[0][0], f"slot_{slot}")
+    time.sleep(2)                                       # the preview waits four seconds for the second press
+    if said(loaded) != loads:
+        hand.say(f"slot {slot}'s first press loaded it: NOT a preview")
+    hand.key(hand.windows()[0][0], f"slot_{slot}")
+    done = hand.wait(lambda: said(loaded) > loads, 10) and hand.wait(lambda: said(ready) > reveals and hand.windows(), 60)
+    hand.say(f"slot {slot} loaded, and the saver came up with it" if done else f"slot {slot} did NOT load")
+    return bool(done)
+
+
+def _slot_picture(hand: Hand, name: str) -> Path | None:
+    """The picture the product made of the slot that had none, once it is written; a copy is kept."""
+    from PIL import Image
+    folder = Path(os.environ["APPDATA"])
+    made = hand.wait(lambda: rf"Slot {BARE_SLOT}'s picture written" in hand.log_text()
+                     and next(iter(folder.glob(f"*/layout_slots/slot_{BARE_SLOT}_*.jpg")), None), 40)
+    if made:
+        with Image.open(made) as picture:
+            picture.convert("RGB").save(hand.pictures / f"{name}.png")
+    hand.say("the product's own picture of the slot" if made else "NO picture of the slot was written", name=name)
+    return made or None
+
+
+def _picture_of_the_mode(hand: Hand) -> None:
+    if _load_slot(hand, BARE_SLOT):
+        _slot_picture(hand, "drawn")
+
+
+def _play_slots(hand: Hand) -> None:
+    if not _load_slot(hand, PICTURED_SLOT):
+        return
+    time.sleep(10)                                      # a slot loaded without a picture gets one after 2.5 s
+    again = f"Slot {PICTURED_SLOT}'s picture written" in hand.log_text()
+    hand.say("a slot's picture from before the start was NOT found" if again else "a slot's picture from before the start was found")
+    made = _slot_picture(hand, "slot") if _load_slot(hand, BARE_SLOT) else None
+    if not made:
+        return
+    time.sleep(3)
+    for what, damaged in (("both pictures were read", False), ("control: a damaged picture is reported", True)):
+        if damaged:
+            made.write_bytes(b"this is no picture" * 40)
+        hand.key(hand.windows()[0][0], f"slot_{BARE_SLOT}")
+        time.sleep(3)
+        reported = bool(PICTURE_UNREADABLE.search(hand.log_text()))
+        hand.say(what if reported is damaged else f"{what}: NOT so", said=reported)
+        hand.key(hand.windows()[0][0], "exit")          # closes the preview, and nothing else
+        time.sleep(1.5)
+        if not hand.windows():
+            hand.say("the Esc that closes a preview did NOT leave the saver open")
+            return
 
 
 def _play_settings(hand: Hand, scene: str) -> None:
@@ -549,7 +664,7 @@ def hand_main(plan: dict) -> int:
     hand.began = time.monotonic()
     hand.say("started", pid=product.pid, user_desktop=active_desktop_name() == USER_DESKTOP)
     try:
-        if plan["scene"] in ("saver", "mode"):
+        if plan["scene"] in SAVER_SCENES:
             _play_saver(hand, plan["scene"])
         elif plan["scene"] != "probe":
             _play_settings(hand, plan["scene"])
@@ -557,8 +672,8 @@ def hand_main(plan: dict) -> int:
             hand.say("ended", exit_code=product.wait(plan["seconds"] + 60))
         except subprocess.TimeoutExpired:
             hand.say("did NOT end by itself", exit_code=None)
-        left = hand.wait(lambda: not job.others(), 10)
-        hand.say("nothing left running" if left else "LEFT RUNNING", pids=job.others())
+        ended = hand.wait(lambda: not left_behind(job.names()), 10)
+        hand.say("nothing left running" if ended else "LEFT RUNNING", processes=sorted(job.names().values()))
     finally:
         (sandbox / "hand.json").write_text(json.dumps({"events": hand.events, "began": began_wall}), encoding="utf-8")
     return 0                                            # the job closes with this process and ends anything left
@@ -608,7 +723,7 @@ def read_logs(folders: list[Path], since: float) -> dict:
 
 def run_scene(args, exe: Path, kind: str) -> dict:
     sandbox = check_sandbox(args.sandbox or SANDBOX_PARENT / kind)
-    environment = prepare_sandbox(sandbox, kind, args.scene, args.mode, args.display)
+    environment = prepare_sandbox(sandbox, kind, args.scene, args.mode, args.display, args.preset)
     payload = payload_folder(exe, kind, sandbox)
     if payload is None and args.scene != "probe":
         raise Refusal("this build is not unpacked yet: run --scene probe first")
@@ -644,7 +759,7 @@ def run_scene(args, exe: Path, kind: str) -> dict:
             time.sleep(0.5)
     plan_path.unlink()                                  # it holds this process's whole environment
     folders = [sandbox / "logs", *(p / "logs" for p in (sandbox / "home/AppData/Local/SRPSS/onefile").glob("*"))]
-    result = {"product": kind, "scene": args.scene, "mode": args.mode, "violations": violations, **read_logs(folders, since)}
+    result = {"product": kind, "scene": args.scene, "mode": args.mode, "preset": args.preset, "violations": violations, **read_logs(folders, since)}
     said = sandbox / "hand.json"
     result["events"] = json.loads(said.read_text(encoding="utf-8"))["events"] if said.is_file() else []
     helper = sandbox / "ProgramData" / "SRPSS" / "logs" / "scr_helper.log"
@@ -658,9 +773,12 @@ def run_scene(args, exe: Path, kind: str) -> dict:
                                                                    for key in ("abi", "qt_runtime", "module_path")}}
         payload = payload_folder(exe, kind, sandbox)
         result["contents"] = contents(payload, exe) if payload else {"missing": ["the unpacked product"]}
-    (pictures / f"{kind}_{args.scene}_{args.mode}.json").write_text(json.dumps(result, indent=1, ensure_ascii=False),
-                                                                  encoding="utf-8")
-    keep_logs(folders, pictures / f"logs_{args.scene}_{args.mode}")
+    run = f"{args.scene}_{args.mode}" + (f"_preset_{args.preset}" if args.preset else "")
+    (pictures / f"{kind}_{run}.json").write_text(json.dumps(result, indent=1, ensure_ascii=False), encoding="utf-8")
+    for name in ("drawn", "slot"):                          # a set of runs shares the folder
+        if (pictures / f"{name}.png").is_file():
+            (pictures / f"{name}.png").replace(pictures / f"{kind}_{run}.png")
+    keep_logs(folders, pictures / f"logs_{run}")
     return result
 
 
@@ -678,12 +796,12 @@ def frozen_modes() -> list[str]:
 
 
 def run_all(args) -> int:
-    """Every scene, then every frozen mode, each as its own process of this file; one line per run. A mode gets 30 s: on
-    empty caches Shockwave Grid's first draw came 12 s after the first frame (23 Dec, a machine in use)."""
-    runs = [("probe", args.mode, 0), ("saver", args.mode, 45), ("settings", args.mode, 0), ("guided", args.mode, 0),
+    """Every scene, then every frozen mode, each as its own process of this file; one line per run. The slots' and the
+    modes' runs leave by Esc when they are done; their seconds are only the most they may take."""
+    runs = [("probe", args.mode, 0), ("saver", args.mode, 45), ("slots", args.mode, 240), ("settings", args.mode, 0), ("guided", args.mode, 0),
             ("visualizer_studio", args.mode, 0), ("theme_studio", args.mode, 0)]
     failed, together = 0, evidence_media.redirect_output(args, "out", OWNER)        # one folder for the whole set
-    for scene, mode, seconds in [*runs, *(("mode", mode, 30) for mode in frozen_modes())]:
+    for scene, mode, seconds in [*runs, *(("mode", mode, 240) for mode in frozen_modes())]:
         command = [sys.executable, "-X", "utf8", str(Path(__file__).resolve()), str(args.folder), "--scene", scene, "--mode", mode,
                    "--seconds", str(seconds), "--display", str(args.display), "--backend", args.backend]
         command += ["--out", str(together), *(["--sandbox", str(args.sandbox)] if args.sandbox else [])]
@@ -701,6 +819,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--scene", choices=(*SCENES, "all"), default="saver", help="all: every scene, and every frozen mode")
     parser.add_argument("--backend", choices=("", "vulkan", "opengl"), default="", help="the product's own --graphics-backend")
     parser.add_argument("--mode", default="bubble", help="the frozen set's Visualizer mode (default: bubble)")
+    parser.add_argument("--preset", type=int, help="one of the mode's presets, from 1 (default: its frozen settings)")
     parser.add_argument("--seconds", type=float, default=35.0, help="the saver's own --exit-after")
     parser.add_argument("--display", type=int, default=1, help="never 0, the operator's display")
     parser.add_argument("--sandbox", type=Path, help=f"a folder inside {SANDBOX_PARENT}")
@@ -729,8 +848,8 @@ def main(argv: list[str] | None = None) -> int:
     ended = any(e["what"] == "ended" and e["exit_code"] == 0 for e in result["events"])
     clean = any(e["what"] == "nothing left running" for e in result["events"])
     broken = (result["violations"] or result["faults"] or result["helper_task_started"]
-              or result.get("contents", {}).get("missing"))
-    if args.scene in ("saver", "mode"):
+              or result.get("contents", {}).get("missing") or result.get("contents", {}).get("unwanted"))
+    if args.scene in SAVER_SCENES:
         broken = broken or not any(fact.startswith(f"viz_mode={args.mode} ") and " up to 0 " not in fact
                                    for fact in result["facts"]["drawing"])
     said = " ".join(event["what"] for event in result["events"])
