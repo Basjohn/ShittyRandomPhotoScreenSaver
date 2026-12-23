@@ -19,7 +19,7 @@ from rendering.gl_programs.extruded_spectrum_program import (
     EXTRUDED_MAX_DEPTH,
     EXTRUDED_MAX_TILT,
     EXTRUDED_MAX_TURN,
-    EXTRUDED_SHADOW_LOOKS,
+    EXTRUDED_SHADOW_LENGTHS,
     extruded_fit,
     extruded_fullscreen_fit,
     extruded_reach,
@@ -49,13 +49,13 @@ def extruded_quality(parameters) -> tuple[int, float]:
 
 
 def extruded_shadow(parameters) -> tuple[float, float]:
-    """The cast shadow's (length in bar heights as the view asks, strength): (0, 0) where none is drawn."""
+    """The cast shadow's (length in bar heights, below 0 on the near side of the row in the world, strength): (0, 0) where
+    none is drawn."""
     strength = max(0.0, min(1.0, float(parameter(parameters, "extruded_spectrum_shadow_strength"))))
     if not EXTRUDED_CAST_SHADOW_AVAILABLE or strength <= 0.0 or not bool(
             parameter(parameters, "extruded_spectrum_shadow_enabled")):
         return 0.0, 0.0
-    return extruded_shadow_length(EXTRUDED_SHADOW_LOOKS[str(parameter(parameters, "extruded_spectrum_shadow_reach"))],
-                                  EXTRUDED_MAX_TILT * float(parameter(parameters, "extruded_spectrum_tilt")),
+    return extruded_shadow_length(EXTRUDED_SHADOW_LENGTHS[str(parameter(parameters, "extruded_spectrum_shadow_reach"))],
                                   EXTRUDED_MAX_TURN * float(parameter(parameters, "extruded_spectrum_turn"))), strength
 
 

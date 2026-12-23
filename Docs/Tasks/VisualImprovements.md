@@ -122,10 +122,11 @@ order:
   ghost's shadow has 0.6 of a bar's strength; the shadow lies over the mirror image; preset 5, Long Shadows, is seen
   from behind with the shadow running toward the viewer. Only the test picture cut it: with Allow Overflow its target
   holds all of it up to the window's edge. Kept to the card it is shortened to what fits, and the row gives up 15 % of
-  its size at most (from behind it had shrunk to a strip). *Second look, 23 Dec* (the lead: its tip must be seen, its
-  edges soften with distance, an ordinary front view shows it plainly): its length now follows the view, so from behind
-  an ordinary bar's shadow ends inside the picture and from the front it comes out well above the bars; crisp at the
-  foot, blurred at the tip. Pictures: `extruded_spectrum/cast_shadow/20261223_second_look/`.
+  its size at most (from behind it had shrunk to a strip). *Turned round, 23 Dec* (operator: "the Extruded shadow should
+  be behind the bars not facing us/users"): it lies on the far side of the row from every view, in plain perspective and
+  shorter than the bars are high; going round, it draws in to nothing where the view looks along the row and grows out
+  on the other side. Preset 5 is seen from high up and a little from the side, with fewer bars and no mirror image. On a
+  nearly black wallpaper it hardly shows. Pictures: `extruded_spectrum/cast_shadow/20261223_far_side/`.
 
 Added by the lead on 22 Dec from the Visual Auditor's findings, low priority, after the boxes above:
 

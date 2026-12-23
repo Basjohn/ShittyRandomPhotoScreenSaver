@@ -39,12 +39,11 @@ def test_named_settings_reach_every_high_tuple_through_actual_capture_and_builde
     assert built['targets'][0].samples == actual[0]
     assert [p.name for p in built['passes'][:-1]] == program.declared_passes(actual)
     drawn = [p.name for p in built['passes'][:-1]]
-    floor = [name for name in ('reflection', 'shadow') if name in drawn] if actual[4] else []
-    assert drawn[:len(floor)] == floor      # with a cast shadow, what lies in and on the floor is drawn first ...
+    assert ('shadow' in drawn) == bool(actual[4]) and 'shadow' not in drawn[1:]    # the floor's shadow comes first ...
     for draw in built['passes'][:-1]:
         opaque = actual[1] == 'opaque'
         assert draw.depth_write == (draw.name == 'bars_opaque')
-        assert draw.depth_test == ('less' if opaque and draw.name not in floor else None)      # ... and needs no depth
+        assert draw.depth_test == ('less' if opaque and draw.name != 'shadow' else None)       # ... and needs no depth
 
 
 def _pairs(variants):

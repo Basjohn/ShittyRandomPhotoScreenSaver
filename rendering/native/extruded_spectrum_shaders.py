@@ -33,7 +33,7 @@ import re
 _VERSION = "#version 460 core\n"
 
 #: The passes a frame draws, by the native pass name: the pack's ``uPass`` (``QuickExtrudedSpectrumRenderer.render``'s
-#: ``draw(n)``), in the renderer's order of a frame without a shadow (``extruded_spectrum_program.pass_names``).
+#: ``draw(n)``), in the renderer's order of a frame (the cast shadow, one of the two bar passes, the reflection, the ghost).
 PASSES: dict[str, int] = {"shadow": 4, "bars_opaque": 0, "bars_translucent": 3, "reflection": 2, "ghost": 1}
 #: The program's block (``ExtrudedSpectrum``) and the core's members its native stages read in it.
 _BLOCK = "ExtrudedSpectrum"

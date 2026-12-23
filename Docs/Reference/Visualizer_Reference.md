@@ -1048,27 +1048,27 @@ GLSL and CPU mirrors in `rendering/gl_programs/extruded_spectrum_program.py`).
   multiplies that combined surface alpha. Spectral Edges supplies its own opaque spectral edge colour; Bar Colours uses
   the authored edge RGBA. Fully opaque bodies use depth writes; translucent bodies use the same ordered visible-face
   path without depth writes. Ghost and floor-reflection opacity remain independent authored axes.
-- **Cast shadow** (optional; operator 2026-12-22: "flat coming out from the extruded shape |___ ... 90degrees"): it lies
-  on the floor the bars stand on. Every bar has its own strip of it, as wide as the bar, from the bar's foot straight
-  back, and longer the higher the bar stands at that moment. Shadow Reach says how long it *looks*, in bar heights, from
-  the front and from behind (`EXTRUDED_SHADOW_LOOKS`: Nearby 1.6 and 0.6, Distant 2.2 and 0.95); the light stands as low
-  as the view asks for that (`extruded_shadow_length`, with the camera's perspective in it). So from the front it comes
-  out above the bars that hide its foot, and from behind an ordinary bar's shadow ends inside the picture and only a
-  loud one's runs on: a second spectrum moving on the floor. (With one length for all views, until 23 Dec, it hid behind
-  the bars from the front and ran out of the window from behind.) It belongs to the bars, not to the widgets' shadow
-  direction, so turning the scene right round brings it to the viewer's side; there, with Allow Overflow on, the row
-  stands higher in its field to make room (`EXTRUDED_SHADOW_LIFT`). Its sides soften by how high the part of the bar is
-  that throws them, so the edge is sharp at the foot, blurred at the far end, and the slits of light between the bars
-  close on the way. Seen level the floor has no height on screen and neither has the shadow. A ghost is see-through, so
-  past its bar's own shadow it casts a fainter one (`EXTRUDED_SHADOW_GHOST` of a bar's, times the ghost's alpha), as
-  long as its peak is high. With a shadow the mirror image is drawn first, then the shadow over it, then what stands on
-  the floor, so on a glossy floor it shows from behind too; none of these needs depth. Bars that do not show cast none.
-  `extruded_shadow_corners` is its one shape for the target's reach, the Edit frame and, with Allow Overflow off, the
-  fit. There the row gives up 15 % of its size at most for the shadow's room and a longer shadow is shortened to it
-  (`extruded_shadow_kept`), so the card's edge never cuts one. Long Shadows (Preset 5) shows it off, seen from behind
-  with the shadow running toward the viewer; the other presets keep the option off. Cost beside the same frame without
-  it: 0.01 ms at 1080p and 0.05 ms at 4K (RTX 4090 idling at 400-500 MHz; taken 22 Dec, before its length followed the
-  view, and not taken again). The swept screen-space casts before it were rejected (R-125 to R-128).
+- **Cast shadow** (optional; operator 2026-12-22: "flat coming out from the extruded shape |___ ... 90degrees", and
+  2026-12-23: "behind the bars not facing us"): it lies on the floor the bars stand on, always on the far side of the
+  row from the viewer. Every bar has its own strip of it, as wide as the bar, from the bar's foot straight away, and
+  longer the higher the bar stands at that moment. The light stands on the viewer's side, so when the view goes round to
+  the other side of the row the shadow lies on the other side too (`extruded_shadow_length`, below 0 on the world's near
+  side). It never flips: as the view comes to look along the row it draws in to nothing, then grows out again. Shadow
+  Reach is its length in bar heights (`EXTRUDED_SHADOW_LENGTHS`: Nearby 0.5, Distant 0.95), the same from every height
+  of the view, in the camera's own perspective. So from a low view in front the bars hide it but for what shows between
+  and beside them, it never stands over the picture above the bars, and the higher the view the more of it is seen
+  behind them. Its sides soften by how high the part of the bar is that throws them, so the edge is sharp at the foot
+  and blurred at the far end. A ghost is see-through, so past its bar's own shadow it casts a fainter one
+  (`EXTRUDED_SHADOW_GHOST` of a bar's, times the ghost's alpha), as long as its peak is high. It is drawn first, under
+  everything that stands on the floor, and never meets the mirror image, which comes toward the viewer. Bars that do not
+  show cast none. `extruded_shadow_corners` is its one shape for the target's reach, the Edit frame and, with Allow
+  Overflow off, the fit. There the row gives up 15 % of its size at most for the shadow's room and a longer shadow is
+  shortened to it (`extruded_shadow_kept`), so the card's edge never cuts one. Long Shadows (Preset 5) shows it off,
+  seen from high up and a little from the side; the other presets keep the option off. On a wallpaper that is nearly
+  black behind the bars there is no light for it to take, and it hardly shows. Cost beside the same frame without it:
+  0.01 ms at 1080p and 0.05 ms at 4K (RTX 4090 idling at 400-500 MHz; taken 22 Dec of the first version, up to five
+  times as long, and not taken again). The swept screen-space casts before it were rejected (R-125 to R-128); so were a
+  shadow running toward the viewer and one stretched to stand out over the bars from the front (both 23 Dec).
 - **Mirror Faces** (0 by default) gives the faces, never the edge lines, a polished mirror surface reflecting the
   wallpaper; procedural brushed/hash grain is intentionally absent because it produced visible vertical ribbing across
   bright reflected faces. An invented studio environment reads as washout/sheen and is not the product contract. The
