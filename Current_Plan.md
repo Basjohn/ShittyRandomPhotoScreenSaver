@@ -142,9 +142,11 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     the Visualizers' ring and Python's wake-up, each with a fresh builder. [FFmpeg leaves all
     products](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md#ffmpeg-leaves-srpss) after
     that.
-  - *Visual and general:* Extruded Bubble's ice ([design](Docs/Tasks/Design/N6_8_Frost.md)) and what the operator's
-    live test of Concrete Rain asks for; then the ice's sheet, chunks and preset by a successor; Smoke Signals' new
-    design, only once the ice is completely finished; Concrete Rain's
+  - *Visual and general:* Extruded Bubble's ice ([design](Docs/Tasks/Design/N6_8_Frost.md); the film is being closed)
+    and what the operator's live test of Concrete Rain asks for; then, by a successor, [standing ice crystals as
+    geometry](Docs/Tasks/Design/N6_8_Crystals.md) (operator, 23 Dec: "a bit low fidelity on the bubbles", "You don't
+    think work on the primitive is needed?"), then the ice's sheet, chunks and preset; Smoke Signals' new design, only
+    once the ice is completely finished; Concrete Rain's
     [6e](Docs/Tasks/Design/Concrete_Rain_Handover.md#6e-step-by-step); then shaders that prepare themselves
     ([QoL](Docs/Tasks/QoL.md)).
 
