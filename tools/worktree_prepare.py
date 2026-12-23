@@ -14,9 +14,9 @@ failed with "recording not found", over and over (operator, 30 Nov). This gives 
   committed manifest, ``tools/recording_corpus.py``) is linked only after its SHA-256 matches; a missing or changed
   one is reported as a hard stop and not linked. Hard links are convenience, not protection (a write through one
   changes the main file): the protected master is never linked, never read and never touched here;
-* ``release/native_module``: the main checkout's GitHub-built module, copied only while the worktree's ``native/core``
-  tree is the one it was built from (``link_native_module``), else refused with the GitHub build of the worktree's own
-  commit named as the way (the lead runs builds; no local build);
+* ``release/native_module``: the main checkout's GitHub-built module, copied only while what the worktree's
+  ``native/core`` would build is what it was built from (``link_native_module``), else refused with the GitHub build of
+  the worktree's own commit named as the way (the lead runs builds; no local build);
 * the resource packs, built by ``tools/regen_qrc.py`` (skipped while they are current).
 
 ``--install-hook`` writes the clone's ``post-checkout`` hook (``.git/hooks``, shared by every worktree), which runs this
@@ -29,6 +29,7 @@ never fails a checkout. With no argument it prepares this checkout; ``--all`` pr
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import shutil
@@ -149,7 +150,11 @@ def link_recordings(root: Path, main: Path) -> str:
 
 
 def _native_tree(repo: Path, commit: str = "HEAD") -> str:
-    return _git(repo, "rev-parse", f"{commit}:{NATIVE_TREE}")
+    """What of ``native/core`` a module is made from, as one number: every file but its pages and the checks that only run
+    the finished module (23 Dec: a line changed in ``shadow_map_check.py`` refused every new worktree its module)."""
+    made = [line for line in _git(repo, "ls-tree", "-r", commit, "--", NATIVE_TREE).splitlines()
+            if not line.endswith(("_check.py", ".md"))]
+    return hashlib.sha256("\n".join(made).encode("utf-8")).hexdigest()
 
 
 def _built_tree(main: Path) -> str:
