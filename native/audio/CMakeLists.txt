@@ -3,7 +3,7 @@
 # with its tests, which run the very same object files.
 # Design: Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md.
 cmake_minimum_required(VERSION 3.26)
-project(srpss_audio_core VERSION 0.3.0 LANGUAGES C CXX)
+project(srpss_audio_core VERSION 0.4.0 LANGUAGES C CXX)
 
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
     message(FATAL_ERROR "The audio core is built for x86-64 only")
@@ -11,6 +11,7 @@ endif()
 
 set(SRPSS_AUDIO_LIBRARIES "" CACHE PATH "The folder libraries.py has filled")
 option(SRPSS_AUDIO_MEMORY_CHECKED "Tests only, stopping at the first bad memory access (gcc)" OFF)
+option(SRPSS_AUDIO_NULL_SINK "The null-sink program as well. For the workflow on GitHub's own Linux machines only" OFF)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -73,6 +74,8 @@ add_library(srpss_audio OBJECT
     src/containers/open.cpp
     src/containers/pcm_file.cpp
     src/containers/wavpack_file.cpp
+    src/device/choose.cpp
+    src/device/device_output.cpp
     src/engine/deck.cpp
     src/engine/engine.cpp
     src/engine/memory_output.cpp
@@ -95,7 +98,12 @@ endif()
 
 if(NOT SRPSS_AUDIO_MEMORY_CHECKED)
     find_package(Python 3.10 REQUIRED COMPONENTS Interpreter Development.SABIModule)
-    Python_add_library(_srpss_audio_core MODULE USE_SABI 3.10 WITH_SOABI src/module.cpp src/python_engine.cpp)
+    # What touches a device is in the module only: the tests have no way to one.
+    set(_devices src/device/pulse.cpp)
+    if(WIN32)
+        set(_devices src/device/wasapi.cpp)
+    endif()
+    Python_add_library(_srpss_audio_core MODULE USE_SABI 3.10 WITH_SOABI src/module.cpp src/python_engine.cpp ${_devices})
     target_compile_definitions(_srpss_audio_core PRIVATE SRPSS_AUDIO_CORE_VERSION="${PROJECT_VERSION}")
     target_compile_options(_srpss_audio_core PRIVATE ${_options})
     target_link_libraries(_srpss_audio_core PRIVATE srpss_audio)
@@ -103,6 +111,8 @@ if(NOT SRPSS_AUDIO_MEMORY_CHECKED)
         # The symbols of the code compiled in stay inside: the process may hold other copies of the same libraries.
         target_link_options(_srpss_audio_core PRIVATE -Wl,--exclude-libs,ALL)
         target_link_libraries(_srpss_audio_core PRIVATE ${CMAKE_DL_LIBS})
+    else()
+        target_link_libraries(_srpss_audio_core PRIVATE avrt ole32)
     endif()
 endif()
 
@@ -129,19 +139,38 @@ srpss_library(vorbisfile vorbisfile)
 add_executable(srpss_audio_tests
     tests/aac_test.cpp
     tests/alac_test.cpp
+    tests/device_test.cpp
     tests/engine_test.cpp
     tests/file_test.cpp
     tests/flac_test.cpp
     tests/harness.cpp
+    tests/main.cpp
     tests/mp3_test.cpp
+    tests/null_sink/guard_test.cpp
     tests/opus_test.cpp
     tests/pcm_test.cpp
+    tests/pretended.cpp
     tests/sound_test.cpp
     tests/unpack.cpp
     tests/vorbis_test.cpp
     tests/wavpack_test.cpp)
 target_compile_options(srpss_audio_tests PRIVATE ${_options})
 target_link_libraries(srpss_audio_tests PRIVATE srpss_audio alac lame mpg123 vorbisenc vorbisfile vorbis)
+
+# The whole player on a sound server that leads nowhere. It refuses to run anywhere but on GitHub's own Linux machines
+# (tests/null_sink/guard.h), and here it is not even built anywhere else.
+if(SRPSS_AUDIO_NULL_SINK)
+    if(NOT "$ENV{GITHUB_ACTIONS}" STREQUAL "true" OR NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        message(FATAL_ERROR "The null-sink program is built by the workflow only")
+    endif()
+    add_executable(srpss_audio_null_sink
+        src/device/pulse.cpp
+        tests/harness.cpp
+        tests/null_sink/main.cpp
+        tests/unpack.cpp)
+    target_compile_options(srpss_audio_null_sink PRIVATE ${_options})
+    target_link_libraries(srpss_audio_null_sink PRIVATE srpss_audio pulse-simple pulse ${CMAKE_DL_LIBS})
+endif()
 
 # Opus' own conformance tool, for the second judge (judge.py).
 add_executable(opus_compare "${SRPSS_AUDIO_LIBRARIES}/src/opus/src/opus_compare.c")

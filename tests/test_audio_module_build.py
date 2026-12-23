@@ -26,6 +26,7 @@ WORKFLOW = ROOT / ".github" / "workflows" / remote.AUDIO_WORKFLOW_FILE
 #: The runner's other reports, all well.
 PROOFS = {"tests": {"ok": True, "tests": {"plays": {"ok": True}, "ends": {"ok": True}}},
           "judge": {"ok": True, "files": {"song.m4a": {"agrees": True}}},
+          "null_sink": {"ok": True, "tests": {"plays": {"ok": True}}},
           "tests_checked": {"ok": True, "tests": {"plays": {"ok": True}}},
           "controls": {"ok": True, "controls": {"without the code": {"caught": True}}}}
 
@@ -111,8 +112,8 @@ def test_a_failed_check_or_a_check_of_another_file_is_refused(built):
 
 
 def test_a_build_whose_tests_judge_or_controls_did_not_all_pass_is_refused(built):
-    for kind, part, field in (("tests", "tests", "ok"), ("judge", "files", "agrees"), ("tests_checked", "tests", "ok"),
-                              ("controls", "controls", "caught")):
+    for kind, part, field in (("tests", "tests", "ok"), ("judge", "files", "agrees"), ("null_sink", "tests", "ok"),
+                              ("tests_checked", "tests", "ok"), ("controls", "controls", "caught")):
         good = PROOFS[kind]
         for bad in ({**good, "ok": False}, {**good, part: {}}, {**good, part: {**good[part], "one more": {field: False}}},
                     {"ok": True}):
@@ -143,6 +144,11 @@ def test_every_control_names_code_that_is_there_and_a_test_that_exists():
 
 #: The systems' and the compilers' own headers. Every other one is a library's and stays in the folder of its codec.
 SYSTEM_HEADERS = {"windows.h", "fcntl.h", "sys/stat.h", "unistd.h", "dlfcn.h", "Python.h", "emmintrin.h"}
+#: What reaches a sound device, each in the one file that may.
+DEVICE_HEADERS = {
+    "device/wasapi.cpp": {"mmreg.h", "objbase.h", "propidl.h", "audioclient.h", "avrt.h", "mmdeviceapi.h", "propsys.h"},
+    "device/pulse.cpp": {"pthread.h", "sched.h", "sys/time.h", "pulse/pulseaudio.h"},
+}
 LIBRARY_HEADERS = {"flac": "FLAC/", "mp3": "minimp3", "opus": "opus", "vorbis": "vorbis/", "wavpack": "wavpack"}
 
 
@@ -154,8 +160,9 @@ def _strays(sources: Path) -> list[str]:
             continue
         parts = path.relative_to(sources).parts
         own = LIBRARY_HEADERS.get(parts[1]) if parts[0] == "codecs" and len(parts) > 2 else None
+        known = SYSTEM_HEADERS | DEVICE_HEADERS.get("/".join(parts), set())
         for name in re.findall(r"^\s*#\s*include\s*<([^>]+\.h)>", path.read_text(encoding="utf-8"), re.MULTILINE):
-            if name not in SYSTEM_HEADERS and not (own and name.startswith(own)):
+            if name not in known and not (own and name.startswith(own)):
                 found.append(f"{'/'.join(parts)}: {name}")
     return found
 
@@ -163,7 +170,8 @@ def _strays(sources: Path) -> list[str]:
 def test_no_library_is_seen_outside_the_folder_of_its_codec(tmp_path):
     assert _strays(ROOT / "native" / "audio" / "src") == []
     for place, header in (("engine/deck.cpp", "FLAC/stream_decoder.h"), ("codecs/codec.h", "opus.h"),
-                          ("codecs/mp3/mp3_codec.cpp", "mpg123.h"), ("containers/ogg_file.cpp", "ogg/ogg.h")):
+                          ("codecs/mp3/mp3_codec.cpp", "mpg123.h"), ("containers/ogg_file.cpp", "ogg/ogg.h"),
+                          ("device/device_output.cpp", "audioclient.h"), ("engine/engine.cpp", "pulse/pulseaudio.h")):
         source = tmp_path / place
         source.parent.mkdir(parents=True, exist_ok=True)
         source.write_text(f"#include <vector>\n#include <{header}>\n", encoding="utf-8")

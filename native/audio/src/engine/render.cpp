@@ -35,18 +35,28 @@ void Render::clear()
     playing_ = coming_ = nullptr;
     fade_ = {};
     position_.store(0);
-    clock_.write({ stream_, format_.rate, 0, 0, 0, {} });
+    told_ = {};
+    told_.stream = stream_;
+    told_.rate = format_.rate;
+    clock_.write(told_);
 }
 
 void Render::start(const Format &given, uint32_t stream)
 {
     format_ = given;
     stream_ = stream;
-    work_.assign(size_t(kMost) * given.channels, 0.0);
-    dithered_.assign(kMost, 0);
-    bytes_.assign(size_t(kMost) * given.frameBytes(), 0);
-    delivered_ = stood_ = 0;
-    standing_ = true;
+    most_ = output_.most();
+    held_ = output_.held();
+    work_.assign(size_t(most_) * given.channels, 0.0);
+    dithered_.assign(most_, 0);
+    bytes_.assign(size_t(most_) * given.frameBytes(), 0);
+    delivered_ = stood_ = owed_ = 0;
+    standing_ = resumes_ = true;
+    drained_.store(true);
+    // Nothing of this stream has been heard: it stands where the sound will go on.
+    const int64_t position = position_.load();
+    told_ = { stream, given.rate, 0.0, position, 0, position, position, fade_ };
+    clock_.write(told_);
     level_.rate(given.rate);
     idle_.store(false);
     asked_.fetch_add(1);
@@ -66,8 +76,12 @@ void Render::run()
 {
     watch::onRenderThread = true;
     for (uint32_t heard = bell_.now();; heard = bell_.wait(heard)) {
-        while (streaming_.load() && !quit_.load())
-            period();
+        if (streaming_.load() && !quit_.load()) {
+            output_.enter();
+            while (streaming_.load() && !quit_.load())
+                period();
+            output_.leave();
+        }
         if (quit_.load())
             break;
     }
@@ -116,20 +130,48 @@ void Render::aim(double level, int64_t position)
     fade_ = { from, level, position, int64_t(std::lround(std::abs(level - from) * full)) };
 }
 
+void Render::park(uint32_t asked)
+{
+    still_.store(true);
+    drained_.store(true);
+    answered_.store(asked);
+    streaming_.store(false);
+    control_.ring();
+}
+
+// The output takes no more. What it held was never heard: the clock stands at the last frame that was.
+void Render::breakOff()
+{
+    const int64_t position = position_.load();
+    if (!standing_ || owed_ > 0) {
+        const Moment heard = output_.heard(delivered_);
+        const int64_t last = told_.frame + heard.frame - toldAt_, most = std::min(told_.until, position);
+        told_.until = std::clamp(last, std::min(told_.since, most), most);
+    }
+    told_.pace = 0.0;
+    told_.frame = told_.until;
+    clock_.write(told_);
+    fade_ = { 0.0, 0.0, position, 0 };
+    standing_ = true;
+}
+
 void Render::period()
 {
     const uint32_t asked = asked_.load();
-    if (want_.load() == Want::Halt && standing_) {
-        still_.store(true);
-        answered_.store(asked);
-        streaming_.store(false);
-        control_.ring();
+    if (want_.load() == Want::Halt && standing_ && owed_ == 0) {
+        park(asked);
         return;
     }
     answered_.store(asked);
-    const uint32_t count = std::min(output_.wait(), kMost);
-    if (count == 0)
+    const uint32_t wanted = output_.wait();
+    if (wanted == 0)
         return;
+    if (wanted == Output::kOver) {
+        breakOff();
+        park(asked);
+        return;
+    }
+    const uint32_t count = std::min(wanted, most_);
     periods_.fetch_add(1, std::memory_order_relaxed);
 
     const int64_t first = position_.load();
@@ -137,9 +179,9 @@ void Render::period()
     claim(position);
     aim(want_.load() == Want::Play ? 1.0 : 0.0, position);
 
-    const double volume = volume_.load();
+    const double loudest = output_.loudest(), volume = volume_.load() * loudest;
     if (standing_)
-        level_.jump(volume); // nobody hears it
+        level_.jump(loudest < 1.0 ? 0.0 : volume); // nobody hears it. Where care is asked for, it always starts from silence
     uint32_t done = 0;
     bool late = false, pure = true;
     while (done < count) {
@@ -191,13 +233,22 @@ void Render::period()
               work_.begin() + ptrdiff_t(size_t(count) * format_.channels), 0.0);
     std::fill(dithered_.begin() + ptrdiff_t(done), dithered_.begin() + ptrdiff_t(count), uint8_t(0));
     convert(count);
-    if (done > 0)
+    if (done > 0) {
         pure_.store(pure);
-
-    clock_.write({ stream_, format_.rate, first, output_.heardAt(delivered_), stop(coming_ ? coming_ : playing_), fade_ });
+        const Moment heard = output_.heard(delivered_);
+        told_ = { stream_, format_.rate, heard.pace, first + heard.frame - delivered_, heard.time, resumes_ ? first : told_.since,
+                  stop(coming_ ? coming_ : playing_), fade_ };
+        toldAt_ = heard.frame;
+    } else {
+        told_.until = position; // it stands, and the end of it may still be on its way to the ear
+    }
+    clock_.write(told_);
+    resumes_ = done < count;
+    owed_ = std::max<int64_t>((done > 0 ? held_ : owed_) - (count - done), 0);
     delivered_ += count;
     position_.store(position);
     still_.store(standing_);
+    drained_.store(standing_ && owed_ == 0);
     stood_ = standing_ ? stood_ + count - done : 0;
     if (const bool idle = stood_ >= kIdleSeconds * format_.rate; idle != idle_.load()) {
         idle_.store(idle);

@@ -120,7 +120,21 @@ def shared(core, folder: Path) -> bool:
     return (len(heard) == 48000 and all(abs(value - 0.25) < 1e-6 for value in heard[2000:])
             and (half["volume"], half["muted"], half["pure"], half["output"]["rate"]) == (0.5, False, False, 48000)
             and (place, track, frame, rate) == (0, 5, 0, 44100)
-            and not any(silent) and (muted["volume"], muted["muted"]) == (0.5, True) and muted["breaches"] == 0)
+            and not any(silent) and (muted["volume"], muted["muted"]) == (0.5, True) and muted["breaches"] == 0
+            and half["clock"]["pace"] == 48000.0 and half["clock"]["since"] == 0
+            and half["device"] == dict(id="", name="", alone=False, ready=False, trouble="", gaps=0, delay=0, all=[]))
+
+
+def nowhere_else(core) -> bool:
+    """In memory there is no device to choose."""
+    engine = core.module.Engine()
+    try:
+        engine.command(1, "output", device="any", alone=True)
+        engine.advance(480)
+        answer = engine.state()["results"][-1]
+    finally:
+        engine.close()
+    return (answer["kind"], answer["of"]) == ("refused", 1)
 
 
 def check(module_dir: Path, folder: Path) -> dict:
@@ -154,6 +168,7 @@ def check(module_dir: Path, folder: Path) -> dict:
     checks.update(play(core, folder))
     checks["a damaged place is told"] = gaps(core, folder)
     checks["another rate, half as loud, then mute"] = shared(core, folder)
+    checks["in memory there is no device to choose"] = nowhere_else(core)
     report["runtime_info"] = dict(core.info)
     report["module_sha256"] = hashlib.sha256(file.read_bytes()).hexdigest()
     report["ok"] = all(checks.values())

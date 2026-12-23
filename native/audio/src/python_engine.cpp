@@ -7,6 +7,7 @@
 #include <new>
 #include <string>
 
+#include "device/device_output.h"
 #include "engine/engine.h"
 #include "io/reader.h"
 
@@ -14,12 +15,17 @@ namespace srpss_audio {
 
 namespace {
 
-// The one output there is so far keeps the sound in memory. One that opens a device will need its caller's consent.
+// Without a consent the sound stays in memory. Nothing but a consent leads to a device.
 struct Player {
-    explicit Player(const Format &fixed) : output(fixed) { }
+    explicit Player(const Format &fixed) : memory(new MemoryOutput(fixed)), output(memory) { }
+    Player(std::unique_ptr<Devices> devices, Consent consent)
+        : output(std::make_unique<DeviceOutput>(std::move(devices), std::move(consent)))
+    {
+    }
 
-    MemoryOutput output;
-    Engine engine { output };
+    MemoryOutput *const memory = nullptr;
+    const std::unique_ptr<Output> output;
+    Engine engine { *output };
 };
 
 struct EngineObject {
@@ -100,25 +106,36 @@ PyObject *segmentOf(const Segment &segment)
 
 PyObject *clockOf(const Clock &clock)
 {
-    return Py_BuildValue("{s:I,s:I,s:L,s:L,s:L,s:(ddLL)}", "stream", clock.stream, "rate", clock.rate, "frame",
-                         static_cast<long long>(clock.frame), "heard", static_cast<long long>(clock.heard), "until",
-                         static_cast<long long>(clock.until), "fade", clock.fade.from, clock.fade.to,
-                         static_cast<long long>(clock.fade.begins), static_cast<long long>(clock.fade.frames));
+    return Py_BuildValue("{s:I,s:I,s:d,s:L,s:L,s:L,s:L,s:(ddLL)}", "stream", clock.stream, "rate", clock.rate, "pace", clock.pace,
+                         "frame", static_cast<long long>(clock.frame), "heard", static_cast<long long>(clock.heard), "since",
+                         static_cast<long long>(clock.since), "until", static_cast<long long>(clock.until), "fade",
+                         clock.fade.from, clock.fade.to, static_cast<long long>(clock.fade.begins),
+                         static_cast<long long>(clock.fade.frames));
+}
+
+PyObject *endpointOf(const Endpoint &endpoint) { return Py_BuildValue("(ss)", endpoint.id.c_str(), endpoint.name.c_str()); }
+
+PyObject *deviceOf(const OutputState &output)
+{
+    return Py_BuildValue("{s:s,s:s,s:N,s:N,s:s,s:K,s:L,s:N}", "id", output.device.c_str(), "name", output.name.c_str(), "alone",
+                         flag(output.alone), "ready", flag(output.ready), "trouble", output.trouble.text.c_str(), "gaps",
+                         static_cast<unsigned long long>(output.gaps), "delay", static_cast<long long>(output.delay), "all",
+                         listOf(output.devices, endpointOf));
 }
 
 PyObject *command(PyObject *self, PyObject *args, PyObject *names)
 {
-    static const char *known[] = { "number", "kind", "track", "frame", "path", "level", "on", nullptr };
+    static const char *known[] = { "number", "kind", "track", "frame", "path", "level", "on", "device", "alone", nullptr };
     unsigned long long number = 0, track = 0;
     long long frame = 0;
-    const char *kind = nullptr;
+    const char *kind = nullptr, *device = "";
     PyObject *path = nullptr;
     double level = -1.0; // refused, so that it cannot be forgotten
-    int on = 0;
-    if (!PyArg_ParseTupleAndKeywords(args, names, "Ks|KLOdp:command", const_cast<char **>(known), &number, &kind, &track, &frame,
-                                     &path, &level, &on))
+    int on = 0, alone = 0;
+    if (!PyArg_ParseTupleAndKeywords(args, names, "Ks|KLOdpsp:command", const_cast<char **>(known), &number, &kind, &track,
+                                     &frame, &path, &level, &on, &device, &alone))
         return nullptr;
-    static constexpr const char *kKinds[] = { "track", "play", "pause", "seek", "stop", "volume", "mute" };
+    static constexpr const char *kKinds[] = { "track", "play", "pause", "seek", "stop", "volume", "mute", "output" };
     size_t which = 0;
     while (which < std::size(kKinds) && std::string(kKinds[which]) != kind)
         ++which;
@@ -126,7 +143,7 @@ PyObject *command(PyObject *self, PyObject *args, PyObject *names)
         PyErr_Format(PyExc_ValueError, "there is no command %s", kind);
         return nullptr;
     }
-    Command order { number, Command::Kind(which), track, frame, nullptr, level, on != 0 };
+    Command order { number, Command::Kind(which), track, frame, nullptr, level, on != 0, { device, alone != 0 } };
     if (order.kind == Command::Kind::Track) {
         PyObject *bytes = nullptr; // the name as the system has it, so that every file can be named
         if (!path || !PyUnicode_FSConverter(path, &bytes)) {
@@ -150,9 +167,10 @@ PyObject *state(PyObject *self, PyObject *)
         static constexpr const char *kPhases[] = { "empty", "opening", "playing", "paused", "ended" };
         const State now = player.engine.state();
         return Py_BuildValue(
-            "{s:s,s:K,s:N,s:L,s:N,s:N,s:d,s:N,s:N,s:N,s:N,s:N,s:N,s:K,s:K,s:K,s:K,s:K,s:K}", "phase",
+            "{s:s,s:K,s:N,s:L,s:N,s:N,s:N,s:d,s:N,s:N,s:N,s:N,s:N,s:N,s:K,s:K,s:K,s:K,s:K,s:K}", "phase",
             kPhases[size_t(now.phase)], "track", static_cast<unsigned long long>(now.track), "format", formatOf(now.format),
-            "frames", static_cast<long long>(now.frames), "open", flag(now.open), "output", formatOf(now.given), "volume",
+            "frames", static_cast<long long>(now.frames), "open", flag(now.open), "output", formatOf(now.given),
+            "device", deviceOf(now.output), "volume",
             now.volume, "muted", flag(now.muted), "pure", flag(now.pure), "clock", clockOf(now.clock), "segments",
             listOf(now.segments, segmentOf), "results", listOf(now.results, resultOf), "gaps", listOf(now.gaps, gapOf),
             "stalls", static_cast<unsigned long long>(now.stalls), "stalled", static_cast<unsigned long long>(now.stalled), "late",
@@ -166,18 +184,23 @@ PyObject *advance(PyObject *self, PyObject *args)
     long long frames = 0;
     if (!PyArg_ParseTuple(args, "L:advance", &frames))
         return nullptr;
-    return with(self, [frames](Player &player) {
+    return with(self, [frames](Player &player) -> PyObject * {
+        if (!player.memory) {
+            PyErr_SetString(PyExc_RuntimeError, "a device has a clock of its own");
+            return nullptr;
+        }
+        MemoryOutput &output = *player.memory;
         std::vector<uint8_t> sound;
         {
             const Unlocked unlocked;
             player.engine.settle();
             for (int64_t left = frames; left > 0;) {
-                const auto step = uint32_t(std::min<int64_t>(left, player.output.running() ? player.output.period() : 1u << 30));
-                player.output.advance(step);
+                const auto step = uint32_t(std::min<int64_t>(left, output.running() ? output.period() : 1u << 30));
+                output.advance(step);
                 player.engine.settle();
                 left -= step;
             }
-            sound = player.output.taken();
+            sound = output.taken();
         }
         return PyBytes_FromStringAndSize(reinterpret_cast<const char *>(sound.data()), Py_ssize_t(sound.size()));
     });
@@ -194,11 +217,43 @@ PyObject *close(PyObject *self, PyObject *)
     Py_RETURN_NONE;
 }
 
+// False: Python has the error.
+bool consentOf(PyObject *record, Consent &consent)
+{
+    static const char *known[] = { "what", "most", "seconds", "alone", nullptr };
+    const char *what = nullptr;
+    unsigned int seconds = 0;
+    int alone = 0;
+    PyObject *nothing = PyDict_Check(record) ? PyTuple_New(0) : nullptr;
+    if (!nothing) {
+        if (!PyErr_Occurred())
+            PyErr_SetString(PyExc_TypeError, "a consent is a dict");
+        return false;
+    }
+    const int read = PyArg_ParseTupleAndKeywords(nothing, record, "sdI|p:consent", const_cast<char **>(known), &what,
+                                                 &consent.most, &seconds, &alone);
+    Py_DECREF(nothing);
+    if (!read)
+        return false;
+    consent.what = what;
+    consent.seconds = seconds;
+    consent.alone = alone != 0;
+    if (const Reason reason = refusal(consent); reason.failed()) {
+        PyErr_SetString(PyExc_ValueError, reason.text.c_str());
+        return false;
+    }
+    return true;
+}
+
 PyObject *create(PyTypeObject *type, PyObject *args, PyObject *names)
 {
-    static const char *known[] = { "rate", "channels", nullptr };
+    static const char *known[] = { "rate", "channels", "consent", nullptr };
     unsigned int rate = 0, channels = 2;
-    if (!PyArg_ParseTupleAndKeywords(args, names, "|II:Engine", const_cast<char **>(known), &rate, &channels))
+    PyObject *record = Py_None;
+    if (!PyArg_ParseTupleAndKeywords(args, names, "|IIO:Engine", const_cast<char **>(known), &rate, &channels, &record))
+        return nullptr;
+    Consent consent;
+    if (record != Py_None && !consentOf(record, consent))
         return nullptr;
     Format fixed;
     if (rate != 0) {
@@ -214,7 +269,14 @@ PyObject *create(PyTypeObject *type, PyObject *args, PyObject *names)
         return nullptr;
     auto *player = new (&reinterpret_cast<EngineObject *>(self)->player) std::shared_ptr<Player>();
     try {
-        *player = std::make_shared<Player>(fixed);
+        if (record == Py_None) {
+            *player = std::make_shared<Player>(fixed);
+        } else if (auto devices = systemDevices()) {
+            *player = std::make_shared<Player>(std::move(devices), std::move(consent));
+        } else {
+            PyErr_SetString(PyExc_RuntimeError, "this system gives no way to its sound devices");
+            Py_CLEAR(self);
+        }
     } catch (const std::exception &error) {
         PyErr_SetString(PyExc_RuntimeError, error.what());
         Py_CLEAR(self);
@@ -233,9 +295,9 @@ void destroy(PyObject *self)
 
 PyMethodDef methods[] = {
     { "command", reinterpret_cast<PyCFunction>(reinterpret_cast<void (*)()>(command)), METH_VARARGS | METH_KEYWORDS,
-      "command(number, kind, track=0, frame=0, path=None, level=-1, on=False): track, play, pause, seek, stop, volume (level,\n"
-      "0 to 1, what every number is multiplied by) or mute (on). The number only rises; the answer comes with the state's\n"
-      "results." },
+      "command(number, kind, track=0, frame=0, path=None, level=-1, on=False, device='', alone=False): track, play, pause,\n"
+      "seek, stop, volume (level, 0 to 1, what every number is multiplied by), mute (on) or output (device, '' for wherever\n"
+      "the system plays, and whether it is ours alone). The number only rises; the answer comes with the state's results." },
     { "state", state, METH_NOARGS, "state() -> dict: everything about the engine at this moment." },
     { "advance", advance, METH_VARARGS,
       "advance(frames) -> bytes: lets that much time pass and gives the sound played meanwhile, in the output's format." },
@@ -245,9 +307,12 @@ PyMethodDef methods[] = {
 
 PyType_Slot slots[] = {
     { Py_tp_doc, const_cast<char *>(
-        "Engine(rate=0, channels=2): the player's engine, playing into memory. It opens no device. With a rate the output is\n"
-        "like a shared device: 32 bit floats at that rate, for that many channels, whatever a track has. Without one it takes\n"
-        "every track as it is.") },
+        "Engine(rate=0, channels=2, consent=None): the player's engine, playing into memory. It opens no device. With a rate\n"
+        "the output is like a shared device: 32 bit floats at that rate, for that many channels, whatever a track has. Without\n"
+        "one it takes every track as it is.\n\n"
+        "With a consent, somebody's agreement to this one run, it plays on the system's devices: dict(what=, most=, seconds=,\n"
+        "alone=False), what is to be heard, how loud at most (dB of full scale, -40 or less), for how long, and whether a\n"
+        "device may be taken from every other program.") },
     { Py_tp_new, reinterpret_cast<void *>(create) },
     { Py_tp_dealloc, reinterpret_cast<void *>(destroy) },
     { Py_tp_methods, methods },

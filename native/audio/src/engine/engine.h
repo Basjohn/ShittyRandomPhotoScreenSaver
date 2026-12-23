@@ -16,7 +16,7 @@ namespace srpss_audio {
 
 // One wish of the user. The number only rises: a late or repeated command is recognised and refused.
 struct Command {
-    enum class Kind : uint8_t { Track, Play, Pause, Seek, Stop, Volume, Mute };
+    enum class Kind : uint8_t { Track, Play, Pause, Seek, Stop, Volume, Mute, Output };
 
     uint64_t number = 0;
     Kind kind = Kind::Play;
@@ -25,6 +25,7 @@ struct Command {
     Opener opener;      // Track
     double level = 1.0; // Volume: what every number is multiplied by, 0 to 1
     bool on = false;    // Mute
+    Route route;        // Output: where the sound goes from now on
 };
 
 // What must not be lost: every command's answer and every track's end. `serial` rises by one from result to result.
@@ -46,7 +47,8 @@ struct State {
     Format format;       // of the track
     int64_t frames = -1; // its length, -1: unknown until its end
     bool open = false;   // the output is in use
-    Format given;        // the output's format
+    Format given;        // the output's format, or the last one it had. Where it is not the track's, the sound is converted
+    OutputState output;
     double volume = 1.0; // these two outlive every track
     bool muted = false;
     bool pure = false;   // every number of the last sound was the file's own: nothing was added, changed or left out
@@ -86,6 +88,9 @@ private:
     void reconcile();
     bool hush();
     Want wish() const;
+    bool follow();
+    bool fits(const Format &stream) const;
+    int64_t place();
     void openOutput();
     std::unique_ptr<Voice> voice();
     void reap();
@@ -100,10 +105,10 @@ private:
     // The control thread's own.
     std::shared_ptr<Deck> deck_;
     std::shared_ptr<const RateFilter> filter_; // the last one that was needed
-    Format format_, given_; // the stream the sound is mixed for, and what the output takes
+    Format format_, given_; // the stream the sound is mixed for, and what the output said when it was opened
     int64_t from_ = 0;
     uint64_t last_ = 0;
-    uint32_t plan_ = 0, stream_ = 0;
+    uint32_t plan_ = 0, stream_ = 0, surprises_ = 0;
     double volume_ = 1.0;
     bool muted_ = false;
     bool playing_ = false;   // the user's wish
@@ -111,6 +116,7 @@ private:
     bool begun_ = false;     // the deck has been in a plan before, so it no longer stands at its first frame
     bool atEnd_ = false;
     bool open_ = false, hushing_ = false, sounding_ = false;
+    bool moving_ = false; // the stream ends for the output's own reasons, not for the user's
 
     Mutex decksMutex_;
     std::vector<std::shared_ptr<Deck>> decks_; // changed only by the control thread

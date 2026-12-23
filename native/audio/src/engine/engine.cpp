@@ -6,6 +6,7 @@ namespace srpss_audio {
 
 namespace {
 constexpr size_t kResults = 64;
+constexpr uint32_t kMostSurprises = 4; // openings in a row that gave another format than was said
 } // namespace
 
 Segment State::where(int64_t sound) const
@@ -64,6 +65,7 @@ State Engine::state()
     state.pure = render_.pure();
     state.refused = mixer_.refused();
     state.breaches = watch::breaches.load();
+    state.output = output_.state();
     state.wakes = bell_.wakes() + mixerBell_.wakes() + render_.wakes();
     std::lock_guard lock(decksMutex_);
     for (const auto &deck : decks_) {
@@ -102,9 +104,10 @@ void Engine::settle(bool decoders)
 
 void Engine::run()
 {
+    output_.listen(&bell_);
     for (uint32_t heard = bell_.now();; heard = bell_.wait(heard)) {
         if (quit_.load())
-            return;
+            break;
         std::vector<Command> commands;
         {
             std::lock_guard lock(mutex_);
@@ -112,10 +115,13 @@ void Engine::run()
         }
         for (Command &command : commands)
             carryOut(command);
+        output_.look();
         reconcile();
+        output_.look(); // it may have become another one just now
         reap();
         publish();
     }
+    output_.listen(nullptr);
 }
 
 void Engine::carryOut(Command &command)
@@ -136,6 +142,11 @@ void Engine::carryOut(Command &command)
         else
             volume_ = command.level;
         render_.volume(muted_ ? 0.0 : volume_);
+    } else if (command.kind == Kind::Output) {
+        if (Reason reason = output_.route(command.route); reason.failed()) {
+            report(Result::Kind::Refused, command.number, std::move(reason));
+            return;
+        }
     } else if (command.kind == Kind::Track && command.opener) {
         deck_ = std::make_shared<Deck>(std::move(command.opener), command.track, mixerBell_, bell_);
         from_ = command.frame;
@@ -167,10 +178,61 @@ bool Engine::hush()
         return false;
     }
     if (open_) {
+        Reason why;
+        if (!moving_ && output_.next(why) != Output::Step::Stay) {
+            moving_ = true; // it was lost just now. follow() has to see to that before anything opens it again
+            bell_.ring();
+        }
         output_.stop();
         output_.close();
     }
     open_ = hushing_ = false;
+    return true;
+}
+
+// Whether the sound can be mixed for this stream as it is mixed now. How the numbers are stored is the render thread's.
+bool Engine::fits(const Format &stream) const
+{
+    return stream.rate == format_.rate && stream.channels == format_.channels && stream.layout == format_.layout;
+}
+
+// The track's frame that is heard next. What the output had been given and never played counts as not heard.
+int64_t Engine::place()
+{
+    const Clock clock = render_.clock();
+    if (mixer_.ready() != plan_ || clock.until < mixer_.begins())
+        return from_; // nothing of the newest plan has been heard yet
+    State now;
+    now.track = deck_->id();
+    now.frames = deck_->frames();
+    now.clock = clock;
+    now.segments = mixer_.segments();
+    return now.where(clock.until).frame;
+}
+
+// Goes along when the stream is over or the sound belongs to another device. False: what is heard has to fade first.
+bool Engine::follow()
+{
+    Reason why;
+    if (open_ && !moving_) {
+        if (output_.next(why) == Output::Step::Stay)
+            return true;
+        moving_ = true;
+    }
+    if (!moving_)
+        return true;
+    if (!hush())
+        return false;
+    moving_ = false;
+    if (deck_ && !planDue_ && !atEnd_) {
+        from_ = place();
+        planDue_ = true;
+    }
+    // Asked once more: that a device is gone may have become known only while the sound faded.
+    if (output_.next(why) == Output::Step::Pause) {
+        playing_ = false;
+        report(Result::Kind::OutputFailed, deck_ ? deck_->id() : 0, std::move(why));
+    }
     return true;
 }
 
@@ -185,17 +247,26 @@ std::unique_ptr<Voice> Engine::voice()
 
 void Engine::openOutput()
 {
-    Reason reason = output_.open(format_, given_);
-    if (!reason.failed() && (given_.rate != format_.rate || given_.channels != format_.channels)) {
+    Reason reason = output_.open(deck_->format(), given_);
+    if (!reason.failed() && !fits(given_)) {
+        // It had said something else before. The sound is mixed once more, for what it says now.
         output_.close();
-        reason = unsupported("The output takes another rate or number of channels than it had said.");
+        if (++surprises_ < kMostSurprises) {
+            from_ = place();
+            planDue_ = true;
+            bell_.ring();
+            return;
+        }
+        reason = { Fault::Device, "The device says something else each time about the sound it takes." };
     }
+    surprises_ = 0;
     if (reason.failed()) {
         playing_ = false;
         report(Result::Kind::OutputFailed, deck_->id(), std::move(reason));
         return;
     }
     open_ = true;
+    format_ = given_;
     render_.want(Want::Play);
     render_.start(given_, ++stream_);
     output_.start();
@@ -213,6 +284,8 @@ Want Engine::wish() const
 void Engine::reconcile()
 {
     if (hushing_ && !hush())
+        return;
+    if (!follow())
         return;
     Reason reason;
     if (deck_) {
@@ -234,6 +307,10 @@ void Engine::reconcile()
             sounding_ = false;
         }
         return;
+    }
+    if (!planDue_ && !open_ && playing_ && !atEnd_ && !fits(output_.likely(deck_->format()))) {
+        from_ = place(); // while it was let go, the output has become another one
+        planDue_ = true;
     }
     if (planDue_) {
         const Format stream = output_.likely(deck_->format());

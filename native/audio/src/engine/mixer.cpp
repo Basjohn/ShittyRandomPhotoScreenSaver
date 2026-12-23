@@ -162,6 +162,7 @@ void Mixer::build()
             if (segment.sound < lane->mixed)
                 lane->segments.push_back(segment);
     mark(*lane, voice_->track(), start_, voice_->rate());
+    begins_.store(lane->mixed);
     lane->turn = turn_;
 
     fill(*lane, lane->mixed + frames(kFirstMs)); // the rest when it is on its way: it must not come too late

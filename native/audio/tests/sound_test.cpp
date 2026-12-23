@@ -1,6 +1,7 @@
 // What happens to the numbers between the file and the output: another rate, other speakers, the volume, the last rounding.
 // The figures the design page promises are measured here, against tones that are computed and not against another library.
 #include <bit>
+#include <chrono>
 #include <complex>
 #include <limits>
 
@@ -489,6 +490,83 @@ TEST(muted_whole_numbers_are_digital_silence)
         CHECK(std::all_of(got.begin(), got.end(), [](uint8_t byte) { return byte == 0; }));
         player.clean();
     }
+}
+
+// The share of one core that something takes which makes so many seconds of sound, in percent, the best of three.
+template <typename Work>
+double share(double seconds, Work work)
+{
+    double best = 1e9;
+    for (int i = 0; i < 3; ++i) {
+        const auto began = std::chrono::steady_clock::now();
+        work();
+        best = std::min(best, std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count());
+    }
+    return 100.0 * best / seconds;
+}
+
+TEST(playing_takes_a_small_part_of_one_core)
+{
+    // In stereo. More channels take as much more. The figures are for weak machines: a checked build is no measure.
+    const bool counts = effort() < 100;
+    const double seconds = counts ? 2.0 : 0.1;
+    constexpr int64_t kPiece = Resampler::kMostFed;
+    Random random(3);
+    Numbers sound(size_t(kPiece) * 2), made(size_t(kPiece) * 2);
+    for (double &value : sound)
+        value = 1.6 * random.unit() - 0.8;
+    const auto resampling = [&](uint32_t from, uint32_t to) {
+        const auto filter = std::make_shared<const RateFilter>(from, to);
+        double kept = 0;
+        const double part = share(seconds, [&] {
+            Resampler resampler(filter, 2);
+            resampler.begin(0);
+            for (int64_t fed = 0; fed < int64_t(seconds * from); fed += kPiece) {
+                resampler.feed(sound.data(), kPiece);
+                while (resampler.make(made.data(), kPiece) > 0)
+                    kept += made[0];
+            }
+        });
+        CHECK(std::isfinite(kept));
+        return part;
+    };
+    std::string told = "the resampler, of one core:";
+    double usual = 0, heaviest = 0;
+    constexpr std::pair<uint32_t, uint32_t> kPairs[] = {
+        { 44100, 48000 }, { 48000, 44100 }, { 96000, 48000 }, { 192000, 48000 }, { 192000, 44100 }, { 44100, 192000 },
+        { 44099, 48000 }, { 768000, 44100 }, { 44100, 768000 },
+    };
+    for (const auto &[from, to] : kPairs) {
+        const double part = resampling(from, to);
+        told += " " + named(from, to) + " " + shown(part, 2) + " %,";
+        usual = usual == 0 ? part : usual;
+        heaviest = std::max(heaviest, part);
+    }
+    // What the Visualizers will ask for: the finished sound once more as 32 bit floats.
+    std::vector<float> ring(sound.size());
+    double kept = 0;
+    const double feed = share(100 * seconds, [&] {
+        for (int64_t done = 0; done < int64_t(100 * seconds * 48000); done += kPiece) {
+            for (size_t i = 0; i < ring.size(); ++i)
+                ring[i] = float(sound[i] * 0.7);
+            kept += double(ring[size_t(done) % ring.size()]);
+        }
+    });
+    CHECK(std::isfinite(kept));
+    // And everything together: a FLAC file on a shared device of another rate, at a volume below full.
+    std::vector<Mark> marks;
+    const Bytes song = makeFlac(makeSound(44100, 2, 16, int64_t(44100 * 10 * seconds)), marks);
+    const double all = share(10 * seconds, [&] {
+        Player player({ 48000, 2, 3, SampleType::F32, 32, false });
+        player.volume(0.5);
+        player.track(song, 1);
+        player.send(Kind::Play);
+        player.run(int64_t(kSecond * 10 * seconds));
+        player.clean();
+    });
+    note(told + " a feed for the Visualizers " + shown(feed, 4) + " %; the whole player, a FLAC file at 44100 on 48000 Hz, "
+         + shown(all, 2) + " %");
+    CHECK(!counts || (usual < 5 && heaviest < 50 && feed < 1 && all < 20));
 }
 
 TEST(what_is_rounded_is_dithered)

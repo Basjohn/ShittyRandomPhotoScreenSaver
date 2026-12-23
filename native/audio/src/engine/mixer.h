@@ -31,6 +31,7 @@ public:
     // The newest plan wins. Gives its number. `control` is rung when its take is there.
     uint32_t plan(Plan newest);
     uint32_t ready() const { return ready_.load(); } // the plan whose take is there, 0: it has to be made again
+    int64_t begins() const { return begins_.load(); } // the frame of the sound at which that plan is first heard
 
     std::vector<Segment> segments(); // which track is heard where, in the order of the sound
     uint64_t stalled() const { return stalled_.load(); }  // frames of silence because a track's frames were too late
@@ -88,6 +89,7 @@ private:
     std::vector<Segment> segments_;
 
     std::atomic<uint32_t> ready_ { 0 };
+    std::atomic<int64_t> begins_ { 0 };
     std::atomic<uint64_t> stalled_ { 0 }, stalls_ { 0 }, refused_ { 0 };
     std::atomic<bool> quit_ { false };
     std::thread thread_;
