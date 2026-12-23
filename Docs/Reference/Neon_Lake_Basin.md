@@ -421,9 +421,15 @@ Horizon colours with a little of the nebula's gas, brightest channel 1).
   casts rays and is mirrored. It is the disc less one round bite (`basinMoonBite`). As Moon Phase fills, the tips reach
   round toward each other; past half full the gap keeps its size and dissolves, slipping out over the Moon's edge while
   the rim closes behind it. A gap that shrank, or faded where it stood, looked like a pupil in an eye.
-- **Eclipse** (22 Dec 2026): a black face with a white-hot lit edge, for Crescent Gap. Its light stands behind it: the
-  rays start at its middle, pass its edge and never fall on its face (the source holds the dark face below -1, by the
-  light behind it; `rays_down` reads that light and `rays_fine` leaves the face black).
+- **Eclipse** (22 Dec 2026, rebuilt 23 Dec, not yet accepted): a full black face with a white-hot lit edge that thins to
+  nothing at both tips on the limb itself. The rays leave only that edge and take the air's colour: a short soft fan on
+  the lit side, long thin beams down and over to the other. The picture's beams are one function of the way from the
+  light (`eclipseBeams`, `neon_rays.py`), so sky and ground agree wherever they meet. The sky takes them in the last
+  gather. The ground's own surface shader takes them itself (`basinMoonlight`): they hang in the mist behind each
+  crest, lie on what is turned toward the Moon, go on faintly through the air over the lake and are bent by its waves.
+  An eclipse's ground always takes the smooth normal glass uses; on each triangle's own, the beams showed the mesh.
+  Where path, waves and rays together are more light than fits, the brightest channel limits all three, so bright
+  water stays the Moon's colour. Cut channel by channel it went flat grey.
 
 **Moon Tilt** (22 Dec; `shockwave_grid_moon_tilt`, -90 to 90 degrees, 0 as before) turns the lit side round the Moon.
 The rays and the glow follow it.
@@ -552,6 +558,10 @@ say how much cloud stands in its way, thin cloud before the body glows, and the 
 it. Shadow: the sky's own colour and the horizon's, with a little of the Cloud's (a darkened Cloud colour alone turned
 brown). A star behind a cloud fades faster than the cloud's own thickness, since it is far brighter. The light shafts
 take the same density (`skyCloudDensity`), so cloud before the body thins them where it is seen to.
+
+**Cloud Threads** (`shockwave_grid_cloud_threads`, 0..1, 0 as before; 23 Dec, not yet accepted) draws the clouds out
+into long level banks of fine threads, low over the land with a clear sky above. In the lake's mirror a bank is only
+its soft body: mirrored threads read as scratches on the waves.
 
 **The shoreline** (`rendering/gl_programs/neon_shore.py`, 17 Dec 2026, R-298). The land is painted in square cells, and
 the water's edge used to follow them, so moving water beside a lit shore showed sharp blocks. Three compute entries of
@@ -826,6 +836,29 @@ with `tools/neon_lake_capture.py --event`.
 Item 1 below is partly delivered: the soft crest cap raised from 0.18 to `WATER_PEAK` 0.36
 (`core/constants/neon_lake_world.py`; the camera floor's ripple allowance follows it), so full-height authored waves
 no longer flatten to one crest.
+
+### Water Swell (2026-12-23, not yet accepted)
+
+**Water Swell** (Waves bucket, `shockwave_grid_water_swell`, 0..1, default 0: no work and the water as before) gives
+the lake waves of its own that the music drives. Shape: `rendering/gl_programs/neon_swell.py`. Hearing:
+`widgets/spotify_visualizer/neon_swell_runtime.py`, handed over as `WaterSwell` in the frame's state.
+
+- **The passage is the sea**: six crossing trains of long waves. Its height reads the loudness itself on a fixed
+  scale (`SEA_LOUDNESS`), not `PassageIntensity`, which is full all through a loud chorus.
+- **The voice is the chop** and shows in the Sun / Moon Path, along all of it: a wider core, glints far out to both
+  sides, and glitter. It rests at the path's quiet look and is never held at its top.
+- **A hit is one ring** near the path. Its height is the hit's strength, its front's steepness the attack. On a high
+  sea it stands higher and lays the waves and older rings behind its front flat (`SWELL_RING_OVER`), so a beat in a
+  busy passage is still one clear front; on a calm lake it changes nothing else.
+- **The lake has its own clock.** At rest it runs on slowly (`IDLE_PACE`), and a loud passage runs it faster than a
+  quiet one (`PACE`), so where the waves stand is the song's own. A stall or a park moves no water.
+- Waves and rings are seen only by the light on their slopes; nothing about them glows by itself. Near the viewer a
+  lit slope is drawn as the thin crossing lines of its ripples (`basinGlintLines`), which the path is made of too.
+- Height and slope come from the same sums, so the mirror, the path and the faces always agree with the mesh.
+
+**The lake is as solid as its colour (23 Dec, every preset).** The depth prepass lays a dark bed under the water, as
+solid as Water Colour's alpha and never more than the land beside it covers (Floor). Before, Water Shine let four
+tenths of the desktop through when looking down.
 
 ### Reactivity calibration (2026-10-24)
 

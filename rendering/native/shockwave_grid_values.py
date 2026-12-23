@@ -352,6 +352,8 @@ def _all_values(logical: Any, geometry: dict, terms: dict | None = None) -> dict
     terms["body"] = (tuple(body_position), float(body_size))
     light = moonlight(parameters, terms, geometry, float(state.animation_time), float(state.water_swell.sea))
     basin.update(light)
+    if light["uRayFan"][2] > 0.0:
+        basin["uSmoothGlass"] = 1                     # what an eclipse's rays fall on has no facets either
     skyline["uRidgeLight"] = (*light["uRayLight"][:2], light["uRayFan"][2], float(geometry["field"][2] / geometry["field"][3]))
     return out
 

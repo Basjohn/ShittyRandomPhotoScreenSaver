@@ -51,6 +51,17 @@ needs no factoring into one owner, only EB's shaft stage cost recorded before it
   - Older presets took the new water and the ring-free rays (Parity+); Rainfall Echo is identical.
   - Left: flecks nearest the eye that join into white patches, haze between the ranges, longer and thinner lit clouds,
     folds as steep as the plate's, and the moving checks below.
+- [~] **Rebuilt 23 Dec after the operator saw it** (a cut in the Moon's dark side, rays of another colour and from all
+  round, the desktop through the water, water that barely answers loud music). Pictures of each round in
+  `.artifacts/evidence/visualizers/shockwave_grid/crescent_gap/20261223_*`; how it works now is in [Neon
+  Lake](../../Reference/Neon_Lake_Basin.md), under Moon Style and Water Swell. What it taught:
+  - Rays gathered in the picture cannot lie on the land. The ground works out the same beams at its own place, so they
+    hang behind crests, bend on waves and stop where something stands.
+  - `PassageIntensity` is full through a whole loud chorus. What must still move there reads the loudness itself.
+  - A picture can be right and its motion wrong: a crest line seen edge-on burnt a white disc for one frame. Every
+    frame of two songs is redrawn and compared with its neighbour before a round is shown.
+  - Threads in the sky's mirror, facets under a beam and a colour cut channel by channel each looked like a fault of
+    the water. Switching layers off one at a time found all three.
 - [ ] **[Crescent Gap](Plates/Crescent_Gap.png), its authoring notes.** Set Body to Moon, choose a slim Moon Phase and
   position the disc near (0.24, 0.25) in the 16:9 view, measured from the top left. Place the lit edge on the left and
   the lower arc just above the ridge notch. Keep the central disc black. Use Ray Spread for the short fan to the left

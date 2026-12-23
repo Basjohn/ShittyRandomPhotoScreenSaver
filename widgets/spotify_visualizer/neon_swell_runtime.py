@@ -6,7 +6,8 @@
 - A ring is a hit: as high as its own part of the music jumps in it (``hit_strength``), its front as steep as the jump
   is sudden.
 
-While nothing plays the lake lies nearly flat and runs on at ``IDLE_PACE`` of its speed.
+While nothing plays the lake lies nearly flat and runs on at ``IDLE_PACE`` of its speed; a loud passage runs faster than a
+quiet one (``PACE``), so where its waves stand is the song's own and no two passages meet the same ones.
 
 Each has its own look, so the three can be told apart at once. All of it on fixed scales
 (``Docs/Guides/Visualizer_Reactivity_Authoring.md`` 2B), nothing compared with what the song did before. The passage's
@@ -35,8 +36,10 @@ SEA_LOUDNESS = (8.6, 1.2)
 #: Where a kick's rings begin and a snare's: so far to either side of the Sun's or Moon's path, so far up the lake. They
 #: run through its light, which bends in them; a kick's begin nearest it and nearest the eye.
 RING_PLACES = {"kick": (0.24, 0.65, 1.15), "snare": (0.45, 0.90, 1.60)}
-#: How fast the water runs while nothing plays, 1 while something does, and the seconds it takes to get there.
+#: How fast the water runs while nothing plays, in a passage that raises no sea and in one that raises all of it, and the
+#: seconds it takes to get there.
 IDLE_PACE = 0.4
+PACE = (0.8, 1.35)
 PACE_FOLLOW = (0.5, 1.6)
 #: A step longer than this (a stall, a park) moves no water.
 LONGEST_STEP = 1.0
@@ -97,9 +100,9 @@ class WaterSwellState:
         self._last_ts = now
         self._loudness = follow(self._loudness, max(0.0, float(loudness)) if playing else 0.0, SEA_FOLLOW, dt)
         self._chop = follow(self._chop, unit(voice) if playing else 0.0, CHOP_FOLLOW, dt)
-        self._pace = follow(self._pace, 1.0 if playing else IDLE_PACE, PACE_FOLLOW, dt)
-        self._clock += dt * self._pace if dt < LONGEST_STEP else 0.0
         sea = sea_level(self._loudness)
+        self._pace = follow(self._pace, PACE[0] + (PACE[1] - PACE[0]) * sea if playing else IDLE_PACE, PACE_FOLLOW, dt)
+        self._clock += dt * self._pace if dt < LONGEST_STEP else 0.0
         bass, mid, high = (unit(v) if playing else 0.0 for v in bands)
         # The step before always counts: after one longer than the span a hit would have nothing to stand above.
         recent = tuple(one for one in self._parts if 0.0 <= now - one[0] <= HIT_SPAN) or self._parts[-1:]

@@ -41,12 +41,17 @@ _SCENES = {
     "glow without rays": ({**_MINIMAL, "shockwave_grid_sky_enabled": True, "shockwave_grid_glow": 0.8,
                            "shockwave_grid_water_lines": 0.5, "shockwave_grid_water_reflection": 0.5}, True),
     "rain alone": ({**_MINIMAL, "shockwave_grid_rain": 0.6}, False),
+    "an eclipse's rays": ({**_MINIMAL, "shockwave_grid_sun_enabled": True, "shockwave_grid_sun_mode": "Moon",
+                           "shockwave_grid_moon_style": "Eclipse", "shockwave_grid_sun_rays_enabled": True,
+                           "shockwave_grid_sun_rays_strength": 0.8, "shockwave_grid_water_swell": 0.8}, False),
+    "an eclipse without rays": ({**_MINIMAL, "shockwave_grid_sun_enabled": True, "shockwave_grid_sun_mode": "Moon",
+                                 "shockwave_grid_moon_style": "Eclipse", "shockwave_grid_sun_rays_enabled": False}, False),
 }
 #: What each scene is meant to draw (``variant_of``'s fields), so a scene that stops drawing it is seen.
 _MEANT = {"minimal": set(),"everything": {"glow", "sky", "sun", "rays", "marks", "lines", "reflection", "grown", "rain"},
           "rays without glow": {"sun", "rays", "marks", "reflection"},
           "glow without rays": {"glow", "sky", "lines", "reflection", "grown"},
-          "rain alone": {"rain"}}
+          "rain alone": {"rain"}, "an eclipse's rays": {"sun", "rays", "eclipse"}, "an eclipse without rays": {"sun"}}
 
 
 def _presentation(extent=(640.0, 360.0)):
@@ -188,7 +193,7 @@ def _max_unread() -> int:
 def _check_unread_fit(unread) -> None:
     import itertools
 
-    widest = max(len(unread((4, *flags))) for flags in itertools.product((False, True), repeat=9))
+    widest = max(len(unread((4, *flags))) for flags in itertools.product((False, True), repeat=10))
     assert widest <= _max_unread(), f"a variant leaves {widest} record fields unread, past the core's limit"
 
 
@@ -205,7 +210,7 @@ def test_control_one_more_unread_field_is_past_the_limit():
 
     from rendering.native.shockwave_grid_program import unread
 
-    widest = max(len(unread(variant)) for variant in ((4, *flags) for flags in itertools.product((False, True), repeat=9)))
+    widest = max(len(unread(variant)) for variant in ((4, *flags) for flags in itertools.product((False, True), repeat=10)))
     with pytest.raises(AssertionError, match="past the core's limit"):
         _check_unread_fit(lambda variant: unread(variant) + ["more"] * (_max_unread() + 1 - widest))
 

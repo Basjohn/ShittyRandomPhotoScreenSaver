@@ -13150,7 +13150,7 @@
                 "shockwave_grid_wave_speed": 0.35,
                 "shockwave_grid_water_swell": 0.85,
                 "shockwave_grid_wire_display": "Vertices",
-                "shockwave_grid_moon_tilt": 30.0,
+                "shockwave_grid_moon_tilt": 18.0,
                 "shockwave_grid_sun_rays_beams": 1.0
             }
         }

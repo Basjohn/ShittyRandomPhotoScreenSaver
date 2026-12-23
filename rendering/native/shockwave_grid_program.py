@@ -77,7 +77,7 @@ def single_sampled():
 
 def variant_of_parameters(parameters) -> tuple:
     """The program variant of the Settings: (samples, Glow above 0, Sky on, Sun on, the rays admitted, a marks style,
-    Water Lines above 0, Reflection above 0, a grown grid, Rain above 0, an eclipsed Moon). The samples are one while
+    Water Lines above 0, Reflection above 0, a grown grid, Rain above 0, an eclipsed Moon's rays). The samples are one while
     ``single_sampled`` holds."""
     from rendering.native.shockwave_grid_values import eclipsed
     from rendering.quick.visualizer.implementation_values import parameter
@@ -86,12 +86,13 @@ def variant_of_parameters(parameters) -> tuple:
     samples, glow, _cells = ng.shockwave_quality(parameters)
     if _SAMPLES_HELD is not None:
         samples = _SAMPLES_HELD
+    rays = bool(ng._rays_admitted(parameters))
     return (int(samples), bool(glow > 0.0), bool(parameter(parameters, "shockwave_grid_sky_enabled")),
-            bool(parameter(parameters, "shockwave_grid_sun_enabled")), bool(ng._rays_admitted(parameters)),
+            bool(parameter(parameters, "shockwave_grid_sun_enabled")), rays,
             bool(ng._wire_display(parameters) & 2), bool(ng.water_lines_amount(parameters) > 0.0),
             bool(float(parameter(parameters, "shockwave_grid_water_reflection")) > 0.0),
             parameter(parameters, "shockwave_grid_terrain").get("delta") is not None,
-            bool(float(parameter(parameters, "shockwave_grid_rain")) > 0.0), eclipsed(parameters))
+            bool(float(parameter(parameters, "shockwave_grid_rain")) > 0.0), rays and eclipsed(parameters))
 
 
 def variant_of(snapshot: Any) -> tuple:

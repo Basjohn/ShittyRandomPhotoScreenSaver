@@ -55,7 +55,7 @@ def test_named_edges_and_static_authored_terrain_reach_real_predicate_and_builde
     expected = (scene_samples(scene3d_detail(store.CANONICAL_DETAIL)), edge['shockwave_grid_glow'] > 0, edge['shockwave_grid_sky_enabled'],
         edge['shockwave_grid_sun_enabled'], edge['shockwave_grid_sun_rays_enabled'],
         edge['shockwave_grid_wire_display'] != 'Glass', edge['shockwave_grid_water_lines'] > 0,
-        edge['shockwave_grid_water_reflection'] > 0, grown, edge['shockwave_grid_rain'] > 0)
+        edge['shockwave_grid_water_reflection'] > 0, grown, edge['shockwave_grid_rain'] > 0, False)
     actual = store._neon_variant_of_configuration(configuration)
     assert actual == expected and actual in store._neon_variants()
     parameters = shockwave_grid_parameters(settings.projected_presentation(configuration))
@@ -66,7 +66,7 @@ def test_named_edges_and_static_authored_terrain_reach_real_predicate_and_builde
     built = program.program(actual)
     assert built['targets'][0].samples == actual[0]
     passes = {draw.name: draw for draw in built['passes']}
-    _samples, glow, sky, sun, rays, marks, lines, reflection, _grown, rain = actual
+    _samples, glow, sky, sun, rays, marks, lines, reflection, _grown, rain, _eclipse = actual
     prepared = sky or sun
     for key, variant, present in [('sky', 'background', sky), ('basin', 'prepass', prepared),
             ('basin', 'mirror_lines', reflection and lines), ('basin', 'mirror_marks', reflection and marks),

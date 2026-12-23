@@ -332,7 +332,8 @@ vec3 basinMoonSurface(vec3 normal,vec3 eye) {
         // White-hot along the limb, and its glow spills a little way over the black face in the light's own colour.
         float lit=basinMoonLitDepth(normal,eye), into=max(-lit,0.0);
         vec3 light=max(uMoonColor.rgb,vec3(0.0)), glow=light*mix(vec3(1.0),basinAirColour(),0.8*(1.0-exp(-into/0.05)));
-        return mix(glow*(0.46*exp(-into/0.045)+0.17*exp(-into/0.22)),mix(light,vec3(1.0),0.6),smoothstep(-0.012,0.012,lit));
+        // Toward its tips it is too thin to be white: there it is the light's own colour, or the end was a grey haze.
+        return mix(glow*(0.46*exp(-into/0.045)+0.17*exp(-into/0.22)),mix(light,vec3(1.0),0.6*smoothstep(0.0,0.035,lit)),smoothstep(-0.014,0.006,lit));
     }
     return max(uMoonColor.rgb,vec3(0.0))*mix(basinMoonShade(normal,eye),vec3(MOON_FACE),basinMoonIllumination(normal,eye));
 }
