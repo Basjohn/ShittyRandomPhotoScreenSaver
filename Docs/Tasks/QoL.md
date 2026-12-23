@@ -171,10 +171,10 @@ Guided Setup follow-ups and a theme catalogue release question.
     colour (its card border); the operator's present profile draws cards borderless, so these slides turn borders on in
     the run's own copy.
   - [~] **No film jumps when it begins again** (audit of the second set, 23 Dec: slides 6.5, 8.5, 8.5; films 5.5 to 6.5
-    for this one reason): the last 0.7 s fade into the first, the circling camera swings out and back, and the jump is
-    measured in the finished file against its largest ordinary step. All close-ups have one size and no frame; a figure
-    is closed in on until it fills the picture; each shows its preset's strongest six seconds; the megabytes go into
-    dark skies (every frame whole, a little grain).
+    for this one reason): the last 0.7 s fade into the first, the circling camera swings out and back toward the
+    picture's light, and the jump is measured in the finished file against its largest ordinary step. All close-ups have
+    one size and no frame; a figure is closed in on until it fills the picture; each shows its preset's strongest six
+    seconds; the megabytes go into dark skies (every frame whole, a little grain).
   - [~] **No two slides alike:** Achievement Pulse and the forgotten-games card tell of another game on every slide,
     Friend Pulse of other friends, those online first. The time zone under the day is off in the run's copy.
   - [~] **A proposed show reads:** it never opens with its fullest arrangement, and those that still read at 1000 px
@@ -183,6 +183,9 @@ Guided Setup follow-ups and a theme catalogue release question.
   - [~] **The page says what it does:** "Never this wallpaper", apart from the others and undone beside it; a mode's
     button unlike the final answer; a switched-off "Make the show" is grey; spacing, scroll bars, centred labels, filled
     rows, the modes' own names, a log only when there is something to say.
+  - [~] **The first full show** (23 Dec): ten slides in 4.9 minutes from start to finished file, 9.84 MB, 1544x872 (the
+    operator's newest: nine slides, 1352x764), fades of two pictures as in the published ones; the last slide fades into
+    the first like any other. `.artifacts/evidence/media/showcase/20261223_ten_slides/`.
   - The slideshow and its size: Border Studio's own `process_slideshow`. Close-ups: the Visualizer Capture Studio, for
     every preset that is new since the last release's tag.
   - Upload: `gh` 2.99 attaches a picture to an issue or pull request, not to a release; whether that address works in

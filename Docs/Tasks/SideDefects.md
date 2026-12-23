@@ -5,11 +5,11 @@
 ## Summary
 
 The temporary checklist of side defects: a lab check owed at reuse, the onboarding media mismatch and stepped edges on
-Waveform's ribbons and dashes on Extruded Bubble's single shells are open, and so are five tests that fail on main (22
-Dec); two of the native core (hosting a window held the GUI thread, a process ending with the core's objects open hung)
-are closed with their build; its spikes on fused shells and glow that shone through its glass are closed. The watches
-with no work owed (a Studio tooltip failure, a rehearsal probe failure, an Extruded Bubble P repeat frame, an 18 Dec
-stall pair) are in the [Watchlist](Watchlist.md).
+Waveform's ribbons and dashes on Extruded Bubble's single shells are open, so is a picture's leftover tag in Games You
+Follow, and so are five tests that fail on main (22 Dec); two of the native core (hosting a window held the GUI thread,
+a process ending with the core's objects open hung) are closed with their build; its spikes on fused shells and glow
+that shone through its glass are closed. The watches with no work owed (a Studio tooltip failure, a rehearsal probe
+failure, an Extruded Bubble P repeat frame, an 18 Dec stall pair) are in the [Watchlist](Watchlist.md).
 
 ## Index
 
@@ -25,6 +25,12 @@ stall pair) are in the [Watchlist](Watchlist.md).
       `borderless_on` differs at 0.06 % of its edge pixels between the GL and native hosts. The shipped `manifest.json`
       generation labels name the old host. Owner: the next onboarding media regeneration, proposed to the operator
       first.
+- [ ] **Games You Follow shows a picture's leftover tag (23 Dec, seen on the showcase's slides).** Some previews begin
+      with `[img src=" "]`: `_plain_preview` (`core/steam/games_followed_source.py`) takes away only bare BBCode tags
+      and `[tag=value]`, not a tag with attributes, and the address inside is removed after it. Cure: let that pattern
+      take attributes of known tags (`img`, `url`, `video` ...) as well, without touching titles such as "[DevLog]";
+      rows already in the cache need the same clean-up when they are read (`_cached_preview_and_inline_refs`). The
+      showcase cleans its own copy. Owner: the next Steam card work.
 - [ ] **Hidden solids may be shaded all the same (23 Dec, found on Waveform's stones, worth 9 of 17 ms there at 4K).** A
       fragment drawn into the scene's shared target ends in `srpssItemOnly`, which may throw the pixel away; with a
       depth write the driver then tests depth after shading, so drawing front to back saves nothing. Extruded Bubble's

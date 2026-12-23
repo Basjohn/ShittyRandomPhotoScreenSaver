@@ -92,10 +92,11 @@ the capture with its path and what to do. Bar: `tests/test_capture_studio_wallpa
 **A film that is played round and round** (23 Dec): `--loop-ms N` draws N ms more than are shown and fades them into the
 beginning (`close_loop`, light mixed as light): the first picture then is the natural next one after the last. With
 `--orbit` the camera swings out and back once in the film's length by the mode's own easing (`swing_auto_rotate`,
-`tools/visualizer_replay/driver.py`). Such a film is encoded by `encode_film`: every picture whole, a little grain, the
-best quality that fits the size; its report carries the measured jump from the last picture to the first beside the
-film's usual and largest step. `--edge-to-edge` makes a mode the whole picture, `--close-in PART` keeps the frame's
-shape and lets the mode take that part of its width or height, above 1 more than the picture holds.
+`tools/visualizer_replay/driver.py`), with degrees below zero to the other side. Such a film is encoded by
+`encode_film`: every picture whole, a little grain, the best quality that fits the size; its report carries the measured
+jump from the last picture to the first beside the film's usual and largest step. `--edge-to-edge` makes a mode the
+whole picture, `--close-in PART` keeps the frame's shape and lets the mode take that part of its width or height, above
+1 more than the picture holds.
 
 ## The showcase that makes itself
 
@@ -103,7 +104,9 @@ A release's top picture (stills of the whole saver, cross-faded, bordered, under
 Visualizer presets come from Border Studio's **Showcase** page (operator, 23 Dec: "I still have to do the captures and
 arrangements and cycling"). `PY tools/srpss_border_studio.py`, Showcase: it proposes more slides than the show needs;
 the operator keeps, orders and changes them, then presses **Make the show**. The finished WebP and a ready `<img>` line
-come out; nothing is uploaded. The same without a window: `PY tools/showcase_core.py propose`, `make --webp`, `webp`.
+come out; nothing is uploaded. Each slide fades into the next, and the last into the first, in two pictures of 100 ms as
+in the published ones: more of them cost the width at which the cards can be read. The same without a window:
+`PY tools/showcase_core.py propose`, `make --webp`, `webp`.
 
 - **The stills are the saver itself.** One run of `tools/d1_run.py --private-desktop --showcase-session` shows every
   slide in turn (`tools/showcase_session.py`): theme, preset and arrangement go through the product's own owners, the
@@ -169,9 +172,10 @@ at least twice as wide, for smooth edges), no frame, under 10 MB, closed as a fi
 small through the whole recording once and `strong_passage` takes the stretch that is lively throughout and ends as
 strongly as it begins. A preset that draws a whole scene is the whole picture; any other is closed in on until it
 reaches the picture's edge, on the wallpaper whose colours agree with it best and whose middle holds no face or figure;
-all of them on the Underwater Lab, another picture or plain grey is the other choice. The camera circles where asked and
-where the mode can. The log tells each film's jump at its seam beside its own largest step. They land in
-`.artifacts/evidence/media/showcase_closeups/`.
+all of them on the Underwater Lab, another picture or plain grey is the other choice. Where asked and where the mode
+can, the camera swings out and back, faster than a mode circles by itself: at that speed six seconds would hardly show
+it. It swings to the side where the picture's light lies: a sun comes to the middle instead of leaving. The log tells
+each film's jump at its seam beside its own largest step. They land in `.artifacts/evidence/media/showcase_closeups/`.
 
 Tests: `tests/test_showcase_data.py`, `tests/test_showcase_text.py`, `tests/test_showcase_core.py`,
 `tests/test_showcase_page.py`, `tests/test_showcase_closeups.py`.
