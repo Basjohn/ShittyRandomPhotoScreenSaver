@@ -25,10 +25,10 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any
 import weakref
 
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QCheckBox,
-    QGridLayout,
     QGroupBox,
     QHBoxLayout,
     QLabel,
@@ -52,18 +52,27 @@ from core.logging.logger import get_logger
 from core.threading.manager import ThreadManager
 from rendering.widget_descriptors import feed_settings_attr_stem, get_widget_position_option_labels
 from ui.tabs.shared_styles import (
+    FIELD_SHADOW_ROOM,
     LABEL_WIDTH,
     STATUS_LABEL_STYLE,
+    NoWheelSlider,
     add_aligned_row,
+    add_check_columns,
+    add_font_row,
+    add_pair_row,
+    add_row_note,
     apply_shared_label_style,
     build_bucket_toggle,
     finalize_bucket_body,
+    BUCKET_HEADER_SPACING,
+    fit_group_layout,
     mark_label_annotation,
+    show_status,
     style_group_box,
 )
 from ui.widgets import StyledComboBox, StyledFontComboBox
 from ui.widgets.outlined_button import OutlinedButton
-from ui.tabs.widget_surface_material_row import add_surface_material_row
+from ui.tabs.widget_card_rows import add_frame_row, page_around
 
 if TYPE_CHECKING:
     from ui.tabs.widgets_tab import WidgetsTab
@@ -72,7 +81,11 @@ logger = get_logger(__name__)
 _VIEW_TO_LABEL = {"grid": "Grid", "list": "List", "compact": "Compact Headlines"}  # Grid is the default
 _LABEL_TO_VIEW = {label: value for value, label in _VIEW_TO_LABEL.items()}
 FEED_SLOT_NUMBERS: tuple[int, ...] = tuple(range(1, len(CUSTOM_FEED_WIDGET_IDS) + 1))
-_PUBLISHER_COLUMNS = 2
+_PUBLISHER_COLUMNS = 3
+_CARD_SIZE_TIP = (
+    "How {what} the card is until you drag one of its sides in Edit Widget Layout. The square corners there make the "
+    "whole card larger or smaller, with everything in it, and leave this number as it is."
+)
 
 
 def feed_slot_widget_id(slot: int) -> str:
@@ -330,6 +343,7 @@ def _build_custom_source(tab: "WidgetsTab", widget_id: str, layout: QVBoxLayout,
     name.setToolTip("The card's header title.")
     name.editingFinished.connect(tab._save_settings)
     row.addWidget(name, 1)
+    row.addSpacing(FIELD_SHADOW_ROOM)
 
     row, _ = add_aligned_row(layout, "Feed URL:")
     url = put("url", QLineEdit())
@@ -343,6 +357,7 @@ def _build_custom_source(tab: "WidgetsTab", widget_id: str, layout: QVBoxLayout,
     url.setText(tab._default_str(widget_id, "feed_url"))
     url.editingFinished.connect(tab._save_settings)
     row.addWidget(url, 1)
+    row.addSpacing(FIELD_SHADOW_ROOM)
 
     _test_row(tab, layout, put, "TEST FEED",
               lambda _checked=False, n=slot: _test_feed(tab, n), indent=LABEL_WIDTH + 12)
@@ -352,11 +367,8 @@ def _build_custom_source(tab: "WidgetsTab", widget_id: str, layout: QVBoxLayout,
 
 def _build_news_source(tab: "WidgetsTab", widget_id: str, layout: QVBoxLayout, put) -> None:
     selected = set(tab._widget_default(widget_id, "providers"))
-    grid = QGridLayout()
-    grid.setContentsMargins(0, 0, 0, 0)
-    grid.setHorizontalSpacing(24)
-    grid.setVerticalSpacing(4)
-    for index, provider in enumerate(news_providers_for(widget_id)):
+    grid = add_check_columns(layout, _PUBLISHER_COLUMNS)
+    for provider in news_providers_for(widget_id):
         checkbox = QCheckBox(provider.display_name)
         setattr(tab, news_provider_attr(widget_id, provider.provider_id), checkbox)
         checkbox.setProperty("circleIndicator", True)
@@ -364,12 +376,10 @@ def _build_news_source(tab: "WidgetsTab", widget_id: str, layout: QVBoxLayout, p
         checkbox.setToolTip(provider.url)
         checkbox.stateChanged.connect(tab._save_settings)
         checkbox.stateChanged.connect(lambda _state=0, w=widget_id: _update_news_selection_hint(tab, w))
-        grid.addWidget(checkbox, index // _PUBLISHER_COLUMNS, index % _PUBLISHER_COLUMNS)
-    grid.setColumnStretch(_PUBLISHER_COLUMNS, 1)
-    layout.addLayout(grid)
+        grid.addWidget(checkbox)
     hint = put("selection_hint", QLabel("No publisher selected: this card will not appear."))
     mark_label_annotation(hint)
-    hint.setStyleSheet(f"{STATUS_LABEL_STYLE} color: #FF9800;")
+    show_status(hint, "warning")
     layout.addWidget(hint)
     _update_news_selection_hint(tab, widget_id)
 
@@ -377,6 +387,21 @@ def _build_news_source(tab: "WidgetsTab", widget_id: str, layout: QVBoxLayout, p
               lambda _checked=False, w=widget_id: _test_news_sources(tab, w), indent=0)
     _control(tab, widget_id, "test_button").setToolTip(
         "Fetch each selected publisher once and report any that fail.")
+
+
+def _opacity_row(tab: "WidgetsTab", widget_id: str, layout: QVBoxLayout, label: str, key: str, put) -> None:
+    row, _ = add_aligned_row(layout, label)
+    slider = put(key, NoWheelSlider(Qt.Orientation.Horizontal))
+    slider.setRange(0, 100)
+    slider.setTickInterval(10)
+    slider.setTickPosition(NoWheelSlider.TickPosition.TicksBelow)
+    slider.setValue(int(round(float(tab._widget_default(widget_id, key)) * 100.0)))
+    shown = QLabel(f"{slider.value()}%")
+    shown.setMinimumWidth(50)
+    slider.valueChanged.connect(lambda value: shown.setText(f"{value}%"))
+    slider.valueChanged.connect(tab._save_settings)
+    row.addWidget(slider)
+    row.addWidget(shown)
 
 
 def _leaf_bucket(tab: "WidgetsTab", host: QVBoxLayout, widget_id: str, name: str, title: str):
@@ -405,7 +430,7 @@ def _build_card(tab: "WidgetsTab", host: QVBoxLayout, widget_id: str, title: str
         on_toggle=lambda checked, k=card_key: tab.set_widget_bucket_state("feeds", k, checked),
         defer_initial_visibility=True,
     )
-    card_layout.setSpacing(12)
+    card_layout.setSpacing(BUCKET_HEADER_SPACING)
 
     enabled = put("enabled", QCheckBox(f"Enable {title}"))
     enabled.setProperty("circleIndicator", True)
@@ -429,7 +454,8 @@ def _build_card(tab: "WidgetsTab", host: QVBoxLayout, widget_id: str, title: str
     finalize_bucket_body(source_toggle, source_body)
 
     content_toggle, content_body, content_layout = _leaf_bucket(tab, controls, widget_id, "content", "Content")
-    row, _ = add_aligned_row(content_layout, "Display Type:")
+    type_half, items_half = add_pair_row(content_layout)
+    row, _ = add_aligned_row(type_half, "Display Type:")
     view_mode = put("view_mode", StyledComboBox())
     view_mode.addItems(list(_VIEW_TO_LABEL.values()))
     _set_view_combo(tab, widget_id, tab._default_str(widget_id, "view_mode"))
@@ -437,7 +463,7 @@ def _build_card(tab: "WidgetsTab", host: QVBoxLayout, widget_id: str, title: str
     row.addWidget(view_mode)
     row.addStretch()
 
-    row, _ = add_aligned_row(content_layout, "Max Items:")
+    row, _ = add_aligned_row(items_half, "Max Items:")
     item_limit = put("item_limit", QSpinBox())
     item_limit.setRange(3, 40)
     item_limit.setValue(tab._default_int(widget_id, "item_limit"))
@@ -446,11 +472,12 @@ def _build_card(tab: "WidgetsTab", host: QVBoxLayout, widget_id: str, title: str
     row.addWidget(item_limit)
     row.addStretch()
 
+    shown = add_check_columns(content_layout)
     show_images = put("show_images", QCheckBox("Show Locally Cached Article Images"))
     show_images.setProperty("circleIndicator", True)
     show_images.setChecked(tab._default_bool(widget_id, "show_images"))
     show_images.stateChanged.connect(tab._save_settings)
-    content_layout.addWidget(show_images)
+    shown.addWidget(show_images)
 
     show_subtitle = put("show_subtitle", QCheckBox("Show Feed Subtitle"))
     show_subtitle.setProperty("circleIndicator", True)
@@ -459,31 +486,32 @@ def _build_card(tab: "WidgetsTab", host: QVBoxLayout, widget_id: str, title: str
         "Show the feed/publisher title as small metadata below the branded header when it differs from the configured name."
     )
     show_subtitle.stateChanged.connect(tab._save_settings)
-    content_layout.addWidget(show_subtitle)
+    shown.addWidget(show_subtitle)
     finalize_bucket_body(content_toggle, content_body)
 
     layout_toggle, layout_body, layout_controls = _leaf_bucket(tab, controls, widget_id, "layout", "Layout")
 
-    row, _ = add_aligned_row(layout_controls, "Position:")
+    position_half, display_half = add_pair_row(layout_controls)
+    row, _ = add_aligned_row(position_half, "Position:")
     position = put("position", StyledComboBox())
     position.addItems(list(get_widget_position_option_labels(widget_id)))
     tab._set_combo_text(position, tab._default_str(widget_id, "position"))
     position.currentTextChanged.connect(tab._save_settings)
     position.currentTextChanged.connect(tab._update_stack_status)
     row.addWidget(position)
-    stack_status = put("stack_status", QLabel(""))
-    stack_status.setStyleSheet(STATUS_LABEL_STYLE)
-    row.addWidget(stack_status)
     row.addStretch()
 
-    row, _ = add_aligned_row(layout_controls, "Display:")
-    monitor = put("monitor_combo", StyledComboBox(size_variant="compact"))
+    row, _ = add_aligned_row(display_half, "Display:")
+    monitor = put("monitor_combo", StyledComboBox())
     monitor.addItems(["ALL", "1", "2", "3"])
     tab._set_combo_text(monitor, str(tab._widget_default(widget_id, "monitor")))
     monitor.currentTextChanged.connect(tab._save_settings)
     monitor.currentTextChanged.connect(tab._update_stack_status)
     row.addWidget(monitor)
     row.addStretch()
+    stack_status = put("stack_status", QLabel(""))
+    stack_status.setStyleSheet(STATUS_LABEL_STYLE)
+    add_row_note(layout_controls, stack_status)
 
     row, _ = add_aligned_row(layout_controls, "Margin:")
     margin = put("margin", QSpinBox())
@@ -494,34 +522,32 @@ def _build_card(tab: "WidgetsTab", host: QVBoxLayout, widget_id: str, title: str
     row.addWidget(margin)
     row.addStretch()
 
-    row, _ = add_aligned_row(layout_controls, "Font:")
-    font_combo = put("font_combo", StyledFontComboBox(size_variant="hero"))
-    font_combo.setCurrentFont(QFont(tab._default_str(widget_id, "font_family")))
-    font_combo.currentFontChanged.connect(tab._save_settings)
-    row.addWidget(font_combo)
-    row.addStretch()
-
-    row, _ = add_aligned_row(layout_controls, "Font Size:")
     font_size = put("font_size", QSpinBox())
     font_size.setRange(8, 48)
+    font_size.setSuffix(" px")
     font_size.setValue(tab._default_int(widget_id, "font_size"))
     font_size.valueChanged.connect(tab._save_settings)
-    row.addWidget(font_size)
-    row.addStretch()
+    font_combo = put("font_combo", StyledFontComboBox())
+    font_combo.setCurrentFont(QFont(tab._default_str(widget_id, "font_family")))
+    font_combo.currentFontChanged.connect(tab._save_settings)
+    add_font_row(layout_controls, font_combo, font_size)
 
-    row, _ = add_aligned_row(layout_controls, "Authored Width:")
+    width_half, height_half = add_pair_row(layout_controls)
+    row, _ = add_aligned_row(width_half, "Card Width:")
     preferred_width = put("preferred_width", QSpinBox())
     preferred_width.setRange(320, 1600)
     preferred_width.setSuffix(" px")
+    preferred_width.setToolTip(_CARD_SIZE_TIP.format(what="wide"))
     preferred_width.setValue(tab._default_int(widget_id, "preferred_width"))
     preferred_width.valueChanged.connect(tab._save_settings)
     row.addWidget(preferred_width)
     row.addStretch()
 
-    row, _ = add_aligned_row(layout_controls, "Authored Height:")
+    row, _ = add_aligned_row(height_half, "Card Height:")
     preferred_height = put("preferred_height", QSpinBox())
     preferred_height.setRange(180, 1800)
     preferred_height.setSuffix(" px")
+    preferred_height.setToolTip(_CARD_SIZE_TIP.format(what="tall"))
     preferred_height.setValue(tab._default_int(widget_id, "preferred_height"))
     preferred_height.valueChanged.connect(tab._save_settings)
     row.addWidget(preferred_height)
@@ -534,27 +560,10 @@ def _build_card(tab: "WidgetsTab", host: QVBoxLayout, widget_id: str, title: str
     show_background.setProperty("circleIndicator", True)
     show_background.setChecked(tab._default_bool(widget_id, "show_background"))
     show_background.stateChanged.connect(tab._save_settings)
-    appearance_layout.addWidget(show_background)
-    material_row, _ = add_aligned_row(appearance_layout, "Surface Material:")
-    add_surface_material_row(tab, material_row, widget_id)
+    add_frame_row(tab, appearance_layout, show_background, widget_id)
 
-    row, _ = add_aligned_row(appearance_layout, "Background Opacity:")
-    bg_opacity = put("bg_opacity", QSpinBox())
-    bg_opacity.setRange(0, 100)
-    bg_opacity.setSuffix(" %")
-    bg_opacity.setValue(int(round(float(tab._widget_default(widget_id, "bg_opacity")) * 100.0)))
-    bg_opacity.valueChanged.connect(tab._save_settings)
-    row.addWidget(bg_opacity)
-    row.addStretch()
-
-    row, _ = add_aligned_row(appearance_layout, "Border Opacity:")
-    border_opacity = put("border_opacity", QSpinBox())
-    border_opacity.setRange(0, 100)
-    border_opacity.setSuffix(" %")
-    border_opacity.setValue(int(round(float(tab._widget_default(widget_id, "border_opacity")) * 100.0)))
-    border_opacity.valueChanged.connect(tab._save_settings)
-    row.addWidget(border_opacity)
-    row.addStretch()
+    _opacity_row(tab, widget_id, appearance_layout, "Background Opacity:", "bg_opacity", put)
+    _opacity_row(tab, widget_id, appearance_layout, "Border Opacity:", "border_opacity", put)
     finalize_bucket_body(appearance_toggle, appearance_body)
 
     controls.addStretch()
@@ -572,7 +581,7 @@ def _group_bucket(tab: "WidgetsTab", host: QVBoxLayout, key: str, title: str, in
         on_toggle=lambda checked, k=key: tab.set_widget_bucket_state("feeds", k, checked),
         defer_initial_visibility=True,
     )
-    layout.setSpacing(10)
+    layout.setSpacing(BUCKET_HEADER_SPACING)
     intro = QLabel(intro_text)
     intro.setWordWrap(True)
     apply_shared_label_style(intro, "INFO_LABEL_STYLE")
@@ -583,15 +592,9 @@ def _group_bucket(tab: "WidgetsTab", host: QVBoxLayout, key: str, title: str, in
 def build_feeds_ui(tab: "WidgetsTab", layout: QVBoxLayout) -> QWidget:
     group = QGroupBox("Feeds")
     style_group_box(group)
-    # In its container before it is filled: inserted afterwards, all of its ten cards would be styled again.
-    container = QWidget()
-    container_layout = QVBoxLayout(container)
-    container_layout.setContentsMargins(0, 20, 0, 0)
-    container_layout.setSpacing(20)
-    container_layout.addWidget(group)
+    container = page_around(group)
     root = QVBoxLayout(group)
-    root.setContentsMargins(16, 18, 16, 16)
-    root.setSpacing(14)
+    fit_group_layout(root)
 
     row, _ = add_aligned_row(root, "Refresh:")
     refresh = QSpinBox()

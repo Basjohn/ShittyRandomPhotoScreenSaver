@@ -21,7 +21,8 @@ from ui.widgets.control_shadow import attach_control_shadow
 from ui.widget_screen import widget_screen
 
 
-SizeVariant = Literal["regular", "compact", "mini", "hero"]
+#: ``regular`` is as high as a form's spin boxes and text fields; ``compact`` is for a row of tools (a popup, a toolbar).
+SizeVariant = Literal["regular", "compact"]
 
 
 class FollowsEntries:
@@ -40,6 +41,7 @@ class FollowsEntries:
 
     _entries_hint: QSize | None = None
     _entries_model = None
+    _column_width = 0
 
     def _follow_entries(self) -> None:
         """Once, at the end of the box's construction."""
@@ -97,8 +99,21 @@ class FollowsEntries:
         self.initStyleOption(option)
         return self.style().sizeFromContents(QStyle.ContentsType.CT_ComboBox, option, QSize(width, height), self)
 
+    def own_width(self) -> int:
+        """What this box asks for by itself, before its column."""
+        return self.entries_size().width()
+
+    def end_with_column(self, width: int) -> None:
+        """End where the other boxes of the column end (``ui/settings_control_columns.py``); never narrower than what the
+        box needs itself."""
+        if width != self._column_width:
+            self._column_width = width
+            self.updateGeometry()
+
     def sizeHint(self) -> QSize:  # type: ignore[override]
-        return self.entries_size()
+        hint = self.entries_size()
+        hint.setWidth(max(self.own_width(), self._column_width))
+        return hint
 
     def minimumSizeHint(self) -> QSize:  # type: ignore[override]
         return self.sizeHint()

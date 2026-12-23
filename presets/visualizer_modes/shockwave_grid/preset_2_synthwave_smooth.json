@@ -35,6 +35,7 @@
         "shockwave_grid_cloud_opacity": 0.7,
         "shockwave_grid_cloud_scale": 0.8,
         "shockwave_grid_cloud_softness": 0.5,
+        "shockwave_grid_cloud_threads": 0.0,
         "shockwave_grid_contour_lines": 0.4,
         "shockwave_grid_crest_color": [
           230,
@@ -13151,6 +13152,7 @@
         "shockwave_grid_water_reaction": 1.0,
         "shockwave_grid_water_reflection": 1.0,
         "shockwave_grid_water_shine": 0.7,
+        "shockwave_grid_water_swell": 0.0,
         "shockwave_grid_wave_amplitude": 0.75,
         "shockwave_grid_wave_height": 0.1975560081466395,
         "shockwave_grid_wave_speed": 0.35,

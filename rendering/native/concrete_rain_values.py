@@ -12,7 +12,7 @@ import math
 from functools import lru_cache
 from typing import Any
 
-from core.settings.concrete_rain_streets import STREETS, Street
+from core.settings.concrete_rain_streets import HEARD_SAMPLES, LAMPS, STREETS, Street
 
 #: 3D Detail: how much of the view one step marches (Mpx: low enough that no frame of the music is late for it) and how many samples a place gets.
 DETAIL = {"High": (0.125, 96), "Balanced": (0.09, 80), "Performance": (0.06, 64), "KAK": (0.03, 48)}
@@ -20,16 +20,19 @@ DETAIL = {"High": (0.125, 96), "Balanced": (0.09, 80), "Performance": (0.06, 64)
 SHOW = (0.6, 0.085)
 #: Of the water's stir, what stands when nothing plays and what the music adds.
 STIR_RESTS, STIR_PLAYS = 0.55, 1.85
+#: How hard it rains: the Settings' Rain at rest, and of what is left to a downpour this much as soon as anything plays and all
+#: of it in a passage as loud as the third. The rain that is seen is close to the square of it (the fourth: how much of it is
+#: straight), so a street at rest has a light drizzle, soft music plainly more, and nothing stays below that: 0 is dry air.
+RAIN_PLAYS, RAIN_BENDS, RAIN_FULL, RAIN_STRAIGHT = 0.25, 0.85, 0.85, 0.25
+#: The pipe thins out less than the rain does: a string of water at rest.
+POUR_CURVE = 1.2
 #: How far a kick at its most lifts what the pipe gives.
 SURGE = 0.35
-#: The grate's steam in dry air.
-STEAM = 0.7
-#: Of the haze the Settings ask for, what hangs in dry air and what the rain adds.
+#: The grate's steam in dry air, and what of it a downpour takes.
+STEAM, STEAM_LOSES = 0.62, 0.3
+#: Of the haze the Settings ask for, what hangs in dry air and what the rain adds. What it dims stays as at rest: only the light
+#: it holds grows with the rain.
 HAZE_RESTS, HAZE_RAINS = 0.3, 0.9
-#: The voice as the lamps take it: below the first they are at their lowest, this much above it near their highest. Steep in
-#: the middle, where a held passage lives: there it moves the light most, and its quiet half stays well under its loud one.
-VOICE_SCALE = (0.18, 0.66)
-VOICE_STEEP = (1.15, 1.9)
 #: How a colour's share of the eye's brightness is made up for, and by how much at the most: a violet lamp lights a
 #: street as an amber one does.
 EVEN, EVEN_MOST = 0.35, 1.6
@@ -101,19 +104,22 @@ def lamp_colour(marched: tuple[float, float, float], colour: tuple[int, ...]) ->
 
 
 def lamp_light(state: Any) -> tuple[float, ...]:
-    """Each lamp's light now, four numbers a lamp: its colour, and what the voice or a hit makes of it."""
+    """Each lamp's light, four numbers a lamp: its colour and what it gives, whatever plays."""
     read, street = state.parameters, street_of(state.parameters)
-    (low, span), (gain, steep) = VOICE_SCALE, VOICE_STEEP
-    moved = {"voice": 1.0 - math.exp(-(gain * max(0.0, state.voice - low) / span) ** steep), "kick": state.kick, "snare": state.snare}
-    amount = {mover: float(read[f"concrete_rain_{mover}_light"]) for mover in moved}
     out: list[float] = []
     for lamp in street.lamps:
-        level = lamp.least + amount[lamp.mover] * lamp.above * moved[lamp.mover]
         colour = lamp_colour(street.marched[lamp.colour], tuple(read[f"concrete_rain_{lamp.colour}_color"]))
-        out += [level * v for v in colour] + [0.0]
+        out += [lamp.gives * v for v in colour] + [0.0]
     # What a kick's and a snare's size were multiplied by: how a strike breaks and how long it is seen stay the hit's own.
     out[3], out[7] = float(read["concrete_rain_kick_size"]), float(read["concrete_rain_snare_size"])
+    out[11] = state.heard      # whether anything plays
     return tuple(out)
+
+
+def rain_hard(rests: float, reactivity: float, heard: float, passage: float) -> float:
+    """How hard it rains, 0..1: ``rests`` while nothing plays, and what the music adds."""
+    loud = max(0.0, min(1.0, passage / RAIN_FULL)) ** RAIN_BENDS
+    return rests + (1.0 - rests) * reactivity * heard * (RAIN_PLAYS + (1.0 - RAIN_PLAYS) * loud)
 
 
 def window_values(state: Any) -> tuple[float, float]:
@@ -127,24 +133,26 @@ def window_values(state: Any) -> tuple[float, float]:
 
 def water_values(state: Any) -> dict[str, Any]:
     """What the weather and the music are now, as the Settings weigh them (``render_state.ConcreteRainFrame``)."""
-    from widgets.spotify_visualizer.render_state import CONCRETE_RAIN_STRIKES, CONCRETE_RAIN_WAVES
+    from widgets.spotify_visualizer.render_state import CONCRETE_RAIN_STRIKES
 
     read = state.parameters
-    rests = float(read["concrete_rain_rain"])
-    rises = (1.0 - rests) * float(read["concrete_rain_rain_reactivity"])
-    rain = rests + rises * state.passage
-    haze = float(read["concrete_rain_haze"]) * (HAZE_RESTS + HAZE_RAINS * rain)
-    stir = float(read["concrete_rain_stir"]) * (STIR_RESTS + STIR_PLAYS * state.stir)
+    rests, reacts = float(read["concrete_rain_rain"]), float(read["concrete_rain_rain_reactivity"])
+    hard = rain_hard(rests, reacts, state.heard, state.passage)
+    rain, haze, stir = hard * (RAIN_STRAIGHT + (1.0 - RAIN_STRAIGHT) * hard), float(read["concrete_rain_haze"]), float(read["concrete_rain_stir"])
+    pour = rain_hard(rests, reacts, state.heard, state.runoff) ** POUR_CURVE + SURGE * float(read["concrete_rain_surge"]) * state.surge
     kick, snare = float(read["concrete_rain_kick_size"]), float(read["concrete_rain_snare_size"])
     strikes = [v * (snare if v < 0.0 else kick) if n % 4 == 2 else v for n, v in enumerate(state.strikes)]
-    waves = [v * float(read["concrete_rain_voice_ripples"]) if n % 4 == 1 else v for n, v in enumerate(state.waves)]
-    return {"u_water": (state.time, rain, stir, haze),
-            # the pipe follows the rain's own slow tail, and the grate steams as the rain falls off
-            "u_pour": (*((rests + rises * state.runoff + SURGE * float(read["concrete_rain_surge"]) * state.surge, STEAM * (1.0 - rain))
-                         if street_of(read).pours else (0.0, 0.0)), float(read["concrete_rain_glitter"]) * state.glitter, 0.0),
-            "u_lamp_light": lamp_light(state),
+    past, waves, bends, stirs = state.past, float(read["concrete_rain_waves"]), float(read["concrete_rain_voice_ripples"]), stir * STIR_PLAYS
+    heard = [v for n in range(0, len(past), 3) for v in (waves * past[n], bends * past[n + 1], stirs * past[n + 2], 0.0)]
+    sparks = float(read["concrete_rain_flares"])
+    return {"u_water": (state.weather, rain, stir * STIR_RESTS, haze * (HAZE_RESTS + HAZE_RAINS * hard)),
+            # the pipe follows the rain's own slow tail, and the grate steams most as the rain falls off
+            "u_pour": (*((pour, STEAM * (1.0 - STEAM_LOSES * rain)) if street_of(read).pours else (0.0, 0.0)),
+                       float(read["concrete_rain_glitter"]) * state.glitter, haze * (HAZE_RESTS + HAZE_RAINS * rests)),
+            "u_clock": (state.time, state.fall, state.past_age, hard),
+            "u_lamp_light": lamp_light(state), "u_flare": tuple(sparks * v for v in state.flares) or (0.0,) * LAMPS,
             "u_strikes": (*strikes, *(0.0,) * (4 * CONCRETE_RAIN_STRIKES - len(strikes))),
-            "u_waves": (*waves, *(0.0,) * (4 * CONCRETE_RAIN_WAVES - len(waves))),
+            "u_heard": (*heard, *(0.0,) * (4 * HEARD_SAMPLES - len(heard))),
             "u_leaves": (float(read["concrete_rain_leaves"]), float(read["concrete_rain_leaf_drift"]), *window_values(state)),
             "u_show": (*SHOW, 0.0, 0.0)}
 

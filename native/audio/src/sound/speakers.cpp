@@ -89,6 +89,7 @@ SpeakerMap::SpeakerMap(const Format &from, const Format &to)
             sum += weight(t, f);
         moves_ = moves_ && sum > 0.0;
     }
+    quieter_ = most;
     for (double &value : weights_)
         value /= most;
 }

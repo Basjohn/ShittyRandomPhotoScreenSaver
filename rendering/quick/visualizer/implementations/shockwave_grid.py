@@ -95,6 +95,24 @@ def bind_wave(values, parameters, mode_state, half_width) -> None:
         float(mode_state.animation_time), half_width))
 
 
+#: How high Idle Swell keeps the sea where the music raises none (Water Swell on).
+SWELL_IDLE = 0.12
+#: The Water Swell from which the lake's lone rings and idle ridge have wholly given way to it.
+SWELL_WHOLE = 0.3
+
+
+def bind_swell(values, parameters, mode_state, half_width) -> None:
+    """Water Swell (``basinSwell``): the sea and the chop at the amount, how far they are the lake's water, the rings."""
+    amount = max(0.0, min(1.0, float(parameter(parameters, "shockwave_grid_water_swell"))))
+    swell = mode_state.water_swell
+    rings = swell.rings if amount > 0.0 else ()
+    idle = SWELL_IDLE * max(0.0, min(1.0, float(parameter(parameters, "shockwave_grid_idle"))))
+    values["uSwell"] = (amount * (swell.sea + idle * (1.0 - swell.sea)), amount * swell.chop, float(len(rings)),
+                        min(1.0, amount / SWELL_WHOLE))
+    values["uSwellRings"] = tuple((x * half_width, z, age, amount * strength) for x, z, age, strength, _attack in rings)
+    values["uSwellFronts"] = tuple(attack for *_ring, attack in rings)
+
+
 def bind_reaction(values, parameters, mode_state, terrain) -> None:
     """Terrain Reaction for a program sampling the land height: amounts, lane drives, phase, the
     shaper's baked elevation tables, and Growth / Indents with their drives (strength 0 turns the
@@ -141,6 +159,8 @@ def bind_celestial(values,parameters,half_width,animation_time,view,drift_time):
     values["uMoonPhase"]=float(parameter(parameters,"shockwave_grid_moon_phase"))
     values["uMoonTilt"]=math.radians(float(parameter(parameters,"shockwave_grid_moon_tilt")))
     values["uMoonStyle"]=int(BASIN_MOON_STYLES[str(parameter(parameters,"shockwave_grid_moon_style"))])
+    rays=rgba(parameter(parameters,"shockwave_grid_sun_rays_color" if _rays_admitted(parameters) else "shockwave_grid_moon_color"))[:3]
+    values["uMoonRim"]=tuple(float(v)/max(*rays,1e-3) for v in rays)
     values["uSkyEnabled"]=int(bool(parameter(parameters,"shockwave_grid_sky_enabled")))
     values["uSkyStrength"]=float(parameter(parameters,"shockwave_grid_sky_strength"))
     for uniform,key in (("uSunColor","sun_color"),("uMoonColor","moon_color"),("uSkyColor","sky_color"),
@@ -152,6 +172,7 @@ def bind_celestial(values,parameters,half_width,animation_time,view,drift_time):
     values["uClouds"]=(*(float(parameter(parameters,"shockwave_grid_cloud_"+part))
                          for part in ("coverage","softness","scale")),
                        float(parameter(parameters,"shockwave_grid_cloud_opacity")) if clouds else 0.0)
+    values["uCloudThreads"]=max(0.0,min(1.0,float(parameter(parameters,"shockwave_grid_cloud_threads"))))
     # The clouds and the nebula drift on their own clock, the animation clock sped up by the music (``drift_time``).
     drift=0.03*float(parameter(parameters,"shockwave_grid_cloud_drift"))*float(drift_time)
     values["uCloudDrift"]=(drift,0.37*drift)

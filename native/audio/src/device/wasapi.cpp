@@ -14,6 +14,7 @@
 #include <mmdeviceapi.h>
 #include <propsys.h>
 
+#include <algorithm>
 #include <atomic>
 #include <bit>
 #include <chrono>
@@ -91,10 +92,24 @@ Answer answerTo(HRESULT result)
     case AUDCLNT_E_EXCLUSIVE_MODE_NOT_ALLOWED: return Answer::Barred;
     case AUDCLNT_E_UNSUPPORTED_FORMAT: return Answer::Unfit;
     case AUDCLNT_E_DEVICE_INVALIDATED: // gone, or its settings were changed: who asks finds out which
-    case AUDCLNT_E_RESOURCES_INVALIDATED:
-    case AUDCLNT_E_SERVICE_NOT_RUNNING: return Answer::Changed;
+    case AUDCLNT_E_RESOURCES_INVALIDATED: return Answer::Changed;
+    case AUDCLNT_E_SERVICE_NOT_RUNNING: return Answer::Off;
     default: return SUCCEEDED(result) ? Answer::Done : Answer::Failed;
     }
+}
+
+// Whether Windows' sound service runs. Its list of devices does not say so: with the service stopped it is still a success.
+bool serves()
+{
+    const SC_HANDLE all = OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT);
+    const SC_HANDLE one = all ? OpenServiceW(all, L"Audiosrv", SERVICE_QUERY_STATUS) : nullptr;
+    SERVICE_STATUS status {};
+    const bool known = one && QueryServiceStatus(one, &status);
+    if (one)
+        CloseServiceHandle(one);
+    if (all)
+        CloseServiceHandle(all);
+    return !known || status.dwCurrentState == SERVICE_RUNNING;
 }
 
 WAVEFORMATEXTENSIBLE described(const Setup &setup)
@@ -314,19 +329,22 @@ public:
 
     bool real() const override { return true; }
 
-    std::vector<Endpoint> list() override
+    Answer list(std::vector<Endpoint> &all) override
     {
-        std::vector<Endpoint> all;
-        const auto found = got<IMMDeviceCollection>([this](IMMDeviceCollection **to) {
-            return ready() ? system_->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, to) : E_FAIL;
-        });
+        all.clear();
+        HRESULT result = S_OK;
+        const auto found = got<IMMDeviceCollection>(
+            [this](IMMDeviceCollection **to) {
+                return ready() ? system_->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, to) : E_FAIL;
+            },
+            &result);
         UINT count = 0;
-        if (!found || FAILED(found->GetCount(&count)))
-            return all;
+        if (found)
+            result = found->GetCount(&count);
         for (UINT i = 0; i < count; ++i)
             if (const auto device = got<IMMDevice>([&](IMMDevice **to) { return found->Item(i, to); }))
                 all.push_back({ idOf(device.get()), nameOf(device.get()) });
-        return all;
+        return all.empty() && !serves() ? Answer::Off : answerTo(result);
     }
 
     std::string standard() override
@@ -382,7 +400,7 @@ public:
         } while (result != S_OK && shorten(wave));
         const Answer answer = answerTo(result);
         // Drivers say no in many ways. Only these mean that no other format would do either.
-        const bool ends = answer == Answer::Busy || answer == Answer::Barred || answer == Answer::Changed;
+        const bool ends = answer == Answer::Busy || answer == Answer::Barred || answer == Answer::Changed || answer == Answer::Off;
         return result == S_OK || ends ? answer : Answer::Unfit;
     }
 

@@ -101,8 +101,10 @@ def test_sources_lists_and_the_themes_list_share_one_list_style(dialog):
         assert shared_styles._LIVE_STYLE_BUNDLES[view][1] == ("SETTINGS_LIST_STYLE",), view
     reference = _font_signature(themes.theme_list.font())
     assert all(_font_signature(view.font()) == reference for view in lists)
-    assert _row_heights(sources.rss_list) == _row_heights(themes.theme_list) == {
-        max(_row_heights(themes.theme_list))}
+    # One row height; the Themes list shares out what its own height leaves over, so that it ends at a whole row.
+    (shared,), (shown,) = _row_heights(sources.rss_list), _row_heights(themes.theme_list)
+    themes.theme_list.itemDelegate().row_height = 0
+    assert themes.theme_list.sizeHintForRow(0) == shared <= shown < 2 * shared
 
 
 def test_the_online_rows_delegate_sets_no_font_and_fakes_no_face(dialog, monkeypatch):

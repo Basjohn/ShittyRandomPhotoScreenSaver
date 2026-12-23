@@ -1,15 +1,7 @@
-"""Inline visualizer content for the sole per-display Quick scene (drawn by the native route)."""
+"""Inline visualizer content for the sole per-display Quick scene (drawn by the native route).
 
-from .item import VisualizerRenderItem
-from .render_contract import (
-    QuickVisualizerRenderFrame,
-    snapshot_has_current_reactive_source,
-    snapshot_is_render_admissible,
-)
-
-__all__ = [
-    "QuickVisualizerRenderFrame",
-    "VisualizerRenderItem",
-    "snapshot_has_current_reactive_source",
-    "snapshot_is_render_admissible",
-]
+Importing the package loads nothing: the engine worker and the Qt-free value helpers read modules in here
+(``implementation_values``, the modes' frame values), and the item (``visualizer.item``) would load QtQuick, QtQml and
+QtGui with them. Name the module you need. Guard:
+``tests/test_visualizer_engine_worker.py::test_the_worker_loads_no_gui_stack_in_a_production_spawn``.
+"""

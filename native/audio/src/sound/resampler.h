@@ -36,8 +36,9 @@ public:
 
     // How many frames before frame 0 still have a say in it.
     int64_t reach() const { return filter_->taps / 2 - 1; }
-    // Starts anew. The next `before` frames that are fed lie before frame 0. What is not fed counts as silence.
-    void begin(int64_t before);
+    // Starts anew. The next `before` frames that are fed lie before frame 0. What is not fed counts as silence. The first
+    // frame that comes out lies phase / up behind frame 0.
+    void begin(int64_t before, uint32_t phase = 0);
     // Only when make() has given all it can.
     void feed(const double *frames, int64_t count);
     void finish(); // behind what was fed there is only silence

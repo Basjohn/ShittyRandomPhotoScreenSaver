@@ -5,6 +5,7 @@
 
 #include "../base/bytes.h"
 #include "../codecs/pcm/pcm.h"
+#include "tags.h"
 
 namespace srpss_audio {
 
@@ -12,6 +13,7 @@ namespace {
 
 constexpr int64_t kPacketFrames = 4096;
 constexpr uint64_t kMostFrames = uint64_t(1) << 40; // weeks: a length beyond it is no length
+constexpr int kMostBehind = 64;                     // chunks behind the sound that are looked at
 
 class PcmFile : public Container {
 public:
@@ -51,11 +53,13 @@ protected:
         dataAt_ = dataAt;
         frames_ = int64_t(std::min(dataBytes / frameBytes_, kMostFrames));
         contents = { CodecId::Pcm, layout.setup(), format, 0, frames_, {} };
+        contents.loudness = notes_.found();
         return {};
     }
 
     Reader &reader_;
     Window window_;
+    LoudnessNotes notes_;
 
 private:
     uint64_t dataAt_ = 0;
@@ -74,7 +78,8 @@ public:
         Reason reason;
         bool described = false, found = false;
         uint64_t dataAt = 0, dataBytes = 0, longData = 0;
-        for (uint64_t at = 12; !(described && found);) {
+        int behind = 0;
+        for (uint64_t at = 12; !(described && found) || ++behind <= kMostBehind;) {
             const uint8_t *head = window_.at(at, 8);
             if (!head)
                 break;
@@ -84,16 +89,20 @@ public:
             if (isTag(head, "ds64") && size >= 16) {
                 if (const uint8_t *p = window_.at(body, 16))
                     longData = le64(p + 8);
-            } else if (isTag(head, "fmt ")) {
+            } else if (isTag(head, "fmt ") && !described) {
                 reason = readFormat(body, size, layout, format);
                 if (reason.failed())
                     return reason;
                 described = true;
-            } else if (isTag(head, "data")) {
+            } else if (isTag(head, "data") && !found) {
                 // A program that could not go back to fill in the length leaves all ones: the sound goes to the end.
                 if (unknown)
                     size = longData ? longData : reader_.size() - body;
                 found = true, dataAt = body, dataBytes = size;
+            } else if (isTag(head, "id3 ") || isTag(head, "ID3 ")) {
+                readId3Tag(window_, body, notes_);
+            } else if (isTag(head, "bext")) {
+                readBroadcast(body, size);
             }
             if (size > reader_.size() - body)
                 break;
@@ -105,6 +114,20 @@ public:
     }
 
 private:
+    // A broadcaster's description (EBU Tech 3285): from its second version on with the loudness in LUFS and the highest
+    // level between the samples in dB, both a hundredfold.
+    void readBroadcast(uint64_t at, uint64_t size)
+    {
+        const uint8_t *p = size >= 418 ? window_.at(at, 418) : nullptr;
+        if (!p || le16(p + 346) < 2)
+            return;
+        const int loudness = int16_t(le16(p + 412)), peak = int16_t(le16(p + 416));
+        if (loudness < 0 && loudness > -7000)
+            notes_.said.track.note(Loudness::Source::Broadcast, -18.0 - loudness / 100.0);
+        if (loudness < 0 && peak > -7000 && peak < 7000)
+            notes_.said.track.notePeak(std::pow(10.0, peak / 2000.0));
+    }
+
     Reason readFormat(uint64_t at, uint64_t size, PcmLayout &layout, Format &format)
     {
         const uint8_t *p = size >= 16 ? window_.at(at, 16) : nullptr;
@@ -153,11 +176,13 @@ public:
         Format format;
         bool described = false, found = false;
         uint64_t dataAt = 0, dataBytes = 0, frames = 0;
-        for (uint64_t at = 12; !(described && found);) {
+        int behind = 0;
+        for (uint64_t at = 12; !(described && found) || ++behind <= kMostBehind;) {
             const uint8_t *head = window_.at(at, 8);
             if (!head)
                 break;
-            const bool common = isTag(head, "COMM"), sound = isTag(head, "SSND");
+            const bool common = isTag(head, "COMM") && !described, sound = isTag(head, "SSND") && !found;
+            const bool tag = isTag(head, "ID3 ") || isTag(head, "id3 ");
             const uint64_t body = at + 8, size = be32(head + 4);
             if (common) {
                 const uint32_t needed = packed ? 22 : 18;
@@ -181,6 +206,8 @@ public:
                 if (skipped > size)
                     return damaged("The description of the sound is damaged.");
                 found = true, dataAt = body + skipped, dataBytes = size - skipped;
+            } else if (tag) {
+                readId3Tag(window_, body, notes_);
             }
             if (size > reader_.size() - body)
                 break;

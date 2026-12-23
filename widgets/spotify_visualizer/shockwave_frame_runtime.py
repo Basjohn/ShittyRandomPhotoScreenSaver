@@ -34,6 +34,8 @@ from rendering.gl_programs.shockwave_grid_program import (
 )
 from rendering.gl_programs.neon_vertex_trace import TRACE_FRONTS, TRACE_LEAD
 from widgets.spotify_visualizer.frame_runtime_lifecycle import retirement_fenced
+from widgets.spotify_visualizer.neon_swell_runtime import WaterSwellState
+from widgets.spotify_visualizer.render_state import WATER_STILL, WaterSwell
 from widgets.spotify_visualizer.spectrum_frame_runtime import SpectrumFrameRuntime
 from widgets.spotify_visualizer.transient_bus import audible, musical_emphasis
 
@@ -179,6 +181,8 @@ class ShockwaveGridFrameRuntime(SpectrumFrameRuntime):
         self._event_serial = 0
         self._onset_serial = 0
         self._last_event_ts = float("-inf")
+        self._swell = WaterSwellState()
+        self._swell_on = False
         self._reset_terrain_reaction()
         self._reset_music_drive()
 
@@ -189,6 +193,7 @@ class ShockwaveGridFrameRuntime(SpectrumFrameRuntime):
             if not self._retired:
                 self._terrain_last_ts = None
                 self._music_drive_ts = None
+                self._swell.rebase_clock()
 
     def reset(self) -> None:
         super().reset()
@@ -196,8 +201,20 @@ class ShockwaveGridFrameRuntime(SpectrumFrameRuntime):
         self._event_serial = 0
         self._onset_serial = 0
         self._last_event_ts = float("-inf")
+        self._swell.reset()
         self._reset_terrain_reaction()
         self._reset_music_drive()
+
+    @retirement_fenced
+    def advance_water_swell(self, *, enabled: bool, **heard) -> WaterSwell:
+        """Water Swell's step (``WaterSwellState.advance``). Off, nothing is kept or worked out."""
+        if not enabled:
+            if self._swell_on:
+                self._swell.reset()
+                self._swell_on = False
+            return WATER_STILL
+        self._swell_on = True
+        return self._swell.advance(**heard)
 
     def _reset_music_drive(self) -> None:
         # The music drive and its capture time; the sky's drift clock and the animation time it last followed.

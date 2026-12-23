@@ -70,7 +70,8 @@ def test_shadow_direction_arrow_consumes_the_semantic_button_foreground(qt_app, 
 def test_combo_indicator_consumes_shared_stepper_state_roles(qt_app, monkeypatch, state):
     """The knob paints the theme's resolved stepper role for its state, exactly as the shared stepper QSS does
     (``theme.color``: the authored role after the Settings surface composition, which calibrates surface alpha
-    to the material), never the authored entry itself."""
+    to the material), never the authored entry itself. The switched-off one is derived from the theme's own fields, so
+    that it is quiet in every theme (``SWITCHED_OFF_FRAMES``)."""
     from ui.widgets import combo_knob_overlay as knobs
     colors = dict(DEFAULT_DARK_SETTINGS_THEME.colors)
     role = "control.stepper." + ("surface" if state == "normal" else state + "_surface")
@@ -83,7 +84,12 @@ def test_combo_indicator_consumes_shared_stepper_state_roles(qt_app, monkeypatch
     host.setEnabled(state != "disabled")
     try:
         expected = theme.color(role).as_tuple()
-        assert expected[:3] == colors[role].as_tuple()[:3], "the state's own role, not another stepper role"
+        others = {theme.color("control.stepper." + other).as_tuple()
+                  for other in ("surface", "hover_surface", "pressed_surface", "disabled_surface")
+                  if not role.endswith("." + other)}
+        assert expected not in others, "the state's own role, not another stepper role"
+        if state != "disabled":
+            assert expected[:3] == colors[role].as_tuple()[:3]
         assert overlay._resolve_color().getRgb() == expected
         host.setProperty("previewKnob" + state.title(), "#123456")
         assert overlay._resolve_color() == QColor("#123456")

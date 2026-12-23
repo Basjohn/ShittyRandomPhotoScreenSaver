@@ -6,10 +6,11 @@
 
 The temporary checklist of side defects: a lab check owed at reuse, the onboarding media mismatch and stepped edges on
 Waveform's ribbons and dashes on Extruded Bubble's single shells are open, so is a swollen bubble that covers half the
-view, and so are five tests that fail on main (22 Dec); two of the native core (hosting a window held the GUI thread,
-a process ending with the core's objects open hung) are closed with their build; its spikes on fused shells and glow
-that shone through its glass are closed. The watches with no work owed (a Studio tooltip failure, a rehearsal probe
-failure, an Extruded Bubble P repeat frame, an 18 Dec stall pair) are in the [Watchlist](Watchlist.md).
+view, and so are four layout defects of Settings and the Studio (23 Dec) and five tests that fail on main (22 Dec); two
+of the native core (hosting a window held the GUI thread, a process ending with the core's objects open hung) are closed
+with their build; its spikes on fused shells and glow that shone through its glass are closed. The watches with no work
+owed (a Studio tooltip failure, a rehearsal probe failure, an Extruded Bubble P repeat frame, an 18 Dec stall pair) are
+in the [Watchlist](Watchlist.md).
 
 ## Index
 
@@ -34,6 +35,12 @@ failure, an Extruded Bubble P repeat frame, an 18 Dec stall pair) are in the [Wa
       a shell drawn over half of the view counts as a small one and stands there whole. Fused groups already go by the
       drawn radius. Cure to weigh: judge the fade by the radius at the top of the preset's breath, which is as steady
       over a beat as today's. Owner: Extruded Bubble's builder.
+- [ ] **The reactivity store does not know Extruded Spectrum's cast shadow (23 Dec, found while merging main into Neon
+      Lake's branch).** `1f1945355` gave the program tuple a fifth field, `shadow` (`extruded_spectrum_program.py:42`).
+      `_es_variants`, `_es_switches` (`tools/visualizer_replay/reactivity_store.py`) and `pairwise_sets.es_rows` still
+      have four, so eleven tests of `tests/test_reactivity_es_coverage.py` fail on main. Whether the shadow becomes a
+      switch of its own (more branch runs, their baselines) or stays outside like Neon Lake's eclipse is the lead's
+      choice. Owner: Extruded Spectrum's builder.
 - [ ] **Hidden solids may be shaded all the same (23 Dec, found on Waveform's stones, worth 9 of 17 ms there at 4K).** A
       fragment drawn into the scene's shared target ends in `srpssItemOnly`, which may throw the pixel away; with a
       depth write the driver then tests depth after shading, so drawing front to back saves nothing. Extruded Bubble's
@@ -74,11 +81,11 @@ failure, an Extruded Bubble P repeat frame, an 18 Dec stall pair) are in the [Wa
       among them, which is likely the cause and not proven. Until it is mended the store can neither pass nor fail a
       change to this mode. Fix: `--readmit-provenance` if every judged value is unchanged, else a capture
       ([the rule](../Guides/Fast_Reactivity_Baselines.md)). Owner: the lead, before Extruded Bubble's next acceptance.
-- [ ] **Sphere loads the GUI stack into the engine worker (22 Dec, found on main).** `sphere_zones._blocks` imports
-      `sphere_voxel_geometry` through the package `rendering.quick.visualizer`, whose `__init__` imports `item.py` and
-      with it QtQuick, QtQml and QtGui.
-      `test_visualizer_engine_worker.py::test_the_worker_loads_no_gui_stack_in_a_production_spawn` fails. Fix: hold the
-      block geometry where importing it loads no Quick item. Owner: Sphere's zones, still in work.
+- [x] **Sphere and Extruded Bubble loaded the GUI stack into the engine worker (found 22 Dec, closed 23 Dec).** Both
+      read plain helpers in `rendering.quick.visualizer`, and that package's `__init__` loaded the item with QtQuick,
+      QtQml and QtGui. Sphere's failure hid Extruded Bubble's. The package now loads nothing by itself; Sphere's block
+      geometry stands beside its reader, `widgets/spotify_visualizer/sphere_voxel_geometry.py`. Guard:
+      `test_visualizer_engine_worker.py::test_the_worker_loads_no_gui_stack_in_a_production_spawn`.
 - [x] **Colour rows' labels did not line up with their neighbours (found and closed 22 Dec).** "Text Colour:" was 13 px
       beside 14 px labels and started 3 px left of them on Clocks, Weather, Media, Reddit, Gmail and Transitions: six
       copies of a colour row with a label style of its own. The copies and the style are gone, a colour row is the
@@ -211,6 +218,44 @@ failure, an Extruded Bubble P repeat frame, an 18 Dec stall pair) are in the [Wa
       themes built and thrown away each time. Cure to look at: one shared dialog and one prepared profile per file where
       a test changes nothing, no test dropped. Owner: the full code audit (plan step 14b), measured alone on a quiet
       machine first.
+- [x] **Concrete Rain's pour jumped to another place in its fall (found and closed 23 Dec, with 6g).** Each piece of it
+      was timed by its own way down, which every kick changes, so after some minutes one kick threw all pieces elsewhere
+      at once. All take the same time now (`concrete_liquid.py`, `POUR_EVERY`).
+- [x] **Concrete Rain's lab lost a third of the kicks (found and closed 23 Dec).** It gave the runtime the newest tick
+      of a recording once a drawn frame, at 60 frames a second against the app's 90 ticks. Every tick is heard now
+      (`tools/labs/concrete_rain/songs.py`); pictures and counts of music made with it before that day show too few
+      hits.
+- [ ] **Concrete Rain's clocks grow coarse after a day (23 Dec, read in the code, not seen).** The record holds the
+      weather's and the drops' clocks as 32-bit floats of seconds since the start: after 24 hours a step is .008 s,
+      after 48 hours .016, so slow water would move in small jumps. Cure: let the runtime take them round at a whole
+      number of turns of whatever reads them, or carry a fraction beside the count. Owner: Concrete Rain, with 6e.
+- [ ] **A few hard orange specks beside the corner's smeared far lamps (23 Dec, in main too).** At 1920x1080 about x
+      1480 to 1720, y 150 to 330: the smear of what is far (`SMEAR`, `concrete_water.py`) picks up single bright pixels
+      of the lamps' cores. Owner: Concrete Rain, with its next picture pass.
+- [~] **The settings tree's rail strikes through labels (23 Dec; built with the alignment, to be accepted with it).**
+  Guided Setup's Clocks, Gmail and Steam pages and Cache Maintenance: `ui/widgets/bucket_tree.py` skips a row's own
+  label when it has a description style, so the rail runs through it to the control. Fix and picture:
+  [Settings_Alignment.md](Settings_Alignment.md) 2.1. Owner: its step 1.
+- [~] **"Conflicts with ..." makes a widget's Layout page wider than the window (23 Dec; built with the alignment).**
+  The line never wraps and its end is cut (24 to 97 px): `ui/tabs/widgets_tab.py::_update_stack_status`.
+  [Settings_Alignment.md](Settings_Alignment.md) 2.2. Owner: its step 1.
+- [ ] **Settings by keyboard and screen reader (23 Dec, found on the alignment's Tab walk; older than it).** (1) One
+  control in nine has no name a screen reader can say: a box or slider behind a label (Position, Margin, Monitor, a
+  transition's duration) is announced as its kind alone. Cure to look at: the one place that already visits every field
+  of a page with its column (`ui/settings_control_columns.py`) gives a nameless one the words of its row's label. (2)
+  Tab passes the headers of all buckets before it enters the open one, because the headers are built first
+  (`build_bucket_toggle`'s callers); it should go from a header into its own body. Owner: the lead; nothing owed now.
+- [ ] **Usage Ratio on the Sources page is hard to read in some themes (23 Dec, seen on the alignment's pictures; older
+  than it).** Its frame takes the theme's accent fill and its two figures keep the page's text colour: 2.6 to 1 in
+  Alpine Observatory, where text needs 4.5. The frame also stays as bright while the control is off. Fix: the figures
+  take a text role checked on the frame's own fill (`ui/tabs/sources_tab.py`, `ratioFrame`). Owner: the lead.
+- [~] **The lowest 10 px of a Studio panel took no clicks (23 Dec, found and mended with the alignment).** The scroll
+  view's horizontal bar, unseen and with nothing to scroll, lay over them; a row scrolled to the panel's lower edge
+  could be missed. `C.ScrollBar.horizontal.policy` is off in every scroll view of the Studio (`StudioShell.qml`,
+  `ThemeEditor.qml`, `HelpOverlay.qml`).
+- [~] **The Studio's Response Editor scrolls sideways in a 1280 window (23 Dec; built with the alignment).** It asks for
+  820 px and gets 808 (`ui/studio/qml/StudioShell.qml`, `dockFlick`); not at the default 1500. Owner: the same list,
+  step 4.
 - [ ] **Loading a layout slot shows no new frame for about 0.6 to 0.75 s (measured 23 Dec; the same before the slots'
       previews).** A load replaces the whole display generation (the fenced rebuild), so the old windows end and the new
       ones are built and revealed. Four loads each on one 4K display with recorded music: 662, 663, 760 and 555 ms on

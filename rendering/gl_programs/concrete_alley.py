@@ -1,12 +1,12 @@
 """Concrete Rain's second place, the alley (step 6c, ``Docs/Tasks/Design/Concrete_Rain.md``; plate
 ``Plates/Concrete_Rain_Alley.webp``): what stands where, of what, its lamps and its air. How a ray finds it and how light
 falls is every place's (``concrete_street``); so is the water. The lamps keep the street's roles: 3 and 6 are the small cool
-ones the snare moves, 5 and 7 fill from where no eye looks.
+ones, 5 and 7 fill from where no eye looks.
 
 There is no pavement: ``pavement`` says so, and the whole ground is one road under water."""
 from __future__ import annotations
 
-from rendering.gl_programs.concrete_street import LIGHT_GLSL, MARCH_GLSL, NUMBERS_GLSL, STREET_GLSL
+from rendering.gl_programs.concrete_street import LIGHT_GLSL, MARCH_GLSL, NUMBERS_GLSL, SHORE_GLSL, STREET_GLSL
 
 _PLACE = """
 // ---- the place. x right, y up, z away; metres.
@@ -313,12 +313,15 @@ vec4 perch(vec3 r) {      // drops burst on the lid and the near bag too
         return vec4(q.x, 0.0, q.y, 1.0); }
     float a = r.y * 1.55 - 0.02, b = r.x > 0.19 ? 1.50 + 0.10 * r.z : r.z * 1.60 - 0.05; vec2 q = SKIP_AT + vec2(a * SKIP_WAY.x - b, a * SKIP_WAY.y); return vec4(q.x, lidAt(b) + 0.04, q.y, 1.0);
 }
+#ifndef FLARED
+#define FLARED(i) 1.0      // how much brighter a glint of that lamp is now: the water's own
+#endif
 float gWide = 1.0;
 float holds_(float side) { return mix(0.40, 1.0, smoothstep(-0.128, -0.088, side)) * mix(1.0, 0.62, smoothstep(0.08, 0.16, side)); }      // the walls keep the light at the end from the air before them
 vec3 litRain(vec3 p, vec3 w) {      // low, at the alley's end; and under each lamp, a shaft from its hood to the ground
     float up = max(w.y, 0.0); vec2 way = w.xz / max(length(w.xz), 1e-3); vec3 sum = vec3(0.028, 0.041, 0.049) * exp(-up * up / 0.030) * exp(-pow((way.x + 0.02) / 0.42, 2.0)) * step(0.0, way.y) * mix(holds_(way.x), 1.0, 0.25);
     for (int i = 0; i < 4; ++i) { if (i == 2) continue; vec3 to = (i == 0 ? vec3(2.20, 4.29, 10.1) : LAMP[i].at) - p; float far = length(to.xz), off = way.x * to.z - way.y * to.x + (i == 0 ? 0.22 * (vnoise(vec2(p.z * 2.3, 0.3 * SPRAY_CLOCK)) - 0.5) + 0.12 * (vnoise(p.xz * vec2(3.0, 9.0) + 0.4 * SPRAY_CLOCK) - 0.5) : 0.0), ahead = dot(way, to.xz); if (ahead < 0.3) continue;
-        float high = p.y + up / max(length(w.xz), 1e-3) * ahead, top = LAMP[i].at.y, wide = i == 0 ? 0.030 + 0.006 * far + 0.012 * max(top - high, 0.0) : 0.13 + 0.05 * max(top - high, 0.0); sum += LIT(i) * LAMP[i].size * LAMP[i].size * (i == 0 ? 0.30 * smoothstep(0.3, 4.0, ahead) * mix(0.45, 1.25, vnoise(p.xz * vec2(2.0, 1.6) + 4.0)) : i == 1 ? 0.034 : 0.30) * exp(-off * off / (wide * wide * gWide * gWide)) * smoothstep(top + 0.5, top - 1.5, high) * exp(-0.35 * max(top - high, 0.0)); }
+        float high = p.y + up / max(length(w.xz), 1e-3) * ahead, top = LAMP[i].at.y, wide = i == 0 ? 0.030 + 0.006 * far + 0.012 * max(top - high, 0.0) : 0.13 + 0.05 * max(top - high, 0.0); sum += LIT(i) * FLARED(i) * LAMP[i].size * LAMP[i].size * (i == 0 ? 0.30 * smoothstep(0.3, 4.0, ahead) * mix(0.45, 1.25, vnoise(p.xz * vec2(2.0, 1.6) + 4.0)) : i == 1 ? 0.034 : 0.30) * exp(-off * off / (wide * wide * gWide * gWide)) * smoothstep(top + 0.5, top - 1.5, high) * exp(-0.35 * max(top - high, 0.0)); }
     for (int i = 0; i < 3; ++i) { float off = (way.x - (i == 0 ? -0.1298 : i == 1 ? 0.0480 : -0.0060)) / (i == 2 ? 0.0130 : 0.0100); sum += (i == 2 ? vec3(0.62, 0.84, 1.0) * 1.15 : vec3(1.0, 0.74, 0.48) * (i == 0 ? 0.25 : 0.13)) * exp(-off * off) * exp(-up * up / 0.05) * step(0.0, way.y) * smoothstep(3.6, 5.5, length(p.xz)); }      // the lit windows of the tall house, the lit doorway
     { vec2 e = vec2(2.585, 7.36) - p.xz; float al = dot(way, e), of = way.x * e.y - way.y * e.x, high = p.y + up / max(length(w.xz), 1e-3) * al; if (al > 0.15) sum += mix(vec3(0.62, 0.76, 0.90) * 0.16, vec3(1.0, 0.95, 0.87) * 0.42, smoothstep(0.6, 3.2, high)) * smoothstep(4.5, 4.1, high) * exp(-of * of / (0.0012 + 0.0010 * al)); }      // the post's lit edge
     return sum;
@@ -335,12 +338,25 @@ float startsPast(int id, vec3 p) { return 0.0; }
 vec3 lampOn(int i, int id, vec3 p, float far, vec3 add) { if (i == 2 && id == GLASS || i == 4) return vec3(0.0); if (i == 0) add *= vec3(0.70, 0.90, 1.08); if (id == STEEL) add *= p.x < -3.0 ? 0.004 : p.x > 2.5 && p.z < 9.0 ? 0.0015 : i == 0 ? 0.010 : 0.35; if (id == BRICK) add *= (p.z > 7.3 && p.z < 10.5 && p.x > 2.6 ? 0.02 : p.x < 0.0 && p.z < 20.0 ? mix(1.0, 0.05, smoothstep(8.0, 10.0, p.z)) : 1.0) * (i == 0 ? 0.34 : 0.5) * (i == 6 ? 0.05 : p.x > 0.0 ? (p.z > 17.6 ? 0.45 : p.z > 7.3 ? 0.16 : i > 4 ? 0.06 : i == 0 ? 0.012 : 0.04) : i > 4 && p.z < 4.7 ? 0.08 : 0.30); if (id == DOOR) add *= p.x < 0.0 ? 0.006 : p.z > END ? 0.12 : 0.006; if (id == SKIP && p.y > 1.02) { vec3 q = skipSpace(p); add *= vec3(0.80, 0.95, 1.12) * (0.03 + 0.25 * smoothstep(0.50, 0.75, vnoise(vec2(q.z * 9.0, 5.0 * floor(q.x / 0.095))))); } if (id == IRON) add *= i == 0 ? 0.025 : 0.10; if (id == SKIP && i == 2) add *= 0.1; if (id == SKIP && i > 4) add *= vec3(0.75, 0.95, 1.15); if (id == BAG) add *= p.x < -3.0 && p.z > 8.0 ? 0.10 : i == 0 ? 0.35 : i == 1 ? 0.8 : 0.05; return add / (1.0 + 0.9 * max(add.x, max(add.y, add.z))); }
 """
 
+#: As ``concrete_street.SHORE_GLSL``: the walls, the skip, the bags and the post.
+_SHORE = """
+const vec3 STANDS[6] = vec3[6](vec3(2.79, 7.42, 0.216), vec3(-3.24, 3.93, 0.46), vec3(-3.86, 4.02, 0.38), vec3(-2.44, 9.00, 0.50), vec3(-1.84, 8.80, 0.24), vec3(-3.55, 9.15, 0.50));      // the post and the bags: where, how wide
+vec3 shoreAt(vec2 p) {      // how far the nearest thing that stands in this water is, and which way it looks
+    vec3 near = p.y > 7.4 && RIGHT - p.x < p.x - LEFT ? vec3(RIGHT - p.x, -1.0, 0.0) : vec3(p.x - LEFT, 1.0, 0.0), one; vec2 q = p - TURN_AT, side = vec2(-0.843, -0.537);
+    if (dot(q, TURN_WAY) > -0.1) { one = vec3(dot(q, side), side); if (one.x < near.x) near = one; }
+    q = p - SKIP_AT; side = vec2(0.945, -0.328); vec2 d = vec2(dot(q, side), max(-q.y, q.y - 1.5 * SKIP_WAY.y)), o = max(d, 0.0); float far = length(o); o = far > 1e-4 ? o / far : d.x > d.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
+    one = vec3(far + min(max(d.x, d.y), 0.0), normalize(o.x * side + vec2(0.0, o.y * (q.y < 0.7 ? -1.0 : 1.0)))); if (one.x < near.x) near = one;
+    for (int i = 0; i < 6; ++i) { q = p - STANDS[i].xy; far = length(q); if (far - STANDS[i].z < near.x) near = vec3(far - STANDS[i].z, q / max(far, 1e-3)); }
+    return near;
+}
+"""
+
 ALLEY_GLSL = NUMBERS_GLSL + _PLACE + MARCH_GLSL + _STUFF + LIGHT_GLSL
 
 
 def of_alley(text: str) -> str:
     """One of the program's texts, told of the alley instead of the corner; one that knows no place stays as it is."""
-    return text.replace(STREET_GLSL, ALLEY_GLSL)
+    return text.replace(STREET_GLSL, ALLEY_GLSL).replace(SHORE_GLSL, _SHORE)
 
 
 __all__ = ["ALLEY_GLSL", "of_alley"]

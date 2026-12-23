@@ -4,8 +4,11 @@
 
 #include <algorithm>
 #include <charconv>
+#include <cmath>
+#include <string>
 
 #include "../base/bytes.h"
+#include "tags.h"
 
 namespace srpss_audio {
 
@@ -32,7 +35,11 @@ public:
             if (!isSound)
                 continue;
             if (!now.failed() && !packets_.empty()) {
-                readNotes(movie);
+                LoudnessNotes notes;
+                readNotes(movie, notes);
+                for (const Box &around : { track, movie })
+                    readLoudness(around, notes.said);
+                contents.loudness = notes.found();
                 // AAC's description does not say everything: the codec looks at the first packets, too.
                 std::vector<uint8_t> packet;
                 for (size_t i = 0; contents.codec == CodecId::Aac && i < std::min<size_t>(packets_.size(), 2); ++i)
@@ -279,9 +286,10 @@ private:
         return {};
     }
 
-    // iTunes and what learned from it tell the encoder's delay and the sound's length in frames, in a note among the tags:
-    // hexadecimal numbers, of which the second is the delay and the fourth the length.
-    void readNotes(const Box &movie)
+    // iTunes and what learned from it write notes with names among the tags. One tells the encoder's delay and the sound's
+    // length in frames: hexadecimal numbers, of which the second is the delay and the fourth the length. Others say how loud
+    // it is.
+    void readNotes(const Box &movie, LoudnessNotes &notes)
     {
         Box user, tags, list, note, name, data;
         if (!find(movie, "udta", user) || !find(user, "meta", tags))
@@ -292,10 +300,18 @@ private:
         if (!find(tags, "ilst", list))
             return;
         for (; find(list, "----", note); list.begin = note.end) {
-            if (!find(note, "name", name) || name.size() != 12 || !(p = window_.at(name.begin, 12))
-                || std::memcmp(p + 4, "iTunSMPB", 8) != 0 || !find(note, "data", data) || data.size() < 8 + 44 || !(p = window_.at(data.begin + 8, 44)))
+            if (!find(note, "name", name) || name.size() < 5 || name.size() > 68 || !(p = window_.at(name.begin, size_t(name.size()))))
                 continue;
-            const auto *text = reinterpret_cast<const char *>(p);
+            const std::string called(reinterpret_cast<const char *>(p) + 4, size_t(name.size()) - 4);
+            if (!find(note, "data", data) || data.size() < 9 || data.size() > 520 || !(p = window_.at(data.begin, size_t(data.size()))))
+                continue;
+            const auto *text = reinterpret_cast<const char *>(p) + 8;
+            if (called != "iTunSMPB") {
+                notes.note(called, { text, size_t(data.size()) - 8 });
+                continue;
+            }
+            if (data.size() < 8 + 44)
+                continue;
             uint64_t numbers[4] = {};
             const char *at = text;
             for (uint64_t &number : numbers) {
@@ -305,7 +321,33 @@ private:
             }
             noted_ = numbers[3] > 0 && numbers[3] < (uint64_t(1) << 40) && numbers[1] < 65536;
             delay_ = int64_t(numbers[1]), frames_ = int64_t(numbers[3]);
+        }
+    }
+
+    // The loudness box (ISO 14496-12), one for the track and one for the album: the highest sample, then measurements of
+    // several kinds. That of the whole sound counts, and if there is none, that of its speech.
+    void readLoudness(const Box &around, Loudness &said)
+    {
+        Box user, all, box;
+        if (!find(around, "udta", user) || !find(user, "ludt", all))
             return;
+        for (const bool album : { false, true }) {
+            const uint8_t *p = nullptr;
+            const auto n = !(album ? find(all, "alou", box) : find(all, "tlou", box)) ? size_t(0) : size_t(std::min<uint64_t>(box.size(), 1024));
+            if (n < 4 || !(p = window_.at(box.begin, n)))
+                continue;
+            const size_t from = p[0] ? 6 : 4; // its later version has a count and the number of an equalizer in front
+            if (n < from + 7)
+                continue;
+            Loudness::Level &level = album ? said.album : said.track;
+            double loudness = 0.0;
+            for (size_t i = 0, at = from + 7; i < p[from + 6] && at + 3 <= n; ++i, at += 3)
+                if (p[at] == 1 || (p[at] == 2 && loudness == 0.0))
+                    loudness = p[at + 1] * 0.25 - 57.75;
+            if (loudness != 0.0)
+                level.note(Loudness::Source::Box, -18.0 - loudness);
+            if (const uint32_t peak = (uint32_t(p[from + 2]) << 4) | (p[from + 3] >> 4); loudness != 0.0 && peak)
+                level.notePeak(std::pow(10.0, (20.0 - peak / 32.0) / 20.0));
         }
     }
 

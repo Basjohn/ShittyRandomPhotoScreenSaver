@@ -3,6 +3,7 @@
 
 #include "../src/base/bytes.h"
 #include "ogg.h"
+#include "tags.h"
 
 using namespace srpss_audio;
 using namespace test;
@@ -15,6 +16,7 @@ struct OpusOptions {
     int application = OPUS_APPLICATION_AUDIO;
     int gain = 0;          // in 256ths of a decibel
     int64_t before = 0;    // the count starts here, as in a recording cut out of a stream
+    std::vector<std::string> notes = {};
 };
 
 struct Packed {
@@ -45,8 +47,7 @@ Packed encode(const Sound &sound, const OpusOptions &options = {})
     head.le(channels > 2 ? 1 : 0, 1);
     if (channels > 2)
         head.le(uint64_t(streams), 1).le(uint64_t(coupled), 1).bytes(Bytes(map, map + channels));
-    Writer comments;
-    comments.text("OpusTags").le(4, 4).text("test").le(0, 4);
+    const Bytes tags = Writer().text("OpusTags").bytes(vorbisComments(options.notes)).data;
 
     const std::unique_ptr<OpusMSDecoder, void (*)(OpusMSDecoder *)> decoder(
         opus_multistream_decoder_create(48000, channels, streams, coupled, map, &problem), opus_multistream_decoder_destroy);
@@ -56,7 +57,7 @@ Packed encode(const Sound &sound, const OpusOptions &options = {})
     OggWriter ogg(77);
     ogg.packet(head.data);
     append(packed.file, ogg.pages(true));
-    ogg.packet(comments.data);
+    ogg.packet(tags);
     append(packed.file, ogg.pages(true));
     std::vector<float> all;
     const int64_t frames = sound.frames();
@@ -82,6 +83,10 @@ Packed encode(const Sound &sound, const OpusOptions &options = {})
     packed.delay = delay;
     return packed;
 }
+
+const AddFileKind opusFiles({ "Opus", [](const Sound &sound, const std::vector<std::string> &notes) {
+    return encode(sound, { .notes = notes }).file;
+}, false });
 
 void prove(const Sound &sound, const Packed &packed)
 {

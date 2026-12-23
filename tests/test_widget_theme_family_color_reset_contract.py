@@ -18,7 +18,8 @@ def test_media_show_header_returns_to_normal_appearance_bucket() -> None:
     assert '"Header Appearance"' not in source
     assert '"header_appearance"' not in source
     assert 'tab.media_show_header_frame = QCheckBox("Show Header Pill (Logo + Title)")' in source
-    assert 'appearance_layout.addWidget(tab.media_show_header_frame)' in source
+    assert 'shown_lines = add_check_columns(appearance_layout)' in source
+    assert 'shown_lines.addWidget(tab.media_show_header_frame)' in source
     assert 'header_layout.insertWidget' not in source
 
 

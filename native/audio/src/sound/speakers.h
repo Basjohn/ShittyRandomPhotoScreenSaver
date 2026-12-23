@@ -17,6 +17,7 @@ public:
 
     bool nothing() const { return nothing_; } // the two are the same
     bool moves() const { return moves_; }     // every number stays what it is, at most in another place, and none is lost
+    double quieter() const { return quieter_; } // what every number is divided by, so that no sum is cut off
     void apply(const double *from, double *to, int64_t frames) const;
 
 private:
@@ -26,6 +27,7 @@ private:
     uint32_t from_, to_;
     std::vector<double> weights_;
     bool nothing_ = false, moves_ = true;
+    double quieter_ = 1.0;
 };
 
 } // namespace srpss_audio

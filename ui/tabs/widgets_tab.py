@@ -993,9 +993,7 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
         # grammar (§6C), with a responsive activation grid (§6D).
         modules_group = QGroupBox("Widget Modules")
         style_group_box(modules_group)
-        modules_layout = QVBoxLayout(modules_group)
-        modules_layout.setContentsMargins(0, 12, 0, 0)
-        modules_layout.setSpacing(8)
+        modules_layout = shared_styles.fit_group_layout(QVBoxLayout(modules_group))
 
         grid_host = FlowContainer(h_spacing=18, v_spacing=8, uniform_cells=True)
         self._family_activation_checkboxes = {}
@@ -1768,14 +1766,12 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
                 if message:
                     # The theme's success / warning roles, live across theme changes (never fixed colours).
                     status_label.setText(message)
-                    shared_styles.bind_shared_styles(
-                        status_label,
-                        "STATUS_SUCCESS_LABEL_STYLE" if can_stack else "STATUS_WARNING_LABEL_STYLE",
-                        base_style="",
-                    )
+                    shared_styles.show_status(status_label, "success" if can_stack else "warning")
                 else:
                     status_label.setText("")
                     status_label.setStyleSheet("")
+                # A line of its own under the row (``add_row_note``): no words, no line.
+                status_label.setVisible(bool(message))
         except Exception as e:
             logger.debug("Stack status update failed: %s", e, exc_info=True)
     

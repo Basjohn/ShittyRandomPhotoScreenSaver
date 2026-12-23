@@ -21,7 +21,7 @@ from collections.abc import Sequence
 
 from PySide6.QtCore import QRectF, Qt, Signal
 from PySide6.QtGui import QPainter, QPainterPath, QPen
-from PySide6.QtWidgets import QFrame, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from core.logging.logger import get_logger
 from core.settings.defaults import get_default_setting
@@ -58,6 +58,7 @@ TIERS_TIP = (
 _CARD_BORDER = 1.75
 _CARD_RADIUS = 14.0
 _MARGINS = (16, 14, 16, 16)
+_COLUMN = shared_styles.LABEL_WIDTH + 12          # where a row's control begins, as in every Settings row
 
 
 class Scene3DQualityCard(QFrame):
@@ -96,15 +97,14 @@ class Scene3DQualityCard(QFrame):
         self.tier_choice: SegmentedChoice | None = None
         self.reason_label = QLabel("", self)
         if tier_key is not None:
-            layout.addWidget(self._row_label("Quality", self))
             self.tier_choice = SegmentedChoice([inherit, *((name, name) for name in SCENE3D_DETAIL_NAMES)])
             self.tier_choice.setToolTip(tier_tip + "\n\n" + TIERS_TIP)
             self.tier_choice.value_changed.connect(self._on_tier_chosen)
-            layout.addWidget(self.tier_choice)
+            self._add_row(layout, "Quality", self.tier_choice)
             self.reason_label.setWordWrap(True)
             shared_styles.apply_shared_label_style(self.reason_label, "INFO_LABEL_STYLE")
             self.reason_label.setVisible(self._show_reason)
-            layout.addWidget(self.reason_label)
+            self._add_note(layout, self.reason_label)
 
         for mode, feature_id, recipe in self._features:
             self._add_feature(layout, mode, feature_id, recipe)
@@ -116,11 +116,23 @@ class Scene3DQualityCard(QFrame):
 
     # ---- construction ---------------------------------------------------------------------
 
-    @staticmethod
-    def _row_label(text: str, parent: QWidget) -> QLabel:
-        label = QLabel(text, parent)
+    def _add_row(self, layout: QVBoxLayout, text: str, control: QWidget) -> None:
+        """``text`` in the label column, its control behind it: one line a choice."""
+        row = QHBoxLayout()
+        row.setSpacing(0)
+        label = QLabel(f"{text}:", self)
         shared_styles.apply_shared_label_style(label, "FORM_ROW_LABEL_STYLE")
-        return label
+        label.setFixedWidth(_COLUMN)
+        row.addWidget(label)
+        row.addWidget(control, 1)
+        layout.addLayout(row)
+
+    @staticmethod
+    def _add_note(layout: QVBoxLayout, note: QLabel) -> None:
+        line = QHBoxLayout()
+        line.setContentsMargins(_COLUMN, 0, 0, 0)
+        line.addWidget(note)
+        layout.addLayout(line)
 
     def _add_feature(self, layout: QVBoxLayout, mode: str, feature_id: str, recipe: str) -> None:
         feature = QUALITY_FEATURES[feature_id]
@@ -130,21 +142,22 @@ class Scene3DQualityCard(QFrame):
         name = get_visualizer_mode_descriptor(mode).display_name
         tip = f"{feature.label} for {name}: {recipe}.\n\n{feature.tip}"
         if feature.kind == "method":
-            layout.addWidget(self._row_label(feature.label, self))
             control: QWidget = SegmentedChoice([(choice, choice) for choice in feature.choices])
             control.value_changed.connect(lambda value, k=key: self._write(k, value))
+            self._add_row(layout, feature.label, control)
         else:
-            control = ToggleSwitch(feature.label)
+            control = ToggleSwitch(f"{feature.label}:", label_width=_COLUMN)
+            control.setAccessibleName(feature.label)
             control.changed.connect(lambda on, k=key: self._write(k, "On" if on else "Off"))
+            layout.addWidget(control, 0, Qt.AlignmentFlag.AlignLeft)
         control.setToolTip(tip)
         control.setObjectName(f"scene3d_feature_{key}")
-        layout.addWidget(control)
         self._feature_controls[key] = control
         note = QLabel("", self)
         note.setWordWrap(True)
         shared_styles.apply_shared_label_style(note, "INFO_LABEL_STYLE")
         note.setVisible(False)
-        layout.addWidget(note)
+        self._add_note(layout, note)
         self._feature_notes[key] = note
 
     # ---- reads and writes -----------------------------------------------------------------

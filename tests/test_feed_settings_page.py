@@ -110,6 +110,20 @@ def test_one_refresh_control_for_the_whole_family(feeds_tab):
     assert minutes == [feeds_tab.feeds_refresh_minutes]
 
 
+def test_the_name_and_the_address_keep_room_for_their_shadow(feeds_tab):
+    """They fill their rows, and a row's edge cuts the shadow of a box that ends at it."""
+    from ui.tabs.shared_styles import FIELD_SHADOW_ROOM
+
+    for part in ("name", "url"):
+        field = getattr(feeds_tab, f"feeds_custom1_{part}")
+        row = field.parentWidget()
+        for width in (640, 900):
+            row.resize(width, row.sizeHint().height())
+            row.layout().activate()
+            assert field.width() > width / 2
+            assert width - field.geometry().right() - 1 >= FIELD_SHADOW_ROOM, (part, width)
+
+
 def test_page_carries_no_explanatory_fluff():
     source = (ROOT / "ui" / "tabs" / "widgets_tab_feeds.py").read_text(encoding="utf-8")
     for retired in (

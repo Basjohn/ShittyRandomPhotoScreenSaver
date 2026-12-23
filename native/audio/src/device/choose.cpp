@@ -137,6 +137,7 @@ Reason told(Answer answer, bool alone)
     case Answer::Gone: return because("The device is not there.");
     case Answer::Late: return because("The device has stopped taking sound.");
     case Answer::Over: return because("What was agreed for this run has been played.");
+    case Answer::Off: return because("The system's sound service is not running.");
     case Answer::Changed:
     case Answer::Failed: return because("The device has failed.");
     }

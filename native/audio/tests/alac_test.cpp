@@ -72,6 +72,10 @@ Packed encode(const Sound &sound, uint32_t frameSize = 4096, bool fast = false)
 
 void prove(const Sound &sound, const Bytes &file) { proveExact(file, formatOf(sound), sound.stored()); }
 
+const AddFileKind alacFiles({ "ALAC", [](const Sound &sound, const std::vector<std::string> &notes) {
+    return makeMp4(encode(sound), sound, { .tablesFirst = true, .notes = notes });
+} });
+
 // The codec alone, on one packet.
 bool isDamaged(Codec &codec, const Bytes &packet)
 {
@@ -311,6 +315,44 @@ TEST(mp4_tables_of_every_shape)
     prove(sound, makeMp4(packed, sound, { .perChunk = 1000 }));
     prove(sound, makeMp4(packed, sound, { .units = 600 })); // too coarse to say where a packet begins
     proveExact(makeMp4(packed, sound, { .tablesFirst = true, .skipped = 5000 }), formatOf(sound), slice(sound.stored(), 4, 5000, 70001));
+}
+
+TEST(mp4_says_in_a_box_how_loud_it_is)
+{
+    const Sound sound = makeSound(44100, 2, 16, 9000);
+    const Packed packed = encode(sound);
+    // The highest sample stands there in 32nds of a dB below 20, a loudness in quarters above -57.75.
+    const auto level = [](const char *name, uint64_t highest, const std::vector<std::pair<int, int>> &measured, bool later) {
+        Writer out;
+        out.be(later, 1).be(0, 3);
+        if (later)
+            out.be(1, 1).be(0, 1); // a count and the number of an equalizer
+        out.be(0, 2).be(highest << 12, 3).be(0, 1).be(measured.size(), 1);
+        for (const auto &[method, value] : measured)
+            out.be(uint64_t(method), 1).be(uint64_t(value), 1).be(0, 1);
+        return box(name, out.data);
+    };
+    const auto told = [&](const Bytes &boxes, const std::vector<std::string> &notes = {}) {
+        const Bytes file = makeMp4(packed, sound, { .tablesFirst = true, .notes = notes, .loudness = box("ludt", boxes) });
+        prove(sound, file);
+        survive(file, 9000);
+        Reason reason;
+        return openTrack(file, reason)->loudness();
+    };
+    using Source = Loudness::Source;
+    for (const bool later : { false, true }) {
+        const Case at(later ? "the later version" : "the first version");
+        std::vector<std::pair<int, int>> measured { { 1, 175 }, { 2, 100 } }; // the whole sound's, and that of its speech
+        if (later)
+            std::swap(measured[0], measured[1]);
+        const Loudness both = told(joined({ level("tlou", 832, measured, later), level("alou", 640, { { 2, 167 } }, later) }));
+        CHECK(both.track.source == Source::Box && both.track.gain == -4.0 && std::abs(both.track.peak - 0.501187) < 1e-6);
+        CHECK(both.album.source == Source::Box && both.album.gain == -2.0 && both.album.peak == 1.0);
+    }
+    const Loudness one = told(level("alou", 832, { { 1, 175 } }, false), { "REPLAYGAIN_TRACK_GAIN=-3 dB" });
+    CHECK(one.track.source == Source::ReplayGain && one.track.gain == -3.0 && one.track.peak == 0.0);
+    CHECK(one.album.source == Source::Box && one.album.gain == -4.0);
+    CHECK(told(level("tlou", 832, {}, false)) == Loudness {}); // nothing was measured
 }
 
 TEST(mp4_what_cannot_be_played_is_refused_with_a_reason)

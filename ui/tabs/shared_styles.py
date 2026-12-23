@@ -5,6 +5,7 @@ don't duplicate them.
 """
 import re
 import weakref
+import zlib
 from typing import Callable
 
 try:
@@ -14,10 +15,12 @@ try:
 except Exception:  # pragma: no cover - PySide test/import fallback
     Shiboken = None  # type: ignore[assignment]
 
-from PySide6.QtCore import QSignalBlocker, QSize, Signal, Qt
-from PySide6.QtGui import QColor, QPainter, QPen
+from PySide6.QtCore import QEvent, QSignalBlocker, QSize, Signal, Qt
+from PySide6.QtGui import QColor, QPainter, QPalette, QPen
 from PySide6.QtWidgets import (
     QApplication,
+    QCheckBox,
+    QGridLayout,
     QLabel,
     QSlider,
     QToolButton,
@@ -135,8 +138,8 @@ def _theme_gradient(token: str, theme: SettingsThemeSpec | None = None) -> str:
 # (``field_radius_px``), so a field and its cast always have the same corners. They were written twice before
 # (literals here, "fields are pills" in the cast), and the cast's corners disagreed with the field's (5 Dec).
 FIELD_RADIUS_PX = {
-    "spin": 18, "line": 18, "theme_filter": 14,
-    "combo": 18, "combo.regular": 20, "combo.compact": 17, "combo.mini": 16, "combo.hero": 20,
+    "spin": 20, "line": 20, "theme_filter": 14,
+    "combo": 18, "combo.regular": 20, "combo.compact": 17,
 }
 
 
@@ -193,6 +196,25 @@ FORM_LABEL_HEIGHT = 34
 #: The label column of every form row. The longest label, "Text Shadow Extra Offset:", takes 168 px in the wider
 #: letters of the light themes; a label that does not fit wraps and makes its row taller than its neighbours.
 LABEL_WIDTH = 170
+#: Between two rows of a bucket or a box: one value for every page.
+BUCKET_ROW_SPACING = 4
+#: Between the bucket headers of one level, on every level: unlike rows they bring no air of their own.
+BUCKET_HEADER_SPACING = 12
+#: What a row keeps above and below its controls, which cast their shadows there.
+ROW_MARGIN = 8
+#: The first half of a pair (``add_pair_row``): what the deepest bucket of the narrowest window leaves for one of two.
+#: Every fixed drop-down and every spin box with its unit fits behind a label in it; a font box grows with the family it
+#: shows up to that place (``add_font_row``).
+PAIR_FIRST_WIDTH = 400
+PAIR_SPACING = 12
+#: What a box needs free to its right for the shadow it casts there; the edge of its row cuts the rest.
+FIELD_SHADOW_ROOM = 6
+#: What is left for a field, and its shadow, behind a label in the first half.
+PAIR_FIELD_WIDTH = PAIR_FIRST_WIDTH - LABEL_WIDTH - 12 - FIELD_SHADOW_ROOM
+#: One of three columns of check boxes (``add_check_columns``) in the same space.
+CHECK_COLUMN_WIDTH = 257
+#: Inside a page's box (``fit_group_layout``): left, top, right, bottom.
+GROUP_MARGINS = (9, 12, 9, 12)
 
 _last_moved_slider: weakref.ref | None = None
 
@@ -224,6 +246,7 @@ def _build_form_label_style() -> str:
         "margin-top: -1px;"
         "margin-bottom: 0px;"
         "qproperty-alignment: AlignVCenter;"
+        "qproperty-indent: 0;"   # the words start where the controls start, not half an x further in
     )
 
 
@@ -243,6 +266,7 @@ def _build_form_row_label_style() -> str:
         "margin-top: -1px;"
         "margin-bottom: 0px;"
         "qproperty-alignment: AlignVCenter;"
+        "qproperty-indent: 0;"   # the words start where the controls start, not half an x further in
     )
 
 
@@ -262,6 +286,7 @@ def _build_form_label_style_disabled() -> str:
         "margin-top: -1px;"
         "margin-bottom: 0px;"
         "qproperty-alignment: AlignVCenter;"
+        "qproperty-indent: 0;"   # the words start where the controls start, not half an x further in
     )
 
 
@@ -281,6 +306,7 @@ def _build_form_row_label_style_disabled() -> str:
         "margin-top: -1px;"
         "margin-bottom: 0px;"
         "qproperty-alignment: AlignVCenter;"
+        "qproperty-indent: 0;"   # the words start where the controls start, not half an x further in
     )
 
 
@@ -350,6 +376,20 @@ def apply_shared_label_style(label: QLabel, role: str) -> None:
         raise KeyError(f"Unknown shared label style role: {role!r}")
     label.setStyleSheet(style_sheet)
     _remember_live_label(label, role)
+
+
+class LinkNote(QLabel):
+    """A note with a link in it. The link takes the theme's text colour: Qt's own is a dark grey nobody can read on a dark
+    theme, and no style sheet reaches it."""
+
+    def event(self, event) -> bool:  # type: ignore[override]
+        handled = super().event(event)
+        if event.type() in (QEvent.Type.Polish, QEvent.Type.StyleChange):
+            palette, colour = self.palette(), _theme_qcolor("text.primary")
+            if palette.color(QPalette.ColorRole.Link) != colour:
+                palette.setColor(QPalette.ColorRole.Link, colour)
+                self.setPalette(palette)
+        return handled
 
 
 def _render_shared_style_bundle(
@@ -492,7 +532,7 @@ def add_aligned_row_widget(
     label_text: str,
     *,
     wrap: bool = True,
-    margins: tuple[int, int, int, int] = (0, 8, 0, 8),
+    margins: tuple[int, int, int, int] = (0, ROW_MARGIN, 0, ROW_MARGIN),
     spacing: int = 12,
     content_margins: tuple[int, int, int, int] = (0, 0, 0, 0),
     content_spacing: int = 12,
@@ -517,7 +557,7 @@ def add_aligned_row(
     label_text: str,
     *,
     wrap: bool = True,
-    margins: tuple[int, int, int, int] = (0, 8, 0, 8),
+    margins: tuple[int, int, int, int] = (0, ROW_MARGIN, 0, ROW_MARGIN),
     spacing: int = 12,
     content_margins: tuple[int, int, int, int] = (0, 0, 0, 0),
     content_spacing: int = 12,
@@ -534,6 +574,149 @@ def add_aligned_row(
         content_spacing=content_spacing,
     )
     return content_layout, label
+
+
+def add_pair_row(parent_layout: QVBoxLayout) -> tuple[QVBoxLayout, QVBoxLayout]:
+    """Two settings one sets together, side by side: rows go into the two halves as they would into ``parent_layout``.
+
+    The second half starts at the same distance from the first on every page and in every window (``PAIR_FIRST_WIDTH``):
+    in a wide window the two stay together instead of drifting apart. A hidden half keeps its place empty, so its
+    partner never moves; with both hidden the row takes no height. ``settingsPairHalf`` tells the spin box columns
+    (``ui/settings_control_columns.py``) that a half is part of a row."""
+    pair = QGridLayout()
+    pair.setContentsMargins(0, 0, 0, 0)
+    pair.setSpacing(0)                    # a grid drops the space beside an empty column: the first half keeps it
+    pair.setColumnMinimumWidth(0, PAIR_FIRST_WIDTH + PAIR_SPACING)
+    pair.setColumnStretch(1, 1)
+    parent_layout.addLayout(pair)
+    halves = []
+    for column in (0, 1):
+        half = QVBoxLayout()
+        # A field as wide as the half (a light theme's wider letters) casts its shadow into the space between the two.
+        half.setContentsMargins(0, 0, 0 if column else PAIR_SPACING - FIELD_SHADOW_ROOM, 0)
+        half.setSpacing(0)
+        half.setProperty("settingsPairHalf", True)
+        pair.addLayout(half, 0, column)
+        halves.append(half)
+    return halves[0], halves[1]
+
+
+def add_check_columns(parent_layout: QVBoxLayout, columns: int = 2) -> QGridLayout:
+    """A list of check boxes in columns, filled row by row with plain ``addWidget``.
+
+    Two columns stand where a pair's halves stand; three share the narrowest page's width."""
+    grid = QGridLayout()
+    grid.setContentsMargins(0, 0, 0, 0)
+    grid.setHorizontalSpacing(PAIR_SPACING)
+    grid.setVerticalSpacing(BUCKET_ROW_SPACING)
+    grid.setDefaultPositioning(columns, Qt.Orientation.Horizontal)
+    width = PAIR_FIRST_WIDTH if columns == 2 else CHECK_COLUMN_WIDTH
+    for column in range(columns - 1):
+        grid.setColumnMinimumWidth(column, width)
+    grid.setColumnStretch(columns - 1, 1)
+    parent_layout.addLayout(grid)
+    return grid
+
+
+def add_switch_row(parent_layout: QVBoxLayout, check: QCheckBox) -> QHBoxLayout:
+    """A switch and how much of it on one row: ``check`` stands where a row's label stands, the returned layout takes
+    the slider or box behind it."""
+    row_widget = QWidget()
+    row = QHBoxLayout(row_widget)
+    row.setContentsMargins(0, ROW_MARGIN, 0, ROW_MARGIN)
+    row.setSpacing(12)
+    check.setMinimumWidth(LABEL_WIDTH)
+    row.addWidget(check)
+    content = QHBoxLayout()
+    content.setContentsMargins(0, 0, 0, 0)
+    content.setSpacing(12)
+    row.addLayout(content, 1)
+    parent_layout.addWidget(row_widget)
+    return content
+
+
+def add_colour_strength_row(parent_layout: QVBoxLayout, name: str, swatch: QWidget, strength: QWidget, value: QWidget,
+                            *, strength_name: str = "Opacity") -> QWidget:
+    """A colour and how much of it on one row, which is returned. The label names the thing once; a screen reader
+    hears which is which."""
+    row_widget, row, _label = add_aligned_row_widget(parent_layout, f"{name}:")
+    swatch.setAccessibleName(f"{name} Colour")
+    strength.setAccessibleName(f"{name} {strength_name}")
+    for widget in (swatch, strength, value):
+        row.addWidget(widget)
+    return row_widget
+
+
+def end_with_column(field: QWidget) -> None:
+    """A text field that ends where the boxes of its column end (``ui/settings_control_columns.py``)."""
+    field.setProperty("settingsEndsWithColumn", True)
+    field.setFixedWidth(PAIR_FIELD_WIDTH)
+
+
+def add_font_row(parent_layout: QVBoxLayout, family: QWidget, size: QWidget) -> None:
+    """A font as a pair: which one, then how large. A family name longer than the first half is shortened in its box
+    (the tooltip says it whole), so that no family moves what stands beside it."""
+    family.setAccessibleName("Font")
+    size.setAccessibleName("Font Size")
+    family.keep_within(PAIR_FIELD_WIDTH)
+    for half, words, control in zip(add_pair_row(parent_layout), ("Font:", "Size:"), (family, size)):
+        row, _label = add_aligned_row(half, words)
+        row.addWidget(control)
+        row.addStretch()
+
+
+#: How far under a row's controls its note begins: just below the shadow they cast.
+NOTE_GAP = 4
+#: Before a section button that follows plain rows, on top of the space between rows.
+SECTION_GAP = 8
+
+
+class NotedRow(QVBoxLayout):
+    """A row and its note, which reaches into the space the row leaves below its controls. The controls' shadows need that
+    space, so it cannot shrink."""
+
+    def setGeometry(self, rect) -> None:  # type: ignore[override]
+        super().setGeometry(rect)
+        row, note = self.itemAt(0), self.itemAt(1)
+        place = note.geometry()
+        place.moveTop(row.geometry().bottom() + 1 - (ROW_MARGIN - NOTE_GAP))
+        note.setGeometry(place)
+
+
+def add_row_note(parent_layout: QVBoxLayout, note: QLabel) -> None:
+    """``note`` on its own line right under the row above, from the control's left edge, wrapped: words that come and go
+    ("Conflicts with ...") belong to that row and never widen the page. Call it when the row is complete. While the note is
+    hidden nothing changes."""
+    row = parent_layout.takeAt(parent_layout.count() - 1)
+    noted = NotedRow()
+    noted.setContentsMargins(0, 0, 0, 0)
+    noted.setSpacing(0)
+    if row.widget() is not None:
+        noted.addWidget(row.widget())
+    else:
+        noted.addLayout(row.layout())
+    line = QHBoxLayout()
+    line.setContentsMargins(LABEL_WIDTH + 12, 0, 0, 0)
+    note.setWordWrap(True)
+    note.hide()
+    line.addWidget(note)
+    noted.addLayout(line)
+    parent_layout.addLayout(noted)
+
+
+def fit_group_layout(layout: QVBoxLayout, *, spacing: int = BUCKET_HEADER_SPACING) -> QVBoxLayout:
+    """The one inner margin of a page's box, so that nothing jumps when the pill above changes. ``spacing`` is that of
+    a box of buckets; a box of plain rows takes ``BUCKET_ROW_SPACING``."""
+    layout.setContentsMargins(*GROUP_MARGINS)
+    layout.setSpacing(spacing)
+    return layout
+
+
+def fit_nested_rows(layout: QVBoxLayout) -> QVBoxLayout:
+    """Rows inside a host that only shows and hides them: the same distances as the rows around it."""
+    layout.setContentsMargins(0, 0, 0, 0)
+    layout.setSpacing(BUCKET_ROW_SPACING)
+    return layout
 
 
 def create_inline_label(
@@ -731,10 +914,11 @@ class RecommendedMarkSlider(NoWheelSlider):
 
 def _build_spinbox_style(theme: SettingsThemeSpec | None = None) -> str:
     return _theme_qss("""
-    /* Rounded inputs with opaque borders + circular stepper controls */
+    /* Rounded inputs with opaque borders + circular stepper controls. A spin box, a text field and a drop-down in one
+       column are equally high and begin their text at the same place (a spin box's own editor adds 4 px to its padding). */
     QSpinBox, QDoubleSpinBox, QAbstractSpinBox {
         min-height: 34px;
-        padding: 4px 48px 4px 16px;
+        padding: 4px 48px 4px 12px;
         margin-bottom: 0px;
         color: @@color:control.input.text@@;
         font-family: 'Jost';
@@ -747,7 +931,7 @@ def _build_spinbox_style(theme: SettingsThemeSpec | None = None) -> str:
     /* Standalone line edits share the rounded input skin (the right padding
        is narrowed below). A spinbox's own editor is restyled further down. */
     QLineEdit {
-        min-height: 34px;
+        min-height: 38px;
         padding: 4px 48px 4px 16px;
         margin-bottom: 0px;
         color: @@color:control.input.text@@;
@@ -845,7 +1029,7 @@ def _build_spinbox_style(theme: SettingsThemeSpec | None = None) -> str:
 
 SPINBOX_STYLE = _build_spinbox_style()
 
-_CIRCLE_INDICATORS = ("unchecked", "unchecked_hover", "checked", "checked_hover")
+_CIRCLE_INDICATORS = ("unchecked", "unchecked_hover", "unchecked_disabled", "checked", "checked_hover", "checked_disabled")
 
 
 def _circle_indicator_urls(theme: SettingsThemeSpec | None = None) -> dict[str, str]:
@@ -869,13 +1053,15 @@ def _circle_indicator_urls(theme: SettingsThemeSpec | None = None) -> dict[str, 
         directory.mkdir(parents=True, exist_ok=True)
         urls = {}
         for name, resource in resources.items():
-            target = directory / f"circle_checkbox_{name}_{colour[1:]}.svg"
+            source = QFile(resource)
+            if not source.open(QIODevice.OpenModeFlag.ReadOnly):
+                return resources
+            drawn = bytes(source.readAll())
+            source.close()
+            # Named by what was drawn: a drawing that changes is never served from an older version's copy.
+            target = directory / f"circle_checkbox_{name}_{colour[1:]}_{zlib.crc32(drawn):08x}.svg"
             if not target.exists():
-                source = QFile(resource)
-                if not source.open(QIODevice.OpenModeFlag.ReadOnly):
-                    return resources
-                svg = bytes(source.readAll()).decode("utf-8")
-                source.close()
+                svg = drawn.decode("utf-8")
                 # Ring/dot take the text colour; the thin under-stroke inverts.
                 svg = svg.replace("#000000", "@@under@@").replace("#ffffff", colour).replace("@@under@@", "#ffffff")
                 from core.utils.atomic_files import atomic_write_text
@@ -890,10 +1076,16 @@ def _circle_indicator_urls(theme: SettingsThemeSpec | None = None) -> dict[str, 
 def _build_circle_checkbox_style(theme: SettingsThemeSpec | None = None) -> str:
     urls = _circle_indicator_urls(theme)
     style = """
-/* Circular indicator prototype (feature flag via `circleIndicator` dynamic property). */
+/* The circle check box (`circleIndicator`). Its words are set like the labels beside it (FORM_ROW_LABEL_STYLE), its ring
+   starts where a label starts. The dot tells the state, the ring answers the pointer: a dot that dimmed under the
+   pointer read as switched off. */
 QCheckBox[circleIndicator='true'] {
+    font-family: 'Jost', 'Segoe UI', 'Arial', 'Sans Serif';
+    font-weight: 500;
+    font-size: 14px;
+    letter-spacing: 0.35px;
     spacing: 10px;
-    padding: 4px 16px 4px 6px;
+    padding: 4px 16px 4px 0px;
     min-height: 34px;
 }
 
@@ -934,11 +1126,11 @@ QCheckBox[circleIndicator='true']::indicator:checked:hover {
 }
 
 QCheckBox[circleIndicator='true']::indicator:disabled {
-    image: url(@@unchecked@@);
+    image: url(@@unchecked_disabled@@);
 }
 
 QCheckBox[circleIndicator='true']::indicator:disabled:checked {
-    image: url(@@checked@@);
+    image: url(@@checked_disabled@@);
 }
 """
     for name, url in urls.items():
@@ -966,8 +1158,7 @@ def _build_combobox_style(theme: SettingsThemeSpec | None = None) -> str:
     QComboBox[customCombo='true'] {
         min-height: 34px;
         padding: 4px 56px 4px 18px;
-        margin-top: 1px;
-        margin-bottom: 10px;
+        margin: 0px;
         font-family: 'Jost';
         font-weight: 700;
         font-size: 10.5pt;
@@ -1012,8 +1203,6 @@ def _build_combobox_style(theme: SettingsThemeSpec | None = None) -> str:
         min-height: 38px;
         padding: 4px 60px 4px 18px;
         border-radius: @@fieldradius:combo.regular@@;
-        margin-top: 1px;
-        margin-bottom: 10px;
     }
     
     QComboBox[customCombo='true'][comboSize='compact'] {
@@ -1021,27 +1210,9 @@ def _build_combobox_style(theme: SettingsThemeSpec | None = None) -> str:
         padding: 3px 52px 3px 16px;
         border-radius: @@fieldradius:combo.compact@@;
         font-size: 9.75pt;
-        margin-top: 2px;
-        margin-bottom: 12px;
     }
     
-    QComboBox[customCombo='true'][comboSize='mini'] {
-        min-height: 32px;
-        padding: 2px 46px 2px 14px;
-        border-radius: @@fieldradius:combo.mini@@;
-        font-size: 9pt;
-        margin-top: 2px;
-        margin-bottom: 12px;
-    }
     
-    QComboBox[customCombo='true'][comboSize='hero'] {
-        min-height: 38px;
-        padding: 3px 54px 5px 20px;
-        border-radius: @@fieldradius:combo.hero@@;
-        font-size: 10.5pt;
-        margin-top: 1px;
-        margin-bottom: 10px;
-    }
     """, theme=theme)
 
 
@@ -1659,14 +1830,11 @@ STATUS_LABEL_STYLE = (
     "font-size: 11px;"
     "letter-spacing: 0.3px;"
 )
-# Account/connection status text: ready (connected) and needs-attention.
-STATUS_READY_COLOR = "#72d696"
-STATUS_ATTENTION_COLOR = "#efad5a"
 
 
 def _build_status_success_label_style() -> str:
     """Status text that confirms something good (a free service, a working link): the theme's success role."""
-    return f"{STATUS_LABEL_STYLE} color: {_theme_qss_color('popup.icon.success')};"
+    return f"{STATUS_LABEL_STYLE} color: {render_qss_color(_SETTINGS_THEME.status_text('success'))};"
 
 
 STATUS_SUCCESS_LABEL_STYLE = _build_status_success_label_style()
@@ -1674,10 +1842,31 @@ STATUS_SUCCESS_LABEL_STYLE = _build_status_success_label_style()
 
 def _build_status_warning_label_style() -> str:
     """Status text that warns (a clash the user should resolve): the theme's warning role."""
-    return f"{STATUS_LABEL_STYLE} color: {_theme_qss_color('popup.icon.warning')};"
+    return f"{STATUS_LABEL_STYLE} color: {render_qss_color(_SETTINGS_THEME.status_text('warning'))};"
 
 
 STATUS_WARNING_LABEL_STYLE = _build_status_warning_label_style()
+
+
+def _build_status_error_label_style() -> str:
+    """Status text that says something failed: the theme's error role."""
+    return f"{STATUS_LABEL_STYLE} color: {render_qss_color(_SETTINGS_THEME.status_text('error'))};"
+
+
+STATUS_ERROR_LABEL_STYLE = _build_status_error_label_style()
+
+
+def _build_status_pending_label_style() -> str:
+    """Status text that is neither good nor bad yet."""
+    return f"{STATUS_LABEL_STYLE} color: {_theme_qss_color('text.secondary')};"
+
+
+STATUS_PENDING_LABEL_STYLE = _build_status_pending_label_style()
+
+
+def show_status(label: QLabel, kind: str) -> None:
+    """Colour a status line ``success``, ``warning``, ``error`` or ``pending``, live across theme changes."""
+    bind_shared_styles(label, f"STATUS_{kind.upper()}_LABEL_STYLE", base_style="")
 
 
 def _build_info_label_style() -> str:
@@ -1875,7 +2064,7 @@ ACCESSIBILITY_TITLE_STYLE = _build_accessibility_title_style()
 def _build_accessibility_desc_style() -> str:
     return (
         f"color: {_theme_qss_color('text.secondary')};"
-        " font-size: 11px; margin-bottom: 10px;"
+        " font-size: 11px; margin-bottom: 10px; qproperty-indent: 0;"
     )
 
 
@@ -1885,7 +2074,7 @@ ACCESSIBILITY_DESC_STYLE = _build_accessibility_desc_style()
 def _build_accessibility_section_desc_style() -> str:
     return (
         f"color: {_theme_qss_color('text.tertiary')};"
-        " font-size: 10px; margin-top: 5px;"
+        " font-size: 10px; margin-top: 5px; qproperty-indent: 0;"
     )
 
 
@@ -1929,6 +2118,8 @@ _THEME_STYLE_BUILDERS = {
     "TEXT_SECONDARY_COLOR_STYLE": _build_text_secondary_color_style,
     "STATUS_SUCCESS_LABEL_STYLE": _build_status_success_label_style,
     "STATUS_WARNING_LABEL_STYLE": _build_status_warning_label_style,
+    "STATUS_ERROR_LABEL_STYLE": _build_status_error_label_style,
+    "STATUS_PENDING_LABEL_STYLE": _build_status_pending_label_style,
     "SLIDER_STYLE": _build_slider_style,
     "CIRCLE_CHECKBOX_STYLE": _build_circle_checkbox_style,
     "ACCESSIBILITY_TITLE_STYLE": _build_accessibility_title_style,
@@ -2203,7 +2394,7 @@ def build_bucket_toggle(
     toggle._srpss_bucket_body = body
     body_layout = QVBoxLayout(body)
     body_layout.setContentsMargins(BUCKET_CHILD_INDENT, 0, 0, 8)
-    body_layout.setSpacing(4)
+    body_layout.setSpacing(BUCKET_ROW_SPACING)
     host_layout.addWidget(body)
     if expanded and not defer_initial_visibility and body.parentWidget() is not None:
         body.show()

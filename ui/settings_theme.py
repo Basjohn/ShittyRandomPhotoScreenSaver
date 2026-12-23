@@ -69,8 +69,7 @@ def _build_base_structural_styles() -> str:
                 }
 
                 QCheckBox {
-                    font-family: 'Segoe UI';
-                    font-size: 13px;
+                    font-size: 14px;
                     background: transparent;
                 }
 

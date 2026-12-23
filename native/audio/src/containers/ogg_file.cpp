@@ -8,6 +8,7 @@
 
 #include "../base/bytes.h"
 #include "flac_header.h"
+#include "tags.h"
 
 namespace srpss_audio {
 
@@ -331,14 +332,19 @@ private:
                 return damaged("The description of the sound is damaged.");
             contents.format = flacFormat(flac);
             // Its other blocks each fill a packet; the last one says that it is the last.
-            for (bool last = (packet[13] & 0x80) != 0; !last; last = (packet[0] & 0x80) != 0)
+            for (bool last = (packet[13] & 0x80) != 0; !last; last = (packet[0] & 0x80) != 0) {
                 if (!more())
                     return broken;
+                if ((packet[0] & 0x7F) == 4)
+                    readLoudness(packet, 4, contents);
+            }
         } else {
             // Opus: the comments. Vorbis: the comments, then the tables everything is packed with. The comments may be long,
             // with pictures in them, and nobody needs them here: damage in them is passed over.
             const bool whole = assemble(packet, reason) == Step::Packet;
-            if (!whole && !passDamage())
+            if (whole)
+                readLoudness(packet, contents.codec == CodecId::Opus ? 8 : 7, contents); // behind the packet's name
+            else if (!passDamage())
                 return broken;
             if (contents.codec == CodecId::Vorbis) {
                 if (!more())
@@ -354,6 +360,16 @@ private:
             if (page_.lacing()[segment_++] != 0)
                 return broken;
         return {};
+    }
+
+    static void readLoudness(const std::vector<uint8_t> &packet, size_t from, Contents &contents)
+    {
+        LoudnessNotes notes;
+        const Look look = [&packet](uint64_t at, size_t n) {
+            return at <= packet.size() && n <= packet.size() - size_t(at) ? packet.data() + size_t(at) : nullptr;
+        };
+        readComments(look, from, packet.size(), notes);
+        contents.loudness = notes.found();
     }
 
     // Goes on where the packet that is damaged has ended: to the first packet that begins behind it, or in front of the page

@@ -337,12 +337,15 @@ class EngineAnswerMode:
         quiet bed reads as loud as a peak). A raw-signal mode (``raw_musical_signals``) reads fixed-scale lanes, which
         nothing normalises and nothing authored stands in for: its synthetic audio is analysed as a clip's is."""
         from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
+        from widgets.spotify_visualizer.feature_replay import ProductionLaneEngine, ReplayBeatEngine, lane_engine
         raw = get_visualizer_mode_descriptor(self.mode_id).raw_musical_signals
-        if self.production_lanes and (raw or not synthetic):
-            from widgets.spotify_visualizer.feature_replay import lane_engine
-            return lane_engine(frames, bar_count)
-        from widgets.spotify_visualizer.feature_replay import ReplayBeatEngine
-        engine = ReplayBeatEngine(bar_count)
+        analysed = self.production_lanes and (raw or not synthetic)
+        engine = lane_engine(frames, bar_count) if analysed else ReplayBeatEngine(bar_count)
+        if raw or isinstance(engine, ProductionLaneEngine):
+            return engine
+        # The fixed-scale body bands (Neon Lake's Water Swell) are taken from the sound; without it the frames' own bass,
+        # mid and high are the nearest there is, and a scene that asks for them shows instead of failing.
+        engine.get_waveform_ribbon_body_bands = engine.get_extruded_bubble_body_bands
         if synthetic:
             # The fixture's analysis spectrum is taken over ``SYNTHETIC_BLOCK`` samples; its engine says so, so a
             # reader that places the bands by frequency (Neon Lake's music drive) reads them where they are.

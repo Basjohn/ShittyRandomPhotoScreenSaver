@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string_view>
 
 #include "frame_header.h"
 
@@ -55,6 +56,7 @@ public:
         }
         contents.format = { shape_.rate, shape_.channels, usualLayout(shape_.channels), SampleType::F32, 32, false };
         contents.delay = notes.delay;
+        contents.loudness = notes.loudness;
         contents.frames = std::max<int64_t>(frames * shape_.samples - contents.delay - behind_, 0);
         if (!expected_ && tail_ > kMuch)
             contents.missing = damaged("The end of the file is damaged.");
@@ -119,6 +121,7 @@ private:
     struct Notes {
         int64_t frames = 0, delay = 0, behind = 0;
         uint64_t bytes = 0;
+        Loudness loudness {};
         bool constant = false; // all frames are as long as each other
     };
 
@@ -243,6 +246,7 @@ private:
             if (at + 24 <= size && p[at]) {
                 notes.delay = ((p[at + 21] << 4) | (p[at + 22] >> 4)) + kDecoderDelay;
                 notes.behind = std::max<int64_t>((((p[at + 22] & 15) << 8) | p[at + 23]) - kDecoderDelay, 0);
+                readLoudness(p + at, notes.loudness);
             }
         } else if (size >= 36 + 18 && isTag(p + 36, "VBRI")) {
             notes.bytes = be32(p + 36 + 10);
@@ -252,6 +256,26 @@ private:
         }
         next_ = first_ + size;
         return notes;
+    }
+
+    // What LAME has measured: the highest sample, and the gain of the song and perhaps of the album in tenths of a dB.
+    // From 3.95 on it counts as everybody does; before that from 83 dB. Its older peaks were kept in another way.
+    static void readLoudness(const uint8_t *lame, Loudness &loudness)
+    {
+        if (std::memcmp(lame, "LAME", 4) != 0 || lame[4] < '3' || lame[4] > '9' || lame[5] != '.')
+            return;
+        int version = (lame[4] - '0') * 1000, digits = 0;
+        for (int i = 6; i < 9 && lame[i] >= '0' && lame[i] <= '9'; ++i)
+            digits = digits * 10 + (lame[i] - '0');
+        version += digits;
+        for (int i = 15; i < 19; i += 2) {
+            const uint32_t field = be16(lame + i), kind = field >> 13;
+            const double gain = ((field & 0x200) ? -0.1 : 0.1) * (field & 0x1FF) + (version < 3095 ? 6.0 : 0.0);
+            if (kind == 1 || kind == 2) // 0: nothing was measured
+                (kind == 1 ? loudness.track : loudness.album).note(Loudness::Source::Lame, gain);
+        }
+        if (version >= 3095)
+            loudness.track.notePeak(double(be32(lame + 11)) / 8388608.0);
     }
 
     // Notes are believed when they know the file's exact length and it can hold just that many frames: some programs count
@@ -408,25 +432,44 @@ private:
         return true;
     }
 
-    // Takes one tag off the end of the file.
+    // Whether the last `size` bytes, of so many that are left, begin like this.
+    bool lastBegin(uint64_t size, uint64_t left, std::string_view with)
+    {
+        const uint8_t *p = size <= left ? window_.at(end_ - size, with.size()) : nullptr;
+        return p && std::memcmp(p, with.data(), with.size()) == 0;
+    }
+
+    // Whether they begin with an entry of an APE tag: the length of its text, its kind, its name.
+    bool lastBeginWithEntry(uint64_t size, uint64_t left)
+    {
+        const uint8_t *p = size <= left ? window_.at(end_ - size, 10) : nullptr;
+        return p && le32(p) < size && p[8] >= ' ' && p[8] <= '~' && p[9] >= ' ' && p[9] <= '~';
+    }
+
+    // Takes one tag off the end of the file. How long it is stands at its end. That is only believed if a tag begins there:
+    // a damaged number would take some of the sound with it.
     bool dropLastTag(uint64_t begin)
     {
         const uint64_t left = end_ - std::min(end_, begin);
         uint64_t size = 0;
-        const uint8_t *p = left >= 128 ? window_.at(end_ - 128, 3) : nullptr;
-        if (p && std::memcmp(p, "TAG", 3) == 0) {
-            size = 128;
-        } else if ((p = left >= 32 ? window_.at(end_ - 32, 32) : nullptr) && std::memcmp(p, "APETAGEX", 8) == 0) {
-            size = uint64_t(le32(p + 12)) + ((le32(p + 20) & 0x80000000u) ? 32 : 0);
+        const uint8_t *p = left >= 32 ? window_.at(end_ - 32, 32) : nullptr;
+        if (p && std::memcmp(p, "APETAGEX", 8) == 0) {
+            const uint64_t entries = le32(p + 12); // and these 32 bytes. A head in front of them is not counted
+            if (lastBegin(entries + 32, left, "APETAGEX"))
+                size = entries + 32;
+            else if (entries == 32 || lastBeginWithEntry(entries, left))
+                size = entries;
         } else if (p && std::memcmp(p + 23, "LYRICS200", 9) == 0) {
             for (int i = 17; i < 23; ++i)
                 size = size * 10 + uint64_t(std::clamp(p[i] - '0', 0, 9));
             size += 15;
+            if (!lastBegin(size, left, "LYRICSBEGIN"))
+                size = 0;
+        } else if (lastBegin(128, left, "TAG")) {
+            size = 128;
         }
-        if (size == 0 || size > left)
-            return false;
         end_ -= size;
-        return true;
+        return size > 0;
     }
 
     Reader &reader_;

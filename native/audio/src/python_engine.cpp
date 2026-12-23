@@ -123,34 +123,62 @@ PyObject *deviceOf(const OutputState &output)
                          listOf(output.devices, endpointOf));
 }
 
+// What a word means. False: nothing, and Python has the error.
+template <typename Meaning, size_t kCount>
+bool meant(const char *word, const char *const (&words)[kCount], const char *what, Meaning &meaning)
+{
+    for (size_t i = 0; i < kCount; ++i)
+        if (std::string(words[i]) == word) {
+            meaning = Meaning(i);
+            return true;
+        }
+    PyErr_Format(PyExc_ValueError, "there is no %s %s", what, word);
+    return false;
+}
+
+constexpr const char *kLevelings[] = { "off", "track", "album" };
+constexpr const char *kJoins[] = { "gapless", "fade", "crossfade" };
+
+PyObject *wishesOf(const Wishes &wishes)
+{
+    return Py_BuildValue("{s:s,s:d,s:s,s:d}", "gain", kLevelings[size_t(wishes.leveling)], "preamp", wishes.more, "join",
+                         kJoins[size_t(wishes.join)], "seconds", wishes.seconds);
+}
+
+PyObject *gainOf(const Gain &gain)
+{
+    static constexpr const char *kSources[] = { "", "lame", "sound_check", "loudness_box", "broadcast", "volume_frame", "replaygain",
+                                                "r128" };
+    static constexpr const char *kLimits[] = { "", "peak", "unknown_peak", "speakers" };
+    return Py_BuildValue("{s:s,s:N,s:d,s:d,s:s}", "source", kSources[size_t(gain.source)], "album", flag(gain.album), "asked",
+                         gain.asked, "given", gain.given, "limit", kLimits[size_t(gain.limit)]);
+}
+
 PyObject *command(PyObject *self, PyObject *args, PyObject *names)
 {
-    static const char *known[] = { "number", "kind", "track", "frame", "path", "level", "on", "device", "alone", nullptr };
-    unsigned long long number = 0, track = 0;
+    static const char *known[] = { "number", "kind", "track", "frame", "path", "level", "on", "device", "alone", "after", "gain",
+                                   "preamp", "join", "seconds", nullptr };
+    unsigned long long number = 0, track = 0, after = 0;
     long long frame = 0;
-    const char *kind = nullptr, *device = "";
-    PyObject *path = nullptr;
+    const char *kind = nullptr, *device = "", *gain = kLevelings[0], *join = kJoins[0];
+    PyObject *path = Py_None;
     double level = -1.0; // refused, so that it cannot be forgotten
     int on = 0, alone = 0;
-    if (!PyArg_ParseTupleAndKeywords(args, names, "Ks|KLOdpsp:command", const_cast<char **>(known), &number, &kind, &track,
-                                     &frame, &path, &level, &on, &device, &alone))
+    Wishes wishes;
+    if (!PyArg_ParseTupleAndKeywords(args, names, "Ks|KLOdpspKsdsd:command", const_cast<char **>(known), &number, &kind, &track,
+                                     &frame, &path, &level, &on, &device, &alone, &after, &gain, &wishes.more, &join,
+                                     &wishes.seconds))
         return nullptr;
-    static constexpr const char *kKinds[] = { "track", "play", "pause", "seek", "stop", "volume", "mute", "output" };
-    size_t which = 0;
-    while (which < std::size(kKinds) && std::string(kKinds[which]) != kind)
-        ++which;
-    if (which == std::size(kKinds)) {
-        PyErr_Format(PyExc_ValueError, "there is no command %s", kind);
+    static constexpr const char *kKinds[] = { "track", "play", "pause", "seek", "stop", "volume", "mute", "output", "next", "sound" };
+    Command::Kind which {};
+    if (!meant(kind, kKinds, "command", which) || !meant(gain, kLevelings, "gain", wishes.leveling)
+        || !meant(join, kJoins, "join", wishes.join))
         return nullptr;
-    }
-    Command order { number, Command::Kind(which), track, frame, nullptr, level, on != 0, { device, alone != 0 } };
-    if (order.kind == Command::Kind::Track) {
+    Command order { number, which, track, frame, nullptr, level, on != 0, { device, alone != 0 }, after, wishes };
+    if (path != Py_None) {
         PyObject *bytes = nullptr; // the name as the system has it, so that every file can be named
-        if (!path || !PyUnicode_FSConverter(path, &bytes)) {
-            if (!PyErr_Occurred())
-                PyErr_SetString(PyExc_ValueError, "a track needs a path");
+        if (!PyUnicode_FSConverter(path, &bytes))
             return nullptr;
-        }
         std::string name(PyBytes_AsString(bytes), size_t(PyBytes_Size(bytes)));
         Py_DECREF(bytes);
         order.opener = [file = std::move(name)](Reason &reason) { return openFile(file, reason); };
@@ -167,11 +195,12 @@ PyObject *state(PyObject *self, PyObject *)
         static constexpr const char *kPhases[] = { "empty", "opening", "playing", "paused", "ended" };
         const State now = player.engine.state();
         return Py_BuildValue(
-            "{s:s,s:K,s:N,s:L,s:N,s:N,s:N,s:d,s:N,s:N,s:N,s:N,s:N,s:N,s:K,s:K,s:K,s:K,s:K,s:K}", "phase",
+            "{s:s,s:K,s:N,s:L,s:N,s:N,s:N,s:d,s:N,s:N,s:N,s:K,s:N,s:N,s:N,s:N,s:N,s:K,s:K,s:K,s:K,s:K,s:K}", "phase",
             kPhases[size_t(now.phase)], "track", static_cast<unsigned long long>(now.track), "format", formatOf(now.format),
             "frames", static_cast<long long>(now.frames), "open", flag(now.open), "output", formatOf(now.given),
             "device", deviceOf(now.output), "volume",
-            now.volume, "muted", flag(now.muted), "pure", flag(now.pure), "clock", clockOf(now.clock), "segments",
+            now.volume, "muted", flag(now.muted), "sound", wishesOf(now.wishes), "gain", gainOf(now.gain), "next",
+            static_cast<unsigned long long>(now.next), "pure", flag(now.pure), "clock", clockOf(now.clock), "segments",
             listOf(now.segments, segmentOf), "results", listOf(now.results, resultOf), "gaps", listOf(now.gaps, gapOf),
             "stalls", static_cast<unsigned long long>(now.stalls), "stalled", static_cast<unsigned long long>(now.stalled), "late",
             static_cast<unsigned long long>(now.late), "refused", static_cast<unsigned long long>(now.refused), "breaches",
@@ -295,9 +324,16 @@ void destroy(PyObject *self)
 
 PyMethodDef methods[] = {
     { "command", reinterpret_cast<PyCFunction>(reinterpret_cast<void (*)()>(command)), METH_VARARGS | METH_KEYWORDS,
-      "command(number, kind, track=0, frame=0, path=None, level=-1, on=False, device='', alone=False): track, play, pause,\n"
-      "seek, stop, volume (level, 0 to 1, what every number is multiplied by), mute (on) or output (device, '' for wherever\n"
-      "the system plays, and whether it is ours alone). The number only rises; the answer comes with the state's results." },
+      "command(number, kind, track=0, frame=0, path=None, level=-1, on=False, device='', alone=False, after=0, gain='off',\n"
+      "preamp=0, join='gapless', seconds=0): play, pause, stop, or\n"
+      "- track (track, path, frame). Without a path: the one with this number that follows already;\n"
+      "- next (track, path, after, on): it follows the track after, in place of all that followed that before. on: the music\n"
+      "  goes on from one to the other, so nothing but a gapless join will do. Without a path nothing follows;\n"
+      "- seek (frame, and track if no other one is meant);\n"
+      "- volume (level, 0 to 1, what every number is multiplied by), mute (on);\n"
+      "- sound (gain: off, track or album; preamp: dB on top of it; join: gapless, fade or crossfade; seconds of a fade);\n"
+      "- output (device, '' for wherever the system plays, and whether it is ours alone).\n"
+      "The number only rises; the answer comes with the state's results." },
     { "state", state, METH_NOARGS, "state() -> dict: everything about the engine at this moment." },
     { "advance", advance, METH_VARARGS,
       "advance(frames) -> bytes: lets that much time pass and gives the sound played meanwhile, in the output's format." },
