@@ -5,6 +5,7 @@ from __future__ import annotations
 import gc
 from types import SimpleNamespace
 import threading
+import time
 import weakref
 import warnings
 
@@ -317,6 +318,34 @@ def test_timeout_releases_barrier_ownership_without_continuing(
     assert barrier.is_complete
     assert engine._pending_runtime_destruction_barrier is None
     root.deleteLater()
+
+
+@pytest.mark.parametrize("released", (True, False))
+def test_a_held_gui_thread_is_not_time_spent_waiting(qt_app, qtbot, monkeypatch, released):
+    """A window's destruction held the thread past the bound (it waits for a shader compile): what it released is still
+    queued, so the bound starts anew. What is never released still ends the application, one bound later."""
+    from engine import runtime_destruction
+
+    monkeypatch.setattr(runtime_destruction, "_HELD_THREAD_MS", 100)
+    exits, completed = [], []
+    monkeypatch.setattr(runtime_destruction, "exit_application_after_quick_release",
+                        lambda code, reason, **_kwargs: exits.append((code, reason)))
+    root = QObject()
+    barrier = RuntimeDestructionBarrier(_engine(), reason="custom_edit", retiring_generation=3, timeout_ms=150)
+    barrier.watch_qobject(root)
+    barrier.seal()
+    barrier.then(lambda: completed.append(True))
+
+    def hold():
+        time.sleep(0.4)
+        if released:
+            QTimer.singleShot(60, root.deleteLater)
+
+    QTimer.singleShot(0, hold)
+    qtbot.waitUntil(lambda: bool(exits or completed), timeout=3000)
+    assert (completed, exits) == (([True], []) if released else ([], [(1, "replacement_barrier_timeout")]))
+    if not released:
+        root.deleteLater()
 
 
 def test_runtime_single_shot_is_cancelled_by_generation(qt_app, qtbot):

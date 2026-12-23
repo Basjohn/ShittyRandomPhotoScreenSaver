@@ -397,14 +397,16 @@ it; the Extruded Bubble load box in Performance owns the 45-64 ms stalls.
 
 #### A layout load a second after Concrete Rain started ended the run
 
-- Seen five times of five on 23 Dec between 14:50 and 15:05, with old and new card files alike; two runs with the same
-  start after Concrete Rain's rework was merged (`93c97ef78`) did not show it, so nothing is owed. A hidden Dashboard
-  run began in `concrete_rain` and loaded a layout about a second after `[UPSCALER] DLSS ready`. After
-  `event=scene_graph_invalidated` the GUI thread was held for about 19 s until the old window's destruction was told. By
-  then the replacement barrier's time was over (`replacement_barrier_timeout`), and the app ended with code 1. Up to
-  three other render runs shared the machine. What the thread waited for is not known.
-- On a recurrence dump the process with all native stacks within those seconds, before anything else is changed.
-  `tools/showcase_core.py` starts its runs without the profile's Visualizer since then, so they no longer show it.
+- Seen five times of five on 23 Dec between 14:50 and 15:05. A hidden Dashboard run began in `concrete_rain` and loaded
+  a layout before the mode had drawn one frame ("0 drawn by DLSS"): its shaders were still compiling. The old window's
+  destruction waits for the compile in flight (`JobService`'s join; one compile cannot be stopped) and held the GUI
+  thread for about 19 s. The barrier's 8 s had run out by then, its timer came before the releases queued behind it,
+  and the app ended with code 1 (`replacement_barrier_timeout`) with nothing wrong.
+- **Mended 23 Dec:** a bound that ends more than a second late was not spent waiting, so the event loop gets it anew
+  (`engine/runtime_destruction.py::_bound_was_held`; `tests/test_runtime_destruction.py`). Read from the logs, not seen
+  again with the same cold start: watch for `the GUI thread was held` in the log.
+- **Still open:** the hold itself, on a first start of a heavy mode. Concrete Rain's 6e splits its two long compiles,
+  and shaders that prepare themselves (`QoL.md`) keep them out of the saver.
 
 #### Conditional evidence only
 
