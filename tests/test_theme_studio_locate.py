@@ -460,11 +460,25 @@ def test_boxes_join_a_line_of_words_and_keep_two_buttons_apart():
     mask[340:380, 452:492] = True
     for word in range(6):
         mask[384:396, 300 + word * 30:326 + word * 30:3] = True                                           # words
-    boxes = part_boxes(mask, 1.0)
+    boxes = part_boxes([mask], 1.0)
     assert sorted(boxes) == [(20, 20, 384, 300), (40, 340, 100, 30), (150, 340, 100, 30), (300, 384, 175, 12),
                              (408, 340, 40, 40), (452, 340, 40, 40)]
-    assert part_boxes(mask.repeat(2, axis=0).repeat(2, axis=1), 2.0) == boxes, "the same on a display of twice the density"
-    assert part_boxes(np.zeros((40, 40), bool), 1.5) == ()
+    assert part_boxes([mask.repeat(2, axis=0).repeat(2, axis=1)], 2.0) == boxes, "the same on a display of twice the density"
+    assert part_boxes([np.zeros((40, 40), bool)], 1.5) == () == part_boxes([], 1.5)
+
+
+def test_parts_that_touch_have_a_line_each():
+    """A menu over a card, both with a white border, had one frame around the two."""
+    from ui.studio.appearance.outline import part_boxes
+    from ui.studio.appearance.spotlight import PartsMap
+
+    labels = np.zeros((300, 400), np.uint8)
+    labels[150:270, 150:154] = labels[150:270, 366:370] = labels[150:154, 150:370] = labels[266:270, 150:370] = 2     # a card
+    labels[20:200, 20:200] = 0
+    labels[20:200, 20:24] = labels[20:200, 196:200] = labels[20:24, 20:200] = labels[196:200, 20:200] = 1      # over it
+    found = PartsMap(labels, ("menu", "card", "nowhere"))
+    assert set(part_boxes(found.masks(["card", "menu", "nowhere", "unknown"]), 1.0)) == {
+        (20, 20, 180, 180), (150, 150, 220, 120)}
 
 
 def test_stray_pixels_are_nobodys_box():
@@ -472,7 +486,7 @@ def test_stray_pixels_are_nobodys_box():
 
     stray = np.random.default_rng(3).random((400, 600)) < 0.0005
     stray[100:140, 100:300] = True
-    (x, y, width, height), = part_boxes(stray, 1.0)
+    (x, y, width, height), = part_boxes([stray], 1.0)
     assert x <= 100 and y <= 100 and 200 <= width < 212 and 40 <= height < 50
 
 

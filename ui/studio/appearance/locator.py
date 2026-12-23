@@ -13,7 +13,7 @@ from typing import Any, Final
 
 from ui.studio.appearance.outline import Box, part_boxes
 from ui.studio.appearance.parts import COLOUR, ELSEWHERE, GRADIENT, ONLY_WHEN, PARTS, SHADOW, WINDOW_MATERIAL, resolved
-from ui.studio.appearance.preview_views import REST, STATE_TITLES, VIEWS, preview_view
+from ui.studio.appearance.preview_views import REST, STATE_TITLES, preview_view
 from ui.studio.appearance.spotlight import PartsMap, spotlight
 
 #: How near the pointer must be to a part to be on it (logical px).
@@ -181,10 +181,11 @@ class Locator:
             else:
                 _kept(self._places, self._truth(), None, _MOST_PLACES)          # not asked again before something changed
         elif asked.what == PLACE:
-            boxes = part_boxes(finding.labels > 0, self._c.stage[2]) if finding.page else ()
+            boxes = part_boxes([finding.labels > 0], self._c.stage[2]) if finding.page else ()
             place = _Place(finding.view, finding.page, finding.state, boxes)
             _kept(self._places, asked.key, place, _MOST_PLACES)
-            if boxes:                                           # known there too, when that page is opened
+            # Known there too, when that page is opened; not of several parts, which only a map tells apart.
+            if boxes and len(asked.parts) == 1:
                 there = self._map_key((place.view, place.page, place.state))
                 _kept(self._places, (asked.key[0], there), place, _MOST_PLACES)
         elif asked.what == LIGHT:
@@ -323,7 +324,7 @@ class Locator:
         if mask is None:
             bridge.show_spot()
             return
-        picture = spotlight(mask, self._c.stage[2], bridge.theme.get("accent", "#ffffff"))
+        picture = spotlight(mask, self._c.stage[2], bridge.theme.get("stageMark", "#ffffff"))
         bridge.show_spot({"source": self._c.lights.publish(picture), "title": title, "passing": passing})
 
 

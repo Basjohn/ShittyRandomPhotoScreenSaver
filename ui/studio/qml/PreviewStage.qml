@@ -108,7 +108,8 @@ Item {
     Connections { target: studio; function onSpotChanged() { stage.light() } }
     Timer { id: passing; interval: 2200; onTriggered: if (stage.lit !== null) { stage.lit.opacity = 0; stage.lit = null } }
 
-    // Boxes around what is edited: a line in the accent between two dark ones, to be seen on any picture.
+    // Boxes around what is edited: a line in the Studio's own mark colour, which no control and no theme's border has,
+    // between two dark ones, to be seen on any picture.
     component Outline: Item {
         id: outline
         property var boxes: []
@@ -131,7 +132,7 @@ Item {
                 Rectangle { anchors.fill: parent; anchors.margins: -1; radius: 6; color: "transparent"
                             border.width: 4; border.color: "#8c000000" }
                 Rectangle { objectName: "stageOutline"; anchors.fill: parent; radius: 5; color: "transparent"
-                            border.width: 2; border.color: shell.cAccent }
+                            border.width: 2; border.color: shell.tc("stageMark", "#5cb8ff") }
             }
         }
     }

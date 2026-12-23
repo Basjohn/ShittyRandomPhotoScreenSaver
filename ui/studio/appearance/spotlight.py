@@ -5,7 +5,7 @@ the pointer from part to part, and its line is smoothed for being shown larger.
 """
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from typing import Final
 
 import numpy as np
@@ -32,8 +32,15 @@ def _sums(field: np.ndarray, reach: int, axis: int) -> np.ndarray:
 
 
 def near(field: np.ndarray, down: int, across: int) -> np.ndarray:
-    """Where ``field`` (booleans) holds within that many pixels."""
-    return _sums(_sums(field, down, 0) > 0.5, across, 1) > 0.5
+    """Where ``field`` (booleans) holds within that many pixels, a few of them."""
+    for reach, one_way, other_way in ((down, lambda at: np.s_[at:], lambda at: np.s_[:-at]),
+                                      (across, lambda at: np.s_[:, at:], lambda at: np.s_[:, :-at])):
+        spread = field.copy()
+        for at in range(1, reach + 1):
+            spread[one_way(at)] |= field[other_way(at)]
+            spread[other_way(at)] |= field[one_way(at)]
+        field = spread
+    return field
 
 
 def _smooth(field: np.ndarray, reach: int) -> np.ndarray:
@@ -46,10 +53,12 @@ def _smooth(field: np.ndarray, reach: int) -> np.ndarray:
 def pooled(mask: np.ndarray, pool: int) -> np.ndarray:
     """``mask`` with one pixel for ``pool`` ones each way: whether any of them holds."""
     height, width = mask.shape
-    rows, columns = -(-height // pool), -(-width // pool)
-    padded = np.zeros((rows * pool, columns * pool), bool)
-    padded[:height, :width] = mask
-    return padded.reshape(rows, pool, columns, pool).any(axis=(1, 3))
+    small = np.zeros((-(-height // pool), -(-width // pool)), bool)
+    for row in range(pool):
+        for column in range(pool):
+            part = mask[row::pool, column::pool]
+            small[:part.shape[0], :part.shape[1]] |= part
+    return small
 
 
 def _closed(field: np.ndarray, down: int, across: int) -> np.ndarray:
@@ -112,9 +121,11 @@ class PartsMap:
     def mask(self, key: str) -> np.ndarray:
         return self.labels == self.keys.index(key) + 1
 
-    def masks(self, keys: Iterable[str]) -> np.ndarray:
-        """Where any of ``keys`` is; one that paints nothing is nowhere."""
-        return np.isin(self.labels, [self.keys.index(key) + 1 for key in keys if key in self.keys])
+    def masks(self, keys: Iterable[str]) -> Iterator[np.ndarray]:
+        """Where each of ``keys`` is, of those that paint anything."""
+        for key in keys:
+            if key in self.keys and self._areas[self.keys.index(key) + 1]:
+                yield self.mask(key)
 
 
 __all__ = ["PartsMap", "near", "pooled", "spotlight"]

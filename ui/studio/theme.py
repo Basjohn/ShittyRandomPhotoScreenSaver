@@ -184,8 +184,13 @@ def fixed_settings_theme():
     return DEFAULT_DARK_SETTINGS_THEME
 
 
+#: What the Theme Studio marks a part on its stage with. Its accent is a plain white, as its theme's borders are, and a
+#: line in that round a menu and a card read as a third border: a blue its controls only hint at and no surface has.
+STAGE_MARK = "#5cb8ff"
+
+
 def fixed_studio_theme() -> dict[str, str]:
-    return studio_theme(fixed_settings_theme())
+    return {**studio_theme(fixed_settings_theme()), "stageMark": STAGE_MARK}
 
 
 def _derive_studio_theme(theme) -> dict[str, str]:
