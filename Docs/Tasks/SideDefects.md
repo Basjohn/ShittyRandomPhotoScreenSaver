@@ -5,7 +5,7 @@
 ## Summary
 
 The temporary checklist of side defects: a lab check owed at reuse, the onboarding media mismatch and stepped edges on
-Waveform's ribbons and dashes on Extruded Bubble's single shells are open, and so are three layout defects of Settings
+Waveform's ribbons and dashes on Extruded Bubble's single shells are open, and so are four layout defects of Settings
 and the Studio (23 Dec) and five tests that fail on main (22 Dec); two of the native core (hosting a window held the GUI
 thread, a process ending with the core's objects open hung) are closed with their build; its spikes on fused shells and
 glow that shone through its glass are closed. The watches with no work owed (a Studio tooltip failure, a rehearsal probe
@@ -209,6 +209,10 @@ failure, an Extruded Bubble P repeat frame, an 18 Dec stall pair) are in the [Wa
 - [~] **"Conflicts with ..." makes a widget's Layout page wider than the window (23 Dec; built with the alignment).**
   The line never wraps and its end is cut (24 to 97 px): `ui/tabs/widgets_tab.py::_update_stack_status`.
   [Settings_Alignment.md](Settings_Alignment.md) 2.2. Owner: its step 1.
+- [~] **The lowest 10 px of a Studio panel took no clicks (23 Dec, found and mended with the alignment).** The scroll
+  view's horizontal bar, unseen and with nothing to scroll, lay over them; a row scrolled to the panel's lower edge
+  could be missed. `C.ScrollBar.horizontal.policy` is off in every scroll view of the Studio (`StudioShell.qml`,
+  `ThemeEditor.qml`, `HelpOverlay.qml`).
 - [~] **The Studio's Response Editor scrolls sideways in a 1280 window (23 Dec; built with the alignment).** It asks for
   820 px and gets 808 (`ui/studio/qml/StudioShell.qml`, `dockFlick`); not at the default 1500. Owner: the same list,
   step 4.

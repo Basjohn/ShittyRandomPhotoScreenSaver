@@ -184,6 +184,8 @@ shipped theme and compares the scene pixels). The chrome reuses Settings' owners
   `tests/test_studio_chrome.py`, the rim lit along every edge with a negative control).
 - **Scrolling and single groups (16 Dec).** A panel with more below shows its scroll bar all the time, in the panel's
   margin (`inspectorScrollBar`, and the Response Editor's target list): without it, rows under the edge looked missing.
+  The horizontal bar is off in every scroll view of the Studio: it never had anything to scroll and was never seen, but
+  it took the clicks of the lowest 10 px (23 Dec; `tests/test_studio_switch_rows_click.py`).
   A panel whose only group repeats the panel's title shows no group header (`InspectorGroup.bare`).
 - **A panel of a feature that is off (23 Dec)** ends under its switch, or under the line that says what it waits for: at
   most one row shows and the rest wait (`dashboardPanel.idle`). Its place and width come from the page's weights alone,
