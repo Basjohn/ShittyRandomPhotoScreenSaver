@@ -241,6 +241,15 @@ that survive shutdown are forbidden.
   `PlaybackService`, the queue and the library DB's single writer ([§0A.6](Verification.md#0a6-lifecycle-contracts)).
 - [ ] Every other process with the player in it is a client. It sends commands over a versioned local pipe, and its own
   Visualizer worker reads the owner's PCM from shared memory. A client never decodes, outputs or writes the DB.
+- [ ] **Never two of them, guaranteed by the system and not by a look around (operator, 23 Dec: "only one native audio
+  core plays at once").** The music's process takes a lock of the user's session before it opens anything (a named mutex
+  on Windows, a locked file on Linux). A second one finds it taken and ends, and its app joins the first. The link
+  between our apps ([`core/running_apps.py`](../../../core/running_apps.py)) only tells who is there: two that start at
+  the same moment would each see nobody. Test: twenty pairs started together leave one process and one device open.
+- [ ] **Never two layers of signal.** A Visualizer has one source: the music process's memory while SMP plays, Windows'
+  output otherwise, never both.
+- [ ] **Never two players on the screen.** The standalone player, started while a Dashboard has SMP on, hands its files
+  over the music's pipe, brings the Dashboard into SMP Mode and ends (lead's proposal).
 - [ ] The screensaver build is never the owner and never starts one; it is a remote control
       ([2B](#2b-the-screensaver-a-remote-control-never-a-player-lead-23-dec-2026)).
 - [ ] When the last SRPSS window closes, playback fades out, the queue and position are saved and the media host ends.
