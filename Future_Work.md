@@ -3,9 +3,8 @@
 ## Summary
 
 The single router for deferred work; the live plan owns active sequencing and nothing here is admitted until the
-operator or the plan promotes it. It sets admission rules, routes the graphics horizon, visual concepts and the
-long-term player work (SMP, which needs renewed operator instruction), and lists deferred maintenance items and ideas
-moved out of the plan. Landed items move to their owners and leave this file.
+operator or the plan promotes it. It sets admission rules, routes the graphics horizon and visual concepts, and lists
+deferred maintenance items and ideas moved out of the plan. Landed items move to their owners and leave this file.
 
 ## Index
 
@@ -16,8 +15,7 @@ moved out of the plan. Landed items move to their owners and leave this file.
   - [Usu Moonscape: character/world foundations (deferred)](#usu-moonscape-characterworld-foundations-deferred)
 - [4. Deferred maintenance / product work](#4-deferred-maintenance--product-work)
   - [EB composition-lab clean](#eb-composition-lab-clean)
-  - [2.5 SMP: deferred long-term work, not an active milestone (operator, 23 Nov
-    2026)](#25-smp-deferred-long-term-work-not-an-active-milestone-operator-23-nov-2026)
+  - [2.5 SMP: promoted (23 Dec 2026)](#25-smp-promoted-23-dec-2026)
   - [Remaining non-code organization](#remaining-non-code-organization)
   - [Qt distance-field antialiasing set through the environment (moved from the 6
     Dec…](#qt-distance-field-antialiasing-set-through-the-environment-moved-from-the-6-dec-foundations-audit-11-dec-2026)
@@ -157,12 +155,11 @@ Keep these deferred unless new evidence or an explicit request promotes them:
 Clean up scratch and no longer needed files related to labs unless they explicitly help a future visualizer lab
 implementation.
 
-### 2.5 SMP: deferred long-term work, not an active milestone (operator, 23 Nov 2026)
+### 2.5 SMP: promoted (23 Dec 2026)
 
-**Promoted (operator, 23 Dec 2026).** The music player is step 15 of the [live plan](Current_Plan.md): its audio core is
-built now, the rest after the quality of life round and the other open steps, all behind the SMP gate. Decisions and
-order: [plan 02](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md). Only what that plan
-lists under "Later" is still deferred.
+The music player is step 15 of the [live plan](Current_Plan.md). Only what [plan
+02](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md) lists under "Later" is still
+deferred.
 
 ### Remaining non-code organization
 

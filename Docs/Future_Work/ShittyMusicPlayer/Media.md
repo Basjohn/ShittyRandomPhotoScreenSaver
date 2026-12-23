@@ -2,7 +2,7 @@
 
 ## Summary
 
-The deferred chapter for M5 and M6: an internal SMP Media provider with outbound Windows media sessions and exactly one
+The chapter for M5 and M6: an internal SMP Media provider with outbound Windows media sessions and exactly one
 command recipient, then the Dashboard Expanded Media takeover that must be complete before the player profile separates.
 It covers provider arbitration, session direction, UI modes and glyph meanings, and lifecycle gates. All of it is future
 work.

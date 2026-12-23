@@ -76,9 +76,9 @@ covered-display photo changes follow the shared Crossfade policy in §E. Wavefor
 budget under game load at the card (41-44 fps); its full-display figures are recorded at M6 against §0.7 (its
 live-tick cut is in flight on another branch); the flag carries no perf gate.  
 **Products:** existing Standard SRPSS and existing Dashboard sharing the current Quick scene. No additional screensaver window, no product fork.
-**Companion.** The [deferred SMP plan](../ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md)
+**Companion.** The [SMP plan](../ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md)
 can reuse accepted presentation semantics without adopting the saver’s physical window manager.
-Only [Future Work §2.5](../../../Future_Work.md) governs admission.
+That plan governs its own order.
 
 **Settings lifecycle.** The teardown descriptions below record the original environment. For current operation
 consult the [live Settings routes](../Live_Settings_L2_Readiness.md) and [contracts](../../Contracts.md).

@@ -29,9 +29,8 @@ is a mock: one example of the layout, coloured by one theme. The lead may adjust
 adjust the plans with it. Nothing here is scheduled; the order of work is plan 02 ([02 · Admission and
 milestones](02_ShittyMusicPlayer_Implementation_Plan.md)), whose phase ladder and `--smp` gate still bind. Sections 7 to
 9 record the operator's clarification of the same evening: the product's shape, the contract route for SMP Edit and the
-long-term audio and library goals. SMP is deferred until **after Concrete Rain and substantial QoL
-work**, with explicit operator readmission (23 Nov 2026; the native core/Vulkan flip, also named then, is done). All
-R1-R16, mock references and future host guarantees remain binding design references, not current implementation tasks.
+long-term audio and library goals. All R1-R16, mock references and
+future host guarantees remain binding design references; each is built in its step of plan 02.
 
 **Files (in `references/`, which git ignores, so this document carries their content in words):**
 
@@ -165,17 +164,18 @@ Use the [card material contract](../../Architecture/Card_Surface_Materials.md) t
   corners truly see-through.
 - Vibrancy as a theme token, not baked colour: the accent glow under selected and playing items comes from the
   semantic accent, so every theme, light themes included, gets a correct one.
-- **16 Nov clarification:** the mock does not prescribe fixed radii, spacing, materials or motion. The first SMP
-  QML panes use plan 02 section 8.2A's typed semantic shape/surface/typography/state roles, including sharp-to-pill
-  outer and inner radii and split-corner treatments. Motion defaults reuse the Studios' Qt Quick bounce/OutBack,
-  hover and colour transitions; theme authors can later adjust motion presets and reduced-motion behaviour
-  without rebuilding the UI.
+- **16 Nov clarification:** the mock does not prescribe fixed radii, spacing, materials or motion. The first SMP QML
+  panes use the typed semantic roles of [05 section 8.2A](05_Theme_Skin_Studio.md): shape/surface/typography/state
+  roles, including sharp-to-pill outer and inner radii and split-corner treatments. Motion defaults reuse the Studios'
+  Qt Quick bounce/OutBack, hover and colour transitions; theme authors can later adjust motion presets and
+  reduced-motion behaviour without rebuilding the UI.
 - The Visualizer pane is the live Visualizer on the same material, so the window's most vivid element is real.
 - Cost: one backdrop capture shared by all panes of the window, no per-pane blur passes; dormant when the window
   is hidden or minimised.
-- What the material shows (operator, 12 Nov): the artwork backdrop in the saver and Dashboard builds (inside the
-  compositor); the desktop behind the window in the dedicated SMP build ("Material is meant to show what is
-  behind"). Routes and fallback: `Docs/Future_Work/Native_Core_P3_Decisions.md` D7 point 8.
+- What the material shows: chosen per host, the wallpaper by default, album artwork, the theme or the live desktop
+  behind a window ([Hosts §8.6](Hosts.md#86-environment-source-for-backgrounds-and-reflections), operator, 13 Dec;
+  newer than the 12 Nov words "Material is meant to show what is behind"). In the saver and the Dashboard it is the
+  picture on display.
 
 ## 6. Open questions for the operator (no action needed now)
 

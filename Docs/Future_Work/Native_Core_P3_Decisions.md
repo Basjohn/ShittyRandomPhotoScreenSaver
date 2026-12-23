@@ -112,7 +112,7 @@ were drafted as proposals and accepted by the lead on 12 Nov; this file states e
 folded in. What each decision built is under its "As built" or "As proved" record. The ordered work is
 `Current_Plan.md`, item 8b. **Operator supersession, 23 Nov 2026:** SMP does not immediately follow NF. After the flip,
 the active new mode is Concrete Rain (Melt Pool is deferred: operator, 22 Dec), followed by substantial QoL and explicit
-operator review. SMP's entire M0-M10 implementation plan is deferred to `Future_Work.md` §2.5 and plan 02; existing
+operator review. SMP was readmitted on 23 Dec 2026 and follows its plan 02; existing
 native/compositor/host-agnostic contracts remain. Any pre-SMP progress percentages or references in dated native-port
 records are evidence, not permission to start SMP.
 

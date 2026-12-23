@@ -66,9 +66,9 @@ load session. The boxes own the status.
 - [ ] Re-baseline after Qt 6.12.1 (admitted: doc sweep decision 9, 12 Nov): `tools/overhead_baseline.py`'s stored
   baselines and the figures in `Docs/Reference/Benchmarks.md` predate the bump (its `surfaces` and `node_path` cases
   went with the Python draw at N5.2h, and so did its Visualizer modes, GPU queries and call counts: it measures native
-  transitions only, and `--compare` cannot read the stored files, 22 Dec). Run it once on main (lead or Medium
-  slot; no load), record new baselines with system usage before the next shared-path comparison. N2.3's Spectrum
-  per-frame reads and N1.6's GL-call cuts were measured without a 6.12 baseline: compare Spectrum against the new one.
+  transitions only, and names the stored files' cases as not comparable). Run it once on main (lead or Medium slot; no
+  load), record new baselines with system usage before the next shared-path comparison. N2.3's Spectrum per-frame reads
+  and N1.6's GL-call cuts were measured without a 6.12 baseline: compare Spectrum against the new one.
 - [ ] **Replace legacy preset-dependent tests with synthetic fixtures (operator, 23 Nov; cross-suite cleanup,
   independent of the artistic work):** audit existing `tests/`, harnesses and CI for any test that reads
   `presets/visualizer_modes/`, invokes `--preset N`, imports an operator preset for schema/roundtrip/preservation or
@@ -87,7 +87,7 @@ load session. The boxes own the status.
   durations, the name rule only for a file never run. Done when the lane follows the observation and a test holds a
   drawing file named otherwise to it.
 - [ ] The AC-13 remainder (`Docs/Reference/Architecture_Checklist.md`).
-- [ ] AC-14 and AC-16 (same checklist).
+- [ ] AC-14 (same checklist): taken by the full code audit, step 14b of the live plan.
 - [ ] The Reddit helper's third-party notices (side defect, 9 Dec): its PyInstaller build writes no Nuitka report, so it
   ships Python, requests, urllib3, certifi (MPL-2.0), idna and charset-normalizer with no notices. Give
   `tools/third_party_notices.py` the helper's own owner source (PyInstaller's analysis TOC), with a refusal test for an

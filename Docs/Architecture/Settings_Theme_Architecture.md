@@ -282,8 +282,8 @@ Override inherits the authored theme value rather than cancelling it; a nonzero 
 baseline once. Preserve useful family-specific settings and existing contrast rules.
 
 The [current-product Theme Studio](../Tasks/Design/Theme_Studio.md) edits this
-unified theme after M4. The [deferred SMP skin design](../Future_Work/ShittyMusicPlayer/05_Theme_Skin_Studio.md) extends
-the same editor at M10 with optional target-scoped artwork and Full/Compact previews. Unskinned surfaces continue to use
+unified theme. [SMP](../Future_Work/ShittyMusicPlayer/05_Theme_Skin_Studio.md) takes its looks from the same theme;
+whether skins with artwork of their own follow is decided after its release. Unskinned surfaces continue to use
 the theme. Current theme work has no dependency on player packages or player screens.
 
 ## Settings and Studio lifecycle

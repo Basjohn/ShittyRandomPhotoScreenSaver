@@ -379,6 +379,9 @@ it; the Extruded Bubble load box in Performance owns the 45-64 ms stalls.
 - [ ] `release/gitpack` and receipt replacement; the installers' v3 reset lines (downgrade to an older executable stays
   unsupported without the documented reverse tool; injected fault tests do not certify real power loss).
 - [ ] L5-j: the promoted live-Settings profiles, once.
+- [ ] `README.md` before anything is published: it does not know Concrete Rain (ten modes now), the layout keys' second
+  press with its preview, or the Theme Studio. It is the operator's own page and voice, so the words are shown to them
+  first.
 - Watch, not a task (operator, 11 Dec: "a watchlist for the next build we deem worthy of a build"): both Windows
   installers carry `third_party_notices/` (the Dashboard's onedir payload, the Screensaver installer's `{app}` line).
   Linux is proved; `Docs/Guides/Third_Party_Notices.md` owns the proof.

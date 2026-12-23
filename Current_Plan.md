@@ -9,9 +9,9 @@ writes the index.
 
 This plan orders all live SRPSS work: the screensaver, the Dashboard, their widgets and the music visualizers. Work runs
 in this order: primitives for the existing modes (10), product fixes and quality of life (11), appearance and themes
-(14), then new modes (12). Vulkan performance (8), switch gaps (6) and Studio latency (13) run alongside. Loose defects
-and checks are listed by scope below the order. The music player's (SMP) audio core is built beside them, the player
-itself after them (15), and accepted reactivity stays closed.
+(14), then new modes (12). Vulkan performance (8), switch gaps (6) and Studio latency (13) run alongside. Before the
+player comes a full audit of the code (14b). Loose defects and checks are listed by scope below the order. The music
+player's (SMP) audio core is built beside them, the player itself after them (15), and accepted reactivity stays closed.
 
 ## Index
 
@@ -108,7 +108,7 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
 
 ### Architecture checklist
 
-- `Docs/Reference/Architecture_Checklist.md`: the AC-13 remainder, AC-14 and AC-16 are boxes in
+- `Docs/Reference/Architecture_Checklist.md`: the AC-13 remainder and AC-14 are boxes in
   [Hygiene](Docs/Tasks/Hygiene.md). Nothing else in it is admitted until it appears here.
 
 ### Packaging
@@ -119,34 +119,34 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
 
 ## 1. Order of work (strict)
 
-- **Where it stands (23 Dec, afternoon):** [Concrete Rain](Docs/Tasks/Design/Concrete_Rain.md)'s live faults and Neon
-  Lake's [Crescent Gap](Docs/Tasks/Design/N4_k_Shafts.md#two-light-sources) are mended and in main `[~]`: the operator
-  tried Concrete Rain live and its corrections are under way. **Fresh Screensaver, Diagnostic and Dashboard builds**
-  (operator: "Build them") are finished, from `b4df0f279`, with their installers in `release/gitpack`, and are in the
-  release gate above `[~]`; what main gained after that commit is not in them. **The next build waits for the operator's
-  own word** (23 Dec: "when I am genuinely satisfied with current code", probably after Concrete Rain and the ice):
-  nobody schedules or starts one before. This is about the products only: native core and audio module builds go on as
-  the work needs them. The [Theme Studio](Docs/Tasks/Design/Theme_Studio.md) and Canopy Cut's ninth round are in main
-  `[~]`. Open defects are in [SideDefects](Docs/Tasks/SideDefects.md). The operator leaves the order to the lead (19
-  Dec). [Settings architecture](Docs/Architecture/Settings_Architecture.md), its guards and cost contracts, gates every
-  step that touches settings, new primitives' controls included; the [primitive
+- **Where it stands (23 Dec, evening):** [Concrete Rain](Docs/Tasks/Design/Concrete_Rain.md) is in main `[~]`; the
+  operator tried it live and its corrections are under way. Extruded Bubble's ice is being corrected. In main and
+  waiting for the operator `[~]`: Neon Lake's [Crescent Gap](Docs/Tasks/Design/N4_k_Shafts.md#two-light-sources), the
+  [Theme Studio](Docs/Tasks/Design/Theme_Studio.md), the layout slots' previews, the Settings pages' alignment, Extruded
+  Spectrum's shadow and Sphere's fragments. **Products of 23 Dec**, from `b4df0f279`, are in the release gate `[~]`;
+  what main gained after that commit is not in them. **The next product build waits for the operator's own word** (23
+  Dec: "when I am genuinely satisfied with current code"): nobody schedules or starts one before. Native core and audio
+  module builds go on as the work needs them.
+- **Finished work goes to main the same hour** (operator, 23 Dec: "we've been holding too much back from merging
+  lately"), after the lead's look and its narrow tests. Only a change to an approved look is shown to the operator
+  first.
+- Open defects are in [SideDefects](Docs/Tasks/SideDefects.md). The operator leaves the order to the lead (19 Dec).
+  [Settings architecture](Docs/Architecture/Settings_Architecture.md), its guards and cost contracts, gates every step
+  that touches settings, new primitives' controls included; the [primitive
   rules](Docs/Reference/Primitives.md#what-keeps-a-primitive-cheap-and-rich) gate every new shape.
 - **Who works on what (operator, 23 Dec): two builders**, one for SMP and one for visual and general work; auditors and
   runs do not count, and each new task in a slot goes to a fresh successor with the last one's handover page.
-  - *SMP:* the limiter and the small test player are in `[~]` (`python tools/smp_player.py`, the operator's own ears are
-    its first real device). Now
-    [APE](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#monkeys-audio-judged-not-written), then the [odd
-    files](Docs/Tasks/SideDefects.md) of two test sets, the equalizer, [speakers and
+  - *SMP:* now [APE](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#monkeys-audio-judged-not-written), then
+    the [odd files](Docs/Tasks/SideDefects.md) of two test sets, the equalizer, [speakers and
     upmixing](Docs/Future_Work/ShittyMusicPlayer/03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#speakers-upmixing-and-headphones),
     the Visualizers' ring and Python's wake-up, each with a fresh builder. [FFmpeg leaves all
     products](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md#ffmpeg-leaves-srpss) after
     that.
-  - *Visual and general:* Extruded Bubble's ice ([design](Docs/Tasks/Design/N6_8_Frost.md)); then what the operator's
-    live test of Concrete Rain asks for; Smoke Signals' new design, only once the ice is completely finished; Concrete
-    Rain's [6e](Docs/Tasks/Design/Concrete_Rain_Handover.md#6e-step-by-step); then shaders that prepare themselves
+  - *Visual and general:* Extruded Bubble's ice ([design](Docs/Tasks/Design/N6_8_Frost.md)) and what the operator's
+    live test of Concrete Rain asks for; then the ice's sheet, chunks and preset by a successor; Smoke Signals' new
+    design, only once the ice is completely finished; Concrete Rain's
+    [6e](Docs/Tasks/Design/Concrete_Rain_Handover.md#6e-step-by-step); then shaders that prepare themselves
     ([QoL](Docs/Tasks/QoL.md)).
-  - *Ending with what they hold:* the showcase tool's card faults, and Extruded Spectrum's shadow with Sphere's
-    fragments.
 
 - Live checklist: every open step is its own box; landed boxes are deleted at merge; keep `[~]` validation steps and
   open side defects.
@@ -166,31 +166,23 @@ workload, GPU and CPU clocks in MHz where available, utilisation, frame times an
 Use the system as it is. When simulated load is needed, use the game60 harness. Disclose missing counters.
 
 
-- [ ] **10 — Primitives, each with its proof preset (operator, 16 Dec: "All the primitives planned are planned before
-  Melt Pool", deferred since).** Kelp Cathedral (N6.2) is done (18 Dec). N4.h's harness is done; next its two pictures
-  ([open steps](Docs/Tasks/Design/N4_h_Shadows.md#open-steps-in-order)). **Then the wet ground** (lead, 22 Dec): N4.d
-  with Waveform's Rain-Slick Floor and N6.1 with Neon Lake's Rainfall Echo, because Concrete Rain is the first new mode
-  and stands on both. **N6.7's mesh shaders come forward into it** (operator, 22 Dec: "Why not draw the pebbles etc with
-  mesh shaders? The current work relying on textures is extremely far"): the ground is real stones and the floor plane
-  is the water they stand in ([the design](Docs/Tasks/Design/N6_7_Mesh.md#stones-its-first-use)). `[~]` 22 Dec: built
-  and in Rain Slick; its cost at 4K is owed. `[~]` 22 Dec: N6.1's field and Neon Lake's Rainfall Echo (Preset 7) are
-  built ([what remains](Docs/Tasks/Design/N6_1_Surface.md)). `[~]` 22 Dec: N4.k's Crescent Gap (Preset 8) is built with
-  separate beams, an eclipsed Moon and real light on the water ([what
-  remains](Docs/Tasks/Design/N4_k_Shafts.md#two-light-sources)). `[~]` 22 Dec: N6.3's smoke and Waveform's Smoke Signals
-  (Preset 13) are built as moving sheets instead of a volume ([the design](Docs/Tasks/Design/N6_3_Smoke.md)); Concrete
-  Rain's steam takes the same two files. `[~]` 22 Dec: N4.m's Abyssal Lanterns (Extruded Bubble's Preset 12) is merged,
-  audited 7 against its plate and 8 on its own ([what remains](Docs/Tasks/Design/N4_m_Lights.md)); its 4K cost is owed.
-  Then the rest. [Follow the dependency map and per-primitive checklists](Docs/Tasks/Design/README.md). Use the [visual
-  targets](Docs/Tasks/Design/Mockups.md) and [dedicated proof presets](Docs/Tasks/Design/ProofPresets.md). N6.2's
-  retained-mesh validation and cost wait for a consumer that sends a mesh. Require host parity and Studio acceptance
-  before artistic integration. Include N6.1 and meet the N6.8 ice mock goal before closing; **the ice is under way since
-  23 Dec** (operator: "a very valuable goal"), after Canopy Cut's [ninth
-  round](Docs/Tasks/Design/N4_h_Shadows.md#canopy-cut-ninth-round). **Every primitive's gains are offered to the older
-  presets as uplift** (operator, 17 Dec: "many of your changes could provide visual uplift for older presets, this will
-  be true for all primitives going forward"). A primitive closes with a box naming what each older preset could take
-  from it. **Parity+** (operator, 22 Dec: "If it is an objective improvement it is always welcome"): older presets take
-  such a gain once the Visual Auditor passes it, and the operator sees before and after WebPs. How it is done without
-  tangling the spec: [one control for each
+- [ ] **10 — Primitives, each with its proof preset** (operator, 16 Dec: every planned primitive comes before another
+  new mode). Built and in main `[~]`, each with what is left on its own page: the wet ground of real stones in
+  Waveform's Rain Slick (N4.d with [N6.7's mesh shaders](Docs/Tasks/Design/N6_7_Mesh.md#stones-its-first-use); its cost
+  at 4K is owed), Neon Lake's [Rainfall Echo](Docs/Tasks/Design/N6_1_Surface.md) and [Crescent
+  Gap](Docs/Tasks/Design/N4_k_Shafts.md#two-light-sources), Extruded Bubble's [Abyssal
+  Lanterns](Docs/Tasks/Design/N4_m_Lights.md) (4K cost owed), and Shadow Theatre and Canopy Cut ([N4.h's open
+  steps](Docs/Tasks/Design/N4_h_Shadows.md#open-steps-in-order)). Kelp Cathedral (N6.2) is done. **Under way: Extruded
+  Bubble's ice (N6.8)** (operator, 23 Dec: "a very valuable goal"), to its mock; then [Smoke
+  Signals](Docs/Tasks/Design/N6_3_Smoke.md) anew (N6.3). Then the rest: [the dependency map and each primitive's
+  checklist](Docs/Tasks/Design/README.md), the [visual targets](Docs/Tasks/Design/Mockups.md), the [proof
+  presets](Docs/Tasks/Design/ProofPresets.md). N6.2's retained-mesh validation and cost wait for a consumer that sends a
+  mesh. Require host parity and Studio acceptance before artistic integration. **Every primitive's gains are offered to
+  the older presets as uplift** (operator, 17 Dec: "many of your changes could provide visual uplift for older presets,
+  this will be true for all primitives going forward"). A primitive closes with a box naming what each older preset
+  could take from it. **Parity+** (operator, 22 Dec: "If it is an objective improvement it is always welcome"): older
+  presets take such a gain once the Visual Auditor passes it, and the operator sees before and after WebPs. How it is
+  done without tangling the spec: [one control for each
   gain](Docs/Tasks/Design/README.md#how-a-primitives-gains-reach-the-other-presets).
 - [ ] **8 — General Vulkan performance watch.** Track shared presentation and per-frame cost in [8.V and
   8.0](Docs/Tasks/Performance.md). Investigate repeatable stalls or regressions alongside affected work. Controls and
@@ -206,20 +198,18 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
   Do not gate controls, Vulkan work or isolated primitive proofs on these measurements.
 - [ ] **11 — Product fixes and QoL.** [Deliver the quality of life round](Docs/Tasks/QoL.md).
   Include overlay glyphs and theme roles. Keep 8.19 Decay wobble operator-gated after QoL and before new modes.
-- [~] **14 — Appearance.** The window corners are done (22 Dec, [1.9](Docs/Tasks/Materials.md)); the Theme Studio, Style
-  Overrides on the Themes page and Guided Setup's theme choices are in main (23 Dec), waiting for the operator. One
-  agent may take this step alongside step 10 (lead, 22 Dec): it barely touches the Visualizers. [Verify material density
+- [~] **14 — Appearance.** The window corners, the Theme Studio, Style Overrides on the Themes page and Guided Setup's
+  theme choices are in main, waiting for the operator (23 Dec). [Verify material density
   and borders](Docs/Tasks/Materials.md), then [Complete material work, M4 and Theme Studio](Docs/Tasks/Appearance.md).
-  Move Style Overrides, include Guided Setup and integrate overlay roles. Launch [Theme
-  Studio](Docs/Tasks/Design/Theme_Studio.md) from the theme section with **OPEN STUDIO**.
+  What is left there: the last proof across themes, and the roles nothing draws, for the format's next version.
 - [ ] **12 — New mode.** [Finish Concrete Rain](Docs/Tasks/NewModes.md): the last or second-last Visualizer mode,
       "depending on our results" (operator, 22 Dec). Melt Pool is deferred: Concrete Rain already passed the fidelity it
       aimed for ("No reason to go backwards").
 - [ ] **14b — A full audit of the code, once the helpers have wound down** (operator, 23 Dec: "a full architectural,
-      structural, duplication and dead code audit with extra emphasis on items that would make SMP
-      smoother/easier/fit in better without breaking any existing functionality or fidelity and feel free to act on them
-      if we have free slots with the appropriate level of reasoning"). Starts when at most two or three helpers run and
-      the operator's builds are out; before SMP's steps 5 to 11.
+      structural, duplication and dead code audit with extra emphasis on items that would make SMP smoother/easier/fit
+      in better without breaking any existing functionality or fidelity and feel free to act on them if we have free
+      slots with the appropriate level of reasoning"). Starts when at most two or three helpers run; before SMP's steps
+      5 to 11.
   - Two readers on extra reasoning, apart: the Python side (owners, layers, duplicates, settings, widgets) and the
     native cores with their shaders and tools. They start from what is known: the [SMP
     audit](Docs/Audits/SMP_Plan_Audit_2026-12-22.md), the unused code the [doc
@@ -239,10 +229,13 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
   ([rules](Docs/Future_Work/ShittyMusicPlayer/Verification.md#0a5a-the-operators-sound-and-drives)).
   - [x] Steps 0 and 1: the core's design page; the empty core built on GitHub for both systems; proof that ordinary
     builds do not contain it.
-  - [ ] Step 2: the decoders and the memory output are in main (23 Dec): WAV, AIFF, FLAC, MP3, Opus, Vorbis, ALAC,
-    WavPack and our own AAC-LC, judged by FFmpeg on both systems. Under way: volume, dither, resampler, then the Windows
-    and Linux outputs, proven in memory; no device is opened. HE-AAC comes last, WMA is refused by name.
-  - [ ] Step 3: gapless joins, exclusive mode on a real device, equalizer, ReplayGain, fades.
+  - [~] Step 2: sound, in main and proven in memory (23 Dec): the decoders with FFmpeg as judge, volume, dither, our own
+    resampler, both systems' outputs on pretended devices, the limiter, and the small test player the operator uses
+    (`python tools/smp_player.py`). Under way: APE. HE-AAC comes last, WMA is out. Owed: [the first runs on a real
+    device](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#owed-on-a-real-device), each with the operator's
+    yes.
+  - [ ] Step 3: gapless joins, exclusive mode on a real device, equalizer, ReplayGain, fades; then speakers and
+    upmixing.
   - [ ] Step 4: the Visualizers hear it, with today's reaction.
   - [ ] Steps 5 to 11: after the steps above.
 
@@ -258,9 +251,9 @@ Use remaining capacity after the work above. Follow the order inside each checkl
 leftovers are in [NativeCore](Docs/Tasks/NativeCore.md); N4 and N6 follow step 10's [dependency
 map](Docs/Tasks/Design/README.md).
 
-- [ ] **The operator's visual improvements of 22 December** ([list, words and boxes](Docs/Tasks/VisualImprovements.md)):
-  the Voxel Sphere's flicker first (it can hurt), its tracer and fragments, the Pause glyph, Extruded Spectrum's cast
-  shadow, Shadow Theatre, Rain Slick, Smoke Signals and Crescent Gap.
+- [~] **The operator's visual improvements of 22 December** ([list, words and
+  boxes](Docs/Tasks/VisualImprovements.md)): all built but Smoke Signals' new design, one size for the context menu's
+  glyphs and the digital clock's distance from its frame.
 - [~] Voxel Sphere's musical zones (operator, 22 Dec): small places all over the ball answer their own part of the
   music, the voice has places of its own ([how, and its known costs](Docs/Reference/Sphere_Visualizer.md)). Audited 7
   for looks and 7 for reaction after eleven rounds. Next: less of the ball may brighten in one frame, no stub at the

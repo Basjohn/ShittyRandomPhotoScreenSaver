@@ -194,9 +194,10 @@ CORE_RULES = (
     "suite; long runs in the background, then wait for the completion notice; no polling loops. With test changes add "
     "tests/unit/test_policy_compliance.py tests/test_lifecycle_hygiene_guards.py tests/test_plan_index.py "
     "tests/test_doc_wrap.py tests/test_no_visible_test_windows.py.",
-    "The operator is using this machine: at most 6 worker processes for any search, render set or test batch, below "
-    "normal priority, one heavy job at a time; narrow a search instead of widening it. One slow test file: "
-    "`tests/run_chunked.py --split 4 --jobs 2 <file>`. A hung process is a finding: dump it before you stop it.",
+    "The operator is using this machine: start every test, capture, bake and measuring run through "
+    "`F:/Programming/Apps/ShittyRandomPhotoScreenSaver/tools/run_turn.py -- <command>`, one of yours at a time; narrow a "
+    "search instead of widening it. One slow test file: `tests/run_chunked.py --split 4 --jobs 2 <file>`. A hung "
+    "process is a finding: dump it before you stop it.",
     "No QT_QPA_PLATFORM and no environment flags for product configuration; tests judge behaviour, not exact values; "
     "never loosen an assertion to pass.",
     "Shell: call Python by its absolute path (F:/Programming/Apps/ShittyRandomPhotoScreenSaver/.venv/Scripts/python.exe, "
@@ -232,7 +233,7 @@ TOPIC_RULES = (
      "No animated media unless the operator asks; transition media uses a dark and a bright Usu scene "
      "(tools/usu_scenes.py)."),
     (r"worktree", "Never remove a worktree that holds a junction."),
-    (r"\bwsl|linux|debian", "WSL2 runs only on the operator's yes; rerun only the files that failed."),
+    (r"\bwsl|linux|debian", "WSL2 runs are the lead's call and few: none unless the brief asks for it; rerun only the files that failed."),
     (r"--isolated", "`--isolated` only to find a hang, never with a wide set."),
 )
 

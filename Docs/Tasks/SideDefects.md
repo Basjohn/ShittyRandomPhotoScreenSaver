@@ -4,13 +4,11 @@
 
 ## Summary
 
-The temporary checklist of side defects: a lab check owed at reuse, the onboarding media mismatch and stepped edges on
-Waveform's ribbons and dashes on Extruded Bubble's single shells are open, so is a swollen bubble that covers half the
-view, and so are four layout defects of Settings and the Studio (23 Dec) and seven tests that fail on main (five from 22
-Dec, two from 23 Dec); two of the native core (hosting a window held the GUI thread, a process ending with the core's
-objects open hung) are closed with their build; its spikes on fused shells and glow that shone through its glass are
-closed. The watches with no work owed (a Studio tooltip failure, a rehearsal probe failure, an Extruded Bubble P repeat
-frame, an 18 Dec stall pair) are in the [Watchlist](Watchlist.md).
+The temporary checklist of side defects: what was found in passing and is not mended yet, each with its cause, its cure
+and its owner. Grouped by nobody's plan but their own: Extruded Bubble's glass and its stored check, Waveform's edges
+and water, Settings by keyboard and screen reader, the audio core's odd files, the shader file that only grows, two slow
+test files, and seven tests that fail on main (five from 22 Dec, two from 23 Dec). What is closed leaves this page;
+watches with no work owed are in the [Watchlist](Watchlist.md).
 
 ## Index
 
@@ -35,12 +33,6 @@ frame, an 18 Dec stall pair) are in the [Watchlist](Watchlist.md).
       a shell drawn over half of the view counts as a small one and stands there whole. Fused groups already go by the
       drawn radius. Cure to weigh: judge the fade by the radius at the top of the preset's breath, which is as steady
       over a beat as today's. Owner: Extruded Bubble's builder.
-- [ ] **The reactivity store does not know Extruded Spectrum's cast shadow (23 Dec, found while merging main into Neon
-      Lake's branch).** `1f1945355` gave the program tuple a fifth field, `shadow` (`extruded_spectrum_program.py:42`).
-      `_es_variants`, `_es_switches` (`tools/visualizer_replay/reactivity_store.py`) and `pairwise_sets.es_rows` still
-      have four, so eleven tests of `tests/test_reactivity_es_coverage.py` fail on main. Whether the shadow becomes a
-      switch of its own (more branch runs, their baselines) or stays outside like Neon Lake's eclipse is the lead's
-      choice. Owner: Extruded Spectrum's builder.
 - [ ] **Hidden solids may be shaded all the same (23 Dec, found on Waveform's stones, worth 9 of 17 ms there at 4K).** A
       fragment drawn into the scene's shared target ends in `srpssItemOnly`, which may throw the pixel away; with a
       depth write the driver then tests depth after shading, so drawing front to back saves nothing. Extruded Bubble's
@@ -56,28 +48,13 @@ frame, an 18 Dec stall pair) are in the [Watchlist](Watchlist.md).
       Checked 23 Dec: the threads and rims beside it are clean now, the body's own cut edge still steps (the same
       preset, 1920x1080, 22.0 s of `1985_loud1` at 1700, 730 and 940, 560): its Filament Body of 0.7 fades only partly
       at its end. Owner: Waveform's ribbon shader (`weaveOutline`), with the bead's next pass.
-- [x] **Thin bright spikes on fused Extruded Bubbles near the eye (closed 22 Dec).** They are the lit glass's own small
-      points (`litGlassLight`: the rim's embers and the face's glimmer), laid out by the view-space normal's x and y. On
-      a large shell far off the axis, and in the neck between two, that place all but stands still from one pixel to the
-      next one way, and a round point is drawn out into a line. A fused formation whose shell is over about 90 pixels in
-      radius now asks how far the normal moves on (`glassRoundness`, `extruded_bubble_glass_glsl.py`) and shows no point
-      where it would be a spike. Presets 1 to 11 at three moments of 1920x1080: 27 of 33 pictures the same to the bit,
-      the other six (3, 6 and 10, a formation close by) changed only there.
-- [ ] **The same points on single shells far off the axis are short dashes (found 22 Dec with the spikes).** Same cause;
+- [ ] **The lit glass's small points are short dashes on single shells far off the axis (22 Dec).** They are laid out by
+      the view-space normal's x and y, and there that place all but stands still from one pixel to the next one way
+      (fused formations were cured the same day by `glassRoundness`);
       it is not the lanterns' light: `litGlassLight` in
       `extruded_bubble_shade_glsl.py` (`embers`, `glimmer`), which a single shell draws with `glassRound` at 1. Left
       alone, for its cure moves every lit preset's points: lay them out across the view ray, as `clearGlass` does
       its glints. Owner: Extruded Bubble's glass, with its next pass.
-- [x] **What glows behind an Extruded Bubble shone through it unbent (found and closed 22 Dec).** The glass only added
-      its own glow to the scene's, so nothing it covered was dimmed: the bloom of a glint or ember straight behind a
-      bubble lay over it as a soft blue or orange patch, where the glass itself shows that glint bent and elsewhere. It
-      was older than the lens change of 21 Dec, which took away the sharp glint that hid it. Every glass pass and the
-      near layer now cover the glow by the share they cover of the scene, in whatever order the bubbles are drawn; the
-      glass's own glow stays whole (`rendering/native/extruded_bubble_shaders.py`, `_glow_files`). No core change. Ember
-      Drift changes most, then Abyss, Deep Water and Deep Red Ocean; Kelp Cathedral and Canopy Cut hardly at all. Test
-      `tests/test_native_eb_glow_behind_glass.py`; evidence
-      `visualizers/extruded_bubble/glow_behind_glass/20261222_fix/`, the cause in
-      `visualizers/extruded_bubble/reactivity_rebaseline/20261222_pixels_cause/`.
 - [ ] **Extruded Bubble's stored reactivity check refuses before it replays (23 Dec, found on main).**
       `native_record_identity --mode extruded_bubble --store compare --layers L` stops with "missing or stale material
       provenance" for all 13 stored runs: their `settings_sha256` is no longer the mode's. The recordings and the
@@ -85,16 +62,6 @@ frame, an 18 Dec stall pair) are in the [Watchlist](Watchlist.md).
       among them, which is likely the cause and not proven. Until it is mended the store can neither pass nor fail a
       change to this mode. Fix: `--readmit-provenance` if every judged value is unchanged, else a capture
       ([the rule](../Guides/Fast_Reactivity_Baselines.md)). Owner: the lead, before Extruded Bubble's next acceptance.
-- [x] **Sphere and Extruded Bubble loaded the GUI stack into the engine worker (found 22 Dec, closed 23 Dec).** Both
-      read plain helpers in `rendering.quick.visualizer`, and that package's `__init__` loaded the item with QtQuick,
-      QtQml and QtGui. Sphere's failure hid Extruded Bubble's. The package now loads nothing by itself; Sphere's block
-      geometry stands beside its reader, `widgets/spotify_visualizer/sphere_voxel_geometry.py`. Guard:
-      `test_visualizer_engine_worker.py::test_the_worker_loads_no_gui_stack_in_a_production_spawn`.
-- [x] **Colour rows' labels did not line up with their neighbours (found and closed 22 Dec).** "Text Colour:" was 13 px
-      beside 14 px labels and started 3 px left of them on Clocks, Weather, Media, Reddit, Gmail and Transitions: six
-      copies of a colour row with a label style of its own. The copies and the style are gone, a colour row is the
-      shared row (`add_aligned_row`), as the Steam pages' always were. Guard: the whole-dialog test in
-      `tests/test_control_alignment.py`. Evidence `settings/qol_20261222/colour_row_labels/`.
 - [ ] **Five more tests fail on main (22 Dec, the same on an untouched copy).** Extruded Bubble's paced worker session
       drops 0.05 to 0.11 s of audio (`test_visualizer_engine_paced.py`, cause not looked for). The habitat's sources do
       not bake as Vulkan GLSL and `neon_rain.py:47` calls `step_text` with an argument the checker cannot resolve
@@ -108,64 +75,9 @@ frame, an 18 Dec stall pair) are in the [Watchlist](Watchlist.md).
       `concrete_rain_frame_runtime`. No picture is affected; a mode that is off costs its import. Cure: what both read
       goes into one small module of its own (the hit's strength, the voice's drive), and the four files import from
       there. Owner: Concrete Rain's next builder.
-- [x] **Waveform Ribbon with smoke failed in the engine worker (found and closed 22 Dec).** `SmokeLook`, `SmokeFrame`
-      and `SmokeAir` were not in the frame codec, so every such frame was refused at the worker's publish.
-- [x] **`run_chunked.py --chunks 1` left files out and reported a pass (found and closed 22 Dec).** With files of both
-      lanes one batch held the GPU lane's alone. Results of such runs before this date prove only that lane.
-- [x] **Settings labels wrapped and two Guided Setup details were off (Visual Auditor 22 Dec, closed 23 Dec, Theme
-      Studio).** The label column had five widths (140 to 160) in eleven files. It is one now,
-      `shared_styles.LABEL_WIDTH` 170, the longest label's 168 px in the light themes' wider letters, and the row
-      helpers take no width of their own. Guided Setup's last page was two pixels taller than the smallest window's
-      view; it fits. Its sample menu was an old picture; it is the saver's own menu now, drawn in the theme in use.
-      Bars: the whole-dialog guard in `tests/test_control_alignment.py`,
-      `test_interaction_and_ready_pages_fit_the_default_settings_viewport`.
-- [x] **Hosting a window on the native core held the GUI thread for about 0.7 s (found and closed 22 Dec, Theme
-      Studio).** On the click of OPEN STUDIO the first opening held Settings for 1.3 s, 0.8 s of it in `attach_host`;
-      the second took 0.6 s, later ones 0.15 s. Every hosted window goes the same way. The parts, on the RTX 4090 with
-      nothing else in the process: of the first window's 734 ms, 630 are NVIDIA's NGX loading itself to say which device
-      extensions DLSS needs, 99 are `vkCreateDevice`, 4 the rest; the second window's 719 ms are 634 and 79, because the
-      DLSS availability check that starts with the first device makes NGX load again; from the third on the question
-      takes 1 ms and a window 80 ms. The answer never changes for a graphics card. The core now asks once, on a thread
-      of its own from the start of the Vulkan instance, and keeps it ([how](../Guides/Upscalers_DLSS_FSR.md)); it also
-      held no NGX lock while it asked, so it could run into the availability check, which NGX does not allow. What stays
-      is `vkCreateDevice` (75 to 100 ms a window, the driver's). Same source on Linux; cards that are not NVIDIA's are
-      never asked. Test `tests/test_native_core_process_gpu.py`. With the build of 22 Dec, the GPU otherwise idle, the
-      click on OPEN STUDIO holds Settings for 0.61 and 0.64 s the first time (before: 1.95 and 1.48), 0.20 the second
-      (0.74 and 0.68) and 0.19 to 0.24 the third (0.20). A window hosted the instant the backend has started still waits
-      for the answer (0.67 to 0.72 s, as before); the one after it takes 0.08 s (before: 0.53 to 0.91). DLSS works in a
-      hosted window: a saver run with Extruded Bubble set to it drew 1658 frames by DLSS and none enlarged plainly.
-      Evidence: `settings/theme_studio/20261222_core_defects_proof/`.
-- [x] **A process that ended with the core's objects open hung or crashed (found and closed 22 Dec, Theme Studio).**
-      `os._exit(0)` with a hidden host open never ended; with a hosted window open it crashed (0xC0000005). Both are the
-      module's static destructors: Windows ends every other thread first and then runs them inside the module's
-      `DllMain` detach, where the host's close waited for its render thread and the window's device was destroyed in a
-      driver without its threads. With the module's static destructors skipped, the same two processes end in 76 and 71
-      ms with code 0. The core's module state is now never destroyed (`native/core/README.md`), on Linux too, where
-      `exit()` would run the destructors while those threads still work. No wait was added. Stack:
-      `settings/theme_studio/20261222_exit_hang/stack_of_the_last_thread.txt`. Tests:
-      `tests/test_native_core_process_gpu.py`, the source guard in `tests/test_native_core_host.py`; all pass on the
-      build of 22 Dec.
-- [~] **What the Theme Studio's coverage found and fixed in the product (22 Dec).** Every entry was a role a theme sets
-      and the surface did not show, or something unreadable in some themes:
-  - A theme that differs only in a card's lines or small text (`clock.separator`, `weather.separator`, `reddit.age`,
-    `reddit.separator`, Gmail's sender, read and time colours) never reached a live card: those colours are in neither
-    its config nor its style, and the card was told only of those. Now `ReadsThemeColours`
-    (`rendering/quick/widgets/theme_projection.py`); test in `tests/test_settings_live_theme_l4.py`.
-  - The Volume display could stay hidden when it was asked to show in the instant its fade-out began: the host compared
-    with where the fade was, not with where it was going (`rendering/quick/widgets/host.py`). Its speaker also kept the
-    old colour after a theme change. Test in `tests/test_qtquick_system_audio_osd.py`.
-  - What a click target brightens to under the pointer was white on every card, invisible on a light one. Now one
-    `hoverColor` on `OverlayWidget.qml` (black on a light theme). The action menus of Gmail and Friend Pulse light a row
-    with their own text's colour, and Friend Pulse's stands on the Steam cards' opaque tooltip surface instead of the
-    header's fill, through which the names under it showed.
-  - A bucket opened or closed by code (its peer was opened, or a page came back as it was left) kept the shadow of the
-    state it had left until something restyled it: its signals are blocked then, and the shadow follows them. Now
-    `follow_checked_state` (`ui/widgets/control_shadow.py`); test in
-    `tests/test_settings_bucket_single_open_contract.py`.
-  - The three shared colour swatches of Widgets, General (surface, border, header fill) were read from the profile when
-    their page was built and from the active theme afterwards, so the two could differ. They now read the active theme.
-  - In Settings: the chosen row of an open list was drawn as any other; an open bucket's title ignored its own colour; a
-    popup's shadow was cut off at its window's edge; the warning icon of a popup was a coloured emoji.
+- [~] **Eight product faults the Theme Studio's coverage found are mended (22 Dec), each with its test:** roles a theme
+  sets and a surface did not show, and things unreadable in some themes (the list: this file at `491ebdec6`). Close with
+  the Studio's acceptance.
 - [ ] **The Media bar's surface choice has no default of its own (23 Dec, Theme Studio).**
       `widgets.global.media_controls_surface_mode` is missing in `default_settings.py`:
       `resolve_media_controls_surface_mode` (`rendering/quick/widgets/surface_material.py`) lets the older
@@ -182,30 +94,13 @@ frame, an 18 Dec stall pair) are in the [Watchlist](Watchlist.md).
       and a ring marks the chosen row). Each control takes another role today (the mute button the transport bar's
       border, the Volume display's speaker the accent). They stay in the format because shipped themes author them.
       Owner: the format's next version drops them, with the themes rewritten by the converter.
-- [ ] **A Studio whose mode has no response curves writes one Qt warning when it opens (23 Dec).** `StudioShell.qml`
-      reads `studio.response.timingNote`, which such a mode does not have (`ui/studio/controller.py`,
-      `_response_model`), and Qt says "Unable to assign [undefined] to QString". Harmless; `|| ""` ends it. With the
-      Studio leftovers in [QoL](QoL.md).
-- [x] **A profile's default preset was named by its slot (found and closed 22 Dec).** Every mode's default names its
-      preset now, so presets can be added or moved without touching the defaults ([Persisted Input
-      Compatibility](../Architecture/Persisted_Input_Compatibility.md), "Visualizer preset references"). Waveform's is
-      Night Drive, its first preset (operator, 22 Dec: new profiles start on Preset 1); it was Teal And Ember.
-- [x] **The next Guided Setup rebuild would have drawn another Extruded Bubble preset than was chosen (found and closed
-      22 Dec).** The recorded run said preset 9: Deep Red Ocean when it was recorded (12 Nov), Kelp Cathedral since 17
-      Dec. The recorded runs name their preset now. The committed picture is still the chosen one, never redrawn since.
-- [ ] **Three measuring tools outlived the Python renderers (22 Dec, the [doc
-  sweep](../Audits/Docs_Sweep_2026-12-22.md#found-in-the-tools-and-the-code)).** `tools/overhead_baseline.py --compare`
-  stops with `KeyError: 'gpu_median'` against a stored baseline and `--match` with a mode's name writes an empty one;
-  `tools/preflip_pack.py` reads load figures nobody writes, so its control is always None; `tools/frame_trace_report.py`
-  warns of missing background events on every trace. Owner: lead, with the core's own count of passes, draws,
-  dispatches and uploads per frame, which replaces the lost call counts as the proof that an addition costs other modes
-  nothing. The sweep also lists unused code and comments that describe the old path.
-- [ ] **`tests/test_naming_reference.py` fails without the native module (22 Dec, doc sweep):** the process falls back
-  to OpenGL, where Concrete Rain has no Studio. Owner: lead; the test should ask for the module and skip without it.
-- [x] **Spectrum's bars pass three flashes a second in one preset (measured 22 Dec; left as it is).** On 1985_loud1, 15
-  to 35 s, preset 5's worst second has 3.5 pairs of swings over a quarter of a 10 degree field, presets 4 and 8 have 3.0
-  (`tools/visualizer_replay/light_flicker.py`, WCAG 2.3.1's ceiling is three). The bars keep one brightness and rise
-  together: movement of a shape, which the operator exempts from the limit on light (22 Dec), not a lamp. No work owed.
+- [ ] **Two measuring tools outlived the Python renderers (22 Dec, the [doc
+  sweep](../Audits/Docs_Sweep_2026-12-22.md#found-in-the-tools-and-the-code)).** `tools/preflip_pack.py` reads load
+  figures nobody writes, so its control is always None; `tools/frame_trace_report.py` warns of missing background events
+  on every trace. (The third, `tools/overhead_baseline.py`, is mended since 23 Dec.) Owner: the full code audit, step
+  14b of the live plan, with the core's own count of passes, draws, dispatches and uploads per frame, which replaces the
+  lost call counts as the proof that an addition costs other modes nothing. The sweep also lists unused code and
+  comments that describe the old path.
 - [ ] **The audio core gives up on odd files other players play (23 Dec, the lead, FLAC testbench and MPEG conformance
       streams through the core in memory).** Every whole FLAC is right by its own checksum, and every MPEG layer III
       stream is within half a step of 16 bit, once a stored gain keeps the loud ones away from the limiter. Left: a FLAC
@@ -240,13 +135,6 @@ frame, an 18 Dec stall pair) are in the [Watchlist](Watchlist.md).
       themes built and thrown away each time. Cure to look at: one shared dialog and one prepared profile per file where
       a test changes nothing, no test dropped. Owner: the full code audit (plan step 14b), measured alone on a quiet
       machine first.
-- [x] **Concrete Rain's pour jumped to another place in its fall (found and closed 23 Dec, with 6g).** Each piece of it
-      was timed by its own way down, which every kick changes, so after some minutes one kick threw all pieces elsewhere
-      at once. All take the same time now (`concrete_liquid.py`, `POUR_EVERY`).
-- [x] **Concrete Rain's lab lost a third of the kicks (found and closed 23 Dec).** It gave the runtime the newest tick
-      of a recording once a drawn frame, at 60 frames a second against the app's 90 ticks. Every tick is heard now
-      (`tools/labs/concrete_rain/songs.py`); pictures and counts of music made with it before that day show too few
-      hits.
 - [ ] **Concrete Rain's clocks grow coarse after a day (23 Dec, read in the code, not seen).** The record holds the
       weather's and the drops' clocks as 32-bit floats of seconds since the start: after 24 hours a step is .008 s,
       after 48 hours .016, so slow water would move in small jumps. Cure: let the runtime take them round at a whole

@@ -2,7 +2,7 @@
 
 ## Summary
 
-The deferred chapter for M4, library maturity and artwork: favourites, at most three group memberships per track
+The chapter for M4, library maturity and artwork: favourites, at most three group memberships per track
 enforced in the database, browse modes, one filter owner, audiobooks as a special group, artwork and metadata through
 the native probe, and safe handling of partial failure. All boxes are future work with their gate and proof
 requirements.

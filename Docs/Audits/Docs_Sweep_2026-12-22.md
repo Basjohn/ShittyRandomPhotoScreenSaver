@@ -16,6 +16,7 @@ Contents:
 - [Wrong facts](#wrong-facts)
 - [Dead names, numbers and pointers](#dead-names-numbers-and-pointers)
 - [Decisions needed](#decisions-needed)
+- [Second sweep, 23 December](#second-sweep-23-december)
 - [Found in the tools and the code](#found-in-the-tools-and-the-code)
 - [Found in documents left alone](#found-in-documents-left-alone)
 - [What was read, and what was not](#what-was-read-and-what-was-not)
@@ -139,6 +140,38 @@ Each line gives a recommendation. None of these was changed.
     with your next edit there.
 11. **`Codex_Delegation.md`** describes a bridge whose folder is not on this machine. Retire it unless the bridge is
     coming back; git keeps the text.
+
+## Second sweep, 23 December
+
+Asked for by the operator, done by the lead at `491ebdec6`, after the Theme Studio, Concrete Rain, Crescent Gap and the
+audio core had come in. All 231 living documents went through the link and file check (no dead link); the plan, the
+index, the handbook, the guardrails, the SMP chapters and everything changed since the first sweep were read.
+
+**The eleven decisions above:**
+
+| | Settled as |
+|---|---|
+| 1 | Open: the core counts its own passes, draws, dispatches and bytes. Taken by the full code audit (step 14b) |
+| 2 | Kept as history, seven documents cite them. The tool now names their cases as not comparable, refuses a mode's name in `--match` and has a test |
+| 3, 4 | WSL2 is the lead's call and few; every run of an agent goes through `tools/run_turn.py` in the background. Hook and rules say the same |
+| 5 | The Build Runner compiles the two installers here, as the last step of a product run the operator asked for |
+| 6, 7 | The operator's own files, reported to them: "and frozen builds" in the project rules; the compaction entry that names Opus 5.5 |
+| 8 | 8.10b, 8.10d and AC-16 closed; 8.10a keeps its inventory; the built parts of Appearance carry `[~]` |
+| 9 | Dropped; what the old Python stage still earns is one question for step 14b |
+| 10, 11 | "Where it stands" is of the 23rd; `Codex_Delegation.md` is gone |
+
+**What else was wrong:**
+- Eighteen passages still called the music player deferred. It is step 15 of the live plan since 23 December.
+- The player's theme page planned a third half of the theme, skins inside the first milestones and a style system of its
+  own. It now says what was decided: card families of the one theme, skins after the release.
+- The handbook listed a helper slot, a doc keeper, a merge order and a process limit that no longer exist.
+- `Spec.md` described Waveform Ribbon by the gates of its lab plan. It now states what the product promises.
+- `Index.md` called a measurement of September the current golden, and pointed at a folder that does not exist.
+- `Scene3D_Resources.md` opened as if Python's OpenGL stage still drew the product.
+- Fifteen closed defects stood among the open ones.
+
+**Not read line by line:** `Fast_Reactivity_Baselines.md`, `Native_Core_P3_Decisions.md`, the Extruded Bubble
+investigations and the older accepted plans, which record their own time.
 
 ## Found in the tools and the code
 

@@ -11,7 +11,7 @@
   (§1A, §4, §5, §7.1, item 8b, 8.x, R38, "Resume here") means the matching [task document](Docs/Tasks/); an item not
   found there is closed.
 
-- **Claude orchestration reference (optional for Codex):** [Orchestrator
+- **How the agents are run:** [Orchestrator
   Handbook](Docs/Guides/Orchestrator_Handbook.md): roles and roster, plan-first dispatch, the audit checklist, merging,
   and what to do after a usage cut-off or a session change (`tools/agent_handover.py`, agents' progress journals). The
   agents' side: [Agent Worktree Rules](Docs/Guardrails/Agent_Worktree_Rules.md).
@@ -80,10 +80,7 @@ the live docs tree.
 - `Docs/Historical_Bugs/R-88_QtQuick_Custom_Edit_Paint_Role_Churn_And_False_Test_Oracles.md` records durable Edit
   paint/role and test-oracle failures; use the live source and targeted tests for any new defect.
 
-Local-repo transition concept mock references currently used by the plan live under `tmp/mocks/` in the checked-out
-repository (for example `TBlockPuzzle.png`, `TVolu.png`, `TVHS.png`, `TLens.png`, `TMemb.png`, `TGroup.png`). They are
-visual review artifacts, not separate product authorities, and are intentionally not treated as normal GODZIP handoff
-payload.
+
 
 ## Directory roles
 
@@ -260,7 +257,7 @@ handbook do.
 | release/README animated media (`tools/release_media.py`, ignored output; drawn through the native route by `NativeFrameCapture`) | `Docs/Reference/Release_Media.md`; `rendering/quick/visualizer/native_capture.py` |
 | ordinary widget resize/stack capture harness (maintained tooling, never imported by production) | `Docs/Guides/Ordinary_Widget_Resize_Capture.md` |
 | Theme Sorter Foundry (optional standalone theme triage tool) | `Docs/Guides/Theme_Sorter_Foundry.md` |
-| delegating work to Codex and auditing it | `Docs/Guides/Codex_Delegation.md` |
+
 | GODZIP Foundry quick-launch Foundries / GUI tools | `Docs/Reference/Harness_Index.md` → GODZIP Foundry operator commands |
 | friendly 60-second music capture / full waveform replay | `tools/music_recorder.py`; `Docs/Reference/Harness_Index.md` |
 | benchmarks: cost baselines, the lifecycle contract, reading results, expected results | `Docs/Reference/Benchmarks.md` |
@@ -285,14 +282,13 @@ handbook do.
 
 ## Performance/freshness baseline
 
-CHK26 / repository commit `985b9d5306` is the current operator-accepted GOLDEN performance/freshness baseline. CHK23 is
-the immediately prior GOLDEN rollback/bisect landmark and CHK15 / `ce07b9919f` is the older pre-retained-background
-baseline.
+There is no standing golden any more: the one of September (CHK26, `985b9d5306`) measured the Python OpenGL renderers,
+which are gone. A change is measured against its own parent commit, in one sitting, on Vulkan
+([Benchmarks](Docs/Reference/Benchmarks.md), [the performance
+contract](Docs/Guardrails/Performance_Optimization_Contract.md)); freshness by the frame trace.
 
-The generic headroom campaign is closed. CHK27-CHK29 retained useful `--frame-trace` observability and proved that the
-largest remaining scheduler-shaped residuals are Qt frame/render-phase ownership or small distributed Bubble/driver
-costs rather than another obvious local hotspot. Reopen performance work only from a concrete reproduced symptom. The
-complete chronology and false trails live in
+The generic headroom campaign of that time is closed; it left the `--frame-trace` observability. Reopen performance work
+only from a concrete reproduced symptom. The complete chronology and false trails live in
 `Docs/Historical_Bugs/R-87_QtQuick_HighRefresh_Freshness_And_Scheduler_Regression.md`.
 
 ## Visualizer read order

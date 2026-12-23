@@ -2,7 +2,7 @@
 
 ## Summary
 
-The deferred chapter for M7, SMP's product profiles, desktop host and Edit. It plans the explicit SMP profile and native
+The chapter for M7, SMP's product profiles, desktop host and Edit. It plans the explicit SMP profile and native
 desktop window, the optional Pop Out, toasts, one Visualizer surface across hosts, an environment source for
 backgrounds, power and single-instance rules, and the full visual rearrangement. All of it is checklist for future work
 behind the --smp gate.
@@ -390,9 +390,10 @@ remembered", and the Visualizer's own Expanded state is never decided by a prese
   fullscreen (restored at start), the active layout tree, and the slots. Per-aspect-class variants (16:9, 21:9,
   portrait) are optional later; normalised ratios cover most cases.
 
-**Settings → Layout gets two pills: Widgets and SMP.**
-- Dashboard builds show both and auto-select the one that matters now: SMP when SMP is fullscreen or was last edited,
-  else Widgets.
+**Settings → Layout gets a third section, SMP,** beside today's Widget Layout and Context Menu
+(`ui/onboarding/layout_page.py`).
+- Dashboard builds show all three and open the one that matters now: SMP when SMP is fullscreen or was last edited, else
+  Widget Layout.
 - SMP builds have no Layout tab: SMP's Arrange is the SMP tab's Layout pill
   ([Settings §14](Settings.md#14-the-smp-settings-tab-with-pills-operator-box-item-live-target)).
 - The pills follow the existing Settings bucket/pill patterns (one open at a time, short names).

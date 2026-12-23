@@ -6,7 +6,9 @@
 
 Nine improvements the operator asked for on 22 Dec 2026, in the order they are built: the Voxel Sphere's flicker first,
 because it can hurt, then its tracer and its fragments, the Pause glyph, a shadow for Extruded Spectrum, three Waveform
-looks and Neon Lake's Crescent Gap. Each has one box, `[~]` until the Visual Auditor has passed it.
+looks and Neon Lake's Crescent Gap. Each has one box, `[~]` until the operator has accepted it. **On 23 Dec all are
+built and in main but three:** Smoke Signals' new design (8), one size for the menu's glyphs (C, partly done with 10)
+and the digital clock's distance from its frame (12).
 
 ## Index
 
