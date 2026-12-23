@@ -202,6 +202,14 @@ Guided Setup follow-ups and a theme catalogue release question.
     page brings them back. Sales and free weekends count as adverts, and no advert is taken to reach the 85 %. The ten
     stills after these rules: `.artifacts/evidence/media/showcase/20261223_round_four/` (stills only; the real show is
     made with the build).
+  - [~] Round five, 23 Dec, what the slides showed in the cards themselves (product, no new setting): Achievement
+    Pulse's title and list keep to the free side of a cover that was moved into their rows, and its placed icon stays
+    inside a smaller card; Media's progress line never passes the card's margin; press pictures are cut from below their
+    faces; a Gmail column that is switched off gives its room to the others. The tool: at most two slides of one mode,
+    and games whose name fits. Before and after:
+    `.artifacts/evidence/media/showcase/20261223_round_five/before_after.png`. Gmail's "..." after three and four words
+    is the card's own setting (Max Sender Words, Max Subject Words; 0 is Off), so only the invented mails were
+    shortened.
   - The slideshow and its size: Border Studio's own `process_slideshow`. Close-ups: the Visualizer Capture Studio, for
     every preset that is new since the last release's tag.
   - Upload: `gh` 2.99 attaches a picture to an issue or pull request, not to a release; whether that address works in
