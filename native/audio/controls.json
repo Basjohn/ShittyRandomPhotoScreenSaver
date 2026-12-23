@@ -2089,7 +2089,7 @@
     "name": "equalizer: what rings on behind the last song fades",
     "file": "src/engine/finish.cpp",
     "code": "std::min(double(held_ - place_ - (i - early)) / double(edge), 1.0)",
-    "without": "1.0",
+    "without": "std::min(double(held_ - place_ - (i - early)) / double(edge) + 1.0, 1.0)",
     "test": "what_rings_on_behind_the_last_song_goes_to_nothing"
   },
   {
