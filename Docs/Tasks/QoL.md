@@ -78,9 +78,11 @@ Guided Setup follow-ups and a theme catalogue release question.
 - [~] The General page's shadow amounts are ordinary form rows (22 Dec): no fixed 220 px, the column gets its width from
   the shared rule (`ui/settings_control_columns.py`), and `tests/test_spin_columns.py` now refuses a spin box whose
   width a tab fixes.
-- [ ] Left over: a column is not re-measured when a spin box's range or suffix changes without a style pass; popup
-  list widths and the onboarding pages were not judged; the Font combo follows the rule as written (as wide as its
-  longest family name).
+- [ ] (Operator, 23 Dec: "should also check for alignment issues and wasted space (where two related settings could sit
+  side by side instead of making the boxes even longer)"; with the Theme Studio's builder, after its merge, together
+  with the Studio leftovers below.) Left over: a column is not re-measured when a spin box's range or suffix changes
+  without a style pass; popup list widths and the onboarding pages were not judged; the Font combo follows the rule as
+  written (as wide as its longest family name).
 
 - [ ] Studio leftovers, unfixed or unchecked: in the light-theme capture the "Preparing the production scene" chip is
   dark text on a dark chip (seen offscreen only); the colour hex input (76 px), brush panel and some chips keep fixed
@@ -129,14 +131,16 @@ Guided Setup follow-ups and a theme catalogue release question.
   - [x] The picture is there (23 Dec, `assets/usu/Usu_Underwater_Lab_1440p.png` in the main checkout; private, never
         committed).
   - [ ] Unproven: a capture drawn over the picture (needs the native core; `tests/test_capture_studio_vulkan_gpu.py`).
-- [ ] **Release showcases that make themselves (operator, 23 Dec; proposed, waits for their word):** the slideshow at
-      the top of a release (9 to 11 stills, held 2 to 3.5 s, cross-faded, under 10 MB) and close-ups of new visualizer
-      presets, without capturing, arranging and cycling by hand. A tool, not a workflow: it costs nothing to run again.
+- [ ] **Release showcases that make themselves (operator, 23 Dec: "The tool sounds like a good idea"; under way):** the
+      slideshow at the top of a release (9 to 11 stills, held 2 to 3.5 s, cross-faded, under 10 MB) and close-ups of new
+      visualizer presets, without capturing, arranging and cycling by hand. A tool, not a workflow: it costs nothing to
+      run again.
   - The stills: the saver itself on a private desktop (`tools/d1_run.py`, read from its own window). Trial, 23 Dec: one
     4K slide in 42 s, no overlay, nothing on screen (`.artifacts/evidence/release/showcase/20261223_trial_slide/`).
-  - To build: a set of made-up content for every card (songs with covers, mail, friends, news, Reddit, Steam), so no
-    real mail or friend's name is published; the match of a wallpaper's colours to themes and presets; arrangements from
-    a copy of the operator's ten layout slots; a page of candidates to keep, swap and order.
+  - To build: the operator's real data on every card, from copies of the app's own caches, no network ("use real data
+    for all the others since feeds and reddit benefit a LOT from them"), with made-up mail only; the match of a
+    wallpaper's colours to themes and presets; arrangements from a copy of the operator's saved layout slots, which are
+    the bar (the trial slide's own arrangement was poor); a page of candidates to keep, swap and order.
   - The slideshow and its size: Border Studio's own `process_slideshow`. Close-ups: the Visualizer Capture Studio, for
     every preset that is new since the last release's tag.
   - Upload: `gh` 2.99 attaches a picture to an issue or pull request, not to a release; whether that address works in
