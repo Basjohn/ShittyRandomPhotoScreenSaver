@@ -31,6 +31,10 @@ failure, an Extruded Bubble P repeat frame, an 18 Dec stall pair) are in the [Wa
       leaves, stems, rock and shelf solids (`extruded_bubble_program.py`, `extruded_bubble_shelf.py`) are drawn that
       way. Cure: `layout(early_fragment_tests) in;` in each such fragment that neither writes its own depth nor cuts a
       shape out by throwing pixels away; measure before and after. Owner: Extruded Bubble's builder.
+- [ ] **A dark hole edged in magenta in Rain Slick's water (23 Dec, Visual Auditor).** Left of the ribbon's foot at
+      (1430-1530, 975-990) at 1080p, 22.0 s of `1985_loud1`: a ripple's flank throws those pixels past the end of the
+      ribbon's mirror image, so the hole has the image's own edge. Smaller since `cdf8146e8`, not gone. Owner:
+      Waveform's water (`mirrorDrawn` in `waveform_cloth_mirror.py`), with its next pass.
 - [ ] **Stair-stepped sheet edges on Waveform's ribbons (22 Dec, Visual Auditor, seen on Bead Me Up at 1600x900).** The
       lower edge of a steep sheet shows steps under the rim where a bright strand crosses it. Old and new builds alike.
       Checked 23 Dec: the threads and rims beside it are clean now, the body's own cut edge still steps (the same
