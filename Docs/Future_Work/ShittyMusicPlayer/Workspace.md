@@ -71,7 +71,7 @@ widgets.music_workspace:
 ```
 
 **Critical integration audit:** `rendering.widget_descriptors`, `core.settings.widget_family_catalog`,
-`capability_activation`, `WidgetRuntimeManager`, display route filtering, Settings SETUP, CUSTOM three-slot
+`capability_activation`, `WidgetRuntimeManager`, display route filtering, Settings SETUP, CUSTOM ten-slot
 load/save/undo, stored geometry normalization, pane-specific close/restore, Guided Setup and `Docs/Contracts.md` must
 agree. If this one-Settings-entry mapping is simpler with current canonical `widgets.music_library` /
 `widgets.music_playlists` children, that is acceptable **only if** the UI groups them as ONE feature and there is

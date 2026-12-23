@@ -25,6 +25,8 @@ behind the --smp gate.
     Dec)](#87-power-single-instance-and-files-smp-profile-operator-approved-13-dec)
 - [16. Full visual rearrangement: every widget and panel, on par with our app and
   beyond…](#16-full-visual-rearrangement-every-widget-and-panel-on-par-with-our-app-and-beyond-musicbee-operator)
+  - [Qt Quick and the native core only, and a drag that feels
+    live](#qt-quick-and-the-native-core-only-and-a-drag-that-feels-live)
   - [16A. SMP fullscreen arrangement (operator, 7 Nov 2026; lead's design
     proposal)](#16a-smp-fullscreen-arrangement-operator-7-nov-2026-leads-design-proposal)
 
@@ -288,6 +290,50 @@ are a condition of acceptance.
   Restore semantic intent without losing any identity or restarting playback. If floating is separately
   admitted, add detach and re-dock tests then. Preserve the two-pane Dashboard parity check.
 
+### Qt Quick and the native core only, and a drag that feels live
+
+Operator, 23 Dec 2026: "purely QT Quick/Native Core yes? We are not making the mistake of mixing in old QWidgets etc? We
+learned that the hardway. The ability to drag and rearrange things smoothly and live is going to be exceptionally
+important to its value." This section stands above everything else in this chapter.
+
+**No QWidget in the player, anywhere.**
+
+- Every window of it is a `QQuickWindow`, and everything in one is Qt Quick or drawn by the native core: panels, lists,
+  menus, tooltips, questions, toasts, the equalizer, the device list, Pop Out. No `QQuickWidget`, no `QWidget` window
+  container, no native child window. The Dashboard's display side has been free of QWidget since the one-surface port.
+- A test refuses `QtWidgets` in every file of the player's face, with a control that adds one. It is written with the
+  first of these files.
+- **The one exception stands outside:** the Settings window of the whole app is a QWidget window today and stays a
+  window of its own. The player never embeds it and never waits for it. What a listener changes while listening
+  (equalizer, device, speakers, crossfade, upmixing) has a Qt Quick panel in the player itself; the SMP tab in Settings
+  shows the same values through the same owner. Whether Settings itself moves to Qt Quick is a question of its own.
+- `tools/smp_player.py` is a test tool and no beginning of the player. Nothing of its window is taken over.
+
+**What the hand feels.** Edit works on the real player, with music playing and the Visualizer drawing.
+
+- **The real panel moves, never an outline or a picture of it.** It lies under the pointer in the very next frame. The
+  others make room while it is dragged, so what is seen before letting go is what one gets.
+- **The edges between panels are always live,** as in any desktop program, without Edit. Moving, swapping and removing
+  panels needs the lock open, so no ordinary click can disturb a layout.
+- **Moving costs a transform.** A dragged panel is not laid out again, and its picture of the backdrop comes from one
+  blurred picture of the whole window, of which every panel shows its part. No new blur per panel or per frame.
+- **Resizing lays out once per frame at most,** from the newest pointer position; older ones are dropped, never queued.
+  Lists build only the rows one sees and use them again. Covers stretch what they have, and the sharper picture is
+  loaded after the hand rests. The Visualizer follows every frame, never black and never empty.
+- **Others glide to their new place** in about 150 ms and can be caught on the way.
+- **Nothing is written before the hand lets go:** then one record, one step of undo. Esc brings back what was there.
+
+**The bar, measured in motion:** with a library of 10,000 songs, a song playing and a Visualizer drawing, on two
+displays of different scale, a drag of ten seconds loses no frame the player at rest would not lose, the window program
+spends at most 4 ms on one step (99 of 100), and the sound counts no gap. Films of it go through `tools/motion_look.py`
+before anyone calls it smooth.
+
+**Order.** Step 8 begins with the hand, before any content: today's editor is separated into the hand (handles, guides,
+snapping, keyboard, lock, undo, Save and Cancel) and the record it edits, without a visible change ([audit,
+P1](../../Audits/SMP_Plan_Audit_2026-12-22.md#provisional-themes-settings-text-and-live-panel-layout), adopted). Then
+the section tree with real but nearly empty panels has to meet the bar above. Only then is a panel filled, and each is
+measured again when it is.
+
 ### 16A. SMP fullscreen arrangement (operator, 7 Nov 2026; lead's design proposal)
 
 Operator: "Freedom but no dead/empty sections and sections must connect, so smp would largely be choosing sections,
@@ -339,7 +385,7 @@ remembered", and the Visualizer's own Expanded state is never decided by a prese
   commits and Esc/Cancel restores the saved tree.
 - **Built-in starts:** 3–4 layouts, e.g. Visualizer Stage (Visualizer large, Transport bottom, Queue right),
   Library, Now Playing (Artwork + Track Information + Visualizer), Minimal (Visualizer + Transport).
-- **Slots:** three user slots plus the default, like the saver's Layout Slots, with import/export.
+- **Slots:** ten, with the same store, keys, preview and second press as the saver's Layout Slots.
 - **Persisted in the SMP profile** (the player's root in the one settings store, never a sidecar): whether SMP is
   fullscreen (restored at start), the active layout tree, and the slots. Per-aspect-class variants (16:9, 21:9,
   portrait) are optional later; normalised ratios cover most cases.

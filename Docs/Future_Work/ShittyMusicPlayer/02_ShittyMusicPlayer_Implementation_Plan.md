@@ -52,6 +52,9 @@ our visualizers make us especially unique."
 - **C++ over Python wherever it is better** (faster, cheaper, less delay, no waiting on each other), "within logical
   restraint", audio enhancements and upmixing included; the lead judges what is core worthy ([what is C++, and what is
   Python](06_Audio_Core_Design.md#what-is-c-and-what-is-python)).
+- **Qt Quick and the native core only, no QWidget in the player**, and dragging and rearranging live and smooth is
+  "exceptionally important to its value": [what that means, and its
+  bar](Hosts.md#qt-quick-and-the-native-core-only-and-a-drag-that-feels-live).
 
 **What the player is**
 
@@ -100,7 +103,7 @@ its table says what each step stands on and when it is done. The older milestone
 | 5. The player without a new face | The music's process, queue, saved state, media keys, today's Media card as its face | M3, M5, [media](Media.md) |
 | 6. Library | Database, scanner, tags, identity, playlists, search | M2, [workspace](Workspace.md) and [library](Library.md) |
 | 7. Panels on the Dashboard | The Library and Playlist widget: two panes, groups, favourites, artwork | M1, M4 |
-| 8. Full mode | Expanded Media, first inside the compositor: artwork, track, transport and Visualizer, then library and queue | M6, M7, [mock](04_Full_Player_Mock_2026-11-11.md) |
+| 8. Full mode | First [the hand](Hosts.md#qt-quick-and-the-native-core-only-and-a-drag-that-feels-live): panels that move and resize live, to the bar. Then Expanded Media, first inside the compositor: artwork, track, transport and Visualizer, then library and queue | M6, M7, [mock](04_Full_Player_Mock_2026-11-11.md) |
 | 9. Kernel and window | What outlives the displays gets an owner of its own; the desktop window as second host of Full and Small mode | M7, [hosts](Hosts.md) |
 | 10. Mode switching | As in the audit | new |
 | 11. The SMP product | Profile, installer, file types, one instance, power, tray; the gate opens on the operator's word | M9, [release](Verification.md#release) |
