@@ -95,10 +95,3 @@ def test_persisted_orthographic_profile_resolves_to_perspective_and_cannot_resav
     for key in _KEYS:
         assert key not in section
     assert section[_FOV[_KEYS[0]]] == 23.0
-
-
-def test_curated_presets_carry_no_projection() -> None:
-    root = Path(__file__).resolve().parents[1] / "presets" / "visualizer_modes"
-    for path in root.rglob("*.json"):
-        text = path.read_text(encoding="utf-8")
-        assert "camera_projection" not in text, path

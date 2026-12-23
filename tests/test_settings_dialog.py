@@ -1,12 +1,12 @@
 """Tests for settings dialog."""
-import inspect
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from PySide6.QtCore import QTimer, Qt
-from PySide6.QtGui import QCloseEvent
-from PySide6.QtWidgets import QApplication, QWidget
+from PySide6.QtGui import QCloseEvent, QShowEvent
+from PySide6.QtWidgets import QApplication
 from shiboken6 import Shiboken
 import ui.settings_dialog as settings_dialog_module
 from core.windows import secure_url_launcher
@@ -310,18 +310,6 @@ def test_settings_dialog_toggle_maximize(qapp, settings_manager, animation_manag
     assert dialog._is_maximized == initial_state
 
 
-def test_settings_dialog_show_does_not_install_global_shadow_filter():
-    """showEvent should not opt into the app-wide shadow refresh filter."""
-    source = inspect.getsource(SettingsDialog.showEvent)
-    assert "_install_shadow_event_filter()" not in source
-
-
-def test_settings_dialog_show_does_not_schedule_shell_shadow_refresh():
-    """showEvent should not trigger shell-shadow refresh churn."""
-    source = inspect.getsource(SettingsDialog.showEvent)
-    assert "_schedule_shell_shadow_refresh()" not in source
-
-
 def test_settings_dialog_background_hydration_delay_respects_closing(
     qapp,
     settings_manager,
@@ -427,11 +415,6 @@ def test_settings_dialog_runtime_single_shot_wraps_bound_method_with_owner(
         dialog.deleteLater()
 
 
-def test_settings_dialog_move_does_not_schedule_shell_shadow_refresh():
-    """Moving the window does no work at all (no shadow refresh, no save timer)."""
-    assert "moveEvent" not in SettingsDialog.__dict__
-
-
 def test_resize_and_move_start_no_timers_and_close_saves_geometry_once(
     qapp, settings_manager, animation_manager, monkeypatch
 ):
@@ -461,36 +444,53 @@ def test_resize_and_move_start_no_timers_and_close_saves_geometry_once(
         dialog.deleteLater()
 
 
-def test_settings_dialog_switch_tab_does_not_schedule_shell_shadow_refresh():
-    """Tab switches should not rebuild the shell shadow."""
-    source = inspect.getsource(SettingsDialog._switch_tab)
-    assert "_schedule_shell_shadow_refresh()" not in source
+def _warming_dialog(settings_manager, animation_manager, monkeypatch):
+    """(dialog, its delayed calls as (delay, callback), the tabs built after its construction)."""
+    settings_manager.set("sources.folders", ["C:/Pictures"])  # a normal close needs sources
+    pending, built = [], []
+    monkeypatch.setattr(settings_dialog_module.ThreadManager, "single_shot",
+                        staticmethod(lambda delay, callback: pending.append((delay, callback))))
+    dialog = SettingsDialog(settings_manager, animation_manager)
+    monkeypatch.setattr(dialog, "_ensure_tab_built", lambda index, **_kwargs: built.append(index))
+    return dialog, pending, built
 
 
-def test_settings_dialog_background_hydration_defers_until_show_and_uses_delays():
-    """Remaining tab hydration should not compete with first dialog interaction."""
-    hydrate_source = inspect.getsource(SettingsDialog._hydrate_remaining_tabs_async)
-    start_source = inspect.getsource(SettingsDialog._start_background_tab_hydration)
-    schedule_source = inspect.getsource(SettingsDialog._schedule_next_background_build)
-    show_source = inspect.getsource(SettingsDialog.showEvent)
+def test_hidden_tabs_are_warmed_only_after_the_first_show_and_its_delay(
+    qapp, settings_manager, animation_manager, monkeypatch
+):
+    """Warming never competes with the first use. The show event is delivered to a dialog that is not shown."""
+    dialog, pending, built = _warming_dialog(settings_manager, animation_manager, monkeypatch)
+    monkeypatch.setattr(dialog, "_apply_native_backdrop_theme", lambda _theme: None)
+    monkeypatch.setattr(dialog, "_round_native_corners", lambda: None)
+    monkeypatch.setattr(dialog._window_motion, "prepare_show", lambda **_kwargs: None)
 
-    assert "self.isVisible()" in hydrate_source
-    assert "_start_background_tab_hydration()" in show_source
-    assert "self._background_hydration_delay_ms" in start_source
-    assert "self._background_hydration_step_delay_ms" in schedule_source
-    assert "QTimer.singleShot(0, _run)" not in schedule_source
+    assert dialog._background_tab_queue and not dialog._background_hydration_started
+    before = [delay for delay, _callback in pending]
+    dialog.showEvent(QShowEvent())
+    new = [delay for delay, _callback in pending[len(before):]]
+    assert dialog._background_hydration_delay_ms > 0
+    assert new.count(dialog._background_hydration_delay_ms) == 1
+    dialog.showEvent(QShowEvent())                      # a second show starts nothing again
+    assert [d for d, _c in pending].count(dialog._background_hydration_delay_ms) == before.count(
+        dialog._background_hydration_delay_ms) + 1
+    assert built == []
 
 
-def test_settings_dialog_close_cancels_background_hydration_work():
-    """Settings-close must not leave hidden tab hydration queued into runtime."""
-    close_source = inspect.getsource(SettingsDialog.closeEvent)
-    start_source = inspect.getsource(SettingsDialog._start_background_tab_hydration)
-    schedule_source = inspect.getsource(SettingsDialog._schedule_next_background_build)
+def test_closing_settings_drops_the_tabs_still_to_be_warmed(
+    qapp, settings_manager, animation_manager, monkeypatch
+):
+    dialog, pending, built = _warming_dialog(settings_manager, animation_manager, monkeypatch)
+    dialog._idle_steps.clear()                          # the first step is a tab
+    dialog._start_background_tab_hydration()
+    pending.pop()[1]()                                  # the delay is over: the first tab waits for its turn
+    assert dialog._background_build_scheduled and dialog._background_tab_queue
 
-    assert "self._closing = True" in close_source
-    assert "self._background_tab_queue.clear()" in close_source
-    assert "if self._closing" in start_source
-    assert "if self._closing" in schedule_source
+    dialog.closeEvent(QCloseEvent())                    # never shown in tests, so deliver close directly
+    assert dialog._background_tab_queue == []
+    for _delay, callback in list(pending):
+        callback()
+    dialog._start_background_tab_hydration()
+    assert built == [] and not dialog._background_build_scheduled
 
 
 def test_settings_dialog_close_flushes_after_geometry_save(
@@ -555,17 +555,21 @@ def test_settings_dialog_close_flushes_built_tab_before_manager_without_lazy_bui
     assert order == ["geometry", "tab", ("manager", 2.0)]
 
 
-def test_visualizer_preset_import_refreshes_only_existing_top_level_owner() -> None:
-    source = inspect.getsource(SettingsDialog._refresh_visualizer_import_state)
-    assert "self.__dict__.get('visualizers_tab')" in source
-    assert "_get_tab_instance('widgets')" not in source
-    assert "load_from_settings" in source
+@pytest.mark.parametrize("refresh", ["_refresh_visualizer_import_state", "_on_reset_to_defaults_clicked"])
+def test_an_import_and_a_reset_reload_the_visualizers_tab_only_once_it_exists(
+    qapp, settings_manager, animation_manager, refresh
+):
+    """Neither builds a tab nobody visited, and both refresh one that stands."""
+    dialog = SettingsDialog(settings_manager, animation_manager)
+    built = set(dialog._built_tab_indices)
+    getattr(dialog, refresh)()
+    assert set(dialog._built_tab_indices) == built and dialog.__dict__.get("visualizers_tab") is None
 
-
-def test_reset_defaults_reuses_built_only_reload_path() -> None:
-    source = inspect.getsource(SettingsDialog._on_reset_to_defaults_clicked)
-    assert "self._reload_all_tab_settings()" in source
-    assert "_get_tab_instance(key)" not in source
+    reloads = []
+    dialog.visualizers_tab = SimpleNamespace(load_from_settings=lambda: reloads.append(True),
+                                             set_family_capability_available=lambda *_args: None)
+    getattr(dialog, refresh)()
+    assert reloads == [True] and set(dialog._built_tab_indices) == built
 
 
 def test_settings_dialog_restores_persisted_top_level_tab(qapp, settings_manager, animation_manager):

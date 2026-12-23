@@ -57,6 +57,11 @@ Checked against the source before deciding: the modules of C3 by name, every PyO
 - [x] **A7, the tabs' imports:** each tab is imported when it is built (24 Dec). Importing the registry loads one of our
       modules instead of 271, 52 ms instead of 1,335 (median of 7 fresh processes, warm). The order of the background
       warm-up is unchanged.
+- [x] **D4, tests that prove nothing:** fourteen of the fifteen are gone (24 Dec);
+      `test_pytest_never_pins_a_shared_basetemp` stays, for it guards a fault that can come back. In
+      `test_settings_dialog.py` two more of the kind went, and the four that read the source for warming, closing,
+      import and reset now act: with the call taken out of the show event, the queue left standing at close, or the
+      import building its tab, each turns red.
 
 ## Index
 
