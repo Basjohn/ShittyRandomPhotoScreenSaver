@@ -10,6 +10,7 @@ mouse events sent to the window exercise Qt Quick's own hover and press delivery
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import Mock
 import uuid
 
 import pytest
@@ -275,6 +276,7 @@ def test_new_display_bind_seeds_hint_capability_with_existing_owner(mode, retire
                 retired=retired)
             self._quick_readiness_by_screen = {}
             self._quick_custom_layout_owner = SimpleNamespace(undo_last_change=lambda: None)
+            self._layout_slot_previews = Mock()
         def __getattr__(self, name):
             if name in ("previous_requested", "next_requested", "cycle_transition_requested", "jedi_mode_requested",
                         "pointer_moved"):
