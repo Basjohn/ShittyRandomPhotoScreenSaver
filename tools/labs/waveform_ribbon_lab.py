@@ -36,7 +36,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from rendering.gl_error_policy import disable_per_call_gl_error_checking
+from tools.gl_error_policy import disable_per_call_gl_error_checking
 # As a script, GL must load under the production error policy; imported (tests) it reuses the caller's GL.
 if not disable_per_call_gl_error_checking() and __name__ == '__main__':
     raise RuntimeError('GL imported before benchmark production policy')

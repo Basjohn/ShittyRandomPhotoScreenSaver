@@ -584,9 +584,8 @@ Each foundation slice adds what it learned here.
 
 **Measuring**
 - CPU submit, for the labs and checks that still draw OpenGL from Python (the product's drawing is the native core's
-  since N5.2h): PyOpenGL runs with per-call error checking off (`rendering/gl_error_policy.py`; it was 45-60% of
-  render-thread CPU). Measure CPU submit the same way: harnesses import OpenGL with checking on unless told otherwise,
-  so set `OpenGL.ERROR_CHECKING = False` before importing `OpenGL.GL` when comparing with production.
+  since N5.2h and loads no PyOpenGL): its per-call error checking is 45-60% of render-thread CPU, and harnesses import
+  OpenGL with it on. Turn it off before `OpenGL.GL` is imported (`tools/gl_error_policy.py`) when a time is measured.
 - GPU cost: `GL_TIME_ELAPSED` around a whole frame or one stage, over at least 90 frames, reporting median and p90.
   Flush after every frame as presentation does (the reference checks' `--cost` rounds do). Without a flush, the driver's
   command-buffer boundary lands inside a query and counts the GPU waiting on the CPU: periodic multi-ms spikes

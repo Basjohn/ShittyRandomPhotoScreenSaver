@@ -9,7 +9,7 @@ import json
 import math
 import numpy as np
 from PIL import Image, ImageDraw
-from rendering.gl_error_policy import disable_per_call_gl_error_checking
+from tools.gl_error_policy import disable_per_call_gl_error_checking
 if not disable_per_call_gl_error_checking():
     raise RuntimeError("GL imported before production policy")
 from OpenGL import GL as gl

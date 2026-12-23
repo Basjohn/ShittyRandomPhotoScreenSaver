@@ -22,7 +22,7 @@ DENT_DEPTH, DENT_SIGMA, Z0, RADIUS, CAP = .6, 3., .5, 1., .9
 
 
 def _gl():
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
+    from tools.gl_error_policy import disable_per_call_gl_error_checking
     disable_per_call_gl_error_checking()
     from OpenGL import GL as gl
     return gl

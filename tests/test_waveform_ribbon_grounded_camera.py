@@ -116,7 +116,7 @@ def test_near_level_tilt_is_half_a_degree_down_at_every_admitted_radius_with_sha
 @pytest.mark.qt
 def test_near_level_native_ground_coverage_and_approach_grows_real_geometry(qt_app):
     """Use production floor vertices/camera with a solid test material, independent of fog/material tuning."""
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
+    from tools.gl_error_policy import disable_per_call_gl_error_checking
     disable_per_call_gl_error_checking()
     from OpenGL import GL as gl
     from core.ribbon_geometry import PathSample

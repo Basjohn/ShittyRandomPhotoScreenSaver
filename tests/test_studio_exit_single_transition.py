@@ -83,7 +83,7 @@ def single_transition_problems(events) -> list[str]:
 
 @pytest.fixture
 def no_gl_checks():
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
+    from tools.gl_error_policy import disable_per_call_gl_error_checking
     disable_per_call_gl_error_checking()
 
 

@@ -62,7 +62,7 @@ def _named(root, name):
 
 @pytest.fixture
 def studio(qt_app):
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
+    from tools.gl_error_policy import disable_per_call_gl_error_checking
     from ui.studio.controller import StudioController
     from ui.studio.registry import create_adapter
     from ui.studio.surface import HiddenStudioSurface
@@ -242,7 +242,7 @@ def test_the_window_corners_outside_the_rounded_border_are_see_through(qt_app, m
     """The Studio's full-window fills (window surface, title bar) are rounded inside the shared rounded border, so
     nothing the shell paints reaches the corner outside it (a Quick item cannot clear what is beneath it). At 100%
     no pixel lies wholly outside the border's arc (tests/test_window_edge_see_through_corners.py covers 100%)."""
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
+    from tools.gl_error_policy import disable_per_call_gl_error_checking
     monkeypatch.setattr("core.windows.dwm_corners.system_rounds_corners", lambda: False)     # painted corners
     from ui.settings_window_edge import CORNER_OUTSIDE_ALPHA
     from ui.studio.controller import StudioController

@@ -19,7 +19,7 @@ if __name__ == "__main__" and len(sys.argv) > 1 and not sys.argv[1].startswith("
     _destination = SimpleNamespace(output=artifact_paths.checked_output(sys.argv[1]))
     sys.argv[1] = str(evidence_media.redirect_output(_destination, "output", "extruded_bubble_lab"))
 import numpy as np
-from rendering.gl_error_policy import disable_per_call_gl_error_checking
+from tools.gl_error_policy import disable_per_call_gl_error_checking
 if not disable_per_call_gl_error_checking():
     raise RuntimeError("GL imported before production policy")
 from OpenGL import GL

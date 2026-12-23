@@ -84,10 +84,10 @@ def production_startup() -> None:
     """``main.py``'s process preamble, before anything here imports numpy, OpenGL or Qt.
 
     The wrappers below import OpenGL; done first, they would leave PyOpenGL's per-call error checking on (45-60% of
-    render-thread CPU, ``rendering/gl_error_policy.py``) and measure a slower renderer than the product runs.
+    render-thread CPU, ``tools/gl_error_policy.py``) and measure a slower renderer than the product runs.
     """
     from core.native_threads import configure_native_thread_pools
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
+    from tools.gl_error_policy import disable_per_call_gl_error_checking
     from rendering.quick.bootstrap import configure_quick_environment
 
     configure_native_thread_pools()

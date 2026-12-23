@@ -207,7 +207,7 @@ def eb_studio(qt_app, native_core):
     """The real Extruded Bubble Studio shell on the hidden surface, its store holding the canonical defaults."""
     import time
     from core.settings.default_contract import require_canonical_default
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
+    from tools.gl_error_policy import disable_per_call_gl_error_checking
     from tests.test_studio_drag_coalescing import _Presence, _Store
     from ui.studio.controller import StudioController
     from ui.studio.registry import create_adapter

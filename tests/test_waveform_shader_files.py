@@ -132,7 +132,7 @@ def _offsets(program: int) -> dict[str, int]:
 
 @pytest.mark.qt
 def test_every_pass_program_compiles_and_keeps_the_python_texts_offsets(qt_app):
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
+    from tools.gl_error_policy import disable_per_call_gl_error_checking
 
     disable_per_call_gl_error_checking()
     from rendering.gl_programs.waveform_shader_files import PASS_FILES, _bodies
@@ -174,7 +174,7 @@ def test_every_pass_program_compiles_and_keeps_the_python_texts_offsets(qt_app):
 @pytest.mark.qt
 def test_only_the_cache_mesh_clips_when_the_floor_will_not_read_it(qt_app):
     """Draw a solid marker through each real vertex stage. Only the unused cache may disappear."""
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
+    from tools.gl_error_policy import disable_per_call_gl_error_checking
     disable_per_call_gl_error_checking()
     from OpenGL import GL as gl
     from rendering.gl_programs.scene3d import SCENE3D_CONVENTIONS_BLOCK_BINDING, SCENE3D_PASS_BLOCK_BINDING

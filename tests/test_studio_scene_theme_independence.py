@@ -105,7 +105,7 @@ def _settle(controller, surface, *, analysis: bool) -> None:
 def _scene_pixels(qt_app, mode, theme, *, settle: bool = True):
     """The viewport slot's pixels with every chrome item drawn over the scene hidden. ``settle=False`` is the former
     capture (waiting only for the viewport to stop preparing)."""
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
+    from tools.gl_error_policy import disable_per_call_gl_error_checking
     from ui.settings_theme_runtime import get_active_settings_theme, set_active_settings_theme
     from ui.studio.controller import StudioController
     from ui.studio.registry import create_adapter

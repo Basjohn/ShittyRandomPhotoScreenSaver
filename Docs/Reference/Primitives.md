@@ -1042,7 +1042,7 @@ Per-pass attribution on the native side needs the N2.6 timer.
 ## 7. Important to note
 
 ### Cross-cutting lessons (binding; Lessons section line 149 onward)
-- **Measure the right thing**: production runs PyOpenGL with error checking off (`rendering/gl_error_policy.py`);
+- **Measure the right thing**: a tool that measures turns PyOpenGL's error checking off (`tools/gl_error_policy.py`);
   harnesses default to on. Count GL calls per frame; every PyOpenGL call also runs `glGetError` (about 4 microseconds).
   A raw setter costs the same as a checked one; cut calls instead.
 - **No `glBlitFramebuffer` resolves**; render into texture attachments and resolve in the reading shader.

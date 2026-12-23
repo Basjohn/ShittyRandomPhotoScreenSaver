@@ -61,7 +61,7 @@ def test_the_reflection_and_the_floor_maps_take_the_box_kernel():
 
 @pytest.mark.qt
 def test_the_reflection_chain_is_the_box_model_at_odd_sizes(qt_app):
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
+    from tools.gl_error_policy import disable_per_call_gl_error_checking
 
     disable_per_call_gl_error_checking()
     from OpenGL import GL as gl
@@ -180,7 +180,7 @@ void main() {
 
 @pytest.mark.qt
 def test_the_pulse_field_is_read_linearly_with_its_edges_held(qt_app):
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
+    from tools.gl_error_policy import disable_per_call_gl_error_checking
 
     disable_per_call_gl_error_checking()
     from OpenGL import GL as gl

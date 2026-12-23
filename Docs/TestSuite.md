@@ -1234,7 +1234,8 @@ renaming/deleting authored files or treating shipped manifests as catalogue auth
   callers;
 - `tests/test_sphere_authoring_contract.py`, `tests/test_sphere_analysis_consumers.py` — consumed technical ownership,
   RAW startup/Custom/SST promotion and real PCM analysis;
-- `tests/test_gl_error_policy.py` — per-call PyOpenGL error checking off at every entry, one check per node frame.
+- `tests/test_gl_error_policy.py` — the application's entries load no PyOpenGL; an offscreen read reports a GL error
+  once.
 
 **Waveform reaction gates** (`core/waveform_ribbon_dynamics.py`; contract in
 `Docs/Reference/Waveform_Ribbon_Migration_Plan.md` → Current reaction model). All use test-owned controls and assert

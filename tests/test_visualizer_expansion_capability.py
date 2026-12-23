@@ -160,7 +160,7 @@ def test_fresh_interpreter_common_quick_and_every_mode_leave_the_reducer_unloade
         f"""
         import importlib, sys
         sys.path.insert(0, {str(REPO)!r})
-        from rendering.gl_error_policy import disable_per_call_gl_error_checking
+        from tools.gl_error_policy import disable_per_call_gl_error_checking
         disable_per_call_gl_error_checking()  # the production order, before OpenGL.GL is first imported
         for name in {modules!r}:
             importlib.import_module(name)

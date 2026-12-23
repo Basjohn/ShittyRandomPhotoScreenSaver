@@ -48,6 +48,10 @@ Checked against the source before deciding: the modules of C3 by name, every PyO
       display manager, `REDDIT_FLUSH_LOGGING`, `OpenMeteoProvider.clear_cache`, and `AnimationManager` itself: since the
       tab click nothing in the product animates with it, it is only handed from `main.py` through the engine to Settings
       and about 60 tests.
+- [x] **C1, the start line only:** `main.py` loads no PyOpenGL any more; the switch for its error checks stands in
+      `tools/gl_error_policy.py` (24 Dec). The gain is not there: `import main` took 1,459 ms before and 1,462 ms after
+      (median of 15 fresh processes each, warm), though PyOpenGL alone takes 74 ms, most of it modules the start loads
+      anyway. The build line stays for batch 2.
 
 ## Index
 

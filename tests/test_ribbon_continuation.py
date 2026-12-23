@@ -96,7 +96,7 @@ def test_frustum_culling_contains_every_visible_fixed_world_point(aspect):
 @pytest.mark.qt
 def test_native_continuation_vertices_and_atmosphere_share_one_world_field(qt_app):
     from OpenGL import GL as gl
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
+    from tools.gl_error_policy import disable_per_call_gl_error_checking
     disable_per_call_gl_error_checking()
     from rendering.quick.offscreen_target import OffscreenRenderTarget
     from rendering.quick.scene3d.ribbon import RibbonPrimitive

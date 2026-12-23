@@ -29,7 +29,7 @@ def full_packet():
     (1.5,.5,(-1.,0.,0.)),
 ))
 def test_culled_draws_keep_exact_old_pixels_and_vertex_ids(qt_app,monkeypatch,aspect,turn,position):
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
+    from tools.gl_error_policy import disable_per_call_gl_error_checking
     disable_per_call_gl_error_checking()
     from OpenGL import GL as gl
     from rendering.quick.offscreen_target import OffscreenRenderTarget

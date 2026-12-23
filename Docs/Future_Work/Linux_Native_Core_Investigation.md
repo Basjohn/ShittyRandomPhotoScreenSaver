@@ -77,30 +77,32 @@ of 49 files to `release/linux/native_module`. Module SHA256:
 Windows payload is untouched. Build Runner log: `logs/build_runner_native_module_linux_20261202_133205_286527.log`.
 
 In the isolated Debian stage, actual import and four bound Qt origins pass; packet-reader table/D2 pass and the
-corrected D1 rerun passes. Hidden Vulkan host and lost/retry rounds pass with exact restored pixels, validation
-loaded and zero errors/warnings or excused defects. This is llvmpipe software correctness, not hardware timing.
-Process counters report actual fd/thread/RSS/private-resident values and explicit unsupported Windows semantics.
-Receipts retained at `.artifacts/evidence/native_core/linux_compatibility/20261202_debian_actual/`:
-`import.json`, `packet_initial.json`, `packet_d1_r2.json`, `host.json`, `loss_final.json`, `counters.json`, source hashes
-and earlier failed proof receipts. Native-window/secondary-display rounds were not run. The retained driver is
+corrected D1 rerun passes. Hidden Vulkan host and lost/retry rounds pass with exact restored pixels, validation loaded
+and zero errors/warnings or excused defects. This is llvmpipe software correctness, not hardware timing. Process
+counters report actual fd/thread/RSS/private-resident values and explicit unsupported Windows semantics. Receipts
+retained at `.artifacts/evidence/native_core/linux_compatibility/20261202_debian_actual/`: `import.json`,
+`packet_initial.json`, `packet_d1_r2.json`, `host.json`, `loss_final.json`, `counters.json`, source hashes and earlier
+failed proof receipts. Native-window/secondary-display rounds were not run. The retained driver is
 `.artifacts/scratch/linux_native_hidden.py`; it reuses maintained isolation/harness owners and explicit repository
-artwork. The export needed real Git metadata for the harness checkout guard: initialized through Windows Git over
-the WSL share because Debian has no Git; no guard bypass or system package installation. No owned Xvfb/test children
-remain after the final process inventory.
+artwork. The export needed real Git metadata for the harness checkout guard: initialized through Windows Git over the
+WSL share because Debian has no Git; no guard bypass or system package installation. No owned Xvfb/test children remain
+after the final process inventory.
 
-The auditor reviewed the proof/tooling corrections without blockers. Focused controls: 63 artifact/ELF tests,
-65 device-loss tests, 14 QRC/tool-layout tests pass. At this historical point the remaining native bundle, POSIX worker and product-route work was still open.
-Those boundaries were subsequently exercised through the final packaged products and are superseded by the
-4 Dec closeout above. Retain these receipts as provenance; do not use this older paragraph to reinsert Linux
-ahead of Settings.
+The auditor reviewed the proof/tooling corrections without blockers. Focused controls: 63 artifact/ELF tests, 65
+device-loss tests, 14 QRC/tool-layout tests pass. At this historical point the remaining native bundle, POSIX worker and
+product-route work was still open. Those boundaries were subsequently exercised through the final packaged products and
+are superseded by the 4 Dec closeout above. Retain these receipts as provenance; do not use this older paragraph to
+reinsert Linux ahead of Settings.
 
 ## Per-user installer upgrade rollback (3 Dec 2026)
 
-The existing installer removes the canonical profile directory before copying the replacement, then mutates
-launchers and shared catalogues. A copy or later catalogue/launcher failure can therefore leave an existing
-installation unusable. Prepare replacement files first and retain the prior application and affected paths until
-the full transaction succeeds; exercise failure recovery in temporary homes for both profiles. This is an
-landed installer source correction, not installed-product validation. Eighteen temporary-home Debian shell cases pass, covering both profiles, successful cleanup, publication rollback and failed-rollback backup retention; independent source re-review is clear. Receipt: `.artifacts/evidence/builds/linux_installer_transaction/20261203/hardened_and_origins.log`.
+The existing installer removes the canonical profile directory before copying the replacement, then mutates launchers
+and shared catalogues. A copy or later catalogue/launcher failure can therefore leave an existing installation unusable.
+Prepare replacement files first and retain the prior application and affected paths until the full transaction succeeds;
+exercise failure recovery in temporary homes for both profiles. This is an landed installer source correction, not
+installed-product validation. Eighteen temporary-home Debian shell cases pass, covering both profiles, successful
+cleanup, publication rollback and failed-rollback backup retention; independent source re-review is clear. Receipt:
+`.artifacts/evidence/builds/linux_installer_transaction/20261203/hardened_and_origins.log`.
 
 ## Frozen product integration boundary (3 Dec 2026)
 
@@ -113,19 +115,19 @@ runtime package and retaining the old build entry as a delegate. This permits ch
 without compiling a separate probe or enabling persistent logging. A product build remains held until requested;
 source/path controls alone do not close frozen runtime acceptance.
 
-At this slice's start, the product workflow checked out a clean commit and acquired no Linux native artifact. `linux_build.py`
-therefore cannot assume the locally accepted `release/linux/native_module` is present in Actions. The accepted
-artifact is from source `ccffcb62`; its provenance must stay intact when a later product commit uses unchanged
+At this slice's start, the product workflow checked out a clean commit and acquired no Linux native artifact.
+`linux_build.py` therefore cannot assume the locally accepted `release/linux/native_module` is present in Actions. The
+accepted artifact is from source `ccffcb62`; its provenance must stay intact when a later product commit uses unchanged
 native source. Existing `github_remote_build.validate_staging` validates the original artifact and reports before
 publication; the frozen product must additionally check compatibility with its own native source, ABI, Qt pin and
-required shader set, and carry the module, shaders and original manifest into both profiles. Product builds remain
-on hold until this acquisition and frozen-runtime path are validated.
-The acquisition candidate now passes independent source review, actionlint and 24 focused controls. It binds GitHub
-API identity/event/title/source/attempt to the original manifest through the same validator as run recovery;
-compiled-input equality allows proof/doc-only changes. Linux dispatch is explicit and tokened; dead tag fallback
-is removed. Missing native selection marks only Linux jobs unavailable. This is source acceptance, not frozen
-runtime acceptance: the installed prior Nuitka product has Qt libraries at the dist root and PySide extensions
-under `PySide6/`, while the current Linux runtime checker only names source/venv Qt files.
+required shader set, and carry the module, shaders and original manifest into both profiles. Product builds remain on
+hold until this acquisition and frozen-runtime path are validated. The acquisition candidate now passes independent
+source review, actionlint and 24 focused controls. It binds GitHub API identity/event/title/source/attempt to the
+original manifest through the same validator as run recovery; compiled-input equality allows proof/doc-only changes.
+Linux dispatch is explicit and tokened; dead tag fallback is removed. Missing native selection marks only Linux jobs
+unavailable. This is source acceptance, not frozen runtime acceptance: the installed prior Nuitka product has Qt
+libraries at the dist root and PySide extensions under `PySide6/`, while the current Linux runtime checker only names
+source/venv Qt files.
 
 ## Starting evidence (2 Dec 2026, source 1e669d5e0)
 
@@ -231,10 +233,13 @@ build gate. The existing Windows mapping and executable ordering paths are prese
 
 ## Linux SDK / presentation evidence limits
 
-Qt's actual [6.12.1 Linux repository](https://download.qt.io/online/qtsdkrepository/linux_x64/desktop/qt6_6121/qt6_6121/qt.qt6.6121.linux_gcc_64/)
+Qt's actual [6.12.1 Linux
+repository](https://download.qt.io/online/qtsdkrepository/linux_x64/desktop/qt6_6121/qt6_6121/qt.qt6.6121.linux_gcc_64/)
 offers RHEL 9.6 x86-64 qtbase/qtdeclarative archives. The primary mirror metadata publishes exact sizes and SHA-256
-pins: [qtbase](https://download.qt.io/online/qtsdkrepository/linux_x64/desktop/qt6_6121/qt6_6121/qt.qt6.6121.linux_gcc_64/6.12.1-0-202611180427qtbase-Linux-RHEL_9_6-GCC-Linux-RHEL_9_6-X86_64.7z.mirrorlist)
-and [qtdeclarative](https://download.qt.io/online/qtsdkrepository/linux_x64/desktop/qt6_6121/qt6_6121/qt.qt6.6121.linux_gcc_64/6.12.1-0-202611180427qtdeclarative-Linux-RHEL_9_6-GCC-Linux-RHEL_9_6-X86_64.7z.mirrorlist).
+pins:
+[qtbase](https://download.qt.io/online/qtsdkrepository/linux_x64/desktop/qt6_6121/qt6_6121/qt.qt6.6121.linux_gcc_64/6.12.1-0-202611180427qtbase-Linux-RHEL_9_6-GCC-Linux-RHEL_9_6-X86_64.7z.mirrorlist)
+and
+[qtdeclarative](https://download.qt.io/online/qtsdkrepository/linux_x64/desktop/qt6_6121/qt6_6121/qt.qt6.6121.linux_gcc_64/6.12.1-0-202611180427qtdeclarative-Linux-RHEL_9_6-GCC-Linux-RHEL_9_6-X86_64.7z.mirrorlist).
 Probe actual extraction, private Core/Gui/Qml/Quick headers and runtime linkage before extending the fetch CLI.
 Distro/tool documentation alone does not establish the final linked glibc/libstdc++ floor.
 
@@ -258,25 +263,26 @@ trees and 136 valid symlinks; PySide's qsb is present. `sdk_probe.log` and `sdk_
 A simple SDK/wheel QtCore ELF string scan sees GLIBC_2.34 / GLIBCXX_3.4.29 / CXXABI_1.3.13 in both; this is not
 parsed version-needed evidence or proof of the final module's release floor.
 
-The mechanical fetch CLI extension is accepted: explicit `--target linux-x86_64`, Windows the unchanged default,
-Linux 6.12.1 pins only, existing archive verification/extraction/layout owner. Archive fingerprints and target stamps
-keep caches distinct; cross-target stamped prefixes refuse before mutation. Linux validates private CMake packages,
-versioned private headers and Qt Core ELF magic. Windows pins, stamp shape, layout/default commands and corrupt-stamp
-recovery are retained. The auditor's final source audit found no actionable blocker; 26 focused fetcher tests pass.
-The actual CLI freshly downloaded/extracted into `tooling/sdk-linux-cli-fresh` in the isolated stage, then passed its
-repeat cache-hit check. Evidence: `sdk_cli_fresh.log`, `sdk_cli_cache.log` and `sdk_cli_receipt.json` beside the environment
-receipts. No build workflow, renderer, loader or staging enablement is claimed by this slice.
+The mechanical fetch CLI extension is accepted: explicit `--target linux-x86_64`, Windows the unchanged default, Linux
+6.12.1 pins only, existing archive verification/extraction/layout owner. Archive fingerprints and target stamps keep
+caches distinct; cross-target stamped prefixes refuse before mutation. Linux validates private CMake packages, versioned
+private headers and Qt Core ELF magic. Windows pins, stamp shape, layout/default commands and corrupt-stamp recovery are
+retained. The auditor's final source audit found no actionable blocker; 26 focused fetcher tests pass. The actual CLI
+freshly downloaded/extracted into `tooling/sdk-linux-cli-fresh` in the isolated stage, then passed its repeat cache-hit
+check. Evidence: `sdk_cli_fresh.log`, `sdk_cli_cache.log` and `sdk_cli_receipt.json` beside the environment receipts. No
+build workflow, renderer, loader or staging enablement is claimed by this slice.
 
 
 ## First transport source checkpoint
 
 Commit `c83f1d7e3` is accepted on main after independent audit, 17 focused source/reference controls and the successful
-[Windows native GitHub run 46850571713](https://github.com/Basjohn/ShittyRandomPhotoScreenSaver/actions/runs/46850571713).
-The staged Windows module SHA-256 is `36830ad87bfb7a36c0a0b8ccdae5de4bcd2f25bb9eb275224d22ae8b63ab129a`;
-native ABI remains 57, Qt 6.12.1. All nine actual GPU-free packet-reader tests pass in 5.53 s: schema/refusal,
-adversarial/torn copy, own-view lifetime, retirement/drop/acknowledgement, close/read race and record parity.
-Thirteen source equivalence checks preserve the supported Windows paths and common ABI/reader logic.
-Evidence: `.artifacts/evidence/native_core/linux_compatibility/20261202_transport/slice_receipt.json`.
+[Windows native GitHub run
+46850571713](https://github.com/Basjohn/ShittyRandomPhotoScreenSaver/actions/runs/46850571713). The staged Windows
+module SHA-256 is `36830ad87bfb7a36c0a0b8ccdae5de4bcd2f25bb9eb275224d22ae8b63ab129a`; native ABI remains 57, Qt 6.12.1.
+All nine actual GPU-free packet-reader tests pass in 5.53 s: schema/refusal, adversarial/torn copy, own-view lifetime,
+retirement/drop/acknowledgement, close/read race and record parity. Thirteen source equivalence checks preserve the
+supported Windows paths and common ABI/reader logic. Evidence:
+`.artifacts/evidence/native_core/linux_compatibility/20261202_transport/slice_receipt.json`.
 
 The Linux branch now has a validated-size read-write POSIX view, fd cleanup and last-pin munmap, lock-free amd64
 mapped-word ordering, UTF-8 names and explicit non-ENOENT failures. Geometry retains its existing POSIX mapping and
@@ -307,12 +313,12 @@ equivalence, a GitHub native-module build and affected GPU-free checks gate the 
 counter-direction and lifecycle proof waits for the legitimate Linux module/build/loader.
 
 Platform-services source is accepted at `3b8f6a543` after independent audit and eleven Windows source-equivalence
-controls. The [Windows GitHub native run 46854898354](https://github.com/Basjohn/ShittyRandomPhotoScreenSaver/actions/runs/46854898354)
-passed; the staged module is SHA-256 `11a2bceebe8d55404b7e3b0bc74849af6ee9e816592e59d64968227cac66e4e2`,
-ABI 57 / Qt 6.12.1. Three GPU-free built-module import/identity/runtime checks pass, and an actual counter call
-retains the six Windows fields with finite nonnegative values and MSVC metadata. Twenty-six shared Windows
-controls and 27 Debian synthetic-measurement/consumer controls pass. Receipt:
-`.artifacts/evidence/native_core/linux_compatibility/20261202_services/slice_receipt.json`.
+controls. The [Windows GitHub native run
+46854898354](https://github.com/Basjohn/ShittyRandomPhotoScreenSaver/actions/runs/46854898354) passed; the staged module
+is SHA-256 `11a2bceebe8d55404b7e3b0bc74849af6ee9e816592e59d64968227cac66e4e2`, ABI 57 / Qt 6.12.1. Three GPU-free
+built-module import/identity/runtime checks pass, and an actual counter call retains the six Windows fields with finite
+nonnegative values and MSVC metadata. Twenty-six shared Windows controls and 27 Debian synthetic-measurement/consumer
+controls pass. Receipt: `.artifacts/evidence/native_core/linux_compatibility/20261202_services/slice_receipt.json`.
 Linux native procfs/origin execution remains open; source and synthetic checks do not establish that gate.
 
 ## Actual Linux Python transport proof
@@ -331,12 +337,12 @@ mapping, producer restart/generation recovery, Pulse capture or GUI rendering. T
 
 ## Admitted ELF preflight foundation
 
-Add a bounded standard-library ELF64 little-endian amd64 reader for file inventory, shared with the later
-existing runtime-check boundary before Linux loader enablement. Read dynamic dependencies, SONAME/search paths and GNU version-needed/definition
-tables through validated program-header file ranges, including stripped images; reject malformed/truncated or
-unsupported images loudly. This is file inspection only: no `ldd`, subprocess dependency execution or `dlopen`.
-The same facts will support Linux dependency/version preflight and the linked-payload glibc-floor receipt.
-Preserve the Windows PE checks. Linux enablement still requires unique already-mapped dependency origins,
+Add a bounded standard-library ELF64 little-endian amd64 reader for file inventory, shared with the later existing
+runtime-check boundary before Linux loader enablement. Read dynamic dependencies, SONAME/search paths and GNU
+version-needed/definition tables through validated program-header file ranges, including stripped images; reject
+malformed/truncated or unsupported images loudly. This is file inspection only: no `ldd`, subprocess dependency
+execution or `dlopen`. The same facts will support Linux dependency/version preflight and the linked-payload glibc-floor
+receipt. Preserve the Windows PE checks. Linux enablement still requires unique already-mapped dependency origins,
 PySide Qt origin checks and exact Qt/native ABI/CPython validation; parsing alone does not establish symbol binding,
 successful import, renderer function or release-floor acceptance for the whole frozen payload.
 
@@ -354,8 +360,7 @@ Evidence: `.artifacts/evidence/native_core/linux_compatibility/20261202_elf/` (`
 ## Build dependency inventory input
 
 The source-only packaging audit is retained in `.artifacts/handover/reactivity_windows/BUILD_DEPENDENCY_AUDIT.md`.
-PyOpenGL remains required today: non-worker `main.py` invokes `gl_error_policy` before backend selection,
-explicit OpenGL context validation uses `OpenGL.GL`, and portable Nuitka declarations include the package.
+`main.py` loads no PyOpenGL any more (24 Dec); portable Nuitka declarations still include the package.
 Trace remaining runtime consumers before removal; tests/tools and shipped payload needs can differ. This is not
 permission to drop the supported OpenGL backend. Qt platform/multimedia/QML plugins, RCC/QSB/assets, Pulse utilities,
 D-Bus services and host driver/loader dependencies need actual frozen inventory and missing-dependency controls
@@ -601,18 +606,19 @@ by absolute path for the existing `--layer-path` control; original package files
 with no system install or native-core/device execution. Receipt:
 `20261202_remote_artifact/debian_validation_tool.json` (package/library/manifest hashes and exact paths).
 
-First Linux native run failed at Qt CMake dependency configuration: [46867871594](https://github.com/Basjohn/ShittyRandomPhotoScreenSaver/actions/runs/46867871594),
-exact source `9ff6d39998fa83ad413da593da7e903a3e693eb3`, token `20261202_130618_625924`.
-Build Runner verified its exact identity at normal discovery and reported the terminal failure without publication.
-Log: `logs/build_runner_native_module_linux_20261202_130618_625924.log`; failure artifact retained under
-`.artifacts/evidence/native_core/linux_compatibility/20261202_github_first/`.
-GNU 11.4 and the exact SDK were found, but Qt6Gui's `WrapOpenGL` requires missing OpenGL/GLX link libraries and GL
-headers. No C++ compilation/import/ELF gate ran. The next correction is the concrete Ubuntu development prerequisite
-pair `libgl-dev` (including its GLX dependency) and `libopengl-dev`, confined to this GitHub workflow. Then repeat the
-native build; downloaded manifest/ELF admission and isolated Debian import/transport/counters/drawing/loss remain.
-Ubuntu's [libgl-dev dependency record](https://packages.ubuntu.com/jammy/libgl-dev) and
-[libopengl-dev file inventory](https://packages.ubuntu.com/jammy/amd64/libopengl-dev/filelist) support this narrow
-package mapping. These are development inputs for the disposable runner, not a product runtime/package dependency list.
+First Linux native run failed at Qt CMake dependency configuration:
+[46867871594](https://github.com/Basjohn/ShittyRandomPhotoScreenSaver/actions/runs/46867871594), exact source
+`9ff6d39998fa83ad413da593da7e903a3e693eb3`, token `20261202_130618_625924`. Build Runner verified its exact identity at
+normal discovery and reported the terminal failure without publication. Log:
+`logs/build_runner_native_module_linux_20261202_130618_625924.log`; failure artifact retained under
+`.artifacts/evidence/native_core/linux_compatibility/20261202_github_first/`. GNU 11.4 and the exact SDK were found, but
+Qt6Gui's `WrapOpenGL` requires missing OpenGL/GLX link libraries and GL headers. No C++ compilation/import/ELF gate ran.
+The next correction is the concrete Ubuntu development prerequisite pair `libgl-dev` (including its GLX dependency) and
+`libopengl-dev`, confined to this GitHub workflow. Then repeat the native build; downloaded manifest/ELF admission and
+isolated Debian import/transport/counters/drawing/loss remain. Ubuntu's [libgl-dev dependency
+record](https://packages.ubuntu.com/jammy/libgl-dev) and [libopengl-dev file
+inventory](https://packages.ubuntu.com/jammy/amd64/libopengl-dev/filelist) support this narrow package mapping. These
+are development inputs for the disposable runner, not a product runtime/package dependency list.
 
 The second run [46868413441](https://github.com/Basjohn/ShittyRandomPhotoScreenSaver/actions/runs/46868413441),
 source `0d323158b144fa853fc23737daaf782dc8a46f17`, token `20261202_130932_744496`, found the corrected OpenGL
@@ -657,25 +663,69 @@ including package-byte/provenance refusals and the numeric floor. Actual CI rema
 
 ## Service capability and PyOpenGL inventory (3 Dec 2026)
 
-Debian read-only `command -v pulseaudio pactl parec paplay dbus-daemon dbus-run-session` found none of the required executables. Current Pulse and MPRIS tests replace subprocess/bus transport; actual service integration is capability-bound, not passed. A future real probe needs a private Pulse socket/null sink with explicit server arguments and generated silence, and a private D-Bus session with a test-owned MPRIS player. Do not use the operator's session/default sink or imply that fake transport proves actual services. No additional provisioning was performed.
+Debian read-only `command -v pulseaudio pactl parec paplay dbus-daemon dbus-run-session` found none of the required
+executables. Current Pulse and MPRIS tests replace subprocess/bus transport; actual service integration is
+capability-bound, not passed. A future real probe needs a private Pulse socket/null sink with explicit server arguments
+and generated silence, and a private D-Bus session with a test-owned MPRIS player. Do not use the operator's
+session/default sink or imply that fake transport proves actual services. No additional provisioning was performed.
 
-PyOpenGL remains product-reachable: `main.py` eagerly invokes `rendering.gl_error_policy`; `rendering/quick/bootstrap.py::validate_current_opengl_context` queries actual GL/GLSL/vendor/renderer and required entry points. Native Waveform value generation still imports GL-owning `scene3d` modules, including floor/fog/ribbon/bursts/waveform; native Extruded Bubble uses `scene3d/defocus.py` and `probe.py`. Native route also reads `ribbon_bursts.BURST_QUAD`. These are migration seams, not grounds for deleting the dependency immediately. Move context validation to existing Qt/native ownership while preserving explicit GL capability refusal, then extract shared pure values from GL renderer modules with affected-mode parity/import-blocker checks. Independent GL reference tools remain valid development consumers. Only exclude the frozen dependency after both profiles/backends pass without it.
+PyOpenGL remains product-reachable (`main.py`'s own import went on 24 Dec):
+`rendering/quick/bootstrap.py::validate_current_opengl_context` queries actual GL/GLSL/vendor/renderer and required
+entry points. Native Waveform value generation still imports GL-owning `scene3d` modules, including
+floor/fog/ribbon/bursts/waveform; native Extruded Bubble uses `scene3d/defocus.py` and `probe.py`. Native route also
+reads `ribbon_bursts.BURST_QUAD`. These are migration seams, not grounds for deleting the dependency immediately. Move
+context validation to existing Qt/native ownership while preserving explicit GL capability refusal, then extract shared
+pure values from GL renderer modules with affected-mode parity/import-blocker checks. Independent GL reference tools
+remain valid development consumers. Only exclude the frozen dependency after both profiles/backends pass without it.
 
-The shared diagnostic passes source execution with the actual Windows and Debian accepted modules, including unshown host attach. Reports: `.artifacts/evidence/native_core/frozen_probe/20261203/{windows_source,linux_source}.json`. Windows focused loader/entrypoint checks: 23 passed; Debian explicit wheel/frozen-layout origin controls: 6 passed. Independent source review is clear. These checks deliberately do not establish actual frozen import or GPU drawing.
+The shared diagnostic passes source execution with the actual Windows and Debian accepted modules, including unshown
+host attach. Reports: `.artifacts/evidence/native_core/frozen_probe/20261203/{windows_source,linux_source}.json`.
+Windows focused loader/entrypoint checks: 23 passed; Debian explicit wheel/frozen-layout origin controls: 6 passed.
+Independent source review is clear. These checks deliberately do not establish actual frozen import or GPU drawing.
 
 ## Product-route proof admission correction (3 Dec 2026)
 
-A 20-second invisible source Vulkan run exited zero with 1,631 matched native visualizer cycles and four transition activity windows. Its trace END records do not prove successful transitions: the owner also emits END for a failed/cut/retired run. The auditor identified this false-pass path before the smoke candidate landed. Strengthen diagnostic-only observation with actual native background draw-counter advances during interior effect samples and a distinct clock-complete/nonfailed outcome; require matching visualizer swaps within that window. Keep pixel detail as a separate check and do not call this visual parity or hardware performance. Source evidence: `.artifacts/evidence/native_core/linux_compatibility/20261203_source_smoke/`. The same take exposed a local-close pipe recv TypeError on shutdown; reproduce and fix only that close boundary, preserving active-error reporting.
+A 20-second invisible source Vulkan run exited zero with 1,631 matched native visualizer cycles and four transition
+activity windows. Its trace END records do not prove successful transitions: the owner also emits END for a
+failed/cut/retired run. The auditor identified this false-pass path before the smoke candidate landed. Strengthen
+diagnostic-only observation with actual native background draw-counter advances during interior effect samples and a
+distinct clock-complete/nonfailed outcome; require matching visualizer swaps within that window. Keep pixel detail as a
+separate check and do not call this visual parity or hardware performance. Source evidence:
+`.artifacts/evidence/native_core/linux_compatibility/20261203_source_smoke/`. The same take exposed a local-close pipe
+recv TypeError on shutdown; reproduce and fix only that close boundary, preserving active-error reporting.
 
-The first stronger observer candidate rearmed the existing queued afterRendering edge on each traced tick; its 20-second Debian run segfaulted during teardown in PySide signal delivery (`20261203_source_smoke_r2/logs/native_faults.log`). Do not land that mechanism or label that take passed. Avoid the added queued-receiver lifetime: observe the previous native draw counter synchronously on the already existing GUI transition clock, only with explicit frame tracing. A repeated run must pass before accepting this correction; the crash's exact underlying PySide cause is unproved.
+The first stronger observer candidate rearmed the existing queued afterRendering edge on each traced tick; its 20-second
+Debian run segfaulted during teardown in PySide signal delivery (`20261203_source_smoke_r2/logs/native_faults.log`). Do
+not land that mechanism or label that take passed. Avoid the added queued-receiver lifetime: observe the previous native
+draw counter synchronously on the already existing GUI transition clock, only with explicit frame tracing. A repeated
+run must pass before accepting this correction; the crash's exact underlying PySide cause is unproved.
 
-The revised synchronous observer passed the actual 20-second source Vulkan take (r3): exit zero, 1,571 matched native presentation cycles, two runs with distinct interior native background counters and a nonfailed completed outcome, clean trace and no Qt warnings/errors or listener-close error. Windows focused smoke/background/declaration checks and Debian controls pass; the auditor's re-review is clear. Counters do not establish exact transition pixel parity. R2 crash attribution remains unproved; the rejected candidate is retained as evidence rather than an accepted fix for a generalized PySide lifetime issue.
+The revised synchronous observer passed the actual 20-second source Vulkan take (r3): exit zero, 1,571 matched native
+presentation cycles, two runs with distinct interior native background counters and a nonfailed completed outcome, clean
+trace and no Qt warnings/errors or listener-close error. Windows focused smoke/background/declaration checks and Debian
+controls pass; the auditor's re-review is clear. Counters do not establish exact transition pixel parity. R2 crash
+attribution remains unproved; the rejected candidate is retained as evidence rather than an accepted fix for a
+generalized PySide lifetime issue.
 
-The Dashboard OpenGL attempt refused the declared 4.6 Core context because PyOpenGL reported required functions unresolved. A private Qt context comparison then reported GL4.6 Core/GLSL4.60 and Qt addresses for every required function, while PyOpenGL reported null wrappers for compute/image/storage/uniform functions. This directly establishes a bootstrap capability-query defect, not permission to lower the supported floor. Receipt: `.artifacts/evidence/native_core/linux_compatibility/20261203_qt_gl_probe/stdout.txt`; the candidate moves discovery to the actual Qt context while preserving every capability/version/profile requirement.
+The Dashboard OpenGL attempt refused the declared 4.6 Core context because PyOpenGL reported required functions
+unresolved. A private Qt context comparison then reported GL4.6 Core/GLSL4.60 and Qt addresses for every required
+function, while PyOpenGL reported null wrappers for compute/image/storage/uniform functions. This directly establishes a
+bootstrap capability-query defect, not permission to lower the supported floor. Receipt:
+`.artifacts/evidence/native_core/linux_compatibility/20261203_qt_gl_probe/stdout.txt`; the candidate moves discovery to
+the actual Qt context while preserving every capability/version/profile requirement.
 
-The corrected Dashboard fixture explicitly sets Media's canonical monitor owner to the only Xvfb display and disables random transition selection for the sparse Crossfade fixture. The actual Dashboard/OpenGL source take then passed: 20-second normal exit, 1,549 matched native presentation cycles, one accepted transition window, clean trace. Receipt: `.artifacts/evidence/native_core/linux_compatibility/20261203_dashboard_gl_r3/`. The preceding r2 verified Qt capability admission/background but lacked a Visualizer because the fixture left Dashboard's Media owner on display 2; it is not a full smoke pass.
+The corrected Dashboard fixture explicitly sets Media's canonical monitor owner to the only Xvfb display and disables
+random transition selection for the sparse Crossfade fixture. The actual Dashboard/OpenGL source take then passed:
+20-second normal exit, 1,549 matched native presentation cycles, one accepted transition window, clean trace. Receipt:
+`.artifacts/evidence/native_core/linux_compatibility/20261203_dashboard_gl_r3/`. The preceding r2 verified Qt capability
+admission/background but lacked a Visualizer because the fixture left Dashboard's Media owner on display 2; it is not a
+full smoke pass.
 
-Qt capability-query correction is accepted at source/runtime boundary: the exact production validator passes on a hidden real Windows NVIDIA context (GL4.6 Core, GLSL4.60 NVIDIA, all required groups) and actual Debian Dashboard native OpenGL source rendering. Windows receipt `.artifacts/evidence/native_core/qt_context/20261203_windows/probe.json`; 29 affected unit controls pass, independent source audit clear. This does not remove the remaining PyOpenGL wheel consumers or establish a new frozen product's contents.
+Qt capability-query correction is accepted at source/runtime boundary: the exact production validator passes on a hidden
+real Windows NVIDIA context (GL4.6 Core, GLSL4.60 NVIDIA, all required groups) and actual Debian Dashboard native OpenGL
+source rendering. Windows receipt `.artifacts/evidence/native_core/qt_context/20261203_windows/probe.json`; 29 affected
+unit controls pass, independent source audit clear. This does not remove the remaining PyOpenGL wheel consumers or
+establish a new frozen product's contents.
 
 The maintained Windows hidden native-host check also passes both OpenGL and Vulkan with the accepted Windows
 module (`.artifacts/evidence/native_core/n2_2/20261203_20261203_windows_bootstrap/summary.json`). Vulkan validation
@@ -685,11 +735,11 @@ product or closes the existing physical-desktop/device-loss gate.
 
 ## Immutable package deployment boundary (3 Dec 2026)
 
-The first frozen Screensaver run `47107542618` compiled successfully on Python 3.14.10/Nuitka 4.2, then failed
-the required packaged native probe with `no Linux extension in .../rendering/native`. No product archive was
-published. The native payload had been copied immediately before this probe; the two loader refusal sites use
-the same text, so the retained receipt does not distinguish candidate-suffix discovery from a missing default
-import spec. Preserve this evidence limit. Receipt: `.artifacts/evidence/build/linux_product_native/20261203_screensaver_47107542618/`.
+The first frozen Screensaver run `47107542618` compiled successfully on Python 3.14.10/Nuitka 4.2, then failed the
+required packaged native probe with `no Linux extension in .../rendering/native`. No product archive was published. The
+native payload had been copied immediately before this probe; the two loader refusal sites use the same text, so the
+retained receipt does not distinguish candidate-suffix discovery from a missing default import spec. Preserve this
+evidence limit. Receipt: `.artifacts/evidence/build/linux_product_native/20261203_screensaver_47107542618/`.
 
 Candidate correction: use the existing explicit `ExtensionFileLoader` path for the unique packaged Linux
 candidate too, rather than depending on a frozen importer's default spec. Admit the canonical stable-ABI filename
@@ -830,16 +880,16 @@ pixels which the rectangular border strips then classified as fill. The shader n
 radius and stroke width to classify that curved ring for solid top corners, segmented corners and the solid
 Bar Fill under-composition. Authored radii, bar dimensions and musical response are unchanged.
 
-The maintained `tools/spectrum_corner_probe.py` passed paired old-source/changed-source Vulkan checks on Windows
-and Debian WSL. Radius 2 with fractional height, radius 4 and segmented corners reproduced the missing stroke
-before the correction and contained the stroke after it; straight-edge, fill and exterior controls passed in
-both takes. The radius-zero control was byte-identical across each pair. The probe records reflected native
-uniforms and identical input record hashes, rather than guessing effective geometry from requested settings.
-Receipts: `.artifacts/evidence/visualizers/spectrum/corners/20261203_{windows_old,windows_fixed,linux_r6_defect,linux_r6_fixed}/`.
+The maintained `tools/spectrum_corner_probe.py` passed paired old-source/changed-source Vulkan checks on Windows and
+Debian WSL. Radius 2 with fractional height, radius 4 and segmented corners reproduced the missing stroke before the
+correction and contained the stroke after it; straight-edge, fill and exterior controls passed in both takes. The
+radius-zero control was byte-identical across each pair. The probe records reflected native uniforms and identical input
+record hashes, rather than guessing effective geometry from requested settings. Receipts:
+`.artifacts/evidence/visualizers/spectrum/corners/20261203_{windows_old,windows_fixed,linux_r6_defect,linux_r6_fixed}/`.
 The regenerated production QSB matches the proven Windows candidate SHA-256
-`46a988216bfa2f4d9ff5c7d6c2fce159a104aba447c210aa9540a55914a0890f`.
-The earlier incorrectly calibrated probe take is retained as invalid evidence. No durable reference was replaced;
-these selected pixels do not establish full visual parity or a performance improvement.
+`46a988216bfa2f4d9ff5c7d6c2fce159a104aba447c210aa9540a55914a0890f`. The earlier incorrectly calibrated probe take is
+retained as invalid evidence. No durable reference was replaced; these selected pixels do not establish full visual
+parity or a performance improvement.
 
 ## Selected heavy-mode capture boundary (3 Dec)
 

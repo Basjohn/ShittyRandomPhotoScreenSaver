@@ -12,6 +12,31 @@ from PySide6.QtCore import QCoreApplication, QThread
 from PySide6.QtGui import QGuiApplication, QOffscreenSurface, QOpenGLContext, QSurfaceFormat
 
 
+_DRAIN_LIMIT = 8   # GL keeps one flag per error kind; this many reads empties any queue
+
+
+class GLFrameError(RuntimeError):
+    """GL error flags found after a frame's work."""
+
+
+def pending_gl_errors(gl) -> tuple[int, ...]:
+    """Drain and return the GL error flags currently set (empty when there are none)."""
+    errors: list[int] = []
+    for _ in range(_DRAIN_LIMIT):
+        error = int(gl.glGetError())
+        if error == int(gl.GL_NO_ERROR):
+            break
+        errors.append(error)
+    return tuple(errors)
+
+
+def raise_pending_gl_error(gl, label: str) -> None:
+    """Raise ``GLFrameError`` naming ``label`` if GL error flags are set after its work."""
+    errors = pending_gl_errors(gl)
+    if errors:
+        raise GLFrameError(f"{label}: GL error(s) " + ", ".join(f"0x{error:04X}" for error in errors))
+
+
 class OffscreenRenderTarget:
     def __init__(self, width: int, height: int, *, label="visualizer-lab"):
         from OpenGL import GL as gl
@@ -196,7 +221,6 @@ class OffscreenRenderTarget:
         self.make_current()
         gl.glBindFramebuffer(gl.GL_FRAMEBUFFER, self.fbo)
         pixels = gl.glReadPixels(0, 0, self.width, self.height, gl.GL_RGBA, gl.GL_UNSIGNED_BYTE)
-        from rendering.gl_error_policy import raise_pending_gl_error
         raise_pending_gl_error(gl, "offscreen capture")
         return np.ascontiguousarray(np.frombuffer(bytes(pixels), dtype=np.uint8)
                                     .reshape(self.height, self.width, 4)[::-1])

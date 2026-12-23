@@ -110,7 +110,7 @@ class LightAdapter(WaveformStudioAdapter):
 def studio(qt_app, tmp_path):
     from PySide6.QtWidgets import QDialog, QVBoxLayout
     from core.settings.settings_manager import SettingsManager
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
+    from tools.gl_error_policy import disable_per_call_gl_error_checking
     from ui.studio.controller import StudioController
     from ui.studio.settings_link import open_mode_studio
     from ui.studio.surface import HiddenStudioSurface
@@ -572,7 +572,7 @@ def test_preset_tiles_are_drawn_by_the_production_renderer_and_differ(qt_app, tm
     import io
     import numpy as np
     from PIL import Image
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
+    from tools.gl_error_policy import disable_per_call_gl_error_checking
     from core.settings.visualizer_presets import resolve_visualizer_activation_payload
     from ui.studio.controller import StudioController
     from ui.studio.surface import HiddenStudioSurface

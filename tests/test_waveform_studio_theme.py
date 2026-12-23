@@ -155,7 +155,7 @@ class _Presence:
 def test_trace_cards_and_the_transport_readout_wear_the_well(qt_app):
     """The shell binds the trace cards, the transport bar and its time readout to the well roles (hidden render)."""
     from PySide6.QtGui import QColor
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
+    from tools.gl_error_policy import disable_per_call_gl_error_checking
     from ui.settings_theme_io import load_settings_theme_file
     from ui.studio.controller import StudioController
     from ui.studio.registry import create_adapter

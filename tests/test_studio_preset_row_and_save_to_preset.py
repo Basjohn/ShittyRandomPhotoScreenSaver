@@ -130,7 +130,7 @@ def _quiet_adapter():
 @pytest.fixture
 def offscreen_launch(monkeypatch):
     """The launcher's own click path, with the Studio on the hidden offscreen surface (never a window)."""
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
+    from tools.gl_error_policy import disable_per_call_gl_error_checking
     from ui.studio import settings_link
     from ui.studio.surface import HiddenStudioSurface
     disable_per_call_gl_error_checking()
