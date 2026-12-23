@@ -135,7 +135,8 @@ build selection; current host and composite proof lives here.
     ticket latch (published by compare-and-set, then a queued frame request to the item); cancellation; outputs released
     by the job thread once Qt's frames that sampled them completed (`surfaces.*`' window retire list, stamped with frame
     edges); teardown abandoning the job in flight. ABI 88: pipelines compile on up to three prime threads beside it,
-    each with a QRhi and queue of its own on which nothing is submitted (D9, "point 2 (b)", its order). A scripted
+    each with a QRhi and queue of its own on which nothing is submitted (D9, "point 2 (b)", its order). A card with one
+    graphics queue gets them on another family's queues, without the job thread (uploads stay in the frame). A scripted
     backend runs all of it GPU-free (`job_service_self_test`).
   - `pipeline_cache.*` (N3.6): the core's own pipeline cache file,
     `<CacheLocation>/qtpipelinecache-<abi>/srpss_core_<backend>` beside Qt Quick's `qqpc_<backend>` (pipelines built on

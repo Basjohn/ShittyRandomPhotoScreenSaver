@@ -1195,9 +1195,10 @@ reads.
 # drawn exactly; job frames equal in-frame frames; the hand-over keeps the previous photo while frames go on; the render
 # thread's record time per image change both ways; a superseded image cancelled; nothing at rest; the lost edge; the job
 # thread's probe and its QRhi on the device's job queue; job latencies), lifetime (host closed with upload jobs in
-# flight: nothing left); Vulkan validated
+# flight: nothing left), one_queue (by name; Vulkan: the card shown as one with a single graphics queue: its pipelines
+# compile on another family's queues, its uploads stay in the frame); Vulkan validated
 python native/core/python/job_service_check.py --module-dir release/native_module --require-validation --layer-path <layer dir>
-    [--apis opengl vulkan] [--rounds swap lifetime] [--photos A.jpg B.jpg ...] [--label n38_job_service]
+    [--apis opengl vulkan] [--rounds swap lifetime | one_queue] [--photos A.jpg B.jpg ...] [--label n38_job_service]
 # Step 6 rung 1 (first pipeline creates off the render thread): whether the driver carries a compile across QRhis of
 # one device (no window, no validation; the probe's own device and two QRhis, the job queue's and queue 0's): Neon
 # Lake's basin surface and marks with glow, RGBA8 and RGBA16F x4, every SPIR-V salted so no cache has seen it; each

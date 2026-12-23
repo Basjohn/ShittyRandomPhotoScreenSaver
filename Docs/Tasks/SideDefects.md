@@ -119,12 +119,10 @@ fail on main (five from 22 Dec, two from 23 Dec). What is closed leaves this pag
       (`raw_audio_scale.ANALYSIS_SAMPLE_RATE`). A cure changes reactivity, so nothing is touched without the operator.
       Owner: the lead, with SMP step 4, which measures it ([what was
       found](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#5-the-ring-for-the-visualizers)).
-- [ ] **Cards with one graphics queue compile every shader in the frame (found 23 Dec, reading; not seen on such a
-      card).** The core's job service needs a second queue of Qt's graphics family. NVIDIA offers 16; AMD's and Intel's
-      drivers usually offer one, so there a first start of a heavy mode freezes the window for each compile. Compiling
-      needs no queue of its own (nothing is submitted), only the uploads do. Cure: the prime threads without the upload
-      thread on such a card, with a harness switch that shows this PC's card as one. Owner: the lead, right after ABI 88
-      ([R-312](../Historical_Bugs/R-312_A_Layout_Load_During_A_Heavy_Compile_Froze_Or_Ended_The_Saver.md)).
+- [ ] **No AMD or Intel card has run the background compiles (23 Dec).** ABI 88 compiles there on the card's separate
+      compute or transfer queues, seen only with this PC's card shown as such a one (`job_service_check.py --rounds
+      one_queue`, a live first start). A chip with one queue in all (some old Intel ones) still compiles in the frame.
+      Owner: the lead, with [shaders that prepare themselves](QoL.md), whose separate process covers those chips too.
 - [ ] **Qt Quick's own shader file is still written whole at each close (23 Dec).** `qqpc_vulkan`, capped at 64 MB since
       ABI 88; the core's own files are written only when something new was compiled. Owner: with [shaders that prepare
       themselves](QoL.md).

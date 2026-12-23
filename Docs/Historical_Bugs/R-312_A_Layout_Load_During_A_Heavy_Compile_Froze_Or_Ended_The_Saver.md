@@ -41,6 +41,8 @@ built Diagnostic a layout load ended it on a warm start too.
   (`keepWindowDevice`, at most eight; hidden hosts too). A lost one is destroyed as before.
 - Compiles run on up to three prime threads, each with its own QRhi, queue and cache file. Uploads never wait for them;
   the next window takes a running compile over and never starts it a second time.
+- A card with one graphics queue (most AMD and Intel cards) compiles on its separate compute or transfer queues, with
+  its uploads in the frame as before.
 - The wait for a compile counts only time in which nothing compiles.
 - The core's shader files are written when a window closes and only when something new was compiled, 32 MB each at most
   (one had reached 166 MB in under 20 hours of source runs).
@@ -61,8 +63,11 @@ into the run (`.artifacts/evidence/display/d1_run/20261223_layout_freeze_*`):
 
 The process's memory peaks at about 2.5 GB while two such compiles run and falls to about 1.8 GB after.
 
+This PC's card shown to the core as one with a single graphics queue (a harness switch): first picture after about 40 s,
+the longest frame 0.5 s, a layout load during the compile 0.45 s.
+
 ## Open
 
-Cards whose driver offers one graphics queue have no job service and still compile in the frame
-([side defects](../Tasks/SideDefects.md)). The first start itself gets shorter with Concrete Rain's 6e (the two shaders
-split) and with [shaders that prepare themselves](../Tasks/QoL.md).
+No AMD or Intel card has been seen running this. A chip with one queue in all (some old Intel ones) still compiles in
+the frame ([side defects](../Tasks/SideDefects.md)). The first start itself gets shorter with Concrete Rain's 6e (the
+two shaders split) and with [shaders that prepare themselves](../Tasks/QoL.md).

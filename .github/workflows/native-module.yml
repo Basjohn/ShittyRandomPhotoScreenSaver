@@ -181,6 +181,16 @@ jobs:
             --out remote_build_manifest.json
           if ($LASTEXITCODE -ne 0) { throw 'Build manifest failed' }
 
+      # GPU-free: the staged module's own threads (the job service's latch, cancellation, prime threads and teardown) and
+      # its shader cache file. The one test left out draws through the test suite's Qt app.
+      - name: Test the job service and the shader cache
+        if: env.NATIVE_KEY == 'native_module'
+        run: |
+          .venv\Scripts\python.exe -m pytest -q --noconftest -p no:cacheprovider -p no:pytest-qt `
+            tests/test_native_core_jobs.py tests/test_native_core_pipeline_cache.py `
+            --deselect tests/test_native_core_jobs.py::test_the_lost_texture_listener_goes_with_the_owners_retire
+          if ($LASTEXITCODE -ne 0) { throw 'The module failed its job service or shader cache tests' }
+
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: srpss-${{ steps.target.outputs.key }}

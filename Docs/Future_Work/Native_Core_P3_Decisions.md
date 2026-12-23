@@ -807,12 +807,13 @@ prime-after-readback fix (N0.7 build round 4); the A excuse goes with the next Q
 **As built (N3.8, 14 Nov 2026; the service's shape, written before its code, `native/core/src/job_service.h`).** The
 first job is a photo's upload and its GPU mips into one of N4.a's core-owned textures (D13 point 4).
 1. *One job service per device.* The module's Vulkan device asks for two queues of Qt's graphics family when the family
-   has them (index 0 Qt's, index 1 the job's, priority 1.0 and 0.5, N0.6's layout); a family with one queue gets no
-   service, and every job runs in its in-frame form (D6 point 5). The service object exists from the device's creation;
-   its thread and its QRhi (on our `VkDevice`, the job queue, its own allocator: facts C1) are created at the first job,
-   so a device that never uploads a photo holds neither. One `QThread` without an event loop, parked on a
-   `QWaitCondition`: no polling, no timer, every return from the wait counted. A job QRhi that cannot be created fails
-   the service closed: every job then runs in its in-frame form.
+   has them (index 0 Qt's, index 1 the job's, priority 1.0 and 0.5, N0.6's layout); a family with one queue gets no job
+   thread, and every upload runs in its in-frame form (D6 point 5); since ABI 88 its pipelines still compile off the
+   frame (point 2 (b), 3). The service object exists from the device's creation; its thread and its QRhi (on our
+   `VkDevice`, the job queue, its own allocator: facts C1) are created at the first job, so a device that never uploads
+   a photo holds neither. One `QThread` without an event loop, parked on a `QWaitCondition`: no polling, no timer, every
+   return from the wait counted. A job QRhi that cannot be created fails the service closed: every job then runs in its
+   in-frame form.
 2. *Jobs own every input.* An upload job holds the image's pixels (N4.a's `TextureImage`, shared and immutable), its
    size and whether it has mips; it reads nothing of a live frame, of the item or of Qt's QRhi. It creates its output in
    the job QRhi, one new texture per image (never a slot a frame may be reading, so no queue writes what another reads),
@@ -891,7 +892,11 @@ own cache carries a compile across two QRhis of one device (3.8 s cold on the jo
    queue of Qt's family (nothing is submitted there) and its own cache file (`srpss_core_vulkan`, `_2`, `_3`; the job
    thread's `_jobs`, 32 MB each at most). No upload waits for a compile. A unit whose shaders another thread compiles
    now waits for that end and is never compiled twice at once. When no prime thread can be set up, the job thread
-   compiles as before.
+   compiles as before. A device whose graphics family has one queue (most AMD and Intel cards) gets the prime threads
+   without a job thread: their QRhis sit on queues of the first other family that computes, else of the first that only
+   transfers (`prime_queue_family`, `prime_queues`), and uploads stay in the frame. Only a device with one queue in all
+   still compiles in the frame. `stage_control("device_with_one_graphics_queue", True)` shows a harness this machine's
+   card as such a device.
 4. *Liveness.* A source's prime edges (each take and each end) are preparation progress, and a unit of it not ended
    yet (queued or priming, so also one waiting behind another display's cold compile) keeps the activation's deadline
    and the prepared reveal's bound alive (`renderer_preparation_running`), within the deadline's extensions.
@@ -915,7 +920,7 @@ own cache carries a compile across two QRhis of one device (3.8 s cold on the jo
      layer: 0 errors, 0 warnings, its units primed with 0 fallbacks).
    - `--viz` writes each activation's warm-up at its first drawn frame (`[VISUALIZER][NATIVE] Warm-up of`: units,
      creates, the longest, the primed, their compile time, the waits, fallbacks and skipped).
-OpenGL is unchanged (its program binary cache, R-180), and so is a device whose family has one queue (no service).
+OpenGL is unchanged (its program binary cache, R-180), and so is a device with one queue in all (no service).
 
 ## D10. The Vulkan rehearsal path and the flip gate (decided 12 Nov 2026)
 
