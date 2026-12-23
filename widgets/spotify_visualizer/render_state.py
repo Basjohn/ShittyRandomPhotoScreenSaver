@@ -773,6 +773,7 @@ class ExtrudedBubbleFrame:
     particle_travel: float = 0.0
     microbubble_travel: float = 0.0
     lanterns: tuple[float, ...] = ()  # Abyssal Lanterns' clock (``core.abyssal_lanterns``); empty while they are off
+    ice: tuple[float, ...] = ()       # the ice's clock (``core.extruded_ice``); empty while it is off
     surface: tuple[float, ...] = ()   # over the sunlit shelf: the surface's own travel, its swells' height, its glints; else empty
 
     def __post_init__(self) -> None:
@@ -812,6 +813,11 @@ class ExtrudedBubbleFrame:
             object.__setattr__(self, "lanterns", _float_tuple(self.lanterns, name="abyssal lanterns"))
             if len(self.lanterns) != NUMBERS:
                 raise ValueError(f"Abyssal Lanterns' clock is {NUMBERS} numbers")
+        if self.ice:
+            from core.extruded_ice import NUMBERS
+            object.__setattr__(self, "ice", _float_tuple(self.ice, name="extruded bubble ice"))
+            if len(self.ice) != NUMBERS:
+                raise ValueError(f"the ice's clock is {NUMBERS} numbers")
         if self.surface:
             object.__setattr__(self, "surface", _float_tuple(self.surface, name="extruded bubble surface"))
             if len(self.surface) != 3:

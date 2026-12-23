@@ -68,6 +68,9 @@ EDGED = (*CLEAR, "near", "near_clusters")
 #: The programs that take Abyssal Lanterns' light (``extruded_bubble_lanterns``), each from packs of its own
 #: (``eb_<program>[_clear]_lanterns``): a scene without them runs the packs it always ran.
 LANTERN_LIT = (*EDGED, "specks")
+#: The clear glass that takes frost (``extruded_bubble_frost``), from packs of its own (``eb_<program>_clear_frost``): frosted
+#: glass is always clear glass, so there is one look of it.
+FROSTED = ("shells", "clusters")
 #: The Kelp Habitat's draws (``extruded_bubble_habitat``), in the order they are drawn. They are the core's alone (no
 #: Python program draws them), and their three packs share one block's members under this one name, so the record holds
 #: each member once.
@@ -340,14 +343,18 @@ _ITEM_ONLY = "\n    srpssItemOnly(u_scene_item.zw, u_target_px);\n"
 
 
 def _with_placement_members(text: str) -> str:
-    """The text with ``PLACEMENT_MEMBERS`` its program's own block lacks at the block's end (each stage declares it
-    alike; the fullscreen family's block already holds ``u_target_px``)."""
+    """The text with ``PLACEMENT_MEMBERS`` (the fullscreen family's block already holds ``u_target_px``)."""
+    return _with_members(text, PLACEMENT_MEMBERS)
+
+
+def _with_members(text: str, members: tuple[str, ...]) -> str:
+    """The text with those of ``members`` its program's own block lacks at the block's end (each stage declares it alike)."""
     if len(_OWN_BLOCK.findall(text)) != 1:
         raise ValueError("a placed program's stage declares its own Eb block once")
 
     def appended(m: re.Match) -> str:
         held = set(_BLOCK_MEMBER.findall(m.group(2)))
-        missing = [member for member in PLACEMENT_MEMBERS if _BLOCK_MEMBER.findall(member)[0] not in held]
+        missing = [member for member in members if _BLOCK_MEMBER.findall(member)[0] not in held]
         return m.group(1) + m.group(2).rstrip() + "\n" + "".join(f"    {member}\n" for member in missing) + m.group(3)
 
     return _OWN_BLOCK.sub(appended, text)
@@ -417,6 +424,8 @@ def shader_files() -> dict[str, str]:
               for program, _name, vertex, fragment in texts if program in CLEAR]
     texts += [(program, f"{name}_ledge", vertex, fragment.replace(_VERSION, _VERSION + "#define EB_LEDGE\n", 1))
               for program, name, vertex, fragment in texts if program in LEDGE and name == f"{program}_clear"]
+    texts += [(program, f"{name}_frost", *_frosted(vertex, fragment))
+              for program, name, vertex, fragment in texts if program in FROSTED and name == f"{program}_clear"]
     texts += [(program, f"{name}_lanterns", *_lantern_lit(program, vertex, fragment))
               for program, name, vertex, fragment in texts if program in LANTERN_LIT]
     for program, name, vertex, fragment in texts:
@@ -447,6 +456,7 @@ def shader_files() -> dict[str, str]:
     files.update(_shelf_files())
     files.update(_motion_files())
     files.update(_lantern_files())
+    files.update(_ice_files())
     from rendering.native.extruded_bubble_upscale import shader_files as upscale_files
 
     files.update(upscale_files())       # the whole-scene upscale's lift (native only)
@@ -460,6 +470,20 @@ def _lantern_lit(program: str, vertex: str, fragment: str) -> tuple[str, str]:
         return lanterns.lit_specks_vertex(vertex), fragment
     cluster = "clusters" in program
     return lanterns.lit_glass_vertex(vertex, cluster), lanterns.lit_glass_fragment(fragment, cluster)
+
+
+def _frosted(vertex: str, fragment: str) -> tuple[str, str]:
+    from rendering.gl_programs.extruded_bubble_frost import FROST_MEMBERS, frosted_glass, frosted_vertex
+
+    fragment = frosted_glass(_with_members(fragment, FROST_MEMBERS))
+    return _with_members(frosted_vertex(vertex), FROST_MEMBERS), fragment.replace(_VERSION, _VERSION + "#define EB_LEDGE\n", 1)
+
+
+def _ice_files() -> dict[str, str]:
+    """The ice's own packs (N6.8): the frost's map and its smaller copies."""
+    from rendering.gl_programs.extruded_bubble_frost import FROST_COMPUTE, FROST_COPY_COMPUTE
+
+    return {"eb_frost.comp": FROST_COMPUTE, "eb_frost_copies.comp": FROST_COPY_COMPUTE}
 
 
 def _lantern_files() -> dict[str, str]:

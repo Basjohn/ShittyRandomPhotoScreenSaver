@@ -265,7 +265,24 @@
           138,
           255
         ],
-        "extruded_bubble_lanterns_hold_colours": true
+        "extruded_bubble_lanterns_hold_colours": true,
+        "extruded_bubble_ice": false,
+        "extruded_bubble_frost": [
+          0.1,
+          0.6
+        ],
+        "extruded_bubble_freeze_direction": [
+          -40.0,
+          25.0
+        ],
+        "extruded_bubble_freeze_speed": 1.0,
+        "extruded_bubble_rime_sparkle": 1.0,
+        "extruded_bubble_rime_colour": [
+          214,
+          234,
+          255,
+          255
+        ]
       }
     }
   },

@@ -130,6 +130,31 @@ def lantern_fields() -> list[str]:
     return [*LANTERN_FIELDS, "lantern_glass", used_field("lantern_glass")]
 
 
+def ice_fields() -> list[str]:
+    """The record's fields the ice alone reads: the program without it reads none of them."""
+    from rendering.native.extruded_bubble_values import ICE_FIELDS
+
+    return list(ICE_FIELDS)
+
+
+def _frost(pack) -> tuple[list, list, tuple]:
+    """Shell frost (``rendering.gl_programs.extruded_bubble_frost``): its map and the map's smaller copies, worked out once,
+    and what the frosted glass reads them by."""
+    from rendering.gl_programs import extruded_bubble_frost as frost
+    from rendering.native.mode import ComputeBinding, ComputePass, PassSampler, StorageImage
+
+    finest, middle, far = frost.FROST_COPIES
+    entries = [ComputePass("frost_map", pack("eb_frost.comp"), over=finest[0], trigger="once",
+                           bindings=(ComputeBinding("uFrostCrystalsOut", finest[0], "image", "write"),
+                                     ComputeBinding("uFrostRimeOut", finest[1], "image", "write"))),
+               ComputePass("frost_copies", pack("eb_frost_copies.comp"), over=middle[0], trigger="once",
+                           bindings=tuple(ComputeBinding(name, image, "image", access) for name, image, access in (
+                               ("uCrystals", finest[0], "read"), ("uRime", finest[1], "read"), ("uCrystalsMid", middle[0], "write"),
+                               ("uRimeMid", middle[1], "write"), ("uCrystalsFar", far[0], "write"), ("uRimeFar", far[1], "write"))))]
+    return (entries, [StorageImage(name, size, frost.FROST_FORMAT) for name, size in frost.FROST_IMAGES.items()],
+            tuple(PassSampler(sampler, name, filter="linear", wrap="clamp") for name, (sampler, _at) in frost.FROST_SAMPLERS.items()))
+
+
 def _lanterns(pack, light, card: str, habitat: bool) -> tuple:
     """Abyssal Lanterns (``rendering.gl_programs.extruded_bubble_lanterns``): the entry that places every link from the
     clock, round the bubbles large enough to stand in their way; the two draws, what stands behind
@@ -317,6 +342,10 @@ def program(variant: tuple) -> dict:
         passes, buffers = passes + entries, buffers + kelp_buffers
     if lit:
         passes = passes + [entry]                            # after the ground it swims over
+    frosted: tuple = ()
+    if "frost" in flags:
+        entries, own_images, frosted = _frost(qsb)
+        passes, images = passes + entries, images + own_images
     for face in range(6):
         passes += [ModePass(f"probe_backdrop_f{face}", qsb(f"eb_{water}probe_backdrop.frag"),
                             "replace", target=PROBE,
@@ -368,14 +397,17 @@ def program(variant: tuple) -> dict:
 
     own = ("_clear" if clear else "") + glow                 # Atmosphere's bubbles, from their own packs
     ball = own if not clear or shelf is None else "_clear_ledge" + glow      # over the ledge round wherever they stand
+    shaped = own                                             # their vertex stage: the clear glass's, or with the frost's members
+    if frosted:
+        shaped = ball = "_clear_frost" + glow
 
     def transparent(name, geometry, samplers, look=own):
         return ModePass(name, qsb(f"eb_{name}{look}.frag"), "additive", target=GLASS, outputs=glass, depth_test="less",
                         samplers=samplers, geometry=geometry, sorted_pack=qsb(f"eb_{name}{look}_sorted.frag"),
                         shading_rate=rate(name))
 
-    passes += [transparent("shells", quads(f"shells{own}", instance_from="shells", storage=lit), seen, look=ball),
-               transparent("clusters", quads(f"clusters{own}", instance_from="clusters", storage=lit), seen, look=ball),
+    passes += [transparent("shells", quads(f"shells{shaped}", instance_from="shells", storage=lit), (*seen, *frosted), look=ball),
+               transparent("clusters", quads(f"clusters{shaped}", instance_from="clusters", storage=lit), (*seen, *frosted), look=ball),
                transparent("beads", PassGeometry(qsb(f"eb_beads{own}.vert"), topology="triangle_strip", vertices=4,
                                                  instances="bead_instances",
                                                  storage=(("EbMaterialDrift", DRIFT_OUT), ("EbWakes", "wakes"), *lit)),
@@ -440,7 +472,7 @@ def program(variant: tuple) -> dict:
     streams += lantern_streams
     # The window's first serial travels for the route's own checks (``DriftRecordProjector``); no pass reads it.
     return {"passes": passes, "targets": targets, "streams": streams, "buffers": buffers, "images": images,
-            "unread": ["drift_first_step"] + ([] if habitat else habitat_fields()) + ([] if lit else lantern_fields())
+            "unread": ["drift_first_step"] + ([] if habitat else habitat_fields()) + ([] if lit else lantern_fields()) + ([] if frosted else ice_fields())
             + (["near_layer"] if clear else []) + ([] if shelf is not None else [SURFACE_FIELD])}
 
 
@@ -453,14 +485,16 @@ def variant_of(snapshot: Any) -> tuple:
 
     parameters = snapshot.logical.mode_state.parameters
     from rendering.native.extruded_bubble_shelf import shelf_shadow
+    from rendering.native.extruded_bubble_values import glass_atmosphere, ice_parts
 
     base = (int(_scene_samples(parameters)), bool(parameter(parameters, "extruded_bubble_kelp")),
-            float(parameter(parameters, "extruded_bubble_atmosphere")) > 0.0)
+            glass_atmosphere(parameters) > 0.0)
     shelf = shelf_shadow(parameters)
     if shelf is not None:
         base = (*base, f"shelf:{shelf}")
     if bool(parameter(parameters, "extruded_bubble_lanterns")):
         base = (*base, "lanterns")
+    base = (*base, *ice_parts(parameters))
     # Box 2.3: the 3D Quality VRS toggle appends True only while on, so the full-rate variant is today's exactly (L).
     variant = (*base, True) if bool(parameters.get("scene3d_vrs", False)) else base
     # The whole-scene upscale (extruded_bubble_upscale) appends "upscale" only while on, and "fsr" after it while FSR

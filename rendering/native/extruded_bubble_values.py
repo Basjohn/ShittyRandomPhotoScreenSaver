@@ -57,6 +57,7 @@ STATE_MEMBERS: dict[str, frozenset] = {
 }
 #: Abyssal Lanterns' record fields (``core.abyssal_lanterns``): what of the frame is there, how loud each part is held,
 #: and each part's hits by age and strength, two vec4 a part.
+ICE_FIELDS = ("ice_now",)
 LANTERN_FIELDS = ("lantern_counts", "lantern_levels", *(f"lantern_ages_{i}" for i in range(6)),
                   *(f"lantern_hits_{i}" for i in range(6)))
 #: The programs whose block takes a pass of its own per draw (the native passes' names).
@@ -418,6 +419,45 @@ def lantern_look(parameters) -> dict[str, Any]:
             "lantern_front@lanterns_behind": 0.0, "lantern_front@lanterns_front": 1.0}
 
 
+def ice_parts(parameters) -> tuple[str, ...]:
+    """The parts of the ice this scene draws ("frost"): one at 0 is not in the program at all."""
+    if not bool(_own(parameters, "ice")):
+        return ()
+    return ("frost",) if max(float(v) for v in _own(parameters, "frost")) > 0.0 else ()
+
+
+def glass_atmosphere(parameters) -> float:
+    """Atmosphere as the bubbles have it: frosted glass is clear glass, whole."""
+    from rendering.gl_programs.extruded_bubble_shade_glsl import EB_CLEAR_WHOLE
+
+    own = float(_own(parameters, "atmosphere"))
+    return max(own, float(EB_CLEAR_WHOLE)) if "frost" in ice_parts(parameters) else own
+
+
+def ice_values(numbers: tuple) -> dict[str, tuple]:
+    """The record's ice fields from the frame's numbers (none while it is off: all zero)."""
+    from core.extruded_ice import NUMBERS
+
+    held = tuple(numbers) or (0.0,) * NUMBERS
+    if len(held) != NUMBERS:
+        raise ValueError(f"the ice's clock gives {NUMBERS} numbers, not {len(held)}")
+    return {"ice_now": (*held, 0.0)}
+
+
+#: How unlike one another the bubbles' frost is: at a middling level some are all but clear and some frozen all round.
+FROST_UNLIKE = 1.0
+
+
+def ice_look(parameters) -> dict[str, Any]:
+    """What the Settings decide of the ice (its programs' members, by name)."""
+    around, height = (math.radians(float(v)) for v in _own(parameters, "freeze_direction"))
+    colour = tuple((max(0.0, min(255.0, float(c))) / 255.0) ** 1.6 for c in list(_own(parameters, "rime_colour"))[:3])
+    return {"frost_share": (*(float(v) for v in _own(parameters, "frost")), FROST_UNLIKE, 0.0),
+            "frost_side": (math.sin(around) * math.cos(height), math.cos(around) * math.cos(height), math.sin(height),
+                           float(_own(parameters, "rime_sparkle"))),
+            "frost_colour": (*colour, 0.0)}
+
+
 def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]], dict[str, Any], dict[str, bytes]]:
     """The frame's state members by program, its counts (the draws' instances, the near layer's gate, each drift
     family's capacity, output offset, carry and groups) and its instance streams' float32 rows (each truncated to its
@@ -516,7 +556,7 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
         "speck_count": int(specks), "bead_instances": int(beads + snow + wake_count * fizz_per),
         "trail_instances": int(wake_count) if scene["trails"] > 0.0 else 0,
         "near_layer": 1 if shell_count or cluster_count else 0, "kelp_layout": kelp_layout(parameters),
-        **lantern_values(state.lanterns, len(rows["lantern_glass"])), **surface_fields(parameters, state)}
+        **lantern_values(state.lanterns, len(rows["lantern_glass"])), **ice_values(state.ice), **surface_fields(parameters, state)}
     by_name = {family.family: family for family in families}
     from widgets.spotify_visualizer.extruded_bubble_drift_log import FAMILIES
 
@@ -630,7 +670,7 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
     for program in _GLASS:
         put(program, {**view, **eb._glass(knobs, program in ("near", "near_clusters")), "uNearCoc": near_coc,
                       "uNearMax": near_max,
-                      "uAtmosphere": float(_own(parameters, "atmosphere")), "uOpenSun": float(shelf)})
+                      "uAtmosphere": glass_atmosphere(parameters), "uOpenSun": float(shelf)})
     put("trails", {**view, "uFocus": float(knobs.get("focus", 4.2)), "uAperture": float(knobs.get("aperture", 3.0)),
                    "uNearCoc": near_coc, "uNearMax": near_max})
     spread = float(parameter(parameters, "extruded_bubble_particle_spread"))
@@ -702,8 +742,10 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
         out.update(kelp_layout_values(parameters), **kelp_counts(parameters), **shelf_values(parameters))
     if bool(_own(parameters, "lanterns")):
         out.update(lantern_look(parameters))
+    if ice_parts(parameters):
+        out.update(ice_look(parameters))
     # Bubbles with Atmosphere soften by themselves: their program has no near layer to fill.
-    clear = float(_own(parameters, "atmosphere")) > 0.0
+    clear = glass_atmosphere(parameters) > 0.0
     for program in values:
         if clear and program in SAME_STATE:
             continue
@@ -718,7 +760,7 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
     gather = near_max * EB_LENS_FADE[1]
     tap_area = math.pi * gather * gather / DEFOCUS_TAPS
     out.update({"u_bloom_strength": float(eb._BLOOM), "u_hdr_exposure": 1.0,
-                PROBE_DEEPEST: probe_deepest(probe_levels, float(_own(parameters, "atmosphere")))})
+                PROBE_DEEPEST: probe_deepest(probe_levels, glass_atmosphere(parameters))})
     if not clear:
         out.update({"u_defocus_radius": float(gather), "u_defocus_highlight": _HIGHLIGHT,
                     "u_defocus_level": max(int(math.floor(math.log2(max(math.sqrt(tap_area), 1.0)))), 0)})

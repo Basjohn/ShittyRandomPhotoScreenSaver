@@ -88,7 +88,17 @@
         "extruded_bubble_extra_calm": 1.0,
         "extruded_bubble_floor": 0.0,
         "extruded_bubble_focus": 0.5,
+        "extruded_bubble_freeze_direction": [
+          -40.0,
+          25.0
+        ],
+        "extruded_bubble_freeze_speed": 1.0,
+        "extruded_bubble_frost": [
+          0.1,
+          0.6
+        ],
         "extruded_bubble_haze": 0.25,
+        "extruded_bubble_ice": false,
         "extruded_bubble_idle": 0.5,
         "extruded_bubble_input_gain": 1.0,
         "extruded_bubble_iridescence": 0.3,
@@ -217,6 +227,13 @@
         ],
         "extruded_bubble_rays_enabled": true,
         "extruded_bubble_rim_glow": 1.0,
+        "extruded_bubble_rime_colour": [
+          214,
+          234,
+          255,
+          255
+        ],
+        "extruded_bubble_rime_sparkle": 1.0,
         "extruded_bubble_sensitivity": 0.4,
         "extruded_bubble_shelf_caustic_size": 1.0,
         "extruded_bubble_shelf_caustics": 0.7,

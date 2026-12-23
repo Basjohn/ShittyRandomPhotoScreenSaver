@@ -1940,6 +1940,7 @@ _EB_BEAM_EMISSION = ("extruded_bubble_emission_geometry", "BEAM")   # greyed und
 _EB_AUTO_ROTATE = ("extruded_bubble_auto_rotate", True)
 _EB_KELP = ("extruded_bubble_kelp", True)
 _EB_LANTERNS = ("extruded_bubble_lanterns", True)
+_EB_ICE = ("extruded_bubble_ice", True)
 # The Shelf is a sunlit ground: under a Deep Light the habitat keeps its valley, whatever Ground holds. What only the valley
 # has is the Studio's to show then too (``extruded_bubble_adapter._extra_conditions``: an either-or, which ``when`` has not).
 _EB_SHELF = (_EB_KELP, _EB_SURFACE, ("extruded_bubble_kelp_ground", "Shelf"))
@@ -1957,6 +1958,7 @@ _EXTRUDED_BUBBLE = ModeSettings(
         Bucket("camera", "Camera", "Turn the view slowly on its own after a while without camera input.", advanced=True),
         Bucket("habitat", "Kelp Habitat", "Rock slopes with rooted kelp on the seabed, and how the current moves it."),
         Bucket("lanterns", "Abyssal Lanterns", "Chains of glowing lanterns that swim among the bubbles and light the glass near them."),
+        Bucket("ice", "Ice", "Frost that creeps over the bubbles with the music."),
         Bucket("water", "Water", "The water's colours, haze and veils of light.", advanced=True),
         Bucket("glass", "Glass", "How the bubbles' glass looks: clarity, rim glow, iridescence.", advanced=True),
         Bucket("particles", "Particles", "Specks, dust and their glow, quiet to loud.", advanced=True),
@@ -2239,6 +2241,18 @@ _EXTRUDED_BUBBLE = ModeSettings(
                tooltip='Choose the colour of the chains that snares run down.'),
         Toggle("extruded_bubble_lanterns_hold_colours", "", "Hold Colours", bucket="lanterns", when=_EB_LANTERNS,
                tooltip='Keep each chain in its own colour. Off, the three colours slowly wander from chain to chain.'),
+        Toggle("extruded_bubble_ice", "", "Ice", bucket="ice", needs=Needs(VULKAN, off=False),
+               tooltip='Let the water freeze: rime grows over the bubbles while the music is loud and draws back in quiet.'),
+        Range("extruded_bubble_frost", "Frost:", 0.0, 1.0, bucket="ice", when=_EB_ICE,
+              tooltip='Set how much of the bubbles is frozen: the lower handle in quiet passages, the upper one in loud ones. No two bubbles freeze alike. Both at 0 leave the glass bare.'),
+        Direction("extruded_bubble_freeze_direction", "Freeze Direction:", 0.0, 90.0, "Facing You", bucket="ice", when=_EB_ICE,
+                  tooltip='Set the side of the bubbles the frost grows from. The middle of the dial is the side that faces the home view.'),
+        Slider("extruded_bubble_freeze_speed", "Freeze Speed:", 0.2, 4.0, bucket="ice", suffix="x", when=_EB_ICE,
+               tooltip='Set how fast the frost creeps over the glass and draws back. Every drum hit gives it a small push.'),
+        Slider("extruded_bubble_rime_sparkle", "Rime Sparkle:", 0.0, 2.0, bucket="ice", suffix="x", when=_EB_ICE,
+               tooltip='Set how brightly single grains in the frost catch the light. High notes wake more of them. 0 leaves the frost still.'),
+        Colour("extruded_bubble_rime_colour", "Rime Colour:", "Rime Colour", bucket="ice", alpha=False, when=_EB_ICE,
+               tooltip='Choose the colour of the frost in white light.'),
         # The live view pose (set by orbiting, scrolling and panning inside the card, not from the body).
         Slider("extruded_bubble_turn", "", -1.0, 1.0, bucket=""),
         Slider("extruded_bubble_tilt", "", -0.5, 0.5, bucket=""),

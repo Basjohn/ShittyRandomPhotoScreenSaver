@@ -414,14 +414,14 @@ class DriftStream:
 #
 # Version 2: the camera's pose moved here from the settings. Version 3 (N6.2): the Kelp Habitat's members and its layout
 # key. Version 4 (N4.m): Abyssal Lanterns' clock. Version 5 (N4.h): what the music does to the sunlit shelf's surface.
-# A change to the fields or the layout is a new version.
+# Version 6 (N6.8): what the music does to the ice. A change to the fields or the layout is a new version.
 
 from core.visualizer_engine.native_schema import (  # noqa: E402
     NativeLayout, NativeSchema, native_schema_id, validate_record_head)
 from core.visualizer_engine.packet_abi import MODE_CODES  # noqa: E402
 
 MODE_ID = "extruded_bubble"
-VERSION = 5
+VERSION = 6
 SCHEMA_ID = native_schema_id(MODE_CODES[MODE_ID], VERSION)
 #: The most an int member's u32 field holds (the core fills an int only under a range rule within int32).
 INT_LIMIT = 2147483647
@@ -466,9 +466,9 @@ def _member_entries() -> tuple[tuple[str, str, int], ...]:
 def _scene_fields() -> tuple[str, ...]:
     """The vec4 fields one kind of scene alone reads."""
     from rendering.native.extruded_bubble_shelf import SURFACE_FIELD
-    from rendering.native.extruded_bubble_values import LANTERN_FIELDS
+    from rendering.native.extruded_bubble_values import ICE_FIELDS, LANTERN_FIELDS
 
-    return (*LANTERN_FIELDS, SURFACE_FIELD)
+    return (*LANTERN_FIELDS, SURFACE_FIELD, *ICE_FIELDS)
 
 
 MEMBER_ENTRIES = _member_entries()

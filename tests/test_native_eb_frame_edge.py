@@ -40,7 +40,8 @@ def test_the_light_is_drawn_once_after_the_capture_and_every_glass_pass_reads_it
 def test_the_packs_that_trace_glass_read_it_and_no_other():
     files = shaders.shader_files()
     readers = {name for name, text in files.items() if "#define EB_FRAME_EDGE\n" in text}
-    expected = {f"eb_{p}{look}{kind}.frag" for p in shaders.CLEAR for look in ("", "_clear", "_lanterns", "_clear_lanterns") for kind in ("", "_sorted")}
+    looks = {p: ("", "_clear", *(["_clear_ledge"] if p in shaders.LEDGE else []), *(["_clear_frost"] if p in shaders.FROSTED else [])) for p in shaders.CLEAR}
+    expected = {f"eb_{p}{look}{lit}{kind}.frag" for p in shaders.CLEAR for look in looks[p] for lit in ("", "_lanterns") for kind in ("", "_sorted")}
     assert readers == expected | {f"eb_{p}{lit}.frag" for p in ("near", "near_clusters") for lit in ("", "_lanterns")}
 
 
