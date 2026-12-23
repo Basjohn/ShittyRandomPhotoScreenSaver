@@ -141,8 +141,8 @@ def test_every_control_names_code_that_is_there_and_a_test_that_exists():
     assert len(controls.problems(broken)) == 3                              # both, and the name used twice
 
 
-#: The systems' own headers. Every other one is a library's and stays in the folder of its codec.
-SYSTEM_HEADERS = {"windows.h", "fcntl.h", "sys/stat.h", "unistd.h", "dlfcn.h", "Python.h"}
+#: The systems' and the compilers' own headers. Every other one is a library's and stays in the folder of its codec.
+SYSTEM_HEADERS = {"windows.h", "fcntl.h", "sys/stat.h", "unistd.h", "dlfcn.h", "Python.h", "emmintrin.h"}
 LIBRARY_HEADERS = {"flac": "FLAC/", "mp3": "minimp3", "opus": "opus", "vorbis": "vorbis/", "wavpack": "wavpack"}
 
 

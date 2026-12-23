@@ -130,8 +130,8 @@ void Resampler::feed(const double *frames, int64_t count) { append(frames, count
 
 void Resampler::finish()
 {
-    end_ = held_;
-    append(nullptr, filter_->taps / 2); // there is always room for it, so nothing moves and end_ stays right
+    append(nullptr, filter_->taps / 2);
+    end_ = held_ - filter_->taps / 2; // only now: making room moves everything
 }
 
 int64_t Resampler::ready(int64_t more, bool last) const
