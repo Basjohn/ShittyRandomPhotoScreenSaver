@@ -80,11 +80,13 @@ Guided Setup follow-ups and a theme catalogue release question.
   width a tab fixes.
 - [ ] **Alignment and wasted space in Settings** (operator, 23 Dec: "should also check for alignment issues and wasted
   space (where two related settings could sit side by side instead of making the boxes even longer)"; together with the
-  Studio leftovers below). First a list with a crop each and the proposed pairs, then the building. Left over: a column
-  is not re-measured when a spin box's range or suffix changes without a style pass; popup list widths and the
-  onboarding pages were not judged; the Font combo follows the rule as written (as wide as its longest family name).
-  From the Visual Auditor (23 Dec):
-  - [ ] Widgets → Setup: the dots of Widget Modules are white, grey or empty and nothing says what grey means.
+  Studio leftovers below). **The list is written ([Settings_Alignment.md](Settings_Alignment.md), 23 Dec): what is out
+  of line by cause, the proposed pairs, the ten best, what each page saves. Next: the lead picks the pairs, then the
+  building.** Left over: a column is not re-measured when a spin box's range or suffix changes without a style pass; how
+  wide the lists open was not judged (the onboarding pages now were); the Font combo follows the rule as written (as
+  wide as its longest family name). From the Visual Auditor (23 Dec):
+  - [ ] Widgets → Setup: the dots of Widget Modules are white, grey or empty and nothing says what grey means. (Grey is
+    "on, with the pointer over it"; proposal in the list, section 8.)
   - [ ] The same page: Enable All starts 4 px left of the dots above it.
   - [ ] The theme list ends in a sliver of a cut-off row at its bottom edge.
 

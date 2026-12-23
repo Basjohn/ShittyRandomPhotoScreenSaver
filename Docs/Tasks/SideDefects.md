@@ -5,11 +5,11 @@
 ## Summary
 
 The temporary checklist of side defects: a lab check owed at reuse, the onboarding media mismatch and stepped edges on
-Waveform's ribbons and dashes on Extruded Bubble's single shells are open, and so are five tests that fail on main (22
-Dec); two of the native core (hosting a window held the GUI thread, a process ending with the core's objects open hung)
-are closed with their build; its spikes on fused shells and glow that shone through its glass are closed. The watches
-with no work owed (a Studio tooltip failure, a rehearsal probe failure, an Extruded Bubble P repeat frame, an 18 Dec
-stall pair) are in the [Watchlist](Watchlist.md).
+Waveform's ribbons and dashes on Extruded Bubble's single shells are open, and so are three layout defects of Settings
+and the Studio (23 Dec) and five tests that fail on main (22 Dec); two of the native core (hosting a window held the GUI
+thread, a process ending with the core's objects open hung) are closed with their build; its spikes on fused shells and
+glow that shone through its glass are closed. The watches with no work owed (a Studio tooltip failure, a rehearsal probe
+failure, an Extruded Bubble P repeat frame, an 18 Dec stall pair) are in the [Watchlist](Watchlist.md).
 
 ## Index
 
@@ -194,3 +194,12 @@ stall pair) are in the [Watchlist](Watchlist.md).
       themes built and thrown away each time. Cure to look at: one shared dialog and one prepared profile per file where
       a test changes nothing, no test dropped. Owner: the full code audit (plan step 14b), measured alone on a quiet
       machine first.
+- [ ] **The settings tree's rail strikes through labels (23 Dec).** Guided Setup's Clocks, Gmail and Steam pages and
+  Cache Maintenance: `ui/widgets/bucket_tree.py` skips a row's own label when it has a description style, so the rail
+  runs through it to the control. Fix and picture: [Settings_Alignment.md](Settings_Alignment.md) 2.1. Owner: its step
+  1.
+- [ ] **"Conflicts with ..." makes a widget's Layout page wider than the window (23 Dec).** The line never wraps and its
+  end is cut (24 to 97 px): `ui/tabs/widgets_tab.py::_update_stack_status`.
+  [Settings_Alignment.md](Settings_Alignment.md) 2.2. Owner: its step 1.
+- [ ] **The Studio's Response Editor scrolls sideways in a 1280 window (23 Dec).** It asks for 820 px and gets 808
+  (`ui/studio/qml/StudioShell.qml`, `dockFlick`); not at the default 1500. Owner: the same list, step 4.

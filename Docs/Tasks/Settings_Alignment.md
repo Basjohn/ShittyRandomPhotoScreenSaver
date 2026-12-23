@@ -1,0 +1,303 @@
+# Line up Settings and take out its wasted space
+
+[Return to the live plan](../../Current_Plan.md) · [Quality of life](QoL.md) · Temporary checklist · Repository paths
+start at the root.
+
+## Summary
+
+The operator, 23 Dec: "should also check for alignment issues and wasted space (where two related settings could sit
+side by side instead of making the boxes even longer)". Every Settings page with every bucket opened (189 pictures), the
+twelve steps of Guided Setup and every page of the ten modes' Studios (98 pictures) were gone through. This is the list;
+nothing is built. The lead picks the pairs. Most of it has few causes: one tree rail, one combo margin, one check box
+padding, and rows each page builds by hand. Drawn on 47 long pages, the proposals take 9466 of 54985 px away (17 %).
+
+## Index
+
+- [1. The ten best, by what the operator would notice first](#1-the-ten-best-by-what-the-operator-would-notice-first)
+- [2. Out of line, by cause](#2-out-of-line-by-cause)
+  - [2.1 The rail goes through the label](#21-the-rail-goes-through-the-label)
+  - [2.2 The conflict line widens the page](#22-the-conflict-line-widens-the-page)
+  - [2.3 Drop-down rows](#23-drop-down-rows)
+  - [2.4 Check boxes stand 6 px right of everything](#24-check-boxes-stand-6-px-right-of-everything)
+  - [2.5 The same kind of row, different heights](#25-the-same-kind-of-row-different-heights)
+  - [2.6 Box edges](#26-box-edges)
+  - [2.7 Smaller ones](#27-smaller-ones)
+- [3. Rows that belong side by side](#3-rows-that-belong-side-by-side)
+  - [3.1 Lists of check boxes](#31-lists-of-check-boxes)
+  - [3.2 Colour and strength](#32-colour-and-strength)
+  - [3.3 Layout](#33-layout)
+  - [3.4 Transitions](#34-transitions)
+  - [3.5 On, and how much or which](#35-on-and-how-much-or-which)
+  - [3.6 Two of one thing](#36-two-of-one-thing)
+  - [3.7 The Studio](#37-the-studio)
+- [4. Other wasted space](#4-other-wasted-space)
+- [5. Rows that stay alone, and why](#5-rows-that-stay-alone-and-why)
+- [6. How much shorter each long page gets](#6-how-much-shorter-each-long-page-gets)
+- [7. How it would be built](#7-how-it-would-be-built)
+- [8. What was looked at](#8-what-was-looked-at)
+
+## 1. The ten best, by what the operator would notice first
+
+Pictures: `.artifacts/evidence/settings/alignment/20261223_proposals/`. All figures are logical pixels at the default
+window (1280x760), where a page shows about 634 px at once. "Now" and "proposed" stand side by side in each drawing; the
+drawings are the real pictures with rows moved, not a build.
+
+- [ ] **1. The tree's rail strikes through words** (2.1). Guided Setup → Clocks, Gmail, Steam; Widgets → General → Cache
+  Maintenance. `a1_rail_gmail.png`, `a1_rail_cache.png`.
+- [ ] **2. "Conflicts with ..." makes the page wider than the window** (2.2). It never wraps; the end is cut off and
+  nothing scrolls sideways. `a3_conflict.png`; goes below the row in `feeds_layout.png`.
+- [ ] **3. Every drop-down's label sits 5 px too low, and its row is 10 px too tall** (2.3). `a2_combo_label.png`.
+- [ ] **4. Long lists of check boxes in columns** (3.1). `vis_setup.png` (999 → 681: nearly one window),
+  `abandonment_content.png`, `gmail_appearance.png`.
+- [ ] **5. A colour and its strength on one row** (3.2). Background, Border, Paused Text, Glow. `clocks_appearance.png`,
+  `reddit_appearance.png`, `pause_indicator.png`.
+- [ ] **6. The Layout block in pairs** (3.3). Position + Display, Font + Font Size, Width + Height; on every widget.
+  `feeds_layout.png`, `osd.png`.
+- [ ] **7. Timing and Direction in one box** (3.4) on every transition with a direction; the boxes then also end at the
+  same place (2.6). `tr_glass.png`, `tr_beam.png`, `a7_boxes.png`.
+- [ ] **8. A switch with how much of it on one row** (3.5). `tr_burn.png`, `pause_indicator.png`, `media_seek.png`.
+- [ ] **9. 3D Quality's captions in a column left of the bars** (4.1), about 296 of 1334.
+- [ ] **10. The Studio: a colour with its opacity** (3.7), 37 pairs in ten modes. `studio_sphere_colours.png`.
+
+## 2. Out of line, by cause
+
+### 2.1 The rail goes through the label
+
+`ui/widgets/bucket_tree.py`: `_first_visible_widget` and `_row_widgets` skip every label marked `settingsAnnotation`. In
+a row whose own label has a description style (Guided Setup's form rows), the rail therefore runs on to the control,
+straight through the words. Proposed: in a horizontal row the first visible widget counts even when it is an annotation;
+only whole lines of text are skipped. About five lines, one cause for all of them. The same rail runs 700 px to Reset
+Widget Positions (General → Layout), which sits at the right edge: the button goes to the left.
+
+### 2.2 The conflict line widens the page
+
+`ui/tabs/widgets_tab.py::_update_stack_status` puts the line beside Position, unwrapped. Cut off at the right: Anime
+News 24, World News 25, Tech News 33, Custom 1 97 px. Proposed: on its own line below the row, wrapping; it takes 20 px
+only while there is something to say. Position + Display (3.3) needs this first.
+
+### 2.3 Drop-down rows
+
+`ui/tabs/shared_styles.py::_build_combobox_style` gives the box a lower margin of 10 px (12 in the compact kinds). The
+box draws in the upper 50 of its 61 px and the label centres on all 61: 2.6 to 3.6 px below the frame's middle, where
+every other row's label is 1 to 2.7 px above. About 197 rows. Proposed: no lower margin. Every such row gets 10 px
+shorter too. To check when building: where the list opens, the control's shadow, and the borderless continuity test that
+quotes the compact margin. Display → Interaction has the opposite fault (label 6.7 px too high): the same cause does not
+explain it, it is looked at with this step.
+
+### 2.4 Check boxes stand 6 px right of everything
+
+`padding: 4px 16px 4px 6px` in the circle check box style. The dot starts 6 px right of the labels, swatches and
+drop-downs above and below it; Enable All on Widgets → Setup looks 6 px too far left for the same reason (the auditor
+measured 4). Proposed: no left padding. `a4_dots.png`.
+
+### 2.5 The same kind of row, different heights
+
+Each page sets its own spacing. Steps from row to row: check boxes 44 to 70, spin boxes 70 (Widgets), 72 (Transitions),
+76 (Volume OSD), 78 (Steam), drop-downs 78 to 89, swatch to slider 56 against 64 (Weather, Media), bucket buttons 41
+against
+63. Proposed: one spacing, the bucket body's 4 px, from the shared builder; Steam alone loses 8 px a row.
+
+### 2.6 Box edges
+
+- Transitions: Timing and Direction end at 964, the settings box at 956; sliders end at 840 and 846.
+- Widgets: what is in the box starts at 59 to 60 (Clocks, Weather, Media, Reddit, Gmail), 66 to 67 (Feeds, Steam, System
+  Stats, Volume OSD) or 68 and 86 (General), and the box starts 20 px higher on Steam and General. Changing pills makes
+  the page jump.
+- 3D Quality: captions at 43, the Variable Rate Shading switch at 40. Sources → Online: 42, 49 and 48.
+
+### 2.7 Smaller ones
+
+- Burn's and Beam's swatches are 57 px wide, all others 74.
+- The unit stands inside the spin box on some pages and behind it on others (Font Size "14" against "78 px"). Proposed:
+  inside, everywhere; it also frees the 30 px a pair needs most.
+- Gmail's Layout has Display before Position. System Stats has Surface Material under Layout, all others under
+  Appearance. Feeds sets card opacity with spin boxes, all others with sliders.
+- Guided Setup: the two border choices start 55 px left of their pictures; the Visualizer step has three left edges
+  (324, 330, 345).
+- Studio: a label with an icon starts 22 px right of one without, so a panel's left edge is ragged. That is the mock's
+  design; a fixed icon column would settle it. The Response Editor needs 820 px and gets 808 in a 1280 window: a
+  sideways bar. Not at the default size of 1500.
+- The theme list ends in a sliver of a cut-off row.
+
+## 3. Rows that belong side by side
+
+A pair is two settings one sets together. The second half of a row starts at the same place on every page (left edge +
+half the inner width + 6); its label is 170 px like the first. Checked for each: a longer language or font name, a
+hidden or greyed partner, keyboard order. A page is 988 px wide at the smallest window and never narrower, also at 150
+%, so a pair that fits there fits always. Three need something first: Font (its box is as wide as the font's name, so it
+gets a bounded width, `StyledComboBox.use_bounded_width`), Steam's spin boxes (281 px wide because of "2 cached
+unlocks"; a shorter unit brings them to 234 or less) and Position (2.2). Tab order follows the order of making and stays
+left to right. Settings has no search box over its pages, so nothing is found less well.
+
+### 3.1 Lists of check boxes
+
+Three columns where all names are at most 230 px, otherwise two.
+
+- Visualizers → Setup, ten modes: 10 rows → 4. Abandonment Issues' eight ledger fields, Achievement Pulse's five.
+- Gmail's seven Show boxes in two columns (in three they fit too, but read as a wall); Auto Title-Case + Clean Up.
+- Two and two: Clocks Day + Date, Face Shadow + Hour Numerals (only while analogue is on); Weather Forecast Line +
+  5-Day; Media Album + Playback State; Reddit Separator Lines + Refresh Spiral; System Stats' four; Feeds Cached Images
+  + Subtitle; Particle's four; Fullscreen Always Show + On Hover; Accessibility Float + Move Every 10 Minutes, Show
+  Border + Scale Border.
+- Feeds → Sources, 2 → 3 columns (22 names: 11 rows → 8, about 138 px). Not drawn; one long publisher name decides it.
+
+### 3.2 Colour and strength
+
+One label, the swatch, the slider behind it: Background and Border on Clocks, Weather, Media, Reddit and Gmail; Paused
+Text and Paused Border; Burn's Glow. Colour and size as an ordinary pair: Gmail Separator and Boundary, Media Volume's
+Outline, Beam Colour + Glow. The label loses "Colour" and "Opacity"; tooltips and names for screen readers keep both.
+Show Background Frame + Surface Material goes with it.
+
+### 3.3 Layout
+
+Position + Display, Font + Font Size, Width + Height. Margin stays alone. Clocks, Weather, Media, Reddit, Feeds (10
+pages), Gmail, Steam (4), System Stats, Volume OSD.
+
+### 3.4 Transitions
+
+- Timing and Direction become one box "Timing and Direction": about 98 px on each directional transition.
+- Motion Blur + Motion Trails in every Advanced bucket; Bloom + Bloom Strength.
+- Glass: Thickness + Transparency, Refraction + Colour Dispersion, Collide + Break Again. Tiles: Columns + Thickness,
+  Depth
+  + Explosion Force. Particle: Mode + Direction, Gloss Size + Light Direction, Swirl Turns + Build Order. Beam: Scorch +
+  Cure Time. Crumble: Piece Count + Crack Complexity. Page Curl: Curl Size + Gloss (the weakest of these).
+
+### 3.5 On, and how much or which
+
+- With a slider: Burn Sparks + Intensity, Ash + Density (these two move together, today two other switches stand between
+  them); Pause Glow + Strength; Fullscreen Card + Card Fill Opacity.
+- With a box or a swatch: Media Seek Bar Shadow + colour, Glow + colour; Fullscreen Media Controls + Style; Slide
+  Settings + Slide In From; Clocks Format + Show Seconds; Gmail Show Time + Date Style; Abandonment Desaturate +
+  Maximum; Friend Pulse Names + their Font Size.
+
+### 3.6 Two of one thing
+
+Media Track + Fill (Seek Bar and Volume); Artwork Size + Rounded Border; Weather Icon Position + Size; Steam Artwork
+Shape + Size, Capsule Fill + Border, Pulse + Material Circle, the two ring materials, Headline Alignment + Limit, View +
+Visible Friends, Minimum Inactivity + Prefer Inactive For; General Shadow Darkness + Blur, Text Shadow Darkness +
+Offset; Gmail Max Emails + Refresh; Reddit Subreddit + Items (the name field gets shorter: 234 px); Feeds Display Type +
+Max Items; Display Glow on Hover + on Click.
+
+### 3.7 The Studio
+
+The panels already stand side by side, so a pair must fit 383 px (at 1280; about 470 at the default 1500).
+
+- Colour + its opacity: 37 pairs, 36 px each. Growth & Trace 554 → 458, Bubble's Outline 290 → 182, Water Colour 374 →
+  266, Sphere's Colours 160 → 88. The labels that need two lines today ("... Colour Opacity") are gone. **To decide:**
+  the hex field does not fit beside a usable slider in a 1280 window. Either it shows only where the slider keeps 80 px
+  (from about 1400), or it moves into the colour picker, which has one. I would take the first.
+- 28 choices that fit beside their label instead of below it: 24 px each.
+- Seven panels whose first group repeats the panel's title: the group's header goes, 36 px each.
+
+## 4. Other wasted space
+
+- **4.1 3D Quality.** Each of eight cards spends a line on "Quality" and its like (37 px), and a switch sits 870 px from
+  its words. Captions in a 170 px column left of the bar. `c1_quality.png`.
+- **4.2 Fullscreen Mode's** four explanations stand below their closed buckets, 32 px each, and read as if they belonged
+  to the next one. Beside the button instead. `c2_fullscreen.png`.
+- **4.3 Transitions → Setup (1630 px)** lists the 28 names twice: once to make one available, once for the random pool.
+  One list with two dots a row, "Available" and "In random", is half as long. A bigger step: its own decision. The names
+  do not fit four columns (the longest, "Directional Pixel Accretion").
+- **4.4 Studio panels of a feature that is off** keep a full column (Peak Caps: half the window). Proposed: only their
+  switch, as wide as its words, at the end. A bigger step, and it moves panels: its own decision.
+- **4.5 Guided Setup → Transitions:** one column with 4 of 28 names visible, while the preview pictures are cut by the
+  window's lower edge. Two columns. Its Pause step has an 83 px gap.
+- **4.6 Empty strips:** about 90 px in Display → Quality's box, 60 below Steam's last bucket, 40 between pills and box
+  in Widgets.
+
+## 5. Rows that stay alone, and why
+
+- Free text (Location, Feed Name and URL, Never Show App IDs, the mail fields): needs the width.
+- Drop-downs with long lists or their own buttons (Provider, Timezone with Auto-Detect, Pinned Game).
+- Direction, beside its compass. Margin: nothing is set together with it.
+- Rows that come and go by themselves (Day / Date Layout, Border Thickness, Float Speed, Auto-Pause's times, Ripple
+  Count): a neighbour would move. They pair only with the switch that shows them.
+- Pairs that would only be short: Shard Count + Depth, Wall Thickness + Debris, Privacy Mode + Refresh.
+- Sliders beside sliders in Settings: half a slider is too coarse.
+- Good already: Additional Clocks, Gmail's Text Limits, General's pairs of switches, Latest Unlocks, the Style Overrides
+  table, Guided Setup's last page, the Theme Studio's list of parts.
+
+## 6. How much shorter each long page gets
+
+From the drawings; the building will differ by a few pixels. Includes 2.3; not 2.5, which takes 8 px more off each Steam
+row.
+
+| Page | Now | Proposed | Less |
+| --- | ---: | ---: | ---: |
+| Widgets → Gmail → Appearance | 1983 | 1476 | 507 |
+| Transitions → Exploding Tiles → Advanced | 1493 | 1059 | 434 |
+| Transitions → Glass Shatter → Advanced | 1689 | 1266 | 423 |
+| Widgets → Steam → Achievement Pulse → Appearance | 1870 | 1479 | 391 |
+| Transitions → Particle | 1354 | 977 | 377 |
+| Visualizers → Setup | 999 | 681 | 318 |
+| Widgets → Steam → Abandonment Issues → Content | 1984 | 1672 | 312 |
+| Accessibility → Pause → Indicator | 1135 | 858 | 277 |
+| Transitions → Beam | 1114 | 848 | 266 |
+| Widgets → Volume OSD | 1090 | 827 | 263 |
+| Widgets → Steam → Abandonment Issues → Appearance | 1483 | 1222 | 261 |
+| Transitions → Burn | 1300 | 1042 | 258 |
+| Widgets → Reddit → Shared Appearance | 1163 | 928 | 235 |
+| Widgets → Media → Appearance | 1197 | 966 | 231 |
+| Widgets → Feeds → News → each of 6 categories → Layout | 1507 | 1289 | 218 |
+| Widgets → Feeds → Custom → each of 4 feeds → Layout | 1429 | 1212 | 217 |
+| Widgets → Steam → Games You Follow → Appearance | 1358 | 1149 | 209 |
+| Transitions → Page Curl → Advanced | 1045 | 845 | 200 |
+| Widgets → Steam → Achievement Pulse → Content | 1392 | 1198 | 194 |
+| Visualizers → Fullscreen Mode → Now Playing | 1227 | 1037 | 190 |
+| Widgets → Weather → Appearance | 936 | 749 | 187 |
+| Widgets → Clocks → Time Content | 1186 | 1001 | 185 |
+| Widgets → Steam → Friend Pulse → Layout | 1080 | 897 | 183 |
+| Widgets → Clocks → Appearance | 941 | 762 | 179 |
+| Transitions → Crumble → Advanced | 1345 | 1170 | 175 |
+| Display → Interaction | 1104 | 937 | 167 |
+| Widgets → Media → Provider & Layout | 1080 | 921 | 159 |
+| Widgets → Media → Seek Bar | 1063 | 905 | 158 |
+| Widgets → System Stats → Layout | 897 | 739 | 158 |
+| Widgets → Gmail → Layout | 1083 | 925 | 158 |
+| Widgets → Weather → Location & Layout | 962 | 813 | 149 |
+| Widgets → Clocks → Layout | 917 | 769 | 148 |
+| Widgets → Steam → Friend Pulse → Appearance | 1180 | 1032 | 148 |
+| Widgets → Feeds → News → each of 6 categories → Appearance | 1254 | 1113 | 141 |
+| Widgets → General → Appearance | 1126 | 986 | 140 |
+| Transitions → Slide | 858 | 726 | 132 |
+| Widgets → Weather → Forecast Content | 848 | 717 | 131 |
+| Widgets → Feeds → News → each of 6 categories → Content | 1230 | 1100 | 130 |
+| Transitions → 3D Block Spins → Advanced | 1002 | 888 | 114 |
+| Widgets → Media → Volume Control | 900 | 790 | 110 |
+| Widgets → Gmail → Separators | 874 | 768 | 106 |
+| Widgets → Reddit → Reddit 1 | 962 | 861 | 101 |
+| Widgets → System Stats → Metrics | 716 | 616 | 100 |
+| Widgets → Steam → Achievement Pulse → Layout | 954 | 858 | 96 |
+| Widgets → Reddit → Shared Layout | 888 | 798 | 90 |
+| Widgets → Reddit → Reddit 2 | 1052 | 970 | 82 |
+| Widgets → Media → Artwork | 735 | 677 | 58 |
+
+Not drawn: 3D Visualizers 1334 → about 1038; Feeds → Sources 1396 to 1534 → about 138 less; Transitions → Setup 1630 →
+about 850 (4.3); every other transition with a direction about 98 to 130 less.
+
+## 7. How it would be built
+
+- [ ] **Step 1, the causes (2.1 to 2.4, 2.6).** Bucket tree, combo style, check box padding, conflict line, box edges.
+  No page file changes except where the conflict line goes.
+- [ ] **Step 2, one shared builder.** `add_aligned_pair_row` and `add_colour_strength_row` beside
+  `add_aligned_row_widget` in `ui/tabs/shared_styles.py`, and a check list in columns on the existing `FlowContainer`
+  (`uniform_cells`). A hidden partner leaves its half empty and keeps the other in place; a row with both hidden takes
+  no height.
+- [ ] **Step 3, the pages,** in the order of section 1. Each control stays the same object with the same signal; only
+  the layout it is put into changes, so what is stored and when stays as it is. Page opening is timed before and after.
+- [ ] **Step 4, the Studio** (3.7), then the leftovers in [Quality of life](QoL.md).
+
+Behaviour tests, no numbers of pixels: the rail never crosses a word; no page is wider than its window, with a conflict
+shown; a pair's halves start at the same place on every page; a hidden partner moves nothing.
+
+## 8. What was looked at
+
+- Settings: `20261223_pages/` (189 pictures and `walk.json`, every row's place). Guided Setup: `20261223_setup/`.
+  Studios: `20261223_studio/`, and with the real renderer `20261223_studio_real/`. All under
+  `.artifacts/evidence/settings/alignment/`.
+- At 1280x760 and 150 %, dark theme. Not looked at: light themes, a wide window, how wide lists open.
+- **Grey dots on Widgets → Setup, explained:** there is no third state. White is on, empty is off, and grey is "on, with
+  the pointer over it" (`circle_checkbox_checked_hover.svg` paints the dot `#999999`). A dot that dims when pointed at
+  reads as switched off. Proposed: the dot stays white and the ring gets stronger instead; one picture, every check box.
+- **A column is not measured again** when a spin box's range or unit changes without a style pass: no page does that
+  today after it is built; it stays a note for whoever adds one.
