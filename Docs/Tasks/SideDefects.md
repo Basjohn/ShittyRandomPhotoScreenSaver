@@ -93,7 +93,7 @@ tooltip failure, a rehearsal probe failure, an Extruded Bubble P repeat frame, a
       closed 22 Dec.)
 - [ ] **Concrete Rain loads Neon Lake's and Spectrum's frame runtimes with its own (23 Dec).**
       `tests/test_visualizer_mode_dormancy.py::test_real_sole_enabled_tick_imports_only_active_frame_runtime[concrete_rain]`
-      fails: `concrete_rain_capture.py` line 10 takes `music_drive_target` from `shockwave_frame_runtime`, which imports
+      fails: `concrete_rain_capture.py` line 11 takes `music_drive_target` from `shockwave_frame_runtime`, which imports
       `spectrum_frame_runtime`. No picture is affected; a mode that is off costs its import. Cure: `music_drive_target`
       with its `VOICE_BAND`, scale and exponent into a small module both read (`raw_audio_scale.py` holds the scales it
       uses already), Neon Lake's runtime taking it from there. Owner: Concrete Rain's builder.

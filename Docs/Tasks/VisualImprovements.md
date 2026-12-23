@@ -93,15 +93,9 @@ calm version softened comes halfway back (box A). Boxes 8 and 9 are judged by ho
     should be restored but the smoothness of these ribbons maintained." So: rims as bright and strong as before, no
     stairs; reflections no weaker than before (measured the same in 1 to 8, 10 and 11; Rain Slick's light on the water
     came out weaker and is to come back). Night Drive is shown again before the merge.
-- [ ] **8. Waveform's Smoke Signals: a new design**, written down first, then built. *Another builder has it since
-  23 Dec ([where it stands and what to try first](Design/N6_3_Smoke.md#for-the-next-builder)); the version below was
-  refused beside its plate and is not in main.* Each hit leaves a
-  line of smoke in the shape the wave had, a real flow carries it up, and it widens, frays and goes out before the top
-  ([the concept](Design/N6_3_Smoke.md)). In motion (two songs, a pause, idle at 60 frames a second) the picture's light
-  never falls below idle (13.4 L*; playing 14.0 to 41.4, median 25.8), and it moves nine times as much as idle does. A
-  strong hit raises its place by 41.0 L*, nine tenths of it after 311 ms (first design 47.7, 333 ms); of that the smoke
-  alone gives 23.3 L* over 31 % of the picture after 437 ms (32.1 over 19 %, 489 ms). It costs .34 ms at 4K (2595 MHz).
-  Pictures: `waveform/smoke_signals/20261223_motion/`.
+- [ ] **8. Waveform's Smoke Signals: a new design.** *Parked (operator, 23 Dec):* it goes to Extruded Bubble's builder
+  once the ice is completely finished. A second design was built and refused beside its plate; a third is drafted. Main
+  still draws the first. [What is wanted, what failed and how to begin](Design/N6_3_Smoke.md).
 - [ ] **9. Neon Lake's Crescent Gap**: a natural crescent, rays in the moon's colour and mostly from its lit side,
   opaque water that answers the music. *Another builder has it since 23 Dec.*
 
