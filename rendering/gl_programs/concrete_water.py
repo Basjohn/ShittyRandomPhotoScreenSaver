@@ -282,7 +282,7 @@ vec3 shafts(vec3 o, vec3 v, float far) {
     return sum * 0.00260;
 }
 // Steam from the grate: a leaning plume marched where the eye crosses it, seen by the lamps behind it.
-const float GLINTS = 0.20, FACET = 0.30;      // a spark in a lamp's column: as much light as this share of the column, in facets that look this much more straight at the lamp than the rest
+const float GLINTS = 0.20, FACET = 0.58;      // a spark in a lamp's column: as much light as this share of the column, in facets that look this much more straight at the lamp than the rest: broad patches of it, no needles
 const float MIST = 0.46, SHEEN = 0.24, WAVE_KEEPS = 0.47, WAVE_LIFTS = 2.2;      // what a streak's place in the air holds on average; how much of a wet street's mirror many rings tilt; how much of a lamp's column stays on a wave's sides, and how many times more than flat water a wave may show of it
 const float WISPS = 0.44;      // how thick a wisp of steam is where it leaves its slot
 float swings(float x, float k) { return 0.6 * sin(x + 2.4 * k) + 0.4 * sin(1.63 * x + 4.1 * k + 1.0); }      // a way with no corner in it, never the same twice
@@ -431,7 +431,7 @@ void main() {
         if (dot(n, v) > -0.02) n = normalize(n - v * (dot(n, v) + 0.02));
         // The lamps are seen in the glints (a), everything else in what the glints add up to (b).
         float a = mix(0.15, 0.085, film) * (STANDING > 0.0 ? 0.45 : 1.0); if (paved) a = mix(0.55 + 0.25 * vnoise(p.xz * 70.0), a, smoothstep(0.80, 0.965, n0.y)); float b = sqrt(max(a * a * a * a, 0.000036) + 2.0 * mix(whole_, water.z, FACETS)); a = sqrt(max(a * a * a * a, 0.000036) + 2.0 * water.z); float nv = max(dot(n, -v), 0.02);
-        if (STANDING > 0.0) gGlint = 2.6 * smoothstep(0.70, 0.95, h3(ivec3(at / max(2, int(size.y / 540.0 + 0.5)), 1700)).x);
+        if (STANDING > 0.0) gGlint = 1.25 * smoothstep(0.38, 0.78, vnoise(vec2(at) * vec2(1.0, 1.7) / (0.0042 * size.y) + 17.0));
         vec3 got = vec3(0.0); float sheen_ = SHEEN * max(0.25 + 0.75 * min(u_clock.w, 0.30) - u_water.y, 0.0) * (STANDING > 0.0 ? 0.35 : 1.0);      // what the rings of many drops would throw wide lies still round each lamp's own column
         float leans_ = gWave * max(deep, mix(0.62, 1.0, film)) * (STANDING > 0.0 ? 0.75 : 1.0), keeps_ = WAVE_KEEPS * smoothstep(0.0, 0.012, abs(leans_)); vec3 flat_ = normalize(n + vec3(look.x, 0.0, look.y) * leans_); float nvf = max(dot(flat_, -v), 0.02); calm -= look * (STANDING > 0.0 ? WAVE_KEEPS : 0.55) * leans_;      // a wave leans a column's light away, to the lamps or from them: this much of what the road shows without it stays; and the lit door's picture, standing in deep water, leans so much less
         for (int i = 0; i < LAMPS; ++i) {
@@ -472,7 +472,7 @@ void main() {
             float ny = sqrt(max(1.0 - dot(skin.xy, skin.xy), 0.0)), top_ = smoothstep(0.03, 0.10, over.w / skin.w - 1.0), fold = smoothstep(0.10, 0.45, length(over.xy - skin.xy)) * smoothstep(0.25, 0.70, ny); vec2 takes = edgesAt(p); float rim = max(takes.x * top_, takes.y * fold);
             if (rim > 0.0) { vec3 n = normalize(vec3(skin.x, max(ny, 0.0) + 0.7, skin.y)), sum = vec3(0.024, 0.033, 0.039);
                 for (int i = 0; i < 4; ++i) { vec3 to = LAMP[i].at - p; float d = length(to); to /= d; sum += LIT(i) * PI * pow(LAMP[i].size / d, 2.0) * pow(max(dot(n, normalize(to - v)), 0.0), 3.0) * max(dot(n, to), 0.0) * max(reachA[i], 0.10); }
-                vec3 q = beadsAlong(p) * mix(46.0, 20.0, smoothstep(5.0, 20.0, skin.w)); float many = smoothstep(0.42, 0.66, vnoise3(p * 2.9 + 7.0)), bead = pow(vnoise3(q + vec3(0.0, 0.3 * u_water.x, 0.0)), 5.0) * 9.0 * many + 2.0 * pow(vnoise3(q * 2.3 + 5.0 * floor(9.0 * u_clock.x)), 9.0) * 1.4 * u_water.y;
+                vec3 q = beadsAlong(p) * mix(46.0, 20.0, smoothstep(5.0, 20.0, skin.w)); float many = smoothstep(0.42, 0.66, vnoise3(p * 2.9 + 7.0)), bead = pow(vnoise3(q + vec3(0.0, 0.3 * u_water.x, 0.0)), 5.0) * 9.0 * many + 1.15 * pow(vnoise3(q * 1.5 + vec3(0.0, 2.6 * u_clock.x, 0.0)), 5.0) * u_water.y;
                 c += RIMS * rim * bead * min(sum, vec3(0.40)) * smoothstep(26.0, 10.0, skin.w); }
             if (STANDING > 0.0 && ny < 0.5 && skin.w < 24.0 && p.x > -4.12 && length(p.xz - vec2(2.79, 7.42)) > 0.30) c += (min(lampsAt(p, v, reachA, reachB), vec3(0.22)) + vec3(0.010, 0.016, 0.019)) * (abs(p.x + 4.1) < 0.12 && skin.w < 12.0 && abs(v.x) > 0.02 ? 0.18 : 0.0) * trickles(u_street_eye.xyz + v * ((-4.1 - u_street_eye.x) / min(v.x, -0.02)), vec3(skin.x, ny, skin.y), skin.w / size.x / u_street_eye.w) * (0.35 + 0.65 * u_clock.w) * smoothstep(24.0, 9.0, skin.w);
             if (ny > 0.75 && skin.w < 16.0 && p.y > 0.3 && takes.x > 0.05) c += min(lampsAt(p, v, reachA, reachB), vec3(0.5)) * sparks(vec2(at), skin.w, u_water.y, 1.0) * 1.1;      // rain bursting on every flat top

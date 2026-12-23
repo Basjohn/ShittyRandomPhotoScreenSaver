@@ -323,8 +323,14 @@ def test_the_highest_notes_spark_each_in_lamps_of_their_own_and_never_fast(stree
 
         def rises(which):
             firsts = []
-            for n in which:
-                firsts += [frame / 90.0 for frame in range(1, len(seen)) if seen[frame][n] > 0.3 >= seen[frame - 1][n]]
+            for n in which:                                                                 # a spark is a climb by a fifth, from whatever is left of the last one
+                least = seen[0][n]
+                for frame in range(1, len(seen)):
+                    before, now = seen[frame - 1][n], seen[frame][n]
+                    if now < before:
+                        least = now
+                    elif now > least + 0.2 >= before:
+                        firsts.append(frame / 90.0)
             kept = []
             for one in sorted(firsts):                                                    # lamps that spark at once are one light
                 if not kept or one - kept[-1] > 0.12:
@@ -938,14 +944,15 @@ def test_a_hits_water_in_the_alley_is_grey_however_dim_the_lamps(native_core):
 
 
 @pytest.mark.parametrize("street", NAMES)
-def test_a_spark_is_small_bright_and_at_its_lamp_and_takes_no_light_away(native_core, street):
-    """The highest notes light a star in a lamp ("flare/spark a little"), never the street: real frames with it and without."""
+def test_a_spark_is_small_bright_soft_and_at_its_lamp_and_takes_no_light_away(native_core, street):
+    """The highest notes light a glow in a lamp ("flare/spark a little"), never the street, and never a star ("the glints
+    [are] very sharp"): real frames with it and without."""
     import numpy as np
 
     from rendering.gl_programs.concrete_sparks import REACH
     from rendering.quick.visualizer.native_capture import CaptureIdentity, NativeFrameCapture
 
-    size, capture = (480, 270), NativeFrameCapture()
+    size, capture = (960, 540), NativeFrameCapture()
     lamp = next(n for n, one in enumerate(STREETS[street].lamps) if one.sparks)
 
     def shown(spark):
@@ -963,6 +970,7 @@ def test_a_spark_is_small_bright_and_at_its_lamp_and_takes_no_light_away(native_
     y, x = np.unravel_index(np.argmax(more), more.shape)
     rows, columns = np.indices(more.shape)
     near = np.hypot(rows - y, columns - x) < REACH * size[0]
+    assert (more > 0.5 * more.max()).sum() > 32                                             # soft: its light is wide; the star it was held half its strength in 23 places at most
     assert more.max() > 60.0                                                                # it is seen
     assert more[near].sum() > 0.9 * more.clip(0.0).sum() and (more > 0.3 * more.max()).sum() < 0.002 * size[0] * size[1]      # at the lamp, and small
     assert dark.mean() <= lit.mean() < 1.05 * dark.mean()

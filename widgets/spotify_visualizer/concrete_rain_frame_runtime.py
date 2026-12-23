@@ -54,7 +54,7 @@ BEND_SCALE, BEND_FOLLOW = (0.22, 0.85), 0.07
 #: The highest notes: seconds over which each band has its own mean, what of a band above that is a whole spark (the bands
 #: grow quieter upwards), and the seconds a spark comes and goes in. One band's note leaves the others dark: each counts for
 #: how it stands against the strongest of the moment.
-FLARE_MEAN_SECONDS, FLARE_FOLLOW, FLARE_APART = 0.25, (0.015, 0.16), 6.0
+FLARE_MEAN_SECONDS, FLARE_FOLLOW, FLARE_APART = 0.25, (0.015, 0.192), 6.0
 FLARE_WHOLE = (0.80, 0.55, 0.42, 0.34, 0.26, 0.24)
 FLARE_LEAST = 0.18
 #: A lamp's spark may rise for the first of these seconds, and its next one begins no sooner than the second after: at most three

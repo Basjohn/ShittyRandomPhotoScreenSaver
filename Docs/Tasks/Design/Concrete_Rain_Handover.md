@@ -216,7 +216,7 @@ native_lab.py --place alley --size 3840x2160 --cold street.comp --parts --out <e
   each one when its question is answered.
 - **Main beside your branch:** start the same lab by its path in the main checkout; it takes the code of the tree it
   lies in.
-- **Packs:** `tools/concrete_rain_native_shaders.py --write`, then `--check` (37 packs, some 8 s). Pictures come from
+- **Packs:** `tools/concrete_rain_native_shaders.py --write`, then `--check` (41 packs, some 8 s). Pictures come from
   the packs, never from the texts: no bake, no change.
 - **Tests:** `tests/test_concrete_rain_mode.py`, and `test_shader_packs.py` after a bake.
 - **Counting the rain's crowns** (6g's figures): draw each moment twice, with and without the rain's own splashes, and
@@ -256,6 +256,9 @@ From the auditor's last list and my own eyes, places at 1920x1080. None blocks 6
       three, `gentle` is the idea to carry over: a limit on how far a wave leans before a light that stands low.
 - [ ] The crossing at (620 to 1090, 440 to 600) dissolves into ripples in loud music. It did before 6g too.
 - [ ] Hard orange specks beside the smeared far lamps ([side defect](../SideDefects.md), with the place in the code).
+- [ ] Small sharp lights that are no spark and stayed as they were when the sparks were softened: the threads and beads
+      of water on the alley's post and the beads on its wires (all still, in the kept street), and the grains of water
+      at the corner's pole (`falls`).
 - [ ] Alley: its ground shows music only after some .6 s; the start's rain is seen at once.
 - [ ] Alley: the white column beside the door still dims to about .42 of what is round it, the street lamp's to .32 to
       .41 (as before 6g). In ragdoll at 19.0 s that column bends hard at its foot, x 1290 to 1340, y 1030.

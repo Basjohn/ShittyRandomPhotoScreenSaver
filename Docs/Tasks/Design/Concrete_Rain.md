@@ -374,10 +374,11 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
   [above](#what-the-music-does); this is what binds a later change:
   - **Light.** Every part of the picture is at least as light as at rest, whatever plays (the least any ninth of it
     falls to is .97, over three songs and a pause); the kept light of walls and ground takes no part in the music.
-    Sparks are three thin rays in the lamp and its own facets in the column (`STAR`, `GLINTS`), never the whole column:
-    that beat with a third of the picture. No lamp, and no lamps that stand together (`Street.together`), spark more
-    than three times a second. A far lamp is seen a little beside its place through falling water, and its spark goes
-    with it (`swims`).
+    Sparks are a soft glow over the lamp and soft facets in its own column (`HEART`, `GLOW`, `GLINTS`), never the whole
+    column: that beat with a third of the picture. They were thin rays until the operator saw them live ("should be
+    softened, pulses kept"; 23 Dec), and go out a fifth slower since. No lamp, and no lamps that stand together
+    (`Street.together`), spark more than three times a second. A far lamp is seen a little beside its place through
+    falling water, and its spark goes with it (`swims`).
   - **Waves.** One history in the record (`u_heard`: 64 samples of height, bend and stir, 36 ms apart) and one function
     of place that reads it (`heardAge`, `heardSlope`), in place of numbered waves. A front's way is uneven across it
     (`SLANT`), so a column snakes and stays whole and never breaks into stacked bars; a wave leaves nearly half of what
