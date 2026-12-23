@@ -1,5 +1,5 @@
 // WavPack files from the format's own library.
-#include <wavpack.h>
+#include <wavpack/wavpack.h>
 
 #include <bit>
 #include <cstdio>

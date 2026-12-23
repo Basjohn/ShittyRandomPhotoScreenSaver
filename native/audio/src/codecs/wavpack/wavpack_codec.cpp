@@ -1,6 +1,6 @@
 // WavPack through its own library. That one insists on reading files, so it gets one that never ends: whatever packet is
 // wanted next lies in front of it. In its streaming mode it takes every block as it comes, wherever it belongs.
-#include <wavpack.h>
+#include <wavpack/wavpack.h>
 
 #include <algorithm>
 
