@@ -145,6 +145,30 @@ Guided Setup follow-ups and a theme catalogue release question.
     every preset that is new since the last release's tag.
   - Upload: `gh` 2.99 attaches a picture to an issue or pull request, not to a release; whether that address works in
     release notes needs one test. Nothing is uploaded without the operator's yes.
+- [ ] **A layout slot shows itself before it loads (operator, 23 Dec):** "duplicates occur by accident because I haven't
+      figured out a good preview layout load solution yet and lose track. ... could we take a screenshot (just one per
+      slot!) when a slot is saved and loading is now a double tap. Pushing 1 slides in a nice styled preview with that
+      screen shot at a modest size from the top. Pressing it again (it will have text saying this) loads?" Starts when
+      one of the running builders is done; holds no build.
+  - **Keys** (`rendering/runtime_input.py`, `DisplayManager._load_layout_slot`): a digit slides the slot's preview in
+    from the top of the display it was pressed on; the same digit again loads, at once, without waiting for the slide;
+    another digit changes the preview; Esc or about six seconds slide it out. An empty slot says so and how to fill it.
+    The context menu's Select Layout Slot, which already names each slot's widgets, still loads directly. Refusals
+    (Fullscreen Edit) stay as they are.
+  - **Picture:** one a slot, about 640 px wide, a small file beside the settings, never inside them and never exported;
+    replaced when the slot is saved, removed with it. It is the scene's own frame, never the screen (other windows and
+    private content would be in it, and `QScreen.grabWindow` reads the real screen even from a hidden desktop).
+    `QQuickWindow.grabWindow` deadlocks against the render nodes: read back on the render thread as `tools/d1_run.py`
+    does, scaled and written off the GUI thread, once a key press, with no late frame at the save.
+  - **Slots saved before this:** a sketch from their saved rectangles, with the cards' names, until they are saved again
+    or loaded once; a load without a picture takes one when the new layout has settled.
+  - **Duplicates:** the note after a save, and the preview, say when another slot holds the same layout ("Same as slot
+    5"), compared by what a load would apply. (Slots 1 and 5 of the operator's are alike.)
+  - **Look:** the theme's own card material, border and type; slide and fade as the other overlays do; reads on a dark
+    and a bright wallpaper.
+  - **Proof:** the first press changes no setting and rebuilds nothing; the second loads through the existing owner; a
+    hidden run with a picture of the preview on two themes; frame times across a save; the README's key table and the
+    Spec's slot section.
 - [ ] **An orbit option in the Visualizer Capture Studio (operator, 18 Dec: "very nice ... when appropriate"; lower
   priority):** for the modes that have one, the camera's own orbit settings in the Capture Studio's GUI.
 
