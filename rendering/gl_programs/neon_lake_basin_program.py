@@ -912,9 +912,9 @@ float basinSwellPath(vec3 world,vec3 wavelets,vec2 lean,vec2 span,vec2 at,vec4 l
     float one=basinStrokes(at,size,13.0,7),two=basinStrokes(at,size,-9.0,23),near=smoothstep(1.95,1.25,distant),web=max(lines.x,lines.y);
     float shows=exp(-0.5*over*over/(0.030+wavelets.z));             // a slope turned from the Moon breaks it
     // No two strokes end at one line; where rings cross a running sea's path, and between them, they are thin, short and few
-    // on a soft gleam, or they stood there like the rungs of a ladder.
+    // on a soft gleam, or they stood there like the rungs of a ladder. They lie further apart there: the light is the same.
     float crossed=runs*max(ring,smoothstep(0.10,0.55,1.0-keep)),torn=basinStrokes(vec2(2.4*at.x,at.y),size-0.7,4.0,61),ragged=(1.5+2.2*crossed)*(torn-0.5);
-    off+=ragged; shoulder+=ring*runs*ragged;
+    off=(off+ragged)/(1.0+0.85*crossed); shoulder+=ring*runs*ragged;
     // Where it leans further than it need, all of it is lit: between its two lines there was a hole.
     shoulder*=mix(0.52,1.0,smoothstep(-0.4,0.4,shoulder*clamp((aside-sway)/(1.5*pen),-1.0,1.0)));
     lines.w=mix(lines.w,1.15*web*smoothstep(0.42,0.62,torn),crossed);

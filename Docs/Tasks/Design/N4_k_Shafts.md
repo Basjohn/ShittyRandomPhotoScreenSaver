@@ -62,6 +62,11 @@ needs no factoring into one owner, only EB's shaft stage cost recorded before it
     frame of two songs is redrawn and compared with its neighbour before a round is shown.
   - Threads in the sky's mirror, facets under a beam and a colour cut channel by channel each looked like a fault of
     the water. Switching layers off one at a time found all three.
+  - The plate's rays sweep down and right, behind the dark limb. In motion that read as light from the dark side, so
+    the operator's sentence won over the plate: they lead on the lit side.
+  - A light that dies out by its own distance needs no mask. Every wedge or half plane laid over the disc's glow showed
+    as a cut once the picture was eight times brighter, which is how a dark room shows it.
+  - Two lines close together read as a made thing (a pipe, a ladder, a blind). Water has one crest, and uneven strokes.
 - [ ] **[Crescent Gap](Plates/Crescent_Gap.png), its authoring notes.** Set Body to Moon, choose a slim Moon Phase and
   position the disc near (0.24, 0.25) in the 16:9 view, measured from the top left. Place the lit edge on the left and
   the lower arc just above the ridge notch. Keep the central disc black. Use Ray Spread for the short fan to the left

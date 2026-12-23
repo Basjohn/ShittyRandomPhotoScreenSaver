@@ -3,8 +3,8 @@
 - The sea is the passage: how loud it is, eased over a beat or two. Calm in a quiet one, high in a loud one.
 - The chop is the voice: a held note, a pause and a new phrase are each seen in the Moon's path. It comes at once and goes
   slowly, so the path's light breathes with a phrase and does not jump with its syllables.
-- A ring is a hit: as high as its own part of the music jumps in it (``hit_strength``), its front as steep as the jump
-  is sudden.
+- A ring is a hit: as high as its own part of the music jumps in it (``hit_strength``), its front steep for a snare's
+  crack and soft for a kick's thump, the steeper the more sudden the jump.
 
 While nothing plays the lake lies nearly flat and runs on at ``IDLE_PACE`` of its speed; a loud passage runs faster than a
 quiet one (``PACE``), so where its waves stand is the song's own and no two passages meet the same ones.
@@ -28,8 +28,10 @@ from widgets.spotify_visualizer.transient_bus import audible
 #: Seconds in which the sea gets up and lies down (``PassageIntensity``'s), and the chop.
 SEA_FOLLOW = (0.5, 1.2)
 CHOP_FOLLOW = (0.12, 0.42)
-#: A hit all of whose jump comes within this many seconds has the steepest front.
-HIT_SUDDEN = 0.035
+#: How steep a ring's front is at least, and how much steeper when all of the hit's jump comes within ``HIT_SUDDEN``
+#: seconds (two steps of the analysis; one that takes the whole of ``HIT_SPAN`` gets nothing of it).
+HIT_FRONTS = {"kick": (0.05, 0.25), "snare": (0.75, 0.25)}
+HIT_SUDDEN = 0.0235
 #: The loudness at which half the sea stands, and how much louder makes it 73 %, 88 %, 95 % ... Over ten recorded songs a
 #: passage lies at 5.3 (a quiet start), 8.4 (the middle of them all) and 12.7 (the loudest chorus): 6, 45 and 97 % of the sea.
 SEA_LOUDNESS = (8.6, 1.2)
@@ -125,9 +127,11 @@ class WaterSwellState:
         strength = hit_strength(onset.kind, jumps[part] * audible(float(onset.loudness)), intensity)
         if strength <= 0.0:
             return
-        # How much of the jump the last moments brought.
-        before = next((one for one in reversed(self._parts) if now - one[0] >= HIT_SUDDEN), self._parts[0])
-        attack = unit((latest[part] - before[part]) / jumps[part])
+        # The most of the jump that came at once. (Not the last moments' share: an onset is told a step or more late.)
+        most = max((late[part] - early[part] for k, early in enumerate(self._parts) for late in self._parts[k + 1:]
+                    if late[0] - early[0] <= HIT_SUDDEN), default=0.0)
+        least, more = HIT_FRONTS[onset.kind]
+        attack = least + more * unit((most / jumps[part] - HIT_SUDDEN / HIT_SPAN) / (1.0 - HIT_SUDDEN / HIT_SPAN))
         if self._rings and now - self._rings[0][0] < SWELL_RING_APART:        # one hit's two sounds, or a flam: one ring
             when, x, z, *was = self._rings[0]
             self._rings[0] = (when, x, z, *max(tuple(was), (strength, attack)))

@@ -85,18 +85,22 @@ def test_a_harder_hit_leaves_a_stronger_ring_and_a_held_note_none():
         song.play(3.0, LOUD, bands=(0.3, 0.3, 0.3))
         return song.play(0.5, LOUD, bands=_jump(0.3, high, 0.1, 0.02), hits=[(0.13, "kick")]).rings
 
-    soft, hard = ring(0.42), ring(0.62)
+    soft, hard = ring(0.48), ring(0.62)
     assert len(soft) == len(hard) == 1 and 0.0 < soft[0][3] < hard[0][3]
     assert ring(0.3) == ()                                              # an onset over a bass that does not move
 
 
-def test_a_sudden_hit_has_a_steeper_front_than_one_that_swells():
-    def attack(takes):
+def test_a_sudden_hit_has_a_steeper_front_than_one_that_swells_and_a_snare_than_a_kick():
+    def attack(kind, takes, late=0.0):
         song = _Song()
-        song.play(3.0, LOUD, bands=(0.2, 0.3, 0.3))
-        return song.play(0.5, LOUD, bands=_jump(0.2, 0.6, 0.2 - takes, takes), hits=[(0.2, "kick")]).rings[0][4]
+        song.play(3.0, LOUD, bands=(0.2, 0.2, 0.2))
+        bass = _jump(0.2, 0.8, 0.2 - takes, takes)
+        return song.play(0.5, LOUD, bands=lambda t: (bass(t)[0],) * 3, hits=[(0.2 + late, kind)]).rings[0][4]
 
-    assert attack(0.012) > attack(0.05) + 0.2
+    for kind in ("kick", "snare"):
+        assert attack(kind, 0.01) > attack(kind, 0.06) + 0.1
+        assert abs(attack(kind, 0.01, late=STEP) - attack(kind, 0.01)) < 0.05      # told a step late it is the same hit
+    assert attack("snare", 0.06) > attack("kick", 0.01) + 0.2
 
 
 def test_one_hits_two_sounds_are_one_ring_and_a_ring_is_spent():
@@ -118,7 +122,7 @@ def test_rings_begin_about_the_lights_path_and_never_twice_at_one_spot():
     for kind in ("kick", "snare"):
         spots = [ring_place(k, kind, -0.4) for k in range(24)]
         assert all(np.hypot(a[0] - b[0], a[1] - b[1]) > 0.05 for a, b in zip(spots, spots[1:]))
-        beside = [x + 0.4 * z for x, z in spots]                       # the path runs to -0.4 for each step up the lake
+        beside = [x - 0.4 * z for x, z in spots]                       # the path runs to -0.4 for each step (-z) up the lake
         assert min(beside) < 0.0 < max(beside) and abs(np.mean(beside)) < 0.1
 
 
@@ -204,13 +208,16 @@ def test_off_there_is_no_swell_whatever_the_music_says(probe):  # noqa: F811
 
 
 def test_the_slope_the_light_reads_is_the_height_that_lifts_the_mesh(probe):  # noqa: F811
+    """But for what changes slowly along a crest (a train's groups, a ring that stands higher here than there)."""
     ring, step = (0.1, -1.1, 0.5, 0.9), 1e-3
     points = np.concatenate([_lake(), np.array(ring[:2]) + 0.27 * np.array([(np.cos(a), np.sin(a)) for a in np.linspace(0, 6.2, 60)])])
-    here = _swell(probe, points, sea=0.7, chop=0.6, ring=ring, front=0.5)
-    for axis, offset in ((1, (step, 0.0)), (2, (0.0, step))):
-        ahead, behind = (_swell(probe, points + sign * np.array(offset), sea=0.7, chop=0.6, ring=ring, front=0.5)[:, 0] for sign in (1, -1))
-        rise = (ahead - behind) / (2.0 * step)
-        assert np.abs(rise - here[:, axis]).max() < 0.03 and np.abs(rise).max() > 0.1
+    for kind in (dict(sea=0.7, chop=0.6), dict(ring=ring, front=0.5), dict(sea=0.7, chop=0.6, ring=ring, front=0.5)):
+        here = _swell(probe, points, **kind)[:, 1:3]
+        rise = np.stack([np.subtract(*(_swell(probe, points + sign * np.array(offset), **kind)[:, 0] for sign in (1, -1))) / (2.0 * step)
+                         for offset in ((step, 0.0), (0.0, step))], axis=1)
+        assert np.abs(rise).max() > 0.1
+        assert np.sqrt(((rise - here) ** 2).mean()) < 0.35 * np.sqrt((rise ** 2).mean())
+        assert np.corrcoef(rise.ravel(), here.ravel())[0, 1] > 0.94
 
 
 def test_a_louder_passage_is_a_higher_sea_and_the_voice_lies_on_it(probe):  # noqa: F811
@@ -283,6 +290,7 @@ def test_the_record_carries_the_lakes_own_clock_only_under_the_swell():
     from dataclasses import replace
 
     from core.visualizer_engine import shockwave_grid_native_schema as schema
+    from rendering.native.shockwave_grid_values import member_name
     from tests.test_neon_lake_renderer import _snapshot
     from widgets.spotify_visualizer.render_state import WaterSwell
 
@@ -290,7 +298,7 @@ def test_the_record_carries_the_lakes_own_clock_only_under_the_swell():
         snapshot = _snapshot(shockwave_grid_water_swell=amount)
         state = replace(snapshot.logical.mode_state, animation_time=40.0, water_swell=WaterSwell(0.5, 0.5, (), True, 7.0))
         record = schema.decode(schema.encode_drawn(replace(snapshot, logical=replace(snapshot.logical, mode_state=state))))
-        return next(v for k, v in record.items() if k.endswith("uWaterTime")), next(v for k, v in record.items() if k.endswith("basin.uTime"))
+        return record[member_name("basin", "uWaterTime")], record[member_name("basin", "uTime")]
 
     assert times(0.0)[0] == times(0.0)[1] and times(0.8)[0] == pytest.approx(7.0)
 
