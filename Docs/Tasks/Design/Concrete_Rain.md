@@ -183,6 +183,11 @@ offscreen tests beside it):**
   | Corner | 1.95 / 2.37 ms | 1.90 / 2.37 ms |
   | Alley | 1.92 / 2.32 ms | 1.84 / 2.28 ms |
 
+  Once more after the last corrections to the water's text, two passes each, two other runs on the card (2760 MHz):
+  the corner 1.91 and 2.30 at rest, 2.62 and 2.37 in the loudest passage; the alley 1.85 and 1.86, 2.29 and 2.40.
+  The lower pass of each is the table's figure; the corner's other pass is .25 to .4 dearer, in the water or the
+  falling rain by turns, most likely the shared card. Not repeated on an idle one.
+
 - **A step of the street on top of that frame** (32 rows at 4K, median, one in twenty, most): the corner 4.2, 7.0 and
   8.5 ms, the alley 2.3, 4.5 and 5.8. In the alley half the rows cost .64 of a step; in the corner .84: most likely a
   few rays there march so long that the others wait for them. The picture under the road is dear in few rows (up to 5 ms
