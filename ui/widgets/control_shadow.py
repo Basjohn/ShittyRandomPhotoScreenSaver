@@ -995,8 +995,8 @@ def _style_one_widget(
         return
 
     if isinstance(widget, target_types):
-        if isinstance(widget, QLineEdit) and isinstance(widget.parent(), QAbstractSpinBox):
-            pass
+        if isinstance(widget, QLineEdit) and isinstance(widget.parent(), (QAbstractSpinBox, QComboBox)):
+            pass                         # a box's own text field: an effect inside its box's effect draws nothing
         else:
             _ensure_styled_background(widget)
             if isinstance(widget, QAbstractSpinBox):

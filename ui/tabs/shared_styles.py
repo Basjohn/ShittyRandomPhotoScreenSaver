@@ -15,8 +15,8 @@ try:
 except Exception:  # pragma: no cover - PySide test/import fallback
     Shiboken = None  # type: ignore[assignment]
 
-from PySide6.QtCore import QSignalBlocker, QSize, Signal, Qt
-from PySide6.QtGui import QColor, QPainter, QPen
+from PySide6.QtCore import QEvent, QSignalBlocker, QSize, Signal, Qt
+from PySide6.QtGui import QColor, QPainter, QPalette, QPen
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -372,6 +372,20 @@ def apply_shared_label_style(label: QLabel, role: str) -> None:
         raise KeyError(f"Unknown shared label style role: {role!r}")
     label.setStyleSheet(style_sheet)
     _remember_live_label(label, role)
+
+
+class LinkNote(QLabel):
+    """A note with a link in it. The link takes the theme's text colour: Qt's own is a dark grey nobody can read on a dark
+    theme, and no style sheet reaches it."""
+
+    def event(self, event) -> bool:  # type: ignore[override]
+        handled = super().event(event)
+        if event.type() in (QEvent.Type.Polish, QEvent.Type.StyleChange):
+            palette, colour = self.palette(), _theme_qcolor("text.primary")
+            if palette.color(QPalette.ColorRole.Link) != colour:
+                palette.setColor(QPalette.ColorRole.Link, colour)
+                self.setPalette(palette)
+        return handled
 
 
 def _render_shared_style_bundle(

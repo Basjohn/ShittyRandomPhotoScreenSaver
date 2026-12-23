@@ -120,11 +120,12 @@ def _update_media_progress_controls(tab) -> None:
 
     progress_toggle = getattr(tab, "media_playback_progress_enabled", None)
     options = getattr(tab, "_media_progress_options_container", None)
-    if options is not None:
-        options.setEnabled(
-            progress_toggle is not None
-            and progress_toggle.isChecked()
-        )
+    for gated in (options, getattr(tab, "media_playback_progress_height", None)):
+        if gated is not None:
+            gated.setEnabled(
+                progress_toggle is not None
+                and progress_toggle.isChecked()
+            )
     shadow_color = getattr(tab, "media_playback_progress_shadow_color_btn", None)
     shadow_toggle = getattr(tab, "media_playback_progress_shadow_enabled", None)
     if shadow_color is not None:
@@ -531,7 +532,22 @@ def build_media_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
         tab._default_bool('media', 'show_controls')
     )
     tab.media_show_controls.stateChanged.connect(tab._save_settings)
-    controls_layout.addWidget(tab.media_show_controls)
+    controls = add_check_columns(controls_layout)
+    controls.addWidget(tab.media_show_controls)
+
+    tab.media_mute_button_enabled = QCheckBox("Enable System Mute Button")
+    tab.media_mute_button_enabled.setProperty("circleIndicator", True)
+    tab.media_mute_button_enabled.setToolTip(
+        ("Show a small mute toggle button near the media card. "
+         "Single-click toggles system-wide mute on/off through PulseAudio or PipeWire.") if platform_paths.IS_LINUX else
+        "Show a small mute toggle button near the media card. "
+        "Single-click toggles system-wide mute on/off (requires pycaw/Core Audio)."
+    )
+    tab.media_mute_button_enabled.setChecked(
+        tab._default_bool('media', 'mute_button_enabled')
+    )
+    tab.media_mute_button_enabled.stateChanged.connect(tab._save_settings)
+    controls.addWidget(tab.media_mute_button_enabled)
 
     tab.media_playback_progress_enabled = QCheckBox("Show Playback Progress Bar")
     tab.media_playback_progress_enabled.setProperty("circleIndicator", True)
@@ -546,12 +562,9 @@ def build_media_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.media_playback_progress_enabled.stateChanged.connect(
         lambda: _update_media_progress_controls(tab)
     )
-    seek_layout.addWidget(tab.media_playback_progress_enabled)
-
-    tab._media_progress_options_container = QWidget()
-    progress_options_layout = fit_nested_rows(QVBoxLayout(tab._media_progress_options_container))
-
-    progress_height_row = _aligned_row(progress_options_layout, "Bar Height:")
+    progress_half, height_half = add_pair_row(seek_layout)
+    progress_half.addWidget(tab.media_playback_progress_enabled)
+    progress_height_row = _aligned_row(height_half, "Bar Height:")
     tab.media_playback_progress_height = QSpinBox()
     tab.media_playback_progress_height.setRange(3, 18)
     tab.media_playback_progress_height.setSuffix(" px")
@@ -561,6 +574,9 @@ def build_media_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.media_playback_progress_height.valueChanged.connect(tab._save_settings)
     progress_height_row.addWidget(tab.media_playback_progress_height)
     progress_height_row.addStretch()
+
+    tab._media_progress_options_container = QWidget()
+    progress_options_layout = fit_nested_rows(QVBoxLayout(tab._media_progress_options_container))
 
     progress_track_half, progress_fill_half = add_pair_row(progress_options_layout)
     progress_track_row = _aligned_row(progress_track_half, "Track Colour:")
@@ -648,20 +664,6 @@ def build_media_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     progress_glow_row.addStretch()
     seek_layout.addWidget(tab._media_progress_options_container)
     _update_media_progress_controls(tab)
-
-    tab.media_mute_button_enabled = QCheckBox("Enable System Mute Button")
-    tab.media_mute_button_enabled.setProperty("circleIndicator", True)
-    tab.media_mute_button_enabled.setToolTip(
-        ("Show a small mute toggle button near the media card. "
-         "Single-click toggles system-wide mute on/off through PulseAudio or PipeWire.") if platform_paths.IS_LINUX else
-        "Show a small mute toggle button near the media card. "
-        "Single-click toggles system-wide mute on/off (requires pycaw/Core Audio)."
-    )
-    tab.media_mute_button_enabled.setChecked(
-        tab._default_bool('media', 'mute_button_enabled')
-    )
-    tab.media_mute_button_enabled.stateChanged.connect(tab._save_settings)
-    controls_layout.addWidget(tab.media_mute_button_enabled)
 
     for toggle, body in (
         (provider_toggle, provider_body),

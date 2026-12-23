@@ -64,6 +64,24 @@ def test_a_theme_that_already_reads_well_keeps_its_own_status_colours():
         theme.status_text("unknown")
 
 
+def test_a_link_in_a_note_is_as_readable_as_the_text_and_follows_the_theme(qt_app):
+    from ui.settings_theme_runtime import get_active_settings_theme, set_active_settings_theme
+    from ui.tabs import shared_styles
+
+    before = get_active_settings_theme()
+    light = next(theme for theme in _themes() if _own_desktop(theme) == 255)
+    note = shared_styles.LinkNote("See <a href='https://example.org'>this page</a>.")
+    shared_styles.apply_shared_label_style(note, "INFO_LABEL_STYLE")
+    note.ensurePolished()
+    try:
+        for theme in (before, light, before):
+            set_active_settings_theme(theme)
+            assert note.palette().link().color().getRgb() == tuple(theme.color("text.primary").as_tuple())
+    finally:
+        set_active_settings_theme(before)
+        note.deleteLater()
+
+
 def test_a_status_line_follows_the_theme_while_it_is_shown(qt_app):
     """Steam's and Gmail's lines had fixed colours made for a dark window."""
     from PySide6.QtWidgets import QLabel

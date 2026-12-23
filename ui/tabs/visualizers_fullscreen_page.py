@@ -104,11 +104,12 @@ class FullscreenModePage(QWidget):
             tab, group_layout, mode_key=FULLSCREEN_BUCKET_SCOPE, bucket_key=FULLSCREEN_BUCKETS[1], title="Preset Name",
             helper_text="The preset's name, shown for a moment when the preset changes.")
         self.preset_corner = self._corner_row(preset_layout, "preset")
+        shown = add_check_columns(preset_layout)
         self.preset_always_show = self._check(
-            preset_layout, "Always Show", "preset", "always_show",
+            shown, "Always Show", "preset", "always_show",
             "Keep the preset's name on screen; a new preset fades in its place.")
         self.preset_card = self._check(
-            preset_layout, "Card", "preset", "card",
+            shown, "Card", "preset", "card",
             "Show the name on a card with the theme's border and surface, like the widgets.")
 
         _host, now_playing_layout = build_collapsible_bucket(

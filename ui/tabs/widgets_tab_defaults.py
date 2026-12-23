@@ -408,7 +408,16 @@ def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     )
     tab.widget_shadows_enabled.setChecked(tab._default_bool("shadows", "enabled"))
     tab.widget_shadows_enabled.stateChanged.connect(tab._save_settings)
-    appearance_layout.addWidget(tab.widget_shadows_enabled)
+    drop_shadows = add_check_columns(appearance_layout)
+    drop_shadows.addWidget(tab.widget_shadows_enabled)
+    tab.widget_header_shadows_enabled = QCheckBox("Enable Widget Header Drop Shadows")
+    tab.widget_header_shadows_enabled.setProperty("circleIndicator", True)
+    tab.widget_header_shadows_enabled.setToolTip(
+        "Paints header-frame drop shadows without Qt graphics effects."
+    )
+    tab.widget_header_shadows_enabled.setChecked(tab._default_bool("shadows", "header_enabled"))
+    tab.widget_header_shadows_enabled.stateChanged.connect(tab._save_settings)
+    drop_shadows.addWidget(tab.widget_header_shadows_enabled)
 
     darkness_half, blur_half = add_pair_row(appearance_layout)
     _add_shadow_spin_row(
@@ -490,15 +499,6 @@ def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
             "direction. 0 keeps the authored distance."
         ),
     )
-
-    tab.widget_header_shadows_enabled = QCheckBox("Enable Widget Header Drop Shadows")
-    tab.widget_header_shadows_enabled.setProperty("circleIndicator", True)
-    tab.widget_header_shadows_enabled.setToolTip(
-        "Paints header-frame drop shadows without Qt graphics effects."
-    )
-    tab.widget_header_shadows_enabled.setChecked(tab._default_bool("shadows", "header_enabled"))
-    tab.widget_header_shadows_enabled.stateChanged.connect(tab._save_settings)
-    appearance_layout.addWidget(tab.widget_header_shadows_enabled)
 
     _build_shadow_direction_picker(
         tab,

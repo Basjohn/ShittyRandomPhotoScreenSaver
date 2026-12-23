@@ -753,7 +753,7 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     imap_layout.setContentsMargins(0, 0, 0, 0)
     imap_layout.setSpacing(8)
 
-    imap_info = QLabel(
+    imap_info = shared_styles.LinkNote(
         "Enter your Gmail address and an <b>App Password</b>.<br>"
         "Create one at <a href='https://myaccount.google.com/apppasswords'>"
         "myaccount.google.com/apppasswords</a> (requires 2-Step Verification)."

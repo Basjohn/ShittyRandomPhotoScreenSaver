@@ -213,8 +213,8 @@ def build_weather_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.weather_show_forecast.setToolTip("Display tomorrow's forecast below current weather")
     tab.weather_show_forecast.stateChanged.connect(tab._save_settings)
     tab.weather_show_forecast.stateChanged.connect(tab._update_stack_status)
-    forecasts = add_check_columns(content_layout)
-    forecasts.addWidget(tab.weather_show_forecast)
+    shown_parts = add_check_columns(content_layout)
+    shown_parts.addWidget(tab.weather_show_forecast)
 
     # Separate from the compact Tomorrow line. Height admission is owned by QML.
     tab.weather_show_five_day_forecast = QCheckBox("Show 5-Day Forecast")
@@ -224,7 +224,7 @@ def build_weather_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
         "Show five daily icons and short weekday labels when the card has vertical room"
     )
     tab.weather_show_five_day_forecast.stateChanged.connect(tab._save_settings)
-    forecasts.addWidget(tab.weather_show_five_day_forecast)
+    shown_parts.addWidget(tab.weather_show_five_day_forecast)
 
     # Show details row
     tab.weather_show_details = QCheckBox("Show Details (Rain/Humidity/Wind)")
@@ -232,7 +232,7 @@ def build_weather_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.weather_show_details.setChecked(tab._default_bool('weather', 'show_details_row'))
     tab.weather_show_details.setToolTip("Display weather detail metrics with icons")
     tab.weather_show_details.stateChanged.connect(tab._save_settings)
-    content_layout.addWidget(tab.weather_show_details)
+    shown_parts.addWidget(tab.weather_show_details)
 
     # Show condition icon
     tab.weather_show_icon = QCheckBox("Show Weather Icon")
@@ -240,7 +240,7 @@ def build_weather_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.weather_show_icon.setChecked(tab._default_bool('weather', 'show_condition_icon'))
     tab.weather_show_icon.setToolTip("Display weather condition icon (clear, cloudy, rain, etc.)")
     tab.weather_show_icon.stateChanged.connect(tab._save_settings)
-    content_layout.addWidget(tab.weather_show_icon)
+    shown_parts.addWidget(tab.weather_show_icon)
 
     # Icon sub-controls container (shown only when show_icon is checked)
     tab._weather_icon_container = QWidget()
@@ -248,7 +248,8 @@ def build_weather_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
 
     icon_align_row = _aligned_row(icon_place_half, "Icon Position:")
     tab.weather_icon_alignment = StyledComboBox()
-    tab.weather_icon_alignment.addItems(["LEFT", "RIGHT"])
+    for words, side in (("Left", "LEFT"), ("Right", "RIGHT")):
+        tab.weather_icon_alignment.addItem(words, side)
     tab._set_combo_text(tab.weather_icon_alignment, tab._default_str('weather', 'icon_alignment'))
     tab.weather_icon_alignment.currentTextChanged.connect(tab._save_settings)
     icon_align_row.addWidget(tab.weather_icon_alignment)
@@ -377,7 +378,7 @@ def save_weather_settings(tab: WidgetsTab) -> dict:
         'show_five_day_forecast': tab.weather_show_five_day_forecast.isChecked(),
         'show_details_row': tab.weather_show_details.isChecked(),
         'show_condition_icon': tab.weather_show_icon.isChecked(),
-        'icon_alignment': tab.weather_icon_alignment.currentText(),
+        'icon_alignment': tab.weather_icon_alignment.currentData(),
         'icon_size': tab.weather_icon_size.value(),
         'show_background': tab.weather_show_background.isChecked(),
         'bg_opacity': tab.weather_bg_opacity.value() / 100.0,

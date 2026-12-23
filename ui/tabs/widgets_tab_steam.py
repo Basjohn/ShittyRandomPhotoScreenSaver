@@ -1203,8 +1203,7 @@ def _build_card_group(
         )
 
     if key == "achievement_pulse":
-        selection_half, appid_half = add_pair_row(content_layout)
-        selection_row = _aligned_row(selection_half, "Game Selection:")
+        selection_row = _aligned_row(content_layout, "Game Selection:")
         selection_mode = StyledComboBox()
         for label_text, mode in _ACHIEVEMENT_SELECTION_OPTIONS:
             selection_mode.addItem(label_text, mode)
@@ -1217,7 +1216,7 @@ def _build_card_group(
         selection_row.addWidget(selection_mode)
         selection_row.addStretch()
 
-        appid_row = _aligned_row(appid_half, "Custom App ID:")
+        appid_row = _aligned_row(content_layout, "Custom App ID:")
         custom_appid = QSpinBox()
         custom_appid.setRange(0, 2_147_483_647)
         custom_appid.setSpecialValueText("Not set")
@@ -1230,15 +1229,13 @@ def _build_card_group(
         appid_row.addWidget(custom_appid)
         appid_row.addStretch()
 
-        artwork_row = _aligned_row(appearance_layout, "Artwork:")
         show_artwork = QCheckBox("Show Artwork")
         show_artwork.setProperty("circleIndicator", True)
         show_artwork.setChecked(tab._default_bool(key, "show_artwork"))
         show_artwork.stateChanged.connect(tab._save_settings)
         show_artwork.stateChanged.connect(lambda _state: _update_achievement_artwork_controls(tab))
         tab.achievement_pulse_show_artwork = show_artwork
-        artwork_row.addWidget(show_artwork)
-        artwork_row.addStretch()
+        appearance_layout.addWidget(show_artwork)
 
         shape_half, artwork_width_half = add_pair_row(appearance_layout)
         artwork_shape_row = _aligned_row(shape_half, "Artwork Shape:")
@@ -1372,9 +1369,10 @@ def _build_card_group(
         double_capsule.setChecked(tab._default_bool(key, "double_capsules"))
         double_capsule.stateChanged.connect(tab._save_settings)
         tab.achievement_pulse_double_capsules = double_capsule
-        appearance_layout.addWidget(double_capsule)
+        double_half, capsule_font_half = add_pair_row(appearance_layout)
+        double_half.addWidget(double_capsule)
 
-        capsule_font_row = _aligned_row(appearance_layout, "Capsule Font Size:")
+        capsule_font_row = _aligned_row(capsule_font_half, "Capsule Font Size:")
         capsule_font_size = QSpinBox()
         capsule_font_size.setRange(
             ACHIEVEMENT_CAPSULE_FONT_SIZE_MIN,
@@ -1395,14 +1393,15 @@ def _build_card_group(
         capsule_font_row.addStretch()
         _update_achievement_capsule_style_controls(tab)
 
-        latest_row = _aligned_row(content_layout, "Latest Unlocks:")
+        latest_half, latest_count_half = add_pair_row(content_layout)
         show_latest = QCheckBox("Show Latest Unlocks")
         show_latest.setProperty("circleIndicator", True)
         show_latest.setChecked(tab._default_bool(key, "show_latest"))
         show_latest.stateChanged.connect(tab._save_settings)
         show_latest.stateChanged.connect(lambda _state: _update_achievement_latest_controls(tab))
         tab.achievement_pulse_show_latest = show_latest
-        latest_row.addWidget(show_latest)
+        latest_half.addWidget(show_latest)
+        latest_row = _aligned_row(latest_count_half, "Unlocks Shown:")
         latest_count = QSpinBox()
         latest_count.setRange(1, 5)
         latest_count.setValue(tab._default_int(key, "latest_unlock_count"))
@@ -1411,7 +1410,6 @@ def _build_card_group(
         latest_row.addWidget(latest_count)
         latest_row.addStretch()
 
-        latest_artwork_row = _aligned_row(content_layout, "Latest Artwork:")
         show_latest_artwork = QCheckBox("Show Latest Achievement Artwork")
         show_latest_artwork.setProperty("circleIndicator", True)
         show_latest_artwork.setToolTip(
@@ -1422,8 +1420,7 @@ def _build_card_group(
         )
         show_latest_artwork.stateChanged.connect(tab._save_settings)
         tab.achievement_pulse_show_latest_artwork = show_latest_artwork
-        latest_artwork_row.addWidget(show_latest_artwork)
-        latest_artwork_row.addStretch()
+        content_layout.addWidget(show_latest_artwork)
         _update_achievement_latest_controls(tab)
 
         fields_label = QLabel("Displayed Fields:")
@@ -1492,7 +1489,8 @@ def _build_card_group(
         playtime_row.addWidget(minimum_playtime)
         playtime_row.addStretch()
 
-        preferred_playtime_row = _aligned_row(content_layout, "Prefer Playtime Under:")
+        playtime_half, unlocks_half = add_pair_row(content_layout)
+        preferred_playtime_row = _aligned_row(playtime_half, "Prefer Playtime Under:")
         preferred_playtime = QSpinBox()
         preferred_playtime.setRange(1, 1_000)
         preferred_playtime.setSuffix(" h")
@@ -1507,7 +1505,7 @@ def _build_card_group(
         preferred_playtime_row.addWidget(preferred_playtime)
         preferred_playtime_row.addStretch()
 
-        preferred_unlocks_row = _aligned_row(content_layout, "Prefer Unlocks Up To:")
+        preferred_unlocks_row = _aligned_row(unlocks_half, "Prefer Unlocks Up To:")
         preferred_unlocks = QSpinBox()
         preferred_unlocks.setRange(0, 100)
         preferred_unlocks.setValue(
@@ -1608,15 +1606,13 @@ def _build_card_group(
             setattr(tab, f"abandonment_issues_show_{field_id}", field_toggle)
             fields.addWidget(field_toggle)
 
-        artwork_row = _aligned_row(appearance_layout, "Artwork:")
         show_artwork = QCheckBox("Show Game Artwork")
         show_artwork.setProperty("circleIndicator", True)
         show_artwork.setChecked(tab._default_bool(key, "show_artwork"))
         show_artwork.stateChanged.connect(tab._save_settings)
         show_artwork.stateChanged.connect(lambda _state: _update_abandonment_controls(tab))
         tab.abandonment_issues_show_artwork = show_artwork
-        artwork_row.addWidget(show_artwork)
-        artwork_row.addStretch()
+        appearance_layout.addWidget(show_artwork)
 
         shape_half, artwork_size_half = add_pair_row(appearance_layout)
         shape_row = _aligned_row(shape_half, "Artwork Shape:")
