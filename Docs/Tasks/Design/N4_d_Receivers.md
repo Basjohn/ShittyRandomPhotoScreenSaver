@@ -82,7 +82,9 @@ Rain-Slick Floor, Probe Room and Shoreline proof-preset compositions.
     neighbouring pixels up to twenty of the picture's apart, so a pixel gathers what lies between them (`mirrorDrawn`),
     by more places read, not from a blurred picture: that holds a rim's light as little more than white and lost it. The
     waves lean further, so lights lie long and soft (`WATER_LEAN`), and the curve that lets dim light sink is gentle:
-    the steep one cut every soft light out with a hard edge.
+    the steep one cut every soft light out with a hard edge. Far off that lean averaged the waves into an even grey
+    sheet (auditor: "read as wet" before), so a light is drawn out by so much at most (`WATER_DRAWN`) and silver and
+    dark lie beside each other there again: judge far water by the spread of its brightness, never by its mean alone.
   - Left: a thin broken rim of colour along the waterline, rain rings on the pools (N6.1's field), form on the near
     right bank, the lone boulder on its edge.
   - Owed: the cost at 4K, still and turning, on a quiet GPU. The field is worked out per pixel each frame; drawing it

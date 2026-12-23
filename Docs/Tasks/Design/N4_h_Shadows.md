@@ -278,6 +278,9 @@ What the plate turned out to need (built, not accepted yet: `[~]`):
   curve between its cells instead of straight from one to the next. The auditor prefers the new edges (23 Dec).
 - [ ] **At the narrow neck the shadow's outline is slightly lumpy** (auditor, 23 Dec; 4K, 20.50 s at 3150, 1010 and
   22.00 s at 3665, 890 of `1985_loud1`).
+- [~] **The wide dark neck at the right edge is true** (22.00 s, 1845-1920, 385-430 at 1080p): read with hard edges the
+  map shows two ribbons over each other there and one alone right under the ribbon. The read before `65c8caf98` had
+  shrunk the neck and lightened that piece. The number of strips changes nothing in it.
 - [ ] **Several threaded ribbons cast one brown slab** (auditor, 23 Dec). Lighter and darker bands where they lie over
   one another would make it the ribbons' own shadow.
 - [ ] A branch sentinel for the program that casts (`reactivity_store.SENTINELS`, `waveform_ribbon`), captured once the
