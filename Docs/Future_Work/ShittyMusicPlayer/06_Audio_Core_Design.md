@@ -196,7 +196,8 @@ in the tests, and AAC is unpacked by us.
   directly.
 - **Until then such a file is refused with its reason** (decided 23 Dec). Its AAC-LC part alone is the same song at half
   the rate, without the upper half of its sound. Playing that would sound like a fault of the player. Many of these
-  files do not announce themselves, so the packets are asked, not only the header.
+  files do not announce themselves, so the first two packets are asked, not only the header. One packet alone refuses
+  nothing: it may be damaged, and then the song plays without it.
 
 ### Gains: the format's and the host's
 

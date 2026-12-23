@@ -126,7 +126,7 @@ private:
     uint64_t least() const { return shape_.aac ? 9 : 24; }
 
     // What the codec needs: the packets have ADTS headers, then the description a file with a list of its packets would
-    // have, then the first packet, because the description does not say everything.
+    // have, then the first two packets, because the description does not say everything.
     void describeAac(Contents &contents)
     {
         const uint32_t profile = like_[2] >> 6, rateCode = (like_[2] >> 2) & 15, channels = ((like_[2] & 1u) << 2) | (like_[3] >> 6);
@@ -134,9 +134,10 @@ private:
         contents.codec = CodecId::Aac;
         contents.setup = { 1, 0, 2, uint8_t(described >> 8), uint8_t(described) };
         MpegFrame frame;
-        Packet first;
-        if (headAt(first_, frame) && take(first_, frame.bytes, first))
-            contents.setup.insert(contents.setup.end(), first.data.begin(), first.data.end());
+        Packet packet;
+        uint64_t at = first_;
+        for (int i = 0; i < 2 && headAt(at, frame) && take(at, frame.bytes, packet); ++i, at += frame.bytes)
+            addPacket(contents.setup, packet.data);
     }
 
     // The header at `at` if it belongs to this stream, with the frame's length filled in.

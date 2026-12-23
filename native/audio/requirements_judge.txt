@@ -1,11 +1,14 @@
 # The second judge of the audio core's decoders (native/audio/judge.py): FFmpeg as a Python package, on GitHub's runners only.
-# Never linked, never shipped. pip refuses any file whose hash is not here: the wheels for the Linux, Windows and macOS runners.
+# Never linked, never shipped. pip refuses any file whose hash is not here: the wheels for the Linux, Windows and both macOS runners.
 av==19.1.0 \
     --hash=sha256:11b038fd6a842030fb7d2bc9bb43c1fe3fe57009f98fe7c9ac9a5c26e1c4c190 \
     --hash=sha256:08f65c244f6101d295d0562d7fccec842322c6835559054408d5a07a47b85bd7 \
-    --hash=sha256:13cc54108dbbc010a15d94692319dd4184ec21cba46616f0517bf589dbdf8143
+    --hash=sha256:13cc54108dbbc010a15d94692319dd4184ec21cba46616f0517bf589dbdf8143 \
+    --hash=sha256:e4fb20a760c25339253716d4b5e726bbd5a6d0738116a97cc944378f42086940
 numpy==2.5.5 \
     --hash=sha256:c48960d420e90cf305cb1fde0d4e6082cc90512cda87a9acf0b6e04e91cf4abe \
     --hash=sha256:20145b11776d2f7570cd61351b156a51d3a341822282095baa819d87272bc710 \
     --hash=sha256:229743571f901a082f031f511dc4f926b4b4a714075d98b1ff2af62d836365ac \
-    --hash=sha256:7ca51125c76817de53473dae31ddc17213776472761bea9cca68a1a0037a4827
+    --hash=sha256:7ca51125c76817de53473dae31ddc17213776472761bea9cca68a1a0037a4827 \
+    --hash=sha256:ab3ff087826c49d07953d0219eb00663ce5b1a0ef0a6b757e1ac041b09387428 \
+    --hash=sha256:1c24be6a82f5f257afc4dbefde4c3b56dee02146dfed2be2811940e79576b237

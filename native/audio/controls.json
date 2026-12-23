@@ -462,6 +462,20 @@
     "test": "aac_the_encoders_delay_and_the_end_come_from_every_place_that_tells_them"
   },
   {
+    "name": "aac: one packet is not enough to refuse a song",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "if (refusal.failed() && !ends && !leaves)",
+    "without": "if (refusal.failed())",
+    "test": "aac_other_kinds_of_it_are_refused_in_words"
+  },
+  {
+    "name": "aac: one packet is no habit",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "exact_ = ends || !leaves;\n        if",
+    "without": "exact_ = !leaves;\n        if",
+    "test": "aac_a_packet_that_does_not_end_where_its_sound_ends_is_damaged"
+  },
+  {
     "name": "aac: an encoder that only leaves its name",
     "file": "src/codecs/aac/aac_codec.cpp",
     "code": "            contents.delay += kAacFrames;\n",
@@ -828,7 +842,7 @@
   {
     "name": "aac: damage that looks like another kind",
     "file": "src/codecs/aac/aac_codec.cpp",
-    "code": "return opened_ ? damagedHere() : otherKind();",
+    "code": "        if (opened_ && reason.fault == Fault::Unsupported) //",
     "without": "return otherKind();",
     "test": "aac_other_kinds_of_it_are_refused_in_words"
   },
@@ -849,8 +863,8 @@
   {
     "name": "aac: but not where it is always there",
     "file": "src/codecs/aac/aac_codec.cpp",
-    "code": "exact_ = whole;",
-    "without": "exact_ = exact_ || whole;",
+    "code": "exact_ = ends || !leaves;",
+    "without": "exact_ = true;",
     "test": "aac_a_packet_that_does_not_end_where_its_sound_ends_is_damaged"
   },
   {

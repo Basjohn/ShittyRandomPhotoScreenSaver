@@ -33,10 +33,11 @@ public:
                 continue;
             if (!now.failed() && !packets_.empty()) {
                 readNotes(movie);
-                // AAC's description does not say everything: the codec looks at the first packet, too.
-                std::vector<uint8_t> first;
-                if (contents.codec == CodecId::Aac && load(packets_[0], first))
-                    contents.setup.insert(contents.setup.end(), first.begin(), first.end());
+                // AAC's description does not say everything: the codec looks at the first packets, too.
+                std::vector<uint8_t> packet;
+                for (size_t i = 0; contents.codec == CodecId::Aac && i < std::min<size_t>(packets_.size(), 2); ++i)
+                    if (load(packets_[i], packet))
+                        addPacket(contents.setup, packet);
                 return {};
             }
             reason = std::move(now);

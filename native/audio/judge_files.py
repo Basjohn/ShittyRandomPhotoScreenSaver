@@ -234,7 +234,7 @@ def make_everywhere(maker: Maker) -> None:
     # What the telephone laws lose is lost for both decoders alike, but the original is not what comes out.
     for law in ("pcm_alaw", "pcm_mulaw"):
         for ending in ("wav", "aiff"):
-            maker.ffmpeg(f"ffmpeg_{law}.{ending}", law, "like", small)
+            maker.ffmpeg(f"ffmpeg_{law}.{ending}", law, "like", music(8000, 2, 16))
 
     for name, sound, settings in (
             ("cbr128", cd, {"bit_rate": 128000}), ("cbr320", cd, {"bit_rate": 320000}), ("mono", mono, {"bit_rate": 64000}),
@@ -343,11 +343,14 @@ def make_with_programs(maker: Maker) -> None:
     for name, kind in (("he", "5"), ("he2", "29")):
         maker.program(f"fdk_{name}.m4a", "he_aac", cd, "fdkaac", "-S", "-p", kind, "-b", "48", "-o", "OUT", "IN")
         maker.program(f"fdk_{name}.aac", "he_aac", cd, "fdkaac", "-S", "-p", kind, "-b", "48", "-f", "2", "-o", "OUT", "IN")
+    exact = ["--pns", "0"]  # left alone, it turns into noise what sounds like it
     for name, sound, options in (
-            ("usual.m4a", cd, []), ("low.m4a", cd, ["-q", "30"]), ("high.m4a", cd, ["-q", "400"]), ("tns.m4a", cd, ["--tns"]),
-            ("long.m4a", cd, ["--shortctl", "1"]), ("short.m4a", cd, ["--shortctl", "2"]), ("two_sides.m4a", cd, ["--joint", "0"]),
-            ("middle.m4a", cd, ["--joint", "1"]),
-            ("mono.m4a", mono, []), ("round.m4a", round_, []), ("mpeg2.aac", cd, ["--mpeg-vers", "2"]), ("mpeg4.aac", cd, ["--mpeg-vers", "4"])):
+            ("usual.m4a", cd, []), ("low.m4a", cd, ["-q", "30", *exact]), ("high.m4a", cd, ["-q", "400", *exact]),
+            ("tns.m4a", cd, ["--tns", *exact]), ("long.m4a", cd, ["--shortctl", "1", *exact]),
+            ("short.m4a", cd, ["--shortctl", "2", *exact]), ("two_sides.m4a", cd, ["--joint", "0", *exact]),
+            ("middle.m4a", cd, ["--joint", "1", *exact]), ("one_sound.m4a", cd, ["--joint", "2", *exact]),
+            ("mono.m4a", mono, []), ("round.m4a", round_, exact), ("mpeg2.aac", cd, ["--mpeg-vers", "2", *exact]),
+            ("mpeg4.aac", cd, ["--mpeg-vers", "4"])):
         maker.program(f"faac_{name}", "aac", sound, "faac", "-v0", *options, "-o", "OUT", "IN")
 
     old = ("ffmpeg", "-v", "error", "-y", "-i", "IN")

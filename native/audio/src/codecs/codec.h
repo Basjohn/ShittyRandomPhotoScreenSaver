@@ -45,6 +45,14 @@ struct Contents {
     Reason missing;      // what the file does not have or what of it is not played, told once all of the above was
 };
 
+// For a codec that must look at packets before it can say what they are: puts one behind the setup, its length in front.
+inline void addPacket(std::vector<uint8_t> &setup, const std::vector<uint8_t> &packet)
+{
+    for (int shift = 24; shift >= 0; shift -= 8)
+        setup.push_back(uint8_t(packet.size() >> shift));
+    setup.insert(setup.end(), packet.begin(), packet.end());
+}
+
 // Turns packets into samples. It never sees a file, counts nothing and names no library in this header.
 class Codec {
 public:

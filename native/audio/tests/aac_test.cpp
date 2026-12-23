@@ -834,10 +834,19 @@ TEST(aac_other_kinds_of_it_are_refused_in_words)
         }
         for (const uint8_t byte : song.packets[0])
             out.put(byte, 8);
-        told.packets[0] = out.bytes;
+        told.packets[0] = told.packets[1] = out.bytes;
         refused(told.mp4(), Fault::Unsupported);
         refused(adts(told), Fault::Unsupported);
-        // Later in a song damage may look like that. It is damage.
+        // Damage may look like that, too: where the next packet is as it should be, and later in a song.
+        told.packets[1] = song.packets[1];
+        for (const Bytes &file : { told.mp4(), adts(told) }) {
+            Reason nothing;
+            const auto played = openTrack(file, nothing);
+            CHECK(played != nullptr);
+            checkBridged(*played, readOn(*played), whole(song.mp4(), song));
+            CHECK(!played->ending().failed());
+            CHECK(played->gaps() == (std::vector<Gap> { { 0, 2 * 1024, true } }));
+        }
         told = makeSong(44100, kArrangements[1], 12, 15);
         const Bytes good = whole(told.mp4(), told);
         told.packets[5] = told.packets[11] = Bytes(out.bytes.begin(), out.bytes.begin() + 40);
@@ -897,11 +906,14 @@ TEST(aac_a_packet_that_does_not_end_where_its_sound_ends_is_damaged)
     };
     prove(more(0, 12, 0).mp4(), song);    // zeros are nothing
     prove(more(0, 12, 0x5A).mp4(), song); // an encoder that always does it
-    Reason reason;
-    const auto track = openTrack(more(5, 6, 0x5A).mp4(), reason);
-    CHECK(track != nullptr);
-    checkBridged(*track, readOn(*track), whole(song.mp4(), song));
-    CHECK(track->gaps() == (std::vector<Gap> { { 5 * 1024, 2 * 1024, true } }));
+    for (const size_t one : { size_t(0), size_t(5) }) { // the first packet alone proves no habit
+        const Case at("packet " + std::to_string(one));
+        Reason reason;
+        const auto track = openTrack(more(one, one + 1, 0x5A).mp4(), reason);
+        CHECK(track != nullptr);
+        checkBridged(*track, readOn(*track), whole(song.mp4(), song));
+        CHECK(track->gaps() == (std::vector<Gap> { { int64_t(one) * 1024, 2 * 1024, true } }));
+    }
 }
 
 TEST(aac_what_would_be_far_too_loud_is_damaged)

@@ -55,8 +55,8 @@ std::vector<Place> arrangement(uint32_t number)
 
 class AacCodec final : public Codec {
 public:
-    // The setup: 1 if the packets have ADTS headers, two bytes with the length of the description, the description, and
-    // the first packet.
+    // The setup: 1 if the packets have ADTS headers, two bytes with the length of the description, the description, and the
+    // first two packets.
     Reason open(Contents &contents) override
     {
         const std::vector<uint8_t> &setup = contents.setup;
@@ -67,20 +67,13 @@ public:
         Bits in(setup.data() + 3, size);
         if (Reason reason = readDescription(in); reason.failed())
             return reason;
-        // The first packet may tell what the description does not: that there is more than this profile, or the speakers.
-        Packet first;
-        Block block;
-        first.data.assign(setup.begin() + ptrdiff_t(3 + size), setup.end());
-        const Reason reason = decode(first, block);
-        if (reason.fault == Fault::Unsupported)
+        if (Reason reason = lookAt(setup, 3 + size); reason.failed())
             return reason;
-        if (places_.empty())
-            return damaged("The beginning of the file is damaged.");
         reset();
         opened_ = true;
         // FAAC tells its delay nowhere, but writes its name into its first packet.
         static constexpr char kFaac[] = "libfaac";
-        if (std::search(first.data.begin(), first.data.end(), kFaac, kFaac + 7) != first.data.end()) {
+        if (std::search(setup.begin() + ptrdiff_t(3 + size), setup.end(), kFaac, kFaac + 7) != setup.end()) {
             contents.delay += kAacFrames;
             contents.frames = std::max<int64_t>(contents.frames - kAacFrames, 0);
         }
@@ -101,6 +94,8 @@ public:
             reset();
         block.hollow = alone_ && packet.frame > 0; // it leans on a packet that was not there
         Reason reason = unpack(packet, block);
+        if (opened_ && reason.fault == Fault::Unsupported) // damage can look like anything
+            reason = damagedHere();
         alone_ = reason.failed();
         if (alone_ || block.hollow)
             block.frames = 0;
@@ -111,6 +106,40 @@ public:
     int64_t runUp() const override { return kAacFrames; }
 
 private:
+    // The first packets tell what the description does not: that there is more than this profile, who the speakers are, and
+    // whether this encoder leaves something behind the sound. One of them may be damaged and look like anything, so a packet
+    // that can be read counts for more than one that would be refused.
+    Reason lookAt(const std::vector<uint8_t> &setup, size_t at)
+    {
+        bool ends = false, leaves = false; // some packet ends where its sound ends, or could be read but for what is behind it
+        Reason refusal;
+        while (at + 4 < setup.size()) {
+            Packet packet;
+            Block block;
+            const size_t size = std::min<size_t>(be32(setup.data() + at), setup.size() - at - 4);
+            packet.data.assign(setup.begin() + ptrdiff_t(at + 4), setup.begin() + ptrdiff_t(at + 4 + size));
+            packet.fresh = true;
+            at += 4 + size;
+            const bool known = !places_.empty();
+            Reason reason = decode(packet, block);
+            ends = ends || !reason.failed();
+            if (reason.fault == Fault::Damaged) {
+                exact_ = false;
+                reason = decode(packet, block);
+                leaves = leaves || !reason.failed();
+                exact_ = true;
+            }
+            if (reason.failed() && !known)
+                places_.clear(), byTag_ = false;
+            if (reason.fault == Fault::Unsupported)
+                refusal = std::move(reason);
+        }
+        exact_ = ends || !leaves;
+        if (refusal.failed() && !ends && !leaves)
+            return refusal;
+        return places_.empty() ? damaged("The beginning of the file is damaged.") : Reason {};
+    }
+
     Reason unpack(const Packet &packet, Block &block)
     {
         const uint8_t *p = packet.data.data();
@@ -135,10 +164,7 @@ private:
             if (!play(block, part, parts))
                 return damagedHere();
         }
-        // Nothing may be left over. An encoder that always leaves something shows it in the first packet.
-        const bool whole = head <= size && Bits(p + head, size - head).done();
-        if (!opened_)
-            exact_ = whole;
+        const bool whole = head <= size && Bits(p + head, size - head).done(); // nothing is left over
         return whole || !exact_ ? Reason {} : damagedHere();
     }
 
@@ -242,8 +268,8 @@ private:
 
     uint32_t channelOf(uint32_t speaker) const { return uint32_t(std::popcount(layout_ & (speaker - 1))); }
 
-    // One packet's elements, up to the spectrum of every channel. What is not supported is only believed where the packet makes
-    // sense: damage can look like anything.
+    // One packet's elements, up to the spectrum of every channel. That it is HE-AAC is only believed where the rest of the
+    // packet makes sense.
     Reason readElements(Bits &in, uint64_t seed)
     {
         bool isHigh = false;
@@ -259,7 +285,7 @@ private:
                 return !all || places_.empty() ? damagedHere() : isHigh ? highEfficiency() : Reason {};
             }
             if (kind == Coupling)
-                return opened_ ? damagedHere() : otherKind();
+                return otherKind();
             if (kind == Fill) {
                 uint32_t count = in.read(4);
                 count += count == 15 ? in.read(8) - 1 : 0;

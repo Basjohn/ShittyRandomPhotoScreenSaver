@@ -123,23 +123,23 @@ def shift(one: np.ndarray, other: np.ndarray) -> int:
     return best if best < n else best - size
 
 
-def energy(data: np.ndarray, rate: int) -> np.ndarray:
-    """Of every half second, in every band of 1 kHz, of every channel."""
-    size = 2048
-    window, step = np.hanning(size)[:, None], max(rate // 2048, 1)
-    blocks = [np.abs(np.fft.rfft(data[at:at + size] * window, axis=0)) ** 2 for at in range(0, len(data) - size, size // 2)]
-    pieces = np.add.reduceat(np.stack(blocks), np.arange(0, len(blocks), step), axis=0)
-    return np.add.reduceat(pieces, np.arange(0, size // 2 + 1, max(round(size * 1000 / rate), 1)), axis=1)
+def energy(data: np.ndarray, many: int, wide: int) -> np.ndarray:
+    """In pieces of ``many`` times 1024 frames and bands of ``wide`` lines, 1024 of which reach up to half the rate."""
+    window = np.hanning(2048)[:, None]
+    blocks = np.stack([np.abs(np.fft.rfft(data[at:at + 2048] * window, axis=0)) ** 2 for at in range(0, len(data) - 2048, 1024)])
+    return np.add.reduceat(np.add.reduceat(blocks, np.arange(0, len(blocks), many), axis=0), np.arange(0, 1025, wide), axis=1)
 
 
-def beside_noise(one: np.ndarray, noise: np.ndarray, other: np.ndarray, rate: int) -> tuple[float, float]:
+def beside_noise(one: np.ndarray, noise: np.ndarray, other: np.ndarray, rate: int) -> tuple[float, float | None]:
     """In decibels: how much further FFmpeg's sound is from the core's than the core's from itself with other noise, at the
-    worst place, and how much louder the core's noise is than FFmpeg's."""
-    least = energy(np.random.default_rng(1).normal(0, TOLERANCES["aac"][0], one.shape), rate)  # all that rounding may do
-    own, apart, mine, its = (energy(data, rate) for data in (noise, one - other, one, other))
-    pure = own > (mine + its) / 2  # nothing but noise: two of a kind are twice as far apart as each is loud
-    louder = 10 * math.log10(mine[pure].sum() / its[pure].sum()) if pure.any() else 0.0
-    return float(10 * np.log10(((apart + least) / (own + least)).max())), louder
+    worst place, and how much louder the core's noise is than FFmpeg's, in the mean of all places that are nothing
+    else. None: too few."""
+    rounding = np.random.default_rng(1).normal(0, TOLERANCES["aac"][0], one.shape)  # all that may be where no noise is
+    own, apart, least = (energy(data, max(rate // 2048, 1), max(round(2048000 / rate), 1)) for data in (noise, one - other, rounding))
+    further = float(10 * np.log10(((apart + least) / (own + least)).max()))
+    apart, mine, its = (energy(data, 1, 8) for data in (one - other, one, other))
+    pure = apart > (mine + its) / 2  # nothing but noise: two of a kind are twice as far apart as each is loud
+    return further, float(10 * np.log10(mine[pure] / its[pure]).mean()) if pure.sum() >= 200 else None
 
 
 def opus_quality(compare: Path, mine: np.ndarray, other: np.ndarray, scratch: Path) -> str | None:
@@ -195,11 +195,13 @@ def compared(file: judge_files.File, mine: Unpacked, other: Unpacked) -> dict:
     if figures["shift"]:
         wrong.append(f"begins {figures['shift']} frames later than FFmpeg's")
     if mine.noise is not None:
-        figures["further"], figures["louder"] = beside_noise(one, mine.noise[:n], two, mine.rate)
+        figures["further"], louder = beside_noise(one, mine.noise[:n], two, mine.rate)
         if figures["further"] > FURTHER:
             wrong.append(f"somewhere {figures['further']:.1f} dB further from FFmpeg's than noise explains")
-        if abs(figures["louder"]) > LOUDNESS:
-            wrong.append(f"its noise is {figures['louder']:.2f} dB louder than FFmpeg's")
+        if louder is not None:
+            figures["louder"] = louder
+        if abs(louder or 0) > LOUDNESS:
+            wrong.append(f"its noise is {louder:.2f} dB louder than FFmpeg's")
         return figures
     if abs(figures["level"] - 1) > 0.001:
         wrong.append(f"its level is {figures['level']:.5f} of FFmpeg's")
