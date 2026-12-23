@@ -464,7 +464,7 @@ def _size(value: str) -> tuple[int, int]:
 
 
 def main() -> None:
-    from tools import artifact_paths
+    from tools import artifact_paths, evidence_media
     from tools.visualizer_replay.vocal_tracking import recordings_folder
 
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
@@ -487,6 +487,7 @@ def main() -> None:
     recordings = args.recordings or recordings_folder()
     names = args.clips.split(",") if args.clips else sorted(path.stem for path in recordings.glob("*.jsonl"))
     overrides = {key: json.loads(value) for key, value in (item.split("=", 1) for item in args.set)}
+    evidence_media.redirect_output(args, "out", "light_flicker")              # published by finish()
     args.out.mkdir(parents=True, exist_ok=True)
     open_capture(*(args.sheet_size if args.sheet else args.size)).close()     # the application and its hidden host
     results, series = {}, {}
@@ -518,4 +519,6 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    from tools import evidence_media
+
+    raise SystemExit(evidence_media.finish(main()))

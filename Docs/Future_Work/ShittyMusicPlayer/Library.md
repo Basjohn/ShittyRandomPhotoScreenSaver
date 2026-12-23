@@ -20,7 +20,8 @@ requirements.
 ## Scope and status
 
 [02 · Admission and milestones](02_ShittyMusicPlayer_Implementation_Plan.md) · [Proof and budgets](Verification.md) ·
-Deferred
+Admitted 23 Dec 2026, waits for its
+[step](02_ShittyMusicPlayer_Implementation_Plan.md#0a3-phase-ladder-with-entry-and-exit-gates)
 
 Start from the [M2 repository](Workspace.md). [Mock R2 and R7–R11](04_Full_Player_Mock_2026-11-11.md) supplies the
 visual requirements. This M4 is independent of the earlier current-product Appearance Theme milestone.

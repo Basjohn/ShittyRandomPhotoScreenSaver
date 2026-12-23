@@ -4,16 +4,18 @@
 
 ## Summary
 
-The deferred design chapter for SMP's native media core (built headless first), M3 playback, PCM analysis for the
-Visualizer and the native renderer seams. It records what already exists and must stay independent, the core's
-build-and-falsify steps, output and device handling, the plan's acceptance insertions and an audio quality target. It is
-a design for later admission; no player dependency follows from it today.
+The design chapter for SMP's native media core (built headless first, admitted 23 December 2026), M3 playback, PCM
+analysis for the Visualizer and the native renderer seams. It says what is ours and what FFmpeg may do. It records what
+already exists and must stay independent, the core's build-and-falsify steps, output and device handling, the plan's
+acceptance insertions and an audio quality target. Nothing of it reaches a Screensaver or Dashboard build before the SMP
+gate opens.
 
 ## Index
 
 - [Scope and status](#scope-and-status)
 - [1. What already exists, and what must stay independent](#1-what-already-exists-and-what-must-stay-independent)
 - [MC · Native media core, built first (operator, 13 Dec 2026)](#mc--native-media-core-built-first-operator-13-dec-2026)
+  - [Who does what: ours, and the guest](#who-does-what-ours-and-the-guest)
   - [Build and falsify one slice at a time](#build-and-falsify-one-slice-at-a-time)
   - [Output-device hotplug](#output-device-hotplug)
 - [2. PCM analysis source seam (admit and implement with SMP
@@ -30,12 +32,13 @@ a design for later admission; no player dependency follows from it today.
 ## Scope and status
 
 [02 · Admission and milestones](02_ShittyMusicPlayer_Implementation_Plan.md) · [Proof and budgets](Verification.md) ·
-Deferred
+Steps 0 to 4 admitted
 
-The filename and dates preserve earlier links. This is a deferred design: [MC](#mc-native-media-core) follows M0 and
-precedes M1; M3 follows [M2](Workspace.md). The operator chose C++ audio from the first audible slice on 16 November
-2026, and on 13 December placed the core first so nothing is ported later. Qt Multimedia period-size or metadata
-experiments elsewhere are historical research. No player dependency follows from them.
+The filename and dates preserve earlier links. The [order and the operator's
+decisions](02_ShittyMusicPlayer_Implementation_Plan.md#decided-by-the-operator-23-december-2026) are in 02. The operator
+chose C++ audio from the first audible slice on 16 November 2026, and on 13 December placed the core first so nothing is
+ported later. Qt Multimedia period-size or metadata experiments elsewhere are historical research. No player dependency
+follows from them.
 
 ## 1. What already exists, and what must stay independent
 
@@ -68,17 +71,20 @@ its first line, so M2 and M3 integrate it rather than port to it.
   ([§0A.5](Verification.md#0a5-dormancy-nothing-costs-anything-when-smp-is-off)).
 - [ ] **Scope.**
   - Shared event-driven WASAPI output with underrun counters (slice 1 below).
-  - FFmpeg decode (slice 2).
+  - The decoders (slice 2).
   - The media probe: tags, duration, embedded art and technical format. M2's scanner reads through it, and no Python
     tag parser exists ([Library §5.2](Library.md#52-artwork-and-metadata)).
-  - An audio-packet hash: the content identity M2 and M4 use to follow a moved, renamed or retagged file.
+  - An audio-packet hash: the content identity M2 and M4 use to follow a moved, renamed or retagged file. Hash, loudness
+    and peaks are taken while a song is unpacked to be played, never by a pass that reads the whole library
+    ([drives](Verification.md#0a5a-the-operators-sound-and-drives)).
   - EBU R128 loudness per track and album, from which §13's ReplayGain is computed for untagged files.
   - Seek-bar waveform peaks and artwork thumbnail decode, off every GUI thread.
   - The analysis tap's producer: a non-blocking shared-memory ring with one writer and several readers (every client's
     Visualizer worker reads the same music, [Reentry §2A](Reentry.md#2a-one-player-per-user-session)), proven at MC with
     test readers. M3 connects it to the existing Visualizer worker through §2's source transaction; MC changes no
     reactivity.
-  - Linux: PipeWire shared output behind the same output seam. Exclusive mode is shown as unavailable on Linux.
+  - Linux: shared output through the PulseAudio client library, which PipeWire serves too, behind the same output
+    seam (operator, 23 Dec). Exclusive mode is shown as unavailable on Linux.
 - [ ] **Threads.** The render thread registers with MMCSS "Pro Audio". PCM moves through preallocated lock-free SPSC
   rings. State reaches Python through an OS event wrapped in `QWinEventNotifier` (Linux: `QSocketNotifier` on an
   eventfd); the latest value wins, and no `QTimer` polls.
@@ -103,12 +109,69 @@ its first line, so M2 and M3 integrate it rather than port to it.
 - [ ] **Gate M3:** real local codecs/seek and source timing measured; no double DSP, playback restart, orphan
       worker/device or stale callback.
 
+### Who does what: ours, and the guest
+
+Operator, 23 Dec 2026: "If one day we are at 90% and you say a barrier exists because of FFMPEG (like it did with
+Python, Pyside6 and QT6 in visuals) I'll be pretty niffed." And on unpacking files ourselves: open source "that has the
+research done but make our own". So nothing the product stands on belongs to FFmpeg.
+
+- **Ours, all of it:** output and device handling, clocks, buffers, queue and gapless joins, seeking, mixing, equalizer,
+  ReplayGain, volume, fades, resampling, loudness, channel layouts and everything the Visualizers are given.
+- **Unpacking a file is one small interface:** open, format, read samples, go to sample N, close. Samples come out in
+  the file's own format, ahead of time, on a decoder thread. No decoder's types or errors are seen outside its own
+  folder; a test refuses their headers anywhere else. Every file's structure is read by our own code, and a decoder is
+  handed packets only ([how](06_Audio_Core_Design.md#2-the-decoder-interface)).
+- **The main formats use small open decoders, compiled into the core from pinned sources,** which we may change where it
+  helps. One decoder per format in the product; a second one only in the tests, as the reference to compare with.
+
+| Format | Decoder | Licence | Checked |
+| --- | --- | --- | --- |
+| WAV, AIFF | own | ours | - |
+| FLAC | libFLAC | BSD-3-Clause (the library; its tools are GPL and stay out) | 23 Dec, xiph.org |
+| MP3 | minimp3's frame decoder; the index, delay and padding are read by us | CC0 | 23 Dec |
+| Opus | libopus, own Ogg reader | BSD-3-Clause | 23 Dec |
+| Ogg Vorbis | libvorbis with libogg's bit reader, own Ogg reader | BSD-3-Clause | 23 Dec; libogg's own text still to read |
+| ALAC | Apple's decoder, own reader for the M4A file around it | Apache-2.0 | 23 Dec |
+| WavPack | its own library | BSD-3-Clause | 23 Dec; take only the library's files |
+| APE | Monkey's Audio SDK, 10.18 or newer (older ones have another licence) | BSD-3-Clause since August 2023 | 23 Dec; after the others |
+| AAC and rare formats | FFmpeg, the guest | LGPL-2.1 or later, so always a shared library of its own | 23 Dec |
+
+- **Everything ships inside the app** (operator, 23 Dec: "I don't want us requiring user dependencies and so on"). The
+  decoders are compiled into the core, FFmpeg's small library lies beside it, and no codec pack, runtime or download is
+  asked of a user. On Linux the sound client library is the one the app's capture already uses. A format that needs
+  something installed is not supported.
+- **MP4 and M4A are containers, and we play their sound:** AAC through the guest, ALAC through Apple's decoder, both
+  read by our own container reader. Showing an MP4's video is not planned.
+- **The guest is small and replaceable.** AAC has no open decoder as free as the others: FDK-AAC and FAAD2 carry
+  conditions of their own. FFmpeg does AAC and the rare formats, nothing else: no resampling, no filters, no loudness,
+  no output. It is an audio-only build of our own under our own file names, not Qt's copy: that one changes with every
+  PySide6 update, and two sets of the same names collide. This replaces the audit's F5.
+- **Why not FFmpeg for the rest too, once it is there?** The sound would be the same; the control would not. Joins and
+  jumps exact to the sample, changes of our own, and a problem in FFmpeg that costs AAC instead of the player. The price
+  is a few small libraries to keep up to date. If one of them proves worse than FFmpeg in the format tests, that format
+  goes to FFmpeg: the interface makes it one line.
+- **It comes last.** Step 2 is finished and proven with the open decoders before FFmpeg is added, so the engine has
+  stood without it once.
+- **Lossless formats have one right answer:** every sample equals the reference. Lossy ones are compared with the
+  format's own reference decoder within a stated bound.
+- **What no decoder can open:** songs from Spotify and other protected services. They stay with the thin client and the
+  system's sound.
+
+**More for the Visualizers than any capture can give.** The core has unpacked the next seconds before they are heard.
+The ring therefore carries, from its first version: every channel, the stream's rate and layout, the sound before the
+player's volume, the moment each block is heard, and a lead over the sound. Step 4 first proves the same reaction as
+today through the existing worker. What the lead and a song's known loudness can add (a hit drawn at the moment it is
+heard, one fixed scale for a whole song with nothing adaptive) is a step of its own after that, because it changes
+reactivity and needs the operator's word. By then the analysis itself, today a Python worker, is the next thing that
+costs; the ring's layout must let a native reader replace it without a change.
+
 ### Build and falsify one slice at a time
 
 1. **Shared output.** Feed known native WAV/PCM through the eventual scheduler to event-driven shared WASAPI.
    Test negotiated format, monotonic submitted frames and observable starvation. Stall decoder and GUI
    separately. A slow GUI must leave hardware delivery intact. Count underruns even if silence is submitted.
-2. **Decoder.** Integrate pinned FFmpeg on the decode workers. Compare length, padding, seeks, truncated media
+2. **Decoders.** The open decoders first, FFmpeg's AAC last ([who does what](#who-does-what-ours-and-the-guest)), on
+   the decode workers. Compare length, padding, seeks, truncated media
    and unsupported-format refusal to legal reference fixtures. Preserve the existing queue on failure.
 3. **Queue.** Schedule two adjacent tracks with distinct markers. Check exact join, next-track cancellation,
    double command delivery, stale completion after seek, repeat/shuffle and independent playlist revisions.
@@ -199,14 +262,11 @@ from window and display lifetime.
       shared playback and directly linked FFmpeg decoding; M3 adds gapless queue scheduling, exclusive output, DSP and
       the Visualizer PCM tap as successive vertical slices. Every slice extends the same shipped-intent engine; probes
       verify that engine rather than creating a parallel player.
-- [ ] **Decoding is delegated, not rewritten:** call pinned, audited FFmpeg libraries (`libavformat`/`libavcodec` and
-      needed format conversion) directly from C++ decode workers. No Python `subprocess` player, Python-side PCM pump or
-      Qt Multimedia decoder in the critical path. Put codec-specific padding, seek and stream format behind a small
-      replaceable native decoder interface; do not implement our own MP3/FLAC/AAC decoders. Every product already ships
-      FFmpeg, as Qt Multimedia's libraries for the app's own sounds (PySide6 6.12.1: FFmpeg 9.0.2, LGPL, read 22 Dec),
-      and `tools/third_party_notices.py` refuses a GPL build and two versions in one product. Settle at M0 whether the
-      player uses those libraries ([audit F5](../../Audits/SMP_Plan_Audit_2026-12-22.md)); a second set
-      of another version fails the build.
+- [ ] **Decoding sits behind one interface** ([who does what](#who-does-what-ours-and-the-guest)), called directly from
+      C++ decode workers. No Python `subprocess` player, Python-side PCM pump or Qt Multimedia decoder in the critical
+      path. Every product already ships FFmpeg as Qt Multimedia's libraries for the app's own sounds; the player does
+      not use that copy. `tools/third_party_notices.py` refuses two versions in one product and must learn ours by its
+      own names, still refusing a GPL build.
 - [ ] **Real-time boundary:** the native engine owns the audio device clock, sample-frame positions,
       bounded/preallocated PCM queues, prebuffered next-track data and native DSP scheduling. The WASAPI render service
       must never acquire the GIL, call Qt/Quick, wait for the decoder/Visualizer, perform file or network I/O,
@@ -214,8 +274,8 @@ from window and display lifetime.
       versioned/generation-fenced transactions; publish underruns and device timing as diagnostics.
 - [ ] **Native output:** implement event-driven WASAPI shared and exclusive backends with format/device negotiation,
       output buffer accounting, hot-unplug/reopen recovery and an explicit bit-transparent bypass route. The player
-      persists through all UI/display/QRhi lifecycle changes. The output seam stays narrow enough for MC's PipeWire
-      backend, so Linux adds no second audio engine.
+      persists through all UI/display/QRhi lifecycle changes. The output seam stays narrow enough for the Linux backend,
+      so Linux adds no second audio engine.
 - [ ] **Actual codec evidence:** run `tools/music_backend_native_smoke.py` on legal MP3, FLAC, Ogg/Vorbis, Opus, WAV and
       AAC fixtures for decode, audible play, seek, rate, duration, repeat, gapless and device behaviour. Declare
       unsupported formats honestly. No production acceptance based solely on mock PCM or an isolated codec benchmark.
@@ -293,18 +353,21 @@ must report device, driver, negotiated route, sample counters, capture point and
 
 ## 13. Audio quality: on par with or beyond MusicBee
 
+**The bar since 23 Dec 2026: far beyond MusicBee,** in control, output and quality, with the Visualizers as what nobody
+else has. Everything below is the least, not the goal.
+
 Operator: "aim for quality, compatible and adjustable audio as on par or beyond with apps like Music Bee as possible. Do
 not shy away from custom work when it will improve quality/performance/ux." The bar is measured, not promised.
 **Implementation choice is settled before M3:** build one native C++ SMP audio engine directly, first and headless at
-[MC](#mc-native-media-core), not a Qt Multimedia test player followed by migration. FFmpeg's native libraries supply
-decoding; SMP owns native PCM buffering, sample-clock/queue scheduling, DSP and event-driven WASAPI shared/exclusive
-output. The existing `utils/audio_capture.py` handles *capture*, not audio output, and its device/format negotiation is
-only reference evidence. Learn from SRPSS's QRhi Native Core: reuse proven C++ extension packaging, ownership,
-telemetry, teardown and performance-testing patterns, but keep audio threads, clock, lifecycle and recovery independent
-of GPU resources or GUI/display generations. Python owns library/queue policy, settings and commands; it never feeds
-individual audio buffers or runs the real-time callback. No second DSP engine for the Visualizer: the bounded post-DSP
-PCM analysis tap feeds its existing worker and is never allowed to backpressure playback. Native implementation is
-incremental, but every increment is the final architecture.
+[MC](#mc-native-media-core), not a Qt Multimedia test player followed by migration. Small open decoders behind our own
+interface unpack the files; SMP owns native PCM buffering, sample-clock/queue scheduling, DSP and event-driven WASAPI
+shared/exclusive output. The existing `utils/audio_capture.py` handles *capture*, not audio output, and its
+device/format negotiation is only reference evidence. Learn from SRPSS's QRhi Native Core: reuse proven C++ extension
+packaging, ownership, telemetry, teardown and performance-testing patterns, but keep audio threads, clock, lifecycle and
+recovery independent of GPU resources or GUI/display generations. Python owns library/queue policy, settings and
+commands; it never feeds individual audio buffers or runs the real-time callback. No second DSP engine for the
+Visualizer: the bounded post-DSP PCM analysis tap feeds its existing worker and is never allowed to backpressure
+playback. Native implementation is incremental, but every increment is the final architecture.
 
 - [ ] **Output modes:** WASAPI shared and **exclusive** (bit-perfect target in compatible bypass, event-driven),
   selectable output device with hot-unplug recovery, sample rate follows the source in exclusive mode (44.1 / 48 / 88.2
@@ -312,8 +375,8 @@ incremental, but every increment is the final architecture.
   per device. **Evidence:** compare native decoder PCM with the exact samples submitted to WASAPI in format-compatible,
   DSP-bypassed exclusive mode; require bit-exact internal PCM-path equality. Where hardware/driver permits, use a
   suitable digital-output capture to verify the external path. Ordinary WASAPI loopback captures shared-mode audio and
-  cannot validate exclusive-mode output. Record supported and refused device formats. Linux output is PipeWire shared
-  only; exclusive is shown as unavailable there, never silently substituted.
+  cannot validate exclusive-mode output. Record supported and refused device formats. Linux output is shared only;
+  exclusive is shown as unavailable there, never silently substituted.
 - [ ] **Gapless playback** across tracks of the same stream format (0 ms gap, measured on a recorded loopback of a
   known gapless album), with LAME/iTunes encoder delay and padding honoured for MP3/AAC; **crossfade** (0-12 s,
   equal-power, optional auto-only-between-albums) as an alternative; pre-buffered next track.
@@ -323,9 +386,10 @@ incremental, but every increment is the final architecture.
   unsupported in the UI.
 - [ ] **DSP chain, in this order, each bypassable and bit-transparent at neutral:** ReplayGain (track/album, pre-amp,
   clip prevention; tags read, never written on play), a parametric / 10- or 31-band graphic EQ with presets, a
-  user-ordered insert slot, volume with a dither stage at the output bit depth, optional high-quality resampler
-  (SoXR-class, VHQ) only when the device cannot follow the source. **Evidence:** at neutral settings with matching
-  formats the output is bit-identical to the decoder output; each stage's cost is ≤ 2% of a core at 192 kHz.
+  user-ordered insert slot, volume with a dither stage at the output bit depth, our own choice of high-quality resampler
+  (measured by sweeps against SoXR-class quality, never FFmpeg's) only when the device cannot follow the source.
+  **Evidence:** at neutral settings with matching formats the output is bit-identical to the decoder output; each
+  stage's cost is ≤ 2% of a core at 192 kHz.
 - [ ] **Upmixing and downmixing (operator, 11 Nov 2026: "everything from upmixing, downmixing to replay gain,
   device select and so on, audio crossfade too"):** explicit channel-layout handling as a stage of the DSP chain:
   stereo to multichannel and multichannel to stereo with stated coefficients, selectable per output device, and

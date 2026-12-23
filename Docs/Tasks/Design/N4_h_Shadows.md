@@ -22,6 +22,7 @@ light. Shadow Theatre (Waveform's strands, see-through) and Canopy Cut (kelp on 
   - [Canopy Cut, sixth round](#canopy-cut-sixth-round)
   - [Canopy Cut, seventh round](#canopy-cut-seventh-round)
   - [Canopy Cut, eighth round](#canopy-cut-eighth-round)
+  - [Canopy Cut, ninth round](#canopy-cut-ninth-round)
 
 ## Scope and status
 
@@ -527,3 +528,20 @@ Two gains asked for after the audit of the seventh (7 against the plate, 7.5 on 
   edge; the shadows' leaf shapes are less clear than the plate's; the middle ribbons still cross.
 - [ ] **Cost at 4K**: to be timed by the lead. No pass and no tap was added; a shadow's edge is looked for over a wider
   disc (`WIDEST`), and each bead's place takes a few more sums.
+
+### Canopy Cut, ninth round
+
+From the operator's live run of 23 Dec. Judged in motion, over songs, a pause and idle, never on stills alone.
+
+- [ ] **The surface is still too fast** ("the surface also still moves too fast regardless of music power"). The 0.6 of
+  22 Dec scales a clock that itself runs with the music (`_motion_rate`: about .5 at rest, over 2 when loud), so loud
+  music takes it far past what was slowed. Here the surface gets a clock of its own, summed as the other is: slow at
+  rest, and only a little quicker at the loudest; what the music moves is the height of its swells, its glints and the
+  light through it. The net of light on the ledge keeps going with it. Kelp and the other scenes keep their pace.
+- [ ] **Bubbles through the whole water** ("the bubbles are sparse and all concentrated near the camera"; "bubble
+  placement and fill rework"). They are born in one narrow patch near the eye. They should fill the picture from the
+  near water to the haze: large ones few and well apart, many middling and small ones farther off, paler and slower with
+  distance, in loose groups with open water between, right side and behind the kelp included, and never a wall before
+  the stand. How many are seen follows the music as in the other scenes. The bead columns stay.
+- [ ] **A little more push to the right** ("bubbles need more force to the right as well, just a bit"): they rise more
+  slantwise, with the kelp's lean and the surface's way. A bit: still rising far more than drifting.
