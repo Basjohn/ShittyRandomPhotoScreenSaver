@@ -121,9 +121,9 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
 ## 1. Order of work (strict)
 
 - **Where it stands (23 Dec, evening):** [Concrete Rain](Docs/Tasks/Design/Concrete_Rain.md) is in main `[~]`; the
-  operator tried it live; the rain has its whole range since, the lit windows' depth is the last correction, then its
-  frame cost (6e, a successor). Extruded Bubble's ice is paused until Concrete Rain is finished (operator, 23 Dec). In
-  main and waiting for the operator `[~]`: Neon Lake's [Crescent
+  operator tried it live; the rain has its whole range since and the lit windows follow the voice as deep as the picture
+  shows it; now its frame cost (6e, a successor). Extruded Bubble's ice is paused until Concrete Rain is finished
+  (operator, 23 Dec). In main and waiting for the operator `[~]`: Neon Lake's [Crescent
   Gap](Docs/Tasks/Design/N4_k_Shafts.md#two-light-sources), the [Theme Studio](Docs/Tasks/Design/Theme_Studio.md), the
   layout slots' previews, layout loads that keep the windows ([QoL](Docs/Tasks/QoL.md)), the Settings pages' alignment,
   Extruded Spectrum's shadow and Sphere's fragments. **Products of 23 Dec**, from `b4df0f279`, are in the release gate

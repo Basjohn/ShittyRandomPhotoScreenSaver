@@ -84,12 +84,20 @@ vec3 sung(vec3 c, float more) {
     vec3 lit = c * (1.0 + more * (near_ ? vec3(1.0, 0.90, 0.62) : vec3(1.0, 0.97, 0.75))); float was = max(c.r, max(c.g, c.b)), top = max(lit.r, max(lit.g, lit.b)), room = max(PANE_MOST - was, 0.12 * was);
     return top > was + 1e-5 ? lit * (was + room * (1.0 - exp(-(top - was) / room))) / top : lit;
 }
+// The alley's window sits a brick deep in its wall: what the glass throws on that brick is strongest beside it and nearly gone at the
+// wall's own face, and its courses show. 1 anywhere else.
+float recess(vec3 eye, vec3 v, float t, float hole, vec2 out_) {
+    float glass = atWindow(eye, v, 0.0).z, before = REVEAL * (glass - t) / (glass - hole); if (!(STANDING > 0.0) || max(out_.x, out_.y) < 0.0 || before > 0.15 || before < 0.0) return 1.0;
+    vec2 past = abs(atWindow(eye, v, -before).xy) - WINDOW_HALF; if (max(past.x, past.y) > 0.012) return 1.0;      // a brick of the wall itself that stands back
+    vec3 p = eye + v * t; float along = out_.x > out_.y ? p.y / 0.075 : p.z / 0.11, course = abs(fract(along) - 0.5);
+    return mix(1.0, (0.16 + 1.25 * exp(-22.0 * before)) * (1.0 - 0.60 * smoothstep(0.38, 0.47, course)) * (0.80 + 0.40 * fract(sin(floor(along) * 12.9898) * 43758.5453)), smoothstep(0.15, 0.142, before));
+}
 // And what of it hangs in the wet air round the window, along a look that goes t far: soft, at its most by the glass, and hardly any before
 // the glass itself, whose bars and figure stay dark. What stands nearer than ``near_`` of the way there has none before it.
 vec3 windowGlow(vec3 eye, vec3 v, float t, float near_) {
     vec3 pane = atWindow(eye, v, -REVEAL); if (!(pane.z > 0.0)) return vec3(0.0);
     const float ROUND = 0.9 * min(WINDOW_HALF.x, WINDOW_HALF.y); vec2 out_ = abs(pane.xy) - WINDOW_HALF; float off = max(length(max(out_ + ROUND, 0.0)) - ROUND, 0.0), far_ = t / pane.z;
-    return (STANDING > 0.0 ? vec3(0.019, 0.0135, 0.0076) : vec3(0.027, 0.0112, 0.0026)) * (0.60 * exp(-4.0 * off) + 0.40 * exp(-1.2 * off)) * smoothstep(near_, 1.0, far_) * mix(1.0, 0.25, smoothstep(0.02, -0.06, max(out_.x, out_.y)) * smoothstep(0.93, 0.97, far_));
+    return (STANDING > 0.0 ? vec3(0.019, 0.0135, 0.0076) : vec3(0.027, 0.0112, 0.0026)) * (0.60 * exp(-4.0 * off) + 0.40 * exp(-1.2 * off)) * smoothstep(near_, 1.0, far_) * mix(1.0, 0.25, smoothstep(0.02, -0.06, max(out_.x, out_.y)) * smoothstep(0.93, 0.97, far_)) * recess(eye, v, t, pane.z, out_);
 }
 // Light through the pane, less what stands before the lamp in the room; glints on bars and drops are lit from outside and stay.
 vec3 behindGlass(vec3 c, vec3 eye, vec3 v, float t) {
