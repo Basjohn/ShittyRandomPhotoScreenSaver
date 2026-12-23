@@ -215,6 +215,10 @@ failure, an Extruded Bubble P repeat frame, an 18 Dec stall pair) are in the [Wa
   of a page with its column (`ui/settings_control_columns.py`) gives a nameless one the words of its row's label. (2)
   Tab passes the headers of all buckets before it enters the open one, because the headers are built first
   (`build_bucket_toggle`'s callers); it should go from a header into its own body. Owner: the lead; nothing owed now.
+- [ ] **Usage Ratio on the Sources page is hard to read in some themes (23 Dec, seen on the alignment's pictures; older
+  than it).** Its frame takes the theme's accent fill and its two figures keep the page's text colour: 2.6 to 1 in
+  Alpine Observatory, where text needs 4.5. The frame also stays as bright while the control is off. Fix: the figures
+  take a text role checked on the frame's own fill (`ui/tabs/sources_tab.py`, `ratioFrame`). Owner: the lead.
 - [~] **The lowest 10 px of a Studio panel took no clicks (23 Dec, found and mended with the alignment).** The scroll
   view's horizontal bar, unseen and with nothing to scroll, lay over them; a row scrolled to the panel's lower edge
   could be missed. `C.ScrollBar.horizontal.policy` is off in every scroll view of the Studio (`StudioShell.qml`,

@@ -356,6 +356,11 @@ shown; a pair's halves start at the same place on every page; a hidden partner m
 - **Switched off:** quiet frame, readable text, derived per theme (`Settings_Theme_Architecture.md`).
 - **Margin** is under Layout on every page that has a Layout bucket; no key or stored value moved.
 
+**Found while checking the whole (23 Dec), and mended:** in a 1900 window the second dots of Transitions → Setup drifted
+300 px off their names; the bucket headers inside a Steam card had moved together (`BUCKET_HEADER_SPACING` is the one
+distance on every level now); Tab reached Volume OSD's Bar Height before the row above it. Each has a guard in
+`tests/test_control_alignment.py` or `tests/test_transitions_tab_setup.py`.
+
 **Studio panels (23 Dec), after the drawing** (`.artifacts/evidence/settings/alignment/20261223_studio_off/`):
 
 - Built as one shared part for every mode, so a mode declares nothing. A panel of a feature that is off ends under its
