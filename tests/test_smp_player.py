@@ -162,6 +162,33 @@ def test_it_begins_soft_and_grows_louder_slowly_however_fast_the_hand(player, tm
 
 
 @needs_module
+def test_a_curve_is_heard_at_once_and_flat_is_the_song_itself(player, tmp_path):
+    window, sound = player.window, player.engine.sound
+    assert [window.curve.itemText(i) for i in range(window.curve.count())] == list(smp_player.CURVES)
+    assert window.curve.currentText() == "Flat" and not player.wait(0.1)["equalizer"]["on"]
+    window.open([_wav(tmp_path / "steady.wav", 30, rate=smp_player.MEMORY_RATE)])
+    window.play_button.click()
+    player.wait(0.5)
+    own = sound[-1]
+    refused = 0
+    for name in list(smp_player.CURVES)[1:]:
+        window.curve.setCurrentText(name)
+        state = player.wait(0.5)
+        refused += sum(result["kind"] == "refused" for result in state["results"])
+        told = state["equalizer"]
+        assert told["on"] and told["highest"] > 1 and abs(told["pregain"] + told["highest"]) < 1e-9, name
+        assert max(map(abs, sound[-4800:])) <= own * 1.001, name                                # never louder than before
+    window.curve.setCurrentText("Deep bass")
+    player.wait(1.0)
+    assert abs(sound[-1] / own - 1) < 0.01                      # the file is one steady value, and all of the bass is its gain
+    window.curve.setCurrentText("Voices")
+    player.wait(1.0)
+    assert sound[-1] < own / 3
+    window.curve.setCurrentText("Flat")
+    assert not player.wait(0.5)["equalizer"]["on"] and sound[-1] == own and not refused
+
+
+@needs_module
 def test_it_says_what_the_core_read_and_what_is_wrong_with_a_file(player, tmp_path):
     spec = importlib.util.spec_from_file_location("audio_core_check", ROOT / "native/audio/check.py")
     check = importlib.util.module_from_spec(spec)

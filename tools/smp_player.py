@@ -5,7 +5,8 @@ It says what the core read in a file, which gain it uses, where a file is damage
 are played one after the other; files opened later take their place.
 
 It opens the sound device on Play and on nothing else, shares it with every other program and lets go of it three seconds
-after a Pause. The volume begins at -40 dB every time. The module that can do this is the window's own
+after a Pause. The volume begins at -40 dB every time. A curve of the equalizer never makes a song's loudest place louder:
+it makes everything else quieter. The module that can do this is the window's own
 (``_srpss_audio_listener``); it comes with every build of the audio core (``python tools/github_remote_build.py run
 --target audio_module``).
 
@@ -27,7 +28,7 @@ if str(ROOT) not in sys.path:
 from PySide6.QtCore import QStandardPaths, Qt, QTimer
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
-    QApplication, QFileDialog, QHBoxLayout, QLabel, QPushButton, QSlider, QVBoxLayout, QWidget,
+    QApplication, QComboBox, QFileDialog, QHBoxLayout, QLabel, QPushButton, QSlider, QVBoxLayout, QWidget,
 )
 
 from tools.admin_drops import let_files_in
@@ -48,6 +49,21 @@ LIMITS = {"peak": "held back, or its loudest place would be too loud", "unknown_
           "speakers": "quieter, so that all its channels fit into these speakers"}
 
 
+def _band(kind: str, frequency: float, gain: float, width: float) -> dict[str, Any]:
+    return {"kind": kind, "frequency": frequency, "gain": gain, "width": width}
+
+
+# To hear what the equalizer does. The last one is ten sliders, from 32 Hz to 16 kHz.
+CURVES: dict[str, dict[str, Any] | None] = {
+    "Flat": None,
+    "Deep bass": {"bands": [_band("low_shelf", 80, 8, 2), _band("bell", 250, -2, 1.5)]},
+    "Warm": {"bands": [_band("low_shelf", 180, 3, 2.5), _band("high_shelf", 5000, -4, 2.5)]},
+    "Voices": {"bands": [_band("low_shelf", 120, -8, 2), _band("bell", 300, -2, 1), _band("bell", 2800, 5, 1.6)]},
+    "Bright": {"bands": [_band("bell", 3500, 2, 1.5), _band("high_shelf", 9000, 6, 2)]},
+    "Quiet evening": {"sliders": [8, 6, 3, 1, 0, 0, 0, 1, 3, 5]},
+}
+
+
 class Songs:
     """The files in their order. The engine has one more than it plays; the rest waits here."""
 
@@ -65,9 +81,12 @@ class Songs:
         self._answered = True
         self._over: set[int] = set()
         self._number = self._track = self._seen = 0
-        self.send("sound", gain="track")
+        self.curve(next(iter(CURVES)))
         self.send("volume", level=level_of(FIRST_DB))
         self.state = engine.state()
+
+    def curve(self, name: str) -> None:
+        self.send("sound", gain="track", equalizer=CURVES[name])
 
     def send(self, kind: str, **wish: Any) -> int:
         self._number += 1
@@ -210,14 +229,19 @@ class PlayerWindow(QWidget):
         self.volume_text.setObjectName("secondary")
         self.volume_text.setMinimumWidth(52)
         self.volume_text.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        self.curve = QComboBox()
+        self.curve.addItems(list(CURVES))
+        self.curve.setAccessibleName("Curve of the equalizer")
         for widget in (self.open_button, self.play_button, QLabel("Volume")):
             row.addWidget(widget)
         row.addWidget(self.volume, 1)
-        row.addWidget(self.volume_text)
+        for widget in (self.volume_text, QLabel("Curve"), self.curve):
+            row.addWidget(widget)
         layout.addLayout(row)
         self.open_button.clicked.connect(self._choose)
         self.play_button.clicked.connect(self._pressed)
         self.volume.valueChanged.connect(self._show)
+        self.curve.currentTextChanged.connect(self.songs.curve)
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.tick)
         self.timer.start(TICK_MS)
@@ -233,9 +257,9 @@ class PlayerWindow(QWidget):
             QWidget {{ background: {css('bucket.open.surface')}; color: {css('text.primary')}; }}
             QLabel#name {{ font-size: 13pt; font-weight: 600; }}
             QLabel#secondary {{ color: {css('text.secondary')}; }}
-            QPushButton {{ background: {css('bucket.closed.surface')}; border: 1px solid {css('bucket.closed.border')};
+            QPushButton, QComboBox {{ background: {css('bucket.closed.surface')}; border: 1px solid {css('bucket.closed.border')};
                 border-radius: 8px; padding: 8px 16px; }}
-            QPushButton:hover {{ background: {css('bucket.closed.hover_surface')}; }}
+            QPushButton:hover, QComboBox:hover {{ background: {css('bucket.closed.hover_surface')}; }}
             QPushButton#primary {{ background: {css('text.primary')}; color: {css('bucket.open.surface')}; font-weight: 600; }}
             QPushButton#primary:disabled {{ background: {css('bucket.closed.surface')}; color: {css('text.disabled')}; }}
             QSlider::groove:horizontal {{ height: 6px; border-radius: 3px; background: {css('control.input.surface')}; }}
