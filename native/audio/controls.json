@@ -436,9 +436,37 @@
   {
     "name": "mp4: an edit leaves out the beginning",
     "file": "src/containers/mp4_file.cpp",
-    "code": "std::min(noted_ ? delay_ : skipped_, end);",
-    "without": "std::min(noted_ ? delay_ : 0, end);",
+    "code": "std::min(noted_ ? delay_ : skipped_ ? skipped_ : contents.delay, end);",
+    "without": "std::min(noted_ ? delay_ : contents.delay, end);",
     "test": "mp4_tables_of_every_shape"
+  },
+  {
+    "name": "mp4: an edit leaves out the end",
+    "file": "src/containers/mp4_file.cpp",
+    "code": "                end = cut;\n",
+    "without": "                end = end + 0 * cut;\n",
+    "test": "aac_the_encoders_delay_and_the_end_come_from_every_place_that_tells_them"
+  },
+  {
+    "name": "mp4: an edit in coarse units costs no sound",
+    "file": "src/containers/mp4_file.cpp",
+    "code": "if (cut + (rate - 1) / movieUnits_ < end)",
+    "without": "if (cut < end)",
+    "test": "mp4_tables_of_every_shape"
+  },
+  {
+    "name": "mp4: a song in several edits is played to its end",
+    "file": "src/containers/mp4_file.cpp",
+    "code": "        if (pieces > 1) //",
+    "without": "        if (pieces > 9) //",
+    "test": "aac_the_encoders_delay_and_the_end_come_from_every_place_that_tells_them"
+  },
+  {
+    "name": "aac: an encoder that only leaves its name",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "            contents.delay += kAacFrames;\n",
+    "without": "",
+    "test": "aac_the_encoders_delay_and_the_end_come_from_every_place_that_tells_them"
   },
   {
     "name": "mp4: packets the file does not have",

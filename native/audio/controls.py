@@ -74,6 +74,7 @@ def main() -> int:
         code, said = run_test(program, entry["test"], args.work)
         if code != 0:
             result["said"] = f"the test fails with the code in place: {said}"
+            print(f"MISSED  {entry['name']}  [{entry['test']}]\n{result['said']}", flush=True)
             continue
         file = copy / entry["file"]
         whole = file.read_bytes()

@@ -168,7 +168,8 @@ class Maker:
             self.problems.append(f"{name}: {encoder} could not make it: {type(exc).__name__}: {exc} {said}")
             return
         original = hashlib.sha256(sound.stored().tobytes()).hexdigest() if judge == "same" else ""
-        told = path.suffix == ".m4a" and judge.startswith("aac") and name.startswith(("ffmpeg", "fdk"))
+        told = (path.suffix == ".m4a" and judge == "aac" and name.startswith(("ffmpeg", "fdk"))
+                and len(sound.data) * 1000 % sound.rate == 0)  # an edit list counts in milliseconds
         self.files.append(File(name, path, encoder, judge, original, len(sound.data) if told else -1))
 
     def ffmpeg(self, name: str, codec: str, judge: str, sound: Music, **settings) -> None:
@@ -270,14 +271,17 @@ def make_everywhere(maker: Maker) -> None:
             *((f"{rate}.m4a", music(rate, 2, 16, 2.0), min(rate * 3, 256000), {})
               for rate in (96000, 88200, 64000, 32000, 24000, 16000, 12000, 11025))):
         maker.ffmpeg(f"ffmpeg_aac_{name}", "aac", "aac", sound, bit_rate=bits, options=exact | options)
-    # The first five arrangements have a number in the format, the others are described element by element.
+    # A length no edit list can say to the frame.
+    maker.ffmpeg("ffmpeg_aac_odd.m4a", "aac", "aac", music(44100, 2, 16, 1.2345), bit_rate=128000, options=exact)
+    # Most arrangements have a number in the format, the others are described element by element. That of 7.1 is too large
+    # for a frame's header.
     for speakers in ("3.0", "4.0", "5.0", "5.1", "7.1(wide)", "quad", "5.1(side)", "6.1", "7.1"):
         channels = av.AudioLayout(speakers).nb_channels
-        for ending in ("m4a", "aac"):
+        for ending in ("m4a",) if speakers == "7.1" else ("m4a", "aac"):
             maker.ffmpeg(f"ffmpeg_aac_{speakers.replace('(', '_').rstrip(')')}.{ending}", "aac", "aac", music(48000, channels, 16, 1.5),
                          speakers=speakers, bit_rate=64000 * channels, options=exact)
-    for name, sound, bits in (("noise.m4a", cd, 64000), ("noise_mono.m4a", mono, 32000), ("noise.aac", cd, 96000)):
-        maker.ffmpeg(f"ffmpeg_aac_{name}", "aac", "aac_noise", sound, bit_rate=bits)
+    for ending in ("m4a", "aac"):
+        maker.ffmpeg(f"ffmpeg_aac_noise.{ending}", "aac", "aac", mono, bit_rate=32000)
     if sys.platform == "win32":
         for rate in (96000, 192000):
             maker.ffmpeg(f"microsoft_aac_{rate // 1000}.m4a", "aac_mf", "aac", cd, bit_rate=rate)
@@ -341,7 +345,8 @@ def make_with_programs(maker: Maker) -> None:
         maker.program(f"fdk_{name}.aac", "he_aac", cd, "fdkaac", "-S", "-p", kind, "-b", "48", "-f", "2", "-o", "OUT", "IN")
     for name, sound, options in (
             ("usual.m4a", cd, []), ("low.m4a", cd, ["-q", "30"]), ("high.m4a", cd, ["-q", "400"]), ("tns.m4a", cd, ["--tns"]),
-            ("long.m4a", cd, ["--shortctl", "1"]), ("short.m4a", cd, ["--shortctl", "2"]), ("two_sides.m4a", cd, ["--no-midside"]),
+            ("long.m4a", cd, ["--shortctl", "1"]), ("short.m4a", cd, ["--shortctl", "2"]), ("two_sides.m4a", cd, ["--joint", "0"]),
+            ("middle.m4a", cd, ["--joint", "1"]),
             ("mono.m4a", mono, []), ("round.m4a", round_, []), ("mpeg2.aac", cd, ["--mpeg-vers", "2"]), ("mpeg4.aac", cd, ["--mpeg-vers", "4"])):
         maker.program(f"faac_{name}", "aac", sound, "faac", "-v0", *options, "-o", "OUT", "IN")
 
@@ -358,7 +363,7 @@ def make_with_programs(maker: Maker) -> None:
             ("own_opus.opus", "opus", music(48000, 2, 16), ["-c:a", "opus", "-strict", "-2", "-b:a", "128k"]),
             ("aac.m4a", "aac", cd, ["-c:a", "aac", "-aac_pns", "0", "-b:a", "128k"]),
             ("aac.aac", "aac", cd, ["-c:a", "aac", "-aac_pns", "0", "-b:a", "192k"]),
-            ("aac_noise.m4a", "aac_noise", cd, ["-c:a", "aac", "-b:a", "64k"]),
+            ("aac_noise.m4a", "aac", cd, ["-c:a", "aac", "-b:a", "64k"]),
             ("own_opus_mono.opus", "opus", music(48000, 1, 16), ["-c:a", "opus", "-strict", "-2", "-b:a", "64k"])):
         maker.program(f"ffmpeg4_{name}", judge, sound, *old, *options, "OUT")
 

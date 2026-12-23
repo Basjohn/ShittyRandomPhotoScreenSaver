@@ -28,7 +28,7 @@ public:
         Reason reason = unsupported("This file holds no sound.");
         for (Box track, rest = movie; find(rest, "trak", track); rest.begin = track.end) {
             bool isSound = false;
-            Reason now = readTrack(track, contents, isSound);
+            Reason now = readTrack(movie, track, contents, isSound);
             if (!isSound)
                 continue;
             if (!now.failed() && !packets_.empty()) {
@@ -81,8 +81,13 @@ public:
             last = usual; // it is damaged, and says so when its turn comes
         if (units_ == rate && !contents.missing.failed() && last_ > 0)
             last = std::min(last, last_);
-        const int64_t end = packets_.back().frame + last;
-        contents.delay = std::min(noted_ ? delay_ : skipped_, end);
+        int64_t end = packets_.back().frame + last;
+        if (kept_ > 0 && movieUnits_ > 0 && !noted_) {
+            const int64_t cut = skipped_ + int64_t(double(kept_) * rate / movieUnits_ + 0.5);
+            if (cut + (rate - 1) / movieUnits_ < end) // less than one unit: the edit only says less well what the table says
+                end = cut;
+        }
+        contents.delay = std::min(noted_ ? delay_ : skipped_ ? skipped_ : contents.delay, end);
         contents.frames = end - contents.delay;
         if (noted_)
             contents.frames = std::min(contents.frames, frames_);
@@ -174,7 +179,7 @@ private:
     }
 
     // Success with no packets: a sound track that has its packets elsewhere.
-    Reason readTrack(const Box &track, Contents &contents, bool &isSound)
+    Reason readTrack(const Box &movie, const Box &track, Contents &contents, bool &isSound)
     {
         Box media, info, tables, box;
         const uint8_t *p = nullptr;
@@ -189,7 +194,7 @@ private:
         units_ = be32(p + (p[0] == 1 ? 20 : 12)); // version 1 has longer dates in front of it
         if (Reason reason = readKind(tables, contents); reason.failed())
             return reason;
-        readEdits(track);
+        readEdits(movie, track);
         return readPackets(tables) ? Reason {} : broken;
     }
 
@@ -303,24 +308,32 @@ private:
         }
     }
 
-    // A list of edits may leave out the track's beginning. Its lengths count in units too coarse to end on a frame, so only
-    // the beginning is taken from it.
-    void readEdits(const Box &track)
+    // A list of edits may leave out the track's beginning and its end. Its lengths count in the whole file's units, often too
+    // coarse to end on a frame; measure() knows what to make of that.
+    void readEdits(const Box &movie, const Box &track)
     {
         Box edits, box;
-        skipped_ = 0;
+        skipped_ = kept_ = 0;
         const uint8_t *p = nullptr;
         if (!find(track, "edts", edits) || !find(edits, "elst", box) || box.size() < 8 || !(p = window_.at(box.begin, 8)))
             return;
         const bool wide = p[0] == 1;
         const uint64_t each = wide ? 20 : 12;
+        int pieces = 0;
         for (uint64_t at = box.begin + 8; at + each <= box.end && (p = window_.at(at, size_t(each))); at += each) {
             const int64_t begins = wide ? int64_t(be64(p + 8)) : int64_t(int32_t(be32(p + 4)));
             if (begins < 0)
                 continue; // a pause before the sound
+            if (++pieces > 1)
+                break;
+            const uint64_t lasts = wide ? be64(p) : be32(p); // 0: to the end
             skipped_ = begins < (int64_t(1) << 40) ? begins : 0;
-            return;
+            kept_ = lasts < (uint64_t(1) << 40) ? int64_t(lasts) : 0;
         }
+        if (pieces > 1) // cut and joined: everything from the first piece on is played
+            kept_ = 0;
+        if (find(movie, "mvhd", box) && box.size() >= 24 && (p = window_.at(box.begin, 24)))
+            movieUnits_ = be32(p + (p[0] == 1 ? 20 : 12));
     }
 
     // The four tables together: how long the packets last, how large they are, how many lie in each chunk and where the
@@ -390,7 +403,9 @@ private:
     uint64_t start_;
     bool endsEarly_ = false; // a box is larger than what the file has of it
     uint32_t units_ = 0;     // of the track's time, in a second
+    uint32_t movieUnits_ = 0; // of the whole file's time
     int64_t skipped_ = 0;    // of the track's beginning
+    int64_t kept_ = 0;       // of the track behind that, in the whole file's units; 0: all
     int64_t last_ = 0;       // how long the last packet is, in the same units
     bool noted_ = false;     // iTunes' note is there:
     int64_t delay_ = 0, frames_ = 0;

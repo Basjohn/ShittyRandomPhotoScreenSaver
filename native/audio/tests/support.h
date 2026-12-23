@@ -475,7 +475,8 @@ struct Ways {
     bool goneFirst = true; // false when a file without its first piece looks like one that never had it
     bool last = true;      // the last one too: false when nobody can know that there was one
     bool goneLast = true;
-    size_t other = 6; // the piece that is damaged together with number 2, so far behind it that they make two gaps
+    // The piece that is damaged together with number 2: so far behind it that a jump behind the first gap ends before it.
+    size_t other = 6;
 };
 
 // Single pieces of a file are damaged or missing: the gap is where they were and as long as they were, and everything behind

@@ -78,6 +78,12 @@ public:
             return damaged("The beginning of the file is damaged.");
         reset();
         opened_ = true;
+        // FAAC tells its delay nowhere, but writes its name into its first packet.
+        static constexpr char kFaac[] = "libfaac";
+        if (std::search(first.data.begin(), first.data.end(), kFaac, kFaac + 7) != first.data.end()) {
+            contents.delay += kAacFrames;
+            contents.frames = std::max<int64_t>(contents.frames - kAacFrames, 0);
+        }
         contents.format = { rate_, uint32_t(std::popcount(layout_)), layout_, SampleType::F32, 32, false };
         return {};
     }

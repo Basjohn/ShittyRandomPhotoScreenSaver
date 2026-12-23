@@ -30,6 +30,9 @@ struct Shape {
     uint32_t perChunk = 5;
     uint32_t units = 0;  // of the track's time in a second, 0: one for each frame
     int64_t skipped = 0; // frames an edit leaves out at the beginning
+    int64_t kept = 0;    // frames behind them that it does not leave out, 0: all
+    uint32_t clock = 1000; // the whole file's units in a second, in which it says that
+    bool inPieces = false; // another edit follows
     std::string kind = {}; // instead of the packed sound's own
     std::string note = {}; // iTunes' note about the encoder's delay
 };
@@ -78,11 +81,17 @@ inline Bytes makeMovie(const Packed &packed, const Sound &sound, const Shape &sh
     const Bytes media = box("mdia", joined({ box("mdhd", Writer().be(0, 12).be(units, 4).be(0, 8).data), handler("soun"),
                                              box("minf", joined({ box("smhd", Bytes(8, 0)), tables })) }));
     Bytes track = box("trak", media);
-    if (shape.skipped) {
+    if (shape.skipped || shape.kept) {
         // First a pause, which is not part of the sound, then the sound from its later beginning on.
-        const Bytes edits = Writer().be(0, 4).be(2, 4).be(100, 4).be(0xFFFFFFFFu, 4).be(0x10000, 4)
-                                .be(1000, 4).be(uint64_t(shape.skipped), 4).be(0x10000, 4).data;
-        track = box("trak", joined({ box("edts", box("elst", edits)), media }));
+        int64_t kept = shape.kept ? shape.kept : -shape.skipped;
+        for (size_t i = 0; i < packed.frames.size() && !shape.kept; ++i)
+            kept += packed.frames[i];
+        Writer edits;
+        edits.be(0, 4).be(shape.inPieces ? 3 : 2, 4).be(100, 4).be(0xFFFFFFFFu, 4).be(0x10000, 4)
+            .be(uint64_t(kept) * shape.clock / sound.rate, 4).be(uint64_t(shape.skipped), 4).be(0x10000, 4);
+        if (shape.inPieces)
+            edits.be(10, 4).be(uint64_t(shape.skipped + kept), 4).be(0x10000, 4);
+        track = box("trak", joined({ box("edts", box("elst", edits.data)), media }));
     }
     const Bytes other = shape.otherTrack ? box("trak", box("mdia", handler("text"))) : Bytes();
     Bytes notes;
@@ -94,7 +103,7 @@ inline Bytes makeMovie(const Packed &packed, const Sound &sound, const Shape &sh
         notes = box("udta", box("meta", joined({ Bytes(4, 0), handler("mdir"), box("ilst", joined({ tag("iTunNORM", " 00000000 00000001"),
                                                                                                     tag("iTunSMPB", shape.note) })) })));
     }
-    return box("moov", joined({ box("mvhd", Bytes(100, 0)), other, track, notes }));
+    return box("moov", joined({ box("mvhd", Writer().be(0, 12).be(shape.clock, 4).be(0, 84).data), other, track, notes }));
 }
 
 inline Bytes makeMp4(const Packed &packed, const Sound &sound, const Shape &shape = {})

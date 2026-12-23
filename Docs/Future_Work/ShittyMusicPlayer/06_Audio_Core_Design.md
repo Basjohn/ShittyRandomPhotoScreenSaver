@@ -128,8 +128,8 @@ Reading a file's structure and unpacking its sound are two jobs with two small C
 | MP3 | Its table of frames is our own. A file with a correct LAME or VBRI note opens at once; one without is read through once, because nothing else tells its exact length. So is one whose note cannot be true for the file's size: some programs count packets of eight frames as one |
 | Opus | A jump unpacks half a second in front of the wanted frame. The 80 ms the format's text asks for leave a difference that can be measured |
 | Ogg | Several recordings behind each other in one file: the first is played, and its end says that there is more |
-| MP4 | The length of the last packet comes from the packet itself, or from the file's table where that says less. A beginning left out by an edit list is honoured. For AAC iTunes' note (`iTunSMPB`) tells the encoder's delay and the exact length, and wins over the edit list |
-| AAC in a file of its own | Nothing tells the encoder's delay, so all that is there is played. It is read through once for its length |
+| MP4 | The length of the last packet comes from the packet itself, or from the file's table where that says less. What an edit list leaves out at the beginning and at the end is left out; new versions of FFmpeg tell the true end only there. Its units are coarse, so an end that differs from the table's by less than one unit is not believed: it would cost a lossless song its last frames. For AAC iTunes' note (`iTunSMPB`) tells the encoder's delay and the exact length, and wins over the edit list |
+| AAC in a file of its own | Nothing tells the encoder's delay, so all that is there is played. FAAC's files are the exception, in MP4 too: that encoder writes its name into the first packet, and its delay is one packet. It is read through once for its length |
 | WavPack | A lossy file with a correction file beside it plays as the lossy one |
 
 **Refused for now, each with a plain sentence:** MPEG layers I and II, Opus for ambisonics, MP4 made of pieces for
@@ -182,8 +182,10 @@ in the tests, and AAC is unpacked by us.
   FFmpeg judges files of six encoders (FFmpeg's of two ages, Fraunhofer's, FAAC, Microsoft's, Apple's) at all usual
   rates and from one to eight channels.
 - **Noise substitution is random by design.** Ours is drawn from the packet's place, so a jump gives the same noise as a
-  straight reading. Against FFmpeg the loudness of each band is compared, not the samples, and only in the files that
-  are made for that.
+  straight reading. Most encoders use it at low bit rates and do not say so. The judge finds out from the file: it has
+  our decoder unpack it twice, with other noise the second time, and what differs then is noise. There FFmpeg's sound
+  may be as far from ours as our two are from each other, and must be as loud. Everywhere else it is held to the
+  samples.
 - **Speakers:** the arrangements with a number, and those a file describes element by element.
 - **HE-AAC (v1 and v2) is wanted, but last:** after AAC-LC and the outputs (operator, 23 Dec: "could we still
   potentially only list radio and podcasts that are supported eventually?"). It is common there and rare in a library.
@@ -440,8 +442,8 @@ How far two correct decoders may be apart, full scale being 1 (one step of 16 bi
 | MP3 | 0.0000088, 0.000061 | ISO 11172-4, a decoder of full accuracy | 0.00000013, 0.0000029 |
 | Vorbis | 0.00000012, 0.00000095 | nobody publishes one; rounding of 32 bit floats, one and eight steps of 24 bit sound | 0.000000035, 0.00000039 |
 | Opus | as Vorbis | the same reasoning, against FFmpeg's libopus decoder, another version than ours | 0.000000019, 0.0000003 |
-| AAC | as Vorbis | the same reasoning | first run owed |
-| AAC with noise substitution | 1.5 dB in any band of 1 kHz and any half second | a thousand random numbers vary by a quarter of a decibel | first run owed |
+| AAC | as Vorbis | the same reasoning | 0.000000021, 0.00000043 |
+| AAC where it is noise | in any band of 1 kHz and any half second at most 20 dB further from us than we are from ourselves with other noise; all noise together within 0.5 dB | computed noise in our own trial came to 7 dB and 0.1 dB: some bands hold noise for one packet only, a handful of random numbers | first run owed |
 
 - **Opus has a third opinion.** FFmpeg's own Opus decoder shares no line with libopus. RFC 6716 (4.2.9) lets each
   decoder choose how speech is turned into 48 kHz, and FFmpeg chose another filter, so its samples differ there and both

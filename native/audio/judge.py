@@ -11,8 +11,9 @@ Opus is judged twice. FFmpeg's libopus decoder has to agree in all of the format
 line with it, but turns speech into 48 kHz with another filter than the format's reference. So it is asked for music only,
 and what it says goes through the format's own conformance tool (RFC 6716, 6.1).
 
-AAC may tell of a band that it is noise, and how loud. Which noise is free, so two decoders never agree there. Such files are
-"aac_noise": loudness is compared in every band of 1 kHz and every half second. All other files of AAC must not need that.
+AAC may tell of a band that it is noise, and how loud. Which noise is free, so two decoders never agree there. The core
+unpacks each file twice, with other noise the second time, and what differs then is noise. There FFmpeg's sound may be as far
+from the core's as the core's two are from each other, and must be as loud. Everywhere else it is held to the same tolerance.
 
     python native/audio/judge.py --program FILE --opus-compare FILE --work DIR --json FILE [--only WORD]
 """
@@ -45,9 +46,9 @@ REFUSED = {"he_aac"}
 #: furthest.
 TOLERANCES = {"mp3": (2 ** -15 / math.sqrt(12), 2 ** -14), "vorbis": (2 ** -23, 2 ** -20), "opus": (2 ** -23, 2 ** -20),
               "aac": (2 ** -23, 2 ** -20)}
-#: Noise: how far a band's loudness may be off, in decibels. 1 kHz for half a second are a thousand random numbers, whose
-#: energy varies by a quarter of a decibel.
-LOUDNESS = 1.5
+#: Noise, in decibels: how much further FFmpeg's sound may be from the core's than the core's is from itself with other noise,
+#: in any band of 1 kHz and any half second; and how far all noise together may be off in loudness.
+FURTHER, LOUDNESS = 20, 0.5
 
 
 @dataclass
@@ -58,26 +59,34 @@ class Unpacked:
     told: int = -1      # frames, before anything was unpacked
     said: str = ""
     speech: bool = False  # Opus: some of it is packed as speech
+    noise: np.ndarray | None = None  # AAC: what changes when the core draws other noise, if anything does
 
 
-def asked(program: Path, file: Path, scratch: Path, jumps: int = 0) -> dict:
-    """What the core says about a file; the sound goes into ``scratch``."""
-    done = subprocess.run([str(program), "--unpack", str(file), "--to", str(scratch), "--jumps", str(jumps)],
+def asked(program: Path, file: Path, scratch: Path, jumps: int = 0, again: Path | None = None) -> dict:
+    """What the core says about a file; the sound goes into ``scratch``, and with other noise into ``again``."""
+    more = ["--again", str(again)] if again else []
+    done = subprocess.run([str(program), "--unpack", str(file), "--to", str(scratch), "--jumps", str(jumps), *more],
                           capture_output=True, text=True, errors="replace")
     if done.returncode:
         raise ValueError(f"the core's program ends with {done.returncode}: {(done.stdout + done.stderr).strip()[:500]}")
     return json.loads(done.stdout)
 
 
-def ours(program: Path, file: Path, scratch: Path, jumps: int) -> Unpacked:
-    told = asked(program, file, scratch, jumps)
+def ours(program: Path, file: Path, scratch: Path, jumps: int, is_aac: bool) -> Unpacked:
+    again = scratch.with_name("again.raw") if is_aac else None
+    told = asked(program, file, scratch, jumps, again)
     if "rate" not in told:
         raise ValueError(f"the core refuses it: {told['fault']}: {told['reason']}")
     data = np.fromfile(scratch, TYPES[told["type"]]).reshape(-1, told["channels"])
     scratch.unlink()
     if told["fault"] or told["gaps"]:
         raise ValueError(f"the core finds something wrong: {told['fault']} {told['reason']} {told['gaps']} gaps")
-    return Unpacked(told["rate"], told["layout"], data, told["told"], f"{told['type']}, {told['bits']} bit")
+    noise = None
+    if again:
+        other = np.fromfile(again, TYPES[told["type"]]).reshape(-1, told["channels"])
+        again.unlink()
+        noise = None if np.array_equal(data, other) else data.astype(np.float64) - other
+    return Unpacked(told["rate"], told["layout"], data, told["told"], f"{told['type']}, {told['bits']} bit", noise=noise)
 
 
 def theirs(file: Path, decoder: str = "") -> Unpacked:
@@ -114,18 +123,23 @@ def shift(one: np.ndarray, other: np.ndarray) -> int:
     return best if best < n else best - size
 
 
-def loudness_apart(one: np.ndarray, other: np.ndarray, rate: int) -> float:
-    """The largest difference in decibels between two sounds, over bands of 1 kHz and pieces of half a second. What lies
-    70 dB below the loudest piece does not count."""
-    size, pieces = 2048, []
+def energy(data: np.ndarray, rate: int) -> np.ndarray:
+    """Of every half second, in every band of 1 kHz, of every channel."""
+    size = 2048
     window, step = np.hanning(size)[:, None], max(rate // 2048, 1)
-    edges = np.arange(0, size // 2 + 1, max(round(size * 1000 / rate), 1))
-    for data in (one, other):
-        blocks = [np.abs(np.fft.rfft(data[at:at + size] * window, axis=0)) ** 2 for at in range(0, len(data) - size, size // 2)]
-        whole = np.add.reduceat(np.stack(blocks), np.arange(0, len(blocks), step), axis=0)
-        pieces.append(np.add.reduceat(whole, edges, axis=1))
-    least = pieces[1].max() * 1e-7
-    return float(np.abs(10 * np.log10((pieces[0] + least) / (pieces[1] + least))).max())
+    blocks = [np.abs(np.fft.rfft(data[at:at + size] * window, axis=0)) ** 2 for at in range(0, len(data) - size, size // 2)]
+    pieces = np.add.reduceat(np.stack(blocks), np.arange(0, len(blocks), step), axis=0)
+    return np.add.reduceat(pieces, np.arange(0, size // 2 + 1, max(round(size * 1000 / rate), 1)), axis=1)
+
+
+def beside_noise(one: np.ndarray, noise: np.ndarray, other: np.ndarray, rate: int) -> tuple[float, float]:
+    """In decibels: how much further FFmpeg's sound is from the core's than the core's from itself with other noise, at the
+    worst place, and how much louder the core's noise is than FFmpeg's."""
+    least = energy(np.random.default_rng(1).normal(0, TOLERANCES["aac"][0], one.shape), rate)  # all that rounding may do
+    own, apart, mine, its = (energy(data, rate) for data in (noise, one - other, one, other))
+    pure = own > (mine + its) / 2  # nothing but noise: two of a kind are twice as far apart as each is loud
+    louder = 10 * math.log10(mine[pure].sum() / its[pure].sum()) if pure.any() else 0.0
+    return float(10 * np.log10(((apart + least) / (own + least)).max())), louder
 
 
 def opus_quality(compare: Path, mine: np.ndarray, other: np.ndarray, scratch: Path) -> str | None:
@@ -180,10 +194,12 @@ def compared(file: judge_files.File, mine: Unpacked, other: Unpacked) -> dict:
     figures["shift"] = shift(one, two)
     if figures["shift"]:
         wrong.append(f"begins {figures['shift']} frames later than FFmpeg's")
-    if file.judge == "aac_noise":
-        figures["apart"] = loudness_apart(one, two, mine.rate)
-        if figures["apart"] > LOUDNESS:
-            wrong.append(f"a band is {figures['apart']:.2f} dB louder or quieter than FFmpeg's")
+    if mine.noise is not None:
+        figures["further"], figures["louder"] = beside_noise(one, mine.noise[:n], two, mine.rate)
+        if figures["further"] > FURTHER:
+            wrong.append(f"somewhere {figures['further']:.1f} dB further from FFmpeg's than noise explains")
+        if abs(figures["louder"]) > LOUDNESS:
+            wrong.append(f"its noise is {figures['louder']:.2f} dB louder than FFmpeg's")
         return figures
     if abs(figures["level"] - 1) > 0.001:
         wrong.append(f"its level is {figures['level']:.5f} of FFmpeg's")
@@ -198,7 +214,7 @@ def unnoticed(file: judge_files.File, mine: Unpacked, other: Unpacked) -> list[s
     data = mine.data
     one = data.copy()
     place = np.unravel_index(int(np.abs(data[len(data) // 4:].astype(np.float64)).argmax()), data[len(data) // 4:].shape)
-    one[len(data) // 4 + place[0], place[1]] -= 2 ** -13 if data.dtype.kind == "f" else 1
+    one[len(data) // 4 + place[0], place[1]] -= 1 if data.dtype.kind != "f" else 2 ** -13 if mine.noise is None else 2 ** -10
     spoiled = {"a frame late": replace(mine, data=np.concatenate([data[:1], data[:-1]])),
                "a frame short": replace(mine, data=data[:-1], told=-1),
                "one percent quieter": replace(mine, data=(data * 0.99).astype(data.dtype)),
@@ -206,9 +222,8 @@ def unnoticed(file: judge_files.File, mine: Unpacked, other: Unpacked) -> list[s
                "another rate": replace(mine, rate=mine.rate + 1),
                "one sample wrong": replace(mine, data=one),
                "left and right changed": replace(mine, data=data[:, [1, 0, *range(2, data.shape[1])]])}
-    if file.judge == "aac_noise":
-        del spoiled["one sample wrong"]
-        spoiled["one percent quieter"] = replace(mine, data=data * np.float32(0.8))
+    if mine.noise is not None:  # the mean of two noises is 3 dB quieter than each, and all the rest is as it was
+        spoiled["its noise too quiet"] = replace(mine, data=(data - mine.noise / 2).astype(data.dtype))
     return [name for name, bad in spoiled.items() if not compared(file, bad, other)["wrong"]]
 
 
@@ -244,24 +259,29 @@ def main() -> int:
                 continue
             # Opus carries its past in every packet, so only the C++ tests look at its jumps.
             opus = file.judge == "opus"
-            mine, other = ours(program, file.path, scratch, 0 if opus else 8), theirs(file.path, "libopus" if opus else "")
+            mine = ours(program, file.path, scratch, 0 if opus else 8, file.judge == "aac")
+            other = theirs(file.path, "libopus" if opus else "")
             figures = compared(file, mine, other)
             if opus and not other.speech and (verdict := opus_quality(compare, mine.data, theirs(file.path).data, scratch)):
                 figures["wrong"].append(verdict)
-            if not figures["wrong"] and other.layout and mine.data.shape[1] > 1 and file.judge not in spoiled:
-                spoiled[file.judge] = unnoticed(file, mine, other)
-                figures["wrong"] += [f"the judge would not notice: {name}" for name in spoiled[file.judge]]
+            kind = file.judge + (" with noise" if mine.noise is not None else "")
+            if not figures["wrong"] and other.layout and mine.data.shape[1] > 1 and kind not in spoiled:
+                spoiled[kind] = unnoticed(file, mine, other)
+                figures["wrong"] += [f"the judge would not notice: {name}" for name in spoiled[kind]]
         except (OSError, ValueError, KeyError, av.error.FFmpegError) as exc:
             figures = {"encoder": file.encoder, "wrong": [f"{type(exc).__name__}: {exc}"]}
         results[file.name] = figures
-        told = "".join(f"  {name} {figures[name]:.3g}" for name in ("mean", "furthest", "apart") if name in figures)
+        told = "".join(f"  {name} {figures[name]:.3g}" for name in ("mean", "furthest", "further", "louder") if name in figures)
         print(f"{'WRONG ' if figures['wrong'] else 'agrees'}  {file.name}  [{file.encoder}]{told}", flush=True)
         for problem in figures["wrong"]:
             print(f"        {problem}", flush=True)
     for problem in maker.problems:
         print(f"NOT MADE  {problem}", flush=True)
     good = sum(not figures["wrong"] for figures in results.values())
-    ok = bool(results) and good == len(results) and not maker.problems
+    unproven = set() if args.only else ({file.judge for file in maker.files} | {"aac with noise"}) - REFUSED - set(spoiled)
+    if unproven:
+        print(f"NOT SHOWN  that the judge notices faults in {sorted(unproven)}")
+    ok = bool(results) and good == len(results) and not maker.problems and not unproven
     args.json.write_text(json.dumps({"ok": ok, "versions": maker.versions, "problems": maker.problems, "files": results,
                                      "shown to notice faults in": sorted(spoiled)}, indent=2) + "\n", encoding="utf-8")
     print(f"{good} of {len(results)} files agree, {len(maker.problems)} could not be made; faults noticed in {sorted(spoiled)}")

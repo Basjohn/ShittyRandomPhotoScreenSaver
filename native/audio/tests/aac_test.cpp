@@ -762,9 +762,37 @@ TEST(aac_the_encoders_delay_and_the_end_come_from_every_place_that_tells_them)
     prove(song.mp4({ .skipped = 2112, .note = note }), song, 2112, 28158);
     for (const char *const nothing : { " 00000000", " No numbers here, only text that is as long as they would be." })
         prove(song.mp4({ .note = nothing }), song);
+    // Without a note the edit's end counts, where it leaves out more than what its units cannot say.
+    prove(song.mp4({ .skipped = 1024, .kept = 28224 }), song, 1024, 28224);
+    prove(song.mp4({ .kept = 28224 }), song, 0, 28224);
+    prove(song.mp4({ .skipped = 1024, .kept = all - 1025, .clock = 44100 }), song, 1024, all - 1025);
+    prove(song.mp4({ .skipped = 1024, .kept = 28224, .inPieces = true }), song, 1024, all - 1024);
     // The table says that the last packet is not needed to its end.
     prove(makeMp4(song.packed(300), song.described(), { .tablesFirst = true, .skipped = 1024 }), song, 1024, all - 1024 - 724);
     proveJumps(song.mp4({ .note = note }), whole(song.mp4({ .note = note }), song));
+
+    // One encoder only leaves its name in the first packet.
+    Song named = song;
+    BitWriter out;
+    out.put(6, 3), out.put(14, 4), out.put(0, 9);
+    for (const char letter : std::string("libfaac 1.30"))
+        out.put(uint8_t(letter), 8);
+    out.put(0, 7);
+    for (int i = 0; i < 7; ++i) // empty ones, up to a whole number of bytes
+        out.put(6, 3), out.put(0, 4);
+    for (const uint8_t byte : song.packets[0])
+        out.put(byte, 8);
+    named.packets[0] = out.bytes;
+    prove(named.mp4(), song, 1024, all - 1024);
+    prove(named.mp4({ .skipped = 2112 }), song, 2112, all - 2112);
+    prove(named.mp4({ .note = note }), song, 2112, 28158);
+    Song small = makeSong(44100, kArrangements[1], 30, 8, { .narrow = true });
+    out.bytes.resize(21);
+    out.bytes.insert(out.bytes.end(), small.packets[0].begin(), small.packets[0].end());
+    named = small;
+    named.packets[0] = out.bytes;
+    prove(adts(named), small, 1024, all - 1024);
+    proveJumps(adts(named), whole(adts(named), small));
 }
 
 TEST(aac_other_kinds_of_it_are_refused_in_words)
@@ -833,7 +861,7 @@ TEST(aac_a_damaged_packet_is_silent_as_long_as_it_was_and_the_song_goes_on)
         return marks;
     };
     const std::vector<Mark> marks = leaning(marksOf(song.packed(), file));
-    proveGaps(file, whole(file, song), marks, { .gone = false });
+    proveGaps(file, whole(file, song), marks, { .gone = false, .other = 8 });
     proveLimit(second, whole(second, longer), marksOf(longer.packed(), second));
 
     // In a file of its own the frames' headers say where each one is.
@@ -841,7 +869,7 @@ TEST(aac_a_damaged_packet_is_silent_as_long_as_it_was_and_the_song_goes_on)
     std::vector<Mark> frames { { 0, 0 } };
     for (const Bytes &packet : song.packets)
         frames.push_back({ frames.back().at + packet.size() + 7, frames.back().frame + 1024 });
-    proveGaps(alone, whole(alone, song), leaning(frames), { .head = false, .gone = false });
+    proveGaps(alone, whole(alone, song), leaning(frames), { .head = false, .gone = false, .other = 8 });
     // Without its header nobody knows how many frames were there: the song closes up, and that is told. The packet behind it
     // leans on it and is silent.
     Reason reason;
