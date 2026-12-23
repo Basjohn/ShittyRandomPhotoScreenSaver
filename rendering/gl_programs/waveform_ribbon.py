@@ -148,10 +148,11 @@ uniform sampler2D uCacheRise;
 // The puddles' ripples: a train's width, the levels its finest waves are smoothed by, and how far off what it bends is taken to be (world); the dry ground beside them:
 // how much of the reflection it keeps, its stones' width, how strongly they shade and glint, the shore's own light; and how
 // much of the glow over it and of the night sky water gives back at a glance.
-const float RIPPLE_TILE=9.0, RIPPLE_SMOOTH=3.0, RIPPLE_REACH=6.0, STONE_TILE=1.3, STONE_SHADE=1.1, STONE_EDGE=0.2, STONE_TILT=0.3, STONE_REACH=8.0, STONE_BLUR=3.0,
+const float RIPPLE_TILE=9.0, RIPPLE_SMOOTH=2.75, RIPPLE_REACH=6.0, STONE_TILE=1.3, STONE_SHADE=1.1, STONE_EDGE=0.2, STONE_TILT=0.3, STONE_REACH=8.0, STONE_BLUR=3.0,
             STONE_SOFT=14.0, STONE_GRIT=0.3, STONE_GLINT=1.6, NIGHT_GLINT=0.05,
-            WATER_LEAN=0.14, WATER_SHINE=3.2,   // how far its small waves lean, about one spread (radians): lights lie soft on it; the light they gather
-            WATER_ACROSS=0.22, WATER_ALONG=0.5,   // how much of the larger waves' bend moves a light aside, and along itself
+            WATER_LEAN=0.14, WATER_SHINE=2.8,   // how far its small waves lean, about one spread (radians): lights lie soft on it; the light they gather
+            WATER_DRAWN=0.3,   // and how far at most they draw one out (world): far water keeps its waves one by one, silver and dark; without this it was an even sheet
+            WATER_ACROSS=0.22, WATER_ALONG=0.65,   // how much of the larger waves' bend moves a light aside, and along itself
             SHORE_LIGHT=0.6, WATER_GLOW=0.05, WATER_SKY=1.5;
 const float HEIGHT_SLOPE_RMS=""" + repr(HEIGHT_SLOPE_RMS) + """;
 // The maps' and the reflection's anisotropy (N5.4: the shader's taps, rendering/gl_programs/anisotropic.py, in both
@@ -470,7 +471,8 @@ void main() {
             vec4 at=uMvp*vec4(vWorldPos,1.0), way=uMvp*vec4(groundRight,0.0);
             image=mirrorSoft(there,max(uMirror.y,0.0)*hangs*length(0.5*(way.xy*at.w-at.xy*way.w))/(at.w*at.w));
             if(puddled && wet.water>0.0) {
-                float far=length(seen)*abs(RIBBON_AXIS_Z-vWorldPos.z)/abs(along), lean=2.0*(uMirror.y>=0.0?WATER_LEAN:0.4*WATER_LEAN);
+                float far=length(seen)*abs(RIBBON_AXIS_Z-vWorldPos.z)/abs(along), lean=uMirror.y>=0.0?WATER_LEAN:0.4*WATER_LEAN;
+                lean*=2.0/sqrt(1.0+lean*lean*far*far/(WATER_DRAWN*WATER_DRAWN));
                 // The waves the eye does see slide the light along itself far more than across.
                 there-=rippled*vec2(1.0-WATER_ACROSS,1.0-WATER_ALONG);
                 vec4 pixel=vec4(dScreenUvdx,dScreenUvdy)+ripplePixel*vec2(WATER_ACROSS,WATER_ALONG).xyxy;
@@ -484,7 +486,7 @@ void main() {
             image.rgb*=mix(keeps,1.0,smoothstep(0.08,0.3,dot(colour,vec3(0.2126,0.7152,0.0722))));
             // Black water keeps a ribbon's bright edges and lets the cloth between them sink, gradually: a steep curve here cut
             // every soft light on it out with a hard edge.
-            if(puddled) image.rgb*=mix(1.0,mix(0.7,2.1,smoothstep(0.0,0.9,max(image.r,max(image.g,image.b)))),wet.water);
+            if(puddled) image.rgb*=mix(1.0,mix(0.55,2.1,smoothstep(0.03,0.6,max(image.r,max(image.g,image.b)))),wet.water);
         }
         float grazing=clamp(abs(dot(normalize(seen),giveNormal)),0.0,1.0);
         float film=mix(max(uFloor.w,0.05),1.0,pow(1.0-grazing,5.0));   // seen from above too, a floor shows it
