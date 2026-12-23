@@ -4,15 +4,15 @@ from __future__ import annotations
 from typing import Optional
 
 from PySide6.QtCore import QSize, Qt
-from PySide6.QtWidgets import QComboBox, QFontComboBox, QStyle, QStyleOptionComboBox
+from PySide6.QtWidgets import QFontComboBox
 
 from ui.tabs import shared_styles
 from ui.widgets.combo_knob_overlay import ComboKnobController
 from ui.widgets.control_shadow import attach_control_shadow
-from ui.widgets.styled_combo_box import SizeVariant, follow_model_width, style_combo_popup, widen_popup
+from ui.widgets.styled_combo_box import FollowsEntries, SizeVariant, style_combo_popup, widen_popup
 
 
-class StyledFontComboBox(QFontComboBox):
+class StyledFontComboBox(FollowsEntries, QFontComboBox):
     """Font picker that matches StyledComboBox visuals."""
 
     def __init__(
@@ -27,7 +27,7 @@ class StyledFontComboBox(QFontComboBox):
         self._size_variant: SizeVariant = size_variant
         self._popup_stylesheet = popup_stylesheet
         self._apply_base_properties()
-        follow_model_width(self)
+        self._follow_entries()
         self.currentTextChanged.connect(self._follow_shown_family)
         self._knob_overlay = ComboKnobController(self)
         attach_control_shadow(self)
@@ -40,12 +40,9 @@ class StyledFontComboBox(QFontComboBox):
         text, nothing is cut), read against the shown name. The longest installed family can be twice the width
         of every neighbouring control, and no row needs room for a name it is not showing; the list below still
         opens as wide as its longest name."""
-        hint = QComboBox.sizeHint(self)
-        option = QStyleOptionComboBox()
-        self.initStyleOption(option)
-        text = QSize(self.fontMetrics().horizontalAdvance(self.currentText()), self.fontMetrics().height())
-        fitted = self.style().sizeFromContents(QStyle.ContentsType.CT_ComboBox, option, text, self)
-        hint.setWidth(min(hint.width(), fitted.width()))
+        hint = self.entries_size()
+        shown = self._with_padding(self.fontMetrics().horizontalAdvance(self.currentText()))
+        hint.setWidth(min(hint.width(), shown.width()))
         return hint
 
     def _follow_shown_family(self, _family: str = "") -> None:
@@ -64,9 +61,6 @@ class StyledFontComboBox(QFontComboBox):
         super().setCurrentText(text)
         self._follow_shown_family()
 
-    def minimumSizeHint(self) -> QSize:  # type: ignore[override]
-        return self.sizeHint()   # Qt caches the minimum hint without invalidating it on row changes
-
     def showPopup(self) -> None:  # type: ignore[override]
         """Ensure the popup keeps the themed background each time."""
         self._style_popup_view()
@@ -76,7 +70,7 @@ class StyledFontComboBox(QFontComboBox):
     def _widen_popup_to_longest_family(self) -> None:
         """Qt sizes the list from the field; the field now fits one name, the list must fit them all. It gets the
         width it had while the field held the longest family."""
-        widen_popup(self, QComboBox.sizeHint(self).width())
+        widen_popup(self, self.entries_size().width())
 
     # ------------------------------------------------------------------
     # Internal helpers

@@ -7,7 +7,7 @@ import math
 from typing import Optional, Sequence, Tuple
 from PySide6.QtWidgets import (
     QDialog, QLabel, QVBoxLayout, QHBoxLayout, QPushButton, QWidget,
-    QGraphicsDropShadowEffect, QColorDialog, QDialogButtonBox, QFrame,
+    QGraphicsDropShadowEffect, QColorDialog, QDialogButtonBox, QSpinBox,
 )
 from PySide6.QtCore import Qt, QPoint, Signal
 from PySide6.QtGui import QColor, QPalette, QPainter, QPen, QBrush, QLinearGradient
@@ -40,13 +40,36 @@ def _shadow_room(reach: float) -> int:
     return math.ceil(min(64.0, max(0.0, reach)))
 
 
-def _build_color_picker_wrapper_stylesheet(theme: SettingsThemeSpec) -> str:
-    """Own the color-picker wrapper chrome without a global base stylesheet."""
+def _popup_body(window: QDialog, theme: SettingsThemeSpec, *, fill: str = "popup.container.surface") -> QWidget:
+    """The solid, outlined body a popup of Settings stands in, with the room its shadow falls in around it."""
+    from ui.widgets.continuous_border import PopupSurface
 
-    title_surface = _theme_rgba255(theme, "window.titlebar.surface")
+    body = PopupSurface(window, fill=fill)
+    body.setObjectName("popupContainer")
+    cast = theme.shadow("popup.dialog")
+    shadow = QGraphicsDropShadowEffect(window)
+    shadow.setBlurRadius(cast.blur_radius)
+    shadow.setColor(QColor(*cast.color.as_tuple()))
+    shadow.setOffset(cast.offset_x, cast.offset_y)
+    body.setGraphicsEffect(shadow)
+    layout = QVBoxLayout(window)
+    # The window is its body and the room its shadow falls in: without that the shadow was cut off at the body's edge.
+    blur, right, down = cast.blur_radius, cast.offset_x, cast.offset_y
+    layout.setContentsMargins(*(_shadow_room(reach) for reach in (blur - right, blur - down, blur + right, blur + down)))
+    layout.addWidget(body)
+    return body
+
+
+def _build_color_picker_wrapper_stylesheet(theme: SettingsThemeSpec) -> str:
+    """What the colour dialog's title and the parts of Qt's own dialog in it take from the theme."""
+
     title_text_value = theme.color("color_picker.window_text")
     title_text = _theme_rgba255(theme, "color_picker.window_text")
-    border = _theme_rgba255(theme, "chrome.outer_border")
+    ground = theme.color("color_picker.window")
+    solid = f"rgb({ground.r}, {ground.g}, {ground.b})"
+    # Halfway between the body and its text, mixed here: a see-through border doubles where its sides meet.
+    outline = "rgb({}, {}, {})".format(*(
+        (under + over) // 2 for under, over in zip(ground.as_tuple()[:3], title_text_value.as_tuple()[:3])))
     input_surface = _theme_rgba255(theme, "control.input.surface")
     input_text = _theme_rgba255(theme, "control.input.text")
     input_border = _theme_rgba255(theme, "control.input.border")
@@ -60,25 +83,27 @@ def _build_color_picker_wrapper_stylesheet(theme: SettingsThemeSpec) -> str:
         QDialog#subsettingsDialog {{
             background-color: transparent;
             border: none;
-            border-radius: 4px;
             padding: 0;
             margin: 0;
         }}
-        QDialog#subsettingsDialog > QFrame#titleFrame {{
-            background-color: {title_surface};
-            border: none;
-            border-top-left-radius: 6px;
-            border-top-right-radius: 6px;
-            border-bottom: 2px solid {border};
-            margin: 2px 2px 0 2px;
-            padding: 0;
-            min-width: 250px;
+        QDialog#subsettingsDialog QColorDialog {{
+            background: transparent;
+        }}
+        /* Qt's brightness slider clears the strip its arrow stands in with its own background and draws the arrow in its
+           own text colour: by themselves both are another palette's, a black bar with a pale arrow on a light theme. */
+        QDialog#subsettingsDialog QtPrivate--QColorLuminancePicker {{
+            background-color: {solid};
+            color: {title_text};
+        }}
+        /* A frame for every swatch: Qt's own is drawn over in part, which left an empty one as loose dashes. */
+        QDialog#subsettingsDialog QColorWell {{
+            border: 1px solid {outline};
         }}
         QDialog#subsettingsDialog QLabel#titleLabel {{
             color: {title_text};
             font-size: 16px;
             font-weight: bold;
-            padding: 0 8px;
+            padding: 0;
             margin: 0;
             background: transparent;
         }}
@@ -118,11 +143,11 @@ def _build_color_picker_wrapper_stylesheet(theme: SettingsThemeSpec) -> str:
         QDialog#subsettingsDialog QColorDialog QSpinBox::up-button,
         QDialog#subsettingsDialog QColorDialog QSpinBox::down-button {{
             subcontrol-origin: border;
-            width: 8px;
-            height: 8px;
-            margin: 2px 5px 2px 0px;
+            width: 6px;
+            height: 6px;
+            margin: 5px 7px 5px 0px;
             border: none;
-            border-radius: 4px;
+            border-radius: 3px;
             background-color: {stepper};
         }}
         QDialog#subsettingsDialog QColorDialog QSpinBox::up-button {{
@@ -134,6 +159,12 @@ def _build_color_picker_wrapper_stylesheet(theme: SettingsThemeSpec) -> str:
         QDialog#subsettingsDialog QColorDialog QSpinBox::up-button:hover,
         QDialog#subsettingsDialog QColorDialog QSpinBox::down-button:hover {{
             background-color: {stepper_hover};
+        }}
+        /* The main button, as in every popup (OutlinedButton's ``main``): its name in bold in a stronger line. */
+        QDialog#subsettingsDialog QPushButton#mainButton {{
+            font-weight: 700;
+            border: 2.25px solid {_theme_rgba255(theme, "control.button.text")};
+            padding: 6px 17px;
         }}
         QDialog#subsettingsDialog QColorDialog QSpinBox::up-arrow,
         QDialog#subsettingsDialog QColorDialog QSpinBox::down-arrow {{
@@ -204,25 +235,7 @@ class StyledPopup(QDialog):
         # every control inside (checkboxes, labels, inputs) follows the theme.
         from ui.settings_theme import _build_settings_root_stylesheet
         self.setStyleSheet(_build_settings_root_stylesheet(theme))
-        # The shared popup body: Settings panel semantics, seam-free border.
-        from ui.widgets.continuous_border import PopupSurface
-        container = self.body = PopupSurface(self)
-        container.setObjectName("popupContainer")
-
-        # Existing popup-specific renderer; visual values are ThemeSpec-owned.
-        popup_shadow = theme.shadow("popup.dialog")
-        shadow = QGraphicsDropShadowEffect(self)
-        shadow.setBlurRadius(popup_shadow.blur_radius)
-        shadow.setColor(QColor(*popup_shadow.color.as_tuple()))
-        shadow.setOffset(popup_shadow.offset_x, popup_shadow.offset_y)
-        container.setGraphicsEffect(shadow)
-        
-        main_layout = QVBoxLayout(self)
-        # The window is its body and the room its shadow falls in: without that the shadow was cut off at the body's edge.
-        blur, right, down = popup_shadow.blur_radius, popup_shadow.offset_x, popup_shadow.offset_y
-        main_layout.setContentsMargins(*(_shadow_room(reach) for reach in (blur - right, blur - down, blur + right, blur + down)))
-        main_layout.addWidget(container)
-        
+        container = self.body = _popup_body(self, theme)
         container_layout = QVBoxLayout(container)
         container_layout.setContentsMargins(16, 12, 16, 16)
         container_layout.setSpacing(12)
@@ -287,11 +300,12 @@ class StyledPopup(QDialog):
         btn_layout.addStretch()
         
         # Settings' ordinary buttons: theme surface at rest, hover surface on
-        # hover. The default answers Enter but is not painted as a stuck hover.
+        # hover. The default answers Enter and says so without a fill, which
+        # read as a stuck hover: its name in bold in a stronger line.
         from ui.widgets.outlined_button import OutlinedButton
         for index, (label, value) in enumerate(self._buttons):
             primary = index == self._default_button_index
-            button = OutlinedButton(label, role="secondary")
+            button = OutlinedButton(label, role="secondary", main=primary)
             button.setMinimumHeight(32)
             button.setMinimumWidth(96)
             # A bound method, never a lambda capturing self: Qt keeps a slot alive with its button, the button is
@@ -442,8 +456,6 @@ class _ColorPickerDialog(QDialog):
         self.setObjectName("subsettingsDialog")
         self.setModal(True)
         self.setWindowFlags(Qt.WindowType.Dialog | Qt.WindowType.FramelessWindowHint)
-        # The wrapper is frameless, so let its rounded child frames define the
-        # visible outline instead of leaving an opaque rectangular backing.
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self._drag_pos = QPoint()
 
@@ -456,14 +468,18 @@ class _ColorPickerDialog(QDialog):
             + _build_color_picker_wrapper_stylesheet(picker_theme)
         )
 
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(0)
+        # The body every other popup stands in, in the colour dialog's own colour.
+        self.body = _popup_body(self, picker_theme, fill="color_picker.window")
+        layout = QVBoxLayout(self.body)
+        # What the buttons' shadow needs at the right edge is kept free of everything, so all of it ends in one line.
+        pill_shadow = picker_theme.shadow("button.pill")
+        room, below = (_shadow_room(reach) + 8 for reach in (pill_shadow.offset_x, pill_shadow.offset_y))
+        layout.setContentsMargins(24, 14, max(0, 24 - room), 12)
+        layout.setSpacing(12)
 
-        title_frame = QFrame(self)
-        title_frame.setObjectName("titleFrame")
+        title_frame = QWidget(self.body)
         title_layout = QHBoxLayout(title_frame)
-        title_layout.setContentsMargins(12, 8, 12, 8)
+        title_layout.setContentsMargins(0, 0, room, 0)
         title_layout.setSpacing(8)
 
         title_label = QLabel(title, title_frame)
@@ -485,32 +501,7 @@ class _ColorPickerDialog(QDialog):
 
         layout.addWidget(title_frame)
 
-        content_frame = QFrame(self)
-        content_frame.setObjectName("settingsContentFrame")
-        picker_window = _theme_qcolor(picker_theme, "color_picker.window")
-        picker_window_qss = _theme_rgba255(picker_theme, "color_picker.window")
-
-        # This picker owns its body independently of the Settings-root QSS;
-        # QColorDialog descendants remain palette/Qt-owned.
-        content_frame.setStyleSheet(
-            "QFrame#settingsContentFrame {"
-            f" background-color: {picker_window_qss};"
-            " border: none;"
-            " border-bottom-left-radius: 10px;"
-            " border-bottom-right-radius: 10px;"
-            " margin: 0 2px 2px 2px;"
-            " }"
-        )
-        content_palette = content_frame.palette()
-        content_palette.setColor(QPalette.ColorRole.Window, picker_window)
-        content_frame.setPalette(content_palette)
-        content_frame.setAutoFillBackground(True)
-        content_layout = QVBoxLayout(content_frame)
-        content_layout.setContentsMargins(20, 20, 20, 20)
-        content_layout.setSpacing(12)
-        layout.addWidget(content_frame)
-
-        self._color_dialog = QColorDialog(initial, content_frame)
+        self._color_dialog = QColorDialog(initial, self.body)
         self._color_dialog.setObjectName("styledColorDialog")
         self._color_dialog.setOptions(
             self._color_dialog.options()
@@ -524,45 +515,29 @@ class _ColorPickerDialog(QDialog):
         self._color_dialog.setWindowFlags(Qt.WindowType.Widget)
         StyledColorPicker._apply_dark_palette(self._color_dialog)
 
-        # QColorDialog's OK/Cancel QPushButtons live inside a QDialogButtonBox.
-        # Their QGraphicsDropShadowEffect is clipped by that intermediate
-        # container before outer QColorDialog margins can help. Reserve the
-        # semantic +X/+Y cast inside the button-box layout itself.
-        pill_shadow = picker_theme.shadow("button.pill")
-        reserve_right = _shadow_room(pill_shadow.offset_x) + 8
-        reserve_bottom = _shadow_room(pill_shadow.offset_y) + 8
-
+        # Qt's buttons get the shadow every button of Settings has. OK and Cancel live inside a QDialogButtonBox, which
+        # would cut theirs off: the room for it is in that box's own layout.
+        for button in self._color_dialog.findChildren(QPushButton):
+            control_shadow.attach_control_shadow(button, control_shadow.PILL_BUTTON_SHADOW, replace_existing=True)
         button_box = self._color_dialog.findChild(QDialogButtonBox)
         if button_box is not None:
-            # QSS margins do not expand the child paint clip, so keep this
-            # owned button box neutral and reserve real layout margins instead.
+            button_box.button(QDialogButtonBox.StandardButton.Ok).setObjectName("mainButton")    # before a sheet reads it
             button_box.setStyleSheet("QDialogButtonBox { button-layout: 1; margin: 0; padding: 0; }")
-            button_box_layout = button_box.layout()
-            if button_box_layout is not None:
-                margins = button_box_layout.contentsMargins()
-                button_box_layout.setContentsMargins(
-                    margins.left(),
-                    margins.top(),
-                    max(margins.right(), reserve_right),
-                    max(margins.bottom(), reserve_bottom),
-                )
-
-        # Keep modest outer clearance too, so the expanded button box itself
-        # is not pinned against the QColorDialog edge.
-        picker_layout = self._color_dialog.layout()
-        if picker_layout is not None:
-            margins = picker_layout.contentsMargins()
-            picker_layout.setContentsMargins(
-                margins.left(),
-                margins.top(),
-                max(margins.right(), reserve_right),
-                max(margins.bottom(), reserve_bottom),
-            )
+            button_box.layout().setContentsMargins(0, 0, room, below)
+        whole = self._color_dialog.layout()
+        whole.setContentsMargins(0, 0, 0, 0)                                # the body has the margins
+        # The colours and the fields: their own box keeps some of that room already.
+        fields = self._color_dialog.findChild(QSpinBox).parentWidget()      # held: its layout goes with the reference
+        kept = fields.layout().contentsMargins().right()
+        whole.itemAt(0).layout().setContentsMargins(0, 0, max(0, room - kept), 0)
+        # Qt says "color" where the rest of SRPSS says "colour".
+        for words in (*self._color_dialog.findChildren(QLabel), *self._color_dialog.findChildren(QPushButton)):
+            words.setText(words.text().replace("olor", "olour"))
 
         self._color_dialog.accepted.connect(self.accept)
         self._color_dialog.rejected.connect(self.reject)
 
-        content_layout.addWidget(self._color_dialog)
+        layout.addWidget(self._color_dialog)
 
     def selected_color(self) -> QColor:
         return self._color_dialog.currentColor()
@@ -793,15 +768,5 @@ class StyledColorPicker:
             _theme_qcolor(theme, "color_picker.button_text"),
         )
         dialog.setPalette(palette)
-        # Qt's non-native QColorDialog does not consistently paint its empty
-        # body from QPalette.Window on Windows. Restrict this selector to the
-        # dialog object itself so the actual colour wells/sliders remain Qt-owned.
-        window = theme.color("color_picker.window")
-        dialog.setStyleSheet(
-            "QColorDialog#styledColorDialog {"
-            f" background-color: rgba({window.r}, {window.g}, {window.b}, {window.a});"
-            " }"
-        )
-        dialog.setAutoFillBackground(True)
 
 

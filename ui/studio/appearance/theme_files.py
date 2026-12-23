@@ -1,8 +1,8 @@
 """What the Theme Studio's Save, Export and Import do with this profile's themes, and what they ask.
 
 ``ui/appearance_user_files.py`` does the work: files, choice and rollback. This is its Studio side: which document a draft
-belongs to, the questions (Settings' own prompts and file dialogs, which stay over the Studio), and what the user is told
-when something could not be done. A save is one Undo step in Settings.
+belongs to, the questions (over the Studio: ``EditorBridge.ask``; the system's file dialogs), and what the user is told when
+something could not be done. A save is one Undo step in Settings.
 """
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ import html
 from pathlib import Path
 import re
 
-from PySide6.QtWidgets import QFileDialog, QLineEdit
+from PySide6.QtWidgets import QFileDialog
 
 from core.logging.logger import get_logger
 from ui.appearance_catalog import (
@@ -45,6 +45,8 @@ class ThemeFiles:
     def __init__(self, page) -> None:
         self._page = page
         self._settings = page._settings
+        #: ``EditorBridge.ask`` of the Studio that is open.
+        self.ask: Callable[..., tuple[str, str]] = lambda *_args, **_details: ("", "")
 
     # which theme a draft is of ---------------------------------------------------------------------------------------------
     @staticmethod
@@ -85,16 +87,11 @@ class ThemeFiles:
     def _ask_name(self, theme: AppearanceTheme) -> str | None:
         name, question = self._free_name(theme), "What is your theme called?"
         while True:
-            field = QLineEdit(name)
-            field.setObjectName("themeNameInput")
-            field.setMaxLength(_LONGEST_NAME)
-            field.setMinimumWidth(320)
-            field.setAccessibleName("Theme Name")
-            field.selectAll()
-            if self._popup("Save As Your Own Theme", question, "question", buttons=(("Save", SAVE), ("Cancel", "cancel")),
-                           content=field) != SAVE:
+            answer, typed = self.ask("Save As Your Own Theme", question, entry=name, longest=_LONGEST_NAME,
+                                     buttons=(("Cancel", "cancel"), ("Save", SAVE, "main")))
+            if answer != SAVE:
                 return None
-            name = field.text().strip()
+            name = typed.strip()
             if name and not self._taken(name):
                 return name
             question = (f"There already is a theme called {html.escape(name)}. What is yours called?" if name
@@ -121,8 +118,8 @@ class ThemeFiles:
 
     def ask_unsaved(self, name: str) -> str:
         """What to do with edits nobody saved: ``SAVE``, ``DISCARD`` or ``KEEP_EDITING`` (closing the question is that)."""
-        return self._popup("Unsaved Theme", f"You changed {html.escape(name)} without saving it.", "question",
-                           buttons=(("Save", SAVE), ("Discard", DISCARD), ("Keep Editing", KEEP_EDITING))) or KEEP_EDITING
+        return self.ask("Unsaved Theme", f"You changed {html.escape(name)} without saving it.", buttons=(
+            ("Discard", DISCARD, "apart"), ("Keep Editing", KEEP_EDITING), ("Save", SAVE, "main")))[0] or KEEP_EDITING
 
     def keep_unsaved(self, theme: AppearanceTheme) -> None:
         """The Studio ends and nobody can be asked: the draft becomes a theme of its own in the list, not the chosen one."""
@@ -163,17 +160,7 @@ class ThemeFiles:
 
     # what is asked and told -------------------------------------------------------------------------------------------------
     def _failed(self, title: str, text: str) -> None:
-        self._popup(title, text, "error")
-
-    def _popup(self, title: str, text: str, icon: str, *, buttons=(("OK", "ok"),), content=None) -> str | None:
-        from ui.styled_popup import StyledPopup
-
-        popup = StyledPopup(self._page, title, text, icon_type=icon, buttons=list(buttons), content=content)
-        if content is not None:
-            content.setFocus()
-        popup.exec()
-        popup.deleteLater()                                 # not kept until the page goes; what was typed is still read
-        return popup.result_value
+        self.ask(title, text, kind="error")
 
 
 __all__ = ["DISCARD", "IMPORTED", "KEEP_EDITING", "SAVE", "ThemeFiles"]

@@ -90,12 +90,6 @@ def test_all_four_settings_corners_are_native_resize_targets_without_scratch_lin
     assert "painter.drawLine" not in grip
 
 
-def test_all_four_slider_labels_fit_and_thin_material_borders_remain_supported() -> None:
-    widgets = text("ui/tabs/widgets_tab_defaults.py")
-    labels = ("Header Opacity:", "Media Bar Opacity:", "Settings Opacity:", "Widget Opacity:")
-    for label in labels:
-        assert widgets.count('"' + label + '"') == 1
-    assert "Media Bar Opacity Adjust:" not in widgets
-    assert "Header Opacity Adjust:" not in widgets
+def test_thin_material_borders_remain_supported() -> None:
     plan = " ".join(text("Docs/Tasks/Materials.md").split())    # 1.7b's owner since the 12 Dec plan trim; reflow-proof
     assert "**No fixed minimum border width" in plan                   # the rule keeps its owner; the box's wording may move

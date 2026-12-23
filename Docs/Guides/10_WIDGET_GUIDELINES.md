@@ -575,9 +575,9 @@ intentional family/widget override
 -> preserved current fallback pixel
 ```
 
-`Widgets -> General -> Style Overrides` owns the shared **Card Surface**, **Card Border**, **Header Fill**, **Reset All
-Colours to Theme** and **Card Border Width** once for ordinary widget families. Surface/Border/Header Fill edits fork a
-named Widget Theme into persisted `Custom`; the reset is explicit profile cleanup back to theme authority; Border Width
+`Themes -> Style Overrides` owns the shared colours of **Cards**, **Card Borders** and **Headers**, their surfaces and
+opacities, **Reset All Colours to Theme** and **Card Border Width** once for ordinary widget families. A colour edit
+makes the edited copy of the selected theme; the reset is explicit profile cleanup back to theme authority; Border Width
 is global styling rather than Widget Theme schema; every card reads it through `resolve_card_border_width_px`
 (`core/settings/default_contract.py`), never a local clamp. Do not add duplicate card/header palette controls to each
 family.

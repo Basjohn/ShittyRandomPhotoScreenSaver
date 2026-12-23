@@ -78,11 +78,15 @@ Guided Setup follow-ups and a theme catalogue release question.
 - [~] The General page's shadow amounts are ordinary form rows (22 Dec): no fixed 220 px, the column gets its width from
   the shared rule (`ui/settings_control_columns.py`), and `tests/test_spin_columns.py` now refuses a spin box whose
   width a tab fixes.
-- [ ] (Operator, 23 Dec: "should also check for alignment issues and wasted space (where two related settings could sit
-  side by side instead of making the boxes even longer)"; with the Theme Studio's builder, after its merge, together
-  with the Studio leftovers below.) Left over: a column is not re-measured when a spin box's range or suffix changes
-  without a style pass; popup list widths and the onboarding pages were not judged; the Font combo follows the rule as
-  written (as wide as its longest family name).
+- [ ] **Alignment and wasted space in Settings** (operator, 23 Dec: "should also check for alignment issues and wasted
+  space (where two related settings could sit side by side instead of making the boxes even longer)"; together with the
+  Studio leftovers below). First a list with a crop each and the proposed pairs, then the building. Left over: a column
+  is not re-measured when a spin box's range or suffix changes without a style pass; popup list widths and the
+  onboarding pages were not judged; the Font combo follows the rule as written (as wide as its longest family name).
+  From the Visual Auditor (23 Dec):
+  - [ ] Widgets → Setup: the dots of Widget Modules are white, grey or empty and nothing says what grey means.
+  - [ ] The same page: Enable All starts 4 px left of the dots above it.
+  - [ ] The theme list ends in a sliver of a cut-off row at its bottom edge.
 
 - [ ] Studio leftovers, unfixed or unchecked: in the light-theme capture the "Preparing the production scene" chip is
   dark text on a dark chip (seen offscreen only); the colour hex input (76 px), brush panel and some chips keep fixed

@@ -55,7 +55,6 @@ def test_all_branded_header_families_bind_to_own_card_and_global_mode():
 def test_global_style_persistence_and_projection_share_one_owner():
     host=(ROOT/"rendering/quick/widgets/host.py").read_text(encoding="utf-8")
     defaults=(ROOT/"core/settings/default_settings.py").read_text(encoding="utf-8")
-    ui=(ROOT/"ui/tabs/widgets_tab_defaults.py").read_text(encoding="utf-8")
     assert '("cardHeaderSurfaceMode", "header_surface_mode")' in host
     import ast
     settings_tree = ast.parse(defaults)
@@ -64,6 +63,3 @@ def test_global_style_persistence_and_projection_share_one_owner():
                          and any(isinstance(t, ast.Name) and t.id == "DEFAULT_SETTINGS" for t in node.targets))
     header_choice = ast.literal_eval(settings_node)["widgets"]["global"]["header_surface_mode"]
     assert isinstance(header_choice, str) and header_choice.strip()
-    assert "Header Surface:" in ui
-    assert '"header_surface_mode": (' in ui
-    assert 'header_combo.setCurrentIndex(max(0, header_combo.findData(mode)))' in ui

@@ -96,7 +96,6 @@ def test_widget_settings_section_descriptors_capture_loader_routing():
         "widget_header_shadows_enabled",
         "widget_stacking_enabled",
         "widget_child_collision_enabled",
-        "card_border_width_spin",
     )
 
 
@@ -596,7 +595,6 @@ def test_widget_default_init_descriptors_cover_standard_widgets_tab_attrs():
     descriptors = get_widget_default_init_descriptors()
     attr_names = {item.attr_name for item in descriptors}
 
-    assert "_global_card_border_width" in attr_names
     assert "_clock_color" in attr_names
     assert "_weather_color" in attr_names
     assert "_media_color" in attr_names

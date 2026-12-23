@@ -56,13 +56,15 @@ class AppearanceController(EditorController):
     """One theme's authoring session. ``make_link``: a new, unstarted ``PreviewLink``. ``files``: the profile's themes.
     ``styles``: where this user's Style Overrides stand over a theme (``own_styles``)."""
 
+    #: What it edits and saves is the theme in use: its own controls stay as they are (``ui.studio.theme``).
+    FOLLOWS_SETTINGS_THEME = False
+
     def __init__(self, theme: AppearanceTheme, presence, surface_factory, *, make_link: Callable[[], PreviewLink],
                  files: ThemeFiles, styles: Mapping[str, tuple[OwnStyle, ...]] | None = None,
                  theme_provider: Callable[[], Mapping[str, str]] | None = None, motion=None) -> None:
         super().__init__(presence, surface_factory, theme_provider=theme_provider, motion=motion)
         self._theme = theme
         self.files = files
-        self._asking = False                                # a question or a file dialog is up
         self.styles = styles or {}
         self._make_link = make_link
         self.link: PreviewLink | None = None
@@ -93,6 +95,7 @@ class AppearanceController(EditorController):
         self.session = StudioEditSession(DraftFields(), DraftStore(self._theme))
         self.locator = Locator(self)
         self.bridge = AppearanceBridge(self)
+        self.files.ask = self.bridge.ask
 
     def _start_work(self) -> None:
         self._start_preview()
@@ -107,6 +110,8 @@ class AppearanceController(EditorController):
     def _on_session_changed(self, reason: str) -> None:
         super()._on_session_changed(reason)
         self._send_theme()
+        if not self.session.gesture_active:
+            self.locator.settle()
 
     def _send_theme(self) -> None:
         """Have the stage drawn with the draft, if it changed in the half of it the shown view is drawn with. The other
@@ -231,17 +236,19 @@ class AppearanceController(EditorController):
     @contextmanager
     def _asked(self) -> Iterator[bool]:
         """Something that may ask the user: whether it may go ahead. The edit in hand is ended first, and while one question
-        is up there is no second. A question runs an event loop, so the session can be over when it returns."""
-        if self._asking or self.state != "presented":
+        or file dialog is up (the Studio is dimmed then) there is no second. It runs an event loop, so the session can be
+        over when it returns."""
+        bridge = self.bridge
+        if self.state != "presented" or bridge.property("waiting"):
             yield False
             return
-        self.bridge.apply_pending_previews()
+        bridge.apply_pending_previews()
         self.session.end_gesture()
-        self._asking = True
+        bridge.set_waiting(True)
         try:
             yield True
         finally:
-            self._asking = False
+            bridge.set_waiting(False)
 
     def save(self, *, as_new: bool = False) -> bool:
         """Save the draft; the Studio goes on with what was saved. False: nothing was (the user knows why)."""
@@ -251,14 +258,14 @@ class AppearanceController(EditorController):
             return False
         if self.state == "presented":
             self.session.mark_saved({ID: saved.theme_id, NAME: saved.name})
-            self.bridge.notify(f"Saved {saved.name}.")
+            self.bridge.notify(f"Saved {saved.name}.", until_edit=True)
         return True
 
     def export_theme(self) -> None:
         with self._asked() as may:
             path = self.files.export(self.draft()) if may else None
         if path is not None and self.state == "presented":
-            self.bridge.notify(f"Exported to {path.name}.")
+            self.bridge.notify(f"Exported to {path.name}.", until_edit=True)
 
     def import_theme(self) -> None:
         """A theme out of a file becomes the draft, as one edit: Undo brings back what was there."""
@@ -266,7 +273,8 @@ class AppearanceController(EditorController):
             theme = self.files.open_file() if may else None
         if theme is not None and self.state == "presented":
             self.session.set_many({(key,): value for key, value in draft_values(theme).items()}, f"Import {theme.name}")
-            self.bridge.notify(f"Imported {theme.name}. Save keeps it as a theme of your own; Undo takes it back.")
+            self.bridge.notify(f"Imported {theme.name}. Save keeps it as a theme of your own; Undo takes it back.",
+                               until_edit=True)
 
     def settle_draft(self, *, interactive: bool) -> bool:
         session = self.session

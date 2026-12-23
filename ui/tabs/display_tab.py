@@ -46,7 +46,6 @@ class DisplayTab(SectionPills, QWidget):
     
     # Signals
     display_changed = Signal()
-    _LABEL_WIDTH = 160
     
     def __init__(self, settings: SettingsManager, parent: Optional[QWidget] = None):
         """
@@ -156,7 +155,6 @@ class DisplayTab(SectionPills, QWidget):
         show_row, monitor_label = add_aligned_row(
             layout,
             "Show Screensaver On:",
-            label_width=self._LABEL_WIDTH,
         )
         monitor_label.parentWidget().layout().setAlignment(monitor_label, Qt.AlignmentFlag.AlignTop)
         self.show_all_check = QCheckBox("All")
@@ -174,7 +172,6 @@ class DisplayTab(SectionPills, QWidget):
         same_image_row, _ = add_aligned_row(
             layout,
             "",
-            label_width=self._LABEL_WIDTH,
             wrap=False,
         )
         self.same_image_check = QCheckBox("Show Same Image on All Monitors")
@@ -192,7 +189,6 @@ class DisplayTab(SectionPills, QWidget):
         mode_row, _ = add_aligned_row(
             layout,
             "Mode:",
-            label_width=self._LABEL_WIDTH,
         )
         self.mode_combo = StyledComboBox(size_variant="hero")
         self.mode_combo.addItems([
@@ -212,7 +208,6 @@ class DisplayTab(SectionPills, QWidget):
         interval_row, _ = add_aligned_row(
             layout,
             "Change Image Every:",
-            label_width=self._LABEL_WIDTH,
         )
         from ui.widgets.image_interval_spin import IMAGE_INTERVAL_UNIT, make_image_interval_spin
         self.interval_spin = make_image_interval_spin()
@@ -225,7 +220,6 @@ class DisplayTab(SectionPills, QWidget):
         shuffle_row, _ = add_aligned_row(
             layout,
             "",
-            label_width=self._LABEL_WIDTH,
             wrap=False,
         )
         self.shuffle_check = QCheckBox("Shuffle Images (Random Order)")
@@ -243,7 +237,6 @@ class DisplayTab(SectionPills, QWidget):
         resample_row, _ = add_aligned_row(
             layout,
             "Resampling:",
-            label_width=self._LABEL_WIDTH,
         )
         self.resample_filter_combo = StyledComboBox(size_variant="hero")
         self.resample_filter_combo.addItem("Smooth (fast)", "smooth")
@@ -269,7 +262,6 @@ class DisplayTab(SectionPills, QWidget):
         sharpen_row, _ = add_aligned_row(
             layout,
             "",
-            label_width=self._LABEL_WIDTH,
             wrap=False,
         )
         self.sharpen_check = QCheckBox(
@@ -303,7 +295,6 @@ class DisplayTab(SectionPills, QWidget):
         backend_row, _ = add_aligned_row(
             layout,
             "Graphics Backend:",
-            label_width=self._LABEL_WIDTH,
         )
         self.render_backend_combo = StyledComboBox(size_variant="hero")
         for backend in RENDER_BACKENDS:
@@ -324,7 +315,6 @@ class DisplayTab(SectionPills, QWidget):
         fallback_row, _ = add_aligned_row(
             layout,
             "",
-            label_width=self._LABEL_WIDTH,
         )
         self.render_backend_fallback_label = create_inline_label(
             f"This Start Runs On OpenGL: {running.reason}" if running.fell_back else ""
@@ -354,7 +344,6 @@ class DisplayTab(SectionPills, QWidget):
         interaction_mode_row, _ = add_aligned_row(
             layout,
             "",
-            label_width=self._LABEL_WIDTH,
             wrap=False,
         )
         self.interaction_mode_check = QCheckBox("Interaction Mode (ESC Only)")
@@ -378,7 +367,6 @@ class DisplayTab(SectionPills, QWidget):
         halo_row, _ = add_aligned_row(
             layout,
             "Cursor Halo Shape:",
-            label_width=self._LABEL_WIDTH,
         )
         self.halo_shape_combo = StyledComboBox()
         self.halo_shape_combo.setFixedHeight(42)
@@ -403,7 +391,6 @@ class DisplayTab(SectionPills, QWidget):
         widget_glow_hover_row, _ = add_aligned_row(
             layout,
             "",
-            label_width=self._LABEL_WIDTH,
             wrap=False,
         )
         self.widget_glow_on_hover_check = QCheckBox("Widget Glow on Hover")
@@ -421,7 +408,6 @@ class DisplayTab(SectionPills, QWidget):
         widget_glow_click_row, _ = add_aligned_row(
             layout,
             "",
-            label_width=self._LABEL_WIDTH,
             wrap=False,
         )
         self.widget_glow_on_click_check = QCheckBox("Widget Glow on Click")
@@ -440,7 +426,6 @@ class DisplayTab(SectionPills, QWidget):
             add_aligned_row_widget(
                 layout,
                 "Glow Intensity:",
-                label_width=self._LABEL_WIDTH,
                 wrap=False,
             )
         )
@@ -473,7 +458,6 @@ class DisplayTab(SectionPills, QWidget):
             add_aligned_row_widget(
                 layout,
                 "Glow Distance:",
-                label_width=self._LABEL_WIDTH,
                 wrap=False,
             )
         )
@@ -506,7 +490,6 @@ class DisplayTab(SectionPills, QWidget):
             add_aligned_row_widget(
                 layout,
                 "Widget Glow Colour:",
-                label_width=self._LABEL_WIDTH,
                 wrap=False,
             )
         )
@@ -537,7 +520,6 @@ class DisplayTab(SectionPills, QWidget):
         widget_glow_jedi_widget, widget_glow_jedi_row, _ = add_aligned_row_widget(
             layout,
             "",
-            label_width=self._LABEL_WIDTH,
             wrap=False,
         )
         self.widget_glow_jedi_mode_check = QCheckBox(
@@ -576,7 +558,7 @@ class DisplayTab(SectionPills, QWidget):
         group, layout = self._new_section_group("Window Motion")
         group.setObjectName("windowMotionGroup")
 
-        fade_row, _ = add_aligned_row(layout, "", label_width=self._LABEL_WIDTH, wrap=False)
+        fade_row, _ = add_aligned_row(layout, "", wrap=False)
         self.window_motion_fade_check = QCheckBox("Fade Settings And Studio Windows")
         self.window_motion_fade_check.setProperty("circleIndicator", True)
         self.window_motion_fade_check.setToolTip(
@@ -587,7 +569,7 @@ class DisplayTab(SectionPills, QWidget):
         fade_row.addWidget(self.window_motion_fade_check)
         fade_row.addStretch()
 
-        slide_row_widget, slide_row, _ = add_aligned_row_widget(layout, "", label_width=self._LABEL_WIDTH, wrap=False)
+        slide_row_widget, slide_row, _ = add_aligned_row_widget(layout, "", wrap=False)
         self.window_motion_slide_check = QCheckBox("Slide Settings Into Place")
         self.window_motion_slide_check.setProperty("circleIndicator", True)
         self.window_motion_slide_check.setToolTip(
@@ -599,7 +581,7 @@ class DisplayTab(SectionPills, QWidget):
         slide_row.addWidget(self.window_motion_slide_check)
         slide_row.addStretch()
 
-        edge_row_widget, edge_row, _ = add_aligned_row_widget(layout, "Slide In From:", label_width=self._LABEL_WIDTH)
+        edge_row_widget, edge_row, _ = add_aligned_row_widget(layout, "Slide In From:")
         self.window_motion_edge_combo = StyledComboBox()
         self.window_motion_edge_combo.setFixedHeight(42)
         for value, label in SLIDE_EDGES:

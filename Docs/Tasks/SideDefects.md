@@ -76,12 +76,13 @@ stall pair) are in the [Watchlist](Watchlist.md).
       and `SmokeAir` were not in the frame codec, so every such frame was refused at the worker's publish.
 - [x] **`run_chunked.py --chunks 1` left files out and reported a pass (found and closed 22 Dec).** With files of both
       lanes one batch held the GPU lane's alone. Results of such runs before this date prove only that lane.
-- [ ] **Settings labels wrap and two Guided Setup details are off (22 Dec, Visual Auditor).** The label column
-      (`shared_styles.LABEL_WIDTH` 140, copied in `widgets_tab_clock.py` and others) is some 45 px too narrow: "Text
-      Shadow Extra Offset:" and "Text Shadow Darkness:" take two lines, "Background Opacity:" in the light theme. Guided
-      Setup's last page shows a full scroll bar for a page that fits, and its sample menu is cut above and below with
-      hard white side lines, worst on light. Owner: the lead, right after the Theme Studio's branch is merged (it
-      changes the same files); one width in one place.
+- [x] **Settings labels wrapped and two Guided Setup details were off (Visual Auditor 22 Dec, closed 23 Dec, Theme
+      Studio).** The label column had five widths (140 to 160) in eleven files. It is one now,
+      `shared_styles.LABEL_WIDTH` 170, the longest label's 168 px in the light themes' wider letters, and the row
+      helpers take no width of their own. Guided Setup's last page was two pixels taller than the smallest window's
+      view; it fits. Its sample menu was an old picture; it is the saver's own menu now, drawn in the theme in use.
+      Bars: the whole-dialog guard in `tests/test_control_alignment.py`,
+      `test_interaction_and_ready_pages_fit_the_default_settings_viewport`.
 - [x] **Hosting a window on the native core held the GUI thread for about 0.7 s (found and closed 22 Dec, Theme
       Studio).** On the click of OPEN STUDIO the first opening held Settings for 1.3 s, 0.8 s of it in `attach_host`;
       the second took 0.6 s, later ones 0.15 s. Every hosted window goes the same way. The parts, on the RTX 4090 with
@@ -129,23 +130,26 @@ stall pair) are in the [Watchlist](Watchlist.md).
     their page was built and from the active theme afterwards, so the two could differ. They now read the active theme.
   - In Settings: the chosen row of an open list was drawn as any other; an open bucket's title ignored its own colour; a
     popup's shadow was cut off at its window's edge; the warning icon of a popup was a coloured emoji.
+- [ ] **The Media bar's surface choice has no default of its own (23 Dec, Theme Studio).**
+      `widgets.global.media_controls_surface_mode` is missing in `default_settings.py`:
+      `resolve_media_controls_surface_mode` (`rendering/quick/widgets/surface_material.py`) lets the older
+      `widgets.media.controls_surface_material` speak while the new key is absent, so it migrates at every read.
+      Proposed: move the old value once at load, declare the default `inherit` beside the header's and the border's,
+      read one key. Harmless today: both spellings give the same look.
 - [ ] **Roles a theme can hold and nothing draws (22 Dec, Theme Studio).** The list is `WITHOUT_EFFECT` in
       `ui/studio/appearance/parts.py`. In Settings: the size grip, disabled helper text, group title text, the slider's
       recommended mark, the ghost action's own colours, the check box's four edge colours twice, the popup's own
       container, button and input colours, two popup icons, the context submenu and the colour dialog's own palette. In
       the widgets: `gmail.action.hover`, `media.mute.border`, `media.mute.inner_border`, `media.transport.separator`,
       `steam.panel.alt_surface`, `steam.artwork.surface`, `steam.artwork.stripe`, `system_audio_osd.icon`,
-      `context.menu.disabled_text`. Each control takes another role today (the mute button the transport bar's border,
-      the Volume display's speaker the accent). They stay in the format because shipped themes author them. Owner: the
-      format's next version drops them, with the themes rewritten by the converter.
-- [ ] **The colour dialog has no outline and a see-through title bar (22 Dec, Theme Studio).** Every other popup of
-      Settings stands in `StyledPopup`'s bordered body; `_ColorPickerDialog` (`ui/styled_popup.py`) puts a title frame
-      and an opaque content frame together itself, so on a bright picture its edge is lost and its title crosses what is
-      behind it. Fix: give it the same body and `popup.border`.
-- [ ] **Two icons vanish on light themes (22 Dec, Theme Studio).** Archive in Gmail's action menu is a white picture and
-      the gear of Settings in the display's context menu a pale emoji: both ignore the menu's text colour. Fix: draw
-      them in the menu's text colour like the other rows' signs (`GmailPresentationModel.actionIconSource`,
-      `rendering/quick/context_menu.py`).
+      `context.menu.disabled_text`, `context.submenu.checked_surface` (since 23 Dec the lit bar is the pointer's alone,
+      and a ring marks the chosen row). Each control takes another role today (the mute button the transport bar's
+      border, the Volume display's speaker the accent). They stay in the format because shipped themes author them.
+      Owner: the format's next version drops them, with the themes rewritten by the converter.
+- [ ] **A Studio whose mode has no response curves writes one Qt warning when it opens (23 Dec).** `StudioShell.qml`
+      reads `studio.response.timingNote`, which such a mode does not have (`ui/studio/controller.py`,
+      `_response_model`), and Qt says "Unable to assign [undefined] to QString". Harmless; `|| ""` ends it. With the
+      Studio leftovers in [QoL](QoL.md).
 - [x] **A profile's default preset was named by its slot (found and closed 22 Dec).** Every mode's default names its
       preset now, so presets can be added or moved without touching the defaults ([Persisted Input
       Compatibility](../Architecture/Persisted_Input_Compatibility.md), "Visualizer preset references"). Waveform's is

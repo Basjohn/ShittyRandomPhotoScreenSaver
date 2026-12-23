@@ -16,7 +16,8 @@ from ui.appearance_roles import SETTINGS_ROLES, WIDGET_ROLES, resolve_roles
 from ui.settings_theme_spec import GradientStop, GradientStyle, Rgba
 from ui.studio.appearance import draft as d
 from ui.studio.appearance.colour_sets import colour_sets
-from ui.studio.appearance.parts import CARD, DEFAULT, ELSEWHERE, INHERITED, OWN, PARTS, WITHOUT_EFFECT, resolved
+from ui.studio.appearance.locator import Locator
+from ui.studio.appearance.parts import CARD, DEFAULT, ELSEWHERE, INHERITED, OWN, PARTS, WITHOUT_EFFECT, affected, resolved
 from ui.studio.session import StudioEditSession
 
 FILL = "widgets.colors.header.fill"
@@ -49,12 +50,13 @@ class Desk:
     theme_id = theme_name = ""
     can_save = False
     files = NoFiles()
-    surface = None
+    surface = link = stage = None
 
     def __init__(self, theme, styles=None) -> None:
         self.session = StudioEditSession(d.DraftFields(), d.DraftStore(theme))
         self.styles = styles or {}
         self.frames = 0
+        self.locator = Locator(self)
 
     def show_view(self) -> None:
         pass
@@ -67,7 +69,7 @@ def open_desk(styles=None):
     from ui.studio.appearance.bridge import AppearanceBridge
 
     desk = Desk(a_theme(), styles)
-    bridge = AppearanceBridge(desk)
+    bridge = desk.bridge = AppearanceBridge(desk)
     desk.session.subscribe(bridge.on_session_changed)
     bridge.session = desk.session
     return bridge
@@ -119,6 +121,26 @@ def test_the_editor_finds_a_value_where_the_product_finds_it():
             flat = resolve_roles(table, getattr(theme, scope.split(".")[0]).roles)
             for role, value in flat.items():
                 assert resolved(values, f"{scope}.{role}").value == (list(value) if isinstance(value, tuple) else value)
+
+
+def test_a_draft_that_turns_light_shows_the_density_the_product_then_draws(studio):
+    from ui.appearance_projection import project_widget_scope
+
+    density, text, card = "widgets.roles.card.opacity", "widgets.colors.card.text", "widgets.colors.card.background"
+    session = studio.session
+
+    def drawn():
+        theme = d.draft_theme(session.values)
+        return project_widget_scope(theme.widgets, theme_id=theme.theme_id, name=theme.name).values["card.opacity"]
+
+    dark = resolved(session.values, density)
+    assert dark.origin == DEFAULT and dark.value == drawn()
+    session.set((text,), [20, 20, 25, 255], "Text")
+    session.set((card,), [250, 250, 240, 230], "Card")
+    assert resolved(session.values, density).value == drawn() > dark.value
+    assert all(density in affected(frozenset({key})) for key in (text, card, "widgets.roles.text.tone"))
+    session.set(("widgets.roles.text.tone",), "dark", "Tone")
+    assert resolved(session.values, density).value == drawn() == dark.value
 
 
 def test_an_explicit_zero_is_the_themes_word_and_an_absent_value_is_inherited(studio):

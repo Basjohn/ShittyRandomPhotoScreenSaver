@@ -34,8 +34,9 @@ from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Any, Mapping
 
-from ui.appearance_roles import DEFAULT_WIDGET_VALUES
+from ui.appearance_roles import DEFAULT_WIDGET_VALUES, LIGHT_WIDGET_VALUES
 from ui.settings_theme_spec import Rgba
+from ui.theme_semantics import is_light
 
 
 WIDGET_THEME_SCHEMA_VERSION = 3
@@ -138,6 +139,9 @@ class WidgetThemeSpec:
         object.__setattr__(self, "theme_id", self.theme_id.strip())
         object.__setattr__(self, "name", self.name.strip())
         object.__setattr__(self, "colors", MappingProxyType(dict(self.colors)))
+        text, card = self.colors.get("card.text"), self.colors.get("card.background")
+        if self.values is DEFAULT_WIDGET_VALUES and text is not None and card is not None and is_light(None, text, card):
+            object.__setattr__(self, "values", LIGHT_WIDGET_VALUES)
         # ``surface_material`` is the one author of ``card.material``.
         material = self.surface_material or DEFAULT_WIDGET_VALUES["card.material"]
         if self.values is not DEFAULT_WIDGET_VALUES or material != DEFAULT_WIDGET_VALUES["card.material"]:

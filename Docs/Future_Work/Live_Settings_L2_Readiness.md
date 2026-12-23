@@ -1677,18 +1677,20 @@ rebuilding at the close are classification work for L7-a (L5-i accepted only the
   into a full rebuild, because the per-edit restyle projects every family from the store's snapshot, which already holds
   it, and the OSD's guard refuses it. While a renewal-carried family leaf is outstanding, a family restyle now waits for
   the close (as a pending presence change does); HUD and menu edits still apply. Same file, with a negative control.
-- [x] Bound the four Qt precise-timer downgrade warnings from the same run (20 ms twice, 5 ms, and
-  1,770,619 ms). Identify the creating owners before changing timers; establish whether a required deadline or
-  timing contract is affected. Do not infer a geometry cause or add replacement polling from the warning alone.
-  Owners (7 Dec): 1,770,619 ms is the Weather runtime's refresh (30 minutes less 29 s of its jitter) through
-  `ThreadManager.schedule_recurring`, which made every recurring timer precise; Windows multimedia timers accept no
-  period above 1,000,000 ms, so Qt warned and downgraded it at every start. Fixed: precise up to that bound, coarse
-  beyond (`recurring_timer_type`; what Qt's downgrade gave, without the warning; no deadline affected, the refresh
-  carries its own two minutes of jitter). Test with a control: `tests/test_thread_manager.py`. The 20 ms (twice) and
-  5 ms came at the Settings dialog's show (05:52:04.1-.5, with its geometry restore and glass backdrop): no product
-  timer, QML Timer or QQuickWidget runs at those intervals then (the dialog's AnimationManager is 16 ms and started
-  at 05:52:31), so they are Qt Widgets' own timers inside the dialog (Qt makes a coarse timer of 20 ms or less precise
-  on Windows); a downgrade there only coarsens a dialog animation step. No product contract affected; nothing changed.
+- [x] Bound the four Qt precise-timer downgrade warnings from the same run (20 ms twice, 5 ms, and 1,770,619 ms).
+  Identify the creating owners before changing timers; establish whether a required deadline or timing contract is
+  affected. Do not infer a geometry cause or add replacement polling from the warning alone. Owners (7 Dec): 1,770,619
+  ms is the Weather runtime's refresh (30 minutes less 29 s of its jitter) through `ThreadManager.schedule_recurring`,
+  which made every recurring timer precise; Windows multimedia timers accept no period above 1,000,000 ms, so Qt warned
+  and downgraded it at every start. Fixed: precise up to that bound, coarse beyond (`recurring_timer_type`; what Qt's
+  downgrade gave, without the warning; no deadline affected, the refresh carries its own two minutes of jitter). Test
+  with a control: `tests/test_thread_manager.py`. The 20 ms (twice) and 5 ms came at the Settings dialog's show
+  (05:52:04.1-.5, with its geometry restore and glass backdrop): no product timer, QML Timer or QQuickWidget runs at
+  those intervals then (the dialog's AnimationManager is 16 ms and started at 05:52:31), so they are Qt Widgets' own
+  timers inside the dialog (Qt makes a coarse timer of 20 ms or less precise on Windows); a downgrade there only
+  coarsens a dialog animation step. No product contract affected; nothing changed. **Wrong (23 Dec,
+  [R-311](../Historical_Bugs/R-311_Settings_Combo_Boxes_Took_Every_Precise_Timer_Of_The_Process.md)):** they were Qt's
+  timers, but SRPSS's own combo style asked for them, one per combo box, and they took all 16 the process has.
 - [x] Close the remaining geometry route proof: explicit monitor-binding/selection transfer of a parked Visualizer
   between available displays must use the existing retained transfer owner. Hidden Arrange move/size/reset, ordinary
   placement/margin, unavailable-route re-admission and mixed presence parity are covered; physical topology is owned

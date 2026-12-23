@@ -19,7 +19,7 @@ def read(path: str) -> str:
 def test_visualizer_uses_existing_border_material_without_covering_content() -> None:
     qml = read("rendering/quick/qml/VisualizerPresentation.qml")
     scene = read("rendering/quick/scene_controller.py")
-    manager = read("engine/display_manager.py")
+    look = read("rendering/quick/display_look.py")
 
     assert 'property string cardBorderSurfaceMode: "inherit"' in qml
     assert 'property real cardBorderSurfaceOpacityAdjust: 0.0' in qml
@@ -40,8 +40,8 @@ def test_visualizer_uses_existing_border_material_without_covering_content() -> 
     assert qml.index('id: visualizerBorderMaterialLoader') < qml.index('id: cardFrame')
     assert 'root.setProperty("cardBorderSurfaceMode", self._visualizer_border_surface_mode)' in scene
     assert 'root.setProperty("cardBorderSurfaceOpacityAdjust", self._visualizer_border_surface_opacity_adjust)' in scene
-    assert 'resolve_border_surface_mode(self._widgets_config_snapshot)' in manager
-    assert 'drawn_opacity_adjust(self._widgets_config_snapshot, "border_surface")' in manager
+    assert 'resolve_border_surface_mode(widgets)' in look
+    assert 'drawn_opacity_adjust(widgets, "border_surface")' in look
 
 
 def test_visualizer_border_demand_dormant_with_missing_shell_width_or_root() -> None:

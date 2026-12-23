@@ -150,6 +150,22 @@ def test_the_popup_view_style_sheet_draws_no_border_colour_of_its_own():
     assert field_widths == {float(match.group(1))} == {float(shared_styles.COMBOBOX_BORDER_PX)}
 
 
+@pytest.mark.parametrize("alpha", [0, 120, 255])
+def test_the_list_is_the_themes_own_colour_whatever_its_density(alpha):
+    """Nothing backs the list's window: blended with black, as it once was, a cream list came out grey."""
+    import re
+    from dataclasses import replace
+    from ui.settings_theme_spec import DEFAULT_DARK_SETTINGS_THEME, Rgba
+    from ui.tabs import shared_styles
+
+    theme = replace(DEFAULT_DARK_SETTINGS_THEME, colors={
+        **DEFAULT_DARK_SETTINGS_THEME.colors, "combo.popup.surface": Rgba(250, 248, 236, alpha)})
+    rule = next(block for block in shared_styles._build_combobox_popup_view_style(theme).split("}")
+                if "QListView[customComboPopup='true']," in block)
+    fill = re.search(r"\bbackground-color:\s*([^;]+);", rule).group(1)
+    assert [int(part) for part in re.findall(r"\d+", fill)][:3] == [250, 248, 236] and "rgba" not in fill
+
+
 def test_the_outline_is_one_stroke_of_the_field_width_all_the_way_round():
     """Painted alone, the overlay covers exactly the area of a ring ``COMBOBOX_BORDER_PX`` wide: straight edges and
     corner arcs alike (a segmented border is thinner at the corners, so its coverage falls short)."""

@@ -6,6 +6,7 @@ this renderer; colours remain semantic SettingsThemeSpec values.
 """
 from __future__ import annotations
 
+from ui.settings_surface_composition import readable_disabled_ink
 from ui.settings_theme_qss import render_qss_rgba255
 from ui.settings_theme_runtime import get_active_settings_theme
 from ui.settings_theme_spec import SettingsThemeSpec
@@ -13,6 +14,11 @@ from ui.settings_theme_spec import SettingsThemeSpec
 
 def _rgba(theme: SettingsThemeSpec, token: str) -> str:
     return render_qss_rgba255(theme.color(token))
+
+
+def _disabled(theme: SettingsThemeSpec) -> str:
+    return render_qss_rgba255(readable_disabled_ink(theme.color("context.menu.disabled_text"),
+                                                    theme.color("context.menu.surface")))
 
 
 def build_settings_menu_stylesheet(theme: SettingsThemeSpec | None = None) -> str:
@@ -37,7 +43,7 @@ def build_settings_menu_stylesheet(theme: SettingsThemeSpec | None = None) -> st
             background-color: {_rgba(theme, 'context.menu.selected_surface')};
         }}
         QMenu::item:disabled {{
-            color: {_rgba(theme, 'context.menu.disabled_text')};
+            color: {_disabled(theme)};
         }}
         QMenu::separator {{
             height: 1px;
@@ -74,7 +80,7 @@ def build_tray_menu_stylesheet(
             background-color: {_rgba(resolved, 'context.menu.selected_surface')};
         }}
         QMenu::item:disabled {{
-            color: {_rgba(resolved, 'context.menu.disabled_text')};
+            color: {_disabled(resolved)};
         }}
         QMenu::separator {{
             height: 1px;
