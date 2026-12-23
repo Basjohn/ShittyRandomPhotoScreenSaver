@@ -173,6 +173,26 @@ def followed(core, folder: Path) -> dict[str, bool]:
     }
 
 
+def too_loud(core, folder: Path) -> bool:
+    """A second of a tone in floats, for half of it 6 dB above full scale: nothing comes out higher than that."""
+    rate, file = 48000, folder / "audio_check_loud.wav"
+    tone = array.array("f", ((2.0 if i >= rate // 2 else 0.5) * math.sin(i * 0.05) for i in range(rate)))
+    data = tone.tobytes()
+    inside = b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 3, 1, rate, rate * 4, 4, 32) + b"data" + struct.pack("<I", len(data)) + data
+    file.write_bytes(b"RIFF" + struct.pack("<I", len(inside)) + inside)
+    engine = core.module.Engine(rate=rate)
+    try:
+        engine.command(1, "track", track=6, path=str(file))
+        engine.command(2, "play")
+        heard = array.array("f", engine.advance(rate))[::2]
+        state = engine.state()
+    finally:
+        engine.close()
+        file.unlink()
+    return (heard[:23000] == tone[:23000] and 0.99 < max(map(abs, heard)) <= 1.0 and not state["pure"]
+            and rate // 2 <= state["limited"] <= rate // 2 + 480)
+
+
 def nowhere_else(core) -> bool:
     """In memory there is no device to choose."""
     engine = core.module.Engine()
@@ -217,6 +237,7 @@ def check(module_dir: Path, folder: Path) -> dict:
     checks["a damaged place is told"] = gaps(core, folder)
     checks["another rate, half as loud, then mute"] = shared(core, folder)
     checks.update(followed(core, folder))
+    checks["nothing passes full scale"] = too_loud(core, folder)
     checks["in memory there is no device to choose"] = nowhere_else(core)
     report["runtime_info"] = dict(core.info)
     report["module_sha256"] = hashlib.sha256(file.read_bytes()).hexdigest()

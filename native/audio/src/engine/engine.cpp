@@ -68,6 +68,7 @@ State Engine::state()
     state.late = render_.late();
     state.pure = render_.pure();
     state.refused = mixer_.refused();
+    state.limited = mixer_.limited();
     state.breaches = watch::breaches.load();
     state.output = output_.state();
     state.wakes = bell_.wakes() + mixerBell_.wakes() + render_.wakes();

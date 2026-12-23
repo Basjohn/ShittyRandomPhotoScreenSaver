@@ -4,6 +4,7 @@
 #include <chrono>
 #include <limits>
 
+#include "../src/sound/limiter.h"
 #include "numbers.h"
 #include "player.h"
 
@@ -213,7 +214,10 @@ TEST(a_running_stream_takes_songs_of_every_rate_and_number_of_channels)
 {
     for (const auto &[rate, frames] : { std::pair { 44100u, int64_t(66150) }, std::pair { 96000u, int64_t(96001) } }) {
         const Case song(std::to_string(rate) + " Hz");
-        const Sound first = makeLoud(48000, 2, 16, 3 * kSecond), second = makeSound(rate, 1, 24, frames);
+        const Sound first = makeLoud(48000, 2, 16, 3 * kSecond);
+        Sound second = makeSound(rate, 1, 24, frames);
+        for (int32_t &sample : second.samples)
+            sample /= 4; // between the samples of noise at full scale the sound goes far beyond it
         Player player(stream(SampleType::F32));
         player.track(makeWav(first), 1);
         player.send(Kind::Play);
@@ -306,21 +310,7 @@ TEST(moving_the_volume_adds_nothing_to_the_sound)
     const Numbers more = numbers(player.run(12000), SampleType::F64);
     got.insert(got.end(), more.begin(), more.end());
 
-    constexpr size_t n = 65536;
-    CHECK(got.size() >= n);
-    std::vector<std::complex<double>> values(n);
-    double whole = 0;
-    for (size_t i = 0; i < n; ++i) {
-        const double t = double(i) / double(n), window = std::pow(0.42 - 0.5 * std::cos(kTurn * t) + 0.08 * std::cos(2.0 * kTurn * t), 2.0);
-        values[i] = got[i] * window;
-        whole += window;
-    }
-    transform(values);
-    double beside = 0;
-    for (size_t i = 1; i < n / 2; ++i)
-        if (std::abs(double(i) * 48000.0 / double(n) - 1000.0) > 500.0)
-            beside += std::norm(values[i] / whole * 2.0 / 0.5);
-    const double figure = decibels(std::sqrt(beside));
+    const double figure = addedToTone(got, 0, 1000.0, 48000, 500.0);
     note("a dragged volume adds " + shown(figure) + " dB to a tone, farther than 500 Hz beside it");
     CHECK(figure < -120.0);
     player.clean();
@@ -437,6 +427,23 @@ TEST(playing_takes_a_small_part_of_one_core)
         CHECK(std::isfinite(kept));
         return part;
     };
+    const auto limiting = [&](double level) {
+        Limiter limiter(48000, 2);
+        std::vector<uint8_t> changed(size_t(kPiece), 0);
+        double kept = 0;
+        const double part = share(10 * seconds, [&] {
+            for (int64_t done = 0; done < int64_t(10 * seconds * kSecond); done += kPiece) {
+                for (size_t i = 0; i < made.size(); ++i)
+                    made[i] = sound[i] * level;
+                limiter.pass(made.data(), kPiece, changed.data(), nullptr);
+                kept += made[0];
+            }
+        });
+        CHECK(std::isfinite(kept));
+        return part;
+    };
+    const double resting = limiting(1.0), working = limiting(2.0);
+    note("the limiter, of one core: " + shown(resting, 3) + " % at rest, " + shown(working, 3) + " % at work");
     std::string told = "the resampler, of one core:";
     double usual = 0, heaviest = 0;
     constexpr std::pair<uint32_t, uint32_t> kPairs[] = {
@@ -473,7 +480,7 @@ TEST(playing_takes_a_small_part_of_one_core)
     });
     note(told + " a feed for the Visualizers " + shown(feed, 4) + " %; the whole player, a FLAC file at 44100 on 48000 Hz, "
          + shown(all, 2) + " %");
-    CHECK(!counts || (usual < 5 && heaviest < 50 && feed < 1 && all < 20));
+    CHECK(!counts || (usual < 5 && heaviest < 50 && feed < 1 && all < 20 && working < 5));
 }
 
 TEST(what_is_rounded_is_dithered)
@@ -576,7 +583,7 @@ TEST(floats_that_are_no_numbers_are_silence)
     std::vector<float> samples;
     Numbers clean;
     for (int64_t i = 0; i < 44100; ++i) {
-        const float value = float(2.6 * random.unit() - 1.3); // above full scale is no fault of a float
+        const float value = float(random.unit() - 0.5);
         const bool broken = i % 1000 == 500;
         samples.push_back(!broken ? value : i % 3000 == 500 ? kNone : i % 3000 == 1500 ? -kEndless : 1e30f);
         clean.push_back(broken ? 0.0 : double(value));

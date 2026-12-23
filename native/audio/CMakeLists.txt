@@ -3,7 +3,7 @@
 # with its tests, which run the very same object files.
 # Design: Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md.
 cmake_minimum_required(VERSION 3.26)
-project(srpss_audio_core VERSION 0.5.0 LANGUAGES C CXX)
+project(srpss_audio_core VERSION 0.6.0 LANGUAGES C CXX)
 
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
     message(FATAL_ERROR "The audio core is built for x86-64 only")
@@ -80,11 +80,13 @@ add_library(srpss_audio OBJECT
     src/device/device_output.cpp
     src/engine/deck.cpp
     src/engine/engine.cpp
+    src/engine/finish.cpp
     src/engine/memory_output.cpp
     src/engine/mixer.cpp
     src/engine/reel.cpp
     src/engine/render.cpp
     src/io/file_reader.cpp
+    src/sound/limiter.cpp
     src/sound/resampler.cpp
     src/sound/speakers.cpp
     src/track.cpp)
@@ -147,6 +149,7 @@ add_executable(srpss_audio_tests
     tests/flac_test.cpp
     tests/harness.cpp
     tests/join_test.cpp
+    tests/limiter_test.cpp
     tests/listing/guard_test.cpp
     tests/loudness_test.cpp
     tests/main.cpp

@@ -21,6 +21,7 @@ do.
   - [Gains: the format's and the host's](#gains-the-formats-and-the-hosts)
 - [3. Sample formats](#3-sample-formats)
   - [Loudness](#loudness)
+  - [The limiter](#the-limiter)
 - [4. Three clocks](#4-three-clocks)
 - [5. The ring for the Visualizers](#5-the-ring-for-the-visualizers)
 - [6. Threads](#6-threads)
@@ -47,9 +48,10 @@ that are worked in; `[~]` until it is built.
 
 Built so far `[~]`: the engine on the memory output (tracks, play, pause, seek, stop, change of format, volume, mute),
 the containers and codecs of the table below, HE-AAC excepted, what a running stream needs (our own resampler, speaker
-maps and dither), [ReplayGain](#loudness), [gapless joins and fades](#from-one-track-to-the-next), and the outputs of
-Windows and Linux: everything they decide is proven on devices that are only pretended, and [no real one has been
-opened](#owed-on-a-real-device). Still to come: the equalizer, the ring and the event that wakes Python.
+maps and dither), [ReplayGain](#loudness), [gapless joins and fades](#from-one-track-to-the-next), the
+[limiter](#the-limiter), and the outputs of Windows and Linux: everything they decide is proven on devices that are only
+pretended, and [no real one has been opened](#owed-on-a-real-device). Still to come: the equalizer, the ring and the
+event that wakes Python.
 
 ## The path of a sample
 
@@ -57,7 +59,7 @@ opened](#owed-on-a-real-device). Still to come: the equalizer, the ring and the 
 file -> reader -> container -> codec -> deck -------> mixer ---------> take -> render thread -> output
         256 KB    packets,     the       4 s in the   resample,        0.5 s   play/pause fade,  WASAPI, Pulse
         pieces    delay,       file's    file's own   ReplayGain,      ahead   volume, dither    or memory
-                  seek points  samples   format       join, equalizer
+                  seek points  samples   format       join, limiter
                                                          |
                                                          +-> ring (shared memory) -> any number of Visualizer readers
 ```
@@ -275,6 +277,31 @@ Songs are brought to one loudness by what their files say of themselves (ReplayG
 - *Keeps open:* our own measurement of songs without tags and of a mixture's true height, done once by the library and
   handed in with the track.
 
+### The limiter
+
+The last stage of the mixer: whatever stands before it, no sample leaves it above full scale. Built `[~]`
+(`native/audio/src/sound/limiter.cpp`). Without it an output of whole numbers would cut off what two loud songs reach in
+a crossfade (up to 3 dB too much), what a loud song reaches between its samples when its rate is converted, and what
+many MP3 files hold above full scale.
+
+- **Sound that stays within full scale is not touched,** bit for bit, also where it reaches full scale exactly. The
+  stage then only looks.
+- **It looks ahead 5 ms and turns down in time.** Before a sample that is too high the level goes down over the whole 5
+  ms in a smooth curve, so nothing clicks and nothing is cut off. All channels get the same level, so nothing moves in
+  the room.
+- **It comes back at two speeds.** Behind a single peak within about 50 ms, so nobody hears a hole; where the sound has
+  been too loud for a while with 0.4 s, so the level does not go up and down with every beat. After that it is out of
+  the way entirely, not almost.
+- **What was too high ends 1/8192 below full scale,** so dither still fits above it.
+- **It delays nothing.** The 5 ms lie inside the half second that the mixer is ahead: a frame is heard at exactly the
+  place the state names. It only needs 5 ms more of the track to be read.
+- **After a change of the future** the same music comes out with the same numbers, to the last bit: what the limiter
+  remembered at every frame that is mixed ahead is kept, and it goes on from there.
+- **The state counts** the frames it has made quieter (`limited`), and they are not `pure`. ReplayGain and the
+  equalizer's own pre-gain keep it idle; it is the net below them, not a loudness effect.
+- *Keeps open:* catching what lies between two samples (a "true peak" limiter): the same stage, looking at four times
+  as many points.
+
 ## 4. Three clocks
 
 | Clock | Counts | Changed by |
@@ -407,8 +434,8 @@ the reel joins it. Built `[~]`.
 - **Anything may change at any time.** The sound is mixed half a second ahead, a join included. When the user picks
   another next track or another gain, the reel goes back to the present and is mixed again; old and new fade over each
   other in 30 ms at the same place of the song. So each deck keeps the last two seconds it has given away.
-- **Known gap `[ ]`:** two songs that are both at full scale can pass it by up to 3 dB in the middle of a crossfade, and
-  an output of whole numbers then cuts that off. The equalizer needs a limiter anyway, and it goes behind both.
+- **Two songs that are both at full scale** would pass it by up to 3 dB in the middle of a crossfade. The
+  [limiter](#the-limiter) behind the reel takes them down for that moment.
 - *Keeps open:* a fade when the user skips by hand, leaving out the silence at songs' ends, a cue sheet's tracks as
   ranges of one file.
 
@@ -423,7 +450,7 @@ the reel joins it. Built `[~]`.
   too.
 - **One state record, whole and numbered; the newest wins.** It holds the current and next track, the clock record, the
   segments, volume and mute, whether the sound is the file's own, the output with asked and given format, the gaps of a
-  [damaged file](#damage-inside-a-song), and the counters.
+  [damaged file](#damage-inside-a-song), and the counters, those of the [limiter](#the-limiter) among them.
 - **What must not be lost is numbered inside it:** the last 64 results (a command done or refused, a track ended or
   failed), each with a reason. The host reads on from the number it saw last and notices if one is missing.
 - **Python is woken by a system event,** a Windows event or a Linux `eventfd`, and only when something changed. Nothing
@@ -646,6 +673,20 @@ begins empty at a join gives a thump. So a new take is warmed up before it is he
   strong 30 Hz boost. The control starts the filter empty and must fail.
 
 *Keeps open:* playing speed, crossfeed, convolution and other effects with a memory: each states its warm-up.
+
+**The equalizer is designed and put aside `[ ]`** (operator, 23 Dec: the test player and Monkey's Audio first). What is
+decided, so nobody starts over:
+
+- One curve of three parts: the plain sliders (10, 15 or 31), any number of bands of one's own (bell, low shelf, high
+  shelf; free frequency, gain and width in octaves), and a pre-gain that sets itself to minus the curve's highest point,
+  so the limiter seldom works. A number of the user's own for it is possible.
+- The bands are digital filters matched to the analog curve at 0 Hz, at the centre and at half the rate, so a band at 16
+  kHz has its true shape at 44.1 kHz too, where the usual formulas squeeze it. The sliders' gains are solved so that the
+  curve goes through the values shown, though neighbours overlap.
+- The control thread computes the curve, the mixer takes it with the row, and a change is a new take: warmed up over the
+  kept sound, then faded over. While a slider is dragged the next take waits until the last one has begun, otherwise a
+  drag would starve the sound. Flat runs no stage at all.
+- `native/audio/equalizer_trial.py` compares the arithmetic with the analog curves; it has not been run yet.
 
 ## Where a wall could still stand
 
