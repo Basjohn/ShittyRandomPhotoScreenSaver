@@ -931,6 +931,16 @@ speakers that are used and says whether anything is done for them and how many d
 - **Known limits.** Surround with a crossover, on eight speakers at 192 kHz, takes more than the 2 % that a stage may
   take in stereo. When the arrangement is changed while a song in 5.1 plays through the equalizer, the equalizer hears
   the sound just before the change as it was on the old speakers.
+- **Checked by the lead on real stereo (24 Dec), nine songs and a tone of the FLAC and APE test sets, on 5.1:** surround
+  reaches 1.13 to 1.41 times the song's own peak, so half of the 6 dB is never needed by them; bass to the bass speaker
+  and crossfeed stay at or below 1.05. The limiter did nothing. Folded down the song is back to 7e-8, and two joined
+  songs are one song to the last bit with every wish. A hard beat out of silence is heard 5 ms before itself 29 dB down
+  in the centre, 10 ms before 33, 20 ms before 53: to be judged by ear.
+- **Louder or quieter by a click is what a listener notices first,** and everything gets 6 to 7 dB quieter when surround
+  or the bass speaker is switched on. The next builder gives that back where the volume has room: behind the take, the
+  volume is multiplied by what the stage took and ends at full scale. Up to about half the volume a wish then changes
+  the room and not the loudness; above it the loudness stops rising instead of being cut off. How much was taken goes
+  with the piece, as `limited` does, so both change in the same frame. It follows the volume, never the music.
 - *Keeps open:* a level or an equalizer curve per speaker measured with a microphone, more than one bass speaker, other
   weights.
 
