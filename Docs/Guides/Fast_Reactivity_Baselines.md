@@ -1648,7 +1648,7 @@ selected 20–31 window: `native_core/fast_proof/20261130_response_view/osc_resp
 The focused source/CPU proof covers real ordinary capture versus no-L response replay, accepted transaction
 publication, zero passing-compare response work, one scoped failure replay, unchanged accepted bytes, strict
 schema/whitelist/privacy checks and aggregate controls. Root's adjacent response/acceptance/store/player gate
-passes 165 checks in 11.39 s; two older full Bubble/EB repeat controls are deliberately excluded. Terra High's
+passes 165 checks in 11.39 s; two older full Bubble/EB repeat controls are deliberately excluded. The auditor's
 bounded source audit is clear after the pooled-group validation fix. No additional native build or GPU sweep is needed.
 
 The standard is unchanged: **accepted behavior must not drift unnoticed**. The process is changed so the standard is

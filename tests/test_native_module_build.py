@@ -102,6 +102,22 @@ def test_the_workflow_fetches_the_checked_sdk_and_compiles_with_the_sources_one_
         assert target.reports == (target.build_log, target.import_report)
 
 
+def module_tests_before_the_upload(text: str) -> bool:
+    """Whether the staged module's GPU-free tests run, and before anything is handed over."""
+    at = text.find("-m pytest -q --noconftest")
+    step = text[at:at + 600]
+    return (0 <= text.find("github_remote_build.py stage-native") < at < text.find("actions/upload-artifact")
+            and "tests/test_native_core_jobs.py" in step and "tests/test_native_core_pipeline_cache.py" in step)
+
+
+def test_both_systems_builds_test_the_modules_own_threads_before_handing_it_over():
+    """The threads run as their system runs them, and no local Linux is needed for it (23 Dec)."""
+    for name in ("native-module.yml", "native-module-linux.yml"):
+        text = (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
+        assert module_tests_before_the_upload(text), name
+        assert not module_tests_before_the_upload(text.replace("tests/test_native_core_jobs.py", ""))     # the control
+
+
 def test_a_source_names_its_target_and_an_unknown_source_is_refused(capsys):
     assert remote.module_target_for_source("native/core") is NATIVE
     with pytest.raises(remote.RemoteBuildError, match="no native module is built from"):

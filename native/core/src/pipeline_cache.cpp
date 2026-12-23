@@ -184,7 +184,8 @@ QString pipelineCacheFile(const QString &directory, const QString &backend)
     return QDir(directory).filePath(QStringLiteral("srpss_core_") + backend);
 }
 
-PipelineCacheSections loadPipelineCache(const QString &path, const PipelineCacheIdentity &identity, QJsonObject *report)
+PipelineCacheSections loadPipelineCache(const QString &path, const PipelineCacheIdentity &identity, QJsonObject *report,
+                                        qint64 mostBytes)
 {
     report->insert(QStringLiteral("file"), path);
     QFile file(path);
@@ -194,6 +195,11 @@ PipelineCacheSections loadPipelineCache(const QString &path, const PipelineCache
     }
     if (!file.open(QIODevice::ReadOnly)) {
         report->insert(QStringLiteral("result"), QStringLiteral("unreadable"));
+        return {};
+    }
+    if (file.size() > mostBytes) {
+        report->insert(QStringLiteral("bytes"), double(file.size()));
+        report->insert(QStringLiteral("result"), QStringLiteral("rejected: over the size limit"));
         return {};
     }
     const QByteArray bytes = file.readAll();
@@ -240,7 +246,7 @@ QString qtQuickPipelineCacheFile(const QString &directory, const QString &backen
 }
 
 QJsonObject useQtQuickPipelineCacheFile(QQuickGraphicsConfiguration *config, const QString &directory,
-                                        const QString &backend)
+                                        const QString &backend, qint64 mostBytes)
 {
     QJsonObject report;
     const QString path = qtQuickPipelineCacheFile(directory, backend);
@@ -254,6 +260,9 @@ QJsonObject useQtQuickPipelineCacheFile(QQuickGraphicsConfiguration *config, con
     // Qt's save goes through QSaveFile, which makes no directory: the one made above.
     config->setPipelineCacheSaveFile(path);
     report.insert(QStringLiteral("save"), path);
+    const qint64 held = QFileInfo(path).size();
+    if (held > mostBytes && QFile::remove(path))
+        report.insert(QStringLiteral("removed_bytes"), double(held));
     QFile file(path);
     if (file.open(QIODevice::WriteOnly | QIODevice::NewOnly)) // fails, and touches nothing, when the file exists
         file.close();
@@ -390,6 +399,14 @@ QByteArray pipelineCacheSelfTestJson(const QString &directory)
     o.insert(QStringLiteral("other_device_sections"), int(loadPipelineCache(path, other, &otherDevice).size()));
     o.insert(QStringLiteral("other_device"), otherDevice);
 
+    // ABI 88: over the limit it is not read, at the limit it is; saved again, it is a file as any other.
+    const qint64 held = QFileInfo(path).size();
+    QJsonObject over;
+    o.insert(QStringLiteral("over_limit_sections"), int(loadPipelineCache(path, id, &over, held - 1).size()));
+    o.insert(QStringLiteral("over_limit"), over);
+    QJsonObject at;
+    o.insert(QStringLiteral("at_limit_equal"), loadPipelineCache(path, id, &at, held) == a);
+
     // Two writers replacing the file while this thread reads it: every read is one writer's whole file or a read that
     // lost the race to open (never a torn file).
     constexpr int kRounds = 60;
@@ -473,12 +490,19 @@ QByteArray pipelineCacheSelfTestJson(const QString &directory)
                 earlier.commit();
         }
         QQuickGraphicsConfiguration present;
-        q.insert(QStringLiteral("present"), useQtQuickPipelineCacheFile(&present, dir, QStringLiteral("vulkan")));
+        q.insert(QStringLiteral("present"), useQtQuickPipelineCacheFile(&present, dir, QStringLiteral("vulkan"), blob.size()));
         q.insert(QStringLiteral("present_save_is_file"), present.pipelineCacheSaveFile() == file);
         q.insert(QStringLiteral("present_load_is_file"), present.pipelineCacheLoadFile() == file);
         QFile kept(file);
         q.insert(QStringLiteral("present_blob_kept"), kept.open(QIODevice::ReadOnly) && kept.readAll() == blob);
         kept.close();
+        // ABI 88: over the limit it is removed and an empty one named (the control: at the limit, above, it stays).
+        QQuickGraphicsConfiguration large;
+        q.insert(QStringLiteral("over_limit"),
+                 useQtQuickPipelineCacheFile(&large, dir, QStringLiteral("vulkan"), blob.size() - 1));
+        q.insert(QStringLiteral("over_limit_file_bytes"), double(QFileInfo(file).size()));
+        q.insert(QStringLiteral("over_limit_named"), large.pipelineCacheSaveFile() == file
+                                                         && large.pipelineCacheLoadFile() == file);
         // A configuration's other settings stay (the window's debug markers, a hidden host's timestamps).
         QQuickGraphicsConfiguration other;
         other.setDebugMarkers(true);

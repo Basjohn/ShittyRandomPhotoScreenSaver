@@ -71,7 +71,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
 
 ### Agents
 
-- Follow current operator assignments. The Claude handbook is optional background.
+- Follow current operator assignments. Work is given to roles; [one
+  table](Docs/Guides/Orchestrator_Handbook.md#which-model-takes-which-role) says which model takes which.
 - Before dispatch, check remaining usage and inspect open worktrees and journals. Usage cut-offs, checkpoints and the
   handoff are owned by the
   [Orchestrator_Handbook](Docs/Guides/Orchestrator_Handbook.md#5-usage-limits-cut-offs-and-session-changes); the roster
@@ -120,7 +121,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
 ## 1. Order of work (strict)
 
 - **Where it stands (23 Dec, evening):** [Concrete Rain](Docs/Tasks/Design/Concrete_Rain.md) is in main `[~]`; the
-  operator tried it live and its corrections are under way. Extruded Bubble's ice is being corrected. In main and
+  operator tried it live and its corrections are under way. Extruded Bubble's ice is paused until Concrete Rain is
+  finished (operator, 23 Dec). In main and
   waiting for the operator `[~]`: Neon Lake's [Crescent Gap](Docs/Tasks/Design/N4_k_Shafts.md#two-light-sources), the
   [Theme Studio](Docs/Tasks/Design/Theme_Studio.md), the layout slots' previews, the Settings pages' alignment, Extruded
   Spectrum's shadow and Sphere's fragments. **Products of 23 Dec**, from `b4df0f279`, are in the release gate `[~]`;
@@ -130,6 +132,9 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
 - **Finished work goes to main the same hour** (operator, 23 Dec: "we've been holding too much back from merging
   lately"), after the lead's look and its narrow tests. Only a change to an approved look is shown to the operator
   first.
+- **The lead's own work now:** the native core's freezes (ABI 88,
+  [R-312](Docs/Historical_Bugs/R-312_A_Layout_Load_During_A_Heavy_Compile_Froze_Or_Ended_The_Saver.md)), then [layout
+  loads that keep the windows](Docs/Tasks/QoL.md) (operator, 23 Dec).
 - Open defects are in [SideDefects](Docs/Tasks/SideDefects.md). The operator leaves the order to the lead (19 Dec).
   [Settings architecture](Docs/Architecture/Settings_Architecture.md), its guards and cost contracts, gates every step
   that touches settings, new primitives' controls included; the [primitive
@@ -141,11 +146,14 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     the Visualizers' ring and Python's wake-up, each with a fresh builder. [FFmpeg leaves all
     products](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md#ffmpeg-leaves-srpss) after
     that.
-  - *Visual and general:* Extruded Bubble's ice ([design](Docs/Tasks/Design/N6_8_Frost.md)) and what the operator's
-    live test of Concrete Rain asks for; then the ice's sheet, chunks and preset by a successor; Smoke Signals' new
-    design, only once the ice is completely finished; Concrete Rain's
-    [6e](Docs/Tasks/Design/Concrete_Rain_Handover.md#6e-step-by-step); then shaders that prepare themselves
-    ([QoL](Docs/Tasks/QoL.md)).
+  - *Visual and general:* what the operator's live test of Concrete Rain asks for, alone: one heavy visualizer job at
+    a time (operator, 23 Dec: two at once "is not ideal"). Then, by a successor and still part of finishing it,
+    [6e](Docs/Tasks/Design/Concrete_Rain_Handover.md#6e-step-by-step): its frame cost and its two 16 s compiles. Once
+    Concrete Rain is finished, by a successor, Extruded
+    Bubble's ice from its [handover](Docs/Tasks/Design/N6_8_Frost.md): its film, then [standing ice crystals as
+    geometry](Docs/Tasks/Design/N6_8_Crystals.md) (operator, 23 Dec: "a bit low fidelity on the bubbles", "You don't
+    think work on the primitive is needed?"), then the ice's sheet, chunks and preset; Smoke Signals' new design, only
+    once the ice is completely finished; then shaders that prepare themselves ([QoL](Docs/Tasks/QoL.md)).
 
 - Live checklist: every open step is its own box; landed boxes are deleted at merge; keep `[~]` validation steps and
   open side defects.

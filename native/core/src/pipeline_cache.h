@@ -17,7 +17,10 @@
 //   QSaveFile: written to a temporary file and renamed over the old one, so two windows or processes never leave a torn
 //   file. Some writer wins, not necessarily the last (checkpoint audit 11 L3: on Windows a rename over a file another
 //   reader holds open fails): such a commit keeps the earlier writer's whole file and is reported as a skip
-//   (save_failed), never an error.
+//   (save_failed), never an error;
+// - ABI 88: written only when something was compiled (JobBackend::save), and refused above kPipelineCacheMaxBytes, so a
+//   file that grew with every changed shader (177 MB on the developer's machine, 23 Dec) starts again: the driver's own
+//   store still answers the compiles.
 // The job QRhi's pipelines are the field jobs' (ABI 43) and the warm-up class's twins (ABI 59, pipeline_prime.h: every
 // warm unit a native build primes), so its blob holds them; a QRhi that built none writes nothing. Any thread; no
 // state but the harness's directory.
@@ -60,8 +63,15 @@ void setPipelineCacheDirectory(const QString &directory);
 // <directory>/srpss_core_<backend>.
 QString pipelineCacheFile(const QString &directory, const QString &backend);
 
+// ABI 88: a larger file is not read (either file, the core's and Qt Quick's: a user's hold a tenth to a third of it).
+constexpr qint64 kPipelineCacheMaxBytes = 64ll * 1024 * 1024;
+// The job service's own files (one for each of its QRhis, job_service.h), half that each.
+constexpr qint64 kServicePipelineCacheMaxBytes = kPipelineCacheMaxBytes / 2;
+
 // Reads and checks the file; `report`: file, result ("absent", "unreadable", "accepted", "rejected: <reason>"), bytes.
-PipelineCacheSections loadPipelineCache(const QString &file, const PipelineCacheIdentity &identity, QJsonObject *report);
+// Over `mostBytes` it is "rejected: over the size limit", unread; the next save replaces it.
+PipelineCacheSections loadPipelineCache(const QString &file, const PipelineCacheIdentity &identity, QJsonObject *report,
+                                        qint64 mostBytes = kPipelineCacheMaxBytes);
 // Writes the file through QSaveFile (the directory made first); `report`: file, saved_bytes, or save_failed. True when
 // committed.
 bool savePipelineCache(const QString &file, const PipelineCacheIdentity &identity, const PipelineCacheSections &sections,
@@ -84,9 +94,10 @@ QString qtQuickPipelineCacheFile(const QString &directory, const QString &backen
 // first, and an absent file is created empty (never truncated: QIODevice::NewOnly). Qt reads nothing from an empty file
 // and warns about a missing explicit load file, so this avoids that warning; a QRhi made again later in the run (a hidden
 // window shown again, a device loss) loads what the last one saved. `config` is left alone when the directory cannot be
-// made. The report: file, save, load (the names set, empty when not), result ("named", or why not).
+// made. A file over `mostBytes` is removed first (ABI 88): Qt starts it again. The report: file, save, load (the names
+// set, empty when not), result ("named", or why not), removed_bytes when it was.
 QJsonObject useQtQuickPipelineCacheFile(QQuickGraphicsConfiguration *config, const QString &directory,
-                                        const QString &backend);
+                                        const QString &backend, qint64 mostBytes = kPipelineCacheMaxBytes);
 
 // GPU-free (tests/test_native_core_pipeline_cache.py): the format's accept and every refusal, the file's round trip, and
 // two writer threads replacing the file while a reader reads it (never a torn read), in `directory`; then Qt Quick's

@@ -10,6 +10,7 @@
 #include <QtCore/QAtomicInteger>
 #include <QtCore/QByteArray>
 #include <QtCore/QByteArrayList>
+#include <QtCore/QElapsedTimer>
 #include <QtCore/QHash>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
@@ -433,6 +434,8 @@ QAtomicInt g_withoutIndependentBlend { 0 };
 // D6 / N6.7 readiness (ABI 50), harness only: the next devices made as if the device offered no VK_EXT_mesh_shader
 // (setDeviceWithoutMeshShader, the probe's negative control).
 QAtomicInt g_withoutMeshShader { 0 };
+// ABI 88, harness only: the next devices made as if the graphics family had one queue (setDeviceWithOneGraphicsQueue).
+QAtomicInt g_oneGraphicsQueue { 0 };
 // N3.6, checkpoint audit 11 M2, harness only: the next creations that fail as vkCreateDevice failing (setDeviceCreateFailures).
 QAtomicInt g_createFailures { 0 };
 QAtomicInteger<qint64> g_createForced { 0 };
@@ -810,6 +813,7 @@ QByteArray vulkanInstanceDestroyJson()
         root.insert(QStringLiteral("error"), QStringLiteral("no process instance"));
         return QJsonDocument(root).toJson(QJsonDocument::Compact);
     }
+    keepWindowDevicesJson(0); // ABI 88: the devices no window has
     const int live = g_instance->liveDevices.loadRelaxed();
     if (live != 0) {
         root.insert(QStringLiteral("ok"), false);
@@ -1225,20 +1229,40 @@ std::unique_ptr<VulkanDevice> VulkanDevice::create(QString *error)
     }
 
     // N3.8 (D9 as built point 1): Qt's queue (index 0, priority 1.0) and, when the family has a second queue, the job
-    // service's (index 1, priority 0.5: N0.6's layout, proved by N0.7). One queue: no service, every job in-frame.
-    const float priorities[2] = { 1.0f, 0.5f };
-    const uint32_t queueCount = families[family].queueCount >= 2 ? 2u : 1u;
-    VkDeviceQueueCreateInfo queueInfo = {};
-    queueInfo.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
-    queueInfo.queueFamilyIndex = family;
-    queueInfo.queueCount = queueCount;
-    queueInfo.pQueuePriorities = priorities;
+    // service's (index 1, priority 0.5: N0.6's layout, proved by N0.7). One queue: every upload in-frame.
+    // ABI 88: then one for each prime thread, as far as the family goes: their QRhis wait on them and submit nothing.
+    // ABI 88: a family with none to spare (AMD's and Intel's graphics family usually has one queue in all) leaves them to
+    // the first other family that computes or, last, only copies: a pipeline is the device's, not a queue's.
+    const float priorities[8] = { 1.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
+    const float noPriority[8] = {};
+    const uint32_t wantedPrimes = uint32_t(qBound(0, primeThreadsWanted(), 6));
+    const uint32_t offered = g_oneGraphicsQueue.loadAcquire() ? 1u : families[family].queueCount;
+    const uint32_t queueCount = qMin(offered, 2u + wantedPrimes);
+    uint32_t primeFamily = family, firstPrimeQueue = 2, primeQueues = queueCount > 2 ? queueCount - 2 : 0;
+    for (const VkQueueFlags kind : { VkQueueFlags(VK_QUEUE_COMPUTE_BIT), VkQueueFlags(VK_QUEUE_TRANSFER_BIT) }) {
+        for (uint32_t f = 0; !primeQueues && f < familyCount; ++f) {
+            if (f == family || !(families[f].queueFlags & kind) || !families[f].queueCount)
+                continue;
+            primeFamily = f;
+            firstPrimeQueue = 0;
+            primeQueues = qMin(families[f].queueCount, wantedPrimes);
+        }
+    }
+    VkDeviceQueueCreateInfo queueInfos[2] = {};
+    queueInfos[0].sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
+    queueInfos[0].queueFamilyIndex = family;
+    queueInfos[0].queueCount = queueCount;
+    queueInfos[0].pQueuePriorities = priorities;
+    queueInfos[1].sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
+    queueInfos[1].queueFamilyIndex = primeFamily;
+    queueInfos[1].queueCount = primeQueues;
+    queueInfos[1].pQueuePriorities = noPriority;
     const QList<const char *> extensionPtrs = pointers(extensions);
     VkDeviceCreateInfo dci = {};
     dci.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
     dci.pNext = &f2;
-    dci.queueCreateInfoCount = 1;
-    dci.pQueueCreateInfos = &queueInfo;
+    dci.queueCreateInfoCount = primeFamily == family ? 1 : 2;
+    dci.pQueueCreateInfos = queueInfos;
     dci.enabledExtensionCount = uint32_t(extensionPtrs.size());
     dci.ppEnabledExtensionNames = extensionPtrs.isEmpty() ? nullptr : extensionPtrs.constData();
     VkDevice device = VK_NULL_HANDLE;
@@ -1286,7 +1310,9 @@ std::unique_ptr<VulkanDevice> VulkanDevice::create(QString *error)
         facts.insert(QStringLiteral("physical_device_handle"),
                      QString::number(quint64(reinterpret_cast<quintptr>(physDev))));
         facts.insert(QStringLiteral("queue_family"), double(family));
-        facts.insert(QStringLiteral("queue_count"), double(queueCount)); // index 1: the job queue (N3.8)
+        facts.insert(QStringLiteral("queue_count"), double(queueCount)); // 1: the job queue (N3.8), then the prime threads'
+        facts.insert(QStringLiteral("prime_queue_family"), double(primeFamily));
+        facts.insert(QStringLiteral("prime_queues"), double(primeQueues));
         facts.insert(QStringLiteral("enabled_device_extensions"), QJsonArray::fromStringList(
                          [&extensions] { QStringList names; for (const QByteArray &e : extensions) names.append(QString::fromLatin1(e)); return names; }()));
         facts.insert(QStringLiteral("driver_version"), double(props.driverVersion));
@@ -1419,14 +1445,18 @@ std::unique_ptr<VulkanDevice> VulkanDevice::create(QString *error)
     out->m_queues = queueCount;
     out->m_deviceFault = extensions.contains(QByteArrayLiteral("VK_EXT_device_fault")) && fault.deviceFault == VK_TRUE;
     out->m_name = QString::fromUtf8(props.deviceName);
-    if (queueCount >= 2) {
+    if (queueCount >= 2 || primeQueues) {
         // The job service (N3.8): an object now; its thread and its QRhi at the first job.
         JobDevice jobDevice;
         jobDevice.instance = inst->adopted.get();
         jobDevice.physicalDevice = out->m_physicalDevice;
         jobDevice.device = out->m_device;
         jobDevice.family = family;
+        jobDevice.uploads = queueCount >= 2;
         jobDevice.queueIndex = 1;
+        jobDevice.primeQueues = int(primeQueues);
+        jobDevice.primeFamily = primeFamily;
+        jobDevice.firstPrimeQueue = firstPrimeQueue;
         jobDevice.debugMarkers = inst->validationLoaded;
         // N3.6 (pipeline_cache.h): the core's file beside Qt Quick's, checked against this device as Qt checks its own.
         jobDevice.cacheIdentity.backend = QStringLiteral("vulkan");
@@ -1580,6 +1610,11 @@ void setDeviceWithoutMeshShader(bool without)
 bool deviceWithoutMeshShader()
 {
     return g_withoutMeshShader.loadAcquire() != 0;
+}
+
+void setDeviceWithOneGraphicsQueue(bool one)
+{
+    g_oneGraphicsQueue.storeRelease(one ? 1 : 0);
 }
 
 namespace {
@@ -1896,11 +1931,140 @@ QJsonObject rawVulkanCountsJson()
     return o;
 }
 
+namespace {
+
+// ABI 88, GUI thread: the resting devices (keepWindowDevice), never destroyed with the process (as g_instance).
+QList<VulkanDevice *> &g_kept = *new QList<VulkanDevice *>;
+int g_keepMost = 0;
+qint64 g_keptTotal = 0;
+qint64 g_keptTaken = 0;
+// How long a window's end waits for its job thread to write the shader file (rest(); normally well under half of it).
+constexpr int kRestWaitMs = 1500;
+// A device's end or rest longer than this names its steps in the log.
+constexpr qint64 kSlowEndMs = 250;
+
+QJsonObject keptJson()
+{
+    QJsonObject o;
+    o.insert(QStringLiteral("most"), g_keepMost);
+    o.insert(QStringLiteral("resting"), int(g_kept.size()));
+    o.insert(QStringLiteral("kept_total"), double(g_keptTotal));
+    o.insert(QStringLiteral("taken_total"), double(g_keptTaken));
+    return o;
+}
+
+} // namespace
+
+bool VulkanDevice::rest(QStringList *steps)
+{
+    if (!m_device || m_lost || !g_instance || !g_instance->adopted)
+        return false;
+    QElapsedTimer timer;
+    timer.start();
+    disarmSubmitLoss(m_device);               // harness: an armed loss was the window's
+    const VkDevice device = reinterpret_cast<VkDevice>(quintptr(m_device));
+    QVulkanDeviceFunctions *df = g_instance->adopted->deviceFunctions(device);
+    // Qt's queue alone: its last user, the window's QRhi, is gone. The job queue is the job thread's, which may submit now
+    // (vkDeviceWaitIdle would have to own it too).
+    VkQueue queue = VK_NULL_HANDLE;
+    df->vkGetDeviceQueue(device, m_family, 0, &queue);
+    const VkResult idle = df->vkQueueWaitIdle(queue);
+    *steps << (QStringLiteral("vkQueueWaitIdle: ")
+               + (idle == VK_SUCCESS ? QStringLiteral("VK_SUCCESS") : vkResultName(idle)));
+    if (idle != VK_SUCCESS) {
+        markLost();
+        return false;
+    }
+    const int raw = releaseAllRawVulkan(m_device);
+    if (raw)
+        *steps << QStringLiteral("raw Vulkan objects destroyed at idle: %1").arg(raw);
+    if (m_jobs && !m_jobs->windowGone(kRestWaitMs))
+        return false;
+    *steps << QStringLiteral("device kept for the next window");
+    if (timer.elapsed() >= kSlowEndMs)
+        qWarning("[VULKAN_DEVICE] a window's device came to rest in %lld ms", static_cast<long long>(timer.elapsed()));
+    return true;
+}
+
+VulkanDevice::Kept VulkanDevice::keptState()
+{
+    if (!m_device || m_lost || !g_instance || !g_instance->adopted)
+        return Kept::Lost;
+    if (m_jobs && !m_jobs->freeForAWindow())
+        return Kept::Busy;
+    const VkDevice device = reinterpret_cast<VkDevice>(quintptr(m_device));
+    QVulkanDeviceFunctions *df = g_instance->adopted->deviceFunctions(device);
+    VkQueue queue = VK_NULL_HANDLE;
+    df->vkGetDeviceQueue(device, m_family, 0, &queue);
+    VkResult result = df->vkQueueSubmit(queue, 0, nullptr, VK_NULL_HANDLE);
+    if (result == VK_SUCCESS)
+        result = df->vkQueueWaitIdle(queue);
+    if (result == VK_SUCCESS)
+        return Kept::Ready;
+    markLost();
+    qWarning("[VULKAN_DEVICE] the kept device was lost while no window had it (%s): the window gets a new one",
+             qPrintable(vkResultName(result)));
+    return Kept::Lost;
+}
+
+QByteArray keepWindowDevicesJson(int most)
+{
+    g_keepMost = qMax(0, most);
+    while (g_kept.size() > g_keepMost)
+        delete g_kept.takeFirst();            // destroy(), as a window's end does without the keeping
+    return QJsonDocument(keptJson()).toJson(QJsonDocument::Compact);
+}
+
+bool keepWindowDevice(std::unique_ptr<VulkanDevice> *device, QStringList *steps)
+{
+    if (g_keepMost == 0 || !*device || !(*device)->rest(steps))
+        return false;
+    g_kept.append(device->release());
+    ++g_keptTotal;
+    while (g_kept.size() > g_keepMost)
+        delete g_kept.takeFirst();
+    return true;
+}
+
+#ifdef Q_OS_LINUX
+std::unique_ptr<VulkanDevice> takeKeptDevice(const LinuxVulkanAdmission &admission)
+#else
+std::unique_ptr<VulkanDevice> takeKeptDevice()
+#endif
+{
+    for (qsizetype i = g_kept.size() - 1; i >= 0; --i) {
+        VulkanDevice *kept = g_kept.at(i);
+#ifdef Q_OS_LINUX
+        if (!admission.valid || kept->physicalDevice() != admission.physicalDevice || kept->family() != admission.family)
+            continue;                         // the surface was admitted on another device or family
+#endif
+        const VulkanDevice::Kept state = kept->keptState();
+        if (state == VulkanDevice::Kept::Busy)
+            continue;
+        g_kept.removeAt(i);
+        std::unique_ptr<VulkanDevice> taken(kept);
+        if (state == VulkanDevice::Kept::Lost)
+            continue;                         // destroyed here, told lost
+        taken->countEarlierWindow();
+        ++g_keptTaken;
+        qInfo("[VULKAN_DEVICE] the window takes the device an earlier window left (windows on it before: %d)",
+              taken->earlierWindows());
+        return taken;
+    }
+    return {};
+}
+
 QStringList VulkanDevice::destroy()
 {
     QStringList steps;
     if (!m_device)
         return steps;
+    QElapsedTimer timer;                      // a slow end names its steps in the log
+    timer.start();
+    qint64 jobsMs = 0;
+    qint64 idleMs = 0;
+    qint64 objectsMs = 0;
+    qint64 deviceMs = 0;
     disarmSubmitLoss(m_device); // audit 11 M1 (harness): the table goes with resetDeviceFunctions below
     if (m_jobs) {
         // Audit 11 L2: a device its window's QRhi found lost; the job thread, parked at rest, never met the loss itself,
@@ -1913,6 +2077,7 @@ QStringList VulkanDevice::destroy()
         steps << (QStringLiteral("job service stopped: ")
                   + QString::fromUtf8(QJsonDocument(stopped).toJson(QJsonDocument::Compact)));
         m_jobs.reset();
+        jobsMs = timer.restart();
     }
     {
         QMutexLocker lock(&g_factsMutex);
@@ -1926,6 +2091,7 @@ QStringList VulkanDevice::destroy()
         const VkResult idle = waitIdle ? waitIdle(device) : VK_ERROR_INITIALIZATION_FAILED;
         steps << (QStringLiteral("vkDeviceWaitIdle: ")
                   + (idle == VK_SUCCESS ? QStringLiteral("VK_SUCCESS") : vkResultName(idle)));
+        idleMs = timer.restart();
         // N3.6: raw objects still deferred (their window rendered no later edge) go now, the device idle.
         const int raw = releaseAllRawVulkan(m_device);
         if (raw)
@@ -1934,10 +2100,12 @@ QStringList VulkanDevice::destroy()
         // ABI 79: every method's initialisation and the probe joined (FSR's contexts went with the raw objects).
         if (upscaleDeviceRelease(m_device))
             steps << QStringLiteral("NGX shut down");
+        objectsMs = timer.restart();
         if (destroyDevice) {
             destroyDevice(device, nullptr);
             steps << QStringLiteral("vkDestroyDevice");
         }
+        deviceMs = timer.restart();
         if (g_instance->adopted) {
             g_instance->adopted->resetDeviceFunctions(device); // QRhi cached them; it never resets an imported device's
             steps << QStringLiteral("resetDeviceFunctions");
@@ -1945,6 +2113,11 @@ QStringList VulkanDevice::destroy()
         --g_instance->liveDevices;
     }
     m_device = 0;
+    if (jobsMs + idleMs + objectsMs + deviceMs >= kSlowEndMs)
+        qWarning("[VULKAN_DEVICE] a device's end took %lld ms: job thread %lld, vkDeviceWaitIdle %lld, objects and NGX "
+                 "%lld, vkDestroyDevice %lld", static_cast<long long>(jobsMs + idleMs + objectsMs + deviceMs),
+                 static_cast<long long>(jobsMs), static_cast<long long>(idleMs), static_cast<long long>(objectsMs),
+                 static_cast<long long>(deviceMs));
     return steps;
 }
 

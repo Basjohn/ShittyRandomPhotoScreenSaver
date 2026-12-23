@@ -6563,7 +6563,9 @@ void ModeContent::adoptImport(GpuTexture &gpu, RhiOwned<QRhiTexture> imported, c
 QString ModeContent::advanceTextures(QRhi *rhi, QRhiResourceUpdateBatch *updates, qint64 *bytes)
 {
     *bytes = 0;
-    const std::shared_ptr<JobService> &service = jobService(rhi);
+    static const std::shared_ptr<JobService> none;
+    const std::shared_ptr<JobService> &held = jobService(rhi);
+    const std::shared_ptr<JobService> &service = held && held->uploads() ? held : none; // ABI 88: one that only compiles
     m_report.route = service ? QStringLiteral("job") : QStringLiteral("in_frame");
     bool submitted = false;
     // 1. Each drawn texture with a new image gets its candidate: a job (D9 as built point 2), or its pixels for the
@@ -9984,8 +9986,10 @@ ModeContent::Warm ModeContent::warmStep(QRhi *rhi, const ColorTarget &target, bo
     return Warm::Ran;
 }
 
-// ABI 59: how long the warm step waits on one unit's prime before it creates the unit in-frame (D9's in-frame form):
-// past a cold compile of the heaviest pack seen (3.8 s, rung 1) and a queue of other displays' units ahead of it.
+// ABI 59: how long the warm step waits on one unit's prime before it creates the unit in-frame (D9's in-frame form).
+// ABI 88: only time in which the job thread compiled nothing counts (JobService::idlePrimeNs), so a compile is never
+// begun a second time on the render thread because it, or one queued ahead of it, is slow: Concrete Rain's two heaviest
+// take 16 s each from cold, and the in-frame form then froze the window for as long again (23 Dec).
 constexpr qint64 kPrimeWaitNs = 15000000000;
 
 void ModeContent::queuePrimes(QRhi *rhi)
@@ -9995,7 +9999,7 @@ void ModeContent::queuePrimes(QRhi *rhi)
         return;
     const std::shared_ptr<JobService> &service = jobService(rhi);
     if (!service)
-        return;                               // OpenGL, a device without a job queue, or a service that failed
+        return;                               // OpenGL, a device without a spare queue, or a service that failed
     QList<PrimeRecipe> recipes;
     recipes.reserve(m_warmUnits.size());
     for (const WarmUnit &unit : m_warmUnits)
@@ -10044,8 +10048,8 @@ bool ModeContent::primeHolds(qsizetype unit)
         ++m_warm.primeWaits;
         noteWarm();                           // an edge per waited unit, never per record
     }
-    if (now - m_primeWaitSinceNs >= kPrimeWaitNs) {
-        m_prime->claim(unit);                 // a Pending unit is never primed now; a Running one ends alone
+    if (m_primeService->idlePrimeNs(m_primeWaitSinceNs, now) >= kPrimeWaitNs
+        && m_prime->claim(unit)) {            // it was still Pending and is never primed now
         ++m_warm.primeFallbacks;
         return false;
     }

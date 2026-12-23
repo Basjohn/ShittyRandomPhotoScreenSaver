@@ -138,9 +138,10 @@ MODE_SPELLINGS: dict[str, tuple[Claim, ...]] = {
               (_p("tools/visualizer_replay/waveform_music_response.py", r"Reaction"),)),
     ),
     "concrete_rain": (
-        Claim("the street alone is `concrete_street`, its water `concrete_water` (GLSL texts under "
-              "`rendering/gl_programs/`)",
-              (_p("rendering/gl_programs/concrete_street.py"), _p("rendering/gl_programs/concrete_water.py"))),
+        Claim("the street alone is `concrete_street`, its water `concrete_water`, what a moving view keeps "
+              "`concrete_past` (GLSL texts under `rendering/gl_programs/`)",
+              (_p("rendering/gl_programs/concrete_street.py"), _p("rendering/gl_programs/concrete_water.py"),
+               _p("rendering/gl_programs/concrete_past.py"))),
     ),
 }
 

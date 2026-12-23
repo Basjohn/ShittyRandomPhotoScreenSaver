@@ -66,7 +66,7 @@ load session. The boxes own the status.
 - [ ] Re-baseline after Qt 6.12.1 (admitted: doc sweep decision 9, 12 Nov): `tools/overhead_baseline.py`'s stored
   baselines and the figures in `Docs/Reference/Benchmarks.md` predate the bump (its `surfaces` and `node_path` cases
   went with the Python draw at N5.2h, and so did its Visualizer modes, GPU queries and call counts: it measures native
-  transitions only, and names the stored files' cases as not comparable). Run it once on main (lead or Medium slot; no
+  transitions only, and names the stored files' cases as not comparable). Run it once on main (lead or Workhorse; no
   load), record new baselines with system usage before the next shared-path comparison. N2.3's Spectrum per-frame reads
   and N1.6's GL-call cuts were measured without a 6.12 baseline: compare Spectrum against the new one.
 - [ ] **Replace legacy preset-dependent tests with synthetic fixtures (operator, 23 Nov; cross-suite cleanup,

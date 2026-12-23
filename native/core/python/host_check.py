@@ -61,7 +61,7 @@ if str(HERE) not in sys.path:
 import vk_validation  # noqa: E402  (native/core/python)
 
 APIS = ("opengl", "vulkan", "d3d11", "d3d12")
-ROUNDS = ("hidden", "window", "lifecycle")
+ROUNDS = ("hidden", "window", "lifecycle", "kept")
 VISIBLE_ROUND = "translucent"       # explicit opt-in only; never part of the default hidden proof
 MAX_VISIBLE_SECONDS = 60.0
 HOST_SIZE = (320, 180)
@@ -78,7 +78,7 @@ PRIVATE_PLATEAU_TOLERANCE_MIB = 16.0   # the floor; the control's own range on t
 DEVICE_TEARDOWN = ["vkDeviceWaitIdle: VK_SUCCESS", "vkDestroyDevice", "resetDeviceFunctions"]
 ENVIRONMENT_SECONDS = 1.0          # the window rounds' environment control (qt_alone_window_frames)
 ENVIRONMENT_MIN_FRAMES = 10        # an animating window presents far more at any refresh rate
-WINDOW_ROUNDS = ("window", "lifecycle")
+WINDOW_ROUNDS = ("window", "lifecycle", "kept")
 # Negative controls of the probe (probe_pass.h ProbeConfig); the clip-NDC flip's inverse is added per backend.
 NEGATIVES = {
     "no_correction": {"correction": "none"},
@@ -777,6 +777,84 @@ def round_window(core, engine, app, api: str, out: Path) -> dict:
     return record
 
 
+# --------------------------------------------------------------------------------------------------------- kept devices
+
+def _one_window(core, engine, app) -> dict:
+    """One hosted window from its first frame to its end while it animates: the host's state before and after."""
+    import shiboken6
+
+    item, _component = _content(engine)
+    window = _off_screen_window()
+    item.setParentItem(window.contentItem())
+    host = core.attach_host(window)
+    try:
+        host.set_probe()
+        _show(window)
+        drew = _wait_until(app, lambda: _driver(host.state()).get("passes_recorded", 0) >= PROBE_FRAMES)
+        before = host.state()
+        start = time.perf_counter()
+        shiboken6.delete(window)
+        window = None
+        _flush_deletes(app)
+        return {"drew": drew, "before": before, "end_ms": (time.perf_counter() - start) * 1000.0, "after": host.state()}
+    finally:
+        if window is not None and shiboken6.isValid(window):
+            shiboken6.delete(window)
+        host.close()
+        _drop_item(app, item)
+
+
+def _one_hidden(core, engine, app) -> dict:
+    """One hidden host from its first frame to its close: its state while it ran and its close record."""
+    item, _component = _content(engine)
+    host = core.hidden_host(*HOST_SIZE)
+    try:
+        host.set_content(item)
+        host.frames(PROBE_FRAMES)
+        before = host.state()
+    finally:
+        closed = host.close()
+        _drop_item(app, item)
+    return {"before": before, "after": closed}
+
+
+def round_kept(core, engine, app, api: str) -> dict:
+    """ABI 88: with keeping on, a closed window's device rests and the next window, or a hidden host, draws on it; off
+    (the control, and every harness's default) each window's device is destroyed with it. Vulkan only: elsewhere Qt owns
+    the device."""
+    if api != "vulkan":
+        return {"checks": {"nothing_to_keep": True}, "pass": True, "note": "Qt owns the device on this API"}
+    record: dict = {"started": core.keep_window_devices(2)}
+    checks: dict = {}
+    try:
+        first, second = _one_window(core, engine, app), _one_window(core, engine, app)
+        hidden, after_hidden = _one_hidden(core, engine, app), _one_window(core, engine, app)
+        record["while_resting"] = core.keep_window_devices(2)
+        record["ended"] = core.keep_window_devices(0)
+        control = _one_window(core, engine, app)
+        record.update(first=first, second=second, hidden=hidden, after_hidden=after_hidden, control=control)
+        kept = (first, second, hidden, after_hidden)
+        device = [w["before"].get("device", {}) for w in (*kept, control)]
+        checks["every_window_drew"] = all(w["drew"] for w in (first, second, after_hidden, control))
+        checks["the_next_ones_have_the_same_device"] = bool(device[0].get("vk_device")) and len(
+            {d.get("vk_device") for d in device[:4]}) == 1
+        checks["it_knows_its_earlier_windows"] = [d.get("earlier_windows") for d in device] == [0, 1, 2, 3, 0]
+        for name, window in zip(("first", "second", "hidden", "after_hidden"), kept):
+            steps = window["after"].get("device_teardown", [])
+            checks[f"{name}_device_came_to_rest"] = (steps[-1:] == ["device kept for the next window"]
+                                                     and "vkDestroyDevice" not in steps)
+        checks["one_device_rests"] = record["while_resting"].get("resting") == 1 and record["while_resting"].get(
+            "kept_total") == 4 and record["while_resting"].get("taken_total") == 3
+        checks["none_rests_once_keeping_is_off"] = record["ended"].get("resting") == 0
+        checks["the_control_is_destroyed_with_its_window"] = "vkDestroyDevice" in control["after"].get(
+            "device_teardown", [])
+    finally:
+        core.keep_window_devices(0)
+    record["checks"] = checks
+    record["pass"] = all(checks.values())
+    return record
+
+
 # --------------------------------------------------------------------------------------------------------- lifecycle
 
 def _cycle_window(core, engine, app, with_core: bool) -> bool:
@@ -1172,6 +1250,8 @@ def child(args) -> dict:
                     record[name] = round_window(core, engine, app, args.api, out)
                 elif name == VISIBLE_ROUND:
                     record[name] = round_translucent(core, engine, app, args.api, args)
+                elif name == "kept":
+                    record[name] = round_kept(core, engine, app, args.api)
                 else:
                     record[name] = round_lifecycle(core, engine, app, args.api, args.cycles)
             except Exception:

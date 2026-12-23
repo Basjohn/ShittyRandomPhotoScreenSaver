@@ -391,6 +391,7 @@ QJsonObject deviceFactsJson(const VulkanDevice &device)
     facts.insert(QStringLiteral("job_service"), device.jobService() != nullptr);
     facts.insert(QStringLiteral("device_fault"), device.deviceFaultEnabled());
     facts.insert(QStringLiteral("name"), device.deviceName());
+    facts.insert(QStringLiteral("earlier_windows"), device.earlierWindows()); // ABI 88: > 0: a kept device
     // ABI 50 (D6 / N6.7 readiness): the device's own mesh-shader probe, so a replacement after a loss shows its reprobe.
     facts.insert(QStringLiteral("mesh_shader"), vulkanDeviceFacts(device.device()).value(QStringLiteral("mesh_shader")));
     return facts;
@@ -547,9 +548,13 @@ std::unique_ptr<WindowHost> WindowHost::create(QObject *object, QString *error)
                 record->admission = admitted;
                 record->initialAdmission = false;
             }
-            record->device = VulkanDevice::create(record->admission, error);
+            record->device = takeKeptDevice(record->admission); // ABI 88: an earlier window's, at rest
+            if (!record->device)
+                record->device = VulkanDevice::create(record->admission, error);
 #else
-            record->device = VulkanDevice::create(error);
+            record->device = takeKeptDevice();
+            if (!record->device)
+                record->device = VulkanDevice::create(error);
 #endif
             if (!record->device)
                 return {};
@@ -557,8 +562,9 @@ std::unique_ptr<WindowHost> WindowHost::create(QObject *object, QString *error)
             record->deviceFacts = deviceFactsJson(*record->device);
         }
         // GUI thread, after Qt's render thread released the window's scene graph and QRhi (the window's destructor
-        // waits for that): the device goes now (vkDeviceWaitIdle, vkDestroyDevice, resetDeviceFunctions), and a lost one
-        // whose replacement's QRhi never came.
+        // waits for that): the device rests for the next window (ABI 88, the product: keepWindowDevice) or goes now
+        // (vkDeviceWaitIdle, vkDestroyDevice, resetDeviceFunctions), and a lost one whose replacement's QRhi never came
+        // goes.
         std::weak_ptr<WindowRecord> weak = record;
         QObject::connect(window, &QObject::destroyed, [weak, window](QObject *) {
             const std::shared_ptr<WindowRecord> r = weak.lock(); // before the registry lets go of it
@@ -578,7 +584,7 @@ std::unique_ptr<WindowHost> WindowHost::create(QObject *object, QString *error)
                     r->deviceTeardown = r->lostDevice->destroy();
                     r->lostDevice.reset();
                 }
-                if (r->device) {
+                if (r->device && !keepWindowDevice(&r->device, &r->deviceTeardown)) {
                     r->deviceTeardown += r->device->destroy();
                     r->device.reset();
                 }
@@ -1114,9 +1120,13 @@ std::unique_ptr<HiddenHost> HiddenHost::create(int width, int height, bool threa
             host->close();
             return {};
         }
-        s.device = VulkanDevice::create(s.admission, error);
+        s.device = takeKeptDevice(s.admission); // ABI 88, as a window's
+        if (!s.device)
+            s.device = VulkanDevice::create(s.admission, error);
 #else
-        s.device = VulkanDevice::create(error);
+        s.device = takeKeptDevice();
+        if (!s.device)
+            s.device = VulkanDevice::create(error);
 #endif
         if (!s.device) {
             host->close();
@@ -1411,13 +1421,17 @@ bool HiddenHost::renderFrames(int count, QuickReadback *readLast, QString *error
                 if (QOpenGLContext *context = QOpenGLContext::currentContext())
                     context->functions()->glFinish();
             }
-            // R-282 (plan 13.1): that synchronous frame sampled the last of what its nodes retired (a capture's items
-            // deleted at its sync), so those job outputs go now, outside the frame. A hidden host renders only when
+            // R-282 (plan 13.1): this frame or an earlier one sampled the last of what its nodes retired (a capture's
+            // items deleted at its sync), so those job outputs go now, outside the frame and after QRhi::finish: the end
+            // of an offscreen frame leaves the frames before it to complete on their own (23 Dec, the validation layer:
+            // a picture was destroyed while the frame before was still the GPU's). A hidden host renders only when
             // asked: requestFrame's update() never reaches it, and its retire list would wait for frames that never
             // came, holding a destruction barrier (the Studio's preset tiles at the Studio's close).
             if (const std::shared_ptr<WindowSurfaces> registry = WindowSurfaces::existing(s.window)) {
-                if (registry->retiring())
+                if (registry->retiring()) {
+                    rhi->finish();
                     registry->releaseAllRetired();
+                }
             }
             if (read) {
                 frame->read.rgba = result.data;
@@ -1536,10 +1550,16 @@ QJsonObject HiddenHost::close()
         steps.append(QStringLiteral("lost device destroyed"));
     }
     if (s.device) {
-        for (const QString &step : s.device->destroy())
+        // ABI 88, the product: a Studio preview's device rests as a window's does (keepWindowDevice).
+        QStringList ended;
+        const bool kept = keepWindowDevice(&s.device, &ended);
+        if (!kept) {
+            ended += s.device->destroy();
+            s.device.reset();
+        }
+        for (const QString &step : std::as_const(ended))
             deviceSteps.append(step);
-        s.device.reset();
-        steps.append(QStringLiteral("device destroyed"));
+        steps.append(kept ? QStringLiteral("device kept") : QStringLiteral("device destroyed"));
     }
     s.closeRecord.insert(QStringLiteral("steps"), steps);
     s.closeRecord.insert(QStringLiteral("device_teardown"), deviceSteps);

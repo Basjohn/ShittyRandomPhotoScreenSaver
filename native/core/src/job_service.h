@@ -23,14 +23,22 @@
 // - Teardown (stop(), from the device's destruction): queued jobs and the job in flight are abandoned (dropped
 //   unpublished after its own GPU wait), every output still held is destroyed, the backend goes (its queue idle), the
 //   thread is joined. The device then waits idle and goes.
+// - ABI 88: a device kept for the next window keeps its service (windowGone): what was the gone window's goes, nothing
+//   is joined.
 //
 // - ABI 59 (Current_Plan.md step 6, "First pipeline creates off the render thread"; D9 point 2, consumer (b)): the
 //   warm-up class. A content's build submits its warm units' recipes as one batch (PrimeBatch, pipeline_prime.h has
-//   the contract); the job thread makes each unit's twin on the job QRhi, so the render thread's own create is a hit of
-//   the driver's cache. Uploads and field jobs go first: a unit is taken only on a turn that took no job, one unit a
-//   turn, from the batches in turn (a display's switch never waits behind another's whole batch). The cost bound: a
-//   job queued while a unit compiles waits for that compile (seconds when it is cold), never for the rest of the batch.
-//   A released batch (its build went or finished) is dropped; the stop abandons every unit still pending.
+//   the contract); each unit's twin is made on a QRhi of the service's, so the render thread's own create is a hit of
+//   the driver's cache. One unit at a time from the batches in turn (a display's switch never waits behind another's
+//   whole batch). A released batch (its build went or finished) is dropped; the stop abandons every unit still pending.
+// - ABI 88: the units compile on prime threads (PrimeBackend), several at once, each with a QRhi of its own on a queue of
+//   its own that it never submits to; they are started as units wait for them, parked afterwards. The job thread keeps
+//   the uploads and field jobs, which never wait for a compile again, and a window that goes leaves no reason to wait
+//   for one: the next window takes the device while it runs, and its own unit of the same shaders waits for that end
+//   instead of compiling them a second time (PrimeRecipe::key). (23 Dec, Concrete Rain's first start: two shaders of 32
+//   and 30 s one after the other, every upload behind them, and begun again by a layout loaded meanwhile.) Where the
+//   family has no queue left for them, or none could be set up, the job thread makes the twins as it did under ABI 59:
+//   only on a turn that took no job, and a job queued while a unit compiles waits for that compile.
 //
 // The backend is an interface (JobBackend) so the service's thread, latch and cancellation run GPU-free under a scripted
 // backend (jobServiceSelfTestJson: tests/test_native_core_jobs.py); the product's backend is the QRhi upload
@@ -62,6 +70,7 @@ namespace srpss_core {
 struct TextureImage; // mode_content.h
 struct PrimeRecipe; // pipeline_prime.h (ABI 59)
 class PrimeBatch;
+class PrimeThread;
 enum class ModeTextureFormat; // mode_content.h (ABI 33: RGBA8 or RGBA16F)
 class JobThread;
 
@@ -171,6 +180,18 @@ private:
     QAtomicInteger<int> m_notified { 0 };
 };
 
+// ABI 88: what one prime thread compiles with. Every call but stateJson() is made on that thread.
+class PrimeBackend
+{
+public:
+    virtual ~PrimeBackend() = default;
+    virtual bool setUp(QString *error) = 0;
+    virtual bool prime(const PrimeRecipe &recipe, bool *skipped, QString *error) = 0; // as JobBackend::prime
+    virtual void save() {}      // as JobBackend::save, its own file; never called after a device loss
+    virtual void tearDown() = 0; // one prime thread at a time, the job thread gone
+    virtual QJsonObject stateJson() const = 0;
+};
+
 // What does the work, on the job thread only.
 class JobBackend
 {
@@ -188,6 +209,9 @@ public:
     virtual void destroy(quint64 id) = 0;
     // After destroys: the backend's deferred releases run (the job QRhi's finish()).
     virtual void flush() = 0;
+    // ABI 88: what it compiled since the last save goes to its file (JobService::windowGone, the job thread at rest); a
+    // backend without a file does nothing.
+    virtual void save() {}
     // Every output it holds and itself go (the service stops).
     virtual void tearDown() = 0;
     // The service's stop() was asked (any thread, before the join): the job in flight will be abandoned. The QRhi
@@ -208,8 +232,18 @@ public:
         *error = QStringLiteral("this backend primes nothing");
         return false;
     }
+    // ABI 88: whether it uploads. False on a device whose graphics family has one queue: the service then has its prime
+    // threads only, no job thread is ever started and every upload runs in its in-frame form.
+    virtual bool uploads() const { return true; }
+    // ABI 88: the prime threads this backend can serve (0: the job thread primes), and what one of them works with
+    // (GUI or render thread; it is set up, used and torn down on its own thread).
+    virtual int primeThreads() const { return 0; }
+    virtual std::unique_ptr<PrimeBackend> createPrimeBackend(int) { return {}; }
     virtual QJsonObject stateJson() const = 0;
 };
+
+// The prime threads a device asks queues for: a quarter of the processor's threads, one to three.
+int primeThreadsWanted();
 
 // The product's backend: a QRhi on the module's VkDevice and the job queue (D9 as built point 1).
 struct JobDevice
@@ -218,7 +252,13 @@ struct JobDevice
     quint64 physicalDevice = 0; // VkPhysicalDevice
     quint64 device = 0;         // VkDevice
     quint32 family = 0;         // Qt's graphics family
+    bool uploads = true;        // ABI 88: the graphics family has a job queue
     quint32 queueIndex = 1;     // the job queue
+    // ABI 88: one queue for each prime thread, on which nothing is submitted: of the graphics family after the job
+    // queue, or of another family when that one has none to spare (AMD's and Intel's usually has one queue in all).
+    int primeQueues = 0;
+    quint32 primeFamily = 0;
+    quint32 firstPrimeQueue = 2;
     bool debugMarkers = false;  // validation loaded: the job QRhi names its objects
     // N3.6 (pipeline_cache.h): the core's pipeline cache file and the device it must have been made on. The job QRhi
     // loads it when it is created and saves it at its orderly teardown (not after a device loss).
@@ -267,9 +307,23 @@ public:
     // The thread that destroys the device (GUI). Abandons, destroys every output, tears the backend down, joins.
     // Idempotent; the service refuses jobs afterwards.
     QJsonObject stop();
+    // ABI 88, the GUI thread: the window whose contents used this service is gone, its QRhi too, and the device is kept
+    // for the next window (keepWindowDevice). What was the window's goes: queued jobs are abandoned, the job in flight is
+    // cancelled, primes not begun are abandoned, every output is destroyed on the job thread, and the files are written if
+    // something was compiled. The threads, their QRhis and their caches stay. Waits for that at most `waitMs`, and never
+    // for a compile (seconds): a prime thread ends its unit, then writes. False: the service failed or stopped.
+    bool windowGone(int waitMs);
+    // Nothing of an earlier window is in the next one's way: no upload, no output, and no compile on the job thread (it
+    // would hold the next window's uploads). A prime thread's compile is in nobody's way: the next window profits by it.
+    bool freeForAWindow() const;
+    // The render thread, a warm unit's wait (ModeContent::primeHolds): how long no unit of any batch has been compiling,
+    // from `sinceNs` (the wait's begin) at the earliest. 0 while one compiles, however long it takes.
+    qint64 idlePrimeNs(qint64 sinceNs, qint64 nowNs) const;
     // N3.6, checkpoint audit 11 L2: the device's destruction, before stop(), for a device its window found lost (the
     // backend's markDeviceLost; the stop record's told_device_lost and device_lost say so).
     void deviceWasLost();
+    // ABI 88: false when it only compiles (JobBackend::uploads); submit() then refuses every job.
+    bool uploads() const { return m_backend->uploads(); }
     bool failed() const { return m_failed.loadAcquire() != 0; }
     bool stopped() const { return m_stopped.loadAcquire() != 0; }
 
@@ -284,6 +338,9 @@ public:
 
     // The job thread's body (JobThread::run).
     void threadMain();
+    // ABI 88: a prime thread's body (PrimeThread::run).
+    struct Primer;
+    void primeThreadMain(Primer *primer);
     // The self-test's control (GUI thread, before the first job): the thread's start fails (audit N38 L3).
     void failThreadStartForTest()
     {
@@ -301,11 +358,17 @@ private:
     bool backendReady(QString *error);
     void runJob(const std::shared_ptr<UploadJob> &job);
     // ABI 59, under m_mutex: whether a batch has a unit to prime (released and spent batches leave the queue), and the
-    // next unit, its batch moved to the back.
+    // next unit (its batch moved to the back) whose shaders no prime thread compiles now.
     bool primeWorkLocked();
     std::shared_ptr<PrimeBatch> takePrimeLocked(qsizetype *unit);
-    void runPrime(const std::shared_ptr<PrimeBatch> &batch, qsizetype unit);
-    void runReleases(const QList<quint64> &ids);
+    void runPrime(const std::shared_ptr<PrimeBatch> &batch, qsizetype unit, Primer *primer = nullptr);
+    // ABI 88, under m_mutex: as many prime threads as units wait for one, up to the backend's; whether any serves (else
+    // the job thread primes); whether one still has a file to write that no compile holds back.
+    void startPrimersLocked();
+    bool primersServeLocked() const;
+    bool primersSavingLocked() const;
+    QJsonArray primersJsonLocked() const;
+    void runReleases(const QList<quint64> &ids, bool counted = true);
     void logJob(const UploadJob &job);
     bool idleLocked() const;
 
@@ -319,9 +382,17 @@ private:
     QWaitCondition m_idle;                       // the harness's waitIdle
     QList<std::shared_ptr<UploadJob>> m_queue;
     QList<quint64> m_releases;
+    QList<quint64> m_orphans;                    // ABI 88: a gone window's outputs (windowGone), no longer counted
+    bool m_saveAsked = false;                    // ABI 88: windowGone's save, until it is done
     std::shared_ptr<UploadJob> m_running;
     QList<std::shared_ptr<PrimeBatch>> m_primes; // ABI 59: batches with units to prime, taken in turn
-    std::shared_ptr<PrimeBatch> m_primeRunning;
+    std::shared_ptr<PrimeBatch> m_primeRunning;  // the job thread's own (no prime thread serves)
+    QList<std::shared_ptr<Primer>> m_primers;    // ABI 88: the prime threads started, for the service's life
+    QWaitCondition m_primeWake;                  // their park
+    bool m_primersQuit = false;                  // stop(), once the job thread is gone: they tear down and end
+    QMutex m_primerEndMutex;                     // one tears down at a time (QRhi waits for the whole device)
+    QAtomicInteger<int> m_priming { 0 };         // ABI 88: the units compiling now (idlePrimeNs, read without the lock)
+    QAtomicInteger<qint64> m_primeEndedNs { 0 }; // and when the last one ended (written before m_priming falls)
     qint64 m_primed = 0;
     qint64 m_primeSkipped = 0;
     qint64 m_primeFailed = 0;

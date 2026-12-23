@@ -86,7 +86,7 @@ Owners: `Docs/Reference/Feeds.md`, `Docs/Reference/Image_Quality.md`, the Loggin
 | The reactivity store knows Bubble's Glow Brightness program | `c60626c4e` |
 | Stale tests and guards | `f2273c8eb`, `239617c91`, `d4da11a75`, `a2ae08493`, `e1b035ba2`, `af174e99e` |
 
-Two Sonnet High audits (to `6e05d2a48`, then to `6047bc13c`) found no crash, black card or stuck state. The display runs
+Two independent audits (to `6e05d2a48`, then to `6047bc13c`) found no crash, black card or stuck state. The display runs
 are in R-294.
 
 ## Decided against

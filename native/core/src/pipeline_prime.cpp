@@ -645,6 +645,8 @@ PrimeRecipe primeRecipe(const QRhiGraphicsPipeline *p)
     r.renderPass = QList<quint32>(format.cbegin(), format.cend());
     if (!recipeBindings(p->shaderResourceBindings(), &r))
         return r;
+    for (const QRhiShaderStage &stage : std::as_const(r.stages))
+        r.key = qHash(stage.shader(), r.key);
     r.usable = true;
     return r;
 }
@@ -657,6 +659,7 @@ PrimeRecipe primeRecipe(const QRhiComputePipeline *p)
     r.computeStage = p->shaderStage();
     if (!recipeBindings(p->shaderResourceBindings(), &r))
         return r;
+    r.key = qHash(r.computeStage.shader());
     r.usable = true;
     return r;
 }
@@ -683,12 +686,16 @@ PrimeBatch::~PrimeBatch()
     abandonRest();                            // a batch never submitted, or one whose owner did not release it
 }
 
-qsizetype PrimeBatch::takeNext()
+qsizetype PrimeBatch::takeNext(const QList<size_t> &compiling)
 {
     if (released())
         return -1;
-    while (m_next < m_recipes.size()) {
-        const qsizetype unit = m_next++;
+    while (m_next < m_recipes.size() && state(m_next) != PrimeState::Pending)
+        ++m_next;                             // a unit never becomes Pending again
+    for (qsizetype unit = m_next; unit < m_recipes.size(); ++unit) {
+        const size_t key = m_recipes.at(unit).key;
+        if (key != 0 && compiling.contains(key))
+            continue;                         // its shaders compile elsewhere now: taken once that ended
         if (m_states[unit].testAndSetOrdered(int(PrimeState::Pending), int(PrimeState::Running))) {
             if (m_progress)
                 m_progress->edges.fetchAndAddOrdered(1);

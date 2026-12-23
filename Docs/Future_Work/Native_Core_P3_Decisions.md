@@ -104,17 +104,17 @@ plan owns the order of work.
 
 **Status (14 Nov 2026; consolidated).** D4 is decided and built. D5 (the core's shape), D6 (device ownership), D7 (the
 card-material backdrop), D8 (what Parity+ means), D9 (async GPU jobs), D10 (the Vulkan rehearsal path and the flip gate)
-and D11 (the Qt version) were decided by the one-off architectural audit of 12 Nov 2026 (Fable 5.2, at the lead's
-request, answering the operator's direction of 11 and 12 Nov). D12 and D13 (14 Nov) were proposed by the High agent for
-N2.9 and N4.a, and D14 (15 Nov, scene targets) for N3.1 with the lead's answers. They bind until the lead or the
-operator supersedes one in writing here. D1 to D3 and the transport rule, the rest of D5 (N0.5), N0.3 and N0.4 (D5.5)
-were drafted as proposals and accepted by the lead on 12 Nov; this file states each as decided, with the lead's answers
+and D11 (the Qt version) were decided by the one-off architectural audit of 12 Nov 2026 (at the lead's request,
+answering the operator's direction of 11 and 12 Nov). D12 and D13 (14 Nov) were proposed by the High agent for N2.9 and
+N4.a, and D14 (15 Nov, scene targets) for N3.1 with the lead's answers. They bind until the lead or the operator
+supersedes one in writing here. D1 to D3 and the transport rule, the rest of D5 (N0.5), N0.3 and N0.4 (D5.5) were
+drafted as proposals and accepted by the lead on 12 Nov; this file states each as decided, with the lead's answers
 folded in. What each decision built is under its "As built" or "As proved" record. The ordered work is
 `Current_Plan.md`, item 8b. **Operator supersession, 23 Nov 2026:** SMP does not immediately follow NF. After the flip,
 the active new mode is Concrete Rain (Melt Pool is deferred: operator, 22 Dec), followed by substantial QoL and explicit
-operator review. SMP was readmitted on 23 Dec 2026 and follows its plan 02; existing
-native/compositor/host-agnostic contracts remain. Any pre-SMP progress percentages or references in dated native-port
-records are evidence, not permission to start SMP.
+operator review. SMP was readmitted on 23 Dec 2026 and follows its plan 02; existing native/compositor/host-agnostic
+contracts remain. Any pre-SMP progress percentages or references in dated native-port records are evidence, not
+permission to start SMP.
 
 **This file is the current record only.** Superseded text, drafts, round-by-round evidence and the questions the lead
 answered are history, not instructions. Each section below names what moved to "the History file":
@@ -807,12 +807,13 @@ prime-after-readback fix (N0.7 build round 4); the A excuse goes with the next Q
 **As built (N3.8, 14 Nov 2026; the service's shape, written before its code, `native/core/src/job_service.h`).** The
 first job is a photo's upload and its GPU mips into one of N4.a's core-owned textures (D13 point 4).
 1. *One job service per device.* The module's Vulkan device asks for two queues of Qt's graphics family when the family
-   has them (index 0 Qt's, index 1 the job's, priority 1.0 and 0.5, N0.6's layout); a family with one queue gets no
-   service, and every job runs in its in-frame form (D6 point 5). The service object exists from the device's creation;
-   its thread and its QRhi (on our `VkDevice`, the job queue, its own allocator: facts C1) are created at the first job,
-   so a device that never uploads a photo holds neither. One `QThread` without an event loop, parked on a
-   `QWaitCondition`: no polling, no timer, every return from the wait counted. A job QRhi that cannot be created fails
-   the service closed: every job then runs in its in-frame form.
+   has them (index 0 Qt's, index 1 the job's, priority 1.0 and 0.5, N0.6's layout); a family with one queue gets no job
+   thread, and every upload runs in its in-frame form (D6 point 5); since ABI 88 its pipelines still compile off the
+   frame (point 2 (b), 3). The service object exists from the device's creation; its thread and its QRhi (on our
+   `VkDevice`, the job queue, its own allocator: facts C1) are created at the first job, so a device that never uploads
+   a photo holds neither. One `QThread` without an event loop, parked on a `QWaitCondition`: no polling, no timer, every
+   return from the wait counted. A job QRhi that cannot be created fails the service closed: every job then runs in its
+   in-frame form.
 2. *Jobs own every input.* An upload job holds the image's pixels (N4.a's `TextureImage`, shared and immutable), its
    size and whether it has mips; it reads nothing of a live frame, of the item or of Qt's QRhi. It creates its output in
    the job QRhi, one new texture per image (never a slot a frame may be reading, so no queue writes what another reads),
@@ -878,19 +879,32 @@ own cache carries a compile across two QRhis of one device (3.8 s cold on the jo
    same state. The twin is released at once; the job QRhi's pipeline cache keeps it and is saved in
    `srpss_core_vulkan`.
 2. *The consumer waits for the completion edge* (point 5): the warm step creates a unit only once its prime ended,
-   or in-frame after 15 s of waiting on it, seen at its records (a playing stream's; a still or paused content asks
+   or in-frame after 15 s in which nothing at all compiled (ABI 88; before, 15 s of waiting, which a slow
+   compile always met), seen at its records (a playing stream's; a still or paused content asks
    for none while it waits, so it waits for the prime's end); a unit no twin was made for, and explicit warm-all, are
    created in-frame as before. A record held on a priming unit draws nothing and asks for no frame; the prime's end
    asks for the next record through the item's notifier, and only when the content waits on that unit.
 3. *Order and cost.* Uploads and field jobs go first: a unit is taken only on a turn that took no job, one unit a turn,
    from the batches in turn. The bound: a job queued while a unit compiles waits for that one compile (seconds when it
-   is cold), never for the rest of the batch.
+   is cold), never for the rest of the batch. **Since ABI 88 (23 Dec 2026,
+   [R-312](../Historical_Bugs/R-312_A_Layout_Load_During_A_Heavy_Compile_Froze_Or_Ended_The_Saver.md)):** compiles run
+   on prime threads of their own, a quarter of the processor's threads and at most three, each with its own QRhi and
+   queue of Qt's family (nothing is submitted there) and its own cache file (`srpss_core_vulkan`, `_2`, `_3`; the job
+   thread's `_jobs`, 32 MB each at most). No upload waits for a compile. A unit whose shaders another thread compiles
+   now waits for that end and is never compiled twice at once. When no prime thread can be set up, the job thread
+   compiles as before. A device whose graphics family has one queue (most AMD and Intel cards) gets the prime threads
+   without a job thread: their QRhis sit on queues of the first other family that computes, else of the first that only
+   transfers (`prime_queue_family`, `prime_queues`), and uploads stay in the frame. Only a device with one queue in all
+   still compiles in the frame. `stage_control("device_with_one_graphics_queue", True)` shows a harness this machine's
+   card as such a device.
 4. *Liveness.* A source's prime edges (each take and each end) are preparation progress, and a unit of it not ended
    yet (queued or priming, so also one waiting behind another display's cold compile) keeps the activation's deadline
    and the prepared reveal's bound alive (`renderer_preparation_running`), within the deadline's extensions.
 5. *Release and teardown.* A batch is released with its build (and once every unit was created): nothing pending
    runs, a unit in flight ends unheard. The service's stop abandons every pending unit (point 6) and waits for the
-   unit in flight: one compile at most, which a driver call cannot cancel (the audit of 7 Dec).
+   units in flight, which a driver call cannot cancel (the audit of 7 Dec). Since ABI 88 a window's end does not stop
+   the service: in the product its device rests for the next window (`keepWindowDevice`), whose units take over
+   whatever still compiles.
 6. *Measured (rung 3, 7 Dec, Display 1 at 90 Hz, recorded music, Neon Lake preset switches with every shader pack
    salted by `tools/d1_run.py --salt-packs`, so no cache had seen the pipelines).*
    - The cold switch: 19 units primed in 12.1 s of job-thread compile, 0 fallbacks, 0 skipped. The old preset played
@@ -906,7 +920,7 @@ own cache carries a compile across two QRhis of one device (3.8 s cold on the jo
      layer: 0 errors, 0 warnings, its units primed with 0 fallbacks).
    - `--viz` writes each activation's warm-up at its first drawn frame (`[VISUALIZER][NATIVE] Warm-up of`: units,
      creates, the longest, the primed, their compile time, the waits, fallbacks and skipped).
-OpenGL is unchanged (its program binary cache, R-180), and so is a device whose family has one queue (no service).
+OpenGL is unchanged (its program binary cache, R-180), and so is a device with one queue in all (no service).
 
 ## D10. The Vulkan rehearsal path and the flip gate (decided 12 Nov 2026)
 

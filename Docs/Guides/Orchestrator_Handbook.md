@@ -11,22 +11,41 @@ operator changes it).** The lead orchestrates, plans deep and reviews critically
 operator's own words, sends what needs an audit and relays the findings, and decides what merges and when, with the last
 say after the operator. It builds nothing a builder can, but small fixes, debugging and research into errors, problems
 and proposals are its own. Beside it:
-- **Two builders, no more**, Opus 5.6 on extra reasoning, each in its own worktree: one for SMP, one for visual and
-  general work. Auditors and runs do not count against the two. **A new task in a slot goes to a fresh successor** with
-  a short brief and the last one's handover page (operator: "For changing tasks though on the same builder we should be
-  using successors as you know"); corrections to its own task stay with the builder that did it. A third runs only to
-  end what it holds, or on the operator's word;
-- **the Workhorse**, Sonnet 5.6 Medium: mechanical and well-bounded fixes, merges, test runs;
-- **the Auditor**, Sonnet 5.6 High: reads diffs against the plan's invariants, never builds;
-- **the Visual Auditor**, Opus 5.6 High (since 22 Dec: the operator found most of a Sonnet report wrong; it refutes each
-  of its own findings on full-size crops and by measuring before it reports them): judges pictures the lead did not
+- **Two builders, no more**, each in its own worktree: one for SMP, one for visual and general work. Auditors and runs
+  do not count against the two. **A new task in a slot goes to a fresh successor** with a short brief and the last one's
+  handover page (operator: "For changing tasks though on the same builder we should be using successors as you know");
+  corrections to its own task stay with the builder that did it. A third runs only to end what it holds, or on the
+  operator's word;
+- **the Workhorse**: mechanical and well-bounded fixes, merges, test runs;
+- **the Auditor**: reads diffs against the plan's invariants, never builds;
+- **the Visual Auditor** (it refutes each of its own findings on full-size crops and by measuring before it reports
+  them): judges pictures the lead did not
   judge alone. It compares blind, area by area at 3x, against the goal picture and the last accepted version, with a
   score for each area. It is critical always and **very critical while a primitive's new proof preset is made or older
   presets are adjusted for its uplift**: anything below the mock's detail stays open, and only the operator closes it
   below the bar (Parity+). One-time agents only when the operator names them.
 
-**Helpers run on the 5.6 models** (operator, 21 Dec: "Make sure you use 5.6 agents"). The Agent tool takes `sonnet` and
-`opus`, not a version, so every brief asks the helper to name the model it runs on in its first journal line.
+<a id="which-model-takes-which-role"></a>
+
+**Which model takes which role. This table is the only place that names one** (operator, 23 Dec: "more durable
+references that survive long term model releases and alternative providers ideally"). Everywhere else, in plans, briefs,
+hooks, rules, code and notes, a role is named and never a model, a version or a provider. When a new model comes out,
+only the last column changes.
+
+| Role | What it needs | Today |
+| --- | --- | --- |
+| Lead | the strongest reasoning there is, and a judge of pictures | Claude Opus 5.6 |
+| Builders | the strongest reasoning, on extra effort | Claude Opus 5.6 |
+| Visual Auditor | the strongest at judging pictures, on high effort. A lighter model was tried: the operator found 80 % of its report wrong (22 Dec) | Claude Opus 5.6 |
+| Auditor | careful reading, on high effort | Claude Sonnet 5.6 |
+| Workhorse | exact work to a finished design, on medium effort | Claude Sonnet 5.6 |
+| One-time audit of the architecture | another strong model than the lead's, only when the operator asks | Claude Fable 5.2 |
+
+- **Always the newest release** (operator, 21 Dec). A tool that takes only a family's name gives the newest one it
+  knows, so each brief asks the helper to name its model in its first journal line.
+- **A model of another provider can take any role** once the operator says so. It must be able to work in its own
+  worktree, run commands and keep [the agents' rules](../Guardrails/Agent_Worktree_Rules.md); its first job is a small
+  one that the lead checks in full. The rules, briefs and handover pages need no change for it.
 
 **Agreed with the operator on 22 Dec 2026:**
 - **Successors, not marathons.** An agent hands over at a stage's end in writing (what stands, what is open, what it
@@ -52,8 +71,8 @@ Primitive work runs without long pauses: the builder builds, the Visual Auditor 
 round. The operator sees milestones and accepts an older preset's change from before and after WebPs; nothing waits
 on the operator between those.
 
-No orchestration beyond this unless the operator says so: no Codex (Terra, Sol, Astra), no builders beyond those above,
-and Fable only on the operator's request. An audit where a missed defect loses data or where owner/lifecycle code
+No orchestration beyond this unless the operator says so: no second provider beside this one, no builders beyond those
+above. An audit where a missed defect loses data or where owner/lifecycle code
 changed goes to the Auditor. Check live quota before dispatch.
 
 **Models and effort levels are never written in `Current_Plan.md`** (operator, 5 Dec 2026). A plan box names the
@@ -65,11 +84,11 @@ section.
   Use the strongest reasoning model actually available and treat the roster above as the session authority; historical
   model assignments below are examples, not permission to trust a degraded model with unbounded architectural
   interpretation.
-- **Fable 5.2 High** is used only on the operator's request, as a one-off audit at a major architectural milestone (for
-  example a native core stage closing, a backend switch). The lead asks for it by spawning one agent with
-  `model: "fable"`, a fixed question and a brief that names the few documents it may edit (the decision documents and
-  the plan, never product code, tests or builds); nobody else edits the plan while it runs; nothing else runs on Fable.
-  Its decisions are written with their reasons where the brief says, and the lead reviews and merges the branch.
+- **The one-time audit of the architecture** comes only on the operator's request, at a major milestone (for example a
+  native core stage closing, a backend switch): one agent, a fixed question and a brief that names the few documents it
+  may edit (the decision documents and the plan, never product code, tests or builds); nobody else edits the plan while
+  it runs. Its decisions are written with their reasons where the brief says, and the lead reviews and merges the
+  branch.
 - **Successors at stage ends** (operator agreed, 21 Dec). A helper keeps related work until its stage is reviewed and
   merged; the next stage goes to a fresh one that starts from its journal and report. Mid-stage it is never replaced
   unless it is past about 200k tokens or has compacted twice (7a).
@@ -100,12 +119,12 @@ authority, not background reading.
 - **Second eyes scale with blast radius.** A storage transaction, package/fingerprint gate, lifecycle owner or broad
   shared refactor gets an independent audit before merge. The auditor checks the plan invariants and diff, not the
   implementer's prose summary, and must name any omitted caller or unproved failure path.
-- **Sonnet is useful for genuinely bounded implementation, research and mechanical refactors** once the design and
-  acceptance are already decided. It may suggest a concern, but a new architectural decision returns to the lead.
-- **Haiku is a drift sentinel, not an architect.** A cheap Haiku pass may compare the live plan/brief, relevant
-  contract, diff and report; flag missing boxes, changed invariants, unrun commands, stale references, duplicated
-  owners or evidence that does not support the verdict; and maintain a concise handover/rule checklist for the lead.
-  It does not design, choose trade-offs, weaken tests, accept pixels, or silently repair what it finds.
+- **A lighter model is useful for genuinely bounded implementation, research and mechanical refactors** once the design
+  and acceptance are already decided. It may suggest a concern, but a new architectural decision returns to the lead.
+- **The lightest models are drift sentinels, not architects.** A cheap pass may compare the live plan/brief, relevant
+  contract, diff and report; flag missing boxes, changed invariants, unrun commands, stale references, duplicated owners
+  or evidence that does not support the verdict; and maintain a concise handover/rule checklist for the lead. It does
+  not design, choose trade-offs, weaken tests, accept pixels, or silently repair what it finds.
 - **No trust compounding.** A weaker implementer does not audit itself, and one weak agent's summary is not used as
   another weak agent's source of truth. Successors read the owning docs and diff directly.
 
@@ -117,8 +136,8 @@ ceremony.
 Two helpers stand outside the roster cap on one condition: idle, they cost nothing. Neither runs unless a hook names it,
 and a hook spends no model tokens: it is a local script that adds one line to the lead's context. Each trigger costs one
 helper turn. If the lead measures either as wasteful or untrustworthy, both are dropped (operator's rule) and this
-section records why.  The Haiku helpers went on 20 Dec (operator: "minimal and helpful"): the
-rules check and the compaction line now spend no model tokens and deny nothing.
+section records why. The rules check and the compaction line spend no model tokens and deny nothing (operator, 20 Dec:
+"minimal and helpful").
 
 - **Wiring (durable since 12 Dec).** The script is versioned in this repo: `.claude/hooks/srpss_helpers.py`. Its hooks
   block is `.claude/hooks/hooks.settings.json`; merge its `"hooks"` into this repo's `.claude/settings.local.json`
@@ -145,8 +164,7 @@ rules check and the compaction line now spend no model tokens and deny nothing.
   refuses greps to push a language server, and a refusal is an extra turn, the dear part; searches for a code name alone
   are 3.4% of tool output. Look again only if the cost of a turn changes.
 - **Plan outline.** `srpss_plan_toc.md` sits beside the script, generated, never edited by hand: the plan's headings
-  with line numbers, rebuilt at each compaction. (`srpss_digest.md`, the memory digest the Haiku check read, is still
-  built by `digest` but nothing reads it.)
+  with line numbers, rebuilt at each compaction (`digest` rebuilds it by hand).
 - **Rules check (12 Dec, the operator: "remind you of relevant memories/rules you are leaving out"; rebuilt 20 Dec).**
   The PreToolUse `check` uses no model and denies nothing but an untested push (section 1).
   - An Agent work brief gets the standing rules appended (`CORE_RULES` for every brief, then each `TOPIC_RULES` line
@@ -157,10 +175,10 @@ rules check and the compaction line now spend no model tokens and deny nothing.
     saver run without `--hidden`, a whole-suite run, `--isolated`, a forced `QT_QPA_PLATFORM`, a doc edit that does
     not normalise CRLF.
   - Lookup types (Explore, web-fetch, claude-code-guide) get nothing appended. `[rules-ok]` skips the hook.
-  - Why: the Haiku check (12 to 20 Dec) cost 50 to 70k tokens and a denied resend per brief, and named rules from
-    stale memory as often as missing ones.
+  - Why: a check by a small model (12 to 20 Dec) cost 50 to 70k tokens and a denied resend per brief, and named rules
+    from stale memory as often as missing ones.
 - **The doc keeper is off since 13 Dec (operator);** while it is, the lead keeps `Index.md`, `Docs/Contracts.md` and
-  `Current_Plan.md` current in its own commits. It is a Sonnet helper that reads each pushed range of `main` and mends
+  `Current_Plan.md` current in its own commits. It is a Workhorse that reads each pushed range of `main` and mends
   only the staleness that range caused in those three. To turn it on: merge the `"hooks"` of
   `.claude/hooks/doc_keeper.hooks.settings.json` into `.claude/settings.local.json`, then
   `srpss_helpers.py enable doc_keeper`; its spawn brief and its rotation are in this file at commit `491ebdec6`, section
@@ -314,7 +332,7 @@ one audit; docs, tests and tooling merges get none (the lead's own check below s
 Agents can stop at any moment, and **an agent of an earlier session cannot be resumed** (SendMessage fails with
 "no transcript"). Their branch, their uncommitted files and their journal are what survive.
 
-- **Read the plan limits every turn** (`mcp__ccd_session_mgmt__get_usage`: the 5-hour, weekly and Fable windows,
+- **Read the plan limits every turn** (`mcp__ccd_session_mgmt__get_usage`: the 5-hour, weekly and per-model windows,
   percent used and reset time; operator, 13 Nov).
   - **At 85 % of the 5-hour or weekly window:**
     - tell every running agent to checkpoint now: a WIP commit of everything on disk, plus a journal entry with
@@ -465,25 +483,22 @@ defaults, the installer script) are committed and pushed at once, silently.
 - **Critical path only.** Before every dispatch, name the critical-path item it serves: the next port, a core feature
   a port needs, an open blocker, an acceptance, or the flip. If it serves none, it is a backlog box, however
   interesting its root cause. A non-blocking residual on an accepted or low-priority mode never gets a slot, an agent
-  or a build (21 Nov: chasing Spline Curve's residual cost a Medium slot, two builds and a core change re-proved on
+  or a build (21 Nov: chasing Spline Curve's residual cost a slot, two builds and a core change re-proved on
   every mode). Weigh a fix's blast radius against its priority.
-- **Compaction by size: about 400k tokens, 500k for Opus 5.5** (operator, 6 Dec: "Set your context to 400k/40"; the 500k
-  is the operator's of 16 Dec, for the lead and any Opus helper, a per-model entry in the same user settings that
-  overrides the general one; the global `CLAUDE.md` states both. Both still name 5.5, so 5.6 runs at the general 400k
-  until the operator renames the entry. The 400k replaces 27 Nov's 250k, which replaced 60/70 % of the window). Over 76
-  agents (17-27 Nov), 76 % of weighted spend was cache re-reads: every turn re-reads the whole context, and agents ran
-  at 400k on average and peaked at 650-780k under the 70 % override on a 1M window. The operator's user settings set
-  `"autoCompactWindow": 400000`, shared with agents (11 Dec; it replaced the `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=40` env,
-  which the lead's desktop session never honoured: it reported 97 % on 27 Nov and again on 11 Dec). The lead still reads
-  its own context with `get_usage` each turn; if it passes about 400k uncompacted, the setting is not honoured and the
-  lead asks the operator to compact. An agent close to completion is left to finish instead, and an agent that will not
-  be used again is never compacted. Journals, the plan and evidence on disk carry what compaction drops; keep the item's
-  plan box current.
+- **Compaction by size: about 400k tokens, for every model** (operator, 6 Dec: "Set your context to 400k/40"; agreed
+  again on 21 Dec). It is the one number `autoCompactWindow` in the operator's user settings. No entry names a model
+  there: such an entry stops working at the next release without a word, as one did in December. Over 76 agents (17-27
+  Nov), 76 % of weighted spend was cache re-reads: every turn re-reads the whole context, and agents ran at 400k on
+  average and peaked at 650-780k under the 70 % override on a 1M window. The setting is shared with agents. The lead
+  still reads its own context with `get_usage` each turn; if it passes about 400k uncompacted, the setting is not
+  honoured and the lead asks the operator to compact. An agent close to completion is left to finish instead, and an
+  agent that will not be used again is never compacted. Journals, the plan and evidence on disk carry what compaction
+  drops; keep the item's plan box current.
 - **Turns per brief, not context size** (lead, 28 Nov, operator's question "is rebuilding context worse?"; 29
   agents, 122M weighted tokens, script over the subagent transcripts). A fresh successor rebuilds its context for
   120-135k (1-3 % of its own spend). The 41 compactions cost 5.9 % directly, plus 305 re-reads of files already read
   (27 % of all reads, mostly in the two longest agents). The fixed prefix (system prompt, every tool schema incl.
-  unused MCP tools, memory index: about 58k, measured on an empty Haiku agent) is 27 % of all spend. Three agents with
+  unused MCP tools, memory index: about 58k, measured on an empty agent) is 27 % of all spend. Three agents with
   488-1018 turns were 39 % of it. A bigger window is worse: the average context per turn is about (58k + cap) / 2, so
   a 500k cap reads about 80 % more per turn to save under 10 %, and quality falls with input length (Chroma "Context
   Rot", 2025; arXiv 2510.05381). So: one brief is one box or one defect with its stop point; an agent that has
@@ -492,8 +507,8 @@ defaults, the installer script) are committed and pushed at once, silently.
   not pursued (operator, 29 Nov: no experiments that would be a waste).
 - **Mechanical proof sweeps go to the cheap slot** (lead, 27 Nov). Once a box's design, root cause and fix are done and
   one take of its proof has passed, running the named commands over the remaining takes, keys and APIs and collecting
-  the figures is mechanical. Hand it, with the branch and journal, to the Workhorse. Opus keeps any failure the sweep
-  finds. Turns are the cost (every turn re-reads the context), and a sweep is many turns of little reasoning.
+  the figures is mechanical. Hand it, with the branch and journal, to the Workhorse. The builder keeps any failure the
+  sweep finds. Turns are the cost (every turn re-reads the context), and a sweep is many turns of little reasoning.
 - **No ticket system** (lead, 27 Nov, on the operator's question). The plan as live checklists already acts as the
   ticket store. Agents read only their box: in the 17-27 Nov transcripts, the plan slices read were a few percent of an
   agent's context. An external tracker would put its tool schemas into every turn of every agent and split the one owner

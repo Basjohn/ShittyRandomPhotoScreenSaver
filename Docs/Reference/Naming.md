@@ -21,7 +21,7 @@
 | Neon Lake | `shockwave_grid` | `shockwave_grid_` | "Shockwave Grid", its name until the 13 Oct 2026 rebuild (the id kept it); `shockwave_grid_*` modules, keys and builder; `shockwave_frame_runtime.py` (no `_grid`) holding `ShockwaveGridFrameRuntime`; `neon_*`: camera `core/settings/neon_lake_camera.py`, world `core/constants/neon_lake_world.py`, GL `rendering/gl_programs/neon_*.py`; Studio adapter class `NeonLakeStudioAdapter`; tests `tests/test_neon_*.py` and `tests/test_qtquick_shockwave_grid.py`; music trace `tools/visualizer_replay/neon_lake_music_response.py` |
 | Extruded Bubble | `extruded_bubble` | `extruded_bubble_` | "EB" in docs |
 | Waveform Ribbon | `waveform_ribbon` | `waveform_ribbon_` | "Waveform" (short name); Studio adapter `ui/studio/waveform_adapter.py` (no `_ribbon`); shared ribbon primitives `core/ribbon_*.py` and `rendering/gl_programs/ribbon*.py`; music trace `tools/visualizer_replay/waveform_music_response.py` (this mode's only) |
-| Concrete Rain | `concrete_rain` | `concrete_rain_` | the street alone is `concrete_street`, its water `concrete_water` (GLSL texts under `rendering/gl_programs/`) |
+| Concrete Rain | `concrete_rain` | `concrete_rain_` | the street alone is `concrete_street`, its water `concrete_water`, what a moving view keeps `concrete_past` (GLSL texts under `rendering/gl_programs/`) |
 
 ### Owners per mode
 

@@ -346,7 +346,9 @@ python tools/build_runner.py --mode github --run --select native_module_linux
 
 Its source and SDK tool venvs, SDK cache and CMake tree are Linux-specific. `native/core/build_linux.py` receives
 explicit build/venv/SDK paths and disables build RPATH. No display, audio, Vulkan ICD or local WSL installation is
-needed for this job. Missing runner prerequisites fail with retained logs rather than search-path overrides.
+needed for this job. Missing runner prerequisites fail with retained logs rather than search-path overrides. Both native
+jobs run the staged module's GPU-free tests (its job service's threads, its shader cache) before they hand it over, so
+each build proves them on Linux too.
 
 In a mixed remote batch, existing Windows targets dispatch first in their original relative order, then the Linux native
 target. Builds execute concurrently. Linux normal discovery and cancellation verify the exact workflow, event, commit

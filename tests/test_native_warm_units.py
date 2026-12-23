@@ -357,7 +357,7 @@ def _primes_go_with_their_build(cpp: str, prime: str) -> bool:
     return (0 <= release.find("dropPrimes();") < release.find("m_warmUnits.clear();")
             and "    if (ok)\n        queuePrimes(rhi);" in cpp
             and "dropPrimes();                             // ABI 59: a previous build's" in cpp
-            and "kPrimeWaitNs" in holds and "m_prime->claim(unit);" in holds
+            and "idlePrimeNs(m_primeWaitSinceNs, now) >= kPrimeWaitNs\n        && m_prime->claim(unit)) {" in holds
             and 0 <= holds.find("m_prime->await(unit);") < holds.find("m_prime->stateAfterAwait(unit)")
             and 0 <= finish.find("m_states[unit].fetchAndStoreOrdered(")
             < finish.find("m_awaited.testAndSetOrdered(int(unit), -1)"))
@@ -365,7 +365,8 @@ def _primes_go_with_their_build(cpp: str, prime: str) -> bool:
 
 def test_a_builds_primes_go_with_it_and_a_waited_unit_is_never_lost():
     # The batch is released with the build (its units name the build's pipelines), queued only for a build that
-    # succeeded, and a unit the warm step waits on is bounded (kPrimeWaitNs, then in-frame). The wake is never lost:
+    # succeeded, and a unit the warm step waits on is bounded (kPrimeWaitNs in which the job thread compiled nothing,
+    # then in-frame if it was still pending: a slow compile is never begun again). The wake is never lost:
     # the render thread names the unit before its last look at the state, the job thread sets the state before it
     # takes the name (every one an ordered read-modify-write: QAtomicInteger has no ordered plain load or store).
     cpp, prime = _source("mode_content.cpp"), _source("pipeline_prime.cpp")

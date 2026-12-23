@@ -62,6 +62,9 @@ _QT_GRAPHICS_API_NAMES = {"opengl": "OpenGL", "vulkan": "Vulkan"}
 #: The start records' folder under the state folder, and the prefix of each record (one file per Vulkan start).
 START_RECORD_FOLDER = "graphics_backend"
 START_RECORD_PREFIX = "vulkan_start_"
+#: The devices of closed windows kept for the next ones: one a display, and room for one whose job thread still compiles
+#: (a layout loaded again and again while a scene's shaders compile). The next windows take them, so few ever rest.
+_KEPT_WINDOW_DEVICES = 8
 
 # These are the 4.6 foundation primitives used by scene3d consumers or admitted
 # for its next slices. Naming them here makes startup rejection and the diagnostic
@@ -944,6 +947,7 @@ def start_quick_backend(*, load_core: Any = None) -> QuickBackend:
         if not created.get("ok"):
             detail = created.get("error") or dict(created.get("instance") or {}).get("error") or "no reason given"
             raise RuntimeError(f"the native core's Vulkan instance was not created: {detail}")
+        core.keep_window_devices(_KEPT_WINDOW_DEVICES)
     except Exception as exc:
         reason = str(getattr(exc, "reason", "") or exc)
         if sys.platform == "linux":

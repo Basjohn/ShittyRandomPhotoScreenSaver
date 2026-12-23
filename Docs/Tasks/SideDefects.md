@@ -6,9 +6,9 @@
 
 The temporary checklist of side defects: what was found in passing and is not mended yet, each with its cause, its cure
 and its owner. Grouped by nobody's plan but their own: Extruded Bubble's glass and its stored check, Waveform's edges
-and water, Settings by keyboard and screen reader, the audio core's odd files, the shader file that only grows, two slow
-test files, and seven tests that fail on main (five from 22 Dec, two from 23 Dec). What is closed leaves this page;
-watches with no work owed are in the [Watchlist](Watchlist.md).
+and water, Settings by keyboard and screen reader, the audio core's odd files, two slow test files, and seven tests that
+fail on main (five from 22 Dec, two from 23 Dec). What is closed leaves this page; watches with no work owed are in the
+[Watchlist](Watchlist.md).
 
 ## Index
 
@@ -116,16 +116,13 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       (`raw_audio_scale.ANALYSIS_SAMPLE_RATE`). A cure changes reactivity, so nothing is touched without the operator.
       Owner: the lead, with SMP step 4, which measures it ([what was
       found](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#5-the-ring-for-the-visualizers)).
-- [ ] **The saved shader file only grows, and is written whole at every close (found 23 Dec).** The core's
-      `srpss_core_vulkan` and Qt Quick's `qqpc_vulkan` load the old contents, add the new and write everything back,
-      changed or not (`native/core/src/job_service.cpp` `tearDown`, `pipeline_cache.cpp`). Nothing drops a shader that
-      no longer exists. In source runs the core's file reached 166 MB in under 20 hours of changing shaders (1,177
-      entries; the installed copy's 13 MB, 276), and Qt's is as large. Users see the slow form: Qt's file grows with
-      every update until the driver changes. The operator (23 Dec): shaders on the SSD are "not a problem if they do not
-      accumulate". Cure: a new file when the core or the shader packs change, the old one deleted; no write when nothing
-      new was compiled. Only SRPSS's own files: the driver's store (`NVIDIA/DXCache`) holds other apps' shaders and is
-      never touched (operator, 23 Dec: "Don't mess with my other app shaders"). Owner: Concrete Rain's builder with 6e,
-      before [shaders prepare themselves](QoL.md).
+- [ ] **No AMD or Intel card has run the background compiles (23 Dec).** ABI 88 compiles there on the card's separate
+      compute or transfer queues, seen only with this PC's card shown as such a one (`job_service_check.py --rounds
+      one_queue`, a live first start). A chip with one queue in all (some old Intel ones) still compiles in the frame.
+      Owner: the lead, with [shaders that prepare themselves](QoL.md), whose separate process covers those chips too.
+- [ ] **Qt Quick's own shader file is still written whole at each close (23 Dec).** `qqpc_vulkan`, capped at 64 MB since
+      ABI 88; the core's own files are written only when something new was compiled. Owner: with [shaders that prepare
+      themselves](QoL.md).
 - [ ] **Two test files take minutes (found 23 Dec).** `test_appearance_conversion.py` 416 s and
       `test_settings_dialog.py` 176 to 205 s (32 s when the runner's times were recorded), on either desktop and with
       other runs beside them. Much of it is setup and teardown, 4 to 7 s for one test: a whole Settings dialog or set of
