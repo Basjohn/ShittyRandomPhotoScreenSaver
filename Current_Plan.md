@@ -213,12 +213,15 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
 - [ ] **12 — New mode.** [Finish Concrete Rain](Docs/Tasks/NewModes.md): the last or second-last Visualizer mode,
       "depending on our results" (operator, 22 Dec). Melt Pool is deferred: Concrete Rain already passed the fidelity it
       aimed for ("No reason to go backwards").
-- [ ] **14b — A full audit of the code, once the helpers have wound down** (operator, 23 Dec: "a full architectural,
+- [~] **14b — A full audit of the code, once the helpers have wound down** (operator, 23 Dec: "a full architectural,
       structural, duplication and dead code audit with extra emphasis on items that would make SMP smoother/easier/fit
       in better without breaking any existing functionality or fidelity and feel free to act on them if we have free
       slots with the appropriate level of reasoning"). Starts when at most two or three helpers run; before SMP's steps
       5 to 11. What the player needs of the app first is in
       [Hosts 8.0](Docs/Future_Work/ShittyMusicPlayer/Hosts.md).
+  - Begun 24 Dec: the Python side, in an extra slot the operator opened for the night ("we'll safely checkpoint/handoff
+    shrink back to 2 Extras + Auditor/Runner when I next respond"). It reads first and reports; the lead says what is
+    built. The native side waits until the frame cost and the speakers are in main.
   - Two readers on extra reasoning, apart: the Python side (owners, layers, duplicates, settings, widgets) and the
     native cores with their shaders and tools. They start from what is known: the [SMP
     audit](Docs/Audits/SMP_Plan_Audit_2026-12-22.md), the unused code the [doc

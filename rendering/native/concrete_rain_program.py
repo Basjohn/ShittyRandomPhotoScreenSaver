@@ -128,7 +128,7 @@ def program(packs: dict[str, bytes], size: tuple[int, int], upscaler: str | None
                   ModePass("lift", packs["lift.frag"], "replace", target=UNDER, samplers=(PassSampler("uWet", wet),)),
                   UpscaleStep("upscale", wet, f"{WET}.depth", f"{MOTION}.motion", f"{UNDER}.colour", method=upscaler, camera="motion.u_street_lens"),
                   ModePass("open", packs["open.frag"], "replace", target=UNDER, samplers=(PassSampler("uWet", wet), PassSampler("uMotion", f"{MOTION}.motion")))]
-    read = {"uUnder": f"{lit}.colour", "uLiquid": f"{FIELD}.field", "uRain": f"{WET}.rain", "uSkin": "skin"}
+    read = {"uUnder": f"{lit}.colour", "uLiquid": f"{FIELD}.field", "uRain": f"{WET}.rain", "uSkin": "skin", "uStreet": "street"}
     passes = [
         *(ComputePass(name, packs[f"{name}.comp"], over=name, trigger="once", bindings=(kept("uVolume", name, "write"),)) for name in ("near", "far", "noise", "noise_deep")),
         ComputePass("progress", packs["progress.comp"], groups=(1, 1, 1), trigger=STEP, bindings=(kept("uProgress", "progress"),)),

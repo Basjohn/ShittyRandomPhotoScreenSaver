@@ -234,6 +234,8 @@ native_lab.py --place alley --size 3840x2160 --cold street.comp --parts --out <e
   look at them at 3x, then look at the difference to the frame before.
 - **The runtime hears every tick**, whatever the film's rate. Fed 60 times a second it lost a third of the kicks, and
   the pictures looked calm and right.
+- **Judge at normal size, with VRS on, at 1080p and 1440p too.** The alley's dumpster passed on 4K pictures and on
+  enlargements; the operator saw staircases in the full picture. An enlargement shows shapes and hides steps.
 - **A guard needs a real song's record.** A smooth made-up one did not tell the cut door from the whole one; the test
   passed over the deliberate break. Always run the break.
 - **A number that says "as many as before" does not say it is seen.** The crowns were counted equal while the still
