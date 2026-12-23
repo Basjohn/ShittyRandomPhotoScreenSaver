@@ -14,6 +14,7 @@ the operator's decisions and the build order and routes each topic to its linked
 - [0A. Prerequisites, the `--smp` gate, phase ladder, owners and budgets (7 Nov
   review)](#0a-prerequisites-the---smp-gate-phase-ladder-owners-and-budgets-7-nov-review)
   - [0A.3 Phase ladder with entry and exit gates](#0a3-phase-ladder-with-entry-and-exit-gates)
+  - [Keeping the breadth in hand](#keeping-the-breadth-in-hand)
   - [FFmpeg leaves SRPSS](#ffmpeg-leaves-srpss)
 - [10. Strict milestone ladder and completion criteria](#10-strict-milestone-ladder-and-completion-criteria)
 - [Original section routes](#original-section-routes)
@@ -113,6 +114,33 @@ its table says what each step stands on and when it is done. The older milestone
 
 Each step ships its own settings rows and tests (once M8, [settings](Settings.md)). The lead reviews every step; what is
 seen goes past the Visual Auditor before the operator.
+
+### Keeping the breadth in hand
+
+From the operator's question on 23 December ("Are there solutions or preventative measures?"). The player is about as
+big as the app beside it: nearly 300 open boxes on these pages. The danger is less any one hard part than many parts at
+90 %, and combinations: products, modes, displays, two systems. What holds against it already: one shared Visualizer,
+the closed gate, no import of the player from the app (`tests/test_smp_gate.py`), [no third
+state](Hosts.md#80-what-sleeps-what-goes-and-what-a-profile-decides-lead-23-dec-2026) between asleep and gone, the
+[budgets](Verification.md#0a7-performance-budgets) and the [non-goals](Verification.md#explicit-non-goals). Added:
+
+- [ ] **A daily player at step 7.** Then the operator can play their own music on the Dashboard, from source, with
+  library and queue. Steps 8 to 11 wait until it has served as their everyday player for about two weeks without a fault
+  that stops them. What they miss in that time decides what comes next, not this page.
+- [ ] **A step is closed whole:** both systems, its settings rows, its tests, its failures (a pulled device, a full
+  drive, a missing file). At most one step is open beside the audio core. What is left over gets a row under "Later",
+  never a half-built switch.
+- [ ] **New ideas go to "Later",** unless they change something that would be dear to change afterwards: a stored
+  format, an identity, a process, a clock.
+- [ ] **Nothing of the player goes into the largest owners** (`engine/display_manager.py`, 7832 lines on 23 December;
+  the Visualizer's owner, 3300). They only learn to offer a host. The audit (plan 14b) cuts them first, and a test then
+  holds their size.
+- [ ] **The wall in the other direction:** a short list names what `smp/` may import of the app; a test refuses the
+  rest. It comes with step 5's first code.
+- [ ] **The listener's files are read only** until tag writing has its own step with undo and backups. Before that no
+  code path of the player can write into a music folder, and a test proves it.
+- [ ] **What may be dropped without hurting the player,** in this order: skins, Pop Out, radio and podcasts, online
+  lookup. Naming it now means that nobody has to rescue it later.
 
 ### FFmpeg leaves SRPSS
 
