@@ -4,7 +4,8 @@
 
 The construction plan of the first new mode: a night street in the rain where music changes the water and never the
 street. The [brief](../../Future_Work/Concrete_Rain.md) holds what it must be; this page holds how it is drawn, what it
-costs, what the music does and in which order it is built. Its base idea: the street, its lights and mostly its camera
+costs, what the music does and in which order it is built; [the handover](Concrete_Rain_Handover.md) says how it is
+wired, how it is measured and what is open. Its base idea: the street, its lights and mostly its camera
 stand still, so the expensive picture is made once and refined, and each frame pays only for water.
 
 ## Index
@@ -50,11 +51,11 @@ Both plates are the operator's and both must be reachable in Studio with setting
   the whole ground one sheet of black water with thin rings and small upright splashes. Contrast and wet edges carry it.
 - **How (built, 22 Dec):** the place is a setting, **Street** (Street Corner, Back Alley), beside the lamps' colours,
   the rain and the haze. All that differs outside the drawing is one entry a street in
-  `core/settings/concrete_rain_streets.py`: the camera's home, where kicks and snares land, what moves each lamp and
-  which setting colours it, whether a pipe pours. A third street is such an entry, its texts and its name. What is
-  shared stays one text (light, lens, mist, rain, rings, splashes, tone); only the distance to the nearest thing, what
-  it is made of, the lamps' places and the far lights are the street's own. Each street has its own packs, because both
-  in one shader would double the build and the march; the eight packs whose text is the same are kept once.
+  `core/settings/concrete_rain_streets.py`: the camera's home, where kicks and snares land, which notes spark in each
+  lamp and which setting colours it, whether a pipe pours. A third street is such an entry, its texts and its name. What
+  is shared stays one text (light, lens, mist, rain, rings, splashes, tone); only the distance to the nearest thing,
+  what it is made of, the lamps' places and the far lights are the street's own. Each street has its own packs, because
+  both in one shader would double the build and the march; the eight packs whose text is the same are kept once.
 - **Walls stand upright** in both plates: the lens is shifted down, as an architect's is, and tips only when the eye
   looks well down.
 
@@ -315,42 +316,19 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
     a gate**, and the picture is never thinned for it.
   - **The same motion carries the kept light to the new view while the camera turns,** so an orbit keeps what it knows
     and only fills what it uncovers. Now a turning view starts the street anew every frame. This is the larger gain.
-- [ ] 6e. **The street built lightly, and its text compiled quickly.** Next after 6g; both need the street's own text
-  open, which 6g left byte for byte as it was.
+- [ ] 6e. **The street built lightly, and its text compiled quickly.** Next after 6g, for a new builder: every step with
+  what is known, and how the mode is wired, is in [the handover](Concrete_Rain_Handover.md). Both parts need the
+  street's own text open, which 6g left byte for byte as it was, so they go into one merge.
   1. **The 73 seconds of building come first** (lead, 23 Dec): 4.2 ms on top of every frame of the corner for over a
-     minute after each change of size or view, most likely what the operator saw as 61 to 78 frames a second. What is
-     known: at 4K a step is one band of 32 rows a record, 68 bands make a round and 96 rounds the whole picture. The
-     first round is there after .75 s, and after 16 (12 s) no grain is seen any more; the other 60 s only refine. Some
-     2.7 of the 4.2 ms do not depend on the rows ([Budget](#budget)). An eye's ray takes up to 260 steps, each later ray
-     up to 90, over three bounces, with rays to two lamps on the first. How, in this order, each measured by `cost.py
-     --marching` before the next:
-     - **Find the long rays.** A lab build of the street's text that writes how many steps each kind of ray took in
-       place of light, as one picture a street, and the slowest band of it by time. Expected: rays that run flat along
-       the kerb, the house front and through the grate's bars, and all of the picture under the road.
-     - **End them.** How near counts as arrived grows with the distance (a pixel's own width there), a later ray starts
-       past its own surface, one that leaves the street's box upwards or sideways ends at once, and what is still under
-       way at the cap takes the haze's light and not black. The kept picture is compared with the one before, place by
-       place, and both stand beside the approved renders.
-     - **Spread the rest.** Rounds 1 to 16 at a step a record as now; after that a step every third record, and every
-       sixth from round 48 on (a rate in `KeptStreet`, no shader in it). The picture under the road takes turns with the
-       street, never both in one record. The building then lasts some minutes, and nearly every frame is free of it.
-     - **Keep what is built.** A changed size makes the core drop the images, and the key starts the count over
-       (`KeptStreet.advance`: street, size, eye, aim, wetness, rows, samples). Instead one pass carries the old images
-       into the new view, each place with its light and how many rounds that is worth (few, so new light soon outweighs
-       it), and only what nothing covered starts from empty. It is the pass an orbit needs (6d), so it is built once for
-       both. It needs the old images for one more record: a second set in turn, or the core holding the old one until
-       the pass has run, and that part goes into both cores (Windows and Linux).
-     - **Done when**, in both streets at 4K: no frame while building costs more than 1.5 ms over a standing one, one in
-       twenty included; a drag of the card's edge never shows a dark or grainy street; the finished picture is the
-       approved one. The live frame rate is the lead's to look at.
-  2. **The first compile takes a driver 32 s** (22 Dec, cold cache; `native_lab.py --cold street.comp`): 16 s each for
-     `street.comp` and `mirror.comp`, the water 2.9 s. It runs in the background, and a still waits for it now
-     (`native_capture.py`, `CAPTURE_FRAMES`). With the materials out (`stuffAt`) it is 8 s, not 18; without the near or
-     far shapes, the air, the noise or two of the three bounces it stays 15 to 19 s; loops kept from being laid out flat
-     change nothing or make it worse. The way: marching and materials in passes of their own, which the orbit wants as
-     well (6d) and which lets the first item's rays be sorted: what has arrived waits for no other ray. Preparing
-     shaders ahead, with a visible step, is [planned](../QoL.md) on top of it; the shader file that only grows ([side
-     defect](../SideDefects.md)) is cured with it.
+     minute after each change of size or view, most likely what the operator saw as 61 to 78 frames a second. Find the
+     few long rays and end them, spread the rounds that only refine, keep what is built when the size or the view
+     changes. **Done when**, in both streets at 4K: no frame while building costs more than 1.5 ms over a standing one,
+     one in twenty included; a drag of the card's edge never shows a dark or grainy street; the finished picture is the
+     approved one.
+  2. **The first compile takes a driver 32 s** (22 Dec, cold cache), 16 s each for `street.comp` and `mirror.comp`:
+     marching and materials in passes of their own. Preparing shaders ahead, with a visible step, is
+     [planned](../QoL.md) on top of it; the shader file that only grows ([side defect](../SideDefects.md)) is cured with
+     it.
 - [ ] 6c. **The alley** (Preset 2), same bar, `[~]`. **The operator, 22 Dec:** first "quite a bit of oversharpening ...
       aggressive lights where slightly softer ones would do. Remember it's a dark oppressive scene not a disco"; then
       "some of our areas are genuinely better than the mock now but continue until you are satisfied that our overall
@@ -437,7 +415,8 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
     save only .7 ms of that and take twice the time, so the step is as it was. Most of a step does not depend on its
     rows, likely a few rays that march very long; that is for [6e](#order-of-work), which changes that text anyway. Not
     checked: the frame rate live.
-  - Left: the operator's own eyes on a build, and the live check.
+  - Left: the operator's own eyes on a build, the live check, and [what the audit left
+    open](Concrete_Rain_Handover.md#left-open).
 - [ ] 7. **All round and above**, then more presets (neon side street, blue hour), the live check. Registration,
   Settings, Studio and two presets (Amber Night, Back Alley) are in.
 

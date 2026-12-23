@@ -1,7 +1,7 @@
 """Concrete Rain's second place, the alley (step 6c, ``Docs/Tasks/Design/Concrete_Rain.md``; plate
 ``Plates/Concrete_Rain_Alley.webp``): what stands where, of what, its lamps and its air. How a ray finds it and how light
 falls is every place's (``concrete_street``); so is the water. The lamps keep the street's roles: 3 and 6 are the small cool
-ones the snare moves, 5 and 7 fill from where no eye looks.
+ones, 5 and 7 fill from where no eye looks.
 
 There is no pavement: ``pavement`` says so, and the whole ground is one road under water."""
 from __future__ import annotations
