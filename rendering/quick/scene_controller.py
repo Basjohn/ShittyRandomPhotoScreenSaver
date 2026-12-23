@@ -1289,6 +1289,25 @@ class QuickSceneController(QObject):
         self._bind_surface_backdrop(None)
         owner.retire()
 
+    def bind_layout_slot_preview_model(self, model: QObject) -> bool:
+        """The display's layout slot preview (``layout_slot_preview.LayoutSlotPreviewModel``), hidden until it shows."""
+        root = self._scene_root
+        if root is None or not self._readiness.admission_open:
+            return False
+        if not root.setProperty("layoutSlotPreviewModel", model):
+            raise RuntimeError("DisplayScene.qml rejected the layout slot preview model")
+        return True
+
+    def apply_layout_slot_look(self, look: Mapping[str, object]) -> bool:
+        """The preview's card as the widget cards are drawn (``layout_slot_preview.resolve_layout_slot_look``)."""
+        root = self._scene_root
+        if root is None or not self._readiness.admission_open:
+            return False
+        model = root.property("layoutSlotPreviewModel")
+        if model is not None:
+            model.set_look(look)
+        return True
+
     def bind_context_menu_model(self, model: QuickContextMenuModel) -> bool:
         if not isinstance(model, QuickContextMenuModel):
             raise TypeError("Quick scene context menu requires QuickContextMenuModel")

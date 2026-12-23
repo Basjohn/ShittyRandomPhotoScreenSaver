@@ -29,6 +29,7 @@ from core.settings.defaults import get_default_setting
 from core.settings.default_contract import require_canonical_default
 from core.settings.stored_values import freeze
 from core.constants.timing import TRANSITION_STAGGER_MS
+from engine.layout_slot_previews import LayoutSlotPictures, LayoutSlotPreviews
 from engine.pause_owner import MANUAL_RESUME_REASONS, PAUSE_SETTINGS_SESSION, PAUSE_USER, PauseState
 from rendering.display_modes import DisplayMode
 from rendering.quick.context_menu import (
@@ -742,6 +743,8 @@ class DisplayManager(QObject):
         # Plan 1D.12 C: the Visualizer modes whose 3D control hint has played. The engine hands each generation its
         # session's one set (set_control_hint_memory); this default serves a manager used alone.
         self._control_hint_shown_modes: set[str] = set()
+        # The number keys' layout slots: a slot shows itself before it loads or is replaced.
+        self._layout_slot_previews = LayoutSlotPreviews(self)
         # Drawn when the next batch's transition is prepared while idle; the batch resolves
         # its randomised parameters from it, so it meets the same spec the displays warmed
         # and the geometry COMPUTE already built (unless Settings changed meanwhile).
@@ -3426,8 +3429,12 @@ class DisplayManager(QObject):
         runtime.global_mute_toggle_requested.connect(
             lambda: live_unit_route(lambda display: display.request_system_mute_toggle())
         )
-        runtime.layout_slot_load_requested.connect(self._load_layout_slot)
-        runtime.layout_slot_save_requested.connect(self._save_layout_slot)
+        slots = self._layout_slot_previews
+        slots.attach(unit)
+        for signal, pressed in ((runtime.layout_slot_load_requested, slots.load_pressed),
+                                (runtime.layout_slot_save_requested, slots.save_pressed)):
+            signal.connect(lambda slot_id, pressed=pressed: live_unit_route(pressed, str(slot_id)))
+        runtime.layout_slot_preview_dismiss_requested.connect(slots.dismiss)
         runtime.custom_layout_edit_requested.connect(
             lambda: live_unit_route(self._start_quick_custom_layout_from_shortcut)
         )
@@ -4007,6 +4014,30 @@ class DisplayManager(QObject):
             logger.info("[CUSTOM_LAYOUT] Edit cancelled: %s", what)
         else:
             logger.warning("[CUSTOM_LAYOUT] Edit could not be cancelled: %s", what)
+
+    def set_layout_slot_pictures(self, pictures: LayoutSlotPictures) -> None:
+        """Adopt the session's slot pictures: a load replaces this generation, and the next one takes its picture."""
+        self._layout_slot_previews.set_pictures(pictures)
+
+    def _layout_slots_refused(self) -> bool:
+        """Fullscreen Edit: a slot is the ordinary layout, which it does not edit (both owners below say so)."""
+        return _fullscreen_edit_open(self)
+
+    def _layout_picture_unit(self, pressed: QuickDisplayUnit | None) -> QuickDisplayUnit | None:
+        """The display a slot's picture shows: the one with the most cards of the layout (the Visualizer is one), and
+        where two have as many, the one whose key was pressed."""
+        units = self._live_quick_units()
+        return max(units, default=None, key=lambda unit: (
+            unit.runtime.scene_controller.ordinary_widget_host.live_count + (unit is self._quick_visualizer_unit),
+            unit is pressed))
+
+    def _shows_plain_layout(self, unit: QuickDisplayUnit) -> bool:
+        """Whether ``unit``'s scene shows the layout as a load gives it: revealed, with no Edit, menu or PAUSED over it,
+        and not covered by the display-wide Visualizer."""
+        return bool(self._startup_reveal_emitted and not self._widget_work_held() and self._settings_paused_opacity <= 0.0
+                    and not self._quick_custom_layout_owner.is_active and not _takeover_blocks_layout(self)
+                    and not unit.runtime.scene_controller.ordinary_widgets_covered
+                    and not unit.runtime.context_menu_model.menuVisible)
 
     def _save_layout_slot(self, slot_id: str) -> bool:
         """Persist one source-free layout slot through SettingsManager."""
@@ -7407,6 +7438,7 @@ class DisplayManager(QObject):
         from rendering.quick.bootstrap import report_upscalers
         report_upscalers()      # started with the first activation, normally settled by now
         self.startup_reveal_completed.emit(int(generation))
+        self._layout_slot_previews.revealed()
 
     def _cancel_quick_startup_reveal(self) -> None:
         """Retire the generation's shared and late reveals without false completion."""
@@ -7958,6 +7990,7 @@ class DisplayManager(QObject):
         self._image_accounting_publisher_ref = None
 
         self._quick_custom_layout_owner.retire()
+        self._layout_slot_previews.retire()
         self.settings_manager = None
         self._thread_manager = None
         self._resource_manager = None
