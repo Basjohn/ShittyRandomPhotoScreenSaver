@@ -9,7 +9,7 @@ The operator, 23 Dec: "should also check for alignment issues and wasted space (
 side by side instead of making the boxes even longer)". Every Settings page with every bucket opened (189 pictures), the
 twelve steps of Guided Setup and every page of the ten modes' Studios (98 pictures) were gone through. This is the list;
 nothing is built. The lead picks the pairs. Most of it has few causes: one tree rail, one combo margin, one check box
-padding, and rows each page builds by hand. Drawn on 47 long pages, the proposals take 9466 of 54985 px away (17 %).
+padding, and rows each page builds by hand. Drawn on 47 long pages, the proposals take 9446 of 54985 px away (17 %).
 
 ## Index
 
@@ -124,10 +124,10 @@ against
 A pair is two settings one sets together. The second half of a row starts at the same place on every page (left edge +
 half the inner width + 6); its label is 170 px like the first. Checked for each: a longer language or font name, a
 hidden or greyed partner, keyboard order. A page is 988 px wide at the smallest window and never narrower, also at 150
-%, so a pair that fits there fits always. Three need something first: Font (its box is as wide as the font's name, so it
-gets a bounded width, `StyledComboBox.use_bounded_width`), Steam's spin boxes (281 px wide because of "2 cached
-unlocks"; a shorter unit brings them to 234 or less) and Position (2.2). Tab order follows the order of making and stays
-left to right. Settings has no search box over its pages, so nothing is found less well.
+%, so a pair that fits there fits always. Four need something first: Feeds' Display Type (3.6), Font (its box is as wide
+as the font's name, so it gets a bounded width, `StyledComboBox.use_bounded_width`), Steam's spin boxes (281 px wide
+because of "2 cached unlocks"; a shorter unit brings them to 234 or less) and Position (2.2). Tab order follows the
+order of making and stays left to right. Settings has no search box over its pages, so nothing is found less well.
 
 ### 3.1 Lists of check boxes
 
@@ -176,7 +176,8 @@ Media Track + Fill (Seek Bar and Volume); Artwork Size + Rounded Border; Weather
 Shape + Size, Capsule Fill + Border, Pulse + Material Circle, the two ring materials, Headline Alignment + Limit, View +
 Visible Friends, Minimum Inactivity + Prefer Inactive For; General Shadow Darkness + Blur, Text Shadow Darkness +
 Offset; Gmail Max Emails + Refresh; Reddit Subreddit + Items (the name field gets shorter: 234 px); Feeds Display Type +
-Max Items; Display Glow on Hover + on Click.
+Max Items (tight: 6 px between the box and the next label, so the box gets a bounded width too); Display Glow on Hover +
+on Click.
 
 ### 3.7 The Studio
 
@@ -253,7 +254,7 @@ row.
 | Widgets → Media → Provider & Layout | 1080 | 921 | 159 |
 | Widgets → Media → Seek Bar | 1063 | 905 | 158 |
 | Widgets → System Stats → Layout | 897 | 739 | 158 |
-| Widgets → Gmail → Layout | 1083 | 925 | 158 |
+| Widgets → Gmail → Layout | 1083 | 945 | 138 |
 | Widgets → Weather → Location & Layout | 962 | 813 | 149 |
 | Widgets → Clocks → Layout | 917 | 769 | 148 |
 | Widgets → Steam → Friend Pulse → Appearance | 1180 | 1032 | 148 |
