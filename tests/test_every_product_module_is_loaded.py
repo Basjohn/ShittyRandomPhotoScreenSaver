@@ -30,7 +30,6 @@ KEPT: dict[str, tuple[str, ...]] = {
         "rendering.quick.scene3d.ribbon_bursts", "rendering.quick.scene3d.shadows", "rendering.quick.scene3d.shafts",
         "rendering.quick.scene3d.target", "rendering.quick.scene3d.waveform",
         "rendering.quick.scene3d.waveform_field",
-        "rendering.gl_programs.lighting",
     ),
     "a tool or a build step runs it by name": (
         "core.build_qml_contract", "core.scene_geometry", "core.settings.defaults_authority_audit",

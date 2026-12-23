@@ -128,7 +128,7 @@ def test_the_floor_reads_its_maps_and_the_reflection_through_the_taps():
     from rendering.gl_programs.anisotropic import ANISOTROPIC_GLSL
 
     floor = waveform_ribbon.FLOOR_FRAGMENT
-    assert floor.count("vec4 srpssAnisotropic(") == 1 and ANISOTROPIC_GLSL in reflection.PLANAR_REFLECTION_GLSL
+    assert floor.count("vec4 srpssAnisotropic(") == 1 and ANISOTROPIC_GLSL in reflection.PLANAR_REFLECTION_UNIFORMS
     for sampler in ("uAlbedo", "uRoughness", "uSlope"):
         # Every read of a map with mips is a tapped read or an explicit level (the 1x1 mean).
         reads = re.findall(rf"(\w+)\(\s*{sampler}\b", floor)

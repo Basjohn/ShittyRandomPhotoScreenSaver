@@ -8,7 +8,9 @@ camera never changes these lights; moving the actual packet does. Over-capacity 
 import numpy as np
 
 from core.ribbon_packet import KNOT_ROWS
-from rendering.gl_programs.lighting import MAX_SOFT_LIGHTS
+
+#: As many soft sources as one uniform array may hold inside OpenGL 4.6's smallest fragment-uniform budget.
+MAX_SOFT_LIGHTS = 96
 
 
 def ribbon_lights(packet, translation, age_fade, *, bin_seconds=2.):
