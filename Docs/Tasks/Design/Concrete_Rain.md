@@ -377,7 +377,9 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
     second and more: the light of the whole picture and of each ninth of it never under idle's, and no swing of it
     anyone reads as a blink; the waves on the road against what was heard that long before; the share of time with calm
     water; idle against playing in drops, pipe and pace. Then the app itself, on the private desktop. Then the Visual
-    Auditor, on runs of consecutive frames and close-ups of the kerb, cold.
+    Auditor, on runs of consecutive frames and close-ups of the kerb, cold. The runtime hears every tick of a recording,
+    90 a second as in the app, whatever the film's rate (`tools/labs/concrete_rain/songs.py`): fed 60 a second it lost a
+    third of the kicks. At rest, both streets stand beside the approved renders (`references/Concrete Rain Approved`).
 - [ ] 7. **All round and above**, then more presets (neon side street, blue hour), the live check. Registration,
   Settings, Studio and two presets (Amber Night, Back Alley) are in.
 

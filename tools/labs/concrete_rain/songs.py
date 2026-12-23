@@ -94,17 +94,20 @@ def heard(name: str) -> Heard:
 def play(song: Heard | None, street: str, *, start: float = 0.0, seconds: float | None = None, rate: float = 60.0,
          idle: float = 0.0, pauses: tuple[tuple[float, float], ...] = (), runtime: Any = None) -> Iterator[tuple[float, Any]]:
     """(seconds from the song's start, snapshot) a frame at ``rate``: ``idle`` seconds of nothing playing, then ``song``
-    from ``start``. In each (from, for) of ``pauses`` nothing plays and the song stands still. No song: idle alone."""
+    from ``start``. In each (from, for) of ``pauses`` nothing plays and the song stands still. No song: idle alone.
+
+    The runtime hears every tick of the recording at its own time, as in the app (90 a second), however few frames are asked
+    for: fed only at 60 a second it lost a third of the kicks, and what the road does with them."""
     from widgets.spotify_visualizer.concrete_rain_frame_runtime import ConcreteRainFrameRuntime, flare_levels
     from widgets.spotify_visualizer.shockwave_frame_runtime import music_drive_target
 
     run = runtime or ConcreteRainFrameRuntime()
     now, step = 1.0, 1.0 / rate
 
-    def advance(tick: int | None, onsets: tuple = ()):
+    def advance(tick: int | None, onsets: tuple = (), ago: float = 0.0):
         live = tick is not None
         return run.advance(
-            onsets=onsets, now_ts=now, playing=live, identity=(1, 1, 1), source_identity=(1, 1),
+            onsets=onsets, now_ts=now - ago, playing=live, identity=(1, 1, 1), source_identity=(1, 1),
             intensity=float(song.intensity[tick]) if live else 0.0,
             body_bands=tuple(float(v) for v in song.bands[tick]) if live else (0.0, 0.0, 0.0),
             voice=music_drive_target(tuple(song.spectrum[tick]), int(song.bins[tick]), float(song.level[tick])) if live else 0.0,
@@ -123,9 +126,10 @@ def play(song: Heard | None, street: str, *, start: float = 0.0, seconds: float 
                 yield at, advance(None)
                 now += step
         tick = max(0, int(np.searchsorted(song.when, at, side="right")) - 1)
-        struck = tuple(one for n in range(last, tick + 1) for one in song.onsets.get(n, ()))
-        last = tick + 1
-        yield at, advance(tick, struck)
+        for n in range(last, tick + 1):
+            advance(n, song.onsets.get(n, ()), at - float(song.when[n]))
+        last = max(last, tick + 1)
+        yield at, advance(tick)
         now += step
         at += step
 
