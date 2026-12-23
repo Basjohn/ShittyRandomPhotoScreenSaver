@@ -78,9 +78,11 @@ Guided Setup follow-ups and a theme catalogue release question.
 - [~] The General page's shadow amounts are ordinary form rows (22 Dec): no fixed 220 px, the column gets its width from
   the shared rule (`ui/settings_control_columns.py`), and `tests/test_spin_columns.py` now refuses a spin box whose
   width a tab fixes.
-- [ ] Left over: a column is not re-measured when a spin box's range or suffix changes without a style pass; popup
-  list widths and the onboarding pages were not judged; the Font combo follows the rule as written (as wide as its
-  longest family name).
+- [ ] (Operator, 23 Dec: "should also check for alignment issues and wasted space (where two related settings could sit
+  side by side instead of making the boxes even longer)"; with the Theme Studio's builder, after its merge, together
+  with the Studio leftovers below.) Left over: a column is not re-measured when a spin box's range or suffix changes
+  without a style pass; popup list widths and the onboarding pages were not judged; the Font combo follows the rule as
+  written (as wide as its longest family name).
 
 - [ ] Studio leftovers, unfixed or unchecked: in the light-theme capture the "Preparing the production scene" chip is
   dark text on a dark chip (seen offscreen only); the colour hex input (76 px), brush panel and some chips keep fixed
@@ -126,9 +128,51 @@ Guided Setup follow-ups and a theme catalogue release question.
   ([Release Media](../Reference/Release_Media.md), "A wallpaper behind a capture"). The default is
   `assets/usu/Usu_Underwater_Lab_1440p.png`, fitted through the product's wallpaper Fill crop, with a Wallpaper row to
   choose another picture or the plain grey; release showcases keep their grey (operator, 17 Oct).
-  - [ ] Put the picture there: the repo has no copy (it is only in the operator's `PERSONALSET` folder, and `assets/usu`
-    is private on purpose, so none was committed). Until then the default stops with a message that says so.
+  - [x] The picture is there (23 Dec, `assets/usu/Usu_Underwater_Lab_1440p.png` in the main checkout; private, never
+        committed).
   - [ ] Unproven: a capture drawn over the picture (needs the native core; `tests/test_capture_studio_vulkan_gpu.py`).
+- [ ] **Release showcases that make themselves (operator, 23 Dec: "The tool sounds like a good idea"; under way):** the
+      slideshow at the top of a release (9 to 11 stills, held 2 to 3.5 s, cross-faded, under 10 MB) and close-ups of new
+      visualizer presets, without capturing, arranging and cycling by hand. A tool, not a workflow: it costs nothing to
+      run again.
+  - The stills: the saver itself on a private desktop (`tools/d1_run.py`, read from its own window). Trial, 23 Dec: one
+    4K slide in 42 s, no overlay, nothing on screen (`.artifacts/evidence/release/showcase/20261223_trial_slide/`).
+  - To build: the operator's real data on every card, from copies of the app's own caches, no network ("use real data
+    for all the others since feeds and reddit benefit a LOT from them"), with made-up mail only; the match of a
+    wallpaper's colours to themes and presets; arrangements from a copy of the operator's saved layout slots, which are
+    the bar (the trial slide's own arrangement was poor); a page of candidates to keep, swap and order.
+  - The slideshow and its size: Border Studio's own `process_slideshow`. Close-ups: the Visualizer Capture Studio, for
+    every preset that is new since the last release's tag.
+  - Upload: `gh` 2.99 attaches a picture to an issue or pull request, not to a release; whether that address works in
+    release notes needs one test. Nothing is uploaded without the operator's yes.
+- [ ] **A layout slot shows itself before it loads (operator, 23 Dec):** "duplicates occur by accident because I haven't
+      figured out a good preview layout load solution yet and lose track. ... could we take a screenshot (just one per
+      slot!) when a slot is saved and loading is now a double tap. Pushing 1 slides in a nice styled preview with that
+      screen shot at a modest size from the top. Pressing it again (it will have text saying this) loads?" Starts when
+      one of the running builders is done; holds no build.
+  - **Keys** (`rendering/runtime_input.py`, `DisplayManager._load_layout_slot`): a digit slides the slot's preview in
+    from the top of the display it was pressed on; the same digit again loads, at once, without waiting for the slide;
+    another digit changes the preview; it slides back out after 4 seconds (operator: "say a 4s grace period before
+    sliding back away"; counted anew when another slot is shown) or on Esc, and the digit after that shows it again
+    instead of loading. An empty slot says so and how to fill it. **Saving over a used slot takes two presses as well**
+    (operator: "Yes, both"): the first Shift+digit shows what would be replaced ("Press Shift+3 again to replace"), the
+    second saves; an empty slot saves at the first. A press of the other kind (digit after Shift+digit) starts its own
+    preview and never completes this one. The context menu's Select Layout Slot, which already names each slot's
+    widgets, still loads directly. Refusals (Fullscreen Edit) stay as they are.
+  - **Picture:** one a slot, about 640 px wide, a small file beside the settings, never inside them and never exported;
+    replaced when the slot is saved, removed with it. It is the scene's own frame, never the screen (other windows and
+    private content would be in it, and `QScreen.grabWindow` reads the real screen even from a hidden desktop).
+    `QQuickWindow.grabWindow` deadlocks against the render nodes: read back on the render thread as `tools/d1_run.py`
+    does, scaled and written off the GUI thread, once a key press, with no late frame at the save.
+  - **Slots saved before this:** a sketch from their saved rectangles, with the cards' names, until they are saved again
+    or loaded once; a load without a picture takes one when the new layout has settled.
+  - **Duplicates:** the note after a save, and the preview, say when another slot holds the same layout ("Same as slot
+    5"), compared by what a load would apply. (Slots 1 and 5 of the operator's are alike.)
+  - **Look:** the theme's own card material, border and type; slide and fade as the other overlays do; reads on a dark
+    and a bright wallpaper.
+  - **Proof:** the first press changes no setting and rebuilds nothing; the second loads through the existing owner; a
+    hidden run with a picture of the preview on two themes; frame times across a save; the README's key table and the
+    Spec's slot section.
 - [ ] **An orbit option in the Visualizer Capture Studio (operator, 18 Dec: "very nice ... when appropriate"; lower
   priority):** for the modes that have one, the camera's own orbit settings in the Capture Studio's GUI.
 

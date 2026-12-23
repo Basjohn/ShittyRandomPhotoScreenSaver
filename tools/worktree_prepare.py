@@ -29,6 +29,7 @@ never fails a checkout. With no argument it prepares this checkout; ``--all`` pr
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import shutil
@@ -149,7 +150,10 @@ def link_recordings(root: Path, main: Path) -> str:
 
 
 def _native_tree(repo: Path, commit: str = "HEAD") -> str:
-    return _git(repo, "rev-parse", f"{commit}:{NATIVE_TREE}")
+    """What the module is compiled from: ``native/core`` as committed, without its ``python`` folder. Those are check
+    scripts beside the module; one of them changed and every new worktree was refused the module (23 Dec)."""
+    listing = _git(repo, "ls-tree", f"{commit}:{NATIVE_TREE}").splitlines()
+    return hashlib.sha256("\n".join(row for row in listing if row.partition("\t")[2] != "python").encode()).hexdigest()
 
 
 def _built_tree(main: Path) -> str:
