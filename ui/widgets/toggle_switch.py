@@ -4,7 +4,8 @@ A combobox for On/Off hides the value behind a click; this shows it. Off is a ho
 theme's chrome accent filled solid with a contrasting knob at the right. The colours take the Settings theme's
 mode-control tokens (``control.mode.*``) and the outline is stroked as one continuous path so it stays seam-free on
 translucent themes (``ui/widgets/continuous_border.py``). An optional label is drawn at the left and the whole
-widget is the click target (a switch in a row is the row's control, not a small target at its end).
+widget is the click target (a switch in a row is the row's control, not a small target at its end). With a
+``label_width`` the switch stands right behind that column, where the row's other controls begin.
 """
 from __future__ import annotations
 
@@ -33,14 +34,16 @@ class ToggleSwitch(QAbstractButton):
 
     changed = Signal(bool)          # the user's change only (a click or the space key)
 
-    def __init__(self, text: str = "", parent: QWidget | None = None) -> None:
+    def __init__(self, text: str = "", parent: QWidget | None = None, *, label_width: int | None = None) -> None:
         super().__init__(parent)
+        self._label_width = label_width
         self.setText(text)
         self.setCheckable(True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
-        self.setSizePolicy(QSizePolicy.Policy.Expanding if text else QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding if text and label_width is None else QSizePolicy.Policy.Fixed,
+                           QSizePolicy.Policy.Fixed)
         self._slide = 0.0                       # 0 = knob at the off end, 1 = at the on end
         self._animation = QPropertyAnimation(self, b"slide", self)
         self._animation.setDuration(_SLIDE_MS)
@@ -92,6 +95,7 @@ class ToggleSwitch(QAbstractButton):
     def sizeHint(self) -> QSize:  # type: ignore[override]
         width, height = TRACK_SIZE
         text_width = QFontMetrics(self.font()).horizontalAdvance(self.text()) + _LABEL_GAP if self.text() else 0
+        text_width = max(text_width, self._label_width or 0)
         return QSize(text_width + width, max(height + 6, QFontMetrics(self.font()).height() + 6))
 
     def minimumSizeHint(self) -> QSize:  # type: ignore[override]

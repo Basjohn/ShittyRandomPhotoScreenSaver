@@ -261,7 +261,6 @@ class Choice:
     normalizer: str = ""
     uppercase: bool = False
     labels: tuple[str, ...] = ()
-    size_variant: str = ""
     direction_mapper: bool = False
     # Authoring availability only: preserve stored experimental values during
     # hydration/import/repair rather than destructively normalizing them away.
@@ -1744,12 +1743,12 @@ _BUBBLE = ModeSettings(
     entries=(
         Choice("bubble_specular_direction", "Specular Direction:",
                ("top", "bottom", "left", "right", "top_left", "top_right", "bottom_left", "bottom_right"),
-               bucket="appearance", size_variant="mini",
+               bucket="appearance",
                labels=("Top", "Bottom", "Left", "Right", "Top Left", "Top Right", "Bottom Left", "Bottom Right"),
                normalizer="core.settings.bubble_gradient_semantics:normalize_bubble_specular_direction", direction_mapper=True),
         Choice("bubble_gradient_direction", "Gradient Direction:",
                ("top", "bottom", "left", "right", "top_left", "top_right", "bottom_left", "bottom_right",
-                "center_out", "center_out_reverse", "custom"), bucket="appearance", size_variant="mini",
+                "center_out", "center_out_reverse", "custom"), bucket="appearance",
                labels=("Top", "Bottom", "Left", "Right", "Top Left", "Top Right", "Bottom Left", "Bottom Right",
                        "Center Out", "Center Out Reverse", "Custom"),
                normalizer="core.settings.bubble_gradient_semantics:normalize_bubble_gradient_direction"),
@@ -1808,7 +1807,7 @@ _BUBBLE = ModeSettings(
         Toggle("bubble_bounce_same_only", "Collision Filter:", "Same Bubbles Bounce Only",
                bucket="bounce", logical=True),
         Choice("bubble_collision_pop_mode", "Pop on Collision:", ("off", "one", "all"),
-               bucket="bounce", logical=True, size_variant="mini", labels=("Off", "One Bubble", "All Bubbles"),
+               bucket="bounce", logical=True, labels=("Off", "One Bubble", "All Bubbles"),
                normalizer="core.settings.visualizer_mode_settings:_bubble_choice"),
         Slider("bubble_big_bass_pulse", "Big Bubble Bass Pulse:", 0.0, 2.0, bucket="reactivity",
                logical=True, percent=True, tick=50, truncate=True, runtime_high=1.0),

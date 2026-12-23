@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (
     QDialog, QLabel, QVBoxLayout, QHBoxLayout, QPushButton, QWidget,
     QGraphicsDropShadowEffect, QColorDialog, QDialogButtonBox, QSpinBox,
 )
-from PySide6.QtCore import Qt, QPoint, Signal
+from PySide6.QtCore import Qt, QPoint, QRectF, Signal
 from PySide6.QtGui import QColor, QPalette, QPainter, QPen, QBrush, QLinearGradient
 
 from core.logging.logger import get_logger
@@ -632,7 +632,8 @@ class ColorSwatchButton(QPushButton):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 
-        outer = self.rect().adjusted(2, 2, -2, -2)
+        # From the button's own left edge (half a pixel in for the border's pen), where the boxes above it start.
+        outer = QRectF(self.rect()).adjusted(0.5, 2, -2, -2)
         radius = 7
 
         fill = self._current_fill()
@@ -691,7 +692,7 @@ class StyledColorPicker:
     """
 
     @staticmethod
-    def make_dialog(initial: QColor, parent: Optional[QWidget] = None, title: str = "Choose Color",
+    def make_dialog(initial: QColor, parent: Optional[QWidget] = None, title: str = "Choose Colour",
                     show_alpha: bool = True) -> QDialog:
         """The colour dialog in the active Settings theme, not opened."""
         return _ColorPickerDialog(initial, parent, title, show_alpha)

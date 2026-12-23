@@ -133,7 +133,7 @@ parent.setStyleSheet(style)
 layout = QVBoxLayout(parent)
 metrics = []
 for kind in (StyledFontComboBox, StyledComboBox):
-    for size in ("regular", "compact", "mini", "hero"):
+    for size in ("regular", "compact"):
         control = kind(parent, size_variant=size)
         if kind is StyledComboBox:
             control.addItems(["Jost", "Inter"])

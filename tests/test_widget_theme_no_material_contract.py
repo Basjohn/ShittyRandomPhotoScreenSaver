@@ -124,6 +124,9 @@ def test_only_preexisting_local_image_multieffects_remain() -> None:
         # d36f0950a: the pause glow (Pause_Controls decision 13) blurs PAUSED's
         # own label and border in place; no backdrop, card or captured frame.
         "DisplayScene.qml",
+        # 724b4f6b9: a layout slot's picture takes the same local rounded-mask artwork-frame contract (a layer only while
+        # the preview is up and its corners are round); no backdrop, card or captured frame.
+        "LayoutSlotPreview.qml",
     }
     found = set()
     for path in QML.glob("*.qml"):

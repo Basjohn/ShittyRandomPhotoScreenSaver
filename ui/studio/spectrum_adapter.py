@@ -33,7 +33,7 @@ from ui.studio.adapter import StudioCapabilities, StudioFixture, StudioModeAdapt
 from ui.studio.engine_answers import (  # noqa: F401  (re-exported: Spectrum's evaluator inputs)
     EngineAnswerEvaluator, EngineAnswerMode, RecordedInputs, RestInputs, ServedTick, source_of, synthetic_fixtures,
 )
-from ui.studio.pages import CURVE, Layout, Page, Panel
+from ui.studio.pages import CURVE, LONG_LIST, Layout, Page, Panel
 from ui.studio.schema import ALPHA_ROW, COLOUR, SCALAR, SWITCH, StudioProperty, StudioSchema
 from ui.studio.spectrum_shape import (  # noqa: F401  (re-exported: Spectrum's structural action ids)
     ADD_NODE, LANE_NEXT, LANE_PREVIOUS, REMOVE_NODE, ShapeKeys, added_node,
@@ -56,7 +56,8 @@ LAYOUT = Layout(PREFIX, (
     Page("bars", "Bars", "bars",
          "How the bars are drawn: segments or solid bars, their corners, gap and smoothing.", (
         Panel("Render", "bars", "Bars, corners and smoothing", (
-            "render_mode", "border_radius", "bar_gap", "visual_smoothing_enabled", "visual_smoothing", "extra_calm")),
+            "render_mode", "border_radius", "bar_gap", "visual_smoothing_enabled", "visual_smoothing", "extra_calm"),
+              weight=LONG_LIST),
         Panel("Peak Caps", "height", "A cap that rides each bar", (
             "peak_caps", "peak_cap_color", "peak_cap_thickness")))),
     Page("colour", "Colour", "palette",

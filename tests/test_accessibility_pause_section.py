@@ -156,7 +156,7 @@ def test_the_paused_font_box_wears_the_shared_combo_skin(tab, qapp):
         host = QWidget()
         if bound:
             shared_styles.bind_shared_styles(host, "COMBOBOX_STYLE")
-        box = StyledFontComboBox(size_variant="hero")
+        box = StyledFontComboBox(size_variant="regular")
         QVBoxLayout(host).addWidget(box)
         box.setCurrentFont(tab._pause_controls["font_family"].currentFont())
         host.ensurePolished()

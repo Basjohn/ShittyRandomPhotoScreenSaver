@@ -92,9 +92,9 @@ def test_shared_direction_dial_roundtrips_codes_and_undo_after_navigation(qapp, 
     frame = QImage(window.size(), QImage.Format.Format_ARGB32_Premultiplied)
     frame.fill(0)
     window.render(frame)
-    image = QImage(tab.direction_group.size(), QImage.Format.Format_ARGB32_Premultiplied)
+    image = QImage(tab.direction_row.size(), QImage.Format.Format_ARGB32_Premultiplied)
     image.fill(0)
-    tab.direction_group.render(image)
+    tab.direction_row.render(image)
     assert image.save(str(tmp_path / "transition_direction.png"))
 
 

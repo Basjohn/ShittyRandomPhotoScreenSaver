@@ -27,6 +27,7 @@ Rectangle {
             anchors.fill: parent; anchors.margins: 24
             clip: true
             contentWidth: availableWidth
+            C.ScrollBar.horizontal.policy: C.ScrollBar.AlwaysOff     // unseen, it took the clicks of the last row
             Column {
                 id: helpColumn
                 width: helpScroll.availableWidth

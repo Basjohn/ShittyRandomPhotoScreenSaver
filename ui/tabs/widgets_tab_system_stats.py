@@ -9,7 +9,6 @@ from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QCheckBox,
     QGroupBox,
-    QHBoxLayout,
     QLabel,
     QSpinBox,
     QVBoxLayout,
@@ -20,11 +19,18 @@ from rendering.widget_descriptors import get_widget_position_option_labels
 from ui.tabs.shared_styles import (
     STATUS_LABEL_STYLE,
     add_aligned_row,
+    add_check_columns,
+    add_font_row,
+    add_pair_row,
+    add_row_note,
+    apply_shared_label_style,
     build_bucket_toggle,
     finalize_bucket_body,
+    fit_group_layout,
     style_group_box,
 )
 from ui.widgets import StyledComboBox, StyledFontComboBox
+from ui.tabs.widget_card_rows import page_around
 from ui.tabs.widget_surface_material_row import add_surface_material_row
 
 if TYPE_CHECKING:
@@ -43,9 +49,8 @@ def build_system_stats_ui(tab: "WidgetsTab", layout: QVBoxLayout) -> QWidget:
 
     group = QGroupBox("System Stats")
     style_group_box(group)
-    root = QVBoxLayout(group)
-    root.setContentsMargins(16, 18, 16, 16)
-    root.setSpacing(14)
+    page = page_around(group)
+    root = fit_group_layout(QVBoxLayout(group))
 
     tab.system_stats_enabled = QCheckBox("Enable System Stats")
     tab.system_stats_enabled.setProperty("circleIndicator", True)
@@ -95,7 +100,10 @@ def build_system_stats_ui(tab: "WidgetsTab", layout: QVBoxLayout) -> QWidget:
         ),
         defer_initial_visibility=True,
     )
-    metrics_controls.addWidget(QLabel("Choose Which Metrics Appear on the Card."))
+    metrics_intro = QLabel("Choose Which Metrics Appear on the Card.")
+    apply_shared_label_style(metrics_intro, "INFO_LABEL_STYLE")
+    metrics_controls.addWidget(metrics_intro)
+    metrics = add_check_columns(metrics_controls)
     tab.system_stats_show_cpu = QCheckBox("CPU Load")
     tab.system_stats_show_memory = QCheckBox("Memory")
     tab.system_stats_show_uptime = QCheckBox("Uptime")
@@ -110,7 +118,7 @@ def build_system_stats_ui(tab: "WidgetsTab", layout: QVBoxLayout) -> QWidget:
         checkbox.setChecked(tab._default_bool("system_stats", key))
         checkbox.stateChanged.connect(tab._save_settings)
         checkbox.stateChanged.connect(tab._update_stack_status)
-        metrics_controls.addWidget(checkbox)
+        metrics.addWidget(checkbox)
     finalize_bucket_body(metrics_toggle, metrics_body)
 
     layout_toggle, layout_body, layout_controls = build_bucket_toggle(
@@ -123,11 +131,8 @@ def build_system_stats_ui(tab: "WidgetsTab", layout: QVBoxLayout) -> QWidget:
         defer_initial_visibility=True,
     )
 
-    def aligned_row(label: str) -> QHBoxLayout:
-        row, _label = add_aligned_row(layout_controls, label)
-        return row
-
-    position_row = aligned_row("Position:")
+    position_half, display_half = add_pair_row(layout_controls)
+    position_row, _label = add_aligned_row(position_half, "Position:")
     tab.system_stats_position = StyledComboBox()
     tab.system_stats_position.addItems(
         list(get_widget_position_option_labels("system_stats"))
@@ -138,14 +143,10 @@ def build_system_stats_ui(tab: "WidgetsTab", layout: QVBoxLayout) -> QWidget:
     tab.system_stats_position.currentTextChanged.connect(tab._save_settings)
     tab.system_stats_position.currentTextChanged.connect(tab._update_stack_status)
     position_row.addWidget(tab.system_stats_position)
-    tab.system_stats_stack_status = QLabel("")
-    tab.system_stats_stack_status.setMinimumWidth(100)
-    tab.system_stats_stack_status.setStyleSheet(STATUS_LABEL_STYLE)
-    position_row.addWidget(tab.system_stats_stack_status)
     position_row.addStretch()
 
-    monitor_row = aligned_row("Display:")
-    tab.system_stats_monitor_combo = StyledComboBox(size_variant="compact")
+    monitor_row, _label = add_aligned_row(display_half, "Display:")
+    tab.system_stats_monitor_combo = StyledComboBox()
     tab.system_stats_monitor_combo.addItems(["ALL", "1", "2", "3"])
     tab._set_combo_text(
         tab.system_stats_monitor_combo,
@@ -156,38 +157,43 @@ def build_system_stats_ui(tab: "WidgetsTab", layout: QVBoxLayout) -> QWidget:
     monitor_row.addWidget(tab.system_stats_monitor_combo)
     monitor_row.addStretch()
 
-    font_row = aligned_row("Font:")
-    tab.system_stats_font_family = StyledFontComboBox(size_variant="hero")
+    tab.system_stats_stack_status = QLabel("")
+    tab.system_stats_stack_status.setStyleSheet(STATUS_LABEL_STYLE)
+    add_row_note(layout_controls, tab.system_stats_stack_status)
+
+    tab.system_stats_font_size = QSpinBox()
+    tab.system_stats_font_size.setRange(10, 72)
+    tab.system_stats_font_size.setSuffix(" px")
+    tab.system_stats_font_size.setValue(tab._default_int("system_stats", "font_size"))
+    tab.system_stats_font_size.valueChanged.connect(tab._save_settings)
+    tab.system_stats_font_size.valueChanged.connect(tab._update_stack_status)
+    tab.system_stats_font_family = StyledFontComboBox()
     tab.system_stats_font_family.setCurrentFont(
         QFont(tab._default_str("system_stats", "font_family"))
     )
     tab.system_stats_font_family.currentFontChanged.connect(tab._save_settings)
-    font_row.addWidget(tab.system_stats_font_family)
-    font_row.addStretch()
-
-    font_size_row = aligned_row("Font Size:")
-    tab.system_stats_font_size = QSpinBox()
-    tab.system_stats_font_size.setRange(10, 72)
-    tab.system_stats_font_size.setValue(tab._default_int("system_stats", "font_size"))
-    tab.system_stats_font_size.valueChanged.connect(tab._save_settings)
-    tab.system_stats_font_size.valueChanged.connect(tab._update_stack_status)
-    font_size_row.addWidget(tab.system_stats_font_size)
-    font_size_row.addWidget(QLabel("px"))
-    font_size_row.addStretch()
-
-    add_surface_material_row(tab, aligned_row("Surface Material:"), "system_stats")
+    add_font_row(layout_controls, tab.system_stats_font_family, tab.system_stats_font_size)
 
     finalize_bucket_body(layout_toggle, layout_body)
+
+    appearance_toggle, appearance_body, appearance_controls = build_bucket_toggle(
+        controls,
+        "Appearance",
+        expanded=tab.get_widget_bucket_state("system_stats", "appearance"),
+        on_toggle=lambda checked: tab.set_widget_bucket_state(
+            "system_stats", "appearance", checked
+        ),
+        defer_initial_visibility=True,
+    )
+    material_row, _label = add_aligned_row(appearance_controls, "Surface Material:")
+    add_surface_material_row(tab, material_row, "system_stats")
+    finalize_bucket_body(appearance_toggle, appearance_body)
 
     root.addWidget(tab._system_stats_controls_container)
     tab.system_stats_enabled.stateChanged.connect(lambda: _set_controls_visible(tab))
     _set_controls_visible(tab)
 
-    container = QWidget()
-    container_layout = QVBoxLayout(container)
-    container_layout.setContentsMargins(0, 20, 0, 0)
-    container_layout.addWidget(group)
-    return container
+    return page
 
 
 def load_system_stats_settings(tab: "WidgetsTab", widgets: Mapping[str, Any]) -> None:

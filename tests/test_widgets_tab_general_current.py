@@ -1,5 +1,7 @@
 from types import SimpleNamespace
 
+from PySide6.QtWidgets import QGroupBox
+
 from core.cache_maintenance import CacheClearResult, get_cache_family_descriptors
 from rendering.widget_descriptors import (
     get_widget_settings_section_descriptors,
@@ -27,7 +29,7 @@ def test_general_section_renames_only_user_facing_defaults_surface(qt_app, setti
         ]
         assert descriptor.button_label == "General"
         assert labels[-1] == "General"
-        assert tab._defaults_container.title() == "General Widget Settings"
+        assert tab._defaults_container.findChild(QGroupBox).title() == "General Widget Settings"
         assert tab._general_appearance_toggle.text() == "Appearance"
         assert tab._general_layout_toggle.text() == "Layout"
         assert tab._general_cache_toggle.text() == "Cache Maintenance"

@@ -103,20 +103,19 @@ def _build_collapsible_bucket_core(
     toggle.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
     toggle.setAutoRaise(True)
     toggle_row.addWidget(toggle)
-    toggle_row.addStretch()
-    host_layout.addLayout(toggle_row)
-
-    helper = QLabel(helper_text)
+    helper = QLabel(helper_text)              # beside its button: below it, it read as the next bucket's
     helper.setProperty("class", "adv-helper")
     shared_styles.apply_shared_label_style(helper, "ADV_HELPER_LABEL_STYLE")
     helper.setWordWrap(True)
-    host_layout.addWidget(helper)
+    toggle_row.addWidget(helper, 1)
+    toggle_row.addStretch()
+    host_layout.addLayout(toggle_row)
 
     body = BucketTreeBody()
     toggle._srpss_bucket_body = body
     body_layout = QVBoxLayout(body)
-    body_layout.setContentsMargins(BUCKET_CHILD_INDENT, 0, 0, 0)
-    body_layout.setSpacing(12)
+    body_layout.setContentsMargins(BUCKET_CHILD_INDENT, 0, 0, 8)
+    body_layout.setSpacing(shared_styles.BUCKET_ROW_SPACING)
     host_layout.addWidget(body)
 
     def _apply_visual_state(checked: bool) -> None:
