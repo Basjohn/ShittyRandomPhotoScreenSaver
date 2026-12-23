@@ -135,9 +135,9 @@ def build_system_audio_osd_ui(tab: "WidgetsTab", layout: QVBoxLayout) -> QWidget
 
     width_half, height_half = add_pair_row(controls)
     for place, label, setting in (
-        (controls, "Bar Height:", ("bar_thickness", 3, 32, 1)),
         (width_half, "Width:", ("preferred_width", 180, 900, 10)),
         (height_half, "Height:", ("preferred_height", 48, 220, 4)),
+        (controls, "Bar Height:", ("bar_thickness", 3, 32, 1)),
     ):
         line, _ = add_aligned_row(place, label)
         line.addWidget(amount(*setting))

@@ -12,8 +12,8 @@ import pytest
 from PySide6.QtCore import QCoreApplication, QEvent, QPoint, Qt
 from PySide6.QtGui import QFont, QIcon, QPixmap
 from PySide6.QtWidgets import (
-    QAbstractSpinBox, QCheckBox, QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel, QLineEdit, QSizePolicy, QSpinBox,
-    QStyleOptionComboBox, QVBoxLayout, QWidget,
+    QAbstractSpinBox, QCheckBox, QComboBox, QDoubleSpinBox, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QSizePolicy,
+    QSpinBox, QStyleOptionComboBox, QVBoxLayout, QWidget,
 )
 
 from tests._invisible_windows import keep_off_screen
@@ -443,6 +443,48 @@ def _alignment_offenders(dialog) -> list[str]:
     return offenders
 
 
+def _read(layout):
+    """The controls of ``layout`` that Tab stops at, as they are read: line by line, each line from the left."""
+    from ui.widgets.bucket_tree import BucketTreeBody
+
+    items = [layout.itemAt(index) for index in range(layout.count())]
+    if isinstance(layout, QGridLayout):
+        places = [layout.getItemPosition(index)[:2] for index in range(layout.count())]
+        items = [item for _place, item in sorted(zip(places, items), key=lambda pair: pair[0])]
+    for item in items:
+        widget, inner = item.widget(), item.layout()
+        if inner is None and widget is not None and not isinstance(widget, BucketTreeBody):
+            if widget.focusPolicy() & Qt.FocusPolicy.TabFocus:
+                yield widget
+                continue
+            inner = widget.layout()
+        if inner is not None:
+            yield from _read(inner)
+
+
+def _tab_offenders(dialog) -> list[str]:
+    """Where Tab does not follow the reading order on a page with pairs: a control built before the one it stands
+    behind (Qt's order is the order of building; the place comes from the layout)."""
+    stops, widget = {}, dialog.nextInFocusChain()
+    while widget is not dialog:
+        stops[widget] = len(stops)
+        widget = widget.nextInFocusChain()
+    hosts = {half.parentWidget() for half in dialog.findChildren(QVBoxLayout) if half.property("settingsPairHalf")}
+    assert hosts
+    offenders = []
+    for host in hosts:
+        controls = list(_read(host.layout()))
+        for one, other in zip(controls, controls[1:]):
+            if stops[one] > stops[other]:
+                offenders.append(f"Tab reaches {_said(other)} before {_said(one)} (page {_page_of(host)})")
+    return offenders
+
+
+def _said(control) -> str:
+    label = _row_label(control)
+    return repr(label.text() if label is not None else getattr(control, "text", lambda: type(control).__name__)())
+
+
 def test_every_control_of_the_real_settings_dialog_follows_the_shared_rule(tmp_path):
     """Whole-dialog guard: a tab that pins a combo's width, centres a spin box or gives a colour row a label of its own
     again fails here. Every lazily built page is built first (Steam, System Stats and the other Widgets sections, every transition's page)."""
@@ -457,8 +499,9 @@ def test_every_control_of_the_real_settings_dialog_follows_the_shared_rule(tmp_p
     try:
         offenders = []
         _build_every_page(dialog, app, on_mode_body=lambda d: offenders.extend(
-            item for item in _alignment_offenders(d) if item not in offenders))
-        offenders.extend(item for item in _alignment_offenders(dialog) if item not in offenders)
+            item for item in (*_alignment_offenders(d), *_tab_offenders(d)) if item not in offenders))
+        offenders.extend(item for item in (*_alignment_offenders(dialog), *_tab_offenders(dialog))
+                         if item not in offenders)
         assert not offenders, offenders
     finally:
         dialog.close()

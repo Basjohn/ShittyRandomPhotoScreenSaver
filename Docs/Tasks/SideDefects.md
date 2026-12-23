@@ -209,6 +209,12 @@ failure, an Extruded Bubble P repeat frame, an 18 Dec stall pair) are in the [Wa
 - [~] **"Conflicts with ..." makes a widget's Layout page wider than the window (23 Dec; built with the alignment).**
   The line never wraps and its end is cut (24 to 97 px): `ui/tabs/widgets_tab.py::_update_stack_status`.
   [Settings_Alignment.md](Settings_Alignment.md) 2.2. Owner: its step 1.
+- [ ] **Settings by keyboard and screen reader (23 Dec, found on the alignment's Tab walk; older than it).** (1) One
+  control in nine has no name a screen reader can say: a box or slider behind a label (Position, Margin, Monitor, a
+  transition's duration) is announced as its kind alone. Cure to look at: the one place that already visits every field
+  of a page with its column (`ui/settings_control_columns.py`) gives a nameless one the words of its row's label. (2)
+  Tab passes the headers of all buckets before it enters the open one, because the headers are built first
+  (`build_bucket_toggle`'s callers); it should go from a header into its own body. Owner: the lead; nothing owed now.
 - [~] **The lowest 10 px of a Studio panel took no clicks (23 Dec, found and mended with the alignment).** The scroll
   view's horizontal bar, unseen and with nothing to scroll, lay over them; a row scrolled to the panel's lower edge
   could be missed. `C.ScrollBar.horizontal.policy` is off in every scroll view of the Studio (`StudioShell.qml`,
