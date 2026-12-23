@@ -13,15 +13,21 @@ The page, from the top:
 - **Lines**: the whole picture's brightness (cyan, 0 to its own maximum) and how much each frame differs from the last
   (orange). A dip of the cyan line is a scene that sinks dark.
 
-It judges nothing and has no thresholds: it is there to be looked at. It opens no window and plays nothing.
+It judges nothing and has no thresholds: it is there to be looked at. It opens no window and plays nothing. The page goes
+into the evidence layout of the tree the tool lies in (``tools/artifact_paths.py``).
 """
 from __future__ import annotations
 
 import argparse
+import sys
 from pathlib import Path
 from typing import Any
 
 import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from tools import artifact_paths, evidence_media  # noqa: E402
 
 WIDTH, GAP, GROUND = 1800, 4, (24, 24, 28)
 PICTURES = (".png", ".jpg", ".jpeg", ".webp", ".bmp")
@@ -142,22 +148,23 @@ def page(frames: np.ndarray, *, fps: float, jumps: int = 3, rows: list[int] | No
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("film", type=Path)
-    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--out", type=artifact_paths.evidence_arg, required=True, help="the page, in the evidence layout or scratch")
     parser.add_argument("--crop", default="", help="x,y,w,h: look at this part only")
     parser.add_argument("--row", type=int, action="append", help="a row to slice, of the cropped picture; again for more")
     parser.add_argument("--column", type=int, action="append", help="a column to slice, of the cropped picture; again for more")
     parser.add_argument("--fps", type=float, default=60.0, help="frames a second, for the labels")
     parser.add_argument("--jumps", type=int, default=3)
     args = parser.parse_args(argv)
+    evidence_media.redirect_output(args, "out", "motion_look")
     frames = frames_of(args.film)
     if args.crop:
         x, y, w, h = (int(v) for v in args.crop.split(","))
         frames = frames[:, y:y + h, x:x + w]
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    page(frames, fps=args.fps, jumps=args.jumps, rows=args.row, columns=args.column).save(args.out)
-    print(args.out)
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    page(frames, fps=args.fps, jumps=args.jumps, rows=args.row, columns=args.column).save(out)
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(evidence_media.finish(main()))

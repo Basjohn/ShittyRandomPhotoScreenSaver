@@ -4,7 +4,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from tools import motion_look
+from tools import artifact_paths, evidence_media, motion_look
 
 
 def _film(count: int = 40, pop_at: int | None = None) -> np.ndarray:
@@ -49,8 +49,11 @@ def test_every_kind_of_film_gives_a_page(tmp_path, kind):
             for n, one in enumerate(pictures):
                 one.save(source / f"{n:03}.png")
     assert motion_look.frames_of(source).shape == film.shape
-    assert motion_look.main([str(source), "--out", str(tmp_path / "page.png"), "--crop", "0,10,160,80"]) == 0
-    assert Image.open(tmp_path / "page.png").width == motion_look.WIDTH
+    with artifact_paths.use_root(tmp_path / ".artifacts"):
+        out = artifact_paths.evidence_dir("visualizers/sphere", "motion", "made_up") / "page.png"
+        assert evidence_media.finish(motion_look.main([str(source), "--out", str(out), "--crop", "0,10,160,80"])) == 0
+        with Image.open(out) as page:
+            assert page.width == motion_look.WIDTH
 
 
 def test_one_frame_is_no_film():
