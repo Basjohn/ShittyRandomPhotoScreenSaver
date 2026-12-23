@@ -147,8 +147,10 @@ in the published ones: more of them cost the width at which the cards can be rea
   it runs only when it is pressed, and it is the one part that uses the network.
 - **System Stats shows a calm example**, not the load of the machine making the show. The time zone under the day is
   off: it says where the operator lives.
-- **No two slides tell the same.** Achievement Pulse shows another of the operator's games on every slide (one with a
-  cover and an unlocked achievement; where Steam's record lacks the achievements' names, their list stays away), the
+- **No two slides tell the same.** Achievement Pulse shows another of the operator's games on every slide: one with a
+  cover and an unlocked achievement, first those whose name fits the card's title and whose achievements' names are on
+  disk, so that there is something to list. Steam gives those names only while the card shows that game; where they are
+  missing the list stays away. The
   forgotten-games card draws again by its own rules, Friend Pulse shows other friends. They are real, with their
   avatars; those who are online come first, and someone Steam calls away or asleep at the machine counts as online.
 - **The data is real, from copies** (`tools/showcase_data.py`). Copied is only what its list names: feeds and their
@@ -163,6 +165,8 @@ in the published ones: more of them cost the width at which the cards can be rea
   by hues opposite each other; between greys hue hardly counts. A theme whose cards are much lighter or darker than
   those of the operator's starred themes loses points. Display-wide, a preset that draws a whole scene wins over bars or
   a figure, and the theme's card border must go with it: the toast's edge is all one sees of the theme there.
+- **At most two slides of one Visualizer mode**, cards and display-wide together, as long as another mode has a preset
+  left (`showcase_core.MODE_SLIDES`). By hand any mode can be chosen as often as one likes.
 - **The order:** the strongest slide opens, unless it has the fullest arrangement, and a display-wide one ends the show:
   the last is what one remembers. Every fourth slide is display-wide, and no two of one Visualizer or two display-wide
   ones stand side by side, nor two of one arrangement where that can be helped (one saved twice, like the operator's 1

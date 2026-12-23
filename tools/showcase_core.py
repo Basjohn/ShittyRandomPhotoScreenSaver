@@ -73,6 +73,8 @@ MODE_COST = {"spectrum": 0.35}
 CHANCE = 0.4
 #: An arrangement the subject's boxes refuse, and one over a wallpaper nobody has drawn boxes for (its room is a guess).
 REFUSED, UNSEEN = 9.0, 0.45
+#: Slides one show gives a Visualizer mode, cards and display-wide together, while another mode has a preset left.
+MODE_SLIDES = 2
 #: What a proposal pays for a wallpaper nobody has looked at: an address or a clock on a face may stand there, so it is only
 #: taken where every other one is refused (more than a wallpaper of the last shows costs).
 UNMARKED = 5.0
@@ -696,7 +698,7 @@ def propose(library: Library, layouts: Sequence[str], *, have: set[str], seed: i
     for layout in layouts:
         earlier = [*taken, *chosen]
         modes = [slide.mode for slide in earlier]
-        spread = np.array([-0.30 * modes.count(preset.mode)
+        spread = np.array([-0.30 * modes.count(preset.mode) - REFUSED * (modes.count(preset.mode) >= MODE_SLIDES)
                            - 1.0 * any((preset.mode, preset.variant) == (slide.mode, slide.preset) for slide in earlier)
                            - 0.12 * any((preset.mode, preset.variant) == (slide.mode, slide.preset) for slide in used)
                            for preset in presets])
@@ -1162,7 +1164,11 @@ def make_stills(library: Library, slides: Sequence[Slide], label: str, *, also: 
 def _run_arguments(plan_file: Path, data: Path, run: Path, seconds: float, wallpapers: Path) -> list[str]:
     settings = {"sources.folders": [str(wallpapers)], "sources.rss_feeds": [], "sources.wallpaper_pools.enabled": False,
                 "accessibility.pause.auto_enabled": False, "accessibility.pause.auto_idle_enabled": False,
-                "accessibility.pause.auto_display_enabled": False}
+                "accessibility.pause.auto_display_enabled": False,
+                # The first slide brings its own Visualizer. The profile's would only start for a second, and a window
+                # that ends while a heavy mode's shaders are still being made waits for them (Concrete Rain, cold: 19 s,
+                # longer than the app allows its reload, which then ends the run).
+                "widgets.spotify_visualizer.enabled": False}
     return ["--private-desktop", "--display", str(DISPLAY), "--entry", "dashboard", "--seconds", f"{seconds:g}",
             # Recorded music from the first moment on, so no sound device is ever opened; each slide then brings its own.
             "--clip", str(showcase_previews.recording_path()), "--profile", str(data), "--out", str(run),

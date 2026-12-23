@@ -403,3 +403,40 @@ def test_a_run_reaches_this_machine_only():
             attempt()
     assert Sockets.reached == [("127.0.0.1", 9), "localhost"]
     assert guard.attempts == {"93.184.216.34": 1, "8.8.8.8": 1, "example.invalid": 2}
+
+
+def test_an_achievement_card_gets_a_game_whose_name_it_can_show(appdata, tmp_path):
+    """A name that is cut off in the card's title comes last, whatever is known or unlocked of the game."""
+    steam = _steam(appdata)
+    long, short = "A Tale of Seven Lighthouses: Complete Edition", "Moth Season"
+    _write(steam / "achievement_pulse_owned_games.json", {"fetched_at": NOW - DAY, "payload": {"response": {"games": [
+        {"appid": app, "name": name, "playtime_forever": 90} for app, name in ((10, long), (11, short))]}}})
+    for name in ("recent_games", "history"):
+        _write(steam / f"achievement_pulse_{name}.json", {"fetched_at": NOW - DAY, "payload": {}})
+    for app, unlocked in ((10, 9), (11, 2)):
+        _write(steam / f"achievement_pulse_achievements_{app}.json", {"fetched_at": NOW - DAY, "payload": {"playerstats": {
+            "achievements": [{"apiname": f"a{row}", "achieved": int(row < unlocked), "unlocktime": int(NOW - 9 * DAY)}
+                             for row in range(10)]}}})
+        _cover(steam, app)
+    _write(steam / "achievement_pulse_schema_10.json", {"fetched_at": NOW, "payload": {}})
+    target, _report = _built(appdata, tmp_path)
+
+    names = [next(record["payload"]["response"]["games"][0]["name"] for path, record in files.items()
+                  if path.endswith("recent_games.json")) for files, _own in showcase_data.achievement_games(target, 2)]
+    assert names == [short, long]
+
+
+def test_the_invented_mail_is_shown_whole_at_the_cards_own_word_limits():
+    """The mail card shortens names and subjects by words (a setting); mail we make up need not end in dots."""
+    from core.settings.default_contract import require_canonical_default
+    from widgets.gmail_components import clean_sender_name, shorten_subject
+
+    mails = json.loads(showcase_data.AUTHORED.read_text(encoding="utf-8"))["mail"]
+    assert len({mail["subject"] for mail in mails}) == len(mails) >= 3 * len(showcase_data.MAIL_AGES_MIN)
+    for mail in mails:
+        name = mail["sender"].split(" <")[0]
+        assert len(name) <= 16 and len(mail["subject"]) <= 32, "longer than its column in the operator's narrowest card"
+        assert clean_sender_name(mail["sender"], enabled=True,
+                                 max_words=require_canonical_default("widgets.gmail.max_sender_words")) == name
+        assert shorten_subject(mail["subject"], max_words=require_canonical_default("widgets.gmail.max_subject_words")
+                               ) == mail["subject"]

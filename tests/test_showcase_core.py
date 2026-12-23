@@ -282,6 +282,27 @@ def test_bars_are_proposed_only_where_no_other_mode_has_the_colours(library):
         assert core.propose(library, ["1"], have=set(), history=[], seed=seed)[0].mode != "spectrum"
 
 
+def test_a_show_gives_no_mode_more_than_two_slides_while_another_has_one_left(library):
+    """Also where every wallpaper asks for that one mode's colours; with nothing else left it is used again."""
+    orange = library.presets["bubble", "p"]
+    for variant in "qrst":
+        library.presets["bubble", variant] = replace(orange, variant=variant)
+    library.wallpapers = {name: wall for name, wall in library.wallpapers.items() if name.startswith("orange")}
+    for seed in range(3):
+        modes = [slide.mode for slide in core.propose(library, ["1"] * 4, have=set(), history=[], seed=seed)]
+        assert modes.count("bubble") <= core.MODE_SLIDES, modes
+    for key in [key for key in library.presets if key[0] != "bubble"]:
+        del library.presets[key]
+    assert [slide.mode for slide in core.propose(library, ["1"] * 3, have=set(), history=[], seed=0)] == ["bubble"] * 3
+
+
+def test_a_show_does_not_start_the_profiles_own_visualizer(tmp_path):
+    """It would run for a second, and the first slide's reload waits for its shaders: Concrete Rain's, cold, outlast the
+    time the app allows a reload, and the whole run ends without a slide."""
+    arguments = core._run_arguments(tmp_path / "plan.json", tmp_path, tmp_path / "run", 60.0, tmp_path)
+    assert "--setting=widgets.spotify_visualizer.enabled=false" in arguments
+
+
 # -- the moment --------------------------------------------------------------------------------------------------------
 
 RATE = 1000
