@@ -16,13 +16,15 @@ namespace srpss_audio {
 
 // One wish of the user. The number only rises: a late or repeated command is recognised and refused.
 struct Command {
-    enum class Kind : uint8_t { Track, Play, Pause, Seek, Stop };
+    enum class Kind : uint8_t { Track, Play, Pause, Seek, Stop, Volume, Mute };
 
     uint64_t number = 0;
     Kind kind = Kind::Play;
     uint64_t track = 0; // Track: the number the host gave this playing of the file
     int64_t frame = 0;  // Track, Seek: where in it
     Opener opener;      // Track
+    double level = 1.0; // Volume: what every number is multiplied by, 0 to 1
+    bool on = false;    // Mute
 };
 
 // What must not be lost: every command's answer and every track's end. `serial` rises by one from result to result.
@@ -45,6 +47,9 @@ struct State {
     int64_t frames = -1; // its length, -1: unknown until its end
     bool open = false;   // the output is in use
     Format given;        // the output's format
+    double volume = 1.0; // these two outlive every track
+    bool muted = false;
+    bool pure = false;   // every number of the last sound was the file's own: nothing was added, changed or left out
     Clock clock;
     std::vector<Segment> segments;
     std::deque<Result> results; // the last 64
@@ -82,6 +87,7 @@ private:
     bool hush();
     Want wish() const;
     void openOutput();
+    std::unique_ptr<Voice> voice();
     void reap();
     void report(Result::Kind kind, uint64_t of, Reason reason = {});
     void publish();
@@ -93,10 +99,13 @@ private:
 
     // The control thread's own.
     std::shared_ptr<Deck> deck_;
-    Format format_, given_;
+    std::shared_ptr<const RateFilter> filter_; // the last one that was needed
+    Format format_, given_; // the stream the sound is mixed for, and what the output takes
     int64_t from_ = 0;
     uint64_t last_ = 0;
     uint32_t plan_ = 0, stream_ = 0;
+    double volume_ = 1.0;
+    bool muted_ = false;
     bool playing_ = false;   // the user's wish
     bool planDue_ = false;   // a new place has to go to the mixer
     bool begun_ = false;     // the deck has been in a plan before, so it no longer stands at its first frame

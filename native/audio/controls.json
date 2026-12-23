@@ -191,8 +191,8 @@
   {
     "name": "mixer: a refused take is made again",
     "file": "src/engine/mixer.cpp",
-    "code": "        if (!building_ && deck_) {",
-    "without": "        if (building_ && deck_) {",
+    "code": "        if (!building_ && voice_) {",
+    "without": "        if (building_ && voice_) {",
     "test": "a_pause_right_behind_a_seek_still_starts_there"
   },
   {
@@ -205,7 +205,7 @@
   {
     "name": "engine: another format gets another stream",
     "file": "src/engine/engine.cpp",
-    "code": "const bool renew = !sounding_ || deck_->format() != format_;",
+    "code": "const bool renew = !sounding_ || stream != format_;",
     "without": "const bool renew = !sounding_;",
     "test": "a_track_of_another_format_gets_a_new_stream_and_is_exact"
   },
@@ -880,5 +880,145 @@
     "code": "if (!lost && endsInHeader(at)) {",
     "without": "if (!lost && false && endsInHeader(at)) {",
     "test": "aac_cut_and_broken_files_harm_nobody"
+  },
+  {
+    "name": "resampler: nothing folds back",
+    "file": "src/sound/resampler.cpp",
+    "code": "const double middle = std::min(from, to) * (1.0 + kFlat) / 2.0 / from;",
+    "without": "const double middle = std::min(from, to) * (3.0 - kFlat) / 2.0 / from;",
+    "test": "a_tone_at_another_rate_is_the_same_tone"
+  },
+  {
+    "name": "resampler: the filter's delay is taken out",
+    "file": "src/sound/resampler.cpp",
+    "code": "append(nullptr, reach() - std::min(before, reach()));",
+    "without": "append(nullptr, reach() + 1 - std::min(before, reach()));",
+    "test": "a_tone_at_another_rate_is_the_same_tone"
+  },
+  {
+    "name": "resampler: rows that are shared are computed between",
+    "file": "src/sound/resampler.cpp",
+    "code": "const double x = place - before;",
+    "without": "const double x = 0.0 * (place - before);",
+    "test": "a_tone_at_another_rate_is_the_same_tone"
+  },
+  {
+    "name": "resampler: every row weighs the same",
+    "file": "src/sound/resampler.cpp",
+    "code": "weights[i] /= sum;",
+    "without": "weights[i] /= sum > 0.0 ? 1.0 : sum;",
+    "test": "another_rate_keeps_the_length_and_what_does_not_move"
+  },
+  {
+    "name": "resampler: the end of the sound is counted",
+    "file": "src/sound/resampler.cpp",
+    "code": "finished() ? end_ - behind : last",
+    "without": "finished() ? end_ - behind - 1 : last",
+    "test": "another_rate_keeps_the_length_and_what_does_not_move"
+  },
+  {
+    "name": "voice: the filter hears what lies before a jump",
+    "file": "src/engine/voice.cpp",
+    "code": "const int64_t before = resampler_ ? std::min(resampler_->reach(), frame) : 0;",
+    "without": "const int64_t before = 0 * frame;",
+    "test": "a_jump_in_a_song_of_another_rate_is_as_exact"
+  },
+  {
+    "name": "speakers: a sum never becomes too loud",
+    "file": "src/sound/speakers.cpp",
+    "code": "        value /= most;",
+    "without": "        value /= std::min(most, 1.0);",
+    "test": "every_arrangement_of_speakers_fits_every_other"
+  },
+  {
+    "name": "speakers: a channel that is left out is no copy",
+    "file": "src/sound/speakers.cpp",
+    "code": "moves_ = moves_ && sum > 0.0;",
+    "without": "moves_ = moves_ && sum >= 0.0;",
+    "test": "every_arrangement_of_speakers_fits_every_other"
+  },
+  {
+    "name": "volume: it moves without steps",
+    "file": "src/engine/render.cpp",
+    "code": "fade_.level(position + i) * level_.next(volume);",
+    "without": "fade_.level(position + i) * volume;",
+    "test": "moving_the_volume_adds_nothing_to_the_sound"
+  },
+  {
+    "name": "volume: it comes to rest exactly where it was set",
+    "file": "src/sound/volume.h",
+    "code": "            jump(wanted);",
+    "without": "            jump(third_);",
+    "test": "the_volume_is_followed_at_once_and_ends_exactly_where_it_was_set"
+  },
+  {
+    "name": "volume: what stands begins at the new one",
+    "file": "src/engine/render.cpp",
+    "code": "    if (standing_)\n        level_.jump(volume);",
+    "without": "    if (standing_ && count == 0)\n        level_.jump(volume);",
+    "test": "the_volume_is_followed_at_once_and_ends_exactly_where_it_was_set"
+  },
+  {
+    "name": "volume: what is no volume is refused",
+    "file": "src/engine/engine.cpp",
+    "code": "!(command.level >= 0.0 && command.level <= 1.0)",
+    "without": "command.level > 1e9",
+    "test": "the_volume_is_followed_at_once_and_ends_exactly_where_it_was_set"
+  },
+  {
+    "name": "mute: nothing is heard",
+    "file": "src/engine/engine.cpp",
+    "code": "render_.volume(muted_ ? 0.0 : volume_);",
+    "without": "render_.volume(volume_);",
+    "test": "muted_whole_numbers_are_digital_silence"
+  },
+  {
+    "name": "dither: rounding is dithered",
+    "file": "src/sound/dither.h",
+    "code": "/ 4294967296.0;",
+    "without": "/ 4294967296.0 * 0.0;",
+    "test": "what_is_rounded_is_dithered"
+  },
+  {
+    "name": "dither: what fits is left alone",
+    "file": "src/engine/render.cpp",
+    "code": "dithered_[done + size_t(i)] = !holds(depth[i]);",
+    "without": "dithered_[done + size_t(i)] = depth[i] > 0;",
+    "test": "played_untouched_every_number_comes_out_as_it_went_in"
+  },
+  {
+    "name": "dither: a fade computes",
+    "file": "src/engine/mixer.cpp",
+    "code": "std::fill_n(depth, altered, kAltered);",
+    "without": "std::fill_n(depth, altered, voice_->depth());",
+    "test": "only_what_does_not_fit_is_dithered"
+  },
+  {
+    "name": "dither: behind a fade nothing is computed any more",
+    "file": "src/engine/mixer.cpp",
+    "code": "std::fill_n(depth + altered, count - altered, voice_->depth());",
+    "without": "std::fill_n(depth + altered, count - altered, kAltered);",
+    "test": "only_what_does_not_fit_is_dithered"
+  },
+  {
+    "name": "deck: a float that is no number is silence",
+    "file": "src/engine/deck.cpp",
+    "code": "<= kMostLevel ? double(samples[i]) : 0.0;",
+    "without": "<= kMostLevel ? double(samples[i]) : double(samples[i]);",
+    "test": "floats_that_are_no_numbers_are_silence"
+  },
+  {
+    "name": "engine: the output says what its stream is",
+    "file": "src/engine/engine.cpp",
+    "code": "const Format stream = output_.likely(deck_->format());",
+    "without": "const Format stream = deck_->format();",
+    "test": "a_running_stream_takes_songs_of_every_rate_and_number_of_channels"
+  },
+  {
+    "name": "engine: no place lies behind a song's end",
+    "file": "src/engine/engine.cpp",
+    "code": "found.frame = std::min(found.frame, frames);",
+    "without": "found.frame = std::max(found.frame, int64_t(0));",
+    "test": "a_running_stream_takes_songs_of_every_rate_and_number_of_channels"
   }
 ]

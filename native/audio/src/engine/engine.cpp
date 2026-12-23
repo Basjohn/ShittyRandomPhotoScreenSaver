@@ -10,15 +10,16 @@ constexpr size_t kResults = 64;
 
 Segment State::where(int64_t sound) const
 {
-    Segment found { sound, track, 0, false };
+    Segment found { sound, track, 0, 0 };
     for (const Segment &segment : segments) {
         if (segment.sound > sound)
             break;
         found = segment;
-        found.sound = sound;
-        if (segment.moving)
-            found.frame += sound - segment.sound;
     }
+    found.frame = found.at(sound, clock.rate);
+    found.sound = sound;
+    if (found.track == track && frames >= 0)
+        found.frame = std::min(found.frame, frames); // at another rate the last frame lasts a little longer
     return found;
 }
 
@@ -60,6 +61,7 @@ State Engine::state()
     state.stalls = mixer_.stalls();
     state.stalled = mixer_.stalled();
     state.late = render_.late();
+    state.pure = render_.pure();
     state.refused = mixer_.refused();
     state.breaches = watch::breaches.load();
     state.wakes = bell_.wakes() + mixerBell_.wakes() + render_.wakes();
@@ -124,7 +126,17 @@ void Engine::carryOut(Command &command)
         return;
     }
     last_ = command.number;
-    if (command.kind == Kind::Track && command.opener) {
+    if (command.kind == Kind::Volume || command.kind == Kind::Mute) {
+        if (command.kind == Kind::Volume && !(command.level >= 0.0 && command.level <= 1.0)) {
+            report(Result::Kind::Refused, command.number, unsupported("A volume lies between 0 and 1."));
+            return;
+        }
+        if (command.kind == Kind::Mute)
+            muted_ = command.on;
+        else
+            volume_ = command.level;
+        render_.volume(muted_ ? 0.0 : volume_);
+    } else if (command.kind == Kind::Track && command.opener) {
         deck_ = std::make_shared<Deck>(std::move(command.opener), command.track, mixerBell_, bell_);
         from_ = command.frame;
         planDue_ = true;
@@ -162,12 +174,21 @@ bool Engine::hush()
     return true;
 }
 
+// The track in the stream's rate and for its speakers.
+std::unique_ptr<Voice> Engine::voice()
+{
+    const uint32_t rate = deck_->format().rate;
+    if (rate != format_.rate && !(filter_ && filter_->from == rate && filter_->to == format_.rate))
+        filter_ = std::make_shared<const RateFilter>(rate, format_.rate);
+    return std::make_unique<Voice>(deck_, format_, rate != format_.rate ? filter_ : nullptr);
+}
+
 void Engine::openOutput()
 {
     Reason reason = output_.open(format_, given_);
     if (!reason.failed() && (given_.rate != format_.rate || given_.channels != format_.channels)) {
         output_.close();
-        reason = unsupported("The output does not take this track's rate or number of channels.");
+        reason = unsupported("The output takes another rate or number of channels than it had said.");
     }
     if (reason.failed()) {
         playing_ = false;
@@ -209,22 +230,23 @@ void Engine::reconcile()
     if (!deck_) {
         if (sounding_ && hush()) {
             render_.clear();
-            mixer_.plan({ nullptr, 0, false, true });
+            mixer_.plan({ nullptr, 0, false, true, {} });
             sounding_ = false;
         }
         return;
     }
     if (planDue_) {
-        const bool renew = !sounding_ || deck_->format() != format_;
+        const Format stream = output_.likely(deck_->format());
+        const bool renew = !sounding_ || stream != format_;
         if (renew) {
             if (!hush())
                 return;
             render_.clear();
-            format_ = deck_->format();
+            format_ = stream;
         }
         const int64_t frames = deck_->frames();
         const int64_t from = std::clamp<int64_t>(from_, 0, frames < 0 ? kNever : frames);
-        plan_ = mixer_.plan({ deck_, from, begun_ || from != 0, renew });
+        plan_ = mixer_.plan({ voice(), from, begun_ || from != 0, renew, format_ });
         sounding_ = begun_ = true;
         planDue_ = atEnd_ = false;
     }
@@ -287,6 +309,8 @@ void Engine::publish()
     state_.frames = frames;
     state_.open = open_;
     state_.given = given_;
+    state_.volume = volume_;
+    state_.muted = muted_;
 }
 
 } // namespace srpss_audio

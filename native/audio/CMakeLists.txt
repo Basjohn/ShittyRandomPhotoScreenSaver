@@ -3,7 +3,7 @@
 # with its tests, which run the very same object files.
 # Design: Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md.
 cmake_minimum_required(VERSION 3.26)
-project(srpss_audio_core VERSION 0.2.0 LANGUAGES C CXX)
+project(srpss_audio_core VERSION 0.3.0 LANGUAGES C CXX)
 
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
     message(FATAL_ERROR "The audio core is built for x86-64 only")
@@ -78,7 +78,10 @@ add_library(srpss_audio OBJECT
     src/engine/memory_output.cpp
     src/engine/mixer.cpp
     src/engine/render.cpp
+    src/engine/voice.cpp
     src/io/file_reader.cpp
+    src/sound/resampler.cpp
+    src/sound/speakers.cpp
     src/track.cpp)
 target_compile_options(srpss_audio PRIVATE ${_options})
 target_link_libraries(srpss_audio PUBLIC flac minimp3 opus vorbis wavpack)
@@ -133,6 +136,7 @@ add_executable(srpss_audio_tests
     tests/mp3_test.cpp
     tests/opus_test.cpp
     tests/pcm_test.cpp
+    tests/sound_test.cpp
     tests/unpack.cpp
     tests/vorbis_test.cpp
     tests/wavpack_test.cpp)

@@ -8,7 +8,7 @@ namespace srpss_audio {
 namespace {
 
 constexpr int64_t kAheadMs = 500; // how far the finished sound reaches
-constexpr int64_t kFirstMs = 100; // of a track must be unpacked before it is started
+constexpr int64_t kFirstMs = 100; // of a track must be there before it is started
 constexpr int64_t kLeadMs = 30;   // from now to the start of a new take. Doubled each time that was too short
 constexpr int64_t kMostLeadMs = 240;
 constexpr int64_t kFadeMs = 30;   // from an old take to a new one
@@ -58,10 +58,11 @@ void Mixer::run()
         settleFates();
         if (building_)
             build();
+        const int64_t until = render_.position() + capacity_;
         if (Lane *lane = next_ ? next_ : live_)
-            fill(*lane);
+            fill(*lane, until);
         if (next_ && live_ && live_ != next_)
-            fill(*live_); // it is heard until the other one begins
+            fill(*live_, until); // it is heard until the other one begins
     }
 }
 
@@ -80,18 +81,18 @@ void Mixer::takePlan()
         render_.offer(nullptr);
         live_ = next_ = nullptr;
         lanes_.clear();
-        if (newest.deck) {
-            format_ = newest.deck->format();
+        if (newest.voice) {
+            format_ = newest.stream;
             capacity_ = frames(kAheadMs);
             scratch_.assign(size_t(kStep) * format_.channels, 0.0);
         }
         std::lock_guard lock(mutex_);
         segments_.clear();
     }
-    deck_ = std::move(newest.deck);
+    voice_ = std::move(newest.voice);
     lead_ = frames(kLeadMs);
     start_ = newest.frame;
-    if (deck_) {
+    if (voice_) {
         go(start_, newest.seek);
     } else {
         building_ = false;
@@ -100,13 +101,11 @@ void Mixer::takePlan()
     control_.ring(); // the deck of the plan before is not needed any more
 }
 
-// From here on the deck's frames are for a take that is still to be built.
+// From here on the voice's frames are for a take that is still to be built.
 void Mixer::go(int64_t frame, bool seek)
 {
     ++turn_;
-    if (seek)
-        deck_->seek(frame);
-    frame_ = frame;
+    voice_->begin(frame, seek);
     building_ = true;
 }
 
@@ -122,7 +121,7 @@ void Mixer::settleFates()
         next_ = nullptr;
         refused_.fetch_add(1);
         ready_.store(0);
-        if (!building_ && deck_) {
+        if (!building_ && voice_) {
             lead_ = std::min(lead_ * 2, frames(kMostLeadMs));
             go(start_, true);
         }
@@ -136,7 +135,7 @@ void Mixer::settleFates()
 void Mixer::build()
 {
     bool all = false;
-    if (deck_->waiting(all) < frames(kFirstMs) && !all)
+    if (voice_->waiting(all) < frames(kFirstMs) && !all)
         return;
     const bool alone = !live_ || render_.still(); // nothing is heard now, so there is nothing to fade over from
     const int64_t begins = render_.position() + (alone ? 0 : lead_), fade = alone ? 0 : frames(kFadeMs);
@@ -149,6 +148,7 @@ void Mixer::build()
         const double level = 1.0 - double(i) / double(fade);
         for (uint32_t c = 0; c < format_.channels; ++c)
             to[c] = from ? from[c] * level : 0.0;
+        *lane->take.depth(begins + i) = from ? kAltered : kSilence;
     }
     if (fresh) {
         lane->mixed = begins + fade; // the old sound first goes, then the track starts as it was made
@@ -161,10 +161,10 @@ void Mixer::build()
         for (const Segment &segment : live_->segments)
             if (segment.sound < lane->mixed)
                 lane->segments.push_back(segment);
-    mark(*lane, deck_->id(), start_, true);
+    mark(*lane, voice_->track(), start_, voice_->rate());
     lane->turn = turn_;
 
-    fill(*lane);
+    fill(*lane, lane->mixed + frames(kFirstMs)); // the rest when it is on its way: it must not come too late
     next_ = lane.get();
     lanes_.push_back(std::move(lane));
     if (Take *unseen = render_.offer(&next_->take))
@@ -174,28 +174,26 @@ void Mixer::build()
     control_.ring();
 }
 
-// Brings a take up to half a second ahead, or as far as its track's frames go.
-void Mixer::fill(Lane &lane)
+// Brings a take up to frame `until`, or as far as its track's frames go.
+void Mixer::fill(Lane &lane, int64_t until)
 {
     if (lane.done)
         return;
     const int64_t now = render_.position();
     const bool fed = lane.turn == turn_;
     bool all = false;
-    int64_t waiting = fed ? deck_->waiting(all) : 0;
+    int64_t waiting = fed ? voice_->waiting(all) : 0;
 
     if (lane.stalled && waiting > 0 && (all || waiting >= frames(kFirstMs))) {
         lane.stalled = false;
         lane.riseAt = lane.mixed;
         lane.riseFrames = frames(kEdgeMs);
-        mark(lane, deck_->id(), frame_, true);
+        mark(lane, voice_->track(), voice_->place(), voice_->rate());
     }
-    while (!lane.stalled && waiting > 0 && lane.mixed < now + capacity_) {
-        const int64_t wanted = std::min({ now + capacity_ - lane.mixed, lane.take.run(lane.mixed), kStep });
-        const int64_t got = deck_->mix(scratch_.data(), wanted);
-        write(lane, got);
-        frame_ += got;
-        waiting = deck_->waiting(all);
+    while (!lane.stalled && waiting > 0 && lane.mixed < until) {
+        const int64_t wanted = std::min({ until - lane.mixed, lane.take.run(lane.mixed), kStep });
+        write(lane, voice_->mix(scratch_.data(), wanted));
+        waiting = voice_->waiting(all);
     }
     if (fed && all && waiting == 0) {
         lane.done = true;
@@ -211,7 +209,7 @@ void Mixer::fill(Lane &lane)
         lane.stalled = true;
         stalls_.fetch_add(1);
         const Segment last = lane.segments.back();
-        mark(lane, last.track, last.frame + (last.moving ? lane.mixed - last.sound : 0), false);
+        mark(lane, last.track, fed ? voice_->place() : last.at(lane.mixed, format_.rate), 0);
     }
     if (lane.stalled && lane.mixed < due)
         silence(lane, due);
@@ -223,24 +221,28 @@ void Mixer::write(Lane &lane, int64_t count)
     const uint32_t channels = format_.channels;
     const double *from = scratch_.data();
     double *to = lane.take.at(lane.mixed);
-    if (lane.mixed >= std::max(lane.blendUntil, lane.riseAt + lane.riseFrames)) {
-        std::memcpy(to, from, size_t(count) * channels * sizeof(double));
-    } else {
-        for (int64_t frame = lane.mixed; frame < lane.mixed + count; ++frame) {
-            const int64_t risen = frame - lane.riseAt;
-            const double level = risen < lane.riseFrames ? double(risen) / double(lane.riseFrames) : 1.0;
-            for (uint32_t c = 0; c < channels; ++c, ++to)
-                *to = *from++ * level + (frame < lane.blendUntil ? *to : 0.0);
-        }
+    uint8_t *depth = lane.take.depth(lane.mixed);
+    const int64_t faded = std::max(lane.blendUntil, lane.riseAt + lane.riseFrames);
+    const int64_t altered = std::clamp<int64_t>(faded - lane.mixed, 0, count);
+    for (int64_t frame = lane.mixed; frame < lane.mixed + altered; ++frame) {
+        const int64_t risen = frame - lane.riseAt;
+        const double level = risen < lane.riseFrames ? double(risen) / double(lane.riseFrames) : 1.0;
+        for (uint32_t c = 0; c < channels; ++c, ++to)
+            *to = *from++ * level + (frame < lane.blendUntil ? *to : 0.0);
     }
+    std::memcpy(to, from, size_t(count - altered) * channels * sizeof(double));
+    std::fill_n(depth, altered, kAltered);
+    std::fill_n(depth + altered, count - altered, voice_->depth());
     lane.mixed += count;
 }
 
 void Mixer::silence(Lane &lane, int64_t until)
 {
     stalled_.fetch_add(uint64_t(until - lane.mixed));
-    for (; lane.mixed < until; ++lane.mixed)
+    for (; lane.mixed < until; ++lane.mixed) {
         std::fill_n(lane.take.at(lane.mixed), format_.channels, 0.0);
+        *lane.take.depth(lane.mixed) = kSilence;
+    }
 }
 
 // What was held back fades to nothing.
@@ -251,13 +253,14 @@ void Mixer::fadeOut(Lane &lane)
         double *samples = lane.take.at(first + i);
         for (uint32_t c = 0; c < format_.channels; ++c)
             samples[c] *= 1.0 - double(i + 1) / double(length);
+        *lane.take.depth(first + i) = kAltered;
     }
 }
 
 // What is heard from the lane's next frame on.
-void Mixer::mark(Lane &lane, uint64_t track, int64_t frame, bool moving)
+void Mixer::mark(Lane &lane, uint64_t track, int64_t frame, uint32_t rate)
 {
-    lane.segments.push_back({ lane.mixed, track, frame, moving });
+    lane.segments.push_back({ lane.mixed, track, frame, rate });
     // Segments nobody can hear any more are dropped, two seconds late for outputs that are slow.
     const int64_t past = render_.position() - 2 * int64_t(format_.rate);
     while (lane.segments.size() > 1 && lane.segments[1].sound < past)

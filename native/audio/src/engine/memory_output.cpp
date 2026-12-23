@@ -9,7 +9,7 @@ Reason MemoryOutput::open(const Format &wish, Format &given)
     std::lock_guard lock(mutex_);
     begun_ = time();
     passed_ = 0;
-    format_ = given = wish;
+    format_ = given = likely(wish);
     ++opened_;
     return {};
 }

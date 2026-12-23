@@ -5,6 +5,8 @@
 #include <vector>
 
 #include "../base/format.h"
+#include "../sound/dither.h"
+#include "../sound/volume.h"
 #include "bell.h"
 #include "output.h"
 #include "take.h"
@@ -49,8 +51,9 @@ struct Clock {
 
 enum class Want : uint8_t { Stand, Play, Halt };
 
-// The thread that feeds the output. It takes finished frames, fades around play and pause, and writes the clock. It never
-// takes memory or a lock, reads no file and waits for nothing but its output: everything it shares is an atomic.
+// The thread that feeds the output. It takes finished frames, fades around play and pause, follows the volume, brings the
+// numbers to the output's depth and writes the clock. It never takes memory or a lock, reads no file and waits for nothing
+// but its output: everything it shares is an atomic.
 class Render {
 public:
     Render(Output &output, Bell &mixer, Bell &control);
@@ -62,6 +65,7 @@ public:
     void clear(); // forgets every take and counts from 0 again
     void start(const Format &given, uint32_t stream);
     void want(Want wish); // Halt: fade out, then park
+    void volume(double level) { volume_.store(level); } // 1 is full. The next period begins to follow it
     bool idle() const { return idle_.load(); } // it has stood for three seconds
     uint32_t over() const { return over_.load(); } // the plan whose take was heard to its end
 
@@ -72,6 +76,7 @@ public:
 
     Clock clock() const { return clock_.read(); }
     uint64_t late() const { return late_.load(); } // frames of silence because the mixer was too late
+    bool pure() const { return pure_.load(); } // every number of the last sound was the file's own
 
     bool quiet() const
     {
@@ -95,6 +100,7 @@ private:
     int64_t silentFrom() const { return fade_.to == 0.0 ? fade_.begins + fade_.frames : kNever; }
     int64_t stop(const Take *take) const { return std::min(silentFrom(), take ? take->ends.load() : 0); }
     void convert(uint32_t frames);
+    bool holds(uint8_t depth) const;
 
     Output &output_;
     Bell &mixer_;
@@ -104,7 +110,10 @@ private:
     // The render thread's own. While it is parked, the control thread's.
     Format format_;
     std::vector<double> work_;
+    std::vector<uint8_t> dithered_; // for every frame in it: its numbers lie between two of the output's
     std::vector<uint8_t> bytes_;
+    Volume level_;
+    Dither dither_;
     Take *playing_ = nullptr, *coming_ = nullptr;
     Fade fade_;
     uint32_t stream_ = 0;
@@ -114,9 +123,10 @@ private:
     std::atomic<Take *> offered_ { nullptr };
     std::atomic<int64_t> position_ { 0 };
     std::atomic<Want> want_ { Want::Stand };
+    std::atomic<double> volume_ { 1.0 };
     std::atomic<uint32_t> asked_ { 0 }, answered_ { 0 }, over_ { 0 };
     std::atomic<uint64_t> late_ { 0 }, periods_ { 0 };
-    std::atomic<bool> streaming_ { false }, still_ { true }, idle_ { false }, quit_ { false };
+    std::atomic<bool> streaming_ { false }, still_ { true }, idle_ { false }, pure_ { false }, quit_ { false };
     Latest<Clock> clock_;
 
     std::thread thread_;

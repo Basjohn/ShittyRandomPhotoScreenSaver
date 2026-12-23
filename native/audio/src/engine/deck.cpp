@@ -1,6 +1,7 @@
 #include "deck.h"
 
 #include <algorithm>
+#include <cmath>
 #include <exception>
 
 namespace srpss_audio {
@@ -11,12 +12,23 @@ constexpr size_t kStep = 4096; // frames unpacked at once
 constexpr size_t kSeconds = 4;
 constexpr size_t kMostBytes = 64 * 1024 * 1024; // so that a file with 32 channels at 768 kHz is only held for less long
 
+constexpr double kMostLevel = 1e6; // full scale is 1. What is beyond this, or no number at all, is no sound
+
 template <typename T>
 void widen(const uint8_t *from, double *to, size_t count, double scale)
 {
     const T *samples = reinterpret_cast<const T *>(from);
     for (size_t i = 0; i < count; ++i)
         to[i] = double(samples[i]) * scale;
+}
+
+// Floats can hold anything. One "not a number" would silence every filter behind it for good.
+template <typename T>
+void widenFloats(const uint8_t *from, double *to, size_t count)
+{
+    const T *samples = reinterpret_cast<const T *>(from);
+    for (size_t i = 0; i < count; ++i)
+        to[i] = std::abs(double(samples[i])) <= kMostLevel ? double(samples[i]) : 0.0;
 }
 
 Reason noMemory() { return { Fault::CannotRead, "There is not enough memory for this file." }; }
@@ -106,8 +118,8 @@ int64_t Deck::mix(double *to, int64_t wanted)
     switch (format_.type) {
     case SampleType::S16: widen<int16_t>(bytes, to, count, 1.0 / 32768.0); break;
     case SampleType::S32: widen<int32_t>(bytes, to, count, 1.0 / 2147483648.0); break;
-    case SampleType::F32: widen<float>(bytes, to, count, 1.0); break;
-    case SampleType::F64: widen<double>(bytes, to, count, 1.0); break;
+    case SampleType::F32: widenFloats<float>(bytes, to, count); break;
+    case SampleType::F64: widenFloats<double>(bytes, to, count); break;
     }
     {
         std::lock_guard lock(mutex_);

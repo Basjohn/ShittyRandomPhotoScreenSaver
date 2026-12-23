@@ -43,9 +43,11 @@ void Render::start(const Format &given, uint32_t stream)
     format_ = given;
     stream_ = stream;
     work_.assign(size_t(kMost) * given.channels, 0.0);
+    dithered_.assign(kMost, 0);
     bytes_.assign(size_t(kMost) * given.frameBytes(), 0);
     delivered_ = stood_ = 0;
     standing_ = true;
+    level_.rate(given.rate);
     idle_.store(false);
     asked_.fetch_add(1);
     streaming_.store(true);
@@ -135,8 +137,11 @@ void Render::period()
     claim(position);
     aim(want_.load() == Want::Play ? 1.0 : 0.0, position);
 
+    const double volume = volume_.load();
+    if (standing_)
+        level_.jump(volume); // nobody hears it
     uint32_t done = 0;
-    bool late = false;
+    bool late = false, pure = true;
     while (done < count) {
         if (coming_ && coming_->begins == position && !(coming_->after && position >= silentFrom())) {
             begin(coming_, position);
@@ -161,16 +166,22 @@ void Render::period()
         if (coming_)
             n = std::min(n, coming_->begins - position);
         const double *from = playing_->at(position);
+        const uint8_t *depth = playing_->depth(position);
         double *to = work_.data() + size_t(done) * format_.channels;
-        if (position >= fade_.begins + fade_.frames && fade_.to == 1.0) {
+        const bool untouched = position >= fade_.begins + fade_.frames && fade_.to == 1.0 && volume == 1.0 && level_.rests(1.0);
+        if (untouched) {
             std::memcpy(to, from, size_t(n) * format_.channels * sizeof(double));
+            for (int64_t i = 0; i < n; ++i)
+                dithered_[done + size_t(i)] = !holds(depth[i]);
         } else {
             for (int64_t i = 0; i < n; ++i) {
-                const double level = fade_.level(position + i);
+                const double level = fade_.level(position + i) * level_.next(volume);
                 for (uint32_t c = 0; c < format_.channels; ++c)
                     *to++ = *from++ * level;
+                dithered_[done + size_t(i)] = level != 0.0 && (level != 1.0 || !holds(depth[i]));
             }
         }
+        pure = pure && untouched && std::none_of(&dithered_[done], &dithered_[done] + n, [](uint8_t is) { return is != 0; });
         position += n;
         done += uint32_t(n);
         standing_ = false;
@@ -178,7 +189,10 @@ void Render::period()
     standing_ = done < count && !late;
     std::fill(work_.begin() + ptrdiff_t(size_t(done) * format_.channels),
               work_.begin() + ptrdiff_t(size_t(count) * format_.channels), 0.0);
+    std::fill(dithered_.begin() + ptrdiff_t(done), dithered_.begin() + ptrdiff_t(count), uint8_t(0));
     convert(count);
+    if (done > 0)
+        pure_.store(pure);
 
     clock_.write({ stream_, format_.rate, first, output_.heardAt(delivered_), stop(coming_ ? coming_ : playing_), fade_ });
     delivered_ += count;
@@ -197,7 +211,21 @@ void Render::period()
     output_.give(bytes_.data(), count); // the last thing: whoever waited for these frames finds everything above done
 }
 
-// From the mixer's numbers to the output's. A number that came from a file of this depth goes back to exactly itself.
+// Whether the output can hold a frame's numbers as they are.
+bool Render::holds(uint8_t depth) const
+{
+    switch (format_.type) {
+    case SampleType::S16:
+    case SampleType::S32: return depth <= format_.bits;
+    case SampleType::F32: return depth <= 25 || depth == kSingle;
+    case SampleType::F64: break;
+    }
+    return depth != kAltered;
+}
+
+// From the mixer's numbers to the output's. A number that came from a file of this depth goes back to exactly itself. One
+// that lies between two steps is rounded with dither, here and nowhere before. A 32 bit float rounds 150 dB below the
+// sound itself, however quiet that is: it needs none.
 void Render::convert(uint32_t frames)
 {
     const size_t count = size_t(frames) * format_.channels;
@@ -211,17 +239,18 @@ void Render::convert(uint32_t frames)
     } else {
         const uint32_t stored = sampleBytes(format_.type) * 8, unused = stored - format_.bits;
         const double scale = std::ldexp(1.0, int(format_.bits) - 1);
-        const auto whole = [scale, unused](double sample) {
-            return int32_t(uint32_t(int32_t(std::nearbyint(std::clamp(sample * scale, -scale, scale - 1.0)))) << unused);
+        const auto whole = [&](size_t i) {
+            const double sample = from[i] * scale + (dithered_[i / format_.channels] ? dither_.next() : 0.0);
+            return int32_t(uint32_t(int32_t(std::nearbyint(std::clamp(sample, -scale, scale - 1.0)))) << unused);
         };
         if (format_.type == SampleType::S16) {
             auto *to = reinterpret_cast<int16_t *>(bytes_.data());
             for (size_t i = 0; i < count; ++i)
-                to[i] = int16_t(whole(from[i]));
+                to[i] = int16_t(whole(i));
         } else {
             auto *to = reinterpret_cast<int32_t *>(bytes_.data());
             for (size_t i = 0; i < count; ++i)
-                to[i] = whole(from[i]);
+                to[i] = whole(i);
         }
     }
 }

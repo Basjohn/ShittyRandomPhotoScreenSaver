@@ -15,6 +15,8 @@ namespace srpss_audio {
 class Output {
 public:
     virtual ~Output() = default;
+    // What a stream for sound like this would most likely be. Opens nothing: the last word is open()'s.
+    virtual Format likely(const Format &wish) = 0;
     // Begins a new stream at frame 0. `given` is what the output really takes.
     virtual Reason open(const Format &wish, Format &given) = 0;
     virtual void start() = 0;
@@ -32,6 +34,10 @@ public:
 // still until the test moves it.
 class MemoryOutput final : public Output {
 public:
+    // With a format it is like a shared device, whose stream is the same for every track. Without one it takes them all.
+    explicit MemoryOutput(const Format &fixed = {}) : fixed_(fixed) { }
+
+    Format likely(const Format &wish) override { return fixed_.rate ? fixed_ : wish; }
     Reason open(const Format &wish, Format &given) override;
     void start() override;
     void stop() override;
@@ -55,6 +61,7 @@ public:
 private:
     int64_t time() const;
 
+    const Format fixed_;
     std::mutex mutex_; // its own, not the core's counted one: waiting for the output is the render thread's one wait
     std::condition_variable wanted_, given_;
     std::vector<uint8_t> bytes_;
