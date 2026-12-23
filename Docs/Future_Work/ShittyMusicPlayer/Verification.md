@@ -276,6 +276,9 @@ exploratory manual tests.
 
 ### Explicit non-goals
 
+No test on an AMD or Intel graphics card: there is none here (operator, 23 Dec: "that's just impossible, shouldn't be in
+the plans"). What can be shown on this PC's card stands for them.
+
 No podcasts or radio before their own step (second last), no auto-lyrics scraping, no mandatory online artwork, no
 built-in account sync, no Spotify/music streaming decoder, no global audio player autostart in Standard SRPSS, no
 duplicate visualizer implementation, no forced media-provider takeover when SMP plays, no general-purpose compositor

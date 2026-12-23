@@ -118,10 +118,9 @@ in the [Watchlist](Watchlist.md).
       (`raw_audio_scale.ANALYSIS_SAMPLE_RATE`). A cure changes reactivity, so nothing is touched without the operator.
       Owner: the lead, with SMP step 4, which measures it ([what was
       found](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#5-the-ring-for-the-visualizers)).
-- [ ] **No AMD or Intel card has run the background compiles (23 Dec).** ABI 88 compiles there on the card's separate
-      compute or transfer queues, seen only with this PC's card shown as such a one (`job_service_check.py --rounds
-      one_queue`, a live first start). A chip with one queue in all (some old Intel ones) still compiles in the frame.
-      Owner: the lead, with [shaders that prepare themselves](QoL.md), whose separate process covers those chips too.
+- [ ] **A graphics chip with one queue in all still compiles in the frame (23 Dec).** ABI 88 needs a second queue for
+      its background compiles; some old integrated chips have none. Owner: the lead, with [shaders that prepare
+      themselves](QoL.md), whose separate process covers those chips too.
 - [ ] **Qt Quick's own shader file is still written whole at each close (23 Dec).** `qqpc_vulkan`, capped at 64 MB since
       ABI 88; the core's own files are written only when something new was compiled. Owner: with [shaders that prepare
       themselves](QoL.md).
