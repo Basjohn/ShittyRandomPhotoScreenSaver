@@ -225,7 +225,7 @@ def test_every_slide_has_a_box_of_mail_and_followed_games_of_its_own(appdata, tm
 
     steam = next((appdata / "SRPSS/steam/cache").glob("profile_*"))
     story = {"title": "A patch is out", "published_at": NOW - 40 * DAY, "preview": '[img src=" "] Hello [miners], [B]dig[/B]!'}
-    named, bare, unnamed = range(10, 16), 30, 40
+    named, bare, unnamed = range(10, 17), 30, 40
     games = {str(app): {"name": f"Game {app}"} for app in (*named, bare)}
     for app in (*named, unnamed):
         name = hashlib.sha256(steam_app_artwork_url(app, "wide").encode()).hexdigest()[:24]
@@ -237,17 +237,112 @@ def test_every_slide_has_a_box_of_mail_and_followed_games_of_its_own(appdata, tm
         for app in (*named, bare, unnamed)}}})
     target, _report = _built(appdata, tmp_path)
 
-    dealt = showcase_data.followed_news(target, 3, NOW, fit=lambda title: title != "OFFER")
+    dealt = showcase_data.followed_news(target, [4, 0, 2, 4, 2, 4], NOW, fit=lambda title: title != "OFFER")
 
-    slides = [[row["appid"] for row in record["payload"]["stories"]] for _path, record in dealt]
-    assert sorted(app for slide in slides for app in slide) == list(named)
-    rows = [row for _path, record in dealt for row in record["payload"]["stories"]]
-    assert {row["preview"] for row in rows} == {"Hello [miners], dig !"}
+    assert dealt[1] is None                                  # that slide has no such card
+    slides = [[row["appid"] for row in record["payload"]["stories"]] if record else [] for _path, record in (
+        row or ("", None) for row in dealt)]
+    assert [len(slide) for slide in slides] == [4, 0, 2, 4, 2, 4]               # full, though there are only seven games
+    assert all(len(slide) == len(set(slide)) and set(slide) <= set(named) for slide in slides)
+    assert len(set(slides[0]) | set(slides[2])) == 6 and not set(slides[2]) & set(slides[3])
+    rows = [row for row in dealt if row for row in row[1]["payload"]["stories"]]
     assert all(row["title"] != "OFFER" and 3600 < NOW - row["published_at"] < 10 * DAY for row in rows)
     assert (target / "SRPSS" / dealt[0][0]).is_file()
 
     boxes = [{mail["subject"] for mail in showcase_data.invented_mail(NOW, part)} for part in range(4)]
     assert not any(one & other for number, one in enumerate(boxes) for other in boxes[number + 1:])
+
+
+def test_a_row_comes_again_two_slides_on_and_the_last_slide_stands_beside_the_first():
+    turns = showcase_data.Turns(6)
+    turns.take("ab", 0)
+    assert [turns.free("abc", slide) for slide in (0, 1, 2, 5)] == [
+        (["c"], []), (["c"], ["a", "b"]), (["c", "a", "b"], []), (["c"], ["a", "b"])]
+    turns.take("a", 3)
+    assert turns.free("ab", 2) == (["b"], ["a"]) and [turns.times(row) for row in "abc"] == [2, 1, 0]
+
+
+@pytest.fixture(params=["list", "grid"])
+def cards(qt_app, request):
+    """The app's real feed, Reddit and followed-games cards in one scene without a window: 9 headlines, 24 posts, 8 games."""
+    from PySide6.QtCore import QUrl
+    from PySide6.QtQml import QQmlComponent, QQmlEngine
+    from PySide6.QtQuick import QQuickItem
+
+    from core.feeds.models import FeedDocument, FeedItem
+    from rendering.quick.widgets.games_you_follow import GamesYouFollowPresentationModel
+    from tests import test_qtquick_feed_component_load as feeds
+    from tests import test_qtquick_games_you_follow_staging as games
+    from tests import test_qtquick_reddit_presentation as posts
+
+    scene, kept = QQuickItem(), []
+    held, feed, feed_item, _publish = feeds._headless_feed({"name": "Example News", "view_mode": request.param}, FeedDocument(
+        "Example News", "https://example.test", "rss20",
+        tuple(FeedItem(str(n), f"Story {n}", f"https://example.test/{n}") for n in range(9))))
+    kept.append(held)
+    reddit, followed = posts._model(limit=4), GamesYouFollowPresentationModel()
+    reddit.publish_posts(tuple(posts._post(n) for n in range(1, 25)), now_ts=20_000.0)
+    assert followed.accept_snapshot(games._snapshot())
+    shown = {"feed": (feed, feed_item)}
+    for name, model, needs in (("Reddit", reddit, "redditModel"), ("GamesYouFollow", followed, "followedModel")):
+        engine = QQmlEngine()
+        engine.addImportPath(str(feeds.QML_ROOT))
+        component = QQmlComponent(engine, QUrl.fromLocalFile(str(feeds.QML_ROOT / f"{name}Presentation.qml")))
+        item = component.createWithInitialProperties({needs: model})
+        assert item is not None, component.errorString()
+        QQmlEngine.setObjectOwnership(item, QQmlEngine.ObjectOwnership.CppOwnership)
+        kept.append((engine, component))
+        shown[name] = (model, item)
+    for name, (_model, item) in shown.items():
+        item.setObjectName(f"overlay.{name}")                # as the app's host names its cards
+        item.setParentItem(scene)
+
+    def sized(name: str, width: float, height: float) -> None:
+        model, item = shown[name]
+        model.set_content_extent(width, height)
+        item.setWidth(width)
+        item.setHeight(height)
+        qt_app.processEvents()
+
+    yield type("Cards", (), {"view": request.param, "window": type("Window", (), {"contentItem": lambda _self: scene})(), "sized": staticmethod(sized),
+                             "items": {name: item for name, (_model, item) in shown.items()}})
+    for _model, item in shown.values():
+        item.setParentItem(None)
+        item.deleteLater()
+    qt_app.processEvents()
+
+
+def test_a_run_tells_how_full_each_card_is(cards):
+    for name in ("feed", "Reddit", "GamesYouFollow"):
+        cards.sized(name, 700.0, 420.0)
+    small = showcase_session.filled_cards(cards.window)
+    assert {name: shown == fits for name, (shown, fits) in small.items()} == {
+        "Example News": True, "Reddit": True, "Games You Follow": True}           # each holds more than it can show
+    assert 0 < small["Reddit"][0] < 24 and 0 < small["Example News"][0] < 9 and 0 < small["Games You Follow"][0] < 8
+
+    for name in ("feed", "Reddit"):
+        cards.sized(name, 700.0, 1400.0)
+    tall = showcase_session.filled_cards(cards.window)
+    assert tall["Example News"][0] == 9 < tall["Example News"][1] and tall["Reddit"][0] == 24 < tall["Reddit"][1]
+    cards.items["Reddit"].setVisible(False)
+    assert "Reddit" not in showcase_session.filled_cards(cards.window)
+
+
+def test_a_card_is_dealt_no_fewer_rows_than_it_shows(cards):
+    """The tool's own estimate beside what the real cards show; it deals one row more than that."""
+    from tools import showcase_text
+
+    def place(width: float, height: float) -> tuple[float, float, float, float]:
+        return (0.0, 0.0, width / showcase_text.LOGICAL[0], height / showcase_text.LOGICAL[1])
+
+    for height in (300.0, 420.0, 520.0):
+        for name in ("feed", "Reddit", "GamesYouFollow"):
+            cards.sized(name, 700.0, height)
+        real = showcase_session.filled_cards(cards.window)
+        for name, dealt in (("Example News", showcase_text.fitting_rows("feeds_custom_1", place(700.0, height), cards.view)),
+                            ("Reddit", showcase_text.fitting_rows("reddit", place(700.0, height))),
+                            ("Games You Follow", showcase_text.games_shown(place(700.0, height)))):
+            assert abs(real[name][1] - dealt) <= 1, (name, height)
 
 
 @pytest.mark.parametrize("text, empty", [

@@ -24,6 +24,7 @@ Which of it stands on which slide is ``tools/showcase_text.py``'s part.
 from __future__ import annotations
 
 import json
+import math
 import random
 import re
 import shutil
@@ -68,8 +69,8 @@ MAIL_UNREAD = 6
 FOLLOWED_NEWS = "games_you_follow_news.json"
 #: Steam's states for someone who is online and has not touched the machine for a while: away, snooze.
 IDLE = (3, 4)
-#: The app shows at most this many stories of followed games.
-MOST_FOLLOWED = 8
+#: How many slides apart a line may stand again, and the share of a card's places that makes it look full.
+APART, FULL = 2, 0.85
 
 
 class ShowcaseDataError(RuntimeError):
@@ -193,12 +194,45 @@ def invented_mail(now: float, part: int = 0) -> list[dict]:
     return rows
 
 
-# What the followed-games card's own clean-up leaves of a picture's tag with attributes: [img src=" "].
-_LEFT_TAG = re.compile(r"\[/?(?:img|url|video|h[1-6]|b|i|u|p|list|quote|table|tr|td|\*)(?=[\s=\]])[^\]]*\]", re.IGNORECASE)
+class Turns:
+    """Which rows stood on which slides of a show, and which a card may have next: those no slide has yet, then those that
+    stood at least ``APART`` slides away, the least shown first; never one twice on a slide. A show goes round, so its last
+    slide stands next to its first."""
+
+    def __init__(self, slides: int) -> None:
+        self.slides = slides
+        self._stood: dict[Any, set[int]] = {}
+
+    def times(self, row: Any) -> int:
+        """On how many slides it stands already."""
+        return len(self._stood.get(row, ()))
+
+    def _apart(self, one: int, other: int) -> int:
+        steps = abs(one - other)
+        return min(steps, self.slides - steps) if self.slides > steps else steps
+
+    def free(self, rows: Iterable[Any], slide: int) -> tuple[list, list]:
+        """``rows`` (hashable) for ``slide``: those it may have, in the order they are used, and those a slide beside it has."""
+        away, beside = [], []
+        for row in rows:
+            stood = self._stood.get(row, ())
+            if slide not in stood:
+                (away if all(self._apart(slide, other) >= APART for other in stood) else beside).append(row)
+        return sorted(away, key=self.times), sorted(beside, key=self.times)
+
+    def take(self, rows: Iterable[Any], slide: int) -> None:
+        for row in rows:
+            self._stood.setdefault(row, set()).add(slide)
 
 
-def followed_news(data_root: Path, parts: int, now: float, fit=lambda _title: True) -> list[tuple[str, dict]]:
-    """The news of followed games dealt to ``parts`` slides, other games on each: (path under the shared folder, record).
+def enough(fits: int) -> int:
+    """How many rows make a card that holds ``fits`` look full."""
+    return math.ceil(FULL * fits)
+
+
+def followed_news(data_root: Path, fits: Sequence[int], now: float, fit=lambda _title: True) -> list[tuple[str, dict] | None]:
+    """The news of followed games for every slide: (path under the shared folder, record), other games on each as far as
+    there are any (``Turns``). ``fits``: how many the card of each slide holds; None where that is 0.
 
     Only games whose name and picture are in the copy, and only the newest ``fit`` story of each. Empty without any."""
     from core.steam.assets import find_cached_steam_app_artwork
@@ -211,25 +245,26 @@ def followed_news(data_root: Path, parts: int, now: float, fit=lambda _title: Tr
             groups = record["payload"]["per_game_stories"]
         except (OSError, ValueError, KeyError, TypeError):
             continue
-        stories = []
+        stories = {}
         for appid, rows in groups.items():
             fitting = [row for row in rows or () if fit(row.get("title"))]
             if fitting and (games.get(appid) or {}).get("name") and any(
                     find_cached_steam_app_artwork(cache_dir=folder / "assets", appid=int(appid), artwork_shape=shape)
                     for shape in ("wide", "portrait")):
-                stories.append(max(fitting, key=lambda row: row["published_at"]))
-        stories.sort(key=lambda row: -row["published_at"])
-        share = max(2, min(MOST_FOLLOWED, len(stories) // max(1, parts)))
+                stories[appid] = max(fitting, key=lambda row: row["published_at"])
         if len(stories) < 2:
             continue
-        dealt = []
-        for part in range(parts):
-            own = [stories[(part * share + number) % len(stories)] for number in range(min(share, len(stories)))]
-            own = [{**row, "preview": " ".join(_LEFT_TAG.sub(" ", str(row.get("preview") or "")).split()),
-                    "published_at": int(now - age)} for row, age in zip(
+        newest, turns, dealt = sorted(stories, key=lambda appid: -stories[appid]["published_at"]), Turns(len(fits)), []
+        for slide, holds in enumerate(fits):
+            away, beside = turns.free(newest, slide)
+            games_shown = away[:holds]
+            games_shown += beside[:max(0, enough(holds) - len(games_shown))]
+            turns.take(games_shown, slide)
+            own = sorted((stories[appid] for appid in games_shown), key=lambda row: -row["published_at"])
+            own = [{**row, "published_at": int(now - age)} for row, age in zip(
                 own, spaced_ages((now - row["published_at"] for row in own), 2.5 * 3600, 9 * DAY_S))]
             dealt.append(((folder / FOLLOWED_NEWS).relative_to(shared).as_posix(),
-                          {**record, "payload": {**record["payload"], "stories": own}}))
+                          {**record, "payload": {**record["payload"], "stories": own}}) if holds else None)
         return dealt
     return []
 

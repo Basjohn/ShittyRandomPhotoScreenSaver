@@ -4,11 +4,13 @@ The cards show the operator's real feeds, but not every feed belongs in a releas
 anime news and a few subreddits (``FIT_NEWS``, ``FIT_SUBREDDITS``) are used; other news, the operator's own feed addresses
 and other subreddits are left out until their key is named in ``also`` (a tick on the Showcase page). Of what is used,
 ``unfit`` drops single headlines: politics, violence, sex, offers, spam, other languages, and lines that are only an
-address or a site's name. Give-aways, deals, polls and adverts (``lesser``) are used only while there is too little else.
+address or a site's name. Give-aways, deals, polls and adverts (``lesser``) are used only where a card would stay empty.
 
 ``Stock`` reads the headlines there are: the run's copy of the app's caches and, where newer, what the tool's own "Fetch
-fresh headlines" brought (``tools/showcase_headlines.py``). ``Dealer`` gives every card of every slide rows of its own, so
-no headline stands on two slides of one show. A place whose card has nothing fit shows one publisher's headlines instead
+fresh headlines" brought (``tools/showcase_headlines.py``). ``Dealer`` fills the cards of every slide: a card is full first,
+at least ``showcase_data.FULL`` of the rows that fit. It takes the headlines no slide has yet, then those that stood at least
+two slides away (``showcase_data.Turns``), and never one twice on a slide: nobody reads a line again at three seconds a
+slide, everybody sees an empty card. A place whose card has nothing fit shows one publisher's headlines instead
 (a custom feed card with that publisher's address and name). ``Share`` is one slide's part: the cache files as the app
 reads them and the settings of its cards. Nothing here opens a network connection or writes to a source.
 """
@@ -33,6 +35,8 @@ FIT_SUBREDDITS = frozenset({
     "buildapc", "space", "science", "music", "movies", "books", "wallpapers"})
 #: Fewer rows than this make a card look broken: the place goes to another source.
 FEWEST = 3
+#: Below this share of the rows that fit a card looks empty: only up to it do adverts help out.
+LOOKS_EMPTY = 2 / 3
 CUSTOM_CARDS = tuple(f"feeds_custom_{number}" for number in range(1, 5))
 REDDIT_CARDS = ("reddit", "reddit2")
 #: The display in the units a card's size is laid out in (3840 x 2160 at 150 %).
@@ -68,6 +72,8 @@ _LESSER = re.compile(
     r"\bwin (?:an?|one|free|this|your|hardware|prizes?|\$)\b|\b(?:chance|enter) to win\b|\benter (?:for|our|the) |\bcharity (?:drive|stream|bundle)"
     r"|\bpolls?\b|\bvote (?:for|now|in|on)\b|\bcast your vote|\btell us\b|\bwhat(?:'s| is| are) your\b|\breaders?'? choice"
     r"|\bsign up\b|\bpre-?orders?\b|\bfree(?:bies?\b| to (?:keep|claim)| (?:this|with|on|for|right) )|\bon sale\b"
+    r"|\bsale (?:is|has|goes|begins|starts|ends)\b[^.!?]{0,24}\b(?:now|live|here|started|begun|soon|today|tomorrow|tonight|week(?:end)?)\b"
+    r"|\bfree\b(?!-to-play)[^.!?]{0,40}\bweekend\b|\bfree (?:play days|trials?)\b|\bweekend\b[^.!?]{0,20}\bfor free\b"
     r"|\b(?:steam|winter|summer|autumn|spring|holiday|christmas|flash|big|publisher) sales?\b|\bbundles?\b|\bdeals\b|\bdeal of the\b|\bbest deal\b|\bbargains?\b"
     r"|\bcheap(?:er|est)?\b|\bin stock\b|\bwhere to buy\b|\b(?:to buy|you can buy|worth buying)\b|\bbuy(?:ing|er'?s) guide|\bgift (?:guide|ideas?|cards?)"
     r"|\bsponsored\b|\bsubscribe\b|\bmerch(?:andise)?\b|\bredeem\b|\bcodes? for\b|\bnewsletter\b", re.IGNORECASE)
@@ -106,14 +112,29 @@ def _letters(text: str) -> str:
     return "".join(mark for mark in folded if mark.isalnum())
 
 
-def fitting_rows(card: str, rect: Sequence[float], view: str = "list") -> int:
-    """About how many rows ``card`` shows in ``rect`` (0..1 of the display)."""
+def _tiles(rect: Sequence[float]) -> tuple[int, int]:
+    """The columns and rows of a feed card's grid in ``rect`` (``FeedPresentation.qml``)."""
     width, height = rect[2] * LOGICAL[0], rect[3] * LOGICAL[1]
+    return min(4, max(1, int((width - 10) // 246))), max(1, int((height - 72) // 158))
+
+
+def fitting_rows(card: str, rect: Sequence[float], view: str = "list") -> int:
+    """How many rows ``card`` shows in ``rect``: 0..1 of the display, a card made smaller by hand as large as it was (its
+    rows shrink with it). The rules are ``RedditPresentation.qml``'s and ``FeedPresentation.qml``'s."""
+    height = rect[3] * LOGICAL[1]
     if card in REDDIT_CARDS:
-        return max(FEWEST, round((height - 50) / 26))
+        return max(1, int((height - 56) // 32))
     if view == "grid":
-        return max(FEWEST, max(1, int(width // 250)) * max(1, round((height - 60) / 230)))
-    return max(FEWEST, round((height - 70) / 50))
+        columns, rows = _tiles(rect)
+        return columns * rows
+    return max(1, int((height - (96 if card in CUSTOM_CARDS else 75)) // 53))
+
+
+def games_shown(rect: Sequence[float]) -> int:
+    """How many followed games their card shows in ``rect``: the card's own rule."""
+    from widgets.steam_followed_layout import followed_news_layout
+
+    return followed_news_layout(rect[2] * LOGICAL[0], rect[3] * LOGICAL[1], 8).visible_count
 
 
 def friends_shown(rect: Sequence[float]) -> int:
@@ -124,15 +145,15 @@ def friends_shown(rect: Sequence[float]) -> int:
 
 def view_for(rect: Sequence[float], view: str) -> str:
     """The view a feed card is given: a grid only where two of its pictures fit; else it would tell a single story."""
-    width, height = rect[2] * LOGICAL[0], rect[3] * LOGICAL[1]
-    return "list" if view == "grid" and int(width // 250) * int((height - 60) // 200) < 2 else view
+    columns, rows = _tiles(rect)
+    return "list" if view == "grid" and columns * rows < 2 else view
 
 
 # -- what there is -----------------------------------------------------------------------------------------------------
 
 @dataclass
 class Pool:
-    """One source's fit headlines that no slide has yet."""
+    """One source's fit headlines."""
 
     key: str                                  # a news provider's id, ``custom:<address>`` or ``reddit:<name>``
     name: str
@@ -273,64 +294,101 @@ class Stock:
 
 # -- who says what -----------------------------------------------------------------------------------------------------
 
+def _name(pool: Pool, row: Mapping[str, Any]) -> tuple[str, str]:
+    return pool.key, str(row.get("item_id") or row.get("title"))
+
+
 class Dealer:
-    """Gives each slide its share. ``demand`` is the feed rows the whole show would like: when the stock holds fewer,
-    every feed card gets fewer, so the last slides are not the empty ones."""
+    """Gives each of a show's ``slides`` its share, in any order."""
 
-    def __init__(self, stock: Stock, *, demand: int = 0, now: float, seed: int = 0) -> None:
+    def __init__(self, stock: Stock, *, slides: int = 1, now: float, seed: int = 0) -> None:
         self.stock, self.now, self.rng = stock, float(now), random.Random(seed)
-        supply = sum(len(pool.rows) for pool in stock.pools if pool.category != "reddit")
-        self.part = min(1.0, supply / demand) if demand else 1.0
+        self.turns = showcase_data.Turns(slides)
 
-    def deal(self, cards: Mapping[str, tuple[Sequence[float], str]]) -> Share:
-        """``cards``: the slide's feed and Reddit cards with their place and view. What cannot be filled is missing in
-        the result's ``cards``."""
+    def deal(self, slide: int, cards: Mapping[str, tuple[Sequence[float], str]]) -> Share:
+        """``cards``: the feed and Reddit cards of slide number ``slide`` with their place and view. What cannot be filled is
+        missing in the result's ``cards``."""
         from core.feeds.news import NEWS_CATEGORIES
 
-        share, used = Share(), set()
+        share, used, self._slide = Share(), set(), slide
         cards = {card: (rect, view_for(rect, view)) for card, (rect, view) in cards.items()}
+        fits = {card: fitting_rows(card, rect, view) for card, (rect, view) in cards.items()}
         for card in (card for card in cards if card in REDDIT_CARDS):
-            self._reddit(share, card, fitting_rows(card, cards[card][0]) + 1, used)
-        feeds = {card: max(FEWEST, round((fitting_rows(card, rect, view) + 1) * self.part))
-                 for card, (rect, view) in cards.items() if card.startswith("feeds_")}
+            self._reddit(share, card, fits[card], used)
         news = {category.widget_id: category.category for category in NEWS_CATEGORIES}
-        there = {news[card] for card in feeds if card in news}
-        for card in (card for card in feeds if card not in news):
-            self._publisher(share, card, feeds[card], view_for(cards[card][0], "grid"), used, there)
-        for card in (card for card in feeds if card in news):
-            self._news(share, card, news[card], feeds[card], cards[card][1], used)
+        wanted = {news[card]: fits[card] for card in cards if card in news}
+        # One publisher has to fill a card alone: the tallest card chooses first.
+        for card in sorted((card for card in cards if card in CUSTOM_CARDS), key=lambda card: -fits[card]):
+            self._publisher(share, card, fits[card], view_for(cards[card][0], "grid"), used, wanted)
+        for card in (card for card in cards if card in news):
+            self._news(share, card, news[card], fits[card], cards[card][1], used)
         return share
 
-    def _free(self, used: set[str], *categories: str) -> list[Pool]:
-        found = [pool for pool in self.stock.pools if pool.category != "reddit" and pool.key not in used and pool.rows
-                 and (not categories or pool.category in categories)]
-        return sorted(found, key=lambda pool: -len(pool.rows))
+    def _rows(self, pools: Sequence[Pool], fits: int, *, pictured: bool = False) -> list[tuple[Pool, dict]]:
+        """The rows of ``pools`` that go on a card with ``fits`` places, and one to spare; round and round the pools.
 
-    def _promote(self) -> bool:
-        """A card would stay empty: what reads like an advert may stand there after all. False when there is none."""
-        waiting = [pool for pool in self.stock.pools if pool.lesser]
-        for pool in waiting:
-            pool.rows, pool.lesser = pool.rows + pool.lesser, []
-        return bool(waiting)
+        Rows a slide beside this one has only as many as make it look full, the lesser ones only as many as keep it from
+        looking empty. ``pictured``: a tile without a picture looks empty, so rows with one come first."""
+        found: list[tuple[Pool, dict]] = []
 
-    def _take(self, pool: Pool, count: int) -> list[dict]:
-        rows, pool.rows = pool.rows[:count], pool.rows[count:]
-        return rows
+        def add(rows: list[tuple[Pool, dict]], until: int) -> None:
+            left = list(rows)
+            while left and len(found) < until:
+                dealt = [pool.key for pool, _row in found]
+                best = min(left, key=lambda entry: (pictured and entry[1].get("item_id") not in entry[0].pictures,
+                                                    self.turns.times(_name(*entry)), dealt.count(entry[0].key)))
+                left.remove(best)
+                found.append(best)
 
-    def _publisher(self, share: Share, card: str, count: int, widest: str, used: set[str], there: set[str]) -> None:
-        """One publisher's headlines: of a subject the slide does not show yet, if there is one."""
+        def split(rows: str) -> tuple[list, list]:
+            named = {_name(pool, row): (pool, row) for pool in pools for row in getattr(pool, rows)}
+            away, beside = self.turns.free(named, self._slide)
+            return [named[name] for name in away], [named[name] for name in beside]
+
+        away, beside = split("rows")
+        add(away, fits + 1)
+        add(beside, max(FEWEST, showcase_data.enough(fits)))
+        for rows in split("lesser"):
+            add(rows, max(FEWEST, round(LOOKS_EMPTY * fits)))
+        return found
+
+    def _take(self, rows: Iterable[tuple[Pool, dict]]) -> None:
+        self.turns.take([_name(pool, row) for pool, row in rows], self._slide)
+
+    def _free(self, used: set[str], category: str = "") -> list[Pool]:
+        return [pool for pool in self.stock.pools if pool.category != "reddit" and pool.key not in used
+                and category in ("", pool.category)]
+
+    def _publisher(self, share: Share, card: str, fits: int, widest: str, used: set[str], wanted: dict[str, int]) -> None:
+        """One publisher's headlines: one that fills the card, of a subject the slide does not show yet, if there is one.
+        ``wanted``: the rows a card of news about a subject still needs; its publishers are left enough for it."""
         from core.feeds.config import CustomFeedConfig
 
-        free = [pool for pool in self._free(used) if len(pool.rows) >= FEWEST and (
-            pool.category not in there or len(self._free(used, pool.category)) > 1)]
-        if not free:
-            if self._promote():
-                self._publisher(share, card, count, widest, used, there)
+        full = showcase_data.enough(fits)
+        found = [(pool, rows) for pool in self._free(used) if len(rows := self._rows([pool], fits)) >= min(FEWEST, fits)]
+
+        def spared(pool: Pool) -> bool:
+            others = [other for other in self._free(used, pool.category) if other is not pool]
+            return pool.category not in wanted or len(self._rows(others, wanted[pool.category])) >= min(
+                FEWEST, wanted[pool.category])
+
+        def cost(entry: tuple[Pool, list]) -> tuple:
+            pool, rows = entry
+            others = [other for other in self._free(used, pool.category) if other is not pool]
+            leaves = pool.category not in wanted or len(self._rows(others, wanted[pool.category])) >= showcase_data.enough(
+                wanted[pool.category])
+            return (pool.category != "custom", -min(full, len(rows)), not leaves, sum(row[1] in pool.lesser for row in rows),
+                    pool.category in wanted,
+                    sum(self.turns.times(_name(*row)) for row in rows), len(pool.rows))
+
+        found = [entry for entry in found if spared(entry[0])]
+        if not found:
             return
-        pool = min(free, key=lambda pool: (pool.category != "custom", pool.category in there, -min(count, len(pool.rows))))
+        pool, taken = min(found, key=cost)
         used.add(pool.key)
-        there.add(pool.category)
-        rows = self._take(pool, count)
+        wanted.setdefault(pool.category, 0)
+        self._take(taken)
+        rows = [row for _pool, row in taken]
         pictured = sum(row.get("item_id") in pool.pictures for row in rows)
         settings = {"name": pool.name, "feed_url": pool.url, "show_images": True,
                     "view_mode": widest if pictured == len(rows) else "list"}
@@ -338,22 +396,16 @@ class Dealer:
         share.cards[card] = settings
         self._write_feed(share, pool, rows, spec)
 
-    def _news(self, share: Share, card: str, category: str, count: int, view: str, used: set[str]) -> None:
+    def _news(self, share: Share, card: str, category: str, fits: int, view: str, used: set[str]) -> None:
         from core.feeds.news import NEWS_PROVIDERS
 
-        dealt: dict[str, list[dict]] = {}
-        pools = self._free(used, category)
-        while pools and sum(map(len, dealt.values())) < count:         # round and round the publishers
-            for pool in pools:
-                if sum(map(len, dealt.values())) < count:
-                    dealt.setdefault(pool.key, []).extend(self._take(pool, 1))
-            pools = [pool for pool in pools if pool.rows]
-        if sum(map(len, dealt.values())) < FEWEST:
-            for pool in self.stock.pools:                              # nothing is lost to the other cards
-                pool.rows = dealt.get(pool.key, []) + pool.rows
-            if self._promote():
-                self._news(share, card, category, count, view, used)
+        taken = self._rows(self._free(used, category), fits, pictured=view == "grid")
+        if len(taken) < min(FEWEST, fits):
             return
+        self._take(taken)
+        dealt: dict[str, list[dict]] = {}
+        for pool, row in taken:
+            dealt.setdefault(pool.key, []).append(row)
         used.update(dealt)
         share.cards[card] = {"providers": list(dealt), "view_mode": view}
         specs = {provider.provider_id: provider.source_spec() for provider in NEWS_PROVIDERS if provider.provider_id in dealt}
@@ -379,16 +431,16 @@ class Dealer:
         share.pictures += files
         share.titles += [row["title"] for row in rows]
 
-    def _reddit(self, share: Share, card: str, count: int, used: set[str]) -> None:
-        pools = [pool for pool in self.stock.pools
-                 if pool.category == "reddit" and pool.key not in used and len(pool.rows) >= FEWEST]
-        if not pools:
-            if self._promote():
-                self._reddit(share, card, count, used)
+    def _reddit(self, share: Share, card: str, fits: int, used: set[str]) -> None:
+        found = [taken for pool in self.stock.pools if pool.category == "reddit" and pool.key not in used
+                 and len(taken := self._rows([pool], fits)) >= min(FEWEST, fits)]
+        if not found:
             return
-        pool = max(pools, key=lambda pool: len(pool.rows))
+        taken = max(found, key=len)
+        self._take(taken)
+        pool = taken[0][0]
         used.add(pool.key)
-        rows = copy.deepcopy(self._take(pool, count))
+        rows = [copy.deepcopy(row) for _pool, row in taken]
         record = {**{key: value for key, value in pool.record.items() if key != "posts"}, "posts": rows}
         showcase_data.fresh_reddit(record, self.now, self.rng.uniform(4.0, 38.0) * 60.0)
         share.cards[card] = {"subreddit": pool.name}

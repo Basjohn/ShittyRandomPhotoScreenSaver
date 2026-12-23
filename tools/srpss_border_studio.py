@@ -462,9 +462,10 @@ class MainWindow(QMainWindow):
             #quiet { background: transparent; border: 1px solid #3e485b; color: #a8b4c9; }
             #quiet:hover { background: #252d3b; color: #e4e9f3; }
             #quiet:disabled { color: #5b6575; }
-            QPushButton#face, QPushButton#figure { background: transparent; padding: 7px 16px; }
+            QPushButton#face, QPushButton#figure, QPushButton#writing { background: transparent; padding: 7px 16px; }
             QPushButton#face:checked { background: #3b3122; border: 2px solid #ffb45c; color: #ffd6a3; }
             QPushButton#figure:checked { background: #1e3345; border: 2px solid #6fc3ff; color: #bfe4ff; }
+            QPushButton#writing:checked { background: #1f3a2a; border: 2px solid #7ddc9a; color: #c6f2d3; }
             QScrollBar:vertical { background: transparent; width: 12px; margin: 2px; }
             QScrollBar:horizontal { background: transparent; height: 12px; margin: 2px; }
             QScrollBar::handle { background: #4a5770; border-radius: 4px; }

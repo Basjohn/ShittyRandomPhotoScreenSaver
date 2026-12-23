@@ -17,7 +17,7 @@ from PIL import Image
 from tools import showcase_core as core
 from tools import showcase_match as match
 from tools import showcase_previews, showcase_session
-from tools.showcase_subjects import Box, Subjects, verdict
+from tools.showcase_subjects import Box, Subjects, covered_share, verdict
 
 ORANGE, BLUE, TEAL = (230, 120, 40), (40, 90, 220), (30, 170, 160)
 
@@ -170,8 +170,8 @@ def test_the_clock_stands_where_the_layouts_display_shows_it(library, monkeypatc
 
 
 def test_an_arrangement_is_mirrored_away_from_the_figure(library):
-    on_the_figure, beside_it = core.propose(library, ["1", "2"], have=set(), history=[])
-    assert on_the_figure.mirror and not beside_it.mirror
+    slides = core.propose(library, ["1", "2"], have=set(), history=[])
+    assert {slide.layout: slide.mirror for slide in slides} == {"1": True, "2": False}
 
 
 def _seen(tmp_path, **boxes) -> Subjects:
@@ -192,7 +192,7 @@ def test_no_card_lands_on_a_marked_face_and_a_wallpaper_that_leaves_no_room_is_n
     slides = core.propose(library, ["1", "2"], have=set(), history=[], judge=judge)
     assert not any(judge.refused(slide) for slide in slides)
     assert {Path(slide.wallpaper).stem for slide in slides} == {"beside", "other"}
-    assert [slide.mirror for slide in slides] == [False, True]      # layout 2 stands on the right: over the face
+    assert {slide.layout: slide.mirror for slide in slides} == {"1": False, "2": True}     # 2 stands on the right: over the face
     others = core.alternatives(judge, slides[0], "wallpaper", taken=slides)
     assert "full" not in {Path(slide.wallpaper).stem for slide in others}
 
@@ -201,6 +201,7 @@ CARD, CLOCK = ("card", (0.0, 0.0, 0.3, 0.5)), ("clock", (0.5, 0.0, 0.2, 0.3))
 
 
 @pytest.mark.parametrize("boxes, wrong", [
+    ([Box("writing", 0.0, 0.0, 0.2, 0.3)], ""),                     # nobody misses it
     ([Box("face", 0.4, 0.6, 0.6, 0.9)], ""),
     ([Box("face", 0.2, 0.4, 0.4, 0.6)], "face"),                    # half under the card
     ([Box("face", 0.6, 0.1, 0.8, 0.4)], "face"),                    # under the clock
@@ -219,6 +220,24 @@ def test_a_figure_may_not_look_out_on_both_sides_of_a_card():
     figure = Box("figure", 0.4, 0.0, 0.6, 1.0)
     assert not verdict([figure], [("card", (0.0, 0.7, 1.0, 0.3))], ())[1]
     assert "pieces" in verdict([figure], [("card", (0.0, 0.5, 1.0, 0.2))], ())[1]
+
+
+def test_somebody_small_may_stand_behind_a_card_but_not_behind_bars_one_sees_through(library, tmp_path):
+    small, cards = Box("figure", 0.1, 0.3, 0.16, 0.45), [("spotify_visualizer", (0.0, 0.2, 0.4, 0.4)), ("card", (0.6, 0.2, 0.3, 0.4))]
+    assert not verdict([small], cards, ())[1]
+    assert "too little" in verdict([small], cards, (), core.GLASS)[1]
+    assert not verdict([replace(small, left=0.65, right=0.71)], cards, (), core.GLASS)[1]     # behind the other card
+
+    subjects = _seen(tmp_path, sits=[replace(small, left=0.2, right=0.26)])
+    path = str(tmp_path / "sits.png")
+    library.wallpapers = {path: _facts(path, _figure(0.2, 0.2, tint=ORANGE))}
+    judge = core.Judge(library, set(), subjects)
+    assert library.presets["bubble", "p"].scene and not library.presets["sphere", "p"].scene
+    behind = [core.Slide(path, "t-orange", mode, "p", "1") for mode in ("bubble", "sphere")]
+    assert [judge.refused(slide) for slide in behind] == [False, True]
+    worth = judge.worth("1", False)[0, 0]
+    modes = [preset.mode for preset in judge.presets]
+    assert worth[modes.index("bubble")] - worth[modes.index("sphere")] > core.REFUSED / 2
 
 
 def test_a_wallpaper_with_nobody_in_it_is_not_one_nobody_looked_at(tmp_path):
@@ -412,7 +431,7 @@ def test_another_proposal_brings_other_wallpapers_of_the_same_colours(library, m
     orange = next(wall for name, wall in library.wallpapers.items() if name.startswith("orange"))
     blue = {name: wall for name, wall in library.wallpapers.items() if name.startswith("blue")}
     library.wallpapers = {f"orange{n}.png": replace(orange, path=f"orange{n}.png") for n in range(8)} | blue
-    monkeypatch.setattr(core.Judge, "room", lambda self, _layout, _mirror: -0.04 * np.arange(len(self.walls)))      # each a little worse
+    monkeypatch.setattr(core.Judge, "room", lambda self, _layout, _mirror, _glass=(): -0.04 * np.arange(len(self.walls)))      # each a little worse
     library.presets = {key: preset for key, preset in library.presets.items() if key[0] == "bubble"}
     library.themes = {key: theme for key, theme in library.themes.items() if key != "t-blue"}
     first = {core.propose(library, ["1"], have=set(), history=[], seed=seed)[0].wallpaper for seed in range(8)}
@@ -469,6 +488,305 @@ def test_a_show_opens_with_an_arrangement_that_reads_and_not_with_the_fullest(li
     assert {core.default_layouts(library, 2, random.Random(seed))[0] for seed in range(12)} == {"2"}
 
 
+def test_a_layout_whose_visualizer_is_hardly_seen_is_only_used_when_it_is_chosen(library):
+    import random
+
+    small = _layout(0.02)
+    small["custom_layout"]["displays"]["screen"]["spotify_visualizer"]["card"]["rect"].update(width=0.1, height=0.35)
+    library.slots = {"1": _layout(0.02), "2": _layout(0.53), "3": small}
+    assert "3" not in {slot for seed in range(8) for slot in core.default_layouts(library, 12, random.Random(seed))}
+    library.slots = {"3": small}                                                # better a small one than none
+    assert "3" in core.default_layouts(library, 4, random.Random(0))
+
+
+def _shaped(library, width: float, height: float) -> None:
+    library.slots["1"]["custom_layout"]["displays"]["screen"]["spotify_visualizer"]["card"]["rect"].update(
+        x=0.02, width=width, height=height)
+
+
+def test_a_figure_that_stands_alone_gets_a_place_of_its_own_shape(library):
+    """The sphere has the colours; in a place as wide as the display it would be a dot in an empty card."""
+    library.wallpapers = {name: wall for name, wall in library.wallpapers.items() if name.startswith("teal")}
+    library.presets["sphere", "p"] = replace(library.presets["sphere", "p"], figure=1.0)
+    for (width, height), stands in (((0.3, 0.5), True), ((0.9, 0.2), False), ((0.06, 0.9), False)):
+        _shaped(library, width, height)
+        (slide,) = core.propose(library, ["1"], have=set(), history=[])
+        assert (slide.mode == "sphere") == stands, (width, height)
+
+
+def _look(colours, small: bool = False, seconds: float = 20.0, why: str = "") -> core.Look:
+    return core.Look(seconds, why, small, colours)
+
+
+def test_the_colours_a_preset_shows_in_its_card_decide_and_not_those_of_its_usual_picture(library):
+    library.wallpapers = {name: wall for name, wall in library.wallpapers.items() if name.startswith("orange")}
+    library.presets["spectrum", "p"] = replace(library.presets["spectrum", "p"], colours=_plain((150, 70, 30)))
+    assert core.propose(library, ["1"], have=set(), history=[])[0].mode == "bubble"
+    seen: list[str] = []
+
+    def look(slide):                                         # the bubbles come out blue at that second
+        seen.append(slide.mode)
+        return _look(_plain(BLUE if slide.mode == "bubble" else ORANGE))
+
+    (slide,) = core.propose(library, ["1"], have=set(), history=[], look=look)
+    assert slide.mode != "bubble" and slide.mode in seen and len(seen) == len(set(seen))
+
+
+def test_a_preset_that_is_seen_to_stand_small_or_cannot_be_drawn_is_not_proposed(library):
+    first = core.propose(library, ["1"], have=set(), history=[])[0].mode
+    for answer in (_look(library.presets[first, "p"].colours, small=True), None):
+        (slide,) = core.propose(library, ["1"], have=set(), history=[],
+                                look=lambda slide: answer if slide.mode == first else _look(library.presets[slide.mode, "p"].colours))
+        assert slide.mode != first
+
+
+def test_colours_that_go_round_with_the_clock_are_not_proposed(library):
+    first = core.propose(library, ["1"], have=set(), history=[])[0].mode
+    library.presets[first, "p"] = replace(library.presets[first, "p"], wanders=True)
+    assert core.propose(library, ["1"], have=set(), history=[])[0].mode != first
+    assert core._wanders({"a": [{"bubble_rainbow_enabled": True}]}) and not core._wanders({"a": {"bubble_rainbow_enabled": False}})
+
+
+@pytest.fixture
+def drawn(library, monkeypatch, tmp_path):
+    """The library's bubbles as pictures the test draws: {second: grey, 0 to 255}, 90 where it says nothing."""
+    monkeypatch.setattr(showcase_previews, "cache_folder", lambda: tmp_path / "previews")
+    monkeypatch.setattr(showcase_previews, "recording_path", lambda _name="": tmp_path / "usual.jsonl")
+    monkeypatch.setattr(showcase_previews, "recording_seconds", lambda _path: 120.0)
+    (tmp_path / "preset.json").write_text("{}")
+    (tmp_path / "previews").mkdir()
+    case = SimpleNamespace(identity="bubble", variant="p", preset_file=tmp_path / "preset.json")
+    library.presets = {("bubble", "p"): replace(library.presets["bubble", "p"], case=case)}
+    levels: dict[float, int] = {}
+    drawings: list[tuple] = []
+
+    def draw(preset, recording, seconds, world):
+        drawings.append(tuple(seconds))
+        for second in seconds:
+            picture = np.zeros((90, 160, 3), dtype=np.uint8)
+            picture[:, ::2] = levels.get(second, 90)
+            picture[:, 1::2] = np.array(ORANGE) if second not in levels else levels[second]
+            Image.fromarray(picture).save(showcase_previews.picture_path(preset.case, recording, second, world))
+
+    return SimpleNamespace(library=library, levels=levels, drawings=drawings, look=core.Looks(library, draw))
+
+
+def test_what_a_preset_draws_may_not_be_lost_in_its_card(drawn, monkeypatch):
+    slide = core.Slide("w.png", "t-orange", "bubble", "p", "1")
+
+    def small(across: float, down: float, *, figure: float) -> bool:
+        monkeypatch.setattr(showcase_previews, "figure_box", lambda _picture: (across, down))
+        drawn.library.presets["bubble", "p"] = replace(drawn.library.presets["bubble", "p"], figure=figure)
+        return drawn.look(slide).small
+
+    assert not small(0.5, 0.4, figure=1.0) and small(0.5, 0.2, figure=1.0) and small(0.1, 0.6, figure=1.0)
+    assert not small(0.9, 0.4, figure=0.0)
+    assert small(0.35, 0.95, figure=0.0)                     # a line that stands in the middle third of its card
+
+
+def test_a_proposal_takes_another_second_only_where_the_usual_one_is_spoilt_and_says_so(drawn):
+    def proposed():
+        return core.propose(drawn.library, ["1"], have=set(), history=[], look=drawn.look)[0]
+
+    slide = proposed()
+    assert (slide.seconds, slide.moved) == (20.0, "") and len(drawn.drawings) == 1
+    assert proposed() == slide and len(drawn.drawings) == 1                     # looked at once, then kept
+    for spoilt, seconds, why in (({20.0: 255}, (19.0, 21.0), "blown out"), ({20.0: 3, 19.0: 3, 21.0: 255}, (18.0, 22.0), "empty")):
+        for path in showcase_previews.cache_folder().glob("*.png"):
+            path.unlink()
+        drawn.levels.clear()
+        drawn.levels.update(spoilt)
+        slide = proposed()
+        assert slide.seconds in seconds and why in slide.moved
+
+
+def test_a_thing_before_the_lens_covers_the_view_at_its_own_second_only(tmp_path):
+    rows, columns = np.indices((180, 320))
+
+    def pictures(name, draw):
+        paths = {float(second): tmp_path / f"{name}{second}.png" for second in range(16, 24)}
+        for second, path in paths.items():
+            picture = np.full((180, 320, 3), (40, 30, 110), dtype=np.uint8)
+            picture[draw(second)] = (150, 120, 230)
+            Image.fromarray(picture).save(path)
+        return showcase_previews.faults(paths)
+
+    def ring(row, column, radius):
+        return np.abs(np.hypot(rows - row, columns - column) - radius) < 8
+
+    small = pictures("small", lambda second: ring(90, 20 * (second - 15), 20))
+    large = pictures("large", lambda second: ring(150, 90, 85) if second == 20 else ring(90, 20 * (second - 15), 20))
+    curve = pictures("curve", lambda second: np.abs(rows - 90 - 60 * np.sin(columns / 30 + second)) < 14)      # never where it was
+    assert not any(small.values()) and not any(curve.values())
+    assert [second for second, why in large.items() if why] == [20.0] and large[20.0] == "covered"
+
+
+def test_a_second_that_was_taken_for_one_preset_does_not_stay_with_the_next(library):
+    moved = core.Slide("w.png", "t", "bubble", "p", "1", seconds=23.0, moved="blown out")
+    assert (moved.showing("sphere", "p").seconds, moved.showing("sphere", "p").moved) == (showcase_previews.SECONDS, "")
+    by_hand = replace(moved, moved="")
+    assert by_hand.showing("sphere", "p").seconds == 23.0                       # the operator's own second stays
+
+
+# -- the order of a show, and what stays away from a slide -------------------------------------------------------------
+
+def test_a_show_opens_strong_ends_display_wide_and_has_no_two_of_a_kind_side_by_side(library, monkeypatch):
+    from core.settings import capability_activation
+
+    monkeypatch.setattr(capability_activation, "is_widget_family_effective", lambda _widgets, _family: True)
+    library.slots = {"1": _full(4), "2": _full(5), "3": _full(12)}
+    rows = [("bubble", "3", 9.0), ("bubble", "1", 8.0), ("bubble", "2", 7.0), ("sphere", "1", 6.0), ("sphere", "2", 5.0),
+            ("bubble", core.WIDE, 1.0), ("devcurve", core.WIDE, 2.0), ("shockwave_grid", core.WIDE, 0.5), ("devcurve", "1", 4.0)]
+    slides = [core.Slide(f"{n}.png", f"t{n}", mode, "p", layout) for n, (mode, layout, _worth) in enumerate(rows)]
+    show = core.in_order(library, slides, [worth for _mode, _layout, worth in rows])
+
+    assert sorted(show, key=slides.index) == slides
+    assert show[0] == slides[1]                              # the strongest is the fullest: the next one opens
+    assert show[-1] == slides[6]                             # the best of the display-wide ones
+    for one, other in zip(show, show[1:]):
+        assert one.mode != other.mode and not (one.wide and other.wide) and one.layout != other.layout
+
+
+def test_an_arrangement_saved_twice_does_not_stand_beside_itself(library, monkeypatch):
+    from core.settings import capability_activation
+
+    monkeypatch.setattr(capability_activation, "is_widget_family_effective", lambda _widgets, _family: True)
+    library.slots = {"1": _full(4), "5": _full(4, 0.01), "2": _full(4, 0.1), "3": _full(5)}
+    assert core.alike(library, "1", "5") and not any(core.alike(library, "1", other) for other in ("2", "3", core.WIDE))
+    slides = [core.Slide(f"{n}.png", "t", mode, "p", layout) for n, (mode, layout) in enumerate(
+        [("bubble", "1"), ("sphere", "5"), ("devcurve", "2")])]
+    assert [slide.layout for slide in core.in_order(library, slides, [3.0, 2.0, 1.0])] == ["1", "2", "5"]
+
+
+def test_a_show_plays_no_song_twice_while_there_are_others():
+    slides = [core.Slide("w.png", "t", "bubble", "p", "1", song=song) for song in (3, 1, 3, 4, 1)]
+    assert core.songs_of(slides, 6) == [3, 1, 4, 5, 2]       # its own where no earlier slide has it, else the next free one
+    assert set(core.songs_of(slides, 4)) == {0, 1, 2, 3}     # more slides than songs: every one is heard
+
+
+def test_where_a_kind_cannot_be_kept_apart_the_show_still_has_every_slide(library):
+    slides = [core.Slide(f"{n}.png", "t", "bubble", "p", "1") for n in range(4)] + [core.Slide("w.png", "t", "bubble", "p", core.WIDE)]
+    show = core.in_order(library, slides, [1.0, 2.0, 3.0, 4.0, 5.0])
+    assert [slide.wallpaper for slide in show] == ["3.png", "2.png", "1.png", "0.png", "w.png"]
+
+
+def test_a_wallpaper_with_writing_is_never_proposed_but_can_be_chosen(library, tmp_path):
+    address, nobody = [Box("writing", 0.8, 0.95, 1.0, 1.0)], []
+    subjects = _seen(tmp_path, signed=address, clean=nobody)
+    signed, clean = (str(tmp_path / f"{name}.png") for name in ("signed", "clean"))
+    library.wallpapers = {signed: _facts(signed, _figure(0.2, 0.2, tint=ORANGE)), clean: _facts(clean, _figure(0.2, 0.2, tint=BLUE))}
+    library.presets = {("bubble", "p"): library.presets["bubble", "p"]}                  # orange: the signed one matches
+    judge = core.Judge(library, set(), subjects)
+    for seed in range(6):
+        (slide,) = core.propose(library, ["1"], have=set(), history=[], judge=judge, seed=seed)
+        assert slide.wallpaper == clean
+    assert [other.wallpaper for other in core.alternatives(judge, slide, "wallpaper")] == [signed]
+    subjects.put(signed, nobody)                             # its writing was marked by mistake
+    judge.redraw()
+    assert core.propose(library, ["1"], have=set(), history=[], judge=judge)[0].wallpaper == signed
+
+
+def test_a_wallpaper_nobody_has_looked_at_is_the_last_choice(library, tmp_path):
+    subjects = _seen(tmp_path, clean=[], face=[Box("face", 0.0, 0.0, 1.0, 1.0)])
+    new, clean, face = (str(tmp_path / f"{name}.png") for name in ("new", "clean", "face"))
+    Path(new).write_bytes(b"new")
+    facts = {new: _facts(new, _figure(0.2, 0.2, tint=ORANGE)), clean: _facts(clean, _figure(0.2, 0.2, tint=BLUE)),
+             face: _facts(face, _figure(0.2, 0.2, tint=ORANGE))}
+    library.presets = {("bubble", "p"): library.presets["bubble", "p"]}                  # orange: the new one matches
+    for there, taken in (((new, clean), clean), ((new, face), new)):
+        library.wallpapers = {path: facts[path] for path in there}
+        for seed in range(6):
+            (slide,) = core.propose(library, ["1"], have=set(), history=[], judge=core.Judge(library, set(), subjects), seed=seed)
+            assert slide.wallpaper == taken
+
+
+@pytest.fixture
+def crowded(library, monkeypatch, tmp_path):
+    """One layout of twelve cards and the player, over a wallpaper whose figure stands where two of them lie."""
+    from core.settings import capability_activation
+
+    monkeypatch.setattr(capability_activation, "is_widget_family_effective", lambda _widgets, _family: True)
+    layout = _layout(0.02)
+    places = layout["custom_layout"]["displays"]["screen"]
+    places["spotify_visualizer"]["card"]["rect"].update(x=0.0, y=0.0, width=0.3, height=0.3)
+    names = ["media", "weather", "gmail", "system_stats", "achievement_pulse", "friend_pulse", "steam_progress",
+             "abandonment_issues", "clock"]
+    for number, name in enumerate(names):
+        layout["widgets"][name] = {"enabled": True}
+        places[name] = {"default": {"rect": {"x": 0.33 + 0.22 * (number % 3), "y": 0.32 * (number // 3), "width": 0.2, "height": 0.3}}}
+    library.slots = {"1": layout}
+    figure = Box("figure", 0.56, 0.0, 0.74, 0.94)            # behind the middle column
+    subjects = _seen(tmp_path, stands=[figure], empty=[])
+    library.wallpapers = {path: _facts(path, _figure(0.6, 0.2, tint=ORANGE)) for path in (
+        str(tmp_path / f"{name}.png") for name in ("stands", "empty"))}
+    return SimpleNamespace(library=library, judge=core.Judge(library, set(), subjects), figure=figure,
+                           slide=core.Slide(str(tmp_path / "stands.png"), "t-orange", "bubble", "p", "1"))
+
+
+def test_cards_are_left_out_until_the_subject_breathes(crowded, monkeypatch):
+    monkeypatch.setattr(core, "CROWDED", 1.0)
+    assert crowded.judge.refused(crowded.slide)
+    without = core.leave_out(crowded.judge, crowded.slide)
+    assert set(without) <= {"weather", "achievement_pulse", "abandonment_issues"} and len(without) >= 2      # the middle column
+    slide = replace(crowded.slide, without=without)
+    rects = crowded.judge.arrangement(slide).rects
+    assert not crowded.judge.refused(slide) and not {card for card, _rect in rects} & set(without)
+    assert verdict([crowded.figure], rects, core.SEE_THROUGH)[0] >= core.BREATHES
+    assert "media" in dict(rects) and "clock" in dict(rects)
+    payload = crowded.judge.arrangement(slide).payload["widgets"]
+    assert not any(payload[card]["enabled"] for card in without)
+
+    calm = replace(crowded.slide, wallpaper=crowded.slide.wallpaper.replace("stands", "empty"))
+    everything = covered_share(rect for _card, rect in crowded.judge.arrangement(calm).rects)
+    monkeypatch.setattr(core, "CROWDED", everything + 0.01)
+    assert core.leave_out(crowded.judge, calm) == ()
+    monkeypatch.setattr(core, "CROWDED", everything - 0.05)
+    assert len(core.leave_out(crowded.judge, calm)) == 1
+    monkeypatch.setattr(core, "READABLE_CARDS", 6)
+    assert len(core.leave_out(crowded.judge, calm)) == 4
+
+
+def test_cards_left_out_for_one_wallpaper_come_back_for_the_next_and_the_operators_own_choice_stays(crowded, monkeypatch):
+    monkeypatch.setattr(core, "CROWDED", 1.0)
+    judge, slide = crowded.judge, replace(crowded.slide, without=core.leave_out(crowded.judge, crowded.slide))
+    assert slide.without and [other.without for other in core.alternatives(judge, slide, "wallpaper")] == [()]
+    by_hand = replace(slide, without=("gmail",))
+    assert [other.without for other in core.alternatives(judge, by_hand, "wallpaper")] == [("gmail",)]
+    one_more_or_less = core.alternatives(judge, by_hand, "cards")
+    assert one_more_or_less[0].without == () and all(len(other.without) == 2 for other in one_more_or_less[1:])
+    assert {card for other in one_more_or_less[1:] for card in other.without} == {
+        card for card in crowded.library.slots["1"]["widgets"] if card != "spotify_visualizer"}
+
+
+def test_nothing_takes_the_place_of_a_card_that_is_left_out(library, monkeypatch):
+    from core.settings import capability_activation
+
+    monkeypatch.setattr(capability_activation, "is_widget_family_effective", lambda _widgets, _family: True)
+    layout = _layout(0.02)
+    layout["widgets"]["feeds_news_world"] = {"enabled": True}
+    layout["custom_layout"]["displays"]["screen"]["feeds_news_world"] = {"default": {
+        "rect": {"x": 0.6, "y": 0.1, "width": 0.2, "height": 0.3}, "size_payload": {"_custom_resize_scale": 0.5}}}
+    library.slots["1"] = layout
+    whole = core.arrange(library, "1", "bubble", mirror=False, have={"feeds_custom_1"})
+    assert [card for card, _rect in whole.rects] == ["spotify_visualizer", "feeds_custom_1"]
+    assert whole.stands_for == {"feeds_custom_1": "feeds_news_world"}
+    assert whole.authored("feeds_custom_1")[2:] == (0.4, 0.6)                   # made half as large by hand, its rows too
+    less = core.arrange(library, "1", "bubble", mirror=False, have={"feeds_custom_1"}, without=("feeds_news_world",))
+    assert [card for card, _rect in less.rects] == ["spotify_visualizer"]
+
+    layout["widgets"]["feeds_custom_1"] = {"enabled": True}  # a card of the layout's own that the operator took away
+    layout["custom_layout"]["displays"]["screen"]["feeds_custom_1"] = {"default": {
+        "rect": {"x": 0.6, "y": 0.6, "width": 0.2, "height": 0.3}}}
+    less = core.arrange(library, "1", "bubble", mirror=False, have={"feeds_custom_1"}, without=("feeds_custom_1",))
+    assert [card for card, _rect in less.rects] == ["spotify_visualizer"]
+
+
+def test_a_slide_comes_back_from_a_file_as_it_was():
+    slide = core.Slide("w.png", "t", "bubble", "p", "1", seconds=23.0, moved="covered", without=("gmail", "reddit"))
+    again = core.Slide.from_json(json.loads(json.dumps(core.dataclasses.asdict(slide))))
+    assert again == slide and hash(again) == hash(slide)
+
+
 def test_the_time_zone_is_never_shown(library):
     library.slots["1"]["widgets"]["clock"] = {"enabled": True, "show_timezone": True}
     cards = core.arrange(library, "1", "bubble", mirror=False, have=set()).payload["widgets"]
@@ -480,7 +798,7 @@ def test_one_part_is_swapped_and_the_rest_stays_as_it_was(library):
     slides = core.propose(library, ["1", "2"], have=set(), history=[])
     judge = core.Judge(library, set())
     for part, names in (("wallpaper", {"wallpaper"}), ("theme", {"theme"}), ("preset", {"mode", "preset"}),
-                        ("layout", {"layout", "mirror"})):
+                        ("layout", {"layout", "mirror", "without"})):
         found = core.alternatives(judge, slides[0], part, taken=slides)
         assert found and slides[0] not in found
         for other in found:

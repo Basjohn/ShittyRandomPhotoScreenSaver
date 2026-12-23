@@ -382,6 +382,7 @@ class ShowcaseSession:
         if not frame_image(result).copy(QRect(*_shown_box(window))).save(str(path), "PNG", 90):      # quick, still lossless
             raise OSError(f"could not write {path}")
         self.results.append({"slide": self.index, "ok": True, "file": path.name, "empty": empty_cards(window),
+                             "filled": filled_cards(window),
                              "revealed_s": round(self._revealed_s, 1), "passes": self._pass, "off_by_s": round(off_by, 2),
                              "heard_after_s": round(self._music_began - self._asked, 2),
                              "seconds": round(time.monotonic() - self._slide_began, 1)})
@@ -497,6 +498,49 @@ def empty_cards(window) -> list[str]:
 
     walk(window.contentItem(), 1.0)
     return list(found)
+
+
+def filled_cards(window) -> dict[str, tuple[int, int]]:
+    """Per card of news, posts or followed games: how many rows it shows, and how many would fit it."""
+    from widgets.steam_followed_layout import followed_news_layout
+
+    found: dict[str, tuple[int, int]] = {}
+
+    def told(item) -> tuple[str, int, int, int] | None:
+        """The card's name, the rows it holds, those it shows and those that would fit. A card is known by the model it
+        declares: the host gives its item a name of its own."""
+        declares = item.metaObject().indexOfProperty
+        if declares("feedModel") >= 0:
+            model, fits = item.property("feedModel"), int(item.property("visibleCapacity"))
+            held = int(model.property("rowCount"))
+            return str(model.property("displayName")), held, min(held, fits), fits
+        if declares("redditModel") >= 0:
+            row = float(item.property("naturalRowHeight")) + float(item.property("baseRowSpacing"))
+            shown, by_hand = int(item.property("effectiveVisibleCount")), float(item.property("cExtentH")) > 0.0
+            return ("Reddit", int(item.property("heldPostCount")), shown,
+                    max(1, int(float(item.property("postRailBudget")) // row)) if by_hand else shown)
+        if declares("followedModel") >= 0:
+            model = item.property("followedModel")
+            layout = followed_news_layout(float(model.property("authoredWidth")), float(model.property("authoredHeight")), 8)
+            return ("Games You Follow", int(model.property("selectedStoryCount")), int(model.property("visibleStoryCount")),
+                    layout.visible_count)
+        return None
+
+    def walk(item, opacity: float) -> None:
+        opacity *= item.opacity()
+        if not item.isVisible() or opacity < 0.05:
+            return
+        card = told(item)
+        if card is not None:
+            name, held, shown, fits = card
+            while name in found:
+                name += "'"
+            found[name] = (shown, shown if held > shown else fits)     # more held than shown: the card is full
+        for child in item.childItems():
+            walk(child, opacity)
+
+    walk(window.contentItem(), 1.0)
+    return found
 
 
 def install(plan_path: str | Path, *, out: Path, driver) -> ShowcaseSession:

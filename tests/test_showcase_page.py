@@ -24,8 +24,9 @@ class Core:
         self.fetched = 0
         self.marked: list[tuple] = []
 
-    def propose(self, count, taken, refused):
+    def propose(self, count, taken, refused, show):
         self.proposed.append((count, list(taken), list(refused)))
+        self.ordered = show
         first = len(taken)
         return [Slide(f"wall{number}.png", f"theme{number}", "bubble", f"p{number}", "2")
                 for number in range(first, first + count)]
@@ -106,6 +107,42 @@ def _names(slides):
 def test_more_is_proposed_than_the_show_needs_and_the_surplus_is_left_out(opened):
     page = opened()
     assert page.slides.count() > page.count.value() == len(page.slides.slides(kept_only=True))
+    assert opened.cores[0].ordered == page.count.value()     # those that are kept come in the order of a show
+    page.propose(more=4)
+    opened.settled(page)
+    assert opened.cores[0].ordered == 0
+
+
+def test_a_slides_caption_says_what_the_tool_did_on_its_own(tmp_path):
+    from types import SimpleNamespace
+
+    from tools.showcase_core import Theme
+    from tools.showcase_subjects import Subjects
+
+    subjects = Subjects(tmp_path / "subjects.json")
+    (tmp_path / "signed.png").write_bytes(b"picture")
+    subjects.put(tmp_path / "signed.png", [Box("writing", 0.0, 0.9, 0.2, 1.0)])
+    preset = SimpleNamespace(label="Loud", wanders=False)
+    core = SimpleNamespace(library=SimpleNamespace(themes={"t": Theme("t", "Calm", None, (), (), ())}, presets={("bubble", "p"): preset}),
+                           judge=SimpleNamespace(refused=lambda _slide: False, subjects=subjects),
+                           _own_moment=showcase_page.Showcase._own_moment)
+    (tmp_path / "clean.png").write_bytes(b"clean")
+    subjects.put(tmp_path / "clean.png", [])
+    slide = Slide(str(tmp_path / "clean.png"), "t", "bubble", "p", "2")
+
+    def said(slide):
+        first, second, *third = showcase_page.Showcase.caption(core, slide).split("\n")
+        assert "Loud" in first and second == "Calm · layout 2"          # what was done stands on a line of its own
+        return "".join(third)
+
+    assert said(slide) == ""
+    assert said(replace(slide, seconds=23.0)) == "23 s in"
+    assert "nobody marked" in said(replace(slide, wallpaper="new.png"))
+    assert "moved to 23 s: blown out at 20 s" in said(replace(slide, seconds=23.0, moved="blown out"))
+    assert "without Gmail, Games You Follow" in said(replace(slide, without=("gmail", "steam_progress")))
+    assert "writing on the wallpaper" in said(replace(slide, wallpaper=str(tmp_path / "signed.png")))
+    preset.wanders = True
+    assert "its colours wander" in said(slide)
 
 
 def test_the_choice_comes_back_as_it_was_left_and_what_is_gone_stays_away(opened):
@@ -187,8 +224,11 @@ def test_the_moment_belongs_to_its_slide_and_comes_back_with_it(opened, qtbot):
     page.recording.setCurrentIndex(1)
     page.recording.activated.emit(1)
     opened.settled(page)
+    page._redraw(page.slides.item(2), replace(page._slide(), moved="blown out"))         # as a proposal would have it
+    opened.settled(page)
     page.seconds.setValue(31.5)
     opened.settled(page)
+    assert page._slide().moved == ""                         # now it is the operator's own
     page.show_moments()
     qtbot.waitUntil(lambda: page.others.count() == 3 and not page._busy(), timeout=10_000)
     page._take(page.others.item(2))

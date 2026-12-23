@@ -7,7 +7,8 @@ A picture is made once and kept under ``.artifacts/scratch/showcase_cache/previe
 shaders change; wiping that folder only costs the time to draw it again.
 
 ``PY tools/showcase_previews.py [--only MODE ...]`` draws what is missing;
-``PY tools/showcase_previews.py --moments MODE/PRESET [--recording NAME] [--seconds N]`` draws one preset's moments.
+``PY tools/showcase_previews.py --moments MODE/PRESET [--recording NAME] [--seconds N]`` draws one preset's moments;
+``--at N ...`` draws exactly those seconds.
 """
 from __future__ import annotations
 
@@ -20,7 +21,7 @@ import time
 from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
-from typing import NamedTuple, Sequence
+from typing import Any, Mapping, NamedTuple, Sequence
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -39,6 +40,14 @@ RUN_IN_S, MARK_S = 14.0, 10.0
 LOOK_S, LOOK_SIZE = 0.25, (320, 180)
 #: Before this second no film begins: a history is still being filled.
 LOOK_FROM_S = 4.0
+#: Drawn shapes less wide than this for their height are figures, not bars or lines.
+FIGURE = 1.5
+#: A moment is blown out when more than this share of it is nearly white, empty when it is this much duller than the others.
+BLOWN, BLOWN_SHARE, EMPTY = 235.0, 0.18, 0.5
+#: It is covered when one thing that the other moments have not (this far off their colours, of 255) reaches over more than
+#: this share of the picture both ways: the bubble that spoilt a slide reached 0.47, nothing in 100 good moments over 0.35
+#: that was not also there at the others.
+STRANGE, COVERS = 24.0, 0.4
 #: The moments offered round a slide's own.
 STEPS = (-3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0)
 
@@ -265,6 +274,42 @@ def moments(case, recording: str, seconds: float, world: World | None = None) ->
             for second in moments_round(seconds, recording_seconds(path))]
 
 
+#: What stands behind a picture (``release_media.VISUALIZER_BACKGROUND``), and how far from it something counts as drawn.
+GROUND, DRAWN = (28, 28, 30), 20
+
+
+@lru_cache(maxsize=4096)
+def _box(picture: str, _stamp: int) -> tuple[float, float, float]:
+    """The shares of the picture that what is drawn spans across and down, and its width by its height."""
+    import numpy as np
+    from PIL import Image
+
+    with Image.open(picture) as image:
+        pixels = np.asarray(image.convert("RGB"), dtype=np.int16)
+    drawn = np.abs(pixels - np.array(GROUND, dtype=np.int16)).max(axis=2) > DRAWN
+    if drawn.sum() < 20:
+        return 0.0, 0.0, 0.0
+
+    def span(along) -> int:
+        reached = np.cumsum(along) / along.sum()              # a few stray sparks at the rim are not the figure
+        return int(np.searchsorted(reached, 0.99) - np.searchsorted(reached, 0.01)) + 1
+
+    across, down = span(drawn.sum(axis=0)), span(drawn.sum(axis=1))
+    return across / drawn.shape[1], down / drawn.shape[0], across / down
+
+
+def figure_box(picture: Path) -> tuple[float, float]:
+    """The shares of its card that the Visualizer spans, across and down."""
+    return _box(str(picture), Path(picture).stat().st_mtime_ns)[:2]
+
+
+def figure_shape(picture: Path) -> float:
+    """The width by the height of a figure that stands alone in its card (a sphere, a Lissajous curve); 0 for bars, lines
+    and scenes, which reach from edge to edge."""
+    shape = _box(str(picture), Path(picture).stat().st_mtime_ns)[2]
+    return shape if 0.0 < shape < FIGURE else 0.0
+
+
 def fullness(picture: Path) -> float:
     """How much light and colour stands in a picture: the liveliest moment of a row is the fullest."""
     import numpy as np
@@ -275,12 +320,70 @@ def fullness(picture: Path) -> float:
     return float(pixels.std() + pixels.max(axis=2).mean() * 0.25)
 
 
+def good_moment(pictures: Mapping[float, Path], usual: float) -> tuple[float, str, bool]:
+    """The second a proposal takes, what was wrong with the usual one, and whether the one taken is good.
+
+    The usual one unless it is blown out, empty or covered beside the others; then the nearest that is none of these.
+    When all are, it stays the usual one."""
+    usual = min(pictures, key=lambda second: abs(second - usual))
+    wrong = faults(pictures)
+    if not wrong[usual]:
+        return usual, "", True
+    good = [second for second in pictures if not wrong[second]]
+    if not good:
+        return usual, "", False
+    return min(good, key=lambda second: (abs(second - usual), second)), wrong[usual], True
+
+
+def faults(pictures: Mapping[float, Path]) -> dict[float, str]:
+    """What is wrong with each moment, "" for a good one."""
+    import numpy as np
+    from PIL import Image
+
+    shown = {}
+    for second, path in pictures.items():
+        with Image.open(path) as image:
+            shown[second] = np.asarray(image.convert("RGB").resize((160, 90), Image.Resampling.BOX), dtype=np.float32)
+    reach = {second: _reach(pixels, [other for at, other in shown.items() if at != second]) for second, pixels in shown.items()}
+    light = {second: float((pixels.min(axis=2) > BLOWN).mean()) for second, pixels in shown.items()}
+    full = {second: float(pixels.std() + pixels.max(axis=2).mean() * 0.25) for second, pixels in shown.items()}
+    usual_light, usual_full, usual_reach = (float(np.median(list(row.values()))) for row in (light, full, reach))
+    return {second: "blown out" if light[second] > BLOWN_SHARE and light[second] > 1.6 * usual_light
+            else "nearly empty" if full[second] < EMPTY * usual_full
+            else "covered" if reach[second] > COVERS and reach[second] > 2.0 * usual_reach else "" for second in pictures}
+
+
+def _reach(pixels, others: Sequence[Any]) -> float:
+    """How far the largest thing in ``pixels`` that the ``others`` have not reaches, across and down, as a share of the
+    picture: a bubble before the lens shows at one moment only, while a curve that moves is somewhere else at each."""
+    import numpy as np
+
+    if not others:
+        return 0.0
+    strange = np.abs(pixels - np.median(others, axis=0)).max(axis=2) > STRANGE
+    rows, columns = strange.shape
+    reach, left = 0.0, set(zip(*(axis.tolist() for axis in np.nonzero(strange))))
+    while left:
+        edge = [left.pop()]
+        top, bottom, first, last = edge[0][0], edge[0][0], edge[0][1], edge[0][1]
+        while edge:
+            row, column = edge.pop()
+            top, bottom, first, last = min(top, row), max(bottom, row), min(first, column), max(last, column)
+            for near in ((row + down, column + across) for down in (-1, 0, 1) for across in (-1, 0, 1)):
+                if near in left:
+                    left.remove(near)
+                    edge.append(near)
+        reach = max(reach, min((bottom - top + 1) / rows, (last - first + 1) / columns))
+    return reach
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--only", nargs="*", default=None, metavar="MODE")
     parser.add_argument("--moments", metavar="MODE/PRESET")
     parser.add_argument("--recording", default="", help="a recording's name (default: the showcase's own)")
     parser.add_argument("--seconds", type=float, default=SECONDS)
+    parser.add_argument("--at", type=float, nargs="+", metavar="SECOND", help="moments: these and no others")
     parser.add_argument("--world", type=World.parse, metavar="WxH@TURNS-DRAWN", help="moments: the card they are drawn for")
     args = parser.parse_args(argv)
     try:
@@ -288,7 +391,8 @@ def main(argv=None) -> int:
             case = next((case for case in visualizer_cases() if f"{case.identity}/{case.variant}" == args.moments), None)
             if case is None:
                 raise ValueError(f"no preset {args.moments}")
-            row = moments(case, args.recording, args.seconds, args.world)
+            row = ([(second, picture_path(case, recording_path(args.recording).stem, second, args.world)) for second in args.at]
+                   if args.at else moments(case, args.recording, args.seconds, args.world))
             todo = [second for second, path in row if not path.is_file()]
             failed = draw([case], recording=args.recording, seconds=todo, world=args.world) if todo else []
         else:

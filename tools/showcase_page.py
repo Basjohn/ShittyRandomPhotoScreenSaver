@@ -3,8 +3,10 @@
 The page proposes more slides than a show needs (``tools/showcase_core.py``), each drawn from its parts in a moment. A
 click on a slide's tick keeps it or leaves it out and dragging orders them. The panel beside them changes the chosen one:
 its Visualizer and preset (picked from their pictures), its recording and how many seconds in the picture is taken, with
-"Try another moment" for the seconds round it; other wallpapers, themes, presets or arrangements; and boxes round the
-wallpaper's subject (``tools/showcase_subject_editor.py``), which no card may cover. ``Make the show`` starts one process
+"Try another moment" for the seconds round it; other wallpapers, themes, presets or arrangements, a card more or less; and
+boxes round the wallpaper's subject (``tools/showcase_subject_editor.py``), which no card may cover. A slide's second line
+says what the tool did on its own: another second than the usual one and why, cards that were left out. ``Make the show``
+starts one process
 (``showcase_core.py make --webp``): the real saver on a private desktop, nothing on any display, no sound, no network,
 nothing uploaded. Only "Fetch fresh headlines" goes to the network, once, when it is pressed.
 
@@ -35,7 +37,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools import artifact_paths, showcase_core, showcase_match, showcase_previews  # noqa: E402
+from tools import artifact_paths, showcase_core, showcase_match, showcase_previews, showcase_subjects  # noqa: E402
 from tools.showcase_subject_editor import SubjectEditor  # noqa: E402
 
 SLIDE = Qt.ItemDataRole.UserRole
@@ -44,7 +46,7 @@ PICTURE = Qt.ItemDataRole.UserRole + 2
 KEPT = Qt.ItemDataRole.UserRole + 3
 TILE = QSize(320, 180)
 SMALL_TILE = QSize(208, 117)
-CAPTION_HEIGHT, MARGIN = 40, 14
+CAPTION_HEIGHT, MARGIN = 57, 14
 #: Between two settings of a row; a setting's own name stands closer to it.
 APART, BESIDE = 20, 6
 #: Every field and button of a settings row is this high.
@@ -52,7 +54,7 @@ FIELD = 31
 #: Proposed for every slide a show needs.
 SPARE = 1.6
 PART_BUTTONS = (("preset", "Other preset"), ("wallpaper", "Other wallpaper"), ("theme", "Other theme"),
-                ("layout", "Other arrangement"))
+                ("layout", "Other arrangement"), ("cards", "Other cards"))
 
 
 def _start(command: list[str]) -> subprocess.Popen:
@@ -144,13 +146,14 @@ class Showcase:
 
     # -- slides --------------------------------------------------------------------------------------------------------
 
-    def propose(self, count: int, taken: Sequence[showcase_core.Slide], refused: Sequence[str]) -> list:
+    def propose(self, count: int, taken: Sequence[showcase_core.Slide], refused: Sequence[str], show: int) -> list:
+        """``count`` slides, the first ``show`` of them in the order of a show."""
         seed = random.randrange(1 << 30)
         layouts = showcase_core.default_layouts(self.library, count, random.Random(seed))
         history = [*showcase_core.past_shows()[:3], {"slides": [{"slide": {
             "wallpaper": path, "theme": "", "mode": "", "preset": "", "layout": ""}} for path in refused]}]
         return showcase_core.propose(self.library, layouts, have=self.have, seed=seed, history=history, taken=taken,
-                                     judge=self.judge)
+                                     judge=self.judge, look=showcase_core.Looks(self.library), show=show)
 
     def alternatives(self, slide, part: str, taken: Sequence[showcase_core.Slide]) -> list:
         return showcase_core.alternatives(self.judge, slide, part, taken=taken)
@@ -179,7 +182,7 @@ class Showcase:
         """``slide`` with every preset of ``mode``, each with the preset's own picture."""
         for preset in self.library.presets.values():
             if preset.mode == mode:
-                yield Drawn(dataclasses.replace(slide, mode=mode, preset=preset.variant),
+                yield Drawn(slide.showing(mode, preset.variant),
                             QImage(str(preset.picture)) if preset.picture else QImage(),
                             f"{preset.label}\n{showcase_previews.SECONDS:g} s in")
 
@@ -209,7 +212,7 @@ class Showcase:
         there = [(second, path) for second, path in row if path.is_file()]
         fullest = max(there, key=lambda entry: showcase_previews.fullness(entry[1]), default=(None, None))[0]
         for second, path in there:
-            yield Drawn(dataclasses.replace(slide, seconds=second), QImage(str(path)),
+            yield Drawn(dataclasses.replace(slide, seconds=second, moved=""), QImage(str(path)),
                         f"{second:g} s in{' (now)' if abs(second - slide.seconds) < 0.05 else ''}\n"
                         f"{'the liveliest of them' if second == fullest else ''}")
 
@@ -219,12 +222,29 @@ class Showcase:
         return _qimage(showcase_core.thumbnail(self.library, slide, self.have))
 
     def caption(self, slide) -> str:
+        """What a slide is made of, and what the tool did to it on its own."""
+        from core.settings.widget_family_catalog import get_widget_member_label
+
         theme, preset = self.library.themes.get(slide.theme), self.library.presets.get((slide.mode, slide.preset))
         place = "display-wide" if slide.wide else f"layout {slide.layout}{', mirrored' if slide.mirror else ''}"
-        own = f" · {slide.seconds:g} s in" if self._own_moment(slide) else ""
-        covered = " · a card is on the subject" if self.judge.refused(slide) else ""
+        said = []
+        if slide.moved:
+            said.append(f"moved to {slide.seconds:g} s: {slide.moved} at {showcase_previews.SECONDS:g} s")
+        elif self._own_moment(slide):
+            said.append(f"{slide.seconds:g} s in")
+        if slide.without:
+            said.append(f"without {', '.join(map(get_widget_member_label, slide.without))}")
+        if self.judge.refused(slide):
+            said.append("a card is on the subject")
+        boxes = self.judge.subjects.of(slide.wallpaper)
+        if showcase_subjects.written(boxes):
+            said.append("writing on the wallpaper")
+        if boxes is None:
+            said.append("nobody marked its subject yet")
+        if preset is not None and preset.wanders:
+            said.append("its colours wander: the show's may be others")
         return (f"{mode_name(slide.mode)}: {preset.label if preset else slide.preset}\n"
-                f"{theme.name if theme else slide.theme} · {place}{own}{covered}")
+                + " · ".join([theme.name if theme else slide.theme, place]) + "\n" + " · ".join(said)).strip()
 
     def usable(self, slide) -> bool:
         """Whether a remembered slide can still be made."""
@@ -244,7 +264,7 @@ class Showcase:
         with Image.open(slide.wallpaper) as image:
             picture = _qimage(Image.fromarray(np.asarray(showcase_match._shown(image, (1280, 720)))))
         cards = [] if slide.wide else [rect for _card, rect in showcase_core.arrange(
-            self.library, slide.layout, slide.mode, mirror=slide.mirror, have=self.have).rects]
+            self.library, slide.layout, slide.mode, mirror=slide.mirror, have=self.have, without=slide.without).rects]
         return picture, list(self.judge.subjects.of(slide.wallpaper) or ()), cards
 
     def mark(self, slide, boxes: Sequence) -> None:
@@ -471,7 +491,7 @@ class _Tile(QStyledItemDelegate):
         painter.setFont(option.font)
         lines = str(index.data(CAPTION) or "").split("\n")
         metrics = QFontMetrics(option.font)
-        for number, line in enumerate(lines[:2]):
+        for number, line in enumerate(lines[:3]):
             painter.setPen(QColor("#e4e9f3" if number == 0 else "#a8b4c9"))
             row = QRect(face.left() + 1, face.bottom() + 4 + number * 17, face.width() - 2, 17)
             painter.drawText(row, Qt.AlignmentFlag.AlignVCenter,
@@ -687,9 +707,11 @@ class ShowcasePage(QWidget):
         rows.addLayout(form)
         grid = QGridLayout()                                  # twelve narrow columns: rows of two and of three buttons
         self.part_btns: dict[str, QPushButton] = {}
-        for number, (part, label) in enumerate(PART_BUTTONS):
+        for part, label in PART_BUTTONS:
             button = self.part_btns[part] = QPushButton(label)
             button.clicked.connect(lambda _checked=False, part=part: self.show_alternatives(part))
+        self.part_btns["cards"].setToolTip("The same slide with one card more or one less")
+        for number, button in enumerate(list(self.part_btns.values())[:4]):
             grid.addWidget(button, number // 2, number % 2 * 6, 1, 6)
         self.mirror_btn = QPushButton("Mirror")
         self.mirror_btn.setToolTip("The same arrangement with left and right exchanged")
@@ -697,8 +719,8 @@ class ShowcasePage(QWidget):
         self.mark_btn = QPushButton("Mark the subject")
         self.mark_btn.setToolTip("Draw boxes round faces and figures of the wallpaper: no card covers them again")
         self.mark_btn.clicked.connect(self.mark_subject)
-        for column, button in enumerate((self.mirror_btn, self.mark_btn)):
-            grid.addWidget(button, 2, column * 6, 1, 6)
+        for column, button in enumerate((self.part_btns["cards"], self.mirror_btn, self.mark_btn)):
+            grid.addWidget(button, 2, column * 4, 1, 4)
         rows.addLayout(grid)
         rows.addSpacing(8)
         self.never_btn = QPushButton("Never this wallpaper")
@@ -756,7 +778,8 @@ class ShowcasePage(QWidget):
         for widget in (*self.part_btns.values(), self.never_btn, self.mark_btn, self.mode, self.presets_btn, self.recording,
                        self.seconds, self.moment_btn):
             widget.setEnabled(free and slide is not None)
-        self.mirror_btn.setEnabled(free and slide is not None and not slide.wide)
+        for button in (self.mirror_btn, self.part_btns["cards"]):
+            button.setEnabled(free and slide is not None and not slide.wide)
         self.allow_btn.setText(f"Allow one again ({len(self.refused)})" if self.refused else "Allow one again")
         self.allow_btn.setEnabled(free and bool(self.refused))
         for widget in (self.fetch_btn, *self._extras.values()):
@@ -833,7 +856,7 @@ class ShowcasePage(QWidget):
             self._remember()
 
         refused = list(self.refused)
-        self._ask(lambda showcase: showcase.propose(count, taken, refused), receive)
+        self._ask(lambda showcase: showcase.propose(count, taken, refused, 0 if more else wanted), receive)
 
     # -- the chosen slide ----------------------------------------------------------------------------------------------
 
@@ -849,7 +872,8 @@ class ShowcasePage(QWidget):
         if slide is None or self._busy():
             return
         taken = self.slides.slides()
-        self._offer(f"{dict(PART_BUTTONS)[part]}: the best matches first · click one to take it")
+        self._offer("One card more or one less · click one to take it" if part == "cards" else
+                    f"{dict(PART_BUTTONS)[part]}: the best matches first · click one to take it")
         self._ask(lambda showcase: showcase.alternatives(slide, part, taken), self.others.add)
 
     def show_presets(self) -> None:
@@ -873,7 +897,7 @@ class ShowcasePage(QWidget):
         usual = self.recording.itemText(0)
         name = self.recording.currentText()
         self._redraw(item, dataclasses.replace(slide, recording="" if name == usual else name,
-                                               seconds=round(self.seconds.value(), 1)))
+                                               seconds=round(self.seconds.value(), 1), moved=""))
 
     def mirror(self) -> None:
         item = self.slides.currentItem()

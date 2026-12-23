@@ -15,7 +15,7 @@ from PySide6.QtWidgets import QButtonGroup, QHBoxLayout, QLabel, QPushButton, QS
 
 from tools.showcase_subjects import Box
 
-COLOURS = {"face": QColor("#ffb45c"), "figure": QColor("#6fc3ff")}
+COLOURS = {"face": QColor("#ffb45c"), "figure": QColor("#6fc3ff"), "writing": QColor("#7ddc9a")}
 #: A drag shorter than this (of the picture's width) is a click.
 SMALLEST = 0.012
 
@@ -135,12 +135,14 @@ class SubjectEditor(QWidget):
         self.canvas = _Canvas()
         rows.addWidget(self.canvas, 1)
         line = QHBoxLayout()
-        line.addWidget(QLabel("Draw round a"))
+        line.addWidget(QLabel("Draw round"))
         self.kinds = QButtonGroup(self)
         self.kind_btns: dict[str, QPushButton] = {}
         for kind, label, tip in (("face", "Face", "No card and no clock may lie on it"),
-                                 ("figure", "Figure", "A person, an animal, lettering: no clock on it, and it stays in one "
-                                                      "piece and mostly visible")):
+                                 ("figure", "Figure", "A person, an animal, a sign that belongs to the scene: no clock on it, "
+                                                      "and it stays in one piece and mostly visible"),
+                                 ("writing", "Writing", "A web address, a title, a signature: this wallpaper is not proposed "
+                                                        "again, but it can still be chosen")):
             button = self.kind_btns[kind] = QPushButton(label)
             button.setObjectName(kind)                        # in the colour of its boxes: a choice, not an answer
             button.setCheckable(True)

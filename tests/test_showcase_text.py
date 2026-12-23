@@ -40,14 +40,17 @@ def test_a_headline_about_games_stays_even_when_its_name_sounds_grim(title):
 
 @pytest.mark.parametrize("title", [
     "Win hardware, collectibles, and more in the charity drive", "All the keyboard deals worth a look", "Poll: who is your hero?",
-    "Get two games free with this bundle", "Holiday gift guide for tinkerers", "Vote for the game of the year"])
+    "Get two games free with this bundle", "Holiday gift guide for tinkerers", "Vote for the game of the year",
+    "The autumn sale is now live with hundreds of games", "The big winter sale has begun", "Free weekend: play the whole game",
+    "Hinxy is free to play this weekend", "Try the shooter for free all weekend"])
 def test_an_advert_is_a_lesser_headline_though_it_may_stand_there(title):
     assert showcase_text.lesser(title) and not showcase_text.unfit(title, "https://example.games/story/1", ("Example Games",))
 
 
 @pytest.mark.parametrize("title", [
     "Hinxy could win the championship this year", "Studio strikes a deal with its writers over credits",
-    "A free-to-play shooter gets its first raid", "Inside the winter update", "How a small team rebuilt its engine"])
+    "A free-to-play shooter gets its first raid", "Inside the winter update", "How a small team rebuilt its engine",
+    "Sales of the new handheld are now ahead of the old one", "A weekend with the open test", "The roguelike is now live on PC"])
 def test_a_story_that_only_sounds_like_one_is_no_lesser_headline(title):
     assert not showcase_text.lesser(title)
 
@@ -116,16 +119,60 @@ def test_world_news_and_quarrels_are_left_out_until_they_are_ticked(cache):
     assert {_card("world"), "reddit2"} <= ticked.cards()
 
 
-def test_no_headline_stands_on_two_slides_of_a_show(cache):
+def test_every_card_is_full_and_a_headline_comes_again_two_slides_on_at_the_earliest(cache):
     stock = showcase_text.Stock([cache], {})
-    dealer = showcase_text.Dealer(stock, demand=300, now=NOW)
-    places = {_card("gaming"): (FULL, "grid"), "feeds_custom_1": (FULL, "list"), "reddit": (FULL, "list")}
-    seen: list[str] = []
-    for _slide in range(4):
-        share = dealer.deal(places)
-        assert len(_titles(share)) >= 2 * showcase_text.FEWEST
-        seen += _titles(share)
-    assert len(seen) == len(set(seen))
+    for pool in stock.pools:
+        pool.rows = pool.rows[:24 if pool.category == "reddit" else 14]
+    slides, news = 5, _card("gaming")
+    places = {news: (FULL, "list"), "reddit": (FULL, "list")}
+    dealer = showcase_text.Dealer(stock, slides=slides, now=NOW)
+    shown = {slide: _titles(dealer.deal(slide, places)) for slide in range(slides)}
+    headlines, posts = ({slide: [title for title in titles if (" post " in title) == post] for slide, titles in shown.items()}
+                        for post in (False, True))
+    for card, rows in ((news, headlines), ("reddit", posts)):                                         # posts are far too few
+        fits = showcase_text.fitting_rows(card, FULL)
+        assert all(showcase_data.FULL * fits <= len(titles) == len(set(titles)) for titles in rows.values()), card
+    assert sum(map(len, headlines.values())) > 42 == len(set().union(*headlines.values()))            # each at least once
+    # The least shown are the first slide's, which stands beside the last one when the show begins again.
+    assert not any(set(headlines[slide]) & set(headlines[(slide + 1) % slides]) for slide in range(slides))
+
+
+def test_a_headline_no_slide_has_yet_is_taken_before_one_that_was_shown(cache):
+    dealer = showcase_text.Dealer(showcase_text.Stock([cache], {}), slides=9, now=NOW)
+    small = {_card("gaming"): ((0.6, 0.8, 0.15, 0.2), "list")}
+    shown = [title for slide in range(0, 9, 2) for title in _titles(dealer.deal(slide, small))]
+    assert len(shown) == len(set(shown)) >= 5 * showcase_text.FEWEST
+
+
+def test_only_so_many_repeats_and_adverts_as_make_a_card_look_full(cache):
+    stock = showcase_text.Stock([cache], {})
+    stock.pools = [pool for pool in stock.pools if pool.category == "reddit"]
+    (pool,) = stock.pools
+    fits = showcase_text.fitting_rows("reddit", FULL)
+    pool.rows, pool.lesser = pool.rows[:4], [{**row, "title": f"Win prize {n}"} for n, row in enumerate(pool.rows[4:])]
+    dealer = showcase_text.Dealer(stock, slides=2, now=NOW)
+    titles = _titles(dealer.deal(0, {"reddit": (FULL, "list")}))
+    assert len(titles) == round(showcase_text.LOOKS_EMPTY * fits) < showcase_data.FULL * fits       # an advert is worse than a gap
+    assert titles[:4] == [row["title"] for row in pool.rows]
+
+    pool.rows, pool.lesser = [{**row, "title": f"Post {n}"} for n, row in enumerate([*pool.rows, *pool.lesser])], []
+    dealer = showcase_text.Dealer(stock, slides=2, now=NOW)
+    first, beside = (_titles(dealer.deal(slide, {"reddit": (FULL, "list")})) for slide in (0, 1))
+    assert len(first) == fits + 1 and showcase_data.FULL * fits <= len(beside) <= showcase_data.FULL * fits + 1
+    assert set(first) & set(beside)
+
+
+def test_a_card_of_one_publisher_goes_to_one_without_adverts(cache):
+    stock = showcase_text.Stock([cache], {})
+    stock.pools = [pool for pool in stock.pools if pool.category == "gaming"]
+    clean = stock.pools[-1]
+    for pool in stock.pools:
+        if pool is not clean:                                # two lines of its own, an advert for the third
+            pool.rows, pool.lesser = pool.rows[:2], [{**row, "title": f"Win prize {n}"} for n, row in enumerate(pool.rows[2:])]
+    small = (0.0, 0.5, 0.3, 0.16)
+    for place in (small, (0.0, 0.5, 0.3, 0.25)):
+        titles = _titles(showcase_text.Dealer(stock, now=NOW).deal(0, {"feeds_custom_1": (place, "list")}))
+        assert len(titles) >= 3 and not any("Win" in title for title in titles)
 
 
 def test_a_card_reads_its_share_as_the_app_would(cache, tmp_path):
@@ -134,7 +181,7 @@ def test_a_card_reads_its_share_as_the_app_would(cache, tmp_path):
     from core.feeds.news import NewsFeedConfig
 
     share = showcase_text.Dealer(showcase_text.Stock([cache], {}), now=NOW).deal(
-        {_card("gaming"): (FULL, "grid"), "feeds_custom_1": (FULL, "list"), "reddit": (FULL, "list")})
+        0, {_card("gaming"): (FULL, "grid"), "feeds_custom_1": (FULL, "list"), "reddit": (FULL, "list")})
     shared = tmp_path / "shared"
     for relative, record in share.files.items():
         assert showcase_data.allowed(relative)
@@ -159,29 +206,32 @@ def test_a_card_reads_its_share_as_the_app_would(cache, tmp_path):
 def test_an_advert_stands_on_a_slide_only_where_the_card_would_be_empty(cache):
     stock = showcase_text.Stock([cache], {})
     for pool in stock.pools:
-        pool.rows, pool.lesser = pool.rows[4:], [{**row, "title": "Win a prize"} for row in pool.rows[:4]]
+        pool.rows, pool.lesser = pool.rows[4:], [{**row, "title": f"Win a prize of {pool.name} {n}"}
+                                                 for n, row in enumerate(pool.rows[:4])]
     advert, story = {"title": "Win a prize"}, {"title": "A story"}
     fresh = replace(stock.pools[0], rows=[advert, story], lesser=[])
     assert (fresh.rows, fresh.lesser) == ([story], [advert])
     place = {_card("gaming"): (FULL, "list")}
-    dealer = showcase_text.Dealer(stock, now=NOW)
-    assert "Win a prize" not in _titles(dealer.deal(place))
+    dealer = showcase_text.Dealer(stock, slides=2, now=NOW)
+    assert not any("Win a prize" in title for title in _titles(dealer.deal(0, place)))
     for pool in stock.pools:
         pool.rows = []
-    assert _titles(dealer.deal(place)) and set(_titles(dealer.deal(place))) <= {"Win a prize"}
+    titles = _titles(dealer.deal(1, place))
+    assert titles and all("Win a prize" in title for title in titles)
 
 
 def test_a_place_for_a_left_out_feed_shows_a_publisher_of_another_subject(cache):
     share = showcase_text.Dealer(showcase_text.Stock([cache], {}), now=NOW).deal(
-        {_card("gaming"): (FULL, "grid"), "feeds_custom_1": (FULL, "list")})
+        0, {_card("gaming"): (FULL, "grid"), "feeds_custom_1": (FULL, "list")})
     assert share.cards["feeds_custom_1"]["feed_url"] == _provider("tech").url
     assert "nyaa" not in json.dumps(share.cards).casefold()
 
 
 def test_a_small_place_shows_several_headlines_instead_of_one_large_picture(cache):
-    dealer = showcase_text.Dealer(showcase_text.Stock([cache], {}), now=NOW)
+    dealer = showcase_text.Dealer(showcase_text.Stock([cache], {}), slides=2, now=NOW)
     small, wide = (0.6, 0.8, 0.15, 0.14), (0.4, 0.7, 0.35, 0.25)
-    views = [dealer.deal({_card("gaming"): (place, "grid")}).cards[_card("gaming")]["view_mode"] for place in (small, wide)]
+    views = [dealer.deal(slide, {_card("gaming"): (place, "grid")}).cards[_card("gaming")]["view_mode"]
+             for slide, place in enumerate((small, wide))]
     assert views == ["list", "grid"]
 
 
@@ -234,12 +284,12 @@ def test_another_publishers_pictures_do_not_keep_the_size_made_for_the_first(two
         assert place["size_payload"]["child_geometry"] == {"header": {"width_scale": 1.1}}
 
 
-def test_a_source_that_runs_dry_leaves_its_place_instead_of_a_torn_card(cache):
+def test_a_source_with_next_to_nothing_leaves_its_place_instead_of_a_torn_card(cache):
     stock = showcase_text.Stock([cache], {})
-    dealer = showcase_text.Dealer(stock, now=NOW)
-    while "reddit" in stock.cards():
-        assert "reddit" in dealer.deal({"reddit": (FULL, "list")}).cards
-    assert "reddit" not in dealer.deal({"reddit": (FULL, "list")}).cards
+    (pool,) = [pool for pool in stock.pools if pool.category == "reddit"]
+    for left, there in ((showcase_text.FEWEST, True), (showcase_text.FEWEST - 1, False)):
+        pool.rows, pool.lesser = pool.rows[:left], []
+        assert ("reddit" in showcase_text.Dealer(stock, now=NOW).deal(0, {"reddit": (FULL, "list")}).cards) == there
 
 
 def test_the_newest_record_of_a_source_counts_whoever_fetched_it(cache, tmp_path):

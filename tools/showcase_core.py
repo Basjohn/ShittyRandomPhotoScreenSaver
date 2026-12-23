@@ -30,6 +30,7 @@ import copy
 import dataclasses
 import io
 import json
+import math
 import random
 import re
 import shutil
@@ -58,10 +59,12 @@ TAIL_S = 6.0
 #: Cards that can stand in for one without data, in this order.
 STAND_INS = ("feeds_news_gaming", "feeds_news_tech", "feeds_news_anime", *showcase_text.CUSTOM_CARDS, "feeds_news_world",
              "feeds_news_us", "feeds_news_politics")
-ACHIEVEMENTS, OSD = "achievement_pulse", "system_audio_osd"
+ACHIEVEMENTS, OSD, FOLLOWED = "achievement_pulse", "system_audio_osd", "steam_progress"
 CLOCKS = ("clock", "clock2", "clock3")
 #: Cards one sees the wallpaper through, and how much each still disturbs what lies under it.
 SEE_THROUGH = dict.fromkeys(CLOCKS, 0.7)
+#: The Visualizer's own card hides nothing wholly when its preset draws bars or lines and no picture behind them.
+GLASS = ("spotify_visualizer",)
 #: Display-wide, a preset that draws a whole scene is worth this much more than one that draws a card.
 SCENE_BONUS = 0.45
 #: What a mode costs in a proposal: plain bars only where no other mode matches the colours.
@@ -70,8 +73,28 @@ MODE_COST = {"spectrum": 0.35}
 CHANCE = 0.4
 #: An arrangement the subject's boxes refuse, and one over a wallpaper nobody has drawn boxes for (its room is a guess).
 REFUSED, UNSEEN = 9.0, 0.45
+#: What a proposal pays for a wallpaper nobody has looked at: an address or a clock on a face may stand there, so it is only
+#: taken where every other one is refused (more than a wallpaper of the last shows costs).
+UNMARKED = 5.0
+#: What a wallpaper with writing on it costs where the operator chooses; a proposal never takes one.
+WRITTEN = 0.5
 #: An arrangement of more cards than this is hard to read when the finished picture is as wide as a release page.
 READABLE_CARDS = 10
+#: Cards are left out until they cover no more of the picture than this and leave this much of its figures, at most so many;
+#: never the player and the clocks.
+CROWDED, BREATHES, MOST_LEFT_OUT = 0.62, 0.85, 4
+#: The Visualizer has to be seen: a layout that gives it less of the display than this is only used when it is chosen by hand,
+#: and what it draws spans at least this share of its card, across and down.
+SMALLEST_PLACE, SMALLEST_FIGURE = 0.06, 0.30
+#: Bars and lines stand in a card to fill it: across they reach over this share of it at least.
+SHORTEST_LINE = 0.60
+#: What a place costs a figure of quite another shape, and the bars of a mode that were just seen to stand small in it.
+SHAPE = 0.6
+#: So many presets are looked at for one slide before the best of them is taken.
+LOOKS = 6
+#: The seconds a proposal looks at: the usual one is taken unless something is wrong with it. The second row costs another
+#: drawing, so it is only looked at when the first has no good one.
+LOOK_AT = ((18.0, 19.0, 20.0, 21.0, 22.0), (16.0, 17.0, 23.0, 24.0, 25.0, 26.0))
 #: How much a song's cover prefers a picture without one strong subject.
 COVER_CALM = 180.0
 #: GitHub's limit for a picture in a release text or a README.
@@ -94,6 +117,8 @@ class Slide:
     song: int = 0
     recording: str = ""               # a recording's name; "" is the showcase's own
     seconds: float = showcase_previews.SECONDS      # how far into it the picture is taken
+    moved: str = ""                   # what was wrong with the usual second, where a proposal took another one
+    without: tuple[str, ...] = ()     # cards of the layout that stay away here, so that the picture breathes
 
     @property
     def wide(self) -> bool:
@@ -101,7 +126,13 @@ class Slide:
 
     @classmethod
     def from_json(cls, row: Mapping[str, Any]) -> "Slide":
-        return cls(**{item.name: row[item.name] for item in dataclasses.fields(cls) if item.name in row})
+        return cls(**{item.name: tuple(row[item.name]) if item.name == "without" else row[item.name]
+                      for item in dataclasses.fields(cls) if item.name in row})
+
+    def showing(self, mode: str, preset: str) -> "Slide":
+        """This slide with another preset; a second that was only taken for the old one goes back to the usual one."""
+        usual = {"seconds": showcase_previews.SECONDS, "moved": ""} if self.moved else {}
+        return dataclasses.replace(self, mode=mode, preset=preset, **usual)
 
 
 @dataclass(frozen=True)
@@ -129,6 +160,8 @@ class Preset:
     picture: Path | None
     colours: showcase_match.Colours | None
     scene: bool = False                # its picture fills 16:9: a whole scene, not bars or a figure in a card
+    figure: float = 0.0                # a figure that stands alone in its card: its width by its height; 0: it fills any card
+    wanders: bool = False              # its colours go round with the clock: no picture tells what a slide will show
     case: Any = None                   # ``release_media``'s, to draw it at another moment
 
 
@@ -139,6 +172,15 @@ class Arrangement:
     payload: dict
     rects: list[tuple[str, tuple[float, float, float, float]]]
     notes: list[str] = field(default_factory=list)
+    #: Per card how much smaller than laid out it was made by hand, and which card of the layout it stands in for.
+    scales: dict[str, float] = field(default_factory=dict)
+    stands_for: dict[str, str] = field(default_factory=dict)
+
+    def authored(self, card: str) -> tuple[float, float, float, float]:
+        """The place of ``card`` at the size it is laid out in: a card made smaller by hand has its rows made smaller."""
+        x, y, width, height = dict(self.rects)[card]
+        scale = self.scales.get(card, 1.0)
+        return x, y, width / scale, height / scale
 
     def mask(self):
         return showcase_match.card_mask((rect, SEE_THROUGH.get(card, 1.0)) for card, rect in self.rects)
@@ -187,7 +229,8 @@ class Library:
             presets[case.identity, case.variant] = Preset(
                 case.identity, case.variant, case.label, case.preset, picture if known else None,
                 showcase_match.picture_colours(str(picture), picture.stat().st_mtime_ns) if known else None,
-                known and _fills_the_display(picture), case)
+                known and _fills_the_display(picture), showcase_previews.figure_shape(picture) if known else 0.0,
+                _wanders(json.loads(Path(case.preset_file).read_text(encoding="utf-8"))), case)
         return presets
 
     def read_wallpapers(self) -> None:
@@ -209,6 +252,13 @@ class Library:
         if not displays:
             raise ShowcaseError(f"layout {slot} holds no card places")
         return max(displays, key=lambda key: len(displays[key]))
+
+
+def _wanders(settings: Any) -> bool:
+    """Whether a preset lets its colours go round with the clock (the modes' rainbow switches)."""
+    if isinstance(settings, Mapping):
+        return any((str(key).endswith("rainbow_enabled") and value is True) or _wanders(value) for key, value in settings.items())
+    return isinstance(settings, list) and any(map(_wanders, settings))
 
 
 def _fills_the_display(picture: Path) -> bool:
@@ -245,10 +295,12 @@ def _shows(library: Library, sections: Mapping[str, Any], card: str) -> bool:
             and family is not None and is_widget_family_effective(library.widgets, family))
 
 
-def arrange(library: Library, slot: str, mode: str, *, mirror: bool, have: set[str]) -> Arrangement:
+def arrange(library: Library, slot: str, mode: str, *, mirror: bool, have: set[str], without: Collection[str] = ()
+            ) -> Arrangement:
     """Layout ``slot`` for ``mode``: cards that have nothing to show give their place to one that has, or leave it.
 
-    ``have`` is ``showcase_text.Stock.cards``: which cards can be filled."""
+    ``have`` is ``showcase_text.Stock.cards``: which cards can be filled. The layout's cards ``without`` stay away, and
+    nothing takes their place."""
     from core.settings.visualizer_mode_registry import get_visualizer_layout_profile
     from rendering.quick.custom_layout_hydration import clock_geometry_variant
 
@@ -261,15 +313,16 @@ def arrange(library: Library, slot: str, mode: str, *, mirror: bool, have: set[s
     def shows(card: str) -> bool:
         return _shows(library, cards, card)
 
-    if OSD in cards:                                         # it would only flash up when a volume changes
-        cards[OSD]["enabled"] = False
+    for card in {OSD, *without} & set(cards):                # the OSD would only flash up when a volume changes
+        cards[card]["enabled"] = False
+    stands_for: dict[str, str] = {}
     for clock in CLOCKS:                                     # where the operator lives is nobody's business
         cards.setdefault(clock, {})["show_timezone"] = False
     subreddits = [card for card in showcase_text.REDDIT_CARDS if card in have]      # as many Reddit cards as there are subjects
     needs_data = [card for card in list(cards) if shows(card) and card.startswith("feeds_") and card not in have]
     needs_data += [card for card in showcase_text.REDDIT_CARDS if shows(card)][len(subreddits):]
     for card in needs_data:
-        spare = next((name for name in STAND_INS if name in have and not shows(name)), None)
+        spare = next((name for name in STAND_INS if name in have and name not in without and not shows(name)), None)
         if spare is not None and card in places:
             look = _plain(library.widgets.get(spare) or {}) if card in showcase_text.REDDIT_CARDS else {}
             keep = {key: value for key, value in cards[card].items() if not look or key in ("monitor", "position")}
@@ -278,6 +331,7 @@ def arrange(library: Library, slot: str, mode: str, *, mirror: bool, have: set[s
             for root in ("monitor_bindings",):
                 if card in payload.get(root, {}):
                     payload[root][spare] = copy.deepcopy(payload[root][card])
+            stands_for[spare] = card
             notes.append(f"{card} has no entries: {spare} takes its place")
         else:
             notes.append(f"{card} has no entries: left out")
@@ -298,14 +352,22 @@ def arrange(library: Library, slot: str, mode: str, *, mirror: bool, have: set[s
             for place in variants.values():
                 rect = place["rect"]
                 rect["x"] = max(0.0, 1.0 - rect["x"] - rect["width"])
-    rects = [("spotify_visualizer", _rect(visualizer[profile]))]
+    rects, scales = [("spotify_visualizer", _rect(visualizer[profile]))], {}
     for card in sorted(cards):
         if card == "spotify_visualizer" or not shows(card) or card not in places:
             continue
         variants = places[card]
         place = variants.get(clock_geometry_variant(cards, card, library.display_key(slot))) if card.startswith("clock") else None
-        rects.append((card, _rect(place or next(iter(variants.values())))))
-    return Arrangement(payload, rects, notes)
+        place = place or next(iter(variants.values()))
+        rects.append((card, _rect(place)))
+        scales[card] = float((place.get("size_payload") or {}).get("_custom_resize_scale") or 1.0)
+    return Arrangement(payload, rects, notes, scales, stands_for)
+
+
+def hero_place(library: Library, slot: str) -> tuple[float, float, float, float]:
+    """Where a saved layout has its Visualizer."""
+    mode = library.slots[slot]["widgets"]["spotify_visualizer"].get("mode", "spectrum")
+    return arrange(library, slot, mode, mirror=False, have=set()).rects[0][1]
 
 
 def _rect(place: Mapping) -> tuple[float, float, float, float]:
@@ -356,62 +418,126 @@ class Judge:
         if lacking:
             raise ShowcaseError(f"nothing to choose from: {', '.join(lacking)}")
         agreement, pair = showcase_match.agreement, showcase_match.WEIGHTS
-        self._by_preset = pair["wallpaper_preset"] * np.array(
-            [[agreement(wall.colours, preset.colours) for preset in self.presets] for wall in self.walls])
+        # Display-wide, all one sees of the theme is the toast, and its edge is the brightest line of it.
+        self._edge_colours = [showcase_match.colours_of(np.full((1, 1, 3), theme.border[:3], dtype=np.uint8))
+                              for theme in self.themes]
+        self._by_preset, self._together, self._edges = (
+            np.stack(columns, axis=1) for columns in zip(*(self._agreeing(preset.colours) for preset in self.presets)))
         self._by_theme = pair["wallpaper_theme"] * np.array(
             [[agreement(wall.colours, theme.colours) for theme in self.themes] for wall in self.walls])
-        self._together = pair["theme_preset"] * np.array(
-            [[agreement(theme.colours, preset.colours) for preset in self.presets] for theme in self.themes])
         self._by_theme -= pair["taste"] * np.array(
             [showcase_match.taste_cost(theme.card_light, library.starred) for theme in self.themes])
-        # Display-wide, all one sees of the theme is the toast, and its edge is the brightest line of it.
-        edges = [showcase_match.colours_of(np.full((1, 1, 3), theme.border[:3], dtype=np.uint8)) for theme in self.themes]
-        self._edges = pair["wide_edge"] * np.array([[agreement(edge, preset.colours) for preset in self.presets] for edge in edges])
         self._rooms: dict[tuple[str, bool], Any] = {}
+        self._writing: Any = None
+        self._doubts: Any = None
+
+    def _agreeing(self, shown: showcase_match.Colours) -> tuple:
+        """How well what a Visualizer shows sits with every wallpaper, every theme and every theme's edge."""
+        import numpy as np
+
+        pair = showcase_match.WEIGHTS
+        return tuple(pair[weight] * np.array([showcase_match.agreement(row, shown) for row in rows]) for weight, rows in (
+            ("wallpaper_preset", [wall.colours for wall in self.walls]),
+            ("theme_preset", [theme.colours for theme in self.themes]), ("wide_edge", self._edge_colours)))
 
     def redraw(self) -> None:
         """The boxes have changed: judge every arrangement again."""
         self._rooms.clear()
+        self._writing = self._doubts = None
 
-    def room(self, layout: str, mirror: bool):
+    def written(self):
+        """Per wallpaper, whether somebody's writing stands on it: never proposed, but it may be chosen."""
+        import numpy as np
+
+        if self._writing is None:
+            self._writing = np.array([showcase_subjects.written(self.subjects.of(wall.path)) for wall in self.walls])
+        return self._writing
+
+    def doubts(self):
+        """Per wallpaper, what a proposal pays for what may stand on it: writing, or whatever nobody has looked for."""
+        import numpy as np
+
+        if self._doubts is None:
+            self._doubts = np.array([REFUSED if writing else UNMARKED * (self.subjects.of(wall.path) is None)
+                                     for wall, writing in zip(self.walls, self.written())])
+        return self._doubts
+
+    def arrangement(self, slide: Slide) -> Arrangement:
+        return arrange(self.library, slide.layout, slide.mode, mirror=slide.mirror, have=self.have, without=slide.without)
+
+    def glass(self, slide: Slide) -> tuple[str, ...]:
+        """The slide's cards one sees through: the Visualizer's, unless its preset draws a whole scene."""
+        preset = self.library.presets.get((slide.mode, slide.preset))
+        return () if preset is None or preset.scene else GLASS
+
+    def _left(self, wall: showcase_match.WallpaperFacts, arrangement: Arrangement, mask, glass: Collection[str]) -> float:
+        """What ``arrangement`` leaves free of ``wall``; far below 0 where its boxes refuse it."""
+        weight, boxes = showcase_match.WEIGHTS["room"], self.subjects.of(wall.path)
+        if boxes is None:
+            return weight * showcase_match.room(wall.subject, mask) - UNSEEN
+        shown, wrong = showcase_subjects.verdict(boxes, arrangement.rects, SEE_THROUGH, glass)
+        return -REFUSED if wrong else weight * shown
+
+    def room(self, layout: str, mirror: bool, glass: Collection[str] = ()):
         """Per wallpaper: what this arrangement leaves free of it; far below 0 where its boxes refuse it."""
         import numpy as np
 
         if layout == WIDE:                                   # the wallpaper only lends its colours
             return np.zeros(len(self.walls))
-        if (layout, mirror) not in self._rooms:
+        if (layout, mirror, glass) not in self._rooms:
             arrangement = arrange(self.library, layout, self.saved_mode(layout) or self.presets[0].mode, mirror=mirror,
                                   have=self.have)
-            mask, weight = arrangement.mask(), showcase_match.WEIGHTS["room"]
-
-            def left(wall) -> float:
-                boxes = self.subjects.of(wall.path)
-                if boxes is None:
-                    return weight * showcase_match.room(wall.subject, mask) - UNSEEN
-                shown, wrong = showcase_subjects.verdict(boxes, arrangement.rects, SEE_THROUGH)
-                return -REFUSED if wrong else weight * shown
-
-            self._rooms[layout, mirror] = np.array([left(wall) for wall in self.walls])
-        return self._rooms[layout, mirror]
+            mask = arrangement.mask()
+            self._rooms[layout, mirror, glass] = np.array([self._left(wall, arrangement, mask, glass) for wall in self.walls])
+        return self._rooms[layout, mirror, glass]
 
     def refused(self, slide: Slide) -> bool:
         """Whether a card or the clock would lie on the wallpaper's subject."""
         wall = self.place(slide)[0]
-        return wall is not None and bool(self.room(slide.layout, slide.mirror)[wall] <= -REFUSED)
+        if wall is None or slide.wide:
+            return False
+        if not slide.without:
+            return bool(self.room(slide.layout, slide.mirror, self.glass(slide))[wall] <= -REFUSED)
+        arrangement = self.arrangement(slide)
+        return self._left(self.walls[wall], arrangement, arrangement.mask(), self.glass(slide)) <= -REFUSED
 
     def saved_mode(self, layout: str) -> str | None:
         section = self.library.slots.get(layout, {}).get("widgets", {}).get("spotify_visualizer", {})
         return None if layout == WIDE else section.get("mode")
 
-    def worth(self, layout: str, mirror: bool):
-        """An array over (wallpaper, theme, preset)."""
+    def _shaped(self, layout: str):
+        """What the shape of a layout's place costs each preset: a lone figure wants a place of its own shape."""
         import numpy as np
 
-        saved = self.saved_mode(layout)
+        place = 16 / 9
+        if layout != WIDE:
+            _x, _y, width, height = hero_place(self.library, layout)
+            place *= width / height
+        fits = [min(preset.figure / place, place / preset.figure) if preset.figure else 1.0 for preset in self.presets]
+        return np.array([REFUSED if fit < SMALLEST_FIGURE else SHAPE * (1.0 - fit) for fit in fits])
+
+    def worth(self, layout: str, mirror: bool, looked: Mapping[int, "Look | None"] | None = None):
+        """An array over (wallpaper, theme, preset). ``looked``: by a preset's number what it was seen to show in this
+        layout's own card (``Looks``): its colours count instead of its usual picture's, and what stands small is refused."""
+        import numpy as np
+
+        saved, (by_preset, together, edges) = self.saved_mode(layout), (self._by_preset, self._together, self._edges)
         liked = np.array([(SCENE_BONUS * preset.scene if layout == WIDE else 0.10 * (preset.mode == saved))
-                          - MODE_COST.get(preset.mode, 0.0) for preset in self.presets])
-        return ((self._by_preset + liked)[:, None, :] + self._by_theme[:, :, None] + self._together[None, :, :]
-                + self.room(layout, mirror)[:, None, None] + (self._edges[None, :, :] if layout == WIDE else 0.0))
+                          - MODE_COST.get(preset.mode, 0.0) - REFUSED * preset.wanders for preset in self.presets]
+                         ) - self._shaped(layout)
+        if looked:
+            by_preset, together, edges = by_preset.copy(), together.copy(), edges.copy()
+            small = {self.presets[number].mode for number, look in looked.items() if look is None or look.small}
+            # What a mode's bars did in this place its other presets will do too: looked at only when nothing else is near.
+            liked -= [SHAPE * (preset.mode in small and number not in looked) for number, preset in enumerate(self.presets)]
+            for number, look in looked.items():
+                if look is None or look.small:
+                    liked[number] -= REFUSED
+                else:
+                    by_preset[:, number], together[:, number], edges[:, number] = self._agreeing(look.colours)
+        room = np.stack([self.room(layout, mirror, () if preset.scene else GLASS) for preset in self.presets], axis=1)
+        return ((by_preset + liked + room)[:, None, :] + self._by_theme[:, :, None] + together[None, :, :]
+                + (edges[None, :, :] if layout == WIDE else 0.0))
 
     def place(self, slide: Slide) -> tuple[int | None, int | None, int | None]:
         def at(rows, same) -> int | None:
@@ -422,10 +548,135 @@ class Judge:
                 at(self.presets, lambda row: (row.mode, row.variant) == (slide.mode, slide.preset)))
 
 
+@dataclass(frozen=True)
+class Look:
+    """What a slide's Visualizer shows in its own card, at the second a proposal takes."""
+
+    seconds: float
+    why: str                           # what was wrong with the usual second; "" when that one is taken
+    small: bool                        # what it draws is lost in its card
+    colours: showcase_match.Colours
+
+
+class Looks:
+    """Draws a slide's Visualizer in the slide's own card (once; the pictures are kept) and says what it shows there.
+
+    The usual second is taken unless it is blown out, empty or covered (``showcase_previews.fault``); then the nearest good
+    one of ``LOOK_AT``. ``draw(preset, recording, seconds, world)`` makes the pictures that lack: in a process of its own."""
+
+    def __init__(self, library: Library, draw: Callable[..., None] | None = None) -> None:
+        self._library, self._draw = library, draw or self._drawn_apart
+
+    def _drawn_apart(self, preset: Preset, recording: str, seconds: Sequence[float], world: showcase_previews.World) -> None:
+        run = subprocess.run(
+            [sys.executable, str(ROOT / "tools" / "showcase_previews.py"), "--moments", f"{preset.mode}/{preset.variant}",
+             "--recording", recording, "--world", str(world), "--at", *(f"{second:g}" for second in seconds)],
+            cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace",
+            creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0)
+        if run.returncode:
+            self._library.notify(f"{preset.label} could not be drawn: {(run.stdout + run.stderr).strip()[-300:]}")
+
+    def __call__(self, slide: Slide) -> Look | None:
+        """None for a preset that cannot be drawn there."""
+        preset = self._library.presets[slide.mode, slide.preset]
+        if preset.case is None:
+            return None
+        world, there = hero_world(self._library, slide), {}
+        length = showcase_previews.recording_seconds(showcase_previews.recording_path(slide.recording))
+        for row in LOOK_AT:
+            paths = {second: showcase_previews.picture_path(preset.case, slide.recording, second, world)
+                     for second in row if second <= length - 1.0}
+            lacking = [second for second, path in paths.items() if not path.is_file()]
+            if lacking:
+                self._library.notify(f"looking at {preset.mode}/{preset.label} in {slide.layout} ...")
+                self._draw(preset, slide.recording, lacking, world)
+            there |= {second: path for second, path in paths.items() if path.is_file()}
+            if not there:
+                return None
+            second, why, good = showcase_previews.good_moment(there, slide.seconds)
+            if good:
+                break
+        picture = there[second]
+        across, down = showcase_previews.figure_box(picture)
+        return Look(second, why, min(across, down) < SMALLEST_FIGURE or not preset.figure and across < SHORTEST_LINE,
+                    showcase_match.picture_colours(str(picture), picture.stat().st_mtime_ns))
+
+
+def leave_out(judge: Judge, slide: Slide) -> tuple[str, ...]:
+    """The cards of the slide's layout that stay away so that the picture behind them breathes: while there are more than
+    ``READABLE_CARDS``, or they cover too much, or they hide too much of a figure, the card goes that frees most."""
+    if slide.wide or judge.place(slide)[0] is None:
+        return ()
+    whole = judge.arrangement(dataclasses.replace(slide, without=()))
+    boxes, gone = judge.subjects.of(slide.wallpaper) or (), []
+
+    def left(gone: Sequence[str]) -> list[tuple[str, tuple]]:
+        return [row for row in whole.rects if row[0] not in gone]
+
+    def ease(rects: Sequence[tuple[str, tuple]]) -> float:
+        there = [rect for _card, rect in rects]
+        return 2.0 * showcase_subjects.free_share(boxes, there) - showcase_subjects.covered_share(there)
+
+    while len(gone) < MOST_LEFT_OUT:
+        rects = left(gone)
+        if (len(rects) <= READABLE_CARDS and showcase_subjects.covered_share(rect for _card, rect in rects) <= CROWDED
+                and showcase_subjects.verdict(boxes, rects, SEE_THROUGH, judge.glass(slide))[0] >= BREATHES):
+            break
+        spare = [card for card, _rect in whole.rects[1:] if card not in (*gone, "media", *CLOCKS)]
+        if not spare:
+            break
+        gone.append(max(spare, key=lambda card: ease(left([*gone, card]))))
+    return tuple(sorted(whole.stands_for.get(card, card) for card in gone))
+
+
+def in_order(library: Library, slides: Sequence[Slide], worth: Sequence[float]) -> list[Slide]:
+    """The slides as a show: the strongest first (never the fullest arrangement), a display-wide one last, for the last is
+    what one remembers; beside each other never two of one Visualizer or two display-wide ones, nor, where it can be
+    helped, two of one arrangement (saved twice counts as one)."""
+    cards = sorted((n for n, slide in enumerate(slides) if not slide.wide), key=lambda n: -worth[n])
+    wide = sorted((n for n, slide in enumerate(slides) if slide.wide), key=lambda n: -worth[n])
+    if not cards:
+        return [slides[n] for n in wide]
+    full = {n: fullness(library, slides[n].layout) - len(slides[n].without) for n in cards}
+    opens = next((n for n in cards if full[n] < max(full.values())), cards[0])
+    line = [opens, *(n for n in cards if n != opens)]
+    last = wide[:1]
+    for place, n in enumerate(wide[1:], 1):                  # the others at even distances
+        line.insert(round(place * len(cards) / len(wide)) + place - 1, n)
+
+    def beside(first: int, second: int, strict: bool) -> bool:
+        a, b = slides[first], slides[second]
+        return not (a.mode == b.mode or a.wide and b.wide or strict and alike(library, a.layout, b.layout))
+
+    for strict in (True, False):
+        steps = [20_000]
+
+        def lay(done: list[int], left: list[int]) -> list[int] | None:
+            steps[0] -= 1
+            if not left:
+                return done if not last or beside(done[-1], last[0], strict) else None
+            for n in left:
+                if steps[0] > 0 and beside(done[-1], n, strict):
+                    found = lay([*done, n], [other for other in left if other != n])
+                    if found is not None:
+                        return found
+            return None
+
+        found = lay(line[:1], line[1:])
+        if found is not None:
+            return [slides[n] for n in (*found, *last)]
+    return [slides[n] for n in (*line, *last)]
+
+
 def propose(library: Library, layouts: Sequence[str], *, have: set[str], seed: int = 0,
-            history: Sequence[Mapping] | None = None, taken: Sequence[Slide] = (), judge: Judge | None = None) -> list[Slide]:
-    """One slide per entry of ``layouts``, in that order; no wallpaper, theme or preset twice, none the last shows had
-    if there is another, and the modes spread. ``taken`` are slides already chosen for this show."""
+            history: Sequence[Mapping] | None = None, taken: Sequence[Slide] = (), judge: Judge | None = None,
+            look: Callable[[Slide], Look | None] | None = None, show: int | None = None) -> list[Slide]:
+    """One slide per entry of ``layouts``; no wallpaper, theme or preset twice, none the last shows had if there is another,
+    and the modes spread. ``taken`` are slides already chosen for this show.
+
+    ``look`` (``Looks``) shows what a preset really does in the slide's card; its colours decide then, and it may take
+    another second than the usual one. The first ``show`` slides (all when None) come in the order of a show
+    (``in_order``), the others as spare ones behind them, the strongest first."""
     import numpy as np
 
     judge = judge or Judge(library, have)
@@ -439,6 +690,7 @@ def propose(library: Library, layouts: Sequence[str], *, have: set[str], seed: i
     noise = (chance.uniform(-0.05, 0.05, size=(len(walls), len(presets)))
              + chance.uniform(0.0, CHANCE, size=(len(walls), 1)) + chance.uniform(0.0, 0.6 * CHANCE, size=(1, len(presets))))
     chosen: list[Slide] = []
+    strengths: list[float] = []
     songs = list(range(len(showcase_data.songs())))
     rng.shuffle(songs)
     for layout in layouts:
@@ -451,24 +703,39 @@ def propose(library: Library, layouts: Sequence[str], *, have: set[str], seed: i
         theme_cost = np.array([-1.0 * any(theme.theme_id == slide.theme for slide in earlier)
                                - 0.12 * any(theme.theme_id == slide.theme for slide in used) for theme in themes])
         wall_cost = np.array([-9.0 * any(wall.path == slide.wallpaper for slide in earlier)
-                              - 4.0 * (wall.path in old_wallpapers)
+                              - 4.0 * (wall.path in old_wallpapers) - judge.doubts()[number]
                               - 0.55 * max((_same_colours(wall.colours, library.wallpapers[slide.wallpaper].colours)
                                             for slide in earlier if slide.wallpaper in library.wallpapers), default=0.0)
-                              for wall in walls])
+                              for number, wall in enumerate(walls)])
         cost = (noise + spread)[:, None, :] + theme_cost[None, :, None] + wall_cost[:, None, None]
-        best = None
-        for mirror in (False,) if layout == WIDE else (False, True):
-            total = judge.worth(layout, mirror) + cost
-            at = np.unravel_index(int(np.argmax(total)), total.shape)
-            if best is None or total[at] > best[0] + (0.02 if mirror else 0.0):
-                best = (float(total[at]), at, mirror)
-        _score, (wall, theme, preset), mirror = best
-        chosen.append(Slide(walls[wall].path, themes[theme].theme_id, presets[preset].mode, presets[preset].variant, layout,
-                            mirror, songs[len(earlier) % len(songs)]))
-    return chosen
+        looked: dict[int, Look | None] = {}
+        while True:
+            best = None
+            for mirror in (False,) if layout == WIDE else (False, True):
+                worth = judge.worth(layout, mirror, looked)
+                total = worth + cost
+                if len(looked) >= LOOKS:
+                    total[:, :, [number for number in range(len(presets)) if number not in looked]] = -np.inf
+                at = np.unravel_index(int(np.argmax(total)), total.shape)
+                if best is None or total[at] > best[0] + (0.02 if mirror else 0.0):
+                    best = (float(total[at]), at, mirror, float(worth[at]))
+            _score, (wall, theme, preset), mirror, strength = best
+            slide = Slide(walls[wall].path, themes[theme].theme_id, presets[preset].mode, presets[preset].variant, layout,
+                          mirror, songs[len(earlier) % len(songs)])
+            if look is None or preset in looked:
+                break
+            looked[int(preset)] = look(slide)
+        seen = looked.get(int(preset))
+        if seen is not None:
+            slide = dataclasses.replace(slide, seconds=seen.seconds, moved=seen.why)
+        chosen.append(dataclasses.replace(slide, without=leave_out(judge, slide)))
+        strengths.append(strength)
+    first = len(chosen) if show is None else min(show, len(chosen))
+    spare = sorted(range(first, len(chosen)), key=lambda number: -strengths[number])
+    return [*in_order(library, chosen[:first], strengths[:first]), *(chosen[number] for number in spare)]
 
 
-PARTS = ("wallpaper", "theme", "preset", "layout")
+PARTS = ("wallpaper", "theme", "preset", "layout", "cards")
 
 
 def alternatives(judge: Judge, slide: Slide, part: str, *, taken: Sequence[Slide] = (), count: int = 12) -> list[Slide]:
@@ -478,10 +745,16 @@ def alternatives(judge: Judge, slide: Slide, part: str, *, taken: Sequence[Slide
     if part not in PARTS:
         raise ValueError(part)
     others = [other for other in taken if other != slide]
+    if part == "cards":                                      # one more of them, or one less
+        there = [] if slide.wide else judge.arrangement(slide)
+        shown = [there.stands_for.get(card, card) for card, _rect in there.rects[1:]] if there else []
+        return [dataclasses.replace(slide, without=tuple(sorted({*slide.without} ^ {card})))
+                for card in (*slide.without, *shown)][:count]
     if part == "layout":
         layouts = [layout for layout in (*sorted(judge.library.slots), WIDE) if layout != slide.layout]
-        found = [dataclasses.replace(slide, layout=layout, mirror=_better_mirrored(judge, slide, layout))
+        found = [dataclasses.replace(slide, layout=layout, mirror=_better_mirrored(judge, slide, layout), without=())
                  for layout in layouts]
+        found = [dataclasses.replace(other, without=leave_out(judge, other)) for other in found]
         return [other for other in found if not judge.refused(other)][:count]
     wall, theme, preset = judge.place(slide)
     worth = judge.worth(slide.layout, slide.mirror)
@@ -490,18 +763,24 @@ def alternatives(judge: Judge, slide: Slide, part: str, *, taken: Sequence[Slide
     worth = worth[:, slice(None) if theme is None or part == "theme" else [theme]]
     worth = worth[:, :, slice(None) if preset is None or part == "preset" else [preset]]
     axis = ("wallpaper", "theme", "preset").index(part)
-    ranked = np.argsort(-worth.mean(axis=tuple(other for other in range(3) if other != axis)))
+    value = worth.mean(axis=tuple(other for other in range(3) if other != axis))
+    ranked = np.argsort(-(value - WRITTEN * judge.written() if part == "wallpaper" else value))
     made = {"wallpaper": lambda at: {"wallpaper": judge.walls[at].path},
             "theme": lambda at: {"theme": judge.themes[at].theme_id},
             "preset": lambda at: {"mode": judge.presets[at].mode, "preset": judge.presets[at].variant}}[part]
+    # Cards that were left out for the old wallpaper's sake come back; those the operator took away stay away.
+    follows = part == "wallpaper" and slide.without == leave_out(judge, slide)
     result = []
     for at in ranked:
         change = made(int(at))
         if any(all(getattr(other, name) == value for name, value in change.items()) for other in (slide, *others)):
             continue
-        if part == "wallpaper" and judge.refused(dataclasses.replace(slide, **change)):
+        found = slide.showing(**change) if part == "preset" else dataclasses.replace(slide, **change)
+        if follows:
+            found = dataclasses.replace(found, without=leave_out(judge, found))
+        if part == "wallpaper" and judge.refused(found):
             continue
-        result.append(dataclasses.replace(slide, **change))
+        result.append(found)
         if len(result) == count:
             break
     return result
@@ -511,7 +790,8 @@ def _better_mirrored(judge: Judge, slide: Slide, layout: str) -> bool:
     wall = judge.place(slide)[0]
     if layout == WIDE or wall is None:
         return False
-    return bool(judge.room(layout, True)[wall] > judge.room(layout, False)[wall] + 0.02)
+    left = [judge.room(layout, mirror, judge.glass(slide))[wall] for mirror in (True, False)]
+    return bool(left[0] > left[1] + 0.02)
 
 
 def _same_colours(first: showcase_match.Colours, second: showcase_match.Colours) -> float:
@@ -544,7 +824,7 @@ def thumbnail(library: Library, slide: Slide, have: set[str], size: tuple[int, i
         rects = [("now playing", (0.033, 0.79, 0.236, 0.17))]
     else:
         picture = filled(slide.wallpaper, (width, height)).point(lambda value: round(value * 0.75))
-        rects = arrange(library, slide.layout, slide.mode, mirror=slide.mirror, have=have).rects
+        rects = arrange(library, slide.layout, slide.mode, mirror=slide.mirror, have=have, without=slide.without).rects
         left, top, right, bottom = pixels(rects[0][1])
         if shown:
             hero = filled(shown, (max(1, right - left), max(1, bottom - top)), 0.025)
@@ -635,7 +915,8 @@ def _cover_middle(boxes: Sequence[showcase_subjects.Box] | None) -> float | None
     """Where across a wallpaper the square of a cover has to stand to hold every face whole; None when it cannot."""
     from tools.showcase_subjects import CUT
 
-    heads = [box for box in boxes or () if box.kind == "face"] or list(boxes or ())
+    boxes = [box for box in boxes or () if box.kind != "writing"]
+    heads = [box for box in boxes if box.kind == "face"] or boxes
     if not heads:
         return 0.5
     left, right = min(box.left for box in heads), max(box.right for box in heads)
@@ -680,7 +961,7 @@ def choose_covers(library: Library, slides: Sequence[Slide], subjects: showcase_
         boxes = subjects.of(facts.path)
         if boxes is None:
             return -0.4 - COVER_CALM * float(facts.subject.max()) - 0.6 * showcase_match.cut_off(facts.subject)
-        return -REFUSED if _cover_middle(boxes) is None else 0.0
+        return -REFUSED if _cover_middle(boxes) is None or showcase_subjects.written(boxes) else 0.0
 
     taken = {slide.wallpaper for slide in slides}
     chosen = []
@@ -715,54 +996,54 @@ def slide_music(recording: Path, seconds: float):
 def deal_texts(library: Library, slides: Sequence[Slide], folder: Path, stock: showcase_text.Stock, data: Path,
                seed: int = 0) -> list[tuple[Arrangement, dict, Path | None]]:
     """Per slide its arrangement, its cards' settings and the folder of its cache files (None display-wide)."""
-    now = time.time()
+    now, have = time.time(), stock.cards()
 
     def views(arrangement: Arrangement) -> dict:
-        return {card: (rect, str((library.widgets.get(card) or {}).get("view_mode", "list")))
-                for card, rect in arrangement.rects if card.startswith("feeds_") or card in showcase_text.REDDIT_CARDS}
+        return {card: (arrangement.authored(card), str((library.widgets.get(card) or {}).get("view_mode", "list")))
+                for card, _rect in arrangement.rects if card.startswith("feeds_") or card in showcase_text.REDDIT_CARDS}
 
     def laid(slide: Slide, have: set[str]) -> Arrangement:
         layout = wide_slot(library) if slide.wide else slide.layout
-        return arrange(library, layout, slide.mode, mirror=slide.mirror, have=have)
+        return arrange(library, layout, slide.mode, mirror=slide.mirror, have=have, without=slide.without)
+
+    def holds(slide: Slide, card: str, rule: Callable[[Sequence[float]], int]) -> int:
+        arrangement = laid(slide, have)
+        return 0 if slide.wide or card not in dict(arrangement.rects) else rule(arrangement.authored(card))
 
     cards = [slide for slide in slides if not slide.wide]
-    wish = sum(showcase_text.fitting_rows(card, rect, view) + 1 for slide in cards
-               for card, (rect, view) in views(laid(slide, stock.cards())).items() if card.startswith("feeds_"))
-    dealer = showcase_text.Dealer(stock, demand=wish, now=now, seed=seed)
-    followed = showcase_data.followed_news(data, len(cards), now, lambda title: not showcase_text.unfit(title)
-                                           and not showcase_text.lesser(title))
-    friends = showcase_data.friends_on_slides(data, [showcase_text.friends_shown(dict(laid(slide, stock.cards()).rects).get(
-        "friend_pulse", (0, 0, 0, 0))) for slide in cards])
+    dealer = showcase_text.Dealer(stock, slides=len(slides), now=now, seed=seed)
+    followed = showcase_data.followed_news(data, [holds(slide, FOLLOWED, showcase_text.games_shown) for slide in slides], now,
+                                           lambda title: not showcase_text.unfit(title) and not showcase_text.lesser(title))
+    friends = showcase_data.friends_on_slides(
+        data, [holds(slide, "friend_pulse", showcase_text.friends_shown) for slide in cards])
     games = showcase_data.achievement_games(data, len(cards))
     # Only slides that show the achievement card use up a game.
-    showing = [slide for slide in cards if any(card == ACHIEVEMENTS for card, _rect in laid(slide, stock.cards()).rects)]
+    showing = [slide for slide in cards if any(card == ACHIEVEMENTS for card, _rect in laid(slide, have).rects)]
     forgotten = showcase_data.forgotten_games(data, library.widgets, [
         {int(row["appid"]) for path, record in games[showing.index(slide)][0].items() if path.endswith("recent_games.json")
          for row in record["payload"]["response"]["games"]} if games and slide in showing else set() for slide in cards])
     artwork = data / showcase_data.SHARED / "cache/feeds/artwork"
     result: list[Any] = [None] * len(slides)
 
-    def tallest(slide: Slide) -> int:
-        return max((showcase_text.fitting_rows(card, rect, view) for card, (rect, view) in views(laid(slide, stock.cards())).items()
-                    if card in showcase_text.CUSTOM_CARDS), default=0)
+    def demand(slide: Slide) -> int:
+        return sum(showcase_text.fitting_rows(card, rect, view) for card, (rect, view) in views(laid(slide, have)).items())
 
-    # One publisher has to fill a card alone: the tallest card chooses first, while the publishers still have enough.
-    for number, slide in sorted(enumerate(slides), key=lambda row: 0 if row[1].wide else -tallest(row[1])):
-        have = stock.cards()
+    # The slide that needs most is dealt first, while no line has been used.
+    for number, slide in sorted(enumerate(slides), key=lambda row: 0 if row[1].wide else -demand(row[1])):
         arrangement = laid(slide, have)
         if slide.wide:
             result[number] = (arrangement, {}, None)
             continue
-        share = dealer.deal(views(arrangement))
-        dry = set(views(arrangement)) - set(share.cards)
-        if dry:
-            arrangement = arrange(library, slide.layout, slide.mode, mirror=slide.mirror, have=set(share.cards) | {"gmail"})
+        share = dealer.deal(number, views(arrangement))
+        if set(views(arrangement)) - set(share.cards):
+            arrangement = laid(slide, set(share.cards) | {"gmail"})
         for note in arrangement.notes:
             library.notify(f"slide {number + 1}: {note}")
         part = cards.index(slide)
         share.files["cache/gmail_cache.json"] = showcase_data.invented_mail(now, part)
-        for path, record in (dealt[part] for dealt in (followed, friends, forgotten) if dealt):
-            share.files[path] = record
+        for row in (followed[number] if followed else None, *(dealt[part] for dealt in (friends, forgotten) if dealt)):
+            if row is not None:
+                share.files[row[0]] = row[1]
         if games and slide in showing:
             files, own_settings = games[showing.index(slide)]
             share.files.update(files)
@@ -777,10 +1058,17 @@ def deal_texts(library: Library, slides: Sequence[Slide], folder: Path, stock: s
                 artwork.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(picture, artwork / picture.name)
         result[number] = (arrangement, share.cards, own)
-    if dealer.part < 0.75:
-        library.notify(f"the headlines at hand fill {dealer.part:.0%} of this show's feed cards: \"Fetch fresh headlines\" "
-                       "brings more")
     return result
+
+
+def songs_of(slides: Sequence[Slide], songs: int) -> list[int]:
+    """Which of ``songs`` songs each slide plays: its own, or the next free one where an earlier slide of the show has it.
+    Slides that were proposed at different times know nothing of each other."""
+    played: list[int] = []
+    for slide in slides:
+        turn = [(slide.song + step) % songs for step in range(songs)]
+        played.append(min(turn, key=played.count))
+    return played
 
 
 def session_plan(library: Library, slides: Sequence[Slide], folder: Path, stock: showcase_text.Stock, data: Path,
@@ -795,7 +1083,8 @@ def session_plan(library: Library, slides: Sequence[Slide], folder: Path, stock:
     rows = []
     texts = deal_texts(library, slides, folder / "texts", stock, data, seed)
     subjects = showcase_subjects.Subjects()
-    for number, (slide, cover, (arrangement, cards, own)) in enumerate(zip(slides, choose_covers(library, slides, subjects), texts)):
+    covers_of, played = choose_covers(library, slides, subjects), songs_of(slides, len(songs))
+    for number, (slide, cover, song, (arrangement, cards, own)) in enumerate(zip(slides, covers_of, played, texts)):
         source = Path(slide.wallpaper)
         picture = wallpapers / f"{number:02d}{source.suffix.lower()}"
         shutil.copyfile(source, picture)
@@ -806,7 +1095,7 @@ def session_plan(library: Library, slides: Sequence[Slide], folder: Path, stock:
         rows.append({"wallpaper": str(picture), "theme": slide.theme, "mode": slide.mode,
                      "preset": library.presets[slide.mode, slide.preset].index, "wide": slide.wide,
                      "layout": arrangement.payload, "cards": cards, "texts": str(own) if own else None,
-                     "song": {**songs[slide.song % len(songs)], "cover": str(cover_file)},
+                     "song": {**songs[song], "cover": str(cover_file)},
                      "music": {"file": str(music / f"{number:02d}.npy"), "rate": rate, "lead_s": lead}})
     return {"slides": rows, "seed": seed}
 
@@ -899,8 +1188,13 @@ def _collect(library: Library, slides: Sequence[Slide], run: Path, show: Path, c
             shutil.copyfile(run / "frames" / row["file"], kept)
             for text in row["empty"]:
                 library.notify(f"slide {number + 1}: a card says {text!r}")
+            for card, (shown, fits) in row.get("filled", {}).items():
+                if shown < showcase_data.FULL * fits:
+                    library.notify(f"slide {number + 1}: {card} shows {shown} rows where {fits} fit; "
+                                   "\"Fetch fresh headlines\" brings more")
         rows.append({"slide": dataclasses.asdict(slide), "file": str(kept.relative_to(show)) if kept else None,
-                     "empty": row["empty"] if row else [], "seconds": row["seconds"] if row else None,
+                     "empty": row["empty"] if row else [], "filled": row.get("filled", {}) if row else {},
+                     "seconds": row["seconds"] if row else None,
                      "off_by_s": row["off_by_s"] if row else None})
     return {"slides": rows, "failure": report.get("failure"), "exit": code,
             "network_refused": sum(report["network_refused"].values())}
@@ -990,22 +1284,29 @@ def fullness(library: Library, slot: str) -> int:
                for card in library.slots[slot]["custom_layout"]["displays"][library.display_key(slot)])
 
 
-def default_layouts(library: Library, count: int, rng: random.Random) -> list[str]:
-    """``count`` places in a show: every fourth is display-wide, the rest go round the saved layouts. Those that still
-    read when the picture is a page's width come first, and of two that are alike one; none opens with the fullest."""
-    slots = sorted(library.slots)
-    rng.shuffle(slots)
-
+def alike(library: Library, first: str, second: str) -> bool:
+    """Whether two places in a show are one arrangement: the same layout, or two saved ones with the same cards in the same
+    places."""
     def places(slot: str) -> dict:
         return {card: _rect(next(iter(variants.values()))) for card, variants in _plain(
             library.slots[slot]["custom_layout"]["displays"][library.display_key(slot)]).items() if variants}
 
-    def alike(first: dict, second: dict) -> bool:
-        return first.keys() == second.keys() and all(
-            abs(a - b) < 0.02 for card in first for a, b in zip(first[card], second[card]))
+    if first == second or WIDE in (first, second):
+        return first == second
+    one, other = places(first), places(second)
+    return one.keys() == other.keys() and all(abs(a - b) < 0.02 for card in one for a, b in zip(one[card], other[card]))
 
-    held = {slot: places(slot) for slot in slots}
-    twins = {slot for number, slot in enumerate(slots) if any(alike(held[slot], held[other]) for other in slots[:number])}
+
+def default_layouts(library: Library, count: int, rng: random.Random) -> list[str]:
+    """``count`` places in a show: every fourth is display-wide, the rest go round the saved layouts whose Visualizer is
+    large enough to be seen. Those that still read when the picture is a page's width come first, and of two that are
+    alike one; none opens with the fullest."""
+    slots = sorted(library.slots)
+    rng.shuffle(slots)
+    seen = [slot for slot in slots if math.prod(hero_place(library, slot)[2:]) >= SMALLEST_PLACE]
+    slots = seen or slots
+
+    twins = {slot for number, slot in enumerate(slots) if any(alike(library, slot, other) for other in slots[:number])}
     cards = {slot: fullness(library, slot) for slot in slots}
     slots.sort(key=lambda slot: (cards[slot] > READABLE_CARDS) + (slot in twins))
     first = next((slot for slot in slots if cards[slot] < max(cards.values())), None)
@@ -1064,8 +1365,8 @@ def main(argv=None) -> int:
         if args.shots:
             slides = [Slide.from_json(row) for row in json.loads(args.shots.read_text(encoding="utf-8"))]
         else:
-            slides = propose(library, _layouts(library, args), have=available_cards(library, args.also),
-                             seed=args.seed)
+            slides = propose(library, _layouts(library, args), have=available_cards(library, args.also), seed=args.seed,
+                             look=Looks(library))
         if args.action == "propose":
             print(json.dumps([dataclasses.asdict(slide) for slide in slides], indent=1))
             return 0
