@@ -173,6 +173,31 @@ Guided Setup follow-ups and a theme catalogue release question.
   - **Proof:** the first press changes no setting and rebuilds nothing; the second loads through the existing owner; a
     hidden run with a picture of the preview on two themes; frame times across a save; the README's key table and the
     Spec's slot section.
+- [ ] **Shaders prepare themselves ahead (operator, 23 Dec):** "That could be accomplished in the background or a
+      visible small themed Shader Compilation step which is increasingly common nowadays. Could even compile in the
+      settings menu but would need interupption and resume resilience." Before the next public release; does not hold
+      the operator's own builds. After Concrete Rain's 6e ([page](Design/Concrete_Rain.md)), which splits its two
+      compiles of 16 s: one shader is the smallest piece that can be stopped or resumed.
+  - **Today:** a mode's shaders compile when it is first shown, on the core's own thread, while the old picture plays on
+    ([as built, ABI 59](../Future_Work/Native_Core_P3_Decisions.md)). Nothing is prepared ahead, nothing says why a mode
+    is late, the result is saved only at a clean close, and a close waits for the compile in flight.
+  - **At the saver's start:** only the chosen mode and preset, and it never holds the saver or the wallpaper. If it
+    takes longer than about a second, the visualizer's card shows a small line in the theme's own look ("Preparing
+    Concrete Rain") with a thin bar. No other mode is prepared while the saver plays.
+  - **With Settings open:** everything else, quietly: the chosen mode's other presets, then the modes in the cycle, then
+    the rest. A small themed strip at the window's foot shows it, with Pause; it goes when all is ready and never covers
+    or blocks a control. Guided Setup's last page shows the same strip. Paused on battery.
+  - **Interruption:** in a process of its own at below-normal priority, which can be stopped at any moment, in the
+    middle of a compile too, so closing Settings or starting the saver never waits, and a driver that crashes on a
+    shader takes nothing with it. **To prove first:** that what one process compiled is ready for the next, from the
+    driver's store or ours (proven so far for two devices' owners inside one process only).
+  - **Resume:** a small list beside the shader file says what is ready, for this driver, card, core version and shader
+    contents; written after each shader. The large file is written at the end, at a stop and at most every few minutes
+    between (SSD). A changed driver or an update prepares again only what no longer fits.
+  - **Progress** counts expected time, not shaders, so the bar does not stand still at the heavy ones.
+  - **Proof:** killed in mid-compile and started again, it continues and repeats at most that one; the saver starts
+    while it runs without a late frame; a cold first start of every mode before and after; pictures of the strip on a
+    light and a dark theme.
 - [ ] **An orbit option in the Visualizer Capture Studio (operator, 18 Dec: "very nice ... when appropriate"; lower
   priority):** for the modes that have one, the camera's own orbit settings in the Capture Studio's GUI.
 

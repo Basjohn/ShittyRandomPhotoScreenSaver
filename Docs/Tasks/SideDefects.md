@@ -167,3 +167,13 @@ stall pair) are in the [Watchlist](Watchlist.md).
       (`raw_audio_scale.ANALYSIS_SAMPLE_RATE`). A cure changes reactivity, so nothing is touched without the operator.
       Owner: the lead, with SMP step 4, which measures it ([what was
       found](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#5-the-ring-for-the-visualizers)).
+- [ ] **The saved shader file only grows, and is written whole at every close (found 23 Dec).** The core's
+      `srpss_core_vulkan` and Qt Quick's `qqpc_vulkan` load the old contents, add the new and write everything back,
+      changed or not (`native/core/src/job_service.cpp` `tearDown`, `pipeline_cache.cpp`). Nothing drops a shader that
+      no longer exists. In source runs the core's file reached 166 MB in under 20 hours of changing shaders (1,177
+      entries; the installed copy's 13 MB, 276), and Qt's is as large. Users see the slow form: Qt's file grows with
+      every update until the driver changes. The operator (23 Dec): shaders on the SSD are "not a problem if they do not
+      accumulate". Cure: a new file when the core or the shader packs change, the old one deleted; no write when nothing
+      new was compiled. Only SRPSS's own files: the driver's store (`NVIDIA/DXCache`) holds other apps' shaders and is
+      never touched (operator, 23 Dec: "Don't mess with my other app shaders"). Owner: Concrete Rain's builder with 6e,
+      before [shaders prepare themselves](QoL.md).
