@@ -334,6 +334,62 @@ def test_visualizer_page_is_a_narrow_list_with_the_selected_modes_preview(qapp, 
         page.deleteLater()
 
 
+def test_a_preview_picture_starts_where_the_words_around_it_do(qapp, settings) -> None:
+    """The picture files carry a soft shadow all round: placed by their file's edge the pictures stood to the right of
+    their title and of the choice under them."""
+    from PySide6.QtWidgets import QWidget
+    from ui.onboarding.common import ImagePanel
+
+    def picture_start(panel):
+        shown = panel.pixmap()
+        line = shown.copy(0, shown.height() // 2, shown.width(), 1).toImage()
+        first = next(x for x in range(line.width()) if line.pixelColor(x, 0).alpha() >= 250)
+        return panel.x() + panel.contentsMargins().left() + first / shown.devicePixelRatio()
+
+    for page_class in (VisualizerPage, WidgetsPage):
+        page = page_class(settings)
+        page.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, True)
+        page.resize(1000, 600)
+        try:
+            page.show()
+            page.refresh()
+            for row in range(page.rows.count()):
+                page.rows.setCurrentRow(row)
+                qapp.processEvents()
+                picture = next(p for p in page.findChildren(ImagePanel) if p.isVisibleTo(page))
+                words = [w for w in picture.parentWidget().findChildren(QWidget) if w.isVisibleTo(page) and w is not picture
+                         and w.parentWidget() is picture.parentWidget()]
+                assert words and len({w.x() for w in words}) == 1
+                assert picture_start(picture) == pytest.approx(words[0].x(), abs=1.5), page.rows.item(row).text()
+        finally:
+            page.close()
+            page.deleteLater()
+
+
+def test_the_arrow_keys_walk_the_transitions_list_as_it_is_read(qapp, settings) -> None:
+    from PySide6.QtTest import QTest
+
+    page = TransitionsPage(settings)
+    page.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, True)
+    page.resize(1173, 540)
+    try:
+        page.show()
+        page.refresh()
+        qapp.processEvents()
+        page.rows.setCurrentRow(0)
+        QTest.keyClick(page.rows, Qt.Key.Key_Right)
+        assert page.rows.currentRow() == 1
+        top = page.rows.visualItemRect(page.rows.item(1))
+        QTest.keyClick(page.rows, Qt.Key.Key_Down)
+        below = page.rows.visualItemRect(page.rows.currentItem())
+        assert below.left() == top.left() and below.top() >= top.bottom()
+        QTest.keyClick(page.rows, Qt.Key.Key_End)
+        assert page.rows.currentRow() == page.rows.count() - 1
+    finally:
+        page.close()
+        page.deleteLater()
+
+
 def test_ready_page_summarises_the_real_context_menu(qapp, settings, monkeypatch) -> None:
     from PySide6.QtWidgets import QLabel
 

@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING, Any, Callable
 
 from PySide6.QtCore import QSignalBlocker, Qt
 from PySide6.QtGui import QFont
-from PySide6.QtWidgets import QCheckBox, QGroupBox, QLabel, QSlider, QSpinBox, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QGroupBox, QLabel, QLayout, QSlider, QSpinBox, QVBoxLayout, QWidget
 
 from core.settings.fullscreen_overlays import (
     CORNERS,
@@ -37,7 +37,14 @@ from core.settings.fullscreen_overlays import (
 from rendering.widget_descriptors import CUSTOM_POSITION_OPTION_LABEL
 from ui.tabs import shared_styles
 from ui.tabs.media.builder_scaffold import build_collapsible_bucket
-from ui.tabs.shared_styles import add_aligned_row, style_group_box
+from ui.tabs.shared_styles import (
+    add_aligned_row,
+    add_check_columns,
+    add_font_row,
+    add_pair_row,
+    add_switch_row,
+    style_group_box,
+)
 from ui.widgets import StyledComboBox, StyledFontComboBox
 
 if TYPE_CHECKING:
@@ -72,9 +79,7 @@ class FullscreenModePage(QWidget):
         layout.setSpacing(14)
         group = QGroupBox("Fullscreen Mode")
         style_group_box(group)
-        group_layout = QVBoxLayout(group)
-        group_layout.setContentsMargins(18, 18, 18, 18)
-        group_layout.setSpacing(10)
+        group_layout = shared_styles.fit_group_layout(QVBoxLayout(group))
         intro = QLabel("What the Visualizer shows over itself while it fills the display.")
         intro.setWordWrap(True)
         shared_styles.apply_shared_label_style(intro, "INFO_LABEL_STYLE")
@@ -85,7 +90,7 @@ class FullscreenModePage(QWidget):
             tab, group_layout, mode_key=FULLSCREEN_BUCKET_SCOPE, bucket_key=FULLSCREEN_BUCKETS[0], title="Display",
             helper_text="How the Visualizer meets the edges of the display.")
         style_row = add_aligned_row(display_layout, f"{DISPLAY_STYLE_CONTROL.label}:")[0]
-        self.display_style = StyledComboBox(size_variant="hero")
+        self.display_style = StyledComboBox()
         self.display_style.setObjectName("fullscreen_display_style")
         for value, label in zip(DISPLAY_STYLE_CONTROL.choices, DISPLAY_STYLE_CONTROL.labels, strict=True):
             self.display_style.addItem(label, value)
@@ -99,30 +104,33 @@ class FullscreenModePage(QWidget):
             tab, group_layout, mode_key=FULLSCREEN_BUCKET_SCOPE, bucket_key=FULLSCREEN_BUCKETS[1], title="Preset Name",
             helper_text="The preset's name, shown for a moment when the preset changes.")
         self.preset_corner = self._corner_row(preset_layout, "preset")
+        shown = add_check_columns(preset_layout)
         self.preset_always_show = self._check(
-            preset_layout, "Always Show", "preset", "always_show",
+            shown, "Always Show", "preset", "always_show",
             "Keep the preset's name on screen; a new preset fades in its place.")
         self.preset_card = self._check(
-            preset_layout, "Card", "preset", "card",
+            shown, "Card", "preset", "card",
             "Show the name on a card with the theme's border and surface, like the widgets.")
 
         _host, now_playing_layout = build_collapsible_bucket(
             tab, group_layout, mode_key=FULLSCREEN_BUCKET_SCOPE, bucket_key=FULLSCREEN_BUCKETS[2], title="Now Playing",
             helper_text="Artist, song and artwork, shown for a moment when the track changes.")
         self.now_playing_corner = self._corner_row(now_playing_layout, "now_playing")
+        when = add_check_columns(now_playing_layout)
         self.now_playing_always_show = self._check(
-            now_playing_layout, "Always Show", "now_playing", "always_show",
+            when, "Always Show", "now_playing", "always_show",
             "Keep the track on screen; a new track fades in its place.")
         self.now_playing_hover_reveal = self._check(
-            now_playing_layout, "Show On Hover", "now_playing", "hover_reveal",
+            when, "Show On Hover", "now_playing", "hover_reveal",
             "Once the track has faded, pointing at where it sits fades it back in; it fades again after the pointer "
             "leaves.")
+        controls_half, style_half = add_pair_row(now_playing_layout)
         self.now_playing_media_controls = self._check(
-            now_playing_layout, "Media Controls", "now_playing", "media_controls",
+            controls_half, "Media Controls", "now_playing", "media_controls",
             "Previous, play/pause and next beside the track. They control the Media widget's player and need "
             "Interaction Mode (or Ctrl held), like every widget control.")
-        controls_row = add_aligned_row(now_playing_layout, "Controls Style:")[0]
-        self.now_playing_controls_style = StyledComboBox(size_variant="hero")
+        controls_row = add_aligned_row(style_half, "Controls Style:")[0]
+        self.now_playing_controls_style = StyledComboBox()
         self.now_playing_controls_style.addItem("Media Bar", "bar")
         self.now_playing_controls_style.addItem("Floating Glyphs", "floating")
         self.now_playing_controls_style.setToolTip("Use the Media card's bar or its transport glyphs without a surface.")
@@ -133,41 +141,36 @@ class FullscreenModePage(QWidget):
                                           str(self.now_playing_controls_style.currentData())))
         controls_row.addWidget(self.now_playing_controls_style)
         controls_row.addStretch()
+        self.now_playing_bar_fill_opacity = self._opacity_slider(
+            now_playing_layout, "Media Bar Fill Opacity:", "bar_fill_opacity_adjust",
+            "Adjust only the fullscreen transport bar's Normal surface fill. "
+            "Zero uses the theme's current Normal-card opacity; text, separators and borders are unaffected.")
         self.now_playing_seek_bar = self._check(
             now_playing_layout, "Seek Bar", "now_playing", "seek_bar",
             "The Media widget's seek bar under the track, in its colours. Click it to seek; like Media Controls it "
             "needs Interaction Mode (or Ctrl held).")
         self.now_playing_card = self._check(
-            now_playing_layout, "Card", "now_playing", "card",
+            None, "Card", "now_playing", "card",
             "Show Now Playing on a Normal, theme-coloured translucent card. The artwork retains its "
             "Media widget border; the card's fill opacity is independently adjustable.")
-        self.now_playing_bar_fill_opacity = self._opacity_slider(
-            now_playing_layout, "Media Bar Fill Opacity:", "bar_fill_opacity_adjust",
-            "Adjust only the fullscreen transport bar's Normal surface fill. "
-            "Zero uses the theme's current Normal-card opacity; text, separators and borders are unaffected.")
         self.now_playing_card_fill_opacity = self._opacity_slider(
-            now_playing_layout, "Card Fill Opacity:", "card_fill_opacity_adjust",
+            now_playing_layout, self.now_playing_card, "card_fill_opacity_adjust",
             "Adjust only the fullscreen Now Playing card's Normal surface fill. "
             "Zero uses the theme's current Normal-card opacity; text, artwork, border and shadow are unaffected.")
 
         _host, text_layout = build_collapsible_bucket(
             tab, group_layout, mode_key=FULLSCREEN_BUCKET_SCOPE, bucket_key=FULLSCREEN_BUCKETS[3], title="Text",
             helper_text="The font both overlays use.")
-        font_row = add_aligned_row(text_layout, "Font:")[0]
-        self.font_combo = StyledFontComboBox(size_variant="hero")
+        self.font_combo = StyledFontComboBox()
         self.font_combo.setToolTip("The overlays' font. Text is white, with a soft shadow over bright visuals.")
         self.font_combo.currentFontChanged.connect(self._on_font_changed)
-        font_row.addWidget(self.font_combo)
-        font_row.addStretch()
-        size_row = add_aligned_row(text_layout, "Font Size:")[0]
         self.font_size = QSpinBox()
         self.font_size.setRange(FONT_SIZE_MIN, FONT_SIZE_MAX)
         self.font_size.setAccelerated(True)
         self.font_size.setSuffix(" px")
         self.font_size.setToolTip("The song and preset size; the artist line and the artwork follow it.")
         self.font_size.valueChanged.connect(lambda value: self._set_value(("font_size",), int(value)))
-        size_row.addWidget(self.font_size)
-        size_row.addStretch()
+        add_font_row(text_layout, self.font_combo, self.font_size)
 
         layout.addWidget(group)
         layout.addStretch()
@@ -206,23 +209,27 @@ class FullscreenModePage(QWidget):
         with QSignalBlocker(combo):
             combo.setCurrentIndex(custom_index if moved else max(0, combo.findData(self._values[overlay]["corner"])))
 
-    def _check(self, parent: QVBoxLayout, label: str, overlay: str, key: str, tooltip: str) -> QCheckBox:
+    def _check(self, parent: QLayout | None, label: str, overlay: str, key: str, tooltip: str) -> QCheckBox:
+        """A switch in ``parent``; None: the row that says how much of it there is places it."""
         check = QCheckBox(label)
         check.setObjectName(f"fullscreen_{overlay}_{key}")
         check.setProperty("circleIndicator", True)
         check.setToolTip(tooltip)
         check.toggled.connect(lambda checked, name=overlay, field=key: self._set_value((name, field), bool(checked)))
-        parent.addWidget(check)
+        if parent is not None:
+            parent.addWidget(check)
         return check
 
-    def _opacity_slider(self, parent: QVBoxLayout, label: str, key: str, tooltip: str) -> QSlider:
-        row = add_aligned_row(parent, label)[0]
+    def _opacity_slider(self, parent: QVBoxLayout, label: str | QCheckBox, key: str, tooltip: str) -> QSlider:
+        """A fill's strength behind its label, or behind the switch that turns it on."""
+        row = add_switch_row(parent, label) if isinstance(label, QCheckBox) else add_aligned_row(parent, label)[0]
         slider = QSlider(Qt.Orientation.Horizontal)
         slider.setObjectName(f"fullscreen_now_playing_{key}")
         slider.setRange(-100, 100)
         slider.setSingleStep(5)
         slider.setPageStep(10)
         slider.setToolTip(tooltip)
+        slider.setAccessibleName("Card Fill Opacity" if isinstance(label, QCheckBox) else label.rstrip(":"))
         label_value = QLabel("+0.00")
         label_value.setObjectName(f"fullscreen_now_playing_{key}_value")
         label_value.setMinimumWidth(48)

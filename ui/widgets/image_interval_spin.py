@@ -9,8 +9,8 @@ from core.settings.default_contract import (
     IMAGE_INTERVAL_STEP_SECONDS,
 )
 
-# The unit the control's value is shown in, beside it.
-IMAGE_INTERVAL_UNIT = "Seconds"
+# The unit the control's value is shown in, inside the box like every other one.
+IMAGE_INTERVAL_UNIT = "seconds"
 
 
 def make_image_interval_spin(parent=None) -> QSpinBox:
@@ -19,5 +19,5 @@ def make_image_interval_spin(parent=None) -> QSpinBox:
     spin.setRange(IMAGE_INTERVAL_MIN_SECONDS, IMAGE_INTERVAL_MAX_SECONDS)
     spin.setSingleStep(IMAGE_INTERVAL_STEP_SECONDS)
     spin.setAccelerated(True)
-    spin.setSuffix("")
+    spin.setSuffix(f" {IMAGE_INTERVAL_UNIT}")
     return spin

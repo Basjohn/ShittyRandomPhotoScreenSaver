@@ -184,7 +184,20 @@ shipped theme and compares the scene pixels). The chrome reuses Settings' owners
   `tests/test_studio_chrome.py`, the rim lit along every edge with a negative control).
 - **Scrolling and single groups (16 Dec).** A panel with more below shows its scroll bar all the time, in the panel's
   margin (`inspectorScrollBar`, and the Response Editor's target list): without it, rows under the edge looked missing.
+  The horizontal bar is off in every scroll view of the Studio: it never had anything to scroll and was never seen, but
+  it took the clicks of the lowest 10 px (23 Dec; `tests/test_studio_switch_rows_click.py`).
   A panel whose only group repeats the panel's title shows no group header (`InspectorGroup.bare`).
+- **A panel of a feature that is off (23 Dec)** ends under its switch, or under the line that says what it waits for: at
+  most one row shows and the rest wait (`dashboardPanel.idle`). Its place and width come from the page's weights alone,
+  so flipping a switch moves no panel; when the feature comes on the panel grows to the others' height where it stands,
+  in 180 ms. A mode declares nothing for it.
+- **Two columns of rows (23 Dec).** A panel wide enough for its rows in two columns shows them so (`groupRows`), read
+  down the first and then the second; the Tab order is the same either way. Wide enough: 280 px a column, 340 with a
+  colour and its opacity, 390 with a quiet and a loud end, so that no row loses its one line. Where the second column
+  starts comes from the table (`pages.second_column`): nearest the middle, but never between a row and the one it works
+  under, a switch and the row below it, or neighbours named alike, as far as a split can. Hidden rows count, so a
+  switch moves no row to the other column. A list that would scroll beside short ones takes `pages.LONG_LIST` of the
+  width (Spectrum's Render, Dev Curve's Audio Analysis). Tests: `tests/test_studio_control_alignment.py`.
 - **Instrument wells.** Signal-trace cards, the response-curve box and the transport bar (with its time readout) sit
   on the `well` role derived from the theme's input surface in both palette polarities. Their inks
   (`wellText`, `wellDim`, `wellTrace1..3`) are the panel's

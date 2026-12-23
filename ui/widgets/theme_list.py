@@ -66,6 +66,7 @@ class _ThemeRowDelegate(QStyledItemDelegate):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.row_height = 0                  # what the list's height leaves for a row; 0: as high as it needs
         self._star_path = QPainterPath()
         for number in range(10):
             radius = self.STAR * (.46 if number % 2 == 0 else .21)
@@ -87,7 +88,7 @@ class _ThemeRowDelegate(QStyledItemDelegate):
 
     def sizeHint(self, option, index):
         result = super().sizeHint(option, index)
-        result.setHeight(max(result.height(), self.SIDE + 8))
+        result.setHeight(max(result.height(), self.SIDE + 8, self.row_height))
         # Names elide inside the viewport; their length must never push the
         # decorations beyond the visible right edge.
         result.setWidth(self.SIDE + self.STAR + self.GAP + 2 * self.MARGIN)
@@ -151,6 +152,8 @@ class ThemeListWidget(OutlinedListWidget):
         item.setData(_ORDER_ROLE, self.count() if order is None else order)
         self.addItem(item)
         self.update_theme_item(item, theme)
+        if self.count() == 1:
+            self._fill_with_whole_rows()     # its rows came after its size
 
     def update_theme_item(self, item, theme) -> None:
         """(Re)derive an item's palette preview and filter terms from ``theme``."""
@@ -164,6 +167,17 @@ class ThemeListWidget(OutlinedListWidget):
         self._vocabulary_revision += 1
         self._apply_filter()
         return item
+
+    def resizeEvent(self, event):  # noqa: N802 - Qt override
+        super().resizeEvent(event)
+        self._fill_with_whole_rows()
+
+    def _fill_with_whole_rows(self) -> None:
+        rows = self.itemDelegate()
+        held, rows.row_height = rows.row_height, 0
+        rows.row_height = self.whole_rows(self.sizeHintForRow(0)) if self.count() else held
+        if rows.row_height != held:
+            self.scheduleDelayedItemsLayout()
 
     # -- type-in filter (view state only) ---------------------------------------------------------------
 

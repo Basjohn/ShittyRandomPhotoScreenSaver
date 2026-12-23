@@ -10,9 +10,8 @@ from typing import TYPE_CHECKING
 from PySide6.QtWidgets import (
     QVBoxLayout, QHBoxLayout, QLabel, QWidget,
     QCheckBox, QSpinBox, QGroupBox,
-    QLineEdit, QSlider,
+    QLineEdit,
 )
-from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont
 
 from core.logging.logger import get_logger
@@ -22,12 +21,17 @@ from ui.tabs.shared_styles import (
     STATUS_LABEL_STYLE,
     style_group_box,
     add_aligned_row,
-    create_inline_label,
+    add_check_columns,
+    add_font_row,
+    add_pair_row,
+    add_row_note,
     build_bucket_toggle,
+    fit_group_layout,
+    fit_nested_rows,
     finalize_bucket_body as _finalize_bucket_body,
 )
 from ui.widgets import StyledComboBox, StyledFontComboBox
-from ui.tabs.widget_surface_material_row import add_surface_material_row
+from ui.tabs.widget_card_rows import add_card_colour_rows, add_frame_row, page_around
 
 if TYPE_CHECKING:
     from ui.tabs.widgets_tab import WidgetsTab
@@ -77,8 +81,6 @@ def build_weather_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
 
     Returns the weather container widget.
     """
-    from ui.tabs.widgets_tab import NoWheelSlider
-
     def _aligned_row(
         parent: QVBoxLayout,
         label_text: str,
@@ -92,13 +94,10 @@ def build_weather_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
         )
         return row
 
-    def _inline_label(text: str) -> QLabel:
-        return create_inline_label(text)
-
     weather_group = QGroupBox("Weather Widget")
     style_group_box(weather_group)
-    weather_layout = QVBoxLayout(weather_group)
-    weather_layout.setSpacing(16)
+    page = page_around(weather_group)
+    weather_layout = fit_group_layout(QVBoxLayout(weather_group))
 
     # Enable weather
     tab.weather_enabled = QCheckBox("Enable Weather Widget")
@@ -159,53 +158,44 @@ def build_weather_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     location_row.addWidget(tab.weather_location)
     location_row.addStretch()
 
-    # Position
-    weather_pos_row = _aligned_row(source_layout, "Position:")
+    # Position, and on which display
+    position_half, display_half = add_pair_row(source_layout)
+    weather_pos_row = _aligned_row(position_half, "Position:")
     tab.weather_position = StyledComboBox()
     tab.weather_position.addItems(list(get_widget_position_option_labels("weather")))
+    tab._set_combo_text(tab.weather_position, tab._default_str('weather', 'position'))
     tab.weather_position.currentTextChanged.connect(tab._save_settings)
     tab.weather_position.currentTextChanged.connect(tab._update_stack_status)
     weather_pos_row.addWidget(tab.weather_position)
-    tab._set_combo_text(tab.weather_position, tab._default_str('weather', 'position'))
-    tab.weather_stack_status = QLabel("")
-    tab.weather_stack_status.setMinimumWidth(100)
-    tab.weather_stack_status.setStyleSheet(STATUS_LABEL_STYLE)
-    weather_pos_row.addWidget(tab.weather_stack_status)
     weather_pos_row.addStretch()
 
-    # Display (monitor selection)
-    weather_disp_row = _aligned_row(source_layout, "Display:")
-    tab.weather_monitor_combo = StyledComboBox(size_variant="compact")
+    weather_disp_row = _aligned_row(display_half, "Display:")
+    tab.weather_monitor_combo = StyledComboBox()
     tab.weather_monitor_combo.addItems(["ALL", "1", "2", "3"])
+    monitor_default = tab._widget_default('weather', 'monitor')
+    tab._set_combo_text(tab.weather_monitor_combo, str(monitor_default))
     tab.weather_monitor_combo.currentTextChanged.connect(tab._save_settings)
     tab.weather_monitor_combo.currentTextChanged.connect(tab._update_stack_status)
     weather_disp_row.addWidget(tab.weather_monitor_combo)
-    monitor_default = tab._widget_default('weather', 'monitor')
-    tab._set_combo_text(tab.weather_monitor_combo, str(monitor_default))
     weather_disp_row.addStretch()
 
-    # Font family
-    weather_font_family_row = _aligned_row(source_layout, "Font:")
-    tab.weather_font_combo = StyledFontComboBox(size_variant="hero")
-    default_weather_font = tab._default_str('weather', 'font_family')
-    tab.weather_font_combo.setCurrentFont(QFont(default_weather_font))
-    tab.weather_font_combo.currentFontChanged.connect(tab._save_settings)
-    weather_font_family_row.addWidget(tab.weather_font_combo)
-    weather_font_family_row.addStretch()
+    tab.weather_stack_status = QLabel("")
+    tab.weather_stack_status.setStyleSheet(STATUS_LABEL_STYLE)
+    add_row_note(source_layout, tab.weather_stack_status)
 
-    # Font size
-    weather_font_row = _aligned_row(source_layout, "Font Size:")
+    # Font: which, and how large
     tab.weather_font_size = QSpinBox()
     tab.weather_font_size.setRange(12, 72)
+    tab.weather_font_size.setSuffix(" px")
     tab.weather_font_size.setValue(tab._default_int('weather', 'font_size'))
     tab.weather_font_size.setAccelerated(True)
     tab.weather_font_size.valueChanged.connect(tab._save_settings)
     tab.weather_font_size.valueChanged.connect(tab._update_stack_status)
-    weather_font_row.addWidget(tab.weather_font_size)
-    font_px = _inline_label("px")
-    font_px.setMinimumWidth(24)
-    weather_font_row.addWidget(font_px)
-    weather_font_row.addStretch()
+    tab.weather_font_combo = StyledFontComboBox()
+    default_weather_font = tab._default_str('weather', 'font_family')
+    tab.weather_font_combo.setCurrentFont(QFont(default_weather_font))
+    tab.weather_font_combo.currentFontChanged.connect(tab._save_settings)
+    add_font_row(source_layout, tab.weather_font_combo, tab.weather_font_size)
 
     # Text color
     weather_color_row = _aligned_row(appearance_layout, "Text Colour:")
@@ -224,7 +214,8 @@ def build_weather_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.weather_show_forecast.setToolTip("Display tomorrow's forecast below current weather")
     tab.weather_show_forecast.stateChanged.connect(tab._save_settings)
     tab.weather_show_forecast.stateChanged.connect(tab._update_stack_status)
-    content_layout.addWidget(tab.weather_show_forecast)
+    shown_parts = add_check_columns(content_layout)
+    shown_parts.addWidget(tab.weather_show_forecast)
 
     # Separate from the compact Tomorrow line. Height admission is owned by QML.
     tab.weather_show_five_day_forecast = QCheckBox("Show 5-Day Forecast")
@@ -234,7 +225,7 @@ def build_weather_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
         "Show five daily icons and short weekday labels when the card has vertical room"
     )
     tab.weather_show_five_day_forecast.stateChanged.connect(tab._save_settings)
-    content_layout.addWidget(tab.weather_show_five_day_forecast)
+    shown_parts.addWidget(tab.weather_show_five_day_forecast)
 
     # Show details row
     tab.weather_show_details = QCheckBox("Show Details (Rain/Humidity/Wind)")
@@ -242,7 +233,7 @@ def build_weather_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.weather_show_details.setChecked(tab._default_bool('weather', 'show_details_row'))
     tab.weather_show_details.setToolTip("Display weather detail metrics with icons")
     tab.weather_show_details.stateChanged.connect(tab._save_settings)
-    content_layout.addWidget(tab.weather_show_details)
+    shown_parts.addWidget(tab.weather_show_details)
 
     # Show condition icon
     tab.weather_show_icon = QCheckBox("Show Weather Icon")
@@ -250,29 +241,28 @@ def build_weather_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.weather_show_icon.setChecked(tab._default_bool('weather', 'show_condition_icon'))
     tab.weather_show_icon.setToolTip("Display weather condition icon (clear, cloudy, rain, etc.)")
     tab.weather_show_icon.stateChanged.connect(tab._save_settings)
-    content_layout.addWidget(tab.weather_show_icon)
+    shown_parts.addWidget(tab.weather_show_icon)
 
     # Icon sub-controls container (shown only when show_icon is checked)
     tab._weather_icon_container = QWidget()
-    _icon_layout = QVBoxLayout(tab._weather_icon_container)
-    _icon_layout.setContentsMargins(0, 0, 0, 12)
-    _icon_layout.setSpacing(12)
+    icon_place_half, icon_size_half = add_pair_row(fit_nested_rows(QVBoxLayout(tab._weather_icon_container)))
 
-    icon_align_row = _aligned_row(_icon_layout, "Icon Position:")
-    tab.weather_icon_alignment = StyledComboBox(size_variant="compact")
-    tab.weather_icon_alignment.addItems(["LEFT", "RIGHT"])
+    icon_align_row = _aligned_row(icon_place_half, "Icon Position:")
+    tab.weather_icon_alignment = StyledComboBox()
+    for words, side in (("Left", "LEFT"), ("Right", "RIGHT")):
+        tab.weather_icon_alignment.addItem(words, side)
     tab._set_combo_text(tab.weather_icon_alignment, tab._default_str('weather', 'icon_alignment'))
     tab.weather_icon_alignment.currentTextChanged.connect(tab._save_settings)
     icon_align_row.addWidget(tab.weather_icon_alignment)
     icon_align_row.addStretch()
 
-    icon_size_row = _aligned_row(_icon_layout, "Icon Size:")
+    icon_size_row = _aligned_row(icon_size_half, "Icon Size:")
     tab.weather_icon_size = QSpinBox()
     tab.weather_icon_size.setRange(32, 192)
+    tab.weather_icon_size.setSuffix(" px")
     tab.weather_icon_size.setValue(tab._default_int('weather', 'icon_size'))
     tab.weather_icon_size.valueChanged.connect(tab._save_settings)
     icon_size_row.addWidget(tab.weather_icon_size)
-    icon_size_row.addWidget(_inline_label("px"))
     icon_size_row.addStretch()
 
     content_layout.addWidget(tab._weather_icon_container)
@@ -284,66 +274,13 @@ def build_weather_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.weather_show_background.setProperty("circleIndicator", True)
     tab.weather_show_background.setChecked(tab._default_bool('weather', 'show_background'))
     tab.weather_show_background.stateChanged.connect(tab._save_settings)
-    appearance_layout.addWidget(tab.weather_show_background)
-    add_surface_material_row(tab, _aligned_row(appearance_layout, "Surface Material:"), "weather")
+    add_frame_row(tab, appearance_layout, tab.weather_show_background, "weather")
 
     # Background sub-controls container (shown only when show_background is checked)
     tab._weather_bg_container = QWidget()
-    _bg_layout = QVBoxLayout(tab._weather_bg_container)
-    _bg_layout.setContentsMargins(0, 0, 0, 12)
-    _bg_layout.setSpacing(12)
+    _bg_layout = fit_nested_rows(QVBoxLayout(tab._weather_bg_container))
 
-    weather_opacity_row = _aligned_row(_bg_layout, "Background Opacity:")
-    tab.weather_bg_opacity = NoWheelSlider(Qt.Orientation.Horizontal)
-    tab.weather_bg_opacity.setMinimum(0)
-    tab.weather_bg_opacity.setMaximum(100)
-    weather_bg_opacity_pct = int(round(tab._default_float('weather', 'bg_opacity') * 100))
-    tab.weather_bg_opacity.setValue(weather_bg_opacity_pct)
-    tab.weather_bg_opacity.setTickPosition(QSlider.TickPosition.TicksBelow)
-    tab.weather_bg_opacity.setTickInterval(10)
-    tab.weather_bg_opacity.valueChanged.connect(tab._save_settings)
-    weather_opacity_row.addWidget(tab.weather_bg_opacity)
-    tab.weather_opacity_label = QLabel(f"{weather_bg_opacity_pct}%")
-    tab.weather_bg_opacity.valueChanged.connect(lambda v: tab.weather_opacity_label.setText(f"{v}%"))
-    tab.weather_opacity_label.setMinimumWidth(50)
-    weather_opacity_row.addWidget(tab.weather_opacity_label)
-
-    weather_bg_color_row = _aligned_row(_bg_layout, "Background Colour:")
-    weather_bg_color_row.setSpacing(12)
-    tab.weather_bg_color_btn = ColorSwatchButton(title="Choose Weather Background Colour")
-    tab.weather_bg_color_btn.set_color(tab._weather_bg_color)
-    tab.weather_bg_color_btn.color_changed.connect(
-        lambda c: (setattr(tab, '_weather_bg_color', c), tab._save_settings())
-    )
-    weather_bg_color_row.addWidget(tab.weather_bg_color_btn)
-    weather_bg_color_row.addStretch()
-
-    weather_border_color_row = _aligned_row(_bg_layout, "Border Colour:")
-    weather_border_color_row.setSpacing(12)
-    tab.weather_border_color_btn = ColorSwatchButton(title="Choose Weather Border Colour")
-    tab.weather_border_color_btn.set_color(tab._weather_border_color)
-    tab.weather_border_color_btn.color_changed.connect(
-        lambda c: (setattr(tab, '_weather_border_color', c), tab._save_settings())
-    )
-    weather_border_color_row.addWidget(tab.weather_border_color_btn)
-    weather_border_color_row.addStretch()
-
-    weather_border_opacity_row = _aligned_row(_bg_layout, "Border Opacity:")
-    tab.weather_border_opacity = NoWheelSlider(Qt.Orientation.Horizontal)
-    tab.weather_border_opacity.setMinimum(0)
-    tab.weather_border_opacity.setMaximum(100)
-    weather_border_opacity_pct = int(round(tab._default_float('weather', 'border_opacity') * 100))
-    tab.weather_border_opacity.setValue(weather_border_opacity_pct)
-    tab.weather_border_opacity.setTickPosition(QSlider.TickPosition.TicksBelow)
-    tab.weather_border_opacity.setTickInterval(10)
-    tab.weather_border_opacity.valueChanged.connect(tab._save_settings)
-    weather_border_opacity_row.addWidget(tab.weather_border_opacity)
-    tab.weather_border_opacity_label = QLabel(f"{weather_border_opacity_pct}%")
-    tab.weather_border_opacity.valueChanged.connect(
-        lambda v: tab.weather_border_opacity_label.setText(f"{v}%")
-    )
-    tab.weather_border_opacity_label.setMinimumWidth(50)
-    weather_border_opacity_row.addWidget(tab.weather_border_opacity_label)
+    add_card_colour_rows(tab, _bg_layout, "weather", title="Weather")
 
     appearance_layout.addWidget(tab._weather_bg_container)
     tab.weather_show_background.stateChanged.connect(lambda: _update_weather_bg_visibility(tab))
@@ -353,11 +290,11 @@ def build_weather_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     weather_margin_row = _aligned_row(source_layout, "Margin:")
     tab.weather_margin = QSpinBox()
     tab.weather_margin.setRange(0, 200)
+    tab.weather_margin.setSuffix(" px")
     tab.weather_margin.setValue(tab._default_int('weather', 'margin'))
     tab.weather_margin.setToolTip("Distance from screen edge in pixels")
     tab.weather_margin.valueChanged.connect(tab._save_settings)
     weather_margin_row.addWidget(tab.weather_margin)
-    weather_margin_row.addWidget(_inline_label("px"))
     weather_margin_row.addStretch()
 
     for toggle, body in (
@@ -371,11 +308,7 @@ def build_weather_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.weather_enabled.stateChanged.connect(lambda: _update_weather_enabled_visibility(tab))
     _update_weather_enabled_visibility(tab)
 
-    container = QWidget()
-    container_layout = QVBoxLayout(container)
-    container_layout.setContentsMargins(0, 20, 0, 0)
-    container_layout.addWidget(weather_group)
-    return container
+    return page
 
 
 def load_weather_settings(tab: WidgetsTab, widgets: dict) -> None:
@@ -401,7 +334,7 @@ def load_weather_settings(tab: WidgetsTab, widgets: dict) -> None:
     tab.weather_show_background.setChecked(tab._config_bool('weather', weather_config, 'show_background'))
     weather_opacity_pct = int(round(tab._config_float('weather', weather_config, 'bg_opacity') * 100))
     tab.weather_bg_opacity.setValue(weather_opacity_pct)
-    tab.weather_opacity_label.setText(f"{weather_opacity_pct}%")
+    tab.weather_bg_opacity_label.setText(f"{weather_opacity_pct}%")
 
     weather_color_data = weather_config.get('color', tab._widget_default('weather', 'color'))
     tab._weather_color = QColor(*weather_color_data)
@@ -446,7 +379,7 @@ def save_weather_settings(tab: WidgetsTab) -> dict:
         'show_five_day_forecast': tab.weather_show_five_day_forecast.isChecked(),
         'show_details_row': tab.weather_show_details.isChecked(),
         'show_condition_icon': tab.weather_show_icon.isChecked(),
-        'icon_alignment': tab.weather_icon_alignment.currentText(),
+        'icon_alignment': tab.weather_icon_alignment.currentData(),
         'icon_size': tab.weather_icon_size.value(),
         'show_background': tab.weather_show_background.isChecked(),
         'bg_opacity': tab.weather_bg_opacity.value() / 100.0,

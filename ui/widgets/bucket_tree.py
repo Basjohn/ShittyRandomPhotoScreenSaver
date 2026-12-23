@@ -10,38 +10,92 @@ from collections.abc import Iterator
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
-from PySide6.QtWidgets import QLabel, QLayout, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QGridLayout, QLabel, QLayout, QLayoutItem, QSizePolicy, QVBoxLayout, QWidget
 
 from ui.settings_theme_runtime import get_active_settings_theme
 
 
 BUCKET_CHILD_INDENT = 18  # logical pixels; one shared gutter per hierarchy level
+RAIL_AT = 4               # where the rail stands in that gutter
+BRANCH_CLEARANCE = 7      # between a branch and the words it leads to: touching them, it read as a minus sign
 
 
-def _first_visible_widget(layout: QLayout, owner: QWidget) -> QWidget | None:
-    """Find the leading visible label/control, without entering a child bucket."""
-    for index in range(layout.count()):
-        item = layout.itemAt(index)
+def _rail_pen() -> QPen:
+    color = QColor(*get_active_settings_theme().bucket_rail_color().as_tuple())
+    color.setAlphaF(color.alphaF() * 0.42)
+    pen = QPen(color, 1.0)
+    pen.setCapStyle(Qt.PenCapStyle.FlatCap)
+    return pen
+
+
+class RailLine(QWidget):
+    """One thin line in the rails' colour: upright between two lists that stand side by side, level from a name to what
+    belongs to it in the next column. It takes the room its layout has left."""
+
+    def __init__(self, orientation: Qt.Orientation, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        grow, thin = QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
+        self._level = orientation == Qt.Orientation.Horizontal
+        self.setSizePolicy(*((grow, thin) if self._level else (thin, grow)))
+        (self.setFixedHeight if self._level else self.setFixedWidth)(1)
+
+    def paintEvent(self, _event) -> None:  # type: ignore[override]
+        painter = QPainter(self)
+        painter.setPen(_rail_pen())
+        painter.drawLine(QPointF(0.5, 0.5), QPointF(self.width() - 0.5, 0.5) if self._level
+                         else QPointF(0.5, self.height() - 0.5))
+        painter.end()
+
+
+def _items(layout: QLayout) -> list[QLayoutItem]:
+    return [layout.itemAt(index) for index in range(layout.count())]
+
+
+def _first_visible_widget(items: list[QLayoutItem], owner: QWidget, *, words: bool = False) -> QWidget | None:
+    """Find the leading visible label/control, without entering a child bucket (``words``: explanatory text counts)."""
+    for item in items:
         widget = item.widget()
         if widget is not None:
             if (isinstance(widget, BucketTreeBody) or not widget.isVisibleTo(owner)
-                    or widget.property("settingsAnnotation")):
+                    or (widget.property("settingsAnnotation") and not words)):
                 continue
             if isinstance(widget, QLabel) and not widget.text() and widget.pixmap().isNull():
                 continue  # empty alignment placeholders are not visible controls
             inner = widget.layout()
             if inner is not None:
-                leading = _first_visible_widget(inner, owner)
+                leading = _first_visible_widget(_items(inner), owner, words=words)
                 if leading is not None:
                     return leading
                 continue
             return widget
         inner = item.layout()
         if inner is not None:
-            leading = _first_visible_widget(inner, owner)
+            leading = _first_visible_widget(_items(inner), owner, words=words)
             if leading is not None:
                 return leading
     return None
+
+
+def _row_start(items: list[QLayoutItem], owner: QWidget) -> QWidget | None:
+    """Where one horizontal row begins, or None for a row that holds no control.
+
+    A row's own label can carry a description style (Guided Setup's form rows, a status line before its button). It is
+    still where the row begins: a rail that went on to the control ran straight through its words."""
+    if _first_visible_widget(items, owner) is None:
+        return None
+    return _first_visible_widget(items, owner, words=True)
+
+
+def _rows_of(layout: QLayout) -> Iterator[list[QLayoutItem]]:
+    """The rows a layout shows: each row of a grid (check boxes in columns, a table), or the whole of any other. A grid
+    row whose first place is empty has no start of its own at the rail."""
+    if not isinstance(layout, QGridLayout):
+        yield _items(layout)
+        return
+    for row in range(layout.rowCount()):
+        first = layout.itemAtPosition(row, 0)
+        if first is not None:
+            yield [first]
 
 
 def _row_widgets(layout: QLayout, owner: QWidget) -> Iterator[QWidget]:
@@ -63,9 +117,7 @@ def _row_widgets(layout: QLayout, owner: QWidget) -> Iterator[QWidget]:
             if isinstance(inner, QVBoxLayout):
                 yield from _row_widgets(inner, owner)
             elif inner is not None:
-                leading = _first_visible_widget(inner, owner)
-                if leading is not None:
-                    yield leading
+                yield from filter(None, (_row_start(row, owner) for row in _rows_of(inner)))
             else:
                 yield widget
         else:
@@ -73,9 +125,7 @@ def _row_widgets(layout: QLayout, owner: QWidget) -> Iterator[QWidget]:
             if isinstance(inner, QVBoxLayout):
                 yield from _row_widgets(inner, owner)
             elif inner is not None:
-                leading = _first_visible_widget(inner, owner)
-                if leading is not None:
-                    yield leading
+                yield from filter(None, (_row_start(row, owner) for row in _rows_of(inner)))
 
 
 class BucketTreeBody(QWidget):
@@ -111,26 +161,20 @@ class BucketTreeBody(QWidget):
         anchors = self.branch_anchors()
         if not anchors:
             return
-        # The current layout margin defines the gutter; endpoints always come
-        # from the actual widgets, including after resize/DPI/condition changes.
-        gutter = self.layout().contentsMargins().left()
-        rail_x = gutter / 2.0
-        anchors = tuple(point for point in anchors if point.x() > rail_x + 2.0)
+        # The endpoints always come from the actual widgets, including after resize/DPI/condition changes.
+        rail_x = RAIL_AT + 0.5
+        anchors = tuple(point for point in anchors if point.x() > rail_x + BRANCH_CLEARANCE)
         if not anchors:
             return
         path = QPainterPath(QPointF(rail_x, 0.0))
         path.lineTo(rail_x, max(point.y() for point in anchors))
         for point in anchors:
             path.moveTo(rail_x, point.y())
-            path.lineTo(point.x() - 3.0, point.y())
-        color = QColor(*get_active_settings_theme().bucket_rail_color().as_tuple())
-        color.setAlphaF(color.alphaF() * 0.42)
+            path.lineTo(point.x() - BRANCH_CLEARANCE, point.y())
         painter = QPainter(self)
         painter.setClipRect(event.rect())
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        pen = QPen(color, 1.0)
-        pen.setCapStyle(Qt.PenCapStyle.FlatCap)
-        painter.setPen(pen)
+        painter.setPen(_rail_pen())
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawPath(path)
         painter.end()

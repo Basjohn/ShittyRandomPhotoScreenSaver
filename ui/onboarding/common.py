@@ -101,6 +101,10 @@ def checkbox(text: str, parent=None, *, cls=QCheckBox) -> QCheckBox:
 
 
 class _CheckRowDelegate(QStyledItemDelegate):
+    def sizeHint(self, option, index):
+        cell = self.parent().gridSize()                        # in columns a row fills its cell
+        return cell if cell.isValid() else super().sizeHint(option, index)
+
     def paint(self, painter, option, index):
         # The real shared QCheckBox owns the label and indicator. Keep the
         # native list selection/keyboard surface without painting them twice.
@@ -112,11 +116,24 @@ class _CheckRowDelegate(QStyledItemDelegate):
 
 
 class CheckList(OutlinedListWidget):
-    """Selectable preview rows using Settings' actual circular checkboxes."""
-    def __init__(self, parent=None):
+    """Selectable preview rows using Settings' actual circular checkboxes; ``columns`` of them, read line by line."""
+    def __init__(self, parent=None, *, columns: int = 1, row_height: int = 46):
         super().__init__(parent)
+        self._columns, self._row_height = columns, row_height
+        if columns > 1:
+            self.setFlow(OutlinedListWidget.Flow.LeftToRight)
+            self.setWrapping(True)
+            self.setResizeMode(OutlinedListWidget.ResizeMode.Adjust)
         self.setItemDelegate(_CheckRowDelegate(self))
         self.itemChanged.connect(self._sync_check)
+
+    def resizeEvent(self, event):
+        if self._columns > 1:
+            cell = QSize(self.viewport().width() // self._columns, self.whole_rows(self._row_height))
+            if cell != self.gridSize():
+                self.setGridSize(cell)
+                self.scheduleDelayedItemsLayout()
+        super().resizeEvent(event)
 
     def addItem(self, item):
         item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsUserCheckable)
@@ -128,7 +145,7 @@ class CheckList(OutlinedListWidget):
         check.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         check.setToolTip(item.toolTip())
         check.setChecked(item.checkState() == Qt.CheckState.Checked)
-        item.setSizeHint(QSize(0, max(46, check.sizeHint().height())))
+        item.setSizeHint(QSize(0, max(self._row_height, check.sizeHint().height())))
         self.setItemWidget(item, check)
         check.toggled.connect(lambda value: self._toggle_item(item, value))
 
@@ -168,24 +185,27 @@ class ImagePanel(QLabel):
     ``upscale=False`` (previews) never draws more than one source pixel per
     physical pixel: a small preview stays sharp at its true size instead of
     being stretched blurry on a high-DPI display.
+
+    ``frame_at``: how far in from the label's left edge the picture itself starts, whatever its size. The files carry
+    a soft shadow all round, so left to itself a picture stands to the right of the words above and below it.
     """
-    def __init__(self, path: str | Path, parent=None, *, upscale=True):
+    def __init__(self, path: str | Path, parent=None, *, upscale=True, frame_at: int | None = None):
         super().__init__(parent)
-        self._upscale = upscale
+        self._upscale, self._frame_at = upscale, frame_at
         self.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.setMinimumSize(160, 120)
         self._source = QPixmap(str(path))
         if self._source.isNull():
             raise FileNotFoundError(f"Guided Setup image missing or unreadable: {path}")
-        self._last_scale = None
+        self._last_scale = self._shadow = None
 
     def set_source(self, path: str | Path):
         source = QPixmap(str(path))
         if source.isNull():
             raise FileNotFoundError(f"Guided Setup image missing or unreadable: {path}")
         self._source = source
-        self._last_scale = None
+        self._last_scale = self._shadow = None
         self._rescale()
 
     def minimumSizeHint(self):
@@ -205,7 +225,21 @@ class ImagePanel(QLabel):
                 dpr = max(1.0, dpr)
                 width = min(width, self._source.width() / dpr)
                 height = min(height, self._source.height() / dpr)
-            self.setPixmap(scale_pixmap_for_dpr(self._source, width, height, key[2]))
+            shown = scale_pixmap_for_dpr(self._source, width, height, key[2])
+            if self._frame_at is not None:
+                ratio = shown.devicePixelRatio()
+                surplus = round(self._shadow_width() * shown.width() / self._source.width() - self._frame_at * ratio)
+                if surplus > 0:                                  # the shadow's faint outer rim
+                    shown = shown.copy(surplus, 0, shown.width() - surplus, shown.height())
+                self.setContentsMargins(max(0, round(-surplus / ratio)), 0, 0, 0)
+            self.setPixmap(shown)
+
+    def _shadow_width(self) -> int:
+        """Pixels of shadow left of the picture in its file, read once on its middle line."""
+        if self._shadow is None:
+            line = self._source.copy(0, self._source.height() // 2, self._source.width(), 1).toImage()
+            self._shadow = next((x for x in range(line.width()) if line.pixelColor(x, 0).alpha() >= 250), 0)
+        return self._shadow
 
     def resizeEvent(self, event):
         super().resizeEvent(event)

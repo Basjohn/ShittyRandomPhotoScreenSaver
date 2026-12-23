@@ -10,9 +10,8 @@ from typing import TYPE_CHECKING
 from PySide6.QtWidgets import (
     QVBoxLayout, QHBoxLayout, QLabel,
     QSpinBox, QGroupBox, QCheckBox, QLineEdit,
-    QSlider, QWidget,
+    QWidget,
 )
-from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont
 
 from core.logging.logger import get_logger
@@ -25,15 +24,21 @@ from rendering.widget_descriptors import get_widget_position_option_labels
 from ui.styled_popup import ColorSwatchButton
 from ui.tabs import shared_styles
 from ui.tabs.shared_styles import (
+    end_with_column,
     STATUS_LABEL_STYLE,
     style_group_box,
     add_aligned_row,
+    add_check_columns,
+    add_font_row,
+    add_pair_row,
+    add_row_note,
+    fit_group_layout,
     create_inline_label,
     build_bucket_toggle,
     finalize_bucket_body as _finalize_bucket_body,
 )
 from ui.widgets import StyledComboBox, StyledFontComboBox
-from ui.tabs.widget_surface_material_row import add_surface_material_row
+from ui.tabs.widget_card_rows import add_card_colour_rows, add_frame_row, page_around
 
 if TYPE_CHECKING:
     from ui.tabs.widgets_tab import WidgetsTab
@@ -54,8 +59,6 @@ def build_reddit_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
 
     Returns the reddit container widget.
     """
-    from ui.tabs.widgets_tab import NoWheelSlider
-
     def _aligned_row(
         parent: QVBoxLayout,
         label_text: str,
@@ -74,8 +77,8 @@ def build_reddit_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
 
     reddit_group = QGroupBox("Reddit")
     style_group_box(reddit_group)
-    reddit_layout = QVBoxLayout(reddit_group)
-    reddit_layout.setSpacing(16)
+    page = page_around(reddit_group)
+    reddit_layout = fit_group_layout(QVBoxLayout(reddit_group))
 
     tab.reddit_enabled = QCheckBox("Enable Reddit Widget")
     tab.reddit_enabled.setProperty("circleIndicator", True)
@@ -173,9 +176,11 @@ def build_reddit_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     provider_row.addWidget(provider_note)
     provider_row.addStretch()
 
-    # Subreddit name
-    reddit_sub_row = _aligned_row(reddit1_layout, "Subreddit:")
+    # Which subreddit, and how many of its posts
+    sub_half, items_half = add_pair_row(reddit1_layout)
+    reddit_sub_row = _aligned_row(sub_half, "Subreddit:")
     tab.reddit_subreddit = QLineEdit()
+    end_with_column(tab.reddit_subreddit)
     default_subreddit = tab._default_str('reddit', 'subreddit')
     tab.reddit_subreddit.setText(default_subreddit)
     tab.reddit_subreddit.setPlaceholderText("e.g. wallpapers")
@@ -184,83 +189,70 @@ def build_reddit_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     reddit_sub_row.addWidget(tab.reddit_subreddit)
     reddit_sub_row.addStretch()
 
-    # Item count
-    reddit_items_row = _aligned_row(reddit1_layout, "Items:")
+    reddit_items_row = _aligned_row(items_half, "Items:")
     tab.reddit_items = QSpinBox()
     tab.reddit_items.setRange(LIST_WIDGET_MIN_CAPACITY, LIST_WIDGET_MAX_CAPACITY)
     tab.reddit_items.setAccelerated(True)
     tab.reddit_items.setToolTip("Number of Reddit posts to display in the widget")
-    tab.reddit_items.valueChanged.connect(tab._save_settings)
-    tab.reddit_items.valueChanged.connect(tab._update_stack_status)
-    tab.reddit_items.setMinimumWidth(80)
-    reddit_items_row.addWidget(tab.reddit_items)
     reddit_limit_default = clamp_list_capacity(tab._default_int('reddit', 'limit'))
     tab.reddit_items.setValue(reddit_limit_default)
+    tab.reddit_items.valueChanged.connect(tab._save_settings)
+    tab.reddit_items.valueChanged.connect(tab._update_stack_status)
+    reddit_items_row.addWidget(tab.reddit_items)
     reddit_items_row.addStretch()
 
-    # Position
-    reddit_pos_row = _aligned_row(reddit1_layout, "Position:")
+    # Position, and on which display
+    position_half, display_half = add_pair_row(reddit1_layout)
+    reddit_pos_row = _aligned_row(position_half, "Position:")
     tab.reddit_position = StyledComboBox()
     tab.reddit_position.addItems(list(get_widget_position_option_labels("reddit")))
     tab.reddit_position.setToolTip("Screen position for the Reddit widget (9-grid layout)")
+    tab._set_combo_text(tab.reddit_position, tab._default_str('reddit', 'position'))
     tab.reddit_position.currentTextChanged.connect(tab._save_settings)
     tab.reddit_position.currentTextChanged.connect(tab._update_stack_status)
     reddit_pos_row.addWidget(tab.reddit_position)
-    tab._set_combo_text(tab.reddit_position, tab._default_str('reddit', 'position'))
-    tab.reddit_stack_status = QLabel("")
-    tab.reddit_stack_status.setMinimumWidth(100)
-    tab.reddit_stack_status.setStyleSheet(STATUS_LABEL_STYLE)
-    reddit_pos_row.addWidget(tab.reddit_stack_status)
     reddit_pos_row.addStretch()
 
-    # Display (monitor selection)
-    reddit_disp_row = _aligned_row(reddit1_layout, "Display:")
-    tab.reddit_monitor_combo = StyledComboBox(size_variant="compact")
+    reddit_disp_row = _aligned_row(display_half, "Display:")
+    tab.reddit_monitor_combo = StyledComboBox()
     tab.reddit_monitor_combo.addItems(["ALL", "1", "2", "3"])
     tab.reddit_monitor_combo.setToolTip("Which monitor(s) to show the Reddit widget on")
+    reddit_monitor_default = tab._widget_default('reddit', 'monitor')
+    tab._set_combo_text(tab.reddit_monitor_combo, str(reddit_monitor_default))
     tab.reddit_monitor_combo.currentTextChanged.connect(tab._save_settings)
     tab.reddit_monitor_combo.currentTextChanged.connect(tab._update_stack_status)
     reddit_disp_row.addWidget(tab.reddit_monitor_combo)
-    reddit_monitor_default = tab._widget_default('reddit', 'monitor')
-    tab._set_combo_text(tab.reddit_monitor_combo, str(reddit_monitor_default))
     reddit_disp_row.addStretch()
 
-    # Font family
-    reddit_font_family_row = _aligned_row(shared_layout_layout, "Font:")
-    tab.reddit_font_combo = StyledFontComboBox(size_variant="hero")
-    default_reddit_font = tab._default_str('reddit', 'font_family')
-    tab.reddit_font_combo.setCurrentFont(QFont(default_reddit_font))
-    tab.reddit_font_combo.setToolTip("Font family for Reddit post titles")
-    tab.reddit_font_combo.currentFontChanged.connect(tab._save_settings)
-    reddit_font_family_row.addWidget(tab.reddit_font_combo)
-    reddit_font_family_row.addStretch()
+    tab.reddit_stack_status = QLabel("")
+    tab.reddit_stack_status.setStyleSheet(STATUS_LABEL_STYLE)
+    add_row_note(reddit1_layout, tab.reddit_stack_status)
 
-    # Font size
-    reddit_font_row = _aligned_row(shared_layout_layout, "Font Size:")
+    # Font: which, and how large
     tab.reddit_font_size = QSpinBox()
     tab.reddit_font_size.setRange(10, 72)
+    tab.reddit_font_size.setSuffix(" px")
     tab.reddit_font_size.setValue(tab._default_int('reddit', 'font_size'))
     tab.reddit_font_size.setAccelerated(True)
     tab.reddit_font_size.setToolTip("Font size for Reddit post titles (10-72px)")
     tab.reddit_font_size.valueChanged.connect(tab._save_settings)
     tab.reddit_font_size.valueChanged.connect(tab._update_stack_status)
-    reddit_font_row.addWidget(tab.reddit_font_size)
-    reddit_font_px = _inline_label("px")
-    reddit_font_px.setMinimumWidth(24)
-    reddit_font_row.addWidget(reddit_font_px)
-    reddit_font_row.addStretch()
+    tab.reddit_font_combo = StyledFontComboBox()
+    default_reddit_font = tab._default_str('reddit', 'font_family')
+    tab.reddit_font_combo.setCurrentFont(QFont(default_reddit_font))
+    tab.reddit_font_combo.setToolTip("Font family for Reddit post titles")
+    tab.reddit_font_combo.currentFontChanged.connect(tab._save_settings)
+    add_font_row(shared_layout_layout, tab.reddit_font_combo, tab.reddit_font_size)
 
     # Margin
     reddit_margin_row = _aligned_row(shared_layout_layout, "Margin:")
     tab.reddit_margin = QSpinBox()
     tab.reddit_margin.setRange(0, 100)
+    tab.reddit_margin.setSuffix(" px")
     tab.reddit_margin.setValue(tab._default_int('reddit', 'margin'))
     tab.reddit_margin.setAccelerated(True)
     tab.reddit_margin.valueChanged.connect(tab._save_settings)
     reddit_margin_row.addWidget(tab.reddit_margin)
-    reddit_margin_px = _inline_label("px")
-    reddit_margin_px.setMinimumWidth(24)
-    reddit_margin_row.addWidget(reddit_margin_px)
     reddit_margin_row.addStretch()
 
     # Text color
@@ -278,80 +270,26 @@ def build_reddit_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     # selected theme; legacy persisted values remain loadable until the explicit
     # Themes -> Style Overrides reset action normalizes them.
 
-    tab.reddit_show_background = QCheckBox("Show Background Frame")
-    tab.reddit_show_background.setProperty("circleIndicator", True)
-    tab.reddit_show_background.setChecked(tab._default_bool('reddit', 'show_background'))
-    tab.reddit_show_background.stateChanged.connect(tab._save_settings)
-    appearance_layout.addWidget(tab.reddit_show_background)
-    add_surface_material_row(tab, _aligned_row(appearance_layout, "Surface Material:"), "reddit")
-
     tab.reddit_show_separators = QCheckBox("Show Separator Lines between Posts")
     tab.reddit_show_separators.setProperty("circleIndicator", True)
     tab.reddit_show_separators.setChecked(tab._default_bool('reddit', 'show_separators'))
     tab.reddit_show_separators.stateChanged.connect(tab._save_settings)
-    appearance_layout.addWidget(tab.reddit_show_separators)
+    shown_parts = add_check_columns(appearance_layout)
+    shown_parts.addWidget(tab.reddit_show_separators)
 
     tab.reddit_show_refresh_spiral = QCheckBox("Show Refresh Spiral")
     tab.reddit_show_refresh_spiral.setProperty("circleIndicator", True)
     tab.reddit_show_refresh_spiral.setChecked(tab._default_bool('reddit', 'show_refresh_spiral'))
     tab.reddit_show_refresh_spiral.stateChanged.connect(tab._save_settings)
-    appearance_layout.addWidget(tab.reddit_show_refresh_spiral)
+    shown_parts.addWidget(tab.reddit_show_refresh_spiral)
 
-    # Background opacity
-    reddit_opacity_row = _aligned_row(appearance_layout, "Background Opacity:")
-    tab.reddit_bg_opacity = NoWheelSlider(Qt.Orientation.Horizontal)
-    tab.reddit_bg_opacity.setMinimum(0)
-    tab.reddit_bg_opacity.setMaximum(100)
-    reddit_bg_opacity_pct = int(round(tab._default_float('reddit', 'bg_opacity') * 100))
-    tab.reddit_bg_opacity.setValue(reddit_bg_opacity_pct)
-    tab.reddit_bg_opacity.setTickPosition(QSlider.TickPosition.TicksBelow)
-    tab.reddit_bg_opacity.setTickInterval(10)
-    tab.reddit_bg_opacity.valueChanged.connect(tab._save_settings)
-    reddit_opacity_row.addWidget(tab.reddit_bg_opacity)
-    tab.reddit_bg_opacity_label = QLabel(f"{reddit_bg_opacity_pct}%")
-    tab.reddit_bg_opacity.valueChanged.connect(
-        lambda v: tab.reddit_bg_opacity_label.setText(f"{v}%")
-    )
-    tab.reddit_bg_opacity_label.setMinimumWidth(50)
-    reddit_opacity_row.addWidget(tab.reddit_bg_opacity_label)
+    tab.reddit_show_background = QCheckBox("Show Background Frame")
+    tab.reddit_show_background.setProperty("circleIndicator", True)
+    tab.reddit_show_background.setChecked(tab._default_bool('reddit', 'show_background'))
+    tab.reddit_show_background.stateChanged.connect(tab._save_settings)
+    add_frame_row(tab, appearance_layout, tab.reddit_show_background, "reddit")
 
-    # Background color
-    reddit_bg_color_row = _aligned_row(appearance_layout, "Background Colour:")
-    tab.reddit_bg_color_btn = ColorSwatchButton(title="Choose Reddit Background Colour")
-    tab.reddit_bg_color_btn.set_color(tab._reddit_bg_color)
-    tab.reddit_bg_color_btn.color_changed.connect(
-        lambda c: (setattr(tab, '_reddit_bg_color', c), tab._save_settings())
-    )
-    reddit_bg_color_row.addWidget(tab.reddit_bg_color_btn)
-    reddit_bg_color_row.addStretch()
-
-    # Border color
-    reddit_border_color_row = _aligned_row(appearance_layout, "Border Colour:")
-    tab.reddit_border_color_btn = ColorSwatchButton(title="Choose Reddit Border Colour")
-    tab.reddit_border_color_btn.set_color(tab._reddit_border_color)
-    tab.reddit_border_color_btn.color_changed.connect(
-        lambda c: (setattr(tab, '_reddit_border_color', c), tab._save_settings())
-    )
-    reddit_border_color_row.addWidget(tab.reddit_border_color_btn)
-    reddit_border_color_row.addStretch()
-
-    # Border opacity
-    reddit_border_opacity_row = _aligned_row(appearance_layout, "Border Opacity:")
-    tab.reddit_border_opacity = NoWheelSlider(Qt.Orientation.Horizontal)
-    tab.reddit_border_opacity.setMinimum(0)
-    tab.reddit_border_opacity.setMaximum(100)
-    reddit_border_opacity_pct = int(round(tab._default_float('reddit', 'border_opacity') * 100))
-    tab.reddit_border_opacity.setValue(reddit_border_opacity_pct)
-    tab.reddit_border_opacity.setTickPosition(QSlider.TickPosition.TicksBelow)
-    tab.reddit_border_opacity.setTickInterval(10)
-    tab.reddit_border_opacity.valueChanged.connect(tab._save_settings)
-    reddit_border_opacity_row.addWidget(tab.reddit_border_opacity)
-    tab.reddit_border_opacity_label = QLabel(f"{reddit_border_opacity_pct}%")
-    tab.reddit_border_opacity.valueChanged.connect(
-        lambda v: tab.reddit_border_opacity_label.setText(f"{v}%")
-    )
-    tab.reddit_border_opacity_label.setMinimumWidth(50)
-    reddit_border_opacity_row.addWidget(tab.reddit_border_opacity_label)
+    add_card_colour_rows(tab, appearance_layout, "reddit", title="Reddit")
 
     # Reddit 2
     reddit2_label = QLabel("Reddit 2 Inherits Typography and Appearance from Reddit 1.")
@@ -363,46 +301,41 @@ def build_reddit_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     )
     reddit2_layout.addWidget(reddit2_label)
 
-    reddit2_enable_row = _aligned_row(reddit2_layout, "Reddit 2:")
     tab.reddit2_enabled = QCheckBox("Enable Reddit 2")
     tab.reddit2_enabled.setProperty("circleIndicator", True)
     tab.reddit2_enabled.stateChanged.connect(tab._save_settings)
     tab.reddit2_enabled.stateChanged.connect(tab._update_stack_status)
-    reddit2_enable_row.addWidget(tab.reddit2_enabled)
-    reddit2_enable_row.addStretch()
+    reddit2_layout.addWidget(tab.reddit2_enabled)
 
-    reddit2_sub_row = _aligned_row(reddit2_layout, "Subreddit:")
+    sub2_half, items2_half = add_pair_row(reddit2_layout)
+    reddit2_sub_row = _aligned_row(sub2_half, "Subreddit:")
     tab.reddit2_subreddit = QLineEdit()
     tab.reddit2_subreddit.setPlaceholderText("e.g. earthporn")
-    tab.reddit2_subreddit.setMinimumWidth(180)
+    end_with_column(tab.reddit2_subreddit)
     tab.reddit2_subreddit.textChanged.connect(tab._save_settings)
     reddit2_sub_row.addWidget(tab.reddit2_subreddit)
     reddit2_sub_row.addStretch()
 
-    reddit2_items_row = _aligned_row(reddit2_layout, "Items:")
+    reddit2_items_row = _aligned_row(items2_half, "Items:")
     tab.reddit2_items = QSpinBox()
     tab.reddit2_items.setRange(LIST_WIDGET_MIN_CAPACITY, LIST_WIDGET_MAX_CAPACITY)
     tab.reddit2_items.setAccelerated(True)
-    tab.reddit2_items.setMinimumWidth(80)
+    tab.reddit2_items.setValue(clamp_list_capacity(tab._default_int('reddit2', 'limit')))
     tab.reddit2_items.valueChanged.connect(tab._save_settings)
     tab.reddit2_items.valueChanged.connect(tab._update_stack_status)
     reddit2_items_row.addWidget(tab.reddit2_items)
-    tab.reddit2_items.setValue(clamp_list_capacity(tab._default_int('reddit2', 'limit')))
     reddit2_items_row.addStretch()
 
-    reddit2_pos_row = _aligned_row(reddit2_layout, "Position:")
+    position2_half, display2_half = add_pair_row(reddit2_layout)
+    reddit2_pos_row = _aligned_row(position2_half, "Position:")
     tab.reddit2_position = StyledComboBox()
     tab.reddit2_position.addItems(list(get_widget_position_option_labels("reddit2")))
     tab.reddit2_position.currentTextChanged.connect(tab._save_settings)
     tab.reddit2_position.currentTextChanged.connect(tab._update_stack_status)
     reddit2_pos_row.addWidget(tab.reddit2_position)
-    tab.reddit2_stack_status = QLabel("")
-    tab.reddit2_stack_status.setMinimumWidth(80)
-    tab.reddit2_stack_status.setStyleSheet(STATUS_LABEL_STYLE)
-    reddit2_pos_row.addWidget(tab.reddit2_stack_status)
     reddit2_pos_row.addStretch()
 
-    reddit2_display_row = _aligned_row(reddit2_layout, "Display:")
+    reddit2_display_row = _aligned_row(display2_half, "Display:")
 
     for toggle, body in (
         (reddit1_toggle, reddit1_body),
@@ -412,22 +345,22 @@ def build_reddit_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
         (appearance_toggle, appearance_body),
     ):
         _finalize_bucket_body(toggle, body)
-    tab.reddit2_monitor_combo = StyledComboBox(size_variant="compact")
+    tab.reddit2_monitor_combo = StyledComboBox()
     tab.reddit2_monitor_combo.addItems(["ALL", "1", "2", "3"])
     tab.reddit2_monitor_combo.currentTextChanged.connect(tab._save_settings)
     tab.reddit2_monitor_combo.currentTextChanged.connect(tab._update_stack_status)
     reddit2_display_row.addWidget(tab.reddit2_monitor_combo)
     reddit2_display_row.addStretch()
 
+    tab.reddit2_stack_status = QLabel("")
+    tab.reddit2_stack_status.setStyleSheet(STATUS_LABEL_STYLE)
+    add_row_note(reddit2_layout, tab.reddit2_stack_status)
+
     reddit_layout.addWidget(tab._reddit_controls_container)
     tab.reddit_enabled.stateChanged.connect(lambda: _update_reddit_enabled_visibility(tab))
     _update_reddit_enabled_visibility(tab)
 
-    container = QWidget()
-    container_layout = QVBoxLayout(container)
-    container_layout.setContentsMargins(0, 20, 0, 0)
-    container_layout.addWidget(reddit_group)
-    return container
+    return page
 
 
 def load_reddit_settings(tab: WidgetsTab, widgets: dict) -> None:

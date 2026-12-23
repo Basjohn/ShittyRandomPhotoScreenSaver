@@ -12,9 +12,40 @@ from __future__ import annotations
 import pytest
 from PySide6.QtCore import QPointF
 from PySide6.QtGui import QColor, QImage
-from PySide6.QtWidgets import QApplication, QGraphicsDropShadowEffect, QLineEdit
+from PySide6.QtWidgets import QApplication, QGraphicsDropShadowEffect, QLineEdit, QVBoxLayout, QWidget
+
+from tests._invisible_windows import keep_off_screen
 
 pytestmark = pytest.mark.qt
+
+
+def test_the_text_of_a_switched_off_editable_list_is_drawn(qt_app):
+    """Steam's Pinned Game was an empty box: its text field had a shadow effect of its own inside the box's effect."""
+    from ui.tabs import shared_styles
+    from ui.widgets.control_shadow import apply_shadows_to_inputs
+    from ui.widgets.styled_combo_box import StyledComboBox
+
+    host = QWidget()
+    shared_styles.bind_shared_styles(host, "COMBOBOX_STYLE", "SPINBOX_STYLE")
+    layout = QVBoxLayout(host)
+    boxes = []
+    for words in ("", "Not set"):
+        box = StyledComboBox()
+        box.setEditable(True)
+        box.addItem(words)
+        box.use_bounded_width(20)
+        box.setEnabled(False)
+        layout.addWidget(box)
+        boxes.append(box)
+    keep_off_screen(host)
+    host.show()
+    try:
+        apply_shadows_to_inputs(host)
+        qt_app.processEvents()
+        empty, named = (box.grab().toImage() for box in boxes)
+        assert empty.size() == named.size() and empty != named
+    finally:
+        host.close()
 
 
 def _field() -> QLineEdit:

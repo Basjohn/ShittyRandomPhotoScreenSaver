@@ -42,7 +42,7 @@ from ui.studio import engine_answers, framed, spectrum_shape
 from ui.studio.registry import studio_title
 from ui.studio.adapter import StudioCapabilities, StudioFixture, StudioModeAdapter
 from ui.studio.engine_answers import EngineAnswerEvaluator, EngineAnswerMode, loudness_level
-from ui.studio.pages import Group, Layout, Page, Panel
+from ui.studio.pages import LONG_LIST, Group, Layout, Page, Panel
 from ui.studio.schema import (
     ALPHA_ROW, COLOUR, COUNT, SCALAR, SWITCH, StudioAction, StudioProperty, StudioSchema,
 )
@@ -85,7 +85,7 @@ LAYOUT = Layout(PREFIX, (
         Panel("Motion", "bolt", "Power, calm and idle motion", (
             "motion_power", "smoothness", "base_level", "idle_motion", "idle_speed")),
         Panel("Swell", "wave", "The travelling swell", ("swell_strength", "swell_speed")),
-        Panel(TECHNICAL_GROUP, "bars", "Live analysis feeding every layer"))),
+        Panel(TECHNICAL_GROUP, "bars", "Live analysis feeding every layer", weight=LONG_LIST))),
     Page("finish", "Foreground & Ghost", "sparkle",
          "The foreground layer's shadow and specular highlight, the trail and the rainbow.", (
         Panel("Shadow", "floor", "Under the foreground layer", (

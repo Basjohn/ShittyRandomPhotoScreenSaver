@@ -174,8 +174,12 @@ def test_a_switch_writes_its_label_in_the_ink_of_its_state_offscreen(qt_app, che
 
 def test_normal_neutral_theme_projection_is_authoring_identity():
     from ui.settings_theme_spec import DEFAULT_DARK_SETTINGS_THEME, NativeBackdropStyle, Rgba
+    from ui.settings_surface_composition import SWITCHED_OFF_FRAMES
     theme = replace(DEFAULT_DARK_SETTINGS_THEME, backdrop=NativeBackdropStyle("off", Rgba(10, 20, 30, 40)))
-    assert {role: theme.color(role) for role in theme.colors} == dict(theme.colors)
+    # The frame and the dots of a switched-off field are held to a distance from the field in every theme.
+    held = {role for role, _most in SWITCHED_OFF_FRAMES}
+    assert {role: theme.color(role) for role in theme.colors if role not in held} == {
+        role: colour for role, colour in theme.colors.items() if role not in held}
 
 
 @pytest.mark.parametrize("mode", ["off", "glass", "acrylic", "frosted", "mica", "smoked"])
