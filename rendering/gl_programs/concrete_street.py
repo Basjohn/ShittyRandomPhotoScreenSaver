@@ -377,12 +377,13 @@ layout(binding = 6) uniform sampler3D uNear;
 layout(binding = 7) uniform sampler3D uFar;
 // How far from p nothing of the street can be, the road apart (gCoarse: as the later rays see it), and in ``gNear`` where the
 // nearest thing is at the latest: what a volume says there, less and more what lies between its cells' corners (half a cell's
-// diagonal, and the grain's own depth). Outside the volumes nothing stands.
+// diagonal, and the grain's own depth: ``gOff``). Outside the volumes nothing stands.
+float gOff = 0.065;
 float clearOf(vec3 p) {
-    vec3 q = (p - NEAR_AT) / NEAR_SIZE; float d, off = 0.065; bool fine = !gCoarse;
+    vec3 q = (p - NEAR_AT) / NEAR_SIZE; float d; gOff = 0.065; bool fine = !gCoarse;
     if (all(greaterThan(q, vec3(0.01))) && all(lessThan(q, vec3(0.99)))) d = textureLod(uNear, vec3(q.xy, 0.5 * (q.z + float(fine))), 0.0).x;
-    else { q = (p - FAR_AT) / FAR_SIZE; if (any(lessThan(q, vec3(0.002))) || any(greaterThan(q, vec3(0.998)))) { gNear = 1e3; return 1e3; } d = textureLod(uFar, vec3(q.xy, 0.5 * (q.z + float(fine))), 0.0).x; off = 0.34; }
-    gNear = max(d, 0.0) + off + 0.05; return d - off;
+    else { q = (p - FAR_AT) / FAR_SIZE; if (any(lessThan(q, vec3(0.002))) || any(greaterThan(q, vec3(0.998)))) { gNear = 1e3; return 1e3; } d = textureLod(uFar, vec3(q.xy, 0.5 * (q.z + float(fine))), 0.0).x; gOff = 0.34; }
+    gNear = max(d, 0.0) + gOff + 0.05; return d - gOff;
 }
 // Whether and where a ray that is not the eye's meets the street: exact for its first centimetres, then through the volumes.
 float groundOn(vec3 o, vec3 v, out int id) {      // where a falling ray meets the pavement or the road
@@ -406,13 +407,15 @@ bool seek(vec3 o, vec3 v, float reach, out float t) {
     return true;
 }
 #else
+float gOff = 0.0;
 float clearOf(vec3 p) { return 0.0; }
 bool seek(vec3 o, vec3 v, float reach, out float t) { t = 0.0; return false; }
 float groundOn(vec3 o, vec3 v, out int id) { id = 0; return 1e3; }
 #endif
 float gFrom = 0.001;      // where a march may start (the eye's ray knows from the sample before)
 const float CLOSE = 0.02;      // nearer than this to what the volumes keep free, the street itself is asked
-int gMost = 16; float gLeft = 0.0;      // how often a march may ask it; where one stands that had to stop there (0: it ended). Below 0: so often, and then it counts as there
+int gMost = 16; const int SMALL_LOOKS = 72; float gLeft = 0.0;      // how often a march may ask it; where one stands that had to stop there (0: it ended). Below 0: so often, and then the volume decides
+float gOnPlane = 0.0, gBack = 0.0;      // above 0: the march starts on the plane its place lies in, met as steeply as this; and where it starts if that is not so
 // How far an eye's ray may run before anything of the street can be near it, and whether it is on the road by then.
 float runs(vec3 o, vec3 v, float reach, out bool road) {
     float along = roadAlong(o, v, gFrom), last = min(reach, along), t = gFrom;
@@ -422,12 +425,23 @@ float runs(vec3 o, vec3 v, float reach, out bool road) {
 // By the volumes while nothing can be near, by the street itself for the last centimetres; to the road in one step. A ray that
 // brushes past an edge would creep: each step is as long as the free space here and that expected at its end reach together
 // (``grows``: by how much it grows along the ray); where they do not meet, something may stand between, and it is taken back.
-// All that a record marches waits for its longest ray, so none asks the street more than ``gMost`` times.
+// All that a record marches waits for its longest ray, so none asks the street more than ``gMost`` times; a small picture's ends
+// there if it would soon have met something, else it goes on by the volume alone, which knows a face it brushes along from one it meets.
 bool march(vec3 o, vec3 v, float reach, out float t, out int id) {
-    float road = roadAlong(o, v, gFrom), last = min(reach, road), held = 0.0, went = 0.0, grows = -1.0; t = gFrom; id = -1; gRoadless = true; gLeft = 0.0; bool met = true; int i = 0, asked = 0;
+    float road = roadAlong(o, v, gFrom), last = min(reach, road), held = 0.0, went = 0.0, grows = -1.0; vec2 then = vec2(0.0, -1.0); t = gFrom; id = -1; gRoadless = true; gLeft = 0.0; bool met = true; int i = 0, asked = 0, looks = 0;
     for (; i < 160; ++i) {
-        vec3 p = o + v * t; float d = clearOf(p); bool here = false;
-        if (d < CLOSE) { if (asked++ == abs(gMost)) { i = 160; break; } d = map(p, id); here = d < 0.0004 + 0.00025 * t; d *= 0.82; }
+        vec3 p = o + v * t; float d = clearOf(p), met_ = 0.0004 + 0.00025 * t; bool here = false;
+        if (d < CLOSE) {
+            if (asked++ < abs(gMost)) {
+                if (asked == abs(gMost) - 8) then = vec2(t - went, held);
+                d = map(p, id);
+                if (gOnPlane > 0.0 && d < 0.3 * met_) { t += (d - met_) / gOnPlane; if (++looks == 3 || d < -8.0 * met_) { t = gBack; gOnPlane = 0.0; } continue; }
+                here = d < met_; d *= 0.82;
+            } else if (gMost > 0) { i = 160; break; }
+            else if (then.y >= 0.0 && (then.y - held) * (0.02 + 0.015 * t) > held * (t - went - then.x)) { t += held - went; went = held; i = 160; break; }      // nearer with every look, and soon there: a surface seen flat
+            else { then.y = -1.0; d += gOff; here = d < -0.08 * gOff; id = -1; d = max(d, 0.15 * gOff + 0.003 * t); }
+        }
+        gOnPlane = 0.0;
         if (went > held + max(d, 0.0)) { t += held - went; went = held; grows = -1.0; continue; }
         if (here) break;
         if (t >= last || p.y > ROOF) { met = false; break; }
@@ -675,7 +689,7 @@ vec3 trace(vec3 o, vec3 v) {
 #ifdef STREET_PAST      // the small picture of a view that moves: what the copy shows there needs no march to it and no light of its own. The sky has it at once, and the copy's has a lamp's edge in it.
         if (hop == 0 && gSmall) {
             bool road; gFrom = runs(o, v, 120.0, road); float at = gFrom;
-            if (gFrom < 120.0 && (road || pastAlong(o, v, gFrom, gFrom < 9.0 ? 0.3 : 1.5, at))) { gKnown = remembered(o + v * at, gOld[0], gOld[1], gOld[2], gOld[3]); gOld[1].w = at; if (gKnown) return sum; }
+            if (gFrom < 120.0 && (road || pastAlong(o, v, gFrom, gFrom < 9.0 ? 0.3 : 1.5, at))) { gKnown = remembered(o + v * at, gOld[0], gOld[1], gOld[2], gOld[3]); gOld[1].w = at; if (gKnown && (gThere || gSure > 0.9)) return sum; }
         }
 #endif
         if (hop == 0) { gCoarse = false; met = march(o, v, 120.0, t, id); if (gLeft > 0.0) return sum; gFar = met ? t : 120.0; } else { int gid; float tg = groundOn(o, v, gid); met = seek(o, v, min(120.0, tg), t); if (met) id = -1; else if (tg < 120.0) { met = true; t = tg; id = gid; } } if (!met) t = 120.0;
@@ -751,12 +765,20 @@ bool due(out int first, out int turn) {
     first = (count - bands * (count / bands)) * rows; turn = count / bands; return count >= 0 && turn < int(u_street_plan.z) * @LATE@;
 }
 const float WORTH = @WORTH@;
-// Every place has a count of its own: which sample it is at, and where that one's ray stands if it had to stop (``march``).
-int ownOf(inout float left, int turn) { if (turn == 0) left = 0.0; int own = int(left / 256.0); left -= 256.0 * float(own); return own; }
-float leftOf(int own, float t) { return 256.0 * float(own) + t; }
 // What a new sample weighs in what is there, itself worth so many: no view starts from one raw sample (concrete_past).
 float shareOf(int turn, float worth) { return 1.0 / max(min(worth + 1.0, WORTH), float(turn + 1)); }
 """.replace("@WORTH@", f"{WORTH}.0").replace("@LATE@", f"{LATE[0]} / {LATE[1]}")
+_OWN = """
+// Every place has a count of its own: which sample it is at, and where that one's ray stands if it had to stop (``march``) and how
+// often it has; the eighth time it ends as in a small picture. In bits: seven, three, and nineteen for the way, a quarter of a
+// millimetre each; the exponent they reach into is always an ordinary number's.
+int gStops = 0;
+int ownOf(inout float left, int turn) {
+    uint is = turn == 0 ? 0u : floatBitsToUint(left) - (64u << 23); gStops = int((is >> 19) & 7u); left = float(is & 0x7ffffu) / 4096.0;
+    if (gStops == 7) gMost = -gMost; if (left > 0.0) gFrom = max(left - 0.0005, 0.001); return int(is >> 22);
+}
+float leftOf(int own, float t) { return uintBitsToFloat((64u << 23) + (uint(own) << 22) + (t > 0.0 ? (uint(gStops + 1) << 19) + uint(clamp(t, 0.001, 127.9) * 4096.0) : 0u)); }
+"""
 
 
 def volume_text(near: bool) -> str:
@@ -789,10 +811,12 @@ def noise_text(deep: bool) -> str:
 
 def street_text() -> str:
     """A band of the view, one more sample; or, while the view moves, all of it small (``concrete_past``)."""
-    return VERSION + "#define STREET_PAST\n" + LOCAL + BLOCK + VIEW_GLSL + _PLAN % 5 + SEEN_GLSL + "layout(binding = 9) uniform sampler3D uPast;\n" + PAST_GLSL + "bool gSmall = false, gKnown = false; vec4 gOld[4];\n" + STREET_GLSL + SHINES_GLSL + "".join(
+    return VERSION + "#define STREET_PAST\n" + LOCAL + BLOCK + VIEW_GLSL + _PLAN % 5 + SEEN_GLSL + "layout(binding = 9) uniform sampler3D uPast;\n" + PAST_GLSL + "bool gSmall = false, gKnown = false; vec4 gOld[4];\n" + STREET_GLSL + _OWN + SHINES_GLSL + "".join(
         _MIX % pair for pair in ((1, "uStreet"), (2, "uSkin"), (3, "uReachA"), (4, "uReachB"))) + """
 layout(rgba16f, binding = 8) uniform image3D uSmall;
 layout(r32f, binding = 10) uniform image2D uLeft;
+// What the first sample met at a pixel, from the eye.
+vec3 shown(ivec2 at, ivec2 size) { at = clamp(at, ivec2(0), size - 1); return viewRay((vec2(at) + 0.5 - 0.5 * vec2(size)) / float(size.x)) * imageLoad(uSkin, at).w; }
 void main() {
     int first = 0, turn = 0, layer = 0, nth; vec4 did = state(9); gSmall = did.x > 0.5; if (!gSmall && !due(first, turn)) return;
     ivec2 size = ivec2(u_street_size.xy), at = ivec2(gl_GlobalInvocationID.xy) + ivec2(0, first); vec2 low = vec2(1.0); nth = turn;
@@ -800,7 +824,7 @@ void main() {
         low = state(5).xy; ivec2 grid = ivec2(low) / 8; int group = int(gl_WorkGroupID.y) * ((size.x + 7) / 8) + int(gl_WorkGroupID.x); if (group >= grid.x * grid.y) return;
         at = ivec2(group % grid.x, group / grid.x) * 8 + ivec2(gl_LocalInvocationID.xy); layer = 4 * int(state(4).w + 0.5); nth = 4096 + int(did.z);
     } else if (at.y >= first + int(u_street_plan.y) || any(greaterThanEqual(at, size))) return;
-    float left = 0.0; if (gSmall) gMost = -24; else { left = imageLoad(uLeft, at).x; nth = turn = ownOf(left, turn); if (turn >= int(u_street_plan.z)) return; }
+    float left = 0.0; if (gSmall) gMost = -SMALL_LOOKS; else { left = imageLoad(uLeft, at).x; nth = turn = ownOf(left, turn); if (turn >= int(u_street_plan.z)) return; }
     gSeed = mixed(uvec3(at, nth)).x; gTurn = (nth + int(mixed(uvec3(at, 5)).x & 3u)) & 3;
     vec2 in_ = vec2(rnd(), rnd()); if (turn == 0) in_ = vec2(0.5);      // the first sample is the pixel's middle: what the water lies on
     vec2 px = gSmall ? ((vec2(at) + 0.5) / low - 0.5) * vec2(1.0, float(size.y) / float(size.x)) : (vec2(at) + in_ - 0.5 * vec2(size)) / float(size.x);
@@ -809,10 +833,14 @@ void main() {
     float deep = turn == 0 ? 1.0 : imageLoad(uSkin, at).w; off *= 1.0 + 2.3 * smoothstep(11.0, 22.0, deep) + 3.8 * smoothstep(26.0, 48.0, deep) + 8.5 * smoothstep(52.0, 92.0, deep); off *= deep > 20.0 && LENS == 1.0 ? pow(length(off) / max(0.0035 * (1.0 + 2.3 * smoothstep(11.0, 22.0, deep) + 3.8 * smoothstep(26.0, 48.0, deep) + 8.5 * smoothstep(52.0, 92.0, deep)), 1e-6), 0.6) : 1.0;
     if (LENS != 1.0) off = (side * cos(q) + over * sin(q)) * r * (1.0 + LENS * smoothstep(11.0, 40.0, deep));
     vec3 aim = v * (clamp(deep, 1.0, 6.0) / max(dot(v, viewRay(vec2(0.0))), 0.1)), eye = u_street_eye.xyz + off; v = normalize(aim - off);
-    if (left > 0.0) gFrom = max(left - 0.004, 0.001);
-    else if (turn > 0) {      // the eye's ray starts where the nearest thing round this pixel was
-        float near = 1e9; for (int y = -1; y <= 1; ++y) for (int x = -1; x <= 1; ++x) near = min(near, imageLoad(uSkin, clamp(at + ivec2(x, y), ivec2(0), size - 1)).w);
+    if (left <= 0.0 && turn > 0) {      // the eye's ray starts where the nearest thing round this pixel was
+        float near = 1e9; vec3 of[9]; for (int i = 0; i < 9; ++i) { of[i] = shown(at + ivec2(i % 3 - 1, i / 3 - 1), size); near = min(near, length(of[i])); }
         gFrom = max(0.001, near * 0.985 - 0.03);
+        vec3 n = normalize(cross(of[5] - of[3], of[7] - of[1])); float down = dot(n, v), t = dot(of[4] - off, n) / down, most = 0.0005 + 0.0006 * t; bool plane = near < 100.0 && abs(down) > 0.01 && abs(down) < 0.25 && t > 0.0;
+        for (int i = 0; i < 9 && plane; ++i) plane = abs(dot(of[i] - of[4], n)) < most;      // seen flat, a march to it would be the longest of all: where all round it lies in one plane, the ray starts there
+        vec2 away = viewPlace(off + v * t) * float(size.x) + 0.5 * vec2(size) - vec2(at) - 0.5;      // where the lens has it meet that plane, and what lies on the way there
+        if (dot(away, away) > 1.0) for (int i = 0; i < 8 && plane; ++i) { vec2 to = vec2(at) + 0.5 + (i < 4 ? away * float(i + 1) * 0.25 : away + vec2(float(i & 1), float((i >> 1) & 1)) * 3.0 - 1.5); plane = abs(dot(shown(ivec2(floor(to)), size) - of[4], n)) < most; }
+        if (plane) { gBack = gFrom; gOnPlane = abs(down); gFrom = max(t - max(max(most, 0.02) * clamp(6.0 * gOnPlane - 0.3, 0.0, 1.0) / gOnPlane, 0.03 + 0.005 * t), gBack); }      // above whatever may stand out of it, unless it is seen so flat that this would be far
     }
     vec3 c = trace(eye, v); if (!gSmall && gLeft > 0.0) { imageStore(uLeft, at, vec4(leftOf(turn, gLeft))); return; } if (any(isnan(c)) || any(isinf(c))) c = vec3(0.0);
     vec4 light = vec4(c, gLive), a = vec4(gReach[0], gReach[1], gReach[2], gReach[3]), b = vec4(gReach[4], gReach[5], gReach[6], gReach[7]), was, wasSkin, wasA, wasB;
@@ -845,7 +873,7 @@ void main() {
 
 def mirror_text() -> str:
     """What flat water would show, a little wider than the view; alpha how far away it is."""
-    return VERSION + "#define STREET_MIRROR\n" + LOCAL + BLOCK + VIEW_GLSL + _PLAN % 2 + SEEN_GLSL + "layout(binding = 8) uniform sampler2D uPastMirror;\nbool gSmall = false;\n" + PAST_MIRROR_GLSL + STREET_GLSL + _MIX % (1, "uMirror") + f"""
+    return VERSION + "#define STREET_MIRROR\n" + LOCAL + BLOCK + VIEW_GLSL + _PLAN % 2 + SEEN_GLSL + "layout(binding = 8) uniform sampler2D uPastMirror;\nbool gSmall = false;\n" + PAST_MIRROR_GLSL + STREET_GLSL + _OWN + _MIX % (1, "uMirror") + f"""
 layout(rgba16f, binding = 3) uniform image3D uSmall;
 layout(r32f, binding = 4) uniform image2D uLeft;
 void main() {{
@@ -855,7 +883,8 @@ void main() {{
         low = lowOf(state(5).xy); ivec2 grid = ivec2(low) / 8; int group = int(gl_WorkGroupID.y) * ((int(u_street_size.x) + 15) / 16) + int(gl_WorkGroupID.x); if (group >= grid.x * grid.y) return;
         at = ivec2(group % grid.x, group / grid.x) * 8 + ivec2(gl_LocalInvocationID.xy); nth = 8192 + int(did.z);
     }} else if (at.y >= (first + int(u_street_plan.y)) / 2 || any(greaterThanEqual(at, size))) return;
-    float left = 0.0; if (small) gMost = -24; else {{ left = imageLoad(uLeft, at).x; turn = ownOf(left, turn); if (turn >= int(u_street_plan.z)) return; nth = turn + 4096; if (left > 0.0) gFrom = max(left - 0.004, 0.001); }}
+    float left = 0.0; if (small) gMost = -24;      // half as many places a side, and water over them
+    else {{ left = imageLoad(uLeft, at).x; turn = ownOf(left, turn); if (turn >= int(u_street_plan.z)) return; nth = turn + 4096; }}
     gSeed = mixed(uvec3(at, nth)).x; gTurn = (nth + int(mixed(uvec3(at, 6)).x & 3u)) & 3; gNoLamps = true;
     vec2 in_ = vec2(rnd(), rnd()); if (small) in_ = vec2(0.5);
     vec3 v = viewRay(((vec2(at) + in_) / low - 0.5) * vec2(1.0, float(size.y) / float(size.x)) * {MIRROR_WIDER!r}); v.y = -v.y;

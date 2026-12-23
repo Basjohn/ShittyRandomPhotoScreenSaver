@@ -77,6 +77,7 @@ float inPast(vec3 p) {      // whether it shows it at all, by the nearest texel 
     vec2 uv; float far; if (gEye.w <= 0.0 || !placeOf(p, gAim.z, 1.0, uv, far)) return 0.0;
     ivec2 to = min(ivec2(uv * PAST), ivec2(PAST) - 1); return sameAs(texelFetch(uPast, ivec3(to, 1), 0), rayOf(to, PAST, gAim.z), p, far);
 }
+float gSure;      // how much of what lies round it there is the place too: 1 all of it
 bool remembered(vec3 p, out vec4 light, out vec4 skin, out vec4 ra, out vec4 rb) {
     light = skin = ra = rb = vec4(0.0); gEye = state(1); gAim = state(2); vec2 uv; float far, all = 0.0, worth = 0.0; if (gEye.w <= 0.0 || !placeOf(p, gAim.z, 1.0, uv, far)) return false;
     vec2 at = uv * PAST - 0.5, f = fract(at); ivec2 c = ivec2(floor(at));
@@ -85,10 +86,13 @@ bool remembered(vec3 p, out vec4 light, out vec4 skin, out vec4 ra, out vec4 rb)
         float w = ((i & 1) == 0 ? 1.0 - f.x : f.x) * ((i >> 1) == 0 ? 1.0 - f.y : f.y) * sameAs(one, rayOf(to, PAST, gAim.z), p, far); if (w <= 0.0) continue;
         l = texelFetch(uPast, ivec3(to, 0), 0); if (worthOf(l.a) < 1.0) continue; worth += w * worthOf(l.a); l.a = liveOf(l.a); light += w * l; skin += w * one; ra += w * texelFetch(uPast, ivec3(to, 2), 0); rb += w * texelFetch(uPast, ivec3(to, 3), 0); all += w;
     }
-    if (all < 0.08) return false;
+    gSure = all; if (all < 0.08) return false;
     light /= all; light.a = valued(light.a, worth / all + 0.5); skin /= all; ra /= all; rb /= all; return aired(p, light.rgb);
 }
-// How far along v from o the copy's own surface lies, near ``from`` (at most ``most`` away); false where it shows none there.
+// How far along v from o the copy's own surface lies, near ``from`` (at most ``most`` away); false where it shows none there. It may
+// be past that surface's edge, where only its tangent goes on: so ask ``gThere``, whether it is as far from the copy's eye as what the
+// copy has there, or ``remembered`` and ``gSure``.
+bool gThere;
 bool pastAlong(vec3 o, vec3 v, float from, float most, out float t) {
     gEye = state(1); gAim = state(2); t = from; if (gEye.w <= 0.0) return false;
     for (int i = 0; i < 3; ++i) {      // the plane the copy has at this place, met by the ray; then what it has there
@@ -97,7 +101,8 @@ bool pastAlong(vec3 o, vec3 v, float from, float most, out float t) {
         vec3 n = vec3(skin.x, sqrt(max(1.0 - dot(skin.xy, skin.xy), 0.0)), skin.y); float down = dot(v, n); if (abs(down) < 0.02) return false;
         t += dot(gEye.xyz + rayOf(to, PAST, gAim.z) * skin.w - p, n) / down; if (abs(t - from) > most) return false;
     }
-    return true;
+    vec2 uv; float far; if (!placeOf(o + v * t, gAim.z, 1.0, uv, far)) return false;
+    gThere = abs(texelFetch(uPast, ivec3(min(ivec2(uv * PAST), ivec2(PAST) - 1), 1), 0).w - far) < 0.01 + 0.01 * far; return true;
 }
 """
 #: What the copy's picture from under the road shows of a place (as high above the road as it is mirrored below it), and how
