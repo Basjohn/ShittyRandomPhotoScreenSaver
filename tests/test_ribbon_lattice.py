@@ -78,7 +78,7 @@ def scene_render(parts, packet, material):
 SURFACE_VERTEX = '''#version 460 core
 layout(location=0) out vec3 vWorld; layout(location=1) out vec3 vNormal; layout(location=2) out float vPhase;
 layout(location=3) out float vAcross; layout(location=4) out float vEmission; layout(location=5) out float vLocal;
-layout(location=6) out float vCoverage; layout(location=7) out float vExpanded; layout(location=8) out float vFaceScale; layout(location=9) centroid out vec2 vFacing;
+layout(location=6) out float vCoverage; layout(location=7) out float vExpanded; layout(location=8) out float vFaceScale; layout(location=9) centroid out vec3 vFacing;
 layout(location=10) flat out vec4 vColour; layout(location=11) flat out vec4 vColourB; layout(location=12) out vec4 vTint;
 uniform vec3 uSheet;  // phase per pixel, across per pixel, phase offset
 void main() {
@@ -88,7 +88,7 @@ void main() {
     vPhase=uSheet.z+pixel.x*uSheet.x;
     vAcross=.5+pixel.y*uSheet.y;
     vWorld=vec3(0,0,-10); vNormal=vec3(0,0,1); vEmission=.6; vLocal=0;
-    vCoverage=1; vExpanded=0; vFaceScale=1; vFacing=vec2(1); vColour=vec4(1); vColourB=vec4(1); vTint=vec4(0);
+    vCoverage=1; vExpanded=0; vFaceScale=1; vFacing=vec3(1); vColour=vec4(1); vColourB=vec4(1); vTint=vec4(0);
 }
 '''
 

@@ -237,7 +237,7 @@ def test_surface_glints_stay_round_when_sheet_coordinates_are_skewed(scene):
     vertex = '''#version 460 core
 layout(location=0) out vec3 vWorld; layout(location=1) out vec3 vNormal; layout(location=2) out float vPhase;
 layout(location=3) out float vAcross; layout(location=4) out float vEmission; layout(location=5) out float vLocal;
-layout(location=6) out float vCoverage; layout(location=7) out float vExpanded; layout(location=8) out float vFaceScale; layout(location=9) centroid out vec2 vFacing;
+layout(location=6) out float vCoverage; layout(location=7) out float vExpanded; layout(location=8) out float vFaceScale; layout(location=9) centroid out vec3 vFacing;
 layout(location=10) flat out vec4 vColour; layout(location=11) flat out vec4 vColourB; layout(location=12) out vec4 vTint;
 void main() {
     vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2)*2.0-1.0;
@@ -247,7 +247,7 @@ void main() {
     vPhase=.5-h*7.0+pixel.x*.01+pixel.y*.035;
     vAcross=.5+pixel.y*.01;
     vWorld=vec3(0,0,-10); vNormal=vec3(0,0,1); vEmission=.2; vLocal=0;
-    vCoverage=1; vExpanded=0; vFaceScale=1; vFacing=vec2(1); vColour=vec4(1); vColourB=vec4(1); vTint=vec4(0);
+    vCoverage=1; vExpanded=0; vFaceScale=1; vFacing=vec3(1); vColour=vec4(1); vColourB=vec4(1); vTint=vec4(0);
 }
 '''
     material=RibbonMaterial(strands=1.,strand_warp=0.,strand_light=0.,rim_light=0.,rim_glow_light=0.,

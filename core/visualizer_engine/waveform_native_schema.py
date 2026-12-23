@@ -44,7 +44,7 @@ def _capacities() -> dict[str, int]:
     from core.ribbon_strand_cohorts import COHORT_BYTES
     from core.waveform_ribbon_beads import CAPACITY as BEADS, STRIDE as BEAD_STRIDE
     from core.waveform_ribbon_dynamics import PULSE_GRID
-    from rendering.gl_programs.ribbon import CLOTH_STATIONS, CLOTH_STRIPS
+    from rendering.gl_programs.ribbon import BOW_STATIONS, BOW_STRIPS, CLOTH_STATIONS, CLOTH_STRIPS
 
     return {
         "knot_floats": MAX_PACKET_BYTES // 4,
@@ -55,10 +55,10 @@ def _capacities() -> dict[str, int]:
         "bead_floats": BEADS * BEAD_STRIDE,
         "bead_instances": BEADS,
         "ribbons": MAX_RIBBONS,
-        # The culled body and both continuation extensions (2048 divisions), of the ribbons of light (8 stations a knot, 8
-        # strips across) or of cloth, whichever is more.
+        # The culled body and both continuation extensions (2048 divisions), of flat ribbons, of bowed
+        # ones or of cloth, whichever is more.
         "ribbon_vertices": max((MAX_PATH_SAMPLES - 1) * stations * 6 * strips + 2 * 2048 * 6 * strips
-                               for stations, strips in ((MAX_SUBDIVISIONS, 8), (CLOTH_STATIONS, CLOTH_STRIPS))),
+                               for stations, strips in ((MAX_SUBDIVISIONS, 1), (BOW_STATIONS, BOW_STRIPS), (CLOTH_STATIONS, CLOTH_STRIPS))),
         # Every knot's strays at the most per knot (8), 24 segments of 6 vertices each.
         "strays_vertices": MAX_PATH_SAMPLES * 8 * 24 * 6,
         "groups": 64,

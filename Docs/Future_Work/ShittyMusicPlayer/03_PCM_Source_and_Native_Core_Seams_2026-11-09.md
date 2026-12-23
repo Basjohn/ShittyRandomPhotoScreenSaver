@@ -113,7 +113,9 @@ its first line, so M2 and M3 integrate it rather than port to it.
 
 Operator, 23 Dec 2026: "If one day we are at 90% and you say a barrier exists because of FFMPEG (like it did with
 Python, Pyside6 and QT6 in visuals) I'll be pretty niffed." And on unpacking files ourselves: open source "that has the
-research done but make our own". So nothing the product stands on belongs to FFmpeg.
+research done but make our own". Later that day: "could we not use FFMpeg as a matching bar for known formats and cover
+parity that way if it should be byte identical? Would this still not let us work around AAC?" So nothing the product
+stands on belongs to FFmpeg, AAC included, and FFmpeg's place is in the tests.
 
 - **Ours, all of it:** output and device handling, clocks, buffers, queue and gapless joins, seeking, mixing, equalizer,
   ReplayGain, volume, fades, resampling, loudness, channel layouts and everything the Visualizers are given.
@@ -130,30 +132,29 @@ research done but make our own". So nothing the product stands on belongs to FFm
 | FLAC | libFLAC | BSD-3-Clause (the library; its tools are GPL and stay out) | 23 Dec, xiph.org |
 | MP3 | minimp3's frame decoder; the index, delay and padding are read by us | CC0 | 23 Dec |
 | Opus | libopus, own Ogg reader | BSD-3-Clause | 23 Dec |
-| Ogg Vorbis | libvorbis with libogg's bit reader, own Ogg reader | BSD-3-Clause | 23 Dec; libogg's own text still to read |
-| ALAC | Apple's decoder, own reader for the M4A file around it | Apache-2.0 | 23 Dec |
+| Ogg Vorbis | libvorbis with libogg's bit reader, own Ogg reader | BSD-3-Clause | 23 Dec, both texts |
+| ALAC | own, and an own reader for the M4A file around it. Apple's reference believes every length in its input; its encoder makes the test files | ours (Apple's in the tests: Apache-2.0) | 23 Dec |
 | WavPack | its own library | BSD-3-Clause | 23 Dec; take only the library's files |
 | APE | Monkey's Audio SDK, 10.18 or newer (older ones have another licence) | BSD-3-Clause since August 2023 | 23 Dec; after the others |
-| AAC and rare formats | FFmpeg, the guest | LGPL-2.1 or later, so always a shared library of its own | 23 Dec |
+| AAC-LC | own, after the open formats ([how](06_Audio_Core_Design.md#aac-a-decoder-of-our-own)) | ours | - |
+| HE-AAC (v1 and v2) | own, as the last format; refused with a reason until then | open: its patents and the terms of 3GPP's reference are read at that step | - |
+| WMA | none: dropped by the operator, refused with a reason | - | 23 Dec |
 
 - **Everything ships inside the app** (operator, 23 Dec: "I don't want us requiring user dependencies and so on"). The
-  decoders are compiled into the core, FFmpeg's small library lies beside it, and no codec pack, runtime or download is
-  asked of a user. On Linux the sound client library is the one the app's capture already uses. A format that needs
-  something installed is not supported.
-- **MP4 and M4A are containers, and we play their sound:** AAC through the guest, ALAC through Apple's decoder, both
-  read by our own container reader. Showing an MP4's video is not planned.
-- **The guest is small and replaceable.** AAC has no open decoder as free as the others: FDK-AAC and FAAD2 carry
-  conditions of their own. FFmpeg does AAC and the rare formats, nothing else: no resampling, no filters, no loudness,
-  no output. It is an audio-only build of our own under our own file names, not Qt's copy: that one changes with every
-  PySide6 update, and two sets of the same names collide. This replaces the audit's F5.
-- **Why not FFmpeg for the rest too, once it is there?** The sound would be the same; the control would not. Joins and
-  jumps exact to the sample, changes of our own, and a problem in FFmpeg that costs AAC instead of the player. The price
-  is a few small libraries to keep up to date. If one of them proves worse than FFmpeg in the format tests, that format
-  goes to FFmpeg: the interface makes it one line.
-- **It comes last.** Step 2 is finished and proven with the open decoders before FFmpeg is added, so the engine has
-  stood without it once.
+  decoders are compiled into the core, and no codec pack, runtime or download is asked of a user. On Linux the sound
+  client library is the one the app's capture already uses. A format that needs something installed is not supported.
+- **MP4 and M4A are containers, and we play their sound:** AAC and ALAC through our own decoders, both read by our own
+  container reader. Showing an MP4's video is not planned.
+- **The guest stays outside.** AAC has no open decoder as free as the others: FDK-AAC and FAAD2 carry conditions of
+  their own, so ours is written from the published format. FFmpeg is the judge in the tests, never linked and never
+  shipped, and no seam is kept for it in the product. This replaces the audit's F5.
+- **Why not FFmpeg for everything?** The sound would be the same; the control would not: joins and jumps exact to the
+  sample, and changes of our own. The price is a few small libraries to keep up to date. The format tests hold every one
+  of them to FFmpeg's result, so a worse one is found.
+- **SRPSS may lose FFmpeg altogether:** Qt Multimedia brings it along for two small sounds of the app ([step
+  2b](02_ShittyMusicPlayer_Implementation_Plan.md#ffmpeg-leaves-srpss)).
 - **Lossless formats have one right answer:** every sample equals the reference. Lossy ones are compared with the
-  format's own reference decoder within a stated bound.
+  format's own reference decoder and with FFmpeg, within a stated bound.
 - **What no decoder can open:** songs from Spotify and other protected services. They stay with the thin client and the
   system's sound.
 
@@ -170,7 +171,7 @@ costs; the ring's layout must let a native reader replace it without a change.
 1. **Shared output.** Feed known native WAV/PCM through the eventual scheduler to event-driven shared WASAPI.
    Test negotiated format, monotonic submitted frames and observable starvation. Stall decoder and GUI
    separately. A slow GUI must leave hardware delivery intact. Count underruns even if silence is submitted.
-2. **Decoders.** The open decoders first, FFmpeg's AAC last ([who does what](#who-does-what-ours-and-the-guest)), on
+2. **Decoders.** The open decoders first, our own AAC last ([who does what](#who-does-what-ours-and-the-guest)), on
    the decode workers. Compare length, padding, seeks, truncated media
    and unsupported-format refusal to legal reference fixtures. Preserve the existing queue on failure.
 3. **Queue.** Schedule two adjacent tracks with distinct markers. Check exact join, next-track cancellation,
@@ -259,14 +260,13 @@ from window and display lifetime.
       [§0A.4](Reentry.md#0a4-ssot-owners)). If media missing/unsupported, fail action with visible reason while
       preserving queue and library.
 - [ ] **One permanent native audio path, no throwaway Qt prototype:** MC brings up native WAV/PCM to event-driven WASAPI
-      shared playback and directly linked FFmpeg decoding; M3 adds gapless queue scheduling, exclusive output, DSP and
+      shared playback and decoding compiled into it; M3 adds gapless queue scheduling, exclusive output, DSP and
       the Visualizer PCM tap as successive vertical slices. Every slice extends the same shipped-intent engine; probes
       verify that engine rather than creating a parallel player.
 - [ ] **Decoding sits behind one interface** ([who does what](#who-does-what-ours-and-the-guest)), called directly from
       C++ decode workers. No Python `subprocess` player, Python-side PCM pump or Qt Multimedia decoder in the critical
       path. Every product already ships FFmpeg as Qt Multimedia's libraries for the app's own sounds; the player does
-      not use that copy. `tools/third_party_notices.py` refuses two versions in one product and must learn ours by its
-      own names, still refusing a GPL build.
+      not use that copy.
 - [ ] **Real-time boundary:** the native engine owns the audio device clock, sample-frame positions,
       bounded/preallocated PCM queues, prebuffered next-track data and native DSP scheduling. The WASAPI render service
       must never acquire the GIL, call Qt/Quick, wait for the decoder/Visualizer, perform file or network I/O,

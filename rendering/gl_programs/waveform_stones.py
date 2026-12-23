@@ -52,6 +52,9 @@ VERTEX = "#version 460 core\n" + SRPSS_TARGET_CLIP_VERTEX_GLSL + _FIELD_UNIFORMS
 
 FRAGMENT = "#version 460 core\n" + "".join(f"{kind.replace('flat ', 'flat in ') if kind.startswith('flat') else 'in '+kind} {name};\n"
                                            for kind, name in STONE_OUTPUTS) + """
+// Depth before shading. The clip to the item may throw a pixel away, so a driver would test depth last and shade every stone
+// another hides, and their feet spread wide under each other: 9 of 17 ms at 4K. Outside the item no depth is ever read.
+layout(early_fragment_tests) in;
 layout(location=0) out vec4 FragColor;
 uniform mat4 uMvp;
 uniform vec2 uViewport;
@@ -115,8 +118,10 @@ void main() {
     float fine=length(fwidth(local));
     vec2 grit=vWorld.xz*GRIT_GRAIN+vWorld.y*vec2(17.0,-23.0), span=vec2(length(fwidth(vWorld)),length(fwidth(normalize(face))));
     float gritWide=length(fwidth(grit));
+    // A large stone's faces are smooth and wet: grained and glinting like the grit they looked like foil.
+    float small=1.0/(1.0+30.0*vReach.y*vReach.y);
     vec3 grain=vec3(0.0), at=local*5.0+vStone.w*71.0;
-    float each=fine*5.0, deep=0.3, speck=1.0;
+    float each=fine*5.0, deep=mix(0.1,0.3,small), speck=1.0;
     for(int k=0;k<4;k++) {
         float seen=1.0-smoothstep(0.3,0.9,each);
         if(seen<=0.0) break;
@@ -127,6 +132,7 @@ void main() {
         grain+=deep*seen*(one-0.5); deep*=0.8;
         speck*=mix(1.0,0.35+2.6*one.x*one.y,seen);
     }
+    speck=mix(1.0,speck,mix(0.3,1.0,small));
     face=normalize(face)+grain;
     vec3 normal=normalize(vec3(vStone.x*face.x-vStone.y*face.z,face.y,vStone.y*face.x+vStone.x*face.z));
     if(dot(normal,view)<0.0) normal=normalize(normal-1.02*dot(normal,view)*view);
@@ -158,8 +164,6 @@ void main() {
     // The rock under the coat is rough: it gives the same light back wide and soft, most where it turns away from the eye.
     coat+=mirroredFrom(vWorld,normalize(ray+vec3(0.0,0.15,0.0)),span,ROUGH_LEVEL,3.0)*ROUGH*(0.25+0.75*pow(1.0-facing,2.0))*open;
     float toNight=max(dot(normal,normalize(view+NIGHT_WAY)),0.0);
-    // Large faces shine softly: their glints are the small ones' share, or they looked like foil.
-    float small=1.0/(1.0+30.0*vReach.y*vReach.y);
     float glint=0.05*pow(toNight,10.0)+speck*(0.35*pow(toNight,60.0)+2.4*small*speck*pow(toNight,420.0));
     vec3 around=mirroredFrom(vWorld,normalize(vec3(-view.x,0.35,-view.z)),span,ROUGH_LEVEL,3.0);
     coat+=(0.85*NIGHT+2.0*pool+2.5*around+22.0*spill)*glint*open*reach;

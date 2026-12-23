@@ -50,6 +50,8 @@
 *.ogg      -text
 *.wav      -text
 *.mp3      -text
+*.m4a      -text
+*.aac      -text
 *.ttf      -text
 *.otf      -text
 *.woff     -text
