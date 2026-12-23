@@ -641,8 +641,10 @@ UI Automation, and the product's own logs. It serves `Docs/Tasks/Watchlist.md` "
 - **Time a mode needs.** `first_draw_s` in the report is the time from the mode's first second on screen to its first
   draw. On empty caches the old Dashboard's Shockwave Grid needed 12 s (23 Dec, GPU shared), so `all` gives every mode
   30 s; a shorter `--seconds` can call a sound mode a failure.
-- **A failed run keeps its logs** in `pictures/failed_<product>_<scene>_<mode>_<time>/`; the next run deletes the
-  others.
+- **Where the output goes.** Pictures, reports and every run's logs go to
+  `evidence/build/built_product_run/<date>_<product>_<scene>_<time>/` (one folder for a whole `all`), published only
+  when the run is sound; a failed one stays in `scratch/built_product_run/` and its path is printed. The product's
+  sandbox is separate and is reused by the next run.
 - **It cannot prove** an installer, the taskbar, a real lock or unlock, sound, or cadence. Tests:
   `tests/test_built_product_run.py`.
 
