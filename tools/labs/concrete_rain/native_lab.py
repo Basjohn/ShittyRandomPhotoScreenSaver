@@ -40,7 +40,7 @@ def main() -> int:
     ask.add_argument("--method", choices=("dlss", "fsr"), help="the Render Method: drawn at two thirds and brought to size by it")
     ask.add_argument("--rate", nargs="*", default=[], help="passes shaded coarser (VRS): pass=2x1")
     ask.add_argument("--place", choices=("corner", "alley"), default="corner", help="which of the mode's streets")
-    ask.add_argument("--parts", action="store_true", help="also what each pass of a standing frame costs, the card held at its working clock")
+    ask.add_argument("--parts", action="store_true", help="also what each pass costs in a standing frame, in one that marches a band and in one whose view moves, the card held at its working clock")
     ask.add_argument("--out", type=artifact_paths.evidence_arg, required=True, help="under .artifacts/evidence, or .artifacts/scratch/<owner>")
     args = ask.parse_args()
     evidence_media.redirect_output(args, "out", "concrete_rain_lab")
@@ -86,8 +86,7 @@ def main() -> int:
     hits = [float(v) for one in args.hits for v in one.split(",")]
     rows = rain.band_rows(size, args.megapixels)
     record = {**rain.plan_values(size, rows, 1, args.samples), **HOME, "u_street_ground": [1.0, 0.0, 0.0, 0.0], "u_water": [0.0] * 4,
-              "u_pour": [0.0] * 4, "u_lamp_light": [1.0] * 32, "u_strikes": hits + [0.0] * (4 * STRIKES - len(hits)), "u_clock": [0.0, 0.0, 0.0, 1.0], "u_flare": [0.0] * 8, "u_heard": [v for row in heard for v in row], "u_leaves": [*args.leaves, args.window[0], math.radians(args.window[1])], "u_show": [0.6, 0.085, 0.0, 0.0], rain.STEP: 0,
-              rain.STREET_GROUPS + "_x": -(-size[0] // 8), rain.MIRROR_GROUPS + "_x": -(-size[0] // 16)}
+              "u_pour": [0.0] * 4, "u_lamp_light": [1.0] * 32, "u_strikes": hits + [0.0] * (4 * STRIKES - len(hits)), "u_clock": [0.0, 0.0, 0.0, 1.0], "u_flare": [0.0] * 8, "u_heard": [v for row in heard for v in row], "u_leaves": [*args.leaves, args.window[0], math.radians(args.window[1])], "u_show": [0.6, 0.085, 0.0, 0.0], rain.STEP: 0}
     if args.view:
         yaw, pitch, *moved = (float(v) for v in args.view.split(","))
         record["u_street_aim"] = [HOME["u_street_aim"][0] + math.radians(yaw), HOME["u_street_aim"][1] + math.radians(pitch), 0.0, 0.0]
@@ -155,19 +154,35 @@ def main() -> int:
         if args.parts:
             core.module.stage_control("time_scene_passes", True)
             host.set_load(width=2048, height=2048, draws=60, iterations=64)
-            parts: dict[int, dict[int, float]] = {}
-            for n in range(60):
-                scene.publish(**weather(2.4 + n / 60.0))
-                scene.mode.update()
-                host.frames(1)
-                for row in host.gpu_samples() or []:
-                    if row.pass_index >= 0:
-                        spent = parts.setdefault(row.pass_index, {})
-                        spent[row.frame] = spent.get(row.frame, 0.0) + row.milliseconds
-            core.module.stage_control("time_scene_passes", False)
-            each = {made["passes"][n].name: statistics.median(spent.values()) for n, spent in sorted(parts.items())}
+
+
+            def told(state: str, n: int) -> dict[str, list[float] | int]:
+                """What a frame of ``state`` has in its record beside the weather."""
+                nonlocal step
+                if state == "standing":
+                    return {}
+                step += 1
+                if state == "marching":      # the last turned view, round after round once its small pictures are made
+                    return {rain.STEP: step}
+                aim = record["u_street_aim"]
+                return {rain.STEP: step, "u_street_plan": [float(2 + n), *record["u_street_plan"][1:]], "u_street_aim": [aim[0] + 0.004 * n, *aim[1:]]}
+
+            for state in ("standing", "moving", "marching"):
+                parts: dict[int, dict[int, float]] = {}
+                for n in range(90):
+                    scene.publish(**weather(2.4 + n / 60.0), **told(state, n))
+                    scene.mode.update()
+                    host.frames(1)
+                    for row in host.gpu_samples() or []:
+                        if row.pass_index >= 0 and n >= 30:
+                            spent = parts.setdefault(row.pass_index, {})
+                            spent[row.frame] = spent.get(row.frame, 0.0) + row.milliseconds
+                each = {made["passes"][n].name: statistics.median(spent.values()) for n, spent in sorted(parts.items())}
+                dearest = {made["passes"][n].name: max(spent.values()) for n, spent in parts.items()}
+                print(f"{state}:", ", ".join(f"{name} {spent:.2f}" + (f" (at most {dearest[name]:.2f})" if dearest[name] > 1.5 * spent + 0.1 else "") for name, spent in each.items()),
+                      f"= {sum(each.values()):.2f} ms")
             print("card:", subprocess.run(["nvidia-smi", "--query-gpu=clocks.gr,power.draw,utilization.gpu", "--format=csv,noheader"], capture_output=True, text=True, check=False).stdout.strip())
-            print("parts:", ", ".join(f"{name} {spent:.2f}" for name, spent in each.items()), f"= {sum(each.values()):.2f} ms")
+            core.module.stage_control("time_scene_passes", False)
         for name, spent in (("marching", marching), ("standing", standing)):
             if spent:
                 spent.sort()

@@ -8,7 +8,7 @@ high, how many of its drops are seen and how long it stands all roll for themsel
 from __future__ import annotations
 
 from rendering.gl_programs import concrete_splash as splash
-from rendering.gl_programs.concrete_street import LAMPS, STREET_GLSL, VIEW_GLSL, VIEW_MEMBERS
+from rendering.gl_programs.concrete_street import LAMPS, LIVE_GLSL, STREET_GLSL, VIEW_GLSL, VIEW_MEMBERS
 from rendering.gl_programs.concrete_water import PLACES_GLSL, STRIKE_GLSL, STRIKES, WATER_MEMBERS
 
 #: Streaks at the hardest rain; splashes at a time, and the parts of one (its veil of spray, then its drops). Each of the
@@ -28,7 +28,7 @@ BLOCK = (MEMBERS + "".join(f"layout(binding = {n + 1}) uniform sampler2D {name};
 #: What every vertex stage of the falling water begins with.
 VERTEX_HEAD = ("#version 440\n#define STREET_VOLUME\n#define LIT(i) (LAMP[i].light * u_lamp_light[i].xyz)\n" + BLOCK
            + f"const int PARTS = {PARTS}, STRIKES = {STRIKES}, STRIKE_SPLASHES = {STRIKE_SPLASHES}, POUR_SPLASHES = {POUR_SPLASHES}, GREAT = {GREAT};\nconst float KICK_LEAST = {KICK_LEAST!r}, STREAKS = {float(STREAKS)!r}, SPLASHES = {float(SPLASHES)!r};\n" + STRIKE_GLSL
-           + VIEW_GLSL + STREET_GLSL + PLACES_GLSL + """
+           + VIEW_GLSL + LIVE_GLSL + STREET_GLSL + PLACES_GLSL + """
 layout(location = 0) out vec3 vPlace;      // across, along (-1 .. 1), what it is: 0 a streak, .3 a thrown drop, 1 a veil of spray
 layout(location = 1) flat out vec4 vLight;      // its light, how far away it is
 layout(location = 2) out vec2 vPixel;      // where on the view
@@ -58,7 +58,7 @@ float stroke(vec2 a, vec2 b, float wide) {
 }
 """)
 #: And every fragment stage that lights something itself.
-LIT_GLSL = VIEW_GLSL + STREET_GLSL
+LIT_GLSL = VIEW_GLSL + LIVE_GLSL + STREET_GLSL
 HEAD = "#version 440\n#define STREET_VOLUME\n#define LIT(i) (LAMP[i].light * u_lamp_light[i].xyz)\n" + MEMBERS
 FRAGMENT_HEAD = HEAD + BLOCK[len(MEMBERS):] + LIT_GLSL
 _STREAKS = """
@@ -106,7 +106,7 @@ void main() {
     ivec2 pixel = ivec2(pixelOf(vec3(at.x, on.w > 0.0 ? on.y + 0.02 : 0.05, at.y))); if (any(lessThan(pixel, ivec2(0))) || any(greaterThanEqual(pixel, ivec2(u_street_size.xy)))) { hide(); return; }
     vec4 skin = texelFetch(uSkin, pixel, 0); if (dot(skin.xy, skin.xy) > 0.30 && on.w <= 0.0 || skin.w > 16.0) { hide(); return; }
     vec3 v = viewRay((vec2(pixel) + 0.5 - 0.5 * u_street_size.xy) / u_street_size.x), foot = u_street_eye.xyz + v * skin.w; if (on.w > 0.0 ? distance(foot, on.xyz) > 0.25 : foot.y > mix(0.3, 0.05, STANDING)) { hide(); return; }
-    vec4 street = texelFetch(uStreet, pixel, 0), ra = vec4(0.55), rb = vec4(0.55); if (street.a > 0.05) { ra = texelFetch(uReachA, pixel, 0); rb = texelFetch(uReachB, pixel, 0); }
+    vec4 street = texelFetch(uStreet, pixel, 0), ra = vec4(0.55), rb = vec4(0.55); if (liveOf(street.a) > 0.05) { ra = texelFetch(uReachA, pixel, 0); rb = texelFetch(uReachB, pixel, 0); }
     vec3 r = roll(whole * 16 + part, turn, 84), light = dropLight(foot + vec3(0.0, 0.03, 0.0), v, ra, rb) * clear(skin.w) * shown * lit; if (whole >= first && whole < first + POUR_SPLASHES) light = mix(light, dot(light, vec3(0.33)) * vec3(0.90, 1.0, 1.08), 0.7); float scale = u_street_eye.w * u_street_size.x / skin.w, t = age / lasts;
     if (part == 0 && whole >= first && whole < first + POUR_SPLASHES) { hide(); return; }      // the pipe's foam is ``concrete_thrown``'s
     if (part == 0 && whole < first) {      // the music's crown: at once there, soon at its height, slow to fall

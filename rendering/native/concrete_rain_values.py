@@ -89,7 +89,6 @@ def street_values(parameters: Any, presentation: Any, held: Any) -> dict[str, An
     rows = street.band_rows(size, megapixels)
     step = held.advance((str(parameters["concrete_rain_street"]), size, eye, aim, wetness, rows, samples), street.steps_wanted(size, rows, samples))
     return {**street.plan_values(size, rows, step.view, samples), street.STEP: step.step,
-            f"{street.STREET_GROUPS}_x": -(-size[0] // 8), f"{street.MIRROR_GROUPS}_x": -(-size[0] // 16),
             "u_street_eye": eye, "u_street_aim": (*aim, 0.0, 0.0), "u_street_ground": (wetness, 0.0, 0.0, 0.0)}
 
 

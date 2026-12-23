@@ -5,7 +5,7 @@ the marched street's own mirror."""
 from __future__ import annotations
 
 from core.settings.concrete_rain_streets import HEARD_SAMPLES, HEARD_STEP, STRIKE_LIFE
-from rendering.gl_programs.concrete_street import LAMPS, MIRROR_WIDER, NOISE_FLAT, NOISE_GLSL, NOISE_SAMPLERS, SHORE_GLSL, STREET_GLSL, VIEW_GLSL, VIEW_MEMBERS
+from rendering.gl_programs.concrete_street import LAMPS, LIVE_GLSL, MIRROR_WIDER, NOISE_FLAT, NOISE_GLSL, NOISE_SAMPLERS, SHORE_GLSL, STREET_GLSL, VIEW_GLSL, VIEW_MEMBERS
 from rendering.gl_programs.concrete_window import WINDOW_GLSL
 
 #: The music's heavy drops: world x and z, how strong (0 none), seconds old.
@@ -372,17 +372,17 @@ def water_text(small: bool = False) -> str:
     return ("#version 440\n#define STREET_VOLUME\n#define SPRAY_CLOCK u_water.x\n#define LIT(i) (LAMP[i].light * u_lamp_light[i].xyz)\n#define FLARED(i) (1.0 + gGlint * u_flare[(i) / 4][(i) % 4])\nlayout(location = 0) in vec2 v_uv;\nlayout(location = 0) out vec4 colour;\nlayout(location = 1) out vec4 rain;\n"
             "layout(std140, binding = 0) uniform ConcreteWater { " + VIEW_MEMBERS + " " + WATER_MEMBERS + " vec2 u_upscale_jitter; };\nfloat gGlint = 0.0;      // where water stands deep a lamp's light in it is spread: a spark brightens some of its places\n" + SHOWN_GLSL
             + "".join(f"layout(binding = {n + 1}) uniform sampler{3 if name == NOISE_SAMPLERS[1] else 2}D {name};\n" for n, name in enumerate(SAMPLERS)) + NOISE_GLSL
-            + f"const int STRIKES = {STRIKES};\nconst float WIDER = {MIRROR_WIDER!r};\n" + STRIKE_GLSL + PLAYS_GLSL + VIEW_GLSL + STREET_GLSL + BREATH_GLSL + RINGS_GLSL + WINDOW_GLSL + SWIMS_GLSL + """
+            + f"const int STRIKES = {STRIKES};\nconst float WIDER = {MIRROR_WIDER!r};\n" + STRIKE_GLSL + PLAYS_GLSL + VIEW_GLSL + LIVE_GLSL + STREET_GLSL + BREATH_GLSL + RINGS_GLSL + WINDOW_GLSL + SWIMS_GLSL + """
 // The kept light of a place; while it has few samples, shared with neighbours on the same thing.
-void kept(ivec2 at, vec4 skin, float young, out vec4 street, out vec4 ra, out vec4 rb) {
-    street = texelFetch(uStreet, at, 0); ra = texelFetch(uReachA, at, 0); rb = texelFetch(uReachB, at, 0);
+void kept(ivec2 at, vec4 skin, out vec4 street, out vec4 ra, out vec4 rb) {
+    street = texelFetch(uStreet, at, 0); ra = texelFetch(uReachA, at, 0); rb = texelFetch(uReachB, at, 0); float young = 1.0 - smoothstep(4.0, FULL, worthOf(street.a)); street.a = liveOf(street.a);
     if (young <= 0.0) return;
     float all = 1.0; ivec2 most = ivec2(u_street_size.xy) - 1;
     for (int y = -2; y <= 2; ++y) for (int x = -2; x <= 2; ++x) {
         if (x == 0 && y == 0) continue;
         ivec2 to = clamp(at + ivec2(x, y) * 2, ivec2(0), most); vec4 other = texelFetch(uSkin, to, 0);
         float w = young * exp(-0.22 * float(x * x + y * y)) * max(1.0 - 40.0 * abs(other.w - skin.w) / skin.w, 0.0) * max(1.0 - 6.0 * length(other.xy - skin.xy), 0.0);
-        street += w * texelFetch(uStreet, to, 0); ra += w * texelFetch(uReachA, to, 0); rb += w * texelFetch(uReachB, to, 0); all += w;
+        vec4 one = texelFetch(uStreet, to, 0); one.a = liveOf(one.a); street += w * one; ra += w * texelFetch(uReachA, to, 0); rb += w * texelFetch(uReachB, to, 0); all += w;
     }
     street /= all; ra /= all; rb /= all;
 }
@@ -394,8 +394,7 @@ void main() {
         between = fract(bend.x); ivec2 to = at + ivec2(floor(bend.x), round(bend.y)), most = ivec2(size) - 1; vec4 other = texelFetch(uSkin, clamp(to, ivec2(0), most), 0); float beside = min(texelFetch(uSkin, clamp(to + ivec2(3, 0), ivec2(0), most), 0).w, texelFetch(uSkin, clamp(to - ivec2(3, 0), ivec2(0), most), 0).w);
         if (min(other.w, beside) > 10.0) { from = clamp(to, ivec2(0), most - 1); skin = other; } else between = 0.0;
     }
-    int rows = int(u_street_plan.y), bands = (int(size.y) + rows - 1) / rows; float turns = texelFetch(uProgress, ivec2(0), 0).y / float(bands);
-    kept(from, skin, 1.0 - smoothstep(4.0, 16.0, turns), street, reachA, reachB);
+    vec4 done = texelFetch(uProgress, ivec2(0), 0); kept(from, skin, street, reachA, reachB);
     if (skin.w > 16.0) {      // wet air smears what is far, the more the farther, drawn down as the rain falls; only a lamp's own core comes through
         float sc = size.x / 2560.0, wide = sc * SMEAR * (3.9 * smoothstep(15.0, 23.0, skin.w) + 3.0 * smoothstep(30.0, 50.0, skin.w) + 8.0 * smoothstep(42.0, 90.0, skin.w)); float all = 1.0, few = 1.0, still_ = skin.w > 58.0 ? 57.0 : 0.93 * skin.w; ivec2 most = ivec2(size) - 1;
         #define NEAR(to) min(least(textureGather(uSkin, vec2(to) / whole_, 3)), least(textureGather(uSkin, (vec2(to) + 1.0) / whole_, 3)))
@@ -406,7 +405,7 @@ void main() {
         for (int i = 0; i < 20; ++i) { float r = sqrt((float(i) + 0.5) / 20.0), th = 2.39996 * float(i); ivec2 to = clamp(from + ivec2(round(wide * r * vec2(cos(th), 1.45 * sin(th)))), ivec2(0), most); if (NEAR(to) < still_) continue; float k = 1.0 - 0.6 * r * r; vec3 o_ = min(texelFetch(uStreet, to, 0).rgb, vec3(12.0)), s_ = SOFT(o_); sum += k * s_; all += k; }
         for (int i = 0; i < 9; ++i) { float th = 2.39996 * float(i); ivec2 to = clamp(from + ivec2(round(min(0.60 * wide, 7.0 * sc) * sqrt((float(i) + 0.5) / 9.0) * vec2(cos(th), sin(th)))), ivec2(0), most); if (NEAR(to) < still_) continue; vec3 o_ = min(texelFetch(uStreet, to, 0).rgb, vec3(12.0)); core += o_ - SOFT(o_); few += 1.0; }
         street.rgb = sum / all + core / few; }
-    if (between > 0.0 && skin.w < 16.0) street = mix(street, texelFetch(uStreet, from + ivec2(1, 0), 0), between); vec3 c = street.rgb;
+    if (between > 0.0 && skin.w < 16.0) street.rgb = mix(street.rgb, texelFetch(uStreet, from + ivec2(1, 0), 0).rgb, between); vec3 c = street.rgb;
 #ifdef AIR_OWN      // the air before a thing breathes with the lamps that light the air, whatever shadow falls on the thing
     vec3 aired = vec3(0.0), airs = vec3(0.0); { vec3 v_ = viewRay(px); float held_ = airHeld(v_, skin.w); for (int i = 0; i < 5; ++i) { vec3 one = LAMP[i].light * airOf(i, u_street_eye.xyz, v_, skin.w) * held_ * AIR_TINT; aired += one; airs += one * u_lamp_light[i].xyz; } }
     vec3 share = min(aired, c) / max(aired, vec3(1e-9)); c -= share * aired;
@@ -478,7 +477,7 @@ void main() {
             if (STANDING > 0.0 && ny < 0.5 && skin.w < 24.0 && p.x > -4.12 && length(p.xz - vec2(2.79, 7.42)) > 0.30) c += (min(lampsAt(p, v, reachA, reachB), vec3(0.22)) + vec3(0.010, 0.016, 0.019)) * (abs(p.x + 4.1) < 0.12 && skin.w < 12.0 && abs(v.x) > 0.02 ? 0.18 : 0.0) * trickles(u_street_eye.xyz + v * ((-4.1 - u_street_eye.x) / min(v.x, -0.02)), vec3(skin.x, ny, skin.y), skin.w / size.x / u_street_eye.w) * (0.35 + 0.65 * u_clock.w) * smoothstep(24.0, 9.0, skin.w);
             if (ny > 0.75 && skin.w < 16.0 && p.y > 0.3 && takes.x > 0.05) c += min(lampsAt(p, v, reachA, reachB), vec3(0.5)) * sparks(vec2(at), skin.w, u_water.y, 1.0) * 1.1;      // rain bursting on every flat top
         } else {
-            float foot = 0.0; for (int i = 1; i <= 7; ++i) { ivec2 to = max(at - ivec2(0, i * one_), ivec2(0)); if (texelFetch(uStreet, to, 0).a <= 0.0 && texelFetch(uSkin, to, 0).w < skin.w * 1.10) { foot = float(i); break; } }
+            float foot = 0.0; for (int i = 1; i <= 7; ++i) { ivec2 to = max(at - ivec2(0, i * one_), ivec2(0)); if (liveOf(texelFetch(uStreet, to, 0).a) <= 0.0 && texelFetch(uSkin, to, 0).w < skin.w * 1.10) { foot = float(i); break; } }
             if (foot > 0.0) {      // rain breaking where a thing stands in the water: a torn line, high here and gone there
                 float x_ = skin.w < 6.5 ? 5.0 * px.x : dot(p.xz, vec2(0.83, 0.56)), clump = smoothstep(0.38, 0.72, vnoise(vec2(x_ * 5.1, 9.0 + 0.4 * u_water.x))), near_ = smoothstep(4.0, 7.5, skin.w), high = 0.5 + 4.5 * mix(0.20, 1.0, near_) * clump * pow(vnoise(vec2(x_ * 23.0, 1.7 * u_water.x)), 2.0) * clamp(6.0 / skin.w, 0.4, 1.3), spark = smoothstep(0.42, 0.82, 0.6 * vnoise(vec2(x_ * 131.0, 0.5 * foot + 3.0 * u_water.x)) + 0.4 * vnoise(vec2(x_ * 47.0, 0.35 * foot - 2.0 * u_water.x)));
                 c += (min(lampsAt(p, v, reachA, reachB), vec3(0.12)) + vec3(0.040, 0.053, 0.060)) * smoothstep(high + 1.2, high - 1.2, foot) * (0.02 + 1.2 * spark) * (mix(0.45, 0.05, near_) + mix(0.55, 0.95, near_) * clump) * mix(0.13 * (0.15 + 1.7 * pow(vnoise(vec2(x_ * 71.0, 3.0)), 2.0)), 1.0, near_) * smoothstep(26.0, 9.0, skin.w) * 1.2 * u_water.y; }
@@ -502,7 +501,7 @@ void main() {
         float t = min(skin.w, 9.0); vec3 p = o + v * t; vec2 q = p.xz * 0.55 + vec2(0.10, 0.03) * u_water.x; float bank = smoothstep(0.30, 0.75, 0.6 * vnoise3(vec3(q, 0.10 * u_water.x + p.y * 0.8)) + 0.4 * vnoise3(vec3(q * 2.6 + 7.0, 0.17 * u_water.x + p.y * 1.9)));
         c += GREY * mix(vec3(0.0110, 0.0108, 0.0100), vec3(0.0085, 0.0135, 0.0170), smoothstep(-0.25, 0.35, px.x)) * (0.12 + 0.95 * bank) * exp(-1.1 * max(p.y, 0.0)) * (1.0 - exp(-0.22 * t)) * (0.35 + 0.65 * u_clock.w) * smoothstep(0.0, 0.3, haze + 0.15) * smoothstep(60.0, 9.0, skin.w); }
     c += steam(u_street_eye.xyz, viewRay(px), min(skin.w, 60.0), vec2(at));
-    colour = vec4(c * smoothstep(1.0, 3.0, turns), 1.0); rain *= smoothstep(1.0, 3.0, turns);
+    float in_ = smoothstep(0.0, 1.0, done.w); colour = vec4(c * in_, 1.0); rain *= in_;      // the first picture of all fades in; no other ever goes
 DEPTH}
 """).replace("DEPTH}", "    colour.rgb = max(colour.rgb, vec3(0.0)); { float top = max(colour.r, max(colour.g, colour.b)); colour.rgb *= min(1.0, 60.0 / max(top, 60.0)); }      // a glint past what the image holds is no number to an upscaler: a black speck\n    gl_FragDepth = depthOf(skin.w * dot(viewRay(px), viewRay(vec2(0.0))));\n}" if small else "}")
 
