@@ -139,16 +139,77 @@ Guided Setup follow-ups and a theme catalogue release question.
   - [x] The picture is there (23 Dec, `assets/usu/Usu_Underwater_Lab_1440p.png` in the main checkout; private, never
         committed).
   - [ ] Unproven: a capture drawn over the picture (needs the native core; `tests/test_capture_studio_vulkan_gpu.py`).
-- [ ] **Release showcases that make themselves (operator, 23 Dec: "The tool sounds like a good idea"; under way):** the
+- [~] **Release showcases that make themselves (operator, 23 Dec: "The tool sounds like a good idea"; under way):** the
       slideshow at the top of a release (9 to 11 stills, held 2 to 3.5 s, cross-faded, under 10 MB) and close-ups of new
       visualizer presets, without capturing, arranging and cycling by hand. A tool, not a workflow: it costs nothing to
       run again.
   - The stills: the saver itself on a private desktop (`tools/d1_run.py`, read from its own window). Trial, 23 Dec: one
     4K slide in 42 s, no overlay, nothing on screen (`.artifacts/evidence/release/showcase/20261223_trial_slide/`).
-  - To build: the operator's real data on every card, from copies of the app's own caches, no network ("use real data
-    for all the others since feeds and reddit benefit a LOT from them"), with made-up mail only; the match of a
-    wallpaper's colours to themes and presets; arrangements from a copy of the operator's saved layout slots, which are
-    the bar (the trial slide's own arrangement was poor); a page of candidates to keep, swap and order.
+  - [~] Built 23 Dec ([Release Media](../Reference/Release_Media.md), "The showcase that makes itself"): Border Studio's
+    Showcase and Close-ups pages over `tools/showcase_core.py` and `showcase_closeups.py`. One saver run for all slides,
+    the operator's real data from copies ("use real data for all the others since feeds and reddit benefit a LOT from
+    them"), mail made up, no network; the operator's saved layout slots, straight or mirrored; wallpaper, theme and
+    preset matched by colour. First four slides audited 23 Dec: 7, 8, 5.5 and 8.5 (the operator's own 8, 7, 8, 8);
+    colours and arrangements stay as they are.
+  - [~] **The operator chooses the Visualizer's moment** (operator, 23 Dec: "Perhaps the tool should allow me to select
+    which visualizer and preset a frame is from for the fullscreen shots and then take a snapshot from 20 seconds in to
+    our recorded sample?"), on card slides too: a visualizer list and a preset picker with pictures ("Other preset"
+    stays the quick way); each slide its own recording and "Seconds in" (20 by default), kept in its recipe so a show
+    can be made again; the song starts some seconds earlier, so water, bubbles and ribbons have their run-in, and
+    restarts for every slide; "Try another moment" shows about six pictures from round that second and one click takes
+    one, the liveliest marked but never chosen over the operator. Proposals: 20 s in, no plain Spectrum bars where
+    another mode matches. Close-ups: the same recording and second.
+  - [~] **Text fit for a public page, by default:** no torrent feed, no r/SubredditDrama, no politics, no headline that
+    is only an address or a site's name; gaming, anime and tech news and r/games instead, a tick brings a left-out card
+    back. "Fetch fresh headlines" reads the chosen public feeds once, through the
+    app's own feed reader, into the tool's folder on D: (never the app's caches, never by itself).
+  - [~] **Friends stay real** (operator: "And real friend names are fine, and their avatars."). The Friend Pulse name
+    that broke with one letter on its own line was the card's fault: a name now breaks inside a word only when that word
+    alone is too long for a line.
+  - [~] **System Stats shows a calm example** (processor 6 to 20 %, memory 35 to 50 %, uptime 1 to 6 h), not the load of
+    the machine that makes the show.
+  - [~] **The subject stays free:** a box per wallpaper round face and figure, drawn with the mouse on the page, kept
+    beside the tool's data (local, never committed). No card or clock over a face, no clock over a figure, no stray head
+    or feet between cards. 180 are marked beforehand.
+  - [~] The display-wide slide's toast gets a thin edge in the theme's accent, as the operator's has. The theme has the
+    colour (its card border); the operator's present profile draws cards borderless, so these slides turn borders on in
+    the run's own copy.
+  - [~] **No film jumps when it begins again** (audit of the second set, 23 Dec: slides 6.5, 8.5, 8.5; films 5.5 to 6.5
+    for this one reason): the last 0.7 s fade into the first, the circling camera swings out and back toward the
+    picture's light, and the jump is measured in the finished file against its largest ordinary step. All close-ups have
+    one size and no frame; a figure is closed in on until it fills the picture; each shows its preset's strongest six
+    seconds; the megabytes go into dark skies (every frame whole, a little grain).
+  - [~] **No two slides alike:** Achievement Pulse and the forgotten-games card tell of another game on every slide,
+    Friend Pulse of other friends, those online first. The time zone under the day is off in the run's copy.
+  - [~] **A proposed show reads:** it never opens with its fullest arrangement, and those that still read at 1000 px
+    come first; the operator's own order stands. Display-wide, the toast's edge counts in the colour match. Give-aways,
+    deals, polls and adverts are used only where a card would stay empty.
+  - [~] **The page says what it does:** "Never this wallpaper", apart from the others and undone beside it; a mode's
+    button unlike the final answer; a switched-off "Make the show" is grey; spacing, scroll bars, centred labels, filled
+    rows, the modes' own names, a log only when there is something to say.
+  - [~] **The first full show** (23 Dec): ten slides in 4.9 minutes from start to finished file, 9.84 MB, 1544x872 (the
+    operator's newest: nine slides, 1352x764), fades of two pictures as in the published ones; the last slide fades into
+    the first like any other. `.artifacts/evidence/media/showcase/20261223_ten_slides/`.
+  - [~] **Better choices** (the lead's look at the ten slides, 23 Dec: 1, 3, 4 and 7 are release pictures, the others
+    not): a card is full first, at least 85 % of the rows that fit and without the network: headlines and followed games
+    no slide has yet, then those that stood at least two slides away, never one twice on a slide (this takes the place
+    of "no headline on two slides"). A proposal draws the slide's Visualizer in its own card at its own second and goes
+    by what it sees: its colours, and whether the figure fills its card; a figure wants a square place, and colours that
+    wander with the clock are not proposed. A moment that is covered, blown out or empty moves to another between 16 and
+    26 s, and the page says so; a second the operator chose never moves. A proposed show begins with its strongest
+    slide, ends display-wide and puts no two of one kind side by side. Wallpapers with writing at the edge are not
+    proposed (by hand they can be chosen), and a crowded arrangement leaves cards out until the subject is free; the
+    page brings them back. Sales and free weekends count as adverts, and no advert is taken to reach the 85 %. The ten
+    stills after these rules: `.artifacts/evidence/media/showcase/20261223_round_four/` (stills only; the real show is
+    made with the build).
+  - [~] Round five, 23 Dec, what the slides showed in the cards themselves (product, no new setting): Achievement
+    Pulse's title and list keep to the free side of a cover that was moved into their rows, and its placed icon stays
+    inside a smaller card; Media's progress line never passes the card's margin; press pictures are cut from below their
+    faces; a Gmail column that is switched off gives its room to the others. The tool: at most two slides of one mode,
+    and games whose name fits. Before and after:
+    `.artifacts/evidence/media/showcase/20261223_round_five/before_after.png`. Gmail's "..." after three and four words
+    is the card's own setting (Max Sender Words, Max Subject Words; 0 is Off), so only the invented mails were
+    shortened.
   - The slideshow and its size: Border Studio's own `process_slideshow`. Close-ups: the Visualizer Capture Studio, for
     every preset that is new since the last release's tag.
   - Upload: `gh` 2.99 attaches a picture to an issue or pull request, not to a release; whether that address works in
@@ -205,6 +266,9 @@ Guided Setup follow-ups and a theme catalogue release question.
   - **Proof:** the first press changes no setting and rebuilds nothing; the second loads through the existing owner; a
     hidden run with a picture of the preview on two themes; frame times across a save; the README's key table and the
     Spec's slot section.
+- [~] **An orbit option in the Visualizer Capture Studio (operator, 18 Dec: "very nice ... when appropriate"; lower
+  priority):** built 23 Dec: "Let the camera circle", offered where a mode has Auto Rotate, starts it at the capture's
+  first frame as the O key does, at the mode's own speed or a chosen one (`release_media.py --orbit`).
 - [ ] **Shaders prepare themselves ahead (operator, 23 Dec):** "That could be accomplished in the background or a
       visible small themed Shader Compilation step which is increasingly common nowadays. Could even compile in the
       settings menu but would need interupption and resume resilience." Before the next public release; does not hold
@@ -230,8 +294,6 @@ Guided Setup follow-ups and a theme catalogue release question.
   - **Proof:** killed in mid-compile and started again, it continues and repeats at most that one; the saver starts
     while it runs without a late frame; a cold first start of every mode before and after; pictures of the strip on a
     light and a dark theme.
-- [ ] **An orbit option in the Visualizer Capture Studio (operator, 18 Dec: "very nice ... when appropriate"; lower
-  priority):** for the modes that have one, the camera's own orbit settings in the Capture Studio's GUI.
 
 - [~] A shipped preset more moves a stored Custom choice (side defect, 17 Dec). The choice is stored by the preset's
   name since 12 Nov (R-190), so on 5.1.4 and later Custom and every preset already survive presets added, moved or

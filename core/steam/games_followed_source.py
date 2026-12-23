@@ -126,6 +126,11 @@ class _NewsText(HTMLParser):
             self.length += len(fragment)
 
 
+#: What no headline writes in brackets: a BBCode tag that says more than its name (``[url=...]``, ``[img src=" "]``), also
+#: one the text's end cuts off, and a list's point (``[*]``).
+_CERTAIN_TAG = r"\[/?[a-z][a-z0-9_]*(?:=|\s+[a-z_]+\s*=)[^]\r\n]{0,400}(?:\]|$)|\[/?\*\]"
+
+
 def _plain_preview(contents: object) -> str:
     if type(contents) is not str or not contents:
         return ""
@@ -140,7 +145,7 @@ def _plain_preview(contents: object) -> str:
         # Steam descriptions use BBCode as well as HTML and image macros.
         # Neither belongs in an ordinary plain-text news preview.
         text = re.sub(r"\{STEAM_[A-Z0-9_]+(?:\s+[^}]*)?\}", " ", text, flags=re.I)
-        text = re.sub(r"\[/?[a-z][a-z0-9_]*(?:=[^]\r\n]{0,200})?\]", " ", text, flags=re.I)
+        text = re.sub(rf"{_CERTAIN_TAG}|\[/?[a-z][a-z0-9_]*\]", " ", text, flags=re.I)
         text = re.sub(r"(?:https?://|www\.)\S+", "", text, flags=re.I)
         # Provider text can also contain an image path *without* its macro.
         text = re.sub(r"(?<!\w)/?[1-9][0-9]{0,11}/[A-Za-z0-9_-]{8,128}(?:\.(?:png|jpe?g|webp))?(?:\?[^\s]{0,128})?(?:\.\.\.)?", " ", text, flags=re.I)
@@ -156,12 +161,13 @@ def _cached_preview_and_inline_refs(preview: str, refs: tuple[str, ...]) -> tupl
     inline-image field. These records may survive for many rolling four-app
     batches, so fresh-news normalization alone cannot repair the visible row.
     Recover only allowlisted relative image identities, never provider URLs;
-    sanitize the previously accepted text in the same cache-read operation.
+    sanitize the previously accepted text in the same cache-read operation,
+    as well where only an emptied tag is left of an image (``[img src=" "]``).
     The next ordinary source commit then persists the repaired row without a
     one-time migration, UI retry loop, or extra network owner.
     """
     recovered = news_inline_refs(preview)
-    if not recovered and not re.search(r"(?:\{STEAM_CLAN_IMAGE\}|/[1-9][0-9]{0,11}/)", preview, re.I):
+    if not recovered and not re.search(rf"\{{STEAM_CLAN_IMAGE\}}|/[1-9][0-9]{{0,11}}/|{_CERTAIN_TAG}", preview, re.I):
         return preview, refs
     merged = tuple(dict.fromkeys((*refs, *recovered)))[:MAX_INLINE_IMAGES_PER_STORY]
     return _plain_preview(preview), merged

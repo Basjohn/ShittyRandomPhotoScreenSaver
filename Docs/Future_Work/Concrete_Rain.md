@@ -2,10 +2,11 @@
 
 ## Summary
 
-The deferred concept brief for Concrete Rain, a low-angle night street Visualizer in which music changes the pavement's
-water (density, impact energy, ripple complexity, reflection disturbance) while the street, camera and lights stay
-fixed. It records the visual contract, the shared wet-surface and impact primitives to build first, the admission
-guardrails, and a later section on Vulkan-native construction and a bounded 360-degree orbit.
+The concept brief for Concrete Rain (built; how: [its construction plan](../Tasks/Design/Concrete_Rain.md)), a low-angle
+night street Visualizer in which music changes the pavement's water (density, impact energy, ripple complexity,
+reflection disturbance) while the street, camera and lights stay fixed. It records the visual contract, the shared
+wet-surface and impact primitives to build first, the admission guardrails, and a later section on Vulkan-native
+construction and a bounded 360-degree orbit.
 
 ## Index
 

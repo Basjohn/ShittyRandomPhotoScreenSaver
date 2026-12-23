@@ -120,6 +120,5 @@ below own the status.
 
 #### Theme Studio
 
-- [ ] Once [M4 implementation and migration](Design/M4_Appearance.md) meet the requirements above,
-  deliver [Theme Studio](Design/Theme_Studio.md) from **Settings → Themes → OPEN STUDIO**.
-  Close only after hosted preview parity, reversible editing, exchange and safe return to Settings.
+- [~] [Theme Studio](Design/Theme_Studio.md) from **Settings → Themes → OPEN STUDIO**: in main since 23 Dec. Close once
+  the operator has used it and the last proof of [M4](Design/M4_Appearance.md) above has passed.

@@ -13,7 +13,14 @@ namespace {
 constexpr int64_t kSecond = 48000, kFade = 1440;
 constexpr double kRounded = 2.5e-7; // two loud songs added up as 32 bit floats
 
-Sound loud(double seconds, uint64_t seed = 1, uint32_t rate = 48000) { return makeLoud(rate, 2, 16, int64_t(seconds * rate), seed); }
+// Loud all the time, and half as loud as it could be: two of them together stay below full scale, where nothing touches them.
+Sound loud(double seconds, uint64_t seed = 1, uint32_t rate = 48000)
+{
+    Sound sound = makeLoud(rate, 2, 16, int64_t(seconds * rate), seed);
+    for (int32_t &sample : sound.samples)
+        sample /= 2;
+    return sound;
+}
 
 // The frames [first, first + count) as a sound of their own.
 Sound part(const Sound &sound, int64_t first, int64_t count)
@@ -134,7 +141,7 @@ TEST(two_halves_of_a_song_follow_each_other_without_a_missing_or_an_extra_frame_
         player.clean();
         names += (names.empty() ? "" : ", ") + kind.name;
     }
-    CHECK_SAME(fileKinds().size(), size_t(9));
+    CHECK_SAME(fileKinds().size(), size_t(10));
     note("without a gap: " + names);
 }
 
@@ -171,7 +178,7 @@ TEST(songs_of_unlike_rates_follow_each_other_and_both_filters_ring_over_the_cut)
 {
     for (const auto &[one, other] : { std::pair { 44100u, 48000u }, std::pair { 48000u, 96000u }, std::pair { 44100u, 96000u } }) {
         const Case rates(std::to_string(one) + " then " + std::to_string(other) + " Hz");
-        const Sound first = makeLoud(one, 2, 16, 40001), second = loud(1, 9, other);
+        const Sound first = loud(40001.0 / one + 1e-9, 1, one), second = loud(1, 9, other);
         const auto cut = int64_t(std::llround(40001.0 * 48000.0 / one));
         Numbers wanted = mixed(first, 0, true);
         const int64_t front = other == 48000 ? 0 : 200, down = other / 48000;

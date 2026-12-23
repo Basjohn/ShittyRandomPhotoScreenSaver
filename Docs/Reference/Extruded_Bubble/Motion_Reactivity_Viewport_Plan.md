@@ -4,7 +4,7 @@
 
 Assessment and execution contract, 2026-10-28. **The operator approved implementation after reviewing the assessment.**
 `Current_Plan.md` owns admission and sequencing; this document owns the detailed assessment and proposed gates.
-The operator requires checkpointed slices audited by one Sol 6.1 High agent. Resizing must retain the authored lens,
+The operator requires checkpointed slices audited by one independent agent. Resizing must retain the authored lens,
 physical world and camera, with no aspect stretching or automatic FOV retuning, and preserve the original rectangle.
 The operator reopened these five specific issues after the 2026-10-25 acceptance. This is not a reopening of the
 entire historical EB recovery or permission to retune accepted materials, populations, lighting coverage or presets.
@@ -12,7 +12,7 @@ entire historical EB recovery or permission to retune accepted materials, popula
 ## Evidence and its limits
 
 Source baseline: `fa36022ccc8fe1c766cbbcf16f0cb46314f5f187`. No product code, settings or presets changed during assessment.
-One Sol High read-only audit independently traced free-chain visibility and ray response. Findings below distinguish
+One read-only audit independently traced free-chain visibility and ray response. Findings below distinguish
 source-established behavior, measured replay and hypotheses requiring further reproduction.
 
 Recorded baseline: `logs/visualizer_recordings/dontyouseemetrying_mixed.jsonl`, SHA256

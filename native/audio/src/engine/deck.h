@@ -28,7 +28,8 @@ public:
 
     uint64_t id() const { return id_; }
     Stage stage(Reason &reason);
-    const Format &format() const { return format_; } // these two once it is open
+    CodecId codec() const { return codec_; } // these three once it is open
+    const Format &format() const { return format_; }
     const Loudness &loudness() const { return loudness_; }
     int64_t frames();                                // -1: unknown until the end
     bool ready();                                    // its first tenth of a second is unpacked, so it can be joined to another
@@ -60,6 +61,7 @@ private:
     Bell &control_;
     Bell bell_;
     std::unique_ptr<Track> track_; // the decoder thread's
+    CodecId codec_ = CodecId::Pcm;
     Format format_;
     Loudness loudness_;
     size_t capacity_ = 0, ahead_ = 0; // frames of room, and how many of them are unpacked ahead

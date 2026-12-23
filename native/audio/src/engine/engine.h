@@ -57,6 +57,7 @@ struct State {
 
     Phase phase = Phase::Empty;
     uint64_t track = 0;
+    CodecId codec = CodecId::Pcm; // of the track, as long as its format is known
     Format format;       // of the track
     int64_t frames = -1; // its length, -1: unknown until its end
     bool open = false;   // the output is in use
@@ -76,6 +77,7 @@ struct State {
     std::vector<Gap> gaps;            // damaged places in the track that were bridged, about four seconds ahead of the ear
     uint64_t late = 0;                // frames of silence because the mixer was too late for the output
     uint64_t refused = 0;             // takes that were made twice
+    uint64_t limited = 0;             // frames made quieter because they would have passed full scale, half a second ahead
     uint64_t breaches = 0;            // what the render thread did and must not do
     uint64_t wakes = 0;               // of all the engine's threads together
 

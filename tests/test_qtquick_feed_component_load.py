@@ -451,7 +451,7 @@ def test_feed_subtitle_box_holds_its_whole_text_line_below_the_pill(qt_app, font
 
 @pytest.mark.parametrize("title", ["Publisher Title", ""])
 def test_feed_vertical_gaps_are_the_named_constants_in_the_real_layout(qt_app, title):
-    """Header to subtitle is ``subtitleGap``; the articles start ``bodyGap`` below the header block."""
+    """Header to subtitle and subtitle to the rule are ``subtitleGap``; the articles start ``bodyGap`` below the header block."""
     from core.feeds.models import FeedDocument, FeedItem
 
     engine, _model, root, _publish = _headless_feed(
@@ -460,12 +460,16 @@ def test_feed_vertical_gaps_are_the_named_constants_in_the_real_layout(qt_app, t
     area, body = _item(root, "feedHeaderArea"), _item(root, "feedBody")
     subtitle, header = _item(root, "feedHeaderSubtitle"), _item(root, "feedHeader")
     assert body.y() - (area.y() + area.height()) == pytest.approx(float(root.property("bodyGap")))
+    rule = _item(root, "feedDivider")
+    assert rule.y() + rule.height() < body.y()
     if title:
         assert subtitle.isVisible()
+        assert rule.y() - (subtitle.y() + subtitle.height()) == pytest.approx(float(root.property("subtitleGap")))
         assert subtitle.y() - (header.y() + header.height() * header.scale()) == pytest.approx(
             float(root.property("subtitleGap")))
     else:
         assert not subtitle.isVisible()
+        assert rule.y() == pytest.approx(area.y() + area.height())
     root.deleteLater()
     del root, engine
 

@@ -5,21 +5,16 @@ pass, a host change) and compare: an addition should leave everything that does 
 unchanged. Transitions are drawn by the native core as the product draws them (``tools/native_transition_capture.py``, no
 window): their release-showcase cases (canonical settings at High detail, fixture photographs), one wall-time figure
 per frame relative to the native Crossfade control. How to run it, read it and what to expect:
-``Docs/Reference/Benchmarks.md``. (The Visualizer modes' rows measured the Python render host, deleted with the one
-renderer; the core's own costs are the reference checks' ``--cost`` rounds, and a comparison against an older baseline
-lists their rows as removed.)
+``Docs/Reference/Benchmarks.md``. Baselines from before 28 Nov 2026 measured the Python renderers, which are gone; a
+comparison names their cases and judges none of them. A Visualizer mode's cost:
+``tools/visualizer_replay/native_stream_cost.py``.
 
 Each pass measures a native Crossfade control and rotates the order of the transition cases.
-The GL query bench no longer participates. Older baselines can still include its call counts and timings.
 
     python tools/overhead_baseline.py                       # writes tools/baselines/overhead/<date>_<sha>.json
     python tools/overhead_baseline.py --compare OLD.json    # also compares against an older baseline
     python tools/overhead_baseline.py --compare-only OLD.json NEW.json
     python tools/overhead_baseline.py --match liquid_lens --compare OLD.json   # one effect, quickly
-
-(N5.2h: the ``surfaces`` and ``node_path`` cases measured the Python blit backdrop and background node, deleted at
-the switch; the core's own costs are the reference checks' ``--cost`` rounds. A comparison against an older baseline
-lists their rows as removed.)
 """
 from __future__ import annotations
 
@@ -34,13 +29,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from tools.bench_stability import environment_differs  # noqa: E402
 from tools.native_transition_capture import NativeTransitionCapture  # noqa: E402
 
 OUT = ROOT / "tools" / "baselines" / "overhead"
-GPU_FLAG = (0.20, 0.05)     # ratio, ms
-CPU_FLAG = (0.50, 0.15)
-
+NOT_COMPARABLE = -1
 
 NATIVE_NOISE_FLAG = (0.20, 2.0)     # a transition is flagged above 20% of its control-relative cost and 2x its noise
 NATIVE_CONTROL_FRAMES = 6
@@ -63,6 +55,9 @@ def measure_transitions(capture: NativeTransitionCapture, frames: int, passes: i
     from tools.release_media import catalogue
 
     keys = [c for c in catalogue() if c.kind == "transition" and (not match or match in f"{c.identity}/{c.variant}")]
+    if not keys:
+        raise SystemExit(f"no transition's name contains {match!r} (a Visualizer mode: "
+                         f"tools/visualizer_replay/native_stream_cost.py)")
     samples: dict[str, list[tuple[float, float, float, float]]] = {}
     control = capture.production_run("crossfade", 1000, {}, run_id=1)
     runs = {f"{c.identity}/{c.variant}": capture.production_run(c.identity, c.duration_ms, c.settings,
@@ -84,7 +79,7 @@ def measure_transitions(capture: NativeTransitionCapture, frames: int, passes: i
             samples.setdefault(key, []).append((median / control_ms if control_ms > 0 else 0.0, median, p90, control_ms))
             print(f"  transition {key:34s} pass {pass_index + 1}: {median:7.2f} ms ({median / control_ms:5.2f}x control)",
                   flush=True)
-    results = {}
+    results: dict[str, dict[str, float]] = {}
     for key, rows in samples.items():
         best = min(rows)
         rels = [row[0] for row in rows]
@@ -102,72 +97,38 @@ def _commit() -> str:
 
 
 def compare(old: dict, new: dict) -> int:
-    """Print per-case deltas; return how many rows are flagged."""
-    flagged = 0
+    """Print per-case deltas; return how many rows are flagged, or ``NOT_COMPARABLE`` when no case can be judged.
+
+    Only the native core's figures are compared: a baseline of the Python renderers (before 28 Nov 2026) timed other code
+    with another clock, so its cases are named and left out, never judged."""
     print(f"\nCompare {old.get('commit')} ({old.get('date')}) -> {new.get('commit')} ({new.get('date')}), "
           f"{new.get('size')}, {new.get('renderer')}")
     if old.get("size") != new.get("size") or old.get("renderer") != new.get("renderer"):
         print("  WARNING: different size or GPU; deltas are not comparable")
-    for label, run in (("old", old), ("new", new)):
-        load = run.get("load", {})
-        if load:
-            print(f"  {label} conditions: other processes' CPU {load.get('cpu_others_median', '?')}% (max "
-                  f"{load.get('cpu_others_max', '?')}%), GPU busy {load.get('gpu_util_median', '?')}%, GPU clock "
-                  f"{load.get('gpu_clock_mhz_median', '?')} MHz, {load.get('admitted', '?')}/{load.get('controls', '?')} "
-                  f"passes admitted")
-    if any("gpu_rel" in row for row in new.get("transitions", {}).values()) and not any(
-            "gpu_rel" in row for row in old.get("transitions", {}).values()):
-        print("  WARNING: the old baseline predates control-relative timing (2026-10-11); its absolute GPU figures were "
-              "taken with the GPU held at higher clocks, so judge transitions by how a case moved against the untouched "
-              "ones, or re-record the old commit")
-    differs = environment_differs(old.get("load", {}), new.get("load", {}))
-    if differs:
-        print(f"  WARNING: the runs were measured under different conditions ({', '.join(differs)}); "
-              f"treat GPU and wall-time deltas with care (thread CPU and call counts are unaffected)")
-    for section in ("transitions", "visualizers", "surfaces", "node_path"):
-        rows_old, rows_new = old.get(section, {}), new.get(section, {})
-        if new.get("match"):        # a partial run: only the cases it measured
-            rows_old = {key: row for key, row in rows_old.items() if key in rows_new}
-        for key in sorted(set(rows_old) | set(rows_new)):
-            if key not in rows_old or key not in rows_new:
-                print(f"  {section[:-1]:10s} {key:34s} {'added' if key in rows_new else 'removed'}")
-                continue
-            if "error" in rows_old[key] or "error" in rows_new[key]:
-                print(f"  {section[:-1]:10s} {key:34s} not measured: {rows_new[key].get('error') or rows_old[key].get('error')}")
-                continue
-            notes = []
-            old_row, new_row = rows_old[key], rows_new[key]
-            if "native_rel" in old_row and "native_rel" in new_row:
-                a, b = old_row["native_rel"], new_row["native_rel"]
-                ratio, noise_factor = NATIVE_NOISE_FLAG
-                noisy = noise_factor * max(old_row.get("native_noise", 0.0), new_row.get("native_noise", 0.0)) * a
-                if b - a > max(ratio * a, noisy):
-                    flagged += 1
-                    print(f"  {section[:-1]:10s} {key:34s} SLOWER: native frame {a:.2f}x->{b:.2f}x of the control "
-                          f"({old_row['native_ms']:.2f}->{new_row['native_ms']:.2f} ms)")
-                continue
-            relative = "gpu_rel" in old_row and "gpu_rel" in new_row
-            for label, absolute, rel, noise, (ratio, floor) in (
-                    ("GPU", "gpu_median", "gpu_rel", "gpu_noise", GPU_FLAG),
-                    ("CPU", "cpu_thread_median" if relative else "cpu_median", "cpu_rel", "cpu_noise", CPU_FLAG)):
-                a, b = old_row[absolute], new_row[absolute]
-                if relative:
-                    # In Crossfade frames measured beside each case; the floor in today's milliseconds.
-                    unit = new_row[absolute] / new_row[rel] if new_row[rel] > 0 else 0.0
-                    a, b = old_row[rel] * unit, new_row[rel] * unit
-                noisy = 2.0 * max(old_row.get(noise, 0.0), new_row.get(noise, 0.0)) * a
-                if b - a > max(floor, ratio * a, noisy):
-                    notes.append(f"{label} {a:.3f}->{b:.3f} ms" + (" (relative)" if relative else ""))
-            for metric in ("gl_calls", "py_calls"):
-                a, b = rows_old[key].get(metric), rows_new[key].get(metric)
-                if a is not None and b is not None and b > a:
-                    notes.append(f"{metric} {a:g}->{b:g}")
-            if notes:
-                flagged += 1
-                conditions = environment_differs(old_row.get("env", {}), new_row.get("env", {}))
-                print(f"  {section[:-1]:10s} {key:34s} SLOWER: {', '.join(notes)}"
-                      + (f"  (conditions differed: {', '.join(conditions)})" if conditions else ""))
-    print(f"  {flagged} flagged row(s)" if flagged else "  no regressions (counts unchanged or lower; GPU and CPU within their bands)")
+    rows_old, rows_new = old.get("transitions", {}), new.get("transitions", {})
+    if new.get("match"):            # a partial run: only the cases it measured
+        rows_old = {key: row for key, row in rows_old.items() if key in rows_new}
+    ratio, noise_factor = NATIVE_NOISE_FLAG
+    flagged = judged = 0
+    for key in sorted(set(rows_old) | set(rows_new)):
+        if key not in rows_old or key not in rows_new:
+            print(f"  {key:34s} {'added' if key in rows_new else 'removed'}")
+            continue
+        before, after = rows_old[key], rows_new[key]
+        if "native_rel" not in before or "native_rel" not in after:
+            print(f"  {key:34s} not comparable: only native figures are, and one side has none")
+            continue
+        judged += 1
+        a, b = before["native_rel"], after["native_rel"]
+        noisy = noise_factor * max(before.get("native_noise", 0.0), after.get("native_noise", 0.0)) * a
+        if b - a > max(ratio * a, noisy):
+            flagged += 1
+            print(f"  {key:34s} SLOWER: native frame {a:.2f}x->{b:.2f}x of the control "
+                  f"({before['native_ms']:.2f}->{after['native_ms']:.2f} ms)")
+    if not judged:
+        print("  NOTHING COMPARED: record the older commit again with this tool")
+        return NOT_COMPARABLE
+    print(f"  {flagged} of {judged} flagged" if flagged else f"  no regressions in {judged} case(s)")
     return flagged
 
 

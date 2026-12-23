@@ -275,11 +275,11 @@ is historical. Separate runs do not establish the cause of the difference.
   -> family -> mode High/Balanced/Performance/KAK inheritance and split the budget tier from individually useful
   quality mechanisms. Binding design and implementation order: `Docs/Future_Work/Scene3D_Quality_Architecture.md`
   (Render Method: its section 6).
-  - [ ] **8.10a God-struct avoidance first.** Inventory every `Scene3DDetail` field and consumer, keep today's
+  - [~] **8.10a God-struct avoidance first.** Inventory every `Scene3DDetail` field and consumer, keep today's
     pictures, add one typed quality-feature registry/resolver (`scene3d_quality.py` stays the tier authority; mode
     descriptors declare supported feature IDs); no ever-growing dataclass, no per-mode Settings builders. The registry
     is built (`core/settings/scene3d_quality_features.py`); the inventory is what is left.
-  - [ ] **8.10b Descriptor-driven 3D Quality UI.** Per active 3D mode its Detail row plus only the controls it has
+  - [x] **8.10b Descriptor-driven 3D Quality UI.** Per active 3D mode its Detail row plus only the controls it has
     admitted; presentation quality, never preset or Studio values. The page is built and accepted as the design's 8.1
     has it (operator, 19 Dec): one card a mode, each control showing its own value, `Now:` only where a device decides.
   - [ ] **8.10c One Render Method path; Native/MSAA first.** The Render Method row `Native | DLSS | FSR` is built and
@@ -298,10 +298,10 @@ is historical. Separate runs do not establish the cause of the difference.
       admitted modes); not SMAA as a default (an added pass that softens stars, sparks and distant bubbles and shimmers
       in motion). Neon Lake's stair-steps are its ray-marched surface, which no MSAA count touches: analytic (fwidth)
       antialiasing there, inside 8.3.
-  - [ ] **8.10d VRS user-controllable only after renderer admission under 8.9:** per admitted mode one switch, on
-    by default at every tier (operator, 18 Dec: "even on high unless I say otherwise"; on is the mode's accepted recipe,
-    never blanket 2x2). Built for Extruded Bubble and Waveform Ribbon. The stored choice is kept and an unavailable
-    reason shown on OpenGL or unsupported hardware; never an OpenGL VRS twin.
+  - [x] **8.10d VRS user-controllable only after renderer admission under 8.9:** per admitted mode one switch, on by
+    default at every tier (operator, 18 Dec: "even on high unless I say otherwise"; on is the mode's accepted recipe,
+    never blanket 2x2). Built for Extruded Bubble, Waveform Ribbon and Concrete Rain. The stored choice is kept and an
+    unavailable reason shown on OpenGL or unsupported hardware; never an OpenGL VRS twin.
   - [ ] **8.10e Later quality controls** (reflection, shadow, atmosphere, soft-layer resolution, surface quality) use
     the same registry only when they matter. Frame Generation is not part of it; 3D Transitions gain no DLSS/FSR
     controls without a measured problem and operator approval; mesh shaders, subgroups, raw Vulkan and the like are

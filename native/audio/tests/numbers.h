@@ -79,6 +79,23 @@ inline void transform(std::vector<std::complex<double>> &values)
     }
 }
 
+// How strong everything is that lies farther than `apart` Hz from a tone, from the frame `first` on: in dB of the tone itself.
+inline double addedToTone(const Numbers &sound, size_t first, double frequency, uint32_t rate, double apart)
+{
+    constexpr size_t n = 65536;
+    CHECK(sound.size() >= first + n);
+    std::vector<std::complex<double>> values(n);
+    for (size_t i = 0; i < n; ++i) {
+        const double t = double(i) / double(n), window = 0.42 - 0.5 * std::cos(kTurn * t) + 0.08 * std::cos(2.0 * kTurn * t);
+        values[i] = sound[first + i] * window * window;
+    }
+    transform(values);
+    double near_ = 0, far_ = 0;
+    for (size_t i = 1; i < n / 2; ++i)
+        (std::abs(double(i) * rate / double(n) - frequency) > apart ? far_ : near_) += std::norm(values[i]);
+    return 10.0 * std::log10(std::max(far_, 1e-30) / near_);
+}
+
 inline Bytes floatWav(uint32_t rate, uint32_t channels, const std::vector<float> &samples)
 {
     Writer out;

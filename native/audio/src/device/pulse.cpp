@@ -368,7 +368,7 @@ public:
     PulseDevices(const Library &pulse, std::string server) : pulse_(pulse), server_(std::move(server)) { }
     ~PulseDevices() override { watch(nullptr); }
 
-    bool real() const override { return true; }
+    bool needsConsent() const override { return true; }
 
     Answer list(std::vector<Endpoint> &all) override
     {

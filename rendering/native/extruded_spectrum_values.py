@@ -132,7 +132,8 @@ def _scene_terms(parameters, geometry_key: tuple, count: int) -> dict:
                                 common=SimpleNamespace(bar_count=count)))
     frame = SimpleNamespace(snapshot=snapshot, logical_content_rect=geometry["content"])
     # A fresh fit memo: the fit is recomputed from this card's terms.
-    scene = extruded_scene(frame, extruded_fit_memo())
+    memo = extruded_fit_memo()
+    scene = extruded_scene(frame, memo)
     if scene is None:
         return {"scene": None, "order": ()}
     layout, field, centre, _depth, tilt, turn, _reflection, _overflow, _fit = scene
@@ -140,7 +141,7 @@ def _scene_terms(parameters, geometry_key: tuple, count: int) -> dict:
     row_centre = (layout.bars_left + 0.5 * layout.bar_span) if geometry["expanded_display"] else centre
     first = (layout.bars_left + 0.5 * layout.bar_width - row_centre) / height
     step = (layout.bar_width + layout.bar_gap) / height
-    return {"scene": scene, "first": first, "step": step,
+    return {"scene": scene, "first": first, "step": step, "shadow": float(memo.shadow),
             "order": tuple(extruded_draw_order(first, step, count, tilt, turn))}
 
 
@@ -292,7 +293,7 @@ def settings_values(parameters, geometry: dict, count: int, fill: tuple, border:
         "uColouring": colouring,
         "uSmooth": 1.0 if bool(parameter(parameters, "extruded_spectrum_smooth_edges")) else 0.0,
         "uReflection": float(parameter(parameters, "extruded_spectrum_reflection")),
-        "uShadow": extruded_shadow(parameters),
+        "uShadow": (terms.get("shadow", 0.0), extruded_shadow(parameters)[1]),
         "uBackdropMap": tuple(float(v) for v in geometry["viewport"]),
     }
     scene = terms["scene"]

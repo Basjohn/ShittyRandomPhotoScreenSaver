@@ -1,6 +1,6 @@
 # EB visual audit — rejected native result
 
-One user-authorized Astra High reviewer inspected the three supplied targets, the lab comparison sheet,
+One user-authorized independent reviewer inspected the three supplied targets, the lab comparison sheet,
 P1/P7 full native frames and their contact sheets. No edits or new captures were made by the reviewer.
 The primary retains implementation ownership. Paths below are exact source at this audit, not permanent line IDs.
 

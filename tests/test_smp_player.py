@@ -1,0 +1,198 @@
+"""The audio core's test player (``tools/smp_player.py``): its window on the real core, playing into memory only. No test
+gives it a device; that none can is ``test_smp_no_sound_here.py``'s."""
+from __future__ import annotations
+
+import array
+import importlib.util
+import math
+import sys
+import wave
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from core import smp as gate
+from smp.audio import loader
+from tools import smp_player
+
+ROOT = Path(__file__).resolve().parents[1]
+INSTALLED = ROOT / loader.FOLDERS[loader.LISTENER_NAME]
+needs_module = pytest.mark.skipif(not INSTALLED.is_dir(), reason="this checkout has no test player's module (release/audio_listener)")
+
+
+def _wav(path: Path, seconds: float, value: int = 16384, rate: int = 44100) -> Path:
+    with wave.open(str(path), "wb") as song:
+        song.setnchannels(1)
+        song.setsampwidth(2)
+        song.setframerate(rate)
+        song.writeframes(value.to_bytes(2, "little") * round(seconds * rate))
+    return path
+
+
+class _Heard:
+    """The engine, and all that it played."""
+
+    def __init__(self, engine) -> None:
+        self._engine = engine
+        self.sound = array.array("f")
+
+    def advance(self, frames: int) -> bytes:
+        sound = self._engine.advance(frames)
+        self.sound.frombytes(sound)
+        return sound
+
+    def __getattr__(self, name):
+        return getattr(self._engine, name)
+
+
+@pytest.fixture
+def player(monkeypatch, qt_app):
+    """The window without its timer: ``wait`` lets time pass."""
+    monkeypatch.setattr(sys, "argv", ["smp_player.py", gate.SMP_FLAG])
+    now = [0.0]
+    monkeypatch.setattr(smp_player, "time", SimpleNamespace(monotonic=lambda: now[0]))
+    engine = _Heard(loader.load(name=loader.LISTENER_NAME).module.Engine(rate=smp_player.MEMORY_RATE))
+    window = smp_player.PlayerWindow(engine, memory=True)
+    window.timer.stop()
+
+    def wait(seconds: float) -> dict:
+        for _ in range(round(seconds * 1000 / smp_player.TICK_MS)):
+            now[0] += smp_player.TICK_MS / 1000
+            window.tick()
+        return window.songs.state
+
+    yield SimpleNamespace(window=window, engine=engine, wait=wait)
+    window.close()
+
+
+def _ended(state: dict) -> list[int]:
+    return [result["of"] for result in state["results"] if result["kind"] == "track_ended"]
+
+
+@needs_module
+def test_opening_files_plays_nothing_and_play_plays_them_one_after_the_other(player, tmp_path):
+    window = player.window
+    assert not window.play_button.isEnabled()
+    window.open([_wav(tmp_path / f"{i}.wav", 0.4) for i in range(4)])
+    state = player.wait(1)
+    assert (state["phase"], state["open"], state["at"]) == ("paused", False, (1, 0)) and not any(player.engine.sound)
+    window.play_button.click()
+    state = player.wait(1)
+    assert state["phase"] == "playing" and state["track"] == 3
+    window.play_button.click()
+    state = player.wait(4)
+    assert (state["phase"], state["open"]) == ("paused", False) and state["track"] == 3       # the device is let go
+    window.play_button.click()
+    state = player.wait(5)
+    assert _ended(state) == [1, 2, 3, 4] and (state["phase"], state["open"]) == ("ended", False)
+    window.play_button.click()                                                              # once more, from the first
+    assert player.wait(0.2)["phase"] == "playing"
+
+
+@needs_module
+def test_what_is_opened_in_silence_waits_for_the_next_press(player, tmp_path):
+    window, song = player.window, _wav(tmp_path / "song.wav", 0.4)
+    broken = tmp_path / "broken.flac"
+    broken.write_bytes(b"no music")
+    for before in ([song], [broken]):                   # played to its end, and refused altogether
+        window.open(before)
+        window.play_button.click()
+        player.wait(1)
+        window.open([song])
+        state = player.wait(4)
+        assert (state["phase"], state["open"], state["at"][1]) == ("paused", False, 0)
+
+
+@needs_module
+def test_a_file_dropped_while_another_plays_is_heard_in_its_place(player, tmp_path, qt_app):
+    from PySide6.QtCore import QMimeData, QPointF, Qt, QUrl
+    from PySide6.QtGui import QDropEvent
+
+    window = player.window
+    window.open([_wav(tmp_path / "long.wav", 30), _wav(tmp_path / "never.wav", 30)])
+    window.play_button.click()
+    player.wait(0.5)
+    data = QMimeData()
+    data.setUrls([QUrl.fromLocalFile(str(_wav(tmp_path / "dropped.wav", 30)))])
+    drop = QDropEvent(QPointF(5, 5), Qt.DropAction.MoveAction | Qt.DropAction.CopyAction, data, Qt.MouseButton.LeftButton,
+                      Qt.KeyboardModifier.ShiftModifier)
+    window.dropEvent(drop)
+    assert drop.isAccepted() and drop.dropAction() == Qt.DropAction.CopyAction              # "moved" would delete the file
+    state = player.wait(0.5)
+    assert state["phase"] == "playing" and state["at"][1] > 0 and "dropped.wav" in window.name.text()
+    assert state["next"] == 0
+
+
+@needs_module
+def test_a_folder_is_all_its_music_in_order_and_one_without_music_says_so(player, tmp_path):
+    album, empty = tmp_path / "album", tmp_path / "empty"
+    (album / "cd2").mkdir(parents=True)
+    empty.mkdir()
+    (album / "cover.jpg").write_bytes(b"")
+    songs = [_wav(album / name, 0.1) for name in ("01.wav", "02.WAV", "cd2/01.wav")]
+    player.window.open([album])
+    assert player.window.songs.files == songs
+    player.window.open([empty])
+    assert player.window.songs.files == songs and "empty" in player.window.notes.text()
+
+
+@needs_module
+def test_it_begins_soft_and_grows_louder_slowly_however_fast_the_hand(player, tmp_path):
+    window, sound = player.window, player.engine.sound
+
+    def loudest(seconds: float) -> float:
+        """Of what is heard in this time, in dB of the file's own level."""
+        before = len(sound)
+        player.wait(seconds)
+        return 20 * math.log10(max(map(abs, sound[before:])) / 0.5 + 1e-12)
+
+    # At the memory's own rate: this file begins with an edge, and at another rate an edge rings.
+    window.open([_wav(tmp_path / "steady.wav", 30, rate=smp_player.MEMORY_RATE)])
+    window.play_button.click()
+    assert abs(loudest(0.5) + 40) < 0.1
+    window.volume.setValue(0)
+    rising = [loudest(0.25) for _ in range(12)]
+    steps = [later - before for before, later in zip([-40.0, *rising], rising)]
+    assert max(steps) <= smp_player.RISE_DB * 0.25 + 1 and abs(rising[-1]) < 0.01
+    assert rising[3] < -10                                                                  # a second later it is still soft
+    window.volume.setValue(window.volume.minimum())                                         # down at once, and silent
+    player.wait(0.25)
+    assert loudest(0.25) < -200
+
+
+@needs_module
+def test_it_says_what_the_core_read_and_what_is_wrong_with_a_file(player, tmp_path):
+    spec = importlib.util.spec_from_file_location("audio_core_check", ROOT / "native/audio/check.py")
+    check = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(check)
+    damaged, broken = tmp_path / "damaged.flac", tmp_path / "broken.mp3"
+    damaged.write_bytes(check.damaged_flac())
+    broken.write_bytes(b"no music")
+    window, gone = player.window, tmp_path / "gone.wav"
+    window.open([damaged, broken, gone, _wav(tmp_path / "good.wav", 30)])
+    window.play_button.click()
+    state = player.wait(2)
+    assert state["phase"] == "playing" and "good.wav" in window.name.text()                 # none of them stops the others
+    assert all(word in window.facts.text() for word in ("PCM", "44.1", "16 bit", "mono", "0:01", "0:30"))
+    lines = window.notes.text().splitlines()
+    assert [line.split(": ")[0] for line in lines] == [damaged.name, broken.name, gone.name]
+    assert all(len(line.split(": ", 1)[1]) > 10 for line in lines)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows' desktops")
+def test_with_a_device_it_does_not_even_load_where_nobody_sits(monkeypatch):
+    """The tests' desktop is not the user's. Control: with the memory it goes on to load its module."""
+    asked = []
+
+    def load(*_args, name):
+        asked.append(name)
+        raise loader.AudioCoreUnavailable("not in this test")
+
+    monkeypatch.setattr(loader, "load", load)
+    monkeypatch.setattr(sys, "argv", ["smp_player.py"])
+    with pytest.raises(SystemExit):
+        smp_player.main()
+    assert asked == [] and gate.SMP_FLAG not in sys.argv
+    monkeypatch.setattr(sys, "argv", ["smp_player.py", "--memory"])
+    assert smp_player.main() == 1 and asked == [loader.LISTENER_NAME]

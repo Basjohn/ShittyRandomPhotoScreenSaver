@@ -327,7 +327,7 @@ public:
             CoDecrementMTAUsage(apartment_);
     }
 
-    bool real() const override { return true; }
+    bool needsConsent() const override { return true; }
 
     Answer list(std::vector<Endpoint> &all) override
     {

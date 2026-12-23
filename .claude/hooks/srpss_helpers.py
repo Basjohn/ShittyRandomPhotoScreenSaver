@@ -3,18 +3,18 @@
 Modes:
   compact  SessionStart(matcher "compact"): rebuilds the plan outline, then one line telling the lead what to reread.
   check    PreToolUse(Agent|SendMessage|Bash|PowerShell): no model, no denial (operator, 20 Dec: "minimal and
-           helpful"; the Haiku check cost 50-70k tokens and a resend per brief). A work brief (Agent) gets the standing
+           helpful"; a check by a small model cost 50-70k tokens and a resend per brief). A work brief (Agent) gets the standing
            rules that bear on it appended (``BRIEF_RULES``); a command or a message gets a one-line reminder of a slip
            it commits. [rules-ok] skips it.
            The one denial (operator, 21 Dec: agreed after a push whose tests had failed, and a batch that never ran behind
            a pipe): a git push while tests of this checkout stand failed, or one in the same command as pytest with
            nothing between them that stops it on a failure. [tests-ok] lets a push through, the reason said beside it.
   tested   PostToolUse(Bash|PowerShell): notes the test files a pytest run left failed, and clears those that pass.
-  digest   rebuild srpss_digest.md (the memory files' rules) and srpss_plan_toc.md (the plan's outline).
+  digest   rebuild srpss_plan_toc.md (the plan's outline).
   push     PostToolUse(Bash|PowerShell), wired only while the doc keeper is on: silent unless the keeper is
            enabled and the command was a git push from the main checkout and the unsynced range on origin/main
            holds a deleted or renamed file, or BATCH counted commits (not "Docs sync", not only the three kept
-           docs); then one line naming the range for the doc-keeper helper (Sonnet). A smaller range waits; the
+           docs); then one line naming the range for the doc-keeper helper. A smaller range waits; the
            next compaction line flushes it (only while the keeper is enabled).
   substop  SubagentStop: a helper ending its turn only to wait on a run (a short final text about waiting) is
            blocked once with how to wait in the foreground instead; every helper stop wakes the lead's far larger
@@ -55,14 +55,9 @@ KEEPER_HOOKS = ".claude/hooks/doc_keeper.hooks.settings.json"
 HERE = os.path.join(os.path.expanduser("~"), ".claude", "hooks")
 os.makedirs(HERE, exist_ok=True)
 STATE = os.path.join(HERE, "srpss_helpers.json")
-MEMORY = r"C:\Users\Basjohn\.claude\projects\F--Programming-Apps-ShittyRandomPhotoScreenSaver\memory"
 PLAN = r"F:\Programming\Apps\ShittyRandomPhotoScreenSaver\Current_Plan.md"
-DIGEST = os.path.join(HERE, "srpss_digest.md")
 PLAN_TOC = os.path.join(HERE, "srpss_plan_toc.md")
 FWD = lambda p: p.replace("\\", "/")
-# A memory line is a rule when it forbids, binds or quotes the operator; the digest keeps those and drops narrative.
-RULE_RE = re.compile(r"\b(never|NEVER|always|ALWAYS|must|MUST|only|ONLY|forbidden|off limits|OFF LIMITS|do not|don't|"
-                     r"Don't|Never|No |not |operator)\b|^\s*-\s+\*\*|^#")
 WAIT_RE = re.compile(r"\b(wait(?:ing)?|still running|running in the background|completion notice|notification|"
                      r"until it (?:ends|finishes|completes|exits))\b", re.I)
 WAIT_REASON = (
@@ -75,27 +70,7 @@ LOOKUP_TYPES = {"Explore", "web-fetch", "claude-code-guide", "statusline-setup"}
 
 
 def build_digest():
-    """Two stages, so a check reads little. srpss_digest.md: per memory file its path, its description and the bold
-    labels of its rules (the reader opens only the files that bear on the text); srpss_plan_toc.md: the plan's
-    headings with line numbers (the reader greps the plan for the task's terms; ~400 open boxes would
-    triple it). Rebuilt when stale."""
-    parts = [f"# SRPSS rules digest (generated; never edit). Memory files: {FWD(MEMORY)}/<name>.md\n"]
-    for name in sorted(os.listdir(MEMORY)):
-        if not name.endswith(".md") or name == "MEMORY.md":
-            continue
-        with open(os.path.join(MEMORY, name), encoding="utf-8", errors="replace") as f:
-            text = f.read()
-        body, desc = text, ""
-        if text.startswith("---"):
-            end = text.find("\n---", 3)
-            head, body = text[3:end], text[end + 4:]
-            m = re.search(r'^description:\s*"?(.*?)"?\s*$', head, re.M)
-            desc = m.group(1) if m else ""
-        labels = [m.group(1).strip(" :") for m in re.finditer(r"^\s*(?:- |#+ )?\*\*([^*]{3,90})\*\*", body, re.M)]
-        labels += [m.group(1).strip() for m in re.finditer(r"^#+ (.{3,90})$", body, re.M)]
-        parts.append(f"- {name[:-3]}: {desc}" + (f" [rules: {'; '.join(dict.fromkeys(labels))}]" if labels else "")
-                     + "\n")
-    _write(DIGEST, "".join(parts))
+    """srpss_plan_toc.md: the plan's headings with line numbers, for whoever looks for a section of it."""
     toc = [f"# Current_Plan.md outline (generated {time.strftime('%Y-%m-%d %H:%M')}; grep the plan for detail)\n"]
     try:
         with open(PLAN, encoding="utf-8", errors="replace") as f:
@@ -115,23 +90,13 @@ def _write(path, text):
 
 
 def digest_fresh():
-    """Rebuild when a memory file or the plan changed after the digest (a stat per file, no reads)."""
+    """Rebuild when the plan changed after its outline."""
     try:
-        built = min(os.path.getmtime(DIGEST), os.path.getmtime(PLAN_TOC))
-        newest = max([os.path.getmtime(os.path.join(MEMORY, n)) for n in os.listdir(MEMORY)]
-                     + [os.path.getmtime(PLAN)])
-        if newest <= built:
+        if os.path.getmtime(PLAN) <= os.path.getmtime(PLAN_TOC):
             return
     except OSError:
         pass
     build_digest()
-
-
-def checker_prompt(what):
-    return (f"spawn a FRESH Haiku (subagent_type Explore, model haiku; never resume one) with the prompt "
-            f"\"[rules-checker] Read {FWD(DIGEST)}, then only the memory files it lists that bear on the text below. "
-            f"{what} Reply in at most 6 lines: each rule from those files the work will meet that the text does not "
-            f"state, quoted with its memory name; or 'none'. Nothing else.\"")
 
 
 # Known slips (12 Dec: two agents ran the whole suite at once for over an hour; saver runs took the operator's focus).
@@ -194,9 +159,10 @@ CORE_RULES = (
     "suite; long runs in the background, then wait for the completion notice; no polling loops. With test changes add "
     "tests/unit/test_policy_compliance.py tests/test_lifecycle_hygiene_guards.py tests/test_plan_index.py "
     "tests/test_doc_wrap.py tests/test_no_visible_test_windows.py.",
-    "The operator is using this machine: at most 6 worker processes for any search, render set or test batch, below "
-    "normal priority, one heavy job at a time; narrow a search instead of widening it. One slow test file: "
-    "`tests/run_chunked.py --split 4 --jobs 2 <file>`. A hung process is a finding: dump it before you stop it.",
+    "The operator is using this machine: start every test, capture, bake and measuring run through "
+    "`F:/Programming/Apps/ShittyRandomPhotoScreenSaver/tools/run_turn.py -- <command>`, one of yours at a time; narrow a "
+    "search instead of widening it. One slow test file: `tests/run_chunked.py --split 4 --jobs 2 <file>`. A hung "
+    "process is a finding: dump it before you stop it.",
     "No QT_QPA_PLATFORM and no environment flags for product configuration; tests judge behaviour, not exact values; "
     "never loosen an assertion to pass.",
     "Shell: call Python by its absolute path (F:/Programming/Apps/ShittyRandomPhotoScreenSaver/.venv/Scripts/python.exe, "
@@ -227,12 +193,13 @@ TOPIC_RULES = (
      "operator closes it below the bar."),
     (r"extruded bubble|\beb\b", "Judge Extruded Bubble on Night Water or Kelp, never the outdated frozen EB."),
     (r"\.md\b|\bdocs?\b",
-     "Doc edits: normalise CRLF first, match anchors word by word, run tools/doc_wrap.py --fix on the .md you touched."),
+     "Doc edits: normalise CRLF first, match anchors word by word, run tools/doc_wrap.py --fix on the .md you touched. "
+      "Name roles (lead, builder, auditor), never a model, a version or a provider."),
     (r"webp|showcase|animat|transition media",
      "No animated media unless the operator asks; transition media uses a dark and a bright Usu scene "
      "(tools/usu_scenes.py)."),
     (r"worktree", "Never remove a worktree that holds a junction."),
-    (r"\bwsl|linux|debian", "WSL2 runs only on the operator's yes; rerun only the files that failed."),
+    (r"\bwsl|linux|debian", "WSL2 runs are the lead's call and few: none unless the brief asks for it; rerun only the files that failed."),
     (r"--isolated", "`--isolated` only to find a hang, never with a wide set."),
 )
 
@@ -526,7 +493,7 @@ def keeper_line(state, old, new, counted, why):
     if h["agent_id"]:
         how = f"SendMessage to agent {h['agent_id']}: \"sync {rng}\" (if the send fails, clear doc_keeper and spawn anew"
     else:
-        how = f"spawn it with the range {rng} (Sonnet, effort medium, worktree"
+        how = f"spawn it with the range {rng} (the Workhorse's model, worktree"
     text = (f"Doc-keeper helper (lead session only; a subagent ignores this): {len(counted)} commit(s) in {rng} to "
             f"check ({why}). {how} per {HANDBOOK}; record a new id with {record_cmd('doc_keeper')}). Don't wait on "
             f"it; merge its Docs sync commit with --no-ff when its notice comes, push with your next batch.")
@@ -632,7 +599,7 @@ def main(argv):
         mode_substop(payload)
     elif mode == "digest":
         build_digest()
-        print(f"{os.path.getsize(DIGEST)} bytes {DIGEST}\n{os.path.getsize(PLAN_TOC)} bytes {PLAN_TOC}")
+        print(f"{os.path.getsize(PLAN_TOC)} bytes {PLAN_TOC}")
     elif mode == "push":
         try:
             payload = json.loads(sys.stdin.read() or "{}")

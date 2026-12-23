@@ -6,7 +6,9 @@
 
 Nine improvements the operator asked for on 22 Dec 2026, in the order they are built: the Voxel Sphere's flicker first,
 because it can hurt, then its tracer and its fragments, the Pause glyph, a shadow for Extruded Spectrum, three Waveform
-looks and Neon Lake's Crescent Gap. Each has one box, `[~]` until the Visual Auditor has passed it.
+looks and Neon Lake's Crescent Gap. Each has one box, `[~]` until the operator has accepted it. **On 23 Dec all are
+built and in main but three:** Smoke Signals' new design (8), one size for the menu's glyphs (C, partly done with 10)
+and the digital clock's distance from its frame (12).
 
 ## Index
 
@@ -109,13 +111,35 @@ order:
   16.0 L* in the median (old 21.5, calm 5.2), a strong one by 19.9 (old 26.0), nine tenths of it after 44 ms (22, 176),
   and more on top where it still glows; the voice's colour is whole after 33 ms (11, 130) and shows from its first
   breath; the tracer's light comes in 0.08 s (0.045, 0.16). Pictures: `sphere/light_flicker/20261223_lively_pictures/`.
-- [ ] **B. Sphere fragments: the inward burst is weaker.** Its cubes come from a little further out and carry more of
-  the ball's light; the smallest crumbs go or grow.
+- [~] **B. Sphere fragments: the inward burst is weaker.** Its cubes come from a little further out and carry more of
+  the ball's light; the smallest crumbs go or grow. *Built 23 Dec:* they start 1.6 times as far out, are lit in their
+  own hue and brightest toward the ball, and nothing smaller than half a block is drawn. *Accepted by the lead from the
+  pictures, 23 Dec;* one trip in steps of a tenth of a second (`sphere/fragments/20261223_trip/`) shows the pieces grow
+  in, turn, come down and fall into place without a leap: place, turn and size all end at the block's own. *Last look,
+  23 Dec:* frame by frame they stood clear of the ball at half size from their first picture on, and a near one was cut
+  at the picture's top. Now each breaks off its own place whole, flies out and comes home, and turns back before its
+  corners meet the edge. Pictures: `sphere/fragments/20261223_leaving/`. *The last piece of it, 23 Dec:* the highest no
+  longer gather under the edge, they are as bright as the cubes they came from, and the ball shows a dark gap where a
+  block is away, which closes as it lands. Left as it is: with Outtake the pieces are copies over a whole ball; a gap
+  there would sink the very patch the hit raised and needs its own way to close. Pictures:
+  `sphere/fragments/20261223_home/`.
 - [ ] **C. Menu glyphs: one optical size and weight** (with box 10, *whose builder has it since 23 Dec*): Resume as high
   as Pause, a flat white gear, Images and the two switches' icons larger, the circular arrows heavier.
-- [ ] **D. Extruded Spectrum's shadow shows itself:** see-through tops cast a lighter shadow than the solid bars, or
+- [~] **D. Extruded Spectrum's shadow shows itself:** see-through tops cast a lighter shadow than the solid bars, or
   none; from behind it shows on the glossy floor where the mirror image hides its foot; a preset of its own with a
-  turned view and Distant. Check whether it is cut at the card's edge or only at the test picture's.
+  turned view and Distant. Check whether it is cut at the card's edge or only at the test picture's. *Built 23 Dec:* a
+  ghost's shadow has 0.6 of a bar's strength; the shadow lies over the mirror image; preset 5, Long Shadows, is seen
+  from behind with the shadow running toward the viewer. Only the test picture cut it: with Allow Overflow its target
+  holds all of it up to the window's edge. Kept to the card it is shortened to what fits, and the row gives up 15 % of
+  its size at most (from behind it had shrunk to a strip). *Turned round, 23 Dec* (operator: "the Extruded shadow should
+  be behind the bars not facing us/users"): it lies on the far side of the row from every view, in plain perspective;
+  going round, it draws in to nothing where the view looks along the row and grows out on the other side. Preset 5 is
+  seen from high up and a little from the side, with fewer bars and no mirror image. On a nearly black wallpaper it
+  hardly shows. Pictures: `extruded_spectrum/cast_shadow/20261223_far_side/`. *The bars' own shape, 23 Dec* (the lead:
+  it read as soot; the operator: "half the length they should be"): twice as long (Nearby 1.0, Distant 1.9 bar heights),
+  its end firm enough to read each bar's height in it, the gaps between neighbours closed soon behind the foot. The
+  expanded view steps back until it holds the whole shadow. Pictures:
+  `extruded_spectrum/cast_shadow/20261223_bars_shape/`.
 
 Added by the lead on 22 Dec from the Visual Auditor's findings, low priority, after the boxes above:
 

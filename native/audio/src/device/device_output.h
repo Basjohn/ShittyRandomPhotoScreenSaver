@@ -28,7 +28,7 @@ Reason refusal(const Consent &consent); // what is wrong with it; empty: nothing
 // knows what is heard when. The device itself is behind Devices.
 class DeviceOutput final : public Output {
 public:
-    explicit DeviceOutput(std::unique_ptr<Devices> devices, std::optional<Consent> consent = {});
+    explicit DeviceOutput(std::unique_ptr<Devices> devices, std::optional<Consent> consent = {}, double first = 1.0);
     ~DeviceOutput() override;
 
     Format likely(const Format &track) override;
@@ -44,6 +44,7 @@ public:
     uint32_t most() override { return stream_ ? stream_->block() : 0; }
     uint32_t held() override { return stream_ ? stream_->holds() : 0; }
     double loudest() override { return loudest_; }
+    double firstVolume() override { return first_; }
     void enter() override { devices_->enter(); }
     void leave() override { devices_->leave(); }
     void listen(Bell *bell) override { devices_->watch(bell); }
@@ -62,7 +63,7 @@ private:
 
     const std::unique_ptr<Devices> devices_;
     const std::optional<Consent> consent_;
-    const double loudest_;
+    const double loudest_, first_;
 
     // The control thread's.
     Route route_;

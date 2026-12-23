@@ -2,7 +2,7 @@
 
 ## Summary
 
-The deferred M0 chapter: how to revalidate the architecture when SMP is readmitted. It collects distant consumer
+The M0 chapter: how to check the architecture again before each step of SMP. It collects distant consumer
 boundaries from the current plan, prerequisites by consumer, a repo audit of accepted contracts and gaps, the --smp
 launch gate, single-owner rules, product invariants and the ownership map, including one player per user session. M0
 leaves no feature code.
@@ -33,18 +33,17 @@ Admitted 23 Dec 2026, waits for its
 ### Distant consumer boundaries transferred from the current plan (6 Dec)
 
 This is the sole home for future-player follow-up. Current Settings foundations serve today's Dashboard/saver and
-justify reuse here; they do not allocate player implementation. On renewed admission:
+justify reuse here. Before each step:
 
 - Re-inventory the accepted settings/session/provider and application-service boundaries; consume existing foundations
   rather than reimplementing them. M8 adds playback/output-device, decoder, queue/library and SMTC transactions.
 - Revalidate the decoded-PCM/native-core seams in document 03. The endpoint volume/mute owner establishes no PCM
   selector. No current audio source, decoder, library, player service or speculative interface is required.
-- M10 extends the current-product Theme Studio with skin authoring and Full/Compact previews from document 05;
-  unified theme scopes may then add independently authored player roles. Neither this scope nor future host support
-  blocks current theme work. Existing Media/Now Playing and source/provider ownership remain reusable for current
+- The player's panels are card families of the one theme, and skins wait until after the release ([document
+  05](05_Theme_Skin_Studio.md)). Existing Media/Now Playing and source/provider ownership remain reusable for current
   product reasons, without new future-only machinery.
 - Native surface-field primitives may later serve player visuals; that prospective consumer does not justify current
-  work. Native flip, theme unification, a primitive or a date never admits this plan automatically.
+  work.
 
 <a id="prerequisites"></a>
 <a id="0a1-prerequisite-phases-from-the-architecture-checklist-mark-must-land-before-smp-work-starts"></a>
@@ -71,7 +70,7 @@ Classify each dependency as satisfied, superseded or still needed. Preserve unre
 | P2 / AC-03 · `engine/screensaver_engine.py` registers `core/application_services.py`'s empty catalogue and admits runtime generations. `engine/engine_lifecycle.py` retires leases and terminal services. | Trace how panes and Settings obtain generation-scoped leases. Exercise first use, storage idle, stale requests and terminal refusal before adding repository/player descriptors. A registered type alone has no active consumer. | `test_application_services.py` |
 | P3 / AC-02 · `widgets/spotify_visualizer/visualizer_host_binding.py`, `rendering/quick/visualizer/native_route.py` and `native/core/src/host_adapter.cpp` separate host and drawing. | Partly built on 22 Dec: the binding is host-neutral, and `native_route.py::CarriedHistory` moves a mode's drawn history between hosts. Missing: a normal desktop window role (`rendering/quick/state.py::QuickWindowRole`). Trace the live display takeover and packet reader. Prove cross-window quiescence and a single active host before desktop transfer. | `test_visualizer_host_binding.py`, `test_visualizer_engine_worker_lifetime.py` |
 | P4 / AC-05 · `core/visualizer_engine/engine_worker.py::EngineSession` drives the production beat engine. `core/media/audio_shared_source.py` shares endpoint volume and mute events. | The endpoint owner supplies no PCM. Recorded capture exercises pre-open injection. [M3](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md) must prove source arbitration, stale-sample rejection and output timing. | `test_beat_engine_single_authority.py`, `test_audio_shared_source.py`, `test_visualizer_engine_paced.py` |
-| P5 / AC-07 · `core/settings/settings_manager.py` suppresses unchanged publications. Reset and import have distinct semantics. `engine/engine_handlers.py` routes eligible opens through `engine/settings_session.py::use_session_route`. | Check both retained and retiring routes. Live display and interactive desktop eligibility, diagnostic exclusions, affected-resource classification and rollback matter. Reuse the accepted [shared session](../Live_Settings_Transactional_Runtime_2026-11-23.md). | `test_settings_unchanged_writes_do_not_publish.py`, `test_settings_session_state_machine.py` |
+| P5 / AC-07 · `core/settings/settings_manager.py` suppresses unchanged publications. Reset and import have distinct semantics. `engine/engine_handlers.py` routes eligible opens through `engine/settings_session.py::use_session_route`. | Check both retained and retiring routes. Every run with a display generation takes the live session, on any desktop (R-291); a run without one (CONFIG, and the player's own window) is what is new. Affected-resource classification and rollback matter. Reuse the accepted [shared session](../Live_Settings_Transactional_Runtime_2026-11-23.md). | `test_settings_unchanged_writes_do_not_publish.py`, `test_settings_session_state_machine.py` |
 | Family · `core/settings/widget_family_catalog.py` and `rendering/widget_descriptors.py` describe membership. `rendering/widget_runtime_manager.py` and `rendering/quick/widgets/family_binder.py` admit retained presentations. | Trace capability, ordinary enable, visibility, display routing and Edit geometry independently. Exercise two IDs, one capability and a moving member. | `test_widget_family_catalog.py`, `test_qtquick_family_binder.py`, `test_qtquick_custom_layout_owner.py` |
 | Profiles · `main_dashboard.py`, `main.py`, `core/dashboard.py` and `core/build_profile.py` separate product identity and flavour. `core/settings/default_contract.py::_resolve_profile` distinguishes Dashboard from Normal. | Check `core/settings/json_store.py::determine_storage_path` and `storage_paths.py::StorageRoot`. A made-up profile risks Normal defaults and an isolated data root. No launcher until M6 passes. | `test_storage_paths.py` |
 | Media · `widgets/media_runtime.py`, `core/media/provider_registry.py` and `media_controller.py` support external session identity and commands. | [M5](Media.md) needs typed internal commands and a separately fenced outbound publisher. Inspect Linux MPRIS independently where applicable. | `test_media_provider_registry.py`, `test_media_runtime.py` |

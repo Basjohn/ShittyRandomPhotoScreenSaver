@@ -29,8 +29,11 @@ Segment State::where(int64_t sound) const
 }
 
 Engine::Engine(Output &output)
-    : output_(output), render_(output, mixerBell_, bell_), mixer_(render_, mixerBell_, bell_), thread_([this] { run(); })
+    : output_(output), render_(output, mixerBell_, bell_), mixer_(render_, mixerBell_, bell_)
 {
+    volume_ = state_.volume = output.firstVolume();
+    render_.volume(volume_);
+    thread_ = std::thread([this] { run(); });
 }
 
 Engine::~Engine()
@@ -68,6 +71,7 @@ State Engine::state()
     state.late = render_.late();
     state.pure = render_.pure();
     state.refused = mixer_.refused();
+    state.limited = mixer_.limited();
     state.breaches = watch::breaches.load();
     state.output = output_.state();
     state.wakes = bell_.wakes() + mixerBell_.wakes() + render_.wakes();
@@ -173,7 +177,7 @@ void Engine::carryOut(Command &command)
         following_.erase(following_.begin(), wanted);
         goOn();
         from_ = command.frame;
-    } else if (!deck_) {
+    } else if (!deck_ && command.kind != Kind::Pause) { // a pause holds for whatever comes next
         report(Result::Kind::Refused, command.number, unsupported("There is no track."));
         return;
     } else if (command.kind == Kind::Next) {
@@ -511,6 +515,7 @@ void Engine::report(Result::Kind kind, uint64_t of, Reason reason)
 void Engine::publish()
 {
     State::Phase phase = State::Phase::Empty;
+    CodecId codec = CodecId::Pcm;
     Format format;
     Gain gain;
     int64_t frames = -1;
@@ -520,6 +525,7 @@ void Engine::publish()
             phase = State::Phase::Opening;
         } else {
             phase = atEnd_ ? State::Phase::Ended : playing_ ? State::Phase::Playing : State::Phase::Paused;
+            codec = deck_->codec();
             format = deck_->format();
             frames = deck_->frames();
             gain = gainOf(deck_->loudness(), wishes_.leveling, wishes_.more,
@@ -529,6 +535,7 @@ void Engine::publish()
     std::lock_guard lock(mutex_);
     state_.phase = phase;
     state_.track = deck_ ? deck_->id() : 0;
+    state_.codec = codec;
     state_.format = format;
     state_.frames = frames;
     state_.open = open_;

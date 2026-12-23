@@ -1,14 +1,23 @@
 """Files of many encoders for the second judge (``judge.py``), on GitHub's runner only.
 
 The music is computed, so no file belongs to anybody. The encoders are those of the pinned FFmpeg package, on Windows also
-Microsoft's own, and on Linux the usual programs in the versions Ubuntu 22.04 carries, among them an FFmpeg of 2021.
+Microsoft's own, and on Linux the usual programs in the versions Ubuntu 22.04 carries, among them an FFmpeg of 2021. Monkey's
+Audio comes from its own SDK, through the core's test program.
+
+Of that format there are also versions that no program writes any more. FFmpeg's own test files have them
+(``tests/outside.json``): they are fetched here, checked, listened to and forgotten. Some are songs, so they are kept nowhere, nor
+is their sound.
 """
 from __future__ import annotations
 
 import hashlib
+import json
 import shutil
 import subprocess
 import sys
+import time
+import urllib.error
+import urllib.request
 from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
@@ -18,6 +27,7 @@ import numpy as np
 
 LAYOUTS = {1: "mono", 2: "stereo", 6: "5.1"}
 MASKS = {1: 0x4, 2: 0x3, 6: 0x3F}
+OUTSIDE = Path(__file__).resolve().parent / "tests" / "outside.json"
 
 
 @dataclass
@@ -25,10 +35,13 @@ class File:
     name: str
     path: Path
     encoder: str
-    judge: str        # "same": as FFmpeg and as the original; "like": as FFmpeg; or the lossy format, see TOLERANCES there
+    judge: str        # "same": as FFmpeg and as the original; "like": as FFmpeg; "cut": as FFmpeg up to where the file breaks
+                      # off, which is told; "published": as FFmpeg's project says of its newest version; or the lossy
+                      # format, see TOLERANCES there; or what is refused, see REFUSED there
     sha256: str = ""  # of what a lossless file must give, as the core holds it
     frames: int = -1  # the original's length, where a lossy file tells it
     rate: int = 0     # of the original, where the encoder may have chosen another one
+    md5: str = ""     # published: of the samples as 32 bit numbers
 
 
 @dataclass
@@ -372,10 +385,56 @@ def make_with_programs(maker: Maker) -> None:
         maker.program(f"ffmpeg4_{name}", judge, sound, *old, *options, "OUT")
 
 
-def make(folder: Path, only: str) -> Maker:
+def make_monkeys(maker: Maker, program: Path) -> None:
+    """Monkey's Audio by its own SDK, which is compiled into the core's test program (tests/ape_sdk.cpp)."""
+    cd, mono, deep = music(44100, 2, 16), music(22050, 1, 16), music(96000, 2, 24, 2.0)
+    eight, deep_mono = music(44100, 2, 8), music(48000, 1, 24, 2.0)
+
+    def add(name: str, level: int, sound: Music) -> None:
+        def write(path: Path) -> None:
+            source = write_wav(maker.folder / "source.wav", sound)
+            subprocess.run([str(program), "--pack", str(source), "--to", str(path), "--level", str(level)], check=True,
+                           capture_output=True, text=True, errors="replace")
+        maker.add(name, f"Monkey's Audio's SDK, level {level}", "same", sound, write)
+
+    for level in (1000, 2000, 3000, 4000, 5000):
+        for name, sound in (("cd", cd), ("mono", mono), ("8bit", eight), ("deep", deep), ("deep_mono", deep_mono)):
+            add(f"monkeys_{level}_{name}.ape", level, sound)
+    add("monkeys_long.ape", 5000, music(44100, 1, 16, 30.0))  # longer than the longest packet
+
+
+def fetch_outside(maker: Maker) -> None:
+    """Files of others, each exactly the one that is pinned."""
+    table = json.loads(OUTSIDE.read_text(encoding="utf-8"))
+    for name, about in table["files"].items():
+        if maker.only not in name:
+            continue
+        data = b""
+        for turn in range(3):
+            try:
+                request = urllib.request.Request(table["from"] + name, headers={"User-Agent": "audio-core-build/1"})
+                with urllib.request.urlopen(request, timeout=60) as response:
+                    data = response.read()
+                break
+            except (urllib.error.URLError, OSError) as exc:
+                problem = str(exc)
+                time.sleep(5 * turn)
+        got = hashlib.sha256(data).hexdigest()
+        if got != about["sha256"]:
+            maker.problems.append(f"{name}: {f'it is another file: {got}' if data else problem}")
+            continue
+        path = maker.folder / name
+        path.write_bytes(data)
+        maker.files.append(File(name, path, "outside", about["judge"], frames=about.get("frames", -1),
+                                md5=about.get("md5", "")))
+
+
+def make(folder: Path, only: str, program: Path) -> Maker:
     folder.mkdir(parents=True, exist_ok=True)
     maker = Maker(folder, only)
     make_everywhere(maker)
+    make_monkeys(maker, program)
+    fetch_outside(maker)
     if sys.platform == "linux":
         make_with_programs(maker)
     return maker

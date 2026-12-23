@@ -1195,53 +1195,29 @@ persistence/Settings islands. Render Method (Native, DLSS or FSR) is one such fe
 `core/settings/scene3d_quality_features.py`): Native by default, stored explicitly, no Auto;
 `Docs/Guides/Upscalers_DLSS_FSR.md` owns its versions, placement and proof. Variable Rate Shading is the other one built
 (on at every tier unless switched off; operator, 18 Dec); the MSAA row is open (`Docs/Tasks/Performance.md` 8.10c).
-Waveform Ribbon (`waveform_ribbon`) must use `Docs/Reference/Waveform_Ribbon_Lab_Plan.md` for reference custody,
-architecture dependencies, staged work packages, current operator mock authority and A–H visual evidence. The concept
-brief supplies original intent; newer operator direction and the current visual gap checklist (§0B) are recorded in that
-lab plan, and `Current_Plan.md` owns order. Surface smoothness, optical reflection blur and source illumination are
-separate controls; visual mock parity must precede audio-response and production admission. The lab plan §5.1 owns the
-core-reactivity comparison and input-to-visible timing gates; `Docs/Reference/Waveform_Ribbon_Migration_Plan.md` owns
-full production controls and port design. Geometry/motion selection precedes final tuner semantics; WR-07 validates the
-response on recorded features before WR-08 verifies calibration and source reachability through production Settings,
-presets and audio lanes. The current lab comparison uses recorded audio and distinct model-specific body projections
-over normalized immutable history, with head-written moving colour, dense highlights and particles. A shared global
-scale/pulse is not a valid substitute for the planned flow, rolling twist, traveling packets, elastic torsion and
-waveform-envelope detail. The production reaction (operator, 5 November; supersedes the 2 November "C primary elastic
-body" selection) is a **travelling energy pulse**: beats launch swells that travel along the waveform and amplify its
-own crests and troughs under a flow rule (a swell never reverses curvature or bends a curve inward), with selectable
-Reaction Modes, A's twisting, localized high-power colour, particles/strands and independently reactive axial roll about
-the waveform's length (separate from camera orbit). The C springs remain only for depth sway/torsion. The Migration
-Plan's "Current reaction model" section owns the details, including the fixed response (Adaptive Response opt-in), Kick
-Accent, the whole-ribbon floor lift (bounded by the card's top edge) and the no-twitch rules. The Migration Plan owns
-full visual editors/ranges, endpoint audits, the original two presets and the new Preset 3/four-ribbon migration. Free
-strand admission/base look belongs to immutable logical root cohorts, not live renderer thresholds. The latest operator
-policy supersedes endless life: configurable end of life with a very gentle tip-to-root fade. Reactivation smoothly
-restores visibility and adds glow/movement/growth without abrupt rebirth. History retirement must respect visible
-direct/reflected coverage until that fade finishes; native lifetime/retrigger judgment remains open.
-`Docs/Reference/Waveform_Ribbon_Mist_Failure_and_Replacement.md` preserves the rejected mist image and owns its failure
-analysis and replacement proposals. The operator's current direction is full-scene night fog displaced by the actual
-waveform. `references/Mist Goal.png` now supersedes all older fog/mist mechanisms, including separate floor/distance
-haze; smoothing or retaining the rejected layers does not satisfy that direction. The replacement candidate uses a
-single integrated world medium across ground, actors, sky and mirror. Its packet-derived physical field covers retained
-interior history and analytic continuation; Off leaves no separate floor haze. The Perspective camera retains positive
-depth; the infinite floor intersects each pixel ray from the eye beyond the actor clip. Source proof and artistic/cost
-acceptance remain separate gates in `Docs/Tasks/Waveform.md`. The registered production candidate uses descriptor-owned
-capture/runtime/renderer and canonical spec-driven Settings. Configuration and published packets are detached immutable
-values. The pulse field, depth-sway/torsion springs, A twist and axial speed integrate on the sole logical clock; the
-projection only samples them. Existing body geometry responds before new head history travels into view. Event-owned
-sparks are admitted once, bounded by lifetime/refractory/capacity, and fly analytically on published time. Camera
-navigation does not move populations or reauthor the world fog. Complete native endpoint, framing, editor and
-loaded-live gates remain in `Docs/Tasks/Waveform.md`; candidate registration does not imply acceptance. Waveform uses a
-restrained long-lens Perspective view (the only projection since 5 Nov 2026). It uses the shared admitted eye/world and
-actual projection matrix/ray origins; camera math alone does not establish scene likeness or reflection parity. The
-shared bounded CPU path/history and transported width-frame references are documented in
-`Docs/Reference/Ribbon_Path.md`; the incremental ring producer and oriented OIT/HDR strip are consumed by the Waveform
-lab and production Waveform mode. Remaining native surface/defocus and cost gates live there and in the Lab Plan. The
-shared primitive introduces no simulation or clock. Shared planar reflection ownership, mirrored-camera requirements and
-anisotropic receiver sampling are documented in `Docs/Reference/Scene3D_Resources.md`; consumer inclusion and visual
-acceptance remain in the Waveform Lab Plan. CPU geometry/frame references are test oracles, not a software rendering
-backend. Production input preparation must be measured separately and must not inherit the prototype's all-history
-oracle reconstruction each tick.
+
+**Waveform Ribbon (`waveform_ribbon`)** is a registered, native mode with descriptor-owned capture, runtime and renderer
+and spec-driven Settings. What the product promises (how it works:
+[Visualizer Reference](Docs/Reference/Visualizer_Reference.md) and `Docs/Reference/Waveform_Ribbon_Migration_Plan.md`,
+"Current reaction model"; what is open: `Docs/Tasks/Waveform.md`):
+- **The reaction is a travelling energy pulse** (operator, 5 November): beats launch swells that travel along the
+  waveform and amplify its own crests and troughs, and a swell never reverses curvature or bends a curve inward. A
+  shared global scale or pulse is no substitute. The response is fixed; Adaptive Response is opt-in. Existing geometry
+  answers before new head history travels into view.
+- **One clock.** The pulse field, the depth sway and torsion springs, the twist and the axial speed integrate on the
+  sole logical clock; the projection only samples them. Sparks are admitted once, bounded by lifetime and capacity, and
+  fly analytically on published time. Configuration and packets are detached immutable values.
+- **Strands** belong to immutable logical root cohorts, never to renderer thresholds. Their end of life is configurable
+  with a gentle fade from tip to root; reactivation restores visibility without an abrupt rebirth, and history retires
+  only when nothing direct or reflected still shows it.
+- **One atmosphere:** a single integrated night fog across ground, ribbons, sky and mirror, displaced by the waveform;
+  Off leaves no separate floor haze. The older layered mist is rejected
+  (`Docs/Reference/Waveform_Ribbon_Mist_Failure_and_Replacement.md`).
+- **Camera:** a restrained long-lens Perspective view, the only projection. Navigating moves no population and
+  re-authors no fog. Surface smoothness, reflection blur and source light are separate controls.
+- The path, its transported width frames and the shared planar reflection are in `Docs/Reference/Ribbon_Path.md` and
+  `Docs/Reference/Scene3D_Resources.md`; the CPU versions are test oracles, never a renderer. Mock custody and visual
+  evidence: `Docs/Reference/Waveform_Ribbon_Lab_Plan.md`.
 
 Every registered original mode declares its body controls once in `core/settings/visualizer_mode_settings.py`; canonical
 defaults and editable presets remain value authorities. Lazy Settings bodies, model serialization and consumer-specific
@@ -1439,16 +1415,16 @@ PAUSED and edits apply live through their owners. Every kept exit is the gentle 
 every family instance and the Visualizer are admitted fresh from the store, and one coordinated reveal fades them in
 behind the held PAUSED dim. Only which displays are shown, a key the classifier does not name or a failed renewal take
 the logged destruction-barrier rebuild; keys read only at the start apply at the next start, and the dialog says so. L1
-to L7 are implemented, with no validation box open (closed 7 Dec). This is partial
-implementation, not physical or frozen-build acceptance. Only a runtime without a display generation keeps the
-stop-and-restart route; CONFIG has none. Neither the build nor the desktop decides (R-291). The current
-profile/nested-editor route table is in `Docs/Future_Work/Live_Settings_L2_Readiness.md` ("Current route inventory").
-Widget theme/card retention and failure recovery are owned by `Docs/Contracts.md` and the readiness document's "Current
-fade ownership and Widget theme boundary"; a theme change alone no longer requires a display rebuild. The common design
-is in `Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md`. SMP remains deferred: no
-player/audio-source/library work is admitted by these foundations. Account setup is the same on every desktop (operator,
-16 Dec); only a browser is never started on the saver's own desktop (`Docs/Contracts.md`, "Winlogon URL handoff
-authority"). Both scoped retirement and rebuild retain legal Qt/render ownership and fail-closed barriers.
+to L7 are implemented, with no validation box open (closed 7 Dec). This is partial implementation, not physical or
+frozen-build acceptance. Only a runtime without a display generation keeps the stop-and-restart route; CONFIG has none.
+Neither the build nor the desktop decides (R-291). The current profile/nested-editor route table is in
+`Docs/Future_Work/Live_Settings_L2_Readiness.md` ("Current route inventory"). Widget theme/card retention and failure
+recovery are owned by `Docs/Contracts.md` and the readiness document's "Current fade ownership and Widget theme
+boundary"; a theme change alone no longer requires a display rebuild. The common design is in
+`Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md`. They admit no player, audio-source or library
+work: SMP has a plan and a gate of its own. Account setup is the same on every desktop (operator, 16 Dec); only a
+browser is never started on the saver's own desktop (`Docs/Contracts.md`, "Winlogon URL handoff authority"). Both scoped
+retirement and rebuild retain legal Qt/render ownership and fail-closed barriers.
 
 Old generation loses admission before replacement gains authority; generation 0 is valid. GPU resources are
 created/used/destroyed by legal render/context owner. No `glFinish()`, `DwmFlush()`, GUI sleeps or nested event pumping
@@ -1492,8 +1468,8 @@ writes, EOF at its death), so both platforms and every start method behave alike
   negative control with the watch disabled in its children only outlives the bound).
 
 **Application services.** The engine’s `core.application_services.ApplicationServices` registry owns services that
-outlive display generations. Its production catalogue is empty. The [deferred SMP
-design](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md) would use this boundary for
+outlive display generations. Its production catalogue is empty.
+[SMP](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md) will use this boundary for its
 library, playback and queue services.
 - **Lifetime:** the registry is created in `initialize`. No non-terminal stop touches it (Settings, CUSTOM, monitor
   topology). Terminal shutdown retires it once, in reverse creation order, after the display teardown and before the

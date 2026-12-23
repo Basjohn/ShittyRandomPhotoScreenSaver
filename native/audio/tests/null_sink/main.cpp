@@ -124,7 +124,7 @@ class Nowhere final : public Devices {
 public:
     explicit Nowhere(const std::string &server) : devices_(pulseDevices(server)) { CHECK(devices_ != nullptr); }
 
-    bool real() const override { return false; }
+    bool needsConsent() const override { return false; }
     Answer list(std::vector<Endpoint> &all) override { return devices_->list(all); }
     std::string standard() override { return devices_->standard(); }
     bool present(const std::string &device) override { return devices_->present(device); }

@@ -452,9 +452,9 @@ After the change:
 
 ## 8. Reopen gate — performance is symptom-driven
 
-The accepted performance/freshness golden is the regression reference, not an invitation to reopen generic headroom
-work. Future optimization requires a reproduced, mechanism-specific symptom and the evidence/acceptance gates above;
-normal Qt render-phase activity alone does not establish a product defect.
+The parent commit, measured in the same sitting, is the regression reference; no figure is an invitation to reopen
+generic headroom work. Future optimization requires a reproduced, mechanism-specific symptom and the evidence/acceptance
+gates above; normal Qt render-phase activity alone does not establish a product defect.
 
 Reopen performance work only when normal use, a directly observed run, a soak, or a new feature exposes a **persistent,
 growing or otherwise traceable defect**, or when evidence reveals clearly duplicated/useless work with a bounded owner.

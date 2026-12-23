@@ -10,7 +10,7 @@
 
 namespace srpss_audio {
 
-enum class CodecId : uint8_t { Pcm, Flac, Mp3, Opus, Vorbis, Alac, WavPack, Aac };
+enum class CodecId : uint8_t { Pcm, Flac, Mp3, Opus, Vorbis, Alac, WavPack, Aac, Ape };
 
 // One packet of packed sound, as a container hands it out.
 struct Packet {
@@ -19,6 +19,7 @@ struct Packet {
     int64_t frames = 0;  // how many it must give, 0: only the codec knows
     bool fresh = false;   // the packet before it is missing: the codec starts anew
     bool guessed = false; // nobody can say how much is missing before it, so `frame` is only the next place
+    bool cut = false;     // the file ends inside it, by what the file itself says
 };
 
 // What a packet became: frames of the track's format, channels in Windows' order.
@@ -45,6 +46,9 @@ struct Contents {
     int64_t frames = -1; // the finished sound's length, -1: unknown until its end
     Reason missing;      // what the file does not have or what of it is not played, told once all of the above was
     Loudness loudness {}; // by its tags
+    // Frames of the longest packet, where packets stand on their own and are so long that unpacking one takes a while. The
+    // track then keeps the last one for jumps, begins with the next one early, and does not end over a single lost one.
+    int64_t longest = 0;
 };
 
 // For a codec that must look at packets before it can say what they are: puts one behind the setup, its length in front.
@@ -61,8 +65,15 @@ public:
     virtual ~Codec() = default;
     virtual Reason open(Contents &contents) = 0;
     virtual Reason decode(const Packet &packet, Block &block) = 0;
-    // Forgets every packet so far: the next one comes from another place.
+    // Forgets every packet so far, one that is only begun too: the next one comes from another place.
     virtual void reset() = 0;
+    // For long packets: does a small part of what decode() will be asked for next, with this very packet and this very
+    // block. False: there is nothing left to do before it.
+    virtual bool prepare(const Packet &packet, Block &block)
+    {
+        (void)packet, (void)block;
+        return false;
+    }
 
     // How many frames `packet` gives after the packets before it, for containers that do not say it. `memory` belongs to
     // the caller, starts as 0 and carries what depends on the packet before. -1: this is no packet of this codec.

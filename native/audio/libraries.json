@@ -70,6 +70,13 @@
     "commit": "c38887c5c5e64a4b31108733bd79ca9b2496d987",
     "licence": "LICENSE"
   },
+  "ape": {
+    "version": "13.72",
+    "ships": false,
+    "url": "https://monkeysaudio.com/files/MAC_1372_SDK.zip",
+    "sha256": "7a26ff8e54c402a71111373df125bd4cdf0a9aec55bae3dbebe593740d28760c",
+    "licence": "License.txt"
+  },
   "lame": {
     "version": "3.100",
     "ships": false,

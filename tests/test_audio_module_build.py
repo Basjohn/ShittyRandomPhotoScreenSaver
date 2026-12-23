@@ -38,23 +38,26 @@ def _elf(monkeypatch, needed: tuple[str, ...], **kwargs) -> bytes:
 
 @pytest.fixture
 def built(tmp_path, monkeypatch):
-    """A runner's finished Linux build: the staged module, a licence text, the log, the check and the manifest."""
+    """A runner's finished Linux build: the two staged modules, a licence text, the log, the checks and the manifest."""
     root = tmp_path / "staging"
     build = tmp_path / "build"
     (build / audio.LICENCES_DIR).mkdir(parents=True)
-    (build / Path(LINUX.primary).name).write_bytes(_elf(monkeypatch, ("libstdc++.so.6", "libc.so.6")))
+    for name in audio.modules(LINUX).values():
+        (build / Path(name).name).write_bytes(_elf(monkeypatch, ("libstdc++.so.6", "libc.so.6")))
     (build / audio.LICENCES_DIR / "codec.txt").write_text("licence", encoding="utf-8")
     audio.stage(root, build, LINUX)
     contract = audio.contract(lambda name: (ROOT / name).read_text(encoding="utf-8"))
-    module = root / "release" / LINUX.primary
-    check = {"ok": True, "checks": {"loads": True}, "module_sha256": hashlib.sha256(module.read_bytes()).hexdigest(),
-             "runtime_info": {"module": LINUX.module_name, "abi": contract["native_abi"], "platform": "linux",
-                              "py_limited_api": contract["py_limited_api"], "architecture": "x86_64",
-                              "compiler": {"id": "gcc", "version": 110400}}}
+    files = {kind: root / "release" / name for kind, name in audio.modules(LINUX).items()}
+    checks = {kind: {"ok": True, "checks": {"loads": True, audio.SAYS[kind]: True},
+                     "module_sha256": hashlib.sha256(file.read_bytes()).hexdigest(),
+                     "runtime_info": {"module": name, "abi": contract["native_abi"], "platform": "linux",
+                                      "py_limited_api": contract["py_limited_api"], "architecture": "x86_64",
+                                      "compiler": {"id": "gcc", "version": 110400}}}
+              for (kind, file), name in zip(files.items(), loader.FOLDERS)}
     logs = root / "logs"
     logs.mkdir()
     (logs / f"{LINUX.key}_build_{TOKEN}.log").write_text("compiled", encoding="utf-8")
-    for kind, report in {**PROOFS, "check": check}.items():
+    for kind, report in {**PROOFS, **checks}.items():
         (logs / f"{LINUX.key}_{kind}_{TOKEN}.json").write_text(json.dumps(report), encoding="utf-8")
     monkeypatch.setattr(remote, "audio_contract_at_commit", lambda *_args: contract)
     monkeypatch.setattr(remote, "_git", lambda *_args: COMMIT)
@@ -67,17 +70,16 @@ def built(tmp_path, monkeypatch):
             "commit": COMMIT, "version": "1.2.3", "token": TOKEN, "audio_contract": contract,
             "expected_run_id": "42", "expected_run_attempt": "1", **changes})
 
-    validate.root, validate.contract, validate.module, validate.check = root, contract, module, check
+    validate.root, validate.contract, validate.files, validate.checks = root, contract, files, checks
     return validate
 
 
-def _rewrite(built, *, module: bytes | None = None, check: dict | None = None, reports: dict | None = None,
-             **fields) -> None:
+def _rewrite(built, *, modules: dict[str, bytes] | None = None, reports: dict | None = None, **fields) -> None:
     """Alter the finished build consistently: files, their hashes and the manifest agree, only the fact differs."""
     manifest = json.loads((built.root / remote.MANIFEST_NAME).read_text(encoding="utf-8"))
-    if module is not None:
-        built.module.write_bytes(module)
-    for kind, report in {**(reports or {}), **({"check": check} if check is not None else {})}.items():
+    for kind, data in (modules or {}).items():
+        built.files[kind].write_bytes(data)
+    for kind, report in (reports or {}).items():
         (built.root / "logs" / f"{LINUX.key}_{kind}_{TOKEN}.json").write_text(json.dumps(report), encoding="utf-8")
     for name in manifest["files"]:
         data = (built.root / name).read_bytes()
@@ -89,7 +91,9 @@ def _rewrite(built, *, module: bytes | None = None, check: dict | None = None, r
 def test_a_whole_checked_build_of_the_commit_is_accepted_with_its_licences(built):
     manifest = built()
     assert manifest["native_abi"] == built.contract["native_abi"]
-    assert any(name.endswith("licences/codec.txt") for name in manifest["files"])
+    for file in built.files.values():                                       # each module, and the notices beside it
+        folder = file.relative_to(built.root).parent.as_posix()
+        assert {f"{folder}/{file.name}", f"{folder}/licences/codec.txt"} <= set(manifest["files"])
 
 
 def test_another_commit_abi_or_run_is_refused(built):
@@ -100,14 +104,19 @@ def test_another_commit_abi_or_run_is_refused(built):
             built(**changes)
 
 
-def test_a_failed_check_or_a_check_of_another_file_is_refused(built):
-    for check in ({**built.check, "ok": False}, {**built.check, "checks": {}},
-                  {**built.check, "checks": {"loads": True, "another ABI is refused": False}},
-                  {**built.check, "module_sha256": "0" * 64}, {"ok": True}):
-        _rewrite(built, check=check)
+@pytest.mark.parametrize("kind", audio.SAYS)
+def test_a_failed_check_or_a_check_of_another_file_is_refused(built, kind):
+    good = built.checks[kind]
+    other = next(report for name, report in built.checks.items() if name != kind)
+    for check in ({**good, "ok": False}, {**good, "checks": {}},
+                  {**good, "checks": {**good["checks"], "another ABI is refused": False}},
+                  {**good, "checks": {"loads": True}},                      # what only this module can say is missing
+                  {**good, "runtime_info": other["runtime_info"]},
+                  {**good, "module_sha256": "0" * 64}, {"ok": True}):
+        _rewrite(built, reports={kind: check})
         with pytest.raises(remote.RemoteBuildError):
             built()
-    _rewrite(built, check=built.check)
+    _rewrite(built, reports={kind: good})
     built()                                                                 # the control: put back, it passes again
 
 
@@ -181,12 +190,14 @@ def test_no_library_is_seen_outside_the_folder_of_its_codec(tmp_path):
         source.unlink()
 
 
-def test_a_module_that_needs_more_than_the_system_has_is_refused(built, monkeypatch):
+@pytest.mark.parametrize("kind", audio.SAYS)
+def test_a_module_that_needs_more_than_the_system_has_is_refused(built, monkeypatch, kind):
     for data, reason in ((_elf(monkeypatch, ("libc.so.6", "libavcodec.so.61")), "libavcodec"),
                          (_elf(monkeypatch, ("libc.so.6",), version="GLIBC_2.38"), "GLIBC_2.38"),
                          (_elf(monkeypatch, ("libc.so.6",), runpath="/home/runner/lib"), "search path"),
                          (b"no library at all", "no linux-x86_64 library")):
-        _rewrite(built, module=data, check={**built.check, "module_sha256": hashlib.sha256(data).hexdigest()})
+        _rewrite(built, modules={kind: data},
+                 reports={kind: {**built.checks[kind], "module_sha256": hashlib.sha256(data).hexdigest()}})
         with pytest.raises(remote.RemoteBuildError, match=reason):
             built()
 
@@ -214,10 +225,12 @@ def test_the_targets_are_their_own_and_place_the_module_where_the_loader_looks()
     assert not offered & set(remote.AUDIO_TARGETS)
     carried = {remote.MODULE_TARGETS[target.native].source for target in remote.TARGETS.values() if target.native}
     assert audio.SOURCE not in carried
-    folders = {"release/" + target.payload_dirs[0] for target in remote.AUDIO_TARGETS.values()}
-    assert loader._FOLDER in folders
+    assert (audio.MODULE_NAME, audio.LISTENER_NAME) == tuple(loader.FOLDERS)
+    placed = {f"release/{file}" for target in remote.AUDIO_TARGETS.values() for file in audio.modules(target).values()}
+    for name, folder in loader.FOLDERS.items():
+        assert any(file.startswith(f"{folder}/{name}") for file in placed)
     for target in remote.AUDIO_TARGETS.values():
-        assert Path(target.primary).name.startswith(loader.MODULE_NAME)
+        assert {str(Path(file).parent.as_posix()) for file in audio.modules(target).values()} == set(target.payload_dirs)
         assert f"target={target.key}" in target.dispatch_inputs(COMMIT, TOKEN)
 
 
@@ -271,6 +284,8 @@ PLANTED = {
     "module": '<module name="_srpss_audio_core" source_path="${cwd}/release/audio_module/_srpss_audio_core.pyd" />',
     "extension": '<included_extension name="x" dest_path="_srpss_audio_core.pyd" source_path="${cwd}/x" />',
     "library": '<included_dll name="x" dest_path="rendering/_srpss_audio_core.abi3.so" source_path="${cwd}/x" />',
+    "test player": '<included_extension name="x" dest_path="_srpss_audio_listener.pyd" source_path="${cwd}/x" />',
+    "test player's module": '<module name="_srpss_audio_listener" source_path="${cwd}/x" />',
     "data": '<data_file name="smp/icons/play.svg" source="${cwd}\\smp\\icons\\play.svg" />',
 }
 
@@ -292,7 +307,8 @@ def test_the_windows_audit_of_both_products_refuses_the_player(tmp_path, monkeyp
         audit.verify_report(tmp_path, _report(tmp_path, PLANTED["loader"]), "f" * 20)
 
 
-def test_the_scan_of_a_finished_dashboard_refuses_the_audio_core(tmp_path, monkeypatch):
+@pytest.mark.parametrize("name", loader.FOLDERS)
+def test_the_scan_of_a_finished_dashboard_refuses_the_audio_core(tmp_path, monkeypatch, name):
     """The files on disk, whatever the report says: one list in ``build_layout.ps1`` for the Windows and the Linux
     Dashboard, applied here by the Linux build's half. Control: the same folder without the file passes."""
     from tools import linux_build, linux_payload_inventory
@@ -302,6 +318,6 @@ def test_the_scan_of_a_finished_dashboard_refuses_the_audio_core(tmp_path, monke
     (dist / "lib").mkdir(parents=True)
     (dist / "srpss-dashboard").write_bytes(b"")
     linux_build.assert_payload_contract(dist, tmp_path / "proof.json")
-    (dist / "lib" / Path(LINUX.primary).name).write_bytes(b"")
-    with pytest.raises(ValueError, match=loader.MODULE_NAME):
+    (dist / "lib" / f"{name}.abi3.so").write_bytes(b"")
+    with pytest.raises(ValueError, match=name):
         linux_build.assert_payload_contract(dist, tmp_path / "proof.json")

@@ -3,6 +3,7 @@
 #include "python_engine.h"
 
 #include <exception>
+#include <iterator>
 #include <memory>
 #include <new>
 #include <string>
@@ -15,15 +16,23 @@ namespace srpss_audio {
 
 namespace {
 
-// Without a consent the sound stays in memory. Nothing but a consent leads to a device.
+RoadMaker roadOf = nullptr; // this module's, if it has one
+
+// The sound stays in memory. A consent leads to a device, and so does, in a player's own module, its listener's press.
 struct Player {
     explicit Player(const Format &fixed) : memory(new MemoryOutput(fixed)), output(memory) { }
     Player(std::unique_ptr<Devices> devices, Consent consent)
         : output(std::make_unique<DeviceOutput>(std::move(devices), std::move(consent)))
     {
     }
+    explicit Player(Road road)
+        : press(std::move(road.press)),
+          output(std::make_unique<DeviceOutput>(std::move(road.devices), std::nullopt, road.volume))
+    {
+    }
 
     MemoryOutput *const memory = nullptr;
+    const std::function<void()> press {};
     const std::unique_ptr<Output> output;
     Engine engine { *output };
 };
@@ -157,23 +166,27 @@ PyObject *gainOf(const Gain &gain)
 PyObject *command(PyObject *self, PyObject *args, PyObject *names)
 {
     static const char *known[] = { "number", "kind", "track", "frame", "path", "level", "on", "device", "alone", "after", "gain",
-                                   "preamp", "join", "seconds", nullptr };
+                                   "preamp", "join", "seconds", "press", nullptr };
     unsigned long long number = 0, track = 0, after = 0;
     long long frame = 0;
     const char *kind = nullptr, *device = "", *gain = kLevelings[0], *join = kJoins[0];
     PyObject *path = Py_None;
     double level = -1.0; // refused, so that it cannot be forgotten
-    int on = 0, alone = 0;
+    int on = 0, alone = 0, press = 0;
     Wishes wishes;
-    if (!PyArg_ParseTupleAndKeywords(args, names, "Ks|KLOdpspKsdsd:command", const_cast<char **>(known), &number, &kind, &track,
+    if (!PyArg_ParseTupleAndKeywords(args, names, "Ks|KLOdpspKsdsdp:command", const_cast<char **>(known), &number, &kind, &track,
                                      &frame, &path, &level, &on, &device, &alone, &after, &gain, &wishes.more, &join,
-                                     &wishes.seconds))
+                                     &wishes.seconds, &press))
         return nullptr;
     static constexpr const char *kKinds[] = { "track", "play", "pause", "seek", "stop", "volume", "mute", "output", "next", "sound" };
     Command::Kind which {};
     if (!meant(kind, kKinds, "command", which) || !meant(gain, kLevelings, "gain", wishes.leveling)
         || !meant(join, kJoins, "join", wishes.join))
         return nullptr;
+    if (press && which != Command::Kind::Play) {
+        PyErr_SetString(PyExc_ValueError, "a press is one on Play");
+        return nullptr;
+    }
     Command order { number, which, track, frame, nullptr, level, on != 0, { device, alone != 0 }, after, wishes };
     if (path != Py_None) {
         PyObject *bytes = nullptr; // the name as the system has it, so that every file can be named
@@ -183,7 +196,9 @@ PyObject *command(PyObject *self, PyObject *args, PyObject *names)
         Py_DECREF(bytes);
         order.opener = [file = std::move(name)](Reason &reason) { return openFile(file, reason); };
     }
-    return with(self, [&order](Player &player) -> PyObject * {
+    return with(self, [&order, press](Player &player) -> PyObject * {
+        if (press && player.press)
+            player.press();
         player.engine.command(std::move(order));
         Py_RETURN_NONE;
     });
@@ -193,9 +208,12 @@ PyObject *state(PyObject *self, PyObject *)
 {
     return with(self, [](Player &player) {
         static constexpr const char *kPhases[] = { "empty", "opening", "playing", "paused", "ended" };
+        static constexpr const char *kCodecs[] = { "pcm", "flac", "mp3", "opus", "vorbis", "alac", "wavpack", "aac", "ape" };
+        static_assert(std::size(kCodecs) == size_t(CodecId::Ape) + 1);
         const State now = player.engine.state();
+        const Segment here = now.where(now.clock.at(player.output->now()));
         return Py_BuildValue(
-            "{s:s,s:K,s:N,s:L,s:N,s:N,s:N,s:d,s:N,s:N,s:N,s:K,s:N,s:N,s:N,s:N,s:N,s:K,s:K,s:K,s:K,s:K,s:K}", "phase",
+            "{s:s,s:K,s:N,s:L,s:N,s:N,s:N,s:d,s:N,s:N,s:N,s:K,s:N,s:N,s:N,s:N,s:N,s:K,s:K,s:K,s:K,s:K,s:K,s:K,s:s,s:(KL)}", "phase",
             kPhases[size_t(now.phase)], "track", static_cast<unsigned long long>(now.track), "format", formatOf(now.format),
             "frames", static_cast<long long>(now.frames), "open", flag(now.open), "output", formatOf(now.given),
             "device", deviceOf(now.output), "volume",
@@ -203,8 +221,11 @@ PyObject *state(PyObject *self, PyObject *)
             static_cast<unsigned long long>(now.next), "pure", flag(now.pure), "clock", clockOf(now.clock), "segments",
             listOf(now.segments, segmentOf), "results", listOf(now.results, resultOf), "gaps", listOf(now.gaps, gapOf),
             "stalls", static_cast<unsigned long long>(now.stalls), "stalled", static_cast<unsigned long long>(now.stalled), "late",
-            static_cast<unsigned long long>(now.late), "refused", static_cast<unsigned long long>(now.refused), "breaches",
-            static_cast<unsigned long long>(now.breaches), "wakes", static_cast<unsigned long long>(now.wakes));
+            static_cast<unsigned long long>(now.late), "refused", static_cast<unsigned long long>(now.refused), "limited",
+            static_cast<unsigned long long>(now.limited), "breaches",
+            static_cast<unsigned long long>(now.breaches), "wakes", static_cast<unsigned long long>(now.wakes), "codec",
+            now.format.rate ? kCodecs[size_t(now.codec)] : "", "at", static_cast<unsigned long long>(here.track),
+            static_cast<long long>(here.frame));
     });
 }
 
@@ -276,11 +297,17 @@ bool consentOf(PyObject *record, Consent &consent)
 
 PyObject *create(PyTypeObject *type, PyObject *args, PyObject *names)
 {
-    static const char *known[] = { "rate", "channels", "consent", nullptr };
+    static const char *known[] = { "rate", "channels", "consent", "listener", nullptr };
     unsigned int rate = 0, channels = 2;
     PyObject *record = Py_None;
-    if (!PyArg_ParseTupleAndKeywords(args, names, "|IIO:Engine", const_cast<char **>(known), &rate, &channels, &record))
+    int listener = 0;
+    if (!PyArg_ParseTupleAndKeywords(args, names, "|IIOp:Engine", const_cast<char **>(known), &rate, &channels, &record, &listener))
         return nullptr;
+    if (listener && (!roadOf || record != Py_None)) {
+        PyErr_SetString(PyExc_ValueError, roadOf ? "a listener's own press needs no consent"
+                                                 : "this module plays on a device with a consent only");
+        return nullptr;
+    }
     Consent consent;
     if (record != Py_None && !consentOf(record, consent))
         return nullptr;
@@ -298,10 +325,11 @@ PyObject *create(PyTypeObject *type, PyObject *args, PyObject *names)
         return nullptr;
     auto *player = new (&reinterpret_cast<EngineObject *>(self)->player) std::shared_ptr<Player>();
     try {
-        if (record == Py_None) {
+        if (record == Py_None && !listener) {
             *player = std::make_shared<Player>(fixed);
         } else if (auto devices = systemDevices()) {
-            *player = std::make_shared<Player>(std::move(devices), std::move(consent));
+            *player = listener ? std::make_shared<Player>(roadOf(std::move(devices)))
+                               : std::make_shared<Player>(std::move(devices), std::move(consent));
         } else {
             PyErr_SetString(PyExc_RuntimeError, "this system gives no way to its sound devices");
             Py_CLEAR(self);
@@ -325,7 +353,7 @@ void destroy(PyObject *self)
 PyMethodDef methods[] = {
     { "command", reinterpret_cast<PyCFunction>(reinterpret_cast<void (*)()>(command)), METH_VARARGS | METH_KEYWORDS,
       "command(number, kind, track=0, frame=0, path=None, level=-1, on=False, device='', alone=False, after=0, gain='off',\n"
-      "preamp=0, join='gapless', seconds=0): play, pause, stop, or\n"
+      "preamp=0, join='gapless', seconds=0, press=False): play, pause, stop, or\n"
       "- track (track, path, frame). Without a path: the one with this number that follows already;\n"
       "- next (track, path, after, on): it follows the track after, in place of all that followed that before. on: the music\n"
       "  goes on from one to the other, so nothing but a gapless join will do. Without a path nothing follows;\n"
@@ -333,7 +361,8 @@ PyMethodDef methods[] = {
       "- volume (level, 0 to 1, what every number is multiplied by), mute (on);\n"
       "- sound (gain: off, track or album; preamp: dB on top of it; join: gapless, fade or crossfade; seconds of a fade);\n"
       "- output (device, '' for wherever the system plays, and whether it is ours alone).\n"
-      "The number only rises; the answer comes with the state's results." },
+      "The number only rises; the answer comes with the state's results. press: this play is the listener's own press on Play,\n"
+      "which opens a listener's engine's way to a device. To every other engine it means nothing." },
     { "state", state, METH_NOARGS, "state() -> dict: everything about the engine at this moment." },
     { "advance", advance, METH_VARARGS,
       "advance(frames) -> bytes: lets that much time pass and gives the sound played meanwhile, in the output's format." },
@@ -343,24 +372,27 @@ PyMethodDef methods[] = {
 
 PyType_Slot slots[] = {
     { Py_tp_doc, const_cast<char *>(
-        "Engine(rate=0, channels=2, consent=None): the player's engine, playing into memory. It opens no device. With a rate\n"
-        "the output is like a shared device: 32 bit floats at that rate, for that many channels, whatever a track has. Without\n"
-        "one it takes every track as it is.\n\n"
+        "Engine(rate=0, channels=2, consent=None, listener=False): the player's engine, playing into memory. It opens no\n"
+        "device. With a rate the output is like a shared device: 32 bit floats at that rate, for that many channels, whatever a\n"
+        "track has. Without one it takes every track as it is.\n\n"
         "With a consent, somebody's agreement to this one run, it plays on the system's devices: dict(what=, most=, seconds=,\n"
         "alone=False), what is to be heard, how loud at most (dB of full scale, -40 or less), for how long, and whether a\n"
-        "device may be taken from every other program.") },
+        "device may be taken from every other program.\n\n"
+        "listener: it plays on the system's devices, never alone, from the listener's first press on Play on (command, press),\n"
+        "and every start begins at -40 dB. Only a player's own module does that; every other one refuses.") },
     { Py_tp_new, reinterpret_cast<void *>(create) },
     { Py_tp_dealloc, reinterpret_cast<void *>(destroy) },
     { Py_tp_methods, methods },
     { 0, nullptr }
 };
 
-PyType_Spec spec = { "_srpss_audio_core.Engine", int(sizeof(EngineObject)), 0, Py_TPFLAGS_DEFAULT, slots };
+PyType_Spec spec = { SRPSS_AUDIO_MODULE_NAME ".Engine", int(sizeof(EngineObject)), 0, Py_TPFLAGS_DEFAULT, slots };
 
 } // namespace
 
-bool addEngine(PyObject *module)
+bool addEngine(PyObject *module, RoadMaker road)
 {
+    roadOf = road;
     PyObject *type = PyType_FromSpec(&spec);
     if (!type)
         return false;

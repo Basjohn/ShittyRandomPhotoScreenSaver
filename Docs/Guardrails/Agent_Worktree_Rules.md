@@ -31,25 +31,24 @@ that never started.
   `.artifacts/evidence/<area>/<topic>/<YYYYMMDD>_<label>/` (the layout `tools/artifact_paths.py` enforces;
   `python tools/artifact_paths.py areas` lists the areas; use `evidence_dir(area, topic, label)` rather than a
   hand-built path); list those paths in your report.
-- Linux-specific exception to the Windows interpreter/resource paths above: only for a lead-dispatched
-  Linux task, execute the isolated staged revision in the named Debian WSL2 lane, with its own
-  `.venv-linux` and resources. Read `Docs/Guardrails/Linux_Compatibility.md` §9 and `Docs/Guides/Linux_Guide.md`
-  §10 first. The lead owns staging/permissions, GitHub builds, evidence retrieval and safe Debian-only
-  termination; agents never write back to the Windows checkout, launch competing WSL tests, alter
-  virtualization/global settings, or show WSLg windows. Keep the same bounded foreground, journal,
-  no-network, no-build, no-load and no-environment-flag rules. Do not treat WSL access as permission to
-  work outside the assigned task/worktree or bypass command permissions.
+- Linux-specific exception to the Windows interpreter/resource paths above: only for a lead-dispatched Linux task,
+  execute the isolated staged revision in the named Debian WSL2 lane, with its own `.venv-linux` and resources. Read
+  `Docs/Guardrails/Linux_Compatibility.md` §9 and `Docs/Guides/Linux_Guide.md` §10 first. The lead owns
+  staging/permissions, GitHub builds, evidence retrieval and safe Debian-only termination; agents never write back to
+  the Windows checkout, launch competing WSL tests, alter virtualization/global settings, or show WSLg windows. The
+  rules on runs, journal, network, builds, load and environment flags stay the same. Do not treat WSL access as
+  permission to work outside the assigned task/worktree or bypass command permissions.
 - Do not call `update_plan` or `wrap_up`. Do not edit `Current_Plan.md`: the lead owns it. Follow the assigned item to
   its [owning checklist](../Guides/Documentation_Maintenance.md#live-plan-and-task-checklists). Read only the relevant
   section and dependencies. Report against those boxes.
 - The one exception: where your brief asks you to edit `Current_Plan.md` (for example a line under a box saying what was
   built), you edit exactly that and nothing else in the file; you never tick, delete or reword a box.
-- Tests: run only the test files related to what you change, in the foreground, with `timeout 900` in front and
-  `-p no:cacheprovider -q`. When you change a shared owner (DisplayManager, a runtime, a settings owner), grep `tests/`
-  for the changed method and class names and run every file that hits, not only the files you edit. Never the whole
-  suite, never `--isolated`. No background commands and no polling loops; nothing of yours may still be running when you
-  report. New tests use the shared doubles in `tests/_display_manager_doubles.py` instead of hand-built stubs, and the
-  real `SettingsDialog` instead of stub hosts.
+- Tests: run only the test files related to what you change, each run through `run_turn.py` ("Every run takes a turn",
+  below), with `-p no:cacheprovider -q`. When you change a shared owner (DisplayManager, a runtime, a settings owner),
+  grep `tests/` for the changed method and class names and run every file that hits, not only the files you edit. Never
+  the whole suite, never `--isolated`. No polling loops; nothing of yours may still be running when you report. New
+  tests use the shared doubles in `tests/_display_manager_doubles.py` instead of hand-built stubs, and the real
+  `SettingsDialog` instead of stub hosts.
 - Spend lean (operator, 27 Nov: every turn re-reads your whole context, so turns and kept output are the cost):
   - Fewer turns: send independent tool calls together in one message (several Reads, Greps, plain git calls), and
     put a sequence of checks or commands into one script under `.artifacts/scratch/<your task>/` run by path,
@@ -64,14 +63,14 @@ that never started.
   a run shows and where: `tools/window_watch.py <command>`.
 - **Every run takes a turn:** start each test, capture, bake, compile or measuring run with
   `<python> F:/Programming/Apps/ShittyRandomPhotoScreenSaver/tools/run_turn.py -- <python> <script> ...` (in the
-  background, waiting for its completion notice: it may queue). At most four runs go at once on this machine, whoever
-  starts them, each only while memory and processor have room for it, below normal priority, with `%TEMP%` on D:.
-  `--ahead` goes before all who wait without it: only for the work the lead named to you as the one the operator waits
-  for. `--alone` has nothing beside it: for what measures time (a frame's cost, an encoder's speed), and for that part
-  only, because everybody waits meanwhile. While yours queues, go on with what needs no run. Never have two of yours
-  going at once, and keep one run small: `--jobs 1`, one saver or preview process at a time. (23 Dec: five agents' runs
-  held 73 % of the processor while the operator watched the app draw 50 to 77 frames a second; the same night six runs
-  left 0.3 GB of 32 beside a game of 16 GB.)
+  background, waiting for its completion notice: it may queue, and a foreground command ends at ten minutes). At most
+  four runs go at once on this machine, whoever starts them, each only while memory and processor have room for it,
+  below normal priority, with `%TEMP%` on D:. `--ahead` goes before all who wait without it: only for the work the lead
+  named to you as the one the operator waits for. `--alone` has nothing beside it: for what measures time (a frame's
+  cost, an encoder's speed), and for that part only, because everybody waits meanwhile. While yours queues, go on with
+  what needs no run. Never have two of yours going at once, and keep one run small: `--jobs 1`, one saver or preview
+  process at a time. (23 Dec: five agents' runs held 73 % of the processor while the operator watched the app draw 50 to
+  77 frames a second; the same night six runs left 0.3 GB of 32 beside a game of 16 GB.)
 - **Scratch is yours to delete:** what a run wrote goes when its question is answered, not at the end of the task, and
   never lies in a scratchpad on C: (operator, 23 Dec: "fine if it is cleaned when done").
 - **The operator is using this machine** (22 Dec: one agent's 22-worker search held all 24 threads at 100 %). At most 6

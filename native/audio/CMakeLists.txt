@@ -3,7 +3,7 @@
 # with its tests, which run the very same object files.
 # Design: Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md.
 cmake_minimum_required(VERSION 3.26)
-project(srpss_audio_core VERSION 0.5.0 LANGUAGES C CXX)
+project(srpss_audio_core VERSION 0.6.0 LANGUAGES C CXX)
 
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
     message(FATAL_ERROR "The audio core is built for x86-64 only")
@@ -13,6 +13,7 @@ set(SRPSS_AUDIO_LIBRARIES "" CACHE PATH "The folder libraries.py has filled")
 option(SRPSS_AUDIO_MEMORY_CHECKED "Tests only, stopping at the first bad memory access (gcc)" OFF)
 option(SRPSS_AUDIO_NULL_SINK "The null-sink program as well. For the workflow on GitHub's own Linux machines only" OFF)
 option(SRPSS_AUDIO_LISTING "The listing program as well. For the workflow on GitHub's own Windows machines only" OFF)
+option(SRPSS_AUDIO_LISTENER "The test player's own module as well. For the workflow only" OFF)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -62,12 +63,15 @@ add_library(srpss_audio OBJECT
     src/codecs/aac/aac_codec.cpp
     src/codecs/aac/filterbank.cpp
     src/codecs/alac/alac_codec.cpp
+    src/codecs/ape/ape_codec.cpp
+    src/codecs/ape/ape_filter.cpp
     src/codecs/flac/flac_codec.cpp
     src/codecs/mp3/mp3_codec.cpp
     src/codecs/opus/opus_codec.cpp
     src/codecs/pcm/pcm_codec.cpp
     src/codecs/vorbis/vorbis_codec.cpp
     src/codecs/wavpack/wavpack_codec.cpp
+    src/containers/ape_file.cpp
     src/containers/flac_file.cpp
     src/containers/frame_file.cpp
     src/containers/mp4_file.cpp
@@ -80,11 +84,13 @@ add_library(srpss_audio OBJECT
     src/device/device_output.cpp
     src/engine/deck.cpp
     src/engine/engine.cpp
+    src/engine/finish.cpp
     src/engine/memory_output.cpp
     src/engine/mixer.cpp
     src/engine/reel.cpp
     src/engine/render.cpp
     src/io/file_reader.cpp
+    src/sound/limiter.cpp
     src/sound/resampler.cpp
     src/sound/speakers.cpp
     src/track.cpp)
@@ -100,22 +106,36 @@ endif()
 
 if(NOT SRPSS_AUDIO_MEMORY_CHECKED)
     find_package(Python 3.10 REQUIRED COMPONENTS Interpreter Development.SABIModule)
-    # What touches a device is in the module only: the tests have no way to one.
+    # What touches a device is in the modules only: the tests have no way to one.
     set(_devices src/device/pulse.cpp)
     if(WIN32)
         set(_devices src/device/wasapi.cpp)
     endif()
-    Python_add_library(_srpss_audio_core MODULE USE_SABI 3.10 WITH_SOABI src/module.cpp src/python_engine.cpp ${_devices})
-    target_compile_definitions(_srpss_audio_core PRIVATE SRPSS_AUDIO_CORE_VERSION="${PROJECT_VERSION}")
-    target_compile_options(_srpss_audio_core PRIVATE ${_options})
-    target_link_libraries(_srpss_audio_core PRIVATE srpss_audio)
-    if(NOT MSVC)
-        # The symbols of the code compiled in stay inside: the process may hold other copies of the same libraries.
-        target_link_options(_srpss_audio_core PRIVATE -Wl,--exclude-libs,ALL)
-        target_link_libraries(_srpss_audio_core PRIVATE ${CMAKE_DL_LIBS})
-    else()
-        target_link_libraries(_srpss_audio_core PRIVATE advapi32 avrt ole32)
+    function(srpss_module name)
+        Python_add_library(${name} MODULE USE_SABI 3.10 WITH_SOABI src/module.cpp src/python_engine.cpp ${_devices} ${ARGN})
+        target_compile_definitions(${name} PRIVATE
+            SRPSS_AUDIO_MODULE=${name} SRPSS_AUDIO_MODULE_NAME="${name}" SRPSS_AUDIO_CORE_VERSION="${PROJECT_VERSION}")
+        target_compile_options(${name} PRIVATE ${_options})
+        target_link_libraries(${name} PRIVATE srpss_audio)
+        if(NOT MSVC)
+            # The symbols of the code compiled in stay inside: the process may hold other copies of the same libraries.
+            target_link_options(${name} PRIVATE -Wl,--exclude-libs,ALL)
+            target_link_libraries(${name} PRIVATE ${CMAKE_DL_LIBS})
+        else()
+            target_link_libraries(${name} PRIVATE advapi32 avrt ole32)
+        endif()
+    endfunction()
+    srpss_module(_srpss_audio_core)
+endif()
+
+# The module of the test player (tools/smp_player.py): the same core, and in it alone somebody's own press on Play opens a
+# device (src/device/listener.h). The module that everything else loads knows nothing of it.
+if(SRPSS_AUDIO_LISTENER)
+    if(NOT "$ENV{GITHUB_ACTIONS}" STREQUAL "true" OR SRPSS_AUDIO_MEMORY_CHECKED)
+        message(FATAL_ERROR "The test player's module is built by the workflow only")
     endif()
+    srpss_module(_srpss_audio_listener src/device/listener.cpp)
+    target_compile_definitions(_srpss_audio_listener PRIVATE SRPSS_AUDIO_LISTENER)
 endif()
 
 # The tests: they make their own files, play into memory and never ship. Nor do the encoders and the second decoders.
@@ -131,6 +151,30 @@ add_library(alac STATIC ${_alac}/ALACBitUtilities.c ${_alac}/ALACEncoder.cpp ${_
 target_include_directories(alac SYSTEM PUBLIC "${_alac}")
 target_compile_definitions(alac PUBLIC TARGET_RT_LITTLE_ENDIAN=1)
 target_compile_options(alac PRIVATE $<IF:$<C_COMPILER_ID:MSVC>,/w,-w>)
+# Monkey's Audio's own SDK: the files that its own build script names for this processor, without its Windows library.
+set(_ape "${SRPSS_AUDIO_LIBRARIES}/src/ape/Source")
+set(_ape_sources)
+foreach(_name BufferIO CharacterHelper CircleBuffer CPUFeatures CRC GlobalFunctions MemoryIO Semaphore Thread WholeFileIO)
+    list(APPEND _ape_sources "${_ape}/Shared/${_name}.cpp")
+endforeach()
+list(APPEND _ape_sources "${_ape}/Shared/$<IF:$<BOOL:${WIN32}>,WinFileIO,StdLibFileIO>.cpp")
+foreach(_name APECompress APECompressCore APECompressCreate APEDecompress APEDecompressCore APEHeader APEInfo APELink APETag
+        BitArray FloatTransform Interim MACLib MACProgressHelper MD5 NewPredictor NNFilter NNFilterAVX2 NNFilterAVX512
+        NNFilterGeneric NNFilterSSE2 NNFilterSSE4.1 Prepare UnBitArray UnBitArrayBase WAVInputSource
+        Old/AntiPredictorExtraHighOld Old/AntiPredictorFastOld Old/AntiPredictorHighOld Old/AntiPredictorNormalOld
+        Old/AntiPredictorOld Old/APEDecompressCoreOld Old/APEDecompressOld Old/NewPredictorOld Old/UnBitArrayOld Old/UnMACOld)
+    list(APPEND _ape_sources "${_ape}/MACLib/${_name}.cpp")
+endforeach()
+add_library(ape STATIC ${_ape_sources})
+target_include_directories(ape SYSTEM PUBLIC "${_ape}/MACLib" "${_ape}/Shared")
+target_compile_definitions(ape PUBLIC $<IF:$<BOOL:${WIN32}>,PLATFORM_WINDOWS,PLATFORM_LINUX>)
+target_compile_options(ape PRIVATE $<IF:$<CXX_COMPILER_ID:MSVC>,/w,-w>)
+if(NOT MSVC)
+    set_source_files_properties("${_ape}/MACLib/NNFilterAVX512.cpp" PROPERTIES COMPILE_OPTIONS "-mavx512dq;-mavx512bw")
+    set_source_files_properties("${_ape}/MACLib/NNFilterAVX2.cpp" PROPERTIES COMPILE_OPTIONS "-mavx2")
+    set_source_files_properties("${_ape}/MACLib/NNFilterSSE4.1.cpp" PROPERTIES COMPILE_OPTIONS "-msse4.1")
+    target_link_libraries(ape PUBLIC Threads::Threads)
+endif()
 srpss_library(mpg123 mpg123 libmpg123)
 if(WIN32)
     target_link_libraries(mpg123 INTERFACE shlwapi)
@@ -139,14 +183,19 @@ srpss_library(vorbisenc vorbisenc)
 srpss_library(vorbisfile vorbisfile)
 
 add_executable(srpss_audio_tests
+    src/device/listener.cpp # with no device behind it but pretended ones
     tests/aac_test.cpp
     tests/alac_test.cpp
+    tests/ape_pack.cpp
+    tests/ape_sdk.cpp
+    tests/ape_test.cpp
     tests/device_test.cpp
     tests/engine_test.cpp
     tests/file_test.cpp
     tests/flac_test.cpp
     tests/harness.cpp
     tests/join_test.cpp
+    tests/limiter_test.cpp
     tests/listing/guard_test.cpp
     tests/loudness_test.cpp
     tests/main.cpp
@@ -160,7 +209,7 @@ add_executable(srpss_audio_tests
     tests/vorbis_test.cpp
     tests/wavpack_test.cpp)
 target_compile_options(srpss_audio_tests PRIVATE ${_options})
-target_link_libraries(srpss_audio_tests PRIVATE srpss_audio alac lame mpg123 vorbisenc vorbisfile vorbis)
+target_link_libraries(srpss_audio_tests PRIVATE srpss_audio alac ape lame mpg123 vorbisenc vorbisfile vorbis)
 # A recorded sound of the program's own, next to all the computed ones.
 target_compile_definitions(srpss_audio_tests PRIVATE
     SRPSS_AUDIO_RECORDED="${CMAKE_CURRENT_SOURCE_DIR}/../../resources/jedimodeyall.mp3")

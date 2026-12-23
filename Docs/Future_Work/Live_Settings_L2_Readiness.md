@@ -119,7 +119,7 @@ owner, observer, timer or native implementation is introduced. A named owner ref
 geometry alone is not a rebuild justification.
 
 The real Arrange Apply regression rebuilt before this change. The final focused geometry/classifier/live-edit/manager
-batch passed 121 tests. Terra reviewed the completed slice and its two reproduced corrections (CUSTOM reset font
+batch passed 121 tests. The auditor reviewed the completed slice and its two reproduced corrections (CUSTOM reset font
 and unavailable Visualizer re-admission) with no remaining must-fix finding. Hidden regression coverage is in
 `tests/test_settings_live_arrange_geometry.py`. Physical topology/hotplug,
 real display transfer pixels and native focus remain distinct acceptance gates in Current_Plan.
