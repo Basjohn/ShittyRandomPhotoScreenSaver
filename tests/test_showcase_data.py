@@ -140,6 +140,86 @@ def test_the_forgotten_games_card_draws_games_with_a_cover_that_anyone_may_see(a
     assert not state.rotations
 
 
+def _cover(steam: Path, appid: int) -> None:
+    from core.steam.assets import steam_app_artwork_url
+
+    name = hashlib.sha256(steam_app_artwork_url(appid, "portrait").encode()).hexdigest()[:24]
+    _write(steam / f"assets/{name}.jpg", b"picture")
+
+
+def _steam(root: Path) -> Path:
+    return next((root / "SRPSS/steam/cache").glob("profile_*"))
+
+
+def test_every_slide_tells_of_another_game_one_may_show(appdata, tmp_path):
+    steam = _steam(appdata)
+    games = {10: "Known", 11: "Little", 12: "Half", 20: "Bare", 30: "Adult", 40: "Locked"}
+    _write(steam / "achievement_pulse_owned_games.json", {"fetched_at": NOW - DAY, "payload": {"response": {"games": [
+        {"appid": app, "name": name, "playtime_forever": 90, **({"content_descriptorids": [3]} if name == "Adult" else {})}
+        for app, name in games.items()]}}})
+    for name in ("recent_games", "history"):
+        _write(steam / f"achievement_pulse_{name}.json", {"fetched_at": NOW - DAY, "payload": {}})
+    for number, (app, unlocked) in enumerate({10: 1, 11: 2, 12: 5, 20: 9, 30: 9, 40: 0}.items()):
+        _write(steam / f"achievement_pulse_achievements_{app}.json", {"fetched_at": NOW - DAY, "payload": {"playerstats": {
+            "achievements": [{"apiname": f"a{row}", "achieved": int(row < unlocked), "unlocktime": int(NOW - (50 - number) * DAY)}
+                             for row in range(10)]}}})
+        if app != 20:
+            _cover(steam, app)
+    _write(steam / "achievement_pulse_schema_10.json", {"fetched_at": NOW, "payload": {}})
+    target, _report = _built(appdata, tmp_path)
+
+    dealt = showcase_data.achievement_games(target, 3)
+
+    shown = [next(record["payload"]["response"]["games"] for path, record in files.items() if path.endswith("recent_games.json"))
+             for files, _own in dealt]
+    assert [rows[0]["name"] for rows in shown] == ["Known", "Half", "Little"]                 # names known first, then the fullest
+    assert [[row["name"] for row in rows[1:]] for rows in shown] == [[], ["Little"], ["Known"]]    # the one played before it
+    assert all(own["selection_mode"] == "most_recent" for _files, own in dealt)
+    assert [own.get("show_latest", True) for _files, own in dealt] == [True, False, False]
+    assert all((target / "SRPSS" / path).is_file() for files, _own in dealt for path in files)
+
+
+def test_the_forgotten_games_card_draws_another_game_for_every_slide(appdata, tmp_path):
+    steam = _steam(appdata)
+    apps = range(100, 112)
+    for source, games in (("owned_games", apps), ("recent_games", ())):
+        _write(steam / f"achievement_pulse_{source}.json", {
+            "schema_version": 1, "source_id": "owned_games", "fetched_at": NOW - DAY, "payload": {"response": {"games": [
+                {"appid": app, "name": f"Game {app}", "playtime_forever": 120, "rtime_last_played": int(NOW - 900 * DAY)}
+                for app in games]}}})
+    _write(steam / "profile_state.json", {"schema_version": 1, "cooldowns": {}, "rotations": {}})
+    for app in apps:
+        _cover(steam, app)
+    target, _report = _built(appdata, tmp_path)
+    before = (_steam(target) / "profile_state.json").read_bytes()
+
+    dealt = showcase_data.forgotten_games(target, {}, [set(), {100, 101}, set(), set()])
+
+    drawn = [record["rotations"]["abandonment_issues"]["appid"] for _path, record in dealt]
+    assert len(set(drawn)) == 4 and drawn[1] not in (100, 101)
+    assert (_steam(target) / "profile_state.json").read_bytes() == before
+
+
+def test_every_slide_shows_other_friends_and_those_who_are_there_first(appdata, tmp_path):
+    steam = _steam(appdata)
+    people = {"Ada": 0, "Bo": 4, "Cy": 0, "Di": 3, "Ed": 0, "Flo": 1, "Gus": 0, "Hal": 0}
+    _write(steam / showcase_data.FRIENDS, {"fetched_at": NOW - DAY, "payload": {"players": [
+        {"display_name": name, "persona_state": state} for name, state in people.items()]}})
+    target, _report = _built(appdata, tmp_path)
+
+    dealt = showcase_data.friends_on_slides(target, [4, 4, 6])
+
+    slides = [[(row["display_name"], row["persona_state"]) for row in record["payload"]["players"]] for _path, record in dealt]
+    assert [len(rows) for rows in slides] == [4, 4, 6]
+    for rows in slides:
+        states = [state for _name, state in rows]
+        assert states[0] and set(states) == {0, 1} and states == sorted(states, reverse=True)
+    here, gone = ([{name for name, state in rows if state == want} for rows in slides] for want in (1, 0))
+    assert here[0] == {"Bo", "Di", "Flo"} and [len(row) for row in here[1:]] == [2, 2] and here[1] != here[2]
+    assert not gone[0] & gone[1] and gone[1] != gone[2]
+    assert all((target / "SRPSS" / path).is_file() for path, _record in dealt)
+
+
 def test_every_slide_has_a_box_of_mail_and_followed_games_of_its_own(appdata, tmp_path):
     from core.steam.assets import steam_app_artwork_url
 

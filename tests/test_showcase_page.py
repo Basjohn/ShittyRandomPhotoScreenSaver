@@ -42,6 +42,9 @@ class Core:
     def usable(self, slide):
         return slide.wallpaper != "wall1.png"
 
+    def wallpapers(self, paths):
+        return [showcase_page.Drawn(path, QImage(), path) for path in paths]
+
     def modes(self):
         return [("bubble", "Bubble"), ("sphere", "Sphere")]
 
@@ -261,6 +264,53 @@ def test_a_refused_wallpaper_leaves_and_is_not_asked_for_again(opened):
     assert json.loads(page._memory.read_text(encoding="utf-8"))["refused"] == ["wall0.png"]
 
 
+def test_a_refused_wallpaper_is_allowed_again_by_its_picture(opened, qtbot):
+    page = opened()
+    assert not page.allow_btn.isEnabled()
+    for _twice in range(2):
+        page.slides.setCurrentRow(0)
+        page.never_again()
+    assert page.refused == ["wall0.png", "wall1.png"] and page.allow_btn.isEnabled()
+    page.show_refused()
+    qtbot.waitUntil(lambda: page.others.count() == 2 and not page._busy(), timeout=10_000)
+    left = page.slides.slides()
+    page.others.itemClicked.emit(page.others.item(0))          # the last refused comes first
+    assert page.refused == ["wall0.png"] and page.others.count() == 1 and page.slides.slides() == left
+    assert json.loads(page._memory.read_text(encoding="utf-8"))["refused"] == ["wall0.png"]
+
+
+def test_the_pictures_fill_their_row_and_the_log_is_there_only_when_it_says_something(opened, qtbot):
+    page = opened()
+    page.maker.log.clear()
+    assert page.maker.log.isHidden()
+    page.maker.say("one line")
+    low = page.maker.log.height()
+    for number in range(30):
+        page.maker.say(f"line {number}")
+    assert not page.maker.log.isHidden() and low < page.maker.log.height() < 12 * low
+    for width in (1500, 1720, 2100):
+        page.resize(width, 1000)
+        qtbot.wait(20)
+        tiles = page.slides
+        first = tiles.visualItemRect(tiles.item(0))
+        beside = sum(tiles.visualItemRect(tiles.item(row)).top() == first.top() for row in range(tiles.count()))
+        assert beside >= 2 and tiles.viewport().width() - beside * first.width() < 0.02 * tiles.viewport().width() + beside
+
+
+def test_the_line_about_borders_stands_on_the_borders_page_only(qtbot, monkeypatch):
+    monkeypatch.syspath_prepend(str(showcase_page.ROOT / "tools"))
+    from tools import srpss_border_studio
+
+    window = srpss_border_studio.MainWindow()
+    keep_off_screen(window)
+    qtbot.addWidget(window)
+    shown = []
+    for number in range(window.pages.count()):
+        window.pages.setCurrentIndex(number)
+        shown.append(not window.statusBar().isHidden())
+    assert shown == [True, False, False]
+
+
 def test_the_show_is_made_of_the_kept_slides_in_their_order(opened, qtbot, tmp_path, monkeypatch):
     page = opened()
     page.slides.toggle(page.slides.item(1))
@@ -306,6 +356,8 @@ def test_every_new_preset_is_made_but_those_that_are_unticked(qtbot, monkeypatch
     qtbot.waitUntil(lambda: page.presets.count() == 3 and not page._busy(), timeout=10_000)
     page.presets.toggle(page.presets.item(1))
     page.recording.setCurrentIndex(1)
+    assert "--seconds" not in page.command() and not page.seconds.isEnabled()      # each at its strongest
+    page.strongest.setChecked(False)
     page.seconds.setValue(33.0)
     command = page.command()
     assert command[command.index("--only") + 1:] == ["bubble/one", "sphere/three"]

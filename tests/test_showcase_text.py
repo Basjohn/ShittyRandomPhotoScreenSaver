@@ -6,6 +6,7 @@ from __future__ import annotations
 import io
 import json
 import time
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -35,6 +36,20 @@ def test_a_line_that_does_not_belong_on_a_public_page_is_dropped(title):
     "Skilled players finish the hardest level | Example Games"])
 def test_a_headline_about_games_stays_even_when_its_name_sounds_grim(title):
     assert not showcase_text.unfit(title, "https://example.games/story/1", ("Example Games",))
+
+
+@pytest.mark.parametrize("title", [
+    "Win hardware, collectibles, and more in the charity drive", "All the keyboard deals worth a look", "Poll: who is your hero?",
+    "Get two games free with this bundle", "Holiday gift guide for tinkerers", "Vote for the game of the year"])
+def test_an_advert_is_a_lesser_headline_though_it_may_stand_there(title):
+    assert showcase_text.lesser(title) and not showcase_text.unfit(title, "https://example.games/story/1", ("Example Games",))
+
+
+@pytest.mark.parametrize("title", [
+    "Hinxy could win the championship this year", "Studio strikes a deal with its writers over credits",
+    "A free-to-play shooter gets its first raid", "Inside the winter update", "How a small team rebuilt its engine"])
+def test_a_story_that_only_sounds_like_one_is_no_lesser_headline(title):
+    assert not showcase_text.lesser(title)
 
 
 # -- a stock of the test's own -----------------------------------------------------------------------------------------
@@ -139,6 +154,21 @@ def test_a_card_reads_its_share_as_the_app_would(cache, tmp_path):
     assert {picture.name for picture in share.pictures} >= {name for spec in specs
                                                             for _item, name in store.read(spec.cache_key).artwork_files_by_item}
     assert (shared / f"cache/reddit/reddit__{share.cards['reddit']['subreddit']}_posts.json").is_file()
+
+
+def test_an_advert_stands_on_a_slide_only_where_the_card_would_be_empty(cache):
+    stock = showcase_text.Stock([cache], {})
+    for pool in stock.pools:
+        pool.rows, pool.lesser = pool.rows[4:], [{**row, "title": "Win a prize"} for row in pool.rows[:4]]
+    advert, story = {"title": "Win a prize"}, {"title": "A story"}
+    fresh = replace(stock.pools[0], rows=[advert, story], lesser=[])
+    assert (fresh.rows, fresh.lesser) == ([story], [advert])
+    place = {_card("gaming"): (FULL, "list")}
+    dealer = showcase_text.Dealer(stock, now=NOW)
+    assert "Win a prize" not in _titles(dealer.deal(place))
+    for pool in stock.pools:
+        pool.rows = []
+    assert _titles(dealer.deal(place)) and set(_titles(dealer.deal(place))) <= {"Win a prize"}
 
 
 def test_a_place_for_a_left_out_feed_shows_a_publisher_of_another_subject(cache):

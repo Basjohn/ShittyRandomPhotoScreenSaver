@@ -58,8 +58,10 @@ TAIL_S = 6.0
 #: Cards that can stand in for one without data, in this order.
 STAND_INS = ("feeds_news_gaming", "feeds_news_tech", "feeds_news_anime", *showcase_text.CUSTOM_CARDS, "feeds_news_world",
              "feeds_news_us", "feeds_news_politics")
+ACHIEVEMENTS, OSD = "achievement_pulse", "system_audio_osd"
+CLOCKS = ("clock", "clock2", "clock3")
 #: Cards one sees the wallpaper through, and how much each still disturbs what lies under it.
-SEE_THROUGH = {"clock": 0.7, "clock2": 0.7, "clock3": 0.7}
+SEE_THROUGH = dict.fromkeys(CLOCKS, 0.7)
 #: Display-wide, a preset that draws a whole scene is worth this much more than one that draws a card.
 SCENE_BONUS = 0.45
 #: What a mode costs in a proposal: plain bars only where no other mode matches the colours.
@@ -68,6 +70,8 @@ MODE_COST = {"spectrum": 0.35}
 CHANCE = 0.4
 #: An arrangement the subject's boxes refuse, and one over a wallpaper nobody has drawn boxes for (its room is a guess).
 REFUSED, UNSEEN = 9.0, 0.45
+#: An arrangement of more cards than this is hard to read when the finished picture is as wide as a release page.
+READABLE_CARDS = 10
 #: How much a song's cover prefers a picture without one strong subject.
 COVER_CALM = 180.0
 #: GitHub's limit for a picture in a release text or a README.
@@ -231,13 +235,21 @@ def _read_themes(folders: Iterable[Path]) -> dict[str, Theme]:
 
 # -- arrangements ------------------------------------------------------------------------------------------------------
 
+def _shows(library: Library, sections: Mapping[str, Any], card: str) -> bool:
+    """Whether a layout's ``card`` is on: its own switch and its family's."""
+    from core.settings.capability_activation import is_widget_family_effective
+    from core.settings.widget_family_catalog import get_family_id_for_widget
+
+    section, family = sections.get(card), get_family_id_for_widget(card)
+    return (isinstance(section, Mapping) and bool(section.get("enabled"))
+            and family is not None and is_widget_family_effective(library.widgets, family))
+
+
 def arrange(library: Library, slot: str, mode: str, *, mirror: bool, have: set[str]) -> Arrangement:
     """Layout ``slot`` for ``mode``: cards that have nothing to show give their place to one that has, or leave it.
 
     ``have`` is ``showcase_text.Stock.cards``: which cards can be filled."""
-    from core.settings.capability_activation import is_widget_family_effective
     from core.settings.visualizer_mode_registry import get_visualizer_layout_profile
-    from core.settings.widget_family_catalog import get_family_id_for_widget
     from rendering.quick.custom_layout_hydration import clock_geometry_variant
 
     if slot not in library.slots:
@@ -247,13 +259,12 @@ def arrange(library: Library, slot: str, mode: str, *, mirror: bool, have: set[s
     places = payload["custom_layout"]["displays"][library.display_key(slot)]
 
     def shows(card: str) -> bool:
-        section = cards.get(card)
-        family = get_family_id_for_widget(card)
-        return (isinstance(section, dict) and bool(section.get("enabled"))
-                and family is not None and is_widget_family_effective(library.widgets, family))
+        return _shows(library, cards, card)
 
-    if "system_audio_osd" in cards:                          # it would only flash up when a volume changes
-        cards["system_audio_osd"]["enabled"] = False
+    if OSD in cards:                                         # it would only flash up when a volume changes
+        cards[OSD]["enabled"] = False
+    for clock in CLOCKS:                                     # where the operator lives is nobody's business
+        cards.setdefault(clock, {})["show_timezone"] = False
     subreddits = [card for card in showcase_text.REDDIT_CARDS if card in have]      # as many Reddit cards as there are subjects
     needs_data = [card for card in list(cards) if shows(card) and card.startswith("feeds_") and card not in have]
     needs_data += [card for card in showcase_text.REDDIT_CARDS if shows(card)][len(subreddits):]
@@ -353,6 +364,9 @@ class Judge:
             [[agreement(theme.colours, preset.colours) for preset in self.presets] for theme in self.themes])
         self._by_theme -= pair["taste"] * np.array(
             [showcase_match.taste_cost(theme.card_light, library.starred) for theme in self.themes])
+        # Display-wide, all one sees of the theme is the toast, and its edge is the brightest line of it.
+        edges = [showcase_match.colours_of(np.full((1, 1, 3), theme.border[:3], dtype=np.uint8)) for theme in self.themes]
+        self._edges = pair["wide_edge"] * np.array([[agreement(edge, preset.colours) for preset in self.presets] for edge in edges])
         self._rooms: dict[tuple[str, bool], Any] = {}
 
     def redraw(self) -> None:
@@ -397,7 +411,7 @@ class Judge:
         liked = np.array([(SCENE_BONUS * preset.scene if layout == WIDE else 0.10 * (preset.mode == saved))
                           - MODE_COST.get(preset.mode, 0.0) for preset in self.presets])
         return ((self._by_preset + liked)[:, None, :] + self._by_theme[:, :, None] + self._together[None, :, :]
-                + self.room(layout, mirror)[:, None, None])
+                + self.room(layout, mirror)[:, None, None] + (self._edges[None, :, :] if layout == WIDE else 0.0))
 
     def place(self, slide: Slide) -> tuple[int | None, int | None, int | None]:
         def at(rows, same) -> int | None:
@@ -715,7 +729,16 @@ def deal_texts(library: Library, slides: Sequence[Slide], folder: Path, stock: s
     wish = sum(showcase_text.fitting_rows(card, rect, view) + 1 for slide in cards
                for card, (rect, view) in views(laid(slide, stock.cards())).items() if card.startswith("feeds_"))
     dealer = showcase_text.Dealer(stock, demand=wish, now=now, seed=seed)
-    followed = showcase_data.followed_news(data, len(cards), now, lambda title: not showcase_text.unfit(title))
+    followed = showcase_data.followed_news(data, len(cards), now, lambda title: not showcase_text.unfit(title)
+                                           and not showcase_text.lesser(title))
+    friends = showcase_data.friends_on_slides(data, [showcase_text.friends_shown(dict(laid(slide, stock.cards()).rects).get(
+        "friend_pulse", (0, 0, 0, 0))) for slide in cards])
+    games = showcase_data.achievement_games(data, len(cards))
+    # Only slides that show the achievement card use up a game.
+    showing = [slide for slide in cards if any(card == ACHIEVEMENTS for card, _rect in laid(slide, stock.cards()).rects)]
+    forgotten = showcase_data.forgotten_games(data, library.widgets, [
+        {int(row["appid"]) for path, record in games[showing.index(slide)][0].items() if path.endswith("recent_games.json")
+         for row in record["payload"]["response"]["games"]} if games and slide in showing else set() for slide in cards])
     artwork = data / showcase_data.SHARED / "cache/feeds/artwork"
     result: list[Any] = [None] * len(slides)
 
@@ -738,8 +761,13 @@ def deal_texts(library: Library, slides: Sequence[Slide], folder: Path, stock: s
             library.notify(f"slide {number + 1}: {note}")
         part = cards.index(slide)
         share.files["cache/gmail_cache.json"] = showcase_data.invented_mail(now, part)
-        if followed:
-            share.files[followed[part][0]] = followed[part][1]
+        for path, record in (dealt[part] for dealt in (followed, friends, forgotten) if dealt):
+            share.files[path] = record
+        if games and slide in showing:
+            files, own_settings = games[showing.index(slide)]
+            share.files.update(files)
+            share.cards[ACHIEVEMENTS] = own_settings
+            arrangement.payload["widgets"][ACHIEVEMENTS].update(own_settings)
         own = folder / f"{number:02d}"
         for relative, record in share.files.items():
             (own / relative).parent.mkdir(parents=True, exist_ok=True)
@@ -950,10 +978,34 @@ def new_presets(library: Library, tag: str | None = None) -> list[Preset]:
 
 # -- command line ------------------------------------------------------------------------------------------------------
 
+def fullness(library: Library, slot: str) -> int:
+    """How many cards a saved layout shows."""
+    sections = library.slots[slot]["widgets"]
+    return sum(card != OSD and _shows(library, sections, card)
+               for card in library.slots[slot]["custom_layout"]["displays"][library.display_key(slot)])
+
+
 def default_layouts(library: Library, count: int, rng: random.Random) -> list[str]:
-    """``count`` places in a show: every fourth is display-wide, the rest go round the saved layouts."""
+    """``count`` places in a show: every fourth is display-wide, the rest go round the saved layouts. Those that still
+    read when the picture is a page's width come first, and of two that are alike one; none opens with the fullest."""
     slots = sorted(library.slots)
     rng.shuffle(slots)
+
+    def places(slot: str) -> dict:
+        return {card: _rect(next(iter(variants.values()))) for card, variants in _plain(
+            library.slots[slot]["custom_layout"]["displays"][library.display_key(slot)]).items() if variants}
+
+    def alike(first: dict, second: dict) -> bool:
+        return first.keys() == second.keys() and all(
+            abs(a - b) < 0.02 for card in first for a, b in zip(first[card], second[card]))
+
+    held = {slot: places(slot) for slot in slots}
+    twins = {slot for number, slot in enumerate(slots) if any(alike(held[slot], held[other]) for other in slots[:number])}
+    cards = {slot: fullness(library, slot) for slot in slots}
+    slots.sort(key=lambda slot: (cards[slot] > READABLE_CARDS) + (slot in twins))
+    first = next((slot for slot in slots if cards[slot] < max(cards.values())), None)
+    if first is not None:
+        slots.insert(0, slots.pop(slots.index(first)))
     return [WIDE if number % 4 == 3 else slots[(number - number // 4) % len(slots)] for number in range(count)]
 
 

@@ -79,6 +79,27 @@ def test_a_picture_with_black_bars_of_its_own_does_not_fill_a_display(tmp_path):
     assert again.known(tmp_path / "night.png").shape_ok and not again.known(tmp_path / "boxed.png").shape_ok
 
 
+def test_a_damaged_picture_is_told_once_and_one_that_is_locked_is_tried_again(tmp_path, monkeypatch):
+    Image.fromarray(_figure(0.2, 0.2)).resize((1920, 1080)).save(tmp_path / "good.png")
+    (tmp_path / "damaged.jpg").write_bytes(b"no picture")
+    (tmp_path / "locked.png").write_bytes((tmp_path / "good.png").read_bytes())
+    read, asked = match.read_wallpaper, []
+
+    def reading(path):
+        asked.append(Path(path).name)
+        if len(asked) <= 3 and Path(path).name == "locked.png":
+            raise PermissionError(13, "in use")
+        return read(path)
+    monkeypatch.setattr(match, "read_wallpaper", reading)
+
+    def look():
+        facts, unreadable = match.wallpaper_facts(sorted(tmp_path.glob("*.*g")), match.FactsStore(tmp_path / "facts.json"))
+        return {Path(row.path).name for row in facts}, [Path(name).name for name in unreadable]
+    assert look() == ({"good.png"}, ["damaged.jpg", "locked.png"])
+    assert look() == ({"good.png", "locked.png"}, [])
+    assert sorted(asked) == ["damaged.jpg", "good.png", "locked.png", "locked.png"]
+
+
 def test_the_operators_starred_themes_decide_how_light_a_card_may_be():
     assert match.taste_cost(0.9, [0.28, 0.31]) > match.taste_cost(0.3, [0.28, 0.31]) == 0.0
     assert match.taste_cost(0.9, []) == 0.0
@@ -410,6 +431,48 @@ def test_of_presets_in_the_same_colours_display_wide_takes_the_one_that_draws_a_
     for seed in range(12):
         slide = core.propose(library, [core.WIDE], have=set(), history=[], seed=seed)[0]
         assert library.presets[slide.mode, slide.preset].scene
+
+
+def test_display_wide_the_toasts_edge_goes_with_the_picture_though_two_themes_are_alike_otherwise(library):
+    amber = library.themes["t-orange"]
+    library.themes = {"salmon": replace(amber, theme_id="salmon", border=(*BLUE, 255)), "amber": replace(amber, theme_id="amber")}
+    (slide,) = core.propose(library, [core.WIDE], have=set(), history=[])
+    assert (slide.mode, slide.theme) == ("bubble", "amber")
+
+
+def _full(cards: int, shift: float = 0.0) -> dict:
+    layout = _layout(0.02)
+    names = ["weather", "media", "reddit", "gmail", "system_stats", "feeds_custom_1", "feeds_news_gaming", "feeds_news_tech",
+             "achievement_pulse", "friend_pulse", "steam_progress", "games_you_follow"][:cards]
+    for number, name in enumerate(names):
+        layout["widgets"][name] = {"enabled": True}
+        layout["custom_layout"]["displays"]["screen"][name] = {
+            "card": {"rect": {"x": 0.5 + shift, "y": number / 20, "width": 0.2, "height": 0.04}}}
+    layout["widgets"]["clock2"] = {"enabled": False}
+    layout["custom_layout"]["displays"]["screen"]["clock2"] = {"card": {"rect": {"x": 0, "y": 0, "width": 0.1, "height": 0.1}}}
+    return layout
+
+
+def test_a_show_opens_with_an_arrangement_that_reads_and_not_with_the_fullest(library, monkeypatch):
+    import random
+
+    from core.settings import capability_activation
+
+    monkeypatch.setattr(capability_activation, "is_widget_family_effective", lambda _widgets, _family: True)
+    library.slots = {"1": _full(12), "2": _full(4), "3": _full(5), "4": _full(5), "5": _full(3, 0.1)}
+    for seed in range(12):
+        order = [slot for slot in core.default_layouts(library, 6, random.Random(seed)) if slot != core.WIDE]
+        assert set(order[:3]) in ({"2", "5", "3"}, {"2", "5", "4"})             # 3 and 4 are alike: one of them waits
+        assert "1" in order[3:]
+    library.slots = {"1": _full(11), "2": _full(10)}                            # none of them reads: still not the fullest
+    assert {core.default_layouts(library, 2, random.Random(seed))[0] for seed in range(12)} == {"2"}
+
+
+def test_the_time_zone_is_never_shown(library):
+    library.slots["1"]["widgets"]["clock"] = {"enabled": True, "show_timezone": True}
+    cards = core.arrange(library, "1", "bubble", mirror=False, have=set()).payload["widgets"]
+    assert [cards[clock]["show_timezone"] for clock in core.CLOCKS] == [False] * 3
+    assert library.slots["1"]["widgets"]["clock"]["show_timezone"]              # the operator's own stays as it is
 
 
 def test_one_part_is_swapped_and_the_rest_stays_as_it_was(library):

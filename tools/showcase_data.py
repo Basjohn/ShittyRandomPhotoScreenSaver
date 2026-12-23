@@ -16,6 +16,7 @@ The source is only read. In the copies:
   pressed together where a feed is slow. A feed's stories that have a picture on disk take the newest places, because a
   card shows only its first few. "Last played" dates of Steam games stay as they are;
 - the card about forgotten games draws only games whose cover is on disk and that are not marked adults only;
+- a friend whom Steam calls away or asleep at the machine counts as what they are to it too: online;
 - mail is made up (``tools/showcase_authored.json``): nobody's mail is opened, not even to be replaced.
 
 Which of it stands on which slide is ``tools/showcase_text.py``'s part.
@@ -31,7 +32,7 @@ import time
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Iterable, Mapping
+from typing import Any, Iterable, Mapping, Sequence
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -65,6 +66,8 @@ ADULTS_ONLY = {3, 4}
 MAIL_AGES_MIN = (6, 23, 48, 95, 160, 230, 340, 505, 720, 1010)
 MAIL_UNREAD = 6
 FOLLOWED_NEWS = "games_you_follow_news.json"
+#: Steam's states for someone who is online and has not touched the machine for a while: away, snooze.
+IDLE = (3, 4)
 #: The app shows at most this many stories of followed games.
 MOST_FOLLOWED = 8
 
@@ -158,6 +161,9 @@ def fresh_steam(record: dict, now: float) -> dict:
     """A Steam record just fetched; the news of followed games ends today. When a game was last played is kept."""
     _touch_fetch_times(record, now - 90.0)
     payload = record.get("payload")
+    for player in (payload.get("players") or ()) if isinstance(payload, dict) else ():
+        if isinstance(player, dict) and player.get("persona_state") in IDLE:
+            player["persona_state"] = 1
     stories = payload.get("per_game_stories") if isinstance(payload, dict) else None
     if isinstance(stories, dict):
         rows = [row for group in (*stories.values(), payload.get("stories") or []) for row in group or ()
@@ -219,6 +225,131 @@ def followed_news(data_root: Path, parts: int, now: float, fit=lambda _title: Tr
                 own, spaced_ages((now - row["published_at"] for row in own), 2.5 * 3600, 9 * DAY_S))]
             dealt.append(((folder / FOLLOWED_NEWS).relative_to(shared).as_posix(),
                           {**record, "payload": {**record["payload"], "stories": own}}))
+        return dealt
+    return []
+
+
+def _steam_folders(data_root: Path) -> list[Path]:
+    return sorted((Path(data_root) / SHARED / "steam/cache").glob("profile_*"))
+
+
+def _payload(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))["payload"]
+
+
+def achievement_games(data_root: Path, parts: int) -> list[tuple[dict[str, dict], dict]]:
+    """Another game of the operator's for the achievement card of each of ``parts`` slides: (its files, its settings).
+
+    Only games with a cover in the copy that are not marked adults only and hold an unlocked achievement: first the one
+    whose achievements' names are known, then those most is unlocked of. The game "previously" played is the one before
+    it by date, as the card finds it. Where the names are not known (Steam gives them only while the card shows that
+    game) the card's list of them stays away. Empty without any."""
+    from core.steam.assets import find_cached_steam_app_artwork
+
+    for folder in _steam_folders(data_root):
+        try:
+            owned = {int(game["appid"]): game for game in _payload(folder / "achievement_pulse_owned_games.json")["response"]["games"]}
+            recent = json.loads((folder / "achievement_pulse_recent_games.json").read_text(encoding="utf-8"))
+            history = json.loads((folder / "achievement_pulse_history.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        found = []
+        for path in folder.glob("achievement_pulse_achievements_*.json"):
+            try:
+                appid = int(path.stem.rsplit("_", 1)[1])
+                held = _payload(path)
+                rows = (held.get("playerstats") or held).get("achievements") or []
+            except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                continue
+            when = [int(row.get("unlocktime") or 0) for row in rows if row.get("achieved")]
+            game = owned.get(appid) or {}
+            if when and max(when) and game.get("name") and not ADULTS_ONLY & set(game.get("content_descriptorids") or ()) and any(
+                    find_cached_steam_app_artwork(cache_dir=folder / "assets", appid=appid, artwork_shape=shape)
+                    for shape in ("portrait", "wide")):
+                named = (folder / f"achievement_pulse_schema_{appid}.json").is_file()
+                found.append({"appid": appid, "name": game["name"], "named": named, "part": len(when) / len(rows),
+                              "last": max(when), "playtime": int(game.get("playtime_forever") or 0)})
+        if not found:
+            continue
+        order = sorted(found, key=lambda game: (not game["named"], -game["part"]))
+        dealt = []
+        for part in range(parts):
+            game = order[part % len(order)]
+            before = max((other for other in found if other["last"] < game["last"]), key=lambda other: other["last"], default=None)
+            shown = [game, *([before] if before else [])]
+            rows = [{"appid": row["appid"], "name": row["name"], "playtime_forever": row["playtime"]} for row in shown]
+            at = folder.relative_to(Path(data_root) / SHARED).as_posix()
+            files = {
+                f"{at}/achievement_pulse_recent_games.json":
+                    {**recent, "payload": {"response": {"total_count": len(rows), "games": rows}}},
+                f"{at}/achievement_pulse_history.json": {**history, "payload": {**history["payload"], "games": [
+                    {**row, "last_seen_at": int(history["fetched_at"]), "latest_unlock_time": other["last"]}
+                    for row, other in zip(rows, shown)]}}}
+            dealt.append((files, {"selection_mode": "most_recent",
+                                  **({} if game["named"] else {"show_latest": False, "show_latest_achievement_artwork": False})}))
+        return dealt
+    return []
+
+
+def forgotten_games(data_root: Path, widgets: Mapping[str, Any], taken: list[set[int]]) -> list[tuple[str, dict]]:
+    """The forgotten-games card's own draw, once for each slide, so that every slide tells of another game: (path under
+    the shared folder, the profile state after that draw). ``taken``: per slide the games its other card shows.
+    ``widgets``: the settings the card draws with. The copy's own state is left as it was. Empty without any."""
+    from core.steam.abandonment_cache import load_abandonment_cache_snapshot
+    from rendering.quick.widgets.abandonment_issues import AbandonmentIssuesPresentationConfig
+
+    selection = AbandonmentIssuesPresentationConfig.from_widgets_mapping(widgets).runtime_config.selection
+    for folder in _steam_folders(data_root):
+        state = folder / "profile_state.json"
+        if not state.is_file():
+            continue
+        before, dealt = state.read_bytes(), []
+        try:
+            for games in taken:
+                for _again in range(4):
+                    drawn = load_abandonment_cache_snapshot(profile_key=folder.name, selection=selection, root=folder,
+                                                            force_rotation=True).resolved
+                    if not drawn.ok or drawn.appid not in games:
+                        break
+                if not drawn.ok:
+                    return []
+                dealt.append((state.relative_to(Path(data_root) / SHARED).as_posix(), json.loads(state.read_text(encoding="utf-8"))))
+        finally:
+            state.write_bytes(before)
+        return dealt
+    return []
+
+
+FRIENDS = "friend_pulse_player_summaries.json"
+
+
+def friends_on_slides(data_root: Path, places: Sequence[int]) -> list[tuple[str, dict]]:
+    """The operator's friends dealt to the slides, others on each: (path under the shared folder, record). ``places``: how
+    many each slide's card shows at once.
+
+    The card itself puts those who play or are online first. Where three or more are there, each slide after the first
+    leaves out another one of them; those who are not on Steam take turns. Empty without any."""
+    for folder in _steam_folders(data_root):
+        try:
+            record = json.loads((folder / FRIENDS).read_text(encoding="utf-8"))
+            players = record["payload"]["players"]
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        players = [row for row in players if row.get("display_name")]
+        there = [row for row in players if row.get("persona_state") or row.get("game_appid")]
+        there.sort(key=lambda row: (not row.get("game_appid"), str(row["display_name"]).casefold()))
+        gone = [row for row in players if row not in there]
+        if not players:
+            continue
+        dealt, turn = [], 0
+        for part, room in enumerate(places):
+            left_out = (part - 1) % len(there) if part and len(there) > 2 else None
+            here = [row for number, row in enumerate(there) if number != left_out][:max(1, room)]
+            free = min(len(gone), max(0, room - len(here)))
+            others = [gone[(turn + number) % len(gone)] for number in range(free)]
+            turn += free
+            dealt.append(((folder / FRIENDS).relative_to(Path(data_root) / SHARED).as_posix(),
+                          {**record, "payload": {**record["payload"], "players": [*here, *others]}}))
         return dealt
     return []
 

@@ -38,7 +38,8 @@ HUES = 36
 FULL_CHROMA = 0.075
 #: How much an opposite hue is worth against a shared one.
 OPPOSITE = 0.62
-WEIGHTS = {"wallpaper_preset": 1.0, "wallpaper_theme": 0.85, "theme_preset": 0.65, "room": 2.4, "taste": 1.3}
+WEIGHTS = {"wallpaper_preset": 1.0, "wallpaper_theme": 0.85, "theme_preset": 0.65, "room": 2.4, "taste": 1.3,
+           "wide_edge": 0.9}
 #: What a theme's cards draw, and how much of the card each colour is.
 THEME_PARTS = {"card.background": 0.40, "card.border": 0.20, "header.fill": 0.12, "widget.accent": 0.18,
                "media.progress.fill": 0.10}
@@ -270,7 +271,7 @@ class FactsStore:
 
     def known(self, path: Path) -> WallpaperFacts | None:
         row = self._rows.get(self._stamp(path))
-        if row is None:
+        if row is None or "size" not in row:
             return None
         subject = np.array(row["subject"], dtype=np.float64).reshape(MAP_SIZE[1], MAP_SIZE[0])
         return WallpaperFacts(str(path), tuple(row["size"]), Colours.from_json(row["colours"]),
@@ -282,6 +283,13 @@ class FactsStore:
             "size": list(facts.size), "colours": facts.colours.as_json(), "barred": facts.barred,
             "subject": np.round(facts.subject.reshape(-1) / peak * 255).astype(int).tolist()}
 
+    def refused(self, path: Path) -> bool:
+        """Whether it is known to be no picture: told once, not at every start."""
+        return self._rows.get(self._stamp(path)) == {}
+
+    def refuse(self, path: Path) -> None:
+        self._rows[self._stamp(path)] = {}
+
     def save(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.path.write_text(json.dumps({"version": self.VERSION, "rows": self._rows}), encoding="utf-8")
@@ -289,12 +297,14 @@ class FactsStore:
 
 def wallpaper_facts(paths: Sequence[Path], store: FactsStore, *, workers: int = 4, notify=None
                     ) -> tuple[list[WallpaperFacts], list[str]]:
-    """The facts of every readable picture, and the names of those that could not be read."""
+    """The facts of every readable picture, and the names of those that turned out not to be readable now."""
     from concurrent.futures import ThreadPoolExecutor
 
     facts, unreadable, todo = [], [], []
     for path in paths:
         try:
+            if store.refused(Path(path)):
+                continue
             known = store.known(Path(path))
         except OSError:
             unreadable.append(str(path))
@@ -304,7 +314,9 @@ def wallpaper_facts(paths: Sequence[Path], store: FactsStore, *, workers: int = 
     def read(path: Path):
         try:
             return read_wallpaper(path)
-        except Exception:                                    # not a picture, or damaged
+        except Exception as exc:                             # damaged or no picture; one that is only locked is tried again
+            if getattr(exc, "errno", None) is None:
+                store.refuse(path)
             return str(path)
 
     with ThreadPoolExecutor(max_workers=workers) as pool:

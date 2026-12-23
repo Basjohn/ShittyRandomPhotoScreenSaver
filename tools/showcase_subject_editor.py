@@ -1,7 +1,7 @@
 """Draw boxes round the faces and figures of a wallpaper with the mouse: the Showcase page's "Mark the subject".
 
 The picture is shown as Fill shows it on a 16:9 display, with the slide's cards as faint outlines. Dragging on the picture
-draws a box of the chosen kind; a click on a box picks it, Delete or ``Remove`` takes it away. ``Done`` hands the boxes
+draws a box of the chosen kind; a click on a box picks it, Delete or ``Remove the box`` takes it away. ``Done`` hands the boxes
 over (``tools/showcase_subjects.py`` keeps them and says what they forbid), also when there are none: then the wallpaper
 counts as looked at, with nobody in it.
 """
@@ -135,20 +135,23 @@ class SubjectEditor(QWidget):
         self.canvas = _Canvas()
         rows.addWidget(self.canvas, 1)
         line = QHBoxLayout()
+        line.addWidget(QLabel("Draw round a"))
         self.kinds = QButtonGroup(self)
         self.kind_btns: dict[str, QPushButton] = {}
         for kind, label, tip in (("face", "Face", "No card and no clock may lie on it"),
                                  ("figure", "Figure", "A person, an animal, lettering: no clock on it, and it stays in one "
                                                       "piece and mostly visible")):
             button = self.kind_btns[kind] = QPushButton(label)
+            button.setObjectName(kind)                        # in the colour of its boxes: a choice, not an answer
             button.setCheckable(True)
             button.setToolTip(tip)
             button.clicked.connect(lambda _checked=False, kind=kind: setattr(self.canvas, "kind", kind))
             self.kinds.addButton(button)
             line.addWidget(button)
         self.kind_btns["face"].setChecked(True)
-        self.remove_btn = QPushButton("Remove")
+        self.remove_btn = QPushButton("Remove the box")
         self.remove_btn.clicked.connect(self.canvas.remove)
+        line.addSpacing(14)
         line.addWidget(self.remove_btn)
         hint = QLabel("Drag a box on the picture · click one to pick it")
         hint.setObjectName("muted")

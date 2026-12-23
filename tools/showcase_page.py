@@ -28,8 +28,7 @@ from typing import Any, Callable, Iterable, NamedTuple, Sequence
 
 from PySide6.QtCore import QModelIndex, QRect, QSignalBlocker, QSize, Qt, QThread, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QGuiApplication, QImage, QPainter, QPen, QPixmap
-from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QGridLayout, QGroupBox,
-                               QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit, QProgressBar,
+from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDoubleSpinBox, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit, QProgressBar,
                                QPushButton, QSpinBox, QStackedWidget, QStyle, QStyledItemDelegate, QVBoxLayout, QWidget)
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,7 +44,11 @@ PICTURE = Qt.ItemDataRole.UserRole + 2
 KEPT = Qt.ItemDataRole.UserRole + 3
 TILE = QSize(320, 180)
 SMALL_TILE = QSize(208, 117)
-CAPTION_HEIGHT = 40
+CAPTION_HEIGHT, MARGIN = 40, 14
+#: Between two settings of a row; a setting's own name stands closer to it.
+APART, BESIDE = 20, 6
+#: Every field and button of a settings row is this high.
+FIELD = 31
 #: Proposed for every slide a show needs.
 SPARE = 1.6
 PART_BUTTONS = (("preset", "Other preset"), ("wallpaper", "Other wallpaper"), ("theme", "Other theme"),
@@ -73,6 +76,28 @@ class Drawn(NamedTuple):
     slide: Any
     picture: QImage
     caption: str
+
+
+def mode_name(mode: str) -> str:
+    """A Visualizer's name as the app shows it."""
+    from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
+
+    try:
+        return get_visualizer_mode_descriptor(mode).display_name
+    except (KeyError, ValueError):
+        return mode.replace("_", " ").title()
+
+
+def _setting(name: str, *widgets: QWidget) -> QHBoxLayout:
+    """A setting with its name before it, on one middle line."""
+    line = QHBoxLayout()
+    line.setSpacing(BESIDE)
+    if name:
+        line.addWidget(QLabel(name), 0, Qt.AlignmentFlag.AlignVCenter)
+    for widget in widgets:
+        widget.setFixedHeight(FIELD)
+        line.addWidget(widget, 0, Qt.AlignmentFlag.AlignVCenter)
+    return line
 
 
 def _qimage(image) -> QImage:
@@ -130,9 +155,25 @@ class Showcase:
     def alternatives(self, slide, part: str, taken: Sequence[showcase_core.Slide]) -> list:
         return showcase_core.alternatives(self.judge, slide, part, taken=taken)
 
+    @staticmethod
+    def wallpapers(paths: Sequence[str]) -> Iterable[Drawn]:
+        """Wallpapers by themselves, each with its name; one that is gone keeps its name."""
+        from PIL import Image
+
+        for path in paths:
+            try:
+                with Image.open(path) as image:
+                    image.draft("RGB", (TILE.width() * 2, TILE.height() * 2))
+                    small = image.convert("RGB")
+                    small.thumbnail((TILE.width() * 2, TILE.height() * 2))
+                    picture = _qimage(small)
+            except OSError:
+                picture = QImage()
+            yield Drawn(path, picture, f"{Path(path).name}\n{Path(path).parent.name}")
+
     def modes(self) -> list[tuple[str, str]]:
         """The Visualizers: (id, name)."""
-        return [(mode, mode.replace("_", " ").title()) for mode in dict.fromkeys(mode for mode, _ in self.library.presets)]
+        return [(mode, mode_name(mode)) for mode in dict.fromkeys(mode for mode, _ in self.library.presets)]
 
     def presets(self, slide, mode: str) -> Iterable[Drawn]:
         """``slide`` with every preset of ``mode``, each with the preset's own picture."""
@@ -182,7 +223,7 @@ class Showcase:
         place = "display-wide" if slide.wide else f"layout {slide.layout}{', mirrored' if slide.mirror else ''}"
         own = f" · {slide.seconds:g} s in" if self._own_moment(slide) else ""
         covered = " · a card is on the subject" if self.judge.refused(slide) else ""
-        return (f"{slide.mode.replace('_', ' ').title()}: {preset.label if preset else slide.preset}\n"
+        return (f"{mode_name(slide.mode)}: {preset.label if preset else slide.preset}\n"
                 f"{theme.name if theme else slide.theme} · {place}{own}{covered}")
 
     def usable(self, slide) -> bool:
@@ -278,18 +319,31 @@ class _Maker(QGroupBox):
 
     settled = Signal()
 
-    def __init__(self, title: str, button: str, *options: QWidget) -> None:
+    def __init__(self, title: str, button: str, *options: QHBoxLayout | QWidget) -> None:
         super().__init__(title)
         self.finished: list[Path] = []
         self.image_lines: list[str] = []
         self._making: _Making | None = None
         rows = QVBoxLayout(self)
         line = QHBoxLayout()
-        for widget in options:
-            line.addWidget(widget)
+        line.setSpacing(8)
+        for option in options:
+            if isinstance(option, QWidget):
+                line.addWidget(option, 0, Qt.AlignmentFlag.AlignVCenter)
+            else:
+                line.addLayout(option)
+            line.addSpacing(APART - line.spacing())
+        if len(options) > 3:                                  # a row of their own
+            line.addStretch(1)
+            rows.addLayout(line)
+            line = QHBoxLayout()
+            line.setSpacing(8)
         self.progress = QProgressBar()
         self.progress.setTextVisible(False)
         self.progress.setMaximumHeight(13)
+        policy = self.progress.sizePolicy()
+        policy.setRetainSizeWhenHidden(True)
+        self.progress.setSizePolicy(policy)
         line.addWidget(self.progress, 1)
         self.make_btn = QPushButton(button)
         self.make_btn.setObjectName("primary")
@@ -304,8 +358,16 @@ class _Maker(QGroupBox):
         rows.addLayout(line)
         self.log = QPlainTextEdit()
         self.log.setReadOnly(True)
-        self.log.setMaximumHeight(84)
+        self.log.textChanged.connect(self._fit_log)
         rows.addWidget(self.log)
+        self._fit_log()
+
+    def _fit_log(self) -> None:
+        """Nothing is said: no log; else as high as its lines, at most five of them."""
+        said = 0 if self.log.document().isEmpty() else self.log.blockCount()
+        self.log.setVisible(said > 0)
+        frame = 2 * self.log.document().documentMargin() + 14
+        self.log.setFixedHeight(round(min(max(said, 1), 5) * QFontMetrics(self.log.font()).lineSpacing() + frame))
 
     def running(self) -> bool:
         return self._making is not None and self._making.isRunning()
@@ -315,7 +377,9 @@ class _Maker(QGroupBox):
         self.cancel_btn.setEnabled(self.running())
         self.copy_btn.setEnabled(bool(self.image_lines))
         self.open_btn.setEnabled(bool(self.finished))
-        self.progress.setRange(0, 0 if working or self.running() else 100)
+        busy = working or self.running()
+        self.progress.setVisible(busy)
+        self.progress.setRange(0, 0 if busy else 100)
 
     def say(self, text: str) -> None:
         self.log.appendPlainText(text)
@@ -366,8 +430,11 @@ class _Tile(QStyledItemDelegate):
         super().__init__()
         self._size, self._ticks = size, ticks
 
+    def resize(self, size: QSize) -> None:
+        self._size = size
+
     def sizeHint(self, _option, _index: QModelIndex) -> QSize:
-        return QSize(self._size.width() + 14, self._size.height() + CAPTION_HEIGHT + 14)
+        return QSize(self._size.width() + MARGIN, self._size.height() + CAPTION_HEIGHT + MARGIN)
 
     def tick(self, item: QRect) -> QRect:
         return QRect(item.left() + 13, item.top() + 13, 26, 26)
@@ -428,9 +495,20 @@ class _Tiles(QListWidget):
         self.setHorizontalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
         self.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
         self.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self._least = size
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)   # its room is kept: the rows never jump
         if ticks:
             self.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
             self.setDefaultDropAction(Qt.DropAction.MoveAction)
+
+    def resizeEvent(self, event) -> None:
+        """The pictures are as large as fills the row, never smaller than the size this list was made for."""
+        room = self.viewport().width() - 2
+        beside = max(1, room // (self._least.width() + MARGIN))
+        width = max(self._least.width() // 2, room // beside - MARGIN)
+        self._tile.resize(QSize(width, round(width * 9 / 16)))
+        super().resizeEvent(event)
+        self.scheduleDelayedItemsLayout()
 
     def add(self, slide, picture: QImage, caption: str, kept: bool = True) -> QListWidgetItem:
         item = QListWidgetItem()
@@ -448,7 +526,8 @@ class _Tiles(QListWidget):
 
     @staticmethod
     def explain(item: QListWidgetItem) -> None:
-        wallpaper = getattr(item.data(SLIDE), "wallpaper", "")
+        slide = item.data(SLIDE)
+        wallpaper = slide if isinstance(slide, str) else getattr(slide, "wallpaper", "")
         item.setToolTip(f"{wallpaper}\n{item.data(CAPTION)}".strip())
 
     def slides(self, *, kept_only: bool = False) -> list:
@@ -508,6 +587,7 @@ class ShowcasePage(QWidget):
         self.refused: list[str] = list(self._stored.get("refused", ()))
         self._extras: dict[str, QCheckBox] = {}
         self._whole = True
+        self._allowing = False                            # the row under the panel shows refused wallpapers
         self._build()
 
     # -- the page ------------------------------------------------------------------------------------------------------
@@ -529,7 +609,7 @@ class ShowcasePage(QWidget):
         self.hold.setSingleStep(250)
         self.hold.setSuffix(" ms")
         self.hold.setValue(int(self._stored.get("hold_ms", 3000)))
-        self.maker = _Maker("3  ·  THE SHOW", "Make the show", QLabel("Name"), self.name, QLabel("Hold each slide"), self.hold)
+        self.maker = _Maker("3  ·  THE SHOW", "Make the show", _setting("Name", self.name), _setting("Hold each slide", self.hold))
         self.maker.make_btn.clicked.connect(self.make_show)
         self.maker.settled.connect(self._settle)
         self.said.connect(self.maker.say)
@@ -541,11 +621,12 @@ class ShowcasePage(QWidget):
         box = QGroupBox("1  ·  SLIDES")
         rows = QVBoxLayout(box)
         head = QHBoxLayout()
-        head.addWidget(QLabel("Slides in the show"))
+        head.setSpacing(8)
         self.count = QSpinBox()
         self.count.setRange(2, 13)
         self.count.setValue(int(self._stored.get("count", 10)))
-        head.addWidget(self.count)
+        head.addLayout(_setting("Slides in the show", self.count))
+        head.addSpacing(APART - head.spacing())
         self.propose_btn = QPushButton("Propose a show")
         self.propose_btn.clicked.connect(lambda: self.propose())
         self.more_btn = QPushButton("Propose four more")
@@ -580,30 +661,29 @@ class ShowcasePage(QWidget):
         box = QGroupBox("2  ·  THE CHOSEN SLIDE")
         box.setFixedWidth(2 * (SMALL_TILE.width() + 14) + 80)    # two tiles beside each other, and the scroll bar
         rows = QVBoxLayout(box)
-        form = QFormLayout()
-        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
-        line = QHBoxLayout()
+        form = QGridLayout()
+        form.setColumnStretch(1, 1)
         self.mode = QComboBox()
         self.mode.setToolTip("Which Visualizer the slide shows; its presets appear below, each with its picture")
         self.mode.activated.connect(lambda _row: self.show_presets())
         self.presets_btn = QPushButton("Its presets")
         self.presets_btn.setToolTip("Every preset of this Visualizer with its picture")
         self.presets_btn.clicked.connect(self.show_presets)
-        line.addWidget(self.mode, 1)
-        line.addWidget(self.presets_btn)
-        form.addRow("Visualizer", line)
         self.recording = _recording_box()
         self.recording.activated.connect(lambda _row: self._moment_changed())
-        form.addRow("Recording", self.recording)
-        line = QHBoxLayout()
         self.seconds = _seconds_box()
         self.seconds.valueChanged.connect(lambda _value: self._moment_changed())
         self.moment_btn = QPushButton("Try another moment")
         self.moment_btn.setToolTip("Small pictures of the seconds round this one; a click takes one")
         self.moment_btn.clicked.connect(self.show_moments)
-        line.addWidget(self.seconds)
-        line.addWidget(self.moment_btn, 1)
-        form.addRow("Seconds in", line)
+        for number, (name, widgets) in enumerate((("Visualizer", (self.mode, self.presets_btn)), ("Recording", (self.recording,)),
+                                                  ("Seconds in", (self.seconds, self.moment_btn)))):
+            form.addWidget(QLabel(name), number, 0, Qt.AlignmentFlag.AlignVCenter)
+            line = QHBoxLayout()
+            for widget in widgets:
+                widget.setFixedHeight(FIELD)
+                line.addWidget(widget, 1 if widget in (self.mode, self.recording, self.moment_btn) else 0)
+            form.addLayout(line, number, 1)
         rows.addLayout(form)
         grid = QGridLayout()                                  # twelve narrow columns: rows of two and of three buttons
         self.part_btns: dict[str, QPushButton] = {}
@@ -617,23 +697,33 @@ class ShowcasePage(QWidget):
         self.mark_btn = QPushButton("Mark the subject")
         self.mark_btn.setToolTip("Draw boxes round faces and figures of the wallpaper: no card covers them again")
         self.mark_btn.clicked.connect(self.mark_subject)
-        self.never_btn = QPushButton("Never this one")
-        self.never_btn.setToolTip("Takes the slide out; its wallpaper is not proposed again")
-        self.never_btn.clicked.connect(self.never_again)
-        for column, button in enumerate((self.mirror_btn, self.mark_btn, self.never_btn)):
-            grid.addWidget(button, 2, column * 4, 1, 4)
+        for column, button in enumerate((self.mirror_btn, self.mark_btn)):
+            grid.addWidget(button, 2, column * 6, 1, 6)
         rows.addLayout(grid)
+        rows.addSpacing(8)
+        self.never_btn = QPushButton("Never this wallpaper")
+        self.never_btn.setToolTip("Takes the slide out; no show is proposed with its wallpaper again until you allow it")
+        self.never_btn.clicked.connect(self.never_again)
+        self.allow_btn = QPushButton()
+        self.allow_btn.setToolTip("Shows the wallpapers you never want; a click on one allows it again")
+        self.allow_btn.clicked.connect(self.show_refused)
+        line = QHBoxLayout()
+        for button in (self.never_btn, self.allow_btn):
+            button.setObjectName("quiet")
+            line.addWidget(button, 1)
+        rows.addLayout(line)
         self.offer = QLabel("")
         self.offer.setObjectName("muted")
         rows.addWidget(self.offer)
         self.others = _Tiles(SMALL_TILE, ticks=False)
-        self.others.itemClicked.connect(self._take)
+        self.others.itemClicked.connect(lambda item: self._allow(item) if self._allowing else self._take(item))
         rows.addWidget(self.others, 1)
         return box
 
     def _text_row(self) -> QHBoxLayout:
         """What the cards may say: the sources left out of a public picture, each with a tick, and the one fetch."""
         self.extras_row = QHBoxLayout()
+        self.extras_row.setSpacing(APART)
         self.fetch_btn = QPushButton("Fetch fresh headlines")
         self.fetch_btn.setToolTip("Reads the gaming, tech and anime feeds chosen in the app once, into this tool's own folder")
         self.fetch_btn.clicked.connect(self.fetch)
@@ -667,6 +757,8 @@ class ShowcasePage(QWidget):
                        self.seconds, self.moment_btn):
             widget.setEnabled(free and slide is not None)
         self.mirror_btn.setEnabled(free and slide is not None and not slide.wide)
+        self.allow_btn.setText(f"Allow one again ({len(self.refused)})" if self.refused else "Allow one again")
+        self.allow_btn.setEnabled(free and bool(self.refused))
         for widget in (self.fetch_btn, *self._extras.values()):
             widget.setEnabled(free and self._showcase is not None)
         self.maker.settle(ready=free and 2 <= kept <= self.count.maximum(), working=asking)
@@ -745,9 +837,10 @@ class ShowcasePage(QWidget):
 
     # -- the chosen slide ----------------------------------------------------------------------------------------------
 
-    def _offer(self, what: str, *, whole: bool = True) -> None:
-        """Clear the row for ``what``; ``whole``: its pictures are whole slides, not the Visualizer alone."""
-        self._whole = whole
+    def _offer(self, what: str, *, whole: bool = True, allowing: bool = False) -> None:
+        """Clear the row for ``what``; ``whole``: its pictures are whole slides, not the Visualizer alone; ``allowing``:
+        they are wallpapers one never wanted to see again."""
+        self._whole, self._allowing = whole, allowing
         self.others.clear()
         self.offer.setText(what)
 
@@ -816,9 +909,23 @@ class ShowcasePage(QWidget):
         item = self.slides.currentItem()
         if item is None or self._busy():
             return
-        self.refused.append(item.data(SLIDE).wallpaper)
+        wallpaper = item.data(SLIDE).wallpaper
+        if wallpaper not in self.refused:
+            self.refused.append(wallpaper)
         self.slides.takeItem(self.slides.row(item))
-        self._offer("")
+        self._offer(f"{Path(wallpaper).name} is not proposed again · \"Allow one again\" undoes it")
+        self._remember()
+
+    def show_refused(self) -> None:
+        if self._busy() or not self.refused:
+            return
+        refused = list(reversed(self.refused))
+        self._offer("Wallpapers you never want · click one to allow it again", allowing=True)
+        self._ask(lambda showcase: showcase.wallpapers(refused), self.others.add)
+
+    def _allow(self, item: QListWidgetItem) -> None:
+        self.refused = [path for path in self.refused if path != item.data(SLIDE)]
+        self.others.takeItem(self.others.row(item))
         self._remember()
 
     def _chosen(self) -> None:
@@ -978,7 +1085,8 @@ class CloseUpsPage(QWidget):
         self.presets = _Tiles(TILE, ticks=True)
         self.presets.changed.connect(self._settle)
         rows.addWidget(self.presets, 1)
-        hint = QLabel("Click a number to leave one out · six seconds of recorded music each, rendered without a window")
+        hint = QLabel("Click a number to leave one out · six seconds of recorded music each, closed to a loop, rendered "
+                      "without a window")
         hint.setObjectName("muted")
         rows.addWidget(hint)
         outer.addWidget(presets, 1)
@@ -988,10 +1096,15 @@ class CloseUpsPage(QWidget):
             self.behind.addItem(label, value)
         self.recording, self.seconds = _recording_box(), _seconds_box()
         self.recording.addItems(sorted(recordings(), key=lambda name: name != showcase_previews.DEFAULT_RECORDING))
+        self.strongest = QCheckBox("Each one's strongest six seconds")
+        self.strongest.setToolTip("Every preset is looked through once and shows where it is liveliest from beginning to end")
+        self.strongest.setChecked(True)
+        self.strongest.toggled.connect(lambda _on: self._settle())
         self.orbit = QCheckBox("Let the camera circle where a mode can")
         self.border = QCheckBox("SRPSS border")
-        self.maker = _Maker("2  ·  THE CLOSE-UPS", "Make the close-ups", QLabel("Behind them"), self.behind,
-                            QLabel("Recording"), self.recording, QLabel("Seconds in"), self.seconds, self.orbit, self.border)
+        self.maker = _Maker("2  ·  THE CLOSE-UPS", "Make the close-ups", _setting("Behind them", self.behind),
+                            _setting("Recording", self.recording), self.strongest, _setting("or from", self.seconds),
+                            self.orbit, self.border)
         self.maker.make_btn.clicked.connect(self.make)
         self.maker.settled.connect(self._settle)
         outer.addWidget(self.maker)
@@ -1018,12 +1131,13 @@ class CloseUpsPage(QWidget):
         return self.maker.running() or self._work is not None and self._work.isRunning()
 
     def _settle(self) -> None:
+        self.seconds.setEnabled(not self.strongest.isChecked())
         self.maker.settle(ready=not self._busy() and bool(self.presets.slides(kept_only=True)), working=self._busy())
 
     def command(self) -> list[str]:
         return [sys.executable, str(ROOT / "tools" / "showcase_closeups.py"), "make", "--behind", self.behind.currentData(),
                 *(["--recording", self.recording.currentText()] if self.recording.currentText() else []),
-                "--seconds", f"{self.seconds.value():g}",
+                *([] if self.strongest.isChecked() else ["--seconds", f"{self.seconds.value():g}"]),
                 *(["--orbit"] if self.orbit.isChecked() else []), *(["--border"] if self.border.isChecked() else []),
                 "--only", *self.presets.slides(kept_only=True)]
 
@@ -1059,4 +1173,4 @@ class _NewPresets:
 
     def caption(self, name: str) -> str:
         preset = self._new[name]
-        return f"{preset.label}\n{preset.mode.replace('_', ' ').title()}"
+        return f"{preset.label}\n{mode_name(preset.mode)}"

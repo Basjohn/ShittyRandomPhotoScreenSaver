@@ -206,6 +206,7 @@ class MainWindow(QMainWindow):
         self.pages.addTab(self.showcase, "Showcase")
         self.closeups = CloseUpsPage()
         self.pages.addTab(self.closeups, "Close-ups")
+        self.pages.currentChanged.connect(lambda page: self.statusBar().setVisible(page == 0))    # it speaks of borders
         outer = QVBoxLayout(root)
         outer.setContentsMargins(0, 8, 0, 0)
         outer.setSpacing(10)
@@ -457,15 +458,37 @@ class MainWindow(QMainWindow):
             QPushButton:checked { background: #365b82; border: 1px solid #8ab5e5; }
             QPushButton:disabled { background: #252b36; color: #727d8f; }
             #primary { background: #365b82; border: 1px solid #8ab5e5; font-weight: 700; }
+            #primary:disabled { background: #252b36; border: 1px solid #3e485b; color: #727d8f; }
+            #quiet { background: transparent; border: 1px solid #3e485b; color: #a8b4c9; }
+            #quiet:hover { background: #252d3b; color: #e4e9f3; }
+            #quiet:disabled { color: #5b6575; }
+            QPushButton#face, QPushButton#figure { background: transparent; padding: 7px 16px; }
+            QPushButton#face:checked { background: #3b3122; border: 2px solid #ffb45c; color: #ffd6a3; }
+            QPushButton#figure:checked { background: #1e3345; border: 2px solid #6fc3ff; color: #bfe4ff; }
+            QScrollBar:vertical { background: transparent; width: 12px; margin: 2px; }
+            QScrollBar:horizontal { background: transparent; height: 12px; margin: 2px; }
+            QScrollBar::handle { background: #4a5770; border-radius: 4px; }
+            QScrollBar::handle:vertical { min-height: 34px; }
+            QScrollBar::handle:horizontal { min-width: 34px; }
+            QScrollBar::handle:hover { background: #647592; }
+            QScrollBar::handle:disabled { background: transparent; }
+            QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }
+            QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
             QComboBox, QListWidget, QPlainTextEdit { background: #202836; color: #f0f4fa;
                 border: 1px solid #4a5770; border-radius: 5px; padding: 5px; }
             QListWidget::item { padding: 6px; }
             QListWidget::item:selected { background: #486184; }
             QProgressBar { background: #242d3b; border: 1px solid #4a5770; border-radius: 5px; }
             QProgressBar::chunk { background: #73a7db; }
-            QCheckBox { spacing: 8px; }
+            QCheckBox { spacing: 6px; }
+            QCheckBox::indicator { width: 17px; height: 17px; }
+            QCheckBox::indicator:unchecked { image: url(ICONS/circle_checkbox_unchecked.svg); }
+            QCheckBox::indicator:unchecked:hover { image: url(ICONS/circle_checkbox_unchecked_hover.svg); }
+            QCheckBox::indicator:checked { image: url(ICONS/circle_checkbox_checked.svg); }
+            QCheckBox::indicator:checked:hover { image: url(ICONS/circle_checkbox_checked_hover.svg); }
+            QCheckBox:disabled, QComboBox:disabled, QAbstractSpinBox:disabled, QLabel:disabled { color: #727d8f; }
             QSplitter::handle { background: #2c3546; }
-        """)
+        """.replace("ICONS", (Path(__file__).resolve().parents[1] / "ui/assets/ui/icons").as_posix()))    # the app's own ticks
 
     def on_mode_changed(self, enabled: bool):
         # A 4K still-image slideshow has far more information than a single still.

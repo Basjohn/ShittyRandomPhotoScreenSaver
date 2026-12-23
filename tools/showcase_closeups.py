@@ -1,14 +1,19 @@
 """Close-ups of the Visualizer presets that are new since the last release: one WebP each, by the Capture Studio's path.
 
 What is new is read from git: a curated preset whose file (whatever its number) the last version tag does not hold. Each
-goes through ``visualizer_capture_core.capture_webp`` (the native core offscreen, recorded music, no window, no sound)
-and, unless it draws a whole scene of its own (then in a slim grey frame, as the operator's own close-ups), stands on a
-wallpaper of the operator's folders whose colours go with it; or all of them on one picture, or on plain grey.
-A mode whose camera circles by itself can do so. Everything of one go lands in
-``.artifacts/evidence/media/showcase_closeups/<date>_<label>/`` with a ready ``<img>`` line each; nothing is uploaded.
+goes through ``visualizer_capture_core.capture_webp`` (the native core offscreen, recorded music, no window, no sound).
+All have one size and no frame: a mode that draws a whole scene is the whole picture; any other stands on a wallpaper of
+the operator's folders whose colours go with it (or all of them on one picture, or on plain grey) and is closed in on
+until it fills the picture. A mode whose camera circles by itself can do so.
+
+A film plays round and round: its end is faded into its beginning, a circling camera swings out and back, and what its
+last picture differs from its first by is measured in the finished file beside its largest ordinary step. It shows the
+preset's strongest seconds of the recording (``showcase_previews.strong_passage``) or those that were asked for.
+Everything of one go lands in ``.artifacts/evidence/media/showcase_closeups/<date>_<label>/`` with a ready ``<img>``
+line each; nothing is uploaded.
 
 ``PY tools/showcase_closeups.py list [--tag TAG]`` names what is new; ``make [--only MODE/PRESET ...] [--behind matching |
-lab | grey | PICTURE] [--recording NAME] [--seconds N] [--orbit [DEGREES_PER_SECOND]] [--border] [--label NAME]`` makes
+lab | grey | PICTURE] [--recording NAME] [--seconds N (default: each one's strongest)] [--orbit [DEGREES_PER_SECOND]] [--border] [--label NAME]`` makes
 them, a failed one never costing the others.
 """
 from __future__ import annotations
@@ -26,8 +31,13 @@ if str(ROOT) not in sys.path:
 from tools import artifact_paths, showcase_core, showcase_match, showcase_previews, showcase_subjects  # noqa: E402
 from tools import visualizer_capture_core as capture  # noqa: E402
 
-#: As the operator's own close-ups: 960 wide, six seconds. Drawn twice as wide, so that every edge is smooth.
-SECONDS, FPS, WIDTHS = 6.0, 24, (1920, 960)
+#: As the operator's own close-ups: 960 wide, six seconds. Drawn at least twice as wide, so that every edge is smooth,
+#: and wider still where only a part of the picture is kept.
+SECONDS, FPS, WIDTH, DRAWN, DRAWN_ROUND = 6.0, 24, 960, 1920, 2560
+#: How long the end fades into the beginning.
+LOOP_MS = 700
+#: A mode on a wallpaper reaches clearly over the picture's edge in its usual size: near, not cut off by accident.
+CLOSE_IN = 1.12
 BEHIND = ("matching", "lab", "grey")
 
 
@@ -75,20 +85,35 @@ def orbiting_modes() -> set[str]:
     return {descriptor.mode_id for descriptor in iter_visualizer_mode_descriptors() if descriptor.view_auto_rotate_settings}
 
 
+def strongest(preset: showcase_core.Preset, recording: Path) -> float:
+    """Where in ``recording`` this preset's best six seconds begin."""
+    try:
+        levels = showcase_previews.liveliness(preset.case, recording.stem)
+    except (OSError, RuntimeError, ValueError) as exc:
+        raise showcase_core.ShowcaseError(f"its strongest passage could not be measured: {exc}") from exc
+    return showcase_previews.strong_passage(levels, SECONDS + LOOP_MS / 1000)
+
+
 def make(presets: Sequence[showcase_core.Preset], wallpapers: Sequence[Path | None], folder: Path, *, recording: Path,
-         seconds: float = showcase_previews.SECONDS, orbit: float | None = None, border: bool = False,
+         seconds: float | None = None, orbit: float | None = None, border: bool = False,
          notify: Callable[[str], None] = print) -> tuple[list[Path], list[str]]:
-    """The close-ups made and what failed, each told as it happens. They begin ``seconds`` into ``recording``; ``orbit``
-    counts only where a mode has one."""
+    """The close-ups made and what failed, each told as it happens. They begin ``seconds`` into ``recording``, or each at
+    its own strongest passage; ``orbit`` counts only where a mode has one."""
     made, failed, circling = [], [], orbiting_modes()
     for number, (preset, wallpaper) in enumerate(zip(presets, wallpapers), 1):
-        notify(f"{number}/{len(presets)} {preset.label} ({preset.mode}) on {wallpaper.name if wallpaper else 'plain grey'}")
-        options = capture.CaptureOptions(
-            preset.mode, preset.variant, recording, start_seconds=seconds, duration_seconds=SECONDS, fps=FPS,
-            capture_width=WIDTHS[0], output_width=WIDTHS[1], max_bytes=showcase_core.WEBP_LIMIT, destination=folder,
-            accept_reduced_fps=True, wallpaper=wallpaper, orbit=orbit if preset.mode in circling else None)
+        whole = preset.scene
+        wallpaper = None if whole else wallpaper
+        behind = "the whole picture" if whole else f"on {wallpaper.name if wallpaper else 'plain grey'}"
         try:
-            picture = Path(capture.capture_webp(options, notify=lambda _line: None)["output_path"])
+            begin = strongest(preset, recording) if seconds is None else seconds
+            notify(f"{number}/{len(presets)} {preset.label} ({preset.mode}), {behind}, from {begin:g} s of {recording.stem}")
+            options = capture.CaptureOptions(
+                preset.mode, preset.variant, recording, start_seconds=begin, duration_seconds=SECONDS, fps=FPS,
+                capture_width=DRAWN if whole else DRAWN_ROUND, output_width=WIDTH, max_bytes=showcase_core.WEBP_LIMIT,
+                destination=folder, accept_reduced_fps=True, wallpaper=wallpaper, edge_to_edge=whole, loop_ms=LOOP_MS,
+                close_in=None if whole else CLOSE_IN, orbit=orbit if preset.mode in circling else None)
+            result = capture.capture_webp(options, notify=lambda _line: None)
+            picture = Path(result["output_path"])
             if border:
                 picture = _bordered(picture)
         except (capture.CaptureError, showcase_core.ShowcaseError) as exc:
@@ -97,6 +122,10 @@ def make(presets: Sequence[showcase_core.Preset], wallpapers: Sequence[Path | No
             continue
         made.append(picture)
         notify(f"{picture} ({picture.stat().st_size:,} bytes)")
+        if "loop_jump" in result:
+            closed = result["loop_jump"] <= result["largest_step"]
+            notify(f"the loop {'closes' if closed else 'JUMPS'}: last to first {result['loop_jump']:g}, "
+                   f"steps {result['usual_step']:g} on average and {result['largest_step']:g} at most")
         notify(showcase_core.image_line(picture, preset.label))
     return made, failed
 
@@ -123,6 +152,16 @@ def _choose(library: showcase_core.Library, only: Sequence[str] | None, tag: str
     return [library.presets[tuple(name.split("/", 1))] for name in only]
 
 
+def _with_pictures(library: showcase_core.Library, presets: list[showcase_core.Preset]) -> list[showcase_core.Preset]:
+    """A preset's own picture says whether it is a whole scene and what its colours are: one that has none yet gets it."""
+    without = [preset for preset in presets if preset.picture is None and preset.case is not None]
+    if not without:
+        return presets
+    showcase_previews.draw([preset.case for preset in without], notify=library.notify)
+    library.presets = library._read_presets()
+    return [library.presets[preset.mode, preset.variant] for preset in presets]
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("action", choices=("list", "make"))
@@ -132,7 +171,7 @@ def main(argv=None) -> int:
     parser.add_argument("--orbit", type=float, nargs="?", const=0.0, metavar="DEGREES_PER_SECOND")
     parser.add_argument("--border", action="store_true")
     parser.add_argument("--recording", default="", help="a recording's name (default: the showcase's own)")
-    parser.add_argument("--seconds", type=float, default=showcase_previews.SECONDS, help="where in it they begin")
+    parser.add_argument("--seconds", type=float, help="where in it they begin (default: each at its strongest passage)")
     parser.add_argument("--label", default="closeups")
     args = parser.parse_args(argv)
     library = showcase_core.Library(notify=lambda text: print(text, file=sys.stderr))
@@ -145,8 +184,9 @@ def main(argv=None) -> int:
             recording = showcase_previews.recording_path(args.recording)
         except ValueError as exc:
             raise showcase_core.ShowcaseError(str(exc)) from exc
-        if args.seconds + SECONDS > showcase_previews.recording_seconds(recording):
+        if args.seconds is not None and args.seconds + SECONDS + LOOP_MS / 1000 > showcase_previews.recording_seconds(recording):
             raise showcase_core.ShowcaseError(f"{recording.stem} has no {SECONDS:g} seconds from {args.seconds:g} s on")
+        presets = _with_pictures(library, presets)
         folder = showcase_core.new_folder("showcase_closeups", artifact_paths.slug(args.label))
         made, failed = make(presets, behind_each(library, presets, args.behind), folder, recording=recording,
                             seconds=args.seconds, orbit=args.orbit, border=args.border)

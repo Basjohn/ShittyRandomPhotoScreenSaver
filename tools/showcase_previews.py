@@ -3,8 +3,8 @@
 A preset's settings do not say how it looks (a scene, a material or a gradient decides), so its colours are measured on a
 picture of it: one frame of recorded music through ``tools/release_media.py``'s own offscreen capture, ``SECONDS`` into
 ``DEFAULT_RECORDING``. "Try another moment" on the page draws the seconds round a slide's own the same way (``moments``).
-A picture is made once and kept under ``.artifacts/scratch/showcase_cache/previews`` until the preset file changes; wiping
-that folder only costs the time to draw it again.
+A picture is made once and kept under ``.artifacts/scratch/showcase_cache/previews`` until the preset file or its mode's
+shaders change; wiping that folder only costs the time to draw it again.
 
 ``PY tools/showcase_previews.py [--only MODE ...]`` draws what is missing;
 ``PY tools/showcase_previews.py --moments MODE/PRESET [--recording NAME] [--seconds N]`` draws one preset's moments.
@@ -28,12 +28,17 @@ if str(ROOT) not in sys.path:
 
 from tools import artifact_paths  # noqa: E402
 
+SHADERS = ROOT / "widgets" / "spotify_visualizer" / "shaders"
 SIZE = (640, 360)
 #: The moment every slide starts with: late enough that a scene has filled and a history is primed.
 SECONDS = 20.0
 DEFAULT_RECORDING = "anything_mixed2"
 #: The music of a moment begins at least this long before it, on a mark every ``MARK_S`` seconds of the recording.
 RUN_IN_S, MARK_S = 14.0, 10.0
+#: A preset's whole way through a recording is looked at this often, this small.
+LOOK_S, LOOK_SIZE = 0.25, (320, 180)
+#: Before this second no film begins: a history is still being filled.
+LOOK_FROM_S = 4.0
 #: The moments offered round a slide's own.
 STEPS = (-3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0)
 
@@ -83,6 +88,21 @@ def recording_seconds(path: Path) -> float:
             reach *= 4
 
 
+def strong_passage(levels: Sequence[float], length: float, *, lead: float = LOOK_FROM_S) -> float:
+    """Where the ``length`` seconds begin that suit a film played round and round: lively all the way, and as lively at the
+    end as at the beginning. ``levels``: 0 to 1 every ``LOOK_S`` seconds; those of the first ``lead`` do not count."""
+    from statistics import fmean
+
+    whole, before, edge = (round(seconds / LOOK_S) for seconds in (length, lead, 1.5))
+    best = (-9.0, 0.0)
+    for start in range(before, len(levels) - whole + 1):
+        inside = levels[start:start + whole]
+        weakest = min(fmean(inside[at:at + edge]) for at in range(len(inside) - edge + 1))
+        falls = max(0.0, fmean(inside[:edge]) - fmean(inside[-edge:]))
+        best = max(best, (fmean(inside) + weakest - 2.0 * falls, -start * LOOK_S))
+    return -best[1]
+
+
 def moments_round(seconds: float, length: float) -> list[float]:
     """``seconds`` and the moments round it that the recording has; near an end the row moves inwards."""
     low, high = 1.0, max(1.0, length - 1.5)
@@ -94,8 +114,19 @@ def moments_round(seconds: float, length: float) -> list[float]:
 # -- pictures ----------------------------------------------------------------------------------------------------------
 
 @lru_cache(maxsize=1024)
-def _digest(preset_file: str, _stamp: int) -> str:
-    return hashlib.sha256(Path(preset_file).read_bytes()).hexdigest()[:16]
+def _digest(preset_file: str, _stamp: int, mode: str) -> str:
+    return hashlib.sha256(Path(preset_file).read_bytes() + _shaders(mode).encode()).hexdigest()[:16]
+
+
+@lru_cache(maxsize=None)
+def _shaders(mode: str) -> str:
+    """What the mode's own shaders say: a preset looks different when they change, and its file does not tell."""
+    names = {mode, mode.split("_")[0]}
+    made = hashlib.sha256()
+    for path in sorted(path for path in SHADERS.rglob("*") if path.is_file()):
+        if path.relative_to(SHADERS).parts[0].startswith(tuple(names)):
+            made.update(path.name.encode() + path.read_bytes())
+    return made.hexdigest()
 
 
 def visualizer_cases() -> list:
@@ -135,13 +166,48 @@ def picture_size(size: tuple[int, int]) -> tuple[int, int]:
 
 def picture_path(case, recording: str = "", seconds: float = SECONDS, world: World | None = None) -> Path:
     """Where the picture of ``case`` at that moment is or will be; a card of another extent shows another picture."""
-    digest = _digest(str(case.preset_file), Path(case.preset_file).stat().st_mtime_ns)
+    digest = _digest(str(case.preset_file), Path(case.preset_file).stat().st_mtime_ns, case.identity)
     return cache_folder() / (f"{case.identity}__{case.variant}__{digest}__{recording or DEFAULT_RECORDING}"
                              f"__{seconds:.1f}{'' if world is None else f'__{world}'}.png")
 
 
 def missing(cases) -> list:
     return [case for case in cases if not picture_path(case).is_file()]
+
+
+def liveliness(case, recording: str = "") -> list[float]:
+    """How full and how lively ``case`` is all through a recording, 0 to 1 every ``LOOK_S`` seconds; drawn once, small."""
+    import numpy as np
+    from PIL import Image
+
+    from tools import release_media
+
+    path = recording_path(recording)
+    kept = picture_path(case, path.stem).with_suffix(".lively.json")
+    if kept.is_file():
+        return json.loads(kept.read_text(encoding="utf-8"))
+    seconds = int((recording_seconds(path) - LOOK_FROM_S - 0.5) / LOOK_S) * LOOK_S
+    clip = release_media.load_recording(path, start_seconds=LOOK_FROM_S, duration_seconds=seconds)
+    with artifact_paths.scratch("showcase_previews") as work:
+        frames = release_media.capture_frames(
+            case, work / "look", size=LOOK_SIZE, fps=round(1 / LOOK_S), duration_ms=round(seconds * 1000), clip=clip,
+            start_seconds=LOOK_FROM_S, world=release_media.whole_picture(LOOK_SIZE))
+        shown = []
+        for frame in frames:
+            with Image.open(frame) as image:
+                shown.append(np.asarray(image.convert("RGB"), dtype=np.float32))
+    full = [float(pixels.std() + 0.25 * pixels.max(axis=2).mean()) for pixels in shown]
+    moved = [float(np.abs(after - before).mean()) for before, after in zip(shown, shown[1:])]
+
+    def spread(values):
+        low, high = np.percentile(values, (5, 95))
+        return np.clip((np.asarray(values) - low) / max(high - low, 1e-6), 0.0, 1.0)
+
+    levels = (0.5 * spread(full) + 0.5 * spread([moved[0], *moved])).round(3).tolist()
+    levels = [0.0] * round(LOOK_FROM_S / LOOK_S) + levels
+    kept.parent.mkdir(parents=True, exist_ok=True)
+    kept.write_text(json.dumps(levels), encoding="utf-8")
+    return levels
 
 
 def _captured(case, folder: Path, clip_path: Path, seconds: Sequence[float], world: World | None) -> None:

@@ -4,7 +4,7 @@ The cards show the operator's real feeds, but not every feed belongs in a releas
 anime news and a few subreddits (``FIT_NEWS``, ``FIT_SUBREDDITS``) are used; other news, the operator's own feed addresses
 and other subreddits are left out until their key is named in ``also`` (a tick on the Showcase page). Of what is used,
 ``unfit`` drops single headlines: politics, violence, sex, offers, spam, other languages, and lines that are only an
-address or a site's name.
+address or a site's name. Give-aways, deals, polls and adverts (``lesser``) are used only while there is too little else.
 
 ``Stock`` reads the headlines there are: the run's copy of the app's caches and, where newer, what the tool's own "Fetch
 fresh headlines" brought (``tools/showcase_headlines.py``). ``Dealer`` gives every card of every slide rows of its own, so
@@ -63,6 +63,14 @@ _UNFIT = tuple((why, re.compile(rf"(?<!\w)(?:{words})(?!\w)", re.IGNORECASE)) fo
              r"|hack(?:ed)? apk|unlimited (?:money|coins|gems)"),
     ("language", r"f+u+c+k\w*|shit\w*|bitch\w*|asshole\w*|cunt\w*"),
 ))
+#: Not wrong on a public page, but it would look like an advert there: used only while there is too little else.
+_LESSER = re.compile(
+    r"\bwin (?:an?|one|free|this|your|hardware|prizes?|\$)\b|\b(?:chance|enter) to win\b|\benter (?:for|our|the) |\bcharity (?:drive|stream|bundle)"
+    r"|\bpolls?\b|\bvote (?:for|now|in|on)\b|\bcast your vote|\btell us\b|\bwhat(?:'s| is| are) your\b|\breaders?'? choice"
+    r"|\bsign up\b|\bpre-?orders?\b|\bfree(?:bies?\b| to (?:keep|claim)| (?:this|with|on|for|right) )|\bon sale\b"
+    r"|\b(?:steam|winter|summer|autumn|spring|holiday|christmas|flash|big|publisher) sales?\b|\bbundles?\b|\bdeals\b|\bdeal of the\b|\bbest deal\b|\bbargains?\b"
+    r"|\bcheap(?:er|est)?\b|\bin stock\b|\bwhere to buy\b|\b(?:to buy|you can buy|worth buying)\b|\bbuy(?:ing|er'?s) guide|\bgift (?:guide|ideas?|cards?)"
+    r"|\bsponsored\b|\bsubscribe\b|\bmerch(?:andise)?\b|\bredeem\b|\bcodes? for\b|\bnewsletter\b", re.IGNORECASE)
 _FOREIGN = re.compile(r"\b(?:que|un|una|el|los|las|del|por|para|se|mi|me|con|pero|der|das|und|ist|nicht|ein|eine|le|les|des|est"
                       r"|je|une|pour|avec|il|che|di|per|uma|n[aã]o|em)\b", re.IGNORECASE)
 
@@ -88,6 +96,11 @@ def unfit(title: str, address: str = "", names: Iterable[str] = ()) -> str:
     return next((why for why, rule in _UNFIT if rule.search(plain)), "")
 
 
+def lesser(title: str) -> bool:
+    """Whether a headline that may stand there reads like an advert, a give-away or a poll."""
+    return bool(_LESSER.search(str(title or "").replace("’", "'")))
+
+
 def _letters(text: str) -> str:
     folded = unicodedata.normalize("NFKD", str(text)).casefold()
     return "".join(mark for mark in folded if mark.isalnum())
@@ -101,6 +114,12 @@ def fitting_rows(card: str, rect: Sequence[float], view: str = "list") -> int:
     if view == "grid":
         return max(FEWEST, max(1, int(width // 250)) * max(1, round((height - 60) / 230)))
     return max(FEWEST, round((height - 70) / 50))
+
+
+def friends_shown(rect: Sequence[float]) -> int:
+    """How many friends Friend Pulse shows at once in ``rect``."""
+    width, height = rect[2] * LOGICAL[0], rect[3] * LOGICAL[1]
+    return int(width // 100) * max(1, int((height - 60) // 110))
 
 
 def view_for(rect: Sequence[float], view: str) -> str:
@@ -122,6 +141,11 @@ class Pool:
     record: dict
     rows: list[dict]
     pictures: dict[str, Path] = field(default_factory=dict)          # item id: its picture's file
+    lesser: list[dict] = field(default_factory=list)                 # what is used only while there is too little else
+
+    def __post_init__(self) -> None:
+        self.lesser += [row for row in self.rows if lesser(row.get("title"))]
+        self.rows = [row for row in self.rows if not lesser(row.get("title"))]
 
 
 @dataclass
@@ -282,6 +306,13 @@ class Dealer:
                  and (not categories or pool.category in categories)]
         return sorted(found, key=lambda pool: -len(pool.rows))
 
+    def _promote(self) -> bool:
+        """A card would stay empty: what reads like an advert may stand there after all. False when there is none."""
+        waiting = [pool for pool in self.stock.pools if pool.lesser]
+        for pool in waiting:
+            pool.rows, pool.lesser = pool.rows + pool.lesser, []
+        return bool(waiting)
+
     def _take(self, pool: Pool, count: int) -> list[dict]:
         rows, pool.rows = pool.rows[:count], pool.rows[count:]
         return rows
@@ -293,6 +324,8 @@ class Dealer:
         free = [pool for pool in self._free(used) if len(pool.rows) >= FEWEST and (
             pool.category not in there or len(self._free(used, pool.category)) > 1)]
         if not free:
+            if self._promote():
+                self._publisher(share, card, count, widest, used, there)
             return
         pool = min(free, key=lambda pool: (pool.category != "custom", pool.category in there, -min(count, len(pool.rows))))
         used.add(pool.key)
@@ -316,6 +349,10 @@ class Dealer:
                     dealt.setdefault(pool.key, []).extend(self._take(pool, 1))
             pools = [pool for pool in pools if pool.rows]
         if sum(map(len, dealt.values())) < FEWEST:
+            for pool in self.stock.pools:                              # nothing is lost to the other cards
+                pool.rows = dealt.get(pool.key, []) + pool.rows
+            if self._promote():
+                self._news(share, card, category, count, view, used)
             return
         used.update(dealt)
         share.cards[card] = {"providers": list(dealt), "view_mode": view}
@@ -346,6 +383,8 @@ class Dealer:
         pools = [pool for pool in self.stock.pools
                  if pool.category == "reddit" and pool.key not in used and len(pool.rows) >= FEWEST]
         if not pools:
+            if self._promote():
+                self._reddit(share, card, count, used)
             return
         pool = max(pools, key=lambda pool: len(pool.rows))
         used.add(pool.key)

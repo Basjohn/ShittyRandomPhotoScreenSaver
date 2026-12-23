@@ -17,7 +17,8 @@ def _colours(rgb):
 
 
 def _preset(mode, variant, rgb=(200, 60, 40), scene=False):
-    return SimpleNamespace(mode=mode, variant=variant, label=variant.title(), colours=_colours(rgb), picture=None, scene=scene)
+    return SimpleNamespace(mode=mode, variant=variant, label=variant.title(), colours=_colours(rgb), picture=None, scene=scene,
+                           case=variant)
 
 
 def _library(*walls):
@@ -85,7 +86,8 @@ def test_only_a_camera_that_can_circle_is_asked_to(captured, tmp_path):
     from core.settings.visualizer_mode_registry import iter_visualizer_mode_descriptors
     still = next(row.mode_id for row in iter_visualizer_mode_descriptors() if row.mode_id not in circling)
     presets = [_preset(sorted(circling)[0], "one"), _preset(still, "two")]
-    showcase_closeups.make(presets, [None] * 2, tmp_path / "out", recording=tmp_path / "m.jsonl", orbit=0.0, notify=lambda _line: None)
+    showcase_closeups.make(presets, [None] * 2, tmp_path / "out", recording=tmp_path / "m.jsonl", orbit=0.0, seconds=9.0,
+                           notify=lambda _line: None)
     assert [options.orbit for options in captured] == [0.0, None]
 
 
@@ -93,3 +95,79 @@ def test_a_picture_that_is_not_there_is_told_before_anything_renders(captured, t
     with pytest.raises(showcase_core.ShowcaseError, match="gone.png"):
         showcase_closeups.behind_each(_library(), [_preset("bubble", "one")], str(tmp_path / "gone.png"))
     assert not captured
+
+
+def test_all_have_one_size_and_no_frame_and_a_loop_that_is_closed(captured, tmp_path):
+    presets = [_preset("ribbon", "lake", scene=True), _preset("sphere", "coal"), _preset("sphere", "plain")]
+    showcase_closeups.make(presets, [Path("sea.png"), Path("red.png"), None], tmp_path / "out", recording=tmp_path / "m.jsonl",
+                           seconds=9.0, notify=lambda _line: None)
+    scene, figure, on_grey = captured
+    assert scene.edge_to_edge and scene.wallpaper is None and scene.close_in is None
+    for close in (figure, on_grey):
+        assert not close.edge_to_edge and close.close_in > 1.0
+    assert figure.wallpaper == Path("red.png") and on_grey.wallpaper is None
+    assert len({(row.output_width, row.duration_seconds, row.fps) for row in captured}) == 1
+    assert all(500 <= row.loop_ms <= 750 for row in captured)
+
+
+def test_each_shows_its_own_strongest_seconds_unless_a_second_is_given(captured, tmp_path, monkeypatch):
+    levels = {"early": [0.1] * 16 + [0.9] * 40 + [0.1] * 60, "late": [0.1] * 70 + [0.9] * 46}
+
+    def liveliness(case, _recording):
+        if case == "mute":
+            raise RuntimeError("no picture")
+        return levels[case]
+    monkeypatch.setattr(showcase_closeups.showcase_previews, "liveliness", liveliness)
+    presets = [_preset("bubble", name) for name in ("early", "mute", "late")]
+    made, failed = showcase_closeups.make(presets, [None] * 3, tmp_path / "out", recording=tmp_path / "m.jsonl",
+                                          notify=lambda _line: None)
+    begins = [options.start_seconds for options in captured]
+    assert len(made) == 2 and "no picture" in failed[0]
+    assert 4.0 <= begins[0] <= 14.0 - 6.7 + 0.3 and begins[1] >= 17.5
+    showcase_closeups.make(presets[:1], [None], tmp_path / "out", recording=tmp_path / "m.jsonl", seconds=2.0, notify=lambda _line: None)
+    assert captured[-1].start_seconds == 2.0
+
+
+def test_the_strongest_passage_ends_as_it_begins():
+    from tools.showcase_previews import LOOK_S, strong_passage
+
+    fading = [1.0 - number / 40 for number in range(40)]       # begins at its strongest and dies away
+    steady = [0.6] * 40
+    begin = strong_passage([0.0] * 16 + fading + steady, 6.0)
+    assert begin >= (16 + 40) * LOOK_S - 1.0
+
+
+def test_a_film_whose_loop_jumps_is_told(captured, tmp_path, monkeypatch):
+    plain = visualizer_capture_core.capture_webp
+    seams = iter(((2.0, 3.0), (9.0, 3.0)))
+
+    def capture(options, notify=None):
+        jump, largest = next(seams)
+        return {**plain(options, notify), "loop_jump": jump, "largest_step": largest, "usual_step": 1.0}
+    monkeypatch.setattr(visualizer_capture_core, "capture_webp", capture)
+    told = []
+    showcase_closeups.make([_preset("bubble", "one"), _preset("bubble", "two")], [None] * 2, tmp_path / "out",
+                           recording=tmp_path / "m.jsonl", seconds=9.0, notify=told.append)
+    assert ["JUMPS" in line for line in told if line.startswith("the loop")] == [False, True]
+
+
+def test_a_presets_picture_is_drawn_anew_when_its_modes_shaders_change(tmp_path, monkeypatch):
+    from tools import showcase_previews
+
+    preset = tmp_path / "preset_1.json"
+    preset.write_text("{}", encoding="utf-8")
+    (tmp_path / "ribbon.frag").write_text("one", encoding="utf-8")
+    (tmp_path / "rain.frag").write_text("one", encoding="utf-8")
+    monkeypatch.setattr(showcase_previews, "SHADERS", tmp_path)
+
+    def path():
+        showcase_previews._digest.cache_clear()
+        showcase_previews._shaders.cache_clear()
+        return showcase_previews.picture_path(SimpleNamespace(preset_file=str(preset), identity="ribbon", variant="lake"))
+    first = path()
+    (tmp_path / "rain.frag").write_text("two", encoding="utf-8")
+    assert path() == first
+    (tmp_path / "ribbon.frag").write_text("two", encoding="utf-8")
+    assert path() != first
+    showcase_previews._digest.cache_clear()
+    showcase_previews._shaders.cache_clear()
