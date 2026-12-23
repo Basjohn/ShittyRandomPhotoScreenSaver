@@ -13,7 +13,8 @@ always reaches the edge, because its own width is only that of the family it sho
 it (``shared_styles.end_with_column``).
 
 It runs when a scope is first styled and again for scopes that are built or shown later (the pass's existing
-one-shot lazy hook); it holds no state, timer, poll or per-frame filter.
+one-shot lazy hook, which hands over everything that came in one turn of the event loop, so that a column is worked out
+once and not once for each of its members); it holds no state, timer, poll or per-frame filter.
 """
 from __future__ import annotations
 
@@ -28,7 +29,7 @@ NEAR = 0.7
 
 
 def _is_box(widget: QWidget | None) -> bool:
-    return (isinstance(widget, QAbstractSpinBox) or hasattr(widget, "end_with_column")
+    return (isinstance(widget, QAbstractSpinBox) or hasattr(type(widget), "end_with_column")
             or isinstance(widget, QLineEdit) and bool(widget.property("settingsEndsWithColumn")))
 
 
@@ -136,10 +137,25 @@ def _shared_edges(widths: list[int], limit: int) -> list[int]:
     return edges
 
 
-def equalise_columns(scope: QWidget) -> None:
-    """End the boxes of every column under ``scope`` at one edge, as the module says."""
-    boxes = [scope] if _is_box(scope) else []
-    boxes.extend(box for kind in (QAbstractSpinBox, QComboBox, QLineEdit) for box in scope.findChildren(kind) if _is_box(box))
+def _outermost(scopes: tuple[QWidget, ...]) -> list[QWidget]:
+    """The scopes that lie in no other one."""
+    known, outermost = set(scopes), []
+    for scope in dict.fromkeys(scopes):
+        above = scope.parentWidget()
+        while above is not None and above not in known:
+            above = above.parentWidget()
+        if above is None:
+            outermost.append(scope)
+    return outermost
+
+
+def equalise_columns(*scopes: QWidget) -> None:
+    """End the boxes of every column under ``scopes`` at one edge, as the module says."""
+    boxes: list[QWidget] = []
+    for scope in _outermost(scopes):
+        boxes.extend([scope] if _is_box(scope) else [])
+        boxes.extend(box for kind in (QAbstractSpinBox, QComboBox, QLineEdit) for box in scope.findChildren(kind)
+                     if _is_box(box))
     done: set[int] = set()
     for box in boxes:
         if id(box) in done:

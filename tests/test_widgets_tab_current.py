@@ -1650,3 +1650,23 @@ def test_a_section_is_built_into_a_page_that_already_has_its_styles(qt_app, sett
         assert seen and all(styled and placed for styled, placed in seen)
     finally:
         tab.deleteLater()
+
+
+def test_a_page_makes_no_stacking_forecast_for_each_box_it_fills(qt_app, settings_manager, monkeypatch):
+    """A page's boxes are filled before they are wired: one forecast goes through the settings of every widget, and the
+    Steam page made eight of them before it was seen."""
+    for family in get_widget_family_descriptors():
+        settings_manager.set(f"widgets.family_activation.{family.family_id}", True)
+    tab = WidgetsTab(settings_manager, lazy_sections=True)
+    made, build = [], WidgetsTab._build_current_widgets_config
+    monkeypatch.setattr(WidgetsTab, "_build_current_widgets_config", lambda self: made.append(1) or build(self))
+    try:
+        forecasts = {}
+        for index, descriptor in enumerate(tab._widget_section_descriptors):
+            made.clear()
+            tab._build_lazy_subtab_content(index)
+            assert index in tab._subtab_content_built
+            forecasts[descriptor.section_id] = len(made)
+        assert max(forecasts.values()) <= 1, forecasts
+    finally:
+        tab.deleteLater()

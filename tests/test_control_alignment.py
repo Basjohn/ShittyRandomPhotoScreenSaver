@@ -718,6 +718,32 @@ def test_fields_of_one_column_are_equally_high_and_end_at_one_edge(qt_app):
         _close(host)
 
 
+def test_a_page_built_later_has_each_of_its_columns_worked_out_once(qt_app, monkeypatch):
+    """Every widget of a page that is built into a styled window gets a style pass of its own; its columns are not worked
+    out again in each (Steam and Feeds opened 150 to 240 ms later that way)."""
+    from ui import settings_control_columns
+
+    host, rows = _pairs_host(qt_app)
+    host.show()
+    apply_shadows_to_inputs(host)
+    _pump(qt_app)
+    looked_at = []
+    box_column = settings_control_columns.box_column
+    monkeypatch.setattr(settings_control_columns, "box_column", lambda box: looked_at.append(box) or box_column(box))
+    page = QWidget()
+    form = QVBoxLayout(page)
+    boxes = [_filled("Bottom Center"), *(QSpinBox() for _ in range(9))]
+    for box in boxes:
+        _row(form, "A:", box)
+    rows.addWidget(page)
+    _pump(qt_app)
+    try:
+        assert len({box.width() for box in boxes}) == 1             # it is one column, and it was equalised
+        assert 1 <= len(looked_at) < len(boxes) / 2
+    finally:
+        _close(host)
+
+
 def test_what_is_too_wide_for_the_pairs_of_a_column_widens_nothing_else(qt_app):
     spin, zones, near, number = QSpinBox(), _filled("America / Argentina / Buenos"), _filled("Bottom Center"), QSpinBox()
     number.setRange(0, 2_147_483_647)

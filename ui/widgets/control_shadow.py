@@ -29,6 +29,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from shiboken6 import isValid
+
 from ui.settings_theme_runtime import (
     get_active_settings_theme,
     subscribe_settings_theme,
@@ -1087,6 +1089,16 @@ def _style_scope(
     scope: QWidget,
     target_types: tuple[Type[QWidget], ...],
 ) -> None:
+    _style_widgets(scope, target_types)
+    # Same pass, same reason: columns of boxes (never under their hint, one right edge per stacked column).
+    from ui.settings_control_columns import equalise_columns
+    equalise_columns(scope)
+
+
+def _style_widgets(
+    scope: QWidget,
+    target_types: tuple[Type[QWidget], ...],
+) -> None:
     # Font policy has its own adapter; share this existing one-shot/lazy style
     # pass so it does not need a second QObject watcher or recurring work.
     from ui.theme_typography import apply_settings_typography
@@ -1094,9 +1106,6 @@ def _style_scope(
     _style_one_widget(scope, target_types)
     for widget in scope.findChildren(QWidget):
         _style_one_widget(widget, target_types)
-    # Same pass, same reason: columns of boxes (never under their hint, one right edge per stacked column).
-    from ui.settings_control_columns import equalise_columns
-    equalise_columns(scope)
 
 
 class _SettingsShadowWatcher(QObject):
@@ -1110,6 +1119,7 @@ class _SettingsShadowWatcher(QObject):
         super().__init__(root)
         self._root_ref = weakref.ref(root)
         self._target_types = target_types
+        self._columns_due: list[weakref.ReferenceType[QWidget]] = []
         self._install_tree(root)
 
     def reconfigure(self, target_types: tuple[Type[QWidget], ...]) -> None:
@@ -1143,12 +1153,32 @@ class _SettingsShadowWatcher(QObject):
                 if _is_shadow_internal(target):
                     return
                 self._install_tree(target)
-                _style_scope(target, self._target_types)
+                _style_widgets(target, self._target_types)
+                self._defer_columns(ref)
             except RuntimeError:
                 # C++ object may have been deleted before the queued polish.
                 return
 
         QTimer.singleShot(0, _apply)
+
+    def _defer_columns(self, ref: weakref.ReferenceType[QWidget]) -> None:
+        """A page that is being built queues a pass for each of its widgets; its columns are worked out once, when the
+        last of them has its style."""
+        self._columns_due.append(ref)
+        if len(self._columns_due) > 1:
+            return
+        watcher = weakref.ref(self)
+
+        def _settle() -> None:
+            from ui.settings_control_columns import equalise_columns
+
+            owner = watcher()
+            if owner is None:
+                return
+            due, owner._columns_due = owner._columns_due, []
+            equalise_columns(*(scope for scope in (held() for held in due) if scope is not None and isValid(scope)))
+
+        QTimer.singleShot(0, _settle)
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # type: ignore[override]
         if isinstance(watched, QWidget):
@@ -1272,8 +1302,9 @@ def apply_shadows_to_inputs(
     window = root.window()
     if isinstance(window, QWidget) and window is not root:
         # Static shell surfaces (title, sidebar and right content frame) are
-        # siblings of the tab root, so style them in the same idempotent pass.
-        _style_scope(window, target_types)
+        # siblings of the tab root, so style them in the same idempotent pass. The columns are the tab's own: the
+        # window's pass would work out those of every page opened before.
+        _style_widgets(window, target_types)
 
 
 def _ensure_styled_background(widget: QWidget) -> None:
