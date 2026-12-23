@@ -155,13 +155,13 @@ def test_all_and_none_of_a_column_change_what_can_be_chosen_in_it_only(qapp, set
     def pool():
         return dict(settings_manager.get("transitions", {})["pool"])
 
-    press("Put in Random: None")
+    press("In Random: None")
     assert {name for name, member in pool().items() if member} == {"Wipe"}, "an unavailable one keeps its choice"
-    press("Put in Random: All")
+    press("In Random: All")
     assert {name for name, member in pool().items() if not member} == {"Burn"}
     before = pool()
-    press("Make Available: None")
-    press("Make Available: All")
+    press("Available: None")
+    press("Available: All")
     assert pool() == before and all(box.isChecked() for box in tab._activation_checkboxes.values())
 
 

@@ -1766,11 +1766,7 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
                 if message:
                     # The theme's success / warning roles, live across theme changes (never fixed colours).
                     status_label.setText(message)
-                    shared_styles.bind_shared_styles(
-                        status_label,
-                        "STATUS_SUCCESS_LABEL_STYLE" if can_stack else "STATUS_WARNING_LABEL_STYLE",
-                        base_style="",
-                    )
+                    shared_styles.show_status(status_label, "success" if can_stack else "warning")
                 else:
                     status_label.setText("")
                     status_label.setStyleSheet("")

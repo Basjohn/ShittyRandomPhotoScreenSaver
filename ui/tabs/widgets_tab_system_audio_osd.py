@@ -83,7 +83,7 @@ def build_system_audio_osd_ui(tab: "WidgetsTab", layout: QVBoxLayout) -> QWidget
     position_row.addStretch()
 
     monitor_row, _ = add_aligned_row(display_half, "Display:")
-    tab.system_audio_osd_monitor_combo = StyledComboBox(size_variant="compact")
+    tab.system_audio_osd_monitor_combo = StyledComboBox()
     tab.system_audio_osd_monitor_combo.addItems(["ALL", "1", "2", "3"])
     tab._set_combo_text(
         tab.system_audio_osd_monitor_combo,
@@ -126,12 +126,12 @@ def build_system_audio_osd_ui(tab: "WidgetsTab", layout: QVBoxLayout) -> QWidget
         return spin
 
     font_size = amount("font_size", 11, 56, 1)
-    tab.system_audio_osd_font_family = StyledFontComboBox(size_variant="hero")
+    tab.system_audio_osd_font_family = StyledFontComboBox()
     tab.system_audio_osd_font_family.setCurrentFont(
         QFont(tab._default_str("system_audio_osd", "font_family"))
     )
     tab.system_audio_osd_font_family.currentFontChanged.connect(tab._save_settings)
-    add_font_row(controls, font_size, tab.system_audio_osd_font_family)
+    add_font_row(controls, tab.system_audio_osd_font_family, font_size)
 
     width_half, height_half = add_pair_row(controls)
     for place, label, setting in (

@@ -32,6 +32,7 @@ from ui.settings_outside_effects import with_outside_effect_note
 from ui.styled_popup import ColorSwatchButton, StyledPopup
 from ui.tabs import shared_styles
 from ui.tabs.shared_styles import (
+    end_with_column,
     STATUS_LABEL_STYLE,
     style_group_box,
     add_aligned_row,
@@ -848,7 +849,7 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     pos_row.addStretch()
 
     disp_row = _aligned_row(display_half, "Display:")
-    tab.gmail_monitor_combo = StyledComboBox(size_variant="compact")
+    tab.gmail_monitor_combo = StyledComboBox()
     tab.gmail_monitor_combo.addItems(["ALL", "1", "2", "3"])
     tab.gmail_monitor_combo.currentTextChanged.connect(tab._save_settings)
     tab.gmail_monitor_combo.currentTextChanged.connect(tab._update_stack_status)
@@ -861,8 +862,9 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.gmail_stack_status.setStyleSheet(STATUS_LABEL_STYLE)
     add_row_note(layout_inner, tab.gmail_stack_status)
 
-    # Width
-    width_row = _aligned_row(layout_inner, "Width:")
+    # How wide the card is, and how far from the screen's edge
+    width_half, margin_half = add_pair_row(layout_inner)
+    width_row = _aligned_row(width_half, "Width:")
     tab.gmail_width = QSpinBox()
     tab.gmail_width.setRange(200, 1200)
     tab.gmail_width.setSingleStep(10)
@@ -872,6 +874,16 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.gmail_width.valueChanged.connect(tab._save_settings)
     width_row.addWidget(tab.gmail_width)
     width_row.addStretch()
+
+    margin_row = _aligned_row(margin_half, "Margin:")
+    tab.gmail_margin = QSpinBox()
+    tab.gmail_margin.setRange(0, 100)
+    tab.gmail_margin.setSuffix(" px")
+    tab.gmail_margin.setValue(tab._default_int('gmail', 'margin'))
+    tab.gmail_margin.setAccelerated(True)
+    tab.gmail_margin.valueChanged.connect(tab._save_settings)
+    margin_row.addWidget(tab.gmail_margin)
+    margin_row.addStretch()
 
     # Limit, and how often it is fetched
     limit_half, refresh_half = add_pair_row(layout_inner)
@@ -899,17 +911,18 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     refresh_row.addWidget(tab.gmail_refresh)
     refresh_row.addStretch()
 
-    # Filter label
-    filter_row = _aligned_row(layout_inner, "Label Filter:")
+    # Which mail, of which account
+    filter_half, slot_half = add_pair_row(layout_inner)
+    filter_row = _aligned_row(filter_half, "Label Filter:")
     tab.gmail_filter_label = QLineEdit()
     tab.gmail_filter_label.setText(tab._default_str('gmail', 'filter_label'))
     tab.gmail_filter_label.setPlaceholderText("e.g. INBOX, CATEGORY_PRIMARY")
-    tab.gmail_filter_label.setMinimumWidth(180)
+    end_with_column(tab.gmail_filter_label)
     tab.gmail_filter_label.textChanged.connect(tab._save_settings)
     filter_row.addWidget(tab.gmail_filter_label)
     filter_row.addStretch()
 
-    account_slot_row = _aligned_row(layout_inner, "Account Slot:")
+    account_slot_row = _aligned_row(slot_half, "Account Slot:")
     tab.gmail_account_slot = QSpinBox()
     tab.gmail_account_slot.setRange(0, 9)
     tab.gmail_account_slot.setValue(tab._default_int('gmail', 'account_slot'))
@@ -926,7 +939,7 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
         defer_initial_visibility=True,
     )
 
-    # Font: how large, and which
+    # Font: which, and how large
     from ui.widgets import StyledFontComboBox
     tab.gmail_font_size = QSpinBox()
     tab.gmail_font_size.setRange(8, 48)
@@ -934,22 +947,11 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.gmail_font_size.setValue(tab._default_int('gmail', 'font_size'))
     tab.gmail_font_size.setAccelerated(True)
     tab.gmail_font_size.valueChanged.connect(tab._save_settings)
-    tab.gmail_font_combo = StyledFontComboBox(size_variant="hero")
+    tab.gmail_font_combo = StyledFontComboBox()
     default_font = tab._default_str('gmail', 'font_family')
     tab.gmail_font_combo.setCurrentFont(QFont(default_font))
     tab.gmail_font_combo.currentFontChanged.connect(tab._save_settings)
-    add_font_row(appearance_inner, tab.gmail_font_size, tab.gmail_font_combo)
-
-    # Margin
-    margin_row = _aligned_row(appearance_inner, "Margin:")
-    tab.gmail_margin = QSpinBox()
-    tab.gmail_margin.setRange(0, 100)
-    tab.gmail_margin.setSuffix(" px")
-    tab.gmail_margin.setValue(tab._default_int('gmail', 'margin'))
-    tab.gmail_margin.setAccelerated(True)
-    tab.gmail_margin.valueChanged.connect(tab._save_settings)
-    margin_row.addWidget(tab.gmail_margin)
-    margin_row.addStretch()
+    add_font_row(appearance_inner, tab.gmail_font_combo, tab.gmail_font_size)
 
     # What a mail shows
     shown = add_check_columns(appearance_inner)
@@ -996,6 +998,12 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.gmail_show_header_border.stateChanged.connect(tab._save_settings)
     shown.addWidget(tab.gmail_show_header_border)
 
+    tab.gmail_desaturate = QCheckBox("Desaturate Logo When No Unread")
+    tab.gmail_desaturate.setProperty("circleIndicator", True)
+    tab.gmail_desaturate.setChecked(tab._default_bool('gmail', 'desaturate_when_no_unread'))
+    tab.gmail_desaturate.stateChanged.connect(tab._save_settings)
+    shown.addWidget(tab.gmail_desaturate)
+
     tab.gmail_show_timestamp = QCheckBox("Show Time Received")
     tab.gmail_show_timestamp.setProperty("circleIndicator", True)
     tab.gmail_show_timestamp.setChecked(tab._default_bool('gmail', 'show_timestamp'))
@@ -1004,7 +1012,7 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     time_half.addWidget(tab.gmail_show_timestamp)
 
     date_mode_row = _aligned_row(date_half, "Date Style:")
-    tab.gmail_date_display_mode = StyledComboBox(size_variant="compact")
+    tab.gmail_date_display_mode = StyledComboBox()
     tab.gmail_date_display_mode.addItems(["Relative", "Numerical", "Words"])
     tab.gmail_date_display_mode.currentTextChanged.connect(tab._save_settings)
     tab.gmail_date_display_mode.setEnabled(tab.gmail_show_timestamp.isChecked())
@@ -1081,12 +1089,6 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     balance_row.addWidget(tab.gmail_sender_subject_ratio)
     balance_row.addWidget(tab.gmail_sender_subject_ratio_label)
     balance_row.addStretch()
-
-    tab.gmail_desaturate = QCheckBox("Desaturate Logo When No Unread")
-    tab.gmail_desaturate.setProperty("circleIndicator", True)
-    tab.gmail_desaturate.setChecked(tab._default_bool('gmail', 'desaturate_when_no_unread'))
-    tab.gmail_desaturate.stateChanged.connect(tab._save_settings)
-    appearance_inner.addWidget(tab.gmail_desaturate)
 
     # Text color
     color_row = _aligned_row(appearance_inner, "Text Colour:")

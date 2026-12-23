@@ -54,9 +54,7 @@ from ui.styled_popup import ColorSwatchButton, StyledPopup
 from ui.settings_theme_runtime import get_active_settings_theme
 from ui.tabs import shared_styles
 from ui.tabs.shared_styles import (
-    STATUS_ATTENTION_COLOR,
     STATUS_LABEL_STYLE,
-    STATUS_READY_COLOR,
     add_aligned_row,
     add_check_columns,
     add_font_row,
@@ -236,21 +234,16 @@ class _DraggableSteamApiKeyDialog(QDialog):
 
 def _set_connection_status(tab: "WidgetsTab", message: str, *, state: str = "pending") -> None:
     """Update only in-memory UI status; normal settings never hold credentials."""
-    colors = {
-        "connected": STATUS_READY_COLOR,
-        "warning": STATUS_ATTENTION_COLOR,
-        "error": "#ed7777",
-        "pending": "#d0d0d0",
-    }
+    kinds = {"connected": "success", "warning": "warning", "error": "error"}
     label = getattr(tab, "steam_connection_status", None)
     if label is not None:
         label.setText(message)
-        label.setStyleSheet(f"{STATUS_LABEL_STYLE} color: {colors.get(state, colors['pending'])};")
+        shared_styles.show_status(label, kinds.get(state, "pending"))
     access = getattr(tab, "steam_access_status", None)
     if access is not None:
         ready = state == "connected"
         access.setText("Steam Account Access Is Ready." if ready else "Please Connect Both For Access")
-        access.setStyleSheet(f"{STATUS_LABEL_STYLE} color: {STATUS_READY_COLOR if ready else STATUS_ATTENTION_COLOR};")
+        shared_styles.show_status(access, "success" if ready else "warning")
 
 
 def _set_connection_checks(tab: "WidgetsTab", *, identity_ready: bool, key_ready: bool) -> None:
@@ -261,7 +254,7 @@ def _set_connection_checks(tab: "WidgetsTab", *, identity_ready: bool, key_ready
         label = getattr(tab, attr, None)
         if label is not None:
             label.setText("Connected" if ready else "Not connected")
-            label.setStyleSheet(f"{STATUS_LABEL_STYLE} color: {STATUS_READY_COLOR if ready else STATUS_ATTENTION_COLOR};")
+            shared_styles.show_status(label, "success" if ready else "warning")
 
 
 def _set_saved_connection_feedback(tab: "WidgetsTab", message: str | None, *, success: bool = False) -> None:
@@ -273,7 +266,7 @@ def _set_saved_connection_feedback(tab: "WidgetsTab", message: str | None, *, su
         label.hide()
         return
     label.setText(message)
-    label.setStyleSheet(f"{STATUS_LABEL_STYLE} color: {STATUS_READY_COLOR if success else STATUS_ATTENTION_COLOR};")
+    shared_styles.show_status(label, "success" if success else "warning")
     label.show()
 
 
@@ -286,7 +279,7 @@ def _apply_steam_connection_status(tab: "WidgetsTab", status: SteamConnectionSta
             label = getattr(tab, name, None)
             if label is not None:
                 label.setText("Saved (unchecked)")
-                label.setStyleSheet(f"{STATUS_LABEL_STYLE} color: {STATUS_ATTENTION_COLOR};")
+                shared_styles.show_status(label, "warning")
         access = getattr(tab, "steam_access_status", None)
         if access is not None:
             access.setText("Saved credentials; keyring availability is unchecked.")
@@ -844,11 +837,11 @@ def _on_abandonment_manual_refresh(tab: "WidgetsTab") -> None:
             outcome = task_result.result if task_result.success else None
             if outcome is not None and outcome.snapshot.owned_result.ok:
                 status.setText("Steam library refreshed successfully.")
-                status.setStyleSheet(f"{STATUS_LABEL_STYLE} color: #72d696;")
+                shared_styles.show_status(status, "success")
                 _hydrate_abandonment_library_choices(tab)
                 return
             status.setText("Library refresh needs a working Steam connection or visible game details.")
-            status.setStyleSheet(f"{STATUS_LABEL_STYLE} color: #efad5a;")
+            shared_styles.show_status(status, "warning")
 
         ThreadManager.run_on_ui_thread(_apply_result)
 
@@ -861,7 +854,7 @@ def _on_abandonment_manual_refresh(tab: "WidgetsTab") -> None:
     except Exception:
         button.setEnabled(True)
         status.setText("Could not start the Steam library refresh.")
-        status.setStyleSheet(f"{STATUS_LABEL_STYLE} color: #ed7777;")
+        shared_styles.show_status(status, "error")
 
 
 def _set_combo_data(
@@ -1019,7 +1012,7 @@ def _build_card_group(
     position_row.addStretch()
 
     display_row = _aligned_row(display_half, "Display:")
-    monitor = StyledComboBox(size_variant="compact")
+    monitor = StyledComboBox()
     monitor.addItems(["ALL", "1", "2", "3"])
     monitor.currentTextChanged.connect(tab._save_settings)
     monitor.currentTextChanged.connect(tab._update_stack_status)
@@ -1096,11 +1089,11 @@ def _build_card_group(
     font_size.setValue(tab._default_int(key, "font_size"))
     font_size.valueChanged.connect(tab._save_settings)
     setattr(tab, font_attr, font_size)
-    font_family = StyledFontComboBox(size_variant="hero")
+    font_family = StyledFontComboBox()
     font_family.setCurrentFont(QFont(tab._default_str(key, "font_family")))
     font_family.currentFontChanged.connect(tab._save_settings)
     setattr(tab, font_family_attr, font_family)
-    add_font_row(appearance_layout, font_size, font_family)
+    add_font_row(appearance_layout, font_family, font_size)
 
     if key == "steam_progress":
         art = QCheckBox("Show Game Artwork")
@@ -1138,7 +1131,7 @@ def _build_card_group(
         trunc_row = _aligned_row(limit_half, "Headline Limit:")
         trunc = QSpinBox()
         trunc.setRange(48, 300)
-        trunc.setSuffix(" letters")
+        trunc.setSuffix(" chars")
         trunc.setValue(tab._default_int(key, "headline_truncation_chars"))
         trunc.valueChanged.connect(tab._save_settings)
         tab.steam_progress_headline_truncation_chars = trunc
@@ -1210,7 +1203,8 @@ def _build_card_group(
         )
 
     if key == "achievement_pulse":
-        selection_row = _aligned_row(content_layout, "Game Selection:")
+        selection_half, appid_half = add_pair_row(content_layout)
+        selection_row = _aligned_row(selection_half, "Game Selection:")
         selection_mode = StyledComboBox()
         for label_text, mode in _ACHIEVEMENT_SELECTION_OPTIONS:
             selection_mode.addItem(label_text, mode)
@@ -1223,7 +1217,7 @@ def _build_card_group(
         selection_row.addWidget(selection_mode)
         selection_row.addStretch()
 
-        appid_row = _aligned_row(content_layout, "Custom App ID:")
+        appid_row = _aligned_row(appid_half, "Custom App ID:")
         custom_appid = QSpinBox()
         custom_appid.setRange(0, 2_147_483_647)
         custom_appid.setSpecialValueText("Not set")

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from PySide6.QtCore import QSize, Qt
+from PySide6.QtCore import QEvent, Qt
 from PySide6.QtWidgets import QFontComboBox
 
 from ui.tabs import shared_styles
@@ -14,6 +14,9 @@ from ui.widgets.styled_combo_box import FollowsEntries, SizeVariant, style_combo
 
 class StyledFontComboBox(FollowsEntries, QFontComboBox):
     """Font picker that matches StyledComboBox visuals."""
+
+    _most_width = 0
+    _shortened = ""          # what the field paints of a name that does not fit in ``_most_width``
 
     def __init__(
         self,
@@ -35,18 +38,40 @@ class StyledFontComboBox(FollowsEntries, QFontComboBox):
     # ------------------------------------------------------------------
     # Qt overrides
     # ------------------------------------------------------------------
-    def sizeHint(self) -> QSize:  # type: ignore[override]
+    def _shown_width(self) -> int:
+        return self._with_padding(self.fontMetrics().horizontalAdvance(self.currentText())).width()
+
+    def own_width(self) -> int:
         """As wide as the family it shows plus the style's padding: the shared combo rule (the box matches its
-        text, nothing is cut), read against the shown name. The longest installed family can be twice the width
-        of every neighbouring control, and no row needs room for a name it is not showing; the list below still
-        opens as wide as its longest name."""
-        hint = self.entries_size()
-        shown = self._with_padding(self.fontMetrics().horizontalAdvance(self.currentText()))
-        hint.setWidth(min(hint.width(), shown.width()))
-        return hint
+        text), read against the shown name. The longest installed family can be twice the width of every
+        neighbouring control, and no row needs room for a name it is not showing; the list below still opens as wide
+        as its longest name. ``keep_within`` caps it."""
+        shown = min(self.entries_size().width(), self._shown_width())
+        return min(shown, self._most_width) if self._most_width else shown
+
+    def keep_within(self, width: int) -> None:
+        """The most this box takes: a longer family name is shortened in it, and its tooltip says it whole."""
+        self._most_width = int(width)
+        self._follow_shown_family()
 
     def _follow_shown_family(self, _family: str = "") -> None:
         self.updateGeometry()   # the field's width is the shown family's
+        if not self._most_width:
+            return
+        family, metrics, needed = self.currentText(), self.fontMetrics(), self._shown_width()
+        self._shortened = "" if needed <= self._most_width else metrics.elidedText(
+            family, Qt.TextElideMode.ElideRight, self._most_width - needed + metrics.horizontalAdvance(family))
+        self.setToolTip(family if self._shortened else "")
+
+    def changeEvent(self, event) -> None:  # type: ignore[override]
+        super().changeEvent(event)
+        if event.type() in (QEvent.Type.FontChange, QEvent.Type.StyleChange):
+            self._follow_shown_family()
+
+    def initStyleOption(self, option) -> None:  # type: ignore[override]
+        super().initStyleOption(option)
+        if self._shortened:
+            option.currentText = self._shortened
 
     # A tab loads its values with this box's signals blocked, so the change signal alone misses the load.
     def setCurrentFont(self, font) -> None:  # type: ignore[override]

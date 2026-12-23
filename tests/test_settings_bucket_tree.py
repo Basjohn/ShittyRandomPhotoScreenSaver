@@ -8,7 +8,7 @@ from ui.tabs.shared_styles import (
     add_aligned_row_widget, add_check_columns, add_pair_row, apply_shared_label_style, build_bucket_toggle,
 )
 from tests._invisible_windows import keep_off_screen
-from ui.widgets.bucket_tree import BUCKET_CHILD_INDENT, BucketTreeBody
+from ui.widgets.bucket_tree import BUCKET_CHILD_INDENT, RAIL_AT, BucketTreeBody
 
 
 def _settle(app):
@@ -29,11 +29,34 @@ def _assert_painted_rail_ends_at(body, y):
     """Read native pixels: decoration exists, but no trunk overruns its leaf."""
     image = body.grab().toImage()
     dpr = image.devicePixelRatio()
-    x = body.layout().contentsMargins().left() / 2.0
+    x = RAIL_AT + 0.5
     def pixel(px, py):
         return image.pixelColor(round(px * dpr), round(py * dpr))
     assert pixel(x, 3) != pixel(x + 4, 3)
     assert pixel(x, y + 5) == pixel(x + 4, y + 5)
+
+
+def test_a_branch_keeps_clear_of_the_words_it_leads_to(qt_app):
+    """It ended 3 px before the first letter and read as a minus sign: "-Position:"."""
+    host = QWidget()
+    _parent, body, children = build_bucket_toggle(QVBoxLayout(host), "Parent", expanded=True)
+    label = QLabel("Position:")
+    children.addWidget(label)
+    host.resize(400, 200)
+    keep_off_screen(host).show()
+    try:
+        _settle(qt_app)
+        image = body.grab().toImage()
+        dpr = image.devicePixelRatio()
+        words, middle = _anchor(label, body)
+        bare = image.pixelColor(round((words - 1) * dpr), 0)
+        line = [x for x in range(round(words * dpr))
+                if any(image.pixelColor(x, round(middle * dpr) + off) != bare for off in (-1, 0, 1))]
+        assert line, "no branch is painted"
+        assert words * dpr - max(line) >= 6 * dpr              # 9 px on the operator's 150 % screens
+        assert max(line) - min(line) >= 5 * dpr                # and it is still a branch, not a dot on the rail
+    finally:
+        host.close()
 
 
 def test_nested_bucket_rails_stop_at_headers_and_visible_rows(qt_app):

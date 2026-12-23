@@ -10,12 +10,41 @@ from collections.abc import Iterator
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
-from PySide6.QtWidgets import QGridLayout, QLabel, QLayout, QLayoutItem, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QGridLayout, QLabel, QLayout, QLayoutItem, QSizePolicy, QVBoxLayout, QWidget
 
 from ui.settings_theme_runtime import get_active_settings_theme
 
 
 BUCKET_CHILD_INDENT = 18  # logical pixels; one shared gutter per hierarchy level
+RAIL_AT = 4               # where the rail stands in that gutter
+BRANCH_CLEARANCE = 7      # between a branch and the words it leads to: touching them, it read as a minus sign
+
+
+def _rail_pen() -> QPen:
+    color = QColor(*get_active_settings_theme().bucket_rail_color().as_tuple())
+    color.setAlphaF(color.alphaF() * 0.42)
+    pen = QPen(color, 1.0)
+    pen.setCapStyle(Qt.PenCapStyle.FlatCap)
+    return pen
+
+
+class RailLine(QWidget):
+    """One thin line in the rails' colour: upright between two lists that stand side by side, level from a name to what
+    belongs to it in the next column. It takes the room its layout has left."""
+
+    def __init__(self, orientation: Qt.Orientation, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        grow, thin = QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
+        self._level = orientation == Qt.Orientation.Horizontal
+        self.setSizePolicy(*((grow, thin) if self._level else (thin, grow)))
+        (self.setFixedHeight if self._level else self.setFixedWidth)(1)
+
+    def paintEvent(self, _event) -> None:  # type: ignore[override]
+        painter = QPainter(self)
+        painter.setPen(_rail_pen())
+        painter.drawLine(QPointF(0.5, 0.5), QPointF(self.width() - 0.5, 0.5) if self._level
+                         else QPointF(0.5, self.height() - 0.5))
+        painter.end()
 
 
 def _items(layout: QLayout) -> list[QLayoutItem]:
@@ -132,26 +161,20 @@ class BucketTreeBody(QWidget):
         anchors = self.branch_anchors()
         if not anchors:
             return
-        # The current layout margin defines the gutter; endpoints always come
-        # from the actual widgets, including after resize/DPI/condition changes.
-        gutter = self.layout().contentsMargins().left()
-        rail_x = gutter / 2.0
-        anchors = tuple(point for point in anchors if point.x() > rail_x + 2.0)
+        # The endpoints always come from the actual widgets, including after resize/DPI/condition changes.
+        rail_x = RAIL_AT + 0.5
+        anchors = tuple(point for point in anchors if point.x() > rail_x + BRANCH_CLEARANCE)
         if not anchors:
             return
         path = QPainterPath(QPointF(rail_x, 0.0))
         path.lineTo(rail_x, max(point.y() for point in anchors))
         for point in anchors:
             path.moveTo(rail_x, point.y())
-            path.lineTo(point.x() - 3.0, point.y())
-        color = QColor(*get_active_settings_theme().bucket_rail_color().as_tuple())
-        color.setAlphaF(color.alphaF() * 0.42)
+            path.lineTo(point.x() - BRANCH_CLEARANCE, point.y())
         painter = QPainter(self)
         painter.setClipRect(event.rect())
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        pen = QPen(color, 1.0)
-        pen.setCapStyle(Qt.PenCapStyle.FlatCap)
-        painter.setPen(pen)
+        painter.setPen(_rail_pen())
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawPath(path)
         painter.end()

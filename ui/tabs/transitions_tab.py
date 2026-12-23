@@ -51,15 +51,10 @@ from ui.tabs.shared_styles import (
 from ui.styled_popup import ColorSwatchButton, StyledColorPicker
 from ui.widgets import StyledComboBox
 from ui.flow_layout import FlowContainer
+from ui.widgets.bucket_tree import RailLine
 from ui.widgets.nav_pill import NavPill
 from ui.widgets.outlined_button import OutlinedButton
 from ui.widgets.visual_controls import DirectionChoiceMapper
-
-#: The setup list's two columns: the name with its dot, and the dot under "In random", close to its name and well away
-#: from the next block. With the space between them they are a pair's first half, so the second block stands under the
-#: second pair of buttons.
-_MODULE_NAME_WIDTH = 236
-_MODULE_POOL_WIDTH = shared_styles.PAIR_FIRST_WIDTH - shared_styles.PAIR_SPACING - _MODULE_NAME_WIDTH
 
 logger = get_logger(__name__)
 
@@ -372,7 +367,7 @@ class TransitionsTab(QWidget):
         # "currently edited transition" value model that the existing per-transition
         # load/update/save logic already reads from. Phase I removes it once that
         # logic is migrated off it.
-        self.transition_combo = StyledComboBox(size_variant="hero")
+        self.transition_combo = StyledComboBox()
         self.transition_combo.addItems(_TRANSITION_SETTING_NAMES)
         # No signal connection: the combo is a passive selection MIRROR only.
         # ``_current_transition`` is the authoritative selection; the pill nav
@@ -487,7 +482,7 @@ class TransitionsTab(QWidget):
         page_layout.setContentsMargins(0, 0, 0, 0)
         page_layout.setSpacing(16)
 
-        group = QGroupBox("Transition Modules")
+        group = QGroupBox("Transitions and Random")
         style_group_box(group)
         rows = shared_styles.fit_group_layout(QVBoxLayout(group), spacing=shared_styles.BUCKET_ROW_SPACING)
 
@@ -496,54 +491,67 @@ class TransitionsTab(QWidget):
         self._use_random_checkbox.toggled.connect(self._on_use_random_toggled)
         rows.addWidget(self._use_random_checkbox)
 
-        # One list for both questions, and what sets a whole column: which transitions there are, and which of those
-        # Random picks from.
-        available_half, random_half = shared_styles.add_pair_row(rows)
-        for half, words, setter in ((available_half, "Make Available", self._set_all_transition_activation),
-                                    (random_half, "Put in Random", self._set_all_pool_membership)):
-            row = self._aligned_row(half, f"{words}:")
+        # One list for both questions, under what sets a whole column of it: which transitions there are, and which of
+        # those Random picks from.
+        columns = (("Available", self._set_all_transition_activation), ("In Random", self._set_all_pool_membership))
+        whole_list = QHBoxLayout()
+        whole_list.setContentsMargins(0, 8, 0, 8)
+        whole_list.setSpacing(12)
+        for words, setter in columns:
+            whole_list.addWidget(shared_styles.create_inline_label(f"{words}:"))
             for label, wanted in (("All", True), ("None", False)):
                 button = OutlinedButton(label, role="secondary")
                 button.setAccessibleName(f"{words}: {label}")
                 button.clicked.connect(lambda _checked=False, apply=setter, value=wanted: apply(value))
-                row.addWidget(button)
-            row.addStretch()
+                whole_list.addWidget(button)
+            whole_list.addSpacing(2 * shared_styles.PAIR_SPACING)
+        whole_list.addStretch()
+        rows.addLayout(whole_list)
 
-        # Two blocks side by side, each read downwards; the second starts where a pair's second half starts.
-        table = QGridLayout()
-        table.setContentsMargins(0, 0, 0, 0)
-        table.setHorizontalSpacing(shared_styles.PAIR_SPACING)
-        table.setVerticalSpacing(0)
-        per_block = (len(_TRANSITION_SETTING_NAMES) + 1) // 2
+        # Two blocks side by side, each read downwards; the second starts where a pair's second half starts. A name's
+        # second dot stands right behind the longest name of its block, with a thin line from a shorter name to it, then
+        # comes a gap with an upright line in it: no dot can be taken for one of the other block, or of the next name.
         self._activation_checkboxes = {}
         self._pool_checkboxes = {}
-        for index, name in enumerate(_TRANSITION_SETTING_NAMES):
-            block, line = divmod(index, per_block)
-            if line == 0:
-                for column, words in enumerate(("Available", "In Random")):
-                    heading = QLabel(words)
-                    shared_styles.apply_shared_label_style(heading, "LIST_HEADING_STYLE")
-                    table.addWidget(heading, 0, block * 2 + column)
-                table.setColumnMinimumWidth(block * 2, _MODULE_NAME_WIDTH)
-                table.setColumnMinimumWidth(block * 2 + 1, _MODULE_POOL_WIDTH)
-            row = QCheckBox(name)
-            row.setProperty("circleIndicator", True)
-            row.setChecked(True)
-            row.toggled.connect(
-                lambda checked, n=name: self._on_transition_activation_toggled(n, checked)
-            )
-            self._activation_checkboxes[name] = row
-            table.addWidget(row, line + 1, block * 2)
-            pooled = QCheckBox()
-            pooled.setProperty("circleIndicator", True)
-            pooled.setAccessibleName(f"{name}: in random")
-            pooled.toggled.connect(
-                lambda checked, n=name: self._on_pool_membership_toggled(n, checked)
-            )
-            self._pool_checkboxes[name] = pooled
-            table.addWidget(pooled, line + 1, block * 2 + 1)
-        table.setColumnStretch(4, 1)
-        rows.addLayout(table)
+        per_block = (len(_TRANSITION_SETTING_NAMES) + 1) // 2
+        blocks = (_TRANSITION_SETTING_NAMES[:per_block], _TRANSITION_SETTING_NAMES[per_block:])
+        for half, names in zip(shared_styles.add_pair_row(rows), blocks):
+            table = QGridLayout()
+            table.setContentsMargins(0, 0, 0, 0)
+            table.setHorizontalSpacing(shared_styles.PAIR_SPACING)
+            table.setVerticalSpacing(0)
+            for column, (words, _setter) in enumerate(columns):
+                heading = QLabel(words)
+                shared_styles.apply_shared_label_style(heading, "LIST_HEADING_STYLE")
+                table.addWidget(heading, 0, column)
+            for line, name in enumerate(names, start=1):
+                row = QCheckBox(name)
+                row.setProperty("circleIndicator", True)
+                row.setChecked(True)
+                row.toggled.connect(
+                    lambda checked, n=name: self._on_transition_activation_toggled(n, checked)
+                )
+                self._activation_checkboxes[name] = row
+                named = QHBoxLayout()
+                named.setSpacing(0)
+                named.addWidget(row)
+                named.addWidget(RailLine(Qt.Orientation.Horizontal), 1)
+                table.addLayout(named, line, 0)
+                pooled = QCheckBox()
+                pooled.setProperty("circleIndicator", True)
+                pooled.setAccessibleName(f"{name}: in random")
+                pooled.toggled.connect(
+                    lambda checked, n=name: self._on_pool_membership_toggled(n, checked)
+                )
+                self._pool_checkboxes[name] = pooled
+                table.addWidget(pooled, line, 1)
+            block = QHBoxLayout()
+            block.addLayout(table)
+            block.addStretch()
+            if names is not blocks[-1]:
+                block.addWidget(RailLine(Qt.Orientation.Vertical))
+                block.addStretch()
+            half.addLayout(block)
         page_layout.addWidget(group)
         return page
 
@@ -750,6 +758,7 @@ class TransitionsTab(QWidget):
         if not spec.advanced:
             return
         bucket_id = f"transitions:{spec.section}"
+        layout.addSpacing(shared_styles.SECTION_GAP)
         toggle, body, advanced = shared_styles.build_bucket_toggle(
             layout, "Advanced",
             expanded=self._settings.get("ui.basic_bucket_path") == bucket_id,
@@ -791,7 +800,7 @@ class TransitionsTab(QWidget):
             widget.stateChanged.connect(self._save_settings)
         elif isinstance(control, Choice):
             row = self._aligned_row(layout, control.label)
-            widget = StyledComboBox(size_variant="compact") if control.compact else StyledComboBox()
+            widget = StyledComboBox()
             widget.addItems(list(control.choices))
             widget.setCurrentText(control.admit(default, default))
             if any(isinstance(other, Colour) and other.enabled_when and other.enabled_when[0] == control.field
@@ -1009,7 +1018,7 @@ class TransitionsTab(QWidget):
 
         mode_half, direction_half = shared_styles.add_pair_row(particle_layout)
         particle_mode_row = _aligned_row(mode_half, "Mode:")
-        self.particle_mode_combo = StyledComboBox(size_variant="compact")
+        self.particle_mode_combo = StyledComboBox()
         self.particle_mode_combo.addItems(["Directional", "Swirl", "Converge", "Random"])
         self.particle_mode_combo.currentIndexChanged.connect(self._on_particle_mode_changed)
         self.particle_mode_combo.currentIndexChanged.connect(self._save_settings)
@@ -1017,7 +1026,7 @@ class TransitionsTab(QWidget):
         particle_mode_row.addStretch()
 
         particle_direction_row = _aligned_row(direction_half, "Direction:")
-        self.particle_direction_combo = StyledComboBox(size_variant="compact")
+        self.particle_direction_combo = StyledComboBox()
         self.particle_direction_combo.addItems([
             "Left to Right",
             "Right to Left",
@@ -1073,7 +1082,7 @@ class TransitionsTab(QWidget):
         particle_gloss_row.addStretch()
 
         particle_light_row = _aligned_row(light_half, "Light Direction:")
-        self.particle_light_combo = StyledComboBox(size_variant="compact")
+        self.particle_light_combo = StyledComboBox()
         self.particle_light_combo.addItems([
             "NW",
             "NE",
@@ -1085,7 +1094,8 @@ class TransitionsTab(QWidget):
         particle_light_row.addWidget(self.particle_light_combo)
         particle_light_row.addStretch()
 
-        particle_swirl_turns_row = _aligned_row(particle_layout, "Swirl Turns:")
+        turns_half, order_half = shared_styles.add_pair_row(particle_layout)      # how it winds in, and in what order
+        particle_swirl_turns_row = _aligned_row(turns_half, "Swirl Turns:")
         self.particle_swirl_turns_spin = QDoubleSpinBox()
         self.particle_swirl_turns_spin.setDecimals(2)
         _turns = _particle.control("swirl_turns")
@@ -1096,8 +1106,8 @@ class TransitionsTab(QWidget):
         particle_swirl_turns_row.addWidget(self.particle_swirl_turns_spin)
         particle_swirl_turns_row.addStretch()
 
-        particle_swirl_order_row = _aligned_row(particle_layout, "Swirl Build Order:")
-        self.particle_swirl_order_combo = StyledComboBox(size_variant="compact")
+        particle_swirl_order_row = _aligned_row(order_half, "Swirl Build Order:")
+        self.particle_swirl_order_combo = StyledComboBox()
         self.particle_swirl_order_combo.addItems([
             "Typical",
             "Center Outward",
@@ -1118,7 +1128,7 @@ class TransitionsTab(QWidget):
             QVBoxLayout(self.burn_group), spacing=shared_styles.BUCKET_ROW_SPACING)
 
         burn_dir_row = _aligned_row(burn_layout, "Direction:")
-        self.burn_direction_combo = StyledComboBox(size_variant="compact")
+        self.burn_direction_combo = StyledComboBox()
         self.burn_direction_combo.addItems([
             "Left to Right",
             "Right to Left",

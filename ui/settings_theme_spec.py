@@ -350,6 +350,17 @@ class SettingsThemeSpec:
         self._ensure_surface_projection_epoch()
         return self._surface_projection_cache["@bucket.rail"]
 
+    def status_text(self, kind: str) -> Rgba:
+        """The theme's success, warning or error colour as words on its panels (its own roles are for icons)."""
+        self._ensure_surface_projection_epoch()
+        role = f"@status.{kind}"
+        if role not in self._surface_projection_cache:
+            from ui.settings_surface_composition import status_ink
+
+            self._surface_projection_cache[role] = status_ink(
+                self.colors, self._surface_projection_cache, self._native_projection_tint, kind)
+        return self._surface_projection_cache[role]
+
     def native_backdrop_request(self) -> tuple[str, Rgba | None]:
         from ui.settings_surface_composition import native_backdrop_request
         return native_backdrop_request(self.backdrop.mode)

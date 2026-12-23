@@ -408,7 +408,7 @@ class AccessibilityTab(SectionPills, QWidget):
             control = ColorSwatchButton(QColor(*self._canonical_default(key)), title=label.rstrip(":"))
             control.color_changed.connect(lambda c, k=key: self._on_pause_changed(k, list(c.getRgb())))
         else:
-            control = StyledFontComboBox(size_variant="hero")
+            control = StyledFontComboBox()
             control.setCurrentFont(QFont(str(self._canonical_default(key))))
             control.currentFontChanged.connect(lambda f, k=key: self._on_pause_changed(k, f.family()))
         return control

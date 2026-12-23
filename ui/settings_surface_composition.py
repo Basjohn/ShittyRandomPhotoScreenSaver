@@ -91,6 +91,21 @@ DISABLED_ACTION_TEXT_ROLE = "control.ghost_action.disabled_text"
 DISABLED_ACTION_TEXT_STACKS = tuple((*parent, "control.button.surface") for parent in (_GROUP, _SUBSECTION, _SIDEBAR))
 DISABLED_TEXT_FLOOR = 3.0
 
+# A switched-off field (spin box, drop-down, text field): its words hold the same floor, and its frame steps back. A theme
+# draws that frame in any colour it likes; left at full strength it was the brightest thing in its row, brighter in many
+# themes than the frame of a field that can be used. It is mixed into the field it surrounds until it stands no more than
+# this far from it: opaque, because a style sheet draws a rounded border in pieces, whose joints show in a translucent
+# one. Its dots likewise.
+SWITCHED_OFF_TEXT_ROLE = "control.input.disabled_text"
+SWITCHED_OFF_FRAMES = (("control.input.disabled_border", 1.8), ("control.stepper.disabled_surface", 2.4))
+FIELD_STACKS = tuple((*parent, "control.input.surface") for parent in (_GROUP, _SUBSECTION))
+
+# Words that say how something stands (free, connected, "Will stack with ..."; "Conflicts with ..."; failed): the
+# theme's own success, warning and error colours, which it chose for icons, as text at the text bar.
+STATUS_TEXT_ROLES = {"success": "popup.icon.success", "warning": "popup.icon.warning", "error": "popup.icon.error"}
+STATUS_TEXT_STACKS = (_CONTENT, _GROUP, _SUBSECTION)
+STATUS_TEXT_FLOOR = 4.5
+
 
 def readable_disabled_ink(ink: Rgba, surface: Rgba) -> Rgba:
     """What a disabled menu row's text is drawn in, in Settings' menus, the tray's and the saver's: ``ink`` where it holds
@@ -208,6 +223,48 @@ def _correct_ink(ink, locations, *, state_ink=False):
     return opaque
 
 
+def _is_light_ink(ink):
+    return relative_luminance(Rgba(ink.r, ink.g, ink.b)) >= .18
+
+
+def _switched_off_fields(raw, colors, native):
+    # Judged over a desktop as dark (or as light) as the theme, up to a mid grey: asked to hold over the opposite
+    # extreme as well, the words in clear Glass came out as strong as those of a field that can be used.
+    own = 0 if _is_light_ink(raw["control.input.text"]) else 255
+    fields = [_surface(native, colors, stack, desktop) for stack in FIELD_STACKS for desktop in (own, 128)]
+    colors[SWITCHED_OFF_TEXT_ROLE] = _correct_ink(raw[SWITCHED_OFF_TEXT_ROLE],
+                                                  [(field, DISABLED_TEXT_FLOOR) for field in fields])
+    field = fields[0]
+    for role, most in SWITCHED_OFF_FRAMES:
+        frame = raw[role]
+        if frame.a == 0:
+            continue
+
+        def mixed(strength):
+            return composite_over(Rgba(frame.r, frame.g, frame.b, strength), field)
+
+        low, high = 0, frame.a
+        while low < high:
+            middle = (low + high + 1) // 2
+            low, high = (middle, high) if contrast_ratio(mixed(middle), field) <= most else (low, middle - 1)
+        colors[role] = mixed(low)
+
+
+def status_ink(raw, colors, native, kind):
+    """The colour of status words (``STATUS_TEXT_ROLES``) on the composed ``colors``. Asked for when words are shown: most
+    projections (a list of themes) never need it."""
+    pole = 255 if _is_light_ink(raw["text.primary"]) else 0
+    ink = raw[STATUS_TEXT_ROLES[kind]]
+    if _is_light_ink(ink) != (pole == 255):         # icons for pale popups in a dark window, or the reverse
+        ink = next(tint for tint in (Rgba(*(round(c + (pole - c) * step / 100) for c in ink.as_tuple()[:3]))
+                                     for step in range(1, 101)) if _is_light_ink(tint) == (pole == 255))
+    # At least over a desktop like the theme's own; over the opposite one too where the colour can do both.
+    for desktops in ((255 - pole,), (0, 255)):
+        ink = _correct_ink(ink, [(_surface(native, colors, stack, desktop), STATUS_TEXT_FLOOR)
+                                 for stack in STATUS_TEXT_STACKS for desktop in desktops])
+    return ink
+
+
 BUCKET_RAIL_ROLE = "@bucket.rail"
 
 
@@ -222,6 +279,8 @@ def project_settings_composition(theme, adjustment, *, borderless=False):
     colors[BUCKET_RAIL_ROLE] = theme.colors["bucket.open.border"]
     if borderless:
         _readable_fields(theme.colors, colors, native)
+    _switched_off_fields(theme.colors, colors, native)
+    if borderless:
         for role, color in list(colors.items()):
             if is_decorative_border_role(role):
                 colors[role] = Rgba(color.r, color.g, color.b, 0)
@@ -245,7 +304,7 @@ def _readable_fields(raw, colors, native):
     already stand apart are untouched. (Legibility is checked against the theme's own ink, never re-inked.)"""
     edge = raw["control.input.border"]
     ink = colors["control.input.text"]
-    ink_is_light = relative_luminance(Rgba(ink.r, ink.g, ink.b)) >= .18
+    ink_is_light = _is_light_ink(ink)
     opposite = Rgba(0, 0, 0) if ink_is_light else Rgba(255, 255, 255)   # away from the ink: always legible
     text_roles = ("control.input.surface", "control.input.hover_surface", "control.input.focus_surface")
     before = {role: colors.get(role) for role in BORDERLESS_FIELD_ROLES}

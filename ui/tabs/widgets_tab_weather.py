@@ -166,13 +166,10 @@ def build_weather_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.weather_position.currentTextChanged.connect(tab._update_stack_status)
     weather_pos_row.addWidget(tab.weather_position)
     tab._set_combo_text(tab.weather_position, tab._default_str('weather', 'position'))
-    tab.weather_stack_status = QLabel("")
-    tab.weather_stack_status.setStyleSheet(STATUS_LABEL_STYLE)
-    add_row_note(source_layout, tab.weather_stack_status)
     weather_pos_row.addStretch()
 
     weather_disp_row = _aligned_row(display_half, "Display:")
-    tab.weather_monitor_combo = StyledComboBox(size_variant="compact")
+    tab.weather_monitor_combo = StyledComboBox()
     tab.weather_monitor_combo.addItems(["ALL", "1", "2", "3"])
     tab.weather_monitor_combo.currentTextChanged.connect(tab._save_settings)
     tab.weather_monitor_combo.currentTextChanged.connect(tab._update_stack_status)
@@ -181,7 +178,11 @@ def build_weather_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab._set_combo_text(tab.weather_monitor_combo, str(monitor_default))
     weather_disp_row.addStretch()
 
-    # Font: how large, and which
+    tab.weather_stack_status = QLabel("")
+    tab.weather_stack_status.setStyleSheet(STATUS_LABEL_STYLE)
+    add_row_note(source_layout, tab.weather_stack_status)
+
+    # Font: which, and how large
     tab.weather_font_size = QSpinBox()
     tab.weather_font_size.setRange(12, 72)
     tab.weather_font_size.setSuffix(" px")
@@ -189,11 +190,11 @@ def build_weather_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.weather_font_size.setAccelerated(True)
     tab.weather_font_size.valueChanged.connect(tab._save_settings)
     tab.weather_font_size.valueChanged.connect(tab._update_stack_status)
-    tab.weather_font_combo = StyledFontComboBox(size_variant="hero")
+    tab.weather_font_combo = StyledFontComboBox()
     default_weather_font = tab._default_str('weather', 'font_family')
     tab.weather_font_combo.setCurrentFont(QFont(default_weather_font))
     tab.weather_font_combo.currentFontChanged.connect(tab._save_settings)
-    add_font_row(source_layout, tab.weather_font_size, tab.weather_font_combo)
+    add_font_row(source_layout, tab.weather_font_combo, tab.weather_font_size)
 
     # Text color
     weather_color_row = _aligned_row(appearance_layout, "Text Colour:")
@@ -246,7 +247,7 @@ def build_weather_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     icon_place_half, icon_size_half = add_pair_row(fit_nested_rows(QVBoxLayout(tab._weather_icon_container)))
 
     icon_align_row = _aligned_row(icon_place_half, "Icon Position:")
-    tab.weather_icon_alignment = StyledComboBox(size_variant="compact")
+    tab.weather_icon_alignment = StyledComboBox()
     tab.weather_icon_alignment.addItems(["LEFT", "RIGHT"])
     tab._set_combo_text(tab.weather_icon_alignment, tab._default_str('weather', 'icon_alignment'))
     tab.weather_icon_alignment.currentTextChanged.connect(tab._save_settings)

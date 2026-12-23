@@ -188,7 +188,7 @@ class DisplayTab(SectionPills, QWidget):
             layout,
             "Mode:",
         )
-        self.mode_combo = StyledComboBox(size_variant="hero")
+        self.mode_combo = StyledComboBox()
         self.mode_combo.addItems([
             "Fill — Crop to fill",
             "Fit — Show all (may letterbox)",
@@ -229,7 +229,7 @@ class DisplayTab(SectionPills, QWidget):
             layout,
             "Resampling:",
         )
-        self.resample_filter_combo = StyledComboBox(size_variant="hero")
+        self.resample_filter_combo = StyledComboBox()
         self.resample_filter_combo.addItem("Smooth (fast)", "smooth")
         self.resample_filter_combo.addItem("Hamming (balanced)", "hamming")
         self.resample_filter_combo.addItem("Lanczos (fine detail)", "lanczos")
@@ -281,7 +281,7 @@ class DisplayTab(SectionPills, QWidget):
             layout,
             "Graphics Backend:",
         )
-        self.render_backend_combo = StyledComboBox(size_variant="hero")
+        self.render_backend_combo = StyledComboBox()
         for backend in RENDER_BACKENDS:
             self.render_backend_combo.addItem(self._RENDER_BACKEND_NAMES.get(backend, backend), backend)
         self.render_backend_combo.setToolTip(

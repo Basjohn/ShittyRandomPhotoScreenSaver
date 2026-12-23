@@ -19,7 +19,7 @@ from ui.widgets.control_shadow import _body_radius, visible_body
 from ui.widgets.styled_combo_box import StyledComboBox
 
 pytestmark = pytest.mark.qt
-VARIANTS = ("regular", "compact", "mini", "hero")
+VARIANTS = ("regular", "compact")
 
 
 def _pump(qt_app, count=6):

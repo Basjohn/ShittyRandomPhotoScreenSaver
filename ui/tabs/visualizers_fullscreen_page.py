@@ -90,7 +90,7 @@ class FullscreenModePage(QWidget):
             tab, group_layout, mode_key=FULLSCREEN_BUCKET_SCOPE, bucket_key=FULLSCREEN_BUCKETS[0], title="Display",
             helper_text="How the Visualizer meets the edges of the display.")
         style_row = add_aligned_row(display_layout, f"{DISPLAY_STYLE_CONTROL.label}:")[0]
-        self.display_style = StyledComboBox(size_variant="hero")
+        self.display_style = StyledComboBox()
         self.display_style.setObjectName("fullscreen_display_style")
         for value, label in zip(DISPLAY_STYLE_CONTROL.choices, DISPLAY_STYLE_CONTROL.labels, strict=True):
             self.display_style.addItem(label, value)
@@ -129,7 +129,7 @@ class FullscreenModePage(QWidget):
             "Previous, play/pause and next beside the track. They control the Media widget's player and need "
             "Interaction Mode (or Ctrl held), like every widget control.")
         controls_row = add_aligned_row(style_half, "Controls Style:")[0]
-        self.now_playing_controls_style = StyledComboBox(size_variant="hero")
+        self.now_playing_controls_style = StyledComboBox()
         self.now_playing_controls_style.addItem("Media Bar", "bar")
         self.now_playing_controls_style.addItem("Floating Glyphs", "floating")
         self.now_playing_controls_style.setToolTip("Use the Media card's bar or its transport glyphs without a surface.")
@@ -160,7 +160,7 @@ class FullscreenModePage(QWidget):
         _host, text_layout = build_collapsible_bucket(
             tab, group_layout, mode_key=FULLSCREEN_BUCKET_SCOPE, bucket_key=FULLSCREEN_BUCKETS[3], title="Text",
             helper_text="The font both overlays use.")
-        self.font_combo = StyledFontComboBox(size_variant="hero")
+        self.font_combo = StyledFontComboBox()
         self.font_combo.setToolTip("The overlays' font. Text is white, with a soft shadow over bright visuals.")
         self.font_combo.currentFontChanged.connect(self._on_font_changed)
         self.font_size = QSpinBox()
@@ -169,7 +169,7 @@ class FullscreenModePage(QWidget):
         self.font_size.setSuffix(" px")
         self.font_size.setToolTip("The song and preset size; the artist line and the artwork follow it.")
         self.font_size.valueChanged.connect(lambda value: self._set_value(("font_size",), int(value)))
-        add_font_row(text_layout, self.font_size, self.font_combo)
+        add_font_row(text_layout, self.font_combo, self.font_size)
 
         layout.addWidget(group)
         layout.addStretch()

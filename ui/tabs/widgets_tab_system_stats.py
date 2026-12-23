@@ -142,13 +142,10 @@ def build_system_stats_ui(tab: "WidgetsTab", layout: QVBoxLayout) -> QWidget:
     tab.system_stats_position.currentTextChanged.connect(tab._save_settings)
     tab.system_stats_position.currentTextChanged.connect(tab._update_stack_status)
     position_row.addWidget(tab.system_stats_position)
-    tab.system_stats_stack_status = QLabel("")
-    tab.system_stats_stack_status.setStyleSheet(STATUS_LABEL_STYLE)
-    add_row_note(layout_controls, tab.system_stats_stack_status)
     position_row.addStretch()
 
     monitor_row, _label = add_aligned_row(display_half, "Display:")
-    tab.system_stats_monitor_combo = StyledComboBox(size_variant="compact")
+    tab.system_stats_monitor_combo = StyledComboBox()
     tab.system_stats_monitor_combo.addItems(["ALL", "1", "2", "3"])
     tab._set_combo_text(
         tab.system_stats_monitor_combo,
@@ -159,18 +156,22 @@ def build_system_stats_ui(tab: "WidgetsTab", layout: QVBoxLayout) -> QWidget:
     monitor_row.addWidget(tab.system_stats_monitor_combo)
     monitor_row.addStretch()
 
+    tab.system_stats_stack_status = QLabel("")
+    tab.system_stats_stack_status.setStyleSheet(STATUS_LABEL_STYLE)
+    add_row_note(layout_controls, tab.system_stats_stack_status)
+
     tab.system_stats_font_size = QSpinBox()
     tab.system_stats_font_size.setRange(10, 72)
     tab.system_stats_font_size.setSuffix(" px")
     tab.system_stats_font_size.setValue(tab._default_int("system_stats", "font_size"))
     tab.system_stats_font_size.valueChanged.connect(tab._save_settings)
     tab.system_stats_font_size.valueChanged.connect(tab._update_stack_status)
-    tab.system_stats_font_family = StyledFontComboBox(size_variant="hero")
+    tab.system_stats_font_family = StyledFontComboBox()
     tab.system_stats_font_family.setCurrentFont(
         QFont(tab._default_str("system_stats", "font_family"))
     )
     tab.system_stats_font_family.currentFontChanged.connect(tab._save_settings)
-    add_font_row(layout_controls, tab.system_stats_font_size, tab.system_stats_font_family)
+    add_font_row(layout_controls, tab.system_stats_font_family, tab.system_stats_font_size)
 
     finalize_bucket_body(layout_toggle, layout_body)
 

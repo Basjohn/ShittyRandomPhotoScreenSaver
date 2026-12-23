@@ -220,7 +220,7 @@ def build_clock_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     # Time format, and whether seconds show
     format_half, seconds_half = add_pair_row(time_layout)
     format_row = _aligned_row(format_half, "Format:")
-    tab.clock_format = StyledComboBox(size_variant="compact")
+    tab.clock_format = StyledComboBox()
     tab.clock_format.addItems(["12 Hour", "24 Hour"])
     tab.clock_format.currentTextChanged.connect(tab._save_settings)
     default_format = tab._default_str('clock', 'format')
@@ -237,7 +237,7 @@ def build_clock_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
 
     # Timezone
     tz_row = _aligned_row(time_layout, "Timezone:")
-    tab.clock_timezone = StyledComboBox(size_variant="hero")
+    tab.clock_timezone = StyledComboBox()
     tab._populate_timezones()
     default_timezone = tab._default_str('clock', 'timezone')
     tab._set_combo_data(tab.clock_timezone, default_timezone)
@@ -289,7 +289,7 @@ def build_clock_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
         calendar_controls_layout,
         "Day / Date Layout:",
     )
-    tab.clock_calendar_layout = StyledComboBox(size_variant="compact")
+    tab.clock_calendar_layout = StyledComboBox()
     tab.clock_calendar_layout.addItem("Shared Line", "shared_line")
     tab.clock_calendar_layout.addItem("Two Lines", "two_lines")
     tab._set_combo_data(
@@ -411,13 +411,10 @@ def build_clock_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.clock_position.currentTextChanged.connect(tab._update_stack_status)
     position_row.addWidget(tab.clock_position)
     tab._set_combo_text(tab.clock_position, tab._default_str('clock', 'position'))
-    tab.clock_stack_status = QLabel("")
-    tab.clock_stack_status.setStyleSheet(STATUS_LABEL_STYLE)
-    add_row_note(layout_layout, tab.clock_stack_status)
     position_row.addStretch()
 
     clock_disp_row = _aligned_row(display_half, "Display:")
-    tab.clock_monitor_combo = StyledComboBox(size_variant="compact")
+    tab.clock_monitor_combo = StyledComboBox()
     tab.clock_monitor_combo.addItems(["ALL", "1", "2", "3"])
     tab.clock_monitor_combo.currentTextChanged.connect(tab._save_settings)
     tab.clock_monitor_combo.currentTextChanged.connect(tab._update_stack_status)
@@ -426,7 +423,11 @@ def build_clock_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab._set_combo_text(tab.clock_monitor_combo, str(clock_monitor_default))
     clock_disp_row.addStretch()
 
-    # Font: how large, and which
+    tab.clock_stack_status = QLabel("")
+    tab.clock_stack_status.setStyleSheet(STATUS_LABEL_STYLE)
+    add_row_note(layout_layout, tab.clock_stack_status)
+
+    # Font: which, and how large
     tab.clock_font_size = QSpinBox()
     tab.clock_font_size.setRange(12, 144)
     tab.clock_font_size.setSuffix(" px")
@@ -434,11 +435,11 @@ def build_clock_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.clock_font_size.setAccelerated(True)
     tab.clock_font_size.valueChanged.connect(tab._save_settings)
     tab.clock_font_size.valueChanged.connect(tab._update_stack_status)
-    tab.clock_font_combo = StyledFontComboBox(size_variant="hero")
+    tab.clock_font_combo = StyledFontComboBox()
     default_clock_font = tab._default_str('clock', 'font_family')
     tab.clock_font_combo.setCurrentFont(QFont(default_clock_font))
     tab.clock_font_combo.currentFontChanged.connect(tab._save_settings)
-    add_font_row(layout_layout, tab.clock_font_size, tab.clock_font_combo)
+    add_font_row(layout_layout, tab.clock_font_combo, tab.clock_font_size)
 
     # Text color
     color_row = _aligned_row(appearance_layout, "Text Colour:")
@@ -481,12 +482,12 @@ def build_clock_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.clock2_enabled.stateChanged.connect(tab._update_stack_status)
     clock2_row.addWidget(tab.clock2_enabled)
     clock2_row.addWidget(_inline_label("Display:"))
-    tab.clock2_monitor_combo = StyledComboBox(size_variant="compact")
+    tab.clock2_monitor_combo = StyledComboBox()
     tab.clock2_monitor_combo.addItems(["ALL", "1", "2", "3"])
     tab.clock2_monitor_combo.currentTextChanged.connect(tab._save_settings)
     clock2_row.addWidget(tab.clock2_monitor_combo)
     clock2_row.addWidget(_inline_label("Timezone:"))
-    tab.clock2_timezone = StyledComboBox(size_variant="hero")
+    tab.clock2_timezone = StyledComboBox()
     tab._populate_timezones_for_combo(tab.clock2_timezone)
     tab.clock2_timezone.currentTextChanged.connect(tab._save_settings)
     clock2_row.addWidget(tab.clock2_timezone)
@@ -507,12 +508,12 @@ def build_clock_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.clock3_enabled.stateChanged.connect(tab._update_stack_status)
     clock3_row.addWidget(tab.clock3_enabled)
     clock3_row.addWidget(_inline_label("Display:"))
-    tab.clock3_monitor_combo = StyledComboBox(size_variant="compact")
+    tab.clock3_monitor_combo = StyledComboBox()
     tab.clock3_monitor_combo.addItems(["ALL", "1", "2", "3"])
     tab.clock3_monitor_combo.currentTextChanged.connect(tab._save_settings)
     clock3_row.addWidget(tab.clock3_monitor_combo)
     clock3_row.addWidget(_inline_label("Timezone:"))
-    tab.clock3_timezone = StyledComboBox(size_variant="hero")
+    tab.clock3_timezone = StyledComboBox()
     tab._populate_timezones_for_combo(tab.clock3_timezone)
     tab.clock3_timezone.currentTextChanged.connect(tab._save_settings)
     clock3_row.addWidget(tab.clock3_timezone)

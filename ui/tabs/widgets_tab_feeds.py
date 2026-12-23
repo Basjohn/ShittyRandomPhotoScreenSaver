@@ -65,6 +65,7 @@ from ui.tabs.shared_styles import (
     finalize_bucket_body,
     fit_group_layout,
     mark_label_annotation,
+    show_status,
     style_group_box,
 )
 from ui.widgets import StyledComboBox, StyledFontComboBox
@@ -374,7 +375,7 @@ def _build_news_source(tab: "WidgetsTab", widget_id: str, layout: QVBoxLayout, p
         grid.addWidget(checkbox)
     hint = put("selection_hint", QLabel("No publisher selected: this card will not appear."))
     mark_label_annotation(hint)
-    hint.setStyleSheet(f"{STATUS_LABEL_STYLE} color: #FF9800;")
+    show_status(hint, "warning")
     layout.addWidget(hint)
     _update_news_selection_hint(tab, widget_id)
 
@@ -497,7 +498,7 @@ def _build_card(tab: "WidgetsTab", host: QVBoxLayout, widget_id: str, title: str
     row.addStretch()
 
     row, _ = add_aligned_row(display_half, "Display:")
-    monitor = put("monitor_combo", StyledComboBox(size_variant="compact"))
+    monitor = put("monitor_combo", StyledComboBox())
     monitor.addItems(["ALL", "1", "2", "3"])
     tab._set_combo_text(monitor, str(tab._widget_default(widget_id, "monitor")))
     monitor.currentTextChanged.connect(tab._save_settings)
@@ -522,10 +523,10 @@ def _build_card(tab: "WidgetsTab", host: QVBoxLayout, widget_id: str, title: str
     font_size.setSuffix(" px")
     font_size.setValue(tab._default_int(widget_id, "font_size"))
     font_size.valueChanged.connect(tab._save_settings)
-    font_combo = put("font_combo", StyledFontComboBox(size_variant="hero"))
+    font_combo = put("font_combo", StyledFontComboBox())
     font_combo.setCurrentFont(QFont(tab._default_str(widget_id, "font_family")))
     font_combo.currentFontChanged.connect(tab._save_settings)
-    add_font_row(layout_controls, font_size, font_combo)
+    add_font_row(layout_controls, font_combo, font_size)
 
     width_half, height_half = add_pair_row(layout_controls)
     row, _ = add_aligned_row(width_half, "Card Width:")

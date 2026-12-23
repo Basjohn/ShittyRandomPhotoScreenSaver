@@ -1094,9 +1094,9 @@ def _style_scope(
     _style_one_widget(scope, target_types)
     for widget in scope.findChildren(QWidget):
         _style_one_widget(widget, target_types)
-    # Same pass, same reason: spin box columns (never under their hint, one right edge per stacked column).
-    from ui.settings_control_columns import equalise_spin_columns
-    equalise_spin_columns(scope)
+    # Same pass, same reason: columns of boxes (never under their hint, one right edge per stacked column).
+    from ui.settings_control_columns import equalise_columns
+    equalise_columns(scope)
 
 
 class _SettingsShadowWatcher(QObject):

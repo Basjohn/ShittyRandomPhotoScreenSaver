@@ -138,8 +138,8 @@ def _theme_gradient(token: str, theme: SettingsThemeSpec | None = None) -> str:
 # (``field_radius_px``), so a field and its cast always have the same corners. They were written twice before
 # (literals here, "fields are pills" in the cast), and the cast's corners disagreed with the field's (5 Dec).
 FIELD_RADIUS_PX = {
-    "spin": 18, "line": 18, "theme_filter": 14,
-    "combo": 18, "combo.regular": 20, "combo.compact": 17, "combo.mini": 16, "combo.hero": 20,
+    "spin": 20, "line": 20, "theme_filter": 14,
+    "combo": 18, "combo.regular": 20, "combo.compact": 17,
 }
 
 
@@ -198,13 +198,15 @@ FORM_LABEL_HEIGHT = 34
 LABEL_WIDTH = 170
 #: Between two rows of a bucket or a box: one value for every page.
 BUCKET_ROW_SPACING = 4
+#: What a row keeps above and below its controls, which cast their shadows there.
+ROW_MARGIN = 8
 #: The first half of a pair (``add_pair_row``): what the deepest bucket of the narrowest window leaves for one of two.
-#: Every fixed drop-down and every spin box with its unit fits behind a label in it. A font box may not (it never cuts
-#: a family's name): it goes last on a row of its own, ``add_font_row``.
+#: Every fixed drop-down and every spin box with its unit fits behind a label in it; a font box grows with the family it
+#: shows up to that place (``add_font_row``).
 PAIR_FIRST_WIDTH = 400
 PAIR_SPACING = 12
-#: What is left for a text field behind a label in the first half.
-PAIR_FIELD_WIDTH = PAIR_FIRST_WIDTH - LABEL_WIDTH - 12
+#: What is left for a field, and the shadow it casts to its right, behind a label in the first half.
+PAIR_FIELD_WIDTH = PAIR_FIRST_WIDTH - LABEL_WIDTH - 12 - 6
 #: One of three columns of check boxes (``add_check_columns``) in the same space.
 CHECK_COLUMN_WIDTH = 257
 #: Inside a page's box (``fit_group_layout``): left, top, right, bottom.
@@ -512,7 +514,7 @@ def add_aligned_row_widget(
     label_text: str,
     *,
     wrap: bool = True,
-    margins: tuple[int, int, int, int] = (0, 8, 0, 8),
+    margins: tuple[int, int, int, int] = (0, ROW_MARGIN, 0, ROW_MARGIN),
     spacing: int = 12,
     content_margins: tuple[int, int, int, int] = (0, 0, 0, 0),
     content_spacing: int = 12,
@@ -537,7 +539,7 @@ def add_aligned_row(
     label_text: str,
     *,
     wrap: bool = True,
-    margins: tuple[int, int, int, int] = (0, 8, 0, 8),
+    margins: tuple[int, int, int, int] = (0, ROW_MARGIN, 0, ROW_MARGIN),
     spacing: int = 12,
     content_margins: tuple[int, int, int, int] = (0, 0, 0, 0),
     content_spacing: int = 12,
@@ -602,7 +604,7 @@ def add_switch_row(parent_layout: QVBoxLayout, check: QCheckBox) -> QHBoxLayout:
     the slider or box behind it."""
     row_widget = QWidget()
     row = QHBoxLayout(row_widget)
-    row.setContentsMargins(0, 8, 0, 8)
+    row.setContentsMargins(0, ROW_MARGIN, 0, ROW_MARGIN)
     row.setSpacing(12)
     check.setMinimumWidth(LABEL_WIDTH)
     row.addWidget(check)
@@ -626,26 +628,61 @@ def add_colour_strength_row(parent_layout: QVBoxLayout, name: str, swatch: QWidg
     return row_widget
 
 
-def add_font_row(parent_layout: QVBoxLayout, size: QWidget, family: QWidget) -> None:
-    """A font on one row: its size, then its family. The size stands in the column of the page's other spin boxes;
-    the family comes last because its box is as wide as its name, and nothing may stand behind an edge that moves."""
-    row, _label = add_aligned_row(parent_layout, "Font:")
-    size.setAccessibleName("Font Size")
+def end_with_column(field: QWidget) -> None:
+    """A text field that ends where the boxes of its column end (``ui/settings_control_columns.py``)."""
+    field.setProperty("settingsEndsWithColumn", True)
+    field.setFixedWidth(PAIR_FIELD_WIDTH)
+
+
+def add_font_row(parent_layout: QVBoxLayout, family: QWidget, size: QWidget) -> None:
+    """A font as a pair: which one, then how large. A family name longer than the first half is shortened in its box
+    (the tooltip says it whole), so that no family moves what stands beside it."""
     family.setAccessibleName("Font")
-    row.addWidget(size)
-    row.addWidget(family)
-    row.addStretch()
+    size.setAccessibleName("Font Size")
+    family.keep_within(PAIR_FIELD_WIDTH)
+    for half, words, control in zip(add_pair_row(parent_layout), ("Font:", "Size:"), (family, size)):
+        row, _label = add_aligned_row(half, words)
+        row.addWidget(control)
+        row.addStretch()
+
+
+#: How far under a row's controls its note begins: just below the shadow they cast.
+NOTE_GAP = 4
+#: Before a section button that follows plain rows, on top of the space between rows.
+SECTION_GAP = 8
+
+
+class NotedRow(QVBoxLayout):
+    """A row and its note, which reaches into the space the row leaves below its controls. The controls' shadows need that
+    space, so it cannot shrink."""
+
+    def setGeometry(self, rect) -> None:  # type: ignore[override]
+        super().setGeometry(rect)
+        row, note = self.itemAt(0), self.itemAt(1)
+        place = note.geometry()
+        place.moveTop(row.geometry().bottom() + 1 - (ROW_MARGIN - NOTE_GAP))
+        note.setGeometry(place)
 
 
 def add_row_note(parent_layout: QVBoxLayout, note: QLabel) -> None:
-    """``note`` on its own line under the row above, from the control's left edge, wrapped: words that come and go
-    ("Conflicts with ...") never widen the page. While it is hidden it takes no height."""
+    """``note`` on its own line right under the row above, from the control's left edge, wrapped: words that come and go
+    ("Conflicts with ...") belong to that row and never widen the page. Call it when the row is complete. While the note is
+    hidden nothing changes."""
+    row = parent_layout.takeAt(parent_layout.count() - 1)
+    noted = NotedRow()
+    noted.setContentsMargins(0, 0, 0, 0)
+    noted.setSpacing(0)
+    if row.widget() is not None:
+        noted.addWidget(row.widget())
+    else:
+        noted.addLayout(row.layout())
     line = QHBoxLayout()
-    line.setContentsMargins(LABEL_WIDTH + 12, 0, 0, 4)
+    line.setContentsMargins(LABEL_WIDTH + 12, 0, 0, 0)
     note.setWordWrap(True)
     note.hide()
     line.addWidget(note)
-    parent_layout.addLayout(line)
+    noted.addLayout(line)
+    parent_layout.addLayout(noted)
 
 
 def fit_group_layout(layout: QVBoxLayout, *, spacing: int = 12) -> QVBoxLayout:
@@ -858,10 +895,11 @@ class RecommendedMarkSlider(NoWheelSlider):
 
 def _build_spinbox_style(theme: SettingsThemeSpec | None = None) -> str:
     return _theme_qss("""
-    /* Rounded inputs with opaque borders + circular stepper controls */
+    /* Rounded inputs with opaque borders + circular stepper controls. A spin box, a text field and a drop-down in one
+       column are equally high and begin their text at the same place (a spin box's own editor adds 4 px to its padding). */
     QSpinBox, QDoubleSpinBox, QAbstractSpinBox {
         min-height: 34px;
-        padding: 4px 48px 4px 16px;
+        padding: 4px 48px 4px 12px;
         margin-bottom: 0px;
         color: @@color:control.input.text@@;
         font-family: 'Jost';
@@ -874,7 +912,7 @@ def _build_spinbox_style(theme: SettingsThemeSpec | None = None) -> str:
     /* Standalone line edits share the rounded input skin (the right padding
        is narrowed below). A spinbox's own editor is restyled further down. */
     QLineEdit {
-        min-height: 34px;
+        min-height: 38px;
         padding: 4px 48px 4px 16px;
         margin-bottom: 0px;
         color: @@color:control.input.text@@;
@@ -1155,19 +1193,7 @@ def _build_combobox_style(theme: SettingsThemeSpec | None = None) -> str:
         font-size: 9.75pt;
     }
     
-    QComboBox[customCombo='true'][comboSize='mini'] {
-        min-height: 32px;
-        padding: 2px 46px 2px 14px;
-        border-radius: @@fieldradius:combo.mini@@;
-        font-size: 9pt;
-    }
     
-    QComboBox[customCombo='true'][comboSize='hero'] {
-        min-height: 38px;
-        padding: 3px 54px 5px 20px;
-        border-radius: @@fieldradius:combo.hero@@;
-        font-size: 10.5pt;
-    }
     """, theme=theme)
 
 
@@ -1785,14 +1811,11 @@ STATUS_LABEL_STYLE = (
     "font-size: 11px;"
     "letter-spacing: 0.3px;"
 )
-# Account/connection status text: ready (connected) and needs-attention.
-STATUS_READY_COLOR = "#72d696"
-STATUS_ATTENTION_COLOR = "#efad5a"
 
 
 def _build_status_success_label_style() -> str:
     """Status text that confirms something good (a free service, a working link): the theme's success role."""
-    return f"{STATUS_LABEL_STYLE} color: {_theme_qss_color('popup.icon.success')};"
+    return f"{STATUS_LABEL_STYLE} color: {render_qss_color(_SETTINGS_THEME.status_text('success'))};"
 
 
 STATUS_SUCCESS_LABEL_STYLE = _build_status_success_label_style()
@@ -1800,10 +1823,31 @@ STATUS_SUCCESS_LABEL_STYLE = _build_status_success_label_style()
 
 def _build_status_warning_label_style() -> str:
     """Status text that warns (a clash the user should resolve): the theme's warning role."""
-    return f"{STATUS_LABEL_STYLE} color: {_theme_qss_color('popup.icon.warning')};"
+    return f"{STATUS_LABEL_STYLE} color: {render_qss_color(_SETTINGS_THEME.status_text('warning'))};"
 
 
 STATUS_WARNING_LABEL_STYLE = _build_status_warning_label_style()
+
+
+def _build_status_error_label_style() -> str:
+    """Status text that says something failed: the theme's error role."""
+    return f"{STATUS_LABEL_STYLE} color: {render_qss_color(_SETTINGS_THEME.status_text('error'))};"
+
+
+STATUS_ERROR_LABEL_STYLE = _build_status_error_label_style()
+
+
+def _build_status_pending_label_style() -> str:
+    """Status text that is neither good nor bad yet."""
+    return f"{STATUS_LABEL_STYLE} color: {_theme_qss_color('text.secondary')};"
+
+
+STATUS_PENDING_LABEL_STYLE = _build_status_pending_label_style()
+
+
+def show_status(label: QLabel, kind: str) -> None:
+    """Colour a status line ``success``, ``warning``, ``error`` or ``pending``, live across theme changes."""
+    bind_shared_styles(label, f"STATUS_{kind.upper()}_LABEL_STYLE", base_style="")
 
 
 def _build_info_label_style() -> str:
@@ -2055,6 +2099,8 @@ _THEME_STYLE_BUILDERS = {
     "TEXT_SECONDARY_COLOR_STYLE": _build_text_secondary_color_style,
     "STATUS_SUCCESS_LABEL_STYLE": _build_status_success_label_style,
     "STATUS_WARNING_LABEL_STYLE": _build_status_warning_label_style,
+    "STATUS_ERROR_LABEL_STYLE": _build_status_error_label_style,
+    "STATUS_PENDING_LABEL_STYLE": _build_status_pending_label_style,
     "SLIDER_STYLE": _build_slider_style,
     "CIRCLE_CHECKBOX_STYLE": _build_circle_checkbox_style,
     "ACCESSIBILITY_TITLE_STYLE": _build_accessibility_title_style,
