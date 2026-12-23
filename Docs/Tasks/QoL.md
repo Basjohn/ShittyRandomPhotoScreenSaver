@@ -152,9 +152,10 @@ Guided Setup follow-ups and a theme catalogue release question.
       one of the running builders is done; holds no build.
   - **Keys** (`rendering/runtime_input.py`, `DisplayManager._load_layout_slot`): a digit slides the slot's preview in
     from the top of the display it was pressed on; the same digit again loads, at once, without waiting for the slide;
-    another digit changes the preview; Esc or about six seconds slide it out. An empty slot says so and how to fill it.
-    The context menu's Select Layout Slot, which already names each slot's widgets, still loads directly. Refusals
-    (Fullscreen Edit) stay as they are.
+    another digit changes the preview; it slides back out after 4 seconds (operator: "say a 4s grace period before
+    sliding back away"; counted anew when another slot is shown) or on Esc, and the digit after that shows it again
+    instead of loading. An empty slot says so and how to fill it. The context menu's Select Layout Slot, which already
+    names each slot's widgets, still loads directly. Refusals (Fullscreen Edit) stay as they are.
   - **Picture:** one a slot, about 640 px wide, a small file beside the settings, never inside them and never exported;
     replaced when the slot is saved, removed with it. It is the scene's own frame, never the screen (other windows and
     private content would be in it, and `QScreen.grabWindow` reads the real screen even from a hidden desktop).
