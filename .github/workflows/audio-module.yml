@@ -42,7 +42,7 @@ jobs:
     if: inputs.target != 'apple_files'
     # Ubuntu 22.04: its glibc 2.35 is the oldest the module supports.
     runs-on: ${{ inputs.target == 'audio_module_linux' && 'ubuntu-22.04' || 'windows-2025' }}
-    timeout-minutes: 45
+    timeout-minutes: 60 # Linux needs up to 40, most of it for the controls
     defaults:
       run:
         shell: bash

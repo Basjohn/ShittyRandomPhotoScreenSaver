@@ -736,16 +736,16 @@ own, each with a builder of its own.
 | 3. The codec | a folder in `src/codecs/`, its maker in `makeCodec` of `src/track.cpp`. Delay, run-up, padding, gaps and fades are the track's work, never the codec's |
 | 4. Outside code | pinned in `libraries.json` with its hash and that of its licence; `"ships": false` if only the tests use it. Its headers stay in the codec's folder (`LIBRARY_HEADERS` in `tests/test_audio_module_build.py`) |
 | 5. The build | the new files in `CMakeLists.txt`; libraries of the tests beside `alac` and `lame` there |
-| 6. Its own tests | `tests/<format>_test.cpp`; `alac_test.cpp` and `wavpack_test.cpp` are the pattern. An encoder makes the file from `makeSound`, then `proveExact` (every sample, the length, forty jumps), `proveGaps`, `proveDamage`, `proveCuts`, `proveLimit` and `survive` from `tests/support.h`. `AddFileKind` puts the format into every test that holds for all of them; how many there are stands in `join_test.cpp` |
-| 7. The second judge | a file per encoder and kind in `judge_files.py`: `"same"` (as FFmpeg and as the original), `"like"` (as FFmpeg, the original is not known), `"cut"` (as FFmpeg up to where the file breaks off) or a lossy format with its figure in `TOLERANCES`. Files of others are pinned in `tests/outside.json`. `judge.py` unpacks each with the core and with FFmpeg and first proves that it would notice a spoiled one |
+| 6. Its own tests | `tests/<format>_test.cpp`; `alac_test.cpp` and `wavpack_test.cpp` are the pattern. An encoder makes the file from `makeSound`, then `proveExact` (every sample, the length, forty jumps), `proveGaps`, `proveDamage`, `proveCuts`, `proveLimit` and `survive` from `tests/support.h`. `AddFileKind` puts the format into every test that holds for all of them; how many there are stands in `join_test.cpp`. The end of `makeSound` is silence in 8 bit, so a last packet of it is hardly longer than its head: where a packet must have a body, take `makeLoud` |
+| 7. The second judge | a file per encoder and kind in `judge_files.py`: `"same"` (as FFmpeg and as the original), `"like"` (as FFmpeg, the original is not known), `"cut"` (as FFmpeg up to where the file breaks off), `"published"` (the hash that FFmpeg's project gives, where the pinned FFmpeg is older than what is known) or a lossy format with its figure in `TOLERANCES`. Files of others are pinned in `tests/outside.json`. `judge.py` unpacks each with the core and with FFmpeg and first proves that it would notice a spoiled one |
 | 8. Controls | one in `controls.json` for each piece whose loss should be noticed: the code word for word, once in its file, and the test that must fail |
 | 9. The pages | the tables in [2](#2-the-decoder-interface) and [12](#12-proof-and-licences), the format table on [page 03](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#who-does-what-ours-and-the-guest) |
 
 **The build runs on GitHub only,** from a pushed commit
-([how](../../Guides/GitHub_Remote_Build.md#the-players-audio-core)): about 10 minutes for Windows, 30 for Linux with all
-controls. No module lands unless the whole run is green. Before a push `tests/test_audio_module_build.py` finds a
-control whose code is not there. What Python calls or reads decides `SRPSS_AUDIO_CORE_ABI` (`src/abi.h` and
-`smp/audio/loader.py`).
+([how](../../Guides/GitHub_Remote_Build.md#the-players-audio-core)): about 7 minutes for Windows, 35 to 40 for Linux
+with all controls, where 60 are allowed. No module lands unless the whole run is green. Before a push
+`tests/test_audio_module_build.py` finds a control whose code is not there. What Python calls or reads decides
+`SRPSS_AUDIO_CORE_ABI` (`src/abi.h` and `smp/audio/loader.py`).
 
 ### Sound and devices
 
@@ -817,19 +817,19 @@ first sample is only proven by its last one. Playing early and telling a mismatc
   anything could be told.
 - The worst jump, to the end of a packet, would cost the same: everything before it has to be unpacked anyway.
 
-**What a jump costs** is one packet at the most. On one core of GitHub's machines, the slower of Windows and
-Linux, stereo at 44.1 kHz:
+**What a jump costs** is one packet at the most. On one core of GitHub's machines, the slowest of six runs on
+Windows and Linux, stereo at 44.1 kHz:
 
 | Level | A packet | 16 bit: times real time, the worst jump | 24 bit | 32 bit |
 | --- | --- | --- | --- | --- |
 | 1000 Fast, 2000 Normal | 1.7 s | 202, 8 ms | 175, 10 ms | 165, 10 ms |
 | 3000 High | 1.7 s | 193, 9 ms | 170, 10 ms | 123, 14 ms |
 | 4000 Extra High | 6.7 s | 130, 51 ms | 116, 58 ms | 70, 96 ms |
-| 5000 Insane | 26.7 s | 62, 0.43 s | 57, 0.47 s | 20, 1.4 s |
+| 5000 Insane | 26.7 s | 60, 0.45 s | 55, 0.49 s | 20, 1.4 s |
 
 - **While it lasts** the old sound goes on for the half second that is mixed already. If that is not enough, it fades,
   and the state says so: a segment with rate 0, and `stalls`. A player shows the new place at once and, from there on,
-  that it is loading. A processor four times slower than that machine needs about 1.7 seconds for the worst jump in a CD
+  that it is loading. A processor four times slower than that machine needs about 1.8 seconds for the worst jump in a CD
   song packed as "Insane"; all lower levels stay within the half second.
 - **A jump inside the packet that is there costs nothing:** the track keeps the last long packet whole (27 s of CD sound
   are 5 MB). That is most of what a hand at the position bar does in an Insane file.
