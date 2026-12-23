@@ -1268,7 +1268,7 @@ and storage images); on OpenGL it is skipped and greyed with that reason.
 
 | Part | Owner |
 | --- | --- |
-| What the music does | `widgets/spotify_visualizer/concrete_rain_frame_runtime.py` (every number of it at the top), captured by `concrete_rain_capture.py` as `render_state.ConcreteRainFrame` |
+| What the music does | `widgets/spotify_visualizer/concrete_rain_frame_runtime.py` (every number of it at the top; how strong a hit is and how loud the voice sings, which Neon Lake hears too: `heard_music.py`), captured by `concrete_rain_capture.py` as `render_state.ConcreteRainFrame` |
 | All that differs between its streets outside their drawing | `core/settings/concrete_rain_streets.py` (one entry a street) |
 | What the Settings make of it, and the view of the drawn card | `rendering/native/concrete_rain_values.py` |
 | The record | `core/visualizer_engine/concrete_rain_native_schema.py` (`MEMBERS`: one line a member) |
@@ -1299,13 +1299,19 @@ and storage images); on OpenGL it is skipped and greyed with that reason.
 - **A lamp gives its whole light, always; music moves the water.** No lamp's level follows anything heard: dimming one
   to sing it up again looked like blinking eyes in the first live run
   (`test_a_lamp_gives_its_whole_light_whatever_plays_and_sparks_only_come_on_top`). The highest notes add sparks
-  (`u_flare`, Lamp Sparks), small, quick and at most three a second. A strike is its place, its size (a snare's below 0)
-  and its age; the size before the Settings' own factor says how it breaks and how long its rings are seen
-  (`STRIKE_LIFE`).
+  (`u_flare`, Lamp Sparks): small soft glows without a ray or a point, quick and at most three a second. A strike is its
+  place, its size (a snare's below 0) and its age; the size before the Settings' own factor says how it breaks and how
+  long its rings are seen (`STRIKE_LIFE`).
+- **A voice turns up the lit windows** (Window Voice, `u_windows`), the street's own by up to two fifths, every other by
+  up to a fifth, with what each throws on wall and water; never below their own light. Each phrase and strong syllable
+  is a rise, and between two they sink most of the way back; a drum does not move them. The scale is fixed and gets
+  flatter towards its top, so a held voice still does (`_light` and `window_level` in the runtime). The kept street
+  marks the other windows (`gPane`), so nothing is marched anew.
 - **The road is a record of the music.** The runtime keeps the last 64 samples of what was heard, 36 ms apart: how high
   the bass and the beat stood (Beat Waves), how far the voice bent (Voice Bends) and the stir. The water reads it by
   distance (`heardAge` in `concrete_water.py`), so a front runs from the lamps to the eye in some two seconds and keeps
-  the shape it was heard with. Its water ends at stone (`shoreAt`).
+  the shape it was heard with. At the corner each has a line, a pace and a width of its own, by when it was heard and
+  how strong its hit was (`heardWave`, `u_waves`). Its water ends at stone (`shoreAt`).
 - **Three clocks.** Real time for what a hit throws, the weather's and the falling drops' own, both slow while nothing
   plays (`u_clock`, `u_water`); each is summed in the runtime, so none jumps when its pace changes.
 - **Raw signals.** It reads the fixed-scale body bands, the passage's intensity and the bus's onsets, so its Audio

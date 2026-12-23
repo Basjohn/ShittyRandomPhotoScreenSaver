@@ -241,10 +241,11 @@ def test_a_preset_file_is_migrated_where_it_is_read():
 
 
 def test_concrete_rains_older_rows_are_split_or_dropped_and_lend_their_value_to_nothing_else(qt_app, tmp_path):
-    """One size of splash became a kick's and a snare's; what moved the lamps is gone, and the lamps' sparks and the road's
-    waves, which are another thing, start from their own defaults: in the profile, a Custom entry and a preset file."""
+    """One size of splash became a kick's and a snare's; what moved the lamps is gone, and the lamps' sparks, the road's waves
+    and the voice in the windows, which are other things, start from their own defaults: in the profile, a Custom entry and
+    a preset file."""
     canonical = _canonical()
-    fresh = ("concrete_rain_kick_size", "concrete_rain_snare_size", "concrete_rain_flares", "concrete_rain_waves")
+    fresh = ("concrete_rain_kick_size", "concrete_rain_snare_size", "concrete_rain_flares", "concrete_rain_waves", "concrete_rain_window_voice")
     gone = {f"concrete_rain_{name}_light": 0.123 for name in ("hit", "voice", "kick", "snare")}
     old = {**{key: value for key, value in canonical.items() if key not in fresh}, "concrete_rain_strike_size": 0.456, **gone}
 

@@ -22,7 +22,7 @@ import math
 from core.constants.neon_lake_world import NOMINAL_HALF_WIDTH
 from rendering.gl_programs.neon_celestial import basin_body_position, celestial_placement
 from rendering.gl_programs.neon_swell import SWELL_RING_APART, SWELL_RING_LIFE, SWELL_RINGS
-from widgets.spotify_visualizer.concrete_rain_frame_runtime import HIT_SCALE, HIT_SPAN, follow, hit_strength, unit
+from widgets.spotify_visualizer.heard_music import HIT_SCALE, HIT_SPAN, follow, hit_strength, unit
 from widgets.spotify_visualizer.render_state import WaterSwell
 from widgets.spotify_visualizer.transient_bus import audible
 

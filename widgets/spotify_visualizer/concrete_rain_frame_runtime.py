@@ -8,6 +8,7 @@ Each part of the music has a place of its own in the picture (``Docs/Tasks/Desig
   lines (its kerb, its stripes);
 * the highest notes, each what of its band stands above its own mean, spark in lamps of their own, and the hats glitter
   in the falling rain;
+* a voice also turns up the light in the windows where somebody is still up, at once, and it sinks between two phrases;
 * how loud the passage is over seconds is how hard it rains, which the pipe runs off a little later.
 
 What moves by itself (drizzle, gusts, leaves, the water's skin) runs on the weather's clock, which is slow while nothing
@@ -25,6 +26,7 @@ from functools import lru_cache
 
 from core.settings.concrete_rain_streets import FLARE_BANDS, HEARD_SAMPLES, HEARD_STEP, LAMPS, STREETS, STRIKE_LIFE, Street
 from widgets.spotify_visualizer.frame_runtime_lifecycle import RetirableFrameRuntime, retirement_fenced
+from widgets.spotify_visualizer.heard_music import HIT_SCALE, HIT_SPAN, follow, hit_strength, unit
 from widgets.spotify_visualizer.render_state import CONCRETE_RAIN_STRIKES, FrozenFieldsMemo
 from widgets.spotify_visualizer.transient_bus import audible
 from widgets.spotify_visualizer.view_orbit import CameraAdmissionMemo
@@ -46,14 +48,26 @@ WEATHER_RESTS, FALL_RESTS = 0.35, 0.36
 #: share. Then what a hit adds: seconds it rises and falls in, how much more a strong one is than a soft one, a snare's share.
 SWELL_SCALE, SWELL_FOLLOW, SWELL_SHARE = (0.30, 0.85), (0.04, 0.16), 0.45
 BEAT_FOLLOW, BEAT_CURVE, BEAT_SNARE = (0.020, 0.10), 1.3, 0.5
+#: How strong what the road just took up is, by which its wave is wide or narrow: the last hits, gone in about this many seconds,
+#: or a held bass.
+WAVE_STAYS = 0.25
 #: The water follows a hit that is already fading: this makes up for what it never reaches.
 BEAT_LIFTS = 1.25
 #: How far the voice bends a column: from no voice to a full one, and the seconds it takes to swing over.
 BEND_SCALE, BEND_FOLLOW = (0.22, 0.85), 0.07
+#: The lit windows sing. What counts of the voice is its middle over the last ``WINDOW_HEARS`` seconds: a drum is in the voice's
+#: range for a moment only and leaves it as it was, and the analysis' own unrest from tick to tick goes with it. Then from where
+#: a voice begins to a strong one (``WINDOW_SCALE``), and to the first of ``WINDOW_RISES`` how far it stands above what it rose
+#: from, the second being a whole rise: so each phrase and strong syllable is seen, in a loud song too. Straight up to
+#: ``WINDOW_BENDS`` of the way and from there ever slower: a held voice still moves them, and only the strongest moments come near
+#: the top. Up at once, most of the way back between two phrases. Light that comes and goes by a tenth does so at most three times
+#: a second in all ten songs of the lab; a shorter fall made it four.
+WINDOW_HEARS, WINDOW_SCALE, WINDOW_RISES = 0.12, (0.25, 0.75), (0.4, 0.35)
+WINDOW_BENDS, WINDOW_FOLLOW = 0.75, (0.04, 0.25)
 #: The highest notes: seconds over which each band has its own mean, what of a band above that is a whole spark (the bands
 #: grow quieter upwards), and the seconds a spark comes and goes in. One band's note leaves the others dark: each counts for
 #: how it stands against the strongest of the moment.
-FLARE_MEAN_SECONDS, FLARE_FOLLOW, FLARE_APART = 0.25, (0.015, 0.16), 6.0
+FLARE_MEAN_SECONDS, FLARE_FOLLOW, FLARE_APART = 0.25, (0.015, 0.192), 6.0
 FLARE_WHOLE = (0.80, 0.55, 0.42, 0.34, 0.26, 0.24)
 FLARE_LEAST = 0.18
 #: A lamp's spark may rise for the first of these seconds, and its next one begins no sooner than the second after: at most three
@@ -72,18 +86,6 @@ SYLLABLE_FOLLOW = (0.015, 0.05)
 TROUGH_FOLLOW = (0.45, 0.02)
 #: A syllable begins when the voice stands this far above what it rose from, this many seconds after the last at the least.
 SYLLABLE_RISES, SYLLABLE_APART = 0.16, 0.16
-#: A hit is as strong as its own part of the music jumps in it: how far the bass (kick), or the middle or the top (snare),
-#: stands above the lowest it was within ``HIT_SPAN`` seconds, on the fixed scale. ``1 - exp(-(jump / whole) ** steep)``;
-#: weaker ones than ``HIT_LEAST`` are not shown. Never the onset's own ``magnitude``, ``strength`` or ``presence``: those
-#: weigh it against what was heard before (``Docs/Guides/Visualizer_Reactivity_Authoring.md`` 2B), so one kick would
-#: differ from the next. The bus only says that something was struck.
-#: In a passage no louder than the first of ``HIT_PASSAGE`` a hit counts for ``HIT_SOFTEST`` of itself, from the second on for
-#: all of it (``transient_bus.PassageIntensity``: a fixed scale too, up within .4 s), so a soft intro stays soft and the
-#: beat's coming is seen. A single soft note is as loud as a drum for a moment, so its own loudness tells nothing.
-HIT_SPAN, HIT_LEAST = 0.05, 0.12
-HIT_SCALE = {"kick": (0.27, 2.9), "snare": (0.31, 2.5)}
-HIT_PASSAGE = (0.36, 0.46)
-HIT_SOFTEST = 0.2
 #: Seconds in which what a hit gives the pipe is most of the way spent.
 SURGE_SECONDS = 0.35
 #: A snare's row is swept in this many seconds.
@@ -111,28 +113,29 @@ class ConcreteRainSnapshot:
     passage: float = 0.0
     stir: float = 0.0
     voice: float = 0.0
+    window: float = 0.0
     runoff: float = 0.0
     surge: float = 0.0
     glitter: float = 0.0
     flares: tuple[float, ...] = ()
     strikes: tuple[float, ...] = ()
     past: tuple[float, ...] = ()
+    waves: tuple[float, ...] = ()
     past_age: float = 0.0
-
-
-def follow(value: float, target: float, seconds: tuple[float, float], dt: float) -> float:
-    """``value`` after ``dt`` on its way to ``target``: the same however the time is cut into frames."""
-    return target + (value - target) * math.exp(-dt / (seconds[0] if target > value else seconds[1]))
-
-
-def unit(value: float) -> float:
-    return max(0.0, min(1.0, float(value)))
 
 
 def eased(value: float, scale: tuple[float, float]) -> float:
     """How far ``value`` is from the first of ``scale`` to the second, flat at both ends."""
     t = unit((value - scale[0]) / (scale[1] - scale[0]))
     return t * t * (3.0 - 2.0 * t)
+
+
+def window_level(voice: float, risen: float) -> float:
+    """How far a voice as loud as ``voice`` that rose by ``risen`` turns the lit windows up, 0..1: ever nearer 1, never there."""
+    share, whole = WINDOW_RISES
+    way = (1.0 - share) * max(0.0, (voice - WINDOW_SCALE[0]) / (WINDOW_SCALE[1] - WINDOW_SCALE[0])) + share * risen / whole
+    left = 1.0 - WINDOW_BENDS
+    return way if way <= WINDOW_BENDS else WINDOW_BENDS + left * (1.0 - math.exp(-(way - WINDOW_BENDS) / left))
 
 
 @lru_cache(maxsize=16)
@@ -159,15 +162,6 @@ def strike_life(size: float) -> float:
     """Seconds until a drop of ``size`` has left the water."""
     least, more, most = STRIKE_LIFE
     return least + more * min(size, most)
-
-
-def hit_strength(kind: str, jump: float, intensity: float) -> float:
-    """How strong a hit of ``kind`` is whose part of the music jumps by ``jump`` in a passage of ``intensity``, 0 for one too
-    weak to show."""
-    (whole, steep), (soft, loud) = HIT_SCALE[kind], HIT_PASSAGE
-    strength = 1.0 - math.exp(-((max(0.0, jump) / whole) ** steep))
-    strength *= HIT_SOFTEST + (1.0 - HIT_SOFTEST) * unit((intensity - soft) / (loud - soft))
-    return strength if strength >= HIT_LEAST else 0.0
 
 
 def _thrown(water: tuple[float, float], strength: float) -> float:
@@ -222,7 +216,8 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
         self._time = self._weather = self._fall = self._heard = self._passage = self._runoff = self._stir = 0.0
         self._glitter = self._top = self._surge = self._swell = 0.0
         self._struck = self._beat = 0.0                                         # what the last hits left, and the water that follows it
-        self._voice = self._sung = self._trough = self._bend = 0.0
+        self._voice = self._window = self._sung = self._trough = self._bend = 0.0
+        self._voices, self._rose = (), 0.0                                      # the windows' last moment of voice, and what it rose from
         self._syllable, self._side = -SYLLABLE_APART, 1.0                      # when the last one began, which way it bends
         self._means = (0.0,) * (len(FLARE_BANDS) - 1)
         self._flares, self._sparks = (0.0,) * LAMPS, ((-FLARE_RESTS, 0.0),) * LAMPS      # each lamp's spark; when it began and how far it rises
@@ -230,6 +225,7 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
         self._row = 1                                                           # the newest sample's place on the clock's own grid
         self._filling = [[0.0] * 4, [0.0] * 4]                                  # it and the one before, still being heard
         self._settled = (0.0,) * (3 * (HEARD_SAMPLES - 2))
+        self._strong, self._waves = 0.0, (0.0,) * HEARD_SAMPLES                 # how strong the last hit was, and the one each sample is of
         self._kicks = self._snares = 0
         self._parts = ()
         self._strikes: tuple[tuple[float, float, float, float], ...] = ()      # x, z, size (a snare's below 0), when it lands
@@ -269,6 +265,7 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
         self._runoff = follow(self._runoff, self._passage, RUNOFF_FOLLOW, dt)
         self._stir = follow(self._stir, unit(STIR_SHARES[0] * bass + STIR_SHARES[1] * mid), STIR_FOLLOW, dt)
         self._voice = follow(self._voice, voice, VOICE_FOLLOW, dt)
+        self._light(voice, dt)
         self._swell = follow(self._swell, eased(bass, SWELL_SCALE), SWELL_FOLLOW, dt)
         self._top = follow(self._top, high, (TOP_MEAN_SECONDS, TOP_MEAN_SECONDS), dt)
         above = unit(GLITTER_SHARES[0] * (high - self._top) + GLITTER_SHARES[1] * high)
@@ -277,6 +274,7 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
         self._spark(tuple(float(v) for v in tops) if live else (0.0,) * len(self._means), STREETS[street], dt)
         self._beat = follow(self._beat, self._struck, BEAT_FOLLOW, dt)
         self._struck *= math.exp(-dt / BEAT_FOLLOW[1])
+        self._strong = max(self._strong * math.exp(-dt / WAVE_STAYS), self._swell)
         self._surge *= math.exp(-dt / SURGE_SECONDS)
         # The frame before always counts: after one longer than the span a hit would have nothing to stand above.
         recent = tuple(one for one in self._parts if 0.0 <= self._time - one[0] <= HIT_SPAN) or self._parts[-1:]
@@ -291,8 +289,8 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
         strikes = tuple(v for x, z, strength, when in self._strikes if when <= self._time
                         for v in (x, z, strength, self._time - when))
         past = self._remember((unit(SWELL_SHARE * self._swell * (1.0 - 0.5 * self._beat) + self._beat), self._bend, self._stir), dt)
-        return ConcreteRainSnapshot(self._time, self._weather, self._fall, self._heard, self._passage, self._stir, self._voice,
-                                    self._runoff, self._surge, self._glitter, self._flares, strikes, past, self._time - self._row * HEARD_STEP)
+        return ConcreteRainSnapshot(self._time, self._weather, self._fall, self._heard, self._passage, self._stir, self._voice, self._window,
+                                    self._runoff, self._surge, self._glitter, self._flares, strikes, past, self._waves, self._time - self._row * HEARD_STEP)
 
     def _hit(self, onset, street: Street, intensity: float) -> None:
         """A kick or a snare just heard: what it does to the road, and its drops newest first."""
@@ -304,7 +302,8 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
                                 * audible(float(onset.loudness)), intensity)
         if strength <= 0.0:
             return
-        self._struck = max(self._struck, BEAT_LIFTS * strength ** BEAT_CURVE * (1.0 if onset.kind == "kick" else BEAT_SNARE))
+        high = BEAT_LIFTS * strength ** BEAT_CURVE * (1.0 if onset.kind == "kick" else BEAT_SNARE)
+        self._struck, self._strong = max(self._struck, high), max(self._strong, unit(high))
         if onset.kind == "kick":
             self._kicks += 1
             self._surge = max(self._surge, strength)
@@ -325,6 +324,13 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
         elif live and self._sung - self._trough >= SYLLABLE_RISES:
             self._trough, self._syllable, self._side = self._sung, self._time, -self._side
         self._bend = follow(self._bend, self._side * eased(self._voice, BEND_SCALE), (BEND_FOLLOW, BEND_FOLLOW), dt)
+
+    def _light(self, voice: float, dt: float) -> None:
+        """How far the voice has turned the lit windows up after ``dt`` at ``voice``."""
+        self._voices = (*(one for one in self._voices if self._time - one[0] <= WINDOW_HEARS), (self._time, voice))
+        middle = sorted(level for _when, level in self._voices)[len(self._voices) // 2]
+        self._rose = min(middle, follow(self._rose, middle, TROUGH_FOLLOW, dt))
+        self._window = follow(self._window, window_level(middle, middle - self._rose), WINDOW_FOLLOW, dt)
 
     def _spark(self, tops: tuple[float, ...], street: Street, dt: float) -> None:
         """What the highest notes give the lamps after ``dt``: to each its own bands', up at once and gone within the note."""
@@ -355,7 +361,10 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
             weight, *sums = self._filling.pop()
             self._settled = (*((v / weight for v in sums) if weight > 0.0 else now), *self._settled[:-3])
             self._filling.insert(0, [0.0] * 4)
+            self._waves = (self._strong, *self._waves[:-1])
             self._row += 1
+        if self._strong > self._waves[0]:      # a wave's foot lies in the two that are still being heard
+            self._waves = (self._strong, max(self._strong, self._waves[1]), *self._waves[2:])
         part = self._time / HEARD_STEP - (row - 1)
         for sample, share in zip(self._filling, (part, 1.0 - part)):
             for n, v in enumerate((1.0, *now)):
@@ -363,5 +372,4 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
         return (*(v for weight, *sums in self._filling for v in (now if weight <= 0.0 else (s / weight for s in sums))), *self._settled)
 
 
-__all__ = ["ConcreteRainFrameRuntime", "ConcreteRainSnapshot", "MAX_STEP_SECONDS", "flare_levels", "follow",
-           "hit_strength", "kick_drops", "snare_drops", "strike_life"]
+__all__ = ["ConcreteRainFrameRuntime", "ConcreteRainSnapshot", "MAX_STEP_SECONDS", "flare_levels", "kick_drops", "snare_drops", "strike_life"]

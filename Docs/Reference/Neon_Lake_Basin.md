@@ -316,11 +316,11 @@ same patterns move the land without the tears, a little less on banks and land u
     how sharply it came; the bar rises from 0.22 to 0.47 with the passage's intensity) and the newest front has run 0.3
     of the order (`TRACE_GAP`), so a soft voice spaces them far apart. The hit gives a front its depth (0.2 easing
     toward 0.95). A stopped song's fronts finish at the pace they had.
-  - **The music drive** (`music_drive_target`, eased 0.25 s up and 0.4 s down by `advance_music_drive`; read only while
-    the trace or a drifting sky runs) is the analysis spectrum's bands whose centres lie in the voice's range, 300 to
-    3400 Hz (`VOICE_BAND`; `raw_audio_scale.analysis_band_centres`), by frequency and not by a share of the bands, which
-    moves with the block: at 512 samples the Low-Mid lane sat at 280 to 860 Hz and lost a vocal song (r -0.23). The
-    voice is brought to the 256-sample reference block (a 512-sample block reads it 7 % higher:
+  - **The music drive** (`heard_music.music_drive_target`, eased 0.25 s up and 0.4 s down by `advance_music_drive`; read
+    only while the trace or a drifting sky runs) is the analysis spectrum's bands whose centres lie in the voice's
+    range, 300 to 3400 Hz (`VOICE_BAND`; `raw_audio_scale.analysis_band_centres`), by frequency and not by a share of
+    the bands, which moves with the block: at 512 samples the Low-Mid lane sat at 280 to 860 Hz and lost a vocal song (r
+    -0.23). The voice is brought to the 256-sample reference block (a 512-sample block reads it 7 % higher:
     `MUSIC_DRIVE_BLOCK_EXPONENT` 0.15) and read on a fixed scale, 0 at 1.1 and 1 at 2.9 (`MUSIC_DRIVE_SCALE`), easing
     toward 1 above 0.8 so it never pins, and gated only by audibility on the absolute scale. Nothing learned from the
     track.

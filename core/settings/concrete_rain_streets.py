@@ -36,6 +36,8 @@ class Street:
     """``eye`` (metres), ``yaw`` and ``pitch`` (radians, down) are the home view. A kick lands between ``kick_near`` and
     ``kick_far`` metres away in one of ``kick_lanes``, where its crown stands before dark water and not in a streak of its
     own colour. ``marched``: the light each colour setting was marched with, so a lamp's light is a multiple of it.
+    ``window``: what the strongest voice adds to the light of the street's own lit window, so that the picture shows two fifths
+    more of it: of a bright pane's light the picture's curve takes a part.
     ``together``: lamps that stand so close that their sparks are one light to the eye (places in ``lamps``).
     ``pours``: whether a pipe gives and a grate steams."""
 
@@ -49,6 +51,7 @@ class Street:
     lamps: tuple[Lamp, ...]
     marched: Mapping[str, tuple[float, float, float]]
     together: tuple[int, ...]
+    window: float
     pours: bool = True
 
 
@@ -66,7 +69,7 @@ STREETS: Mapping[str, Street] = MappingProxyType({
         lamps=(Lamp("street_lamp", _WARM, (0,)), Lamp("far_lamp", _FAR, (2, 4)), Lamp("side_lamp", _WARM, (1,)), Lamp("signal_light", _COLD, (3,)),
                Lamp("far_lamp", _FAR), Lamp("side_lamp", _WARM), Lamp("signal_light", _COLD, (5,)), Lamp("street_lamp", _WARM)),
         marched=MappingProxyType({"street_lamp": _AMBER, "far_lamp": _AMBER, "side_lamp": _AMBER, "signal_light": (0.07, 0.46, 1.0)}),
-        together=(1, 3, 6)),
+        together=(1, 3, 6), window=1.20),
     # The skip's front stands along (-2.52, 4.35) to (-2.03, 5.77); all the ground is one water.
     "Alley": Street(
         eye=(0.0, 0.9, 0.0), yaw=-0.114, pitch=-0.136,
@@ -76,7 +79,7 @@ STREETS: Mapping[str, Street] = MappingProxyType({
                Lamp("far_lamp", _FAR), Lamp("street_lamp", _WARM), Lamp("signal_light", _COLD), Lamp("street_lamp", _WARM)),      # the seventh only fills: a spark there hung in the empty air
         marched=MappingProxyType({"street_lamp": (1.0, 0.95, 0.86), "far_lamp": (0.80, 0.94, 1.0), "side_lamp": (1.0, 0.56, 0.21),
                                   "signal_light": (0.62, 0.84, 1.0)}),
-        together=(1, 3), pours=False),
+        together=(1, 3), window=0.40, pours=False),
 })
 #: A strike's rings have faded away after the first of these seconds, and the second for each of its size up to the third.
 #: The runtime forgets a strike then, and the water fades it by the same rule: a busy song's drops all fit the record, and
@@ -86,10 +89,12 @@ STRIKE_LIFE = (0.55, 1.10, 1.5)
 LAMPS = 8
 #: The road's record of the music: how many samples of what was heard it holds, and the seconds between two.
 HEARD_SAMPLES, HEARD_STEP = 64, 0.036
+#: The line the road's waves run in: how many times a second it is another one, and after how many it begins again.
+WAVE_LINES, WAVE_ROUND = 1.7, 8192
 #: The music's highest bands, each from one to the next (Hz): what lies above every voice.
 FLARE_BANDS = (4000.0, 5200.0, 6800.0, 8900.0, 11600.0, 15000.0, 20000.0)
 #: The setting's values, in the order they are offered.
 NAMES = tuple(STREETS)
 
 
-__all__ = ["FLARE_BANDS", "HEARD_SAMPLES", "HEARD_STEP", "LAMPS", "Lamp", "NAMES", "Row", "STREETS", "STRIKE_LIFE", "Street"]
+__all__ = ["FLARE_BANDS", "HEARD_SAMPLES", "HEARD_STEP", "LAMPS", "Lamp", "NAMES", "Row", "STREETS", "STRIKE_LIFE", "Street", "WAVE_LINES", "WAVE_ROUND"]

@@ -67,6 +67,13 @@ float boxOnRope(vec2 p, float lean) {      // from the middle of the box; it swi
 bool throughWindow(vec3 eye, vec3 v, float t) {      // seen through the hole in the wall as well as through the pane
     vec3 pane = atWindow(eye, v, 0.0); vec2 in_ = WINDOW_HALF - max(abs(pane.xy), abs(atWindow(eye, v, -REVEAL).xy)); return min(in_.x, in_.y) > 0.0 && abs(t - pane.z) < 0.03 * t;
 }
+// How much of what is seen there is the window's own light, by colour: all of it through the glass (``glass``), and of the wall round it
+// ``WALL_TAKES``, less the farther off. soft: how wide the look is there, in the window's own measure; near_: how exact ``t`` is.
+vec3 windowShare(vec3 eye, vec3 v, float t, float soft, float near_, out float glass) {
+    glass = 0.0; vec3 pane = atWindow(eye, v, 0.0); if (!(pane.z > 0.0) || abs(t - pane.z) > near_ * t + 0.2) return vec3(0.0);
+    vec2 wall = abs(atWindow(eye, v, -REVEAL).xy) - WINDOW_HALF, in_ = max(abs(pane.xy) - WINDOW_HALF, wall); glass = smoothstep(soft, -soft, max(in_.x, in_.y));
+    float off = length(max(wall, 0.0)); return max(vec3(glass), WALL_TAKES * (0.77 * exp(-3.4 * off) + 0.23 * exp(-1.1 * off)));
+}
 // Light through the pane, less what stands before the lamp in the room; glints on bars and drops are lit from outside and stay.
 vec3 behindGlass(vec3 c, vec3 eye, vec3 v, float t) {
     if (u_leaves.z < 0.5 || !throughWindow(eye, v, t)) return c;

@@ -825,7 +825,7 @@ class _PreviewOnsets:
 
     def get_analysis_fft_bins(self) -> int:
         """0: the fixture spectrum names no analysis block, so Neon Lake's music drive reads it as the reference
-        block (``shockwave_frame_runtime.music_drive_target``)."""
+        block (``heard_music.music_drive_target``)."""
         return 0
 
     def get_generation_id(self) -> int:
