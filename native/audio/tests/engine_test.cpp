@@ -2,81 +2,12 @@
 #include <chrono>
 #include <thread>
 
-#include "../src/engine/engine.h"
-#include "support.h"
+#include "player.h"
 
 using namespace srpss_audio;
 using namespace test;
 
 namespace {
-
-using Kind = Command::Kind;
-
-struct Player {
-    MemoryOutput output;
-    Engine engine { output };
-    uint64_t number = 0;
-    std::shared_ptr<Gate> gate;
-
-    ~Player()
-    {
-        if (gate)
-            gate->release(UINT64_MAX);
-    }
-
-    void send(Kind kind, int64_t frame = 0) { engine.command({ ++number, kind, 0, frame, nullptr }); }
-    void track(const Bytes &file, uint64_t id, int64_t frame = 0)
-    {
-        engine.command({ ++number, Kind::Track, id, frame, [file](Reason &) { return std::make_unique<MemoryReader>(file); } });
-    }
-    void gatedTrack(const Bytes &file, uint64_t id, uint64_t open)
-    {
-        gate = std::make_shared<Gate>();
-        gate->open = open;
-        engine.command({ ++number, Kind::Track, id, 0,
-                         [file, held = gate](Reason &) { return std::make_unique<GatedReader>(file, held); } });
-    }
-
-    // Every thread has done what it can. One that waits for the gated disk cannot do more.
-    void settle()
-    {
-        while (!engine.settled() && !(gate && gate->blocked() && engine.settled(false)))
-            std::this_thread::yield();
-    }
-    // Moves the clock on and gives what was played meanwhile.
-    Bytes run(int64_t frames)
-    {
-        while (frames > 0) {
-            settle();
-            const int64_t step = output.running() ? std::min<int64_t>(frames, output.period()) : frames;
-            output.advance(uint32_t(step));
-            frames -= step;
-        }
-        settle();
-        return output.taken();
-    }
-    State state() { return engine.state(); }
-    // The first segment that begins with this frame of this track.
-    Segment begins(uint64_t track, int64_t frame)
-    {
-        for (const Segment &segment : state().segments)
-            if (segment.track == track && segment.frame == frame && segment.moving)
-                return segment;
-        fail("segments", 0, "none begins with frame " + std::to_string(frame) + " of track " + std::to_string(track));
-    }
-    void clean()
-    {
-        const State now = state();
-        CHECK_SAME(now.breaches, uint64_t(0));
-        CHECK_SAME(now.late, uint64_t(0));
-    }
-};
-
-Bytes joined(Bytes first, const Bytes &second)
-{
-    first.insert(first.end(), second.begin(), second.end());
-    return first;
-}
 
 int sampleAt(const Bytes &data, int64_t frame, int channels, int channel)
 {
@@ -97,6 +28,9 @@ void checkSilence(const Bytes &data, const char *what)
         fail(what, 0, "is not silent");
 }
 
+// How far a 16 bit number may be from the true one where a fade has altered it: half a step of rounding and one of dither.
+constexpr double kNear = 1.5;
+
 // `got` is the song from `frame` on, at a level that moves in a straight line from `from` to `to`.
 void checkFade(const Bytes &got, const Bytes &whole, int64_t frame, int64_t length, double from, double to)
 {
@@ -105,7 +39,7 @@ void checkFade(const Bytes &got, const Bytes &whole, int64_t frame, int64_t leng
         for (int c = 0; c < 2; ++c) {
             const double level = from + (to - from) * double(i) / double(length);
             const double wanted = sampleAt(whole, frame + i, 2, c) * level;
-            if (std::abs(wanted - sampleAt(got, i, 2, c)) > 1.01)
+            if (std::abs(wanted - sampleAt(got, i, 2, c)) > kNear)
                 fail("fade", 0, "is wrong at frame " + std::to_string(i));
         }
 }
@@ -133,6 +67,7 @@ TEST(played_untouched_every_number_comes_out_as_it_went_in)
             CHECK(state.results.back().kind == Result::Kind::TrackEnded && !state.results.back().reason.failed());
             CHECK_SAME(state.results.back().of, uint64_t(5));
             CHECK_SAME(state.stalls, uint64_t(0));
+            CHECK(state.pure);
             player.clean();
         }
 }
@@ -179,7 +114,7 @@ TEST(a_seek_is_heard_at_once_fades_over_and_lands_on_the_very_frame)
             for (int c = 0; c < 2; ++c) {
                 const double level = double(i) / double(kFade);
                 const double wanted = sampleAt(whole, was + begins + i, 2, c) * (1 - level) + sampleAt(whole, place + i, 2, c) * level;
-                CHECK(std::abs(wanted - sampleAt(got, begins + i, 2, c)) <= 1.01);
+                CHECK(std::abs(wanted - sampleAt(got, begins + i, 2, c)) <= kNear);
             }
         const int64_t rest = kSecond / 2 - begins - kFade;
         checkBytes(slice(got, kFrame, begins + kFade, rest), slice(whole, kFrame, place + kFade, rest), kFrame, "behind the fade");
@@ -312,7 +247,7 @@ TEST(a_disk_that_is_too_slow_is_counted_and_nothing_is_skipped)
     State state = player.state();
     CHECK_SAME(state.stalls, uint64_t(1));
     const Segment stalled = state.segments.back();
-    CHECK(!stalled.moving);
+    CHECK_SAME(stalled.rate, 0u);
     CHECK(stalled.frame > kSecond && stalled.frame <= 300000 / int64_t(kFrame));
     CHECK_SAME(stalled.sound, stalled.frame);
     checkBytes(slice(got, kFrame, 0, stalled.sound - kEdge), slice(whole, kFrame, 0, stalled.sound - kEdge), kFrame, "until then");
@@ -324,7 +259,7 @@ TEST(a_disk_that_is_too_slow_is_counted_and_nothing_is_skipped)
     got = joined(got, player.run(2 * kSecond));
     state = player.state();
     const Segment on = state.segments.back();
-    CHECK(on.moving);
+    CHECK_SAME(on.rate, 48000u);
     CHECK_SAME(on.frame, stalled.frame);
     CHECK_SAME(int64_t(state.stalled), on.sound - stalled.sound);
     checkSilence(slice(got, kFrame, stalled.sound, on.sound - stalled.sound), "the wait");

@@ -6,8 +6,8 @@
 
 namespace srpss_audio {
 
-// Why a track cannot be opened or ended early. One plain sentence for the user; no library's error leaves its folder.
-enum class Fault : uint8_t { None, NotThisFormat, Unsupported, Damaged, CutShort, CannotRead };
+// Why something cannot be done or ended early. One plain sentence for the user; no library's error leaves its folder.
+enum class Fault : uint8_t { None, NotThisFormat, Unsupported, Damaged, CutShort, CannotRead, Device };
 
 struct Reason {
     Fault fault = Fault::None;
@@ -31,6 +31,7 @@ constexpr const char *faultName(Fault fault)
     case Fault::Damaged: return "damaged";
     case Fault::CutShort: return "cut_short";
     case Fault::CannotRead: return "cannot_read";
+    case Fault::Device: return "device";
     case Fault::None: break;
     }
     return "";
