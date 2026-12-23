@@ -841,7 +841,7 @@ written.
 
 None of it is claimed before the operator has said yes to that run. Each is one run of its own, at -40 dB or less, with
 a consent that names it. What the operator hears in the [test player](#11-both-systems) is their own use, not one of
-these runs.
+these runs. It is the first real stream all the same (23 December, Windows, shared: "Working well so far"), unmeasured.
 
 | Run | About | What it shows |
 | --- | --- | --- |

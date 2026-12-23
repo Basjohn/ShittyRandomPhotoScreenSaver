@@ -132,8 +132,11 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   - *SMP:* the limiter and the small test player are in `[~]` (`python tools/smp_player.py`, the operator's own ears are
     its first real device). Now
     [APE](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#monkeys-audio-judged-not-written), then the [odd
-    files](Docs/Tasks/SideDefects.md) of two test sets, the equalizer, the Visualizers' ring and Python's wake-up, each
-    with a fresh builder.
+    files](Docs/Tasks/SideDefects.md) of two test sets, the equalizer, [speakers and
+    upmixing](Docs/Future_Work/ShittyMusicPlayer/03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#speakers-upmixing-and-headphones),
+    the Visualizers' ring and Python's wake-up, each with a fresh builder. [FFmpeg leaves all
+    products](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md#ffmpeg-leaves-srpss) after
+    that.
   - *Visual and general:* Extruded Bubble's ice ([design](Docs/Tasks/Design/N6_8_Frost.md)); then what the operator's
     live test of Concrete Rain asks for; Smoke Signals' new design, only once the ice is completely finished; Concrete
     Rain's [6e](Docs/Tasks/Design/Concrete_Rain_Handover.md#6e-step-by-step); then shaders that prepare themselves

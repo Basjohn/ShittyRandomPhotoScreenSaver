@@ -28,6 +28,7 @@ gate opens.
 - [5. Milestone/acceptance insertion into plan 02](#5-milestoneacceptance-insertion-into-plan-02)
   - [Prove output without relying on listening](#prove-output-without-relying-on-listening)
 - [13. Audio quality: on par with or beyond MusicBee](#13-audio-quality-on-par-with-or-beyond-musicbee)
+  - [Speakers, upmixing and headphones](#speakers-upmixing-and-headphones)
 
 ## Scope and status
 
@@ -397,7 +398,8 @@ playback. Native implementation is incremental, but every increment is the final
   device select and so on, audio crossfade too"):** explicit channel-layout handling as a stage of the DSP chain:
   stereo to multichannel and multichannel to stereo with stated coefficients, selectable per output device, and
   bit-transparent when the source and device layouts match. The equalizer above is a first-class feature with
-  presets and per-device memory, not only a stage in a list.
+  presets and per-device memory, not only a stage in a list. What it consists of stands
+  [below](#speakers-upmixing-and-headphones).
 - [ ] **Transport quality:** sample-accurate seek with a short fade to avoid clicks, play/pause fades (configurable
   0-500 ms), stop fades, no pops on device switch, resume-at-position after restart, A-B repeat optional.
 - [ ] **Adjustability exposed in the SMP Settings tab (§14) Playback and Audio pills:** output device and mode,
@@ -406,6 +408,33 @@ playback. Native implementation is incremental, but every increment is the final
 - [ ] **Beyond MusicBee where cheap:** per-device remembered settings; an audio-path readout ("FLAC 96 kHz 24-bit ->
   exclusive 96 kHz 24-bit, bit-perfect") in the Media card and the SMP transport; loudness-aware crossfade; a
   visualizer analysis tap after the DSP chain so the picture reacts to what is heard.
+- [ ] **Loudness for songs without tags ("normalize"):** the song's loudness and true peak are measured by our own code
+  (EBU R128) while it is unpacked, kept in the library and used from then on as a ReplayGain tag would be. The queue
+  knows the next song, so it is unpacked and measured ahead of its turn; a song played cold plays at its own level the
+  first time. One gain for the whole song, never one that moves with the music.
 - [ ] **Gate:** M3 cannot close without the native PCM-path null test (plus real-device output checks), gapless
   measurement, real codec matrix, calibrated audible timing and proof that audio continues through GUI/render teardown.
   M9 cannot close without the 30-minute underrun soak at every supported output mode and sample rate.
+
+### Speakers, upmixing and headphones
+
+Operator, 11 Nov: "everything from upmixing, downmixing"; 23 Dec: "different speaker arrangements, upmix to higher
+speaker amounts and so on". What exists `[~]`: each channel goes to its own speaker or to the nearest ones, 5.1 on two
+speakers is 7.7 dB quieter so that nothing is cut off, one channel plays from both sides, and nothing is made up for the
+other speakers. To build, after the equalizer and before the Visualizers' ring, because the ring carries what this stage
+leaves:
+
+- [ ] **Which speakers there are:** read from the device, and set by hand where the device says it wrongly: headphones,
+  stereo, 2.1, four, 5.1, 7.1. Remembered per device.
+- [ ] **Upmixing, off by default.** Two ways to choose from: *the same everywhere* (front pair repeated at the back and
+  sides), and *surround* (the voice to the centre, the room to the back, from what both channels share and do not
+  share). Taken down to stereo again, either gives the song it was made from. Nothing in it follows the loudness of
+  the music.
+- [ ] **Per speaker:** level, distance (a delay) and whether it is there at all; below a chosen frequency the bass goes
+  to the subwoofer. Without one it goes to the front pair.
+- [ ] **Small ones:** left and right balance, swapped sides, everything in mono (for one ear), and for headphones a
+  little of each side on the other one (crossfeed), all off by default.
+- [ ] **Quiet evenings** (loud places down, quiet ones up), off by default and behind the Visualizers' tap: the picture
+  keeps the music's own dynamics.
+- [ ] Each is neutral to the last bit when it is off, warms up as the page on [the filters'
+  memory](06_Audio_Core_Design.md#13-the-resampler-and-the-filters-memory) says, and has one row in Settings.

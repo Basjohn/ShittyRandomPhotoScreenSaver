@@ -92,7 +92,7 @@ its table says what each step stands on and when it is done. The older milestone
 | 1. The road `[~]` | `_srpss_audio_core`, empty but real, [built on GitHub](../../Guides/GitHub_Remote_Build.md#the-players-audio-core) for Windows and Linux; proof that no Screensaver or Dashboard build contains it | MC, [audio core](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#mc-native-media-core) |
 | 2. Sound `[~]` | Decoders, buffers, clocks, shared output, device changes, failures, proven into memory. [Built so far](06_Audio_Core_Design.md#scope-and-status): the engine on the memory output, every open decoder and our own for ALAC and AAC-LC, songs that play on over a damaged place, FFmpeg as second judge on files of many encoders, what a running stream needs (volume, dither, our own resampler and speaker maps), and the outputs of both systems, proven on pretended devices. Then the first runs on a real one, [each with the operator's own yes](06_Audio_Core_Design.md#owed-on-a-real-device), and last HE-AAC with its report | MC |
 | 2b. FFmpeg leaves SRPSS | Once the shared output works: the app's own sounds play through the audio core, and Qt Multimedia and FFmpeg leave all products ([what is to settle](#ffmpeg-leaves-srpss)) | new, 23 Dec |
-| 3. The whole engine | Gapless, ReplayGain, equalizer, fades, crossfade | M3, [playback](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md) |
+| 3. The whole engine | Gapless, ReplayGain, equalizer, fades, crossfade; then [speakers, upmixing and headphones](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#speakers-upmixing-and-headphones), and loudness for songs without tags | M3, [playback](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md) |
 | 4. Visualizers hear it | The ring with its lead over the sound, and the switch between it and the system's sound | M3 |
 | 5. The player without a new face | The music's process, queue, saved state, media keys, today's Media card as its face | M3, M5, [media](Media.md) |
 | 6. Library | Database, scanner, tags, identity, playlists, search | M2, [workspace](Workspace.md) and [library](Library.md) |
@@ -113,8 +113,10 @@ seen goes past the Visual Auditor before the operator.
 Step 2b, from the operator's question on 23 December. Measured in the Dashboard build: FFmpeg's five libraries and Qt's
 plug-in for them are about 20 MB, with Qt Multimedia about 22 MB. Two small players are all that uses them:
 `core/audio/notification_sound.py` (the new-mail sound, a file the user picks) and `core/audio/jedi_mode_sound.py` (a
-bundled MP3). Once the shared output works, both play through the audio core. Then Qt Multimedia and FFmpeg leave the
-Screensaver, the Dashboard and the Linux product, and their notices and build checks go with them.
+bundled MP3). The shared output works on Windows (the operator's first real run with the test player, 23 December:
+"Working well so far"); a run on a real Linux device is still owed. Then both play through the audio core. Then Qt
+Multimedia and FFmpeg leave the Screensaver, the Dashboard and the Linux product, and their notices and build checks go
+with them.
 
 To settle in that step:
 
