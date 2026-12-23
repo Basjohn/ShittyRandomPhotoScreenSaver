@@ -79,6 +79,7 @@ public:
     virtual uint32_t most() { return 4096; }  // the most frames wait() asks for
     virtual uint32_t held() { return 0; }     // the most frames that are given and not yet heard
     virtual double loudest() { return 1.0; }  // everything is made this much quieter
+    virtual double firstVolume() { return 1.0; } // the player's, until its user says otherwise
     virtual void enter() { }                  // the render thread begins to feed a stream
     virtual void leave() { }
     virtual void listen(Bell *) { }           // is rung when the devices change

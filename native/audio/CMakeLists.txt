@@ -3,7 +3,7 @@
 # with its tests, which run the very same object files.
 # Design: Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md.
 cmake_minimum_required(VERSION 3.26)
-project(srpss_audio_core VERSION 0.5.0 LANGUAGES C CXX)
+project(srpss_audio_core VERSION 0.6.0 LANGUAGES C CXX)
 
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
     message(FATAL_ERROR "The audio core is built for x86-64 only")
@@ -13,6 +13,7 @@ set(SRPSS_AUDIO_LIBRARIES "" CACHE PATH "The folder libraries.py has filled")
 option(SRPSS_AUDIO_MEMORY_CHECKED "Tests only, stopping at the first bad memory access (gcc)" OFF)
 option(SRPSS_AUDIO_NULL_SINK "The null-sink program as well. For the workflow on GitHub's own Linux machines only" OFF)
 option(SRPSS_AUDIO_LISTING "The listing program as well. For the workflow on GitHub's own Windows machines only" OFF)
+option(SRPSS_AUDIO_LISTENER "The test player's own module as well. For the workflow only" OFF)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -80,11 +81,13 @@ add_library(srpss_audio OBJECT
     src/device/device_output.cpp
     src/engine/deck.cpp
     src/engine/engine.cpp
+    src/engine/finish.cpp
     src/engine/memory_output.cpp
     src/engine/mixer.cpp
     src/engine/reel.cpp
     src/engine/render.cpp
     src/io/file_reader.cpp
+    src/sound/limiter.cpp
     src/sound/resampler.cpp
     src/sound/speakers.cpp
     src/track.cpp)
@@ -100,22 +103,36 @@ endif()
 
 if(NOT SRPSS_AUDIO_MEMORY_CHECKED)
     find_package(Python 3.10 REQUIRED COMPONENTS Interpreter Development.SABIModule)
-    # What touches a device is in the module only: the tests have no way to one.
+    # What touches a device is in the modules only: the tests have no way to one.
     set(_devices src/device/pulse.cpp)
     if(WIN32)
         set(_devices src/device/wasapi.cpp)
     endif()
-    Python_add_library(_srpss_audio_core MODULE USE_SABI 3.10 WITH_SOABI src/module.cpp src/python_engine.cpp ${_devices})
-    target_compile_definitions(_srpss_audio_core PRIVATE SRPSS_AUDIO_CORE_VERSION="${PROJECT_VERSION}")
-    target_compile_options(_srpss_audio_core PRIVATE ${_options})
-    target_link_libraries(_srpss_audio_core PRIVATE srpss_audio)
-    if(NOT MSVC)
-        # The symbols of the code compiled in stay inside: the process may hold other copies of the same libraries.
-        target_link_options(_srpss_audio_core PRIVATE -Wl,--exclude-libs,ALL)
-        target_link_libraries(_srpss_audio_core PRIVATE ${CMAKE_DL_LIBS})
-    else()
-        target_link_libraries(_srpss_audio_core PRIVATE advapi32 avrt ole32)
+    function(srpss_module name)
+        Python_add_library(${name} MODULE USE_SABI 3.10 WITH_SOABI src/module.cpp src/python_engine.cpp ${_devices} ${ARGN})
+        target_compile_definitions(${name} PRIVATE
+            SRPSS_AUDIO_MODULE=${name} SRPSS_AUDIO_MODULE_NAME="${name}" SRPSS_AUDIO_CORE_VERSION="${PROJECT_VERSION}")
+        target_compile_options(${name} PRIVATE ${_options})
+        target_link_libraries(${name} PRIVATE srpss_audio)
+        if(NOT MSVC)
+            # The symbols of the code compiled in stay inside: the process may hold other copies of the same libraries.
+            target_link_options(${name} PRIVATE -Wl,--exclude-libs,ALL)
+            target_link_libraries(${name} PRIVATE ${CMAKE_DL_LIBS})
+        else()
+            target_link_libraries(${name} PRIVATE advapi32 avrt ole32)
+        endif()
+    endfunction()
+    srpss_module(_srpss_audio_core)
+endif()
+
+# The module of the test player (tools/smp_player.py): the same core, and in it alone somebody's own press on Play opens a
+# device (src/device/listener.h). The module that everything else loads knows nothing of it.
+if(SRPSS_AUDIO_LISTENER)
+    if(NOT "$ENV{GITHUB_ACTIONS}" STREQUAL "true" OR SRPSS_AUDIO_MEMORY_CHECKED)
+        message(FATAL_ERROR "The test player's module is built by the workflow only")
     endif()
+    srpss_module(_srpss_audio_listener src/device/listener.cpp)
+    target_compile_definitions(_srpss_audio_listener PRIVATE SRPSS_AUDIO_LISTENER)
 endif()
 
 # The tests: they make their own files, play into memory and never ship. Nor do the encoders and the second decoders.
@@ -139,6 +156,7 @@ srpss_library(vorbisenc vorbisenc)
 srpss_library(vorbisfile vorbisfile)
 
 add_executable(srpss_audio_tests
+    src/device/listener.cpp # with no device behind it but pretended ones
     tests/aac_test.cpp
     tests/alac_test.cpp
     tests/device_test.cpp
@@ -147,6 +165,7 @@ add_executable(srpss_audio_tests
     tests/flac_test.cpp
     tests/harness.cpp
     tests/join_test.cpp
+    tests/limiter_test.cpp
     tests/listing/guard_test.cpp
     tests/loudness_test.cpp
     tests/main.cpp

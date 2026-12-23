@@ -1,0 +1,348 @@
+"""A small window that plays files through the player's audio core, for finding files it does wrong. No player yet: no list,
+no seek bar, nothing saved. Run: python tools/smp_player.py
+
+It says what the core read in a file, which gain it uses, where a file is damaged and why one is refused. Several files
+are played one after the other; files opened later take their place.
+
+It opens the sound device on Play and on nothing else, shares it with every other program and lets go of it three seconds
+after a Pause. The volume begins at -40 dB every time. The module that can do this is the window's own
+(``_srpss_audio_listener``); it comes with every build of the audio core (``python tools/github_remote_build.py run
+--target audio_module``).
+
+    python tools/smp_player.py --memory       no device and no sound: for tests and pictures
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+import time
+from collections import deque
+from pathlib import Path
+from typing import Any, Iterable
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from PySide6.QtCore import QStandardPaths, Qt, QTimer
+from PySide6.QtGui import QColor
+from PySide6.QtWidgets import (
+    QApplication, QFileDialog, QHBoxLayout, QLabel, QPushButton, QSlider, QVBoxLayout, QWidget,
+)
+
+from ui.settings_theme_runtime import get_active_settings_theme
+
+FIRST_DB, LEAST_DB = -40, -60          # every start is soft; below the least there is silence
+RISE_DB = 20.0                         # for each second: however fast the hand, it grows louder no faster than this
+TICK_MS = 50
+MEMORY_RATE = 48000
+FILTER = "Music (*.wav *.aif *.aiff *.aifc *.flac *.oga *.ogg *.opus *.mp3 *.m4a *.m4b *.mp4 *.aac *.wv);;All files (*)"
+CODECS = {"pcm": "PCM", "flac": "FLAC", "mp3": "MP3", "opus": "Opus", "vorbis": "Vorbis", "alac": "ALAC", "wavpack": "WavPack",
+          "aac": "AAC"}
+LOSSY = {"mp3", "opus", "vorbis", "aac"}
+GAINS = {"lame": "LAME", "sound_check": "Sound Check", "loudness_box": "MP4 loudness", "broadcast": "broadcast loudness",
+         "volume_frame": "ID3 volume", "replaygain": "ReplayGain", "r128": "R128"}
+LIMITS = {"peak": "held back, or its loudest place would be too loud", "unknown_peak": "not made louder, as its peak is not known",
+          "speakers": "quieter, so that all its channels fit into these speakers"}
+
+
+class Songs:
+    """The files in their order. The engine has one more than it plays; the rest waits here."""
+
+    def __init__(self, engine: Any) -> None:
+        self.engine = engine
+        self.files: list[Path] = []
+        self.names: dict[int, str] = {}            # by the number of its track, and so are the next two
+        self.damage: dict[int, str] = {}
+        self.ends: dict[int, str] = {}             # why a file was refused, or broke off
+        self.trouble = ""                          # what is wrong with the device
+        self.playing = False                       # what the listener wants
+        self.finished = False
+        self._waiting: deque[tuple[int, Path]] = deque()
+        self._given: tuple[int, int, Path] | None = None     # the command that gave the last file, and that file
+        self._answered = True
+        self._over: set[int] = set()
+        self._number = self._track = self._seen = 0
+        self.send("sound", gain="track")
+        self.send("volume", level=level_of(FIRST_DB))
+        self.state = engine.state()
+
+    def send(self, kind: str, **wish: Any) -> int:
+        self._number += 1
+        self.engine.command(self._number, kind, **wish)
+        return self._number
+
+    def open(self, files: Iterable[Path]) -> None:
+        """These take the place of all others. They are heard at once only if something is heard now."""
+        self.read()
+        if not self.playing:
+            self.send("pause")                     # they wait for the next press on Play
+        self.files = list(files)
+        for of_the_old in (self._waiting, self.names, self.damage, self.ends):
+            of_the_old.clear()
+        self.trouble = ""
+        self.finished = False
+        for file in self.files:
+            self._track += 1
+            self.names[self._track] = file.name or str(file)
+            self._waiting.append((self._track, file))
+        self._give(first=True)
+
+    def _give(self, *, first: bool = False) -> None:
+        track, file = self._waiting.popleft()
+        if first or self.state["phase"] in ("empty", "ended"):
+            number = self.send("track", track=track, path=str(file))
+        else:
+            number = self.send("next", track=track, path=str(file), after=self.state["track"])
+        self._given, self._answered = (number, track, file), False
+
+    def read(self) -> None:
+        """What has become of everything, and the next file for the engine when it has none behind the one it plays."""
+        self.state = state = self.engine.state()
+        for result in state["results"]:
+            if result["serial"] > self._seen:
+                self._seen = result["serial"]
+                self._take(result)
+        for frame, frames, exact in state["gaps"][:1]:
+            rate, others = state["format"]["rate"], len(state["gaps"]) - 1
+            if state["track"] in self.names and rate:
+                place = f"{clock(frame / rate)}.{frame * 100 // rate % 100:02d}"
+                self.damage[state["track"]] = (
+                    f"damaged at {place}, {'' if exact else 'about '}{frames / rate:.2f} s are silent"
+                    + (f", and {others} more place{'s' * (others > 1)}" if others else ""))
+        if not self._answered:
+            return
+        over = self._given is None or self._given[1] in self._over
+        if self._waiting:
+            if over or self._given[1] == state["track"]:
+                self._give()
+        elif self._given and over and state["phase"] in ("empty", "ended") and not self.finished:
+            self.finished, self.playing = True, False
+
+    def _take(self, result: dict[str, Any]) -> None:
+        kind, of, reason = result["kind"], result["of"], result["reason"]
+        if kind == "output_failed":
+            self.trouble, self.playing = reason, False
+        elif kind in ("track_ended", "track_failed"):
+            self._over.add(of)
+            if of in self.names and result["fault"]:
+                self.ends[of] = reason if kind == "track_failed" else f"it breaks off: {reason}"
+        elif self._given and of == self._given[0]:
+            self._answered = True
+            if kind == "refused":                  # the song before it was over just then: once more
+                self._waiting.appendleft(self._given[1:])
+                self._given = None
+
+    def troubles(self) -> list[str]:
+        told = [self.trouble] if self.trouble else []
+        for track, name in self.names.items():
+            if what := [text[track] for text in (self.damage, self.ends) if track in text]:
+                told.append(f"{name}: {'; '.join(what)}")
+        return told
+
+
+def level_of(decibels: float) -> float:
+    return 0.0 if decibels <= LEAST_DB else 10.0 ** (decibels / 20.0)
+
+
+def clock(seconds: float) -> str:
+    whole = int(seconds)
+    return f"{whole // 3600}:{whole // 60 % 60:02d}:{whole % 60:02d}" if whole >= 3600 else f"{whole // 60}:{whole % 60:02d}"
+
+
+def facts(state: dict[str, Any]) -> str:
+    """What the core read in the file, where it is in it and what it does to its loudness."""
+    form = state["format"]
+    if not form["rate"]:
+        return "Opening…" if state["phase"] == "opening" else ""
+    channels = {1: "mono", 2: "stereo"}.get(form["channels"], f"{form['channels']} channels")
+    parts = [CODECS.get(state["codec"], state["codec"]), f"{form['rate'] / 1000:g} kHz"]
+    if state["codec"] not in LOSSY:
+        parts.append(f"{form['bits']} bit{' float' if form['type'].startswith('f') else ''}")
+    track, frame = state["at"]
+    place = clock((frame if track == state["track"] else 0) / form["rate"])
+    parts += [channels, f"{place} of {clock(state['frames'] / form['rate'])}" if state["frames"] >= 0 else place]
+    gain = state["gain"]
+    stored = GAINS.get(gain["source"], gain["source"])
+    parts.append((f"{stored} {gain['given']:+.1f} dB" if stored else f"{gain['given']:+.1f} dB" if gain["given"] else "no gain stored")
+                 + (f" ({LIMITS.get(gain['limit'], gain['limit'])})" if gain["limit"] else ""))
+    return " · ".join(parts)
+
+
+class PlayerWindow(QWidget):
+    def __init__(self, engine: Any, *, memory: bool) -> None:
+        super().__init__()
+        self.engine, self.memory = engine, memory
+        self.songs = Songs(engine)
+        self._level = float(FIRST_DB)              # where the volume is on its way to the slider
+        self._time = time.monotonic()
+        self.setWindowTitle("SRPSS · Audio core test player" + (" · no sound" if memory else ""))
+        self.setMinimumWidth(560)
+        self.setAcceptDrops(True)
+        self._apply_style()
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(24, 20, 24, 20)
+        layout.setSpacing(12)
+        self.name, self.facts, self.notes = (QLabel() for _ in range(3))
+        self.name.setObjectName("name")
+        self.facts.setObjectName("secondary")
+        for label in (self.name, self.facts, self.notes):
+            label.setTextFormat(Qt.TextFormat.PlainText)
+            label.setWordWrap(True)
+            label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            layout.addWidget(label)
+        layout.addStretch(1)
+        layout.addSpacing(8)
+        row = QHBoxLayout()
+        row.setSpacing(12)
+        self.open_button, self.play_button = QPushButton("Open files"), QPushButton("Play")
+        self.play_button.setObjectName("primary")
+        self.play_button.setMinimumWidth(96)
+        self.volume = QSlider(Qt.Orientation.Horizontal)
+        self.volume.setRange(LEAST_DB, 0)          # even steps of loudness
+        self.volume.setValue(FIRST_DB)
+        self.volume.setPageStep(5)
+        self.volume.setAccessibleName("Volume")
+        self.volume.setMinimumHeight(24)           # its knob is higher than the style takes it for
+        self.volume_text = QLabel()
+        self.volume_text.setObjectName("secondary")
+        self.volume_text.setMinimumWidth(52)
+        self.volume_text.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        for widget in (self.open_button, self.play_button, QLabel("Volume")):
+            row.addWidget(widget)
+        row.addWidget(self.volume, 1)
+        row.addWidget(self.volume_text)
+        layout.addLayout(row)
+        self.open_button.clicked.connect(self._choose)
+        self.play_button.clicked.connect(self._pressed)
+        self.volume.valueChanged.connect(self._show)
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.tick)
+        self.timer.start(TICK_MS)
+        self._show()
+
+    def _apply_style(self) -> None:
+        theme = get_active_settings_theme()
+
+        def css(token: str) -> str:
+            return QColor(*theme.color(token).as_tuple()).name()
+
+        self.setStyleSheet(f"""
+            QWidget {{ background: {css('bucket.open.surface')}; color: {css('text.primary')}; }}
+            QLabel#name {{ font-size: 13pt; font-weight: 600; }}
+            QLabel#secondary {{ color: {css('text.secondary')}; }}
+            QPushButton {{ background: {css('bucket.closed.surface')}; border: 1px solid {css('bucket.closed.border')};
+                border-radius: 8px; padding: 8px 16px; }}
+            QPushButton:hover {{ background: {css('bucket.closed.hover_surface')}; }}
+            QPushButton#primary {{ background: {css('text.primary')}; color: {css('bucket.open.surface')}; font-weight: 600; }}
+            QPushButton#primary:disabled {{ background: {css('bucket.closed.surface')}; color: {css('text.disabled')}; }}
+            QSlider::groove:horizontal {{ height: 6px; border-radius: 3px; background: {css('control.input.surface')}; }}
+            QSlider::sub-page:horizontal {{ border-radius: 3px; background: {css('text.secondary')}; }}
+            QSlider::handle:horizontal {{ width: 16px; margin: -5px 0; border-radius: 8px; background: {css('text.primary')}; }}
+        """)
+
+    # ------------------------------------------------------------------------------------------------ the listener's hands
+    def _choose(self) -> None:
+        folder = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.MusicLocation)
+        names, _filter = QFileDialog.getOpenFileNames(self, "Open files", folder, FILTER)
+        self.open(Path(name) for name in names)
+
+    def dragEnterEvent(self, event) -> None:
+        if any(url.isLocalFile() for url in event.mimeData().urls()):
+            event.acceptProposedAction()
+
+    def dropEvent(self, event) -> None:
+        event.acceptProposedAction()
+        self.open(Path(url.toLocalFile()) for url in event.mimeData().urls() if url.isLocalFile())
+
+    def open(self, files: Iterable[Path]) -> None:
+        if chosen := list(files):
+            self.songs.open(chosen)
+            self._show()
+
+    def _pressed(self) -> None:
+        """The listener's own press on Play, and the only place in the repository that tells the core of one."""
+        songs = self.songs
+        if songs.playing:
+            songs.playing = False
+            songs.send("pause")
+        else:
+            if songs.finished:
+                songs.open(songs.files)
+            songs.playing, songs.trouble = True, ""
+            songs.send("play", press=True)
+        self._show()
+
+    # ------------------------------------------------------------------------------------------------ what goes on by itself
+    def tick(self) -> None:
+        now = time.monotonic()
+        passed, self._time = min(now - self._time, 0.25), now
+        if self.memory:
+            self.engine.advance(round(passed * MEMORY_RATE))
+        wanted = float(self.volume.value())
+        if wanted != self._level:
+            start = max(self._level, float(LEAST_DB))
+            self._level = min(wanted, start + RISE_DB * passed)
+            self.songs.send("volume", level=level_of(self._level))
+        self.songs.read()
+        self._show()
+
+    def _show(self) -> None:
+        songs, state = self.songs, self.songs.state
+        self.play_button.setText("Pause" if songs.playing else "Play")
+        self.play_button.setEnabled(bool(songs.files))
+        value = self.volume.value()
+        self.volume_text.setText("silent" if value <= LEAST_DB else f"{value} dB")
+        name = songs.names.get(state["track"], "")
+        behind = sum(track > state["track"] for track in songs.names) if name else 0
+        self.name.setText((name + (f"   (and {behind} more)" if behind else "")) if name else
+                          "Open files, or drop them here" if not songs.files else "Nothing more to play" if songs.finished else "Opening…")
+        self.facts.setText(facts(state) if name else "")
+        self.notes.setText("\n".join(songs.troubles()[-6:]))
+
+    def closeEvent(self, event) -> None:
+        self.timer.stop()
+        if self.songs.playing and not self.memory:  # it fades out, as with Pause
+            self.songs.send("pause")
+            time.sleep(0.25)
+        self.engine.close()
+        event.accept()
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--memory", action="store_true", help="play into memory: no device, no sound")
+    parser.add_argument("files", nargs="*", type=Path, help="opened, but not played before you press Play")
+    args = parser.parse_args()
+    if not args.memory and sys.platform == "win32":
+        from tools.private_desktop import on_the_users_desktop
+
+        if not on_the_users_desktop():
+            parser.error("nobody sits in front of this desktop: --memory")
+
+    from core.smp import SMP_FLAG
+    from smp.audio import loader
+
+    if SMP_FLAG not in sys.argv:
+        sys.argv.append(SMP_FLAG)                  # the player's gate, for this process alone
+    try:
+        core = loader.load(name=loader.LISTENER_NAME)
+    except loader.AudioCoreUnavailable as exc:
+        print(f"The test player cannot start: {exc.reason}", file=sys.stderr)
+        return 1
+    engine = core.module.Engine(rate=MEMORY_RATE) if args.memory else core.module.Engine(listener=True)
+
+    QApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
+    app = QApplication(sys.argv[:1])
+    app.setStyle("Fusion")
+    font = app.font()
+    font.setPointSizeF(10)
+    app.setFont(font)
+    window = PlayerWindow(engine, memory=args.memory)
+    window.open(args.files)
+    window.show()
+    return app.exec()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -500,6 +500,23 @@ TEST(late_and_repeated_commands_are_refused_and_every_answer_is_numbered)
     CHECK_SAME(player.output.opened(), 0u); // a track that waits needs no output
 }
 
+TEST(a_pause_holds_for_the_next_track_when_there_is_none_now)
+{
+    Player player;
+    player.track(Bytes(100), 1); // nobody can read it
+    player.send(Kind::Play);
+    player.run(4800);
+    CHECK(player.state().phase == State::Phase::Empty);
+    player.send(Kind::Pause);
+    player.track(makeWav(song(1)), 2);
+    player.run(4800);
+    CHECK(player.state().phase == State::Phase::Paused);
+    CHECK_SAME(player.output.opened(), 0u);
+    player.send(Kind::Play);
+    player.run(4800);
+    CHECK(player.state().phase == State::Phase::Playing);
+}
+
 TEST(a_stream_counts_from_its_start_and_not_from_its_opening)
 {
     // The test's clock runs on while an engine opens it. What passes until it starts is no part of the sound.

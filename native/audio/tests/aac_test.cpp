@@ -547,9 +547,12 @@ Song makeSong(uint32_t rate, const Arrangement &arrangement, uint32_t packets, u
     return song;
 }
 
-// Nobody here can write AAC for a given sound: this one is drawn, and as long as the sound.
+// Nobody here can write AAC for a given sound: this one is drawn, and as long as the sound. It stays within full scale, so
+// that a player has nothing to do about it.
 const AddFileKind aacFiles({ "AAC", [](const Sound &sound, const std::vector<std::string> &notes) {
-    const Song song = makeSong(sound.rate, kArrangements[sound.channels - 1], uint32_t(sound.frames() / 1024) + 3, uint64_t(sound.frames()));
+    const Song song = makeSong(sound.rate, kArrangements[sound.channels - 1], uint32_t(sound.frames() / 1024) + 3, uint64_t(sound.frames()),
+                               { .level = 1e3 });
+    CHECK(std::all_of(song.sound.begin(), song.sound.end(), [](double value) { return std::abs(value) <= 1.0; }));
     return song.mp4({ .tablesFirst = true, .skipped = 1024, .kept = sound.frames(), .clock = sound.rate, .notes = notes });
 }, false });
 

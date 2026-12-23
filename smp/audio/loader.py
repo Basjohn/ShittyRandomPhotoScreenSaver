@@ -1,4 +1,5 @@
-"""Loading the audio core, ``_srpss_audio_core``: the only code that imports it.
+"""Loading the audio core, ``_srpss_audio_core``: the only code that imports it. Its second build, ``_srpss_audio_listener``,
+is the test player's own (``tools/smp_player.py``): the same core, and in it alone a press on Play opens a device.
 
 Whatever keeps it from loading fails here, with one reason (``AudioCoreUnavailable.reason``):
 
@@ -22,13 +23,14 @@ from typing import Any, Mapping
 from core.smp import SMP_FLAG, is_smp_enabled
 
 MODULE_NAME = "_srpss_audio_core"
+LISTENER_NAME = "_srpss_audio_listener"
 #: The number Python and the module agree on: every change of what this package calls or reads raises both.
-EXPECTED_ABI = 6
+EXPECTED_ABI = 7
 
 _ROOT = Path(__file__).resolve().parents[2]
-#: Where an accepted build is placed (``tools/github_remote_build.py``), and the file's ending on this system.
-_FOLDER, _SUFFIX = (("release/audio_module", ".pyd") if sys.platform == "win32"
-                    else ("release/linux/audio_module", ".so"))
+_RELEASE, _SUFFIX = ("release", ".pyd") if sys.platform == "win32" else ("release/linux", ".so")
+#: Where an accepted build is placed (``tools/github_remote_build.py``).
+FOLDERS = {MODULE_NAME: f"{_RELEASE}/audio_module", LISTENER_NAME: f"{_RELEASE}/audio_listener"}
 
 
 class AudioCoreUnavailable(RuntimeError):
@@ -59,19 +61,19 @@ class AudioCore:
         return Path(str(self.info["module_path"]))
 
 
-def module_file(folder: Path) -> Path:
-    """The one module file in ``folder``."""
-    found = sorted(path for path in folder.glob(f"{MODULE_NAME}*{_SUFFIX}") if path.is_file())
+def module_file(folder: Path, name: str = MODULE_NAME) -> Path:
+    """The one file of this module in ``folder``."""
+    found = sorted(path for path in folder.glob(f"{name}*{_SUFFIX}") if path.is_file())
     if not found:
-        raise AudioCoreUnavailable(f"there is no {MODULE_NAME}{_SUFFIX} in {folder}")
+        raise AudioCoreUnavailable(f"there is no {name}{_SUFFIX} in {folder}")
     if len(found) > 1:
         raise AudioCoreUnavailable(f"{folder} holds more than one audio core: {', '.join(p.name for p in found)}")
     return found[0]
 
 
-def refusal(info: Mapping[str, Any], file: Path, expected_abi: int = EXPECTED_ABI) -> str | None:
+def refusal(info: Mapping[str, Any], file: Path, expected_abi: int = EXPECTED_ABI, name: str = MODULE_NAME) -> str | None:
     """Why this package cannot use a module that reports ``info`` and was loaded from ``file`` (None: it can)."""
-    if info.get("module") != MODULE_NAME:
+    if info.get("module") != name:
         return f"{file} is not the audio core: it calls itself {info.get('module')!r}"
     if info.get("abi") != expected_abi:
         return (f"the audio core speaks ABI {info.get('abi')!r} and this version needs {expected_abi}: build the module "
@@ -85,14 +87,14 @@ def refusal(info: Mapping[str, Any], file: Path, expected_abi: int = EXPECTED_AB
     return None if same else f"the process holds another audio core already: {info.get('module_path')}"
 
 
-def load(folder: str | Path | None = None) -> AudioCore:
-    """The checked audio core from ``folder`` (default: where an accepted build is placed)."""
+def load(folder: str | Path | None = None, name: str = MODULE_NAME) -> AudioCore:
+    """The checked audio core from ``folder`` (default: where an accepted build is placed). ``name``: which of the two."""
     if not is_smp_enabled():
         raise AudioCoreUnavailable(f"the music player is in development and closed in this process ({SMP_FLAG})")
-    file = module_file(Path(folder) if folder is not None else _ROOT / _FOLDER)
-    module = sys.modules.get(MODULE_NAME)
+    file = module_file(Path(folder) if folder is not None else _ROOT / FOLDERS[name], name)
+    module = sys.modules.get(name)
     if module is None:
-        spec = importlib.util.spec_from_file_location(MODULE_NAME, file)
+        spec = importlib.util.spec_from_file_location(name, file)
         if spec is None or spec.loader is None:
             raise AudioCoreUnavailable(f"Python has no loader for {file}")
         try:
@@ -100,9 +102,9 @@ def load(folder: str | Path | None = None) -> AudioCore:
             spec.loader.exec_module(module)
         except ImportError as exc:
             raise AudioCoreUnavailable(f"{file} cannot be loaded: {exc}") from exc
-        sys.modules[MODULE_NAME] = module
+        sys.modules[name] = module
     info = module.runtime_info()
-    problem = refusal(info, file)
+    problem = refusal(info, file, name=name)
     if problem:
         raise AudioCoreUnavailable(problem)
     return AudioCore(module, info)

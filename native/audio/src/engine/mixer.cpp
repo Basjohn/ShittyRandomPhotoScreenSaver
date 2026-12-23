@@ -103,10 +103,12 @@ void Mixer::takePlan()
         render_.offer(nullptr);
         live_ = next_ = nullptr;
         lanes_.clear();
+        finish_.reset();
         if (!newest.row.empty()) {
             format_ = newest.stream;
             capacity_ = frames(kAheadMs);
             scratch_.assign(size_t(kStep) * format_.channels, 0.0);
+            depths_.assign(size_t(kStep), 0);
         }
         std::lock_guard lock(mutex_);
         segments_.clear();
@@ -118,7 +120,7 @@ void Mixer::takePlan()
         go();
     } else {
         building_ = false;
-        reel_.reset();
+        finish_.reset();
         ++turn_;
     }
     control_.ring(); // the decks of the plan before are not needed any more
@@ -134,20 +136,22 @@ void Mixer::takeRow()
         row_.clear();
         changed_ = false;
     }
-    if (!reel_)
+    if (!finish_)
         return;
     if (building_ && jump_)
         go(); // nothing of it is mixed yet
-    else if (reel_->change(cues_))
+    else if (finish_->change(cues_))
         again();
     control_.ring();
 }
 
-// The plan from its beginning. From here on the reel's frames are for a take that is still to be built.
+// The plan from its beginning. From here on the finish's frames are for a take that is still to be built.
 void Mixer::go()
 {
     ++turn_;
-    reel_ = std::make_unique<Reel>(cues_, start_, format_);
+    if (!finish_)
+        finish_ = std::make_unique<Finish>(format_, capacity_);
+    finish_->begin(cues_, start_);
     building_ = jump_ = true;
 }
 
@@ -164,7 +168,7 @@ void Mixer::again()
     ++turn_;
     target_ = target;
     place_ = placeAt(*live_, target);
-    reel_->back(place_);
+    finish_->back(place_);
     building_ = true;
     jump_ = false;
 }
@@ -193,7 +197,7 @@ void Mixer::settleFates()
             publish(*live_);
         if (!isHeard())
             ready_.store(0);
-        if (!building_ && reel_) {
+        if (!building_ && finish_) {
             lead_ = std::min(lead_ * 2, frames(kMostLeadMs));
             again();
         }
@@ -206,14 +210,14 @@ void Mixer::settleFates()
 
 void Mixer::build()
 {
-    if (!reel_->enough(frames(kFirstMs)))
+    if (!finish_->enough(frames(kFirstMs)))
         return;
     bool alone = !live_ || render_.still(); // nothing is heard now, so there is nothing to fade over from
     int64_t now = render_.position();
     if (!jump_ && (alone ? target_ != now : target_ <= now)) {
         lead_ = std::min(lead_ * 2, frames(kMostLeadMs)); // the track's frames took so long to come
         again();
-        if (!building_ || !reel_->enough(frames(kFirstMs)))
+        if (!building_ || !finish_->enough(frames(kFirstMs)))
             return;
         alone = !live_ || render_.still();
         now = render_.position();
@@ -268,22 +272,23 @@ void Mixer::fill(Lane &lane, int64_t until)
         return;
     const int64_t now = render_.position();
     const bool fed = lane.turn == turn_;
-    if (lane.stalled && fed && reel_->enough(frames(kFirstMs))) {
+    if (lane.stalled && fed && finish_->enough(frames(kFirstMs))) {
         lane.stalled = false;
         lane.riseAt = lane.mixed;
         lane.riseFrames = frames(kEdgeMs);
     }
     while (fed && !lane.stalled && lane.mixed < until) {
         const int64_t wanted = std::min({ until - lane.mixed, lane.take.run(lane.mixed), kStep });
-        const Reel::Piece piece = reel_->mix(scratch_.data(), wanted);
+        const Finish::Piece piece = finish_->mix(scratch_.data(), depths_.data(), wanted);
         if (piece.frames == 0)
             break;
         const Segment &last = lane.segments.back();
-        if (piece.track != last.track || last.rate == 0 || last.sound < lane.first)
-            mark(lane, piece.track, piece.frame, piece.rate, piece.place);
-        write(lane, piece.frames, piece.depth);
+        if (piece.name.track != last.track || last.rate == 0 || last.sound < lane.first)
+            mark(lane, piece.name.track, piece.name.frame, piece.name.rate, piece.place);
+        write(lane, piece.frames);
+        limited_.fetch_add(uint64_t(piece.limited));
     }
-    if (fed && reel_->over()) {
+    if (fed && finish_->over()) {
         lane.done = true;
         lane.mixed = std::max(lane.mixed, lane.blendUntil); // the old sound still fades to its end
         lane.take.last.store(lane.segments.back().track);
@@ -305,7 +310,7 @@ void Mixer::fill(Lane &lane, int64_t until)
     lane.take.released.store(std::max(lane.take.released.load(), lane.stalled ? lane.mixed : lane.mixed - frames(kEdgeMs)));
 }
 
-void Mixer::write(Lane &lane, int64_t count, uint8_t is)
+void Mixer::write(Lane &lane, int64_t count)
 {
     const uint32_t channels = format_.channels;
     const double *from = scratch_.data();
@@ -321,7 +326,7 @@ void Mixer::write(Lane &lane, int64_t count, uint8_t is)
     }
     std::memcpy(to, from, size_t(count - altered) * channels * sizeof(double));
     std::fill_n(depth, altered, kAltered);
-    std::fill_n(depth + altered, count - altered, is);
+    std::copy(depths_.begin() + ptrdiff_t(altered), depths_.begin() + ptrdiff_t(count), depth + altered);
     lane.mixed += count;
 }
 
@@ -373,8 +378,8 @@ void Mixer::tell()
         for (const Segment &segment : live_->segments)
             if (segment.sound >= live_->first && segment.sound < render_.position())
                 heard = segment.track;
-    const int64_t left = reel_ ? reel_->left() : -1;
-    const size_t holds = reel_ ? reel_->holds() : 0;
+    const int64_t left = finish_ ? finish_->left() : -1;
+    const size_t holds = finish_ ? finish_->holds() : 0;
     const bool isLow = left >= 0 && left < frames(kLowMs);
     bool news = holds < holds_; // a deck nobody needs any more
     holds_ = holds;

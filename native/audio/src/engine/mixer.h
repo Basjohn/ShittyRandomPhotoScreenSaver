@@ -5,7 +5,7 @@
 #include <vector>
 
 #include "../base/watch.h"
-#include "reel.h"
+#include "finish.h"
 #include "render.h"
 #include "take.h"
 
@@ -43,6 +43,7 @@ public:
     uint64_t stalled() const { return stalled_.load(); }  // frames of silence because a track's frames were too late
     uint64_t stalls() const { return stalls_.load(); }    // how often
     uint64_t refused() const { return refused_.load(); }  // takes the render thread did not accept; each was made again
+    uint64_t limited() const { return limited_.load(); }  // frames that the limiter has made quieter
 
 private:
     // A take in the making.
@@ -55,7 +56,7 @@ private:
         Take take;
         int64_t mixed;          // frames before this one are there; the last hundredth of a second is not yet released
         int64_t first = 0;      // the plan's first frame, from which on the segments count the reel's frames
-        uint32_t turn = 0;      // the reel's frames belong to this lane as long as no newer turn has begun
+        uint32_t turn = 0;      // the finish's frames belong to this lane as long as no newer turn has begun
         int64_t blendUntil = 0; // up to here the old sound already lies in the take and the new one is added to it
         int64_t riseAt = 0, riseFrames = 0;
         bool stalled = false, done = false;
@@ -70,7 +71,7 @@ private:
     void again();
     void build();
     void fill(Lane &lane, int64_t until);
-    void write(Lane &lane, int64_t count, uint8_t depth);
+    void write(Lane &lane, int64_t count);
     void silence(Lane &lane, int64_t until);
     void fadeOut(Lane &lane);
     void mark(Lane &lane, uint64_t track, int64_t frame, uint32_t rate, int64_t place);
@@ -88,10 +89,11 @@ private:
     Format format_;
     int64_t capacity_ = 0;
     std::vector<Cue> cues_; // the newest row
-    std::unique_ptr<Reel> reel_;
+    std::unique_ptr<Finish> finish_; // for one stream
     std::vector<std::unique_ptr<Lane>> lanes_;
     Lane *live_ = nullptr, *next_ = nullptr; // what is heard, and what is offered
     std::vector<double> scratch_;
+    std::vector<uint8_t> depths_;
     int64_t start_ = 0; // where the plan begins in its first track
     int64_t lead_ = 0;
     int64_t target_ = 0, place_ = 0; // for a take from the present: its first frame, and the reel's that belongs there
@@ -111,7 +113,7 @@ private:
     std::atomic<int64_t> begins_ { 0 };
     std::atomic<uint64_t> heard_ { 0 };
     std::atomic<bool> low_ { false };
-    std::atomic<uint64_t> stalled_ { 0 }, stalls_ { 0 }, refused_ { 0 };
+    std::atomic<uint64_t> stalled_ { 0 }, stalls_ { 0 }, refused_ { 0 }, limited_ { 0 };
     std::atomic<bool> quit_ { false };
     std::thread thread_;
 };

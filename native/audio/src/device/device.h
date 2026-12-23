@@ -63,7 +63,7 @@ public:
 class Devices {
 public:
     virtual ~Devices() = default;
-    virtual bool real() const = 0; // somebody may hear it
+    virtual bool needsConsent() const = 0; // somebody may hear it, and nobody has agreed to that yet
     // Those that are there now. Reads what the system has written down about them and touches none. Not Done: it could not
     // be read, and `all` is empty.
     virtual Answer list(std::vector<Endpoint> &all) = 0;

@@ -473,8 +473,10 @@ function Assert-SRPSSForbiddenFrozenPayloadAbsent {
         'qt6websockets',
         'pytz',
         'tzdata',
-        # The music player in development and its audio core: in no Screensaver and no Dashboard until it is released.
-        '_srpss_audio_core'
+        # The music player in development, its audio core and its test player: in no Screensaver and no Dashboard until it
+        # is released.
+        '_srpss_audio_core',
+        '_srpss_audio_listener'
     )
 
     $hits = [System.Collections.Generic.List[string]]::new()

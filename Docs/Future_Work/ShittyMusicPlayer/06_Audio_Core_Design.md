@@ -21,6 +21,7 @@ do.
   - [Gains: the format's and the host's](#gains-the-formats-and-the-hosts)
 - [3. Sample formats](#3-sample-formats)
   - [Loudness](#loudness)
+  - [The limiter](#the-limiter)
 - [4. Three clocks](#4-three-clocks)
 - [5. The ring for the Visualizers](#5-the-ring-for-the-visualizers)
 - [6. Threads](#6-threads)
@@ -32,6 +33,12 @@ do.
 - [11. Both systems](#11-both-systems)
 - [12. Proof and licences](#12-proof-and-licences)
 - [13. The resampler and the filters' memory](#13-the-resampler-and-the-filters-memory)
+- [14. For the next builder](#14-for-the-next-builder)
+  - [A decoder, from the file to its tests](#a-decoder-from-the-file-to-its-tests)
+  - [Sound and devices](#sound-and-devices)
+  - [Traps](#traps)
+  - [Monkey's Audio: judged, not written](#monkeys-audio-judged-not-written)
+  - [The equalizer's beginnings](#the-equalizers-beginnings)
 - [Where a wall could still stand](#where-a-wall-could-still-stand)
 - [Owed on a real device](#owed-on-a-real-device)
 
@@ -47,9 +54,11 @@ that are worked in; `[~]` until it is built.
 
 Built so far `[~]`: the engine on the memory output (tracks, play, pause, seek, stop, change of format, volume, mute),
 the containers and codecs of the table below, HE-AAC excepted, what a running stream needs (our own resampler, speaker
-maps and dither), [ReplayGain](#loudness), [gapless joins and fades](#from-one-track-to-the-next), and the outputs of
-Windows and Linux: everything they decide is proven on devices that are only pretended, and [no real one has been
-opened](#owed-on-a-real-device). Still to come: the equalizer, the ring and the event that wakes Python.
+maps and dither), [ReplayGain](#loudness), [gapless joins and fades](#from-one-track-to-the-next), the
+[limiter](#the-limiter), and the outputs of Windows and Linux: everything they decide is proven on devices that are only
+pretended, and [no real one has been opened](#owed-on-a-real-device). To listen to it there is a
+[small test player](#11-both-systems), `tools/smp_player.py`. Still to come: Monkey's Audio, the equalizer, the ring and
+the event that wakes Python. Whoever builds one of them begins at [For the next builder](#14-for-the-next-builder).
 
 ## The path of a sample
 
@@ -57,7 +66,7 @@ opened](#owed-on-a-real-device). Still to come: the equalizer, the ring and the 
 file -> reader -> container -> codec -> deck -------> mixer ---------> take -> render thread -> output
         256 KB    packets,     the       4 s in the   resample,        0.5 s   play/pause fade,  WASAPI, Pulse
         pieces    delay,       file's    file's own   ReplayGain,      ahead   volume, dither    or memory
-                  seek points  samples   format       join, equalizer
+                  seek points  samples   format       join, limiter
                                                          |
                                                          +-> ring (shared memory) -> any number of Visualizer readers
 ```
@@ -137,9 +146,10 @@ Reading a file's structure and unpacking its sound are two jobs with two small C
 | WavPack | A lossy file with a correction file beside it plays as the lossy one |
 
 **Refused for now, each with a plain sentence:** MPEG layers I and II, Opus for ambisonics, MP4 made of pieces for
-streaming, ALAC in CAF files, WavPack with one bit sound (DSD), songs locked by their shop, AAC of other profiles than
-LC, with packets of 960 frames or with coupled channels, HE-AAC until the last step. **WMA is dropped** (operator, 23
-Dec): it is refused by its name.
+streaming, ALAC in CAF files, WavPack with one bit sound (DSD), Monkey's Audio until [its
+decoder](#monkeys-audio-judged-not-written) is written, songs locked by their shop, AAC of other profiles than LC, with
+packets of 960 frames or with coupled channels, HE-AAC until the last step. **WMA is dropped** (operator, 23 Dec): it is
+refused by its name.
 
 ### Damage inside a song
 
@@ -275,6 +285,33 @@ Songs are brought to one loudness by what their files say of themselves (ReplayG
 - *Keeps open:* our own measurement of songs without tags and of a mixture's true height, done once by the library and
   handed in with the track.
 
+### The limiter
+
+The last stage of the mixer: whatever stands before it, no sample leaves it above full scale. Built `[~]`
+(`native/audio/src/sound/limiter.cpp`). Without it an output of whole numbers would cut off what two loud songs reach in
+a crossfade (up to 3 dB too much), what a loud song reaches between its samples when its rate is converted, and what
+many MP3 files hold above full scale.
+
+- **Sound that stays within full scale is not touched,** bit for bit, also where it reaches full scale exactly. The
+  stage then only looks.
+- **It looks ahead 5 ms and turns down in time.** Before a sample that is too high the level goes down over the whole 5
+  ms in a smooth curve, so nothing clicks and nothing is cut off. All channels get the same level, so nothing moves in
+  the room.
+- **It comes back at two speeds.** Behind a single peak most of the way within 50 ms, so nobody hears a hole; where the
+  sound has been too loud for a while with 0.4 s, so the level does not go up and down with every beat. After that it is
+  out of the way entirely, not almost: a quarter of a second behind a single peak that was 3.5 dB too high.
+- **Measured on a tone 3 dB above full scale:** what it adds lies 54 dB below the tone at 50 Hz and more than 150 dB
+  below from 100 Hz on. Cutting off adds 17 dB below. It costs 0.01 % of one core at rest and 0.17 % at work.
+- **What was too high ends 1/8192 below full scale,** so dither still fits above it.
+- **It delays nothing.** The 5 ms lie inside the half second that the mixer is ahead: a frame is heard at exactly the
+  place the state names. It only needs 5 ms more of the track to be read.
+- **After a change of the future** the same music comes out with the same numbers, to the last bit: what the limiter
+  remembered at every frame that is mixed ahead is kept, and it goes on from there.
+- **The state counts** the frames it has made quieter (`limited`), and they are not `pure`. ReplayGain and the
+  equalizer's own pre-gain keep it idle; it is the net below them, not a loudness effect.
+- *Keeps open:* catching what lies between two samples (a "true peak" limiter): the same stage, looking at four times
+  as many points.
+
 ## 4. Three clocks
 
 | Clock | Counts | Changed by |
@@ -407,8 +444,8 @@ the reel joins it. Built `[~]`.
 - **Anything may change at any time.** The sound is mixed half a second ahead, a join included. When the user picks
   another next track or another gain, the reel goes back to the present and is mixed again; old and new fade over each
   other in 30 ms at the same place of the song. So each deck keeps the last two seconds it has given away.
-- **Known gap `[ ]`:** two songs that are both at full scale can pass it by up to 3 dB in the middle of a crossfade, and
-  an output of whole numbers then cuts that off. The equalizer needs a limiter anyway, and it goes behind both.
+- **Two songs that are both at full scale** would pass it by up to 3 dB in the middle of a crossfade. The
+  [limiter](#the-limiter) behind the reel takes them down for that moment.
 - *Keeps open:* a fade when the user skips by hand, leaving out the silence at songs' ends, a cue sheet's tracks as
   ranges of one file.
 
@@ -421,9 +458,12 @@ the reel joins it. Built `[~]`.
   one before is forgotten; it is refused once that track is over. So one that comes too late changes nothing, and
   `track` with the number of a next one jumps to it with what is unpacked already. `seek` may name the track it means,
   too.
-- **One state record, whole and numbered; the newest wins.** It holds the current and next track, the clock record, the
-  segments, volume and mute, whether the sound is the file's own, the output with asked and given format, the gaps of a
-  [damaged file](#damage-inside-a-song), and the counters.
+- **A pause also holds when there is no track,** for whatever comes next. So a player can make sure that a file it opens
+  makes no sound by itself.
+- **One state record, whole and numbered; the newest wins.** It holds the current and next track, its codec and format,
+  the place that is heard now, the clock record, the segments, volume and mute, whether the sound is the file's own, the
+  output with asked and given format, the gaps of a [damaged file](#damage-inside-a-song), and the counters, those of
+  the [limiter](#the-limiter) among them.
 - **What must not be lost is numbered inside it:** the last 64 results (a command done or refused, a track ended or
   failed), each with a reason. The host reads on from the number it saw last and notices if one is missing.
 - **Python is woken by a system event,** a Windows event or a Linux `eventfd`, and only when something changed. Nothing
@@ -530,6 +570,20 @@ The user has one of two wishes: "follow the system" or "this device".
   test or tool sends a press. *Not chosen:* a second kind of consent in the same module, because every script could
   write that one too and our guard would be a habit; and a look at who started the process, because that can be
   imitated and fails for honest users.
+- **The test player has that road in its smallest form,** built `[~]` (the operator, 23 Dec: a small window for finding
+  files the core does wrong). `tools/smp_player.py` loads a module of its own, `_srpss_audio_listener`: the same object
+  files and one source file more (`device/listener.cpp`), which the CMake switch `SRPSS_AUDIO_LISTENER` compiles in and
+  only the workflow sets. It lands in a folder of its own, `release/audio_listener`. The module that tests, tools and
+  scripts load refuses such an engine.
+  - *A door before the devices.* Until the press they are not opened and not asked what they play, only their names are
+    read. The press is a mark on the play command, and one place in the repository sends it: the slot of that window's
+    Play button. After it the next song, a pause and another device need no new one.
+  - *Shared use only.* The door never lets a stream through that wants a device alone, pressed or not.
+  - *Soft at every start.* The engine begins at -40 dB, not only the slider. The window lets the volume rise by at most
+    20 dB a second, and the limiter stands behind it.
+  - *In memory for us.* `--memory` gives it the memory output, and without that argument it does not even load its
+    module on a desktop that is not the user's, where every test runs. `tests/test_smp_no_sound_here.py` holds the three
+    rules above, fitted to this tool.
 - **On GitHub's own Linux machines the whole player also plays on a real sound server that leads nowhere** (the lead, 23
   Dec): a program of its own (`native/audio/tests/null_sink`) that only the workflow builds. It starts a PulseAudio
   server in a folder of its own whose only sink is a null sink, speaks to that one, asks before every stream whether it
@@ -647,6 +701,124 @@ begins empty at a join gives a thump. So a new take is warmed up before it is he
 
 *Keeps open:* playing speed, crossfeed, convolution and other effects with a memory: each states its warm-up.
 
+**The equalizer is designed and put aside `[ ]`** (operator, 23 Dec: the test player and Monkey's Audio first). What is
+decided, so nobody starts over:
+
+- One curve of three parts: the plain sliders (10, 15 or 31), any number of bands of one's own (bell, low shelf, high
+  shelf; free frequency, gain and width in octaves), and a pre-gain that sets itself to minus the curve's highest point,
+  so the limiter seldom works. A number of the user's own for it is possible.
+- The bands are digital filters matched to the analog curve at 0 Hz, at the centre and at half the rate, so a band at 16
+  kHz has its true shape at 44.1 kHz too, where the usual formulas squeeze it. The sliders' gains are solved so that the
+  curve goes through the values shown, though neighbours overlap.
+- The control thread computes the curve, the mixer takes it with the row, and a change is a new take: warmed up over the
+  kept sound, then faded over. While a slider is dragged the next take waits until the last one has begun, otherwise a
+  drag would starve the sound. Flat runs no stage at all.
+- `native/audio/equalizer_trial.py` compares the arithmetic with the analog curves; it has not been run yet.
+
+## 14. For the next builder
+
+Written at the change of builders on 23 December 2026. Monkey's Audio, the equalizer, the ring and Python's wake-up are
+tasks of their own, each with a builder of its own.
+
+### A decoder, from the file to its tests
+
+| Step | Where |
+| --- | --- |
+| 1. The name | `CodecId` in `src/codecs/codec.h`, `kCodecs` in `src/python_engine.cpp`, `CODECS` and `FILTER` (`LOSSY` too) in `tools/smp_player.py` |
+| 2. The container | `src/containers/<format>_file.cpp` for the interface in `container.h`; `open.cpp` knows it by its first bytes, and `behind = true` there if an APE tag may stand at the end. All lengths and places in a file are checked here, before anything is asked for |
+| 3. The codec | a folder in `src/codecs/`, its maker in `makeCodec` of `src/track.cpp`. Delay, run-up, padding, gaps and fades are the track's work, never the codec's |
+| 4. Outside code | pinned in `libraries.json` with its hash and that of its licence; `"ships": false` if only the tests use it. Its headers stay in the codec's folder (`LIBRARY_HEADERS` in `tests/test_audio_module_build.py`) |
+| 5. The build | the new files in `CMakeLists.txt`; libraries of the tests beside `alac` and `lame` there |
+| 6. Its own tests | `tests/<format>_test.cpp`; `alac_test.cpp` and `wavpack_test.cpp` are the pattern. An encoder makes the file from `makeSound`, then `proveExact` (every sample, the length, forty jumps), `proveGaps`, `proveDamage`, `proveCuts`, `proveLimit` and `survive` from `tests/support.h`. `AddFileKind` puts the format into every test that holds for all of them |
+| 7. The second judge | a file per encoder and kind in `judge_files.py`: `"same"` (as FFmpeg and as the original), `"like"` (as FFmpeg, the original is not known) or a lossy format with its figure in `TOLERANCES`. `judge.py` unpacks each with the core and with FFmpeg and first proves that it would notice a spoiled one |
+| 8. Controls | one in `controls.json` for each piece whose loss should be noticed: the code word for word, once in its file, and the test that must fail |
+| 9. The pages | the tables in [2](#2-the-decoder-interface) and [12](#12-proof-and-licences), the format table on [page 03](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#who-does-what-ours-and-the-guest) |
+
+**The build runs on GitHub only,** from a pushed commit
+([how](../../Guides/GitHub_Remote_Build.md#the-players-audio-core)): about 10 minutes for Windows, 30 for Linux with all
+controls. No module lands unless the whole run is green. Before a push `tests/test_audio_module_build.py` finds a
+control whose code is not there. What Python calls or reads decides `SRPSS_AUDIO_CORE_ABI` (`src/abi.h` and
+`smp/audio/loader.py`).
+
+### Sound and devices
+
+- **Nothing of ours is ever heard on the operator's computer** without their yes to that one run, then softly. No test,
+  tool or script opens a device, asks it for its formats or changes a volume, not even silently, and WSL plays on the
+  same speakers. Everything plays into the memory output. A consent holds at most -40 dBFS, and none lies in the
+  repository.
+- **The one road to a device** is the listener's own press on Play in `tools/smp_player.py`
+  ([11](#11-both-systems)). Its module is the only one that has it. Nobody but the operator starts that tool without
+  `--memory`. `tests/test_smp_no_sound_here.py` holds all of it and reads the sources as text.
+- **Published test files** wait for the operator's yes to one list of them. Heavy output goes to D:.
+
+### Traps
+
+- **Every length in a file may be a lie,** in tags too: a damaged APE tag behind an MP3 once took sound with it.
+- **A control's test** runs in a copy that holds `native/audio` only, so it may not use the recorded song, and the
+  source must still compile without the piece: no variable may be left unused.
+- **Compilers differ.** Windows' refuses a local or a parameter that hides a member, a member function or a global, and
+  has `near` and `far` as words of its own; Linux' refuses a structure begun with fewer values than it has, so every new
+  member gets a default.
+- **A file that begins or ends with an edge rings** when its rate is converted: up to 0.6 dB too loud for less than a
+  tenth of a millisecond, which is right. Tests of loudness begin softly or at the output's own rate.
+- **A pause lets go of the device after three seconds,** not at once.
+- **A library's own threads, files and lengths** decide whether it may ship. ALAC's reference and Monkey's SDK failed
+  that and are encoders in the tests only.
+- **Until the new modules have landed,** `tests/test_smp_gate.py` fails here after a change of the ABI: the installed
+  ones are older.
+
+### Monkey's Audio: judged, not written
+
+**A decoder of our own, the SDK in the tests** as encoder and second opinion. The SDK starts threads of its own even
+when told to use one, reads files through classes of its own, is 200 KB of code, and memory overruns in it were mended
+only lately. Ours needs about 350 lines and a container. Versions below 3950 use other arithmetic: refuse them with a
+plain sentence until there are files to prove them with.
+
+- **The SDK:** `https://monkeysaudio.com/files/MAC_1372_SDK.zip`, 1,754,218 bytes, sha256
+  `7a26ff8e54c402a71111373df125bd4cdf0a9aec55bae3dbebe593740d28760c`, BSD-3-Clause (`License.txt`, read on the runner).
+  It is a ZIP without a top folder; commit `bbbe63663` has the few lines of `libraries.py` for that. Its CMake file is
+  for GCC and makes a static library with `BUILD_SHARED=OFF` and `BUILD_UTIL=OFF`; with Visual Studio a list of sources
+  of our own is simpler, as for ALAC.
+- **Files that may be used now:** those the SDK makes on the runner from our computed sound: every level, 8, 16, 24 and
+  32 bit, one to many channels, always version 3990.
+- **Files that need the operator's yes:** FFmpeg's own samples in `fate-suite/lossless-audio`: `luckynight-mac380` to
+  `mac394b1` (versions 3800 to 3940), `luckynight-partial` (3990), `24bit-interim-*` and `sine-24bit-*`. Nobody has read
+  their licence yet, and some are songs, so they never go into Git. Without them the interim files below cannot be
+  proven.
+- **FFmpeg judges** up to two channels at 8, 16 and 24 bit. It has no encoder for the format, so `judge.py` needs the
+  SDK's files. Above that the original and the SDK judge.
+
+| Part | What is known |
+| --- | --- |
+| File | `MAC ` or `MACF`, version (u16). From 3980: a descriptor of 52 bytes (id, version, two spare, then u32: descriptor, header, seek table, WAV header, sound low, sound high, tail; MD5), a header of 24 (u16 level, u16 flags, u32 blocks per frame, blocks of the last frame, frames, u16 bits, u16 channels, u32 rate). Both may be longer than that. Then the seek table and the WAV header (absent with flag 32) |
+| Older header | id, version, level, flags, channels (u16), rate, WAV header, tail, frames, last frame's blocks (u32); flag 4: a u32 more; flag 16: u32 length of the seek table; the WAV header stands before the table. 73,728 x 4 blocks a frame from 3950. Bits: flag 1 is 8, flag 8 is 24, else 16 |
+| Flags | 1: 8 bit, 2: checksums, 4: peak, 8: 24 bit, 16: length of the seek table, 32: no WAV header, 512: big endian, 2048: 8 bit with sign, 4096: float |
+| Seek table | u32 places in the file; one smaller than the one before means 4 GB more |
+| Frame | 73,728 blocks, at level 4000 four times and at 5000 sixteen times as many, but the header says it. Words of 32 bits, low byte first, read from the highest bit. A frame begins at its place, which need not be a word's: the words are counted from the first frame's place. One frame leans on nothing before it, so it is one packet without run-up |
+| Frame's head | u32 checksum; if its top bit is set, a u32 follows: 1 left silent (or mono), 2 right silent, both: nothing follows, 4 both alike. The checksum is the usual CRC-32 of the sound's bytes, shifted right by one. Then to the next byte, one byte skipped, then the range coder |
+| Range coder | begin: buffer = byte, low = buffer >> 1, range = 128. While range <= 2^23: buffer = buffer << 8 or byte, low = low << 8 or (buffer >> 1 and 255), range <<= 8 |
+| Numbers | per channel ksum = 16384. pivot = max(ksum / 32, 1). A symbol of 16 bits from a table of 64; symbol 63: 32 bits in two halves follow instead, and if they are 1, the pivot becomes 32768 and the symbol is read again. Then the rest below the pivot, from 65536 on in two steps (pivot >> n) + 1 and 2^n with n = its bits - 16. value = rest + symbol x pivot; ksum += (value + 1) / 2 - ((ksum + 16) >> 5); odd is (value >> 1) + 1, even is -(value >> 1). Before 3990 it is an adaptive Rice code with another table |
+| Long filters | by level (length, shift): 1000 none; 2000 (16, 11); 3000 (64, 11); 4000 (256, 13), (32, 10); 5000 (1280, 15), (256, 13), (16, 11); undone from last to first. 32 bit files use wider numbers |
+| Short filters | a first order filter 31/32 on either side of a predictor of 4 taps over the channel itself (start 360, 317, -109, 98) and 5 over the other one, sum >> 10. Second channel first |
+| Pairs | first = X - Y / 2, second = first + Y. More than two channels: the pairs are front, side and back, centre and subwoofer stand alone. 32 bit is paired in stereo only |
+| Interim | 24 bit files made between November 2019 and August 2022 may need 64 bit sums in the predictor. Nothing marks them but the checksum: unpack once more that way if it fails, and stay with it |
+
+- **Read the arithmetic in the SDK itself** (`UnBitArray`, `NewPredictor`, `NNFilter`, `Prepare`): the table names the
+  parts, the wraps and widths are decided there. A readable copy of version 12.13 is
+  `github.com/sbooth/CXXMonkeysAudio`.
+- **Plan:** one frame is one packet and one block, unpacked and checked before any of it is heard. So damage becomes
+  silence of exactly a frame's length. A frame is 1.7 seconds long at 44.1 kHz, but 6.7 at level 4000 and 27 at 5000, so
+  the limit of five seconds would end such a song at one damaged frame: decide that first. The long filters need SSE2,
+  or such a frame comes too late.
+- **To check in 13.72:** seven channels (older versions lose the last one), and which files begin with `MACF`.
+
+### The equalizer's beginnings
+
+What is decided stands in [13](#13-the-resampler-and-the-filters-memory). Drafts of `finish.*` and `reel.*`, in which a
+new curve is warmed up over the kept sound, lie in `.artifacts/handover/equalizer/` (not in Git, the lead has them).
+They were begun before the limiter had its last form and have never been compiled. `sound/equalizer.*` itself is not
+written.
+
 ## Where a wall could still stand
 
 | Wall | How high | What is left |
@@ -666,7 +838,8 @@ begins empty at a join gives a thump. So a new take is warmed up before it is he
 ## Owed on a real device
 
 None of it is claimed before the operator has said yes to that run. Each is one run of its own, at -40 dB or less, with
-a consent that names it.
+a consent that names it. What the operator hears in the [test player](#11-both-systems) is their own use, not one of
+these runs.
 
 | Run | About | What it shows |
 | --- | --- | --- |
