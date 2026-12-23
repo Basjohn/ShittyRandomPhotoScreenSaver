@@ -10,6 +10,8 @@ from core.ribbon_strand_cohorts import COHORT_BYTES
 from core.ribbon_strand_cohorts import COHORT_ROWS
 from core.ribbon_style import RibbonMaterial
 from rendering.gl_programs.mist import FOG_OFF
+from rendering.gl_programs.ribbon import BOW_STATIONS
+from rendering.gl_programs.ribbon import BOW_STRIPS
 from rendering.gl_programs.ribbon import CLOTH_STATIONS
 from rendering.gl_programs.ribbon import CLOTH_STRIPS
 from rendering.gl_programs.ribbon import RIBBON_BODY_FRAGMENT
@@ -93,7 +95,7 @@ def _continuation_draw_ranges(packet, continuation, frame_x, cross_divisions, st
     a few ring controls. Neither the packet nor any world-space field changes.
     Endpoint strips keep their original endpoint-anchored quadratic lattice;
     inverse lattice coordinates skip only intervals wholly outside the view.
-    ``stations``: the most the draw takes from knot to knot (``CLOTH_STATIONS`` for a curled sheet).
+    ``stations``: the most the draw takes from knot to knot (``CLOTH_STATIONS``, ``BOW_STATIONS``).
     """
     x0,x1,budget=continuation
     if (not all(math.isfinite(v) for v in (x0,x1,frame_x)) or x1<x0
@@ -199,7 +201,8 @@ class RibbonValues:
         shaded = None
         material = material or RibbonMaterial()
         curls = material.strand_body > 0 and material.cross_curve > 1e-3        # the vertex stage's clothCurls
-        cross_divisions,stations = (CLOTH_STRIPS,CLOTH_STATIONS) if curls else (1 if material.cross_curve <= 0 else 8,8)
+        cross_divisions,stations = ((CLOTH_STRIPS,CLOTH_STATIONS) if curls else
+                                    (BOW_STRIPS,BOW_STATIONS) if material.cross_curve > 1e-3 else (1,8))
         axis = _sweep_axis(sweep_axis)
         if continuation is not None and axis!=(1.,0.,0.):
             raise ValueError('Continuation requires the monotone world-x cloth sweep')
@@ -218,10 +221,10 @@ class RibbonValues:
                 raise ValueError('Finite mist frame required')
             shaded['uMistOrigin'] = tuple(frame.tolist())
             shaded['uFloorContact'] = _floor_contact(floor, frame)
-            # Edge-on widening works in pixels: the bound target's viewport.
-            shaded['uViewport'] = tuple(float(v) for v in viewport)
         values = {}
         values['uMvp'] = tuple(matrix.flatten(order='F'))
+        # The bow's outline and edge-on widening work in pixels, whatever is shaded: the bound target's viewport.
+        values['uViewport'] = tuple(float(v) for v in viewport)
         values['uSurface'] = (material.cross_curve, float(cross_divisions), material.strand_body)
         values['uSweepAxis'] = axis
         _floor_give_values(values, floor_give, origin+np.asarray(mist_frame, float))

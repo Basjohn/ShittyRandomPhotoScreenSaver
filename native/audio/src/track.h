@@ -1,0 +1,82 @@
+#pragma once
+
+#include <memory>
+#include <vector>
+
+#include "codecs/codec.h"
+#include "containers/container.h"
+#include "io/reader.h"
+
+namespace srpss_audio {
+
+// A place where the file is damaged and the song goes on behind it.
+struct Gap {
+    int64_t frame = 0;  // where in the track
+    int64_t frames = 0; // of silence there
+    bool exact = true;  // as many as were lost. false: the file does not say how many that were
+
+    bool operator==(const Gap &) const = default;
+};
+
+// One opened track: frames of its finished sound, counted from 0. This is the only place that counts frames: it drops
+// what an encoder put in front and behind and what a jump unpacks only as a run-up, so read() always continues exactly
+// and seek() gives exactly the frame it was asked for. Used by one thread at a time.
+//
+// Sound that is lost becomes silence of the same length, so everything behind it stays in its place. The sound fades out
+// before a gap and where a file breaks off, and in after a gap, which is why the last 10 ms are held back until it is known
+// what follows.
+class Track {
+public:
+    static std::unique_ptr<Track> open(std::unique_ptr<Reader> reader, Reason &reason);
+
+    const Format &format() const { return contents_.format; }
+    CodecId codec() const { return contents_.codec; }
+    int64_t frames() const { return contents_.frames; } // -1: unknown until the end
+    int64_t position() const { return position_; }
+
+    // Up to `wanted` frames in format(). Fewer: the track has ended, ending() says how.
+    size_t read(void *to, size_t wanted);
+    void seek(int64_t frame);
+
+    bool ended() const { return over_ && ready_ == 0; }
+    const Reason &ending() const { return ending_; } // once it has ended. Not failed(): it was played to its end
+    const std::vector<Gap> &gaps() const { return gaps_; } // in the order of the track, as far as it has been read; the first 1000
+
+    // Reads one more piece of the file into memory. False: enough is there.
+    bool readAhead();
+
+private:
+    explicit Track(std::unique_ptr<Reader> reader) : reader_(std::move(reader)) { }
+    void advance();
+    void append();
+    void fadeOut();
+    void finish(Reason reason);
+    void remember(Gap gap);
+
+    std::unique_ptr<Reader> reader_;
+    std::unique_ptr<Container> container_;
+    std::unique_ptr<Codec> codec_;
+    Contents contents_;
+    Packet packet_;
+    Block block_;
+    uint32_t blockAt_ = 0, blockEnd_ = 0; // the part of the block that is wanted
+    int64_t position_ = 0;
+    int64_t reached_ = -1; // where the sound unpacked last ends
+
+    std::vector<uint8_t> sound_;     // what comes next: `ready_` frames, from frame `at_` of it on
+    size_t at_ = 0, ready_ = 0;
+    bool closed_ = false;            // what follows them is `silence_` and then the block, or, when it is over_, nothing
+    int64_t silence_ = 0;
+    size_t edge_ = 0;                // the length of a fade
+    size_t rising_ = 0;              // frames of the fade behind a gap that are still to come
+    bool over_ = false;
+    Reason ending_;
+
+    // Since the last good sound.
+    Reason trouble_;
+    bool missed_ = false, guessed_ = false;
+    uint64_t spent_ = 0; // bytes that gave no sound
+    std::vector<Gap> gaps_;
+};
+
+} // namespace srpss_audio

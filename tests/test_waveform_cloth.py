@@ -9,6 +9,7 @@ from core.ribbon_packet import KNOT_ROWS
 from core.ribbon_ring import RibbonRing
 from core.ribbon_style import RibbonMaterial
 from core.waveform_ribbon_dynamics import Gather, PACKET_FLOOR_HEIGHT, RIBBON_CAPACITY, _PacketTerms
+from rendering.gl_programs.ribbon import BOW_STATIONS, BOW_STRIPS, CLOTH_STATIONS, CLOTH_STRIPS
 from tests.test_waveform_ribbon_dynamics import controls, primed
 
 FOLDED = Gather(amount=1., open=.7, spacing=11., turn=1., sink=1., variety=1., lean=.6, fan=.8, arch=1.)
@@ -84,8 +85,8 @@ def _longest_packet():
     return ring.packet()
 
 
-@pytest.mark.parametrize("cloth, stations, strips", [(1., 2, 64), (0., 8, 8)])
-def test_cloth_is_cut_for_its_outline_and_light_as_before(cloth, stations, strips):
+@pytest.mark.parametrize("cloth, stations, strips", [(1., CLOTH_STATIONS, CLOTH_STRIPS), (0., BOW_STATIONS, BOW_STRIPS)])
+def test_cloth_and_light_are_cut_as_the_vertex_stage_cuts_them(cloth, stations, strips):
     """What the values ask the core to draw is what the vertex stage cuts, inside what the record admits."""
     from core.visualizer_engine.waveform_native_schema import CAPACITIES
     from rendering.quick.scene3d.ribbon_values import RibbonValues

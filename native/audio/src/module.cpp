@@ -3,8 +3,7 @@
 //
 // The module keeps no global object that owns a thread or a device: whatever is still open when the process ends must not
 // be waited for from a static destructor, where every other thread is gone already.
-#define PY_SSIZE_T_CLEAN
-#include <Python.h>
+#include "python_engine.h"
 
 #include "abi.h"
 
@@ -108,5 +107,8 @@ PyModuleDef moduleDef = {
 
 PyMODINIT_FUNC PyInit__srpss_audio_core(void)
 {
-    return PyModule_Create(&moduleDef);
+    PyObject *module = PyModule_Create(&moduleDef);
+    if (module && !srpss_audio::addEngine(module))
+        Py_CLEAR(module);
+    return module;
 }

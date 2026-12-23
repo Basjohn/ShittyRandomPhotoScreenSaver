@@ -1,0 +1,422 @@
+// AAC, the profile called LC, unpacked by our own code after ISO/IEC 14496-3. In this order: aac_channel.cpp brings a channel
+// from bits to its spectrum, this file joins pairs and knows which channel belongs to which speaker, filterbank.cpp makes
+// sound of it.
+//
+// The format has no checksum. Damage is noticed where the bits make no sense any more, where a packet's sound does not end
+// where the packet does, and where it would be far louder than any music is.
+#include <algorithm>
+#include <bit>
+#include <cmath>
+
+#include "../codec.h"
+#include "aac_channel.h"
+
+namespace srpss_audio {
+
+namespace {
+
+constexpr double kLoudest = 16; // times full scale. Loud music that was packed small comes to 2
+
+Reason highEfficiency() { return unsupported("HE-AAC is not supported yet."); }
+Reason otherKind() { return unsupported("This kind of AAC is not supported."); }
+Reason otherSpeakers() { return unsupported("The file's arrangement of speakers is not supported."); }
+
+// What a packet consists of.
+enum Element : uint32_t { Single = 0, Pair = 1, Coupling = 2, Subwoofer = 3, Data = 4, Program = 5, Fill = 6, End = 7 };
+
+// An element with sound in it, and its speakers.
+struct Place {
+    uint8_t kind;
+    uint32_t speakers[2];
+    uint8_t tag = 0; // the number the element carries, where a file says it
+    bool filled = false;
+};
+
+constexpr Place kCenter { Single, { FrontCenter } }, kRear { Single, { BackCenter } }, kLow { Subwoofer, { LowFrequency } },
+    kFront { Pair, { FrontLeft, FrontRight } }, kInner { Pair, { FrontLeftOfCenter, FrontRightOfCenter } },
+    kSide { Pair, { SideLeft, SideRight } }, kBack { Pair, { BackLeft, BackRight } };
+
+// The arrangements that have a number.
+std::vector<Place> arrangement(uint32_t number)
+{
+    switch (number) {
+    case 1: return { kCenter };
+    case 2: return { kFront };
+    case 3: return { kCenter, kFront };
+    case 4: return { kCenter, kFront, kRear };
+    case 5: return { kCenter, kFront, kBack };
+    case 6: return { kCenter, kFront, kBack, kLow };
+    case 7: return { kCenter, kInner, kFront, kBack, kLow };
+    case 11: return { kCenter, kFront, kSide, kRear, kLow };
+    case 12: return { kCenter, kFront, kSide, kBack, kLow };
+    default: return {};
+    }
+}
+
+class AacCodec final : public Codec {
+public:
+    // The setup: 1 if the packets have ADTS headers, two bytes with the length of the description, the description, and the
+    // first two packets.
+    Reason open(Contents &contents) override
+    {
+        const std::vector<uint8_t> &setup = contents.setup;
+        const size_t size = setup.size() >= 3 ? be16(setup.data() + 1) : 0;
+        if (size < 2 || setup.size() < 3 + size)
+            return damaged("The description of the sound is damaged.");
+        framed_ = setup[0] == 1;
+        Bits in(setup.data() + 3, size);
+        if (Reason reason = readDescription(in); reason.failed())
+            return reason;
+        if (Reason reason = lookAt(setup, 3 + size); reason.failed())
+            return reason;
+        reset();
+        opened_ = true;
+        // FAAC tells its delay nowhere, but writes its name into its first packet.
+        static constexpr char kFaac[] = "libfaac";
+        if (std::search(setup.begin() + ptrdiff_t(3 + size), setup.end(), kFaac, kFaac + 7) != setup.end()) {
+            contents.delay += kAacFrames;
+            contents.frames = std::max<int64_t>(contents.frames - kAacFrames, 0);
+        }
+        contents.format = { rate_, uint32_t(std::popcount(layout_)), layout_, SampleType::F32, 32, false };
+        return {};
+    }
+
+    void reset() override
+    {
+        for (AacFilterbank &bank : banks_)
+            bank.reset();
+        alone_ = true;
+    }
+
+    Reason decode(const Packet &packet, Block &block) override
+    {
+        if (packet.fresh)
+            reset();
+        block.hollow = alone_ && packet.frame > 0; // it leans on a packet that was not there
+        Reason reason = unpack(packet, block);
+        if (opened_ && reason.fault == Fault::Unsupported) // damage can look like anything
+            reason = damagedHere();
+        alone_ = reason.failed();
+        if (alone_ || block.hollow)
+            block.frames = 0;
+        return reason;
+    }
+
+    int64_t span(const uint8_t *, size_t n, int64_t &) const override { return n > 0 ? int64_t(kAacFrames) : -1; }
+    int64_t runUp() const override { return kAacFrames; }
+
+private:
+    // The first packets tell what the description does not: that there is more than this profile, who the speakers are, and
+    // whether this encoder leaves something behind the sound. One of them may be damaged and look like anything, so a packet
+    // that can be read counts for more than one that would be refused.
+    Reason lookAt(const std::vector<uint8_t> &setup, size_t at)
+    {
+        bool ends = false, leaves = false; // some packet ends where its sound ends, or could be read but for what is behind it
+        Reason refusal;
+        while (at + 4 < setup.size()) {
+            Packet packet;
+            Block block;
+            const size_t size = std::min<size_t>(be32(setup.data() + at), setup.size() - at - 4);
+            packet.data.assign(setup.begin() + ptrdiff_t(at + 4), setup.begin() + ptrdiff_t(at + 4 + size));
+            packet.fresh = true;
+            at += 4 + size;
+            const bool known = !places_.empty();
+            Reason reason = decode(packet, block);
+            ends = ends || !reason.failed();
+            if (reason.fault == Fault::Damaged) {
+                exact_ = false;
+                reason = decode(packet, block);
+                leaves = leaves || !reason.failed();
+                exact_ = true;
+            }
+            if (reason.failed() && !known)
+                places_.clear(), byTag_ = false;
+            if (reason.fault == Fault::Unsupported)
+                refusal = std::move(reason);
+        }
+        exact_ = ends || !leaves;
+        if (refusal.failed() && !ends && !leaves)
+            return refusal;
+        return places_.empty() ? damaged("The beginning of the file is damaged.") : Reason {};
+    }
+
+    Reason unpack(const Packet &packet, Block &block)
+    {
+        const uint8_t *p = packet.data.data();
+        size_t size = packet.data.size(), head = 0;
+        uint32_t parts = 1;
+        bool checked = false;
+        if (framed_) {
+            if (size < 9)
+                return damagedHere();
+            parts = (p[6] & 3) + 1;
+            checked = !(p[1] & 1);
+            head = 7 + (checked ? 2 * parts : 0); // with a checksum also the places of the other parts
+        }
+        for (uint32_t part = 0; part < parts; ++part) {
+            if (size <= head)
+                return damagedHere();
+            p += head, size -= head;
+            Bits in(p, size);
+            if (Reason reason = readElements(in, (uint64_t(packet.frame) + part + 1) << 8); reason.failed())
+                return reason;
+            head = in.bytes() + (checked && parts > 1 ? 2 : 0);
+            if (!play(block, part, parts))
+                return damagedHere();
+        }
+        const bool whole = head <= size && Bits(p + head, size - head).done(); // nothing is left over
+        return whole || !exact_ ? Reason {} : damagedHere();
+    }
+
+    Reason readDescription(Bits &in)
+    {
+        uint32_t kind = in.read(5);
+        if (kind == 31)
+            kind = 32 + in.read(6);
+        const uint32_t rateCode = in.read(4);
+        rate_ = rateCode == 15 ? in.read(24) : rateCode < std::size(kAacRates) ? kAacRates[rateCode].rate : 0;
+        const uint32_t speakers = in.read(4);
+        if (kind == 5 || kind == 29)
+            return highEfficiency();
+        if (kind != 2)
+            return otherKind();
+        if (rate_ < kLeastRate || rate_ > kMostRate)
+            return damaged("The description of the sound is damaged.");
+        if (in.read(1)) // packets of 960 frames, for digital radio
+            return otherKind();
+        if (in.read(1))
+            in.skip(14);
+        in.skip(1);
+        bands_ = AacBands(rate_);
+        Reason reason;
+        if (speakers > 0)
+            reason = use(arrangement(speakers));
+        else if (!framed_)
+            reason = useProgram(in);
+        // Older players skip what follows and play the dull base.
+        if (!reason.failed() && in.read(11) == 0x2B7 && in.read(5) == 5 && in.read(1))
+            return highEfficiency();
+        return reason;
+    }
+
+    // Which elements there are and where they are heard, for arrangements without a number. False: damaged.
+    static bool readProgram(Bits &in, std::vector<Place> &places)
+    {
+        in.skip(4 + 2 + 4);
+        uint32_t counts[3];
+        for (uint32_t &count : counts)
+            count = in.read(4);
+        const uint32_t subwoofers = in.read(2), others = in.read(3), couplings = in.read(4);
+        in.skip(in.read(1) * 4); // how to mix it down
+        in.skip(in.read(1) * 4);
+        in.skip(in.read(1) * 3);
+        std::vector<Place> row[3];
+        for (uint32_t side = 0; side < 3; ++side)
+            for (uint32_t i = 0; i < counts[side]; ++i) {
+                const auto kind = uint8_t(in.read(1) ? Pair : Single);
+                row[side].push_back({ kind, {}, uint8_t(in.read(4)) });
+            }
+        for (uint32_t i = 0; i < subwoofers; ++i)
+            places.push_back({ Subwoofer, { LowFrequency }, uint8_t(in.read(4)) });
+        in.skip(uint64_t(others) * 4 + uint64_t(couplings) * 5);
+        in.align();
+        in.skip(uint64_t(in.read(8)) * 8);
+        // In each row they come from the middle outwards. Two pairs behind the listener: the first is at the sides.
+        const auto pairs = [&row](uint32_t side) {
+            return std::count_if(row[side].begin(), row[side].end(), [](const Place &place) { return place.kind == Pair; });
+        };
+        const bool twoInFront = pairs(0) == 2, twoBehind = pairs(2) == 2 && row[1].empty();
+        for (uint32_t side = 0; side < 3; ++side) {
+            uint32_t pair = 0;
+            for (Place place : row[side]) {
+                const Place &like = place.kind == Single ? (side == 0 ? kCenter : kRear)
+                    : side == 0 ? (twoInFront && pair++ == 0 ? kInner : kFront)
+                    : side == 1 || (twoBehind && pair++ == 0) ? kSide : kBack;
+                std::copy_n(like.speakers, 2, place.speakers);
+                places.push_back(place);
+            }
+        }
+        return !in.past();
+    }
+
+    Reason useProgram(Bits &in)
+    {
+        std::vector<Place> places;
+        if (!readProgram(in, places))
+            return damaged("The description of the sound is damaged.");
+        byTag_ = true;
+        return use(std::move(places));
+    }
+
+    Reason use(std::vector<Place> places)
+    {
+        uint32_t layout = 0;
+        bool twice = places.empty();
+        for (const Place &place : places)
+            for (const uint32_t speaker : place.speakers) {
+                twice = twice || (layout & speaker);
+                layout |= speaker;
+            }
+        if (twice)
+            return otherSpeakers();
+        places_ = std::move(places);
+        layout_ = layout;
+        channels_.resize(size_t(std::popcount(layout)));
+        banks_.resize(channels_.size());
+        return {};
+    }
+
+    uint32_t channelOf(uint32_t speaker) const { return uint32_t(std::popcount(layout_ & (speaker - 1))); }
+
+    // One packet's elements, up to the spectrum of every channel. That it is HE-AAC is only believed where the rest of the
+    // packet makes sense.
+    Reason readElements(Bits &in, uint64_t seed)
+    {
+        bool isHigh = false;
+        for (Place &place : places_)
+            place.filled = false;
+        for (;;) {
+            const uint32_t kind = in.read(3);
+            if (in.past())
+                return damagedHere();
+            if (kind == End) {
+                in.align();
+                const bool all = std::all_of(places_.begin(), places_.end(), [](const Place &place) { return place.filled; });
+                return !all || places_.empty() ? damagedHere() : isHigh ? highEfficiency() : Reason {};
+            }
+            if (kind == Coupling)
+                return otherKind();
+            if (kind == Fill) {
+                uint32_t count = in.read(4);
+                count += count == 15 ? in.read(8) - 1 : 0;
+                isHigh = isHigh || (count > 0 && (in.peek(4) == 13 || in.peek(4) == 14)); // the upper half of HE-AAC's sound
+                in.skip(uint64_t(count) * 8);
+            } else if (kind == Data) {
+                in.skip(4);
+                const bool aligned = in.read(1) != 0;
+                uint32_t count = in.read(8);
+                count += count == 255 ? in.read(8) : 0;
+                if (aligned)
+                    in.align();
+                in.skip(uint64_t(count) * 8);
+            } else if (kind == Program) {
+                // Once the speakers are known it is only a repetition, for those who begin to listen in the middle.
+                std::vector<Place> again;
+                if (!places_.empty())
+                    readProgram(in, again);
+                else if (Reason reason = useProgram(in); reason.failed())
+                    return reason;
+            } else {
+                const uint32_t tag = in.read(4);
+                const auto place = std::find_if(places_.begin(), places_.end(), [&](const Place &one) {
+                    return one.kind == kind && !one.filled && (!byTag_ || one.tag == tag);
+                });
+                if (place == places_.end())
+                    return damagedHere();
+                place->filled = true;
+                AacChannel &one = channels_[channelOf(place->speakers[0])];
+                seed += 2;
+                if (kind == Pair ? !readPair(in, one, channels_[channelOf(place->speakers[1])], seed) : !readSingle(in, one, seed))
+                    return damagedHere();
+            }
+        }
+    }
+
+    bool readSingle(Bits &in, AacChannel &one, uint64_t seed)
+    {
+        if (!one.read(in, bands_, nullptr) || usesPlaces(one))
+            return false;
+        one.addNoise(bands_, seed);
+        one.shape();
+        return true;
+    }
+
+    bool readPair(Bits &in, AacChannel &left, AacChannel &right, uint64_t seed)
+    {
+        const bool common = in.read(1) != 0;
+        AacWindows windows;
+        uint32_t mode = 0; // 0: no band is mixed, 1: they are told one by one, 2: all are
+        bool mixed[8][kAacMostBands] = {};
+        if (common) {
+            if (!windows.read(in, bands_) || (mode = in.read(2)) == 3)
+                return false;
+            for (uint32_t group = 0; group < windows.groups; ++group)
+                for (uint32_t band = 0; band < windows.bands; ++band)
+                    mixed[group][band] = mode == 2 || (mode == 1 && in.read(1));
+        }
+        const AacWindows *const shared = common ? &windows : nullptr;
+        if (!left.read(in, bands_, shared) || !right.read(in, bands_, shared) || usesPlaces(left)
+            || (!common && usesPlaces(right) && left.windows.isShort() != right.windows.isShort()))
+            return false;
+        left.addNoise(bands_, seed);
+        right.addNoise(bands_, seed + 1);
+        right.eachBand(bands_, [&](uint32_t group, uint32_t band, uint32_t at, uint32_t end) {
+            const uint8_t book = right.books[group][band];
+            const bool mix = mixed[group][band];
+            double *const l = left.spectrum, *const r = right.spectrum;
+            if (book >= AacChannel::Against) { // one sound for both, somewhere between the two speakers
+                const double sign = (book == AacChannel::With) == (mix && mode == 1) ? -1 : 1;
+                const double level = sign * std::exp2(-0.25 * right.factors[group][band]);
+                for (; at < end; ++at)
+                    r[at] = l[at] * level;
+            } else if (mix && book == AacChannel::Noise && left.books[group][band] == AacChannel::Noise) { // the same noise
+                const double level = std::exp2(0.25 * (right.factors[group][band] - left.factors[group][band]));
+                for (; at < end; ++at)
+                    r[at] = l[at] * level;
+            } else if (mix && book < AacChannel::Noise && left.books[group][band] < AacChannel::Noise) { // middle and side
+                for (; at < end; ++at) {
+                    const double side = r[at];
+                    r[at] = l[at] - side;
+                    l[at] += side;
+                }
+            }
+        });
+        left.shape();
+        right.shape();
+        return true;
+    }
+
+    // Whether some band is only told as a place between two speakers. Only the right one of a pair can have that.
+    static bool usesPlaces(const AacChannel &channel)
+    {
+        for (uint32_t group = 0; group < channel.windows.groups; ++group)
+            for (uint32_t band = 0; band < channel.windows.bands; ++band)
+                if (channel.books[group][band] >= AacChannel::Against)
+                    return true;
+        return false;
+    }
+
+    // Spectra become sound. False: it is so loud that it cannot be right.
+    bool play(Block &block, uint32_t part, uint32_t parts)
+    {
+        const auto count = uint32_t(channels_.size());
+        float *const to = block.room<float>(parts * kAacFrames, count) + size_t(part) * kAacFrames * count;
+        double sound[kAacFrames], loudest = 0;
+        for (uint32_t c = 0; c < count; ++c) {
+            const AacWindows &windows = channels_[c].windows;
+            banks_[c].run(channels_[c].spectrum, windows.blocks, windows.kbd, sound);
+            for (uint32_t i = 0; i < kAacFrames; ++i) {
+                loudest = std::max(loudest, std::abs(sound[i]));
+                to[size_t(i) * count + c] = float(sound[i]);
+            }
+        }
+        return loudest <= kLoudest;
+    }
+
+    bool framed_ = false; // the packets have headers
+    uint32_t rate_ = 0, layout_ = 0;
+    AacBands bands_ { 44100 };
+    std::vector<Place> places_;
+    bool byTag_ = false; // elements are found by their number; otherwise they come in the order of the places
+    std::vector<AacChannel> channels_;
+    std::vector<AacFilterbank> banks_;
+    bool alone_ = true;   // the packet before the next one is not there
+    bool opened_ = false;
+    bool exact_ = true;   // packets end where their sound ends
+};
+
+} // namespace
+
+std::unique_ptr<Codec> makeAacCodec() { return std::make_unique<AacCodec>(); }
+
+} // namespace srpss_audio
