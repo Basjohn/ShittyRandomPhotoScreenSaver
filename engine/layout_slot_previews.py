@@ -35,7 +35,7 @@ logger = get_logger(__name__)
 PICTURES_FOLDER = "layout_slots"
 _PICTURE_NAME = re.compile(r"slot_([0-9])_([0-9a-f]{12})\.jpg")
 _JPEG_QUALITY = 90
-NAMES_LENGTH, NAMES_LENGTH_BESIDE = 76, 56      # characters of the line of names, alone and beside "Same as"
+NAMES_LENGTH = 74           # characters of the line of names, less what "Same as slot 5" beside it takes
 # After a load's reveal: the cards have their content (art, feeds and weather from their caches) before the picture.
 SETTLE_MS = 2500
 
@@ -281,7 +281,7 @@ class LayoutSlotPreviews:
         contents = next(slot for slot in describe_layout_slots(widgets.get(LAYOUT_SLOTS_SETTINGS_KEY),
                                                                given_widget_names(widgets)) if slot.slot_id == slot_id)
         same_as = same_as_text(layout_slots_like(widgets, slot_id))
-        named, room = len(contents.widgets), NAMES_LENGTH_BESIDE if same_as else NAMES_LENGTH
+        named, room = len(contents.widgets), NAMES_LENGTH - (4 + 0.9 * len(same_as) if same_as else 0)
         while named > 1 and len(contents.summary(widgets=named)) > room:
             named -= 1
         pictures = self._pictures

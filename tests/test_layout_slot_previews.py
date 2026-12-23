@@ -387,6 +387,14 @@ def test_a_slot_saved_again_has_one_picture_and_a_changed_slot_none(manager, pic
     manager.change("weather", position="Top Left")
     save("4")
     assert len(_files(pictures)) == 1 and _files(pictures) != first
+    manager.press("4")
+    assert manager.card().picture
+    # The slot is given another layout somewhere else (Settings, an import): its picture shows a layout it no longer has.
+    given = save_layout_slot(freeze({**manager.widgets, "weather": {"enabled": True, "position": "Center"}}), "4")
+    manager.widgets = freeze({**manager.widgets, "layout_slots": given["layout_slots"]})
+    manager.press("3")
+    manager.press("4")
+    assert manager.card().picture == ""
     # The slot is emptied somewhere else: the next generation's check removes its picture.
     manager.widgets = freeze({**manager.widgets, "layout_slots": {"version": 1, "slots": {}}})
     pictures.check(manager.widgets["layout_slots"], manager._thread_manager)
