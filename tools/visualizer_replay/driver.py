@@ -156,7 +156,7 @@ def _with_drift_history(snapshot, history):
 
 def replay_clip(clip: FeatureClip, mode: str, *, present_every: int = 1, preset: int = 0, overrides=None,
                 snapshots_at=(), settings=None, viewport_extent=None, framed_presentation=None,
-                engine_class=None, on_snapshot=None):
+                engine_class=None, on_snapshot=None, orbit_from_us=None):
     """Replay ``clip`` through ``mode`` (curated ``preset``, or ``settings``: frozen complete settings, a mapping
     or ``mode -> mapping``; with optional Settings-model ``overrides``). ``snapshots_at``: frame indices whose published Quick snapshot is returned
     (``result["snapshots"]``, index -> snapshot) for renderer captures. ``viewport_extent``: a committed CUSTOM
@@ -165,7 +165,8 @@ def replay_clip(clip: FeatureClip, mode: str, *, present_every: int = 1, preset:
     simulation when a capture will present the replay at a different physical size. ``engine_class``: the replay
     engine (``ReplayBeatEngine`` by default; ``feature_replay.ProductionLaneEngine`` runs production DSP on the
     clip's PCM, as ``vocal_tracking`` does). ``on_snapshot``: called with (index, snapshot) for each of
-    ``snapshots_at`` as it is published, instead of keeping them all (a whole song drawn frame by frame)."""
+    ``snapshots_at`` as it is published, instead of keeping them all (a whole song drawn frame by frame).
+    ``orbit_from_us``: at that clip time the mode's own Auto Rotate starts, as the O key starts it."""
     if mode not in (*(descriptor.mode_id for descriptor in iter_all_visualizer_mode_descriptors()), "control") or present_every < 1:
         raise ValueError("invalid replay mode or presentation interval")
     if mode in REAL_SCALE_MODES and any(frame.real is None for frame in clip.frames):
@@ -214,6 +215,12 @@ def replay_clip(clip: FeatureClip, mode: str, *, present_every: int = 1, preset:
                 clock[0] = feature.timestamp_us / 1_000_000.0
                 if mode == "control" and feature.mode != controller.mode_id:
                     _configure(controller, feature.mode, settings=settings)
+                if orbit_from_us is not None and feature.timestamp_us >= orbit_from_us:
+                    from widgets.spotify_visualizer.view_orbit import toggle_view_auto_rotate
+
+                    orbit_from_us = None
+                    if not toggle_view_auto_rotate(controller.presentation_state, controller.mode_id, clock[0]):
+                        raise ValueError(f"{controller.mode_id} has no orbit to start")
                 controller.playing = feature.playing
                 engine.set_playback_state(feature.playing)
                 if not engine.accept_feature_frame(feature):

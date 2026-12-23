@@ -392,9 +392,30 @@ def content_box(frames: list[Path], background, margin: float) -> tuple[int, int
     return left, top, right, bottom
 
 
+def orbits(case: MediaCase) -> bool:
+    """Whether the mode's camera can circle by itself (its own Auto Rotate)."""
+    from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
+
+    return case.kind == "visualizer" and bool(get_visualizer_mode_descriptor(case.identity).view_auto_rotate_settings)
+
+
+def orbit_options(case: MediaCase, clip, start_seconds: float, degrees_per_second: float | None) -> dict:
+    """What the replay is asked for so that the camera circles from the capture's first frame on: the mode's own Auto
+    Rotate, at its own speed (0) or ``degrees_per_second``; None leaves the camera where the preset put it."""
+    if degrees_per_second is None:
+        return {}
+    if not orbits(case):
+        raise ValueError(f"{case.identity} has no camera that circles")
+    from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
+
+    speed = get_visualizer_mode_descriptor(case.identity).view_auto_rotate_settings[-1]
+    return {"orbit_from_us": clip.frames[0].timestamp_us + round(start_seconds * 1e6),
+            **({"overrides": {speed: degrees_per_second}} if degrees_per_second else {})}
+
+
 def capture_frames(case: MediaCase, directory: Path, *, size: tuple[int, int], fps: int,
                    duration_ms: int, clip=None, start_seconds: float = 0,
-                   wallpaper: Path | None = None) -> list[Path]:
+                   wallpaper: Path | None = None, orbit: float | None = None) -> list[Path]:
     """Capture with the selected mode's workerless arena and raw-PCM replay contexts."""
     with ExitStack() as scope:
         if case.kind == "visualizer":
@@ -410,12 +431,12 @@ def capture_frames(case: MediaCase, directory: Path, *, size: tuple[int, int], f
 
                 scope.enter_context(in_process_drift_arena())
         return _capture_frames(case, directory, size=size, fps=fps, duration_ms=duration_ms,
-                               clip=clip, start_seconds=start_seconds, wallpaper=wallpaper)
+                               clip=clip, start_seconds=start_seconds, wallpaper=wallpaper, orbit=orbit)
 
 
 def _capture_frames(case: MediaCase, directory: Path, *, size: tuple[int, int], fps: int,
                     duration_ms: int, clip=None, start_seconds: float = 0,
-                    wallpaper: Path | None = None) -> list[Path]:
+                    wallpaper: Path | None = None, orbit: float | None = None) -> list[Path]:
     from tools.native_transition_capture import NativeTransitionCapture, _close_host_at_exit, ensure_application
     from tools.transition_contact_sheet import fixture_images
     from PIL import Image
@@ -464,6 +485,7 @@ def _capture_frames(case: MediaCase, directory: Path, *, size: tuple[int, int], 
             presentation = showcase_presentation(case.identity, size)
             options = ({"viewport_extent": presentation.viewport_extent, "framed_presentation": presentation}
                        if case.identity == "waveform_ribbon" else {})
+            options.update(orbit_options(case, clip, start_seconds, orbit))
             result = replay_clip(clip, case.identity, preset=case.preset, snapshots_at=indices, **options)
             descriptor = get_visualizer_mode_descriptor(case.identity)
             backdrop = (wallpaper_backdrop(stage, wallpaper.name) if wallpaper is not None else VisualizerBackdrop(
@@ -619,6 +641,9 @@ def main(argv=None) -> int:
     parser.add_argument("--wallpaper", type=Path,
                         help="a picture behind the Visualizer, fitted as the product fits a wallpaper (default: the "
                              "showcases' plain dark grey)")
+    parser.add_argument("--orbit", type=float, nargs="?", const=0.0, metavar="DEGREES_PER_SECOND",
+                        help="let the camera circle from the first frame on, by the mode's own Auto Rotate (default "
+                             "speed: the mode's); only for modes that have one")
     args = parser.parse_args(argv)
     if args.wallpaper is not None and args.kind != "visualizer":
         parser.error("--wallpaper stands behind Visualizers only (--kind visualizer)")
@@ -636,8 +661,11 @@ def main(argv=None) -> int:
     if not cases:
         parser.error("selection matched no canonical media case")
     if args.list:
-        print(json.dumps([vars(case) for case in cases], indent=2))
+        print(json.dumps([{**vars(case), "orbits": orbits(case)} for case in cases], indent=2))
         return 0
+    if args.orbit is not None and not all(orbits(case) for case in cases):
+        parser.error("--orbit is for Visualizers whose camera can circle by itself: "
+                     + ", ".join(sorted({case.identity for case in catalogue() if orbits(case)})))
     if args.output_dir is None:
         parser.error("--output-dir is required for generation")
     if (not math.isfinite(args.start_seconds) or args.start_seconds < 0
@@ -709,6 +737,8 @@ def main(argv=None) -> int:
                            "endpoint_hold_ms": hold_ms}
                 if args.wallpaper is not None:
                     options["wallpaper_sha256"] = hashlib.sha256(args.wallpaper.read_bytes()).hexdigest()
+                if args.orbit is not None:
+                    options["orbit"] = args.orbit
             digest = fingerprint(case, current_source, options, clip_hash)
             entry = manifest["entries"].get(case.key, {})
             target = output / case.filename
@@ -733,7 +763,7 @@ def main(argv=None) -> int:
                 else:
                     frames = capture_frames(case, Path(temporary) / "frames", size=capture_size, fps=args.fps,
                                             duration_ms=duration_ms, clip=clip, start_seconds=args.start_seconds,
-                                            wallpaper=args.wallpaper)
+                                            wallpaper=args.wallpaper, orbit=args.orbit)
                     metadata = encode_webp(frames, encoded, duration_ms=duration_ms, max_bytes=max_bytes,
                                            width=width, fps=args.fps, hold_ms=hold_ms)
                     metadata["wallpaper"] = args.wallpaper.name if args.wallpaper is not None else None

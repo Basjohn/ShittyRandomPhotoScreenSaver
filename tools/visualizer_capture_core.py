@@ -43,15 +43,18 @@ class CaptureCancelled(CaptureError):
 
 
 def repo_python() -> Path:
-    """Always run against this checkout's existing venv. Never install packages."""
-    candidates = (
-        ROOT / ".venv" / "Scripts" / "python.exe",
-        ROOT / ".venv" / "bin" / "python",
-        ROOT / ".venv-linux" / "bin" / "python",              # Linux's own venv (scripts/linux/setup.sh)
-    )
-    for candidate in candidates:
-        if candidate.is_file():
-            return candidate
+    """Always run against this checkout's existing venv (a linked worktree's: the main checkout's). Never install
+    packages."""
+    from tools.worktree_prepare import is_linked_worktree, main_checkout
+
+    for home in (ROOT, *([main_checkout(ROOT)] if is_linked_worktree(ROOT) else [])):
+        for candidate in (
+            home / ".venv" / "Scripts" / "python.exe",
+            home / ".venv" / "bin" / "python",
+            home / ".venv-linux" / "bin" / "python",              # Linux's own venv (scripts/linux/setup.sh)
+        ):
+            if candidate.is_file():
+                return candidate
     raise CaptureError("SRPSS repository .venv Python is missing. Use the repository's normal environment setup.")
 
 
@@ -84,7 +87,7 @@ def list_visualizer_cases() -> list[dict]:
             raise ValueError("catalogue is not a list")
         cases = [
             {"identity": case["identity"], "variant": case["variant"],
-             "label": case["label"], "preset": case["preset"]}
+             "label": case["label"], "preset": case["preset"], "orbits": bool(case.get("orbits"))}
             for case in data if case.get("kind") == "visualizer"
         ]
         if not cases or any(not _VALID_ID.fullmatch(c["identity"]) or
@@ -125,6 +128,7 @@ class CaptureOptions:
     destination: Path = DEFAULT_OUTPUT
     accept_reduced_fps: bool = False
     wallpaper: Path | None = DEFAULT_WALLPAPER        # None: the release showcases' plain dark grey
+    orbit: float | None = None      # degrees a second the camera circles at; 0 the mode's own speed; None: it stands
 
     def validate(self) -> None:
         if not _VALID_ID.fullmatch(self.identity) or not _VALID_ID.fullmatch(self.variant):
@@ -291,6 +295,8 @@ def capture_webp(options: CaptureOptions, *, notify: Callable[[str], None] | Non
         ]
         if options.wallpaper is not None:
             command += ["--wallpaper", str(options.wallpaper.resolve())]
+        if options.orbit is not None:
+            command += [f"--orbit={options.orbit:g}"]
         notify(f"Rendering {options.identity} / {options.variant} from {options.recording.name}")
         notify("Scratch workspace and release manifests are temporary; only the final WebP is published.")
         try:
