@@ -454,9 +454,10 @@ class MainWindow(QMainWindow):
             QPushButton { background: #303c54; color: #eaf0fb; border: 1px solid #647592;
                 border-radius: 6px; padding: 7px 10px; }
             QPushButton:hover { background: #40516f; }
+            QPushButton:checked { background: #365b82; border: 1px solid #8ab5e5; }
             QPushButton:disabled { background: #252b36; color: #727d8f; }
             #primary { background: #365b82; border: 1px solid #8ab5e5; font-weight: 700; }
-            QSpinBox, QComboBox, QListWidget, QPlainTextEdit { background: #202836; color: #f0f4fa;
+            QComboBox, QListWidget, QPlainTextEdit { background: #202836; color: #f0f4fa;
                 border: 1px solid #4a5770; border-radius: 5px; padding: 5px; }
             QListWidget::item { padding: 6px; }
             QListWidget::item:selected { background: #486184; }

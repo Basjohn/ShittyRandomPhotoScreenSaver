@@ -9,14 +9,15 @@ import numpy as np
 import pytest
 
 from tools import showcase_closeups, showcase_core, showcase_match, visualizer_capture_core
+from tools.showcase_subjects import Box, Subjects
 
 
 def _colours(rgb):
     return showcase_match.colours_of(np.full((8, 8, 3), rgb, dtype=np.uint8))
 
 
-def _preset(mode, variant, rgb=(200, 60, 40)):
-    return SimpleNamespace(mode=mode, variant=variant, label=variant.title(), colours=_colours(rgb), picture=None)
+def _preset(mode, variant, rgb=(200, 60, 40), scene=False):
+    return SimpleNamespace(mode=mode, variant=variant, label=variant.title(), colours=_colours(rgb), picture=None, scene=scene)
 
 
 def _library(*walls):
@@ -47,10 +48,33 @@ def test_each_stands_on_a_wallpaper_of_its_own_colour_and_none_twice():
     assert set(chosen[:2]) == {"red.png", "rust.png"} and chosen[2] == "teal.png"
 
 
+def test_nobody_stands_behind_the_mode(tmp_path):
+    walls = {}
+    for name, rgb in (("singer.png", (190, 50, 40)), ("unseen.png", (188, 52, 40)), ("edge.png", (170, 80, 40)), ("sea.png", (20, 150, 160))):
+        (tmp_path / name).write_bytes(name.encode())
+        walls[name] = (str(tmp_path / name), rgb)
+    library, subjects = _library(*walls.values()), Subjects(tmp_path / "subjects.json")
+    subjects.put(walls["singer.png"][0], [Box("figure", 0.4, 0.2, 0.6, 1.0)])
+    subjects.put(walls["edge.png"][0], [Box("figure", 0.0, 0.4, 0.15, 1.0)])
+    subjects.put(walls["sea.png"][0], [])
+    presets = [_preset("sphere", "ember"), _preset("sphere", "coal")]
+    chosen = showcase_closeups.matching_wallpapers(library, presets, subjects)
+    assert [path.name for path in chosen] == ["edge.png", "sea.png"]
+
+
+def test_a_whole_scene_needs_no_wallpaper_behind_it():
+    library = _library(("teal.png", (20, 150, 160)), ("red.png", (190, 50, 40)))
+    presets = [_preset("ribbon", "lake", scene=True), _preset("sphere", "coal"), _preset("rain", "street", scene=True)]
+    assert showcase_closeups.behind_each(library, presets, "matching") == [None, Path("red.png"), None]
+    assert showcase_closeups.behind_each(library, presets[:1], "matching") == [None]
+
+
 def test_one_that_fails_is_told_and_the_others_are_made(captured, tmp_path):
     told = []
     presets = [_preset("bubble", "one"), _preset("bubble", "broken"), _preset("bubble", "two")]
-    made, failed = showcase_closeups.make(presets, [None] * 3, tmp_path / "out", recording=tmp_path / "m.jsonl", notify=told.append)
+    made, failed = showcase_closeups.make(presets, [None] * 3, tmp_path / "out", recording=tmp_path / "m.jsonl", seconds=31.0,
+                                          notify=told.append)
+    assert {options.start_seconds for options in captured} == {31.0}
     assert [path.stem for path in made] == ["bubble_one", "bubble_two"]
     assert len(failed) == 1 and "no frames" in failed[0] and any("no frames" in line for line in told)
     assert sum(line.startswith("<img ") for line in told) == 2

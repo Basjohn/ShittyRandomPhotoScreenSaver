@@ -1,20 +1,26 @@
-"""One small picture of every Visualizer preset, for the showcase's choosing page and its colour matching.
+"""Pictures of the Visualizer presets at a moment of a recording, for the showcase's choosing page and its colour matching.
 
 A preset's settings do not say how it looks (a scene, a material or a gradient decides), so its colours are measured on a
-picture of it: one frame of recorded music through ``tools/release_media.py``'s own offscreen capture. A picture is made
-once and kept under ``.artifacts/scratch/showcase_cache/previews`` until the preset file changes; wiping that folder only
-costs the time to draw it again.
+picture of it: one frame of recorded music through ``tools/release_media.py``'s own offscreen capture, ``SECONDS`` into
+``DEFAULT_RECORDING``. "Try another moment" on the page draws the seconds round a slide's own the same way (``moments``).
+A picture is made once and kept under ``.artifacts/scratch/showcase_cache/previews`` until the preset file changes; wiping
+that folder only costs the time to draw it again.
 
-``PY tools/showcase_previews.py [--clip RECORDING] [--start SECONDS] [--only MODE ...]`` draws what is missing.
+``PY tools/showcase_previews.py [--only MODE ...]`` draws what is missing;
+``PY tools/showcase_previews.py --moments MODE/PRESET [--recording NAME] [--seconds N]`` draws one preset's moments.
 """
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
+import re
 import sys
 import time
+from dataclasses import replace
+from functools import lru_cache
 from pathlib import Path
+from typing import NamedTuple, Sequence
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -23,16 +29,72 @@ if str(ROOT) not in sys.path:
 from tools import artifact_paths  # noqa: E402
 
 SIZE = (640, 360)
-#: Late enough that a scene has filled and a history is primed.
-START_S = 14.0
-INDEX = "previews.json"
+#: The moment every slide starts with: late enough that a scene has filled and a history is primed.
+SECONDS = 20.0
+DEFAULT_RECORDING = "anything_mixed2"
+#: The music of a moment begins at least this long before it, on a mark every ``MARK_S`` seconds of the recording.
+RUN_IN_S, MARK_S = 14.0, 10.0
+#: The moments offered round a slide's own.
+STEPS = (-3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0)
+
+
+def music_start(seconds: float) -> float:
+    """Where in its recording the music of that moment begins, for a slide and for the pictures of its moments alike:
+    a ribbon has travelled since the music began, so another beginning shows its light in another place."""
+    return max(0.0, (seconds - RUN_IN_S) // MARK_S * MARK_S)
 
 
 def cache_folder() -> Path:
     return artifact_paths.scratch_root("showcase_cache") / "previews"
 
 
-def preset_digest(preset_file: str | Path) -> str:
+# -- recordings --------------------------------------------------------------------------------------------------------
+
+def recordings() -> dict[str, Path]:
+    """The operator's recordings by name (``release_media.load_recording`` accepts exactly these)."""
+    from tools.visualizer_replay.record import OUTPUT
+
+    return {path.stem: path.resolve() for path in sorted(OUTPUT.glob("*.jsonl"))
+            if not re.search(r"_(noevents|v\d+)$", path.stem)}
+
+
+def recording_path(name: str = "") -> Path:
+    """The recording called ``name``, the default one for ""; a ``ValueError`` names those there are."""
+    found = recordings()
+    if not found:
+        raise ValueError("no recording under logs/visualizer_recordings (in a worktree: python tools/worktree_prepare.py)")
+    if name and name not in found:
+        raise ValueError(f"no recording {name}; there are {', '.join(found)}")
+    return found[name or (DEFAULT_RECORDING if DEFAULT_RECORDING in found else next(iter(found)))]
+
+
+@lru_cache(maxsize=64)
+def recording_seconds(path: Path) -> float:
+    """How long a recording plays, from its first and last line."""
+    with Path(path).open("rb") as stream:
+        first = json.loads(stream.readline())["timestamp_us"]
+        stream.seek(0, 2)
+        size, reach = stream.tell(), 1 << 18
+        while True:
+            stream.seek(max(0, size - reach))
+            lines = [line for line in stream.read().splitlines() if line.strip()]
+            if len(lines) > 1 or reach >= size:
+                return (json.loads(lines[-1])["timestamp_us"] - first) / 1e6
+            reach *= 4
+
+
+def moments_round(seconds: float, length: float) -> list[float]:
+    """``seconds`` and the moments round it that the recording has; near an end the row moves inwards."""
+    low, high = 1.0, max(1.0, length - 1.5)
+    middle = min(max(seconds, low - STEPS[0]), max(low, high - STEPS[-1]))
+    found = {round(min(max(middle + step, low), high), 1) for step in STEPS} | {round(min(max(seconds, low), high), 1)}
+    return sorted(found)
+
+
+# -- pictures ----------------------------------------------------------------------------------------------------------
+
+@lru_cache(maxsize=1024)
+def _digest(preset_file: str, _stamp: int) -> str:
     return hashlib.sha256(Path(preset_file).read_bytes()).hexdigest()[:16]
 
 
@@ -43,32 +105,85 @@ def visualizer_cases() -> list:
     return [case for case in release_media.catalogue() if case.kind == "visualizer"]
 
 
-def preview_path(case) -> Path:
-    return cache_folder() / f"{case.identity}__{case.variant}__{preset_digest(case.preset_file)}.png"
+class World(NamedTuple):
+    """What a saved card shows of a mode: its extent, how many quarters it turns the mode by, and how wide it stands on
+    the display. A picture is drawn at that size and then made small: a glow is so many pixels wide in any card."""
+
+    width: float
+    height: float
+    turns: int
+    drawn: int
+
+    def __str__(self) -> str:
+        return f"{self.width:.0f}x{self.height:.0f}@{self.turns}-{self.drawn}"
+
+    @classmethod
+    def parse(cls, text: str) -> World:
+        width, height, turns, drawn = re.split("[x@-]", text)
+        return cls(float(width), float(height), int(turns), int(drawn))
+
+    def size(self) -> tuple[int, int]:
+        """The card on the display, in whole even pixels."""
+        return round(self.drawn / 2) * 2, round(self.drawn * self.height / self.width / 2) * 2
+
+
+def picture_size(size: tuple[int, int]) -> tuple[int, int]:
+    """That shape with about as many pixels as ``SIZE``."""
+    small = min(1.0, (SIZE[0] * SIZE[1] / (size[0] * size[1])) ** 0.5)
+    return max(1, round(size[0] * small)), max(1, round(size[1] * small))
+
+
+def picture_path(case, recording: str = "", seconds: float = SECONDS, world: World | None = None) -> Path:
+    """Where the picture of ``case`` at that moment is or will be; a card of another extent shows another picture."""
+    digest = _digest(str(case.preset_file), Path(case.preset_file).stat().st_mtime_ns)
+    return cache_folder() / (f"{case.identity}__{case.variant}__{digest}__{recording or DEFAULT_RECORDING}"
+                             f"__{seconds:.1f}{'' if world is None else f'__{world}'}.png")
 
 
 def missing(cases) -> list:
-    return [case for case in cases if not preview_path(case).is_file()]
+    return [case for case in cases if not picture_path(case).is_file()]
 
 
-def draw(cases, *, clip_path: Path, start_s: float = START_S, notify=print) -> list[str]:
-    """Draw each case's picture; returns what could not be drawn (the page then shows that preset without one)."""
+def _captured(case, folder: Path, clip_path: Path, seconds: Sequence[float], world: World | None) -> None:
+    """Draw ``case`` at every one of ``seconds``: those a whole number of seconds apart, with one beginning, in one capture."""
     from PIL import Image
 
     from tools import release_media
 
-    clip = release_media.load_recording(clip_path, start_seconds=start_s, duration_seconds=2.5)
-    folder = cache_folder()
-    folder.mkdir(parents=True, exist_ok=True)
+    left = sorted(seconds)
+    while left:
+        begin = music_start(left[0])
+        run = [second for second in left
+               if abs((second - left[0]) - round(second - left[0])) < 1e-6 and music_start(second) == begin]
+        left = [second for second in left if second not in run]
+        count = max(2, round(run[-1] - run[0]) + 1)
+        clip = release_media.load_recording(clip_path, start_seconds=run[0], duration_seconds=count - 0.9)
+        first = clip.frames[0].timestamp_us + begin * 1e6
+        clip = replace(clip, frames=tuple(frame for frame in clip.frames if frame.timestamp_us >= first))
+        size = SIZE if world is None else world.size()
+        frames = release_media.capture_frames(
+            case, folder / f"{run[0]:.1f}", size=size, fps=1, duration_ms=count * 1000, clip=clip,
+            start_seconds=run[0] - begin,
+            world=None if world is None else (world.height * size[0] / size[1], world.height),
+            quarter_turns=0 if world is None else world.turns)
+        for second in run:
+            with Image.open(frames[round(second - run[0])]) as image:
+                small = image.convert("RGB") if world is None else image.convert("RGB").resize(
+                    picture_size(size), Image.Resampling.LANCZOS)
+                small.save(picture_path(case, clip_path.stem, second, world))
+
+
+def draw(cases, *, recording: str = "", seconds: Sequence[float] = (SECONDS,), world: World | None = None,
+         notify=print) -> list[str]:
+    """Draw each case at those moments; returns what could not be drawn (the page then shows that preset without one)."""
+    clip_path = recording_path(recording)
+    cache_folder().mkdir(parents=True, exist_ok=True)
     failed = []
     with artifact_paths.scratch("showcase_previews") as work:
         for number, case in enumerate(cases, 1):
             began = time.monotonic()
             try:
-                frames = release_media.capture_frames(case, work / f"{number:03d}", size=SIZE, fps=1, duration_ms=2000,
-                                                      clip=clip, start_seconds=start_s)
-                with Image.open(frames[-1]) as image:
-                    image.convert("RGB").save(preview_path(case))
+                _captured(case, work / f"{number:03d}", clip_path, seconds, world)
             except Exception as exc:                          # one preset's failure never costs the others
                 failed.append(f"{case.key}: {exc!r}")
                 notify(f"FAILED {failed[-1]}")
@@ -77,22 +192,49 @@ def draw(cases, *, clip_path: Path, start_s: float = START_S, notify=print) -> l
     return failed
 
 
+def moments(case, recording: str, seconds: float, world: World | None = None) -> list[tuple[float, Path]]:
+    """The moments round ``seconds`` with where their pictures are or will be."""
+    path = recording_path(recording)
+    return [(second, picture_path(case, path.stem, second, world))
+            for second in moments_round(seconds, recording_seconds(path))]
+
+
+def fullness(picture: Path) -> float:
+    """How much light and colour stands in a picture: the liveliest moment of a row is the fullest."""
+    import numpy as np
+    from PIL import Image
+
+    with Image.open(picture) as image:
+        pixels = np.asarray(image.convert("RGB").resize((160, 90)), dtype=np.float64)
+    return float(pixels.std() + pixels.max(axis=2).mean() * 0.25)
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--clip", type=Path, help="a recording under logs/visualizer_recordings (default: the first)")
-    parser.add_argument("--start", type=float, default=START_S)
     parser.add_argument("--only", nargs="*", default=None, metavar="MODE")
+    parser.add_argument("--moments", metavar="MODE/PRESET")
+    parser.add_argument("--recording", default="", help="a recording's name (default: the showcase's own)")
+    parser.add_argument("--seconds", type=float, default=SECONDS)
+    parser.add_argument("--world", type=World.parse, metavar="WxH@TURNS-DRAWN", help="moments: the card they are drawn for")
     args = parser.parse_args(argv)
-    from tools.visualizer_replay.record import OUTPUT
-
-    clip = args.clip or next(iter(sorted(OUTPUT.glob("*.jsonl"))), None)
-    if clip is None:
-        print(f"no recording under {OUTPUT}: python tools/worktree_prepare.py brings them into a worktree")
+    try:
+        if args.moments:
+            case = next((case for case in visualizer_cases() if f"{case.identity}/{case.variant}" == args.moments), None)
+            if case is None:
+                raise ValueError(f"no preset {args.moments}")
+            row = moments(case, args.recording, args.seconds, args.world)
+            todo = [second for second, path in row if not path.is_file()]
+            failed = draw([case], recording=args.recording, seconds=todo, world=args.world) if todo else []
+        else:
+            cases = [case for case in visualizer_cases() if args.only is None or case.identity in args.only]
+            todo = missing(cases)
+            failed = draw(todo)
+    except ValueError as exc:
+        print(f"REFUSED: {exc}", file=sys.stderr)
         return 2
-    cases = [case for case in visualizer_cases() if args.only is None or case.identity in args.only]
-    todo = missing(cases)
-    failed = draw(todo, clip_path=clip.resolve(), start_s=args.start)
-    print(json.dumps({"presets": len(cases), "drawn": len(todo) - len(failed), "failed": failed}, indent=1))
+    for name in failed:
+        print(f"could not be drawn: {name}")
+    print(f"pictures drawn: {len(todo) - len(failed)} of {len(todo)}")
     return 3 if failed else 0
 
 

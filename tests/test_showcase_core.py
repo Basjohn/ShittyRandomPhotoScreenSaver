@@ -1,8 +1,11 @@
 """What a showcase proposes and refuses (``tools/showcase_core.py``, ``tools/showcase_match.py``): no saver, no GUI."""
 from __future__ import annotations
 
+import io
 import json
-from dataclasses import replace
+import time
+import weakref
+from dataclasses import dataclass, replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -12,6 +15,8 @@ from PIL import Image
 
 from tools import showcase_core as core
 from tools import showcase_match as match
+from tools import showcase_previews, showcase_session
+from tools.showcase_subjects import Box, Subjects, verdict
 
 ORANGE, BLUE, TEAL = (230, 120, 40), (40, 90, 220), (30, 170, 160)
 
@@ -58,6 +63,22 @@ def test_a_figure_cut_off_at_the_top_has_less_room():
     assert match.room(match.subject_map(_figure(0.43, 0.25)), none) > match.room(match.subject_map(_figure(0.43, 0.0)), none)
 
 
+def test_a_picture_with_black_bars_of_its_own_does_not_fill_a_display(tmp_path):
+    night = np.clip(np.linspace(-20.0, 200.0, 270)[:, None, None] * np.ones((270, 480, 3)), 0, 255).astype(np.uint8)
+    boxed = night.copy()
+    boxed[-12:] = 0
+    for name, picture in (("night", night), ("boxed", boxed)):
+        Image.fromarray(picture).resize((2560, 1440)).save(tmp_path / f"{name}.png")
+    read = {name: match.read_wallpaper(tmp_path / f"{name}.png") for name in ("night", "boxed")}
+    assert read["night"].shape_ok and not read["boxed"].shape_ok
+    store = match.FactsStore(tmp_path / "facts.json")
+    for facts in read.values():
+        store.keep(facts)
+    store.save()
+    again = match.FactsStore(tmp_path / "facts.json")
+    assert again.known(tmp_path / "night.png").shape_ok and not again.known(tmp_path / "boxed.png").shape_ok
+
+
 def test_the_operators_starred_themes_decide_how_light_a_card_may_be():
     assert match.taste_cost(0.9, [0.28, 0.31]) > match.taste_cost(0.3, [0.28, 0.31]) == 0.0
     assert match.taste_cost(0.9, []) == 0.0
@@ -74,9 +95,10 @@ def _layout(x: float) -> dict:
 
 
 @pytest.fixture
-def library(monkeypatch):
+def library(monkeypatch, tmp_path):
     from core.settings import visualizer_mode_registry
 
+    monkeypatch.setattr(core.showcase_subjects, "store_path", lambda: tmp_path / "subjects.json")
     monkeypatch.setattr(visualizer_mode_registry, "get_visualizer_layout_profile", lambda _mode: "card")
     walls = [_facts(f"{name}.png", _figure(left, 0.2, tint=tint)) for name, left, tint in (
         ("orange", 0.2, ORANGE), ("blue", 0.2, BLUE), ("teal", 0.2, TEAL), ("orange2", 0.2, ORANGE))]
@@ -110,9 +132,269 @@ def test_where_every_colour_is_alike_no_part_comes_twice_all_the_same(library):
         assert len({getattr(slide, part) for slide in slides}) == 3
 
 
+def test_the_clock_stands_where_the_layouts_display_shows_it(library, monkeypatch):
+    """Each display can show another face than the clock's own setting says, and each face has a place of its own."""
+    from core.settings import capability_activation
+
+    monkeypatch.setattr(capability_activation, "is_widget_family_effective", lambda _widgets, _family: True)
+    layout = library.slots["1"]
+    layout["custom_layout"]["displays"]["screen"]["clock"] = {
+        "analog": {"rect": {"x": 0.8, "y": 0.0, "width": 0.1, "height": 0.2}},
+        "digital": {"rect": {"x": 0.1, "y": 0.5, "width": 0.1, "height": 0.1}}}
+    for overrides, left in (({}, 0.8), ({"screen": "digital"}, 0.1), ({"another": "digital"}, 0.8)):
+        layout["widgets"]["clock"] = {"enabled": True, "display_mode": "analog", "display_mode_overrides": overrides}
+        rects = dict(core.arrange(library, "1", "bubble", mirror=False, have=set()).rects)
+        assert rects["clock"][0] == left
+
+
 def test_an_arrangement_is_mirrored_away_from_the_figure(library):
     on_the_figure, beside_it = core.propose(library, ["1", "2"], have=set(), history=[])
     assert on_the_figure.mirror and not beside_it.mirror
+
+
+def _seen(tmp_path, **boxes) -> Subjects:
+    """Boxes for wallpapers that are really there."""
+    subjects = Subjects(tmp_path / "subjects.json")
+    for name, rows in boxes.items():
+        (tmp_path / f"{name}.png").write_bytes(name.encode())
+        subjects.put(tmp_path / f"{name}.png", rows)
+    return subjects
+
+
+def test_no_card_lands_on_a_marked_face_and_a_wallpaper_that_leaves_no_room_is_not_taken(library, tmp_path):
+    wide_face, right_face = Box("face", 0.1, 0.2, 0.9, 0.6), Box("face", 0.6, 0.2, 0.7, 0.4)
+    subjects = _seen(tmp_path, full=[wide_face], beside=[right_face], other=[right_face])
+    library.wallpapers = {path: _facts(path, _figure(0.2, 0.2, tint=ORANGE))
+                          for path in (str(tmp_path / f"{name}.png") for name in ("full", "beside", "other"))}
+    judge = core.Judge(library, set(), subjects)
+    slides = core.propose(library, ["1", "2"], have=set(), history=[], judge=judge)
+    assert not any(judge.refused(slide) for slide in slides)
+    assert {Path(slide.wallpaper).stem for slide in slides} == {"beside", "other"}
+    assert [slide.mirror for slide in slides] == [False, True]      # layout 2 stands on the right: over the face
+    others = core.alternatives(judge, slides[0], "wallpaper", taken=slides)
+    assert "full" not in {Path(slide.wallpaper).stem for slide in others}
+
+
+CARD, CLOCK = ("card", (0.0, 0.0, 0.3, 0.5)), ("clock", (0.5, 0.0, 0.2, 0.3))
+
+
+@pytest.mark.parametrize("boxes, wrong", [
+    ([Box("face", 0.4, 0.6, 0.6, 0.9)], ""),
+    ([Box("face", 0.2, 0.4, 0.4, 0.6)], "face"),                    # half under the card
+    ([Box("face", 0.6, 0.1, 0.8, 0.4)], "face"),                    # under the clock
+    ([Box("figure", 0.6, 0.1, 0.8, 0.9)], "clock"),
+    ([Box("figure", 0.2, 0.4, 0.45, 0.9)], ""),                     # a corner of it under the card
+    ([Box("figure", 0.05, 0.1, 0.25, 0.7)], "too little"),
+    ([Box("figure", 0.02, 0.1, 0.05, 0.2)], ""),                    # a detail that is wholly hidden
+    ([], "")])
+def test_what_the_boxes_of_a_wallpaper_forbid(boxes, wrong):
+    shown, why = verdict(boxes, [CARD, CLOCK], {"clock"})
+    assert (wrong in why) if wrong else not why
+    assert (shown > 0) == (not wrong)
+
+
+def test_a_figure_may_not_look_out_on_both_sides_of_a_card():
+    figure = Box("figure", 0.4, 0.0, 0.6, 1.0)
+    assert not verdict([figure], [("card", (0.0, 0.7, 1.0, 0.3))], ())[1]
+    assert "pieces" in verdict([figure], [("card", (0.0, 0.5, 1.0, 0.2))], ())[1]
+
+
+def test_a_wallpaper_with_nobody_in_it_is_not_one_nobody_looked_at(tmp_path):
+    subjects = _seen(tmp_path, empty=[], somebody=[Box("face", 0.1, 0.1, 0.2, 0.2)])
+    subjects.save()
+    again = Subjects(tmp_path / "subjects.json")
+    (tmp_path / "new.png").write_bytes(b"new")
+    assert again.of(tmp_path / "empty.png") == ()
+    assert again.of(tmp_path / "somebody.png") == (Box("face", 0.1, 0.1, 0.2, 0.2),)
+    assert again.of(tmp_path / "new.png") is None and again.of(tmp_path / "gone.png") is None
+    moved = tmp_path / "elsewhere"
+    moved.mkdir()
+    (tmp_path / "somebody.png").rename(moved / "somebody.png")
+    assert again.of(moved / "somebody.png")
+
+
+def test_a_songs_cover_shows_whole_faces_or_none(library, tmp_path):
+    whole, spread = Box("face", 0.7, 0.3, 0.8, 0.5), [Box("face", 0.05, 0.3, 0.15, 0.5), Box("face", 0.8, 0.3, 0.9, 0.5)]
+    subjects = _seen(tmp_path, whole=[whole], spread=spread, cut=[Box("face", 0.4, 0.0, 0.6, 0.3)])
+    picture = np.full((900, 1600, 3), 60, np.uint8)
+    picture[270:450, 1120:1280] = 255                               # the face
+    library.wallpapers = {}
+    for name in ("spread", "cut", "whole"):
+        path = str(tmp_path / f"{name}.png")
+        Image.fromarray(picture).save(path)
+        subjects.put(path, subjects.of(path) or {"whole": [whole], "spread": spread}.get(name, [Box("face", 0.4, 0.0, 0.6, 0.3)]))
+        library.wallpapers[path] = _facts(path, _figure(0.4, 0.2, tint=ORANGE), size=(1600, 900))
+    slide = core.Slide("elsewhere.png", "t-orange", "bubble", "p", "1")
+    (cover,) = core.choose_covers(library, [slide], subjects)
+    assert Path(cover.path).stem == "whole"
+    square = np.asarray(Image.open(io.BytesIO(core.cover_picture(cover, subjects.of(cover.path)))).convert("L"))
+    bright = (square > 200).sum() / square.size
+    assert bright == pytest.approx(180 * 160 / 900 ** 2, rel=0.05)
+
+
+def test_bars_are_proposed_only_where_no_other_mode_has_the_colours(library):
+    orange = library.presets["bubble", "p"].colours
+    library.presets["spectrum", "p"] = replace(library.presets["spectrum", "p"], colours=orange)
+    library.presets["bubble", "p"] = replace(library.presets["bubble", "p"], scene=False)
+    library.wallpapers = {name: wall for name, wall in library.wallpapers.items() if name.startswith("orange")}
+    for seed in range(4):
+        assert core.propose(library, ["1"], have=set(), history=[], seed=seed)[0].mode != "spectrum"
+
+
+# -- the moment --------------------------------------------------------------------------------------------------------
+
+RATE = 1000
+
+
+@pytest.fixture
+def recording(monkeypatch):
+    """A minute of music whose every sample says which second it belongs to."""
+    from tools.visualizer_replay import live_audio
+
+    def recorded_pcm(_path, *, start=0.0, seconds=None):
+        end = 60.0 if seconds is None else min(60.0, start + seconds)
+        return np.arange(round((start - 0.05) * RATE), round(end * RATE), dtype=np.float32) / RATE, RATE
+
+    monkeypatch.setattr(live_audio, "recorded_pcm", recorded_pcm)
+
+
+@pytest.mark.parametrize("seconds", (3.0, 20.0, 41.5))
+def test_the_music_runs_in_before_the_chosen_second_and_is_at_it_when_the_picture_is_taken(recording, seconds):
+    samples, rate, lead = core.slide_music(Path("music.jsonl"), seconds)
+    assert samples[round(lead * rate)] == pytest.approx(seconds, abs=0.01)
+    run_in = showcase_previews.RUN_IN_S
+    assert run_in - 0.1 < lead < run_in + showcase_previews.MARK_S + 0.1 and len(samples) / rate > lead + 3
+    if seconds < run_in:                                            # the recording begins later than the run-in
+        assert not samples[:round((run_in - seconds) * rate) - 60].any()
+
+
+def test_a_moments_picture_and_its_slide_begin_the_music_at_the_same_place(recording, monkeypatch, tmp_path):
+    from PIL import Image
+
+    from tools import release_media
+
+    @dataclass
+    class Clip:
+        frames: tuple
+
+    drawn = []
+
+    def capture_frames(_case, folder, *, clip, start_seconds, duration_ms, **_kwargs):
+        folder.mkdir(parents=True)
+        paths = []
+        for second in range(duration_ms // 1000):
+            drawn.append((clip.frames[0].timestamp_us / 1e6, clip.frames[0].timestamp_us / 1e6 + start_seconds + second))
+            paths.append(folder / f"{second}.png")
+            Image.new("RGB", (8, 8)).save(paths[-1])
+        return paths
+
+    frames = tuple(SimpleNamespace(timestamp_us=tick * 100_000) for tick in range(601))
+    monkeypatch.setattr(release_media, "load_recording", lambda *_args, **_kwargs: Clip(frames))
+    monkeypatch.setattr(release_media, "capture_frames", capture_frames)
+    monkeypatch.setattr(showcase_previews, "cache_folder", lambda: tmp_path)
+    (tmp_path / "preset.json").write_text("{}")
+    case = SimpleNamespace(identity="bubble", variant="p", preset_file=tmp_path / "preset.json")
+    wanted = [31.0, 32.0, 33.0, 34.0, 35.5]
+    showcase_previews._captured(case, tmp_path / "work", Path("music.jsonl"), wanted, None)
+    begins = {second: begin for begin, second in reversed(drawn)}
+    for second in wanted:
+        samples, rate, lead = core.slide_music(Path("music.jsonl"), second)
+        assert showcase_previews.picture_path(case, "music", second).is_file()
+        assert samples[round((lead - (second - begins[second])) * rate)] == pytest.approx(begins[second], abs=0.01)
+        assert samples[0] == pytest.approx(begins[second], abs=0.1)
+
+
+def test_the_music_begins_with_the_first_sound_a_session_hears_and_the_session_is_let_go(monkeypatch, tmp_path):
+    from widgets.spotify_visualizer import engine_worker_link, runtime_controller
+
+    class Controller:
+        def publish_render_snapshot(self, logical, presentation, *, logical_revision):
+            return logical, presentation, logical_revision
+
+    def frame(captured):
+        logical = SimpleNamespace(source_timestamp=captured)
+        assert Controller().publish_render_snapshot(logical, "card", logical_revision=3) == (logical, "card", 3)
+
+    monkeypatch.setattr(runtime_controller, "VisualizerRuntimeController", Controller)
+
+    class Link:
+        def start(self, playing, *, on_failed=None):
+            return ("started", playing)
+
+        def set_playing(self, playing, *, on_reply=None):
+            return ("set", playing)
+
+    monkeypatch.setattr(engine_worker_link, "EngineWorkerLink", Link)
+    session = showcase_session.ShowcaseSession({"slides": []}, out=tmp_path, driver=None)
+    session._note_when_the_music_begins()
+    first = Link()
+    assert first.start(False, on_failed=None) == ("started", False) and session._asked is None
+    before = time.monotonic()
+    frame(before)
+    assert first.set_playing(True, on_reply=None) == ("set", True)
+    for silent in (None, 0.0, before):                              # a frame of the time before, or without a sound
+        frame(silent)
+        assert session._music_began is None
+    began = time.monotonic() + 0.4
+    frame(began)
+    first.set_playing(True)
+    frame(began + 1.0)
+    assert session._music_began == began
+    gone = weakref.ref(first)
+    del first
+    assert gone() is None                                           # the display it belonged to can be replaced
+    second = Link()
+    second.start(True)
+    assert session._player() is second and session._music_began is None      # its own first sound is still to come
+
+
+def test_a_moment_that_has_passed_is_waited_for_when_it_comes_round_again():
+    assert showcase_session.next_moment(114.0, 20.0, 100.0) == 114.0
+    assert showcase_session.next_moment(114.0, 20.0, 114.5) == 134.0
+    assert showcase_session.next_moment(114.0, 20.0, 155.0) == 174.0
+
+
+def test_the_moments_offered_stand_round_the_chosen_one_and_inside_the_recording():
+    middle = showcase_previews.moments_round(20.0, 120.0)
+    assert 20.0 in middle and len(middle) == len(showcase_previews.STEPS) and min(middle) < 20.0 < max(middle)
+    for seconds in (1.0, 119.0):
+        row = showcase_previews.moments_round(seconds, 120.0)
+        assert len(row) >= 6 and all(1.0 <= second <= 118.5 for second in row)
+
+
+def test_a_moments_picture_has_the_shape_of_the_slides_visualizer(library, tmp_path, monkeypatch):
+    monkeypatch.setattr(showcase_previews, "cache_folder", lambda: tmp_path)
+    (tmp_path / "preset.json").write_text("{}")
+    case = SimpleNamespace(identity="bubble", variant="p", preset_file=tmp_path / "preset.json")
+    usual = tmp_path / "usual.png"
+    library.presets["bubble", "p"] = replace(library.presets["bubble", "p"], case=case, picture=usual)
+    upright = core.Slide("w.png", "t-blue", "bubble", "p", "1", seconds=31.0)          # 0.45 wide and 0.9 high of a display
+    world = core.hero_world(library, upright)
+    assert world.width / world.height == pytest.approx(8 / 9, abs=0.01)
+    wide = core.hero_world(library, replace(upright, layout=core.WIDE))
+    assert wide.width / wide.height == pytest.approx(16 / 9) and wide.height == pytest.approx(world.height)
+    assert world.size()[1] == pytest.approx(0.9 * wide.size()[1], abs=2) and wide.size() == (2560, 1440)      # as they stand there
+    assert core.moment_picture(library, upright) == usual
+    showcase_previews.picture_path(case, "", 31.0).write_bytes(b"")                    # of that second, but a display's shape
+    assert core.moment_picture(library, upright) == usual
+    own = showcase_previews.picture_path(case, "", 31.0, world)
+    own.write_bytes(b"")
+    assert core.moment_picture(library, upright) == own
+    assert showcase_previews.World.parse(str(showcase_previews.World(783.0, 1320.0, 3, 573))) == (783.0, 1320.0, 3, 573)
+    for wanted in (world, showcase_previews.World(3420.0, 285.0, 0, 2502)):
+        for width, height in (wanted.size(), showcase_previews.picture_size(wanted.size())):
+            assert width / height == pytest.approx(wanted.width / wanted.height, rel=0.02)
+
+
+def test_another_proposal_brings_other_wallpapers_of_the_same_colours(library, monkeypatch):
+    orange = next(wall for name, wall in library.wallpapers.items() if name.startswith("orange"))
+    blue = {name: wall for name, wall in library.wallpapers.items() if name.startswith("blue")}
+    library.wallpapers = {f"orange{n}.png": replace(orange, path=f"orange{n}.png") for n in range(8)} | blue
+    monkeypatch.setattr(core.Judge, "room", lambda self, _layout, _mirror: -0.04 * np.arange(len(self.walls)))      # each a little worse
+    library.presets = {key: preset for key, preset in library.presets.items() if key[0] == "bubble"}
+    library.themes = {key: theme for key, theme in library.themes.items() if key != "t-blue"}
+    first = {core.propose(library, ["1"], have=set(), history=[], seed=seed)[0].wallpaper for seed in range(8)}
+    assert len(first) >= 4 and all(name.startswith("orange") for name in first)
 
 
 def test_the_last_shows_wallpapers_are_not_proposed_again(library):
@@ -125,8 +407,9 @@ def test_the_last_shows_wallpapers_are_not_proposed_again(library):
 def test_of_presets_in_the_same_colours_display_wide_takes_the_one_that_draws_a_whole_scene(library):
     alike = library.presets["spectrum", "p"].colours
     library.presets = {key: replace(preset, colours=alike) for key, preset in library.presets.items()}
-    slide = core.propose(library, [core.WIDE], have=set(), history=[])[0]
-    assert library.presets[slide.mode, slide.preset].scene
+    for seed in range(12):
+        slide = core.propose(library, [core.WIDE], have=set(), history=[], seed=seed)[0]
+        assert library.presets[slide.mode, slide.preset].scene
 
 
 def test_one_part_is_swapped_and_the_rest_stays_as_it_was(library):
@@ -150,13 +433,20 @@ def test_a_preset_that_was_only_renumbered_is_not_new():
 
 # -- what is refused ---------------------------------------------------------------------------------------------------
 
-def test_a_wallpaper_that_is_gone_is_named_before_a_run_is_spent(library, tmp_path):
+def test_what_a_slide_lacks_is_named_before_a_run_is_spent(library, tmp_path, monkeypatch):
     gone = tmp_path / "gone.jpg"
+    music = tmp_path / "music.jsonl"
+    music.write_text("".join(json.dumps({"timestamp_us": round(second * 1e6)}) + "\n" for second in range(61)))
+    monkeypatch.setattr(showcase_previews, "recordings", lambda: {showcase_previews.DEFAULT_RECORDING: music})
     slide = core.Slide(str(gone), "t-blue", "bubble", "p", "1")
     with pytest.raises(core.ShowcaseError, match="slide 1.*gone.jpg"):
         core.check_slides(library, [slide])
     Image.new("RGB", (8, 8)).save(gone)
     core.check_slides(library, [slide])
+    with pytest.raises(core.ShowcaseError, match="no recording lost"):
+        core.check_slides(library, [replace(slide, recording="lost")])
+    with pytest.raises(core.ShowcaseError, match="60 s long"):
+        core.check_slides(library, [slide, replace(slide, seconds=75.0)])
 
 
 @pytest.fixture

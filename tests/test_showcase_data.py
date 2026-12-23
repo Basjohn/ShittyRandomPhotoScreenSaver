@@ -140,6 +140,35 @@ def test_the_forgotten_games_card_draws_games_with_a_cover_that_anyone_may_see(a
     assert not state.rotations
 
 
+def test_every_slide_has_a_box_of_mail_and_followed_games_of_its_own(appdata, tmp_path):
+    from core.steam.assets import steam_app_artwork_url
+
+    steam = next((appdata / "SRPSS/steam/cache").glob("profile_*"))
+    story = {"title": "A patch is out", "published_at": NOW - 40 * DAY}
+    named, bare, unnamed = range(10, 16), 30, 40
+    games = {str(app): {"name": f"Game {app}"} for app in (*named, bare)}
+    for app in (*named, unnamed):
+        name = hashlib.sha256(steam_app_artwork_url(app, "wide").encode()).hexdigest()[:24]
+        _write(steam / f"assets/{name}.jpg", b"picture")
+    _write(steam / "games_followed_app_metadata.json", {"fetched_at": NOW, "payload": {"apps": games}})
+    _write(steam / showcase_data.FOLLOWED_NEWS, {"fetched_at": NOW, "payload": {"stories": [], "per_game_stories": {
+        str(app): [{**story, "appid": app, "published_at": NOW - (40 if app in named else 2) * DAY},      # these would come first
+                   {**story, "appid": app, "title": "OFFER", "published_at": NOW}]
+        for app in (*named, bare, unnamed)}}})
+    target, _report = _built(appdata, tmp_path)
+
+    dealt = showcase_data.followed_news(target, 3, NOW, fit=lambda title: title != "OFFER")
+
+    slides = [[row["appid"] for row in record["payload"]["stories"]] for _path, record in dealt]
+    assert sorted(app for slide in slides for app in slide) == list(named)
+    rows = [row for _path, record in dealt for row in record["payload"]["stories"]]
+    assert all(row["title"] != "OFFER" and 3600 < NOW - row["published_at"] < 10 * DAY for row in rows)
+    assert (target / "SRPSS" / dealt[0][0]).is_file()
+
+    boxes = [{mail["subject"] for mail in showcase_data.invented_mail(NOW, part)} for part in range(4)]
+    assert not any(one & other for number, one in enumerate(boxes) for other in boxes[number + 1:])
+
+
 @pytest.mark.parametrize("text, empty", [
     ("Loading Reddit...", True), ("Warming network baseline", True), ("Gmail not connected. Tap to authenticate.", True),
     ("Loading Bay 7 reopens", True),              # one frame more than needed costs nothing; a hole in a card does

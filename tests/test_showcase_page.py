@@ -8,17 +8,21 @@ import threading
 from dataclasses import replace
 
 import pytest
-from PySide6.QtCore import QTimer
-from PySide6.QtGui import QImage
+from PySide6.QtCore import QPoint, Qt, QTimer
+from PySide6.QtGui import QColor, QImage
 
 from tests._invisible_windows import keep_off_screen
 from tools import showcase_page
 from tools.showcase_core import Slide
+from tools.showcase_subjects import Box
 
 
 class Core:
     def __init__(self, _notify=None):
         self.proposed: list[tuple] = []
+        self.used: list[list[str]] = []
+        self.fetched = 0
+        self.marked: list[tuple] = []
 
     def propose(self, count, taken, refused):
         self.proposed.append((count, list(taken), list(refused)))
@@ -37,6 +41,35 @@ class Core:
 
     def usable(self, slide):
         return slide.wallpaper != "wall1.png"
+
+    def modes(self):
+        return [("bubble", "Bubble"), ("sphere", "Sphere")]
+
+    def recordings(self):
+        return ["usual", "other"]
+
+    def presets(self, slide, mode):
+        return [showcase_page.Drawn(replace(slide, mode=mode, preset=name), QImage(), name) for name in ("one", "two")]
+
+    def moments(self, slide):
+        return [showcase_page.Drawn(replace(slide, seconds=slide.seconds + step), QImage(), "") for step in (-1.0, 0.0, 1.0)]
+
+    def use(self, also):
+        self.used.append(list(also))
+
+    def left_out(self):
+        return {"feeds_news_world": "World News", "reddit:drama": "r/drama"}
+
+    def fetch(self):
+        self.fetched += 1
+
+    def subject(self, _slide):
+        picture = QImage(160, 90, QImage.Format.Format_RGB888)
+        picture.fill(QColor("#335577"))
+        return picture, [Box("figure", 0.1, 0.1, 0.3, 0.9)], []
+
+    def mark(self, slide, boxes):
+        self.marked.append((slide, list(boxes)))
 
 
 @pytest.fixture
@@ -129,6 +162,93 @@ def test_a_swapped_part_changes_that_slide_only_and_can_be_taken_back(opened, qt
     assert page.slides.slides() == before
 
 
+def test_a_preset_is_picked_from_its_visualizers_pictures(opened, qtbot):
+    page = opened()
+    before = page.slides.slides()
+    page.slides.setCurrentRow(1)
+    page.mode.setCurrentIndex(page.mode.findData("sphere"))
+    page.show_presets()
+    qtbot.waitUntil(lambda: page.others.count() == 2 and not page._busy(), timeout=10_000)
+
+    page._take(page.others.item(1))
+    qtbot.waitUntil(lambda: not page._busy(), timeout=10_000)
+    after = page.slides.slides()
+    assert after[1] == replace(before[1], mode="sphere", preset="two")
+    assert after[:1] + after[2:] == before[:1] + before[2:]
+
+
+def test_the_moment_belongs_to_its_slide_and_comes_back_with_it(opened, qtbot):
+    page = opened()
+    before = page.slides.slides()
+    page.slides.setCurrentRow(2)
+    page.recording.setCurrentIndex(1)
+    page.recording.activated.emit(1)
+    opened.settled(page)
+    page.seconds.setValue(31.5)
+    opened.settled(page)
+    page.show_moments()
+    qtbot.waitUntil(lambda: page.others.count() == 3 and not page._busy(), timeout=10_000)
+    page._take(page.others.item(2))
+    opened.settled(page)
+
+    wanted = replace(before[2], recording="other", seconds=32.5)
+    assert page.slides.slides()[2] == wanted and page.seconds.value() == 32.5
+    assert [slide for slide in page.slides.slides() if slide != wanted] == before[:2] + before[3:]
+    again = opened()
+    assert wanted in again.slides.slides()
+    again.slides.setCurrentRow(again.slides.slides().index(wanted))
+    assert (again.recording.currentText(), again.seconds.value()) == ("other", 32.5)
+    again.slides.setCurrentRow(0)
+    assert (again.recording.currentText(), again.seconds.value()) == ("usual", before[0].seconds)
+
+
+def test_a_left_out_source_is_used_once_it_is_ticked_and_stays_ticked(opened, tmp_path):
+    page = opened()
+    assert "--also" not in page.command(tmp_path / "shots.json")
+    page._extras["feeds_news_world"].setChecked(True)
+    opened.settled(page)
+    assert opened.cores[0].used[-1] == ["feeds_news_world"]
+    assert page.command(tmp_path / "shots.json")[-2:] == ["--also", "feeds_news_world"]
+
+    again = opened()
+    assert again._extras["feeds_news_world"].isChecked() and not again._extras["reddit:drama"].isChecked()
+    assert opened.cores[1].used == [["feeds_news_world"]]
+
+
+def test_headlines_are_fetched_only_when_the_button_is_pressed(opened):
+    page = opened()
+    page.propose()
+    opened.settled(page)
+    assert opened.cores[0].fetched == 0
+    page.fetch_btn.click()
+    opened.settled(page)
+    assert opened.cores[0].fetched == 1
+
+
+def test_a_box_drawn_with_the_mouse_is_kept_for_that_wallpaper(opened, qtbot):
+    page = opened()
+    page.slides.setCurrentRow(1)
+    page.mark_subject()
+    qtbot.waitUntil(lambda: page.stage.currentIndex() == 1, timeout=10_000)
+    canvas, area = page.editor.canvas, page.editor.canvas.area()
+
+    def spot(x, y):
+        return QPoint(round(area.x() + x * area.width()), round(area.y() + y * area.height()))
+
+    qtbot.mouseClick(canvas, Qt.MouseButton.LeftButton, pos=spot(0.2, 0.5))      # the box that was there: picked, taken away
+    page.editor.remove_btn.click()
+    qtbot.mousePress(canvas, Qt.MouseButton.LeftButton, pos=spot(0.6, 0.2))
+    qtbot.mouseMove(canvas, pos=spot(0.7, 0.3))
+    qtbot.mouseRelease(canvas, Qt.MouseButton.LeftButton, pos=spot(0.8, 0.5))
+    page.editor.done_btn.click()
+    opened.settled(page)
+
+    ((slide, (box,)),) = opened.cores[0].marked
+    assert slide == page.slides.slides()[1] and page.stage.currentIndex() == 0
+    assert box.kind == "face"
+    assert (box.left, box.top, box.right, box.bottom) == pytest.approx((0.6, 0.2, 0.8, 0.5), abs=0.01)
+
+
 def test_a_refused_wallpaper_leaves_and_is_not_asked_for_again(opened):
     page = opened()
     page.slides.setCurrentRow(0)
@@ -179,11 +299,15 @@ class New:
 
 
 def test_every_new_preset_is_made_but_those_that_are_unticked(qtbot, monkeypatch):
-    page = showcase_page.CloseUpsPage(find=New)
+    page = showcase_page.CloseUpsPage(find=New, recordings=lambda: ["b", "a"])
     keep_off_screen(page)
     qtbot.addWidget(page)
     page.show()
     qtbot.waitUntil(lambda: page.presets.count() == 3 and not page._busy(), timeout=10_000)
     page.presets.toggle(page.presets.item(1))
+    page.recording.setCurrentIndex(1)
+    page.seconds.setValue(33.0)
     command = page.command()
     assert command[command.index("--only") + 1:] == ["bubble/one", "sphere/three"]
+    assert command[command.index("--recording") + 1] == page.recording.currentText()
+    assert command[command.index("--seconds") + 1] == "33"

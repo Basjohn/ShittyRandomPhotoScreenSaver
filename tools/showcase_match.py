@@ -206,12 +206,24 @@ class WallpaperFacts:
     size: tuple[int, int]
     colours: Colours
     subject: np.ndarray
+    barred: bool = False
 
     @property
     def shape_ok(self) -> bool:
-        """Fills a 16:9 display without losing much, and not blown up from less than 1440p."""
+        """Fills a 16:9 display without losing much and without black bars, and not blown up from less than 1440p."""
         width, height = self.size
-        return 1.6 <= width / height <= 1.95 and width >= 2560 and height >= 1300
+        return 1.6 <= width / height <= 1.95 and width >= 2560 and height >= 1300 and not self.barred
+
+
+def barred(shown: np.ndarray) -> bool:
+    """Whether the picture has black bars of its own at an edge: black lines that end at once, not a dark sky."""
+    light = shown.astype(np.float64).max(axis=2)
+    for lines in (light, light[::-1], light.T, light.T[::-1]):
+        black = (lines < 14.0).mean(axis=1) > 0.985
+        width = int(np.argmin(black))
+        if width and lines[width + 1:width + 4].mean() - lines[:width].mean() > 14.0:
+            return True
+    return False
 
 
 def _shown(image, size=(480, 270)):
@@ -233,13 +245,13 @@ def read_wallpaper(path: str | Path) -> WallpaperFacts:
     with Image.open(path) as image:
         size = image.size
         shown = _shown(image)
-    return WallpaperFacts(str(path), size, colours_of(shown[::2, ::2]), subject_map(shown))
+    return WallpaperFacts(str(path), size, colours_of(shown[::2, ::2]), subject_map(shown), barred(shown))
 
 
 class FactsStore:
     """Facts by file and its size and time, in one JSON file: 560 wallpapers are read once, not at every start."""
 
-    VERSION = 1
+    VERSION = 2
 
     def __init__(self, path: Path) -> None:
         self.path = Path(path)
@@ -262,12 +274,12 @@ class FactsStore:
             return None
         subject = np.array(row["subject"], dtype=np.float64).reshape(MAP_SIZE[1], MAP_SIZE[0])
         return WallpaperFacts(str(path), tuple(row["size"]), Colours.from_json(row["colours"]),
-                              subject / max(subject.sum(), 1e-9))
+                              subject / max(subject.sum(), 1e-9), bool(row["barred"]))
 
     def keep(self, facts: WallpaperFacts) -> None:
         peak = float(facts.subject.max()) or 1.0
         self._rows[self._stamp(Path(facts.path))] = {
-            "size": list(facts.size), "colours": facts.colours.as_json(),
+            "size": list(facts.size), "colours": facts.colours.as_json(), "barred": facts.barred,
             "subject": np.round(facts.subject.reshape(-1) / peak * 255).astype(int).tolist()}
 
     def save(self) -> None:

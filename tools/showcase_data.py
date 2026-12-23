@@ -17,6 +17,8 @@ The source is only read. In the copies:
   card shows only its first few. "Last played" dates of Steam games stay as they are;
 - the card about forgotten games draws only games whose cover is on disk and that are not marked adults only;
 - mail is made up (``tools/showcase_authored.json``): nobody's mail is opened, not even to be replaced.
+
+Which of it stands on which slide is ``tools/showcase_text.py``'s part.
 """
 from __future__ import annotations
 
@@ -54,10 +56,17 @@ _KEY_IN_TEXT = re.compile(
     r"|[?&](?:key|access_token|api_key)=[^&\"\s]{8}", re.IGNORECASE)
 _FETCH_KEYS = ("fetched_at", "last_checked_at", "last_success_at", "_cached_at")
 #: A feed's oldest shown story is at most this old after the move; its own spacing is kept below it.
+DAY_S = 86_400.0
 FEED_SPAN_S = 9 * 3600.0
 REDDIT_SPAN_S = 14 * 3600.0
 #: Steam's content descriptors for adults-only and frequent nudity: not for a public picture.
 ADULTS_ONLY = {3, 4}
+#: How old a box's mails are, and how many of the newest are unread.
+MAIL_AGES_MIN = (6, 23, 48, 95, 160, 230, 340, 505, 720, 1010)
+MAIL_UNREAD = 6
+FOLLOWED_NEWS = "games_you_follow_news.json"
+#: The app shows at most this many stories of followed games.
+MOST_FOLLOWED = 8
 
 
 class ShowcaseDataError(RuntimeError):
@@ -161,19 +170,57 @@ def fresh_steam(record: dict, now: float) -> dict:
     return record
 
 
-def invented_mail(now: float) -> list[dict]:
-    """The authored mail as the app's mail cache holds it."""
+def invented_mail(now: float, part: int = 0) -> list[dict]:
+    """A box of authored mail as the app's mail cache holds it; another ``part`` is another box."""
+    authored = json.loads(AUTHORED.read_text(encoding="utf-8"))["mail"]
     rows = []
-    for index, mail in enumerate(json.loads(AUTHORED.read_text(encoding="utf-8"))["mail"]):
-        stamp = datetime.fromtimestamp(now - 60.0 * float(mail["minutes"]), tz=timezone.utc)
+    for index, minutes in enumerate(MAIL_AGES_MIN):
+        mail = authored[(part * len(MAIL_AGES_MIN) + index) % len(authored)]
+        unread = index < MAIL_UNREAD
+        stamp = datetime.fromtimestamp(now - 60.0 * minutes, tz=timezone.utc)
         rows.append({"id": f"showcase-{index}", "thread_id": f"showcase-{index}", "sender": mail["sender"],
                      "subject": mail["subject"], "date_iso": stamp.isoformat(),
-                     "labels": ["INBOX"] + (["UNREAD"] if mail.get("unread", True) else []),
-                     "is_unread": bool(mail.get("unread", True)), "provider": "imap",
+                     "labels": ["INBOX"] + (["UNREAD"] if unread else []), "is_unread": unread, "provider": "imap",
                      "account_email": "showcase@example.invalid", "imap_uid": str(1000 - index),
                      "rfc822_message_id": f"<showcase-{index}@example.invalid>", "gmail_thread_id": "",
                      "gmail_message_id": "", "open_url": ""})
     return rows
+
+
+def followed_news(data_root: Path, parts: int, now: float, fit=lambda _title: True) -> list[tuple[str, dict]]:
+    """The news of followed games dealt to ``parts`` slides, other games on each: (path under the shared folder, record).
+
+    Only games whose name and picture are in the copy, and only the newest ``fit`` story of each. Empty without any."""
+    from core.steam.assets import find_cached_steam_app_artwork
+
+    shared = Path(data_root) / SHARED
+    for folder in sorted((shared / "steam/cache").glob("profile_*")):
+        try:
+            record = json.loads((folder / FOLLOWED_NEWS).read_text(encoding="utf-8"))
+            games = json.loads((folder / "games_followed_app_metadata.json").read_text(encoding="utf-8"))["payload"]["apps"]
+            groups = record["payload"]["per_game_stories"]
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        stories = []
+        for appid, rows in groups.items():
+            fitting = [row for row in rows or () if fit(row.get("title"))]
+            if fitting and (games.get(appid) or {}).get("name") and any(
+                    find_cached_steam_app_artwork(cache_dir=folder / "assets", appid=int(appid), artwork_shape=shape)
+                    for shape in ("wide", "portrait")):
+                stories.append(max(fitting, key=lambda row: row["published_at"]))
+        stories.sort(key=lambda row: -row["published_at"])
+        share = max(2, min(MOST_FOLLOWED, len(stories) // max(1, parts)))
+        if len(stories) < 2:
+            continue
+        dealt = []
+        for part in range(parts):
+            own = [stories[(part * share + number) % len(stories)] for number in range(min(share, len(stories)))]
+            own = [{**row, "published_at": int(now - age)} for row, age in zip(
+                own, spaced_ages((now - row["published_at"] for row in own), 2.5 * 3600, 9 * DAY_S))]
+            dealt.append(((folder / FOLLOWED_NEWS).relative_to(shared).as_posix(),
+                          {**record, "payload": {**record["payload"], "stories": own}}))
+        return dealt
+    return []
 
 
 def songs() -> list[dict]:
@@ -302,31 +349,3 @@ def steam_identity(data_root: Path) -> str | None:
             if derive_profile_cache_key(candidate) == folder.name:
                 return candidate
     return None
-
-
-def sources_with_data(data_root: Path, widgets: Mapping[str, Any]) -> set[str]:
-    """The feed, Reddit and mail cards of ``widgets`` the copy has entries for."""
-    from core.feeds.cache import feed_cache_path
-    from core.feeds.config import CustomFeedConfig
-    from core.feeds.news import NEWS_WIDGET_IDS, NewsFeedConfig
-
-    feeds = Path(data_root) / SHARED / "cache/feeds"
-    found = {"gmail"}
-    for widget_id in NEWS_WIDGET_IDS:
-        config = NewsFeedConfig.from_mapping(widget_id, widgets.get(widget_id) or {})
-        if any(feed_cache_path(feeds, provider.source_spec().cache_key).is_file() for provider in config.providers):
-            found.add(widget_id)
-    for widget_id in (name for name in widgets if str(name).startswith("feeds_custom_")):
-        try:
-            spec = CustomFeedConfig.from_mapping(widget_id, widgets[widget_id]).source_spec
-            spec = spec() if callable(spec) else spec
-        except (ValueError, KeyError, AttributeError):
-            continue
-        if spec is not None and feed_cache_path(feeds, spec.cache_key).is_file():
-            found.add(widget_id)
-    reddit = {path.stem.split("__", 1)[-1].removesuffix("_posts").casefold()
-              for path in (Path(data_root) / SHARED / "cache/reddit").glob("*_posts.json")}
-    for widget_id in ("reddit", "reddit2"):
-        if str((widgets.get(widget_id) or {}).get("subreddit", "")).casefold() in reddit:
-            found.add(widget_id)
-    return found

@@ -1,12 +1,15 @@
 """Border Studio's Showcase page: proposed slides to keep, swap and order, and one button for the finished WebP.
 
 The page proposes more slides than a show needs (``tools/showcase_core.py``), each drawn from its parts in a moment. A
-click on a slide's tick keeps it or leaves it out, dragging orders them, and the row below offers other wallpapers,
-themes, presets or arrangements for the chosen one. ``Make the show`` starts one process (``showcase_core.py make
---webp``): the real saver on a private desktop, nothing on any display, no sound, no network, nothing uploaded.
+click on a slide's tick keeps it or leaves it out and dragging orders them. The panel beside them changes the chosen one:
+its Visualizer and preset (picked from their pictures), its recording and how many seconds in the picture is taken, with
+"Try another moment" for the seconds round it; other wallpapers, themes, presets or arrangements; and boxes round the
+wallpaper's subject (``tools/showcase_subject_editor.py``), which no card may cover. ``Make the show`` starts one process
+(``showcase_core.py make --webp``): the real saver on a private desktop, nothing on any display, no sound, no network,
+nothing uploaded. Only "Fetch fresh headlines" goes to the network, once, when it is pressed.
 
-The slides, their order and the wallpapers one never wants to see again are kept in ``page.json`` beside the shows
-(``.artifacts/evidence/media/showcase/``); a new proposal avoids what the last shows used.
+The slides, their order, the ticked extra sources and the wallpapers one never wants to see again are kept in
+``page.json`` beside the shows (``.artifacts/evidence/media/showcase/``); a new proposal avoids what the last shows used.
 
 ``CloseUpsPage`` is the other half of a release: every Visualizer preset that is new since the last one, each ticked, made
 by ``showcase_closeups.py``.
@@ -21,30 +24,31 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Any, Callable, Sequence
+from typing import Any, Callable, Iterable, NamedTuple, Sequence
 
-from PySide6.QtCore import QModelIndex, QRect, QSize, Qt, QThread, Signal
+from PySide6.QtCore import QModelIndex, QRect, QSignalBlocker, QSize, Qt, QThread, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QGuiApplication, QImage, QPainter, QPen, QPixmap
-from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QListWidget,
-                               QListWidgetItem, QPlainTextEdit, QProgressBar, QPushButton, QSpinBox, QStyle,
-                               QStyledItemDelegate, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QGridLayout, QGroupBox,
+                               QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit, QProgressBar,
+                               QPushButton, QSpinBox, QStackedWidget, QStyle, QStyledItemDelegate, QVBoxLayout, QWidget)
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools import artifact_paths, showcase_core  # noqa: E402
+from tools import artifact_paths, showcase_core, showcase_match, showcase_previews  # noqa: E402
+from tools.showcase_subject_editor import SubjectEditor  # noqa: E402
 
 SLIDE = Qt.ItemDataRole.UserRole
 CAPTION = Qt.ItemDataRole.UserRole + 1
 PICTURE = Qt.ItemDataRole.UserRole + 2
 KEPT = Qt.ItemDataRole.UserRole + 3
 TILE = QSize(320, 180)
-SMALL_TILE = QSize(240, 135)
+SMALL_TILE = QSize(208, 117)
 CAPTION_HEIGHT = 40
 #: Proposed for every slide a show needs.
 SPARE = 1.6
-PART_BUTTONS = (("wallpaper", "Other wallpaper"), ("theme", "Other theme"), ("preset", "Other preset"),
+PART_BUTTONS = (("preset", "Other preset"), ("wallpaper", "Other wallpaper"), ("theme", "Other theme"),
                 ("layout", "Other arrangement"))
 
 
@@ -63,18 +67,57 @@ def _run(command: list[str], notify: Callable[[str], None]) -> int:
     return process.returncode
 
 
+class Drawn(NamedTuple):
+    """An answer that brings its own picture."""
+
+    slide: Any
+    picture: QImage
+    caption: str
+
+
+def _qimage(image) -> QImage:
+    return QImage(image.tobytes(), image.width, image.height, image.width * 3, QImage.Format.Format_RGB888).copy()
+
+
 class Showcase:
     """What the page asks of the core, off the GUI thread; one library and one judge for as long as the page lives."""
 
     def __init__(self, notify: Callable[[str], None]) -> None:
+        self._notify = notify
         self.library = showcase_core.Library(notify=notify)
-        self.have = showcase_core.available_cards(self.library)
         undrawn = [preset.label for preset in self.library.presets.values() if preset.picture is None]
         if undrawn:
             notify(f"{len(undrawn)} presets have no picture yet: drawn once, a few seconds each")
-            _run([sys.executable, str(ROOT / "tools" / "showcase_previews.py")], notify)
+            self._draw()
             self.library = showcase_core.Library(notify=notify)
-        self.judge = showcase_core.Judge(self.library, self.have)
+        self.judge = None
+        self.use(())
+
+    def _draw(self, *arguments: str) -> None:
+        _run([sys.executable, str(ROOT / "tools" / "showcase_previews.py"), *arguments], self._notify)
+
+    # -- the text on the cards -----------------------------------------------------------------------------------------
+
+    def use(self, also: Iterable[str]) -> None:
+        """Count the headlines again, with these left-out sources ticked."""
+        self.also = set(also)
+        self.stock = showcase_core.available_stock(self.library, self.also)
+        self.have = self.stock.cards()
+        if self.judge is None:
+            self.judge = showcase_core.Judge(self.library, self.have)
+        elif self.judge.have != self.have:
+            self.judge.have = self.have
+            self.judge.redraw()
+
+    def left_out(self) -> dict[str, str]:
+        return dict(self.stock.left_out)
+
+    def fetch(self) -> None:
+        _run([sys.executable, str(ROOT / "tools" / "showcase_headlines.py"), "--also", *sorted(self.also)], self._notify)
+        self.use(self.also)
+        self._notify(f"{sum(len(pool.rows) for pool in self.stock.pools)} headlines are fit for a public picture.")
+
+    # -- slides --------------------------------------------------------------------------------------------------------
 
     def propose(self, count: int, taken: Sequence[showcase_core.Slide], refused: Sequence[str]) -> list:
         seed = random.randrange(1 << 30)
@@ -87,15 +130,60 @@ class Showcase:
     def alternatives(self, slide, part: str, taken: Sequence[showcase_core.Slide]) -> list:
         return showcase_core.alternatives(self.judge, slide, part, taken=taken)
 
+    def modes(self) -> list[tuple[str, str]]:
+        """The Visualizers: (id, name)."""
+        return [(mode, mode.replace("_", " ").title()) for mode in dict.fromkeys(mode for mode, _ in self.library.presets)]
+
+    def presets(self, slide, mode: str) -> Iterable[Drawn]:
+        """``slide`` with every preset of ``mode``, each with the preset's own picture."""
+        for preset in self.library.presets.values():
+            if preset.mode == mode:
+                yield Drawn(dataclasses.replace(slide, mode=mode, preset=preset.variant),
+                            QImage(str(preset.picture)) if preset.picture else QImage(),
+                            f"{preset.label}\n{showcase_previews.SECONDS:g} s in")
+
+    def recordings(self) -> list[str]:
+        """Every recording's name, the one a slide starts with first."""
+        found = list(showcase_previews.recordings())
+        return sorted(found, key=lambda name: name != showcase_previews.DEFAULT_RECORDING)
+
+    @staticmethod
+    def _own_moment(slide) -> bool:
+        return bool(slide.recording) or slide.seconds != showcase_previews.SECONDS
+
+    def _moments(self, slide) -> list[tuple[float, Path]]:
+        """The seconds round the slide's with their pictures, drawn for the slide's own card where one lacks."""
+        world = showcase_core.hero_world(self.library, slide)
+        row = showcase_previews.moments(self.library.presets[slide.mode, slide.preset].case, slide.recording, slide.seconds,
+                                        world)
+        if not all(path.is_file() for _second, path in row):
+            self._notify(f"drawing the seconds round {slide.seconds:g} of {slide.recording or 'the usual recording'} ...")
+            self._draw("--moments", f"{slide.mode}/{slide.preset}", "--recording", slide.recording, "--seconds",
+                       f"{slide.seconds:g}", "--world", str(world))
+        return row
+
+    def moments(self, slide) -> Iterable[Drawn]:
+        """The seconds round the slide's own; the fullest picture is marked, choosing stays with the operator."""
+        row = self._moments(slide)
+        there = [(second, path) for second, path in row if path.is_file()]
+        fullest = max(there, key=lambda entry: showcase_previews.fullness(entry[1]), default=(None, None))[0]
+        for second, path in there:
+            yield Drawn(dataclasses.replace(slide, seconds=second), QImage(str(path)),
+                        f"{second:g} s in{' (now)' if abs(second - slide.seconds) < 0.05 else ''}\n"
+                        f"{'the liveliest of them' if second == fullest else ''}")
+
     def picture(self, slide) -> QImage:
-        image = showcase_core.thumbnail(self.library, slide, self.have)
-        return QImage(image.tobytes(), image.width, image.height, image.width * 3, QImage.Format.Format_RGB888).copy()
+        if self._own_moment(slide):
+            self._moments(slide)
+        return _qimage(showcase_core.thumbnail(self.library, slide, self.have))
 
     def caption(self, slide) -> str:
         theme, preset = self.library.themes.get(slide.theme), self.library.presets.get((slide.mode, slide.preset))
         place = "display-wide" if slide.wide else f"layout {slide.layout}{', mirrored' if slide.mirror else ''}"
+        own = f" · {slide.seconds:g} s in" if self._own_moment(slide) else ""
+        covered = " · a card is on the subject" if self.judge.refused(slide) else ""
         return (f"{slide.mode.replace('_', ' ').title()}: {preset.label if preset else slide.preset}\n"
-                f"{theme.name if theme else slide.theme} · {place}")
+                f"{theme.name if theme else slide.theme} · {place}{own}{covered}")
 
     def usable(self, slide) -> bool:
         """Whether a remembered slide can still be made."""
@@ -104,6 +192,24 @@ class Showcase:
         except showcase_core.ShowcaseError:
             return False
         return True
+
+    # -- the wallpaper's subject ---------------------------------------------------------------------------------------
+
+    def subject(self, slide) -> tuple[QImage, list, list]:
+        """The slide's wallpaper as a display shows it, its boxes, and the cards that stand over it."""
+        import numpy as np
+        from PIL import Image
+
+        with Image.open(slide.wallpaper) as image:
+            picture = _qimage(Image.fromarray(np.asarray(showcase_match._shown(image, (1280, 720)))))
+        cards = [] if slide.wide else [rect for _card, rect in showcase_core.arrange(
+            self.library, slide.layout, slide.mode, mirror=slide.mirror, have=self.have).rects]
+        return picture, list(self.judge.subjects.of(slide.wallpaper) or ()), cards
+
+    def mark(self, slide, boxes: Sequence) -> None:
+        self.judge.subjects.put(slide.wallpaper, boxes)
+        self.judge.subjects.save()
+        self.judge.redraw()
 
 
 class _Work(QThread):
@@ -124,10 +230,12 @@ class _Work(QThread):
             if self._showcase is None:
                 self._showcase = self._make(self.said.emit)
                 self.opened.emit(self._showcase)
-            for slide in self._ask(self._showcase):
+            for answer in self._ask(self._showcase) or ():
                 if self.isInterruptionRequested():
                     return
-                self.drawn.emit(self._number, slide, self._showcase.picture(slide), self._showcase.caption(slide))
+                if not isinstance(answer, Drawn):
+                    answer = Drawn(answer, self._showcase.picture(answer), self._showcase.caption(answer))
+                self.drawn.emit(self._number, *answer)
         except Exception as exc:                           # told on the page; the page stays usable
             self.failed.emit(str(exc) or repr(exc))
 
@@ -196,7 +304,7 @@ class _Maker(QGroupBox):
         rows.addLayout(line)
         self.log = QPlainTextEdit()
         self.log.setReadOnly(True)
-        self.log.setMaximumHeight(120)
+        self.log.setMaximumHeight(84)
         rows.addWidget(self.log)
 
     def running(self) -> bool:
@@ -277,7 +385,9 @@ class _Tile(QStyledItemDelegate):
         picture = index.data(PICTURE)
         if isinstance(picture, QPixmap):
             painter.setOpacity(1.0 if kept else 0.35)
-            painter.drawPixmap(face, picture)
+            shown = picture.size().scaled(face.size(), Qt.AspectRatioMode.KeepAspectRatio)
+            painter.drawPixmap(QStyle.alignedRect(Qt.LayoutDirection.LeftToRight, Qt.AlignmentFlag.AlignCenter, shown, face),
+                               picture)
             painter.setOpacity(1.0)
         if self._ticks:
             box = self.tick(option.rect)
@@ -313,7 +423,7 @@ class _Tiles(QListWidget):
         self._ticks = ticks
         self.setItemDelegate(self._tile)
         self.setFlow(QListWidget.Flow.LeftToRight)
-        self.setWrapping(ticks)
+        self.setWrapping(True)
         self.setResizeMode(QListWidget.ResizeMode.Adjust)
         self.setHorizontalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
         self.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
@@ -333,7 +443,7 @@ class _Tiles(QListWidget):
     def fill(item: QListWidgetItem, slide, picture: QImage, caption: str) -> None:
         item.setData(SLIDE, slide)
         item.setData(CAPTION, caption)
-        item.setData(PICTURE, QPixmap.fromImage(picture))
+        item.setData(PICTURE, QPixmap.fromImage(picture) if not picture.isNull() else None)
         _Tiles.explain(item)
 
     @staticmethod
@@ -382,6 +492,8 @@ class _Tiles(QListWidget):
 class ShowcasePage(QWidget):
     """See the module; ``make`` builds what the page asks (a stand-in in tests), ``memory`` is where it remembers."""
 
+    said = Signal(str)
+
     def __init__(self, *, make: Callable[[Callable[[str], None]], Any] = Showcase, memory: Path | None = None) -> None:
         super().__init__()
         self._make = make
@@ -390,9 +502,12 @@ class ShowcasePage(QWidget):
         self._work: _Work | None = None
         self._number = 0
         self._target: Callable[[Any, QImage, str], None] | None = None
+        self._afterwards: Callable[[], None] | None = None
         self._awaited: dict[Any, bool] = {}               # slides of last time that are not back (yet)
         self._stored = self._read_memory()
         self.refused: list[str] = list(self._stored.get("refused", ()))
+        self._extras: dict[str, QCheckBox] = {}
+        self._whole = True
         self._build()
 
     # -- the page ------------------------------------------------------------------------------------------------------
@@ -400,10 +515,31 @@ class ShowcasePage(QWidget):
     def _build(self) -> None:
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 8, 0, 0)
-        outer.setSpacing(10)
+        outer.setSpacing(8)
+        upper = QHBoxLayout()
+        upper.setSpacing(10)
+        upper.addWidget(self._slides_box(), 1)
+        upper.addWidget(self._chosen_box())
+        outer.addLayout(upper, 1)
 
-        slides = QGroupBox("1  ·  SLIDES")
-        rows = QVBoxLayout(slides)
+        self.name = QLineEdit(str(self._stored.get("name", "release")))
+        self.name.setMaximumWidth(200)
+        self.hold = QSpinBox()
+        self.hold.setRange(1000, 10000)
+        self.hold.setSingleStep(250)
+        self.hold.setSuffix(" ms")
+        self.hold.setValue(int(self._stored.get("hold_ms", 3000)))
+        self.maker = _Maker("3  ·  THE SHOW", "Make the show", QLabel("Name"), self.name, QLabel("Hold each slide"), self.hold)
+        self.maker.make_btn.clicked.connect(self.make_show)
+        self.maker.settled.connect(self._settle)
+        self.said.connect(self.maker.say)
+        self.maker.layout().insertLayout(0, self._text_row())
+        outer.addWidget(self.maker)
+        self._settle()
+
+    def _slides_box(self) -> QGroupBox:
+        box = QGroupBox("1  ·  SLIDES")
+        rows = QVBoxLayout(box)
         head = QHBoxLayout()
         head.addWidget(QLabel("Slides in the show"))
         self.count = QSpinBox()
@@ -423,49 +559,90 @@ class ShowcasePage(QWidget):
         self.slides = _Tiles(TILE, ticks=True)
         self.slides.currentItemChanged.connect(lambda *_items: self._chosen())
         self.slides.changed.connect(self._remember)
-        rows.addWidget(self.slides, 1)
         hint = QLabel("Click a number to leave a slide out · Drag to order (Alt+←/→ moves too) · Drawn from their parts; "
                       "the show itself is the real saver")
         hint.setObjectName("muted")
-        rows.addWidget(hint)
-        outer.addWidget(slides, 5)
+        listed = QWidget()
+        column = QVBoxLayout(listed)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.addWidget(self.slides, 1)
+        column.addWidget(hint)
+        self.editor = SubjectEditor()
+        self.editor.done.connect(self._marked)
+        self.editor.left.connect(self._leave_editor)
+        self.stage = QStackedWidget()
+        self.stage.addWidget(listed)
+        self.stage.addWidget(self.editor)
+        rows.addWidget(self.stage, 1)
+        return box
 
-        swap = QGroupBox("2  ·  CHANGE THE CHOSEN SLIDE")
-        rows = QVBoxLayout(swap)
-        buttons = QHBoxLayout()
+    def _chosen_box(self) -> QGroupBox:
+        box = QGroupBox("2  ·  THE CHOSEN SLIDE")
+        box.setFixedWidth(2 * (SMALL_TILE.width() + 14) + 80)    # two tiles beside each other, and the scroll bar
+        rows = QVBoxLayout(box)
+        form = QFormLayout()
+        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+        line = QHBoxLayout()
+        self.mode = QComboBox()
+        self.mode.setToolTip("Which Visualizer the slide shows; its presets appear below, each with its picture")
+        self.mode.activated.connect(lambda _row: self.show_presets())
+        self.presets_btn = QPushButton("Its presets")
+        self.presets_btn.setToolTip("Every preset of this Visualizer with its picture")
+        self.presets_btn.clicked.connect(self.show_presets)
+        line.addWidget(self.mode, 1)
+        line.addWidget(self.presets_btn)
+        form.addRow("Visualizer", line)
+        self.recording = _recording_box()
+        self.recording.activated.connect(lambda _row: self._moment_changed())
+        form.addRow("Recording", self.recording)
+        line = QHBoxLayout()
+        self.seconds = _seconds_box()
+        self.seconds.valueChanged.connect(lambda _value: self._moment_changed())
+        self.moment_btn = QPushButton("Try another moment")
+        self.moment_btn.setToolTip("Small pictures of the seconds round this one; a click takes one")
+        self.moment_btn.clicked.connect(self.show_moments)
+        line.addWidget(self.seconds)
+        line.addWidget(self.moment_btn, 1)
+        form.addRow("Seconds in", line)
+        rows.addLayout(form)
+        grid = QGridLayout()                                  # twelve narrow columns: rows of two and of three buttons
         self.part_btns: dict[str, QPushButton] = {}
-        for part, label in PART_BUTTONS:
+        for number, (part, label) in enumerate(PART_BUTTONS):
             button = self.part_btns[part] = QPushButton(label)
             button.clicked.connect(lambda _checked=False, part=part: self.show_alternatives(part))
-            buttons.addWidget(button)
+            grid.addWidget(button, number // 2, number % 2 * 6, 1, 6)
         self.mirror_btn = QPushButton("Mirror")
         self.mirror_btn.setToolTip("The same arrangement with left and right exchanged")
         self.mirror_btn.clicked.connect(self.mirror)
-        self.never_btn = QPushButton("Never this wallpaper")
+        self.mark_btn = QPushButton("Mark the subject")
+        self.mark_btn.setToolTip("Draw boxes round faces and figures of the wallpaper: no card covers them again")
+        self.mark_btn.clicked.connect(self.mark_subject)
+        self.never_btn = QPushButton("Never this one")
         self.never_btn.setToolTip("Takes the slide out; its wallpaper is not proposed again")
         self.never_btn.clicked.connect(self.never_again)
-        buttons.addWidget(self.mirror_btn)
-        buttons.addWidget(self.never_btn)
-        buttons.addStretch(1)
-        rows.addLayout(buttons)
+        for column, button in enumerate((self.mirror_btn, self.mark_btn, self.never_btn)):
+            grid.addWidget(button, 2, column * 4, 1, 4)
+        rows.addLayout(grid)
+        self.offer = QLabel("")
+        self.offer.setObjectName("muted")
+        rows.addWidget(self.offer)
         self.others = _Tiles(SMALL_TILE, ticks=False)
-        self.others.setFixedHeight(SMALL_TILE.height() + CAPTION_HEIGHT + 34)
         self.others.itemClicked.connect(self._take)
-        rows.addWidget(self.others)
-        outer.addWidget(swap)
+        rows.addWidget(self.others, 1)
+        return box
 
-        self.name = QLineEdit(str(self._stored.get("name", "release")))
-        self.name.setMaximumWidth(220)
-        self.hold = QSpinBox()
-        self.hold.setRange(1000, 10000)
-        self.hold.setSingleStep(250)
-        self.hold.setSuffix(" ms")
-        self.hold.setValue(int(self._stored.get("hold_ms", 3000)))
-        self.maker = _Maker("3  ·  THE SHOW", "Make the show", QLabel("Name"), self.name, QLabel("Hold each slide"), self.hold)
-        self.maker.make_btn.clicked.connect(self.make_show)
-        self.maker.settled.connect(self._settle)
-        outer.addWidget(self.maker)
-        self._settle()
+    def _text_row(self) -> QHBoxLayout:
+        """What the cards may say: the sources left out of a public picture, each with a tick, and the one fetch."""
+        self.extras_row = QHBoxLayout()
+        self.fetch_btn = QPushButton("Fetch fresh headlines")
+        self.fetch_btn.setToolTip("Reads the gaming, tech and anime feeds chosen in the app once, into this tool's own folder")
+        self.fetch_btn.clicked.connect(self.fetch)
+        self.extras_label = QLabel("Cards show gaming, tech and anime news")
+        self.extras_label.setObjectName("muted")
+        self.extras_row.addWidget(self.fetch_btn)
+        self.extras_row.addWidget(self.extras_label)
+        self.extras_row.addStretch(1)
+        return self.extras_row
 
     def showEvent(self, event) -> None:
         super().showEvent(event)
@@ -475,55 +652,78 @@ class ShowcasePage(QWidget):
     def _busy(self) -> bool:
         return self.maker.running() or self._work is not None and self._work.isRunning()
 
+    def _slide(self):
+        item = self.slides.currentItem()
+        return None if item is None else item.data(SLIDE)
+
     def _settle(self) -> None:
         """What can be pressed now, and how many slides the show has."""
         asking = self._work is not None and self._work.isRunning()
-        free, item = not self._busy(), self.slides.currentItem()
+        free, slide = not self._busy() and self.stage.currentIndex() == 0, self._slide()
         kept = len(self.slides.slides(kept_only=True))
         for button in (self.propose_btn, self.more_btn):
             button.setEnabled(free)
-        for button in (*self.part_btns.values(), self.never_btn):
-            button.setEnabled(free and item is not None)
-        self.mirror_btn.setEnabled(free and item is not None and not item.data(SLIDE).wide)
+        for widget in (*self.part_btns.values(), self.never_btn, self.mark_btn, self.mode, self.presets_btn, self.recording,
+                       self.seconds, self.moment_btn):
+            widget.setEnabled(free and slide is not None)
+        self.mirror_btn.setEnabled(free and slide is not None and not slide.wide)
+        for widget in (self.fetch_btn, *self._extras.values()):
+            widget.setEnabled(free and self._showcase is not None)
         self.maker.settle(ready=free and 2 <= kept <= self.count.maximum(), working=asking)
         self.state.setText(f"{kept} of {self.slides.count()} are in the show" if self.slides.count() else "")
 
     # -- questions to the core -----------------------------------------------------------------------------------------
 
-    def _ask(self, question: Callable[[Any], Sequence], receive: Callable[[Any, QImage, str], None]) -> None:
+    def _ask(self, question: Callable[[Any], Iterable | None], receive: Callable[[Any, QImage, str], None] | None = None,
+             afterwards: Callable[[], None] | None = None) -> None:
         if self._busy():
             return
         self._number += 1
-        self._target = receive
-        self._work = _Work(self._number, self._showcase, self._make, question)
-        self._work.said.connect(self.maker.say)
+        self._target, self._afterwards = receive, afterwards
+        self._work = _Work(self._number, self._showcase, lambda _said: self._make(self.said.emit), question)
         self._work.opened.connect(self._opened)
         self._work.drawn.connect(self._drawn)
         self._work.failed.connect(self.maker.say)
-        self._work.finished.connect(self._settle)
+        self._work.finished.connect(self._answered)
         self._work.start()
         self._settle()
 
     def _opened(self, showcase) -> None:
         self._showcase = showcase
+        with QSignalBlocker(self.mode), QSignalBlocker(self.recording):
+            for mode, label in showcase.modes():
+                self.mode.addItem(label, mode)
+            self.recording.addItems(showcase.recordings())
+        self._show_extras()
+        self._chosen()
 
     def _drawn(self, number: int, slide, picture: QImage, caption: str) -> None:
         if number == self._number and self._target is not None:
             self._target(slide, picture, caption)
 
+    def _answered(self) -> None:
+        self._settle()
+        done, self._afterwards = self._afterwards, None
+        if done is not None:
+            done()
+
     def _bring_back(self) -> None:
         """The slides of last time, as they were left; the first time a fresh proposal."""
-        rows = self._stored.get("slides", ())
+        rows, also = self._stored.get("slides", ()), list(self._stored.get("also", ()))
         if not rows:
             self.propose()
             return
         self._awaited = {showcase_core.Slide.from_json(row): bool(row.get("kept", True)) for row in rows}
         awaited = dict(self._awaited)
 
+        def ask(showcase):
+            showcase.use(also)
+            return [slide for slide in awaited if showcase.usable(slide)]
+
         def receive(slide, picture, caption):
             self.slides.add(slide, picture, caption, self._awaited.pop(slide))
 
-        self._ask(lambda showcase: [slide for slide in awaited if showcase.usable(slide)], receive)
+        self._ask(ask, receive)
 
     def propose(self, *, more: int = 0) -> None:
         if self._busy():
@@ -533,7 +733,7 @@ class ShowcasePage(QWidget):
         wanted = self.count.value()
         if not more:
             self.slides.clear()
-            self.others.clear()
+            self._offer("")
             self._awaited.clear()
 
         def receive(slide, picture, caption):
@@ -543,13 +743,44 @@ class ShowcasePage(QWidget):
         refused = list(self.refused)
         self._ask(lambda showcase: showcase.propose(count, taken, refused), receive)
 
+    # -- the chosen slide ----------------------------------------------------------------------------------------------
+
+    def _offer(self, what: str, *, whole: bool = True) -> None:
+        """Clear the row for ``what``; ``whole``: its pictures are whole slides, not the Visualizer alone."""
+        self._whole = whole
+        self.others.clear()
+        self.offer.setText(what)
+
     def show_alternatives(self, part: str) -> None:
-        item = self.slides.currentItem()
+        slide = self._slide()
+        if slide is None or self._busy():
+            return
+        taken = self.slides.slides()
+        self._offer(f"{dict(PART_BUTTONS)[part]}: the best matches first · click one to take it")
+        self._ask(lambda showcase: showcase.alternatives(slide, part, taken), self.others.add)
+
+    def show_presets(self) -> None:
+        slide, mode = self._slide(), self.mode.currentData()
+        if slide is None or mode is None or self._busy():
+            return
+        self._offer(f"{self.mode.currentText()}'s presets · click one to take it", whole=False)
+        self._ask(lambda showcase: showcase.presets(slide, mode), self.others.add)
+
+    def show_moments(self) -> None:
+        slide = self._slide()
+        if slide is None or self._busy():
+            return
+        self._offer("The seconds round this one · click one to take it", whole=False)
+        self._ask(lambda showcase: showcase.moments(slide), self.others.add)
+
+    def _moment_changed(self) -> None:
+        item, slide = self.slides.currentItem(), self._slide()
         if item is None or self._busy():
             return
-        slide, taken = item.data(SLIDE), self.slides.slides()
-        self.others.clear()
-        self._ask(lambda showcase: showcase.alternatives(slide, part, taken), self.others.add)
+        usual = self.recording.itemText(0)
+        name = self.recording.currentText()
+        self._redraw(item, dataclasses.replace(slide, recording="" if name == usual else name,
+                                               seconds=round(self.seconds.value(), 1)))
 
     def mirror(self) -> None:
         item = self.slides.currentItem()
@@ -562,12 +793,15 @@ class ShowcasePage(QWidget):
             self.slides.fill(item, slide, picture, caption)
             self._remember()
 
-        self._ask(lambda _showcase: [slide], receive)
+        self._ask(lambda _showcase: [slide], receive, self._show_choice)
 
     def _take(self, other: QListWidgetItem) -> None:
         """The alternative takes the chosen slide's place; the old one stands in the row, so it can be taken back."""
         item = self.slides.currentItem()
         if item is None or self._busy():
+            return
+        if not self._whole:
+            self._redraw(item, other.data(SLIDE))
             return
         for role in (SLIDE, CAPTION, PICTURE):
             mine, theirs = item.data(role), other.data(role)
@@ -576,6 +810,7 @@ class ShowcasePage(QWidget):
         for changed in (item, other):
             _Tiles.explain(changed)
         self._remember()
+        self._show_choice()
 
     def never_again(self) -> None:
         item = self.slides.currentItem()
@@ -583,19 +818,91 @@ class ShowcasePage(QWidget):
             return
         self.refused.append(item.data(SLIDE).wallpaper)
         self.slides.takeItem(self.slides.row(item))
-        self.others.clear()
+        self._offer("")
         self._remember()
 
     def _chosen(self) -> None:
         if not self._busy():
-            self.others.clear()
+            self._offer("")
+        self._show_choice()
         self._settle()
+
+    def _show_choice(self) -> None:
+        """The panel says what the chosen slide is made of."""
+        slide = self._slide()
+        if slide is None:
+            return
+        with QSignalBlocker(self.mode), QSignalBlocker(self.recording), QSignalBlocker(self.seconds):
+            self.mode.setCurrentIndex(self.mode.findData(slide.mode))
+            self.recording.setCurrentIndex(max(0, self.recording.findText(slide.recording)))
+            self.seconds.setValue(slide.seconds)
+
+    # -- the wallpaper's subject ---------------------------------------------------------------------------------------
+
+    def mark_subject(self) -> None:
+        slide = self._slide()
+        if slide is None or self._busy():
+            return
+        self._ask(lambda showcase: [Drawn(showcase.subject(slide), QImage(), "")],
+                  lambda found, _picture, _caption: self._open_editor(*found))
+
+    def _open_editor(self, picture: QImage, boxes: list, cards: list) -> None:
+        self.stage.setCurrentIndex(1)
+        self.editor.open(picture, boxes, cards)
+
+    def _leave_editor(self) -> None:
+        self.stage.setCurrentIndex(0)
+        self._settle()
+
+    def _marked(self, boxes: list) -> None:
+        self._leave_editor()
+        item, slide = self.slides.currentItem(), self._slide()
+        if item is None:
+            return
+
+        def ask(showcase):
+            showcase.mark(slide, boxes)
+            return [slide]
+
+        self._ask(ask, lambda slide, picture, caption: self.slides.fill(item, slide, picture, caption))
+
+    # -- the text on the cards -----------------------------------------------------------------------------------------
+
+    def also(self) -> list[str]:
+        """The keys of the ticked sources; before the page has asked what there is, last time's."""
+        if self._showcase is None:
+            return list(self._stored.get("also", ()))
+        return [key for key, box in self._extras.items() if box.isChecked()]
+
+    def _show_extras(self) -> None:
+        ticked = set(self._stored.get("also", ())) | {key for key, box in self._extras.items() if box.isChecked()}
+        for key, label in self._showcase.left_out().items():
+            if key in self._extras:
+                continue
+            box = self._extras[key] = QCheckBox(label)
+            box.setToolTip("Left out of public pictures; ticked, its card and headlines are used too")
+            box.setChecked(key in ticked)
+            box.toggled.connect(lambda _on: self._use_extras())
+            self.extras_row.insertWidget(self.extras_row.count() - 1, box)
+        self.extras_label.setText("Cards show gaming, tech and anime news and r/games. Also show:" if self._extras
+                                  else "Cards show gaming, tech and anime news")
+
+    def _use_extras(self) -> None:
+        self._remember()
+        also = self.also()
+        self._ask(lambda showcase: showcase.use(also))
+
+    def fetch(self) -> None:
+        if self._busy() or self._showcase is None:
+            return
+        self._ask(lambda showcase: showcase.fetch(), afterwards=self._show_extras)
 
     # -- making the show -----------------------------------------------------------------------------------------------
 
     def command(self, shots: Path) -> list[str]:
         return [sys.executable, str(ROOT / "tools" / "showcase_core.py"), "make", "--shots", str(shots), "--label",
-                self.name.text().strip() or "release", "--webp", "--hold-ms", str(self.hold.value())]
+                self.name.text().strip() or "release", "--webp", "--hold-ms", str(self.hold.value()),
+                *(["--also", *self.also()] if self.also() else [])]
 
     def make_show(self) -> None:
         slides = self.slides.slides(kept_only=True)
@@ -629,17 +936,36 @@ class ShowcasePage(QWidget):
             return
         rows = [(item.data(SLIDE), bool(item.data(KEPT))) for item in items] + list(self._awaited.items())
         self._stored = {"slides": [{**dataclasses.asdict(slide), "kept": kept} for slide, kept in rows],
-                        "refused": self.refused, "count": self.count.value(), "name": self.name.text(),
+                        "refused": self.refused, "also": self.also(), "count": self.count.value(), "name": self.name.text(),
                         "hold_ms": self.hold.value()}
         self._memory.parent.mkdir(parents=True, exist_ok=True)
         self._memory.write_text(json.dumps(self._stored, indent=1), encoding="utf-8")
         self._settle()
 
 
+def _recording_box() -> QComboBox:
+    box = QComboBox()
+    box.setToolTip("The music the Visualizer hears (logs/visualizer_recordings)")
+    box.setMinimumContentsLength(16)
+    return box
+
+
+def _seconds_box() -> QDoubleSpinBox:
+    box = QDoubleSpinBox()
+    box.setRange(1.0, 600.0)
+    box.setDecimals(1)
+    box.setSuffix(" s")
+    box.setValue(showcase_previews.SECONDS)
+    box.setKeyboardTracking(False)                            # a typed number counts when it is finished
+    box.setToolTip("How far into the recording the picture is taken; the music starts some seconds before it")
+    return box
+
+
 class CloseUpsPage(QWidget):
     """Every preset that is new since the last release, ticked; ``find`` lists them (a stand-in in tests)."""
 
-    def __init__(self, *, find: Callable[[Callable[[str], None]], Any] | None = None) -> None:
+    def __init__(self, *, find: Callable[[Callable[[str], None]], Any] | None = None,
+                 recordings: Callable[[], Iterable[str]] = showcase_previews.recordings) -> None:
         super().__init__()
         self._find = find or _NewPresets
         self._work: _Work | None = None
@@ -657,11 +983,15 @@ class CloseUpsPage(QWidget):
         rows.addWidget(hint)
         outer.addWidget(presets, 1)
         self.behind = QComboBox()
-        for label, value in (("A matching wallpaper each", "matching"), ("Usu's Underwater Lab", "lab"), ("Plain dark grey", "grey")):
+        for label, value in (("A matching wallpaper, where one shows", "matching"), ("Usu's Underwater Lab", "lab"),
+                             ("Plain dark grey", "grey")):
             self.behind.addItem(label, value)
+        self.recording, self.seconds = _recording_box(), _seconds_box()
+        self.recording.addItems(sorted(recordings(), key=lambda name: name != showcase_previews.DEFAULT_RECORDING))
         self.orbit = QCheckBox("Let the camera circle where a mode can")
         self.border = QCheckBox("SRPSS border")
-        self.maker = _Maker("2  ·  THE CLOSE-UPS", "Make the close-ups", QLabel("Behind them"), self.behind, self.orbit, self.border)
+        self.maker = _Maker("2  ·  THE CLOSE-UPS", "Make the close-ups", QLabel("Behind them"), self.behind,
+                            QLabel("Recording"), self.recording, QLabel("Seconds in"), self.seconds, self.orbit, self.border)
         self.maker.make_btn.clicked.connect(self.make)
         self.maker.settled.connect(self._settle)
         outer.addWidget(self.maker)
@@ -692,6 +1022,8 @@ class CloseUpsPage(QWidget):
 
     def command(self) -> list[str]:
         return [sys.executable, str(ROOT / "tools" / "showcase_closeups.py"), "make", "--behind", self.behind.currentData(),
+                *(["--recording", self.recording.currentText()] if self.recording.currentText() else []),
+                "--seconds", f"{self.seconds.value():g}",
                 *(["--orbit"] if self.orbit.isChecked() else []), *(["--border"] if self.border.isChecked() else []),
                 "--only", *self.presets.slides(kept_only=True)]
 
